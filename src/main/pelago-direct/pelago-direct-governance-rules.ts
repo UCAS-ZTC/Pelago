@@ -1,7 +1,7 @@
 // Specialized governance gate rules for sensitive reads, autonomous worker build scripts, IM sends & code tasks.
 import { basename } from 'node:path'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
-import { isSensitiveWorkspaceSecretPath } from './pelago-direct-path-sandbox'
+import { isProtectedDirectRead } from './pelago-direct-own-home-read'
 import type { PelagoDirectPermissionMode } from './pelago-direct-tool-definitions'
 import type { ExecutionGovernanceDecision } from './pelago-direct-governance-policy'
 import { isSensitiveWorkerBuildScriptPath } from './pelago-direct-worker-checks'
@@ -15,13 +15,14 @@ export function classifySecretReadGovernanceGate(input: {
   toolName: string
   args: Record<string, unknown>
   actsForOwner: boolean
+  launchDirectory?: string
   governancePolicy: PelagoGovernancePolicy
 }): ExecutionGovernanceDecision | null {
   if (input.toolName !== 'read_file' && input.toolName !== 'extract_grounded') {
     return null
   }
   const readPath = readStr(input.args, input.toolName === 'read_file' ? 'path' : 'file_path')
-  if (!readPath || !isSensitiveWorkspaceSecretPath(readPath)) {
+  if (!readPath || !isProtectedDirectRead(readPath, input)) {
     return null
   }
   if (!input.actsForOwner) {

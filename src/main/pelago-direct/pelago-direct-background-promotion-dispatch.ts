@@ -12,6 +12,7 @@ import {
 } from './pelago-direct-background-promotion'
 import { buildDirectJournalIdentity } from './pelago-direct-journal-input'
 import { buildDirectJournalPayload, scrubDirectToolText } from './pelago-direct-output-sanitizer'
+import { isPlainOwnHomeRead } from './pelago-direct-own-home-read'
 import { isSensitiveWorkspaceSecretPath } from './pelago-direct-path-sandbox'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import {
@@ -159,7 +160,12 @@ export function collectApprovedSensitiveReadPaths(
         : ''
       : ''
   const approved: string[] = []
-  if (sensitiveReadArg && isSensitiveWorkspaceSecretPath(sensitiveReadArg)) {
+  // Both gates let a plain own-home file through, and the sandbox judges it by its full `.orca` path.
+  if (
+    sensitiveReadArg &&
+    (isSensitiveWorkspaceSecretPath(sensitiveReadArg) ||
+      isPlainOwnHomeRead(sensitiveReadArg, liveCtx))
+  ) {
     approved.push(sensitiveReadArg)
     if (isAbsolute(sensitiveReadArg) && liveCtx.launchDirectory) {
       const rel = relative(resolve(liveCtx.launchDirectory), resolve(sensitiveReadArg)).replaceAll(

@@ -83,6 +83,7 @@ export async function evaluateExecutionGovernanceGate(
     toolName: call.name,
     args: parsedArgs,
     sessionId: ctx.sessionId,
+    launchDirectory: ctx.launchDirectory,
     governancePolicy,
     permissionMode: ctx.permissionMode,
     isCompanyBot,

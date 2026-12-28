@@ -26,7 +26,7 @@ export const APPROVAL_EFFECT_COPY: Record<ApprovalEffectKey, string> = {
   file_delete_final: 'The file is deleted and cannot be restored automatically.',
   git_commit:
     'One local commit is made on the isolated branch. Nothing is pushed to main, and you can undo it from the audit log.',
-  shell: 'The command runs right away. Its changes cannot be undone automatically.',
+  shell: 'The command runs right away. Its changes cannot be automatically rolled back.',
   mcp_tool: 'The external tool runs right away. Pelago cannot undo what it does.',
   web_access:
     'A request goes to an external site and cannot be taken back. Local and intranet addresses stay blocked.',

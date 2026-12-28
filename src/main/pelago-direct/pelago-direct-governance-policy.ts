@@ -107,6 +107,7 @@ export function classifyExecutionGovernanceGate(input: {
   toolName: string
   args: Record<string, unknown>
   sessionId?: string
+  launchDirectory?: string
   governancePolicy: PelagoGovernancePolicy
   permissionMode: PelagoDirectPermissionMode
   isCompanyBot: boolean
