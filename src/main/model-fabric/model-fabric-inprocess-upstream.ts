@@ -15,6 +15,7 @@ import {
 } from './model-fabric-inprocess-body'
 import {
   buildEffectiveInProcessTargetIr,
+  classifyInProcessDispatchErrorCode,
   estimateInProcessIrApproxInputTokens,
   linkAbortController,
   orderPlanTargets,
@@ -47,7 +48,12 @@ export async function openInProcessUpstream(
   stream: boolean
 ): Promise<OpenedInProcessResponse> {
   if (deps.isClosed()) {
-    throw new ModelFabricInProcessError('Model Routing Center service is closed.', 503)
+    throw new ModelFabricInProcessError(
+      'Model Routing Center service is closed.',
+      503,
+      undefined,
+      'service_closed'
+    )
   }
   const startRevokeVersion = deps.revokeVersion()
   const { controller, unlink } = linkAbortController(meta.signal)
@@ -71,7 +77,12 @@ export async function openInProcessUpstream(
       throw new ModelFabricInProcessError('Model Routing Center request aborted.', 499)
     }
     if (plan.kind === 'error') {
-      throw new ModelFabricInProcessError(plan.message, plan.status, meta.selection.providerId)
+      throw new ModelFabricInProcessError(
+        plan.message,
+        plan.status,
+        meta.selection.providerId,
+        plan.code
+      )
     }
     if (plan.kind === 'group') {
       inflightMeta.memberProviderIds = new Set(plan.targets.map((t) => t.provider.id))
@@ -262,17 +273,27 @@ export async function openInProcessUpstream(
         }
         if (deps.isClosed() || controller.signal.aborted || !hasMoreTargets) {
           const msg = error instanceof Error ? error.message : 'Upstream dispatch failed.'
+          const aborted = deps.isClosed() || controller.signal.aborted
           throw new ModelFabricInProcessError(
             redactSecretsFromText(msg, plan.allSecrets),
-            deps.isClosed() || controller.signal.aborted ? 499 : 502,
-            provider.id
+            aborted ? 499 : 502,
+            provider.id,
+            aborted ? undefined : classifyInProcessDispatchErrorCode(error)
           )
         }
         lastError = error
       }
     }
+    if (lastError instanceof ModelFabricInProcessError) {
+      throw lastError
+    }
     const msg = lastError instanceof Error ? lastError.message : 'All route targets failed.'
-    throw new ModelFabricInProcessError(redactSecretsFromText(msg, plan.allSecrets), 502)
+    throw new ModelFabricInProcessError(
+      redactSecretsFromText(msg, plan.allSecrets),
+      502,
+      undefined,
+      classifyInProcessDispatchErrorCode(lastError)
+    )
   } catch (error) {
     release()
     throw error

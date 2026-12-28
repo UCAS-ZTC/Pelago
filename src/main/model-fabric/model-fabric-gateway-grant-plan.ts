@@ -32,7 +32,7 @@ export type ResolvedGrantPlan =
       targets: GatewayGrantTarget[]
       allSecrets: string[]
     }
-  | { kind: 'error'; status: number; message: string }
+  | { kind: 'error'; status: number; message: string; code: 'no_active_keys' | 'provider_unavailable' }
 
 /** Loads enabled provider(s) & active key secrets for either a direct provider or a Route Group. */
 export async function resolveGatewayGrantPlan(
@@ -42,19 +42,30 @@ export async function resolveGatewayGrantPlan(
   if (!isRouteGroupSelection(grant)) {
     const provider = await store.getProvider(grant.providerId)
     if (!provider || !provider.enabled) {
-      return { kind: 'error', status: 503, message: `Provider "${grant.providerId}" is disabled.` }
+      return {
+        kind: 'error',
+        status: 503,
+        message: `Provider "${grant.providerId}" is disabled.`,
+        code: 'provider_unavailable'
+      }
     }
     const modelLower = grant.modelId.trim().toLowerCase()
     const modelEntry = provider.models.find((m) => m.id.trim().toLowerCase() === modelLower)
     if (modelEntry && modelEntry.enabled === false) {
-      return { kind: 'error', status: 503, message: `Model "${grant.modelId}" is disabled.` }
+      return {
+        kind: 'error',
+        status: 503,
+        message: `Model "${grant.modelId}" is disabled.`,
+        code: 'provider_unavailable'
+      }
     }
     const keys = await store.resolveActiveKeySecrets(provider.id)
     if (provider.authHeaderMode !== 'none' && keys.length === 0) {
       return {
         kind: 'error',
         status: 503,
-        message: `Provider "${provider.label}" has no active API keys.`
+        message: `Provider "${provider.label}" has no active API keys.`,
+        code: 'no_active_keys'
       }
     }
     return {
@@ -69,7 +80,12 @@ export async function resolveGatewayGrantPlan(
   const snapshot = await store.listProviders()
   const group = snapshot.routeGroups.find((g) => g.id === grant.modelId)
   if (!group || !group.enabled) {
-    return { kind: 'error', status: 503, message: `Route group "${grant.modelId}" is disabled.` }
+    return {
+      kind: 'error',
+      status: 503,
+      message: `Route group "${grant.modelId}" is disabled.`,
+      code: 'provider_unavailable'
+    }
   }
   const byId = new Map(snapshot.providers.map((p) => [p.id, p]))
   const keysByProvider = new Map<string, ActiveKeySecret[]>()
@@ -107,7 +123,8 @@ export async function resolveGatewayGrantPlan(
     return {
       kind: 'error',
       status: 503,
-      message: `Route group "${group.label}" has no enabled targets with active API keys.`
+      message: `Route group "${group.label}" has no enabled targets with active API keys.`,
+      code: 'no_active_keys'
     }
   }
   return {

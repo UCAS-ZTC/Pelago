@@ -1,6 +1,6 @@
 // Tells the chat when the model chosen for it cannot run and another one answers instead.
 import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
-import { claimSessionModeNoticeOnce } from './pelago-direct-error-recovery'
+import { claimSessionModeNoticeOnce, clearSessionModeNotice } from './pelago-direct-error-recovery'
 
 /** Without this line the owner pays another gateway, and shows it the chat, without knowing. */
 export function announceModelFallback(
@@ -13,6 +13,7 @@ export function announceModelFallback(
 ): void {
   const { passedOverSelection: chosen, selection: used, sessionId } = turn
   if (!chosen) {
+    clearSessionModeNotice(sessionId, 'model-fallback')
     return
   }
   const chosenId = `${chosen.providerId}/${chosen.modelId}`

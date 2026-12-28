@@ -1,12 +1,12 @@
 // Alerts the owner when an employee stops in a chat for an answer. Such a wait is not a governance approval,
 // so it never reaches the approvals tab; without this only a number on the rail changes.
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { revealDashboardAgent } from '@/components/dashboard/navigation/reveal-dashboard-agent'
 import {
   syncPelagoChatWaitAlert,
   type PelagoChatWait
 } from '@/components/pelago-org/pelago-approval-alert'
-import { readBots } from '@/lib/bot-catalog-snapshot'
+import { readBots, subscribeToBotChanges } from '@/lib/bot-catalog-snapshot'
 import type { DashboardCard } from '../../../../shared/agent-status/presentation/dashboard-snapshot'
 import type { Bot } from '../../../../shared/bot-types'
 import {
@@ -57,7 +57,8 @@ export function usePelagoChatWaitAlert(
   hostId: ExecutionHostId,
   cards: readonly DashboardCard[]
 ): void {
-  const waits = useMemo(() => pelagoChatWaits(cards, readBots(), hostId), [cards, hostId])
+  const bots = useSyncExternalStore(subscribeToBotChanges, readBots, readBots)
+  const waits = useMemo(() => pelagoChatWaits(cards, bots, hostId), [bots, cards, hostId])
   useEffect(() => {
     syncPelagoChatWaitAlert(hostId, waits)
   }, [hostId, waits])

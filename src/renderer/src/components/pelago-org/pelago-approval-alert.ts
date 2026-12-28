@@ -104,7 +104,7 @@ export function syncPelagoChatWaitAlert(
           ? translate('ztc.org.approvalAlert.chatTitleOne', 'An employee is waiting for you in chat')
           : translate(
               'ztc.org.approvalAlert.chatTitleMany',
-              '{{total}} employees are waiting for you in chat',
+              '{{total}} chats are waiting for you',
               { total }
             ),
       action: translate('ztc.org.approvalAlert.openChat', 'Open chat'),
@@ -141,13 +141,20 @@ export function syncPelagoApprovalAlert(
   })
 }
 
-/** For a host no longer on screen; what waits there alerts again when it returns. */
-export function clearPelagoApprovalAlert(hostId: ExecutionHostId): void {
-  for (const key of [hostId, chatKey(hostId)]) {
-    const alert = alerts.get(key)
-    if (alert) {
-      dismissAlert(key, alert)
-    }
-    alerts.delete(key)
+function clearAlertKey(key: string): void {
+  const alert = alerts.get(key)
+  if (alert) {
+    dismissAlert(key, alert)
   }
+  alerts.delete(key)
+}
+
+/** For a host whose approvals left screen; what waits there alerts again when it returns. */
+export function clearPelagoApprovalAlert(hostId: ExecutionHostId): void {
+  clearAlertKey(hostId)
+}
+
+/** For a host the owner switched away from; its waiting chats alert again when selected back. */
+export function clearPelagoChatWaitAlert(hostId: ExecutionHostId): void {
+  clearAlertKey(chatKey(hostId))
 }
