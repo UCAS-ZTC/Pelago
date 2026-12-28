@@ -276,7 +276,7 @@ function PickerBody({
             value={manualModelId}
             placeholder={t(
               'pelago.modelFabric.models.addPlaceholder',
-              'Add model ID (e.g. deepseek-chat)'
+              'Model name (e.g. deepseek-chat)'
             )}
             onChange={(e) => setManualModelId(e.target.value)}
             onKeyDown={(e) => {

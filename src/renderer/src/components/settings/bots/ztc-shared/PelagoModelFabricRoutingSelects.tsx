@@ -47,7 +47,7 @@ export function PelagoModelFabricKeyStrategySelect({
       <SelectTrigger
         size="xs"
         density="compact"
-        aria-label={t('pelago.modelFabric.strategy.label', 'Key routing strategy')}
+        aria-label={t('pelago.modelFabric.strategy.label', 'Order in which keys are used')}
         className="min-w-28 w-auto"
       >
         <SelectValue />
@@ -80,7 +80,7 @@ export function PelagoModelFabricCacheAffinitySelect({
   return (
     <div className="space-y-1">
       <Label htmlFor={id} variant="settings">
-        {t('pelago.modelFabric.affinity.label', 'Prompt Cache Affinity')}
+        {t('pelago.modelFabric.affinity.label', 'Prompt cache (saves cost)')}
       </Label>
       <Select
         value={value}

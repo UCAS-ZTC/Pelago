@@ -252,10 +252,10 @@ describe('Domain A renderer fixes (A-04..A-12)', () => {
       />
     )
 
-    fireEvent.change(screen.getByLabelText('Base URL'), {
+    fireEvent.change(screen.getByLabelText('Address (Base URL)'), {
       target: { value: 'http://192.168.1.50:8080/v1' }
     })
-    const toggle = screen.getByRole('switch', { name: /Allow private LAN addresses/i })
+    const toggle = screen.getByRole('switch', { name: /Allow addresses on the local network/i })
     fireEvent.click(toggle)
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
 

@@ -108,7 +108,7 @@ function shouldAutoDiscoverModels(presetId: ModelFabricPresetId, baseUrl: string
 }
 
 /** Asks a saved provider whether it works. Never throws: the provider stays saved when nothing answers. */
-async function checkSavedProvider(
+export async function checkSavedProvider(
   provider: ModelFabricProvider,
   target: ZtcSharedRuntimeTarget | undefined,
   t: Translate
@@ -203,13 +203,22 @@ export async function saveNewModelFabricProvider(args: {
     }
   }
 
-  const checked = await checkSavedProvider(finalProvider, target, t)
+  return { ok: true, ...(await checkNewKeys(finalProvider, target, t)) }
+}
+
+/** Checks a provider whose keys were all entered just now, and drops them again when they are refused. */
+export async function checkNewKeys(
+  provider: ModelFabricProvider,
+  target: ZtcSharedRuntimeTarget | undefined,
+  t: Translate
+): Promise<{ provider: ModelFabricProvider; check: ModelFabricCheck }> {
+  const checked = await checkSavedProvider(provider, target, t)
   if (checked.check.issue === 'keyRefused') {
     // Kept, it would count as a working key. The reader still has it in the key field.
     for (const { keyId } of checked.provider.keys) {
-      const removed = await removeModelFabricKey(args.id, keyId, target).catch(() => null)
+      const removed = await removeModelFabricKey(provider.id, keyId, target).catch(() => null)
       checked.provider = removed?.provider ?? checked.provider
     }
   }
-  return { ok: true, ...checked }
+  return checked
 }

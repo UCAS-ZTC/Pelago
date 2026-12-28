@@ -15,7 +15,7 @@ import type {
   ModelFabricProvider,
   ModelFabricRouteGroup
 } from '../../../../../../shared/model-fabric/model-fabric-schemas'
-import { checkNeedsSettings } from './pelago-model-fabric-check'
+import { checkNeedsSettings, type ModelFabricCheck } from './pelago-model-fabric-check'
 import { listModelFabricProviders } from './pelago-model-fabric-client'
 import {
   DESTRUCTIVE_TEXT_CLASS,
@@ -63,6 +63,7 @@ function ModelFabricSectionBody({
   const [localDesktopOnly, setLocalDesktopOnly] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [checkToFix, setCheckToFix] = useState<ModelFabricCheck | null>(null)
   const [addDialog, setAddDialog] = useState<{
     open: boolean
     presetId: ModelFabricPresetId
@@ -332,6 +333,7 @@ function ModelFabricSectionBody({
         onCreated={(created, check) => {
           upsertLocal(created, targetKey)
           if (checkNeedsSettings(check)) {
+            setCheckToFix(check)
             setSelectedId(created.id)
           }
         }}
@@ -339,6 +341,7 @@ function ModelFabricSectionBody({
 
       <PelagoModelFabricProviderSheet
         provider={selectedProvider}
+        initialCheck={checkToFix}
         targetKey={targetKey}
         inUseCount={selectedProvider ? (status?.inUseByProvider[selectedProvider.id] ?? 0) : 0}
         target={target}
@@ -346,6 +349,7 @@ function ModelFabricSectionBody({
         onOpenChange={(open) => {
           if (!open) {
             setSelectedId(null)
+            setCheckToFix(null)
           }
         }}
         onUpdated={(next) => {
@@ -356,6 +360,7 @@ function ModelFabricSectionBody({
           clearProbeStatus(id)
           setProviders((prev) => prev.filter((p) => p.id !== id))
           setSelectedId(null)
+          setCheckToFix(null)
           void loadRef.current()
           onChangedRef.current?.()
         }}

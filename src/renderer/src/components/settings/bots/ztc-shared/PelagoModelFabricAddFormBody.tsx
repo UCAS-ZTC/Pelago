@@ -31,7 +31,11 @@ import {
   formatBatchKeyValidationError,
   saveNewModelFabricProvider
 } from './pelago-model-fabric-add-submit'
-import { type ModelFabricCheck, toastModelFabricCheck } from './pelago-model-fabric-check'
+import {
+  checkNeedsSettings,
+  type ModelFabricCheck,
+  toastModelFabricCheck
+} from './pelago-model-fabric-check'
 import {
   buildUniqueProviderId,
   modelFabricPresetLabel,
@@ -307,7 +311,10 @@ export function PelagoModelFabricAddFormBody({
         setMultiKeyMode(false)
         onDirtyChange(false)
         onCreated(result.provider, result.check)
-        toastModelFabricCheck(result.check)
+        // Otherwise the settings open next and say it there, where it can be fixed.
+        if (!checkNeedsSettings(result.check)) {
+          toastModelFabricCheck(result.check)
+        }
       },
       () => {
         if (mountedRef.current) {

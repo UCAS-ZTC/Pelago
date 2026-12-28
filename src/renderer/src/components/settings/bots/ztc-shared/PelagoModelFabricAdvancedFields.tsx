@@ -99,7 +99,7 @@ export function PelagoModelFabricAdvancedFields({
               </div>
               <div className="min-w-0 space-y-1">
                 <Label htmlFor="pmf-add-proto" variant="settings">
-                  {t('pelago.modelFabric.field.protocol', 'Wire Protocol')}
+                  {t('pelago.modelFabric.field.protocol', 'API format')}
                 </Label>
                 <Select value={protocol} disabled={disabled} onValueChange={onProtocolChange}>
                   <SelectTrigger id="pmf-add-proto" size="xs" density="compact" className="w-full">
@@ -118,7 +118,7 @@ export function PelagoModelFabricAdvancedFields({
 
             <div className="space-y-1">
               <Label htmlFor="pmf-add-url" variant="settings">
-                {t('pelago.modelFabric.field.baseUrl', 'Base URL')}
+                {t('pelago.modelFabric.field.baseUrl', 'Address (Base URL)')}
               </Label>
               <Input
                 id="pmf-add-url"
@@ -149,13 +149,13 @@ export function PelagoModelFabricAdvancedFields({
                 <div className="min-w-0 space-y-0.5">
                   <Label htmlFor="pmf-add-private" variant="control">
                     <span className="text-2xs font-medium text-foreground">
-                      {t('pelago.modelFabric.field.allowPrivate', 'Allow private LAN addresses')}
+                      {t('pelago.modelFabric.field.allowPrivate', 'Allow addresses on the local network')}
                     </span>
                   </Label>
                   <p className="text-3xs text-muted-foreground">
                     {t(
                       'pelago.modelFabric.field.allowPrivateHint',
-                      'Enable only for self-hosted RFC1918/Tailscale gateways. Cloud IMDS stays blocked.'
+                      'Turn this on only if the AI service runs on another device in your own network.'
                     )}
                   </p>
                 </div>
@@ -171,7 +171,7 @@ export function PelagoModelFabricAdvancedFields({
 
             <div className="min-w-0 space-y-1">
               <Label htmlFor="pmf-add-auth" variant="settings">
-                {t('pelago.modelFabric.field.authMode', 'Auth Header')}
+                {t('pelago.modelFabric.field.authMode', 'How the key is sent')}
               </Label>
               <Select
                 value={authMode}

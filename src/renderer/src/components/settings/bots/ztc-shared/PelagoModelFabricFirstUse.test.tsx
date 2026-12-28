@@ -34,7 +34,9 @@ vi.mock('./pelago-model-fabric-client', () => ({
 import { PelagoModelFabricAddDialog } from './PelagoModelFabricAddDialog'
 import { PelagoWelcomeModelConnect } from '@/components/ztc-dashboard/PelagoWelcomeModelConnect'
 import { MODEL_FABRIC_PRESETS } from '../../../../../../shared/model-fabric/model-fabric-presets'
-import { PelagoModelFabricEndpointActions } from './PelagoModelFabricMagpieProbeBox'
+import { describeModelFabricCheck } from './pelago-model-fabric-check'
+import { PelagoModelFabricCheckNotice } from './PelagoModelFabricCheckNotice'
+import { PelagoModelFabricEndpointForm } from './PelagoModelFabricEndpointForm'
 import { useModelFabricRowActions } from './use-model-fabric-row-actions'
 
 const KEY = ['sk', 'example', 'first'].join('-')
@@ -144,6 +146,9 @@ describe('adding the first model provider', () => {
 
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
     expect(await screen.findByDisplayValue('https://api.openai.com/v1')).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toMatch(/cannot be reached.*Check your network/)
+    // What a newcomer cannot act on stays folded away.
+    expect(screen.queryByLabelText('How the key is sent')).toBeNull()
     expect(onChanged).toHaveBeenCalled()
   })
 
@@ -201,7 +206,9 @@ describe('adding the first model provider', () => {
 
     await waitFor(() => expect(onCreated).toHaveBeenCalled())
     expect(mocks.success).not.toHaveBeenCalled()
-    expect(mocks.warning.mock.calls[0]?.[0]).toMatch(/cannot be reached.*cannot be used yet/)
+    expect(onCreated.mock.calls[0]?.[1].text).toMatch(/cannot be reached.*cannot be used yet/)
+    // The settings open next and say it there; a second copy would cover them.
+    expect(mocks.warning).not.toHaveBeenCalled()
   })
 
   it('adds a local Ollama without any key', async () => {
@@ -221,19 +228,19 @@ describe('adding the first model provider', () => {
     add()
 
     await waitFor(() => expect(onCreated).toHaveBeenCalled())
-    expect(mocks.warning.mock.calls[0]?.[0]).toMatch(/no model is turned on yet/)
+    expect(onCreated.mock.calls[0]?.[1].text).toMatch(/has no model to use yet/)
   })
 
   it('shows only the choice and the key for a known provider, and every detail for a custom one', () => {
     openDialog('openai')
     expect(screen.getByLabelText(/API Key/)).toBeTruthy()
-    expect(screen.queryByLabelText('Base URL')).toBeNull()
+    expect(screen.queryByLabelText('Address (Base URL)')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: /^Advanced/ }))
-    expect(screen.getByLabelText('Base URL')).toBeTruthy()
+    expect(screen.getByLabelText('Address (Base URL)')).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: /^Custom/ }))
-    expect(screen.getByLabelText('Base URL')).toBeTruthy()
+    expect(screen.getByLabelText('Address (Base URL)')).toBeTruthy()
   })
 
   it('lists Ollama and the custom endpoint without a scroll area of their own', () => {
@@ -248,26 +255,12 @@ describe('adding the first model provider', () => {
 describe('testing a saved provider', () => {
   it('says what a refused key means and keeps the raw answer behind the details', () => {
     render(
-      <PelagoModelFabricEndpointActions
-        busy={false}
-        saving={false}
-        probing={false}
-        syncing={false}
-        isEndpointDirty={false}
-        isMetaDirty={false}
-        canSave
-        provider={withKey('key-1')}
-        probeResult={{
+      <PelagoModelFabricCheckNotice
+        check={describeModelFabricCheck(translate, withKey('key-1'), {
           ok: false,
-          normalizedBaseUrl: 'https://api.openai.com/v1',
           statusCode: 401,
-          latencyMs: 5,
-          discoveredModels: [],
           error: RAW_401
-        }}
-        onProbe={vi.fn()}
-        onSync={vi.fn()}
-        onSave={vi.fn()}
+        })}
       />
     )
     const alert = screen.getByRole('alert')
@@ -298,5 +291,98 @@ describe('testing a saved provider', () => {
     await waitFor(() => expect(mocks.warning).toHaveBeenCalled())
     expect(mocks.warning.mock.calls[0]?.[0]).toMatch(/refused this API key/)
     expect(mocks.error).not.toHaveBeenCalled()
+  })
+})
+
+describe('correcting the address of a saved provider', () => {
+  const WORKS = { ok: true, statusCode: 200, latencyMs: 5, discoveredModels: [] }
+  const onUpdated = vi.fn()
+
+  function openSettings(saved: ModelFabricProvider) {
+    render(
+      <PelagoModelFabricEndpointForm
+        provider={saved}
+        target={{ kind: 'local' }}
+        onUpdated={onUpdated}
+      />
+    )
+  }
+  const typeAddress = (value: string) =>
+    fireEvent.change(screen.getByLabelText('Address (Base URL)'), { target: { value } })
+  const saveAndCheck = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Save and check' })
+
+  it('never sends the saved key to a new address: says so, asks for the new key, then tries it', async () => {
+    const moved = provider({ baseUrl: 'https://gateway.example.com/v1' })
+    mocks.upsert.mockResolvedValue({ provider: moved })
+    mocks.sync.mockResolvedValue({ probe: WORKS, provider: withKey('key-1') })
+    openSettings(withKey('key-1'))
+    expect(screen.queryByLabelText('API key')).toBeNull()
+
+    typeAddress('https://gateway.example.com/v1')
+    expect(screen.getByRole('status').textContent).toMatch(/not sent to the new address/)
+    expect(saveAndCheck().disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('API key'), { target: { value: NEXT_KEY } })
+    fireEvent.click(saveAndCheck())
+
+    await waitFor(() => expect(mocks.success).toHaveBeenCalled())
+    expect(mocks.success.mock.calls[0]?.[0]).toMatch(/can be used now/)
+    expect(mocks.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        baseUrl: 'https://gateway.example.com/v1',
+        resetKeysOnOriginChange: true
+      }),
+      { kind: 'local' }
+    )
+    expect(mocks.addKey).toHaveBeenCalledWith(
+      expect.objectContaining({ secret: NEXT_KEY }),
+      { kind: 'local' }
+    )
+    expect(mocks.upsert.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.addKey.mock.invocationCallOrder[0] ?? 0
+    )
+  })
+
+  it('keeps the key when only the path changes, and still tries the connection', async () => {
+    mocks.upsert.mockResolvedValue({ provider: withKey('key-1') })
+    mocks.sync.mockResolvedValue({ probe: WORKS, provider: withKey('key-1') })
+    openSettings(withKey('key-1'))
+
+    typeAddress('https://api.openai.com/v2')
+    expect(screen.queryByLabelText('API key')).toBeNull()
+    fireEvent.click(saveAndCheck())
+
+    await waitFor(() => expect(mocks.sync).toHaveBeenCalled())
+    expect(mocks.upsert.mock.calls[0]?.[0]).not.toHaveProperty('resetKeysOnOriginChange')
+    expect(mocks.addKey).not.toHaveBeenCalled()
+  })
+
+  it('drops a refused new key and leaves it in the field to correct', async () => {
+    mocks.upsert.mockResolvedValue({ provider: provider() })
+    mocks.sync.mockResolvedValue({
+      probe: { ...WORKS, ok: false, statusCode: 401, error: RAW_401 },
+      provider: withKey('key-1')
+    })
+    openSettings(provider())
+
+    fireEvent.change(screen.getByLabelText('API key'), { target: { value: KEY } })
+    fireEvent.click(saveAndCheck())
+
+    expect((await screen.findByRole('alert')).textContent).toMatch(/refused this API key/)
+    expect(mocks.removeKey).toHaveBeenCalledWith('openai', 'key-1', { kind: 'local' })
+    expect(onUpdated).toHaveBeenLastCalledWith(expect.objectContaining({ keys: [] }))
+    expect(screen.getByLabelText<HTMLInputElement>('API key').value).toBe(KEY)
+  })
+
+  it('does not print the key when it cannot be stored', async () => {
+    mocks.upsert.mockResolvedValue({ provider: provider() })
+    mocks.addKey.mockRejectedValue(new Error(`Vault refused ${KEY}`))
+    openSettings(provider())
+
+    fireEvent.change(screen.getByLabelText('API key'), { target: { value: KEY } })
+    fireEvent.click(saveAndCheck())
+
+    await waitFor(() => expect(mocks.error).toHaveBeenCalled())
+    expect(String(mocks.error.mock.calls[0]?.[0])).not.toContain(KEY)
+    expect(mocks.success).not.toHaveBeenCalled()
   })
 })

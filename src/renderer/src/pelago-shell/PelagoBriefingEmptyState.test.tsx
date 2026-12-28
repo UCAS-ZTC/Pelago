@@ -44,7 +44,7 @@ describe('[R2-21] PelagoBriefingEmptyState narrow viewport non-overlapping stack
     expect(bottomGrid.className).toContain('@[54rem]:flex-1')
 
     // All 4 checklist steps and all 3 capability cards render cleanly and respond to clicks.
-    const step04Button = screen.getByRole('button', { name: /04.*Deploy a Blueprint or Mount a Repo/i })
+    const step04Button = screen.getByRole('button', { name: /04.*Add a team or a code project/i })
     expect(step04Button).toBeTruthy()
     fireEvent.click(step04Button)
     expect(onOpenBlueprints).toHaveBeenCalledTimes(1)

@@ -93,7 +93,7 @@ function modelFabricCheckText(
     case 'noKey':
       return t(
         'pelago.modelFabric.check.noKey',
-        '“{{label}}” cannot be used yet: it has no API key. Add one, or set Auth Header to “None (no API key)” if the service needs no key.',
+        '“{{label}}” cannot be used yet: it has no API key. Enter one, or set “How the key is sent” to “No key needed” if the service needs none.',
         { label }
       )
     case 'noQuota':
@@ -117,13 +117,13 @@ function modelFabricCheckText(
     case 'privateAddress':
       return t(
         'pelago.modelFabric.check.privateAddress',
-        '“{{label}}” is on your local network. Turn on “Allow private LAN addresses” in its settings, then test again.',
+        '“{{label}}” is on your local network. Turn on “Allow addresses on the local network” in its advanced settings, then test again.',
         { label }
       )
     case 'unreachable':
       return t(
         'pelago.modelFabric.check.unreachable',
-        '“{{label}}” cannot be reached, so its models cannot be used yet. Check your network and the Base URL. If it runs on this computer, make sure it is started.',
+        '“{{label}}” cannot be reached, so its models cannot be used yet. Check your network and the address. If it runs on this computer, make sure it is started.',
         { label }
       )
     case 'serverError':
@@ -135,13 +135,13 @@ function modelFabricCheckText(
     case 'wrongAddress':
       return t(
         'pelago.modelFabric.check.wrongAddress',
-        '“{{label}}” answered, but not like a model service. Check the Base URL.',
+        '“{{label}}” answered, but not like an AI model service. Check the address.',
         { label }
       )
     case 'noModels':
       return t(
         'pelago.modelFabric.check.noModels',
-        '“{{label}}” is connected, but no model is turned on yet. Press “Sync /v1/models”. If there is still none, add or download a model in that service first.',
+        '“{{label}}” is connected, but has no model to use yet. Press “Update model list”. If there is still none, add or download a model in that service first.',
         { label }
       )
     case 'unchecked':

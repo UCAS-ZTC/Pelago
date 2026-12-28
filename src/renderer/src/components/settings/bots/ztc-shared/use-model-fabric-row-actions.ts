@@ -161,7 +161,7 @@ export function useModelFabricRowActions(args: {
           const check = describeModelFabricCheck(t, res.probe.ok ? res.provider : provider, res.probe)
           if (check.issue === null) {
             toast.success(
-              t('pelago.modelFabric.sheet.syncOk', 'Synced {{count}} model(s) from endpoint.', {
+              t('pelago.modelFabric.sheet.syncOk', 'The model list is up to date: {{count}} models.', {
                 count: res.probe.discoveredModels.length
               })
             )
@@ -173,7 +173,7 @@ export function useModelFabricRowActions(args: {
             toast.error(
               err instanceof Error
                 ? err.message
-                : t('pelago.modelFabric.sheet.syncFail', 'Model sync failed.')
+                : t('pelago.modelFabric.sheet.syncFail', 'Could not update the model list.')
             )
           }
         }

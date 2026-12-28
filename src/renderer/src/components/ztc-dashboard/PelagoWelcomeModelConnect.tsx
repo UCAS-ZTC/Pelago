@@ -2,7 +2,10 @@
 import { useState } from 'react'
 import { PelagoModelFabricAddDialog } from '@/components/settings/bots/ztc-shared/PelagoModelFabricAddDialog'
 import { PelagoModelFabricProviderSheet } from '@/components/settings/bots/ztc-shared/PelagoModelFabricProviderSheet'
-import { checkNeedsSettings } from '@/components/settings/bots/ztc-shared/pelago-model-fabric-check'
+import {
+  checkNeedsSettings,
+  type ModelFabricCheck
+} from '@/components/settings/bots/ztc-shared/pelago-model-fabric-check'
 import { modelFabricTargetKey } from '@/components/settings/bots/ztc-shared/pelago-model-fabric-labels'
 import type { ZtcSharedRuntimeTarget } from '@/components/settings/bots/ztc-shared/ztc-shared-bot-client'
 import type { ModelFabricProvider } from '../../../../shared/model-fabric/model-fabric-schemas'
@@ -22,7 +25,10 @@ export function PelagoWelcomeModelConnect({
   target?: ZtcSharedRuntimeTarget
   onChanged?: () => void
 }): React.JSX.Element {
-  const [toFix, setToFix] = useState<ModelFabricProvider | null>(null)
+  const [toFix, setToFix] = useState<{
+    provider: ModelFabricProvider
+    check: ModelFabricCheck
+  } | null>(null)
   return (
     <>
       <PelagoModelFabricAddDialog
@@ -35,12 +41,13 @@ export function PelagoWelcomeModelConnect({
         onCreated={(created, check) => {
           onChanged?.()
           if (checkNeedsSettings(check)) {
-            setToFix(created)
+            setToFix({ provider: created, check })
           }
         }}
       />
       <PelagoModelFabricProviderSheet
-        provider={toFix}
+        provider={toFix?.provider ?? null}
+        initialCheck={toFix?.check}
         targetKey={modelFabricTargetKey(target)}
         inUseCount={0}
         target={target}
@@ -50,7 +57,7 @@ export function PelagoWelcomeModelConnect({
           }
         }}
         onUpdated={(next) => {
-          setToFix(next)
+          setToFix((prev) => (prev ? { ...prev, provider: next } : null))
           onChanged?.()
         }}
         onDeleted={() => {

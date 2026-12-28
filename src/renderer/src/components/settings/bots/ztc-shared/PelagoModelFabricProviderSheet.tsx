@@ -8,6 +8,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { ModelFabricProvider } from '../../../../../../shared/model-fabric/model-fabric-schemas'
+import type { ModelFabricCheck } from './pelago-model-fabric-check'
 import { deleteModelFabricProvider } from './pelago-model-fabric-client'
 import { clearGlobalDefaultModelFabricIf } from './PelagoModelFabricDefaultStrip'
 import { PelagoModelFabricEndpointForm } from './PelagoModelFabricEndpointForm'
@@ -25,6 +26,7 @@ function isProviderBodyBusy(container: HTMLDivElement | null, deleting: boolean)
 
 function ProviderSheetBody({
   provider,
+  initialCheck,
   scopeKey,
   inUseCount,
   target,
@@ -41,6 +43,7 @@ function ProviderSheetBody({
   onForceClose
 }: {
   provider: ModelFabricProvider
+  initialCheck: ModelFabricCheck | null
   scopeKey: string
   inUseCount: number
   target?: ZtcSharedRuntimeTarget
@@ -71,12 +74,12 @@ function ProviderSheetBody({
           }
           onDeleted(provider.id)
           onForceClose()
-          toast.success(t('pelago.modelFabric.sheet.deleted', 'Provider removed.'))
+          toast.success(t('pelago.modelFabric.sheet.deleted', 'The AI service was removed.'))
         } catch (err: unknown) {
           toast.error(
             err instanceof Error
               ? err.message
-              : t('pelago.modelFabric.sheet.deleteFailed', 'Could not delete provider.')
+              : t('pelago.modelFabric.sheet.deleteFailed', 'Could not remove the AI service.')
           )
         }
       },
@@ -118,6 +121,7 @@ function ProviderSheetBody({
         <PelagoModelFabricEndpointForm
           key={`${scopeKey}:ep`}
           provider={provider}
+          initialCheck={initialCheck}
           target={target}
           offline={offline}
           onDirtyChange={onEndpointDirtyChange}
@@ -145,18 +149,18 @@ function ProviderSheetBody({
         <section className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2.5">
           <div className="min-w-0 flex-1 text-2xs">
             <div className="font-medium text-foreground">
-              {t('pelago.modelFabric.sheet.deleteTitle', 'Remove provider')}
+              {t('pelago.modelFabric.sheet.deleteTitle', 'Remove this AI service')}
             </div>
             <p className="text-3xs text-muted-foreground">
               {inUseCount > 0
                 ? t(
                     'pelago.modelFabric.sheet.deleteInUseWarn',
-                    'Currently assigned to {{count}} employee(s). Active gateway tokens will be revoked.',
+                    '{{count}} employee(s) use it now. After you remove it, choose another model for them.',
                     { count: inUseCount }
                   )
                 : t(
                     'pelago.modelFabric.sheet.deleteHint',
-                    'Permanently removes this endpoint and its encrypted API keys.'
+                    'Deletes its address and saved keys. This cannot be undone.'
                   )}
             </p>
           </div>
@@ -204,6 +208,7 @@ function ProviderSheetBody({
 
 export function PelagoModelFabricProviderSheet({
   provider,
+  initialCheck = null,
   targetKey,
   inUseCount,
   target,
@@ -213,6 +218,8 @@ export function PelagoModelFabricProviderSheet({
   onDeleted
 }: {
   provider: ModelFabricProvider | null
+  /** What the check found that opened this sheet; null when the reader opened it. */
+  initialCheck?: ModelFabricCheck | null
   targetKey: string
   inUseCount: number
   target?: ZtcSharedRuntimeTarget
@@ -274,10 +281,10 @@ export function PelagoModelFabricProviderSheet({
     await runWithFinally(
       async () => {
         const ok = await confirmDiscard({
-          title: t('pelago.modelFabric.sheet.discardTitle', 'Discard unsaved provider changes?'),
+          title: t('pelago.modelFabric.sheet.discardTitle', 'Leave without saving?'),
           description: t(
             'pelago.modelFabric.sheet.discardDesc',
-            'You have unsaved endpoint, key, or model edits in this provider sheet.'
+            'Your changes to the connection, keys or models are not saved yet.'
           )
         })
         if (ok) {
@@ -320,6 +327,7 @@ export function PelagoModelFabricProviderSheet({
           <ProviderSheetBody
             key={scopeKey}
             provider={provider}
+            initialCheck={initialCheck}
             scopeKey={scopeKey}
             inUseCount={inUseCount}
             target={target}
@@ -344,7 +352,7 @@ export function PelagoModelFabricProviderSheet({
               {t('pelago.modelFabric.configureBtn', 'Configure')}
             </SheetTitle>
             <SheetDescription className="sr-only">
-              {t('pelago.modelFabric.sheet.endpointTitle', 'Endpoint & Failover')}
+              {t('pelago.modelFabric.sheet.endpointTitle', 'Connection')}
             </SheetDescription>
           </>
         )}

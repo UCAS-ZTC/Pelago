@@ -1,7 +1,6 @@
-// Endpoint, protocol, auth-header, private-LAN, failover & probe/sync form inside Provider Sheet.
+// Connection settings of a provider: name, address and key first, expert fields folded away, tried on save.
 import React, { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -15,46 +14,50 @@ import { Switch } from '@/components/ui/switch'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { runWithFinally } from '@/lib/run-with-finally'
+import { parseBatchApiKeys } from '../../../../../../shared/model-fabric/model-fabric-batch-keys'
+import { inspectProviderKeyOriginBinding } from '../../../../../../shared/model-fabric/model-fabric-key-origin-binding'
 import {
   getModelFabricPreset,
   resolvePresetProtocolDefaults
 } from '../../../../../../shared/model-fabric/model-fabric-presets'
 import {
-  MODEL_FABRIC_AUTH_MODES,
   MODEL_FABRIC_PROTOCOLS,
   type ModelFabricAuthMode,
   type ModelFabricCacheAffinityMode,
-  type ModelFabricProbeResult,
   type ModelFabricProtocol,
   type ModelFabricProvider
 } from '../../../../../../shared/model-fabric/model-fabric-schemas'
 import { normalizeProviderBaseUrl } from '../../../../../../shared/model-fabric/model-fabric-url-normalization'
+import { checkSavedProvider, formatBatchKeyValidationError } from './pelago-model-fabric-add-submit'
 import {
-  probeModelFabricEndpoint,
-  syncModelFabricModels,
-  upsertModelFabricProvider
-} from './pelago-model-fabric-client'
+  describeModelFabricCheck,
+  type ModelFabricCheck,
+  toastModelFabricCheck
+} from './pelago-model-fabric-check'
+import { syncModelFabricModels } from './pelago-model-fabric-client'
+import { saveModelFabricEndpoint } from './pelago-model-fabric-endpoint-save'
 import {
   DESTRUCTIVE_TEXT_CLASS,
   localizeUrlValidationReason,
-  modelFabricAuthModeLabel,
-  modelFabricLearnedHeaderLabel,
   modelFabricProtocolLabel,
-  parseModelFabricAuthMode,
   parseModelFabricProtocol
 } from './pelago-model-fabric-labels'
+import { PelagoModelFabricCheckNotice } from './PelagoModelFabricCheckNotice'
+import { PelagoModelFabricEndpointAdvanced } from './PelagoModelFabricEndpointAdvanced'
 import { PelagoModelFabricEndpointActions } from './PelagoModelFabricMagpieProbeBox'
-import { PelagoModelFabricCacheAffinitySelect } from './PelagoModelFabricRoutingSelects'
 import type { ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
 
 export function PelagoModelFabricEndpointForm({
   provider,
+  initialCheck = null,
   target,
   offline,
   onDirtyChange,
   onUpdated
 }: {
   provider: ModelFabricProvider
+  /** What the check found that brought the reader here. */
+  initialCheck?: ModelFabricCheck | null
   target?: ZtcSharedRuntimeTarget
   offline?: boolean
   onDirtyChange?: (dirty: boolean) => void
@@ -78,7 +81,8 @@ export function PelagoModelFabricEndpointForm({
   const [saving, setSaving] = useState(false)
   const [probing, setProbing] = useState(false)
   const [syncing, setSyncing] = useState(false)
-  const [probeResult, setProbeResult] = useState<ModelFabricProbeResult | null>(null)
+  const [check, setCheck] = useState<ModelFabricCheck | null>(initialCheck)
+  const [newKey, setNewKey] = useState('')
   const urlTouchedRef = useRef(false)
   const authTouchedRef = useRef(false)
 
@@ -89,7 +93,20 @@ export function PelagoModelFabricEndpointForm({
     protocol !== provider.protocol ||
     authMode !== provider.authHeaderMode ||
     allowPrivate !== Boolean(provider.allowPrivateNetwork)
+  const keysDropped =
+    Boolean(norm?.ok) &&
+    inspectProviderKeyOriginBinding(provider, {
+      baseUrl: norm?.ok ? norm.normalized : provider.baseUrl,
+      protocol,
+      authHeaderMode: authMode,
+      allowPrivateNetwork: allowPrivate
+    }).requiresKeyReset
+  const needsKey = authMode !== 'none' && (keysDropped || provider.keys.length === 0)
+  const typedKey = needsKey && newKey.trim() ? parseBatchApiKeys(newKey, 1) : null
+  const keyProblem = typedKey ? formatBatchKeyValidationError(typedKey, false, t) : null
+  const keyToSave = keyProblem ? null : (typedKey?.keys[0] ?? null)
   const isMetaDirty =
+    typedKey !== null ||
     label.trim() !== provider.label ||
     isEndpointDirty ||
     enabled !== provider.enabled ||
@@ -103,6 +120,13 @@ export function PelagoModelFabricEndpointForm({
   }, [isMetaDirty, onDirtyChange])
 
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange])
+
+  const showCheck = (next: ModelFabricCheck) => {
+    setCheck(next)
+    if (next.issue === null) {
+      toastModelFabricCheck(next)
+    }
+  }
 
   const handleProtocolChange = (raw: string) => {
     const nextProto = parseModelFabricProtocol(raw)
@@ -138,18 +162,24 @@ export function PelagoModelFabricEndpointForm({
     )
   }
 
+  const canSave =
+    Boolean(norm?.ok && label.trim()) &&
+    !keyProblem &&
+    !(needsKey && keysDropped && keyToSave === null)
+  const tryOnSave = enabled && (isEndpointDirty || keyToSave !== null)
+
   const handleSave = () => {
-    if (!norm?.ok || !label.trim()) {
+    if (!norm?.ok || !canSave) {
       return
     }
     const cdMs = Math.max(1_000, Math.min(3_600_000, Math.round((Number(cooldownSec) || 60) * 1000)))
     const attempts = Math.max(1, Math.min(32, Math.round(Number(maxAttempts) || 3)))
     runOp(
       setSaving,
-      t('pelago.modelFabric.sheet.saveFailed', 'Could not save provider settings.'),
+      t('pelago.modelFabric.sheet.saveFailed', 'Could not save the settings.'),
       async () => {
-        const res = await upsertModelFabricProvider(
-          {
+        const res = await saveModelFabricEndpoint({
+          input: {
             id: provider.id,
             label: label.trim(),
             presetId: provider.presetId,
@@ -161,14 +191,28 @@ export function PelagoModelFabricEndpointForm({
             cacheAffinity: cacheAffinity === 'auto' ? null : cacheAffinity,
             failover: { cooldownMs: cdMs, maxAttempts: attempts }
           },
-          target
-        )
+          dropSavedKeys: keysDropped,
+          newKey: keyToSave,
+          tryIt: tryOnSave,
+          target,
+          t
+        })
         setBaseUrl(res.provider.baseUrl)
         setCooldownSec(String(Math.round(res.provider.failover.cooldownMs / 1000)))
         setMaxAttempts(String(res.provider.failover.maxAttempts))
         setCacheAffinity(res.provider.cacheAffinity ?? 'auto')
         onUpdated(res.provider)
-        toast.success(t('pelago.modelFabric.sheet.saved', 'Provider settings saved.'))
+        if (res.keyError) {
+          throw new Error(res.keyError)
+        }
+        if (res.provider.keys.length > 0) {
+          setNewKey('')
+        }
+        if (res.check) {
+          showCheck(res.check)
+        } else {
+          toast.success(t('pelago.modelFabric.sheet.saved', 'Settings saved.'))
+        }
       }
     )
   }
@@ -176,29 +220,23 @@ export function PelagoModelFabricEndpointForm({
   const handleProbe = () =>
     runOp(
       setProbing,
-      t('pelago.modelFabric.sheet.probeFail', 'Connection test failed.'),
+      t('pelago.modelFabric.sheet.probeFail', 'The connection could not be tested.'),
       async () => {
-        const res = await probeModelFabricEndpoint({ providerId: provider.id }, target)
-        setProbeResult(res)
-        if (res.ok) {
-          toast.success(
-            t('pelago.modelFabric.sheet.probeOk', 'Connected in {{ms}} ms ({{count}} models).', {
-              ms: res.latencyMs,
-              count: res.discoveredModels.length
-            })
-          )
-        }
+        const res = await checkSavedProvider(provider, target, t)
+        onUpdated(res.provider)
+        showCheck(res.check)
       }
     )
 
   const handleSync = () =>
-    runOp(setSyncing, t('pelago.modelFabric.sheet.syncFail', 'Model sync failed.'), async () => {
+    runOp(setSyncing, t('pelago.modelFabric.sheet.syncFail', 'Could not update the model list.'), async () => {
       const res = await syncModelFabricModels(provider.id, target)
-      setProbeResult(res.probe)
+      const current = res.probe.ok ? res.provider : provider
+      setCheck(describeModelFabricCheck(t, current, res.probe))
       if (res.probe.ok) {
-        onUpdated(res.provider)
+        onUpdated(current)
         toast.success(
-          t('pelago.modelFabric.sheet.syncOk', 'Synced {{count}} model(s) from endpoint.', {
+          t('pelago.modelFabric.sheet.syncOk', 'The model list is up to date: {{count}} models.', {
             count: res.probe.discoveredModels.length
           })
         )
@@ -209,7 +247,7 @@ export function PelagoModelFabricEndpointForm({
     <section className="space-y-3 rounded-xl border border-border bg-card/50 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-semibold text-foreground">
-          {t('pelago.modelFabric.sheet.endpointTitle', 'Endpoint & Failover')}
+          {t('pelago.modelFabric.sheet.endpointTitle', 'Connection')}
         </span>
         <div className="flex items-center gap-2">
           <Label htmlFor="pmf-sheet-enabled" variant="settings">
@@ -227,6 +265,8 @@ export function PelagoModelFabricEndpointForm({
         </div>
       </div>
 
+      <PelagoModelFabricCheckNotice check={check} />
+
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         <div className="min-w-0 space-y-1">
           <Label htmlFor="pmf-sheet-label" variant="settings">
@@ -243,7 +283,7 @@ export function PelagoModelFabricEndpointForm({
         </div>
         <div className="min-w-0 space-y-1">
           <Label htmlFor="pmf-sheet-proto" variant="settings">
-            {t('pelago.modelFabric.field.protocol', 'Wire Protocol')}
+            {t('pelago.modelFabric.field.protocol', 'API format')}
           </Label>
           <Select value={protocol} disabled={busy} onValueChange={handleProtocolChange}>
             <SelectTrigger id="pmf-sheet-proto" size="xs" density="compact" className="w-full">
@@ -262,7 +302,7 @@ export function PelagoModelFabricEndpointForm({
 
       <div className="space-y-1">
         <Label htmlFor="pmf-sheet-url" variant="settings">
-          {t('pelago.modelFabric.field.baseUrl', 'Base URL')}
+          {t('pelago.modelFabric.field.baseUrl', 'Address (Base URL)')}
         </Label>
         <Input
           id="pmf-sheet-url"
@@ -290,107 +330,65 @@ export function PelagoModelFabricEndpointForm({
         ) : null}
       </div>
 
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-1">
-            <Label htmlFor="pmf-sheet-auth" variant="settings">
-              {t('pelago.modelFabric.field.authMode', 'Auth Header')}
-            </Label>
-            {provider.authHeaderMode === 'auto' && provider.learnedAuthHeader ? (
-              <Badge variant="secondary">
-                <span className="text-3xs">
-                  {modelFabricLearnedHeaderLabel(provider.learnedAuthHeader)}
-                </span>
-              </Badge>
-            ) : null}
-          </div>
-          <Select
-            value={authMode}
-            disabled={busy}
-            onValueChange={(v) => {
-              const parsed = parseModelFabricAuthMode(v)
-              if (parsed) {
-                authTouchedRef.current = true
-                setAuthMode(parsed)
-              }
-            }}
-          >
-            <SelectTrigger id="pmf-sheet-auth" size="xs" density="compact" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {MODEL_FABRIC_AUTH_MODES.map((m) => (
-                <SelectItem key={m} value={m}>
-                  {modelFabricAuthModeLabel(t, m)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="min-w-0 space-y-1">
-          <Label htmlFor="pmf-sheet-cd" variant="settings">
-            {t('pelago.modelFabric.field.cooldownSec', 'Cooldown (s)')}
+      {needsKey ? (
+        <div className="space-y-1">
+          <Label htmlFor="pmf-sheet-key" variant="settings">
+            {t('pelago.modelFabric.keys.secretField', 'API key')}
           </Label>
+          {keysDropped ? (
+            <p role="status" className="text-2xs text-foreground">
+              {t(
+                'pelago.modelFabric.sheet.keysStayBehind',
+                'You changed the connection. For your safety, the saved key is not sent to the new address and is deleted when you save. Enter the key for the new address.'
+              )}
+            </p>
+          ) : null}
           <Input
-            id="pmf-sheet-cd"
-            type="number"
+            id="pmf-sheet-key"
+            type="password"
             variant="code"
-            min={1}
-            max={3600}
             density="compact"
+            autoComplete="off"
+            spellCheck={false}
             disabled={busy}
-            value={cooldownSec}
-            onChange={(e) => setCooldownSec(e.target.value)}
+            aria-invalid={Boolean(keyProblem) || undefined}
+            value={newKey}
+            placeholder="sk-..."
+            onChange={(e) => setNewKey(e.target.value)}
           />
+          {keyProblem ? (
+            <p role="alert" className={cn('text-3xs', DESTRUCTIVE_TEXT_CLASS)}>
+              {keyProblem}
+            </p>
+          ) : null}
         </div>
-        <div className="min-w-0 space-y-1">
-          <Label htmlFor="pmf-sheet-attempts" variant="settings">
-            {t('pelago.modelFabric.field.maxAttempts', 'Max attempts')}
-          </Label>
-          <Input
-            id="pmf-sheet-attempts"
-            type="number"
-            variant="code"
-            min={1}
-            max={32}
-            density="compact"
-            disabled={busy}
-            value={maxAttempts}
-            onChange={(e) => setMaxAttempts(e.target.value)}
-          />
-        </div>
-      </div>
+      ) : keysDropped ? (
+        <p role="status" className="text-2xs text-foreground">
+          {t(
+            'pelago.modelFabric.sheet.keysDropped',
+            'You changed the connection. The saved key is deleted when you save.'
+          )}
+        </p>
+      ) : null}
 
-      <PelagoModelFabricCacheAffinitySelect
-        id="pmf-sheet-affinity"
-        value={cacheAffinity}
-        strategy={provider.keyStrategy ?? 'order'}
-        disabled={busy}
-        onChange={setCacheAffinity}
+      <PelagoModelFabricEndpointAdvanced
+        provider={provider}
+        check={check}
+        busy={busy}
+        authMode={authMode}
+        cooldownSec={cooldownSec}
+        maxAttempts={maxAttempts}
+        cacheAffinity={cacheAffinity}
+        allowPrivate={allowPrivate}
+        onAuthModeChange={(next) => {
+          authTouchedRef.current = true
+          setAuthMode(next)
+        }}
+        onCooldownSecChange={setCooldownSec}
+        onMaxAttemptsChange={setMaxAttempts}
+        onCacheAffinityChange={setCacheAffinity}
+        onAllowPrivateChange={setAllowPrivate}
       />
-
-      <div className="flex items-center justify-between gap-2 rounded-md border border-border/70 bg-background/60 px-2.5 py-2">
-        <div className="min-w-0 space-y-0.5">
-          <Label htmlFor="pmf-sheet-private" variant="control">
-            <span className="text-2xs font-medium text-foreground">
-              {t('pelago.modelFabric.field.allowPrivate', 'Allow private LAN addresses')}
-            </span>
-          </Label>
-          <p className="text-3xs text-muted-foreground">
-            {t(
-              'pelago.modelFabric.field.allowPrivateHint',
-              'Enable only for self-hosted RFC1918/Tailscale gateways. Cloud IMDS stays blocked.'
-            )}
-          </p>
-        </div>
-        <Switch
-          id="pmf-sheet-private"
-          size="compact"
-          checked={allowPrivate}
-          disabled={busy}
-          onCheckedChange={setAllowPrivate}
-        />
-      </div>
 
       <PelagoModelFabricEndpointActions
         busy={busy}
@@ -399,9 +397,8 @@ export function PelagoModelFabricEndpointForm({
         syncing={syncing}
         isEndpointDirty={isEndpointDirty}
         isMetaDirty={isMetaDirty}
-        canSave={Boolean(norm?.ok && label.trim())}
-        provider={provider}
-        probeResult={probeResult}
+        canSave={canSave}
+        checkOnSave={tryOnSave}
         onProbe={handleProbe}
         onSync={handleSync}
         onSave={handleSave}
