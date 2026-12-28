@@ -23,7 +23,7 @@ import type { Bot } from '../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import { PelagoCompanyBlueprintsSection } from './PelagoCompanyBlueprintsSection'
-import { pickTriageBot } from '../ztc-events/pelago-triage-bot'
+import { pickTriageBot } from '../../../../shared/ztc-bots/pelago-triage-bot'
 import { executePelagoPlaybook, type PelagoPlaybookId } from './pelago-playbook-actions'
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
 

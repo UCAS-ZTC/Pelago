@@ -17,6 +17,7 @@ import type { BotsDbWorkerClient } from '../db-worker/bots-db-worker-client'
 import type { ZtcCardsHost } from '../ztc-cards/ztc-cards-host'
 import { wakeBotFromZtcEvent } from './ztc-event-bot-wake'
 import { runEventPipelineRoute, runSandboxedEventCommand } from './ztc-event-command-runner'
+import { refreshFailureTriageOnStartup } from './ztc-event-default-triage'
 import { ZtcEventEngine } from './ztc-event-engine'
 import { automationRunErrorText, turnFailureOwner, turnFailureResult } from './ztc-event-failure-facts'
 import { ztcEventsStoreFile, type ZtcEventsRemote } from './ztc-events-ops'
@@ -137,9 +138,8 @@ export class ZtcEventsHost {
   }
 
   startWebhookIfEnabled(): void {
-    if (this.disposed) {
-      return
-    }
+    if (this.disposed) { return }
+    void refreshFailureTriageOnStartup(this.engine, () => this.hasActiveStore(), () => this.deps.runtime().bots.list())
     void this.deps.runtime().pelagoOrg.reconcileOnStartup()
     void this.deps.runtime().pelagoPipelines.start()
     void this.webhook.startIfEnabled().catch((error: unknown) => {
