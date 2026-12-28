@@ -292,14 +292,16 @@ export async function searchZtcSharedMemory(
   }
   scored.sort((a, b) => b.score - a.score || a.order - b.order)
   const merged = scored.slice(0, 100).map(({ file, line }) => ({ file, line }))
+  const normalizeMatchKey = (file: string, line: string): string =>
+    `${file}\0${line.trim().replace(/^[-*+]\s+/, '').trim()}`
   if (fs === localBotHomeFilesystem) {
     try {
       const semantic = await searchSharedBrainDerivedMemory(trimmedQuery, { botsRoot, limit: 24 })
-      const seen = new Set(merged.map((m) => `${m.file}\0${m.line}`))
+      const seen = new Set(merged.map((m) => normalizeMatchKey(m.file, m.line)))
       for (const hit of semantic.hits) {
         if (hit.hybridScore <= 0) { continue }
         const relFile = hit.sourceId.startsWith('shared:') ? hit.sourceId.slice(7) : ZTC_SHARED_MEMORY_FILE
-        const key = `${relFile}\0${hit.content}`
+        const key = normalizeMatchKey(relFile, hit.content)
         if (!seen.has(key)) {
           seen.add(key)
           merged.push({ file: relFile, line: hit.content })
@@ -313,10 +315,6 @@ export async function searchZtcSharedMemory(
 }
 
 export {
-  deleteZtcSharedTopic,
-  readZtcSharedTopic,
-  serializedZtcTopicOp,
-  writeZtcSharedTopic,
-  writeZtcSharedTopicChecked,
-  type WriteZtcSharedTopicResult
+  deleteZtcSharedTopic, readZtcSharedTopic, serializedZtcTopicOp,
+  writeZtcSharedTopic, writeZtcSharedTopicChecked, type WriteZtcSharedTopicResult
 } from './ztc-shared-topic-store'

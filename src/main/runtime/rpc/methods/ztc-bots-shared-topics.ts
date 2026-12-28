@@ -6,6 +6,9 @@ import {
   ZtcSharedTopicWriteParams
 } from '../../../../shared/ztc-bots/ztc-shared-bot-contract'
 import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
+import { serializeScrubbedAuditSnapshot } from '../../../bots/pelago-org/pelago-shared-hub-governance'
+import { assertNoSecretsInStagedWrite } from '../../../bots/pelago-org/pelago-subordinate-fs-safe'
+import { syncSharedBrainDerivedMemoryIndex } from '../../../bots/memory-index/shared-memory-derived-index'
 import {
   deleteZtcSharedTopic,
   readZtcSharedTopic,
@@ -36,6 +39,7 @@ export const ZTC_BOTS_SHARED_TOPIC_METHODS = [
       const gate = await authorizePelagoGovernance(context, params, {
         action: 'shared_memory.edit'
       })
+      await assertNoSecretsInStagedWrite(params.content, `_shared/memory/${params.name}`)
       if (gate.verdict === 'propose') {
         const proposal = await context.runtime.pelagoOrg.createProposal({
           actorBotId: gate.actorBot.id,
@@ -66,7 +70,7 @@ export const ZTC_BOTS_SHARED_TOPIC_METHODS = [
       if (!outcome.writeResult.ok) {
         return outcome.writeResult
       }
-      if (gate.actorKind === 'bot') {
+      if (gate.actorKind === 'bot' && outcome.before !== params.content) {
         await context.runtime.pelagoOrg.recordAudit({
           actorKind: 'bot',
           actorBotId: gate.actorBot.id,
@@ -77,10 +81,11 @@ export const ZTC_BOTS_SHARED_TOPIC_METHODS = [
           targetId: `_shared/memory/${params.name}`,
           summary: `Updated shared topic memory/${params.name}`,
           reason: params.reason ?? null,
-          beforeJson: JSON.stringify({ name: params.name, content: outcome.before }),
-          afterJson: JSON.stringify({ name: params.name, content: params.content })
+          beforeJson: await serializeScrubbedAuditSnapshot({ name: params.name, content: outcome.before }),
+          afterJson: await serializeScrubbedAuditSnapshot({ name: params.name, content: params.content })
         })
       }
+      void syncSharedBrainDerivedMemoryIndex().catch(() => undefined)
       return { ok: true as const, saved: params.name, signature: outcome.writeResult.signature }
     }
   }),
@@ -111,7 +116,7 @@ export const ZTC_BOTS_SHARED_TOPIC_METHODS = [
         const deletedRes = await deleteZtcSharedTopic(params.name)
         return { prev: before, res: deletedRes }
       })
-      if (gate.actorKind === 'bot') {
+      if (gate.actorKind === 'bot' && res.deleted) {
         await context.runtime.pelagoOrg.recordAudit({
           actorKind: 'bot',
           actorBotId: gate.actorBot.id,
@@ -122,9 +127,12 @@ export const ZTC_BOTS_SHARED_TOPIC_METHODS = [
           targetId: `_shared/memory/${params.name}`,
           summary: `Deleted shared topic memory/${params.name}`,
           reason: params.reason ?? null,
-          beforeJson: JSON.stringify({ name: params.name, content: prev }),
-          afterJson: JSON.stringify({ name: params.name, deleted: res.deleted })
+          beforeJson: await serializeScrubbedAuditSnapshot({ name: params.name, content: prev }),
+          afterJson: await serializeScrubbedAuditSnapshot({ name: params.name, deleted: res.deleted })
         })
+      }
+      if (res.deleted) {
+        void syncSharedBrainDerivedMemoryIndex().catch(() => undefined)
       }
       return res
     }

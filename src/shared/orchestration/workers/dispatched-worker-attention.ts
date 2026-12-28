@@ -22,14 +22,37 @@ export function isCoordinatorOnlyNews(
   return agentState === 'done' && reportsToCoordinator(readOrchestration())
 }
 
+const SUPERIOR_DELEGATION_PROMPT_RE =
+  /^\[Pelago (?:Directive|Rework Request|auto-escalation)[^\]]*\]/i
+const OWNER_DIRECTIVE_ORIGIN_RE = /\bFrom:\s*Your Human Owner\s*\]/i
+
+/** True when a chat prompt is a subordinate delegation turn dispatched by a superior bot (not the human owner). */
+export function isSuperiorDelegationPrompt(prompt: string | null | undefined): boolean {
+  if (!prompt) {
+    return false
+  }
+  const trimmed = prompt.trimStart()
+  if (trimmed.startsWith('[Pelago Directive \u00b7')) {
+    return !OWNER_DIRECTIVE_ORIGIN_RE.test(trimmed.slice(0, 240))
+  }
+  return SUPERIOR_DELEGATION_PROMPT_RE.test(trimmed)
+}
+
 /** The same rule for a chat edge: a failed turn that leaves a prompt waiting still needs the person. */
 export function isCoordinatorOnlyChatNews(
   edge: AgentSessionAttentionEdge,
   agentState: AgentStatusState,
-  readOrchestration: ReadOrchestration
+  readOrchestration: ReadOrchestration,
+  prompt?: string | null
 ): boolean {
   const leavesPrompt = edge.type === 'completion' && edge.completion.awaitingUser === true
-  return !leavesPrompt && isCoordinatorOnlyNews(agentState, readOrchestration)
+  if (leavesPrompt) {
+    return false
+  }
+  if (agentState === 'done' && isSuperiorDelegationPrompt(prompt)) {
+    return true
+  }
+  return isCoordinatorOnlyNews(agentState, readOrchestration)
 }
 
 /** A title waiting for approval outranks the hook row's state, whatever the hooks last said. */

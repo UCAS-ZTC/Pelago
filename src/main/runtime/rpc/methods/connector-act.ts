@@ -155,7 +155,7 @@ export async function actAsBot(
   if (!cloud || !features) {
     throw new ConnectorActError(
       'connector_not_connected',
-      "Orca isn't connected to Orca Cloud: sign in to Orca Cloud and connect a bot to Slack, Linear or GitHub, then try again."
+      "Pelago isn't connected to Pelago Cloud (Local-First mode): enable Cloud Compatibility in Settings -> Advanced and connect a bot to Slack, Linear, or GitHub if you need cloud connectors."
     )
   }
   if (!features.has('actions' satisfies ConnectorCloudFeature)) {

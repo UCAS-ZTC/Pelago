@@ -240,7 +240,7 @@ function serviceLines(service: BotConnectorService, botName: string): string[] {
       : service.source === 'github'
         ? service.wakes
           ? `  GitHub webhook/event wake (automatic triggers): Connected — Pelago wakes ${botName} on @mentions and watched events here.`
-          : `  GitHub webhook/event wake (automatic triggers — requires webhook/event rule): Not configured. CLI login (\`gh\`) only enables active commands; run \`pelago bot connectors --offer github\` or configure \`pelago event list\` for automatic triggers.`
+          : `  GitHub webhook/event wake (automatic triggers — requires webhook/event rule): Not configured. CLI login (\`gh\`) only enables active commands; run \`pelago bot connectors --offer github\` or configure \`pelago event rules list\` for automatic triggers.`
         : service.wakes
           ? `  Connected: Pelago wakes ${botName} on @mentions and watched events here.`
           : `  Not connected for wakes: \`pelago bot connectors --offer ${service.source}\` to be @mentioned or to watch.`

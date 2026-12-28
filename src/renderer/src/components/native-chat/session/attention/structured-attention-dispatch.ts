@@ -105,6 +105,7 @@ function dispatchStructuredAttention(
   const state = useAppStore.getState()
   const paneKey = chatPaneKey(tab.entityId)
   const readOrchestration = () => canonicalOrchestrationForRow(state, paneKey)
+  const currentPrompt = state.agentStatusByPaneKey.get(paneKey)?.prompt
   const readExecutionHostId = () =>
     executionHostIdForNotificationOwner(resolveNotificationTabOwner(state, tab)) ??
     (subscriptionTarget?.kind === 'environment'
@@ -120,7 +121,7 @@ function dispatchStructuredAttention(
       // Host journal edges prove fresh activity even without a rendered transcript; still require current tab ownership.
       hasFreshActivityEvidence: true,
       coordinatorOnlyNews: () =>
-        isCoordinatorOnlyChatNews(edge, news.agentState, readOrchestration),
+        isCoordinatorOnlyChatNews(edge, news.agentState, readOrchestration, currentPrompt),
       // A bot group member is a bot itself, whatever room it talks in.
       botSpawnedNews: () =>
         botHome === null &&

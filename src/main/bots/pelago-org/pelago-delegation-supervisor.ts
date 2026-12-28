@@ -236,12 +236,18 @@ export class PelagoDelegationSupervisor {
     }
 
     const now = this.now()
-    const active = await store.updateDelegation(
-      created.delegationId,
-      { assigneeSessionId: sessionId, status: 'in_progress', lastActivityAt: now },
-      now,
-      ['assigned']
-    )
+    let active: PelagoDelegationRecord | null
+    try {
+      active = await store.updateDelegation(
+        created.delegationId,
+        { assigneeSessionId: sessionId, status: 'in_progress', lastActivityAt: now },
+        now,
+        ['assigned']
+      )
+    } catch (error) {
+      await this.deps.cancelSessionTurn?.(sessionId, created.delegationId).catch(() => undefined)
+      throw error
+    }
     if (!active) {
       await this.deps.cancelSessionTurn?.(sessionId).catch(() => undefined)
       return (await store.getDelegation(created.delegationId)) ?? created

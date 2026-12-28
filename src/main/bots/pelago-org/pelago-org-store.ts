@@ -124,7 +124,7 @@ export class PelagoOrgStore {
   static open(path: string): PelagoOrgStore {
     const db = openWalDatabase({
       path,
-      schemaVersion: 1,
+      schemaVersion: 2,
       migrate: (conn) => {
         conn.exec(PELAGO_ORG_SCHEMA)
         conn.exec(deptQ.PELAGO_DEPARTMENTS_SCHEMA)
