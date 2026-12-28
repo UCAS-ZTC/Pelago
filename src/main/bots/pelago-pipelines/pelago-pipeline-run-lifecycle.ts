@@ -101,6 +101,7 @@ export async function executePipelineRunLifecycle(args: {
       payload: {
         runId: claimed.runId,
         pipelineId: def.pipelineId,
+        pipelineName: def.name,
         ancestorPipelineIds,
         ...payload
       },

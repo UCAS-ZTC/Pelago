@@ -99,7 +99,12 @@ export async function expireApprovalRunIfTimedOut(
       subject: expired.runId,
       correlationId: expired.correlationId,
       depth: expired.pipelineDepth + 1,
-      payload: { runId: expired.runId, pipelineId: expired.pipelineId, error: errMsg },
+      payload: {
+        runId: expired.runId,
+        pipelineId: expired.pipelineId,
+        pipelineName: expired.pipelineName,
+        error: errMsg
+      },
       result: { ok: false, status: 'failed', error: errMsg, reason: 'approval_timeout' }
     })
   }

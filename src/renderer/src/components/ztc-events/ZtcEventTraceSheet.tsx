@@ -263,7 +263,7 @@ export function ZtcEventTraceSheet({
                         title={event.source}
                         className="truncate text-2xs text-muted-foreground"
                       >
-                        {eventSourceName(event.source, employees)}
+                        {eventSourceName(event, employees)}
                       </span>
                     </div>
                     <Button

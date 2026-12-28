@@ -107,7 +107,7 @@ export function ZtcEventStreamTimelineCard({
         ev.type.toLowerCase().includes(q) ||
         triggerLabel.includes(q) ||
         ev.source.toLowerCase().includes(q) ||
-        eventSourceName(ev.source, employees).toLowerCase().includes(q) ||
+        eventSourceName(ev, employees).toLowerCase().includes(q) ||
         (ev.subject?.toLowerCase().includes(q) ?? false) ||
         ev.correlationId.toLowerCase().includes(q) ||
         preview.includes(q)
@@ -344,7 +344,7 @@ export function ZtcEventStreamTimelineCard({
                       </span>
                       <span className="flex min-w-0 flex-wrap items-center gap-1 text-3xs text-muted-foreground">
                         <span className="max-w-full truncate" title={ev.source}>
-                          {eventSourceName(ev.source, employees)}
+                          {eventSourceName(ev, employees)}
                         </span>
                         {subject ? (
                           <span

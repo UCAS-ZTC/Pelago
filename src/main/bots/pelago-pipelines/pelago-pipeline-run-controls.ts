@@ -280,7 +280,12 @@ export async function decidePipelineGate(
         subject: runId,
         correlationId: rejected.correlationId,
         depth: rejected.pipelineDepth + 1,
-        payload: { runId, pipelineId: rejected.pipelineId, error: errMsg },
+        payload: {
+          runId,
+          pipelineId: rejected.pipelineId,
+          pipelineName: rejected.pipelineName,
+          error: errMsg
+        },
         result: { ok: false, status: 'failed', error: errMsg }
       })
     }

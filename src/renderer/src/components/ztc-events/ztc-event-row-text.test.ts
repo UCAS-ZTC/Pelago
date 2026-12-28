@@ -6,9 +6,22 @@ const ID = '84494a29-d524-49af-9752-988c1102ac42'
 describe('one line of the event history', () => {
   it('names the employee instead of showing an id', () => {
     const employees = new Map([[ID, { name: 'Chief' }]])
-    expect(eventSourceName(`bot:${ID}`, employees)).toBe('Chief')
-    expect(eventSourceName('bot:removed', employees)).toBe('bot:removed')
-    expect(eventSourceName('git:pelago', employees)).toBe('git:pelago')
+    expect(eventSourceName({ source: `bot:${ID}` }, employees)).toBe('Chief')
+    expect(eventSourceName({ source: 'bot:removed' }, employees)).toBe('bot:removed')
+    expect(eventSourceName({ source: 'git:pelago' }, employees)).toBe('git:pelago')
+  })
+
+  it('names the scheduled task or pipeline that ran', () => {
+    const none = new Map<string, { name: string }>()
+    const source = `automation:${ID}`
+    expect(eventSourceName({ source, payload: { automationName: 'Morning list' } }, none)).toBe(
+      'Morning list'
+    )
+    expect(
+      eventSourceName({ source: `pipeline:${ID}`, payload: { pipelineName: 'Weekly report' } }, none)
+    ).toBe('Weekly report')
+    expect(eventSourceName({ source, payload: { automationName: 3 } }, none)).toBe(source)
+    expect(eventSourceName({ source }, none)).toBe(source)
   })
 
   it('leaves out subjects that are only an id', () => {
