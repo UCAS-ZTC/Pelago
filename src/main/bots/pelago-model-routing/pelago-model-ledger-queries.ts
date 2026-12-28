@@ -226,23 +226,33 @@ export type SessionUsageTotals = {
   costUsd: number
 }
 
-/** What one chat used between two times; `model` is the one that took the most calls. */
+/** What one chat used between two times; `model` is the one that took the most calls. With `turnId`
+ *  a turn's own total row, written after it ended, counts for that turn alone and at any time. */
 export function readSessionUsageTotals(
   db: SyncDatabase,
   sessionId: string,
   sinceMs: number,
-  untilMs: number
+  untilMs: number,
+  turnId?: string
 ): SessionUsageTotals {
+  const range = [sessionId, Math.floor(sinceMs), Math.ceil(untilMs)]
   const rows = db
     .prepare(
       `SELECT model, COUNT(*) AS calls, SUM(input_tokens) AS input_tokens,
               SUM(output_tokens) AS output_tokens, SUM(cache_read_tokens) AS cache_read_tokens,
               SUM(cache_creation_tokens) AS cache_creation_tokens, SUM(cost_usd) AS cost_usd
        FROM pelago_model_usage_events
-       WHERE session_id = ? AND created_at >= ? AND created_at <= ?
+       WHERE session_id = ? AND ${
+         turnId === undefined
+           ? 'created_at >= ? AND created_at <= ?'
+           : "((created_at >= ? AND created_at <= ? AND id NOT LIKE 'turn:%') OR id = ?)"
+       }
        GROUP BY model ORDER BY calls DESC, model`
     )
-    .all(sessionId, Math.floor(sinceMs), Math.ceil(untilMs)) as {
+    .all(
+      ...range,
+      ...(turnId === undefined ? [] : [`turn:${sessionId}:${turnId}`.slice(0, 200)])
+    ) as {
     model: string | null
     calls: number
     input_tokens: number

@@ -142,7 +142,7 @@ export async function recordUnevaluableAutomation(input: {
 }
 
 /** How late past grace a run may start: one 60 s tick to reach it and one for jitter. */
-const LATE_START_TOLERANCE_MS = 2 * 60 * 1000
+export const LATE_START_TOLERANCE_MS = 2 * 60 * 1000
 
 /** Whether a run starting now is past grace plus tolerance; the wake gate's own wait never counts. */
 export function missedBeyondGrace(input: {

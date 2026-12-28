@@ -16,7 +16,6 @@ import {
 } from '../../../shared/ztc-bots/pelago-org-schema'
 import { isOrgAncestor } from '../../../shared/ztc-bots/pelago-org-tree'
 import { resolveDelegationDispatchTarget } from './pelago-delegation-target'
-import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import { BOT_ORCA_CLI } from '../bot-preamble'
 import {
   actOnPelagoDelegation,
@@ -25,11 +24,8 @@ import {
   sweepStalledPelagoDelegations
 } from './pelago-delegation-actions'
 import { buildPelagoDirectivePrompt } from './pelago-delegation-prompts'
-import {
-  RECOVERABLE_DELEGATION_STATUSES,
-  abortBatchSiblingsOnFailFast,
-  notifyBatchBarrierIfComplete
-} from './pelago-delegation-wake'
+import { failDelegationDispatch } from './pelago-delegation-dispatch-failure'
+import { RECOVERABLE_DELEGATION_STATUSES } from './pelago-delegation-wake'
 import {
   handleSubordinateTurnFinished,
   reportPelagoDelegationLocked,
@@ -208,30 +204,13 @@ export class PelagoDelegationSupervisor {
         route
       )
     } catch (error) {
-      const vaultSecrets = this.deps.collectVaultSecrets
-        ? await this.deps.collectVaultSecrets().catch(() => [])
-        : []
-      const msg = scrubDirectToolText(
-        error instanceof Error ? error.message : String(error),
-        vaultSecrets
-      )
-      const failNow = this.now()
-      const failed = await store.updateDelegation(
+      await failDelegationDispatch(
+        this.deps,
         created.delegationId,
-        { status: 'failed', lastError: `Session start failed: ${msg}`, settledAt: failNow },
-        failNow
+        'Session start failed',
+        error,
+        this.now()
       )
-      this.deps.notifyChanged()
-      if (failed) {
-        await this.deps.syncDelegationBriefingCard?.(failed).catch(() => undefined)
-        await abortBatchSiblingsOnFailFast(
-          this.deps,
-          failed,
-          `Session start failed: ${msg}`,
-          failNow
-        )
-        await notifyBatchBarrierIfComplete(this.deps, failed, failNow)
-      }
       throw error
     }
 
@@ -246,6 +225,13 @@ export class PelagoDelegationSupervisor {
       )
     } catch (error) {
       await this.deps.cancelSessionTurn?.(sessionId, created.delegationId).catch(() => undefined)
+      await failDelegationDispatch(
+        this.deps,
+        created.delegationId,
+        'Recording the started session failed',
+        error,
+        now
+      )
       throw error
     }
     if (!active) {

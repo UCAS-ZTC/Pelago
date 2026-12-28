@@ -6,7 +6,10 @@ import {
   ZtcSharedTopicWriteParams
 } from '../../../../shared/ztc-bots/ztc-shared-bot-contract'
 import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
-import { serializeScrubbedAuditSnapshot } from '../../../bots/pelago-org/pelago-shared-hub-governance'
+import {
+  scrubAuditText,
+  serializeScrubbedAuditSnapshot
+} from '../../../bots/pelago-org/pelago-shared-hub-governance'
 import { assertNoSecretsInStagedWrite } from '../../../bots/pelago-org/pelago-subordinate-fs-safe'
 import { syncSharedBrainDerivedMemoryIndex } from '../../../bots/memory-index/shared-memory-derived-index'
 import {
@@ -39,6 +42,7 @@ export const ZTC_BOTS_SHARED_TOPIC_METHODS = [
       const gate = await authorizePelagoGovernance(context, params, {
         action: 'shared_memory.edit'
       })
+      const reason = params.reason ? await scrubAuditText(params.reason) : null
       await assertNoSecretsInStagedWrite(params.content, `_shared/memory/${params.name}`)
       if (gate.verdict === 'propose') {
         const proposal = await context.runtime.pelagoOrg.createProposal({
@@ -49,7 +53,7 @@ export const ZTC_BOTS_SHARED_TOPIC_METHODS = [
           action: 'shared_memory.edit',
           targetId: `_shared/memory/${params.name}`,
           summary: `Update shared topic memory/${params.name}`,
-          reason: params.reason ?? null,
+          reason,
           payloadJson: JSON.stringify({
             op: 'topic_write',
             name: params.name,
@@ -80,7 +84,7 @@ export const ZTC_BOTS_SHARED_TOPIC_METHODS = [
           action: 'shared_memory.edit',
           targetId: `_shared/memory/${params.name}`,
           summary: `Updated shared topic memory/${params.name}`,
-          reason: params.reason ?? null,
+          reason,
           beforeJson: await serializeScrubbedAuditSnapshot({ name: params.name, content: outcome.before }),
           afterJson: await serializeScrubbedAuditSnapshot({ name: params.name, content: params.content })
         })
@@ -97,6 +101,7 @@ export const ZTC_BOTS_SHARED_TOPIC_METHODS = [
       const gate = await authorizePelagoGovernance(context, params, {
         action: 'shared_memory.edit'
       })
+      const reason = params.reason ? await scrubAuditText(params.reason) : null
       if (gate.verdict === 'propose') {
         const proposal = await context.runtime.pelagoOrg.createProposal({
           actorBotId: gate.actorBot.id,
@@ -106,7 +111,7 @@ export const ZTC_BOTS_SHARED_TOPIC_METHODS = [
           action: 'shared_memory.edit',
           targetId: `_shared/memory/${params.name}`,
           summary: `Delete shared topic memory/${params.name}`,
-          reason: params.reason ?? null,
+          reason,
           payloadJson: JSON.stringify({ op: 'topic_delete', name: params.name })
         })
         return { deleted: false, pendingApproval: true, proposal }
@@ -126,7 +131,7 @@ export const ZTC_BOTS_SHARED_TOPIC_METHODS = [
           action: 'shared_memory.edit',
           targetId: `_shared/memory/${params.name}`,
           summary: `Deleted shared topic memory/${params.name}`,
-          reason: params.reason ?? null,
+          reason,
           beforeJson: await serializeScrubbedAuditSnapshot({ name: params.name, content: prev }),
           afterJson: await serializeScrubbedAuditSnapshot({ name: params.name, deleted: res.deleted })
         })

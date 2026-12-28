@@ -5,10 +5,13 @@ import type {
   AutomationRunUsage
 } from '../../../shared/automations/history/automation-run'
 import { agentSessionProviderHandleChainHead } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
+import { ANSWERED_TOGETHER_NOTICE } from '../../../shared/automations/history/automation-run-answered-together'
 import { getHostModelLedgerRemote } from '../../bots/pelago-model-routing/pelago-model-ledger-store'
+import { GATEWAY_USAGE_WAIT_MS } from '../../bots/pelago-model-routing/pelago-model-usage-recorder'
 import type { Store } from '../../persistence/loading-store/store'
 import { AutomationRunNotFoundError } from '../../persistence/scheduling-automations/automation-run-update-guard'
 import { readAgentSessionRecordStore } from '../../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
+import { readAutomationRunOwnTurn } from './run-own-turn'
 import type { AutomationRunWriter } from './run-writer'
 
 /** The run's chat record names Claude's session id, which the usage index keys exactly (#55925). */
@@ -63,14 +66,33 @@ function getAutomationUsageProvider(
 
 /** The Model Routing Center records every call it makes for a chat, whichever model answered. */
 async function collectRoutedRunUsage(
+  automation: Automation,
   run: AutomationRun,
   collectedAt: number
 ): Promise<AutomationRunUsage | null> {
   if (run.sessionKind !== 'chat' || !run.chatSessionId) {
     return null
   }
+  // The chat may answer others before, between and after this run, so only its own turn counts.
+  const turn = await readAutomationRunOwnTurn(run, Boolean(automation.bot)).catch(() => null)
+  if (!turn) {
+    return null
+  }
+  if (turn.kind === 'shared') {
+    return createUnavailableAutomationUsage(
+      collectedAt,
+      automation.agentId === 'pelago-direct' ? 'pelago-direct' : null,
+      'ambiguous_session',
+      ANSWERED_TOGETHER_NOTICE
+    )
+  }
   const used = await getHostModelLedgerRemote()
-    .readSessionUsage(run.chatSessionId, run.startedAt ?? run.createdAt, collectedAt)
+    .readSessionUsage(
+      run.chatSessionId,
+      turn.startedAt ?? run.startedAt ?? run.createdAt,
+      turn.completedAt === null ? collectedAt : turn.completedAt + GATEWAY_USAGE_WAIT_MS,
+      turn.turnId
+    )
     .catch(() => null)
   if (!used || used.calls === 0) {
     return null
@@ -160,7 +182,7 @@ export async function collectAutomationRunUsage({
         unavailable('codex', 'scan_failed', 'Codex usage was unavailable when this run finished.')
       )
   }
-  const direct = await collectRoutedRunUsage(run, collectedAt)
+  const direct = await collectRoutedRunUsage(automation, run, collectedAt)
   if (direct) {
     return direct
   }

@@ -10,6 +10,10 @@ import type { PelagoGovernanceAction } from '../../../../shared/ztc-bots/pelago-
 import { runtimeBotGroups } from '../../../bots/bot-group-runtime'
 import { generatePelagoDepartmentCharter } from '../../../bots/pelago-org/pelago-department-charter-ai'
 import {
+  departmentMemoryProposalPayload,
+  type DepartmentMemoryEdit
+} from '../../../bots/pelago-org/pelago-department-memory-proposal'
+import {
   readPelagoDepartmentMemory,
   withPelagoDepartmentMemoryLock,
   writePelagoDepartmentMemoryChecked
@@ -35,7 +39,7 @@ export function stripPelagoCaller<
   return safe
 }
 
-export const queueDepartmentProposal = (
+export const queueDepartmentProposal = async (
   runtime: OrcaRuntimeService,
   gate: BotDeptGate,
   action: PelagoGovernanceAction,
@@ -54,7 +58,11 @@ export const queueDepartmentProposal = (
       targetId,
       summary,
       reason: reason ?? null,
-      payloadJson: JSON.stringify(payload)
+      payloadJson: JSON.stringify(
+        action === 'department.memory.set'
+          ? await departmentMemoryProposalPayload(targetId, payload as DepartmentMemoryEdit)
+          : payload
+      )
     })
     .then((proposal) => ({ pendingApproval: true as const, proposal }))
 
@@ -227,7 +235,7 @@ export const PELAGO_DEPARTMENT_AUX_METHODS = [
           params.deptId,
           `Update department MEMORY.md for "${dept.name}"`,
           params.reason,
-          { deptId: params.deptId, text: params.text }
+          { text: params.text, expectedSignature: params.expectedSignature }
         )
       }
       return withPelagoDepartmentMemoryLock(params.deptId, async () => {

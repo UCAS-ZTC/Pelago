@@ -14,7 +14,10 @@ import {
   claudeUsageStateAccess
 } from '../../claude-usage/claude-usage-automation-attribution.test-fixture'
 import { readAgentSessionRecordStore } from '../../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
+import { readAutomationRunOwnTurn } from './run-own-turn'
 import { collectAutomationRunUsage } from './run-usage-collection'
+
+vi.mock('./run-own-turn', () => ({ readAutomationRunOwnTurn: vi.fn() }))
 
 const readSessionUsage = vi.hoisted(() => vi.fn())
 vi.mock('../../bots/pelago-model-routing/pelago-model-ledger-store', () => ({
@@ -120,6 +123,12 @@ it("matches a chat run's Claude usage by the head of its record's provider handl
 })
 
 it('reads what a built-in agent run spent from the Model Routing Center', async () => {
+  vi.mocked(readAutomationRunOwnTurn).mockResolvedValue({
+    kind: 'own',
+    turnId: 'turn-1',
+    startedAt: BOT_RUN_STARTED_AT + 10,
+    completedAt: BOT_RUN_COMPLETED_AT
+  })
   const collect = () =>
     collectAutomationRunUsage({
       automation: { ...AUTOMATION, agentId: 'pelago-direct' } as Automation,
@@ -143,7 +152,12 @@ it('reads what a built-in agent run spent from the Model Routing Center', async 
     totalTokens: 155,
     estimatedCostUsd: 0.12
   })
-  expect(readSessionUsage).toHaveBeenCalledWith('session-alpha-1', BOT_RUN_STARTED_AT, expect.any(Number))
+  expect(readSessionUsage).toHaveBeenCalledWith(
+    'session-alpha-1',
+    BOT_RUN_STARTED_AT + 10,
+    BOT_RUN_COMPLETED_AT + 500,
+    'turn-1'
+  )
   readSessionUsage.mockResolvedValueOnce(null)
   expect(await collect()).toMatchObject({ status: 'unavailable', unavailableReason: 'no_matching_session' })
 })

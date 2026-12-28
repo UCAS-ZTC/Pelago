@@ -7,7 +7,11 @@ import {
   DELEGATION_BATCH_INLINE_SUMMARY_CHARS,
   persistFullDelegationReport
 } from './pelago-delegation-deliverables'
-import { buildPelagoDirectivePrompt, buildPelagoReworkPrompt } from './pelago-delegation-prompts'
+import {
+  buildPelagoDirectivePrompt,
+  buildPelagoReworkPrompt,
+  delegationOriginTag
+} from './pelago-delegation-prompts'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import {
   abortBatchSiblingsOnFailFast,
@@ -162,6 +166,9 @@ export async function deliverPelagoReworkTurn(args: {
   const store = deps.store()
   let rejected = args.rejected
   let deliveryError: unknown = null
+  // The owner hears of the end when they asked for the rework, or when no bot issued the task and
+  // so none is woken by it.
+  const origin = record.issuerBotId ? callerBot : null
   const reworkHintFor = (agent: Bot['agent']): string =>
     agent === 'pelago-direct'
       ? 'Please revise and resubmit via the native `delegation_report` tool.'
@@ -181,9 +188,10 @@ export async function deliverPelagoReworkTurn(args: {
         record.delegationId,
         nextRevision,
         record.maxRevisions,
-        feedback ?? reworkHintFor(escalated.bot.agent)
+        feedback ?? reworkHintFor(escalated.bot.agent),
+        origin
       )
-      const escalationNote = `[Pelago auto-escalation on rework (${record.routing?.tier ?? 'balanced'} -> ${escalated.meta.tier})]`
+      const escalationNote = `[Pelago auto-escalation on rework (${record.routing?.tier ?? 'balanced'} -> ${escalated.meta.tier}) \u00b7 ${delegationOriginTag(origin)}]`
       let nextSessionId: string
       if (canContinueInPlace) {
         const deliveredId = await deps.sendToBotSession(
@@ -200,9 +208,7 @@ export async function deliverPelagoReworkTurn(args: {
         nextSessionId = deliveredId || record.assigneeSessionId!
       } else {
         const bots = deps.listBots()
-        const issuer = record.issuerBotId
-          ? (bots.find((b) => b.id === record.issuerBotId) ?? null)
-          : null
+        const issuer = origin ? (bots.find((b) => b.id === record.issuerBotId) ?? null) : null
         const baseDirective = buildPelagoDirectivePrompt(rejected, issuer, {
           useNativeCollabTools: escalated.bot.agent === 'pelago-direct'
         })
@@ -243,7 +249,8 @@ export async function deliverPelagoReworkTurn(args: {
         record.delegationId,
         nextRevision,
         record.maxRevisions,
-        feedback ?? reworkHintFor(assignee.agent)
+        feedback ?? reworkHintFor(assignee.agent),
+        origin
       )
       const deliveredSessionId = await deps.sendToBotSession(
         assignee,

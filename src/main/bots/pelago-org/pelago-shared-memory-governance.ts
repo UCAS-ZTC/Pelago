@@ -12,6 +12,7 @@ import {
   snapshotSharedProvenanceForFacts,
   type SharedProvenanceSnapshot
 } from './pelago-shared-memory-provenance-snap'
+import { assertNoSecretsInStagedWrite } from './pelago-subordinate-fs-safe'
 import {
   addZtcSharedMemoryFact,
   deleteZtcSharedTopic,
@@ -87,6 +88,7 @@ export async function applyApprovedSharedMemoryProposal(
     if (content.length > MAX_TOPIC_CONTENT_LEN) {
       throw new InvalidArgumentError('Topic content exceeds maximum length.')
     }
+    await assertNoSecretsInStagedWrite(content, `_shared/memory/${name}`)
     return serializedZtcTopicOp(name, async () => {
       const prev = await readZtcSharedTopic(name)
       await writeZtcSharedTopic(name, content)
@@ -129,6 +131,7 @@ export async function applyApprovedSharedMemoryProposal(
     ) {
       throw new InvalidArgumentError('Invalid shared memory provenance proposal payload.')
     }
+    await assertNoSecretsInStagedWrite(factText, '_shared/MEMORY.md')
     const linked = await runtime.pelagoArtifacts.linkMemoryProvenance({
       scopeKey: 'shared',
       factText,
@@ -159,6 +162,7 @@ export async function applyApprovedSharedMemoryProposal(
       if (!text || text.length > MAX_FACT_LEN) {
         throw new InvalidArgumentError('Invalid shared memory add proposal: missing text.')
       }
+      await assertNoSecretsInStagedWrite(`${text}\n${sourceLabel ?? ''}`, '_shared/MEMORY.md')
       const evidence =
         payload.evidence && typeof payload.evidence === 'object'
           ? (payload.evidence as Record<string, unknown>)
@@ -259,6 +263,7 @@ export async function applyApprovedSharedMemoryProposal(
     if (fact !== undefined && fact.length > MAX_FACT_LEN) {
       throw new InvalidArgumentError('Invalid shared memory edit target fact.')
     }
+    await assertNoSecretsInStagedWrite(text, '_shared/MEMORY.md')
     const willReword = fact !== undefined && fact.trim() !== text.trim()
     const beforeProvenance = willReword
       ? await snapshotSharedProvenanceForFacts(runtime, [fact])

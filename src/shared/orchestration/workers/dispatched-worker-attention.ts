@@ -5,6 +5,9 @@ import type {
   AgentStatusState
 } from '../../agent-status/contracts/agent-status-types'
 
+/** How a delegation header names the person; a bot's label always ends in its title or role. */
+export const PELAGO_OWNER_ORIGIN_LABEL = 'Your Human Owner'
+
 type ReadOrchestration = () => AgentStatusOrchestrationContext | undefined
 
 /** A context with no parent (a coordinator's self-dispatch) is the person's own agent. */
@@ -22,20 +25,18 @@ export function isCoordinatorOnlyNews(
   return agentState === 'done' && reportsToCoordinator(readOrchestration())
 }
 
-const SUPERIOR_DELEGATION_PROMPT_RE =
-  /^\[Pelago (?:Directive|Rework Request|auto-escalation)[^\]]*\]/i
-const OWNER_DIRECTIVE_ORIGIN_RE = /\bFrom:\s*Your Human Owner\s*\]/i
+/** The header Pelago opens a delegation turn with; a shown prompt is cut short, so its end may be missing. */
+const DELEGATION_HEADER_RE = /^\[Pelago (?:Directive|Rework Request|auto-escalation)\b([^\]]*)/i
+const DELEGATION_ORIGIN_RE = /\bFrom:\s*(\S[^\]]*)$/i
 
-/** True when a chat prompt is a subordinate delegation turn dispatched by a superior bot (not the human owner). */
+/**
+ * True when a chat prompt is a delegation turn a superior bot sent, so its end is that bot's news.
+ * Work the person asked for is not, and neither is a header that names no sender.
+ */
 export function isSuperiorDelegationPrompt(prompt: string | null | undefined): boolean {
-  if (!prompt) {
-    return false
-  }
-  const trimmed = prompt.trimStart()
-  if (trimmed.startsWith('[Pelago Directive \u00b7')) {
-    return !OWNER_DIRECTIVE_ORIGIN_RE.test(trimmed.slice(0, 240))
-  }
-  return SUPERIOR_DELEGATION_PROMPT_RE.test(trimmed)
+  const header = DELEGATION_HEADER_RE.exec(prompt?.trimStart() ?? '')?.[1]
+  const origin = header ? DELEGATION_ORIGIN_RE.exec(header)?.[1]?.trim() : undefined
+  return origin !== undefined && origin !== PELAGO_OWNER_ORIGIN_LABEL
 }
 
 /** The same rule for a chat edge: a failed turn that leaves a prompt waiting still needs the person. */
