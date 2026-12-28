@@ -46,6 +46,10 @@ export function botTurnFingerprint(text: string | null): string {
     .digest('hex')
 }
 
+/** SOUL.md's fingerprint; blank lines around it say nothing. */
+export const botSoulFingerprint = (soul: string | null | undefined): string =>
+  botTurnFingerprint(soul?.trim() ?? null)
+
 function changeBlock(change: BotMemoryChange): string {
   const section = (label: string, lines: BotMemoryChange['added']): string[] =>
     lines.length > 0 ? [`${label}:`, fenceQuotedText(lines.map(({ line }) => line).join('\n'))] : []
