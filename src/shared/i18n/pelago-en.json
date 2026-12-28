@@ -359,7 +359,7 @@
       },
       "approvalAlert": {
         "chatTitleOne": "An employee is waiting for you in chat",
-        "chatTitleMany": "{{total}} employees are waiting for you in chat",
+        "chatTitleMany": "{{total}} chats are waiting for you",
         "chatLine": "{{actor}} needs your answer to go on",
         "openChat": "Open chat",
         "titleOne": "An approval is waiting for you",

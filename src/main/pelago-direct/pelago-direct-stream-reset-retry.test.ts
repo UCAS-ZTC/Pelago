@@ -64,6 +64,28 @@ describe('retry after a dropped model connection', () => {
     expect(await busy(504)).toBe(false)
   })
 
+  it('retries synthetic network failures with the dropped-connection notice and never retries missing keys', async () => {
+    const { retry, emitNotice } = setup()
+    const synthetic = (status: number, code: string, message = 'local error') =>
+      retry.retryGatewayError(new ModelFabricInProcessError(message, status, 'gm', code))
+
+    expect(await synthetic(502, 'no_active_keys', 'Provider "gm" has no active API keys configured.')).toBe(false)
+    expect(await synthetic(503, 'no_active_keys', 'Provider "gm" has no active API keys.')).toBe(false)
+    expect(await synthetic(503, 'provider_unavailable', 'Provider "gm" is disabled.')).toBe(false)
+    expect(await synthetic(503, 'service_closed', 'Model Routing Center service is closed.')).toBe(false)
+    expect(emitNotice).not.toHaveBeenCalled()
+
+    expect(await synthetic(502, 'upstream_timeout', 'Upstream connection timed out after 30000ms.')).toBe(true)
+    expect(emitNotice).toHaveBeenLastCalledWith(
+      'Model connection dropped before a reply arrived; trying again (1/2).'
+    )
+
+    // Genuine upstream 503 (no synthetic code) keeps the service-busy notice and shares the two-try cap.
+    expect(await retry.retryGatewayError(new ModelFabricInProcessError('Service Unavailable', 503, 'gm'))).toBe(true)
+    expect(emitNotice).toHaveBeenLastCalledWith('The model service is busy (HTTP 503); trying again (2/2).')
+    expect(await synthetic(502, 'upstream_network_error', 'getaddrinfo ENOTFOUND api.example.com')).toBe(false)
+  })
+
   it('leaves other errors, the last iteration, and stopped turns alone', async () => {
     expect(await setup().retry.retryAfter(new Error('401 bad key'), true)).toBe(false)
     expect(await setup().retry.retryAfter(reset, false)).toBe(false)

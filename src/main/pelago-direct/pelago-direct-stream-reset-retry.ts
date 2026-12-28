@@ -6,6 +6,7 @@ import type { ModelFabricStreamEvent } from '../model-fabric/model-fabric-stream
 export const DIRECT_STREAM_RESET_MAX_RETRIES = 2
 const RETRY_DELAY_MS = 1_500
 const STREAM_RESET_RE = /\bupstream_stream_reset\b/
+const STREAM_RESET_NOTICE = 'Model connection dropped before a reply arrived'
 /** A proxy in front of the model gave up on the request; the same request usually works a moment later. */
 const GATEWAY_STATUS_CODES: ReadonlySet<number> = new Set([502, 503, 504, 529])
 const REPLY_EVENT_KINDS: ReadonlySet<ModelFabricStreamEvent['kind']> = new Set([
@@ -67,17 +68,26 @@ export function createDirectStreamResetRetry(options: {
         !replyStarted &&
         hasIterationsLeft &&
         STREAM_RESET_RE.test(message) &&
-        (await waitForNextTry('Model connection dropped before a reply arrived')) &&
+        (await waitForNextTry(STREAM_RESET_NOTICE)) &&
         !options.signal.aborted
       )
     },
     async retryGatewayError(error) {
-      // A web page answered with HTTP 200 means a login page or a wrong address, not a busy service.
+      if (!(error instanceof ModelFabricInProcessError)) {
+        return false
+      }
+      if (error.code === 'upstream_network_error' || error.code === 'upstream_timeout') {
+        return (await waitForNextTry(STREAM_RESET_NOTICE)) && !options.signal.aborted
+      }
+      // Other local failures carry a code (HTML page, missing keys, disabled provider);
+      // only genuine upstream gateway statuses retry with the service-busy message.
+      if (error.code !== undefined) {
+        return false
+      }
       return (
-        error instanceof ModelFabricInProcessError &&
         GATEWAY_STATUS_CODES.has(error.status) &&
-        error.code !== 'upstream_html_response' &&
-        waitForNextTry(`The model service is busy (HTTP ${error.status})`)
+        (await waitForNextTry(`The model service is busy (HTTP ${error.status})`)) &&
+        !options.signal.aborted
       )
     }
   }

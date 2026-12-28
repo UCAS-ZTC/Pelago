@@ -62,4 +62,39 @@ describe('model fallback notice', () => {
     announceModelFallback({ sessionId: 's', selection: chosen!.selection }, emitNotice)
     expect(emitNotice).not.toHaveBeenCalled()
   })
+
+  it('announces fallback again after a turn runs on the chosen model without clearing other sessions', () => {
+    const emitNotice = vi.fn()
+    const otherEmit = vi.fn()
+    const chosen = { providerId: 'mine', modelId: 'm' }
+    const backup = { providerId: 'other', modelId: 'm' }
+
+    const fallbackTurn = {
+      sessionId: 'fallback-recover-session',
+      selection: backup,
+      passedOverSelection: chosen
+    }
+    const otherSessionTurn = {
+      sessionId: 'fallback-other-session',
+      selection: backup,
+      passedOverSelection: chosen
+    }
+
+    announceModelFallback(fallbackTurn, emitNotice)
+    announceModelFallback(fallbackTurn, emitNotice)
+    announceModelFallback(otherSessionTurn, otherEmit)
+    expect(emitNotice).toHaveBeenCalledTimes(1)
+    expect(otherEmit).toHaveBeenCalledTimes(1)
+
+    // Chosen model runs again in this chat -> clears only this chat's fallback notice record.
+    announceModelFallback({ sessionId: fallbackTurn.sessionId, selection: chosen }, emitNotice)
+    expect(emitNotice).toHaveBeenCalledTimes(1)
+
+    // Falling back again announces once more in the recovered chat, while the other chat stays deduplicated.
+    announceModelFallback(fallbackTurn, emitNotice)
+    announceModelFallback(fallbackTurn, emitNotice)
+    announceModelFallback(otherSessionTurn, otherEmit)
+    expect(emitNotice).toHaveBeenCalledTimes(2)
+    expect(otherEmit).toHaveBeenCalledTimes(1)
+  })
 })

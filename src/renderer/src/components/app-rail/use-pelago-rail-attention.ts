@@ -4,6 +4,7 @@ import { useLiveAccessRequests } from '@/components/activity/inbox/use-live-acce
 import { useLiveDashboardSnapshot } from '@/components/dashboard/snapshot/useLiveDashboardSnapshot'
 import {
   clearPelagoApprovalAlert,
+  clearPelagoChatWaitAlert,
   syncPelagoApprovalAlert
 } from '@/components/pelago-org/pelago-approval-alert'
 import { fetchPelagoOrgState } from '@/components/pelago-org/pelago-org-client'
@@ -198,6 +199,13 @@ export function usePelagoRailAttention(): PelagoRailAttentionCounts {
       clearPelagoApprovalAlert(activeHostId)
     }
   }, [activeHostId, activeHostIsLive])
+
+  useEffect(
+    () => () => {
+      clearPelagoChatWaitAlert(selectedHostId)
+    },
+    [selectedHostId]
+  )
 
   usePelagoChatWaitAlert(activeHostId, dashboard.cards)
 
