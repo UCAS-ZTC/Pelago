@@ -235,7 +235,9 @@ describe('reading a text file', () => {
         { callId: 'c', name: 'read_file', argsJson: JSON.stringify({ path: 'note.md', ...args }) },
         contextFor('writer') as never
       ).then((res) => JSON.stringify(res))
-    expect(await read({})).toContain('9 characters without spaces, 6 of them Chinese')
+    expect(await read({})).toContain(
+      '9 characters without spaces, 6 of them Chinese; without heading lines: 6 characters without spaces, 4 of them Chinese'
+    )
     expect(await read({ start_line: 2 })).not.toContain('characters without spaces')
   })
 })
