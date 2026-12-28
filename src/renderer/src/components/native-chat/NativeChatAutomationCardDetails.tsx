@@ -169,7 +169,7 @@ function ReadyDetails({
             ))}
           </NativeChatCardFact>
           {automation.bot?.chat ? (
-            <NativeChatCardFact label={t('automations.botTarget.runsIn', 'Runs in')}>
+            <NativeChatCardFact label={t('automations.botTarget.runsIn', 'Chat')}>
               {botTargetChatTitle(automation.bot.chat)}
             </NativeChatCardFact>
           ) : null}

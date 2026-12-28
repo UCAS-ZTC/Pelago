@@ -135,7 +135,7 @@ describe('Pelago Welcome Onboarding & Blueprint Starter Deployment', () => {
     expect(screen.queryByText(/compact 3-step quick-start bar/i)).toBeNull()
     expect(screen.queryByText(/12-provider model quota dock/i)).toBeNull()
     expect(screen.getByText(/Employees and tasks on the left/i)).toBeTruthy()
-    expect(screen.getByText(/Start from Briefing/i)).toBeTruthy()
+    expect(screen.getByText(/work on the Briefing page/i)).toBeTruthy()
   })
 
   it('shows built-in Nebula Aura Light & Violet defaults without promising unloaded plugin variants', () => {

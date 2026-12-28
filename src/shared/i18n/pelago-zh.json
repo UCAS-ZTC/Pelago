@@ -3350,7 +3350,7 @@
         "noUsageYet": "员工开始工作后，这里会显示用了哪些模型、花了多少。",
         "openModels": "模型路由中心",
         "openOrg": "打开组织架构",
-        "orgPulseTitle": "组织脉搏",
+        "orgPulseTitle": "团队概况",
         "savedBadge": "预计省 {{pct}}%",
         "spendLabel": "近 7 天花费",
         "window7d": "7 天",
@@ -3637,7 +3637,7 @@
         "deployAndEnter": "启动 AI 公司",
         "engineAuto": "自动选择",
         "failed": "完成工作区初始化失败。",
-        "summaryEngine": "使用",
+        "summaryEngine": "使用的 AI",
         "hostChanged": "初始化期间活动主机已切换，请确认选项后重试。",
         "termsPendingApproval": "组织称谓变更已按当前治理策略提交审批队列。",
         "blueprintBlankNamed": "空白起步（1 名{{chief}}）",
@@ -5456,11 +5456,11 @@
       "bento": {
         "quickLinksTitle": "公司控制台",
         "quickLinksHint": "随时配置",
-        "quickBrainDesc": "团队指令、共享记忆与凭证库",
+        "quickBrainDesc": "团队的约定、记忆和密码",
         "quickModelsTitle": "模型路由中心",
-        "quickModelsDesc": "经济、均衡与旗舰路由分组",
+        "quickModelsDesc": "接入 AI 模型，查看花费",
         "quickPipelinesTitle": "SOP 产线",
-        "quickPipelinesDesc": "可复用的多步 AI 工作流",
+        "quickPipelinesDesc": "把常做的工作存成固定步骤",
         "quickPlaybooksHint": "需要开箱即用的模板？"
       },
       "starterPipelines": {
@@ -8480,7 +8480,7 @@
       },
       "step3": {
         "briefingAndOrgNote": "从简报页向总裁助理下达任务，并可随时在组织页查看部门架构、审批与 FinOps 成本。",
-        "briefingAndOrgNoteNamed": "从简报开始向你的{{chief}}下达指令，并可随时打开组织架构查看部门、审批与费用统计。"
+        "briefingAndOrgNoteNamed": "在「简报」页把任务交给你的{{chief}}。想看部门、审批和花费，可以打开「组织架构」。"
       },
       "launch": {
         "blueprintWithBotsToast": "已部署“{{name}}”（{{units}} 个部门，{{bots}} 名员工）。",

@@ -5,7 +5,11 @@ import type { AutomationRun } from '../../../../../shared/automations/history/au
 import { hasAutomationSchedule } from '../../../../../shared/automation-event-triggers'
 import { shownNextRunAt } from '../../../../../shared/automations/scheduling/automation-schedule-spread'
 import { summarizeAutomationRunUsage } from '../../../../../shared/automations/history/automation-usage-summary'
-import { formatAutomationDateTime, formatAutomationRelativeTime } from '../automation-page-parts'
+import {
+  formatAutomationDateTime,
+  formatAutomationPastTime,
+  formatAutomationRelativeTime
+} from '../automation-page-parts'
 import { getLocalAutomationLastRunSnapshot } from '../listing/automation-list-last-run'
 import type { AutomationLastRunTone } from '../../../../../shared/automation-last-run'
 import { formatAutomationCost, formatAutomationTokens } from '../runs/automation-usage-model'
@@ -100,7 +104,7 @@ export function AutomationDetailHealth({
   const lastRun = getLocalAutomationLastRunSnapshot(automation, latestRun, t)
   // The snapshot uses the run's listed time (its slot), the same time the list and rows show.
   const lastRunAt = lastRun.at
-  const lastRunRelative = formatAutomationRelativeTime(lastRunAt, now, t, intlLocale)
+  const lastRunRelative = formatAutomationPastTime(lastRunAt, now, t, intlLocale)
   const lastRunWhen = lastRunAt ? formatAutomationDateTime(lastRunAt, t, intlLocale) : null
   const lastRunValue =
     lastRun.tone === 'never'

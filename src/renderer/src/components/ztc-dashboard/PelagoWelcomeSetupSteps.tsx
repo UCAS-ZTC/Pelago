@@ -359,7 +359,7 @@ export function PelagoWelcomeReadyStep({
       <p className="text-2xs text-muted-foreground">
         {t(
           'pelago.onboarding.step3.briefingAndOrgNoteNamed',
-          'Start from Briefing to give orders to your {{chief}}, and open Organization anytime to inspect departments, approvals, and FinOps.',
+          'Give your {{chief}} work on the Briefing page. Open Organization to see departments, approvals and costs.',
           { chief: resolvedChiefLabel }
         )}
       </p>

@@ -887,8 +887,8 @@
         "ExperimentalPane": {
           "activityCenter": {
             "title": "活動中心",
-            "description": "應用程式導覽列上的統一收件匣，彙整需要你關注的代理程式與機器人。",
-            "copy": "在應用程式導覽列中新增「活動」收件匣，彙整等待你處理的代理程式、未讀的完成通知與機器人請求。需要啟用應用程式導覽列。",
+            "description": "應用程式導覽列上的統一收件匣，彙整需要你關注的代理程式與員工。",
+            "copy": "在應用程式導覽列中新增「活動」收件匣，彙整等待你處理的代理程式、未讀的完成通知與員工請求。需要啟用應用程式導覽列。",
             "toggleLabel": "切換活動中心",
             "confirmAppRailTitle": "要為活動中心開啟應用程式導覽列嗎？",
             "confirmAppRailDescription": "活動中心位於應用程式導覽列上。開啟它也會一併開啟「應用程式導覽列」實驗性功能。",
@@ -928,13 +928,13 @@
           "search": {
             "activityCenter": {
               "title": "活動中心",
-              "description": "應用程式導覽列上的統一收件匣，彙整需要你關注的代理程式與機器人。",
+              "description": "應用程式導覽列上的統一收件匣，彙整需要你關注的代理程式與員工。",
               "activity": "活動",
               "activityCenter": "活動中心",
               "inbox": "收件匣",
               "notifications": "通知",
               "agents": "代理程式",
-              "bots": "機器人"
+              "bots": "員工"
             }
           }
         },
@@ -3350,7 +3350,7 @@
         "noUsageYet": "員工開始工作後，這裡會顯示用了哪些模型、花了多少。",
         "openModels": "模型路由中心",
         "openOrg": "開啟組織架構",
-        "orgPulseTitle": "組織脈動",
+        "orgPulseTitle": "團隊概況",
         "savedBadge": "預估省 {{pct}}%",
         "spendLabel": "近 7 天花費",
         "window7d": "7 天",
@@ -3637,7 +3637,7 @@
         "deployAndEnter": "啟動 AI 公司",
         "engineAuto": "自動選擇",
         "failed": "完成工作區初始化失敗。",
-        "summaryEngine": "使用",
+        "summaryEngine": "使用的 AI",
         "hostChanged": "初始化期間活動主機已切換，請確認選項後重試。",
         "termsPendingApproval": "組織稱謂變更已依目前治理策略提交審批佇列。",
         "blueprintBlankNamed": "空白起步（1 名{{chief}}）",
@@ -4701,7 +4701,7 @@
     },
     "slack": {
       "setup": {
-        "prepare": "繼續為此機器人設定 Slack 應用程式，然後在 Slack 中核准。",
+        "prepare": "繼續為此員工設定 Slack 應用程式，然後在 Slack 中核准。",
         "continue": "繼續設定"
       },
       "token": {
@@ -4757,10 +4757,10 @@
       "newSuggestions_one": "{{count}} 則新建議 · 點選查看"
     },
     "options": {
-      "activeFilters_one": "機器人選項（已啟用 {{count}} 個篩選條件）",
-      "hideSleepingBots": "隱藏休眠中的機器人",
-      "hideSleepingBotsAria": "隱藏沒有執行中任務、沒有待你處理事項，也沒有未讀內容的機器人",
-      "noneMatch": "沒有符合這些篩選條件的機器人。"
+      "activeFilters_one": "員工選項（已啟用 {{count}} 個篩選條件）",
+      "hideSleepingBots": "隱藏休眠中的員工",
+      "hideSleepingBotsAria": "隱藏沒有執行中任務、沒有待你處理事項，也沒有未讀內容的員工",
+      "noneMatch": "沒有符合這些篩選條件的員工。"
     },
     "panel": {
       "showNeedYou_one": "顯示面板 · {{count}} 項需要你"
@@ -4797,7 +4797,7 @@
       "chatDeletedFallback": "原始聊天已刪除，將開啟 Home Chat。"
     },
     "search": {
-      "pausedMatches_one": "{{count}} 個已暫停的機器人符合搜尋條件",
+      "pausedMatches_one": "{{count}} 位已暫停的員工符合搜尋條件",
       "matchCount_one": "{{count}} 個符合項目"
     },
     "offline": "離線",
@@ -5068,7 +5068,7 @@
           "inactiveDescription_one": "1 天沒有活動。",
           "matchesCount_one": "目前有 1 個工作區符合",
           "botWorkspaces": "刪除已完成的 AI 員工工作區",
-          "botWorkspacesDescription": "機器人建立的暫時工作區，在其工作完成且不會遺失任何本機內容後自動清理。"
+          "botWorkspacesDescription": "員工建立的暫時工作區，在其工作完成且不會遺失任何本機內容後自動清理。"
         },
         "activity": {
           "notListed_one": "另有 1 個保留的工作區未列出。",
@@ -5080,16 +5080,16 @@
           "description_one": "目前有 1 個工作區符合。開啟此規則幾秒後就會刪除該工作區。"
         },
         "reason": {
-          "botWorkspace": "機器人工作區"
+          "botWorkspace": "員工工作區"
         },
         "keep": {
-          "botWorkActive": "機器人工作仍在進行中",
-          "botWorkspaceShared": "仍有機器人需要此工作區",
-          "botStorageUnverified": "無法驗證機器人狀態",
+          "botWorkActive": "員工工作仍在進行中",
+          "botWorkspaceShared": "仍有員工需要此工作區",
+          "botStorageUnverified": "無法驗證員工狀態",
           "openPr": "拉取請求仍處於開啟狀態"
         },
         "search": {
-          "bots": "機器人"
+          "bots": "員工"
         },
         "status": {
           "lastRunFreed_one": "上次執行（{{when}}）移除了 1 個工作區，釋放 {{size}}。",
@@ -5100,7 +5100,7 @@
           "description_one": "此變更會讓目前多出 1 個符合的工作區。套用幾秒後就會刪除該工作區。"
         },
         "summary": {
-          "botWorkspaces": "已完成的機器人工作區"
+          "botWorkspaces": "已完成的員工工作區"
         },
         "disableIgnoredFiles": {
           "matches_one": "若不固定，關閉保護幾秒後將額外刪除 {{count}} 個工作區。"
@@ -5146,9 +5146,9 @@
           "readyCount_one": "找到 {{count}} 個工作區。"
         },
         "candidateRow": {
-          "botWorkActiveBlocker": "機器人工作進行中",
-          "botWorkspaceSharedBlocker": "有機器人需要此工作區",
-          "botStorageUnverifiedBlocker": "機器人狀態未驗證",
+          "botWorkActiveBlocker": "員工工作進行中",
+          "botWorkspaceSharedBlocker": "有員工需要此工作區",
+          "botStorageUnverifiedBlocker": "員工狀態未驗證",
           "openPrBlocker": "存在開啟中的拉取請求"
         },
         "confirm": {
@@ -5456,11 +5456,11 @@
       "bento": {
         "quickLinksTitle": "公司控制台",
         "quickLinksHint": "隨時設定",
-        "quickBrainDesc": "團隊指令、共享記憶與憑證庫",
+        "quickBrainDesc": "團隊的約定、記憶和密碼",
         "quickModelsTitle": "模型路由中心",
-        "quickModelsDesc": "經濟、均衡與旗艦路由分組",
+        "quickModelsDesc": "接入 AI 模型，查看花費",
         "quickPipelinesTitle": "SOP 產線",
-        "quickPipelinesDesc": "可複用的多步 AI 工作流",
+        "quickPipelinesDesc": "把常做的工作存成固定步驟",
         "quickPlaybooksHint": "需要開箱即用的範本？"
       },
       "starterPipelines": {
@@ -8480,7 +8480,7 @@
       },
       "step3": {
         "briefingAndOrgNote": "從簡報頁向總裁助理下達任務，並可隨時在組織頁檢視部門架構、審批與 FinOps 成本。",
-        "briefingAndOrgNoteNamed": "從簡報開始向你的{{chief}}下達指令，並可隨時開啟組織架構檢視部門、審批與費用統計。"
+        "briefingAndOrgNoteNamed": "在「簡報」頁把任務交給你的{{chief}}。想看部門、審批和花費，可以開啟「組織架構」。"
       },
       "launch": {
         "blueprintWithBotsToast": "已部署「{{name}}」（{{units}} 個部門，{{bots}} 名員工）。",
@@ -9901,9 +9901,9 @@
     }
   },
   "activityInbox": {
-    "openInBotMacHint": "在機器人中開啟（⌘-點選）",
-    "openInBotOtherHint": "在機器人中開啟（Ctrl-點選）",
-    "openInBot": "在機器人中開啟",
+    "openInBotMacHint": "在員工中開啟（⌘-點選）",
+    "openInBotOtherHint": "在員工中開啟（Ctrl-點選）",
+    "openInBot": "在員工中開啟",
     "showRead": "顯示已讀活動",
     "select": "選取",
     "markRead": "標為已讀",

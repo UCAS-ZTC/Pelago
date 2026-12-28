@@ -58,7 +58,7 @@ export function AutomationBotTargetFields({
     <div className="flex flex-col gap-4">
       <Field
         labelClassName={AUTOMATION_EDITOR_SECTION_LABEL_CLASS}
-        label={t('automations.botTarget.runsIn', 'Runs in')}
+        label={t('automations.botTarget.runsIn', 'Chat')}
       >
         <Select
           value={target.chat ? RUNS_IN_SAVED_CHAT : target.runsIn}
@@ -176,14 +176,14 @@ export function AutomationBotTargetFields({
           <div className="mt-1 flex items-start justify-between gap-3">
             <div className="flex min-w-0 flex-col gap-0.5">
               <label htmlFor={reactId} className="text-sm">
-                {t('automations.botTarget.letBotReact', 'Let {{name}} react', {
+                {t('automations.botTarget.letBotReact', 'Let {{name}} act on the result', {
                   name: botName
                 })}
               </label>
               <p className="text-xs text-muted-foreground">
                 {t(
                   'automations.botTarget.letBotReactHelp',
-                  'Each result starts a turn so {{name}} can act on it.',
+                  '{{name}} reads each result and goes on with what needs doing.',
                   { name: botName }
                 )}
               </p>

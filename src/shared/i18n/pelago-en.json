@@ -2057,11 +2057,11 @@
       "bento": {
         "quickLinksTitle": "Company Controls",
         "quickLinksHint": "Ready to configure",
-        "quickBrainDesc": "Team instructions, shared memory & vault",
+        "quickBrainDesc": "Your team's rules, memory and passwords",
         "quickModelsTitle": "Model Routing Center",
-        "quickModelsDesc": "Economy, Balanced & Frontier route groups",
+        "quickModelsDesc": "Connect AI models and see the cost",
         "quickPipelinesTitle": "SOP Pipelines",
-        "quickPipelinesDesc": "Repeatable multi-step AI workflows",
+        "quickPipelinesDesc": "Save work you repeat as fixed steps",
         "quickPlaybooksHint": "Need starter automations?"
       },
       "starterPipelines": {
@@ -5081,7 +5081,7 @@
       },
       "step3": {
         "briefingAndOrgNote": "Start from Briefing to give orders to your Chief of Staff, and open Organization anytime to inspect departments, approvals, and FinOps.",
-        "briefingAndOrgNoteNamed": "Start from Briefing to give orders to your {{chief}}, and open Organization anytime to inspect departments, approvals, and FinOps."
+        "briefingAndOrgNoteNamed": "Give your {{chief}} work on the Briefing page. Open Organization to see departments, approvals and costs."
       },
       "launch": {
         "blueprintWithBotsToast": "Deployed “{{name}}” ({{units}} units, {{bots}} employees).",

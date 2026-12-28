@@ -33,7 +33,7 @@ export function AutomationBotAgentField({
   return (
     <Field
       labelClassName={AUTOMATION_EDITOR_SECTION_LABEL_CLASS}
-      label={t('automations.botTarget.agent', 'Agent')}
+      label={t('automations.botTarget.agent', 'AI used')}
     >
       <BotAgentLaunchPicker
         model={menu.model}
@@ -45,7 +45,7 @@ export function AutomationBotAgentField({
         inherit={
           inChat
             ? {
-                label: t('automations.botTarget.agentInChat', "This chat's agent"),
+                label: t('automations.botTarget.agentInChat', 'The AI of this chat'),
                 chosen: true,
                 onChoose: () => {}
               }
@@ -70,7 +70,7 @@ export function AutomationBotAgentField({
         <p className="text-xs text-muted-foreground">
           {t(
             'automations.botTarget.agentInChatHelp',
-            "A run in a chat continues on that chat's agent."
+            'A run in a chat uses the AI of that chat.'
           )}
         </p>
       ) : null}

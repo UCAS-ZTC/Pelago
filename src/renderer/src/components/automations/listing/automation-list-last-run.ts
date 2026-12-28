@@ -9,7 +9,7 @@ import {
 import type { ExternalAutomationJob } from '../../../../../shared/automations/external/external-automation'
 import {
   formatAutomationDateTime,
-  formatAutomationRelativeTime,
+  formatAutomationPastTime,
   getAutomationRunStatusLabel
 } from '../automation-page-parts'
 import {
@@ -139,7 +139,7 @@ export function formatAutomationLastRunCell(
       tone: snapshot.tone
     }
   }
-  const relative = formatAutomationRelativeTime(snapshot.at, now, t, intlLocale)
+  const relative = formatAutomationPastTime(snapshot.at, now, t, intlLocale)
   const absolute = formatAutomationDateTime(snapshot.at, t, intlLocale)
   const text =
     status && relative
