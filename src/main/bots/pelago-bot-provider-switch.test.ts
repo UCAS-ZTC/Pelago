@@ -184,6 +184,27 @@ describe('pelago-bot-provider-switch BotGroup modelFabric propagation', () => {
     expect(mocks.switchProvider).toHaveBeenCalledTimes(1)
   })
 
+  it('reports success when a retry of several rooms finds one that the owner set meanwhile', async () => {
+    const bot = makeBot()
+    const runtime = makeRuntime(bot)
+    mocks.listGroups.mockReturnValue(['Design', 'Research'].map((name) => ({
+      name, members: [{ botId: bot.id, sessionId: `sess-${name}` }]
+    })))
+    mocks.getRecord.mockImplementation((id: string) => makeRecord(id))
+    mocks.switchProvider
+      .mockResolvedValueOnce({ ok: true, value: { applied: 'immediate' } })
+      .mockRejectedValueOnce(new Error('busy'))
+      .mockRejectedValueOnce(new Error('busy'))
+    const result = await syncBotActiveSessionsAfterModelUpdate(runtime, bot)
+    mocks.getRecord.mockImplementation((id: string) =>
+      makeRecord(id, id === 'sess-Design' ? { options: { model: 'user-selection' } } : {})
+    )
+    mocks.switchProvider.mockClear()
+    const retried = await retryBotModelSync(runtime, bot.id, result.warning!.retryId)
+    expect(retried).toEqual({ home: 'skipped', groupSessionsSwitched: 1, groupSessionsFailed: 0 })
+    expect(mocks.switchProvider).toHaveBeenCalledTimes(1)
+  })
+
   it('retries a live chat, whose record is saved again every few seconds', async () => {
     const bot = makeBot()
     const runtime = makeRuntime(bot)

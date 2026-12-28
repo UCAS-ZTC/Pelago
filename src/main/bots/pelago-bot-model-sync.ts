@@ -98,6 +98,7 @@ export function syncModelSessions(
       home: 'skipped', groupSessionsSwitched: 0, groupSessionsFailed: 0
     }
     let stale = false
+    let synced = false
     const run = async (id: string, background: boolean) => {
       // Never put an earlier default over a choice made in the session since. Its `updatedAt` cannot tell: a live
       // session is saved every few seconds.
@@ -109,6 +110,7 @@ export function syncModelSessions(
       }
       const result = await switchOne(bot, id, background, options)
         .catch(() => ({ ok: false as const, error: 'switch_failed' }))
+      synced ||= result.ok
       if (!result.ok && result.error !== 'session_not_found') {
         selections.set(id, await readSelection(id))
       }
@@ -185,7 +187,7 @@ export function syncModelSessions(
         // The settings are already committed. A closing window must not suppress the RPC result or audit.
         console.warn('[bots] Could not deliver the model sync warning to the desktop.')
       }
-    } else if (stale) {
+    } else if (stale && !synced) {
       throw new Error('The session changed after the model sync request.')
     }
     return summary
