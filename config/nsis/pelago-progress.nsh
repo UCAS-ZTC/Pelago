@@ -39,6 +39,10 @@
         ${EndIf}
       ${EndIf}
     ${EndIf}
+    !ifdef ONE_CLICK
+      ; Kept apart: once .onInit is over, NSIS sets $LANGUAGE back to a language it has texts for.
+      StrCpy $pelagoLanguage $LANGUAGE
+    !endif
     Pop $R1
     Pop $R0
   !macroend
@@ -46,6 +50,7 @@
   !ifdef ONE_CLICK
     !define PELAGO_SOURCES "${__FILEDIR__}"
     Var pelagoBanner
+    Var pelagoLanguage
 
     ; Makes the NSIS window see-through (0) or normal (255). It is not hidden here: it must stay the
     ; active window until PelagoSetup.exe is up, or that window could open behind other programs.
@@ -71,7 +76,7 @@
       StrCpy $0 "update"
       System::Call 'kernel32::GetCurrentProcessId() i .r1'
       ClearErrors
-      Exec '"$PLUGINSDIR\PelagoSetup.exe" $1 "${VERSION}" $0 $LANGUAGE $HWNDPARENT'
+      Exec '"$PLUGINSDIR\PelagoSetup.exe" $1 "${VERSION}" $0 $pelagoLanguage $HWNDPARENT'
       IfErrors pelagoFallback
       StrCpy $1 0
       pelagoWait:

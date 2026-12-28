@@ -35,7 +35,7 @@ describe('Pelago installer windows', () => {
     const banner = macro(progressNsh, 'customInstallBanner')
     expectInOrder(banner, [
       'PELAGO_NSIS_WINDOW_OPACITY 0',
-      'Exec \'"$PLUGINSDIR\\PelagoSetup.exe" $1 "${VERSION}" $0 $LANGUAGE $HWNDPARENT\'',
+      'Exec \'"$PLUGINSDIR\\PelagoSetup.exe" $1 "${VERSION}" $0 $pelagoLanguage $HWNDPARENT\'',
       'IfErrors pelagoFallback',
       'pelagoFallback:',
       'PELAGO_NSIS_WINDOW_OPACITY 255',
