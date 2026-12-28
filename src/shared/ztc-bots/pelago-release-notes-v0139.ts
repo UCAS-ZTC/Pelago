@@ -1,0 +1,62 @@
+import { PELAGO_RELEASES_URL, type PelagoReleaseNoteEntry } from './pelago-release-notes-archive'
+
+export const PELAGO_V0139_RELEASE_NOTE: PelagoReleaseNoteEntry = {
+  version: '0.1.39',
+  tag: 'v0.1.39',
+  titleZh: '修复升级后无法派活，审批按事项进行，自动化失败有人跟进',
+  titleZhHant: '修復升級後無法派工，審批按事項進行，自動化失敗有人跟進',
+  titleEn: 'Delegation Works Again After Upgrading, Approvals per Matter & Followed-Up Automation Failures',
+  descriptionZh:
+    '修复从 v0.1.37 或更早版本升级后派活、汇报和验收全部报错的问题；员工读写普通文件不再逐次请示，需要审批时一件事只问一次，并用大白话说明谁要做什么；下属汇报后上级会被叫醒；自动化失败会交给指定员工排查，并记录真实原因与花费；写入共享大脑前先检查密钥。',
+  descriptionZhHant:
+    '修復從 v0.1.37 或更早版本升級後派工、回報和驗收全部報錯的問題；員工讀寫普通檔案不再逐次請示，需要審批時一件事只問一次，並用白話說明誰要做什麼；下屬回報後上級會被叫醒；自動化失敗會交給指定員工排查，並記錄真實原因與花費；寫入共享大腦前先檢查金鑰。',
+  descriptionEn:
+    'Fixes delegation, reports and reviews failing for everyone who upgraded from v0.1.37 or earlier. Employees no longer ask before each ordinary read or write; when approval is needed, one answer covers the whole matter and the card says in plain words who wants to do what. Managers are woken when a report arrives. Failed automations go to the employee you choose, with the real reason and the cost. Shared Brain writes are checked for secrets first.',
+  releaseNotesUrl: `${PELAGO_RELEASES_URL}/tag/v0.1.39`,
+  highlights: [
+    {
+      titleZh: '升级后派活恢复正常，汇报会送达上级',
+      titleZhHant: '升級後派工恢復正常，回報會送達上級',
+      titleEn: 'Delegation works after upgrading, and reports reach the manager',
+      summaryZh:
+        '首次启动会自动升级组织数据库，不再出现 no such column: revision_history_json；之前派活失败留下的记录会标为停滞，不会自动重跑。下属汇报后上级会被叫醒并继续验收，汇报可以附带共享交付目录里的文件。',
+      summaryZhHant:
+        '首次啟動會自動升級組織資料庫，不再出現 no such column: revision_history_json；之前派工失敗留下的記錄會標為停滯，不會自動重跑。下屬回報後上級會被叫醒並繼續驗收，回報可以附帶共享交付目錄裡的檔案。',
+      summaryEn:
+        'The organisation database is upgraded on first start, so "no such column: revision_history_json" is gone. Records left by failed attempts are marked stalled and are not run again. A manager is woken when a subordinate reports and can review at once, and reports can attach files from the shared deliverables folder.'
+    },
+    {
+      titleZh: '审批按事项，不再一步一问',
+      titleZhHant: '審批按事項，不再一步一問',
+      titleEn: 'One approval per matter instead of one per step',
+      summaryZh:
+        '读写普通文件不需要审批，密钥、凭据和其他员工的私人目录仍受保护。需要审批时，卡片会写明谁要做什么、为什么，同一件事只需同意一次。员工在等你时会有明显提醒，不再只是一个数字气泡。',
+      summaryZhHant:
+        '讀寫普通檔案不需要審批，金鑰、憑證和其他員工的私人目錄仍受保護。需要審批時，卡片會寫明誰要做什麼、為什麼，同一件事只需同意一次。員工在等你時會有明顯提醒，不再只是一個數字氣泡。',
+      summaryEn:
+        'Ordinary reads and writes need no approval; keys, credentials and other employees\u2019 private folders stay protected. When approval is needed, the card says who wants to do what and why, and one answer covers the matter. You get a clear alert when an employee is waiting, not just a number on a badge.'
+    },
+    {
+      titleZh: '自动化失败有人排查，花费看得见',
+      titleZhHant: '自動化失敗有人排查，花費看得見',
+      titleEn: 'Automation failures are followed up, and costs are visible',
+      summaryZh:
+        '一键设置由哪位员工排查失败，失败原因按实际错误记录，不会循环触发。关机期间错过的例行任务会错开补跑，每次运行都记录用量和估算费用。',
+      summaryZhHant:
+        '一鍵設定由哪位員工排查失敗，失敗原因按實際錯誤記錄，不會循環觸發。關機期間錯過的例行任務會錯開補跑，每次執行都記錄用量和估算費用。',
+      summaryEn:
+        'Choose with one click which employee looks into failures. The real error is recorded, and a failure does not trigger itself again. Routines missed while Pelago was closed are run one after another, and every run records its usage and estimated cost.'
+    },
+    {
+      titleZh: '模型不稳定时说清楚，共享大脑先查密钥',
+      titleZhHant: '模型不穩定時說清楚，共享大腦先查金鑰',
+      titleEn: 'Clear notices when a model is unstable, and secret checks for Shared Brain',
+      summaryZh:
+        '模型中途断开会自动重试，换用其他模型回答时会说明；切换模型后若有聊天没跟上，会指出是哪些并可单独重试；自动摘要没有保存时会提醒。写入共享大脑和部门记忆前会检查密钥，发现后拒绝写入。',
+      summaryZhHant:
+        '模型中途斷開會自動重試，換用其他模型回答時會說明；切換模型後若有聊天沒跟上，會指出是哪些並可單獨重試；自動摘要沒有儲存時會提醒。寫入共享大腦和部門記憶前會檢查金鑰，發現後拒絕寫入。',
+      summaryEn:
+        'A dropped model call is retried, and the chat says when another model answers. After a model switch, chats that did not follow are named and can be retried one by one. You are told when an automatic summary was not saved. Writes to Shared Brain and department memory are refused if they contain a secret.'
+    }
+  ]
+}
