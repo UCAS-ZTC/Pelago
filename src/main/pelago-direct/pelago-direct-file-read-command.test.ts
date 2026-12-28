@@ -53,11 +53,27 @@ describe('plain file reads through the shell', () => {
     'cat a.md | sh',
     'ls $(whoami)',
     'rg --pre ./run.sh x',
-    'rm notes.md',
+    'rm -r notes',
+    'rm *.md',
+    'del ..\\bot-3\\notes.md',
+    'rm C:\\Users\\me\\Desktop\\notes.md',
+    'rm $HOME/notes.md',
+    'rm notes.md && git push',
     'npm install'
   ])('still asks the owner about: %s', (command) => {
     expect(directFileToolForReadCommand(command, HOME)).toBeNull()
     expect(gate(command).mode).toBe('governance_proposal')
+  })
+
+  it.each([
+    'rm notes.md',
+    'del /q old.txt',
+    `rm "${HOME}\\notes.md"`,
+    `powershell -NoProfile -Command "Remove-Item -LiteralPath 'hello.js' -Force; Test-Path 'hello.js'"`
+  ])('sends deleting own files to delete_file: %s', (command) => {
+    const decision = gate(command)
+    expect(decision.mode === 'deny' && decision.reason).toContain('delete_file')
+    expect(gate(command, { launchDirectory: 'C:\\repo' }).mode).toBe('governance_proposal')
   })
 
   it('sends reads of a granted shared folder to the file tools too', () => {

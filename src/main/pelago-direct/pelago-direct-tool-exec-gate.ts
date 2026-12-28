@@ -5,6 +5,7 @@ import { extractBrowserActionProposalFields } from './pelago-direct-browser-gove
 import type { ControlledBrowserPinnedTargetExpectation } from './pelago-direct-browser-port'
 import type { PelagoDirectA2aPrecheckSuccess } from './pelago-direct-collab-a2a-ops'
 import { classifyExecutionGovernanceGate } from './pelago-direct-governance-policy'
+import { resolveSandboxedDirPath } from './pelago-direct-path-sandbox'
 import { isRestorablePlainDelete, matterScopeForRequest } from './pelago-direct-matter-scope'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import {
@@ -119,6 +120,17 @@ export async function evaluateExecutionGovernanceGate(
     return {
       kind: 'deny',
       reason: 'Execution governance approval bridge is unavailable; refusing unapproved action.'
+    }
+  }
+
+  if (call.name === 'run_shell') {
+    // A folder the command may not run in fails anyway, so say it before asking the owner.
+    const folderError = await resolveSandboxedDirPath(ctx.launchDirectory, shellCwd).then(
+      () => null,
+      (error: unknown) => (error instanceof Error ? error.message : 'Invalid working folder.')
+    )
+    if (folderError) {
+      return { kind: 'deny', reason: `Nothing was run. ${folderError}` }
     }
   }
 

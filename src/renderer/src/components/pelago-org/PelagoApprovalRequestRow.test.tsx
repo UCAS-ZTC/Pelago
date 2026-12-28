@@ -83,6 +83,16 @@ describe('PelagoApprovalRequestRow', () => {
     expect(onDecide).toHaveBeenCalledWith('rejected')
   })
 
+  it('shows a long command once, not a shortened copy above it', () => {
+    const command = `node build.mjs ${'--flag '.repeat(40)}end`
+    const { container } = renderRow({
+      ...execProposal('exec.shell', { toolName: 'run_shell', command }),
+      targetId: command.slice(0, 120)
+    })
+    expect(container.querySelector('pre')?.textContent).toBe(command)
+    expect((container.textContent ?? '').split('node build.mjs')).toHaveLength(2)
+  })
+
   it('offers the whole matter first, says what that allows, and still lets one request through alone', () => {
     const command = { toolName: 'run_shell', command: 'npm test', irreversible: true }
     const { container, onDecide } = renderRow(

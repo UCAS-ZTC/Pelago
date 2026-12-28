@@ -70,6 +70,8 @@ export function PelagoApprovalRequestRow({
   // Exec requests store a fixed impact text as their reason; the approve line already says it.
   const statedReason = isExec ? null : item.reason?.trim() || null
   const subject = about.filePath === null ? (isExec ? display.detailHint : display.summary) : null
+  // A long command is its own subject, cut short; the full text stands right below.
+  const repeatsPreview = Boolean(subject && preview?.startsWith(subject.replace(/(?:\u2026|\.{3})$/, '')))
   const fullRequest = expanded ? a2aFullRequest(item) : null
   const noteLabel = t('ztc.org.proposals.notePlaceholder', 'Optional decision note…')
 
@@ -104,7 +106,7 @@ export function PelagoApprovalRequestRow({
             <span className="break-all font-mono text-2xs">{about.filePath}</span>
           </Fact>
         ) : null}
-        {subject && subject !== preview ? (
+        {subject && !repeatsPreview ? (
           <Fact label={t('ztc.org.approvalField.subject', 'Request')}>
             <span>{subject}</span>
           </Fact>

@@ -12,10 +12,14 @@ import {
 } from './pelago-direct-bot-report-command'
 import { classifyBrowserActionGovernanceGate } from './pelago-direct-browser-governance'
 import {
+  isOwnFileDeleteCommand,
+  OWN_FILE_DELETE_REDIRECT_REASON
+} from './pelago-direct-file-delete-command'
+import {
   directFileToolForReadCommand,
   directFileToolRedirectReason
 } from './pelago-direct-file-read-command'
-import { type DirectReadScope, sharedReadFolders } from './pelago-direct-plain-read'
+import { type DirectReadScope, isEmployeeHome, sharedReadFolders } from './pelago-direct-plain-read'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import { sanitizeMcpSingleLineLabel } from './pelago-direct-mcp-schema'
 import {
@@ -67,6 +71,9 @@ function buildShellGovernanceProposal(
   )
   if (fileTool) {
     return { mode: 'deny', reason: directFileToolRedirectReason(fileTool) }
+  }
+  if (isEmployeeHome(scope.launchDirectory) && isOwnFileDeleteCommand(rawCmd, scope)) {
+    return { mode: 'deny', reason: OWN_FILE_DELETE_REDIRECT_REASON }
   }
   if (isIsolatedCommit) {
     return {

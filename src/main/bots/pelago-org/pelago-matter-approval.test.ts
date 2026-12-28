@@ -168,6 +168,15 @@ describe('approving a whole matter', () => {
     await expect(risky.gate).resolves.toMatchObject({ kind: 'deny' })
   })
 
+  it('refuses a folder outside the workspace before asking the owner', async () => {
+    const args = { command: 'npm test', cwd: root }
+    const call = { callId: 'c', name: 'run_shell', argsJson: JSON.stringify(args) }
+    await expect(
+      evaluateExecutionGovernanceGate(call, args, contextFor('writer') as never, false)
+    ).resolves.toMatchObject({ kind: 'deny', reason: expect.stringContaining('escapes workspace') })
+    expect(proposals).toHaveLength(0)
+  })
+
   it('covers one request only when the owner approves just once', async () => {
     const first = run('writer', 'npm run build')
     await approve((await nextPending()).proposalId)

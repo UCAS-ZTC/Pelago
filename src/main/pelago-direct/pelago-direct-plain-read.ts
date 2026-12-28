@@ -33,6 +33,12 @@ function relativeInside(path: string, folder: string): string | null {
     : null
 }
 
+/** True for an employee's own working folder, as opposed to a project or a coding worktree. */
+export function isEmployeeHome(folder: string | undefined): boolean {
+  const home = folder ? posixPath(folder) : ''
+  return isAbsolutePath(home) && BOT_HOME_ROOT_RE.test(home)
+}
+
 /** The shared company folders this session may read; none for external triggers. */
 export function sharedReadFolders(scope: DirectReadScope): string[] {
   if (scope.actsForOwner === false) {
@@ -50,7 +56,7 @@ export function sharedReadFolders(scope: DirectReadScope): string[] {
 function grantedRelativePath(rawPath: string, scope: DirectReadScope): string | null {
   const path = posixPath(rawPath)
   const home = scope.launchDirectory ? posixPath(scope.launchDirectory) : ''
-  if (isAbsolutePath(home) && BOT_HOME_ROOT_RE.test(home)) {
+  if (isEmployeeHome(home)) {
     const inHome = isAbsolutePath(path) ? relativeInside(path, home) : path
     if (inHome !== null) {
       return inHome
