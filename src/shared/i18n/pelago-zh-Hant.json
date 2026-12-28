@@ -2579,14 +2579,10 @@
         "showMoreFacts": "顯示更多（剩餘 {{remaining}} 筆）",
         "showMoreHistory": "顯示更多（剩餘 {{remaining}} 筆）",
         "suggestionsTitle": "從工作中總結的記憶，等你確認",
-        "suggestionsDesc": "Pelago 從你在飛書或 Telegram 的指令、已驗收的任務、完成的產線和作戰室結論裡，找出值得記住的內容。你批准後才會寫入公司或部門記憶。",
+        "suggestionsDesc": "Pelago 從你在飛書或 Telegram 的指令、已驗收的任務、完成的產線和作戰室結論裡，找出值得記住的內容。批准後才會儲存：公司的由你批准，部門的也可以由部門主管批准。",
         "consolidateBtn": "現在總結",
         "consolidatingBtn": "提煉中…",
-        "approveSuggestion": "批准入庫",
-        "dismissSuggestion": "忽略",
-        "suggestionApproved": "已批准並寫入記憶庫。",
-        "suggestionRejected": "已忽略該條建議（30 天內不再重複推薦）。",
-        "consolidateCreated": "已從近期實戰記錄提煉 {{count}} 條記憶建議，等待您確認入庫。",
+        "consolidateCreated": "找到 {{count}} 條值得記住的內容，批准後才會儲存。",
         "consolidateNoSignals": "暫時沒有新的內容值得記住。",
         "consolidateUpToDate": "記憶庫已是最新，本次提煉內容均已自動去重。",
         "consolidateBudgetLocked": "沒有總結：已達到花費上限。",
@@ -2707,7 +2703,7 @@
         "updated": "審批設定已更新。",
         "balancedBadge": "模式 A · 預設推薦",
         "balancedTitle": "平衡治理模式",
-        "balancedDesc": "改一般檔案、改自己的程式碼分支和日常團隊設定，由{{label}}直接處理，事後可以撤銷；刪除一般檔案可以復原，也不用問你。執行命令和使用外部工具，同一件事只問一次。對外發布、讀取金鑰、識別到的批次刪除和新建員工，每次都會問你。聊天權限為「完整存取權」時（安裝後的預設值），執行命令和使用外部工具不會詢問。",
+        "balancedDesc": "改一般檔案、改自己的程式碼分支和日常團隊設定，由{{label}}直接處理，事後可以撤銷；刪除一般檔案可以復原，也不用問。任務裡要執行的一般命令，以及要寫進部門記憶的工作經驗，先由上級主管審批；主管轉交或沒有及時答覆，才來問你。使用外部工具，同一件事只問你一次。對外發布、讀取金鑰、識別到的批次刪除和新建員工，每次都會問你。聊天權限為「完整存取權」時，執行命令和使用外部工具不會詢問。",
         "autonomousBadge": "模式 B · 完全信任",
         "autonomousTitle": "全權{{label}}模式",
         "autonomousDesc": "員工在預算和允許的資料夾範圍內，直接改檔案、改程式碼分支和調整規則。來自外部內容的指令不會被當成你的指令。檔案和程式碼分支的改動可以一鍵還原。",
@@ -2833,7 +2829,8 @@
         "browser_action": "{{actor}} 想在網頁上執行操作",
         "a2a_invoke": "{{actor}} 想把任務交給外部團隊",
         "pipeline_gate": "{{actor}} 請你確認 SOP 產線是否繼續",
-        "org_change": "{{actor}} 申請修改公司設定"
+        "org_change": "{{actor}} 申請修改公司設定",
+        "memory_notes": "{{actor}} 建議把工作經驗寫進記憶"
       },
       "approvalEffect": {
         "sensitive_read": "檔案內容會交給{{actor}}使用的 AI 模型。檔案裡如果有密碼或金鑰，也可能一併交出，之後無法收回。",
@@ -2854,7 +2851,9 @@
         "pipeline_gate": "產線會繼續執行下一步。",
         "org_change": "這項變更會立即生效。",
         "rejectExec": "不會執行。{{actor}}會收到駁回結果和你填寫的備註。",
-        "rejectChange": "不會做任何改動。"
+        "rejectChange": "不會做任何改動。",
+        "memory_notes": "這些內容會寫進記憶，員工以後工作時會用上。可以在變更記錄裡撤銷。",
+        "rejectNotes": "什麼都不儲存，30 天內不再建議同樣的內容。"
       },
       "approvalField": {
         "file": "檔案",
@@ -2864,7 +2863,8 @@
         "reason": "理由",
         "ifApproved": "核准後",
         "ifRejected": "駁回後",
-        "matter": "整件事"
+        "matter": "整件事",
+        "manager": "主管意見"
       },
       "matter": {
         "approve": "批准這件事",
@@ -2889,7 +2889,7 @@
         "chatGroup": "等你批准",
         "rawRecord": "原始紀錄（排查問題用）",
         "title": "等你批准的事",
-        "desc": "模式 A 的高危操作或模式 C 的檔案改動、終端命令、外部工具與組織變更會彙總於此，支援桌面與手機 IM 一鍵核准或駁回。",
+        "desc": "需要你本人決定的事會列在這裡，也會發到你連接的聊天軟體。主管能審批的事，先由主管處理。",
         "empty": "目前沒有等待審批的提案或執行請求。",
         "inspect": "檢視詳情",
         "hideDetails": "收合詳情",
@@ -2991,7 +2991,8 @@
           "headerTruncated": "此終端機命令改動了以下檔案（超過 {{count}} 個）："
         },
         "reasonBackupRollback": "撤銷時覆蓋了後來的修改（已先備份）。",
-        "reasonBackupRollbackOf": "撤銷 {{auditId}} 時覆蓋了後來的修改（已先備份）。"
+        "reasonBackupRollbackOf": "撤銷 {{auditId}} 時覆蓋了後來的修改（已先備份）。",
+        "approvedBy": "由 {{name}} 批准"
       },
       "delegation": {
         "title": "派出的任務",
@@ -3260,6 +3261,21 @@
         "prompt": "有未儲存的變更，確定放棄嗎？",
         "keepEditing": "繼續編輯",
         "discard": "放棄變更"
+      },
+      "memoryNotes": {
+        "askDepartment": "{{actor}} 建議把 {{count}} 條工作經驗寫進「{{place}}」的部門記憶",
+        "askCompany": "{{actor}} 建議把 {{count}} 條工作經驗寫進公司共享記憶",
+        "list": "建議記住的內容",
+        "save": "寫入選取的 {{count}} 條",
+        "savedToast": "已寫入記憶：{{count}} 條。",
+        "choose": "檢視並選擇"
+      },
+      "managerApprovals": {
+        "title": "主管正在審批",
+        "desc": "你不用處理。主管轉交給你，或沒有及時答覆時，才會來問你。",
+        "waitingFor": "等 {{name}} 審批",
+        "someManager": "主管",
+        "answerMyself": "我來決定"
       }
     },
     "rail": {
@@ -5213,7 +5229,8 @@
       "check": "檢查沒通過",
       "event": "自動觸發",
       "update": "工作動態",
-      "fromYou": "你"
+      "fromYou": "你",
+      "approval": "請示"
     },
     "drafts": {
       "conflictTitle": "磁碟內容已更新 — 已保留你的草稿",
@@ -7142,7 +7159,8 @@
       "backgroundJobCompleted": "背景任務 {{jobId}}（{{label}}）已完成。",
       "backgroundJobFailed": "背景任務 {{jobId}}（{{label}}）執行失敗。",
       "ttftContextEstimate": "· ~{{tokens}} tokens",
-      "ttftContextEstimateTitle": "正在讀取約 {{tokens}} tokens 上下文，等待首個字輸出"
+      "ttftContextEstimateTitle": "正在讀取約 {{tokens}} tokens 上下文，等待首個字輸出",
+      "waitingManagerNotice": "已請 {{name}} 審批這一步：{{summary}}。"
     },
     "modelFabric": {
       "title": "模型路由中心：已接入的 AI 模型",
@@ -9663,7 +9681,8 @@
       "delegationAction": "處理回報",
       "delegationList": "查看派出的任務",
       "a2aListPeers": "查看外部團隊",
-      "a2aDelegate": "派任務給外部團隊"
+      "a2aDelegate": "派任務給外部團隊",
+      "approvalDecide": "審批下屬的請求"
     }
   },
   "crashReport": {

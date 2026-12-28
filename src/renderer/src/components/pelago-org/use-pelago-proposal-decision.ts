@@ -6,6 +6,7 @@ import { runWithFinally } from '@/lib/run-with-finally'
 import { isScreenAskConflictRpcError } from '@/runtime/rpc/calls/runtime-rpc-result'
 import { computeScreenAskIdForProposal } from '../../../../shared/approvals/screen-ask-id'
 import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
+import { memoryNotesOfProposal } from '../../../../shared/ztc-bots/pelago-memory-notes'
 import {
   decidePelagoProposal,
   type PelagoApprovalScope,
@@ -21,7 +22,8 @@ export type PelagoProposalDecisions = {
   decide: (
     proposal: PelagoGovernanceProposalRecord,
     decision: Decision,
-    scope?: PelagoApprovalScope
+    scope?: PelagoApprovalScope,
+    keep?: number[]
   ) => Promise<void>
 }
 
@@ -43,7 +45,7 @@ export function usePelagoProposalDecisions(
   }, [])
   const [proposalNotes, setProposalNotes] = useState<Record<string, string>>({})
 
-  const decide: PelagoProposalDecisions['decide'] = async (proposal, decision, scope) => {
+  const decide: PelagoProposalDecisions['decide'] = async (proposal, decision, scope, keep) => {
     const { proposalId } = proposal
     if (busyIdsRef.current.has(proposalId)) {
       return
@@ -59,6 +61,7 @@ export function usePelagoProposalDecisions(
               proposalId,
               decision,
               ...(scope ? { scope } : {}),
+              ...(keep ? { keep } : {}),
               expectedScreenAskId: computeScreenAskIdForProposal(proposal),
               ...(note ? { note } : {})
             },
@@ -71,12 +74,17 @@ export function usePelagoProposalDecisions(
               return copy
             })
           }
+          const notes = memoryNotesOfProposal(proposal)
           toast.success(
-            scope === 'matter'
-              ? t('ztc.org.matter.approvedToast', 'Approved for the whole matter.')
-              : decision === 'approved'
-                ? t('ztc.org.proposals.approvedToast', 'Approved. It is being carried out.')
-                : t('ztc.org.proposals.rejectedToast', 'Proposal rejected.')
+            decision === 'rejected'
+              ? t('ztc.org.proposals.rejectedToast', 'Proposal rejected.')
+              : notes.length > 0
+                ? t('ztc.org.memoryNotes.savedToast', 'Saved to memory: {{count}}.', {
+                    count: keep?.length ?? notes.length
+                  })
+                : scope === 'matter'
+                  ? t('ztc.org.matter.approvedToast', 'Approved for the whole matter.')
+                  : t('ztc.org.proposals.approvedToast', 'Approved. It is being carried out.')
           )
           await Promise.resolve(onChanged()).catch(() => undefined)
         } catch (err) {

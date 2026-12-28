@@ -6,6 +6,7 @@ import { agentMessagePreviewLine } from '../agent-session/view/messages/agent-me
 import type { AgentJournalMessageItem } from '../agent-session/journal/agent-session-journal-types'
 import type { NativeChatBlock } from '../native-chat/native-chat-types'
 import { PELAGO_OWNER_ORIGIN_LABEL } from '../orchestration/workers/dispatched-worker-attention'
+import { readApprovalNotice } from './pelago-approval-notice-text'
 import { readDelegationNotice } from './pelago-delegation-notice-text'
 import { type PelagoNoticeText, quotedCode, readFence } from './pelago-notice-text'
 
@@ -13,6 +14,7 @@ import { type PelagoNoticeText, quotedCode, readFence } from './pelago-notice-te
 export const DELEGATION_UPDATE_SOURCE = 'Delegation update'
 export const DELEGATION_DISPATCH_SOURCE = 'Delegation dispatch'
 export const PR_CHECK_FIX_SOURCE = 'PR CI auto-fix'
+export const APPROVAL_REQUEST_SOURCE = 'Approval request'
 const PIPELINE_SOURCE_RE = /^SOP Pipeline "(.*)"$/
 
 export const pipelineStepSource = (pipelineName: string): string =>
@@ -20,7 +22,8 @@ export const pipelineStepSource = (pipelineName: string): string =>
 
 /** result: work came back; unfinished: it failed or stopped; question: it needs a decision; redo: sent back
  *  for another try; assigned: new work; step: a pipeline's step; check: code checks failed; event: a rule
- *  fired; update: a delegation message this build cannot read further. */
+ *  fired; update: a delegation message this build cannot read further; approval: an employee's request for
+ *  its manager to answer. */
 export type PelagoWorkNoticeKind =
   | 'result'
   | 'unfinished'
@@ -31,11 +34,12 @@ export type PelagoWorkNoticeKind =
   | 'check'
   | 'event'
   | 'update'
+  | 'approval'
 
 /** The heading a row of that kind takes. */
 export type PelagoWorkHeading = `work-${PelagoWorkNoticeKind}`
 
-export type PelagoWorkNoticeOrigin = 'delegation' | 'pipeline' | 'check' | 'event'
+export type PelagoWorkNoticeOrigin = 'delegation' | 'pipeline' | 'check' | 'event' | 'approval'
 
 /** What the view keeps on a message's source; its words are read from the message's own text. */
 export type PelagoWorkNoticeMark = Readonly<{
@@ -69,6 +73,9 @@ function originOf(body: NoticeBody): PelagoWorkNoticeOrigin | null {
   }
   if (memorySource === PR_CHECK_FIX_SOURCE) {
     return 'check'
+  }
+  if (memorySource === APPROVAL_REQUEST_SOURCE) {
+    return 'approval'
   }
   return PIPELINE_SOURCE_RE.test(memorySource) ? 'pipeline' : null
 }
@@ -118,6 +125,8 @@ function readNotice(text: string, origin: PelagoWorkNoticeOrigin): PelagoNoticeT
       return readEventNotice(text)
     case 'check':
       return readCheckNotice(text)
+    case 'approval':
+      return readApprovalNotice(text)
     case 'pipeline':
       return null
   }
@@ -175,14 +184,14 @@ export function pelagoWorkNotice(
   if (!notice) {
     return origin === 'event'
       ? undefined
-      : { mark: { kind: origin === 'check' ? 'check' : 'update', origin }, senders: [] }
+      : { mark: { kind: origin === 'delegation' ? 'update' : origin, origin }, senders: [] }
   }
   return {
     mark: { kind: notice.kind, origin },
     // The owner is the reader, so the row says "you" rather than a name.
     senders: notice.names
       .filter((name) => name !== PELAGO_OWNER_ORIGIN_LABEL)
-      .map((name, index) => senderOf(name, index, origin === 'delegation'))
+      .map((name, index) => senderOf(name, index, origin === 'delegation' || origin === 'approval'))
   }
 }
 
@@ -195,11 +204,13 @@ export function pelagoWorkNoticeText(
   return noticeOf(blocks, mark.origin)?.text
 }
 
+const NO_REPORT_KINDS: ReadonlySet<PelagoWorkNoticeKind> = new Set(['assigned', 'redo', 'approval'])
+
 /** A report, a failure or a fired rule as one line for lists: whom it is from, then its first words.
- *  Null for a task or a rework, and for everyone else's messages. */
+ *  Null for a task, a rework or a request between employees, and for everyone else's messages. */
 export function pelagoWorkReportLine(body: NoticeBody): string | null {
   const work = pelagoWorkNotice(body)
-  if (!work || work.mark.kind === 'assigned' || work.mark.kind === 'redo') {
+  if (!work || NO_REPORT_KINDS.has(work.mark.kind)) {
     return null
   }
   const words = pelagoWorkNoticeText(body.blocks, work.mark) ?? textOf(body.blocks)

@@ -201,6 +201,23 @@ describe('approving a whole matter', () => {
     await expect(risky.gate).resolves.toMatchObject({ kind: 'deny' })
   })
 
+  it('lets a manager approve one employee\u2019s whole task, but not the larger one', async () => {
+    const first = run('writer', 'npm run build')
+    const asked = await nextPending()
+    asked.approverBotId = 'lead'
+    const answer = { proposalId: asked.proposalId, decision: 'approved' as const, scope: 'matter' as const }
+    await expect(
+      decideAndApplyPelagoProposal(runtime, { ...answer, origin: 'manager', managerBotId: 'other' })
+    ).rejects.toThrow(/does not wait for this manager/)
+    await decideAndApplyPelagoProposal(runtime, { ...answer, origin: 'manager', managerBotId: 'lead' })
+    await expect(first.gate).resolves.toMatchObject({ kind: 'approved' })
+    await expect(run('writer', 'npm test').gate).resolves.toMatchObject({ kind: 'approved' })
+    expect(proposals).toHaveLength(1)
+    void run('lead', 'npm test', 'lead').gate
+    await nextPending()
+    expect(proposals).toHaveLength(2)
+  })
+
   it('answers a request that was still being written when the owner approved the matter', async () => {
     beforeCreate = () =>
       recordMatterGrant({ matterKey: 'task:D-root', scopeKey: 'work', governancePolicy: 'balanced' }, 'P-1')

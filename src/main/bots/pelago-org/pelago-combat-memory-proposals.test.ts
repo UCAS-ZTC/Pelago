@@ -1,0 +1,107 @@
+// One review of the work makes one approval sheet per memory, not one request per note.
+import { describe, expect, it } from 'vitest'
+import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
+import type { PelagoGovernanceProposalRecord } from '../../../shared/ztc-bots/pelago-governance-contract'
+import {
+  memoryNotesFields,
+  memoryNotesOfProposal,
+  withKeptMemoryNotes
+} from '../../../shared/ztc-bots/pelago-memory-notes'
+import type { CombatMemoryCandidate } from './pelago-combat-memory-dedup'
+import { persistDedupedCombatMemoryProposals } from './pelago-combat-memory-proposals'
+
+const DAY_MS = 24 * 60 * 60 * 1000
+const NOW = 100 * DAY_MS
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the id and name are read.
+const departments = [{ deptId: 'web', name: 'Web' }] as unknown as PelagoDepartmentRecord[]
+
+const candidate = (text: string, deptId: string | null = 'web'): CombatMemoryCandidate =>
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: as the review returns it.
+  ({
+    scope: deptId ? 'department' : 'company',
+    ...(deptId ? { deptId } : {}),
+    text,
+    reason: 'came up twice'
+  }) as CombatMemoryCandidate
+
+async function review(
+  candidates: CombatMemoryCandidate[],
+  approvedProposals: PelagoGovernanceProposalRecord[] = []
+) {
+  const created: Record<string, unknown>[] = []
+  const result = await persistDedupedCombatMemoryProposals({
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only this member is used.
+    runtime: {
+      pelagoOrg: {
+        createProposal: async (input: Record<string, unknown>) => {
+          created.push(input)
+          return input
+        }
+      }
+    } as never,
+    now: NOW,
+    mode: 'manual',
+    authorBot: null,
+    candidates,
+    sharedMemoryText: '',
+    deptMemoryPreviews: new Map(),
+    departments,
+    pendingProposals: [],
+    rejectedProposals: [],
+    approvedProposals,
+    secrets: []
+  })
+  return { ...result, created: created as unknown as PelagoGovernanceProposalRecord[] }
+}
+
+describe('suggestions from one review', () => {
+  it('puts the notes for one department on one sheet', async () => {
+    const { created, noteCount } = await review([
+      candidate('Publish pages on Monday morning'),
+      candidate('Logo files live in the brand folder'),
+      candidate('Photos need a signed release form')
+    ])
+    expect(noteCount).toBe(3)
+    expect(created).toHaveLength(1)
+    expect(created[0]).toMatchObject({ action: 'department.memory.set', targetId: 'web' })
+    expect(memoryNotesOfProposal(created[0]!).map((note) => note.text)).toEqual([
+      'Publish pages on Monday morning',
+      'Logo files live in the brand folder',
+      'Photos need a signed release form'
+    ])
+  })
+
+  it('keeps company notes apart, because the owner answers those', async () => {
+    const { created } = await review([
+      candidate('Publish pages on Monday morning'),
+      candidate('Invoices go to the accountant', null)
+    ])
+    expect(created.map((entry) => entry.action)).toEqual(['department.memory.set', 'shared_memory.edit'])
+  })
+
+  it('does not suggest a note again within 30 days after it was taken off a sheet', async () => {
+    const note = (text: string) => ({ text, sourceLabel: null, reason: null })
+    const payloadJson = withKeptMemoryNotes(
+      JSON.stringify(
+        memoryNotesFields([
+          note('Publish pages on Monday morning'),
+          note('Logo files live in the brand folder')
+        ])
+      ),
+      [0]
+    )
+    const sheet = (decidedAt: number) =>
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the fields the review reads.
+      ({
+        action: 'department.memory.set',
+        targetId: 'web',
+        payloadJson,
+        status: 'approved',
+        createdAt: decidedAt,
+        decidedAt
+      }) as PelagoGovernanceProposalRecord
+    const again = [candidate('Logo files live in the brand folder')]
+    expect((await review(again, [sheet(NOW - DAY_MS)])).created).toHaveLength(0)
+    expect((await review(again, [sheet(NOW - 31 * DAY_MS)])).created).toHaveLength(1)
+  })
+})

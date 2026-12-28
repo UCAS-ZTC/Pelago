@@ -2579,14 +2579,10 @@
         "showMoreFacts": "显示更多（剩余 {{remaining}} 条）",
         "showMoreHistory": "显示更多（剩余 {{remaining}} 条）",
         "suggestionsTitle": "从工作中总结的记忆，等你确认",
-        "suggestionsDesc": "Pelago 从你在飞书或 Telegram 的指令、已验收的任务、完成的产线和作战室结论里，找出值得记住的内容。你批准后才会写入公司或部门记忆。",
+        "suggestionsDesc": "Pelago 从你在飞书或 Telegram 的指令、已验收的任务、完成的产线和作战室结论里，找出值得记住的内容。批准后才会保存：公司的由你批准，部门的也可以由部门主管批准。",
         "consolidateBtn": "现在总结",
         "consolidatingBtn": "提炼中…",
-        "approveSuggestion": "批准入库",
-        "dismissSuggestion": "忽略",
-        "suggestionApproved": "已批准并写入记忆库。",
-        "suggestionRejected": "已忽略该条建议（30 天内不再重复推荐）。",
-        "consolidateCreated": "已从近期实战记录提炼 {{count}} 条记忆建议，等待您确认入库。",
+        "consolidateCreated": "找到 {{count}} 条值得记住的内容，批准后才会保存。",
         "consolidateNoSignals": "暂时没有新的内容值得记住。",
         "consolidateUpToDate": "记忆库已是最新，本次提炼内容均已自动去重。",
         "consolidateBudgetLocked": "没有总结：已达到花费上限。",
@@ -2707,7 +2703,7 @@
         "updated": "审批设置已更新。",
         "balancedBadge": "模式 A · 默认推荐",
         "balancedTitle": "平衡治理模式",
-        "balancedDesc": "改普通文件、改自己的代码分支和日常团队设置，由{{label}}直接处理，事后可以撤销；删除普通文件可以恢复，也不用问你。执行命令和使用外部工具，同一件事只问一次。对外发布、读取密钥、识别到的批量删除和新建员工，每次都会问你。聊天权限为「完全访问」时（安装后的默认值），执行命令和使用外部工具不会询问。",
+        "balancedDesc": "改普通文件、改自己的代码分支和日常团队设置，由{{label}}直接处理，事后可以撤销；删除普通文件可以恢复，也不用问。任务里要执行的普通命令，以及要写进部门记忆的工作经验，先由上级主管审批；主管转交或没有及时答复，才来问你。使用外部工具，同一件事只问你一次。对外发布、读取密钥、识别到的批量删除和新建员工，每次都会问你。聊天权限为「完全访问」时，执行命令和使用外部工具不会询问。",
         "autonomousBadge": "模式 B · 完全信任",
         "autonomousTitle": "全权{{label}}模式",
         "autonomousDesc": "员工在预算和允许的文件夹范围内，直接改文件、改代码分支和调整规则。来自外部内容的指令不会被当成你的指令。文件和代码分支的改动可以一键还原。",
@@ -2833,7 +2829,8 @@
         "browser_action": "{{actor}} 想在网页上执行操作",
         "a2a_invoke": "{{actor}} 想把任务交给外部团队",
         "pipeline_gate": "{{actor}} 请你确认 SOP 产线是否继续",
-        "org_change": "{{actor}} 申请修改公司设置"
+        "org_change": "{{actor}} 申请修改公司设置",
+        "memory_notes": "{{actor}} 建议把工作经验写进记忆"
       },
       "approvalEffect": {
         "sensitive_read": "文件内容会交给{{actor}}使用的 AI 模型。文件里如果有密码或密钥，也可能一并交出，之后无法收回。",
@@ -2854,7 +2851,9 @@
         "pipeline_gate": "产线会继续执行下一步。",
         "org_change": "这项变更会立即生效。",
         "rejectExec": "不会执行。{{actor}}会收到驳回结果和你填写的备注。",
-        "rejectChange": "不会做任何改动。"
+        "rejectChange": "不会做任何改动。",
+        "memory_notes": "这些内容会写进记忆，员工以后工作时会用上。可以在变更记录里撤销。",
+        "rejectNotes": "什么都不保存，30 天内不再建议同样的内容。"
       },
       "approvalField": {
         "file": "文件",
@@ -2864,7 +2863,8 @@
         "reason": "理由",
         "ifApproved": "批准后",
         "ifRejected": "驳回后",
-        "matter": "整件事"
+        "matter": "整件事",
+        "manager": "主管意见"
       },
       "matter": {
         "approve": "批准这件事",
@@ -2889,7 +2889,7 @@
         "chatGroup": "等你批准",
         "rawRecord": "原始记录（排查问题用）",
         "title": "等你批准的事",
-        "desc": "模式 A 的高危操作或模式 C 的文件改动、终端命令、外部工具与组织变更会汇总在此，支持桌面与手机 IM 一键批准或驳回。",
+        "desc": "需要你本人决定的事会列在这里，也会发到你连接的聊天软件。主管能审批的事，先由主管处理。",
         "empty": "当前没有等待审批的提案或执行请求。",
         "inspect": "查看详情",
         "hideDetails": "收起详情",
@@ -2991,7 +2991,8 @@
           "headerTruncated": "此终端命令改动了以下文件（超过 {{count}} 个）："
         },
         "reasonBackupRollback": "撤销时覆盖了后来的修改（已先备份）。",
-        "reasonBackupRollbackOf": "撤销 {{auditId}} 时覆盖了后来的修改（已先备份）。"
+        "reasonBackupRollbackOf": "撤销 {{auditId}} 时覆盖了后来的修改（已先备份）。",
+        "approvedBy": "由 {{name}} 批准"
       },
       "delegation": {
         "title": "派出的任务",
@@ -3260,6 +3261,21 @@
         "prompt": "有未保存的更改，确定放弃吗？",
         "keepEditing": "继续编辑",
         "discard": "放弃更改"
+      },
+      "memoryNotes": {
+        "askDepartment": "{{actor}} 建议把 {{count}} 条工作经验写进「{{place}}」的部门记忆",
+        "askCompany": "{{actor}} 建议把 {{count}} 条工作经验写进公司共享记忆",
+        "list": "建议记住的内容",
+        "save": "写入选中的 {{count}} 条",
+        "savedToast": "已写入记忆：{{count}} 条。",
+        "choose": "查看并选择"
+      },
+      "managerApprovals": {
+        "title": "主管正在审批",
+        "desc": "你不用处理。主管转交给你，或没有及时答复时，才会来问你。",
+        "waitingFor": "等 {{name}} 审批",
+        "someManager": "主管",
+        "answerMyself": "我来决定"
       }
     },
     "rail": {
@@ -5213,7 +5229,8 @@
       "check": "检查没通过",
       "event": "自动触发",
       "update": "工作动态",
-      "fromYou": "你"
+      "fromYou": "你",
+      "approval": "请示"
     },
     "drafts": {
       "conflictTitle": "磁盘内容已更新 — 已保留你的草稿",
@@ -7142,7 +7159,8 @@
       "backgroundJobCompleted": "后台任务 {{jobId}}（{{label}}）已完成。",
       "backgroundJobFailed": "后台任务 {{jobId}}（{{label}}）执行失败。",
       "ttftContextEstimate": "· ~{{tokens}} tokens",
-      "ttftContextEstimateTitle": "正在读取约 {{tokens}} tokens 上下文，等待首个字输出"
+      "ttftContextEstimateTitle": "正在读取约 {{tokens}} tokens 上下文，等待首个字输出",
+      "waitingManagerNotice": "已请 {{name}} 审批这一步：{{summary}}。"
     },
     "modelFabric": {
       "title": "模型路由中心：已接入的 AI 模型",
@@ -9663,7 +9681,8 @@
       "delegationAction": "处理汇报",
       "delegationList": "查看派出的任务",
       "a2aListPeers": "查看外部团队",
-      "a2aDelegate": "派任务给外部团队"
+      "a2aDelegate": "派任务给外部团队",
+      "approvalDecide": "审批下属的请求"
     }
   },
   "crashReport": {

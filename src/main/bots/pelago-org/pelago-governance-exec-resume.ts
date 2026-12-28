@@ -45,7 +45,8 @@ export function resumeApprovedExecutionProposal(
   }
   const resolved = resolveExecutionApprovalWaiter(proposal.proposalId, {
     approved: true,
-    note: proposal.decisionNote
+    note: proposal.decisionNote,
+    ...(proposal.approverBotId ? { managerBotId: proposal.approverBotId } : {})
   })
   if (!resolved) {
     throw new InvalidArgumentError(

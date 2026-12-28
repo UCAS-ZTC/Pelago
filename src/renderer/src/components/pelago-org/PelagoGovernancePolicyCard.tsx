@@ -36,7 +36,7 @@ const POLICY_OPTIONS: readonly PolicyOption[] = [
     titleFallback: 'Balanced Governance',
     descKey: 'ztc.org.policy.balancedDesc',
     descFallback:
-      'Normal shared files, isolated branch work, and routine org updates run immediately under {{label}} with real snapshot rollback. Ordinary file deletes are restorable and run without asking. Commands and external MCP tools need one approval per matter; publishing, reading secrets, recognized bulk deletes & employee creation are asked each time. With the chat permission “Full access”, the default after installing, commands and external tools run without asking.',
+      'Employees change ordinary files, their own code branches and everyday team settings under {{label}} without asking, and you can undo it. Ordinary file deletes can be restored and also run without asking. Ordinary commands inside an assigned task, and work experience for a department\u2019s memory, are approved by a manager first; you are asked if the manager passes it on or does not answer in time. External tools ask you once per matter. Publishing, reading secrets, recognized bulk deletes and hiring new employees ask you every time. With the chat permission “Full access”, commands and external tools run without asking.',
     icon: <ShieldCheck className="size-4 shrink-0 text-primary" aria-hidden />
   },
   {

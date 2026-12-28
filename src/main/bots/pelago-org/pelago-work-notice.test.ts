@@ -22,6 +22,7 @@ import { queuedMessageEditableText } from '../../../shared/native-chat/input/que
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { pelagoPromptWords } from '../../../shared/ztc-bots/pelago-prompt-words'
 import {
+  APPROVAL_REQUEST_SOURCE,
   DELEGATION_DISPATCH_SOURCE,
   DELEGATION_UPDATE_SOURCE,
   PR_CHECK_FIX_SOURCE,
@@ -29,6 +30,7 @@ import {
 } from '../../../shared/ztc-bots/pelago-work-notice'
 import { botMessageBody, type BotRunFields } from '../bot-run-message-body'
 import { buildAutoCiFixPrompt } from '../pelago-pr-ci/pelago-pr-ci-helpers'
+import { buildApprovalRequestPrompt } from './pelago-approval-request-prompt'
 import {
   buildPelagoBatchCompletePrompt,
   buildPelagoDirectivePrompt,
@@ -257,6 +259,38 @@ describe('other messages Pelago writes', () => {
     expect(
       shownMessageSource(botMessageBody('hi', { origin: 'connector' }) as AgentJournalMessageItem)
     ).toBeUndefined()
+  })
+})
+
+describe('a request a manager is asked to approve', () => {
+  const asked = (text: string, payload: object) =>
+    shown(
+      buildApprovalRequestPrompt(
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the fields the builder reads.
+        {
+          proposalId: 'P-e789710b1c85464b',
+          actorBotName: '测试专员',
+          targetId: 'dept-1',
+          summary: text,
+          payloadJson: JSON.stringify(payload)
+        } as Parameters<typeof buildApprovalRequestPrompt>[0],
+        '写页面'
+      ),
+      { memorySource: APPROVAL_REQUEST_SOURCE }
+    )
+
+  it('shows who asks and for what, not as words of the person', () => {
+    const work = asked('Run terminal command', { command: 'npm test' })
+    expect([work.names, work.heading]).toEqual([['测试专员'], 'work-approval'])
+    expect(work.text).toContain('npm test')
+    expect(work.text).not.toMatch(/approval_decide|P-e789|<<<|>>>/)
+
+    const notes = asked('Suggest', {
+      source: 'combat_memory_consolidation',
+      name: '运营部',
+      notes: [{ text: '周一发布' }, { text: '用短标志' }]
+    })
+    expect(notes.text).toBe('**运营部**\n\n1. 周一发布\n2. 用短标志')
   })
 })
 

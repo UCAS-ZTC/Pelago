@@ -18,6 +18,7 @@ import {
   parseOptionalJsonObject,
   reqBoundedStr
 } from './pelago-direct-collab-executor-dev'
+import { parseManagerAnswer } from './pelago-direct-collab-approval-args'
 import {
   isPelagoDirectA2aToolName,
   type PelagoDirectCollabToolName
@@ -110,6 +111,10 @@ export async function executeDirectCollabTool(
         })
         break
       }
+      case 'approval_decide':
+        if (!ctx.services.decideApproval) { throw new Error('Approvals are unavailable in this session.') }
+        result = await ctx.services.decideApproval(caller, parseManagerAnswer(args))
+        break
       case 'delegation_list':
         result = await ctx.services.listDelegations(caller, {
           batchId: optBoundedStr(args, 'batch_id', 80),

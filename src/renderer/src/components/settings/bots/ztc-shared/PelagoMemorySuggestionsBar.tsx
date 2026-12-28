@@ -1,26 +1,23 @@
 // Combat Memory Auto-Distillation trigger & 1-click pending shared/department memory suggestion queue in Shared Brain.
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Check, Loader2, Sparkles, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Loader2, Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
 import {
-  decidePelagoProposal,
   savePelagoGovernanceSettings,
   usePelagoOrgState,
   type PelagoOrgRpcTarget
 } from '@/components/pelago-org/pelago-org-client'
-import {
-  extractExecutionProposalPreview,
-  formatGovernanceRecordDisplay
-} from '@/components/pelago-org/pelago-governance-format'
+import { PelagoApprovalRequestRow } from '@/components/pelago-org/PelagoApprovalRequestRow'
+import { orgBotNames, PelagoManagerApprovals } from '@/components/pelago-org/PelagoManagerApprovals'
+import { usePelagoProposalDecisions } from '@/components/pelago-org/use-pelago-proposal-decision'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { ownBotHost } from '@/lib/bot-hosts'
 import { runWithFinally } from '@/lib/run-with-finally'
-import { isScreenAskConflictRpcError } from '@/runtime/rpc/calls/runtime-rpc-result'
-import { computeScreenAskIdForProposal } from '../../../../../../shared/approvals/screen-ask-id'
 import { normalizeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import type { PelagoGovernanceProposalRecord } from '../../../../../../shared/ztc-bots/pelago-governance-contract'
+import { memoryNotesOfProposal } from '../../../../../../shared/ztc-bots/pelago-memory-notes'
 import type { PelagoCombatMemoryStatusResponse } from '../../../../../../shared/ztc-bots/pelago-operating-digest-schedule'
 import { PelagoCombatMemoryAutoStrip } from './PelagoCombatMemoryAutoStrip'
 import {
@@ -57,9 +54,6 @@ export function PelagoMemorySuggestionsBar({
   const [consolidating, setConsolidating] = useState(false)
   const [savingAuto, setSavingAuto] = useState(false)
   const [memStatus, setMemStatus] = useState<PelagoCombatMemoryStatusResponse | null>(null)
-  const [deciding, setDeciding] = useState<{ id: string; decision: 'approved' | 'rejected' } | null>(
-    null
-  )
   const mountedRef = useRef(true)
   const savingAutoRef = useRef(false)
   const targetKeyRef = useRef(targetKey)
@@ -145,10 +139,12 @@ export function PelagoMemorySuggestionsBar({
     )
   }
 
-  const memoryProposals = useMemo(
-    () => (orgState?.pendingProposals ?? []).filter(isMemorySuggestionProposal),
-    [orgState?.pendingProposals]
-  )
+  const memoryProposals = (orgState?.pendingProposals ?? []).filter(isMemorySuggestionProposal)
+  const withManager = (orgState?.managerApprovals ?? []).filter(isMemorySuggestionProposal)
+  const refreshAll = async (): Promise<void> => {
+    await Promise.all([refreshOrg(), onApplied()])
+  }
+  const decisions = usePelagoProposalDecisions(orgTarget, refreshAll)
 
   const handleConsolidate = async () => {
     if (consolidating || offline || isRemote) {
@@ -189,11 +185,15 @@ export function PelagoMemorySuggestionsBar({
             return
           }
           if (res.createdProposals.length > 0) {
+            const count = res.createdProposals.reduce(
+              (sum, sheet) => sum + memoryNotesOfProposal(sheet).length,
+              0
+            )
             toast.success(
               t(
                 'ztc.shared.memory.consolidateCreated',
-                'Distilled {{count}} new memory suggestion(s) into the pending queue.',
-                { count: res.createdProposals.length }
+                'Found {{count}} things worth remembering. They are saved after approval.',
+                { count }
               )
             )
           } else if (res.skippedReason === 'no_signals') {
@@ -227,48 +227,7 @@ export function PelagoMemorySuggestionsBar({
     )
   }
 
-  const handleDecide = async (
-    proposal: PelagoGovernanceProposalRecord,
-    decision: 'approved' | 'rejected'
-  ) => {
-    if (deciding !== null || offline) { return }
-    setDeciding({ id: proposal.proposalId, decision })
-    await runWithFinally(
-      async () => {
-        try {
-          await decidePelagoProposal(
-            {
-              proposalId: proposal.proposalId,
-              decision,
-              expectedScreenAskId: computeScreenAskIdForProposal(proposal)
-            },
-            orgTarget
-          )
-          toast.success(
-            decision === 'approved'
-              ? t('ztc.shared.memory.suggestionApproved', 'Approved and saved to memory.')
-              : t('ztc.shared.memory.suggestionRejected', 'Suggestion dismissed.')
-          )
-          await Promise.all([refreshOrg(), onApplied()]).catch(() => undefined)
-        } catch (err) {
-          if (isScreenAskConflictRpcError(err)) {
-            await refreshOrg().catch(() => undefined)
-            toast.error(
-              t(
-                'ztc.org.proposals.staleConflictToast',
-                'Approval prompt changed or expired (409 conflict) — refreshed list to prevent approving the wrong command.'
-              )
-            )
-            return
-          }
-          toast.error(err instanceof Error ? err.message : t('ztc.org.actionFailed', 'Action failed.'))
-        }
-      },
-      () => { if (mountedRef.current) { setDeciding(null) } }
-    )
-  }
-
-  if (isRemote && memoryProposals.length === 0) {
+  if (isRemote && memoryProposals.length === 0 && withManager.length === 0) {
     return null
   }
 
@@ -294,7 +253,7 @@ export function PelagoMemorySuggestionsBar({
             <p className="text-2xs text-muted-foreground">
               {t(
                 'ztc.shared.memory.suggestionsDesc',
-                'Pelago looks for things worth remembering in your Feishu or Telegram instructions, accepted tasks, finished pipelines and war-room conclusions. Nothing is saved until you approve it.'
+                'Pelago looks for things worth remembering in your Feishu or Telegram instructions, accepted tasks, finished pipelines and war-room conclusions. Nothing is saved until you approve it; notes for one department can also be approved by its manager.'
               )}
             </p>
           </div>
@@ -334,80 +293,27 @@ export function PelagoMemorySuggestionsBar({
       ) : null}
 
       {memoryProposals.length > 0 ? (
-        <div className="scrollbar-sleek flex max-h-72 min-w-0 flex-col gap-1.5 overflow-y-auto border-t border-border/60 pt-2">
-          {memoryProposals.map((proposal) => {
-            const anyBusy = deciding !== null
-            const approvingThis =
-              deciding?.id === proposal.proposalId && deciding.decision === 'approved'
-            const rejectingThis =
-              deciding?.id === proposal.proposalId && deciding.decision === 'rejected'
-            const display = formatGovernanceRecordDisplay(proposal, t)
-            const preview = extractExecutionProposalPreview(proposal)
-            return (
-              <div
-                key={proposal.proposalId}
-                data-pelago-memory-suggestion-id={proposal.proposalId}
-                className="flex shrink-0 min-w-0 flex-col gap-1.5 rounded-lg border border-border/70 bg-muted/20 px-2.5 py-2"
-              >
-                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                    <Badge variant="secondary" className="max-w-full">
-                      <span className="truncate">{display.actionLabel}</span>
-                    </Badge>
-                    <span className="truncate text-2xs font-medium text-muted-foreground">
-                      {proposal.actorBotName}
-                    </span>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="default"
-                      disabled={anyBusy || offline}
-                      onClick={() => void handleDecide(proposal, 'approved')}
-                    >
-                      {approvingThis ? (
-                        <Loader2
-                          className="size-3 animate-spin motion-reduce:animate-none"
-                          aria-hidden
-                        />
-                      ) : (
-                        <Check className="size-3" aria-hidden />
-                      )}
-                      <span>{t('ztc.shared.memory.approveSuggestion', 'Approve & Save')}</span>
-                    </Button>
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="ghost"
-                      disabled={anyBusy || offline}
-                      onClick={() => void handleDecide(proposal, 'rejected')}
-                    >
-                      {rejectingThis ? (
-                        <Loader2
-                          className="size-3 animate-spin motion-reduce:animate-none"
-                          aria-hidden
-                        />
-                      ) : (
-                        <X className="size-3" aria-hidden />
-                      )}
-                      <span>{t('ztc.shared.memory.dismissSuggestion', 'Dismiss')}</span>
-                    </Button>
-                  </div>
-                </div>
-                <div className="min-w-0 break-words text-xs text-foreground">
-                  {preview ?? display.summary}
-                </div>
-                {proposal.reason ? (
-                  <div className="min-w-0 break-words text-2xs text-muted-foreground">
-                    {proposal.reason}
-                  </div>
-                ) : null}
-              </div>
-            )
-          })}
+        <div className="scrollbar-sleek flex max-h-96 min-w-0 flex-col gap-1.5 overflow-y-auto border-t border-border/60 pt-2">
+          {memoryProposals.map((proposal) => (
+            <PelagoApprovalRequestRow
+              key={proposal.proposalId}
+              item={proposal}
+              taskTitle={null}
+              canApproveMatter={false}
+              busyDecision={decisions.busyDecision(proposal.proposalId)}
+              note={decisions.note(proposal.proposalId)}
+              onNoteChange={(note) => decisions.setNote(proposal.proposalId, note)}
+              onDecide={(...answer) => void decisions.decide(proposal, ...answer)}
+            />
+          ))}
         </div>
       ) : null}
+      <PelagoManagerApprovals
+        target={orgTarget}
+        approvals={withManager}
+        botNameById={orgBotNames(orgState?.tree)}
+        onChanged={refreshAll}
+      />
     </div>
   )
 }

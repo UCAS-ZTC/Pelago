@@ -1,11 +1,17 @@
 // Process-wide in-memory waiter registry bridging suspended execution tool calls to durable governance proposals.
 import type { PelagoExecutionGovernanceAction } from '../../../shared/ztc-bots/pelago-governance-contract'
-import { isSameApprovalMatter, type ApprovalMatter } from './pelago-matter-approval-grants'
+import {
+  isSameApprovalMatter,
+  ownTaskOf,
+  type ApprovalMatter
+} from './pelago-matter-approval-grants'
 
 export type ExecutionApprovalDecision = {
   approved: boolean
   interrupted?: boolean
   note?: string | null
+  /** The manager who answered; absent when the owner did. */
+  managerBotId?: string
 }
 
 type PendingExecutionWaiter = {
@@ -177,7 +183,11 @@ export function getPendingExecutionApprovalWaiter(proposalId: string): {
 /** Requests now waiting that an approval of `matter` also answers. */
 export function pendingProposalIdsForMatter(matter: ApprovalMatter): string[] {
   return Array.from(waitersByProposalId.values())
-    .filter((w) => w.matter && isSameApprovalMatter(w.matter, matter))
+    .filter((w) =>
+      [w.matter, w.matter && ownTaskOf(w.matter)].some(
+        (waiting) => waiting && isSameApprovalMatter(waiting, matter)
+      )
+    )
     .map((w) => w.proposalId)
 }
 

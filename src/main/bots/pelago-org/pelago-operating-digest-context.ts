@@ -103,7 +103,7 @@ export async function collectOperatingDigestSnapshot(
   ] = await Promise.all([
     safe(() => runtime.pelagoOrg.listDepartments(), []),
     safe(() => runtime.pelagoOrg.listDelegations({ activeOnly: false, limit: 100 }), []),
-    safe(() => runtime.pelagoOrg.listProposals('pending', 20), []),
+    safe(() => runtime.pelagoOrg.listOwnerProposals(20), []),
     safe(() => runtime.botCards.list(), []),
     safe(() => runtime.pelagoPipelines.listDefinitions(true), []),
     safe(() => runtime.pelagoPipelines.listRuns({ limit: 15 }), []),

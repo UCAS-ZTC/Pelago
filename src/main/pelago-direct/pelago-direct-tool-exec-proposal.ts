@@ -169,3 +169,23 @@ export function buildExecutionApprovalRequest(args: {
     }
   }
 }
+
+/** The chat's line while a manager is asked; the app reads it back in the user's language. */
+export function managerWaitNotice(
+  managerName: string,
+  decision: { action: string; summary: string }
+): string {
+  const name = managerName.replace(/["\r\n]+/g, ' ').trim()
+  return `Waiting for manager "${name}" to approve (${decision.action}): ${decision.summary}.`
+}
+
+/** What the employee reads when a request was rejected. */
+export function refusalWords(answer: {
+  proposalId?: string
+  managerName?: string | null
+  note?: string | null
+}): string {
+  const who = answer.managerName ? `Your manager ${answer.managerName}` : 'The owner'
+  const id = answer.proposalId ? ` (${answer.proposalId})` : ''
+  return `${who} rejected this request${id}${answer.note ? `: ${answer.note}` : ''}.`
+}

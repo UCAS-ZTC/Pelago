@@ -22,6 +22,7 @@ export function PelagoProposalsAndAuditCard({
   proposals,
   audits,
   delegations,
+  botNameById,
   sections = 'all',
   onChanged
 }: {
@@ -30,6 +31,8 @@ export function PelagoProposalsAndAuditCard({
   audits: readonly PelagoGovernanceAuditRecord[]
   /** Names the task each request belongs to. */
   delegations?: readonly Pick<PelagoDelegationRecord, 'delegationId' | 'title'>[]
+  /** Names the manager who approved a change. */
+  botNameById?: ReadonlyMap<string, string>
   sections?: PelagoProposalsAndAuditSections
   onChanged: () => Promise<void>
 }): React.JSX.Element {
@@ -39,7 +42,12 @@ export function PelagoProposalsAndAuditCard({
   if (sections === 'audit') {
     return (
       <div className="@container min-w-0">
-        <PelagoGovernanceAuditCard target={target} audits={audits} onChanged={onChanged} />
+        <PelagoGovernanceAuditCard
+          target={target}
+          audits={audits}
+          botNameById={botNameById}
+          onChanged={onChanged}
+        />
       </div>
     )
   }
@@ -76,7 +84,7 @@ export function PelagoProposalsAndAuditCard({
               <CardDescription>
                 {t(
                   'ztc.org.proposals.desc',
-                  'High-risk actions (Mode A) or file edits, terminal commands, external MCP tools & org changes (Mode C) appear here and on IM for 1-click approval.'
+                  'Requests that need your own decision are listed here and sent to your chat apps. A manager answers first what managers may approve.'
                 )}
               </CardDescription>
             </div>
@@ -104,7 +112,7 @@ export function PelagoProposalsAndAuditCard({
                 busyDecision={decisions.busyDecision(item.proposalId)}
                 note={decisions.note(item.proposalId)}
                 onNoteChange={(note) => decisions.setNote(item.proposalId, note)}
-                onDecide={(decision, scope) => void decisions.decide(item, decision, scope)}
+                onDecide={(...answer) => void decisions.decide(item, ...answer)}
               />
             ))
           )}
@@ -121,7 +129,12 @@ export function PelagoProposalsAndAuditCard({
     <div className="@container min-w-0">
       <div className="grid min-w-0 grid-cols-1 gap-3 @3xl:grid-cols-2">
         {proposalsCard}
-        <PelagoGovernanceAuditCard target={target} audits={audits} onChanged={onChanged} />
+        <PelagoGovernanceAuditCard
+          target={target}
+          audits={audits}
+          botNameById={botNameById}
+          onChanged={onChanged}
+        />
       </div>
     </div>
   )

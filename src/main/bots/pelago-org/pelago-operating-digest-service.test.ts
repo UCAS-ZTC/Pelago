@@ -89,7 +89,7 @@ function makeRuntime(overrides: { bots?: Bot[]; upsertCard?: ReturnType<typeof v
             settledAt: null
           }
         ],
-        listProposals: async () => [
+        listOwnerProposals: async () => [
           {
             proposalId: 'prop-1',
             actorBotName: '产品研发',

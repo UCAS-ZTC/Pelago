@@ -13,6 +13,7 @@ import {
   listCollabA2aPeers,
   precheckCollabA2aDelegate
 } from './pelago-direct-collab-a2a-ops'
+import { decideCollabApproval } from './pelago-direct-collab-approval-tool'
 import { inspectCollabArtifacts } from './pelago-direct-collab-artifact-ops'
 import {
   notifyCollabWorkspaceFileChanged,
@@ -130,6 +131,8 @@ export function createPelagoDirectCollabServices(
       ),
     actOnDelegation: async (caller, input) =>
       actOnCollabDelegation(runtime, await requireVerifiedOwnerBot(runtime, caller), input),
+    decideApproval: async (caller, input) =>
+      decideCollabApproval(runtime, await requireVerifiedOwnerBot(runtime, caller), input),
     listDelegations: async (caller, input) =>
       listCollabDelegations(runtime, await requireVerifiedOwnerBot(runtime, caller), input),
     sendTeammateMessage: async (caller, input) =>

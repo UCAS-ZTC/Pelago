@@ -13,9 +13,11 @@ import {
   tidyAttentionGist
 } from '../../../../shared/ztc-bots/pelago-attention-triage'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import { memoryNotesOfProposal } from '../../../../shared/ztc-bots/pelago-memory-notes'
 import { computeScreenAskIdForProposal } from '../../../../shared/approvals/screen-ask-id'
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
 import { labelDelegationStatus } from '../pelago-org/PelagoDelegationRow'
+import { approvalHeadline } from '../pelago-org/pelago-approval-copy'
 import { formatLocalizedDelegationNote } from '../pelago-org/pelago-delegation-localized-messages'
 import {
   extractExecutionProposalPreview,
@@ -73,7 +75,8 @@ export function buildPelagoNeedsYouItems({
     const formatted = formatGovernanceRecordDisplay(proposal, t)
     const isA2aApproval = proposal.action === 'exec.a2a_invoke'
     const rawPreview = isA2aApproval ? extractExecutionProposalPreview(proposal) : null
-    let briefTitle = formatted.title
+    let briefTitle =
+      memoryNotesOfProposal(proposal).length > 1 ? approvalHeadline(proposal, t) : formatted.title
     if (isA2aApproval) {
       try {
         const parsed = JSON.parse(proposal.payloadJson || '{}') as {

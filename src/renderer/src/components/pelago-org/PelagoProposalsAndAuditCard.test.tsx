@@ -84,6 +84,25 @@ describe('PelagoProposalsAndAuditCard bot.create rollback visibility', () => {
     expect(rollbackMock).toHaveBeenCalledWith('A-1', { kind: 'local' })
   })
 
+  it('names the manager who approved a change, and nobody for one the owner approved', () => {
+    const audit = { summary: '[Approved P-2] Update shared defaults', beforeJson: '{}' }
+    const { container } = render(
+      <PelagoProposalsAndAuditCard
+        target={{ kind: 'local' }}
+        proposals={[]}
+        audits={[
+          makeAudit({ ...audit, auditId: 'A-1', authorizedByBotId: 'lead' }),
+          makeAudit({ ...audit, auditId: 'A-2', authorizedByBotId: null })
+        ]}
+        botNameById={new Map([['lead', 'Site Lead']])}
+        sections="audit"
+        onChanged={vi.fn(async () => {})}
+      />
+    )
+    expect((container.textContent ?? '').split('Approved by Site Lead')).toHaveLength(2)
+    expect(container.textContent).not.toContain('Approved by {{')
+  })
+
   it('formats distinct localized proposal/audit summaries and wraps JSON snapshot diff blocks (G-05 & G-06)', () => {
     const { container } = render(
       <PelagoProposalsAndAuditCard

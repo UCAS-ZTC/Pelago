@@ -1,4 +1,5 @@
-// Owner approvals that cover a whole matter: one delegation with everything handed on from it, or one chat.
+// Approvals that cover a whole matter. The owner's cover one delegation with everything handed on from it, or
+// one chat; a manager's cover only the task of the employee who asked.
 // Kept in memory on purpose, so an app restart always goes back to asking.
 import { PELAGO_TERMINAL_DELEGATION_STATUSES } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoGovernancePolicy } from '../../../shared/ztc-bots/pelago-org-schema'
@@ -12,6 +13,8 @@ const MAX_DELEGATION_DEPTH = 16
 export type ApprovalMatter = {
   /** `task:<topmost open delegation>` or `chat:<session>`. */
   matterKey: string
+  /** `task:<own delegation>`; absent in a chat. */
+  taskKey?: string
   scopeKey: string
   governancePolicy: PelagoGovernancePolicy
 }
@@ -30,6 +33,7 @@ export async function resolveApprovalMatter(
   sessionId: string
 ): Promise<{
   matterKey: string
+  taskKey?: string
   /** Set when the matter is a larger task than the one this session was given. */
   largerTaskTitle?: string
 } | null> {
@@ -48,6 +52,7 @@ export async function resolveApprovalMatter(
     }
     return {
       matterKey: `task:${current.delegationId}`,
+      taskKey: `task:${own.delegationId}`,
       ...(current === own ? {} : { largerTaskTitle: current.title })
     }
   } catch {
@@ -69,8 +74,18 @@ export function recordMatterGrant(
   grants.set(grantId(matter), { ...matter, proposalId, expiresAt: now + ttl })
 }
 
+/** The part of a matter a manager can approve: the employee's own task. Null in a chat. */
+export function ownTaskOf(matter: ApprovalMatter): ApprovalMatter | null {
+  return matter.taskKey ? { ...matter, matterKey: matter.taskKey } : null
+}
+
 /** The approval that covers this request, if any. A change of governance mode ends earlier approvals. */
 export function findMatterGrant(matter: ApprovalMatter, now = Date.now()): string | null {
+  const ownTask = ownTaskOf(matter)
+  return findGrant(matter, now) ?? (ownTask && findGrant(ownTask, now))
+}
+
+function findGrant(matter: ApprovalMatter, now: number): string | null {
   const id = grantId(matter)
   const grant = grants.get(id)
   if (!grant) {

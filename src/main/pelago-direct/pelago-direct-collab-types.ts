@@ -8,6 +8,7 @@ import type {
 } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoVerificationVerdict } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { ZtcCardStatus } from '../../shared/ztc-cards/ztc-card-types'
+import type { ManagerAnswer } from '../bots/pelago-org/pelago-approval-manager-answer'
 import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance'
 import type { PelagoDirectA2aPrecheckResult } from './pelago-direct-collab-a2a-ops'
 
@@ -80,6 +81,11 @@ export type PelagoDirectCollabServices = {
       action: 'accept' | 'reject' | 'cancel'
       feedback?: string
     }
+  ) => Promise<Record<string, unknown>>
+  /** A manager answers an employee's request that waits for them. */
+  decideApproval?: (
+    caller: PelagoDirectCollabCaller,
+    input: ManagerAnswer
   ) => Promise<Record<string, unknown>>
   listDelegations: (
     caller: PelagoDirectCollabCaller,

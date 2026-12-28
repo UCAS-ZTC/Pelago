@@ -59,7 +59,10 @@ export type PelagoOrgStateSnapshot = {
   operatingDigestSchedule?: PelagoOperatingDigestSchedule
   combatMemoryAutoEnabled?: boolean
   combatMemoryDaytimeCatchup?: boolean
+  /** Waiting for the owner. */
   pendingProposals: PelagoGovernanceProposalRecord[]
+  /** Waiting for an employee's manager (`approverBotId`); absent from older hosts. */
+  managerApprovals?: PelagoGovernanceProposalRecord[]
   pendingExternalCliAsks?: UnifiedApprovalAsk[]
   recentAudits: PelagoGovernanceAuditRecord[]
   delegations: PelagoDelegationRecord[]
@@ -221,6 +224,8 @@ export function decidePelagoProposal(
     decision: 'approved' | 'rejected'
     note?: string
     scope?: PelagoApprovalScope
+    /** Memory notes to save, counted from 0; absent saves all of them. */
+    keep?: number[]
     expectedScreenAskId?: string
   },
   target: PelagoOrgRpcTarget = defaultTarget()

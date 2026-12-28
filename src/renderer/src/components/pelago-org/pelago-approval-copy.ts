@@ -12,6 +12,7 @@ import type {
   PelagoGovernanceProposalRecord,
   PelagoMatterScopeKind
 } from '../../../../shared/ztc-bots/pelago-governance-contract'
+import { memoryNotesOf } from '../../../../shared/ztc-bots/pelago-memory-notes'
 
 export type ApprovalEffectKey = PelagoApprovalRequestKind | 'file_write_final' | 'file_delete_final'
 
@@ -39,6 +40,7 @@ export const APPROVAL_EFFECT_COPY: Record<ApprovalEffectKey, string> = {
     'It clicks or submits on the web page. This can change data on that site and cannot be undone automatically.',
   a2a_invoke: 'The task, with secrets removed, goes to the external team and cannot be taken back.',
   pipeline_gate: 'The pipeline continues with its next step.',
+  memory_notes: 'The notes are added to the memory. You can undo it from the audit log.',
   org_change: 'The change takes effect right away.'
 }
 
@@ -97,9 +99,24 @@ export function approvalHeadline(
   t: Translate
 ): string {
   const kind = pelagoApprovalRequestKind(proposal)
-  return t(`ztc.org.approvalAsk.${kind}`, PELAGO_APPROVAL_ASK_COPY[kind], {
-    actor: proposal.actorBotName
-  })
+  const actor = proposal.actorBotName
+  if (kind === 'memory_notes') {
+    const payload = parsePelagoApprovalPayload(proposal.payloadJson)
+    const count = memoryNotesOf(payload).length
+    const place = payload?.name
+    return typeof place === 'string' && place.trim()
+      ? t(
+          'ztc.org.memoryNotes.askDepartment',
+          '{{actor}} suggests saving work experience to the memory of {{place}} ({{count}})',
+          { actor, place: place.trim(), count }
+        )
+      : t(
+          'ztc.org.memoryNotes.askCompany',
+          '{{actor}} suggests saving work experience to the company memory ({{count}})',
+          { actor, count }
+        )
+  }
+  return t(`ztc.org.approvalAsk.${kind}`, PELAGO_APPROVAL_ASK_COPY[kind], { actor })
 }
 
 /** Null unless the host offers to approve the whole matter. */
@@ -161,9 +178,14 @@ export function describeApproval(
           'Nothing runs. {{actor}} is told you rejected it, together with your note.',
           { actor }
         )
-      : kind === 'org_change'
-        ? t('ztc.org.approvalEffect.rejectChange', 'Nothing is changed.')
-        : null,
+      : kind === 'memory_notes'
+        ? t(
+            'ztc.org.approvalEffect.rejectNotes',
+            'Nothing is saved, and the same notes are not suggested again for 30 days.'
+          )
+        : kind === 'org_change'
+          ? t('ztc.org.approvalEffect.rejectChange', 'Nothing is changed.')
+          : null,
     matterEffect: approvalMatterEffect(proposal, t)
   }
 }

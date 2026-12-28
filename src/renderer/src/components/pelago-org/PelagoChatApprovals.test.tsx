@@ -6,6 +6,7 @@ import { sensitiveReadProposal } from './pelago-approval-fixture'
 
 const mocks = vi.hoisted(() => ({
   pending: [] as unknown[],
+  withManager: [] as unknown[],
   refresh: vi.fn(async () => undefined),
   decide: vi.fn(async () => ({}))
 }))
@@ -14,6 +15,8 @@ vi.mock('./pelago-org-client', () => ({
   usePelagoOrgState: () => ({
     state: {
       pendingProposals: mocks.pending,
+      managerApprovals: mocks.withManager,
+      tree: [{ botId: 'chief', name: 'Chief', children: [{ botId: 'lead', name: 'Site Lead', children: [] }] }],
       delegations: [{ delegationId: 'd-1', title: 'Weekly plan' }]
     },
     refresh: mocks.refresh
@@ -44,6 +47,7 @@ function waiting(proposalId: string, sessionId: string, command: string): Pelago
 
 beforeEach(() => {
   vi.clearAllMocks()
+  mocks.withManager = []
   mocks.pending = [
     waiting('p-here', 'chat-1', 'npm install dayjs'),
     waiting('p-elsewhere', 'chat-2', 'npm install lodash')
@@ -77,6 +81,29 @@ describe('PelagoChatApprovals', () => {
     )
     expect(screen.queryByRole('button', { name: 'Approve this matter' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy()
+  })
+
+  it('says which manager is asked, and lets the owner answer first', async () => {
+    mocks.pending = []
+    mocks.withManager = [
+      { ...waiting('p-lead', 'chat-1', 'npm run build'), approverBotId: 'lead' },
+      { ...waiting('p-far', 'chat-2', 'npm run far'), approverBotId: 'lead' }
+    ]
+    const { container } = render(
+      <PelagoChatApprovals sessionId="chat-1" target={{ kind: 'local' }} />
+    )
+    expect(container.textContent).toContain('Waiting for Site Lead')
+    expect(container.querySelectorAll('[data-pelago-manager-approval-id]')).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Approve this matter' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Answer it myself' }))
+    expect(container.textContent).toContain('npm run build')
+    fireEvent.click(screen.getByRole('button', { name: 'Just this once' }))
+    await waitFor(() =>
+      expect(mocks.decide).toHaveBeenCalledWith(
+        expect.objectContaining({ proposalId: 'p-lead', decision: 'approved' }),
+        { kind: 'local' }
+      )
+    )
   })
 
   it('takes no room when nothing waits in this chat', () => {

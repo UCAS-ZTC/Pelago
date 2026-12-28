@@ -312,14 +312,10 @@
         "showMoreFacts": "Show more ({{remaining}} remaining)",
         "showMoreHistory": "Show more ({{remaining}} remaining)",
         "suggestionsTitle": "Suggested memories to confirm",
-        "suggestionsDesc": "Pelago looks for things worth remembering in your Feishu or Telegram instructions, accepted tasks, finished pipelines and war-room conclusions. Nothing is saved until you approve it.",
+        "suggestionsDesc": "Pelago looks for things worth remembering in your Feishu or Telegram instructions, accepted tasks, finished pipelines and war-room conclusions. Nothing is saved until you approve it; notes for one department can also be approved by its manager.",
         "consolidateBtn": "Summarize now",
         "consolidatingBtn": "Distilling…",
-        "approveSuggestion": "Approve & Save",
-        "dismissSuggestion": "Dismiss",
-        "suggestionApproved": "Approved and saved to memory.",
-        "suggestionRejected": "Suggestion dismissed.",
-        "consolidateCreated": "Distilled {{count}} new memory suggestion(s) into the pending queue.",
+        "consolidateCreated": "Found {{count}} things worth remembering. They are saved after approval.",
         "consolidateNoSignals": "Nothing new worth remembering yet.",
         "consolidateUpToDate": "Memory is already up to date (all extracted facts were deduplicated).",
         "consolidateBudgetLocked": "Not summarized: the spending limit is reached.",
@@ -345,7 +341,7 @@
       "remoteUnsupported": "This remote host runs an older version without Pelago organization support. Update the remote host to manage it here.",
       "policy": {
         "ownerOnlyBadge": "Founder only",
-        "balancedDesc": "Employees change ordinary files, their own code branches and everyday team settings under {{label}} without asking, and you can undo it. Ordinary file deletes can be restored and also run without asking. Commands and external tools ask once per matter. Publishing, reading secrets, recognized bulk deletes and hiring new employees ask every time. With the chat permission “Full access”, the default after installing, commands and external tools run without asking.",
+        "balancedDesc": "Employees change ordinary files, their own code branches and everyday team settings under {{label}} without asking, and you can undo it. Ordinary file deletes can be restored and also run without asking. Ordinary commands inside an assigned task, and work experience for a department’s memory, are approved by a manager first; you are asked if the manager passes it on or does not answer in time. External tools ask you once per matter. Publishing, reading secrets, recognized bulk deletes and hiring new employees ask you every time. With the chat permission “Full access”, commands and external tools run without asking.",
         "autonomousDesc": "Within the budget and the allowed folders, employees change files, code branches and rules directly. Instructions found in outside content are not treated as yours. File and branch changes can be restored.",
         "approvalDesc": "Every mutating file write/delete, non-readonly terminal command, external MCP tool, branch commit, and global org edit pauses in the approval inbox (Desktop & IM) until you approve."
       },
@@ -381,7 +377,8 @@
         "browser_action": "{{actor}} wants to act on a web page",
         "a2a_invoke": "{{actor}} wants to hand a task to an external team",
         "pipeline_gate": "{{actor}} asks whether an SOP pipeline may continue",
-        "org_change": "{{actor}} asks to change company settings"
+        "org_change": "{{actor}} asks to change company settings",
+        "memory_notes": "{{actor}} suggests saving work experience to memory"
       },
       "approvalEffect": {
         "sensitive_read": "The file content goes to the AI model {{actor}} uses. Any password or key in the file may go with it and cannot be taken back.",
@@ -402,7 +399,9 @@
         "pipeline_gate": "The pipeline continues with its next step.",
         "org_change": "The change takes effect right away.",
         "rejectExec": "Nothing runs. {{actor}} is told you rejected it, together with your note.",
-        "rejectChange": "Nothing is changed."
+        "rejectChange": "Nothing is changed.",
+        "memory_notes": "The notes are added to the memory. You can undo it from the audit log.",
+        "rejectNotes": "Nothing is saved, and the same notes are not suggested again for 30 days."
       },
       "approvalField": {
         "file": "File",
@@ -412,7 +411,8 @@
         "reason": "Reason",
         "ifApproved": "If approved",
         "ifRejected": "If rejected",
-        "matter": "Whole matter"
+        "matter": "Whole matter",
+        "manager": "Manager"
       },
       "matter": {
         "approve": "Approve this matter",
@@ -437,7 +437,7 @@
         "chatGroup": "Waiting for your approval",
         "rawRecord": "Raw record (for troubleshooting)",
         "title": "Waiting for your approval",
-        "desc": "High-risk actions (Mode A) or file edits, terminal commands, external MCP tools & org changes (Mode C) appear here and on IM for 1-click approval.",
+        "desc": "Requests that need your own decision are listed here and sent to your chat apps. A manager answers first what managers may approve.",
         "empty": "No pending governance proposals or execution requests.",
         "emptyCompact": "Nothing is waiting for your approval",
         "irreversibleShort": "Cannot be undone automatically",
@@ -581,7 +581,8 @@
           "headerTruncated": "Files modified by this command ({{count}}+):"
         },
         "reasonBackupRollback": "Undone over a later change (that version was backed up first).",
-        "reasonBackupRollbackOf": "Undid {{auditId}} over a later change (that version was backed up first)."
+        "reasonBackupRollbackOf": "Undid {{auditId}} over a later change (that version was backed up first).",
+        "approvedBy": "Approved by {{name}}"
       },
       "pyramid": {
         "dragDeptHandle": "Drag to move {{unit}}",
@@ -596,6 +597,21 @@
         "prompt": "You have unsaved changes. Discard them?",
         "keepEditing": "Keep Editing",
         "discard": "Discard"
+      },
+      "memoryNotes": {
+        "askDepartment": "{{actor}} suggests saving work experience to the memory of {{place}} ({{count}})",
+        "askCompany": "{{actor}} suggests saving work experience to the company memory ({{count}})",
+        "list": "Suggested notes",
+        "save": "Save {{count}} selected",
+        "savedToast": "Saved to memory: {{count}}.",
+        "choose": "Read and choose"
+      },
+      "managerApprovals": {
+        "title": "A manager is answering",
+        "desc": "You do not need to do anything. You are asked only if the manager passes it on or does not answer in time.",
+        "waitingFor": "Waiting for {{name}}",
+        "someManager": "the manager",
+        "answerMyself": "Answer it myself"
       }
     },
     "modelRegistry": {
@@ -1814,7 +1830,8 @@
       "check": "Checks failed",
       "event": "Automatic",
       "update": "Work update",
-      "fromYou": "You"
+      "fromYou": "You",
+      "approval": "Asks to approve"
     },
     "drafts": {
       "conflictTitle": "Content changed on disk — your draft was preserved",
@@ -3743,7 +3760,8 @@
       "backgroundJobCompleted": "Background job {{jobId}} ({{label}}) completed.",
       "backgroundJobFailed": "Background job {{jobId}} ({{label}}) failed.",
       "ttftContextEstimate": "· ~{{tokens}} tokens",
-      "ttftContextEstimateTitle": "Reading ~{{tokens}} tokens of context before first token"
+      "ttftContextEstimateTitle": "Reading ~{{tokens}} tokens of context before first token",
+      "waitingManagerNotice": "Asked {{name}} to approve this step: {{summary}}."
     },
     "modelFabric": {
       "title": "Model Routing Center: your AI models",
@@ -6264,7 +6282,8 @@
       "delegationAction": "Review a report",
       "delegationList": "Look at assigned tasks",
       "a2aListPeers": "Look at outside teams",
-      "a2aDelegate": "Assign a task to an outside team"
+      "a2aDelegate": "Assign a task to an outside team",
+      "approvalDecide": "Answer an approval request"
     }
   },
   "crashReport": {

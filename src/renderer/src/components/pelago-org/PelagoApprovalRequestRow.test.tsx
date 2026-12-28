@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { translate } from '@/i18n/i18n'
 import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
+import { memoryNotesFields } from '../../../../shared/ztc-bots/pelago-memory-notes'
 import { PelagoApprovalRequestRow } from './PelagoApprovalRequestRow'
 import { PROTECTED_PATH, sensitiveReadProposal } from './pelago-approval-fixture'
 import { formatGovernanceRecordDisplay } from './pelago-governance-format'
@@ -37,6 +38,27 @@ function execProposal(
     summary: 'Backend English summary',
     reason: 'Backend English impact',
     payloadJson: JSON.stringify({ kind: 'exec_approval', action, ...payload })
+  })
+}
+
+const NOTES = ['Ship on Mondays', 'Use the short logo', 'Ask legal about photos']
+
+function memorySheet(
+  texts: readonly string[] = NOTES,
+  overrides: Partial<PelagoGovernanceProposalRecord> = {}
+): PelagoGovernanceProposalRecord {
+  return sensitiveReadProposal({
+    action: 'department.memory.set',
+    targetId: 'dept-1',
+    summary: 'Suggest department memory',
+    reason: null,
+    delegationId: null,
+    payloadJson: JSON.stringify({
+      op: 'append',
+      name: 'Web',
+      ...memoryNotesFields(texts.map((text) => ({ text, sourceLabel: 'weekly plan', reason: null })))
+    }),
+    ...overrides
   })
 }
 
@@ -159,6 +181,54 @@ describe('PelagoApprovalRequestRow', () => {
     )
     expect(screen.getByText('Align team tone')).toBeTruthy()
     expect(screen.getByText('Update Shared SOUL · Tone')).toBeTruthy()
+  })
+
+  it('lists every note of a memory sheet and saves them all with one answer', () => {
+    const { container, onDecide } = renderRow(memorySheet())
+    expect(container.textContent).toContain(
+      'Ops Lead suggests saving work experience to the memory of Web (3)'
+    )
+    for (const note of NOTES) {
+      expect((container.textContent ?? '').split(note)).toHaveLength(2)
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Save 3 selected' }))
+    expect(onDecide).toHaveBeenCalledWith('approved')
+  })
+
+  it('leaves out the notes the owner unticks, and saves nothing when none is left', () => {
+    const { onDecide } = renderRow(memorySheet())
+    fireEvent.click(screen.getByRole('checkbox', { name: /short logo/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save 2 selected' }))
+    expect(onDecide).toHaveBeenLastCalledWith('approved', undefined, [0, 2])
+    fireEvent.click(screen.getByRole('checkbox', { name: /Mondays/ }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /legal/ }))
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save 0 selected' }).disabled).toBe(
+      true
+    )
+  })
+
+  it('needs no ticking for a single note, also one written by an older version', () => {
+    const old = memorySheet([], {
+      payloadJson: JSON.stringify({
+        source: 'combat_memory_consolidation',
+        op: 'append',
+        name: 'Web',
+        text: 'Ship on Mondays'
+      })
+    })
+    for (const item of [memorySheet(NOTES.slice(0, 1)), old]) {
+      const { container, onDecide } = renderRow(item)
+      expect(container.textContent).toContain('Ship on Mondays')
+      expect(screen.queryByRole('checkbox')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
+      expect(onDecide).toHaveBeenCalledWith('approved')
+      cleanup()
+    }
+  })
+
+  it('shows why a manager passed the request on', () => {
+    renderRow(memorySheet(NOTES, { decisionNote: 'Lead: not my area' }))
+    expect(screen.getByText('Lead: not my area')).toBeTruthy()
   })
 
   it('uses the same label in inboxes that list approvals', () => {

@@ -8,6 +8,11 @@ import {
   PelagoGroupMetaSetParams
 } from '../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoGovernanceAction } from '../../../shared/ztc-bots/pelago-governance-contract'
+import {
+  keptMemoryNotes,
+  memoryNotesOf,
+  type PelagoMemoryNote
+} from '../../../shared/ztc-bots/pelago-memory-notes'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
 import { runtimeBotGroups } from '../bot-group-runtime'
@@ -60,6 +65,49 @@ export function isDepartmentGovernanceAction(action: PelagoGovernanceAction): bo
     action === 'department.memory.set' ||
     action === 'group_meta.set'
   )
+}
+
+type AddedNote = Pick<PelagoMemoryNote, 'text' | 'sourceLabel'>
+
+/** One note as a line of the memory file. */
+function memoryLine({ text, sourceLabel }: AddedNote): { fact: string; line: string } {
+  const fact = text.replace(/\r?\n+/g, ' ').trim().replace(/^[-*]\s+/, '').trim()
+  if (!fact || text.trim().length > DEPARTMENT_MEMORY_APPEND_MAX_CHARS) {
+    throw new InvalidArgumentError('Invalid department.memory.set append text.')
+  }
+  const source = sourceLabel?.replace(/[\r\n]+/g, ' ').trim().slice(0, 80)
+  return {
+    fact,
+    line: `- [${botMemoryDate(new Date())}] ${fact}${source ? ` · from: ${source}` : ''}`
+  }
+}
+
+/** Writes the notes of one approval in one go, so one undo takes them all back. */
+function appendToDepartmentMemory(
+  deptId: string,
+  notes: readonly AddedNote[]
+): Promise<{ beforeJson: string; afterJson: string; auditTargetId: string }> {
+  const wanted = notes.map(memoryLine)
+  return withPelagoDepartmentMemoryLock(deptId, async () => {
+    const prev = await readPelagoDepartmentMemory(deptId)
+    const added = wanted.filter(({ fact }) => !departmentMemoryStates(prev, fact))
+    const alreadyPresent = added.length === 0
+    const addedLine = (alreadyPresent ? wanted : added).map(({ line }) => line).join('\n')
+    const next = alreadyPresent
+      ? prev
+      : `${prev.trimEnd() ? `${prev.trimEnd()}\n` : ''}${addedLine}\n`
+    if (!alreadyPresent) {
+      await writePelagoDepartmentMemory(deptId, next)
+    }
+    return {
+      beforeJson: await serializeDepartmentMemoryAppend(
+        { deptId, addedLine: alreadyPresent ? null : addedLine },
+        prev
+      ),
+      afterJson: await serializeDepartmentMemoryAppend({ deptId, addedLine, alreadyPresent }, next),
+      auditTargetId: deptId
+    }
+  })
 }
 
 export async function applyApprovedDepartmentProposal(
@@ -120,42 +168,12 @@ export async function applyApprovedDepartmentProposal(
       throw new InvalidArgumentError(`Department no longer exists: ${rawDeptId}`)
     }
     if (op === 'append') {
-      const rawText = typeof payload.text === 'string' ? payload.text.trim() : ''
-      if (!rawText || rawText.length > DEPARTMENT_MEMORY_APPEND_MAX_CHARS) {
-        throw new InvalidArgumentError('Invalid department.memory.set append text.')
-      }
-      const cleanLine = rawText.replace(/\r?\n+/g, ' ').replace(/^[-*]\s+/, '').trim()
-      if (!cleanLine) {
-        throw new InvalidArgumentError('Invalid department.memory.set append text.')
-      }
-      const sourceLabel =
-        typeof payload.sourceLabel === 'string' && payload.sourceLabel.trim()
-          ? payload.sourceLabel.replace(/[\r\n]+/g, ' ').trim().slice(0, 80)
-          : ''
-      const formatted = `- [${botMemoryDate(new Date())}] ${cleanLine}${sourceLabel ? ` · from: ${sourceLabel}` : ''}`
-      return withPelagoDepartmentMemoryLock(rawDeptId, async () => {
-        const prev = await readPelagoDepartmentMemory(rawDeptId)
-        const alreadyPresent = departmentMemoryStates(prev, cleanLine)
-        const nextText = alreadyPresent
-          ? prev
-          : prev.trimEnd()
-            ? `${prev.trimEnd()}\n${formatted}\n`
-            : `${formatted}\n`
-        if (!alreadyPresent) {
-          await writePelagoDepartmentMemory(rawDeptId, nextText)
-        }
-        return {
-          beforeJson: await serializeDepartmentMemoryAppend(
-            { deptId: rawDeptId, addedLine: alreadyPresent ? null : formatted },
-            prev
-          ),
-          afterJson: await serializeDepartmentMemoryAppend(
-            { deptId: rawDeptId, addedLine: formatted, alreadyPresent },
-            nextText
-          ),
-          auditTargetId: rawDeptId
-        }
-      })
+      const text = typeof payload.text === 'string' ? payload.text : ''
+      const sourceLabel = typeof payload.sourceLabel === 'string' ? payload.sourceLabel : null
+      return appendToDepartmentMemory(
+        rawDeptId,
+        memoryNotesOf(payload).length > 0 ? keptMemoryNotes(payload) : [{ text, sourceLabel }]
+      )
     }
     const parsed = parseOrThrow(
       PelagoDepartmentMemorySaveParams,

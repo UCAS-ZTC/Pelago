@@ -18,7 +18,11 @@ import {
   readDirectArgStr,
   resolveFileTargetForAudit
 } from './pelago-direct-tool-exec-audit'
-import { buildExecutionApprovalRequest } from './pelago-direct-tool-exec-proposal'
+import {
+  buildExecutionApprovalRequest,
+  managerWaitNotice,
+  refusalWords
+} from './pelago-direct-tool-exec-proposal'
 import { verifyPostApprovalExecutionToctou } from './pelago-direct-tool-exec-toctou'
 import { extractWebAccessProposalFields } from './pelago-direct-web-governance'
 import {
@@ -250,12 +254,13 @@ export async function evaluateExecutionGovernanceGate(
     diffPreview,
     matterScope
   })
-  if (!matterProposalId) {
-    ctx.emitApprovalWaitNotice?.(waitNotice)
-  }
   const approval: Awaited<ReturnType<typeof bridge.requestApproval>> = matterProposalId
     ? { approved: true, proposalId: matterProposalId }
-    : await bridge.requestApproval(request)
+    : await bridge.requestApproval({
+        ...request,
+        onAsked: (manager) =>
+          ctx.emitApprovalWaitNotice?.(manager ? managerWaitNotice(manager, decision) : waitNotice)
+      })
 
   if (approval.interrupted || ctx.signal.aborted) {
     return {
@@ -264,11 +269,7 @@ export async function evaluateExecutionGovernanceGate(
     }
   }
   if (!approval.approved) {
-    const noteSuffix = approval.note ? `: ${approval.note}` : ''
-    return {
-      kind: 'deny',
-      reason: `Founder rejected execution request${approval.proposalId ? ` (${approval.proposalId})` : ''}${noteSuffix}.`
-    }
+    return { kind: 'deny', reason: refusalWords(approval) }
   }
 
   const toctou = await verifyPostApprovalExecutionToctou({

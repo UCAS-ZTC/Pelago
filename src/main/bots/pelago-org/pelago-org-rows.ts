@@ -53,7 +53,8 @@ CREATE TABLE IF NOT EXISTS pelago_governance_proposals (
   status TEXT NOT NULL DEFAULT 'pending',
   decision_note TEXT,
   created_at INTEGER NOT NULL,
-  decided_at INTEGER
+  decided_at INTEGER,
+  approver_bot_id TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_pelago_proposals_status ON pelago_governance_proposals (status, created_at DESC);
 
@@ -151,6 +152,7 @@ export function proposalRowToRecord(row: Record<string, unknown>): PelagoGoverna
     payloadJson: String(row.payload_json),
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: stored from validated PelagoProposalStatus.
     status: String(row.status) as PelagoProposalStatus,
+    approverBotId: optStr(row.approver_bot_id),
     decisionNote: optStr(row.decision_note),
     createdAt: Number(row.created_at),
     decidedAt: optNum(row.decided_at)

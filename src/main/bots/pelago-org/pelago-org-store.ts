@@ -42,11 +42,10 @@ import { ensureDepartmentAndGroupMetaMigrations } from './pelago-group-meta-quer
 import {
   PELAGO_ORG_SCHEMA,
   auditRowToRecord,
-  proposalRowToRecord,
   prunePelagoOrgRetentionRows,
   type PelagoOrgPruneResult
 } from './pelago-org-rows'
-import { computeScreenAskIdForProposal } from '../../../shared/approvals/screen-ask-id'
+import * as proposalQ from './pelago-proposal-queries'
 
 const ORG_PRUNE_EVERY_WRITES = 100
 const ORG_PRUNE_INTERVAL_MS = 6 * 60 * 60 * 1_000
@@ -76,6 +75,8 @@ export type PelagoProposalCreateInput = {
   summary: string
   reason?: string | null
   payloadJson: string
+  /** The manager who is asked; absent means the owner. */
+  approverBotId?: string | null
 }
 
 export type PelagoDelegationCreateInput = {
@@ -124,7 +125,7 @@ export class PelagoOrgStore {
   static open(path: string): PelagoOrgStore {
     const db = openWalDatabase({
       path,
-      schemaVersion: 2,
+      schemaVersion: 3,
       migrate: (conn) => {
         conn.exec(PELAGO_ORG_SCHEMA)
         conn.exec(deptQ.PELAGO_DEPARTMENTS_SCHEMA)
@@ -140,6 +141,7 @@ export class PelagoOrgStore {
             conn.exec(sql)
           }
         }
+        proposalQ.ensureProposalMigrations(conn)
         ensureDepartmentAndGroupMetaMigrations(conn)
       }
     })
@@ -193,92 +195,41 @@ export class PelagoOrgStore {
   }
 
   createProposal(input: PelagoProposalCreateInput, now = Date.now()): PelagoGovernanceProposalRecord {
-    const proposalId =
-      typeof input.proposalId === 'string' && /^P-[a-zA-Z0-9_-]{6,32}$/.test(input.proposalId)
-        ? input.proposalId
-        : `P-${randomUUID().replaceAll('-', '').slice(0, 16)}`
-    this.db.prepare(
-      "INSERT INTO pelago_governance_proposals (proposal_id, actor_bot_id, actor_bot_name, authorized_by_bot_id, delegation_id, action, target_id, summary, reason, payload_json, status, decision_note, created_at, decided_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NULL, ?, NULL)"
-    ).run(
-      proposalId, input.actorBotId, input.actorBotName, input.authorizedByBotId ?? null,
-      input.delegationId ?? null, input.action, input.targetId, input.summary,
-      input.reason ?? null, input.payloadJson, now
-    )
-    const created = this.getProposal(proposalId)!
+    const created = proposalQ.createProposalRow(this.db, input, now)
     this.maybePruneRetention(now)
     return created
   }
-
-  getProposal(proposalId: string): PelagoGovernanceProposalRecord | null {
-    const row = this.db.prepare('SELECT * FROM pelago_governance_proposals WHERE proposal_id = ?').get(proposalId)
-    return row ? proposalRowToRecord(row) : null
-  }
-
-  listPendingPipelineProposals(): PelagoGovernanceProposalRecord[] {
-    const sql = "SELECT * FROM pelago_governance_proposals WHERE status = 'pending' AND action = 'pipeline.gate_approval'"
-    return this.db.prepare(sql).all().map(proposalRowToRecord)
-  }
-
-  listProposals(status?: PelagoProposalStatus, limit = 50): PelagoGovernanceProposalRecord[] {
-    const cap = Math.max(1, Math.min(200, limit))
-    const rows = status
-      ? this.db.prepare('SELECT * FROM pelago_governance_proposals WHERE status = ? ORDER BY created_at DESC LIMIT ?').all(status, cap)
-      : this.db.prepare('SELECT * FROM pelago_governance_proposals ORDER BY created_at DESC LIMIT ?').all(cap)
-    return rows.map(proposalRowToRecord)
-  }
+  getProposal = (proposalId: string) => proposalQ.getProposalRow(this.db, proposalId)
+  listPendingPipelineProposals = () => proposalQ.listPendingPipelineProposalRows(this.db)
+  listProposals = (status?: PelagoProposalStatus, limit = 50) => proposalQ.listProposalRows(this.db, status, limit)
+  listOwnerProposals = (limit = 50) => proposalQ.listOwnerProposalRows(this.db, limit)
+  listManagerProposals = () => proposalQ.listManagerProposalRows(this.db)
+  passProposalOn = (input: { proposalId: string; from: string; to: string | null; note: string | null }) =>
+    proposalQ.passProposalOnRow(this.db, input)
 
   decideProposal(
-    proposalId: string, decision: 'approved' | 'rejected', note?: string | null, now = Date.now()
+    proposalId: string, decision: proposalQ.ProposalDecision, note?: string | null, now = Date.now(),
+    extra?: proposalQ.ProposalDecisionExtra
   ): PelagoGovernanceProposalRecord | null {
-    const changed = this.db.prepare(
-      `UPDATE pelago_governance_proposals SET status = ?, decision_note = ?, decided_at = ? WHERE proposal_id = ? AND status = 'pending'`
-    ).run(decision, note ?? null, now, proposalId)
-    if (changed.changes <= 0) { return null }
-    const updated = this.getProposal(proposalId)
-    this.maybePruneRetention(now)
+    const updated = proposalQ.decideProposalRow(this.db, proposalId, decision, note ?? null, now, extra)
+    if (updated) { this.maybePruneRetention(now) }
     return updated
   }
 
   /** Atomically verifies status + optional ScreenAskID and commits the proposal decision inside one WAL transaction. */
   decideProposalWithScreenAskId(
-    proposalId: string, decision: 'approved' | 'rejected', note?: string | null,
-    expectedScreenAskId?: string, now = Date.now()
-  ):
-    | { ok: true; proposal: PelagoGovernanceProposalRecord }
-    | { ok: false; code: 'not_found' | 'already_decided' | 'screen_ask_conflict'; existingStatus?: string; actualScreenAskId?: string | null } {
+    proposalId: string, decision: proposalQ.ProposalDecision, note?: string | null,
+    expectedScreenAskId?: string, now = Date.now(), extra?: proposalQ.ProposalDecisionExtra
+  ): proposalQ.ProposalScreenDecision {
     return runInWalTransaction(this.db, () => {
-      const existing = this.getProposal(proposalId)
-      const expectHash = expectedScreenAskId !== undefined
-      if (!existing) {
-        return expectHash ? { ok: false, code: 'screen_ask_conflict', actualScreenAskId: null } : { ok: false, code: 'not_found' }
-      }
-      if (existing.status !== 'pending') {
-        return expectHash
-          ? { ok: false, code: 'screen_ask_conflict', existingStatus: existing.status, actualScreenAskId: null }
-          : { ok: false, code: 'already_decided', existingStatus: existing.status }
-      }
-      if (expectHash) {
-        const actualScreenAskId = computeScreenAskIdForProposal(existing)
-        if (expectedScreenAskId.trim() !== actualScreenAskId) { return { ok: false, code: 'screen_ask_conflict', actualScreenAskId } }
-      }
-      const changed = this.db.prepare(
-        `UPDATE pelago_governance_proposals SET status = ?, decision_note = ?, decided_at = ? WHERE proposal_id = ? AND status = 'pending'`
-      ).run(decision, note ?? null, now, proposalId)
-      if (changed.changes <= 0) {
-        return expectHash ? { ok: false, code: 'screen_ask_conflict', actualScreenAskId: null } : { ok: false, code: 'already_decided' }
-      }
-      const updated = this.getProposal(proposalId)!
-      this.maybePruneRetention(now)
-      return { ok: true, proposal: updated }
+      const res = proposalQ.decideProposalWithScreenAskIdRow(this.db, proposalId, decision, note ?? null, expectedScreenAskId, now, extra)
+      if (res.ok) { this.maybePruneRetention(now) }
+      return res
     })
   }
 
-  revertProposalToPending(proposalId: string): PelagoGovernanceProposalRecord | null {
-    const changed = this.db.prepare(
-      `UPDATE pelago_governance_proposals SET status = 'pending', decision_note = NULL, decided_at = NULL WHERE proposal_id = ? AND status = 'approved'`
-    ).run(proposalId)
-    return changed.changes > 0 ? this.getProposal(proposalId) : null
-  }
+  revertProposalToPending = (proposalId: string, before?: proposalQ.ProposalDecisionExtra) =>
+    proposalQ.revertProposalToPendingRow(this.db, proposalId, before)
 
   createDelegation = (i: PelagoDelegationCreateInput, now = Date.now()) => { const created = createDelegationRow(this.db, i, now); this.maybePruneRetention(now); return created }
   getDelegation = (id: string) => getDelegationRow(this.db, id)

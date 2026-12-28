@@ -160,10 +160,11 @@ async function executeCombatMemoryConsolidation(
     }
   }
 
-  const [sharedSnap, pendingProposals, rejectedProposals] = await Promise.all([
+  const [sharedSnap, pendingProposals, rejectedProposals, approvedProposals] = await Promise.all([
     readZtcSharedSnapshot().catch(() => ({ memory: '' })),
     runtime.pelagoOrg.listProposals('pending', 100).catch(() => []),
-    runtime.pelagoOrg.listProposals('rejected', 150).catch(() => [])
+    runtime.pelagoOrg.listProposals('rejected', 150).catch(() => []),
+    runtime.pelagoOrg.listProposals('approved', 150).catch(() => [])
   ])
   const deptMemoryPreviews = new Map<string, string>()
   for (const dept of corpus.departments) {
@@ -198,7 +199,7 @@ async function executeCombatMemoryConsolidation(
     }
   }
 
-  const { createdProposals, deduplicatedCount } = await persistDedupedCombatMemoryProposals({
+  const { createdProposals, noteCount, deduplicatedCount } = await persistDedupedCombatMemoryProposals({
     runtime, now, mode: options.mode, authorBot,
     candidates: parsedResult.candidates,
     sharedMemoryText: sharedSnap.memory,
@@ -206,6 +207,7 @@ async function executeCombatMemoryConsolidation(
     departments: corpus.departments,
     pendingProposals,
     rejectedProposals,
+    approvedProposals,
     secrets: corpus.secrets
   })
 
@@ -221,7 +223,7 @@ async function executeCombatMemoryConsolidation(
       lastTriggerKind: options.mode,
       lastOutcome: createdProposals.length > 0 ? 'created' : 'up_to_date',
       lastRunnerLabel: runnerLabel,
-      lastCreatedCount: createdProposals.length
+      lastCreatedCount: noteCount
     },
     options.stateFilePath
   ).catch(() => undefined)

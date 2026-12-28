@@ -9,6 +9,7 @@ import { approvalRequestLabel } from '../../../pelago-org/pelago-approval-copy'
 import { labelGovernanceAction } from '../../../pelago-org/pelago-governance-format'
 
 const APPROVAL_WAIT_RE = /^Waiting for Founder approval \(([^)]+)\): ([\s\S]+?)\.$/
+const MANAGER_WAIT_RE = /^Waiting for manager "([^"\n]+)" to approve \(([^)]+)\): ([\s\S]+?)\.$/
 
 type SummaryShape = { re: RegExp; targetIdPrefix?: string; toolName?: string }
 
@@ -48,8 +49,19 @@ function describeWait(action: PelagoGovernanceAction, summary: string, t: Transl
   return labelGovernanceAction(action, t)
 }
 
+const waitSummary = (action: string, summary: string, t: Translate): string =>
+  isGovernanceAction(action) ? describeWait(action, summary, t) : summary
+
 /** Null when `text` is not an approval wait. */
 export function localizeApprovalWaitNotice(text: string, t: Translate): string | null {
+  const manager = MANAGER_WAIT_RE.exec(text)
+  if (manager?.[1] && manager[2] && manager[3]) {
+    return t(
+      'pelago.direct.waitingManagerNotice',
+      'Asked {{name}} to approve this step: {{summary}}.',
+      { name: manager[1], summary: waitSummary(manager[2], manager[3], t) }
+    )
+  }
   const match = APPROVAL_WAIT_RE.exec(text)
   if (!match?.[1] || !match[2]) {
     return null
@@ -57,6 +69,6 @@ export function localizeApprovalWaitNotice(text: string, t: Translate): string |
   return t(
     'pelago.direct.waitingApprovalNotice',
     'This step needs your approval: {{summary}}.',
-    { summary: isGovernanceAction(match[1]) ? describeWait(match[1], match[2], t) : match[2] }
+    { summary: waitSummary(match[1], match[2], t) }
   )
 }

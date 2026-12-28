@@ -131,6 +131,8 @@ function createHarness() {
       createProposal: async (input: Parameters<PelagoOrgStore['createProposal']>[0]) =>
         remote.createProposal(input),
       getProposal: async (id: string) => remote.getProposal(id),
+      listOwnerProposals: async () => remote.listOwnerProposals(),
+      listManagerProposals: async () => remote.listManagerProposals(),
       listProposals: async (status?: 'pending' | 'approved' | 'rejected') =>
         remote.listProposals(status),
       decideProposal: async (id: string, d: 'approved' | 'rejected', n?: string | null) =>

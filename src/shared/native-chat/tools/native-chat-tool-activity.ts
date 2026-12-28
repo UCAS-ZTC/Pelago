@@ -88,6 +88,7 @@ const FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, string>> = {
   delegation_report: 'Delegation Report',
   delegation_action: 'Delegation Review',
   delegation_list: 'Delegations',
+  approval_decide: 'Approval',
   a2a_list_peers: 'Cross-Team A2A Peers',
   a2a_delegate: 'Cross-Team A2A Delegate'
 }

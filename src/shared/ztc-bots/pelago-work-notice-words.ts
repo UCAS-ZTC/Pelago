@@ -23,6 +23,8 @@ export function pelagoWorkHeadingWord(heading: PelagoWorkHeading, t: Say): strin
       return t('pelago.workNotice.event', 'Automatic')
     case 'work-update':
       return t('pelago.workNotice.update', 'Work update')
+    case 'work-approval':
+      return t('pelago.workNotice.approval', 'Asks to approve')
   }
 }
 

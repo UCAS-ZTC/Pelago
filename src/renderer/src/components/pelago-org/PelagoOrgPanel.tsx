@@ -351,6 +351,7 @@ export function PelagoOrgPanel({
               botNameById={botNameById}
               departments={departments}
               pendingProposals={pendingProposals}
+              managerApprovals={state?.managerApprovals}
               recentAudits={recentAudits}
               delegations={delegations}
               activeDelegations={activeDelegations}
@@ -378,14 +379,13 @@ export function PelagoOrgPanel({
             activeTab={railTab}
             focusRequest={railFocusRequest}
             onSelectTab={setRailTab}
-            policyBadgeText={policyBadgeText}
-            timeoutText={timeoutText}
             refreshSeq={combinedCardSeq}
             finops={finops}
             bots={bots}
             botNameById={botNameById}
             departments={departments}
             pendingProposals={pendingProposals}
+            managerApprovals={state?.managerApprovals}
             recentAudits={recentAudits}
             delegations={delegations}
             activeDelegations={activeDelegations}

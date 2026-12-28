@@ -7,6 +7,8 @@ import { Input } from '@/components/ui/input'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { parsePelagoApprovalPayload } from '../../../../shared/ztc-bots/pelago-approval-request-kind'
 import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
+import { memoryNotesOfProposal } from '../../../../shared/ztc-bots/pelago-memory-notes'
+import { PelagoMemoryNotesChoice } from './PelagoMemoryNotesChoice'
 import {
   extractStagedWritePreview,
   PelagoStagedWriteDiffPreview
@@ -55,11 +57,17 @@ export function PelagoApprovalRequestRow({
   busyDecision: 'approved' | 'rejected' | null
   note: string
   onNoteChange: (note: string) => void
-  onDecide: (decision: 'approved' | 'rejected', scope?: PelagoApprovalScope) => void
+  /** `keep` lists the notes to save when some were taken out of a memory sheet. */
+  onDecide: (
+    decision: 'approved' | 'rejected',
+    scope?: PelagoApprovalScope,
+    keep?: number[]
+  ) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const locale = useIntlLocale()
   const [expanded, setExpanded] = useState(false)
+  const [leftOut, setLeftOut] = useState<ReadonlySet<number>>(() => new Set())
   const rootRef = useMarkApprovalSeen(item.proposalId)
   const busy = busyDecision !== null
   const irreversible = isGovernanceProposalIrreversible(item)
@@ -69,11 +77,18 @@ export function PelagoApprovalRequestRow({
   const sensitiveRead = about.kind === 'sensitive_read'
   const warn = irreversible || about.kind === 'build_script'
   const hasStagedDiff = extractStagedWritePreview(item).length > 0
-  const preview = extractExecutionProposalPreview(item)
+  const notes = memoryNotesOfProposal(item)
+  const keep = notes.flatMap((_note, index) => (leftOut.has(index) ? [] : [index]))
+  const preview = notes.length > 0 ? null : extractExecutionProposalPreview(item)
   const isExec = item.action.startsWith('exec.')
   // Exec requests store a fixed impact text as their reason; the approve line already says it.
-  const statedReason = isExec ? null : item.reason?.trim() || null
-  const subject = about.filePath === null ? (isExec ? display.detailHint : display.summary) : null
+  const statedReason = isExec || notes.length > 0 ? null : item.reason?.trim() || null
+  const subject =
+    about.filePath === null && notes.length === 0
+      ? isExec
+        ? display.detailHint
+        : display.summary
+      : null
   // A long command is its own subject, cut short; the full text stands right below.
   const repeatsPreview = Boolean(subject && preview?.startsWith(subject.replace(/(?:\u2026|\.{3})$/, '')))
   const fullRequest = expanded ? a2aFullRequest(item) : null
@@ -126,7 +141,19 @@ export function PelagoApprovalRequestRow({
         {statedReason ? (
           <Fact label={t('ztc.org.approvalField.reason', 'Reason')}>{statedReason}</Fact>
         ) : null}
+        {item.status === 'pending' && item.decisionNote ? (
+          <Fact label={t('ztc.org.approvalField.manager', 'Manager')}>{item.decisionNote}</Fact>
+        ) : null}
       </dl>
+
+      {notes.length > 0 ? (
+        <PelagoMemoryNotesChoice
+          notes={notes}
+          leftOut={leftOut}
+          disabled={busy}
+          onChange={setLeftOut}
+        />
+      ) : null}
 
       {preview && preview !== about.filePath ? (
         <pre className={`${PRE_CLASS} max-h-32 px-2 py-1 text-2xs`}>{preview}</pre>
@@ -158,10 +185,16 @@ export function PelagoApprovalRequestRow({
         <Button
           type="button"
           size="xs"
-          disabled={busy}
-          onClick={() =>
-            matterEffect ? onDecide('approved', 'matter') : onDecide('approved')
-          }
+          disabled={busy || (notes.length > 0 && keep.length === 0)}
+          onClick={() => {
+            if (keep.length < notes.length) {
+              onDecide('approved', undefined, keep)
+            } else if (matterEffect) {
+              onDecide('approved', 'matter')
+            } else {
+              onDecide('approved')
+            }
+          }}
         >
           {busyDecision === 'approved' ? (
             <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
@@ -171,9 +204,11 @@ export function PelagoApprovalRequestRow({
           <span>
             {matterEffect
               ? t('ztc.org.matter.approve', 'Approve this matter')
-              : hasStagedDiff
-                ? t('ztc.org.proposals.approveAndActivate', 'Approve & Activate')
-                : t('ztc.org.proposals.approve', 'Approve')}
+              : notes.length > 1
+                ? t('ztc.org.memoryNotes.save', 'Save {{count}} selected', { count: keep.length })
+                : hasStagedDiff
+                  ? t('ztc.org.proposals.approveAndActivate', 'Approve & Activate')
+                  : t('ztc.org.proposals.approve', 'Approve')}
           </span>
         </Button>
         {matterEffect ? (

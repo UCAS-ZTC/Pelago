@@ -170,15 +170,17 @@ export async function rollbackDepartmentAudit(
       throw new InvalidArgumentError(`Department no longer exists: ${deptId}`)
     }
     if (before.op === 'append') {
-      const addedLine = typeof before.addedLine === 'string' ? before.addedLine.trim() : null
-      if (!addedLine) {
+      // One approval may have added several lines.
+      const added = typeof before.addedLine === 'string' ? before.addedLine.split('\n') : []
+      const addedLines = new Set(added.map((line) => line.trim()).filter(Boolean))
+      if (addedLines.size === 0) {
         return
       }
       await withPelagoDepartmentMemoryLock(deptId, async () => {
         const current = await readPelagoDepartmentMemory(deptId)
         const filtered = current
           .split(/\r?\n/)
-          .filter((line) => line.trim() !== addedLine)
+          .filter((line) => !addedLines.has(line.trim()))
           .join('\n')
         const normalized = filtered.trim() ? `${filtered.trimEnd()}\n` : ''
         await writePelagoDepartmentMemory(deptId, normalized)

@@ -18,8 +18,10 @@ import {
 } from '../bots/pelago-org/pelago-exec-snapshot-store'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import {
+  approvingManagerOf,
   boundWithTruncationMarker,
   classifyExecutionFileZoneKind,
+  employeeNameOf,
   mergeGovernanceSecrets,
   resolveActiveGovernanceDelegationId,
   resolveGovernanceActorInfo,
@@ -47,10 +49,7 @@ export function createPelagoDirectExecutionGovernanceBridge(
 
     approvedMatterProposalId: async ({ sessionId, matterScope, governancePolicy }) => {
       const found = await resolveApprovalMatter(runtime, sessionId)
-      return (
-        found &&
-        findMatterGrant({ matterKey: found.matterKey, scopeKey: matterScope.key, governancePolicy })
-      )
+      return found && findMatterGrant({ ...found, scopeKey: matterScope.key, governancePolicy })
     },
 
     requestApproval: async (input) => {
@@ -70,6 +69,7 @@ export function createPelagoDirectExecutionGovernanceBridge(
         input.matterScope && foundMatter
           ? {
               matterKey: foundMatter.matterKey,
+              ...(foundMatter.taskKey ? { taskKey: foundMatter.taskKey } : {}),
               scopeKey: input.matterScope.key,
               governancePolicy: input.governancePolicy
             }
@@ -129,7 +129,7 @@ export function createPelagoDirectExecutionGovernanceBridge(
       })
 
       try {
-        await runtime.pelagoOrg.createProposal({
+        const asked = await runtime.pelagoOrg.createProposal({
           proposalId,
           actorBotId: actor.botId,
           actorBotName: actor.botName,
@@ -140,6 +140,7 @@ export function createPelagoDirectExecutionGovernanceBridge(
           reason: scrubLine(input.impactSummary, 300),
           payloadJson: JSON.stringify(payload)
         })
+        input.onAsked?.(employeeNameOf(runtime, asked?.approverBotId))
       } catch (err) {
         waiter.cancel()
         throw err
@@ -163,7 +164,7 @@ export function createPelagoDirectExecutionGovernanceBridge(
           runtime.pelagoOrg.notifyProposalDecided(closed)
         }
       }
-      return { ...decision, proposalId }
+      return { ...decision, proposalId, managerName: employeeNameOf(runtime, decision.managerBotId) }
     },
 
     capturePreFileSnapshot: async (input) => {
@@ -209,6 +210,7 @@ export function createPelagoDirectExecutionGovernanceBridge(
           actorKind: 'bot',
           actorBotId: actor.botId,
           actorBotName: actor.botName,
+          authorizedByBotId: await approvingManagerOf(runtime, input.approvedProposalId),
           delegationId,
           action: input.action,
           targetId: safePath,
@@ -260,6 +262,7 @@ export function createPelagoDirectExecutionGovernanceBridge(
           actorKind: 'bot',
           actorBotId: actor.botId,
           actorBotName: actor.botName,
+          authorizedByBotId: await approvingManagerOf(runtime, input.approvedProposalId),
           delegationId,
           action: 'exec.git_commit',
           targetId: `${input.before.branch}@${after.afterHeadOid.slice(0, 7)}`,
@@ -295,6 +298,7 @@ export function createPelagoDirectExecutionGovernanceBridge(
           actorKind: 'bot',
           actorBotId: actor.botId,
           actorBotName: actor.botName,
+          authorizedByBotId: await approvingManagerOf(runtime, input.approvedProposalId),
           delegationId,
           action: input.action,
           targetId: scrubDirectToolText(input.targetId, secrets).slice(0, 180),
