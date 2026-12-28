@@ -14,7 +14,7 @@ export function buildExtractAuditAlertRoot(
       {
         id: 'audit-gather-if-missing',
         kind: 'branch',
-        title: t('pelago.pipelines.bp.audit.gatherBranchTitle', 'Gather Primary Metrics When No Source Provided'),
+        title: t('pelago.pipelines.bp.audit.gatherBranchTitle', 'Collect figures if none were given'),
         when: {
           all: [
             { any: [{ path: 'input.filePath', op: '!exists' }, { path: 'input.filePath', op: '=', value: '' }] },
@@ -25,7 +25,7 @@ export function buildExtractAuditAlertRoot(
           {
             id: 'analyst-gather',
             kind: 'agent_step',
-            title: t('pelago.pipelines.bp.audit.gatherTitle', 'Gather Numeric Source Data'),
+            title: t('pelago.pipelines.bp.audit.gatherTitle', 'Collect figures and anything unusual'),
             botTarget: roles.analyst ?? '$chief',
             executionMode: 'delegation',
             personaMode: 'inherit',
@@ -42,7 +42,7 @@ export function buildExtractAuditAlertRoot(
       {
         id: 'audit-loop',
         kind: 'loop',
-        title: t('pelago.pipelines.bp.audit.loopTitle', 'Strict Numeric Audit Loop'),
+        title: t('pelago.pipelines.bp.audit.loopTitle', 'Pull out figures and check the source'),
         maxIterations: 2,
         onExhausted: 'escalate',
         injectFeedback: true,
@@ -50,7 +50,7 @@ export function buildExtractAuditAlertRoot(
           {
             id: 'analyst-extract',
             kind: 'agent_step',
-            title: t('pelago.pipelines.bp.audit.extractTitle', 'Grounded Metric Extraction'),
+            title: t('pelago.pipelines.bp.audit.extractTitle', 'Pull out figures'),
             botTarget: roles.analyst ?? '$chief',
             executionMode: 'auto',
             tier: 'balanced',
@@ -69,7 +69,7 @@ export function buildExtractAuditAlertRoot(
           {
             id: 'zero-ungrounded-gate',
             kind: 'gate_step',
-            title: t('pelago.pipelines.bp.audit.gateTitle', '0-Token Strict Zero-Ungrounded Gate'),
+            title: t('pelago.pipelines.bp.audit.gateTitle', 'Every figure must match the source'),
             gate: {
               kind: 'grounding',
               minGroundingRate: 1,
@@ -84,10 +84,10 @@ export function buildExtractAuditAlertRoot(
       {
         id: 'owner-signoff',
         kind: 'gate_step',
-        title: t('pelago.pipelines.bp.audit.signoffTitle', 'Founder Sign-off (Desktop / IM)'),
+        title: t('pelago.pipelines.bp.audit.signoffTitle', 'Wait for your approval'),
         gate: {
           kind: 'human_approval',
-          title: t('pelago.pipelines.bp.audit.approvalTitle', 'Approve Grounded Audit Publication'),
+          title: t('pelago.pipelines.bp.audit.approvalTitle', 'Publish this figure check?'),
           promptTemplate: t('pelago.pipelines.bp.audit.approvalPrompt', 'Verified audit summary ready: {{prev.summary}}'),
           timeoutMs: 86_400_000
         },
@@ -96,7 +96,7 @@ export function buildExtractAuditAlertRoot(
       {
         id: 'publish-audit-alert',
         kind: 'agent_step',
-        title: t('pelago.pipelines.bp.audit.publishTitle', 'Publish Audit Summary & Alert'),
+        title: t('pelago.pipelines.bp.audit.publishTitle', 'Publish the result and notify'),
         botTarget: roles.analyst ?? '$chief',
         executionMode: 'direct_http',
         tier: 'economy',
@@ -107,7 +107,7 @@ export function buildExtractAuditAlertRoot(
             kind: 'upsert_card',
             cardId: 'sop-grounded-audit',
             shared: true,
-            titleTemplate: t('pelago.pipelines.bp.audit.cardTitle', 'Grounded Data Audit Summary'),
+            titleTemplate: t('pelago.pipelines.bp.audit.cardTitle', 'Figure check result'),
             statusTemplate: '{{prev.status}}',
             markdownTemplate: '{{prev.summary}}',
             tags: ['audit', 'grounded', 'sop'],
@@ -115,7 +115,7 @@ export function buildExtractAuditAlertRoot(
           },
           {
             kind: 'notify_im',
-            titleTemplate: t('pelago.pipelines.bp.audit.imTitle', 'Grounded Data Audit Alert'),
+            titleTemplate: t('pelago.pipelines.bp.audit.imTitle', 'Figure check notice'),
             messageTemplate: '{{prev.summary}}',
             severity: 'warning'
           }

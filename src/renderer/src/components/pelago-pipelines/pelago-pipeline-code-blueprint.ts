@@ -14,7 +14,7 @@ export function buildCodeReviewLoopRoot(
       {
         id: 'fix-loop',
         kind: 'loop',
-        title: t('pelago.pipelines.bp.code.loopTitle', 'Build-Verify-Fix Loop'),
+        title: t('pelago.pipelines.bp.code.loopTitle', 'Change, test, check'),
         maxIterations: 3,
         onExhausted: 'escalate',
         escalateBotTarget: '$chief',
@@ -23,7 +23,7 @@ export function buildCodeReviewLoopRoot(
           {
             id: 'builder-step',
             kind: 'agent_step',
-            title: t('pelago.pipelines.bp.code.builderTitle', 'Implement & Fix in Isolated Workspace'),
+            title: t('pelago.pipelines.bp.code.builderTitle', 'Change the code in a separate copy'),
             botTarget: roles.builder ?? '$chief',
             executionMode: 'delegation',
             personaMode: 'inherit',
@@ -39,7 +39,7 @@ export function buildCodeReviewLoopRoot(
           {
             id: 'test-gate',
             kind: 'gate_step',
-            title: t('pelago.pipelines.bp.code.testGateTitle', '0-Token Automated Test Check'),
+            title: t('pelago.pipelines.bp.code.testGateTitle', 'Run the tests'),
             gate: {
               kind: 'shell',
               command: 'auto',
@@ -57,13 +57,13 @@ export function buildCodeReviewLoopRoot(
           {
             id: 'parallel-verify',
             kind: 'parallel',
-            title: t('pelago.pipelines.bp.code.parallelTitle', 'Parallel Diff Review & Security Audit'),
+            title: t('pelago.pipelines.bp.code.parallelTitle', 'Check quality and safety'),
             joinPolicy: 'all',
             branches: [
               {
                 id: 'qa-review',
                 kind: 'agent_step',
-                title: t('pelago.pipelines.bp.code.qaTitle', 'QA Diff Review'),
+                title: t('pelago.pipelines.bp.code.qaTitle', 'Check code quality'),
                 botTarget: roles.reviewer ?? '$chief',
                 executionMode: 'direct_http',
                 personaMode: 'inherit',
@@ -79,7 +79,7 @@ export function buildCodeReviewLoopRoot(
               {
                 id: 'sec-audit',
                 kind: 'agent_step',
-                title: t('pelago.pipelines.bp.code.secTitle', 'Security & Regression Audit'),
+                title: t('pelago.pipelines.bp.code.secTitle', 'Check for safety problems'),
                 botTarget: roles.reviewer ?? '$chief',
                 executionMode: 'direct_http',
                 personaMode: 'inherit',
@@ -97,7 +97,7 @@ export function buildCodeReviewLoopRoot(
           {
             id: 'quality-gate',
             kind: 'gate_step',
-            title: t('pelago.pipelines.bp.code.gateTitle', '0-Token QA + Security Gate'),
+            title: t('pelago.pipelines.bp.code.gateTitle', 'Both checks must pass'),
             gate: {
               kind: 'json_path',
               condition: {
@@ -119,7 +119,7 @@ export function buildCodeReviewLoopRoot(
       {
         id: 'publish-code-summary',
         kind: 'agent_step',
-        title: t('pelago.pipelines.bp.code.publishTitle', 'Publish Code Delivery Summary'),
+        title: t('pelago.pipelines.bp.code.publishTitle', 'Write the delivery note'),
         botTarget: roles.reviewer ?? '$chief',
         executionMode: 'direct_http',
         tier: 'economy',

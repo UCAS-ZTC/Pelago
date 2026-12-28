@@ -339,7 +339,7 @@ describe('R3-3: Non-Git Folder Snapshot UI & Required Workspace Run Dialog', () 
     )
     const runBtn = screen.getByRole('button', { name: /^Run$/i }) as HTMLButtonElement
     expect(runBtn.disabled).toBe(true)
-    expect(screen.getByRole('alert').textContent).toMatch(/requires a Git repository or local folder/i)
+    expect(screen.getByRole('alert').textContent).toMatch(/needs a code repository or a folder/i)
 
     cleanup()
     render(

@@ -204,7 +204,7 @@ export function ZtcEventRunPipelineActionFields({
         <p className="text-3xs text-muted-foreground">
           {t(
             'ztc.events.editor.route.noPipelinesHint',
-            'No SOP pipelines deployed on this host yet — enter a pipeline ID manually or deploy a blueprint in SOP Pipelines.'
+            'There are no SOP pipelines yet. Create one from a template in SOP Pipelines, or type a pipeline ID.'
           )}
         </p>
       )}
@@ -225,7 +225,7 @@ export function ZtcEventRunPipelineActionFields({
           options={workspaceOptions}
           defaultOptionLabel={t(
             'ztc.events.editor.route.pipelineWorkspaceDefault',
-            'Pipeline default workspace (or _shared/exports for file outputs)'
+            'Use the project set in the pipeline (without one, files go to _shared/exports)'
           )}
           onChange={(val) =>
             onChange({

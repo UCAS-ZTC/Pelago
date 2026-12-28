@@ -280,7 +280,7 @@ export function MobilePageContent({
                 <p className="text-2xs text-muted-foreground">
                   {t(
                     'pelago.mobile.imCardDesc',
-                    'Connect official Feishu Long Connection or Telegram Bot polling with zero public IP — chat with employees, run 0-token commands, and approve governance or tool requests from your phone.'
+                    'Use Feishu or Telegram to chat with employees, check their status and approve requests. No public IP is needed.'
                   )}
                 </p>
               </div>

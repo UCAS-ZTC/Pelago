@@ -26,7 +26,7 @@ describe('ZTC Local Webhook snippet formatting, preset matching & route action f
     const route = preset.draft.routes[0]!
     expect(route.action.kind).toBe('upsert_card')
     expect(preset.label + preset.draft.description + route.name).not.toMatch(/chart|append/i)
-    expect(preset.label).toMatch(/summary/i)
+    expect(route.name).toMatch(/score on a Home card/i)
   })
 
   it('formats a PowerShell-native Invoke-RestMethod command on win32 with single-quote escaping', () => {
@@ -56,7 +56,7 @@ describe('ZTC Local Webhook snippet formatting, preset matching & route action f
 
   it('aligns Local Webhook -> Live Card preset strictly to trusted local.webhook namespace', () => {
     const presets = buildZtcEventPresets('bot-1', identityT as never)
-    const webhookPreset = presets.find((p) => p.label.includes('Local Webhook'))
+    const webhookPreset = presets.find((p) => p.label.includes('Another program sends data'))
     expect(webhookPreset).toBeDefined()
     expect(webhookPreset?.draft.eventTypes).toEqual(['local.webhook', 'local.webhook.*'])
   })

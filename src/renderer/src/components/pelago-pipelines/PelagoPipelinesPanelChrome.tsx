@@ -51,7 +51,7 @@ export function PelagoPipelinesToolbar({
             <ChevronRight className="size-3" aria-hidden />
           )}
           <Sparkles className="size-3" aria-hidden />
-          {t('pelago.pipelines.blueprintsToggle', 'Blueprints')}
+          {t('pelago.pipelines.blueprintsToggle', 'Templates')}
         </Button>
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
@@ -103,14 +103,14 @@ export function PelagoPipelinesEmptyCard({
         <p className="mx-auto max-w-[46ch] text-xs leading-relaxed text-muted-foreground">
           {t(
             'pelago.pipelines.emptyDesc',
-            'Deploy a starter blueprint or compose a custom multi-step pipeline with 0-token gates.'
+            'An SOP pipeline splits a job into steps for your employees to follow. Use a template or build your own.'
           )}
         </p>
       </div>
       <div className="flex flex-wrap items-center justify-center gap-2">
         <Button type="button" size="xs" variant="outline" onClick={onShowBlueprints}>
           <Sparkles className="size-3" aria-hidden />
-          {t('pelago.pipelines.blueprintsToggle', 'Blueprints')}
+          {t('pelago.pipelines.blueprintsToggle', 'Templates')}
         </Button>
         <Button type="button" size="xs" disabled={offline} onClick={onNewPipeline}>
           <Plus className="size-3" aria-hidden />
@@ -139,12 +139,12 @@ export function PelagoPipelinesNarrowRunSheet({
       >
         <div className="shrink-0 border-b border-border px-4 py-3 pr-10">
           <SheetTitle>
-            {t('pelago.pipelines.runInspectorTitle', 'Pipeline Run Trajectory')}
+            {t('pelago.pipelines.runInspectorTitle', 'Run progress')}
           </SheetTitle>
           <SheetDescription>
             {t(
               'pelago.pipelines.runInspectorDesc',
-              'Live step execution timeline and 0-token gate status.'
+              'See how far each step has got and whether the checks passed.'
             )}
           </SheetDescription>
         </div>

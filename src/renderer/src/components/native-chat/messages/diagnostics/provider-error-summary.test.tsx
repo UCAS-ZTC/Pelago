@@ -200,15 +200,15 @@ describe('Provider error 1-line clean fold', () => {
     expect(foldedEn.category).toBe('runaway-tool-args')
     expect(foldedEn.suggestRetry).toBe(true)
     expect(foldedEn.suggestModelRouting).toBe(true)
-    expect(foldedEn.headline).toContain('repetitive loop')
+    expect(foldedEn.headline).toContain('kept repeating itself')
     expect(foldedEn.details).toContain('runaway_tool_args')
 
     const foldedZh = foldProviderError(raw, null, makeT(zhOverlay) as never)
     expect(foldedZh.category).toBe('runaway-tool-args')
-    expect(foldedZh.headline).toBe('工具调用参数陷入重复循环，已自动熔断中止 — 请重试或切换模型。')
+    expect(foldedZh.headline).toBe('AI 一直在重复同样的内容，Pelago 已停止这次回复。请重试，或换一个模型。')
     expect(foldedZh.details).toContain('write_file')
 
     const foldedZhHant = foldProviderError(raw, null, makeT(zhHantOverlay) as never)
-    expect(foldedZhHant.headline).toBe('工具呼叫參數陷入重複迴圈，已自動熔斷中止 — 請重試或切換模型。')
+    expect(foldedZhHant.headline).toBe('AI 一直在重複同樣的內容，Pelago 已停止這次回覆。請重試，或換一個模型。')
   })
 })

@@ -211,7 +211,7 @@ export function openPelagoDigestRoutineScheduler(
       )
     : t(
         'pelago.digest.routineWeeklyDesc',
-        'Compile the past 7 days of team delivery, incident patterns, and model FinOps trends.'
+        'Sums up what was finished in the past 7 days, what went wrong and what the models cost.'
       )
   const routinePrompt = isDaily
     ? t(

@@ -133,7 +133,7 @@ export function QuickChatWindowRoot(): React.JSX.Element {
                 ? target.name
                 : t(
                     'pelago.quickChat.directFallbackHint',
-                    'Using Pelago Direct (assign a Chief of Staff in Team to route directly)'
+                    'No Chief of Staff yet, so Pelago Direct answers (appoint one in Organization)'
                   )}
             </div>
           </div>
@@ -154,11 +154,11 @@ export function QuickChatWindowRoot(): React.JSX.Element {
               contextEnabled
                 ? t(
                     'pelago.quickChat.foregroundContextOn',
-                    'Active window title context enabled (click to disable)'
+                    'The name of the window you are using is added (click to turn off)'
                   )
                 : t(
                     'pelago.quickChat.foregroundContextOff',
-                    'Active window context off (privacy-first; click to opt in)'
+                    'The name of the window you are using is not added (click to turn on)'
                   )
             }
           >
@@ -196,12 +196,12 @@ export function QuickChatWindowRoot(): React.JSX.Element {
         {messages.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-1.5 text-center scrollbar-sleek">
             <p className="text-xs font-medium text-foreground">
-              {t('pelago.quickChat.emptyTitle', 'Instant command line to your Chief of Staff')}
+              {t('pelago.quickChat.emptyTitle', 'Ask your Chief of Staff')}
             </p>
             <p className="max-w-xs text-[11px] text-muted-foreground">
               {t(
                 'pelago.quickChat.emptyHint',
-                'Send a quick question or task, then expand to the main Pelago window anytime.'
+                'Write a question or a task and send it. Expand to continue in the main Pelago window.'
               )}
             </p>
           </div>

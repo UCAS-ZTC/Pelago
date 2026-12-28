@@ -2,7 +2,7 @@
 import { ArrowRight, Play, Plus, Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
-import type { ZtcRuleDraft } from './ZtcEventRulePresets'
+import { eventTriggerChips, type ZtcRuleDraft } from './ZtcEventRulePresets'
 
 export function ZtcEventRulesEmptyStage({
   presets,
@@ -30,12 +30,12 @@ export function ZtcEventRulesEmptyStage({
         </div>
         <div className="space-y-1.5">
           <div className="text-base font-semibold tracking-tight text-foreground">
-            {t('ztc.events.noRulesTitle', 'No event rules yet')}
+            {t('ztc.events.noRulesTitle', 'No rules yet')}
           </div>
           <p className="mx-auto max-w-[54ch] text-xs leading-relaxed text-muted-foreground">
             {t(
               'ztc.events.noRulesDesc',
-              'Create a rule to automatically wake a specific bot or patch a live chart card when a task returns a matching result.'
+              'Create a rule: choose what starts it and what happens next. Pelago then does it for you every time. Rules that only update a card use no model credit.'
             )}
           </p>
         </div>
@@ -52,7 +52,7 @@ export function ZtcEventRulesEmptyStage({
             onClick={onEmitTest}
           >
             <Play className="size-3.5" aria-hidden />
-            <span>{t('ztc.events.emitTest', 'Emit Test Event')}</span>
+            <span>{t('ztc.events.emitTest', 'Send test event')}</span>
           </Button>
         </div>
       </div>
@@ -60,10 +60,10 @@ export function ZtcEventRulesEmptyStage({
       <div className="space-y-2.5 border-t border-border/65 pt-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-semibold tracking-tight text-foreground">
-            {t('ztc.events.starterPresetsTitle', 'Quick-Start Rule Templates')}
+            {t('ztc.events.starterPresetsTitle', 'Rule templates')}
           </h3>
           <span className="text-3xs text-muted-foreground">
-            {t('ztc.events.starterPresetsHint', 'Click any template to customize & save')}
+            {t('ztc.events.starterPresetsHint', 'Click a template, adjust it, then save')}
           </span>
         </div>
         <div className="grid grid-cols-1 gap-2.5 @[36rem]:grid-cols-2">
@@ -90,14 +90,17 @@ export function ZtcEventRulesEmptyStage({
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                {preset.draft.eventTypes.slice(0, 2).map((evType) => (
-                  <span
-                    key={evType}
-                    className="rounded-md border border-border/70 bg-muted/50 px-1.5 py-0.5 font-mono text-3xs text-muted-foreground"
-                  >
-                    {evType}
-                  </span>
-                ))}
+                {eventTriggerChips(t, preset.draft.eventTypes)
+                  .slice(0, 2)
+                  .map((chip) => (
+                    <span
+                      key={chip.label}
+                      title={chip.eventTypes}
+                      className="rounded-md border border-border/70 bg-muted/50 px-1.5 py-0.5 text-3xs text-muted-foreground"
+                    >
+                      {chip.label}
+                    </span>
+                  ))}
               </div>
             </button>
           ))}

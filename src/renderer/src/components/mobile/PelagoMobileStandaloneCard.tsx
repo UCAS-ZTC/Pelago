@@ -57,7 +57,7 @@ export function StandaloneMobileIntro({
       <p className="mp-lead">
         {t(
           'pelago.mobile.standaloneLeadImOnly',
-          'Chat with AI employees, run 0-token commands, and approve actions right from Feishu or Telegram — with zero public IP and no extra phone app to install.'
+          'Use Feishu or Telegram to chat with AI employees, check their status and approve requests. You need no public IP and no extra phone app.'
         )}
       </p>
       <div
@@ -197,7 +197,7 @@ export function PelagoMobileImBridgeAside({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
             <Terminal className="size-3.5 shrink-0 text-primary" aria-hidden />
-            <span>{t('pelago.mobile.quickCommandsTitle', '0-Token Phone Commands')}</span>
+            <span>{t('pelago.mobile.quickCommandsTitle', 'Phone commands (no model credit used)')}</span>
           </div>
           <span className="text-3xs text-muted-foreground">
             {t('pelago.mobile.clickToCopyHint', 'Click to copy')}

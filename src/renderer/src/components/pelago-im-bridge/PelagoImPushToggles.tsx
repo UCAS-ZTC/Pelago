@@ -29,7 +29,7 @@ const PUSH_ITEMS: readonly PushToggleItem[] = [
   {
     key: 'inlineToolApprovals',
     labelKey: 'pelago.imBridge.push.inlineTitle',
-    labelFallback: 'Tool approvals, Q&A & pipeline gates',
+    labelFallback: 'Tool approvals, questions and pipeline decisions',
     descKey: 'pelago.imBridge.push.inlineDesc',
     descFallback:
       'Real-time file/shell approvals, multi-select & free-text Q&A, and pipeline approval gates'
@@ -37,16 +37,17 @@ const PUSH_ITEMS: readonly PushToggleItem[] = [
   {
     key: 'failFastAlerts',
     labelKey: 'pelago.imBridge.push.failFastTitle',
-    labelFallback: 'Fail-fast & stall alerts',
+    labelFallback: 'Failures and tasks without progress',
     descKey: 'pelago.imBridge.push.failFastDesc',
-    descFallback: 'Instant alerts when a delegation or agent turn fails or stalls'
+    descFallback:
+      'Alerts you right away when a delegated task or an employee reply fails or makes no progress'
   },
   {
     key: 'delegationReports',
     labelKey: 'pelago.imBridge.push.delegationsTitle',
     labelFallback: 'Delegation completion summaries',
     descKey: 'pelago.imBridge.push.delegationsDesc',
-    descFallback: 'Zero-token summary cards when delegated work finishes'
+    descFallback: 'Sends a summary card when a delegated task is finished. Uses no model credit'
   },
   {
     key: 'briefingDigests',
@@ -54,7 +55,7 @@ const PUSH_ITEMS: readonly PushToggleItem[] = [
     labelFallback: 'Daily morning briefing & routine digests',
     descKey: 'pelago.imBridge.push.briefingDesc',
     descFallback:
-      'Push your daily operating briefing (AI executive summary or 0-token counts) at your local time to DM'
+      'Sends the daily briefing and a summary of scheduled tasks to your direct chat at your set time. The briefing can be an AI summary or counts only'
   }
 ]
 
@@ -172,7 +173,7 @@ export function PelagoImPushToggles({
                         onClick={() => onDigestModeChange('zero_token')}
                       >
                         <Zap className="size-3" aria-hidden />
-                        <span>{t('pelago.digest.modeZeroShort', '0-Token Counts')}</span>
+                        <span>{t('pelago.digest.modeZeroShort', 'Counts only')}</span>
                       </Button>
                     </div>
                   </div>

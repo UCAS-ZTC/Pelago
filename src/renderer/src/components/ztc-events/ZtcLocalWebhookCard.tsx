@@ -60,7 +60,7 @@ export function ZtcLocalWebhookCard({
           toast.error(
             err instanceof Error
               ? err.message
-              : t('ztc.events.webhook.updateFailed', 'Failed to update local webhook.')
+              : t('ztc.events.webhook.updateFailed', 'Could not change the receiving settings.')
           )
         }
       },
@@ -83,7 +83,7 @@ export function ZtcLocalWebhookCard({
     }
     await applyConfig(
       { enabled: webhook?.enabled === true, port: parsed },
-      t('ztc.events.webhook.portSaved', 'Saved local webhook port {{port}}.', { port: parsed })
+      t('ztc.events.webhook.portSaved', 'Port changed to {{port}}.', { port: parsed })
     )
   }
 
@@ -98,7 +98,7 @@ export function ZtcLocalWebhookCard({
           toast.error(
             err instanceof Error
               ? err.message
-              : t('ztc.events.webhook.revealFailed', 'Failed to reveal webhook token.')
+              : t('ztc.events.webhook.revealFailed', 'Could not show the access key.')
           )
         }
       },
@@ -118,18 +118,18 @@ export function ZtcLocalWebhookCard({
           }
           if (!token) {
             throw new Error(
-              t('ztc.events.webhook.tokenUnavailable', 'Webhook bearer token is not available.')
+              t('ztc.events.webhook.tokenUnavailable', 'There is no access key yet.')
             )
           }
           await navigator.clipboard.writeText(token)
           toast.success(
-            t('ztc.events.webhook.tokenCopied', 'Copied local webhook bearer token.')
+            t('ztc.events.webhook.tokenCopied', 'Access key copied.')
           )
         } catch (err) {
           toast.error(
             err instanceof Error
               ? err.message
-              : t('ztc.events.webhook.copyTokenFailed', 'Failed to copy webhook bearer token.')
+              : t('ztc.events.webhook.copyTokenFailed', 'Could not copy the access key.')
           )
         }
       },
@@ -166,14 +166,14 @@ export function ZtcLocalWebhookCard({
           await navigator.clipboard.writeText(snippet)
           toast.success(
             format === 'powershell'
-              ? t('ztc.events.webhook.powershellCopied', 'Copied local webhook PowerShell command.')
-              : t('ztc.events.webhook.curlCopied', 'Copied local webhook curl command.')
+              ? t('ztc.events.webhook.powershellCopied', 'Example PowerShell command copied.')
+              : t('ztc.events.webhook.curlCopied', 'Example curl command copied.')
           )
         } catch (err) {
           toast.error(
             err instanceof Error
               ? err.message
-              : t('ztc.events.webhook.copyFailed', 'Failed to copy webhook command.')
+              : t('ztc.events.webhook.copyFailed', 'Could not copy the example command.')
           )
         }
       },
@@ -203,22 +203,22 @@ export function ZtcLocalWebhookCard({
           <div className="min-w-0 flex-1 space-y-0.5">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-xs font-semibold text-foreground">
-                {t('ztc.events.webhook.title', 'Local Loopback Webhook')}
+                {t('ztc.events.webhook.title', 'Receive notices from other programs (webhook)')}
               </h3>
               <Badge variant={webhook?.listening ? 'success' : 'outline'}>
                 <span>
                   {webhook?.listening
-                    ? t('ztc.events.webhook.listening', 'Listening :{{port}}', {
+                    ? t('ztc.events.webhook.listening', 'On · port {{port}}', {
                         port: webhook.port
                       })
-                    : t('ztc.events.webhook.stopped', 'Stopped')}
+                    : t('ztc.events.webhook.stopped', 'Off')}
                 </span>
               </Badge>
             </div>
             <p className="max-w-[68ch] text-2xs leading-relaxed text-muted-foreground">
               {t(
                 'ztc.events.webhook.desc',
-                'Cloud-free HTTP endpoint bound strictly to 127.0.0.1 for local scripts, training runs, and CI jobs.'
+                'When on, scripts and programs on your computer can send results to Pelago and start the rules above. Only this computer can send, and nothing goes through a cloud.'
               )}
             </p>
           </div>
@@ -246,7 +246,7 @@ export function ZtcLocalWebhookCard({
             checked={isEnabled}
             disabled={busy}
             onCheckedChange={(checked) => void applyConfig({ enabled: checked })}
-            aria-label={t('ztc.events.webhook.toggleAria', 'Toggle local webhook listener')}
+            aria-label={t('ztc.events.webhook.toggleAria', 'Turn receiving notices from other programs on or off')}
           />
         </div>
       </div>
@@ -287,7 +287,7 @@ export function ZtcLocalWebhookCard({
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
               <span className="text-muted-foreground">
-                {t('ztc.events.webhook.token', 'Bearer Token')}
+                {t('ztc.events.webhook.token', 'Access key')}
               </span>
               {!revealedToken ? (
                 <code className="max-w-44 truncate text-2xs text-foreground">
@@ -336,7 +336,7 @@ export function ZtcLocalWebhookCard({
                 onClick={() => void handleCopyToken()}
               >
                 <Copy className="size-3" aria-hidden />
-                <span>{t('ztc.events.webhook.copyToken', 'Copy Token')}</span>
+                <span>{t('ztc.events.webhook.copyToken', 'Copy access key')}</span>
               </Button>
               <Button
                 type="button"
@@ -346,12 +346,12 @@ export function ZtcLocalWebhookCard({
                 onClick={() =>
                   void applyConfig(
                     { enabled: isEnabled, rotateToken: true },
-                    t('ztc.events.webhook.tokenRotated', 'Rotated local webhook bearer token.')
+                    t('ztc.events.webhook.tokenRotated', 'The access key was replaced. Update it in your scripts too.')
                   )
                 }
               >
                 <RotateCw className="size-3" aria-hidden />
-                <span>{t('ztc.events.webhook.rotate', 'Rotate')}</span>
+                <span>{t('ztc.events.webhook.rotate', 'Replace key')}</span>
               </Button>
               {isWindows ? (
                 <>
@@ -363,7 +363,7 @@ export function ZtcLocalWebhookCard({
                     onClick={() => void handleCopySnippet('powershell')}
                   >
                     <Copy className="size-3" aria-hidden />
-                    <span>{t('ztc.events.webhook.copyPowerShell', 'Copy PowerShell')}</span>
+                    <span>{t('ztc.events.webhook.copyPowerShell', 'Copy PowerShell command')}</span>
                   </Button>
                   <Button
                     type="button"
@@ -373,7 +373,7 @@ export function ZtcLocalWebhookCard({
                     onClick={() => void handleCopySnippet('curl')}
                   >
                     <Copy className="size-3" aria-hidden />
-                    <span>{t('ztc.events.webhook.copyCurl', 'Copy curl')}</span>
+                    <span>{t('ztc.events.webhook.copyCurl', 'Copy curl command')}</span>
                   </Button>
                 </>
               ) : (
@@ -385,7 +385,7 @@ export function ZtcLocalWebhookCard({
                   onClick={() => void handleCopySnippet('curl')}
                 >
                   <Copy className="size-3" aria-hidden />
-                  <span>{t('ztc.events.webhook.copyCurl', 'Copy curl')}</span>
+                  <span>{t('ztc.events.webhook.copyCurl', 'Copy curl command')}</span>
                 </Button>
               )}
             </div>

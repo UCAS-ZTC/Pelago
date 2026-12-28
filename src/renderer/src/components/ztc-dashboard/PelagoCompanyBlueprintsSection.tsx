@@ -186,7 +186,7 @@ export function PelagoCompanyBlueprintsSection({
             )
           } else {
             toast.success(
-              t('ztc.blueprints.alreadyDeployedToast', 'All blueprint units already exist.')
+              t('ztc.blueprints.alreadyDeployedToast', 'This structure already exists. There is nothing to create.')
             )
           }
         } catch (err) {
@@ -194,7 +194,7 @@ export function PelagoCompanyBlueprintsSection({
             await onOrgChanged().catch(() => {})
             toast.error(
               botErrorMessage(err) ||
-                t('ztc.blueprints.applyFailed', 'Failed to deploy company blueprint.')
+                t('ztc.blueprints.applyFailed', 'Could not create the company structure.')
             )
           }
         }
@@ -212,13 +212,13 @@ export function PelagoCompanyBlueprintsSection({
         <div className="flex flex-col gap-0.5">
           <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-foreground">
             <Building2 className="size-4 shrink-0 text-primary" aria-hidden />
-            <span>{t('ztc.blueprints.sectionTitle', '1-Click AI Company Blueprints')}</span>
+            <span>{t('ztc.blueprints.sectionTitle', 'Ready-made company structures')}</span>
             <Badge variant="secondary">3</Badge>
           </div>
           <p className="text-2xs text-muted-foreground">
             {t(
               'ztc.blueprints.sectionDesc',
-              'Scaffold multi-level {{unit}} hierarchies, charters, and starter MEMORY.md in one click without overwriting existing units.',
+              'Choose a type of company. Pelago creates each {{unit}} with a description of its job. Anything you already have is kept and not overwritten.',
               { unit: terms.departmentLabel }
             )}
           </p>

@@ -14,7 +14,7 @@ export function buildResearchVerifyCardRoot(
       {
         id: 'gather-if-missing',
         kind: 'branch',
-        title: t('pelago.pipelines.bp.research.gatherBranchTitle', 'Gather Primary Material When No Source Provided'),
+        title: t('pelago.pipelines.bp.research.gatherBranchTitle', 'Find material if none was given'),
         when: {
           all: [
             { any: [{ path: 'input.filePath', op: '!exists' }, { path: 'input.filePath', op: '=', value: '' }] },
@@ -25,7 +25,7 @@ export function buildResearchVerifyCardRoot(
           {
             id: 'scout-gather',
             kind: 'agent_step',
-            title: t('pelago.pipelines.bp.research.gatherTitle', 'Gather Verifiable Source Notes'),
+            title: t('pelago.pipelines.bp.research.gatherTitle', 'Find material'),
             botTarget: roles.scout ?? '$chief',
             executionMode: 'delegation',
             personaMode: 'inherit',
@@ -43,7 +43,7 @@ export function buildResearchVerifyCardRoot(
       {
         id: 'grounded-loop',
         kind: 'loop',
-        title: t('pelago.pipelines.bp.research.loopTitle', 'Grounded Research Loop'),
+        title: t('pelago.pipelines.bp.research.loopTitle', 'Write conclusions and check sources'),
         maxIterations: 2,
         onExhausted: 'escalate',
         injectFeedback: true,
@@ -51,7 +51,7 @@ export function buildResearchVerifyCardRoot(
           {
             id: 'scout-extract',
             kind: 'agent_step',
-            title: t('pelago.pipelines.bp.research.extractTitle', 'Extract Grounded Facts'),
+            title: t('pelago.pipelines.bp.research.extractTitle', 'Write conclusions with sources'),
             botTarget: roles.scout ?? '$chief',
             executionMode: 'auto',
             tier: 'balanced',
@@ -77,7 +77,7 @@ export function buildResearchVerifyCardRoot(
           {
             id: 'grounding-gate',
             kind: 'gate_step',
-            title: t('pelago.pipelines.bp.research.gateTitle', '0-Token Grounding Gate (>= 90%)'),
+            title: t('pelago.pipelines.bp.research.gateTitle', 'Check the source of every conclusion'),
             gate: {
               kind: 'grounding',
               minGroundingRate: 0.9,
@@ -91,7 +91,7 @@ export function buildResearchVerifyCardRoot(
       {
         id: 'publish-briefing',
         kind: 'agent_step',
-        title: t('pelago.pipelines.bp.research.publishTitle', 'Publish Grounded Briefing'),
+        title: t('pelago.pipelines.bp.research.publishTitle', 'Write the brief'),
         botTarget: roles.scout ?? '$chief',
         executionMode: 'direct_http',
         tier: 'economy',
@@ -107,7 +107,7 @@ export function buildResearchVerifyCardRoot(
             shared: true,
             titleTemplate: t(
               'pelago.pipelines.bp.research.cardTitle',
-              'Grounded Briefing · {{input.topic}}'
+              'Brief with sources · {{input.topic}}'
             ),
             statusTemplate: 'ok',
             markdownTemplate: '{{prev.summary}}',
@@ -133,13 +133,13 @@ export function buildMultiSourceBriefingRoot(
       {
         id: 'parallel-scouts',
         kind: 'parallel',
-        title: t('pelago.pipelines.bp.briefing.parallelTitle', 'Parallel Economy Scouts'),
+        title: t('pelago.pipelines.bp.briefing.parallelTitle', 'Gather news separately'),
         joinPolicy: 'best_effort',
         branches: [
           {
             id: 'scout-a',
             kind: 'agent_step',
-            title: t('pelago.pipelines.bp.briefing.scoutATitle', 'Scout Source A'),
+            title: t('pelago.pipelines.bp.briefing.scoutATitle', 'Gather source 1'),
             botTarget: roles.scoutA ?? '$chief',
             executionMode: 'delegation',
             personaMode: 'inherit',
@@ -153,7 +153,7 @@ export function buildMultiSourceBriefingRoot(
           {
             id: 'scout-b',
             kind: 'agent_step',
-            title: t('pelago.pipelines.bp.briefing.scoutBTitle', 'Scout Source B'),
+            title: t('pelago.pipelines.bp.briefing.scoutBTitle', 'Gather source 2'),
             botTarget: roles.scoutB ?? '$chief',
             executionMode: 'delegation',
             personaMode: 'inherit',
@@ -169,7 +169,7 @@ export function buildMultiSourceBriefingRoot(
       {
         id: 'coverage-gate',
         kind: 'gate_step',
-        title: t('pelago.pipelines.bp.briefing.gateTitle', '0-Token Coverage Gate (>= 2 branches)'),
+        title: t('pelago.pipelines.bp.briefing.gateTitle', 'Check both sources are done'),
         gate: {
           kind: 'json_path',
           condition: { path: 'steps.parallel-scouts.completedBranches', op: '>=', value: 2 }
@@ -179,7 +179,7 @@ export function buildMultiSourceBriefingRoot(
       {
         id: 'chief-synthesis',
         kind: 'agent_step',
-        title: t('pelago.pipelines.bp.briefing.synthesisTitle', 'Chief Editor Synthesis'),
+        title: t('pelago.pipelines.bp.briefing.synthesisTitle', 'Write one brief'),
         botTarget: roles.editor ?? '$chief',
         executionMode: 'direct_http',
         tier: 'balanced',
@@ -195,7 +195,7 @@ export function buildMultiSourceBriefingRoot(
             shared: true,
             titleTemplate: t(
               'pelago.pipelines.bp.briefing.cardTitle',
-              'Daily Multi-Source Briefing'
+              'Daily news brief'
             ),
             statusTemplate: 'ok',
             markdownTemplate: '{{prev.summary}}',

@@ -50,11 +50,11 @@ it('only sends the live test after confirmation and supplies the name used by pr
       <ZtcEventsPanel />
     </ConfirmationDialogContext.Provider>
   )
-  const button = screen.getAllByRole('button', { name: 'Emit Test Event' })[0]!
+  const button = screen.getAllByRole('button', { name: 'Send test event' })[0]!
   fireEvent.click(button)
   await waitFor(() => expect(button.hasAttribute('disabled')).toBe(false))
   expect(confirm).toHaveBeenCalledWith(
-    expect.objectContaining({ description: expect.stringContaining('Matching rules will run') })
+    expect.objectContaining({ description: expect.stringContaining('Matching rules really run') })
   )
   expect(emitZtcEvent).not.toHaveBeenCalled()
   fireEvent.click(button)

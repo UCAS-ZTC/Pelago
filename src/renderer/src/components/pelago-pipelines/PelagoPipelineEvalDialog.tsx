@@ -251,14 +251,14 @@ export function PelagoPipelineEvalDialog({
             <span className="inline-flex items-center gap-2">
               <FlaskConical className="size-4 text-primary" aria-hidden />
               <span>
-                {t('pelago.pipelines.evalTitle', 'Model-Swap Trajectory Eval')} · {pipelineName}
+                {t('pelago.pipelines.evalTitle', 'Run again with another model and compare')} · {pipelineName}
               </span>
             </span>
           </DialogTitle>
           <DialogDescription>
             {t(
               'pelago.pipelines.evalDesc',
-              'Replay 1–5 real baseline runs with a cheaper tier or local Ollama model in dry-run sandbox (0 writes to Live Cards, Shared Brain, or IM).'
+              'Repeats 1 to 5 past runs with a cheaper model or the Ollama on this computer, then compares quality and cost. It does not update Home cards or the Shared Brain and sends no messages.'
             )}
           </DialogDescription>
         </DialogHeader>

@@ -117,7 +117,10 @@ export function PelagoPipelineBlueprintImportDialog({
     }
     if (file.size > PELAGO_PIPELINE_BLUEPRINT_MAX_BYTES) {
       toast.error(
-        t('pelago.pipelines.importTooLarge', 'Blueprint file exceeds the 256 KB size limit.')
+        t(
+          'pelago.pipelines.importTooLarge',
+          'The file is larger than 256 KB and cannot be imported.'
+        )
       )
       return
     }
@@ -127,7 +130,7 @@ export function PelagoPipelineBlueprintImportDialog({
       setAllowShellGates(false)
       setMemoryBindings({})
     } catch {
-      toast.error(t('pelago.pipelines.importReadFailed', 'Failed to read blueprint file.'))
+      toast.error(t('pelago.pipelines.importReadFailed', 'Could not read this file.'))
     }
   }
 
@@ -152,12 +155,12 @@ export function PelagoPipelineBlueprintImportDialog({
             toast.info(
               t(
                 'pelago.pipelines.proposedNotice',
-                'Pipeline queued for Owner approval under governance policy.'
+                'Submitted. It takes effect after you approve it.'
               )
             )
           } else {
             toast.success(
-              t('pelago.pipelines.blueprintImported', 'Imported SOP blueprint "{{name}}".', {
+              t('pelago.pipelines.blueprintImported', 'Imported pipeline "{{name}}".', {
                 name: payload.name
               })
             )
@@ -168,7 +171,7 @@ export function PelagoPipelineBlueprintImportDialog({
           toast.error(
             err instanceof Error
               ? err.message
-              : t('pelago.pipelines.importFailed', 'Failed to import pipeline blueprint.')
+              : t('pelago.pipelines.importFailed', 'Could not import the pipeline.')
           )
         }
       },
@@ -182,13 +185,11 @@ export function PelagoPipelineBlueprintImportDialog({
     <Dialog open={open} onOpenChange={(next) => !next && resetAndClose()}>
       <DialogContent size="form">
         <DialogHeader>
-          <DialogTitle>
-            {t('pelago.pipelines.importTitle', 'Import SOP Blueprint (.pelago-pipeline.json)')}
-          </DialogTitle>
+          <DialogTitle>{t('pelago.pipelines.importTitle', 'Import an SOP pipeline')}</DialogTitle>
           <DialogDescription>
             {t(
               'pelago.pipelines.importDesc',
-              'Load a shared single-pipeline blueprint. Embedded secrets are auto-redacted and cron schedules are imported disarmed.'
+              'Import a pipeline file someone shared (.pelago-pipeline.json). Keys in the file are removed, and its schedule starts turned off.'
             )}
           </DialogDescription>
         </DialogHeader>
@@ -265,7 +266,7 @@ export function PelagoPipelineBlueprintImportDialog({
                   <span>
                     {t(
                       'pelago.pipelines.importSecretsRedacted',
-                      'Auto-redacted {{n}} secret or local path reference(s) from this blueprint.',
+                      'Removed {{n}} key(s) or local path(s) from this file.',
                       { n: parsed.secretFindings.length }
                     )}
                   </span>
@@ -288,7 +289,7 @@ export function PelagoPipelineBlueprintImportDialog({
                     <span>
                       {t(
                         'pelago.pipelines.importShellGateWarning',
-                        'This blueprint executes local shell gate command(s). Review every decoded command below before enabling import.'
+                        'This pipeline runs commands on your computer. Read the contents carefully before you allow it.'
                       )}
                     </span>
                   </div>

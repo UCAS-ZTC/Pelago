@@ -102,7 +102,7 @@ export function PelagoA2aPanel({
         <p className="max-w-[68ch] text-2xs leading-relaxed text-muted-foreground">
           {t(
             'pelago.a2a.panelDesc',
-            'Interoperate with other Pelago instances and standard A2A v0.2.5 agents. Remote outputs can be verified locally at 0 tokens before trusting.'
+            'Work with other Pelago installations and agents that support A2A v0.2.5. You can check what they return on this computer first, at no model cost.'
           )}
         </p>
 

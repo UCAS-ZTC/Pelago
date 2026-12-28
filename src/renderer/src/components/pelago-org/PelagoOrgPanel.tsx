@@ -190,9 +190,9 @@ export function PelagoOrgPanel({
       : resolvedPolicy === 'approval'
         ? t('ztc.org.policy.shortApproval', 'Mode C · Approval First')
         : t('ztc.org.policy.shortBalanced', 'Mode A · Balanced')
-  const timeoutText = t('ztc.org.strip.timeout', 'Watchdog {{min}}m', { min: timeoutMinutes })
+  const timeoutText = t('ztc.org.strip.timeout', 'Alert after {{min}} min', { min: timeoutMinutes })
   const triageText = chiefGroupTriage
-    ? t('ztc.org.strip.triageOn', 'Leader triage on')
+    ? t('ztc.org.strip.triageOn', 'Lead replies first')
     : t('ztc.org.strip.triageOff', 'All-member replies')
 
   const waitingTopBarSlot =

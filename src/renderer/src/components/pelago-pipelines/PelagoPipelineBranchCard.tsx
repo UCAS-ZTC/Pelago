@@ -78,7 +78,7 @@ export function PelagoPipelineBranchCard({
           onChange={(e) => onChange({ ...node, title: e.target.value })}
         />
         <Badge variant="secondary">
-          <span>{t('pelago.pipelines.branchBadge', '0-Token Branch')}</span>
+          <span>{t('pelago.pipelines.branchBadge', 'Depends on a condition')}</span>
         </Badge>
         {headerControls}
       </div>

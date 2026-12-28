@@ -25,13 +25,13 @@ import type { ZtcEventsRpcTarget } from './ztc-events-client'
 const ROUTE_ACTION_LABEL_SPECS: Readonly<
   Record<ZtcEventRouteAction['kind'], readonly [string, string]>
 > = {
-  wake_bot: ['ztc.events.editor.route.actionWakeBot', 'Wake Specific Bot'],
-  patch_card: ['ztc.events.editor.route.actionPatchCard', 'Patch Card Chart Point (0-token)'],
-  upsert_card: ['ztc.events.editor.route.actionUpsertCard', 'Upsert Markdown Card (0-token)'],
+  wake_bot: ['ztc.events.editor.route.actionWakeBot', 'Ask an employee to handle it'],
+  patch_card: ['ztc.events.editor.route.actionPatchCard', 'Add a point to a chart card'],
+  upsert_card: ['ztc.events.editor.route.actionUpsertCard', 'Create or update a card'],
   run_automation: ['ztc.events.editor.route.actionRunAutomation', 'Trigger Automation'],
   run_command: ['ztc.events.editor.route.actionRunCommand', 'Run Local Command'],
   emit_event: ['ztc.events.editor.route.actionEmitEvent', 'Emit Chained Event'],
-  notify_im: ['ztc.events.editor.route.actionNotifyIm', 'Notify Owner via IM (0-token)'],
+  notify_im: ['ztc.events.editor.route.actionNotifyIm', 'Message you on Feishu or Telegram'],
   run_pipeline: ['ztc.events.editor.route.actionRunPipeline', 'Trigger SOP Pipeline']
 }
 
@@ -46,7 +46,10 @@ function resolveRouteNameOnActionSwitch(
   if (!trimmed) {
     return nextLabel
   }
-  const emptyDefault = t('ztc.events.editor.route.emptyRouteName', 'Wake Bot on Match')
+  const emptyDefault = t(
+    'ztc.events.editor.route.emptyRouteName',
+    'Ask an employee when the conditions match'
+  )
   if (trimmed === 'Wake Bot on Match' || trimmed === emptyDefault) {
     return nextLabel
   }
@@ -178,7 +181,10 @@ export function ZtcEventRouteEditor({
           density="compact"
           value={route.name}
           onChange={(e) => onChange({ ...route, name: e.target.value })}
-          placeholder={t('ztc.events.editor.route.namePlaceholder', 'Route name')}
+          placeholder={t(
+            'ztc.events.editor.route.namePlaceholder',
+            'Name this action, for example: ask an employee to look'
+          )}
         />
         {canRemove ? (
           <Button
@@ -220,13 +226,13 @@ export function ZtcEventRouteEditor({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="wake_bot">
-                {t('ztc.events.editor.route.actionWakeBot', 'Wake Specific Bot')}
+                {t('ztc.events.editor.route.actionWakeBot', 'Ask an employee to handle it')}
               </SelectItem>
               <SelectItem value="patch_card">
-                {t('ztc.events.editor.route.actionPatchCard', 'Patch Card Chart Point (0-token)')}
+                {t('ztc.events.editor.route.actionPatchCard', 'Add a point to a chart card')}
               </SelectItem>
               <SelectItem value="upsert_card">
-                {t('ztc.events.editor.route.actionUpsertCard', 'Upsert Markdown Card (0-token)')}
+                {t('ztc.events.editor.route.actionUpsertCard', 'Create or update a card')}
               </SelectItem>
               <SelectItem value="run_automation">
                 {t('ztc.events.editor.route.actionRunAutomation', 'Trigger Automation')}
@@ -238,7 +244,7 @@ export function ZtcEventRouteEditor({
                 {t('ztc.events.editor.route.actionEmitEvent', 'Emit Chained Event')}
               </SelectItem>
               <SelectItem value="notify_im">
-                {t('ztc.events.editor.route.actionNotifyIm', 'Notify Owner via IM (0-token)')}
+                {t('ztc.events.editor.route.actionNotifyIm', 'Message you on Feishu or Telegram')}
               </SelectItem>
               <SelectItem value="run_pipeline">
                 {t('ztc.events.editor.route.actionRunPipeline', 'Trigger SOP Pipeline')}

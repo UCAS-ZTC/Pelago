@@ -48,10 +48,7 @@ export async function executePelagoPlaybook(
     await upsertZtcCard(buildZtcDemoCardPayload(t), target)
     await onCardsChanged()
     toast.success(
-      t(
-        'ztc.commandCenter.guide.scenarios.demoCardDone',
-        'Sample card created. Switching to Briefing.'
-      )
+      t('ztc.commandCenter.guide.scenarios.demoCardDone', 'Sample card created. Opening Home.')
     )
     onNavigateSection('cards')
     return true
@@ -60,9 +57,7 @@ export async function executePelagoPlaybook(
   if (id === 'failure-triage') {
     const { triageBot } = ctx
     if (!triageBot) {
-      toast.info(
-        t('ztc.commandCenter.guide.scenarios.needBotHint', 'Please create at least one bot first.')
-      )
+      toast.info(t('ztc.commandCenter.guide.scenarios.needBotHint', 'Create an employee first.'))
       return false
     }
     await upsertZtcEventRule(buildFailureTriageRule(triageBot.id, t), target)
@@ -70,7 +65,7 @@ export async function executePelagoPlaybook(
     toast.success(
       t(
         'ztc.commandCenter.guide.scenarios.failureTriageDone',
-        'Failure triage rule enabled. {{bot}} will look into failures.',
+        'Turned on. {{bot}} will look into failures.',
         { bot: triageBot.name }
       )
     )
@@ -83,10 +78,7 @@ export async function executePelagoPlaybook(
     const routes: Record<string, unknown>[] = [
       {
         id: 'patch-eval-card',
-        name: t(
-          'ztc.events.editor.route.presetEvalRoute1',
-          'Append score to Dashboard chart (0-token)'
-        ),
+        name: t('ztc.events.editor.route.presetEvalRoute1', 'Put the score on a Home card'),
         action: {
           kind: 'patch_card',
           cardId: 'ztc-demo-command-metrics',
@@ -96,7 +88,7 @@ export async function executePelagoPlaybook(
           yPath: 'result.score',
           detailMarkdownTemplate: t(
             'ztc.events.editor.route.presetEvalDetail',
-            'Run `{{payload.runId}}` finished with score **{{result.score}}**.'
+            'The run (`{{payload.runId}}`) finished with a score of **{{result.score}}** and status `{{result.status}}`.'
           )
         }
       }
@@ -104,7 +96,7 @@ export async function executePelagoPlaybook(
     if (firstBotId) {
       routes.push({
         id: 'wake-on-regression',
-        name: t('ztc.events.editor.route.presetEvalRoute2', 'Wake bot when result.score < 90'),
+        name: t('ztc.events.editor.route.presetEvalRoute2', 'Below 90, ask an employee to look'),
         when: { path: 'result.score', op: '<', value: 90 },
         action: {
           kind: 'wake_bot',
@@ -119,10 +111,13 @@ export async function executePelagoPlaybook(
     await upsertZtcEventRule(
       {
         id: 'pelago-playbook-eval-router',
-        name: t('ztc.events.editor.route.presetEvalName', 'Eval Return Router'),
+        name: t(
+          'ztc.events.editor.route.presetEvalName',
+          'Tell an employee when a task scores low'
+        ),
         description: t(
           'ztc.events.editor.route.presetEvalDesc',
-          'Append score to a live chart card (0-token) and wake a bot when score < 90.'
+          'After each scheduled task, its score goes on a Home card at no model cost. Below 90, an employee is asked to find out why. The task result must contain a score.'
         ),
         eventTypes: ['automation.completed'],
         matchMode: 'all',
@@ -137,11 +132,11 @@ export async function executePelagoPlaybook(
       firstBotId
         ? t(
             'ztc.commandCenter.guide.scenarios.evalRouterDone',
-            'Metric card and score router ready.'
+            'Sample chart created. Task scores will be added to it.'
           )
         : t(
             'ztc.commandCenter.guide.scenarios.evalRouterDoneNoBot',
-            'Metric card and 0-token chart route created (create a bot to also enable regression wake-up).'
+            'Sample chart created. Task scores will be added to it. Create an employee and click again so that someone looks into low scores.'
           )
     )
     onNavigateSection('events')
@@ -159,7 +154,7 @@ export async function executePelagoPlaybook(
     toast.success(
       t(
         'ztc.commandCenter.guide.scenarios.sharedBrainDone',
-        'Starter preference added to Shared Brain. Open Shared Brain anytime to edit.'
+        'The rule is in the Shared Brain. You can edit it there at any time.'
       )
     )
     onNavigateSection('shared')
@@ -168,18 +163,19 @@ export async function executePelagoPlaybook(
 
   if (id === 'git-pr') {
     if (!firstBotId) {
-      toast.info(
-        t('ztc.commandCenter.guide.scenarios.needBotHint', 'Please create at least one bot first.')
-      )
+      toast.info(t('ztc.commandCenter.guide.scenarios.needBotHint', 'Create an employee first.'))
       return false
     }
     await upsertZtcEventRule(
       {
         id: 'pelago-playbook-pr-checks',
-        name: t('ztc.commandCenter.guide.scenarios.prRuleName', 'PR CI Failure Alert'),
+        name: t(
+          'ztc.commandCenter.guide.scenarios.prRuleName',
+          'Ask an employee to look when code checks fail'
+        ),
         description: t(
           'ztc.commandCenter.guide.scenarios.prRuleDesc',
-          'Automatically wake a bot when local PR checks finish with failures.'
+          'When the automatic checks of a pull request fail, an employee finds out why and suggests a fix.'
         ),
         eventTypes: ['local.pr.checks_finished'],
         matchMode: 'first',
@@ -188,7 +184,7 @@ export async function executePelagoPlaybook(
         routes: [
           {
             id: 'pr-ci-fail',
-            name: t('ztc.commandCenter.guide.scenarios.prRouteName', 'Wake review bot on CI fail'),
+            name: t('ztc.commandCenter.guide.scenarios.prRouteName', 'Ask an employee to look'),
             when: { path: 'result.ok', op: '=', value: false },
             action: {
               kind: 'wake_bot',
@@ -204,7 +200,12 @@ export async function executePelagoPlaybook(
       target
     )
     await onEventsChanged()
-    toast.success(t('ztc.commandCenter.guide.scenarios.gitPrDone', 'PR CI failure rule enabled.'))
+    toast.success(
+      t(
+        'ztc.commandCenter.guide.scenarios.gitPrDone',
+        'Turned on. An employee will look when code checks fail.'
+      )
+    )
     onNavigateSection('events')
     return true
   }
@@ -215,11 +216,11 @@ export async function executePelagoPlaybook(
         id: 'pelago-playbook-hierarchy-escalation',
         name: t(
           'ztc.events.editor.route.presetHierarchyName',
-          'Subordinate Failure / Stall → Escalation Briefing Card'
+          'Note delegated tasks in trouble on a card'
         ),
         description: t(
           'ztc.events.editor.route.presetHierarchyDesc',
-          'Record failed, stalled, or escalated subordinate delegations on a 0-token shared Briefing escalation card (superiors are already woken by PelagoDelegationSupervisor).'
+          'When a delegated task fails, stops making progress or needs a manager, it is noted on a Home card. The direct manager is told separately and automatically.'
         ),
         eventTypes: ['delegation.failed', 'delegation.stalled', 'delegation.escalated'],
         matchMode: 'first',
@@ -228,23 +229,20 @@ export async function executePelagoPlaybook(
         routes: [
           {
             id: 'log-escalation-briefing',
-            name: t(
-              'ztc.events.editor.route.presetHierarchyRoute',
-              'Update shared escalation briefing card (0-token)'
-            ),
+            name: t('ztc.events.editor.route.presetHierarchyRoute', 'Update the alert card'),
             action: {
               kind: 'upsert_card',
               cardId: 'pelago-hierarchy-escalations',
               shared: true,
               titleTemplate: t(
                 'ztc.events.editor.route.presetHierarchyCardTitle',
-                'Delegation Escalation Alert'
+                'Delegated task alert · {{event.type}}'
               ),
               subtitleTemplate: '{{event.type}} · {{payload.delegationId}}',
               statusTemplate: 'warn',
               markdownTemplate: t(
                 'ztc.events.editor.route.presetHierarchyPrompt',
-                'Subordinate **{{payload.actor.name}}** triggered `{{event.type}}` on delegation `{{payload.delegationId}}`.\n\nDetail: {{result}}'
+                'The task of {{payload.actor.name}} (`{{payload.delegationId}}`) has a problem: `{{event.type}}`.\n\nDetails: {{result}}\n\nYou can retry it or give it to someone else.'
               ),
               tags: ['hierarchy', 'escalation']
             }
@@ -257,7 +255,7 @@ export async function executePelagoPlaybook(
     toast.success(
       t(
         'ztc.commandCenter.guide.scenarios.hierarchyDone',
-        '0-token hierarchy escalation briefing card rule enabled.'
+        'Turned on. Delegated tasks in trouble will be noted on a Home card.'
       )
     )
     onNavigateSection('events')
@@ -281,7 +279,7 @@ export async function executePelagoPlaybook(
   toast.success(
     t(
       'ztc.commandCenter.guide.scenarios.localWebhookDone',
-      'Local webhook enabled and curl copied.'
+      'Receiving is on and the example command is copied.'
     )
   )
   onNavigateSection('events')

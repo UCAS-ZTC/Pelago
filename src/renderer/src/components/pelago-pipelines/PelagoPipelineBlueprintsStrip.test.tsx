@@ -57,15 +57,15 @@ it('allows saving an unstaffed blueprint disabled and only runs with an active r
     />
   )
   const { rerender } = render(strip([]))
-  fireEvent.click(screen.getAllByRole('button', { name: 'Use Blueprint' })[0]!)
-  const run = await screen.findByRole('button', { name: 'Create & Run Now' })
+  fireEvent.click(screen.getAllByRole('button', { name: 'Use this template' })[0]!)
+  const run = await screen.findByRole('button', { name: 'Create and run' })
   expect(run.hasAttribute('disabled')).toBe(true)
   const chief = { id: 'c1', name: 'Chief', org: { role: 'chief' } } as Bot
   rerender(strip([chief]))
   expect(run.hasAttribute('disabled')).toBe(false)
   rerender(strip([{ ...chief, paused: true }]))
   expect(run.hasAttribute('disabled')).toBe(true)
-  fireEvent.click(screen.getByRole('button', { name: 'Create Pipeline' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Create only' }))
   await waitFor(() => {
     expect(upsertPelagoPipeline).toHaveBeenCalledWith(expect.objectContaining({ enabled: false }), {
       kind: 'local'

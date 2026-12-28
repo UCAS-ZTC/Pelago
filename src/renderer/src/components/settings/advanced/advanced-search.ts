@@ -104,10 +104,10 @@ export const getAdvancedSearchEntry = createLocalizedCatalog(
         ]
       },
       troubleshootingSupport: {
-        title: translate('pelago.support.settingsGroupTitle', 'Troubleshooting & Diagnostics'),
+        title: translate('pelago.support.settingsGroupTitle', 'Troubleshooting & diagnostics'),
         description: translate(
           'pelago.support.settingsGroupDesc',
-          'Zero-privilege 30-minute in-memory troubleshooting assistant with offline 0-token diagnostics and DLP-scrubbed bundle export.'
+          'Describe a problem and the assistant helps you find the cause. It also works offline and without a model.'
         ),
         keywords: [
           ...translateSearchKeyword('pelago.support.keywords.support', 'support'),

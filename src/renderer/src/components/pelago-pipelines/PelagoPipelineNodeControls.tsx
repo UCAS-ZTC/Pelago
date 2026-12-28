@@ -200,7 +200,7 @@ const LEAF_CHOICES: readonly {
   fallback: string
 }[] = [
   { kind: 'agent_step', icon: User, labelKey: 'pelago.pipelines.addAgentStep', fallback: 'Employee Step' },
-  { kind: 'gate_step', icon: ShieldCheck, labelKey: 'pelago.pipelines.addGate', fallback: '0-Token / Shell Gate' },
+  { kind: 'gate_step', icon: ShieldCheck, labelKey: 'pelago.pipelines.addGate', fallback: 'Check' },
   { kind: 'subpipeline', icon: Layers, labelKey: 'pelago.pipelines.addSubpipeline', fallback: 'Subpipeline' },
   { kind: 'remote_agent_step', icon: Globe, labelKey: 'pelago.pipelines.addRemoteStep', fallback: 'Remote A2A Step' }
 ]
@@ -242,7 +242,7 @@ export function PelagoPipelineAddChildMenu({
       return {
         id: nextPelagoNodeId('gate'),
         kind: 'gate_step',
-        title: t('pelago.pipelines.addGate', '0-Token / Shell Gate'),
+        title: t('pelago.pipelines.addGate', 'Check'),
         gate: { kind: 'json_path', condition: { path: 'prev.ok', op: '=', value: true } },
         onFail: 'loop_continue'
       }

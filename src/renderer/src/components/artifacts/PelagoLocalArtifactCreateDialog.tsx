@@ -145,7 +145,7 @@ export function PelagoLocalArtifactCreateDialog({
       setFormError(
         t(
           'pelago.artifacts.createInstructionsRequired',
-          'Enter extraction instructions describing what structured facts to ground.'
+          'Describe what to extract first.'
         )
       )
       return
@@ -176,7 +176,7 @@ export function PelagoLocalArtifactCreateDialog({
       toast.success(
         t(
           'pelago.artifacts.createdToast',
-          'Verified artifact saved ({{grounded}}/{{total}} grounded)',
+          'Saved. {{grounded}} of {{total}} were found in the source text.',
           {
             grounded: summary.verification.groundedCount,
             total: summary.verification.totalClaims
@@ -322,7 +322,7 @@ export function PelagoLocalArtifactCreateDialog({
                 disabled={busy}
                 placeholder={t(
                   'pelago.artifacts.sourceTextPlaceholder',
-                  'Paste report excerpts, meeting notes, or contract text to ground claims against...'
+                  'Paste the report, meeting notes or contract to check against…'
                 )}
                 className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
@@ -387,7 +387,7 @@ export function PelagoLocalArtifactCreateDialog({
               <span>
                 {mode === 'verify'
                   ? t('pelago.artifacts.submitVerify', 'Verify locally')
-                  : t('pelago.artifacts.submitExtract', 'Extract & ground')}
+                  : t('pelago.artifacts.submitExtract', 'Extract and cite')}
               </span>
             </Button>
           </DialogFooter>

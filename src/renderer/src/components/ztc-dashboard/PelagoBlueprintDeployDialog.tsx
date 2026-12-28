@@ -144,7 +144,7 @@ export function PelagoBlueprintDeployDialog({
                   <p className="text-2xs text-muted-foreground">
                     {t(
                       'pelago.blueprints.includeRolesHint',
-                      'Optional. Seeds SOUL.md charters with zero auto-greeting tokens and skips already-matching employees.'
+                      'Optional. Each employee gets a written job description. No chat starts and no model credit is used. Employees with the same name or role are skipped.'
                     )}
                   </p>
                 </div>

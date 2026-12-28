@@ -123,10 +123,10 @@ export function ZtcEventRouteActionFields({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="$manager">
-              {t('ztc.events.editor.route.dynamicManager', '$manager — Direct Active Manager')}
+              {t('ztc.events.editor.route.dynamicManager', 'The direct manager of whoever triggered it ($manager)')}
             </SelectItem>
             <SelectItem value="$chief">
-              {t('ztc.events.editor.route.dynamicChief', '$chief — Chief of Staff')}
+              {t('ztc.events.editor.route.dynamicChief', 'Chief of Staff ($chief)')}
             </SelectItem>
             {bots.map((bot) => (
               <SelectItem key={bot.id} value={bot.id}>
@@ -153,7 +153,7 @@ export function ZtcEventRouteActionFields({
             <span>
               {t(
                 'ztc.events.editor.route.noChiefWarning',
-                'No Chief of Staff is assigned yet. Assign one in "Org & Governance" so $chief resolves.'
+                'There is no Chief of Staff yet. Appoint one in Organization before choosing this.'
               )}
             </span>
           </div>
@@ -267,8 +267,8 @@ export function ZtcEventRouteActionFields({
 
   if (action.kind === 'run_automation') {
     const matchingAuto = automations.find((a) => a.id === action.automationId)
-    const selectAutoPh = t('ztc.events.editor.route.selectAutomation', 'Select routine…')
-    const autoIdPh = t('ztc.events.editor.route.automationIdPlaceholder', 'Target automationId')
+    const selectAutoPh = t('ztc.events.editor.route.selectAutomation', 'Choose a scheduled task…')
+    const autoIdPh = t('ztc.events.editor.route.automationIdPlaceholder', 'Scheduled task ID (automationId)')
     return (
       <div className="flex flex-col gap-1.5">
         {automations.length > 0 ? (

@@ -108,7 +108,7 @@ export function PelagoPipelineComposerSheet({
           <SheetDescription>
             {t(
               'pelago.pipelines.composerDesc',
-              'Compose deterministic multi-employee steps, parallel fan-outs, and 0-token Maker-Checker quality gates.'
+              'Set who does each step, what can run at the same time, what gets checked and where you approve.'
             )}
           </SheetDescription>
         </div>

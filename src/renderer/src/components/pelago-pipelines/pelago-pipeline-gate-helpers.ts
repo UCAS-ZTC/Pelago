@@ -104,12 +104,12 @@ export function parseBoundedInt(raw: string, min: number, max: number): number |
 }
 
 const DEFAULT_GATE_TITLE_ENTRIES: readonly (readonly [string, string])[] = [
-  ['pelago.pipelines.presetGrounding90', '0-Token Grounding >= 90%'],
-  ['pelago.pipelines.presetZeroUngrounded', '0-Token Zero Ungrounded Claims'],
-  ['pelago.pipelines.presetScore90', '0-Token Score >= 90'],
-  ['pelago.pipelines.presetOkTrue', '0-Token output.ok = true'],
+  ['pelago.pipelines.presetGrounding90', 'At least 90% of conclusions have a source'],
+  ['pelago.pipelines.presetZeroUngrounded', 'Every conclusion has a source'],
+  ['pelago.pipelines.presetScore90', 'Score of 90 or more'],
+  ['pelago.pipelines.presetOkTrue', 'Result is OK (output.ok = true)'],
   ['pelago.pipelines.presetApproval', 'Founder Approval Gate'],
-  ['pelago.pipelines.gateGrounding', 'Source Grounding (VerifiedArtifact)'],
+  ['pelago.pipelines.gateGrounding', 'Check sources'],
   ['pelago.pipelines.gateJsonPath', 'JSON / Schema Condition'],
   ['pelago.pipelines.gateShell', 'Shell Command Precheck'],
   ['pelago.pipelines.gateHumanApproval', 'Human Approval (Desktop + IM)']
@@ -117,10 +117,10 @@ const DEFAULT_GATE_TITLE_ENTRIES: readonly (readonly [string, string])[] = [
 
 export function defaultTitleForGateKind(kind: PelagoPipelineGateSpec['kind'], t: Translate): string {
   if (kind === 'grounding') {
-    return t('pelago.pipelines.presetGrounding90', '0-Token Grounding >= 90%')
+    return t('pelago.pipelines.presetGrounding90', 'At least 90% of conclusions have a source')
   }
   if (kind === 'json_path') {
-    return t('pelago.pipelines.presetOkTrue', '0-Token output.ok = true')
+    return t('pelago.pipelines.presetOkTrue', 'Result is OK (output.ok = true)')
   }
   if (kind === 'shell') {
     return t('pelago.pipelines.gateShell', 'Shell Command Precheck')
@@ -150,7 +150,7 @@ export function buildGatePresetNode(
   if (preset === 'grounding90') {
     return {
       ...node,
-      title: t('pelago.pipelines.presetGrounding90', '0-Token Grounding >= 90%'),
+      title: t('pelago.pipelines.presetGrounding90', 'At least 90% of conclusions have a source'),
       gate: { kind: 'grounding', minGroundingRate: 0.9, requireSchemaValid: true },
       onFail: insideLoop ? 'loop_continue' : 'pause'
     }
@@ -158,7 +158,7 @@ export function buildGatePresetNode(
   if (preset === 'zeroUngrounded') {
     return {
       ...node,
-      title: t('pelago.pipelines.presetZeroUngrounded', '0-Token Zero Ungrounded Claims'),
+      title: t('pelago.pipelines.presetZeroUngrounded', 'Every conclusion has a source'),
       gate: {
         kind: 'grounding',
         minGroundingRate: 1,
@@ -172,7 +172,7 @@ export function buildGatePresetNode(
   if (preset === 'score90') {
     return {
       ...node,
-      title: t('pelago.pipelines.presetScore90', '0-Token Score >= 90'),
+      title: t('pelago.pipelines.presetScore90', 'Score of 90 or more'),
       gate: { kind: 'json_path', condition: { path: 'output.score', op: '>=', value: 90 } },
       onFail: insideLoop ? 'loop_continue' : 'fail'
     }
@@ -180,7 +180,7 @@ export function buildGatePresetNode(
   if (preset === 'okTrue') {
     return {
       ...node,
-      title: t('pelago.pipelines.presetOkTrue', '0-Token output.ok = true'),
+      title: t('pelago.pipelines.presetOkTrue', 'Result is OK (output.ok = true)'),
       gate: { kind: 'json_path', condition: { path: 'output.ok', op: '=', value: true } },
       onFail: insideLoop ? 'loop_continue' : 'fail'
     }

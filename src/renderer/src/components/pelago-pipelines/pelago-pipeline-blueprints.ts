@@ -58,12 +58,12 @@ export const PELAGO_PIPELINE_BLUEPRINTS: readonly PelagoPipelineBlueprint[] = [
     id: 'research-verify-card',
     accentToken: 'chart-4',
     titleKey: 'pelago.pipelines.bpResearchTitle',
-    titleFallback: 'Research & Grounded Briefing',
+    titleFallback: 'Research brief with sources',
     summaryKey: 'pelago.pipelines.bpResearchSummary',
     summaryFallback:
-      'Extracts source-grounded claims, bounces ungrounded items at 0 tokens (max 2x), and publishes a Briefing Live Card with Evidence badge.',
+      'An employee finds material (or uses your file) and backs every conclusion with a quote from it. If a source is missing, the step is redone once, then the run pauses for you. The brief appears on Home.',
     flowPreviewKey: 'pelago.pipelines.bpResearchFlow',
-    flowPreviewFallback: 'Auto-Gather (if needed) → Scout (extract_grounded) → 0-Token Gate >= 90% ↻2 → Live Card',
+    flowPreviewFallback: 'Find material → Check sources → Write the brief',
     hasShellGate: false,
     defaultState: {
       topic: 'Weekly Product & Market Developments',
@@ -74,7 +74,7 @@ export const PELAGO_PIPELINE_BLUEPRINTS: readonly PelagoPipelineBlueprint[] = [
       {
         slotId: 'scout',
         labelKey: 'pelago.pipelines.roleScout',
-        labelFallback: 'Research Scout',
+        labelFallback: 'Researcher',
         preferredKeywords: ['research', 'scout', 'analyst', '情报', '调研', '分析'],
         fallbackSelector: '$chief'
       }
@@ -85,12 +85,12 @@ export const PELAGO_PIPELINE_BLUEPRINTS: readonly PelagoPipelineBlueprint[] = [
     id: 'code-review-loop',
     accentToken: 'chart-1',
     titleKey: 'pelago.pipelines.bpCodeTitle',
-    titleFallback: 'Code, Parallel Review & Fix Loop',
+    titleFallback: 'Write, test and check code',
     summaryKey: 'pelago.pipelines.bpCodeSummary',
     summaryFallback:
-      'Builder edits code in an isolated branch, a 0-token shell test gate runs checks, parallel QA + Security review the real diff, and failures auto-rework up to 3 times.',
+      'One employee changes a separate copy of the code and runs the tests. A reviewer then checks quality and safety. Failed work goes back with comments, up to 3 rounds, then the run pauses for you.',
     flowPreviewKey: 'pelago.pipelines.bpCodeFlow',
-    flowPreviewFallback: 'Isolated Branch/Snapshot → Auto Test Gate → Parallel [QA Diff || Sec Audit] → Gate ↻3',
+    flowPreviewFallback: 'Change code → Run tests → Check quality and safety → Redo or finish',
     hasShellGate: true,
     requiresWorkspace: true,
     defaultState: {
@@ -101,14 +101,14 @@ export const PELAGO_PIPELINE_BLUEPRINTS: readonly PelagoPipelineBlueprint[] = [
       {
         slotId: 'builder',
         labelKey: 'pelago.pipelines.roleBuilder',
-        labelFallback: 'Builder Engineer',
+        labelFallback: 'Developer',
         preferredKeywords: ['code', 'dev', 'engineer', 'build', '研发', '开发', '控制'],
         fallbackSelector: '$chief'
       },
       {
         slotId: 'reviewer',
         labelKey: 'pelago.pipelines.roleReviewer',
-        labelFallback: 'QA Reviewer',
+        labelFallback: 'Reviewer',
         preferredKeywords: ['qa', 'review', 'test', 'audit', '测试', '审查', '质检'],
         fallbackSelector: '$chief'
       }
@@ -119,12 +119,12 @@ export const PELAGO_PIPELINE_BLUEPRINTS: readonly PelagoPipelineBlueprint[] = [
     id: 'multi-source-briefing',
     accentToken: 'chart-3',
     titleKey: 'pelago.pipelines.bpBriefingTitle',
-    titleFallback: 'Multi-Source Briefing → Shared Brain',
+    titleFallback: 'Gather from several places into one brief',
     summaryKey: 'pelago.pipelines.bpBriefingSummary',
     summaryFallback:
-      'Parallel economy scouts gather updates simultaneously, pass a 0-token coverage gate, then Chief Editor synthesizes to Live Card & Shared Brain.',
+      'Two employees gather news from different sources at the same time. The Chief of Staff turns it into one brief on Home and saves it to the Shared Brain. If one source fails, the run pauses for you.',
     flowPreviewKey: 'pelago.pipelines.bpBriefingFlow',
-    flowPreviewFallback: 'Parallel Tool-Capable Scouts → Coverage Gate → Chief Editor → Card + Memory',
+    flowPreviewFallback: 'Gather separately → Check both are done → Write the brief → Save to Shared Brain',
     hasShellGate: false,
     defaultState: {
       topic: 'AI Agent Industry & Product Releases',
@@ -135,21 +135,21 @@ export const PELAGO_PIPELINE_BLUEPRINTS: readonly PelagoPipelineBlueprint[] = [
       {
         slotId: 'scoutA',
         labelKey: 'pelago.pipelines.roleScoutA',
-        labelFallback: 'Channel Scout A',
+        labelFallback: 'Researcher for source 1',
         preferredKeywords: ['x', 'twitter', 'social', '运营', '社媒'],
         fallbackSelector: '$chief'
       },
       {
         slotId: 'scoutB',
         labelKey: 'pelago.pipelines.roleScoutB',
-        labelFallback: 'Channel Scout B',
+        labelFallback: 'Researcher for source 2',
         preferredKeywords: ['小红书', 'red', 'content', '内容', '增长'],
         fallbackSelector: '$chief'
       },
       {
         slotId: 'editor',
         labelKey: 'pelago.pipelines.roleEditor',
-        labelFallback: 'Chief Editor',
+        labelFallback: 'Brief writer',
         preferredKeywords: ['chief', '幕僚', '助理', '主编'],
         fallbackSelector: '$chief'
       }
@@ -160,13 +160,13 @@ export const PELAGO_PIPELINE_BLUEPRINTS: readonly PelagoPipelineBlueprint[] = [
     id: 'extract-audit-alert',
     accentToken: 'chart-2',
     titleKey: 'pelago.pipelines.bpAuditTitle',
-    titleFallback: 'Grounded Data Audit & Regression Alert',
+    titleFallback: 'Check figures and list anything unusual',
     summaryKey: 'pelago.pipelines.bpAuditSummaryV2',
     summaryFallback:
-      'Zero-hallucination numeric extraction with strict 0-ungrounded gate (max 2x), Founder sign-off, live audit summary card, and optional IM alert.',
+      'An employee pulls out figures and anything unusual, and checks each one against the source. You approve before it is published on Home. If Feishu or Telegram is connected, it is sent there too.',
     flowPreviewKey: 'pelago.pipelines.bpAuditFlowV2',
     flowPreviewFallback:
-      'Auto-Gather → Analyst (extract_grounded) → Zero-Ungrounded Gate ↻2 → Approval → Card + IM',
+      'Pull out figures → Check the source → You approve → Publish on Home',
     hasShellGate: false,
     defaultState: {
       topic: 'Key Metrics & Regression Audit',
@@ -177,7 +177,7 @@ export const PELAGO_PIPELINE_BLUEPRINTS: readonly PelagoPipelineBlueprint[] = [
       {
         slotId: 'analyst',
         labelKey: 'pelago.pipelines.roleAnalyst',
-        labelFallback: 'Data Analyst',
+        labelFallback: 'Analyst',
         preferredKeywords: ['data', 'analyst', 'finance', 'metric', '数据', '财务', '分析'],
         fallbackSelector: '$chief'
       }
@@ -188,13 +188,13 @@ export const PELAGO_PIPELINE_BLUEPRINTS: readonly PelagoPipelineBlueprint[] = [
     id: 'risk-triage-branch',
     accentToken: 'chart-5',
     titleKey: 'pelago.pipelines.bpRiskBranchTitle',
-    titleFallback: 'Weekday Risk-Triage Branch Briefing',
+    titleFallback: 'Weekday risk check',
     summaryKey: 'pelago.pipelines.bpRiskBranchSummary',
     summaryFallback:
-      'Scores daily risk signals and routes via a 0-token branch: high risk triggers Chief escalation + IM alert; normal publishes a quiet digest.',
+      'An employee looks for risks. If the risk is high, the Chief of Staff writes a plan and alerts you. If all is well, you only get a short note on Home. Turn on its schedule to run it every weekday at 09:00.',
     flowPreviewKey: 'pelago.pipelines.bpRiskBranchFlow',
     flowPreviewFallback:
-      '@weekdays · Risk Score → 0-Token Branch ? [High → Chief + IM | Normal → Digest]',
+      'Check risks → High: plan and alert. Normal: short note',
     hasShellGate: false,
     defaultState: {
       topic: 'Daily Operations & Release Risk Check'
@@ -204,7 +204,7 @@ export const PELAGO_PIPELINE_BLUEPRINTS: readonly PelagoPipelineBlueprint[] = [
       {
         slotId: 'analyst',
         labelKey: 'pelago.pipelines.roleAnalyst',
-        labelFallback: 'Data Analyst',
+        labelFallback: 'Analyst',
         preferredKeywords: ['data', 'analyst', 'risk', 'ops', '数据', '风控', '分析'],
         fallbackSelector: '$chief'
       },
@@ -222,12 +222,12 @@ export const PELAGO_PIPELINE_BLUEPRINTS: readonly PelagoPipelineBlueprint[] = [
     id: 'partner-a2a-audit',
     accentToken: 'chart-1',
     titleKey: 'pelago.pipelines.bpPartnerA2aTitle',
-    titleFallback: 'Cross-Team A2A Partner Audit',
+    titleFallback: 'Ask a partner team to check',
     summaryKey: 'pelago.pipelines.bpPartnerA2aSummary',
     summaryFallback:
-      'Delegates an audit to a remote A2A peer, verifies returned claims locally at 0 tokens (>= 95% grounded), and publishes a verified brief.',
+      'A partner team’s AI employee does the check. Pelago then checks its sources again on this computer and publishes the result on Home only if they hold up. Connect the partner team first.',
     flowPreviewKey: 'pelago.pipelines.bpPartnerA2aFlow',
-    flowPreviewFallback: 'Remote A2A Peer → Local 0-Token Grounding >= 95% ↻2 → Verified Brief',
+    flowPreviewFallback: 'Send to the partner team → Check sources here → Publish the brief',
     hasShellGate: false,
     requiresA2aPeer: true,
     defaultState: {
@@ -251,12 +251,12 @@ export const PELAGO_PIPELINE_BLUEPRINTS: readonly PelagoPipelineBlueprint[] = [
     id: 'a2a-readonly-brief',
     accentToken: 'chart-2',
     titleKey: 'pelago.pipelines.bpA2aReadOnlyTitle',
-    titleFallback: 'Cross-Team A2A Read-Only Skill',
+    titleFallback: 'Let partner teams ask you questions',
     summaryKey: 'pelago.pipelines.bpA2aReadOnlySummary',
     summaryFallback:
-      'Stateless Direct HTTP brief with 0-token JSON structure gate and zero side effects — ready for 1-click A2A Agent Card exposure and Sandbox Eval.',
+      'A small service that only answers questions and never changes files. After creating it, open it to partner teams under Integrations, Cross-Team A2A.',
     flowPreviewKey: 'pelago.pipelines.bpA2aReadOnlyFlow',
-    flowPreviewFallback: 'Analyst (direct_http JSON) → 0-Token Structure Gate → A2A Ready',
+    flowPreviewFallback: 'Receive a question → Write an answer → Check it is complete',
     hasShellGate: false,
     defaultState: {
       topic: 'Executive Status Brief',
@@ -266,7 +266,7 @@ export const PELAGO_PIPELINE_BLUEPRINTS: readonly PelagoPipelineBlueprint[] = [
       {
         slotId: 'analyst',
         labelKey: 'pelago.pipelines.roleAnalyst',
-        labelFallback: 'Data Analyst',
+        labelFallback: 'Analyst',
         preferredKeywords: ['analyst', 'research', 'chief', '分析', '调研', '幕僚'],
         fallbackSelector: '$chief'
       }

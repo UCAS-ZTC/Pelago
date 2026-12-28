@@ -12,7 +12,7 @@ function formatRunErrorInternal(t: Translate, errorMessage: string, depth: numbe
   }
   const gateFailed = /^Gate "([\s\S]+?)" failed: ([\s\S]+)$/.exec(trimmed)
   if (gateFailed) {
-    return t('pelago.pipelines.runError.gateFailed', 'Gate "{{title}}" failed: {{reason}}', {
+    return t('pelago.pipelines.runError.gateFailed', '"{{title}}" did not pass: {{reason}}', {
       title: gateFailed[1]!,
       reason: formatLocalizedGateReason(t, { reason: gateFailed[2]! })
     })
@@ -146,12 +146,12 @@ function formatRunErrorInternal(t: Translate, errorMessage: string, depth: numbe
     return noModelInCeiling[2]
       ? t(
           'pelago.pipelines.runError.noModelInTierCeilingBudgetLocked',
-          'No authorized, healthy model is available within tier ceiling "{{ceiling}}" (budget locked to economy). Check Models & Routing -> Model Tiers & Routing.',
+          'No healthy model you allow is available within the limit "{{ceiling}}", because the budget now allows only the economy tier. Check Model Tiers & Routing in Models & Routing.',
           { ceiling: noModelInCeiling[1]! }
         )
       : t(
           'pelago.pipelines.runError.noModelInTierCeiling',
-          'No authorized, healthy model is available within tier ceiling "{{ceiling}}". Check Models & Routing -> Model Tiers & Routing.',
+          'No healthy model you allow is available within the limit "{{ceiling}}". Check Model Tiers & Routing in Models & Routing.',
           { ceiling: noModelInCeiling[1]! }
         )
   }
@@ -171,7 +171,7 @@ export function formatLocalizedBlueprintError(
   const detail = parsed.errorDetail ?? parsed.error
   switch (parsed.errorCode) {
     case 'too_large':
-      return t('pelago.pipelines.importTooLarge', 'Blueprint file exceeds the 256 KB size limit.')
+      return t('pelago.pipelines.importTooLarge', 'The file is larger than 256 KB and cannot be imported.')
     case 'invalid_json':
       return t(
         'pelago.pipelines.importErrorInvalidJson',

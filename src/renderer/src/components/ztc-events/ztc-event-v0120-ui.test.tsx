@@ -85,7 +85,7 @@ describe('Pelago v0.1.20 Event Rules & Local Webhook UI Fixes', () => {
       await older.promise
     })
     expect(screen.queryByText('source-older')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Replay' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Run again' }))
     view.rerender(sheet(null))
     await act(async () => {
       replay.resolve({ event: { correlationId: 'late' } })
@@ -293,11 +293,11 @@ describe('Pelago v0.1.20 Event Rules & Local Webhook UI Fixes', () => {
     const rRoute = render(<RouteHarness />)
     const actionSelect = screen.getAllByRole('combobox')[0]!
     fireEvent.click(actionSelect)
-    fireEvent.click(await screen.findByText('Notify Owner via IM (0-token)'))
-    expect(route.name).toBe('Notify Owner via IM (0-token)')
+    fireEvent.click(await screen.findByText('Message you on Feishu or Telegram'))
+    expect(route.name).toBe('Message you on Feishu or Telegram')
 
     // Manually edit route name -> subsequent action switch preserves custom name.
-    const nameInput = screen.getByPlaceholderText('Route name')
+    const nameInput = screen.getByPlaceholderText('Name this action, for example: ask an employee to look')
     fireEvent.change(nameInput, { target: { value: 'Custom P0 Escalation' } })
     fireEvent.click(screen.getAllByRole('combobox')[0]!)
     fireEvent.click(await screen.findByText('Run Local Command'))
@@ -343,7 +343,7 @@ describe('Pelago v0.1.20 Event Rules & Local Webhook UI Fixes', () => {
     expect(revealedEl.className).toContain('break-all')
     expect(revealedEl.className).not.toContain('truncate')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Copy Token' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Copy access key' }))
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(fullToken))
 
     fireEvent.click(screen.getByRole('button', { name: 'Hide' }))

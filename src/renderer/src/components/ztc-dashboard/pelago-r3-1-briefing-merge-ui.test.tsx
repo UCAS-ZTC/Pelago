@@ -166,7 +166,7 @@ describe('R3-1 Home Ask Chief, Briefing Actions & Local Branch Merge UI', () => 
     expect(textarea.tagName).toBe('TEXTAREA')
 
     // Click quick-chat pill -> switches to chat mode
-    fireEvent.click(screen.getByRole('button', { name: /Quick Q&A: team status/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Who is doing what/i }))
     expect(screen.getByRole('button', { name: /Direct Chat/i, pressed: true })).toBeTruthy()
 
     // Typing a multi-line directive in Direct Chat suggests switching back to Assign Task

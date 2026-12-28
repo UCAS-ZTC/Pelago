@@ -134,7 +134,7 @@ export function ZtcEventStreamTimelineCard({
     <aside
       data-pelago-event-stream-timeline=""
       data-relative-tick={relativeTick}
-      aria-label={t('ztc.events.streamTitle', 'Live Event Stream')}
+      aria-label={t('ztc.events.streamTitle', 'Event history')}
       className={cn(
         'flex min-h-0 flex-col',
         !fillHeight && 'pelago-surface-card overflow-hidden rounded-xl border border-border bg-card shadow-xs @[56rem]:sticky @[56rem]:top-0',
@@ -152,7 +152,7 @@ export function ZtcEventStreamTimelineCard({
       <div className="flex items-center justify-between gap-2 border-b border-border/80 px-3.5 py-2.5">
         <div className="flex min-w-0 items-center gap-1.5">
           <h2 className="truncate text-xs font-semibold text-foreground">
-            {t('ztc.events.streamTitle', 'Live Event Stream')}
+            {t('ztc.events.streamTitle', 'Event history')}
           </h2>
           {events.length > 0 ? (
             <Badge variant="secondary">
@@ -168,8 +168,8 @@ export function ZtcEventStreamTimelineCard({
           variant="ghost"
           disabled={loading || offline}
           onClick={onRefresh}
-          title={t('ztc.events.refreshStreamAria', 'Refresh event stream')}
-          aria-label={t('ztc.events.refreshStreamAria', 'Refresh event stream')}
+          title={t('ztc.events.refreshStreamAria', 'Refresh event history')}
+          aria-label={t('ztc.events.refreshStreamAria', 'Refresh event history')}
         >
           <RefreshCw
             className={cn('size-3.5', loading && 'animate-spin motion-reduce:animate-none')}
@@ -195,7 +195,7 @@ export function ZtcEventStreamTimelineCard({
                 : t('ztc.events.webhookOff', 'OFF')}
             </div>
             <div className="truncate text-3xs text-muted-foreground">
-              {t('ztc.events.summaryWebhook', 'Webhook')}
+              {t('ztc.events.summaryWebhook', 'Incoming')}
             </div>
           </div>
           <div className="pelago-inset-well rounded-lg px-2 py-1.5 text-center">
@@ -273,12 +273,12 @@ export function ZtcEventStreamTimelineCard({
             </div>
             <div className="space-y-1">
               <div className="text-xs font-semibold text-foreground">
-                {t('ztc.events.noEventsTitle', 'Waiting for live events')}
+                {t('ztc.events.noEventsTitle', 'No events yet')}
               </div>
               <p className="mx-auto max-w-[34ch] text-2xs leading-relaxed text-muted-foreground">
                 {t(
                   'ztc.events.noEvents',
-                  'No events recorded yet. Run an automation, click a card action, or click “Emit Test Event” above.'
+                  'Run a scheduled task, click a button on a card or click Send test event. The record appears here.'
                 )}
               </p>
             </div>
@@ -291,7 +291,7 @@ export function ZtcEventStreamTimelineCard({
                 onClick={onEmitTest}
               >
                 <Play className="size-3" aria-hidden />
-                <span>{t('ztc.events.emitTest', 'Emit Test Event')}</span>
+                <span>{t('ztc.events.emitTest', 'Send test event')}</span>
               </Button>
             ) : null}
           </div>
@@ -363,7 +363,7 @@ export function ZtcEventStreamTimelineCard({
                         ) : null}
                         {ev.depth > 0 ? (
                           <span className="rounded bg-muted px-1 py-0.5 tabular-nums">
-                            {t('ztc.events.depthBadge', 'depth {{depth}}', { depth: ev.depth })}
+                            {t('ztc.events.depthBadge', 'chain level {{depth}}', { depth: ev.depth })}
                           </span>
                         ) : null}
                       </span>
@@ -388,7 +388,7 @@ export function ZtcEventStreamTimelineCard({
         <div className="border-t border-border/70 bg-muted/20 px-3.5 py-2 text-3xs text-muted-foreground">
           {t(
             'pelago.events.timelineHint',
-            'Click any event to inspect JSON return data and replay in 1 click.'
+            'Click an event to see its details or run it again.'
           )}
         </div>
       ) : null}

@@ -40,7 +40,7 @@ export function PelagoModelFinopsCardHeader({
         <div className="space-y-0.5">
           <div className="flex flex-wrap items-center gap-1.5">
             <Coins className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <CardTitle>{t('ztc.finops.title', 'Multi-Model Cost & Routing FinOps')}</CardTitle>
+            <CardTitle>{t('ztc.finops.title', 'Model use and cost')}</CardTitle>
             {data && data.failoverCalls > 0 ? (
               <Badge variant="outline">
                 <span className="tabular-nums text-3xs">
@@ -63,7 +63,7 @@ export function PelagoModelFinopsCardHeader({
           <CardDescription>
             {t(
               'ztc.finops.desc',
-              'Calls, tokens, subscription quota weight, and real multi-tier routing savings vs your configured higher-tier baseline.'
+              'See how often models were called, what it cost and how much was saved by giving simple work to cheaper models.'
             )}
           </CardDescription>
         </div>
@@ -160,7 +160,7 @@ export function PelagoModelFinopsCardHeader({
             size="icon-xs"
             variant="ghost"
             disabled={isLoading || offline}
-            aria-label={t('ztc.finops.refreshAria', 'Refresh FinOps summary')}
+            aria-label={t('ztc.finops.refreshAria', 'Refresh model use')}
             onClick={onRefresh}
           >
             <RefreshCw

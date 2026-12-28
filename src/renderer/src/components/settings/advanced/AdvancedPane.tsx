@@ -217,10 +217,10 @@ export function AdvancedPane({ settings, updateSettings }: AdvancedPaneProps): R
       />
 
       <SettingsGroup
-        title={t('pelago.support.settingsGroupTitle', 'Troubleshooting & Diagnostics')}
+        title={t('pelago.support.settingsGroupTitle', 'Troubleshooting & diagnostics')}
         description={t(
           'pelago.support.settingsGroupDesc',
-          'Zero-privilege 30-minute in-memory troubleshooting assistant with offline 0-token diagnostics and DLP-scrubbed bundle export.'
+          'Describe a problem and the assistant helps you find the cause. It also works offline and without a model.'
         )}
       >
         <SearchableSetting {...getAdvancedSearchEntry().troubleshootingSupport} id="advanced-troubleshooting-support">

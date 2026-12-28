@@ -82,7 +82,7 @@ export function PelagoDepartmentEfficiencyCard({
 }): React.JSX.Element {
   const t = useTranslate()
   const terms = usePelagoOrgTerminology(undefined, hostId)
-  const unassignedLabel = t('ztc.org.efficiency.unassignedRow', 'Direct / Unassigned')
+  const unassignedLabel = t('ztc.org.efficiency.unassignedRow', 'Employees without a department')
 
   const summary = useMemo(
     () => computeDepartmentEfficiency(departments, bots, delegations, unassignedLabel),
@@ -90,16 +90,15 @@ export function PelagoDepartmentEfficiencyCard({
   )
 
   const kpis = [
-    { label: t('ztc.org.efficiency.kpiTotal', 'Total'), value: String(summary.total) },
-    { label: t('ztc.org.efficiency.kpiAccepted', 'Accepted'), value: String(summary.accepted) },
+    { label: t('ztc.org.efficiency.kpiTotal', 'All tasks'), value: String(summary.total) },
+    {
+      label: t('ztc.org.efficiency.kpiAccepted', 'Finished and accepted'),
+      value: String(summary.accepted)
+    },
     { label: t('ztc.org.efficiency.kpiActive', 'Active'), value: String(summary.active) },
     {
-      label: t('ztc.org.efficiency.kpiIssues', 'Stalled / Failed'),
+      label: t('ztc.org.efficiency.kpiIssues', 'No progress or failed'),
       value: String(summary.stalled + summary.failed)
-    },
-    {
-      label: t('ztc.org.efficiency.kpiAutoCapture', 'Auto-Harvest'),
-      value: summary.autoCapturedPct === null ? '—' : `${summary.autoCapturedPct}%`
     }
   ]
 
@@ -111,7 +110,7 @@ export function PelagoDepartmentEfficiencyCard({
             <div className="flex flex-wrap items-center gap-2">
               <BarChart3 className="size-4 shrink-0 text-primary" aria-hidden />
               <CardTitle>
-                {t('ztc.org.efficiency.title', '{{unit}} Delivery & Efficiency', {
+                {t('ztc.org.efficiency.title', 'Tasks by {{unit}}', {
                   unit: terms.departmentLabel
                 })}
               </CardTitle>
@@ -126,7 +125,7 @@ export function PelagoDepartmentEfficiencyCard({
             <CardDescription>
               {t(
                 'ztc.org.efficiency.desc',
-                'Live zero-token delegation rollup across {{unit}} units, including silent-stop auto-harvest rate.',
+                'How many tasks each {{unit}} was given, how many are finished and how many are still open.',
                 { unit: terms.departmentLabel }
               )}
             </CardDescription>
@@ -142,7 +141,7 @@ export function PelagoDepartmentEfficiencyCard({
 
       <CardContent>
         <div className="@container flex flex-col gap-3">
-          <div className="grid grid-cols-2 gap-2 @md:grid-cols-3 @2xl:grid-cols-5">
+          <div className="grid grid-cols-2 gap-2 @2xl:grid-cols-4">
             {kpis.map((kpi) => (
               <div
                 key={kpi.label}
@@ -160,7 +159,7 @@ export function PelagoDepartmentEfficiencyCard({
             <div className="rounded-md border border-dashed border-border px-3 py-4 text-center text-2xs text-muted-foreground">
               {t(
                 'ztc.org.efficiency.empty',
-                'No delegation records yet. Dispatch supervised objectives to see per-{{unit}} delivery bars.',
+                'No delegated tasks yet. Once you hand out work, results for each {{unit}} appear here.',
                 { unit: terms.departmentLabel }
               )}
             </div>
@@ -168,10 +167,6 @@ export function PelagoDepartmentEfficiencyCard({
             <>
               <div className="flex flex-col gap-2">
                 {summary.rows.map((row) => {
-                  const rowAutoPct =
-                    row.settledForAutoCount > 0
-                      ? Math.round((row.autoCapturedCount / row.settledForAutoCount) * 100)
-                      : null
                   const barAria = t(
                     'ztc.org.efficiency.barAria',
                     '{{name}}: {{accepted}} accepted, {{active}} active, {{stalled}} stalled, {{failed}} failed',
@@ -200,7 +195,9 @@ export function PelagoDepartmentEfficiencyCard({
                           {row.name}
                         </span>
                         <span className="shrink-0 text-3xs text-muted-foreground tabular-nums">
-                          ({row.memberCount})
+                          {t('ztc.org.efficiency.memberCount', '{{count}} people', {
+                            count: row.memberCount
+                          })}
                         </span>
                       </div>
 
@@ -212,11 +209,14 @@ export function PelagoDepartmentEfficiencyCard({
 
                       <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-0.5 text-3xs text-muted-foreground tabular-nums">
                         <span className="font-medium text-foreground">
-                          {row.accepted}/{row.total}
+                          {t('ztc.org.efficiency.acceptedOfTotal', '{{accepted}}/{{total}} done', {
+                            accepted: row.accepted,
+                            total: row.total
+                          })}
                         </span>
                         {row.stalled > 0 ? (
                           <span className="text-status-warning-text">
-                            {t('ztc.org.efficiency.stalledShort', '{{count}} stalled', {
+                            {t('ztc.org.efficiency.stalledShort', '{{count}} without progress', {
                               count: row.stalled
                             })}
                           </span>
@@ -228,16 +228,9 @@ export function PelagoDepartmentEfficiencyCard({
                             })}
                           </span>
                         ) : null}
-                        {rowAutoPct !== null ? (
-                          <span>
-                            {t('ztc.org.efficiency.autoShort', '{{pct}}% auto', {
-                              pct: rowAutoPct
-                            })}
-                          </span>
-                        ) : null}
                         {row.avgCycleMinutes !== null ? (
                           <span>
-                            {t('ztc.org.efficiency.avgCycleShort', '{{min}}m', {
+                            {t('ztc.org.efficiency.avgCycleShort', '{{min}} min on average', {
                               min: row.avgCycleMinutes
                             })}
                           </span>
@@ -251,7 +244,7 @@ export function PelagoDepartmentEfficiencyCard({
               <div className="flex flex-wrap items-center gap-3 border-t border-border/60 pt-2 text-3xs text-muted-foreground">
                 <span className="flex items-center gap-1">
                   <span aria-hidden className="size-2 rounded-full bg-status-success" />
-                  <span>{t('ztc.org.efficiency.kpiAccepted', 'Accepted')}</span>
+                  <span>{t('ztc.org.efficiency.kpiAccepted', 'Finished and accepted')}</span>
                 </span>
                 <span className="flex items-center gap-1">
                   <span aria-hidden className="size-2 rounded-full bg-ztc-chart-1" />
@@ -259,11 +252,11 @@ export function PelagoDepartmentEfficiencyCard({
                 </span>
                 <span className="flex items-center gap-1">
                   <span aria-hidden className="size-2 rounded-full bg-status-warning-text" />
-                  <span>{t('ztc.org.efficiency.legendStalled', 'Stalled')}</span>
+                  <span>{t('ztc.org.efficiency.legendStalled', 'No progress')}</span>
                 </span>
                 <span className="flex items-center gap-1">
                   <span aria-hidden className="size-2 rounded-full bg-destructive" />
-                  <span>{t('ztc.org.efficiency.legendFailed', 'Failed / Escalated')}</span>
+                  <span>{t('ztc.org.efficiency.legendFailed', 'Failed or needs a manager')}</span>
                 </span>
               </div>
             </>

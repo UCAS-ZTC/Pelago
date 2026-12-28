@@ -107,7 +107,7 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
   if (RUNAWAY_TOOL_ARGS_RE.test(trimmed)) {
     return t(
       'pelago.uxGuards.errorRunawayToolArgs',
-      'Tool arguments degenerated into a repetitive loop and were stopped automatically — please retry.'
+      'The AI kept repeating itself, so Pelago stopped this reply. Try again or choose another model.'
     )
   }
   if (PELAGO_TURN_FAILED_RE.test(trimmed)) {

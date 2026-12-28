@@ -122,7 +122,7 @@ export function MobileSettingsPane(): React.JSX.Element {
                 <p className="text-xs text-muted-foreground">
                   {t(
                     'pelago.mobile.settingsImBridgeDesc',
-                    'Chat with AI employees, run 0-token commands, and approve actions directly from Feishu or Telegram with zero public IP and no extra mobile app.'
+                    'Use Feishu or Telegram to chat with AI employees, check their status and approve requests. You need no public IP and no extra phone app.'
                   )}
                 </p>
               </div>

@@ -67,7 +67,7 @@ describe('PelagoPipelineRunInputDialog', () => {
     expect(topicInput).toBeTruthy()
     expect(screen.getByRole('button', { name: /browse/i })).toBeTruthy()
 
-    const fileInput = screen.getByPlaceholderText(/document file path/i)
+    const fileInput = screen.getByPlaceholderText(/choose a file/i)
     fireEvent.change(fileInput, { target: { value: 'C:\\reports\\q4.pdf' } })
     fireEvent.click(screen.getByRole('button', { name: /^run$/i }))
 
@@ -152,13 +152,13 @@ describe('PelagoPipelineRunInputDialog', () => {
       />
     )
 
-    expect(screen.getByRole('radiogroup', { name: /source input mode/i })).toBeTruthy()
-    const fileInput = screen.getByPlaceholderText(/document file path/i)
+    expect(screen.getByRole('radiogroup', { name: /where the material comes from/i })).toBeTruthy()
+    const fileInput = screen.getByPlaceholderText(/choose a file/i)
     fireEvent.change(fileInput, { target: { value: 'C:\\docs\\ignored.pdf' } })
 
     // Switch to Paste Text mode and fill sourceText — filePath must NOT leak into submitted payload!
     fireEvent.click(screen.getByRole('radio', { name: /paste text/i }))
-    const textInput = screen.getByPlaceholderText(/enter value for sourcetext/i)
+    const textInput = screen.getByPlaceholderText(/enter source text/i)
     fireEvent.change(textInput, { target: { value: 'Revenue grew 18.5%' } })
     fireEvent.click(screen.getByRole('button', { name: /^run$/i }))
 
@@ -212,7 +212,7 @@ describe('PelagoPipelineRunInputDialog', () => {
 
     // Switch to Paste Text mode -> must emit filePath: '' so backend defaultState.filePath is NOT resurrected!
     fireEvent.click(screen.getByRole('radio', { name: /paste text/i }))
-    fireEvent.change(screen.getByPlaceholderText(/enter value for sourcetext/i), {
+    fireEvent.change(screen.getByPlaceholderText(/enter source text/i), {
       target: { value: 'Fresh pasted excerpt' }
     })
     fireEvent.click(screen.getByRole('button', { name: /^run$/i }))

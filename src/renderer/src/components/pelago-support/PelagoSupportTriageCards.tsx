@@ -79,7 +79,7 @@ export function PelagoSupportTriageCards({
             ) : null}
             <span className="inline-flex items-center gap-1 text-status-success">
               <CheckCircle2 className="size-3 shrink-0" aria-hidden />
-              <span>{t('pelago.support.triage.zeroTokenBadge', '0-Token Local Rule')}</span>
+              <span>{t('pelago.support.triage.zeroTokenBadge', 'Checked on this computer')}</span>
             </span>
           </div>
         </div>

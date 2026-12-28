@@ -172,7 +172,7 @@ export function PelagoPipelineCard({
                 <Badge variant="warning">
                   <span className="inline-flex items-center gap-1">
                     <Terminal className="size-2.5" aria-hidden />
-                    {t('pelago.pipelines.shellGateBadge', 'Shell Gate')}
+                    {t('pelago.pipelines.shellGateBadge', 'Runs check commands')}
                   </span>
                 </Badge>
               ) : null}
@@ -307,8 +307,8 @@ export function PelagoPipelineCard({
             variant="ghost"
             disabled={runningBusy}
             onClick={onExport}
-            title={t('pelago.pipelines.exportBlueprint', 'Export .pelago-pipeline.json')}
-            aria-label={t('pelago.pipelines.exportBlueprint', 'Export .pelago-pipeline.json')}
+            title={t('pelago.pipelines.exportBlueprint', 'Export as file')}
+            aria-label={t('pelago.pipelines.exportBlueprint', 'Export as file')}
           >
             <Download className="size-3" aria-hidden />
           </Button>

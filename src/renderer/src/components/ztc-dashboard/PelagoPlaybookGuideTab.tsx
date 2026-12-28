@@ -77,7 +77,7 @@ export function PelagoPlaybookGuideTab({
           toast.error(
             err instanceof Error
               ? err.message
-              : t('ztc.commandCenter.guide.scenarios.applyFailed', 'Failed to apply playbook.')
+              : t('ztc.commandCenter.guide.scenarios.applyFailed', 'Could not set this up.')
           )
         }
       },
@@ -98,13 +98,13 @@ export function PelagoPlaybookGuideTab({
       icon: <BarChart3 className="size-4 shrink-0 text-primary" aria-hidden />,
       title: t(
         'ztc.commandCenter.guide.scenarios.demoCardTitle',
-        '1. Interactive Briefing Metric Card'
+        '1. See what a Home card looks like'
       ),
       desc: t(
         'ztc.commandCenter.guide.scenarios.demoCardDesc',
-        'Create an interactive Briefing card with KPI sparklines, clickable multi-series charts, and a sortable table.'
+        'Puts a sample card on Home with figures, a line chart and a table you can click for details. The data is made up, not your real results.'
       ),
-      action: t('ztc.commandCenter.guide.scenarios.demoCardAction', 'Generate Demo Card'),
+      action: t('ztc.commandCenter.guide.scenarios.demoCardAction', 'Create sample card'),
       isSample: true
     },
     {
@@ -112,26 +112,29 @@ export function PelagoPlaybookGuideTab({
       icon: <AlertTriangle className="size-4 shrink-0 text-ztc-chart-3" aria-hidden />,
       title: t(
         'ztc.commandCenter.guide.scenarios.failureTriageTitle',
-        '2. Auto-Triage Routine/Worker Failures'
+        '2. Ask an employee to look when something fails'
       ),
       desc: t(
         'ztc.commandCenter.guide.scenarios.failureTriageDesc',
-        'Automatically wake your chosen bot with the failure summary whenever a routine or worker fails.'
+        'When a scheduled task, a background task or an employee reply fails, the employee in charge of systems or engineering gets the error summary. You can choose someone else in Events.'
       ),
-      action: t('ztc.commandCenter.guide.scenarios.failureTriageAction', 'Enable Failure Triage')
+      action: t('ztc.commandCenter.guide.scenarios.failureTriageAction', 'Turn on')
     },
     {
       id: 'eval-router',
       icon: <Zap className="size-4 shrink-0 text-ztc-chart-1" aria-hidden />,
       title: t(
         'ztc.commandCenter.guide.scenarios.evalRouterTitle',
-        '3. Return-Value Routing (0-Token Chart + Escalation)'
+        '3. Ask an employee to look when a task scores low'
       ),
       desc: t(
         'ztc.commandCenter.guide.scenarios.evalRouterDesc',
-        'Append scores to a live chart at zero LLM cost and wake a bot only when result.score < 90.'
+        'After each scheduled task, its score is added to a line chart on Home at no model cost. Below 90, an employee is asked to find out why. The task result must contain a score.'
       ),
-      action: t('ztc.commandCenter.guide.scenarios.evalRouterAction', 'Apply Router + Card'),
+      action: t(
+        'ztc.commandCenter.guide.scenarios.evalRouterAction',
+        'Turn on and create a sample chart'
+      ),
       isSample: true
     },
     {
@@ -139,49 +142,55 @@ export function PelagoPlaybookGuideTab({
       icon: <Brain className="size-4 shrink-0 text-ztc-chart-2" aria-hidden />,
       title: t(
         'ztc.commandCenter.guide.scenarios.sharedBrainTitle',
-        '4. Initialize Shared Team Brain'
+        '4. Give all employees one shared rule'
       ),
       desc: t(
         'ztc.commandCenter.guide.scenarios.sharedBrainDesc',
-        'Write global reply language and team conventions once; every existing and new bot inherits them live.'
+        'Adds one rule to the Shared Brain: answer briefly in your language and show key conclusions as bullets or tables. Every employee sees it from the next reply on, and you can edit it at any time.'
       ),
-      action: t('ztc.commandCenter.guide.scenarios.sharedBrainAction', 'Seed Shared Memory')
+      action: t('ztc.commandCenter.guide.scenarios.sharedBrainAction', 'Add this rule')
     },
     {
       id: 'git-pr',
       icon: <GitPullRequest className="size-4 shrink-0 text-primary" aria-hidden />,
-      title: t('ztc.commandCenter.guide.scenarios.gitPrTitle', '5. Local Git & PR Check Alerts'),
+      title: t(
+        'ztc.commandCenter.guide.scenarios.gitPrTitle',
+        '5. Ask an employee to look when code checks fail'
+      ),
       desc: t(
         'ztc.commandCenter.guide.scenarios.gitPrDesc',
-        'No cloud webhook needed: notify your review bot automatically when local PR checks finish failing.'
+        'For teams that write code. When Pelago sees that the automatic checks of a pull request failed, it asks an employee to find out why.'
       ),
-      action: t('ztc.commandCenter.guide.scenarios.gitPrAction', 'Enable PR Check Alert')
+      action: t('ztc.commandCenter.guide.scenarios.gitPrAction', 'Turn on')
     },
     {
       id: 'local-webhook',
       icon: <Webhook className="size-4 shrink-0 text-ztc-chart-4" aria-hidden />,
       title: t(
         'ztc.commandCenter.guide.scenarios.localWebhookTitle',
-        '6. Cloud-Free Local Webhook'
+        '6. Receive notices from other programs on your computer'
       ),
       desc: t(
         'ztc.commandCenter.guide.scenarios.localWebhookDesc',
-        'Enable the loopback 127.0.0.1 HTTP receiver so local Python scripts and CI jobs stream metrics via curl.'
+        'Turns on receiving and copies an example command. Run it in your script to send results to Pelago. To show them on a card, add a rule in Events.'
       ),
-      action: t('ztc.commandCenter.guide.scenarios.localWebhookAction', 'Enable & Copy curl')
+      action: t(
+        'ztc.commandCenter.guide.scenarios.localWebhookAction',
+        'Turn on and copy an example'
+      )
     },
     {
       id: 'hierarchy-escalation',
       icon: <GitBranch className="size-4 shrink-0 text-ztc-chart-3" aria-hidden />,
       title: t(
         'ztc.commandCenter.guide.scenarios.hierarchyTitle',
-        '7. Hierarchy Failure & Stall Escalation Card (0-Token)'
+        '7. Note delegated tasks in trouble on a card'
       ),
       desc: t(
         'ztc.commandCenter.guide.scenarios.hierarchyDesc',
-        'Record failed, stalled, or escalated subordinate delegations on a 0-token shared Briefing escalation card (direct managers are already notified automatically).'
+        'When a delegated task fails, stops making progress or needs a manager, it is noted on a Home card at no model cost. The direct manager is told separately and automatically.'
       ),
-      action: t('ztc.commandCenter.guide.scenarios.hierarchyAction', 'Enable Escalation Card')
+      action: t('ztc.commandCenter.guide.scenarios.hierarchyAction', 'Turn on the alert card')
     }
   ]
 
@@ -194,14 +203,14 @@ export function PelagoPlaybookGuideTab({
               <div className="flex items-center gap-2">
                 <Sparkles className="size-4 text-primary" aria-hidden />
                 <CardTitle>
-                  {t('ztc.commandCenter.guide.heroTitle', 'Welcome to Pelago Playbooks')}
+                  {t('ztc.commandCenter.guide.heroTitle', 'Start with a ready-made setup')}
                 </CardTitle>
                 <Badge variant="secondary">{t('ztc.brand.name', 'Pelago')}</Badge>
               </div>
               <CardDescription>
                 {t(
                   'ztc.commandCenter.guide.heroDesc',
-                  'Combine hierarchical AI teams, Shared Brain, live metric cards, and zero-token event-driven automation in minutes. Every playbook below can be applied in one click.'
+                  'Each card below is a common way to use Pelago. Click its button and Pelago sets it up. You can change or delete it at any time.'
                 )}
               </CardDescription>
             </div>
@@ -253,7 +262,7 @@ export function PelagoPlaybookGuideTab({
                     {isApplied ? (
                       <Badge variant="secondary">
                         <Check className="size-3" aria-hidden />
-                        <span>{t('ztc.commandCenter.guide.applied', 'Applied')}</span>
+                        <span>{t('ztc.commandCenter.guide.applied', 'Done')}</span>
                       </Badge>
                     ) : null}
                   </div>

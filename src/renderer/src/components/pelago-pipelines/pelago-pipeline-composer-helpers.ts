@@ -40,7 +40,7 @@ export const TOP_LEVEL_NODE_BUTTONS: readonly {
     kind: 'gate_step',
     icon: ShieldCheck,
     labelKey: 'pelago.pipelines.addGate',
-    fallback: '0-Token Gate'
+    fallback: 'Check'
   },
   {
     kind: 'branch',

@@ -27,6 +27,13 @@ vi.mock('@/lib/bot-catalog', () => ({
   openBotHomeTab: vi.fn(async () => true)
 }))
 
+vi.mock('@/components/bots/bot-send-failure', () => ({
+  botSendFailureText: vi.fn(),
+  connectModelFirstText: vi.fn(),
+  stopSendWithoutModel: vi.fn(async () => false),
+  toastBotSendFailure: vi.fn()
+}))
+
 vi.mock('@/pelago-shell/pelago-ide-direct-prompt-delivery', () => ({
   deliverPromptToActiveWorktreeAgent: (
     rawText: string,

@@ -156,7 +156,7 @@ export function PelagoOrgOpsDock({
               <span className="flex min-w-0 items-center gap-2 text-xs font-semibold text-foreground">
                 <ListChecks className="size-3.5 shrink-0 text-ztc-chart-2" aria-hidden />
                 <span className="truncate">
-                  {t('ztc.org.strip.delegationsSummary', 'Active & Recent Delegations')}
+                  {t('ztc.org.strip.delegationsSummary', 'Current and recent delegated tasks')}
                 </span>
               </span>
               {showDelegations ? (
@@ -209,7 +209,7 @@ export function PelagoOrgOpsDock({
             <span className="flex min-w-0 items-center gap-2 text-xs font-semibold text-foreground">
               <Coins className="size-3.5 shrink-0 text-ztc-chart-3" aria-hidden />
               <span className="truncate">
-                {t('ztc.finops.title', 'Multi-Model Cost & Routing FinOps')}
+                {t('ztc.finops.title', 'Model use and cost')}
               </span>
             </span>
             {finopsOpen ? (
@@ -257,7 +257,7 @@ export function PelagoOrgOpsDock({
             ) : (
               <span className="flex items-center justify-between gap-2">
                 <span className="text-2xs text-muted-foreground">
-                  {t('ztc.finops.stripHint', 'Tier mix · savings · budgets')}
+                  {t('ztc.finops.stripHint', 'Use · savings · budget')}
                 </span>
                 <Badge variant="secondary">{t('ztc.home.bento.window7d', '7d')}</Badge>
               </span>
