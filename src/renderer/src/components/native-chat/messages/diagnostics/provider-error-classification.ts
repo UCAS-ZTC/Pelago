@@ -71,7 +71,7 @@ const CLASSIFICATION_RULES: readonly ClassificationRule[] = [
     category: 'html-response',
     key: 'pelago.uxGuards.errorHtmlResponse',
     fallback:
-      'Upstream returned an HTML page instead of API JSON — check Base URL in Model Routing Center.',
+      'This address answered with a web page, not with AI output. Check the address (Base URL) in Model Routing Center.',
     suggestRetry: true,
     suggestModelRouting: true,
     matches: (text) => looksLikeHtmlError(text)
@@ -80,7 +80,7 @@ const CLASSIFICATION_RULES: readonly ClassificationRule[] = [
   {
     category: 'quota',
     key: 'pelago.uxGuards.errorQuota',
-    fallback: 'Provider quota or balance exhausted — check Model Routing Center.',
+    fallback: 'Your account at the AI service has no credit left. Top it up there, or choose another model.',
     suggestRetry: false,
     suggestModelRouting: true,
     matches: (_t, l) =>
@@ -98,7 +98,7 @@ const CLASSIFICATION_RULES: readonly ClassificationRule[] = [
   {
     category: 'rate-limit',
     key: 'pelago.uxGuards.errorRateLimit',
-    fallback: 'Rate limit reached — retry in a moment or switch route in Model Routing Center.',
+    fallback: 'Too many requests in a short time. Try again in a moment, or choose another model.',
     suggestRetry: true,
     suggestModelRouting: true,
     matches: (_t, l) =>
@@ -112,7 +112,7 @@ const CLASSIFICATION_RULES: readonly ClassificationRule[] = [
   {
     category: 'overloaded',
     key: 'pelago.uxGuards.errorOverloaded',
-    fallback: 'The model provider is temporarily overloaded — retry shortly.',
+    fallback: 'The AI service is very busy right now. Try again shortly.',
     suggestRetry: true,
     suggestModelRouting: true,
     matches: (_t, l) =>
@@ -124,7 +124,7 @@ const CLASSIFICATION_RULES: readonly ClassificationRule[] = [
   {
     category: 'auth',
     key: 'pelago.uxGuards.errorAuth',
-    fallback: 'Authentication failed — check your API key in Model Routing Center.',
+    fallback: 'The AI service did not accept your API key. Check it in Model Routing Center.',
     suggestRetry: false,
     suggestModelRouting: true,
     matches: (_t, l) =>
@@ -141,7 +141,7 @@ const CLASSIFICATION_RULES: readonly ClassificationRule[] = [
   {
     category: 'model-not-found',
     key: 'pelago.uxGuards.errorModelNotFound',
-    fallback: 'Model not found — verify the model ID in Model Routing Center.',
+    fallback: 'The AI service does not know this model. Check the model name in Model Routing Center.',
     suggestRetry: false,
     suggestModelRouting: true,
     matches: (text, l) =>
@@ -159,7 +159,7 @@ const CLASSIFICATION_RULES: readonly ClassificationRule[] = [
   {
     category: 'context-limit',
     key: 'pelago.uxGuards.errorContextLimit',
-    fallback: "Conversation exceeded the model's context limit.",
+    fallback: 'This chat is too long for the model. Start a new chat, or choose a model that can read more.',
     suggestRetry: false,
     suggestModelRouting: true,
     matches: (_t, l) =>
@@ -171,7 +171,7 @@ const CLASSIFICATION_RULES: readonly ClassificationRule[] = [
   {
     category: 'timeout',
     key: 'pelago.uxGuards.errorTimeout',
-    fallback: 'The request timed out before the model provider answered.',
+    fallback: 'The AI service took too long to answer. Try again.',
     suggestRetry: true,
     suggestModelRouting: false,
     matches: (text, l) =>
@@ -187,7 +187,7 @@ const CLASSIFICATION_RULES: readonly ClassificationRule[] = [
     category: 'network',
     key: 'pelago.uxGuards.errorNetwork',
     fallback:
-      'Could not reach the model provider — check network or Base URL in Model Routing Center.',
+      'Could not reach the AI service. Check your network and the address (Base URL) in Model Routing Center.',
     suggestRetry: true,
     suggestModelRouting: true,
     matches: (_t, l) =>
@@ -201,7 +201,7 @@ const CLASSIFICATION_RULES: readonly ClassificationRule[] = [
   {
     category: 'upstream-5xx',
     key: 'pelago.uxGuards.errorUpstream5xx',
-    fallback: 'The upstream model provider is temporarily unavailable.',
+    fallback: 'The AI service is not working right now. Try again later, or choose another model.',
     suggestRetry: true,
     suggestModelRouting: true,
     matches: (_t, l) =>

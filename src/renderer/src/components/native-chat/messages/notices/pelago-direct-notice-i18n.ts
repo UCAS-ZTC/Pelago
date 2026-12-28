@@ -57,20 +57,20 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
   if (UPSTREAM_STREAM_RESET_RE.test(trimmed)) {
     return t(
       'pelago.direct.upstreamStreamReset',
-      'Upstream connection closed unexpectedly mid-stream (socket reset). Please try again.'
+      'The connection to the AI service broke while it was answering. Try again.'
     )
   }
   if (UPSTREAM_HTML_RESPONSE_RE.test(trimmed)) {
     return t(
       'pelago.direct.upstreamHtmlResponse',
-      'Upstream returned an HTML page instead of API JSON (possible gateway 502/auth page or wrong Base URL).'
+      'The AI service sent a web page instead of an answer. It may be down, or the address (Base URL) may be wrong.'
     )
   }
   const malformedWarn = MALFORMED_SSE_WARNING_RE.exec(trimmed)
   if (malformedWarn?.[1]) {
     return t(
       'pelago.direct.malformedSseWarning',
-      'Response may be incomplete: upstream stream contained {{count}} malformed data frame(s).',
+      'This answer may be incomplete: {{count}} parts from the AI service could not be read.',
       { count: Number(malformedWarn[1]) }
     )
   }
@@ -78,7 +78,7 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
   if (malformedErr?.[1]) {
     return t(
       'pelago.direct.malformedSseError',
-      'Upstream returned {{count}} malformed SSE data frame(s) that could not be parsed. Please retry.',
+      'The answer from the AI service could not be read ({{count}} damaged parts). Try again.',
       { count: Number(malformedErr[1]) }
     )
   }
@@ -88,20 +88,20 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
     if (/Response may be incomplete/i.test(trimmed)) {
       return t(
         'pelago.direct.malformedSseWarning',
-        'Response may be incomplete: upstream stream contained {{count}} malformed data frame(s).',
+        'This answer may be incomplete: {{count}} parts from the AI service could not be read.',
         { count }
       )
     }
     return t(
       'pelago.direct.malformedSseError',
-      'Upstream returned {{count}} malformed SSE data frame(s) that could not be parsed. Please retry.',
+      'The answer from the AI service could not be read ({{count}} damaged parts). Try again.',
       { count }
     )
   }
   if (REASONING_ONLY_EMPTY_RE.test(trimmed)) {
     return t(
       'pelago.direct.reasoningOnlyEmptyResponse',
-      'The model produced only reasoning tokens without a final reply. Please retry.'
+      'The model thought about it but gave no answer. Try again.'
     )
   }
   if (RUNAWAY_TOOL_ARGS_RE.test(trimmed)) {
@@ -111,10 +111,10 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
     )
   }
   if (PELAGO_TURN_FAILED_RE.test(trimmed)) {
-    return t('pelago.direct.turnFailed', 'Turn failed before completion. Please retry.')
+    return t('pelago.direct.turnFailed', 'This reply failed before it was finished. Try again.')
   }
   if (PELAGO_TURN_INTERRUPTED_RE.test(trimmed)) {
-    return t('pelago.direct.turnInterrupted', 'Turn was interrupted before completion.')
+    return t('pelago.direct.turnInterrupted', 'This reply was stopped before it was finished.')
   }
   const compactMatch = COMPACT_TOOLS_NOTICE_RE.exec(trimmed)
   if (compactMatch?.[1] && compactMatch[2] && compactMatch[3]) {
@@ -155,7 +155,7 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
   if (OUTPUT_LIMIT_NOTICE_RE.test(trimmed)) {
     return t(
       'pelago.direct.outputLimitNotice',
-      'Response reached the model output token limit and may be incomplete. Send "continue" if you want me to finish.'
+      'This reply reached the length limit and may be incomplete. Send "continue" to get the rest.'
     )
   }
   const localizedCompaction = localizePelagoDirectCompactionNotice(trimmed, t)
@@ -195,7 +195,7 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
   if (fallback?.[1] && fallback[2]) {
     return t(
       'pelago.direct.modelFallback',
-      'The chosen model {{chosen}} is not available right now, so this chat uses {{used}} instead. Check its gateway in Model Routing Center.',
+      'The chosen model {{chosen}} is not available right now, so this chat uses {{used}} instead. Check it in Model Routing Center.',
       { chosen: fallback[1], used: fallback[2] }
     )
   }

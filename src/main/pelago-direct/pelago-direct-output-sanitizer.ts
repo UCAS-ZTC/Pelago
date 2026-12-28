@@ -1,6 +1,7 @@
 // Double-layer secret scrubbing & byte-bounded payloads for Pelago Direct tool outputs & diffs.
 import type { AgentJournalBoundedPayload } from '../../shared/agent-session/journal/agent-session-journal-types'
 import { redactSecretLike } from '../../shared/crash-reporting/crash-report-redaction'
+import { stripAnsiEscapeSequences } from '../../shared/terminal/protocol/escape/ansi-escape-sequences'
 import {
   clampUtf8TextPrefix,
   clampUtf8TextTail,
@@ -40,7 +41,8 @@ function redactHighRiskSecretShapes(text: string): string {
  * Intentionally avoids `redactString`, which blanks normal `UPPER_CASE=...` lines in `.env.example`/code.
  */
 export function scrubDirectToolText(raw: string, vaultSecrets: readonly string[] = []): string {
-  const noCtrl = stripUnsafeControlChars(raw)
+  // Whole color codes go first: a leftover `[32m` is noise to the reader and can hide a secret it splits.
+  const noCtrl = stripUnsafeControlChars(stripAnsiEscapeSequences(raw))
   // Scrub longest secrets first so a shorter substring secret cannot fragment a longer token.
   const ordered =
     vaultSecrets.length > 1

@@ -87,7 +87,7 @@ describe('R3-08 BotGroupTurn failed pelago-direct turn localization & header sta
 
     const text = container.textContent ?? ''
     expect(text).toContain('2s 后失败')
-    expect(text).toContain('模型仅输出了思考过程而未生成正文回复')
+    expect(text).toContain('模型只思考了，没有给出回答')
     expect(text).not.toContain('尚未启动')
     expect(text).not.toContain('Agent pelago-direct failure')
     expect(container.querySelector('p[role="alert"]')).toBeNull()
@@ -120,7 +120,7 @@ describe('R3-08 BotGroupTurn failed pelago-direct turn localization & header sta
     expect(text).not.toContain('尚未启动')
     expect(text).not.toContain('Agent pelago-direct failure')
     const alert = container.querySelector('p[role="alert"]')
-    expect(alert?.textContent).toBe('本轮执行在完成前失败，请重试。')
+    expect(alert?.textContent).toBe('这次回复没有完成就失败了，请重试。')
   })
 
   it('keeps "尚未启动" header when turn was rejected before starting (lifecycle is null)', () => {

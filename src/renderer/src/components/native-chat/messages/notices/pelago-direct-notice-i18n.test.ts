@@ -236,7 +236,7 @@ describe('model stand-in notice', () => {
         makeTranslator(zhOverlay) as never
       )
     ).toBe(
-      '指定的模型 mine/big 当前不可用，本对话改用 other/group/small。请到模型路由中心检查它的网关。'
+      '你选的模型 mine/big 现在用不了，这个聊天先改用 other/group/small。可以在「模型路由中心」检查它的连接。'
     )
   })
 })

@@ -109,7 +109,7 @@ describe('[R2-12 & R2-26] Pelago Direct SSE/HTML/empty-body notice & error local
       />
     )
     expect(screen.queryByText(/upstream_html_response:/)).toBeNull()
-    expect(screen.getByText(/HTML page instead of API JSON/i)).toBeTruthy()
+    expect(screen.getByText(/sent a web page instead of an answer/i)).toBeTruthy()
 
     rerender(
       <NativeChatNoticeRow
@@ -121,7 +121,7 @@ describe('[R2-12 & R2-26] Pelago Direct SSE/HTML/empty-body notice & error local
       />
     )
     expect(screen.queryByText(/malformed_sse:/)).toBeNull()
-    expect(screen.getByText(/4 malformed data frame/i)).toBeTruthy()
+    expect(screen.getByText(/4 parts from the AI service could not be read/i)).toBeTruthy()
 
     rerender(
       <NativeChatNoticeRow
@@ -133,13 +133,13 @@ describe('[R2-12 & R2-26] Pelago Direct SSE/HTML/empty-body notice & error local
       />
     )
     expect(screen.queryByText(/reasoning_only_empty_response:/)).toBeNull()
-    expect(screen.getByText(/only reasoning tokens without a final reply/i)).toBeTruthy()
+    expect(screen.getByText(/thought about it but gave no answer/i)).toBeTruthy()
 
     const writeNotice = agentSessionWriteNoticeText([
       { text: 'upstream_html_response: Upstream returned HTML page' }
     ])
     expect(writeNotice).not.toContain('upstream_html_response:')
-    expect(writeNotice).toMatch(/HTML page instead of API JSON/i)
+    expect(writeNotice).toMatch(/sent a web page instead of an answer/i)
   })
 
   it('wires a real Retry button for folded provider errors on failed turns and derives failed-turn prompts cleanly', () => {
