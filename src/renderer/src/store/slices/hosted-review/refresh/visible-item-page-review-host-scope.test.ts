@@ -13,6 +13,8 @@ function seeded(state: Partial<AppState>) {
     worktreesByRepo: {
       repo1: [makeWorktree({ id: LOCAL_ID, repoId: 'repo1', path: '/repo1/worker' })]
     },
+    // The default landing page hides the right sidebar the item page lives in.
+    activeView: 'terminal',
     visibleWorkspaceHostIds: ['runtime:other-host'],
     ...state
   })

@@ -5,6 +5,16 @@ const { handleMock, subscribeMock } = vi.hoisted(() => ({
   subscribeMock: vi.fn()
 }))
 
+vi.mock('../../renderer-requests/main-renderer-sender-trust', async (importOriginal) => {
+  type Registrar = { handle(channel: string, listener: unknown): void }
+  return {
+    ...(await importOriginal<object>()),
+    // Bare registrar: these cases call handlers directly; main-renderer-sender-trust.test.ts covers who may.
+    createTrustedIpcRegistrar: (ipc: Registrar) => ({
+      handle: (channel: string, _tier: string, listener: unknown) => ipc.handle(channel, listener)
+    })
+  }
+})
 vi.mock('electron', () => ({
   ipcMain: { handle: handleMock },
   BrowserWindow: { getAllWindows: () => [] }

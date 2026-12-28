@@ -6060,7 +6060,11 @@
       "starting": "Starting…",
       "peerReadReplyFrom": "{{reader}} read the reply from {{peer}}",
       "stopValue": "Stop {{value0}}",
-      "peerNeedsNewerOrca": "Adding its bots to a group needs a newer version."
+      "peerNeedsNewerOrca": "Adding its bots to a group needs a newer version.",
+      "clarificationWakeLine": "Clarification round {{round}}: {{pending}} asked {{bot}} to clarify before finalizing",
+      "clarificationWakeFallback": "Clarification round {{round}}: {{bot}} is reviewing open questions",
+      "handoffNoticeClarificationLimit": "Clarification limit reached ({{maxRounds}} rounds): {{speaker}} ended clarification and proceeded to final synthesis ({{targets}}).",
+      "handoffNoticeClarificationScope": "Clarification checkpoint: {{speaker}} mentioned {{targets}}, who are not awaiting clarification, so they were not woken automatically."
     },
     "templates": {
       "title": "Bot templates",

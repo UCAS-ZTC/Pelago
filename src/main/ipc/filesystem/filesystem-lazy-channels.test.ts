@@ -11,6 +11,17 @@ const { handlers, groups } = vi.hoisted(() => {
   return { handlers: new Map<string, Listener>(), groups }
 })
 
+vi.mock('../renderer-requests/main-renderer-sender-trust', async (importOriginal) => {
+  type Registrar = { handle(channel: string, listener: unknown): void; on?(channel: string, listener: unknown): void }
+  return {
+    ...(await importOriginal<object>()),
+    // Bare registrar: these cases call handlers directly; main-renderer-sender-trust.test.ts covers who may.
+    createTrustedIpcRegistrar: (ipc: Registrar) => ({
+      handle: (channel: string, _tier: string, listener: unknown) => ipc.handle(channel, listener),
+      on: (channel: string, _tier: string, listener: unknown) => ipc.on?.(channel, listener)
+    })
+  }
+})
 vi.mock('electron', () => ({
   app: { getPath: () => '/tmp/orca-test', on: vi.fn(), isPackaged: false },
   shell: {},

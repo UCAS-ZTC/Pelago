@@ -4,7 +4,14 @@ import type { ModelFabricSelection } from '../../../shared/model-fabric/model-fa
 import { inlineUntrusted } from '../../../shared/quoted-text-fence'
 import { sliceAtCodeUnitLimit } from '../../../shared/text/surrogate-safe-text-slice'
 import { resolveModelClassification } from '../../../shared/ztc-bots/pelago-model-registry-defaults'
-import type { PelagoRoutableTier } from '../../../shared/ztc-bots/pelago-model-registry-schema'
+import {
+  compareRoutableTiers,
+  isFailClosedLocked
+} from '../../../shared/ztc-bots/pelago-model-policy-resolution'
+import {
+  PELAGO_ROUTABLE_TIERS,
+  type PelagoRoutableTier
+} from '../../../shared/ztc-bots/pelago-model-registry-schema'
 import { getHostModelFabricService } from '../../model-fabric/model-fabric-runtime-service'
 import { isLocalModelFabricProvider } from '../../model-fabric/model-fabric-usage-costing'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -138,11 +145,15 @@ export async function runDirectHttpSubrun(args: {
   }
 }
 
-/** Picks the lightest enabled ready local/cloud Model Fabric model (`economy` -> `balanced` -> `frontier`). */
+/**
+ * Picks the lightest enabled ready local/cloud Model Fabric model (`economy` -> `balanced` -> `frontier`)
+ * that company `maxTier` and the caller's `allowedTiers` both permit. Returns null when none is permitted
+ * or the excluded-model overrides cannot be read, so callers keep their zero-token fallback.
+ */
 export async function tryRunHandoffCheckpointViaModelFabric(
   prompt: string,
   signal: AbortSignal,
-  options?: { botId?: string }
+  options?: { botId?: string; allowedTiers?: readonly PelagoRoutableTier[] }
 ): Promise<{ text: string; modelUsed: string } | null> {
   if (signal.aborted) {
     return null
@@ -151,16 +162,22 @@ export async function tryRunHandoffCheckpointViaModelFabric(
     const svc = getHostModelFabricService()
     const [snapshot, overrides, companyPolicy] = await Promise.all([
       svc.store.listProviders(),
-      readModelCatalogOverrides().catch(() => []),
-      readCompanyModelPolicy().catch(() => null)
+      readModelCatalogOverrides(),
+      readCompanyModelPolicy()
     ])
     const budgetLocked =
       options?.botId && companyPolicy?.budget
         ? await isBotBudgetHardLocked(options.botId, companyPolicy.budget)
         : false
-    const allowedTiers: readonly PelagoRoutableTier[] = budgetLocked
-      ? ['economy']
-      : ['economy', 'balanced', 'frontier']
+    const companyMaxTier: PelagoRoutableTier =
+      budgetLocked || isFailClosedLocked(companyPolicy)
+        ? 'economy'
+        : (companyPolicy?.maxTier ?? 'frontier')
+    const allowedTiers = PELAGO_ROUTABLE_TIERS.filter(
+      (tier) =>
+        compareRoutableTiers(tier, companyMaxTier) <= 0 &&
+        (options?.allowedTiers?.includes(tier) ?? true)
+    )
     const readyProviders = snapshot.providers
       .filter(
         (p) =>

@@ -1,4 +1,6 @@
 // Unit tests for packaged PDF.js CMap/standard font asset resolution (P0-10) & scanned/truncated PDF guards (P1-33).
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
   buildPdfJsAssetCandidateRoots,
@@ -49,18 +51,21 @@ function buildMinimalPdf(pages: readonly string[]): Buffer {
 
 describe('google-pdf-text v0.1.20 fixes (P0-10 & P1-33)', () => {
   it('[P0-10] resolves CMap & standard_fonts from packaged app.asar.unpacked when require.resolve fails', async () => {
+    // Real paths of the platform under test: Windows-style ones mean nothing to node:path elsewhere.
+    const install = resolve(process.platform === 'win32' ? 'C:/Program Files/Pelago' : '/opt/Pelago App')
+    const resources = join(install, 'resources')
     const candidates = buildPdfJsAssetCandidateRoots({
       pkgDir: null,
-      moduleUrl: 'file:///C:/Program%20Files/Pelago/resources/app.asar/out/main/index.js',
-      resourcesPath: 'C:\\Program Files\\Pelago\\resources',
-      cwd: 'C:\\Program Files\\Pelago'
+      moduleUrl: pathToFileURL(join(resources, 'app.asar', 'out', 'main', 'index.js')).href,
+      resourcesPath: resources,
+      cwd: install
     })
     expect(candidates.some((c) => /app\.asar\.unpacked[\\/]out[\\/]renderer$/i.test(c))).toBe(true)
 
-    const existingDirs = new Set([
-      'C:\\Program Files\\Pelago\\resources\\app.asar.unpacked\\out\\renderer\\cmaps'.toLowerCase(),
-      'C:\\Program Files\\Pelago\\resources\\app.asar.unpacked\\out\\renderer\\standard_fonts'.toLowerCase()
-    ])
+    const unpacked = join(resources, 'app.asar.unpacked', 'out', 'renderer')
+    const existingDirs = new Set(
+      [join(unpacked, 'cmaps'), join(unpacked, 'standard_fonts')].map((dir) => dir.toLowerCase())
+    )
     const resolved = await resolvePdfJsAssetPathsFromRoots(candidates, async (dir) =>
       existingDirs.has(dir.toLowerCase())
     )

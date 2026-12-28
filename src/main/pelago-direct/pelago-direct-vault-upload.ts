@@ -221,7 +221,8 @@ export async function prepareVaultMultipartBody(input: {
     const resolved = await resolveSandboxedReadPath(input.ctx.launchDirectory, item.path, {
       readonlyAllowedDirs: input.ctx.readonlyAllowedDirs,
       readonlyAllowedFiles: input.ctx.readonlyAllowedFiles,
-      writableAllowedDirs: input.ctx.writableAllowedDirs
+      writableAllowedDirs: input.ctx.writableAllowedDirs,
+      actsForOwner: input.ctx.actsForOwner
     })
     const relToRoot = relative(resolved.realRoot, resolved.targetPath)
     const diskBase = basename(resolved.targetPath)

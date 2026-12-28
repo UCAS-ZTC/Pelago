@@ -28,7 +28,8 @@ function runInteractiveBash(
   bash = 'bash'
 ): string {
   const rcfile = join(tempHome, 'rcfile')
-  writeFileSync(join(tempHome, '.bash_profile'), profile)
+  // Newer systemd seeds PROMPT_COMMAND as an array from /etc/profile, which a plain assignment only partly replaces.
+  writeFileSync(join(tempHome, '.bash_profile'), `unset PROMPT_COMMAND\n${profile}`)
   writeFileSync(rcfile, rcfileContent)
   const result = spawnSync(
     bash,

@@ -1,4 +1,5 @@
 // Sandboxed executors for Pelago Direct file, search & shell tools (zero Electron / raw child_process).
+import { describeTextLength } from './pelago-direct-text-length'
 import type { DirectToolDiff } from './pelago-direct-file-io'
 import { execDirectReadFile } from './pelago-direct-read-doc'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
@@ -129,7 +130,7 @@ async function execWriteFile(
     writableAllowedDirs: ctx.writableAllowedDirs
   })
   return {
-    text: `${res.created ? 'Created' : 'Wrote'} ${res.displayPath} (${res.byteLength} bytes).`,
+    text: `${res.created ? 'Created' : 'Wrote'} ${res.displayPath} (${res.byteLength} bytes, ${describeTextLength(content)}).`,
     isError: false,
     ...(res.diff ? { diff: res.diff } : {})
   }
@@ -154,7 +155,7 @@ async function execEditFile(
         ? ` (re-anchored: ${res.reanchored.map((r) => `${r.from}->${r.to}`).join(', ')})`
         : ''
     return {
-      text: `Edited ${res.displayPath} via hashline (${res.appliedCount} edit${res.appliedCount === 1 ? '' : 's'})${reanchorNote}.`,
+      text: `Edited ${res.displayPath} via hashline (${res.appliedCount} edit${res.appliedCount === 1 ? '' : 's'})${reanchorNote}. Now ${describeTextLength(res.after)}.`,
       isError: false,
       ...(res.diff ? { diff: res.diff } : {})
     }
@@ -170,7 +171,7 @@ async function execEditFile(
     return { text: res.errorText, isError: true }
   }
   return {
-    text: `Edited ${res.displayPath} (${res.replacements} replacement${res.replacements === 1 ? '' : 's'}).`,
+    text: `Edited ${res.displayPath} (${res.replacements} replacement${res.replacements === 1 ? '' : 's'}). Now ${describeTextLength(res.after)}.`,
     isError: false,
     ...(res.diff ? { diff: res.diff } : {})
   }

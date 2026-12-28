@@ -18,7 +18,11 @@ describe('a chat-lineage worker start', () => {
   it('never picks a terminal for an agent whose chat can run here, whatever the settings say', () => {
     const agents = STRUCTURED_AGENT_RUNTIME_METADATA.map(({ definition }) => definition.agent)
     expect(agents.length).toBeGreaterThan(20)
-    for (const agent of agents.filter((name) => name !== 'hermes')) {
+    // Pelago Direct is chat only: it has no terminal to fall back to, so it is a chat either way.
+    expect(decideWorkerStartMode({ params: { agent: 'pelago-direct' }, settings: TERMINAL_SETTINGS }).mode).toBe(
+      'structured'
+    )
+    for (const agent of agents.filter((name) => name !== 'hermes' && name !== 'pelago-direct')) {
       const settings = { ...TERMINAL_SETTINGS, nativeChatProviders: { [agent]: false } }
       expect(decideWorkerStartMode({ params: { agent }, settings, chatLineage: true }).mode).toBe(
         'structured'

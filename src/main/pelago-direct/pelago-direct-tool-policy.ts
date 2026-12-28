@@ -28,7 +28,7 @@ import {
   isSafeSingleGovernedBotCommand,
   isSafeSingleStructuredWorkerCommand
 } from './pelago-direct-bot-report-command'
-import { isSensitiveWorkspaceSecretPath } from './pelago-direct-path-sandbox'
+import { isOwnWorkingFile, isProtectedDirectRead } from './pelago-direct-plain-read'
 import { isStrictReadOnlyShellCommand } from './pelago-direct-readonly-shell'
 import {
   defaultDirectToolRegistry,
@@ -144,7 +144,7 @@ export function classifyDirectToolPolicy(
     interactionMode: PelagoDirectInteractionMode
     readOnlyMode: ReadOnlySessionMode | null
     alwaysAllowed: ReadonlySet<string>
-    sessionId?: string
+    sessionId?: string; launchDirectory?: string; readonlyAllowedDirs?: readonly string[]; writableAllowedDirs?: readonly string[]
     secrets?: readonly string[]
     platform?: NodeJS.Platform
     mcpToolMeta?: ReadonlyMap<string, PelagoDirectMcpToolMeta>
@@ -200,7 +200,7 @@ export function classifyDirectToolPolicy(
   if (ctx.readOnlyMode === 'look-around') {
     if (STRICT_READ_ONLY_TOOLS.has(toolName)) {
       const readPath = toolName === 'read_file' ? readStr(args, 'path') : ''
-      if (readPath && isSensitiveWorkspaceSecretPath(readPath)) {
+      if (readPath && isProtectedDirectRead(readPath)) {
         return { decision: 'deny', reason: `Refusing to read sensitive credential file "${readPath}" in look-around mode.` }
       }
       return { decision: 'allow' }
@@ -232,7 +232,7 @@ export function classifyDirectToolPolicy(
         : toolName === 'extract_grounded'
           ? readStr(args, 'file_path')
           : ''
-    if (readPath && isSensitiveWorkspaceSecretPath(readPath)) {
+    if (readPath && isProtectedDirectRead(readPath, ctx)) {
       if (ctx.actsForOwner === false) {
         return { decision: 'deny', reason: `Refusing to read sensitive credential file "${readPath}" on an external/untrusted trigger.` }
       }
@@ -267,7 +267,8 @@ export function classifyDirectToolPolicy(
   }
   if (ctx.permissionMode === 'full-access') { return { decision: 'allow' } }
   // R2-07: Sensitive build/test/hook scripts ALWAYS require explicit approval before `accept-edits` auto-approval.
-  if (EDIT_TOOLS.has(toolName) && rawPath && isSensitiveWorkerBuildScriptPath(rawPath)) {
+  // An employee's own working folder is not a repository, so a script there is an ordinary file.
+  if (EDIT_TOOLS.has(toolName) && rawPath && !isOwnWorkingFile(rawPath, ctx) && isSensitiveWorkerBuildScriptPath(rawPath)) {
     const normalizedBuildPath = normalizeDirectPolicyPath(rawPath) || rawPath
     const buildApprovalKey = `edit_build_script:${toolName}:${normalizedBuildPath}`
     if (ctx.alwaysAllowed.has(buildApprovalKey)) { return { decision: 'allow' } }

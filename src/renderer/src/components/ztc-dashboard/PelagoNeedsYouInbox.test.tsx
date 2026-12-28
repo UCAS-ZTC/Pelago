@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
@@ -34,6 +34,8 @@ vi.mock('../pelago-org/pelago-org-client', () => ({
   decidePelagoProposal: vi.fn()
 }))
 
+import { sensitiveReadProposal } from '../pelago-org/pelago-approval-fixture'
+import { decidePelagoProposal } from '../pelago-org/pelago-org-client'
 import { PelagoNeedsYouInbox } from './PelagoNeedsYouInbox'
 
 beforeEach(() => {
@@ -156,5 +158,40 @@ describe('PelagoNeedsYouInbox approvals rail navigation & localized proposal dis
     expect(navHook.result.current).toEqual(
       expect.objectContaining({ tab: 'approvals', focus: 'proposals' })
     )
+  })
+})
+
+describe('PelagoNeedsYouInbox whole-matter approval', () => {
+  it('sends the matter scope from the main button and none from the single one', async () => {
+    const command = {
+      ...sensitiveReadProposal(),
+      action: 'exec.shell' as const,
+      targetId: 'npm test',
+      payloadJson: JSON.stringify({ kind: 'exec_approval', command: 'npm test', matterScope: 'work' })
+    }
+    render(
+      <PelagoNeedsYouInbox
+        hostId={LOCAL_EXECUTION_HOST_ID}
+        bots={[]}
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the inbox reads only these lists.
+        orgState={{ pendingProposals: [command], delegations: [] } as never}
+        target={{ kind: 'local' }}
+        refreshSeq={0}
+        onNavigateSection={vi.fn()}
+        onRefreshOrg={vi.fn(async () => {})}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Approve this matter' }))
+    await waitFor(() => expect(decidePelagoProposal).toHaveBeenCalledTimes(1))
+    expect(vi.mocked(decidePelagoProposal).mock.calls[0]![0]).toMatchObject({
+      decision: 'approved',
+      scope: 'matter'
+    })
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Just this once' }).hasAttribute('disabled')).toBe(false)
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Just this once' }))
+    await waitFor(() => expect(decidePelagoProposal).toHaveBeenCalledTimes(2))
+    expect(vi.mocked(decidePelagoProposal).mock.calls[1]![0]).not.toHaveProperty('scope')
   })
 })

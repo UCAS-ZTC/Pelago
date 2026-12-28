@@ -6414,7 +6414,11 @@
       "membersHere": "{{names}} 都在这里",
       "starting": "正在启动…",
       "peerReadReplyFrom": "{{reader}} 已读取 {{peer}} 的回复",
-      "peerNeedsNewerOrca": "将其机器人加入群组需要更新的版本。"
+      "peerNeedsNewerOrca": "将其机器人加入群组需要更新的版本。",
+      "clarificationWakeLine": "第 {{round}} 轮澄清：{{pending}} 正在等待 {{bot}} 确认口径",
+      "clarificationWakeFallback": "第 {{round}} 轮澄清：{{bot}} 正在处理待确认问题",
+      "handoffNoticeClarificationLimit": "已达澄清轮次上限（{{maxRounds}} 轮）：{{speaker}} 已结束澄清并转入最终汇总（{{targets}}）。",
+      "handoffNoticeClarificationScope": "澄清检查点：{{speaker}} 提及了不在待澄清名单中的 {{targets}}，系统未自动唤醒。"
     },
     "templates": {
       "title": "Bot 模板",
@@ -6438,7 +6442,11 @@
         "support": "支持与分诊",
         "planning": "规划与文档",
         "ops": "运维",
-        "personal": "个人助理"
+        "personal": "个人助理",
+        "growth": "账号运营与增长",
+        "deals": "福利情报与省钱",
+        "creative": "内容与视觉创作",
+        "research": "深度调研与学习"
       },
       "allCategories": "全部",
       "backToTemplates": "返回模板",

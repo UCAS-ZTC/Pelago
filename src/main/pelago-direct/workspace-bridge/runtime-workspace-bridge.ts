@@ -163,7 +163,7 @@ export class RuntimeEnvironmentWorkspaceBridge implements DirectWorkspaceBridge 
     opts?.signal?.throwIfAborted()
     await this.callRpc<unknown>('files.write', { worktree: this.worktreeSelector, relativePath: displayPath, content: replaced.after }, RUNTIME_RPC_TIMEOUT_MS, opts?.signal)
     const diff = this.computeDiff(displayPath, `a/${displayPath}`, before, replaced.after)
-    return { replacements: replaced.count, displayPath, ...(diff ? { diff } : {}) }
+    return { replacements: replaced.count, after: replaced.after, displayPath, ...(diff ? { diff } : {}) }
   }
 
   async editHashlineFile(rawPath: string, rawEdits: readonly unknown[], opts?: DirectBridgeWriteOptions) {

@@ -146,7 +146,7 @@ export async function resolveSandboxedReadPath(
   assertSensitiveReadAllowed(
     realDisplayPath,
     [displayPath, realDisplayPath, resolved, realTarget],
-    options
+    { ...options, launchDirectory: realRoot }
   )
   return { realRoot, targetPath: fsTarget, displayPath }
 }

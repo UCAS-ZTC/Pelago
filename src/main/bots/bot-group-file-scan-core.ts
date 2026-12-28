@@ -1,9 +1,10 @@
 // Symlink-safe, secret-filtered directory scanner shared by War Room channel and department deliverable zones.
-import type { Dir, Stats } from 'node:fs'
-import { lstat, opendir } from 'node:fs/promises'
+import type { Stats } from 'node:fs'
+import { lstat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, parse, posix, resolve } from 'node:path'
 import type { BotGroupSharedFileEntry, BotGroupSharedFileZone } from '../../shared/bots/bot-group'
+import { openDirectory, type DirectoryHandle } from '../../shared/open-directory'
 import { isDescendantOrEqual } from '../filesystem/local-file-io/filesystem-path-containment'
 import { assertNoSymlinkBetween } from '../pelago-direct/pelago-direct-path-primitives'
 import { hasSensitiveExternalRelativePath } from '../pelago-direct/pelago-direct-readonly-allowlist'
@@ -199,9 +200,9 @@ export async function scanConfinedDirectoryFiles(
       truncated = true
       return
     }
-    let dir: Dir
+    let dir: DirectoryHandle
     try {
-      dir = await opendir(windowsFsPath(dirPath))
+      dir = await openDirectory(windowsFsPath(dirPath))
     } catch {
       return
     }

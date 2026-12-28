@@ -66,12 +66,15 @@ export async function failThenWake(
   store: Store,
   automationId: string,
   limitMs: number,
-  wake: () => void
+  wake: () => void,
+  /** Throws until the launch reaches the state under test; for launches that first read real files. */
+  reached: () => void = () => {}
 ): Promise<AutomationRun | undefined> {
   const run = await service.runNow(automationId)
   const current = () => store.listAutomationRuns(automationId).find((entry) => entry.id === run.id)
   // The dispatch module loads lazily, outside fake time.
   await vi.waitFor(() => expect(current()?.status).toBe('dispatching'))
+  await vi.waitFor(reached, { timeout: 10_000 })
   await vi.advanceTimersByTimeAsync(limitMs + 1_000)
   const failed = current()
   wake()

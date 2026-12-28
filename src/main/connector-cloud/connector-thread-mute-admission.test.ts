@@ -276,6 +276,7 @@ function leaver(
   }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: leaving reads only these runtime fields.
   const context = {
+    caller: { kind: 'local-cli' },
     runtime: {
       bots: { enabled: () => true },
       lookAround: { botOfTidyUp: () => null, botOfLook: () => null },

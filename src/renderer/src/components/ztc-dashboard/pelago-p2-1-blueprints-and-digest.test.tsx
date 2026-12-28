@@ -136,7 +136,8 @@ describe('P2-1 Company Blueprints starter pipelines, unified defaults & Home 1-c
       createdBotsCount: 4,
       skippedBotsCount: 0,
       createdPipelinesCount: 2,
-      skippedPipelinesCount: 0
+      skippedPipelinesCount: 0,
+      deployedPipelineIds: ['starter-a', 'starter-b']
     })
 
     render(

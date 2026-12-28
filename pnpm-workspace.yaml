@@ -121,6 +121,12 @@ overrides:
   # app-builder-lib@26.15.3 and node-gyp@12.4.0 still require tar 7.x; tar@8.0.2 fixes all open 7.x advisories (tar is patched to keep streaming extract() for node-gyp).
   'app-builder-lib@26.15.3>tar': 8.0.2
   'node-gyp@12.4.0>tar': 8.0.2
+  # mermaid resolves an es-toolkit whose compat template() compiles caller options into code; GHSA-mc5p-3gj7-h877 is fixed in 1.53.1.
+  'es-toolkit@>=1.26.0 <1.53.1': 1.53.1
+  'hono@>=4 <4.13.26': 4.13.26
+  # rehype-raw and hast-util-from-html-isomorphic resolve releases that need parse5 7.x; GHSA-wp8c-jm64-5g84 is fixed in 8.1.1.
+  'hast-util-raw@>=9 <9.2.2': 9.2.2
+  'hast-util-from-html@>=2 <2.1.0': 2.1.0
 
 patchedDependencies:
   app-builder-lib@26.15.3: config/patches/app-builder-lib@26.15.3.patch

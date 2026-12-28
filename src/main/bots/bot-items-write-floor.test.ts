@@ -29,7 +29,7 @@ const RAISING: SqliteMigration = {
   sql: 'ALTER TABLE items RENAME COLUMN close_note TO closing_note'
 }
 const WORDS =
-  'This Orca is older than the one that last changed your items. Update Orca to edit them.'
+  'This Pelago is older than the one that last changed your items. Update Pelago to edit them.'
 const english = (_key: string, fallback: string): string => fallback
 
 describe('items write floor', () => {
@@ -169,7 +169,8 @@ describe('items write floor', () => {
         ? data.botFailure
         : undefined
     )
-    expect(failure && botFailureText(failure, english)).toBe(WORDS)
+    // The shared English still names Orca; Pelago's catalog renames it (bot-presentation.test.ts).
+    expect(failure && botFailureText(failure, english)).toBe(WORDS.replaceAll('Pelago', 'Orca'))
   })
 
   it('leaves version and floor as they were when a step fails', () => {

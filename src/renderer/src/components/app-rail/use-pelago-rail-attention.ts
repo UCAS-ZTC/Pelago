@@ -2,6 +2,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useLiveAccessRequests } from '@/components/activity/inbox/use-live-access-requests'
 import { useLiveDashboardSnapshot } from '@/components/dashboard/snapshot/useLiveDashboardSnapshot'
+import {
+  clearPelagoApprovalAlert,
+  syncPelagoApprovalAlert
+} from '@/components/pelago-org/pelago-approval-alert'
 import { fetchPelagoOrgState } from '@/components/pelago-org/pelago-org-client'
 import { useSelectedPelagoHostId } from '@/components/ztc-dashboard/use-pelago-host-selection'
 import {
@@ -18,6 +22,7 @@ import {
 } from '../../../../shared/execution-host/execution-host'
 import { isQuietHeartbeatText } from '../../../../shared/ztc-bots/pelago-attention-triage'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import { usePelagoChatWaitAlert } from './use-pelago-chat-wait-alert'
 
 const ATTENTION_DELEGATION_STATUSES = new Set<PelagoDelegationRecord['status']>([
   'failed',
@@ -158,6 +163,11 @@ export function usePelagoRailAttention(): PelagoRailAttentionCounts {
           if (!active || seq !== seqRef.current) {
             return
           }
+          syncPelagoApprovalAlert(
+            activeHostId,
+            snapshot.pendingProposals,
+            snapshot.pendingExternalCliAsks ?? []
+          )
           const approvals =
             snapshot.pendingProposals.length + (snapshot.pendingExternalCliAsks?.length ?? 0)
           const delegations = snapshot.delegations.filter(
@@ -185,8 +195,11 @@ export function usePelagoRailAttention(): PelagoRailAttentionCounts {
     return () => {
       active = false
       unsub()
+      clearPelagoApprovalAlert(activeHostId)
     }
   }, [activeHostId, activeHostIsLive])
+
+  usePelagoChatWaitAlert(activeHostId, dashboard.cards)
 
   const hostAccessRequestCount = useMemo(
     () => accessRequests.filter((req) => req.hostId === activeHostId).length,

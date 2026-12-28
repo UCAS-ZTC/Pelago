@@ -584,6 +584,35 @@ describe('PelagoDelegationSupervisor (zero-token event-driven supervision)', () 
     }
   })
 
+  it('takes the report of an employee who finished the task after a failed run', async () => {
+    const chief = makeBot('chief', 'Chief', { role: 'chief', managerBotId: null })
+    const lead = makeBot('lead', 'Lead', { role: 'member', managerBotId: 'chief' })
+    const h = createHarness([chief, lead])
+    try {
+      const sent = await h.supervisor.dispatch({
+        issuerBot: chief,
+        issuerSessionId: 'sess-chief',
+        toBot: 'Lead',
+        title: 'Guide',
+        body: 'Write it'
+      })
+      await h.store.updateDelegation(sent.delegationId, {
+        status: 'failed',
+        lastError: 'Upstream request failed with HTTP 502.'
+      })
+      const done = await h.supervisor.report({
+        callerBot: lead,
+        delegationId: sent.delegationId,
+        summary: 'Guide is ready'
+      })
+      expect(done).toMatchObject({ status: 'submitted', lastError: null })
+      expect(h.woken.at(-1)).toMatchObject({ botId: 'chief' })
+      expect(h.woken.at(-1)?.prompt).toContain('Guide is ready')
+    } finally {
+      h.store.dispose()
+    }
+  })
+
   it('short-circuits fail_fast_cancel barrier even before expectedCount is reached when a sibling fails early (P2-47a)', async () => {
     const chief = makeBot('chief', 'Chief', { role: 'chief', managerBotId: null })
     const fe = makeBot('fe', 'Frontend', { role: 'member', managerBotId: 'chief' })

@@ -1,0 +1,151 @@
+name: Pelago Full Tests
+
+# Runs every Vitest file for each pull request into main. Pelago Core CI only runs a hand-picked subset.
+# Read-only token: this workflow never tags, publishes or writes to the repository.
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pelago-full-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_OPTIONS: --max-old-space-size=4096
+
+jobs:
+  static:
+    name: Privacy, lint and typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          # The commit-range privacy scan needs the pushed commits' parents.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/setup@v2
+        with:
+          install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            mobile/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install mobile dependencies
+        uses: ./.github/actions/install-mobile-dependencies
+
+      - name: Build internal workspace packages
+        run: pnpm run build:packages
+
+      - name: Find where this branch left main
+        run: echo "BASE=$(git merge-base origin/main HEAD)" >> "$GITHUB_ENV"
+
+      - name: Privacy leak check
+        run: |
+          node config/scripts/ztc/ztc-privacy-guard.mjs --all
+          node config/scripts/ztc/ztc-privacy-guard.mjs --commit-range "$BASE..HEAD"
+
+      - name: Lint files changed on this branch
+        run: |
+          set -euo pipefail
+          mapfile -t FILES < <(git diff --name-only --diff-filter=AMR "$BASE" HEAD -- '*.ts' '*.tsx' '*.mjs')
+          if [[ "${#FILES[@]}" -gt 0 ]]; then pnpm exec oxlint "${FILES[@]}"; fi
+
+      - name: TypeScript typecheck (Node, CLI & Web)
+        run: |
+          node config/scripts/typecheck/project-execution/run-typecheck-projects-in-parallel.mjs \
+            --project=config/tsconfig.node.json \
+            --project=config/tsconfig.cli.json \
+            --project=config/tsconfig.tc.web.json
+
+      # The phone app relies on exhaustive switches, so an unhandled case only shows up in its own typecheck.
+      - name: Mobile typecheck and tests
+        run: |
+          pnpm --dir mobile run typecheck
+          pnpm --dir mobile run test
+
+      - name: Dependency security audit
+        run: pnpm run check:dependencies
+
+      - name: Every test file has a runner
+        run: pnpm run check:test-file-runners
+
+  tests:
+    name: Tests ${{ matrix.shard }}/8
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      # Report every failing shard in one run instead of stopping at the first.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/setup@v2
+        with:
+          install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            mobile/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install mobile dependencies
+        uses: ./.github/actions/install-mobile-dependencies
+
+      - name: Build internal workspace packages
+        run: pnpm run build:packages
+
+      - name: Ensure Node native addons
+        run: node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=node
+
+      - name: Run test shard
+        env:
+          TZ: UTC
+          # Balances shards by recorded durations. It also leaves out tests/e2e/cross-version-wire, whose suites
+          # compare against old upstream Orca release tags that this repository does not have.
+          ORCA_BALANCE_UNIT_SHARDS: '1'
+        run: |
+          node config/scripts/test-runtime/execution-policy/run-vitest.mjs run \
+            --config config/vitest.config.ts \
+            --shard=${{ matrix.shard }}/8 \
+            --reporter=default --reporter=json \
+            --outputFile.json=vitest-${{ matrix.shard }}.json
+
+      - name: Upload shard report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: vitest-report-${{ matrix.shard }}
+          path: vitest-${{ matrix.shard }}.json
+          if-no-files-found: warn
+          retention-days: 7

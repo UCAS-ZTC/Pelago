@@ -1,0 +1,105 @@
+// Which files are an employee's ordinary working files, and which reads need the owner's approval. Employee homes and the company's shared folders all sit under
+// `.orca/bots`, so by path alone every file in them looks like a protected `.orca` file.
+import { posix } from 'node:path'
+import { isSensitiveWorkspaceSecretPath } from './pelago-direct-tool-registry'
+
+const BOT_HOME_ROOT_RE = /(?:^|\/)\.orca\/bots\/[^/]+$/i
+/** Read-only grants also list whole registered projects, so only the company's own folders count here. */
+const SHARED_READONLY_FOLDER_RE =
+  /(?:^|\/)\.orca\/bots\/(?:_shared\/(?:deliverables|exports|skills)|_departments\/[^/]+\/deliverables)(?:\/[^/]+)*$/i
+
+export type DirectReadScope = {
+  /** The session's workspace root. */
+  launchDirectory?: string
+  /** False for external triggers, which keep the full path rules. */
+  actsForOwner?: boolean
+  /** Folders the host granted this session for reading only. */
+  readonlyAllowedDirs?: readonly string[]
+  /** Shared deliverable folders, where the session already writes without asking. */
+  writableAllowedDirs?: readonly string[]
+}
+
+function posixPath(raw: string): string {
+  return posix.normalize(raw.trim().replaceAll('\\', '/')).replace(/\/+$/, '')
+}
+
+function isAbsolutePath(path: string): boolean {
+  return path.startsWith('/') || /^[a-z]:\//i.test(path)
+}
+
+function relativeInside(path: string, folder: string): string | null {
+  return isAbsolutePath(folder) && path.toLowerCase().startsWith(`${folder.toLowerCase()}/`)
+    ? path.slice(folder.length + 1)
+    : null
+}
+
+/** True for an employee's own working folder, as opposed to a project or a coding worktree. */
+export function isEmployeeHome(folder: string | undefined): boolean {
+  const home = folder ? posixPath(folder) : ''
+  return isAbsolutePath(home) && BOT_HOME_ROOT_RE.test(home)
+}
+
+/** The shared company folders this session may read; none for external triggers. */
+export function sharedReadFolders(scope: DirectReadScope): string[] {
+  if (scope.actsForOwner === false) {
+    return []
+  }
+  return [
+    ...(scope.writableAllowedDirs ?? []).map(posixPath),
+    ...(scope.readonlyAllowedDirs ?? [])
+      .map(posixPath)
+      .filter((folder) => SHARED_READONLY_FOLDER_RE.test(folder))
+  ]
+}
+
+/** The path relative to the employee's own home, or to a shared folder it was granted; null when elsewhere. */
+function grantedRelativePath(rawPath: string, scope: DirectReadScope): string | null {
+  const path = posixPath(rawPath)
+  const home = scope.launchDirectory ? posixPath(scope.launchDirectory) : ''
+  if (isEmployeeHome(home)) {
+    const inHome = isAbsolutePath(path) ? relativeInside(path, home) : path
+    if (inHome !== null) {
+      return inHome
+    }
+  }
+  for (const folder of sharedReadFolders(scope)) {
+    const inFolder = relativeInside(path, folder)
+    if (inFolder !== null) {
+      return inFolder
+    }
+  }
+  return null
+}
+
+/** An ordinary file in the employee's own home or a shared company folder: no dot-file or dot-folder on the
+ *  way, and no secret name. */
+export function isPlainEmployeeFile(rawPath: string, scope: DirectReadScope): boolean {
+  if (scope.actsForOwner === false) {
+    return false
+  }
+  const relative = grantedRelativePath(rawPath, scope)
+  return (
+    relative !== null &&
+    relative !== '' &&
+    !relative.split('/').some((segment) => segment.trim().startsWith('.')) &&
+    !isSensitiveWorkspaceSecretPath(relative)
+  )
+}
+
+/** An ordinary file of an employee working for the owner in their own home, not in a coding worktree. */
+export function isOwnWorkingFile(
+  rawPath: string,
+  scope: DirectReadScope & { isBotSession?: boolean; isStructuredWorkerSession?: boolean }
+): boolean {
+  return (
+    scope.isBotSession === true &&
+    scope.isStructuredWorkerSession !== true &&
+    scope.actsForOwner === true &&
+    isPlainEmployeeFile(rawPath, scope)
+  )
+}
+
+/** Without a scope this is the plain path rule. */
+export function isProtectedDirectRead(rawPath: string, scope: DirectReadScope = {}): boolean {
+  return isSensitiveWorkspaceSecretPath(rawPath) && !isPlainEmployeeFile(rawPath, scope)
+}

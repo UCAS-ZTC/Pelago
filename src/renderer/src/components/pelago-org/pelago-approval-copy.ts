@@ -1,0 +1,161 @@
+// Plain-language description of one pending approval: who asks for what, on what, and what each answer does.
+import type { Translate } from '@/i18n/use-translate'
+import {
+  PELAGO_APPROVAL_ASK_COPY,
+  parsePelagoApprovalPayload,
+  pelagoApprovalRequestKind,
+  pelagoSensitiveReadPath,
+  type PelagoApprovalRequestInput,
+  type PelagoApprovalRequestKind
+} from '../../../../shared/ztc-bots/pelago-approval-request-kind'
+import type {
+  PelagoGovernanceProposalRecord,
+  PelagoMatterScopeKind
+} from '../../../../shared/ztc-bots/pelago-governance-contract'
+
+export type ApprovalEffectKey = PelagoApprovalRequestKind | 'file_write_final' | 'file_delete_final'
+
+export const APPROVAL_EFFECT_COPY: Record<ApprovalEffectKey, string> = {
+  sensitive_read:
+    'The file content goes to the AI model {{actor}} uses. Any password or key in the file may go with it and cannot be taken back.',
+  im_send_file: 'The file is sent to the IM chat right away. Pelago cannot recall it.',
+  code_task:
+    'A coding worker edits files and runs tests on a new isolated branch. The main branch is not changed directly.',
+  build_script:
+    'The script is changed. Scripts like this can run automatically later, so check the change first.',
+  file_write: 'The file is changed. A snapshot is saved first, so you can restore it from the audit log.',
+  file_write_final: 'The file is changed and cannot be restored automatically.',
+  file_delete: 'The file is deleted. A snapshot is saved first, so you can restore it from the audit log.',
+  file_delete_final: 'The file is deleted and cannot be restored automatically.',
+  git_commit:
+    'One local commit is made on the isolated branch. Nothing is pushed to main, and you can undo it from the audit log.',
+  shell: 'The command runs right away. Its changes cannot be automatically rolled back.',
+  mcp_tool: 'The external tool runs right away. Pelago cannot undo what it does.',
+  web_access:
+    'A request goes to an external site and cannot be taken back. Local and intranet addresses stay blocked.',
+  vault_proxy:
+    'Your saved credential is used to call this external service. The call cannot be taken back. The credential is not shown to the AI model.',
+  browser_action:
+    'It clicks or submits on the web page. This can change data on that site and cannot be undone automatically.',
+  a2a_invoke: 'The task, with secrets removed, goes to the external team and cannot be taken back.',
+  pipeline_gate: 'The pipeline continues with its next step.',
+  org_change: 'The change takes effect right away.'
+}
+
+/** What stays approved after "approve this matter"; i18n key `ztc.org.matter.<kind>`. */
+export const MATTER_EFFECT_COPY: Record<PelagoMatterScopeKind, string> = {
+  work: 'More commands and file changes run without asking. Commands Pelago recognizes as deleting, publishing, using the network or reading secrets still ask each time; a script that does this may not be recognized.',
+  tool: 'This external tool can be used again without asking.',
+  site: 'This website can be opened again without asking.',
+  search: 'More web searches run without asking.'
+}
+
+const LABEL_COPY: Partial<Record<PelagoApprovalRequestKind, string>> = {
+  sensitive_read: 'Read Protected File',
+  im_send_file: 'Send File to IM',
+  code_task: 'Start Coding Task'
+}
+
+const FILE_KINDS: ReadonlySet<PelagoApprovalRequestKind> = new Set([
+  'sensitive_read',
+  'build_script',
+  'file_write',
+  'file_delete'
+])
+
+export type ApprovalDescription = {
+  kind: PelagoApprovalRequestKind
+  headline: string
+  /** Set when the request is about one file. */
+  filePath: string | null
+  cwd: string | null
+  approveEffect: string
+  /** Null when rejecting does more than cancel the request. */
+  rejectEffect: string | null
+  /** What approving the whole matter allows, and until when; null when this request stands alone. */
+  matterEffect: string | null
+}
+
+/** The label for requests whose governance action names something else; null keeps the action's label. */
+export function approvalRequestLabel(
+  record: PelagoApprovalRequestInput,
+  t: Translate
+): string | null {
+  const kind = pelagoApprovalRequestKind(record)
+  const fallback = LABEL_COPY[kind]
+  return fallback ? t(`ztc.org.approvalLabel.${kind}`, fallback) : null
+}
+
+export function approvalRequestTarget(record: PelagoApprovalRequestInput): string | null {
+  return pelagoApprovalRequestKind(record) === 'sensitive_read'
+    ? pelagoSensitiveReadPath(record)
+    : null
+}
+
+export function approvalHeadline(
+  proposal: PelagoApprovalRequestInput & { actorBotName: string },
+  t: Translate
+): string {
+  const kind = pelagoApprovalRequestKind(proposal)
+  return t(`ztc.org.approvalAsk.${kind}`, PELAGO_APPROVAL_ASK_COPY[kind], {
+    actor: proposal.actorBotName
+  })
+}
+
+/** Null unless the host offers to approve the whole matter. */
+export function approvalMatterEffect(
+  proposal: PelagoApprovalRequestInput & { delegationId: string | null },
+  t: Translate
+): string | null {
+  const scope = parsePelagoApprovalPayload(proposal.payloadJson)?.matterScope
+  if (typeof scope !== 'string' || !Object.hasOwn(MATTER_EFFECT_COPY, scope)) {
+    return null
+  }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: checked against the keys above.
+  const kind = scope as PelagoMatterScopeKind
+  const until = proposal.delegationId
+    ? t(
+        'ztc.org.matter.untilTaskEnds',
+        'Covers everyone working on this task. Ends when the task ends, after 24 hours at most.'
+      )
+    : t('ztc.org.matter.untilChatExpires', 'Covers this chat only. Ends after 4 hours.')
+  return `${t(`ztc.org.matter.${kind}`, MATTER_EFFECT_COPY[kind])} ${until}`
+}
+
+export function describeApproval(
+  proposal: PelagoGovernanceProposalRecord,
+  irreversible: boolean,
+  t: Translate
+): ApprovalDescription {
+  const kind = pelagoApprovalRequestKind(proposal)
+  const actor = proposal.actorBotName
+  const payload = parsePelagoApprovalPayload(proposal.payloadJson)
+  const read = (key: string): string | null => {
+    const value = payload?.[key]
+    return typeof value === 'string' && value.trim() ? value.trim() : null
+  }
+  const effect: ApprovalEffectKey =
+    irreversible && (kind === 'file_write' || kind === 'file_delete') ? `${kind}_final` : kind
+  const isExec = proposal.action.startsWith('exec.')
+  return {
+    kind,
+    headline: approvalHeadline(proposal, t),
+    filePath: !FILE_KINDS.has(kind)
+      ? null
+      : kind === 'sensitive_read'
+        ? pelagoSensitiveReadPath(proposal)
+        : (read('displayPath') ?? proposal.targetId),
+    cwd: read('cwd'),
+    approveEffect: t(`ztc.org.approvalEffect.${effect}`, APPROVAL_EFFECT_COPY[effect], { actor }),
+    rejectEffect: isExec
+      ? t(
+          'ztc.org.approvalEffect.rejectExec',
+          'Nothing runs. {{actor}} is told you rejected it, together with your note.',
+          { actor }
+        )
+      : kind === 'org_change'
+        ? t('ztc.org.approvalEffect.rejectChange', 'Nothing is changed.')
+        : null,
+    matterEffect: approvalMatterEffect(proposal, t)
+  }
+}

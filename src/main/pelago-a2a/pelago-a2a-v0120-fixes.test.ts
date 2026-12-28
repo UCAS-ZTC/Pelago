@@ -370,7 +370,9 @@ describe('v0.1.20 A2A rate-limit separation, SSE client, LAN Host, proxy & atomi
     const originalPort = started.server.listeningPort!
 
     // Attempt to switch to the occupied port -> must throw EADDRINUSE, roll back config, and keep original port serving!
-    await expect(svc.configureServer({ port: busyPort })).rejects.toThrow(/EADDRINUSE|address already in use/i)
+    await expect(svc.configureServer({ port: busyPort })).rejects.toMatchObject({
+      code: 'EADDRINUSE'
+    })
     const after = await svc.getSnapshot()
     expect(after.server.listening).toBe(true)
     expect(after.server.listeningPort).toBe(originalPort)

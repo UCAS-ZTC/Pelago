@@ -28,6 +28,7 @@ import {
   resolveTurnIdentityAndAuthority
 } from './pelago-direct-session-turn-prep'
 import { ensureUnsupportedToolsCacheLoaded } from './pelago-direct-error-recovery'
+import { announceModelFallback } from './pelago-direct-model-fallback-notice'
 import type { RunPelagoDirectSessionTurnParams } from './pelago-direct-session-types'
 import { resolveDirectTurnAccessSnapshot } from './pelago-direct-turn-prompts'
 import {
@@ -182,6 +183,7 @@ export async function executePelagoDirectSessionTurn(
     if (!policyResult.ok) {
       throw new Error(policyResult.error)
     }
+    announceModelFallback(args, emitNotice)
     if (policyResult.downgraded) {
       emitNotice(policyResult.notice)
     }

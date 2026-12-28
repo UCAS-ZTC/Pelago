@@ -1,0 +1,146 @@
+name: Pelago dev2 Windows Verify
+
+# Builds a Windows test installer and runs the Windows-only tests for the dev2 branch.
+# It never creates a tag or a release: the token is read-only and packaging uses `--publish never`.
+# Do not use "Pelago Windows Release" for testing, because that workflow publishes.
+on:
+  push:
+    branches: [dev2]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pelago-dev2-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ORCA_BACKGROUND_LAUNCH: '1'
+  NODE_OPTIONS: --max-old-space-size=4096
+
+jobs:
+  windows-tests:
+    name: Windows-only tests
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/setup@v2
+        with:
+          install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          check-latest: true
+          cache: pnpm
+
+      - name: Install dependencies
+        uses: nick-fields/retry@v4
+        with:
+          timeout_minutes: 10
+          max_attempts: 3
+          retry_wait_seconds: 30
+          command: pnpm install --frozen-lockfile
+
+      - name: Ensure Node native addons
+        run: node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=node
+
+      - name: Run tests gated on win32
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Select by content so a new Windows-gated test is picked up without editing this file.
+          mapfile -t FILES < <({
+            git grep -lE "runIf\((process\.platform === 'win32'|isWindows|onWindows|win32)|skipIf\(process\.platform !== 'win32'" \
+              -- 'src/*.test.ts' 'src/*.test.tsx' 'config/*.test.ts' 'config/*.test.mjs'
+            git ls-files 'src/*.win32.test.ts' 'src/*.windows.test.ts'
+          } | sort -u)
+          if [[ "${#FILES[@]}" -eq 0 ]]; then
+            echo "::error::No Windows-gated test files matched; the selection pattern is stale."
+            exit 1
+          fi
+          printf '%s\n' "${FILES[@]}"
+          pnpm exec vitest run --config config/vitest.config.ts "${FILES[@]}"
+
+  windows-installer:
+    name: Windows test installer
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/setup@v2
+        with:
+          install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          check-latest: true
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            mobile/pnpm-lock.yaml
+
+      - name: Install dependencies
+        uses: nick-fields/retry@v4
+        with:
+          timeout_minutes: 10
+          max_attempts: 3
+          retry_wait_seconds: 30
+          command: pnpm install --frozen-lockfile
+
+      - name: Install mobile dependencies
+        uses: ./.github/actions/install-mobile-dependencies
+
+      - name: Privacy & secret leak check
+        shell: bash
+        run: node config/scripts/ztc/ztc-privacy-guard.mjs --all
+
+      - name: Build Windows helpers for the orcad template
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm run build:orcad-prebuilds -- --slot=win32-x64
+          rustup target add x86_64-pc-windows-msvc
+          node config/scripts/native-build/windows/build-windows-process-tree-addon.mjs --arch=x64
+          node config/scripts/native-build/windows/build-windows-cli-launcher.mjs --arch x64 --output .build/windows-cli-launcher/x64/orca.exe
+          node config/scripts/native-build/windows/build-windows-security-addon.mjs --arch=x64
+
+      - name: Build test installer
+        shell: bash
+        env:
+          # Only the win32-x64 server template: this installer cannot set up remote Linux, macOS or arm64 hosts.
+          ORCAD_LOCAL_BUILD_TARGETS: win32-x64
+          ORCA_BUILD_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          corepack enable
+          # A prerelease version sorts below the published one, so a tester is offered the official release again.
+          export ZTC_BUILD_VERSION="$(node -p "require('./package.json').version")-dev2.${GITHUB_RUN_NUMBER}"
+          node config/scripts/ztc/ztc-local-build.mjs
+
+      - name: Upload test installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: pelago-dev2-windows-${{ github.run_number }}
+          path: .ztc-local-builds/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

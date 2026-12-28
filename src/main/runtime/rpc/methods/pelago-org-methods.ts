@@ -258,6 +258,7 @@ export const PELAGO_ORG_METHODS = [
         proposalId: params.proposalId,
         decision: params.decision,
         note: params.note ?? null,
+        ...(params.scope ? { scope: params.scope } : {}),
         ...(params.expectedScreenAskId ? { expectedScreenAskId: params.expectedScreenAskId } : {}),
         origin: context.pairedDeviceId !== undefined ? 'paired-device' : 'desktop'
       })

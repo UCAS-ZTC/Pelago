@@ -27,6 +27,7 @@ import {
   buildIsolatedCodeChangesHint,
   buildPelagoHierarchyCommandHints
 } from './pelago-org-command-hints'
+import { buildPelagoIndirectReportsSection } from './pelago-org-indirect-reports'
 import { readPelagoDepartmentMemory } from '../pelago-org/pelago-department-memory'
 import {
   collectAllPelagoCredentialVaultSecrets,
@@ -273,6 +274,10 @@ export async function buildPelagoOrgRosterSection(input: {
       '### Your Direct Reports (Subordinates you direct & supervise)',
       ...reportLines
     )
+  }
+
+  if (includeTeamRoster) {
+    sections.push(...buildPelagoIndirectReportsSection(self.id, allBots, departments))
   }
 
   if (includeTeamRoster && peers.length > 0) {

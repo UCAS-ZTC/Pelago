@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, it, vi } from 'vitest'
 import { setAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import {
@@ -44,6 +45,11 @@ vi.mock('posthog-node', () => ({
   }
 }))
 
+// Pelago ships with telemetry compiled off, so cases that need a captured event run only if that changes.
+const telemetryShips = /^const TELEMETRY_ENABLED = true/m.test(
+  readFileSync(new URL('../../telemetry/client.ts', import.meta.url), 'utf8')
+)
+
 function initTestTelemetry(optedIn: boolean) {
   for (const variable of ['CI', 'GITHUB_ACTIONS', 'ORCA_TELEMETRY_DISABLED', 'DO_NOT_TRACK']) {
     vi.stubEnv(variable, '')
@@ -73,7 +79,18 @@ function initTestTelemetry(optedIn: boolean) {
   return settings
 }
 
-it('relays a headless outcome through paired client events only with consent, once across desktops and restarts', async () => {
+it.skipIf(telemetryShips)('captures nothing, even from a desktop that opted in', async () => {
+  initTestTelemetry(true)
+  try {
+    await setOptIn('settings', true)
+    expect(capture).not.toHaveBeenCalled()
+  } finally {
+    await shutdownTelemetry()
+    vi.unstubAllEnvs()
+  }
+})
+
+it.runIf(telemetryShips)('relays a headless outcome through paired client events only with consent, once across desktops and restarts', async () => {
   const settings = initTestTelemetry(false)
   const subscriptions = new Map<string, () => void>()
   const runtime = {
@@ -321,7 +338,7 @@ it('publishes one availability notice when a timed admission refusal expires', a
   }
 })
 
-it.each([
+it.runIf(telemetryShips).each([
   { name: 'captures after two lost timed refusals', failClaim: false, closeBeforeRecovery: false },
   { name: 'cancels a timed-refusal retry on close', failClaim: false, closeBeforeRecovery: true },
   {

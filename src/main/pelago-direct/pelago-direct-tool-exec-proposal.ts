@@ -7,6 +7,7 @@ import {
   computeExecutionApprovalFingerprint,
   type ExecutionGovernanceDecision
 } from './pelago-direct-governance-policy'
+import type { MatterScope } from './pelago-direct-matter-scope'
 import { sanitizeMcpSingleLineLabel, type PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import type { DirectToolDispatchContext } from './pelago-direct-tool-dispatch-helpers'
@@ -33,6 +34,7 @@ export function buildExecutionApprovalRequest(args: {
   precheckedA2a: PelagoDirectA2aPrecheckSuccess | null
   browserFields: ReturnType<typeof extractBrowserActionProposalFields>
   diffPreview: string | undefined
+  matterScope: MatterScope | null
 }): {
   waitNotice: string
   request: Parameters<ExecutionGovernanceBridge['requestApproval']>[0]
@@ -51,7 +53,8 @@ export function buildExecutionApprovalRequest(args: {
     precheckedVault,
     precheckedA2a,
     browserFields,
-    diffPreview
+    diffPreview,
+    matterScope
   } = args
 
   const gitPriorAnchor =
@@ -160,6 +163,7 @@ export function buildExecutionApprovalRequest(args: {
       fingerprint,
       priorSha256: preApprovalSnap?.sha256 ?? null,
       governancePolicy,
+      matterScope,
       extraSecrets: ctx.secrets,
       signal: ctx.signal
     }

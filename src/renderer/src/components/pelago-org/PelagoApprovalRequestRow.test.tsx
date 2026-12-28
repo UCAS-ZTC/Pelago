@@ -1,0 +1,144 @@
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { translate } from '@/i18n/i18n'
+import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
+import { PelagoApprovalRequestRow } from './PelagoApprovalRequestRow'
+import { PROTECTED_PATH, sensitiveReadProposal } from './pelago-approval-fixture'
+import { formatGovernanceRecordDisplay } from './pelago-governance-format'
+
+function renderRow(item: PelagoGovernanceProposalRecord, taskTitle: string | null = null) {
+  const onDecide = vi.fn()
+  const view = render(
+    <PelagoApprovalRequestRow
+      item={item}
+      taskTitle={taskTitle}
+      busyDecision={null}
+      note=""
+      onNoteChange={vi.fn()}
+      onDecide={onDecide}
+    />
+  )
+  return { ...view, onDecide }
+}
+
+function execProposal(
+  action: PelagoGovernanceProposalRecord['action'],
+  payload: Record<string, unknown>
+): PelagoGovernanceProposalRecord {
+  return sensitiveReadProposal({
+    action,
+    targetId: 'target',
+    summary: 'Backend English summary',
+    reason: 'Backend English impact',
+    payloadJson: JSON.stringify({ kind: 'exec_approval', action, ...payload })
+  })
+}
+
+afterEach(cleanup)
+
+describe('PelagoApprovalRequestRow', () => {
+  it('says who wants to read which protected file, for which task, and what each answer does', () => {
+    const { container } = renderRow(sensitiveReadProposal(), 'Weekly health check')
+    const text = container.textContent ?? ''
+    expect(screen.getByText('Ops Lead wants to read a protected file')).toBeTruthy()
+    expect(screen.getByText('Weekly health check')).toBeTruthy()
+    expect(text).toContain('goes to the AI model Ops Lead uses')
+    expect(text).toContain('Nothing runs.')
+    expect(text.split(PROTECTED_PATH)).toHaveLength(2)
+  })
+
+  it('leaves out internal prefixes, backend English, and the vault-proxy label', () => {
+    const { container } = renderRow(sensitiveReadProposal())
+    const text = container.textContent ?? ''
+    expect(text).not.toContain('secret_read:')
+    expect(text).not.toContain('Founder approval')
+    expect(text).not.toContain('Vault Proxy')
+    expect(text).not.toContain('fingerprint')
+    expect(container.querySelector('[data-pelago-irreversible-badge]')).toBeNull()
+  })
+
+  it('keeps the raw record behind Inspect', () => {
+    const { container } = renderRow(sensitiveReadProposal())
+    expect(container.querySelector('details')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Inspect/i }))
+    expect(container.querySelector('details')?.open).toBe(false)
+    expect(container.querySelector('details')?.textContent).toContain('fingerprint')
+  })
+
+  it('always shows the command and its folder before a decision', () => {
+    const { container, onDecide } = renderRow(
+      execProposal('exec.shell', {
+        toolName: 'run_shell',
+        command: 'npm run deploy',
+        cwd: '/srv/app',
+        irreversible: true
+      })
+    )
+    expect(screen.getByText('Ops Lead wants to run a command')).toBeTruthy()
+    expect(container.querySelector('pre')?.textContent).toBe('npm run deploy')
+    expect(screen.getByText('/srv/app')).toBeTruthy()
+    expect(container.querySelector('[data-pelago-irreversible-badge]')).not.toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^Reject$/i }))
+    expect(onDecide).toHaveBeenCalledWith('rejected')
+  })
+
+  it('shows a long command once, not a shortened copy above it', () => {
+    const command = `node build.mjs ${'--flag '.repeat(40)}end`
+    const { container } = renderRow({
+      ...execProposal('exec.shell', { toolName: 'run_shell', command }),
+      targetId: command.slice(0, 120)
+    })
+    expect(container.querySelector('pre')?.textContent).toBe(command)
+    expect((container.textContent ?? '').split('node build.mjs')).toHaveLength(2)
+  })
+
+  it('offers the whole matter first, says what that allows, and still lets one request through alone', () => {
+    const command = { toolName: 'run_shell', command: 'npm test', irreversible: true }
+    const { container, onDecide } = renderRow(
+      execProposal('exec.shell', { ...command, matterScope: 'work' })
+    )
+    expect(container.textContent).toContain('Covers everyone working on this task')
+    fireEvent.click(screen.getByRole('button', { name: 'Approve this matter' }))
+    expect(onDecide).toHaveBeenLastCalledWith('approved', 'matter')
+    fireEvent.click(screen.getByRole('button', { name: 'Just this once' }))
+    expect(onDecide).toHaveBeenLastCalledWith('approved')
+    cleanup()
+
+    const alone = renderRow(execProposal('exec.shell', command))
+    expect(alone.container.textContent).not.toContain('Whole matter')
+    expect(screen.queryByRole('button', { name: 'Just this once' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
+    expect(alone.onDecide).toHaveBeenLastCalledWith('approved')
+  })
+
+  it('promises a restore only when the file change can be restored', () => {
+    const file = { toolName: 'write_file', displayPath: 'src/a.ts' }
+    renderRow(execProposal('exec.file_write', { ...file, irreversible: false }))
+    expect(screen.getByText(/you can restore it/)).toBeTruthy()
+    cleanup()
+    renderRow(execProposal('exec.file_write', { ...file, irreversible: true }))
+    expect(screen.queryByText(/you can restore it/)).toBeNull()
+    expect(screen.getByText(/cannot be restored automatically/)).toBeTruthy()
+  })
+
+  it('keeps the reason an employee gave for a company change', () => {
+    renderRow(
+      sensitiveReadProposal({
+        action: 'shared_soul.set',
+        targetId: 'global',
+        summary: 'Update shared SOUL',
+        reason: 'Align team tone',
+        payloadJson: JSON.stringify({ text: '# Tone' })
+      })
+    )
+    expect(screen.getByText('Align team tone')).toBeTruthy()
+    expect(screen.getByText('Update Shared SOUL · Tone')).toBeTruthy()
+  })
+
+  it('uses the same label in inboxes that list approvals', () => {
+    expect(formatGovernanceRecordDisplay(sensitiveReadProposal(), translate).title).toBe(
+      `Read Protected File · ${PROTECTED_PATH}`
+    )
+  })
+})

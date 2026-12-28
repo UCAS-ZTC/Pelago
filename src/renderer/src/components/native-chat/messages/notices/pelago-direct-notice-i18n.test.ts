@@ -168,3 +168,78 @@ describe('localizePelagoDirectTurnNotice (W0-01 compact tools count localization
     )
   })
 })
+
+describe('approval wait notice', () => {
+  const wait = (action: string, summary: string): string =>
+    `Waiting for Founder approval (${action}): ${summary}.`
+  const suffix = '（可前往首页简报或组织治理查看详情并批准）。'
+
+  it.each([
+    ['exec.vault_proxy', 'Read sensitive credential file .env', '读取受保护的文件 · .env'],
+    ['exec.shell', 'Run terminal command: npm install\nnpm test', '执行终端命令 · npm install npm test'],
+    ['exec.file_delete', 'Delete file old notes.txt', ' · old notes.txt'],
+    ['exec.mcp_tool', 'Send file "a.pdf" via IM (feishu)', '发送文件到 IM · a.pdf'],
+    ['exec.shell', 'Start isolated code worker in "app": Fix login', '启动编码任务 · app']
+  ])('names a %s request in Chinese', (action, summary, expected) => {
+    const text = localizePelagoDirectTurnNotice(
+      wait(action, summary),
+      makeNestedTranslator(zhOverlay) as never
+    )
+    expect(text).toContain(`${expected}${suffix}`)
+    expect(text).not.toMatch(/Run terminal|Read sensitive|Delete file|Send file|Start isolated/)
+  })
+
+  it('keeps only the label when the summary has no known shape', () => {
+    expect(
+      localizePelagoDirectTurnNotice(
+        wait('exec.git_commit', 'Commit code changes in isolated branch'),
+        makeNestedTranslator(zhOverlay) as never
+      )
+    ).not.toContain('Commit code')
+  })
+})
+
+/** Action labels are stored under dotted leaf keys (`ztc.org.actions` -> `exec.shell`). */
+function makeNestedTranslator(overlay: Record<string, unknown>) {
+  const actions = (overlay as { ztc: { org: { actions: Record<string, string> } } }).ztc.org.actions
+  const base = makeTranslator(overlay)
+  return (key: string, fallback?: unknown, vars?: Record<string, unknown>) =>
+    key.startsWith('ztc.org.actions.')
+      ? (actions[key.slice('ztc.org.actions.'.length)] ?? key)
+      : base(key, fallback, vars)
+}
+
+describe('busy model service retry notice', () => {
+  it('is shown in the chat language', () => {
+    expect(
+      localizePelagoDirectTurnNotice(
+        'The model service is busy (HTTP 502); trying again (1/2).',
+        makeTranslator(zhOverlay) as never
+      )
+    ).toBe('模型服务繁忙（HTTP 502），正在自动重试（1/2）。')
+  })
+})
+
+describe('model stand-in notice', () => {
+  it('names both models in the chat language', () => {
+    expect(
+      localizePelagoDirectTurnNotice(
+        'The chosen model mine/big is not available right now; this chat uses other/group/small instead.',
+        makeTranslator(zhOverlay) as never
+      )
+    ).toBe(
+      '指定的模型 mine/big 当前不可用，本对话改用 other/group/small。请到模型路由中心检查它的网关。'
+    )
+  })
+})
+
+describe('dropped connection retry notice', () => {
+  it('is shown in the chat language', () => {
+    expect(
+      localizePelagoDirectTurnNotice(
+        'Model connection dropped before a reply arrived; trying again (1/2).',
+        makeTranslator(zhOverlay) as never
+      )
+    ).toBe('模型连接在回复之前断开，正在自动重试（1/2）。')
+  })
+})

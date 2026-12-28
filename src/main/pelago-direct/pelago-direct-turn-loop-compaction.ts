@@ -107,6 +107,7 @@ export async function applyDirectIterationCompaction(args: {
     sessionId: args.params.sessionId,
     modelId: args.activeModelId,
     ...(args.params.botId ? { botId: args.params.botId } : {}),
+    allowedTiers: args.params.allowedTiers,
     contextWindowTokens: args.activeWindowTokens,
     overheadTokens: iterBudget.overheadTokens,
     thresholdPercent,

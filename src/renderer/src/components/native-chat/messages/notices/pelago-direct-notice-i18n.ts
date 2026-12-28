@@ -1,5 +1,6 @@
 // Localizes structured Pelago Direct runtime turn-notices and upstream diagnostics emitted by main (R3-4, R2-12, R2-26).
 import type { Translate } from '@/i18n/use-translate'
+import { localizeApprovalWaitNotice } from './pelago-approval-wait-notice-i18n'
 import { localizePelagoDirectCompactionNotice } from './pelago-direct-compaction-notice-i18n'
 
 const COMPACT_TOOLS_NOTICE_RE =
@@ -14,8 +15,12 @@ const OUTPUT_LIMIT_NOTICE_RE =
   /^Response reached the model output token limit and may be incomplete\./
 const APPROVAL_WAIT_A2A_RE =
   /^Waiting for Founder approval before delegating to external A2A peer "(.+?)"(?: \((.+?)\))?\. Check Home Briefing, Org Governance, or IM\.$/
-const APPROVAL_WAIT_GENERIC_RE =
-  /^Waiting for Founder approval \((.+?)\): (.+?)\.$/
+const STREAM_RESET_RETRY_RE =
+  /^Model connection dropped before a reply arrived; trying again \((\d+)\/(\d+)\)\.$/
+const SERVICE_BUSY_RETRY_RE =
+  /^The model service is busy \(HTTP (\d+)\); trying again \((\d+)\/(\d+)\)\.$/
+const MODEL_FALLBACK_RE =
+  /^The chosen model (\S+) is not available right now; this chat uses (\S+) instead\.$/
 const BG_JOB_PROMOTED_RE =
   /^Promoted (.+) to background job ([^\s]+) to handle your new steering message\.$/
 const BG_JOB_SETTLED_RE =
@@ -163,12 +168,32 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
       { peer: peerLabel }
     )
   }
-  const genWait = APPROVAL_WAIT_GENERIC_RE.exec(trimmed)
-  if (genWait?.[2]) {
+  const approvalWait = localizeApprovalWaitNotice(trimmed, t)
+  if (approvalWait !== null) {
+    return approvalWait
+  }
+  const resetRetry = STREAM_RESET_RETRY_RE.exec(trimmed)
+  if (resetRetry?.[1] && resetRetry[2]) {
     return t(
-      'pelago.direct.waitingApprovalNotice',
-      'Waiting for Founder approval before executing: {{summary}} (open Home Briefing or Org Governance to review and approve).',
-      { summary: genWait[2] }
+      'pelago.direct.streamResetRetry',
+      'Model connection dropped before a reply arrived; trying again ({{attempt}}/{{total}}).',
+      { attempt: resetRetry[1], total: resetRetry[2] }
+    )
+  }
+  const busyRetry = SERVICE_BUSY_RETRY_RE.exec(trimmed)
+  if (busyRetry?.[1] && busyRetry[2] && busyRetry[3]) {
+    return t(
+      'pelago.direct.serviceBusyRetry',
+      'The model service is busy (HTTP {{status}}); trying again ({{attempt}}/{{total}}).',
+      { status: busyRetry[1], attempt: busyRetry[2], total: busyRetry[3] }
+    )
+  }
+  const fallback = MODEL_FALLBACK_RE.exec(trimmed)
+  if (fallback?.[1] && fallback[2]) {
+    return t(
+      'pelago.direct.modelFallback',
+      'The chosen model {{chosen}} is not available right now, so this chat uses {{used}} instead. Check its gateway in Model Routing Center.',
+      { chosen: fallback[1], used: fallback[2] }
     )
   }
   const bgPromoted = BG_JOB_PROMOTED_RE.exec(trimmed)

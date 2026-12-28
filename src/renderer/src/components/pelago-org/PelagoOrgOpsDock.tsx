@@ -272,6 +272,7 @@ export function PelagoOrgOpsDock({
           target={target}
           proposals={pendingProposals}
           audits={recentAudits}
+          delegations={delegations}
           onChanged={onRefresh}
         />
       ) : null}

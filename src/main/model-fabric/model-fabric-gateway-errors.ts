@@ -1,6 +1,7 @@
 // Dialect-shaped JSON error responses, WS 426 rejection, and synthetic model listing routes.
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { scrubUrlSecrets } from '../../shared/model-fabric/model-fabric-url-normalization'
+import { describeHtmlErrorPage } from './model-fabric-html-error-page'
 import { redactSecretsFromText } from './model-fabric-auth-headers'
 import {
   GatewayBodyTooLargeError,
@@ -79,7 +80,7 @@ export function extractUpstreamErrorMessage(redactedBody: string, status: number
         }
       }
     } catch {
-      return withStatusPrefix(trimmed.slice(0, 500), status)
+      return describeHtmlErrorPage(trimmed, status) ?? withStatusPrefix(trimmed.slice(0, 500), status)
     }
   }
   return `Upstream request failed with HTTP ${status}.`

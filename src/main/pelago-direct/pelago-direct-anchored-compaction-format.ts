@@ -1,4 +1,5 @@
 // Prompts, untrusted transcript formatter, and checkpoint message builder for L2 anchored compaction.
+import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import type { ModelFabricIrMessage, ModelFabricIrPart } from '../model-fabric/model-fabric-ir-types'
 import { isDigestTextPart } from './pelago-direct-compaction-digest'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
@@ -59,6 +60,8 @@ export type ThreeTierCompactionOptions = {
   sessionId: string
   modelId: string
   botId?: string
+  /** Effective Company -> Department -> Bot tiers the default L2 summary model may use. */
+  allowedTiers?: readonly PelagoRoutableTier[]
   contextWindowTokens: number
   overheadTokens?: number
   thresholdPercent?: number

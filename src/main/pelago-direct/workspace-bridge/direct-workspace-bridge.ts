@@ -88,7 +88,8 @@ export type DirectWorkspaceBridge = {
     replaceAll: boolean,
     opts?: DirectBridgeWriteOptions
   ): Promise<
-    { replacements: number; displayPath: string; diff?: DirectToolDiff } | { errorText: string }
+    | { replacements: number; after: string; displayPath: string; diff?: DirectToolDiff }
+    | { errorText: string }
   >
   editHashlineFile(
     rawPath: string,

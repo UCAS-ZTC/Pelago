@@ -3,6 +3,10 @@ import { randomUUID } from 'node:crypto'
 import type { PelagoExecProposalPayload } from '../../shared/ztc-bots/pelago-governance-contract'
 import { registerExecutionApprovalWaiter } from '../bots/pelago-org/pelago-exec-approval-registry'
 import {
+  findMatterGrant,
+  resolveApprovalMatterKey
+} from '../bots/pelago-org/pelago-matter-approval-grants'
+import {
   capturePostGitCommitAnchor,
   capturePreGitCommitAnchor,
   isGitCommitShellCommand
@@ -40,14 +44,20 @@ export function createPelagoDirectExecutionGovernanceBridge(
       return Boolean(bot && !bot.paused)
     },
 
+    approvedMatterProposalId: async ({ sessionId, matterScope, governancePolicy }) => {
+      const matterKey = await resolveApprovalMatterKey(runtime, sessionId)
+      return matterKey && findMatterGrant({ matterKey, scopeKey: matterScope.key, governancePolicy })
+    },
+
     requestApproval: async (input) => {
       if (input.signal?.aborted) {
         return { approved: false, interrupted: true, note: 'Session ended before approval.' }
       }
       const actor = resolveGovernanceActorInfo(runtime, input.sessionId, input.botId)
-      const [delegationId, vaultSecrets] = await Promise.all([
+      const [delegationId, vaultSecrets, matterKey] = await Promise.all([
         resolveActiveGovernanceDelegationId(runtime, input.sessionId),
-        collectActiveModelFabricVaultSecrets().catch(() => [])
+        collectActiveModelFabricVaultSecrets().catch(() => []),
+        input.matterScope ? resolveApprovalMatterKey(runtime, input.sessionId) : null
       ])
       if (input.signal?.aborted) {
         return { approved: false, interrupted: true, note: 'Session ended before approval.' }
@@ -87,7 +97,8 @@ export function createPelagoDirectExecutionGovernanceBridge(
         impactSummary: scrubLine(input.impactSummary, 400),
         fingerprint: input.fingerprint,
         ...(input.priorSha256 !== undefined ? { priorSha256: input.priorSha256 } : {}),
-        governancePolicy: input.governancePolicy
+        governancePolicy: input.governancePolicy,
+        ...(input.matterScope && matterKey ? { matterScope: input.matterScope.kind } : {})
       }
 
       // Register waiter SYNCHRONOUSLY BEFORE inserting into SQLite so an immediate decide/reject never deadlocks.
@@ -98,6 +109,15 @@ export function createPelagoDirectExecutionGovernanceBridge(
         delegationId,
         action: input.action,
         fingerprint: input.fingerprint,
+        ...(input.matterScope && matterKey
+          ? {
+              matter: {
+                matterKey,
+                scopeKey: input.matterScope.key,
+                governancePolicy: input.governancePolicy
+              }
+            }
+          : {}),
         signal: input.signal
       })
 

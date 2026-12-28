@@ -10,7 +10,20 @@ import {
   isSafeSingleGovernedBotCommand,
   isSafeSingleStructuredWorkerCommand
 } from './pelago-direct-bot-report-command'
+import {
+  BOT_COMMAND_REWRITE_REASON,
+  isRewritableBotCommand
+} from './pelago-direct-bot-command-rewrite'
 import { classifyBrowserActionGovernanceGate } from './pelago-direct-browser-governance'
+import {
+  isOwnFileDeleteCommand,
+  OWN_FILE_DELETE_REDIRECT_REASON
+} from './pelago-direct-file-delete-command'
+import {
+  directFileToolForReadCommand,
+  directFileToolRedirectReason
+} from './pelago-direct-file-read-command'
+import { type DirectReadScope, isEmployeeHome, sharedReadFolders } from './pelago-direct-plain-read'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import { sanitizeMcpSingleLineLabel } from './pelago-direct-mcp-schema'
 import {
@@ -52,8 +65,20 @@ export type ExecutionGovernanceDecision =
 
 function buildShellGovernanceProposal(
   rawCmd: string,
-  isIsolatedCommit: boolean
+  isIsolatedCommit: boolean,
+  scope: DirectReadScope
 ): ExecutionGovernanceDecision {
+  const fileTool = directFileToolForReadCommand(
+    rawCmd,
+    scope.launchDirectory,
+    sharedReadFolders(scope)
+  )
+  if (fileTool) {
+    return { mode: 'deny', reason: directFileToolRedirectReason(fileTool) }
+  }
+  if (isEmployeeHome(scope.launchDirectory) && isOwnFileDeleteCommand(rawCmd, scope)) {
+    return { mode: 'deny', reason: OWN_FILE_DELETE_REDIRECT_REASON }
+  }
   if (isIsolatedCommit) {
     return {
       mode: 'governance_proposal',
@@ -107,6 +132,9 @@ export function classifyExecutionGovernanceGate(input: {
   toolName: string
   args: Record<string, unknown>
   sessionId?: string
+  launchDirectory?: string
+  readonlyAllowedDirs?: readonly string[]
+  writableAllowedDirs?: readonly string[]
   governancePolicy: PelagoGovernancePolicy
   permissionMode: PelagoDirectPermissionMode
   isCompanyBot: boolean
@@ -254,9 +282,10 @@ export function classifyExecutionGovernanceGate(input: {
   if (!rawCmd || isStrictReadOnlyShellCommand(rawCmd, { actsForOwner: input.actsForOwner })) {
     return { mode: 'pass' }
   }
-  const isSafeLocalCommit = isGitCommitShellCommand(rawCmd)
+  const isIsolatedCommit =
+    isGitCommitShellCommand(rawCmd) && Boolean(input.isIsolatedGitWorktree)
   if (input.governancePolicy === 'approval') {
-    return buildShellGovernanceProposal(rawCmd, isSafeLocalCommit && Boolean(input.isIsolatedGitWorktree))
+    return buildShellGovernanceProposal(rawCmd, isIsolatedCommit, input)
   }
   const sessionHasFileWrites =
     input.hasSessionFileWrites === true ||
@@ -274,5 +303,8 @@ export function classifyExecutionGovernanceGate(input: {
   ) {
     return { mode: 'pass' }
   }
-  return buildShellGovernanceProposal(rawCmd, isSafeLocalCommit && Boolean(input.isIsolatedGitWorktree))
+  if (isRewritableBotCommand(rawCmd)) {
+    return { mode: 'deny', reason: BOT_COMMAND_REWRITE_REASON }
+  }
+  return buildShellGovernanceProposal(rawCmd, isIsolatedCommit, input)
 }

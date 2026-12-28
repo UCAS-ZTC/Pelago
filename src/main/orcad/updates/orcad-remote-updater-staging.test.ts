@@ -103,7 +103,8 @@ async function makeProfile() {
     ): Promise<ChildProcess> {
       const spelled = daemonRuntimeDirFor(startedUnder)
       const socketPath = getDaemonSocketPath(spelled, protocol)
-      await mkdir(dirname(socketPath), { recursive: true })
+      // The daemon refuses this shared /tmp folder unless it is private, so a looser one would break later runs.
+      await mkdir(dirname(socketPath), { recursive: true, mode: 0o700 })
       const child = spawn(
         process.execPath,
         [

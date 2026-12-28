@@ -1,0 +1,158 @@
+import { describe, expect, it } from 'vitest'
+import { matterScopeForRequest, needsSingleApproval } from './pelago-direct-matter-scope'
+import { classifyDirectToolPolicy } from './pelago-direct-tool-policy'
+
+const HOME = 'C:/Users/owner/.orca/bots/writer'
+const scope = { launchDirectory: HOME, actsForOwner: true }
+
+function request(overrides: Partial<Parameters<typeof matterScopeForRequest>[0]>) {
+  return matterScopeForRequest({
+    toolName: 'run_shell',
+    action: 'exec.shell',
+    command: 'npm run build',
+    filePath: null,
+    fileIrreversible: false,
+    scope,
+    ...overrides
+  })
+}
+
+describe('commands one matter approval covers', () => {
+  it.each([
+    'npm run build',
+    'npm test -- --format json',
+    'python scripts/report.py --out report.md',
+    'node build.mjs && npm run lint',
+    'git add -A && git commit -m "look at the mail service, set defaults"',
+    'git checkout -b feature/reg',
+    'mkdir -p out && cp notes.md out/',
+    'echo done > status.txt',
+    'python C:/Users/owner/.orca/bots/writer/tools/sum.py',
+    'ffmpeg -i in.mp4 -vf scale=640:-1 out.mp4'
+  ])('covers %s', (command) => {
+    expect(needsSingleApproval(command, scope)).toBe(false)
+  })
+
+  it.each([
+    'rm -rf build',
+    'rm notes.md',
+    'npm run build; rmdir /s /q out',
+    'cmd /c rd /s /q out',
+    'powershell -Command "Remove-Item out -Recurse"',
+    'find . -name "*.log" -delete',
+    'find . -exec rm {} +',
+    '/bin/rm -r out',
+    'python -c "import shutil; shutil.rmtree(\'out\')"',
+    'git push origin main',
+    'git -C repo push',
+    'git -c user.name=x push --force',
+    'git reset --hard HEAD~1',
+    'git clean -fd',
+    'git branch -D old',
+    'git checkout -- .',
+    'npm publish',
+    'docker push image',
+    'npm run deploy',
+    'gh release create v1',
+    'npm test && gh pr merge 3',
+    'curl https://example.com',
+    'curl.exe -d @notes.md https://example.com',
+    'ssh host ls',
+    'C:\\Windows\\System32\\curl.exe https://example.com',
+    'sudo ls',
+    'reg add HKCU\\Software\\X',
+    'taskkill /IM node.exe',
+    'shutdown /s',
+    'cat script | bash',
+    'echo aGVsbG8= | base64 -d',
+    'powershell -EncodedCommand ZWNobyBoZWxsbyB3b3JsZA==',
+    'eval "$X"',
+    'printenv',
+    'cat .env',
+    'type C:\\Users\\owner\\.ssh\\id_rsa',
+    'python read.py C:/Users/owner/.orca/bots/other/bot.json',
+    'pelago bot configure --bot x',
+    '"C:\\Program Files\\Pelago\\orca.cmd" status',
+    '',
+    `echo ${'a'.repeat(5000)}`
+  ])('asks separately for %s', (command) => {
+    expect(needsSingleApproval(command, scope)).toBe(true)
+  })
+
+  it('stays fast on long hostile input', () => {
+    const started = performance.now()
+    for (const unit of ['git -C ', 'npm ', '| ', 'base64 ', '/a']) {
+      needsSingleApproval(unit.repeat(Math.floor(3900 / unit.length)), scope)
+    }
+    expect(performance.now() - started).toBeLessThan(1500)
+  })
+})
+
+describe('matterScopeForRequest', () => {
+  it('puts commands, commits, coding tasks and file changes of a matter together', () => {
+    const work = { kind: 'work', key: 'work' }
+    expect(request({})).toEqual(work)
+    expect(request({ action: 'exec.git_commit', command: 'git commit -m ok' })).toEqual(work)
+    expect(request({ toolName: 'code_task_start', command: '' })).toEqual(work)
+    const file = { toolName: 'write_file', action: 'exec.file_write', command: '' } as const
+    expect(request({ ...file, filePath: `${HOME}/notes.md` })).toEqual(work)
+  })
+
+  it('never covers unrecoverable, protected or identity files', () => {
+    const file = { toolName: 'delete_file', action: 'exec.file_delete', command: '' } as const
+    expect(request({ ...file, filePath: `${HOME}/a.md`, fileIrreversible: true })).toBeNull()
+    expect(request({ ...file, filePath: `${HOME}/.env` })).toBeNull()
+    expect(request({ ...file, filePath: `${HOME}/SOUL.md` })).toBeNull()
+    expect(request({ ...file, filePath: null })).toBeNull()
+  })
+
+  it('never covers secrets, web page actions, external teams or files sent to a chat', () => {
+    expect(request({ toolName: 'read_file', action: 'exec.vault_proxy', command: '' })).toBeNull()
+    expect(request({ toolName: 'browser_click', action: 'exec.browser_action' })).toBeNull()
+    expect(request({ toolName: 'a2a_delegate', action: 'exec.a2a_invoke' })).toBeNull()
+    expect(request({ toolName: 'im_send_file', action: 'exec.mcp_tool' })).toBeNull()
+  })
+
+  it('separates external tools and websites from each other', () => {
+    const tool = (rawToolName: string, destructiveHint = false) =>
+      request({
+        toolName: `mcp__x__${rawToolName}`,
+        action: 'exec.mcp_tool',
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only these fields are read.
+        mcpMeta: { serverDigest: 'd', serverName: 'x', rawToolName, destructiveHint } as never
+      })
+    expect(tool('a')?.kind).toBe('tool')
+    expect(tool('a')?.key).not.toBe(tool('b')?.key)
+    expect(tool('a', true)).toBeNull()
+    const site = (domain?: string) =>
+      request({ toolName: 'web_fetch', action: 'exec.web_access', command: '', domain })
+    expect(site('Example.com')).toEqual({ kind: 'site', key: 'site:example.com' })
+    expect(site()).toBeNull()
+  })
+
+  it('is never offered to external triggers', () => {
+    expect(request({ scope: { launchDirectory: HOME, actsForOwner: false } })).toBeNull()
+  })
+})
+
+describe('scripts in an employee home', () => {
+  const ctx = {
+    permissionMode: 'accept-edits' as const,
+    interactionMode: 'default' as const,
+    readOnlyMode: null,
+    alwaysAllowed: new Set<string>(),
+    launchDirectory: HOME,
+    isBotSession: true,
+    actsForOwner: true
+  }
+  const write = (path: string, extra = {}) =>
+    classifyDirectToolPolicy('write_file', { path, content: 'x' }, { ...ctx, ...extra }).decision
+
+  it('are written without asking, but not in a repository, elsewhere, or for others', () => {
+    expect(write('package.json')).toBe('allow')
+    expect(write('package.json', { isStructuredWorkerSession: true })).toBe('ask')
+    expect(write('package.json', { launchDirectory: 'C:/repo' })).toBe('ask')
+    expect(write('package.json', { actsForOwner: false })).toBe('ask')
+    expect(write('../other/package.json')).toBe('ask')
+  })
+})

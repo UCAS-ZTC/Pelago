@@ -12,6 +12,7 @@ import {
 } from './pelago-direct-background-promotion'
 import { buildDirectJournalIdentity } from './pelago-direct-journal-input'
 import { buildDirectJournalPayload, scrubDirectToolText } from './pelago-direct-output-sanitizer'
+import { type DirectReadScope, isPlainEmployeeFile } from './pelago-direct-plain-read'
 import { isSensitiveWorkspaceSecretPath } from './pelago-direct-path-sandbox'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import {
@@ -149,7 +150,7 @@ export async function recordCollabPostExecutionAudit(args: {
 export function collectApprovedSensitiveReadPaths(
   toolName: string,
   parsedArgs: Record<string, unknown>,
-  liveCtx: Pick<DirectToolDispatchContext, 'actsForOwner' | 'launchDirectory'>
+  liveCtx: DirectReadScope
 ): string[] {
   const sensitiveReadArg =
     liveCtx.actsForOwner !== false &&
@@ -159,7 +160,12 @@ export function collectApprovedSensitiveReadPaths(
         : ''
       : ''
   const approved: string[] = []
-  if (sensitiveReadArg && isSensitiveWorkspaceSecretPath(sensitiveReadArg)) {
+  // Both gates let a plain home or shared file through, and the sandbox judges it by its full `.orca` path.
+  if (
+    sensitiveReadArg &&
+    (isSensitiveWorkspaceSecretPath(sensitiveReadArg) ||
+      isPlainEmployeeFile(sensitiveReadArg, liveCtx))
+  ) {
     approved.push(sensitiveReadArg)
     if (isAbsolute(sensitiveReadArg) && liveCtx.launchDirectory) {
       const rel = relative(resolve(liveCtx.launchDirectory), resolve(sensitiveReadArg)).replaceAll(

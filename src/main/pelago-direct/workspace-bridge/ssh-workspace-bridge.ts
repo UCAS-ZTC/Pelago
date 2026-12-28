@@ -206,7 +206,7 @@ export class SshFallbackWorkspaceBridge implements DirectWorkspaceBridge {
           await writeStringViaSftp(sftp, resolvedTarget, replaced.after)
         }))
     const diff = this.computeDiff(displayPath, `a/${displayPath}`, before, replaced.after)
-    return { replacements: replaced.count, displayPath, ...(diff ? { diff } : {}) }
+    return { replacements: replaced.count, after: replaced.after, displayPath, ...(diff ? { diff } : {}) }
   }
 
   async editHashlineFile(rawPath: string, rawEdits: readonly unknown[], opts?: DirectBridgeWriteOptions) {

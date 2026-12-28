@@ -57,8 +57,13 @@ export { gapCandidates } from './pelago-direct-compaction-gaps'
 const DEFAULT_ECONOMY_TIMEOUT_MS = 12_000
 const DEFAULT_GAP_TIMEOUT_MS = 6_000
 
-const defaultEconomyRunner: EconomyCompactionRunner = async (prompt, signal, meta) =>
-  tryRunHandoffCheckpointViaModelFabric(prompt, signal, meta?.botId ? { botId: meta.botId } : undefined)
+const buildDefaultEconomyRunner =
+  (allowedTiers: ThreeTierCompactionOptions['allowedTiers']): EconomyCompactionRunner =>
+  async (prompt, signal, meta) =>
+    tryRunHandoffCheckpointViaModelFabric(prompt, signal, {
+      ...(meta?.botId ? { botId: meta.botId } : {}),
+      ...(allowedTiers ? { allowedTiers } : {})
+    })
 
 async function runAnchoredL2Step(args: {
   split: ReturnType<typeof splitEvictedAndKeptForAnchored>
@@ -247,7 +252,7 @@ export async function runThreeTierContextCompaction(
     options.enableL2EconomyCompaction === false
       ? null
       : options.economyRunner === undefined
-        ? defaultEconomyRunner
+        ? buildDefaultEconomyRunner(options.allowedTiers)
         : options.economyRunner
   const startsWithAnchoredCheckpoint =
     l1.messages[0]?.role === 'user' && l1.messages[0].parts.some(isAnchoredCheckpointPart)

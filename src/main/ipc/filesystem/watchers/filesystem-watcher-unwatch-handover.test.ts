@@ -8,6 +8,16 @@ const { handleMock, subscribeMock, statMock } = vi.hoisted(() => ({
   statMock: vi.fn()
 }))
 
+vi.mock('../../renderer-requests/main-renderer-sender-trust', async (importOriginal) => {
+  type Registrar = { handle(channel: string, listener: unknown): void }
+  return {
+    ...(await importOriginal<object>()),
+    // Bare registrar: these cases call handlers directly; main-renderer-sender-trust.test.ts covers who may.
+    createTrustedIpcRegistrar: (ipc: Registrar) => ({
+      handle: (channel: string, _tier: string, listener: unknown) => ipc.handle(channel, listener)
+    })
+  }
+})
 vi.mock('electron', () => ({ ipcMain: { handle: handleMock } }))
 vi.mock('node:fs/promises', () => ({ stat: vi.fn(async () => ({ isDirectory: () => true })) }))
 vi.mock('../../../filesystem/asar-transparent-fs', () => ({ statWithoutArchiveLock: statMock }))

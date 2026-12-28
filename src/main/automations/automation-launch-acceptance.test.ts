@@ -206,7 +206,8 @@ function groupRoom(): BotGroupRuntime {
     changed: () => {},
     runtime: {
       bots: { list: () => [bot], enabled: () => true },
-      ensureStructuredAgentSessionHost: async () => {}
+      ensureStructuredAgentSessionHost: async () => {},
+      pelagoOrg: { listDepartments: async () => [] }
     },
     store: {
       memberOf: () => ({ member: { botId: bot.id }, group: { id: 'room-1' }, threadId: null }),
@@ -217,6 +218,16 @@ function groupRoom(): BotGroupRuntime {
       pendingContext: () => '',
       message: () => posted,
       update: () => {},
+      patchTurn: (
+        _messageId: string,
+        operationId: string,
+        change: (turn: BotGroupMessage['turns'][number]) => BotGroupMessage['turns'][number]
+      ) => {
+        posted &&= {
+          ...posted,
+          turns: posted.turns.map((turn) => (turn.operationId === operationId ? change(turn) : turn))
+        }
+      },
       delivered: () => {}
     }
   } as unknown as BotGroupRuntime
@@ -362,7 +373,10 @@ describe('a launch counts as taken once its agent has the prompt', () => {
     const { dispatcher, results } = agentIdentityDispatcher(unusedChats(), groupRoom())
     const service = new AutomationService(store, { botDispatcher: dispatcher })
 
-    const run = await failThenWake(service, store, automation.id, LIMIT, started.release)
+    // Admission waits for the room's routing policy, read from disk while the clock is faked.
+    const run = await failThenWake(service, store, automation.id, LIMIT, started.release, () =>
+      expect(host.committed).toEqual(['prompt'])
+    )
 
     expect(run).toMatchObject({ status: 'completed' })
     expect(host.committed).toEqual(['prompt'])

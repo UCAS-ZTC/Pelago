@@ -5,6 +5,8 @@ import { extractBrowserActionProposalFields } from './pelago-direct-browser-gove
 import type { ControlledBrowserPinnedTargetExpectation } from './pelago-direct-browser-port'
 import type { PelagoDirectA2aPrecheckSuccess } from './pelago-direct-collab-a2a-ops'
 import { classifyExecutionGovernanceGate } from './pelago-direct-governance-policy'
+import { resolveSandboxedDirPath } from './pelago-direct-path-sandbox'
+import { isRestorablePlainDelete, matterScopeForRequest } from './pelago-direct-matter-scope'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import {
   hasDirectSessionFileWrites,
@@ -18,6 +20,7 @@ import {
 } from './pelago-direct-tool-exec-audit'
 import { buildExecutionApprovalRequest } from './pelago-direct-tool-exec-proposal'
 import { verifyPostApprovalExecutionToctou } from './pelago-direct-tool-exec-toctou'
+import { extractWebAccessProposalFields } from './pelago-direct-web-governance'
 import {
   precheckAndAuditVaultProxy,
   type PinnedVaultApprovalState,
@@ -83,6 +86,9 @@ export async function evaluateExecutionGovernanceGate(
     toolName: call.name,
     args: parsedArgs,
     sessionId: ctx.sessionId,
+    launchDirectory: ctx.launchDirectory,
+    readonlyAllowedDirs: ctx.readonlyAllowedDirs,
+    writableAllowedDirs: ctx.writableAllowedDirs,
     governancePolicy,
     permissionMode: ctx.permissionMode,
     isCompanyBot,
@@ -114,6 +120,17 @@ export async function evaluateExecutionGovernanceGate(
     return {
       kind: 'deny',
       reason: 'Execution governance approval bridge is unavailable; refusing unapproved action.'
+    }
+  }
+
+  if (call.name === 'run_shell') {
+    // A folder the command may not run in fails anyway, so say it before asking the owner.
+    const folderError = await resolveSandboxedDirPath(ctx.launchDirectory, shellCwd).then(
+      () => null,
+      (error: unknown) => (error instanceof Error ? error.message : 'Invalid working folder.')
+    )
+    if (folderError) {
+      return { kind: 'deny', reason: `Nothing was run. ${folderError}` }
     }
   }
 
@@ -165,9 +182,41 @@ export async function evaluateExecutionGovernanceGate(
         isExternalSharedMutation: isAuthorizedSharedDeliverableMutation,
         isBotHomeSession: ctx.isBotHomeSession === true,
         worktreeId: ctx.worktreeId,
-        readOnlyHashOnly: true
+        // A delete may run without asking only once its content is saved, so save it now.
+        readOnlyHashOnly: call.name !== 'delete_file'
       })
     : null
+  const actorBotId = ctx.botId ?? ctx.initialBotId ?? undefined
+  const filePath = resolvedFile?.absPath ?? null
+  if (
+    isRestorablePlainDelete({
+      toolName: call.name,
+      governancePolicy,
+      filePath,
+      snapshot: preApprovalSnap,
+      scope: ctx
+    })
+  ) {
+    return actorBotId && bridge.isBotActive && !bridge.isBotActive(actorBotId)
+      ? { kind: 'deny', reason: 'Employee is currently paused or unavailable; refusing to execute.' }
+      : { kind: 'approved', governancePolicy }
+  }
+  const matterScope = matterScopeForRequest({
+    toolName: call.name,
+    action: decision.action,
+    command: readDirectArgStr(parsedArgs, 'command'),
+    domain: extractWebAccessProposalFields(call.name, parsedArgs).domain,
+    mcpMeta,
+    filePath,
+    fileIrreversible: preApprovalSnap === null || preApprovalSnap.irreversible === true,
+    scope: ctx
+  })
+  const matterProposalId =
+    matterScope && bridge.approvedMatterProposalId
+      ? await bridge
+          .approvedMatterProposalId({ sessionId: ctx.sessionId, matterScope, governancePolicy })
+          .catch(() => null)
+      : null
   const diffPreview = resolvedFile
     ? await buildPreApprovalFileDiffPreview(
         call.name,
@@ -178,7 +227,6 @@ export async function evaluateExecutionGovernanceGate(
     : undefined
 
   const browserFields = extractBrowserActionProposalFields(call.name, parsedArgs, ctx.sessionId)
-  const actorBotId = ctx.botId ?? ctx.initialBotId ?? undefined
   const { waitNotice, request } = buildExecutionApprovalRequest({
     call,
     parsedArgs,
@@ -193,10 +241,15 @@ export async function evaluateExecutionGovernanceGate(
     precheckedVault,
     precheckedA2a,
     browserFields,
-    diffPreview
+    diffPreview,
+    matterScope
   })
-  ctx.emitApprovalWaitNotice?.(waitNotice)
-  const approval = await bridge.requestApproval(request)
+  if (!matterProposalId) {
+    ctx.emitApprovalWaitNotice?.(waitNotice)
+  }
+  const approval: Awaited<ReturnType<typeof bridge.requestApproval>> = matterProposalId
+    ? { approved: true, proposalId: matterProposalId }
+    : await bridge.requestApproval(request)
 
   if (approval.interrupted || ctx.signal.aborted) {
     return {

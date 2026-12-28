@@ -45,12 +45,10 @@ const DECLINED_SCREEN = [
   '? for shortcuts                                accept-edits'
 ]
 
-let db: OrchestrationDb | undefined
 
 afterEach(() => {
   setPluginHookRunner(null)
-  db?.close()
-  db = undefined
+  // Databases are in memory and stay open: an approval's dialog poll may still read its own once more.
 })
 
 async function setupRuntimeApprovalWorker(options: {
@@ -60,7 +58,6 @@ async function setupRuntimeApprovalWorker(options: {
 }) {
   const runtime = new OrcaRuntimeService(null)
   const database = new OrchestrationDb(':memory:')
-  db = database
   runtime.setOrchestrationDb(database)
 
   const ptyId = 'pty-agy-sec'
@@ -528,7 +525,6 @@ describe('Antigravity terminal approval security boundaries', () => {
   it('refuses Allow on Claude terminal holds and chat prompts when cross-line redaction collapses tool input', async () => {
     const token = 'dcap_fabricatedToken0123456789abcd'
     const database = new OrchestrationDb(':memory:')
-    db = database
     const run = database.createRun({
       objective: 'claude hold redaction gate',
       coordinatorHandle: null,

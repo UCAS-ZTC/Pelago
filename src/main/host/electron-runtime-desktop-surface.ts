@@ -3,6 +3,7 @@ import { sanitizePelagoUserText } from '../../shared/i18n/pelago-brand-copy'
 import { isResourceWindowVisible } from '../window/visibility/resource-view-admission'
 import { readDesktopAwayState } from '../notifications/desktop-away-state'
 import { showDesktopNotification } from '../notifications/desktop-notification'
+import { revealAppOnNotificationClick } from './electron-notification-reveal'
 import type { RuntimeDesktopSurface } from '../runtime/construction/runtime-desktop-surface'
 import { electronRendererWindows } from './electron-renderer-windows'
 import { translateMain } from '../i18n/main-i18n'
@@ -26,14 +27,18 @@ export const electronRuntimeDesktopSurface: RuntimeDesktopSurface = {
       return null
     }
   },
-  showNotification: ({ title, body, sound }) => {
+  showNotification: ({ title, body, sound, revealOnClick }) => {
     if (!Notification.isSupported()) {
       return false
     }
     const safeTitle = sanitizePelagoUserText(title)
     const safeBody = sanitizePelagoUserText(body)
     const show = ({ silent, play }: ChosenNotificationSound): void => {
-      showDesktopNotification(new Notification({ title: safeTitle, body: safeBody, silent }))
+      const notification = new Notification({ title: safeTitle, body: safeBody, silent })
+      if (revealOnClick) {
+        revealAppOnNotificationClick(notification)
+      }
+      showDesktopNotification(notification)
       play?.()
     }
     const chosen = resolveChosenNotificationSound(sound)

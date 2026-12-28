@@ -110,9 +110,13 @@ const BOT_ITEM_SET_SPEC: FlagSpec = {
     '--status',
     '--note',
     '--reason',
-    '--comment'
+    '--comment',
+    // A question for the owner; asking it must not need an approval of its own.
+    '--ask',
+    '--option',
+    '--recommended'
   ]),
-  boolFlags: new Set(['--json'])
+  boolFlags: new Set(['--json', '--multi'])
 }
 
 const BOT_ITEM_COMMENT_SPEC: FlagSpec = {

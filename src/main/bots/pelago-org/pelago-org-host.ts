@@ -3,6 +3,7 @@ import { access } from 'node:fs/promises'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoDepartmentRecord, PelagoGroupMetaRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { isPelagoExecutionGovernanceAction, type PelagoGovernanceProposalRecord, type PelagoProposalStatus } from '../../../shared/ztc-bots/pelago-governance-contract'
+import { withPelagoApprovalOwnerNotices } from './pelago-approval-owner-notice'
 import { cancelExecutionApprovalsForBot } from './pelago-exec-approval-registry'
 import type { StructuredAgentSessionRequestFailure } from '../../native-chat/agent-session-wire/observations/structured-agent-session-request-failures'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
@@ -206,10 +207,7 @@ export class PelagoOrgHost {
       try { listener(event) } catch (err) { console.warn('[pelago-org] proposal listener threw', err) }
     }
   }
-  createProposal = async (
-    input: PelagoProposalCreateInput,
-    options?: { silentImPush?: boolean }
-  ) => {
+  createProposal = async (input: PelagoProposalCreateInput, options?: { silentImPush?: boolean }) => {
     const saved = await this.notifySaved(() => this.store().createProposal(input))
     this.emitProposalEvent({
       kind: 'created',
@@ -319,4 +317,4 @@ export class PelagoOrgHost {
 
 export const createRuntimePelagoOrg = (
   runtime: OrcaRuntimeService, db: Pick<BotsDbWorkerClient, 'org'>, notify: () => void, readUiLanguage?: () => string | undefined
-): PelagoOrgHost => new PelagoOrgHost({ db, runtime: () => runtime, notify, readUiLanguage })
+): PelagoOrgHost => withPelagoApprovalOwnerNotices(runtime, new PelagoOrgHost({ db, runtime: () => runtime, notify, readUiLanguage }))

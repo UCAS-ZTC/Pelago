@@ -122,12 +122,20 @@ export async function runPelagoDirectManualCompaction(
     Math.max(1024, Math.floor(currentBytes * 0.45))
   )
 
+  const allowedTiers =
+    bot && session.deps.resolveBotAllowedTiers
+      ? await session.deps
+          .resolveBotAllowedTiers(bot, session.deps.readActsForOwner?.() ?? true)
+          .catch(() => ['economy'] as const)
+      : undefined
+
   const compacted =
     replayed.messages.length > 2
       ? await compactDirectContextThreeTier(replayed.messages, {
           sessionId,
           modelId,
           ...(bot?.id ? { botId: bot.id } : {}),
+          allowedTiers,
           contextWindowTokens: profile.contextWindowTokens,
           overheadTokens: budget.overheadTokens,
           thresholdPercent: 5,

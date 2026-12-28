@@ -1,0 +1,36 @@
+// Shell commands that delete a few ordinary files of the employee's own (`rm notes.md`). A shell delete cannot
+// be undone and must be approved; `delete_file` saves the content first, so the model is sent there.
+import { needsSingleApproval } from './pelago-direct-matter-scope'
+import { type DirectReadScope, isPlainEmployeeFile } from './pelago-direct-plain-read'
+
+const DELETE_WORD_RE = /(^|[\s;&|("'\x60])(?:rm|del|erase|unlink|remove-item)(?=\s)/gi
+/** Whole folders and wildcards are not "a few files". */
+const BULK_RE = /[*?]|\s(?:-[fivd]*r[fivd]*|-re\w*|--recursive|\/s)(?=$|[\s;&|"')])/i
+const SWITCH_RE = /^\/[a-z]$/i
+
+function isOwnPathOrWord(token: string, scope: DirectReadScope): boolean {
+  if (SWITCH_RE.test(token)) {
+    return true
+  }
+  // A variable or `..` can point anywhere.
+  if (/^~|[$%]|(?:^|[\\/])\.\.(?:$|[\\/])/.test(token)) {
+    return false
+  }
+  return !/^(?:[a-z]:|[\\/])/i.test(token) || isPlainEmployeeFile(token, scope)
+}
+
+/** True when `delete_file` can do the deleting and nothing else in the command needs its own approval. */
+export function isOwnFileDeleteCommand(command: string, scope: DirectReadScope): boolean {
+  const rest = command.replace(DELETE_WORD_RE, '$1echo')
+  return (
+    rest !== command &&
+    !BULK_RE.test(command) &&
+    !needsSingleApproval(rest, scope) &&
+    command
+      .split(/[\s"'`=;|&<>()@,]+/)
+      .every((token) => token === '' || isOwnPathOrWord(token, scope))
+  )
+}
+
+export const OWN_FILE_DELETE_REDIRECT_REASON =
+  'Nothing was run. Delete files with the delete_file tool, one call per file: it saves the content first, so an ordinary file needs no owner approval. Run any other part of this command on its own.'

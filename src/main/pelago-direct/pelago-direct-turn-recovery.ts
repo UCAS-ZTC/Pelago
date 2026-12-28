@@ -10,7 +10,10 @@ import type {
   ModelFabricIrTool
 } from '../model-fabric/model-fabric-ir-types'
 import { compactDirectContextThreeTier } from './pelago-direct-context-compaction'
-import type { EconomyCompactionRunner } from './pelago-direct-anchored-compaction'
+import type {
+  EconomyCompactionRunner,
+  ThreeTierCompactionOptions
+} from './pelago-direct-anchored-compaction'
 import { estimateIrMessageTokens } from './pelago-direct-context-budget'
 import {
   getSessionCalibrationState,
@@ -108,6 +111,7 @@ export async function applyEmergencyOverflowCompaction(args: {
   sessionId?: string
   modelId?: string
   botId?: string
+  allowedTiers?: ThreeTierCompactionOptions['allowedTiers']
   contextWindowTokens?: number
   messages: ModelFabricIrMessage[]
   pinnedCurrentTurnIndex: number
@@ -131,6 +135,7 @@ export async function applyEmergencyOverflowCompaction(args: {
     sessionId: args.sessionId ?? 'emergency',
     modelId: args.modelId ?? 'unknown',
     ...(args.botId ? { botId: args.botId } : {}),
+    allowedTiers: args.allowedTiers,
     contextWindowTokens: args.contextWindowTokens ?? Math.max(2_048, args.liveTurnTokenBudget * 2),
     maxTokens: emergencyTokenLimit,
     digestMaxBytes: Math.min(args.digestMaxBytes, 2_048),
@@ -183,6 +188,7 @@ export async function applyEmergencyOverflowCompaction(args: {
  * 1. Chat-only models rejecting native `tools` (switches cleanly to tool-free chat mode).
  * 2. Context-window overflow HTTP 400/413 errors (emergency compaction + retry up to 2x).
  * 3. Non-vision models rejecting tool-result screenshots (strips screenshots + retry).
+ * 4. Gateway errors before any reply (short wait + retry up to 2x per turn).
  */
 export async function streamDirectWithRecovery(args: {
   params: PelagoDirectTurnParams
@@ -197,6 +203,7 @@ export async function streamDirectWithRecovery(args: {
   secrets: readonly string[]
   getActiveTools: (toolsDisabled: boolean) => readonly ModelFabricIrTool[]
   buildIr: (toolsDisabled: boolean) => ModelFabricIrRequest
+  retryGatewayError?: (error: unknown) => Promise<boolean>
   emitNotice?: (text: string, presentation?: 'turn-notice' | 'compaction') => void
 }): Promise<StreamWithRecoveryOutcome> {
   let toolsDisabled = args.toolsDisabled
@@ -253,6 +260,7 @@ export async function streamDirectWithRecovery(args: {
             sessionId: args.params.sessionId,
             modelId: args.activeSelection.modelId,
             botId: args.params.botId,
+            allowedTiers: args.params.allowedTiers,
             contextWindowTokens: args.contextWindowTokens,
             messages: args.messages,
             pinnedCurrentTurnIndex: pinnedIdx,
@@ -287,6 +295,8 @@ export async function streamDirectWithRecovery(args: {
         strippedImages = true
         continue
       }
+      if (await args.retryGatewayError?.(error)) { continue }
+      if (args.params.signal.aborted) { return { kind: 'interrupted' } }
       return {
         kind: 'failed',
         errorMessage: scrubDirectToolText(

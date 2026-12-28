@@ -17,7 +17,9 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { parseDelegationUiDeliverables } from '@/components/pelago-org/PelagoDelegationDeliverablesStrip'
+import { approvalMatterEffect } from '@/components/pelago-org/pelago-approval-copy'
 import { isGovernanceProposalIrreversible } from '@/components/pelago-org/pelago-governance-format'
+import type { PelagoApprovalScope } from '@/components/pelago-org/pelago-org-client'
 import {
   extractStagedWritePreview,
   PelagoStagedWriteDiffPreview
@@ -48,7 +50,8 @@ export function PelagoNeedsYouRow({
   onDecideProposal: (
     proposalId: string,
     decision: 'approved' | 'rejected',
-    expectedScreenAskId?: string
+    expectedScreenAskId?: string,
+    scope?: PelagoApprovalScope
   ) => void
   onResolveExternalCliAsk?: (
     askId: string,
@@ -74,6 +77,7 @@ export function PelagoNeedsYouRow({
   const passedCodeChecks = allCodeChecks.filter((c) => c.exitCode === 0 && !c.timedOut).length
   const isIrreversibleApproval =
     item.kind === 'approval' && isGovernanceProposalIrreversible(item.proposal)
+  const matterEffect = item.kind === 'approval' ? approvalMatterEffect(item.proposal, t) : null
   const hasStagedDiffApproval =
     item.kind === 'approval' && extractStagedWritePreview(item.proposal).length > 0
 
@@ -183,15 +187,35 @@ export function PelagoNeedsYouRow({
               type="button"
               size="xs"
               disabled={busy}
-              onClick={() => onDecideProposal(item.proposal.proposalId, 'approved', item.screenAskId)}
+              title={matterEffect ?? undefined}
+              onClick={() =>
+                matterEffect
+                  ? onDecideProposal(item.proposal.proposalId, 'approved', item.screenAskId, 'matter')
+                  : onDecideProposal(item.proposal.proposalId, 'approved', item.screenAskId)
+              }
             >
               <Check className="size-3" aria-hidden />
               <span>
-                {hasStagedDiffApproval
-                  ? t('ztc.org.proposals.approveAndActivate', 'Approve & Activate')
-                  : t('ztc.org.proposals.approve', 'Approve')}
+                {matterEffect
+                  ? t('ztc.org.matter.approve', 'Approve this matter')
+                  : hasStagedDiffApproval
+                    ? t('ztc.org.proposals.approveAndActivate', 'Approve & Activate')
+                    : t('ztc.org.proposals.approve', 'Approve')}
               </span>
             </Button>
+            {matterEffect ? (
+              <Button
+                type="button"
+                size="xs"
+                variant="secondary"
+                disabled={busy}
+                onClick={() =>
+                  onDecideProposal(item.proposal.proposalId, 'approved', item.screenAskId)
+                }
+              >
+                {t('ztc.org.matter.approveOnce', 'Just this once')}
+              </Button>
+            ) : null}
             <Button
               type="button"
               size="xs"

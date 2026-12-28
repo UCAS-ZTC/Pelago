@@ -62,7 +62,9 @@ function seedWorkspace(initialTitle = 'Initial terminal') {
     worktreesByRepo: { [TEST_REPO.id]: [worktree] },
     settings: {
       ...getDefaultSettings('/synthetic'),
-      nativeChatProviders: {}
+      nativeChatProviders: {},
+      // Pelago lists external agents only once the user enables them.
+      pelagoEnabledExternalAgents: ['claude', 'codex']
     },
     activeWorktreeId: worktree.id,
     activeGroupIdByWorktree: { [worktree.id]: groupId },

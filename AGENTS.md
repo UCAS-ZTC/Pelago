@@ -53,3 +53,14 @@ Before modifying hardened subsystems — packaging & `orcad-template`, Model Rou
   - Keep headless runtime, CLI, and `orcad` bundles 100% free of `electron` imports (`pnpm run check:runtime-electron-ratchet`) and 100% ASCII-clean (use `\uXXXX` escapes inside server-reachable regex literals for non-ASCII characters).
   - Keep every checked-in test collected by a runner (`pnpm run check:test-file-runners`) and run `pnpm run check:ratchets` when touching guarded boundaries.
 - **Incident closure**: Every P0/P1 incident or cross-version regression requires a concise [`postmortem/YYYYMMDD-<slug>.md`](postmortem/README.md) report linked to a permanent Regression Fence test.
+
+## 6. Several Agents, One Repository
+
+Different agents (Claude, GPT, Gemini, and others) work here at the same time and cannot see each other's sessions. Git and pull requests are the only shared state.
+
+- **One task, one branch, one worktree**: Start each task from the latest `origin/main` on a branch named `<agent>/<task>`. **NEVER** commit, reset, rebase, stash, or clean in another agent's branch or worktree.
+- **Claim before editing**: Run `gh pr list` first. Then push the branch and open a **draft** PR that names the area and the main files you will change. If an open PR already covers those files, stop and ask the owner.
+- **`main` changes only through a PR**: No direct pushes to `main`. A PR is ready when `Pelago Full Tests`, `Pelago Core CI`, and the privacy check are green. The owner decides when it merges.
+- **One release agent**: Only the agent the owner names for a version bumps version numbers, edits release notes, tags, or publishes. A release is cut from `main`, never from an unmerged branch.
+- **Sync after every merge**: When `main` moves, merge `origin/main` into your branch before continuing. Resolve conflicts by keeping both intents; if you cannot tell the intent, ask the owner.
+- **Hand over in the PR**: State what changed, what you checked, and what is still unchecked. Unpushed work does not exist for the other agents.

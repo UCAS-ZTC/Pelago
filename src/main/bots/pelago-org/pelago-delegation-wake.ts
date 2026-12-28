@@ -34,6 +34,12 @@ export const RECOVERABLE_DELEGATION_STATUSES: readonly PelagoDelegationStatus[] 
   'stalled'
 ]
 
+/** A failed run can still be finished later, when a subordinate's result wakes the employee again. */
+export const REPORTABLE_DELEGATION_STATUSES: readonly PelagoDelegationStatus[] = [
+  ...RECOVERABLE_DELEGATION_STATUSES,
+  'failed'
+]
+
 /** Resolves the live superior bot AND safe target sessionId (never forwards a deleted/paused issuer's sessionId). */
 export function resolveSuperiorTargetForDelegation(
   bots: readonly Bot[],
@@ -79,11 +85,7 @@ export async function wakeDelegationSuperior(
   if (!target.bot) {
     return
   }
-  const messageId = buildDelegationWakeMessageId(
-    effectiveDelegation.delegationId,
-    effectiveDelegation.revisionCount,
-    kind
-  )
+  const messageId = buildDelegationWakeMessageId(effectiveDelegation, kind, Date.now())
   await deps
     .withdrawQueuedDelegationWakes?.(target.bot, target.sessionId, effectiveDelegation.delegationId, {
       keepMessageId: messageId

@@ -212,11 +212,15 @@ export function fetchPelagoDesktopBriefingStatus(
   return callRuntimeRpc(target, 'pelago.digest.status', {})
 }
 
+/** `matter` also approves later requests of the same kind for the same matter. */
+export type PelagoApprovalScope = 'once' | 'matter'
+
 export function decidePelagoProposal(
   params: {
     proposalId: string
     decision: 'approved' | 'rejected'
     note?: string
+    scope?: PelagoApprovalScope
     expectedScreenAskId?: string
   },
   target: PelagoOrgRpcTarget = defaultTarget()
