@@ -86,6 +86,8 @@ export type OwnerNotice = {
   phone?: false
   /** False when this host's windows already show it, like an access request's toast. */
   desktop?: false
+  /** Clicking the banner brings the app window forward. */
+  revealOnClick?: true
 }
 
 export class RuntimeMobileNotificationController {
@@ -324,7 +326,9 @@ export class RuntimeMobileNotificationController {
         volume: settings.customSoundVolume
       }
       try {
-        getRuntimeDesktopSurface().showNotification({ title, body, sound })
+        getRuntimeDesktopSurface().showNotification({
+          title, body, sound, revealOnClick: notice.revealOnClick
+        })
       } catch {
         // Headless runtimes still relay the notice to phones.
       }

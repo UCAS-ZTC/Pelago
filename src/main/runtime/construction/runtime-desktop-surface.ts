@@ -34,6 +34,8 @@ export type RuntimeDesktopSurface = {
     title: string
     body: string
     sound?: DesktopNotificationSound
+    /** Clicking the banner brings the app window forward. */
+    revealOnClick?: boolean
   }): boolean
   /** Sends to every open renderer window. Absent where there is no desktop. */
   sendToRenderers?(channel: string, payload: unknown): void

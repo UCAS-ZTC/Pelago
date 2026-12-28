@@ -2805,7 +2805,66 @@
         "exec.browser_action": "受控内置浏览器操作",
         "exec.a2a_invoke": "跨团队 A2A 外部委派"
       },
+      "approvalAlert": {
+        "titleOne": "有一项审批等你处理",
+        "titleMany": "有 {{total}} 项审批等你处理",
+        "review": "去处理"
+      },
+      "approvalAsk": {
+        "sensitive_read": "{{actor}} 想读取一个受保护的文件",
+        "im_send_file": "{{actor}} 想把一个文件发到 IM 聊天",
+        "code_task": "{{actor}} 想启动一个编码任务",
+        "build_script": "{{actor}} 想修改构建、测试或钩子脚本",
+        "file_write": "{{actor}} 想修改一个文件",
+        "file_delete": "{{actor}} 想删除一个文件",
+        "git_commit": "{{actor}} 想在隔离分支提交代码",
+        "shell": "{{actor}} 想运行一条命令",
+        "mcp_tool": "{{actor}} 想使用一个外部工具",
+        "web_access": "{{actor}} 想访问网络",
+        "vault_proxy": "{{actor}} 想用已保存的凭据访问外部服务",
+        "browser_action": "{{actor}} 想在网页上执行操作",
+        "a2a_invoke": "{{actor}} 想把任务交给外部团队",
+        "pipeline_gate": "{{actor}} 请你确认 SOP 产线是否继续",
+        "org_change": "{{actor}} 申请修改公司设置"
+      },
+      "approvalEffect": {
+        "sensitive_read": "文件内容会交给{{actor}}使用的 AI 模型。文件里如果有密码或密钥，也可能一并交出，之后无法收回。",
+        "im_send_file": "文件会立即发到 IM 聊天，发出后 Pelago 无法撤回。",
+        "code_task": "编码员工会在新的隔离分支里改文件、跑测试，不会直接改动主分支。",
+        "build_script": "脚本会被修改。这类脚本之后可能自动运行，请先看清改动内容。",
+        "file_write": "文件会被修改。修改前会保存快照，可在审计记录中恢复。",
+        "file_write_final": "文件会被修改，且无法自动恢复。",
+        "file_delete": "文件会被删除。删除前会保存快照，可在审计记录中恢复。",
+        "file_delete_final": "文件会被删除，且无法自动恢复。",
+        "git_commit": "只在隔离分支生成一次本地提交，不会推送到主分支，可在审计记录中撤销。",
+        "shell": "命令会立即运行，产生的改动无法自动撤销。",
+        "mcp_tool": "外部工具会立即运行，Pelago 无法撤销它产生的结果。",
+        "web_access": "会向外部网站发出请求，发出后无法撤回。本机和内网地址始终禁止访问。",
+        "vault_proxy": "会用你保存的凭据访问这个外部服务，发出后无法撤回。凭据不会透露给 AI 模型。",
+        "browser_action": "会在网页上点击或提交内容，可能改动该网站的数据，且无法自动撤销。",
+        "a2a_invoke": "脱敏后的任务内容会发给外部团队，发出后无法撤回。",
+        "pipeline_gate": "产线会继续执行下一步。",
+        "org_change": "这项变更会立即生效。",
+        "rejectExec": "不会执行。{{actor}}会收到驳回结果和你填写的备注。",
+        "rejectChange": "不会做任何改动。"
+      },
+      "approvalField": {
+        "file": "文件",
+        "subject": "内容",
+        "cwd": "所在目录",
+        "task": "所属任务",
+        "reason": "理由",
+        "ifApproved": "批准后",
+        "ifRejected": "驳回后"
+      },
+      "approvalLabel": {
+        "sensitive_read": "读取受保护的文件",
+        "im_send_file": "发送文件到 IM",
+        "code_task": "启动编码任务"
+      },
       "proposals": {
+        "protectedFileShort": "受保护文件",
+        "rawRecord": "原始记录（排查问题用）",
         "title": "待创始人审批的治理与执行请求",
         "desc": "模式 A 的高危操作或模式 C 的文件改动、终端命令、外部工具与组织变更会汇总在此，支持桌面与手机 IM 一键批准或驳回。",
         "empty": "当前没有等待审批的提案或执行请求。",

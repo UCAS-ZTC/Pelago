@@ -2805,7 +2805,66 @@
         "exec.browser_action": "受控內建瀏覽器操作",
         "exec.a2a_invoke": "跨團隊 A2A 外部委派"
       },
+      "approvalAlert": {
+        "titleOne": "有一項審批等你處理",
+        "titleMany": "有 {{total}} 項審批等你處理",
+        "review": "前往處理"
+      },
+      "approvalAsk": {
+        "sensitive_read": "{{actor}} 想讀取一個受保護的檔案",
+        "im_send_file": "{{actor}} 想把一個檔案傳到 IM 聊天",
+        "code_task": "{{actor}} 想啟動一個編碼任務",
+        "build_script": "{{actor}} 想修改建置、測試或掛鉤指令稿",
+        "file_write": "{{actor}} 想修改一個檔案",
+        "file_delete": "{{actor}} 想刪除一個檔案",
+        "git_commit": "{{actor}} 想在隔離分支提交程式碼",
+        "shell": "{{actor}} 想執行一條命令",
+        "mcp_tool": "{{actor}} 想使用一個外部工具",
+        "web_access": "{{actor}} 想存取網路",
+        "vault_proxy": "{{actor}} 想用已儲存的憑證存取外部服務",
+        "browser_action": "{{actor}} 想在網頁上執行操作",
+        "a2a_invoke": "{{actor}} 想把任務交給外部團隊",
+        "pipeline_gate": "{{actor}} 請你確認 SOP 產線是否繼續",
+        "org_change": "{{actor}} 申請修改公司設定"
+      },
+      "approvalEffect": {
+        "sensitive_read": "檔案內容會交給{{actor}}使用的 AI 模型。檔案裡如果有密碼或金鑰，也可能一併交出，之後無法收回。",
+        "im_send_file": "檔案會立即傳到 IM 聊天，傳出後 Pelago 無法撤回。",
+        "code_task": "編碼員工會在新的隔離分支裡改檔案、跑測試，不會直接改動主分支。",
+        "build_script": "指令稿會被修改。這類指令稿之後可能自動執行，請先看清改動內容。",
+        "file_write": "檔案會被修改。修改前會儲存快照，可在稽核紀錄中復原。",
+        "file_write_final": "檔案會被修改，且無法自動復原。",
+        "file_delete": "檔案會被刪除。刪除前會儲存快照，可在稽核紀錄中復原。",
+        "file_delete_final": "檔案會被刪除，且無法自動復原。",
+        "git_commit": "只在隔離分支產生一次本機提交，不會推送到主分支，可在稽核紀錄中撤銷。",
+        "shell": "命令會立即執行，產生的改動無法自動撤銷。",
+        "mcp_tool": "外部工具會立即執行，Pelago 無法撤銷它產生的結果。",
+        "web_access": "會向外部網站發出請求，發出後無法撤回。本機和內網位址始終禁止存取。",
+        "vault_proxy": "會用你儲存的憑證存取這個外部服務，發出後無法撤回。憑證不會透露給 AI 模型。",
+        "browser_action": "會在網頁上點擊或提交內容，可能改動該網站的資料，且無法自動撤銷。",
+        "a2a_invoke": "脫敏後的任務內容會傳給外部團隊，傳出後無法撤回。",
+        "pipeline_gate": "產線會繼續執行下一步。",
+        "org_change": "這項變更會立即生效。",
+        "rejectExec": "不會執行。{{actor}}會收到駁回結果和你填寫的備註。",
+        "rejectChange": "不會做任何改動。"
+      },
+      "approvalField": {
+        "file": "檔案",
+        "subject": "內容",
+        "cwd": "所在目錄",
+        "task": "所屬任務",
+        "reason": "理由",
+        "ifApproved": "核准後",
+        "ifRejected": "駁回後"
+      },
+      "approvalLabel": {
+        "sensitive_read": "讀取受保護的檔案",
+        "im_send_file": "傳送檔案到 IM",
+        "code_task": "啟動編碼任務"
+      },
       "proposals": {
+        "protectedFileShort": "受保護檔案",
+        "rawRecord": "原始紀錄（排查問題用）",
         "title": "待創辦人審批的治理與執行請求",
         "desc": "模式 A 的高危操作或模式 C 的檔案改動、終端命令、外部工具與組織變更會彙總於此，支援桌面與手機 IM 一鍵核准或駁回。",
         "empty": "目前沒有等待審批的提案或執行請求。",

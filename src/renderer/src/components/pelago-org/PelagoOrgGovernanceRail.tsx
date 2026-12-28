@@ -243,6 +243,7 @@ export function PelagoOrgGovernanceRail({
                 target={target}
                 proposals={pendingProposals}
                 audits={recentAudits}
+                delegations={delegations}
                 sections="proposals"
                 onChanged={onRefresh}
               />

@@ -1,0 +1,88 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const { warning, dismiss, openZtcDashboardPage, navigate } = vi.hoisted(() => ({
+  warning: vi.fn(),
+  dismiss: vi.fn(),
+  openZtcDashboardPage: vi.fn(),
+  navigate: vi.fn()
+}))
+
+vi.mock('sonner', () => ({ toast: { warning, dismiss } }))
+vi.mock('@/store', () => ({ useAppStore: { getState: () => ({ openZtcDashboardPage }) } }))
+vi.mock('./pelago-org-rail-navigation', () => ({ requestPelagoOrgRailNavigation: navigate }))
+
+import { LOCAL_EXECUTION_HOST_ID as HOST } from '../../../../shared/execution-host/execution-host'
+import { clearPelagoApprovalAlert, syncPelagoApprovalAlert } from './pelago-approval-alert'
+import { sensitiveReadProposal } from './pelago-approval-fixture'
+
+type AlertOptions = {
+  id: string
+  description: string
+  duration: number
+  action: { onClick: () => void }
+  onDismiss: () => void
+}
+
+function lastAlert(): { title: string; options: AlertOptions } {
+  const [title, options] = warning.mock.lastCall as [string, AlertOptions]
+  return { title, options }
+}
+
+beforeEach(() => {
+  clearPelagoApprovalAlert(HOST)
+  vi.clearAllMocks()
+})
+
+describe('syncPelagoApprovalAlert', () => {
+  it('stays on screen with who wants what, and opens the approvals tab', () => {
+    syncPelagoApprovalAlert(HOST, [sensitiveReadProposal()], [])
+    const { title, options } = lastAlert()
+    expect(title).toBe('An approval is waiting for you')
+    expect(options.description).toBe('Ops Lead wants to read a protected file')
+    expect(options.duration).toBe(Infinity)
+    options.action.onClick()
+    expect(navigate).toHaveBeenCalledWith({ tab: 'approvals', focus: 'proposals' })
+    expect(openZtcDashboardPage).toHaveBeenCalledWith('org')
+  })
+
+  it('folds several approvals into one alert led by the new one', () => {
+    const first = sensitiveReadProposal()
+    syncPelagoApprovalAlert(HOST, [first], [])
+    const firstId = lastAlert().options.id
+    syncPelagoApprovalAlert(HOST, [first], [{ askId: 'cli-1', title: 'Codex wants to run a tool' }])
+    const { title, options } = lastAlert()
+    expect(title).toBe('2 approvals are waiting for you')
+    expect(options.description).toBe('Codex wants to run a tool')
+    expect(options.id).toBe(firstId)
+  })
+
+  it('does not return after the owner closes it until something new arrives', () => {
+    const first = sensitiveReadProposal()
+    syncPelagoApprovalAlert(HOST, [first], [])
+    lastAlert().options.onDismiss()
+    syncPelagoApprovalAlert(HOST, [first], [])
+    expect(warning).toHaveBeenCalledTimes(1)
+    syncPelagoApprovalAlert(HOST, [first, sensitiveReadProposal({ proposalId: 'P-2' })], [])
+    expect(warning).toHaveBeenCalledTimes(2)
+  })
+
+  it('goes away once everything is decided', () => {
+    syncPelagoApprovalAlert(HOST, [sensitiveReadProposal()], [])
+    syncPelagoApprovalAlert(HOST, [], [])
+    expect(dismiss).toHaveBeenCalledWith(lastAlert().options.id)
+  })
+
+  it('stays quiet for routine memory digests', () => {
+    syncPelagoApprovalAlert(
+      HOST,
+      [
+        sensitiveReadProposal({
+          action: 'shared_memory.edit',
+          payloadJson: JSON.stringify({ source: 'combat_memory_consolidation' })
+        })
+      ],
+      []
+    )
+    expect(warning).not.toHaveBeenCalled()
+  })
+})

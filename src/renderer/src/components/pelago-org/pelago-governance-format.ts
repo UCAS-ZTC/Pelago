@@ -7,14 +7,14 @@ import {
   type PelagoGovernanceAuditRecord,
   type PelagoGovernanceProposalRecord
 } from '../../../../shared/ztc-bots/pelago-governance-contract'
+import { approvalRequestLabel, approvalRequestTarget } from './pelago-approval-copy'
 import {
   extractGovernanceDetailHint,
-  extractShellWorkspaceChanges,
   parseGovernanceJsonObject,
   type GovernanceDetailInput
 } from './pelago-governance-detail-format'
 
-export { extractShellWorkspaceChanges }
+export { extractShellWorkspaceChanges } from './pelago-governance-detail-format'
 
 const ACTION_FALLBACKS: Record<PelagoGovernanceAction, string> = {
   'shared_soul.set': 'Update Shared SOUL',
@@ -292,12 +292,12 @@ export function formatGovernanceRecordDisplay(
   detailHint: string | null
   approvedProposalId: string | null
 } {
-  const actionLabel = labelGovernanceAction(record.action, t)
+  const actionLabel = approvalRequestLabel(record, t) ?? labelGovernanceAction(record.action, t)
   const raw = record.summary?.trim() ?? ''
   const approvedMatch = APPROVED_PREFIX_RE.exec(raw)
   const approvedProposalId = approvedMatch?.[1]?.trim() ?? null
   const stripped = approvedMatch ? raw.slice(approvedMatch[0].length).trim() : raw
-  const detailHint = extractGovernanceDetailHint(record, stripped, t)
+  const detailHint = approvalRequestTarget(record) ?? extractGovernanceDetailHint(record, stripped, t)
 
   let title: string
   if (detailHint) {

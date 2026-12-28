@@ -357,7 +357,66 @@
       "edit": {
         "desc": "Configure this employee’s title, department, and founder-only governance authority overrides."
       },
+      "approvalAlert": {
+        "titleOne": "An approval is waiting for you",
+        "titleMany": "{{total}} approvals are waiting for you",
+        "review": "Review"
+      },
+      "approvalAsk": {
+        "sensitive_read": "{{actor}} wants to read a protected file",
+        "im_send_file": "{{actor}} wants to send a file to an IM chat",
+        "code_task": "{{actor}} wants to start a coding task",
+        "build_script": "{{actor}} wants to change a build, test, or hook script",
+        "file_write": "{{actor}} wants to change a file",
+        "file_delete": "{{actor}} wants to delete a file",
+        "git_commit": "{{actor}} wants to commit code on an isolated branch",
+        "shell": "{{actor}} wants to run a command",
+        "mcp_tool": "{{actor}} wants to use an external tool",
+        "web_access": "{{actor}} wants to access the web",
+        "vault_proxy": "{{actor}} wants to use a saved credential with an external service",
+        "browser_action": "{{actor}} wants to act on a web page",
+        "a2a_invoke": "{{actor}} wants to hand a task to an external team",
+        "pipeline_gate": "{{actor}} asks whether an SOP pipeline may continue",
+        "org_change": "{{actor}} asks to change company settings"
+      },
+      "approvalEffect": {
+        "sensitive_read": "The file content goes to the AI model {{actor}} uses. Any password or key in the file may go with it and cannot be taken back.",
+        "im_send_file": "The file is sent to the IM chat right away. Pelago cannot recall it.",
+        "code_task": "A coding worker edits files and runs tests on a new isolated branch. The main branch is not changed directly.",
+        "build_script": "The script is changed. Scripts like this can run automatically later, so check the change first.",
+        "file_write": "The file is changed. A snapshot is saved first, so you can restore it from the audit log.",
+        "file_write_final": "The file is changed and cannot be restored automatically.",
+        "file_delete": "The file is deleted. A snapshot is saved first, so you can restore it from the audit log.",
+        "file_delete_final": "The file is deleted and cannot be restored automatically.",
+        "git_commit": "One local commit is made on the isolated branch. Nothing is pushed to main, and you can undo it from the audit log.",
+        "shell": "The command runs right away. Its changes cannot be undone automatically.",
+        "mcp_tool": "The external tool runs right away. Pelago cannot undo what it does.",
+        "web_access": "A request goes to an external site and cannot be taken back. Local and intranet addresses stay blocked.",
+        "vault_proxy": "Your saved credential is used to call this external service. The call cannot be taken back. The credential is not shown to the AI model.",
+        "browser_action": "It clicks or submits on the web page. This can change data on that site and cannot be undone automatically.",
+        "a2a_invoke": "The task, with secrets removed, goes to the external team and cannot be taken back.",
+        "pipeline_gate": "The pipeline continues with its next step.",
+        "org_change": "The change takes effect right away.",
+        "rejectExec": "Nothing runs. {{actor}} is told you rejected it, together with your note.",
+        "rejectChange": "Nothing is changed."
+      },
+      "approvalField": {
+        "file": "File",
+        "subject": "Request",
+        "cwd": "Folder",
+        "task": "For task",
+        "reason": "Reason",
+        "ifApproved": "If approved",
+        "ifRejected": "If rejected"
+      },
+      "approvalLabel": {
+        "sensitive_read": "Read Protected File",
+        "im_send_file": "Send File to IM",
+        "code_task": "Start Coding Task"
+      },
       "proposals": {
+        "protectedFileShort": "Protected file",
+        "rawRecord": "Raw record (for troubleshooting)",
         "title": "Pending Governance & Execution Approvals",
         "desc": "High-risk actions (Mode A) or file edits, terminal commands, external MCP tools & org changes (Mode C) appear here and on IM for 1-click approval.",
         "empty": "No pending governance proposals or execution requests.",

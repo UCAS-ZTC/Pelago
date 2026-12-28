@@ -10,10 +10,15 @@ import {
   isPelagoIrreversibleGovernanceAction,
   type PelagoGovernanceProposalRecord
 } from '../../shared/ztc-bots/pelago-governance-contract'
+import {
+  pelagoApprovalRequestKind,
+  pelagoSensitiveReadPath
+} from '../../shared/ztc-bots/pelago-approval-request-kind'
 import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanitizer'
 import type { ImApprovalCardAction, ImRenderedCardPayload } from './im-bridge-card-renderers'
 import { sanitizeImInlineText } from './im-bridge-command-format'
 import { imCopy, type ImBridgeLocale } from './im-bridge-i18n'
+import { imSensitiveReadCopy } from './im-bridge-sensitive-read-copy'
 
 export {
   renderFeishuApprovalCard,
@@ -60,8 +65,19 @@ export function buildGovernanceProposalCard(input: {
   const { proposal, secrets, resolvedBanner, desktopOnly, awaitingRetryNote } = input
   const copy = imCopy(input.locale)
   const actor = sanitizeImInlineText(scrubDirectToolText(proposal.actorBotName, secrets), 64)
-  const summary = sanitizeImInlineText(scrubDirectToolText(proposal.summary, secrets), 300)
-  const reason = proposal.reason
+  const sensitiveRead =
+    pelagoApprovalRequestKind(proposal) === 'sensitive_read'
+      ? imSensitiveReadCopy(input.locale)
+      : null
+  const summary = sanitizeImInlineText(
+    scrubDirectToolText(
+      sensitiveRead?.summary(pelagoSensitiveReadPath(proposal)) ?? proposal.summary,
+      secrets
+    ),
+    300
+  )
+  // The stored reason of a protected read is fixed English; its warning line says the same.
+  const reason = proposal.reason && !sensitiveRead
     ? sanitizeImInlineText(scrubDirectToolText(proposal.reason, secrets), 280)
     : ''
   let parsedPayload: Record<string, unknown> | null = null
@@ -100,7 +116,7 @@ export function buildGovernanceProposalCard(input: {
     str('argsPreview')
   const lines = [
     `**${copy.actor}**: ${actor}`,
-    `**${copy.action}**: \`${proposal.action}\``,
+    `**${copy.action}**: ${sensitiveRead?.action ?? `\`${proposal.action}\``}`,
     `**${copy.summary}**: ${summary}`
   ]
   if (runIdRaw) {
@@ -114,7 +130,7 @@ export function buildGovernanceProposalCard(input: {
     lines.push(`**Host**: \`${sanitizeImInlineText(scrubDirectToolText(domainRaw, secrets), 160)}\``)
   }
   if (isIrreversible && !resolvedBanner) {
-    lines.push(copy.irreversibleWarning)
+    lines.push(sensitiveRead?.warning ?? copy.irreversibleWarning)
   }
   if (reason) {
     lines.push(`**${copy.reason}**: ${reason}`)
