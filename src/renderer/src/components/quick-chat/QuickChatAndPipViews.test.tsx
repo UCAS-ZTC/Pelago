@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 // Component tests for QuickChatWindowRoot (privacy-first context chip, send, expand)
 // and PipMonitorWindowRoot (live frame, animated virtual cursor trail, Emergency Stop, Takeover).
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { QuickChatStateSnapshot } from '../../../../shared/window-surfaces/quick-chat-types'
 import type { PipMonitorWindowSnapshot } from '../../../../shared/window-surfaces/pip-monitor-types'
 import { QuickChatWindowRoot } from './QuickChatWindowRoot'
@@ -102,6 +102,8 @@ function makePipSnapshot(overrides: Partial<PipMonitorWindowSnapshot> = {}): Pip
     ...overrides
   }
 }
+
+afterEach(cleanup)
 
 describe('QuickChatWindowRoot', () => {
   let state = makeQuickChatState()
