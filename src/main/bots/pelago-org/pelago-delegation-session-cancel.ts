@@ -2,6 +2,7 @@
 import { structuredAgentSessionPayloadFingerprint } from '../../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import type { Bot } from '../../../shared/bot-types'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
+import { DELEGATION_UPDATE_SOURCE } from '../../../shared/ztc-bots/pelago-work-notice'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { TurnRoutingHint } from '../../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
 import { isOrcaSessionId } from '../../../shared/agent-session/identity/orca-session-address'
@@ -194,7 +195,7 @@ export function buildPelagoSupervisorDeps(input: {
           : undefined
       }
       const delegationRunFields = {
-        memorySource: 'Delegation update',
+        memorySource: DELEGATION_UPDATE_SOURCE,
         ...(routing?.messageId ? { messageId: routing.messageId } : {})
       }
       // Deliver directly to the bound session unless it is a group room (which rejects person-origin injects).

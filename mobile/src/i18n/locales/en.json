@@ -9303,6 +9303,18 @@
     }
   },
   "pelago": {
+    "workNotice": {
+      "result": "Report",
+      "unfinished": "Not finished",
+      "question": "Needs help",
+      "redo": "Sent back",
+      "assigned": "New task",
+      "step": "Pipeline step",
+      "check": "Checks failed",
+      "event": "Automatic",
+      "update": "Work update",
+      "fromYou": "You"
+    },
     "bots": {
       "share": {
         "linkPlaceholder": "Paste a shared bot link…"

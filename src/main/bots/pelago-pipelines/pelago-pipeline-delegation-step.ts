@@ -11,6 +11,7 @@ import type {
   PelagoPipelineAgentStepNode,
   PelagoPipelineRun
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
+import { pipelineStepSource } from '../../../shared/ztc-bots/pelago-work-notice'
 import { hasForbiddenJsonKey } from '../../../shared/ztc-events/ztc-json-path-evaluator'
 import { stopChat } from '../../external-conversations/external-conversation-chat'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
@@ -137,7 +138,7 @@ export async function executeDelegationPipelineStep(args: {
       message: {
         text: prompt,
         clientMessageId: `pelago-pipe-${stepExecId}-${randomUUID().slice(0, 8)}`,
-        run: { memorySource: `SOP Pipeline "${run.pipelineName}"` }
+        run: { memorySource: pipelineStepSource(run.pipelineName) }
       }
     })
     if (sessionId !== boundSessionId) {

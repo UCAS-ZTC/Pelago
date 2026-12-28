@@ -1,3 +1,4 @@
+import { pelagoPromptWords } from '../../../../../shared/ztc-bots/pelago-prompt-words'
 import { agentVerdictDisplayMark } from '../../../../../shared/agent-status/lifecycle/agent-main-agent-verdict'
 import { interactivePromptLabel } from '../../../../../shared/native-chat/input/native-chat-interactive-prompt'
 import { sayNativeChatApprovalTranslated } from '../../native-chat/prompts/native-chat-interactive-prompt'
@@ -57,6 +58,7 @@ export function patchDashboardSnapshotFromAgentStatus(
   // Why ack 0: the event is a live turn and the pop-out holds no acks; the next snapshot has them.
   const unseen =
     stateChanged && !restatesTurn ? isAgentTurnUnacknowledged(0, event.stateStartedAt) : card.unseen
+  const prompt = pelagoPromptWords(event.prompt?.trim() ?? '')
   const dotState = event.state
   const workingMode =
     event.state === 'working' && event.workingMode === 'monitoring' ? event.workingMode : undefined
@@ -66,7 +68,7 @@ export function patchDashboardSnapshotFromAgentStatus(
   const nextCard: DashboardCard = {
     ...card,
     ...(event.agentType ? { agentType: event.agentType } : {}),
-    ...(event.prompt ? { task: event.prompt, lastUserMessage: event.prompt } : {}),
+    ...(prompt ? { task: prompt, lastUserMessage: prompt } : {}),
     ...(event.lastAssistantMessage !== undefined
       ? { lastAgentMessage: event.lastAssistantMessage || undefined }
       : {}),

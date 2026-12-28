@@ -31,6 +31,7 @@ import {
 import type { NativeChatBlock } from '../../native-chat/native-chat-types'
 import { assistantProse } from './structured-agent-session-assistant-prose'
 import { tookOverPrompt } from '../../native-chat/took-over-notice'
+import { pelagoWorkReportLine } from '../../ztc-bots/pelago-work-notice'
 import { BOT_CREATED_STATUS_LABEL } from '../../bot-created-kickoff'
 import { isQuietBotResult, stripQuietBotMarker } from '../../bot-quiet-result'
 
@@ -197,6 +198,11 @@ export function latestStructuredAgentSessionPrompt(
   const body = latestStructuredAgentSessionUserItem(items)?.body
   if (body?.kind !== 'message') {
     return ''
+  }
+  // A report reads "Ada: Title"; a task keeps its header, which alerts read its sender from.
+  const report = pelagoWorkReportLine(body)
+  if (report !== null) {
+    return report
   }
   // Orca's kickoff to a new bot is not the owner's words; a hand-over's goal is.
   return body.origin === 'bot-created'

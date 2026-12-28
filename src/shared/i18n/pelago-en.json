@@ -1800,6 +1800,18 @@
     }
   },
   "pelago": {
+    "workNotice": {
+      "result": "Report",
+      "unfinished": "Not finished",
+      "question": "Needs help",
+      "redo": "Sent back",
+      "assigned": "New task",
+      "step": "Pipeline step",
+      "check": "Checks failed",
+      "event": "Automatic",
+      "update": "Work update",
+      "fromYou": "You"
+    },
     "drafts": {
       "conflictTitle": "Content changed on disk — your draft was preserved",
       "conflictDetail": "Another session or employee updated this content while you were editing. Compare differences, reload the latest disk version, or overwrite with your draft.",

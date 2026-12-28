@@ -1,5 +1,6 @@
 import { getAgentRowConversationName } from '../../../../../shared/agent-status/presentation/agent-row-conversation-name'
 import { readLiveTerminalTabTitle } from '@/store/keyed-subscriptions/live-tab-title-store'
+import { pelagoPromptWords } from '../../../../../shared/ztc-bots/pelago-prompt-words'
 import { DASHBOARD_MAX_LABEL_LENGTH } from '../../../../../shared/agent-status/presentation/dashboard-snapshot'
 import { parsePaneKey } from '../../../../../shared/workspace-layout/stable-pane-id'
 import { resolveAgentRowPaneLiveTitle } from '../rows/agent-row-pane-live-title'
@@ -10,8 +11,13 @@ import type { TerminalLayoutSnapshot } from '../../../../../shared/workspace-lay
 import type { DashboardAgentRow } from '../rows/dashboard-agent-row'
 import type { AppState } from '@/store/types'
 
+/** What the person or a superior last asked, without the header on passed-on work. */
+export function rowPrompt(row: DashboardAgentRow): string {
+  return pelagoPromptWords((row.entry.prompt ?? '').trim())
+}
+
 export function rowTask(row: DashboardAgentRow): string {
-  return (row.entry.orchestration?.taskTitle ?? '').trim() || (row.entry.prompt ?? '').trim()
+  return (row.entry.orchestration?.taskTitle ?? '').trim() || rowPrompt(row)
 }
 
 export function nonEmpty(value: string | undefined): string | undefined {

@@ -5199,6 +5199,18 @@
     }
   },
   "pelago": {
+    "workNotice": {
+      "result": "回報",
+      "unfinished": "沒做完",
+      "question": "求助",
+      "redo": "退回重做",
+      "assigned": "派工",
+      "step": "產線步驟",
+      "check": "檢查沒通過",
+      "event": "自動觸發",
+      "update": "工作動態",
+      "fromYou": "你"
+    },
     "drafts": {
       "conflictTitle": "磁碟內容已更新 — 已保留你的草稿",
       "conflictDetail": "在你編輯期間，其他工作階段或員工更新了此內容。可展開差異對比，選擇載入磁碟最新版或以我的草稿覆寫。",

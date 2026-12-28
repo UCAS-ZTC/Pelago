@@ -1,5 +1,6 @@
 // Live runtime lifecycle service wiring PelagoPrCiSupervisor into bot deliveries, cancellations, and shutdown.
 import type { PelagoCodeDeliverySummary } from '../../../shared/ztc-bots/pelago-code-delivery-contract'
+import { PR_CHECK_FIX_SOURCE } from '../../../shared/ztc-bots/pelago-work-notice'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { runtimeBotChats } from '../bot-chat-session'
@@ -85,7 +86,7 @@ export class PelagoPrCiRuntimeService {
             }
           : undefined
         const chats = runtimeBotChats(runtime)
-        const runFields = { memorySource: 'PR CI auto-fix' }
+        const runFields = { memorySource: PR_CHECK_FIX_SOURCE }
         if (record.sessionId && !botGroupRoomOfSession(runtime, record.sessionId)) {
           try {
             const delivered = await chats.sendToSession(

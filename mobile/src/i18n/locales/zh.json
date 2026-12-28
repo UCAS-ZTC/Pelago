@@ -8875,6 +8875,18 @@
     }
   },
   "pelago": {
+    "workNotice": {
+      "result": "汇报",
+      "unfinished": "没做完",
+      "question": "求助",
+      "redo": "退回重做",
+      "assigned": "派活",
+      "step": "产线步骤",
+      "check": "检查没通过",
+      "event": "自动触发",
+      "update": "工作动态",
+      "fromYou": "你"
+    },
     "bots": {
       "share": {
         "linkPlaceholder": "粘贴分享的员工链接…"

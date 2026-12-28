@@ -8426,6 +8426,18 @@
     }
   },
   "pelago": {
+    "workNotice": {
+      "result": "回報",
+      "unfinished": "沒做完",
+      "question": "求助",
+      "redo": "退回重做",
+      "assigned": "派工",
+      "step": "產線步驟",
+      "check": "檢查沒通過",
+      "event": "自動觸發",
+      "update": "工作動態",
+      "fromYou": "你"
+    },
     "bots": {
       "share": {
         "linkPlaceholder": "貼上分享的員工連結…"

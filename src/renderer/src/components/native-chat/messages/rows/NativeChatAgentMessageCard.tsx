@@ -1,6 +1,5 @@
 import { useMemo } from 'react'
-import { ListTodo, SquareTerminal } from 'lucide-react'
-import { AgentTypeIcon } from '@/components/agent/icons/agent-type-icon'
+import { ListTodo } from 'lucide-react'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { useBotItemOwnerName } from '@/lib/bot-item-owner-name'
 import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-client-types'
@@ -17,7 +16,6 @@ import {
   agentMessageCanCopy,
   agentMessageWaitingQueuedId,
   agentMessageHeadingNamesRecipient,
-  agentMessageSenderIsSelfNamed,
   type AgentMessageHeading
 } from '../../../../../../shared/agent-session/view/messages/agent-message-presentation'
 import {
@@ -33,11 +31,8 @@ import {
 } from '../../../../../../shared/orchestration/workers/worker-activity-badge'
 import { NativeChatAgentMessageSenderNames } from '../agent-senders/NativeChatAgentMessageSenders'
 import { useAgentMessageSenderView } from '../agent-senders/native-chat-agent-message-sender-view'
-import {
-  useAgentMessageSenderBot,
-  useAgentMessageSenderName
-} from '../agent-senders/native-chat-agent-message-sender-label'
-import { BotAvatar, CarriedBotAvatar } from '@/components/bots/BotAvatar'
+import { useAgentMessageSenderName } from '../agent-senders/native-chat-agent-message-sender-label'
+import { NativeChatAgentMessageAvatar } from '../agent-senders/NativeChatAgentMessageAvatar'
 import { useNativeChatVisualOwner } from '../../media/visuals/native-chat-visual-owner'
 import { useNativeChatWorkers } from '../../native-chat-workers-context'
 import { NativeChatMarkdown } from '../../markdown/NativeChatMarkdown'
@@ -57,6 +52,7 @@ import {
   agentMessageRowFallback,
   agentMessageRowRecipientName
 } from './agent-message-row-lead'
+import { pelagoWorkHeadingWord } from '../../../../../../shared/ztc-bots/pelago-work-notice-words'
 import { NativeChatWaitingAgentMailActions } from '../../queue/NativeChatWaitingAgentMailActions'
 
 /** The one word drawn before the name for a start, a hand-off or a task; a plain message draws none. */
@@ -77,6 +73,8 @@ function kindWord(heading: AgentMessageHeading, t: Translate): string | null {
     case 'coordinator':
     case 'generic':
       return null
+    default:
+      return pelagoWorkHeadingWord(heading, t)
   }
 }
 
@@ -176,8 +174,9 @@ function SingleAgentMessageCard({
         isItemMail ? (
           <ListTodo className="size-3.5 text-chat-foreground-faint" aria-hidden />
         ) : (
-          <AgentMessageAvatar
+          <NativeChatAgentMessageAvatar
             sender={sender}
+            work={from.workNotice?.kind}
             dispatchId={dispatchId}
             agentType={worker?.agent ?? view.agentType}
             worktreeId={worktreeId}
@@ -352,37 +351,5 @@ function MergedAgentMessage({
         />
       ) : null}
     </>
-  )
-}
-
-const BOT_TILE = 'size-3.5 rounded-sm border-0 text-3xs'
-
-function AgentMessageAvatar({
-  dispatchId,
-  sender,
-  agentType,
-  worktreeId,
-  target
-}: {
-  dispatchId?: string
-  sender: AgentMessageSource['senders'][number] | undefined
-  agentType: ReturnType<typeof useAgentMessageSenderView>['agentType']
-  worktreeId: string | null
-  target?: RuntimeClientTarget
-}): React.JSX.Element {
-  const bot = useAgentMessageSenderBot(sender, worktreeId, target, dispatchId)
-  return bot ? (
-    <BotAvatar bot={bot} className={BOT_TILE} />
-  ) : sender?.bot && sender.host ? (
-    // A paired computer's agent, which this computer's catalog doesn't hold.
-    <CarriedBotAvatar
-      name={sender.name ?? ''}
-      avatar={sender.botAvatar ?? null}
-      className={BOT_TILE}
-    />
-  ) : !agentType && agentMessageSenderIsSelfNamed(sender) ? (
-    <SquareTerminal className="size-3.5 text-muted-foreground" aria-hidden />
-  ) : (
-    <AgentTypeIcon agentType={agentType} size={14} />
   )
 }

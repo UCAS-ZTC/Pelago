@@ -12,6 +12,7 @@ import {
   salvagedOptional,
   salvagingArray
 } from '../../validation/zod-salvage'
+import type { PelagoWorkNoticeMark } from '../../ztc-bots/pelago-work-notice'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { botItemOwnerSchema, type BotItemOwner } from '../../bots/bot-item-owner'
 
@@ -77,6 +78,9 @@ export type AgentMessageSource = Readonly<{
   senders: readonly AgentMessageSender[]
   /** Null when this build cannot read the kind a newer one wrote; the senders still stand. */
   orchestration: OrchestrationAgentMessage | null
+  /** A message Pelago itself wrote (a report, a task, a rule that fired). Only the view sets it, from
+   *  the message it reads; it is never stored or sent. */
+  workNotice?: PelagoWorkNoticeMark
 }>
 
 /** The mail a message notices, if it is orchestration mail; a person's message, a Task, or a kind this

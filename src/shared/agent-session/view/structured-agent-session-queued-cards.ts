@@ -25,10 +25,8 @@ import {
   type AgentSessionQueuedMessage,
   type AgentSessionQueuePause
 } from '../requests/agent-session-queued-message-wire'
-import {
-  readAgentMessageSource,
-  type AgentMessageSource
-} from '../journal/agent-session-message-source'
+import type { AgentMessageSource } from '../journal/agent-session-message-source'
+import { shownMessageSource } from './messages/shown-message-source'
 import { normalizeBotItemOwner, type BotItemOwner } from '../../bots/bot-item-owner'
 import { handedOffQueuedMessageIds } from './structured-agent-session-draft-hand-off'
 import { queuedMessageIsWaitingAgentMail } from './structured-agent-session-waiting-agent-mail'
@@ -134,7 +132,7 @@ export function projectQueuedMessageCards(
           : session.queuePaused
             ? 'queue-paused'
             : 'turn'
-    const from = readAgentMessageSource(message.body.from)
+    const from = shownMessageSource(message.body)
     const rawOwner = message.itemOwner ?? message.body.itemOwner
     const itemOwner = rawOwner ? normalizeBotItemOwner(rawOwner.botId, rawOwner.name) : null
     const typedByOther = from ? undefined : otherPersonTypistOf(message.body.typedBy)

@@ -59,7 +59,10 @@ export type SlackMirrorTurn = { release: (event: ConversationTurnEnd) => void }
 const STATUS_TTL_MS = 5 * 60_000
 
 function isPersonsMessage(body: AgentJournalMessageItem): boolean {
-  return body.role === 'user' && !body.from && !body.origin && !body.command
+  // A report or a task Pelago passed on (it names its source) is not the owner's to post either.
+  return (
+    body.role === 'user' && !body.from && !body.origin && !body.memorySource && !body.command
+  )
 }
 
 export class SlackMirror extends SlackMirrorLinks {

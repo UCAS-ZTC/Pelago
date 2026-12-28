@@ -1,0 +1,209 @@
+// Messages Pelago itself writes into an employee's chat (a report from below, a task from above, a pipeline
+// step, a rule that fired). The agent reads the whole text; a person sees who it is from and what it says,
+// never as something they typed. Display only: whom a turn acts for is read from the journal, not from here.
+import type { AgentMessageSender } from '../agent-session/journal/agent-session-message-source'
+import { agentMessagePreviewLine } from '../agent-session/view/messages/agent-message-preview-line'
+import type { AgentJournalMessageItem } from '../agent-session/journal/agent-session-journal-types'
+import type { NativeChatBlock } from '../native-chat/native-chat-types'
+import { PELAGO_OWNER_ORIGIN_LABEL } from '../orchestration/workers/dispatched-worker-attention'
+import { readDelegationNotice } from './pelago-delegation-notice-text'
+import { type PelagoNoticeText, quotedCode, readFence } from './pelago-notice-text'
+
+/** What the host writes as `memorySource` on these messages; no client can send one. */
+export const DELEGATION_UPDATE_SOURCE = 'Delegation update'
+export const DELEGATION_DISPATCH_SOURCE = 'Delegation dispatch'
+export const PR_CHECK_FIX_SOURCE = 'PR CI auto-fix'
+const PIPELINE_SOURCE_RE = /^SOP Pipeline "(.*)"$/
+
+export const pipelineStepSource = (pipelineName: string): string =>
+  `SOP Pipeline "${pipelineName}"`
+
+/** result: work came back; unfinished: it failed or stopped; question: it needs a decision; redo: sent back
+ *  for another try; assigned: new work; step: a pipeline's step; check: code checks failed; event: a rule
+ *  fired; update: a delegation message this build cannot read further. */
+export type PelagoWorkNoticeKind =
+  | 'result'
+  | 'unfinished'
+  | 'question'
+  | 'redo'
+  | 'assigned'
+  | 'step'
+  | 'check'
+  | 'event'
+  | 'update'
+
+/** The heading a row of that kind takes. */
+export type PelagoWorkHeading = `work-${PelagoWorkNoticeKind}`
+
+export type PelagoWorkNoticeOrigin = 'delegation' | 'pipeline' | 'check' | 'event'
+
+/** What the view keeps on a message's source; its words are read from the message's own text. */
+export type PelagoWorkNoticeMark = Readonly<{
+  kind: PelagoWorkNoticeKind
+  origin: PelagoWorkNoticeOrigin
+}>
+
+const SENDER_ADDRESS_PREFIX = 'pelago-work:'
+
+/** Such a sender names an employee, a pipeline or a rule; its address opens no chat. */
+export function isPelagoWorkSenderAddress(address: string): boolean {
+  return address.startsWith(SENDER_ADDRESS_PREFIX)
+}
+
+type NoticeBody = Pick<
+  AgentJournalMessageItem,
+  'blocks' | 'from' | 'memorySource' | 'automationRun' | 'origin' | 'asker'
+>
+
+function originOf(body: NoticeBody): PelagoWorkNoticeOrigin | null {
+  const { memorySource } = body
+  if (body.from !== undefined || body.automationRun !== undefined) {
+    return null
+  }
+  if (memorySource === undefined) {
+    // A rule's wake names no person who asked; a connector's message from someone does.
+    return body.origin === 'connector' && body.asker === undefined ? 'event' : null
+  }
+  if (memorySource === DELEGATION_UPDATE_SOURCE || memorySource === DELEGATION_DISPATCH_SOURCE) {
+    return 'delegation'
+  }
+  if (memorySource === PR_CHECK_FIX_SOURCE) {
+    return 'check'
+  }
+  return PIPELINE_SOURCE_RE.test(memorySource) ? 'pipeline' : null
+}
+
+const EVENT_HEADER_RE = /^\[Event: [^\]\n]* \u00b7 rule: ([^\]\n]*) \u00b7 correlation: [^\]\n]*\]$/m
+const PIPELINE_ESCALATION_RE = /^\[SOP Pipeline Escalation\] "(.*)" \(run [^)\n]*\)\n/
+
+function readEventNotice(text: string): PelagoNoticeText | null {
+  const escalation = PIPELINE_ESCALATION_RE.exec(text)
+  if (escalation) {
+    return { kind: 'question', names: [escalation[1]!], text: text.slice(escalation[0].length) }
+  }
+  // The rule's own instruction comes first; the raw event after it is for the agent.
+  const header = EVENT_HEADER_RE.exec(text)
+  return header
+    ? { kind: 'event', names: [header[1]!], text: text.slice(0, header.index).trim() }
+    : null
+}
+
+const CHECK_HEADER_RE = /^CI checks failed on PR #(\d+) \((\S+)\)/
+
+function readCheckNotice(text: string): PelagoNoticeText | null {
+  const header = CHECK_HEADER_RE.exec(text)
+  if (!header) {
+    return null
+  }
+  const lines = text.split('\n')
+  const fence = readFence(
+    lines,
+    lines.findIndex((line) => /^<{3,}$/.test(line))
+  )
+  const checks = [...(fence?.text ?? '').matchAll(/^Check: (.+?)(?: \(run [^)]*\))?(?: \[[^\]]*\])?$/gm)]
+  return {
+    kind: 'check',
+    names: [`PR #${header[1]}`],
+    text: [checks.map((check) => check[1]).join(', '), header[2]!, fence ? quotedCode(fence.text) : '']
+      .filter(Boolean)
+      .join('\n\n')
+  }
+}
+
+function readNotice(text: string, origin: PelagoWorkNoticeOrigin): PelagoNoticeText | null {
+  switch (origin) {
+    case 'delegation':
+      return readDelegationNotice(text)
+    case 'event':
+      return readEventNotice(text)
+    case 'check':
+      return readCheckNotice(text)
+    case 'pipeline':
+      return null
+  }
+}
+
+function textOf(blocks: readonly NativeChatBlock[]): string {
+  return blocks.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n')
+}
+
+// One read per message and origin: the transcript asks for the same message on every redraw.
+const notices = new WeakMap<
+  readonly NativeChatBlock[],
+  { origin: PelagoWorkNoticeOrigin; notice: PelagoNoticeText | null }
+>()
+
+function noticeOf(
+  blocks: readonly NativeChatBlock[],
+  origin: PelagoWorkNoticeOrigin
+): PelagoNoticeText | null {
+  const cached = notices.get(blocks)
+  if (cached?.origin === origin) {
+    return cached.notice
+  }
+  const notice = readNotice(textOf(blocks), origin)
+  notices.set(blocks, { origin, notice })
+  return notice
+}
+
+function senderOf(name: string, index: number, employee: boolean): AgentMessageSender {
+  return {
+    party: {
+      address: `${SENDER_ADDRESS_PREFIX}${index}`,
+      terminalHandle: null,
+      orcaSessionId: null
+    },
+    name,
+    ...(employee ? { bot: true as const } : {})
+  }
+}
+
+/** Who a message Pelago wrote is from and what kind it is; undefined for everyone else's messages. A
+ *  delegation message in an unknown form is still Pelago's, so it is never drawn as the person's. */
+export function pelagoWorkNotice(
+  body: NoticeBody
+): { mark: PelagoWorkNoticeMark; senders: readonly AgentMessageSender[] } | undefined {
+  const origin = originOf(body)
+  if (!origin) {
+    return undefined
+  }
+  if (origin === 'pipeline') {
+    const name = PIPELINE_SOURCE_RE.exec(body.memorySource ?? '')?.[1] ?? ''
+    return { mark: { kind: 'step', origin }, senders: name ? [senderOf(name, 0, false)] : [] }
+  }
+  const notice = noticeOf(body.blocks, origin)
+  if (!notice) {
+    return origin === 'event'
+      ? undefined
+      : { mark: { kind: origin === 'check' ? 'check' : 'update', origin }, senders: [] }
+  }
+  return {
+    mark: { kind: notice.kind, origin },
+    // The owner is the reader, so the row says "you" rather than a name.
+    senders: notice.names
+      .filter((name) => name !== PELAGO_OWNER_ORIGIN_LABEL)
+      .map((name, index) => senderOf(name, index, origin === 'delegation'))
+  }
+}
+
+/** What a person reads when they open the message: its own words, without the agent's instructions.
+ *  Undefined when they are the whole text. */
+export function pelagoWorkNoticeText(
+  blocks: readonly NativeChatBlock[],
+  mark: PelagoWorkNoticeMark
+): string | undefined {
+  return noticeOf(blocks, mark.origin)?.text
+}
+
+/** A report, a failure or a fired rule as one line for lists: whom it is from, then its first words.
+ *  Null for a task or a rework, and for everyone else's messages. */
+export function pelagoWorkReportLine(body: NoticeBody): string | null {
+  const work = pelagoWorkNotice(body)
+  if (!work || work.mark.kind === 'assigned' || work.mark.kind === 'redo') {
+    return null
+  }
+  const words = pelagoWorkNoticeText(body.blocks, work.mark) ?? textOf(body.blocks)
+  const line = agentMessagePreviewLine(words).line
+  const names = work.senders.flatMap((sender) => sender.name ?? []).join(', ')
+  return [names, line].filter(Boolean).join(': ')
+}

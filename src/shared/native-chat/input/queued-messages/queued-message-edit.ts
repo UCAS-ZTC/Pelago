@@ -13,6 +13,7 @@ import {
   MAX_BLOCKS,
   MAX_PROMPT_BYTES
 } from '../../../rpc-contract/structured-agent-session/structured-agent-session-message-params'
+import { pelagoWorkNotice } from '../../../ztc-bots/pelago-work-notice'
 import {
   imageReferenceInsertion,
   withoutImageReference
@@ -43,10 +44,12 @@ export type QueuedMessageEditResult =
 /** The text an in-place edit starts from, or null when the card is not editable: a command is
  *  not a draft, and a block this edit cannot carry over unchanged refuses rather than drops. */
 export function queuedMessageEditableText(body: AgentJournalMessageItem): string | null {
-  // An automation's run is its saved prompt and Orca's record of the event, not the person's words.
+  // An automation's run is its saved prompt and Orca's record of the event, not the person's words;
+  // nor is a report or a task Pelago passed on.
   if (
     body.command ||
     body.origin === 'automation-run' ||
+    pelagoWorkNotice(body) !== undefined ||
     body.blocks.some((b) => b.type !== 'text' && b.type !== 'image-ref')
   ) {
     return null

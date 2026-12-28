@@ -2,6 +2,10 @@ import {
   agentMessageHeadingNamesRecipient,
   type AgentMessageHeading
 } from '../../../../../../src/shared/agent-session/view/messages/agent-message-presentation'
+import {
+  pelagoWorkHeadingUnnamed,
+  pelagoWorkHeadingWord
+} from '../../../../../../src/shared/ztc-bots/pelago-work-notice-words'
 import type { Translate } from '../../../../i18n/mobile-i18n'
 
 /** The full lead read before the name: the row's spoken label, and the merged-entry word when
@@ -38,6 +42,8 @@ export function mobileAgentMessageLead(
       return standalone
         ? t('chat.agentMessage.event.message', 'Message')
         : t('chat.agentMessage.row.message', 'Message from')
+    default:
+      return pelagoWorkHeadingWord(heading, t)
   }
 }
 
@@ -50,9 +56,13 @@ function standaloneWords(words: string, standalone: boolean): string {
 /** Stands in for a missing name: a follow-up or a hand-off names who received it, so it takes the
  *  recipient form; every other heading keeps the sender-form fallback it always used. */
 export function mobileAgentMessageUnnamed(heading: AgentMessageHeading, t: Translate): string {
-  return agentMessageHeadingNamesRecipient(heading)
-    ? t('chat.agentMessage.unnamedRecipient', 'an agent')
-    : t('session.agentMessageAttribution.unnamedSender', 'an agent')
+  if (agentMessageHeadingNamesRecipient(heading)) {
+    return t('chat.agentMessage.unnamedRecipient', 'an agent')
+  }
+  return (
+    pelagoWorkHeadingUnnamed(heading, t) ??
+    t('session.agentMessageAttribution.unnamedSender', 'an agent')
+  )
 }
 
 /** The one word drawn before the name for a start, a hand-off or a task; a plain message draws none. */
@@ -73,5 +83,7 @@ export function mobileAgentMessageKind(heading: AgentMessageHeading, t: Translat
     case 'coordinator':
     case 'generic':
       return null
+    default:
+      return pelagoWorkHeadingWord(heading, t)
   }
 }

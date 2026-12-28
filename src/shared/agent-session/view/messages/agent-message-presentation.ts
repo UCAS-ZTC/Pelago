@@ -4,6 +4,10 @@ import type {
 } from '../../journal/agent-session-message-source'
 import type { AgentStatusEntry } from '../../../agent-status/contracts/agent-status-types'
 import type { NativeChatMessage } from '../../../native-chat/native-chat-types'
+import {
+  isPelagoWorkSenderAddress,
+  type PelagoWorkHeading
+} from '../../../ztc-bots/pelago-work-notice'
 import { agentMessageTranscriptText } from './agent-message-display-text'
 import {
   pairedLabelParts,
@@ -27,6 +31,7 @@ export type AgentMessageHeading =
   | 'coordinator'
   | 'worker'
   | 'generic'
+  | PelagoWorkHeading
 export type AgentMessageSenderView = Readonly<{
   agentType?: AgentStatusEntry['agentType']
   progress?: number
@@ -58,6 +63,9 @@ export function agentMessageHeading(
       return 'started'
     }
     return agentMessageTranscriptText(creation.blocks, from) ? 'handed-off' : 'started-agent'
+  }
+  if (from.workNotice) {
+    return `work-${from.workNotice.kind}`
   }
   if (from.orchestration?.message === 'task') {
     return 'task'
@@ -94,6 +102,9 @@ export function agentMessageSavedName(
 export function agentMessageSenderIsSelfNamed(
   sender: Pick<AgentMessageSender, 'party'> | undefined
 ): boolean {
+  if (sender && isPelagoWorkSenderAddress(sender.party.address)) {
+    return false
+  }
   const own = sender ? pairedLabelParts(sender.party.address).own : ''
   return !/\s/.test(own) && selfNamedSenderName(own) !== null
 }
@@ -137,6 +148,7 @@ export function agentMessageSavedKind(
 /** A Dispatch address names work, not a pane; every other sender address can be opened. */
 export function agentMessageSenderCanOpen(sender: AgentMessageSender): boolean {
   return (
+    !isPelagoWorkSenderAddress(sender.party.address) &&
     !sender.party.address.startsWith('dispatch:') &&
     !(
       sender.party.address.startsWith('run:') &&

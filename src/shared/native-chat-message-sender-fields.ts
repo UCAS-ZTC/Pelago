@@ -1,5 +1,5 @@
 import type { AgentJournalRenderItem } from './agent-session/journal/agent-session-journal-types'
-import { readAgentMessageSource } from './agent-session/journal/agent-session-message-source'
+import { shownMessageSource } from './agent-session/view/messages/shown-message-source'
 import { otherPersonTypistOf } from './agent-session/journal/agent-journal-typed-by'
 import { readConnectorMessageAsker } from './connector-message-asker'
 import { readTookOverNotice } from './native-chat/took-over-notice'
@@ -7,8 +7,8 @@ import type { NativeChatMessage } from './native-chat/native-chat-types'
 import { readAutomationRunMessage } from './automations/automation-run-message'
 import { readBotItemOwner } from './bots/bot-item-owner'
 
-/** Who sent a user-role message other than the person typing it here: another agent (`from`),
- *  someone Orca delivered for through a connector (`asker`), a bot automation's run
+/** Who sent a user-role message other than the person typing it here: another agent or
+ *  an employee whose work Pelago passed on (`from`), someone Orca delivered for through a connector (`asker`), a bot automation's run
  *  (`automationRun`), or another person on their paired computer (`typedByOther`). Each is read
  *  from a host of any version, and only beside its origin. */
 export function nativeChatMessageSenderFields(
@@ -34,7 +34,7 @@ export function nativeChatMessageSenderFields(
     const tookOver = readTookOverNotice(body.tookOver)
     return { orcaNotice: 'took-over', ...(tookOver ? { tookOver } : {}) }
   }
-  const from = readAgentMessageSource(body.from)
+  const from = shownMessageSource(body)
   const asker = body.origin === 'connector' ? readConnectorMessageAsker(body.asker) : undefined
   const typedByOther = from || asker ? undefined : otherPersonTypistOf(body.typedBy)
   const itemOwner = from || asker ? undefined : (readBotItemOwner(body.itemOwner) ?? undefined)

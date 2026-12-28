@@ -5,6 +5,7 @@ import type {
 import { orchestrationMailDisplayText } from './orchestration-mail-display-text'
 import type { NativeChatBlock } from '../../../native-chat/native-chat-types'
 import { nativeChatProseToMarkdown } from '../../../native-chat/transcript/row-content/native-chat-prose'
+import { pelagoWorkNoticeText } from '../../../ztc-bots/pelago-work-notice'
 import { orcaDispatchTaskBodyOffset } from '../../../orchestration/workers/orca-dispatch-status-prompt'
 
 const taskBodies = new WeakMap<readonly NativeChatBlock[], string | undefined>()
@@ -19,6 +20,9 @@ export function agentMessageDisplayText(
   from?: AgentMessageSource,
   shortened = false
 ): string | undefined {
+  if (from?.workNotice) {
+    return pelagoWorkNoticeText(blocks, from.workNotice)
+  }
   if (from?.orchestration?.message === 'mail-notice') {
     const mail = from.orchestration.messages
     if (mail.length === 0 || blocks.length !== 1 || blocks[0].type !== 'text') {
