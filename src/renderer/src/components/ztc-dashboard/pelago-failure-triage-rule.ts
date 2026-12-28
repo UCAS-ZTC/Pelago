@@ -1,11 +1,12 @@
 // The one-click rule that wakes an employee when a routine, a worker or a chat turn fails.
 import type { Translate } from '@/i18n/use-translate'
+import type { ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
 import type { upsertZtcEventRule } from '../ztc-events/ztc-events-client'
 
 export function buildFailureTriageRule(
   triageBotId: string,
   t: Translate
-): Parameters<typeof upsertZtcEventRule>[0] {
+): Parameters<typeof upsertZtcEventRule>[0] & Pick<ZtcEventRule, 'eventTypes' | 'routes'> {
   return {
     id: 'pelago-playbook-failure-triage',
     name: t('ztc.commandCenter.guide.scenarios.failureRuleName', 'Routine & Worker Failure Triage'),

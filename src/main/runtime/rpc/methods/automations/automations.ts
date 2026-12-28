@@ -231,7 +231,7 @@ export const AUTOMATION_METHODS = [
         )
       }
       if (params.limit !== undefined || params.cursor !== undefined) {
-        const page = await runtime.listAutomationRunsPage(
+        const page = runtime.listAutomationRunsPage(
           params.automationId,
           params.expectedOwner,
           params.limit,

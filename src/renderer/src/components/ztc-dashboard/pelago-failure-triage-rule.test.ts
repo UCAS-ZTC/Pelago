@@ -6,8 +6,8 @@ import { buildFailureTriageRule } from './pelago-failure-triage-rule'
 describe('failure triage rule', () => {
   const rule = buildFailureTriageRule('system', ((_key: string, fallback: string) => fallback) as never)
   const wakes = (type: string, payload: Record<string, unknown>) =>
-    rule.eventTypes?.includes(type) === true &&
-    evaluateZtcCondition(rule.routes?.[0]?.when, { type, payload, result: {} } as ZtcEventEnvelope)
+    rule.eventTypes.includes(type) &&
+    evaluateZtcCondition(rule.routes[0]?.when, { type, payload, result: {} } as ZtcEventEnvelope)
 
   it('covers routines, workers and chat turns', () => {
     expect(wakes('automation.failed', { automationId: 'a' })).toBe(true)
