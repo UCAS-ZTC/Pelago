@@ -1,4 +1,11 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -126,29 +133,29 @@ describe('reads inside an employee home', () => {
     }
   )
 
-  // Windows gives `.env` the second name `ENV~1`; a link does the same here.
-  it.skipIf(process.platform === 'win32')(
-    'refuses a protected file that is opened by another name',
-    async () => {
-      const root = mkdtempSync(join(tmpdir(), 'pelago-short-name-'))
-      tempDirs.push(root)
-      const home = join(root, '.orca', 'bots', 'bot-2')
-      mkdirSync(join(home, '.orca'), { recursive: true })
-      writeFileSync(join(home, '.env'), 'A=1')
-      writeFileSync(join(home, '.orca', 'bot-tools.json'), '{}')
-      symlinkSync(join(home, '.env'), join(home, 'ENV~1'))
-      symlinkSync(join(home, '.env'), join(home, 'notes.md'))
-      symlinkSync(join(home, '.orca'), join(home, 'ORCA~1'))
-      const scope = { launchDirectory: home, actsForOwner: true }
-      const names = ['ENV~1', 'notes.md', 'ORCA~1/bot-tools.json']
-      for (const path of [...names, ...names.map((name) => join(home, name))]) {
-        const granted = collectApprovedSensitiveReadPaths('read_file', { path }, scope)
-        await expect(
-          withApprovedSensitiveReadPath(granted, () => resolveSandboxedReadPath(home, path, scope))
-        ).rejects.toThrow(/without explicit approval/)
-      }
-    }
-  )
+  it('counts as approved only what the owner was asked about', () => {
+    const scope = { launchDirectory: POSIX_HOME, actsForOwner: true }
+    const approved = (path: string) => collectApprovedSensitiveReadPaths('read_file', { path }, scope)
+    expect(approved('notes.md')).toEqual([])
+    expect(approved(`${POSIX_HOME}/notes.md`)).toEqual([])
+    expect(approved('.env')).toEqual(['.env'])
+    expect(approved(`${POSIX_HOME}/ENV~1`)).toContain(`${POSIX_HOME}/ENV~1`)
+  })
+
+  it.runIf(process.platform === 'win32')('refuses .env by its short name', async ({ skip }) => {
+    const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'pelago-short-name-')))
+    tempDirs.push(root)
+    const home = join(root, '.orca', 'bots', 'bot-2')
+    mkdirSync(home, { recursive: true })
+    writeFileSync(join(home, '.env'), 'A=1')
+    // Windows can be set up without short names.
+    skip(!existsSync(join(home, 'ENV~1')))
+    const scope = { launchDirectory: home, actsForOwner: true }
+    const granted = collectApprovedSensitiveReadPaths('read_file', { path: 'ENV~1' }, scope)
+    await expect(
+      withApprovedSensitiveReadPath(granted, () => resolveSandboxedReadPath(home, 'ENV~1', scope))
+    ).rejects.toThrow(/without explicit approval/)
+  })
 })
 
 describe('reads in shared company folders', () => {

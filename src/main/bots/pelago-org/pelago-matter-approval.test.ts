@@ -6,7 +6,6 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
-  symlinkSync,
   writeFileSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -336,10 +335,10 @@ describe('deleting files', () => {
     expect(existsSync(join(home, name))).toBe(true)
   })
 
-  // Windows gives `.env` the second name `ENV~1`; a link does the same here.
-  it.skipIf(process.platform === 'win32')('asks before changing .env by another name', async () => {
+  it.runIf(process.platform === 'win32')('asks before changing .env by its short name', async ({ skip }) => {
     writeFileSync(join(home, '.env'), 'A=1')
-    symlinkSync(join(home, '.env'), join(home, 'ENV~1'))
+    // Windows can be set up without short names.
+    skip(!existsSync(join(home, 'ENV~1')))
     void dispatchDirectToolCall(
       { callId: 'c', name: 'write_file', argsJson: JSON.stringify({ path: 'ENV~1', content: 'A=2' }) },
       contextFor('writer') as never

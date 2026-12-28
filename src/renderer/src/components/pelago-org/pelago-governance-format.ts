@@ -159,11 +159,8 @@ export function extractExecutionProposalPreview(
                 : typeof payload.argsPreview === 'string' && payload.argsPreview.trim()
                   ? payload.argsPreview.trim()
                   : null
-  if (!raw) {
-    return null
-  }
   // A command is shown whole: whoever approves it has to see all of it.
-  if (typeof payload.command === 'string' && raw === payload.command.trim()) {
+  if (!raw || (typeof payload.command === 'string' && raw === payload.command.trim())) {
     return raw
   }
   return raw.length > 420 ? `${raw.slice(0, 419)}…` : raw

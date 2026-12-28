@@ -1,15 +1,12 @@
 // Host runtime bridge connecting Pelago Direct execution tools to Company Governance proposals, snapshots & audit logs.
 import { randomUUID } from 'node:crypto'
 import type { PelagoExecProposalPayload } from '../../shared/ztc-bots/pelago-governance-contract'
-import {
-  hasPendingExecutionApprovalWaiter,
-  registerExecutionApprovalWaiter
-} from '../bots/pelago-org/pelago-exec-approval-registry'
+import { registerExecutionApprovalWaiter } from '../bots/pelago-org/pelago-exec-approval-registry'
 import {
   findMatterGrant,
   resolveApprovalMatter
 } from '../bots/pelago-org/pelago-matter-approval-grants'
-import { decideAndApplyPelagoProposal } from '../bots/pelago-org/pelago-proposal-decision'
+import { approveIfMatterIsApproved } from '../bots/pelago-org/pelago-matter-late-approval'
 import {
   capturePostGitCommitAnchor,
   capturePreGitCommitAnchor,
@@ -148,17 +145,8 @@ export function createPelagoDirectExecutionGovernanceBridge(
         throw err
       }
 
-      // The owner may have approved the whole matter while this request was being written.
-      const coveredBy = matter && findMatterGrant(matter)
-      if (coveredBy && hasPendingExecutionApprovalWaiter(proposalId)) {
-        await decideAndApplyPelagoProposal(runtime, {
-          proposalId,
-          decision: 'approved',
-          note: `Covered by ${coveredBy}`
-        }).catch((error: unknown) => {
-          // It stays in the list, so the owner can still answer it.
-          console.warn(`[pelago-org] could not approve ${proposalId} with its matter`, error)
-        })
+      if (matter) {
+        await approveIfMatterIsApproved(runtime, proposalId, matter)
       }
 
       const decision = await waiter.promise

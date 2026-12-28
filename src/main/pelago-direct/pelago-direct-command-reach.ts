@@ -66,9 +66,11 @@ export function reachesBeyondOwnFolder(
 
 const MAX_NESTED_COMMANDS = 3
 
-/** The words of a command line with quotes removed; words that are command lines themselves are opened too. */
+/** The words of a command line with quotes removed; an empty word ends a command. A quoted text may be a command
+ *  line itself (`cmd /c "git push"`), so its words follow at the end. */
 function commandWords(command: string, depth = 0): string[] {
   const words: string[] = []
+  const nested: string[] = []
   let word = ''
   let quoted = false
   let quote = ''
@@ -76,7 +78,7 @@ function commandWords(command: string, depth = 0): string[] {
     if (word !== '' || quoted) {
       words.push(word)
       if (/\s/.test(word) && depth < MAX_NESTED_COMMANDS) {
-        words.push('', ...commandWords(word, depth + 1), '')
+        nested.push('', ...commandWords(word, depth + 1))
       }
     }
     word = ''
@@ -95,7 +97,6 @@ function commandWords(command: string, depth = 0): string[] {
     } else if (/[\s;&|(){}`]/.test(char)) {
       flush()
       if (!/[ \t]/.test(char)) {
-        // An empty word ends the command.
         words.push('')
       }
     } else {
@@ -103,7 +104,7 @@ function commandWords(command: string, depth = 0): string[] {
     }
   }
   flush()
-  return words
+  return [...words, ...nested]
 }
 
 const GIT_OPTIONS_WITH_VALUE = new Set([
