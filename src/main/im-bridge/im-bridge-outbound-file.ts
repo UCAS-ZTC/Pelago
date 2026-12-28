@@ -125,7 +125,9 @@ export async function prepareImOutboundFile(input: {
   try {
     resolved = await resolveSandboxedReadPath(input.cwd, trimmed, {
       readonlyAllowedDirs: input.allowedRoots,
-      readonlyAllowedFiles: input.readonlyAllowedFiles
+      readonlyAllowedFiles: input.readonlyAllowedFiles,
+      // Only the owner-acting `im_send_file` tool gets here; contents still pass the outbound secret scan.
+      actsForOwner: true
     })
   } catch (err) {
     return {

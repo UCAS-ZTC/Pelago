@@ -21,6 +21,7 @@ import { isSubagentProducerLinkage } from '../../native-chat/agent-session-wire/
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { runtimeBotChats } from '../bot-chat-session'
 import { botGroupRoomOfSession } from '../bot-group-runtime'
+import { isFailoverRetryMessageId, mintFailoverRetryMessageId } from './pelago-failover-retry-id'
 
 export {
   extractTurnUsageStats,
@@ -28,7 +29,6 @@ export {
   isRoutableTier
 } from './pelago-turn-usage-stats'
 
-export const PELAGO_FAILOVER_RETRY_MSG_PREFIX = 'pelago-failover-retry:'
 const MAX_AUTO_RETRY_PROMPT_CHARS = 32_000
 const MAX_TRACKED_RETRY_KEYS = 2048
 
@@ -106,12 +106,12 @@ function isAlreadyAutoRetriedTurn(
   if (
     parsed &&
     parsed.provider === 'orca' &&
-    parsed.clientMessageId.startsWith(PELAGO_FAILOVER_RETRY_MSG_PREFIX)
+    isFailoverRetryMessageId(parsed.clientMessageId)
   ) {
     return true
   }
   for (const sub of submissions) {
-    if (!sub.clientMessageId.startsWith(PELAGO_FAILOVER_RETRY_MSG_PREFIX)) {
+    if (!isFailoverRetryMessageId(sub.clientMessageId)) {
       continue
     }
     if (
@@ -129,7 +129,7 @@ function isAlreadyAutoRetriedTurn(
  * Extracts a safe auto-retry prompt ONLY when the failed turn had:
  * - ZERO tool calls / diffs / approvals / questions (no side effects),
  * - ZERO non-empty assistant output,
- * - NOT itself an auto-retry submission (`pelago-failover-retry:`),
+ * - NOT itself an auto-retry submission,
  * - A single direct host-owner plain-text user message (no external/connector/automation provenance).
  */
 export function extractSafeFailoverRetryContext(input: {
@@ -277,7 +277,7 @@ async function sendFailoverAutoRetryTurn(
       bot.id,
       sessionId,
       retry.promptText,
-      { messageId: `${PELAGO_FAILOVER_RETRY_MSG_PREFIX}${randomUUID()}` }
+      { messageId: mintFailoverRetryMessageId(Date.now()) }
     )
     const o = delivered.outcome
     return o.kind === 'queued' || (o.kind === 'sent' && o.submission?.dispatchState !== 'rejected')

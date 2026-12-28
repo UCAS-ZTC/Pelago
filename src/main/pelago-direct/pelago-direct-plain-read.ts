@@ -5,7 +5,8 @@ import { isSensitiveWorkspaceSecretPath } from './pelago-direct-tool-registry'
 
 const BOT_HOME_ROOT_RE = /(?:^|\/)\.orca\/bots\/[^/]+$/i
 /** Read-only grants also list whole registered projects, so only the company's own folders count here. */
-const SHARED_READONLY_FOLDER_RE = /(?:^|\/)\.orca\/bots\/_shared\/(?:exports|skills)(?:\/[^/]+)*$/i
+const SHARED_READONLY_FOLDER_RE =
+  /(?:^|\/)\.orca\/bots\/(?:_shared\/(?:deliverables|exports|skills)|_departments\/[^/]+\/deliverables)(?:\/[^/]+)*$/i
 
 export type DirectReadScope = {
   /** The session's workspace root. */

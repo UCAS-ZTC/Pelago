@@ -175,4 +175,26 @@ describe('reads in shared company folders', () => {
       )
     ).rejects.toThrow(/Refusing to read sensitive/)
   })
+
+  it('opens for every tool when the owner acts, and for none otherwise', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'pelago-shared-tools-'))
+    tempDirs.push(root)
+    const home = join(root, '.orca', 'bots', 'bot-2')
+    const folder = join(root, '.orca', 'bots', '_departments', 'ops', 'deliverables')
+    mkdirSync(home, { recursive: true })
+    mkdirSync(folder, { recursive: true })
+    writeFileSync(join(home, 'notes.md'), 'hi')
+    writeFileSync(join(home, '.env'), 'A=1')
+    writeFileSync(join(folder, 'guide.md'), 'hi')
+    const open = (path: string, actsForOwner?: boolean) =>
+      resolveSandboxedReadPath(home, path, { readonlyAllowedDirs: [folder], actsForOwner })
+
+    expect((await open('notes.md', true)).displayPath).toBe('notes.md')
+    expect((await open(join(folder, 'guide.md'), true)).displayPath).toBe('guide.md')
+    await expect(open('.env', true)).rejects.toThrow(/without explicit approval/)
+    for (const path of ['notes.md', join(folder, 'guide.md')]) {
+      await expect(open(path, false)).rejects.toThrow(/external\/untrusted trigger/)
+      await expect(open(path)).rejects.toThrow(/without explicit approval/)
+    }
+  })
 })

@@ -34,6 +34,7 @@ import {
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import { enrichPelagoEventActor } from './pelago-event-hooks'
 import {
+  homeChatWakeMessageId,
   isDeliveredTurnAccepted,
   withdrawQueuedDelegationWakesForBot
 } from './pelago-delegation-wake-guard'
@@ -218,9 +219,16 @@ export function buildPelagoSupervisorDeps(input: {
         bot.id,
         prompt,
         undefined,
-        delegationRunFields,
+        routing?.messageId
+          ? { ...delegationRunFields, messageId: homeChatWakeMessageId(routing.messageId) }
+          : delegationRunFields,
         turnRoute
       )
+      if (!isDeliveredTurnAccepted(fallback.outcome)) {
+        console.warn(
+          `[pelago-org] message to ${bot.id} was not delivered: ${fallback.outcome.kind === 'refused' ? fallback.outcome.refusal.message : 'rejected'}`
+        )
+      }
       return fallback.sessionId
     },
     cancelSessionTurn: (sessionId: string, delegationId?: string) =>

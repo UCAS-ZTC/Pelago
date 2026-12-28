@@ -42,9 +42,9 @@ import {
 import { agentJournalSubmissionKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
 import {
   claimFailoverAutoRetrySlot,
-  extractSafeFailoverRetryContext,
-  PELAGO_FAILOVER_RETRY_MSG_PREFIX
+  extractSafeFailoverRetryContext
 } from './pelago-quota-failover-retry'
+import { mintFailoverRetryMessageId } from './pelago-failover-retry-id'
 
 const stores: PelagoModelLedgerStore[] = []
 function memLedger(): PelagoModelLedgerStore {
@@ -450,7 +450,7 @@ describe('quota failover detection & sliding limit', () => {
         openerMessages: [plainUserOpener],
         submissions: [
           {
-            clientMessageId: `${PELAGO_FAILOVER_RETRY_MSG_PREFIX}abc`,
+            clientMessageId: mintFailoverRetryMessageId(1_798_000_000_000),
             fence: 1,
             payloadFingerprint: 'fp',
             dispatchState: 'accepted',
@@ -487,7 +487,7 @@ describe('quota failover detection & sliding limit', () => {
     ).toBeNull()
 
     // Self-opening auto-retry submission (`answeredInTurn` undefined) MUST NOT auto-retry a second time!
-    const retryMsgId = `${PELAGO_FAILOVER_RETRY_MSG_PREFIX}self-open`
+    const retryMsgId = mintFailoverRetryMessageId(1_798_000_000_000)
     expect(
       extractSafeFailoverRetryContext({
         turnItemId: 't-3b',

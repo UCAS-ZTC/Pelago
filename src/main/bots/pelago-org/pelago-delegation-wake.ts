@@ -79,11 +79,7 @@ export async function wakeDelegationSuperior(
   if (!target.bot) {
     return
   }
-  const messageId = buildDelegationWakeMessageId(
-    effectiveDelegation.delegationId,
-    effectiveDelegation.revisionCount,
-    kind
-  )
+  const messageId = buildDelegationWakeMessageId(effectiveDelegation, kind, Date.now())
   await deps
     .withdrawQueuedDelegationWakes?.(target.bot, target.sessionId, effectiveDelegation.delegationId, {
       keepMessageId: messageId

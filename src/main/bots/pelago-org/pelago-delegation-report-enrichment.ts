@@ -146,7 +146,8 @@ export async function enrichDelegationReportResult(input: {
       for (const rawPath of uniqueRaw) {
         const resolvedPath = await resolveSandboxedReadPath(botRoot, rawPath, {
           writableAllowedDirs: writableDirs,
-          readonlyAllowedDirs: readonlyDirs
+          readonlyAllowedDirs: readonlyDirs,
+          actsForOwner
         })
         verifiedPaths.push(resolvedPath.targetPath)
       }

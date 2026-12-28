@@ -1,4 +1,6 @@
 // Delivery acceptance, idempotent wake keys, and stale/terminal queued wakeup withdrawal for Pelago delegations.
+import { createHash } from 'node:crypto'
+import { AGENT_SESSION_MAX_NEW_OPERATION_AGE_MS } from '../../../shared/agent-session/lifecycle/operations/agent-session-host-authority'
 import { structuredAgentSessionPayloadFingerprint } from '../../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import type { Bot } from '../../../shared/bot-types'
 import { isOrcaSessionId } from '../../../shared/agent-session/identity/orca-session-address'
@@ -8,9 +10,8 @@ import type { QueuedMessageRow } from '../../native-chat/agent-session-journal/q
 import { canonicalOrcaSessionId } from '../../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
 import { mintAgentSessionOperationId } from '../../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import type { StructuredSessionTurnOutcome } from '../../runtime/orchestration/turn-delivery/send-agent-turn'
+import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoSuperiorWakeKind } from './pelago-delegation-prompts'
-
-export const PELAGO_DELEGATION_WAKE_ID_PREFIX = 'pelago-wake:'
 
 /** Both immediate sends (unless rejected) and busy-session queued turns count as delivered. */
 export function isDeliveredTurnAccepted(outcome: StructuredSessionTurnOutcome): boolean {
@@ -20,13 +21,31 @@ export function isDeliveredTurnAccepted(outcome: StructuredSessionTurnOutcome): 
   return outcome.kind === 'sent' && outcome.submission?.dispatchState !== 'rejected'
 }
 
-/** Deterministic operation/message id so retries or concurrent hooks never enqueue the same wake twice. */
+function hex16(text: string): string {
+  return createHash('sha256').update(text).digest('hex').slice(0, 16)
+}
+
+/** Deterministic operation/message id so retries or concurrent hooks never enqueue the same wake twice.
+ *  The chat host refuses any id that is not `<13-digit time>-<32 hex>` with a time of the last day, so the
+ *  time is the delegation's own; the first 16 hex digits name the delegation. */
 export function buildDelegationWakeMessageId(
-  delegationId: string,
-  revisionCount: number,
-  kind: PelagoSuperiorWakeKind
+  delegation: Pick<
+    PelagoDelegationRecord,
+    'delegationId' | 'revisionCount' | 'settledAt' | 'updatedAt'
+  >,
+  kind: PelagoSuperiorWakeKind,
+  now: number
 ): string {
-  return `${PELAGO_DELEGATION_WAKE_ID_PREFIX}${delegationId}:r${revisionCount}:${kind}`
+  const changedAt = delegation.settledAt ?? delegation.updatedAt
+  const admissible =
+    changedAt <= now && now - changedAt < AGENT_SESSION_MAX_NEW_OPERATION_AGE_MS / 2
+  const { delegationId, revisionCount } = delegation
+  return `${String(admissible ? changedAt : now).padStart(13, '0')}-${hex16(delegationId)}${hex16(`${delegationId}:r${revisionCount}:${kind}`)}`
+}
+
+/** The same wake for the superior's Home Chat, once its own session refused it: one id cannot name two sends. */
+export function homeChatWakeMessageId(messageId: string): string {
+  return `${messageId.slice(0, -16)}${hex16(`home:${messageId}`)}`
 }
 
 function extractQueuedRowText(row: QueuedMessageRow): string {
@@ -44,7 +63,7 @@ function extractQueuedRowText(row: QueuedMessageRow): string {
 }
 
 export function isQueuedWakeForDelegation(row: QueuedMessageRow, delegationId: string): boolean {
-  if (row.messageId.startsWith(`${PELAGO_DELEGATION_WAKE_ID_PREFIX}${delegationId}:`)) {
+  if (/^\d{13}-/.test(row.messageId) && row.messageId.slice(14, 30) === hex16(delegationId)) {
     return true
   }
   const text = extractQueuedRowText(row)

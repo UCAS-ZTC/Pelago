@@ -153,7 +153,7 @@ describe('Pelago v0.1.38 coordination drill fixes', () => {
       summary: 'Round 0 done'
     })
     expect(h.sent).toHaveLength(1)
-    const expectedMsgId = buildDelegationWakeMessageId(active.delegationId, 0, 'reported')
+    const expectedMsgId = buildDelegationWakeMessageId(reported, 'reported', Date.now())
     expect(h.sent[0]!.routing).toEqual({ messageId: expectedMsgId })
     expect(h.withdrawn).toContainEqual({
       botId: 'chief',
