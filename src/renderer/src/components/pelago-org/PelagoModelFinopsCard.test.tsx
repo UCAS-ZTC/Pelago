@@ -108,15 +108,14 @@ describe('PelagoModelFinopsCard (Bug #15 double-fetch guard)', () => {
           resolvePending = resolve
         })
     )
-    fireEvent.click(screen.getByRole('button', { name: /Refresh FinOps summary/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Refresh model use/i }))
     await waitFor(() => {
       expect(mocks.fetchSummary).toHaveBeenCalledTimes(2)
     })
     resolvePending(makeSummary())
     await waitFor(() => {
       expect(
-        (screen.getByRole('button', { name: /Refresh FinOps summary/i }) as HTMLButtonElement)
-          .disabled
+        (screen.getByRole('button', { name: /Refresh model use/i }) as HTMLButtonElement).disabled
       ).toBe(false)
     })
     expect(mocks.fetchSummary).toHaveBeenCalledTimes(2)

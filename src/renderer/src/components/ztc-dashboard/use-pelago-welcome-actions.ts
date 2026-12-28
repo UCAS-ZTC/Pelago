@@ -154,7 +154,7 @@ export function usePelagoWelcomeActions(params: WelcomeActionsParams) {
             toast.warning(
               t(
                 'pelago.onboarding.launch.fabricNotReadyNotice',
-                'Chief of Staff created — configure a Model Routing Center provider in Settings → Model Routing Center before starting the first chat.'
+                'No AI model is connected yet, so employees cannot answer. Connect one under Models & Keys.'
               )
             )
           }

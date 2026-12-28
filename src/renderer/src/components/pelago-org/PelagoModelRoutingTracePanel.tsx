@@ -166,7 +166,7 @@ export function PelagoModelRoutingTracePanel({
           <div className="flex items-center justify-between gap-2">
             <h4 className="inline-flex items-center gap-1.5 text-2xs font-semibold text-foreground">
               <Route className="size-3.5 text-primary" aria-hidden />
-              <span>{t('pelago.finops.recentRoutesTitle', 'Recent Routing Trace')}</span>
+              <span>{t('pelago.finops.recentRoutesTitle', 'Models used recently')}</span>
             </h4>
             <Badge variant="outline">
               {recentRoutes.length > 15 ? `15 / ${recentRoutes.length}` : recentRoutes.length}

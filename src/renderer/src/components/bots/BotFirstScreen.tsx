@@ -104,7 +104,7 @@ function TryAgain({
         >
           <KeyRound className="size-3" aria-hidden />
           <span>
-            {t('pelago.direct.openModelRoutingCta', 'Configure Model Routing Center')}
+            {t('pelago.direct.openModelRoutingCta', 'Connect a model')}
           </span>
         </Button>
       ) : null}

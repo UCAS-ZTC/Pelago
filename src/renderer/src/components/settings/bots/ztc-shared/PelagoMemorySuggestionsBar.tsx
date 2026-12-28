@@ -169,12 +169,12 @@ export function PelagoMemorySuggestionsBar({
               res.skippedReason === 'budget_locked'
                 ? t(
                     'ztc.shared.memory.consolidateBudgetLocked',
-                    'Combat memory consolidation paused: budget cap reached.'
+                    'Not summarized: the spending limit is reached.'
                   )
                 : res.skippedReason === 'chief_paused'
                   ? t(
                       'ztc.shared.memory.consolidateChiefPaused',
-                      'Combat memory consolidation paused: Chief-of-Staff is paused.'
+                      'Not summarized: the Chief of Staff is paused.'
                     )
                   : res.skippedReason === 'no_model'
                     ? t(
@@ -183,7 +183,7 @@ export function PelagoMemorySuggestionsBar({
                       )
                     : t(
                         'ztc.shared.memory.consolidateFailed',
-                        'Could not distill combat memory right now.'
+                        'Could not summarize memories right now. Please try again later.'
                       )
             toast.error(msg)
             return
@@ -200,7 +200,7 @@ export function PelagoMemorySuggestionsBar({
             toast.info(
               t(
                 'ztc.shared.memory.consolidateNoSignals',
-                'No new verified IM, delegation, pipeline, or war-room signals found yet.'
+                'Nothing new worth remembering yet.'
               )
             )
           } else {
@@ -215,7 +215,7 @@ export function PelagoMemorySuggestionsBar({
           toast.error(
             err instanceof Error
               ? err.message
-              : t('ztc.shared.memory.consolidateFailed', 'Could not distill combat memory right now.')
+              : t('ztc.shared.memory.consolidateFailed', 'Could not summarize memories right now. Please try again later.')
           )
         }
       },
@@ -283,7 +283,7 @@ export function PelagoMemorySuggestionsBar({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-foreground">
               <span>
-                {t('ztc.shared.memory.suggestionsTitle', 'Combat Memory Distillation & Suggestions')}
+                {t('ztc.shared.memory.suggestionsTitle', 'Suggested memories to confirm')}
               </span>
               {memoryProposals.length > 0 ? (
                 <Badge variant="default">
@@ -294,7 +294,7 @@ export function PelagoMemorySuggestionsBar({
             <p className="text-2xs text-muted-foreground">
               {t(
                 'ztc.shared.memory.suggestionsDesc',
-                'Automatically distills verified Feishu/Telegram owner instructions, accepted delegations, completed pipelines, and war-room conclusions into reviewable company & department facts.'
+                'Pelago looks for things worth remembering in your Feishu or Telegram instructions, accepted tasks, finished pipelines and war-room conclusions. Nothing is saved until you approve it.'
               )}
             </p>
           </div>
@@ -317,7 +317,7 @@ export function PelagoMemorySuggestionsBar({
             <span>
               {consolidating
                 ? t('ztc.shared.memory.consolidatingBtn', 'Distilling…')
-                : t('ztc.shared.memory.consolidateBtn', 'Distill Combat Memory')}
+                : t('ztc.shared.memory.consolidateBtn', 'Summarize now')}
             </span>
           </Button>
         ) : null}

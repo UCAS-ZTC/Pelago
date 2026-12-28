@@ -5,6 +5,7 @@ import type { Bot } from '../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
 import { PelagoAskChiefBar } from './PelagoAskChiefBar'
+import { PelagoConnectModelStep } from './PelagoConnectModelStep'
 import { PelagoHomeBentoSideStack } from './PelagoHomeBentoSideStack'
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
 
@@ -13,6 +14,8 @@ export function PelagoSereneIdleHomeView({
   target,
   offline,
   bots,
+  waitingForModelCount,
+  failedSchedules,
   chiefBot,
   orgState,
   showOverview,
@@ -30,6 +33,8 @@ export function PelagoSereneIdleHomeView({
   target: ZtcCardsRuntimeTarget
   offline: boolean
   bots: readonly Bot[]
+  waitingForModelCount: number
+  failedSchedules: { count: number; notice: React.JSX.Element }
   chiefBot: Bot | null
   orgState: PelagoOrgStateSnapshot | null
   showOverview: boolean
@@ -52,6 +57,8 @@ export function PelagoSereneIdleHomeView({
         hostId={hostId}
         rawTerminology={orgState?.orgTerminology}
         botCount={bots.length}
+        waitingForModelCount={waitingForModelCount}
+        failedScheduleCount={failedSchedules.count}
         pendingApprovalCount={0}
         activeDelegationCount={0}
         showOverview={showOverview}
@@ -61,6 +68,8 @@ export function PelagoSereneIdleHomeView({
         onToggleOverview={onToggleOverview}
         onRefresh={onRefreshAll}
       />
+      <PelagoConnectModelStep waitingCount={waitingForModelCount} onConnect={onOpenModelRegistry} />
+      {failedSchedules.notice}
       <PelagoAskChiefBar
         key={`chief:${hostId}`}
         hostId={hostId}

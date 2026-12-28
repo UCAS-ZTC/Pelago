@@ -25,15 +25,20 @@ function grantId(matter: ApprovalMatter): string {
 }
 
 /** The matter a session is working on now. Null when it cannot be told, so the request stands alone. */
-export async function resolveApprovalMatterKey(
+export async function resolveApprovalMatter(
   runtime: OrcaRuntimeService,
   sessionId: string
-): Promise<string | null> {
+): Promise<{
+  matterKey: string
+  /** Set when the matter is a larger task than the one this session was given. */
+  largerTaskTitle?: string
+} | null> {
   try {
-    let current = await runtime.pelagoOrg.findActiveDelegationForSession(sessionId)
-    if (!current) {
-      return `chat:${sessionId}`
+    const own = await runtime.pelagoOrg.findActiveDelegationForSession(sessionId)
+    if (!own) {
+      return { matterKey: `chat:${sessionId}` }
     }
+    let current = own
     for (let depth = 0; depth < MAX_DELEGATION_DEPTH && current.parentDelegationId; depth += 1) {
       const parent = await runtime.pelagoOrg.store().getDelegation(current.parentDelegationId)
       if (!parent || PELAGO_TERMINAL_DELEGATION_STATUSES.includes(parent.status)) {
@@ -41,7 +46,10 @@ export async function resolveApprovalMatterKey(
       }
       current = parent
     }
-    return `task:${current.delegationId}`
+    return {
+      matterKey: `task:${current.delegationId}`,
+      ...(current === own ? {} : { largerTaskTitle: current.title })
+    }
   } catch {
     return null
   }

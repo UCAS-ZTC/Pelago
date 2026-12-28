@@ -102,7 +102,12 @@ export async function cancelPipelineRun(
       subject: runId,
       correlationId: canceled.correlationId,
       depth: canceled.pipelineDepth + 1,
-      payload: { runId, pipelineId: canceled.pipelineId, reason: canceled.errorMessage },
+      payload: {
+        runId,
+        pipelineId: canceled.pipelineId,
+        pipelineName: canceled.pipelineName,
+        reason: canceled.errorMessage
+      },
       result: { ok: false, status: 'canceled' }
     })
   }

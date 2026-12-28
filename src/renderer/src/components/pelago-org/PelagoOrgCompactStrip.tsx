@@ -79,7 +79,7 @@ export function PelagoOrgCompactStrip({
           onClick={onTogglePolicy}
         >
           <SlidersHorizontal className="size-3" aria-hidden />
-          <span>{t('ztc.org.strip.governanceBtn', 'Governance')}</span>
+          <span>{t('ztc.org.strip.governanceBtn', 'Approval settings')}</span>
         </Button>
         <Button
           size="icon-xs"

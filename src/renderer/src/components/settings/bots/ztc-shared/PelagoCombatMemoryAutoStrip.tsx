@@ -22,7 +22,7 @@ export function PelagoCombatMemoryAutoStrip({
   const runnerDisplay = memStatus?.lastRunnerLabel
     ? memStatus.lastRunnerLabel === '__company_charter__' ||
       memStatus.lastRunnerLabel === 'Company Charter'
-      ? t('pelago.shared.memory.companyCharterRunner', 'Company Charter')
+      ? t('pelago.shared.memory.companyCharterRunner', 'Company rules')
       : memStatus.lastRunnerLabel
     : ''
 
@@ -39,7 +39,7 @@ export function PelagoCombatMemoryAutoStrip({
             disabled={disabled}
             onCheckedChange={(checked) => onToggle({ combatMemoryAutoEnabled: Boolean(checked) })}
           />
-          <span>{t('pelago.shared.memory.autoDistillToggle', 'Auto-distill daily')}</span>
+          <span>{t('pelago.shared.memory.autoDistillToggle', 'Summarize new memories every day')}</span>
         </label>
         {autoEnabled ? (
           <label className="inline-flex items-center gap-1.5 text-muted-foreground">
@@ -54,7 +54,7 @@ export function PelagoCombatMemoryAutoStrip({
             <span>
               {t(
                 'pelago.shared.memory.daytimeCatchupToggle',
-                'Daytime idle catch-up (if asleep overnight)'
+                'If the computer was off at night, do it during the day'
               )}
             </span>
           </label>

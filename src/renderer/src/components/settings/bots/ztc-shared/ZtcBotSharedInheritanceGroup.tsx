@@ -61,7 +61,7 @@ export function ZtcBotSharedInheritanceGroup({
         title={t('ztc.shared.perBot.memoryTitle', 'Shared global memory')}
         detail={t(
           'ztc.shared.perBot.memoryDetail',
-          'Inherits the host’s shared MEMORY.md with live updates'
+          'Uses the shared memory (MEMORY.md), including later updates'
         )}
         end={
           <Switch

@@ -101,7 +101,7 @@ export function ZtcEventRuleFlowCard({
             </h3>
             {rule.circuitBroken ? (
               <Badge variant="destructive" data-pelago-circuit-broken="">
-                {t('ztc.events.circuitBrokenCount', 'Circuit Broken ({{count}} failures)', {
+                {t('ztc.events.circuitBrokenCount', 'Stopped automatically ({{count}} failures)', {
                   count: rule.failureCount
                 })}
               </Badge>
@@ -114,7 +114,7 @@ export function ZtcEventRuleFlowCard({
             ) : null}
             {hasTrustedToolsRoute ? (
               <Badge variant="outline" data-pelago-trusted-local-badge="">
-                {t('ztc.events.trustedLocalBadge', 'Trusted Local Tools')}
+                {t('ztc.events.trustedLocalBadge', 'Can use local tools')}
               </Badge>
             ) : null}
             {!isActive ? (
@@ -251,7 +251,7 @@ export function ZtcEventRuleFlowCard({
                 </>
               ) : (
                 <span className="text-3xs text-muted-foreground">
-                  {t('pelago.events.flow.noRoutes', 'No action routes configured')}
+                  {t('pelago.events.flow.noRoutes', 'No action set yet')}
                 </span>
               )}
             </div>
@@ -262,7 +262,7 @@ export function ZtcEventRuleFlowCard({
       <div className="flex flex-wrap items-center justify-between gap-2 text-3xs text-muted-foreground tabular-nums">
         <div className="flex items-center gap-2">
           <span>
-            {t('ztc.events.routesCount', '{{count}} routes', { count: rule.routes.length })}
+            {t('ztc.events.routesCount', '{{count}} action(s)', { count: rule.routes.length })}
           </span>
           {extraRoutes > 0 ? (
             <button
@@ -277,7 +277,7 @@ export function ZtcEventRuleFlowCard({
             </button>
           ) : null}
         </div>
-        <span>{t('ztc.events.depthLimit', 'depth ≤ {{depth}}', { depth: rule.maxDepth })}</span>
+        <span>{t('ztc.events.depthLimit', 'up to {{depth}} chained rules', { depth: rule.maxDepth })}</span>
       </div>
     </article>
   )

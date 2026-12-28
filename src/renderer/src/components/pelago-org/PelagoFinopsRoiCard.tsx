@@ -228,7 +228,7 @@ export function PelagoFinopsRoiCard({
             >
               <span className="inline-flex items-center gap-1.5">
                 <Sparkles className="size-3.5 shrink-0 text-primary" aria-hidden />
-                <span>{t('pelago.finops.roi.title', 'Cost & Routing ROI Insights')}</span>
+                <span>{t('pelago.finops.roi.title', 'Ways to save')}</span>
                 {report.recommendations.length > 0 ? (
                   <Badge variant="secondary">{report.recommendations.length}</Badge>
                 ) : null}
@@ -243,7 +243,7 @@ export function PelagoFinopsRoiCard({
             <div className="flex items-center justify-between gap-2 text-xs font-medium text-foreground">
               <span className="inline-flex items-center gap-1.5">
                 <Sparkles className="size-3.5 shrink-0 text-primary" aria-hidden />
-                <span>{t('pelago.finops.roi.title', 'Cost & Routing ROI Insights')}</span>
+                <span>{t('pelago.finops.roi.title', 'Ways to save')}</span>
               </span>
               {report.recommendations.length > 0 ? (
                 <Badge variant="secondary">{report.recommendations.length}</Badge>

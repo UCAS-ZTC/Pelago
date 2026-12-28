@@ -264,7 +264,7 @@ export function PelagoModelFinopsCard({
     ? errState.kind === 'upgrade'
       ? t(
           'ztc.finops.upgradeRequired',
-          'This remote host needs Pelago v0.0.4 or newer to view model FinOps.'
+          'This remote host needs Pelago v0.0.4 or newer to show model use.'
         )
       : errState.message
     : null
@@ -303,7 +303,7 @@ export function PelagoModelFinopsCard({
       <CardContent>
         {offline && !data ? (
           <p className="rounded-md border border-dashed border-border/80 px-3 py-5 text-center text-xs text-muted-foreground">
-            {t('ztc.finops.offline', 'Host is offline. Reconnect to view model FinOps metrics.')}
+            {t('ztc.finops.offline', 'The host is offline. Reconnect to see model use.')}
           </p>
         ) : isLoading && !data ? (
           <div className="flex items-center gap-2 py-6 text-xs text-muted-foreground">

@@ -87,6 +87,7 @@ describe('P2-3 execution governance & rollback UI', () => {
     const inboxHtml = renderToStaticMarkup(
       <ul>
         <PelagoNeedsYouRow
+          canApproveMatter
           item={{
             id: 'approval:P-shell01',
             kind: 'approval',
@@ -106,7 +107,7 @@ describe('P2-3 execution governance & rollback UI', () => {
       </ul>
     )
     expect(inboxHtml).toContain('data-pelago-irreversible-badge')
-    expect(inboxHtml).toContain('Irreversible')
+    expect(inboxHtml).toContain('Cannot be undone automatically')
   })
 
   it('enables rollback button for file/git snapshots and renders explicit Irreversible badge for shell/MCP audits', () => {
@@ -169,6 +170,6 @@ describe('P2-3 execution governance & rollback UI', () => {
     )
     expect(html).toContain('Rollback')
     expect(html).toContain('data-pelago-audit-irreversible')
-    expect(html).toContain('Irreversible')
+    expect(html).toContain('Cannot be undone automatically')
   })
 })

@@ -15,23 +15,12 @@ import {
 import { openHelpLink } from '@/components/sidebar/chrome/help-link-open'
 import { openPelagoWelcomeWizard } from '@/components/ztc-dashboard/pelago-onboarding-preferences'
 import { useTranslate } from '@/i18n/use-translate'
+import { releaseNoteLanguage, type ReleaseNoteLanguage } from '@/lib/release-note-language'
 import { useAppStore } from '@/store/index'
 import {
   getLatestPelagoReleaseNote,
   getPelagoReleaseNote
 } from '../../../shared/ztc-bots/pelago-release-notes'
-
-type NoteLang = 'zh-Hans' | 'zh-Hant' | 'en'
-
-function defaultNoteLang(resolvedLanguage: string | undefined): NoteLang {
-  const lower = (resolvedLanguage ?? '').toLowerCase()
-  if (lower.startsWith('zh')) {
-    return lower.includes('hant') || lower.includes('tw') || lower.includes('hk')
-      ? 'zh-Hant'
-      : 'zh-Hans'
-  }
-  return 'en'
-}
 
 export function PelagoWhatsNewSheet({
   open,
@@ -44,8 +33,8 @@ export function PelagoWhatsNewSheet({
 }): React.JSX.Element {
   const t = useTranslate()
   const { i18n } = useTranslation()
-  const [langOverride, setLangOverride] = useState<NoteLang | null>(null)
-  const lang = langOverride ?? defaultNoteLang(i18n.resolvedLanguage ?? i18n.language)
+  const [langOverride, setLangOverride] = useState<ReleaseNoteLanguage | null>(null)
+  const lang = langOverride ?? releaseNoteLanguage(i18n.resolvedLanguage ?? i18n.language)
   const entry = getPelagoReleaseNote(version) ?? getLatestPelagoReleaseNote()
 
   const title =

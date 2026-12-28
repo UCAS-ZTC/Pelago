@@ -18,7 +18,7 @@ export function PelagoHomeQuickLinksCard({
       icon: Brain,
       wellClass: 'bg-primary/10 text-primary',
       title: t('pelago.nav.sharedBrain', 'Shared Brain'),
-      desc: t('pelago.home.bento.quickBrainDesc', 'Team instructions, shared memory & vault'),
+      desc: t('pelago.home.bento.quickBrainDesc', 'Your team\'s rules, memory and passwords'),
       onClick: () => onOpenOrg('shared')
     },
     {
@@ -26,7 +26,7 @@ export function PelagoHomeQuickLinksCard({
       icon: Layers,
       wellClass: 'bg-ztc-chart-2/12 text-ztc-chart-2',
       title: t('pelago.home.bento.quickModelsTitle', 'Model Routing'),
-      desc: t('pelago.home.bento.quickModelsDesc', 'Economy, Balanced & Frontier route groups'),
+      desc: t('pelago.home.bento.quickModelsDesc', 'Connect AI models and see the cost'),
       onClick: onOpenModelRegistry
     },
     {
@@ -34,7 +34,7 @@ export function PelagoHomeQuickLinksCard({
       icon: Workflow,
       wellClass: 'bg-ztc-chart-3/12 text-ztc-chart-3',
       title: t('pelago.home.bento.quickPipelinesTitle', 'SOP Pipelines'),
-      desc: t('pelago.home.bento.quickPipelinesDesc', 'Repeatable multi-step AI workflows'),
+      desc: t('pelago.home.bento.quickPipelinesDesc', 'Save work you repeat as fixed steps'),
       onClick: () => onOpenOrg('pipelines')
     }
   ]

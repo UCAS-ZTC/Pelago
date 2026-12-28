@@ -84,7 +84,7 @@ describe('PelagoHubIntegrationsPanel & Playbooks Copy (D-02, D-03, D-08)', () =>
     expect(mocks.openSettingsPage).toHaveBeenCalledTimes(1)
   })
 
-  it('[P1 D-03 + D-08] removes Hark branding, describes Playbook #7 accurately as 0-token escalation card, and keeps sample card notice honest', () => {
+  it('[P1 D-03 + D-08] removes Hark branding, describes Playbook #7 accurately as an alert card, and keeps sample card notice honest', () => {
     const { container } = render(
       <PelagoPlaybookGuideTab
         hostId="local"
@@ -101,10 +101,10 @@ describe('PelagoHubIntegrationsPanel & Playbooks Copy (D-02, D-03, D-08)', () =>
     )
 
     expect(container.textContent).not.toMatch(/Hark/i)
-    expect(screen.getByText(/Interactive Briefing Metric Card/i)).toBeTruthy()
-    expect(screen.getByText(/Escalation Card \(0-Token\)/i)).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Enable Escalation Card/i })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /Enable \$manager Escalation/i })).toBeNull()
+    expect(screen.getByText(/See what a Home card looks like/i)).toBeTruthy()
+    expect(screen.getByText(/Note delegated tasks in trouble on a card/i)).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Turn on the alert card/i })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /\$manager/i })).toBeNull()
     cleanup()
 
     const demoCard = {

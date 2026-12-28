@@ -269,7 +269,7 @@ export function ZtcLiveRoutinesBlock({
           setError(
             err instanceof Error
               ? err.message
-              : t('ztc.cards.liveRoutines.loadFailed', 'Failed to load routines.')
+              : t('ztc.cards.liveRoutines.loadFailed', 'Could not load scheduled tasks.')
           )
         }
       },
@@ -308,7 +308,7 @@ export function ZtcLiveRoutinesBlock({
   if (loading) {
     return (
       <div className="text-xs text-muted-foreground">
-        {t('ztc.cards.liveRoutines.loading', 'Loading routines…')}
+        {t('ztc.cards.liveRoutines.loading', 'Loading scheduled tasks…')}
       </div>
     )
   }
@@ -397,9 +397,7 @@ export function ZtcLiveOverviewGrid({
 
       <Card size="sm" className="min-w-0 overflow-hidden">
         <CardHeader>
-          <CardTitle>
-            {t('ztc.commandCenter.liveRoutinesTitle', 'Live Routines & Automations')}
-          </CardTitle>
+          <CardTitle>{t('ztc.commandCenter.liveRoutinesTitle', 'Scheduled tasks')}</CardTitle>
         </CardHeader>
         <CardContent>
           <ZtcLiveRoutinesBlock hostId={hostId} target={target} botId={botId} limit={6} />

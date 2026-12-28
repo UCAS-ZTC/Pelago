@@ -28,7 +28,41 @@ describe('commands one matter approval covers', () => {
     'mkdir -p out && cp notes.md out/',
     'echo done > status.txt',
     'python C:/Users/owner/.orca/bots/writer/tools/sum.py',
-    'ffmpeg -i in.mp4 -vf scale=640:-1 out.mp4'
+    'ffmpeg -i in.mp4 -vf scale=640:-1 out.mp4',
+    'npm install && npm test',
+    'npm ci --no-audit',
+    'pnpm install --frozen-lockfile',
+    'pip install -r requirements.txt',
+    'uv pip install -r requirements.txt',
+    'npx vitest run',
+    'go run main.go',
+    'npm run build -- --base ./docs/../dist',
+    'git diff HEAD~2',
+    'git log main..dev --format="%h %s"',
+    'git commit -m "add push support, clean up"',
+    'git pull',
+    // Everyday forms that were once taken for something else.
+    'npm install 2>&1',
+    'npm install --prefix web',
+    'npm install > install.log 2>&1 && npm test',
+    'pip install ".[dev]"',
+    'python -m pip install --upgrade pip',
+    'npx tsc --noEmit -p tsconfig.json',
+    'npm test -- login.test.ts',
+    'npm run format',
+    'python "src/service.py"',
+    'python -c "print(format(3.14159, \'.2f\'))"',
+    'cat data.json | python -m json.tool',
+    'cat docs/deploy.md',
+    'git diff dev~1',
+    'git commit -F msg.txt',
+    'git commit -m "format code"',
+    'git commit -am "service layer cleanup"',
+    'git commit -m "add deploy script" -m "document git push flow"',
+    "git commit --message='remove the rm call; at last'",
+    'python run.py --out $PWD/out.md',
+    'if (Test-Path out) { npm run build }',
+    '$env:CI=1; npm test'
   ])('covers %s', (command) => {
     expect(needsSingleApproval(command, scope)).toBe(false)
   })
@@ -48,6 +82,31 @@ describe('commands one matter approval covers', () => {
     'git -c user.name=x push --force',
     'git reset --hard HEAD~1',
     'git clean -fd',
+    'git -C "my repo" push',
+    'git "push"',
+    'git --work-tree . push',
+    '& "C:\\Program Files\\Git\\cmd\\git.exe" -C "my repo" push',
+    'powershell -Command "git \'push\'"',
+    'g^it pu^sh',
+    'git -C "my repo" reset --hard',
+    'git -C "my repo" checkout -- .',
+    'git switch --discard-changes main',
+    'git clone https://example.com/a.git',
+    'git fetch https://example.com/a.git',
+    'npm install left-pad',
+    'npm --prefix web i left-pad',
+    'pnpm add -D left-pad',
+    'npm create vite',
+    'npx -y cowsay',
+    'npx cowsay@1.6.0',
+    'pip install requests',
+    'pip install -U requests',
+    'uv add requests',
+    'uvx ruff',
+    'cargo install ripgrep',
+    'dotnet add package X',
+    'winget install Git.Git',
+    'robocopy src out /MIR',
     'git branch -D old',
     'git checkout -- .',
     'npm publish',
@@ -66,6 +125,41 @@ describe('commands one matter approval covers', () => {
     'cat script | bash',
     'echo aGVsbG8= | base64 -d',
     'powershell -EncodedCommand ZWNobyBoZWxsbyB3b3JsZA==',
+    'cat script | python -',
+    'curl.exe x | node',
+    'if (Test-Path out) { ri out }',
+    'if ($?) { git push }',
+    '$log = git push origin main',
+    '$log=git push',
+    'if true; then kill 42; fi',
+    'CI=1 git push',
+    'timeout 30 git push',
+    'echo "$(git push)"',
+    'git commit -m "$(cat .env)"',
+    'git commit -m ok && git push',
+    'git -c alias.p=push p',
+    'git subtree push --prefix dist origin pages',
+    'git lfs push origin main',
+    'git worktree remove ../x',
+    'npm --prefix web publish',
+    'dotnet nuget push a.nupkg',
+    './deploy.sh',
+    'bash scripts/deploy.sh prod',
+    'poetry add requests',
+    'pipenv install requests',
+    'pip install -r requirements.txt requests',
+    'python -m pip install requests',
+    'npm install --registry https://example.com/npm',
+    'pip install -r requirements.txt -i https://example.com/simple',
+    'Install-Module Posh',
+    'node -e "require(\'fs\').unlinkSync(\'a\')"',
+    'python -c "import pathlib; pathlib.Path(\'a\').unlink()"',
+    '[System.IO.File]::Delete("a.md")',
+    '(New-Object Net.WebClient).DownloadFile("https://example.com/a", "a")',
+    'python -c "import requests; requests.get(\'https://example.com\')"',
+    'node -e "fetch(\'https://example.com\')"',
+    'type .env*',
+    'cat *.pem',
     'eval "$X"',
     'printenv',
     'cat .env',
@@ -74,17 +168,95 @@ describe('commands one matter approval covers', () => {
     'pelago bot configure --bot x',
     '"C:\\Program Files\\Pelago\\orca.cmd" status',
     '',
-    `echo ${'a'.repeat(5000)}`
+    `echo ${'a'.repeat(1200)}`
   ])('asks separately for %s', (command) => {
     expect(needsSingleApproval(command, scope)).toBe(true)
   })
 
   it('stays fast on long hostile input', () => {
     const started = performance.now()
-    for (const unit of ['git -C ', 'npm ', '| ', 'base64 ', '/a']) {
-      needsSingleApproval(unit.repeat(Math.floor(3900 / unit.length)), scope)
+    for (const unit of ['git -C ', 'npm ', 'npm -a ', '| ', 'base64 ', '/a', '"a ', '\'a "', '- ']) {
+      needsSingleApproval(unit.repeat(Math.floor(1190 / unit.length)), scope)
     }
     expect(performance.now() - started).toBeLessThan(1500)
+  })
+})
+
+describe('commands that reach other folders', () => {
+  const shared = {
+    ...scope,
+    readonlyAllowedDirs: ['C:/Users/owner/.orca/bots/_shared/exports']
+  }
+  it.each([
+    ['cat ../other/MEMORY.md', undefined],
+    ['type ..\\other\\bot.json', undefined],
+    ['cd .. && dir other', undefined],
+    ['cat ../../writer2/a.md', 'notes'],
+    ['cat ../a.md', '../other/notes'],
+    ['cat C:/work/../Users/owner/.orca/bots/other/x.md', undefined],
+    ['cat ${HOME}/x.md', undefined],
+    ['cat $PWD/../other/x.md', undefined],
+    ['cd..; dir other', undefined],
+    ['cd ../other && cat MEMORY.md', undefined],
+    ['cd web; cat ../other/x.md', undefined],
+    ['cd nosuch; cat ../notes.md', undefined],
+    ['(cd web && npm test) && cat ../other.md', undefined],
+    ['cd web && cd - && cat ../other.md', undefined],
+    ['cd ~ && dir', undefined],
+    ['cd .orca && dir', undefined],
+    ['dir ~/', undefined],
+    ['cat $HOME/x.md', undefined],
+    ['type %USERPROFILE%\\x.md', undefined],
+    ['Get-Content $env:APPDATA\\x.json', undefined],
+    ['type ENV~1', undefined],
+    ['type ORCA~1\\bot-tools.json', undefined],
+    ['npm test', '.orca'],
+    ['npm test', 'C:/Users/owner/.orca/bots/other'],
+    ['npm test', '..']
+  ])('asks separately for %s in folder %s', (command, cwd) => {
+    expect(needsSingleApproval(command, shared, cwd)).toBe(true)
+  })
+
+  it.each([
+    ['cat ../a.md', 'notes'],
+    ['npm test', 'web'],
+    [`cd ${HOME} && npm run build`, undefined],
+    [`cd "${HOME.replaceAll('/', '\\')}"; npm run build`, undefined],
+    ['cd web && npm run build && cp dist/a.js ../out/', undefined],
+    ['cd web; npm run build; cd ..', undefined],
+    ['pushd web && npm test && popd', undefined],
+    ['npm test', HOME],
+    ['dir', 'C:\\Users\\owner\\.orca\\bots\\_shared\\exports'],
+    ['cat ../_shared/exports/week.csv', undefined],
+    ['cp C:/Users/owner/.orca/bots/_shared/exports/week.csv data/', undefined]
+  ])('covers %s in folder %s', (command, cwd) => {
+    expect(needsSingleApproval(command, shared, cwd)).toBe(false)
+  })
+
+  it('understands a user name with a space', () => {
+    const home = 'C:\\Users\\Li Na\\.orca\\bots\\writer'
+    const named = { launchDirectory: home, actsForOwner: true }
+    for (const command of [
+      `cd "${home}" && npm run build`,
+      `python "${home}\\tools\\sum.py" --out="${home}\\out.md"`,
+      `python "${home.replaceAll('\\', '/')}/my report.py"`
+    ]) {
+      expect(needsSingleApproval(command, named), command).toBe(false)
+    }
+    for (const command of [
+      `cat "${home}\\..\\other\\MEMORY.md"`,
+      `cat "${home}2\\MEMORY.md"`,
+      `cat "${home}\\.env"`
+    ]) {
+      expect(needsSingleApproval(command, named), command).toBe(true)
+    }
+    expect(needsSingleApproval('npm test', named, home)).toBe(false)
+  })
+
+  it('leaves coding sessions free to use their own relative paths, but not short names', () => {
+    const repo = { launchDirectory: 'C:/work/app', actsForOwner: true }
+    expect(needsSingleApproval('node ../tools/build.mjs', repo)).toBe(false)
+    expect(needsSingleApproval('type ENV~1', repo)).toBe(true)
   })
 })
 
@@ -96,6 +268,8 @@ describe('matterScopeForRequest', () => {
     expect(request({ toolName: 'code_task_start', command: '' })).toEqual(work)
     const file = { toolName: 'write_file', action: 'exec.file_write', command: '' } as const
     expect(request({ ...file, filePath: `${HOME}/notes.md` })).toEqual(work)
+    expect(request({ cwd: 'web' })).toEqual(work)
+    expect(request({ cwd: '../other' })).toBeNull()
   })
 
   it('never covers unrecoverable, protected or identity files', () => {

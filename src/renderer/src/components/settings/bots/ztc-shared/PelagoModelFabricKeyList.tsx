@@ -149,7 +149,7 @@ export function PelagoModelFabricKeyList({
       setEditingKeyId(null)
       setEditSecret('')
       onUpdated(res.provider)
-      toast.success(t('pelago.modelFabric.keys.rotated', 'API key rotated.'))
+      toast.success(t('pelago.modelFabric.keys.rotated', 'The key was replaced.'))
     })
   }
 
@@ -191,7 +191,7 @@ export function PelagoModelFabricKeyList({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
           <KeyRound className="size-3.5 text-muted-foreground" aria-hidden />
-          <span>{t('pelago.modelFabric.keys.titleV2', 'API Keys & Routing')}</span>
+          <span>{t('pelago.modelFabric.keys.titleV2', 'API keys')}</span>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <PelagoModelFabricKeyStrategySelect
@@ -210,14 +210,14 @@ export function PelagoModelFabricKeyList({
         {provider.authHeaderMode === 'none'
           ? t(
               'pelago.modelFabric.keys.optionalHint',
-              'Auth mode is set to None. Add a token only if your local endpoint requires one.'
+              'This service is set to need no key. Add one only if it asks for it.'
             )
           : modelFabricKeyStrategyHint(t, activeStrategy)}
       </p>
 
       {sortedKeys.length === 0 ? (
         <div className="rounded-md border border-dashed border-border/80 px-3 py-2 text-2xs text-muted-foreground">
-          {t('pelago.modelFabric.keys.empty', 'No API keys stored yet.')}
+          {t('pelago.modelFabric.keys.empty', 'No key saved yet.')}
         </div>
       ) : (
         <div className="divide-y divide-border/70 rounded-md border border-border/80 bg-background/60">
@@ -275,7 +275,7 @@ export function PelagoModelFabricKeyList({
                       setEditSecret('')
                     }}
                   >
-                    {t('pelago.modelFabric.keys.replaceBtn', 'Rotate')}
+                    {t('pelago.modelFabric.keys.replaceBtn', 'Replace')}
                   </Button>
                   {confirmRemoveId === key.keyId ? (
                     <>

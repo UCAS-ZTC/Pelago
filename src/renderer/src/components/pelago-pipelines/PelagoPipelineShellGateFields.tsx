@@ -192,13 +192,13 @@ export function PelagoPipelineShellGateFields({
           }
           aria-label={t(
             'pelago.pipelines.shellCaptureJsonLabel',
-            '0-Token capture JSON from stdout'
+            'Read JSON from the command output (later steps can use {{steps.<id>.<field>}})'
           )}
         />
         <span>
           {t(
             'pelago.pipelines.shellCaptureJsonLabel',
-            '0-Token capture JSON from stdout (reference fields via {{steps.<id>.<field>}})'
+            'Read JSON from the command output (later steps can use {{steps.<id>.<field>}})'
           )}
         </span>
       </label>

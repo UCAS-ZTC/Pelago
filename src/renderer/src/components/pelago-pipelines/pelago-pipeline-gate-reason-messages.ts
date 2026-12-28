@@ -10,13 +10,13 @@ function formatByGateReasonCode(
   const p = params ?? {}
   switch (code) {
     case 'json_passed':
-      return t('pelago.pipelines.gateReason.jsonPassed', 'JSON condition gate passed (0 tokens).')
+      return t('pelago.pipelines.gateReason.jsonPassed', 'Check passed.')
     case 'json_missing_keys':
       return t('pelago.pipelines.gateReason.jsonMissingKeys', 'Missing required keys: {{keys}}', {
         keys: String(p.keys ?? '')
       })
     case 'json_failed':
-      return t('pelago.pipelines.gateReason.jsonFailed', 'JSON condition evaluated to false.')
+      return t('pelago.pipelines.gateReason.jsonFailed', 'The result did not meet the conditions.')
     case 'shell_skipped_dry_run':
       return t(
         'pelago.pipelines.gateReason.shellSkippedDryRun',
@@ -62,23 +62,23 @@ function formatByGateReasonCode(
     case 'grounding_no_artifact':
       return t(
         'pelago.pipelines.gateReason.groundingNoArtifact',
-        'No VerifiedArtifact produced for grounding check.'
+        'There is nothing whose source could be checked.'
       )
     case 'grounding_missing_artifacts':
       return t(
         'pelago.pipelines.gateReason.groundingMissingArtifacts',
-        'Referenced VerifiedArtifacts missing or expired ({{found}}/{{total}} found).',
+        'The results to check are missing or have expired ({{found}}/{{total}} found).',
         { found: String(p.found ?? 0), total: String(p.total ?? 0) }
       )
     case 'grounding_summary_failed':
       return t(
         'pelago.pipelines.gateReason.groundingSummaryFailed',
-        'Could not compute grounding verification summary.'
+        'Could not count the source check results.'
       )
     case 'grounding_passed':
       return t(
         'pelago.pipelines.gateReason.groundingPassed',
-        'Passed · grounding rate {{pct}}% ({{grounded}}/{{total}} claims)',
+        'Passed · sources found for {{grounded}} of {{total}} ({{pct}}%)',
         {
           pct: String(p.pct ?? 0),
           grounded: String(p.grounded ?? 0),
@@ -86,7 +86,7 @@ function formatByGateReasonCode(
         }
       )
     case 'grounding_failed':
-      return t('pelago.pipelines.gateReason.groundingFailed', 'Grounding gate missed: {{detail}}', {
+      return t('pelago.pipelines.gateReason.groundingFailed', 'Source check did not pass: {{detail}}', {
         detail: String(p.detail ?? '')
       })
     default:

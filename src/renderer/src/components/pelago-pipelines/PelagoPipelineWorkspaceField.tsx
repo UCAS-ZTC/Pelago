@@ -47,8 +47,8 @@ export function PelagoPipelineWorkspaceSelect({
         className="w-full min-w-0 overflow-hidden *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:overflow-hidden"
         aria-label={
           required
-            ? t('pelago.pipelines.runWorkspaceRequiredLabel', 'Target Workspace (required)')
-            : t('pelago.pipelines.runWorkspaceLabel', 'Target Workspace (optional)')
+            ? t('pelago.pipelines.runWorkspaceRequiredLabel', 'Project to run in (required)')
+            : t('pelago.pipelines.runWorkspaceLabel', 'Project to run in (optional)')
         }
       >
         <SelectValue
@@ -126,9 +126,13 @@ export function PelagoDetectedTestCommandBanner({
       <div className="flex items-center gap-1.5 rounded-md border border-border/60 bg-muted/25 px-2.5 py-1.5 text-3xs text-muted-foreground">
         <Terminal className="size-3 shrink-0 text-primary" aria-hidden />
         <span className="min-w-0 truncate">
-          {t('pelago.pipelines.detectedTestCmd', 'Auto-detected check ({{stack}}):', {
-            stack: detected.stack
-          })}{' '}
+          {t(
+            'pelago.pipelines.detectedTestCmd',
+            'Code will be checked with this command ({{stack}}):',
+            {
+              stack: detected.stack
+            }
+          )}{' '}
           <code className="font-mono text-foreground">{detected.command}</code>
         </span>
       </div>
@@ -141,7 +145,7 @@ export function PelagoDetectedTestCommandBanner({
       <span>
         {t(
           'pelago.pipelines.noDetectedTestCmd',
-          'No standard test runner detected in this workspace. Enter a custom testCommand input before running.'
+          'No test command was found in this project. Enter one under Test command before running.'
         )}
       </span>
     </div>

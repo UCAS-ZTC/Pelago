@@ -12,6 +12,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { useTranslate } from '@/i18n/use-translate'
+import { preventOutsideDismissWhenDirty } from '@/lib/overlay-interaction/outside-dismiss-guard'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type {
@@ -203,11 +204,17 @@ export function PelagoPipelineRunInputDialog({
 
   return (
     <Dialog open={pipeline !== null} onOpenChange={(open) => !open && !isBusy && onClose()}>
-      <DialogContent size="form" busy={isBusy}>
+      <DialogContent
+        size="form"
+        busy={isBusy}
+        onInteractOutside={preventOutsideDismissWhenDirty(() =>
+          vars.some((spec) => (drafts[spec.key] ?? '') !== spec.defaultValue)
+        )}
+      >
         <DialogHeader>
           <DialogTitle>
             {pipeline
-              ? t('pelago.pipelines.runInputsTitle', 'Run "{{name}}" with Inputs', {
+              ? t('pelago.pipelines.runInputsTitle', 'Run "{{name}}"', {
                   name: pipeline.name
                 })
               : ''}
@@ -215,7 +222,7 @@ export function PelagoPipelineRunInputDialog({
           <DialogDescription>
             {t(
               'pelago.pipelines.runInputsDesc',
-              'Provide runtime values for {{input.*}} template variables (including local PDF, DOCX, XLSX, PPTX, CSV/TSV, or source files for 0-token grounding).'
+              'Fill in what this run should work with. Where a file is needed, choose a PDF, Word, Excel, PowerPoint, table or code file on this computer.'
             )}
           </DialogDescription>
         </DialogHeader>
@@ -233,8 +240,8 @@ export function PelagoPipelineRunInputDialog({
             <div className="flex shrink-0 flex-col gap-1">
               <span className="text-2xs font-medium text-foreground">
                 {requiresWorkspace
-                  ? t('pelago.pipelines.runWorkspaceRequiredLabel', 'Target Workspace (required)')
-                  : t('pelago.pipelines.runWorkspaceLabel', 'Target Workspace (optional)')}
+                  ? t('pelago.pipelines.runWorkspaceRequiredLabel', 'Project to run in (required)')
+                  : t('pelago.pipelines.runWorkspaceLabel', 'Project to run in (optional)')}
               </span>
               <PelagoPipelineWorkspaceSelect
                 value={effectiveWorktreeId}
@@ -252,7 +259,7 @@ export function PelagoPipelineRunInputDialog({
                   <span>
                     {t(
                       'pelago.pipelines.runWorkspaceRequiredHint',
-                      'This pipeline requires a Git repository or local folder workspace. Git repos run on an isolated branch; plain folders run in a pre-run isolated snapshot.'
+                      'This pipeline needs a code repository or a folder. Employees change a separate copy, not your original files.'
                     )}
                   </span>
                 </div>
@@ -261,11 +268,11 @@ export function PelagoPipelineRunInputDialog({
                   {requiresWorkspace
                     ? t(
                         'pelago.pipelines.runWorkspaceIsolatedHint',
-                        'Git repositories run on an isolated branch; plain non-Git folders run inside an isolated snapshot copy with 1-click Apply/Rollback.'
+                        'Employees change a separate copy, not your original files. For a plain folder, you can apply or undo the changes with one click afterwards.'
                       )
                     : t(
                         'pelago.pipelines.runWorkspaceHint',
-                        'Used by write_file sinks and shell gates. Leave on Shared exports folder to write under _shared/exports/.'
+                        'Used when the pipeline saves files or runs check commands. If you choose none, files go to the shared exports folder (_shared/exports/).'
                       )}
                 </p>
               )}
@@ -288,11 +295,11 @@ export function PelagoPipelineRunInputDialog({
             {hasDualSource ? (
               <div className="flex shrink-0 flex-col gap-1">
                 <span className="text-2xs font-medium text-foreground">
-                  {t('pelago.pipelines.sourceInputModeLabel', 'Source Input Mode')}
+                  {t('pelago.pipelines.sourceInputModeLabel', 'Where the material comes from')}
                 </span>
                 <div
                   role="radiogroup"
-                  aria-label={t('pelago.pipelines.sourceInputModeLabel', 'Source Input Mode')}
+                  aria-label={t('pelago.pipelines.sourceInputModeLabel', 'Where the material comes from')}
                   className="grid grid-cols-2 gap-1.5"
                 >
                   <Button
@@ -304,7 +311,7 @@ export function PelagoPipelineRunInputDialog({
                     variant={sourceMode === 'file' ? 'default' : 'outline'}
                     onClick={() => setSourceMode('file')}
                   >
-                    {t('pelago.pipelines.sourceModeFile', 'Local File (filePath)')}
+                    {t('pelago.pipelines.sourceModeFile', 'Choose a local file')}
                   </Button>
                   <Button
                     type="button"
@@ -315,7 +322,7 @@ export function PelagoPipelineRunInputDialog({
                     variant={sourceMode === 'text' ? 'default' : 'outline'}
                     onClick={() => setSourceMode('text')}
                   >
-                    {t('pelago.pipelines.sourceModeText', 'Paste Text (sourceText)')}
+                    {t('pelago.pipelines.sourceModeText', 'Paste text')}
                   </Button>
                 </div>
               </div>

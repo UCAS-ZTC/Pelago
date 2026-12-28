@@ -77,6 +77,7 @@ export function NativeChatPermissionModeItems({
           key={mode}
           value={mode}
           description={nativeChatPermissionModeDescription(mode, agent, t)}
+          describeInline
           disabled={disabled}
           onSelect={() => onSelect(mode)}
         >

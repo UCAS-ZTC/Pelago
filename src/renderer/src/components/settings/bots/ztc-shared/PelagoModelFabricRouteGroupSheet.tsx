@@ -105,7 +105,7 @@ export function PelagoModelFabricRouteGroupSheet(props: {
         ) : (
           <>
             <SheetTitle className="sr-only">
-              {t('pelago.modelFabric.groups.createTitle', 'New Route Group')}
+              {t('pelago.modelFabric.groups.createTitle', 'New model group')}
             </SheetTitle>
             <SheetDescription className="sr-only">
               {t('pelago.modelFabric.groups.settingsTitle', 'Routing Policy')}

@@ -45,8 +45,6 @@ export type SwitchBotSessionOptions = {
   modelFabric?: { providerId: string; modelId: string } | null | 'preserve'
   outgoingModelFabricActive?: boolean
   callerKey?: string
-  /** Never reapply an earlier default over a newer session selection. */
-  retryBefore?: number
 }
 
 export type BotSessionSyncSummary = {
@@ -114,9 +112,6 @@ export async function switchBotSessionProviderInPlace(
     const record = host.deps.store.getRecord(sessionId)
     if (!record) {
       return { ok: false, error: 'session_not_found' }
-    }
-    if (input.retryBefore !== undefined && record.updatedAt >= input.retryBefore) {
-      return { ok: false, error: 'session_changed' }
     }
     const nextFabric = input.modelFabric === 'preserve' ? record.modelFabric : input.modelFabric
     const fabricField = nextFabric !== undefined ? { modelFabric: nextFabric } : {}
@@ -196,7 +191,6 @@ function switchOne(runtime: OrcaRuntimeService) {
       targetAgent: bot.agent,
       launch: bot.launch,
       background,
-      retryBefore: options.retryBefore,
       routingSource: source,
       routingReason: options.routingReason,
       preservePermissionMode: options.preservePermissionMode ?? source === 'user',
@@ -209,16 +203,35 @@ function switchOne(runtime: OrcaRuntimeService) {
   }
 }
 
+function readSelection(runtime: OrcaRuntimeService) {
+  return async (sessionId: string): Promise<string | undefined> => {
+    const host = await requireStructuredHost(runtime).catch(() => null)
+    const record = host?.deps.store.getRecord(sessionId)
+    return record
+      ? JSON.stringify([
+          record.provider,
+          record.options,
+          record.modelFabric,
+          record.pendingProviderSwitch
+        ])
+      : undefined
+  }
+}
+
 export function syncBotActiveSessionsAfterModelUpdate(
   runtime: OrcaRuntimeService,
   bot: Bot,
   options: SyncOptions = {}
 ): Promise<BotSessionSyncSummary> {
-  return syncModelSessions(runtime, bot.id, { options }, switchOne(runtime))
+  return syncModelSessions(
+    runtime, bot.id, { options }, switchOne(runtime), readSelection(runtime)
+  )
 }
 
 export function retryBotModelSync(runtime: OrcaRuntimeService, botId: string, retryId: string) {
-  return syncModelSessions(runtime, botId, { retryId }, switchOne(runtime))
+  return syncModelSessions(
+    runtime, botId, { retryId }, switchOne(runtime), readSelection(runtime)
+  )
 }
 
 /** Re-links skills and syncs Home Chat + BotGroup sessions after an owner `bots.update`. */

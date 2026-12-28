@@ -93,7 +93,7 @@ export function getPelagoNavigationQuickActions(): CmdJQuickAction[] {
       'ztc.cmdJ.openTeamOrgTitle',
       'Open Organization',
       'ztc.cmdJ.openTeamOrgDesc',
-      'Manage org hierarchy, Mode A/B/C boundaries, approvals, audit rollback, and delegations.',
+      'Manage departments and reporting lines, answer approval requests and follow delegated tasks.',
       Bot,
       'team org chief governance 团队 组织架构 幕僚长 审批 團隊 組織架構 幕僚長 審批',
       nav((s) => s.openZtcDashboardPage('org'))
@@ -121,9 +121,9 @@ export function getPelagoNavigationQuickActions(): CmdJQuickAction[] {
     makeAction(
       'pelago-open-events',
       'ztc.cmdJ.openEventsTitle',
-      'Open Event Rules & Local Webhook',
+      'Open Events',
       'ztc.cmdJ.openEventsDesc',
-      'Configure return-value routing rules, local loopback webhook, and live event trace.',
+      'Choose what happens when something finishes or fails, and receive notices from other programs.',
       Zap,
       'events webhook rules 事件联动 事件规则 自动化 事件聯動 事件規則 自動化',
       nav((s) => s.openZtcDashboardPage('events'))
@@ -133,14 +133,10 @@ export function getPelagoNavigationQuickActions(): CmdJQuickAction[] {
       'ztc.cmdJ.openSchedulesTitle',
       'Open Scheduled Automations',
       'ztc.cmdJ.openSchedulesDesc',
-      'Create and manage recurring scheduled agent routines.',
+      'Have employees do work at set times.',
       CalendarClock,
-      'automations schedules cron 定时例程 自动化 例程 定時排程 自動化',
-      nav((s) =>
-        s.settings?.pelagoCloudCompatEnabled === true
-          ? s.openAutomationsPage()
-          : s.openZtcDashboardPage('pipelines')
-      )
+      'automations schedules cron 定时任务 定时例程 自动化 例程 定時任務 定時排程 自動化',
+      nav((s) => s.openAutomationsPage())
     ),
     makeAction(
       'pelago-open-skills',

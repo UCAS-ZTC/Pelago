@@ -160,13 +160,13 @@ describe('R3-1 Home Ask Chief, Briefing Actions & Local Branch Merge UI', () => 
 
     const dispatchTab = screen.getByRole('button', { name: /Assign Task/i, pressed: true })
     expect(dispatchTab.getAttribute('data-pelago-ask-mode')).toBe('dispatch')
-    expect(screen.getByText(/Creates a live Home Briefing progress card/i)).toBeTruthy()
+    expect(screen.getByText(/Progress and results appear on this page/i)).toBeTruthy()
 
     const textarea = screen.getByLabelText(/Directive for Chief of Staff/i)
     expect(textarea.tagName).toBe('TEXTAREA')
 
     // Click quick-chat pill -> switches to chat mode
-    fireEvent.click(screen.getByRole('button', { name: /Quick Q&A: team status/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Who is doing what/i }))
     expect(screen.getByRole('button', { name: /Direct Chat/i, pressed: true })).toBeTruthy()
 
     // Typing a multi-line directive in Direct Chat suggests switching back to Assign Task

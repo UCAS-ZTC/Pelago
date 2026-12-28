@@ -200,12 +200,12 @@ export function PelagoModelFabricRouteGroupForm({
               title={
                 isEditing
                   ? group.label
-                  : t('pelago.modelFabric.groups.createTitle', 'New Route Group')
+                  : t('pelago.modelFabric.groups.createTitle', 'New model group')
               }
             >
               {isEditing
                 ? group.label
-                : t('pelago.modelFabric.groups.createTitle', 'New Route Group')}
+                : t('pelago.modelFabric.groups.createTitle', 'New model group')}
             </span>
           </SheetTitle>
           <SheetDescription>

@@ -309,7 +309,7 @@ export function PelagoModelFabricModelList({
           {models.length === 0
             ? t(
                 'pelago.modelFabric.models.empty',
-                'No models yet. Click Sync /v1/models above or add a model ID manually.'
+                'No models yet. Press “Update model list” above, or enter a model name.'
               )
             : t('pelago.modelFabric.models.noMatch', 'No models match your filter.')}
         </div>

@@ -221,6 +221,11 @@ export async function removeEmptyBotHomeDirSafe(
   await rmdir(resolved.targetPath).catch(() => {})
 }
 
+/** `text` as scrubbing leaves it when it holds no secret: only control characters go. */
+export function blankControlChars(text: string): string {
+  return text.replace(/\p{Cc}/gu, (ch) => (ch === '\n' || ch === '\t' || ch === '\r' ? ch : ' '))
+}
+
 /** Rejects secret-shaped tokens or active vault credentials before staging or writing. */
 export async function assertNoSecretsInStagedWrite(
   content: string,
@@ -229,9 +234,7 @@ export async function assertNoSecretsInStagedWrite(
 ): Promise<void> {
   const secrets =
     vaultSecrets ?? (await collectAllPelagoCredentialVaultSecrets().catch(() => []))
-  const normalized = content.replace(/\p{Cc}/gu, (ch) =>
-    ch === '\n' || ch === '\t' || ch === '\r' ? ch : ' '
-  )
+  const normalized = blankControlChars(content)
   if (scrubDirectToolText(normalized, secrets) !== normalized) {
     throw new InvalidArgumentError(
       `Refused write to ${targetLabel}: detected secret or credential material (blocked by Pelago DLP).`

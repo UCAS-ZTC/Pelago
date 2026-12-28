@@ -59,7 +59,7 @@ export function PelagoModelFabricModelListHeader({
               value={newModelId}
               placeholder={t(
                 'pelago.modelFabric.models.addPlaceholder',
-                'Add model ID (e.g. deepseek-chat)'
+                'Model name (e.g. deepseek-chat)'
               )}
               onChange={(e) => onNewModelIdChange(e.target.value)}
             />

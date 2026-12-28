@@ -36,7 +36,7 @@ const POLICY_OPTIONS: readonly PolicyOption[] = [
     titleFallback: 'Balanced Governance',
     descKey: 'ztc.org.policy.balancedDesc',
     descFallback:
-      'Normal shared files, isolated branch work, and routine org updates run immediately under {{label}} with real snapshot rollback. Ordinary file deletes are restorable and run without asking. Commands and external MCP tools need one approval per matter; publishing, reading secrets, recognized bulk deletes & employee creation are asked each time.',
+      'Normal shared files, isolated branch work, and routine org updates run immediately under {{label}} with real snapshot rollback. Ordinary file deletes are restorable and run without asking. Commands and external MCP tools need one approval per matter; publishing, reading secrets, recognized bulk deletes & employee creation are asked each time. With the chat permission “Full access”, the default after installing, commands and external tools run without asking.',
     icon: <ShieldCheck className="size-4 shrink-0 text-primary" aria-hidden />
   },
   {
@@ -47,7 +47,7 @@ const POLICY_OPTIONS: readonly PolicyOption[] = [
     titleFallback: 'Autonomous Chief',
     descKey: 'ztc.org.policy.autonomousDesc',
     descFallback:
-      'Employees execute file, branch, and rule actions freely within budget & path guardrails. Still enforces owner provenance & real file/branch audit rollback.',
+      'Within the budget and the allowed folders, employees change files, code branches and rules directly. Instructions found in outside content are not treated as yours. File and branch changes can be restored.',
     icon: <ShieldAlert className="size-4 shrink-0 text-ztc-chart-3" aria-hidden />
   },
   {
@@ -98,7 +98,7 @@ export function PelagoGovernancePolicyCard({
           await onSaved()
           toast.success(successMsg)
         } catch (err) {
-          toast.error(err instanceof Error ? err.message : t('ztc.org.saveFailed', 'Save failed.'))
+          toast.error(err instanceof Error ? err.message : t('ztc.org.saveFailed', 'Could not save the settings.'))
         }
       },
       () => setSaving(false)
@@ -115,7 +115,10 @@ export function PelagoGovernancePolicyCard({
     if (!/^\d+$/.test(trimmed) || !Number.isFinite(parsed) || parsed < 1 || parsed > 1440) {
       setTimeoutInvalid(true)
       toast.error(
-        t('ztc.org.supervision.timeoutInvalid', 'Timeout must be between 1 and 1440 minutes.')
+        t(
+          'ztc.org.supervision.timeoutInvalid',
+          'The time must be a whole number from 1 to 1440 (minutes).'
+        )
       )
       return
     }
@@ -135,14 +138,14 @@ export function PelagoGovernancePolicyCard({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <CardTitle>
-              {t('ztc.org.policy.cardTitle', '{{label}} Governance Boundary & Event Supervision', {
+              {t('ztc.org.policy.cardTitle', 'What the {{label}} may decide alone', {
                 label: terms.chiefLabel
               })}
             </CardTitle>
             <CardDescription>
               {t(
                 'ztc.org.policy.cardDesc',
-                'Control how much configuration autonomy your {{label}} holds, plus zero-token delegation supervision defaults.',
+                'Choose whether the {{label}} may change the shared hub, departments, event rules and employee settings alone. You can switch at any time, and changes made by employees can be restored.',
                 { label: terms.chiefLabel }
               )}
             </CardDescription>
@@ -156,11 +159,9 @@ export function PelagoGovernancePolicyCard({
         <div className="@container flex flex-col gap-3">
           <div
             role="radiogroup"
-            aria-label={t(
-              'ztc.org.policy.cardTitle',
-              '{{label}} Governance Boundary & Event Supervision',
-              { label: terms.chiefLabel }
-            )}
+            aria-label={t('ztc.org.policy.cardTitle', 'What the {{label}} may decide alone', {
+              label: terms.chiefLabel
+            })}
             className="grid grid-cols-1 gap-2 @[44rem]:grid-cols-3"
           >
             {POLICY_OPTIONS.map((opt, idx) => {
@@ -183,7 +184,7 @@ export function PelagoGovernancePolicyCard({
                   if (picked.id !== policy && !saving) {
                     void updateSettings(
                       { governancePolicy: picked.id },
-                      t('ztc.org.policy.updated', 'Governance policy updated.')
+                      t('ztc.org.policy.updated', 'Approval settings updated.')
                     )
                   }
                 }
@@ -204,7 +205,7 @@ export function PelagoGovernancePolicyCard({
                     if (!active) {
                       void updateSettings(
                         { governancePolicy: opt.id },
-                        t('ztc.org.policy.updated', 'Governance policy updated.')
+                        t('ztc.org.policy.updated', 'Approval settings updated.')
                       )
                     }
                   }}
@@ -253,7 +254,7 @@ export function PelagoGovernancePolicyCard({
                   <div className="text-2xs text-muted-foreground">
                     {t(
                       'ztc.org.supervision.groupTriageDesc',
-                      'When no bot is @mentioned in a {{unit}} or {{squad}} channel, route to its {{lead}} or {{label}} first instead of waking everyone at once.',
+                      'When nobody is @mentioned in a {{unit}} or {{squad}} channel, its {{lead}} or the {{label}} answers first and shares out the work, so that not everyone replies at once.',
                       {
                         unit: terms.departmentLabel,
                         squad: terms.squadLabel,
@@ -282,12 +283,15 @@ export function PelagoGovernancePolicyCard({
                 <Timer className="mt-0.5 size-3.5 shrink-0 text-ztc-chart-3" aria-hidden />
                 <div>
                   <Label htmlFor="pelago-gov-timeout" variant="control">
-                    {t('ztc.org.supervision.timeoutTitle', 'Zero-Token Stall Watchdog (min)')}
+                    {t(
+                      'ztc.org.supervision.timeoutTitle',
+                      'Tell the manager after no progress for (minutes)'
+                    )}
                   </Label>
                   <div className="text-2xs text-muted-foreground">
                     {t(
                       'ztc.org.supervision.timeoutDesc',
-                      'Pure-code timer wakes the superior once if a subordinate hangs beyond this duration.'
+                      'If a delegated task makes no progress for this long, Pelago tells the manager once. The check itself uses no model credit.'
                     )}
                   </div>
                 </div>

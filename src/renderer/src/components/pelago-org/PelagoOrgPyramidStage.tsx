@@ -373,7 +373,7 @@ export function PelagoOrgPyramidStage(props: PyramidStageProps): React.JSX.Eleme
                 <p className="text-xs text-muted-foreground">
                   {t(
                     'ztc.org.pyramid.noDeptsHint',
-                    'Create {{unit}} units to build a company pyramid with auto-synced channels.',
+                    'Create a {{unit}} to group employees. Each gets its own group chat.',
                     { unit: props.terms.departmentLabel }
                   )}
                 </p>

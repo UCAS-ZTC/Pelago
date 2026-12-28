@@ -111,7 +111,7 @@ export function PelagoAuditRollbackConflictDialog({
             <span className="flex items-center gap-2">
               <AlertTriangle className="size-4 shrink-0 text-status-warning-text" aria-hidden />
               <span className="truncate">
-                {t('ztc.org.audit.conflict.title', 'Rollback Conflict Detected')}
+                {t('ztc.org.audit.conflict.title', 'The file was changed again since then')}
               </span>
             </span>
           </DialogTitle>

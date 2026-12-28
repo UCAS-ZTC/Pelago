@@ -174,7 +174,7 @@ function ChannelMetaForm(props: {
         try {
           await fn()
         } catch (err) {
-          toast.error(err instanceof Error ? err.message : t('ztc.org.saveFailed', 'Save failed.'))
+          toast.error(err instanceof Error ? err.message : t('ztc.org.saveFailed', 'Could not save the settings.'))
         }
       },
       () => onSavingChange(false)
@@ -361,7 +361,7 @@ function ChannelMetaForm(props: {
               <div className="text-3xs text-muted-foreground">
                 {t(
                   'ztc.org.channelMeta.promoteDesc',
-                  'Adds this {{squad}} to the Org Chart with reporting lines and scoped {{unit}} MEMORY.md.',
+                  'Adds this {{squad}} to the organisation chart, with its own reporting line and {{unit}} memory.',
                   { squad: terms.squadLabel, unit: terms.departmentLabel }
                 )}
               </div>

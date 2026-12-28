@@ -187,7 +187,12 @@ export async function evaluateExecutionGovernanceGate(
       })
     : null
   const actorBotId = ctx.botId ?? ctx.initialBotId ?? undefined
-  const filePath = resolvedFile?.absPath ?? null
+  // Relative to the folder, so an employee home behind a link still counts as their own. In a coding session only
+  // the full path shows that a file lies in a shared folder.
+  const filePath =
+    (isAuthorizedSharedDeliverableMutation && ctx.isBotHomeSession !== true
+      ? resolvedFile?.absPath
+      : resolvedFile?.displayPath) ?? null
   if (
     isRestorablePlainDelete({
       toolName: call.name,
@@ -205,6 +210,7 @@ export async function evaluateExecutionGovernanceGate(
     toolName: call.name,
     action: decision.action,
     command: readDirectArgStr(parsedArgs, 'command'),
+    cwd: shellCwd,
     domain: extractWebAccessProposalFields(call.name, parsedArgs).domain,
     mcpMeta,
     filePath,

@@ -1,11 +1,12 @@
 // Strict read-only external allowlist resolver for Pelago Direct (`read_file`/`list_files`/`grep`/`extract_grounded` ONLY; never writes/deletes).
 import { lstat } from 'node:fs/promises'
-import { basename, dirname, isAbsolute, relative, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import {
   isDescendantOrEqual,
   isENOENT
 } from '../filesystem/local-file-io/filesystem-path-containment'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
+import { isSecretBehindLink } from './pelago-direct-plain-read'
 import {
   assertCleanRawPath,
   assertNoSymlinkBetween,
@@ -20,6 +21,14 @@ export type DirectReadSandboxOptions = {
   readonlyAllowedDirs?: readonly string[]
   /** Exact canonical regular file paths allowed ONLY for read-only inspection (e.g. session attachments). */
   readonlyAllowedFiles?: readonly string[]
+}
+
+export type AllowedExternalRead = {
+  realRoot: string
+  targetPath: string
+  displayPath: string
+  /** The same file under the folder as it was granted, which may be a link to the real one. */
+  grantedPath?: string
 }
 
 const SENSITIVE_EXTERNAL_NAMES = new Set([
@@ -162,7 +171,12 @@ async function tryResolveAllowedFile(
 async function matchAllowedDirCandidate(
   cleaned: string,
   allowedDirs: readonly string[]
-): Promise<{ realAllowedDir: string; realTarget: string; fsTarget: string } | null> {
+): Promise<{
+  allowedDir: string
+  realAllowedDir: string
+  realTarget: string
+  fsTarget: string
+} | null> {
   if (/^[\\/]{2}/.test(cleaned)) {
     return null
   }
@@ -207,7 +221,7 @@ async function matchAllowedDirCandidate(
       assertSafeExternalReadSegments(realAllowedDir, rebased)
     }
     await assertNoSymlinkUpToCanonicalDir(candidateAbs, realAllowedDir, cleaned)
-    return { realAllowedDir, realTarget, fsTarget: windowsFsPath(realTarget) }
+    return { allowedDir, realAllowedDir, realTarget, fsTarget: windowsFsPath(realTarget) }
   }
   return null
 }
@@ -215,12 +229,12 @@ async function matchAllowedDirCandidate(
 async function tryResolveAllowedDir(
   cleaned: string,
   allowedDirs: readonly string[]
-): Promise<{ realRoot: string; targetPath: string; displayPath: string } | null> {
+): Promise<AllowedExternalRead | null> {
   const match = await matchAllowedDirCandidate(cleaned, allowedDirs)
   if (!match) {
     return null
   }
-  const { realAllowedDir, realTarget, fsTarget } = match
+  const { allowedDir, realAllowedDir, realTarget, fsTarget } = match
   if (isSameCanonicalPath(realTarget, realAllowedDir)) {
     throw new PathSandboxError('Cannot read an allowed read-only directory as a file.')
   }
@@ -234,7 +248,10 @@ async function tryResolveAllowedDir(
   return {
     realRoot: realAllowedDir,
     targetPath: fsTarget,
-    displayPath: toDisplayRelPath(realAllowedDir, realTarget)
+    displayPath: toDisplayRelPath(realAllowedDir, realTarget),
+    grantedPath: isSecretBehindLink(realTarget)
+      ? undefined
+      : join(allowedDir, relative(realAllowedDir, realTarget))
   }
 }
 
@@ -270,7 +287,7 @@ export async function resolveAllowedExternalReadDirPath(
 export async function resolveAllowedExternalReadPath(
   rawPath: string,
   options: DirectReadSandboxOptions
-): Promise<{ realRoot: string; targetPath: string; displayPath: string } | null> {
+): Promise<AllowedExternalRead | null> {
   const cleaned = assertCleanRawPath(rawPath)
   if (!isAbsolute(cleaned)) {
     return null

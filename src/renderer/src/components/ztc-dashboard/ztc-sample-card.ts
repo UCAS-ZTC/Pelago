@@ -45,7 +45,7 @@ export function buildZtcDemoCardPayload(t: Translate): Record<string, unknown> {
             sparkline: [89.5, 90.2, 91.8, 92.4, 93.1, 94.2]
           },
           {
-            label: t('ztc.cards.demo.kpiRoutines', 'Active Routines'),
+            label: t('ztc.cards.demo.kpiRoutines', 'Scheduled tasks on'),
             value: '6',
             delta: t('ztc.cards.demo.kpiRoutinesDelta', '0 failed'),
             trend: 'flat'
@@ -104,7 +104,7 @@ export function buildZtcDemoCardPayload(t: Translate): Record<string, unknown> {
                   subtitle: t('ztc.cards.demo.p5Sub', 'Accuracy 94.2% (best)'),
                   markdown: t(
                     'ztc.cards.demo.p5Md',
-                    'Triggered `Reviewer Bot` automatically when `result.score < 93`, catching edge regressions.'
+                    'The score was below 93, so the review employee was asked to find out why.'
                   ),
                   actions: [
                     {

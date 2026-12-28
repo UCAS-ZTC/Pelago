@@ -112,7 +112,7 @@ describe('Pelago Welcome Onboarding & Blueprint Starter Deployment', () => {
       />
     )
     const toggle = screen.getByRole('switch', {
-      name: /Also create starter AI employees & department leads/i
+      name: /Also hire the first employees and team leads/i
     })
     expect(toggle.getAttribute('aria-checked')).toBe('true')
     expect(getPelagoBlueprintStarterRoles()).toBe(true)
@@ -134,8 +134,8 @@ describe('Pelago Welcome Onboarding & Blueprint Starter Deployment', () => {
     )
     expect(screen.queryByText(/compact 3-step quick-start bar/i)).toBeNull()
     expect(screen.queryByText(/12-provider model quota dock/i)).toBeNull()
-    expect(screen.getByText(/Model Routing Center/i)).toBeTruthy()
-    expect(screen.getByText(/Start from Briefing/i)).toBeTruthy()
+    expect(screen.getByText(/Employees and tasks on the left/i)).toBeTruthy()
+    expect(screen.getByText(/work on the Briefing page/i)).toBeTruthy()
   })
 
   it('shows built-in Nebula Aura Light & Violet defaults without promising unloaded plugin variants', () => {
@@ -172,7 +172,7 @@ describe('Pelago Welcome Onboarding & Blueprint Starter Deployment', () => {
     expect(screen.getByRole('radio', { name: /Nebula Aura Light/i })).toBeTruthy()
     expect(screen.getByRole('radio', { name: /Nebula Aura Violet/i })).toBeTruthy()
     expect(screen.queryByRole('radio', { name: /Nebula Aura Midnight/i })).toBeNull()
-    expect(screen.getByText(/no plugin marketplace required/i)).toBeTruthy()
+    expect(screen.getByText(/change this later in Settings → Appearance/i)).toBeTruthy()
   })
 
   it('invokes onSkipStep on step 3 and uses real Settings paths on step 2 (P2-54c)', () => {
@@ -209,7 +209,7 @@ describe('Pelago Welcome Onboarding & Blueprint Starter Deployment', () => {
       />
     )
     expect(screen.queryByText(/Settings → AI Engine/i)).toBeNull()
-    expect(screen.getByText(/Settings → Models & Keys/i)).toBeTruthy()
+    expect(screen.getByText(/Models & Keys on the left/i)).toBeTruthy()
     expect(screen.getByText(/Settings → Agents/i)).toBeTruthy()
   })
 
@@ -304,7 +304,7 @@ describe('Pelago Welcome Onboarding & Blueprint Starter Deployment', () => {
       })
     )
     expect(mocks.toastWarning).toHaveBeenCalledWith(
-      expect.stringContaining('No Model Routing Center provider is ready yet')
+      expect.stringContaining('No AI model is connected yet')
     )
   })
 
@@ -417,7 +417,7 @@ describe('Pelago Welcome Onboarding & Blueprint Starter Deployment', () => {
       )
     })
     expect(mocks.toastWarning).toHaveBeenCalledWith(
-      expect.stringContaining('configure a Model Routing Center provider')
+      expect.stringContaining('No AI model is connected yet')
     )
   })
 

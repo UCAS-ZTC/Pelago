@@ -12,8 +12,10 @@ vi.mock('@/store', () => ({ useAppStore: { getState: () => ({ openZtcDashboardPa
 vi.mock('./pelago-org-rail-navigation', () => ({ requestPelagoOrgRailNavigation: navigate }))
 
 import { LOCAL_EXECUTION_HOST_ID as HOST } from '../../../../shared/execution-host/execution-host'
+import pelagoEn from '../../../../shared/i18n/pelago-en.json'
 import {
   clearPelagoApprovalAlert,
+  clearPelagoChatWaitAlert,
   markPelagoApprovalSeen,
   syncPelagoApprovalAlert,
   syncPelagoChatWaitAlert
@@ -35,6 +37,7 @@ function lastAlert(): { title: string; options: AlertOptions } {
 
 beforeEach(() => {
   clearPelagoApprovalAlert(HOST)
+  clearPelagoChatWaitAlert(HOST)
   vi.clearAllMocks()
 })
 
@@ -109,6 +112,21 @@ describe('syncPelagoApprovalAlert', () => {
 
     syncPelagoChatWaitAlert(HOST, [])
     expect(dismiss.mock.calls).toEqual([[options.id]])
+  })
+
+  it('counts waiting chats rather than employees when one employee waits in two chats, and matches pelago-en.json', () => {
+    const open = vi.fn()
+    syncPelagoChatWaitAlert(HOST, [
+      { id: 'chat-a', botName: 'Writer', open },
+      { id: 'chat-b', botName: 'Writer', open }
+    ])
+    expect(lastAlert().title).toBe('2 chats are waiting for you')
+
+    syncPelagoChatWaitAlert(HOST, [{ id: 'chat-c', botName: 'Writer', open }])
+    expect(lastAlert().title).toBe('An employee is waiting for you in chat')
+
+    expect(pelagoEn.ztc.org.approvalAlert.chatTitleMany).toBe('{{total}} chats are waiting for you')
+    expect(pelagoEn.ztc.org.approvalAlert.chatTitleOne).toBe('An employee is waiting for you in chat')
   })
 
   it('stays quiet for routine memory digests', () => {

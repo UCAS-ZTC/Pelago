@@ -11,7 +11,7 @@ export function buildLocalizedDigestLabels(t: Translate): PelagoDigestLabels {
     subtitlePrefix: t('pelago.digest.subtitlePrefix', 'Snapshot'),
     emptyWindowNote: t(
       'pelago.digest.emptyWindowNote',
-      'No operating activity was recorded in this window. Metrics stay at zero until real delegations, events, or model calls occur.'
+      'Nothing happened in this period. Numbers appear once employees start working.'
     ),
     eventsTruncatedNote: (limit) =>
       t(
@@ -47,7 +47,7 @@ export function buildLocalizedDigestLabels(t: Translate): PelagoDigestLabels {
     metricRules: t('pelago.digest.metricRules', 'Active Rules'),
     metricRulesDelta: (broken) =>
       broken > 0
-        ? t('pelago.digest.metricRulesBroken', '{{count}} circuit-broken', { count: broken })
+        ? t('pelago.digest.metricRulesBroken', '{{count}} stopped automatically', { count: broken })
         : t('pelago.digest.metricRulesHealthy', 'Healthy'),
     metricFinopsCalls: t('pelago.digest.metricFinopsCalls', 'Model Calls'),
     finopsMeasuredLabel: t('pelago.digest.finopsMeasured', 'Measured'),

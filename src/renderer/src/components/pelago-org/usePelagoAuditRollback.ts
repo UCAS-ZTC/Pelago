@@ -68,7 +68,7 @@ export function usePelagoAuditRollback({
               branch: detail.branch,
               commit: detail.revertCommit ? ` (${detail.revertCommit.slice(0, 7)})` : ''
             })
-          : t('ztc.org.audit.rolledBackToast', 'Rolled back to previous snapshot.')
+          : t('ztc.org.audit.rolledBackToast', 'Undone. The content is back to what it was before.')
   }
 
   const refreshConflictPreview = async (
@@ -99,7 +99,7 @@ export function usePelagoAuditRollback({
             toast.info(
               t(
                 'ztc.org.audit.conflict.resolvedReadyToast',
-                'Conflict cleared — you can run standard 1-click rollback now.'
+                'The conflict is gone. You can undo the change now.'
               )
             )
           }

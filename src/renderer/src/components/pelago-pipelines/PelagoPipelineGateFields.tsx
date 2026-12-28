@@ -142,18 +142,18 @@ export function PelagoPipelineGateFields({
         <div className="flex items-center gap-1.5">
           <ShieldCheck className="size-3.5 text-primary" aria-hidden />
           <Badge variant="secondary">
-            <span>{t('pelago.pipelines.zeroTokenGateBadge', '0-Token Gate')}</span>
+            <span>{t('pelago.pipelines.zeroTokenGateBadge', 'Check')}</span>
           </Badge>
         </div>
         <div className="flex flex-wrap items-center gap-1">
           <Button size="xs" variant="ghost" onClick={() => applyPreset('grounding90')}>
-            {t('pelago.pipelines.quickGrounding90', 'Grounding >= 90%')}
+            {t('pelago.pipelines.quickGrounding90', '90% with sources')}
           </Button>
           <Button size="xs" variant="ghost" onClick={() => applyPreset('zeroUngrounded')}>
-            {t('pelago.pipelines.quickZeroUngrounded', '0 Ungrounded')}
+            {t('pelago.pipelines.quickZeroUngrounded', 'All with sources')}
           </Button>
           <Button size="xs" variant="ghost" onClick={() => applyPreset('score90')}>
-            {t('pelago.pipelines.quickScore90', 'Score >= 90')}
+            {t('pelago.pipelines.quickScore90', 'Score 90 or more')}
           </Button>
           <Button size="xs" variant="ghost" onClick={() => applyPreset('approval')}>
             {t('pelago.pipelines.quickApproval', 'Human Approval')}
@@ -164,7 +164,7 @@ export function PelagoPipelineGateFields({
       <div className="grid grid-cols-1 gap-2 @md:grid-cols-2">
         <label className="flex flex-col gap-1">
           <span className="text-3xs font-medium text-muted-foreground">
-            {t('pelago.pipelines.gateKindLabel', 'Gate Type')}
+            {t('pelago.pipelines.gateKindLabel', 'Kind of check')}
           </span>
           <Select value={gate.kind} onValueChange={(val) => switchGateKind(parseGateKind(val))}>
             <SelectTrigger size="sm" density="compact" className="w-full">
@@ -172,7 +172,7 @@ export function PelagoPipelineGateFields({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="grounding">
-                {t('pelago.pipelines.gateGrounding', 'Source Grounding (VerifiedArtifact)')}
+                {t('pelago.pipelines.gateGrounding', 'Check sources')}
               </SelectItem>
               <SelectItem value="json_path">
                 {t('pelago.pipelines.gateJsonPath', 'JSON / Schema Condition')}
@@ -219,7 +219,7 @@ export function PelagoPipelineGateFields({
         <div className="grid grid-cols-2 gap-2">
           <label className="flex flex-col gap-1">
             <span className="text-3xs text-muted-foreground">
-              {t('pelago.pipelines.minGroundingRate', 'Min Grounding Rate (0–1)')}
+              {t('pelago.pipelines.minGroundingRate', 'Share that must have a source (0–1)')}
             </span>
             <Input
               density="compact"

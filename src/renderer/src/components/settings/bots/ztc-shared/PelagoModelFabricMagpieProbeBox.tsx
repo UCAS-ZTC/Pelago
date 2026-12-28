@@ -8,12 +8,9 @@ import { Label } from '@/components/ui/label'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { MODEL_FABRIC_PRESETS } from '../../../../../../shared/model-fabric/model-fabric-presets'
-import type {
-  ModelFabricPresetId,
-  ModelFabricProbeResult
-} from '../../../../../../shared/model-fabric/model-fabric-schemas'
+import type { ModelFabricPresetId } from '../../../../../../shared/model-fabric/model-fabric-schemas'
 import type { LocalMagpieDetectionResult } from './pelago-model-fabric-client'
-import { DESTRUCTIVE_TEXT_CLASS, modelFabricPresetLabel } from './pelago-model-fabric-labels'
+import { modelFabricPresetLabel } from './pelago-model-fabric-labels'
 
 export function isValidTcpPortText(raw: string): boolean {
   const trimmed = raw.trim()
@@ -35,7 +32,7 @@ export function PelagoModelFabricPresetGrid({
 }): React.JSX.Element {
   const t = useTranslate()
   return (
-    <div className="scrollbar-sleek grid max-h-36 grid-cols-2 gap-1.5 overflow-y-auto pr-0.5 sm:grid-cols-3">
+    <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
       {MODEL_FABRIC_PRESETS.map((item) => {
         const displayLabel = modelFabricPresetLabel(t, item)
         return (
@@ -170,7 +167,7 @@ export function PelagoModelFabricEndpointActions({
   isEndpointDirty,
   isMetaDirty,
   canSave,
-  probeResult,
+  checkOnSave,
   onProbe,
   onSync,
   onSave
@@ -182,7 +179,7 @@ export function PelagoModelFabricEndpointActions({
   isEndpointDirty: boolean
   isMetaDirty: boolean
   canSave: boolean
-  probeResult: ModelFabricProbeResult | null
+  checkOnSave: boolean
   onProbe: () => void
   onSync: () => void
   onSave: () => void
@@ -218,7 +215,7 @@ export function PelagoModelFabricEndpointActions({
             ) : (
               <RefreshCw className="size-3.5" aria-hidden />
             )}
-            <span>{t('pelago.modelFabric.sheet.syncBtn', 'Sync /v1/models')}</span>
+            <span>{t('pelago.modelFabric.sheet.syncBtn', 'Update model list')}</span>
           </Button>
         </div>
         {isMetaDirty ? (
@@ -226,7 +223,11 @@ export function PelagoModelFabricEndpointActions({
             {saving ? (
               <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" />
             ) : null}
-            <span>{t('pelago.common.save', 'Save')}</span>
+            <span>
+              {checkOnSave
+                ? t('pelago.modelFabric.sheet.saveAndCheck', 'Save and check')
+                : t('pelago.common.save', 'Save')}
+            </span>
           </Button>
         ) : null}
       </div>
@@ -234,29 +235,8 @@ export function PelagoModelFabricEndpointActions({
         <p className="text-3xs text-muted-foreground">
           {t(
             'pelago.modelFabric.sheet.saveBeforeProbe',
-            'Save endpoint changes before testing or syncing with stored keys.'
+            'Save first. The connection is then checked for you.'
           )}
-        </p>
-      ) : null}
-      {probeResult ? (
-        <p
-          role={probeResult.ok ? 'status' : 'alert'}
-          className={cn(
-            'text-3xs',
-            probeResult.ok ? 'text-muted-foreground' : DESTRUCTIVE_TEXT_CLASS
-          )}
-        >
-          {probeResult.ok
-            ? t(
-                'pelago.modelFabric.sheet.probeSummary',
-                'HTTP {{code}} · {{ms}} ms · {{count}} models discovered',
-                {
-                  code: probeResult.statusCode ?? 200,
-                  ms: probeResult.latencyMs,
-                  count: probeResult.discoveredModels.length
-                }
-              )
-            : probeResult.error}
         </p>
       ) : null}
     </>

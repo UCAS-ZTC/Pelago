@@ -11,6 +11,7 @@ import { useAppStore } from '@/store'
 import type { ZtcEventDispatchRecord, ZtcEventTrace } from '../../../../shared/ztc-events/ztc-event-types'
 import { requestFocusPipelineRun } from '../pelago-pipelines/pelago-pipeline-run-focus'
 import { getZtcEventTrace, replayZtcEvent, type ZtcEventsRpcTarget } from './ztc-events-client'
+import { eventSourceName, type EventEmployeeNames } from './ztc-event-row-text'
 import { translateEventTriggerLabel } from './ZtcEventRulePresets'
 
 function extractLinkedPipelineRunId(dsp: ZtcEventDispatchRecord): string | null {
@@ -44,23 +45,23 @@ function labelDispatchActionKind(
 ): string {
   switch (actionKind) {
     case 'wake_bot':
-      return t('ztc.events.trace.actionKind.wake_bot', 'Wake Employee')
+      return t('ztc.events.trace.actionKind.wake_bot', 'Ask an employee')
     case 'patch_card':
-      return t('ztc.events.trace.actionKind.patch_card', 'Patch Chart Card')
+      return t('ztc.events.trace.actionKind.patch_card', 'Add to a chart')
     case 'upsert_card':
       return t('ztc.events.trace.actionKind.upsert_card', 'Update Card')
     case 'run_automation':
-      return t('ztc.events.trace.actionKind.run_automation', 'Run Routine')
+      return t('ztc.events.trace.actionKind.run_automation', 'Run scheduled task')
     case 'run_command':
       return t('ztc.events.trace.actionKind.run_command', 'Run Command')
     case 'emit_event':
-      return t('ztc.events.trace.actionKind.emit_event', 'Emit Event')
+      return t('ztc.events.trace.actionKind.emit_event', 'Send a new event')
     case 'notify_im':
-      return t('ztc.events.trace.actionKind.notify_im', 'IM Alert')
+      return t('ztc.events.trace.actionKind.notify_im', 'Message you')
     case 'run_pipeline':
       return t('ztc.events.trace.actionKind.run_pipeline', 'Run SOP Pipeline')
     case 'guard':
-      return t('ztc.events.trace.actionKind.guard', 'Guard')
+      return t('ztc.events.trace.actionKind.guard', 'Automatic stop')
   }
 }
 
@@ -75,14 +76,18 @@ function labelDispatchStatus(status: ZtcEventDispatchRecord['status'], t: Transl
   }
 }
 
+const NO_EMPLOYEES: EventEmployeeNames = new Map()
+
 export function ZtcEventTraceSheet({
   correlationId,
   target,
+  employees = NO_EMPLOYEES,
   onClose,
   onReplayed
 }: {
   correlationId: string | null
   target?: ZtcEventsRpcTarget
+  employees?: EventEmployeeNames
   onClose: () => void
   onReplayed?: (newCorrelationId: string) => void
 }): React.JSX.Element {
@@ -136,7 +141,7 @@ export function ZtcEventTraceSheet({
             formatPelagoUiError(
               err,
               t,
-              t('ztc.events.trace.loadFailed', 'Failed to load event trace.')
+              t('ztc.events.trace.loadFailed', 'Could not load the event details.')
             )
           )
         }
@@ -169,7 +174,7 @@ export function ZtcEventTraceSheet({
             return
           }
           setError(
-            formatPelagoUiError(err, t, t('ztc.events.trace.replayFailed', 'Replay failed.'))
+            formatPelagoUiError(err, t, t('ztc.events.trace.replayFailed', 'Could not run the event again.'))
           )
         }
       },
@@ -192,16 +197,16 @@ export function ZtcEventTraceSheet({
     >
       <SheetContent side="right" className="flex w-full flex-col sm:max-w-[min(48rem,92vw)]">
         <SheetTitle className="sr-only">
-          {t('ztc.events.trace.srTitle', 'Event Causal Trace')}
+          {t('ztc.events.trace.srTitle', 'Event details')}
         </SheetTitle>
         <SheetDescription className="sr-only">
-          {correlationId ?? t('ztc.events.trace.title', 'Causal Event Trace')}
+          {correlationId ?? t('ztc.events.trace.title', 'Event details')}
         </SheetDescription>
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-3 pr-14">
             <div className="min-w-0">
               <div className="text-sm font-semibold text-foreground">
-                {t('ztc.events.trace.title', 'Causal Event Trace')}
+                {t('ztc.events.trace.title', 'Event details')}
               </div>
               <div className="truncate font-mono text-2xs text-muted-foreground">
                 {correlationId ?? ''}
@@ -213,7 +218,7 @@ export function ZtcEventTraceSheet({
               variant="ghost"
               disabled={loading}
               onClick={() => void load()}
-              aria-label={t('ztc.events.trace.refreshAria', 'Refresh trace')}
+              aria-label={t('ztc.events.trace.refreshAria', 'Refresh event details')}
             >
               <RefreshCw
                 className={
@@ -235,7 +240,7 @@ export function ZtcEventTraceSheet({
 
             {!trace && loading ? (
               <div className="text-xs text-muted-foreground">
-                {t('ztc.events.trace.loading', 'Loading causal trace…')}
+                {t('ztc.events.trace.loading', 'Loading event details…')}
               </div>
             ) : null}
 
@@ -252,10 +257,13 @@ export function ZtcEventTraceSheet({
                         {translateEventTriggerLabel(t, event.type)}
                       </Badge>
                       <Badge variant="referenceLabel">
-                        {t('ztc.events.depthBadge', 'depth {{depth}}', { depth: event.depth })}
+                        {t('ztc.events.depthBadge', 'chain level {{depth}}', { depth: event.depth })}
                       </Badge>
-                      <span className="truncate text-2xs text-muted-foreground">
-                        {event.source}
+                      <span
+                        title={event.source}
+                        className="truncate text-2xs text-muted-foreground"
+                      >
+                        {eventSourceName(event, employees)}
                       </span>
                     </div>
                     <Button
@@ -266,7 +274,7 @@ export function ZtcEventTraceSheet({
                       onClick={() => void handleReplay(event.eventId)}
                     >
                       <Play className="size-3" />
-                      <span>{t('ztc.events.trace.replay', 'Replay')}</span>
+                      <span>{t('ztc.events.trace.replay', 'Run again')}</span>
                     </Button>
                   </div>
 
@@ -279,7 +287,7 @@ export function ZtcEventTraceSheet({
 
                   <div className="flex flex-col gap-1">
                     <div className="text-2xs font-medium text-muted-foreground">
-                      {t('ztc.events.trace.resultJson', 'Result JSON')}
+                      {t('ztc.events.trace.resultJson', 'Data received (JSON)')}
                     </div>
                     <pre className="scrollbar-sleek max-h-40 overflow-auto rounded-md border border-border/60 bg-background p-2 font-mono text-2xs text-foreground">
                       {JSON.stringify(event.result, null, 2)}
@@ -289,7 +297,7 @@ export function ZtcEventTraceSheet({
                   {Object.keys(event.payload).length > 0 ? (
                     <div className="flex flex-col gap-1">
                       <div className="text-2xs font-medium text-muted-foreground">
-                        {t('ztc.events.trace.payloadJson', 'Payload JSON')}
+                        {t('ztc.events.trace.payloadJson', 'Full event content (JSON)')}
                       </div>
                       <pre className="scrollbar-sleek max-h-32 overflow-auto rounded-md border border-border/60 bg-background p-2 font-mono text-2xs text-muted-foreground">
                         {JSON.stringify(event.payload, null, 2)}
@@ -299,13 +307,13 @@ export function ZtcEventTraceSheet({
 
                   <div className="flex flex-col gap-1.5 border-t border-border/60 pt-2">
                     <div className="text-2xs font-medium text-muted-foreground">
-                      {t('ztc.events.trace.dispatches', 'Dispatches ({{count}})', {
+                      {t('ztc.events.trace.dispatches', 'Actions ({{count}})', {
                         count: eventDispatches.length
                       })}
                     </div>
                     {eventDispatches.length === 0 ? (
                       <div className="text-2xs text-muted-foreground">
-                        {t('ztc.events.trace.noDispatches', 'No enabled rules matched this event.')}
+                        {t('ztc.events.trace.noDispatches', 'No rule was started by this event.')}
                       </div>
                     ) : (
                       eventDispatches.map((dsp) => {

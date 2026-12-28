@@ -49,9 +49,9 @@ export function labelDelegationStatus(
     submitted: ['ztc.org.delegation.status.submitted', 'Reported'],
     accepted: ['ztc.org.delegation.status.accepted', 'Accepted'],
     rejected: ['ztc.org.delegation.status.rejected', 'Rework'],
-    failed: ['ztc.org.delegation.status.failed', 'Failed (Bubbled)'],
-    escalated: ['ztc.org.delegation.status.escalated', 'Escalated'],
-    stalled: ['ztc.org.delegation.status.stalled', 'Stalled (Watchdog)'],
+    failed: ['ztc.org.delegation.status.failed', 'Failed'],
+    escalated: ['ztc.org.delegation.status.escalated', 'Help asked from manager'],
+    stalled: ['ztc.org.delegation.status.stalled', 'No progress'],
     canceled: ['ztc.org.delegation.status.canceled', 'Canceled']
   }
   const [key, fallback] = map[status]
@@ -110,10 +110,10 @@ export function PelagoDelegationRow({
   const isDismissClose = item.status === 'failed' || item.status === 'escalated'
   const notifyLabel =
     item.notifyPolicy === 'fail_fast_cancel'
-      ? t('ztc.org.delegation.notifyPolicies.fail_fast_cancel', 'Fail-Fast Cancel')
+      ? t('ztc.org.delegation.notifyPolicies.fail_fast_cancel', 'Cancel all if one fails')
       : item.notifyPolicy === 'batch_all'
-        ? t('ztc.org.delegation.notifyPolicies.batch_all', 'Batch Barrier')
-        : t('ztc.org.delegation.notifyPolicies.each', 'Immediate')
+        ? t('ztc.org.delegation.notifyPolicies.batch_all', 'Report when all are done')
+        : t('ztc.org.delegation.notifyPolicies.each', 'Report each one')
 
   const routing = item.routing
   const routingTierLabel = (tier: 'economy' | 'balanced' | 'frontier'): string =>
@@ -136,7 +136,7 @@ export function PelagoDelegationRow({
           {item.autoCaptured ? (
             <Badge variant="outline" className="max-w-full">
               <span className="truncate">
-                {t('ztc.org.delegation.autoCaptured', 'Auto-Captured')}
+                {t('ztc.org.delegation.autoCaptured', 'Result collected')}
               </span>
             </Badge>
           ) : null}

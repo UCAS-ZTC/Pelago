@@ -74,3 +74,41 @@ export function resolveLivePelagoDrillDown(
   )
   return matching ? { card: matching, drillDown: activeDrillDown.drillDown } : null
 }
+
+// Tags Pelago itself writes on cards to find and group them. They say nothing to the reader.
+const INTERNAL_CARD_TAGS: ReadonlySet<string> = new Set([
+  'a2a',
+  'ai-briefing',
+  'alert',
+  'audit',
+  'blueprint',
+  'briefing',
+  'code-review',
+  'daily',
+  'delegation',
+  'demo',
+  'digest',
+  'directive',
+  'escalation',
+  'eval',
+  'grounded',
+  'heterogeneous-review',
+  'hierarchy',
+  'indie-studio',
+  'live',
+  'metrics',
+  'playbook-sample',
+  'race',
+  'research-lab',
+  'risk',
+  'solo-media',
+  'sop',
+  'webhook',
+  'weekly',
+  'zero-token'
+])
+
+/** The tags worth showing: those a person or an employee gave the card. */
+export function readerCardTags(tags: readonly string[]): string[] {
+  return tags.filter((tag) => !INTERNAL_CARD_TAGS.has(tag))
+}

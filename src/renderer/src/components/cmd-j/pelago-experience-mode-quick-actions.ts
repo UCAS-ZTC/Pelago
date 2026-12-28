@@ -123,10 +123,10 @@ export function getPelagoExperienceModeQuickActions(): CmdJQuickAction[] {
     {
       id: 'pelago-open-welcome',
       kind: 'action',
-      title: translate('ztc.cmdJ.openWelcomeTitle', 'Open Pelago 4-Step Quick Start Wizard'),
+      title: translate('ztc.cmdJ.openWelcomeTitle', 'Open the setup guide'),
       description: translate(
         'ztc.cmdJ.openWelcomeDesc',
-        'Pick theme, inspect CLI engines, choose a company blueprint, and launch your Chief of Staff.'
+        'Four steps: look and language, AI model, team, start.'
       ),
       icon: Compass,
       verbKeywords: [

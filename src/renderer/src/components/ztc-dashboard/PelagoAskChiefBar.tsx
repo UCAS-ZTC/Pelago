@@ -14,6 +14,7 @@ import { usePelagoTopBarMounted } from '@/pelago-shell/pelago-topbar-context'
 import { useAppStore } from '@/store/index'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
 import type { Bot } from '../../../../shared/bot-types'
+import { stopSendWithoutModel, toastBotSendFailure } from '../bots/bot-send-failure'
 import { dispatchPelagoDelegation, type PelagoOrgRpcTarget } from '../pelago-org/pelago-org-client'
 import { usePelagoOrgTerminology } from '../pelago-org/pelago-org-display'
 import {
@@ -129,12 +130,23 @@ export function PelagoAskChiefBar({
     setSubmitting(true)
     const submittedText = trimmed
     const submittedMode = mode
+    const restoreDraft = () => {
+      if (submittedMode === 'dispatch' && readAskChiefDraft(draftHostKey).prompt.trim().length === 0) {
+        writeAskChiefDraft(draftHostKey, submittedText, submittedMode)
+      }
+    }
     await runWithFinally(
       async () => {
         try {
           if (submittedMode === 'dispatch') {
             // Optimistically clear before RPC so an Idle -> Active remount never reads the stale draft back.
             writeAskChiefDraft(draftHostKey, '', submittedMode)
+          }
+          if (await stopSendWithoutModel(chiefBot, target)) {
+            restoreDraft()
+            return
+          }
+          if (submittedMode === 'dispatch') {
             const title = deriveAskChiefDirectiveTitle(submittedText)
             await dispatchPelagoDelegation(
               {
@@ -150,7 +162,7 @@ export function PelagoAskChiefBar({
             toast.success(
               t(
                 'ztc.home.askChief.dispatchSuccess',
-                'Dispatched to {{name}} with zero-token event supervision.',
+                '{{name}} has the task. You will be told when it is done.',
                 { name: chiefBot.name, label: terms.chiefLabel }
               )
             )
@@ -185,19 +197,8 @@ export function PelagoAskChiefBar({
             }
           }
         } catch (err) {
-          if (
-            submittedMode === 'dispatch' &&
-            readAskChiefDraft(draftHostKey).prompt.trim().length === 0
-          ) {
-            writeAskChiefDraft(draftHostKey, submittedText, submittedMode)
-          }
-          toast.error(
-            err instanceof Error
-              ? err.message
-              : t('ztc.home.askChief.submitFailed', 'Failed to send directive to {{label}}.', {
-                  label: terms.chiefLabel
-                })
-          )
+          restoreDraft()
+          toastBotSendFailure(err, chiefBot)
         }
       },
       () => {
@@ -311,7 +312,7 @@ export function PelagoAskChiefBar({
           {mode === 'dispatch'
             ? t(
                 'pelago.home.askChief.modeDispatchHint',
-                'Creates a live Home Briefing progress card, bubbles up subordinate code diffs & evidence, and supports one-click review & acceptance.'
+                'Progress and results appear on this page. You can accept them there or ask for changes.'
               )
             : t(
                 'pelago.home.askChief.modeChatHint',
@@ -354,7 +355,7 @@ export function PelagoAskChiefBar({
             mode === 'dispatch'
               ? t(
                   'ztc.home.askChief.dispatchPlaceholder',
-                  'Dispatch a supervised objective to {{name}} (auto-harvest & fail-fast)…',
+                  'Describe a task for {{name}}. You get a report when it is done…',
                   { name: chiefBot.name }
                 )
               : t(

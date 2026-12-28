@@ -289,7 +289,7 @@ export function PelagoModelFabricKeyAddForm({
               value={secret}
               placeholder={t(
                 'pelago.modelFabric.keys.secretPlaceholder',
-                'sk-... (encrypted at rest)'
+                'sk-... (stored encrypted)'
               )}
               onPaste={(e) => {
                 const pasted = e.clipboardData.getData('text')

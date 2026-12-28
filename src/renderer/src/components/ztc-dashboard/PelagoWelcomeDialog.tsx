@@ -21,8 +21,8 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useDetectedAgents } from '@/lib/agent-session/launch/inventory/useDetectedAgents'
 import { useBots } from '@/lib/bot-catalog'
 import { useModelFabricProviders } from '@/components/bots/use-model-fabric-providers'
-import { providerNeedsApiKey } from '@/components/settings/bots/ztc-shared/pelago-model-fabric-labels'
 import { ownBotHost, useLiveBotHosts } from '@/lib/bot-hosts'
+import { isModelFabricReady } from '@/pelago-shell/pelago-ide-agent-readiness'
 import { useAppStore } from '@/store/index'
 import { usePluginThemes } from '@/store/plugins/appearance/plugin-themes'
 import {
@@ -183,7 +183,11 @@ export function PelagoWelcomeDialog({
   const [chiefNameOverride, setChiefNameOverride] = useState<string | null>(null)
   const chiefName = chiefNameOverride ?? defaultChiefLabel
 
-  const { providers: fabricProviders, reload: reloadFabricProviders } = useModelFabricProviders({
+  const {
+    providers: fabricProviders,
+    routeGroups: fabricRouteGroups,
+    reload: reloadFabricProviders
+  } = useModelFabricProviders({
     hostId: resolvedHostId,
     target: resolvedTarget,
     enabled: open
@@ -192,7 +196,7 @@ export function PelagoWelcomeDialog({
     () => new Set(fabricProviders.map((p) => p.id)),
     [fabricProviders]
   )
-  const hasReadyFabric = fabricProviders.some((p) => p.enabled && !providerNeedsApiKey(p))
+  const hasReadyFabric = isModelFabricReady(fabricProviders, fabricRouteGroups)
   const defaultBotAgent = useMemo(
     () => resolveWelcomeDefaultBotAgent(installedAgents, settings),
     [installedAgents, settings]
@@ -260,7 +264,7 @@ export function PelagoWelcomeDialog({
       ? t('ztc.onboarding.step3.enterCode', 'Open Code Workbench')
       : primaryFocus === 'team'
         ? t('ztc.onboarding.step3.enterTeam', 'Open Team Space')
-        : t('ztc.onboarding.step3.enterHome', 'Enter Pelago Home')
+        : t('ztc.onboarding.step3.enterHome', 'Start using Pelago')
 
   return (
     <Dialog
@@ -275,6 +279,8 @@ export function PelagoWelcomeDialog({
         size="form"
         showCloseButton
         busy={actions.busy}
+        // Coming back from the browser with a copied key often starts with a click beside the guide.
+        onInteractOutside={(event) => event.preventDefault()}
         data-pelago-welcome-wizard=""
         className="flex max-h-[calc(100dvh-3rem)] flex-col overflow-hidden sm:max-w-3xl"
       >

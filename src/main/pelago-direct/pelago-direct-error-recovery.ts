@@ -8,8 +8,10 @@ const MAX_UNSUPPORTED_TOOLS_CACHE_ENTRIES = 256
 const MAX_SESSION_NOTICE_CACHE_ENTRIES = 512
 const PERSIST_FILENAME = 'pelago-model-tools-unsupported.json'
 
+type SessionModeNoticeKind = 'chat-only' | 'model-fallback'
+
 const unsupportedToolsCache = new Map<string, number>()
-const sessionModeNoticeSeen = new Set<string>()
+const sessionModeNoticeSeen = new Map<string, { sessionId: string; mode: SessionModeNoticeKind }>()
 let clearedAllBeforeHydrate = false
 const clearedProvidersBeforeHydrate = new Set<string>()
 const clearedKeysBeforeHydrate = new Set<string>()
@@ -243,18 +245,27 @@ export function claimSessionModeNoticeOnce(
   sessionId: string,
   providerId: string,
   modelId: string,
-  mode: 'compact-tools' | 'chat-only' | 'model-fallback'
+  mode: SessionModeNoticeKind
 ): boolean {
   const key = `${sessionId}::${providerId.trim().toLowerCase()}::${modelId.trim().toLowerCase()}::${mode}`
   if (sessionModeNoticeSeen.has(key)) {
     return false
   }
   if (sessionModeNoticeSeen.size >= MAX_SESSION_NOTICE_CACHE_ENTRIES) {
-    const oldest = sessionModeNoticeSeen.values().next().value
+    const oldest = sessionModeNoticeSeen.keys().next().value
     if (oldest !== undefined) {
       sessionModeNoticeSeen.delete(oldest)
     }
   }
-  sessionModeNoticeSeen.add(key)
+  sessionModeNoticeSeen.set(key, { sessionId, mode })
   return true
+}
+
+/** Clears deduplicated one-time notices of `mode` for one session so a later occurrence announces again. */
+export function clearSessionModeNotice(sessionId: string, mode: SessionModeNoticeKind): void {
+  for (const [key, entry] of sessionModeNoticeSeen.entries()) {
+    if (entry.sessionId === sessionId && entry.mode === mode) {
+      sessionModeNoticeSeen.delete(key)
+    }
+  }
 }

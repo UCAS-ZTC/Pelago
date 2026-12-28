@@ -5,6 +5,9 @@ import type {
   PelagoMatterScopeKind
 } from '../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
+import { programNeedsAnswer } from './pelago-direct-command-programs'
+import { reachesProtectedPlace } from './pelago-direct-command-reach'
+import { commandReadings } from './pelago-direct-command-words'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import {
   type DirectReadScope,
@@ -20,72 +23,74 @@ export type MatterScope = {
 
 /** Files that define who the employee is; removing one is never routine. */
 const EMPLOYEE_IDENTITY_FILE_RE = /(?:^|[\\/])(?:bot\.json|(?:soul|agents|claude|memory|user)\.md)$/i
-const MAX_SCANNED_COMMAND_LENGTH = 4000
+/** What a person can still read on the card; a longer command stands alone. */
+const MAX_MATTER_COMMAND_LENGTH = 1200
 
-const END = String.raw`(?:\.(?:exe|cmd|bat|ps1|com))?(?=$|[\s;&|)"'\x60])`
 /** The name anywhere it stands as a word of its own, also after a folder path or inside quotes. */
 const anywhere = (names: string): RegExp =>
-  new RegExp(String.raw`(?:^|[\s;&|("'\x60/\\])(?:${names})${END}`, 'i')
-/** Names that are also everyday words or letters count only where a command starts. */
-const asCommand = (names: string): RegExp =>
   new RegExp(
-    String.raw`(?:^|[;&|("'\x60\n]|\s(?:xargs|exec|-exec|env|nohup|/c|-c|-command)\s)\s*(?:[^\s;&|"']*[/\\])?(?:${names})${END}|["'][^"'\n]*[/\\](?:${names})(?:\.\w+)?["']`,
+    String.raw`(?:^|[\s;&|("'\x60/\\{=])(?:${names})(?:\.(?:exe|cmd|bat|ps1|com))?(?=$|[\s;&|)"'\x60}])`,
     'i'
   )
 
 /**
- * Commands that delete, publish, reach the network, change the system, or hide what they run.
- * This recognizes known forms only; a script can still do any of these without being recognized.
+ * Words that delete, publish, reach the network, change the system, or hide what runs, wherever they stand.
+ * Together with the programs in `pelago-direct-command-programs` this recognizes known forms only; a script can
+ * still do any of these without being recognized.
  */
-const SINGLE_APPROVAL_COMMANDS: readonly RegExp[] = [
+const SINGLE_APPROVAL_WORDS: readonly RegExp[] = [
   // Deleting
   anywhere('rm|rmdir|del|remove-item|rimraf|shred|unlink|clear-content'),
-  asCommand('rd|ri|erase|truncate|dd|format'),
-  /\brmtree\b|\brmsync\b|\bunlinksync\b|\bos\.(?:remove|unlink)\b|\s-delete\b/i,
+  /\brmtree\b|\brmsync\b|\brmdirsync\b|\bunlinksync\b|\bos\.(?:remove|unlink|rmdir)|\bfs\.(?:promises\.)?rm|\.unlink\s*\(|\.delete\s*\(\s*\)|::delete\s*\(|\s-delete\b/i,
+  /\brobocopy\b[^;&|\n]*\s\/(?:mir|purge|mov|move)\b/i,
   /\bdrop\s+(?:table|database|schema)\b|\bdelete\s+from\b/i,
   // System and other processes
   anywhere('mkfs[.\\w]*|diskpart|sudo|doas|runas|regedit|schtasks|crontab|systemctl|launchctl|setx|netsh'),
   anywhere('icacls|takeown|chown|pkill|killall|taskkill|stop-process|set-executionpolicy'),
   anywhere('new-service|register-scheduledtask|restart-computer|stop-computer'),
-  asCommand('su|shutdown|reboot|reg|sc|at|service|kill'),
+  /\bsetenvironmentvariable\s*\(|\bhk(?:cu|lm|cr|u|ey_\w+):?\\/i,
   // Publishing and remote state
-  /\bgit(?:\.exe)?(?:\s+-c\s+\S+|\s+--?\S+){0,4}\s+(?:push|clean|config|remote|filter-branch|filter-repo|update-ref|stash|restore)(?=$|\s)/i,
-  /\bgit\b[^;&|\n]*\s(?:--force\S*|--hard|-D|--delete)(?=$|\s)/i,
-  /\bgit\b[^;&|\n]*\scheckout\b[^;&|\n]*\s(?:--|\.)(?=$|\s)/i,
-  /\b(?:npm|pnpm|yarn|bun|cargo|twine|poetry|uv|docker|podman|helm|gem|dotnet|nuget|mvn|gradle)\b[^;&|\n]*\s(?:publish|unpublish|push|upload|login|adduser|token)\b/i,
+  /\bgit\s+push\b/i,
   anywhere('kubectl|terraform|pulumi|ansible-playbook|gcloud|vercel|netlify|wrangler|flyctl|heroku|firebase'),
-  asCommand('gh|glab|helm|ansible|aws|az|fly'),
-  /\bdeploy\b/i,
   // Network
   anywhere('curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod|start-bitstransfer|bitsadmin|certutil'),
   anywhere('scp|sftp|rsync|rclone|ncat|netcat|socat|telnet|sendmail|send-mailmessage'),
-  asCommand('ssh|ftp|nc|mail'),
+  /\bnet\.webclient\b|\bhttpclient\b|\bdownload(?:file|string|data)\s*\(|\burlopen\b|\burlretrieve\b|\bfetch\s*\(/i,
+  /\b(?:requests|httpx)\.(?:get|post|put|patch|delete|request|stream|session|client)\b|\bhttps?['"]?\)?\.(?:get|request)\s*\(/i,
+  anywhere('install-module|install-package|install-script'),
   // Hidden or generated commands
   anywhere('iex|invoke-expression|mshta|rundll32|regsvr32'),
-  asCommand('eval'),
-  /\s[-/]e(?:nc|ncodedcommand|c)?\s+[a-z0-9+/=]{16,}/i,
+  /\b(?:powershell|pwsh)\b[^;&|\n]*\s[-/]e(?:c|n\w*)?\s/i,
   /\bfrombase64string\b|\bbase64\b[^|\n]*\s(?:-d|--decode)\b/i,
-  /\|\s*(?:\S*[\\/])?(?:sh|bash|zsh|dash|cmd|powershell|pwsh|python[\d.]*|node|perl|ruby)(?:\.exe)?(?=$|[\s;&|])/i,
-  // Secrets, and Pelago's own command line, which has its own rules
+  // Secrets
   anywhere('printenv|cmdkey|get-credential|convertfrom-securestring'),
-  asCommand('security|vault|op|pass|gpg'),
-  asCommand('pelago|orca|orca-dev|orcad')
+  /(?:^|\s)env:(?=$|[\s;|)\\*])|\/proc\/[^\s/]+\/environ\b/i,
+  /\$env:\w*(?:api_?key|token|secret|passw(?:or)?d|credential)/i,
+  /\$\{?[A-Z0-9_]*(?:API_?KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIALS?)(?![A-Za-z])/
 ]
 
-function namesProtectedPath(command: string, scope: DirectReadScope): boolean {
-  return command
-    .split(/[\s"'`=;|&<>()@,]+/)
-    .some((token) => token !== '' && isProtectedDirectRead(token, scope))
-}
-
 /** True when a command must be approved on its own even while the rest of the matter is approved. */
-export function needsSingleApproval(command: string, scope: DirectReadScope = {}): boolean {
-  const text = command.trim()
+export function needsSingleApproval(
+  command: string,
+  scope: DirectReadScope = {},
+  cwd?: string,
+  folderExists?: (path: string) => boolean
+): boolean {
+  if (command.trim() === '' || command.length > MAX_MATTER_COMMAND_LENGTH) {
+    return true
+  }
+  const readings = commandReadings(command.trim())
   return (
-    text === '' ||
-    text.length > MAX_SCANNED_COMMAND_LENGTH ||
-    SINGLE_APPROVAL_COMMANDS.some((pattern) => pattern.test(text)) ||
-    namesProtectedPath(text, scope)
+    readings.length === 0 ||
+    readings.some(({ commands, text }) => {
+      // The shell drops these before it looks for the program: `r""m`, `r^m`.
+      const plain = text.replace(/["'\x60^\\]/g, '')
+      return (
+        SINGLE_APPROVAL_WORDS.some((pattern) => pattern.test(text) || pattern.test(plain)) ||
+        commands.some(programNeedsAnswer) ||
+        reachesProtectedPlace(commands, scope, cwd, folderExists)
+      )
+    })
   )
 }
 
@@ -94,6 +99,8 @@ export function matterScopeForRequest(input: {
   toolName: string
   action: PelagoExecutionGovernanceAction
   command: string
+  /** Folder the command runs in, when the employee named one. */
+  cwd?: string
   domain?: string
   mcpMeta?: PelagoDirectMcpToolMeta
   filePath: string | null
@@ -115,7 +122,8 @@ export function matterScopeForRequest(input: {
       if (input.toolName === 'code_task_start') {
         return { kind: 'work', key: 'work' }
       }
-      return input.toolName === 'run_shell' && !needsSingleApproval(input.command, input.scope)
+      return input.toolName === 'run_shell' &&
+        !needsSingleApproval(input.command, input.scope, input.cwd)
         ? { kind: 'work', key: 'work' }
         : null
     case 'exec.file_write':

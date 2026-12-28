@@ -32,24 +32,6 @@ const CHAT_ONLY_FALLBACK_SYSTEM_HINT =
 const HASHLINE_COMPACT_LOCAL_HINT =
   'For reliable file edits, call read_file(path=..., hashline: true) for LINE#HASH| anchors and apply changes via edit_file(path=..., hashline_edits=[...]).'
 
-function formatCompactWindowLabel(tokens: number): string {
-  if (tokens >= 1_000_000) {
-    if (tokens % 1_000_000 === 0) {
-      return `${tokens / 1_000_000}M`
-    }
-    return tokens % 1_048_576 === 0
-      ? `${tokens / 1_048_576}M`
-      : `${Math.round((tokens / 1_000_000) * 10) / 10}M`
-  }
-  if (tokens >= 1_000) {
-    if (tokens % 1_000 === 0) {
-      return `${tokens / 1_000}K`
-    }
-    return tokens % 1024 === 0 ? `${tokens / 1024}K` : `${Math.round(tokens / 1_000)}K`
-  }
-  return String(Math.floor(tokens))
-}
-
 export type PreparedDirectTurnLoopState = {
   maxIterations: number
   secrets: readonly string[]
@@ -143,23 +125,6 @@ export async function prepareDirectTurnLoopState(
   const compactToolController =
     params.compactToolController ??
     (compactToolsActive ? createCompactToolController(allAuthorizedTools) : undefined)
-  if (
-    compactToolController &&
-    compactToolController.getDeferredCategories().length > 0 &&
-    claimSessionModeNoticeOnce(
-      params.sessionId,
-      activeSelection.providerId,
-      activeSelection.modelId,
-      'compact-tools'
-    )
-  ) {
-    const compactReason = contextProfile.compactToolsMode
-      ? `${formatCompactWindowLabel(contextProfile.contextWindowTokens)} context`
-      : `${compactToolController.totalAuthorizedToolCount} tools available`
-    params.emitNotice?.(
-      `Compact tool mode enabled for ${activeSelection.modelId} (${compactReason}): loaded ${compactToolController.initialToolCount} core tools with on-demand expansion.`
-    )
-  }
 
   const getActiveTools = (disabled: boolean): readonly ModelFabricIrTool[] =>
     disabled

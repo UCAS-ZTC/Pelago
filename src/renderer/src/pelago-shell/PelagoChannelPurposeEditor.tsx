@@ -161,7 +161,7 @@ export function ChannelPurposeEditor({
           purposeDraft.clearOnSaved(persisted, nextSig)
           toast.success(t('pelago.warroom.purposeSaved', 'Channel purpose saved.'))
         } catch (err) {
-          toast.error(err instanceof Error ? err.message : t('ztc.org.saveFailed', 'Save failed.'))
+          toast.error(err instanceof Error ? err.message : t('ztc.org.saveFailed', 'Could not save the settings.'))
         }
       },
       () => setSaving(false)

@@ -200,7 +200,7 @@ describe('Domain D SOP Pipeline fixes (D-05, D-09, D-12, D-13, D-14)', () => {
       />
     )
     expect(
-      screen.getByRole('combobox', { name: /Target Workspace/i }).textContent
+      screen.getByRole('combobox', { name: /Project to run in/i }).textContent
     ).toContain('Shared exports folder')
     fireEvent.click(screen.getByRole('button', { name: /^run$/i }))
     await waitFor(() => expect(onRun).toHaveBeenCalledTimes(1))

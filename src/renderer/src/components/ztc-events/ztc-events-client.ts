@@ -166,7 +166,7 @@ export function useZtcEventsData(options?: {
           setError(
             err instanceof Error
               ? err.message
-              : t('ztc.events.loadFailed', 'Failed to load event engine state.')
+              : t('ztc.events.loadFailed', 'Could not load events and rules.')
           )
         }
       },

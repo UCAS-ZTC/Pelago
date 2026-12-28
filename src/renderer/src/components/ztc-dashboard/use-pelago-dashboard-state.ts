@@ -13,7 +13,11 @@ import { usePelagoOrgState } from '../pelago-org/pelago-org-client'
 import { useZtcEventsData } from '../ztc-events/ztc-events-client'
 import { LEGACY_DEMO_CARD_ID } from './PelagoCardsSection'
 import type { ActiveDrillDown } from './ZtcCardDrillDownView'
-import { filterPelagoCards, resolveLivePelagoDrillDown } from './pelago-dashboard-card-filter'
+import {
+  filterPelagoCards,
+  readerCardTags,
+  resolveLivePelagoDrillDown
+} from './pelago-dashboard-card-filter'
 import {
   readDashboardFilters,
   writeDashboardFilters
@@ -108,7 +112,7 @@ export function usePelagoDashboardState(section: ZtcDashboardSection) {
     [eventsData.rules]
   )
   const allTags = useMemo(
-    () => [...new Set(cards.flatMap((c) => c.tags))].toSorted((a, b) => a.localeCompare(b)),
+    () => [...new Set(cards.flatMap((c) => readerCardTags(c.tags)))].toSorted((a, b) => a.localeCompare(b)),
     [cards]
   )
   const effectiveOwnerFilter =

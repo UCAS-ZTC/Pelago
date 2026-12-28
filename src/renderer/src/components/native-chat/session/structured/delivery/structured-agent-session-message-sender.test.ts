@@ -225,7 +225,7 @@ describe('structured agent session message sender', () => {
     const notice = getStructuredAgentSessionSendNotice(SESSION)
     expect(notice).not.toBeNull()
     expect(notice).not.toContain('upstream_html_response:')
-    expect(notice).toMatch(/HTML page instead of API JSON/i)
+    expect(notice).toMatch(/sent a web page instead of an answer/i)
   })
 })
 

@@ -222,7 +222,7 @@ export function ZtcSharedMemoryFilterBar({
       {groundedFactCount > 0 ? (
         <div
           role="group"
-          aria-label={t('pelago.evidence.memoryFilterAria', 'Filter by provenance')}
+          aria-label={t('pelago.evidence.memoryFilterAria', 'Filter by source')}
           className="flex flex-wrap items-center gap-1"
         >
           {(

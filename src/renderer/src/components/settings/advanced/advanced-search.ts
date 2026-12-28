@@ -104,10 +104,10 @@ export const getAdvancedSearchEntry = createLocalizedCatalog(
         ]
       },
       troubleshootingSupport: {
-        title: translate('pelago.support.settingsGroupTitle', 'Troubleshooting & Diagnostics'),
+        title: translate('pelago.support.settingsGroupTitle', 'Troubleshooting & diagnostics'),
         description: translate(
           'pelago.support.settingsGroupDesc',
-          'Zero-privilege 30-minute in-memory troubleshooting assistant with offline 0-token diagnostics and DLP-scrubbed bundle export.'
+          'Describe a problem and the assistant helps you find the cause. It also works offline and without a model.'
         ),
         keywords: [
           ...translateSearchKeyword('pelago.support.keywords.support', 'support'),
@@ -121,7 +121,7 @@ export const getAdvancedSearchEntry = createLocalizedCatalog(
         title: translate('pelago.storage.settingsGroupTitle', 'Storage & Data'),
         description: translate(
           'pelago.storage.settingsGroupDesc',
-          'Inspect local SQLite, WAL, search index, and Model Routing Center ledger disk usage and reclaim unused space safely.'
+          'See how much disk space Pelago\'s records, search index and model usage history take on this computer, and free unused space safely.'
         ),
         keywords: [
           ...translateSearchKeyword('pelago.storage.keywords.storage', 'storage'),

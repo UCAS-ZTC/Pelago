@@ -210,7 +210,7 @@ function PickerBody({
         <Label htmlFor={selectId} variant="settings">
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
             <Layers className="size-3.5 text-muted-foreground" aria-hidden />
-            <span>{t('pelago.modelFabric.picker.title', 'Model Source (BYOK / Model Routing Center)')}</span>
+            <span>{t('pelago.modelFabric.picker.title', 'Which model to use')}</span>
           </span>
         </Label>
         {value ? (
@@ -276,7 +276,7 @@ function PickerBody({
             value={manualModelId}
             placeholder={t(
               'pelago.modelFabric.models.addPlaceholder',
-              'Add model ID (e.g. deepseek-chat)'
+              'Model name (e.g. deepseek-chat)'
             )}
             onChange={(e) => setManualModelId(e.target.value)}
             onKeyDown={(e) => {

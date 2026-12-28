@@ -162,7 +162,7 @@ export function PelagoEvidenceSection({
   if (loading) {
     return (
       <div className="rounded-lg border border-border bg-muted/20 p-3 text-xs text-muted-foreground">
-        {t('pelago.evidence.loading', 'Loading source grounding evidence…')}
+        {t('pelago.evidence.loading', 'Loading the source text…')}
       </div>
     )
   }
@@ -185,13 +185,13 @@ export function PelagoEvidenceSection({
   return (
     <section
       data-pelago-evidence-section={artifact.artifactId}
-      aria-label={t('pelago.evidence.sectionTitle', 'Source Grounding Evidence')}
+      aria-label={t('pelago.evidence.sectionTitle', 'Source text')}
       className="space-y-3 border-t border-border/70 pt-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <span className="text-xs font-semibold text-foreground">
-            {t('pelago.evidence.sectionTitle', 'Source Grounding Evidence')}
+            {t('pelago.evidence.sectionTitle', 'Source text')}
           </span>
           {isWebSnapshotOnly ? (
             <Badge variant="secondary" data-pelago-web-snapshot-badge="">
@@ -385,7 +385,7 @@ export function PelagoEvidenceDrawer({
           <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-3">
             <SheetTitle className="min-w-0 flex-1">
               <span className="block truncate">
-                {title ?? t('pelago.evidence.drawerTitle', 'Source Provenance Inspector')}
+                {title ?? t('pelago.evidence.drawerTitle', 'See the source text')}
               </span>
             </SheetTitle>
             <SheetClose asChild>

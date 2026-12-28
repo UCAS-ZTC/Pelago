@@ -15,6 +15,7 @@ import {
 } from '../ztc-shared/ztc-shared-defaults-and-skills'
 import {
   assertNoSecretsInStagedWrite,
+  blankControlChars,
   buildStagedWriteArtifactDiff,
   sha256Utf8,
   verifyStagedArtifactCas
@@ -33,17 +34,55 @@ const RESTRICTED_READABLE_AUDIT_ACTIONS: ReadonlySet<PelagoGovernanceAuditRecord
     'shared_memory.undo'
   ])
 
-function scrubAuditValue(value: unknown, vaultSecrets: readonly string[]): unknown {
+/** Set on a snapshot that lost a secret to scrubbing: what is left is not what was there. */
+const SECRETS_REMOVED_KEY = 'secretsRemoved'
+
+function scrubAuditSnapshot(value: unknown, vaultSecrets: readonly string[]): unknown {
+  let removed = false
+  const scrubbed = scrubAuditValue(value, vaultSecrets, () => {
+    removed = true
+  })
+  return removed && scrubbed && typeof scrubbed === 'object' && !Array.isArray(scrubbed)
+    ? { ...scrubbed, [SECRETS_REMOVED_KEY]: true }
+    : scrubbed
+}
+
+/** Whether restoring this audit would write the text scrubbing left behind instead of the original. */
+export function auditSnapshotLostSecrets(
+  action: PelagoGovernanceAuditRecord['action'],
+  before: Record<string, unknown>,
+  after: Record<string, unknown>
+): boolean {
+  // A deleted department is only recreated: nothing live is overwritten, and without it all is lost.
+  if (action === 'department.delete') {
+    return false
+  }
+  // Shared memory finds what to take out in the after copy too; a topic only writes the before copy.
+  const readsAfter = action.startsWith('shared_memory.') && typeof before.name !== 'string'
+  return (
+    before[SECRETS_REMOVED_KEY] === true || (readsAfter && after[SECRETS_REMOVED_KEY] === true)
+  )
+}
+
+function scrubAuditValue(
+  value: unknown,
+  vaultSecrets: readonly string[],
+  onRemoved: () => void
+): unknown {
   if (typeof value === 'string') {
-    return scrubDirectToolText(value, vaultSecrets)
+    const scrubbed = scrubDirectToolText(value, vaultSecrets)
+    if (scrubbed !== blankControlChars(value)) {
+      onRemoved()
+    }
+    return scrubbed
   }
   if (Array.isArray(value)) {
-    return value.map((item) => scrubAuditValue(item, vaultSecrets))
+    return value.map((item) => scrubAuditValue(item, vaultSecrets, onRemoved))
   }
   if (value && typeof value === 'object') {
     const out: Record<string, unknown> = {}
     for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
-      out[key] = scrubAuditValue(entry, vaultSecrets)
+      out[key] = scrubAuditValue(entry, vaultSecrets, onRemoved)
     }
     return out
   }
@@ -60,13 +99,23 @@ async function loadVaultSecretsSafe(vaultSecrets?: readonly string[]): Promise<r
   return collectAllPelagoCredentialVaultSecrets().catch(() => [])
 }
 
-/** Recursively scrubs secrets from an audit snapshot object and serializes it to JSON. */
+/** Scrubs secrets from an audit snapshot object, marks it when it lost one, and serializes it. */
 export async function serializeScrubbedAuditSnapshot(
   value: unknown,
   vaultSecrets?: readonly string[]
 ): Promise<string> {
   const secrets = await loadVaultSecretsSafe(vaultSecrets)
-  return JSON.stringify(scrubAuditValue(value, secrets))
+  return JSON.stringify(scrubAuditSnapshot(value, secrets))
+}
+
+/** The same for a snapshot already in JSON. */
+export async function scrubAuditJson(raw: string | null): Promise<string | null> {
+  return raw ? scrubSerializedJson(raw, await loadVaultSecretsSafe()) : null
+}
+
+/** An audit's or a request's own words (its reason or summary) without secrets. */
+export async function scrubAuditText(text: string): Promise<string> {
+  return scrubDirectToolText(text, await loadVaultSecretsSafe())
 }
 
 function scrubSerializedJson(
@@ -84,9 +133,9 @@ function scrubSerializedJson(
       for (const key of stripKeys) {
         delete copy[key]
       }
-      return JSON.stringify(scrubAuditValue(copy, vaultSecrets))
+      return JSON.stringify(scrubAuditSnapshot(copy, vaultSecrets))
     }
-    return JSON.stringify(scrubAuditValue(parsed, vaultSecrets))
+    return JSON.stringify(scrubAuditSnapshot(parsed, vaultSecrets))
   } catch {
     return scrubDirectToolText(raw, vaultSecrets)
   }

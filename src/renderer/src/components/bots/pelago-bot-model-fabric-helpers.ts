@@ -110,7 +110,7 @@ export function resolveModelFabricDefaultCopy(
       badge: t('pelago.modelFabric.picker.directDefaultBadge', 'Pelago Direct'),
       option: t(
         'pelago.modelFabric.picker.directDefaultOption',
-        'Use global default Pelago Direct / Model Routing Center model'
+        'The default model'
       ),
       warnMissing: t(
         'pelago.modelFabric.picker.warnMissingDirect',

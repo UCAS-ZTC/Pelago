@@ -99,6 +99,8 @@ export type PelagoExecProposalPayload = {
   governancePolicy: 'balanced' | 'autonomous' | 'approval'
   /** Set when the owner may approve the whole matter; absent when this request always stands alone. */
   matterScope?: PelagoMatterScopeKind
+  /** The larger task a matter approval covers, when it is not the one named on the request. */
+  matterTaskTitle?: string
 }
 
 export type PelagoExecFileBeforeSnapshot = {

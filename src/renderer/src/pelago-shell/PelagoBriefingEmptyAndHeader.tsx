@@ -22,6 +22,8 @@ export function PelagoBriefingHeader({
   hostId,
   rawTerminology,
   botCount,
+  waitingForModelCount = 0,
+  failedScheduleCount = 0,
   pendingApprovalCount,
   activeDelegationCount,
   showOverview,
@@ -34,6 +36,10 @@ export function PelagoBriefingHeader({
   hostId: string
   rawTerminology?: PelagoOrgTerminology | null
   botCount: number
+  /** Employees that cannot work until an AI model is connected. */
+  waitingForModelCount?: number
+  /** Scheduled tasks whose latest run failed and that the reader has not acknowledged. */
+  failedScheduleCount?: number
   pendingApprovalCount: number
   activeDelegationCount: number
   showOverview: boolean
@@ -69,13 +75,30 @@ export function PelagoBriefingHeader({
               running: activeDelegationCount
             }
           )
-      : botCount === 1
-        ? t('pelago.briefing.summaryQuietOne', '{{bots}} employee ready · All clear', {
-            bots: botCount
-          })
-        : t('pelago.briefing.summaryQuiet', '{{bots}} employees ready · All clear', {
-            bots: botCount
-          })
+      : waitingForModelCount > 0
+        ? waitingForModelCount >= botCount
+          ? t(
+              'pelago.connectModel.summaryNone',
+              'No employee can work until an AI model is connected'
+            )
+          : t(
+              'pelago.connectModel.summarySome',
+              '{{ready}} ready · {{waiting}} waiting for an AI model',
+              { ready: botCount - waitingForModelCount, waiting: waitingForModelCount }
+            )
+        : failedScheduleCount > 0
+          ? t(
+              'pelago.briefing.summaryFailedSchedules',
+              '{{bots}} ready · Scheduled tasks that did not finish: {{failed}}',
+              { bots: botCount, failed: failedScheduleCount }
+            )
+          : botCount === 1
+          ? t('pelago.briefing.summaryQuietOne', '{{bots}} employee ready · All clear', {
+              bots: botCount
+            })
+          : t('pelago.briefing.summaryQuiet', '{{bots}} employees ready · All clear', {
+              bots: botCount
+            })
 
   return (
     <div
@@ -108,7 +131,7 @@ export function PelagoBriefingHeader({
           onClick={onToggleOverview}
         >
           <ListTodo className="size-3.5" aria-hidden />
-          <span>{t('ztc.commandCenter.tasksAndRoutines', 'Tasks & Routines')}</span>
+          <span>{t('ztc.commandCenter.tasksAndRoutines', 'Tasks & schedules')}</span>
         </Button>
         <Button
           type="button"

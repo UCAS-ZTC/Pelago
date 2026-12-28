@@ -151,7 +151,7 @@ export function PelagoModelPolicyOverrideForm({
             },
             target
           )
-          toast.success(t('ztc.modelOverride.saved', 'Model toolbox override saved.'))
+          toast.success(t('ztc.modelOverride.saved', 'Model and spending limit saved.'))
           await onSaved?.(res.policy ?? validated.payload)
         } catch (err: unknown) {
           toast.error(

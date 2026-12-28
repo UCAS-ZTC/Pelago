@@ -11,7 +11,6 @@ import {
   Sparkles,
   Terminal
 } from 'lucide-react'
-import { PelagoModelFabricAddDialog } from '@/components/settings/bots/ztc-shared/PelagoModelFabricAddDialog'
 import type { ZtcSharedRuntimeTarget } from '@/components/settings/bots/ztc-shared/ztc-shared-bot-client'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -27,6 +26,7 @@ import {
   UI_LANGUAGE_SYSTEM,
   type BuiltInUiLanguage
 } from '../../../../shared/i18n/ui-language'
+import { PelagoWelcomeModelConnect } from './PelagoWelcomeModelConnect'
 import type { PelagoPrimaryFocus } from './pelago-onboarding-preferences'
 
 const FOCUS_ORDER: readonly PelagoPrimaryFocus[] = ['both', 'team', 'code']
@@ -81,7 +81,7 @@ export function PelagoWelcomeEnvironmentStep({
       badge: t('ztc.mode.recommended', 'Default'),
       desc: t(
         'ztc.onboarding.focus.bothDesc',
-        'Start on Pelago Home with Ask Chief, unified Needs-You inbox, live cards, and quick switch to Code.'
+        'Start on the home page: hand out tasks, read the results and see what needs you. Switch to code with one click.'
       ),
       icon: <Sparkles className="size-4 shrink-0 text-primary" aria-hidden />
     },
@@ -89,7 +89,7 @@ export function PelagoWelcomeEnvironmentStep({
       title: t('ztc.onboarding.focus.teamTitle', 'Multi-Bot Teams'),
       desc: t(
         'ztc.onboarding.focus.teamDesc',
-        'Focus on hierarchical Chief → Lead → Specialist org trees, shared brain, and event-driven supervision.'
+        'Your Chief of Staff shares out the work among the teams and reports back when it is done. Everyone uses the same team notes.'
       ),
       icon: <Bot className="size-4 shrink-0 text-ztc-chart-3" aria-hidden />
     },
@@ -97,7 +97,7 @@ export function PelagoWelcomeEnvironmentStep({
       title: t('ztc.onboarding.focus.codeTitle', 'Parallel AI Coding'),
       desc: t(
         'ztc.onboarding.focus.codeDesc',
-        'Jump straight into the flat Projects → Sessions workbench (switchable to Worktree tree anytime).'
+        'Go straight to the coding view, with files, editor, terminal and AI helper side by side. You can switch back anytime.'
       ),
       icon: <Code2 className="size-4 shrink-0 text-ztc-chart-2" aria-hidden />
     }
@@ -132,7 +132,7 @@ export function PelagoWelcomeEnvironmentStep({
           <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs">
             <KeyRound className="size-3.5 shrink-0 text-primary" aria-hidden />
             <span className="font-semibold text-foreground">
-              {t('pelago.onboarding.directTitle', 'Built-in Pelago Direct (BYOK / Ollama)')}
+              {t('pelago.onboarding.directTitle', 'AI model')}
             </span>
             {hasReadyFabric ? (
               <Badge variant="success">
@@ -155,8 +155,8 @@ export function PelagoWelcomeEnvironmentStep({
             <KeyRound className="size-3" aria-hidden />
             <span>
               {hasReadyFabric
-                ? t('pelago.onboarding.addAnotherProvider', 'Add Another Provider')
-                : t('pelago.onboarding.connectApiKeyOrOllama', 'Connect API Key / Ollama')}
+                ? t('pelago.onboarding.addAnotherProvider', 'Add another')
+                : t('pelago.onboarding.connectApiKeyOrOllama', 'Connect a model')}
             </span>
           </Button>
         </div>
@@ -164,11 +164,11 @@ export function PelagoWelcomeEnvironmentStep({
           {hasReadyFabric
             ? t(
                 'pelago.onboarding.directReadySummary',
-                'Model Routing Center is ready. You can add backup API keys, custom endpoints, or local Ollama models anytime.'
+                'Your AI model is connected. You can add another one as a backup.'
               )
             : t(
                 'pelago.onboarding.directZeroCliNote',
-                'Zero external CLI required — connect an API key or Ollama here or anytime in Settings → Models & Keys.'
+                'Paste the key of an AI service, or use Ollama on this computer. You can change this later under Models & Keys on the left.'
               )}
         </p>
 
@@ -180,7 +180,7 @@ export function PelagoWelcomeEnvironmentStep({
           <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-2xs text-muted-foreground select-none hover:text-foreground">
             <span className="inline-flex items-center gap-1.5 font-medium">
               <Terminal className="size-3 shrink-0" aria-hidden />
-              <span>{t('ztc.onboarding.step1.cliTitle', 'Detected Agent CLIs')}</span>
+              <span>{t('ztc.onboarding.step1.cliTitle', 'Coding tools on this computer')}</span>
             </span>
             <span aria-live="polite" className="inline-flex items-center gap-1.5">
               {detectingAgents ? (
@@ -209,7 +209,7 @@ export function PelagoWelcomeEnvironmentStep({
                 </Badge>
               ) : (
                 <span className="text-3xs text-muted-foreground">
-                  {t('pelago.onboarding.externalCliOptional', 'Optional · enable anytime in Settings')}
+                  {t('pelago.onboarding.externalCliOptional', 'Optional')}
                 </span>
               )}
             </span>
@@ -237,14 +237,14 @@ export function PelagoWelcomeEnvironmentStep({
               <p className="text-2xs text-muted-foreground">
                 {t(
                   'ztc.onboarding.step1.cliScanFailed',
-                  'Could not inspect agent CLIs on this host right now. Retry or check your connection in Settings → Agents.'
+                  'Could not look for coding tools on this computer. Try again, or check Settings → Agents.'
                 )}
               </p>
             ) : !detectingAgents ? (
               <p className="text-2xs text-muted-foreground">
                 {t(
                   'ztc.onboarding.step1.cliEmpty',
-                  'No external coding CLI detected on PATH. Pelago Direct works out of the box with your API key or Ollama; external CLIs can be opted in anytime under Settings → Agents.'
+                  'No coding tool such as Claude Code or Codex was found. Pelago works without them. If you install one later, turn it on in Settings → Agents.'
                 )}
               </p>
             ) : null}
@@ -252,14 +252,12 @@ export function PelagoWelcomeEnvironmentStep({
         </details>
       </div>
 
-      <PelagoModelFabricAddDialog
+      <PelagoWelcomeModelConnect
         open={addFabricOpen}
-        initialPresetId="openai"
-        existingIds={fabricProviderIds ?? new Set()}
-        target={fabricTarget}
         onOpenChange={setAddFabricOpen}
-        onPartialSave={() => onFabricProviderAdded?.()}
-        onCreated={() => onFabricProviderAdded?.()}
+        existingIds={fabricProviderIds}
+        target={fabricTarget}
+        onChanged={onFabricProviderAdded}
       />
 
       {!hideLanguageBar ? (

@@ -98,7 +98,7 @@ describe('[R1-35] BotFirstScreen Pelago Direct modelNotSelected recovery UX', ()
     )
 
     expect(screen.queryByText(/sign-in|sign in/i)).toBeNull()
-    expect(screen.getAllByText(/Model Routing Center/i).length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByText(/connect Ollama in Model Routing Center/i)).toBeTruthy()
 
     const cta = document.querySelector('[data-pelago-open-model-routing-cta]') as HTMLButtonElement
     expect(cta).not.toBeNull()

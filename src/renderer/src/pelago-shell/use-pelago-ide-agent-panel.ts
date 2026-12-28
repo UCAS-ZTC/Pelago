@@ -242,7 +242,7 @@ export function usePelagoIdeAgentPanel(worktreeId: string | null) {
       const trimmed = prompt.trim()
       if (!trimmed || !worktreeId || !target || !effectiveAgent || starting || (effectiveAgent === 'pelago-direct' && fabricLoading)) { return }
       if (effectiveAgent === 'pelago-direct' && !fabricLoading && !pelagoDirectReady) {
-        const message = t('pelago.ide.directNeedsProvider', 'No Model Routing Center provider is configured yet. Add an API key or local Ollama model, or switch to another coding agent below.')
+        const message = t('pelago.ide.directNeedsProvider', 'No AI model is connected yet. Add an API key or a local Ollama model in the Model Routing Center, or choose another coding agent below.')
         setLaunchError(message)
         setSetupAttentionCount((count) => count + 1)
         toast.warning(message, { action: { label: t('pelago.ide.configureModelFabric', 'Configure Model Routing Center'), onClick: handleOpenModelFabricSettings } })

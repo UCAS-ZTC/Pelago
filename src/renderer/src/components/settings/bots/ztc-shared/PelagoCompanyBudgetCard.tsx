@@ -70,7 +70,7 @@ function CompanyBudgetFormInner({
       toast.error(
         t(
           'ztc.modelRegistry.companyBudgetSoftGtHard',
-          'Daily soft warning must be less than or equal to daily hard cap.'
+          'The daily reminder amount must not be higher than the daily limit.'
         )
       )
       return
@@ -124,7 +124,7 @@ function CompanyBudgetFormInner({
           <span className="text-3xs text-muted-foreground">
             {t(
               'ztc.modelRegistry.companyBudgetHint',
-              'Enforced across all employees on Pelago Direct, SOP Pipelines & Model Routing Center.'
+              'Counts all employees together. When the limit is reached, chats, workflows and outside programs that use the Model Routing Center stop.'
             )}
           </span>
         </div>

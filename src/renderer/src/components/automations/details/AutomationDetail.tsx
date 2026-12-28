@@ -92,7 +92,7 @@ function DetailPropertySection({
 
 function formatGrace(minutes: number, t: Translate = translate): string {
   if (minutes <= 0) {
-    return t('auto.components.automations.AutomationDetail.noGrace', 'No grace')
+    return t('auto.components.automations.AutomationDetail.noGrace', 'Do not run later')
   }
   if (minutes < 60) {
     return t('auto.components.automations.AutomationDetail.graceMinutes', '{{count}} minutes', {
@@ -189,12 +189,12 @@ export function AutomationDetail({
     },
     {
       key: 'grace',
-      label: t('auto.components.automations.AutomationDetail.missedRunGrace', 'Missed-run grace'),
+      label: t('auto.components.automations.AutomationDetail.missedRunGrace', 'If missed, still run within'),
       value: formatGrace(automation.missedRunGraceMinutes, t)
     },
     {
       key: 'precheck',
-      label: t('auto.components.automations.AutomationDetail.e353ab9516', 'Precheck'),
+      label: t('auto.components.automations.AutomationDetail.e353ab9516', 'Check before each run'),
       value: automation.precheck
         ? t(
             'auto.components.automations.AutomationDetail.precheckEnabled',
@@ -215,7 +215,7 @@ export function AutomationDetail({
   const executionProperties: DetailProperty[] = [
     {
       key: 'agent',
-      label: t('auto.components.automations.AutomationDetail.2df8970cd5', 'Agent'),
+      label: t('auto.components.automations.AutomationDetail.2df8970cd5', 'AI used'),
       value: (
         <span className="flex min-w-0 items-center gap-2">
           <AgentIcon agent={automation.agentId} size={14} />
@@ -225,7 +225,7 @@ export function AutomationDetail({
     },
     {
       key: 'host',
-      label: t('auto.components.automations.AutomationDetail.host', 'Host'),
+      label: t('auto.components.automations.AutomationDetail.host', 'Computer'),
       value: hostDisplay.label,
       title: hostDisplay.title
     },
@@ -240,10 +240,10 @@ export function AutomationDetail({
     },
     {
       key: 'session',
-      label: t('auto.components.automations.AutomationDetail.15ea446b93', 'Session'),
+      label: t('auto.components.automations.AutomationDetail.15ea446b93', 'Chat'),
       value: automation.reuseSession
-        ? t('auto.components.automations.AutomationDetail.reuseLiveSession', 'Reuse live session')
-        : t('auto.components.automations.AutomationDetail.freshEachRun', 'Fresh each run')
+        ? t('auto.components.automations.AutomationDetail.reuseLiveSession', 'Continue the same chat')
+        : t('auto.components.automations.AutomationDetail.freshEachRun', 'A new chat each time')
     },
     ...(sourceDisplay
       ? [
@@ -395,7 +395,7 @@ export function AutomationDetail({
                 properties={scheduleProperties}
               />
               <DetailPropertySection
-                title={t('auto.components.automations.AutomationDetail.execution', 'Execution')}
+                title={t('auto.components.automations.AutomationDetail.execution', 'How it runs')}
                 properties={executionProperties}
               />
             </div>

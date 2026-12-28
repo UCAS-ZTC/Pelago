@@ -245,7 +245,7 @@ function DepartmentCreateForm(props: {
           )
           onForceClose()
         } catch (err) {
-          toast.error(err instanceof Error ? err.message : t('ztc.org.saveFailed', 'Save failed.'))
+          toast.error(err instanceof Error ? err.message : t('ztc.org.saveFailed', 'Could not save the settings.'))
         }
       },
       () => onSavingChange(false)

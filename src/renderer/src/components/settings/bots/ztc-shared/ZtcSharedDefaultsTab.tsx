@@ -260,7 +260,7 @@ export function ZtcSharedDefaultsTab({
                 ? 'rounded-lg border border-border/70 bg-muted/20 px-3.5 py-2.5 pelago-inset-well'
                 : 'gap-x-8 @[72rem]/team-pane:border-b @[72rem]/team-pane:border-border/70'
             }
-            label={t('ztc.shared.defaults.teamRoster', 'Inject compact Team Roster into every bot')}
+            label={t('ztc.shared.defaults.teamRoster', 'Tell every employee who is on the team')}
             description={t(
               'ztc.shared.defaults.teamRosterDesc',
               'Includes active teammate names and specialties in each bot’s prompt for effortless @mention & handoff collaboration.'
@@ -279,7 +279,7 @@ export function ZtcSharedDefaultsTab({
             label={t('ztc.shared.defaults.hostMcp', 'Share Host MCP Servers by default')}
             description={t(
               'ztc.shared.defaults.hostMcpDesc',
-              'Newly created bots inherit all enabled Settings -> MCP Servers (can still mute per bot).'
+              'New employees can use every tool that is on under Automations → Integrations. You can turn tools off for a single employee.'
             )}
             checked={defaults.defaultHostMcpEnabled !== false}
             disabled={controlsDisabled}

@@ -173,7 +173,7 @@ export function PelagoRunTrajectoryPanel({
               <span>{formatPipelineDuration(run.startedAt, run.settledAt, effectiveNowMs)}</span>
               <span>${run.totalCostUsd.toFixed(4)}</span>
               <span>
-                {t('pelago.pipelines.gatesPassedCount', '{{n}} 0-token gates passed', {
+                {t('pelago.pipelines.gatesPassedCount', '{{n}} checks passed', {
                   n: gatesPassed
                 })}
               </span>

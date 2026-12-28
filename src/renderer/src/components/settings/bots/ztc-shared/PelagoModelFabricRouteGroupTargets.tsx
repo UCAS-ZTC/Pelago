@@ -251,7 +251,7 @@ export function PelagoModelFabricRouteGroupTargets({
               value={customModelId}
               placeholder={t(
                 'pelago.modelFabric.models.addPlaceholder',
-                'Add model ID (e.g. deepseek-chat)'
+                'Model name (e.g. deepseek-chat)'
               )}
               onChange={(e) => setCustomModelId(e.target.value)}
               onKeyDown={(e) => {

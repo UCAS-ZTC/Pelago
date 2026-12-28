@@ -109,13 +109,13 @@ describe('localizePelagoDirectTurnNotice (W0-01 compact tools count localization
     const runaway =
       'runaway_tool_args: Tool call "write_file" arguments degenerated into "loop " repeated across 16384 characters; stream aborted by runaway circuit breaker.'
     expect(localizePelagoDirectTurnNotice(runaway, makeTranslator(zhOverlay) as never)).toBe(
-      '工具调用参数陷入重复循环，已自动熔断中止 — 请重试或切换模型。'
+      'AI 一直在重复同样的内容，Pelago 已停止这次回复。请重试，或换一个模型。'
     )
     expect(localizePelagoDirectTurnNotice(runaway, makeTranslator(zhHantOverlay) as never)).toBe(
-      '工具呼叫參數陷入重複迴圈，已自動熔斷中止 — 請重試或切換模型。'
+      'AI 一直在重複同樣的內容，Pelago 已停止這次回覆。請重試，或換一個模型。'
     )
     expect(localizePelagoDirectTurnNotice(runaway, makeTranslator(enOverlay) as never)).toBe(
-      'Tool arguments degenerated into a repetitive loop and were stopped automatically — please retry.'
+      'The AI kept repeating itself, so Pelago stopped this reply. Try again or choose another model.'
     )
   })
 
@@ -180,7 +180,7 @@ describe('localizePelagoDirectTurnNotice (W0-01 compact tools count localization
 describe('approval wait notice', () => {
   const wait = (action: string, summary: string): string =>
     `Waiting for Founder approval (${action}): ${summary}.`
-  const suffix = '（可前往首页简报或组织治理查看详情并批准）。'
+  const suffix = '。'
 
   it.each([
     ['exec.vault_proxy', 'Read sensitive credential file .env', '读取受保护的文件 · .env'],
@@ -236,7 +236,7 @@ describe('model stand-in notice', () => {
         makeTranslator(zhOverlay) as never
       )
     ).toBe(
-      '指定的模型 mine/big 当前不可用，本对话改用 other/group/small。请到模型路由中心检查它的网关。'
+      '你选的模型 mine/big 现在用不了，这个聊天先改用 other/group/small。可以在「模型路由中心」检查它的连接。'
     )
   })
 })

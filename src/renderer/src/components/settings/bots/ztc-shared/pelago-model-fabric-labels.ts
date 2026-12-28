@@ -69,9 +69,9 @@ export function modelFabricKeyStrategyLabel(
     case 'order':
       return t('pelago.modelFabric.strategy.order', 'Order')
     case 'rotate':
-      return t('pelago.modelFabric.strategy.rotate', 'Rotate')
+      return t('pelago.modelFabric.strategy.rotate', 'Take turns')
     case 'smart':
-      return t('pelago.modelFabric.strategy.smart', 'Smart')
+      return t('pelago.modelFabric.strategy.smart', 'Automatic')
     case 'pace':
       return t('pelago.modelFabric.strategy.pace', 'Pace')
   }
@@ -92,22 +92,22 @@ export function modelFabricKeyStrategyHint(t: Translate, strategy: ModelFabricKe
     case 'order':
       return t(
         'pelago.modelFabric.keys.failoverHint',
-        'Tried top-to-bottom. On 429/5xx before the first byte, the next enabled key takes over automatically.'
+        'Used from top to bottom. When one key does not work, the next one takes over.'
       )
     case 'rotate':
       return t(
         'pelago.modelFabric.keys.rotateHint',
-        'Round-robin across healthy keys while keeping active sessions sticky when cache affinity is on.'
+        'The keys take turns. With the prompt cache on, one chat stays with one key.'
       )
     case 'smart':
       return t(
         'pelago.modelFabric.keys.smartHint',
-        'Ranks healthy keys by rate-limit headroom, EWMA TTFB latency, in-flight load, and recent errors.'
+        'Picks the key that is fastest, least busy and has the fewest recent errors.'
       )
     case 'pace':
       return t(
         'pelago.modelFabric.keys.paceHint',
-        'Uses official rate-limit headers to spread load and waits up to 5s when all keys are near reset.'
+        'Spreads requests by the limits the service reports, and waits up to 5 seconds when every key is near its limit.'
       )
   }
 }
@@ -126,9 +126,9 @@ export function modelFabricCacheAffinityLabel(
     case 'off':
       return t('pelago.modelFabric.affinity.off', 'Off')
     case 'session':
-      return t('pelago.modelFabric.affinity.session', 'Session (5m / 1h TTL)')
+      return t('pelago.modelFabric.affinity.session', 'Per chat')
     case 'prefix':
-      return t('pelago.modelFabric.affinity.prefix', 'Prompt prefix hash')
+      return t('pelago.modelFabric.affinity.prefix', 'Per opening text')
   }
 }
 
@@ -175,7 +175,7 @@ export function modelFabricProtocolLabel(t: Translate, protocol: ModelFabricProt
 export function modelFabricAuthModeLabel(t: Translate, mode: ModelFabricAuthMode): string {
   switch (mode) {
     case 'auto':
-      return t('pelago.modelFabric.auth.auto', 'Auto (detect header)')
+      return t('pelago.modelFabric.auth.auto', 'Automatic (recommended)')
     case 'bearer':
       return t('pelago.modelFabric.auth.bearer', 'Authorization: Bearer')
     case 'x-api-key':
@@ -183,7 +183,7 @@ export function modelFabricAuthModeLabel(t: Translate, mode: ModelFabricAuthMode
     case 'x-goog-api-key':
       return t('pelago.modelFabric.auth.xGoogApiKey', 'x-goog-api-key')
     case 'none':
-      return t('pelago.modelFabric.auth.none', 'None (no API key)')
+      return t('pelago.modelFabric.auth.none', 'No key needed')
   }
 }
 

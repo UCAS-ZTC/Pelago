@@ -35,6 +35,15 @@ describe('Model sync warning and scoped retry', () => {
     })
   })
 
+  it('puts more rooms than the screen shows into one notice that names them all', () => {
+    const targets = ['A', 'B', 'C', 'D'].map((room) => ({ room, retryId: createNonSecureContextUuid() }))
+    showModelSyncWarning(bot, { ...warning, homeFailed: false, groupFailures: 4, targets })
+    expect(mocks.toast.warning).toHaveBeenCalledOnce()
+    const options = mocks.toast.warning.mock.calls[0]![1]
+    expect(options.description).toContain('A, B, C, D')
+    expect(options.id).toEqual(warning.retryId)
+  })
+
   it('survives preload parsing, reports partial application and sends only the host-issued retry ID', async () => {
     const notice = readBotChangeScopeWithItems({
       kinds: ['bot'], botIds: [bot.id], modelSyncWarning: warning

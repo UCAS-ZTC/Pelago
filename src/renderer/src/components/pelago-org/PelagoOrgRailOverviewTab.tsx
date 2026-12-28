@@ -87,7 +87,7 @@ export function PelagoOrgRailOverviewTab({
               <History className="size-3.5" />
             </span>
             <span className="truncate">
-              {t('ztc.org.strip.auditSummary', 'Approvals & Audit Rollback')}
+              {t('ztc.org.strip.auditSummary', 'Approvals and changes')}
             </span>
           </span>
           <ChevronRight
@@ -97,7 +97,7 @@ export function PelagoOrgRailOverviewTab({
         </span>
         <span className="flex items-center justify-between gap-2 text-2xs text-muted-foreground tabular-nums">
           <span className="truncate">
-            {t('ztc.org.dock.pendingSubtitle', '{{pending}} pending · {{logs}} audit logs', {
+            {t('ztc.org.dock.pendingSubtitle', '{{pending}} to approve · {{logs}} changes', {
               pending: pendingProposalCount,
               logs: recentAuditCount
             })}
@@ -122,7 +122,7 @@ export function PelagoOrgRailOverviewTab({
               <ListChecks className="size-3.5" />
             </span>
             <span className="truncate">
-              {t('ztc.org.strip.delegationsSummary', 'Active & Recent Delegations')}
+              {t('ztc.org.strip.delegationsSummary', 'Current and recent delegated tasks')}
             </span>
           </span>
           <ChevronRight
@@ -248,7 +248,7 @@ export function PelagoOrgRailOverviewTab({
           </>
         ) : (
           <span className="flex items-center justify-between gap-2 text-2xs text-muted-foreground">
-            <span>{t('ztc.finops.stripHint', 'Tier mix · savings · budgets')}</span>
+            <span>{t('ztc.finops.stripHint', 'Use · savings · budget')}</span>
             <Badge variant="secondary">{t('ztc.home.bento.window7d', '7d')}</Badge>
           </span>
         )}

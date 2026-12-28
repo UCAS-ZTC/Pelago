@@ -1,17 +1,40 @@
-import { describe, expect, it, vi } from 'vitest'
+// @vitest-environment happy-dom
+import { act, renderHook } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { reveal } = vi.hoisted(() => ({ reveal: vi.fn() }))
+const { reveal, syncChatWait, botStore } = vi.hoisted(() => ({
+  reveal: vi.fn(),
+  syncChatWait: vi.fn(),
+  botStore: {
+    bots: [] as { hostId: 'local'; folderWorkspaceId: string; name: string; paused: boolean }[],
+    listeners: new Set<() => void>()
+  }
+}))
 vi.mock('@/components/dashboard/navigation/reveal-dashboard-agent', () => ({
   revealDashboardAgent: reveal
 }))
 vi.mock('@/components/pelago-org/pelago-approval-alert', () => ({
-  syncPelagoChatWaitAlert: vi.fn()
+  syncPelagoChatWaitAlert: syncChatWait
 }))
-vi.mock('@/lib/bot-catalog-snapshot', () => ({ readBots: () => [] }))
+vi.mock('@/lib/bot-catalog-snapshot', () => ({
+  readBots: () => botStore.bots,
+  subscribeToBotChanges: (listener: () => void) => {
+    botStore.listeners.add(listener)
+    return () => {
+      botStore.listeners.delete(listener)
+    }
+  }
+}))
 
 import type { DashboardCard } from '../../../../shared/agent-status/presentation/dashboard-snapshot'
 import { LOCAL_EXECUTION_HOST_ID as HOST } from '../../../../shared/execution-host/execution-host'
-import { pelagoChatWaits } from './use-pelago-chat-wait-alert'
+import { pelagoChatWaits, usePelagoChatWaitAlert } from './use-pelago-chat-wait-alert'
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  botStore.bots = []
+  botStore.listeners.clear()
+})
 
 const writer = { hostId: 'local' as const, folderWorkspaceId: 'fw-1', name: 'Writer', paused: false }
 
@@ -54,5 +77,24 @@ describe('pelagoChatWaits', () => {
     ['a paused employee', card(), { ...writer, paused: true }]
   ])('leaves out %s', (_label, item, bot) => {
     expect(pelagoChatWaits([item], [bot], HOST)).toEqual([])
+  })
+})
+
+describe('usePelagoChatWaitAlert', () => {
+  it('alerts as soon as the employee list loads after the waiting card is already mounted', () => {
+    const cards = [card()]
+    renderHook(() => usePelagoChatWaitAlert(HOST, cards))
+    expect(syncChatWait).toHaveBeenLastCalledWith(HOST, [])
+
+    act(() => {
+      botStore.bots = [writer]
+      for (const listener of botStore.listeners) {
+        listener()
+      }
+    })
+
+    expect(syncChatWait).toHaveBeenLastCalledWith(HOST, [
+      expect.objectContaining({ id: 'pane-1:10', botName: 'Writer' })
+    ])
   })
 })

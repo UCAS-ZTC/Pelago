@@ -9,6 +9,12 @@ afterEach(() => {
   delete (window as { api?: unknown }).api
 })
 
+function clickBeside(): void {
+  fireEvent.pointerDown(document.body, { button: 0, pointerType: 'mouse' })
+  fireEvent.pointerUp(document.body, { button: 0, pointerType: 'mouse' })
+  fireEvent.click(document.body)
+}
+
 function makePipeline(): PelagoPipelineDefinition {
   return {
     pipelineId: 'pipe_pdf_audit',
@@ -46,6 +52,29 @@ function makePipeline(): PelagoPipelineDefinition {
 }
 
 describe('PelagoPipelineRunInputDialog', () => {
+  it('keeps typed text when the reader clicks beside the dialog', async () => {
+    const onClose = vi.fn()
+    render(
+      <PelagoPipelineRunInputDialog
+        pipeline={makePipeline()}
+        hostId="local"
+        offline={false}
+        busy={false}
+        onRun={vi.fn()}
+        onClose={onClose}
+      />
+    )
+    // Radix starts listening for outside clicks one tick after opening.
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    fireEvent.change(screen.getByDisplayValue('Q4 Report'), { target: { value: 'My topic' } })
+    clickBeside()
+    expect(onClose).not.toHaveBeenCalled()
+
+    fireEvent.change(screen.getByDisplayValue('My topic'), { target: { value: 'Q4 Report' } })
+    clickBeside()
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
   it('prefills defaultState, shows local Browse button when desktop bridge is present, and submits entered inputs', async () => {
     ;(window as { api?: unknown }).api = {
       fs: { getPathForFile: (file: File) => `C:\\picked\\${file.name}` }
@@ -67,7 +96,7 @@ describe('PelagoPipelineRunInputDialog', () => {
     expect(topicInput).toBeTruthy()
     expect(screen.getByRole('button', { name: /browse/i })).toBeTruthy()
 
-    const fileInput = screen.getByPlaceholderText(/document file path/i)
+    const fileInput = screen.getByPlaceholderText(/choose a file/i)
     fireEvent.change(fileInput, { target: { value: 'C:\\reports\\q4.pdf' } })
     fireEvent.click(screen.getByRole('button', { name: /^run$/i }))
 
@@ -152,13 +181,13 @@ describe('PelagoPipelineRunInputDialog', () => {
       />
     )
 
-    expect(screen.getByRole('radiogroup', { name: /source input mode/i })).toBeTruthy()
-    const fileInput = screen.getByPlaceholderText(/document file path/i)
+    expect(screen.getByRole('radiogroup', { name: /where the material comes from/i })).toBeTruthy()
+    const fileInput = screen.getByPlaceholderText(/choose a file/i)
     fireEvent.change(fileInput, { target: { value: 'C:\\docs\\ignored.pdf' } })
 
     // Switch to Paste Text mode and fill sourceText — filePath must NOT leak into submitted payload!
     fireEvent.click(screen.getByRole('radio', { name: /paste text/i }))
-    const textInput = screen.getByPlaceholderText(/enter value for sourcetext/i)
+    const textInput = screen.getByPlaceholderText(/enter source text/i)
     fireEvent.change(textInput, { target: { value: 'Revenue grew 18.5%' } })
     fireEvent.click(screen.getByRole('button', { name: /^run$/i }))
 
@@ -212,7 +241,7 @@ describe('PelagoPipelineRunInputDialog', () => {
 
     // Switch to Paste Text mode -> must emit filePath: '' so backend defaultState.filePath is NOT resurrected!
     fireEvent.click(screen.getByRole('radio', { name: /paste text/i }))
-    fireEvent.change(screen.getByPlaceholderText(/enter value for sourcetext/i), {
+    fireEvent.change(screen.getByPlaceholderText(/enter source text/i), {
       target: { value: 'Fresh pasted excerpt' }
     })
     fireEvent.click(screen.getByRole('button', { name: /^run$/i }))

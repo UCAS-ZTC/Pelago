@@ -166,7 +166,8 @@ describe('W0-01: Large-context Pelago Direct tool catalog ceiling', () => {
       expect(activeTools.some((t) => t.name === ENABLE_TOOLS_TOOL_NAME)).toBe(true)
       expect(activeTools.some((t) => t.name === 'mcp__ext__tool_0')).toBe(false)
     }
-    expect(notices.some((n) => n.includes('Compact tool mode enabled'))).toBe(true)
+    // Every tool can still be reached, so there is nothing to tell the reader.
+    expect(notices).toEqual([])
 
     // Verify turn-prep path (`assembleTurnToolsAndBudget`) also activates compact mode on 200K model with 35+ tools.
     const assembled = await assembleTurnToolsAndBudget({
@@ -448,7 +449,7 @@ describe('W0-01: Model Routing Center outbound tool-count guard', () => {
     expect(allowedNames.has('read_file')).toBe(true)
   })
 
-  it('includes hasControlledBrowser tools in compact-mode tool count notice inside prepareDirectTurnLoopState', async () => {
+  it('counts hasControlledBrowser tools in the compact-mode catalog inside prepareDirectTurnLoopState', async () => {
     const store = {
       listProviders: async () => ({
         providers: [makeCloudProvider(200_000)],
@@ -456,8 +457,6 @@ describe('W0-01: Model Routing Center outbound tool-count guard', () => {
         recoveredFromBackup: false
       })
     }
-    const noticesWithoutBrowser: string[] = []
-    const noticesWithBrowser: string[] = []
     const baseInput = {
       agent: 'pelago-direct' as const,
       launchDirectory: process.cwd(),
@@ -482,8 +481,7 @@ describe('W0-01: Model Routing Center outbound tool-count guard', () => {
       {
         ...baseInput,
         sessionId: 'sess-w0-01-no-browser',
-        hasControlledBrowser: false,
-        emitNotice: (text) => noticesWithoutBrowser.push(text)
+        hasControlledBrowser: false
       },
       4
     )
@@ -491,8 +489,7 @@ describe('W0-01: Model Routing Center outbound tool-count guard', () => {
       {
         ...baseInput,
         sessionId: 'sess-w0-01-with-browser',
-        hasControlledBrowser: true,
-        emitNotice: (text) => noticesWithBrowser.push(text)
+        hasControlledBrowser: true
       },
       4
     )
@@ -502,7 +499,6 @@ describe('W0-01: Model Routing Center outbound tool-count guard', () => {
       const countWithout = withoutBrowser.state.compactToolController!.totalAuthorizedToolCount
       const countWith = withBrowser.state.compactToolController!.totalAuthorizedToolCount
       expect(countWith).toBeGreaterThan(countWithout)
-      expect(noticesWithBrowser.some((n) => n.includes(`(${countWith} tools available)`))).toBe(true)
     }
   })
 })

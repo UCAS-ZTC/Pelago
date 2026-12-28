@@ -6,7 +6,7 @@ import {
   usePelagoWorkspaceTier
 } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { useLiveDashboardSnapshot } from '@/components/dashboard/snapshot/useLiveDashboardSnapshot'
-import { openBotHomeTab, useBots } from '@/lib/bot-catalog'
+import { useBots } from '@/lib/bot-catalog'
 import { deliverPromptToActiveWorktreeAgent } from '@/pelago-shell/pelago-ide-direct-prompt-delivery'
 import {
   usePelagoIdeDedicatedEditorActive,
@@ -16,6 +16,7 @@ import { useActiveWorktreeHasVisibleBrowserPane } from '@/pelago-shell/pelago-st
 import { useAppStore } from '@/store/index'
 import { normalizeBotOrg } from '../../../../shared/ztc-bots/pelago-org-tree'
 import { FocusChatCapsule } from './FocusChatCapsule'
+import { sendCapsulePromptToChief } from './focus-capsule-chief-send'
 
 export function FocusChatCapsuleHost(): React.JSX.Element {
   const mode = usePelagoExperienceMode()
@@ -45,25 +46,33 @@ export function FocusChatCapsuleHost(): React.JSX.Element {
     : null
 
   const handleSubmitPrompt = useCallback(
-    (prompt: string) => {
+    async (prompt: string): Promise<boolean> => {
       const trimmed = prompt.trim()
       if (!trimmed) {
-        return
-      }
-      if (mode === 'zen') {
-        exitPelagoZenMode()
+        return true
       }
       if (activeWorktreeId) {
+        if (mode === 'zen') {
+          exitPelagoZenMode()
+        }
+        // This path keeps text it cannot send in the AI pane's own input box.
         void deliverPromptToActiveWorktreeAgent(trimmed, {
           worktreeId: activeWorktreeId,
           mode: 'send'
         })
-        return
+        return true
       }
       const chief = bots.find((bot) => normalizeBotOrg(bot).role === 'chief')
       if (chief) {
-        void openBotHomeTab(chief, { send: trimmed })
-        return
+        // Zen mode ends only after the message is taken, so a refused one stays in the capsule.
+        const sent = await sendCapsulePromptToChief(chief, trimmed)
+        if (sent && mode === 'zen') {
+          exitPelagoZenMode()
+        }
+        return sent
+      }
+      if (mode === 'zen') {
+        exitPelagoZenMode()
       }
       void deliverPromptToActiveWorktreeAgent(trimmed, {
         mode: 'send',
@@ -73,6 +82,7 @@ export function FocusChatCapsuleHost(): React.JSX.Element {
           void window.api.quickChat?.open()
         }
       })
+      return true
     },
     [activeWorktreeId, bots, mode]
   )

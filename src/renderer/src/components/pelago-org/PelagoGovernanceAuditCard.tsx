@@ -63,12 +63,12 @@ export function PelagoGovernanceAuditCard({
             <History className="size-4 shrink-0 text-primary" aria-hidden />
             <div className="min-w-0">
               <CardTitle>
-                {t('ztc.org.audit.title', 'Governance & Execution Audit (Real Rollback)')}
+                {t('ztc.org.audit.title', 'What employees changed (you can undo it)')}
               </CardTitle>
               <CardDescription>
                 {t(
                   'ztc.org.audit.desc',
-                  'Tracks employee configuration edits, project/shared file writes, isolated branch commits, and external commands — with 1-click real rollback for files and branches.'
+                  'Lists changed settings, files and code, and the commands that were run. File and code changes can be undone with one click.'
                 )}
               </CardDescription>
             </div>
@@ -80,7 +80,7 @@ export function PelagoGovernanceAuditCard({
         <div className="scrollbar-sleek flex min-w-0 max-h-[30rem] flex-col gap-2 overflow-x-hidden overflow-y-auto">
           {audits.length === 0 ? (
             <p className="py-3 text-center text-xs text-muted-foreground">
-              {t('ztc.org.audit.empty', 'No governance or execution audit records yet.')}
+              {t('ztc.org.audit.empty', 'Employees have not changed anything yet.')}
             </p>
           ) : (
             audits.map((entry) => {
@@ -170,7 +170,7 @@ export function PelagoGovernanceAuditCard({
                               ) : (
                                 <RotateCcw className="size-3" aria-hidden />
                               )}
-                              <span>{t('ztc.org.audit.confirmRollback', 'Confirm Rollback')}</span>
+                              <span>{t('ztc.org.audit.confirmRollback', 'Undo this change')}</span>
                             </Button>
                             <Button
                               type="button"
@@ -207,10 +207,10 @@ export function PelagoGovernanceAuditCard({
                           data-pelago-audit-irreversible=""
                           title={t(
                             'ztc.org.audit.irreversibleHint',
-                            'External or terminal action cannot be automatically rolled back.'
+                            'What a command or external tool changed cannot be undone automatically.'
                           )}
                         >
-                          {t('ztc.org.audit.irreversibleBadge', 'Irreversible')}
+                          {t('ztc.org.audit.irreversibleBadge', 'Cannot be undone automatically')}
                         </Badge>
                       ) : null}
                     </div>

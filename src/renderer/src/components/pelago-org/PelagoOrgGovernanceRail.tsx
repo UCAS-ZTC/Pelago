@@ -135,7 +135,7 @@ export function PelagoOrgGovernanceRail({
     { id: 'overview', label: t('pelago.org.rail.overview', 'Overview') },
     {
       id: 'approvals',
-      label: t('pelago.org.rail.approvals', 'Approvals'),
+      label: t('pelago.org.rail.approvals', 'Needs you'),
       count: approvalsBadgeCount > 0 ? approvalsBadgeCount : undefined
     },
     { id: 'finops', label: t('pelago.org.rail.finops', 'FinOps') }
@@ -162,7 +162,7 @@ export function PelagoOrgGovernanceRail({
   return (
     <aside
       data-pelago-org-governance-rail=""
-      aria-label={t('pelago.org.rail.aria', 'Organization governance and FinOps panel')}
+      aria-label={t('pelago.org.rail.aria', 'Organization settings and cost panel')}
       className={cn(
         'flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-muted/20 shadow-xs',
         fillHeight

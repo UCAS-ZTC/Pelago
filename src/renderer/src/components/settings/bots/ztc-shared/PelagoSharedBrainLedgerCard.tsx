@@ -65,8 +65,8 @@ export function PelagoSharedBrainLedgerCard({
           )}
           <span className="truncate">
             {hasTiers
-              ? t('pelago.shared.rail.tiersTitle', 'Model Routing Tiers')
-              : t('pelago.shared.rail.ledgerTitle', '7-day Routing Ledger')}
+              ? t('pelago.shared.rail.tiersTitle', 'Models by level')
+              : t('pelago.shared.rail.ledgerTitle', 'Cost in the last 7 days')}
           </span>
         </h2>
         <Badge variant="secondary">{t('ztc.home.bento.window7d', '7d')}</Badge>
@@ -104,7 +104,7 @@ export function PelagoSharedBrainLedgerCard({
             <span className="flex min-w-0 items-center gap-1">
               <Coins className="size-3 shrink-0 text-ztc-chart-3" aria-hidden />
               <span className="truncate">
-                {t('pelago.shared.rail.ledgerTitle', '7-day Routing Ledger')}
+                {t('pelago.shared.rail.ledgerTitle', 'Cost in the last 7 days')}
               </span>
             </span>
             {savingsLabel ? (
@@ -209,13 +209,13 @@ export function PelagoSharedBrainLedgerCard({
           </div>
         ) : (
           <p className="text-2xs leading-relaxed text-muted-foreground">
-            {t('pelago.shared.rail.ledgerEmpty', 'No routed calls recorded in the last 7 days.')}
+            {t('pelago.shared.rail.ledgerEmpty', 'No model use in the last 7 days.')}
           </p>
         )}
       </div>
 
       <Button type="button" size="xs" variant="outline" className="w-full" onClick={onOpenModels}>
-        <span>{t('pelago.shared.rail.manageRoutingBtn', 'Manage routing')}</span>
+        <span>{t('pelago.shared.rail.manageRoutingBtn', 'Assign models')}</span>
         <ArrowRight className="size-3" aria-hidden />
       </Button>
     </section>

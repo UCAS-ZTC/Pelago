@@ -1,11 +1,21 @@
 // One approval for a whole matter: the real execution gate, bridge and decision path over an in-memory company.
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PelagoGovernanceProposalRecord } from '../../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoGovernancePolicy } from '../../../shared/ztc-bots/pelago-org-schema'
 import { createPelagoDirectExecutionGovernanceBridge } from '../../pelago-direct/pelago-direct-exec-governance'
+import { computeHashlineHash } from '../../pelago-direct/pelago-direct-hashline'
 import { dispatchDirectToolCall } from '../../pelago-direct/pelago-direct-tool-dispatch'
 import { evaluateExecutionGovernanceGate } from '../../pelago-direct/pelago-direct-tool-exec-gate'
 import { clearExecutionApprovalWaitersForTests } from './pelago-exec-approval-registry'
@@ -18,7 +28,12 @@ import {
 } from './pelago-matter-approval-grants'
 import { decideAndApplyPelagoProposal } from './pelago-proposal-decision'
 
-type Delegation = { delegationId: string; parentDelegationId: string | null; status: string }
+type Delegation = {
+  delegationId: string
+  parentDelegationId: string | null
+  status: string
+  title: string
+}
 
 let root = ''
 let home = ''
@@ -28,6 +43,7 @@ let proposals: PelagoGovernanceProposalRecord[] = []
 let audits: Record<string, unknown>[] = []
 let delegations: Record<string, Delegation> = {}
 let sessionTask: Record<string, string> = {}
+let beforeCreate: (() => void) | null = null
 
 const pending = () => proposals.filter((p) => p.status === 'pending')
 const settle = (id: string, status: 'approved' | 'rejected' | 'pending', note: string | null) => {
@@ -52,6 +68,7 @@ const runtime = {
       delegations[sessionTask[sessionId] ?? ''] ?? null,
     store: () => ({ getDelegation: async (id: string) => delegations[id] ?? null }),
     createProposal: async (input: Record<string, unknown>) => {
+      beforeCreate?.()
       const row = { ...input, status: 'pending', decisionNote: null, decidedAt: null, createdAt: 1 }
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: input carries the remaining record fields.
       proposals.push(row as never)
@@ -114,10 +131,26 @@ beforeEach(() => {
   proposals = []
   audits = []
   delegations = {
-    'D-root': { delegationId: 'D-root', parentDelegationId: null, status: 'in_progress' },
-    'D-child': { delegationId: 'D-child', parentDelegationId: 'D-root', status: 'in_progress' },
-    'D-other': { delegationId: 'D-other', parentDelegationId: null, status: 'in_progress' }
+    'D-root': {
+      delegationId: 'D-root',
+      parentDelegationId: null,
+      status: 'in_progress',
+      title: 'Publish the site'
+    },
+    'D-child': {
+      delegationId: 'D-child',
+      parentDelegationId: 'D-root',
+      status: 'in_progress',
+      title: 'Write the page'
+    },
+    'D-other': {
+      delegationId: 'D-other',
+      parentDelegationId: null,
+      status: 'in_progress',
+      title: 'Other'
+    }
   }
+  beforeCreate = null
   sessionTask = { lead: 'D-root', writer: 'D-child', other: 'D-other' }
 })
 
@@ -166,6 +199,44 @@ describe('approving a whole matter', () => {
       decision: 'rejected'
     })
     await expect(risky.gate).resolves.toMatchObject({ kind: 'deny' })
+  })
+
+  it('answers a request that was still being written when the owner approved the matter', async () => {
+    beforeCreate = () =>
+      recordMatterGrant({ matterKey: 'task:D-root', scopeKey: 'work', governancePolicy: 'balanced' }, 'P-1')
+    await expect(run('writer', 'npm test').gate).resolves.toMatchObject({ kind: 'approved' })
+    expect(proposals.map((p) => [p.status, p.decisionNote])).toEqual([['approved', 'Covered by P-1']])
+  })
+
+  it('names the larger task an approval covers', async () => {
+    void run('writer', 'npm test').gate
+    void run('lead', 'npm test', 'lead').gate
+    await nextPending(2)
+    const titles = Object.fromEntries(
+      pending().map((p) => [p.actorBotId, JSON.parse(p.payloadJson).matterTaskTitle])
+    )
+    expect(titles).toEqual({ writer: 'Publish the site', lead: undefined })
+  })
+
+  it('stores a long command whole, and lets no other request pass with it', async () => {
+    const command = `node build.mjs ${'--page intro '.repeat(300)}--last`
+    void run('writer', command).gate
+    const payload = JSON.parse((await nextPending()).payloadJson)
+    expect(payload.command).toBe(command)
+    expect(payload.matterScope).toBeUndefined()
+  })
+
+  it.each([
+    ['cat ../lead/notes.md', undefined],
+    ['type ENV~1', undefined],
+    ['npm test', '.orca']
+  ])('asks for %s in folder %s although the matter is approved', async (command, cwd) => {
+    recordMatterGrant({ matterKey: 'task:D-root', scopeKey: 'work', governancePolicy: 'balanced' }, 'P-1')
+    mkdirSync(join(home, '.orca'), { recursive: true })
+    const args = { command, ...(cwd ? { cwd } : {}) }
+    const call = { callId: 'c', name: 'run_shell', argsJson: JSON.stringify(args) }
+    void evaluateExecutionGovernanceGate(call, args, contextFor('writer') as never, false)
+    expect(JSON.parse((await nextPending()).payloadJson).matterScope).toBeUndefined()
   })
 
   it('refuses a folder outside the workspace before asking the owner', async () => {
@@ -264,6 +335,52 @@ describe('deleting files', () => {
     const asked = await nextPending()
     expect(JSON.parse(asked.payloadJson).matterScope).toBeUndefined()
     expect(existsSync(join(home, name))).toBe(true)
+  })
+
+  it('refuses to change .env by its short name', async ({ skip }) => {
+    writeFileSync(join(home, '.env'), 'A=1')
+    if (process.platform !== 'win32') {
+      symlinkSync(join(home, '.env'), join(home, 'ENV~1'))
+    }
+    // Windows can be set up without short names.
+    skip(!existsSync(join(home, 'ENV~1')))
+    const write = { path: 'ENV~1', content: 'A=2' }
+    await expect(
+      dispatchDirectToolCall(
+        { callId: 'c', name: 'write_file', argsJson: JSON.stringify(write) },
+        contextFor('writer') as never
+      )
+    ).resolves.toSatisfy((outcome) => JSON.stringify(outcome).includes('Use the full name'))
+    await expect(remove('ENV~1')).resolves.toSatisfy((outcome) =>
+      JSON.stringify(outcome).includes('Use the full name')
+    )
+    expect(proposals).toHaveLength(0)
+    expect(readFileSync(join(home, '.env'), 'utf8')).toBe('A=1')
+  })
+
+  it('does not show a protected file when an edit misses its place', async () => {
+    const lines = ['TOKEN=abc123', 'B=2', '']
+    writeFileSync(join(home, '.env'), lines.join('\n'))
+    const used = lines.map((line) => computeHashlineHash(line))
+    const stale = ['00', '01', '02', '03'].find((hash) => !used.includes(hash))
+    const edits = [{ op: 'replace', anchor: `1#${stale}`, content: 'TOKEN=' }]
+    const outcome = await dispatchDirectToolCall(
+      { callId: 'c', name: 'edit_file', argsJson: JSON.stringify({ path: '.env', hashline_edits: edits }) },
+      contextFor('writer') as never
+    )
+    expect(JSON.stringify(outcome)).toContain('Its lines are not shown')
+    expect(JSON.stringify(outcome)).not.toContain('abc123')
+  })
+
+  it('treats a home behind a link like any other', async () => {
+    const real = home
+    mkdirSync(join(root, 'user'))
+    symlinkSync(join(root, '.orca'), join(root, 'user', '.orca'), 'junction')
+    home = join(root, 'user', '.orca', 'bots', 'writer')
+    writeFileSync(join(real, 'plan.txt'), 'plan')
+    await expect(remove('plan.txt')).resolves.toMatchObject({ kind: 'result' })
+    expect(proposals).toHaveLength(0)
+    expect(existsSync(join(real, 'plan.txt'))).toBe(false)
   })
 
   it('still asks when the file is too large to save, and in strict mode', async () => {

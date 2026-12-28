@@ -114,7 +114,7 @@ export function buildPelagoWorkspaceSearchEntries(t: Translate = translate): Set
       title: t('pelago.settings.search.pipelinesTitle', 'SOP Pipelines'),
       description: t(
         'pelago.settings.search.pipelinesDesc',
-        'Automate multi-step AI workflows with grounding gates, sandboxes, and eval replays.'
+        'Have several employees do a job in fixed steps, with checks and a redo when a check fails.'
       ),
       keywords: ['sop', 'pipeline', 'pipelines', 'workflow', '产线', '流水线', '自动化']
     }

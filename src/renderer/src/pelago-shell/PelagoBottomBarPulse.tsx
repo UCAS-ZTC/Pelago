@@ -1,16 +1,16 @@
 // Live Company Pulse inline status group shared by PelagoQuotaDock and PelagoCompactStatusBar (100% in-memory signals, zero extra polling).
-import React, { useSyncExternalStore } from 'react'
-import { Activity, Bell, CheckCircle2, FolderGit2, Laptop, Network } from 'lucide-react'
+import React from 'react'
+import { Activity, Bell, CheckCircle2, FolderGit2, KeyRound, Laptop, Network } from 'lucide-react'
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
 import { openCodeWorkspaceFromRail } from '@/components/app-rail/pelago-code-workspace-switch'
 import { usePelagoPublishedAttention } from '@/components/app-rail/use-pelago-rail-attention'
-import { useSelectedPelagoHostId } from '@/components/ztc-dashboard/use-pelago-host-selection'
+import { openModelRoutingCenter } from '@/components/settings/navigation/open-model-routing-center'
 import { useTranslate } from '@/i18n/use-translate'
-import { readBotHostState, readBots, subscribeToBotChanges } from '@/lib/bot-catalog-snapshot'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
 import { isRepoHidden } from '../../../shared/project/catalog/hidden-projects'
 import { openQuotaSettingsPane } from './PelagoQuotaDockPills'
+import { useActiveEmployees } from './use-active-employees'
 
 function navigateDashboard(section: 'cards' | 'org' | 'shared'): void {
   navigateFromRail(() => {
@@ -28,22 +28,6 @@ function navigateWorkspaces(): void {
   })
 }
 
-export function useActiveBotCount(): number {
-  const selectedHostId = useSelectedPelagoHostId()
-  const bots = useSyncExternalStore(subscribeToBotChanges, readBots, () => [])
-  let active = 0
-  for (const bot of bots) {
-    if (
-      !bot.paused &&
-      bot.hostId === selectedHostId &&
-      readBotHostState(bot.hostId) === 'live'
-    ) {
-      active += 1
-    }
-  }
-  return active
-}
-
 export function PelagoBottomBarPulse({
   variant = 'dock',
   quietMeta = false,
@@ -59,7 +43,7 @@ export function PelagoBottomBarPulse({
 }): React.JSX.Element {
   const t = useTranslate()
   const attention = usePelagoPublishedAttention()
-  const activeBotCount = useActiveBotCount()
+  const { count: activeBotCount, waitingForModel, readyLabel } = useActiveEmployees()
   const repoCount = useAppStore((s) =>
     Array.isArray(s.repos)
       ? s.repos.filter((repo) => !isRepoHidden(repo) && !repo.orcadRetained).length
@@ -69,9 +53,10 @@ export function PelagoBottomBarPulse({
   const workingAgents = attention.workingAgents ?? 0
   const activeDelegations = attention.activeDelegations ?? 0
   const needsYouCount = attention.homeNeedsYou ?? 0
+  const needsModel = workingAgents === 0 && waitingForModel > 0
 
   const showCollaborations = activeDelegations > 0 || !quietMeta
-  const showAttention = needsYouCount > 0 || !quietMeta
+  const showAttention = needsYouCount > 0 || (!quietMeta && waitingForModel === 0)
 
   const employeesLabel =
     workingAgents > 0
@@ -79,7 +64,7 @@ export function PelagoBottomBarPulse({
           working: workingAgents,
           total: Math.max(activeBotCount, workingAgents)
         })
-      : t('pelago.quotaBar.activeBots', '{{count}} ready', { count: activeBotCount })
+      : readyLabel
 
   const collaborationsLabel =
     activeDelegations > 0
@@ -120,8 +105,12 @@ export function PelagoBottomBarPulse({
     >
       <button
         type="button"
-        onClick={() => navigateDashboard('org')}
-        title={t('pelago.quotaBar.openOrgTip', 'Open Organization Chart')}
+        onClick={needsModel ? openModelRoutingCenter : () => navigateDashboard('org')}
+        title={
+          needsModel
+            ? t('pelago.connectModel.action', 'Connect a model')
+            : t('pelago.quotaBar.openOrgTip', 'Open Organization Chart')
+        }
         aria-label={employeesLabel}
         className={cn(
           pillClass,
@@ -135,6 +124,8 @@ export function PelagoBottomBarPulse({
             className="size-3 shrink-0 animate-pulse text-primary motion-reduce:animate-none"
             aria-hidden
           />
+        ) : needsModel ? (
+          <KeyRound className="size-3 shrink-0" aria-hidden />
         ) : (
           <span
             aria-hidden
@@ -143,7 +134,7 @@ export function PelagoBottomBarPulse({
           />
         )}
         <span aria-hidden className="tabular-nums sm:hidden">
-          {workingAgents > 0 ? workingAgents : activeBotCount}
+          {workingAgents > 0 ? workingAgents : activeBotCount - waitingForModel}
         </span>
         <span className="hidden tabular-nums sm:inline">{employeesLabel}</span>
       </button>

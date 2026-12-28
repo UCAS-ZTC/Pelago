@@ -104,7 +104,7 @@ export function PelagoTeamOpsQuickInitCard({
             toast.success(
               t(
                 'w35.quickInit.appliedToast',
-                'Team ops baseline initialized: starter guidelines saved and quiet Daily Briefing enabled.'
+                'Team rules are saved and the daily report is on.'
               )
             )
           }
@@ -112,7 +112,7 @@ export function PelagoTeamOpsQuickInitCard({
           toast.error(
             err instanceof Error
               ? err.message
-              : t('w35.quickInit.failedToast', 'Could not initialize team operations baseline.')
+              : t('w35.quickInit.failedToast', 'Could not set up the team rules.')
           )
         }
       },
@@ -123,19 +123,19 @@ export function PelagoTeamOpsQuickInitCard({
   return (
     <section
       data-pelago-team-ops-quick-init=""
-      aria-label={t('w35.quickInit.title', 'One-Click Team Ops Baseline')}
+      aria-label={t('w35.quickInit.title', 'Set up basic team rules in one click')}
       className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/[0.04] px-4 py-3 pelago-surface-card"
     >
       <div className="flex min-w-0 flex-1 items-start gap-2.5">
         <Sparkles className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
         <div className="min-w-0 space-y-0.5">
           <h3 className="text-xs font-semibold text-foreground">
-            {t('w35.quickInit.title', 'One-Click Team Ops Baseline')}
+            {t('w35.quickInit.title', 'Set up basic team rules in one click')}
           </h3>
           <p className="text-2xs leading-relaxed text-muted-foreground">
             {t(
               'w35.quickInit.desc',
-              'Optional setup: populate an editable starter guideline in Shared Instructions and enable a quiet Daily Executive Briefing (HEARTBEAT_OK suppressed when nothing needs attention).'
+              'Optional. Gives every employee a short set of work rules you can edit, and turns on a daily report. On days with nothing new, you get no report.'
             )}
           </p>
         </div>
@@ -153,7 +153,7 @@ export function PelagoTeamOpsQuickInitCard({
           ) : (
             <Sparkles className="size-3.5" aria-hidden />
           )}
-          <span>{t('w35.quickInit.action', 'Initialize Baseline')}</span>
+          <span>{t('w35.quickInit.action', 'Set up rules')}</span>
         </Button>
         <Button
           type="button"

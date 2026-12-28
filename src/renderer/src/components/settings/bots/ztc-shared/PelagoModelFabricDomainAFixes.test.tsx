@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
   agentStatuses: new Map<string, { state: string; turnEndedAt?: number | null }>()
 }))
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }))
 vi.mock('@/store/index', () => {
   const getState = () => ({
     settings: { pelagoDefaultModelFabric: null, pelagoEnabledExternalAgents: [] },
@@ -54,6 +54,8 @@ vi.mock('./pelago-model-registry-client', () => ({
 vi.mock('./pelago-model-fabric-client', () => ({
   addModelFabricKey: vi.fn(),
   detectLocalMagpieProvider: vi.fn(),
+  probeModelFabricEndpoint: vi.fn(async () => ({ ok: true })),
+  removeModelFabricKey: vi.fn(),
   replaceModelFabricModels: (...args: unknown[]) => mocks.replaceModelFabricModels(...args),
   syncModelFabricModels: vi.fn(),
   upsertModelFabricProvider: (...args: unknown[]) => mocks.upsertModelFabricProvider(...args)
@@ -250,12 +252,12 @@ describe('Domain A renderer fixes (A-04..A-12)', () => {
       />
     )
 
-    fireEvent.change(screen.getByLabelText('Base URL'), {
+    fireEvent.change(screen.getByLabelText('Address (Base URL)'), {
       target: { value: 'http://192.168.1.50:8080/v1' }
     })
-    const toggle = screen.getByRole('switch', { name: /Allow private LAN addresses/i })
+    const toggle = screen.getByRole('switch', { name: /Allow addresses on the local network/i })
     fireEvent.click(toggle)
-    fireEvent.click(screen.getByRole('button', { name: /Add provider/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
 
     await waitFor(() =>
       expect(mocks.upsertModelFabricProvider).toHaveBeenCalledWith(
@@ -341,7 +343,7 @@ describe('Domain A renderer fixes (A-04..A-12)', () => {
     const directCopy = resolveModelFabricDefaultCopy('pelago-direct', identityT)
     expect(directCopy.badge).toBe('Pelago Direct')
     expect(directCopy.option).not.toMatch(/native CLI/i)
-    expect(directCopy.option).toMatch(/Pelago Direct/i)
+    expect(directCopy.option).toMatch(/default model/i)
 
     const cliCopy = resolveModelFabricDefaultCopy('codex', identityT)
     expect(cliCopy.badge).toBe('Native CLI')

@@ -56,6 +56,16 @@ export function formatAutomationRelativeTime(
   return formatUiNarrowRelativeTime(sign * Math.round(absMs / dayMs), 'day', intlLocale)
 }
 
+/** For something that already happened: a page clock that ticks only now and then must not put it in the future. */
+export function formatAutomationPastTime(
+  value: number | null | undefined,
+  now = Date.now(),
+  t?: Translate,
+  intlLocale?: string
+): string | null {
+  return formatAutomationRelativeTime(value, Math.max(now, value ?? now), t, intlLocale)
+}
+
 /** Compact list form: relative when known, else the date; the full date belongs in a tooltip. */
 export function formatAutomationNextRun(
   value: number | null | undefined,
@@ -69,6 +79,7 @@ export function formatAutomationNextRun(
   )
 }
 
+/** The time of a run, which is never in the future. */
 export function formatAutomationDateTimeWithRelative(
   value: number | null | undefined,
   now = Date.now(),
@@ -76,7 +87,7 @@ export function formatAutomationDateTimeWithRelative(
   intlLocale?: string
 ): string {
   const absolute = formatAutomationDateTime(value, t, intlLocale)
-  const relative = formatAutomationRelativeTime(value, now, t, intlLocale)
+  const relative = formatAutomationPastTime(value, now, t, intlLocale)
   return relative ? `${absolute} (${relative})` : absolute
 }
 

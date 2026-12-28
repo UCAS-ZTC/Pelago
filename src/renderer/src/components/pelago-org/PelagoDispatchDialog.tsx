@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
+import { preventOutsideDismissWhenDirty } from '@/lib/overlay-interaction/outside-dismiss-guard'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { PelagoDelegationNotifyPolicy } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import { dispatchPelagoDelegation, type PelagoOrgRpcTarget } from './pelago-org-client'
@@ -70,7 +71,10 @@ export function PelagoDispatchDialog({
       (!Number.isFinite(parsedTimeout) || parsedTimeout < 1 || parsedTimeout > 1440)
     ) {
       toast.error(
-        t('ztc.org.supervision.timeoutInvalid', 'Timeout must be between 1 and 1440 minutes.')
+        t(
+          'ztc.org.supervision.timeoutInvalid',
+          'The time must be a whole number from 1 to 1440 (minutes).'
+        )
       )
       return
     }
@@ -79,7 +83,7 @@ export function PelagoDispatchDialog({
       toast.error(
         t(
           'ztc.org.dispatchDialog.batchIdRequired',
-          'Enter a Batch ID when using Batch Barrier or Fail-Fast Cancel.'
+          'Enter a batch ID when you choose “Report when all are done” or “Cancel all if one fails”.'
         )
       )
       return
@@ -101,7 +105,10 @@ export function PelagoDispatchDialog({
             target
           )
           toast.success(
-            t('ztc.org.dispatchSent', 'Directive dispatched with event-driven supervision.')
+            t(
+              'ztc.org.dispatchSent',
+              'Task sent. Pelago tells you when the employee finishes, stops or fails.'
+            )
           )
           setTitle('')
           setBody('')
@@ -113,7 +120,7 @@ export function PelagoDispatchDialog({
           await onDispatched()
         } catch (err) {
           toast.error(
-            err instanceof Error ? err.message : t('ztc.org.dispatchFailed', 'Dispatch failed.')
+            err instanceof Error ? err.message : t('ztc.org.dispatchFailed', 'The task was not handed over.')
           )
         }
       },
@@ -123,7 +130,14 @@ export function PelagoDispatchDialog({
 
   return (
     <Dialog open={bot !== null} onOpenChange={(open) => !open && resetAndClose()}>
-      <DialogContent size="form" busy={sending} className="@container">
+      <DialogContent
+        size="form"
+        busy={sending}
+        onInteractOutside={preventOutsideDismissWhenDirty(() =>
+          Boolean(title.trim() || body.trim() || criteria.trim())
+        )}
+        className="@container"
+      >
         <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-3">
           <DialogHeader>
             <DialogTitle>
@@ -134,7 +148,7 @@ export function PelagoDispatchDialog({
             <DialogDescription>
               {t(
                 'ztc.org.dispatchDialog.desc',
-                'Pelago monitors the execution session with zero polling tokens and notifies you or the superior upon completion, silent stop, crash, or timeout.'
+                'Pelago keeps track of the task. The manager is told when the employee finishes, fails, stops or makes no progress for too long.'
               )}
             </DialogDescription>
           </DialogHeader>
@@ -234,13 +248,16 @@ export function PelagoDispatchDialog({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="each">
-                      {t('ztc.org.delegation.notifyPolicies.each', 'Immediate')}
+                      {t('ztc.org.delegation.notifyPolicies.each', 'Report each one')}
                     </SelectItem>
                     <SelectItem value="batch_all">
-                      {t('ztc.org.delegation.notifyPolicies.batch_all', 'Batch Barrier')}
+                      {t('ztc.org.delegation.notifyPolicies.batch_all', 'Report when all are done')}
                     </SelectItem>
                     <SelectItem value="fail_fast_cancel">
-                      {t('ztc.org.delegation.notifyPolicies.fail_fast_cancel', 'Fail-Fast Cancel')}
+                      {t(
+                        'ztc.org.delegation.notifyPolicies.fail_fast_cancel',
+                        'Cancel all if one fails'
+                      )}
                     </SelectItem>
                   </SelectContent>
                 </Select>

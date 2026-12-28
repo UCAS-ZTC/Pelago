@@ -3,7 +3,9 @@
 import { needsSingleApproval } from './pelago-direct-matter-scope'
 import { type DirectReadScope, isPlainEmployeeFile } from './pelago-direct-plain-read'
 
-const DELETE_WORD_RE = /(^|[\s;&|("'\x60])(?:rm|del|erase|unlink|remove-item)(?=\s)/gi
+/** Only where a command starts: `npm rm left-pad` and `git rm --cached x` delete something else. */
+const DELETE_WORD_RE =
+  /(^\s*|[;&|(\n\x60]\s*|\s(?:\/c|-c|-command)\s+["']?)(?:rm|del|erase|unlink|remove-item)(?=\s)/gi
 /** Whole folders and wildcards are not "a few files". */
 const BULK_RE = /[*?]|\s(?:-[fivd]*r[fivd]*|-re\w*|--recursive|\/s)(?=$|[\s;&|"')])/i
 const SWITCH_RE = /^\/[a-z]$/i
@@ -21,7 +23,7 @@ function isOwnPathOrWord(token: string, scope: DirectReadScope): boolean {
 
 /** True when `delete_file` can do the deleting and nothing else in the command needs its own approval. */
 export function isOwnFileDeleteCommand(command: string, scope: DirectReadScope): boolean {
-  const rest = command.replace(DELETE_WORD_RE, '$1echo')
+  const rest = command.replace(DELETE_WORD_RE, '$1handle-file')
   return (
     rest !== command &&
     !BULK_RE.test(command) &&

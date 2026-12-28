@@ -126,7 +126,7 @@ export function useZtcSharedMemoryActions({
       toast.success(
         res.alreadyInMemory
           ? t('ztc.shared.memory.alreadyExists', 'Already in shared memory')
-          : t('ztc.shared.memory.added', 'Added to shared memory')
+          : t('ztc.shared.memory.added', 'Saved. Every employee uses it from the next reply on.')
       )
       await Promise.all([onReload(), refreshHistoryIfOpen(callScope)])
     })
@@ -153,7 +153,7 @@ export function useZtcSharedMemoryActions({
       toast.success(
         res.alreadyInMemory
           ? t('ztc.shared.memory.alreadyExists', 'Already in shared memory')
-          : t('ztc.shared.memory.added', 'Added to shared memory')
+          : t('ztc.shared.memory.added', 'Saved. Every employee uses it from the next reply on.')
       )
       await Promise.all([onReload(), refreshHistoryIfOpen(callScope)])
     })

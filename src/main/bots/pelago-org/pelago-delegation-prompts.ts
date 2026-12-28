@@ -1,5 +1,6 @@
 // Prompt builders for Pelago hierarchical directives, auto-harvested reports, batches, and escalations.
 import type { Bot } from '../../../shared/bot-types'
+import { PELAGO_OWNER_ORIGIN_LABEL } from '../../../shared/orchestration/workers/dispatched-worker-attention'
 import { fenceQuotedText, inlineUntrusted } from '../../../shared/quoted-text-fence'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
@@ -36,14 +37,19 @@ function formatDeliverableRefsLines(resultJson: string | null | undefined, inden
   return lines
 }
 
+/** Who asked for a turn, in its header: attention alerts the owner only for what no bot asked for. */
+export function delegationOriginTag(origin: Bot | null): string {
+  const label = origin
+    ? `${inlineUntrusted(origin.name)} (${inlineUntrusted(normalizeBotOrg(origin).title ?? normalizeBotOrg(origin).role)})`
+    : PELAGO_OWNER_ORIGIN_LABEL
+  return `From: ${label}`
+}
+
 export function buildPelagoDirectivePrompt(
   record: PelagoDelegationRecord,
   issuer: Bot | null,
   options?: { useNativeCollabTools?: boolean }
 ): string {
-  const issuerLabel = issuer
-    ? `${inlineUntrusted(issuer.name)} (${inlineUntrusted(normalizeBotOrg(issuer).title ?? normalizeBotOrg(issuer).role)})`
-    : 'Your Human Owner'
   const reportLines = options?.useNativeCollabTools
     ? [
         `When done, save any deliverable files into your Shared Deliverable Workspace and call the native \`delegation_report\` tool with \`delegation_id: "${record.delegationId}"\`, a concise \`summary\`, and optional \`deliverable_paths\` / \`artifact_ids\` arrays — no shell command needed.`,
@@ -54,7 +60,7 @@ export function buildPelagoDirectivePrompt(
         `If blocked, escalate upward: \`${BOT_ORCA_CLI} bot escalate --delegation ${record.delegationId} --reason "<blocker>"\``
       ]
   return [
-    `[Pelago Directive · Delegation ${record.delegationId} · From: ${issuerLabel}]`,
+    `[Pelago Directive · Delegation ${record.delegationId} · ${delegationOriginTag(issuer)}]`,
     `Title: ${inlineUntrusted(record.title)}`,
     ...(record.acceptanceCriteria
       ? [`Acceptance Criteria: ${inlineUntrusted(record.acceptanceCriteria)}`]
@@ -161,10 +167,11 @@ export function buildPelagoReworkPrompt(
   delegationId: string,
   revision: number,
   maxRevisions: number,
-  feedback: string
+  feedback: string,
+  origin: Bot | null
 ): string {
   return [
-    `[Pelago Rework Request (${revision}/${maxRevisions}) · Delegation ${delegationId}]`,
+    `[Pelago Rework Request (${revision}/${maxRevisions}) · Delegation ${delegationId} · ${delegationOriginTag(origin)}]`,
     fenceQuotedText(feedback)
   ].join('\n')
 }

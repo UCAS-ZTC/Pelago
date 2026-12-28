@@ -4,6 +4,8 @@ import type { DedicatedRepoChannel, ReleaseBuild, ReleaseChannel } from './relea
 export type ChangelogRelease = {
   title: string
   description: string
+  /** The same words in Chinese, when Pelago ships them; `title` and `description` are the fallback. */
+  chinese?: Record<'zh-Hans' | 'zh-Hant', { title: string; description: string }>
   mediaUrl?: string
   releaseNotesUrl: string
 }

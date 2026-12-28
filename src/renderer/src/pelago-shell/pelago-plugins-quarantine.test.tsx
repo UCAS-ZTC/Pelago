@@ -87,7 +87,7 @@ describe('[P0-7] Plugins Cloud-Compat Quarantine across all 4 bypass surfaces', 
     expect(enabledTabs.map((tab) => tab.id)).toContain('plugins')
   })
 
-  it('[P2-49] hides legacy Schedules (automations) tab in default standalone mode and retains it in cloud-compat mode', () => {
+  it('puts scheduled tasks first, with and without the cloud mode', () => {
     setPluginFlags({ pelagoCloudCompatEnabled: false, pluginSystemEnabled: false })
     const standaloneTabs = buildPelagoTopBarSubNav({
       activeView: 'ztc-dashboard',
@@ -98,7 +98,7 @@ describe('[P0-7] Plugins Cloud-Compat Quarantine across all 4 bypass surfaces', 
     }).tabs
     expect(standaloneTabs.map((tab) => tab.id)).toContain('pipelines')
     expect(standaloneTabs.map((tab) => tab.id)).toContain('events')
-    expect(standaloneTabs.map((tab) => tab.id)).not.toContain('automations')
+    expect(standaloneTabs[0]?.id).toBe('automations')
 
     setPluginFlags({ pelagoCloudCompatEnabled: true, pluginSystemEnabled: false })
     const compatTabs = buildPelagoTopBarSubNav({
@@ -108,7 +108,7 @@ describe('[P0-7] Plugins Cloud-Compat Quarantine across all 4 bypass surfaces', 
       isWebClient: false,
       t: identityT
     }).tabs
-    expect(compatTabs.map((tab) => tab.id)).toContain('automations')
+    expect(compatTabs[0]?.id).toBe('automations')
   })
 
   it('hides Plugins drawer button in PelagoEngineeringNarrowDrawer unless both cloudCompatEnabled and pluginSystemEnabled are true', () => {

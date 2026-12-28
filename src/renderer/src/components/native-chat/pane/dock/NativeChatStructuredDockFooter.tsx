@@ -1,5 +1,6 @@
 import type { RefObject } from 'react'
 import { BotServerOutageCard } from '@/components/bots/BotServerOutageCard'
+import { PelagoChatApprovals } from '@/components/pelago-org/PelagoChatApprovals'
 import { structuredAgentSessionDraftScopeKey } from '@/components/native-chat/drafts/native-chat-draft-scope'
 import { NativeChatComposer } from '../../composer/NativeChatComposer'
 import type { NativeChatComposerHandle } from '../../composer/native-chat-composer-types'
@@ -10,7 +11,7 @@ import { NativeChatDockStandaloneJoinedCardSlot } from './native-chat-dock-joine
 type ComposerProps = Parameters<typeof NativeChatComposer>[0]
 
 /** Bottom of a structured chat's dock: standalone joined card (when no joinable surface is shown),
- *  bot server outage recovery, agent install slot, and the chat composer. */
+ *  bot server outage recovery, approvals the employee waits for, agent install slot, and the chat composer. */
 export function NativeChatStructuredDockFooter({
   pane,
   paneKey,
@@ -51,6 +52,9 @@ export function NativeChatStructuredDockFooter({
       <NativeChatDockStandaloneJoinedCardSlot />
       {botServerDown && hostOutage ? (
         <BotServerOutageCard key={hostOutage.environmentId} outage={hostOutage} />
+      ) : null}
+      {pane.agent === 'pelago-direct' && !botServerDown ? (
+        <PelagoChatApprovals sessionId={pane.sessionId} target={pane.target} />
       ) : null}
       {composerShown && (
         <NativeChatInstallSlot

@@ -110,7 +110,7 @@ describe('Pelago v0.1.39 SQLite v1->v2 upgrade, notification suppression & Share
 
   it('suppresses desktop/mobile popups for superior-dispatched subordinate delegation turns while keeping owner & awaitingUser prompts audible', () => {
     const superiorDirective = '[Pelago Directive \u00b7 Delegation D-abc · From: Chief (Chief of Staff)]\nTitle: Drill'
-    const reworkDirective = '[Pelago Rework Request (1/3) \u00b7 Delegation D-abc]\nFix item 5'
+    const reworkDirective = '[Pelago Rework Request (1/3) \u00b7 Delegation D-abc \u00b7 From: Chief (Chief of Staff)]\nFix item 5'
     const ownerDirective = '[Pelago Directive \u00b7 Delegation D-xyz \u00b7 From: Your Human Owner]\nTitle: Owner task'
 
     expect(isSuperiorDelegationPrompt(superiorDirective)).toBe(true)

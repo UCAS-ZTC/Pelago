@@ -4,8 +4,9 @@ import type { PelagoExecProposalPayload } from '../../shared/ztc-bots/pelago-gov
 import { registerExecutionApprovalWaiter } from '../bots/pelago-org/pelago-exec-approval-registry'
 import {
   findMatterGrant,
-  resolveApprovalMatterKey
+  resolveApprovalMatter
 } from '../bots/pelago-org/pelago-matter-approval-grants'
+import { approveIfMatterIsApproved } from '../bots/pelago-org/pelago-matter-late-approval'
 import {
   capturePostGitCommitAnchor,
   capturePreGitCommitAnchor,
@@ -45,8 +46,11 @@ export function createPelagoDirectExecutionGovernanceBridge(
     },
 
     approvedMatterProposalId: async ({ sessionId, matterScope, governancePolicy }) => {
-      const matterKey = await resolveApprovalMatterKey(runtime, sessionId)
-      return matterKey && findMatterGrant({ matterKey, scopeKey: matterScope.key, governancePolicy })
+      const found = await resolveApprovalMatter(runtime, sessionId)
+      return (
+        found &&
+        findMatterGrant({ matterKey: found.matterKey, scopeKey: matterScope.key, governancePolicy })
+      )
     },
 
     requestApproval: async (input) => {
@@ -54,14 +58,22 @@ export function createPelagoDirectExecutionGovernanceBridge(
         return { approved: false, interrupted: true, note: 'Session ended before approval.' }
       }
       const actor = resolveGovernanceActorInfo(runtime, input.sessionId, input.botId)
-      const [delegationId, vaultSecrets, matterKey] = await Promise.all([
+      const [delegationId, vaultSecrets, foundMatter] = await Promise.all([
         resolveActiveGovernanceDelegationId(runtime, input.sessionId),
         collectActiveModelFabricVaultSecrets().catch(() => []),
-        input.matterScope ? resolveApprovalMatterKey(runtime, input.sessionId) : null
+        input.matterScope ? resolveApprovalMatter(runtime, input.sessionId) : null
       ])
       if (input.signal?.aborted) {
         return { approved: false, interrupted: true, note: 'Session ended before approval.' }
       }
+      const matter =
+        input.matterScope && foundMatter
+          ? {
+              matterKey: foundMatter.matterKey,
+              scopeKey: input.matterScope.key,
+              governancePolicy: input.governancePolicy
+            }
+          : undefined
       const secrets = mergeGovernanceSecrets(vaultSecrets, input.extraSecrets)
       const scrubLine = (s: string, maxLen: number) => scrubDirectToolText(s, secrets).slice(0, maxLen)
       const scrubBounded = (s: string, maxLen: number) =>
@@ -74,7 +86,7 @@ export function createPelagoDirectExecutionGovernanceBridge(
         sessionId: input.sessionId,
         ...(input.targetPath ? { targetPath: scrubLine(input.targetPath, 500) } : {}),
         ...(input.displayPath ? { displayPath: scrubLine(input.displayPath, 260) } : {}),
-        ...(input.command ? { command: scrubBounded(input.command, 1200) } : {}),
+        ...(input.command ? { command: scrubBounded(input.command, 16_000) } : {}),
         ...(input.cwd ? { cwd: scrubLine(input.cwd, 260) } : {}),
         ...(input.mcpServer ? { mcpServer: scrubLine(input.mcpServer, 80) } : {}),
         ...(input.mcpTool ? { mcpTool: scrubLine(input.mcpTool, 120) } : {}),
@@ -98,7 +110,10 @@ export function createPelagoDirectExecutionGovernanceBridge(
         fingerprint: input.fingerprint,
         ...(input.priorSha256 !== undefined ? { priorSha256: input.priorSha256 } : {}),
         governancePolicy: input.governancePolicy,
-        ...(input.matterScope && matterKey ? { matterScope: input.matterScope.kind } : {})
+        ...(input.matterScope && matter ? { matterScope: input.matterScope.kind } : {}),
+        ...(matter && foundMatter?.largerTaskTitle
+          ? { matterTaskTitle: scrubLine(foundMatter.largerTaskTitle, 160) }
+          : {})
       }
 
       // Register waiter SYNCHRONOUSLY BEFORE inserting into SQLite so an immediate decide/reject never deadlocks.
@@ -109,15 +124,7 @@ export function createPelagoDirectExecutionGovernanceBridge(
         delegationId,
         action: input.action,
         fingerprint: input.fingerprint,
-        ...(input.matterScope && matterKey
-          ? {
-              matter: {
-                matterKey,
-                scopeKey: input.matterScope.key,
-                governancePolicy: input.governancePolicy
-              }
-            }
-          : {}),
+        ...(matter ? { matter } : {}),
         signal: input.signal
       })
 
@@ -136,6 +143,10 @@ export function createPelagoDirectExecutionGovernanceBridge(
       } catch (err) {
         waiter.cancel()
         throw err
+      }
+
+      if (matter) {
+        await approveIfMatterIsApproved(runtime, proposalId, matter)
       }
 
       const decision = await waiter.promise

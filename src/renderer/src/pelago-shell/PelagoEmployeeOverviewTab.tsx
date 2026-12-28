@@ -222,11 +222,11 @@ export function PelagoEmployeeOverviewTab({
       <section className="space-y-2">
         <div className="flex items-center gap-1.5 text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
           <Cpu className="size-3" aria-hidden />
-          <span>{t('pelago.desk.modelToolkit', 'Model Toolkit')}</span>
+          <span>{t('pelago.desk.modelToolkit', 'Model')}</span>
         </div>
         <div className="space-y-2 rounded-xl border border-border/80 bg-background/60 p-3">
           <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="text-muted-foreground">{t('pelago.desk.engine', 'Engine')}</span>
+            <span className="text-muted-foreground">{t('pelago.desk.engine', 'Runs on')}</span>
             <span className="truncate font-medium text-foreground">{getAgentLabel(bot.agent)}</span>
           </div>
           {primaryModel ? (
@@ -240,7 +240,7 @@ export function PelagoEmployeeOverviewTab({
           <p className="text-3xs leading-relaxed text-muted-foreground">
             {t(
               'pelago.desk.switchHint',
-              'Use the inline composer switcher below to switch across 23 providers in place without losing chat history.'
+              'Switch the model under the message box. The conversation is kept.'
             )}
           </p>
           <Button
@@ -267,7 +267,7 @@ export function PelagoEmployeeOverviewTab({
           </span>
           {hasCalls && finops ? (
             <span className="font-normal normal-case tabular-nums">
-              {t('ztc.home.bento.callsCount', '{{count}} routed calls', {
+              {t('ztc.home.bento.callsCount', '{{count}} model calls', {
                 count: finops.totalCalls
               })}
             </span>
@@ -322,19 +322,19 @@ export function PelagoEmployeeOverviewTab({
         ) : (
           <div className="rounded-xl border border-border/70 bg-background/50 px-3 py-2.5 text-2xs text-muted-foreground">
             {offline
-              ? t('ztc.home.bento.finopsOffline', 'Connect host to view live 7-day routing spend.')
+              ? t('ztc.home.bento.finopsOffline', 'Connect the host to see the cost of the last 7 days.')
               : finopsError === 'upgrade'
                 ? t(
                     'ztc.finops.upgradeRequired',
-                    'This remote host needs Pelago v0.0.4 or newer to view model FinOps.'
+                    'This remote host needs Pelago v0.0.4 or newer to show model use.'
                   )
                 : finopsError
                   ? t(
                       'ztc.home.bento.finopsUnavailable',
-                      'Could not load 7-day routing metrics right now.'
+                      'The use of the last 7 days cannot be loaded right now.'
                     )
                   : finopsLoading
-                    ? t('ztc.home.bento.finopsLoading', 'Loading 7-day routing metrics…')
+                    ? t('ztc.home.bento.finopsLoading', 'Loading the last 7 days…')
                     : t('pelago.desk.noCalls7d', 'No routed calls recorded in the last 7 days.')}
           </div>
         )}

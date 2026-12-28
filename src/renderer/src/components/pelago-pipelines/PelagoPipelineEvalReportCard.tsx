@@ -53,7 +53,7 @@ export function PelagoPipelineEvalReportCard({
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10.5rem),1fr))] gap-2">
         <div className="rounded-lg border bg-muted/20 p-2">
           <div className="text-3xs text-muted-foreground">
-            {t('pelago.pipelines.evalSavings', 'FinOps Savings')}
+            {t('pelago.pipelines.evalSavings', 'Savings')}
           </div>
           <div
             className={cn('mt-0.5 font-mono text-sm font-semibold tabular-nums', savingsToneClass)}
@@ -65,7 +65,7 @@ export function PelagoPipelineEvalReportCard({
           className="rounded-lg border bg-muted/20 p-2"
           title={t(
             'pelago.pipelines.evalOutputSimilarityTooltip',
-            'Deterministic 0-token consistency score combining lexical overlap, numeric proximity, and polarity/negation agreement.'
+            'Compares the wording, numbers and conclusions of both results. Calculated on this computer at no model cost.'
           )}
         >
           <div className="text-3xs text-muted-foreground">
@@ -82,7 +82,7 @@ export function PelagoPipelineEvalReportCard({
         </div>
         <div className="rounded-lg border bg-muted/20 p-2">
           <div className="text-3xs text-muted-foreground">
-            {t('pelago.pipelines.evalGroundingDelta', 'Grounding Delta')}
+            {t('pelago.pipelines.evalGroundingDelta', 'Change in sourced content')}
           </div>
           <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-foreground">
             {report.aggregate.avgGroundingDelta !== null
@@ -92,7 +92,7 @@ export function PelagoPipelineEvalReportCard({
         </div>
         <div className="rounded-lg border bg-muted/20 p-2">
           <div className="text-3xs text-muted-foreground">
-            {t('pelago.pipelines.evalTrajectoryMatch', 'Trajectory Match')}
+            {t('pelago.pipelines.evalTrajectoryMatch', 'Same steps')}
           </div>
           <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-foreground">
             {(report.aggregate.avgTrajectoryMatchRate * 100).toFixed(0)}%
@@ -100,7 +100,7 @@ export function PelagoPipelineEvalReportCard({
         </div>
         <div className="min-w-0 rounded-lg border bg-muted/20 p-2">
           <div className="text-3xs text-muted-foreground">
-            {t('pelago.pipelines.evalCostCompare', 'Cost (Base → Cand)')}
+            {t('pelago.pipelines.evalCostCompare', 'Cost (before → now)')}
           </div>
           <div className="mt-0.5 flex flex-wrap items-center gap-1 font-mono text-2xs font-medium tabular-nums text-foreground">
             <span className="min-w-0">${report.aggregate.totalBaselineCostUsd.toFixed(4)}</span>

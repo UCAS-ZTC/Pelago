@@ -1,8 +1,10 @@
 import { useCallback } from 'react'
 import { toRuntimeExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import { useBots, useBotsEnabled } from '@/lib/bot-catalog'
 import { useAppStore } from '@/store/index'
 import { buildAutomationEditDraft } from './automation-edit-draft'
 import { AUTOMATION_DEFAULT_TIME, getDefaultWorktree } from './automation-draft-model'
+import { defaultTaskEmployee, employeeTarget } from './automation-employee-target'
 import type { AutomationTemplate } from './automation-templates'
 import { dispatchAutomationReread } from '../hosts/automation-row-action-dispatch'
 import { listAutomationsForTarget } from '../hosts/automation-host-client'
@@ -28,6 +30,8 @@ export function useAutomationEditorActions({
   destinationForm: AutomationsPageDestinationFormState
 }) {
   const { defaultAgent, worktreesByRepo, fetchWorktrees } = store
+  const bots = useBots()
+  const botsEnabled = useBotsEnabled()
   const {
     editRequestRef,
     setEditingAutomationId,
@@ -74,7 +78,9 @@ export function useAutomationEditorActions({
       savedSchedule: null,
       scheduleWarning: null
     }
-    const nextDraft = template
+    // Most tasks are for an employee; a template about code still starts with a project.
+    const employee = botsEnabled && (!template || template.forEmployee) ? defaultTaskEmployee(bots) : null
+    const nextDraft: AutomationDraft = template
       ? {
           ...baseDraft,
           name: template.name,
@@ -83,9 +89,10 @@ export function useAutomationEditorActions({
           time: template.time ?? baseDraft.time,
           dayOfWeek: template.dayOfWeek ?? baseDraft.dayOfWeek,
           agentId: template.agentId ?? baseDraft.agentId,
-          missedRunGraceMinutes: template.missedRunGraceMinutes ?? baseDraft.missedRunGraceMinutes
+          missedRunGraceMinutes: template.missedRunGraceMinutes ?? baseDraft.missedRunGraceMinutes,
+          ...(employee ? employeeTarget(employee) : {})
         }
-      : baseDraft
+      : { ...baseDraft, ...(employee ? employeeTarget(employee) : {}) }
     setDraft(nextDraft)
     setDraftAtOpen(nextDraft)
     setTargetEdited(false)

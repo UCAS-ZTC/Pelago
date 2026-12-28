@@ -1,4 +1,12 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -108,13 +116,49 @@ describe('reads inside an employee home', () => {
     for (const path of ['bot.json', join(home, 'bot.json')]) {
       const granted = collectApprovedSensitiveReadPaths('read_file', { path }, scope)
       const opened = await withApprovedSensitiveReadPath(granted, () =>
-        resolveSandboxedReadPath(home, path)
+        resolveSandboxedReadPath(home, path, scope)
       )
       expect(opened.displayPath).toBe('bot.json')
       await expect(
-        withApprovedSensitiveReadPath(granted, () => resolveSandboxedReadPath(home, '.env'))
+        withApprovedSensitiveReadPath(granted, () => resolveSandboxedReadPath(home, '.env', scope))
       ).rejects.toThrow(/without explicit approval/)
     }
+  })
+
+  it.each(['ENV~1', 'ORCA~1/bot-tools.json', 'server.pem::$DATA'])(
+    'does not take the other name %s for an ordinary file',
+    (path) => {
+      const scope = { launchDirectory: WINDOWS_HOME, actsForOwner: true }
+      expect(isPlainEmployeeFile(path, scope)).toBe(false)
+      expect(isPlainEmployeeFile(`${WINDOWS_HOME}\\${path}`, scope)).toBe(false)
+    }
+  )
+
+  it('counts as approved only what the owner was asked about', () => {
+    const scope = { launchDirectory: POSIX_HOME, actsForOwner: true }
+    const approved = (path: string) => collectApprovedSensitiveReadPaths('read_file', { path }, scope)
+    expect(approved('notes.md')).toEqual([])
+    expect(approved(`${POSIX_HOME}/notes.md`)).toEqual([])
+    expect(approved('.env')).toEqual(['.env'])
+    expect(approved(`${POSIX_HOME}/ENV~1`)).toContain(`${POSIX_HOME}/ENV~1`)
+  })
+
+  it('refuses .env by its short name', async ({ skip }) => {
+    const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'pelago-short-name-')))
+    tempDirs.push(root)
+    const home = join(root, '.orca', 'bots', 'bot-2')
+    mkdirSync(home, { recursive: true })
+    writeFileSync(join(home, '.env'), 'A=1')
+    if (process.platform !== 'win32') {
+      symlinkSync(join(home, '.env'), join(home, 'ENV~1'))
+    }
+    // Windows can be set up without short names.
+    skip(!existsSync(join(home, 'ENV~1')))
+    const scope = { launchDirectory: home, actsForOwner: true }
+    const granted = collectApprovedSensitiveReadPaths('read_file', { path: 'ENV~1' }, scope)
+    await expect(
+      withApprovedSensitiveReadPath(granted, () => resolveSandboxedReadPath(home, 'ENV~1', scope))
+    ).rejects.toThrow('"ENV~1" is the short name of ".env". Use the full name.')
   })
 })
 
@@ -195,6 +239,42 @@ describe('reads in shared company folders', () => {
     for (const path of ['notes.md', join(folder, 'guide.md')]) {
       await expect(open(path, false)).rejects.toThrow(/external\/untrusted trigger/)
       await expect(open(path)).rejects.toThrow(/without explicit approval/)
+    }
+  })
+
+  it('opens a file through a link to the granted folder, but no secret behind it', async () => {
+    const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'pelago-shared-link-')))
+    tempDirs.push(root)
+    const real = join(root, 'real', '.orca', 'bots')
+    mkdirSync(join(real, 'bot-2'), { recursive: true })
+    mkdirSync(join(real, '_shared', 'exports'), { recursive: true })
+    writeFileSync(join(real, '_shared', 'exports', 'week.csv'), 'a')
+    writeFileSync(join(real, '_shared', 'exports', 'server.pem'), 'k')
+    symlinkSync(join(root, 'real'), join(root, 'user'), 'junction')
+    const bots = join(root, 'user', '.orca', 'bots')
+    const folder = join(bots, '_shared', 'exports')
+    const scope = { actsForOwner: true, readonlyAllowedDirs: [folder] }
+    const open = (name: string) =>
+      resolveSandboxedReadPath(join(bots, 'bot-2'), join(folder, name), scope)
+    expect((await open('week.csv')).displayPath).toBe('week.csv')
+    await expect(open('server.pem')).rejects.toThrow(/Refusing to read sensitive/)
+
+    // The shared folder itself can be a link too; it must not open up what it points to.
+    for (const [index, target] of ['.ssh', '.orca/bots/bot-3', 'data'].entries()) {
+      const behind = join(root, 'real', ...target.split('/'))
+      mkdirSync(behind, { recursive: true })
+      writeFileSync(join(behind, 'config.md'), 'k')
+      const linked = join(real, '_shared', 'skills', `set-${index}`)
+      mkdirSync(join(real, '_shared', 'skills'), { recursive: true })
+      symlinkSync(behind, linked, 'junction')
+      const granted = join(bots, '_shared', 'skills', `set-${index}`)
+      const read = resolveSandboxedReadPath(join(bots, 'bot-2'), join(granted, 'config.md'), {
+        actsForOwner: true,
+        readonlyAllowedDirs: [granted]
+      })
+      await (target === 'data'
+        ? expect(read).resolves.toMatchObject({ displayPath: 'config.md' })
+        : expect(read, target).rejects.toThrow(/Refusing to read sensitive/))
     }
   })
 })

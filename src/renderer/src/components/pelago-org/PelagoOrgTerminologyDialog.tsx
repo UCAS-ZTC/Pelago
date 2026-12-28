@@ -189,7 +189,7 @@ function TerminologyForm({
           toast.success(t('ztc.org.terms.saved', 'Organization terminology updated.'))
           onClose()
         } catch (err) {
-          toast.error(err instanceof Error ? err.message : t('ztc.org.saveFailed', 'Save failed.'))
+          toast.error(err instanceof Error ? err.message : t('ztc.org.saveFailed', 'Could not save the settings.'))
         }
       },
       () => onSavingChange(false)

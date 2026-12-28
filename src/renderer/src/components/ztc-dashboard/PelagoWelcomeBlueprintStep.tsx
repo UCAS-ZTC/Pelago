@@ -131,7 +131,7 @@ export function PelagoWelcomeBlueprintStep({
     <div className="flex flex-col gap-3.5">
       <div
         role="radiogroup"
-        aria-label={t('ztc.onboarding.blueprint.groupAria', 'AI Company Blueprint')}
+        aria-label={t('ztc.onboarding.blueprint.groupAria', 'Ready-made teams')}
         className="flex flex-col gap-2.5"
       >
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
@@ -225,7 +225,7 @@ export function PelagoWelcomeBlueprintStep({
                 </span>
 
                 <Badge variant="secondary" className="w-fit">
-                  {t('ztc.onboarding.blueprint.unitCount', '{{count}} {{unit}} units', {
+                  {t('ztc.onboarding.blueprint.unitCount', '{{count}} {{unit}}', {
                     count: bp.departments.length,
                     unit: resolvedTerms.departmentLabel
                   })}
@@ -281,7 +281,7 @@ export function PelagoWelcomeBlueprintStep({
                   <span>
                     {t(
                       'pelago.onboarding.blueprint.deployStarterRoles',
-                      'Also create starter AI employees & department leads'
+                      'Also hire the first employees and team leads'
                     )}
                   </span>
                 </span>
@@ -289,7 +289,7 @@ export function PelagoWelcomeBlueprintStep({
               <p className="text-3xs text-muted-foreground">
                 {t(
                   'pelago.onboarding.blueprint.starterRolesHint',
-                  'Creates {{count}} pre-configured roles (paired core squad + War Rooms) with zero greeting token usage.',
+                  'Hires {{count}} employees whose roles are already written.',
                   { count: starterRoleCount }
                 )}
               </p>
@@ -310,7 +310,7 @@ export function PelagoWelcomeBlueprintStep({
                     <span>
                       {t(
                         'pelago.onboarding.blueprint.deployStarterPipelines',
-                        'Include {{count}} ready-to-run starter workflows',
+                        'Also add {{count}} ready-made workflows',
                         { count: starterPipelineCount }
                       )}
                     </span>
@@ -319,7 +319,7 @@ export function PelagoWelcomeBlueprintStep({
                 <p className="text-3xs text-muted-foreground">
                   {t(
                     'pelago.onboarding.blueprint.starterPipelinesHint',
-                    'Run in one click from Briefing right after launch — zero background runs until you trigger or schedule.'
+                    'Run them from the home page with one click. They never start, and cost nothing, unless you run or schedule them.'
                   )}
                 </p>
               </div>
@@ -338,7 +338,7 @@ export function PelagoWelcomeBlueprintStep({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="flex items-center gap-1.5 text-xs font-medium text-foreground">
             <Building2 className="size-3.5 text-muted-foreground" aria-hidden />
-            <span>{t('ztc.onboarding.blueprint.terminologyLabel', 'Org terminology')}</span>
+            <span>{t('ztc.onboarding.blueprint.terminologyLabel', 'What to call people')}</span>
           </span>
           <span className="text-3xs text-muted-foreground">
             {`${resolvedTerms.ownerLabel} → ${resolvedTerms.chiefLabel} → ${resolvedTerms.leadLabel} → ${resolvedTerms.departmentLabel}`}
@@ -346,7 +346,7 @@ export function PelagoWelcomeBlueprintStep({
         </div>
         <div
           role="group"
-          aria-label={t('ztc.onboarding.blueprint.terminologyLabel', 'Org terminology')}
+          aria-label={t('ztc.onboarding.blueprint.terminologyLabel', 'What to call people')}
           className="flex flex-wrap items-center gap-1.5"
         >
           {PRESET_CHOICES.map((preset) => {

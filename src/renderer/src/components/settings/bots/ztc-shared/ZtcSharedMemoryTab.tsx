@@ -201,7 +201,7 @@ function ZtcSharedMemoryTabInner({
         <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
           <div className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-foreground">
             <Brain className="size-3.5 shrink-0 text-primary" aria-hidden />
-            <span>{t('pelago.shared.memory.factsTitle', 'Global Facts')}</span>
+            <span>{t('pelago.shared.memory.factsTitle', 'Shared memories')}</span>
             <Badge variant="secondary">
               <span className="tabular-nums">{facts.length}</span>
             </Badge>

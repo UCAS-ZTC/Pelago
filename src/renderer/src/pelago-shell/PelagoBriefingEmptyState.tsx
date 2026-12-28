@@ -37,40 +37,40 @@ export function PelagoBriefingEmptyState({
     {
       num: '01',
       icon: SlidersHorizontal,
-      title: t('pelago.briefing.stepModelsTitle', 'Configure Model Routing'),
+      title: t('pelago.briefing.stepModelsTitle', 'Connect an AI model'),
       desc: t(
         'pelago.briefing.stepModelsDesc',
-        'Add API keys or a local compatible gateway and set Economy / Balanced / Frontier tiers.'
+        'Paste the key of an AI service, or use Ollama on this computer.'
       ),
       onClick: onOpenModelRegistry ?? onOpenSharedBrain ?? onHireEmployee
     },
     {
       num: '02',
       icon: UserPlus,
-      title: t('pelago.briefing.stepHireTitle', 'Hire Chief / First Employee'),
+      title: t('pelago.briefing.stepHireTitle', 'Hire your first employee'),
       desc: t(
         'pelago.briefing.stepHireDesc',
-        'Pick a ready-made role template or create a custom specialist with persistent memory.'
+        'Pick a ready-made role, or describe your own.'
       ),
       onClick: onHireEmployee
     },
     {
       num: '03',
       icon: Brain,
-      title: t('pelago.briefing.stepBrainTitle', 'Set Company Charter & Shared Memory'),
+      title: t('pelago.briefing.stepBrainTitle', 'Tell the team about you (optional)'),
       desc: t(
         'pelago.briefing.stepBrainDesc',
-        'Define shared SOUL.md rules and facts automatically inherited on every employee turn.'
+        'Write down your rules and common facts. Every employee uses them from the next reply on.'
       ),
       onClick: onOpenSharedBrain ?? onHireEmployee
     },
     {
       num: '04',
       icon: Compass,
-      title: t('pelago.briefing.stepBlueprintTitle', 'Deploy a Blueprint or Mount a Repo'),
+      title: t('pelago.briefing.stepBlueprintTitle', 'Add a team or a code project (optional)'),
       desc: t(
         'pelago.briefing.stepBlueprintDesc',
-        'Launch a multi-department blueprint or attach a local workspace for coding tasks.'
+        'Bring in a ready-made team with several departments, or open a code folder.'
       ),
       onClick: onOpenBlueprints
     }
@@ -81,17 +81,17 @@ export function PelagoBriefingEmptyState({
       id: 'team',
       icon: Crown,
       wellClass: 'bg-primary/10 text-primary',
-      title: t('pelago.briefing.capTeamTitle', 'AI Team & Chief'),
+      title: t('pelago.briefing.capTeamTitle', 'Your AI team'),
       desc: t(
         'pelago.briefing.capTeamDesc',
-        'Organize departments under a Chief who delegates objectives and supervises results.'
+        'Tell your assistant what you want done. It shares the work out, checks the results and reports back to you.'
       ),
       bullets: [
-        t('pelago.briefing.capTeamBullet1', 'L0 Founder -> L1 Chief -> L2 Departments hierarchy'),
-        t('pelago.briefing.capTeamBullet2', 'Mode A/B/C governance approvals & audit rollback'),
-        t('pelago.briefing.capTeamBullet3', 'Department war rooms with scoped @mention routing')
+        t('pelago.briefing.capTeamBullet1', 'Start with one employee and add departments when you need them'),
+        t('pelago.briefing.capTeamBullet2', 'You decide what employees may do alone, and file changes can be undone'),
+        t('pelago.briefing.capTeamBullet3', 'Talk with a whole department in one chat, and use @ to name one employee')
       ],
-      cta: t('pelago.briefing.capTeamCta', 'Open Org Chart'),
+      cta: t('pelago.briefing.capTeamCta', 'Open the team chart'),
       onClick: onOpenOrg ?? onHireEmployee
     },
     {
@@ -101,12 +101,12 @@ export function PelagoBriefingEmptyState({
       title: t('pelago.briefing.capBrainTitle', 'Shared Brain & Memory'),
       desc: t(
         'pelago.briefing.capBrainDesc',
-        'Share company instructions, persistent team memory, and grounded artifacts automatically.'
+        'Company rules, memory and finished files that every employee can use.'
       ),
       bullets: [
-        t('pelago.briefing.capBrainBullet1', 'Company-wide SOUL.md hot-reloaded on every turn'),
-        t('pelago.briefing.capBrainBullet2', 'Isolated per-department MEMORY.md to cut noise'),
-        t('pelago.briefing.capBrainBullet3', 'OS-encrypted local Credential Vault with ACLs')
+        t('pelago.briefing.capBrainBullet1', 'Write a rule once, and every employee follows it from the next reply on'),
+        t('pelago.briefing.capBrainBullet2', 'Each department also has its own memory, so topics do not mix'),
+        t('pelago.briefing.capBrainBullet3', 'Passwords and keys are stored encrypted on this computer, and you choose who may use them')
       ],
       cta: t('pelago.briefing.capBrainCta', 'Open Shared Brain'),
       onClick: onOpenSharedBrain ?? onHireEmployee
@@ -115,17 +115,17 @@ export function PelagoBriefingEmptyState({
       id: 'pipelines',
       icon: Layers,
       wellClass: 'bg-ztc-chart-3/12 text-ztc-chart-3',
-      title: t('pelago.briefing.capPipelinesTitle', 'SOP Pipelines & Model Routing'),
+      title: t('pelago.briefing.capPipelinesTitle', 'Repeatable work and AI models'),
       desc: t(
         'pelago.briefing.capPipelinesDesc',
-        'Run repeatable workflows while routing calls across Economy, Balanced, and Frontier tiers.'
+        'Save work you repeat as a fixed set of steps. Simple steps can use a cheaper model, hard ones a stronger one.'
       ),
       bullets: [
-        t('pelago.briefing.capPipelinesBullet1', '0-token grounding & quality gates with auto-retry'),
-        t('pelago.briefing.capPipelinesBullet2', 'Result-driven event rules & local loopback webhook'),
-        t('pelago.briefing.capPipelinesBullet3', 'Multi-provider key pools with 7-day FinOps ledger')
+        t('pelago.briefing.capPipelinesBullet1', 'Each step can be checked and is redone if it does not pass'),
+        t('pelago.briefing.capPipelinesBullet2', 'One finished job can start the next, and other programs on your computer can send notices'),
+        t('pelago.briefing.capPipelinesBullet3', 'Connect several model providers and see the cost of the last 7 days')
       ],
-      cta: t('pelago.briefing.capPipelinesCta', 'Explore Pipelines'),
+      cta: t('pelago.briefing.capPipelinesCta', 'See SOP Pipelines'),
       onClick: onOpenPipelines ?? onOpenBlueprints
     }
   ]
@@ -155,7 +155,7 @@ export function PelagoBriefingEmptyState({
             <p className="max-w-[58ch] text-sm leading-relaxed text-muted-foreground">
               {t(
                 'pelago.briefing.emptyDesc',
-                'Hire persistent AI employees who share your team memory and switch losslessly across 24 models. Real reports and decisions will appear here automatically.'
+                'Hire AI employees who remember your work and share what the team knows. Their reports, and anything that needs your decision, will appear here.'
               )}
             </p>
           </div>
@@ -163,11 +163,11 @@ export function PelagoBriefingEmptyState({
           <div className="flex flex-wrap items-center gap-2.5 pt-2">
             <Button type="button" size="sm" onClick={onHireEmployee}>
               <UserPlus className="size-3.5" aria-hidden />
-              <span>{t('pelago.briefing.ctaHire', 'Hire Chief / First Employee')}</span>
+              <span>{t('pelago.briefing.ctaHire', 'Hire your first employee')}</span>
             </Button>
             <Button type="button" size="sm" variant="outline" onClick={onOpenBlueprints}>
               <Compass className="size-3.5" aria-hidden />
-              <span>{t('pelago.briefing.ctaBlueprint', 'Choose Blueprint')}</span>
+              <span>{t('pelago.briefing.ctaBlueprint', 'Start with a ready-made team')}</span>
             </Button>
             <Button type="button" size="sm" variant="outline" onClick={onOpenFolder}>
               <FolderPlus className="size-3.5" aria-hidden />
@@ -179,10 +179,10 @@ export function PelagoBriefingEmptyState({
         <section className="pelago-surface-card flex flex-col justify-between gap-3 rounded-2xl border border-border bg-card p-5">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-xs font-semibold tracking-tight text-foreground">
-              {t('pelago.briefing.checklistTitle', 'Quick Launch Checklist')}
+              {t('pelago.briefing.checklistTitle', 'Getting started')}
             </h3>
             <span className="text-3xs text-muted-foreground">
-              {t('pelago.briefing.checklistHint', '4 steps to go live')}
+              {t('pelago.briefing.checklistHint', 'The first two steps are enough to begin')}
             </span>
           </div>
           <div className="flex flex-1 flex-col justify-between gap-2">

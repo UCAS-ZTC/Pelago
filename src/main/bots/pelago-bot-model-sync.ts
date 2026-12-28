@@ -8,11 +8,12 @@ import type { BotSessionSyncSummary, SwitchBotSessionOptions } from './pelago-bo
 
 export type SyncOptions = Pick<SwitchBotSessionOptions,
   'routingSource' | 'routingReason' | 'preservePermissionMode' | 'forceRestart' | 'outgoingModelFabricActive'
-> & { syncGroups?: boolean; preserveHomeModelFabric?: boolean; retryBefore?: number }
+> & { syncGroups?: boolean; preserveHomeModelFabric?: boolean }
 
 type PendingSync = {
   version: string
-  startedAt: number
+  /** What each failed session was set to when it failed. */
+  selections: ReadonlyMap<string, string | undefined>
   batchId: string
   options: SyncOptions
   home?: string
@@ -25,7 +26,7 @@ type RetryChoices = Map<string, PendingSync>
 const pendingByHost = new WeakMap<OrcaRuntimeService, Map<string, RetryChoices>>()
 
 function version(bot: Bot): string {
-  return JSON.stringify([bot.updatedAt, bot.agent, bot.launch, bot.modelFabric, bot.chatSessionId])
+  return JSON.stringify([bot.agent, bot.launch, bot.modelFabric, bot.chatSessionId])
 }
 
 function groupSessions(runtime: OrcaRuntimeService, botId: string): Map<string, string> {
@@ -49,12 +50,16 @@ type SwitchOne = (
   bot: Bot, sessionId: string, background: boolean, options: SyncOptions
 ) => Promise<{ ok: true; result: { applied: 'immediate' | 'pending' | 'unchanged' } } | { ok: false; error: string }>
 
+/** Reads a session's saved provider and model choice, as one comparable text; undefined when it cannot. */
+type ReadSelection = (sessionId: string) => Promise<string | undefined>
+
 /** Only host-owned session IDs are ever retried. Consume each retry once under the same bot lock. */
 export function syncModelSessions(
   runtime: OrcaRuntimeService,
   botId: string,
   request: { options: SyncOptions } | { retryId: string },
-  switchOne: SwitchOne
+  switchOne: SwitchOne,
+  readSelection: ReadSelection
 ): Promise<BotSessionSyncSummary> {
   return runKeyedSerializedOperation(syncQueues, botId, async () => {
     const pending = pendingByHost.get(runtime) ?? new Map<string, RetryChoices>()
@@ -79,12 +84,12 @@ export function syncModelSessions(
         }
       }
       retry = prior
-      options = { ...prior.options, retryBefore: prior.startedAt }
+      options = prior.options
     } else {
       choices.clear()
       options = request.options
     }
-    const startedAt = retry?.startedAt ?? Date.now()
+    const selections = new Map(retry?.selections)
     const botVersion = version(bot)
     if (!choices.size) {
       pending.delete(botId)
@@ -93,12 +98,21 @@ export function syncModelSessions(
       home: 'skipped', groupSessionsSwitched: 0, groupSessionsFailed: 0
     }
     let stale = false
+    let synced = false
     const run = async (id: string, background: boolean) => {
-      const result = await switchOne(bot, id, background, options)
-        .catch(() => ({ ok: false as const, error: 'switch_failed' }))
-      if (!result.ok && result.error === 'session_changed') {
+      // Never put an earlier default over a choice made in the session since. Its `updatedAt` cannot tell: a live
+      // session is saved every few seconds.
+      const failedWith = retry?.selections.get(id)
+      const current = failedWith === undefined ? undefined : await readSelection(id)
+      if (current !== undefined && current !== failedWith) {
         stale = true
         return { ok: false as const, error: 'session_not_found' }
+      }
+      const result = await switchOne(bot, id, background, options)
+        .catch(() => ({ ok: false as const, error: 'switch_failed' }))
+      synced ||= result.ok
+      if (!result.ok && result.error !== 'session_not_found') {
+        selections.set(id, await readSelection(id))
       }
       return result
     }
@@ -145,7 +159,7 @@ export function syncModelSessions(
         lookupFailed: Boolean(summary.groupLookupFailed)
       }
       const batch: PendingSync = {
-        batchId: warning.retryId, startedAt, version: botVersion, groups: failures,
+        batchId: warning.retryId, selections, version: botVersion, groups: failures,
         home: warning.homeFailed ? bot.chatSessionId ?? undefined : undefined,
         options: { ...options, routingReason: undefined }
       }
@@ -173,7 +187,7 @@ export function syncModelSessions(
         // The settings are already committed. A closing window must not suppress the RPC result or audit.
         console.warn('[bots] Could not deliver the model sync warning to the desktop.')
       }
-    } else if (stale) {
+    } else if (stale && !synced) {
       throw new Error('The session changed after the model sync request.')
     }
     return summary

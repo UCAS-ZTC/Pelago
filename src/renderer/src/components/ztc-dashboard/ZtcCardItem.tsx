@@ -18,6 +18,7 @@ import { ZtcCardBlocks } from './ZtcCardBlocks'
 import { ZtcCardActionButtons } from './ZtcCardDrillDownView'
 import { ZtcCardHeaderActions } from './ZtcCardHeaderActions'
 import { DEFAULT_PELAGO_CARD_SORT_ORDER, pelagoCardKey } from './pelago-card-ordering'
+import { readerCardTags } from './pelago-dashboard-card-filter'
 import { PELAGO_CARD_DRAG_MIME } from './use-pelago-card-reorder'
 import {
   cardStatusDotClass,
@@ -314,13 +315,13 @@ export function ZtcCardItem({
                   : ownerLabel}
               </span>
             </Badge>
-            {card.tags.map((tag) => (
+            {readerCardTags(card.tags).map((tag) => (
               <Badge key={tag} variant="referenceLabel" className="max-w-full">
                 <span className="truncate">#{tag}</span>
               </Badge>
             ))}
             <span className="ml-auto text-3xs text-muted-foreground tabular-nums">
-              v{card.version} · {formatRelativeCardTime(card.updatedAt, t)}
+              {formatRelativeCardTime(card.updatedAt, t)}
             </span>
           </div>
         </CardHeader>

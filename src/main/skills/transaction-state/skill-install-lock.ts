@@ -25,6 +25,12 @@ const OWNER_ENTRY_NAME = /^([a-f0-9-]{36})\.owner$/
 const RELEASE_ENTRY_NAME = /^([a-f0-9-]{36})\.released$/
 const activeLockTokens = new Set<string>()
 
+/** Windows refuses to move or delete an entry while another install has it open for reading. */
+function isHeldByReader(error: unknown): boolean {
+  const code = (error as NodeJS.ErrnoException).code
+  return code === 'EPERM' || code === 'EBUSY' || code === 'EACCES'
+}
+
 function ownerIsReclaimable(owner: SkillInstallLockOwner): boolean {
   if (owner.pid === process.pid && !activeLockTokens.has(owner.token)) {
     return true
@@ -223,7 +229,12 @@ export async function acquireSkillInstallLock(input: {
           throw error
         }
         if (await stat(input.path).catch(() => null)) {
-          await removeStaleLock(input.path)
+          await removeStaleLock(input.path).catch((staleError) => {
+            // Another waiting install is reading or removing the same lock; try again until the deadline.
+            if (!isHeldByReader(staleError)) {
+              throw staleError
+            }
+          })
         }
         if (!(await stat(input.path).catch(() => null))) {
           if (Date.now() >= deadline) {
@@ -256,9 +267,15 @@ export async function acquireSkillInstallLock(input: {
         try {
           await rename(input.path, releasedPath)
         } catch (error) {
-          if ((await readSkillInstallLockOwner(ownerPath))?.token === owner.token) {
+          if ((await readSkillInstallLockOwner(ownerPath))?.token !== owner.token) {
+            return
+          }
+          if (!isHeldByReader(error)) {
             throw error
           }
+          // The marker above already released the lock, so a finished install must not fail here.
+          // What cannot be removed now is removed by the next install or at startup.
+          await removeStaleLockDirectory(input.path).catch(() => undefined)
           return
         }
         await cleanupReleasedSkillInstallLock(releasedPath, owner.token)

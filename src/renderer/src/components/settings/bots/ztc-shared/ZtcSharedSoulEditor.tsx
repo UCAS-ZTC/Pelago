@@ -110,7 +110,7 @@ export function ZtcSharedSoulEditor({
       title: t('ztc.shared.discardSoulTitle', 'Discard unsaved SOUL.md edits?'),
       description: t(
         'ztc.shared.discardSoulDesc',
-        'Your unsaved changes to shared instructions will be lost.'
+        'Your changes to the shared instructions are not saved and will be lost.'
       )
     })
     if (!ok) {
@@ -142,7 +142,7 @@ export function ZtcSharedSoulEditor({
             <p className="max-w-[72ch] text-2xs leading-relaxed text-muted-foreground">
               {t(
                 'pelago.shared.soulDesc',
-                'Company-wide SOUL.md guidelines automatically inherited on every employee’s next turn.'
+                'Rules every employee in the company follows. A change applies from their next reply.'
               )}
             </p>
           </div>

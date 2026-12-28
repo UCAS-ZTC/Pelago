@@ -77,7 +77,7 @@ export function PelagoHotspotTeamDialog({
           <DialogDescription>
             {t(
               'w209.hotspotTeamDescription',
-              'Scans recent Git history (excluding sensitive files) to propose module-owning roles paired with heterogeneous cross-review models.'
+              'Pelago looks at recent commits (not at sensitive files), finds the parts that change most, and suggests who should own each and a different model to review it.'
             )}
           </DialogDescription>
         </DialogHeader>
@@ -138,7 +138,7 @@ export function PelagoHotspotTeamDialog({
                   <ShieldCheck className="mr-1 size-3 text-primary" aria-hidden />
                   {t(
                     'w209.heterogeneousReviewVerified',
-                    'Heterogeneous cross-review verified ({{families}} families)',
+                    'Checked by models from different makers ({{families}})',
                     { families: proposal.distinctModelFamilies.length }
                   )}
                 </Badge>
