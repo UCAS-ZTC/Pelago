@@ -56,7 +56,7 @@ export function localizeApprovalWaitNotice(text: string, t: Translate): string |
   }
   return t(
     'pelago.direct.waitingApprovalNotice',
-    'Waiting for your approval: {{summary}}. Answer above the message box here, or in Home Briefing.',
+    'This step needs your approval: {{summary}}.',
     { summary: isGovernanceAction(match[1]) ? describeWait(match[1], match[2], t) : match[2] }
   )
 }

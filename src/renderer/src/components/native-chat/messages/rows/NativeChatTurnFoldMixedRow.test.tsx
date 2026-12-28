@@ -136,7 +136,7 @@ describe('Settled-turn mixed tool+prose folding (Antigravity single-row 7-tool t
     expect(statusButton?.getAttribute('aria-expanded')).toBe('false')
     const failedBadge = document.querySelector('[data-native-chat-turn-failed-tools="1"]')
     expect(failedBadge).not.toBeNull()
-    expect(failedBadge?.textContent).toContain('1 failed')
+    expect(failedBadge?.textContent).toContain('1 not completed')
 
     // Clicking the top-left caret expands the 7-tool run and hides the collapsed-only badge.
     fireEvent.click(statusButton!)

@@ -3702,7 +3702,7 @@
       "modelSyncExpired": "Could not retry. Check the latest model settings.",
       "autoSummarySaveFailed": "The automatic summary could not be saved. This turn can continue, but later turns may need to summarize again.",
       "compactionPersistFailedNotice": "Manual compaction could not be persisted; keeping existing conversation context.",
-      "waitingApprovalNotice": "Waiting for your approval: {{summary}}. Answer above the message box here, or in Home Briefing.",
+      "waitingApprovalNotice": "This step needs your approval: {{summary}}.",
       "modelFallback": "The chosen model {{chosen}} is not available right now, so this chat uses {{used}} instead. Check its gateway in Model Routing Center.",
       "serviceBusyRetry": "The model service is busy (HTTP {{status}}); trying again ({{attempt}}/{{total}}).",
       "streamResetRetry": "Model connection dropped before a reply arrived; trying again ({{attempt}}/{{total}}).",
@@ -6150,7 +6150,10 @@
       "unreadableLoginDetail": "Pelago can’t open this server’s saved sign-in or key on this computer. Sign in again, or enter its key again, in Pelago’s MCP servers settings."
     },
     "chat": {
-      "foldedFailedTools": "{{count}} failed"
+      "permissionAskDesc": "Asks before it changes a file or runs a command",
+      "permissionAcceptEditsDesc": "Changes files without asking. Asks once per matter before it runs commands or uses external tools",
+      "permissionFullAccessDesc": "Does not ask, except before it reads secrets or deletes something that cannot be restored",
+      "foldedFailedTools": "{{count}} not completed"
     },
     "schedules": {
       "forEmployees": "For an employee",

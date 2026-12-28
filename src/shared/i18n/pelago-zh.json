@@ -7101,7 +7101,7 @@
       "modelSyncExpired": "无法重试，请检查最新模型设置。",
       "autoSummarySaveFailed": "自动摘要未能保存。本轮可继续，后续对话可能需要重新生成摘要。",
       "compactionPersistFailedNotice": "手动压缩结果保存失败，已保留当前对话上下文。",
-      "waitingApprovalNotice": "正在等你批准：{{summary}}。可以在这里的输入框上方直接处理，也可以到首页简报处理。",
+      "waitingApprovalNotice": "这一步需要你批准：{{summary}}。",
       "modelFallback": "指定的模型 {{chosen}} 当前不可用，本对话改用 {{used}}。请到模型路由中心检查它的网关。",
       "serviceBusyRetry": "模型服务繁忙（HTTP {{status}}），正在自动重试（{{attempt}}/{{total}}）。",
       "streamResetRetry": "模型连接在回复之前断开，正在自动重试（{{attempt}}/{{total}}）。",
@@ -9549,7 +9549,10 @@
       "unreadableLoginDetail": "Pelago 无法在本机读取该服务器已保存的登录信息或密钥，请在 Pelago 的 MCP 服务器设置中重新登录或重新填写密钥。"
     },
     "chat": {
-      "foldedFailedTools": "{{count}} 项执行异常"
+      "permissionAskDesc": "改文件或执行命令前先问你",
+      "permissionAcceptEditsDesc": "改文件不用问；执行命令或使用外部工具前会先问，同一件事只问一次",
+      "permissionFullAccessDesc": "不再询问，只有读取密钥和无法恢复的删除会先问你",
+      "foldedFailedTools": "{{count}} 项没有完成"
     },
     "schedules": {
       "forEmployees": "交给员工",

@@ -40,12 +40,36 @@ export function nativeChatPermissionModeLabel(
   }
 }
 
+/** Pelago's own engine asks once per matter, and before the risky few even with full access. */
+function directPermissionModeDescription(mode: AgentChatPermissionMode, t: Translate): string | null {
+  switch (mode) {
+    case 'ask':
+      return t('pelago.chat.permissionAskDesc', 'Asks before it changes a file or runs a command')
+    case 'accept-edits':
+      return t(
+        'pelago.chat.permissionAcceptEditsDesc',
+        'Changes files without asking. Asks once per matter before it runs commands or uses external tools'
+      )
+    case 'full-access':
+      return t(
+        'pelago.chat.permissionFullAccessDesc',
+        'Does not ask, except before it reads secrets or deletes something that cannot be restored'
+      )
+    case 'auto':
+      return null
+  }
+}
+
 /** `agent` absent describes the mode for every agent, as the new-chat setting does. */
 export function nativeChatPermissionModeDescription(
   mode: AgentChatPermissionMode,
   agent?: string | null,
   t: Translate = translate
 ): string {
+  const direct = agent === 'pelago-direct' ? directPermissionModeDescription(mode, t) : null
+  if (direct) {
+    return direct
+  }
   switch (mode) {
     case 'ask':
       if (agent !== 'claude') {

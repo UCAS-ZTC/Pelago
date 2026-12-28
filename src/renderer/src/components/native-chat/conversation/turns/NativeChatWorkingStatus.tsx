@@ -136,7 +136,7 @@ export function NativeChatWorkingStatus({
   const showFoldedFailedBadge =
     workedSeconds != null && !expanded && foldedFailedToolCount > 0
   const foldedFailedLabel = showFoldedFailedBadge
-    ? t('pelago.chat.foldedFailedTools', '{{count}} failed', { count: foldedFailedToolCount })
+    ? t('pelago.chat.foldedFailedTools', '{{count}} not completed', { count: foldedFailedToolCount })
     : ''
   const content = (
     <>
