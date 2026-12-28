@@ -1,5 +1,6 @@
 import type { ChangelogData } from '../../../shared/updater/update-status-types'
 import { ZTC_RELEASE_BASE_URL, ZTC_RELEASE_REPO } from '../../../shared/updater/ztc-release-repo'
+import { summarizeReleaseBody } from './release-body-summary'
 import { PELAGO_RELEASE_NOTES } from '../../../shared/ztc-bots/pelago-release-notes'
 
 const SAFE_VERSION_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]{1,64})?$/
@@ -15,54 +16,6 @@ export type FetchChangelogOptions = {
 function sanitizeInline(raw: string, maxLen: number): string {
   const clean = raw.replace(CONTROL_CHAR_RE, ' ').replace(/\s+/g, ' ').trim()
   return clean.length > maxLen ? `${clean.slice(0, maxLen - 1).trimEnd()}…` : clean
-}
-
-/** Converts a GitHub Release markdown body into a concise, plain-text highlight summary. */
-export function summarizeRemoteReleaseBody(markdown: string, maxLen = 340): string {
-  const lines = markdown.replace(/\r\n?/g, '\n').split('\n')
-  const snippets: string[] = []
-  let inFence = false
-  for (const rawLine of lines) {
-    const trimmed = rawLine.trim()
-    if (trimmed.startsWith('```')) {
-      inFence = !inFence
-      continue
-    }
-    if (inFence || !trimmed) {
-      continue
-    }
-    if (
-      /^#{1,6}\s*$/.test(trimmed) ||
-      /^[-*_]{3,}$/.test(trimmed) ||
-      trimmed.startsWith('![') ||
-      /^\|[\s:|-]+\|$/.test(trimmed) ||
-      trimmed.startsWith('<!--')
-    ) {
-      continue
-    }
-    // Bound per-line length and use non-overlapping character classes to prevent quadratic ReDoS.
-    const bounded = trimmed.slice(0, 1_024)
-    const plain = bounded
-      .replace(/!\[[^[\]]*\]\([^()]*\)/g, '')
-      .replace(/\[([^[\]]+)\]\([^()]*\)/g, '$1')
-      .replace(/<[^<>]{1,120}>/g, ' ')
-      .replace(/^#{1,6}\s+/, '')
-      .replace(/^>\s*\[![A-Z]+\]\s*/, '')
-      .replace(/^>\s*/, '')
-      .replace(/^[-*+]\s+/, '• ')
-      .replace(/[*_`~]/g, '')
-      .replace(CONTROL_CHAR_RE, ' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-    if (!plain || plain.length < 4) {
-      continue
-    }
-    snippets.push(plain)
-    if (snippets.join(' ').length >= maxLen + 80 || snippets.length >= 6) {
-      break
-    }
-  }
-  return sanitizeInline(snippets.join(' '), maxLen)
 }
 
 async function readBoundedText(response: Response, maxBytes: number): Promise<string | null> {
@@ -166,8 +119,7 @@ async function fetchRemoteGithubReleaseChangelog(
       typeof parsed.name === 'string' && parsed.name.trim()
         ? sanitizeInline(parsed.name, 120)
         : `Pelago ${tag}`
-    const description =
-      typeof parsed.body === 'string' ? summarizeRemoteReleaseBody(parsed.body) : ''
+    const description = typeof parsed.body === 'string' ? summarizeReleaseBody(parsed.body) : ''
     if (!description) {
       return null
     }

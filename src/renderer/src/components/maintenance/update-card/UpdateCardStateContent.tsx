@@ -163,6 +163,7 @@ export function UpdateCardStateContent({
     : (status.releaseUrl ?? getReleaseNotesUrlForVersion(status.version))
   return changelog?.release ? (
     <UpdateAvailableRichContent
+      version={status.version}
       release={changelog.release}
       releasesBehind={changelog.releasesBehind}
       prefersReducedMotion={prefersReducedMotion}

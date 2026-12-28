@@ -33,6 +33,7 @@ function renderBoth(shown: Omit<typeof release, 'chinese'>): void {
   render(
     <>
       <UpdateAvailableRichContent
+        version="9.9.9"
         release={shown}
         releasesBehind={null}
         onUpdate={vi.fn()}
@@ -61,10 +62,11 @@ describe('update card language', () => {
   ])('%s', (lang, title, description) => {
     language.current = lang
     renderBoth(release)
-    expect(screen.getAllByRole('heading').map((h) => h.textContent?.endsWith(title))).toEqual([
-      true,
-      true
+    expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual([
+      'Pelago v9.9.9 is available',
+      'Downloading Pelago v9.9.9'
     ])
+    expect(screen.getAllByText(title)).toHaveLength(2)
     expect(screen.getAllByText(description)).toHaveLength(2)
   })
 
@@ -72,5 +74,23 @@ describe('update card language', () => {
     language.current = 'zh'
     renderBoth({ ...release, chinese: undefined } as never)
     expect(screen.getAllByText('Chats open sooner.')).toHaveLength(2)
+  })
+
+  it('lists each change on its own line, and does not repeat the version as a headline', () => {
+    language.current = 'zh'
+    renderBoth({
+      ...release,
+      chinese: undefined,
+      title: 'Pelago v9.9.9',
+      description: '修复了升级问题。\n• 第一项\n• <b>第二项</b>'
+    } as never)
+    expect(screen.queryByText('Pelago v9.9.9')).toBeNull()
+    expect(screen.getAllByText('修复了升级问题。')).toHaveLength(2)
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      '第一项',
+      '<b>第二项</b>',
+      '第一项',
+      '<b>第二项</b>'
+    ])
   })
 })

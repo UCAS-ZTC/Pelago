@@ -1795,6 +1795,10 @@
     }
   },
   "updates": {
+    "card": {
+      "availableTitle": "Pelago v{{version}} is available",
+      "downloadingTitle": "Downloading Pelago v{{version}}"
+    },
     "installOnQuit": {
       "quit": "Quit Pelago"
     }
