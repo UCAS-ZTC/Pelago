@@ -6,7 +6,7 @@ import type {
   AgentJournalTurnLifecycle
 } from '../../shared/agent-session/journal/agent-session-journal-types'
 import { structuredAgentSessionTurnReply } from '../../shared/agent-session/requests/structured-agent-session-turn-reply'
-import { structuredAgentSessionTurnFailureLine } from '../../shared/agent-session/requests/structured-agent-session-turn-failure'
+import { structuredAgentSessionTurnErrorLine } from '../../shared/agent-session/requests/structured-agent-session-turn-failure'
 import { structuredAgentSessionSendTurn } from '../../shared/structured-agent-session-send-turn'
 import { readAgentJournalTurnOutcome } from '../../shared/agent-session/lifecycle/records/agent-session-turn-record'
 import type { StructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-host'
@@ -109,7 +109,7 @@ async function readRunTurn(host: BotTurnHost, send: BotRunSend): Promise<BotTurn
     outcome,
     message: (outcome === 'success' ? reply?.botProse : undefined) || reply?.prose || '',
     ...(outcome === 'failure'
-      ? { error: structuredAgentSessionTurnFailureLine(items, sent.itemId) }
+      ? { error: structuredAgentSessionTurnErrorLine(items, sent.itemId) }
       : {})
   }
 }

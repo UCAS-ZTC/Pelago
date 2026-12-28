@@ -3,6 +3,7 @@ import type { Bot } from '../../shared/bot-types'
 import { resolveEffectiveWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import { botOfSession, botOfSessionOrPersona } from '../bots/bot-session-tabs'
 import { botTurnFor } from '../bots/bot-turn-for'
+import { ownerActsInTurn } from '../bots/bot-turn-recorded'
 import { readZtcSharedDefaults } from '../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import { sendCollabImFile } from '../im-bridge/im-bridge-collab-send-file'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -98,10 +99,7 @@ export function createPelagoDirectCollabServices(
       resolveEffectiveWebAccessPolicy(await readZtcSharedDefaults().catch(() => null), bot),
     executionGovernance,
     notifyWorkspaceFileChanged: (input) => notifyCollabWorkspaceFileChanged(runtime, input),
-    isOwnerActingTurn: async (sessionId) =>
-      (await botTurnFor(runtime, sessionId, { verifiedSessionId: sessionId }).catch(
-        () => 'none'
-      )) === 'owner',
+    isOwnerActingTurn: (sessionId, turnId) => ownerActsInTurn(runtime, sessionId, turnId),
     isActiveIsolatedPipelineSession: (sessionId) =>
       runtime.pelagoPipelines?.isIsolatedWorktreeSession?.(sessionId) === true,
     hasActivePipelineSession: (sessionId) =>

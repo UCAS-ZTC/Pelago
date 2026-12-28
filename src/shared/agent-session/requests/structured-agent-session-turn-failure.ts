@@ -81,6 +81,25 @@ export function structuredAgentSessionTurnFailureLine(
   return undefined
 }
 
+/** As the failure line; without a typed failure or a provider's own error, the turn's newest error row
+ *  still says why. For showing to people: failover reads only the stricter line. */
+export function structuredAgentSessionTurnErrorLine(
+  items: readonly AgentJournalRenderItem[],
+  turnItemId: string
+): string | undefined {
+  const line = structuredAgentSessionTurnFailureLine(items, turnItemId)
+  if (line) {
+    return line
+  }
+  for (const body of turnStatusRows(items, turnItemId)) {
+    const text = body.tone === 'error' && !body.failure ? failureLine(body.text ?? '') : ''
+    if (text) {
+      return text
+    }
+  }
+  return undefined
+}
+
 /** One redacted line saying why a send was refused before any turn, such as "Codex couldn't start:
  *  <details>". */
 export function structuredAgentSessionRefusalLine(

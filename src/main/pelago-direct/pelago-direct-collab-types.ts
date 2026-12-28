@@ -28,13 +28,15 @@ export type PelagoDirectCollabServices = {
   readWebAccessPolicy?: (bot?: { webAccessEnabled?: boolean } | null) => Promise<PelagoWebAccessPolicy>
   executionGovernance?: PelagoDirectExecutionGovernanceBridge
   notifyWorkspaceFileChanged?: (input: { sessionId: string; path: string; cwd?: string }) => void
-  isOwnerActingTurn?: (sessionId: string) => Promise<boolean>
+  /** Whether this very turn acts for the owner; it waits until the chat holds the turn. */
+  isOwnerActingTurn?: (sessionId: string, turnId: string) => Promise<boolean>
   isActiveIsolatedPipelineSession?: (sessionId: string) => boolean
   hasActivePipelineSession?: (sessionId: string) => boolean
   executeOwnerPipelineSlashCommand?: (input: {
     sessionId: string
     workspaceId: string | null
     rawText: string
+    turnId?: string
     botToolsToken?: string
   }) => Promise<{ replyText: string; startedRunId?: string }>
   dispatchDelegation: (
