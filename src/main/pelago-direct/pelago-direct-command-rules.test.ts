@@ -176,7 +176,7 @@ describe('variables and folders', () => {
     const started = performance.now()
     const chain = Array.from({ length: 90 }, (_, index) => `cd d${index}`).join('; ')
     expect(asks(`${chain}; npm test`)).toBe(true)
-    expect(asks('a=xxxxxxxx; ' + 'a=$a$a; '.repeat(100))).toBe(false)
+    expect(asks(`a=xxxxxxxx; ${'a=$a$a; '.repeat(100)}`)).toBe(false)
     expect(performance.now() - started).toBeLessThan(500)
   })
 })

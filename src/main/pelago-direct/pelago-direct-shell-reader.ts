@@ -129,6 +129,8 @@ class ShellReader {
         return found
       }
       const lineEnd = this.match(/[\\\x60^]\r?\n/y)
+      const variable = this.match(/\$\{([\w:]+)\}/y)
+      const hereString = started ? null : this.match(/@(['"])[ \t]*\r?\n/y)
       if (lineEnd && (char === escape || (escape === '\x60' && (char === '^' || !started)))) {
         this.index += lineEnd[0].length
         if (escape === '\x60') {
@@ -147,8 +149,8 @@ class ShellReader {
       } else if (char === '<' && following === '#' && text.includes('#>', start)) {
         endWord()
         this.skipComment('#>')
-      } else if (char === '@' && !started && this.match(/@(['"])[ \t]*\r?\n/y)) {
-        const value = this.readHereString(current, readInner)
+      } else if (hereString) {
+        const value = this.readHereString(hereString, current, readInner)
         add(value, true, start)
       } else if (char === "'") {
         const end = text.indexOf("'", start + 1)
@@ -174,10 +176,9 @@ class ShellReader {
         this.index += 2
         readInner(')')
         add(UNKNOWN_TEXT, false, start)
-      } else if (char === '$' && this.match(/\$\{([\w:]+)\}/y)) {
-        const [whole, name] = this.match(/\$\{([\w:]+)\}/y)!
-        this.index += whole.length
-        add(`$${name}`, false, start)
+      } else if (variable) {
+        this.index += variable[0].length
+        add(`$${variable[1]}`, false, start)
       } else if (/[<>]/.test(char) || (char === '&' && following === '>')) {
         if (!started || quoted || !/^[\d*]$/.test(word)) {
           endWord()
@@ -256,10 +257,10 @@ class ShellReader {
 
   /** PowerShell's `@'` ... `'@`, each on a line of its own. */
   private readHereString(
+    [opening, quote]: RegExpExecArray,
     command: RawCommand,
     readInner: (closer: ')' | '\x60') => void
   ): string {
-    const [opening, quote] = this.match(/@(['"])[ \t]*\r?\n/y)!
     const start = this.index + opening.length
     // An empty text closes on the very next line.
     const found = this.text.indexOf(`\n${quote}@`, start - 1)

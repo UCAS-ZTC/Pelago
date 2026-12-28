@@ -125,21 +125,19 @@ function isPublishName(name: string): boolean {
   return PUBLISH_NAME_RE.test(name) && !CHECKING_NAME_RE.test(name)
 }
 
-const RUNS_OTHERS: ReadonlyMap<string, readonly string[]> = new Map([
-  ...['uv', 'poetry', 'pdm', 'pipenv', 'rye', 'hatch', 'conda', 'mamba'].map((name) => [name, ['run']] as const),
-  ...['npm', 'pnpm', 'yarn', 'bundle'].map((name) => [name, ['exec']] as const),
-  ['docker', ['exec']],
-  ['podman', ['exec']],
-  ['git', ['bisect', 'run']],
-  ['corepack', []],
-  ['cross-env', []],
-  ['dotenv', []],
-  ['npx', []],
-  ['wsl', []],
-  ['cmd', []],
-  ['powershell', []],
-  ['pwsh', []]
-])
+/** Programs that start another one, with the words that stand before it. */
+const RUNS_OTHERS: readonly { programs: ReadonlySet<string>; words: readonly string[] }[] = [
+  {
+    programs: new Set(['uv', 'poetry', 'pdm', 'pipenv', 'rye', 'hatch', 'conda', 'mamba']),
+    words: ['run']
+  },
+  { programs: new Set(['npm', 'pnpm', 'yarn', 'bundle', 'docker', 'podman']), words: ['exec'] },
+  { programs: new Set(['git']), words: ['bisect', 'run'] },
+  {
+    programs: new Set(['corepack', 'cross-env', 'dotenv', 'npx', 'wsl', 'cmd', 'powershell', 'pwsh']),
+    words: []
+  }
+]
 const RUN_OPTIONS_WITH_VALUE = new Set([
   '--with', '--python', '-p', '--extra', '--group', '--project', '--directory', '--package', '--env-file', '-u',
   '--user', '-w', '--workdir', '-e', '--env', '-n', '--name', '--prefix', '-f', '-d', '-executionpolicy'
@@ -154,7 +152,7 @@ function wrappedCommand(command: ShellCommand): ShellCommand | null {
     return module !== -1 && isFirst ? started(command, command.args.slice(module + 1)) : null
   }
   const args = command.args[0] === 'compose' ? command.args.slice(1) : command.args
-  const words = RUNS_OTHERS.get(program)
+  const words = RUNS_OTHERS.find(({ programs }) => programs.has(program))?.words
   if (!words || words.some((word, index) => args[index] !== word)) {
     return null
   }

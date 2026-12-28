@@ -39,7 +39,7 @@ export function commitMessages(args: readonly ShellWord[]): ShellWord[] {
   return args.filter(
     ({ text }, index) =>
       index > start &&
-      (/^--message=/.test(text) || /^(?:-[a-z]*m|--message)$/i.test(args[index - 1]!.text))
+      (text.startsWith('--message=') ||/^(?:-[a-z]*m|--message)$/i.test(args[index - 1]!.text))
   )
 }
 
