@@ -187,8 +187,8 @@ export async function evaluateExecutionGovernanceGate(
       })
     : null
   const actorBotId = ctx.botId ?? ctx.initialBotId ?? undefined
-  // The saved path is the real file, also when a short name or a link was given.
-  const filePath = preApprovalSnap?.path ?? resolvedFile?.absPath ?? null
+  // Relative to the folder, so an employee home behind a link still counts as their own.
+  const filePath = resolvedFile?.displayPath ?? null
   if (
     isRestorablePlainDelete({
       toolName: call.name,

@@ -1,159 +1,139 @@
-// What a shell command reaches beyond its own words: folders outside the employee's home, and programs whose
-// real subcommand hides behind quotes and options. Used to decide what one approval of a matter may cover.
+// Whether a shell command names a protected place: a secret file, Pelago's own files or another employee's
+// folder, also when it gets there by `cd` and relative paths.
 import { posix } from 'node:path'
+import type { ShellCommand } from './pelago-direct-command-words'
 import {
   type DirectReadScope,
   hasShortNameSegment,
   isEmployeeHome,
-  isPlainEmployeeFile,
+  isProtectedDirectRead,
   sharedReadFolders
 } from './pelago-direct-plain-read'
 
-const TOKEN_SPLIT_RE = /[\s"'`=;|&<>()@,]+/
-/** `HEAD~1` is a revision, `ENV~1` is the short name of a file. */
-const GIT_REVISION_RE = /\bHEAD(?:[~^]\d*)+/g
-/** `~/x`, `$HOME/x`, `$env:X\x`, `%USERPROFILE%\x`: where they point is known only when they run. */
-const UNRESOLVED_FOLDER_RE =
-  /^~(?:$|[\\/])|\$\{?[\w:]+\}?[\\/]|%\w+%(?:$|[\\/])|\$\{?(?:home|env:(?:userprofile|(?:local)?appdata))\}?$/i
+const CHANGE_FOLDER = new Set(['cd', 'chdir', 'pushd', 'sl', 'set-location', 'push-location'])
+const GO_BACK = new Set(['popd', 'pop-location'])
+/** `~/x`, `$HOME`, `$dir/x`, `%USERPROFILE%\x`: where they point is known only when the command runs. */
+const UNKNOWN_PLACE_RE = /^~(?:$|\/)|\$[a-z_][\w:]*\/|%\w+%(?:$|\/)|\$(?:home|env:(?:userprofile|(?:local)?appdata))$/i
+const CURRENT_FOLDER_RE = /(?:\$pwd|%cd%)(?=$|\/)/gi
+/** What separates names inside one argument, such as `--out=x` or `file=@x`. */
+const NAME_SEPARATORS = /[\s"'`=,;@()<>]+/
+const MAX_FOLDERS = 16
 
 function toPosix(path: string): string {
   return path.trim().replaceAll('\\', '/')
+}
+
+function trimmedFolder(path: string): string {
+  return posix.normalize(toPosix(path)).replace(/\/+$/, '')
 }
 
 function isAbsolutePath(path: string): boolean {
   return path.startsWith('/') || /^[a-z]:/i.test(path)
 }
 
-/**
- * True when the command names a place that cannot be told apart from another employee's folder or Pelago's own
- * files: a short file name anywhere, or, in an employee home, a folder outside it.
- */
-export function reachesBeyondOwnFolder(
-  command: string,
-  scope: DirectReadScope,
+/** Folder names with a space or `~1` would fall apart into names of their own: `C:/Users/Li Na/...`. */
+function solidFolders(scope: DirectReadScope): { scope: DirectReadScope; solid: (text: string) => string } {
+  const odd = /[\s"'`=,;@()<>~]+/g
+  const folders = [
+    scope.launchDirectory ?? '',
+    ...(scope.readonlyAllowedDirs ?? []),
+    ...(scope.writableAllowedDirs ?? [])
+  ]
+    .map(trimmedFolder)
+    .filter((folder) => isAbsolutePath(folder) && folder.search(odd) !== -1)
+    .map((folder) => ({
+      pattern: new RegExp(
+        `${folder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replaceAll('/', '[\\\\/]')}(?=$|[\\\\/"'\`\\s;,)])`,
+        'gi'
+      ),
+      name: folder.replace(odd, '_')
+    }))
+  const solid = (text: string): string =>
+    folders.reduce((result, { pattern, name }) => result.replace(pattern, () => name), text)
+  return {
+    solid,
+    scope: {
+      ...scope,
+      launchDirectory: scope.launchDirectory && solid(scope.launchDirectory),
+      readonlyAllowedDirs: scope.readonlyAllowedDirs?.map(solid),
+      writableAllowedDirs: scope.writableAllowedDirs?.map(solid)
+    }
+  }
+}
+
+export function reachesProtectedPlace(
+  commands: readonly ShellCommand[],
+  givenScope: DirectReadScope,
   cwd?: string
 ): boolean {
-  const tokens = command
-    .replace(GIT_REVISION_RE, 'HEAD')
-    .split(TOKEN_SPLIT_RE)
-    .filter((token) => token !== '')
-  if (tokens.some((token) => hasShortNameSegment(toPosix(token)))) {
-    return true
-  }
-  if (!scope.launchDirectory || !isEmployeeHome(scope.launchDirectory)) {
-    return false
-  }
-  const home = posix.normalize(toPosix(scope.launchDirectory)).replace(/\/+$/, '')
-  const folder = cwd ? toPosix(cwd) : ''
-  const base = isAbsolutePath(folder) ? posix.normalize(folder) : posix.join(home, folder)
-  const ownFolders = [home, ...sharedReadFolders(scope)].map((path) => path.toLowerCase())
-  const isOwn = (path: string): boolean =>
-    ownFolders.includes(path.replace(/\/+$/, '').toLowerCase()) || isPlainEmployeeFile(path, scope)
-  if (!isOwn(base)) {
-    return true
-  }
-  return tokens.some((token) => {
-    const path = toPosix(token)
-    if (UNRESOLVED_FOLDER_RE.test(token)) {
-      return true
-    }
-    if (!path.split('/').includes('..')) {
+  const { scope, solid } = solidFolders(givenScope)
+  const inEmployeeHome = isEmployeeHome(scope.launchDirectory)
+  const home = scope.launchDirectory ? trimmedFolder(scope.launchDirectory) : ''
+  const ownFolders = [home, ...sharedReadFolders(scope)].map((folder) => folder.toLowerCase())
+
+  const isUnknown = (place: string): boolean => UNKNOWN_PLACE_RE.test(place)
+  const isProtected = (path: string): boolean => {
+    const place = trimmedFolder(path)
+    if (place === '' || ownFolders.includes(place.toLowerCase())) {
       return false
     }
-    return isAbsolutePath(path) || !isOwn(posix.join(base, path))
-  })
-}
-
-const MAX_NESTED_COMMANDS = 3
-
-/** The words of a command line with quotes removed; an empty word ends a command. A quoted text may be a command
- *  line itself (`cmd /c "git push"`), so its words follow at the end. */
-function commandWords(command: string, depth = 0): string[] {
-  const words: string[] = []
-  const nested: string[] = []
-  let word = ''
-  let quoted = false
-  let quote = ''
-  const flush = (): void => {
-    if (word !== '' || quoted) {
-      words.push(word)
-      if (/\s/.test(word) && depth < MAX_NESTED_COMMANDS) {
-        nested.push('', ...commandWords(word, depth + 1))
-      }
-    }
-    word = ''
-    quoted = false
+    const inHome = home !== '' && place.toLowerCase().startsWith(`${home.toLowerCase()}/`)
+    return isProtectedDirectRead(inHome ? place.slice(home.length + 1) : place, scope)
   }
-  for (const char of command) {
-    if (quote) {
-      if (char === quote) {
-        quote = ''
-      } else {
-        word += char
-      }
-    } else if (char === '"' || char === "'") {
-      quote = char
-      quoted = true
-    } else if (/[\s;&|(){}`]/.test(char)) {
-      flush()
-      if (!/[ \t]/.test(char)) {
-        words.push('')
-      }
-    } else {
-      word += char
-    }
-  }
-  flush()
-  return [...words, ...nested]
-}
-
-const GIT_OPTIONS_WITH_VALUE = new Set([
-  '-c',
-  '--git-dir',
-  '--work-tree',
-  '--namespace',
-  '--config-env',
-  '--attr-source',
-  '--super-prefix'
-])
-const GIT_SINGLE_APPROVAL = new Set([
-  'push',
-  'clean',
-  'config',
-  'remote',
-  'filter-branch',
-  'filter-repo',
-  'update-ref',
-  'stash',
-  'restore',
-  'send-email',
-  // These take an address of the employee's choice.
-  'clone',
-  'ls-remote',
-  'submodule'
-])
-
-/** `git push` and other git commands that publish or drop work, however quoted: `& "C:\...\git.exe" "push"`. */
-export function runsSingleApprovalGitCommand(command: string): boolean {
-  const words = commandWords(command)
-  return words.some((word, start) => {
-    if (!/(?:^|[\\/])git(?:\.exe|\.cmd)?$/i.test(word)) {
-      return false
-    }
-    let index = start + 1
-    while (words[index]?.startsWith('-')) {
-      // `-C` and `-c` both take a value.
-      index += GIT_OPTIONS_WITH_VALUE.has(words[index]!.toLowerCase()) ? 2 : 1
-    }
-    const end = words.indexOf('', index)
-    const rest = words.slice(index + 1, end === -1 ? undefined : end)
-    const name = (words[index] ?? '').toLowerCase()
+  const isProtectedFolder = (folder: string): boolean =>
+    hasShortNameSegment(folder) ||
+    (isUnknown(folder) ? inEmployeeHome : isProtected(folder))
+  const namesProtectedPlace = (name: string, folders: readonly string[]): boolean => {
+    const path = toPosix(name).replace(CURRENT_FOLDER_RE, '.')
     return (
-      GIT_SINGLE_APPROVAL.has(name) ||
-      rest.some((option) =>
-        /^(?:--force\S*|-f|--hard|--discard-changes|-d|--delete|\S+:\/\/\S+)$/i.test(option)
-      ) ||
-      (name === 'checkout' && rest.some((option) => option === '--' || option === '.'))
+      isProtected(path) ||
+      isProtected(path.replace(/[*?]+/g, '')) ||
+      (inEmployeeHome && isUnknown(path)) ||
+      (!isAbsolutePath(path) &&
+        path.split('/').includes('..') &&
+        folders.some((folder) => isAbsolutePath(folder) && isProtected(posix.join(folder, path))))
     )
-  })
+  }
+
+  const start = solid(toPosix(cwd ?? ''))
+  let folders = [isAbsolutePath(start) ? start : posix.join(home, start)]
+  const seen = new Set(folders)
+  for (const { before, program, args } of commands) {
+    // Only `&&` makes sure that the folder before it was really entered, and `)` leaves it again.
+    if (!before.endsWith('&&') || /[)}]/.test(before)) {
+      folders = [...seen]
+    }
+    // PowerShell and cmd also accept `cd..`.
+    const attached = /^(?:cd|chdir)(\.\..*)$/.exec(program)?.[1]
+    const given = attached ?? args.find((arg) => !/^(?:-\w+|\/d)$/i.test(arg)) ?? '~'
+    if (GO_BACK.has(program) || (CHANGE_FOLDER.has(program) && given === '-')) {
+      folders = [...seen]
+    } else if (attached || CHANGE_FOLDER.has(program)) {
+      // Entering a folder is harmless; what runs there is judged below.
+      const target = solid(toPosix(given)).replace(CURRENT_FOLDER_RE, '.')
+      folders = folders.map((folder) => {
+        if (isAbsolutePath(target) || /^[~$%]/.test(target)) {
+          return target
+        }
+        return isAbsolutePath(folder) ? posix.join(folder, target) : `${folder}/${target}`
+      })
+      folders.forEach((folder) => seen.add(folder))
+    } else {
+      const names = [program, ...args]
+        .flatMap((arg) => solid(arg).split(NAME_SEPARATORS))
+        .filter((name) => name !== '')
+      // `dev~1` is a git revision.
+      const isRevision = (name: string): boolean =>
+        program === 'git' && !args.includes('--no-index') && !name.includes('\\')
+      if (
+        folders.length > MAX_FOLDERS ||
+        folders.some(isProtectedFolder) ||
+        names.some((name) => !isRevision(name) && hasShortNameSegment(toPosix(name))) ||
+        names.some((name) => namesProtectedPlace(name, folders))
+      ) {
+        return true
+      }
+    }
+  }
+  return false
 }

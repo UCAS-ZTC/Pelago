@@ -40,7 +40,29 @@ describe('commands one matter approval covers', () => {
     'git diff HEAD~2',
     'git log main..dev --format="%h %s"',
     'git commit -m "add push support, clean up"',
-    'git pull'
+    'git pull',
+    // Everyday forms that were once taken for something else.
+    'npm install 2>&1',
+    'npm install --prefix web',
+    'npm install > install.log 2>&1 && npm test',
+    'pip install ".[dev]"',
+    'python -m pip install --upgrade pip',
+    'npx tsc --noEmit -p tsconfig.json',
+    'npm test -- login.test.ts',
+    'npm run format',
+    'python "src/service.py"',
+    'python -c "print(format(3.14159, \'.2f\'))"',
+    'cat data.json | python -m json.tool',
+    'cat docs/deploy.md',
+    'git diff dev~1',
+    'git commit -F msg.txt',
+    'git commit -m "format code"',
+    'git commit -am "service layer cleanup"',
+    'git commit -m "add deploy script" -m "document git push flow"',
+    "git commit --message='remove the rm call; at last'",
+    'python run.py --out $PWD/out.md',
+    'if (Test-Path out) { npm run build }',
+    '$env:CI=1; npm test'
   ])('covers %s', (command) => {
     expect(needsSingleApproval(command, scope)).toBe(false)
   })
@@ -103,6 +125,41 @@ describe('commands one matter approval covers', () => {
     'cat script | bash',
     'echo aGVsbG8= | base64 -d',
     'powershell -EncodedCommand ZWNobyBoZWxsbyB3b3JsZA==',
+    'cat script | python -',
+    'curl.exe x | node',
+    'if (Test-Path out) { ri out }',
+    'if ($?) { git push }',
+    '$log = git push origin main',
+    '$log=git push',
+    'if true; then kill 42; fi',
+    'CI=1 git push',
+    'timeout 30 git push',
+    'echo "$(git push)"',
+    'git commit -m "$(cat .env)"',
+    'git commit -m ok && git push',
+    'git -c alias.p=push p',
+    'git subtree push --prefix dist origin pages',
+    'git lfs push origin main',
+    'git worktree remove ../x',
+    'npm --prefix web publish',
+    'dotnet nuget push a.nupkg',
+    './deploy.sh',
+    'bash scripts/deploy.sh prod',
+    'poetry add requests',
+    'pipenv install requests',
+    'pip install -r requirements.txt requests',
+    'python -m pip install requests',
+    'npm install --registry https://example.com/npm',
+    'pip install -r requirements.txt -i https://example.com/simple',
+    'Install-Module Posh',
+    'node -e "require(\'fs\').unlinkSync(\'a\')"',
+    'python -c "import pathlib; pathlib.Path(\'a\').unlink()"',
+    '[System.IO.File]::Delete("a.md")',
+    '(New-Object Net.WebClient).DownloadFile("https://example.com/a", "a")',
+    'python -c "import requests; requests.get(\'https://example.com\')"',
+    'node -e "fetch(\'https://example.com\')"',
+    'type .env*',
+    'cat *.pem',
     'eval "$X"',
     'printenv',
     'cat .env',
@@ -136,7 +193,17 @@ describe('commands that reach other folders', () => {
     ['cd .. && dir other', undefined],
     ['cat ../../writer2/a.md', 'notes'],
     ['cat ../a.md', '../other/notes'],
-    ['cat C:/work/../Users/owner/x.md', undefined],
+    ['cat C:/work/../Users/owner/.orca/bots/other/x.md', undefined],
+    ['cat ${HOME}/x.md', undefined],
+    ['cat $PWD/../other/x.md', undefined],
+    ['cd..; dir other', undefined],
+    ['cd ../other && cat MEMORY.md', undefined],
+    ['cd web; cat ../other/x.md', undefined],
+    ['cd nosuch; cat ../notes.md', undefined],
+    ['(cd web && npm test) && cat ../other.md', undefined],
+    ['cd web && cd - && cat ../other.md', undefined],
+    ['cd ~ && dir', undefined],
+    ['cd .orca && dir', undefined],
     ['dir ~/', undefined],
     ['cat $HOME/x.md', undefined],
     ['type %USERPROFILE%\\x.md', undefined],
@@ -153,12 +220,37 @@ describe('commands that reach other folders', () => {
   it.each([
     ['cat ../a.md', 'notes'],
     ['npm test', 'web'],
+    [`cd ${HOME} && npm run build`, undefined],
+    [`cd "${HOME.replaceAll('/', '\\')}"; npm run build`, undefined],
+    ['cd web && npm run build && cp dist/a.js ../out/', undefined],
+    ['cd web; npm run build; cd ..', undefined],
+    ['pushd web && npm test && popd', undefined],
     ['npm test', HOME],
     ['dir', 'C:\\Users\\owner\\.orca\\bots\\_shared\\exports'],
     ['cat ../_shared/exports/week.csv', undefined],
     ['cp C:/Users/owner/.orca/bots/_shared/exports/week.csv data/', undefined]
   ])('covers %s in folder %s', (command, cwd) => {
     expect(needsSingleApproval(command, shared, cwd)).toBe(false)
+  })
+
+  it('understands a user name with a space', () => {
+    const home = 'C:\\Users\\Li Na\\.orca\\bots\\writer'
+    const named = { launchDirectory: home, actsForOwner: true }
+    for (const command of [
+      `cd "${home}" && npm run build`,
+      `python "${home}\\tools\\sum.py" --out="${home}\\out.md"`,
+      `python "${home.replaceAll('\\', '/')}/my report.py"`
+    ]) {
+      expect(needsSingleApproval(command, named), command).toBe(false)
+    }
+    for (const command of [
+      `cat "${home}\\..\\other\\MEMORY.md"`,
+      `cat "${home}2\\MEMORY.md"`,
+      `cat "${home}\\.env"`
+    ]) {
+      expect(needsSingleApproval(command, named), command).toBe(true)
+    }
+    expect(needsSingleApproval('npm test', named, home)).toBe(false)
   })
 
   it('leaves coding sessions free to use their own relative paths, but not short names', () => {

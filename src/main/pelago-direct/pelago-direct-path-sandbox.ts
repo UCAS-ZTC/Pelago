@@ -37,6 +37,7 @@ export {
   assertProtectedRemoteWorkspacePath,
   resolveRemotePosixPath
 } from './workspace-bridge/direct-workspace-bridge'
+import { hasShortNameSegment } from './pelago-direct-plain-read'
 import { isSensitiveWorkspaceSecretPath } from './pelago-direct-tool-registry'
 import {
   assertNotProtectedBotToolsPath,
@@ -90,6 +91,12 @@ async function resolveRootAndCandidate(
       `Path "${rawPath}" escapes workspace directory "${launchDirectory}".`
     )
   }
+  // The rules for protected files go by name, so a Windows short name has to be spelled out first.
+  const given = toDisplayRelPath(realRoot, resolved)
+  const real = toDisplayRelPath(realRoot, realTarget)
+  if (hasShortNameSegment(given) && given.toLowerCase() !== real.toLowerCase()) {
+    throw new PathSandboxError(`"${given}" is the short name of "${real}". Use the full name.`)
+  }
   return { realRoot, resolved, realTarget }
 }
 
@@ -120,7 +127,7 @@ export async function resolveSandboxedReadPath(
       if (allowed) {
         assertSensitiveReadAllowed(
           allowed.displayPath,
-          [allowed.displayPath, allowed.targetPath],
+          [allowed.displayPath, allowed.targetPath, allowed.grantedPath ?? allowed.targetPath],
           options
         )
         return { ...allowed, isExternalReadonly: true }

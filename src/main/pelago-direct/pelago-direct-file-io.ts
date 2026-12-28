@@ -18,6 +18,7 @@ import {
   formatHashlineLine,
   type HashlineApplyResult
 } from './pelago-direct-hashline'
+import { isSensitiveWorkspaceSecretPath } from './pelago-direct-tool-registry'
 import { computeBridgeDiff } from './workspace-bridge/direct-workspace-bridge'
 
 export const MAX_DIRECT_READ_FILE_BYTES = 2 * 1024 * 1024
@@ -254,5 +255,12 @@ export function applyDirectHashlineEditsToText(
   beforeText: string,
   rawEdits: readonly unknown[]
 ): HashlineApplyResult {
-  return applyHashlineEdits(beforeText, rawEdits, { displayPath })
+  const result = applyHashlineEdits(beforeText, rawEdits, { displayPath })
+  // A rejected edit quotes the lines around it, which would show a protected file without approval.
+  return !result.ok && result.mismatches.length > 0 && isSensitiveWorkspaceSecretPath(displayPath)
+    ? {
+        ...result,
+        errorText: `Hashline edit rejected for ${displayPath}: the anchors do not match the file. Its lines are not shown because the file is protected. Read it again with read_file.`
+      }
+    : result
 }
