@@ -13,19 +13,9 @@ const MAX_PREVIEW_DEPTH = 2
 const MAX_TOOL_RUN_SUMMARY_PARTS = 3
 // Prefer search term over command when classified rows carry both. directory labels scans/listings but is not an open-file target:
 // mobile would offer a dead file link to that folder.
-const PRIMARY_ARG_KEYS = [
-  'query',
-  'pattern',
-  'directory',
-  'command',
-  'cmd',
-  'url',
-  'description',
-  // A task Pelago assigns or reports on: its words, rather than its raw arguments.
-  'title',
-  'summary'
-] as const
 const BRIEF_ARG_KEYS = ['query', 'pattern', 'directory', 'command', 'cmd', 'url'] as const
+// Title and summary: a task Pelago assigns or reports on reads as its words, not its raw arguments.
+const PRIMARY_ARG_KEYS = [...BRIEF_ARG_KEYS, 'description', 'title', 'summary'] as const
 const COMMAND_ARG_KEYS = ['command', 'cmd'] as const
 export const MAX_TOOL_DETAIL_LENGTH = 4000
 
