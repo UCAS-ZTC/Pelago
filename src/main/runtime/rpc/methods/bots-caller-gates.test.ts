@@ -70,6 +70,16 @@ function makeContext(opts: {
 }
 
 describe('bots.update & bots.avatar.upload cross-bot and owner gates (P0-12a-part2)', () => {
+  it('keeps retry owner-only, even on self, and never mixes retries with writes', async () => {
+    const update = BOT_METHODS.find((method) => method.name === 'bots.update')!
+    const bot = makeContext({ caller: { kind: 'local-cli' }, botCliSessionId: 'sess-bot-a' })
+    const owner = makeContext({ caller: { kind: 'desktop' } })
+    const params = { botId: 'bot-a', updates: {}, retryModelSyncId: crypto.randomUUID() }
+    await expect(update.handler(params as never, bot)).rejects.toThrow(/only the owner/i)
+    await expect(update.handler({ ...params, updates: { paused: true } } as never, owner))
+      .rejects.toThrow(/separately/)
+  })
+
   it('blocks a bot-cli session from mutating any other bot via bots.update', () => {
     const ctx = makeContext({ caller: { kind: 'local-cli' }, botCliSessionId: 'sess-bot-a' })
     expect(() => assertBotUpdateOwnerGates({ sidebarOrder: 2 }, ctx, 'bot-b')).toThrow(

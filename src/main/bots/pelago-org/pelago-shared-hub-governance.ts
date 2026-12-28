@@ -28,7 +28,9 @@ const RESTRICTED_READABLE_AUDIT_ACTIONS: ReadonlySet<PelagoGovernanceAuditRecord
     'department.delete',
     'group_meta.set',
     'shared_soul.set',
-    'shared_defaults.set'
+    'shared_defaults.set',
+    'shared_memory.edit',
+    'shared_memory.undo'
   ])
 
 function scrubAuditValue(value: unknown, vaultSecrets: readonly string[]): unknown {

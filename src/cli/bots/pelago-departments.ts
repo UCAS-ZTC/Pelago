@@ -10,6 +10,7 @@ import type { CommandHandler } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { callBots, findBot } from './bot'
+import { buildPelagoDepartmentMemoryHandlers } from './pelago-department-memory-cli'
 import { pelagoCliBotCaller } from './pelago-governance'
 
 type OrgDeptState = {
@@ -305,5 +306,6 @@ export const PELAGO_DEPARTMENT_HANDLERS: Record<string, CommandHandler> = {
         `Updated MEMORY.md for department "${existing.name}".`
       )
     )
-  }
+  },
+  ...buildPelagoDepartmentMemoryHandlers(requireDept)
 }

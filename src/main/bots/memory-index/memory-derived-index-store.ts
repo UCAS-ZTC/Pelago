@@ -184,7 +184,8 @@ export class PelagoDerivedMemoryIndexStore {
       vectorWeight: options.vectorWeight ?? 0.55,
       bm25Weight: options.bm25Weight ?? 0.35,
       recencyWeight: options.recencyWeight ?? 0.1,
-      orderBy: options.orderBy ?? 'hybrid'
+      orderBy: options.orderBy ?? 'hybrid',
+      minSemanticOnlyCosine: this.provider.isLocalZeroToken ? 0.45 : 0.3
     })
     return {
       dryRun: Boolean(options.dryRun),

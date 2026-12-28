@@ -202,7 +202,7 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
           launch: launch ?? null,
           modelFabric: decisionFabric
         })
-        await syncBotAfterOwnerModelUpdate(context.runtime, bot, updated, {
+        const sync = await syncBotAfterOwnerModelUpdate(context.runtime, bot, updated, {
           agent: true,
           launch: true,
           modelFabric: true
@@ -229,6 +229,9 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
             afterJson: snap(updated)
           })
           .catch(() => undefined)
+        if (sync?.warning) {
+          return { ok: true as const, scope, applied: 'partial' as const, decision, modelSyncWarning: sync.warning }
+        }
         return { ok: true as const, scope, applied: 'immediate' as const, decision }
       }
 

@@ -31,7 +31,7 @@ describe('Finding #8: friendly Local-First webhooks_unavailable error', () => {
     expect((caught as Error).message).toBe(WEBHOOKS_UNAVAILABLE_MESSAGE)
     expect((caught as Error).message).toContain('Local-First')
     expect((caught as Error).message).toContain('Cloud Compatibility')
-    expect((caught as Error).message).toContain('pelago event list')
+    expect((caught as Error).message).toContain('pelago event rules list')
 
     // Verify RPC dispatcher maps it cleanly with preserved code + friendly message
     const mapped = mapDispatcherError(
@@ -43,7 +43,7 @@ describe('Finding #8: friendly Local-First webhooks_unavailable error', () => {
     if (!mapped.ok) {
       expect(mapped.error.code).toBe('webhooks_unavailable')
       expect(mapped.error.message).toContain('Local-First')
-      expect(mapped.error.message).toContain('pelago event list')
+      expect(mapped.error.message).toContain('pelago event rules list')
     }
   })
 })

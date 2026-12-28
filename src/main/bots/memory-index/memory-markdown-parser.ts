@@ -1,7 +1,13 @@
 // Read-only Markdown MEMORY.md parser & `memory-chronology` temporal ordering extractor (100% ASCII-safe regexes).
 import { createHash } from 'node:crypto'
 import { readFile, stat } from 'node:fs/promises'
+import { ZTC_SHARED_MEMORY_SEED_INTROS } from '../../../shared/ztc-bots/ztc-shared-seed-templates'
 import type { MemoryMarkdownSource, ParsedMemoryEntry } from './memory-index-types'
+
+const SHARED_MEMORY_BOILERPLATE_SET = new Set(
+  ZTC_SHARED_MEMORY_SEED_INTROS.map((line) => line.trim())
+)
+const HTML_COMMENT_ONLY_RE = /^<!--[\s\S]*-->$/
 
 const ISO_DATE_TIME_RE =
   /\b(20\d{2})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(?:[T\s]([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?)?\b/
@@ -60,7 +66,12 @@ export function parseMemoryMarkdownContent(
   const flushPending = (endLine: number) => {
     const text = pendingLines.join('\n').trim()
     pendingLines = []
-    if (!text || text.length < 3) {
+    if (
+      !text ||
+      text.length < 3 ||
+      SHARED_MEMORY_BOILERPLATE_SET.has(text) ||
+      HTML_COMMENT_ONLY_RE.test(text)
+    ) {
       return
     }
     lineOrder += 1

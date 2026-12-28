@@ -343,7 +343,8 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
   /** Something a bot's settings or cards show changed on this host; windows and phones re-read.
    *  Unscoped, every reader re-reads. */
   notifyBotsChanged(scope: BotChangeScope = {}): void {
-    this.botChangeNotices.changed(scope)
+    // A one-shot retry belongs to the local owner, never coalesce it with other bot changes.
+    return scope.modelSyncWarning ? this.notifier?.botsChanged?.(scope) : this.botChangeNotices.changed(scope)
   }
 
   /** This host's waiting access requests changed; windows and phones re-read them. */

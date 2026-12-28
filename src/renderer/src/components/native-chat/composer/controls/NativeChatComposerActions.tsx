@@ -315,6 +315,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
             content: (
               <NativeChatContextUsageRing
                 usage={contextUsage}
+                direct={agent === 'pelago-direct'}
                 onCompactNow={onCompactNow}
                 compacting={compacting}
                 compactDisabled={compactDisabled}

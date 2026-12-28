@@ -163,7 +163,7 @@ export function createStructuredAttentionMobileDelivery(
       const readOrchestration = () => deps.readOrchestration(paneKey)
       if (
         deps.isMuted(scope, news) ||
-        isCoordinatorOnlyChatNews(edge, news.agentState, readOrchestration)
+        isCoordinatorOnlyChatNews(edge, news.agentState, readOrchestration, summary?.latestPrompt)
       ) {
         return
       }

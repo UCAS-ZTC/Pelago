@@ -158,6 +158,7 @@ const BotMemberKeySchema = lazyZodSchema(() =>
 export const BotUpdate = lazyZodSchema(() =>
   z.object({
     botId: requiredString('Missing bot id'),
+    retryModelSyncId: z.uuid().optional(),
     updates: z
       .object({
         name: BotNameSchema.optional(),

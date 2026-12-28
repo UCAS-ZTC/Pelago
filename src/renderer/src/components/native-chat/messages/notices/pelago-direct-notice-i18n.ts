@@ -51,6 +51,9 @@ export function isPelagoDirectDiagnosticNotice(text: string): boolean {
 
 export function localizePelagoDirectTurnNotice(text: string, t: Translate): string {
   const trimmed = text.trim()
+  if (trimmed === 'The automatic summary could not be saved. This turn can continue, but later turns may need to summarize again.') {
+    return t('pelago.direct.autoSummarySaveFailed', trimmed)
+  }
   if (UPSTREAM_STREAM_RESET_RE.test(trimmed)) {
     return t(
       'pelago.direct.upstreamStreamReset',

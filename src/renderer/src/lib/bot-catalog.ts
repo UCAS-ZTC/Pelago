@@ -3,15 +3,12 @@ import { useContext, useMemo, useSyncExternalStore } from 'react'
 import type { Bot } from '../../../shared/bot-types'
 import type { BotMemoryHistoryView } from '../../../shared/bots/bot-memory-history'
 import type { BotListWait } from '../../../shared/bots/bot-list-waits'
-import {
-  applyBotUpdates,
-  type BotCreateParams,
-  type BotDeleteParams,
-  type BotSessionStartParams,
-  type BotTakeOverParams,
-  type BotUpdateParams
+import type {
+  BotDeleteParams,
+  BotSessionStartParams,
+  BotTakeOverParams
 } from '../../../shared/rpc-contract/bots-params'
-import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import type { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '@/store'
 import type { AppState } from '@/store/types'
@@ -26,7 +23,6 @@ import { cancelPendingBotThreadOpen } from './agent-session/open/bot-thread-open
 import { structuredAgentSessionTabId } from '../../../shared/agent-session/view/structured-agent-session-projection'
 import { appendNativeChatDraftCache } from '@/components/native-chat/drafts/native-chat-draft-views'
 import {
-  publishBots as publish,
   readBots,
   readBotThreadReplies,
   readBotItemsNeedingOwner,
@@ -38,19 +34,17 @@ import {
   readHasBot,
   readBotHostIds,
   readHostBots,
-  stampBotHost,
   subscribeToBotChanges
 } from './bot-catalog-snapshot'
 import { withKeptBotHomes } from './bot-host-kept-homes'
 import type { FolderWorkspace } from '../../../shared/folder-workspaces/folder-workspace-types'
 import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
 import {
-  beginBotHostUpdate,
   followBotHostNotices,
   refreshBotHost,
   refreshBots
 } from './bot-host-refresh'
-import { botHostTarget, botTarget, callBotRpc, ownBotHost, type BotRef } from './bot-hosts'
+import { botTarget, callBotRpc, ownBotHost, type BotRef } from './bot-hosts'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
@@ -210,39 +204,7 @@ function botsEnabled(state: AppState): boolean {
 
 type BotRpcOptions = Parameters<typeof callRuntimeRpc>[3]
 
-/** Makes the bot on `hostId`; it answers stamped with that host, so calls about it go there. */
-export async function createBot(
-  hostId: ExecutionHostId,
-  params: BotCreateParams,
-  options?: BotRpcOptions
-): Promise<Bot> {
-  const target = botHostTarget(hostId)
-  const { bot } = await callRuntimeRpc<{ bot: Bot }>(target, 'bots.create', params, options)
-  await refreshBotHost(hostId)
-  return stampBotHost(hostId, bot)
-}
-
-/** Shown at once, so a second change made before the first lands builds on it. */
-export async function updateBot(target: BotRef, updates: BotUpdateParams['updates']): Promise<Bot> {
-  const { hostId } = target
-  publish(
-    readHostBots(hostId).map((entry) =>
-      entry.id === target.id ? applyBotUpdates(entry, updates) : entry
-    ),
-    undefined,
-    hostId
-  )
-  const endUpdate = beginBotHostUpdate(hostId)
-  try {
-    const { bot } = await callBotRpc<{ bot: Bot }>(target, 'bots.update', {
-      botId: target.id,
-      updates
-    })
-    return stampBotHost(hostId, bot)
-  } finally {
-    await endUpdate()
-  }
-}
+export { createBot, updateBot } from './bot-catalog-mutations'
 
 /** Takes a fact out of the bot's MEMORY.md on its host, so no turn end puts it back. */
 export async function forgetBotMemory(bot: BotRef, fact: string): Promise<void> {

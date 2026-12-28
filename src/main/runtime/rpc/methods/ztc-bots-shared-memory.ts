@@ -9,6 +9,7 @@ import { botOfCaller } from '../../../bots/bot-of-caller'
 import {
   authorizePelagoGovernance, isLocalHumanCliCaller, resolveCallerBotFromRpc
 } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
+import { assertNoSecretsInStagedWrite } from '../../../bots/pelago-org/pelago-subordinate-fs-safe'
 import {
   addZtcSharedMemoryFact, editZtcSharedMemoryFact, ensureZtcSharedBotFolder,
   readZtcSharedSnapshot, searchZtcSharedMemory, serializedZtcSharedMemoryOp,
@@ -41,6 +42,7 @@ export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
       const gate = await authorizePelagoGovernance(context, params, {
         action: 'shared_memory.edit'
       })
+      await assertNoSecretsInStagedWrite(params.text, '_shared/MEMORY.md')
       const callerBot =
         gate.actorKind === 'bot'
           ? gate.actorBot
@@ -60,17 +62,9 @@ export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
 
       if (gate.verdict === 'propose') {
         const proposal = await createSharedMemoryProposal(
-          context.runtime,
-          gate,
-          'shared_memory.edit',
-          `Add shared memory fact: ${params.text.slice(0, 100)}`,
-          params.reason,
-          {
-            op: 'add',
-            text: params.text,
-            sourceLabel: gate.actorBot.name,
-            ...(params.evidence ? { evidence: params.evidence } : {})
-          }
+          context.runtime, gate, 'shared_memory.edit',
+          `Add shared memory fact: ${params.text.slice(0, 100)}`, params.reason,
+          { op: 'add', text: params.text, sourceLabel: gate.actorBot.name, ...(params.evidence ? { evidence: params.evidence } : {}) }
         )
         return { alreadyInMemory: false, line: '', pendingApproval: true, proposal }
       }
@@ -80,34 +74,22 @@ export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
         const result = await addZtcSharedMemoryFact(context.runtime.bots.memory, {
           text: params.text,
           sourceLabel: isBot && callerBot ? callerBot.name : undefined,
-          by:
-            isBot && resolved.verifiedSessionId
-              ? { kind: 'bot', sessionId: resolved.verifiedSessionId }
-              : { kind: 'owner' }
+          by: isBot && resolved.verifiedSessionId ? { kind: 'bot', sessionId: resolved.verifiedSessionId } : { kind: 'owner' }
         })
         const linkedProvenance = params.evidence
-          ? await linkSharedMemoryEvidence(
-              context.runtime,
-              result.line,
-              params.text,
-              params.evidence
-            )
+          ? await linkSharedMemoryEvidence(context.runtime, result.line, params.text, params.evidence)
           : undefined
-        await auditBotSharedMemoryAction(
-          context.runtime,
-          gate,
-          'shared_memory.edit',
-          `Added shared memory fact: ${params.text.slice(0, 100)}`,
-          params.reason,
-          boundedBeforeSharedMemoryJson(beforeSnap?.memory),
-          JSON.stringify({
-            text: params.text,
-            ...result,
-            ...(linkedProvenance ? { provenance: linkedProvenance } : {})
-          })
-        )
-        context.runtime.notifyBotsChanged({ kinds: ['settings'] })
-        void syncSharedBrainDerivedMemoryIndex().catch(() => undefined)
+        if (!result.alreadyInMemory) {
+          const afterSnap = await readZtcSharedSnapshot().catch(() => null)
+          await auditBotSharedMemoryAction(
+            context.runtime, gate, 'shared_memory.edit',
+            `Added shared memory fact: ${params.text.slice(0, 100)}`, params.reason,
+            boundedBeforeSharedMemoryJson(beforeSnap?.memory),
+            JSON.stringify({ text: params.text, ...result, ...(afterSnap ? { memory: afterSnap.memory } : {}), ...(linkedProvenance ? { provenance: linkedProvenance } : {}) })
+          )
+          context.runtime.notifyBotsChanged({ kinds: ['settings'] })
+          void syncSharedBrainDerivedMemoryIndex().catch(() => undefined)
+        }
         return result
       })
     }
@@ -122,6 +104,9 @@ export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
       })
       if (params.fact === undefined && params.text.trim() === '') {
         throw new InvalidArgumentError('Missing text')
+      }
+      if (params.text.trim()) {
+        await assertNoSecretsInStagedWrite(params.text, '_shared/MEMORY.md')
       }
       const summary = params.fact
         ? `Edit shared memory fact: ${params.fact.slice(0, 100)}`
@@ -157,17 +142,24 @@ export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
             .unlinkMemoryProvenance('shared', params.fact)
             .catch(() => false)
         }
-        await auditBotSharedMemoryAction(
-          context.runtime,
-          gate,
-          'shared_memory.edit',
-          summary,
-          params.reason,
-          boundedBeforeSharedMemoryJson(beforeSnap?.memory),
-          JSON.stringify({ text: params.text, ...result })
-        )
-        context.runtime.notifyBotsChanged({ kinds: ['settings'] })
-        void syncSharedBrainDerivedMemoryIndex().catch(() => undefined)
+        if (!result.alreadyInMemory) {
+          const afterSnap = await readZtcSharedSnapshot().catch(() => null)
+          await auditBotSharedMemoryAction(
+            context.runtime,
+            gate,
+            'shared_memory.edit',
+            summary,
+            params.reason,
+            boundedBeforeSharedMemoryJson(beforeSnap?.memory),
+            JSON.stringify({
+              text: params.text,
+              ...result,
+              ...(afterSnap ? { memory: afterSnap.memory } : {})
+            })
+          )
+          context.runtime.notifyBotsChanged({ kinds: ['settings'] })
+          void syncSharedBrainDerivedMemoryIndex().catch(() => undefined)
+        }
         return { ok: true as const, ...result }
       })
     }
@@ -214,16 +206,14 @@ export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
             .unlinkMemoryProvenance('shared', canonicalFact)
             .catch(() => false)
         }
-        await auditBotSharedMemoryAction(
-          context.runtime,
-          gate,
-          'shared_memory.edit',
-          `Forgot shared memory fact: ${params.fact.slice(0, 100)}`,
-          params.reason,
-          boundedBeforeSharedMemoryJson(beforeSnap?.memory),
-          JSON.stringify({ forgot })
-        )
         if (forgot) {
+          const afterSnap = await readZtcSharedSnapshot().catch(() => null)
+          await auditBotSharedMemoryAction(
+            context.runtime, gate, 'shared_memory.edit',
+            `Forgot shared memory fact: ${params.fact.slice(0, 100)}`, params.reason,
+            boundedBeforeSharedMemoryJson(beforeSnap?.memory),
+            JSON.stringify({ forgot, ...(afterSnap ? { memory: afterSnap.memory } : {}) })
+          )
           context.runtime.notifyBotsChanged({ kinds: ['settings'] })
           void syncSharedBrainDerivedMemoryIndex().catch(() => undefined)
         }
@@ -282,16 +272,14 @@ export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
             )
           )
         }
-        await auditBotSharedMemoryAction(
-          context.runtime,
-          gate,
-          'shared_memory.undo',
-          `Undid shared memory history entry ${params.id}`,
-          params.reason,
-          boundedBeforeSharedMemoryJson(beforeSnap.memory, { id: params.id }),
-          JSON.stringify({ undone })
-        )
         if (undone) {
+          const afterSnap = await readZtcSharedSnapshot().catch(() => null)
+          await auditBotSharedMemoryAction(
+            context.runtime, gate, 'shared_memory.undo',
+            `Undid shared memory history entry ${params.id}`, params.reason,
+            boundedBeforeSharedMemoryJson(beforeSnap.memory, { id: params.id }),
+            JSON.stringify({ undone, ...(afterSnap ? { memory: afterSnap.memory } : {}) })
+          )
           context.runtime.notifyBotsChanged({ kinds: ['settings'] })
           void syncSharedBrainDerivedMemoryIndex().catch(() => undefined)
         }
@@ -306,11 +294,7 @@ export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
     handler: async (params) => {
       const [matches, semanticPreview] = await Promise.all([
         searchZtcSharedMemory(params.query),
-        searchSharedBrainDerivedMemory(params.query, {
-          dryRun: params.dryRun,
-          limit: params.limit,
-          orderBy: params.orderBy
-        }).catch(() => null)
+        searchSharedBrainDerivedMemory(params.query, { dryRun: params.dryRun, limit: params.limit, orderBy: params.orderBy }).catch(() => null)
       ])
       return { matches, ...(semanticPreview ? { semanticPreview } : {}) }
     }

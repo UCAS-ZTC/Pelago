@@ -359,7 +359,7 @@ describe('W2-01 Actionable NativeChatContextUsageRing', () => {
 
     const onCompactNow = vi.fn()
     const { container } = render(
-      <NativeChatContextUsageRing usage={usage} onCompactNow={onCompactNow} />
+      <NativeChatContextUsageRing direct usage={usage} onCompactNow={onCompactNow} />
     )
 
     const trigger = container.querySelector('[data-native-chat-context-usage="80"]') as HTMLElement
@@ -371,6 +371,7 @@ describe('W2-01 Actionable NativeChatContextUsageRing', () => {
     expect(
       document.querySelector('[data-native-chat-context-threshold-marker="77"]')
     ).toBeTruthy()
+    expect(screen.getByText(/Automatic or manual summaries may use model quota/)).toBeTruthy()
     const compactBtn = screen.getByRole('button', { name: /Compact now/i })
     fireEvent.click(compactBtn)
     expect(onCompactNow).toHaveBeenCalledTimes(1)

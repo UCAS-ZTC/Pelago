@@ -1,6 +1,9 @@
 // Shared proposal and audit helpers for governed `bots.shared.memory.*` RPC methods.
 import { parseBotMemoryFacts } from '../../../../shared/bot-memory-lines'
 import type { PelagoGovernanceDecision } from '../../../bots/pelago-org/pelago-governance-gate'
+import { serializeScrubbedAuditSnapshot } from '../../../bots/pelago-org/pelago-shared-hub-governance'
+import { collectAllPelagoCredentialVaultSecrets } from '../../../bots/pelago-vault/pelago-credential-vault-store'
+import { scrubDirectToolText } from '../../../pelago-direct/pelago-direct-output-sanitizer'
 import { MAX_ZTC_SHARED_MEMORY_BYTES } from '../../../bots/ztc-shared/ztc-shared-safe-fs'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 
@@ -90,6 +93,21 @@ export async function auditBotSharedMemoryAction(
   if (gate.actorKind !== 'bot') {
     return
   }
+  const vaultSecrets =
+    typeof collectAllPelagoCredentialVaultSecrets === 'function'
+      ? await collectAllPelagoCredentialVaultSecrets().catch(() => [])
+      : []
+  const safeSummary = scrubDirectToolText(summary, vaultSecrets)
+  const safeBefore = beforeJson
+    ? await serializeScrubbedAuditSnapshot(JSON.parse(beforeJson), vaultSecrets).catch(() =>
+        scrubDirectToolText(beforeJson, vaultSecrets)
+      )
+    : null
+  const safeAfter = afterJson
+    ? await serializeScrubbedAuditSnapshot(JSON.parse(afterJson), vaultSecrets).catch(() =>
+        scrubDirectToolText(afterJson, vaultSecrets)
+      )
+    : null
   await runtime.pelagoOrg.recordAudit({
     actorKind: 'bot',
     actorBotId: gate.actorBot.id,
@@ -98,9 +116,9 @@ export async function auditBotSharedMemoryAction(
     delegationId: gate.delegationId,
     action,
     targetId: '_shared/MEMORY.md',
-    summary,
-    reason: reason ?? null,
-    beforeJson,
-    afterJson
+    summary: safeSummary,
+    reason: reason ? scrubDirectToolText(reason, vaultSecrets) : null,
+    beforeJson: safeBefore,
+    afterJson: safeAfter
   })
 }

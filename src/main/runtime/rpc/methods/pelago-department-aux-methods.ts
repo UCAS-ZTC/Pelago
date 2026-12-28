@@ -16,6 +16,7 @@ import {
 } from '../../../bots/pelago-org/pelago-department-memory'
 import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { serializeScrubbedAuditSnapshot } from '../../../bots/pelago-org/pelago-shared-hub-governance'
+import { assertNoSecretsInStagedWrite } from '../../../bots/pelago-org/pelago-subordinate-fs-safe'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
@@ -217,6 +218,7 @@ export const PELAGO_DEPARTMENT_AUX_METHODS = [
         action: 'department.memory.set',
         targetDepartmentId: params.deptId
       })
+      await assertNoSecretsInStagedWrite(params.text, `_departments/${params.deptId}/MEMORY.md`)
       if (gate.verdict === 'propose') {
         return queueDepartmentProposal(
           context.runtime,

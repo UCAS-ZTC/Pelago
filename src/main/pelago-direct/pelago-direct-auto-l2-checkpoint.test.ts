@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ModelFabricIrMessage } from '../model-fabric/model-fabric-ir-types'
+import * as checkpoints from './pelago-direct-compaction-checkpoint-store'
 import {
   loadSessionCompactionCheckpoint,
   resetCompactionCheckpointsForTests
@@ -62,13 +63,14 @@ describe('Automatic in-turn L2 anchored compaction checkpoint persistence', () =
   })
 
   afterEach(async () => {
+    vi.restoreAllMocks()
     resetCompactionCheckpointsForTests()
     resetSessionCalibrationStatesForTests()
     resetToolClearingWatermarksForTests()
     await rm(tempRoot, { recursive: true, force: true })
   })
 
-  it('persists pre-turn L2 checkpoint bound to replay.maxSequence (excluding active turn) and replays cleanly after restart with zero loss or duplication', async () => {
+  it.each([false, true])('keeps replay consistent across restart (checkpoint write failure: %s)', async (writeFails) => {
     const sessionId = 'sess-auto-l2-persist'
     const syntheticSecret = ['sk', 'auto', 'l2', 'secret', '998877'].join('-')
     const rows: FakeRow[] = Array.from({ length: 10 }, (_, idx) => ({
@@ -113,7 +115,19 @@ describe('Automatic in-turn L2 anchored compaction checkpoint persistence', () =
       getUsage: () => ({ inputTokens: 1_200, outputTokens: 30, cacheReadTokens: 0, cacheCreationTokens: 0 })
     }))
 
+    const emitNotice = vi.fn()
+    if (writeFails) {
+      await checkpoints.saveSessionCompactionCheckpoint({
+        version: 1, sessionId, floorKey: '0', epoch: 'ep-auto-l2', throughSequence: 2,
+        messages: [{ role: 'user', parts: [{ kind: 'text', text: 'PREVIOUS_CHECKPOINT' }] }],
+        checkpointText: 'PREVIOUS_CHECKPOINT', compactedMessages: 2, trimmedToolResults: 0,
+        updatedAt: 1
+      }, tempRoot)
+      vi.spyOn(checkpoints, 'saveSessionCompactionCheckpoint')
+        .mockRejectedValueOnce(new Error('private disk path'))
+    }
     const turnRes = await runPelagoDirectTurnLoop({
+      emitNotice,
       sessionId,
       agent: 'pelago-direct',
       launchDirectory: tempRoot,
@@ -173,6 +187,25 @@ describe('Automatic in-turn L2 anchored compaction checkpoint persistence', () =
     resetCompactionCheckpointsForTests()
     const onDisk = await loadSessionCompactionCheckpoint(sessionId, tempRoot)
     expect(onDisk).not.toBeNull()
+    const warning = 'The automatic summary could not be saved. This turn can continue, but later turns may need to summarize again.'
+    if (writeFails) {
+      expect(emitNotice).toHaveBeenCalledWith(warning, 'turn-notice')
+      expect(JSON.stringify(emitNotice.mock.calls)).not.toContain('private disk path')
+      expect(onDisk?.throughSequence).toBe(2)
+      expect(onDisk?.checkpointText).toBe('PREVIOUS_CHECKPOINT')
+      const recovered = await replayJournalToIrMessagesWithMeta(makeReads(rows) as never, {
+        sessionId, compactionStorageRoot: tempRoot
+      })
+      const history = JSON.stringify(recovered.messages)
+      expect(history).toContain('PREVIOUS_CHECKPOINT')
+      // The prior checkpoint covers the first complete user/assistant pair.
+      for (let i = 2; i < 10; i++) {
+        expect(history.split(`EARLY_HISTORY_${i} `)).toHaveLength(2)
+      }
+      expect(history.match(/ACTIVE_TURN_PROMPT_UNIQUE/g)).toHaveLength(1)
+      return
+    }
+    expect(emitNotice).not.toHaveBeenCalledWith(warning, 'turn-notice')
     expect(onDisk!.throughSequence).toBe(10)
     expect(onDisk!.floorKey).toBe('0')
     expect(onDisk!.epoch).toBe('ep-auto-l2')

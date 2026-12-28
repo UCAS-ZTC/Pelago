@@ -118,6 +118,8 @@ export const PELAGO_GOVERNANCE_HANDLERS: Record<string, CommandHandler> = {
       ['team-roster', 'injectTeamRoster'],
       ['host-mcp', 'defaultHostMcpEnabled'],
       ['google', 'defaultGoogleEnabled'],
+      ['web-access', 'defaultWebAccessEnabled'],
+      ['link-all-projects', 'linkAllLocalProjects'],
       ['chief-group-triage', 'chiefGroupTriage']
     ]
     for (const [flag, key] of bools) {
@@ -126,10 +128,47 @@ export const PELAGO_GOVERNANCE_HANDLERS: Record<string, CommandHandler> = {
         patch[key] = parsed
       }
     }
+    const timeoutRaw = getOptionalStringFlag(flags, 'delegation-timeout')?.trim()
+    if (timeoutRaw !== undefined) {
+      if (!/^\d+$/.test(timeoutRaw)) {
+        throw new RuntimeClientError('invalid_argument', '--delegation-timeout must be an integer (1..1440).')
+      }
+      const minutes = Number.parseInt(timeoutRaw, 10)
+      if (!Number.isSafeInteger(minutes) || minutes < 1 || minutes > 1440) {
+        throw new RuntimeClientError('invalid_argument', '--delegation-timeout must be between 1 and 1440 minutes.')
+      }
+      patch.defaultDelegationTimeoutMinutes = minutes
+    }
+    const digestMode = getOptionalStringFlag(flags, 'digest-mode')?.trim()
+    if (digestMode !== undefined) {
+      if (digestMode !== 'ai' && digestMode !== 'zero_token') {
+        throw new RuntimeClientError('invalid_argument', '--digest-mode must be ai or zero_token.')
+      }
+      patch.operatingDigestMode = digestMode
+    }
+    const digestSchedule: Record<string, unknown> = {}
+    const dailyDigest = parseBoolFlag(getOptionalStringFlag(flags, 'daily-digest'), '--daily-digest')
+    if (dailyDigest !== undefined) { digestSchedule.dailyEnabled = dailyDigest }
+    const dailyTime = getOptionalStringFlag(flags, 'daily-digest-time')?.trim()
+    if (dailyTime !== undefined) { digestSchedule.dailyTime = dailyTime }
+    const weeklyDigest = parseBoolFlag(getOptionalStringFlag(flags, 'weekly-digest'), '--weekly-digest')
+    if (weeklyDigest !== undefined) { digestSchedule.weeklyEnabled = weeklyDigest }
+    const weeklyDayRaw = getOptionalStringFlag(flags, 'weekly-digest-day')?.trim()
+    if (weeklyDayRaw !== undefined) {
+      if (!/^[0-6]$/.test(weeklyDayRaw)) {
+        throw new RuntimeClientError('invalid_argument', '--weekly-digest-day must be 0 (Sun) through 6 (Sat).')
+      }
+      digestSchedule.weeklyDay = Number.parseInt(weeklyDayRaw, 10)
+    }
+    const weeklyTime = getOptionalStringFlag(flags, 'weekly-digest-time')?.trim()
+    if (weeklyTime !== undefined) { digestSchedule.weeklyTime = weeklyTime }
+    if (Object.keys(digestSchedule).length > 0) {
+      patch.operatingDigestSchedule = digestSchedule
+    }
     if (Object.keys(patch).length === 0) {
       throw new RuntimeClientError(
         'invalid_argument',
-        'Provide at least one default flag to update (e.g. --agent, --inherit-soul, --chief-group-triage).'
+        'Provide at least one default flag to update (e.g. --agent, --web-access, --delegation-timeout, --daily-digest).'
       )
     }
     const reason = getOptionalStringFlag(flags, 'reason')

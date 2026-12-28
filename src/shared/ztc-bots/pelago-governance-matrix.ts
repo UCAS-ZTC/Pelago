@@ -17,6 +17,8 @@ export const PELAGO_GOVERNANCE_MATRIX_ACTIONS = [
   'department.memory.set',
   'shared_soul.set',
   'shared_defaults.set',
+  'shared_memory.edit',
+  'shared_memory.undo',
   'event_rule.upsert'
 ] as const
 
@@ -48,26 +50,17 @@ export type PelagoGovernanceMatrixResult = {
   entries: PelagoGovernanceMatrixEntry[]
 }
 
-export type MatrixBotLike = {
-  id?: string
-  name?: string
-  org?: PelagoBotOrg
-}
-
+export type MatrixBotLike = { id?: string; name?: string; org?: PelagoBotOrg }
 export type MatrixDepartmentLike = { headBotId?: string | null }
-
 const makeEntry = (
-  action: PelagoGovernanceMatrixAction,
-  effect: PelagoGovernanceMatrixEffect,
-  scope: PelagoGovernanceMatrixScope,
-  explanation: string
+  action: PelagoGovernanceMatrixAction, effect: PelagoGovernanceMatrixEffect,
+  scope: PelagoGovernanceMatrixScope, explanation: string
 ): PelagoGovernanceMatrixEntry => ({ action, effect, scope, explanation })
 
 function ownerEntries(): PelagoGovernanceMatrixEntry[] {
   return PELAGO_GOVERNANCE_MATRIX_ACTIONS.map((action) =>
     makeEntry(
-      action,
-      'direct',
+      action, 'direct',
       action.startsWith('subordinate.') || action.startsWith('bot.') ? 'any_bot' : 'global',
       'Founder/owner direct desktop action applies immediately without self-approval.'
     )
@@ -76,19 +69,11 @@ function ownerEntries(): PelagoGovernanceMatrixEntry[] {
 
 /** Evaluates every governed action for `bot` (or `null` for founder/owner) under `policy`. */
 export function buildPelagoGovernanceMatrix(
-  bot: MatrixBotLike | null,
-  policy: PelagoGovernancePolicy = 'balanced',
+  bot: MatrixBotLike | null, policy: PelagoGovernancePolicy = 'balanced',
   departments?: readonly MatrixDepartmentLike[]
 ): PelagoGovernanceMatrixResult {
   if (!bot) {
-    return {
-      actorKind: 'owner',
-      botId: null,
-      botName: null,
-      role: 'owner',
-      policy,
-      entries: ownerEntries()
-    }
+    return { actorKind: 'owner', botId: null, botName: null, role: 'owner', policy, entries: ownerEntries() }
   }
   const org = normalizeBotOrg(bot)
   const auth = effectiveBotAuthority(bot, policy)
@@ -124,63 +109,28 @@ export function buildPelagoGovernanceMatrix(
 
   const entries: PelagoGovernanceMatrixEntry[] = [
     auth.manageSubordinates
-      ? makeEntry(
-          'subordinate.inspect',
-          'direct',
-          subScope,
-          `Direct read access to SOUL.md, description, scrubbed private memory, and private skills for ${subScopeLabel}.`
-        )
-      : makeEntry(
-          'subordinate.inspect',
-          'denied',
-          'none',
-          'Members cannot inspect peers, superiors, or other bots.'
-        ),
+      ? makeEntry('subordinate.inspect', 'direct', subScope, `Direct read access to SOUL.md, description, scrubbed private memory, and private skills for ${subScopeLabel}.`)
+      : makeEntry('subordinate.inspect', 'denied', 'none', 'Members cannot inspect peers, superiors, or other bots.'),
     stagedSubordinateEntry('subordinate.soul.write', 'SOUL.md'),
     stagedSubordinateEntry('subordinate.description.write', 'roster description'),
     stagedSubordinateEntry('subordinate.private_memory.write', 'private MEMORY.md / memory topics'),
     stagedSubordinateEntry('subordinate.private_skill.write', 'private SKILL.md'),
     auth.manageSubordinates
-      ? makeEntry(
-          'bot.configure.flags',
-          globalEffect,
-          subScope,
-          globalEffect === 'approval'
-            ? `Pause and shared-inheritance flag changes for ${subScopeLabel} queue for founder approval (Mode C).`
-            : `Pause and shared-inheritance flag changes for ${subScopeLabel} apply directly with audit rollback.`
-        )
-      : makeEntry(
-          'bot.configure.flags',
-          'denied',
-          'none',
-          'Only upper-tier managers may update subordinate pause or inheritance flags.'
-        ),
+      ? makeEntry('bot.configure.flags', globalEffect, subScope, globalEffect === 'approval'
+          ? `Pause and shared-inheritance flag changes for ${subScopeLabel} queue for founder approval (Mode C).`
+          : `Pause and shared-inheritance flag changes for ${subScopeLabel} apply directly with audit rollback.`)
+      : makeEntry('bot.configure.flags', 'denied', 'none', 'Only upper-tier managers may update subordinate pause or inheritance flags.'),
     auth.manageSubordinates
-      ? makeEntry(
-          'bot.configure.model',
-          policy === 'autonomous' ? 'direct' : 'approval',
-          subScope,
-          policy === 'autonomous'
-            ? `Permanent default model updates for ${subScopeLabel} apply directly in Mode B (autonomous) within department policy.`
-            : `Permanent default model updates for ${subScopeLabel} require founder approval.`
-        )
-      : makeEntry(
-          'bot.configure.model',
-          'denied',
-          'none',
-          'Only upper-tier managers may change subordinate default models.'
-        ),
+      ? makeEntry('bot.configure.model', policy === 'autonomous' ? 'direct' : 'approval', subScope, policy === 'autonomous'
+          ? `Permanent default model updates for ${subScopeLabel} apply directly in Mode B (autonomous) within department policy.`
+          : `Permanent default model updates for ${subScopeLabel} require founder approval.`)
+      : makeEntry('bot.configure.model', 'denied', 'none', 'Only upper-tier managers may change subordinate default models.'),
     auth.manageSubordinates
-      ? makeEntry(
-          'bot.org.assign',
-          globalEffect,
-          subScope,
-          globalEffect === 'approval'
-            ? `Reporting-line updates for ${subScopeLabel} queue for founder approval (Mode C).`
-            : auth.role === 'chief'
-              ? 'May assign reporting lines and non-chief roles directly with audit rollback.'
-              : 'May reassign member reporting lines inside own subtree directly with audit rollback.'
-        )
+      ? makeEntry('bot.org.assign', globalEffect, subScope, globalEffect === 'approval'
+          ? `Reporting-line updates for ${subScopeLabel} queue for founder approval (Mode C).`
+          : auth.role === 'chief'
+            ? 'May assign reporting lines and non-chief roles directly with audit rollback.'
+            : 'May reassign member reporting lines inside own subtree directly with audit rollback.')
       : makeEntry('bot.org.assign', 'denied', 'none', 'Members cannot modify org reporting lines.'),
     !auth.manageSubordinates
       ? makeEntry('bot.create', 'denied', 'none', 'Members cannot create subordinate bots directly.')
@@ -248,12 +198,27 @@ export function buildPelagoGovernanceMatrix(
             ? 'Global shared defaults edits apply directly in Mode B (autonomous) with audit rollback (privilege policy changes remain founder-only).'
             : 'Global shared defaults edits stage a Before -> After diff and require founder approval to activate (privilege policy changes remain founder-only).'
         )
-      : makeEntry(
-          'shared_defaults.set',
-          'denied',
-          'none',
-          'Requires Shared Hub management authority.'
-        ),
+      : makeEntry('shared_defaults.set', 'denied', 'none', 'Requires Shared Hub management authority.'),
+    auth.manageSharedHub
+      ? makeEntry(
+          'shared_memory.edit',
+          globalEffect,
+          'global',
+          globalEffect === 'approval'
+            ? 'Shared Brain MEMORY.md and topic edits queue for founder approval (Mode C).'
+            : 'Shared Brain MEMORY.md and topic edits apply directly with secret blocking and scrubbed audit snapshots.'
+        )
+      : makeEntry('shared_memory.edit', 'denied', 'none', 'Requires Shared Hub management authority.'),
+    auth.manageSharedHub
+      ? makeEntry(
+          'shared_memory.undo',
+          globalEffect,
+          'global',
+          globalEffect === 'approval'
+            ? 'Shared Brain MEMORY.md undo operations queue for founder approval (Mode C).'
+            : 'Shared Brain MEMORY.md undo applies directly with scrubbed audit snapshots.'
+        )
+      : makeEntry('shared_memory.undo', 'denied', 'none', 'Requires Shared Hub management authority.'),
     auth.manageEventRules
       ? makeEntry(
           'event_rule.upsert',
