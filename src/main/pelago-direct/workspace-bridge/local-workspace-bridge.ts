@@ -146,7 +146,7 @@ export class LocalWorkspaceBridge implements DirectWorkspaceBridge {
     await verifyDirectTargetBeforeMutate(realRoot, fsTarget)
     await writeFileDurable(buildDirectTmpWritePath(fsTarget), fsTarget, finalContent)
     const diff = buildBoundedDirectDiff(displayPath, `a/${displayPath}`, before, replaced.after)
-    return { replacements: replaced.count, displayPath, ...(diff ? { diff } : {}) }
+    return { replacements: replaced.count, after: replaced.after, displayPath, ...(diff ? { diff } : {}) }
   }
 
   editHashlineFile(rawPath: string, rawEdits: readonly unknown[], opts?: DirectBridgeWriteOptions) {

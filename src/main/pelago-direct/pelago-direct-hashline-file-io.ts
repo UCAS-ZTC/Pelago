@@ -20,6 +20,7 @@ import type { DirectBridgeWriteOptions } from './workspace-bridge/direct-workspa
 export type DirectHashlineEditResult =
   | {
       appliedCount: number
+      after: string
       reanchored: HashlineReanchorNote[]
       displayPath: string
       diff?: DirectToolDiff
@@ -60,6 +61,7 @@ export async function editLocalHashlineFile(
   const diff = buildBoundedDirectDiff(displayPath, `a/${displayPath}`, before, applied.content)
   return {
     appliedCount: applied.appliedCount,
+    after: applied.content,
     reanchored: applied.reanchored,
     displayPath,
     ...(diff ? { diff } : {})
@@ -89,6 +91,7 @@ export async function editRemoteHashlineFile(input: {
   const diff = input.computeDiff(input.displayPath, `a/${input.displayPath}`, before, applied.content)
   return {
     appliedCount: applied.appliedCount,
+    after: applied.content,
     reanchored: applied.reanchored,
     displayPath: input.displayPath,
     ...(diff ? { diff } : {})

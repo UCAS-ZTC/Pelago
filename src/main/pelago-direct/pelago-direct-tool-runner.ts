@@ -155,7 +155,7 @@ async function execEditFile(
         ? ` (re-anchored: ${res.reanchored.map((r) => `${r.from}->${r.to}`).join(', ')})`
         : ''
     return {
-      text: `Edited ${res.displayPath} via hashline (${res.appliedCount} edit${res.appliedCount === 1 ? '' : 's'})${reanchorNote}.`,
+      text: `Edited ${res.displayPath} via hashline (${res.appliedCount} edit${res.appliedCount === 1 ? '' : 's'})${reanchorNote}. Now ${describeTextLength(res.after)}.`,
       isError: false,
       ...(res.diff ? { diff: res.diff } : {})
     }
@@ -171,7 +171,7 @@ async function execEditFile(
     return { text: res.errorText, isError: true }
   }
   return {
-    text: `Edited ${res.displayPath} (${res.replacements} replacement${res.replacements === 1 ? '' : 's'}).`,
+    text: `Edited ${res.displayPath} (${res.replacements} replacement${res.replacements === 1 ? '' : 's'}). Now ${describeTextLength(res.after)}.`,
     isError: false,
     ...(res.diff ? { diff: res.diff } : {})
   }
