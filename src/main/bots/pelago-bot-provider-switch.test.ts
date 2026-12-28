@@ -48,6 +48,7 @@ vi.mock('./bot-session-tab-show', () => ({
 }))
 
 import {
+  retryBotModelSync,
   syncBotActiveSessionsAfterModelUpdate,
   syncBotAfterOwnerModelUpdate
 } from './pelago-bot-provider-switch'
@@ -104,6 +105,7 @@ describe('pelago-bot-provider-switch BotGroup modelFabric propagation', () => {
     mocks.listGroups.mockReturnValue([
       {
         id: 'grp-1',
+        name: 'Product',
         members: [{ botId: 'bot-1', sessionId: 'sess-group-1' }],
         threads: [{ members: [{ botId: 'bot-1', sessionId: 'sess-group-thread-1' }] }]
       }
@@ -124,6 +126,88 @@ describe('pelago-bot-provider-switch BotGroup modelFabric propagation', () => {
         value: { agent, applied: 'immediate', options: (params.options as Record<string, string>) ?? {} }
       }
     })
+  })
+
+  it('reports partial application without leaking provider details and retries just the failed thread once', async () => {
+    const bot = makeBot()
+    const runtime = makeRuntime(bot)
+    const notify = vi.fn()
+    runtime.notifyBotsChanged = notify
+    mocks.getRecord.mockImplementation((id: string) => makeRecord(id))
+    mocks.switchProvider
+      .mockResolvedValueOnce({ ok: true, value: { applied: 'immediate' } })
+      .mockResolvedValueOnce({ ok: true, value: { applied: 'pending' } })
+      .mockRejectedValueOnce(new Error('private provider detail'))
+
+    const summary = await syncBotAfterOwnerModelUpdate(runtime, makeBot({ agent: 'claude' }), bot, { agent: true })
+    expect(summary).toMatchObject({
+      home: 'immediate', groupSessionsSwitched: 1, groupSessionsFailed: 1,
+      warning: { homeFailed: false, groupFailures: 1, lookupFailed: false }
+    })
+    expect(notify).toHaveBeenCalledWith({ kinds: ['bot'], botIds: [bot.id], modelSyncWarning: summary?.ownerWarning })
+    expect(summary?.ownerWarning?.targets?.[0]?.room).toBe('Product / #1')
+    expect(summary?.warning).not.toHaveProperty('targets')
+    expect(JSON.stringify(notify.mock.calls)).not.toMatch(/private provider detail|sess-group/)
+    mocks.switchProvider.mockClear()
+    const retryId = summary!.warning!.retryId
+    const result = await Promise.allSettled([
+      retryBotModelSync(runtime, bot.id, retryId),
+      retryBotModelSync(runtime, bot.id, retryId)
+    ])
+    expect(result.map((r) => r.status)).toEqual(['fulfilled', 'rejected'])
+    expect(mocks.switchProvider).toHaveBeenCalledTimes(1)
+    expect(mocks.switchProvider.mock.calls[0]![1].envelope.sessionId).toBe('sess-group-thread-1')
+  })
+
+  it('can retry two rooms individually and leaves a later session selection alone', async () => {
+    const bot = makeBot()
+    const runtime = makeRuntime(bot)
+    mocks.listGroups.mockReturnValue(['Design', 'Research'].map((name) => ({
+      name, members: [{ botId: bot.id, sessionId: `sess-${name}` }]
+    })))
+    mocks.getRecord.mockImplementation((id: string) => makeRecord(id))
+    mocks.switchProvider
+      .mockResolvedValueOnce({ ok: true, value: { applied: 'immediate' } })
+      .mockRejectedValueOnce(new Error('busy'))
+      .mockRejectedValueOnce(new Error('busy'))
+    const result = await syncBotActiveSessionsAfterModelUpdate(runtime, bot)
+    const targets = result.ownerWarning!.targets!
+    expect(targets.map((target) => target.room)).toEqual(['Design', 'Research'])
+    mocks.switchProvider.mockClear()
+    await retryBotModelSync(runtime, bot.id, targets[0]!.retryId)
+    expect(mocks.switchProvider.mock.calls[0]![1].envelope.sessionId).toBe('sess-Design')
+    await expect(retryBotModelSync(runtime, bot.id, result.warning!.retryId)).rejects.toThrow(/current/)
+    mocks.getRecord.mockImplementation((id: string) => makeRecord(id, {
+      updatedAt: Date.now(), options: { model: 'user-selection' }
+    }))
+    await expect(retryBotModelSync(runtime, bot.id, targets[1]!.retryId)).rejects.toThrow(/changed/)
+    expect(mocks.switchProvider).toHaveBeenCalledTimes(1)
+  })
+
+  it('retries failed membership discovery without repeating the successful main chat', async () => {
+    const bot = makeBot()
+    const runtime = makeRuntime(bot)
+    mocks.getRecord.mockImplementation((id: string) => makeRecord(id))
+    mocks.listGroups.mockImplementationOnce(() => { throw new Error('unavailable') })
+    const result = await syncBotActiveSessionsAfterModelUpdate(runtime, bot)
+    expect(result.warning).toMatchObject({ homeFailed: false, groupFailures: 0, lookupFailed: true })
+    const retried = await retryBotModelSync(runtime, bot.id, result.warning!.retryId)
+    expect(retried).toEqual({ home: 'skipped', groupSessionsSwitched: 2, groupSessionsFailed: 0 })
+    expect(mocks.switchProvider).toHaveBeenCalledTimes(3)
+  })
+
+  it('refuses a stale retry after the saved model changes and never reuses it on another host', async () => {
+    const bot = makeBot()
+    const runtime = makeRuntime(bot)
+    mocks.getRecord.mockImplementation((id: string) => makeRecord(id))
+    mocks.switchProvider.mockResolvedValueOnce({ ok: false, refusal: { code: 'refused', message: 'busy' } })
+    const result = await syncBotActiveSessionsAfterModelUpdate(runtime, bot)
+    expect(result.warning?.homeFailed).toBe(true)
+    const retryId = result.warning!.retryId
+    await expect(retryBotModelSync(makeRuntime(bot), bot.id, retryId)).rejects.toThrow(/current/)
+    bot.launch = { model: 'replacement' }
+    await expect(retryBotModelSync(runtime, bot.id, retryId)).rejects.toThrow(/current/)
+    expect(mocks.switchProvider).toHaveBeenCalledTimes(3)
   })
 
   it('(a) clears group session record.modelFabric when switching from pelago-direct to a native-only agent', async () => {

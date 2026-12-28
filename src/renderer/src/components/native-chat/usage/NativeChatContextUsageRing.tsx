@@ -97,11 +97,13 @@ function ContextUsageRowList({
 /** Composer ring for context-window usage; hover, click, tap, or Enter shows threshold marker & Compact now. */
 export function NativeChatContextUsageRing({
   usage,
+  direct = false,
   onCompactNow,
   compacting = false,
   compactDisabled = false
 }: {
   usage: NativeChatContextUsageSummary
+  direct?: boolean
   onCompactNow?: () => void | Promise<void>
   compacting?: boolean
   compactDisabled?: boolean
@@ -253,6 +255,14 @@ export function NativeChatContextUsageRing({
                 </span>
               ) : null}
             </div>
+            {direct ? (
+              <p className="mt-2 text-2xs text-muted-foreground">
+                {t(
+                  'pelago.composer.compactionCost',
+                  'Local trimming uses no extra model calls. Automatic or manual summaries may use model quota. Token savings estimate context size, not cost.'
+                )}
+              </p>
+            ) : null}
             {onCompactNow ? (
               <div className="mt-3">
                 <Button

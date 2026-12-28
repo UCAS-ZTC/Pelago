@@ -1,4 +1,5 @@
 // CLI handlers for `orca bot model catalog | run | switch`.
+import { modelSyncWarningText, type BotModelSyncWarning } from '../../shared/bots/bot-model-sync'
 import { readUtf8FlagFile } from '../arguments/read-flag-file'
 import { isSafeModelFabricProviderId } from '../../shared/model-fabric/model-fabric-identifiers'
 import type { PelagoModelCatalogEntry } from '../../shared/ztc-bots/pelago-model-registry-schema'
@@ -52,6 +53,7 @@ type SwitchResponse = {
   ok: true
   scope: string
   applied?: string
+  modelSyncWarning?: BotModelSyncWarning
   pendingApproval?: boolean
   sessionId?: string
   proposal?: { proposalId: string }
@@ -278,6 +280,9 @@ export const PELAGO_MODEL_HANDLERS: Record<string, CommandHandler> = {
       const target = `${scope}${out.decision.model ? `::${out.decision.model}` : ''} [${out.decision.tier}]`
       if (out.pendingApproval && out.proposal) {
         return `Queued default model change proposal ${out.proposal.proposalId} -> ${target} (awaiting owner approval).`
+      }
+      if (out.modelSyncWarning) {
+        return modelSyncWarningText(out.modelSyncWarning)
       }
       return `Switched model (${out.scope}) -> ${target} [applied=${out.applied ?? 'immediate'}].`
     })

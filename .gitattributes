@@ -82,3 +82,5 @@
 **/__snapshots__/*.snap text eol=lf
 # Generated, minified bundles (config/scripts/build-plugin-declarative-runtime.mjs).
 /resources/plugins/declarative/orca-test*.mjs linguist-generated=true -diff
+# Parallel branches edit these catalogs; mixed line endings turn every merge into a whole-file conflict.
+/src/shared/i18n/*.json text eol=lf

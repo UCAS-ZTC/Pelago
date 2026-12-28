@@ -88,6 +88,22 @@ describe('pelago bot configure --agent / --model CLI surface', () => {
     expect(output).toContain('approval')
   })
 
+  it('reports a saved configuration with unsynced sessions in the CLI', async () => {
+    await PELAGO_GOVERNANCE_HANDLERS['bot configure']!({
+      flags: parseBotConfigureFlags(['bot', 'configure', 'bot-dev', '--model', 'test']),
+      client: {
+        call: async (method: string) => ({
+          result: method === 'bots.list'
+            ? { bots: [{ id: 'bot-dev', name: 'Dev Bot', agent: 'claude' }] }
+            : { modelSyncWarning: { homeFailed: true, groupFailures: 2, lookupFailed: false } }
+        })
+      } as never,
+      cwd: '/', json: false, rawArgs: []
+    })
+    expect(logLines.join(' ')).toContain('The main chat did not switch.')
+    expect(logLines.join(' ')).toContain('Group sessions that did not switch: 2')
+  })
+
   it('supports --bot flag, --model none to clear launch, and formats Mode B direct allow output', async () => {
     const flags = parseBotConfigureFlags([
       'bot',

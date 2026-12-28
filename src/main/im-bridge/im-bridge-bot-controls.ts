@@ -1,4 +1,5 @@
 // Runtime bot control actions invoked by IM slash commands (`/stop`, `/model`, working checks).
+import { modelSyncWarningText } from '../../shared/bots/bot-model-sync'
 import { structuredAgentSessionPayloadFingerprint } from '../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import { chatPaneKey } from '../../shared/agent-session/view/structured-agent-session-projection'
 import type { Bot } from '../../shared/bot-types'
@@ -95,11 +96,14 @@ export async function switchImBotModel(
     }
     return { launch: { ...current.launch, model: spec.model }, modelFabric: null }
   })
-  await syncBotAfterOwnerModelUpdate(runtime, previous, updated, {
+  const sync = await syncBotAfterOwnerModelUpdate(runtime, previous, updated, {
     agent: Boolean(spec.agent),
     launch: Boolean(spec.model),
     modelFabric: spec.modelFabric !== undefined || Boolean(spec.agent)
   })
+  if (sync?.warning) {
+    return `**${safeName}** — ${modelSyncWarningText(sync.warning)}`
+  }
   const label = updated.modelFabric
     ? `${updated.agent} (${updated.modelFabric.providerId}/${updated.modelFabric.modelId})`
     : updated.launch?.model

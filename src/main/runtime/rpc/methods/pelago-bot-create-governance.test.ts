@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   applyDepartmentMemberAssign: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => ({})),
   releaseHeldBotMail: vi.fn(),
   dropUnreadBotRequests: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
-  syncBotActiveSessionsAfterModelUpdate: vi.fn<(...args: unknown[]) => Promise<void>>(
+  syncBotActiveSessionsAfterModelUpdate: vi.fn<(...args: unknown[]) => Promise<unknown>>(
     async () => {}
   ),
   syncZtcSharedSkillsForBot: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
@@ -80,7 +80,7 @@ beforeEach(() => {
   vi.resetAllMocks()
   mocks.applyDepartmentMemberAssign.mockResolvedValue({})
   mocks.dropUnreadBotRequests.mockResolvedValue()
-  mocks.syncBotActiveSessionsAfterModelUpdate.mockResolvedValue()
+  mocks.syncBotActiveSessionsAfterModelUpdate.mockResolvedValue(undefined)
   mocks.syncZtcSharedSkillsForBot.mockResolvedValue()
   mocks.linkBotOwnSkills.mockResolvedValue()
   mocks.readText.mockResolvedValue('# Initial SOUL\n')
@@ -434,7 +434,9 @@ describe('bots.create governance wiring & pelago-org-configure-method lifecycle 
       authorizedByBotId: null,
       delegationId: null
     })
-    await PELAGO_CONFIGURE_BOT_METHOD.handler(
+    const warning = { homeFailed: false, lookupFailed: false, groupFailures: 1, retryId: crypto.randomUUID() }
+    mocks.syncBotActiveSessionsAfterModelUpdate.mockResolvedValueOnce({ warning })
+    const result = await PELAGO_CONFIGURE_BOT_METHOD.handler(
       {
         botId: 'bot-worker',
         launch: { model: 'gpt-5' },
@@ -442,6 +444,7 @@ describe('bots.create governance wiring & pelago-org-configure-method lifecycle 
       } as never,
       { runtime } as never
     )
+    expect(result).toMatchObject({ modelSyncWarning: warning })
     expect(updateSpy).toHaveBeenCalledWith(
       'bot-worker',
       expect.objectContaining({
