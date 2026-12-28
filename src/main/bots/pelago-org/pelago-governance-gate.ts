@@ -91,9 +91,15 @@ export function evaluatePelagoGovernanceAccess(
         `${bot.name} does not have Shared Hub governance permission. Escalate to your manager or Chief of Staff.`
       )
     }
-    return allowedByRole
-      ? direct()
-      : { verdict: auth.requiresOwnerApprovalForGlobalConfig ? 'propose' : 'allow', ...authMeta }
+    const requiresApproval =
+      auth.requiresOwnerApprovalForGlobalConfig ||
+      ((action === 'shared_soul.set' || action === 'shared_defaults.set') &&
+        input.policy !== 'autonomous')
+    return {
+      verdict: requiresApproval ? 'propose' : 'allow',
+      ...authMeta,
+      ...(allowedByRole ? { authorizedByBotId: null, delegationId: null } : {})
+    }
   }
 
   // Event Engine rule actions

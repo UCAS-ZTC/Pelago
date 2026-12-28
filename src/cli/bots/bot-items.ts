@@ -77,13 +77,13 @@ async function write(
               if (!status.success) {
                 throw new RuntimeClientError(
                   'invalid_runtime_response',
-                  'The Orca host returned an invalid status response.'
+                  'The Pelago host returned an invalid status response.'
                 )
               }
               if (!status.data.capabilities?.includes(BOTS_ITEM_SET_VERSION_RUNTIME_CAPABILITY)) {
                 throw new RuntimeClientError(
                   'incompatible_runtime',
-                  'This Orca host cannot check an item version before writing. Update Orca on that host.'
+                  'This Pelago host cannot check an item version before writing. Update Pelago on that host.'
                 )
               }
               return request

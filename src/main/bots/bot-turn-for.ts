@@ -11,8 +11,9 @@ import { turnActsForOwner, type BotActingTurn } from './bot-request-asker'
 
 /** Whether two ids name one agent session, however each is spelled. */
 export const sameSession = (a: string, b: string): boolean =>
+  a === b ||
   (isOrcaSessionId(a) ? canonicalOrcaSessionId(a) : a) ===
-  (isOrcaSessionId(b) ? canonicalOrcaSessionId(b) : b)
+    (isOrcaSessionId(b) ? canonicalOrcaSessionId(b) : b)
 
 /** Who asks: the host itself (a run's final result it delivers), or a request with the session Orca
  *  verified it came from; `undefined` when it verified none (a paired client, or no evidence). */

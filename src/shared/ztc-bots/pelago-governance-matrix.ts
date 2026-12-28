@@ -232,21 +232,21 @@ export function buildPelagoGovernanceMatrix(
     auth.manageSharedHub
       ? makeEntry(
           'shared_soul.set',
-          globalEffect,
+          policy === 'autonomous' ? 'direct' : 'staged_approval',
           'global',
-          globalEffect === 'approval'
-            ? 'Global shared SOUL.md edits queue for founder approval (Mode C).'
-            : 'Global shared SOUL.md edits apply directly with audit rollback.'
+          policy === 'autonomous'
+            ? 'Global shared SOUL.md edits apply directly in Mode B (autonomous) with audit rollback.'
+            : 'Global shared SOUL.md edits stage a Before -> After diff and require founder approval to activate.'
         )
       : makeEntry('shared_soul.set', 'denied', 'none', 'Requires Shared Hub management authority.'),
     auth.manageSharedHub
       ? makeEntry(
           'shared_defaults.set',
-          globalEffect,
+          policy === 'autonomous' ? 'direct' : 'staged_approval',
           'global',
-          globalEffect === 'approval'
-            ? 'Global shared defaults edits queue for founder approval (Mode C).'
-            : 'Global shared defaults edits apply directly (privilege policy changes remain founder-only).'
+          policy === 'autonomous'
+            ? 'Global shared defaults edits apply directly in Mode B (autonomous) with audit rollback (privilege policy changes remain founder-only).'
+            : 'Global shared defaults edits stage a Before -> After diff and require founder approval to activate (privilege policy changes remain founder-only).'
         )
       : makeEntry(
           'shared_defaults.set',

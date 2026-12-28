@@ -3,6 +3,7 @@ import { structuredAgentSessionPayloadFingerprint } from '../../../shared/agent-
 import type { Bot } from '../../../shared/bot-types'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import type { TurnRoutingHint } from '../../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
 import { isOrcaSessionId } from '../../../shared/agent-session/identity/orca-session-address'
 import { canonicalOrcaSessionId } from '../../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
 import { mintAgentSessionOperationId } from '../../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
@@ -32,6 +33,10 @@ import {
 } from './pelago-delegation-routing'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import { enrichPelagoEventActor } from './pelago-event-hooks'
+import {
+  isDeliveredTurnAccepted,
+  withdrawQueuedDelegationWakesForBot
+} from './pelago-delegation-wake-guard'
 import type { PelagoOrgRemote } from './pelago-org-ops'
 
 function expandSessionLineageIds(sessionId: string): string[] {
@@ -137,8 +142,10 @@ export function buildPelagoSupervisorDeps(input: {
       startRoutedSubordinateSession(input.runtime(), bot, prompt, route),
     resolveDelegationRoute: (target, req) =>
       resolvePelagoDelegationRoute(input.runtime(), target, req),
-    resolveDelegationEscalation: (target, record, errorText) =>
-      resolvePelagoDelegationEscalation(input.runtime(), target, record, errorText),
+    resolveDelegationEscalation: (target, record, errorText, trigger) =>
+      resolvePelagoDelegationEscalation(input.runtime(), target, record, errorText, trigger),
+    withdrawQueuedDelegationWakes: (bot, sessionId, delegationId, options) =>
+      withdrawQueuedDelegationWakesForBot(bot, sessionId, delegationId, options).then(() => undefined),
     sendToBotSession: async (
       bot: Bot,
       sessionId: string | null,
@@ -146,35 +153,49 @@ export function buildPelagoSupervisorDeps(input: {
       routing?: {
         taskKind?: 'report_upward' | 'delegation_code' | 'delegation_general'
         tier?: 'economy' | 'balanced' | 'frontier'
+        messageId?: string
+        turnModelId?: string
+        routingHint?: TurnRoutingHint
       }
     ) => {
       const runtime = input.runtime()
       const chats = runtimeBotChats(runtime)
-      let reportRoute: Awaited<ReturnType<typeof resolveTaskRouteForBot>> = null
-      try {
-        // Never pass untrusted subordinate summary/rework text as `textHint` to prevent `/tier` injection.
-        reportRoute = await resolveTaskRouteForBot(runtime, bot, {
-          taskKind: routing?.taskKind ?? 'report_upward',
-          ...(routing?.tier ? { tier: routing.tier } : {}),
-          actsForOwner: true,
-          requiresTools: true,
-          sameAgentOnly: true
-        })
-      } catch (err) {
-        if (err instanceof PelagoPolicyRouteBlockedError) {
-          throw err
+      let turnRoute: { executionOptions?: Record<string, string>; routingHint?: TurnRoutingHint } | undefined
+      if (routing?.turnModelId || routing?.routingHint) {
+        turnRoute = {
+          ...(routing.turnModelId ? { executionOptions: { model: routing.turnModelId } } : {}),
+          ...(routing.routingHint ? { routingHint: routing.routingHint } : {})
         }
-        reportRoute = null
-      }
-      const turnRoute = reportRoute?.applied
-        ? {
-            executionOptions: reportRoute.turnModelId
-              ? { model: reportRoute.turnModelId }
-              : undefined,
-            routingHint: reportRoute.routingHint
+      } else {
+        let reportRoute: Awaited<ReturnType<typeof resolveTaskRouteForBot>> = null
+        try {
+          // Never pass untrusted subordinate summary/rework text as `textHint` to prevent `/tier` injection.
+          reportRoute = await resolveTaskRouteForBot(runtime, bot, {
+            taskKind: routing?.taskKind ?? 'report_upward',
+            ...(routing?.tier ? { tier: routing.tier } : {}),
+            actsForOwner: true,
+            requiresTools: true,
+            sameAgentOnly: true
+          })
+        } catch (err) {
+          if (err instanceof PelagoPolicyRouteBlockedError) {
+            throw err
           }
-        : undefined
-      const delegationRunFields = { memorySource: 'Delegation update' }
+          reportRoute = null
+        }
+        turnRoute = reportRoute?.applied
+          ? {
+              executionOptions: reportRoute.turnModelId
+                ? { model: reportRoute.turnModelId }
+                : undefined,
+              routingHint: reportRoute.routingHint
+            }
+          : undefined
+      }
+      const delegationRunFields = {
+        memorySource: 'Delegation update',
+        ...(routing?.messageId ? { messageId: routing.messageId } : {})
+      }
       // Deliver directly to the bound session unless it is a group room (which rejects person-origin injects).
       if (sessionId && !botGroupRoomOfSession(runtime, sessionId)) {
         try {
@@ -186,10 +207,7 @@ export function buildPelagoSupervisorDeps(input: {
             undefined,
             turnRoute
           )
-          const accepted =
-            delivered.outcome.kind === 'sent' &&
-            delivered.outcome.submission?.dispatchState !== 'rejected'
-          if (accepted) {
+          if (isDeliveredTurnAccepted(delivered.outcome)) {
             return delivered.sessionId
           }
         } catch {

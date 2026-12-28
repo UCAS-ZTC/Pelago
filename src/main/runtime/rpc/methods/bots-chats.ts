@@ -43,6 +43,7 @@ const BOT_CHATS_METHOD = defineMethod({
   permission: 'workspace',
   params: BotChats,
   handler: async (params, context) => {
+    assertNonBrowserNonPluginCaller(context, "Run this from a bot's chat.")
     const { runtime } = context
     const { bot, caller } = namedOrCallerBot(params, context)
     // With the bot named, the claim only marks which row is the asking chat, so a paired client's counts.
@@ -110,7 +111,7 @@ const BOT_CHATS_OPEN_METHOD = defineMethod({
     const chat = await botChatTakingMail(runtime, bot, chatId)
     if (!chat) {
       throw new InvalidArgumentError(
-        `${bot.name} has no open chat ${chatId}. \`orca bot chats --bot ${bot.name}\` lists them.`
+        `${bot.name} has no open chat ${chatId}. \`pelago bot chats --bot ${bot.name}\` lists them.`
       )
     }
     const provider = readAgentSessionRecordStore()?.getRecord(chat.sessionId)?.provider

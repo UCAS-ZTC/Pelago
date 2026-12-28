@@ -5,6 +5,7 @@ import { quietBotAnswer } from '../../../../../../shared/bot-quiet-result'
 import { useNativeChatBotAnswers } from './native-chat-bot-answer-context'
 import { nativeChatAgentRowWords } from './native-chat-message-row-words'
 import type { NativeChatMessage } from '../../../../../../shared/native-chat/native-chat-types'
+import { isFoldableSettledCommandTaskBlock } from '../../../../../../shared/native-chat/input/task-lists/native-chat-background-task-row'
 import type { deriveNativeChatRowContent } from '../../../../../../shared/native-chat/transcript/row-content/native-chat-row-content'
 import type { MessageRowProps } from './NativeChatMessageRow'
 import { withLegacyNativeChatIdeasAsList } from '../../../../../../shared/native-chat/visuals/native-chat-visual-directive'
@@ -164,10 +165,14 @@ function toolRunProps(
   run: ReturnType<typeof useNativeChatWorkRun>
 ): React.ComponentProps<typeof NativeChatToolRun> | null {
   const visibleTools = props.foldedTools === true ? [] : (run?.blocks ?? content.tools)
+  const visibleBackgroundTasks =
+    props.foldedTools === true
+      ? content.backgroundTasks.filter((task) => !isFoldableSettledCommandTaskBlock(task))
+      : content.backgroundTasks
   if (
     visibleTools.length === 0 &&
     content.subagentGroups.length === 0 &&
-    content.backgroundTasks.length === 0
+    visibleBackgroundTasks.length === 0
   ) {
     return null
   }
@@ -179,7 +184,7 @@ function toolRunProps(
     onRevealDiff: props.onScrollMessageToTop,
     subagentGroups: content.subagentGroups,
     onOpenSubagent: props.onOpenSubagent,
-    backgroundTasks: content.backgroundTasks,
+    backgroundTasks: visibleBackgroundTasks,
     followsProse: content.markdown.length > 0 || content.hasImages,
     expandSignal: props.expandSignal,
     activeTurnIsWorking: props.activeTurnIsWorking,

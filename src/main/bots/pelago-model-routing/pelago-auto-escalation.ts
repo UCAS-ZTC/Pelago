@@ -47,6 +47,7 @@ export async function resolveAutoEscalationRoute(
     escalationCount: number
     actsForOwner: boolean
     errorText?: string | null
+    trigger?: 'failure' | 'rework_rejected'
     specialty?: PelagoModelSpecialty
     requiresTools?: boolean
     allowHttpDirect?: boolean
@@ -123,6 +124,8 @@ export async function resolveAutoEscalationRoute(
     return null
   }
   const { routedBot, modelFabric, turnModelId } = buildRoutedBotClone(bot, decision, false)
+  const triggerReason =
+    req.trigger === 'rework_rejected' ? 'after rework rejection' : 'after failure'
   return {
     applied: true,
     taskKind: req.taskKind,
@@ -137,7 +140,7 @@ export async function resolveAutoEscalationRoute(
       routingSource: 'escalation',
       taskKind: req.taskKind,
       escalatedFromTier: req.currentTier,
-      routingReason: `Auto-escalated ${req.currentTier} -> ${decision.tier} after failure`
+      routingReason: `Auto-escalated ${req.currentTier} -> ${decision.tier} ${triggerReason}`
     }
   }
 }

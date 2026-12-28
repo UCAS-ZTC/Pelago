@@ -18,10 +18,17 @@ import type { RuntimeRpcSuccess } from '../../shared/remote-runtime/rpc/runtime-
 import { printResult } from '../output/command-result-output'
 import { formatLocalTime } from '../output/local-time'
 
+export type AutomationListRow = Automation & {
+  /** Resolved owning bot display name (null for workspace/project automations). */
+  botName?: string | null
+}
+
 export type AutomationListPayload = {
-  automations: Automation[]
+  automations: AutomationListRow[]
   /** Present only when the authority qualifies its rows; an older host sends none. */
   items?: AutomationListItem[]
+  /** Optional botId -> botName map supplied by the host. */
+  botNames?: Record<string, string>
   /** Added by the CLI: why a bot automation's event rules never fire, by automation id. */
   wontFire?: Record<string, string>
   /** Waits whose one run has started; an older host sends none. */
@@ -34,11 +41,12 @@ export type AutomationShowPayload = {
   owner?: AutomationOwnerPrecondition
 }
 
-/** An event-only automation stores a placeholder schedule so older Orcas never run it; JSON shows none. */
-export function automationJson(automation: Automation) {
-  return hasAutomationSchedule(automation)
-    ? automation
-    : { ...automation, rrule: null, dtstart: null, nextRunAt: null }
+/** An event-only automation stores a placeholder schedule so older hosts never run it; disabled tasks omit stale nextRunAt. */
+export function automationJson(automation: AutomationListRow) {
+  if (!hasAutomationSchedule(automation)) {
+    return { ...automation, rrule: null, dtstart: null, nextRunAt: null }
+  }
+  return automation.enabled ? automation : { ...automation, nextRunAt: null }
 }
 
 /** printResult for automation payloads, whose JSON shows an event-only automation with no schedule. */
@@ -88,7 +96,10 @@ function formatWhen(automation: Automation): string {
   if (!hasAutomationSchedule(automation)) {
     return events.length > 0 ? `runs on events: ${events.join('; ')}` : 'never runs'
   }
-  const schedule = `${formatAutomationSchedule(automation.rrule)}  next: ${new Date(automation.nextRunAt).toISOString()}`
+  const nextPart = automation.enabled
+    ? `  next: ${new Date(automation.nextRunAt).toISOString()}`
+    : '  next: — (disabled)'
+  const schedule = `${formatAutomationSchedule(automation.rrule)}${nextPart}`
   return events.length > 0 ? `${schedule}  also on ${events.length} event(s)` : schedule
 }
 
@@ -142,11 +153,14 @@ export function formatAutomationList(result: AutomationListPayload): string {
         : automation.enabled
           ? 'enabled'
           : 'disabled'
+      const ownerLabel = automation.bot
+        ? (automation.botName ?? result.botNames?.[automation.bot.botId] ?? automation.bot.botId)
+        : 'Workspace'
       const item = hosts.get(automation.id)
       const host = item ? `\nhost: ${formatListItemSelector(item)}` : ''
       const wontFire = result.wontFire?.[automation.id]
       const inChat = formatRunsInChat(automation)
-      return `${automation.id}  ${automation.name}  ${automation.agentId}  ${status}\n${formatWhen(automation)}${inChat ? `\n${inChat}` : ''}${wontFire ? `\n${wontFire}` : ''}${host}`
+      return `${automation.id}  ${automation.name}  [Owner: ${ownerLabel}]  ${automation.agentId}  ${status}\n${formatWhen(automation)}${inChat ? `\n${inChat}` : ''}${wontFire ? `\n${wontFire}` : ''}${host}`
     })
     .join('\n\n')
 }
@@ -190,7 +204,7 @@ export function formatAutomationShow(result: AutomationShowPayload): string {
           )})`
         : 'none'
     }`,
-    ...(hasAutomationSchedule(automation)
+    ...(hasAutomationSchedule(automation) && automation.enabled
       ? [`nextRunAt: ${new Date(automation.nextRunAt).toISOString()}`]
       : []),
     ...projectLines,
@@ -245,7 +259,7 @@ function formatAutomationRunFollowUp(
   automationId: string,
   target: AutomationRunFollowUpTarget
 ): string {
-  const command = ['orca', 'automations', 'runs', '--id', quoteCliCommandArgument(automationId)]
+  const command = ['pelago', 'automations', 'runs', '--id', quoteCliCommandArgument(automationId)]
   // Windows shells can expand a label even inside double quotes.
   const safeEnvironment =
     target.environment &&

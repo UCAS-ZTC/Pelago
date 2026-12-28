@@ -108,6 +108,7 @@ export type PelagoDelegationUpdatePatch = Partial<{
   lastError: string | null
   feedback: string | null
   routingJson: string | null
+  revisionHistoryJson: string | null
   lastActivityAt: number
   settledAt: number | null
   revisionStartedAt: number | null
@@ -131,7 +132,8 @@ export class PelagoOrgStore {
           ['batch_notified_at', 'ALTER TABLE pelago_delegations ADD COLUMN batch_notified_at INTEGER'],
           ['revision_started_at', 'ALTER TABLE pelago_delegations ADD COLUMN revision_started_at INTEGER'],
           ['expected_count', 'ALTER TABLE pelago_delegations ADD COLUMN expected_count INTEGER'],
-          ['routing_json', 'ALTER TABLE pelago_delegations ADD COLUMN routing_json TEXT']
+          ['routing_json', 'ALTER TABLE pelago_delegations ADD COLUMN routing_json TEXT'],
+          ['revision_history_json', 'ALTER TABLE pelago_delegations ADD COLUMN revision_history_json TEXT']
         ]
         for (const [col, sql] of migrations) {
           if (!hasTableColumn(conn, 'pelago_delegations', col)) {

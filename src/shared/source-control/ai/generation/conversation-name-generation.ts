@@ -83,9 +83,19 @@ export function sanitizeGeneratedConversationName(raw: string): string | null {
   return name ? normalizeAgentSessionConversationName(clipConversationName(name)) : null
 }
 
+function extractDirectiveTitle(firstPrompt: string): string | null {
+  const trimmed = firstPrompt.trimStart()
+  if (!trimmed.startsWith('[Pelago Directive \u00b7')) {
+    return null
+  }
+  const match = /^Title:\s*(.+)$/m.exec(trimmed)
+  return match?.[1]?.trim() || null
+}
+
 /** Seed a real name so failed generation cannot strand the placeholder. */
 export function conversationNameSeed(firstPrompt: string): string | null {
-  const prompt = normalizeAgentSessionConversationName(firstPrompt)
+  const directiveTitle = extractDirectiveTitle(firstPrompt)
+  const prompt = normalizeAgentSessionConversationName(directiveTitle ?? firstPrompt)
   if (!prompt) {
     return null
   }

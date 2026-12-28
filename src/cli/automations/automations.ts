@@ -1,8 +1,4 @@
-import type {
-  Automation,
-  AutomationCreateInput,
-  AutomationUpdateInput
-} from '../../shared/automations/automation-definition'
+import type { Automation, AutomationCreateInput, AutomationUpdateInput } from '../../shared/automations/automation-definition'
 import type { AutomationRun } from '../../shared/automations/history/automation-run'
 import type { WorkspaceRunContext } from '../../shared/work-items/task-source-context'
 import type { AutomationDestination } from '../../shared/automations/ownership/automation-owner-precondition'
@@ -117,8 +113,14 @@ async function resolveAutomationMutationState(
 export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
   ...AUTOMATION_EVENT_TRIGGER_HANDLERS,
   ...AUTOMATION_RUN_CANCEL_HANDLERS,
-  'automations list': async ({ client, json }) => {
-    const listed = await client.call<AutomationListPayload>('automation.list')
+  'automations list': async ({ flags, client, json }) => {
+    const botSelector = getOptionalStringFlag(flags, 'bot')
+    const botId = botSelector ? (await findBot(client, botSelector)).id : undefined
+    const params = { ...callerChat(), ...(botId ? { botId } : {}) }
+    const listed = await client.call<AutomationListPayload>(
+      'automation.list',
+      ...(Object.keys(params).length > 0 ? [params] : [])
+    )
     printAutomationResult(await withWontFire(client, listed), json, formatAutomationList)
   },
   'automations show': async ({ flags, client, json }) => {

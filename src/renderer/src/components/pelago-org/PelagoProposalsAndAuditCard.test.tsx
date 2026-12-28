@@ -302,4 +302,77 @@ describe('PelagoProposalsAndAuditCard bot.create rollback visibility', () => {
     expect(screen.getByText(/After \(Activates Upon Approval\)/i)).toBeTruthy()
     expect(screen.getByText(/Always measure before optimizing/i)).toBeTruthy()
   })
+
+  it('renders staged before/after diff preview and Approve & Activate CTA for shared_soul.set and shared_defaults.set proposals', () => {
+    const sharedSoulProposal = {
+      proposalId: 'P-shared-soul-1',
+      actorBotId: 'chief-1',
+      actorBotName: 'Chief',
+      authorizedByBotId: null,
+      delegationId: null,
+      action: 'shared_soul.set' as const,
+      targetId: '_shared/SOUL.md',
+      summary: 'Update shared global bot instructions (_shared/SOUL.md: +1 / -1 lines)',
+      reason: 'Align team writing tone',
+      payloadJson: JSON.stringify({
+        kind: 'subordinate_staged_write',
+        artifactKind: 'soul',
+        targetLabel: '_shared/SOUL.md',
+        beforeContent: '# Global Soul\nOld tone.\n',
+        afterContent: '# Global Soul\nConcise direct tone.\n',
+        baseSha256: '1111111111111111111111111111111111111111111111111111111111111111',
+        afterSha256: '2222222222222222222222222222222222222222222222222222222222222222',
+        diffSummary: '_shared/SOUL.md: +1 / -1 lines',
+        text: '# Global Soul\nConcise direct tone.\n'
+      }),
+      status: 'pending' as const,
+      decisionNote: null,
+      decidedAt: null,
+      createdAt: 1_700_000_000_000
+    }
+    const sharedDefaultsProposal = {
+      proposalId: 'P-shared-defaults-1',
+      actorBotId: 'chief-1',
+      actorBotName: 'Chief',
+      authorizedByBotId: null,
+      delegationId: null,
+      action: 'shared_defaults.set' as const,
+      targetId: '_shared/defaults.json',
+      summary: 'Update shared global bot defaults (_shared/defaults.json: +1 / -1 lines)',
+      reason: 'Enable chief triage',
+      payloadJson: JSON.stringify({
+        kind: 'subordinate_staged_write',
+        artifactKind: 'description',
+        targetLabel: '_shared/defaults.json',
+        beforeContent: '{\n  "chiefGroupTriage": false\n}\n',
+        afterContent: '{\n  "chiefGroupTriage": true\n}\n',
+        baseSha256: '3333333333333333333333333333333333333333333333333333333333333333',
+        afterSha256: '4444444444444444444444444444444444444444444444444444444444444444',
+        diffSummary: '_shared/defaults.json: +1 / -1 lines',
+        defaults: { chiefGroupTriage: true }
+      }),
+      status: 'pending' as const,
+      decisionNote: null,
+      decidedAt: null,
+      createdAt: 1_700_000_000_001
+    }
+    render(
+      <PelagoProposalsAndAuditCard
+        target={{ kind: 'local' }}
+        proposals={[sharedSoulProposal, sharedDefaultsProposal]}
+        audits={[]}
+        sections="proposals"
+        onChanged={vi.fn(async () => {})}
+      />
+    )
+    expect(screen.getAllByRole('button', { name: /Approve & Activate/i })).toHaveLength(2)
+    const toggles = screen.getAllByRole('button', { name: /Compare Changes/i })
+    expect(toggles).toHaveLength(2)
+    fireEvent.click(toggles[0]!)
+    fireEvent.click(toggles[1]!)
+    expect(screen.getByText('_shared/SOUL.md')).toBeTruthy()
+    expect(screen.getByText('_shared/defaults.json')).toBeTruthy()
+    expect(screen.getByText(/Concise direct tone/i)).toBeTruthy()
+    expect(screen.getByText(/"chiefGroupTriage": true/i)).toBeTruthy()
+  })
 })

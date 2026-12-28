@@ -37,7 +37,7 @@ type StatusMail = { subject: string; body?: string; item?: string; images?: read
 const CANDIDATES_SHOWN = 6
 
 const STATUS_FILES_REFUSAL =
-  'A status is recorded on an item, which takes no files this way. Nothing was sent. Attach them with `orca bot item comment <n> --text "..." --file <path>`.'
+  'A status is recorded on an item, which takes no files this way. Nothing was sent. Attach them with `pelago bot item comment <n> --text "..." --file <path>`.'
 
 /** Whether a bot's own status send (not an item comment, paired mail or a group room's) is recorded
  *  instead of sent. */
@@ -156,7 +156,7 @@ async function recordBotStatusNote(
     recorded: { item: item.number, bot: owner },
     messages: [],
     recipients: 0,
-    next: `Recorded on item ${n}; NOT delivered, ${reader} won't see it until it reads that item (\`orca bot item show ${n}\`). If ${reader} must act on this (an approval, a stop, an instruction), send it as a handoff instead.`
+    next: `Recorded on item ${n}; NOT delivered, ${reader} won't see it until it reads that item (\`pelago bot item show ${n}\`). If ${reader} must act on this (an approval, a stop, an instruction), send it as a handoff instead.`
   }
 }
 
@@ -181,7 +181,7 @@ async function statusItem(
     if (!item) {
       throw new OrchestrationError(
         'not_found',
-        `No item ${trimmed} on this computer, so nothing was recorded. \`orca bot item list\` lists yours.`
+        `No item ${trimmed} on this computer, so nothing was recorded. \`pelago bot item list\` lists yours.`
       )
     }
     if (!isOpenBotItemStatus(item.status)) {
@@ -230,11 +230,11 @@ function pickOne(open: OpenItems, isPelagoDirect = false): BotItemRecord {
   }
   const replyGuidance = isPelagoDirect
     ? 'call native tool `teammate_reply({ message_id: "<msg>", body: "..." })`'
-    : '`orca orchestration reply --id <msg>`'
+    : '`pelago orchestration reply --id <msg>`'
   if (items.length === 0) {
     throw new OrchestrationError(
       'invalid_argument',
-      `No open item to record this status on, so nothing was sent. If the other bot needs to act, use --type question or --type handoff; if it is waiting on your answer, reply to its message with ${replyGuidance}; to record status on your own item, pass --item <n> or run \`orca bot item comment <n> --text "..."\`; otherwise there is nothing to send, so tell your owner that, and don't make an item to hold it or offer to send it as a message.`
+      `No open item to record this status on, so nothing was sent. If the other bot needs to act, use --type question or --type handoff; if it is waiting on your answer, reply to its message with ${replyGuidance}; to record status on your own item, pass --item <n> or run \`pelago bot item comment <n> --text "..."\`; otherwise there is nothing to send, so tell your owner that, and don't make an item to hold it or offer to send it as a message.`
     )
   }
   throw new OrchestrationError(

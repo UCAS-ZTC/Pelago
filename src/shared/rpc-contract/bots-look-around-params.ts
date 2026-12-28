@@ -76,6 +76,7 @@ export type BotConnectorOfferParams = z.infer<typeof BotConnectorOffer>
 
 export const BotConnectors = lazyZodSchema(() =>
   z.object({
+    botId: OptionalString,
     callerSessionId: OptionalString
   })
 )

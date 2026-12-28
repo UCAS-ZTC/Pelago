@@ -2,6 +2,7 @@
 import type { Bot } from '../../../shared/bot-types'
 import type {
   PelagoDelegationRecord,
+  PelagoDelegationRevisionEntry,
   PelagoDelegationStatus
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { effectiveBotAuthority } from '../../../shared/ztc-bots/pelago-org-authority'
@@ -13,6 +14,7 @@ import { deliverPelagoReworkTurn } from './pelago-delegation-turn-helpers'
 import {
   abortBatchSiblingsOnFailFast,
   notifyBatchBarrierIfComplete,
+  resolveSuperiorTargetForDelegation,
   wakeDelegationSuperior
 } from './pelago-delegation-wake'
 export { escalatePelagoDelegation } from './pelago-delegation-escalate'
@@ -80,9 +82,15 @@ export async function actOnPelagoDelegation(
   if (input.action === 'accept' || input.action === 'cancel') {
     const allowed = input.action === 'accept' ? ACCEPTABLE_STATUSES : CANCELABLE_STATUSES
     const status = input.action === 'accept' ? 'accepted' : 'canceled'
+    const nextFeedback =
+      input.feedback !== undefined
+        ? input.feedback
+        : input.action === 'accept'
+          ? record.feedback
+          : null
     const settled = await store.updateDelegation(
       record.delegationId,
-      { status, feedback: input.feedback ?? null, settledAt: now, lastActivityAt: now },
+      { status, feedback: nextFeedback, settledAt: now, lastActivityAt: now },
       now,
       allowed
     )
@@ -90,6 +98,16 @@ export async function actOnPelagoDelegation(
       throw new Error(
         `Cannot ${input.action} delegation ${record.delegationId} from status "${record.status}".`
       )
+    }
+    const superiorTarget = resolveSuperiorTargetForDelegation(bots, settled, departments)
+    if (superiorTarget.bot) {
+      await deps
+        .withdrawQueuedDelegationWakes?.(
+          superiorTarget.bot,
+          superiorTarget.sessionId,
+          settled.delegationId
+        )
+        .catch(() => undefined)
     }
     if (settled.parentDelegationId) {
       await store.touchDelegationActivity(settled.parentDelegationId, now)
@@ -181,17 +199,41 @@ export async function actOnPelagoDelegation(
   if (!assignee || assignee.paused) {
     throw new Error(`Cannot request rework on ${record.delegationId}: assignee is currently paused or unavailable.`)
   }
+  const rejectFeedback = input.feedback ?? 'Rework requested.'
+  const priorHistory: PelagoDelegationRevisionEntry[] = [...(record.revisionHistory ?? [])]
+  priorHistory.push({
+    revision: record.revisionCount,
+    status: record.status,
+    summary: record.summary,
+    ...(record.resultJson ? { resultJson: record.resultJson } : {}),
+    autoCaptured: record.autoCaptured,
+    feedback: rejectFeedback,
+    ...(record.assigneeSessionId ? { sessionId: record.assigneeSessionId } : {}),
+    settledAt: record.settledAt,
+    rejectedAt: now
+  })
   let rejected = await store.updateDelegation(
     record.delegationId,
     {
       status: 'in_progress', revisionCount: nextRevision, summary: null, resultJson: null,
-      feedback: input.feedback ?? 'Rework requested.', lastError: null, stallNotifiedAt: null,
-      settledAt: null, lastActivityAt: now, revisionStartedAt: now
+      feedback: rejectFeedback, lastError: null, stallNotifiedAt: null,
+      settledAt: null, lastActivityAt: now, revisionStartedAt: now,
+      revisionHistoryJson: JSON.stringify(priorHistory)
     },
     now,
     REJECTABLE_STATUSES
   )
   if (!rejected) { throw new Error(`Delegation ${record.delegationId} state changed concurrently.`) }
+  const superiorTarget = resolveSuperiorTargetForDelegation(bots, rejected, departments)
+  if (superiorTarget.bot) {
+    await deps
+      .withdrawQueuedDelegationWakes?.(
+        superiorTarget.bot,
+        superiorTarget.sessionId,
+        rejected.delegationId
+      )
+      .catch(() => undefined)
+  }
   const outcome = await deliverPelagoReworkTurn({
     deps,
     assignee,

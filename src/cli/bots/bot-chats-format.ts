@@ -12,7 +12,7 @@ function formatChat(chat: BotChatRow, address: string, now: number): string {
   const name = chat.closed
     ? `earlier chat, closed (takes no mail)${title ? `  ${JSON.stringify(title)}` : ''}`
     : chat.home
-      ? 'Home Chat (current)'
+      ? 'Home Chat (primary)'
       : title
         ? JSON.stringify(title)
         : '(untitled)'
@@ -40,7 +40,7 @@ export function formatBotChats(result: BotChatsResult, now = Date.now()): string
     ...result.chats.map((chat) => formatChat(chat, address, now)),
     [
       "Titles only help match your owner's words; if more than one chat fits, ask them which.",
-      `Ask one: orca orchestration send --to ${address} --chat <id> --type question|handoff --subject "<text>"`
+      `Ask one: pelago orchestration send --to ${address} --chat <id> --type question|handoff --subject "<text>"`
     ].join('\n')
   ].join('\n\n')
 }

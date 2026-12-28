@@ -116,7 +116,8 @@ describe('pelago-governance-gate security boundaries', () => {
   })
 
   it('enforces configurable Mode A (balanced), Mode B (autonomous), and Mode C (approval)', () => {
-    // Mode A: Chief updates shared soul immediately, but shell rules queue as proposal
+    // Mode A: Global policy writes (shared_soul.set, shared_defaults.set) and shell rules stage for owner approval;
+    // shared_memory.edit remains direct (with dedicated memory rollback).
     expect(
       evaluatePelagoGovernanceAccess({
         isOwnerCaller: false,
@@ -127,7 +128,47 @@ describe('pelago-governance-gate security boundaries', () => {
         activeDelegation: null,
         request: { action: 'shared_soul.set' }
       }).verdict
+    ).toBe('propose')
+
+    expect(
+      evaluatePelagoGovernanceAccess({
+        isOwnerCaller: false,
+        callerBot: CHIEF,
+        turnActsForOwner: true,
+        bots: BOTS,
+        policy: 'balanced',
+        activeDelegation: null,
+        request: { action: 'shared_defaults.set' }
+      }).verdict
+    ).toBe('propose')
+
+    expect(
+      evaluatePelagoGovernanceAccess({
+        isOwnerCaller: false,
+        callerBot: CHIEF,
+        turnActsForOwner: true,
+        bots: BOTS,
+        policy: 'balanced',
+        activeDelegation: null,
+        request: { action: 'shared_memory.edit' }
+      }).verdict
     ).toBe('allow')
+
+    // Delegated manage_shared_hub in Mode A also stages shared_soul.set / shared_defaults.set with delegation metadata.
+    const delegatedSharedSoul = evaluatePelagoGovernanceAccess({
+      isOwnerCaller: false,
+      callerBot: WORKER,
+      turnActsForOwner: true,
+      bots: BOTS,
+      policy: 'balanced',
+      activeDelegation: makeDelegation(['manage_shared_hub']),
+      request: { action: 'shared_soul.set' }
+    })
+    expect(delegatedSharedSoul.verdict).toBe('propose')
+    if (delegatedSharedSoul.verdict === 'propose') {
+      expect(delegatedSharedSoul.authorizedByBotId).toBe('chief')
+      expect(delegatedSharedSoul.delegationId).toBe('D-1')
+    }
 
     expect(
       evaluatePelagoGovernanceAccess({
@@ -141,7 +182,31 @@ describe('pelago-governance-gate security boundaries', () => {
       }).verdict
     ).toBe('propose')
 
-    // Mode B: Chief may create shell rules immediately
+    // Mode B: Chief may apply shared_soul.set, shared_defaults.set, and shell rules immediately
+    expect(
+      evaluatePelagoGovernanceAccess({
+        isOwnerCaller: false,
+        callerBot: CHIEF,
+        turnActsForOwner: true,
+        bots: BOTS,
+        policy: 'autonomous',
+        activeDelegation: null,
+        request: { action: 'shared_soul.set' }
+      }).verdict
+    ).toBe('allow')
+
+    expect(
+      evaluatePelagoGovernanceAccess({
+        isOwnerCaller: false,
+        callerBot: CHIEF,
+        turnActsForOwner: true,
+        bots: BOTS,
+        policy: 'autonomous',
+        activeDelegation: null,
+        request: { action: 'shared_defaults.set' }
+      }).verdict
+    ).toBe('allow')
+
     expect(
       evaluatePelagoGovernanceAccess({
         isOwnerCaller: false,
@@ -154,7 +219,7 @@ describe('pelago-governance-gate security boundaries', () => {
       }).verdict
     ).toBe('allow')
 
-    // Mode C: Even regular shared soul edits queue for owner approval
+    // Mode C: Shared soul, shared defaults, and shared memory edits all queue for owner approval
     expect(
       evaluatePelagoGovernanceAccess({
         isOwnerCaller: false,
@@ -164,6 +229,30 @@ describe('pelago-governance-gate security boundaries', () => {
         policy: 'approval',
         activeDelegation: null,
         request: { action: 'shared_soul.set' }
+      }).verdict
+    ).toBe('propose')
+
+    expect(
+      evaluatePelagoGovernanceAccess({
+        isOwnerCaller: false,
+        callerBot: CHIEF,
+        turnActsForOwner: true,
+        bots: BOTS,
+        policy: 'approval',
+        activeDelegation: null,
+        request: { action: 'shared_defaults.set' }
+      }).verdict
+    ).toBe('propose')
+
+    expect(
+      evaluatePelagoGovernanceAccess({
+        isOwnerCaller: false,
+        callerBot: CHIEF,
+        turnActsForOwner: true,
+        bots: BOTS,
+        policy: 'approval',
+        activeDelegation: null,
+        request: { action: 'shared_memory.edit' }
       }).verdict
     ).toBe('propose')
   })

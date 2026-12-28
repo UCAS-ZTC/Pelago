@@ -6,27 +6,27 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['bot', 'shared-soul', 'get'],
     summary: 'Read global shared instructions (~/.orca/bots/_shared/SOUL.md)',
-    usage: 'orca bot shared-soul get [--json]',
+    usage: 'pelago bot shared-soul get [--json]',
     allowedFlags: [...GLOBAL_FLAGS]
   },
   {
     path: ['bot', 'shared-soul', 'set'],
     summary: 'Update or append to global shared instructions (~/.orca/bots/_shared/SOUL.md)',
     usage:
-      'orca bot shared-soul set (--text <md> | --text-file <path> | --append <md>) [--reason <why>] [--json]',
+      'pelago bot shared-soul set (--text <md> | --text-file <path> | --append <md>) [--reason <why>] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'text', 'text-file', 'append', 'reason']
   },
   {
     path: ['bot', 'shared-defaults', 'get'],
     summary: 'Read global new-bot default settings (~/.orca/bots/_shared/defaults.json)',
-    usage: 'orca bot shared-defaults get [--json]',
+    usage: 'pelago bot shared-defaults get [--json]',
     allowedFlags: [...GLOBAL_FLAGS]
   },
   {
     path: ['bot', 'shared-defaults', 'set'],
     summary: 'Update global shared bot defaults',
     usage:
-      'orca bot shared-defaults set [--agent <agent|none>] [--permission-mode <mode|none>] [--inherit-soul true|false] [--inherit-memory true|false] [--inherit-skills true|false] [--team-roster true|false] [--host-mcp true|false] [--google true|false] [--chief-group-triage true|false] [--reason <why>] [--json]',
+      'pelago bot shared-defaults set [--agent <agent|none>] [--permission-mode <mode|none>] [--inherit-soul true|false] [--inherit-memory true|false] [--inherit-skills true|false] [--team-roster true|false] [--host-mcp true|false] [--google true|false] [--chief-group-triage true|false] [--reason <why>] [--json]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'agent',
@@ -44,7 +44,7 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['bot', 'org', 'tree'],
     summary: 'Show the Pelago hierarchical organization tree and governance policy',
-    usage: 'orca bot org tree [--json]',
+    usage: 'pelago bot org tree [--json]',
     allowedFlags: [...GLOBAL_FLAGS]
   },
   {
@@ -52,7 +52,7 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
     summary:
       'Assign a bot role, reporting manager, title, level, or department in the organization tree',
     usage:
-      'orca bot org assign --bot <name|id> [--role chief|lead|member] [--manager <name|owner|none>] [--title <str>] [--level <str>] [--dept <name|id|none>] [--department <str>] [--reason <why>] [--json]',
+      'pelago bot org assign --bot <name|id> [--role chief|lead|member] [--manager <name|owner|none>] [--title <str>] [--level <str>] [--dept <name|id|none>] [--department <str>] [--reason <why>] [--json]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'bot',
@@ -68,14 +68,14 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['bot', 'dept', 'list'],
     summary: 'List Pelago organization departments and hierarchy tree',
-    usage: 'orca bot dept list [--json]',
+    usage: 'pelago bot dept list [--json]',
     allowedFlags: [...GLOBAL_FLAGS]
   },
   {
     path: ['bot', 'dept', 'create'],
     summary: 'Create a Pelago department (auto-syncs department channel when >=2 members)',
     usage:
-      'orca bot dept create --name <str> [--id <slug>] [--kind office|division|department|squad|custom] [--kind-label <str>] [--parent <name|id>] [--head <bot>] [--members <b1,b2>] [--charter <str>] [--auto-sync true|false] [--reason <why>] [--json]',
+      'pelago bot dept create --name <str> [--id <slug>] [--kind office|division|department|squad|custom] [--kind-label <str>] [--parent <name|id>] [--head <bot>] [--members <b1,b2>] [--charter <str>] [--auto-sync true|false] [--reason <why>] [--json]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'name',
@@ -94,7 +94,7 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
     path: ['bot', 'dept', 'update'],
     summary: 'Update a Pelago department name, kind, parent, head, charter, or channel sync',
     usage:
-      'orca bot dept update --dept <name|id> [--name <str>] [--kind office|division|department|squad|custom] [--kind-label <str>] [--parent <name|id|none>] [--head <bot|none>] [--charter <str>] [--auto-sync true|false] [--reason <why>] [--json]',
+      'pelago bot dept update --dept <name|id> [--name <str>] [--kind office|division|department|squad|custom] [--kind-label <str>] [--parent <name|id|none>] [--head <bot|none>] [--charter <str>] [--auto-sync true|false] [--reason <why>] [--json]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'dept',
@@ -111,7 +111,7 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['bot', 'dept', 'delete'],
     summary: 'Delete a Pelago department (promotes child departments upward)',
-    usage: 'orca bot dept delete --dept <name|id> [--delete-channel] [--reason <why>] [--json]',
+    usage: 'pelago bot dept delete --dept <name|id> [--delete-channel] [--reason <why>] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'dept', 'delete-channel', 'reason'],
     booleanFlags: ['delete-channel']
   },
@@ -119,35 +119,45 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
     path: ['bot', 'dept', 'assign'],
     summary: 'Assign one or more bots to a Pelago department (or none to unassign)',
     usage:
-      'orca bot dept assign --dept <name|id|none> --bots <b1,b2> [--follow-line true|false] [--reason <why>] [--json]',
+      'pelago bot dept assign --dept <name|id|none> --bots <b1,b2> [--follow-line true|false] [--reason <why>] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'dept', 'bots', 'follow-line', 'reason']
   },
   {
     path: ['bot', 'dept', 'sync-channel'],
     summary: 'Force-sync a Pelago department with its linked multi-bot collaboration channel',
-    usage: 'orca bot dept sync-channel --dept <name|id> [--json]',
+    usage: 'pelago bot dept sync-channel --dept <name|id> [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'dept']
   },
   {
     path: ['bot', 'dept', 'memory-get'],
     summary: 'Read a department shared MEMORY.md (~/.orca/bots/_departments/<deptId>/MEMORY.md)',
-    usage: 'orca bot dept memory-get --dept <name|id> [--json]',
+    usage: 'pelago bot dept memory-get --dept <name|id> [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'dept']
   },
   {
     path: ['bot', 'dept', 'memory-set'],
     summary: 'Update or append to a department shared MEMORY.md',
     usage:
-      'orca bot dept memory-set --dept <name|id> (--text <md> | --text-file <path> | --append <md>) [--reason <why>] [--json]',
+      'pelago bot dept memory-set --dept <name|id> (--text <md> | --text-file <path> | --append <md>) [--reason <why>] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'dept', 'text', 'text-file', 'append', 'reason']
   },
   {
     path: ['bot', 'inspect'],
-    summary: 'Inspect a subordinate bot profile, SOUL.md, scrubbed private memory, and private skills',
+    summary:
+      'Inspect a bot profile, SOUL.md, scrubbed private memory, and private skills (self or subordinate)',
     usage:
-      'orca bot inspect --bot <name|id> [--include-memory] [--include-skills] [--skill <slug>] [--topic <slug>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'bot', 'include-memory', 'include-skills', 'skill', 'topic'],
-    booleanFlags: ['include-memory', 'include-skills']
+      'pelago bot inspect --bot <name|id> [--include-memory] [--include-skills] [--no-memory] [--no-skills] [--skill <slug>] [--topic <slug>] [--json]',
+    allowedFlags: [
+      ...GLOBAL_FLAGS,
+      'bot',
+      'include-memory',
+      'include-skills',
+      'no-memory',
+      'no-skills',
+      'skill',
+      'topic'
+    ],
+    booleanFlags: ['include-memory', 'include-skills', 'no-memory', 'no-skills']
   },
   {
     path: ['bot', 'configure'],
@@ -178,7 +188,7 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
     path: ['bot', 'memory-write'],
     summary: 'Stage or apply an update to a subordinate bot private MEMORY.md or memory/<topic>.md',
     usage:
-      'orca bot memory-write --bot <name|id> (--text <md> | --append <md> | --text-file <path>) [--topic <slug>] [--reason <why>] [--dry-run] [--json]',
+      'pelago bot memory-write --bot <name|id> (--text <md> | --append <md> | --text-file <path>) [--topic <slug>] [--reason <why>] [--dry-run] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'bot', 'text', 'append', 'text-file', 'topic', 'reason', 'dry-run'],
     booleanFlags: ['dry-run']
   },
@@ -186,21 +196,21 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
     path: ['bot', 'skill-write'],
     summary: 'Stage or apply an update to a subordinate bot private skills/<slug>/SKILL.md',
     usage:
-      'orca bot skill-write --bot <name|id> --skill <slug> (--text <md> | --text-file <path>) [--reason <why>] [--dry-run] [--json]',
+      'pelago bot skill-write --bot <name|id> --skill <slug> (--text <md> | --text-file <path>) [--reason <why>] [--dry-run] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'bot', 'skill', 'text', 'text-file', 'reason', 'dry-run'],
     booleanFlags: ['dry-run']
   },
   {
     path: ['bot', 'governance', 'matrix'],
     summary: 'Inspect the live explainable governance permission matrix for the caller or a subordinate bot',
-    usage: 'orca bot governance matrix [--bot <name|id>] [--json]',
+    usage: 'pelago bot governance matrix [--bot <name|id>] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'bot']
   },
   {
     path: ['bot', 'dispatch'],
     summary: 'Dispatch a top-down directive from a superior bot (or owner) to a subordinate',
     usage:
-      'orca bot dispatch --to <subordinate> --title <str> --body <str> [--criteria <str>] [--batch <id>] [--expected-count <n>] [--parent <D-xxx>] [--notify each|batch_all|fail_fast_cancel] [--grant manage_own_rules,manage_own_soul] [--tier economy|balanced|frontier] [--specialty <tag>] [--timeout <5..240>] [--timeout-minutes <5..240>] [--max-revisions <1..10>] [--json]',
+      'pelago bot dispatch --to <subordinate|dept:Name> --title <str> --body <str> [--criteria <str>] [--batch <id>] [--expected-count <n>] [--parent <D-xxx>] [--notify each|batch_all|fail_fast_cancel] [--grant manage_own_rules,manage_own_soul] [--tier economy|balanced|frontier] [--specialty <tag>] [--timeout <5..240>] [--max-revisions <1..10>] [--json]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'to',
@@ -217,13 +227,14 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
       'timeout',
       'timeout-minutes',
       'max-revisions'
-    ]
+    ],
+    hiddenFlags: ['timeout-minutes']
   },
   {
     path: ['bot', 'report'],
     summary: 'Report structured completion of an assigned delegation upward to your superior',
     usage:
-      'orca bot report [--delegation <D-xxx>] --summary <deliverable> [--deliverables <path1,path2>] [--artifacts <art_1,art_2>] [--result-json <json>] [--json]',
+      'pelago bot report [--delegation <D-xxx>] --summary <deliverable> [--deliverables <path1,path2>] [--artifacts <art_1,art_2>] [--result-json <json>] [--json]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'delegation',
@@ -238,32 +249,32 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
     path: ['bot', 'escalate'],
     summary: 'Escalate a blocker upward to your first active superior (or owner if top-level)',
     usage:
-      'orca bot escalate --reason <blocker> [--delegation <D-xxx>] [--severity warn|blocker] [--json]',
+      'pelago bot escalate --reason <blocker> [--delegation <D-xxx>] [--severity warn|blocker] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'delegation', 'reason', 'severity']
   },
   {
     path: ['bot', 'delegation', 'list'],
     summary: 'List Pelago hierarchical delegations',
-    usage: 'orca bot delegation list [--bot <name>] [--batch <id>] [--active] [--json]',
+    usage: 'pelago bot delegation list [--bot <name>] [--batch <id>] [--active] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'bot', 'batch', 'active'],
     booleanFlags: ['active']
   },
   {
     path: ['bot', 'delegation', 'accept'],
     summary: 'Accept a subordinate deliverable and close the delegation',
-    usage: 'orca bot delegation accept --id <D-xxx> [--feedback <str>] [--json]',
+    usage: 'pelago bot delegation accept --id <D-xxx> [--feedback <str>] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'id', 'feedback']
   },
   {
     path: ['bot', 'delegation', 'reject'],
     summary: 'Reject a subordinate deliverable with feedback to request rework',
-    usage: 'orca bot delegation reject --id <D-xxx> [--feedback <str>] [--json]',
+    usage: 'pelago bot delegation reject --id <D-xxx> [--feedback <str>] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'id', 'feedback']
   },
   {
     path: ['bot', 'delegation', 'cancel'],
     summary: 'Cancel an active delegation',
-    usage: 'orca bot delegation cancel --id <D-xxx> [--feedback <str>] [--json]',
+    usage: 'pelago bot delegation cancel --id <D-xxx> [--feedback <str>] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'id', 'feedback']
   }
 ]

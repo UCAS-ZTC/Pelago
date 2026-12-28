@@ -10,7 +10,7 @@ import {
 import { BotItemsList, BotItemsShow } from '../../../../shared/rpc-contract/bots-items-params'
 import { BotItemError } from '../../../bots/bot-item-error'
 import { defineMethod } from '../core'
-import { itemsReader, itemsWriter } from './bots-items-caller'
+import { assertItemsReadCaller, itemsReader, itemsWriter } from './bots-items-caller'
 import { BOT_ITEMS_OWNER_METHODS } from './bots-items-owner-methods'
 import { BOT_ITEMS_WRITE_METHODS } from './bots-items-write-methods'
 import { pageSize, parseCursor, parseItemLink, resolveItem } from './bots-items-write-support'
@@ -67,6 +67,7 @@ const SHOW = defineMethod({
   permission: 'workspace',
   params: BotItemsShow,
   handler: async (params, context) => {
+    assertItemsReadCaller(params, context)
     const { runtime } = context
     runtime.bots.assertEnabled()
     const store = runtime.botItems.store()

@@ -3,11 +3,14 @@ import { lstat, readdir } from 'node:fs/promises'
 import type { Bot } from '../../../shared/bot-types'
 import { soulSpecialty } from '../../../shared/bot-roster'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
+import { resolveEffectiveManager } from '../../../shared/ztc-bots/pelago-department-manager-resolution'
 import { effectiveBotAuthority } from '../../../shared/ztc-bots/pelago-org-authority'
 import type { PelagoGovernancePolicy } from '../../../shared/ztc-bots/pelago-org-schema'
-import { isOrgAncestor, normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
+import { findChiefBot, isOrgAncestor, normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
 import {
   PELAGO_SUBORDINATE_SLUG_RE,
+  type PelagoDescriptionSource,
+  type PelagoEffectiveManagerAssignment,
   type PelagoSubordinateInspectResult,
   type PelagoSubordinateInspectSkillSummary
 } from '../../../shared/ztc-bots/pelago-subordinate-rw-contract'
@@ -24,7 +27,15 @@ import {
 
 export { readBotHomeRegularFileSafe, sha256Utf8, validateSubordinateSlug }
 
-/** Strict org-hierarchy read check: owner -> any bot; chief -> any subordinate; lead -> subtree only. */
+/** Unified effective roster description: explicit stored description, else SOUL.md first paragraph. */
+export function resolveEffectiveBotDescription(
+  targetBot: Pick<Bot, 'description'>,
+  soulText: string | null
+): string {
+  return (targetBot.description?.trim() || soulSpecialty(soulText) || '').trim()
+}
+
+/** Strict org-hierarchy read check: owner -> any bot; self -> own profile; chief -> any subordinate; lead -> subtree only. */
 export function assertCanReadSubordinate(input: {
   isOwnerCaller: boolean
   callerBot: Bot | null
@@ -42,10 +53,12 @@ export function assertCanReadSubordinate(input: {
       'Access denied: inspecting another employee requires owner or authorized manager identity.'
     )
   }
+  if (caller.id === input.targetBot.id) {
+    return
+  }
   const auth = effectiveBotAuthority(caller, input.policy)
-  const isSelf = caller.id === input.targetBot.id
   const isSubordinate = isOrgAncestor(input.bots, caller.id, input.targetBot.id, input.departments)
-  if (isSelf || !auth.manageSubordinates || (!isSubordinate && auth.role !== 'chief')) {
+  if (!auth.manageSubordinates || (!isSubordinate && auth.role !== 'chief')) {
     throw new InvalidArgumentError(
       `Access denied: ${caller.name} may only inspect subordinates inside its reporting tree.`
     )
@@ -132,9 +145,60 @@ async function listSubordinatePrivateSkillsSafe(
   return list.sort((a, b) => a.slug.localeCompare(b.slug))
 }
 
-/** Reads a subordinate bot's profile, SOUL.md, and optional scrubbed private MEMORY / skills. */
+function resolveInspectEffectiveManager(
+  targetBot: Bot,
+  bots: readonly Bot[] | undefined,
+  departments: readonly PelagoDepartmentRecord[]
+): {
+  effectiveManagerBotId: string | null
+  effectiveManagerName: string | null
+  managerAssignment: PelagoEffectiveManagerAssignment
+} {
+  const org = normalizeBotOrg(targetBot)
+  if (org.role === 'chief') {
+    return { effectiveManagerBotId: null, effectiveManagerName: null, managerAssignment: 'owner' }
+  }
+  if (!bots) {
+    return org.managerBotId
+      ? {
+          effectiveManagerBotId: org.managerBotId,
+          effectiveManagerName: null,
+          managerAssignment: 'explicit'
+        }
+      : { effectiveManagerBotId: null, effectiveManagerName: null, managerAssignment: 'owner' }
+  }
+  const byId = new Map(bots.map((entry) => [entry.id, entry]))
+  const resolved = resolveEffectiveManager(targetBot, bots, departments)
+  if (resolved.managerBotId) {
+    const mgr = byId.get(resolved.managerBotId)
+    const managerAssignment: PelagoEffectiveManagerAssignment =
+      resolved.source === 'explicit'
+        ? 'explicit'
+        : resolved.source === 'chief_fallback'
+          ? 'default_chief'
+          : 'department_head'
+    return {
+      effectiveManagerBotId: resolved.managerBotId,
+      effectiveManagerName: mgr?.name ?? null,
+      managerAssignment
+    }
+  }
+  const chief = findChiefBot(bots, { activeOnly: true }) ?? findChiefBot(bots)
+  if (chief && chief.id !== targetBot.id) {
+    return {
+      effectiveManagerBotId: chief.id,
+      effectiveManagerName: chief.name,
+      managerAssignment: 'default_chief'
+    }
+  }
+  return { effectiveManagerBotId: null, effectiveManagerName: null, managerAssignment: 'owner' }
+}
+
+/** Reads a subordinate (or self) bot's profile, SOUL.md, and optional scrubbed private MEMORY / skills. */
 export async function inspectSubordinateBot(input: {
   targetBot: Bot
+  bots?: readonly Bot[]
+  departments?: readonly PelagoDepartmentRecord[]
   includeMemory?: boolean
   includeSkills?: boolean
   skillName?: string
@@ -143,6 +207,7 @@ export async function inspectSubordinateBot(input: {
   vaultSecrets?: readonly string[]
 }): Promise<PelagoSubordinateInspectResult> {
   const { targetBot } = input
+  const departments = input.departments ?? []
   const home = botHomeFolder(targetBot, input.botsRoot)
   const secrets =
     input.vaultSecrets ?? (await collectAllPelagoCredentialVaultSecrets().catch(() => []))
@@ -151,8 +216,20 @@ export async function inspectSubordinateBot(input: {
   const soulFile = await readBotHomeRegularFileSafe(home, ['SOUL.md'])
   const scrubbedSoul = scrub(soulFile.text)
   const rawStoredDesc = targetBot.description?.trim() ?? ''
+  const rawEffectiveDesc = resolveEffectiveBotDescription(targetBot, soulFile.text)
   const scrubbedStoredDesc = rawStoredDesc ? scrub(rawStoredDesc) : null
+  const descriptionSource: PelagoDescriptionSource = rawStoredDesc
+    ? 'stored'
+    : rawEffectiveDesc
+      ? 'soul_derived'
+      : 'none'
   const org = normalizeBotOrg(targetBot)
+  const effectiveMgr = resolveInspectEffectiveManager(targetBot, input.bots, departments)
+  const departmentName =
+    org.department ??
+    (org.departmentId
+      ? (departments.find((entry) => entry.deptId === org.departmentId)?.name ?? null)
+      : null)
 
   const result: PelagoSubordinateInspectResult = {
     profile: {
@@ -160,16 +237,20 @@ export async function inspectSubordinateBot(input: {
       name: targetBot.name,
       description: scrubbedStoredDesc ?? soulSpecialty(scrubbedSoul) ?? null,
       storedDescription: scrubbedStoredDesc,
-      descriptionSha256: sha256Utf8(rawStoredDesc),
+      descriptionSource,
+      descriptionSha256: sha256Utf8(rawEffectiveDesc),
       agent: targetBot.agent,
       paused: Boolean(targetBot.paused),
       org: {
         role: org.role,
         title: org.title,
         level: org.level,
-        department: org.department,
+        department: departmentName,
         departmentId: org.departmentId,
-        managerBotId: org.managerBotId
+        managerBotId: org.managerBotId,
+        effectiveManagerBotId: effectiveMgr.effectiveManagerBotId,
+        effectiveManagerName: effectiveMgr.effectiveManagerName,
+        managerAssignment: effectiveMgr.managerAssignment
       },
       inheritSharedSoul: targetBot.inheritSharedSoul ?? true,
       inheritSharedMemory: targetBot.inheritSharedMemory ?? true,

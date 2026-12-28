@@ -27,6 +27,7 @@ import {
 export type DelegationSessionRouteBinding = {
   bot: Bot
   modelFabric?: ModelFabricSelection
+  turnModelId?: string
   routingHint?: TurnRoutingHint
   meta: PelagoDelegationRoutingMeta
 }
@@ -110,6 +111,7 @@ export async function resolvePelagoDelegationRoute(
   return {
     bot: resolved.routedBot,
     modelFabric: resolved.modelFabric,
+    turnModelId: resolved.turnModelId,
     routingHint: resolved.routingHint,
     meta: buildDelegationRoutingMeta(taskKind, resolved, {
       requestedTier: input.tier,
@@ -123,7 +125,8 @@ export async function resolvePelagoDelegationEscalation(
   runtime: OrcaRuntimeService,
   target: Bot,
   record: PelagoDelegationRecord,
-  errorText: string
+  errorText: string,
+  trigger: 'failure' | 'rework_rejected' = 'failure'
 ): Promise<DelegationSessionRouteBinding | null> {
   const currentMeta = record.routing
   const taskKind =
@@ -137,6 +140,7 @@ export async function resolvePelagoDelegationEscalation(
     escalationCount,
     actsForOwner: true,
     errorText,
+    trigger,
     specialty: currentMeta?.requestedSpecialty,
     requiresTools: true,
     failedAgent: (currentMeta?.agent as Bot['agent'] | undefined) ?? target.agent,
@@ -149,6 +153,7 @@ export async function resolvePelagoDelegationEscalation(
   return {
     bot: resolved.routedBot,
     modelFabric: resolved.modelFabric,
+    turnModelId: resolved.turnModelId,
     routingHint: resolved.routingHint,
     meta: buildDelegationRoutingMeta(taskKind, resolved, {
       requestedTier: currentMeta?.requestedTier,

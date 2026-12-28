@@ -95,7 +95,7 @@ export function updateDelegationRow(
       `UPDATE pelago_delegations SET
          assignee_session_id = ?, status = ?, auto_captured = ?, revision_count = ?,
          stall_notified_at = ?, summary = ?, result_json = ?, last_error = ?, feedback = ?,
-         routing_json = ?, last_activity_at = ?, updated_at = ?, settled_at = ?, revision_started_at = ?
+         routing_json = ?, revision_history_json = ?, last_activity_at = ?, updated_at = ?, settled_at = ?, revision_started_at = ?
        WHERE delegation_id = ?${casClause}`
     )
     .run(
@@ -108,11 +108,8 @@ export function updateDelegationRow(
       patch.resultJson !== undefined ? patch.resultJson : current.resultJson,
       patch.lastError !== undefined ? patch.lastError : current.lastError,
       patch.feedback !== undefined ? patch.feedback : current.feedback,
-      patch.routingJson !== undefined
-        ? patch.routingJson
-        : current.routing
-          ? JSON.stringify(current.routing)
-          : null,
+      patch.routingJson !== undefined ? patch.routingJson : current.routing ? JSON.stringify(current.routing) : null,
+      patch.revisionHistoryJson !== undefined ? patch.revisionHistoryJson : current.revisionHistory ? JSON.stringify(current.revisionHistory) : null,
       patch.lastActivityAt ?? now,
       now,
       patch.settledAt !== undefined ? patch.settledAt : current.settledAt,
@@ -299,21 +296,13 @@ export function findDelegationsForArtifactRow(
         )
         .all(likePattern)
   return rows.map(delegationRowToRecord).filter((record) => {
-    if (sessionId && record.assigneeSessionId === sessionId) {
-      return true
-    }
-    if (!record.resultJson) {
-      return false
-    }
+    if (sessionId && record.assigneeSessionId === sessionId) { return true }
+    if (!record.resultJson) { return false }
     try {
       const parsed: unknown = JSON.parse(record.resultJson)
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        return false
-      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) { return false }
       const ids = (parsed as Record<string, unknown>).artifactIds
       return Array.isArray(ids) && ids.some((entry) => entry === artifactId)
-    } catch {
-      return false
-    }
+    } catch { return false }
   })
 }

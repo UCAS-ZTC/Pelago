@@ -202,6 +202,7 @@ export async function applyDepartmentUpsert(
   })
 
   const botSnapshots: BotOrgSnap[] = []
+  const afterBotSnapshots: BotOrgSnap[] = []
   const touchedDeptIds = new Set<string>([saved.deptId])
   if (existing?.parentDeptId) {
     touchedDeptIds.add(existing.parentDeptId)
@@ -223,7 +224,8 @@ export async function applyDepartmentUpsert(
         touchedDeptIds.add(live.org.departmentId)
       }
       botSnapshots.push({ botId: live.id, org: live.org ?? null })
-      await runtime.bots.update(live.id, { org: patch })
+      const updated = await runtime.bots.update(live.id, { org: patch })
+      afterBotSnapshots.push({ botId: live.id, org: updated?.org ?? patch })
     }
   } catch (error) {
     // Compensate prior writes on failure so no half-applied department remains.
@@ -257,7 +259,7 @@ export async function applyDepartmentUpsert(
   return {
     department: latest,
     before: { department: existing, botSnapshots },
-    after: { department: latest, channelSync },
+    after: { department: latest, botSnapshots: afterBotSnapshots, channelSync },
     channelSync
   }
 }

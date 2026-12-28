@@ -8,15 +8,8 @@ import {
 } from '../../../shared/ztc-bots/pelago-governance-contract'
 import { ZtcEventRuleUpsertParams } from '../../../shared/ztc-events/ztc-event-schema'
 import type { ZtcEventRoute } from '../../../shared/ztc-events/ztc-event-types'
-import type { ZtcSharedBotDefaults } from '../../../shared/ztc-bots/ztc-shared-defaults-schema'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
-import {
-  mergeZtcSharedDefaultsPatch,
-  readZtcSharedDefaults,
-  writeZtcSharedDefaults
-} from '../ztc-shared/ztc-shared-defaults-and-skills'
-import { readZtcSharedSnapshot, writeZtcSharedSoul } from '../ztc-shared/ztc-shared-bot-store'
 import { applyDepartmentMemberAssign } from './pelago-department-mutations'
 import { assertBotConfiguredModelAllowed } from './pelago-department-policy-guard'
 import { applyApprovedDepartmentProposal } from './pelago-department-rollback'
@@ -24,6 +17,10 @@ import {
   applyApprovedBotConfigureProposal,
   applyApprovedBotOrgAssignProposal
 } from './pelago-governance-bot-apply'
+import {
+  applyApprovedSharedDefaultsProposal,
+  applyApprovedSharedSoulProposal
+} from './pelago-shared-hub-governance'
 import { applyApprovedSubordinateStagedWriteProposal } from './pelago-subordinate-staged-write'
 import { applyApprovedPipelineProposal } from '../pelago-pipelines/pelago-pipeline-governance-apply'
 import { applyApprovedSharedMemoryProposal } from './pelago-shared-memory-governance'
@@ -61,19 +58,17 @@ export async function applyApprovedPelagoProposal(
 
   switch (proposal.action) {
     case 'shared_soul.set': {
-      const before = await readZtcSharedSnapshot()
-      beforeJson = JSON.stringify({ text: before.soul })
-      const text = typeof payload.text === 'string' ? payload.text : ''
-      await writeZtcSharedSoul(text)
-      afterJson = JSON.stringify({ text })
+      const applied = await applyApprovedSharedSoulProposal(runtime, payload)
+      beforeJson = applied.beforeJson
+      afterJson = applied.afterJson
+      auditTargetId = applied.auditTargetId
       break
     }
     case 'shared_defaults.set': {
-      const before = await readZtcSharedDefaults()
-      beforeJson = JSON.stringify({ defaults: before })
-      const next = (payload.defaults ?? {}) as Partial<ZtcSharedBotDefaults>
-      const saved = await writeZtcSharedDefaults(mergeZtcSharedDefaultsPatch(before, next))
-      afterJson = JSON.stringify({ defaults: saved })
+      const applied = await applyApprovedSharedDefaultsProposal(runtime, payload)
+      beforeJson = applied.beforeJson
+      afterJson = applied.afterJson
+      auditTargetId = applied.auditTargetId
       break
     }
     case 'event_rule.upsert': {

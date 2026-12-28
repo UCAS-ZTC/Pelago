@@ -56,12 +56,13 @@ function withInvokedCliCommand(text: string): string {
 
 export function formatCommandHelp(spec: CommandSpec): string {
   const lines = [`pelago ${spec.path.join(' ')}`, '', `Usage: ${spec.usage}`, '', spec.summary]
+  const hidden = spec.hiddenFlags?.length ? new Set(spec.hiddenFlags) : null
   const displayedFlags =
     spec.argumentMode === 'passthrough'
       ? []
-      : supportsBrowserPageFlag(spec)
-        ? [...spec.allowedFlags, 'page']
-        : spec.allowedFlags
+      : (supportsBrowserPageFlag(spec) ? [...spec.allowedFlags, 'page'] : spec.allowedFlags).filter(
+          (flag) => !hidden?.has(flag)
+        )
 
   if (displayedFlags.length > 0) {
     lines.push('', 'Options:')

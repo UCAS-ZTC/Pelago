@@ -41,12 +41,21 @@ export type PelagoSubordinateInspectSkillSummary = {
   description: string | null
 }
 
+export type PelagoDescriptionSource = 'stored' | 'soul_derived' | 'none'
+
+export type PelagoEffectiveManagerAssignment =
+  | 'explicit'
+  | 'default_chief'
+  | 'department_head'
+  | 'owner'
+
 export type PelagoSubordinateInspectResult = {
   profile: {
     id: string
     name: string
     description: string | null
     storedDescription: string | null
+    descriptionSource: PelagoDescriptionSource
     descriptionSha256: string
     agent: string
     paused: boolean
@@ -57,6 +66,9 @@ export type PelagoSubordinateInspectResult = {
       department: string | null
       departmentId: string | null
       managerBotId: string | null
+      effectiveManagerBotId: string | null
+      effectiveManagerName: string | null
+      managerAssignment: PelagoEffectiveManagerAssignment
     }
     inheritSharedSoul: boolean
     inheritSharedMemory: boolean

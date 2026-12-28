@@ -30,6 +30,7 @@ vi.mock('../../runtime/rpc/methods/bots-tools', () => ({
   forgetDeletedBotTools: (...args: unknown[]) => cleanupMocks.forgetDeletedBotTools(...args)
 }))
 vi.mock('../pelago-vault/pelago-credential-vault-store', () => ({
+  collectAllPelagoCredentialVaultSecrets: async () => [],
   getHostPelagoCredentialVaultStore: () => ({
     pruneDeletedBotAcl: cleanupMocks.pruneDeletedBotAcl
   })

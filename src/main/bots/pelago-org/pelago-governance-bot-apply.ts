@@ -18,12 +18,16 @@ import { syncBotActiveSessionsAfterModelUpdate } from '../pelago-bot-provider-sw
 import { syncZtcSharedSkillsForBot } from '../ztc-shared/ztc-shared-defaults-and-skills'
 import { syncAffectedPelagoDepartmentChannels } from './pelago-department-channel-sync'
 import { buildBotOrgRecord } from './pelago-department-mutations'
-import { readBotHomeRegularFileSafe } from './pelago-subordinate-read'
+import {
+  readBotHomeRegularFileSafe,
+  resolveEffectiveBotDescription
+} from './pelago-subordinate-read'
 import {
   assertNoSecretsInStagedWrite,
   verifyStagedArtifactCas,
   writeBotHomeRegularFileSafe
 } from './pelago-subordinate-staged-write'
+import { serializeScrubbedAuditSnapshot } from './pelago-shared-hub-governance'
 import { invalidatePelagoDirectMcpForBot } from '../../pelago-direct/pelago-direct-mcp-registry'
 
 export type BotGovernanceApplyResult = {
@@ -66,14 +70,16 @@ export async function applyApprovedBotOrgAssignProposal(
     nextOrg?.role === 'chief' && payload.demoteExistingChief !== false ? findChiefBot(bots) : null
   const saved = await runtime.bots.update(botId, { org: nextOrg })
   let prevChiefSnap: { botId: string; org: PelagoBotOrg | null } | null = null
+  let prevChiefAfter: { botId: string; org: PelagoBotOrg | null } | null = null
   if (prevChief && prevChief.id !== botId) {
     prevChiefSnap = { botId: prevChief.id, org: prevChief.org ?? null }
-    await runtime.bots.update(prevChief.id, {
+    const demoted = await runtime.bots.update(prevChief.id, {
       org: buildBotOrgRecord(normalizeBotOrg(prevChief), {
         role: 'lead',
         managerBotId: botId
       })
     })
+    prevChiefAfter = { botId: demoted.id, org: demoted.org ?? null }
   }
   await syncAffectedPelagoDepartmentChannels(runtime, [
     prev.org?.departmentId,
@@ -83,11 +89,14 @@ export async function applyApprovedBotOrgAssignProposal(
     await invalidatePelagoDirectMcpForBot(saved.id).catch(() => {})
   }
   return {
-    beforeJson: JSON.stringify({
+    beforeJson: await serializeScrubbedAuditSnapshot({
       org: prev.org ?? null,
       ...(prevChiefSnap ? { prevChief: prevChiefSnap } : {})
     }),
-    afterJson: JSON.stringify({ org: saved.org ?? null }),
+    afterJson: await serializeScrubbedAuditSnapshot({
+      org: saved.org ?? null,
+      ...(prevChiefAfter ? { prevChief: prevChiefAfter } : {})
+    }),
     auditTargetId: saved.id
   }
 }
@@ -105,7 +114,7 @@ export async function applyApprovedBotConfigureProposal(
   const home = botHomeFolder(prev)
   const liveSoulFile = await readBotHomeRegularFileSafe(home, ['SOUL.md'])
   const prevSoul = liveSoulFile.exists ? liveSoulFile.text : null
-  const prevDescription = prev.description?.trim() ?? ''
+  const prevDescription = resolveEffectiveBotDescription(prev, liveSoulFile.text)
   const stagedArtifacts = Array.isArray(payload.stagedArtifacts)
     ? (payload.stagedArtifacts as { artifactKind?: string; baseSha256?: string; targetLabel?: string }[])
     : []

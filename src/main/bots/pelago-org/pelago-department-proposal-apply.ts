@@ -18,6 +18,7 @@ import {
   writePelagoDepartmentMemory
 } from './pelago-department-memory'
 import { applyDepartmentDelete, applyDepartmentMemberAssign } from './pelago-department-mutations'
+import { serializeScrubbedAuditSnapshot } from './pelago-shared-hub-governance'
 
 export const hasLiveDepartmentGroup = (runtime: OrcaRuntimeService, groupId: string): boolean =>
   !runtime.bots.enabled() ||
@@ -61,8 +62,8 @@ export async function applyApprovedDepartmentProposal(
     const parsed = parseOrThrow(PelagoDepartmentUpsertParams, payload, 'department.upsert')
     const res = await applyDepartmentUpsert(runtime, parsed)
     return {
-      beforeJson: JSON.stringify(res.before),
-      afterJson: JSON.stringify(res.after),
+      beforeJson: await serializeScrubbedAuditSnapshot(res.before),
+      afterJson: await serializeScrubbedAuditSnapshot(res.after),
       auditTargetId: res.department.deptId
     }
   }
@@ -78,8 +79,11 @@ export async function applyApprovedDepartmentProposal(
       Boolean(parsed.deleteLinkedChannel)
     )
     return {
-      beforeJson: JSON.stringify(res.before),
-      afterJson: JSON.stringify({ deleted: true, promotedChildIds: res.promotedChildIds }),
+      beforeJson: await serializeScrubbedAuditSnapshot(res.before),
+      afterJson: await serializeScrubbedAuditSnapshot({
+        deleted: true,
+        promotedChildIds: res.promotedChildIds
+      }),
       auditTargetId: parsed.deptId
     }
   }
@@ -92,8 +96,8 @@ export async function applyApprovedDepartmentProposal(
       parsed.followDepartmentLine !== false
     )
     return {
-      beforeJson: JSON.stringify(res.before),
-      afterJson: JSON.stringify(res.after),
+      beforeJson: await serializeScrubbedAuditSnapshot(res.before),
+      afterJson: await serializeScrubbedAuditSnapshot(res.after),
       auditTargetId: parsed.deptId ?? 'unassigned'
     }
   }
@@ -133,12 +137,12 @@ export async function applyApprovedDepartmentProposal(
           await writePelagoDepartmentMemory(rawDeptId, nextText)
         }
         return {
-          beforeJson: JSON.stringify({
+          beforeJson: await serializeScrubbedAuditSnapshot({
             deptId: rawDeptId,
             op: 'append',
             addedLine: alreadyPresent ? null : formatted
           }),
-          afterJson: JSON.stringify({
+          afterJson: await serializeScrubbedAuditSnapshot({
             deptId: rawDeptId,
             op: 'append',
             addedLine: formatted,
@@ -157,8 +161,8 @@ export async function applyApprovedDepartmentProposal(
       const prev = await readPelagoDepartmentMemory(parsed.deptId)
       const next = await writePelagoDepartmentMemory(parsed.deptId, parsed.text)
       return {
-        beforeJson: JSON.stringify({ deptId: parsed.deptId, text: prev }),
-        afterJson: JSON.stringify({ deptId: parsed.deptId, text: next }),
+        beforeJson: await serializeScrubbedAuditSnapshot({ deptId: parsed.deptId, text: prev }),
+        afterJson: await serializeScrubbedAuditSnapshot({ deptId: parsed.deptId, text: next }),
         auditTargetId: parsed.deptId
       }
     })
@@ -183,8 +187,8 @@ export async function applyApprovedDepartmentProposal(
     purpose: parsed.purpose
   })
   return {
-    beforeJson: JSON.stringify({ groupMeta: prevMeta }),
-    afterJson: JSON.stringify({ groupMeta: saved }),
+    beforeJson: await serializeScrubbedAuditSnapshot({ groupMeta: prevMeta }),
+    afterJson: await serializeScrubbedAuditSnapshot({ groupMeta: saved }),
     auditTargetId: parsed.groupId
   }
 }

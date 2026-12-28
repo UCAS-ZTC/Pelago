@@ -97,8 +97,9 @@ export class PelagoPrCiRuntimeService {
               turnRoute
             )
             if (
-              delivered.outcome.kind === 'sent' &&
-              delivered.outcome.submission?.dispatchState !== 'rejected'
+              delivered.outcome.kind === 'queued' ||
+              (delivered.outcome.kind === 'sent' &&
+                delivered.outcome.submission?.dispatchState !== 'rejected')
             ) {
               return
             }

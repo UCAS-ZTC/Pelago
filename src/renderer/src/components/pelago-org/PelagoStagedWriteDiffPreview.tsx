@@ -7,6 +7,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoStagedArtifactKind } from '../../../../shared/ztc-bots/pelago-subordinate-rw-contract'
 import { parseGovernanceJsonObject } from './pelago-governance-detail-format'
+import { labelGovernanceAction } from './pelago-governance-format'
 
 export type StagedWriteDiffItem = {
   artifactKind: PelagoStagedArtifactKind
@@ -83,8 +84,15 @@ export function extractStagedWritePreview(
 
 function artifactKindLabel(
   kind: PelagoStagedArtifactKind,
+  targetLabel: string,
   t: ReturnType<typeof useTranslate>
 ): string {
+  if (targetLabel === '_shared/SOUL.md') {
+    return labelGovernanceAction('shared_soul.set', t)
+  }
+  if (targetLabel === '_shared/defaults.json') {
+    return labelGovernanceAction('shared_defaults.set', t)
+  }
   switch (kind) {
     case 'soul':
       return t('ztc.org.proposals.artifactSoul', 'SOUL.md')
@@ -163,7 +171,9 @@ export function PelagoStagedWriteDiffPreview({
               className="flex min-w-0 flex-col gap-1.5"
             >
               <div className="flex flex-wrap items-center gap-1.5">
-                <Badge variant="outline">{artifactKindLabel(entry.artifactKind, t)}</Badge>
+                <Badge variant="outline">
+                  {artifactKindLabel(entry.artifactKind, entry.targetLabel, t)}
+                </Badge>
                 <span className="font-mono text-3xs text-foreground">{entry.targetLabel}</span>
                 {entry.diffSummary ? (
                   <span className="font-mono text-3xs text-muted-foreground">
