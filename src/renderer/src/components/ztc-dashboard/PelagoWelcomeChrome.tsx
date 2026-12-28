@@ -55,12 +55,12 @@ export function resolvePelagoWelcomeSubtitle(
   if (step === 3) {
     return t(
       'ztc.onboarding.blueprint.subtitle',
-      'Choose a starter AI company hierarchy and org terminology, or start blank with a single Chief.'
+      'Choose a ready-made team, or start with one Chief of Staff and add people later.'
     )
   }
   return t(
     'ztc.onboarding.step3.subtitle',
-    'Everything is configured. Pick your starting visual density and jump right in.'
+    'Everything is ready. Choose the view you prefer; you can switch anytime at the bottom left.'
   )
 }
 
@@ -102,8 +102,8 @@ export function PelagoWelcomeStepPills({
   const labels: { id: PelagoWizardStep; label: string }[] = [
     { id: 1, label: t('ztc.onboarding.steps.theme', 'Theme') },
     { id: 2, label: t('ztc.onboarding.steps.models', 'Models') },
-    { id: 3, label: t('ztc.onboarding.steps.blueprint', 'Blueprint') },
-    { id: 4, label: t('ztc.onboarding.steps.launch', 'Launch') }
+    { id: 3, label: t('ztc.onboarding.steps.blueprint', 'Team') },
+    { id: 4, label: t('ztc.onboarding.steps.launch', 'Start') }
   ]
   return (
     <nav

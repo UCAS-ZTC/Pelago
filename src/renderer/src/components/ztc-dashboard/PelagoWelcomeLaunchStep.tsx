@@ -84,19 +84,19 @@ export function PelagoWelcomeLaunchStep({
     },
     {
       id: 'engine',
-      label: t('ztc.onboarding.launch.summaryEngine', 'Primary engine'),
+      label: t('ztc.onboarding.launch.summaryEngine', 'Runs on'),
       value: defaultBotAgent
         ? getAgentLabel(defaultBotAgent)
         : t('ztc.onboarding.launch.engineAuto', 'Auto-select')
     },
     {
       id: 'blueprint',
-      label: t('ztc.onboarding.steps.blueprint', 'Blueprint'),
+      label: t('ztc.onboarding.steps.blueprint', 'Team'),
       value: blueprintLabel
     },
     {
       id: 'terms',
-      label: t('ztc.onboarding.blueprint.terminologyLabel', 'Org terminology'),
+      label: t('ztc.onboarding.blueprint.terminologyLabel', 'What to call people'),
       value: terminologyLabel
     }
   ]
@@ -140,7 +140,7 @@ export function PelagoWelcomeLaunchStep({
           className="flex flex-col gap-2 rounded-lg border border-border bg-muted/20 p-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-foreground">
-            <span>{t('pelago.onboarding.launch.activationTitle', 'Instant Activation')}</span>
+            <span>{t('pelago.onboarding.launch.activationTitle', 'Right after the start')}</span>
             {primaryWorkspace ? (
               <Badge variant="outline" className="max-w-full">
                 <FolderGit2 className="size-3 shrink-0 text-primary" aria-hidden />
@@ -158,7 +158,7 @@ export function PelagoWelcomeLaunchStep({
               <span>
                 {t(
                   'pelago.onboarding.launch.enableDailyBriefing',
-                  'Enable daily 09:00 desktop morning briefing (with wake catch-up)'
+                  'Write me a morning report every day at 09:00'
                 )}
               </span>
             </span>
@@ -177,7 +177,7 @@ export function PelagoWelcomeLaunchStep({
                   <span>
                     {t(
                       'pelago.onboarding.launch.runFirstStarter',
-                      'Immediately try the first starter workflow right after entering Briefing'
+                      'Try the first workflow at once'
                     )}
                   </span>
                 </span>
@@ -185,7 +185,7 @@ export function PelagoWelcomeLaunchStep({
                   <span className="block text-3xs text-muted-foreground">
                     {t(
                       'pelago.onboarding.launch.runFirstStarterNoModel',
-                      'Configure a model provider in Step 2 first to auto-run on launch.'
+                      'Connect a model in step 2 first to try it.'
                     )}
                   </span>
                 ) : null}

@@ -393,7 +393,7 @@ export function PelagoModelFabricAddFormBody({
           <span>
             {saving
               ? t('pelago.modelFabric.add.checking', 'Saving and checking the connection…')
-              : t('pelago.modelFabric.add.submitBtn', 'Add provider')}
+              : t('pelago.modelFabric.add.submitBtn', 'Connect')}
           </span>
         </Button>
       </DialogFooter>

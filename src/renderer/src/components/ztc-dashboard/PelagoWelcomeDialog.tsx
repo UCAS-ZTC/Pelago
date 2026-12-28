@@ -264,7 +264,7 @@ export function PelagoWelcomeDialog({
       ? t('ztc.onboarding.step3.enterCode', 'Open Code Workbench')
       : primaryFocus === 'team'
         ? t('ztc.onboarding.step3.enterTeam', 'Open Team Space')
-        : t('ztc.onboarding.step3.enterHome', 'Enter Pelago Home')
+        : t('ztc.onboarding.step3.enterHome', 'Start using Pelago')
 
   return (
     <Dialog

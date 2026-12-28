@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { useBots, useBotsEnabled } from '@/lib/bot-catalog'
 import { useAppStore } from '@/store/index'
+import { isGitRepoKind } from '../../../../../shared/repository/repo-kind'
 import { getEmployeeTaskTemplates } from './automation-employee-templates'
 import { getAutomationTemplates, type AutomationTemplate } from './automation-templates'
 
@@ -51,7 +52,8 @@ export function AutomationTemplateEmptyState({
   const t = useTranslate()
   const bots = useBots()
   const hasEmployees = useBotsEnabled() && bots.length > 0
-  const hasProjects = useAppStore((state) => (state.repos?.length ?? 0) > 0)
+  // Every install starts with the home folder as a project; that is no code project.
+  const hasProjects = useAppStore((state) => state.repos?.some(isGitRepoKind) ?? false)
   return (
     <div className="@container mx-auto w-full max-w-[min(80rem,100%)] px-5 py-6">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">

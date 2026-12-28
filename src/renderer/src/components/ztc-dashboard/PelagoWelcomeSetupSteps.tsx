@@ -75,7 +75,7 @@ export function PelagoWelcomeChiefStep({
           </div>
           {defaultBotAgent ? (
             <Badge variant="outline">
-              {t('ztc.onboarding.step2.engineBadge', 'Engine: {{name}}', {
+              {t('ztc.onboarding.step2.engineBadge', 'Runs on: {{name}}', {
                 name: getAgentLabel(defaultBotAgent)
               })}
             </Badge>
@@ -84,7 +84,7 @@ export function PelagoWelcomeChiefStep({
         <p className="text-2xs leading-relaxed text-muted-foreground">
           {t(
             'ztc.onboarding.step2.chiefDesc',
-            'Automatically inherits host MCP servers, Google connections, and shared team memory. Give orders in plain language to coordinate specialist bots.'
+            'Tell it in your own words what you want done. It gives the work to the other employees and reports back to you.'
           )}
         </p>
 
@@ -194,7 +194,7 @@ export function PelagoWelcomeChiefStep({
             <p className="text-2xs text-muted-foreground">
               {t(
                 'ztc.onboarding.step2.projectDesc',
-                'Works with both Git repositories and regular workspace folders.'
+                'Choose a folder your employees can work in. Code projects work too.'
               )}
             </p>
           </div>
@@ -262,7 +262,7 @@ export function PelagoWelcomeReadyStep({
       badge: t('ztc.mode.recommended', 'Default'),
       hint: t(
         'ztc.onboarding.step3.simpleHint',
-        'Company Desk sidebar + Pelago Model Routing Center cost & quota workspace.'
+        'Employees and tasks on the left. Good for everyday work.'
       )
     },
     {
@@ -270,7 +270,7 @@ export function PelagoWelcomeReadyStep({
       title: t('ztc.mode.proTitle', 'Engineering Mode'),
       hint: t(
         'ztc.onboarding.step3.proHint',
-        'Cursor-style 4-pane coding IDE: file tree, code editor, integrated terminal, and AI coding assistant.'
+        'Project files, editor, terminal and AI helper. Good for writing code.'
       )
     }
   ]
@@ -280,11 +280,11 @@ export function PelagoWelcomeReadyStep({
       <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/20 p-3.5">
         <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
           <Layers className="size-4 text-primary" aria-hidden />
-          <span>{t('ztc.onboarding.step3.densityTitle', 'Choose interface density')}</span>
+          <span>{t('ztc.onboarding.step3.densityTitle', 'Choose your view')}</span>
         </div>
         <div
           role="radiogroup"
-          aria-label={t('ztc.onboarding.step3.densityTitle', 'Choose interface density')}
+          aria-label={t('ztc.onboarding.step3.densityTitle', 'Choose your view')}
           className="grid grid-cols-1 gap-2 sm:grid-cols-2"
         >
           {cards.map((card, index) => {

@@ -106,11 +106,11 @@ export function PelagoModelFabricAddDialog({
       >
         <div className="shrink-0 border-b border-border px-6 pt-5 pb-3">
           <DialogHeader>
-            <DialogTitle>{t('pelago.modelFabric.add.title', 'Add Model Provider')}</DialogTitle>
+            <DialogTitle>{t('pelago.modelFabric.add.title', 'Connect a model')}</DialogTitle>
             <DialogDescription>
               {t(
                 'pelago.modelFabric.add.desc',
-                'Connect a local compatible gateway or add an encrypted BYOK endpoint.'
+                'Choose the AI service you use and paste its API key. The key is stored encrypted.'
               )}
             </DialogDescription>
           </DialogHeader>

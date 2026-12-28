@@ -19223,10 +19223,10 @@
           "2f8baf5360": "建立自",
           "578ff46987": "下次執行",
           "18763ded26": "排程",
-          "dbef8dc110": "此 SSH 自動化僅在 Orca 可以到達 SSH 遠端主機時執行。如果重新連線需要互動式憑證或主機不可用，則執行將記錄為已跳過。",
-          "1f6026358e": "刪除自動化",
+          "dbef8dc110": "此 SSH 定時任務僅在 Orca 可以到達 SSH 遠端主機時執行。如果重新連線需要互動式憑證或主機不可用，則執行將記錄為已跳過。",
+          "1f6026358e": "刪除定時任務",
           "2fb1605beb": "立即執行",
-          "221916d93c": "建立自動化來開始安排代理程式工作。",
+          "221916d93c": "建立定時任務來開始安排代理程式工作。",
           "b09b2384fd": "已暫停",
           "eaa02014f8": "啟用",
           "29baf8f4c2": "來源",
@@ -19242,7 +19242,7 @@
           "precheckEnabled": "已啟用，{{timeout}}",
           "precheckNone": "無",
           "migrate": "遷移",
-          "migrateNotice": "{{host}} 已升級為新的遠端主機。請遷移此自動化以繼續執行。",
+          "migrateNotice": "{{host}} 已升級為新的遠端主機。請遷移此定時任務以繼續執行。",
           "needsMigration": "需要遷移",
           "repeats": "重複",
           "missedRunGrace": "錯過執行寬限期",
@@ -19251,7 +19251,7 @@
           "usageDetail_other": "{{tokens}} token · 已回報 {{known}}/{{count}} 次執行",
           "createdBy": "建立者",
           "createdByPluginTitle": "外掛 {{plugin}}",
-          "createdByEnded": "外掛已移除或停用；變更此自動化前必須先徵求許可",
+          "createdByEnded": "外掛已移除或停用；變更此定時任務前必須先徵求許可",
           "active": "已啟用",
           "runNowStarting": "正在啟動…"
         },
@@ -19277,10 +19277,10 @@
         },
         "AutomationEditorDialogHeader": {
           "31f9253920": "使用範本",
-          "58f56b73d9": "自動化名稱",
+          "58f56b73d9": "定時任務名稱",
           "1d9826933e": "工作日存放庫稽核",
-          "4133d33862": "建立自動化",
-          "17086b48ee": "編輯自動化"
+          "4133d33862": "建立定時任務",
+          "17086b48ee": "編輯定時任務"
         },
         "AutomationMissedRunGraceField": {
           "0f4459e91d": "48 小時",
@@ -19312,7 +19312,7 @@
           "86a248187e": "花費",
           "149c0b49c7": "工作區",
           "8faaa00726": "執行",
-          "historyUnavailable": "該主機無法取得執行歷史記錄。這並不意味著自動化失敗或沒有執行。"
+          "historyUnavailable": "該主機無法取得執行歷史記錄。這並不意味著定時任務失敗或沒有執行。"
         },
         "AutomationSchedulePicker": {
           "9e677335b0": "分鐘",
@@ -19333,7 +19333,7 @@
         "AutomationSessionField": {
           "f3c76dce51": "重複利用",
           "c90888ee94": "全新",
-          "b675112193": "重複使用會將後續執行傳送到先前仍在運作的自動化工作階段。如果該工作階段已不存在，Orca 會啟動新的工作階段。",
+          "b675112193": "重複使用會將後續執行傳送到先前仍在運作的定時任務工作階段。如果該工作階段已不存在，Orca 會啟動新的工作階段。",
           "4bdce31f37": "工作階段重複使用說明",
           "5ad314118e": "工作階段"
         },
@@ -19348,25 +19348,25 @@
           "13118faadf": "未知專案",
           "73f630b49d": "取消",
           "1e2e41392f": "不要再問",
-          "19a6e30eae": "重新整理自動化",
-          "77c2778945": "自動化",
+          "19a6e30eae": "重新整理定時任務",
+          "77c2778945": "定時任務",
           "e1bf9b1512": "工作區不可用。",
-          "126d726546": "外部自動化操作失敗。",
-          "37288942f0": "外部自動化恢復。",
-          "77c518a34b": "外部自動化暫停。",
-          "4d7878402c": "外部自動化排隊。",
-          "4c22bc9913": "外部自動化已刪除。",
-          "3a4c476aa0": "無法重新執行自動化。",
-          "a1bdb57008": "自動化執行排隊。",
+          "126d726546": "外部定時任務操作失敗。",
+          "37288942f0": "外部定時任務恢復。",
+          "77c518a34b": "外部定時任務暫停。",
+          "4d7878402c": "外部定時任務排隊。",
+          "4c22bc9913": "外部定時任務已刪除。",
+          "3a4c476aa0": "無法重新執行定時任務。",
+          "a1bdb57008": "定時任務執行排隊。",
           "8a3226f172": "開啟設定",
           "d2a01b0b6f": "你可以在「設定」中變更此設定。",
           "690b94da54": "下次我們將跳過此確認。",
-          "b11170a008": "無法儲存自動化。",
-          "2a20596d6b": "自動化已儲存。",
-          "244727e655": "自動化已更新。",
-          "moved": "自動化已移至 {host}。",
-          "moveOriginalKept": "已在 {host} 上建立，但無法刪除原有自動化。請在原主機上刪除它。",
-          "moveOriginalUnverified": "已在 {host} 上建立，但無法確認是否刪除了原有自動化。重試前請檢查原主機。",
+          "b11170a008": "無法儲存定時任務。",
+          "2a20596d6b": "定時任務已儲存。",
+          "244727e655": "定時任務已更新。",
+          "moved": "定時任務已移至 {host}。",
+          "moveOriginalKept": "已在 {host} 上建立，但無法刪除原有定時任務。請在原主機上刪除它。",
+          "moveOriginalUnverified": "已在 {host} 上建立，但無法確認是否刪除了原有定時任務。重試前請檢查原主機。",
           "32534e7c9c": "儲存前選擇一個可用的工作區。",
           "2360ffc956": "儲存前選擇已啟用的代理程式。",
           "6e91dab317": "儲存前輸入有效的進階排程。",
@@ -19389,17 +19389,17 @@
           "tableHost": "主機",
           "tableStatus": "狀態",
           "tableActions": "操作",
-          "newAutomation": "新增自動化",
-          "rowActions": "自動化操作",
+          "newAutomation": "新增定時任務",
+          "rowActions": "定時任務操作",
           "tableLastRun": "最後一次執行",
-          "ownerChanged": "此自動化已切換主機。請重新整理後再試。",
-          "setupSkippedChanged": "未執行設定：此次執行所用分支的 orca.yaml 設定指令，與儲存自動化時核准的指令不同。請再次儲存自動化，以審查目前的指令。",
+          "ownerChanged": "此定時任務已切換主機。請重新整理後再試。",
+          "setupSkippedChanged": "未執行設定：此次執行所用分支的 orca.yaml 設定指令，與儲存定時任務時核准的指令不同。請再次儲存定時任務，以審查目前的指令。",
           "deleteAutomationDescription": "刪除 <name/> 及其執行歷程。不會刪除先前執行所建立的工作區。",
           "deleteExternalAutomationDescription": "從 <host/> 上的 <provider/> 中刪除 <name/>。",
           "runUsageSummaryTokens_other": "預估 {{cost}} · {{tokens}} token"
         },
         "AutomationsPageSkeleton": {
-          "55527b7bcf": "正在載入自動化"
+          "55527b7bcf": "正在載入定時任務"
         },
         "CreateFromPicker": {
           "f061f49e3f": "搜尋存放庫分支...",
@@ -19410,23 +19410,23 @@
           "9ce96621f4": "搜尋分支..."
         },
         "ExternalAutomationManagers": {
-          "e02f970595": "未找到外部自動化管理程式。",
-          "6da3bfba4b": "自動化。",
+          "e02f970595": "沒有找到外部定時任務",
+          "6da3bfba4b": "定時任務。",
           "3d58d5b67d": "未找到",
-          "a42bf2b27e": "刪除外部自動化",
-          "1c3bfd38fe": "恢復外部自動化",
-          "0def1693bb": "暫停外部自動化",
-          "cc77ba88ff": "執行外部自動化",
+          "a42bf2b27e": "刪除外部定時任務",
+          "1c3bfd38fe": "恢復外部定時任務",
+          "0def1693bb": "暫停外部定時任務",
+          "cc77ba88ff": "執行外部定時任務",
           "5820648765": "上次",
           "20fd7a3a15": "下次",
-          "c6695e6fbd": "外部自動化",
+          "c6695e6fbd": "外部定時任務",
           "5524365227": "OpenClaw",
           "2b0adbce21": "已暫停",
           "b3feba84c7": "已啟用",
           "92405f1431": "不可用",
           "dbdcec22bd": "唯讀",
           "0a2d4359a8": "可管理",
-          "automationCount_other": "{{count}} 個自動化"
+          "automationCount_other": "{{count}} 個定時任務"
         },
         "WorkspaceCombobox": {
           "ee5b280eba": "未找到工作區。",
@@ -19496,24 +19496,24 @@
         "AutomationProjectCombobox": {
           "search": "搜尋專案/資料夾...",
           "empty": "沒有符合搜尋的專案/資料夾。",
-          "chooseHost": "選擇自動化主機",
+          "chooseHost": "選擇定時任務主機",
           "adding": "正在新增專案…",
           "addProject": "新增專案"
         },
         "AutomationSetupDecisionField": {
           "5a7863909c": "為每個新工作區執行設定",
           "18f000ad4e": "進階",
-          "874b72195b": "當此自動化建立工作區時，會比照手動建立工作樹的方式準備：執行專案的設定程序，並開啟其終端機分頁。"
+          "874b72195b": "當此定時任務建立工作區時，會比照手動建立工作樹的方式準備：執行專案的設定程序，並開啟其終端機分頁。"
         },
         "AutomationListSearchField": {
           "tooLong": "搜尋文字過長 — 清單未篩選",
-          "label": "搜尋自動化",
+          "label": "搜尋定時任務",
           "placeholder": "搜尋...",
           "tooLongShort": "過長",
           "clear": "清除搜尋"
         },
         "AutomationListLocalRows": {
-          "c92c9463c6": "自動化操作"
+          "c92c9463c6": "定時任務操作"
         },
         "AutomationListFilterMenu": {
           "926e785e4d": "搜尋代理程式...",
@@ -19535,22 +19535,22 @@
         "emptyState": {
           "unknownHost": "該主機",
           "hostLoading": "正在載入主機…",
-          "hostLoadingDetail": "等待 {{hostLabel}} 報告其自動化。",
-          "hostError": "無法從 {{hostLabel}} 載入自動化",
-          "hostUnavailableDetail": "無法存取主機，因此其自動化情況未知。",
-          "hostIncompatibleDetail": "該伺服器太舊，無法依主機確定自動化範圍。",
+          "hostLoadingDetail": "等待 {{hostLabel}} 報告其定時任務。",
+          "hostError": "無法從 {{hostLabel}} 載入定時任務",
+          "hostUnavailableDetail": "無法存取主機，因此其定時任務情況未知。",
+          "hostIncompatibleDetail": "該伺服器太舊，無法依主機確定定時任務範圍。",
           "hostStaleDetail": "最近的重新整理未完成。",
           "hostNotConnected": "{{hostLabel}} 未連線",
-          "hostNotConnectedDetail": "連線到該主機以查看為其儲存的自動化。",
-          "hostEmpty": "{{hostLabel}} 上沒有自動化",
-          "searchNoMatch": "沒有與你的搜尋相符的自動化操作",
-          "filtersNoMatch": "沒有符合你篩選條件的自動化",
-          "allHostsEmpty": "已載入的所有主機上都沒有自動化"
+          "hostNotConnectedDetail": "連線到該主機以查看為其儲存的定時任務。",
+          "hostEmpty": "{{hostLabel}} 上沒有定時任務",
+          "searchNoMatch": "沒有與你的搜尋相符的定時任務操作",
+          "filtersNoMatch": "沒有符合你篩選條件的定時任務",
+          "allHostsEmpty": "還沒有定時任務"
         },
         "hostNotice": {
           "loading": "正在載入主機…",
-          "unavailable": "無法存取 {{hostLabel}}。顯示最後從中載入的自動化。",
-          "ghost": "{{hostLabel}} 已刪除。仍分配給它的自動化仍保留在清單中。",
+          "unavailable": "無法存取 {{hostLabel}}。顯示最後從中載入的定時任務。",
+          "ghost": "{{hostLabel}} 已刪除。仍分配給它的定時任務仍保留在清單中。",
           "removed": "所選主機不再可用。顯示所有主機。"
         },
         "hostPicker": {
@@ -19561,45 +19561,45 @@
           "dismiss": "關閉"
         },
         "capturedOwner": {
-          "orphan": "此自動化沒有可供執行的主機。刪除它，或重新新增它所屬的主機。",
-          "unfenced": "此主機上的 Orca 需要更新，然後你才能查看執行歷史記錄或管理此自動化。排程執行仍可能在主機上繼續。",
-          "hostReselection": "請編輯此自動化，並在執行前重新選擇其主機。"
+          "orphan": "此定時任務沒有可供執行的主機。刪除它，或重新新增它所屬的主機。",
+          "unfenced": "此主機上的 Orca 需要更新，然後你才能查看執行歷史記錄或管理此定時任務。排程執行仍可能在主機上繼續。",
+          "hostReselection": "請編輯此定時任務，並在執行前重新選擇其主機。"
         },
         "hostStatus": {
           "authority": {
             "loading": "載入中",
-            "loadingDescription": "從此主機載入自動化。",
+            "loadingDescription": "從此主機載入定時任務。",
             "fresh": "已是最新",
-            "freshDescription": "從該主機載入的自動化。",
+            "freshDescription": "從該主機載入的定時任務。",
             "refreshing": "重新整理中",
             "refreshingDescription": "檢查此主機是否有變更。",
             "staleError": "未重新整理",
-            "staleErrorDescription": "顯示上次從該主機載入的自動化。最近的重新整理未完成。",
+            "staleErrorDescription": "顯示上次從該主機載入的定時任務。最近的重新整理未完成。",
             "unavailable": "無法到達",
-            "unavailableDescription": "無法存取該主機，因此無法載入其自動化程序。",
+            "unavailableDescription": "無法存取該主機，因此無法載入其定時任務程序。",
             "incompatible": "更新伺服器",
-            "incompatibleDescription": "此伺服器不支援主機範圍的自動化查詢。更新它以載入該主機的自動化。"
+            "incompatibleDescription": "此伺服器不支援主機範圍的定時任務查詢。更新它以載入該主機的定時任務。"
           },
           "execution": {
             "connected": "已連線",
-            "connectedDescription": "該主機已連線並且可以執行自動化。",
+            "connectedDescription": "該主機已連線並且可以執行定時任務。",
             "connecting": "連線中",
             "connectingDescription": "連線到該主機。",
             "disconnected": "未連線",
-            "disconnectedDescription": "在連線恢復之前，該主機上的自動化無法執行。",
+            "disconnectedDescription": "在連線恢復之前，該主機上的定時任務無法執行。",
             "unavailable": "不可用",
             "unavailableDescription": "此執行目標不再可用。",
             "unknown": "連線未知",
             "unknownDescription": "該主機的連線狀態尚未載入。"
           },
           "query": {
-            "legacyUnscopedDescription": "該伺服器列出了沒有主機範圍的自動化，因此無法從此處編輯或執行它們。",
+            "legacyUnscopedDescription": "該伺服器列出了沒有主機範圍的定時任務，因此無法從此處編輯或執行它們。",
             "incompatible": "更新伺服器",
-            "incompatibleDescription": "該伺服器太舊，無法依主機確定自動化範圍。更新它即可在此管理自動化。",
+            "incompatibleDescription": "該伺服器太舊，無法依主機確定定時任務範圍。更新它即可在此管理定時任務。",
             "viewOnly": "僅供查看",
-            "targetRemovedDescription": "該主機已被刪除，因此無法再從此處編輯或執行其自動化。",
-            "targetUnverifiedDescription": "該主機自連線中斷以來尚未經過驗證，因此無法從此處編輯或執行其自動化操作。",
-            "targetUnregisteredDescription": "該主機沒有註冊記錄，因此無法從此處編輯或執行其自動化。"
+            "targetRemovedDescription": "該主機已被刪除，因此無法再從此處編輯或執行其定時任務。",
+            "targetUnverifiedDescription": "該主機自連線中斷以來尚未經過驗證，因此無法從此處編輯或執行其定時任務操作。",
+            "targetUnregisteredDescription": "該主機沒有註冊記錄，因此無法從此處編輯或執行其定時任務。"
           },
           "action": {
             "retry": "重試",
@@ -19608,7 +19608,7 @@
           }
         },
         "ownerAction": {
-          "failed": "此自動化操作未完成。"
+          "failed": "此定時任務操作未完成。"
         },
         "externalScope": {
           "uncheckedHost": "無法檢查 {{host}}",
@@ -19625,19 +19625,19 @@
           "label": "主機",
           "placeholder": "選擇主機",
           "storedOn": "由 {authority} 儲存和排程。",
-          "unselected": "選擇儲存和排程此自動化的主機。",
-          "orphan": "沒有主機的自動化無法容納新的自動化。請選擇要在其上建立此自動化的主機。",
-          "unavailable": "該主機尚無法容納新的自動化。請選擇另一台主機來建立它。",
+          "unselected": "選擇儲存和排程此定時任務的主機。",
+          "orphan": "沒有主機的定時任務無法容納新的定時任務。請選擇要在其上建立此定時任務的主機。",
+          "unavailable": "該主機尚無法容納新的定時任務。請選擇另一台主機來建立它。",
           "projectUnavailable": "儲存前，請在此主機上選擇可用的專案。",
           "stale": "此表單開啟時，{host} 已變更。儲存前再次選擇。",
           "projectStale": "表單開啟期間，{host} 已變更。儲存前，請重新選擇專案。",
           "projectMismatch": "該專案不在 {host} 上。請選擇該主機上的專案，或選擇另一台主機。",
           "noProjects": "{host} 尚未設定專案。請在該主機新增專案，或選擇其他主機。",
-          "updateRequired": "更新 {hosts} 上的 Orca 伺服器以在其中儲存自動化。",
-          "move": "儲存會在 {host} 上建立此自動化，並刪除原有自動化及其執行歷史記錄。"
+          "updateRequired": "更新 {hosts} 上的 Orca 伺服器以在其中儲存定時任務。",
+          "move": "儲存會在 {host} 上建立此定時任務，並刪除原有定時任務及其執行歷史記錄。"
         },
         "AutomationListToolbar": {
-          "runs": "執行"
+          "runs": "執行記錄"
         },
         "AutomationRunsDashboard": {
           "search": "搜尋執行…",
@@ -19649,19 +19649,19 @@
           "failed24h": "失敗 · 24 小時",
           "successful7d": "成功 · 7 天",
           "failed7d": "失敗 · 7 天",
-          "automation": "自動化",
+          "automation": "定時任務",
           "triggered": "已觸發",
           "loading": "正在載入執行…",
           "noRuns": "還沒有執行",
-          "emptyDescription": "觸發自動化後，執行記錄會顯示在這裡。",
+          "emptyDescription": "觸發定時任務後，執行記錄會顯示在這裡。",
           "runs": "執行",
           "local": "本機",
           "remote": "遠端",
-          "historyUnavailable_other": "{{count}} 個自動化的執行歷程無法使用。計數僅包含可用的歷程記錄。",
+          "historyUnavailable_other": "{{count}} 個定時任務的執行歷程無法使用。計數僅包含可用的歷程記錄。",
           "searchLabel": "搜尋執行"
         },
         "AutomationsPageBreadcrumb": {
-          "ariaLabel": "自動化麵包屑"
+          "ariaLabel": "定時任務麵包屑"
         },
         "extraAgentArgs": {
           "advanced": "進階",
@@ -19679,13 +19679,13 @@
           "occurrencesCount_other": "{{count}} 次"
         },
         "capabilityProbe": {
-          "createIdempotencyUpdateRequired": "將自動化移至此主機需要較新版本的 Orca 伺服器。請更新 HUB 後再試一次。"
+          "createIdempotencyUpdateRequired": "將定時任務移至此主機需要較新版本的 Orca 伺服器。請更新 HUB 後再試一次。"
         },
         "editDraft": {
-          "unsupportedSchedule": "此自動化儲存的排程不受支援。請在儲存變更前選擇支援的排程。"
+          "unsupportedSchedule": "此定時任務儲存的排程不受支援。請在儲存變更前選擇支援的排程。"
         },
         "hostCatalog": {
-          "orphanEntryLabel": "未指派的舊版自動化"
+          "orphanEntryLabel": "未指派的舊版定時任務"
         },
         "automationPageParts": {
           "never": "從未",
@@ -19733,11 +19733,11 @@
           "local": "本機"
         },
         "externalActionDisabled": {
-          "actionInProgress": "另一個自動化操作仍在執行。",
+          "actionInProgress": "另一個定時任務操作仍在執行。",
           "sshConnecting": "請等待此 SSH 主機完成連線。",
-          "connectSshHost": "請先連線至此 SSH 主機，再管理 {{provider}} 自動化。",
-          "cannotManageOnSshHost": "{{provider}} 無法管理此 SSH 主機上的自動化。",
-          "cannotManageLocally": "{{provider}} 無法管理此電腦上的自動化。"
+          "connectSshHost": "請先連線至此 SSH 主機，再管理 {{provider}} 定時任務。",
+          "cannotManageOnSshHost": "{{provider}} 無法管理此 SSH 主機上的定時任務。",
+          "cannotManageLocally": "{{provider}} 無法管理此電腦上的定時任務。"
         },
         "hostSummary": {
           "partialFailureOfHosts_other": "{{count}} 台主機中有 {{failed}} 台無法載入"
@@ -19750,13 +19750,13 @@
         },
         "runNotFound": {
           "crumbRun": "找不到執行",
-          "crumbAutomation": "找不到自動化",
+          "crumbAutomation": "找不到定時任務",
           "runTitle": "此執行已不存在",
-          "automationTitle": "此自動化已不存在",
+          "automationTitle": "此定時任務已不存在",
           "runDescription": "它已被刪除，或已從保留的執行歷程中移除。",
           "automationDescription": "它已被刪除，或其主機已不再列出它。",
-          "goToAutomations": "前往自動化",
-          "openThisAutomation": "開啟自動化"
+          "goToAutomations": "前往定時任務",
+          "openThisAutomation": "開啟定時任務"
         },
         "recentRuns": {
           "title": "最近的執行",
@@ -26985,37 +26985,37 @@
   },
   "automations": {
     "runFailures": {
-      "noDispatchHost": "沒有可用來啟動自動化的 Orca 視窗。",
-      "unevaluableSchedule": "Orca 無法評估此自動化，已略過此次執行。",
-      "noRunnableHost": "此自動化沒有可供執行的主機。",
-      "wslMoveInProgress": "此自動化的專案正在移至其 WSL 主機，因此 Pelago 略過了此次執行。移動完成後便會恢復執行。",
-      "wslMoveOwnedByHost": "此自動化的專案現在在其 WSL 主機上執行，自動化本身也由該主機執行。Pelago 不再執行這個本機副本。",
+      "noDispatchHost": "沒有可用來啟動定時任務的 Orca 視窗。",
+      "unevaluableSchedule": "Orca 無法評估此定時任務，已略過此次執行。",
+      "noRunnableHost": "此定時任務沒有可供執行的主機。",
+      "wslMoveInProgress": "此定時任務的專案正在移至其 WSL 主機，因此 Pelago 略過了此次執行。移動完成後便會恢復執行。",
+      "wslMoveOwnedByHost": "此定時任務的專案現在在其 WSL 主機上執行，定時任務本身也由該主機執行。Pelago 不再執行這個本機副本。",
       "managedHostServer": "需要遷移到 {{host}}",
       "missedGraceWindow": "Orca 再次檢查時，此次執行的補執行寬限期已過。",
-      "targetMissing": "自動化主機已不在註冊清單中，因此已無處執行此自動化。",
-      "targetReplaced": "自動化主機已被移除並重新註冊，因此必須為此自動化重新建立關聯後才能執行。",
-      "workspaceHostAmbiguous": "自動化工作區橫跨多個主機，因此 Orca 無法判斷應在哪個主機上執行。",
-      "legacyTwinHosts": "此自動化是在 Orca 開始記錄執行主機之前儲存的，且其專案位於多個主機上。請開啟自動化，選擇應執行它的主機。",
-      "targetUnavailable": "自動化執行目標已無法使用。",
-      "remoteSchedulingUnavailable": "此 Orca 用戶端尚無法設定遠端伺服器上的自動化排程。請在遠端伺服器上執行此自動化，或等支援持久性遠端排程後再更新 Orca。",
-      "projectSetupMissing": "所選自動化主機上已沒有此專案的設定。",
-      "targetSetupMismatch": "自動化執行目標與專案所選主機的設定已不相符。",
-      "repoUnavailable": "所選自動化主機的存放庫已無法使用。",
-      "repoDetached": "存放庫已不再連結至所選自動化主機。",
-      "projectPathChanged": "所選自動化主機上的專案路徑已變更。",
-      "automationChanged": "此次執行啟動前，自動化已變更。",
-      "destinationChanged": "此次執行啟動前，自動化的執行位置已變更。",
+      "targetMissing": "定時任務主機已不在註冊清單中，因此已無處執行此定時任務。",
+      "targetReplaced": "定時任務主機已被移除並重新註冊，因此必須為此定時任務重新建立關聯後才能執行。",
+      "workspaceHostAmbiguous": "定時任務工作區橫跨多個主機，因此 Orca 無法判斷應在哪個主機上執行。",
+      "legacyTwinHosts": "此定時任務是在 Orca 開始記錄執行主機之前儲存的，且其專案位於多個主機上。請開啟定時任務，選擇應執行它的主機。",
+      "targetUnavailable": "定時任務執行目標已無法使用。",
+      "remoteSchedulingUnavailable": "此 Orca 用戶端尚無法設定遠端伺服器上的定時任務排程。請在遠端伺服器上執行此定時任務，或等支援持久性遠端排程後再更新 Orca。",
+      "projectSetupMissing": "所選定時任務主機上已沒有此專案的設定。",
+      "targetSetupMismatch": "定時任務執行目標與專案所選主機的設定已不相符。",
+      "repoUnavailable": "所選定時任務主機的存放庫已無法使用。",
+      "repoDetached": "存放庫已不再連結至所選定時任務主機。",
+      "projectPathChanged": "所選定時任務主機上的專案路徑已變更。",
+      "automationChanged": "此次執行啟動前，定時任務已變更。",
+      "destinationChanged": "此次執行啟動前，定時任務的執行位置已變更。",
       "hooksReviewBlocked": "代理程式正在等待有人審查新增或變更的鉤子（「Hooks need review」）。請開啟此次執行，信任這些鉤子或將其移除。排定的執行會持續進行，等沒有需要審查的項目後便會成功。",
-      "agentNeverStarted": "送出提示詞後，自動化代理程式始終未啟動。",
-      "agentNoCompletion": "自動化代理程式未回報完成。",
+      "agentNeverStarted": "送出提示詞後，定時任務代理程式始終未啟動。",
+      "agentNoCompletion": "定時任務代理程式未回報完成。",
       "agentInterrupted": "代理程式在完成此次執行前被中斷。",
       "watchTimedOut": "6 小時內未收到完成訊號，Orca 已停止監看此次執行。",
       "wslDistroStopped": "WSL 發行版 {{distro}} 已停止，因此這次排程執行沒有啟動它。請啟動該發行版或使用「立即執行」；它執行期間，之後的排程會照常進行。",
       "projectSetupState": {
-        "notSetUp": "專案尚未在所選自動化主機上完成設定。",
-        "settingUp": "專案仍在所選自動化主機上進行設定。",
-        "error": "專案在所選自動化主機上設定失敗。",
-        "unsupported": "所選自動化主機不支援此專案。"
+        "notSetUp": "專案尚未在所選定時任務主機上完成設定。",
+        "settingUp": "專案仍在所選定時任務主機上進行設定。",
+        "error": "專案在所選定時任務主機上設定失敗。",
+        "unsupported": "所選定時任務主機不支援此專案。"
       },
       "blocked": {
         "trustWorkspace": "代理程式正在等待你信任此資料夾。",
@@ -27030,7 +27030,7 @@
       "botProviderErrorNotSaved": "機器人的回合執行失敗，但此次執行未儲存供應商的錯誤。原始聊天中可能有更多詳細資訊。",
       "botsOff": "設定中已關閉機器人，因此 Orca 略過了這次執行。",
       "botsOffByTeam": "你的團隊已關閉機器人，因此 Orca 略過了這次執行。",
-      "botMissing": "執行這個自動化的機器人已不存在。",
+      "botMissing": "執行這個定時任務的機器人已不存在。",
       "botFolderMissing": "機器人的資料夾已無法使用。",
       "botPaused": "{{bot}} 已暫停，因此 Orca 略過了這次執行。",
       "earlierRunQueued": "先前的排程執行仍在等待啟動，因此 Orca 略過了這次執行。",
@@ -27057,11 +27057,11 @@
       "hostUpdateRequired": "請更新此主機上的 Orca 以使用額外引數。"
     },
     "setupTrust": {
-      "reviewTitle": "要核准此自動化的新設定命令嗎？",
+      "reviewTitle": "要核准此定時任務的新設定命令嗎？",
       "reviewBody": "由於分支的 <code>orca.yaml</code> 設定命令已變更，某次執行略過了設定。核准後，之後的執行將使用這些命令。僅在你信任 <repo/> 時核准。",
-      "approved": "已核准設定。此自動化之後的執行將執行它。",
+      "approved": "已核准設定。此定時任務之後的執行將執行它。",
       "skippedSinceApproved": "由於分支的 orca.yaml 設定命令已變更，此次執行未執行設定。這些命令此後已獲核准，之後的執行將執行它們。",
-      "skippedReview": "設定未執行：此次執行分支中的 orca.yaml 設定命令與此自動化已核准的命令不同。請審查它們，以便之後的執行執行設定。",
+      "skippedReview": "設定未執行：此次執行分支中的 orca.yaml 設定命令與此定時任務已核准的命令不同。請審查它們，以便之後的執行執行設定。",
       "reviewAction": "檢查設定",
       "listSkipped": "已略過設定",
       "listSkippedTitle": "由於分支的 orca.yaml 設定命令已變更，上次執行略過了設定。請從動作選單中審查。"
@@ -27083,8 +27083,8 @@
       "when": "執行時機",
       "option": "機器人 · {{name}}",
       "channelMissing": "請輸入接收結果的頻道。",
-      "hostUnavailable": "機器人所在的電腦目前無法建立新的自動化。請稍後再試。",
-      "hostNeedsUpdate": "更新 {host} 上的 Orca 伺服器，讓該主機上的機器人可以使用自動化。",
+      "hostUnavailable": "機器人所在的電腦目前無法建立新的定時任務。請稍後再試。",
+      "hostNeedsUpdate": "更新 {host} 上的 Orca 伺服器，讓該主機上的機器人可以使用定時任務。",
       "promptMissing": "請輸入它要做什麼。",
       "deletedBot": "已刪除的機器人",
       "fieldLabel": "機器人或專案",
@@ -27135,9 +27135,9 @@
         "linearProject_one": "一個 Linear 專案",
         "linearProject_other": "{{count}} 個 Linear 專案"
       },
-      "newDraft": "請設定自動化，觸發條件是 ",
-      "addDraft": "請修改自動化「{{name}}」，新增的觸發條件是 ",
-      "editDraft": "修改自動化「{{name}}」： ",
+      "newDraft": "請設定定時任務，觸發條件是 ",
+      "addDraft": "請修改定時任務「{{name}}」，新增的觸發條件是 ",
+      "editDraft": "修改定時任務「{{name}}」： ",
       "nextRun": "由事件觸發執行",
       "except": "{{people}} 除外",
       "project": "在專案 {{projects}} 中"

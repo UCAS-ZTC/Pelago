@@ -8,6 +8,8 @@ import type {
 export type ModelFabricPreset = {
   id: ModelFabricPresetId
   label: string
+  /** Where the provider lets its users create an API key. */
+  keyPageUrl?: string
   defaultBaseUrl: string
   defaultBaseUrlByProtocol?: Partial<Record<ModelFabricProtocol, string>>
   defaultProtocol: ModelFabricProtocol
@@ -40,6 +42,7 @@ export const MODEL_FABRIC_PRESETS: readonly ModelFabricPreset[] = [
   {
     id: 'deepseek',
     label: 'DeepSeek',
+    keyPageUrl: 'https://platform.deepseek.com/api_keys',
     defaultBaseUrl: 'https://api.deepseek.com/v1',
     defaultBaseUrlByProtocol: {
       'anthropic-messages': 'https://api.deepseek.com/anthropic'
@@ -57,6 +60,7 @@ export const MODEL_FABRIC_PRESETS: readonly ModelFabricPreset[] = [
   {
     id: 'openai',
     label: 'OpenAI',
+    keyPageUrl: 'https://platform.openai.com/api-keys',
     defaultBaseUrl: 'https://api.openai.com/v1',
     defaultProtocol: 'openai-responses',
     supportedProtocols: ['openai-responses', 'openai-chat'],
@@ -70,6 +74,7 @@ export const MODEL_FABRIC_PRESETS: readonly ModelFabricPreset[] = [
   {
     id: 'anthropic',
     label: 'Anthropic',
+    keyPageUrl: 'https://platform.claude.com/settings/keys',
     defaultBaseUrl: 'https://api.anthropic.com',
     defaultProtocol: 'anthropic-messages',
     supportedProtocols: ['anthropic-messages'],
@@ -83,6 +88,7 @@ export const MODEL_FABRIC_PRESETS: readonly ModelFabricPreset[] = [
   {
     id: 'gemini',
     label: 'Google Gemini',
+    keyPageUrl: 'https://aistudio.google.com/apikey',
     defaultBaseUrl: 'https://generativelanguage.googleapis.com',
     defaultBaseUrlByProtocol: {
       'openai-chat': 'https://generativelanguage.googleapis.com/v1beta/openai'
@@ -100,6 +106,7 @@ export const MODEL_FABRIC_PRESETS: readonly ModelFabricPreset[] = [
   {
     id: 'openrouter',
     label: 'OpenRouter',
+    keyPageUrl: 'https://openrouter.ai/settings/keys',
     defaultBaseUrl: 'https://openrouter.ai/api/v1',
     defaultProtocol: 'openai-chat',
     supportedProtocols: ['openai-chat', 'anthropic-messages'],
@@ -113,6 +120,7 @@ export const MODEL_FABRIC_PRESETS: readonly ModelFabricPreset[] = [
   {
     id: 'siliconflow',
     label: 'SiliconFlow',
+    keyPageUrl: 'https://cloud.siliconflow.cn/account/ak',
     defaultBaseUrl: 'https://api.siliconflow.cn/v1',
     defaultProtocol: 'openai-chat',
     supportedProtocols: ['openai-chat', 'anthropic-messages'],
@@ -126,6 +134,7 @@ export const MODEL_FABRIC_PRESETS: readonly ModelFabricPreset[] = [
   {
     id: 'dashscope',
     label: 'Alibaba Qwen (DashScope)',
+    keyPageUrl: 'https://bailian.console.aliyun.com/?tab=model',
     defaultBaseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
     defaultBaseUrlByProtocol: {
       'anthropic-messages': 'https://dashscope.aliyuncs.com/apps/anthropic'
@@ -143,6 +152,7 @@ export const MODEL_FABRIC_PRESETS: readonly ModelFabricPreset[] = [
   {
     id: 'zhipu',
     label: 'Zhipu GLM',
+    keyPageUrl: 'https://bigmodel.cn/usercenter/proj-mgmt/apikeys',
     defaultBaseUrl: 'https://open.bigmodel.cn/api/paas/v4',
     defaultBaseUrlByProtocol: {
       'anthropic-messages': 'https://open.bigmodel.cn/api/anthropic'
@@ -160,6 +170,7 @@ export const MODEL_FABRIC_PRESETS: readonly ModelFabricPreset[] = [
   {
     id: 'moonshot',
     label: 'Moonshot Kimi',
+    keyPageUrl: 'https://platform.moonshot.cn/console/api-keys',
     defaultBaseUrl: 'https://api.moonshot.cn/v1',
     defaultBaseUrlByProtocol: {
       'anthropic-messages': 'https://api.moonshot.cn/anthropic'
@@ -177,6 +188,7 @@ export const MODEL_FABRIC_PRESETS: readonly ModelFabricPreset[] = [
   {
     id: 'minimax',
     label: 'MiniMax',
+    keyPageUrl: 'https://platform.minimaxi.com/user-center/basic-information/interface-key',
     defaultBaseUrl: 'https://api.minimaxi.com/v1',
     defaultBaseUrlByProtocol: {
       'anthropic-messages': 'https://api.minimaxi.com/anthropic'
@@ -194,6 +206,7 @@ export const MODEL_FABRIC_PRESETS: readonly ModelFabricPreset[] = [
   {
     id: 'volcengine',
     label: 'Volcengine Ark',
+    keyPageUrl: 'https://console.volcengine.com/ark/region:ark+cn-beijing/apiKey',
     defaultBaseUrl: 'https://ark.cn-beijing.volces.com/api/v3',
     defaultProtocol: 'openai-chat',
     supportedProtocols: ['openai-chat', 'openai-responses'],

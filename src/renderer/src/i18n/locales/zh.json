@@ -18599,7 +18599,7 @@
       },
       "automations": {
         "AutomationListToolbar": {
-          "runs": "运行"
+          "runs": "运行记录"
         },
         "AutomationRunsDashboard": {
           "search": "搜索运行…",
@@ -18611,19 +18611,19 @@
           "failed24h": "失败 · 24 小时",
           "successful7d": "成功 · 7 天",
           "failed7d": "失败 · 7 天",
-          "automation": "自动化",
+          "automation": "定时任务",
           "triggered": "已触发",
           "loading": "正在加载运行…",
           "noRuns": "尚无运行",
-          "emptyDescription": "触发自动化后，运行记录会显示在这里",
+          "emptyDescription": "触发定时任务后，运行记录会显示在这里",
           "runs": "运行",
           "local": "本地",
           "remote": "远程",
-          "historyUnavailable_other": "{{count}} 个自动化的运行历史不可用。统计仅包含可用的历史记录",
+          "historyUnavailable_other": "{{count}} 个定时任务的运行历史不可用。统计仅包含可用的历史记录",
           "searchLabel": "搜索运行记录"
         },
         "AutomationsPageBreadcrumb": {
-          "ariaLabel": "自动化面包屑导航"
+          "ariaLabel": "定时任务面包屑导航"
         },
         "AutomationCustomCronPanel": {
           "3e3b2c369f": "cron",
@@ -18654,10 +18654,10 @@
           "2f8baf5360": "创建自",
           "578ff46987": "下次运行",
           "18763ded26": "日程",
-          "dbef8dc110": "此 SSH 自动化仅在 Orca 可以到达 SSH 远程主机时运行，如果重新连接需要交互式凭据或主机不可用，则运行将记录为已跳过",
-          "1f6026358e": "删除自动化",
+          "dbef8dc110": "此 SSH 定时任务仅在 Orca 可以到达 SSH 远程主机时运行，如果重新连接需要交互式凭据或主机不可用，则运行将记录为已跳过",
+          "1f6026358e": "删除定时任务",
           "2fb1605beb": "立即运行",
-          "221916d93c": "创建自动化来开始安排代理工作",
+          "221916d93c": "创建定时任务来开始安排代理工作",
           "b09b2384fd": "已暂停",
           "eaa02014f8": "启用",
           "29baf8f4c2": "来源",
@@ -18673,7 +18673,7 @@
           "precheckEnabled": "已启用，{{timeout}}",
           "precheckNone": "无",
           "migrate": "迁移",
-          "migrateNotice": "{{host}} 已升级为新的远程主机。请迁移此自动化以继续运行",
+          "migrateNotice": "{{host}} 已升级为新的远程主机。请迁移此定时任务以继续运行",
           "needsMigration": "需要迁移",
           "repeats": "重复",
           "missedRunGrace": "错过运行宽限期",
@@ -18682,7 +18682,7 @@
           "usageDetail_other": "{{tokens}} Token · 已报告 {{known}}/{{count}} 次运行",
           "createdBy": "创建者",
           "createdByPluginTitle": "插件 {{plugin}}",
-          "createdByEnded": "插件已移除或禁用；它在更改此自动化前必须先征得你的同意",
+          "createdByEnded": "插件已移除或禁用；它在更改此定时任务前必须先征得你的同意",
           "active": "已启用",
           "runNowStarting": "正在启动…"
         },
@@ -18708,10 +18708,10 @@
         },
         "AutomationEditorDialogHeader": {
           "31f9253920": "使用模板",
-          "58f56b73d9": "自动化名称",
+          "58f56b73d9": "定时任务名称",
           "1d9826933e": "工作日仓库审计",
-          "4133d33862": "创建自动化",
-          "17086b48ee": "编辑自动化"
+          "4133d33862": "创建定时任务",
+          "17086b48ee": "编辑定时任务"
         },
         "AutomationMissedRunGraceField": {
           "0f4459e91d": "48小时",
@@ -18740,7 +18740,7 @@
           "86a248187e": "花费",
           "149c0b49c7": "工作区",
           "8faaa00726": "执行",
-          "historyUnavailable": "无法从此主机获取运行历史，这并不表示自动化运行失败或从未运行"
+          "historyUnavailable": "无法从此主机获取运行历史，这并不表示定时任务运行失败或从未运行"
         },
         "AutomationSchedulePicker": {
           "9e677335b0": "分钟",
@@ -18761,7 +18761,7 @@
         "AutomationSessionField": {
           "f3c76dce51": "重复利用",
           "c90888ee94": "新会话",
-          "b675112193": "重用将未来的运行发送到之前的实时自动化会话,如果该会话结束，Orca 将开始新的会话",
+          "b675112193": "重用将未来的运行发送到之前的实时定时任务会话,如果该会话结束，Orca 将开始新的会话",
           "4bdce31f37": "会话重用帮助",
           "5ad314118e": "会话"
         },
@@ -18776,25 +18776,25 @@
           "13118faadf": "未知项目",
           "73f630b49d": "取消",
           "1e2e41392f": "不要再问",
-          "19a6e30eae": "刷新自动化",
-          "77c2778945": "自动化",
+          "19a6e30eae": "刷新定时任务",
+          "77c2778945": "定时任务",
           "e1bf9b1512": "工作区不可用",
-          "126d726546": "外部自动化操作失败",
-          "37288942f0": "外部自动化恢复",
-          "77c518a34b": "外部自动化暂停",
-          "4d7878402c": "外部自动化排队",
-          "4c22bc9913": "外部自动化已删除",
-          "3a4c476aa0": "无法重新运行自动化",
-          "a1bdb57008": "自动化运行排队",
+          "126d726546": "外部定时任务操作失败",
+          "37288942f0": "外部定时任务恢复",
+          "77c518a34b": "外部定时任务暂停",
+          "4d7878402c": "外部定时任务排队",
+          "4c22bc9913": "外部定时任务已删除",
+          "3a4c476aa0": "无法重新运行定时任务",
+          "a1bdb57008": "定时任务运行排队",
           "8a3226f172": "打开设置",
           "d2a01b0b6f": "你可以在“设置”中更改此设置",
           "690b94da54": "下次我们将跳过此确认",
-          "b11170a008": "无法保存自动化",
-          "2a20596d6b": "自动化已保存",
-          "244727e655": "自动化已更新",
-          "moved": "自动化已移动到 {host}",
-          "moveOriginalKept": "已在 {host} 上创建，但无法删除原有自动化，请在原主机上删除它",
-          "moveOriginalUnverified": "已在 {host} 上创建，但无法确认是否删除了原有自动化，重试前请检查原主机",
+          "b11170a008": "无法保存定时任务",
+          "2a20596d6b": "定时任务已保存",
+          "244727e655": "定时任务已更新",
+          "moved": "定时任务已移动到 {host}",
+          "moveOriginalKept": "已在 {host} 上创建，但无法删除原有定时任务，请在原主机上删除它",
+          "moveOriginalUnverified": "已在 {host} 上创建，但无法确认是否删除了原有定时任务，重试前请检查原主机",
           "32534e7c9c": "保存前选择一个可用的工作区",
           "2360ffc956": "保存前选择已启用的代理",
           "6e91dab317": "保存前输入有效的高级计划",
@@ -18817,14 +18817,14 @@
           "tableHost": "主机",
           "tableStatus": "状态",
           "tableActions": "操作",
-          "newAutomation": "新建自动化",
-          "rowActions": "自动化操作",
+          "newAutomation": "新建定时任务",
+          "rowActions": "定时任务操作",
           "tableLastRun": "最后一次运行",
-          "ownerChanged": "此自动化已切换主机，请刷新后重试",
+          "ownerChanged": "此定时任务已切换主机，请刷新后重试",
           "deleteAutomationDescription": "删除 <name/> 及其运行历史。不会删除之前运行创建的工作区",
           "deleteExternalAutomationDescription": "从 <host/> 上的 <provider/> 中删除 <name/>",
           "runUsageSummaryTokens_other": "预估 {{cost}} · {{tokens}} token",
-          "setupSkippedChanged": "设置未运行：此次运行分支中的 orca.yaml 设置命令与保存此自动化时批准的命令不同，请重新保存此自动化以审查当前命令"
+          "setupSkippedChanged": "设置未运行：此次运行分支中的 orca.yaml 设置命令与保存此定时任务时批准的命令不同，请重新保存此定时任务以审查当前命令"
         },
         "CreateFromPicker": {
           "f061f49e3f": "搜索仓库分支...",
@@ -18835,23 +18835,23 @@
           "9ce96621f4": "搜索分支..."
         },
         "ExternalAutomationManagers": {
-          "e02f970595": "未找到外部自动化经理",
-          "6da3bfba4b": "发现自动化",
+          "e02f970595": "没有找到外部定时任务",
+          "6da3bfba4b": "发现定时任务",
           "3d58d5b67d": "不",
-          "a42bf2b27e": "删除外部自动化",
-          "1c3bfd38fe": "恢复外部自动化",
-          "0def1693bb": "暂停外部自动化",
-          "cc77ba88ff": "运行外部自动化",
+          "a42bf2b27e": "删除外部定时任务",
+          "1c3bfd38fe": "恢复外部定时任务",
+          "0def1693bb": "暂停外部定时任务",
+          "cc77ba88ff": "运行外部定时任务",
           "5820648765": "上次：",
           "20fd7a3a15": "下一步",
-          "c6695e6fbd": "外部自动化",
+          "c6695e6fbd": "外部定时任务",
           "5524365227": "OpenClaw",
           "2b0adbce21": "已暂停",
           "b3feba84c7": "已启用",
           "92405f1431": "不可用",
           "dbdcec22bd": "只读",
           "0a2d4359a8": "易于管理",
-          "automationCount_other": "{{count}} 个自动化"
+          "automationCount_other": "{{count}} 个定时任务"
         },
         "WorkspaceCombobox": {
           "ee5b280eba": "未找到工作区",
@@ -18921,27 +18921,27 @@
         "AutomationProjectCombobox": {
           "search": "搜索项目/文件夹...",
           "empty": "没有匹配搜索的项目/文件夹",
-          "chooseHost": "选择自动化主机",
+          "chooseHost": "选择定时任务主机",
           "adding": "正在添加项目…",
           "addProject": "添加项目"
         },
         "AutomationSetupDecisionField": {
           "5a7863909c": "为每个新工作区运行设置",
           "18f000ad4e": "高级",
-          "874b72195b": "当此自动化创建工作区时，使用与手动创建工作树相同的方式准备——运行项目的设置并打开其终端标签页"
+          "874b72195b": "当此定时任务创建工作区时，使用与手动创建工作树相同的方式准备——运行项目的设置并打开其终端标签页"
         },
         "AutomationsPageSkeleton": {
-          "55527b7bcf": "正在加载自动化"
+          "55527b7bcf": "正在加载定时任务"
         },
         "AutomationListSearchField": {
           "tooLong": "搜索文本过长 — 列表未筛选",
-          "label": "搜索自动化",
+          "label": "搜索定时任务",
           "placeholder": "搜索...",
           "tooLongShort": "过长",
           "clear": "清除搜索"
         },
         "AutomationListLocalRows": {
-          "c92c9463c6": "自动化操作"
+          "c92c9463c6": "定时任务操作"
         },
         "AutomationListFilterMenu": {
           "926e785e4d": "搜索智能体...",
@@ -18960,16 +18960,16 @@
           "label": "主机",
           "placeholder": "选择主机",
           "storedOn": "由 {authority} 存储和调度",
-          "unselected": "选择存储和调度此自动化的主机",
-          "orphan": "没有主机的自动化无法容纳新的自动化，请选择要在其上创建此自动化的主机",
-          "unavailable": "该主机尚无法容纳新的自动化，请选择另一台主机来创建它",
+          "unselected": "选择存储和调度此定时任务的主机",
+          "orphan": "没有主机的定时任务无法容纳新的定时任务，请选择要在其上创建此定时任务的主机",
+          "unavailable": "该主机尚无法容纳新的定时任务，请选择另一台主机来创建它",
           "projectUnavailable": "保存前请在此主机上选择一个可用的项目",
           "stale": "此表单打开期间 {host} 已更改，保存前请重新选择",
           "projectStale": "此表单打开期间 {host} 已更改。保存前请重新选择项目",
           "projectMismatch": "该项目不在 {host} 上，请选择该主机上的项目，或选择另一台主机",
           "noProjects": "{host} 上未设置任何项目，请在该主机上添加一个，或选择另一台主机",
-          "updateRequired": "更新 {hosts} 上的 Orca 服务器即可在其中存储自动化",
-          "move": "保存后会在 {host} 上创建此自动化，并删除原有自动化及其运行历史"
+          "updateRequired": "更新 {hosts} 上的 Orca 服务器即可在其中存储定时任务",
+          "move": "保存后会在 {host} 上创建此定时任务，并删除原有定时任务及其运行历史"
         },
         "AutomationEditorPromptSection": {
           "a7c3e91b04": "编辑名称"
@@ -18981,22 +18981,22 @@
         "emptyState": {
           "unknownHost": "此主机",
           "hostLoading": "正在加载主机…",
-          "hostLoadingDetail": "正在等待 {{hostLabel}} 报告其自动化",
-          "hostError": "无法从 {{hostLabel}} 加载自动化",
-          "hostUnavailableDetail": "无法连接此主机，因此无法确定其中有哪些自动化",
-          "hostIncompatibleDetail": "此服务器版本过旧，不支持按主机查询自动化",
+          "hostLoadingDetail": "正在等待 {{hostLabel}} 报告其定时任务",
+          "hostError": "无法从 {{hostLabel}} 加载定时任务",
+          "hostUnavailableDetail": "无法连接此主机，因此无法确定其中有哪些定时任务",
+          "hostIncompatibleDetail": "此服务器版本过旧，不支持按主机查询定时任务",
           "hostStaleDetail": "最近一次刷新未完成",
           "hostNotConnected": "{{hostLabel}} 未连接",
-          "hostNotConnectedDetail": "连接此主机后即可查看其中存储的自动化",
-          "hostEmpty": "{{hostLabel}} 上没有自动化",
-          "searchNoMatch": "没有与搜索内容匹配的自动化",
-          "filtersNoMatch": "没有符合筛选条件的自动化",
-          "allHostsEmpty": "已加载的主机中没有自动化"
+          "hostNotConnectedDetail": "连接此主机后即可查看其中存储的定时任务",
+          "hostEmpty": "{{hostLabel}} 上没有定时任务",
+          "searchNoMatch": "没有与搜索内容匹配的定时任务",
+          "filtersNoMatch": "没有符合筛选条件的定时任务",
+          "allHostsEmpty": "还没有定时任务"
         },
         "hostNotice": {
           "loading": "正在加载主机…",
-          "unavailable": "无法连接 {{hostLabel}}，正在显示上次从该主机加载的自动化",
-          "ghost": "{{hostLabel}} 已被移除，仍分配给它的自动化会继续显示",
+          "unavailable": "无法连接 {{hostLabel}}，正在显示上次从该主机加载的定时任务",
+          "ghost": "{{hostLabel}} 已被移除，仍分配给它的定时任务会继续显示",
           "removed": "所选主机已不可用，正在显示所有主机"
         },
         "hostPicker": {
@@ -19007,45 +19007,45 @@
           "dismiss": "关闭"
         },
         "capturedOwner": {
-          "orphan": "此自动化没有可运行它的主机，请将其删除，或重新添加它所属的主机",
-          "unfenced": "需要更新此主机上的 Orca，才能查看运行历史或管理此自动化，计划运行可能仍会在该主机上继续",
-          "hostReselection": "请编辑此自动化，并在运行前重新选择其主机"
+          "orphan": "此定时任务没有可运行它的主机，请将其删除，或重新添加它所属的主机",
+          "unfenced": "需要更新此主机上的 Orca，才能查看运行历史或管理此定时任务，计划运行可能仍会在该主机上继续",
+          "hostReselection": "请编辑此定时任务，并在运行前重新选择其主机"
         },
         "hostStatus": {
           "authority": {
             "loading": "加载中",
-            "loadingDescription": "正在从此主机加载自动化",
+            "loadingDescription": "正在从此主机加载定时任务",
             "fresh": "已是最新",
-            "freshDescription": "已从此主机加载自动化",
+            "freshDescription": "已从此主机加载定时任务",
             "refreshing": "刷新中",
             "refreshingDescription": "正在检查此主机上的变更",
             "staleError": "未刷新",
-            "staleErrorDescription": "正在显示上次从此主机加载的自动化，最近一次刷新未完成",
+            "staleErrorDescription": "正在显示上次从此主机加载的定时任务，最近一次刷新未完成",
             "unavailable": "无法连接",
-            "unavailableDescription": "无法连接此主机，因此无法加载其中的自动化",
+            "unavailableDescription": "无法连接此主机，因此无法加载其中的定时任务",
             "incompatible": "更新服务器",
-            "incompatibleDescription": "此服务器不支持按主机查询自动化，请更新服务器以加载此主机的自动化"
+            "incompatibleDescription": "此服务器不支持按主机查询定时任务，请更新服务器以加载此主机的定时任务"
           },
           "execution": {
             "connected": "已连接",
-            "connectedDescription": "此主机已连接，可以运行自动化",
+            "connectedDescription": "此主机已连接，可以运行定时任务",
             "connecting": "正在连接",
             "connectingDescription": "正在连接此主机",
             "disconnected": "未连接",
-            "disconnectedDescription": "恢复连接后，此主机上的自动化才能运行",
+            "disconnectedDescription": "恢复连接后，此主机上的定时任务才能运行",
             "unavailable": "不可用",
             "unavailableDescription": "此执行目标已不可用",
             "unknown": "连接状态未知",
             "unknownDescription": "尚未加载此主机的连接状态"
           },
           "query": {
-            "legacyUnscopedDescription": "此服务器列出的自动化未按主机区分，因此无法在此处编辑或运行",
+            "legacyUnscopedDescription": "此服务器列出的定时任务未按主机区分，因此无法在此处编辑或运行",
             "incompatible": "更新服务器",
-            "incompatibleDescription": "此服务器版本过旧，不支持按主机查询自动化，请更新服务器以在此管理自动化",
+            "incompatibleDescription": "此服务器版本过旧，不支持按主机查询定时任务，请更新服务器以在此管理定时任务",
             "viewOnly": "仅查看",
-            "targetRemovedDescription": "此主机已被移除，因此无法再在此处编辑或运行其中的自动化",
-            "targetUnverifiedDescription": "此主机连接中断后尚未重新验证，因此无法在此处编辑或运行其中的自动化",
-            "targetUnregisteredDescription": "此主机没有注册记录，因此无法在此处编辑或运行其中的自动化"
+            "targetRemovedDescription": "此主机已被移除，因此无法再在此处编辑或运行其中的定时任务",
+            "targetUnverifiedDescription": "此主机连接中断后尚未重新验证，因此无法在此处编辑或运行其中的定时任务",
+            "targetUnregisteredDescription": "此主机没有注册记录，因此无法在此处编辑或运行其中的定时任务"
           },
           "action": {
             "retry": "重试",
@@ -19054,7 +19054,7 @@
           }
         },
         "ownerAction": {
-          "failed": "未能完成该自动化操作"
+          "failed": "未能完成该定时任务操作"
         },
         "externalScope": {
           "uncheckedHost": "无法检查 {{host}}",
@@ -19083,13 +19083,13 @@
           "occurrencesCount_other": "{{count}} 次"
         },
         "capabilityProbe": {
-          "createIdempotencyUpdateRequired": "将自动化移至此主机需要更新版本的 Orca 服务器。请更新 HUB 后重试"
+          "createIdempotencyUpdateRequired": "将定时任务移至此主机需要更新版本的 Orca 服务器。请更新 HUB 后重试"
         },
         "editDraft": {
-          "unsupportedSchedule": "此自动化保存的计划不受支持。请在保存更改前选择受支持的计划"
+          "unsupportedSchedule": "此定时任务保存的计划不受支持。请在保存更改前选择受支持的计划"
         },
         "hostCatalog": {
-          "orphanEntryLabel": "未分配的旧版自动化"
+          "orphanEntryLabel": "未分配的旧版定时任务"
         },
         "automationPageParts": {
           "never": "从未",
@@ -19137,11 +19137,11 @@
           "local": "本地"
         },
         "externalActionDisabled": {
-          "actionInProgress": "另一个自动化操作仍在运行",
+          "actionInProgress": "另一个定时任务操作仍在运行",
           "sshConnecting": "请等待此 SSH 主机完成连接",
-          "connectSshHost": "请先连接此 SSH 主机，再管理 {{provider}} 自动化",
-          "cannotManageOnSshHost": "{{provider}} 无法管理此 SSH 主机上的自动化",
-          "cannotManageLocally": "{{provider}} 无法管理此计算机上的自动化"
+          "connectSshHost": "请先连接此 SSH 主机，再管理 {{provider}} 定时任务",
+          "cannotManageOnSshHost": "{{provider}} 无法管理此 SSH 主机上的定时任务",
+          "cannotManageLocally": "{{provider}} 无法管理此计算机上的定时任务"
         },
         "hostSummary": {
           "partialFailureOfHosts_other": "{{count}} 个主机中有 {{failed}} 个无法加载"
@@ -19154,13 +19154,13 @@
         },
         "runNotFound": {
           "crumbRun": "未找到运行记录",
-          "crumbAutomation": "未找到自动化",
+          "crumbAutomation": "未找到定时任务",
           "runTitle": "此运行记录已不存在",
-          "automationTitle": "此自动化已不存在",
+          "automationTitle": "此定时任务已不存在",
           "runDescription": "它已被删除，或已不在保留的运行历史记录中",
           "automationDescription": "它已被删除，或其主机不再列出它",
-          "goToAutomations": "前往自动化",
-          "openThisAutomation": "打开自动化"
+          "goToAutomations": "前往定时任务",
+          "openThisAutomation": "打开定时任务"
         },
         "recentRuns": {
           "title": "最近运行",
@@ -27115,36 +27115,36 @@
   "automations": {
     "runFailures": {
       "botProviderErrorNotSaved": "bot 的这一轮失败了，但此次运行没有保存提供商返回的错误。原始聊天中可能有更多详情",
-      "noDispatchHost": "没有可用于启动自动化的 Orca 窗口",
-      "unevaluableSchedule": "Orca 无法评估此自动化，已跳过此次执行",
-      "noRunnableHost": "此自动化没有可运行的主机",
-      "wslMoveInProgress": "此自动化的项目正在移到其 WSL 主机，因此 Pelago 跳过了此次运行。移动完成后将恢复运行",
-      "wslMoveOwnedByHost": "此自动化的项目现在在其 WSL 主机上运行，自动化本身也由该主机运行。Pelago 不再运行此本地副本",
+      "noDispatchHost": "没有可用于启动定时任务的 Orca 窗口",
+      "unevaluableSchedule": "Orca 无法评估此定时任务，已跳过此次执行",
+      "noRunnableHost": "此定时任务没有可运行的主机",
+      "wslMoveInProgress": "此定时任务的项目正在移到其 WSL 主机，因此 Pelago 跳过了此次运行。移动完成后将恢复运行",
+      "wslMoveOwnedByHost": "此定时任务的项目现在在其 WSL 主机上运行，定时任务本身也由该主机运行。Pelago 不再运行此本地副本",
       "managedHostServer": "需要迁移到 {{host}}",
       "missedGraceWindow": "Orca 再次检查时，此次运行的补跑宽限期已过",
-      "targetMissing": "自动化主机已不在注册列表中，因此此自动化已无处运行",
-      "targetReplaced": "自动化主机已被移除并重新注册，因此必须重新关联此自动化后才能运行",
-      "workspaceHostAmbiguous": "自动化工作区跨越多个主机，因此 Orca 无法确定应在哪个主机上运行",
-      "legacyTwinHosts": "此自动化保存于 Orca 开始记录运行主机之前，且其项目位于多个主机上。请打开自动化，选择应运行它的主机",
-      "targetUnavailable": "自动化运行目标已不可用",
-      "remoteSchedulingUnavailable": "此 Orca 客户端尚不支持远程服务器上的自动化调度。请在远程服务器上运行此自动化，或等持久化远程调度可用后更新 Orca",
-      "projectSetupMissing": "所选自动化主机上已没有此项目的配置",
-      "targetSetupMismatch": "自动化运行目标与项目所选主机的配置已不匹配",
-      "repoUnavailable": "所选自动化主机的仓库已不可用",
-      "repoDetached": "仓库已不再关联到所选自动化主机",
-      "projectPathChanged": "所选自动化主机上的项目路径已更改",
-      "automationChanged": "此次运行启动前，自动化已更改",
-      "destinationChanged": "此次运行启动前，自动化的目标位置已更改",
+      "targetMissing": "定时任务主机已不在注册列表中，因此此定时任务已无处运行",
+      "targetReplaced": "定时任务主机已被移除并重新注册，因此必须重新关联此定时任务后才能运行",
+      "workspaceHostAmbiguous": "定时任务工作区跨越多个主机，因此 Orca 无法确定应在哪个主机上运行",
+      "legacyTwinHosts": "此定时任务保存于 Orca 开始记录运行主机之前，且其项目位于多个主机上。请打开定时任务，选择应运行它的主机",
+      "targetUnavailable": "定时任务运行目标已不可用",
+      "remoteSchedulingUnavailable": "此 Orca 客户端尚不支持远程服务器上的定时任务调度。请在远程服务器上运行此定时任务，或等持久化远程调度可用后更新 Orca",
+      "projectSetupMissing": "所选定时任务主机上已没有此项目的配置",
+      "targetSetupMismatch": "定时任务运行目标与项目所选主机的配置已不匹配",
+      "repoUnavailable": "所选定时任务主机的仓库已不可用",
+      "repoDetached": "仓库已不再关联到所选定时任务主机",
+      "projectPathChanged": "所选定时任务主机上的项目路径已更改",
+      "automationChanged": "此次运行启动前，定时任务已更改",
+      "destinationChanged": "此次运行启动前，定时任务的目标位置已更改",
       "hooksReviewBlocked": "智能体正在等待有人审查新增或更改的钩子（“Hooks need review”）。请打开此次运行，信任这些钩子或将其移除。计划运行会继续进行，待没有待评审的内容后即可成功",
-      "agentNeverStarted": "提交提示词后，自动化智能体始终未启动",
-      "agentNoCompletion": "自动化智能体未报告完成",
+      "agentNeverStarted": "提交提示词后，定时任务智能体始终未启动",
+      "agentNoCompletion": "定时任务智能体未报告完成",
       "watchTimedOut": "6 小时内未收到完成信号，Orca 已停止监视此次运行",
       "wslDistroStopped": "WSL 发行版 {{distro}} 已停止，因此本次计划运行没有启动它。请启动该发行版或使用“立即运行”；它运行期间，后续运行会照常进行",
       "projectSetupState": {
-        "notSetUp": "项目尚未在所选自动化主机上完成设置",
-        "settingUp": "项目仍在所选自动化主机上进行设置",
-        "error": "项目在所选自动化主机上设置失败",
-        "unsupported": "所选自动化主机不支持此项目"
+        "notSetUp": "项目尚未在所选定时任务主机上完成设置",
+        "settingUp": "项目仍在所选定时任务主机上进行设置",
+        "error": "项目在所选定时任务主机上设置失败",
+        "unsupported": "所选定时任务主机不支持此项目"
       },
       "blocked": {
         "trustWorkspace": "智能体正在等待你信任此文件夹",
@@ -27159,7 +27159,7 @@
       "agentInterrupted": "智能体在完成此次运行前被中断",
       "botsOff": "设置中已关闭机器人，因此 Orca 跳过了这次运行",
       "botsOffByTeam": "你的团队已关闭 Bots，因此 Orca 跳过了此次运行",
-      "botMissing": "运行这个自动化的机器人已不存在",
+      "botMissing": "运行这个定时任务的机器人已不存在",
       "botFolderMissing": "机器人的文件夹已不可用",
       "botPaused": "{{bot}} 已暂停，因此 Orca 跳过了这次运行",
       "earlierRunQueued": "之前的计划运行仍在等待启动，因此 Orca 跳过了这次运行。",
@@ -27186,11 +27186,11 @@
       "hostUpdateRequired": "请更新此主机上的 Orca 以使用额外参数"
     },
     "setupTrust": {
-      "reviewTitle": "要批准此自动化的新设置命令吗？",
+      "reviewTitle": "要批准此定时任务的新设置命令吗？",
       "reviewBody": "由于分支的 <code>orca.yaml</code> 设置命令已更改，某次运行跳过了设置。批准后，之后的运行将使用这些命令。仅在你信任 <repo/> 时批准",
-      "approved": "已批准设置。此自动化之后的运行将执行它",
+      "approved": "已批准设置。此定时任务之后的运行将执行它",
       "skippedSinceApproved": "由于分支的 orca.yaml 设置命令已更改，此次运行未执行设置。这些命令此后已获批准，之后的运行将执行它们",
-      "skippedReview": "设置未运行：此次运行分支中的 orca.yaml 设置命令与此自动化已批准的命令不同。请审查它们，以便之后的运行执行设置",
+      "skippedReview": "设置未运行：此次运行分支中的 orca.yaml 设置命令与此定时任务已批准的命令不同。请审查它们，以便之后的运行执行设置",
       "reviewAction": "审查设置脚本",
       "listSkipped": "已跳过设置",
       "listSkippedTitle": "由于分支的 orca.yaml 设置命令已更改，上次运行跳过了设置。请从操作菜单中审查"
@@ -27212,8 +27212,8 @@
       "when": "运行时机",
       "option": "Bot · {{name}}",
       "channelMissing": "请输入接收结果的频道",
-      "hostUnavailable": "bot 所在的电脑暂时无法承载新的自动化。请稍后重试",
-      "hostNeedsUpdate": "请更新 {host} 上的 Orca 服务器，它的 bots 才能使用自动化",
+      "hostUnavailable": "bot 所在的电脑暂时无法承载新的定时任务。请稍后重试",
+      "hostNeedsUpdate": "请更新 {host} 上的 Orca 服务器，它的 bots 才能使用定时任务",
       "promptMissing": "请输入它要做什么",
       "deletedBot": "已删除的 bot",
       "fieldLabel": "Bot 或项目",
@@ -27269,9 +27269,9 @@
         "linearProject_one": "一个 Linear 项目",
         "linearProject_other": "{{count}} 个 Linear 项目"
       },
-      "newDraft": "设置一个自动化，在以下情况运行： ",
-      "addDraft": "修改自动化“{{name}}”，让它在以下情况也运行： ",
-      "editDraft": "修改自动化“{{name}}”： ",
+      "newDraft": "设置一个定时任务，在以下情况运行： ",
+      "addDraft": "修改定时任务“{{name}}”，让它在以下情况也运行： ",
+      "editDraft": "修改定时任务“{{name}}”： ",
       "nextRun": "由事件触发运行",
       "except": "{{people}} 除外",
       "project": "在项目 {{projects}} 中"

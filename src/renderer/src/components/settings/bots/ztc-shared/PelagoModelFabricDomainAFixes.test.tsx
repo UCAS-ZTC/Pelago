@@ -257,7 +257,7 @@ describe('Domain A renderer fixes (A-04..A-12)', () => {
     })
     const toggle = screen.getByRole('switch', { name: /Allow private LAN addresses/i })
     fireEvent.click(toggle)
-    fireEvent.click(screen.getByRole('button', { name: /Add provider/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
 
     await waitFor(() =>
       expect(mocks.upsertModelFabricProvider).toHaveBeenCalledWith(

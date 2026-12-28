@@ -361,7 +361,7 @@ export function PelagoWelcomeThemeStep({
             )
           : t(
               'pelago.onboarding.theme.hintBuiltIn',
-              'Nebula Aura Light and Violet are built in as Pelago’s default light and dark themes — no plugin marketplace required. Customize anytime in Settings → Appearance.'
+              'You can change this later in Settings → Appearance.'
             )}
       </p>
     </div>

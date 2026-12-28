@@ -54,9 +54,9 @@ function openedDraft(template?: AutomationTemplate): AutomationDraft {
 
 const initialState = useAppStore.getState()
 
-function setProjects(count: number): void {
-  const repos = Array.from({ length: count }, (_, index) => ({ id: `repo-${index}` }))
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the number of projects matters here.
+function setProjects(...kinds: ('git' | 'folder')[]): void {
+  const repos = kinds.map((kind, index) => ({ id: `repo-${index}`, kind }))
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the kind of project matters here.
   useAppStore.setState({ repos } as unknown as Partial<typeof initialState>)
 }
 
@@ -115,7 +115,7 @@ describe('who a new scheduled task is for', () => {
 describe('the templates on an empty page', () => {
   it('offers everyday tasks, and code tasks only to people with a project', () => {
     catalog.bots = [employee('chief')]
-    setProjects(0)
+    setProjects('folder')
     const onOpenCreate = vi.fn()
     const { rerender } = render(<AutomationTemplateEmptyState onOpenCreate={onOpenCreate} />)
     const [first] = getEmployeeTaskTemplates()
@@ -123,13 +123,13 @@ describe('the templates on an empty page', () => {
     expect(onOpenCreate).toHaveBeenCalledWith(first)
     expect(screen.queryByText(getAutomationTemplates()[0].label)).toBeNull()
 
-    setProjects(1)
+    setProjects('folder', 'git')
     rerender(<AutomationTemplateEmptyState onOpenCreate={onOpenCreate} />)
     expect(screen.getByText(getAutomationTemplates()[0].label)).toBeTruthy()
   })
 
   it('never shows an empty list', () => {
-    setProjects(0)
+    setProjects()
     render(<AutomationTemplateEmptyState onOpenCreate={vi.fn()} />)
     expect(screen.queryByText(getEmployeeTaskTemplates()[0].label)).toBeNull()
     expect(screen.getByText(getAutomationTemplates()[0].label)).toBeTruthy()

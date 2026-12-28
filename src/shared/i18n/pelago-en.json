@@ -93,7 +93,7 @@
     },
     "onboarding": {
       "step3": {
-        "simpleHint": "Company Desk sidebar + Pelago Model Routing Center cost & quota workspace."
+        "simpleHint": "Employees and tasks on the left. Good for everyday work."
       },
       "launch": {
         "blueprintBlankNamed": "Blank (1 {{chief}})",
@@ -3794,9 +3794,10 @@
         "detectFailed": "Detection failed."
       },
       "add": {
-        "title": "Add Model Provider",
-        "desc": "Connect a local compatible gateway or add an encrypted BYOK endpoint.",
-        "submitBtn": "Add provider",
+        "title": "Connect a model",
+        "getKey": "No key yet? Create one on the {{label}} website",
+        "desc": "Choose the AI service you use and paste its API key. The key is stored encrypted.",
+        "submitBtn": "Connect",
         "createFailed": "Could not add provider.",
         "discardDesc": "Your unsaved endpoint settings and API keys will be cleared.",
         "discardTitle": "Discard new provider draft?",
@@ -5049,16 +5050,16 @@
       "togglePeerEnabled": "Enable peer {{name}}"
     },
     "onboarding": {
-      "directTitle": "Built-in Pelago Direct (BYOK / Ollama)",
+      "directTitle": "AI model",
       "directReady": "Ready",
-      "directZeroCliNote": "Zero external CLI required — connect an API key or Ollama here or anytime in Settings → Models & Keys.",
-      "addAnotherProvider": "Add Another Provider",
-      "connectApiKeyOrOllama": "Connect API Key / Ollama",
+      "directZeroCliNote": "Paste the key of an AI service, or use Ollama on this computer. You can change this later under Models & Keys on the left.",
+      "addAnotherProvider": "Add another",
+      "connectApiKeyOrOllama": "Connect a model",
       "blueprint": {
-        "deployStarterRoles": "Also create starter AI employees & department leads",
-        "starterRolesHint": "Creates {{count}} pre-configured roles (paired core squad + War Rooms) with zero greeting token usage.",
-        "deployStarterPipelines": "Include {{count}} ready-to-run starter workflows",
-        "starterPipelinesHint": "Run in one click from Briefing right after launch — zero background runs until you trigger or schedule."
+        "deployStarterRoles": "Also hire the first employees and team leads",
+        "starterRolesHint": "Hires {{count}} employees whose roles are already written.",
+        "deployStarterPipelines": "Also add {{count}} ready-made workflows",
+        "starterPipelinesHint": "Run them from the home page with one click. They never start, and cost nothing, unless you run or schedule them."
       },
       "step3": {
         "briefingAndOrgNote": "Start from Briefing to give orders to your Chief of Staff, and open Organization anytime to inspect departments, approvals, and FinOps.",
@@ -5067,27 +5068,27 @@
       "launch": {
         "blueprintWithBotsToast": "Deployed “{{name}}” ({{units}} units, {{bots}} employees).",
         "blueprintBotsOnlyToast": "Created {{bots}} starter employees for “{{name}}”.",
-        "chiefSkippedNoModel": "Skipped automatic Chief of Staff creation because no model provider is configured yet. Add a provider in Models & Keys, then hire your Chief anytime.",
-        "fabricNotReadyNotice": "No Model Routing Center provider is ready yet — add an API key or local model in Models & Keys before chatting with Pelago Direct employees.",
+        "chiefSkippedNoModel": "No employee was hired yet, because no AI model is connected. Connect one under Models & Keys, then hire on the home page.",
+        "fabricNotReadyNotice": "No AI model is connected yet, so employees cannot answer. Connect one under Models & Keys.",
         "blueprintWithOneUnitOneBotToast": "Deployed “{{name}}” (1 unit, 1 employee).",
         "blueprintWithOneBotToast": "Deployed “{{name}}” ({{units}} units, 1 employee).",
         "blueprintWithOneUnitToast": "Deployed “{{name}}” (1 unit, {{bots}} employees).",
         "blueprintBotsOnlyToastOne": "Created 1 starter employee for “{{name}}”.",
         "blueprintWithPipelinesToast": "Deployed “{{name}}” ({{units}} units, {{bots}} employees, {{pipelines}} starter workflows).",
         "blueprintPipelinesOnlyToast": "Installed {{pipelines}} starter workflow(s) for “{{name}}”.",
-        "activationTitle": "Instant Activation",
-        "enableDailyBriefing": "Enable daily 09:00 desktop morning briefing (with wake catch-up)",
-        "runFirstStarter": "Immediately try the first starter workflow right after entering Briefing",
-        "runFirstStarterNoModel": "Configure a model provider in Step 2 first to auto-run on launch."
+        "activationTitle": "Right after the start",
+        "enableDailyBriefing": "Write me a morning report every day at 09:00",
+        "runFirstStarter": "Try the first workflow at once",
+        "runFirstStarterNoModel": "Connect a model in step 2 first to try it."
       },
       "theme": {
-        "hintBuiltIn": "Nebula Aura Light and Violet are built in as Pelago’s default light and dark themes — no plugin marketplace required. Customize anytime in Settings → Appearance."
+        "hintBuiltIn": "You can change this later in Settings → Appearance."
       },
       "step2": {
         "subtitle": "Connect an AI model with an API key, or use Ollama on this computer. Then choose what you will mostly do; you can change it later."
       },
-      "directReadySummary": "Model Routing Center is ready. You can add backup API keys, custom endpoints, or local Ollama models anytime.",
-      "externalCliOptional": "Optional · enable anytime in Settings"
+      "directReadySummary": "Your AI model is connected. You can add another one as a backup.",
+      "externalCliOptional": "Optional"
     },
     "meta": {
       "localeCode": "en"

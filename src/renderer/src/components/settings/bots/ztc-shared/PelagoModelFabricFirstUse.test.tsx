@@ -32,6 +32,8 @@ vi.mock('./pelago-model-fabric-client', () => ({
 }))
 
 import { PelagoModelFabricAddDialog } from './PelagoModelFabricAddDialog'
+import { PelagoWelcomeModelConnect } from '@/components/ztc-dashboard/PelagoWelcomeModelConnect'
+import { MODEL_FABRIC_PRESETS } from '../../../../../../shared/model-fabric/model-fabric-presets'
 import { PelagoModelFabricEndpointActions } from './PelagoModelFabricMagpieProbeBox'
 import { useModelFabricRowActions } from './use-model-fabric-row-actions'
 
@@ -79,7 +81,7 @@ function openDialog(presetId: ModelFabricPresetId) {
   return handlers
 }
 
-const add = () => fireEvent.click(screen.getByRole('button', { name: 'Add provider' }))
+const add = () => fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
 const typeKey = (value: string) =>
   fireEvent.change(screen.getByLabelText(/API Key/), { target: { value } })
 
@@ -104,6 +106,44 @@ describe('adding the first model provider', () => {
 
     typeKey(KEY)
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('shows where to get a key for every provider that needs one', () => {
+    const missing = MODEL_FABRIC_PRESETS.filter(
+      (preset) => preset.requiresApiKey && preset.id !== 'custom' && !preset.keyPageUrl
+    )
+    expect(missing.map((preset) => preset.id)).toEqual([])
+    expect(MODEL_FABRIC_PRESETS.every((p) => !p.keyPageUrl || /^https:\/\//.test(p.keyPageUrl))).toBe(true)
+
+    const openUrl = vi.fn()
+    vi.stubGlobal('api', { shell: { openUrl } })
+    openDialog('deepseek')
+    fireEvent.click(screen.getByRole('button', { name: /Create one on the DeepSeek website/ }))
+    expect(openUrl).toHaveBeenCalledWith('https://platform.deepseek.com/api_keys')
+    vi.unstubAllGlobals()
+  })
+
+  it('opens the settings from the setup guide when the model cannot be used yet', async () => {
+    mocks.sync.mockResolvedValue({
+      probe: { ok: false, latencyMs: 5, discoveredModels: [], error: 'fetch failed' },
+      provider: withKey('key-1')
+    })
+    const onChanged = vi.fn()
+    const onOpenChange = vi.fn()
+    render(
+      <PelagoWelcomeModelConnect
+        open
+        onOpenChange={onOpenChange}
+        target={{ kind: 'local' }}
+        onChanged={onChanged}
+      />
+    )
+    typeKey(KEY)
+    add()
+
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    expect(await screen.findByDisplayValue('https://api.openai.com/v1')).toBeTruthy()
+    expect(onChanged).toHaveBeenCalled()
   })
 
   it('says the models can be used once the connection check passed', async () => {

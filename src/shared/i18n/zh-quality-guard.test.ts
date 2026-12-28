@@ -165,8 +165,8 @@ describe('[R1-41] Chinese i18n quality guard & 22 agreed cross-track keys parity
 
     const step4Zh = String(getByPath(pelagoZh, 'ztc.onboarding.step3.proHint'))
     const step4Hant = String(getByPath(pelagoZhHant, 'ztc.onboarding.step3.proHint'))
-    expect(step4Zh).toMatch(/工程模式 IDE|IDE/)
-    expect(step4Hant).toMatch(/工程模式 IDE|IDE/)
+    expect(step4Zh).toContain('写代码')
+    expect(step4Hant).toContain('寫程式')
   })
 
   it('[R2-23 / R2-32] populates all 34 Round 2 agreed cross-track keys across en, zh, and zh-Hant with 3-locale pelago.* parity and single-arrow openHubBtn', () => {

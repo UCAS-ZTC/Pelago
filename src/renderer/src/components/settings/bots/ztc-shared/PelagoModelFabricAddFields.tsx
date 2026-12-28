@@ -1,6 +1,6 @@
 // Provider choice follow-up inside PelagoModelFabricAddDialog: the API key, then the advanced part.
 import React, { useState } from 'react'
-import { Eye, EyeOff, ListPlus } from 'lucide-react'
+import { ExternalLink, Eye, EyeOff, ListPlus } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -11,7 +11,7 @@ import {
   MAX_BATCH_API_KEYS_INPUT_CHARS,
   classifyPastedKeyText
 } from '../../../../../../shared/model-fabric/model-fabric-batch-keys'
-import { DESTRUCTIVE_TEXT_CLASS } from './pelago-model-fabric-labels'
+import { DESTRUCTIVE_TEXT_CLASS, modelFabricPresetLabel } from './pelago-model-fabric-labels'
 import {
   PelagoModelFabricAdvancedFields,
   type ModelFabricAdvancedFieldsProps
@@ -39,6 +39,7 @@ export function PelagoModelFabricAddFields({
   const [revealBatchKeys, setRevealBatchKeys] = useState(false)
   const { preset, disabled } = advancedProps
   const isCustom = preset.id === 'custom'
+  const { keyPageUrl } = preset
   const advanced = <PelagoModelFabricAdvancedFields key={preset.id} {...advancedProps} />
   return (
     <>
@@ -161,6 +162,23 @@ export function PelagoModelFabricAddFields({
           <p id="pmf-add-key-error" role="alert" className={cn('text-3xs', DESTRUCTIVE_TEXT_CLASS)}>
             {keyErr}
           </p>
+        ) : null}
+        {keyPageUrl ? (
+          <Button
+            type="button"
+            size="xs"
+            variant="link"
+            onClick={() => void window.api.shell.openUrl(keyPageUrl)}
+          >
+            <span>
+              {t(
+                'pelago.modelFabric.add.getKey',
+                'No key yet? Create one on the {{label}} website',
+                { label: modelFabricPresetLabel(t, preset) }
+              )}
+            </span>
+            <ExternalLink className="size-3" aria-hidden />
+          </Button>
         ) : null}
         {duplicateCount > 0 && !keyErr ? (
           <p className="text-3xs text-muted-foreground">

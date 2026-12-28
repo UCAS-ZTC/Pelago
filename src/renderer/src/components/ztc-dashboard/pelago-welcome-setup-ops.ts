@@ -260,7 +260,7 @@ export async function executeWelcomeLaunchOps(args: {
         toast.warning(
           t(
             'pelago.onboarding.launch.chiefSkippedNoModel',
-            'Skipped automatic Chief of Staff creation because no model provider is configured yet. Add a provider in Models & Keys, then hire your Chief anytime.'
+            'No employee was hired yet, because no AI model is connected. Connect one under Models & Keys, then hire on the home page.'
           )
         )
       } else {
@@ -304,7 +304,7 @@ export async function executeWelcomeLaunchOps(args: {
     toast.warning(
       t(
         'pelago.onboarding.launch.fabricNotReadyNotice',
-        'No Model Routing Center provider is ready yet — add an API key or local model in Models & Keys before chatting with Pelago Direct employees.'
+        'No AI model is connected yet, so employees cannot answer. Connect one under Models & Keys.'
       )
     )
   }

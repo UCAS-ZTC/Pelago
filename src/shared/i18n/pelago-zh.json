@@ -3555,8 +3555,8 @@
         "s1": "环境与重心",
         "s2": "首次配置",
         "s3": "准备就绪",
-        "blueprint": "蓝图",
-        "launch": "启动",
+        "blueprint": "团队",
+        "launch": "开始",
         "models": "模型",
         "theme": "主题"
       },
@@ -3566,27 +3566,27 @@
       "nextBtn": "下一步",
       "step1": {
         "subtitle": "看看这台电脑上装了哪些编程工具，再选界面语言和你主要想做什么。之后随时可以改。",
-        "cliTitle": "已探测到的 Agent CLI",
+        "cliTitle": "这台电脑上的编程工具",
         "cliScanning": "扫描中…",
         "cliCount": "{{count}} 个就绪",
-        "cliEmpty": "暂未在 PATH 中检测到外部编码 CLI。内置 Pelago Direct 连接 API 密钥或 Ollama 即可开箱使用；外部 CLI 可随时在「设置 → 代理」按需开启。",
+        "cliEmpty": "没有找到 Claude Code、Codex 这类编程工具。不装也能用 Pelago；以后装了，可以到「设置 → 代理」里开启。",
         "langLabel": "界面语言",
         "focusHeading": "你最常使用 Pelago 做什么？",
-        "cliScanFailed": "暂时无法探测当前主机的代理 CLI，请重试或前往「设置 → 代理」检查连接。"
+        "cliScanFailed": "暂时查不到这台电脑上的编程工具。请重试，或到「设置 → 代理」查看。"
       },
       "focus": {
         "bothTitle": "两者都要",
-        "bothDesc": "默认进入总控台：顶部总控栏 + 统一待办收件箱 + 实时卡片，随时一键切到工程代码。",
+        "bothDesc": "先看到首页：交办任务、查看结果、处理需要你决定的事。要写代码时一键切换。",
         "teamTitle": "指挥多员工团队",
         "teamDesc": "让总裁助理把工作分给各部门的员工，做完自动向你汇报；团队资料大家共用。",
         "codeTitle": "AI 并行写代码",
-        "codeDesc": "直达类 Cursor 四栏编码 IDE 工作台，随时与公司模式一键切换。"
+        "codeDesc": "直接进入写代码的界面：文件、编辑器、终端和 AI 助手都在一起。随时可以切回来。"
       },
       "step2": {
         "subtitle": "30 秒生成你的第一位总裁助理员工，或打开第一个本地项目；也可以先跳过，随时在主界面配置。",
         "chiefTitle": "创建或指定第一位总裁助理员工",
-        "engineBadge": "默认引擎：{{name}}",
-        "chiefDesc": "自动继承宿主 MCP 服务器、Google 授权与团队共享记忆。之后只需用自然语言下令，即可统筹下级专员。",
+        "engineBadge": "使用：{{name}}",
+        "chiefDesc": "用平常的话告诉它要做什么。它会安排其他员工去做，做完向你汇报。",
         "chiefReady": "已就绪 — 当前总裁助理：{{name}}",
         "promoteExisting": "或将已有员工设为总裁助理：",
         "nameLabel": "总裁助理名称",
@@ -3600,7 +3600,7 @@
         "promoteFailed": "任命总裁助理失败。",
         "projectTitle": "打开本地项目或文件夹",
         "projectCount": "已添加 {{count}} 个",
-        "projectDesc": "同时支持 Git 仓库与普通本地文件夹工作区。",
+        "projectDesc": "选一个文件夹给员工用，代码项目也可以。",
         "addProjectBtn": "添加项目",
         "nameRequired": "请输入总裁助理名称。",
         "chiefTitleNamed": "创建或指定你的{{chief}}",
@@ -3608,17 +3608,17 @@
         "nameLabelNamed": "{{chief}}名称"
       },
       "step3": {
-        "subtitle": "基础设置已就绪。确认偏好的界面密度即可开始使用（随时可在底部状态栏切换）。",
-        "densityTitle": "选择界面密度",
-        "simpleHint": "公司工作台侧栏 + Pelago 模型路由中心成本与额度工作台。",
-        "proHint": "类 Cursor 四栏沉浸式编码 IDE：文件树、代码编辑器、集成终端与 AI 编程助手。",
+        "subtitle": "都准备好了。选一个喜欢的界面就能开始，之后随时可以在左下角切换。",
+        "densityTitle": "选择界面",
+        "simpleHint": "左侧是员工和任务，适合日常工作。",
+        "proHint": "项目文件、编辑器、终端和 AI 助手，适合写代码。",
         "summaryStart": "默认入口",
         "summaryChief": "总裁助理",
         "summaryProjects": "已添加项目",
         "notSetYet": "稍后配置",
         "quickStartNote": "总控台顶部仅保留一条可一键永久关闭的 3 步实战上手条，告别侧栏重复弹窗与清单。",
         "demoAndEnter": "加载示例卡片并进入",
-        "enterHome": "进入总控台",
+        "enterHome": "开始使用",
         "enterTeam": "进入团队工作域",
         "enterCode": "进入工程工作台"
       },
@@ -3626,10 +3626,10 @@
       "badge4": "快速上手 · 4 步",
       "blueprint": {
         "blankOption": "或从空白起步，仅创建 1 位{{chief}}（稍后再添加{{unit}}）",
-        "groupAria": "AI 公司蓝图",
-        "subtitle": "选择一个现成的 AI 公司层级蓝图与组织称谓，或从单个总裁助理空白起步。",
-        "terminologyLabel": "组织称谓",
-        "unitCount": "{{count}} 个{{unit}}单元"
+        "groupAria": "现成的团队",
+        "subtitle": "选一个现成的团队，或者先从一位总裁助理开始，以后再加人。",
+        "terminologyLabel": "怎么称呼",
+        "unitCount": "{{count}} 个{{unit}}"
       },
       "launch": {
         "blueprintBlank": "空白（1 位总裁助理）",
@@ -3637,7 +3637,7 @@
         "deployAndEnter": "启动 AI 公司",
         "engineAuto": "自动选择",
         "failed": "完成工作区初始化失败。",
-        "summaryEngine": "主力引擎",
+        "summaryEngine": "使用",
         "hostChanged": "初始化期间活动主机已切换，请确认选项后重试。",
         "termsPendingApproval": "组织称谓变更已按当前治理策略提交审批队列。",
         "blueprintBlankNamed": "空白起步（1 名{{chief}}）",
@@ -3682,7 +3682,7 @@
       "applyFailed": "部署公司蓝图失败。",
       "soloMedia": {
         "title": "一人自媒体公司",
-        "tagline": "内容排期、爆款选题文案、多平台分发与每周留存数据复盘。",
+        "tagline": "策划选题、写文案、发布到多个平台，每周看一次数据。",
         "deptGrowth": "内容增长中心",
         "deptGrowthCharter": "统筹跨平台发布节奏、受众增长目标与统一的品牌表达调性。",
         "deptGrowthMemory": "# 内容增长手册\n- 核心内容支柱：实战教程、公开构建日志、深度拆解长文。\n- 发布节奏：每周主力内容 + 短平快多平台二次分发。\n- 发布前务必核对数据来源、链接可用性与平台合规规范。",
@@ -3695,7 +3695,7 @@
       },
       "indieStudio": {
         "title": "独立软件工作室",
-        "tagline": "前后端协同、QA 回归门禁与自动化 CI/运维效能闭环。",
+        "tagline": "前端、后端和测试一起开发软件。",
         "deptEng": "产研中心",
         "deptEngCharter": "确保主分支随时可发布，控制改动范围并统筹跨端功能交付。",
         "deptEngMemory": "# 工程研发规范\n- 改动保持最小化、强类型且兼容 macOS / Linux / Windows。\n- 交接或汇报完成前必须运行受影响范围的 lint 与类型检查。\n- 涉及数据迁移或安全边界的变更必须发起显式审批/交叉审查。",
@@ -3710,7 +3710,7 @@
       },
       "researchLab": {
         "title": "科研实验团队",
-        "tagline": "文献调研与引用审计、可复现实验工程及论文写作润色。",
+        "tagline": "查文献、做实验、写论文。",
         "deptLab": "实验室",
         "deptLabCharter": "坚持学术严谨、引用溯源、随机种子可复现与负结果如实记录。",
         "deptLabMemory": "# 实验室规范\n- 每次实验必须记录 commit hash、数据划分、随机种子与硬件配置。\n- 写作前所有引用论文元数据与论断必须核对原始 PDF / DOI。\n- 严格区分探索性假设与经过验证的消融实验结论。",
@@ -7193,9 +7193,10 @@
         "detectFailed": "探测失败。"
       },
       "add": {
-        "title": "添加模型供应商",
-        "desc": "连接本地兼容网关，或添加加密存储的自有 API 端点。",
-        "submitBtn": "添加供应商",
+        "title": "接入模型",
+        "getKey": "还没有密钥？去 {{label}} 网站创建",
+        "desc": "选择你用的 AI 服务，粘贴它的 API 密钥。密钥会加密保存。",
+        "submitBtn": "接入",
         "createFailed": "添加供应商失败。",
         "discardDesc": "未保存的接口配置与 API 密钥将被清空。",
         "discardTitle": "放弃新建模型提供商草稿？",
@@ -8448,16 +8449,16 @@
       "mintTokenDisabledReason": "请先填写令牌名称并至少勾选一项授权技能。"
     },
     "onboarding": {
-      "directTitle": "内置 Pelago Direct（自有 API / Ollama）",
+      "directTitle": "AI 模型",
       "directReady": "已就绪",
-      "directZeroCliNote": "无需外部 CLI — 填入 API Key 或连接 Ollama 即可开箱使用，也可随时在「设置 → 模型与密钥」中管理。",
-      "addAnotherProvider": "添加更多供应商",
-      "connectApiKeyOrOllama": "接入 API Key / Ollama",
+      "directZeroCliNote": "粘贴一个 AI 服务的密钥就能开始，也可以用这台电脑上的 Ollama。以后可以在左侧「模型路由中心」里改。",
+      "addAnotherProvider": "再加一个",
+      "connectApiKeyOrOllama": "接入模型",
       "blueprint": {
-        "deployStarterRoles": "同时创建初始 AI 员工与部门负责人",
-        "starterRolesHint": "创建 {{count}} 名预置角色（含核心业务成对协作小组与作战室），零开机寒暄 Token 消耗。",
-        "deployStarterPipelines": "同时配备 {{count}} 条开箱即跑入门流水线",
-        "starterPipelinesHint": "启动后可在简报页一键试跑产出真实简报卡；未手动运行或开启定时前零后台消耗。"
+        "deployStarterRoles": "同时招好第一批员工和部门负责人",
+        "starterRolesHint": "招 {{count}} 名员工，职责已经写好。",
+        "deployStarterPipelines": "同时加入 {{count}} 条现成的工作流程",
+        "starterPipelinesHint": "在首页点一下就能运行。你不运行、也不设时间，它们就不会启动，也不花钱。"
       },
       "step3": {
         "briefingAndOrgNote": "从简报页向总裁助理下达任务，并可随时在组织页查看部门架构、审批与 FinOps 成本。",
@@ -8466,27 +8467,27 @@
       "launch": {
         "blueprintWithBotsToast": "已部署“{{name}}”（{{units}} 个部门，{{bots}} 名员工）。",
         "blueprintBotsOnlyToast": "已为“{{name}}”创建 {{bots}} 名初始员工。",
-        "chiefSkippedNoModel": "尚未配置可用模型提供商，已跳过自动创建总裁助理。请在「设置 → 模型路由中心」中添加后随时招募。",
-        "fabricNotReadyNotice": "尚未配置可用的模型路由中心提供商——请在「设置 → 模型路由中心」中添加 API 密钥或本地模型后再与直连员工对话。",
+        "chiefSkippedNoModel": "还没有接入 AI 模型，所以先没有招聘员工。到「模型路由中心」接入后，就可以在首页招聘。",
+        "fabricNotReadyNotice": "还没有接入 AI 模型，员工暂时不能回答。请到「模型路由中心」接入。",
         "blueprintWithOneUnitOneBotToast": "已部署“{{name}}”（1 个部门，1 名员工）。",
         "blueprintWithOneBotToast": "已部署“{{name}}”（{{units}} 个部门，1 名员工）。",
         "blueprintWithOneUnitToast": "已部署“{{name}}”（1 个部门，{{bots}} 名员工）。",
         "blueprintBotsOnlyToastOne": "已为“{{name}}”创建 1 名初始员工。",
         "blueprintWithPipelinesToast": "已部署「{{name}}」（{{units}} 个部门、{{bots}} 名员工、{{pipelines}} 条入门流水线）。",
         "blueprintPipelinesOnlyToast": "已为「{{name}}」补充安装 {{pipelines}} 条入门流水线。",
-        "activationTitle": "蓝图一键启活",
-        "enableDailyBriefing": "同时开启每日 09:00 桌面自动经营晨报（错过开机补生成）",
-        "runFirstStarter": "进入首页后立即自动试跑首条示范产线",
-        "runFirstStarterNoModel": "请先在第 2 步配置可用模型源，才能在启动后自动试跑示范产线。"
+        "activationTitle": "开始后马上做",
+        "enableDailyBriefing": "每天 09:00 给我写一份晨报",
+        "runFirstStarter": "马上试运行第一条工作流程",
+        "runFirstStarterNoModel": "要试运行，请先在第 2 步接入模型。"
       },
       "theme": {
-        "hintBuiltIn": "Nebula Aura Light 与 Violet 已内置为 Pelago 默认浅色/深色主题，无需从插件市场安装，可随时在「设置 → 外观」中调整。"
+        "hintBuiltIn": "以后可以在「设置 → 外观」里换。"
       },
       "step2": {
         "subtitle": "用 API 密钥接入一个 AI 模型，或使用这台电脑上的 Ollama。再选你主要想做什么，之后随时可以改。"
       },
-      "directReadySummary": "模型路由中心已就绪。你可随时补充备用 API 密钥、自定义端点或本地 Ollama 模型。",
-      "externalCliOptional": "可选 · 随时在设置中按需开启"
+      "directReadySummary": "AI 模型已经接入。可以再加一个备用。",
+      "externalCliOptional": "可以不装"
     },
     "meta": {
       "localeCode": "zh"

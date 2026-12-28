@@ -38,7 +38,7 @@ export const PELAGO_COMPANY_BLUEPRINTS: readonly PelagoCompanyBlueprint[] = [
     titleKey: 'ztc.blueprints.soloMedia.title',
     titleFallback: 'Solo Creator Media Co.',
     taglineKey: 'ztc.blueprints.soloMedia.tagline',
-    taglineFallback: 'Content cadence, viral scripting, distribution & weekly retention reviews.',
+    taglineFallback: 'Plans topics, writes posts, publishes them on several platforms and reviews the numbers each week.',
     accentToken: 'chart-3',
     departments: [
       {
@@ -106,7 +106,7 @@ export const PELAGO_COMPANY_BLUEPRINTS: readonly PelagoCompanyBlueprint[] = [
     titleKey: 'ztc.blueprints.indieStudio.title',
     titleFallback: 'Indie Software Studio',
     taglineKey: 'ztc.blueprints.indieStudio.tagline',
-    taglineFallback: 'Frontend, Backend, QA release gates, plus automated CI/Ops reliability.',
+    taglineFallback: 'Frontend, backend and testing build software together.',
     accentToken: 'chart-1',
     departments: [
       {
@@ -193,7 +193,7 @@ export const PELAGO_COMPANY_BLUEPRINTS: readonly PelagoCompanyBlueprint[] = [
     titleKey: 'ztc.blueprints.researchLab.title',
     titleFallback: 'Research & Lab Group',
     taglineKey: 'ztc.blueprints.researchLab.tagline',
-    taglineFallback: 'Literature surveys, reproducible experiments, and paper drafting workflows.',
+    taglineFallback: 'Reads the literature, runs experiments and helps write papers.',
     accentToken: 'chart-4',
     departments: [
       {
