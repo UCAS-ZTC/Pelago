@@ -85,6 +85,13 @@ describe('plain file reads through the shell', () => {
     expect(decision.mode === 'deny' && decision.reason).toContain('needs no owner approval')
   })
 
+  it('lets an employee put a question to the owner without an approval first', () => {
+    const ask =
+      'pelago bot item set 1 --status needs-you --comment "No IM channel yet." --ask "How to deliver?" --option "By path" --option "Pair a channel" --recommended 1 --multi'
+    expect(gate(ask).mode).toBe('pass')
+    expect(gate(`${ask} --file notes.md`).mode).toBe('governance_proposal')
+  })
+
   it.each([
     'pelago bot item list && rm -rf notes',
     'pelago bot item list | node x.mjs',
