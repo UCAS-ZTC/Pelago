@@ -54,16 +54,24 @@ function visibleWindows(installerPid) {
 }
 
 async function waitForWindows(installerPid, label, isExpected) {
-  const deadline = Date.now() + 30_000
-  let seen
-  while (Date.now() < deadline) {
-    seen = visibleWindows(installerPid)
+  const start = Date.now()
+  // Every different screen, because the installer is long gone when the time is up.
+  const history = []
+  while (Date.now() < start + 30_000) {
+    const seen = visibleWindows(installerPid)
     if (isExpected(seen)) {
       return seen
     }
+    const titles = JSON.stringify({
+      helper: seen.helper.map((window) => window.title),
+      nsis: seen.nsis.map((window) => window.title)
+    })
+    if (!history.at(-1)?.endsWith(titles)) {
+      history.push(`${Date.now() - start} ms ${titles}`)
+    }
     await delay(200)
   }
-  throw new Error(`${label}: not seen within 30 s, last windows: ${JSON.stringify(seen)}`)
+  throw new Error(`${label}: not seen within 30 s. On screen:\n${history.join('\n')}`)
 }
 
 async function runOnScreen(exePath, instDir, { extraArgs = [], language }, check) {
