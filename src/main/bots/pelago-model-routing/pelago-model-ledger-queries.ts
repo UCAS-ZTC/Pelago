@@ -215,3 +215,51 @@ export function mapRecentRouteRows(rows: readonly RawRecentRouteRow[]): PelagoRe
     createdAt: r.created_at
   }))
 }
+
+export type SessionUsageTotals = {
+  calls: number
+  model: string | null
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens: number
+  cacheWriteTokens: number
+  costUsd: number
+}
+
+/** What one chat used between two times; `model` is the one that took the most calls. */
+export function readSessionUsageTotals(
+  db: SyncDatabase,
+  sessionId: string,
+  sinceMs: number,
+  untilMs: number
+): SessionUsageTotals {
+  const rows = db
+    .prepare(
+      `SELECT model, COUNT(*) AS calls, SUM(input_tokens) AS input_tokens,
+              SUM(output_tokens) AS output_tokens, SUM(cache_read_tokens) AS cache_read_tokens,
+              SUM(cache_creation_tokens) AS cache_creation_tokens, SUM(cost_usd) AS cost_usd
+       FROM pelago_model_usage_events
+       WHERE session_id = ? AND created_at >= ? AND created_at <= ?
+       GROUP BY model ORDER BY calls DESC, model`
+    )
+    .all(sessionId, Math.floor(sinceMs), Math.ceil(untilMs)) as {
+    model: string | null
+    calls: number
+    input_tokens: number
+    output_tokens: number
+    cache_read_tokens: number
+    cache_creation_tokens: number
+    cost_usd: number
+  }[]
+  const sum = (pick: (row: (typeof rows)[number]) => number): number =>
+    rows.reduce((total, row) => total + pick(row), 0)
+  return {
+    calls: sum((row) => row.calls),
+    model: rows[0]?.model ?? null,
+    inputTokens: safeNonNegInt(sum((row) => row.input_tokens)),
+    outputTokens: safeNonNegInt(sum((row) => row.output_tokens)),
+    cacheReadTokens: safeNonNegInt(sum((row) => row.cache_read_tokens)),
+    cacheWriteTokens: safeNonNegInt(sum((row) => row.cache_creation_tokens)),
+    costUsd: roundUsd(safeNonNegNumber(sum((row) => row.cost_usd)))
+  }
+}

@@ -5,6 +5,7 @@ import type {
   AutomationRunUsage
 } from '../../../shared/automations/history/automation-run'
 import { agentSessionProviderHandleChainHead } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
+import { getHostModelLedgerRemote } from '../../bots/pelago-model-routing/pelago-model-ledger-store'
 import type { Store } from '../../persistence/loading-store/store'
 import { AutomationRunNotFoundError } from '../../persistence/scheduling-automations/automation-run-update-guard'
 import { readAgentSessionRecordStore } from '../../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
@@ -58,6 +59,41 @@ function getAutomationUsageProvider(
     return 'claude'
   }
   return null
+}
+
+/** The Model Routing Center records every call it makes for a chat, whichever model answered. */
+async function collectRoutedRunUsage(
+  run: AutomationRun,
+  collectedAt: number
+): Promise<AutomationRunUsage | null> {
+  if (run.sessionKind !== 'chat' || !run.chatSessionId) {
+    return null
+  }
+  const used = await getHostModelLedgerRemote()
+    .readSessionUsage(run.chatSessionId, run.startedAt ?? run.createdAt, collectedAt)
+    .catch(() => null)
+  if (!used || used.calls === 0) {
+    return null
+  }
+  const { model, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, costUsd } = used
+  return {
+    status: 'known',
+    provider: 'pelago-direct',
+    model,
+    inputTokens,
+    outputTokens,
+    cacheReadTokens,
+    cacheWriteTokens,
+    reasoningOutputTokens: null,
+    totalTokens: inputTokens + outputTokens + cacheReadTokens + cacheWriteTokens,
+    estimatedCostUsd: costUsd,
+    estimatedCostSource: 'api_equivalent',
+    providerSessionId: run.chatSessionId,
+    attribution: 'provider_session_time_window',
+    collectedAt,
+    unavailableReason: null,
+    unavailableMessage: null
+  }
 }
 
 export async function collectAutomationRunUsage({
@@ -124,7 +160,13 @@ export async function collectAutomationRunUsage({
         unavailable('codex', 'scan_failed', 'Codex usage was unavailable when this run finished.')
       )
   }
-  return unavailable(null, 'provider_unsupported', 'This agent does not report usage to Orca yet.')
+  const direct = await collectRoutedRunUsage(run, collectedAt)
+  if (direct) {
+    return direct
+  }
+  return automation.agentId === 'pelago-direct'
+    ? unavailable('pelago-direct', 'no_matching_session', 'No model call was recorded for this run.')
+    : unavailable(null, 'provider_unsupported', 'This agent does not report usage to Pelago yet.')
 }
 
 export async function writeAutomationRunUsage(input: {

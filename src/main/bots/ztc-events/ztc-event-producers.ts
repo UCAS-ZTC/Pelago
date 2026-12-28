@@ -163,6 +163,10 @@ export function emitLocalGitChangedToZtcEvents(
   repo: Pick<Repo, 'id' | 'displayName' | 'path'>,
   worktreeIds?: readonly string[] | null
 ): void {
+  // An empty list is a change in no known checkout; null means any checkout may have moved.
+  if (worktreeIds?.length === 0) {
+    return
+  }
   const existing = pendingGitDebounce.get(repo.id)
   if (existing) {
     clearTimeout(existing.timer)
@@ -193,7 +197,7 @@ export function emitLocalGitChangedToZtcEvents(
       result: {
         repoId: entry.repo.id,
         repoName: entry.repo.displayName,
-        changedWorktrees: mergedWorktrees.length
+        ...(mergedWorktrees.length > 0 ? { changedWorktrees: mergedWorktrees.length } : {})
       }
     }))
   }, GIT_CHANGE_DEBOUNCE_MS)

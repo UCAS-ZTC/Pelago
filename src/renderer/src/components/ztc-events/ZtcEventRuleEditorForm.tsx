@@ -26,6 +26,7 @@ import {
   createInitialRuleDraft,
   type ZtcRuleDraft
 } from './ZtcEventRulePresets'
+import { pickTriageBot } from './pelago-triage-bot'
 import {
   applyTrustedOptInToToolRoutes,
   summarizeEventFormPipelineTrust,
@@ -155,7 +156,7 @@ export function ZtcEventRuleEditorForm({
     onDirtyChange(isDirty)
   }, [isDirty, onDirtyChange])
 
-  const presets = buildZtcEventPresets(firstBotId, t)
+  const presets = buildZtcEventPresets(firstBotId, t, pickTriageBot(bots)?.id)
 
   const handleApplyPreset = async (presetDraft: ZtcRuleDraft) => {
     if (isDirty) {

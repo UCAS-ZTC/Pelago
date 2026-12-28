@@ -2,6 +2,7 @@
 import type { Automation } from '../../shared/automations/automation-definition'
 import { onceClaimed, onceDueAt, onceRunFinished } from '../../shared/automation-once'
 import { AutomationDispatchCancelledError } from './dispatch/automation-dispatch-cancelled-error'
+import { holdsForCatchUpSpacing } from './dispatch/catch-up-spacing'
 import { recordUnevaluableAutomation } from './dispatch/dispatch-refusal'
 import { runScheduledOccurrence, type AutomationTriggerRunContext } from './automation-trigger-runs'
 
@@ -30,6 +31,9 @@ export async function runDueAutomations(input: {
       continue
     }
     try {
+      if (!automation.once && holdsForCatchUpSpacing(ctx, automation, now)) {
+        continue
+      }
       await (automation.once
         ? runOnceDue(ctx, automation.id, now)
         : runScheduledOccurrence(ctx, input.captureTarget(automation), now))

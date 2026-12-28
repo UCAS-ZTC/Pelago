@@ -59,7 +59,7 @@ export function getAutomationRunLastRunAt(
     : at
 }
 
-export type AutomationRunUsageProvider = 'claude' | 'codex'
+export type AutomationRunUsageProvider = 'claude' | 'codex' | 'pelago-direct'
 
 export type AutomationRunUsageStatus = 'known' | 'unavailable'
 

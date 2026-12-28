@@ -17,6 +17,7 @@ export const PELAGO_MODEL_LEDGER_OPS = [
   'readAllSpendTotalsSnapshot',
   'summarizeUsage',
   'readSessionSpendUsd',
+  'readSessionUsage',
   'clearUsageEvents',
   'loadCacheAffinityActive',
   'upsertCacheAffinityBatch',
