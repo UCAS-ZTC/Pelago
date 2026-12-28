@@ -24,6 +24,7 @@ import type { Bot } from '../../../../../shared/bot-types'
 import { AutomationBotTargetFields } from './AutomationBotTargetFields'
 import { AutomationBotAgentField } from './AutomationBotAgentField'
 import { AutomationBotEventsField } from './AutomationBotEventsField'
+import { employeeTarget } from './automation-employee-target'
 import { openBotHomeTab, useBotThreadReplies } from '@/lib/bot-catalog'
 import { isSameBot, type BotRef } from '@/lib/bot-hosts'
 import { botEventsHaveThreads } from '../../../../../shared/automations/bot-automation-target-edit'
@@ -103,23 +104,7 @@ export function AutomationEditorSettingsSidebar({
     if (!bot || (targetBot && isSameBot(bot, targetBot))) {
       return
     }
-    onDraftChange((current) => ({
-      ...current,
-      botHostId: bot.hostId,
-      bot: {
-        botId: bot.id,
-        runsIn: current.bot?.runsIn ?? 'new',
-        resultsTo: current.bot?.resultsTo ?? 'chat',
-        ...(current.bot?.letBotReact ? { letBotReact: true } : {})
-      },
-      // The bot brings its own agent, folder and session.
-      agentId: bot.agent,
-      extraAgentArgs: '',
-      projectId: '',
-      workspaceMode: 'existing',
-      workspaceId: '',
-      reuseSession: false
-    }))
+    onDraftChange((current) => ({ ...current, ...employeeTarget(bot, current.bot) }))
   }
   // A saved automation cannot move between a bot and a project, so an edit offers only its own kind.
   const offeredBots = isEditing && !botTarget ? [] : bots

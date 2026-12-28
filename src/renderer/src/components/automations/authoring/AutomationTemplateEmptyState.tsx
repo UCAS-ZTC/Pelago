@@ -2,29 +2,27 @@ import React from 'react'
 import { Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
+import { useBots, useBotsEnabled } from '@/lib/bot-catalog'
+import { useAppStore } from '@/store/index'
+import { getEmployeeTaskTemplates } from './automation-employee-templates'
 import { getAutomationTemplates, type AutomationTemplate } from './automation-templates'
 
-type AutomationTemplateEmptyStateProps = {
-  onOpenCreate: (template?: AutomationTemplate) => void
-}
+type OpenCreate = (template?: AutomationTemplate) => void
 
-export function AutomationTemplateEmptyState({
+function TemplateGroup({
+  title,
+  templates,
   onOpenCreate
-}: AutomationTemplateEmptyStateProps): React.JSX.Element {
-  const t = useTranslate()
+}: {
+  title: string
+  templates: readonly AutomationTemplate[]
+  onOpenCreate: OpenCreate
+}): React.JSX.Element {
   return (
-    <div className="@container mx-auto w-full max-w-[min(80rem,100%)] px-5 py-6">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="text-sm font-semibold text-foreground">
-          {t('auto.components.automations.AutomationsPage.d207ab4c25', 'Start from a template')}
-        </div>
-        <Button type="button" variant="outline" size="xs" onClick={() => onOpenCreate()}>
-          <Plus className="size-3.5" aria-hidden="true" />
-          {t('auto.components.automations.AutomationsPage.25060635c6', 'Add new')}
-        </Button>
-      </div>
+    <section aria-label={title} className="mb-5">
+      <h3 className="mb-2 text-xs font-semibold text-muted-foreground">{title}</h3>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-3">
-        {getAutomationTemplates().map((template) => (
+        {templates.map((template) => (
           <button
             key={template.id}
             type="button"
@@ -41,6 +39,44 @@ export function AutomationTemplateEmptyState({
           </button>
         ))}
       </div>
+    </section>
+  )
+}
+
+export function AutomationTemplateEmptyState({
+  onOpenCreate
+}: {
+  onOpenCreate: OpenCreate
+}): React.JSX.Element {
+  const t = useTranslate()
+  const bots = useBots()
+  const hasEmployees = useBotsEnabled() && bots.length > 0
+  const hasProjects = useAppStore((state) => (state.repos?.length ?? 0) > 0)
+  return (
+    <div className="@container mx-auto w-full max-w-[min(80rem,100%)] px-5 py-6">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="text-sm font-semibold text-foreground">
+          {t('auto.components.automations.AutomationsPage.d207ab4c25', 'Start from a template')}
+        </div>
+        <Button type="button" variant="outline" size="xs" onClick={() => onOpenCreate()}>
+          <Plus className="size-3.5" aria-hidden="true" />
+          {t('auto.components.automations.AutomationsPage.25060635c6', 'Add new')}
+        </Button>
+      </div>
+      {hasEmployees ? (
+        <TemplateGroup
+          title={t('pelago.schedules.forEmployees', 'For an employee')}
+          templates={getEmployeeTaskTemplates()}
+          onOpenCreate={onOpenCreate}
+        />
+      ) : null}
+      {hasProjects || !hasEmployees ? (
+        <TemplateGroup
+          title={t('pelago.schedules.forProjects', 'For a code project')}
+          templates={getAutomationTemplates()}
+          onOpenCreate={onOpenCreate}
+        />
+      ) : null}
     </div>
   )
 }

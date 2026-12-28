@@ -15,6 +15,8 @@ export type AutomationTemplate = {
   dayOfWeek?: string
   agentId?: TuiAgent
   missedRunGraceMinutes?: string
+  /** Written for an employee, not for a code project. */
+  forEmployee?: true
 }
 
 export const getAutomationTemplates = createLocalizedCatalog((): AutomationTemplate[] => [

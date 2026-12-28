@@ -6151,6 +6151,40 @@
     "chat": {
       "foldedFailedTools": "{{count}} failed"
     },
+    "schedules": {
+      "forEmployees": "For an employee",
+      "forProjects": "For a code project",
+      "templates": {
+        "morning": {
+          "category": "Every weekday",
+          "label": "Morning to-do list",
+          "description": "Each morning, looks at what is unfinished and lists what matters today.",
+          "name": "Morning to-do list",
+          "prompt": "Look at our recent chats, your memory and your working folder. List what is still unfinished and what should be done today: at most 8 items, the most important first. Put decisions you need from me in a separate list. If there is nothing new, just say so."
+        },
+        "news": {
+          "category": "Every day",
+          "label": "Daily news on your topic",
+          "description": "Searches the web for a topic you choose and gives you the links.",
+          "name": "Daily news on your topic",
+          "prompt": "Search the web for important news from the last 24 hours about [write your topic here]. Pick at most 5 items worth reading. Describe each in one or two sentences and add the link to the source. If nothing important happened, just say so."
+        },
+        "weekly": {
+          "category": "Every Friday",
+          "label": "Weekly summary",
+          "description": "Sums up what was done this week and what comes next.",
+          "name": "Weekly summary",
+          "prompt": "Sum up this week: what we finished, what is still open, and what should come first next week. Keep it to one page. Save it as a file in your working folder and give me a short version here."
+        },
+        "tidy": {
+          "category": "Every Monday",
+          "label": "Tidy up files",
+          "description": "Looks through the working folder and suggests how to tidy it. Changes nothing.",
+          "name": "Tidy up files",
+          "prompt": "Look through your working folder. List files that are duplicates, out of date or badly named, and suggest how to tidy them. Do not move or delete anything until I agree."
+        }
+      }
+    },
     "connectModel": {
       "title": "One step left: connect an AI model",
       "desc": "Employees think with an AI model. Choose a provider and enter its API key, or use Ollama on this computer.",

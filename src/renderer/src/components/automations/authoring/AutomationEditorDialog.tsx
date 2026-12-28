@@ -42,6 +42,7 @@ import { AutomationEditorDialogHeader } from './AutomationEditorDialogHeader'
 import { getAutomationPromptEditorRoot } from './AutomationEditorPromptEditor'
 import { AutomationEditorPromptSection } from './AutomationEditorPromptSection'
 import { AutomationEditorSettingsSidebar } from './AutomationEditorSettingsSidebar'
+import { getEmployeeTaskTemplates } from './automation-employee-templates'
 import { getAutomationTemplates, type AutomationTemplate } from './automation-templates'
 
 export const AUTOMATION_EDITOR_PICKER_TRIGGER_CLASS =
@@ -239,7 +240,10 @@ export function AutomationEditorDialog({
           isEditing={isEditing}
           isCreateMode={isCreateMode}
           templateOpen={templateOpen}
-          templates={getAutomationTemplates()}
+          templates={[
+            ...(bots.length > 0 ? getEmployeeTaskTemplates() : []),
+            ...getAutomationTemplates()
+          ]}
           onTemplateOpenChange={setTemplateOpen}
           onApplyTemplate={(template) => {
             markUserEdit()
