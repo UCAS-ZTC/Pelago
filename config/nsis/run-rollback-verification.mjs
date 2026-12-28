@@ -23,6 +23,7 @@ import {
   seedV1Registry,
   writeFileTree
 } from './rollback-verification-helpers.mjs'
+import { verifyInstallerLanguage, verifyInstallerWindows } from './verify-installer-windows.mjs'
 
 async function main() {
   assert(process.platform === 'win32', 'run-rollback-verification.mjs must run on Windows')
@@ -434,6 +435,9 @@ async function main() {
         '[pelago-installer-verify] PASS: Scenario K (persistent fallback backup survives Quit + adoption + commit cleanup)'
       )
     }
+
+    verifyInstallerLanguage(installerExe, workDir)
+    await verifyInstallerWindows(toolset, workDir)
 
     console.log('[pelago-installer-verify] ALL COMPILE & ROLLBACK VERIFICATION SCENARIOS PASSED!')
   } finally {

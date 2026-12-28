@@ -380,6 +380,10 @@
     }
   },
   "updates": {
+    "card": {
+      "availableTitle": "Pelago v{{version}} 可以更新了",
+      "downloadingTitle": "正在下載 Pelago v{{version}}"
+    },
     "installOnQuit": {
       "quit": "結束 Pelago"
     },

@@ -304,6 +304,7 @@ jobs:
             config/scripts/ztc/ztc-privacy-guard.test.mjs \
             config/scripts/ztc/ztc-privacy-guard.test.ts \
             config/scripts/ztc/pelago-installer-rollback.test.ts \
+            config/scripts/ztc/pelago-installer-window.test.ts \
             config/scripts/dependency-security/audit-tools/dependency-security-audit.test.ts \
             tests/e2e/pelago/pelago-e2e-harness.unit.test.ts \
             tests/eval/pelago-frontier-eval.test.ts \

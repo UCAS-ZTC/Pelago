@@ -1074,12 +1074,12 @@
       ${IfNot} ${Silent}
         ${If} $pelagoHasBackup == "1"
           ${If} $pelagoRollbackSucceeded == "1"
-            MessageBox MB_OK|MB_ICONSTOP "Pelago update could not be verified and was safely canceled.$\r$\nYour previous Pelago installation has been automatically restored.$\r$\nPlease retry the update or download the latest Pelago installer.$\r$\n$\r$\nPelago 更新校验未通过，已安全取消本次更新。$\r$\n原有的 Pelago 安装已自动恢复，您可以继续使用或重新下载安装包重试。$\r$\n$\r$\nDetails / 详情: $pelagoVerifyFailReason$\r$\nLog / 日志: $pelagoInstallLogPath" /SD IDOK
+            MessageBox MB_OK|MB_ICONSTOP|MB_TOPMOST|MB_SETFOREGROUND "Pelago update could not be verified and was safely canceled.$\r$\nYour previous Pelago installation has been automatically restored.$\r$\nPlease retry the update or download the latest Pelago installer.$\r$\n$\r$\nPelago 更新校验未通过，已安全取消本次更新。$\r$\n原有的 Pelago 安装已自动恢复，您可以继续使用或重新下载安装包重试。$\r$\n$\r$\nDetails / 详情: $pelagoVerifyFailReason$\r$\nLog / 日志: $pelagoInstallLogPath" /SD IDOK
           ${Else}
-            MessageBox MB_OK|MB_ICONSTOP "Pelago update failed verification and automatic rollback could not restore all files.$\r$\nA backup of your previous Pelago installation was preserved at:$\r$\n$pelagoBackupDir$\r$\nPlease close any locking apps and re-run the Pelago installer.$\r$\n$\r$\nPelago 更新校验失败且自动回滚未能完整恢复所有文件。$\r$\n旧版本备份已保留在：$pelagoBackupDir$\r$\n请关闭占用程序后重新运行 Pelago 安装包。$\r$\n$\r$\nDetails / 详情: $pelagoVerifyFailReason$\r$\nLog / 日志: $pelagoInstallLogPath" /SD IDOK
+            MessageBox MB_OK|MB_ICONSTOP|MB_TOPMOST|MB_SETFOREGROUND "Pelago update failed verification and automatic rollback could not restore all files.$\r$\nA backup of your previous Pelago installation was preserved at:$\r$\n$pelagoBackupDir$\r$\nPlease close any locking apps and re-run the Pelago installer.$\r$\n$\r$\nPelago 更新校验失败且自动回滚未能完整恢复所有文件。$\r$\n旧版本备份已保留在：$pelagoBackupDir$\r$\n请关闭占用程序后重新运行 Pelago 安装包。$\r$\n$\r$\nDetails / 详情: $pelagoVerifyFailReason$\r$\nLog / 日志: $pelagoInstallLogPath" /SD IDOK
           ${EndIf}
         ${Else}
-          MessageBox MB_OK|MB_ICONSTOP "Pelago installation could not be verified (incomplete or corrupted files).$\r$\nPlease check antivirus interference or re-download the Pelago installer and try again.$\r$\n$\r$\nPelago 安装校验未通过（文件缺失或损坏）。$\r$\n请检查杀毒软件拦截情况或重新下载 Pelago 安装包重试。$\r$\n$\r$\nDetails / 详情: $pelagoVerifyFailReason$\r$\nLog / 日志: $pelagoInstallLogPath" /SD IDOK
+          MessageBox MB_OK|MB_ICONSTOP|MB_TOPMOST|MB_SETFOREGROUND "Pelago installation could not be verified (incomplete or corrupted files).$\r$\nPlease check antivirus interference or re-download the Pelago installer and try again.$\r$\n$\r$\nPelago 安装校验未通过（文件缺失或损坏）。$\r$\n请检查杀毒软件拦截情况或重新下载 Pelago 安装包重试。$\r$\n$\r$\nDetails / 详情: $pelagoVerifyFailReason$\r$\nLog / 日志: $pelagoInstallLogPath" /SD IDOK
         ${EndIf}
       ${EndIf}
 
@@ -1115,8 +1115,11 @@
     StrCpy $pelagoRegDisplayIcon ""
     StrCpy $pelagoRegPublisher ""
     StrCpy $pelagoRegComments ""
+    !ifmacrodef PELAGO_CHOOSE_LANGUAGE
+      !insertmacro PELAGO_CHOOSE_LANGUAGE
+    !endif
     Call PelagoEnsureLogPath
-    !insertmacro PELAGO_LOG "init version=${VERSION} instdir=$INSTDIR"
+    !insertmacro PELAGO_LOG "init version=${VERSION} language=$LANGUAGE instdir=$INSTDIR"
   !macroend
 
   ; Stages an atomic same-volume backup of an existing Pelago installation right after
@@ -1286,7 +1289,7 @@
               !insertmacro PELAGO_ABORT_INSTALL_BANNER
             !endif
             ${IfNot} ${Silent}
-              MessageBox MB_OK|MB_ICONSTOP "Pelago could not create a safety backup of your existing installation before upgrading.$\r$\nThe upgrade has been safely canceled and your current Pelago installation was not modified.$\r$\nPlease free disk space or close locking programs, then try again.$\r$\n$\r$\nPelago 在更新前无法为当前版本创建安全备份。$\r$\n本次更新已安全取消，您原有的 Pelago 未受影响。$\r$\n请清理磁盘空间或关闭占用程序后重试。$\r$\n$\r$\nLog / 日志: $pelagoInstallLogPath" /SD IDOK
+              MessageBox MB_OK|MB_ICONSTOP|MB_TOPMOST|MB_SETFOREGROUND "Pelago could not create a safety backup of your existing installation before upgrading.$\r$\nThe upgrade has been safely canceled and your current Pelago installation was not modified.$\r$\nPlease free disk space or close locking programs, then try again.$\r$\n$\r$\nPelago 在更新前无法为当前版本创建安全备份。$\r$\n本次更新已安全取消，您原有的 Pelago 未受影响。$\r$\n请清理磁盘空间或关闭占用程序后重试。$\r$\n$\r$\nLog / 日志: $pelagoInstallLogPath" /SD IDOK
             ${EndIf}
             Pop $R2
             Pop $R1
