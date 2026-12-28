@@ -11,6 +11,7 @@ import { useAppStore } from '@/store'
 import type { ZtcEventDispatchRecord, ZtcEventTrace } from '../../../../shared/ztc-events/ztc-event-types'
 import { requestFocusPipelineRun } from '../pelago-pipelines/pelago-pipeline-run-focus'
 import { getZtcEventTrace, replayZtcEvent, type ZtcEventsRpcTarget } from './ztc-events-client'
+import { eventSourceName, type EventEmployeeNames } from './ztc-event-row-text'
 import { translateEventTriggerLabel } from './ZtcEventRulePresets'
 
 function extractLinkedPipelineRunId(dsp: ZtcEventDispatchRecord): string | null {
@@ -75,14 +76,18 @@ function labelDispatchStatus(status: ZtcEventDispatchRecord['status'], t: Transl
   }
 }
 
+const NO_EMPLOYEES: EventEmployeeNames = new Map()
+
 export function ZtcEventTraceSheet({
   correlationId,
   target,
+  employees = NO_EMPLOYEES,
   onClose,
   onReplayed
 }: {
   correlationId: string | null
   target?: ZtcEventsRpcTarget
+  employees?: EventEmployeeNames
   onClose: () => void
   onReplayed?: (newCorrelationId: string) => void
 }): React.JSX.Element {
@@ -254,8 +259,11 @@ export function ZtcEventTraceSheet({
                       <Badge variant="referenceLabel">
                         {t('ztc.events.depthBadge', 'chain level {{depth}}', { depth: event.depth })}
                       </Badge>
-                      <span className="truncate text-2xs text-muted-foreground">
-                        {event.source}
+                      <span
+                        title={event.source}
+                        className="truncate text-2xs text-muted-foreground"
+                      >
+                        {eventSourceName(event.source, employees)}
                       </span>
                     </div>
                     <Button

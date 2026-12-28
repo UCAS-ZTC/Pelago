@@ -169,12 +169,12 @@ export function PelagoMemorySuggestionsBar({
               res.skippedReason === 'budget_locked'
                 ? t(
                     'ztc.shared.memory.consolidateBudgetLocked',
-                    'Combat memory consolidation paused: budget cap reached.'
+                    'Not summarized: the spending limit is reached.'
                   )
                 : res.skippedReason === 'chief_paused'
                   ? t(
                       'ztc.shared.memory.consolidateChiefPaused',
-                      'Combat memory consolidation paused: Chief-of-Staff is paused.'
+                      'Not summarized: the Chief of Staff is paused.'
                     )
                   : res.skippedReason === 'no_model'
                     ? t(
@@ -183,7 +183,7 @@ export function PelagoMemorySuggestionsBar({
                       )
                     : t(
                         'ztc.shared.memory.consolidateFailed',
-                        'Could not distill combat memory right now.'
+                        'Could not summarize memories right now. Please try again later.'
                       )
             toast.error(msg)
             return
@@ -215,7 +215,7 @@ export function PelagoMemorySuggestionsBar({
           toast.error(
             err instanceof Error
               ? err.message
-              : t('ztc.shared.memory.consolidateFailed', 'Could not distill combat memory right now.')
+              : t('ztc.shared.memory.consolidateFailed', 'Could not summarize memories right now. Please try again later.')
           )
         }
       },
@@ -317,7 +317,7 @@ export function PelagoMemorySuggestionsBar({
             <span>
               {consolidating
                 ? t('ztc.shared.memory.consolidatingBtn', 'Distilling…')
-                : t('ztc.shared.memory.consolidateBtn', 'Distill Combat Memory')}
+                : t('ztc.shared.memory.consolidateBtn', 'Summarize now')}
             </span>
           </Button>
         ) : null}

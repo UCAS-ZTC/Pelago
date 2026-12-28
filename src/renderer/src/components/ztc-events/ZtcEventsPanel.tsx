@@ -319,6 +319,7 @@ export function ZtcEventsPanel({
 
         <ZtcEventStreamTimelineCard
           events={events}
+          employees={botById}
           totalEvents={totalEvents}
           loading={loading}
           offline={offline}
@@ -353,6 +354,7 @@ export function ZtcEventsPanel({
       <ZtcEventTraceSheet
         correlationId={traceCorrelationId}
         target={target}
+        employees={botById}
         onClose={() => setTraceCorrelationId(null)}
         onReplayed={(nextCorr) => {
           if (isCurrent(scopeKey)) {

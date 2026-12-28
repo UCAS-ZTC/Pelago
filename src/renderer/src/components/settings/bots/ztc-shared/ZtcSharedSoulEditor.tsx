@@ -142,7 +142,7 @@ export function ZtcSharedSoulEditor({
             <p className="max-w-[72ch] text-2xs leading-relaxed text-muted-foreground">
               {t(
                 'pelago.shared.soulDesc',
-                'Company-wide SOUL.md guidelines automatically inherited on every employee’s next turn.'
+                'Rules every employee in the company follows. A change applies from their next reply.'
               )}
             </p>
           </div>

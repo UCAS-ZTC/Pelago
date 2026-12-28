@@ -6,12 +6,16 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import { ellipsizeCodeUnits } from '../../../../shared/text/surrogate-safe-text-slice'
 import type { ZtcEventEnvelope } from '../../../../shared/ztc-events/ztc-event-types'
 import { formatRelativeCardTime } from '../ztc-dashboard/ztc-cards-client'
+import {
+  eventResultPreview,
+  eventSourceName,
+  readableEventSubject,
+  type EventEmployeeNames
+} from './ztc-event-row-text'
 import { translateEventTriggerLabel } from './ZtcEventRulePresets'
 
-const PREVIEW_MAX_CHARS = 200
 const RELATIVE_TIME_TICK_MS = 60_000
 
 type StreamStatusFilter = 'all' | 'errors' | 'normal'
@@ -23,21 +27,6 @@ function isAlertEventType(type: string): boolean {
     type.endsWith('.stalled') ||
     type.endsWith('.rejected')
   )
-}
-
-function safePreviewJson(value: unknown): string {
-  if (value === undefined || value === null) {
-    return ''
-  }
-  try {
-    const raw = JSON.stringify(value)
-    if (!raw || raw === '{}') {
-      return ''
-    }
-    return ellipsizeCodeUnits(raw, PREVIEW_MAX_CHARS)
-  } catch {
-    return ''
-  }
 }
 
 function eventDotClass(type: string, isLatest: boolean): string {
@@ -52,6 +41,7 @@ function eventDotClass(type: string, isLatest: boolean): string {
 
 export function ZtcEventStreamTimelineCard({
   events,
+  employees,
   totalEvents,
   loading,
   offline = false,
@@ -66,6 +56,7 @@ export function ZtcEventStreamTimelineCard({
   onSelectEvent
 }: {
   events: readonly ZtcEventEnvelope[]
+  employees: EventEmployeeNames
   totalEvents?: number
   loading: boolean
   offline?: boolean
@@ -93,7 +84,7 @@ export function ZtcEventStreamTimelineCard({
   }, [events.length])
 
   const previews = useMemo(
-    () => new Map(events.map((ev) => [ev.eventId, safePreviewJson(ev.result)])),
+    () => new Map(events.map((ev) => [ev.eventId, eventResultPreview(ev.result)])),
     [events]
   )
 
@@ -116,12 +107,13 @@ export function ZtcEventStreamTimelineCard({
         ev.type.toLowerCase().includes(q) ||
         triggerLabel.includes(q) ||
         ev.source.toLowerCase().includes(q) ||
+        eventSourceName(ev.source, employees).toLowerCase().includes(q) ||
         (ev.subject?.toLowerCase().includes(q) ?? false) ||
         ev.correlationId.toLowerCase().includes(q) ||
         preview.includes(q)
       )
     })
-  }, [events, previews, search, statusFilter, t])
+  }, [employees, events, previews, search, statusFilter, t])
 
   const isFiltered = search.trim().length > 0 || statusFilter !== 'all'
   const heightClass = isCompanyDesk
@@ -316,6 +308,7 @@ export function ZtcEventStreamTimelineCard({
             {filteredEvents.map((ev, index) => {
               const triggerLabel = translateEventTriggerLabel(t, ev.type)
               const preview = previews.get(ev.eventId) ?? ''
+              const subject = readableEventSubject(ev.subject)
               const hasNext = index < filteredEvents.length - 1
               return (
                 <li key={ev.eventId} className="relative">
@@ -351,14 +344,14 @@ export function ZtcEventStreamTimelineCard({
                       </span>
                       <span className="flex min-w-0 flex-wrap items-center gap-1 text-3xs text-muted-foreground">
                         <span className="max-w-full truncate" title={ev.source}>
-                          {ev.source}
+                          {eventSourceName(ev.source, employees)}
                         </span>
-                        {ev.subject ? (
+                        {subject ? (
                           <span
-                            title={ev.subject}
+                            title={subject}
                             className="max-w-[min(18rem,100%)] truncate rounded bg-muted px-1 py-0.5 font-mono text-3xs"
                           >
-                            {ev.subject}
+                            {subject}
                           </span>
                         ) : null}
                         {ev.depth > 0 ? (
@@ -370,7 +363,7 @@ export function ZtcEventStreamTimelineCard({
                       {preview ? (
                         <span
                           title={preview}
-                          className="block truncate font-mono text-3xs text-muted-foreground"
+                          className="block truncate text-3xs text-muted-foreground"
                         >
                           {preview}
                         </span>

@@ -38,7 +38,7 @@ export function PelagoSharedBrainOverviewCard({
       id: 'memory',
       highlight: true,
       icon: <Brain className="size-3 shrink-0 text-primary" aria-hidden />,
-      label: t('pelago.shared.rail.overviewFacts', 'Global Facts'),
+      label: t('pelago.shared.rail.overviewFacts', 'Memories'),
       value: String(factCount)
     },
     {
@@ -53,7 +53,7 @@ export function PelagoSharedBrainOverviewCard({
       id: 'instructions',
       highlight: true,
       icon: <Layers className="size-3 shrink-0 text-muted-foreground" aria-hidden />,
-      label: t('pelago.shared.rail.overviewSoul', 'SOUL.md'),
+      label: t('pelago.shared.rail.overviewSoul', 'Company rules'),
       value: t('pelago.shared.rail.charsShort', '{{count}} chars', {
         count: soulChars ?? 0
       })
@@ -82,7 +82,7 @@ export function PelagoSharedBrainOverviewCard({
         <h2 className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-foreground">
           <Brain className="size-3.5 shrink-0 text-primary" aria-hidden />
           <span className="truncate">
-            {t('pelago.shared.rail.overviewTitle', 'Knowledge Assets')}
+            {t('pelago.shared.rail.overviewTitle', 'What is saved here')}
           </span>
         </h2>
         <div className="flex flex-wrap items-center gap-1.5">

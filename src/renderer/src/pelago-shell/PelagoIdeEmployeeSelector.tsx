@@ -60,7 +60,7 @@ export function PelagoIdeEmployeeSelector({
           data-pelago-ide-bound-bot={effectiveSelectedId ?? ''}
           title={t(
             'pelago.ide.employeeSelector.tooltip',
-            'Choose which company employee assists this workspace (carries role, company charter & department memory).'
+            'Choose which employee helps with this project. It brings its role, the company rules and its department’s memory.'
           )}
           className={cn(
             'inline-flex max-w-[144px] shrink-0 cursor-pointer items-center gap-1 rounded-md border px-1.5 py-0.5 text-3xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring disabled:cursor-not-allowed disabled:opacity-50',

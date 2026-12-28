@@ -193,7 +193,7 @@ export function PelagoPipelineAgentStepFields({
                 )
               : t(
                   'pelago.pipelines.personaInheritHint',
-                  'Injects employee SOUL, company charter & department memory on local owner runs.'
+                  'The employee works with its own role, the company rules and its department’s memory.'
                 )}
           </p>
         </div>

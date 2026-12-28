@@ -250,7 +250,7 @@ export function PelagoSharedBrainSideRail({
   }[] = [
     {
       key: 'defaultInheritSharedSoul',
-      label: t('pelago.shared.rail.soulRow', 'Company SOUL.md'),
+      label: t('pelago.shared.rail.soulRow', 'Company rules'),
       badge: botTotal > 0 ? `${soulInherited}/${botTotal}` : '0',
       checked: defaults.defaultInheritSharedSoul !== false
     },
@@ -290,13 +290,13 @@ export function PelagoSharedBrainSideRail({
             <h2 className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-foreground">
               <Layers className="size-3.5 shrink-0 text-primary" aria-hidden />
               <span className="truncate">
-                {t('pelago.shared.rail.inheritanceTitle', 'Default Inheritance')}
+                {t('pelago.shared.rail.inheritanceTitle', 'What new employees can use')}
               </span>
             </h2>
             <p className="text-3xs leading-relaxed text-muted-foreground">
               {t(
                 'pelago.shared.rail.inheritanceHint',
-                'Applies to new employees; badges show active coverage.'
+                'Applies to new employees. The numbers show how many employees use it now.'
               )}
             </p>
           </div>

@@ -111,7 +111,7 @@ export function useZtcSharedTopicEditor({
           if (seq !== loadSeqRef.current) {
             return
           }
-          toast.error(error instanceof Error ? error.message : t('ztc.shared.memory.topicLoadFailed', 'Could not load topic file'))
+          toast.error(error instanceof Error ? error.message : t('ztc.shared.memory.topicLoadFailed', 'Could not open this topic'))
           setActiveTopic(null)
           setSavedContent('')
           setSavedSignature(EMPTY_SIG)
@@ -213,7 +213,7 @@ export function useZtcSharedTopicEditor({
           toast.success(t('ztc.shared.memory.topicCreated', 'Created memory/{{topic}}', { topic: filename }))
           await onSaved()
         } catch (error: unknown) {
-          toast.error(error instanceof Error ? error.message : t('ztc.shared.memory.topicSaveFailed', 'Could not save topic file'))
+          toast.error(error instanceof Error ? error.message : t('ztc.shared.memory.topicSaveFailed', 'Could not save this topic'))
         }
       },
       () => setSaving(false)
@@ -251,7 +251,7 @@ export function useZtcSharedTopicEditor({
           toast.success(t('ztc.shared.memory.topicSaved', 'Saved memory/{{topic}}', { topic: topicName }))
           await onSaved()
         } catch (error: unknown) {
-          toast.error(error instanceof Error ? error.message : t('ztc.shared.memory.topicSaveFailed', 'Could not save topic file'))
+          toast.error(error instanceof Error ? error.message : t('ztc.shared.memory.topicSaveFailed', 'Could not save this topic'))
         }
       },
       () => setSaving(false)
@@ -290,7 +290,7 @@ export function useZtcSharedTopicEditor({
           toast.success(t('ztc.shared.memory.topicDeleted', 'Deleted memory/{{topic}}', { topic: targetName }))
           await onSaved()
         } catch (error: unknown) {
-          toast.error(error instanceof Error ? error.message : t('ztc.shared.memory.topicDeleteFailed', 'Could not delete topic file'))
+          toast.error(error instanceof Error ? error.message : t('ztc.shared.memory.topicDeleteFailed', 'Could not delete this topic'))
         }
       },
       () => setSaving(false)

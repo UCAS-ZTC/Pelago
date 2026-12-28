@@ -59,7 +59,7 @@ function ZtcSharedTopicEditorInner({
     >
       <div className="flex flex-wrap items-center gap-1.5 text-2xs text-muted-foreground">
         <span className="font-semibold tracking-wider uppercase">
-          {t('ztc.shared.memory.topicsLabel', 'Shared topics:')}
+          {t('ztc.shared.memory.topicsLabel', 'Topics:')}
         </span>
         {topics.map((topic) => (
           <Button
