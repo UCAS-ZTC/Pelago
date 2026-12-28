@@ -12,8 +12,11 @@ function isOwnPathOrWord(token: string, scope: DirectReadScope): boolean {
   if (SWITCH_RE.test(token)) {
     return true
   }
-  const isElsewhere = /^(?:[a-z]:|[\\/~])/i.test(token) || /[$%]|(?:^|[\\/])\.\.(?:$|[\\/])/.test(token)
-  return !isElsewhere || isPlainEmployeeFile(token, scope)
+  // A variable or `..` can point anywhere.
+  if (/^~|[$%]|(?:^|[\\/])\.\.(?:$|[\\/])/.test(token)) {
+    return false
+  }
+  return !/^(?:[a-z]:|[\\/])/i.test(token) || isPlainEmployeeFile(token, scope)
 }
 
 /** True when `delete_file` can do the deleting and nothing else in the command needs its own approval. */

@@ -193,7 +193,7 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'run_shell',
     description:
-      'Run a shell command inside the workspace directory with a bounded timeout. In default Ask mode, arbitrary shell commands pause the whole turn waiting for manual owner approval—do NOT use run_shell for ls/dir/find/tree/cat/head/date/pwd or probing parent folders; always use list_files, read_file, and grep instead. When invoking governed `pelago bot ...` commands, run ONE single standalone command per call (never chain with `&&`, `;`, or `|`, and avoid double quotes inside single quotes—save rich/structured outputs into shared deliverable files instead).',
+      'Run a shell command inside the workspace directory with a bounded timeout. In default Ask mode, arbitrary shell commands pause the whole turn waiting for manual owner approval—do NOT use run_shell for ls/dir/find/tree/cat/head/date/pwd or probing parent folders; always use list_files, read_file, and grep instead. Do NOT run a script to check, re-read, or count the characters of a text file: write_file and read_file report its length. When invoking governed `pelago bot ...` commands, run ONE single standalone command per call (never chain with `&&`, `;`, or `|`, and avoid double quotes inside single quotes—save rich/structured outputs into shared deliverable files instead).',
     inputSchema: {
       type: 'object',
       properties: {

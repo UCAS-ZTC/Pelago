@@ -227,6 +227,19 @@ describe('approving a whole matter', () => {
   })
 })
 
+describe('reading a text file', () => {
+  it('gives its length, so nobody needs a command to count it', async () => {
+    writeFileSync(join(home, 'note.md'), '# \u7ad9\u4f1a\n\u6bcf\u5929 10 \u5206\u949f\n')
+    const read = (args: object) =>
+      dispatchDirectToolCall(
+        { callId: 'c', name: 'read_file', argsJson: JSON.stringify({ path: 'note.md', ...args }) },
+        contextFor('writer') as never
+      ).then((res) => JSON.stringify(res))
+    expect(await read({})).toContain('9 characters without spaces, 6 of them Chinese')
+    expect(await read({ start_line: 2 })).not.toContain('characters without spaces')
+  })
+})
+
 describe('deleting files', () => {
   const remove = (path: string) =>
     dispatchDirectToolCall(

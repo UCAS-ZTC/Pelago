@@ -1,4 +1,5 @@
 // Enhanced `read_file` executor with scanned PDF Vision OCR, Document Map indexing, and targeted slicing.
+import { describeTextLength } from './pelago-direct-text-length'
 import { clampUtf8TextPrefix } from '../../shared/text/utf8-byte-limits'
 import {
   isDocxFilePath,
@@ -308,6 +309,7 @@ export async function execDirectReadFile(
   }
   const numbered: string[] = []
   for (let i = start; i <= end; i += 1) { numbered.push(formatDirectReadLine(i, lines[i - 1] ?? '', hashline)) }
-  const body = `File: ${displayPath} (lines ${start}-${end} of ${total})\n${numbered.join('\n')}`
+  const length = start === 1 && end === total ? `; ${describeTextLength(content)}` : ''
+  const body = `File: ${displayPath} (lines ${start}-${end} of ${total}${length})\n${numbered.join('\n')}`
   return withFence({ text: combinedNotice ? `${combinedNotice}\n\n${body}` : body, isError: false })
 }

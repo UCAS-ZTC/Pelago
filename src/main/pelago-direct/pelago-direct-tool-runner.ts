@@ -1,4 +1,5 @@
 // Sandboxed executors for Pelago Direct file, search & shell tools (zero Electron / raw child_process).
+import { describeTextLength } from './pelago-direct-text-length'
 import type { DirectToolDiff } from './pelago-direct-file-io'
 import { execDirectReadFile } from './pelago-direct-read-doc'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
@@ -116,13 +117,6 @@ function optionalPositiveInt(args: Record<string, unknown>, key: string): number
 
 function resolveSessionBridge(ctx: DirectToolRunContext) {
   return getSessionWorkspaceBridge(ctx.sessionId) ?? new LocalWorkspaceBridge(ctx.launchDirectory)
-}
-
-/** Models often need the length they wrote; without it they count with a shell command, which asks the owner. */
-function describeTextLength(text: string): string {
-  const characters = [...text].filter((char) => char.trim()).length
-  const han = text.match(/\p{Script=Han}/gu)?.length ?? 0
-  return `${characters} characters without spaces${han > 0 ? `, ${han} of them Chinese` : ''}`
 }
 
 async function execWriteFile(
