@@ -43,6 +43,7 @@ export function buildApprovalRequestPrompt(
         })
         .join('\n')
     : askedWork(payload, proposal.summary)
+  const comment = proposal.decisionNote?.trim()
   const call = `call native tool \`approval_decide\` once with \`proposal_id: "${proposal.proposalId}"\` and \`decision\``
   return [
     `[Pelago Approval Request \u00b7 ${isNotes ? 'notes' : 'work'} \u00b7 ${proposal.proposalId} \u00b7 From: ${inlineUntrusted(proposal.actorBotName)}]`,
@@ -50,6 +51,14 @@ export function buildApprovalRequestPrompt(
     '',
     fenceQuotedText(asked),
     '',
+    ...(comment
+      ? [
+          'It was passed up to you with this comment:',
+          fenceQuotedText(comment),
+          'Take the comment into account. If it says that the owner wants to decide this, choose "pass_up".',
+          ''
+        ]
+      : []),
     isNotes
       ? 'These are suggestions for the memory of this department, which every member reads. You decide what goes in.'
       : 'This employee waits for your answer before going on. It is ordinary work inside the task above.',

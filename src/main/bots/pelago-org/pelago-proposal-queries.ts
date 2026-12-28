@@ -138,14 +138,15 @@ export function listManagerProposalRows(db: SyncDatabase): PelagoGovernancePropo
     .map(proposalRowToRecord)
 }
 
-/** Passes a waiting request on; null when it was answered or passed on meanwhile. */
+/** Passes a waiting request on; null when it was answered or passed on meanwhile. An earlier comment stays when
+ *  none is added. */
 export function passProposalOnRow(
   db: SyncDatabase,
   input: { proposalId: string; from: string; to: string | null; note: string | null }
 ): PelagoGovernanceProposalRecord | null {
   const changed = db
     .prepare(
-      "UPDATE pelago_governance_proposals SET approver_bot_id = ?, decision_note = ? WHERE proposal_id = ? AND status = 'pending' AND approver_bot_id = ?"
+      "UPDATE pelago_governance_proposals SET approver_bot_id = ?, decision_note = COALESCE(?, decision_note) WHERE proposal_id = ? AND status = 'pending' AND approver_bot_id = ?"
     )
     .run(input.to, input.note, input.proposalId, input.from)
   return changed.changes > 0 ? getProposalRow(db, input.proposalId) : null

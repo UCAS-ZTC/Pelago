@@ -148,12 +148,23 @@ describe('PelagoProposalsAndAuditCard bot.create rollback visibility', () => {
             summary: '[Approved P-2] Update shared global bot defaults',
             beforeJson: JSON.stringify({ defaults: { chiefGroupTriage: false } }),
             afterJson: JSON.stringify({ defaults: { chiefGroupTriage: true } })
+          }),
+          makeAudit({
+            auditId: 'A-3',
+            action: 'department.memory.set',
+            targetId: 'dept-86fb9eb2',
+            summary: '[Approved P-3] Suggest department memory for Web: Ship on Mondays (+1)',
+            beforeJson: null,
+            afterJson: null
           })
         ]}
         onChanged={vi.fn(async () => {})}
       />
     )
 
+    expect(
+      screen.getByText('Approved · Update Department Memory · Web · Ship on Mondays (+1)')
+    ).toBeTruthy()
     expect(screen.getByText('Update Shared SOUL · Tone Rules')).toBeTruthy()
     expect(screen.getByText('Update Shared Defaults · chiefGroupTriage')).toBeTruthy()
     expect(screen.getByText('Approved · Update Shared Defaults · chiefGroupTriage')).toBeTruthy()

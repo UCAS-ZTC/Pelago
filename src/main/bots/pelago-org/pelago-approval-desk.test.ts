@@ -196,9 +196,20 @@ describe('passing a request on', () => {
     await vi.waitFor(() => expect(sent.at(-1)?.to).toBe('chief'))
     const second = live(first.proposalId)
     expect(second).toMatchObject({ approverBotId: 'chief', decisionNote: 'LEAD: not my area' })
+    const [asked, passedOn] = sent.map(({ prompt }) => prompt)
+    expect(asked).not.toContain('passed up to you')
+    expect(passedOn).toContain('LEAD: not my area')
+    expect(readApprovalNotice(passedOn!)).toEqual(readApprovalNotice(asked!))
     await expect(desk.passOn(second, 'CHIEF: owner decides')).resolves.toBeNull()
     expect(owner).toMatchObject([{ note: 'CHIEF: owner decides' }])
     await expect(desk.passOn(second, null)).resolves.toBeUndefined()
+  })
+
+  it('still tells the owner what the first manager said when the second does not answer', async () => {
+    const { proposalId } = await askWork()
+    await desk.passOn(live(proposalId), 'LEAD: the owner wants to decide this')
+    await vi.advanceTimersByTimeAsync(WORK_ANSWER_MS + 1)
+    expect(owner).toEqual([{ proposalId, silent: false, note: 'LEAD: the owner wants to decide this' }])
   })
 
   it('moves on when the manager is paused or deleted', async () => {
