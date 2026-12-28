@@ -84,6 +84,8 @@ export async function evaluateExecutionGovernanceGate(
     args: parsedArgs,
     sessionId: ctx.sessionId,
     launchDirectory: ctx.launchDirectory,
+    readonlyAllowedDirs: ctx.readonlyAllowedDirs,
+    writableAllowedDirs: ctx.writableAllowedDirs,
     governancePolicy,
     permissionMode: ctx.permissionMode,
     isCompanyBot,

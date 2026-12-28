@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { collectApprovedSensitiveReadPaths } from './pelago-direct-background-promotion-dispatch'
 import { classifyExecutionGovernanceGate } from './pelago-direct-governance-policy'
-import { isPlainOwnHomeRead } from './pelago-direct-own-home-read'
+import { isPlainEmployeeRead } from './pelago-direct-plain-read'
 import { resolveSandboxedReadPath, withApprovedSensitiveReadPath } from './pelago-direct-path-sandbox'
 import { classifyDirectToolPolicy } from './pelago-direct-tool-policy'
 
@@ -18,13 +18,28 @@ afterEach(() => {
   }
 })
 
-function decide(path: string, launchDirectory: string, actsForOwner = true) {
+const SHARED = {
+  writableAllowedDirs: ['C:\\Users\\owner\\.orca\\bots\\_departments\\ops\\deliverables'],
+  readonlyAllowedDirs: [
+    'C:\\Users\\owner\\.orca\\bots\\_shared\\exports',
+    // A registered project: granted for reading, but its `.orca` files stay protected.
+    'C:\\Users\\owner\\.orca\\bots\\bot-3'
+  ]
+}
+
+function decide(
+  path: string,
+  launchDirectory: string,
+  actsForOwner = true,
+  folders: Partial<typeof SHARED> = {}
+) {
   const args = { path }
   return {
     governance: classifyExecutionGovernanceGate({
       toolName: 'read_file',
       args,
       launchDirectory,
+      ...folders,
       governancePolicy: 'approval',
       permissionMode: 'ask',
       isCompanyBot: true,
@@ -38,6 +53,7 @@ function decide(path: string, launchDirectory: string, actsForOwner = true) {
       readOnlyMode: null,
       alwaysAllowed: new Set(),
       launchDirectory,
+      ...folders,
       isBotSession: true,
       actsForOwner
     }).decision
@@ -77,8 +93,8 @@ describe('reads inside an employee home', () => {
 
   it('does not free other dot-folders, whose settings may hold tokens', () => {
     const scope = { launchDirectory: POSIX_HOME, actsForOwner: true }
-    expect(isPlainOwnHomeRead('.mcp.json', scope)).toBe(false)
-    expect(isPlainOwnHomeRead('.claude/settings.json', scope)).toBe(false)
+    expect(isPlainEmployeeRead('.mcp.json', scope)).toBe(false)
+    expect(isPlainEmployeeRead('.claude/settings.json', scope)).toBe(false)
   })
 
   it('opens the file through the sandbox, and only that file', async () => {
@@ -99,5 +115,64 @@ describe('reads inside an employee home', () => {
         withApprovedSensitiveReadPath(granted, () => resolveSandboxedReadPath(home, '.env'))
       ).rejects.toThrow(/without explicit approval/)
     }
+  })
+})
+
+describe('reads in shared company folders', () => {
+  const [deliverables] = SHARED.writableAllowedDirs
+  const bots = 'C:\\Users\\owner\\.orca\\bots'
+
+  it.each([
+    `${deliverables}\\guide.md`,
+    `${deliverables.replaceAll('\\', '/')}/2026/report.docx`,
+    `${bots}\\_shared\\exports\\weekly.csv`
+  ])('lets a granted employee read %s without approval', (path) => {
+    expect(decide(path, WINDOWS_HOME, true, SHARED)).toEqual({
+      governance: 'pass',
+      policy: 'allow'
+    })
+  })
+
+  it.each([
+    ['a secret file in the folder', `${deliverables}\\.env`],
+    ['a key in the folder', `${deliverables}\\server.pem`],
+    ['a path climbing out', `${deliverables}\\..\\MEMORY.md`],
+    ['a department it does not belong to', `${bots}\\_departments\\hr\\deliverables\\pay.md`],
+    ['another employee, even when registered as a project', `${bots}\\bot-3\\bot.json`]
+  ])('still asks for %s', (_name, path) => {
+    expect(decide(path, WINDOWS_HOME, true, SHARED)).toEqual({
+      governance: 'governance_proposal',
+      policy: 'ask'
+    })
+  })
+
+  it('still refuses an external trigger', () => {
+    expect(decide(`${deliverables}\\guide.md`, WINDOWS_HOME, false, SHARED)).toEqual({
+      governance: 'deny',
+      policy: 'deny'
+    })
+  })
+
+  it('opens the file through the sandbox, and only that file', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'pelago-shared-read-'))
+    tempDirs.push(root)
+    const home = join(root, '.orca', 'bots', 'bot-2')
+    const folder = join(root, '.orca', 'bots', '_departments', 'ops', 'deliverables')
+    mkdirSync(home, { recursive: true })
+    mkdirSync(folder, { recursive: true })
+    writeFileSync(join(folder, 'guide.md'), 'hi')
+    writeFileSync(join(folder, 'server.pem'), 'k')
+    const scope = { launchDirectory: home, actsForOwner: true, writableAllowedDirs: [folder] }
+    const path = join(folder, 'guide.md')
+    const granted = collectApprovedSensitiveReadPaths('read_file', { path }, scope)
+    const opened = await withApprovedSensitiveReadPath(granted, () =>
+      resolveSandboxedReadPath(home, path, scope)
+    )
+    expect(opened.displayPath).toBe('guide.md')
+    await expect(
+      withApprovedSensitiveReadPath(granted, () =>
+        resolveSandboxedReadPath(home, join(folder, 'server.pem'), scope)
+      )
+    ).rejects.toThrow(/Refusing to read sensitive/)
   })
 })

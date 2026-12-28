@@ -60,6 +60,13 @@ describe('plain file reads through the shell', () => {
     expect(gate(command).mode).toBe('governance_proposal')
   })
 
+  it('sends reads of a granted shared folder to the file tools too', () => {
+    const folder = 'C:\\Users\\me\\.orca\\bots\\_departments\\ops\\deliverables'
+    const command = `Get-Content "${folder}\\guide.md"`
+    expect(gate(command, { writableAllowedDirs: [folder] }).mode).toBe('deny')
+    expect(gate(command).mode).toBe('governance_proposal')
+  })
+
   it('leaves full access and external triggers as they were', () => {
     expect(gate('dir', { permissionMode: 'full-access' }).mode).toBe('pass')
     const external = gate('dir', { actsForOwner: false })

@@ -18,7 +18,7 @@ const CMD_SWITCH_RE = /^\/[a-z]$/i
 /** ripgrep can start a program of the caller's choice. */
 const PROGRAM_FLAG_RE = /^--(?:pre|hostname-bin)(?:$|=)/i
 
-function isInsideWorkspace(arg: string, launchDirectory: string | undefined): boolean {
+function isInsideFolders(arg: string, folders: readonly string[]): boolean {
   const path = posix.normalize(arg)
   if (path.split('/').includes('..')) {
     return false
@@ -26,21 +26,23 @@ function isInsideWorkspace(arg: string, launchDirectory: string | undefined): bo
   if (!path.startsWith('/') && !/^[a-z]:/i.test(path)) {
     return true
   }
-  const root = launchDirectory
-    ? posix.normalize(launchDirectory.trim().replaceAll('\\', '/')).replace(/\/+$/, '')
-    : ''
   const folded = path.toLowerCase()
-  return (
-    root !== '' &&
-    (folded === root.toLowerCase() || folded.startsWith(`${root.toLowerCase()}/`))
-  )
+  return folders.some((folder) => {
+    const root = posix
+      .normalize(folder.trim().replaceAll('\\', '/'))
+      .replace(/\/+$/, '')
+      .toLowerCase()
+    return root !== '' && (folded === root || folded.startsWith(`${root}/`))
+  })
 }
 
 /** The file tool that does the same job; null when the command is anything other than one plain read inside
- *  the workspace. A match is never run, so slashes and globs are folded only to recognise the command. */
+ *  the workspace or a shared folder. A match is never run, so slashes and globs are folded only to
+ *  recognise the command. */
 export function directFileToolForReadCommand(
   command: string,
-  launchDirectory?: string
+  launchDirectory?: string,
+  sharedFolders: readonly string[] = []
 ): DirectFileReadTool | null {
   const tokens = tokenizeStrictSingleCommand(
     command.trim().replaceAll('\\', '/').replace(/[*?]/g, '_')
@@ -50,12 +52,13 @@ export function directFileToolForReadCommand(
   if (!tokens || !tool) {
     return null
   }
+  const folders = launchDirectory ? [launchDirectory, ...sharedFolders] : sharedFolders
   const plain = tokens
     .slice(1)
     .every(
       ({ text }) =>
         !PROGRAM_FLAG_RE.test(text) &&
-        (CMD_SWITCH_RE.test(text) || isInsideWorkspace(text, launchDirectory))
+        (CMD_SWITCH_RE.test(text) || isInsideFolders(text, folders))
     )
   return plain ? tool : null
 }

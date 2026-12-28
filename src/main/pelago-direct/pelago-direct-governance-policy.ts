@@ -15,6 +15,7 @@ import {
   directFileToolForReadCommand,
   directFileToolRedirectReason
 } from './pelago-direct-file-read-command'
+import { type DirectReadScope, sharedReadFolders } from './pelago-direct-plain-read'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import { sanitizeMcpSingleLineLabel } from './pelago-direct-mcp-schema'
 import {
@@ -57,9 +58,13 @@ export type ExecutionGovernanceDecision =
 function buildShellGovernanceProposal(
   rawCmd: string,
   isIsolatedCommit: boolean,
-  launchDirectory: string | undefined
+  scope: DirectReadScope
 ): ExecutionGovernanceDecision {
-  const fileTool = directFileToolForReadCommand(rawCmd, launchDirectory)
+  const fileTool = directFileToolForReadCommand(
+    rawCmd,
+    scope.launchDirectory,
+    sharedReadFolders(scope)
+  )
   if (fileTool) {
     return { mode: 'deny', reason: directFileToolRedirectReason(fileTool) }
   }
@@ -117,6 +122,8 @@ export function classifyExecutionGovernanceGate(input: {
   args: Record<string, unknown>
   sessionId?: string
   launchDirectory?: string
+  readonlyAllowedDirs?: readonly string[]
+  writableAllowedDirs?: readonly string[]
   governancePolicy: PelagoGovernancePolicy
   permissionMode: PelagoDirectPermissionMode
   isCompanyBot: boolean
@@ -267,7 +274,7 @@ export function classifyExecutionGovernanceGate(input: {
   const isIsolatedCommit =
     isGitCommitShellCommand(rawCmd) && Boolean(input.isIsolatedGitWorktree)
   if (input.governancePolicy === 'approval') {
-    return buildShellGovernanceProposal(rawCmd, isIsolatedCommit, input.launchDirectory)
+    return buildShellGovernanceProposal(rawCmd, isIsolatedCommit, input)
   }
   const sessionHasFileWrites =
     input.hasSessionFileWrites === true ||
@@ -285,5 +292,5 @@ export function classifyExecutionGovernanceGate(input: {
   ) {
     return { mode: 'pass' }
   }
-  return buildShellGovernanceProposal(rawCmd, isIsolatedCommit, input.launchDirectory)
+  return buildShellGovernanceProposal(rawCmd, isIsolatedCommit, input)
 }
