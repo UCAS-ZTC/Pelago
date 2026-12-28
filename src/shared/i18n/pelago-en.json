@@ -345,7 +345,7 @@
       "remoteUnsupported": "This remote host runs an older version without Pelago organization support. Update the remote host to manage it here.",
       "policy": {
         "ownerOnlyBadge": "Founder only",
-        "balancedDesc": "Normal shared files, isolated branch work, and routine org updates run immediately under {{label}} with real snapshot rollback. Ordinary file deletes are restorable and run without asking. Commands and external MCP tools need one approval per matter; publishing, reading secrets, recognized bulk deletes & employee creation are asked each time.",
+        "balancedDesc": "Normal shared files, isolated branch work, and routine org updates run immediately under {{label}} with real snapshot rollback. Ordinary file deletes are restorable and run without asking. Commands and external MCP tools need one approval per matter; publishing, reading secrets, recognized bulk deletes & employee creation are asked each time. With the chat permission “Full access”, the default after installing, commands and external tools run without asking.",
         "autonomousDesc": "Employees execute file, branch, and rule actions freely within budget & path guardrails. Still enforces owner provenance & real file/branch audit rollback.",
         "approvalDesc": "Every mutating file write/delete, non-readonly terminal command, external MCP tool, branch commit, and global org edit pauses in the approval inbox (Desktop & IM) until you approve."
       },
@@ -434,6 +434,7 @@
       "proposals": {
         "departmentMemoryChanged": "The department memory changed after this request was made, so approving it would undo the newer changes. Reject the request and have the employee send it again.",
         "protectedFileShort": "Protected file",
+        "chatGroup": "Waiting for your approval",
         "rawRecord": "Raw record (for troubleshooting)",
         "title": "Pending Governance & Execution Approvals",
         "desc": "High-risk actions (Mode A) or file edits, terminal commands, external MCP tools & org changes (Mode C) appear here and on IM for 1-click approval.",
@@ -3701,7 +3702,7 @@
       "modelSyncExpired": "Could not retry. Check the latest model settings.",
       "autoSummarySaveFailed": "The automatic summary could not be saved. This turn can continue, but later turns may need to summarize again.",
       "compactionPersistFailedNotice": "Manual compaction could not be persisted; keeping existing conversation context.",
-      "waitingApprovalNotice": "Waiting for Founder approval before executing: {{summary}} (open Home Briefing or Org Governance to review and approve).",
+      "waitingApprovalNotice": "Waiting for your approval: {{summary}}. Answer above the message box here, or in Home Briefing.",
       "modelFallback": "The chosen model {{chosen}} is not available right now, so this chat uses {{used}} instead. Check its gateway in Model Routing Center.",
       "serviceBusyRetry": "The model service is busy (HTTP {{status}}); trying again ({{attempt}}/{{total}}).",
       "streamResetRetry": "Model connection dropped before a reply arrived; trying again ({{attempt}}/{{total}}).",

@@ -56,7 +56,7 @@ export function localizeApprovalWaitNotice(text: string, t: Translate): string |
   }
   return t(
     'pelago.direct.waitingApprovalNotice',
-    'Waiting for Founder approval before executing: {{summary}} (open Home Briefing or Org Governance to review and approve).',
+    'Waiting for your approval: {{summary}}. Answer above the message box here, or in Home Briefing.',
     { summary: isGovernanceAction(match[1]) ? describeWait(match[1], match[2], t) : match[2] }
   )
 }

@@ -1,13 +1,8 @@
 // Pending Owner approval proposals (Mode C / high-risk Mode A) and Bot Governance Audit log with 1-click rollback.
-import { useEffect, useRef, useState } from 'react'
 import { ShieldQuestion } from 'lucide-react'
-import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useTranslate } from '@/i18n/use-translate'
-import { runWithFinally } from '@/lib/run-with-finally'
-import { isScreenAskConflictRpcError } from '@/runtime/rpc/calls/runtime-rpc-result'
-import { computeScreenAskIdForProposal } from '../../../../shared/approvals/screen-ask-id'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type {
   PelagoGovernanceAuditRecord,
@@ -15,11 +10,8 @@ import type {
 } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import { PelagoApprovalRequestRow } from './PelagoApprovalRequestRow'
 import { PelagoGovernanceAuditCard } from './PelagoGovernanceAuditCard'
-import {
-  decidePelagoProposal,
-  type PelagoApprovalScope,
-  type PelagoOrgRpcTarget
-} from './pelago-org-client'
+import type { PelagoOrgRpcTarget } from './pelago-org-client'
+import { usePelagoProposalDecisions } from './use-pelago-proposal-decision'
 
 export { canRollbackAuditEntry } from './PelagoGovernanceAuditCard'
 
@@ -42,94 +34,7 @@ export function PelagoProposalsAndAuditCard({
   onChanged: () => Promise<void>
 }): React.JSX.Element {
   const t = useTranslate()
-  const [busyDecisionById, setBusyDecisionById] = useState<
-    ReadonlyMap<string, 'approved' | 'rejected'>
-  >(() => new Map())
-  const busyIdsRef = useRef<Set<string>>(new Set())
-  const mountedRef = useRef(true)
-  useEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-    }
-  }, [])
-  const [proposalNotes, setProposalNotes] = useState<Record<string, string>>({})
-
-  const handleDecide = async (
-    proposal: PelagoGovernanceProposalRecord,
-    decision: 'approved' | 'rejected',
-    scope?: PelagoApprovalScope
-  ) => {
-    const { proposalId } = proposal
-    if (busyIdsRef.current.has(proposalId)) {
-      return
-    }
-    busyIdsRef.current.add(proposalId)
-    setBusyDecisionById((prev) => {
-      const next = new Map(prev)
-      next.set(proposalId, decision)
-      return next
-    })
-    await runWithFinally(
-      async () => {
-        try {
-          const note = proposalNotes[proposalId]?.trim()
-          await decidePelagoProposal(
-            {
-              proposalId,
-              decision,
-              ...(scope ? { scope } : {}),
-              expectedScreenAskId: computeScreenAskIdForProposal(proposal),
-              ...(note ? { note } : {})
-            },
-            target
-          )
-          if (mountedRef.current) {
-            setProposalNotes((prev) => {
-              const copy = { ...prev }
-              delete copy[proposalId]
-              return copy
-            })
-          }
-          toast.success(
-            scope === 'matter'
-              ? t('ztc.org.matter.approvedToast', 'Approved for the whole matter.')
-              : decision === 'approved'
-              ? t('ztc.org.proposals.approvedToast', 'Proposal approved and applied.')
-              : t('ztc.org.proposals.rejectedToast', 'Proposal rejected.')
-          )
-          await Promise.resolve(onChanged()).catch(() => undefined)
-        } catch (err) {
-          if (isScreenAskConflictRpcError(err)) {
-            await Promise.resolve(onChanged()).catch(() => undefined)
-            toast.error(
-              t(
-                'ztc.org.proposals.staleConflictToast',
-                'Approval prompt changed or expired (409 conflict) — refreshed list to prevent approving the wrong command.'
-              )
-            )
-            return
-          }
-          toast.error(
-            err instanceof Error ? err.message : t('ztc.org.actionFailed', 'Action failed.')
-          )
-        }
-      },
-      () => {
-        busyIdsRef.current.delete(proposalId)
-        if (mountedRef.current) {
-          setBusyDecisionById((prev) => {
-            if (!prev.has(proposalId)) {
-              return prev
-            }
-            const next = new Map(prev)
-            next.delete(proposalId)
-            return next
-          })
-        }
-      }
-    )
-  }
+  const decisions = usePelagoProposalDecisions(target, onChanged)
 
   if (sections === 'audit') {
     return (
@@ -196,12 +101,10 @@ export function PelagoProposalsAndAuditCard({
                     : null
                 }
                 canApproveMatter={target.kind === 'local'}
-                busyDecision={busyDecisionById.get(item.proposalId) ?? null}
-                note={proposalNotes[item.proposalId] ?? ''}
-                onNoteChange={(note) =>
-                  setProposalNotes((prev) => ({ ...prev, [item.proposalId]: note }))
-                }
-                onDecide={(decision, scope) => void handleDecide(item, decision, scope)}
+                busyDecision={decisions.busyDecision(item.proposalId)}
+                note={decisions.note(item.proposalId)}
+                onNoteChange={(note) => decisions.setNote(item.proposalId, note)}
+                onDecide={(decision, scope) => void decisions.decide(item, decision, scope)}
               />
             ))
           )}

@@ -36,7 +36,7 @@ const POLICY_OPTIONS: readonly PolicyOption[] = [
     titleFallback: 'Balanced Governance',
     descKey: 'ztc.org.policy.balancedDesc',
     descFallback:
-      'Normal shared files, isolated branch work, and routine org updates run immediately under {{label}} with real snapshot rollback. Ordinary file deletes are restorable and run without asking. Commands and external MCP tools need one approval per matter; publishing, reading secrets, recognized bulk deletes & employee creation are asked each time.',
+      'Normal shared files, isolated branch work, and routine org updates run immediately under {{label}} with real snapshot rollback. Ordinary file deletes are restorable and run without asking. Commands and external MCP tools need one approval per matter; publishing, reading secrets, recognized bulk deletes & employee creation are asked each time. With the chat permission “Full access”, the default after installing, commands and external tools run without asking.',
     icon: <ShieldCheck className="size-4 shrink-0 text-primary" aria-hidden />
   },
   {

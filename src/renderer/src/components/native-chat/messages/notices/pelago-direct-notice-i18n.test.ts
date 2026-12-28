@@ -180,7 +180,7 @@ describe('localizePelagoDirectTurnNotice (W0-01 compact tools count localization
 describe('approval wait notice', () => {
   const wait = (action: string, summary: string): string =>
     `Waiting for Founder approval (${action}): ${summary}.`
-  const suffix = '（可前往首页简报或组织治理查看详情并批准）。'
+  const suffix = '。可以在这里的输入框上方直接处理，也可以到首页简报处理。'
 
   it.each([
     ['exec.vault_proxy', 'Read sensitive credential file .env', '读取受保护的文件 · .env'],
