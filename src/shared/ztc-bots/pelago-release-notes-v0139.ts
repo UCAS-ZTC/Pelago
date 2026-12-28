@@ -30,11 +30,11 @@ export const PELAGO_V0139_RELEASE_NOTE: PelagoReleaseNoteEntry = {
       titleZhHant: '審批按事項，不再一步一問',
       titleEn: 'One approval per matter instead of one per step',
       summaryZh:
-        '读写普通文件不需要审批，密钥、凭据和其他员工的私人目录仍受保护。需要审批时，卡片会写明谁要做什么、为什么，同一件事只需同意一次。员工在等你时会有明显提醒，不再只是一个数字气泡。',
+        '读写普通文件不需要审批，密钥、凭据和其他员工的私人目录仍受保护。需要审批时，卡片会写明谁要做什么、为什么，同一件事只需同意一次；识别到删除、发布、联网这类操作仍会单独问你。员工在等你时会有明显提醒，不再只是一个数字气泡。',
       summaryZhHant:
-        '讀寫普通檔案不需要審批，金鑰、憑證和其他員工的私人目錄仍受保護。需要審批時，卡片會寫明誰要做什麼、為什麼，同一件事只需同意一次。員工在等你時會有明顯提醒，不再只是一個數字氣泡。',
+        '讀寫普通檔案不需要審批，金鑰、憑證和其他員工的私人目錄仍受保護。需要審批時，卡片會寫明誰要做什麼、為什麼，同一件事只需同意一次；識別到刪除、發布、連網這類操作仍會單獨問你。員工在等你時會有明顯提醒，不再只是一個數字氣泡。',
       summaryEn:
-        'Ordinary reads and writes need no approval; keys, credentials and other employees\u2019 private folders stay protected. When approval is needed, the card says who wants to do what and why, and one answer covers the matter. You get a clear alert when an employee is waiting, not just a number on a badge.'
+        'Ordinary reads and writes need no approval; keys, credentials and other employees\u2019 private folders stay protected. When approval is needed, the card says who wants to do what and why, and one answer covers the matter, except commands recognised as deleting, publishing or using the network. You get a clear alert when an employee is waiting, not just a number on a badge.'
     },
     {
       titleZh: '自动化失败有人排查，花费看得见',
