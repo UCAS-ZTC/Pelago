@@ -1,18 +1,21 @@
 // Programs that need an answer of their own although the matter is approved: they publish, drop work, install
 // packages by name, change the system, or run what they are sent.
+import { installsNamedPackage, JS_OPTIONS } from './pelago-direct-command-installers'
+import { isCodeProgram, isShell, programName } from './pelago-direct-command-nesting'
 import { namedArguments, type ShellCommand } from './pelago-direct-command-words'
 
 const ALWAYS_ASK = new Set([
   // Deleting
-  'rd', 'ri', 'erase', 'truncate', 'dd', 'format',
+  'rd', 'ri', 'erase', 'truncate', 'dd', 'format', 'dropdb',
   // System and other processes
-  'su', 'shutdown', 'reboot', 'reg', 'sc', 'at', 'service', 'kill',
+  'su', 'shutdown', 'reboot', 'reg', 'sc', 'at', 'service', 'kill', 'msiexec',
+  'start-service', 'stop-service', 'restart-service', 'set-service',
   // Publishing and remote state
-  'gh', 'glab', 'helm', 'ansible', 'aws', 'az', 'fly', 'deploy',
+  'gh', 'glab', 'helm', 'ansible', 'aws', 'az', 'fly', 'deploy', 'gh-pages', 'semantic-release', 'surge',
   // Network
-  'ssh', 'ftp', 'nc', 'mail',
+  'ssh', 'ftp', 'nc', 'mail', 'yt-dlp', 'aria2c', 'degit', 'giget',
   // Hidden commands and secrets
-  'eval', 'security', 'vault', 'op', 'pass', 'gpg',
+  'eval', 'security', 'vault', 'op', 'pass', 'gpg', 'env',
   // Pelago's own command line, which has its own rules
   'pelago', 'orca', 'orca-dev', 'orcad',
   // Running a package straight from the network
@@ -23,11 +26,40 @@ const GIT_OPTIONS_WITH_VALUE = new Set([
   '-c', '-C', '--git-dir', '--work-tree', '--namespace', '--config-env', '--attr-source', '--super-prefix'
 ])
 const GIT_ASK = new Set([
-  'push', 'clean', 'config', 'remote', 'filter-branch', 'filter-repo', 'update-ref', 'stash', 'restore',
-  'send-email',
+  'push', 'clean', 'filter-branch', 'filter-repo', 'update-ref', 'send-email',
   // These take an address of the employee's choice.
-  'clone', 'ls-remote', 'submodule'
+  'clone', 'ls-remote'
 ])
+/** Settings that never hold a password or an address. */
+const PLAIN_GIT_SETTING_RE = /^(?:user|core|init|branch|color|pull|merge|diff|alias)\.[\w.-]+$/i
+
+function gitOnlyLooks(name: string, rest: readonly string[]): boolean {
+  const [first = '', second = ''] = rest
+  switch (name) {
+    case 'config':
+      return /^(?:--get|get)$/.test(first) && rest.length === 2 && PLAIN_GIT_SETTING_RE.test(second)
+    case 'remote':
+      return rest.length === 0 || (rest.length === 1 && /^(?:-v|--verbose|show)$/.test(first))
+    case 'stash':
+      return first === 'list' || first === 'show'
+    case 'submodule':
+      return /^(?:|status|summary|init|update)$/.test(first)
+    case 'restore':
+      return rest.includes('--staged') && !rest.some((arg) => /^(?:-W|--worktree)$/.test(arg))
+    default:
+      return true
+  }
+}
+
+/** `git checkout HEAD~1 a.ts` and `git checkout a.ts` replace the file; a branch name does not. */
+function checksOutFiles(rest: readonly string[]): boolean {
+  const named = rest.filter((arg) => !arg.startsWith('-'))
+  return (
+    rest.some((arg) => arg === '--' || arg === '.') ||
+    (!rest.some((arg) => /^(?:-[bBt]|--orphan|--track)$/.test(arg)) &&
+      (named.length > 1 || /\.[a-z]\w{0,4}$/i.test(named[0] ?? '')))
+  )
+}
 
 function gitNeedsAnswer(args: readonly string[]): boolean {
   let index = 0
@@ -38,124 +70,142 @@ function gitNeedsAnswer(args: readonly string[]): boolean {
   const rest = args.slice(index + 1)
   return (
     GIT_ASK.has(name) ||
+    !gitOnlyLooks(name, rest) ||
     args.slice(0, index).some((arg) => /^alias\./i.test(arg)) ||
-    rest.some((arg) =>
-      /^(?:--force\S*|-f|--hard|--discard-changes|-[dD]|--delete|\S+:\/\/\S+)$/.test(arg)
+    rest.some(
+      (arg) =>
+        /^(?:--force\S*|-f|--hard|--discard-changes|-[dD]|--delete|\S+:\/\/\S+)$/.test(arg) &&
+        !(name === 'add' && /^(?:-f|--force)$/.test(arg))
     ) ||
-    (name === 'checkout' && rest.some((arg) => arg === '--' || arg === '.')) ||
+    (name === 'checkout' && checksOutFiles(rest)) ||
     ((name === 'subtree' || name === 'lfs') && rest.includes('push')) ||
     (name === 'worktree' && rest.includes('remove'))
   )
 }
 
-type Installer = { verbs: ReadonlySet<string>; optionsWithValue: ReadonlySet<string> }
-
-const JS_OPTIONS = [
-  '--prefix', '-C', '--dir', '--cwd', '--filter', '-F', '--workspace', '--registry', '--cache', '--loglevel',
-  '--omit', '--include'
-]
-const JS_VERBS = new Set(['install', 'i', 'add', 'create', 'init', 'dlx'])
-const PIP: Installer = {
-  verbs: new Set(['install', 'download']),
-  optionsWithValue: new Set([
-    '-r', '--requirement', '-c', '--constraint', '-e', '--editable', '-t', '--target', '--prefix', '--root',
-    '--python', '--cache-dir', '--progress-bar', '--platform', '--python-version', '--only-binary',
-    '--no-binary', '-i', '--index-url', '--extra-index-url', '-f', '--find-links', '--trusted-host',
-    '--proxy', '--timeout', '--retries', '--log'
-  ])
-}
-const ADD: Installer = { verbs: new Set(['add']), optionsWithValue: new Set(['-G', '--group']) }
-const INSTALLERS: ReadonlyMap<string, Installer> = new Map([
-  ['npm', { verbs: JS_VERBS, optionsWithValue: new Set([...JS_OPTIONS, '-w']) }],
-  ['pnpm', { verbs: JS_VERBS, optionsWithValue: new Set(JS_OPTIONS) }],
-  ['yarn', { verbs: JS_VERBS, optionsWithValue: new Set(JS_OPTIONS) }],
-  ['bun', { verbs: JS_VERBS, optionsWithValue: new Set(JS_OPTIONS) }],
-  ['pip', PIP],
-  ['pipenv', { ...PIP, verbs: new Set(['install']) }],
-  ['uv', { verbs: new Set(['add', 'tool']), optionsWithValue: new Set() }],
-  ['poetry', ADD],
-  ['pdm', ADD],
-  ['cargo', { verbs: new Set(['install', 'add']), optionsWithValue: new Set(['--path', '-p', '--package']) }],
-  ['go', { verbs: new Set(['install', 'get']), optionsWithValue: new Set() }],
-  ['gem', { verbs: new Set(['install']), optionsWithValue: new Set() }],
-  ['composer', { verbs: new Set(['require']), optionsWithValue: new Set() }],
-  ['dotnet', { verbs: new Set(['add', 'tool', 'workload']), optionsWithValue: new Set() }]
+const TASK_RUNNERS = new Set(['npm', 'pnpm', 'yarn', 'bun', 'make', 'just', 'gradle', 'gradlew', 'rake', 'task'])
+const PUBLISHERS = new Set([
+  ...TASK_RUNNERS, 'cargo', 'twine', 'poetry', 'uv', 'docker', 'podman', 'gem', 'dotnet', 'nuget', 'mvn', 'hf',
+  'huggingface-cli'
 ])
-const SYSTEM_INSTALLERS = new Set([
-  'winget', 'choco', 'scoop', 'brew', 'apt', 'apt-get', 'dnf', 'yum', 'pacman', 'conda', 'mamba'
+const PUBLISH_VERB_RE = /^(?:publish\w*|unpublish|push|upload|login|adduser|token|deploy|download)(?:$|:)/i
+/** `docs:deploy`, `deploy-prod`, `release`; `build:release` only builds. */
+const PUBLISH_NAME_RE = /(?:^|[-_:.])(?:publish|unpublish|deploy)(?:$|[-_:.])|^(?:release|upload)(?:$|:)/i
+const CHECKING_NAME_RE = /test|spec|check|lint/i
+/** Programs for which `deploy` is only the name of a file, folder or branch. */
+const NAMES_FILES = new Set([
+  'cd', 'chdir', 'pushd', 'sl', 'set-location', 'push-location', 'ls', 'dir', 'gci', 'get-childitem', 'cat',
+  'type', 'gc', 'get-content', 'mkdir', 'md', 'new-item', 'ni', 'touch', 'test-path', 'cp', 'copy',
+  'copy-item', 'mv', 'move', 'move-item', 'git', 'grep', 'rg', 'findstr', 'select-string', 'sls', 'find', 'tree',
+  'echo', 'write-output', 'write-host', 'printf', 'which', 'where', 'get-command', 'code', 'test', 'for', 'tar'
 ])
-const SYSTEM_INSTALL_VERBS = new Set(['install', 'add', 'upgrade', 'remove', 'uninstall'])
 
-/** `python -m pip`, `uv pip` and `pip3.12` are all pip. */
-function asPip({ program, args }: ShellCommand): { program: string; args: readonly string[] } {
-  if (/^python[\d.]*$|^py$/.test(program) && args[0] === '-m' && args[1] === 'pip') {
-    return { program: 'pip', args: args.slice(2) }
+/** `npm --prefix web publish`, `cdk deploy`, `node scripts/deploy.js`; `npm test -- login.test.ts` names a test. */
+function publishes({ program, args }: ShellCommand): boolean {
+  const named = namedArguments(args, new Set(JS_OPTIONS))
+  if (isCodeProgram(program) || isShell(program)) {
+    const script = named[0] ?? ''
+    return !/\s/.test(script) && isPublishName(programName(script).replace(/\.\w+$/, ''))
   }
-  if (program === 'uv' && args[0] === 'pip') {
-    return { program: 'pip', args: args.slice(1) }
+  if (isPublishName(program) || (/^(?:docker|podman)$/.test(program) && args.includes('--push'))) {
+    return true
   }
-  return { program: /^pip[\d.]*$/.test(program) ? 'pip' : program, args }
-}
-
-/** Installing what the project lists is part of the work; naming a package runs new code from the network. */
-function installsNamedPackage(command: ShellCommand): boolean {
-  const { program, args } = asPip(command)
-  if (SYSTEM_INSTALLERS.has(program)) {
-    return args.some((arg) => SYSTEM_INSTALL_VERBS.has(arg))
+  if (!PUBLISHERS.has(program)) {
+    return !NAMES_FILES.has(program) && /^(?:gh-)?(?:deploy|publish|unpublish)$/.test(named[0] ?? '')
   }
-  if (program === 'npx') {
-    // Later options belong to the tool: `npx tsc -p .`.
-    const tool = args.findIndex((arg) => !arg.startsWith('-'))
-    return args
-      .slice(0, tool === -1 ? undefined : tool + 1)
-      .some((arg) => /^(?:-y|--yes|-p|--package\S*|@?[^-\s@]+@\S+)$/.test(arg))
-  }
-  const installer = INSTALLERS.get(program)
-  if (!installer) {
-    return false
-  }
-  const named = namedArguments(args, installer.optionsWithValue)
-  const start = named[0] === 'workspace' ? 2 : named[0] === 'global' ? 1 : 0
-  if (!installer.verbs.has(named[start] ?? '')) {
-    return program === 'uv' && args.includes('--with')
-  }
-  const isRoutine = program === 'pip' ? /^(?:\.|(?:pip|setuptools|wheel)$)/ : /^(?:\.|file:|link:)/
   return (
-    named.slice(start + 1).some((name) => !isRoutine.test(name)) ||
-    args.some((arg) => arg.includes('://'))
+    named[0] !== 'test' &&
+    (named.slice(0, 3).some((arg) => PUBLISH_VERB_RE.test(arg)) ||
+      (TASK_RUNNERS.has(program) && named.slice(0, 2).some(isPublishName)) ||
+      (/^(?:docker|podman)$/.test(program) && named.includes('prune')))
   )
 }
 
-const PUBLISHERS = new Set([
-  'npm', 'pnpm', 'yarn', 'bun', 'cargo', 'twine', 'poetry', 'uv', 'docker', 'podman', 'gem', 'dotnet', 'nuget',
-  'mvn', 'gradle', 'gradlew', 'make', 'just'
-])
-const PUBLISH_VERB_RE = /^(?:publish|unpublish|push|upload|login|adduser|token|deploy)(?:$|:)/i
-
-/** `npm --prefix web publish`, `dotnet nuget push x`; `npm test -- login.test.ts` only names a test. */
-function publishes({ program, args }: ShellCommand): boolean {
-  const named = PUBLISHERS.has(program) ? namedArguments(args, new Set(JS_OPTIONS)) : []
-  return named[0] !== 'test' && named.slice(0, 3).some((arg) => PUBLISH_VERB_RE.test(arg))
+function isPublishName(name: string): boolean {
+  return PUBLISH_NAME_RE.test(name) && !CHECKING_NAME_RE.test(name)
 }
 
-/** `… | bash` runs whatever comes in; `… | python -m json.tool` only reads it. */
-function runsPipedText({ before, program, args }: ShellCommand): boolean {
+const RUNS_OTHERS: ReadonlyMap<string, readonly string[]> = new Map([
+  ...['uv', 'poetry', 'pdm', 'pipenv', 'rye', 'hatch', 'conda', 'mamba'].map((name) => [name, ['run']] as const),
+  ...['npm', 'pnpm', 'yarn', 'bundle'].map((name) => [name, ['exec']] as const),
+  ['docker', ['exec']],
+  ['podman', ['exec']],
+  ['git', ['bisect', 'run']],
+  ['corepack', []],
+  ['cross-env', []],
+  ['dotenv', []],
+  ['npx', []],
+  ['wsl', []],
+  ['cmd', []],
+  ['powershell', []],
+  ['pwsh', []]
+])
+const RUN_OPTIONS_WITH_VALUE = new Set([
+  '--with', '--python', '-p', '--extra', '--group', '--project', '--directory', '--package', '--env-file', '-u',
+  '--user', '-w', '--workdir', '-e', '--env', '-n', '--name', '--prefix', '-f', '-d', '-executionpolicy'
+])
+
+/** The program behind a wrapper: `python -m twine upload x`, `uv run pip install x`, `docker exec app npm ...`. */
+function wrappedCommand(command: ShellCommand): ShellCommand | null {
+  const { program } = command
+  if (/^(?:python[\d.]*|py)$/.test(program)) {
+    const module = command.args.indexOf('-m')
+    const isFirst = namedArguments(command.args.slice(0, module), new Set(['-X', '-W'])).length === 0
+    return module !== -1 && isFirst ? started(command, command.args.slice(module + 1)) : null
+  }
+  const args = command.args[0] === 'compose' ? command.args.slice(1) : command.args
+  const words = RUNS_OTHERS.get(program)
+  if (!words || words.some((word, index) => args[index] !== word)) {
+    return null
+  }
+  let index = words.length
+  let toSkip = /^(?:docker|podman)$/.test(program) ? 1 : 0
+  for (; index < args.length; index += 1) {
+    const arg = args[index]!
+    if (RUN_OPTIONS_WITH_VALUE.has(arg.toLowerCase())) {
+      index += 1
+    } else if (!/^-|^\w+=/.test(arg) && toSkip-- <= 0) {
+      break
+    }
+  }
+  // `powershell format.ps1` starts a script of that name.
+  return isShell(program) && /[.\\/\s]/.test(args[index] ?? '')
+    ? null
+    : started(command, args.slice(index))
+}
+
+function started(wrapper: ShellCommand, [first = '', ...args]: readonly string[]): ShellCommand | null {
+  return first === '' ? null : { ...wrapper, program: programName(first), args }
+}
+
+/** `... | bash` runs whatever comes in; `... | python -m json.tool` only reads it. */
+function runsPipedText({ before, program, args, receivesText }: ShellCommand): boolean {
   if (!/(?:^|[^|])\|&?$/.test(before)) {
     return false
   }
   return (
-    /^(?:sh|bash|zsh|dash|cmd|powershell|pwsh)$/.test(program) ||
-    (/^(?:python[\d.]*|py|node|deno|bun|perl|ruby)$/.test(program) &&
+    isShell(program) ||
+    (isCodeProgram(program) &&
+      program !== 'awk' &&
+      // Code that stands in the command itself was judged with it.
+      !receivesText &&
       args.every((arg) => arg === '-' || (arg.startsWith('-') && !/^-[mcep]$|^--eval$/.test(arg))))
   )
 }
 
 export function programNeedsAnswer(command: ShellCommand): boolean {
-  return (
-    ALWAYS_ASK.has(command.program) ||
-    (command.program === 'git' && gitNeedsAnswer(command.args)) ||
-    installsNamedPackage(command) ||
-    publishes(command) ||
-    runsPipedText(command)
-  )
+  let current: ShellCommand | null = command
+  for (let depth = 0; current && depth < 4; depth += 1) {
+    if (
+      ALWAYS_ASK.has(current.program) ||
+      (current.program === 'git' && gitNeedsAnswer(current.args)) ||
+      installsNamedPackage(current) ||
+      publishes(current) ||
+      runsPipedText(current)
+    ) {
+      return true
+    }
+    current = wrappedCommand(current)
+  }
+  return false
 }

@@ -258,5 +258,23 @@ describe('reads in shared company folders', () => {
       resolveSandboxedReadPath(join(bots, 'bot-2'), join(folder, name), scope)
     expect((await open('week.csv')).displayPath).toBe('week.csv')
     await expect(open('server.pem')).rejects.toThrow(/Refusing to read sensitive/)
+
+    // The shared folder itself can be a link too; it must not open up what it points to.
+    for (const [index, target] of ['.ssh', '.orca/bots/bot-3', 'data'].entries()) {
+      const behind = join(root, 'real', ...target.split('/'))
+      mkdirSync(behind, { recursive: true })
+      writeFileSync(join(behind, 'config.md'), 'k')
+      const linked = join(real, '_shared', 'skills', `set-${index}`)
+      mkdirSync(join(real, '_shared', 'skills'), { recursive: true })
+      symlinkSync(behind, linked, 'junction')
+      const granted = join(bots, '_shared', 'skills', `set-${index}`)
+      const read = resolveSandboxedReadPath(join(bots, 'bot-2'), join(granted, 'config.md'), {
+        actsForOwner: true,
+        readonlyAllowedDirs: [granted]
+      })
+      await (target === 'data'
+        ? expect(read).resolves.toMatchObject({ displayPath: 'config.md' })
+        : expect(read, target).rejects.toThrow(/Refusing to read sensitive/))
+    }
   })
 })

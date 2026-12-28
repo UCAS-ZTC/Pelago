@@ -187,8 +187,12 @@ export async function evaluateExecutionGovernanceGate(
       })
     : null
   const actorBotId = ctx.botId ?? ctx.initialBotId ?? undefined
-  // Relative to the folder, so an employee home behind a link still counts as their own.
-  const filePath = resolvedFile?.displayPath ?? null
+  // Relative to the folder, so an employee home behind a link still counts as their own. In a coding session only
+  // the full path shows that a file lies in a shared folder.
+  const filePath =
+    (isAuthorizedSharedDeliverableMutation && ctx.isBotHomeSession !== true
+      ? resolvedFile?.absPath
+      : resolvedFile?.displayPath) ?? null
   if (
     isRestorablePlainDelete({
       toolName: call.name,

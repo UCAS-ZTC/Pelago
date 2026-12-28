@@ -7,7 +7,7 @@ import type {
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import { programNeedsAnswer } from './pelago-direct-command-programs'
 import { reachesProtectedPlace } from './pelago-direct-command-reach'
-import { shellCommands, withoutCommitMessages } from './pelago-direct-command-words'
+import { commandReadings } from './pelago-direct-command-words'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import {
   type DirectReadScope,
@@ -41,47 +41,56 @@ const anywhere = (names: string): RegExp =>
 const SINGLE_APPROVAL_WORDS: readonly RegExp[] = [
   // Deleting
   anywhere('rm|rmdir|del|remove-item|rimraf|shred|unlink|clear-content'),
-  /\brmtree\b|\brmsync\b|\bunlinksync\b|\bos\.(?:remove|unlink)\b|\.unlink\s*\(|::delete\s*\(|\s-delete\b/i,
+  /\brmtree\b|\brmsync\b|\brmdirsync\b|\bunlinksync\b|\bos\.(?:remove|unlink|rmdir)|\bfs\.(?:promises\.)?rm|\.unlink\s*\(|\.delete\s*\(\s*\)|::delete\s*\(|\s-delete\b/i,
   /\brobocopy\b[^;&|\n]*\s\/(?:mir|purge|mov|move)\b/i,
   /\bdrop\s+(?:table|database|schema)\b|\bdelete\s+from\b/i,
   // System and other processes
   anywhere('mkfs[.\\w]*|diskpart|sudo|doas|runas|regedit|schtasks|crontab|systemctl|launchctl|setx|netsh'),
   anywhere('icacls|takeown|chown|pkill|killall|taskkill|stop-process|set-executionpolicy'),
   anywhere('new-service|register-scheduledtask|restart-computer|stop-computer'),
+  /\bsetenvironmentvariable\s*\(|\bhk(?:cu|lm|cr|u|ey_\w+):?\\/i,
   // Publishing and remote state
   /\bgit\s+push\b/i,
   anywhere('kubectl|terraform|pulumi|ansible-playbook|gcloud|vercel|netlify|wrangler|flyctl|heroku|firebase'),
-  /\bdeploy\.(?:sh|ps1|bat|cmd)\b/i,
   // Network
   anywhere('curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod|start-bitstransfer|bitsadmin|certutil'),
   anywhere('scp|sftp|rsync|rclone|ncat|netcat|socat|telnet|sendmail|send-mailmessage'),
-  /\bnet\.webclient\b|\bdownload(?:file|string|data)\s*\(|\burlopen\b|\brequests\.(?:get|post|put|patch)\b|\bfetch\s*\(/i,
+  /\bnet\.webclient\b|\bhttpclient\b|\bdownload(?:file|string|data)\s*\(|\burlopen\b|\burlretrieve\b|\bfetch\s*\(/i,
+  /\b(?:requests|httpx)\.(?:get|post|put|patch|delete|request|stream|session|client)\b|\bhttps?['"]?\)?\.(?:get|request)\s*\(/i,
   anywhere('install-module|install-package|install-script'),
   // Hidden or generated commands
   anywhere('iex|invoke-expression|mshta|rundll32|regsvr32'),
-  /\s[-/]e(?:nc|ncodedcommand|c)?\s+[a-z0-9+/=]{16,}/i,
+  /\b(?:powershell|pwsh)\b[^;&|\n]*\s[-/]e(?:c|n\w*)?\s/i,
   /\bfrombase64string\b|\bbase64\b[^|\n]*\s(?:-d|--decode)\b/i,
   // Secrets
-  anywhere('printenv|cmdkey|get-credential|convertfrom-securestring')
+  anywhere('printenv|cmdkey|get-credential|convertfrom-securestring'),
+  /(?:^|\s)env:(?=$|[\s;|)\\*])|\/proc\/[^\s/]+\/environ\b/i,
+  /\$env:\w*(?:api_?key|token|secret|passw(?:or)?d|credential)/i,
+  /\$\{?[A-Z0-9_]*(?:API_?KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIALS?)(?![A-Za-z])/
 ]
 
 /** True when a command must be approved on its own even while the rest of the matter is approved. */
 export function needsSingleApproval(
   command: string,
   scope: DirectReadScope = {},
-  cwd?: string
+  cwd?: string,
+  folderExists?: (path: string) => boolean
 ): boolean {
-  const text = withoutCommitMessages(command.trim())
-  if (text === '' || command.length > MAX_MATTER_COMMAND_LENGTH) {
+  if (command.trim() === '' || command.length > MAX_MATTER_COMMAND_LENGTH) {
     return true
   }
-  // The shell drops these before it looks for the program: `r""m`, `r^m`.
-  const plain = text.replace(/["'`^\\]/g, '')
-  const commands = shellCommands(text)
+  const readings = commandReadings(command.trim())
   return (
-    SINGLE_APPROVAL_WORDS.some((pattern) => pattern.test(text) || pattern.test(plain)) ||
-    commands.some(programNeedsAnswer) ||
-    reachesProtectedPlace(commands, scope, cwd)
+    readings.length === 0 ||
+    readings.some(({ commands, text }) => {
+      // The shell drops these before it looks for the program: `r""m`, `r^m`.
+      const plain = text.replace(/["'\x60^\\]/g, '')
+      return (
+        SINGLE_APPROVAL_WORDS.some((pattern) => pattern.test(text) || pattern.test(plain)) ||
+        commands.some(programNeedsAnswer) ||
+        reachesProtectedPlace(commands, scope, cwd, folderExists)
+      )
+    })
   )
 }
 

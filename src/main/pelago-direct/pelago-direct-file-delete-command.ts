@@ -23,7 +23,7 @@ function isOwnPathOrWord(token: string, scope: DirectReadScope): boolean {
 
 /** True when `delete_file` can do the deleting and nothing else in the command needs its own approval. */
 export function isOwnFileDeleteCommand(command: string, scope: DirectReadScope): boolean {
-  const rest = command.replace(DELETE_WORD_RE, '$1echo')
+  const rest = command.replace(DELETE_WORD_RE, '$1handle-file')
   return (
     rest !== command &&
     !BULK_RE.test(command) &&

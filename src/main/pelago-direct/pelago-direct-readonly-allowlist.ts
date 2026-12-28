@@ -6,6 +6,7 @@ import {
   isENOENT
 } from '../filesystem/local-file-io/filesystem-path-containment'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
+import { isSecretBehindLink } from './pelago-direct-plain-read'
 import {
   assertCleanRawPath,
   assertNoSymlinkBetween,
@@ -248,7 +249,9 @@ async function tryResolveAllowedDir(
     realRoot: realAllowedDir,
     targetPath: fsTarget,
     displayPath: toDisplayRelPath(realAllowedDir, realTarget),
-    grantedPath: join(allowedDir, relative(realAllowedDir, realTarget))
+    grantedPath: isSecretBehindLink(realTarget)
+      ? undefined
+      : join(allowedDir, relative(realAllowedDir, realTarget))
   }
 }
 

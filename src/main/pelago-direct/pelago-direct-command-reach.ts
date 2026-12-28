@@ -1,6 +1,8 @@
 // Whether a shell command names a protected place: a secret file, Pelago's own files or another employee's
 // folder, also when it gets there by `cd` and relative paths.
+import { statSync } from 'node:fs'
 import { posix } from 'node:path'
+import { fileArguments } from './pelago-direct-command-data'
 import type { ShellCommand } from './pelago-direct-command-words'
 import {
   type DirectReadScope,
@@ -12,8 +14,10 @@ import {
 
 const CHANGE_FOLDER = new Set(['cd', 'chdir', 'pushd', 'sl', 'set-location', 'push-location'])
 const GO_BACK = new Set(['popd', 'pop-location'])
+const CREATE_FOLDER = new Set(['mkdir', 'md'])
 /** `~/x`, `$HOME`, `$dir/x`, `%USERPROFILE%\x`: where they point is known only when the command runs. */
-const UNKNOWN_PLACE_RE = /^~(?:$|\/)|\$[a-z_][\w:]*\/|%\w+%(?:$|\/)|\$(?:home|env:(?:userprofile|(?:local)?appdata))$/i
+const UNKNOWN_PLACE_RE =
+  /^(?:~(?:$|\/)|\$[a-z_][\w:]*\/|%\w+%(?:$|\/)|\$(?:home|env:(?:userprofile|(?:local)?appdata))$)/i
 const CURRENT_FOLDER_RE = /(?:\$pwd|%cd%)(?=$|\/)/gi
 /** What separates names inside one argument, such as `--out=x` or `file=@x`. */
 const NAME_SEPARATORS = /[\s"'`=,;@()<>]+/
@@ -32,7 +36,11 @@ function isAbsolutePath(path: string): boolean {
 }
 
 /** Folder names with a space or `~1` would fall apart into names of their own: `C:/Users/Li Na/...`. */
-function solidFolders(scope: DirectReadScope): { scope: DirectReadScope; solid: (text: string) => string } {
+function solidFolders(scope: DirectReadScope): {
+  scope: DirectReadScope
+  solid: (text: string) => string
+  original: (path: string) => string
+} {
   const odd = /[\s"'`=,;@()<>~]+/g
   const folders = [
     scope.launchDirectory ?? '',
@@ -46,12 +54,18 @@ function solidFolders(scope: DirectReadScope): { scope: DirectReadScope; solid: 
         `${folder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replaceAll('/', '[\\\\/]')}(?=$|[\\\\/"'\`\\s;,)])`,
         'gi'
       ),
+      folder,
       name: folder.replace(odd, '_')
     }))
   const solid = (text: string): string =>
     folders.reduce((result, { pattern, name }) => result.replace(pattern, () => name), text)
+  const original = (path: string): string => {
+    const found = folders.find(({ name }) => path.toLowerCase().startsWith(name.toLowerCase()))
+    return found ? found.folder + path.slice(found.name.length) : path
+  }
   return {
     solid,
+    original,
     scope: {
       ...scope,
       launchDirectory: scope.launchDirectory && solid(scope.launchDirectory),
@@ -61,28 +75,37 @@ function solidFolders(scope: DirectReadScope): { scope: DirectReadScope; solid: 
   }
 }
 
+function isExistingFolder(path: string): boolean {
+  try {
+    return statSync(path).isDirectory()
+  } catch {
+    return false
+  }
+}
+
 export function reachesProtectedPlace(
   commands: readonly ShellCommand[],
   givenScope: DirectReadScope,
-  cwd?: string
+  cwd?: string,
+  folderExists: (path: string) => boolean = isExistingFolder
 ): boolean {
-  const { scope, solid } = solidFolders(givenScope)
+  const { scope, solid, original } = solidFolders(givenScope)
   const inEmployeeHome = isEmployeeHome(scope.launchDirectory)
   const home = scope.launchDirectory ? trimmedFolder(scope.launchDirectory) : ''
   const ownFolders = [home, ...sharedReadFolders(scope)].map((folder) => folder.toLowerCase())
 
   const isUnknown = (place: string): boolean => UNKNOWN_PLACE_RE.test(place)
+  const isInHome = (place: string): boolean =>
+    home !== '' && `${place.toLowerCase()}/`.startsWith(`${home.toLowerCase()}/`)
   const isProtected = (path: string): boolean => {
     const place = trimmedFolder(path)
     if (place === '' || ownFolders.includes(place.toLowerCase())) {
       return false
     }
-    const inHome = home !== '' && place.toLowerCase().startsWith(`${home.toLowerCase()}/`)
-    return isProtectedDirectRead(inHome ? place.slice(home.length + 1) : place, scope)
+    return isProtectedDirectRead(isInHome(place) ? place.slice(home.length + 1) : place, scope)
   }
   const isProtectedFolder = (folder: string): boolean =>
-    hasShortNameSegment(folder) ||
-    (isUnknown(folder) ? inEmployeeHome : isProtected(folder))
+    hasShortNameSegment(folder) || (isUnknown(folder) ? inEmployeeHome : isProtected(folder))
   const namesProtectedPlace = (name: string, folders: readonly string[]): boolean => {
     const path = toPosix(name).replace(CURRENT_FOLDER_RE, '.')
     return (
@@ -98,35 +121,59 @@ export function reachesProtectedPlace(
   const start = solid(toPosix(cwd ?? ''))
   let folders = [isAbsolutePath(start) ? start : posix.join(home, start)]
   const seen = new Set(folders)
-  for (const { before, program, args } of commands) {
-    // Only `&&` makes sure that the folder before it was really entered, and `)` leaves it again.
-    if (!before.endsWith('&&') || /[)}]/.test(before)) {
+  const created = new Set<string>()
+  /** Where the next command also may run, because the last `cd` may have failed. */
+  let otherwise: string[] = []
+  for (const command of commands) {
+    const { before, program, args, values, targets, code } = command
+    if (/[)}]/.test(before)) {
       folders = [...seen]
+    } else if (!before.endsWith('&&')) {
+      folders = [...new Set([...folders, ...otherwise])]
+      otherwise = []
     }
     // PowerShell and cmd also accept `cd..`.
     const attached = /^(?:cd|chdir)(\.\..*)$/.exec(program)?.[1]
     const given = attached ?? args.find((arg) => !/^(?:-\w+|\/d)$/i.test(arg)) ?? '~'
+    const entered = (folder: string): string => {
+      const target = solid(toPosix(given)).replace(CURRENT_FOLDER_RE, '.')
+      if (/^[~%]|\$/.test(target)) {
+        return '~'
+      }
+      return isAbsolutePath(target) ? target : folder === '~' ? folder : posix.join(folder, target)
+    }
     if (GO_BACK.has(program) || (CHANGE_FOLDER.has(program) && given === '-')) {
       folders = [...seen]
     } else if (attached || CHANGE_FOLDER.has(program)) {
       // Entering a folder is harmless; what runs there is judged below.
-      const target = solid(toPosix(given)).replace(CURRENT_FOLDER_RE, '.')
-      folders = folders.map((folder) => {
-        if (isAbsolutePath(target) || /^[~$%]/.test(target)) {
-          return target
+      const isCertain = !/&&|\|\||[({]/.test(before)
+      for (const folder of folders) {
+        const target = entered(folder)
+        // Only a look into the employee's own folder; asking for another place could already reach a network.
+        const exists =
+          created.has(trimmedFolder(target)) || (isInHome(target) && folderExists(original(target)))
+        if (!isCertain || !exists) {
+          otherwise.push(folder)
         }
-        return isAbsolutePath(folder) ? posix.join(folder, target) : `${folder}/${target}`
-      })
-      folders.forEach((folder) => seen.add(folder))
+        seen.add(target)
+      }
+      folders = [...new Set(folders.map(entered))]
+      if (seen.size > MAX_FOLDERS) {
+        return true
+      }
     } else {
-      const names = [program, ...args]
+      if (CREATE_FOLDER.has(program) && !/&&|\|\||[({]/.test(before)) {
+        args.forEach((arg) => created.add(trimmedFolder(posix.join(folders[0]!, toPosix(arg)))))
+      }
+      const names = [...values, ...fileArguments(command), ...targets, ...code]
         .flatMap((arg) => solid(arg).split(NAME_SEPARATORS))
-        .filter((name) => name !== '')
+        // `git show HEAD:.env`
+        .flatMap((name) => (program === 'git' ? [name, name.replace(/^[^:\\/]{2,}:/, '')] : [name]))
+        .filter((name) => name !== '' && !/^\$_\.\w+$/.test(name))
       // `dev~1` is a git revision.
       const isRevision = (name: string): boolean =>
         program === 'git' && !args.includes('--no-index') && !name.includes('\\')
       if (
-        folders.length > MAX_FOLDERS ||
         folders.some(isProtectedFolder) ||
         names.some((name) => !isRevision(name) && hasShortNameSegment(toPosix(name))) ||
         names.some((name) => namesProtectedPlace(name, folders))

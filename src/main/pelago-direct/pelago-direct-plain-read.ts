@@ -94,6 +94,15 @@ export function isPlainEmployeeFile(rawPath: string, scope: DirectReadScope): bo
   )
 }
 
+/** True when a link inside a shared folder's path leads to a secret or to somebody's own files. */
+export function isSecretBehindLink(realPath: string): boolean {
+  const path = posixPath(realPath)
+  const inCompany = /\/\.orca\/bots\/(.+)$/i.exec(path)?.[1]
+  return inCompany === undefined
+    ? isSensitiveWorkspaceSecretPath(path)
+    : !/^_(?:shared|departments)\//i.test(inCompany) || isSensitiveWorkspaceSecretPath(inCompany)
+}
+
 /** An ordinary file of an employee working for the owner in their own home, not in a coding worktree. */
 export function isOwnWorkingFile(
   rawPath: string,
