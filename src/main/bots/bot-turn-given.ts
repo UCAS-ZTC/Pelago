@@ -1,10 +1,18 @@
 // What a bot chat's agent was given, as far as Orca knows: per session, in memory.
 import type { BotMemoryTopics } from './bot-turn-memory-update'
-import { botMemoryKnown, botTurnFingerprint as fingerprint } from './bot-turn-memory-update'
+import {
+  botMemoryKnown,
+  botMemoryUpdateText,
+  botSoulFingerprint,
+  botSoulUpdateText,
+  botTurnFingerprint as fingerprint
+} from './bot-turn-memory-update'
 import type { BotTurnSkills } from './bot-turn-linked-skills'
 import type { BotTurnMemorySnapshot } from './bot-turn-memory-receipt'
 import type { BotHomeFiles } from './bot-preamble'
 import {
+  botFilesHeld,
+  type BotHeldFiles,
   botLaunchedTurnRules,
   type BotLaunchedRules,
   type BotTurnRules
@@ -18,8 +26,8 @@ export type BotTurnGiven = BotTurnSkills & {
   /** What the agent knows of MEMORY.md (`botMemoryKnown`), so a change sends only its lines; null:
    *  unknown. */
   memoryText: string | null
-  /** The files as the chat last had them. A resume leaves `soul` and `memory` unknown, so it sends
-   *  both; this only tells which of them changed. */
+  /** The files as the chat last had them. A resume without a receipt leaves `soul` and `memory`
+   *  unknown, so it sends both; this only tells which of them changed. */
   lastHad: { soul: string | null; memory: string | null }
   /** memory/ as the agent has seen it; null: unknown, so the next turn takes it as seen. */
   topics: BotMemoryTopics | null
@@ -51,12 +59,14 @@ export function launchedBotTurnGiven(launch: {
   prior: BotTurnGiven | undefined
 }): BotTurnGiven {
   const { files, delivered, prior } = launch
+  const now = { soul: botSoulFingerprint(files.soul), memory: fingerprint(files.memory) }
+  // A resumed agent still holds what its receipt names, also after Orca restarted.
+  const held = delivered ? now : botFilesHeld(launch.orcaRules.recorded, now)
   return {
     botId: launch.botId,
     folder: launch.folder,
-    soul: delivered ? fingerprint(files.soul) : null,
-    memory: delivered ? fingerprint(files.memory) : null,
-    memoryText: delivered ? botMemoryKnown(null, files.memory) : null,
+    ...held,
+    memoryText: held.memory === now.memory ? botMemoryKnown(null, files.memory) : null,
     lastHad: {
       soul: prior?.soul ?? prior?.lastHad.soul ?? null,
       memory: prior?.memory ?? prior?.lastHad.memory ?? null
@@ -72,5 +82,31 @@ export function launchedBotTurnGiven(launch: {
     skills: fingerprint(null),
     skillProjects: launch.skillProjects,
     orcaRules: botLaunchedTurnRules(launch.orcaRules)
+  }
+}
+
+/** What the next turn says of SOUL.md and MEMORY.md, and which of them differ from what the chat last had: a resend to
+ *  an agent whose copy is unknown is no change. An empty file is news only to a chat known to have had text in it. */
+export function botFileUpdates(
+  entry: BotTurnGiven,
+  files: BotHomeFiles,
+  now: { [File in keyof BotHeldFiles]: string }
+): { soulNow: string | null; memoryNow: string | null; soulChanged: boolean; memoryChanged: boolean } {
+  const empty = fingerprint(null)
+  const hadSoul = entry.soul ?? entry.lastHad.soul
+  const hadMemory = entry.memory ?? entry.lastHad.memory
+  const news = (text: string | null, key: string, held: string | null, had: string | null) =>
+    key !== held && (Boolean(text?.trim()) || (had ?? empty) !== empty)
+  const soulNow = news(files.soul, now.soul, entry.soul, hadSoul)
+    ? botSoulUpdateText(files.soul)
+    : null
+  const memoryNow = news(files.memory, now.memory, entry.memory, hadMemory)
+    ? botMemoryUpdateText(entry.memoryText, files.memory)
+    : null
+  return {
+    soulNow,
+    memoryNow,
+    soulChanged: soulNow !== null && now.soul !== hadSoul,
+    memoryChanged: memoryNow !== null && now.memory !== hadMemory
   }
 }

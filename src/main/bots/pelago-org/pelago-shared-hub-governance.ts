@@ -57,8 +57,11 @@ export function auditSnapshotLostSecrets(
   if (action === 'department.delete') {
     return false
   }
-  // Shared memory finds what to take out in the after copy too; a topic only writes the before copy.
-  const readsAfter = action.startsWith('shared_memory.') && typeof before.name !== 'string'
+  // Shared and department memory find what to take out in the after copy too; a topic only writes the before copy,
+  // and one added department line is named in it.
+  const readsAfter =
+    (action.startsWith('shared_memory.') && typeof before.name !== 'string') ||
+    (action === 'department.memory.set' && before.op !== 'append')
   return (
     before[SECRETS_REMOVED_KEY] === true || (readsAfter && after[SECRETS_REMOVED_KEY] === true)
   )
@@ -143,20 +146,24 @@ function scrubSerializedJson(
 
 /**
  * Sanitizes recent audits returned by `bots.org.state` for bot/CLI callers:
- * preserves scrubbed org-structure & shared-hub snapshots (never private memory/vault ACL/exec/SOUL diffs).
+ * preserves scrubbed org-structure & shared-hub snapshots (never private memory/vault ACL/exec/SOUL diffs), and
+ * department memory only for departments whose MEMORY.md the caller may read anyway.
  */
 export async function sanitizeOrgStateAuditsForRestrictedCaller(
   audits: readonly PelagoGovernanceAuditRecord[],
-  vaultSecrets?: readonly string[]
+  vaultSecrets?: readonly string[],
+  readableDepartmentIds: ReadonlySet<string> = new Set()
 ): Promise<PelagoGovernanceAuditRecord[]> {
+  const readable = (entry: PelagoGovernanceAuditRecord): boolean =>
+    entry.action === 'department.memory.set'
+      ? readableDepartmentIds.has(entry.targetId)
+      : RESTRICTED_READABLE_AUDIT_ACTIONS.has(entry.action)
   const needsScrub = audits.some(
-    (entry) =>
-      RESTRICTED_READABLE_AUDIT_ACTIONS.has(entry.action) &&
-      (entry.beforeJson !== null || entry.afterJson !== null)
+    (entry) => readable(entry) && (entry.beforeJson !== null || entry.afterJson !== null)
   )
   const secrets = needsScrub ? await loadVaultSecretsSafe(vaultSecrets) : []
   return audits.map((entry) => {
-    if (!RESTRICTED_READABLE_AUDIT_ACTIONS.has(entry.action)) {
+    if (!readable(entry)) {
       return { ...entry, beforeJson: null, afterJson: null }
     }
     const stripBeforeKeys =

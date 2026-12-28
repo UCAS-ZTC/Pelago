@@ -22,6 +22,10 @@ import {
   DEPARTMENT_MEMORY_APPEND_MAX_CHARS,
   departmentMemoryStates
 } from './pelago-department-memory-proposal'
+import {
+  departmentMemorySnapshot,
+  serializeDepartmentMemoryAppend
+} from './pelago-department-memory-snapshot'
 import { applyDepartmentDelete, applyDepartmentMemberAssign } from './pelago-department-mutations'
 import { departmentMemoryChangedText } from './pelago-governance-refusal-copy'
 import { serializeScrubbedAuditSnapshot } from './pelago-shared-hub-governance'
@@ -141,17 +145,14 @@ export async function applyApprovedDepartmentProposal(
           await writePelagoDepartmentMemory(rawDeptId, nextText)
         }
         return {
-          beforeJson: await serializeScrubbedAuditSnapshot({
-            deptId: rawDeptId,
-            op: 'append',
-            addedLine: alreadyPresent ? null : formatted
-          }),
-          afterJson: await serializeScrubbedAuditSnapshot({
-            deptId: rawDeptId,
-            op: 'append',
-            addedLine: formatted,
-            alreadyPresent
-          }),
+          beforeJson: await serializeDepartmentMemoryAppend(
+            { deptId: rawDeptId, addedLine: alreadyPresent ? null : formatted },
+            prev
+          ),
+          afterJson: await serializeDepartmentMemoryAppend(
+            { deptId: rawDeptId, addedLine: formatted, alreadyPresent },
+            nextText
+          ),
           auditTargetId: rawDeptId
         }
       })
@@ -173,8 +174,12 @@ export async function applyApprovedDepartmentProposal(
         throw new InvalidArgumentError(departmentMemoryChangedText())
       }
       return {
-        beforeJson: await serializeScrubbedAuditSnapshot({ deptId: parsed.deptId, text: prev }),
-        afterJson: await serializeScrubbedAuditSnapshot({ deptId: parsed.deptId, text: saved.text }),
+        beforeJson: await serializeScrubbedAuditSnapshot(
+          departmentMemorySnapshot(parsed.deptId, prev)
+        ),
+        afterJson: await serializeScrubbedAuditSnapshot(
+          departmentMemorySnapshot(parsed.deptId, saved.text)
+        ),
         auditTargetId: parsed.deptId
       }
     })

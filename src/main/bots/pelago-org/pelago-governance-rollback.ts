@@ -217,7 +217,7 @@ export async function rollbackPelagoAuditRecordWithDetail(
       case 'department.memory.set':
       case 'department.upsert':
       case 'group_meta.set':
-        await rollbackDepartmentAudit(runtime, audit, before)
+        await rollbackDepartmentAudit(runtime, audit, before, parseSnapshot(audit.afterJson))
         break
       case 'pipeline.upsert':
       case 'pipeline.toggle':

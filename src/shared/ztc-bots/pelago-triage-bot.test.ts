@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Bot } from '../../../../shared/bot-types'
+import type { Bot } from '../bot-types'
 import { pickTriageBot } from './pelago-triage-bot'
 
 const bot = (id: string, name: string, extra: Partial<Bot> = {}) =>
@@ -19,6 +19,14 @@ describe('pickTriageBot', () => {
     expect(pickTriageBot([WRITER, chief('chief')])?.id).toBe('chief')
     expect(pickTriageBot([WRITER])?.id).toBe('writer')
     expect(pickTriageBot([])).toBeNull()
+  })
+
+  it('finds the chief of staff by title, and else whoever leads the others', () => {
+    const titled = bot('titled', 'Ann', { org: { title: '\u5e55\u50da\u957f' } } as Partial<Bot>)
+    const lead = bot('lead', 'Ben')
+    const report = bot('report', 'Cid', { org: { managerBotId: 'lead' } } as Partial<Bot>)
+    expect(pickTriageBot([WRITER, titled])?.id).toBe('titled')
+    expect(pickTriageBot([WRITER, report, lead])?.id).toBe('lead')
   })
 
   it('never picks a paused employee', () => {

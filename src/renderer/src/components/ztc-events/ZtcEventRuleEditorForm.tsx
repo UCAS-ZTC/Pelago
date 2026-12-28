@@ -26,7 +26,7 @@ import {
   createInitialRuleDraft,
   type ZtcRuleDraft
 } from './ZtcEventRulePresets'
-import { pickTriageBot } from './pelago-triage-bot'
+import { pickTriageBot } from '../../../../shared/ztc-bots/pelago-triage-bot'
 import {
   applyTrustedOptInToToolRoutes,
   summarizeEventFormPipelineTrust,

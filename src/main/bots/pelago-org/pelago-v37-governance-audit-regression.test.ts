@@ -579,7 +579,7 @@ describe('v0.1.37 Finding #2: complete beforeJson/afterJson snapshots, rollback 
     const orgState = findMethod(PELAGO_ORG_METHODS, 'bots.org.state')
 
     // Chief (bot-cli caller) sees scrubbed org/dept snapshots, with departmentMemory & vaultAclSnapshots stripped on delete,
-    // and NULL for bot.configure & department.memory.set.
+    // and NULL for bot.configure & the memory of a department that no longer exists.
     const chiefRes = (await orgState.handler({} as never, makeChiefCtx())) as {
       recentAudits: PelagoGovernanceAuditRecord[]
     }

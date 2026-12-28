@@ -28,6 +28,7 @@ import {
 import { readZtcSharedDefaults } from '../../../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
 import { assertHumanOwner } from './bots-caller-gates'
+import { departmentsReadableByCallerBot } from './pelago-department-read-access'
 import { PELAGO_DEPARTMENT_METHODS } from './pelago-department-methods'
 import { PELAGO_ORG_AUDIT_METHODS } from './pelago-org-audit-methods'
 import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
@@ -81,7 +82,11 @@ export const PELAGO_ORG_METHODS = [
       const sanitizedAudits = isUntrustedCaller
         ? recentAudits.map((entry) => ({ ...entry, beforeJson: null, afterJson: null }))
         : isRestrictedCaller
-          ? await sanitizeOrgStateAuditsForRestrictedCaller(recentAudits)
+          ? await sanitizeOrgStateAuditsForRestrictedCaller(
+              recentAudits,
+              undefined,
+              departmentsReadableByCallerBot(context, departments)
+            )
           : recentAudits.map((entry) => ({
               ...entry,
               beforeJson: stripLegacyInlineSnapshot(entry.beforeJson)
