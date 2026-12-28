@@ -7,11 +7,13 @@ import {
   RotateCcw,
   XCircle
 } from 'lucide-react'
+import CommentMarkdown from '@/components/comment-markdown/CommentMarkdown'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Textarea } from '@/components/ui/textarea'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { botChatPreviewText } from '../../../../shared/bots/bot-chat-preview-text'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoDelegationGrantScope } from '../../../../shared/ztc-bots/pelago-org-schema'
 import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
@@ -285,15 +287,14 @@ export function PelagoDelegationRow({
           : ''}
       </div>
 
-      {item.summary ? (
-        <p
-          className={
-            expanded
-              ? 'min-w-0 break-words text-xs whitespace-pre-wrap text-foreground/90'
-              : 'line-clamp-2 min-w-0 break-words text-xs text-foreground/90'
-          }
-        >
-          {item.summary}
+      {item.summary && expanded ? (
+        <CommentMarkdown
+          content={item.summary}
+          className="min-w-0 break-words text-xs text-foreground/90"
+        />
+      ) : item.summary ? (
+        <p className="line-clamp-2 min-w-0 break-words text-xs text-foreground/90">
+          {botChatPreviewText(item.summary) || item.summary}
         </p>
       ) : null}
 
