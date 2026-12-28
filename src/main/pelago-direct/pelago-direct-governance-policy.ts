@@ -10,6 +10,10 @@ import {
   isSafeSingleGovernedBotCommand,
   isSafeSingleStructuredWorkerCommand
 } from './pelago-direct-bot-report-command'
+import {
+  BOT_COMMAND_REWRITE_REASON,
+  isRewritableBotCommand
+} from './pelago-direct-bot-command-rewrite'
 import { classifyBrowserActionGovernanceGate } from './pelago-direct-browser-governance'
 import {
   isOwnFileDeleteCommand,
@@ -298,6 +302,9 @@ export function classifyExecutionGovernanceGate(input: {
     input.permissionMode === 'full-access'
   ) {
     return { mode: 'pass' }
+  }
+  if (isRewritableBotCommand(rawCmd)) {
+    return { mode: 'deny', reason: BOT_COMMAND_REWRITE_REASON }
   }
   return buildShellGovernanceProposal(rawCmd, isIsolatedCommit, input)
 }

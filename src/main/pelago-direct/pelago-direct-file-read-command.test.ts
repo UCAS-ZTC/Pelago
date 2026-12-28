@@ -76,6 +76,23 @@ describe('plain file reads through the shell', () => {
     expect(gate(command, { launchDirectory: 'C:\\repo' }).mode).toBe('governance_proposal')
   })
 
+  it.each([
+    'pelago bot item add --title "Pair a channel" --description "File: D:\\\\work\\\\a.md" --status in-progress --json',
+    'pelago bot item comment 12 --text "cost < $5 & done!"',
+    'pelago bot item add --title "a"\n--description "b"'
+  ])('has the employee rewrite its own command instead of asking the owner: %s', (command) => {
+    const decision = gate(command)
+    expect(decision.mode === 'deny' && decision.reason).toContain('needs no owner approval')
+  })
+
+  it.each([
+    'pelago bot item list && rm -rf notes',
+    'pelago bot item list | node x.mjs',
+    'pelago bot item add --title "a" --description-file "C:\\\\x.txt"'
+  ])('still asks about a command that does more: %s', (command) => {
+    expect(gate(command).mode).toBe('governance_proposal')
+  })
+
   it('sends reads of a granted shared folder to the file tools too', () => {
     const folder = 'C:\\Users\\me\\.orca\\bots\\_departments\\ops\\deliverables'
     const command = `Get-Content "${folder}\\guide.md"`
