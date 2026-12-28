@@ -128,12 +128,12 @@ export function PelagoModelFabricRouteGroupsBlock({
         <div className="min-w-0 space-y-0.5">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
             <GitFork className="size-3.5 text-muted-foreground" aria-hidden />
-            <span>{t('pelago.modelFabric.groups.title', 'Route Groups (Cross-Provider)')}</span>
+            <span>{t('pelago.modelFabric.groups.title', 'Model groups')}</span>
           </div>
           <p className="text-3xs text-muted-foreground">
             {t(
               'pelago.modelFabric.groups.desc',
-              'Pool models across providers with automatic failover, rate-limit pacing, or Cheapest cost routing.'
+              'Put models from several services into one group. When one fails or gets too busy, the next takes over.'
             )}
           </p>
         </div>
@@ -145,7 +145,7 @@ export function PelagoModelFabricRouteGroupsBlock({
           onClick={() => setSheetState({ open: true, groupId: null })}
         >
           <Plus className="size-3.5" aria-hidden />
-          <span>{t('pelago.modelFabric.groups.addBtn', 'Add route group')}</span>
+          <span>{t('pelago.modelFabric.groups.addBtn', 'New group')}</span>
         </Button>
       </div>
 

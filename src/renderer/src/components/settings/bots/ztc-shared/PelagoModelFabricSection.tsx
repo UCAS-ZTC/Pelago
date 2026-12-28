@@ -210,14 +210,12 @@ function ModelFabricSectionBody({
         <div className="min-w-[min(240px,100%)] flex-1 basis-[260px] space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-sm font-semibold text-foreground">
-              {t('pelago.modelFabric.title', 'Custom Providers & Model Routing Center')}
+              {t('pelago.modelFabric.title', 'Model Routing Center: your AI models')}
             </h3>
-            {status ? (
-              <Badge variant={status.listening ? 'secondary' : 'outline'}>
+            {status?.listening ? (
+              <Badge variant="secondary">
                 <span className="text-3xs">
-                  {status.listening
-                    ? t('pelago.modelFabric.gateway.active', 'Loopback active (127.0.0.1)')
-                    : t('pelago.modelFabric.gateway.standby', 'Standby · 0 ports bound')}
+                  {t('pelago.modelFabric.gateway.active', 'Loopback active (127.0.0.1)')}
                 </span>
               </Badge>
             ) : null}
@@ -225,7 +223,7 @@ function ModelFabricSectionBody({
           <p className="max-w-[72ch] text-2xs leading-relaxed text-muted-foreground">
             {t(
               'pelago.modelFabric.desc',
-              'Custom endpoints, encrypted multi-key routing (Order/Rotate/Smart/Pace), cross-provider route groups, cache affinity, and 4-dialect loopback bridging (Anthropic · OpenAI · Responses · Gemini).'
+              'The AI services your employees use to think and answer. If one stops working, add another as a backup.'
             )}
           </p>
         </div>

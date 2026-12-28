@@ -5541,10 +5541,10 @@
       "drawerTitle": "员工工位",
       "closeDrawer": "关闭员工上下文抽屉",
       "paused": "已暂停",
-      "modelToolkit": "模型工具箱",
-      "engine": "当前引擎",
+      "modelToolkit": "使用的模型",
+      "engine": "运行方式",
       "model": "指定模型",
-      "switchHint": "使用下方输入框内联切换器，即可在 24 家模型源之间原地无损切换且保留完整对话历史。",
+      "switchHint": "在输入框下方可以换模型，聊天记录会保留。",
       "workspace": "工作区与记忆",
       "copyPathAria": "复制工作区路径",
       "spend7d": "近 7 天消耗",
@@ -7122,8 +7122,8 @@
       "ttftContextEstimateTitle": "正在读取约 {{tokens}} tokens 上下文，等待首个字输出"
     },
     "modelFabric": {
-      "title": "自定义供应商与模型路由中心",
-      "desc": "自定义端点、加密多密钥路由（顺序 / 轮询 / 智能 / 限流控速）、跨供应商路由组、缓存亲和与四协议回环互转（Anthropic · OpenAI · Responses · Gemini）。",
+      "title": "模型路由中心：已接入的 AI 模型",
+      "desc": "员工靠这里的 AI 服务思考和回答。可以多接入几个，一个用不了时换另一个。",
       "detectMagpieBtn": "检测本地网关",
       "addProviderBtn": "添加供应商",
       "loadFailed": "加载自定义供应商失败。",
@@ -7137,12 +7137,11 @@
       "syncShortBtn": "同步",
       "configureBtn": "配置",
       "gateway": {
-        "active": "回环网关运行中（127.0.0.1）",
-        "standby": "待机 · 0 端口占用"
+        "active": "回环网关运行中（127.0.0.1）"
       },
       "stats": {
         "enabled": "已启用 {{enabled}}/{{total}} 个供应商",
-        "inUse": "{{count}} 名员工使用中"
+        "inUse": "{{count}} 名员工单独选用"
       },
       "state": {
         "enabled": "已启用",
@@ -7242,11 +7241,11 @@
         "prefix": "提示词前缀哈希"
       },
       "groups": {
-        "title": "路由组（跨供应商）",
-        "desc": "组合多个供应商的模型，支持自动故障转移、限流控速或按最省成本路由。",
-        "addBtn": "新建路由组",
+        "title": "模型组",
+        "desc": "把几个服务的模型编成一组。一个出错或太忙时，自动换下一个。",
+        "addBtn": "新建模型组",
         "targetCount": "{{count}} 个目标模型",
-        "createTitle": "新建路由组",
+        "createTitle": "新建模型组",
         "settingsTitle": "路由策略",
         "labelPlaceholder": "例如：主力编码模型池",
         "idField": "路由组 ID",

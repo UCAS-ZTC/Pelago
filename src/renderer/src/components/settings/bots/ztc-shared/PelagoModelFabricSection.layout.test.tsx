@@ -48,7 +48,7 @@ describe('PelagoModelFabricSection responsive header (H-03)', () => {
   it('gives the title/description column a minimum wrap basis so narrow 960x700 viewports wrap action buttons cleanly', async () => {
     render(<PelagoModelFabricSection />)
     const heading = await screen.findByRole('heading', {
-      name: /Custom Providers & Model Routing Center/i
+      name: 'Model Routing Center: your AI models'
     })
     await waitFor(() => expect(mocks.listModelFabricProviders).toHaveBeenCalled())
 

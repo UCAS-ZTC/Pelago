@@ -45,12 +45,16 @@ export function PelagoModelFabricStatusStrip({
             total: status.totalProviderCount
           })}
         </span>
-        <span>·</span>
-        <span>
-          {t('pelago.modelFabric.stats.inUse', '{{count}} employee(s) routed', {
-            count: status.inUseBotCount
-          })}
-        </span>
+        {status.inUseBotCount > 0 ? (
+          <>
+            <span>·</span>
+            <span>
+              {t('pelago.modelFabric.stats.inUse', 'chosen by {{count}} employee(s)', {
+                count: status.inUseBotCount
+              })}
+            </span>
+          </>
+        ) : null}
       </div>
       {status.recoveredFromBackup ? (
         <div

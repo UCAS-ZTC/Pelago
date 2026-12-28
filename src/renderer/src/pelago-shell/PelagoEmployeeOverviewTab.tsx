@@ -222,11 +222,11 @@ export function PelagoEmployeeOverviewTab({
       <section className="space-y-2">
         <div className="flex items-center gap-1.5 text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
           <Cpu className="size-3" aria-hidden />
-          <span>{t('pelago.desk.modelToolkit', 'Model Toolkit')}</span>
+          <span>{t('pelago.desk.modelToolkit', 'Model')}</span>
         </div>
         <div className="space-y-2 rounded-xl border border-border/80 bg-background/60 p-3">
           <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="text-muted-foreground">{t('pelago.desk.engine', 'Engine')}</span>
+            <span className="text-muted-foreground">{t('pelago.desk.engine', 'Runs on')}</span>
             <span className="truncate font-medium text-foreground">{getAgentLabel(bot.agent)}</span>
           </div>
           {primaryModel ? (
@@ -240,7 +240,7 @@ export function PelagoEmployeeOverviewTab({
           <p className="text-3xs leading-relaxed text-muted-foreground">
             {t(
               'pelago.desk.switchHint',
-              'Use the inline composer switcher below to switch across 23 providers in place without losing chat history.'
+              'Switch the model under the message box. The conversation is kept.'
             )}
           </p>
           <Button

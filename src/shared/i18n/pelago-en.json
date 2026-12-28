@@ -2142,10 +2142,10 @@
       "drawerTitle": "Employee Desk",
       "closeDrawer": "Close employee context",
       "paused": "Paused",
-      "modelToolkit": "Model Toolkit",
-      "engine": "Engine",
+      "modelToolkit": "Model",
+      "engine": "Runs on",
       "model": "Model",
-      "switchHint": "Use the inline composer switcher below to switch across 24 providers in place without losing chat history.",
+      "switchHint": "Switch the model under the message box. The conversation is kept.",
       "workspace": "Workspace & Memory",
       "copyPathAria": "Copy workspace path",
       "spend7d": "7-Day Spend",
@@ -3723,8 +3723,8 @@
       "ttftContextEstimateTitle": "Reading ~{{tokens}} tokens of context before first token"
     },
     "modelFabric": {
-      "title": "Custom Providers & Model Routing Center",
-      "desc": "Custom endpoints, encrypted multi-key routing (Order/Rotate/Smart/Pace), cross-provider route groups, cache affinity, and 4-dialect loopback bridging (Anthropic · OpenAI · Responses · Gemini).",
+      "title": "Model Routing Center: your AI models",
+      "desc": "The AI services your employees use to think and answer. If one stops working, add another as a backup.",
       "detectMagpieBtn": "Detect local gateway",
       "addProviderBtn": "Add provider",
       "loadFailed": "Failed to load custom providers.",
@@ -3738,12 +3738,11 @@
       "syncShortBtn": "Sync",
       "configureBtn": "Configure",
       "gateway": {
-        "active": "Loopback active (127.0.0.1)",
-        "standby": "Standby · 0 ports bound"
+        "active": "Loopback active (127.0.0.1)"
       },
       "stats": {
         "enabled": "{{enabled}}/{{total}} providers enabled",
-        "inUse": "{{count}} employee(s) routed"
+        "inUse": "chosen by {{count}} employee(s)"
       },
       "state": {
         "enabled": "Enabled",
@@ -3843,11 +3842,11 @@
         "prefix": "Prompt prefix hash"
       },
       "groups": {
-        "title": "Route Groups (Cross-Provider)",
-        "desc": "Pool models across providers with automatic failover, rate-limit pacing, or Cheapest cost routing.",
-        "addBtn": "Add route group",
+        "title": "Model groups",
+        "desc": "Put models from several services into one group. When one fails or gets too busy, the next takes over.",
+        "addBtn": "New group",
         "targetCount": "{{count}} target(s)",
-        "createTitle": "New Route Group",
+        "createTitle": "New model group",
         "settingsTitle": "Routing Policy",
         "labelPlaceholder": "e.g. Fast Coding Pool",
         "idField": "Group ID",
