@@ -18,15 +18,18 @@ import {
   withPelagoDepartmentMemoryLock,
   writePelagoDepartmentMemoryChecked
 } from '../../../bots/pelago-org/pelago-department-memory'
+import { departmentMemorySnapshot } from '../../../bots/pelago-org/pelago-department-memory-snapshot'
 import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
-import { serializeScrubbedAuditSnapshot } from '../../../bots/pelago-org/pelago-shared-hub-governance'
+import {
+  scrubAuditText,
+  serializeScrubbedAuditSnapshot
+} from '../../../bots/pelago-org/pelago-shared-hub-governance'
 import { assertNoSecretsInStagedWrite } from '../../../bots/pelago-org/pelago-subordinate-fs-safe'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
 import { localDesktopOwnerOnly } from './bots-caller-gates'
-import { collectAuthorizedDepartmentsForDeliverables } from '../../../bots/pelago-shared-deliverables'
-import { resolveBotForZtcEventSession } from '../../../bots/ztc-events/ztc-event-producers'
+import { departmentsReadableByCallerBot } from './pelago-department-read-access'
 
 export type DeptGate = Awaited<ReturnType<typeof authorizePelagoGovernance>>
 export type BotDeptGate = Extract<DeptGate, { actorKind: 'bot' }>
@@ -84,8 +87,8 @@ export const recordDepartmentAudit = async (
     delegationId: gate.delegationId,
     action,
     targetId,
-    summary,
-    reason: reason ?? null,
+    summary: await scrubAuditText(summary),
+    reason: reason ? await scrubAuditText(reason) : null,
     beforeJson: await serializeScrubbedAuditSnapshot(before),
     afterJson: await serializeScrubbedAuditSnapshot(after)
   })
@@ -188,21 +191,9 @@ export const PELAGO_DEPARTMENT_AUX_METHODS = [
       if (!(await context.runtime.pelagoOrg.getDepartment(params.deptId))) {
         throw new InvalidArgumentError(`Department not found: ${params.deptId}`)
       }
-      const botCliAuth = getContextBotCliAuth(context)
-      if (botCliAuth !== null) {
-        const callerBot =
-          botCliAuth.kind === 'session'
-            ? resolveBotForZtcEventSession(
-                context.runtime,
-                botCliAuth.sessionId,
-                context.pairedDeviceId
-              )
-            : null
+      if (getContextBotCliAuth(context) !== null) {
         const departments = await context.runtime.pelagoOrg.listDepartments().catch(() => [])
-        const authorized = callerBot
-          ? collectAuthorizedDepartmentsForDeliverables(callerBot, departments)
-          : []
-        if (!authorized.some((dept) => dept.deptId === params.deptId)) {
+        if (!departmentsReadableByCallerBot(context, departments).has(params.deptId)) {
           throw new InvalidArgumentError(
             `Not authorized to read department MEMORY.md for ${params.deptId}.`
           )
@@ -261,8 +252,8 @@ export const PELAGO_DEPARTMENT_AUX_METHODS = [
           params.deptId,
           `Updated department MEMORY.md for "${dept.name}"`,
           params.reason,
-          { deptId: params.deptId, text: prev },
-          { deptId: params.deptId, text: res.text }
+          departmentMemorySnapshot(params.deptId, prev),
+          departmentMemorySnapshot(params.deptId, res.text)
         )
         return { ok: true as const, deptId: params.deptId, text: res.text, signature: res.signature }
       })
