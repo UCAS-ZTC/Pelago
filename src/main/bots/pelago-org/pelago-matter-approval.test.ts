@@ -1,0 +1,255 @@
+// One approval for a whole matter: the real execution gate, bridge and decision path over an in-memory company.
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { PelagoGovernanceProposalRecord } from '../../../shared/ztc-bots/pelago-governance-contract'
+import type { PelagoGovernancePolicy } from '../../../shared/ztc-bots/pelago-org-schema'
+import { createPelagoDirectExecutionGovernanceBridge } from '../../pelago-direct/pelago-direct-exec-governance'
+import { dispatchDirectToolCall } from '../../pelago-direct/pelago-direct-tool-dispatch'
+import { evaluateExecutionGovernanceGate } from '../../pelago-direct/pelago-direct-tool-exec-gate'
+import { clearExecutionApprovalWaitersForTests } from './pelago-exec-approval-registry'
+import {
+  CHAT_GRANT_TTL_MS,
+  clearMatterGrantsForTests,
+  findMatterGrant,
+  recordMatterGrant,
+  TASK_GRANT_TTL_MS
+} from './pelago-matter-approval-grants'
+import { decideAndApplyPelagoProposal } from './pelago-proposal-decision'
+
+type Delegation = { delegationId: string; parentDelegationId: string | null; status: string }
+
+let root = ''
+let home = ''
+let policy: PelagoGovernancePolicy = 'balanced'
+let paused = false
+let proposals: PelagoGovernanceProposalRecord[] = []
+let audits: Record<string, unknown>[] = []
+let delegations: Record<string, Delegation> = {}
+let sessionTask: Record<string, string> = {}
+
+const pending = () => proposals.filter((p) => p.status === 'pending')
+const settle = (id: string, status: 'approved' | 'rejected' | 'pending', note: string | null) => {
+  const row = proposals.find((p) => p.proposalId === id)
+  if (row) {
+    Object.assign(row, { status, decisionNote: note })
+  }
+  return row ?? null
+}
+
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the gate and decision path use only these members.
+const runtime = {
+  bots: {
+    enabled: () => true,
+    list: () => [
+      { id: 'writer', name: 'Writer', paused },
+      { id: 'lead', name: 'Lead', paused: false }
+    ]
+  },
+  pelagoOrg: {
+    findActiveDelegationForSession: async (sessionId: string) =>
+      delegations[sessionTask[sessionId] ?? ''] ?? null,
+    store: () => ({ getDelegation: async (id: string) => delegations[id] ?? null }),
+    createProposal: async (input: Record<string, unknown>) => {
+      const row = { ...input, status: 'pending', decisionNote: null, decidedAt: null, createdAt: 1 }
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: input carries the remaining record fields.
+      proposals.push(row as never)
+      return row
+    },
+    getProposal: async (id: string) => proposals.find((p) => p.proposalId === id) ?? null,
+    decideProposal: async (id: string, status: 'approved' | 'rejected', note: string | null) =>
+      settle(id, status, note),
+    revertProposalToPending: async (id: string) => settle(id, 'pending', null),
+    notifyProposalDecided: () => undefined,
+    recordAudit: async (input: Record<string, unknown>) => void audits.push(input)
+  }
+} as never
+
+const bridge = createPelagoDirectExecutionGovernanceBridge(runtime)
+
+function contextFor(sessionId: string, botId = 'writer') {
+  return {
+    sessionId,
+    agent: 'pelago-direct' as const,
+    turnScope: 't1',
+    launchDirectory: home,
+    permissionMode: 'accept-edits' as const,
+    interactionMode: 'default' as const,
+    readOnlyMode: null,
+    alwaysAllowed: new Set<string>(),
+    secrets: [],
+    isBotHomeSession: true,
+    botId,
+    initialBotId: botId,
+    actsForOwner: true,
+    pelagoDirectCollab: { readGovernancePolicy: async () => policy, executionGovernance: bridge },
+    sink: { appendItem: vi.fn(), publish: vi.fn() },
+    signal: new AbortController().signal,
+    emitApprovalWaitNotice: vi.fn()
+  }
+}
+
+function run(sessionId: string, command: string, botId = 'writer') {
+  const args = { command }
+  const ctx = contextFor(sessionId, botId)
+  const call = { callId: 'c', name: 'run_shell', argsJson: JSON.stringify(args) }
+  return { ctx, gate: evaluateExecutionGovernanceGate(call, args, ctx as never, false) }
+}
+
+async function nextPending(count = 1): Promise<PelagoGovernanceProposalRecord> {
+  await vi.waitFor(() => expect(pending()).toHaveLength(count))
+  return pending()[0]!
+}
+
+const approve = (proposalId: string, scope?: 'once' | 'matter') =>
+  decideAndApplyPelagoProposal(runtime, { proposalId, decision: 'approved', scope })
+
+beforeEach(() => {
+  root = realpathSync(mkdtempSync(join(tmpdir(), 'pelago-matter-')))
+  home = join(root, '.orca', 'bots', 'writer')
+  mkdirSync(home, { recursive: true })
+  policy = 'balanced'
+  paused = false
+  proposals = []
+  audits = []
+  delegations = {
+    'D-root': { delegationId: 'D-root', parentDelegationId: null, status: 'in_progress' },
+    'D-child': { delegationId: 'D-child', parentDelegationId: 'D-root', status: 'in_progress' },
+    'D-other': { delegationId: 'D-other', parentDelegationId: null, status: 'in_progress' }
+  }
+  sessionTask = { lead: 'D-root', writer: 'D-child', other: 'D-other' }
+})
+
+afterEach(() => {
+  clearExecutionApprovalWaitersForTests()
+  clearMatterGrantsForTests()
+  rmSync(root, { recursive: true, force: true })
+})
+
+describe('approving a whole matter', () => {
+  it('lets everyone on the task go on, and keeps asking for other tasks and for risky commands', async () => {
+    const first = run('writer', 'npm run build')
+    const asked = await nextPending()
+    expect(JSON.parse(asked.payloadJson).matterScope).toBe('work')
+    expect((await approve(asked.proposalId, 'matter')).ok).toBe(true)
+    await expect(first.gate).resolves.toMatchObject({ kind: 'approved' })
+
+    for (const again of [run('writer', 'python make.py'), run('lead', 'npm test', 'lead')]) {
+      await expect(again.gate).resolves.toMatchObject({
+        kind: 'approved',
+        approvedProposalId: asked.proposalId
+      })
+      expect(again.ctx.emitApprovalWaitNotice).not.toHaveBeenCalled()
+    }
+    expect(proposals).toHaveLength(1)
+
+    void run('other', 'npm test').gate
+    await nextPending(1)
+    void run('writer', 'git push origin main').gate
+    await nextPending(2)
+    expect(JSON.parse(pending()[1]!.payloadJson).matterScope).toBeUndefined()
+  })
+
+  it('answers the requests of the same matter that are already waiting', async () => {
+    const waiting = [run('writer', 'npm run a'), run('lead', 'npm run b', 'lead')]
+    const risky = run('writer', 'rm -rf out')
+    await nextPending(3)
+    const first = proposals.find((p) => p.targetId === 'npm run a')!
+    await approve(first.proposalId, 'matter')
+    for (const { gate } of waiting) {
+      await expect(gate).resolves.toMatchObject({ kind: 'approved' })
+    }
+    expect(pending().map((p) => p.targetId)).toEqual(['rm -rf out'])
+    await decideAndApplyPelagoProposal(runtime, {
+      proposalId: pending()[0]!.proposalId,
+      decision: 'rejected'
+    })
+    await expect(risky.gate).resolves.toMatchObject({ kind: 'deny' })
+  })
+
+  it('covers one request only when the owner approves just once', async () => {
+    const first = run('writer', 'npm run build')
+    await approve((await nextPending()).proposalId)
+    await first.gate
+    void run('writer', 'npm run build').gate
+    await nextPending()
+    expect(proposals).toHaveLength(2)
+  })
+
+  it('ends with the task, with a new governance mode, and with time', async () => {
+    const matter = { matterKey: 'task:D-root', scopeKey: 'work', governancePolicy: 'balanced' as const }
+    recordMatterGrant(matter, 'P-1')
+    delegations['D-root']!.status = 'accepted'
+    void run('writer', 'npm test').gate
+    await nextPending()
+    delegations['D-root']!.status = 'in_progress'
+
+    expect(findMatterGrant({ ...matter, governancePolicy: 'approval' })).toBeNull()
+    expect(findMatterGrant(matter)).toBeNull()
+
+    recordMatterGrant(matter, 'P-2', 0)
+    expect(findMatterGrant(matter, TASK_GRANT_TTL_MS - 1)).toBe('P-2')
+    expect(findMatterGrant(matter, TASK_GRANT_TTL_MS)).toBeNull()
+    const chat = { ...matter, matterKey: 'chat:s' }
+    recordMatterGrant(chat, 'P-3', 0)
+    expect(findMatterGrant(chat, CHAT_GRANT_TTL_MS)).toBeNull()
+  })
+
+  it('does not let a paused employee use an earlier approval', async () => {
+    recordMatterGrant({ matterKey: 'task:D-root', scopeKey: 'work', governancePolicy: 'balanced' }, 'P-1')
+    paused = true
+    await expect(run('writer', 'npm test').gate).resolves.toMatchObject({ kind: 'deny' })
+  })
+
+  it('refuses a whole-matter answer from a phone or for a request that stands alone', async () => {
+    void run('writer', 'git push').gate
+    const alone = await nextPending()
+    await expect(approve(alone.proposalId, 'matter')).rejects.toThrow(/only be approved on its own/)
+    await expect(
+      decideAndApplyPelagoProposal(runtime, {
+        proposalId: alone.proposalId,
+        decision: 'approved',
+        scope: 'matter',
+        origin: 'paired-device'
+      })
+    ).rejects.toThrow(/desktop host/)
+    expect(pending()).toHaveLength(1)
+  })
+})
+
+describe('deleting files', () => {
+  const remove = (path: string) =>
+    dispatchDirectToolCall(
+      { callId: 'c', name: 'delete_file', argsJson: JSON.stringify({ path }) },
+      contextFor('writer') as never
+    )
+
+  it('runs without asking for an ordinary own file, and saves what is needed to undo it', async () => {
+    writeFileSync(join(home, 'plan.txt'), 'plan')
+    await expect(remove('plan.txt')).resolves.toMatchObject({ kind: 'result' })
+    expect(existsSync(join(home, 'plan.txt'))).toBe(false)
+    expect(proposals).toHaveLength(0)
+    expect(audits).toHaveLength(1)
+    expect(JSON.parse(String(audits[0]!.beforeJson)).blobId).toBeTruthy()
+  })
+
+  it.each(['SOUL.md', '.env'])('still asks before deleting %s', async (name) => {
+    writeFileSync(join(home, name), 'x')
+    void remove(name)
+    const asked = await nextPending()
+    expect(JSON.parse(asked.payloadJson).matterScope).toBeUndefined()
+    expect(existsSync(join(home, name))).toBe(true)
+  })
+
+  it('still asks when the file is too large to save, and in strict mode', async () => {
+    writeFileSync(join(home, 'big.bin'), Buffer.alloc(3 * 1024 * 1024))
+    void remove('big.bin')
+    await nextPending(1)
+    policy = 'approval'
+    writeFileSync(join(home, 'plan.txt'), 'plan')
+    void remove('plan.txt')
+    await nextPending(2)
+    expect(JSON.parse(pending()[1]!.payloadJson).matterScope).toBe('work')
+  })
+})

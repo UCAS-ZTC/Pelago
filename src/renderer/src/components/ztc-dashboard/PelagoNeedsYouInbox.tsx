@@ -19,6 +19,7 @@ import {
   actOnPelagoDelegationRpc,
   decidePelagoProposal,
   resolveExternalCliAskRpc,
+  type PelagoApprovalScope,
   type PelagoOrgRpcTarget,
   type PelagoOrgStateSnapshot
 } from '../pelago-org/pelago-org-client'
@@ -155,14 +156,17 @@ export function PelagoNeedsYouInbox({
   const decideProposal = (
     proposalId: string,
     decision: 'approved' | 'rejected',
-    expectedScreenAskId?: string
+    expectedScreenAskId?: string,
+    scope?: PelagoApprovalScope
   ) =>
     runDecision(
       `approval:${proposalId}`,
-      decision === 'approved'
+      scope === 'matter'
+        ? t('ztc.org.matter.approvedToast', 'Approved for the whole matter.')
+        : decision === 'approved'
         ? t('ztc.org.proposals.approvedToast', 'Proposal approved and applied.')
         : t('ztc.org.proposals.rejectedToast', 'Proposal rejected.'),
-      () => decidePelagoProposal({ proposalId, decision, expectedScreenAskId }, target)
+      () => decidePelagoProposal({ proposalId, decision, expectedScreenAskId, ...(scope ? { scope } : {}) }, target)
     )
 
   const resolveCliAsk = (askId: string, decision: 'allow' | 'deny', expectedScreenAskId: string) =>
@@ -340,8 +344,8 @@ export function PelagoNeedsYouInbox({
               setSelectedIdx(idx)
               void activateItem(item)
             }}
-            onDecideProposal={(id, decision, expectedScreenAskId) =>
-              void decideProposal(id, decision, expectedScreenAskId)
+            onDecideProposal={(id, decision, expectedScreenAskId, scope) =>
+              void decideProposal(id, decision, expectedScreenAskId, scope)
             }
             onResolveExternalCliAsk={(askId, decision, expectedScreenAskId) =>
               void resolveCliAsk(askId, decision, expectedScreenAskId)

@@ -12,7 +12,7 @@ import {
 } from './pelago-direct-background-promotion'
 import { buildDirectJournalIdentity } from './pelago-direct-journal-input'
 import { buildDirectJournalPayload, scrubDirectToolText } from './pelago-direct-output-sanitizer'
-import { type DirectReadScope, isPlainEmployeeRead } from './pelago-direct-plain-read'
+import { type DirectReadScope, isPlainEmployeeFile } from './pelago-direct-plain-read'
 import { isSensitiveWorkspaceSecretPath } from './pelago-direct-path-sandbox'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import {
@@ -164,7 +164,7 @@ export function collectApprovedSensitiveReadPaths(
   if (
     sensitiveReadArg &&
     (isSensitiveWorkspaceSecretPath(sensitiveReadArg) ||
-      isPlainEmployeeRead(sensitiveReadArg, liveCtx))
+      isPlainEmployeeFile(sensitiveReadArg, liveCtx))
   ) {
     approved.push(sensitiveReadArg)
     if (isAbsolute(sensitiveReadArg) && liveCtx.launchDirectory) {

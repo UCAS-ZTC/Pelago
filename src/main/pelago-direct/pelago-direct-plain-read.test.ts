@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { collectApprovedSensitiveReadPaths } from './pelago-direct-background-promotion-dispatch'
 import { classifyExecutionGovernanceGate } from './pelago-direct-governance-policy'
-import { isPlainEmployeeRead } from './pelago-direct-plain-read'
+import { isPlainEmployeeFile } from './pelago-direct-plain-read'
 import { resolveSandboxedReadPath, withApprovedSensitiveReadPath } from './pelago-direct-path-sandbox'
 import { classifyDirectToolPolicy } from './pelago-direct-tool-policy'
 
@@ -93,8 +93,8 @@ describe('reads inside an employee home', () => {
 
   it('does not free other dot-folders, whose settings may hold tokens', () => {
     const scope = { launchDirectory: POSIX_HOME, actsForOwner: true }
-    expect(isPlainEmployeeRead('.mcp.json', scope)).toBe(false)
-    expect(isPlainEmployeeRead('.claude/settings.json', scope)).toBe(false)
+    expect(isPlainEmployeeFile('.mcp.json', scope)).toBe(false)
+    expect(isPlainEmployeeFile('.claude/settings.json', scope)).toBe(false)
   })
 
   it('opens the file through the sandbox, and only that file', async () => {

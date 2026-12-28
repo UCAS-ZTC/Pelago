@@ -66,6 +66,10 @@ export function isPelagoIrreversibleGovernanceAction(action: PelagoGovernanceAct
   return PELAGO_IRREVERSIBLE_GOVERNANCE_ACTIONS.has(action)
 }
 
+/** What one approval may cover for the rest of a matter: its commands and file changes, one external tool,
+ *  one website, or web searches. */
+export type PelagoMatterScopeKind = 'work' | 'tool' | 'site' | 'search'
+
 export type PelagoExecProposalPayload = {
   kind: 'exec_approval'
   action: PelagoExecutionGovernanceAction
@@ -93,6 +97,8 @@ export type PelagoExecProposalPayload = {
   fingerprint: string
   priorSha256?: string | null
   governancePolicy: 'balanced' | 'autonomous' | 'approval'
+  /** Set when the owner may approve the whole matter; absent when this request always stands alone. */
+  matterScope?: PelagoMatterScopeKind
 }
 
 export type PelagoExecFileBeforeSnapshot = {
@@ -277,6 +283,8 @@ export const PelagoProposalDecideParams = lazyZodSchema(() =>
     proposalId: z.string().min(1),
     decision: z.enum(['approved', 'rejected']),
     note: z.string().max(400).optional(),
+    /** `matter` also approves later requests of the same kind for this matter; absent means this one only. */
+    scope: z.enum(['once', 'matter']).optional(),
     /** Optional ScreenAskID anti-race content hash; mismatch rejects with 409 conflict. */
     expectedScreenAskId: z.string().trim().min(1).max(64).optional()
   })

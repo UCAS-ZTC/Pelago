@@ -17,6 +17,7 @@ import { pelagoPipelineSnapshotsRoot } from '../bots/pelago-pipelines/pelago-pip
 import { isDescendantOrEqual } from '../filesystem/local-file-io/filesystem-path-containment'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
+import type { MatterScope } from './pelago-direct-matter-scope'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 
 const execFileAsync = promisify(execFile)
@@ -69,9 +70,17 @@ export type PelagoDirectExecutionGovernanceBridge = {
     fingerprint: string
     priorSha256?: string | null
     governancePolicy: PelagoGovernancePolicy
+    matterScope?: MatterScope | null
     extraSecrets?: readonly string[]
     signal?: AbortSignal
   }) => Promise<ExecutionApprovalDecision & { proposalId?: string }>
+
+  /** The owner's earlier approval of this whole matter, when it covers the request. */
+  approvedMatterProposalId?: (input: {
+    sessionId: string
+    matterScope: MatterScope
+    governancePolicy: PelagoGovernancePolicy
+  }) => Promise<string | null>
 
   capturePreFileSnapshot: (input: {
     absPath: string

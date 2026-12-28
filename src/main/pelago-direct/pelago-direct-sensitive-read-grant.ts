@@ -1,7 +1,7 @@
 // Scoped Gate-1 approval store & sensitive/protected path assertions for Pelago Direct path sandboxing.
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { PathSandboxError, toDisplayRelPath } from './pelago-direct-path-primitives'
-import { type DirectReadScope, isPlainEmployeeRead } from './pelago-direct-plain-read'
+import { type DirectReadScope, isPlainEmployeeFile } from './pelago-direct-plain-read'
 import {
   isSensitiveWorkspaceSecretPath,
   normalizeDirectPolicyPath
@@ -69,7 +69,7 @@ export function assertSensitiveReadAllowed(
     return
   }
   const realTarget = candidates.at(-1)
-  if (options?.actsForOwner === true && realTarget && isPlainEmployeeRead(realTarget, options)) {
+  if (options?.actsForOwner === true && realTarget && isPlainEmployeeFile(realTarget, options)) {
     return
   }
   if (options?.actsForOwner === false) {

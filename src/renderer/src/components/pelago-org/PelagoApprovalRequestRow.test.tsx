@@ -83,6 +83,25 @@ describe('PelagoApprovalRequestRow', () => {
     expect(onDecide).toHaveBeenCalledWith('rejected')
   })
 
+  it('offers the whole matter first, says what that allows, and still lets one request through alone', () => {
+    const command = { toolName: 'run_shell', command: 'npm test', irreversible: true }
+    const { container, onDecide } = renderRow(
+      execProposal('exec.shell', { ...command, matterScope: 'work' })
+    )
+    expect(container.textContent).toContain('Covers everyone working on this task')
+    fireEvent.click(screen.getByRole('button', { name: 'Approve this matter' }))
+    expect(onDecide).toHaveBeenLastCalledWith('approved', 'matter')
+    fireEvent.click(screen.getByRole('button', { name: 'Just this once' }))
+    expect(onDecide).toHaveBeenLastCalledWith('approved')
+    cleanup()
+
+    const alone = renderRow(execProposal('exec.shell', command))
+    expect(alone.container.textContent).not.toContain('Whole matter')
+    expect(screen.queryByRole('button', { name: 'Just this once' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
+    expect(alone.onDecide).toHaveBeenLastCalledWith('approved')
+  })
+
   it('promises a restore only when the file change can be restored', () => {
     const file = { toolName: 'write_file', displayPath: 'src/a.ts' }
     renderRow(execProposal('exec.file_write', { ...file, irreversible: false }))

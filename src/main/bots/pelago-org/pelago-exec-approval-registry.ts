@@ -1,5 +1,6 @@
 // Process-wide in-memory waiter registry bridging suspended execution tool calls to durable governance proposals.
 import type { PelagoExecutionGovernanceAction } from '../../../shared/ztc-bots/pelago-governance-contract'
+import { isSameApprovalMatter, type ApprovalMatter } from './pelago-matter-approval-grants'
 
 export type ExecutionApprovalDecision = {
   approved: boolean
@@ -15,6 +16,8 @@ type PendingExecutionWaiter = {
   action: PelagoExecutionGovernanceAction
   fingerprint: string
   createdAt: number
+  /** Set when one approval may cover the whole matter this request belongs to. */
+  matter?: ApprovalMatter
   resolve: (decision: ExecutionApprovalDecision) => void
 }
 
@@ -63,6 +66,7 @@ export function registerExecutionApprovalWaiter(input: {
   delegationId?: string | null
   action: PelagoExecutionGovernanceAction
   fingerprint: string
+  matter?: ApprovalMatter
   signal?: AbortSignal
 }): { promise: Promise<ExecutionApprovalDecision>; cancel: () => void } {
   let settled = false
@@ -112,6 +116,7 @@ export function registerExecutionApprovalWaiter(input: {
     action: input.action,
     fingerprint: input.fingerprint,
     createdAt: Date.now(),
+    ...(input.matter ? { matter: input.matter } : {}),
     resolve: finish
   })
   notifySessionPendingChanged(input.sessionId)
@@ -152,6 +157,7 @@ export function getPendingExecutionApprovalWaiter(proposalId: string): {
   action: PelagoExecutionGovernanceAction
   fingerprint: string
   createdAt: number
+  matter?: ApprovalMatter
 } | null {
   const w = waitersByProposalId.get(proposalId)
   if (!w) {
@@ -163,8 +169,16 @@ export function getPendingExecutionApprovalWaiter(proposalId: string): {
     delegationId: w.delegationId,
     action: w.action,
     fingerprint: w.fingerprint,
-    createdAt: w.createdAt
+    createdAt: w.createdAt,
+    ...(w.matter ? { matter: w.matter } : {})
   }
+}
+
+/** Requests now waiting that an approval of `matter` also answers. */
+export function pendingProposalIdsForMatter(matter: ApprovalMatter): string[] {
+  return Array.from(waitersByProposalId.values())
+    .filter((w) => w.matter && isSameApprovalMatter(w.matter, matter))
+    .map((w) => w.proposalId)
 }
 
 /** True when any session in `sessionIds` currently has an execution tool call paused for Founder approval. */

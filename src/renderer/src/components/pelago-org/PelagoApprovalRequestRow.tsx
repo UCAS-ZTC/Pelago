@@ -19,6 +19,7 @@ import {
   formatPrettyJson,
   isGovernanceProposalIrreversible
 } from './pelago-governance-format'
+import type { PelagoApprovalScope } from './pelago-org-client'
 import { useMarkApprovalSeen } from './use-mark-approval-seen'
 
 const PRE_CLASS =
@@ -51,7 +52,7 @@ export function PelagoApprovalRequestRow({
   busyDecision: 'approved' | 'rejected' | null
   note: string
   onNoteChange: (note: string) => void
-  onDecide: (decision: 'approved' | 'rejected') => void
+  onDecide: (decision: 'approved' | 'rejected', scope?: PelagoApprovalScope) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const locale = useIntlLocale()
@@ -142,21 +143,44 @@ export function PelagoApprovalRequestRow({
             {about.rejectEffect}
           </Fact>
         ) : null}
+        {about.matterEffect ? (
+          <Fact label={t('ztc.org.approvalField.matter', 'Whole matter')}>{about.matterEffect}</Fact>
+        ) : null}
       </dl>
 
       <div className="flex flex-wrap items-center gap-1">
-        <Button type="button" size="xs" disabled={busy} onClick={() => onDecide('approved')}>
+        <Button
+          type="button"
+          size="xs"
+          disabled={busy}
+          onClick={() =>
+            about.matterEffect ? onDecide('approved', 'matter') : onDecide('approved')
+          }
+        >
           {busyDecision === 'approved' ? (
             <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
           ) : (
             <Check className="size-3" aria-hidden />
           )}
           <span>
-            {hasStagedDiff
-              ? t('ztc.org.proposals.approveAndActivate', 'Approve & Activate')
-              : t('ztc.org.proposals.approve', 'Approve')}
+            {about.matterEffect
+              ? t('ztc.org.matter.approve', 'Approve this matter')
+              : hasStagedDiff
+                ? t('ztc.org.proposals.approveAndActivate', 'Approve & Activate')
+                : t('ztc.org.proposals.approve', 'Approve')}
           </span>
         </Button>
+        {about.matterEffect ? (
+          <Button
+            type="button"
+            size="xs"
+            variant="secondary"
+            disabled={busy}
+            onClick={() => onDecide('approved')}
+          >
+            {t('ztc.org.matter.approveOnce', 'Just this once')}
+          </Button>
+        ) : null}
         <Button
           type="button"
           size="xs"

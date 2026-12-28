@@ -17,6 +17,7 @@ import {
   resolveExecutionApprovalWaiter
 } from './pelago-exec-approval-registry'
 import { applyApprovedPelagoProposal } from './pelago-governance-executor'
+import { decideWithMatterScope } from './pelago-matter-approval-decision'
 
 const proposalDecisionQueues = new Map<string, Promise<void>>()
 
@@ -78,10 +79,17 @@ export function decideAndApplyPelagoProposal(
     note?: string | null
     origin?: ProposalDecisionOrigin
     expectedScreenAskId?: string
+    /** `matter` also approves later requests of the same kind for this matter. */
+    scope?: 'once' | 'matter'
   }
 ): Promise<DecidePelagoProposalResult> {
   return runKeyedSerializedOperation(proposalDecisionQueues, input.proposalId, () =>
-    decideAndApplyPelagoProposalLocked(runtime, input)
+    decideWithMatterScope(
+      runtime,
+      input,
+      () => decideAndApplyPelagoProposalLocked(runtime, input),
+      decideAndApplyPelagoProposal
+    )
   )
 }
 

@@ -345,7 +345,7 @@
       "remoteUnsupported": "This remote host runs an older version without Pelago organization support. Update the remote host to manage it here.",
       "policy": {
         "ownerOnlyBadge": "Founder only",
-        "balancedDesc": "Normal shared files, isolated branch work, and routine org updates run immediately under {{label}} with real snapshot rollback. File deletes, arbitrary shell commands, external MCP tools & employee creation queue for approval.",
+        "balancedDesc": "Normal shared files, isolated branch work, and routine org updates run immediately under {{label}} with real snapshot rollback. Ordinary file deletes are restorable and run without asking. Commands and external MCP tools need one approval per matter; publishing, reading secrets, recognized bulk deletes & employee creation are asked each time.",
         "autonomousDesc": "Employees execute file, branch, and rule actions freely within budget & path guardrails. Still enforces owner provenance & real file/branch audit rollback.",
         "approvalDesc": "Every mutating file write/delete, non-readonly terminal command, external MCP tool, branch commit, and global org edit pauses in the approval inbox (Desktop & IM) until you approve."
       },
@@ -411,7 +411,19 @@
         "task": "For task",
         "reason": "Reason",
         "ifApproved": "If approved",
-        "ifRejected": "If rejected"
+        "ifRejected": "If rejected",
+        "matter": "Whole matter"
+      },
+      "matter": {
+        "approve": "Approve this matter",
+        "approveOnce": "Just this once",
+        "approvedToast": "Approved for the whole matter.",
+        "work": "More commands and file changes run without asking. Commands Pelago recognizes as deleting, publishing, using the network or reading secrets still ask each time; a script that does this may not be recognized.",
+        "tool": "This external tool can be used again without asking.",
+        "site": "This website can be opened again without asking.",
+        "search": "More web searches run without asking.",
+        "untilTaskEnds": "Covers everyone working on this task. Ends when the task ends, after 24 hours at most.",
+        "untilChatExpires": "Covers this chat only. Ends after 4 hours."
       },
       "approvalLabel": {
         "sensitive_read": "Read Protected File",

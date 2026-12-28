@@ -8,7 +8,10 @@ import {
   type PelagoApprovalRequestInput,
   type PelagoApprovalRequestKind
 } from '../../../../shared/ztc-bots/pelago-approval-request-kind'
-import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
+import type {
+  PelagoGovernanceProposalRecord,
+  PelagoMatterScopeKind
+} from '../../../../shared/ztc-bots/pelago-governance-contract'
 
 export type ApprovalEffectKey = PelagoApprovalRequestKind | 'file_write_final' | 'file_delete_final'
 
@@ -39,6 +42,14 @@ export const APPROVAL_EFFECT_COPY: Record<ApprovalEffectKey, string> = {
   org_change: 'The change takes effect right away.'
 }
 
+/** What stays approved after "approve this matter"; i18n key `ztc.org.matter.<kind>`. */
+export const MATTER_EFFECT_COPY: Record<PelagoMatterScopeKind, string> = {
+  work: 'More commands and file changes run without asking. Commands Pelago recognizes as deleting, publishing, using the network or reading secrets still ask each time; a script that does this may not be recognized.',
+  tool: 'This external tool can be used again without asking.',
+  site: 'This website can be opened again without asking.',
+  search: 'More web searches run without asking.'
+}
+
 const LABEL_COPY: Partial<Record<PelagoApprovalRequestKind, string>> = {
   sensitive_read: 'Read Protected File',
   im_send_file: 'Send File to IM',
@@ -61,6 +72,8 @@ export type ApprovalDescription = {
   approveEffect: string
   /** Null when rejecting does more than cancel the request. */
   rejectEffect: string | null
+  /** What approving the whole matter allows, and until when; null when this request stands alone. */
+  matterEffect: string | null
 }
 
 /** The label for requests whose governance action names something else; null keeps the action's label. */
@@ -87,6 +100,26 @@ export function approvalHeadline(
   return t(`ztc.org.approvalAsk.${kind}`, PELAGO_APPROVAL_ASK_COPY[kind], {
     actor: proposal.actorBotName
   })
+}
+
+/** Null unless the host offers to approve the whole matter. */
+export function approvalMatterEffect(
+  proposal: PelagoApprovalRequestInput & { delegationId: string | null },
+  t: Translate
+): string | null {
+  const scope = parsePelagoApprovalPayload(proposal.payloadJson)?.matterScope
+  if (typeof scope !== 'string' || !Object.hasOwn(MATTER_EFFECT_COPY, scope)) {
+    return null
+  }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: checked against the keys above.
+  const kind = scope as PelagoMatterScopeKind
+  const until = proposal.delegationId
+    ? t(
+        'ztc.org.matter.untilTaskEnds',
+        'Covers everyone working on this task. Ends when the task ends, after 24 hours at most.'
+      )
+    : t('ztc.org.matter.untilChatExpires', 'Covers this chat only. Ends after 4 hours.')
+  return `${t(`ztc.org.matter.${kind}`, MATTER_EFFECT_COPY[kind])} ${until}`
 }
 
 export function describeApproval(
@@ -122,6 +155,7 @@ export function describeApproval(
         )
       : kind === 'org_change'
         ? t('ztc.org.approvalEffect.rejectChange', 'Nothing is changed.')
-        : null
+        : null,
+    matterEffect: approvalMatterEffect(proposal, t)
   }
 }

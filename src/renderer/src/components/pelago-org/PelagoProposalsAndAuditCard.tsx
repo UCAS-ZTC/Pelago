@@ -15,7 +15,11 @@ import type {
 } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import { PelagoApprovalRequestRow } from './PelagoApprovalRequestRow'
 import { PelagoGovernanceAuditCard } from './PelagoGovernanceAuditCard'
-import { decidePelagoProposal, type PelagoOrgRpcTarget } from './pelago-org-client'
+import {
+  decidePelagoProposal,
+  type PelagoApprovalScope,
+  type PelagoOrgRpcTarget
+} from './pelago-org-client'
 
 export { canRollbackAuditEntry } from './PelagoGovernanceAuditCard'
 
@@ -53,7 +57,8 @@ export function PelagoProposalsAndAuditCard({
 
   const handleDecide = async (
     proposal: PelagoGovernanceProposalRecord,
-    decision: 'approved' | 'rejected'
+    decision: 'approved' | 'rejected',
+    scope?: PelagoApprovalScope
   ) => {
     const { proposalId } = proposal
     if (busyIdsRef.current.has(proposalId)) {
@@ -73,6 +78,7 @@ export function PelagoProposalsAndAuditCard({
             {
               proposalId,
               decision,
+              ...(scope ? { scope } : {}),
               expectedScreenAskId: computeScreenAskIdForProposal(proposal),
               ...(note ? { note } : {})
             },
@@ -86,7 +92,9 @@ export function PelagoProposalsAndAuditCard({
             })
           }
           toast.success(
-            decision === 'approved'
+            scope === 'matter'
+              ? t('ztc.org.matter.approvedToast', 'Approved for the whole matter.')
+              : decision === 'approved'
               ? t('ztc.org.proposals.approvedToast', 'Proposal approved and applied.')
               : t('ztc.org.proposals.rejectedToast', 'Proposal rejected.')
           )
@@ -192,7 +200,7 @@ export function PelagoProposalsAndAuditCard({
                 onNoteChange={(note) =>
                   setProposalNotes((prev) => ({ ...prev, [item.proposalId]: note }))
                 }
-                onDecide={(decision) => void handleDecide(item, decision)}
+                onDecide={(decision, scope) => void handleDecide(item, decision, scope)}
               />
             ))
           )}

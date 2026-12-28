@@ -28,7 +28,7 @@ import {
   isSafeSingleGovernedBotCommand,
   isSafeSingleStructuredWorkerCommand
 } from './pelago-direct-bot-report-command'
-import { isProtectedDirectRead } from './pelago-direct-plain-read'
+import { isOwnWorkingFile, isProtectedDirectRead } from './pelago-direct-plain-read'
 import { isStrictReadOnlyShellCommand } from './pelago-direct-readonly-shell'
 import {
   defaultDirectToolRegistry,
@@ -267,7 +267,8 @@ export function classifyDirectToolPolicy(
   }
   if (ctx.permissionMode === 'full-access') { return { decision: 'allow' } }
   // R2-07: Sensitive build/test/hook scripts ALWAYS require explicit approval before `accept-edits` auto-approval.
-  if (EDIT_TOOLS.has(toolName) && rawPath && isSensitiveWorkerBuildScriptPath(rawPath)) {
+  // An employee's own working folder is not a repository, so a script there is an ordinary file.
+  if (EDIT_TOOLS.has(toolName) && rawPath && !isOwnWorkingFile(rawPath, ctx) && isSensitiveWorkerBuildScriptPath(rawPath)) {
     const normalizedBuildPath = normalizeDirectPolicyPath(rawPath) || rawPath
     const buildApprovalKey = `edit_build_script:${toolName}:${normalizedBuildPath}`
     if (ctx.alwaysAllowed.has(buildApprovalKey)) { return { decision: 'allow' } }

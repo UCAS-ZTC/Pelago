@@ -1,4 +1,4 @@
-// Which reads need the owner's approval. Employee homes and the company's shared folders all sit under
+// Which files are an employee's ordinary working files, and which reads need the owner's approval. Employee homes and the company's shared folders all sit under
 // `.orca/bots`, so by path alone every file in them looks like a protected `.orca` file.
 import { posix } from 'node:path'
 import { isSensitiveWorkspaceSecretPath } from './pelago-direct-tool-registry'
@@ -67,7 +67,7 @@ function grantedRelativePath(rawPath: string, scope: DirectReadScope): string | 
 
 /** An ordinary file in the employee's own home or a shared company folder: no dot-file or dot-folder on the
  *  way, and no secret name. */
-export function isPlainEmployeeRead(rawPath: string, scope: DirectReadScope): boolean {
+export function isPlainEmployeeFile(rawPath: string, scope: DirectReadScope): boolean {
   if (scope.actsForOwner === false) {
     return false
   }
@@ -80,7 +80,20 @@ export function isPlainEmployeeRead(rawPath: string, scope: DirectReadScope): bo
   )
 }
 
+/** An ordinary file of an employee working for the owner in their own home, not in a coding worktree. */
+export function isOwnWorkingFile(
+  rawPath: string,
+  scope: DirectReadScope & { isBotSession?: boolean; isStructuredWorkerSession?: boolean }
+): boolean {
+  return (
+    scope.isBotSession === true &&
+    scope.isStructuredWorkerSession !== true &&
+    scope.actsForOwner === true &&
+    isPlainEmployeeFile(rawPath, scope)
+  )
+}
+
 /** Without a scope this is the plain path rule. */
 export function isProtectedDirectRead(rawPath: string, scope: DirectReadScope = {}): boolean {
-  return isSensitiveWorkspaceSecretPath(rawPath) && !isPlainEmployeeRead(rawPath, scope)
+  return isSensitiveWorkspaceSecretPath(rawPath) && !isPlainEmployeeFile(rawPath, scope)
 }
