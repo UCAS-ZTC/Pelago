@@ -15,6 +15,7 @@ export function PelagoSereneIdleHomeView({
   offline,
   bots,
   waitingForModelCount,
+  failedSchedules,
   chiefBot,
   orgState,
   showOverview,
@@ -33,6 +34,7 @@ export function PelagoSereneIdleHomeView({
   offline: boolean
   bots: readonly Bot[]
   waitingForModelCount: number
+  failedSchedules: { count: number; notice: React.JSX.Element }
   chiefBot: Bot | null
   orgState: PelagoOrgStateSnapshot | null
   showOverview: boolean
@@ -56,6 +58,7 @@ export function PelagoSereneIdleHomeView({
         rawTerminology={orgState?.orgTerminology}
         botCount={bots.length}
         waitingForModelCount={waitingForModelCount}
+        failedScheduleCount={failedSchedules.count}
         pendingApprovalCount={0}
         activeDelegationCount={0}
         showOverview={showOverview}
@@ -66,6 +69,7 @@ export function PelagoSereneIdleHomeView({
         onRefresh={onRefreshAll}
       />
       <PelagoConnectModelStep waitingCount={waitingForModelCount} onConnect={onOpenModelRegistry} />
+      {failedSchedules.notice}
       <PelagoAskChiefBar
         key={`chief:${hostId}`}
         hostId={hostId}

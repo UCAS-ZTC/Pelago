@@ -3,15 +3,15 @@ import { PELAGO_RELEASES_URL, type PelagoReleaseNoteEntry } from './pelago-relea
 export const PELAGO_V0139_RELEASE_NOTE: PelagoReleaseNoteEntry = {
   version: '0.1.39',
   tag: 'v0.1.39',
-  titleZh: '修复升级后无法派活，审批按事项进行，自动化失败有人跟进',
-  titleZhHant: '修復升級後無法派工，審批按事項進行，自動化失敗有人跟進',
-  titleEn: 'Delegation Works Again After Upgrading, Approvals per Matter & Followed-Up Automation Failures',
+  titleZh: '修复升级后无法派活，审批按事项进行，定时任务失败有人跟进',
+  titleZhHant: '修復升級後無法派工，審批按事項進行，定時任務失敗有人跟進',
+  titleEn: 'Delegation Works Again After Upgrading, Approvals per Matter & Followed-Up Scheduled Tasks',
   descriptionZh:
-    '修复从 v0.1.37 或更早版本升级后派活、汇报和验收全部报错的问题；员工读写普通文件不再逐次请示，需要审批时一件事只问一次，并用大白话说明谁要做什么；下属汇报后上级会被叫醒；自动化失败会交给指定员工排查，并记录真实原因与花费；写入共享大脑前先检查密钥。',
+    '修复从 v0.1.37 或更早版本升级后派活、汇报和验收全部报错的问题；员工读写普通文件不再逐次请示，需要审批时一件事只问一次，并用大白话说明谁要做什么；下属汇报后上级会被叫醒；定时任务失败会显示在首页，也可以交给指定员工排查，并记录真实原因与花费；写入共享大脑前先检查密钥。',
   descriptionZhHant:
-    '修復從 v0.1.37 或更早版本升級後派工、回報和驗收全部報錯的問題；員工讀寫普通檔案不再逐次請示，需要審批時一件事只問一次，並用白話說明誰要做什麼；下屬回報後上級會被叫醒；自動化失敗會交給指定員工排查，並記錄真實原因與花費；寫入共享大腦前先檢查金鑰。',
+    '修復從 v0.1.37 或更早版本升級後派工、回報和驗收全部報錯的問題；員工讀寫普通檔案不再逐次請示，需要審批時一件事只問一次，並用白話說明誰要做什麼；下屬回報後上級會被叫醒；定時任務失敗會顯示在首頁，也可以交給指定員工排查，並記錄真實原因與花費；寫入共享大腦前先檢查金鑰。',
   descriptionEn:
-    'Fixes delegation, reports and reviews failing for everyone who upgraded from v0.1.37 or earlier. Employees no longer ask before each ordinary read or write; when approval is needed, one answer covers the whole matter and the card says in plain words who wants to do what. Managers are woken when a report arrives. Failed automations go to the employee you choose, with the real reason and the cost. Shared Brain writes are checked for secrets first.',
+    'Fixes delegation, reports and reviews failing for everyone who upgraded from v0.1.37 or earlier. Employees no longer ask before each ordinary read or write; when approval is needed, one answer covers the whole matter and the card says in plain words who wants to do what. Managers are woken when a report arrives. Failed scheduled tasks are shown on the home page and go to the employee you choose, with the real reason and the cost. Shared Brain writes are checked for secrets first.',
   releaseNotesUrl: `${PELAGO_RELEASES_URL}/tag/v0.1.39`,
   highlights: [
     {
@@ -48,15 +48,15 @@ export const PELAGO_V0139_RELEASE_NOTE: PelagoReleaseNoteEntry = {
         'Ordinary reads and writes need no approval; keys, credentials and other employees\u2019 private folders stay protected. When approval is needed, the card says who wants to do what and why, and one answer covers the matter, except commands recognised as deleting, publishing or using the network. The card appears in the chat, so you can answer on the spot. With chat permission set to full access, commands and external tools run without asking.'
     },
     {
-      titleZh: '自动化失败有人排查，花费看得见',
-      titleZhHant: '自動化失敗有人排查，花費看得見',
-      titleEn: 'Automation failures are followed up, and costs are visible',
+      titleZh: '定时任务失败有人排查，花费看得见',
+      titleZhHant: '定時任務失敗有人排查，花費看得見',
+      titleEn: 'Failed scheduled tasks are followed up, and costs are visible',
       summaryZh:
-        '一键设置由哪位员工排查失败，失败原因按实际错误记录，不会循环触发。关机期间错过的定时任务会错开补跑，每次运行都记录用量和估算费用。',
+        '定时任务没有完成时，首页会直接告诉你是哪一个、为什么。可以一键设置由哪位员工排查失败，失败原因按实际错误记录，不会循环触发。关机期间错过的定时任务会错开补跑，每次运行都记录用量和估算费用。',
       summaryZhHant:
-        '一鍵設定由哪位員工排查失敗，失敗原因按實際錯誤記錄，不會循環觸發。關機期間錯過的定時任務會錯開補跑，每次執行都記錄用量和估算費用。',
+        '定時任務沒有完成時，首頁會直接告訴你是哪一個、為什麼。可以一鍵設定由哪位員工排查失敗，失敗原因按實際錯誤記錄，不會循環觸發。關機期間錯過的定時任務會錯開補跑，每次執行都記錄用量和估算費用。',
       summaryEn:
-        'Choose with one click which employee looks into failures. The real error is recorded, and a failure does not trigger itself again. Scheduled tasks missed while Pelago was closed are run one after another, and every run records its usage and estimated cost.'
+        'The home page tells you which scheduled task did not finish, and why. Choose with one click which employee looks into failures. The real error is recorded, and a failure does not trigger itself again. Scheduled tasks missed while Pelago was closed are run one after another, and every run records its usage and estimated cost.'
     },
     {
       titleZh: '模型不稳定时说清楚，共享大脑先查密钥',

@@ -19,7 +19,7 @@ import type {
 } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import { isQuietHeartbeatText } from '../../../../shared/ztc-bots/pelago-attention-triage'
 import type { ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
-import type { ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
+import type { ZtcEventEnvelope, ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
 import { PelagoDepartmentEfficiencyCard } from '../pelago-org/PelagoDepartmentEfficiencyCard'
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
 import { ACTIVE_DELEGATION_STATUSES } from '../pelago-org/pelago-org-pyramid-metrics'
@@ -41,6 +41,7 @@ import {
   readStarterStripDismissed,
   writeStarterStripDismissed
 } from './pelago-dashboard-session-storage'
+import { useFailedSchedulesNotice } from './use-failed-schedules-notice'
 import { usePelagoDigestRunner } from './use-pelago-digest-runner'
 import { usePelagoStarterPipelinesRunner } from './use-pelago-starter-pipelines-runner'
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
@@ -55,7 +56,8 @@ export function PelagoHomeBentoView(props: {
   bots: readonly Bot[]; botNameById: ReadonlyMap<string, string>; chiefBot: Bot | null
   orgState: PelagoOrgStateSnapshot | null; pendingApprovalCount: number
   activeRuleCount: number; recentEventCount: number; eventRules: readonly ZtcEventRule[]
-  eventsError?: string | null; filtersActive?: boolean; inboxRefreshSeq: number
+  recentEvents?: readonly ZtcEventEnvelope[]; eventsError?: string | null
+  filtersActive?: boolean; inboxRefreshSeq: number
   ownerFilter: string; showOverview: boolean; cards: readonly ZtcCardRecord[]
   filteredCards: readonly ZtcCardRecord[]; pipelines?: readonly PelagoPipelineDefinition[]
   pipelineRuns?: readonly PelagoPipelineRun[]; error: string | null; removingDemo: boolean
@@ -69,7 +71,7 @@ export function PelagoHomeBentoView(props: {
 }): React.JSX.Element {
   const {
     hostId, target, offline, bots, botNameById, chiefBot, orgState, pendingApprovalCount,
-    activeRuleCount, recentEventCount, eventRules, eventsError = null, filtersActive = false,
+    activeRuleCount, recentEventCount, recentEvents, eventRules, eventsError = null, filtersActive = false,
     inboxRefreshSeq, ownerFilter, showOverview, cards, filteredCards,
     pipelines = EMPTY_PIPELINES, pipelineRuns = EMPTY_PIPELINE_RUNS,
     error, removingDemo, initialLoading = false, refreshBusy,
@@ -85,6 +87,7 @@ export function PelagoHomeBentoView(props: {
   const accessRequests = useLiveAccessRequests()
   const needsYouByBotId = useHostBotNeedsYouMap(bots)
   const waitingForModelCount = useBotsWaitingForModel(bots, hostId)
+  const failedSchedules = useFailedSchedulesNotice(hostId, recentEvents)
   const {
     featuredPipelines,
     startingIds,
@@ -232,7 +235,7 @@ export function PelagoHomeBentoView(props: {
     <PelagoSereneIdleHomeView
       hostId={hostId} target={target} offline={offline} bots={bots} chiefBot={chiefBot}
       orgState={orgState} showOverview={showOverview} refreshBusy={refreshBusy}
-      inboxRefreshSeq={inboxRefreshSeq} digestMenu={digestMenu} waitingForModelCount={waitingForModelCount}
+      inboxRefreshSeq={inboxRefreshSeq} digestMenu={digestMenu} waitingForModelCount={waitingForModelCount} failedSchedules={failedSchedules}
       starterPipelinesStrip={starterPipelinesStrip} onNavigateSection={onNavigateSection}
       onOpenModelRegistry={onOpenModelRegistry} onToggleOverview={onToggleOverview}
       onRefreshAll={onRefreshAll} onRefreshOrg={onRefreshOrg}
@@ -294,6 +297,7 @@ export function PelagoHomeBentoView(props: {
           rawTerminology={orgState?.orgTerminology}
           botCount={bots.length}
           waitingForModelCount={waitingForModelCount}
+          failedScheduleCount={failedSchedules.count}
           pendingApprovalCount={totalNeedsYouCount}
           activeDelegationCount={activeDelegations}
           showOverview={showOverview}
@@ -306,6 +310,7 @@ export function PelagoHomeBentoView(props: {
         <div className="flex justify-end">{digestMenu}</div>
       )}
       <PelagoConnectModelStep waitingCount={waitingForModelCount} onConnect={onOpenModelRegistry} />
+      {failedSchedules.notice}
 
       <div className="grid grid-cols-1 items-stretch gap-3.5 @[68rem]/rail-page:grid-cols-12">
         <div

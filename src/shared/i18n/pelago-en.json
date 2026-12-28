@@ -2869,7 +2869,8 @@
       "capPipelinesCta": "See SOP Pipelines",
       "needsYou": {
         "inspect": "Inspect"
-      }
+      },
+      "summaryFailedSchedules": "{{bots}} ready · Scheduled tasks that did not finish: {{failed}}"
     },
     "warroom": {
       "rosterAria": "Channel members",
@@ -6218,6 +6219,12 @@
       "summarySome": "{{ready}} ready · {{waiting}} waiting for an AI model",
       "dockNone": "Connect a model first",
       "dockSome": "{{ready}} ready · {{waiting}} need a model"
+    },
+    "failedSchedules": {
+      "titleOne": "Scheduled task “{{name}}” did not finish",
+      "titleMany": "{{total}} scheduled tasks did not finish",
+      "dismiss": "Got it",
+      "open": "See what happened"
     }
   },
   "crashReport": {

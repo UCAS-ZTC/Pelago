@@ -88,6 +88,7 @@ export function PelagoDashboardSectionContent({
           pendingApprovalCount={state.pendingApprovalCount}
           activeRuleCount={state.activeRuleCount}
           recentEventCount={eventsData.events.length}
+          recentEvents={eventsData.events}
           eventRules={eventsData.rules}
           eventsError={eventsData.error}
           filtersActive={

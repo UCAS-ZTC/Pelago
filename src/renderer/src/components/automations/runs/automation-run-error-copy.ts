@@ -1,3 +1,4 @@
+import { classifyProviderError } from '@/components/native-chat/messages/diagnostics/provider-error-classification'
 import { translate } from '@/i18n/i18n'
 import {
   AUTOMATION_RUN_FAILURE_COPY as EN,
@@ -142,6 +143,7 @@ function isAutomationRunFailureCode(code: unknown): code is AutomationRunFailure
 }
 
 // Main records a blocked agent as "Automation agent is blocked: <reason>." with no code.
+const MODEL_SERVICE_ERROR = /^Upstream request failed with HTTP (\d{3})\b/
 const BLOCKED_AGENT_ERROR = /^Automation agent is blocked: ([a-z0-9-]+)\.?$/
 
 // Why: the reason is an internal detector id; people need to know what the agent is waiting for.
@@ -194,9 +196,16 @@ function blockedAgentText(reason: string, agentLabel: string | undefined): strin
   }
 }
 
+/** The AI service's own failure in the reader's language, with its status code for anyone who asks. */
+function modelServiceErrorText(error: string): string {
+  const status = MODEL_SERVICE_ERROR.exec(error)
+  const headline = status ? classifyProviderError(error, translate)?.headline : null
+  return headline ? `${headline} (HTTP ${status?.[1]})` : error
+}
+
 /** Old records and older hosts omit the code; newer hosts may send unknown codes. Both show `error`. */
 export function automationRunErrorText(
-  run: Pick<AutomationRun, 'error' | 'errorCode' | 'errorParams'>,
+  run: Pick<AutomationRun, 'error'> & Partial<Pick<AutomationRun, 'errorCode' | 'errorParams'>>,
   /** Names the agent in prompts it is waiting on, e.g. "Claude". */
   agentLabel?: string
 ): string | null {
@@ -205,7 +214,7 @@ export function automationRunErrorText(
   }
   if (!isAutomationRunFailureCode(run.errorCode)) {
     const blocked = BLOCKED_AGENT_ERROR.exec(run.error)
-    return blocked ? blockedAgentText(blocked[1], agentLabel) : run.error
+    return blocked ? blockedAgentText(blocked[1], agentLabel) : modelServiceErrorText(run.error)
   }
   return COPY[run.errorCode](run.errorParams) ?? run.error
 }

@@ -6268,7 +6268,8 @@
       "capPipelinesCta": "看看 SOP 產線",
       "needsYou": {
         "inspect": "檢視詳情"
-      }
+      },
+      "summaryFailedSchedules": "{{bots}} 位員工就緒 · {{failed}} 個定時任務沒有完成"
     },
     "warroom": {
       "rosterAria": "頻道成員",
@@ -9617,6 +9618,12 @@
       "summarySome": "{{ready}} 位員工就緒 · {{waiting}} 位等待接入模型",
       "dockNone": "請先接入模型",
       "dockSome": "{{ready}} 就緒 · {{waiting}} 待接模型"
+    },
+    "failedSchedules": {
+      "titleOne": "定時任務「{{name}}」沒有完成",
+      "titleMany": "{{total}} 個定時任務沒有完成",
+      "dismiss": "知道了",
+      "open": "查看原因"
     }
   },
   "crashReport": {
