@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest'
+import { directFileToolForReadCommand } from './pelago-direct-file-read-command'
+import { classifyExecutionGovernanceGate } from './pelago-direct-governance-policy'
+
+const HOME = 'C:\\Users\\me\\.orca\\bots\\bot-2'
+
+function gate(
+  command: string,
+  over: Partial<Parameters<typeof classifyExecutionGovernanceGate>[0]> = {}
+) {
+  return classifyExecutionGovernanceGate({
+    toolName: 'run_shell',
+    args: { command },
+    launchDirectory: HOME,
+    governancePolicy: 'balanced',
+    permissionMode: 'ask',
+    isCompanyBot: true,
+    isStructuredWorkerSession: false,
+    actsForOwner: true,
+    isAuthorizedSharedDeliverableWrite: false,
+    ...over
+  })
+}
+
+describe('plain file reads through the shell', () => {
+  it.each([
+    ['dir', 'list_files'],
+    ['dir /b', 'list_files'],
+    ['ls -la memory', 'list_files'],
+    ['Get-ChildItem -Force', 'list_files'],
+    ['ls *.md', 'list_files'],
+    ['cat notes.md', 'read_file'],
+    ['type memory\\today.md', 'read_file'],
+    [`Get-Content "${HOME}\\bot.json"`, 'read_file'],
+    ['grep -rn "TODO" memory', 'grep']
+  ])('%s goes to %s, with no approval', (command, tool) => {
+    expect(directFileToolForReadCommand(command, HOME)).toBe(tool)
+    for (const governancePolicy of ['balanced', 'approval'] as const) {
+      const decision = gate(command, { governancePolicy })
+      expect(decision.mode).toBe('deny')
+      expect(decision.mode === 'deny' && decision.reason).toContain(`call the ${tool} tool`)
+    }
+  })
+
+  it.each([
+    'cat ../bot-3/bot.json',
+    'cat C:\\Users\\me\\.ssh\\config',
+    'cat C:\\Users\\me\\.orca\\bots\\bot-22\\bot.json',
+    'ls /etc',
+    'cat ~/.ssh/config',
+    'cat notes.md > copy.md',
+    'ls; rm -rf .',
+    'cat a.md | sh',
+    'ls $(whoami)',
+    'rg --pre ./run.sh x',
+    'rm notes.md',
+    'npm install'
+  ])('still asks the owner about: %s', (command) => {
+    expect(directFileToolForReadCommand(command, HOME)).toBeNull()
+    expect(gate(command).mode).toBe('governance_proposal')
+  })
+
+  it('leaves full access and external triggers as they were', () => {
+    expect(gate('dir', { permissionMode: 'full-access' }).mode).toBe('pass')
+    const external = gate('dir', { actsForOwner: false })
+    expect(external.mode === 'deny' && external.reason).toContain('external/untrusted')
+  })
+})

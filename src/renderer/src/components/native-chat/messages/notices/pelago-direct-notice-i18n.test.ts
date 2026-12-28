@@ -168,3 +168,43 @@ describe('localizePelagoDirectTurnNotice (W0-01 compact tools count localization
     )
   })
 })
+
+describe('approval wait notice', () => {
+  const wait = (action: string, summary: string): string =>
+    `Waiting for Founder approval (${action}): ${summary}.`
+  const suffix = '（可前往首页简报或组织治理查看详情并批准）。'
+
+  it.each([
+    ['exec.vault_proxy', 'Read sensitive credential file .env', '读取受保护的文件 · .env'],
+    ['exec.shell', 'Run terminal command: npm install\nnpm test', '执行终端命令 · npm install npm test'],
+    ['exec.file_delete', 'Delete file old notes.txt', ' · old notes.txt'],
+    ['exec.mcp_tool', 'Send file "a.pdf" via IM (feishu)', '发送文件到 IM · a.pdf'],
+    ['exec.shell', 'Start isolated code worker in "app": Fix login', '启动编码任务 · app']
+  ])('names a %s request in Chinese', (action, summary, expected) => {
+    const text = localizePelagoDirectTurnNotice(
+      wait(action, summary),
+      makeNestedTranslator(zhOverlay) as never
+    )
+    expect(text).toContain(`${expected}${suffix}`)
+    expect(text).not.toMatch(/Run terminal|Read sensitive|Delete file|Send file|Start isolated/)
+  })
+
+  it('keeps only the label when the summary has no known shape', () => {
+    expect(
+      localizePelagoDirectTurnNotice(
+        wait('exec.git_commit', 'Commit code changes in isolated branch'),
+        makeNestedTranslator(zhOverlay) as never
+      )
+    ).not.toContain('Commit code')
+  })
+})
+
+/** Action labels are stored under dotted leaf keys (`ztc.org.actions` -> `exec.shell`). */
+function makeNestedTranslator(overlay: Record<string, unknown>) {
+  const actions = (overlay as { ztc: { org: { actions: Record<string, string> } } }).ztc.org.actions
+  const base = makeTranslator(overlay)
+  return (key: string, fallback?: unknown, vars?: Record<string, unknown>) =>
+    key.startsWith('ztc.org.actions.')
+      ? (actions[key.slice('ztc.org.actions.'.length)] ?? key)
+      : base(key, fallback, vars)
+}

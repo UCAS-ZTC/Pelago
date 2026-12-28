@@ -1,5 +1,6 @@
 // Localizes structured Pelago Direct runtime turn-notices and upstream diagnostics emitted by main (R3-4, R2-12, R2-26).
 import type { Translate } from '@/i18n/use-translate'
+import { localizeApprovalWaitNotice } from './pelago-approval-wait-notice-i18n'
 import { localizePelagoDirectCompactionNotice } from './pelago-direct-compaction-notice-i18n'
 
 const COMPACT_TOOLS_NOTICE_RE =
@@ -14,8 +15,6 @@ const OUTPUT_LIMIT_NOTICE_RE =
   /^Response reached the model output token limit and may be incomplete\./
 const APPROVAL_WAIT_A2A_RE =
   /^Waiting for Founder approval before delegating to external A2A peer "(.+?)"(?: \((.+?)\))?\. Check Home Briefing, Org Governance, or IM\.$/
-const APPROVAL_WAIT_GENERIC_RE =
-  /^Waiting for Founder approval \((.+?)\): (.+?)\.$/
 const BG_JOB_PROMOTED_RE =
   /^Promoted (.+) to background job ([^\s]+) to handle your new steering message\.$/
 const BG_JOB_SETTLED_RE =
@@ -163,13 +162,9 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
       { peer: peerLabel }
     )
   }
-  const genWait = APPROVAL_WAIT_GENERIC_RE.exec(trimmed)
-  if (genWait?.[2]) {
-    return t(
-      'pelago.direct.waitingApprovalNotice',
-      'Waiting for Founder approval before executing: {{summary}} (open Home Briefing or Org Governance to review and approve).',
-      { summary: genWait[2] }
-    )
+  const approvalWait = localizeApprovalWaitNotice(trimmed, t)
+  if (approvalWait !== null) {
+    return approvalWait
   }
   const bgPromoted = BG_JOB_PROMOTED_RE.exec(trimmed)
   if (bgPromoted?.[1] && bgPromoted[2]) {
