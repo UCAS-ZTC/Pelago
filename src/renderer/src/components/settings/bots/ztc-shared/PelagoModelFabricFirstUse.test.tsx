@@ -113,7 +113,8 @@ describe('adding the first model provider', () => {
       (preset) => preset.requiresApiKey && preset.id !== 'custom' && !preset.keyPageUrl
     )
     expect(missing.map((preset) => preset.id)).toEqual([])
-    expect(MODEL_FABRIC_PRESETS.every((p) => !p.keyPageUrl || /^https:\/\//.test(p.keyPageUrl))).toBe(true)
+    const urls = MODEL_FABRIC_PRESETS.flatMap((preset) => preset.keyPageUrl ?? [])
+    expect(urls.every((url) => url.startsWith('https://'))).toBe(true)
 
     const openUrl = vi.fn()
     vi.stubGlobal('api', { shell: { openUrl } })
