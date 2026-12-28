@@ -58,7 +58,7 @@ describe('orca bot connectors, Google', () => {
     expect(rendered).toContain('GitHub CLI access (active commands): `gh`, as your owner. Signed in.')
     expect(rendered).toContain('GitHub webhook/event wake (automatic triggers — requires webhook/event rule): Not configured.')
     expect(rendered).toContain('`pelago bot connectors --offer github`')
-    expect(rendered).toContain('`pelago event list`')
+    expect(rendered).toContain('`pelago event rules list`')
     expect(rendered).toContain('`pelago linear`')
     expect(rendered).toContain('`pelago slack`')
     expect(rendered).not.toContain('orca ')

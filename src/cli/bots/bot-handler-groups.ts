@@ -52,8 +52,11 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
       'bot shared-memory add',
       'bot shared-memory forget',
       'bot shared-memory search',
+      'bot shared-memory history',
+      'bot shared-memory undo',
       'bot shared-memory topic-read',
-      'bot shared-memory topic-write'
+      'bot shared-memory topic-write',
+      'bot shared-memory topic-delete'
     ],
     load: async () => (await import('./ztc-shared-memory.js')).ZTC_BOT_SHARED_MEMORY_HANDLERS
   },
@@ -85,7 +88,10 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
       'bot dept assign',
       'bot dept sync-channel',
       'bot dept memory-get',
-      'bot dept memory-set'
+      'bot dept memory-set',
+      'bot dept memory-add',
+      'bot dept memory-forget',
+      'bot dept memory-search'
     ],
     load: async () => (await import('./pelago-departments.js')).PELAGO_DEPARTMENT_HANDLERS
   },

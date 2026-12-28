@@ -28,7 +28,7 @@ const WEBHOOK_MANAGE_OWNER_REFUSAL = 'Only the owner can pause, delete, or sampl
 const WEBHOOK_READ_REFUSAL = 'Only the owner or an authorized local caller can inspect webhooks.'
 
 export const WEBHOOKS_UNAVAILABLE_MESSAGE =
-  'Cloud webhooks are unavailable in Local-First mode. Enable Settings -> Advanced -> Cloud Compatibility to use cloud webhooks, or use local Event Rules (`pelago event list`) and SOP Schedules for local triggers.'
+  'Cloud webhooks are unavailable in Local-First mode. Enable Settings -> Advanced -> Cloud Compatibility to use cloud webhooks, or use local Event Rules (`pelago event rules list`) and SOP Schedules for local triggers.'
 
 export class WebhooksUnavailableError extends Error {
   readonly code = 'webhooks_unavailable' as const

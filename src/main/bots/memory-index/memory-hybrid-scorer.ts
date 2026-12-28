@@ -25,10 +25,14 @@ export type HybridRankOptions = {
   bm25Weight: number
   recencyWeight: number
   orderBy: 'hybrid' | 'chronology_desc' | 'chronology_asc'
+  /** Minimum raw cosine similarity required when a non-empty query has zero BM25 lexical matches. */
+  minSemanticOnlyCosine?: number
 }
 
 const BM25_K1 = 1.5
 const BM25_B = 0.75
+// Default strict floor when BM25 = 0 so random hash collisions or unrelated text never pollute injection.
+const DEFAULT_MIN_SEMANTIC_ONLY_COSINE = 0.42
 
 /** Ranks derived memory entries using BM25 lexical matching + Float32Array cosine + chronology recency. */
 export function rankHybridMemoryCandidates(options: HybridRankOptions): DerivedMemorySearchHit[] {
@@ -85,19 +89,29 @@ export function rankHybridMemoryCandidates(options: HybridRankOptions): DerivedM
     return {
       candidate: c,
       bm25Raw,
+      rawCosine,
       vectorScore,
       recencyScore,
       matchedTerms
     }
   })
 
-  const maxBm25 = Math.max(0.0001, ...rawScored.map((s) => s.bm25Raw))
+  const minCosine = options.minSemanticOnlyCosine ?? DEFAULT_MIN_SEMANTIC_ONLY_COSINE
+  const relevant =
+    queryTerms.length > 0
+      ? rawScored.filter((s) => s.bm25Raw > 0 || s.rawCosine >= minCosine)
+      : rawScored
+  if (relevant.length === 0) {
+    return []
+  }
+
+  const maxBm25 = Math.max(0.0001, ...relevant.map((s) => s.bm25Raw))
   const totalWeight = Math.max(0.0001, options.vectorWeight + options.bm25Weight + options.recencyWeight)
   const wVec = options.vectorWeight / totalWeight
   const wBm25 = options.bm25Weight / totalWeight
   const wRec = options.recencyWeight / totalWeight
 
-  const hits: DerivedMemorySearchHit[] = rawScored.map((s) => {
+  const hits: DerivedMemorySearchHit[] = relevant.map((s) => {
     const bm25Score = s.bm25Raw > 0 ? Math.min(1, s.bm25Raw / maxBm25) : 0
     const hybridScore = Number(
       (s.vectorScore * wVec + bm25Score * wBm25 + s.recencyScore * wRec).toFixed(6)

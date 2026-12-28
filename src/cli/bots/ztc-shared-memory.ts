@@ -139,5 +139,66 @@ export const ZTC_BOT_SHARED_MEMORY_HANDLERS: Record<string, CommandHandler> = {
       content
     })
     printResult(result, json, (value) => `Saved shared topic memory/${value.saved}`)
+  },
+  'bot shared-memory topic-delete': async ({ flags, client, json }) => {
+    const name = getOptionalStringFlag(flags, 'name')?.trim()
+    if (!name) {
+      throw new RuntimeClientError('invalid_argument', 'Missing <name>')
+    }
+    const reason = getOptionalStringFlag(flags, 'reason')
+    const result = await callBots<{
+      deleted: boolean
+      pendingApproval?: boolean
+      proposal?: { proposalId: string }
+    }>(client, 'bots.shared.topic.delete', {
+      ...pelagoCliBotCaller(),
+      name,
+      ...(reason ? { reason } : {})
+    })
+    printResult(result, json, (value) =>
+      value.pendingApproval
+        ? `Queued shared topic deletion for owner approval (${value.proposal?.proposalId ?? 'pending'}).`
+        : value.deleted
+          ? `Deleted shared topic memory/${name}`
+          : `Shared memory topic not found: ${name}`
+    )
+  },
+  'bot shared-memory history': async ({ client, json }) => {
+    const result = await callBots<{
+      rows: { id: string; at: number; summary?: string; added?: unknown[]; removed?: unknown[] }[]
+    }>(client, 'bots.shared.memory.history', {})
+    printResult(result, json, ({ rows }) =>
+      rows.length === 0
+        ? 'No shared memory history entries recorded.'
+        : rows
+            .map(
+              (row) =>
+                `${row.id}  ${new Date(row.at).toISOString()}  ${row.summary ?? `added=${row.added?.length ?? 0} removed=${row.removed?.length ?? 0}`}`
+            )
+            .join('\n')
+    )
+  },
+  'bot shared-memory undo': async ({ flags, client, json }) => {
+    const id = getOptionalStringFlag(flags, 'id')?.trim()
+    if (!id) {
+      throw new RuntimeClientError('invalid_argument', 'Missing --id <history-id>')
+    }
+    const reason = getOptionalStringFlag(flags, 'reason')
+    const result = await callBots<{
+      undone: boolean
+      pendingApproval?: boolean
+      proposal?: { proposalId: string }
+    }>(client, 'bots.shared.memory.undo', {
+      ...pelagoCliBotCaller(),
+      id,
+      ...(reason ? { reason } : {})
+    })
+    printResult(result, json, (value) =>
+      value.pendingApproval
+        ? `Queued shared memory undo for owner approval (${value.proposal?.proposalId ?? 'pending'}).`
+        : value.undone
+          ? `Undid shared memory history entry ${id}.`
+          : `Could not undo shared memory history entry ${id} (not found or superseded).`
+    )
   }
 }
