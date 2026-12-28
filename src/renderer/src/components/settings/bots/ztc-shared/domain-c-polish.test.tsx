@@ -130,6 +130,26 @@ describe('Domain C fixes (C-05, C-07, C-10, C-13, C-15, C-16)', () => {
     )
     expect(screen.getByText('2 employees · 1 pending · 0 active')).toBeTruthy()
 
+    for (const [waiting, words] of [
+      [2, 'No employee can work until an AI model is connected'],
+      [1, '1 ready · 1 waiting for an AI model']
+    ] as const) {
+      rerender(
+        <PelagoBriefingHeader
+          hostId="local"
+          botCount={2}
+          waitingForModelCount={waiting}
+          pendingApprovalCount={0}
+          activeDelegationCount={0}
+          showOverview={false}
+          refreshBusy={false}
+          onToggleOverview={vi.fn()}
+          onRefresh={vi.fn()}
+        />
+      )
+      expect(screen.getByText(words)).toBeTruthy()
+    }
+
     const payload = buildZtcDemoCardPayload(fakeT)
     expect(payload.tags).toContain('playbook-sample')
   })

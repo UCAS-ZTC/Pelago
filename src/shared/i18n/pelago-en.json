@@ -2036,7 +2036,7 @@
         "chipQuickChat": "Briefly tell me what each employee is currently responsible for and whether anyone is idle.",
         "modeAssignTask": "Assign Task",
         "modeDirectChat": "Direct Chat",
-        "modeDispatchHint": "Creates a live Home Briefing progress card, bubbles up subordinate code diffs & evidence, and supports one-click review & acceptance.",
+        "modeDispatchHint": "Progress and results appear on this page. You can accept them there or ask for changes.",
         "modeChatHint": "Opens {{name}}’s chat window directly for quick Q&A (does not create a Home Briefing task card).",
         "switchToDispatchHint": "Switch to Assign Task",
         "sendAssignTask": "Dispatch Task",
@@ -3674,8 +3674,8 @@
       "compactionDividerMetrics": "{{base}} · {{before}} → {{after}} (-{{percent}}%)",
       "compactToolsNotice": "Compact tool mode enabled for {{model}} ({{window}} context): loaded {{count}} core tools with on-demand expansion.",
       "compactToolsCountNotice": "Compact tool mode enabled for {{model}} ({{total}} tools available): loaded {{count}} core tools with on-demand expansion.",
-      "plainChatFallbackNotice": "Model \"{{model}}\" does not support native tool calling. Automatically switched to plain-chat mode; select a tool-capable model in Model Routing Center when you need file, web, or collaboration tools.",
-      "chatOnlyConfiguredNotice": "Model \"{{model}}\" is configured or detected as chat-only (no native tool calling). Running without workspace or web tools.",
+      "plainChatFallbackNotice": "The model “{{model}}” cannot use tools, so this chat is text only: no files, web or teamwork. To use them, choose another model in Model Routing Center.",
+      "chatOnlyConfiguredNotice": "The model “{{model}}” is set to text chat only: it cannot open files or the web here. To do that, choose another model in Model Routing Center.",
       "outputLimitNotice": "Response reached the model output token limit and may be incomplete. Send \"continue\" if you want me to finish.",
       "compactionManualMessagesTooltip": "Compacted {{count}} earlier message(s) ({{before}} → {{after}} tokens, -{{percent}}%).",
       "compactionManualToolsTooltip": "Cleared {{count}} earlier tool output(s) ({{before}} → {{after}} tokens, -{{percent}}%).",
@@ -3794,12 +3794,12 @@
         "title": "Add Model Provider",
         "desc": "Connect a local compatible gateway or add an encrypted BYOK endpoint.",
         "submitBtn": "Add provider",
-        "createdToast": "Provider \"{{label}}\" added.",
         "createFailed": "Could not add provider.",
-        "createdAndSyncedToast": "Provider \"{{label}}\" added ({{keys}} key(s), {{models}} model(s) synced).",
-        "createdAndSyncedNoKeysToast": "Provider \"{{label}}\" added ({{models}} model(s) synced).",
         "discardDesc": "Your unsaved endpoint settings and API keys will be cleared.",
-        "discardTitle": "Discard new provider draft?"
+        "discardTitle": "Discard new provider draft?",
+        "advanced": "Advanced: name, address and sign-in method",
+        "keyRequired": "Enter an API key first. You get it on the {{label}} website, in your account.",
+        "checking": "Saving and checking the connection…"
       },
       "sheet": {
         "endpointTitle": "Endpoint & Failover",
@@ -4047,6 +4047,20 @@
         "failBadge": "Unreachable",
         "okToast": "{{label}} reachable ({{ms}}ms · {{count}} models).",
         "failToast": "Connectivity test failed."
+      },
+      "check": {
+        "usable": "“{{label}}” is connected. Its models can be used now.",
+        "keyRefused": "“{{label}}” refused this API key. Check that you copied the whole key and that it is still valid, then enter it again.",
+        "noKey": "“{{label}}” cannot be used yet: it has no API key. Add one, or set Auth Header to “None (no API key)” if the service needs no key.",
+        "noQuota": "“{{label}}” cannot be used now: the account has no credit left. Top it up on the provider’s website, then test again.",
+        "busy": "“{{label}}” is getting too many requests right now. Wait a few minutes, then test again.",
+        "region": "“{{label}}” does not serve the region you are connecting from. Choose another provider.",
+        "privateAddress": "“{{label}}” is on your local network. Turn on “Allow private LAN addresses” in its settings, then test again.",
+        "unreachable": "“{{label}}” cannot be reached, so its models cannot be used yet. Check your network and the Base URL. If it runs on this computer, make sure it is started.",
+        "serverError": "“{{label}}” has a problem on its side. Your settings may be fine; test again later.",
+        "wrongAddress": "“{{label}}” answered, but not like a model service. Check the Base URL.",
+        "noModels": "“{{label}}” is connected, but no model is turned on yet. Press “Sync /v1/models”. If there is still none, add or download a model in that service first.",
+        "unchecked": "“{{label}}” is saved, but it offers no way to check the key. Send an employee a message to try it."
       }
     },
     "imBridge": {
@@ -5067,7 +5081,7 @@
         "hintBuiltIn": "Nebula Aura Light and Violet are built in as Pelago’s default light and dark themes — no plugin marketplace required. Customize anytime in Settings → Appearance."
       },
       "step2": {
-        "subtitle": "Connect your API keys or local model service (Ollama supported) and pick your workflow focus. Every feature stays 100% available."
+        "subtitle": "Connect an AI model with an API key, or use Ollama on this computer. Then choose what you will mostly do; you can change it later."
       },
       "directReadySummary": "Model Routing Center is ready. You can add backup API keys, custom endpoints, or local Ollama models anytime.",
       "externalCliOptional": "Optional · enable anytime in Settings"
@@ -6133,6 +6147,16 @@
     },
     "chat": {
       "foldedFailedTools": "{{count}} failed"
+    },
+    "connectModel": {
+      "title": "One step left: connect an AI model",
+      "desc": "Employees think with an AI model. Choose a provider and enter its API key, or use Ollama on this computer.",
+      "action": "Connect a model",
+      "toast": "No AI model is connected yet, so employees cannot answer. Connect one, then send your message again.",
+      "summaryNone": "No employee can work until an AI model is connected",
+      "summarySome": "{{ready}} ready · {{waiting}} waiting for an AI model",
+      "dockNone": "Connect a model first",
+      "dockSome": "{{ready}} ready · {{waiting}} need a model"
     }
   },
   "crashReport": {
@@ -6399,8 +6423,8 @@
       "frontierEmptyAdvisoryNone": "No healthy models are currently available in the Frontier tier, and no healthy fallback tier is available. Configure a model in Model Routing Center."
     },
     "quickInit": {
-      "title": "One-Click Team Ops Baseline",
-      "desc": "Optional setup: populate an editable starter guideline in Shared Instructions and enable a quiet Daily Executive Briefing (HEARTBEAT_OK suppressed when nothing needs attention).",
+      "title": "Set up basic team rules in one click",
+      "desc": "Optional. Gives every employee a short set of work rules you can edit, and turns on a daily report. On days with nothing new, you get no report.",
       "action": "Initialize Baseline",
       "dismiss": "Dismiss",
       "appliedToast": "Team ops baseline initialized: starter guidelines saved and quiet Daily Briefing enabled.",

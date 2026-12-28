@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import type { Translate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { ModelFabricProvider } from '../../../../../../shared/model-fabric/model-fabric-schemas'
+import { describeModelFabricCheck, toastModelFabricCheck } from './pelago-model-fabric-check'
 import {
   probeModelFabricEndpoint,
   syncModelFabricModels,
@@ -105,7 +106,8 @@ export function useModelFabricRowActions(args: {
             ...prev,
             [provider.id]: { ok: res.ok, latencyMs: res.latencyMs }
           }))
-          if (res.ok) {
+          const check = describeModelFabricCheck(t, provider, res)
+          if (check.issue === null) {
             toast.success(
               t(
                 'pelago.modelFabric.probe.okToast',
@@ -118,9 +120,7 @@ export function useModelFabricRowActions(args: {
               )
             )
           } else {
-            toast.error(
-              res.error ?? t('pelago.modelFabric.probe.failToast', 'Connectivity test failed.')
-            )
+            toastModelFabricCheck(check)
           }
         } catch (err: unknown) {
           if (mountedRef.current && targetKeyRef.current === opTarget) {
@@ -157,15 +157,16 @@ export function useModelFabricRowActions(args: {
               [provider.id]: { ok: true, latencyMs: res.probe.latencyMs }
             }))
             onUpsertLocal(res.provider, opTarget)
+          }
+          const check = describeModelFabricCheck(t, res.probe.ok ? res.provider : provider, res.probe)
+          if (check.issue === null) {
             toast.success(
               t('pelago.modelFabric.sheet.syncOk', 'Synced {{count}} model(s) from endpoint.', {
                 count: res.probe.discoveredModels.length
               })
             )
           } else {
-            toast.error(
-              res.probe.error ?? t('pelago.modelFabric.sheet.syncFail', 'Model sync failed.')
-            )
+            toastModelFabricCheck(check)
           }
         } catch (err: unknown) {
           if (mountedRef.current && targetKeyRef.current === opTarget) {

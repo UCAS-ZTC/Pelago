@@ -23,10 +23,12 @@ import type { ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types
 import { PelagoDepartmentEfficiencyCard } from '../pelago-org/PelagoDepartmentEfficiencyCard'
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
 import { ACTIVE_DELEGATION_STATUSES } from '../pelago-org/pelago-org-pyramid-metrics'
+import { useBotsWaitingForModel } from '../bots/use-bots-waiting-for-model'
 import { useHostBotNeedsYouMap } from '../pelago-org/pelago-team-sidebar-sorting'
 import { PelagoAskChiefBar } from './PelagoAskChiefBar'
 import { PelagoBriefingScheduleDialog } from './PelagoBriefingScheduleDialog'
 import { PelagoCardsSection } from './PelagoCardsSection'
+import { PelagoConnectModelStep } from './PelagoConnectModelStep'
 import { PelagoBriefingDigestMenu } from './PelagoDigestControls'
 import { PelagoHomeBentoSideStack } from './PelagoHomeBentoSideStack'
 import { PelagoHomeTeamOpsQuickInitBanner } from './PelagoHomeTeamOpsQuickInitBanner'
@@ -82,6 +84,7 @@ export function PelagoHomeBentoView(props: {
   const dashboard = useLiveDashboardSnapshot()
   const accessRequests = useLiveAccessRequests()
   const needsYouByBotId = useHostBotNeedsYouMap(bots)
+  const waitingForModelCount = useBotsWaitingForModel(bots, hostId)
   const {
     featuredPipelines,
     startingIds,
@@ -229,7 +232,7 @@ export function PelagoHomeBentoView(props: {
     <PelagoSereneIdleHomeView
       hostId={hostId} target={target} offline={offline} bots={bots} chiefBot={chiefBot}
       orgState={orgState} showOverview={showOverview} refreshBusy={refreshBusy}
-      inboxRefreshSeq={inboxRefreshSeq} digestMenu={digestMenu}
+      inboxRefreshSeq={inboxRefreshSeq} digestMenu={digestMenu} waitingForModelCount={waitingForModelCount}
       starterPipelinesStrip={starterPipelinesStrip} onNavigateSection={onNavigateSection}
       onOpenModelRegistry={onOpenModelRegistry} onToggleOverview={onToggleOverview}
       onRefreshAll={onRefreshAll} onRefreshOrg={onRefreshOrg}
@@ -291,6 +294,7 @@ export function PelagoHomeBentoView(props: {
           hostId={hostId}
           rawTerminology={orgState?.orgTerminology}
           botCount={bots.length}
+          waitingForModelCount={waitingForModelCount}
           pendingApprovalCount={totalNeedsYouCount}
           activeDelegationCount={activeDelegations}
           showOverview={showOverview}
@@ -302,6 +306,7 @@ export function PelagoHomeBentoView(props: {
       ) : (
         <div className="flex justify-end">{digestMenu}</div>
       )}
+      <PelagoConnectModelStep waitingCount={waitingForModelCount} onConnect={onOpenModelRegistry} />
 
       <div className="grid grid-cols-1 items-stretch gap-3.5 @[68rem]/rail-page:grid-cols-12">
         <div

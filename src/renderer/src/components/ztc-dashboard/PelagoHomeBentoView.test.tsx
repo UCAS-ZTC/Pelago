@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UnifiedApprovalAsk } from '../../../../shared/approvals/unified-approval-ask'
 import type { Bot } from '../../../../shared/bot-types'
@@ -10,7 +10,12 @@ const mocks = vi.hoisted(() => ({
   dashboardCards: [] as { bucket: string; paneKey: string }[],
   accessRequests: [] as { hostId: string; requestId: string }[],
   needsYouMap: new Map<string, number>(),
-  headerProps: null as null | { pendingApprovalCount: number; activeDelegationCount: number }
+  listProviders: vi.fn(),
+  headerProps: null as null | {
+    pendingApprovalCount: number
+    activeDelegationCount: number
+    waitingForModelCount?: number
+  }
 }))
 
 vi.mock('@/pelago-shell/pelago-topbar-context', () => ({
@@ -24,6 +29,9 @@ vi.mock('@/components/activity/inbox/use-live-access-requests', () => ({
 }))
 vi.mock('../pelago-org/pelago-team-sidebar-sorting', () => ({
   useHostBotNeedsYouMap: () => mocks.needsYouMap
+}))
+vi.mock('@/components/settings/bots/ztc-shared/pelago-model-fabric-client', () => ({
+  listModelFabricProviders: mocks.listProviders
 }))
 vi.mock('./use-pelago-digest-runner', () => ({
   usePelagoDigestRunner: () => ({
@@ -39,8 +47,10 @@ vi.mock('@/pelago-shell/PelagoBriefingEmptyAndHeader', () => ({
   PelagoBriefingHeader: (props: {
     pendingApprovalCount: number
     activeDelegationCount: number
+    waitingForModelCount?: number
   }) => {
     mocks.headerProps = {
+      waitingForModelCount: props.waitingForModelCount,
       pendingApprovalCount: props.pendingApprovalCount,
       activeDelegationCount: props.activeDelegationCount
     }
@@ -95,7 +105,8 @@ function makeOrgState(overrides: Partial<PelagoOrgStateSnapshot> = {}): PelagoOr
 function renderBento(
   orgState: PelagoOrgStateSnapshot = makeOrgState(),
   pendingApprovalCount = 0,
-  bots: readonly Bot[] = [SAMPLE_BOT]
+  bots: readonly Bot[] = [SAMPLE_BOT],
+  onOpenModelRegistry: () => void = vi.fn()
 ) {
   return render(
     <PelagoHomeBentoView
@@ -119,7 +130,7 @@ function renderBento(
       removingDemo={false}
       refreshBusy={false}
       onNavigateSection={vi.fn()}
-      onOpenModelRegistry={vi.fn()}
+      onOpenModelRegistry={onOpenModelRegistry}
       onOpenTemplates={vi.fn()}
       onOpenFolder={vi.fn()}
       onToggleOverview={vi.fn()}
@@ -137,6 +148,7 @@ beforeEach(() => {
   mocks.accessRequests = []
   mocks.needsYouMap = new Map()
   mocks.headerProps = null
+  mocks.listProviders.mockReset().mockRejectedValue(new Error('offline'))
 })
 
 afterEach(() => {
@@ -244,5 +256,56 @@ describe('PelagoHomeBentoView isSereneIdle vs PelagoNeedsYouInbox', () => {
     renderBento(org, 1, [SAMPLE_BOT])
     // 1 pending approval + 1 real delegation = 2 (quiet HEARTBEAT_OK excluded).
     expect(mocks.headerProps?.pendingApprovalCount).toBe(2)
+  })
+})
+
+describe('PelagoHomeBentoView without a usable AI model', () => {
+  const step = (container: HTMLElement) =>
+    container.querySelector('[data-pelago-connect-model-step]')
+
+  it('names the missing step with a button to do it, until a usable model exists', async () => {
+    mocks.listProviders.mockResolvedValue({ providers: [], routeGroups: [] })
+    const onOpenModelRegistry = vi.fn()
+    const { container, unmount } = renderBento(
+      makeOrgState(),
+      0,
+      [SAMPLE_BOT],
+      onOpenModelRegistry
+    )
+    await waitFor(() => expect(step(container)).not.toBeNull())
+    expect(mocks.headerProps?.waitingForModelCount).toBe(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Connect a model' }))
+    expect(onOpenModelRegistry).toHaveBeenCalled()
+    unmount()
+
+    mocks.listProviders.mockResolvedValue({
+      providers: [
+        {
+          id: 'ollama',
+          enabled: true,
+          authHeaderMode: 'none',
+          keys: [],
+          models: [{ id: 'qwen3', enabled: true }]
+        }
+      ],
+      routeGroups: []
+    })
+    const ready = renderBento()
+    await waitFor(() => expect(mocks.listProviders).toHaveBeenCalledTimes(2))
+    await Promise.resolve()
+    expect(step(ready.container)).toBeNull()
+    expect(mocks.headerProps?.waitingForModelCount).toBe(0)
+  })
+
+  it('does not ask for a model when the host cannot say, or for employees that sign in themselves', async () => {
+    const unknown = renderBento()
+    await waitFor(() => expect(mocks.listProviders).toHaveBeenCalledTimes(1))
+    await Promise.resolve()
+    expect(step(unknown.container)).toBeNull()
+    unknown.unmount()
+
+    const claude = renderBento(makeOrgState(), 0, [{ ...SAMPLE_BOT, agent: 'claude' } as Bot])
+    expect(step(claude.container)).toBeNull()
+    expect(mocks.listProviders).toHaveBeenCalledTimes(1)
   })
 })

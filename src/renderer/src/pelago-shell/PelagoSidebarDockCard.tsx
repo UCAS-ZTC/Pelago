@@ -5,14 +5,15 @@ import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
 import { usePelagoPublishedAttention } from '@/components/app-rail/use-pelago-rail-attention'
 import { StatusBarAttentionPill } from '@/components/status-bar/attention/StatusBarAttentionPill'
 import { StatusBarVisibilityMenu } from '@/components/status-bar/composition/StatusBarVisibilityMenu'
+import { openModelRoutingCenter } from '@/components/settings/navigation/open-model-routing-center'
 import { PelagoStatusBarModeMenu } from '@/components/status-bar/PelagoStatusBarModeMenu'
 import { WorkspaceCleanupStatusChip } from '@/components/workspace-cleanup/removal/run/WorkspaceCleanupStatusChip'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
-import { useActiveBotCount } from './PelagoBottomBarPulse'
 import { DockFloatingTerminalButton, openQuotaSettingsPane } from './PelagoQuotaDockPills'
 import type { PelagoStatusBarController } from './PelagoUsageRosterPanelContent'
+import { useActiveEmployees } from './use-active-employees'
 
 function openDashboardSection(section: 'cards' | 'org'): void {
   navigateFromRail(() => {
@@ -35,9 +36,10 @@ export function PelagoSidebarDockCard({
 }): React.JSX.Element {
   const t = useTranslate()
   const attention = usePelagoPublishedAttention()
-  const activeBotCount = useActiveBotCount()
+  const { count: activeBotCount, waitingForModel, readyLabel } = useActiveEmployees()
   const workingAgents = attention.workingAgents ?? 0
   const needsYouCount = attention.homeNeedsYou ?? 0
+  const needsModel = workingAgents === 0 && waitingForModel > 0
 
   return (
     <div
@@ -72,8 +74,12 @@ export function PelagoSidebarDockCard({
         <div className="flex min-w-0 items-center gap-1">
           <button
             type="button"
-            onClick={() => openDashboardSection('org')}
-            title={t('pelago.quotaBar.openOrgTip', 'Open Organization Chart')}
+            onClick={needsModel ? openModelRoutingCenter : () => openDashboardSection('org')}
+            title={
+              needsModel
+                ? t('pelago.connectModel.action', 'Connect a model')
+                : t('pelago.quotaBar.openOrgTip', 'Open Organization Chart')
+            }
             className={cn(
               'inline-flex h-5 min-w-0 cursor-pointer items-center gap-1 rounded-md px-1.5 text-3xs whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
               workingAgents > 0
@@ -96,10 +102,11 @@ export function PelagoSidebarDockCard({
               </>
             ) : (
               <>
-                <Bot className="size-3 shrink-0 text-status-success" aria-hidden />
-                <span className="truncate tabular-nums">
-                  {t('pelago.quotaBar.activeBots', '{{count}} ready', { count: activeBotCount })}
-                </span>
+                <Bot
+                  className={cn('size-3 shrink-0', waitingForModel === 0 && 'text-status-success')}
+                  aria-hidden
+                />
+                <span className="truncate tabular-nums">{readyLabel}</span>
               </>
             )}
           </button>
@@ -115,7 +122,7 @@ export function PelagoSidebarDockCard({
               <Bell className="size-2.5 shrink-0 text-primary" aria-hidden />
               <span>{needsYouCount}</span>
             </button>
-          ) : !quietMeta ? (
+          ) : !quietMeta && waitingForModel === 0 ? (
             <button
               type="button"
               onClick={() => openDashboardSection('cards')}

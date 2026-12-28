@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
   agentStatuses: new Map<string, { state: string; turnEndedAt?: number | null }>()
 }))
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }))
 vi.mock('@/store/index', () => {
   const getState = () => ({
     settings: { pelagoDefaultModelFabric: null, pelagoEnabledExternalAgents: [] },
@@ -54,6 +54,8 @@ vi.mock('./pelago-model-registry-client', () => ({
 vi.mock('./pelago-model-fabric-client', () => ({
   addModelFabricKey: vi.fn(),
   detectLocalMagpieProvider: vi.fn(),
+  probeModelFabricEndpoint: vi.fn(async () => ({ ok: true })),
+  removeModelFabricKey: vi.fn(),
   replaceModelFabricModels: (...args: unknown[]) => mocks.replaceModelFabricModels(...args),
   syncModelFabricModels: vi.fn(),
   upsertModelFabricProvider: (...args: unknown[]) => mocks.upsertModelFabricProvider(...args)

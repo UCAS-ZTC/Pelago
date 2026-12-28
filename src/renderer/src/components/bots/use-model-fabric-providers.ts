@@ -18,6 +18,7 @@ type FetchState = {
   providers: ModelFabricProvider[]
   routeGroups: ModelFabricRouteGroup[]
   unsupported: boolean
+  known: boolean
 }
 
 export function useModelFabricProviders(options: {
@@ -29,6 +30,8 @@ export function useModelFabricProviders(options: {
   routeGroups: readonly ModelFabricRouteGroup[]
   loading: boolean
   unsupported: boolean
+  /** The host answered, so an empty list means there is no provider. */
+  known: boolean
   reload: () => void
 } {
   const { hostId, target, enabled = true } = options
@@ -49,7 +52,8 @@ export function useModelFabricProviders(options: {
     settledKey: null,
     providers: [],
     routeGroups: [],
-    unsupported: false
+    unsupported: false,
+    known: false
   })
   const seqRef = useRef(0)
 
@@ -75,7 +79,8 @@ export function useModelFabricProviders(options: {
             settledKey: activeRunKey,
             providers: res.providers,
             routeGroups: res.routeGroups ?? [],
-            unsupported: false
+            unsupported: false,
+            known: true
           })
         }
       })
@@ -86,7 +91,8 @@ export function useModelFabricProviders(options: {
             settledKey: activeRunKey,
             providers: [],
             routeGroups: [],
-            unsupported: isLegacyModelFabricRpcError(err)
+            unsupported: isLegacyModelFabricRpcError(err),
+            known: false
           })
         }
       })
@@ -107,16 +113,17 @@ export function useModelFabricProviders(options: {
   const reload = () => setFetchEpoch((n) => n + 1)
 
   if (!enabled) {
-    return { providers: [], routeGroups: [], loading: false, unsupported: false, reload }
+    return { providers: [], routeGroups: [], loading: false, unsupported: false, known: false, reload }
   }
   if (state.scopeKey !== scopeKey) {
-    return { providers: [], routeGroups: [], loading: true, unsupported: false, reload }
+    return { providers: [], routeGroups: [], loading: true, unsupported: false, known: false, reload }
   }
   return {
     providers: state.providers,
     routeGroups: state.routeGroups,
     loading: state.settledKey !== activeRunKey,
     unsupported: state.unsupported,
+    known: state.known,
     reload
   }
 }

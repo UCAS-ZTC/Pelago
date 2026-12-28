@@ -89,7 +89,7 @@ export function PelagoWelcomeEnvironmentStep({
       title: t('ztc.onboarding.focus.teamTitle', 'Multi-Bot Teams'),
       desc: t(
         'ztc.onboarding.focus.teamDesc',
-        'Focus on hierarchical Chief → Lead → Specialist org trees, shared brain, and event-driven supervision.'
+        'Your Chief of Staff shares out the work among the teams and reports back when it is done. Everyone uses the same team notes.'
       ),
       icon: <Bot className="size-4 shrink-0 text-ztc-chart-3" aria-hidden />
     },

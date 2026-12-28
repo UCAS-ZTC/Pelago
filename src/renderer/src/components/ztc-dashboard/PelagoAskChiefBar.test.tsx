@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   openBotHomeTab: vi.fn(),
   updateBot: vi.fn(),
   dispatchPelagoDelegation: vi.fn(),
+  listProviders: vi.fn(),
+  openModels: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
   toastWarning: vi.fn()
@@ -24,6 +26,12 @@ vi.mock('@/lib/bot-catalog', () => ({
   openBotHomeTab: (...args: unknown[]) => mocks.openBotHomeTab(...args),
   updateBot: (...args: unknown[]) => mocks.updateBot(...args)
 }))
+vi.mock('@/components/settings/bots/ztc-shared/pelago-model-fabric-client', () => ({
+  listModelFabricProviders: mocks.listProviders
+}))
+vi.mock('@/components/settings/navigation/open-model-routing-center', () => ({
+  openModelRoutingCenter: mocks.openModels
+}))
 vi.mock('../pelago-org/pelago-org-client', () => ({
   dispatchPelagoDelegation: (...args: unknown[]) => mocks.dispatchPelagoDelegation(...args)
 }))
@@ -38,6 +46,7 @@ vi.mock('@/store/index', () => ({
     selector({ openModal: vi.fn() })
 }))
 
+import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
 import { PelagoAskChiefBar } from './PelagoAskChiefBar'
 
 function makeChief(paused: boolean): Bot {
@@ -63,6 +72,7 @@ function makeChief(paused: boolean): Bot {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  mocks.listProviders.mockRejectedValue(new Error('offline'))
   window.sessionStorage.clear()
 })
 
@@ -197,5 +207,74 @@ describe('PelagoAskChiefBar', () => {
     expect(dispatchBtn.closest('span[title]')?.getAttribute('title')).toBe(
       'Enter a task instruction before dispatching.'
     )
+  })
+
+  function send(chief: Bot, modeButton: RegExp, submitButton: RegExp): HTMLTextAreaElement {
+    render(
+      <PelagoAskChiefBar
+        chiefBot={chief}
+        target={{ kind: 'local' }}
+        onNavigateSection={vi.fn()}
+        onDispatched={vi.fn(async () => undefined)}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: modeButton }))
+    const input = screen.getByLabelText(/Directive for Chief of Staff/i) as HTMLTextAreaElement
+    fireEvent.change(input, { target: { value: 'Hello' } })
+    fireEvent.click(screen.getByRole('button', { name: submitButton }))
+    return input
+  }
+
+  function expectConnectModelToast(): void {
+    const [text, options] = mocks.toastWarning.mock.calls[0] as [
+      string,
+      { action: { label: string; onClick: () => void } }
+    ]
+    expect(text).toMatch(/No AI model is connected yet/)
+    expect(text).not.toMatch(/sign-in/)
+    options.action.onClick()
+    expect(mocks.openModels).toHaveBeenCalled()
+  }
+
+  it.each([
+    ['Assign Task', /Assign Task/i, /Dispatch Task/i],
+    ['Direct Chat', /Direct Chat/i, /Send to Chief of Staff/i]
+  ])(
+    '%s without a usable model keeps the words and offers to connect one',
+    async (_name, modeButton, submitButton) => {
+      mocks.listProviders.mockResolvedValue({ providers: [], routeGroups: [] })
+      const input = send(makeChief(false), modeButton, submitButton)
+
+      await waitFor(() => expect(mocks.toastWarning).toHaveBeenCalled())
+      expectConnectModelToast()
+      expect(input.value).toBe('Hello')
+      expect(mocks.openBotHomeTab).not.toHaveBeenCalled()
+      expect(mocks.dispatchPelagoDelegation).not.toHaveBeenCalled()
+    }
+  )
+
+  function rejected(message: string): RuntimeRpcCallError {
+    return new RuntimeRpcCallError({
+      id: '1',
+      ok: false,
+      error: { code: 'runtime_error', message, data: { rejection: { kind: 'modelNotSelected' } } },
+      _meta: { runtimeId: 'r' }
+    })
+  }
+
+  it('words a message the host turned down for want of a model the same way', async () => {
+    mocks.openBotHomeTab.mockRejectedValue(rejected('Pelago Direct has no model selected.'))
+    send(makeChief(false), /Direct Chat/i, /Send to Chief of Staff/i)
+    await waitFor(() => expect(mocks.toastWarning).toHaveBeenCalled())
+    expectConnectModelToast()
+    expect(mocks.toastError).not.toHaveBeenCalled()
+  })
+
+  it('leaves agents with their own sign-in to their own words', async () => {
+    mocks.openBotHomeTab.mockRejectedValue(rejected('raw'))
+    send({ ...makeChief(false), agent: 'claude' }, /Direct Chat/i, /Send to Chief of Staff/i)
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalled())
+    expect(mocks.listProviders).not.toHaveBeenCalled()
+    expect(mocks.toastError.mock.calls[0]?.[0]).toMatch(/Claude Code has no model selected/)
   })
 })

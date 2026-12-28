@@ -187,10 +187,6 @@ export function PelagoModelFabricEndpointForm({
               count: res.discoveredModels.length
             })
           )
-        } else {
-          toast.error(
-            res.error ?? t('pelago.modelFabric.sheet.probeFail', 'Connection test failed.')
-          )
         }
       }
     )
@@ -206,8 +202,6 @@ export function PelagoModelFabricEndpointForm({
             count: res.probe.discoveredModels.length
           })
         )
-      } else {
-        toast.error(res.probe.error ?? t('pelago.modelFabric.sheet.syncFail', 'Model sync failed.'))
       }
     })
 
@@ -406,6 +400,7 @@ export function PelagoModelFabricEndpointForm({
         isEndpointDirty={isEndpointDirty}
         isMetaDirty={isMetaDirty}
         canSave={Boolean(norm?.ok && label.trim())}
+        provider={provider}
         probeResult={probeResult}
         onProbe={handleProbe}
         onSync={handleSync}

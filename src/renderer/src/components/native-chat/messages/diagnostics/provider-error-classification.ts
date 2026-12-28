@@ -76,6 +76,25 @@ const CLASSIFICATION_RULES: readonly ClassificationRule[] = [
     suggestModelRouting: true,
     matches: (text) => looksLikeHtmlError(text)
   },
+  // Before the rate limit: OpenAI answers an empty account with HTTP 429 as well.
+  {
+    category: 'quota',
+    key: 'pelago.uxGuards.errorQuota',
+    fallback: 'Provider quota or balance exhausted — check Model Routing Center.',
+    suggestRetry: false,
+    suggestModelRouting: true,
+    matches: (_t, l) =>
+      l.includes('insufficient_quota') ||
+      l.includes('insufficient_balance') ||
+      l.includes('credit balance is too low') ||
+      l.includes('billing_hard_limit') ||
+      l.includes('billing_not_active') ||
+      l.includes('billing limit') ||
+      l.includes('billing error') ||
+      l.includes('check your billing') ||
+      l.includes('payment required') ||
+      /\b(?:http|status(?:\s*code)?)\s*[:=]?\s*402\b/.test(l)
+  },
   {
     category: 'rate-limit',
     key: 'pelago.uxGuards.errorRateLimit',
@@ -118,24 +137,6 @@ const CLASSIFICATION_RULES: readonly ClassificationRule[] = [
           l
         )) ||
       /\b(?:http|status(?:\s*code)?)\s*[:=]?\s*40[13]\b/.test(l)
-  },
-  {
-    category: 'quota',
-    key: 'pelago.uxGuards.errorQuota',
-    fallback: 'Provider quota or balance exhausted — check Model Routing Center.',
-    suggestRetry: false,
-    suggestModelRouting: true,
-    matches: (_t, l) =>
-      l.includes('insufficient_quota') ||
-      l.includes('insufficient_balance') ||
-      l.includes('credit balance is too low') ||
-      l.includes('billing_hard_limit') ||
-      l.includes('billing_not_active') ||
-      l.includes('billing limit') ||
-      l.includes('billing error') ||
-      l.includes('check your billing') ||
-      l.includes('payment required') ||
-      /\b(?:http|status(?:\s*code)?)\s*[:=]?\s*402\b/.test(l)
   },
   {
     category: 'model-not-found',

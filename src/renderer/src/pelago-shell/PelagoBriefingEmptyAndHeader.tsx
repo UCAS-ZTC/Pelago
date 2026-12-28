@@ -22,6 +22,7 @@ export function PelagoBriefingHeader({
   hostId,
   rawTerminology,
   botCount,
+  waitingForModelCount = 0,
   pendingApprovalCount,
   activeDelegationCount,
   showOverview,
@@ -34,6 +35,8 @@ export function PelagoBriefingHeader({
   hostId: string
   rawTerminology?: PelagoOrgTerminology | null
   botCount: number
+  /** Employees that cannot work until an AI model is connected. */
+  waitingForModelCount?: number
   pendingApprovalCount: number
   activeDelegationCount: number
   showOverview: boolean
@@ -69,13 +72,24 @@ export function PelagoBriefingHeader({
               running: activeDelegationCount
             }
           )
-      : botCount === 1
-        ? t('pelago.briefing.summaryQuietOne', '{{bots}} employee ready · All clear', {
-            bots: botCount
-          })
-        : t('pelago.briefing.summaryQuiet', '{{bots}} employees ready · All clear', {
-            bots: botCount
-          })
+      : waitingForModelCount > 0
+        ? waitingForModelCount >= botCount
+          ? t(
+              'pelago.connectModel.summaryNone',
+              'No employee can work until an AI model is connected'
+            )
+          : t(
+              'pelago.connectModel.summarySome',
+              '{{ready}} ready · {{waiting}} waiting for an AI model',
+              { ready: botCount - waitingForModelCount, waiting: waitingForModelCount }
+            )
+        : botCount === 1
+          ? t('pelago.briefing.summaryQuietOne', '{{bots}} employee ready · All clear', {
+              bots: botCount
+            })
+          : t('pelago.briefing.summaryQuiet', '{{bots}} employees ready · All clear', {
+              bots: botCount
+            })
 
   return (
     <div

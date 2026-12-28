@@ -3293,7 +3293,7 @@
         "heading": "直連{{label}} · {{name}}",
         "modeChat": "對話",
         "modeDispatch": "事件監管派單",
-        "dispatchPlaceholder": "向「{{name}}」派發正式目標（自動收割回報與異常冒泡）…",
+        "dispatchPlaceholder": "寫下要交給「{{name}}」的任務，做完會向你回報…",
         "chatPlaceholder": "以自然語言指示「{{name}}」統籌員工、調整事件規則或修改共享大腦…",
         "inputAria": "向{{label}}下達自然語言指令",
         "sendDispatch": "立即派單",
@@ -3562,7 +3562,7 @@
       "skipStepBtn": "略過此步",
       "nextBtn": "下一步",
       "step1": {
-        "subtitle": "確認本機已安裝的編碼 CLI 引擎、介面語言與首要工作重心；無論怎麼選，全部能力始終 100% 可用。",
+        "subtitle": "看看這台電腦上裝了哪些程式開發工具，再選介面語言和你主要想做什麼。之後隨時可以改。",
         "cliTitle": "已偵測到的 Agent CLI",
         "cliScanning": "掃描中…",
         "cliCount": "{{count}} 個就緒",
@@ -3575,7 +3575,7 @@
         "bothTitle": "兩者都要",
         "bothDesc": "預設進入總控台：頂部總控欄 + 統一待辦收件匣 + 即時卡片，隨時一鍵切到工程程式碼。",
         "teamTitle": "指揮多員工團隊",
-        "teamDesc": "聚焦公司金字塔架構（總裁助理 → 部門負責人 → 成員）、團隊共享大腦與零 Token 事件驅動監管。",
+        "teamDesc": "讓總裁助理把工作分給各部門的員工，做完自動向你回報；團隊資料大家共用。",
         "codeTitle": "AI 並行寫程式",
         "codeDesc": "直達類 Cursor 四欄編碼 IDE 工作台，隨時與公司模式一鍵切換。"
       },
@@ -5435,7 +5435,7 @@
         "chipQuickChat": "簡要告訴我目前各位員工都在忙什麼，有沒有人處於空閒狀態。",
         "modeAssignTask": "交辦任務",
         "modeDirectChat": "直接對話",
-        "modeDispatchHint": "在首頁簡報建立即時進度卡，自動彙整下屬程式碼改動與證據，支援一鍵評審與驗收結單。",
+        "modeDispatchHint": "進度和結果會顯示在首頁，做完後由你確認或要求修改。",
         "modeChatHint": "直接開啟「{{name}}」的聊天視窗做快速溝通（不會在首頁建立任務簡報卡）。",
         "switchToDispatchHint": "切換為「交辦任務」",
         "sendAssignTask": "派發任務",
@@ -7073,8 +7073,8 @@
       "compactionDividerMetrics": "{{base}} · {{before}} → {{after}}（節省 {{percent}}%）",
       "compactToolsNotice": "已為 {{model}}（{{window}} 上下文）啟用精簡工具模式：首輪載入 {{count}} 個核心工具，其餘能力按需動態展開。",
       "compactToolsCountNotice": "已為 {{model}}（共 {{total}} 個可用工具）啟用精簡工具模式：首輪載入 {{count}} 個核心工具，其餘能力按需動態展開。",
-      "plainChatFallbackNotice": "模型「{{model}}」不支援原生工具呼叫，已自動切換為純聊天模式；如需檔案、聯網或團隊協作工具，請在「模型路由中心」選擇支援工具的模型。",
-      "chatOnlyConfiguredNotice": "模型「{{model}}」已設定或識別為僅純聊天（不支援原生工具呼叫），本次對話不載入工作區與聯網工具。",
+      "plainChatFallbackNotice": "模型「{{model}}」不會使用工具，本次只能文字聊天，不能讀寫檔案、上網或與同事協作。需要這些功能時，請在「模型路由中心」換一個模型。",
+      "chatOnlyConfiguredNotice": "模型「{{model}}」只能文字聊天，不能讀寫檔案或上網。需要這些功能時，請在「模型路由中心」換一個模型。",
       "outputLimitNotice": "本次回覆已達單輪輸出長度上限，內容可能尚未寫完；如需補充完整，請回覆「繼續」。",
       "compactionManualMessagesTooltip": "已壓縮 {{count}} 則歷史訊息（約 {{before}} → {{after}} tokens，節省 {{percent}}%）。",
       "compactionManualToolsTooltip": "已清理 {{count}} 筆舊工具輸出（約 {{before}} → {{after}} tokens，節省 {{percent}}%）。",
@@ -7193,12 +7193,12 @@
         "title": "新增模型供應商",
         "desc": "連線本機相容閘道，或新增加密儲存的自有 API 端點。",
         "submitBtn": "新增供應商",
-        "createdToast": "已新增供應商「{{label}}」。",
         "createFailed": "新增供應商失敗。",
-        "createdAndSyncedToast": "已新增廠商「{{label}}」（寫入 {{keys}} 個金鑰，自動同步 {{models}} 個模型）。",
-        "createdAndSyncedNoKeysToast": "已新增廠商「{{label}}」（自動同步 {{models}} 個模型）。",
         "discardDesc": "未儲存的端點設定與 API 金鑰將被清空。",
-        "discardTitle": "放棄新建模型供應商草稿？"
+        "discardTitle": "放棄新建模型供應商草稿？",
+        "advanced": "進階設定：名稱、位址和驗證方式",
+        "keyRequired": "請先填寫 API 金鑰。登入 {{label}} 的網站，在帳號裡可以建立。",
+        "checking": "正在儲存並檢查連線…"
       },
       "sheet": {
         "endpointTitle": "端點與容錯移轉",
@@ -7446,6 +7446,20 @@
         "failBadge": "連線失敗",
         "okToast": "「{{label}}」連通正常（延遲 {{ms}}ms · 發現 {{count}} 個模型）。",
         "failToast": "連通性測試失敗。"
+      },
+      "check": {
+        "usable": "「{{label}}」已連線，它的模型現在就能用。",
+        "keyRefused": "「{{label}}」不接受這個 API 金鑰。請檢查是否複製完整、是否已失效，然後重新填寫。",
+        "noKey": "「{{label}}」還不能用：沒有 API 金鑰。請新增一個；如果這個服務不需要金鑰，把「驗證標頭模式」改為「無（免金鑰）」。",
+        "noQuota": "「{{label}}」現在不能用：帳號餘額或額度已用完。請到供應商網站儲值，再重新測試。",
+        "busy": "「{{label}}」現在請求太多。請等幾分鐘再測試。",
+        "region": "「{{label}}」不向你所在的地區提供服務。請換一家供應商。",
+        "privateAddress": "「{{label}}」在你的區域網路裡。請在它的設定中開啟「允許私有區域網路位址」，再重新測試。",
+        "unreachable": "連不上「{{label}}」，它的模型暫時不能用。請檢查網路和 Base URL；如果它裝在這台電腦上，請確認已經啟動。",
+        "serverError": "「{{label}}」那邊出了問題，你的設定可能沒錯。請稍後再測試。",
+        "wrongAddress": "「{{label}}」有回應，但不像模型服務。請檢查 Base URL 是否填對。",
+        "noModels": "「{{label}}」已連線，但還沒有啟用任何模型。請按「同步 /v1/models」；如果仍然沒有，先在那個服務裡新增或下載一個模型。",
+        "unchecked": "「{{label}}」已儲存，但它不支援檢查金鑰。給員工發一則訊息試試就知道了。"
       }
     },
     "imBridge": {
@@ -8466,7 +8480,7 @@
         "hintBuiltIn": "Nebula Aura Light 與 Violet 已內建為 Pelago 預設淺色/深色主題，無需從外掛市集安裝，可隨時在「設定 → 外觀」中調整。"
       },
       "step2": {
-        "subtitle": "接入你的 API 金鑰或本機模型服務（支援 Ollama），並選擇日常工作重心；全部能力始終 100% 可用。"
+        "subtitle": "用 API 金鑰接入一個 AI 模型，或使用這台電腦上的 Ollama。再選你主要想做什麼，之後隨時可以改。"
       },
       "directReadySummary": "模型路由中心已就緒。你可隨時補充備用 API 金鑰、自訂端點或本機 Ollama 模型。",
       "externalCliOptional": "選用 · 隨時在設定中按需開啟"
@@ -9532,6 +9546,16 @@
     },
     "chat": {
       "foldedFailedTools": "{{count}} 項執行異常"
+    },
+    "connectModel": {
+      "title": "還差一步：接入 AI 模型",
+      "desc": "員工要靠 AI 模型才能思考和工作。選一家供應商並填入 API 金鑰，或使用這台電腦上的 Ollama。",
+      "action": "去接入模型",
+      "toast": "還沒有接入可用的 AI 模型，員工無法回答。請先接入一個，再重新傳送。",
+      "summaryNone": "接入 AI 模型後，員工才能開始工作",
+      "summarySome": "{{ready}} 位員工就緒 · {{waiting}} 位等待接入模型",
+      "dockNone": "請先接入模型",
+      "dockSome": "{{ready}} 就緒 · {{waiting}} 待接模型"
     }
   },
   "crashReport": {
@@ -9989,8 +10013,8 @@
       "frontierEmptyAdvisoryNone": "目前「前沿檔」暫無可用健康模型，且其他檔位皆無可用健康模型可降級；請在模型路由中心設定可用模型。"
     },
     "quickInit": {
-      "title": "一鍵初始化團隊營運基線",
-      "desc": "可選設定：為「共享指令」填入可審閱修改的起步營運準則，並開啟輕量每日簡報（無新變化時透過 HEARTBEAT_OK 靜默防打擾）。",
+      "title": "一鍵設定團隊基本規則",
+      "desc": "可選。給所有員工寫好一份工作規則（你可以修改），並開啟每日彙報；沒有新情況的日子不會打擾你。",
       "action": "一鍵初始化",
       "dismiss": "暫不需要",
       "appliedToast": "團隊營運基線已初始化：共享指令已填入並開啟靜默每日簡報。",

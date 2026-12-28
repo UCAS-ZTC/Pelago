@@ -160,7 +160,7 @@ describe('R3-1 Home Ask Chief, Briefing Actions & Local Branch Merge UI', () => 
 
     const dispatchTab = screen.getByRole('button', { name: /Assign Task/i, pressed: true })
     expect(dispatchTab.getAttribute('data-pelago-ask-mode')).toBe('dispatch')
-    expect(screen.getByText(/Creates a live Home Briefing progress card/i)).toBeTruthy()
+    expect(screen.getByText(/Progress and results appear on this page/i)).toBeTruthy()
 
     const textarea = screen.getByLabelText(/Directive for Chief of Staff/i)
     expect(textarea.tagName).toBe('TEXTAREA')

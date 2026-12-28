@@ -10,8 +10,10 @@ import { cn } from '@/lib/class-names'
 import { MODEL_FABRIC_PRESETS } from '../../../../../../shared/model-fabric/model-fabric-presets'
 import type {
   ModelFabricPresetId,
-  ModelFabricProbeResult
+  ModelFabricProbeResult,
+  ModelFabricProvider
 } from '../../../../../../shared/model-fabric/model-fabric-schemas'
+import { describeModelFabricCheck } from './pelago-model-fabric-check'
 import type { LocalMagpieDetectionResult } from './pelago-model-fabric-client'
 import { DESTRUCTIVE_TEXT_CLASS, modelFabricPresetLabel } from './pelago-model-fabric-labels'
 
@@ -35,7 +37,7 @@ export function PelagoModelFabricPresetGrid({
 }): React.JSX.Element {
   const t = useTranslate()
   return (
-    <div className="scrollbar-sleek grid max-h-36 grid-cols-2 gap-1.5 overflow-y-auto pr-0.5 sm:grid-cols-3">
+    <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
       {MODEL_FABRIC_PRESETS.map((item) => {
         const displayLabel = modelFabricPresetLabel(t, item)
         return (
@@ -170,6 +172,7 @@ export function PelagoModelFabricEndpointActions({
   isEndpointDirty,
   isMetaDirty,
   canSave,
+  provider,
   probeResult,
   onProbe,
   onSync,
@@ -182,12 +185,14 @@ export function PelagoModelFabricEndpointActions({
   isEndpointDirty: boolean
   isMetaDirty: boolean
   canSave: boolean
+  provider: ModelFabricProvider
   probeResult: ModelFabricProbeResult | null
   onProbe: () => void
   onSync: () => void
   onSave: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const check = probeResult ? describeModelFabricCheck(t, provider, probeResult) : null
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
@@ -238,25 +243,29 @@ export function PelagoModelFabricEndpointActions({
           )}
         </p>
       ) : null}
-      {probeResult ? (
-        <p
-          role={probeResult.ok ? 'status' : 'alert'}
-          className={cn(
-            'text-3xs',
-            probeResult.ok ? 'text-muted-foreground' : DESTRUCTIVE_TEXT_CLASS
+      {check?.issue ? (
+        <div role="alert" className={cn('space-y-1 text-2xs', DESTRUCTIVE_TEXT_CLASS)}>
+          <p>{check.text}</p>
+          {check.detail ? (
+            <details className="text-3xs text-muted-foreground">
+              <summary className="w-fit cursor-pointer rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                {t('pelago.uxGuards.errorShowDetails', 'Show details')}
+              </summary>
+              <p className="pt-1 font-mono break-words whitespace-pre-wrap">{check.detail}</p>
+            </details>
+          ) : null}
+        </div>
+      ) : probeResult ? (
+        <p role="status" className="text-3xs text-muted-foreground">
+          {t(
+            'pelago.modelFabric.sheet.probeSummary',
+            'HTTP {{code}} · {{ms}} ms · {{count}} models discovered',
+            {
+              code: probeResult.statusCode ?? 200,
+              ms: probeResult.latencyMs,
+              count: probeResult.discoveredModels.length
+            }
           )}
-        >
-          {probeResult.ok
-            ? t(
-                'pelago.modelFabric.sheet.probeSummary',
-                'HTTP {{code}} · {{ms}} ms · {{count}} models discovered',
-                {
-                  code: probeResult.statusCode ?? 200,
-                  ms: probeResult.latencyMs,
-                  count: probeResult.discoveredModels.length
-                }
-              )
-            : probeResult.error}
         </p>
       ) : null}
     </>

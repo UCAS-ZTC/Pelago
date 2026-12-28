@@ -29,9 +29,9 @@ import {
 } from './pelago-model-fabric-client'
 import {
   formatBatchKeyValidationError,
-  formatProviderCreatedToast,
   saveNewModelFabricProvider
 } from './pelago-model-fabric-add-submit'
+import { toastModelFabricCheck } from './pelago-model-fabric-check'
 import {
   buildUniqueProviderId,
   modelFabricPresetLabel,
@@ -88,16 +88,20 @@ export function PelagoModelFabricAddFormBody({
   const mountedRef = useRef(true)
   const createdIdRef = useRef<string | null>(null)
   const [savedKeysCount, setSavedKeysCount] = useState(0)
+  const [keyProblem, setKeyProblem] = useState<string | null>(null)
+  // The provider is saved, but turned these keys down: the next ones replace them.
+  const [refused, setRefused] = useState<{ keyIds: string[]; input: string } | null>(null)
 
   const preset = getModelFabricPreset(presetId)
   const isDirty =
-    apiKey.trim().length > 0 ||
-    allowPrivateNetwork ||
-    presetId !== initialPresetId ||
-    label !== modelFabricPresetLabel(t, preset) ||
-    baseUrl !== preset.defaultBaseUrl ||
-    protocol !== preset.defaultProtocol ||
-    authMode !== preset.defaultAuthMode
+    (apiKey.trim().length > 0 && apiKey !== refused?.input) ||
+    (!refused &&
+      (allowPrivateNetwork ||
+        presetId !== initialPresetId ||
+        label !== modelFabricPresetLabel(t, preset) ||
+        baseUrl !== preset.defaultBaseUrl ||
+        protocol !== preset.defaultProtocol ||
+        authMode !== preset.defaultAuthMode))
 
   useEffect(() => {
     onDirtyChange(isDirty)
@@ -119,7 +123,7 @@ export function PelagoModelFabricAddFormBody({
     () => parseBatchApiKeys(apiKey, remainingKeyCap),
     [apiKey, remainingKeyCap]
   )
-  const keyErr = formatBatchKeyValidationError(parsedBatch, multiKeyMode, t)
+  const keyErr = formatBatchKeyValidationError(parsedBatch, multiKeyMode, t) ?? keyProblem
   const hasKeyValidationError = Boolean(parsedBatch.invalidLine || parsedBatch.overLimit)
 
   const runMagpieProbe = useCallback(
@@ -193,6 +197,8 @@ export function PelagoModelFabricAddFormBody({
     presetIdRef.current = next.id
     createdIdRef.current = null
     setSavedKeysCount(0)
+    setRefused(null)
+    setKeyProblem(null)
     setDetecting(false)
     setPresetId(next.id)
     setLabel(modelFabricPresetLabel(t, next))
@@ -228,11 +234,24 @@ export function PelagoModelFabricAddFormBody({
     if (!norm?.ok || hasKeyValidationError || !label.trim()) {
       return
     }
+    const keysToSave = parsedBatch.keys
+    const needsKey = preset.requiresApiKey && presetId !== 'custom' && authMode !== 'none'
+    if (needsKey && keysToSave.length === 0 && savedKeysCount === 0) {
+      setKeyProblem(
+        t(
+          'pelago.modelFabric.add.keyRequired',
+          'Enter an API key first. You get it on the {{label}} website, in your account.',
+          { label: modelFabricPresetLabel(t, preset) }
+        )
+      )
+      document.getElementById('pmf-add-key')?.focus()
+      return
+    }
+    setKeyProblem(null)
     const seededModels: ModelFabricModelEntry[] =
       presetId === 'magpie-local' && magpieResult?.detected && magpieResult.models.length > 0
         ? magpieResult.models
         : preset.suggestedModels.map((id) => ({ id, discovered: false }))
-    const keysToSave = parsedBatch.keys
     const effectiveAuth: ModelFabricAuthMode =
       presetId === 'magpie-local' && keysToSave.length > 0 && !authTouchedRef.current
         ? 'bearer'
@@ -256,6 +275,7 @@ export function PelagoModelFabricAddFormBody({
           allowPrivateNetwork,
           seededModels,
           keysToSave,
+          refusedKeyIds: refused?.keyIds,
           target,
           t
         })
@@ -264,6 +284,7 @@ export function PelagoModelFabricAddFormBody({
         }
         if (!result.ok) {
           if (result.partialProvider) {
+            setRefused(null)
             createdIdRef.current = result.partialProvider.id
             setSavedKeysCount(result.partialProvider.keys.length)
             onPartialSave(result.partialProvider)
@@ -275,12 +296,19 @@ export function PelagoModelFabricAddFormBody({
           return
         }
         createdIdRef.current = result.provider.id
+        if (result.check.issue === 'keyRefused') {
+          setSavedKeysCount(0)
+          setRefused({ keyIds: result.provider.keys.map((key) => key.keyId), input: apiKey })
+          setKeyProblem(result.check.text)
+          onPartialSave(result.provider)
+          return
+        }
         setSavedKeysCount(result.provider.keys.length)
         setApiKey('')
         setMultiKeyMode(false)
         onDirtyChange(false)
         onCreated(result.provider)
-        toast.success(formatProviderCreatedToast(result.provider, result.syncedCount, t))
+        toastModelFabricCheck(result.check)
       },
       () => {
         if (mountedRef.current) {
@@ -339,7 +367,10 @@ export function PelagoModelFabricAddFormBody({
             setAuthMode(next)
           }}
           onAllowPrivateNetworkChange={setAllowPrivateNetwork}
-          onApiKeyChange={setApiKey}
+          onApiKeyChange={(next) => {
+            setKeyProblem(null)
+            setApiKey(next)
+          }}
           onToggleMultiKeyMode={(next) => {
             const targetMode = typeof next === 'boolean' ? next : !multiKeyMode
             if (!targetMode && multiKeyMode) {
@@ -352,7 +383,7 @@ export function PelagoModelFabricAddFormBody({
 
       <DialogFooter variant="bar" className="shrink-0">
         <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={onCancel}>
-          {t('pelago.common.cancel', 'Cancel')}
+          {refused ? t('pelago.common.close', 'Close') : t('pelago.common.cancel', 'Cancel')}
         </Button>
         <Button
           type="submit"
@@ -360,7 +391,11 @@ export function PelagoModelFabricAddFormBody({
           disabled={saving || !label.trim() || !norm?.ok || hasKeyValidationError}
         >
           {saving ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" /> : null}
-          <span>{t('pelago.modelFabric.add.submitBtn', 'Add provider')}</span>
+          <span>
+            {saving
+              ? t('pelago.modelFabric.add.checking', 'Saving and checking the connection…')
+              : t('pelago.modelFabric.add.submitBtn', 'Add provider')}
+          </span>
         </Button>
       </DialogFooter>
     </form>

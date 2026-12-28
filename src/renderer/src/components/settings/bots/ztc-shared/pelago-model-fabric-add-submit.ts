@@ -17,7 +17,16 @@ import {
   isExplicitLoopbackHost,
   isForbiddenHostLabel
 } from '../../../../../../shared/model-fabric/model-fabric-url-normalization'
+import { describeModelFabricCheck, type ModelFabricCheck } from './pelago-model-fabric-check'
+import {
+  addModelFabricKey,
+  probeModelFabricEndpoint,
+  removeModelFabricKey,
+  syncModelFabricModels,
+  upsertModelFabricProvider
+} from './pelago-model-fabric-client'
 import { localizeKeyValidationError } from './pelago-model-fabric-labels'
+import type { ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
 
 const PRIVATE_LAN_HOST_SUFFIX_RE = /\.(?:local|lan|internal|home|corp|localdomain|ts\.net)$/i
 
@@ -73,44 +82,12 @@ export function formatBatchKeyValidationError(
   return null
 }
 
-export function formatProviderCreatedToast(
-  provider: ModelFabricProvider,
-  syncedCount: number,
-  t: Translate
-): string {
-  const totalKeys = provider.keys.length
-  if (syncedCount > 0 && totalKeys > 0) {
-    return t(
-      'pelago.modelFabric.add.createdAndSyncedToast',
-      'Provider "{{label}}" added ({{keys}} key(s), {{models}} model(s) synced).',
-      { label: provider.label, keys: totalKeys, models: syncedCount }
-    )
-  }
-  if (syncedCount > 0) {
-    return t(
-      'pelago.modelFabric.add.createdAndSyncedNoKeysToast',
-      'Provider "{{label}}" added ({{models}} model(s) synced).',
-      { label: provider.label, models: syncedCount }
-    )
-  }
-  return t('pelago.modelFabric.add.createdToast', 'Provider "{{label}}" added.', {
-    label: provider.label
-  })
-}
-import {
-  addModelFabricKey,
-  syncModelFabricModels,
-  upsertModelFabricProvider
-} from './pelago-model-fabric-client'
-import type { ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
-
 export type SaveNewProviderResult =
-  | { ok: true; provider: ModelFabricProvider; savedKeyCount: number; syncedCount: number }
+  | { ok: true; provider: ModelFabricProvider; check: ModelFabricCheck }
   | {
       ok: false
       partialProvider?: ModelFabricProvider
       remainingKeys?: string[]
-      savedKeyCount: number
       errorMessage: string
     }
 
@@ -130,6 +107,30 @@ function shouldAutoDiscoverModels(presetId: ModelFabricPresetId, baseUrl: string
   }
 }
 
+/** Asks a saved provider whether it works. Never throws: the provider stays saved when nothing answers. */
+async function checkSavedProvider(
+  provider: ModelFabricProvider,
+  target: ZtcSharedRuntimeTarget | undefined,
+  t: Translate
+): Promise<{ provider: ModelFabricProvider; check: ModelFabricCheck }> {
+  const hasCredential = provider.authHeaderMode === 'none' || provider.keys.length > 0
+  // A provider without any model cannot be used, so its list is fetched even when it is not a known one.
+  const wantsModels =
+    shouldAutoDiscoverModels(provider.presetId, provider.baseUrl) || provider.models.length === 0
+  try {
+    if (hasCredential && wantsModels) {
+      const synced = await syncModelFabricModels(provider.id, target)
+      const current = synced.probe.ok ? synced.provider : provider
+      return { provider: current, check: describeModelFabricCheck(t, current, synced.probe) }
+    }
+    const probe = await probeModelFabricEndpoint({ providerId: provider.id }, target)
+    return { provider, check: describeModelFabricCheck(t, provider, probe) }
+  } catch (err: unknown) {
+    const error = err instanceof Error ? err.message : String(err)
+    return { provider, check: describeModelFabricCheck(t, provider, { ok: false, error }) }
+  }
+}
+
 export async function saveNewModelFabricProvider(args: {
   id: string
   isRetry: boolean
@@ -141,12 +142,17 @@ export async function saveNewModelFabricProvider(args: {
   allowPrivateNetwork?: boolean
   seededModels: ModelFabricModelEntry[]
   keysToSave: readonly string[]
+  /** Saved keys the provider refused, which these keys replace. */
+  refusedKeyIds?: readonly string[]
   target?: ZtcSharedRuntimeTarget
   t: Translate
 }): Promise<SaveNewProviderResult> {
   const { t, target, keysToSave } = args
   let finalProvider: ModelFabricProvider
   try {
+    for (const keyId of args.refusedKeyIds ?? []) {
+      await removeModelFabricKey(args.id, keyId, target)
+    }
     const created = await upsertModelFabricProvider(
       {
         id: args.id,
@@ -170,12 +176,10 @@ export async function saveNewModelFabricProvider(args: {
         : t('pelago.modelFabric.add.createFailed', 'Could not add provider.')
     return {
       ok: false,
-      savedKeyCount: 0,
       errorMessage: scrubSubmittedSecrets(rawMsg, keysToSave)
     }
   }
 
-  let savedKeyCount = 0
   for (let i = 0; i < keysToSave.length; i += 1) {
     const secret = keysToSave[i]
     try {
@@ -190,7 +194,6 @@ export async function saveNewModelFabricProvider(args: {
         target
       )
       finalProvider = withKey.provider
-      savedKeyCount += 1
     } catch (keyError: unknown) {
       const rawMsg =
         keyError instanceof Error
@@ -200,27 +203,10 @@ export async function saveNewModelFabricProvider(args: {
         ok: false,
         partialProvider: finalProvider,
         remainingKeys: keysToSave.slice(i),
-        savedKeyCount,
         errorMessage: scrubSubmittedSecrets(rawMsg, keysToSave)
       }
     }
   }
 
-  let syncedCount = 0
-  if (
-    shouldAutoDiscoverModels(args.presetId, args.baseUrl) &&
-    (savedKeyCount > 0 || finalProvider.keys.length > 0 || args.authHeaderMode === 'none')
-  ) {
-    try {
-      const synced = await syncModelFabricModels(finalProvider.id, target)
-      if (synced.probe.ok) {
-        finalProvider = synced.provider
-        syncedCount = synced.probe.discoveredModels.length
-      }
-    } catch {
-      // Keep seeded models if the endpoint does not expose /models or is temporarily offline.
-    }
-  }
-
-  return { ok: true, provider: finalProvider, savedKeyCount, syncedCount }
+  return { ok: true, ...(await checkSavedProvider(finalProvider, target, t)) }
 }
