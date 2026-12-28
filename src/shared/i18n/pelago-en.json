@@ -3690,6 +3690,7 @@
       "compactionPersistFailedNotice": "Manual compaction could not be persisted; keeping existing conversation context.",
       "waitingApprovalNotice": "Waiting for Founder approval before executing: {{summary}} (open Home Briefing or Org Governance to review and approve).",
       "modelFallback": "The chosen model {{chosen}} is not available right now, so this chat uses {{used}} instead. Check its gateway in Model Routing Center.",
+      "serviceBusyRetry": "The model service is busy (HTTP {{status}}); trying again ({{attempt}}/{{total}}).",
       "streamResetRetry": "Model connection dropped before a reply arrived; trying again ({{attempt}}/{{total}}).",
       "waitingApprovalA2aNotice": "Waiting for Founder approval before delegating to external A2A peer \"{{peer}}\". Check Home Briefing, Org Governance, or IM.",
       "modelNotSelected": "No Model Routing Center provider is configured for Pelago Direct yet. Add an API key or connect local Ollama in Model Routing Center, then try again.",

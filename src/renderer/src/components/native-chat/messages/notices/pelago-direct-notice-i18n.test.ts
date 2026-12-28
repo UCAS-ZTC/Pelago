@@ -209,6 +209,17 @@ function makeNestedTranslator(overlay: Record<string, unknown>) {
       : base(key, fallback, vars)
 }
 
+describe('busy model service retry notice', () => {
+  it('is shown in the chat language', () => {
+    expect(
+      localizePelagoDirectTurnNotice(
+        'The model service is busy (HTTP 502); trying again (1/2).',
+        makeTranslator(zhOverlay) as never
+      )
+    ).toBe('模型服务繁忙（HTTP 502），正在自动重试（1/2）。')
+  })
+})
+
 describe('model stand-in notice', () => {
   it('names both models in the chat language', () => {
     expect(

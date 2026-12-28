@@ -17,6 +17,8 @@ const APPROVAL_WAIT_A2A_RE =
   /^Waiting for Founder approval before delegating to external A2A peer "(.+?)"(?: \((.+?)\))?\. Check Home Briefing, Org Governance, or IM\.$/
 const STREAM_RESET_RETRY_RE =
   /^Model connection dropped before a reply arrived; trying again \((\d+)\/(\d+)\)\.$/
+const SERVICE_BUSY_RETRY_RE =
+  /^The model service is busy \(HTTP (\d+)\); trying again \((\d+)\/(\d+)\)\.$/
 const MODEL_FALLBACK_RE =
   /^The chosen model (\S+) is not available right now; this chat uses (\S+) instead\.$/
 const BG_JOB_PROMOTED_RE =
@@ -176,6 +178,14 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
       'pelago.direct.streamResetRetry',
       'Model connection dropped before a reply arrived; trying again ({{attempt}}/{{total}}).',
       { attempt: resetRetry[1], total: resetRetry[2] }
+    )
+  }
+  const busyRetry = SERVICE_BUSY_RETRY_RE.exec(trimmed)
+  if (busyRetry?.[1] && busyRetry[2] && busyRetry[3]) {
+    return t(
+      'pelago.direct.serviceBusyRetry',
+      'The model service is busy (HTTP {{status}}); trying again ({{attempt}}/{{total}}).',
+      { status: busyRetry[1], attempt: busyRetry[2], total: busyRetry[3] }
     )
   }
   const fallback = MODEL_FALLBACK_RE.exec(trimmed)
