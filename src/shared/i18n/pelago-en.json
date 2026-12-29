@@ -2540,7 +2540,8 @@
         "secret": "The password or key is missing or does not fit. Enter it again.",
         "words": "Something that looks like a password stands in the name or under “How to use it”. Employees read that; take it out.",
         "run": "Something in these settings looks like a password that was not recognized. Fill it in yourself, or leave it to an employee.",
-        "gone": "This tool was removed meanwhile. Add it again."
+        "gone": "This tool was removed meanwhile. Add it again.",
+        "same": "“{{name}}” has the same address and is in the table already. Change it there, or add this one as well."
       },
       "page": {
         "title": "Tools and keys",
@@ -2635,7 +2636,8 @@
         "look": "Look and decide",
         "approvedToast": "Agreed. It is being saved and tried.",
         "rejectedToast": "Nothing was saved."
-      }
+      },
+      "addAnyway": "Add this one as well"
     },
     "workNotice": {
       "result": "Report",

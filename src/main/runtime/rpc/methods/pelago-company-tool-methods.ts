@@ -14,7 +14,7 @@ import {
 import { companyToolContext } from '../../../bots/pelago-company-tools/pelago-company-tool-context'
 import { PelagoCompanyToolError } from '../../../bots/pelago-company-tools/pelago-company-tool-error'
 import { listCompanyTools } from '../../../bots/pelago-company-tools/pelago-company-tool-list'
-import { saveCompanyTool } from '../../../bots/pelago-company-tools/pelago-company-tool-save'
+import { saveCompanyToolOnce } from '../../../bots/pelago-company-tools/pelago-company-tool-save'
 import { tryCompanyTool } from '../../../bots/pelago-company-tools/pelago-company-tool-try'
 import {
   getHostPelagoCredentialVaultStore,
@@ -70,9 +70,10 @@ export const PELAGO_COMPANY_TOOL_METHODS = [
     name: PELAGO_COMPANY_TOOL_SAVE_METHOD,
     permission: 'workspace',
     params: PelagoCompanyToolSaveParams,
-    handler: async ({ draft }, context) => {
+    handler: async ({ draft, again }, context) => {
       localDesktopOwnerOnly(context, REFUSAL)
-      return { tool: await told(() => saveCompanyTool(draft, companyToolContext(context.runtime, context.signal))) }
+      const tools = companyToolContext(context.runtime, context.signal)
+      return { tool: await told(() => saveCompanyToolOnce(draft, tools, again)) }
     }
   }),
   defineMethod({

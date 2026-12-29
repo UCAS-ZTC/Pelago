@@ -116,6 +116,26 @@ describe('what is recognized', () => {
     expect(sent('bots.companyTool.try')).toEqual([{ id: 'v_1', kind: 'computer' }])
   })
 
+  it('says when the same server is there already, and adds it all the same when the owner insists', async () => {
+    const answer = mocks.rpc.getMockImplementation()!
+    mocks.rpc.mockImplementation(async (target: unknown, method: string, params: { again?: boolean }) => {
+      if (method === 'bots.companyTool.save' && !params.again) {
+        throw new Error('"same": this tool exists already: "Office "A" box"')
+      }
+      return answer(target, method, params)
+    })
+    open()
+    paste(`ssh agent@203.0.113.7 -p 22022\n密码：${WORD}`)
+    press('Save and try once')
+    expect((await screen.findByRole('alert')).textContent).toContain('“Office "A" box” has the same address')
+    expect(onSaved).not.toHaveBeenCalled()
+    press('Add this one as well')
+    await screen.findByText('Saved, and it works. Employees can use it from now on.')
+    expect(sent('bots.companyTool.save').map(({ again }) => again)).toEqual([undefined, true])
+    // The code of the refused one is given back.
+    expect(sent('bots.vault.dropKeptSecrets')).toEqual([{ refs: ['k0vault0'] }])
+  })
+
   it('shows a web service and where its key goes', async () => {
     open()
     paste(`搜索工具，其密钥是${KEY} POST https://api.exa.ai/search`)

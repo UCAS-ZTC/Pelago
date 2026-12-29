@@ -6,12 +6,25 @@ import { toolCaller } from '../../mcp-servers/tool-caller-scope'
 import { companyToolStates, type CompanyToolRef, type CompanyToolStatus } from './pelago-company-tool-state'
 import { listedToolServers } from './pelago-company-tool-use'
 
-export type EmployeeToolState = { state: 'works' | 'fails' | 'not_tried'; problem?: string; since?: string }
+export type EmployeeToolState = {
+  state: 'works' | 'fails' | 'not_tried'
+  problem?: string
+  since?: string
+  /** Who used it last, for an owner who asks. */
+  lastUsed?: { by: string; at: string; worked: boolean }
+  usesInSevenDays?: number
+}
 
-const shown = ({ state, problem, detail, checkedAt }: CompanyToolStatus): EmployeeToolState => ({
+const shown = ({ state, problem, detail, checkedAt, lastUse, recentUses }: CompanyToolStatus): EmployeeToolState => ({
   state: state === 'works' || state === 'fails' ? state : 'not_tried',
   ...(state === 'fails' ? { problem: [problem, detail].filter(Boolean).join(': ') } : {}),
-  ...(checkedAt === null ? {} : { since: new Date(checkedAt).toISOString() })
+  ...(checkedAt === null ? {} : { since: new Date(checkedAt).toISOString() }),
+  ...(lastUse
+    ? {
+        lastUsed: { by: lastUse.employee, at: new Date(lastUse.at).toISOString(), worked: lastUse.ok },
+        usesInSevenDays: recentUses
+      }
+    : {})
 })
 
 export async function toolStatesFor(tools: readonly CompanyToolRef[]): Promise<EmployeeToolState[]> {

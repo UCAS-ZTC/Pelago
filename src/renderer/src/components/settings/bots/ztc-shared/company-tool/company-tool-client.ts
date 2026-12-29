@@ -34,7 +34,8 @@ export async function tryCompanyTool({
 export async function saveCompanyTool(
   draft: PelagoCompanyToolDraft,
   secrets: LocalSecrets,
-  hosts: readonly string[]
+  hosts: readonly string[],
+  again = false
 ): Promise<PelagoCompanyToolSaved> {
   const used = secretsInDraft(draft, secrets)
   const refs = await keepSecrets([...used.values()], hosts)
@@ -43,7 +44,7 @@ export async function saveCompanyTool(
     const { tool } = await callRuntimeRpc<{ tool: PelagoCompanyToolSaved }>(
       ownBotHost().target,
       PELAGO_COMPANY_TOOL_SAVE_METHOD,
-      { draft: kept },
+      { draft: kept, ...(again ? { again } : {}) },
       { timeoutMs: TRY_TIMEOUT_MS }
     )
     return tool

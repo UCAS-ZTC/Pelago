@@ -26,7 +26,8 @@ const gigabytes = (kilobytes: string | undefined): string | null => {
   return Number.isFinite(value) && value > 0 ? `${value < 10 ? value.toFixed(1) : Math.round(value)} GB` : null
 }
 
-/** `Ubuntu 24.04 LTS, 4 cores, 7.8 GB memory, 52 GB free disk`. The server wrote it, so it is cut and cleaned. */
+/** `Ubuntu 24.04 LTS \u00b7 4 CPU \u00b7 7.8 GB RAM \u00b7 52 GB free`, read alike in every language. The server wrote it, so
+ *  it is cut and cleaned. */
 export function machineWords(printed: string): string {
   const said = new Map(
     printed.split(/\r?\n/).flatMap((line) => {
@@ -39,10 +40,10 @@ export function machineWords(printed: string): string {
   const disk = gigabytes(said.get('disk'))
   return [
     said.get('name') || said.get('kernel') || 'System not recognized',
-    ...(cores > 0 ? [`${cores} ${cores === 1 ? 'core' : 'cores'}`] : []),
-    ...(memory ? [`${memory} memory`] : []),
-    ...(disk ? [`${disk} free disk`] : [])
-  ].join(', ')
+    ...(cores > 0 ? [`${cores} CPU`] : []),
+    ...(memory ? [`${memory} RAM`] : []),
+    ...(disk ? [`${disk} free`] : [])
+  ].join(' \u00b7 ')
 }
 
 export type ComputerTried = { ok: boolean; words: string; problem?: PelagoCompanyToolProblem }

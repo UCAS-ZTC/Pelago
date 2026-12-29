@@ -7,7 +7,7 @@ import type {
 } from '../../../../../../../shared/ztc-bots/pelago-company-tool'
 import { formatPelagoVaultError } from '../pelago-credential-vault-errors'
 import { saveCompanyTool, tryCompanyTool } from './company-tool-client'
-import { companyToolRefusal } from './company-tool-refusal'
+import { companyToolRefusal, sameToolOf } from './company-tool-refusal'
 import type { LocalSecrets } from './pasted-tool'
 
 export type FinishedTool = { draft: PelagoCompanyToolDraft; secrets: LocalSecrets }
@@ -17,10 +17,12 @@ export type CompanyToolSaving = {
   /** What was saved, by the tool's place in the dialog. */
   saved: ReadonlyMap<number, PelagoCompanyToolSaved>
   error: string | null
+  /** Refused because the same tool is there: the owner may add it all the same. */
+  isSameThere: boolean
   /** The result is in view instead of the form. */
   isShown: boolean
   trying: number | null
-  save: (tools: readonly FinishedTool[], hosts: readonly string[]) => Promise<void>
+  save: (tools: readonly FinishedTool[], hosts: readonly string[], again?: boolean) => Promise<void>
   tryAgain: (index: number) => Promise<void>
   change: () => void
   clearError: () => void
@@ -30,7 +32,8 @@ export type CompanyToolSaving = {
 async function saveInTurn(
   tools: readonly FinishedTool[],
   hosts: readonly string[],
-  saved: CompanyToolSaving['saved']
+  saved: CompanyToolSaving['saved'],
+  again: boolean
 ): Promise<{ done: Map<number, PelagoCompanyToolSaved>; caught?: unknown }> {
   const done = new Map(saved)
   try {
@@ -42,7 +45,8 @@ async function saveInTurn(
           // An emptied text has to be sent, else the old one stays.
           before ? { ...draft, id: before.id, howToUse: draft.howToUse ?? '' } : draft,
           secrets,
-          hosts
+          hosts,
+          again
         )
       )
     }
@@ -57,6 +61,7 @@ export function useCompanyToolSaving(onSaved: () => void | Promise<void>): Compa
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState<ReadonlyMap<number, PelagoCompanyToolSaved>>(new Map())
   const [error, setError] = useState<string | null>(null)
+  const [isSameThere, setIsSameThere] = useState(false)
   const [isShown, setIsShown] = useState(false)
   const [trying, setTrying] = useState<number | null>(null)
   const busyRef = useRef(false)
@@ -68,14 +73,14 @@ export function useCompanyToolSaving(onSaved: () => void | Promise<void>): Compa
     }
   }, [])
 
-  const save: CompanyToolSaving['save'] = async (tools, hosts) => {
+  const save: CompanyToolSaving['save'] = async (tools, hosts, again = false) => {
     if (busyRef.current) {
       return
     }
     busyRef.current = true
     setBusy(true)
     setError(null)
-    const { done, caught } = await saveInTurn(tools, hosts, saved)
+    const { done, caught } = await saveInTurn(tools, hosts, saved, again)
     busyRef.current = false
     const refusal = caught === undefined ? null : companyToolRefusal(caught, t)
     if (done.size > saved.size || !refusal) {
@@ -84,6 +89,7 @@ export function useCompanyToolSaving(onSaved: () => void | Promise<void>): Compa
     if (mounted.current) {
       setSaved(done)
       setError(refusal)
+      setIsSameThere(sameToolOf(caught) !== null)
       setIsShown(!refusal)
       setBusy(false)
     }
@@ -113,6 +119,7 @@ export function useCompanyToolSaving(onSaved: () => void | Promise<void>): Compa
     busy,
     saved,
     error,
+    isSameThere,
     isShown,
     trying,
     save,

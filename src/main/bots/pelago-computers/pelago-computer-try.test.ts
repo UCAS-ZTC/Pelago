@@ -44,7 +44,7 @@ describe('the first try of a server', () => {
     const { id } = await vault.save({ computer: serverAt(server.port), secretValue: password })
     expect(await tryComputer(id, vault.store)).toEqual({
       ok: true,
-      words: 'Ubuntu 24.04 LTS, 4 cores, 7.8 GB memory, 52 GB free disk'
+      words: 'Ubuntu 24.04 LTS \u00b7 4 CPU \u00b7 7.8 GB RAM \u00b7 52 GB free'
     })
     expect(await hostKeyKept()).toBe(server.hostKey)
   })
@@ -147,11 +147,11 @@ describe('the first try of a server', () => {
     const server = await start({ password, answer: inShell })
     const { id } = await vault.save({ computer: serverAt(server.port), secretValue: password })
     const { words } = await tryComputer(id, vault.store)
-    expect(words).toMatch(/^.+, \d+ cores?, [\d.]+ GB memory, [\d.]+ GB free disk$/)
+    expect(words).toMatch(/^.+ \u00b7 \d+ CPU \u00b7 [\d.]+ GB RAM \u00b7 [\d.]+ GB free$/)
   })
 
   it('does not repeat control characters or a wall of text of the server', () => {
-    expect(machineWords(`name=\u001b[31m${'x'.repeat(500)}\ncores=1`)).toMatch(/^\[31mx{76}, 1 core$/)
+    expect(machineWords(`name=\u001b[31m${'x'.repeat(500)}\ncores=1`)).toMatch(/^\[31mx{76} \u00b7 1 CPU$/)
     expect(machineWords('')).toBe('System not recognized')
   })
 })

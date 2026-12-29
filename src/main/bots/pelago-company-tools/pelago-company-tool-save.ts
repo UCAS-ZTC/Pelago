@@ -20,6 +20,7 @@ import {
 } from '../../../shared/ztc-bots/pelago-credential-vault-schema'
 import type { KeptSecretsForEntry } from '../pelago-vault/pelago-credential-vault-upsert'
 import { isSameServer } from '../pelago-vault/pelago-credential-vault-computer'
+import { findSameTool } from './pelago-company-tool-same'
 import type { CompanyToolContext } from './pelago-company-tool-context'
 import { PelagoCompanyToolError } from './pelago-company-tool-error'
 import { assertNoSecretInDraft, checkCodes } from './pelago-company-tool-secrets'
@@ -182,4 +183,17 @@ export async function saveCompanyTool(
     companyToolStates().added(saved, null)
   }
   return { ...saved, tried: await tryCompanyTool(saved, context) }
+}
+
+/** From the owner's dialog: a tool that is there already is saved a second time only when they insist. */
+export async function saveCompanyToolOnce(
+  draft: PelagoCompanyToolDraft,
+  context: CompanyToolContext,
+  again = false
+): Promise<PelagoCompanyToolSaved> {
+  const same = draft.id || again ? null : await findSameTool(draft, context)
+  if (same) {
+    throw new PelagoCompanyToolError('same', `this tool exists already: "${same.name}"`)
+  }
+  return saveCompanyTool(draft, context)
 }

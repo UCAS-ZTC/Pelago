@@ -257,6 +257,18 @@ export function AddCompanyToolForm({
                 <span className="min-w-0 break-words">{saving.error}</span>
               </p>
             ) : null}
+            {saving.isSameThere ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="self-start"
+                disabled={busy || !isReady}
+                onClick={() => void saving.save(tools, pasted.hosts, true)}
+              >
+                {t('pelago.companyTool.addAnyway', 'Add this one as well')}
+              </Button>
+            ) : null}
           </>
         )}
       </div>

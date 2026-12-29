@@ -21,6 +21,8 @@ const LISTS = new Set(['ls', 'dir', 'gci', 'get-childitem', 'tree'])
 const SHOWS = new Set(['cat', 'type', 'gc', 'get-content', 'head', 'tail'])
 const SAYS = new Set(['echo', 'write-output', 'write-host'])
 const GOES = new Set(['cd', 'set-location'])
+/** Only lets time pass, as before looking at something again. */
+const WAITS_RE = /^(?:sleep|start-sleep(?:\s+-(?:s|seconds|m|milliseconds))?)\s+\d{1,6}(?:\.\d+)?s?$/i
 /** A switch that names nothing: no path, no program, no output file. */
 const PLAIN_SWITCH_RE = /^(?:-{1,2}[a-z][a-z-]*(?:=\d+)?|-\d+|\d+|\/[a-z])$/i
 
@@ -73,6 +75,9 @@ function lookPart(
   scope: LookScope
 ): { folder: string; paths: string[] } | null {
   if (isOwnCliRead(part, scope) || isStrictReadOnlyShellCommand(part, { actsForOwner: true })) {
+    return { folder, paths: [] }
+  }
+  if (WAITS_RE.test(part)) {
     return { folder, paths: [] }
   }
   const [first, ...rest] = tokenizeStrictSingleCommand(part.replaceAll('\\', '/')) ?? []

@@ -2,9 +2,23 @@
 import type { Translate } from '@/i18n/use-translate'
 import { formatPelagoVaultError } from '../pelago-credential-vault-errors'
 
+const SAME = /^"same": .*?"(.*)"$/
+
+/** The name of the tool that is there already, when that is why it was refused. */
+export const sameToolOf = (error: unknown): string | null =>
+  SAME.exec(error instanceof Error ? error.message.trim() : '')?.[1] ?? null
+
 const FIELD = /"([a-zA-Z]+)(?:\.[^"]*)?": /
 
 export function companyToolRefusal(error: unknown, t: Translate): string {
+  const same = sameToolOf(error)
+  if (same !== null) {
+    return t(
+      'pelago.companyTool.refused.same',
+      '\u201c{{name}}\u201d has the same address and is in the table already. Change it there, or add this one as well.',
+      { name: same }
+    )
+  }
   const message = error instanceof Error ? error.message : ''
   switch (FIELD.exec(message)?.[1]) {
     case 'address':

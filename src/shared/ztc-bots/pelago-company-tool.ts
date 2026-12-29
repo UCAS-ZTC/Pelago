@@ -138,7 +138,11 @@ export const PelagoDropKeptSecretsParams = lazyZodSchema(() =>
   z.strictObject({ refs: z.array(PelagoKeptSecretRefSchema).min(1).max(12) })
 )
 export const PelagoCompanyToolSaveParams = lazyZodSchema(() =>
-  z.strictObject({ draft: PelagoCompanyToolDraftSchema })
+  z.strictObject({
+    draft: PelagoCompanyToolDraftSchema,
+    /** The owner wants it although the same address or server is in the table already. */
+    again: z.boolean().optional()
+  })
 )
 export const PelagoCompanyToolTryParams = lazyZodSchema(() =>
   z.strictObject({ id: line(64), kind: z.enum(PELAGO_COMPANY_TOOL_KINDS) })

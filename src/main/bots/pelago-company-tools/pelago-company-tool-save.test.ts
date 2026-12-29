@@ -1,7 +1,7 @@
 // From a kept password to a tool that works, for each kind; and that the password never moves to another host.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runVaultConnectivityTest } from '../../pelago-direct/pelago-direct-vault-connectivity'
-import { saveCompanyTool, storeCompanyTool } from './pelago-company-tool-save'
+import { saveCompanyTool, saveCompanyToolOnce, storeCompanyTool } from './pelago-company-tool-save'
 import { tryCompanyTool } from './pelago-company-tool-try'
 import {
   computerDraft,
@@ -198,6 +198,14 @@ describe('a server over SSH', () => {
       await hostKeyAfter({ secretRef: await bench.keep(fakeKey(), [], 'password') })
       await bench.store.rememberHostKey({ entryId: id, computer: machine, hostKey: 'SHA256:first' })
     }
+  })
+
+  it('is not added twice by the owner unless they insist', async () => {
+    const server = async () => computerDraft({ secretRef: await bench.keep(fakeKey(), [], 'password'), host: '127.0.0.1', port: 1 })
+    const first = await saveCompanyToolOnce(await server(), bench.context)
+    await expect(saveCompanyToolOnce(await server(), bench.context)).rejects.toThrow(`"same": this tool exists already: "${first.name}"`)
+    expect((await saveCompanyToolOnce(await server(), bench.context, true)).id).not.toBe(first.id)
+    expect((await saveCompanyToolOnce({ ...(await server()), id: first.id }, bench.context)).id).toBe(first.id)
   })
 
   it('stays when nothing answers there', async () => {

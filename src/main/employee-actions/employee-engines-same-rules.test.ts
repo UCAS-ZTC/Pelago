@@ -91,6 +91,8 @@ const ACTIONS: readonly Action[] = [
     ASKS,
     [RUNS, NO_FILE_TOOL]
   ),
+  command('Start-Sleep -Seconds 20; Get-Content notes.md', ASKS, [RUNS, NO_FILE_TOOL]),
+  command('sleep 5; rm -rf memory', ASKS),
   command('cat notes.md | xargs rm', ASKS),
   command('Get-ChildItem | Select-Object { Remove-Item notes.md }', ASKS),
   command('cat notes.md | tee copy.md', ASKS),
