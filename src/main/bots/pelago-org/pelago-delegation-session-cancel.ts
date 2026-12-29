@@ -25,7 +25,7 @@ import {
   startRoutedSubordinateSession
 } from './pelago-delegation-routing'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
-import { enrichPelagoEventActor } from './pelago-event-hooks'
+import { enrichPelagoEventActor, nameDelegationEventTask } from './pelago-event-hooks'
 import { withdrawQueuedDelegationWakesForBot } from './pelago-delegation-wake-guard'
 import { sendWorkMessageToBot } from './pelago-work-message'
 import type { PelagoOrgRemote } from './pelago-org-ops'
@@ -165,8 +165,12 @@ export function buildPelagoSupervisorDeps(input: {
         return false
       }
     },
-    emitEvent: (ev) =>
-      input.runtime().ztcEvents.engine.emit(enrichPelagoEventActor(input.runtime(), ev)),
+    emitEvent: async (ev) =>
+      input
+        .runtime()
+        .ztcEvents.engine.emit(
+          enrichPelagoEventActor(input.runtime(), await nameDelegationEventTask(input.store(), ev))
+        ),
     notifyChanged: input.notify,
     collectVaultSecrets: () => collectActiveModelFabricVaultSecrets().catch(() => []),
     collectCodeDelivery: (sessionId, vaultSecrets, options) =>

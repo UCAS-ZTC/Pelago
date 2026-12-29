@@ -9,12 +9,13 @@ import { cn } from '@/lib/class-names'
 import { hasVisibleOverlay } from '@/lib/overlay-interaction/visible-overlay'
 import type { Bot } from '../../../../shared/bot-types'
 import type { ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
+import { withCurrentShippedWords } from '../../../../shared/ztc-events/pelago-shipped-rule-words'
 import { summarizeZtcEventCondition } from './ztc-event-condition-summary'
 import { ZtcEventRouteActionPill } from './ZtcEventRouteActionPill'
 import { translateEventTriggerLabel } from './ZtcEventRulePresets'
 
 export function ZtcEventRuleFlowCard({
-  rule,
+  rule: saved,
   botById,
   confirmDelete,
   busy,
@@ -35,6 +36,7 @@ export function ZtcEventRuleFlowCard({
   onCancelDelete: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const rule = withCurrentShippedWords(saved) ?? saved
   const [showAllRoutes, setShowAllRoutes] = useState(false)
   const cancelRef = useRef<HTMLButtonElement>(null)
   const deleteTriggerRef = useRef<HTMLButtonElement>(null)
@@ -193,7 +195,7 @@ export function ZtcEventRuleFlowCard({
 
       <div className="flex flex-col gap-2">
         {(visibleRoutes.length > 0 ? visibleRoutes : [null]).map((route) => {
-          const cond = route ? summarizeZtcEventCondition(route.when, t) : null
+          const cond = route ? summarizeZtcEventCondition(route.when, botById, t) : null
           return (
             <div
               key={route ? route.id : 'no-routes'}
@@ -228,9 +230,9 @@ export function ZtcEventRuleFlowCard({
                     <ArrowRight className="size-3 shrink-0 text-muted-foreground" aria-hidden />
                   ) : null}
                   <span
-                    title={cond.full}
+                    title={cond.text}
                     className={cn(
-                      'inline-flex min-w-0 max-w-[min(16rem,100%)] items-center gap-1 rounded-full border px-2.5 py-1 text-3xs',
+                      'inline-flex min-w-0 max-w-full items-center gap-1 rounded-2xl border px-2.5 py-1 text-3xs',
                       cond.kind === 'never'
                         ? 'border-destructive/40 bg-destructive/8 text-destructive'
                         : 'border-border/80 bg-background text-muted-foreground'
@@ -238,12 +240,9 @@ export function ZtcEventRuleFlowCard({
                   >
                     <Filter className="size-2.5 shrink-0 opacity-75" aria-hidden />
                     <span
-                      className={cn(
-                        'truncate',
-                        cond.kind === 'expr' && 'font-mono text-foreground'
-                      )}
+                      className={cn('min-w-0 break-words', cond.kind === 'expr' && 'text-foreground')}
                     >
-                      {cond.display}
+                      {cond.text}
                     </span>
                   </span>
                   <ArrowRight className="size-3 shrink-0 text-muted-foreground" aria-hidden />

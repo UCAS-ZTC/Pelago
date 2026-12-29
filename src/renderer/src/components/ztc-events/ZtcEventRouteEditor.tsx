@@ -87,7 +87,7 @@ function defaultActionForKind(
         botId,
         promptTemplate: t(
           'ztc.events.editor.route.defaultWakePrompt',
-          'Event {{event.type}} triggered with result: {{result}}'
+          'Something happened that needs a look. Read what is below and handle it.'
         )
       }
     case 'patch_card': {
