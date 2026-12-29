@@ -82,6 +82,8 @@ export type AcpKeptLaunch = 'running' | 'only'
 export type AcpLaunchSpec = {
   agent: TuiAgent
   command: string
+  /** Where the agent of one run puts long outputs of its own tools, to read them again. */
+  ownOutputDir?: string
   /** The terminal agent's Command setting may name a different program than this chat server. */
   ignoreAgentCommandSetting?: true
   /** `model` is the chat's saved model, passed only to specs that launch with it. */

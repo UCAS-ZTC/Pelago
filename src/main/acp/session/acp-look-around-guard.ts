@@ -79,9 +79,7 @@ function normalizeUpdate(
 export function createAcpLookAroundGuard(input: {
   sessionId: string
   folder: string
-  /** See `AcpStructuredLaunch.ownOutputDir`: reading it again is no look outside. */
-  ownOutputDir?: string
-  spec: Pick<AcpLaunchSpec, 'agent' | 'dialect'>
+  spec: Pick<AcpLaunchSpec, 'agent' | 'dialect' | 'ownOutputDir'>
   readScope?: (signal: AbortSignal) => Promise<DirectReadScope | null>
   onViolation: (reason: string) => void
   onRefusal?: (refusal: AcpRefusalInput) => void
@@ -160,7 +158,7 @@ export function createAcpLookAroundGuard(input: {
 
   /** By name now, and by its real place as soon as that is known. */
   const readsOwnOutput = (action: EmployeeAction, label: string): boolean => {
-    const own = input.ownOutputDir
+    const own = input.spec.ownOutputDir
     if (!own || action.kind !== 'read' || !action.paths.every((path) => pathInFolders(path, own, [own]))) {
       return false
     }

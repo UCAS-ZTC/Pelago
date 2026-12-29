@@ -5,7 +5,6 @@ import { runtimeBotGroups } from '../../../../../bots/bot-group-runtime'
 import { randomUUID } from 'node:crypto'
 import type { z } from 'zod'
 import { runtimeBotChats } from '../../../../../bots/bot-chat-session'
-import { chatWaitsForPerson } from '../../../../../bots/bot-chat-waits-for-person'
 import {
   failureHeldChat,
   heldChatSentNext,
@@ -50,6 +49,7 @@ import { sessionCallerOf } from '../../../../orchestration/addressing/orchestrat
 import { handoffMailbox } from '../../../../orchestration/dock/worker-dock-delegations'
 import { statusNoteInstead } from './bot-status-note'
 import { groupRequestChat } from './bot-group-request-chat'
+import { homeWaitsWords, receivingChat } from './bot-request-home-waits'
 
 type SendParamsInput = Pick<
   z.infer<typeof SendParams>,
@@ -83,13 +83,7 @@ export async function sendToBot(
     return null
   }
   const callerSessionId = sessionCallerOf(context.orchestrationCaller)?.sessionId
-  const homeWaits =
-    !mail.newChat &&
-    found.via === 'alias' &&
-    (mail.params.type === 'handoff' || mail.params.type === 'question') &&
-    !isBotGroupMemberSession(callerSessionId) &&
-    (await chatWaitsForPerson(runtime, found.bot.chatSessionId))
-  const receiving = mail.newChat || homeWaits ? { ...found, newChat: true, homeWaits } : found
+  const receiving = await receivingChat(runtime, found, mail, callerSessionId)
   if (mail.to.includes('bot-group-member-') && !isBotGroupMemberSession(callerSessionId)) {
     throw new Error(
       'Group bot sessions accept peer requests only from current members of their own group.'
@@ -300,7 +294,7 @@ async function admitBotRequestMail(
       args.recordMutationReceipt,
       {
         message: exposeMessage(message),
-        next: `${receiving.homeWaits ? `${target.name}'s Home chat waits for a person's answer, so this opened a chat of its own there and starts now. ` : ''}${heldChatSentNext(record, held)}`
+        next: `${homeWaitsWords(receiving)}${heldChatSentNext(record, held)}`
       },
       () => runtime.notifyMessageArrived(message.to_handle, message.type)
     )

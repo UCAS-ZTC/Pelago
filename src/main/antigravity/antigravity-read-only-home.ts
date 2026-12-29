@@ -186,6 +186,7 @@ export function withAntigravityReadOnlyHome(
       const baseSpec = launch.spec
       const isolatedSpec: AcpLaunchSpec = {
         ...baseSpec,
+        ownOutputDir: join(homeDir, ANTIGRAVITY_ACP_HOME, 'brain'),
         // Never share the pooled normal-chat server or strip session caller identity.
         sharedServer: undefined,
         sharedToolProcess: undefined,
@@ -217,7 +218,6 @@ export function withAntigravityReadOnlyHome(
           ...launch,
           spec: isolatedSpec,
           args: updatedArgs,
-          ownOutputDir: join(homeDir, ANTIGRAVITY_ACP_HOME, 'brain'),
           release
         }
       }

@@ -32,8 +32,7 @@ async function readsUnasked(path: string): Promise<string[]> {
   const guard = createAcpLookAroundGuard({
     sessionId: 'look-1',
     folder: home,
-    ownOutputDir: join(run, 'antigravity-acp', 'brain'),
-    spec: ANTIGRAVITY_LAUNCH_SPEC,
+    spec: { ...ANTIGRAVITY_LAUNCH_SPEC, ownOutputDir: join(run, 'antigravity-acp', 'brain') },
     onViolation: (reason) => violations.push(reason)
   })
   await guard.preloadScope()
