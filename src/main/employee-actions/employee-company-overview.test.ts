@@ -154,16 +154,14 @@ const hostDeps = {
 }
 
 const realCollectCompanyOverview = overviewMod.collectCompanyOverview
-const getCompanyOverview = vi.fn(
-  async (caller: { initialBotId: string }, input: { actsForOwner: boolean }) => {
-    const res = await realCollectCompanyOverview(
-      hostRuntime,
-      { callerBotId: caller.initialBotId, actsForOwner: input.actsForOwner, now: NOW },
-      hostDeps
-    )
-    return { text: res.text }
-  }
-)
+const getCompanyOverview = vi.fn(async (caller: { initialBotId: string }) => {
+  const res = await realCollectCompanyOverview(
+    hostRuntime,
+    { callerBotId: caller.initialBotId, actsForOwner: true, now: NOW },
+    hostDeps
+  )
+  return { text: res.text }
+})
 
 const context = (actsForOwnerOverride?: boolean): DirectToolDispatchContext => {
   const ctx = bench.context()
@@ -180,8 +178,7 @@ const context = (actsForOwnerOverride?: boolean): DirectToolDispatchContext => {
 
 vi.mock('./employee-tool-context', () => ({
   employeeOfSession: () => ({ bot: activeBot, isIsolatedStep: false }),
-  employeeToolContext: async (_deps: unknown, _emp: unknown, input: { actsForOwner?: boolean }) =>
-    context(input.actsForOwner)
+  employeeToolContext: async () => context()
 }))
 
 beforeEach(async () => {
@@ -192,14 +189,11 @@ beforeEach(async () => {
 })
 afterEach(() => bench.dispose())
 
-async function invokeOverview(
-  agent: BotAgent,
-  actsForOwner = true
-): Promise<{ text: string; isError: boolean }> {
+async function invokeOverview(agent: BotAgent): Promise<{ text: string; isError: boolean }> {
   if (agent === 'pelago-direct') {
     const outcome = await dispatchDirectToolCall(
       { callId: 'c-ov', name: 'company_overview', argsJson: '{}' },
-      context(actsForOwner)
+      context()
     )
     if (outcome.kind === 'interrupted' || outcome.part.kind !== 'tool_result') {
       throw new Error('no result')
@@ -208,12 +202,11 @@ async function invokeOverview(
   }
   return runEmployeeTool(
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: mocked employeeToolContext reads none of it.
-    { runtime: {}, collab: {}, readSessionActsForOwner: () => actsForOwner, folderOf: async () => bench.home } as never,
+    { runtime: {}, collab: {}, readSessionActsForOwner: () => true, folderOf: async () => bench.home } as never,
     {
       bot: activeBot,
       sessionId: 'chat-1',
       permission: 'ask',
-      actsForOwner,
       tool: 'company_overview',
       args: {},
       signal: new AbortController().signal
@@ -226,7 +219,7 @@ describe('company_overview parity across Pelago Direct, Antigravity, and Codex',
     'returns the exact same host overview across all three engines with zero approvals in %s mode',
     async (policy) => {
       bench.setPolicy(policy)
-      const outputs = await Promise.all(ENGINES.map((agent) => invokeOverview(agent, true)))
+      const outputs = await Promise.all(ENGINES.map((agent) => invokeOverview(agent)))
       expect(outputs.every((out) => !out.isError)).toBe(true)
       expect(outputs[0]!.text).toBe(outputs[1]!.text)
       expect(outputs[0]!.text).toBe(outputs[2]!.text)
@@ -237,23 +230,23 @@ describe('company_overview parity across Pelago Direct, Antigravity, and Codex',
     }
   )
 
-  it('returns the exact same restricted overview on external triggers (actsForOwner: false) across all three engines', async () => {
-    const outputs = await Promise.all(ENGINES.map((agent) => invokeOverview(agent, false)))
-    expect(outputs.every((out) => !out.isError)).toBe(true)
-    expect(outputs[0]!.text).toBe(outputs[1]!.text)
-    expect(outputs[0]!.text).toBe(outputs[2]!.text)
-    expect(outputs[0]!.text).toContain('外部触发轮次不显示审批内容')
-    expect(outputs[0]!.text).toContain('外部触发轮次不显示花费')
-    expect(outputs[0]!.text).not.toContain('P-101')
-    expect(outputs[0]!.text).not.toContain('2.10')
-    expect(outputs[0]!.text).toContain('D-201')
+  it('rejects external triggers (actsForOwner: false) across all three engines with zero company content in the error', async () => {
+    over = { actsForOwner: false }
+    for (const agent of ENGINES) {
+      const out = await invokeOverview(agent)
+      expect(out.isError).toBe(true)
+      for (const internal of ['P-101', 'D-201', '小王', '核对客户续费名单', '申请调整工作流配置', '2.10']) {
+        expect(out.text).not.toContain(internal)
+      }
+    }
+    expect(getCompanyOverview).not.toHaveBeenCalled()
     expect(bench.sheets).toEqual([])
   })
 
   it('rejects a regular employee with no subordinates across all three engines', async () => {
     activeBot = MEMBER
     for (const agent of ENGINES) {
-      const out = await invokeOverview(agent, true)
+      const out = await invokeOverview(agent)
       expect(out.isError).toBe(true)
       expect(out.text).toContain('幕僚长或有下属的主管')
     }
@@ -318,13 +311,21 @@ describe('company_overview parity across Pelago Direct, Antigravity, and Codex',
     expect(select(MEMBER, { hasSubordinates: false })).not.toContain('company_overview')
     expect(select(leadNoSubs, { hasSubordinates: false })).not.toContain('company_overview')
 
-    expect(botRulesBlock('pelago-direct', false, 'chief')).toContain('company_overview')
-    expect(botRulesBlock('antigravity', false, 'chief')).toContain('bot overview')
-    expect(botRulesBlock('codex', false, 'chief')).toContain('bot overview')
+    expect(botRulesBlock('pelago-direct', false, 'chief')).not.toContain('company_overview')
+    expect(botRulesBlock('antigravity', false, 'chief')).not.toContain('bot overview')
+    expect(botRulesBlock('codex', false, 'chief')).not.toContain('bot overview')
 
     const directRoster = await buildPelagoOrgRosterSection({
       selfBotId: CHIEF.id,
       sessionAgent: 'pelago-direct',
+      allBots: [CHIEF, MEMBER],
+      policy: 'balanced',
+      fs: { readText: async () => null },
+      botsRoot: '/tmp/bots'
+    })
+    const antigravityRoster = await buildPelagoOrgRosterSection({
+      selfBotId: CHIEF.id,
+      sessionAgent: 'antigravity',
       allBots: [CHIEF, MEMBER],
       policy: 'balanced',
       fs: { readText: async () => null },
@@ -339,10 +340,11 @@ describe('company_overview parity across Pelago Direct, Antigravity, and Codex',
       botsRoot: '/tmp/bots'
     })
     expect(directRoster).toContain('company_overview')
+    expect(antigravityRoster).toContain('bot overview')
     expect(codexRoster).toContain('bot overview')
   })
 
-  it('enforces host botTurnFor provenance in getCollabCompanyOverview even if caller claims actsForOwner: true', async () => {
+  it('rejects external turns in getCollabCompanyOverview with zero company data, allows look-around, and denies tidy-up', async () => {
     const sessionBotSpy = vi
       .spyOn(botSessionTabsMod, 'botOfSession')
       .mockImplementation((_bots, sid) => (sid === 'sess-chief' ? CHIEF : null))
@@ -359,24 +361,22 @@ describe('company_overview parity across Pelago Direct, Antigravity, and Codex',
       }
     } as unknown as OrcaRuntimeService
     try {
-      const externalOut = await getCollabCompanyOverview(
-        rt,
-        { sessionId: 'sess-chief', initialBotId: CHIEF.id },
-        { actsForOwner: true }
-      )
-      expect(String(externalOut.text)).toContain('外部触发轮次不显示审批内容')
-      expect(String(externalOut.text)).toContain('外部触发轮次不显示花费')
-      expect(String(externalOut.text)).not.toContain('P-101')
+      let errText = ''
+      try {
+        await getCollabCompanyOverview(rt, { sessionId: 'sess-chief', initialBotId: CHIEF.id })
+      } catch (error) {
+        errText = error instanceof Error ? error.message : String(error)
+      }
+      expect(errText).toMatch(/external|owner/i)
+      for (const internal of ['P-101', 'D-201', '小王', '核对客户续费名单', '2.10']) {
+        expect(errText).not.toContain(internal)
+      }
 
-      const lookOut = await getCollabCompanyOverview(
-        rt,
-        { sessionId: 'sess-look', initialBotId: CHIEF.id },
-        { actsForOwner: true }
-      )
+      const lookOut = await getCollabCompanyOverview(rt, { sessionId: 'sess-look', initialBotId: CHIEF.id })
       expect(String(lookOut.text)).toContain('P-101')
 
       await expect(
-        getCollabCompanyOverview(rt, { sessionId: 'sess-tidy', initialBotId: CHIEF.id }, { actsForOwner: true })
+        getCollabCompanyOverview(rt, { sessionId: 'sess-tidy', initialBotId: CHIEF.id })
       ).rejects.toThrow(/tidy-up/i)
     } finally {
       sessionBotSpy.mockRestore()

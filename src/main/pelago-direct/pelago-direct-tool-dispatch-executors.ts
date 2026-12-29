@@ -128,7 +128,6 @@ export async function dispatchDirectCollabToolCall(args: {
       ],
       readonlyAllowedFiles: ctx.readonlyAllowedFiles,
       interactionMode: liveCtx.interactionMode,
-      actsForOwner: liveCtx.actsForOwner === true,
       pinnedA2aAnchor,
       signal: jobSignal,
       onNotice: ctx.emitApprovalWaitNotice

@@ -14,15 +14,12 @@ export type OverviewApprovalItem = {
   command?: string
 }
 
-export type OverviewApprovalsSection =
-  | { restricted: true }
-  | {
-      restricted: false
-      total: number
-      counts: Record<OverviewApprovalKind, number>
-      oldestWaitMs: number | null
-      items: OverviewApprovalItem[]
-    }
+export type OverviewApprovalsSection = {
+  total: number
+  counts: Record<OverviewApprovalKind, number>
+  oldestWaitMs: number | null
+  items: OverviewApprovalItem[]
+}
 
 export type OverviewDelegationItem = {
   delegationId: string
@@ -41,6 +38,7 @@ export type OverviewDelegationsSection = {
   overdue: OverviewDelegationBucket
   awaitingAcceptance: OverviewDelegationBucket
   failed: OverviewDelegationBucket
+  olderFailedCount: number
 }
 
 export type OverviewFailureItem = {
@@ -104,14 +102,11 @@ export type OverviewBudgetRemaining = {
   reached: boolean
 }
 
-export type OverviewSpendSection =
-  | { restricted: true }
-  | {
-      restricted: false
-      todayUsd: number
-      yesterdayUsd: number
-      budgets: OverviewBudgetRemaining[]
-    }
+export type OverviewSpendSection = {
+  todayUsd: number
+  yesterdayUsd: number
+  budgets: OverviewBudgetRemaining[]
+}
 
 export type OverviewEmployeeItem = {
   botId: string
@@ -132,7 +127,6 @@ export type CompanyOverviewSnapshot = {
   callerBotId: string
   callerName: string
   subordinateCount: number
-  actsForOwner: boolean
   approvals: OverviewApprovalsSection
   delegations: OverviewDelegationsSection
   failures24h: OverviewFailures24hSection

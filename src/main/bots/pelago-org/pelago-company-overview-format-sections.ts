@@ -1,16 +1,24 @@
 // Per-section plain-language renderer for Company/Team Overview.
 import { sliceAtCodeUnitLimit } from '../../../shared/text/surrogate-safe-text-slice'
+import type { PelagoRoutableTier } from '../../../shared/ztc-bots/pelago-model-registry-schema'
 import type {
   CompanyOverviewSnapshot,
   OverviewApprovalKind,
   OverviewDelegationBucket,
-  OverviewFailureList
+  OverviewFailureList,
+  OverviewModelTierCount
 } from './pelago-company-overview-types'
 
 const APPROVAL_KIND_LABEL: Record<OverviewApprovalKind, string> = {
   approval: '审批',
   confirmation: '确认单',
   workflow_gate: '工作流程关口'
+}
+
+const TIER_LABEL: Record<PelagoRoutableTier, string> = {
+  economy: '经济档',
+  balanced: '均衡档',
+  frontier: '旗舰档'
 }
 
 export type RenderedOverviewSection = {
@@ -85,14 +93,6 @@ function renderApprovals(
   itemTextMax: number
 ): RenderedOverviewSection {
   const { approvals } = snapshot
-  if (approvals.restricted) {
-    return {
-      label: '待老板处理',
-      command: 'pelago bot overview',
-      itemCount: 0,
-      text: '1. 待老板处理：外部触发轮次不显示审批内容'
-    }
-  }
   if (approvals.total === 0) {
     return { label: '待老板处理', command: 'pelago bot pipeline runs', itemCount: 0, text: '1. 待老板处理：正常' }
   }
@@ -126,12 +126,15 @@ function renderDelegations(
     delegations.inProgress.total +
     delegations.overdue.total +
     delegations.awaitingAcceptance.total +
-    delegations.failed.total
+    delegations.failed.total +
+    delegations.olderFailedCount
   if (total === 0) {
     return { label: '委派', command: 'pelago bot delegation list --active', itemCount: 0, text: '2. 委派：正常' }
   }
+  const olderSuffix =
+    delegations.olderFailedCount > 0 ? `（另有 ${delegations.olderFailedCount} 项更早的失败）` : ''
   const lines = [
-    `2. 委派：进行中 ${delegations.inProgress.total}、超期未动 ${delegations.overdue.total}、等验收 ${delegations.awaitingAcceptance.total}、失败 ${delegations.failed.total}`,
+    `2. 委派：进行中 ${delegations.inProgress.total}、超期未动 ${delegations.overdue.total}、等验收 ${delegations.awaitingAcceptance.total}、失败 ${delegations.failed.total}${olderSuffix}`,
     ...formatDelegationBucketLines('超期未动', delegations.overdue, maxItems, itemTextMax),
     ...formatDelegationBucketLines('失败', delegations.failed, maxItems, itemTextMax),
     ...formatDelegationBucketLines('等验收', delegations.awaitingAcceptance, maxItems, itemTextMax),
@@ -188,19 +191,28 @@ function renderCompanyTools(
   return { label: '公司工具', command: 'pelago bot vault list', itemCount: companyTools.total, text: lines.join('\n') }
 }
 
+const formatHealthyTier = (t: OverviewModelTierCount): string =>
+  t.total === 0 ? `${TIER_LABEL[t.tier]}没有模型` : `${TIER_LABEL[t.tier]} ${t.healthy}`
+
+const formatTierHealth = (t: OverviewModelTierCount): string =>
+  t.total === 0 ? `${TIER_LABEL[t.tier]}没有模型` : `${TIER_LABEL[t.tier]} 健康 ${t.healthy}/不健康 ${t.unhealthy}`
+
 function renderModels(
   snapshot: CompanyOverviewSnapshot,
   maxItems: number
 ): RenderedOverviewSection {
   const { models } = snapshot
-  const { economy: e, balanced: b, frontier: f } = models.tiers
+  const tierList = [models.tiers.economy, models.tiers.balanced, models.tiers.frontier]
   if (models.totalUnhealthy === 0 && models.unusableTotal === 0) {
-    const detail = models.totalHealthy > 0 ? `（经济档 ${e.healthy}、均衡档 ${b.healthy}、旗舰档 ${f.healthy}）` : ''
-    return { label: '模型', command: 'pelago bot model catalog --all', itemCount: 0, text: `5. 模型：正常${detail}` }
+    const text =
+      models.totalHealthy === 0
+        ? `5. 模型：${tierList.map((t) => `${TIER_LABEL[t.tier]}没有模型`).join('；')}`
+        : `5. 模型：正常（${tierList.map(formatHealthyTier).join('、')}）`
+    return { label: '模型', command: 'pelago bot model catalog --all', itemCount: 0, text }
   }
   const shown = models.unusable.slice(0, maxItems)
   const lines = [
-    `5. 模型：经济档 健康 ${e.healthy}/不健康 ${e.unhealthy}；均衡档 健康 ${b.healthy}/不健康 ${b.unhealthy}；旗舰档 健康 ${f.healthy}/不健康 ${f.unhealthy}`,
+    `5. 模型：${tierList.map(formatTierHealth).join('；')}`,
     ...shown.map(
       (m) => `- 不可用 ${clipOverviewText(m.label, 36)}：${m.reason}（${clipOverviewText(m.key, 56)}，用 pelago bot model catalog --all 看）`
     )
@@ -214,23 +226,17 @@ function renderModels(
 
 function renderSpend(snapshot: CompanyOverviewSnapshot): RenderedOverviewSection {
   const { spend } = snapshot
-  if (spend.restricted) {
-    return { label: '花费', command: 'pelago bot model catalog', itemCount: 0, text: '6. 花费：外部触发轮次不显示花费' }
-  }
-  if (spend.todayUsd === 0 && spend.yesterdayUsd === 0 && spend.budgets.length === 0) {
-    return { label: '花费', command: 'pelago bot model catalog', itemCount: 0, text: '6. 花费：正常' }
-  }
   const budgetParts = spend.budgets.map((item) => {
     const periodLabel = item.period === 'daily' ? '日预算' : '周预算'
     const tag = item.reached ? '，已达上限' : ''
     return `${item.scopeLabel}${periodLabel}剩余 ${usd(item.remainingUsd)} / ${usd(item.limitUsd)}${tag}`
   })
-  const suffix = budgetParts.length > 0 ? `；${budgetParts.join('；')}` : ''
+  const budgetText = budgetParts.length > 0 ? budgetParts.join('；') : '没有设预算'
   return {
     label: '花费',
     command: 'pelago bot model catalog',
     itemCount: 1,
-    text: `6. 花费：今日 ${usd(spend.todayUsd)}，昨日 ${usd(spend.yesterdayUsd)}${suffix}`
+    text: `6. 花费：今日 ${usd(spend.todayUsd)}，昨日 ${usd(spend.yesterdayUsd)}；${budgetText}`
   }
 }
 

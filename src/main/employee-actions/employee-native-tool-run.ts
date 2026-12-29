@@ -112,7 +112,6 @@ export async function runEmployeeTool(
     bot: Bot
     sessionId: string
     permission: AgentChatPermissionChoice | undefined
-    actsForOwner?: boolean
     tool: PelagoEmployeeTool
     args: Record<string, unknown>
     from?: string
@@ -129,7 +128,6 @@ export async function runEmployeeTool(
     sessionId: input.sessionId,
     folder: await deps.folderOf(input.sessionId),
     permission: input.permission ?? 'ask',
-    actsForOwner: input.actsForOwner ?? true,
     signal: input.signal,
     onNotice: approvalNoticeWriter(input.sessionId)
   })

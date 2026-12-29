@@ -22,11 +22,10 @@ export function formatCompanyOverview(
   maxChars: number = COMPANY_OVERVIEW_MAX_CHARS
 ): string {
   const limit = Math.max(120, Math.floor(maxChars))
-  const scopeTitle =
+  const header =
     snapshot.scope === 'company'
       ? '公司态势总览（全公司）'
       : `团队态势总览（${clipOverviewText(snapshot.callerName, 32)} 下属范围，${snapshot.subordinateCount} 人）`
-  const header = snapshot.actsForOwner ? scopeTitle : `${scopeTitle} · 外部触发`
 
   // Stage 1: progressively trim examples before dropping any section.
   let smallestSections: RenderedOverviewSection[] = []

@@ -138,7 +138,6 @@ export async function employeeToolContext(
     sessionId: string
     folder: string
     permission: AgentChatPermissionChoice
-    actsForOwner?: boolean
     signal: AbortSignal
     onNotice: NonNullable<DirectToolDispatchContext['emitApprovalWaitNotice']>
   }
@@ -162,7 +161,7 @@ export async function employeeToolContext(
     hasBoundPersona: isIsolatedStep,
     isStructuredWorkerSession: isIsolatedStep,
     onOtherEngine: true,
-    actsForOwner: input.actsForOwner ?? true,
+    actsForOwner: true,
     allowAutonomousA2a: authority.manageSubordinates || authority.manageSharedHub,
     emitApprovalWaitNotice: input.onNotice,
     pelagoDirectCollab: collab,

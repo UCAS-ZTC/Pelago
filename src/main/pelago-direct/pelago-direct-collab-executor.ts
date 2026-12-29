@@ -47,7 +47,6 @@ export async function executeDirectCollabTool(
     allowedRoots?: readonly string[]
     readonlyAllowedFiles?: readonly string[]
     interactionMode?: string
-    actsForOwner?: boolean
     pinnedA2aAnchor?: string | null
     signal?: AbortSignal
     onNotice?: Parameters<typeof addCompanyToolFor>[2]['onNotice']

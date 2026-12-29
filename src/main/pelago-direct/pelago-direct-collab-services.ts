@@ -190,7 +190,7 @@ export function createPelagoDirectCollabServices(
       const bot = await requireVerifiedOwnerBot(runtime, caller)
       return { text: await addCompanyToolForEmployee(runtime, { bot, sessionId: caller.sessionId, ...how }, draft) }
     },
-    getCompanyOverview: (caller, input) => getCollabCompanyOverview(runtime, caller, input),
+    getCompanyOverview: (caller) => getCollabCompanyOverview(runtime, caller),
     runPipeline: async (caller, input) =>
       runCollabPipeline(
         runtime,

@@ -184,7 +184,7 @@ export function classifyDirectToolPolicy(
     const canUseInSession =
       ctx.isBotSession === true ||
       (ctx.hasBoundPersona === true && (isPelagoDirectDevAndArtifactToolName(toolName) || toolName === 'a2a_list_peers' || toolName === 'a2a_delegate'))
-    if (!ctx.hasCollabServices || !canUseInSession || (ctx.actsForOwner !== true && toolName !== 'company_overview')) {
+    if (!ctx.hasCollabServices || !canUseInSession || ctx.actsForOwner !== true) {
       return { decision: 'deny', reason: `Native collaboration tool "${toolName}" requires an owner-acting company employee home session.` }
     }
     if ((ctx.interactionMode === 'plan' || ctx.interactionMode === 'ask') && !isReadOnlyDirectCollabToolName(toolName)) {

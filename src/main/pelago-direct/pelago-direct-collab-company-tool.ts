@@ -24,10 +24,7 @@ export async function executeDirectCompanyCollabTool(
   name: 'company_tool_add' | 'company_overview',
   args: Record<string, unknown>,
   caller: PelagoDirectCollabCaller,
-  ctx: Pick<CompanyToolAsker, 'signal' | 'onNotice'> & {
-    services?: PelagoDirectCollabServices
-    actsForOwner?: boolean
-  }
+  ctx: Pick<CompanyToolAsker, 'signal' | 'onNotice'> & { services?: PelagoDirectCollabServices }
 ): Promise<Record<string, unknown>> {
   return name === 'company_overview'
     ? getCompanyOverviewFor(caller, ctx)
@@ -36,19 +33,18 @@ export async function executeDirectCompanyCollabTool(
 
 export async function getCompanyOverviewFor(
   caller: PelagoDirectCollabCaller,
-  ctx: { services?: PelagoDirectCollabServices; actsForOwner?: boolean }
+  ctx: { services?: PelagoDirectCollabServices }
 ): Promise<Record<string, unknown>> {
   if (!ctx.services?.getCompanyOverview) {
     throw new Error('Company status overview is unavailable in this session.')
   }
-  return ctx.services.getCompanyOverview(caller, { actsForOwner: ctx.actsForOwner !== false })
+  return ctx.services.getCompanyOverview(caller)
 }
 
-/** Host-authoritative company/team overview bridge (checks session, active status, and turn provenance). */
+/** Host-authoritative company/team overview bridge (owner turns and owner-initiated look-around runs only). */
 export async function getCollabCompanyOverview(
   runtime: OrcaRuntimeService,
-  caller: PelagoDirectCollabCaller,
-  input: { actsForOwner: boolean }
+  caller: PelagoDirectCollabCaller
 ): Promise<Record<string, unknown>> {
   runtime.bots.assertEnabled()
   if (runtime.lookAround.botOfTidyUp(caller.sessionId) !== null) {
@@ -68,20 +64,19 @@ export async function getCollabCompanyOverview(
   if (!sessionBot || sessionBot.id !== bot.id) {
     throw new Error('Company overview can only run from an active employee session.')
   }
-  const turnFor =
-    lookBotId !== null
-      ? 'owner'
-      : await botTurnFor(runtime, caller.sessionId, { verifiedSessionId: caller.sessionId })
-  if (turnFor === 'none') {
-    throw new Error('Could not verify employee session provenance.')
+  if (lookBotId === null) {
+    const turnFor = await botTurnFor(runtime, caller.sessionId, {
+      verifiedSessionId: caller.sessionId
+    })
+    if (turnFor !== 'owner' || !conversationActsForOwner(runtime, caller.sessionId)) {
+      throw new Error(
+        'Company overview requires verified owner turn provenance (blocked for external triggers).'
+      )
+    }
   }
-  const effectiveActsForOwner =
-    turnFor === 'owner' &&
-    (lookBotId !== null || conversationActsForOwner(runtime, caller.sessionId)) &&
-    input.actsForOwner !== false
   const overview = await collectCompanyOverview(runtime, {
     callerBotId: bot.id,
-    actsForOwner: effectiveActsForOwner
+    actsForOwner: true
   })
   return { text: overview.text }
 }

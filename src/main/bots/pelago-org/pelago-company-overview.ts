@@ -56,7 +56,7 @@ const roundUsd = (v: number): number => Math.round(Math.max(0, v) * 10_000) / 10
 
 export type CollectCompanyOverviewInput = {
   callerBotId: string
-  actsForOwner: boolean
+  actsForOwner?: boolean
   now?: number
   maxChars?: number
 }
@@ -110,7 +110,6 @@ function collectBudgetItems(
 }
 
 async function readSpendSection(input: {
-  actsForOwner: boolean
   isCompanyWide: boolean
   callerBot: Bot
   subordinateIds: ReadonlySet<string>
@@ -119,7 +118,6 @@ async function readSpendSection(input: {
   runtime: OrcaRuntimeService
   deps: CollectCompanyOverviewDeps
 }): Promise<OverviewSpendSection> {
-  if (!input.actsForOwner) { return { restricted: true } }
   const ledger =
     input.deps.readLedger?.() ??
     input.runtime.pelagoModelLedger ??
@@ -167,7 +165,7 @@ async function readSpendSection(input: {
       }
     }
   }
-  return { restricted: false, todayUsd, yesterdayUsd, budgets }
+  return { todayUsd, yesterdayUsd, budgets }
 }
 
 /** Collects a single, secret-scrubbed, permission-scoped status overview for Chief or managers with subordinates. */
@@ -176,6 +174,9 @@ export async function collectCompanyOverview(
   input: CollectCompanyOverviewInput,
   deps: CollectCompanyOverviewDeps = {}
 ): Promise<CompanyOverviewResult> {
+  if (input.actsForOwner === false) {
+    throw new Error('只有老板发起的轮次才能查看态势总览。')
+  }
   const now = input.now ?? Date.now()
   const allBots = runtime.bots.enabled() ? runtime.bots.list() : []
   const callerBot = allBots.find((b) => b.id === input.callerBotId) ?? null
@@ -201,16 +202,14 @@ export async function collectCompanyOverview(
     await Promise.all([
       collectOperatingDigestSnapshot(runtime, 'daily', now, {
         proposalLimit: 200,
-        includeProposals: input.actsForOwner,
+        includeProposals: true,
         delegationLimit: 200,
         activeDelegationsOnly: true,
         pipelineRunLimit: 50,
         includeCards: false,
         includeFinops: false
       }),
-      input.actsForOwner
-        ? (runtime.pelagoPipelines?.listDrafts?.().catch(() => []) ?? Promise.resolve([]))
-        : Promise.resolve([]),
+      runtime.pelagoPipelines?.listDrafts?.().catch(() => []) ?? Promise.resolve([]),
       runtime.ztcEvents?.engine?.latestRuleRuns?.().catch((): ZtcEventRuleLastRuns => ({})) ??
         Promise.resolve({}),
       (deps.listCompanyTools?.(runtime) ?? listCompanyTools(runtime)).catch((): PelagoCompanyToolRow[] => []),
@@ -219,7 +218,6 @@ export async function collectCompanyOverview(
       ),
       (deps.readVaultSecrets?.() ?? collectAllPelagoCredentialVaultSecrets()).catch(() => [] as string[]),
       readSpendSection({
-        actsForOwner: input.actsForOwner,
         isCompanyWide: isChief,
         callerBot,
         subordinateIds,
@@ -231,12 +229,10 @@ export async function collectCompanyOverview(
     ])
 
   const secrets = [...new Set([...digestSnap.secrets, ...extraVaultSecrets])]
-  const spend: OverviewSpendSection = rawSpend.restricted
-    ? rawSpend
-    : {
-        ...rawSpend,
-        budgets: rawSpend.budgets.map((b) => ({ ...b, scopeLabel: scrubDirectToolText(b.scopeLabel, secrets) }))
-      }
+  const spend: OverviewSpendSection = {
+    ...rawSpend,
+    budgets: rawSpend.budgets.map((b) => ({ ...b, scopeLabel: scrubDirectToolText(b.scopeLabel, secrets) }))
+  }
   const automations: readonly Automation[] = (() => {
     try { return runtime.listAutomationsForScope?.().automations ?? [] } catch { return [] }
   })()
@@ -244,11 +240,9 @@ export async function collectCompanyOverview(
     if (automations.length === 0) { return new Map() }
     try { return runtime.listAutomationRunsByAutomation?.(automations.map((a) => a.id)) ?? new Map() } catch { return new Map() }
   })()
-  const externalCliAsks: readonly UnifiedApprovalAsk[] = input.actsForOwner
-    ? (() => {
-        try { return deps.listPendingExternalAsks?.() ?? agentHookServer.externalPreToolUseGate.listPendingAsks() } catch { return [] }
-      })()
-    : []
+  const externalCliAsks: readonly UnifiedApprovalAsk[] = (() => {
+    try { return deps.listPendingExternalAsks?.() ?? agentHookServer.externalPreToolUseGate.listPendingAsks() } catch { return [] }
+  })()
   const statusRows: readonly AgentStatusIpcPayload[] = (() => {
     try { return runtime.getAgentStatusSnapshotFn?.() ?? [] } catch { return [] }
   })()
@@ -272,9 +266,7 @@ export async function collectCompanyOverview(
     callerBotId: callerBot.id,
     callerName: scrubDirectToolText(callerBot.name, secrets),
     subordinateCount: subordinateList.length,
-    actsForOwner: input.actsForOwner,
     approvals: buildApprovalsSection({
-      actsForOwner: input.actsForOwner,
       pendingProposals: digestSnap.pendingProposals,
       externalCliAsks,
       workflowDrafts,

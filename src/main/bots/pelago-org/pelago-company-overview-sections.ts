@@ -6,10 +6,7 @@ import {
   type PelagoDelegationRecord
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
-import {
-  isPelagoExecutionGovernanceAction,
-  type PelagoGovernanceProposalRecord
-} from '../../../shared/ztc-bots/pelago-governance-contract'
+import type { PelagoGovernanceProposalRecord } from '../../../shared/ztc-bots/pelago-governance-contract'
 import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
 import type {
   PelagoPipelineDefinition,
@@ -26,6 +23,7 @@ import type {
 } from './pelago-company-overview-types'
 
 export const OVERVIEW_MAX_EXAMPLES = 5
+const FAILED_DELEGATION_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
 const ACTIVE_STATUS_SET = new Set<string>(PELAGO_ACTIVE_DELEGATION_STATUSES)
 
 export type OverviewScopeFilter = {
@@ -87,7 +85,6 @@ function readGatePipelineId(payloadJson: string): string | null {
 }
 
 export function buildApprovalsSection(input: {
-  actsForOwner: boolean
   pendingProposals: readonly PelagoGovernanceProposalRecord[]
   externalCliAsks: readonly UnifiedApprovalAsk[]
   workflowDrafts: readonly PelagoWorkflowDraft[]
@@ -95,7 +92,6 @@ export function buildApprovalsSection(input: {
   pipelinesById: ReadonlyMap<string, PelagoPipelineDefinition>
   scope: OverviewScopeFilter
 }): OverviewApprovalsSection {
-  if (!input.actsForOwner) { return { restricted: true } }
   const { scope, pipelinesById } = input
   const runsById = new Map(input.pipelineRuns.map((run) => [run.runId, run]))
   const items: OverviewApprovalItem[] = []
@@ -115,9 +111,10 @@ export function buildApprovalsSection(input: {
       scope.subordinateIds.has(proposal.actorBotId) ||
       (isGate && pipelineInOverviewScope(gatePipelineId, gateInitiator, pipelinesById, scope))
     if (!inScope) { continue }
+    // Align labels with UI: exec.* and company settings are 审批; company_tool.save and workflow drafts are 确认单; gates are 工作流程关口.
     const kind: OverviewApprovalKind = isGate
       ? 'workflow_gate'
-      : isPelagoExecutionGovernanceAction(proposal.action) || proposal.action === 'company_tool.save'
+      : proposal.action === 'company_tool.save'
         ? 'confirmation'
         : 'approval'
     if (isGate) {
@@ -141,7 +138,7 @@ export function buildApprovalsSection(input: {
     if (!scope.isCompanyWide && (!ask.botId || !scope.subordinateIds.has(ask.botId))) { continue }
     items.push({
       id: ask.askId,
-      kind: 'confirmation',
+      kind: 'approval',
       who: overviewSafeText(
         ask.botName || (ask.botId ? overviewNameOf(ask.botId, scope) : ask.agent || 'CLI'),
         scope,
@@ -196,7 +193,7 @@ export function buildApprovalsSection(input: {
   const counts: Record<OverviewApprovalKind, number> = { approval: 0, confirmation: 0, workflow_gate: 0 }
   for (const item of items) { counts[item.kind] += 1 }
   const oldestWaitMs = items.length > 0 ? Math.max(0, scope.now - items[0]!.createdAt) : null
-  return { restricted: false, total: items.length, counts, oldestWaitMs, items: items.slice(0, OVERVIEW_MAX_EXAMPLES) }
+  return { total: items.length, counts, oldestWaitMs, items: items.slice(0, OVERVIEW_MAX_EXAMPLES) }
 }
 
 export function buildDelegationsSection(
@@ -206,7 +203,8 @@ export function buildDelegationsSection(
   const inProgress: OverviewDelegationItem[] = []
   const overdue: OverviewDelegationItem[] = []
   const awaitingAcceptance: OverviewDelegationItem[] = []
-  const failed: OverviewDelegationItem[] = []
+  const recentFailed: { item: OverviewDelegationItem; at: number }[] = []
+  let olderFailedCount = 0
 
   const scoped = delegations
     .filter((d) => scope.isCompanyWide || scope.subordinateIds.has(d.assigneeBotId))
@@ -225,15 +223,22 @@ export function buildDelegationsSection(
     } else if (d.status === 'submitted') {
       awaitingAcceptance.push(base)
     } else if (d.status === 'failed' || d.status === 'escalated') {
-      const err = overviewSafeText(d.lastError, scope, 70)
-      failed.push({ ...base, ...(err ? { detail: err } : {}) })
+      const activityAt = Math.max(d.lastActivityAt, d.updatedAt)
+      if (scope.now - activityAt <= FAILED_DELEGATION_WINDOW_MS) {
+        const err = overviewSafeText(d.lastError, scope, 70)
+        recentFailed.push({ at: activityAt, item: { ...base, ...(err ? { detail: err } : {}) } })
+      } else {
+        olderFailedCount += 1
+      }
     }
   }
+  recentFailed.sort((a, b) => b.at - a.at)
   return {
     inProgress: { total: inProgress.length, items: inProgress.slice(0, OVERVIEW_MAX_EXAMPLES) },
     overdue: { total: overdue.length, items: overdue.slice(0, OVERVIEW_MAX_EXAMPLES) },
     awaitingAcceptance: { total: awaitingAcceptance.length, items: awaitingAcceptance.slice(0, OVERVIEW_MAX_EXAMPLES) },
-    failed: { total: failed.length, items: failed.slice(0, OVERVIEW_MAX_EXAMPLES) }
+    failed: { total: recentFailed.length, items: recentFailed.slice(0, OVERVIEW_MAX_EXAMPLES).map((e) => e.item) },
+    olderFailedCount
   }
 }
 

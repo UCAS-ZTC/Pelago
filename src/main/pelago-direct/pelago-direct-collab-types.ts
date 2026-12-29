@@ -198,10 +198,7 @@ export type PelagoDirectCollabServices = {
     input: Pick<CompanyToolAsker, 'signal' | 'onNotice'> & { draft: unknown }
   ) => Promise<Record<string, unknown>>
   /** Single-call status overview for Chief of Staff and managers with subordinates. */
-  getCompanyOverview?: (
-    caller: PelagoDirectCollabCaller,
-    input: { actsForOwner: boolean }
-  ) => Promise<Record<string, unknown>>
+  getCompanyOverview?: (caller: PelagoDirectCollabCaller) => Promise<Record<string, unknown>>
   draftEmail?: (
     caller: PelagoDirectCollabCaller,
     input: {

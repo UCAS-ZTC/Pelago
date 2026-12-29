@@ -264,7 +264,7 @@ describe('collectCompanyOverview', () => {
     expect(res.text).toContain('3. 自动化/事件规则/工作流程（近24小时）：正常')
     expect(res.text).toContain('4. 公司工具：正常')
     expect(res.text).toContain('5. 模型：正常（经济档 1、均衡档 1、旗舰档 1）')
-    expect(res.text).toContain('6. 花费：正常')
+    expect(res.text).toContain('6. 花费：今日 $0.00，昨日 $0.00；没有设预算')
     expect(res.text).toContain('7. 员工：正常')
     expect(res.text.length).toBeLessThanOrEqual(COMPANY_OVERVIEW_MAX_CHARS)
   })
@@ -277,7 +277,8 @@ describe('collectCompanyOverview', () => {
       bots: [chief, alice, bob],
       proposals: [
         makeProposal({ proposalId: 'P-app-1', actorBotId: 'alice', action: 'bot.configure', summary: '修改研究员人设', createdAt: NOW - 3 * HOUR_MS }),
-        makeProposal({ proposalId: 'P-conf-1', actorBotId: 'alice', action: 'exec.shell', summary: '运行脚本检查', createdAt: NOW - HOUR_MS }),
+        makeProposal({ proposalId: 'P-exec-1', actorBotId: 'alice', action: 'exec.shell', summary: '运行脚本检查', createdAt: NOW - HOUR_MS }),
+        makeProposal({ proposalId: 'P-tool-1', actorBotId: 'alice', action: 'company_tool.save', summary: '保存CRM工具', createdAt: NOW - 40 * 60_000 }),
         makeProposal({
           proposalId: 'P-gate-1',
           actorBotId: 'system',
@@ -299,7 +300,9 @@ describe('collectCompanyOverview', () => {
         makeDelegation({ delegationId: 'D-prog', assigneeBotId: 'alice', title: '整理用户访谈', status: 'in_progress', lastActivityAt: NOW - 5 * 60_000, timeoutMs: 30 * 60_000 }),
         makeDelegation({ delegationId: 'D-over', assigneeBotId: 'alice', title: '抓竞品价格', status: 'in_progress', lastActivityAt: NOW - 2 * HOUR_MS, timeoutMs: 30 * 60_000 }),
         makeDelegation({ delegationId: 'D-sub', assigneeBotId: 'alice', title: '月度总结初稿', status: 'submitted' }),
-        makeDelegation({ delegationId: 'D-fail', assigneeBotId: 'alice', title: '同步财务表', status: 'failed', lastError: '接口超时' }),
+        makeDelegation({ delegationId: 'D-fail', assigneeBotId: 'alice', title: '同步财务表', status: 'failed', lastError: '接口超时', lastActivityAt: NOW - 2 * 24 * HOUR_MS, updatedAt: NOW - 2 * 24 * HOUR_MS }),
+        makeDelegation({ delegationId: 'D-fail-old-1', assigneeBotId: 'alice', title: '两周前旧失败A', status: 'failed', lastError: '旧故障', lastActivityAt: NOW - 10 * 24 * HOUR_MS, updatedAt: NOW - 10 * 24 * HOUR_MS }),
+        makeDelegation({ delegationId: 'D-fail-old-2', assigneeBotId: 'alice', title: '两周前旧失败B', status: 'escalated', lastError: '旧升级', lastActivityAt: NOW - 12 * 24 * HOUR_MS, updatedAt: NOW - 12 * 24 * HOUR_MS }),
         makeDelegation({ delegationId: 'D-done', assigneeBotId: 'alice', title: '已完成任务', status: 'accepted' })
       ],
       automations: [
@@ -345,23 +348,24 @@ describe('collectCompanyOverview', () => {
 
     const res = await collectCompanyOverview(runtime, { callerBotId: 'chief', actsForOwner: true, now: NOW }, deps)
     const { text, snapshot } = res
-    // 1. Approvals
-    expect(snapshot.approvals.restricted).toBe(false)
-    if (!snapshot.approvals.restricted) {
-      expect(snapshot.approvals.total).toBe(5)
-      expect(snapshot.approvals.counts).toEqual({ approval: 1, confirmation: 3, workflow_gate: 1 })
-    }
-    expect(text).toContain('共 5 项')
-    expect(text).toContain('最久已等 3小时')
-    expect(text).toContain('P-app-1')
+    // 1. Approvals: exec.* + settings + external asks = 审批 (3); company_tool.save + drafts = 确认单 (2); gate = 工作流程关口 (1)
+    expect(snapshot.approvals.total).toBe(6)
+    expect(snapshot.approvals.counts).toEqual({ approval: 3, confirmation: 2, workflow_gate: 1 })
+    expect(text).toContain('共 6 项（审批 3、确认单 2、工作流程关口 1；最久已等 3小时）')
+    expect(text).toContain('[审批] 阿丽：修改研究员人设（编号 P-app-1）')
+    expect(text).toContain('[审批] 阿丽：运行脚本检查（编号 P-exec-1）')
+    expect(text).toContain('[确认单] 阿丽：保存CRM工具（编号 P-tool-1）')
     expect(text).toContain('pelago bot pipeline status run-gate-1')
-    expect(text).toContain('pelago bot pipeline show draft-1')
-    // 2. Delegations
-    expect(text).toContain('进行中 1、超期未动 1、等验收 1、失败 1')
+    expect(text).toContain('还有 1 项')
+    // 2. Delegations: recent 7d failures listed, older >7d counted without examples
+    expect(text).toContain('进行中 1、超期未动 1、等验收 1、失败 1（另有 2 项更早的失败）')
     expect(text).toContain('D-over')
     expect(text).toContain('D-fail')
     expect(text).toContain('D-sub')
     expect(text).toContain('D-prog')
+    expect(text).not.toContain('D-fail-old-1')
+    expect(text).not.toContain('两周前旧失败A')
+    expect(text).not.toContain('D-fail-old-2')
     expect(text).not.toContain('D-done')
     // 3. 24h failures (excludes >24h)
     expect(text).toContain('自动化 1、事件规则 1、工作流程 1')
@@ -495,31 +499,74 @@ describe('collectCompanyOverview', () => {
     expect(ok.snapshot.subordinateCount).toBe(1)
   })
 
-  it('hides spend and approval contents on external triggers (actsForOwner: false)', async () => {
+  it('shows "<档位>没有模型" instead of "健康 0/不健康 0" when a tier has zero models', async () => {
+    const chief = makeBot('chief', '幕僚长', 'chief')
+    const sub = makeBot('sub', '小王', 'member', { managerBotId: 'chief' })
+
+    const healthyNoFrontier = createHarness({
+      bots: [chief, sub],
+      models: [
+        makeModel({ key: 'eco-1', tier: 'economy', health: 'healthy' }),
+        makeModel({ key: 'bal-1', tier: 'balanced', health: 'healthy' })
+      ]
+    })
+    const res1 = await collectCompanyOverview(
+      healthyNoFrontier.runtime,
+      { callerBotId: 'chief', actsForOwner: true, now: NOW },
+      healthyNoFrontier.deps
+    )
+    expect(res1.text).toContain('5. 模型：正常（经济档 1、均衡档 1、旗舰档没有模型）')
+    expect(res1.text).not.toContain('健康 0/不健康 0')
+
+    const mixedNoFrontier = createHarness({
+      bots: [chief, sub],
+      models: [
+        makeModel({ key: 'eco-1', tier: 'economy', health: 'healthy' }),
+        makeModel({ key: 'bal-bad', tier: 'balanced', displayName: '均衡挂了', health: 'rate_limited' })
+      ]
+    })
+    const res2 = await collectCompanyOverview(
+      mixedNoFrontier.runtime,
+      { callerBotId: 'chief', actsForOwner: true, now: NOW },
+      mixedNoFrontier.deps
+    )
+    expect(res2.text).toContain('5. 模型：经济档 健康 1/不健康 0；均衡档 健康 0/不健康 1；旗舰档没有模型')
+    expect(res2.text).not.toContain('健康 0/不健康 0')
+
+    const noneConfigured = createHarness({ bots: [chief, sub], models: [] })
+    const res3 = await collectCompanyOverview(
+      noneConfigured.runtime,
+      { callerBotId: 'chief', actsForOwner: true, now: NOW },
+      noneConfigured.deps
+    )
+    expect(res3.text).toContain('5. 模型：经济档没有模型；均衡档没有模型；旗舰档没有模型')
+    expect(res3.text).not.toContain('健康 0/不健康 0')
+  })
+
+  it('rejects external triggers (actsForOwner: false) without leaking any company data', async () => {
     const chief = makeBot('chief', '幕僚长', 'chief')
     const sub = makeBot('sub', '小王', 'member', { managerBotId: 'chief' })
     const { runtime, deps } = createHarness({
       bots: [chief, sub],
       proposals: [makeProposal({ proposalId: 'P-secret-99', actorBotId: 'sub', summary: '机密合同审批' })],
       externalAsks: [{ askId: 'ask-secret', botId: 'sub', title: '机密外部命令', createdAt: NOW - 10_000 } as unknown as UnifiedApprovalAsk],
-      delegations: [makeDelegation({ delegationId: 'D-visible', assigneeBotId: 'sub', title: '公开进度项', status: 'in_progress' })],
+      delegations: [makeDelegation({ delegationId: 'D-secret-title', assigneeBotId: 'sub', title: '机密收购方案', status: 'in_progress' })],
       todayByBot: [{ botId: 'sub', cost: 42.75 }],
       yesterdayByBot: [{ botId: 'sub', cost: 18.25 }],
       companyPolicy: { budget: { dailyHardUsd: 100 } } as PelagoModelPolicy,
       companyTotals: { dailyUsd: 42.75, weeklyUsd: 90, monthlyUsd: 90 }
     })
 
-    const res = await collectCompanyOverview(runtime, { callerBotId: 'chief', actsForOwner: false, now: NOW }, deps)
-    expect(res.snapshot.approvals).toEqual({ restricted: true })
-    expect(res.snapshot.spend).toEqual({ restricted: true })
-    expect(res.text).toContain('外部触发轮次不显示审批内容')
-    expect(res.text).toContain('外部触发轮次不显示花费')
-    expect(res.text).not.toContain('P-secret-99')
-    expect(res.text).not.toContain('机密合同审批')
-    expect(res.text).not.toContain('ask-secret')
-    expect(res.text).not.toContain('42.75')
-    expect(res.text).not.toContain('18.25')
-    expect(res.text).toContain('D-visible')
+    let caught = ''
+    try {
+      await collectCompanyOverview(runtime, { callerBotId: 'chief', actsForOwner: false, now: NOW }, deps)
+    } catch (error) {
+      caught = error instanceof Error ? error.message : String(error)
+    }
+    expect(caught).toContain('老板')
+    for (const leaked of ['P-secret-99', '机密合同审批', 'ask-secret', 'D-secret-title', '机密收购方案', '小王', '42.75', '18.25']) {
+      expect(caught).not.toContain(leaked)
+    }
   })
 
   it('trims examples first and then sections to stay within 4000 chars with "还有 N 项，用 <命令> 看"', async () => {
