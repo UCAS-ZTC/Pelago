@@ -4,13 +4,11 @@ import {
   LOOK_AROUND_REFUSAL,
   lookAroundCommandRefusal,
   REPLY_ONLY_REFUSAL,
+  runsOnlyOwnCliOrGh,
   type ReadOnlySessionMode
 } from '../bots/bot-look-around-policy'
 import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
-import {
-  sanitizeMcpSingleLineLabel,
-  type PelagoDirectMcpToolMeta
-} from './pelago-direct-mcp-schema'
+import { sanitizeMcpSingleLineLabel, type PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import {
   isPelagoDirectCollabToolName,
   isPelagoDirectDevAndArtifactToolName,
@@ -208,7 +206,8 @@ export function classifyDirectToolPolicy(
     if (toolName === 'run_shell') {
       const cmd = readStr(args, 'command')
       if (!cmd) { return { decision: 'deny', reason: 'Shell command cannot be empty.' } }
-      if (!isStrictReadOnlyShellCommand(cmd, { actsForOwner: ctx.actsForOwner !== false })) {
+      // Git stays with the stricter rules; the CLI and gh are held to the look's own allow-list below.
+      if (!isStrictReadOnlyShellCommand(cmd, { actsForOwner: ctx.actsForOwner !== false }) && !(ctx.actsForOwner !== false && runsOnlyOwnCliOrGh(cmd))) {
         return { decision: 'deny', reason: `${LOOK_AROUND_REFUSAL} (command is not an allowed read-only shell command)` }
       }
       for (const shell of codexCommandShells(ctx.platform)) {

@@ -4,7 +4,6 @@ import type { ConnectorActionArgs } from '../../shared/connector-action-contract
 import { CLI_BOOLEAN_FLAGS, CLI_GLOBAL_VALUE_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import { isSensitiveWorkspaceSecretPath } from '../pelago-direct/pelago-direct-tool-registry'
 import {
-  BOT_CLI_PREFIX,
   chainParts,
   characterRefusal,
   type LookAroundShell,
@@ -14,10 +13,11 @@ import {
   trimBlanks,
   unwrapShell,
   windowsLauncherWordRefusal,
+  withCanonicalCli,
   words
 } from './bot-look-around-shell-syntax'
 
-export type { LookAroundShell } from './bot-look-around-shell-syntax'
+export { runsOnlyOwnCliOrGh, type LookAroundShell } from './bot-look-around-shell-syntax'
 
 export const LOOK_AROUND_REFUSAL =
   'Looking around can only read. Suggest this as a next step instead.'
@@ -164,11 +164,7 @@ function cliPositionalWords(args: readonly string[]): string[] {
 
 /** Why one part of a chain is not a read the run may make, or null when it is. */
 function partRefusal(part: string, shell: LookAroundShell): string | null {
-  const read = part.replace(TRAILING_REDIRECT[shell], '')
-  const inner =
-    shell === 'bash' && read.startsWith(BOT_CLI_PREFIX)
-      ? `orca ${read.slice(BOT_CLI_PREFIX.length)}`
-      : read
+  const inner = withCanonicalCli(part.replace(TRAILING_REDIRECT[shell], ''), shell)
   const parsed = words(inner)
   if (!parsed) {
     return shellSyntaxRefusal(inner)

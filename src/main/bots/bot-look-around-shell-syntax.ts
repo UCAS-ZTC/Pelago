@@ -108,6 +108,22 @@ export function unwrapShell(command: string): string {
 /** How a bot's preamble names this session's own CLI on POSIX; Orca seals the variable. */
 export const BOT_CLI_PREFIX = `${ORCA_CLI_SHELL_LAUNCHER} `
 
+/** The command with Pelago's own CLI under its one name here. It answers to `pelago` too, the name
+ *  bots are told on Windows, where a shell doesn't expand the launcher's form. */
+export function withCanonicalCli(command: string, shell: LookAroundShell): string {
+  return shell === 'bash' && command.startsWith(BOT_CLI_PREFIX)
+    ? `orca ${command.slice(BOT_CLI_PREFIX.length)}`
+    : command.replace(/^pelago(?=[ \t]|$)/, 'orca')
+}
+
+/** Whether every part of a chain names Pelago's own CLI or `gh`, and nothing wraps them. A caller with
+ *  stricter rules for other programs still has to hold each part to the allow-list. */
+export function runsOnlyOwnCliOrGh(command: string): boolean {
+  return chainParts(trimBlanks(command)).every((part) =>
+    /^(?:orca|gh)[ \t]/.test(withCanonicalCli(part, 'bash'))
+  )
+}
+
 /** Shell syntax a look-around command may not use, named for the refusal, with the matched text or not. */
 const SHELL_SYNTAX: readonly (readonly [RegExp, string, boolean])[] = [
   [/\n|\r/, 'a second line', false],
