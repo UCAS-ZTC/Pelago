@@ -6845,7 +6845,7 @@
           "does": "分揀需求、拆解並委派小範圍變更，對高風險遷移及時升級審批。",
           "name": "工程幕僚長",
           "purpose": "保持主分支隨時可發布，拆解技術方案並協同研發與測試驗證。",
-          "reports": "輸出每日晨報卡片與異常升級提醒。",
+          "reports": "每天寫一份簡報放到首頁，出問題時提醒你。",
           "title": "工程幕僚長"
         },
         "studioQa": {
@@ -8649,7 +8649,7 @@
         "blueprintWithPipelinesToast": "已部署「{{name}}」（{{units}} 個部門、{{bots}} 名員工、{{pipelines}} 條入門流程）。",
         "blueprintPipelinesOnlyToast": "已為「{{name}}」補充安裝 {{pipelines}} 條入門流程。",
         "activationTitle": "開始後馬上做",
-        "enableDailyBriefing": "每天 09:00 給我寫一份晨報",
+        "enableDailyBriefing": "每天 9:00 給我寫一份簡報",
         "runFirstStarter": "馬上試執行第一條工作流程",
         "runFirstStarterNoModel": "要試執行，請先在第 2 步接入模型。"
       },
