@@ -5,6 +5,7 @@ import { runtimeBotGroups } from '../../../../../bots/bot-group-runtime'
 import { randomUUID } from 'node:crypto'
 import type { z } from 'zod'
 import { runtimeBotChats } from '../../../../../bots/bot-chat-session'
+import { chatWaitsForPerson } from '../../../../../bots/bot-chat-waits-for-person'
 import {
   failureHeldChat,
   heldChatSentNext,
@@ -81,8 +82,14 @@ export async function sendToBot(
   if (!found) {
     return null
   }
-  const receiving = mail.newChat ? { ...found, newChat: true } : found
   const callerSessionId = sessionCallerOf(context.orchestrationCaller)?.sessionId
+  const homeWaits =
+    !mail.newChat &&
+    found.via === 'alias' &&
+    (mail.params.type === 'handoff' || mail.params.type === 'question') &&
+    !isBotGroupMemberSession(callerSessionId) &&
+    (await chatWaitsForPerson(runtime, found.bot.chatSessionId))
+  const receiving = mail.newChat || homeWaits ? { ...found, newChat: true, homeWaits } : found
   if (mail.to.includes('bot-group-member-') && !isBotGroupMemberSession(callerSessionId)) {
     throw new Error(
       'Group bot sessions accept peer requests only from current members of their own group.'
@@ -291,7 +298,10 @@ async function admitBotRequestMail(
     card.write({ messageId: message.id })
     const sent = recordReceiptForPostCommitNudge(
       args.recordMutationReceipt,
-      { message: exposeMessage(message), next: heldChatSentNext(record, held) },
+      {
+        message: exposeMessage(message),
+        next: `${receiving.homeWaits ? `${target.name}'s Home chat waits for a person's answer, so this opened a chat of its own there and starts now. ` : ''}${heldChatSentNext(record, held)}`
+      },
       () => runtime.notifyMessageArrived(message.to_handle, message.type)
     )
     if (args.held) {

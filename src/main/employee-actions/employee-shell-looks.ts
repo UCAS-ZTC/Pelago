@@ -23,6 +23,7 @@ import {
   readableFolders
 } from '../pelago-direct/pelago-direct-plain-read'
 import { isStrictReadOnlyShellCommand } from '../pelago-direct/pelago-direct-readonly-shell'
+import { isPlainFilter } from './employee-shell-filters'
 import { searchedPlaces } from './employee-shell-searches'
 
 type LookScope = DirectReadScope & {
@@ -158,7 +159,7 @@ export function shellLook(command: string, cwd: string | undefined, scope: LookS
   let at: string = folder
   for (const part of parts.filter((entry, index) => entry !== '' || index < parts.length - 1)) {
     const [view = '', ...filters] = withoutHarmlessRedirects(part).split('|').map((entry) => entry.trim())
-    const look = filters.every((filter) => PLAIN_FILTER_RE.test(filter)) ? lookPart(view, at, scope) : null
+    const look = filters.every((filter) => isPlainFilter(filter)) ? lookPart(view, at, scope) : null
     if (!look) {
       return null
     }
@@ -175,7 +176,7 @@ export function filteredOwnViewOpens(command: string, scope: LookScope): string[
   if (filters.length === 0 && cleaned === command) {
     return null
   }
-  return filters.every((part) => PLAIN_FILTER_RE.test(part.trim()))
+  return filters.every((part) => isPlainFilter(part.trim()))
     ? ownCliReadFiles((view ?? '').trim(), scope)
     : null
 }
@@ -188,18 +189,6 @@ export function isFilteredOwnView(command: string, scope: LookScope): boolean {
 /** Errors thrown away or shown with the rest. */
 const withoutHarmlessRedirects = (command: string): string =>
   command.replace(/\s2>(?:&1|\/dev\/null|\$null)(?=\s|\||$)/g, '')
-
-/** One search word; a leading `-` or `/` would be another switch. */
-const WORD = String.raw`(?:"(?![-/])[^"$\x60\\]*"|'(?![-/])[^'\\]*'|[\w@][\w.@-]*)`
-const PLAIN_FILTER_RE = new RegExp(
-  String.raw`^(?:(?:head|tail)(?:\s+-(?:n\s*)?\d+)?|wc(?:\s+-[lwc])?|sort|uniq|` +
-    String.raw`grep(?:\s+-[ivnwEFc]+)?\s+${WORD}|findstr(?:\s+/[ivn])*\s+${WORD}|` +
-    String.raw`select-string(?:\s+-pattern)?\s+${WORD}|select-object\s+-(?:first|last|skip)\s+\d+|` +
-    // Columns by their plain names; a `{ ... }` there would be code.
-    String.raw`(?:select-object|format-table|format-list|ft|fl)(?:\s+-(?:property|autosize|wrap))*(?:\s+[a-z]+(?:\s*,\s*[a-z]+)*)?|` +
-    String.raw`out-string|sort-object|measure-object)$`,
-  'i'
-)
 
 /** One of Pelago's own commands that the host checks itself when it arrives, as it does for the tool of the same
  *  name: a report, a message to a colleague, starting a workflow, sending a file. */

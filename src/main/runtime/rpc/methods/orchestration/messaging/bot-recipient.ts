@@ -57,6 +57,8 @@ export type ReceivingBot = {
   via: 'alias' | 'address'
   chat: OrcaSessionId | null
   newChat?: boolean
+  /** Its Home Chat waits for a person, so Orca opened the new chat: the work need not wait with it. */
+  homeWaits?: boolean
 }
 
 export function refuse(refusal: BotRequestRefusal): never {
