@@ -293,7 +293,8 @@ export function classifyDirectToolPolicy(
   ) {
     return { decision: 'allow' }
   }
-  if (toolName === 'run_shell' && isOwnCliRead(rawCmd, ctx)) { return { decision: 'allow' } }
+  // Company rules let these through too: the clock, and git's own views of the project.
+  if (toolName === 'run_shell' && ctx.actsForOwner === true && (isOwnCliRead(rawCmd, ctx) || isStrictReadOnlyShellCommand(rawCmd))) { return { decision: 'allow' } }
   const sessionHasFileWrites =
     ctx.hasSessionFileWrites === true ||
     (ctx.hasSessionFileWrites !== false && Boolean(ctx.sessionId) && hasDirectSessionFileWrites(ctx.sessionId!))

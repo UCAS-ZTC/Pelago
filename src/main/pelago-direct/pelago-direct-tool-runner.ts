@@ -34,6 +34,7 @@ import {
   execDirectCreateSpreadsheet
 } from '../pelago-office-files/pelago-office-direct-tools'
 import { officeToolInsteadOfText } from './pelago-direct-file-write-tools'
+import { memoryRewriteRefusal } from './pelago-direct-own-memory-guard'
 import { execDirectGrep, execDirectListFiles } from './pelago-direct-search-tools'
 import type { PelagoDirectToolName } from './pelago-direct-tool-definitions'
 import { execDirectWebFetch, execDirectWebSearch } from './pelago-direct-web-executor'
@@ -68,6 +69,7 @@ export type DirectToolRunContext = {
   actsForOwner?: boolean
   readOnlyMode?: ReadOnlySessionMode | null
   isStructuredWorkerSession?: boolean
+  isBotHomeSession?: boolean
   governancePolicy?: PelagoGovernancePolicy
   worktreeId?: string | null
   spawnToken?: string
@@ -131,9 +133,12 @@ async function execWriteFile(
 ): Promise<DirectToolExecutionOutput> {
   const rawPath = requiredString(args, 'path')
   const content = requiredString(args, 'content')
-  const refusal = officeToolInsteadOfText(rawPath)
+  const bridge = resolveSessionBridge(ctx)
+  const refusal =
+    officeToolInsteadOfText(rawPath) ??
+    (await memoryRewriteRefusal({ ...ctx, path: rawPath, content, home: ctx.launchDirectory }, bridge))
   if (refusal) { return { text: refusal, isError: true } }
-  const res = await resolveSessionBridge(ctx).writeTextFile(rawPath, content, {
+  const res = await bridge.writeTextFile(rawPath, content, {
     signal: ctx.signal,
     writableAllowedDirs: ctx.writableAllowedDirs
   })

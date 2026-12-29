@@ -5,6 +5,22 @@ import { classifyDirectToolPolicy } from './pelago-direct-tool-policy'
 
 const HOME = 'C:/Users/owner/.orca/bots/secretary'
 
+const command = (text: string, over: Partial<Parameters<typeof classifyDirectToolPolicy>[2]> = {}) =>
+  classifyDirectToolPolicy(
+    'run_shell',
+    { command: text },
+    {
+      permissionMode: 'ask',
+      interactionMode: 'default',
+      readOnlyMode: null,
+      alwaysAllowed: new Set<string>(),
+      isBotSession: true,
+      actsForOwner: true,
+      launchDirectory: HOME,
+      ...over
+    }
+  ).decision
+
 function decision(
   path: string,
   over: Partial<Parameters<typeof classifyDirectToolPolicy>[2]> = {},
@@ -36,6 +52,16 @@ describe('an employee in Ask mode', () => {
   it('still asks before changing who they are, secrets, and what lies elsewhere', () => {
     for (const path of ['SOUL.md', 'AGENTS.md', 'CLAUDE.md', 'bot.json', '.env', '.git/config', 'C:/work/a.md', '../other/a.md']) {
       expect([path, decision(path)]).not.toEqual([path, 'allow'])
+    }
+  })
+
+  it('looks at the clock and at what git shows without asking, and still asks to change things', () => {
+    for (const text of ['date +"%Y-%m-%dT%H:%M:%S%z"', 'Get-Date', 'git status', 'git diff --stat']) {
+      expect([text, command(text), command(text, { isBotSession: false })]).toEqual([text, 'allow', 'allow'])
+      expect([text, command(text, { actsForOwner: false })]).not.toEqual([text, 'allow'])
+    }
+    for (const text of ['date -s 12:00', 'date; whoami', 'git commit -m x', 'npm install']) {
+      expect([text, command(text)]).not.toEqual([text, 'allow'])
     }
   })
 

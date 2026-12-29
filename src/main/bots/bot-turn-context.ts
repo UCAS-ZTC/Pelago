@@ -37,6 +37,7 @@ import { readBotHomeFiles } from './bot-preamble'
 import type { BotHomeFilesystem } from './bot-home'
 import { type BotMemoryRecord, createBotMemoryRecord, tagBotMemoryFile } from './bot-memory-record'
 import { readdGuard } from './bot-memory-readd-guard'
+import { memoryLinesTakenOut } from './bot-memory-taken-out'
 
 import { writeBotTurnMemoryReceipt } from './bot-turn-memory-receipt'
 import { readTurnWithRescue } from './pelago-bot-chat-merge-context'
@@ -263,7 +264,7 @@ export function createBotTurnContext(
             // Not known yet: everything in the file is new.
             const before = recorded ?? ''
             const keepOut = await readdGuard(fs, entry, record, turn)
-            const tagged = await tagBotMemoryFile(fs, entry.folder, before, label, keepOut)
+            const tagged = await tagBotMemoryFile(fs, entry.folder, before, label, keepOut, memoryLinesTakenOut(turn))
             await writeBotTurnMemoryReceipt(
               {
                 botId: entry.botId,

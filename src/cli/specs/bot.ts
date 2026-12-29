@@ -99,7 +99,7 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
     allowedFlags: [...GLOBAL_FLAGS, 'fact', 'bot'],
     notes: [
       'Pass the fact’s words, or its whole line. Every line stating it goes.',
-      'Use it to remove or replace a line: one taken out of MEMORY.md any other way is put back when the turn ends.'
+      'Use it to remove or replace a line: one lost by rewriting the whole of MEMORY.md, or taken out from a shell, is put back when the turn ends.'
     ]
   },
   {
