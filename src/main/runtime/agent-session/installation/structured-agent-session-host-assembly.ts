@@ -117,6 +117,9 @@ export async function installOnJournal(
     ...(deps.launchAccountHome ? { launchAccountHome: deps.launchAccountHome } : {}),
     ...(deps.launchTools ? { launchTools: deps.launchTools } : {}),
     toolFreeSession: (sessionId) => toolFreeSession(deps.readOnlySession?.(sessionId) ?? null),
+    ...(deps.employeeActions
+      ? { answeredByCompanyRules: (sessionId) => deps.employeeActions?.covers(sessionId) === true }
+      : {}),
     ...(deps.assertNoTerminalWriter ? { assertNoTerminalWriter: deps.assertNoTerminalWriter } : {}),
     ...(deps.isSessionModelFabricEnabled
       ? { isSessionModelFabricEnabled: deps.isSessionModelFabricEnabled }
