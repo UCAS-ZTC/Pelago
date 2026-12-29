@@ -6,6 +6,7 @@ import type {
   SimpleWorkflowLocale,
   SimpleWorkflowStepInput
 } from '../../shared/ztc-bots/pelago-simple-workflow'
+import { asksBySheet } from '../../shared/ztc-bots/pelago-governed-engines'
 import { resolveEffectiveWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import type { PelagoWorkflowOwnTool } from '../../shared/ztc-bots/pelago-workflow-plan'
 import type { WorkflowToolGrant } from '../bots/pelago-pipelines/pelago-pipeline-draft-store'
@@ -75,7 +76,7 @@ function notesOnTools(
 ): string[] {
   const called = tools.some((tool) => tool.kind === 'mcp')
   // On these the host answers for the tools, and a yes to the plan holds; other programs ask in their chat.
-  const outside = !/^(?:pelago-direct|antigravity|codex)$/.test(bot.agent)
+  const outside = !asksBySheet(bot.agent)
   return [
     ...(called && !outside && policy === 'approval' ? [words.asksEachTime] : []),
     ...(called && outside && bot.permissionMode !== 'full-access' ? [words.mayStop(bot.name)] : []),

@@ -7,14 +7,11 @@ import {
 } from './pelago-approval-request-kind'
 import type { PelagoDepartmentRecord } from './pelago-department-schema'
 import type { PelagoGovernanceProposalRecord } from './pelago-governance-contract'
+import { asksBySheet } from './pelago-governed-engines'
 import { memoryNotesOf } from './pelago-memory-notes'
 import { effectiveBotAuthority } from './pelago-org-authority'
 import type { PelagoGovernancePolicy } from './pelago-org-schema'
 import { ancestorBotsOf, findChiefBot } from './pelago-org-tree'
-
-/** Engines whose employees can answer: with the built-in tool, or with `pelago bot approval decide`, which their
- *  own permission rules let through. */
-const ANSWERING_AGENTS: ReadonlySet<Bot['agent']> = new Set(['pelago-direct', 'antigravity', 'codex'])
 
 type Manager = Pick<Bot, 'id' | 'name' | 'agent' | 'paused' | 'org'>
 export type ManagedRequest = Pick<
@@ -97,7 +94,7 @@ export function managersForRequest<T extends Manager>(input: {
     seen.add(bot.id)
     return (
       !bot.paused &&
-      ANSWERING_AGENTS.has(bot.agent) &&
+      asksBySheet(bot.agent) &&
       effectiveBotAuthority(bot, policy).manageSubordinates
     )
   })
