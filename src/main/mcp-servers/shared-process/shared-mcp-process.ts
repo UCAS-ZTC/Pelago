@@ -40,6 +40,8 @@ export type SharedMcpLaunch = {
   args: readonly string[]
   env: Record<string, string>
   cwd: string
+  /** Started with a saved key, which its own output could repeat: that is not logged. */
+  holdsKeys?: boolean
 }
 
 // `npx -y` fetches the package on its first run.
@@ -208,9 +210,13 @@ export class SharedMcpProcess {
       })
       this.process = child
       this.exited = new Promise((resolve) => child.once('close', () => resolve()))
-      logChildStderr(this.name, child)
+      if (launch.holdsKeys) {
+        child.stderr.resume().on('error', () => {})
+      } else {
+        logChildStderr(this.name, child)
+      }
       child.once('error', (error) => {
-        console.warn(`[mcp-servers] ${this.name}'s shared process failed to start`, error)
+        console.warn(`[mcp-servers] ${this.name}'s shared process failed to start`, error.message)
       })
       child.once('exit', (code, signal) => {
         if (!this.stopped) {

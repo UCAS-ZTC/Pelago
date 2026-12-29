@@ -68,6 +68,7 @@ export function toVaultSummary(entry: StoredVaultEntry): PelagoCredentialVaultSu
     authorizedDepartmentIds: [...entry.authorizedDepartmentIds],
     authorizedBotIds: [...entry.authorizedBotIds],
     ...(entry.standingCalls ? { standingCalls: entry.standingCalls.map((call) => ({ ...call })) } : {}),
+    ...(entry.toolServer ? { toolServer: { ...entry.toolServer } } : {}),
     ...(entry.proxy
       ? {
           proxy: {

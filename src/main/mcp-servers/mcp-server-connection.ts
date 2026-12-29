@@ -33,7 +33,7 @@ import { isAbsolute } from 'node:path'
 import { readAgentProjectMcpServerNames } from './agent-configs/agent-mcp-config-read'
 import { MCP_CONFIG_AGENTS } from './agent-configs/agent-mcp-config-locations'
 import { relayProcessUrl } from '../bots/tool-relay/bot-tool-relay-grants'
-import { mcpServerForLaunch } from './mcp-host-list-launch'
+import { mcpServerForLaunch, type McpLaunchWorkspace } from './mcp-host-list-launch'
 import { sharedMcpProcessServer } from './mcp-shared-process-servers'
 import { mcpHostListFolder } from './mcp-host-list-folder'
 import { McpServersError } from './mcp-servers-error'
@@ -103,7 +103,7 @@ function targetForBot(bot: Bot, isBotCliSession: boolean) {
   }
   // ZTC: bots inherit all enabled host MCP servers across workspaces, minus per-bot exclusions.
   return {
-    workspace: 'any' as const,
+    workspace: { botId: bot.id },
     relayOwner: bot.id,
     botFolder: botHomeFolder(bot),
     disabledHostMcpIds: bot.disabledHostMcpIds,
@@ -116,7 +116,7 @@ function callerTarget(
   runtime: CallerRuntime,
   caller: McpConnectCaller
 ): {
-  workspace: { key: string | null } | 'any'
+  workspace: McpLaunchWorkspace
   relayOwner: string
   botFolder: string | undefined
   disabledHostMcpIds?: readonly string[]
