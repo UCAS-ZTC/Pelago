@@ -10,6 +10,8 @@ import { withLoopbackNoProxy } from '../mcp-servers/session-mcp-tools'
 export const PELAGO_MODEL_FABRIC_MANAGED_ENV = 'PELAGO_MODEL_FABRIC_MANAGED'
 /** The model of the Model Routing Center a program was started for, by the name it is told. */
 export const PELAGO_MODEL_FABRIC_MODEL_ENV = 'PELAGO_MODEL_FABRIC_MODEL'
+/** The Model Routing Center provider (or route group) id a program was started for. */
+export const PELAGO_MODEL_FABRIC_PROVIDER_ENV = 'PELAGO_MODEL_FABRIC_PROVIDER'
 
 const CLAUDE_CONFLICTING_ENV_VARS: readonly string[] = [
   'ANTHROPIC_AUTH_TOKEN',
@@ -78,6 +80,7 @@ export function buildHarnessModelFabricEnv(params: {
   upstreamProtocol: ModelFabricProtocol
   gatewayBaseUrl: string
   token: string
+  providerId?: string
   modelId?: string
   onRejected: () => void
 }): SessionModelFabricLaunchEnv {
@@ -114,6 +117,7 @@ export function buildHarnessModelFabricEnv(params: {
         OPENAI_BASE_URL: openaiBase,
         OPENAI_API_KEY: token,
         [PELAGO_MODEL_FABRIC_MANAGED_ENV]: '1',
+        ...(params.providerId ? { [PELAGO_MODEL_FABRIC_PROVIDER_ENV]: params.providerId } : {}),
         ...(params.modelId ? { [PELAGO_MODEL_FABRIC_MODEL_ENV]: params.modelId } : {})
       }
       return {

@@ -4,6 +4,7 @@ import { resolveNativeChatVisualsSkillLocation } from '../../../native-chat/conv
 import { withSupportedCodexCli } from '../../../codex/structured/launch/codex-cli-installation-error'
 import type { CodexStructuredLaunch } from '../../../codex/structured/session-lifecycle/codex-structured-session-state'
 import { withManagedCodexProvider } from '../../../codex/structured/launch/codex-managed-provider'
+import { getHostModelFabricProviderStore } from '../../../model-fabric/model-fabric-provider-store'
 import { codexStructuredLaunchPart } from '../../../codex/structured/launch/codex-structured-launch-resolution'
 import { claudeStructuredLaunchPart } from '../../../claude/structured/launch/claude-structured-launch-resolution'
 import { claudeNamingInvocation } from '../../../claude/conversation-naming/claude-naming-invocation'
@@ -76,8 +77,8 @@ function createCodexAdapter(context: StructuredAgentAdapterContext): StructuredA
         : {}),
       skillRoots: codexAtRestSkillRoots(deps)
     }),
-    resolveLaunch: withSupportedCodexCli(
-      withManagedCodexProvider<CodexStructuredLaunch>(
+    resolveLaunch: withManagedCodexProvider<CodexStructuredLaunch>(
+      withSupportedCodexCli(
         composeStructuredLaunch(
           CODEX_STRUCTURED_AGENT,
           structuredAgentLaunchSources(context),
@@ -90,9 +91,14 @@ function createCodexAdapter(context: StructuredAgentAdapterContext): StructuredA
             ...(deps.resolveCodexCommand ? { resolveCommand: deps.resolveCodexCommand } : {}),
             ...(deps.sharedCodexServers ? { sharedServers: deps.sharedCodexServers } : {})
           })
-        )
+        ),
+        deps.readCodexInstallation
       ),
-      deps.readCodexInstallation
+      {
+        stateDirectory: deps.stateDirectory,
+        modelFabricStore: () => getHostModelFabricProviderStore(),
+        logger: deps.logger
+      }
     ),
     ...(deps.openCodexConnection ? { openConnection: deps.openCodexConnection } : {}),
     ...(deps.sharedCodexServers ? { sharedServers: deps.sharedCodexServers } : {}),

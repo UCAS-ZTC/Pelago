@@ -210,43 +210,11 @@ export function parseToolArgsObject(argsJson: string): Record<string, unknown> {
   }
 }
 
-/** Wraps Codex `type: 'custom'` freeform tools into a 1-field `{ input: string }` function schema. */
-export function wrapCustomToolSchema(tool: ModelFabricIrTool): Record<string, unknown> {
-  if (tool.kind !== 'custom') {
-    return tool.inputSchema
-  }
-  return {
-    type: 'object',
-    properties: {
-      input: {
-        type: 'string',
-        description: 'Raw freeform tool input payload.'
-      }
-    },
-    required: ['input'],
-    additionalProperties: false
-  }
-}
-
-/** Extracts raw string input for a Codex `custom_tool_call` from wrapped function JSON arguments. */
-export function unwrapCustomToolInput(argsJson: string): string {
-  const trimmed = argsJson.trim()
-  if (!trimmed) {
-    return ''
-  }
-  try {
-    const parsed: unknown = JSON.parse(trimmed)
-    if (typeof parsed === 'string') {
-      return parsed
-    }
-    if (isJsonRecord(parsed) && typeof parsed.input === 'string') {
-      return parsed.input
-    }
-    return argsJson
-  } catch {
-    return argsJson
-  }
-}
+export {
+  formatCustomToolDescription,
+  unwrapCustomToolInput,
+  wrapCustomToolSchema
+} from './model-fabric-custom-tool'
 
 /** Collects names of Codex `type: 'custom'` tools declared on an IR request. */
 export function collectCustomToolNames(tools: readonly ModelFabricIrTool[]): ReadonlySet<string> {

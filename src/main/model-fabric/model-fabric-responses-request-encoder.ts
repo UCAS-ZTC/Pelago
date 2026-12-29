@@ -177,7 +177,7 @@ export function encodeIrToOpenAiResponsesRequest(
               type: 'custom_tool_call',
               call_id: part.id,
               name: part.name,
-              input: part.rawInput ?? unwrapCustomToolInput(part.argsJson)
+              input: part.rawInput ?? unwrapCustomToolInput(part.argsJson, part.name)
             })
           } else {
             input.push({

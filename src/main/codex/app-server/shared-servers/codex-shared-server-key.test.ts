@@ -62,4 +62,23 @@ describe('shared Codex server key', () => {
     expect(delayed.launch.args).toEqual(explicit.args)
     expect(immediate.key).not.toBe(delayed.key)
   })
+
+  it('distinguishes shared servers by model_catalog_json and shares identical absolute catalogs across folders', async () => {
+    const catA = ['-c', 'model_catalog_json="/data/codex-model-catalogs/catalog-aaa.json"']
+    const catB = ['-c', 'model_catalog_json="/data/codex-model-catalogs/catalog-bbb.json"']
+    const rel = ['-c', 'model_catalog_json="./catalog-aaa.json"']
+
+    const a1 = await codexSharedServerSpec(launch('/repo/wt-a', catA), [], VERSION)
+    const a2 = await codexSharedServerSpec(launch('/repo/wt-b', catA), [], VERSION)
+    const b = await codexSharedServerSpec(launch('/repo/wt-a', catB), [], VERSION)
+    const none = await codexSharedServerSpec(launch('/repo/wt-a', []), [], VERSION)
+    const relA = await codexSharedServerSpec(launch('/repo/wt-a', rel), [], VERSION)
+    const relB = await codexSharedServerSpec(launch('/repo/wt-b', rel), [], VERSION)
+
+    expect(a1.key).toBe(a2.key)
+    expect(a1.key).not.toBe(b.key)
+    expect(a1.key).not.toBe(none.key)
+    expect(relA.key).not.toBe(relB.key)
+    expect(relA.launch.cwd).toBe('/repo/wt-a')
+  })
 })

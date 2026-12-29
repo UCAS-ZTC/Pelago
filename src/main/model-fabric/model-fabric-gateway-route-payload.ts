@@ -12,7 +12,7 @@ import {
 } from './model-fabric-gateway-http'
 import { isJsonRecord, type ModelFabricToolGroup } from './model-fabric-ir-types'
 import { collectCustomToolNames } from './model-fabric-ir-normalization'
-import { collectToolGroups } from './model-fabric-responses-tools'
+import { collectToolGroups, readResponsesTools } from './model-fabric-responses-tools'
 import {
   encodeIrForProtocol,
   parseRequestToIr,
@@ -137,7 +137,16 @@ export function buildGatewayUpstreamPayload(params: {
     if (incomingProtocol === 'openai-chat' && wantStream && !rewritten.stream_options) {
       rewritten.stream_options = { include_usage: true }
     }
-    return { url, body: Buffer.from(JSON.stringify(rewritten), 'utf8'), wantStream }
+    const customToolNames =
+      incomingProtocol === 'openai-responses' && route.kind === 'infer'
+        ? collectCustomToolNames(readResponsesTools(parsedBody))
+        : undefined
+    return {
+      url,
+      body: Buffer.from(JSON.stringify(rewritten), 'utf8'),
+      wantStream,
+      ...(customToolNames && customToolNames.size > 0 ? { customToolNames } : {})
+    }
   }
 
   if (
