@@ -135,7 +135,8 @@ export function useTabBarFinishedTaskFolding({
 
   const ownerRef = useRef<symbol | null>(null)
   useLayoutEffect(() => {
-    const owner = (ownerRef.current ??= Symbol('tab-bar-folded-finished-tasks'))
+    const owner = ownerRef.current ?? Symbol('tab-bar-folded-finished-tasks')
+    ownerRef.current = owner
     publishFoldedFinishedTaskTabIds(worktreeId, groupId, owner, foldedUnifiedTabIds)
     return () => clearFoldedFinishedTaskTabIds(worktreeId, groupId, owner)
   }, [worktreeId, groupId, foldedUnifiedTabIds])

@@ -82,7 +82,7 @@ export async function setCompanyToolNoAsk(input: {
     }
     const existing =
       findToolServerStandingPermission(standing, tool.id) ??
-      findToolServerStandingPermission((await listPelagoStandingPermissions()) ?? [], tool.id)
+      findToolServerStandingPermission(await listPelagoStandingPermissions(), tool.id)
     if (!existing) {
       throw new Error('Standing permission not found.')
     }

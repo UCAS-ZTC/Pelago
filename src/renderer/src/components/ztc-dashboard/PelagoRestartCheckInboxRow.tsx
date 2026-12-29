@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
+import { runWithFinally } from '@/lib/run-with-finally'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { PelagoRestartCheckFinding } from '../../../../shared/ztc-bots/pelago-restart-check-contract'
@@ -65,21 +66,25 @@ export function PelagoRestartCheckInboxRow({
       return
     }
     setBusyIds((prev) => new Set(prev).add(finding.id))
-    try {
-      await dismissRestartCheckFindingRpc(
-        { findingId: finding.id, fingerprint: finding.fingerprint },
-        target
-      )
-      await onRefreshOrg()
-    } catch {
-      toast.error(t('pelago.restartCheck.dismissFailed', 'Could not mark this item right now.'))
-    } finally {
-      setBusyIds((prev) => {
-        const next = new Set(prev)
-        next.delete(finding.id)
-        return next
-      })
-    }
+    await runWithFinally(
+      async () => {
+        try {
+          await dismissRestartCheckFindingRpc(
+            { findingId: finding.id, fingerprint: finding.fingerprint },
+            target
+          )
+          await onRefreshOrg()
+        } catch {
+          toast.error(t('pelago.restartCheck.dismissFailed', 'Could not mark this item right now.'))
+        }
+      },
+      () =>
+        setBusyIds((prev) => {
+          const next = new Set(prev)
+          next.delete(finding.id)
+          return next
+        })
+    )
   }
 
   return (

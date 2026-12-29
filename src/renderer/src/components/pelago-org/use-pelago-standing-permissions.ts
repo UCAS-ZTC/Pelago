@@ -73,9 +73,6 @@ export function usePelagoStandingPermissions(options?: {
             if (!mountedRef.current || seq !== seqRef.current) {
               return
             }
-            if (list === null) {
-              throw new Error('The host gave no list of what was allowed.')
-            }
             setPermissions(list)
             setLoaded(true)
             setReadAt(Date.now())

@@ -15,13 +15,16 @@ const defaultTarget = (): PelagoOrgRpcTarget => ownBotHost().target
 
 export async function listPelagoStandingPermissions(
   target: PelagoOrgRpcTarget = defaultTarget()
-): Promise<PelagoStandingPermission[] | null> {
+): Promise<PelagoStandingPermission[]> {
   const result = await callRuntimeRpc<Partial<PelagoStandingListResult> | null | undefined>(
     target,
     PELAGO_STANDING_LIST_METHOD,
     {}
   )
-  return Array.isArray(result?.permissions) ? result.permissions : null
+  if (!Array.isArray(result?.permissions)) {
+    throw new Error('The host gave no list of what was allowed.')
+  }
+  return result.permissions
 }
 
 export async function allowPelagoStandingPermission(
