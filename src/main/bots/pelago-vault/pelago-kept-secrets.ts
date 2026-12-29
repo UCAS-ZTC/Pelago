@@ -2,7 +2,8 @@
 // until a tool takes it over. Nobody can list or read them; only the host turns a code back into its value.
 import { randomBytes } from 'node:crypto'
 import type { PelagoKeptSecretKind } from '../../../shared/ztc-bots/pelago-company-tool'
-import { PelagoCredentialVaultError, secretLines, type VaultEnvelopePayload } from './pelago-credential-vault-io'
+import { privateKeyLines } from './pelago-credential-vault-computer'
+import { PelagoCredentialVaultError, type VaultEnvelopePayload } from './pelago-credential-vault-io'
 
 export const KEPT_SECRET_TTL_MS = 7 * 24 * 60 * 60 * 1000
 export const MAX_KEPT_SECRETS = 40
@@ -79,5 +80,5 @@ export function keptSecretIn(payload: VaultEnvelopePayload, ref: string, now: nu
 }
 
 export function keptSecretValues(payload: VaultEnvelopePayload): string[] {
-  return payload.kept.flatMap(({ value }) => secretLines(value))
+  return payload.kept.flatMap(({ value }) => [value.trim(), ...privateKeyLines(value)])
 }

@@ -69,29 +69,3 @@ export function upsertVaultEntryIn(
     isSecretChanged: secretsMutated || taken > 0
   }
 }
-
-/** The token a service gave in place of the last one; false when the entry changed meanwhile. */
-export function rotateRefreshTokenIn(
-  payload: VaultEnvelopePayload,
-  input: {
-    entryId: string
-    expectedUpdatedAt: number
-    rotatedRefreshToken: string
-    expectedPreviousRefreshToken?: string | null
-  }
-): boolean {
-  const { rotatedRefreshToken, expectedPreviousRefreshToken: previous } = input
-  const entry = payload.entries.find(({ id }) => id === input.entryId)
-  if (
-    !entry ||
-    entry.updatedAt !== input.expectedUpdatedAt ||
-    entry.proxy?.authScheme !== 'oauth2_refresh_token' ||
-    entry.secondarySecret === rotatedRefreshToken ||
-    (previous !== undefined && (entry.secondarySecret?.trim() ?? null) !== (previous?.trim() ?? null))
-  ) {
-    return false
-  }
-  entry.secondarySecret = rotatedRefreshToken
-  pushVaultAudit(payload, 'proxy_used', entry.id, entry.label, 'oauth2_refresh_token_rotated')
-  return true
-}
