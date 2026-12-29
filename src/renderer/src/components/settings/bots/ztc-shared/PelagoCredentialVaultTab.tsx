@@ -286,7 +286,7 @@ export function PelagoCredentialVaultTab({
         <p className="max-w-[72ch] text-2xs leading-relaxed text-muted-foreground">
           {t(
             'pelago.vault.securitySummary',
-            'Store non-payment logins and API tokens sealed locally outside bot folders. Never exported in snapshots and never disclosed in plaintext to AI models or tools — enable Controlled Execution Proxy or use ${vault:<alias>} in Host MCP servers so authorized employees invoke bound services locally with immediate department revocation. Bank cards, payment PINs, and crypto seed phrases are blocked.'
+            'Store non-payment logins, OAuth2 apps, and API tokens sealed locally outside bot folders. Never exported in snapshots and never disclosed in plaintext to AI models or tools — enable Controlled Execution Proxy or use ${vault:<alias>} in Host MCP servers so authorized employees invoke bound services locally with immediate department revocation. Bank cards, payment PINs, and crypto seed phrases are blocked.'
           )}
         </p>
       </div>

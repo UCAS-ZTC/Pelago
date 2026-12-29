@@ -236,7 +236,7 @@ export function usePelagoDigestRunner({
       toast.warning(
         t(
           'pelago.home.askChief.pausedToast',
-          '{{name}} is currently paused. Resume {{name}} first to send directives.',
+          '{{name}} is currently paused. Resume first to send directives.',
           { name: chiefBot.name }
         )
       )

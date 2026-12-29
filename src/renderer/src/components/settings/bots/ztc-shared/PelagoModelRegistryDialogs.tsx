@@ -219,7 +219,7 @@ export function PelagoModelResetConfirmDialog({
           <DialogDescription>
             {t(
               'ztc.modelRegistry.resetDialog.desc',
-              'This clears every custom tier, specialty tag, billing override, and wildcard rule and restores built-in defaults.'
+              'This clears every custom tier, specialty tag, billing override, wildcard rule, and configured tier/specialty chain, restoring built-in defaults.'
             )}
           </DialogDescription>
         </DialogHeader>

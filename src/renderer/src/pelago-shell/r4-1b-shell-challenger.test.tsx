@@ -550,15 +550,15 @@ describe('R4-1B Gate 2 Empirical Challenger Suite', () => {
     expect(mocks.activateWorktreeFromSidebar).toHaveBeenCalledWith(WT_SECOND, LOCAL_EXECUTION_HOST_ID)
 
     fireEvent.contextMenu(isolatedRow)
-    expect(screen.getByText('新建隔离分支')).toBeTruthy()
-    expect(screen.getByText('切换分支')).toBeTruthy()
-    expect(screen.getByText('合并回主分支')).toBeTruthy()
-    expect(screen.getByText('清理已合入分支')).toBeTruthy()
+    expect(screen.getByText('New Isolated Worktree')).toBeTruthy()
+    expect(screen.getByText('Switch Branch')).toBeTruthy()
+    expect(screen.getByText('Merge Back to Main')).toBeTruthy()
+    expect(screen.getByText('Clean Up Worktree')).toBeTruthy()
 
     const sshRow = document.querySelector<HTMLButtonElement>(`[data-pelago-tree-workspace="${WT_SSH}"]`)
     if (!sshRow) { throw new Error('Expected SSH worktree row') }
     fireEvent.contextMenu(sshRow)
-    expect(screen.queryByText('合并回主分支')).toBeNull()
+    expect(screen.queryByText('Merge Back to Main')).toBeNull()
   })
 
   it('4. Nebula Aura Light & Violet never resolve Monaco "vs" or #ffffff and deduplicate redundant plugin entries', () => {

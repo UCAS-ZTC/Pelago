@@ -330,7 +330,7 @@ export function ZtcLiveRoutinesBlock({
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>{t('ztc.cards.liveRoutines.empty', 'No routines configured yet.')}</span>
         <Button size="xs" variant="outline" onClick={openAutomationsPage}>
-          {t('ztc.cards.liveRoutines.openAutomations', 'Open Automations')}
+          {t('ztc.cards.liveRoutines.openAutomations', 'Open Schedules')}
         </Button>
       </div>
     )

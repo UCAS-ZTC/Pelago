@@ -322,7 +322,7 @@ export function PelagoPipelineBlueprintImportDialog({
                       onCheckedChange={setAllowShellGates}
                       aria-label={t(
                         'pelago.pipelines.allowShellGatesImport',
-                        'Allow shell gate commands in imported blueprint'
+                        'I reviewed and allow these shell gate commands'
                       )}
                     />
                     <span>

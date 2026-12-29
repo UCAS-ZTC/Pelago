@@ -99,7 +99,7 @@ export function PelagoNarrowProjectsTreeOverlay({
       data-pelago-narrow-drawer=""
       role="dialog"
       aria-modal="true"
-      aria-label={t('pelago.topbar.openWorktreeTree', 'Projects & Worktrees')}
+      aria-label={t('pelago.topbar.openWorktreeTree', 'Git & Worktree tree')}
       className="absolute inset-0 z-30 flex outline-none"
     >
       <button

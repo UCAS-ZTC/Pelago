@@ -77,7 +77,7 @@ export function PelagoRunTrajectoryActions({
         ? t('pelago.pipelines.gateApprovedResumed', 'Approved. The run continues.')
         : note
           ? t('pelago.pipelines.resumedWithFeedback', 'Resumed with feedback.')
-          : t('pelago.pipelines.runResumed', 'Workflow run resumed.')
+          : t('pelago.pipelines.runResumed', 'Resumed run.')
     )
 
   return (

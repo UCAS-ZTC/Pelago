@@ -92,7 +92,7 @@ export function ZtcSharedDefaultsSkillsPool({
           <p className="max-w-[48ch] text-xs leading-relaxed text-muted-foreground">
             {t(
               'ztc.shared.defaults.skillsPoolEmpty',
-              'Create a local skill or drop any <skill-name>/SKILL.md folder into {{path}} to auto-link it into every bot at launch.',
+              'Place any <skill-name>/SKILL.md folder inside {{path}} and every employee links it automatically on startup.',
               { path: skillsPath }
             )}
           </p>

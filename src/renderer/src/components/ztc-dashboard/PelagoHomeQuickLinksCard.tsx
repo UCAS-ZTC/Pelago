@@ -25,7 +25,7 @@ export function PelagoHomeQuickLinksCard({
       id: 'model-routing',
       icon: Layers,
       wellClass: 'bg-ztc-chart-2/12 text-ztc-chart-2',
-      title: t('pelago.home.bento.quickModelsTitle', 'Model Routing'),
+      title: t('pelago.home.bento.quickModelsTitle', 'Model Routing Center'),
       desc: t('pelago.home.bento.quickModelsDesc', 'Connect AI models and see the cost'),
       onClick: onOpenModelRegistry
     },

@@ -279,7 +279,7 @@ export function CrashReportDialogSurface({
           <span>
             {t(
               'pelago.crashReport.localOnlyNote',
-              'Diagnostics are redacted locally and never uploaded to upstream orca.dev servers. Opening an issue copies the summary so you can review and paste it on UCAS-ZTC/Pelago.'
+              'Diagnostics are redacted locally and never uploaded to any external server. Opening an issue copies the summary so you can review and paste it on UCAS-ZTC/Pelago.'
             )}
           </span>
         </div>

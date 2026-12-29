@@ -184,7 +184,7 @@ describe('FolderSnapshotSourceControlPanel (R4-1A)', () => {
     expect(screen.getByText('-gone line')).toBeTruthy()
 
     // Create checkpoint
-    fireEvent.click(screen.getByRole('button', { name: /创建快照基线/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Create Checkpoint/ }))
     await vi.waitFor(() => {
       expect(mocks.createFolderSnapshotCheckpoint).toHaveBeenCalledWith(
         expect.objectContaining({ workspaceId: 'folder:notes', sourceDir: 'D:\\Projects\\notes' })
@@ -193,17 +193,17 @@ describe('FolderSnapshotSourceControlPanel (R4-1A)', () => {
     })
 
     // Rollback to baseline
-    fireEvent.click(screen.getByRole('button', { name: /回滚到快照/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Rollback to Snapshot/ }))
     await vi.waitFor(() => {
       expect(mocks.rollbackFolderSnapshot).toHaveBeenCalledWith(
         expect.objectContaining({ workspaceId: 'folder:notes', sourceDir: 'D:\\Projects\\notes' })
       )
-      expect(screen.getByText('工作区与快照基线一致')).toBeTruthy()
+      expect(screen.getByText('Workspace matches snapshot baseline')).toBeTruthy()
     })
 
     // [R2-33] Clean snapshot disables rollback with hover Tooltip explaining why.
     const disabledRollbackBtn = screen.getByRole('button', {
-      name: /回滚到快照/
+      name: /Rollback to Snapshot/
     }) as HTMLButtonElement
     expect(disabledRollbackBtn.disabled).toBe(true)
     expect(disabledRollbackBtn.closest('span[title]')?.getAttribute('title')).toBe(
@@ -211,7 +211,7 @@ describe('FolderSnapshotSourceControlPanel (R4-1A)', () => {
     )
 
     // Restore pre-rollback backup
-    fireEvent.click(screen.getByRole('button', { name: /恢复回滚前备份/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Restore Pre-Rollback Backup/ }))
     await vi.waitFor(() => {
       expect(mocks.rollbackFolderSnapshot).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -242,8 +242,8 @@ describe('FolderSnapshotSourceControlPanel (R4-1A)', () => {
       </TooltipProvider>
     )
 
-    await screen.findByText('目录快照暂不可用')
-    expect(screen.getByText(/未启用 Pelago 托管服务/)).toBeTruthy()
-    expect((screen.getByRole('button', { name: /创建快照基线/ }) as HTMLButtonElement).disabled).toBe(true)
+    await screen.findByText('Folder Snapshot Unavailable')
+    expect(screen.getByText(/Pelago managed runtime is not active/)).toBeTruthy()
+    expect((screen.getByRole('button', { name: /Create Checkpoint/ }) as HTMLButtonElement).disabled).toBe(true)
   })
 })

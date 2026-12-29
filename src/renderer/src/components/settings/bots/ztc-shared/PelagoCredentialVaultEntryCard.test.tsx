@@ -161,7 +161,7 @@ describe('PelagoCredentialVaultEntryCard copy fallback & recoveryNotes button (P
 
     const fakeT = (_key: string, fallback: string, opts?: Record<string, unknown>) =>
       fallback.replace(/\{\{(\w+)\}\}/g, (_, k) => String(opts?.[k] ?? ''))
-    expect(formatVaultAuditDetail('field=secretValue', fakeT as never)).toBe('Field: Password')
+    expect(formatVaultAuditDetail('field=secretValue', fakeT as never)).toBe('Field: Primary Secret')
     expect(formatVaultAuditDetail('field=secondarySecret', fakeT as never)).toBe('Field: Token')
     expect(formatVaultAuditDetail('category=email', fakeT as never)).toBe('Category: Email & Mail')
     expect(formatVaultAuditDetail('visibility=owner_only', fakeT as never)).toBe(

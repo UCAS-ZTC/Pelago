@@ -133,7 +133,7 @@ export function PelagoA2aServerSettingsFields({
               value={companyDescription}
               placeholder={t(
                 'pelago.a2a.companyDescPlaceholder',
-                'Short description published on Agent Card'
+                'Local-first verified AI team (A2A read-only skills)'
               )}
               onChange={(e) => setCompanyDescDraft(e.target.value)}
             />

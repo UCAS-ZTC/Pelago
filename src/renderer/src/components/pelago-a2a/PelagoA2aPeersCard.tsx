@@ -241,7 +241,7 @@ export function PelagoA2aPeersCard({
                   )
                 : t(
                     'pelago.a2a.peerTokenPlaceholder',
-                    'Bearer Token (optional, sealed in OS keyring)'
+                    'Bearer Token (optional, OS keyring)'
                   )
             }
             onChange={(e) => {

@@ -45,7 +45,7 @@ export function InlineRewriteHost({
   onActiveChange
 }: InlineRewriteHostProps): React.JSX.Element | null {
   const t = useTranslate()
-  const contextMenuLabel = t('pelago.inlineRewrite.contextMenu', 'AI 行内改写…')
+  const contextMenuLabel = t('pelago.inlineRewrite.contextMenu', 'AI Inline Rewrite…')
   const {
     state,
     openPrompt,

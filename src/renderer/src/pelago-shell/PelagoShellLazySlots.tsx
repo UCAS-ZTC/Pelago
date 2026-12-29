@@ -210,7 +210,7 @@ export function PelagoTopBarErrorFallback({
       <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
         <AlertTriangle className="size-3.5 shrink-0 text-destructive" aria-hidden />
         <span className="truncate">
-          {t('pelago.shell.topbarFallback', 'Top bar hit a display error.')}
+          {t('pelago.shell.topbarFallback', 'Top bar error')}
         </span>
       </span>
       <Button type="button" size="xs" variant="outline" onClick={onRetry}>
@@ -242,7 +242,7 @@ export function PelagoContextDrawerErrorFallback({
       </div>
       <div className="space-y-1">
         <div className="font-medium text-foreground">
-          {t('pelago.shell.contextDrawerFallbackTitle', 'Context drawer hit an error.')}
+          {t('pelago.shell.contextDrawerFallbackTitle', 'Details panel error')}
         </div>
         <p className="text-3xs text-muted-foreground">
           {t(

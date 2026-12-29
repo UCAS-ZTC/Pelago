@@ -180,7 +180,7 @@ export function PelagoSharedBrainSideRail({
           const saved = await saveZtcSharedDefaults({ [key]: checked }, stableTarget)
           if (mountedRef.current && targetKeyRef.current === callTarget) {
             onDefaultsUpdated(saved.defaults)
-            toast.success(t('ztc.shared.defaults.saved', 'Shared bot defaults saved'))
+            toast.success(t('ztc.shared.defaults.saved', 'Default settings for new employees saved'))
           }
         } catch (err: unknown) {
           if (mountedRef.current && targetKeyRef.current === callTarget) {

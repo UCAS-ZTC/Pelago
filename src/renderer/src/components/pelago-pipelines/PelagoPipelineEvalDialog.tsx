@@ -201,7 +201,7 @@ export function PelagoPipelineEvalDialog({
             rootOnly
               ? t(
                   'pelago.pipelines.evalApplied',
-                  'Applied candidate model to {{n}} step(s) (v{{v}}): {{nodes}}',
+                  'Applied candidate model to {{n}} step(s) (v{{v}}): {{nodes}}. Rollback anytime in Governance Audit.',
                   {
                     n: updatedLabels.length,
                     v: res.pipeline.version,

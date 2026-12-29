@@ -96,10 +96,10 @@ export function PelagoEngineeringMergeDialogBody({
           <span className="min-w-0 break-words">
             {t(
               'pelago.ide.worktree.autoCommitPreviewNote',
-              '确认合并时将自动暂存并提交当前 {{count}} 个未提交改动后再合并到 {{branch}}。',
+              'Confirming will auto-commit {{count}} modified file(s) as "AI: …" before merging into {{target}}.',
               {
                 count: pendingDirtyEntries?.length ?? preview.sourceDirtyCount,
-                branch: preview.targetBranch || 'main'
+                target: preview.targetBranch || 'main'
               }
             )}
           </span>

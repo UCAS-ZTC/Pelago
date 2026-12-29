@@ -139,7 +139,7 @@ export function formatTransparentFinopsHeadline(
   if (compactParts.length === 0) {
     compactParts.push(
       localFreeCalls > 0
-        ? `$0.00 (${t('pelago.finops.basis.localFree', 'Local free')})`
+        ? `$0.00 (${t('pelago.finops.basis.localFree', 'Local / Free')})`
         : formatFinopsUsd(0)
     )
   }

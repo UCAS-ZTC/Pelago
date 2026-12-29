@@ -164,7 +164,7 @@ export function PelagoWelcomeChiefStep({
                 disabled={busy}
                 onClick={onBrowseTemplates}
               >
-                <span>{t('ztc.home.askChief.browseTemplates', 'Bot Templates')}</span>
+                <span>{t('ztc.home.askChief.browseTemplates', 'Browse employee templates')}</span>
               </Button>
             </form>
           </div>

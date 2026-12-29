@@ -48,7 +48,7 @@ function formatRowSpendBasis(
     parts.push(t('pelago.finops.basis.unmeteredShort', '{{count}} native', { count: row.unmeteredCalls ?? 0 }))
   }
   if ((row.localFreeCalls ?? 0) > 0) {
-    parts.push(t('pelago.finops.basis.localFree', 'Local free'))
+    parts.push(t('pelago.finops.basis.localFree', 'Local / Free'))
   }
   return parts.length > 0 ? parts.join(' · ') : '$0.00'
 }

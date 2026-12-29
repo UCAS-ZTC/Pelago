@@ -3610,7 +3610,7 @@
         "chipEventRule": "設定一條事件規則：任意下級任務失敗時立刻通知你。",
         "chipSharedSoul": "檢查團隊共享指令並給出一致性最佳化建議。",
         "defaultTaskTitle": "創辦人指令",
-        "dispatchSuccess": "任務已交給{{label}}「{{name}}」，做完後會告訴你。",
+        "dispatchSuccess": "任務已交給「{{name}}」，做完後會告訴你。",
         "openChatFailed": "暫時無法開啟「{{name}}」的對話視窗。",
         "submitFailed": "向{{label}}發送指令失敗。",
         "noChiefTitle": "尚未指定{{label}}",
@@ -6369,7 +6369,8 @@
       "always": "始終顯示",
       "projectsOnly": "僅專案視圖",
       "hidden": "隱藏",
-      "descriptionEnabled": "設定 {{count}} 家已啟用 AI 模型廠商剩餘額度的顯示方式：永遠顯示、僅於專案檢視顯示，或收納於側邊欄額度膠囊中。",
+      "descriptionEnabled_one": "設定 {{count}} 家已啟用 AI 模型廠商剩餘額度的顯示方式：永遠顯示、僅於專案檢視顯示，或收納於側邊欄額度膠囊中。",
+      "descriptionEnabled_other": "設定 {{count}} 家已啟用 AI 模型廠商剩餘額度的顯示方式：永遠顯示、僅於專案檢視顯示，或收納於側邊欄額度膠囊中。",
       "descriptionStandalone": "設定底部狀態列的顯示方式：永遠顯示、僅在專案檢視顯示，或隱藏。在「設定 → AI 程式」中啟用外部工具後，會顯示外部額度與側邊欄額度按鈕。"
     },
     "shell": {
@@ -6940,7 +6941,8 @@
       "companyStatusBarFloatingTitle": "公司模式狀態列：懸浮膠囊",
       "companyStatusBarCompactTitle": "公司模式狀態列：緊湊底列",
       "quotaStyleCompactStandaloneDesc": "使用經典高密度 24px 全寬底部狀態列。",
-      "quotaStyleDockCountDesc": "將 {{count}} 家已啟用廠商的模型額度以懸浮圓角膠囊呈現於底部托盤。",
+      "quotaStyleDockCountDesc_one": "將 {{count}} 家已啟用廠商的模型額度以懸浮圓角膠囊呈現於底部托盤。",
+      "quotaStyleDockCountDesc_other": "將 {{count}} 家已啟用廠商的模型額度以懸浮圓角膠囊呈現於底部托盤。",
       "quotaStyleDockStandaloneDesc": "將公司模式狀態列以懸浮圓角膠囊顯示在底部（在「設定 → AI 程式」中啟用外部工具後，會自動顯示對應額度）。",
       "quotaStyleFloatingStandaloneDesc": "在左下角以精巧霧面懸浮膠囊顯示狀態，不佔用底部列高度。"
     },
@@ -7779,7 +7781,7 @@
         "snapshot": "備份"
       },
       "modeMerge": "合併（僅補缺）",
-      "modeReplace": "覆蓋（取代現有）",
+      "modeReplace": "覆蓋（取代相符項目）",
       "moreFindings": "另有 {{count}} 處命中項也將一併遮蔽敏感資訊",
       "openBtn": "匯出 / 匯入",
       "previewFailed": "沒能比較備份和現在的內容。",
@@ -8627,7 +8629,7 @@
       "runInspectorDesc": "這裡顯示每一步做到哪裡，檢查有沒有通過。",
       "evalTitle": "換個模型再跑一遍，比較結果",
       "evalDesc": "用更省錢的模型或這台電腦上的 Ollama，把最近 1 到 5 次執行再跑一遍，比較品質和費用。不會更新首頁卡片和共享大腦，也不會發出訊息。",
-      "evalSandboxGuarantee": "沙盒隔離保護：重放期間自動模擬即時卡片、共享大腦、IM 告警與 Shell 門，絕不污染生產資料。",
+      "evalSandboxGuarantee": "沙盒隔離保護：重放期間會關閉即時卡片、共享大腦、核驗產出寫入、費用帳本和 IM 提醒，不會影響生產資料。",
       "evalCandidateModel": "候選模型 / 檔位",
       "evalCustomModelPlaceholder": "或輸入 provider@model（如 ollama@qwen2.5:14b）",
       "evalPickRuns": "選擇基線執行（{{n}}/5）",
@@ -9008,7 +9010,7 @@
           "builderTitle": "在單獨的副本裡修改程式碼",
           "builderPrompt": "工作區：{{workspace.name}}（分支或模式：{{workspace.branch}}，路徑：{{workspace.path}}）。\n請完成這個任務：{{input.task}}。\n希望使用的測試命令：{{input.testCommand}}（auto 表示按專案自動判斷）。\n上一輪測試或檢查的意見（如果有）：{{loop.feedback}}\n請直接在這個獨立的工作區裡改檔案，執行測試確認通過，最後返回嚴格 JSON {\"summary\": \"...\", \"filesChanged\": [\"...\"]}。",
           "testGateTitle": "執行測試",
-          "testGateFeedback": "隔離分支中的自動化測試指令未通過，請依據錯誤輸出修復所有失敗用例後再提交評審。",
+          "testGateFeedback": "獨立工作區中的自動化測試指令未通過，請依據錯誤輸出修復所有失敗用例後再提交評審。",
           "parallelTitle": "檢查品質和安全",
           "qaTitle": "檢查程式碼品質",
           "qaPrompt": "請根據分支 {{workspace.branch}} 的真實程式碼 Diff 審查任務「{{input.task}}」。\n變更檔案：\n{{steps.builder-step.codeDelivery.changedFilesSummary}}\n\nGit Diff：\n{{steps.builder-step.codeDelivery.diffPreview}}\n\n開發者摘要：{{steps.builder-step.summary}}\n自動化測試結果：{{steps.test-gate.reason}}\n請回傳嚴格 JSON：{\"ok\": boolean, \"score\": 0-100, \"summary\": \"...\"}。",
@@ -9611,7 +9613,7 @@
       }
     },
     "skills": {
-      "emptyLocalCopy": "掃描到的技能目錄為空。請在本機新增技能目錄後重新整理。",
+      "emptyLocalCopy": "掃描到的技能目錄為空。你可以建立一個本機技能，或把技能放到共享技能目錄後重新整理。",
       "recheckedToast": "已重新檢查技能狀態。",
       "recheckFailedToast": "無法重新檢查技能狀態。",
       "sharedTeamTitle": "Pelago 團隊與數位員工技能",

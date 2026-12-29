@@ -3610,7 +3610,7 @@
         "chipEventRule": "配置一条事件规则：任意下级任务失败时立刻通知你。",
         "chipSharedSoul": "检查团队共享指令并给出一致性优化建议。",
         "defaultTaskTitle": "创始人指令",
-        "dispatchSuccess": "任务已交给{{label}}「{{name}}」，做完后会告诉你。",
+        "dispatchSuccess": "任务已交给「{{name}}」，做完后会告诉你。",
         "openChatFailed": "暂时无法打开「{{name}}」的对话窗口。",
         "submitFailed": "向{{label}}发送指令失败。",
         "noChiefTitle": "尚未指定{{label}}",
@@ -6369,7 +6369,8 @@
       "always": "始终显示",
       "projectsOnly": "仅项目视图",
       "hidden": "隐藏",
-      "descriptionEnabled": "设置 {{count}} 家已启用 AI 模型厂商剩余额度的展示方式：始终显示、仅在项目视图显示，或收纳于侧边栏额度胶囊中。",
+      "descriptionEnabled_one": "设置 {{count}} 家已启用 AI 模型厂商剩余额度的展示方式：始终显示、仅在项目视图显示，或收纳于侧边栏额度胶囊中。",
+      "descriptionEnabled_other": "设置 {{count}} 家已启用 AI 模型厂商剩余额度的展示方式：始终显示、仅在项目视图显示，或收纳于侧边栏额度胶囊中。",
       "descriptionStandalone": "设置底部状态栏的展示方式：始终显示、仅在项目视图显示，或隐藏。在「设置 → AI 程序」中启用外部工具后，会显示外部额度与侧边栏额度按钮。"
     },
     "shell": {
@@ -6940,7 +6941,8 @@
       "companyStatusBarFloatingTitle": "公司模式状态栏：悬浮胶囊",
       "companyStatusBarCompactTitle": "公司模式状态栏：紧凑底栏",
       "quotaStyleCompactStandaloneDesc": "使用经典高密度 24px 全宽底部状态栏。",
-      "quotaStyleDockCountDesc": "将 {{count}} 家已启用厂商的模型额度以悬浮圆角胶囊呈现于底部托盘。",
+      "quotaStyleDockCountDesc_one": "将 {{count}} 家已启用厂商的模型额度以悬浮圆角胶囊呈现于底部托盘。",
+      "quotaStyleDockCountDesc_other": "将 {{count}} 家已启用厂商的模型额度以悬浮圆角胶囊呈现于底部托盘。",
       "quotaStyleDockStandaloneDesc": "将公司模式状态栏以悬浮圆角胶囊显示在底部（在「设置 → AI 程序」中启用外部工具后，会自动显示对应额度）。",
       "quotaStyleFloatingStandaloneDesc": "在左下角以紧凑磨砂悬浮胶囊展示状态，不占用底部栏高度。"
     },
@@ -7779,7 +7781,7 @@
         "snapshot": "备份"
       },
       "modeMerge": "合并（仅补缺）",
-      "modeReplace": "覆盖（替换已有）",
+      "modeReplace": "覆盖（替换匹配项）",
       "moreFindings": "另有 {{count}} 处命中项也将一并脱敏",
       "openBtn": "导出 / 导入",
       "previewFailed": "没能比较备份和现在的内容。",
@@ -8627,7 +8629,7 @@
       "runInspectorDesc": "这里显示每一步做到哪里，检查有没有通过。",
       "evalTitle": "换个模型再跑一遍，比较结果",
       "evalDesc": "用更省钱的模型或这台电脑上的 Ollama，把最近 1 到 5 次运行再跑一遍，比较质量和费用。不会更新首页卡片和共享大脑，也不会发出消息。",
-      "evalSandboxGuarantee": "沙箱隔离保护：重放期间自动模拟实时卡片、共享大脑、IM 告警与 Shell 门，绝不污染生产数据。",
+      "evalSandboxGuarantee": "沙箱隔离保护：重放期间会关闭实时卡片、共享大脑、核验产出写入、费用账本和 IM 提醒，不会影响生产数据。",
       "evalCandidateModel": "候选模型 / 档位",
       "evalCustomModelPlaceholder": "或输入 provider@model（如 ollama@qwen2.5:14b）",
       "evalPickRuns": "选择基线运行（{{n}}/5）",
@@ -9008,7 +9010,7 @@
           "builderTitle": "在单独的副本里修改代码",
           "builderPrompt": "工作区：{{workspace.name}}（分支或模式：{{workspace.branch}}，路径：{{workspace.path}}）。\n请完成这个任务：{{input.task}}。\n希望使用的测试命令：{{input.testCommand}}（auto 表示按项目自动判断）。\n上一轮测试或检查的意见（如果有）：{{loop.feedback}}\n请直接在这个独立的工作区里改文件，运行测试确认通过，最后返回严格 JSON {\"summary\": \"...\", \"filesChanged\": [\"...\"]}。",
           "testGateTitle": "运行测试",
-          "testGateFeedback": "隔离分支中的自动化测试命令未通过，请结合错误输出修复全部失败用例后再提交评审。",
+          "testGateFeedback": "独立工作区中的自动化测试命令未通过，请结合错误输出修复全部失败用例后再提交评审。",
           "parallelTitle": "检查质量和安全",
           "qaTitle": "检查代码质量",
           "qaPrompt": "请基于分支 {{workspace.branch}} 的真实代码 Diff 审查任务「{{input.task}}」。\n变更文件：\n{{steps.builder-step.codeDelivery.changedFilesSummary}}\n\nGit Diff：\n{{steps.builder-step.codeDelivery.diffPreview}}\n\n开发者摘要：{{steps.builder-step.summary}}\n自动化测试结果：{{steps.test-gate.reason}}\n请返回严格 JSON：{\"ok\": boolean, \"score\": 0-100, \"summary\": \"...\"}。",
@@ -9611,7 +9613,7 @@
       }
     },
     "skills": {
-      "emptyLocalCopy": "扫描到的技能目录为空。请在本地添加技能目录后刷新。",
+      "emptyLocalCopy": "扫描到的技能目录为空。你可以创建一个本地技能，或把技能放到共享技能目录后刷新。",
       "recheckedToast": "已重新检查技能状态。",
       "recheckFailedToast": "无法重新检查技能状态。",
       "sharedTeamTitle": "Pelago 团队与数字员工技能",

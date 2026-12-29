@@ -114,7 +114,7 @@ export function PelagoModelFabricKeyAddForm({
           const safeMsg = scrubSubmittedSecrets(
             err instanceof Error
               ? err.message
-              : t('pelago.modelFabric.keys.actionFailed', 'Key update failed.'),
+              : t('pelago.modelFabric.keys.actionFailed', 'Could not update API key.'),
             keysToAdd
           )
           throw new Error(safeMsg)

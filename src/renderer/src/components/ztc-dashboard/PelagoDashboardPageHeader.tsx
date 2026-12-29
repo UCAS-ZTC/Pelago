@@ -84,7 +84,7 @@ export function PelagoDashboardPageHeader({
           {isTeam ? (
             <Button size="toolbar" variant="outline" onClick={onOpenTemplates}>
               <Sparkles className="size-3.5" />
-              <span>{t('ztc.home.askChief.browseTemplates', 'Bot Templates')}</span>
+              <span>{t('ztc.home.askChief.browseTemplates', 'Browse employee templates')}</span>
             </Button>
           ) : null}
           {isHome || isTeam ? (

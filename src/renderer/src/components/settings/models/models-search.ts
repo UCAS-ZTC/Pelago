@@ -9,7 +9,7 @@ export function getModelsPaneSearchEntries(t: Translate = translate): SettingsSe
       title: t('pelago.settings.models.searchProviders', 'API Keys & Custom Providers'),
       description: t(
         'pelago.settings.models.searchProvidersDesc',
-        'Add encrypted API keys for OpenAI, Anthropic, Gemini, DeepSeek, Ollama, OpenRouter, or local compatible gateways.'
+        'Add encrypted API keys for OpenAI, Anthropic, Gemini, DeepSeek, Ollama, OpenRouter, or a local compatible gateway.'
       ),
       keywords: [
         'api key',

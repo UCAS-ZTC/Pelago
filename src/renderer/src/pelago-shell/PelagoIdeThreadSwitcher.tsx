@@ -110,7 +110,7 @@ export function PelagoIdeThreadSwitcher({
             type="button"
             disabled={disabled}
             data-pelago-ide-thread-switcher=""
-            aria-label={t('pelago.ide.threads.switcherAria', '切换对话线程')}
+            aria-label={t('pelago.ide.threads.switcherAria', 'Switch conversation thread')}
             className="flex min-w-0 max-w-full flex-1 cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-sidebar-accent/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring disabled:opacity-50"
           >
             <Sparkles className="size-3.5 shrink-0 text-primary" aria-hidden />
@@ -141,7 +141,7 @@ export function PelagoIdeThreadSwitcher({
           <div className="p-1.5">
           <div className="flex items-center justify-between px-2 py-1">
             <span className="text-3xs font-semibold tracking-wide text-muted-foreground uppercase">
-              {t('pelago.ide.threads.historyHeading', '对话线程历史')}
+              {t('pelago.ide.threads.historyHeading', 'Thread History')}
             </span>
             <button
               type="button"
@@ -152,13 +152,13 @@ export function PelagoIdeThreadSwitcher({
               className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-3xs font-medium text-primary hover:bg-primary/10"
             >
               <Plus className="size-3" aria-hidden />
-              <span>{t('pelago.ide.threads.newThread', '新建对话线程')}</span>
+              <span>{t('pelago.ide.threads.newThread', 'New Thread')}</span>
             </button>
           </div>
 
           {visibleThreads.length === 0 ? (
             <div className="px-2 py-4 text-center text-2xs text-muted-foreground">
-              {t('pelago.ide.threads.emptyHistory', '暂无历史对话线程，发送消息即可开始。')}
+              {t('pelago.ide.threads.emptyHistory', 'No threads yet. Send a message to start.')}
             </div>
           ) : (
             <div className="scrollbar-sleek flex max-h-64 flex-col gap-0.5 overflow-y-auto">
@@ -167,7 +167,7 @@ export function PelagoIdeThreadSwitcher({
                 const isRenaming = renamingThreadId === thread.threadId
                 const isWorking = Boolean(thread.sessionId && workingIds.has(thread.sessionId))
                 const label =
-                  thread.title.trim() || t('pelago.ide.threads.newThreadDefault', '新对话线程')
+                  thread.title.trim() || t('pelago.ide.threads.newThreadDefault', 'New Thread')
                 const modeTag =
                   thread.agentMode === 'ask'
                     ? t('pelago.ide.modeAskShort', 'Ask')
@@ -188,7 +188,7 @@ export function PelagoIdeThreadSwitcher({
                         type="text"
                         autoFocus
                         data-pelago-ide-thread-rename-input={thread.threadId}
-                        aria-label={t('pelago.ide.threads.renameAria', '重命名线程')}
+                        aria-label={t('pelago.ide.threads.renameAria', 'Rename thread')}
                         value={renameDraft}
                         onChange={(e) => setRenameDraft(e.target.value)}
                         onBlur={() => commitRename(thread.threadId)}
@@ -218,7 +218,7 @@ export function PelagoIdeThreadSwitcher({
                         {isWorking ? (
                           <Loader2
                             className="size-3 shrink-0 animate-spin text-primary motion-reduce:animate-none"
-                            aria-label={t('pelago.ide.threads.runningBg', '后台运行中')}
+                            aria-label={t('pelago.ide.threads.runningBg', 'Running in background')}
                           />
                         ) : isActive ? (
                           <Check className="size-3 shrink-0 text-primary" aria-hidden />
@@ -242,7 +242,7 @@ export function PelagoIdeThreadSwitcher({
                         <button
                           type="button"
                           data-pelago-ide-thread-rename={thread.threadId}
-                          aria-label={t('pelago.ide.threads.rename', '重命名线程')}
+                          aria-label={t('pelago.ide.threads.rename', 'Rename thread')}
                           onClick={(e) => {
                             e.stopPropagation()
                             setRenamingThreadId(thread.threadId)
@@ -255,7 +255,7 @@ export function PelagoIdeThreadSwitcher({
                         <button
                           type="button"
                           data-pelago-ide-thread-delete={thread.threadId}
-                          aria-label={t('pelago.ide.threads.delete', '删除线程')}
+                          aria-label={t('pelago.ide.threads.delete', 'Delete thread')}
                           onClick={(e) => {
                             e.stopPropagation()
                             scheduleDelayedUndoDelete({
@@ -287,14 +287,14 @@ export function PelagoIdeThreadSwitcher({
             variant="ghost"
             disabled={disabled}
             data-pelago-ide-agent-new-thread=""
-            aria-label={t('pelago.ide.threads.newThread', '新建对话线程')}
+            aria-label={t('pelago.ide.threads.newThread', 'New Thread')}
             onClick={onNewThread}
           >
             <Plus className="size-3.5" aria-hidden />
           </Button>
         </TooltipTrigger>
         <TooltipContent side="bottom" sideOffset={4}>
-          {t('pelago.ide.threads.newThread', '新建对话线程')}
+          {t('pelago.ide.threads.newThread', 'New Thread')}
         </TooltipContent>
       </Tooltip>
     </div>

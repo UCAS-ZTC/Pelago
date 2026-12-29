@@ -141,7 +141,7 @@ export function PelagoA2aTokensSection({
     // Fail closed: never escalate an empty scoped selection back to wildcard `*`.
     if (!allowAllSkills && activeScopedSkills.length === 0) {
       toast.error(
-        t('pelago.a2a.tokenSkillScopeRequired', 'Select at least one skill or choose All Skills.')
+        t('pelago.a2a.tokenSkillScopeRequired', 'Select at least one exposed skill or choose All Skills (*).')
       )
       return
     }
@@ -151,7 +151,7 @@ export function PelagoA2aTokensSection({
       toast.error(
         t(
           'pelago.a2a.invalidTokenRateLimit',
-          'Max requests/hour must be an integer from 1 to 1000.'
+          'Max requests / hour must be an integer between 1 and 1000.'
         )
       )
       return
@@ -160,7 +160,7 @@ export function PelagoA2aTokensSection({
     const parsedCost = rawCost === '' ? 1 : Number(rawCost)
     if (!Number.isFinite(parsedCost) || parsedCost < 0.001 || parsedCost > 100) {
       toast.error(
-        t('pelago.a2a.invalidTokenCostLimit', 'Max cost/run must be between $0.001 and $100.')
+        t('pelago.a2a.invalidTokenCostLimit', 'Max cost USD / run must be a number between 0.001 and 100.')
       )
       return
     }

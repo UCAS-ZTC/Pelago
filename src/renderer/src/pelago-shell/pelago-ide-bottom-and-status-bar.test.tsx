@@ -332,7 +332,7 @@ describe('M1B-2 Single-Layer Bottom Panel, Strict Tab Isolation & Cursor Status 
     )
 
     expect(document.querySelector('[data-pelago-status-bar="pro"]')).not.toBeNull()
-    expect(document.querySelector('[data-pelago-ide-remote-badge]')?.textContent).toContain('本地')
+    expect(document.querySelector('[data-pelago-ide-remote-badge]')?.textContent).toContain('Local')
     expect(document.querySelector('[data-pelago-ide-git-branch]')?.textContent).toContain('feat/ide-shell')
     expect(document.querySelector('[data-pelago-ide-git-branch]')?.textContent).toContain('2')
     expect(document.querySelector('[data-pelago-ide-git-branch]')?.textContent).toContain('1')

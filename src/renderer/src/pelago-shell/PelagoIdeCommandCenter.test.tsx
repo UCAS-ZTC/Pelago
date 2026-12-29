@@ -180,7 +180,7 @@ describe('PelagoIdeCommandCenter & Palette (M1B-1)', () => {
     )
 
     fireEvent.keyDown(document.body, { key: 'p', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true })
-    await waitFor(() => expect(screen.getByText('切换主题：深色 (Nebula Aura Violet)')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('Switch Theme: Nebula Aura Violet')).toBeTruthy())
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape', bubbles: true })
 
     fireEvent.keyDown(document.body, { key: 'r', ctrlKey: true, bubbles: true, cancelable: true })
@@ -226,7 +226,7 @@ describe('PelagoIdeCommandCenter & Palette (M1B-1)', () => {
     )
     expect(document.querySelector('[data-pelago-ide-command-center]')?.textContent).toContain('right.py')
 
-    // With no active workspace in files mode, Ctrl+P shows accurate open-workspace guidance instead of "未找到匹配的最近工作区".
+    // With no active workspace in files mode, Ctrl+P shows accurate open-workspace guidance instead of "No matching recent workspaces.".
     useAppStore.setState({ activeWorktreeId: null })
     rerender(
       <TooltipProvider>
@@ -235,6 +235,6 @@ describe('PelagoIdeCommandCenter & Palette (M1B-1)', () => {
     )
     expect(document.querySelector('[data-pelago-command-no-workspace-hint]')).not.toBeNull()
     expect(document.querySelector('[data-pelago-command-open-folder]')).not.toBeNull()
-    expect(screen.queryByText('未找到匹配的最近工作区')).toBeNull()
+    expect(screen.queryByText('No matching recent workspaces.')).toBeNull()
   })
 })

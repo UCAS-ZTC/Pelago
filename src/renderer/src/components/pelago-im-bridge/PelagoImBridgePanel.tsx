@@ -363,7 +363,7 @@ function PelagoImBridgePanelContent({
         <div role="status" data-pelago-local-desktop-only-banner="" className="flex items-start gap-2 rounded-lg border border-border bg-muted/35 px-3 py-2.5 text-xs text-muted-foreground">
           <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
           <span className="min-w-0 max-w-[68ch] leading-relaxed break-words">
-            {t('pelago.remote.localDesktopOnlyNotice', 'This setting on a desktop host can only be managed directly on that desktop machine.')}
+            {t('pelago.remote.localDesktopOnlyNotice', 'This host is a full desktop instance. For security, manage its credentials, IM channels, A2A server, and Model Routing Center directly on that host desktop.')}
           </span>
         </div>
       ) : error ? (

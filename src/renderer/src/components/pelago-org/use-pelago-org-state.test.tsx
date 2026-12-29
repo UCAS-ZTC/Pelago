@@ -272,7 +272,7 @@ describe('R1-17 + R1-45 reactive push, Single-Flight deduplication & bounded org
     render(<PelagoModelFabricSection target={{ kind: 'environment', environmentId: 'remote-1' }} />)
     await waitFor(() => {
       expect(
-        screen.getByText(/can only be managed directly on that desktop machine/i)
+        screen.getByText(/directly on that host desktop/i)
       ).toBeTruthy()
     })
   })

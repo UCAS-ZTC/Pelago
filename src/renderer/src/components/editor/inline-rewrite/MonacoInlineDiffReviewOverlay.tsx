@@ -109,8 +109,8 @@ export function MonacoInlineDiffReviewOverlay({
   onNavigateHunk
 }: MonacoInlineDiffReviewOverlayProps): React.JSX.Element | null {
   const t = useTranslate()
-  const acceptLabel = t('pelago.inlineRewrite.accept', '采纳')
-  const rejectLabel = t('pelago.inlineRewrite.reject', '撤回')
+  const acceptLabel = t('pelago.inlineRewrite.accept', 'Accept')
+  const rejectLabel = t('pelago.inlineRewrite.reject', 'Reject')
 
   const pendingHunks = useMemo(
     () => hunks.filter((hunk) => hunk.status === 'pending'),
@@ -305,7 +305,7 @@ export function MonacoInlineDiffReviewOverlay({
         onClick={onAcceptAll}
       >
         <Check className="size-3" aria-hidden />
-        <span>{t('pelago.inlineRewrite.acceptAll', '全部采纳')}</span>
+        <span>{t('pelago.inlineRewrite.acceptAll', 'Accept All')}</span>
       </Button>
       <Button
         type="button"
@@ -315,7 +315,7 @@ export function MonacoInlineDiffReviewOverlay({
         onClick={onRejectAll}
       >
         <RotateCcw className="size-3" aria-hidden />
-        <span>{t('pelago.inlineRewrite.rejectAll', '全部撤回')}</span>
+        <span>{t('pelago.inlineRewrite.rejectAll', 'Reject All')}</span>
       </Button>
       <span className="mx-1 h-4 w-px shrink-0 bg-border" aria-hidden />
       <Button
@@ -324,11 +324,11 @@ export function MonacoInlineDiffReviewOverlay({
         variant="ghost"
         className="shrink-0 whitespace-nowrap"
         disabled={pendingHunks.length <= 1}
-        aria-label={t('pelago.inlineRewrite.prevHunk', '上一处')}
+        aria-label={t('pelago.inlineRewrite.prevHunk', 'Prev')}
         onClick={() => onNavigateHunk('prev')}
       >
         <ArrowUp className="size-3" aria-hidden />
-        <span>{t('pelago.inlineRewrite.prevHunk', '上一处')}</span>
+        <span>{t('pelago.inlineRewrite.prevHunk', 'Prev')}</span>
       </Button>
       <span className="shrink-0 whitespace-nowrap px-1 font-mono text-2xs text-muted-foreground tabular-nums">
         {t('pelago.inlineRewrite.hunkCounter', '{{current}} / {{total}}', {
@@ -342,10 +342,10 @@ export function MonacoInlineDiffReviewOverlay({
         variant="ghost"
         className="shrink-0 whitespace-nowrap"
         disabled={pendingHunks.length <= 1}
-        aria-label={t('pelago.inlineRewrite.nextHunk', '下一处')}
+        aria-label={t('pelago.inlineRewrite.nextHunk', 'Next')}
         onClick={() => onNavigateHunk('next')}
       >
-        <span>{t('pelago.inlineRewrite.nextHunk', '下一处')}</span>
+        <span>{t('pelago.inlineRewrite.nextHunk', 'Next')}</span>
         <ArrowDown className="size-3" aria-hidden />
       </Button>
     </div>

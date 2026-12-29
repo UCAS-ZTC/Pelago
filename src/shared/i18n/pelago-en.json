@@ -2706,7 +2706,8 @@
       "always": "Always show",
       "projectsOnly": "Projects only",
       "hidden": "Hidden",
-      "descriptionEnabled": "Show remaining quotas for your {{count}} enabled AI model provider always, only in Projects, or hide behind the sidebar Quotas pill.",
+      "descriptionEnabled_one": "Show remaining quotas for your {{count}} enabled AI model provider always, only in Projects, or hide behind the sidebar Quotas pill.",
+      "descriptionEnabled_other": "Show remaining quotas for your {{count}} enabled AI model providers always, only in Projects, or hide behind the sidebar Quotas pill.",
       "descriptionStandalone": "Show the bottom status bar always, only in Projects, or hide it. External provider quotas and the sidebar Quotas pill appear once external CLI agents are enabled in Settings → Agents."
     },
     "shell": {
@@ -2855,7 +2856,7 @@
       "agentPickerAria": "Select coding agent",
       "modeAgent": "Agent",
       "modePlan": "Plan",
-      "modeAsk": "Ask",
+      "modeAsk": "Ask (Read-only)",
       "modeAgentShort": "Agent",
       "modePlanShort": "Plan",
       "modeAskShort": "Ask",
@@ -3277,7 +3278,8 @@
       "companyStatusBarFloatingTitle": "Company Mode Status Bar: Floating Pill",
       "companyStatusBarCompactTitle": "Company Mode Status Bar: Compact Bar",
       "quotaStyleCompactStandaloneDesc": "Use the classic high-density 24px full-width status bar.",
-      "quotaStyleDockCountDesc": "Render {{count}} enabled provider quota as elevated rounded pills along the bottom tray.",
+      "quotaStyleDockCountDesc_one": "Render {{count}} enabled provider quota as elevated rounded pills along the bottom tray.",
+      "quotaStyleDockCountDesc_other": "Render {{count}} enabled provider quotas as elevated rounded pills along the bottom tray.",
       "quotaStyleDockStandaloneDesc": "Render the Company Mode status bar as elevated rounded pills along the bottom tray (external quotas appear after opting into CLI agents in Settings → Agents).",
       "quotaStyleFloatingStandaloneDesc": "Float a compact frosted status capsule at the bottom-left with zero bottom bar height."
     },
@@ -4116,7 +4118,7 @@
         "snapshot": "snapshot"
       },
       "modeMerge": "Merge (fill missing)",
-      "modeReplace": "Replace (overwrite)",
+      "modeReplace": "Replace (overwrite matching)",
       "moreFindings": "+{{count}} more finding(s) will also be redacted",
       "openBtn": "Export / Import",
       "previewFailed": "Failed to compute snapshot diff preview.",
@@ -4973,7 +4975,7 @@
       "runInspectorDesc": "See how far each step has got and whether the checks passed.",
       "evalTitle": "Run again with another model and compare",
       "evalDesc": "Repeats 1 to 5 past runs with a cheaper model or the Ollama on this computer, then compares quality and cost. It does not update Home cards or the Shared Brain and sends no messages.",
-      "evalSandboxGuarantee": "Sandbox isolated: Live Card upserts, Shared Brain writes, IM alerts, and Shell gates are simulated with zero production side effects.",
+      "evalSandboxGuarantee": "Sandbox isolated: Live Cards, Shared Brain, Verified Artifact writes, FinOps ledger, and IM alerts are disabled with zero production side effects.",
       "evalCandidateModel": "Candidate Model / Tier",
       "evalCustomModelPlaceholder": "Or provider@model (e.g. ollama@qwen2.5:14b)",
       "evalPickRuns": "Baseline Runs to Replay ({{n}}/5)",
@@ -5299,7 +5301,7 @@
           "builderTitle": "Change the code in a separate copy",
           "builderPrompt": "Workspace: {{workspace.name}} (branch/mode: {{workspace.branch}}, path: {{workspace.path}}).\nImplement task: {{input.task}}.\nVerification test command preference: {{input.testCommand}} (auto detects workspace stack).\nPrevious test/review feedback (if any): {{loop.feedback}}\nEdit files directly in this isolated workspace, run verification checks to confirm, and return JSON {\"summary\": \"...\", \"filesChanged\": [\"...\"]}.",
           "testGateTitle": "Run the tests",
-          "testGateFeedback": "Automated check command failed in the isolated branch. Inspect the error output and fix all failing tests before review.",
+          "testGateFeedback": "Automated check command failed in the isolated workspace. Inspect the error output and fix all failing tests before review.",
           "parallelTitle": "Check quality and safety",
           "qaTitle": "Check code quality",
           "qaPrompt": "Review the REAL code diff for task \"{{input.task}}\" on branch {{workspace.branch}}.\nChanged files:\n{{steps.builder-step.codeDelivery.changedFilesSummary}}\n\nGit diff:\n{{steps.builder-step.codeDelivery.diffPreview}}\n\nBuilder summary: {{steps.builder-step.summary}}\nAutomated check: {{steps.test-gate.reason}}\nReturn strict JSON: {\"ok\": boolean, \"score\": 0-100, \"summary\": \"...\"}.",
@@ -5948,7 +5950,7 @@
       }
     },
     "skills": {
-      "emptyLocalCopy": "The scanned skill folders are empty. Add a local skill folder, then refresh.",
+      "emptyLocalCopy": "The scanned skill folders are empty. Create a local skill or add one to your shared skills folder, then refresh.",
       "recheckedToast": "Skill status re-checked.",
       "recheckFailedToast": "Could not re-check skill status.",
       "sharedTeamTitle": "Pelago Team & Employee Skills",
@@ -6126,9 +6128,9 @@
       "hardLockedBanner": "{{bot}} reached hard budget cap — new requests are blocked until spend resets or caps are raised."
     },
     "sessionHistory": {
-      "directNoticeTitle": "Session History indexes external CLI transcripts",
-      "directNoticeBody": "Pelago Direct employee conversations and workspace chats are saved directly inside each AI employee and workspace. Enable external CLI harnesses in Settings → Agents if you also want to index external transcripts.",
-      "noCodeWorktreeTooltip": "Open or add a code project first to browse Session History in the right sidebar."
+      "directNoticeTitle": "Session History indexes Pelago Direct & external CLI sessions",
+      "directNoticeBody": "Search covers Pelago Direct AI employee conversations and workspace chats out of the box. Enable external CLI harnesses in Settings → Agents to include their transcripts in the same index.",
+      "noCodeWorktreeTooltip": "Start a Pelago Direct conversation or add a project first to browse Session History in the right sidebar."
     },
     "hub": {
       "integrations": {

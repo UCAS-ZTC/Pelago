@@ -37,7 +37,7 @@ export function PelagoTeamSidebarEmptyState({
         </Button>
         <Button size="xs" variant="outline" onClick={() => openBotTemplates()}>
           <Sparkles className="size-3" />
-          <span>{t('ztc.home.askChief.browseTemplates', 'Bot Templates')}</span>
+          <span>{t('ztc.home.askChief.browseTemplates', 'Browse employee templates')}</span>
         </Button>
       </div>
     </div>

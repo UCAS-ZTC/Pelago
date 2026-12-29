@@ -22,7 +22,7 @@ export function PelagoImFeishuAdvancedFields(props: {
   )
   const useProxyLabel = t(
     'pelago.imBridge.common.useSystemProxyLabel',
-    'Use system / app HTTP proxy (for WebSocket & API)'
+    'Use system / app HTTP proxy (for WebSocket and API)'
   )
 
   return (

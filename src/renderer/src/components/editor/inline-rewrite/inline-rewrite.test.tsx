@@ -300,7 +300,7 @@ describe('Monaco Inline AI Rewrite', () => {
       action!.run()
     })
 
-    const textarea = await screen.findByLabelText('AI 行内改写指令')
+    const textarea = await screen.findByLabelText('AI inline rewrite instruction')
     fireEvent.change(textarea, { target: { value: 'Update a and b' } })
     fireEvent.keyDown(textarea, { key: 'Enter', shiftKey: false })
 
@@ -334,7 +334,7 @@ describe('Monaco Inline AI Rewrite', () => {
     expect(editor.getDecorations()).toHaveLength(2)
 
     // Navigate to hunk 2.
-    fireEvent.click(screen.getByRole('button', { name: '下一处' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     expect(screen.getByText('2 / 2')).toBeTruthy()
     expect(editor.revealLineInCenter).toHaveBeenCalledWith(4)
 
@@ -368,7 +368,7 @@ describe('Monaco Inline AI Rewrite', () => {
     act(() => {
       action!.run()
     })
-    const textarea2 = await screen.findByLabelText('AI 行内改写指令')
+    const textarea2 = await screen.findByLabelText('AI inline rewrite instruction')
     fireEvent.change(textarea2, { target: { value: 'Second rewrite' } })
     fireEvent.keyDown(textarea2, { key: 'Enter', shiftKey: false })
     await waitFor(() => expect(directHandlers).not.toBeNull())
@@ -377,7 +377,7 @@ describe('Monaco Inline AI Rewrite', () => {
       editor.emitExternalEdit(2, 'manual edit')
     })
     await waitFor(() => expect(rpcMocks.callRuntimeRpc).toHaveBeenCalledWith({ kind: 'local' }, 'pelago.ide.inlineRewriteCancel', expect.objectContaining({ requestId: expect.any(String) })))
-    expect(screen.queryByLabelText('AI 行内改写指令')).toBeNull()
+    expect(screen.queryByLabelText('AI inline rewrite instruction')).toBeNull()
   })
 
   it('supports Reject All, Accept All, Esc cancel, and direct stream client protocol', async () => {
@@ -434,24 +434,24 @@ describe('Monaco Inline AI Rewrite', () => {
     render(<InlineRewriteHost editor={editor as never} filePath="/repo/demo.ts" language="typescript" enabled />)
     const action = editor.getActions().find((a) => a.id === 'pelago.inlineRewrite')!
     act(() => { action.run() })
-    const textarea = await screen.findByLabelText('AI 行内改写指令')
+    const textarea = await screen.findByLabelText('AI inline rewrite instruction')
     fireEvent.change(textarea, { target: { value: 'rewrite' } })
     fireEvent.keyDown(textarea, { key: 'Enter', shiftKey: false })
     await waitFor(() => expect(streamHandlers).not.toBeNull())
     act(() => {
       streamHandlers!.onEvent({ type: 'done', text: 'const x = 99\nconst y = 100' })
     })
-    await waitFor(() => expect(screen.getByRole('button', { name: '全部撤回' })).toBeTruthy())
-    fireEvent.click(screen.getByRole('button', { name: '全部撤回' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reject All' })).toBeTruthy())
+    fireEvent.click(screen.getByRole('button', { name: 'Reject All' }))
     expect(editor.getLines()).toEqual(['const x = 1', 'const y = 2'])
     expect(editor.getZones().size).toBe(0)
     expect(editor.getDecorations()).toHaveLength(0)
 
     // Test Esc closes prompt widget cleanly.
     act(() => { action.run() })
-    const textareaEsc = await screen.findByLabelText('AI 行内改写指令')
+    const textareaEsc = await screen.findByLabelText('AI inline rewrite instruction')
     fireEvent.keyDown(textareaEsc, { key: 'Escape' })
-    expect(screen.queryByLabelText('AI 行内改写指令')).toBeNull()
+    expect(screen.queryByLabelText('AI inline rewrite instruction')).toBeNull()
   })
 
   it('deletes pure-deleted lines cleanly without blank lines, preserves accepted hunks on rejectAll, and anchors hunk pills away from col 1', async () => {
@@ -469,7 +469,7 @@ describe('Monaco Inline AI Rewrite', () => {
     const { unmount } = render(<InlineRewriteHost editor={delEditor as never} filePath="/repo/del.ts" language="typescript" enabled />)
     const delAction = delEditor.getActions().find((a) => a.id === 'pelago.inlineRewrite')!
     act(() => { delAction.run() })
-    const taDel = await screen.findByLabelText('AI 行内改写指令')
+    const taDel = await screen.findByLabelText('AI inline rewrite instruction')
     fireEvent.change(taDel, { target: { value: 'delete lines' } })
     fireEvent.keyDown(taDel, { key: 'Enter', shiftKey: false })
     await waitFor(() => expect(streamHandlers).not.toBeNull())
@@ -486,7 +486,7 @@ describe('Monaco Inline AI Rewrite', () => {
     render(<InlineRewriteHost editor={mixedEditor as never} filePath="/repo/mix.ts" language="typescript" enabled />)
     const mixAction = mixedEditor.getActions().find((a) => a.id === 'pelago.inlineRewrite')!
     act(() => { mixAction.run() })
-    const taMix = await screen.findByLabelText('AI 行内改写指令')
+    const taMix = await screen.findByLabelText('AI inline rewrite instruction')
     fireEvent.change(taMix, { target: { value: 'update both' } })
     fireEvent.keyDown(taMix, { key: 'Enter', shiftKey: false })
     await waitFor(() => expect(streamHandlers).not.toBeNull())
@@ -499,7 +499,7 @@ describe('Monaco Inline AI Rewrite', () => {
 
     const accept0 = mixedEditor.getWidgets().get('pelago.inlineRewrite.hunk.hunk-0')?.getDomNode().querySelector('button[data-inline-rewrite-action="accept"]') as HTMLButtonElement
     act(() => { accept0.click() })
-    fireEvent.click(screen.getByRole('button', { name: '全部撤回' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reject All' }))
     expect(mixedEditor.getLines()).toEqual(['new1', 'keep', 'old2'])
     expect(mixedEditor.focus).toHaveBeenCalled()
 
@@ -537,7 +537,7 @@ describe('Monaco Inline AI Rewrite', () => {
     act(() => { action.run() })
     expect(onActiveChange).toHaveBeenLastCalledWith(true)
 
-    const textarea = await screen.findByLabelText('AI 行内改写指令')
+    const textarea = await screen.findByLabelText('AI inline rewrite instruction')
     fireEvent.change(textarea, { target: { value: 'Add JSDoc' } })
     fireEvent.keyDown(textarea, { key: 'Enter', shiftKey: false })
     await waitFor(() => expect(streamHandlers).not.toBeNull())
@@ -548,7 +548,7 @@ describe('Monaco Inline AI Rewrite', () => {
         text: '/**\n * Adds two numbers.\n */\nexport function add(a: number, b: number) {'
       })
     })
-    await waitFor(() => expect(screen.getByRole('button', { name: '全部采纳' })).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Accept All' })).toBeTruthy())
     expect(onActiveChange).toHaveBeenLastCalledWith(true)
 
     const widget = docEditor.getWidgets().get('pelago.inlineRewrite.hunk.hunk-0')!
@@ -561,7 +561,7 @@ describe('Monaco Inline AI Rewrite', () => {
     // Bar height capped <= lineHeight - 2 (18px for default 20px line height).
     expect(Number.parseInt(widget.getDomNode().style.height, 10)).toBeLessThanOrEqual(18)
 
-    fireEvent.click(screen.getByRole('button', { name: '全部采纳' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Accept All' }))
     await waitFor(() => expect(onActiveChange).toHaveBeenLastCalledWith(false))
   })
 

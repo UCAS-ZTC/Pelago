@@ -189,7 +189,7 @@ export function PelagoModelRoutingTracePanel({
                     ? `~${formatFinopsUsd(entry.costUsd)} ${t('pelago.finops.basis.estimatedShort', 'Est.')}`
                     : entry.costBasis === 'unmetered'
                       ? t('pelago.finops.basis.unmeteredBadge', 'Native unmetered')
-                      : t('pelago.finops.basis.localFree', 'Local free')
+                      : t('pelago.finops.basis.localFree', 'Local / Free')
               return (
                 <div
                   key={entry.id}

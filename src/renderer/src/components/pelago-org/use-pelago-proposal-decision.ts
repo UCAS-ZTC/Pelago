@@ -77,7 +77,7 @@ export function usePelagoProposalDecisions(
           const notes = memoryNotesOfProposal(proposal)
           toast.success(
             decision === 'rejected'
-              ? t('ztc.org.proposals.rejectedToast', 'Proposal rejected.')
+              ? t('ztc.org.proposals.rejectedToast', 'Approval request rejected.')
               : notes.length > 0
                 ? t('ztc.org.memoryNotes.savedToast', 'Saved to memory: {{count}}.', {
                     count: keep?.length ?? notes.length

@@ -312,7 +312,7 @@ export function PelagoModelCatalogTable({
       <p className="max-w-[72ch] text-3xs leading-relaxed text-muted-foreground">
         {t(
           'ztc.modelRegistry.ownerOnlyFootnote',
-          'Owner-only registry. Bots can read allowed models but cannot modify tier classifications.'
+          'Founder editable only. Employees can only inspect permitted models and cannot alter tiers.'
         )}
         {overridesDisplayPath ? (
           <span className="ml-1.5 break-all font-mono opacity-80">({overridesDisplayPath})</span>

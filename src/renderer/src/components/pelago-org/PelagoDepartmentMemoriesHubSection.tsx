@@ -176,7 +176,7 @@ export function PelagoDepartmentMemoriesHubSection({
           <p className="max-w-[48ch] text-xs leading-relaxed text-muted-foreground text-balance">
             {t(
               'ztc.shared.deptMemoriesEmpty',
-              'No {{unit}} created yet. Create one in Org Chart or deploy a Company Blueprint to unlock scoped memories.',
+              'No {{unit}} created yet. Add one in Organization, or deploy a company blueprint in Playbooks to enable isolated memory.',
               { unit: terms.departmentLabel }
             )}
           </p>

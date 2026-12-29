@@ -98,9 +98,7 @@ export function PelagoQuotaBarConfigurator(): React.JSX.Element {
           'pelago.quotaBar.styleDescEnabled',
           'Choose how the {{count}}-provider model quota strip sits inside Company Desk (dock tray, floating capsule, or compact bar).',
           {
-            count: enabledProviderCount,
-            defaultValue_one:
-              'Choose how the {{count}}-provider model quota strip sits inside Company Desk (dock tray, floating capsule, or compact bar).'
+            count: enabledProviderCount
           }
         )
       : t(

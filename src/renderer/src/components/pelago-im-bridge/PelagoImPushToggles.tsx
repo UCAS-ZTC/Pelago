@@ -150,7 +150,7 @@ export function PelagoImPushToggles({
                     </span>
                     <div
                       role="group"
-                      aria-label={t('pelago.imBridge.push.briefingModeLabel', 'Briefing style')}
+                      aria-label={t('pelago.imBridge.push.briefingModeLabel', 'Briefing style (shared across channels)')}
                       className="inline-flex items-center gap-1"
                     >
                       <Button

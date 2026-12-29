@@ -142,7 +142,7 @@ export function PelagoModelFabricMagpieProbeBox({
               {result.error ??
                 t(
                   'pelago.modelFabric.magpie.notFound',
-                  'Local compatible gateway not responding on this port. You can still save and sync later.'
+                  'No local compatible gateway response on this port. You can still save and sync later.'
                 )}
             </span>
           )}
@@ -151,7 +151,7 @@ export function PelagoModelFabricMagpieProbeBox({
         <p className="text-3xs text-muted-foreground">
           {t(
             'pelago.modelFabric.magpie.readOnlyHint',
-            'Read-only HTTP bridge: Pelago never modifies the local gateway config or manages its process.'
+            'Read-only HTTP bridge: Pelago never modifies external gateway config or manages its process lifecycle.'
           )}
         </p>
       )}

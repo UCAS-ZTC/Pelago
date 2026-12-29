@@ -178,7 +178,7 @@ export function PelagoAskChiefEmptyState({
         </Button>
         <Button size="sm" variant="outline" onClick={() => onOpenModal('bot-templates')}>
           <Sparkles className="size-3.5" aria-hidden />
-          <span>{t('ztc.home.askChief.browseTemplates', 'Bot Templates')}</span>
+          <span>{t('ztc.home.askChief.browseTemplates', 'Browse employee templates')}</span>
         </Button>
         {!topBarMounted ? (
           <Button size="sm" variant="ghost" onClick={() => onOpenModal('worktree-palette')}>

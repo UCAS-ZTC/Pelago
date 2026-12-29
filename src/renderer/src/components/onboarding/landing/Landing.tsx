@@ -196,7 +196,7 @@ export default function Landing(): React.JSX.Element {
                 ) : (
                   <Button size="sm" onClick={() => setActiveView('ztc-dashboard')}>
                     <Home className="size-3.5" />
-                    {t('ztc.landing.openCommandCenter', 'Command Center')}
+                    {t('ztc.landing.openCommandCenter', 'Open Briefing')}
                   </Button>
                 )}
 
@@ -217,7 +217,7 @@ export default function Landing(): React.JSX.Element {
                 {topbarMounted ? (
                   <Button size="sm" variant="ghost" onClick={() => setActiveView('ztc-dashboard')}>
                     <Home className="size-3.5" />
-                    {t('ztc.landing.openCommandCenter', 'Command Center')}
+                    {t('ztc.landing.openCommandCenter', 'Open Briefing')}
                   </Button>
                 ) : null}
               </>
@@ -249,7 +249,7 @@ export default function Landing(): React.JSX.Element {
 
                 <Button size="sm" variant="outline" onClick={() => setActiveView('ztc-dashboard')}>
                   <Home className="size-3.5" />
-                  {t('ztc.landing.openCommandCenter', 'Command Center')}
+                  {t('ztc.landing.openCommandCenter', 'Open Briefing')}
                 </Button>
               </>
             )}

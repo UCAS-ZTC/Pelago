@@ -179,9 +179,9 @@ export function PelagoCommandCenterPalette({
   }
 
   const modeTabs: { id: CommandCenterMode; label: string; prefixHint: string }[] = [
-    { id: 'files', label: t('pelago.commandCenter.tabFiles', '文件'), prefixHint: '' },
-    { id: 'commands', label: t('pelago.commandCenter.tabCommands', '命令'), prefixHint: '>' },
-    { id: 'workspaces', label: t('pelago.commandCenter.tabWorkspaces', '工作区'), prefixHint: '@' }
+    { id: 'files', label: t('pelago.commandCenter.tabFiles', 'Files'), prefixHint: '' },
+    { id: 'commands', label: t('pelago.commandCenter.tabCommands', 'Commands'), prefixHint: '>' },
+    { id: 'workspaces', label: t('pelago.commandCenter.tabWorkspaces', 'Workspaces'), prefixHint: '@' }
   ]
 
   const firstItemValue =
@@ -206,10 +206,10 @@ export function PelagoCommandCenterPalette({
       commandProps={{ value: activeItemValue, onValueChange: setSelectedValue }}
       onOpenAutoFocus={captureReturnFocus}
       onCloseAutoFocus={(e) => e.preventDefault()}
-      title={t('pelago.commandCenter.title', '命令中心')}
+      title={t('pelago.commandCenter.title', 'Command Center')}
       description={t(
         'pelago.commandCenter.description',
-        '搜索工作区文件、输入 > 执行命令、输入 @ 切换最近工作区'
+        'Search workspace files, type > for commands, or @ for recent workspaces'
       )}
     >
       <CommandInput
@@ -222,12 +222,12 @@ export function PelagoCommandCenterPalette({
         }}
         placeholder={t(
           'pelago.commandCenter.inputPlaceholder',
-          '搜索文件，输入 > 执行命令，或输入 @ 切换工作区…'
+          'Search files, type > for commands, or @ for workspaces…'
         )}
       />
 
       <div className="flex items-center justify-between gap-2 border-b border-border/70 bg-muted/20 px-3 py-1.5">
-        <div className="flex items-center gap-1" role="tablist" aria-label={t('pelago.commandCenter.modesAria', '命令中心模式')}>
+        <div className="flex items-center gap-1" role="tablist" aria-label={t('pelago.commandCenter.modesAria', 'Command center modes')}>
           {modeTabs.map((tab) => {
             const active = parsedMode.mode === tab.id
             return (
@@ -269,7 +269,7 @@ export function PelagoCommandCenterPalette({
 
         {parsedMode.mode === 'commands' ? (
           filteredCommands.length === 0 ? (
-            <CommandEmpty>{t('pelago.commandCenter.noCommands', '未找到匹配命令')}</CommandEmpty>
+            <CommandEmpty>{t('pelago.commandCenter.noCommands', 'No matching commands.')}</CommandEmpty>
           ) : (
             filteredCommands.map((cmd) => (
               <CommandItem
@@ -294,12 +294,12 @@ export function PelagoCommandCenterPalette({
           )
         ) : parsedMode.mode === 'workspaces' ? (
           filteredWorkspaces.length === 0 ? (
-            <CommandEmpty>{t('pelago.commandCenter.noWorkspaces', '未找到匹配的最近工作区')}</CommandEmpty>
+            <CommandEmpty>{t('pelago.commandCenter.noWorkspaces', 'No matching recent workspaces.')}</CommandEmpty>
           ) : (
             filteredWorkspaces.map((entry) => {
               const isCurrent = entry.id === activeWorktreeId && (!activeExecutionHostId || entry.hostId === activeExecutionHostId)
               const envBadge = formatCommandCenterHostTag(entry.hostKind, entry.hostLabel, t)
-              const kindBadge = entry.kind === 'git' ? t('pelago.welcomeHub.kindGit', 'Git') : t('pelago.welcomeHub.kindFolder', '目录')
+              const kindBadge = entry.kind === 'git' ? t('pelago.welcomeHub.kindGit', 'Git') : t('pelago.welcomeHub.kindFolder', 'Folder')
               return (
                 <CommandItem
                   key={entry.key}
@@ -334,7 +334,7 @@ export function PelagoCommandCenterPalette({
             <p className="text-xs text-muted-foreground">
               {t(
                 'pelago.ide.commandCenter.noWorkspaceFilesHint',
-                '请先打开一个项目或文件夹以搜索文件（或输入 > 执行命令）'
+                'Open a project or folder first to search files (or type > to run commands).'
               )}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2">
@@ -349,7 +349,7 @@ export function PelagoCommandCenterPalette({
                 className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
               >
                 <Folder className="size-3.5 text-primary" aria-hidden />
-                <span>{t('pelago.welcomeHub.openLocalFolder', '打开本地文件夹')}</span>
+                <span>{t('pelago.welcomeHub.openLocalFolder', 'Open Local Folder')}</span>
               </button>
               <button
                 type="button"
@@ -358,7 +358,7 @@ export function PelagoCommandCenterPalette({
                 className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               >
                 <Terminal className="size-3.5" aria-hidden />
-                <span>{t('pelago.commandCenter.tabCommands', '命令')} (&gt;)</span>
+                <span>{t('pelago.commandCenter.tabCommands', 'Commands')} (&gt;)</span>
               </button>
               {recentWorkspaces.length > 0 ? (
                 <button
@@ -368,7 +368,7 @@ export function PelagoCommandCenterPalette({
                   className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                 >
                   <FolderGit2 className="size-3.5" aria-hidden />
-                  <span>{t('pelago.commandCenter.tabWorkspaces', '工作区')} (@)</span>
+                  <span>{t('pelago.commandCenter.tabWorkspaces', 'Workspaces')} (@)</span>
                 </button>
               ) : null}
             </div>

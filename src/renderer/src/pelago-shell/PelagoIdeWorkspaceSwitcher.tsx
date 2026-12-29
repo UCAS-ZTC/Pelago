@@ -100,7 +100,7 @@ export function PelagoIdeWorkspaceSwitcher({
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => void openLocalFolderWithOneStepPicker()}>
           <FolderOpen className="size-3.5 shrink-0" aria-hidden />
-          <span>{t('pelago.welcomeHub.openLocalFolder', '打开本地文件夹')}</span>
+          <span>{t('pelago.welcomeHub.openLocalFolder', 'Open Local Folder')}</span>
         </DropdownMenuItem>
         <DropdownMenuItem
           onSelect={() =>
@@ -153,7 +153,7 @@ export function PelagoIdeWorkspaceSwitcher({
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={handleOpenProjectsAndWorktrees}>
           <FolderOpen className="size-3.5 shrink-0" aria-hidden />
-          <span>{t('pelago.topbar.openWorktreeTree', 'Projects & Worktrees')}</span>
+          <span>{t('pelago.topbar.openWorktreeTree', 'Git & Worktree tree')}</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

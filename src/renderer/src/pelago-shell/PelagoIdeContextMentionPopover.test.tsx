@@ -70,8 +70,8 @@ describe('PelagoIdeContextMentionPopover dedup and non-Git labeling (R1-28)', ()
     )
 
     const gitQuickItem = document.querySelector('[data-pelago-ide-context-item="git"]')!
-    expect(gitQuickItem.textContent).toContain('工作区变更（快照）')
-    expect(gitQuickItem.textContent).not.toContain('Git 变更')
-    expect(screen.queryByText('Git 变更')).toBeNull()
+    expect(gitQuickItem.textContent).toContain('Snapshot changes')
+    expect(gitQuickItem.textContent).not.toContain('Git Changes')
+    expect(screen.queryByText('Git Changes')).toBeNull()
   })
 })

@@ -96,7 +96,7 @@ export function ZtcSharedDefaultsTab({
         try {
           const saved = await saveZtcSharedDefaults(updates, target)
           onUpdated(saved.defaults)
-          toast.success(t('ztc.shared.defaults.saved', 'Shared bot defaults saved'))
+          toast.success(t('ztc.shared.defaults.saved', 'Default settings for new employees saved'))
           ok = true
         } catch (error: unknown) {
           toast.error(
@@ -153,10 +153,10 @@ export function ZtcSharedDefaultsTab({
                 ? 'gap-x-8 py-1.5'
                 : 'gap-x-8 @[72rem]/team-pane:border-b @[72rem]/team-pane:border-border'
             }
-            label={t('ztc.shared.defaults.defaultAgent', 'Default agent for new bots')}
+            label={t('ztc.shared.defaults.defaultAgent', 'Default coding agent for new employees')}
             description={t(
               'ztc.shared.defaults.defaultAgentDesc',
-              'Used when creating bots via dialog, templates, proposals, or CLI without an explicit agent.'
+              'Default agent selected when creating an employee via dialog, template, suggestion card, or CLI.'
             )}
             control={
               <Select
@@ -171,7 +171,7 @@ export function ZtcSharedDefaultsTab({
                 }}
               >
                 <SelectTrigger
-                  aria-label={t('ztc.shared.defaults.defaultAgent', 'Default agent for new bots')}
+                  aria-label={t('ztc.shared.defaults.defaultAgent', 'Default coding agent for new employees')}
                   size="sm"
                 >
                   <SelectValue />
@@ -199,7 +199,7 @@ export function ZtcSharedDefaultsTab({
             label={t('ztc.shared.defaults.defaultPermission', 'Default permission mode')}
             description={t(
               'ztc.shared.defaults.defaultPermissionDesc',
-              'Applied to newly created bots when no explicit mode is selected.'
+              'Applied automatically when a new employee has no custom permission override.'
             )}
             control={
               <Select
@@ -263,7 +263,7 @@ export function ZtcSharedDefaultsTab({
             label={t('ztc.shared.defaults.teamRoster', 'Tell every employee who is on the team')}
             description={t(
               'ztc.shared.defaults.teamRosterDesc',
-              'Includes active teammate names and specialties in each bot’s prompt for effortless @mention & handoff collaboration.'
+              'Helps every employee know teammate names and specialties for @mentions and handoffs.'
             )}
             checked={defaults.injectTeamRoster !== false}
             disabled={controlsDisabled}
@@ -297,7 +297,7 @@ export function ZtcSharedDefaultsTab({
             label={t('ztc.shared.defaults.googleDefault', 'Share Host Google accounts by default')}
             description={t(
               'ztc.shared.defaults.googleDefaultDesc',
-              'Newly created bots inherit signed-in host Google accounts (Gmail, Calendar, Drive).'
+              'New employees automatically share signed-in local Google services (Gmail / Calendar / Drive).'
             )}
             checked={defaults.defaultGoogleEnabled !== false}
             disabled={controlsDisabled}
@@ -318,7 +318,7 @@ export function ZtcSharedDefaultsTab({
             )}
             description={t(
               'ztc.shared.defaults.linkAllProjectsDesc',
-              'Automatically attach every local repo’s .agents/skills and .claude/skills to newly created bots.'
+              'Automatically link .agents/skills and .claude/skills from all local repositories for new employees.'
             )}
             checked={defaults.linkAllLocalProjects === true}
             disabled={controlsDisabled}
@@ -337,7 +337,7 @@ export function ZtcSharedDefaultsTab({
                 )}
                 description={t(
                   'ztc.shared.defaults.inheritSoulMemoryDesc',
-                  'Newly created bots automatically load shared SOUL.md and MEMORY.md.'
+                  'New employees automatically load shared SOUL.md and MEMORY.md.'
                 )}
                 checked={
                   defaults.defaultInheritSharedSoul !== false &&
@@ -364,7 +364,7 @@ export function ZtcSharedDefaultsTab({
                 )}
                 description={t(
                   'ztc.shared.defaults.inheritSkillsDesc',
-                  'Newly created bots automatically link skills placed in the shared skills pool.'
+                  'New employees automatically link all skills from the shared skills pool.'
                 )}
                 checked={defaults.defaultInheritSharedSkills !== false}
                 disabled={controlsDisabled}

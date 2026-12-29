@@ -163,7 +163,7 @@ export function useZtcSharedTopicEditor({
     }
     const filename = normalizeTopicFilename(newTopicInput)
     if (!filename || !isValidTopicFilename(filename)) {
-      toast.error(t('ztc.shared.memory.topicNameInvalid', 'Topic name cannot be empty or contain invalid filename characters.'))
+      toast.error(t('ztc.shared.memory.topicNameInvalid', 'Topic name cannot be empty or contain path separators or invalid filename characters.'))
       return
     }
     const existing = topics.find((item) => item.toLowerCase() === filename.toLowerCase())

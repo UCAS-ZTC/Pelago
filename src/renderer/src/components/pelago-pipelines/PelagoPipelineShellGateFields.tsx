@@ -38,7 +38,7 @@ export function PelagoPipelineShellGateFields({
       <div className="grid grid-cols-1 gap-2 @md:grid-cols-2">
         <label className="flex flex-col gap-1">
           <span className="text-3xs text-muted-foreground">
-            {t('pelago.pipelines.shellCommandModeLabel', 'Command Mode')}
+            {t('pelago.pipelines.shellCommandModeLabel', 'Command mode')}
           </span>
           <Select
             value={gate.commandMode ?? 'literal'}
@@ -67,7 +67,7 @@ export function PelagoPipelineShellGateFields({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="literal">
-                {t('pelago.pipelines.shellModeLiteral', 'Custom literal command')}
+                {t('pelago.pipelines.shellModeLiteral', 'Fixed command')}
               </SelectItem>
               <SelectItem value="auto_test">
                 {t('pelago.pipelines.shellModeAutoTest', 'Auto-detect project test runner')}
@@ -109,12 +109,12 @@ export function PelagoPipelineShellGateFields({
         ) : (
           <label className="flex flex-col gap-1">
             <span className="text-3xs text-muted-foreground">
-              {t('pelago.pipelines.shellCommandLabel', 'Shell command')}
+              {t('pelago.pipelines.shellCommandLabel', 'Command')}
             </span>
             <Input
               variant="code"
               density="compact"
-              aria-label={t('pelago.pipelines.shellCommandLabel', 'Shell command')}
+              aria-label={t('pelago.pipelines.shellCommandLabel', 'Command')}
               value={gate.command}
               placeholder="pnpm test --run"
               onChange={(e) => onChange({ ...node, gate: { ...gate, command: e.target.value } })}
@@ -126,14 +126,14 @@ export function PelagoPipelineShellGateFields({
         <p className="text-3xs text-muted-foreground">
           {t(
             'pelago.pipelines.shellAutoTestHint',
-            'Automatically detects Node, Python, Go, Rust, Maven, Gradle, or Make test commands in the bound workspace unless overridden at run time.'
+            'Detects pytest / unittest / go test / cargo test / npm test / pnpm test / vitest / maven / gradle automatically from the bound workspace, or runs the input override if provided.'
           )}
         </p>
       ) : null}
       <div className="grid grid-cols-1 gap-2 @md:grid-cols-3">
         <label className="flex flex-col gap-1">
           <span className="text-3xs text-muted-foreground">
-            {t('pelago.pipelines.shellCwdLabel', 'Working Subfolder (optional)')}
+            {t('pelago.pipelines.shellCwdLabel', 'Working Directory (optional)')}
           </span>
           <Input
             variant="code"
@@ -166,7 +166,7 @@ export function PelagoPipelineShellGateFields({
         </label>
         <label className="flex flex-col gap-1">
           <span className="text-3xs text-muted-foreground">
-            {t('pelago.pipelines.shellTimeoutLabel', 'Timeout (ms, 500–120000)')}
+            {t('pelago.pipelines.shellTimeoutLabel', 'Timeout (ms)')}
           </span>
           <Input
             density="compact"
@@ -206,7 +206,7 @@ export function PelagoPipelineShellGateFields({
         <p className="min-w-0 break-words [overflow-wrap:anywhere] rounded border border-border/60 bg-muted/25 px-2 py-1 font-mono text-3xs text-muted-foreground">
           {t(
             'pelago.pipelines.shellCaptureJsonExample',
-            'Example: node -e "console.log(JSON.stringify({ok:true,count:3}))" → {{ref}}',
+            'Example: node -e "console.log(JSON.stringify({ok:true,count:3}))" -> {{ref}}',
             { ref: `{{steps.${node.id}.count}}` }
           )}
         </p>

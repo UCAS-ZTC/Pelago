@@ -105,7 +105,7 @@ describe('[R1-52] A2A & IM Bridge local_desktop_only banners & scoped cleanup ba
       />
     )
     expect(
-      await screen.findByText(/only be managed directly on that desktop machine/i)
+      await screen.findByText(/directly on that host desktop/i)
     ).toBeTruthy()
     expect(document.querySelector('[data-pelago-local-desktop-only-banner]')).not.toBeNull()
   })

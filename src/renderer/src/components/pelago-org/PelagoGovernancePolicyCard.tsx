@@ -151,7 +151,7 @@ export function PelagoGovernancePolicyCard({
             </CardDescription>
           </div>
           <Badge variant="outline">
-            {t('ztc.org.policy.ownerOnlyBadge', 'Owner Configurable')}
+            {t('ztc.org.policy.ownerOnlyBadge', 'Founder only')}
           </Badge>
         </div>
       </CardHeader>

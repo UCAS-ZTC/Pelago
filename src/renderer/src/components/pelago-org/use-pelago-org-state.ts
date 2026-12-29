@@ -239,7 +239,7 @@ function formatOrgError(err: unknown, t: ReturnType<typeof useTranslate>): strin
   return /method_not_found|unknown method/i.test(rawMsg)
     ? t(
         'ztc.org.remoteUnsupported',
-        'This remote host runs an older version that does not support Pelago Org & Governance yet. Update the remote host to enable it.'
+        'This remote host runs an older version without Pelago organization support. Update the remote host to manage it here.'
       )
     : rawMsg || t('ztc.org.loadFailed', 'Could not load the organisation.')
 }

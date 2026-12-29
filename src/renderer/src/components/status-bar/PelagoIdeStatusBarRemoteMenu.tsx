@@ -126,7 +126,7 @@ export function PelagoIdeStatusBarRemoteMenu({
   const remoteBadge = useMemo(() => {
     const parsed = parseExecutionHostId(activeHostId)
     if (!parsed || parsed.kind === 'local') {
-      return { kind: 'local' as const, label: t('pelago.ide.statusBar.localBadge', '本地') }
+      return { kind: 'local' as const, label: t('pelago.ide.statusBar.localBadge', 'Local') }
     }
     if (parsed.kind === 'ssh') {
       const name = sshTargetLabels.get(parsed.targetId) ?? parsed.targetId
@@ -145,7 +145,7 @@ export function PelagoIdeStatusBarRemoteMenu({
     }
     return {
       kind: 'server' as const,
-      label: `${t('pelago.ide.statusBar.serverPrefix', '服务器')}: ${env?.name ?? parsed.environmentId}`
+      label: `${t('pelago.ide.statusBar.serverPrefix', 'Server')}: ${env?.name ?? parsed.environmentId}`
     }
   }, [activeHostId, runtimeEnvironments, sshTargetLabels, t])
 
@@ -259,12 +259,12 @@ export function PelagoIdeStatusBarRemoteMenu({
         </DropdownMenuTrigger>
         <DropdownMenuContent side="top" align="start" sideOffset={6} className="w-72">
           <DropdownMenuLabel>
-            {t('pelago.ide.statusBar.remoteMenuTitle', '切换或连接环境')}
+            {t('pelago.ide.statusBar.remoteMenuTitle', 'Switch or connect environment')}
           </DropdownMenuLabel>
           <DropdownMenuItem onSelect={() => void openLocalFolderWithOneStepPicker()}>
             <FolderOpen className="size-3.5 shrink-0" aria-hidden />
             <span className="min-w-0 flex-1 truncate">
-              {t('pelago.ide.statusBar.openLocalMenu', '本地 · 打开本地文件夹…')}
+              {t('pelago.ide.statusBar.openLocalMenu', 'Local · Open local folder…')}
             </span>
             {remoteBadge.kind === 'local' ? <Check className="size-3.5 text-primary" aria-hidden /> : null}
           </DropdownMenuItem>

@@ -137,7 +137,7 @@ export function formatVaultAuditDetail(
     const field = raw.slice('field='.length)
     const fieldLabel =
       field === 'secretValue'
-        ? t('pelago.vault.passwordShort', 'Password')
+        ? t('pelago.vault.passwordShort', 'Primary Secret')
         : field === 'secondarySecret'
           ? t('pelago.vault.tokenShort', 'Token')
           : field === 'recoveryNotes'

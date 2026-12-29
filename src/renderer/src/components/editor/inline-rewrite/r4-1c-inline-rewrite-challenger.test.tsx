@@ -339,7 +339,7 @@ describe('R4-1C Inline Rewrite Challenger (Multi-Hunk, Undo, Conflict, Guards)',
 
     const action = editor.getActions().find((a) => a.id === 'pelago.inlineRewrite')!
     act(() => { action.run() })
-    const textarea = await screen.findByLabelText('AI 行内改写指令')
+    const textarea = await screen.findByLabelText('AI inline rewrite instruction')
     fireEvent.change(textarea, { target: { value: 'Rewrite A and B' } })
     fireEvent.keyDown(textarea, { key: 'Enter', shiftKey: false })
     await waitFor(() => expect(streamHandlers).not.toBeNull())
@@ -389,7 +389,7 @@ describe('R4-1C Inline Rewrite Challenger (Multi-Hunk, Undo, Conflict, Guards)',
     const editor = createModelUndoMonacoHarness(['keep1', 'keep2', 'del1', 'del2', 'keep3'])
     render(<InlineRewriteHost editor={editor as never} filePath="/repo/b.ts" language="typescript" enabled />)
     act(() => { editor.getActions().find((a) => a.id === 'pelago.inlineRewrite')!.run() })
-    const textarea = await screen.findByLabelText('AI 行内改写指令')
+    const textarea = await screen.findByLabelText('AI inline rewrite instruction')
     fireEvent.change(textarea, { target: { value: 'add top, delete bottom' } })
     fireEvent.keyDown(textarea, { key: 'Enter', shiftKey: false })
     await waitFor(() => expect(streamHandlers).not.toBeNull())
@@ -432,7 +432,7 @@ describe('R4-1C Inline Rewrite Challenger (Multi-Hunk, Undo, Conflict, Guards)',
     render(<InlineRewriteHost editor={editor as never} filePath="/repo/c.ts" language="typescript" enabled />)
 
     act(() => { editor.getActions().find((a) => a.id === 'pelago.inlineRewrite')!.run() })
-    const textarea = await screen.findByLabelText('AI 行内改写指令')
+    const textarea = await screen.findByLabelText('AI inline rewrite instruction')
     fireEvent.change(textarea, { target: { value: 'Bump all values' } })
     fireEvent.keyDown(textarea, { key: 'Enter', shiftKey: false })
     await waitFor(() => expect(streamHandlers).not.toBeNull())
@@ -447,8 +447,8 @@ describe('R4-1C Inline Rewrite Challenger (Multi-Hunk, Undo, Conflict, Guards)',
       streamHandlers!.onEvent({ type: 'done', text: 'const a = 10\nconst b = 20\nconst c = 30' })
     })
 
-    await waitFor(() => expect(screen.getByRole('button', { name: '全部采纳' })).toBeTruthy())
-    fireEvent.click(screen.getByRole('button', { name: '全部采纳' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Accept All' })).toBeTruthy())
+    fireEvent.click(screen.getByRole('button', { name: 'Accept All' }))
 
     expect(editor.getLines()).toEqual(['const a = 10', 'const b = 20', 'const c = 30'])
     expect(editor.getZones().size).toBe(0)
@@ -473,7 +473,7 @@ describe('R4-1C Inline Rewrite Challenger (Multi-Hunk, Undo, Conflict, Guards)',
     const action = editor.getActions().find((a) => a.id === 'pelago.inlineRewrite')!
 
     act(() => { action.run() })
-    const ta1 = await screen.findByLabelText('AI 行内改写指令')
+    const ta1 = await screen.findByLabelText('AI inline rewrite instruction')
     fireEvent.change(ta1, { target: { value: 'rewrite 1' } })
     fireEvent.keyDown(ta1, { key: 'Enter', shiftKey: false })
     await waitFor(() => expect(streamHandlers).not.toBeNull())
@@ -495,7 +495,7 @@ describe('R4-1C Inline Rewrite Challenger (Multi-Hunk, Undo, Conflict, Guards)',
     )
     expect(editor.getZones().size).toBe(0)
     expect(editor.getDecorations()).toHaveLength(0)
-    expect(screen.queryByLabelText('AI 行内改写指令')).toBeNull()
+    expect(screen.queryByLabelText('AI inline rewrite instruction')).toBeNull()
 
     // Late stream events after abort must NOT touch user's edit.
     act(() => {
@@ -508,7 +508,7 @@ describe('R4-1C Inline Rewrite Challenger (Multi-Hunk, Undo, Conflict, Guards)',
     streamHandlers = null
     editor.setSelection({ startLineNumber: 1, startColumn: 1, endLineNumber: 3, endColumn: 10, isEmpty: () => false })
     act(() => { action.run() })
-    const ta2 = await screen.findByLabelText('AI 行内改写指令')
+    const ta2 = await screen.findByLabelText('AI inline rewrite instruction')
     fireEvent.change(ta2, { target: { value: 'rewrite 2' } })
     fireEvent.keyDown(ta2, { key: 'Enter', shiftKey: false })
     await waitFor(() => expect(streamHandlers).not.toBeNull())
@@ -531,7 +531,7 @@ describe('R4-1C Inline Rewrite Challenger (Multi-Hunk, Undo, Conflict, Guards)',
     editorC.setSelection({ startLineNumber: 3, startColumn: 1, endLineNumber: 4, endColumn: 8, isEmpty: () => false })
 
     act(() => { actionC.run() })
-    const ta3 = await screen.findByLabelText('AI 行内改写指令')
+    const ta3 = await screen.findByLabelText('AI inline rewrite instruction')
     fireEvent.change(ta3, { target: { value: 'rewrite bottom' } })
     fireEvent.keyDown(ta3, { key: 'Enter', shiftKey: false })
     await waitFor(() => expect(streamHandlers).not.toBeNull())

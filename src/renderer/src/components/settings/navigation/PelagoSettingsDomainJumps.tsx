@@ -167,7 +167,7 @@ function buildDomainJumpEntries(
     },
     {
       id: 'jump-devices-mobile',
-      title: t('ztc.rail.devicesMenu.mobile', 'Mobile Companion Pairing'),
+      title: t('ztc.rail.devicesMenu.mobile', 'Mobile Companion pairing'),
       domainLabel: devicesLabel,
       icon: Smartphone,
       desktopOnly: true,

@@ -226,7 +226,7 @@ export function PelagoDomainSubBar(): React.JSX.Element | null {
             onClick={() => runNav((s) => s.openMobilePage())}
           >
             <Smartphone className="size-3.5" />
-            <span>{t('ztc.rail.devicesMenu.mobile', 'Mobile Companion Pairing')}</span>
+            <span>{t('ztc.rail.devicesMenu.mobile', 'Mobile Companion pairing')}</span>
           </Button>
         ) : null}
         <Button

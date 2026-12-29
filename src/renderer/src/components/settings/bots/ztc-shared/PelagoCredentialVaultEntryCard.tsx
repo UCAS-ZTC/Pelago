@@ -257,7 +257,7 @@ export function PelagoCredentialVaultEntryCard({
                 type="button"
                 onClick={handleCopyLogin}
                 className="inline-flex min-w-0 max-w-full items-center gap-1 font-mono text-foreground/90 hover:text-primary"
-                title={t('pelago.vault.copyLoginHint', 'Copy account ID')}
+                title={t('pelago.vault.copyLoginHint', 'Copy account / client ID')}
               >
                 <span className="min-w-0 max-w-full truncate">{entry.loginIdentifier}</span>
                 <Copy className="size-2.5 shrink-0 opacity-70" aria-hidden />

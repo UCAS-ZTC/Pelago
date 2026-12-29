@@ -111,7 +111,7 @@ export function MonacoInlineRewriteWidget({
         key: encodeModelKey(PELAGO_ROUTE_GROUP_PROVIDER_ID, group.id),
         providerId: PELAGO_ROUTE_GROUP_PROVIDER_ID,
         modelId: group.id,
-        label: `${t('pelago.inlineRewrite.routeGroupPrefix', '路由组')} · ${group.label}`
+        label: `${t('pelago.inlineRewrite.routeGroupPrefix', 'Route')} · ${group.label}`
       })
     }
     for (const provider of providers) {
@@ -278,11 +278,11 @@ export function MonacoInlineRewriteWidget({
       <div className="flex min-w-0 items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-foreground">
           <Sparkles className="size-3.5 shrink-0 text-primary" aria-hidden />
-          <span className="truncate">{t('pelago.inlineRewrite.title', 'AI 行内改写')}</span>
+          <span className="truncate">{t('pelago.inlineRewrite.title', 'AI Inline Rewrite')}</span>
           {streaming ? (
             <span className="inline-flex shrink-0 items-center gap-1 text-2xs font-normal text-muted-foreground">
               <LoaderCircle className="size-3 animate-spin" aria-hidden />
-              <span>{t('pelago.inlineRewrite.generating', '正在生成改写…')}</span>
+              <span>{t('pelago.inlineRewrite.generating', 'Generating rewrite…')}</span>
             </span>
           ) : null}
         </div>
@@ -291,7 +291,7 @@ export function MonacoInlineRewriteWidget({
           size="icon-xs"
           variant="ghost"
           className="shrink-0"
-          aria-label={t('pelago.inlineRewrite.close', '关闭')}
+          aria-label={t('pelago.inlineRewrite.close', 'Close')}
           onClick={() => (streaming ? onStop() : onCancel())}
         >
           <X className="size-3.5" aria-hidden />
@@ -303,10 +303,10 @@ export function MonacoInlineRewriteWidget({
         rows={2}
         disabled={streaming}
         value={instruction}
-        aria-label={t('pelago.inlineRewrite.instructionAria', 'AI 行内改写指令')}
+        aria-label={t('pelago.inlineRewrite.instructionAria', 'AI inline rewrite instruction')}
         placeholder={t(
           'pelago.inlineRewrite.placeholder',
-          '描述你想对选中代码做的修改… (Enter 生成，Shift+Enter 换行)'
+          'Describe changes to the selected code… (Enter to generate, Shift+Enter for newline)'
         )}
         onChange={(event) => setInstruction(event.target.value)}
         onKeyDown={(event) => {
@@ -329,7 +329,7 @@ export function MonacoInlineRewriteWidget({
         <div className="min-w-0 flex-1">
           {modelOptions.length > 0 ? (
             <select
-              aria-label={t('pelago.inlineRewrite.modelAria', '选择模型路由中心模型')}
+              aria-label={t('pelago.inlineRewrite.modelAria', 'Select Model Routing Center model')}
               disabled={streaming}
               value={activeModel?.key ?? ''}
               onChange={(event) => setPickedModelKey(event.target.value)}
@@ -345,7 +345,7 @@ export function MonacoInlineRewriteWidget({
             <span className="block truncate text-2xs text-muted-foreground">
               {loading
                 ? '…'
-                : t('pelago.inlineRewrite.noModels', '请先在模型路由中心配置可用模型')}
+                : t('pelago.inlineRewrite.noModels', 'Configure a model in Model Routing Center first')}
             </span>
           )}
         </div>
@@ -353,7 +353,7 @@ export function MonacoInlineRewriteWidget({
           {streaming ? (
             <Button type="button" size="xs" variant="outline" onClick={onStop}>
               <Square className="size-3" aria-hidden />
-              <span>{t('pelago.inlineRewrite.stop', '停止')}</span>
+              <span>{t('pelago.inlineRewrite.stop', 'Stop')}</span>
             </Button>
           ) : (
             <Button
@@ -363,7 +363,7 @@ export function MonacoInlineRewriteWidget({
               disabled={!instruction.trim() || !effectiveModel}
               onClick={handleSubmit}
             >
-              <span>{t('pelago.inlineRewrite.generate', '生成')}</span>
+              <span>{t('pelago.inlineRewrite.generate', 'Generate')}</span>
             </Button>
           )}
         </div>

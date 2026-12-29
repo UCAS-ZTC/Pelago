@@ -91,7 +91,7 @@ export function buildCapabilitySettingsSections(
       title: t('auto.hooks.useSettingsNavigationMetadata.f70ac54d38', 'AI Provider Accounts'),
       description: t(
         'pelago.settings.navigation.accounts.description',
-        'Optional account switching and usage setup for Claude, Codex, Antigravity, OpenCode Go, and Grok.'
+        'Manage Model Routing Center API keys by default; optional third-party CLI accounts appear when enabled in Settings → Agents.'
       ),
       icon: UserCog,
       searchEntries: buildPlanAAccountsSearchEntries(pelagoEnabledExternalAgents, t),

@@ -194,7 +194,7 @@ function ModelFabricSectionBody({
       >
         {t(
           'pelago.remote.localDesktopOnlyNotice',
-          'This setting on a desktop host can only be managed directly on that desktop machine.'
+          'This host is a full desktop instance. For security, manage its credentials, IM channels, A2A server, and Model Routing Center directly on that host desktop.'
         )}
       </section>
     )

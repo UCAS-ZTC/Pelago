@@ -132,7 +132,7 @@ export async function stageAndCommitWorktreeChanges(
       if (!res.success) {
         return {
           ok: false,
-          message: res.error ?? translate('pelago.ide.review.commitFailed', 'Commit failed')
+          message: res.error ?? translate('pelago.ide.review.commitFailed', 'Failed to commit isolated worktree changes.')
         }
       }
       await refreshGitStatusForWorktree(worktreeId, worktreePath)
