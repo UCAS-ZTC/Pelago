@@ -69,14 +69,15 @@ async function resolveBotActionCaller(
   assertNonBrowserNonPluginCaller(context, `Unauthorized caller for ${command}.`)
   const resolved = resolveCallerBotFromRpc(context, params)
   const isOwner = !resolved.isAgent || isLocalHumanCliCaller(context, params, resolved)
-  if (!isOwner && !params.botToken?.trim()) {
-    // The transport pins a sealed shell to its chat, as `bot artifact` relies on. Pelago Direct
-    // withholds the token on turns its owner did not start, so without one the turn must be the owner's.
-    const sealed = Boolean(resolved.callerBot && resolved.verifiedSessionId)
-    if (!sealed || !(await resolvePelagoActsForOwner(context, false, resolved.verifiedSessionId))) {
-      const why = sealed ? 'in a turn its owner started; an outside trigger started this one' : 'verified ORCA_BOT_TOOLS_TOKEN required'
-      throw new InvalidArgumentError(`Run \`${command}\` from an active bot session (${why}).`)
-    }
+  const sealed = Boolean(resolved.callerBot && resolved.verifiedSessionId)
+  // The transport pins a sealed shell to its chat, as `bot artifact` relies on. Pelago Direct
+  // withholds the token on turns its owner did not start, so without one the turn must be the owner's.
+  if (
+    !isOwner && !params.botToken?.trim() &&
+    !(sealed && (await resolvePelagoActsForOwner(context, false, resolved.verifiedSessionId)))
+  ) {
+    const why = sealed ? 'in a turn its owner started; an outside trigger started this one' : 'verified ORCA_BOT_TOOLS_TOKEN required'
+    throw new InvalidArgumentError(`Run \`${command}\` from an active bot session (${why}).`)
   }
   const bot = isOwner
     ? params.botId
