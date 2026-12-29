@@ -39,7 +39,8 @@ export function BotAvatar({
   const useMonogram =
     !preserveMascot &&
     inCompanyDesk &&
-    avatarStyle === 'monogram' &&
+    // An employee hired without a picture keeps the coloured letter.
+    (avatarStyle === 'monogram' || parsed === null) &&
     parsed?.kind !== 'upload' &&
     parsed?.kind !== 'emoji'
   return (
@@ -71,7 +72,7 @@ export function CarriedBotAvatar({
   const avatarStyle = usePelagoAvatarStyle()
   const useMonogram =
     inCompanyDesk &&
-    avatarStyle === 'monogram' &&
+    (avatarStyle === 'monogram' || parsed === null) &&
     parsed?.kind !== 'upload' &&
     parsed?.kind !== 'emoji'
   return (

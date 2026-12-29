@@ -29,10 +29,10 @@ export function PelagoShellLayoutSetting({
   const t = useTranslate()
   const avatarStyle = usePelagoAvatarStyle()
   const palette = usePelagoBuiltInPalette()
-  const avatarTitle = t('pelago.settings.avatarStyleTitle', 'Employee avatar style')
+  const avatarTitle = t('pelago.settings.avatarStyleTitle', 'Employee pictures')
   const avatarDesc = t(
     'pelago.settings.avatarStyleDesc',
-    'Show geometric theme-matched monograms or cartoon mascots. Custom uploaded photos always take priority.'
+    'Show the picture chosen when hiring, or the first letter of the name on a colour. A photo you upload is always shown.'
   )
   const paletteTitle = t('pelago.settings.paletteTitle', 'Built-in surface palette')
   const paletteDesc = t(
@@ -67,11 +67,11 @@ export function PelagoShellLayoutSetting({
               options={[
                 {
                   value: 'monogram',
-                  label: t('pelago.settings.avatarMonogram', 'Monogram')
+                  label: t('pelago.settings.avatarMonogram', 'Letter')
                 },
                 {
                   value: 'mascot',
-                  label: t('pelago.settings.avatarMascot', 'Mascot')
+                  label: t('pelago.settings.avatarMascot', 'Picture')
                 }
               ]}
             />

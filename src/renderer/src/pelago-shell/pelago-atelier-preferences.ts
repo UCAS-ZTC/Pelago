@@ -79,7 +79,8 @@ function parseSidebarMode(): PelagoSidebarMode {
 }
 
 function parseAvatarStyle(raw: string | null): PelagoAvatarStyle {
-  return raw === 'mascot' ? 'mascot' : 'monogram'
+  // The picture chosen when hiring, unless the owner prefers letters.
+  return raw === 'monogram' ? 'monogram' : 'mascot'
 }
 
 function parseStatusBarStyle(raw: string | null): PelagoStatusBarStyle {
@@ -166,7 +167,7 @@ export function setPelagoAvatarStyle(next: PelagoAvatarStyle): void {
 }
 
 export function usePelagoAvatarStyle(): PelagoAvatarStyle {
-  return useSyncExternalStore(subscribe, getPelagoAvatarStyle, () => 'monogram')
+  return useSyncExternalStore(subscribe, getPelagoAvatarStyle, () => 'mascot')
 }
 
 export function getPelagoStatusBarStyle(): PelagoStatusBarStyle {
