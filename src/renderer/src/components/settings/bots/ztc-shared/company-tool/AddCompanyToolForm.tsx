@@ -223,7 +223,7 @@ export function AddCompanyToolForm({
             {forms.map((form, index) => (
               <CompanyToolCard
                 // Its place names it: the text above decides how many there are.
-                key={index}
+                key={`${index}:${form.draft.kind}`}
                 form={form}
                 hasSecret={secretsInDraft(form.draft, pasted.secrets).size > 0}
                 isSaved={server !== null}

@@ -7591,9 +7591,6 @@
         "skillsCount": "{{count}} 項技能"
       },
       "vault": {
-        "guardKeychain": "用系統自帶的加密儲存",
-        "guardMetadata": "員工只看得到帳號名稱",
-        "guardNoPayment": "不允許存銀行卡和支付密碼",
         "showingCount": "顯示 {{shown}} / {{total}} 個"
       }
     },
@@ -9742,8 +9739,6 @@
       "title": "帳號密碼與金鑰庫",
       "encryptedBadge": "本機系統加密保護",
       "auditBtn": "使用紀錄",
-      "addBtn": "新增帳號",
-      "securitySummary": "帳號密碼和 API 金鑰都加密儲存在這台電腦上，不會隨備份匯出，也不會給 AI 看到明文。授權給部門或員工後，員工只能透過安全代發呼叫對應網站，看不到真實密碼；取消授權後立刻失效。嚴禁存放銀行卡號、支付密碼或加密貨幣助記詞。在連接工具（MCP）設定裡可用 ${vault:<別名>} 引用。",
       "unavailableTitle": "系統加密不可用 — 密碼庫已鎖定",
       "unavailableDesc": "Pelago 拒絕於缺少系統鑰匙圈 / DPAPI 加密保護時明文儲存個人帳號憑證。",
       "loadFailed": "沒能開啟密碼庫。",
@@ -9753,8 +9748,6 @@
       "searchPlaceholder": "搜尋名稱、位址或帳號…",
       "loading": "正在開啟本機密碼庫…",
       "emptyFiltered": "沒有符合的內容。",
-      "emptyTitle": "還沒有儲存帳號或金鑰",
-      "emptyDesc": "把常用平台的 API 金鑰或帳號密碼加密儲存在這台電腦上。你可以依部門或員工授權使用，員工能透過安全代發呼叫服務，但永遠看不到密碼明文。",
       "deletedToast": "已刪除憑證「{{name}}」。",
       "deleteFailed": "刪除失敗。",
       "cat": {

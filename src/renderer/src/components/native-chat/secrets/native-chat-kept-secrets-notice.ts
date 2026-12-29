@@ -9,8 +9,7 @@ export function nativeChatKeptSecretsNotice(
   act: {
     undo: () => void
     dismiss: () => void
-    pasteAgain: (text: string) => void
-    pasteAsIs: (text: string) => void
+    pasteAgain: (text: string, asIs: boolean) => void
     sendAgain: (asIs: boolean) => void
   }
 ): NativeChatComposerNotice | null {
@@ -25,11 +24,11 @@ export function nativeChatKeptSecretsNotice(
       ),
       action: {
         label: t('pelago.keptSecret.tryAgain', 'Try again'),
-        onClick: () => act.pasteAgain(failed.text)
+        onClick: () => act.pasteAgain(failed.text, false)
       },
       otherAction: {
         label: t('pelago.keptSecret.pasteAsIs', 'Put it in as it is'),
-        onClick: () => act.pasteAsIs(failed.text)
+        onClick: () => act.pasteAgain(failed.text, true)
       },
       onDismiss: act.dismiss
     }

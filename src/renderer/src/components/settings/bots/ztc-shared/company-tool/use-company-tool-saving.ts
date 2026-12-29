@@ -25,6 +25,27 @@ export type CompanyToolSaving = {
   clearError: () => void
 }
 
+/** Stops at the first that is refused; those before it stay saved. */
+async function saveInTurn(
+  tools: readonly FinishedTool[],
+  hosts: readonly string[],
+  saved: CompanyToolSaving['saved']
+): Promise<{ done: Map<number, PelagoCompanyToolSaved>; caught?: unknown }> {
+  const done = new Map(saved)
+  try {
+    for (const [index, { draft, secrets }] of tools.entries()) {
+      const before = done.get(index)
+      done.set(
+        index,
+        await saveCompanyTool(before ? { ...draft, id: before.id } : draft, secrets, hosts)
+      )
+    }
+    return { done }
+  } catch (error) {
+    return { done, caught: error ?? new Error('Unknown error') }
+  }
+}
+
 export function useCompanyToolSaving(onSaved: () => void | Promise<void>): CompanyToolSaving {
   const t = useTranslate()
   const [busy, setBusy] = useState(false)
@@ -48,25 +69,16 @@ export function useCompanyToolSaving(onSaved: () => void | Promise<void>): Compa
     busyRef.current = true
     setBusy(true)
     setError(null)
-    const done = new Map(saved)
-    let refusal: string | null = null
-    try {
-      for (const [index, { draft, secrets }] of tools.entries()) {
-        const before = done.get(index)
-        done.set(
-          index,
-          await saveCompanyTool(before ? { ...draft, id: before.id } : draft, secrets, hosts)
-        )
-      }
-    } catch (caught) {
-      refusal = formatPelagoVaultError(
-        caught,
-        t,
-        t('pelago.companyTool.saveFailed', 'It could not be saved.')
-      )
-    } finally {
-      busyRef.current = false
-    }
+    const { done, caught } = await saveInTurn(tools, hosts, saved)
+    busyRef.current = false
+    const refusal =
+      caught === undefined
+        ? null
+        : formatPelagoVaultError(
+            caught,
+            t,
+            t('pelago.companyTool.saveFailed', 'It could not be saved.')
+          )
     if (done.size > saved.size || !refusal) {
       await Promise.resolve(onSaved()).catch(() => undefined)
     }

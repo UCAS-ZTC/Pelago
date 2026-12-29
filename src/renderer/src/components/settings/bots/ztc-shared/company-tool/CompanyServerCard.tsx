@@ -66,10 +66,9 @@ export function CompanyServerCard({
           )
         })
       }
-    } finally {
-      if (mounted.current) {
-        setWork(null)
-      }
+    }
+    if (mounted.current) {
+      setWork(null)
     }
   }
   const tryOnce = async (): Promise<void> => {

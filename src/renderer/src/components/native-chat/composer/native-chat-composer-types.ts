@@ -48,6 +48,8 @@ export type NativeChatComposerRoom = {
 
 export type NativeChatComposerProps = {
   room?: NativeChatComposerRoom
+  /** A room whose members work on this computer. */
+  roomIsHere?: boolean
   /** Tab hosting the agent; used to resolve the live ptyId + runtime settings. */
   terminalTabId: string
   /** Input-only edit session: every submit saves, Escape cancels, and send-only actions are absent. */

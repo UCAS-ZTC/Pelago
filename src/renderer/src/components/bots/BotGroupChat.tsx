@@ -1,4 +1,5 @@
 import { botTarget, callBotRpc } from '@/lib/bot-hosts'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import { botGroupDraftAudience, botGroupReplyDraft } from '../../../../shared/bots/bot-group-mentions'
 import { BotGroupTranscriptOwner, useBotGroupFileContexts } from './BotGroupTranscriptOwner'
 import { translate } from '@/i18n/i18n'
@@ -362,6 +363,7 @@ export function BotGroupChat({
             agent={readers.find((reader) => reader.sessionId === chosenId)?.agent ?? 'pelago-direct'}
             structuredTransport={transport}
             room={room}
+            roomIsHere={group?.hostId === LOCAL_EXECUTION_HOST_ID}
             isWorking={working}
             canSend={Boolean(group)}
             onStop={() => stop()}

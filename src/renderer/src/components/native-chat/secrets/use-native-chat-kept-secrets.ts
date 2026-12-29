@@ -221,37 +221,45 @@ export function useNativeChatKeptSecrets(args: {
   }, [busy, scopeKey, waiting])
   const clearReady = useCallback(() => setReady(null), [])
 
+  const undoLatest = useLatestHandler(undo)
+  const pasteAgain = useLatestHandler((text: string, asIs: boolean) => {
+    if (asIs) {
+      allowAsIs(scopeKey, text)
+      place(text, lastInsert.current)
+    } else {
+      insertPaste(text, lastInsert.current)
+    }
+  })
+  const sendAgain = useLatestHandler((asIs: boolean) => {
+    const text = readNativeChatDraftCache(scopeKey)
+    changeKeptSecrets(scopeKey, { failed: null })
+    if (asIs) {
+      allowAsIs(scopeKey, text)
+    }
+    setReady({ scopeKey, text, intent: refused.current })
+  })
   const notice = useMemo(
     () =>
       nativeChatKeptSecretsNotice(state, t, {
-        undo,
+        undo: undoLatest,
         dismiss: () => changeKeptSecrets(scopeKey, { dismissed: true, failed: null }),
-        pasteAgain: (text) => void insertPaste(text, lastInsert.current),
-        pasteAsIs: (text) => {
-          allowAsIs(scopeKey, text)
-          place(text, lastInsert.current)
-        },
-        sendAgain: (asIs) => {
-          const text = readNativeChatDraftCache(scopeKey)
-          changeKeptSecrets(scopeKey, { failed: null })
-          if (asIs) {
-            allowAsIs(scopeKey, text)
-          }
-          setReady({ scopeKey, text, intent: refused.current })
-        }
+        pasteAgain,
+        sendAgain
       }),
-    [insertPaste, place, scopeKey, state, t, undo]
+    [pasteAgain, scopeKey, sendAgain, state, t, undoLatest]
   )
   return { insertPaste, notice, guard, ready, clearReady }
 }
 
-/** `send`, held until nothing secret stands in the box. */
-export function useNativeChatGuardedSend(
+/** Sending, or saving the edit of a queued message, held until nothing secret stands in the box. */
+export function useNativeChatGuardedSend<Edit extends { save: () => void }>(
   secrets: NativeChatKeptSecrets,
   scopeKey: string,
   draft: string,
-  send: Send
-): Send {
+  sendMessage: Send,
+  editSession: Edit | undefined
+): { sendMessage: Send; editSession: Edit | undefined } {
+  const send: Send = editSession ? () => editSession.save() : sendMessage
   const { ready, clearReady, guard } = secrets
   const guarded = useLatestHandler((intent?: NativeChatComposerSendIntent) => guard(send, intent))
   useEffect(() => {
@@ -264,5 +272,11 @@ export function useNativeChatGuardedSend(
       guarded(ready.intent)
     }
   }, [clearReady, draft, guarded, ready, scopeKey])
-  return guarded
+  return useMemo(
+    () => ({
+      sendMessage: guarded,
+      editSession: editSession && { ...editSession, save: () => guarded() }
+    }),
+    [editSession, guarded]
+  )
 }

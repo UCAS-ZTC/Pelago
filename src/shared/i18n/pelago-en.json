@@ -3938,9 +3938,6 @@
         "skillsCount": "{{count}} skills"
       },
       "vault": {
-        "guardKeychain": "OS Keychain sealed",
-        "guardMetadata": "Metadata-only bot ACL",
-        "guardNoPayment": "Payment data blocked",
         "showingCount": "Showing {{shown}} / {{total}}"
       }
     },
@@ -6089,8 +6086,6 @@
       "title": "Passwords & Keys Vault",
       "encryptedBadge": "Encrypted by OS",
       "auditBtn": "Activity Log",
-      "addBtn": "Add Account",
-      "securitySummary": "Passwords and API keys are encrypted locally on this computer. They are never exported in backups and never shown in plaintext to AI models or tools. Authorized employees can call approved websites through this computer without seeing the secret, and revoking access takes effect immediately. Bank cards, payment PINs, and crypto seed phrases are blocked. Use ${vault:<alias>} in Connected Tools (MCP).",
       "unavailableTitle": "OS encryption is unavailable — Vault locked",
       "unavailableDesc": "Pelago refuses to store personal credentials without OS keychain/DPAPI encryption.",
       "loadFailed": "Could not open passwords and keys.",
@@ -6100,8 +6095,6 @@
       "searchPlaceholder": "Search by name, address or account…",
       "loading": "Opening local vault…",
       "emptyFiltered": "Nothing matches.",
-      "emptyTitle": "No saved accounts or keys yet",
-      "emptyDesc": "Store API keys and service logins encrypted on this computer. Authorize specific departments or employees so they can call services safely without ever seeing your password.",
       "deletedToast": "Deleted “{{name}}”.",
       "deleteFailed": "Delete failed.",
       "cat": {

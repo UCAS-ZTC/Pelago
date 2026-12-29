@@ -1,7 +1,7 @@
 import { useNativeChatComposerEditSession } from '../queue/editing/use-native-chat-composer-edit-session'
 import { useNativeChatComposerNotice } from './controls/use-native-chat-composer-notice'
 import { useNativeChatMobileHoldNotice } from '../host-access/use-native-chat-mobile-hold-notice'
-import { forwardRef, useCallback, useMemo, useRef } from 'react'
+import { forwardRef, useCallback, useRef } from 'react'
 import { useNativeChatComposerCaret } from './editor/use-native-chat-composer-caret'
 import { useNativeChatComposerInterrupt } from './submit/use-native-chat-composer-interrupt'
 import { useNativeChatContextUsageSummary } from '../usage/use-native-chat-context-usage-summary'
@@ -48,6 +48,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
     {
       terminalTabId,
       room,
+      roomIsHere,
       editSession,
       paneKey,
       draftScopeKey = paneKey,
@@ -105,7 +106,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
     const { textareaRef } = useNativeChatComposerAppMenuSelection(imeEnterGesture.isComposing)
     const secrets = useNativeChatKeptSecrets({
       scopeKey: draftScopeKey,
-      enabled: useNativeChatEmployeeHere(terminalTabId, structuredTransport),
+      enabled: useNativeChatEmployeeHere(terminalTabId, structuredTransport, roomIsHere),
       draft,
       textareaRef
     })
@@ -286,15 +287,12 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       setCaret
     })
 
-    const guardedSend = useNativeChatGuardedSend(
+    const guarded = useNativeChatGuardedSend(
       secrets,
       draftScopeKey,
       draft,
-      editSession ? editSession.save : submission.send
-    )
-    const guardedEdit = useMemo(
-      () => editSession && { ...editSession, save: () => guardedSend() },
-      [editSession, guardedSend]
+      submission.send,
+      editSession
     )
 
     const { sendHeld, ...sendButton } = nativeChatComposerSendState({
@@ -315,7 +313,6 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
 
     const { send, chooseEditItem, fieldOverrides, dispatchPickerCommand } =
       useNativeChatComposerEditSession({
-        editSession: guardedEdit,
         root,
         handle: localHandle,
         ref,
@@ -328,7 +325,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
         sendStructured,
         ptyCommandRouting: { ...ptyCommandRouting, setActiveSuggestion },
         setNotice,
-        sendMessage: guardedSend
+        ...guarded
       })
 
     const interrupt = useNativeChatComposerInterrupt({

@@ -7591,9 +7591,6 @@
         "skillsCount": "{{count}} 项技能"
       },
       "vault": {
-        "guardKeychain": "用系统自带的加密保存",
-        "guardMetadata": "员工只看得到账号名称",
-        "guardNoPayment": "不允许存银行卡和支付密码",
         "showingCount": "显示 {{shown}} / {{total}} 个"
       }
     },
@@ -9742,8 +9739,6 @@
       "title": "账号密码与密钥库",
       "encryptedBadge": "本机系统加密保护",
       "auditBtn": "使用记录",
-      "addBtn": "添加账号",
-      "securitySummary": "账号密码和 API 密钥都加密保存在这台电脑上，不会随备份导出，也不会给 AI 看到明文。授权给部门或员工后，员工只能通过安全代发调用对应网站，看不到真实密码；取消授权后立刻失效。严禁存放银行卡号、支付密码或加密货币助记词。在连接工具（MCP）配置里可用 ${vault:<别名>} 引用。",
       "unavailableTitle": "系统加密不可用 — 密码库已锁定",
       "unavailableDesc": "Pelago 拒绝在缺少系统钥匙串 / DPAPI 加密保护的情况下明文保存个人账号凭据。",
       "loadFailed": "没能打开密码库。",
@@ -9753,8 +9748,6 @@
       "searchPlaceholder": "搜索名称、地址或账号…",
       "loading": "正在打开本机密码库…",
       "emptyFiltered": "没有符合的内容。",
-      "emptyTitle": "还没有保存账号或密钥",
-      "emptyDesc": "把常用平台的 API 密钥或账号密码加密保存在这台电脑上。你可以按部门或员工授权使用，员工能通过安全代发调用服务，但永远看不到密码明文。",
       "deletedToast": "已删除凭据「{{name}}」。",
       "deleteFailed": "删除失败。",
       "cat": {

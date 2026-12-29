@@ -10,7 +10,7 @@ import {
 } from '../drafts/native-chat-composer-draft-store'
 import { clearNativeChatComposerDraftsForTests } from '../drafts/native-chat-draft-reset'
 import { NativeChatComposer } from '../composer/NativeChatComposer'
-import type { NativeChatComposerHandle } from '../composer/native-chat-composer-types'
+import type { NativeChatComposerHandle, NativeChatComposerProps } from '../composer/native-chat-composer-types'
 import type { NativeChatStructuredComposerTransport } from '../composer/submit/native-chat-structured-composer-transport'
 import { resetKeptSecretsForTests } from './native-chat-kept-secrets-state'
 
@@ -42,7 +42,7 @@ function kept(method: string): { secrets: { kind: string; value: string }[]; hos
   return mocks.rpc.mock.calls.filter((call) => call[1] === method).map((call) => call[2])
 }
 
-function open(): void {
+function open(editSession?: NativeChatComposerProps['editSession']): void {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the members a plain send reads.
   const transport = {
     runtime: 'local',
@@ -68,6 +68,7 @@ function open(): void {
       targetPtyId={null}
       agent="pelago-direct"
       structuredTransport={transport}
+      editSession={editSession}
     />
     </TooltipProvider>
   )
@@ -231,4 +232,14 @@ it('leaves other chats, and computers that cannot keep a secret, as they were', 
   submit()
   await waitFor(() => expect(send).toHaveBeenCalledTimes(1))
   expect(kept('bots.vault.keepSecrets')).toEqual([])
+})
+
+it('takes the password out of a queued message when its edit is saved', async () => {
+  const save = vi.fn()
+  open({ save, cancel: vi.fn(), canSave: true })
+  type(`password: ${WORD}`)
+  submit()
+  expect(save).not.toHaveBeenCalled()
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(1))
+  expect(draft()).toBe('password: \u3014Password k0abcdef\u3015')
 })
