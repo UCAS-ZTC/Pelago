@@ -81,6 +81,6 @@ export async function tryComputer(
       ? failed(error.problem)
       : signal.aborted
         ? failed('timed_out')
-        : { ok: false, words: 'Pelago signed in, but the server runs no command for this account.', problem: 'other' }
+        : failed('no_command')
   }
 }

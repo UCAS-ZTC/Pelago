@@ -2541,7 +2541,8 @@
         "timed_out": "The server did not answer in time.",
         "changed": "The server was changed or removed in Pelago meanwhile. Try again.",
         "missing_secret": "No password or key is saved for this server.",
-        "lost": "The connection to the server broke off."
+        "lost": "The connection to the server broke off.",
+        "no_command": "Pelago signed in, but the server runs no command for this account."
       },
       "refused": {
         "address": "Check the address: it has to be complete, start with https:// and hold no password.",

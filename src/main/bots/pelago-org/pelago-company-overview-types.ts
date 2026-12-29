@@ -1,5 +1,6 @@
 // Structured types for the single-call host company/team status overview.
 import type { PelagoRoutableTier } from '../../../shared/ztc-bots/pelago-model-registry-schema'
+import type { PelagoDigestLocale } from '../../../shared/ztc-bots/pelago-operating-digest-rpc'
 
 export type CompanyOverviewScopeKind = 'company' | 'team'
 
@@ -146,6 +147,7 @@ export type OverviewRestartCheckSection = {
 
 export type CompanyOverviewSnapshot = {
   generatedAt: number
+  locale?: PelagoDigestLocale
   scope: CompanyOverviewScopeKind
   callerBotId: string
   callerName: string
