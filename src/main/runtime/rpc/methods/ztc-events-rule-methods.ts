@@ -5,6 +5,7 @@ import {
   authorizePelagoGovernance,
   resolveCallerBotFromRpc
 } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
+import { routesWithEmployeeIds } from '../../../bots/pelago-org/pelago-governance-route-scope'
 import { analyzePipelineSecurityScope } from '../../../bots/pelago-pipelines/pelago-pipeline-security-scope'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { assertHostDesktopOwner } from './bots-caller-gates'
@@ -169,7 +170,8 @@ export const ZTC_EVENT_RULE_METHODS = [
     permission: 'workspace',
     params: ZtcEventRuleUpsertParams,
     handler: async (params, context) => {
-      const { callerSessionId, botToken, reason, ...ruleInput } = params
+      const { callerSessionId, botToken, reason, ...given } = params
+      const ruleInput = { ...given, routes: routesWithEmployeeIds(given.routes, context.runtime.bots.list()) }
       const prev = ruleInput.id
         ? ((await context.runtime.ztcEvents.engine.listRules()).find(
             (r) => r.id === ruleInput.id

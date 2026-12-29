@@ -132,14 +132,20 @@ export function evaluatePelagoGovernanceAccess(
             'Team Leads may only manage non-shell event rules targeting themselves or their subordinate subtree.'
           )
     }
+    const selfOnly = new Set([bot.id])
+    const onlyThemselves =
+      routesStayWithinBotIds(eventRoutes, selfOnly, input.bots) &&
+      routesStayWithinBotIds(existingRoutes, selfOnly, input.bots)
     if (hasDelegationGrant(delegation, 'manage_own_rules')) {
-      const selfOnly = new Set([bot.id])
-      return routesStayWithinBotIds(eventRoutes, selfOnly, input.bots) &&
-        routesStayWithinBotIds(existingRoutes, selfOnly, input.bots)
+      return onlyThemselves
         ? { verdict: auth.requiresOwnerApprovalForGlobalConfig ? 'propose' : 'allow', ...authMeta }
         : deny(
             'Your delegated `manage_own_rules` grant only permits non-shell rules targeting yourself or `$manager`.'
           )
+    }
+    // "Tell me when the backup is done": a rule that wakes only the one who writes it, for the owner to agree to.
+    if (onlyThemselves && !hasShell && (eventRoutes?.length || existingRoutes?.length)) {
+      return { verdict: 'propose', ...authMeta }
     }
     return deny(
       `${bot.name} is not authorized to modify event rules. Escalate to your manager or Chief of Staff.`

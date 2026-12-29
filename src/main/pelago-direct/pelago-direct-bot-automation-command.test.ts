@@ -54,6 +54,25 @@ describe('an employee sets a reminder in the owner\'s chat', () => {
     }
   })
 
+  it('leaves an event rule to the host, which asks once if it must', () => {
+    for (const command of [
+      'pelago event rules upsert --name "\u5907\u4efd\u5b8c\u6210" --on backup.done --wake-bot \u6d4b\u8bd5\u603b\u52a9 --prompt "\u544a\u8bc9\u4e3b\u4eba\u3002" --reason "asked" --json',
+      'pelago event rules toggle rule-2052b2f4 --enabled false',
+      'pelago event rules remove rule-2052b2f4'
+    ]) {
+      expect([command, isSafeSingleGovernedBotCommand(command)]).toEqual([command, true])
+    }
+    for (const command of [
+      'pelago event rules upsert --file rule.json',
+      'pelago event rules constructor x',
+      'pelago event emit backup.done',
+      'pelago event webhook enable',
+      'pelago event rules remove rule-1; whoami'
+    ]) {
+      expect([command, isSafeSingleGovernedBotCommand(command)]).toEqual([command, false])
+    }
+  })
+
   it('finds out how without being asked: the choices and the clock', () => {
     const owner = { actsForOwner: true, platform: 'win32' as const }
     expect(isOwnCliRead('pelago automations trigger-options --bot \u6d4b\u8bd5\u4e13\u5458', owner)).toBe(true)

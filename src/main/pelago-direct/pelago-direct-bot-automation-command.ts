@@ -1,3 +1,8 @@
+// Commands whose change the host itself judges, so that asking about the command would ask twice.
+//
+// Event rules: `pelago event rules upsert|toggle|remove`. The host lets a manager change what stays within their
+// people, and puts everything else before the owner as one request in plain words.
+//
 // An employee's own schedule: `pelago automations create|edit|remove|run|cancel-run` for themselves. The host
 // refuses an employee's session any automation that is not theirs, so what is checked here is that the
 // command does nothing beyond that: no program to run first, no other place for the result, no outside event.
@@ -32,6 +37,16 @@ const SPECS: Readonly<Record<string, GovernedFlagSpec>> = {
   remove: { valueFlags: new Set(['--id']), boolFlags: new Set(['--json']) },
   run: { valueFlags: new Set(['--id']), boolFlags: new Set(['--json']) },
   'cancel-run': { valueFlags: new Set(['--id', '--run']), boolFlags: new Set(['--json']) }
+}
+
+const EVENT_RULE_SPECS: Readonly<Record<string, GovernedFlagSpec>> = {
+  // Not `--file`: it reads a file no one has looked at.
+  upsert: {
+    valueFlags: new Set(['--name', '--on', '--wake-bot', '--prompt', '--when', '--id', '--reason']),
+    boolFlags: new Set(['--json'])
+  },
+  toggle: { valueFlags: new Set(['--id', '--enabled', '--reason']), boolFlags: new Set(['--json']) },
+  remove: { valueFlags: new Set(['--id', '--reason']), boolFlags: new Set(['--json']) }
 }
 
 const AUTOMATION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9-]{3,63}$/
@@ -75,5 +90,24 @@ export function matchGovernedOwnAutomationCommand(
     validateFlags(tokens, idIsWord ? 4 : 3, spec, true) &&
     valuesOf(tokens, ['--results-to']).every((place) => place === 'chat' || place === 'none') &&
     !valuesOf(tokens, ['--trigger', '--schedule']).some(runsOftenerThanFourTimesAnHour)
+  )
+}
+
+/** `tokens` start with the CLI's name, `event` and `rules`. */
+export function matchGovernedEventRuleCommand(
+  tokens: readonly GovernedParsedToken[],
+  validateFlags: ValidateFlags
+): boolean {
+  const action = tokens[3]
+  const spec =
+    tokens[2]!.text === 'rules' && action && !action.wasQuoted && Object.hasOwn(EVENT_RULE_SPECS, action.text)
+      ? EVENT_RULE_SPECS[action.text]!
+      : null
+  const id = tokens[4]
+  const idIsWord = action?.text !== 'upsert' && id !== undefined && !id.text.startsWith('-')
+  return (
+    spec !== null &&
+    (!idIsWord || /^[A-Za-z0-9][\w-]{1,79}$/.test(id.text)) &&
+    validateFlags(tokens, idIsWord ? 5 : 4, spec, true)
   )
 }

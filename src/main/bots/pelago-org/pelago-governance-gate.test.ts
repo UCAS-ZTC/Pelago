@@ -283,8 +283,9 @@ describe('pelago-governance-gate security boundaries', () => {
       }).verdict
     ).toBe('deny')
 
-    // Worker without grant is denied; with `manage_own_rules` can set rules waking itself, never Ops or shell
-    expect(
+    // Worker without grant may only ask the owner for a rule waking itself; with `manage_own_rules` it sets one.
+    // Never Ops or shell.
+    const asked = (eventRoutes: typeof WAKE_FE) =>
       evaluatePelagoGovernanceAccess({
         isOwnerCaller: false,
         callerBot: WORKER,
@@ -292,9 +293,11 @@ describe('pelago-governance-gate security boundaries', () => {
         bots: BOTS,
         policy: 'balanced',
         activeDelegation: null,
-        request: { action: 'event_rule.upsert', eventRoutes: WAKE_FE }
+        request: { action: 'event_rule.upsert', eventRoutes }
       }).verdict
-    ).toBe('deny')
+    expect(asked(WAKE_FE)).toBe('propose')
+    expect(asked(WAKE_OPS)).toBe('deny')
+    expect(asked(SHELL_ROUTE)).toBe('deny')
 
     const granted = evaluatePelagoGovernanceAccess({
       isOwnerCaller: false,
