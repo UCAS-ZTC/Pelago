@@ -50,6 +50,7 @@ export type EmployeeActionDeskPorts = {
     employee: EmployeeSession,
     name: { server: string; tool: string }
   ) => Promise<PelagoDirectMcpToolMeta | null>
+  readScope?: EmployeeActionDesk['readScope']
 }
 
 const IN_CHAT: EmployeeActionAnswer = { kind: 'ask-in-chat' }
@@ -291,7 +292,8 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
       externalReads.onEnded(result)
       noteToolUses(result)
       record.ended(result)
-    }
+    },
+    ...(ports.readScope ? { readScope: ports.readScope } : {})
   }
 }
 

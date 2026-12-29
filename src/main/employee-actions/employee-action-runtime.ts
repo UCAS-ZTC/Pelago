@@ -9,6 +9,7 @@ import type { EmployeeActionDesk } from './employee-action'
 import { createEmployeeActionDesk } from './employee-action-desk'
 import { createInstalledToolReader } from './employee-installed-tools'
 import {
+  employeeLookAroundReadScope,
   employeeOfSession,
   employeeToolContext,
   type EmployeeToolContextDeps,
@@ -46,6 +47,8 @@ export function createRuntimeEmployeeActionDesk(deps: EmployeeToolContextDeps): 
         ...input,
         onNotice: approvalNoticeWriter(input.sessionId)
       }),
-    installedTool: tools.find
+    installedTool: tools.find,
+    readScope: ({ sessionId, folder }) =>
+      employeeLookAroundReadScope(deps.runtime, sessionId, folder)
   })
 }

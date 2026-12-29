@@ -26,6 +26,7 @@ import { AcpStructuredOptions } from '../options/acp-structured-options'
 import { disposeAcpPermissionMode } from '../options/acp-deferred-permission-mode'
 import { AcpStructuredPrompts } from '../requests/acp-structured-prompts'
 import { AcpEmployeeActions } from '../requests/acp-employee-actions'
+import { createAcpLookAroundGuard, isAcpLookAround } from './acp-look-around-guard'
 import { acpToolFreeRun, stopAtToolWork } from './acp-tool-free-run'
 import {
   reportAcpReadySessionUpdate,
@@ -85,10 +86,29 @@ export async function acquireAcpStructuredSession(input: {
   // Use a slot so closure writes do not conflict with control-flow narrowing.
   const slot = new AcpSessionLaneSlot()
   const options = new AcpStructuredOptions(spec.dialect)
+  const lookAroundGuard = isAcpLookAround(launch)
+    ? createAcpLookAroundGuard({
+        sessionId,
+        folder: launch.cwd,
+        spec,
+        ...(deps.employeeActions?.readScope
+          ? {
+              readScope: (signal) =>
+                deps.employeeActions!.readScope!({ sessionId, folder: launch.cwd, signal })
+            }
+          : {}),
+        onViolation: (reason) => input.interrupt(sessionId, reason)
+      })
+    : null
+  if (lookAroundGuard) {
+    await lookAroundGuard.preloadScope(acquire.signal)
+  }
   const prompts = new AcpStructuredPrompts(
     () => slot.lane,
     () => childState.isAcpReadySession(session) && session.turns?.acceptsRequests === true,
-    deps.employeeActions && new AcpEmployeeActions(deps.employeeActions, sessionId, launch.cwd)
+    launch.readOnly || launch.toolFree
+      ? undefined
+      : deps.employeeActions && new AcpEmployeeActions(deps.employeeActions, sessionId, launch.cwd)
   )
   const whenLane = (deliver: () => void): void => slot.whenReady(deliver)
   const { connection, relayed, sharedTools, launchPermission, releaseSpawnWindow } =
@@ -109,9 +129,13 @@ export async function acquireAcpStructuredSession(input: {
       onConnectionLost: input.onConnectionLost,
       onExit: input.onExit,
       track: input.track,
-      ...(input.sharedServers ? { sharedServers: input.sharedServers } : {})
+      ...(input.sharedServers ? { sharedServers: input.sharedServers } : {}),
+      ...(lookAroundGuard ? { lookAroundGuard } : {})
     })
   stopAtToolWork(launch, connection, (reason) => input.interrupt(sessionId, reason))
+  if (lookAroundGuard) {
+    connection.subscribe((event: AcpSessionEvent) => lookAroundGuard.observeEvent(event))
+  }
   connection.subscribe((event: AcpSessionEvent) =>
     whenLane(() => {
       const update = event.kind === 'known' ? event.notification : event.raw

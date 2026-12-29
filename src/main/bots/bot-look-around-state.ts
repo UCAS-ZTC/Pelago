@@ -1,5 +1,6 @@
 // What a bot's looks found, and what the owner did with it. Pure: the store persists it.
 import type { BotTidyUpState } from './bot-memory-tidy-up'
+import { discardRunSuggestions } from './bot-look-around-violation'
 import { botRunFailure } from './bot-run-failure-code'
 import { randomUUID } from 'node:crypto'
 import { containsSecretLike } from '../../shared/crash-reporting/crash-report-redaction'
@@ -122,7 +123,8 @@ export function beginRun(state: BotLookState, sessionId: string, now: number): B
   return withBackgroundRun(state, sessionId, now, MAX_RUNS)
 }
 
-/** A finished look replaces the open list with what it suggested; a failed one only adds. */
+/** A finished look replaces the open list with what it suggested; a failed one only adds, unless
+ *  its results are discarded (e.g. stopped for attempting non-read work). */
 export function endRun(
   state: BotLookState,
   sessionId: string,
@@ -130,7 +132,8 @@ export function endRun(
   error?: string,
   alerted = false,
   asleep = false,
-  usageLimited?: LookUsageLimit
+  usageLimited?: LookUsageLimit,
+  discarded?: { beforeSuggestions?: readonly StoredSuggestion[] }
 ): BotLookState {
   const failure = error
     ? {
@@ -145,13 +148,15 @@ export function endRun(
       ? { ...run, endedAt: now, ...failure }
       : run
   )
-  const suggestions = error
-    ? state.suggestions
-    : state.suggestions.map((entry) =>
-        entry.status === 'open' && entry.runSessionId !== sessionId
-          ? { ...entry, status: 'replaced' as const, resolvedAt: now }
-          : entry
-      )
+  const suggestions = discarded
+    ? discardRunSuggestions(state.suggestions, sessionId, discarded.beforeSuggestions)
+    : error
+      ? state.suggestions
+      : state.suggestions.map((entry) =>
+          entry.status === 'open' && entry.runSessionId !== sessionId
+            ? { ...entry, status: 'replaced' as const, resolvedAt: now }
+            : entry
+        )
   return expired({ ...state, runs, suggestions }, now)
 }
 

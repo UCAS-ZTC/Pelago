@@ -9,6 +9,7 @@ import { startOfLocalDay } from '../automations/scheduling/automation-cron-occur
 
 /** Only these agents have a place where Orca can hold a run to reads. */
 export const LOOK_AROUND_AGENTS = [
+  'antigravity',
   'claude',
   'codex',
   'pelago-direct'

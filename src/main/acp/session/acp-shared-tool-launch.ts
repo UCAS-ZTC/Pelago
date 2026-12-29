@@ -13,7 +13,10 @@ function callerOwner(env: Readonly<Record<string, string>>): string {
 }
 
 export function acpSharedToolLaunch<
-  L extends Pick<AcpStructuredLaunch, 'spec' | 'env' | 'version' | 'appBoundGrants' | 'toolFree'>
+  L extends Pick<
+    AcpStructuredLaunch,
+    'spec' | 'env' | 'version' | 'appBoundGrants' | 'toolFree' | 'readOnly'
+  >
 >(
   launch: L,
   run: { sessionId: string }
@@ -29,7 +32,8 @@ export function acpSharedToolLaunch<
 } {
   // Until the process exits, only its session's tools can name the chat.
   const launched = SharedToolProcessSession.forLaunch(launch.spec, launch.env, launch.version)
-  const keeps = launched !== null && launch.appBoundGrants !== true && !launch.toolFree
+  const keeps =
+    launched !== null && launch.appBoundGrants !== true && !launch.toolFree && !launch.readOnly
   const kept = !keeps || launched.keepWith(run.sessionId, callerOwner(launch.env))
   // A bot's caller carries its token: unkept, its run ends with the app. Any other chat's runs on
   // as before, its caller in this run's memory only.

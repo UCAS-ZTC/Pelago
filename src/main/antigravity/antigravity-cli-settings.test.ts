@@ -250,7 +250,7 @@ describe('Antigravity CLI settings and ACP user launch args', () => {
       '/extra'
     ])
 
-    // Read-only and tool-free runs withhold both own full-access and user launch args.
+    // Read-only and tool-free runs withhold own full-access and user launch args, and isolate --gemini-dir.
     for (const guarded of [
       { readOnly: 'look-around' as const, permissionMode: 'ask' as const },
       { toolFree: true, permissionMode: 'own' as const }
@@ -261,7 +261,15 @@ describe('Antigravity CLI settings and ACP user launch args', () => {
         guarded
       )
       expect(res.fullAccess).toBe(false)
-      expect(res.args).toEqual(['acp'])
+      expect(res.args).not.toContain('--dangerously-skip-permissions')
+      expect(res.args).not.toContain('--add-dir')
+      expect(res.args[0]).toBe('acp')
+      expect(res.args).toContain('--gemini-dir')
+      expect(res.args).toContain('--app-data-dir')
+      expect(res.args[res.args.indexOf('--app-data-dir') + 1]).toBe('antigravity-acp')
+      expect(res.spec.sharedServer).toBeUndefined()
+      expect(res.spec.sharedToolProcess).toBeUndefined()
+      await res.release?.()
     }
   })
 })

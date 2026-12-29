@@ -2,6 +2,7 @@
 // own request is read into one of these; everything after that is the same rule book Pelago Direct uses.
 import type { AgentChatPermissionChoice } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import type { PelagoDirectMcpToolMeta } from '../pelago-direct/pelago-direct-mcp-schema'
+import type { DirectReadScope } from '../pelago-direct/pelago-direct-plain-read'
 
 export type EmployeeAction =
   | { kind: 'command'; command: string; cwd?: string }
@@ -77,6 +78,12 @@ export type EmployeeActionDesk = {
   ended: (result: EmployeeActionResult) => void
   /** The engine could not start a tool server it was given. */
   toolServerFailed?: (server: string) => void
+  /** The folders a look-around run of `sessionId` may read; null falls back to its own folder. */
+  readScope?: (input: {
+    sessionId: string
+    folder: string
+    signal: AbortSignal
+  }) => Promise<DirectReadScope | null>
 }
 
 /** The parts a request is made of. */

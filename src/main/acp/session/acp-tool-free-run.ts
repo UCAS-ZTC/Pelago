@@ -12,13 +12,20 @@ import type { AcpStructuredConnection } from '../process/acp-structured-connecti
 import { acpStructuredPermissionHandler } from '../requests/acp-structured-permission-handler'
 import type { AcpStructuredPrompts } from '../requests/acp-structured-prompts'
 import { denyAcpTextTaskPermission } from '../text-task/acp-text-task-policy'
+import type { ReadOnlySessionMode } from '../../bots/bot-look-around-policy'
+import { withAntigravityReadOnlyHome } from '../../antigravity/antigravity-read-only-home'
+import type { AcpLookAroundGuard } from './acp-look-around-guard'
 import type { AcpStructuredChild } from './children/acp-structured-child'
 import { acpAgentName } from './acp-structured-agent-definitions'
 import type { StructuredAgentLaunchPartResolver } from '../../runtime/agent-session/launch/structured-agent-launch-composition'
 import type { AgentChatPermissionChoice } from '../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import type { StructuredAgentSessionLogger } from '../../native-chat/agent-session-wire/host/structured-agent-session-logger'
 
-type ToolFreeLaunch = { spec: AcpLaunchSpec; toolFree?: { cwd: string } }
+type ToolFreeLaunch = {
+  spec: AcpLaunchSpec
+  toolFree?: { cwd: string }
+  readOnly?: ReadOnlySessionMode
+}
 type RunRequests = Required<Pick<AcpSessionRuntimeOptions, 'onPermission' | 'onRequest'>>
 
 /** The agent started tool work: a tool call, or an update to one. */
@@ -57,38 +64,63 @@ export function withAcpToolFreeFolder(
   }
 }
 
-/** A tool-free run starts in its folder and asks, whatever the chat chose, so a mode an agent
- *  enforces itself never approves for it. Any other launch is unchanged. */
+/** Wraps an ACP launch with both empty-folder isolation (tool-free) and Antigravity's clean
+ *  temporary home (all read-only runs). */
+export function withAcpReadOnlyLaunch(
+  deps: { dataDirectory: string; logger?: StructuredAgentSessionLogger },
+  agentSpec: Pick<AcpLaunchSpec, 'agent'>,
+  part: StructuredAgentLaunchPartResolver<AcpStructuredLaunch>
+): StructuredAgentLaunchPartResolver<AcpStructuredLaunch> {
+  return withAcpToolFreeFolder(deps, withAntigravityReadOnlyHome(deps, agentSpec, part))
+}
+
+/** A tool-free or read-only run asks, whatever the chat chose, so a mode an agent enforces itself
+ *  never approves for it; a tool-free run also starts in its empty folder. Any other launch is unchanged. */
 export function acpToolFreeRun<
   L extends ToolFreeLaunch & { cwd: string },
   A extends { permissionMode?: AgentChatPermissionChoice }
 >(launch: L, acquire: A): { launch: L; acquire: A } {
-  return launch.toolFree
-    ? {
-        launch: { ...launch, cwd: launch.toolFree.cwd },
-        acquire: { ...acquire, permissionMode: 'ask' }
-      }
-    : { launch, acquire }
+  if (launch.toolFree) {
+    return {
+      launch: { ...launch, cwd: launch.toolFree.cwd },
+      acquire: { ...acquire, permissionMode: 'ask' }
+    }
+  }
+  if (launch.readOnly) {
+    return {
+      launch,
+      acquire: { ...acquire, permissionMode: 'ask' }
+    }
+  }
+  return { launch, acquire }
 }
 
-/** A tool-free run turns every permission request down and refuses every other request, since
- *  nobody is there to answer; a chat answers through its prompts. */
+/** A tool-free run turns every permission request down and refuses every other request; a
+ *  look-around run answers through its host read-only guard; a chat answers through its prompts. */
 export function acpRunRequests(
   launch: ToolFreeLaunch,
   session: () => AcpStructuredChild | null,
-  prompts: AcpStructuredPrompts
+  prompts: AcpStructuredPrompts,
+  lookAroundGuard?: AcpLookAroundGuard | null
 ): RunRequests {
-  return launch.toolFree
-    ? {
-        onPermission: (request) => denyAcpTextTaskPermission(request),
-        onRequest: (method) => {
-          throw new AcpRpcError(-32601, `${method} is unavailable in a run without tools`)
-        }
+  if (launch.toolFree) {
+    return {
+      onPermission: (request) => denyAcpTextTaskPermission(request),
+      onRequest: (method) => {
+        throw new AcpRpcError(-32601, `${method} is unavailable in a run without tools`)
       }
-    : {
-        onPermission: acpStructuredPermissionHandler(session, launch.spec, prompts),
-        onRequest: (method, params, context) => prompts.handle(method, params, context)
-      }
+    }
+  }
+  if (lookAroundGuard) {
+    return {
+      onPermission: lookAroundGuard.onPermission,
+      onRequest: lookAroundGuard.onRequest
+    }
+  }
+  return {
+    onPermission: acpStructuredPermissionHandler(session, launch.spec, prompts),
+    onRequest: (method, params, context) => prompts.handle(method, params, context)
+  }
 }
 
 /** Stops a tool-free run at its first tool call. */

@@ -175,7 +175,7 @@ export function classifyDirectToolPolicy(
   if (ctx.readOnlyMode === 'look-around') {
     if (STRICT_READ_ONLY_TOOLS.has(toolName)) {
       const readPath = toolName === 'read_file' ? readStr(args, 'path') : ''
-      if (readPath && isProtectedDirectRead(readPath)) {
+      if (readPath && isProtectedDirectRead(readPath, ctx)) {
         return { decision: 'deny', reason: `Refusing to read sensitive credential file "${readPath}" in look-around mode.` }
       }
       return { decision: 'allow' }
