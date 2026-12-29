@@ -9,11 +9,11 @@ export type EventFacts = Pick<ZtcEventEnvelope, 'payload' | 'result'>
 const REASON_CODE_RE = /^[a-z]+(?:_[a-z]+)*$/
 
 export function eventTextAt(value: unknown, ...path: string[]): string {
-  let current = value
+  let current: unknown = value
   for (const key of path) {
     current =
-      typeof current === 'object' && current !== null && Object.hasOwn(current, key)
-        ? Reflect.get(current, key)
+      typeof current === 'object' && current !== null
+        ? Object.getOwnPropertyDescriptor(current, key)?.value
         : undefined
   }
   return typeof current === 'string' ? current.trim() : ''

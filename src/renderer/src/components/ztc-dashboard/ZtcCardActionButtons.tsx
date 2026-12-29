@@ -171,8 +171,8 @@ export function ZtcCardActionButtons({
                 ? t('ztc.cards.sentToBotChat', 'Sent to bot chat.')
                 : res.kind === 'run_automation'
                   ? t('ztc.cards.automationStarted', 'Scheduled task started.')
-                  : t('ztc.cards.eventDispatched', 'Event "{{type}}" dispatched.', {
-                      type: res.eventType ?? 'card.action'
+                  : t('ztc.cards.eventDispatched', '"{{type}}" was sent.', {
+                      type: action.label
                     }),
             isError: false
           })

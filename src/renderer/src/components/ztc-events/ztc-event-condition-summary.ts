@@ -35,7 +35,7 @@ function fieldWords(path: string, t: Translate): string {
   if (Object.hasOwn(FIELD_WORDS, path)) {
     return t(`pelago.events.condition.field.${path.replaceAll('.', '_')}`, FIELD_WORDS[path]!)
   }
-  const name = path.split('.').filter(Boolean).at(-1) ?? path
+  const name = path.split('.').findLast(Boolean) ?? path
   return t('pelago.events.condition.field.other', '"{{name}}"', { name })
 }
 

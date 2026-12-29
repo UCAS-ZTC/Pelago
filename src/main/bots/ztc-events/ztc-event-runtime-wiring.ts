@@ -60,8 +60,7 @@ export class ZtcEventsHost {
 
     this.webhook = new ZtcLocalWebhookServer({
       userDataPath: () => getProfileUserDataPath(),
-      onEvent: ({ type, subject, payload, result }) =>
-        this.engine.emit({ type, source: 'local.webhook', subject, payload, result })
+      onEvent: ({ type, subject, payload, result }) => this.engine.emit({ type, source: 'local.webhook', subject, payload, result })
     })
 
     deps.botCards.setActionEventListener(({ card, action, context }) =>
