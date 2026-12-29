@@ -1,9 +1,5 @@
 // RPC methods for ZTC Event Engine rule CRUD (`events.rules.*`) with Pelago governance & audit hooks.
-import {
-  ZtcEventRuleDeleteParams,
-  ZtcEventRuleToggleParams,
-  ZtcEventRuleUpsertParams,
-} from '../../../../shared/ztc-events/ztc-event-schema'
+import { ZtcEventRuleDeleteParams, ZtcEventRuleToggleParams, ZtcEventRuleUpsertParams } from '../../../../shared/ztc-events/ztc-event-schema'
 import type { ZtcEventRoute } from '../../../../shared/ztc-events/ztc-event-types'
 import {
   authorizePelagoGovernance,
