@@ -12,13 +12,13 @@ const record = {
 }
 
 it('reads the ask a tool-free run launches with, not its chat’s full access (#51965)', async () => {
-  const deps = { agents: NO_STRUCTURED_AGENTS, toolFreeSession: (id: string) => id === 'tidy-up-1' }
+  const deps = { agents: NO_STRUCTURED_AGENTS, readOnlyRun: (id: string) => id === 'tidy-up-1' }
   await expect(structuredAgentSessionLaunchPermission(deps, record)).resolves.toBe('ask')
   expect(structuredAgentSessionImmediatePermission(deps, record)).toBe('ask')
 })
 
 it('keeps an ordinary chat’s full access', async () => {
-  const deps = { agents: NO_STRUCTURED_AGENTS, toolFreeSession: () => false }
+  const deps = { agents: NO_STRUCTURED_AGENTS, readOnlyRun: () => false }
   await expect(structuredAgentSessionLaunchPermission(deps, record)).resolves.toBe('full-access')
   expect(structuredAgentSessionImmediatePermission(deps, record)).toBe('full-access')
 })
@@ -46,3 +46,17 @@ it('starts an employee so that it asks, for the company’s rules to answer, wha
   expect(read('pelago-direct', 'full-access', true)).toBe('full-access')
   expect(read('claude', 'full-access', true)).toBe('full-access')
 })
+
+it.each(['antigravity', 'codex', 'claude', 'pelago-direct'])(
+  'an employee looks around asking, on %s too, so that the first message does not start it anew for ever',
+  (provider) => {
+    const read = (chosen: string) =>
+      structuredAgentSessionImmediatePermission(
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only `definition` is read of the agents.
+        { agents: { definition: () => ({}) }, readOnlyRun: () => true, answeredByCompanyRules: () => false } as never,
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only these three fields are read.
+        { sessionId: 'look-1', provider, permissionMode: chosen } as never
+      )
+    expect(['ask', 'accept-edits', 'full-access'].map(read)).toEqual(['ask', 'ask', 'ask'])
+  }
+)

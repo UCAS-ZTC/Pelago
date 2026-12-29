@@ -279,8 +279,8 @@ export type StructuredAgentSessionHostDeps = {
   statusSink?: StructuredAgentSessionStatusSink
   /** Absent catalog reads return unknown. */
   modelCatalog?: AgentModelCatalogService
-  /** A tool-free run (`toolFreeSession`) launches asking, whatever its chat chose. */
-  toolFreeSession?: (sessionId: string) => boolean
+  /** A run that may only read, or use no tools at all, launches asking, whatever its employee's chats chose. */
+  readOnlyRun?: (sessionId: string) => boolean
   /** An employee's chat on a program whose requests the company's rules answer: it is started so that it asks, whatever
    *  its chat chose, or no rule would ever be read. */
   answeredByCompanyRules?: (sessionId: string) => boolean

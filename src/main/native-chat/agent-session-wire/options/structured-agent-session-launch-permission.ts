@@ -12,7 +12,7 @@ import type { StructuredAgentSessionHostDeps } from '../host/structured-agent-se
 
 type PermissionDeps = Pick<
   StructuredAgentSessionHostDeps,
-  'agents' | 'toolFreeSession' | 'answeredByCompanyRules'
+  'agents' | 'readOnlyRun' | 'answeredByCompanyRules'
 >
 
 /** null for unregistered agents or agents without permission modes. */
@@ -32,8 +32,8 @@ export function structuredAgentSessionImmediatePermission(
   if (!support || !deps.agents.definition(record.provider)) {
     return null
   }
-  // A tool-free run's child asks whatever the chat chose; reading the chat's mode would replace it.
-  if (deps.toolFreeSession?.(record.sessionId)) {
+  // Its child asks whatever the chat chose; reading the chat's mode here would replace the child, again and again.
+  if (deps.readOnlyRun?.(record.sessionId)) {
     return 'ask'
   }
   const saved = savedChatPermissionMode(support, record.permissionMode)

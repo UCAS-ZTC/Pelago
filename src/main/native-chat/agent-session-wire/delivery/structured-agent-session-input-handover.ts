@@ -25,6 +25,10 @@ import { structuredAgentSessionEndedChildFailure } from '../termination/structur
 import { sameProviderChild } from '../host/structured-agent-session-provider-child'
 import { previousExitUnverifiableRefusal } from '../termination/structured-agent-session-child-close'
 
+/** One message may need its agent started again for its permission, its tools, or a child that was replaced. More
+ *  often than this it is going round in circles, a new process every few seconds, and nobody would see it. */
+const MAX_STARTS_FOR_ONE_INPUT = 6
+
 const neverReachedAgent = () => ({
   failure: agentSessionFailureFact('restartFailed', { neverReachedAgent: true })
 })
@@ -42,6 +46,7 @@ export async function beginStructuredAgentSessionInputHandover(
 ): Promise<StructuredAgentSessionPendingHandover | null> {
   let binding = awaitedChild
   let recorder = deps.recordRanOptions?.(sessionId, binding.fence)
+  let starts = 0
   const ownsInput = () => deps.sessions.get(sessionId) === session
   const isBound = () => deps.sessions.get(sessionId) === session && session.child === binding
   const isCurrent = () => isBound() && !binding.close
@@ -110,6 +115,11 @@ export async function beginStructuredAgentSessionInputHandover(
         // Never reached a child; a kept child lacking the launch's tools gets nothing, so a retry works.
         const restartFailed = () =>
           deps.serialize(sessionId, () => failed(neverReachedAgent(), binding.fence))
+        starts += 1
+        if (starts > MAX_STARTS_FOR_ONE_INPUT) {
+          console.warn('[agent-session] a message was given up: its agent was started again and again', reason)
+          return restartFailed()
+        }
         try {
           const mode = await waitForPromiseWithSignal(
             deps.serialize(sessionId, async () => {
