@@ -26,9 +26,11 @@ import { resolveLiveDirectPermissionMode } from './pelago-direct-local-commands'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import type { RunPelagoDirectSessionTurnParams } from './pelago-direct-session-types'
 import { toolsForDirectMode } from './pelago-direct-tool-policy'
+import { noteSessionTurn } from './pelago-direct-turn-external-reads'
 import { buildDirectTurnSystemPrompts } from './pelago-direct-turn-prompts'
 
 export function resolveTurnIdentityAndAuthority(args: RunPelagoDirectSessionTurnParams) {
+  noteSessionTurn(args.sessionId, args.turnId)
   const sessionBotToken = args.botToolsToken?.trim() || undefined
   const liveBot = args.readBot ? args.readBot() : args.bot
   const isBotHomeSession = args.isBotHomeSession ?? (liveBot !== null && args.initialBotId !== null)

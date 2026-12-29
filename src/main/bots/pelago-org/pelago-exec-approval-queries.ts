@@ -1,6 +1,8 @@
 // Types and matching/query helpers for live execution approval waiters.
 import { isSameVaultCall } from '../../../shared/ztc-bots/pelago-credential-vault-calls'
 import type { PelagoGovernanceAction } from '../../../shared/ztc-bots/pelago-governance-contract'
+import type { StandingOfferGrant } from '../../pelago-direct/pelago-direct-standing-approval'
+import { hasTurnReadExternalContent } from '../../pelago-direct/pelago-direct-turn-external-reads'
 import type { VaultStandingCallRequest } from '../pelago-vault/pelago-credential-vault-owner-words'
 import {
   isSameApprovalMatter,
@@ -50,6 +52,8 @@ export type PendingExecutionProposal = {
   matter?: ApprovalMatter
   /** Set when the owner may allow this call of a saved service for good. */
   vaultCall?: VaultStandingCallRequest
+  /** Set when the owner may allow this work or host tool operation for good. */
+  standingOffer?: StandingOfferGrant
   ready?: Promise<PendingExecutionReady>
   subscribers: Map<symbol, WaiterSubscriber>
 }
@@ -98,6 +102,35 @@ export function findPendingProposalIdsForVaultCall(
         vaultCall.entryUpdatedAt === request.entryUpdatedAt &&
         isSameVaultCall(vaultCall.call, request.call)
     )
+    .map((w) => w.proposalId)
+}
+
+export function findPendingProposalIdsForStandingOffer(
+  proposals: Iterable<PendingExecutionProposal>,
+  grant: StandingOfferGrant
+): string[] {
+  return Array.from(proposals)
+    .filter((w) => {
+      const offer = w.standingOffer
+      if (!offer || w.matter?.governancePolicy === 'approval') {
+        return false
+      }
+      if (grant.what.kind === 'work') {
+        return (
+          offer.what.kind === 'work' &&
+          (grant.botId === null || offer.botId === grant.botId) &&
+          !hasTurnReadExternalContent(w.sessionId)
+        )
+      }
+      return (
+        offer.what.kind === 'tool' &&
+        Boolean(grant.serverDigest) &&
+        offer.what.serverId === grant.what.serverId &&
+        offer.serverDigest === grant.serverDigest &&
+        (grant.what.tool === null || offer.what.tool === grant.what.tool) &&
+        (grant.botId === null || offer.botId === grant.botId)
+      )
+    })
     .map((w) => w.proposalId)
 }
 

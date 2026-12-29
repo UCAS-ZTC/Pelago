@@ -36,6 +36,10 @@ import {
   isBackgroundJobStoppedFailure,
   recordCollabPostExecutionAudit
 } from './pelago-direct-background-promotion-dispatch'
+import {
+  noteMcpExternalRead,
+  noteSandboxedExternalRead
+} from './pelago-direct-turn-external-reads'
 import type { PinnedVaultApprovalState } from './pelago-direct-vault-precheck'
 
 export { makeDirectToolResult }
@@ -74,16 +78,17 @@ export async function dispatchDirectMcpToolCall(args: {
       return { ...out, untrustedSourceLabel: mcpLabel }
     },
     onBackgroundSettled: async (job, result) => {
-      await recordPostExecutionAudit(call, parsedArgs, ctx, preAudit, {
-        isError: result ? result.isError : true,
-        interrupted: isBackgroundJobStoppedFailure(job)
-      })
+      const isError = result ? result.isError : true
+      const interrupted = isBackgroundJobStoppedFailure(job)
+      noteMcpExternalRead(mcpMeta, ctx, { isError, interrupted })
+      await recordPostExecutionAudit(call, parsedArgs, ctx, preAudit, { isError, interrupted })
     }
   })
   if (mcpStep.promoted) {
     return mcpStep.outcome
   }
   const mcpOut = mcpStep.result
+  noteMcpExternalRead(mcpMeta, ctx, { isError: mcpOut.isError, interrupted: ctx.signal.aborted })
   await recordPostExecutionAudit(call, parsedArgs, ctx, preAudit, {
     isError: mcpOut.isError,
     interrupted: ctx.signal.aborted
@@ -208,10 +213,12 @@ export async function dispatchDirectSandboxedToolCall(args: {
       ...(pinnedBrowserTarget ? { pinnedBrowserTarget } : {})
     })
   const approvedSensitivePaths = collectApprovedSensitiveReadPaths(toolName, parsedArgs, liveCtx)
-  const invokeSandboxed = (jobSignal: AbortSignal) =>
-    approvedSensitivePaths.length > 0
+  const invokeSandboxed = (jobSignal: AbortSignal) => {
+    noteSandboxedExternalRead(toolName, parsedArgs, liveCtx)
+    return approvedSensitivePaths.length > 0
       ? withApprovedSensitiveReadPath(approvedSensitivePaths, () => runSandboxed(jobSignal))
       : runSandboxed(jobSignal)
+  }
   const defaultExternalLabel =
     toolName === 'web_fetch' ||
     toolName === 'web_search' ||

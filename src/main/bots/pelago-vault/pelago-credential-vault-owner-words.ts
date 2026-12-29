@@ -1,4 +1,5 @@
 // What the owner writes for employees, and the addresses they allow for good.
+import type { PelagoComputerUse } from '../../../shared/ztc-bots/pelago-company-tool'
 import {
   isSameVaultCall,
   matchesVaultAllowedHost,
@@ -83,5 +84,43 @@ export function allowCallForGood(
     )
   }
   entry.standingCalls = next
+  return true
+}
+
+/** Removes matching standing calls from a saved web service entry. Returns removed calls for audit. */
+export function removeStandingCallsMatching(
+  entry: StoredVaultEntry | undefined,
+  matches: (call: PelagoVaultStandingCall) => boolean,
+  now = Date.now()
+): PelagoVaultStandingCall[] {
+  const existing = entry?.standingCalls ?? []
+  if (!entry || existing.length === 0) {
+    return []
+  }
+  const removed = existing.filter(matches)
+  if (removed.length === 0) {
+    return []
+  }
+  const remaining = existing.filter((call) => !matches(call))
+  if (remaining.length > 0) {
+    entry.standingCalls = remaining
+  } else {
+    delete entry.standingCalls
+  }
+  entry.updatedAt = now
+  return removed
+}
+
+/** Changes `computer.use` ('free' | 'ask') on a saved server entry without altering secrets. */
+export function updateComputerUse(
+  entry: StoredVaultEntry | undefined,
+  use: PelagoComputerUse,
+  now = Date.now()
+): boolean {
+  if (!entry?.computer || entry.computer.use === use) {
+    return false
+  }
+  entry.computer = { ...entry.computer, use }
+  entry.updatedAt = now
   return true
 }

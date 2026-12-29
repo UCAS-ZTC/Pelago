@@ -16,23 +16,40 @@ import {
   GmailReadParams,
   GmailSearchParams
 } from '../../../../shared/rpc-contract/google-read-params'
+import { markTurnReadExternalContent } from '../../../pelago-direct/pelago-direct-turn-external-reads'
 import { defineMethod } from '../core'
-import { googleApiForCaller } from '../google-caller-api'
+import { googleApiForCaller, resolveGoogleCallerIdentity } from '../google-caller-api'
+
+function noteBotEmailRead(
+  params: { botToken?: string; callerSessionId?: string },
+  context: Parameters<typeof resolveGoogleCallerIdentity>[1]
+): void {
+  const caller = resolveGoogleCallerIdentity(params, context)
+  if (caller.kind === 'bot' && caller.sessionId) {
+    markTurnReadExternalContent(caller.sessionId)
+  }
+}
 
 export const GOOGLE_READ_METHODS = [
   defineMethod({
     name: 'google.gmail.search',
     permission: 'workspace',
     params: GmailSearchParams,
-    handler: async (params, context) =>
-      searchGmail(await googleApiForCaller(params, context), params)
+    handler: async (params, context) => {
+      const api = await googleApiForCaller(params, context)
+      noteBotEmailRead(params, context)
+      return searchGmail(api, params)
+    }
   }),
   defineMethod({
     name: 'google.gmail.read',
     permission: 'workspace',
     params: GmailReadParams,
-    handler: async (params, context) =>
-      readGmail(await googleApiForCaller(params, context, [params.ref]), params)
+    handler: async (params, context) => {
+      const api = await googleApiForCaller(params, context, [params.ref])
+      noteBotEmailRead(params, context)
+      return readGmail(api, params)
+    }
   }),
   defineMethod({
     name: 'google.gmail.attachment',

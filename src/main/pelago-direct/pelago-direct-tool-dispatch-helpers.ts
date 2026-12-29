@@ -69,6 +69,7 @@ export type DirectToolDispatchContext = DirectReadSandboxOptions &
     botToolsToken?: string
     getBotToolsToken?: () => string | undefined
     launchDirectory: string
+    turnId?: string
     turnScope: AgentJournalTurnScope
     permissionMode: PelagoDirectPermissionMode
     interactionMode: PelagoDirectInteractionMode

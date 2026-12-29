@@ -1417,6 +1417,11 @@ import {
   PelagoRestartCheckGetParams
 } from '../ztc-bots/pelago-restart-check-contract'
 import {
+  PelagoStandingAllowParams,
+  PelagoStandingListParams,
+  PelagoStandingRevokeParams
+} from '../ztc-bots/pelago-standing-permission'
+import {
   PelagoStorageDiagnosticsParams,
   PelagoStorageReclaimParams
 } from '../ztc-bots/pelago-storage-reclaim-contract'
@@ -1847,6 +1852,9 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.slack.setPostAs': BotSlackPostAs,
   'bots.slack.setUpApp': BotSlackSetUp,
   'bots.slack.state': BotSlackBot,
+  'bots.standing.allow': PelagoStandingAllowParams,
+  'bots.standing.list': PelagoStandingListParams,
+  'bots.standing.revoke': PelagoStandingRevokeParams,
   'bots.suggest': BotSuggest,
   'bots.suggestions.dismiss': BotSuggestionAct,
   'bots.suggestions.start': BotSuggestionAct,

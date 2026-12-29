@@ -12,6 +12,7 @@ import {
 import type { MatterScope } from './pelago-direct-matter-scope'
 import { sanitizeMcpSingleLineLabel, type PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+import type { StandingOfferGrant } from './pelago-direct-standing-approval'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import type { DirectToolDispatchContext } from './pelago-direct-tool-dispatch-helpers'
 import { readDirectArgStr } from './pelago-direct-tool-exec-audit'
@@ -41,6 +42,7 @@ export function buildExecutionApprovalRequest(args: {
   browserFields: ReturnType<typeof extractBrowserActionProposalFields>
   diffPreview: string | undefined
   matterScope: MatterScope | null
+  standingOffer?: StandingOfferGrant
 }): {
   waitNotice: string
   request: Parameters<ExecutionGovernanceBridge['requestApproval']>[0]
@@ -61,7 +63,8 @@ export function buildExecutionApprovalRequest(args: {
     precheckedA2a,
     browserFields,
     diffPreview,
-    matterScope
+    matterScope,
+    standingOffer
   } = args
 
   const gitPriorAnchor =
@@ -201,6 +204,8 @@ export function buildExecutionApprovalRequest(args: {
       priorSha256: preApprovalSnap?.sha256 ?? null,
       governancePolicy,
       matterScope,
+      ...(standingOffer ? { standingOffer } : {}),
+      ...(ctx.turnId ? { turnId: ctx.turnId } : {}),
       extraSecrets: ctx.secrets,
       signal: ctx.signal
     }

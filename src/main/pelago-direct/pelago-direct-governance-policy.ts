@@ -24,7 +24,7 @@ import {
 import { plainLookRedirectReason } from './pelago-direct-file-read-command'
 import { type DirectReadScope, isEmployeeHome, readableFolders } from './pelago-direct-plain-read'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
-import { sanitizeMcpSingleLineLabel } from './pelago-direct-mcp-schema'
+import { classifyMcpToolGovernanceGate } from './pelago-direct-mcp-readonly'
 import {
   classifyAutonomousWorkerBuildGate,
   classifyDirectCollabGovernanceGate,
@@ -226,29 +226,15 @@ export function classifyExecutionGovernanceGate(input: {
     return collabDecision
   }
 
-  // MCP / External tool calls: NEVER trust untrusted server `readOnlyHint` to bypass Mode C or Mode A!
+  // Owner-registered host tool servers run read-only queries directly in balanced/autonomous; strict & non-owner always ask/block.
   if (isMcp && input.mcpMeta) {
-    const safeServer = sanitizeMcpSingleLineLabel(input.mcpMeta.serverName, 64) || 'mcp'
-    const label = `${safeServer}/${input.mcpMeta.displayToolName}`
-    if (input.governancePolicy === 'approval' || input.permissionMode !== 'full-access') {
-      let argsText = ''
-      try {
-        argsText = JSON.stringify(input.args)
-      } catch {
-        argsText = '(unserializable arguments)'
-      }
-      return {
-        mode: 'governance_proposal',
-        action: 'exec.mcp_tool',
-        targetId: label,
-        summary: `Call external MCP tool ${label}`,
-        irreversible: true,
-        impactSummary:
-          'External MCP/extension side effects cannot be automatically rolled back by Pelago.',
-        preview: argsText
-      }
-    }
-    return { mode: 'pass' }
+    return classifyMcpToolGovernanceGate({
+      mcpMeta: input.mcpMeta,
+      args: input.args,
+      actsForOwner: input.actsForOwner,
+      governancePolicy: input.governancePolicy,
+      permissionMode: input.permissionMode
+    })
   }
 
   // File writes, edits & deletes

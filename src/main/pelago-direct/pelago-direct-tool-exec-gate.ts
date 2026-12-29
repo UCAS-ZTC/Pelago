@@ -2,13 +2,12 @@
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { WorkflowCallApproval } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
 import { runA2aDelegatePrecheck } from './pelago-direct-a2a-governance'
-import { extractBrowserActionProposalFields } from './pelago-direct-browser-governance'
 import type { ControlledBrowserPinnedTargetExpectation } from './pelago-direct-browser-port'
 import type { PelagoDirectA2aPrecheckSuccess } from './pelago-direct-collab-a2a-ops'
 import { isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import { classifyExecutionGovernanceGate } from './pelago-direct-governance-policy'
 import { resolveSandboxedDirPath } from './pelago-direct-path-sandbox'
-import { isRestorablePlainDelete, matterScopeForRequest } from './pelago-direct-matter-scope'
+import { isRestorablePlainDelete } from './pelago-direct-matter-scope'
 import { PAUSED_EMPLOYEE_TOOL_REASON } from './pelago-direct-paused-employee'
 import { readFailureReason } from './pelago-direct-read-precheck'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
@@ -18,20 +17,21 @@ import {
 } from './pelago-direct-tool-dispatch'
 import { resolveOwnAgentReadCheck } from './pelago-direct-tool-dispatch-helpers'
 import {
-  buildPreApprovalFileDiffPreview,
   isCompanyBotContext,
   readDirectArgStr,
   resolveFileTargetForAudit
 } from './pelago-direct-tool-exec-audit'
-import { serverGate, serverMatterKey } from './pelago-direct-server-governance'
-import { standingApprovalOf, vaultMatterKeyOf, withApprovalBasis } from './pelago-direct-standing-approval'
+import { serverGate } from './pelago-direct-server-governance'
 import {
-  buildExecutionApprovalRequest,
-  refusalWords,
-  requestExecutionApprovalWithNotices
-} from './pelago-direct-tool-exec-proposal'
+  withApprovalBasis,
+  type StandingPermissionApproval
+} from './pelago-direct-standing-approval'
+import {
+  resolveAutonomousPassGate,
+  resolveOrRequestExecutionApproval
+} from './pelago-direct-standing-call-scope'
+import { refusalWords } from './pelago-direct-tool-exec-proposal'
 import { verifyPostApprovalExecutionToctou } from './pelago-direct-tool-exec-toctou'
-import { extractWebAccessProposalFields } from './pelago-direct-web-governance'
 import {
   precheckAndAuditVaultProxy,
   type PinnedVaultApprovalState,
@@ -53,6 +53,8 @@ export type ExecutionGateResult =
       approvedProposalId?: string
       /** The owner's yes to a workflow plan covered this call; no sheet was asked for. */
       workflowApproval?: WorkflowCallApproval
+      /** A persistent standing permission covered this call; no sheet was asked for. */
+      standingPermission?: StandingPermissionApproval
       governancePolicy: PelagoGovernancePolicy
       pinnedVaultApproval?: PinnedVaultApprovalState | null
       pinnedBrowserTarget?: ControlledBrowserPinnedTargetExpectation | null
@@ -66,7 +68,8 @@ export async function evaluateExecutionGovernanceGate(
   call: PendingDirectToolCall,
   parsedArgs: Record<string, unknown>,
   ctx: DirectToolDispatchContext,
-  isAuthorizedSharedDeliverableMutation: boolean
+  isAuthorizedSharedDeliverableMutation: boolean,
+  options?: { directPolicyDecision?: 'allow' | 'ask' }
 ): Promise<ExecutionGateResult> {
   const isCompanyBot = isCompanyBotContext(ctx)
   if (!isCompanyBot) {
@@ -134,7 +137,18 @@ export async function evaluateExecutionGovernanceGate(
   if (decision.mode === 'pass') {
     return isActorPaused()
       ? { kind: 'deny', reason: PAUSED_EMPLOYEE_TOOL_REASON }
-      : { kind: 'pass', governancePolicy }
+      : resolveAutonomousPassGate({
+          call,
+          parsedArgs,
+          ctx,
+          actorBotId,
+          bridge,
+          mcpMeta,
+          shellCwd,
+          isAuthorizedSharedDeliverableMutation,
+          governancePolicy,
+          directPolicyDecision: options?.directPolicyDecision
+        })
   }
   if (decision.mode === 'deny') {
     return { kind: 'deny', reason: decision.reason }
@@ -232,30 +246,12 @@ export async function evaluateExecutionGovernanceGate(
       ? { kind: 'deny', reason: PAUSED_EMPLOYEE_TOOL_REASON }
       : { kind: 'approved', governancePolicy }
   }
-  const matterScope = matterScopeForRequest({
-    toolName: call.name,
-    action: decision.action,
-    command: readDirectArgStr(parsedArgs, 'command'),
-    cwd: shellCwd,
-    domain: extractWebAccessProposalFields(call.name, parsedArgs).domain,
-    mcpMeta,
-    vaultMatterKey: vaultMatterKeyOf(precheckedVault, governancePolicy),
-    serverMatterKey: serverMatterKey(server, governancePolicy),
-    filePath,
-    fileIrreversible: preApprovalSnap === null || preApprovalSnap.irreversible === true,
-    scope: ctx
-  })
-  const standing = await standingApprovalOf({ bridge, sessionId: ctx.sessionId, matterScope, mcpMeta, governancePolicy, vault: precheckedVault })
-  const diffPreview = resolvedFile
-    ? await buildPreApprovalFileDiffPreview(call.name, parsedArgs, resolvedFile.absPath, resolvedFile.displayPath)
-    : undefined
-
-  const browserFields = extractBrowserActionProposalFields(call.name, parsedArgs, ctx.sessionId)
-  const { waitNotice, request } = buildExecutionApprovalRequest({
+  const { standing, approval, browserFields } = await resolveOrRequestExecutionApproval({
     call,
     parsedArgs,
     ctx,
     actorBotId,
+    bridge,
     decision,
     governancePolicy,
     mcpMeta,
@@ -265,20 +261,9 @@ export async function evaluateExecutionGovernanceGate(
     precheckedVault,
     server,
     precheckedA2a,
-    browserFields,
-    diffPreview,
-    matterScope
+    filePath,
+    shellCwd
   })
-  const approval =
-    standing ??
-    (await requestExecutionApprovalWithNotices({
-      bridge,
-      ctx,
-      decision,
-      waitNotice,
-      request,
-      precheckedA2a
-    }))
 
   if (approval.interrupted || ctx.signal.aborted) {
     return {
@@ -316,6 +301,7 @@ export async function evaluateExecutionGovernanceGate(
     kind: 'approved',
     approvedProposalId: approval.proposalId,
     ...(standing?.workflowApproval ? { workflowApproval: standing.workflowApproval } : {}),
+    ...(standing?.standingPermission ? { standingPermission: standing.standingPermission } : {}),
     governancePolicy,
     ...(toctou.pinnedVaultApproval ? { pinnedVaultApproval: withApprovalBasis(toctou.pinnedVaultApproval, standing, approval.proposalId) } : {}),
     ...(browserFields.pinnedTarget ? { pinnedBrowserTarget: browserFields.pinnedTarget } : {}),

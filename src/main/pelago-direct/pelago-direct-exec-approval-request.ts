@@ -5,6 +5,7 @@ import type {
   PelagoExecutionGovernanceAction
 } from '../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
+import type { PelagoStandingOffer } from '../../shared/ztc-bots/pelago-standing-permission'
 import { mainSessionOf } from '../bots/pelago-model-routing/pelago-model-subrun-slots'
 import {
   abortExecutionApprovalProposal,
@@ -16,6 +17,10 @@ import {
 } from '../bots/pelago-org/pelago-exec-approval-registry'
 import { resolveApprovalMatter } from '../bots/pelago-org/pelago-matter-approval-grants'
 import { approveIfMatterIsApproved } from '../bots/pelago-org/pelago-matter-late-approval'
+import {
+  isExternalEventWorkflowSession,
+  resolveStandingActorBot
+} from '../bots/pelago-org/pelago-standing-permissions'
 import { scheduledTaskOfChat } from '../bots/pelago-org/pelago-unattended-work'
 import type { VaultStandingCallRequest } from '../bots/pelago-vault/pelago-credential-vault-owner-words'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -29,6 +34,8 @@ import {
 import type { MatterScope } from './pelago-direct-matter-scope'
 import { collectActiveModelFabricVaultSecrets } from './pelago-direct-model-catalog'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+import type { StandingOfferGrant } from './pelago-direct-standing-approval'
+import { hasTurnReadExternalContent } from './pelago-direct-turn-external-reads'
 
 export type ExecutionApprovalRequestInput = {
   sessionId: string
@@ -65,6 +72,8 @@ export type ExecutionApprovalRequestInput = {
   priorSha256?: string | null
   governancePolicy: PelagoGovernancePolicy
   matterScope?: MatterScope | null
+  standingOffer?: StandingOfferGrant
+  turnId?: string
   extraSecrets?: readonly string[]
   signal?: AbortSignal
   /** Called once the request waits: with the manager's name (or null for the owner) and its proposal id. */
@@ -99,10 +108,11 @@ export async function requestExecutionApprovalOnHost(
   const actor = resolveGovernanceActorInfo(runtime, input.sessionId, input.botId)
   // A sub-agent asks for the task, or the scheduled run, of its main agent.
   const mainSessionId = mainSessionOf(input.sessionId)
-  const [delegationId, vaultSecrets, foundMatter] = await Promise.all([
+  const [delegationId, vaultSecrets, foundMatter, isEventWorkflow] = await Promise.all([
     resolveActiveGovernanceDelegationId(runtime, mainSessionId),
     collectActiveModelFabricVaultSecrets().catch(() => []),
-    input.matterScope ? resolveApprovalMatter(runtime, input.sessionId) : null
+    input.matterScope ? resolveApprovalMatter(runtime, input.sessionId) : null,
+    input.standingOffer ? isExternalEventWorkflowSession(runtime, input.sessionId) : false
   ])
   if (input.signal?.aborted) {
     return { approved: false, interrupted: true, note: 'Session ended before approval.' }
@@ -170,6 +180,27 @@ export async function requestExecutionApprovalOnHost(
     }
   }
 
+  let offer: PelagoStandingOffer | undefined
+  let resolvedStandingOffer: StandingOfferGrant | undefined
+  if (input.standingOffer && input.governancePolicy !== 'approval' && !isEventWorkflow) {
+    if (input.standingOffer.what.kind === 'work') {
+      const effectiveBot = hasTurnReadExternalContent(input.sessionId, input.turnId)
+        ? null
+        : resolveStandingActorBot(runtime, input.sessionId, input.botId)
+      if (effectiveBot) {
+        offer = { bot: effectiveBot, what: { kind: 'work' } }
+        resolvedStandingOffer = { botId: effectiveBot.id, what: { kind: 'work' } }
+      }
+    } else if (input.standingOffer.serverDigest) {
+      offer = { bot: null, what: input.standingOffer.what }
+      resolvedStandingOffer = {
+        botId: null,
+        what: input.standingOffer.what,
+        serverDigest: input.standingOffer.serverDigest
+      }
+    }
+  }
+
   const scheduledTask = delegationId ? null : scheduledTaskOfChat(runtime, mainSessionId, actor.botId)
   const secrets = mergeGovernanceSecrets(vaultSecrets, input.extraSecrets)
   const scrubLine = (s: string, maxLen: number) => scrubDirectToolText(s, secrets).slice(0, maxLen)
@@ -211,6 +242,7 @@ export async function requestExecutionApprovalOnHost(
     ...(input.priorSha256 !== undefined ? { priorSha256: input.priorSha256 } : {}),
     governancePolicy: input.governancePolicy,
     ...(input.matterScope && matter ? { matterScope: input.matterScope.kind } : {}),
+    ...(offer ? { offer } : {}),
     ...(scheduledTask ? { scheduledTask: scrubLine(scheduledTask, 160) } : {}),
     ...(matter && foundMatter?.largerTaskTitle
       ? { matterTaskTitle: scrubLine(foundMatter.largerTaskTitle, 160) }
@@ -233,6 +265,7 @@ export async function requestExecutionApprovalOnHost(
     ...(input.callKey ? { callKey: input.callKey } : {}),
     ...(matter ? { matter } : {}),
     vaultCall: input.vaultCall,
+    ...(resolvedStandingOffer ? { standingOffer: resolvedStandingOffer } : {}),
     ready,
     signal: input.signal
   })

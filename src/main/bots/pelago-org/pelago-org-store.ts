@@ -50,8 +50,9 @@ import {
   type PelagoOrgPruneResult
 } from './pelago-org-rows'
 import * as proposalQ from './pelago-proposal-queries'
+import * as standingQ from './pelago-standing-permission-queries'
 
-export const PELAGO_ORG_SCHEMA_VERSION = 3
+export const PELAGO_ORG_SCHEMA_VERSION = 4
 
 const ORG_PRUNE_EVERY_WRITES = 100
 const ORG_PRUNE_INTERVAL_MS = 6 * 60 * 60 * 1_000
@@ -149,6 +150,7 @@ export class PelagoOrgStore {
         }
         proposalQ.ensureProposalMigrations(conn)
         ensureDepartmentAndGroupMetaMigrations(conn)
+        standingQ.ensureStandingPermissionMigrations(conn)
       }
     })
     return new PelagoOrgStore(db)
@@ -273,4 +275,13 @@ export class PelagoOrgStore {
   upsertGroupMetaWithPurposePrecondition = (input: deptQ.PelagoGroupMetaUpsertRowInput, expectedPurposeSignature: string, now = Date.now()) =>
     deptQ.upsertGroupMetaWithPurposePreconditionRow(this.db, input, expectedPurposeSignature, now)
   deleteGroupMeta = (id: string): boolean => deptQ.deleteGroupMetaRow(this.db, id)
+  listStandingPermissions = () => standingQ.listStandingPermissionRows(this.db)
+  getStandingPermission = (id: string) => standingQ.getStandingPermissionRow(this.db, id)
+  upsertStandingPermission = (input: standingQ.StandingPermissionUpsertInput, now = Date.now()) =>
+    standingQ.upsertStandingPermissionRow(this.db, input, now)
+  deleteStandingPermission = (id: string): boolean => standingQ.deleteStandingPermissionRow(this.db, id)
+  deleteStandingPermissionsForBot = (botId: string): number => standingQ.deleteStandingPermissionsForBotRows(this.db, botId)
+  deleteStandingPermissionsForServer = (serverId: string): number => standingQ.deleteStandingPermissionsForServerRows(this.db, serverId)
+  recordStandingPermissionUsesBatch = (updates: readonly standingQ.StandingPermissionUseDelta[]): number =>
+    standingQ.recordStandingPermissionUsesBatch(this.db, updates)
 }

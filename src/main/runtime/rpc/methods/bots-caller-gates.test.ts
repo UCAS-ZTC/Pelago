@@ -705,7 +705,9 @@ describe('R2-01 & R2-08 Unified control-plane RPC gates (5 caller profiles x 2 h
       'pelago-company-tool-methods.ts',
       'pelago-controlled-browser-methods.ts',
       'pelago-credential-vault-methods.ts',
-      'pelago-department-aux-methods.ts'
+      'pelago-department-aux-methods.ts',
+      // What the owner allows for good covers vault entries and servers: the same rule as the vault's own methods.
+      'pelago-standing-permission-methods.ts'
     ])
     const entries = readdirSync(methodsDir).filter(
       (name) =>

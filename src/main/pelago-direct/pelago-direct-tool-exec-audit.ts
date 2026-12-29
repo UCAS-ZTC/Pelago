@@ -15,10 +15,15 @@ import {
   type PelagoBrowserAuditMeta
 } from './pelago-direct-browser-governance'
 import type { WorkflowCallApproval } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
+import type { StandingPermissionApproval } from './pelago-direct-standing-approval'
 import { isStrictReadOnlyShellCommand } from './pelago-direct-governance-policy'
 import { isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import { isOwnAgentRead, isOwnCliRead } from './pelago-direct-own-cli-read'
-import { sanitizeMcpSingleLineLabel } from './pelago-direct-mcp-schema'
+import {
+  normalizeExecutionAuditGrant,
+  recordMcpToolPostAudit,
+  type ExecutionAuditApprovalGrant
+} from './pelago-direct-mcp-meta'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import type { DirectToolDispatchContext } from './pelago-direct-tool-dispatch'
 import { resolveOwnAgentReadCheck } from './pelago-direct-tool-dispatch-helpers'
@@ -61,6 +66,8 @@ export type PreExecutionAuditState = {
   workspaceBefore?: WorkspaceFingerprintSnapshot | null
   /** The workflow plan whose confirmation covered this call. */
   workflowApproval?: WorkflowCallApproval
+  /** The standing permission that let this call run without asking. */
+  standingPermission?: StandingPermissionApproval
 }
 
 /** Captures pre-mutation file snapshot or git HEAD anchor right before running a company bot tool call. */
@@ -69,13 +76,20 @@ export async function capturePreExecutionAuditState(
   parsedArgs: Record<string, unknown>,
   ctx: DirectToolDispatchContext,
   isAuthorizedSharedDeliverableMutation: boolean,
-  approvedProposalId?: string,
-  workflowApproval?: WorkflowCallApproval
+  approvedProposalIdOrGrant?: string | ExecutionAuditApprovalGrant,
+  workflowApprovalArg?: WorkflowCallApproval,
+  standingPermissionArg?: StandingPermissionApproval
 ): Promise<PreExecutionAuditState> {
+  const { approvedProposalId, workflowApproval, standingPermission } = normalizeExecutionAuditGrant(
+    approvedProposalIdOrGrant,
+    workflowApprovalArg,
+    standingPermissionArg
+  )
   const isCompanyBot = isCompanyBotContext(ctx)
   const bridge = ctx.pelagoDirectCollab?.executionGovernance
+  const standing = standingPermission ? { standingPermission } : {}
   if (!isCompanyBot || !bridge) {
-    return { approvedProposalId }
+    return { approvedProposalId, ...standing }
   }
 
   if (
@@ -83,7 +97,7 @@ export async function capturePreExecutionAuditState(
   ) {
     const resolvedFile = await resolveFileTargetForAudit(call.name, parsedArgs, ctx)
     if (!resolvedFile.ok) {
-      return { approvedProposalId }
+      return { approvedProposalId, ...standing }
     }
     const before = await bridge.capturePreFileSnapshot({
       absPath: resolvedFile.absPath,
@@ -92,7 +106,7 @@ export async function capturePreExecutionAuditState(
       isBotHomeSession: ctx.isBotHomeSession === true,
       worktreeId: ctx.worktreeId
     })
-    return { approvedProposalId, fileTarget: { ...resolvedFile, before } }
+    return { approvedProposalId, ...standing, fileTarget: { ...resolvedFile, before } }
   }
 
   if (call.name === 'run_shell') {
@@ -109,10 +123,10 @@ export async function capturePreExecutionAuditState(
     const workspaceBefore = skipFingerprint
       ? null
       : await captureWorkspaceFingerprint(ctx.launchDirectory).catch(() => null)
-    return { approvedProposalId, gitBefore, workspaceBefore }
+    return { approvedProposalId, ...standing, gitBefore, workspaceBefore }
   }
 
-  return { approvedProposalId, ...(workflowApproval ? { workflowApproval } : {}) }
+  return { approvedProposalId, ...(workflowApproval ? { workflowApproval } : {}), ...standing }
 }
 
 /** Records reversible file/git snapshots or irreversible shell/MCP audit logs (always auditing irreversible attempts). */
@@ -163,6 +177,7 @@ export async function recordPostExecutionAudit(
       before: pre.fileTarget.before,
       diffPreview: outcome.diffPatch,
       approvedProposalId: pre.approvedProposalId,
+      standingPermission: pre.standingPermission,
       extraSecrets: ctx.secrets
     })
     return
@@ -210,6 +225,7 @@ export async function recordPostExecutionAudit(
         ...(outcome.interrupted ? { interrupted: true } : {})
       },
       approvedProposalId: pre.approvedProposalId,
+      standingPermission: pre.standingPermission,
       extraSecrets: ctx.secrets
     })
     return
@@ -239,25 +255,11 @@ export async function recordPostExecutionAudit(
 
   const mcpMeta = ctx.mcpToolMeta?.get(call.name)
   if (mcpMeta) {
-    const safeServer = sanitizeMcpSingleLineLabel(mcpMeta.serverName, 64) || 'mcp'
-    const label = `${safeServer}/${mcpMeta.displayToolName}`
-    await bridge.recordIrreversibleAudit({
-      sessionId: ctx.sessionId,
-      botId,
-      action: 'exec.mcp_tool',
-      targetId: label,
-      summary: pre.workflowApproval
-        ? `Executed MCP tool ${label}, approved with the plan of workflow "${pre.workflowApproval.workflow}" v${pre.workflowApproval.version}${pre.workflowApproval.trial ? ' (trial)' : ''}`
-        : `Executed MCP tool ${label}`,
-      details: {
-        server: safeServer,
-        tool: mcpMeta.displayToolName,
-        ...(pre.workflowApproval ? { workflowApproval: pre.workflowApproval } : {}),
-        isError: outcome.isError,
-        ...(outcome.interrupted ? { interrupted: true } : {})
-      },
-      approvedProposalId: pre.approvedProposalId,
-      extraSecrets: ctx.secrets
+    await recordMcpToolPostAudit({
+      ...commonAudit,
+      mcpMeta,
+      workflowApproval: pre.workflowApproval,
+      standingPermission: pre.standingPermission
     })
     return
   }
@@ -271,6 +273,7 @@ export async function recordPostExecutionAudit(
         before: pre.gitBefore,
         command,
         approvedProposalId: pre.approvedProposalId,
+        standingPermission: pre.standingPermission,
         extraSecrets: ctx.secrets
       })
       if (recordedGit) {
@@ -308,6 +311,7 @@ export async function recordPostExecutionAudit(
         ...(workspaceChanges ? { workspaceChanges } : {})
       },
       approvedProposalId: pre.approvedProposalId,
+      standingPermission: pre.standingPermission,
       extraSecrets: ctx.secrets
     })
   }

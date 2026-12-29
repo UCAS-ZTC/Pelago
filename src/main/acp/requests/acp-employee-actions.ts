@@ -47,19 +47,20 @@ export class AcpEmployeeActions {
   ) {}
 
   /** `isHistory`: told again when a chat reopens. An open call is worth knowing then, an ended one is recorded. */
-  observe(event: AcpSessionEvent, isHistory = false): void {
+  observe(event: AcpSessionEvent, isHistory = false, turnId?: string | null): void {
     if (event.kind !== 'known') {
       return
     }
     const { update } = event.notification
     if (update.sessionUpdate === 'tool_call' || update.sessionUpdate === 'tool_call_update') {
-      this.observeCall(update, isHistory || event.notification._meta?.isReplay === true)
+      this.observeCall(update, isHistory || event.notification._meta?.isReplay === true, turnId)
     }
   }
 
   private observeCall(
     update: Extract<SessionUpdate, { sessionUpdate: 'tool_call' | 'tool_call_update' }>,
-    isHistory: boolean
+    isHistory: boolean,
+    turnId?: string | null
   ): void {
     const known = this.calls.get(update.toolCallId)
     const facts = mergeAcpCall(known, update)
@@ -72,6 +73,7 @@ export class AcpEmployeeActions {
     if (known && !isHistory && this.desk.covers(this.sessionId)) {
       this.desk.ended({
         sessionId: this.sessionId,
+        ...(turnId !== undefined ? { turnId } : {}),
         callId: update.toolCallId,
         folder: this.folder,
         action: readAcpEmployeeAction(facts),

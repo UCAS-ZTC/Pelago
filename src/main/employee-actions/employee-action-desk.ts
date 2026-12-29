@@ -21,6 +21,7 @@ import {
   refusalWords,
   requestExecutionApprovalWithNotices
 } from '../pelago-direct/pelago-direct-tool-exec-proposal'
+import { noteSessionTurn } from '../pelago-direct/pelago-direct-turn-external-reads'
 import {
   partsOf,
   type EmployeeActionAnswer,
@@ -28,6 +29,7 @@ import {
   type EmployeeActionRequest,
   type EmployeeActionResult
 } from './employee-action'
+import { createEmployeeExternalReadTracker } from './employee-action-external-reads'
 import { pathsStayInside } from './employee-action-places'
 import { createEmployeeActionRecord, type RecordedCall } from './employee-action-record'
 import {
@@ -35,7 +37,7 @@ import {
   type EmployeeToolCall,
   judgeEmployeeAction
 } from './employee-action-rules'
-import { wasGivenBefore, withInstalledTools } from './employee-standing-yes'
+import { wasGivenBefore, withApprovalMeta, withInstalledTools } from './employee-standing-yes'
 import type { EmployeeSession } from './employee-tool-context'
 
 export type EmployeeActionDeskPorts = {
@@ -43,7 +45,9 @@ export type EmployeeActionDeskPorts = {
   actsForOwner: (sessionId: string, turnId: string | null) => Promise<boolean>
   context: (
     employee: EmployeeSession,
-    input: Pick<EmployeeActionRequest, 'sessionId' | 'folder' | 'permission' | 'signal'>
+    input: Pick<EmployeeActionRequest, 'sessionId' | 'folder' | 'permission' | 'signal'> & {
+      turnId?: string | null
+    }
   ) => Promise<DirectToolDispatchContext>
   /** The tool as it is installed for the employee right now; null when it is not found or does not answer. */
   installedTool: (
@@ -95,6 +99,7 @@ function asItCame(
 
 export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): EmployeeActionDesk {
   const record = createEmployeeActionRecord(ports)
+  const externalReads = createEmployeeExternalReadTracker(ports)
 
   /** Another engine calls some of the owner's tool servers by itself. */
   const noteToolUses = ({ sessionId, action, failed }: EmployeeActionResult): void => {
@@ -159,6 +164,7 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
       return refuse(refusalWords(approval))
     }
     await record.expect(request, ctx, [{ ...call, approvedProposalId: approval.proposalId }])
+    externalReads.onAllowed(request)
     return ALLOW
   }
 
@@ -181,17 +187,21 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
       if (gate.kind === 'deny' || gate.kind === 'interrupted') {
         return refuse(gate.kind === 'deny' ? gate.reason : gate.message)
       }
-      done.push({
-        ...call,
-        ...(gate.kind === 'approved' && gate.approvedProposalId
-          ? { approvedProposalId: gate.approvedProposalId }
-          : {})
-      })
+      done.push(
+        gate.kind === 'approved'
+          ? withApprovalMeta(call, {
+              proposalId: gate.approvedProposalId,
+              workflowApproval: gate.workflowApproval,
+              standingPermission: gate.standingPermission
+            })
+          : call
+      )
     }
     return done
   }
 
   const answer = async (request: EmployeeActionRequest): Promise<EmployeeActionAnswer> => {
+    noteSessionTurn(request.sessionId, request.turnId)
     const employee = ports.employeeOf(request.sessionId)
     // Full access never asks, and a turn for somebody else keeps the question it has today.
     if (
@@ -207,12 +217,14 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
     const ctx = await ports.context(employee, request)
     const governancePolicy =
       (await ctx.pelagoDirectCollab?.readGovernancePolicy().catch(() => null)) ?? 'approval'
+    await externalReads.waitPending(request.sessionId, request.signal)
     if (request.signal.aborted) {
       return refuse('The request ended before it was answered.')
     }
     const action = await withInstalledTools(request.action, (name) =>
       ports.installedTool(employee, name).catch(() => null)
     )
+    externalReads.rememberResolved(request, action)
     const verdicts = judgeEmployeeAction(action, {
       ...ctx,
       governancePolicy,
@@ -250,14 +262,19 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
       'call' in verdict && verdict.call ? [verdict.call] : []
     )
     if (answers.has('ask-in-chat')) {
-      const isGivenBefore =
-        calls.length === 1 && (await wasGivenBefore(calls[0]!, ctx, governancePolicy))
-      await record.expect(request, ctx, calls, { askedInChat: !isGivenBefore })
-      return isGivenBefore ? ALLOW : IN_CHAT
+      const prior =
+        calls.length === 1 ? await wasGivenBefore(calls[0]!, ctx, governancePolicy) : null
+      const recorded: RecordedCall[] = prior ? [withApprovalMeta(calls[0]!, prior)] : calls
+      await record.expect(request, ctx, recorded, { askedInChat: !prior })
+      if (prior) {
+        externalReads.onAllowed(request)
+      }
+      return prior ? ALLOW : IN_CHAT
     }
     const asked = verdicts.flatMap((verdict) => (verdict.answer === 'ask' ? [verdict.call] : []))
     if (asked.length === 0) {
       await record.expect(request, ctx, calls)
+      externalReads.onAllowed(request)
       return ALLOW
     }
     const approved = await askEach(asked, ctx)
@@ -266,6 +283,7 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
     }
     const others = calls.filter((call) => !asked.includes(call))
     await record.expect(request, ctx, [...approved, ...others])
+    externalReads.onAllowed(request)
     return ALLOW
   }
 
@@ -274,6 +292,7 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
     answer,
     toolServerFailed: (server) => void noteServerNotStarted(server),
     ended: (result) => {
+      externalReads.onEnded(result)
       noteToolUses(result)
       record.ended(result)
     }

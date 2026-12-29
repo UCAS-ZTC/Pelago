@@ -1,10 +1,12 @@
 // Process-wide in-memory waiter registry bridging suspended execution tool calls to durable governance proposals.
 import type { PelagoGovernanceAction } from '../../../shared/ztc-bots/pelago-governance-contract'
+import type { StandingOfferGrant } from '../../pelago-direct/pelago-direct-standing-approval'
 import type { VaultStandingCallRequest } from '../pelago-vault/pelago-credential-vault-owner-words'
 import type { ApprovalMatter } from './pelago-matter-approval-grants'
 import {
   cancelProposalSubscribersWhere,
   findPendingProposalIdsForMatter,
+  findPendingProposalIdsForStandingOffer,
   findPendingProposalIdsForVaultCall,
   matchesJoinableProposal,
   type ExecutionApprovalDecision,
@@ -117,6 +119,7 @@ export function registerExecutionApprovalWaiter(input: {
   callKey?: string
   matter?: ApprovalMatter
   vaultCall?: VaultStandingCallRequest
+  standingOffer?: StandingOfferGrant
   ready?: Promise<PendingExecutionReady>
   signal?: AbortSignal
 }): ExecutionApprovalWaiterHandle {
@@ -143,6 +146,7 @@ export function registerExecutionApprovalWaiter(input: {
     createdAt: Date.now(),
     ...(input.matter ? { matter: input.matter } : {}),
     ...(input.vaultCall ? { vaultCall: input.vaultCall } : {}),
+    ...(input.standingOffer ? { standingOffer: input.standingOffer } : {}),
     ...(input.ready ? { ready: input.ready } : {}),
     subscribers: new Map()
   }
@@ -229,6 +233,7 @@ export function getPendingExecutionApprovalWaiter(proposalId: string): {
   createdAt: number
   matter?: ApprovalMatter
   vaultCall?: VaultStandingCallRequest
+  standingOffer?: StandingOfferGrant
 } | null {
   const w = waitersByProposalId.get(proposalId)
   if (!w || w.subscribers.size === 0) {
@@ -242,7 +247,8 @@ export function getPendingExecutionApprovalWaiter(proposalId: string): {
     fingerprint: w.fingerprint,
     createdAt: w.createdAt,
     ...(w.matter ? { matter: w.matter } : {}),
-    ...(w.vaultCall ? { vaultCall: w.vaultCall } : {})
+    ...(w.vaultCall ? { vaultCall: w.vaultCall } : {}),
+    ...(w.standingOffer ? { standingOffer: w.standingOffer } : {})
   }
 }
 
@@ -254,6 +260,11 @@ export function pendingProposalIdsForMatter(matter: ApprovalMatter): string[] {
 /** Requests now waiting, of any employee, for the call the owner just allowed for good. */
 export function pendingProposalIdsForVaultCall(request: VaultStandingCallRequest): string[] {
   return findPendingProposalIdsForVaultCall(waitersByProposalId.values(), request)
+}
+
+/** Requests now waiting that a newly granted standing permission also answers. */
+export function pendingProposalIdsForStandingOffer(grant: StandingOfferGrant): string[] {
+  return findPendingProposalIdsForStandingOffer(waitersByProposalId.values(), grant)
 }
 
 /** True when any session in `sessionIds` currently has an execution tool call paused for Founder approval. */

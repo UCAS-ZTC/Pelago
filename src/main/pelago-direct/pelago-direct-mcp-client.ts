@@ -16,7 +16,8 @@ import type {
 import type { BoundMcpVaultEntry } from './pelago-direct-mcp-vault-scope'
 import {
   formatMcpCallToolResult,
-  PELAGO_DIRECT_MAX_MCP_TOOLS_PER_SERVER
+  PELAGO_DIRECT_MAX_MCP_TOOLS_PER_SERVER,
+  type McpToolAnnotations
 } from './pelago-direct-mcp-schema'
 import {
   createDirectMcpTransport,
@@ -35,11 +36,12 @@ export type RawMcpListedTool = {
   name: string
   description?: string
   inputSchema?: unknown
-  annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean }
+  annotations?: McpToolAnnotations
 }
 
 export type PelagoDirectMcpServerHandle = {
   readonly serverId: string | null
+  readonly serverTitle?: string
   readonly serverName: string
   readonly source: 'host' | 'bot'
   readonly digest: string
@@ -70,6 +72,7 @@ export class DirectMcpConnectError extends Error {
 export type PelagoDirectMcpConnectContext = {
   server: BotToolServer
   serverId?: string | null
+  serverTitle?: string
   source?: 'host' | 'bot'
   allowHostRelay?: boolean
   digest: string
@@ -136,7 +139,9 @@ async function listServerToolsBounded(
         annotations: tool.annotations
           ? {
               readOnlyHint: tool.annotations.readOnlyHint,
-              destructiveHint: tool.annotations.destructiveHint
+              destructiveHint: tool.annotations.destructiveHint,
+              idempotentHint: tool.annotations.idempotentHint,
+              openWorldHint: tool.annotations.openWorldHint
             }
           : undefined
       })
@@ -249,6 +254,7 @@ export async function connectPelagoDirectMcpServer(
     noteServerAnswer(seenId)
     return {
       serverId: ctx.serverId ?? null,
+      ...(ctx.serverTitle ? { serverTitle: ctx.serverTitle } : {}),
       serverName: ctx.server.name,
       source,
       digest: ctx.digest,

@@ -21,7 +21,11 @@ import {
   writeEncryptedVaultPayload,
   type VaultEnvelopePayload
 } from './pelago-credential-vault-io'
-import { allowCallForGood } from './pelago-credential-vault-owner-words'
+import {
+  allowCallForGood,
+  removeStandingCallsMatching,
+  updateComputerUse
+} from './pelago-credential-vault-owner-words'
 import {
   isCallerAuthorizedForVaultEntry,
   notifyPelagoVaultChanged,
@@ -139,6 +143,29 @@ export function createPelagoCredentialVaultStore(
           pushVaultAudit(payload, 'acl_changed', entry.id, entry.label, `standing_add=${request.call.method} ${request.call.address}`)
           await writePayload(payload, raw)
         }
+      }),
+
+    revokeStandingCall: (entryId, matches) =>
+      inCredentialFileOrder(vaultPath, async () => {
+        const { payload, raw } = await openForChange()
+        const entry = payload.entries.find((e) => e.id === entryId)
+        const removed = removeStandingCallsMatching(entry, matches, Date.now())
+        if (removed.length === 0 || !entry) { return false }
+        pushVaultAudit(payload, 'acl_changed', entry.id, entry.label, `standing_remove=${removed.map((c) => `${c.method} ${c.address}`).join(', ')}`)
+        await writePayload(payload, raw)
+        notifyPelagoVaultChanged('acl_changed', entry.id)
+        return true
+      }),
+
+    setComputerUse: (entryId, use) =>
+      inCredentialFileOrder(vaultPath, async () => {
+        const { payload, raw } = await openForChange()
+        const entry = payload.entries.find((e) => e.id === entryId)
+        if (!updateComputerUse(entry, use, Date.now()) || !entry) { return false }
+        pushVaultAudit(payload, 'acl_changed', entry.id, entry.label, `computer_use=${use}`)
+        await writePayload(payload, raw)
+        notifyPelagoVaultChanged('acl_changed', entry.id)
+        return true
       }),
 
     rememberHostKey: (request) =>

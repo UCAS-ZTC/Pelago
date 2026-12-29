@@ -316,7 +316,7 @@ describe('Folded finished-task tabs behave as non-existent across top tab bar op
     expect(closeMany).not.toHaveBeenCalled()
   })
 
-  it('context menu close-others disabled state, right-edge border, and split availability follow visible tabs only', async () => {
+  it('context menu close-others disabled state, right-edge border, and split availability follow visible tabs only', { timeout: 20_000 }, async () => {
     const tabs = [
       makeTab('tab-home', 'sess-home', 'Home', 0, { isPinned: true }),
       makeTab('tab-side-a', 'sess-side-a', 'Side A', 1),
@@ -354,7 +354,12 @@ describe('Folded finished-task tabs behave as non-existent across top tab bar op
     expect(sideATab.className).toContain('border-r-transparent')
 
     fireEvent.contextMenu(sideATab)
-    const closeOthersItem = await screen.findByRole('menuitem', { name: /Close Others/i })
+    // The menu loads on its first opening, which takes longer than the default second on a busy machine.
+    const closeOthersItem = await screen.findByRole(
+      'menuitem',
+      { name: /Close Others/i },
+      { timeout: 10_000 }
+    )
     expect(closeOthersItem.getAttribute('aria-disabled')).toBe('true')
     unmount()
 

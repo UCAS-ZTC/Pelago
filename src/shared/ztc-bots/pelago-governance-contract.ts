@@ -5,6 +5,7 @@ import { BotLaunchSchema } from '../bots/bot-launch'
 import { BOT_AGENTS } from '../bots/bot-record-schemas'
 import type { PelagoVaultStandingCall } from './pelago-credential-vault-calls'
 import { PelagoBotAuthorityInputSchema, PELAGO_ORG_ROLES } from './pelago-org-schema'
+import type { PelagoStandingOffer } from './pelago-standing-permission'
 
 export const PELAGO_EXECUTION_GOVERNANCE_ACTIONS = [
   'exec.file_write',
@@ -110,6 +111,8 @@ export type PelagoExecProposalPayload = {
   governancePolicy: 'balanced' | 'autonomous' | 'approval'
   /** Set when the owner may approve the whole matter; absent when this request always stands alone. */
   matterScope?: PelagoMatterScopeKind
+  /** Set when the owner may allow this kind of work or tool operation for good. */
+  offer?: PelagoStandingOffer
   /** The larger task a matter approval covers, when it is not the one named on the request. */
   matterTaskTitle?: string
   /** The scheduled task it was asked in, when nobody is in that chat; a manager may answer it. */
@@ -302,8 +305,8 @@ export const PelagoProposalDecideParams = lazyZodSchema(() =>
     decision: z.enum(['approved', 'rejected']),
     note: z.string().max(400).optional(),
     /** `matter` also approves later requests of the same kind for this matter, `address` every later call of this
-     *  address of the saved service; absent means this one only. */
-    scope: z.enum(['once', 'matter', 'address']).optional(),
+     *  address of the saved service, `for_good` this kind of work or tool operation from now on; absent means this one only. */
+    scope: z.enum(['once', 'matter', 'address', 'for_good']).optional(),
     /** On a sheet of memory notes: the notes to write, counted from 0; absent means all of them. */
     keep: z.array(z.number().int().min(0).max(19)).min(1).max(20).optional(),
     /** Optional ScreenAskID anti-race content hash; mismatch rejects with 409 conflict. */

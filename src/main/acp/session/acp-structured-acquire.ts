@@ -116,7 +116,7 @@ export async function acquireAcpStructuredSession(input: {
     whenLane(() => {
       const update = event.kind === 'known' ? event.notification : event.raw
       relayed?.turns.observeSessionUpdate(update)
-      prompts.employeeActions?.observe(event, slot.reattaching)
+      prompts.employeeActions?.observe(event, slot.reattaching, slot.lane?.openTurnId ?? null)
       if (slot.lane) {
         if (slot.reattaching) {
           slot.history?.keep('session/update', update)

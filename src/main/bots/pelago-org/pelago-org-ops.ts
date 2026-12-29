@@ -43,7 +43,14 @@ export const PELAGO_ORG_OPS = [
   'getGroupMeta',
   'upsertGroupMeta',
   'upsertGroupMetaWithPurposePrecondition',
-  'deleteGroupMeta'
+  'deleteGroupMeta',
+  'listStandingPermissions',
+  'getStandingPermission',
+  'upsertStandingPermission',
+  'deleteStandingPermission',
+  'deleteStandingPermissionsForBot',
+  'deleteStandingPermissionsForServer',
+  'recordStandingPermissionUsesBatch'
 ] as const satisfies readonly (keyof PelagoOrgStore)[]
 
 export type PelagoOrgOp = (typeof PELAGO_ORG_OPS)[number]

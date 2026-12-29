@@ -13,10 +13,12 @@ import {
 import type { PelagoCredentialVaultSummary } from '../../../shared/ztc-bots/pelago-credential-vault-schema'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { hostToolAudienceOf } from '../../mcp-servers/mcp-host-list-audience'
-import { mcpServerSettingsOf } from '../../mcp-servers/mcp-host-list-launch'
+import { mcpServerSettingsOf, readHostServerDigests } from '../../mcp-servers/mcp-host-list-launch'
 import { readHostEntries, type HostEntry } from '../../mcp-servers/mcp-host-list'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
+import { isToolServerAllowedWithoutAsking } from '../pelago-org/pelago-standing-permissions'
+import type { StoredStandingPermission } from '../pelago-org/pelago-standing-permission-queries'
 import { companyToolContext, type CompanyToolContext } from './pelago-company-tool-context'
 import { isSecretName } from './pelago-company-tool-secrets'
 import { companyToolStates, type CompanyToolRef, type CompanyToolStates, type CompanyToolStatus } from './pelago-company-tool-state'
@@ -117,15 +119,19 @@ export function placeOfServer(server: BotToolServer): string {
 export const titleOfServer = ({ extras, server }: Pick<HostEntry, 'extras' | 'server'>): string =>
   typeof extras.title === 'string' && extras.title ? extras.title : server.name
 
-function lineOfServer(entry: HostEntry, names: Names): Line {
+function lineOfServer(
+  entry: HostEntry,
+  names: Names,
+  standingPermissions: readonly StoredStandingPermission[],
+  liveDigest: string | undefined
+): Line {
   const { agentsOff } = mcpServerSettingsOf(entry.extras)
   return {
     tool: { kind: 'tool_server', id: entry.id },
     name: titleOfServer(entry),
     where: placeOfServer(entry.server),
     forWhom: forWhomOf(hostToolAudienceOf(entry.extras), names),
-    // Its tools are the owner's own; each asks by the usual rules.
-    asksFirst: true,
+    asksFirst: !isToolServerAllowedWithoutAsking(standingPermissions, entry.id, liveDigest),
     addedAt: null,
     ...(MCP_SERVER_AGENTS.every((agent) => agentsOff.includes(agent)) ? { state: { state: 'off' as const, problem: null } } : {})
   }
@@ -193,10 +199,12 @@ export async function listCompanyTools(
   context: Pick<CompanyToolContext, 'store' | 'listFolder'> = companyToolContext(runtime),
   states: CompanyToolStates = companyToolStates()
 ): Promise<PelagoCompanyToolRow[]> {
-  const [vault, servers, departments, secrets] = await Promise.all([
+  const [vault, servers, hostDigests, standingPermissions, departments, secrets] = await Promise.all([
     context.store.listEntries(),
     // A list that cannot be read has its own message on the page of the tool servers.
     readHostEntries(context.listFolder).then(({ entries }) => entries, () => []),
+    readHostServerDigests(context.listFolder).catch(() => new Map()),
+    runtime.pelagoOrg.listStandingPermissions?.().catch(() => []) ?? Promise.resolve([]),
     runtime.pelagoOrg.listDepartments().catch((): PelagoDepartmentRecord[] => []),
     context.store.listAllSecretValues()
   ])
@@ -206,7 +214,9 @@ export async function listCompanyTools(
   }
   const lines = [
     ...vault.entries.flatMap((entry) => lineOfEntry(entry, names) ?? []),
-    ...servers.map((entry) => lineOfServer(entry, names))
+    ...servers.map((entry) =>
+      lineOfServer(entry, names, standingPermissions, hostDigests.get(entry.id)?.digest)
+    )
   ]
   const statuses = await states.statusOf(lines.map(({ tool }) => tool))
   const rows = lines.map((line, index) => rowOf(line, statuses[index]!))
