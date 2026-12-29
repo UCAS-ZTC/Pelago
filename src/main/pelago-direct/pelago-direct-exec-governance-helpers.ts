@@ -6,19 +6,20 @@ import { promisify } from 'node:util'
 import { parseWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import type {
   PelagoExecFileBeforeSnapshot,
-  PelagoExecGitBeforeSnapshot,
-  PelagoExecutionGovernanceAction
+  PelagoExecGitBeforeSnapshot
 } from '../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import { botOfSession } from '../bots/bot-session-tabs'
-import type { ExecutionApprovalDecision } from '../bots/pelago-org/pelago-exec-approval-registry'
-import type { VaultStandingCallRequest } from '../bots/pelago-vault/pelago-credential-vault-owner-words'
 import { pelagoCompanyExportsDir } from '../bots/pelago-shared-deliverables'
 import type { WorkflowCallApproval } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
 import { pelagoPipelineSnapshotsRoot } from '../bots/pelago-pipelines/pelago-pipeline-folder-snapshot'
 import { isDescendantOrEqual } from '../filesystem/local-file-io/filesystem-path-containment'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
+import type {
+  ExecutionApprovalRequestInput,
+  ExecutionApprovalRequestResult
+} from './pelago-direct-exec-approval-request'
 import type { MatterScope } from './pelago-direct-matter-scope'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import type { WorkflowTestsQuestion } from './pelago-direct-workflow-tests'
@@ -74,44 +75,14 @@ export async function approvingManagerOf(
 }
 
 export type PelagoDirectExecutionGovernanceBridge = {
-  requestApproval: (input: {
-    sessionId: string
-    botId?: string
-    action: PelagoExecutionGovernanceAction
-    toolName: string
-    targetId: string
-    summary: string
-    impactSummary: string
-    irreversible: boolean
-    targetPath?: string
-    displayPath?: string
-    command?: string
-    cwd?: string
-    purpose?: string
-    mcpServer?: string
-    mcpTool?: string
-    url?: string
-    query?: string
-    domain?: string
-    vaultEntryId?: string
-    vaultEntryLabel?: string
-    httpMethod?: string
-    /** The call the owner may allow for good with their answer. */
-    vaultCall?: VaultStandingCallRequest
-    peerId?: string
-    peerName?: string
-    skillId?: string
-    argsPreview: string
-    diffPreview?: string
-    fingerprint: string
-    priorSha256?: string | null
-    governancePolicy: PelagoGovernancePolicy
-    matterScope?: MatterScope | null
-    extraSecrets?: readonly string[]
-    signal?: AbortSignal
-    /** Called once the request waits: with the manager's name (or null for the owner) and its proposal id. */
-    onAsked?: (managerName: string | null, proposalId?: string) => void
-  }) => Promise<ExecutionApprovalDecision & { proposalId?: string; managerName?: string | null }>
+  requestApproval: (input: ExecutionApprovalRequestInput) => Promise<ExecutionApprovalRequestResult>
+
+  /** True when host records prove `targetSessionId` is this employee's own session or same-matter sub-agent. */
+  canReadOwnAgentSession?: (input: {
+    callerSessionId: string
+    callerBotId?: string
+    targetSessionId: string
+  }) => boolean
 
   /** The owner's earlier approval of this whole matter, when it covers the request. */
   approvedMatterProposalId?: (input: {

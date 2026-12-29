@@ -23,6 +23,7 @@ import { createDirectTurnVaultScopeResolver } from '../pelago-direct/pelago-dire
 import { collectActiveModelFabricVaultSecrets } from '../pelago-direct/pelago-direct-model-catalog'
 import { PelagoDirectPromptRegistry } from '../pelago-direct/pelago-direct-prompt-registry'
 import { discoverPelagoDirectSkills } from '../pelago-direct/pelago-direct-skills'
+import { canEmployeeReadAgentSession } from '../pelago-direct/pelago-direct-own-agent-read'
 import type { DirectToolDispatchContext } from '../pelago-direct/pelago-direct-tool-dispatch-helpers'
 import { normalizeDirectPermissionMode } from '../pelago-direct/pelago-direct-tool-policy'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -191,6 +192,12 @@ export async function employeeToolContext(
       listDepartments: () => runtime.pelagoOrg.listDepartments()
     }),
     ...(webAccessPolicy ? { webAccessPolicy } : {}),
+    canReadOwnAgentSession: (targetSessionId) =>
+      canEmployeeReadAgentSession(runtime, {
+        callerSessionId: input.sessionId,
+        callerBotId: bot.id,
+        targetSessionId
+      }),
     ...folders
   }
 }

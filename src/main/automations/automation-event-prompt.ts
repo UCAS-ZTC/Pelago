@@ -94,6 +94,82 @@ const ASKER_LINES: Record<AutomationEventAsker, string> = {
     "[Orca: this came from someone who is not on your Who can ask, or whose access Orca can't tell.]"
 }
 
+/** Scheduled reminders or tasks running at least this late include original time and delay facts. */
+export const LATE_AUTOMATION_RUN_MS = 10 * 60 * 1000
+
+export type AutomationScheduleTiming = {
+  scheduledFor: number
+  now: number
+  timezone?: string
+}
+
+function formatScheduleTime(at: number, timezone?: string): string {
+  try {
+    const resolvedTz = timezone?.trim() || Intl.DateTimeFormat().resolvedOptions().timeZone
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      ...(resolvedTz ? { timeZone: resolvedTz } : {}),
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23'
+    }).formatToParts(new Date(at))
+    const get = (type: string) => parts.find((part) => part.type === type)?.value ?? ''
+    const formatted = `${get('year')}-${get('month')}-${get('day')} ${get('hour')}:${get('minute')}`
+    return resolvedTz ? `${formatted} (${resolvedTz})` : formatted
+  } catch {
+    return new Date(at).toISOString()
+  }
+}
+
+function formatDelay(delayMs: number): string {
+  const totalMinutes = Math.round(delayMs / 60_000)
+  const plural = (n: number, unit: string) => `${n} ${n === 1 ? unit : `${unit}s`}`
+  if (totalMinutes < 60) {
+    return plural(totalMinutes, 'minute')
+  }
+  const totalHours = Math.floor(totalMinutes / 60)
+  const remMinutes = totalMinutes % 60
+  if (totalHours < 24) {
+    return remMinutes > 0
+      ? `${plural(totalHours, 'hour')} ${plural(remMinutes, 'minute')}`
+      : plural(totalHours, 'hour')
+  }
+  const days = Math.floor(totalHours / 24)
+  const remHours = totalHours % 24
+  if (remHours > 0) {
+    return `${plural(days, 'day')} ${plural(remHours, 'hour')}`
+  }
+  return remMinutes > 0
+    ? `${plural(days, 'day')} ${plural(remMinutes, 'minute')}`
+    : plural(days, 'day')
+}
+
+function lateRunLine(
+  kind: 'reminder' | 'deadline' | 'scheduled',
+  scheduledFor: number,
+  now: number,
+  timezone?: string
+): string | null {
+  const delayMs = now - scheduledFor
+  if (!Number.isFinite(delayMs) || delayMs < LATE_AUTOMATION_RUN_MS) {
+    return null
+  }
+  const scheduledText = formatScheduleTime(scheduledFor, timezone)
+  const nowText = formatScheduleTime(now, timezone)
+  const delayText = formatDelay(delayMs)
+  const tellUser =
+    'Briefly mention in your message to the user when it was originally scheduled and that it is arriving late.'
+  if (kind === 'reminder') {
+    return `[Pelago: this reminder was originally scheduled for ${scheduledText} and is running ${delayText} late (now ${nowText}). ${tellUser} This is the only run.]`
+  }
+  if (kind === 'deadline') {
+    return `[Pelago: the deadline ${scheduledText} passed before the event you were waiting for, and this run is starting ${delayText} late (now ${nowText}). ${tellUser} This is the wait's only run.]`
+  }
+  return `[Pelago: this scheduled run was originally due at ${scheduledText} and is running ${delayText} late (now ${nowText}). ${tellUser}]`
+}
+
 /**
  * The owner's prompt, then the event. Only what Orca itself knows (source, kind, time, and a Slack
  * event's checked channel id and ts) is outside the fence; everything another person wrote or named
@@ -102,10 +178,14 @@ const ASKER_LINES: Record<AutomationEventAsker, string> = {
 export function automationRunPrompt(
   prompt: string,
   event: AutomationRunEvent | undefined,
-  asker: AutomationEventAsker | null = null
+  asker: AutomationEventAsker | null = null,
+  schedule?: AutomationScheduleTiming
 ): string {
   if (!event) {
-    return prompt
+    const late = schedule
+      ? lateRunLine('scheduled', schedule.scheduledFor, schedule.now, schedule.timezone)
+      : null
+    return late ? [prompt, '', late].join('\n') : prompt
   }
   const header = [
     `[Orca event: ${AUTOMATION_EVENT_SOURCE_NAMES[event.source]} · ${event.event.replaceAll('_', ' ')} · ${new Date(event.occurredAt).toISOString()}]`,
@@ -139,12 +219,20 @@ export function automationRunPrompt(
   ].join('\n')
 }
 
-/** A wait's run at its deadline: no event came, and the bot is told so in Orca's words. */
+/** A wait's run at its deadline: no event came, and the bot is told so in Pelago's words. */
 export function automationDeadlinePrompt(
   prompt: string,
   by: number,
-  waitedForEvent: boolean
+  waitedForEvent: boolean,
+  options?: { now?: number; timezone?: string }
 ): string {
+  const late =
+    options?.now !== undefined
+      ? lateRunLine(waitedForEvent ? 'deadline' : 'reminder', by, options.now, options.timezone)
+      : null
+  if (late) {
+    return [prompt, '', late].join('\n')
+  }
   const line = waitedForEvent
     ? `[Orca: the deadline ${new Date(by).toISOString()} came before the event you were waiting for. This is the wait's only run.]`
     : `[Orca: it is ${new Date(by).toISOString()}, the time you were asked to act at. This is the only run.]`

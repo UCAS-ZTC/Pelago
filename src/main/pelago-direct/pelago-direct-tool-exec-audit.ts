@@ -17,10 +17,11 @@ import {
 import type { WorkflowCallApproval } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
 import { isStrictReadOnlyShellCommand } from './pelago-direct-governance-policy'
 import { isDirectFileChangeTool } from './pelago-direct-file-write-tools'
-import { isOwnCliRead } from './pelago-direct-own-cli-read'
+import { isOwnAgentRead, isOwnCliRead } from './pelago-direct-own-cli-read'
 import { sanitizeMcpSingleLineLabel } from './pelago-direct-mcp-schema'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import type { DirectToolDispatchContext } from './pelago-direct-tool-dispatch'
+import { resolveOwnAgentReadCheck } from './pelago-direct-tool-dispatch-helpers'
 import {
   buildPreApprovalFileDiffPreview,
   isCompanyBotContext,
@@ -102,6 +103,7 @@ export async function capturePreExecutionAuditState(
       !command ||
       isStrictReadOnlyShellCommand(command) ||
       isOwnCliRead(command, ctx) ||
+      isOwnAgentRead(command, { ...ctx, canReadOwnAgentSession: resolveOwnAgentReadCheck(ctx) }) ||
       isGovernedBotCommand(command, ctx) ||
       isSafeSingleStructuredWorkerCommand(command)
     const workspaceBefore = skipFingerprint
@@ -279,6 +281,7 @@ export async function recordPostExecutionAudit(
       !command ||
       isStrictReadOnlyShellCommand(command) ||
       isOwnCliRead(command, ctx) ||
+      isOwnAgentRead(command, { ...ctx, canReadOwnAgentSession: resolveOwnAgentReadCheck(ctx) }) ||
       isGovernedBotCommand(command, ctx) ||
       isSafeSingleStructuredWorkerCommand(command)
     ) {

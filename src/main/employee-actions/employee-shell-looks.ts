@@ -6,7 +6,7 @@ import { tokenizeStrictSingleCommand } from '../pelago-direct/pelago-direct-comm
 import { isSafeSingleGovernedBotCommand } from '../pelago-direct/pelago-direct-bot-report-command'
 import { ownTextFilesOf } from '../pelago-direct/pelago-direct-bot-text-file'
 import { matchGovernedMessageOrWorkflowCommand } from '../pelago-direct/pelago-direct-engine-commands'
-import { isOwnCliRead } from '../pelago-direct/pelago-direct-own-cli-read'
+import { isOwnAgentRead, isOwnCliRead } from '../pelago-direct/pelago-direct-own-cli-read'
 import {
   type DirectReadScope,
   isPlainEmployeeFile,
@@ -113,9 +113,9 @@ export function shellLook(command: string, cwd: string | undefined, scope: LookS
   let folder = pathInFolders(cwd ?? '.', scope.launchDirectory, lookFolders(scope))
   if (folder === null) {
     // Pelago's own commands say the same in every folder.
-    return isOwnCliRead(command, scope) ? [] : null
+    return isOwnCliRead(command, scope) || isOwnAgentRead(command, scope) ? [] : null
   }
-  if (isOwnCliRead(command, scope)) {
+  if (isOwnCliRead(command, scope) || isOwnAgentRead(command, scope)) {
     return []
   }
   const parts = command.split(/;|&&|\r?\n/).map((part) => part.trim())

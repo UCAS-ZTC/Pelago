@@ -8,6 +8,8 @@ import {
   runsOnlyOwnCliOrGh
 } from '../bots/bot-look-around-policy'
 
+export { isOwnAgentRead } from './pelago-direct-own-agent-read'
+
 type OwnCliReadScope = {
   actsForOwner?: boolean
   platform?: NodeJS.Platform

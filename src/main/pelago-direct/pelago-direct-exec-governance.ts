@@ -1,13 +1,8 @@
 // Host runtime bridge connecting Pelago Direct execution tools to Company Governance proposals, snapshots & audit logs.
-import { randomUUID } from 'node:crypto'
-import type { PelagoExecProposalPayload } from '../../shared/ztc-bots/pelago-governance-contract'
-import { registerExecutionApprovalWaiter } from '../bots/pelago-org/pelago-exec-approval-registry'
 import {
   findMatterGrant,
   resolveApprovalMatter
 } from '../bots/pelago-org/pelago-matter-approval-grants'
-import { approveIfMatterIsApproved } from '../bots/pelago-org/pelago-matter-late-approval'
-import { scheduledTaskOfChat } from '../bots/pelago-org/pelago-unattended-work'
 import {
   capturePostGitCommitAnchor,
   capturePreGitCommitAnchor,
@@ -17,14 +12,12 @@ import {
   capturePostMutationFileState,
   capturePreMutationFileSnapshot
 } from '../bots/pelago-org/pelago-exec-snapshot-store'
-import { mainSessionOf } from '../bots/pelago-model-routing/pelago-model-subrun-slots'
 import { workflowApprovalOfCall } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import { requestExecutionApprovalOnHost } from './pelago-direct-exec-approval-request'
 import {
   approvingManagerOf,
-  boundWithTruncationMarker,
   classifyExecutionFileZoneKind,
-  employeeNameOf,
   mergeGovernanceSecrets,
   noUndoReason,
   resolveActiveGovernanceDelegationId,
@@ -35,6 +28,7 @@ import {
 } from './pelago-direct-exec-governance-helpers'
 import { collectActiveModelFabricVaultSecrets } from './pelago-direct-model-catalog'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+import { canEmployeeReadAgentSession } from './pelago-direct-own-agent-read'
 
 export type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance-helpers'
 
@@ -58,124 +52,9 @@ export function createPelagoDirectExecutionGovernanceBridge(
 
     workflowApprovalOf: (input) => workflowApprovalOfCall(runtime, input),
 
-    requestApproval: async (input) => {
-      if (input.signal?.aborted) {
-        return { approved: false, interrupted: true, note: 'Session ended before approval.' }
-      }
-      const actor = resolveGovernanceActorInfo(runtime, input.sessionId, input.botId)
-      // A sub-agent asks for the task, or the scheduled run, of its main agent.
-      const mainSessionId = mainSessionOf(input.sessionId)
-      const [delegationId, vaultSecrets, foundMatter] = await Promise.all([
-        resolveActiveGovernanceDelegationId(runtime, mainSessionId),
-        collectActiveModelFabricVaultSecrets().catch(() => []),
-        input.matterScope ? resolveApprovalMatter(runtime, input.sessionId) : null
-      ])
-      if (input.signal?.aborted) {
-        return { approved: false, interrupted: true, note: 'Session ended before approval.' }
-      }
-      const scheduledTask = delegationId ? null : scheduledTaskOfChat(runtime, mainSessionId, actor.botId)
-      const matter = input.matterScope && foundMatter
-          ? {
-              matterKey: foundMatter.matterKey,
-              ...(foundMatter.taskKey ? { taskKey: foundMatter.taskKey } : {}),
-              scopeKey: input.matterScope.key,
-              governancePolicy: input.governancePolicy
-            }
-          : undefined
-      const secrets = mergeGovernanceSecrets(vaultSecrets, input.extraSecrets)
-      const scrubLine = (s: string, maxLen: number) => scrubDirectToolText(s, secrets).slice(0, maxLen)
-      const scrubBounded = (s: string, maxLen: number) => boundWithTruncationMarker(scrubDirectToolText(s, secrets), maxLen)
-      const proposalId = `P-${randomUUID().slice(0, 8)}`
-      const payload: PelagoExecProposalPayload = {
-        kind: 'exec_approval',
-        action: input.action,
-        toolName: input.toolName,
-        sessionId: input.sessionId,
-        ...(mainSessionId === input.sessionId ? {} : { mainSessionId }),
-        ...(input.targetPath ? { targetPath: scrubLine(input.targetPath, 500) } : {}),
-        ...(input.displayPath ? { displayPath: scrubLine(input.displayPath, 260) } : {}),
-        ...(input.command ? { command: scrubBounded(input.command, 16_000) } : {}),
-        ...(input.cwd ? { cwd: scrubLine(input.cwd, 260) } : {}),
-        ...(input.purpose ? { purpose: scrubLine(input.purpose.replace(/\s+/g, ' ').trim(), 240) } : {}),
-        ...(input.mcpServer ? { mcpServer: scrubLine(input.mcpServer, 80) } : {}),
-        ...(input.mcpTool ? { mcpTool: scrubLine(input.mcpTool, 120) } : {}),
-        ...(input.url ? { url: scrubLine(input.url, 500) } : {}),
-        ...(input.query ? { query: scrubLine(input.query, 300) } : {}),
-        ...(input.domain ? { domain: scrubLine(input.domain, 160) } : {}),
-        ...(input.vaultEntryId ? { vaultEntryId: scrubLine(input.vaultEntryId, 80) } : {}),
-        ...(input.vaultEntryLabel ? { vaultEntryLabel: scrubLine(input.vaultEntryLabel, 120) } : {}),
-        ...(input.httpMethod ? { httpMethod: scrubLine(input.httpMethod, 16) } : {}),
-        ...(input.vaultCall ? { standingCall: input.vaultCall.call } : {}),
-        ...(input.peerId ? { peerId: scrubLine(input.peerId, 120) } : {}),
-        ...(input.peerName ? { peerName: scrubLine(input.peerName, 120) } : {}),
-        ...(input.skillId ? { skillId: scrubLine(input.skillId, 120) } : {}),
-        argsPreview: scrubBounded(input.argsPreview, 1200),
-        ...(input.diffPreview
-          ? { diffPreview: scrubBounded(input.diffPreview, input.action === 'exec.a2a_invoke' ? 16_000 : 2400) }
-          : input.action === 'exec.a2a_invoke' && input.argsPreview.length > 1200
-            ? { diffPreview: scrubBounded(input.argsPreview, 16_000) }
-            : {}),
-        irreversible: input.irreversible,
-        impactSummary: scrubLine(input.impactSummary, 400),
-        fingerprint: input.fingerprint,
-        ...(input.priorSha256 !== undefined ? { priorSha256: input.priorSha256 } : {}),
-        governancePolicy: input.governancePolicy,
-        ...(input.matterScope && matter ? { matterScope: input.matterScope.kind } : {}),
-        ...(scheduledTask ? { scheduledTask: scrubLine(scheduledTask, 160) } : {}),
-        ...(matter && foundMatter?.largerTaskTitle
-          ? { matterTaskTitle: scrubLine(foundMatter.largerTaskTitle, 160) }
-          : {})
-      }
+    canReadOwnAgentSession: (input) => canEmployeeReadAgentSession(runtime, input),
 
-      // Register waiter SYNCHRONOUSLY BEFORE inserting into SQLite so an immediate decide/reject never deadlocks.
-      const waiter = registerExecutionApprovalWaiter({
-        proposalId,
-        sessionId: input.sessionId,
-        botId: actor.botId,
-        delegationId,
-        action: input.action,
-        fingerprint: input.fingerprint,
-        ...(matter ? { matter } : {}),
-        vaultCall: input.vaultCall,
-        signal: input.signal
-      })
-
-      try {
-        const asked = await runtime.pelagoOrg.createProposal({
-          proposalId,
-          actorBotId: actor.botId,
-          actorBotName: actor.botName,
-          delegationId,
-          action: input.action,
-          targetId: scrubLine(input.targetId, 180),
-          summary: scrubLine(input.summary, 240),
-          reason: scrubLine(input.impactSummary, 300),
-          payloadJson: JSON.stringify(payload)
-        })
-        input.onAsked?.(employeeNameOf(runtime, asked?.approverBotId), proposalId)
-      } catch (err) {
-        waiter.cancel()
-        throw err
-      }
-
-      await (matter && approveIfMatterIsApproved(runtime, proposalId, matter))
-
-      const decision = await waiter.promise
-      if (decision.interrupted) {
-        const closed = await runtime.pelagoOrg
-          .decideProposal(
-            proposalId,
-            'rejected',
-            decision.note ?? 'Session ended before approval.',
-            { silent: true }
-          )
-          .catch(() => null)
-        if (closed) {
-          runtime.pelagoOrg.notifyProposalDecided(closed)
-        }
-      }
-      return { ...decision, proposalId, managerName: employeeNameOf(runtime, decision.managerBotId) }
-    },
+    requestApproval: (input) => requestExecutionApprovalOnHost(runtime, input),
 
     capturePreFileSnapshot: async (input) => {
       try {

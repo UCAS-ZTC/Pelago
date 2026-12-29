@@ -38,7 +38,7 @@ import {
 } from './pelago-direct-file-write-tools'
 import type { PelagoDirectPermissionMode } from './pelago-direct-tool-definitions'
 import { hasDirectSessionFileWrites } from './pelago-direct-tool-registry'
-import { isOwnCliRead, isRewritableOwnCliRead, OWN_CLI_READ_REWRITE_REASON } from './pelago-direct-own-cli-read'
+import { isOwnAgentRead, isOwnCliRead, isRewritableOwnCliRead, OWN_CLI_READ_REWRITE_REASON } from './pelago-direct-own-cli-read'
 import { classifyVaultProxyGovernanceGate } from './pelago-direct-vault-governance'
 import { classifyWebAccessGovernanceGate } from './pelago-direct-web-governance'
 import {
@@ -137,6 +137,7 @@ export function classifyExecutionGovernanceGate(input: {
   readonlyAllowedDirs?: readonly string[]
   subordinateHomes?: readonly string[]
   writableAllowedDirs?: readonly string[]
+  canReadOwnAgentSession?: (targetSessionId: string) => boolean
   governancePolicy: PelagoGovernancePolicy
   permissionMode: PelagoDirectPermissionMode
   isCompanyBot: boolean
@@ -283,7 +284,8 @@ export function classifyExecutionGovernanceGate(input: {
   if (
     !rawCmd ||
     isStrictReadOnlyShellCommand(rawCmd, { actsForOwner: input.actsForOwner }) ||
-    isOwnCliRead(rawCmd, input)
+    isOwnCliRead(rawCmd, input) ||
+    isOwnAgentRead(rawCmd, input)
   ) {
     return { mode: 'pass' }
   }

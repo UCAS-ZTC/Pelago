@@ -20,6 +20,8 @@ export type DirectReadScope = {
   subordinateHomes?: readonly string[]
   /** Shared deliverable folders, where the session already writes without asking. */
   writableAllowedDirs?: readonly string[]
+  /** True when host records prove `targetSessionId` is this employee's own session or same-matter sub-agent. */
+  canReadOwnAgentSession?: (targetSessionId: string) => boolean
 }
 
 function posixPath(raw: string): string {
