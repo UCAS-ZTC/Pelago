@@ -48,9 +48,25 @@ export function mergeAcpCall(
   }
 }
 
+const WINDOWS_PATH_RE = /^[a-z]:[\\/]/i
+
+/** agy names one file as `D:\a.txt` in its input and as `/D:/a.txt` in its report. Only a call on Windows is read so:
+ *  elsewhere the second is a folder of its own. */
+function hostPath(raw: string, isWindowsCall: boolean): string {
+  return isWindowsCall && WINDOWS_PATH_RE.test(raw.slice(1)) && raw.startsWith('/') ? raw.slice(1) : raw
+}
+
+function isWindowsCall(inputs: readonly unknown[]): boolean {
+  return (
+    process.platform === 'win32' ||
+    inputs.filter(isFields).some((input) => values(input, PATH_KEYS).some((path) => WINDOWS_PATH_RE.test(path)))
+  )
+}
+
 /** Per-file ACP diff blocks reported on this call, with `file:` URIs normalized to filesystem paths. */
 export function acpCallFileChanges(facts: AcpCallFacts): EmployeeFileChangeEvidence[] {
   const out: EmployeeFileChangeEvidence[] = []
+  const onWindows = isWindowsCall(facts.inputs)
   for (const entry of facts.content ?? []) {
     if (entry.type !== 'diff') {
       continue
@@ -65,6 +81,7 @@ export function acpCallFileChanges(facts: AcpCallFacts): EmployeeFileChangeEvide
     } else if (/^[a-z][a-z0-9+.-]+:\/\//i.test(path)) {
       continue
     }
+    path = hostPath(path, onWindows)
     out.push({
       kind: 'acp_diff',
       path,
@@ -126,21 +143,28 @@ function pathsOf(facts: AcpCallFacts, inputs: readonly Fields[]): string[] | nul
     ...(facts.locations ?? []).map(({ path }) => path),
     ...(facts.content ?? []).flatMap((entry) => (entry.type === 'diff' ? [entry.path] : []))
   ]
-  const paths: string[] = []
+  const onWindows = isWindowsCall(inputs)
+  const paths = new Map<string, string>()
+  const add = (path: string): void => {
+    const key = WINDOWS_PATH_RE.test(path) ? path.replaceAll('\\', '/').toLowerCase() : path
+    if (!paths.has(key)) {
+      paths.set(key, path)
+    }
+  }
   for (const raw of [...named, ...others, ...shown]) {
     if (/^file:/i.test(raw)) {
       try {
-        paths.push(fileURLToPath(raw))
+        add(fileURLToPath(raw))
       } catch {
         return null
       }
     } else if (/^[a-z][a-z0-9+.-]+:\/\//i.test(raw)) {
       return null
     } else {
-      paths.push(raw)
+      add(hostPath(raw, onWindows))
     }
   }
-  return [...new Set(paths)]
+  return [...paths.values()]
 }
 
 function commandOf(

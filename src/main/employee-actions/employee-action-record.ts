@@ -72,6 +72,9 @@ export function createEmployeeActionRecord(ports: EmployeeActionDeskPorts): {
 } {
   const expected = new Map<string, Expected>()
   const recorded = new BoundedMap<string, true>({ maxEntries: MAX_RECORDED })
+  /** One after the other: the record keeps the order of the work, and each change is compared with the file before
+   *  the next one is looked at. */
+  let writing: Promise<void> = Promise.resolve()
   const keyOf = (sessionId: string, callId: string): string => JSON.stringify([sessionId, callId])
 
   const recordUnasked = async (result: EmployeeActionResult): Promise<void> => {
@@ -170,7 +173,9 @@ export function createEmployeeActionRecord(ports: EmployeeActionDeskPorts): {
       recorded.set(key, true)
       const entry = expected.get(key)
       expected.delete(key)
-      void (entry ? recordExpected(entry, result) : recordUnasked(result)).catch((error: unknown) =>
+      writing = writing
+        .then(() => (entry ? recordExpected(entry, result) : recordUnasked(result)))
+        .catch((error: unknown) =>
         console.warn('[employee-actions] could not record what an employee changed', error)
       )
     }

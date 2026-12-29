@@ -84,6 +84,26 @@ it('counts every path of a call, wherever it stands', () => {
   ).toEqual({ kind: 'write', paths: ['a.md', '/etc/x', '/h/b.md', '/h/c.md'] })
 })
 
+it('reads the two ways agy names one Windows file as one, and leaves such a folder alone elsewhere', () => {
+  const written = (inputPath: string, path: string) =>
+    mergeAcpCall(undefined, {
+      kind: 'edit',
+      title: `File ${path}`,
+      rawInput: { Content: 'NEW\n', Overwrite: true, Path: inputPath },
+      content: [{ type: 'diff', path, oldText: 'one\n', newText: 'NEW\n' }]
+    })
+  const onWindows = written('D:\\work\\old.txt', '/D:/work/old.txt')
+  expect(readAcpEmployeeAction(onWindows)).toEqual({ kind: 'write', paths: ['D:\\work\\old.txt'] })
+  expect(acpCallFileChanges(onWindows)).toMatchObject([{ path: 'D:/work/old.txt', oldText: 'one\n' }])
+  if (process.platform !== 'win32') {
+    const elsewhere = written('/work/old.txt', '/D:/work/old.txt')
+    expect(readAcpEmployeeAction(elsewhere)).toEqual({
+      kind: 'write',
+      paths: ['/work/old.txt', '/D:/work/old.txt']
+    })
+  }
+})
+
 it('preserves earlier diff content across text-only closing updates and extracts file changes', () => {
   const merged = [
     {
