@@ -3,7 +3,7 @@ import { createServer } from 'node:http'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getSecretStore, setSecretStore } from '../../shared/secure-storage/secret-store'
 import type { Bot } from '../../shared/bot-types'
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
@@ -99,6 +99,7 @@ describe('R1-1 Research-Grade Web Engine & Real Web Grounding', () => {
   })
 
   afterEach(() => {
+    vi.restoreAllMocks()
     for (const dir of tempDirs.splice(0)) {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -297,6 +298,13 @@ describe('R1-1 Research-Grade Web Engine & Real Web Grounding', () => {
     })
 
     it('detects DuckDuckGo anti-bot challenge, falls back to Bing, and circuit-breaks DDG on next query', async () => {
+      // On a Chinese computer Bing comes first; this is about the other order.
+      const here = Intl.DateTimeFormat().resolvedOptions()
+      vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
+        ...here,
+        locale: 'en-US',
+        timeZone: 'UTC'
+      })
       const visitedHosts: string[] = []
       const customTransport = async (url: URL): Promise<Response> => {
         visitedHosts.push(url.hostname)
