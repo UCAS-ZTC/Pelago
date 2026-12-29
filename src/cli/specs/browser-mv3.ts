@@ -46,6 +46,13 @@ export const BROWSER_MV3_COMMAND_SPECS: CommandSpec[] = [
     booleanFlags: ['clear', 'submit']
   },
   {
+    path: ['browser', 'scroll'],
+    summary: 'Scroll the Pelago Browser tab (down/up/top/bottom) or scroll an element ref into view',
+    usage:
+      'pelago browser scroll [--direction <down|up|top|bottom>] [--pixels <n>] [--ref <ref>] [--tab <id>] [--session <id>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'direction', 'pixels', 'ref', 'tab', 'session']
+  },
+  {
     path: ['browser', 'screenshot'],
     summary: 'Capture a background-safe screenshot of a Pelago Browser tab without stealing focus',
     usage:

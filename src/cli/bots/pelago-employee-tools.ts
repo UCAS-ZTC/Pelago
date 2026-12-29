@@ -1,87 +1,18 @@
-// Pelago Direct's built-in tools as commands: answering a request, sending a file, saved passwords, Office files, the web.
+// Pelago Direct's built-in tools as commands: answering a request, sending a file, saved passwords, Office files, browser, web.
 import { resolve } from 'node:path'
+import type { PelagoEmployeeTool } from '../../shared/ztc-bots/pelago-employee-tool-contract'
+import { getBooleanFlag } from '../arguments/flags'
+import type { CommandHandler } from '../dispatch/dispatch'
+import { PELAGO_EMPLOYEE_BROWSER_TOOL_HANDLERS } from './pelago-employee-browser-tools'
 import {
-  PELAGO_EMPLOYEE_TOOL_RUN_METHOD,
-  type PelagoEmployeeTool,
-  type PelagoEmployeeToolRunResult
-} from '../../shared/ztc-bots/pelago-employee-tool-contract'
-import { getBooleanFlag, getOptionalStringFlag } from '../arguments/flags'
-import type { CommandHandler, HandlerContext } from '../dispatch/dispatch'
-import { printResult } from '../output/command-result-output'
-import { RuntimeClientError } from '../runtime/connection/types'
-import { OWNER_ANSWER_TIMEOUT_MS } from './bot'
-import { pelagoCliBotCaller } from './pelago-governance'
-
-type Flags = HandlerContext['flags']
-
-const invalid = (message: string): RuntimeClientError =>
-  new RuntimeClientError('invalid_argument', message)
-
-function text(flags: Flags, name: string): string | undefined {
-  return getOptionalStringFlag(flags, name)?.trim() || undefined
-}
-
-function required(flags: Flags, name: string): string {
-  const value = text(flags, name)
-  if (value === undefined) {
-    throw invalid(`Required: --${name}`)
-  }
-  return value
-}
-
-function whole(flags: Flags, name: string): number | undefined {
-  const value = text(flags, name)
-  if (value !== undefined && !/^\d{1,6}$/.test(value)) {
-    throw invalid(`--${name} must be a whole number.`)
-  }
-  return value === undefined ? undefined : Number(value)
-}
-
-function listed(value: string | undefined): string[] | undefined {
-  return value
-    ?.split(',')
-    .map((entry) => entry.trim())
-    .filter(Boolean)
-}
-
-function jsonObject(flags: Flags, name: string): Record<string, unknown> | undefined {
-  const raw = text(flags, name)
-  if (raw === undefined) {
-    return undefined
-  }
-  try {
-    const value: unknown = JSON.parse(raw)
-    if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: checked to be a plain object.
-      return value as Record<string, unknown>
-    }
-  } catch {
-    // Said below.
-  }
-  throw invalid(`--${name} must be a JSON object. A longer request goes into a file, given with --from.`)
-}
-
-async function run(
-  { client, cwd, flags, json }: HandlerContext,
-  tool: PelagoEmployeeTool,
-  args: Record<string, unknown>
-): Promise<void> {
-  const from = text(flags, 'from')
-  const response = await client.call<PelagoEmployeeToolRunResult>(
-    PELAGO_EMPLOYEE_TOOL_RUN_METHOD,
-    {
-      tool,
-      args: Object.fromEntries(Object.entries(args).filter(([, value]) => value !== undefined)),
-      ...(from ? { from: resolve(cwd, from) } : {}),
-      ...pelagoCliBotCaller()
-    },
-    { timeoutMs: OWNER_ANSWER_TIMEOUT_MS }
-  )
-  if (response.result.isError) {
-    throw new RuntimeClientError('invalid_argument', response.result.text)
-  }
-  printResult(response, json, (value) => value.text)
-}
+  flagCsvList as listed,
+  flagJsonObject as jsonObject,
+  flagText as text,
+  flagWhole as whole,
+  invalidEmployeeToolArg as invalid,
+  requiredFlagText as required,
+  runEmployeeToolCli as run
+} from './pelago-employee-tool-cli-helpers'
 
 const OFFICE_TOOLS: ReadonlyMap<string, readonly [PelagoEmployeeTool, 'path' | 'output_path']> =
   new Map([
@@ -98,6 +29,7 @@ const DECISIONS: ReadonlyMap<string, string> = new Map([
 ])
 
 export const PELAGO_EMPLOYEE_TOOL_HANDLERS: Record<string, CommandHandler> = {
+  ...PELAGO_EMPLOYEE_BROWSER_TOOL_HANDLERS,
   'bot approval decide': async (context) => {
     const { flags } = context
     const decision = DECISIONS.get(required(flags, 'decision'))
@@ -197,8 +129,12 @@ export const PELAGO_EMPLOYEE_TOOL_HANDLERS: Record<string, CommandHandler> = {
     })
   },
   'bot doc check': async (context) => {
+    const { cwd, flags } = context
     await run(context, 'verify_presentation', {
-      path: resolve(context.cwd, required(context.flags, 'file'))
+      path: resolve(cwd, required(flags, 'file')),
+      artifact_ids: listed(text(flags, 'artifacts')),
+      source_files: listed(text(flags, 'sources'))?.map((entry) => resolve(cwd, entry)),
+      run_visual_qa: getBooleanFlag(flags, 'visual-qa') ? true : undefined
     })
   },
   'bot email draft': async (context) => {
@@ -210,7 +146,9 @@ export const PELAGO_EMPLOYEE_TOOL_HANDLERS: Record<string, CommandHandler> = {
       to: listed(required(flags, 'to')),
       cc: listed(text(flags, 'cc')),
       subject: required(flags, 'subject'),
-      body: text(flags, 'body')
+      body: text(flags, 'body'),
+      in_reply_to: text(flags, 'in-reply-to'),
+      source_email_id: text(flags, 'source-email-id')
     })
   },
   'bot a2a list': async (context) => {
@@ -221,10 +159,13 @@ export const PELAGO_EMPLOYEE_TOOL_HANDLERS: Record<string, CommandHandler> = {
     if (!text(flags, 'from')) {
       required(flags, 'prompt')
     }
+    const contextJson = jsonObject(flags, 'context-json')
     await run(context, 'a2a_delegate', {
       peer_id: required(flags, 'peer'),
       prompt: text(flags, 'prompt'),
-      skill_id: text(flags, 'skill')
+      skill_id: text(flags, 'skill'),
+      context_json: contextJson ? JSON.stringify(contextJson) : undefined,
+      timeout_seconds: whole(flags, 'timeout')
     })
   },
   'bot web search': async (context) => {
@@ -248,7 +189,9 @@ export const PELAGO_EMPLOYEE_TOOL_HANDLERS: Record<string, CommandHandler> = {
       max_chars: whole(flags, 'max-chars'),
       start_page: whole(flags, 'start-page'),
       end_page: whole(flags, 'end-page'),
-      render_js: getBooleanFlag(flags, 'render') ? true : undefined
+      sheet_name: text(flags, 'sheet-name'),
+      render_js: getBooleanFlag(flags, 'render') ? true : undefined,
+      save_evidence: getBooleanFlag(flags, 'no-save-evidence') ? false : undefined
     })
   }
 }

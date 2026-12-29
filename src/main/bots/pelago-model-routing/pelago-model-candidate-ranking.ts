@@ -98,8 +98,8 @@ export function filterEligibleCatalogEntries(args: {
       return []
     }
     const boundAgent =
-      args.preferredAgent === 'pelago-direct' && allowed.includes('pelago-direct')
-        ? 'pelago-direct'
+      args.preferredAgent && allowed.includes(args.preferredAgent)
+        ? args.preferredAgent
         : allowed.includes(entry.agent)
           ? entry.agent
           : allowed[0]!

@@ -134,7 +134,7 @@ function mainModelOf(bot: Bot, req: PelagoTaskRouteRequest): MainModel {
 
 /** Whether pictures would be taken out before the main model reads the message. */
 async function mainModelMissesPictures(main: MainModel): Promise<boolean> {
-  if (main.agent !== 'pelago-direct' || !main.providerId || !main.model) {
+  if (!main.providerId || !main.model) {
     return false
   }
   return !(await resolveDirectModelSupportsVision(

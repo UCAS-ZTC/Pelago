@@ -94,7 +94,12 @@ function installChat(turns: readonly Turn[], extraSubmissions: readonly unknown[
   } as never)
 }
 
-const record = (id: string, createdAt: number, inputTokens: number) =>
+const record = (
+  id: string,
+  createdAt: number,
+  inputTokens: number,
+  costBasis: 'measured' | 'unmetered' = 'measured'
+) =>
   state.ledger!.recordUsageEvent({
     id,
     botId: 'bot-1',
@@ -107,7 +112,7 @@ const record = (id: string, createdAt: number, inputTokens: number) =>
     inputTokens,
     outputTokens: 0,
     costUsd: 0,
-    costBasis: 'measured',
+    costBasis,
     routingSource: 'user',
     createdAt
   })
@@ -142,6 +147,12 @@ it("counts its own turn's total and no other's where the gateway measured nothin
   record(`turn:${SESSION}:earlier`, EARLIER.to + 2_000, 1_000)
   record(`turn:${SESSION}:own`, OWN.to + 3_000, 7)
   expect(await collect()).toMatchObject({ status: 'known', inputTokens: 7 })
+})
+
+it("never gives the guess for a turn on an engine's own login as what the run used", async () => {
+  installChat([OWN])
+  record(`turn:${SESSION}:own`, OWN.to + 3_000, 7, 'unmetered')
+  expect(await collect()).toMatchObject({ status: 'unavailable', totalTokens: null })
 })
 
 it('has no usage of its own when another message was answered in the same turn', async () => {

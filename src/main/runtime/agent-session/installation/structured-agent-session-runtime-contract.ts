@@ -3,6 +3,7 @@ import type { ModelFabricSelectionRef } from '../../../../shared/model-fabric/mo
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoRoutableTier } from '../../../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoVerifiedArtifact } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
+import type { PelagoWebAccessPolicy } from '../../../../shared/ztc-bots/pelago-web-access-policy'
 import type { EmployeeActionDesk } from '../../../employee-actions/employee-action'
 import type { PelagoDirectCollabServices } from '../../../pelago-direct/pelago-direct-collab-types'
 import type { ReadOnlySessionMode } from '../../../bots/bot-look-around-policy'
@@ -102,6 +103,8 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
   isSessionModelFabricEnabled?: (record: AgentSessionRecord) => boolean
   /** Resolves the owning Bot for a session (used by in-process Pelago Direct for budget & modelFabric). */
   resolveSessionBot?: (record: AgentSessionRecord) => Bot | null
+  /** Resolves the effective web-access policy for a bot-home session (enforced across engines at launch). */
+  resolveSessionWebAccessPolicy?: (record: AgentSessionRecord) => Promise<PelagoWebAccessPolicy | null>
   /** Resolves the merged Company -> Department -> Bot spend budget for a bot. */
   resolveEffectiveBotBudget?: (bot: Bot) => Promise<NonNullable<Bot['modelPolicy']>['budget']>
   /** Resolves the merged Company -> Department -> Bot allowed model tiers (enforced by `extract_grounded`). */

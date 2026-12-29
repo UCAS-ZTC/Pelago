@@ -12,6 +12,7 @@ import {
   BrowserMv3ResolveTakeoverParams,
   BrowserMv3RotateTokenParams,
   BrowserMv3ScreenshotParams,
+  BrowserMv3ScrollParams,
   BrowserMv3SnapshotParams,
   BrowserMv3StatusParams,
   BrowserMv3StopParams,
@@ -105,6 +106,16 @@ export const BROWSER_MV3_METHODS = [
       runBridgeCall(async () => {
         const bridge = await ensurePelagoMv3BrowserBridgeStarted()
         return bridge.type(params)
+      })
+  }),
+  defineMethod({
+    name: 'browser.mv3.scroll',
+    permission: 'workspace',
+    params: BrowserMv3ScrollParams,
+    handler: async (params) =>
+      runBridgeCall(async () => {
+        const bridge = await ensurePelagoMv3BrowserBridgeStarted()
+        return bridge.scroll(params)
       })
   }),
   defineMethod({

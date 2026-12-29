@@ -10507,7 +10507,9 @@
       "searxngErrProtocol": "SearXNG 地址必须以 http:// 或 https:// 开头。",
       "searxngErrCreds": "请勿在地址中嵌入账号密码，请改用密钥输入框。",
       "searxngErrQuery": "SearXNG 基础地址不能包含查询参数或锚点。",
-      "searxngErrBlocked": "出于安全保护，已拦截这个地址（不允许云后台或通配地址）。"
+      "searxngErrBlocked": "出于安全保护，已拦截这个地址（不允许云后台或通配地址）。",
+      "botRowNoteCodex": "关闭联网，或者设置了网站规则后，新开的对话里 Codex 自带的联网搜索也会关掉；通过 Pelago 搜索和读网页则马上按这里的设置来。",
+      "botRowNoteAntigravity": "通过 Pelago 搜索和读网页，以及 Antigravity 会先来询问的联网操作，都按这里的设置来。Antigravity 自带的联网搜索有时不询问就直接运行，这种情况 Pelago 拦不住。"
     },
     "browserMv3": {
       "title": "Pelago Chrome/Edge MV3 浏览器扩展",

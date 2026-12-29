@@ -184,8 +184,20 @@ describe('what does move it', () => {
 
   it('a picture its model cannot see, for that turn', async () => {
     expect((await route(direct, { hasImages: true }))?.decision.model).toBe('middle')
+    world.entries = [
+      fabric('cheap', 'economy', { compatibleAgents: ['pelago-direct', 'codex'] }),
+      fabric('middle', 'balanced', {
+        specialties: ['tool_use', 'vision'],
+        compatibleAgents: ['pelago-direct', 'codex']
+      }),
+      fabric('main-strong', 'frontier', { compatibleAgents: ['pelago-direct', 'codex'] }),
+      entry('antigravity', 'gemini-pro', 'frontier')
+    ]
+    const codexVision = await route(codex, { hasImages: true })
+    expect(codexVision?.decision).toMatchObject({ agent: 'codex', model: 'middle' })
     world.sees = true
     expect(await route(direct, { hasImages: true })).toBeNull()
+    expect(await route(codex, { hasImages: true })).toBeNull()
     expect(await route(antigravity, { hasImages: true })).toBeNull()
     world.sees = false
     world.entries = [fabric('cheap', 'economy'), fabric('main-strong', 'frontier')]

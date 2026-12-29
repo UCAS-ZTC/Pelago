@@ -484,6 +484,7 @@ describe('PelagoMv3BrowserBridge Zero-Trust Origin+Host+Token security & Sensiti
     expect(mv3Group?.streamingNames).toContain('browser.mv3.remote.screencast')
     const mv3Loaded = await mv3Group!.load()
     expect(mv3Loaded.some((m) => m.name === 'browser.mv3.status')).toBe(true)
+    expect(mv3Loaded.some((m) => m.name === 'browser.mv3.scroll')).toBe(true)
     expect(mv3Loaded.some((m) => m.name === 'browser.mv3.remote.screencast')).toBe(true)
 
     // 2. Lifecycle start & dispose (#337 P0-3)

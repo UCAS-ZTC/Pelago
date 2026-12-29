@@ -14,6 +14,9 @@ function buildExternalSharedToolLines(orgTier: BotPromptOrgTier = 'flat'): strin
   return [
     `- Shared memory across all bots (~/.orca/bots/_shared/MEMORY.md and memory/): \`${cli} bot shared-memory list\`, \`${cli} bot shared-memory search --query "<words>"\`, \`${cli} bot shared-memory add --text "<fact>"\`, \`${cli} bot shared-memory forget --fact "<words>"\`.`,
     `- Live interactive Dashboard cards (markdown, KPI metrics, line/area/bar/pie charts with clickable point drill-downs, sortable tables, progress bars): \`${cli} bot card upsert <card-id> --file <json|-> [--shared]\`, \`${cli} bot card patch <card-id> --series <id> --x <label> --y <num> [--create-chart] [--detail-text "<md>"]\` (\`--create-chart\` adds a line chart when the card has none), \`${cli} bot card list\`, \`${cli} bot card remove <card-id>\`.`,
+    orgTier === 'member'
+      ? `- Automation pipelines: inspect available company workflows with \`${cli} bot pipeline list\`.`
+      : `- Automation pipelines: \`${cli} bot pipeline create\` hands in the plan of a workflow, \`${cli} bot pipeline list\`, \`${cli} bot pipeline run\` and \`${cli} bot pipeline status\` find, start, control and follow one.`,
     `- Result-driven Event Engine: return structured JSON for downstream event rules via \`${cli} bot return --data '<json>'\` or a trailing \`\`\`orca-result JSON block, or emit custom events via \`${cli} event emit <type> --payload '<json>'\`.`,
     governanceLine,
     `- Sub-agents on other models: see the models you may use via \`${cli} bot model catalog\`; hand a part of your work to one via \`${cli} bot model run [--tier economy|balanced|frontier] [--specialty <tag>] --prompt "..."\` (several at once with \`--async\`; without \`--tier\` your department's rules pick the model).`

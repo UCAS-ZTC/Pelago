@@ -9,7 +9,7 @@ export type EmployeeAction =
   | { kind: 'write'; paths: readonly string[] }
   | { kind: 'delete'; paths: readonly string[] }
   | { kind: 'fetch'; url: string }
-  | { kind: 'search'; query: string }
+  | { kind: 'search'; query: string; domains?: readonly string[] }
   /** A tool of an MCP server. */
   | {
       kind: 'tool'

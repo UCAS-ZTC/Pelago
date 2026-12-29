@@ -34,6 +34,7 @@ const ASKS = new Set([
   'webhooks calls',
   // Tools as commands: free where the built-in tool is, but never in a look, which has no such tools.
   'bot a2a list',
+  'bot browser snapshot',
   'bot vault list',
   'bot web read',
   'bot web search'

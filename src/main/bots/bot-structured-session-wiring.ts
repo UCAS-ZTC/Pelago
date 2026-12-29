@@ -17,7 +17,11 @@ import { setToolCallerDirectory } from '../mcp-servers/tool-caller-scope'
 import { sessionHostMcpDelivered } from '../mcp-servers/session-host-mcp-delivery'
 import { createBotTurnContext } from './bot-turn-context'
 import { withZtcSharedTurnContext } from './ztc-shared/ztc-shared-turn-context'
-import { syncZtcSharedSkillsForBot } from './ztc-shared/ztc-shared-defaults-and-skills'
+import {
+  readZtcSharedDefaults,
+  syncZtcSharedSkillsForBot
+} from './ztc-shared/ztc-shared-defaults-and-skills'
+import { resolveEffectiveWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import { ztcBotSharedSkillsEnabled } from '../../shared/ztc-bots/ztc-shared-bot-contract'
 import { resolveBotFirstRunRules } from './bot-preamble'
 import { linkBotOwnSkills } from './bot-own-skills'
@@ -208,6 +212,15 @@ export function botStructuredSessionWiring(
     ...(deps.readSessionActsForOwner
       ? { readSessionActsForOwner: deps.readSessionActsForOwner }
       : {}),
+    resolveSessionWebAccessPolicy: async (record) => {
+      const bot = homeBotOfRecord(record)
+      if (!bot) {
+        return null
+      }
+      return readZtcSharedDefaults()
+        .then((defaults) => resolveEffectiveWebAccessPolicy(defaults, bot))
+        .catch(() => ({ enabled: false, allowedDomains: [], blockedDomains: [] }))
+    },
     readUiLanguage,
     listRegisteredWorkspaces,
     // Every session: a bot's own tools in its home, and the host's MCP servers where they're on.

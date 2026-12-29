@@ -16,7 +16,7 @@ import {
   stopByUser,
   waitLoad,
 } from "./cdp.js";
-import { clickAt, pressKey, typeText } from "./input.js";
+import { clickAt, pressKey, scrollWheel, typeText } from "./input.js";
 import { captureBackgroundSafe } from "./screenshot-capture.js";
 import { assertPelagoOwnedTab } from "./remote-control.js";
 import { findElement, takeSnapshot } from "./snapshot.js";
@@ -499,6 +499,36 @@ const ACTIONS = {
     );
     await settle(t, 1500, 250, [el]);
     return { ok: true, tabId: t.tabId, ref: el.ref, submitted: Boolean(args.submit) };
+  },
+
+  async scroll(session, args) {
+    const t = await prepareTab(session, args);
+    if (t.stoppedByUser) {
+      throw fault("USER_STOPPED", "Automation was stopped by the user; scroll aborted.");
+    }
+    if (args.ref) {
+      const el = await findElement(t, args.ref);
+      if (el.sid) await revealOopifChain(t, el.sid);
+      await send(t.tabId, "DOM.scrollIntoViewIfNeeded", { backendNodeId: el.backend }, el.sid);
+      await settle(t, 1000, 150);
+      return { ok: true, tabId: t.tabId, ref: el.ref, direction: "into_view" };
+    }
+    const rawDir = typeof args.direction === "string" ? args.direction.toLowerCase() : "down";
+    const direction =
+      rawDir === "up" || rawDir === "top" || rawDir === "bottom" ? rawDir : "down";
+    const pixels = Math.max(1, Math.min(20_000, Math.floor(Number(args.pixels) || 600)));
+    if (direction === "top" || direction === "bottom") {
+      await read(
+        t,
+        direction === "top"
+          ? "window.scrollTo(0, 0)"
+          : "window.scrollTo(0, Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0))"
+      );
+    } else {
+      await scrollWheel(t, 200, 200, 0, direction === "up" ? -pixels : pixels);
+    }
+    await settle(t, 1000, 150);
+    return { ok: true, tabId: t.tabId, direction, ...(direction === "down" || direction === "up" ? { pixels } : {}) };
   },
 
   async screenshot(session, args) {

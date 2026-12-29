@@ -6830,7 +6830,9 @@
       "searxngErrProtocol": "SearXNG URL must start with http:// or https://.",
       "searxngErrCreds": "Do not embed credentials in the URL; use the API key field instead.",
       "searxngErrQuery": "SearXNG base URL must not contain query parameters or fragments.",
-      "searxngErrBlocked": "Blocked for security (cloud metadata or wildcard addresses are not allowed)."
+      "searxngErrBlocked": "Blocked for security (cloud metadata or wildcard addresses are not allowed).",
+      "botRowNoteCodex": "With web access off, or with website rules set, Codex's own web search is off too in chats started from then on. Searching and reading through Pelago follow this at once.",
+      "botRowNoteAntigravity": "Holds for searching and reading through Pelago, and for web calls Antigravity asks about first. Antigravity's own web search sometimes runs without asking; Pelago cannot stop that."
     },
     "browserMv3": {
       "title": "Pelago Chrome/Edge MV3 Extension",

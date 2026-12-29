@@ -178,7 +178,7 @@ export function botGroupTurnBody({
   const peerMailGuidance =
     botAgent === 'pelago-direct'
       ? `For tracked peer work outside channel @mentions, use native \`teammate_send\` and \`teammate_reply\` tools (NEVER call \`run_shell\` with \`${BOT_ORCA_CLI} orchestration send\` or \`orchestration reply\`).`
-      : `For tracked peer work outside channel @mentions, use \`${BOT_ORCA_CLI} orchestration send --to bot:<name> --type question|handoff\`.`
+      : `For tracked peer work outside channel @mentions, use \`${BOT_ORCA_CLI} orchestration send --to bot:<name> --type question|handoff\` and \`${BOT_ORCA_CLI} orchestration reply --id <message-id> --body "<reply>"\`.`
   const coWokenSiblings =
     !message.mentioned && !message.synthesis && !message.clarificationWake && message.turns.length > 1
       ? message.turns

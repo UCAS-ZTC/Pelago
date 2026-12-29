@@ -11,6 +11,7 @@ export const ORCA_BROWSER_CLI_COMMAND_KEYS = {
     'browser snapshot',
     'browser click',
     'browser type',
+    'browser scroll',
     'browser screenshot',
     'browser stop'
   ],

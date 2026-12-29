@@ -175,7 +175,7 @@ export async function resolveDelegationSessionRoute(args: {
       tier: explicitTier,
       specialty: node.specialty,
       requiresTools: true,
-      allowHttpDirect: bot.agent === 'pelago-direct',
+      allowHttpDirect: bot.agent === 'pelago-direct' || Boolean(bot.modelFabric),
       actsForOwner: hasInteractiveOwnerAuthority
     })
     const baseLaunch = decision.agent === bot.agent ? bot.launch : bot.launchByAgent?.[decision.agent]

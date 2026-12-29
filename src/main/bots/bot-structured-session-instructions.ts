@@ -90,7 +90,10 @@ export type BotStructuredSessionWiringResult = Required<
   ReturnType<typeof createBotModelFabricSessionWiring> &
   Pick<
     StructuredAgentSessionRuntimeDeps,
-    'readSessionActsForOwner' | 'readUiLanguage' | 'listRegisteredWorkspaces'
+    | 'readSessionActsForOwner'
+    | 'readUiLanguage'
+    | 'listRegisteredWorkspaces'
+    | 'resolveSessionWebAccessPolicy'
   >
 
 export async function resolveWiredBotSessionInstructions(args: {

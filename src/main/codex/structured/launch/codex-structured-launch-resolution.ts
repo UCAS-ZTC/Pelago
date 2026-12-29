@@ -27,6 +27,7 @@ import {
   type AgentSessionAccountHome
 } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
+import type { PelagoWebAccessPolicy } from '../../../../shared/ztc-bots/pelago-web-access-policy'
 import { moveCodexThreadIntoAccountHome } from '../../history/resume/codex-thread-account-move'
 import { agentSessionProviderHandleChainHead } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import { resolveCodexCommandAsync } from '../../../codex-cli/command'
@@ -65,6 +66,8 @@ export type CodexStructuredLaunchPartDeps = {
   }) => Promise<StructuredAgentCommand> | StructuredAgentCommand
   /** Threads share pooled app-servers, which the terminal daemon doesn't run. */
   sharedServers?: () => boolean
+  /** Bot web-access policy; disables Codex's unfiltered built-in web_search when off or domain-scoped. */
+  resolveSessionWebAccessPolicy?: (record: AgentSessionRecord) => Promise<PelagoWebAccessPolicy | null>
 }
 
 export type CodexStructuredInvocationDeps = Pick<
@@ -199,7 +202,18 @@ export function codexStructuredLaunchPart(
     if (offered.front !== null && !tools.usesRelay) {
       pinProviderRelayFront(record.sessionId, null)
     }
-    const threadConfig = basis.readOnly
+    const webAccess =
+      !basis.readOnly && deps.resolveSessionWebAccessPolicy
+        ? await deps
+            .resolveSessionWebAccessPolicy(record)
+            .catch(() => ({ enabled: false, allowedDomains: [], blockedDomains: [] }))
+        : null
+    const disableCodexWebSearch =
+      webAccess !== null &&
+      (!webAccess.enabled ||
+        webAccess.allowedDomains.length > 0 ||
+        webAccess.blockedDomains.length > 0)
+    const baseThreadConfig = basis.readOnly
       ? codexReadOnlyThreadConfig(basis.readOnly)
       : tools.servers.length > 0
         ? await import('../../../bots/bot-tools-codex').then(
@@ -207,6 +221,9 @@ export function codexStructuredLaunchPart(
               codexBotToolsThreadConfig(tools, await readCodexStdioToolNames(codexHome))
           )
         : null
+    const threadConfig = disableCodexWebSearch
+      ? { ...baseThreadConfig, web_search: 'disabled' }
+      : baseThreadConfig
     // Codex saves a thread at its first turn; one that exchanged a turn lost its history, not nothing.
     // Turns written since this thread's creation fence ran on it, even before Codex echoed the send.
     const supersedeIfUnsaved =
