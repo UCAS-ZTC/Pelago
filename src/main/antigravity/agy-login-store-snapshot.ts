@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { stat } from 'node:fs/promises'
+import { lstat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { getAntigravityWindowsHome } from './native-windows-credentials'
@@ -112,11 +112,14 @@ export async function readAgyLoginStoreSnapshot(
     }
   }
   const path = join(store.dir, store.file)
-  const file = await stat(path).catch(() => null)
-  if (!file) {
-    return { contents: 'none', grantId: null, readable: true, uncertain: false }
+  try {
+    await lstat(path)
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      return { contents: 'none', grantId: null, readable: true, uncertain: false }
+    }
+    return { contents: 'unreadable', grantId: null, readable: false, uncertain: false }
   }
-  const contents = `${file.ino}:${file.size}:${file.mtimeMs}`
   let raw: string | null
   try {
     raw = await readAntigravityCredentialFile(path)
@@ -129,7 +132,14 @@ export async function readAgyLoginStoreSnapshot(
   const grantId = fileStoreGrantId(raw)
   return grantId === null
     ? { contents: 'unreadable', grantId: null, readable: false, uncertain: false }
-    : { contents, grantId, readable: true, uncertain: false }
+    : {
+        // Hash the file contents directly rather than stat metadata, which collides on same-size
+        // in-place overwrites within one filesystem mtime tick.
+        contents: `file:${createHash('sha256').update(raw).digest('hex')}`,
+        grantId,
+        readable: true,
+        uncertain: false
+      }
 }
 
 /** Resolves the effective store snapshot for direct-login attribution from `snapshots`: on macOS
