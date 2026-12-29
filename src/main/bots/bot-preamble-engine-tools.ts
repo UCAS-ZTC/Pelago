@@ -23,6 +23,10 @@ export function engineToolLines(agent: BotAgent, cli: string): string[] {
     `- A service your owner saved with a password or key: \`${cli} bot vault list\` lists each with how to use it; look there first whenever your owner names a service, also one you know, not in the environment, the skills or \`--help\`. Then \`${cli} bot vault request --credential <alias> --url <address>\`; Pelago adds the secret and you never see it. Never ask for one in the chat. It lists servers too: \`${cli} bot server run --server <name> --command "<command>"\`, \`${cli} bot server copy\` for files. A command with | & < > $ or quotes in it is refused there: write {"server":"<name>","command":"<command>"} into a file and give it with \`--from <file>\`.`,
     companyToolLine(`write a draft file and run \`${cli} bot company-tool add --from <draft.json>\` (\`--help\` shows one for each kind)`),
     `- A file to your owner's chat app: \`${cli} bot im send-file --file <path>\`. An email for your owner to send: \`${cli} bot email draft --to <address> --subject "..." --from <body.txt>\`. An approval request Pelago sent you as a manager: \`${cli} bot approval decide --id <P-...> --decision approve|reject|pass-up\`.`,
+    // Codex offers its question tool without saying that it puts up a card; the others find theirs.
+    ...(agent === 'codex'
+      ? ['- To let your owner choose between options, call `request_user_input`: it puts a card into the chat that they can click or answer in their own words.']
+      : []),
     `- To ask your owner as little as possible: read, search and change files with your own file tools, not from a shell; run \`${cli}\` commands one at a time, on one line, without a pipe or a redirect. A text that has quotes, line breaks or & | < > ^ ! $ % in it goes into a file of yours, named with \`--from\` or the command's own \`-file\` flag. If one of these commands is turned down at once, nobody refused you: write it that way and run it again.`
   ]
 }
