@@ -63,17 +63,18 @@ export function createPelagoDirectExecutionGovernanceBridge(
         return { approved: false, interrupted: true, note: 'Session ended before approval.' }
       }
       const actor = resolveGovernanceActorInfo(runtime, input.sessionId, input.botId)
+      // A sub-agent asks for the task, or the scheduled run, of its main agent.
+      const mainSessionId = mainSessionOf(input.sessionId)
       const [delegationId, vaultSecrets, foundMatter] = await Promise.all([
-        resolveActiveGovernanceDelegationId(runtime, input.sessionId),
+        resolveActiveGovernanceDelegationId(runtime, mainSessionId),
         collectActiveModelFabricVaultSecrets().catch(() => []),
         input.matterScope ? resolveApprovalMatter(runtime, input.sessionId) : null
       ])
       if (input.signal?.aborted) {
         return { approved: false, interrupted: true, note: 'Session ended before approval.' }
       }
-      const scheduledTask = delegationId ? null : scheduledTaskOfChat(runtime, input.sessionId, actor.botId)
-      const matter =
-        input.matterScope && foundMatter
+      const scheduledTask = delegationId ? null : scheduledTaskOfChat(runtime, mainSessionId, actor.botId)
+      const matter = input.matterScope && foundMatter
           ? {
               matterKey: foundMatter.matterKey,
               ...(foundMatter.taskKey ? { taskKey: foundMatter.taskKey } : {}),
@@ -83,10 +84,8 @@ export function createPelagoDirectExecutionGovernanceBridge(
           : undefined
       const secrets = mergeGovernanceSecrets(vaultSecrets, input.extraSecrets)
       const scrubLine = (s: string, maxLen: number) => scrubDirectToolText(s, secrets).slice(0, maxLen)
-      const scrubBounded = (s: string, maxLen: number) =>
-        boundWithTruncationMarker(scrubDirectToolText(s, secrets), maxLen)
+      const scrubBounded = (s: string, maxLen: number) => boundWithTruncationMarker(scrubDirectToolText(s, secrets), maxLen)
       const proposalId = `P-${randomUUID().slice(0, 8)}`
-      const mainSessionId = mainSessionOf(input.sessionId)
       const payload: PelagoExecProposalPayload = {
         kind: 'exec_approval',
         action: input.action,
