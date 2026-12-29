@@ -108,6 +108,8 @@ export type PelagoSuperiorWakeKind =
   | 'stalled'
   | 'escalated'
   | 'late_recovery'
+  | 'review_reminder'
+  | 'review_escalated'
 
 export function buildPelagoSuperiorWakePrompt(
   delegation: PelagoDelegationRecord,
@@ -122,7 +124,11 @@ export function buildPelagoSuperiorWakePrompt(
       ? `[Pelago Auto-Captured Report · ${delegation.delegationId} · ${who} ended its turn without explicit report]`
       : kind === 'late_recovery'
         ? `[Pelago Late Batch Recovery · ${delegation.batchId ? `Batch ${inlineUntrusted(delegation.batchId)} · ` : ''}${delegation.delegationId} · ${who} recovered with a deliverable]`
-        : `[Pelago Delegation ${kind.toUpperCase()} · ${delegation.delegationId} · ${who}]`
+        : kind === 'review_reminder'
+          ? `[Pelago Review Reminder · ${delegation.delegationId} · ${who}]`
+          : kind === 'review_escalated'
+            ? `[Pelago Review Escalation · ${delegation.delegationId} · ${who}]`
+            : `[Pelago Delegation ${kind.toUpperCase()} · ${delegation.delegationId} · ${who}]`
   const deliverableLines = formatDeliverableRefsLines(delegation.resultJson)
   const nextActionsLine = options?.useNativeCollabTools
     ? `Next actions: call native tool \`delegation_action\` with \`delegation_id: "${delegation.delegationId}"\` and \`action: "accept" | "reject" | "cancel"\` (include \`feedback\` when rejecting).`

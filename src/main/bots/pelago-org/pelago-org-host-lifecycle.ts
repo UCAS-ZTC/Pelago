@@ -1,5 +1,10 @@
 // Startup reconciliation and delegation stall-watchdog lifecycle helper for `PelagoOrgHost`.
+import { bindHandedDeliverableWorkResolver } from '../pelago-handed-deliverables'
+import { bindPelagoGroupContextResolver, resolveSafeGroupFolderPath } from './pelago-group-context-registry'
+import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoGovernanceProposalRecord } from '../../../shared/ztc-bots/pelago-governance-contract'
+import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { botGroupRoomOfSession } from '../bot-group-runtime'
 import type { PelagoApprovalDesk } from './pelago-approval-desk'
 import { closeOrphanedExecutionRequests } from './pelago-approval-desk-runtime'
 import type { PelagoDelegationSupervisor } from './pelago-delegation-supervisor'
@@ -77,4 +82,35 @@ export function createPelagoOrgLifecycle(deps: {
   }
 
   return { reconcileOnStartup, armStallWatchdog, dispose }
+}
+
+/** Binds both active-host group-context and handed-deliverable resolvers for `PelagoOrgHost`. */
+export function bindPelagoOrgHostResolvers(deps: {
+  isDisposed: () => boolean
+  runtime: () => OrcaRuntimeService
+  getGroupMeta: (groupId: string) => Promise<{
+    purpose?: string | null
+    kind?: string
+    customKindLabel?: string | null
+  } | null>
+  listActiveDelegations: (botId: string) => Promise<readonly PelagoDelegationRecord[]>
+}): () => void {
+  const unGroup = bindPelagoGroupContextResolver({
+    isDisposed: deps.isDisposed,
+    findRoom: (sessionId) => botGroupRoomOfSession(deps.runtime(), sessionId),
+    resolveGroupFolderPath: (group) =>
+      resolveSafeGroupFolderPath(deps.runtime().listFolderWorkspaces, group),
+    getGroupMeta: deps.getGroupMeta
+  })
+  const unHanded = bindHandedDeliverableWorkResolver({
+    isDisposed: deps.isDisposed,
+    listBots: () => deps.runtime().bots.list(),
+    listActiveDelegations: deps.listActiveDelegations,
+    listOpenIncomingRequests: (botId) =>
+      deps.runtime().getExistingOrchestrationDb?.()?.listOpenIncomingBotRequests?.(botId) ?? []
+  })
+  return () => {
+    unGroup()
+    unHanded()
+  }
 }

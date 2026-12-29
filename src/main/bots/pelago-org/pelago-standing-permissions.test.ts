@@ -44,7 +44,7 @@ import { clearExecutionApprovalWaitersForTests } from './pelago-exec-approval-re
 import { clearMatterGrantsForTests } from './pelago-matter-approval-grants'
 import { PelagoOrgHost } from './pelago-org-host'
 import { inProcessPelagoOrg } from './pelago-org-ops'
-import { PelagoOrgStore } from './pelago-org-store'
+import { PELAGO_ORG_SCHEMA_VERSION, PelagoOrgStore } from './pelago-org-store'
 import { decideAndApplyPelagoProposal } from './pelago-proposal-decision'
 import {
   allowStandingPermission,
@@ -119,7 +119,7 @@ describe('Pelago standing permissions SQLite migration & restart persistence', (
     const verify = new SyncDatabase(dbPath)
     const version = (verify.prepare('PRAGMA user_version').get() as { user_version: number }).user_version
     verify.close()
-    expect(version).toBe(4)
+    expect(version).toBe(PELAGO_ORG_SCHEMA_VERSION)
     expect(store.listAudits(10).map((a) => a.auditId)).toContain('A-v3-keep')
     const saved = store.upsertStandingPermission({ botId: 'bot-1', kind: 'work' })
     expect(store.listStandingPermissions()).toEqual([expect.objectContaining({ id: saved.id, kind: 'work', botId: 'bot-1' })])

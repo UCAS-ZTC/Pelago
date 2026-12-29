@@ -9,14 +9,16 @@ import { cancelExecutionApprovalsForBot } from './pelago-exec-approval-registry'
 import type { StructuredAgentSessionRequestFailure } from '../../native-chat/agent-session-wire/observations/structured-agent-session-request-failures'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
-import { botGroupRoomOfSession } from '../bot-group-runtime'
 import { botOfSessionOrPersona } from '../bot-session-tabs'
 import type { BotsDbWorkerClient } from '../db-worker/bots-db-worker-client'
 import { buildPelagoSupervisorDeps } from './pelago-delegation-session-cancel'
 import { createRuntimeApprovalDesk } from './pelago-approval-desk-runtime'
 import { PelagoDelegationSupervisor } from './pelago-delegation-supervisor'
-import { bindPelagoGroupContextResolver, resolveSafeGroupFolderPath } from './pelago-group-context-registry'
-import { createPelagoOrgLifecycle, type PelagoOrgLifecycle } from './pelago-org-host-lifecycle'
+import {
+  bindPelagoOrgHostResolvers,
+  createPelagoOrgLifecycle,
+  type PelagoOrgLifecycle
+} from './pelago-org-host-lifecycle'
 import { pelagoOrgStoreFile, type PelagoOrgRemote } from './pelago-org-ops'
 import type { PelagoDepartmentUpsertRowInput, PelagoGroupMetaUpsertRowInput } from './pelago-department-queries'
 import type { PelagoAuditAppendInput, PelagoProposalCreateInput } from './pelago-org-store'
@@ -40,7 +42,7 @@ export class PelagoOrgHost {
   private readonly standing: PelagoStandingHostOps
   private readonly lifecycle: PelagoOrgLifecycle
   private disposed = false
-  private readonly unregisterGroupContext: () => void
+  private readonly unregisterResolvers: () => void
   readonly supervisor: PelagoDelegationSupervisor
   readonly approvals: PelagoApprovalDesk
 
@@ -64,7 +66,8 @@ export class PelagoOrgHost {
         listDepartments: () => this.listDepartments(),
         runtime: deps.runtime,
         notify: deps.notify,
-        readUiLanguage: deps.readUiLanguage
+        readUiLanguage: deps.readUiLanguage,
+        armWatchdog: () => this.armStallWatchdog()
       })
     )
     this.approvals = createRuntimeApprovalDesk({
@@ -74,12 +77,11 @@ export class PelagoOrgHost {
       changed: deps.notify,
       askOwner: (proposal, silent) => this.askOwner(proposal, silent)
     })
-    this.unregisterGroupContext = bindPelagoGroupContextResolver({
+    this.unregisterResolvers = bindPelagoOrgHostResolvers({
       isDisposed: () => this.disposed,
-      findRoom: (sessionId) => botGroupRoomOfSession(this.deps.runtime(), sessionId),
-      resolveGroupFolderPath: (group) =>
-        resolveSafeGroupFolderPath(this.deps.runtime().listFolderWorkspaces, group),
-      getGroupMeta: (groupId) => this.getGroupMeta(groupId)
+      runtime: this.deps.runtime,
+      getGroupMeta: (groupId) => this.getGroupMeta(groupId),
+      listActiveDelegations: (botId) => this.listDelegations({ botId, activeOnly: true, limit: 200 })
     })
     this.lifecycle = createPelagoOrgLifecycle({
       isDisposed: () => this.disposed,
@@ -301,7 +303,7 @@ export class PelagoOrgHost {
     this.standing.dispose()
     this.approvals.dispose()
     this.lifecycle.dispose()
-    this.unregisterGroupContext()
+    this.unregisterResolvers()
     this.proposalListeners.clear()
     this.departmentsByPath.clear()
     this.departmentsGenByPath.clear()

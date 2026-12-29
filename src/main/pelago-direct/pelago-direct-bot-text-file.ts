@@ -4,7 +4,10 @@ import { matchGovernedCollabCommand } from './pelago-direct-bot-collab-commands'
 import { matchGovernedTokens, isSafeSingleGovernedBotCommand } from './pelago-direct-bot-report-command'
 import { parseGovernedTokens } from './pelago-direct-command-tokenizer'
 import { employeeToolCommandFiles } from './pelago-direct-engine-commands'
-import { resolveSandboxedReadPath } from './pelago-direct-path-sandbox'
+import {
+  resolveSandboxedReadPath,
+  resolveSandboxedWritePath
+} from './pelago-direct-path-sandbox'
 import { type DirectReadScope, isPlainCommandFilePath } from './pelago-direct-plain-read'
 import type { GovernedParsedToken } from './pelago-direct-worker-command'
 
@@ -70,16 +73,24 @@ export async function textFileRefusal(
   command: string,
   scope: DirectReadScope & { launchDirectory: string }
 ): Promise<string | null> {
-  const paths = [
+  const toolFiles = employeeToolCommandFiles(command, scope)
+  const readPaths = [
     ...(ownTextFilesOf(command, scope) ?? []),
     ...(matchGovernedCollabCommand(command, scope, { includeOtherEngineOnly: false })?.opens ?? []),
-    ...(employeeToolCommandFiles(command, scope)?.readPaths ?? [])
+    ...(toolFiles?.readPaths ?? [])
   ]
-  for (const path of paths) {
+  for (const path of readPaths) {
     try {
       await resolveSandboxedReadPath(scope.launchDirectory, path, scope)
     } catch (error) {
       return `Nothing was run. ${error instanceof Error ? error.message : 'The text file could not be read.'}`
+    }
+  }
+  for (const path of toolFiles?.writePaths ?? []) {
+    try {
+      await resolveSandboxedWritePath(scope.launchDirectory, path, scope)
+    } catch (error) {
+      return `Nothing was run. ${error instanceof Error ? error.message : 'The output file cannot be written here.'}`
     }
   }
   return null

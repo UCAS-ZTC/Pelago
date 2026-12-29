@@ -6,6 +6,7 @@ import type {
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type SyncDatabase from '../../sqlite/sync-database'
 import { delegationRowToRecord } from './pelago-org-rows'
+import { hasSubmittedReviewCandidatesRow } from './pelago-delegation-review-queries'
 import type { PelagoDelegationCreateInput, PelagoDelegationUpdatePatch } from './pelago-org-store'
 
 export function createDelegationRow(
@@ -95,7 +96,7 @@ export function updateDelegationRow(
       `UPDATE pelago_delegations SET
          assignee_session_id = ?, status = ?, auto_captured = ?, revision_count = ?,
          stall_notified_at = ?, summary = ?, result_json = ?, last_error = ?, feedback = ?,
-         routing_json = ?, revision_history_json = ?, last_activity_at = ?, updated_at = ?, settled_at = ?, revision_started_at = ?
+         routing_json = ?, revision_history_json = ?, review_watch_json = ?, last_activity_at = ?, updated_at = ?, settled_at = ?, revision_started_at = ?
        WHERE delegation_id = ?${casClause}`
     )
     .run(
@@ -110,6 +111,7 @@ export function updateDelegationRow(
       patch.feedback !== undefined ? patch.feedback : current.feedback,
       patch.routingJson !== undefined ? patch.routingJson : current.routing ? JSON.stringify(current.routing) : null,
       patch.revisionHistoryJson !== undefined ? patch.revisionHistoryJson : current.revisionHistory ? JSON.stringify(current.revisionHistory) : null,
+      patch.reviewWatchJson !== undefined ? patch.reviewWatchJson : current.reviewWatch ? JSON.stringify(current.reviewWatch) : null,
       patch.lastActivityAt ?? now,
       now,
       patch.settledAt !== undefined ? patch.settledAt : current.settledAt,
@@ -225,7 +227,7 @@ export function hasSweepableDelegationsRow(db: SyncDatabase): boolean {
        LIMIT 1`
     )
     .get()
-  return Boolean(row)
+  return Boolean(row) || hasSubmittedReviewCandidatesRow(db)
 }
 
 export function touchDelegationActivityRow(

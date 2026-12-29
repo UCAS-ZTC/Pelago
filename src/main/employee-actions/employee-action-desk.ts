@@ -31,7 +31,7 @@ import {
   type EmployeeActionResult
 } from './employee-action'
 import { createEmployeeExternalReadTracker } from './employee-action-external-reads'
-import { pathsStayInside } from './employee-action-places'
+import { checkVerdictPlaces } from './employee-action-places'
 import { createEmployeeActionRecord, type RecordedCall } from './employee-action-record'
 import {
   type EmployeeActionVerdict,
@@ -234,19 +234,12 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
     }
     const answers = new Set(verdicts.map((verdict) => verdict.answer))
     const asIs = verdicts.find((verdict) => verdict.answer === 'ask-as-is')
-    const places = await Promise.all(
-      verdicts.map((verdict) =>
-        verdict.answer === 'pass'
-          ? pathsStayInside(
-              verdict.opens,
-              verdict.call?.tool === 'write_file' ? 'write' : 'read',
-              ctx
-            )
-          : true
-      )
-    )
+    const places = await checkVerdictPlaces(verdicts, ctx)
+    if (!places.ok && places.refusal) {
+      return refuse(places.refusal)
+    }
     const isMixed = answers.has('ask') && answers.has('ask-in-chat')
-    if (asIs?.answer === 'ask-as-is' || places.includes(false) || isMixed) {
+    if (asIs?.answer === 'ask-as-is' || !places.ok || isMixed) {
       return askAsIs(
         asIs?.answer === 'ask-as-is' ? asIs : describe(request.action),
         request,

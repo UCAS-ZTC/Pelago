@@ -7,7 +7,7 @@ import {
   BOT_COMMAND_REWRITE_REASON,
   isRewritableBotCommand
 } from '../pelago-direct/pelago-direct-bot-command-rewrite'
-import { employeeToolCommandFiles } from '../pelago-direct/pelago-direct-engine-commands'
+import { inspectEmployeeToolCommandFiles } from '../pelago-direct/pelago-direct-engine-commands'
 import {
   classifyExecutionGovernanceGate,
   type ExecutionGovernanceDecision
@@ -53,8 +53,14 @@ export type EmployeeToolCall = {
 }
 
 export type EmployeeActionVerdict =
-  /** `opens`: files whose real place must still be looked up before it runs. `call` when a tool does it. */
-  | { answer: 'pass'; opens: readonly string[]; call?: EmployeeToolCall }
+  /** `opens` / `writes`: files whose real place must still be looked up before it runs. `call` when a tool does it. */
+  | {
+      answer: 'pass'
+      opens: readonly string[]
+      writes?: readonly string[]
+      isEmployeeToolCommand?: boolean
+      call?: EmployeeToolCall
+    }
   | { answer: 'refuse'; reason: string }
   | { answer: 'ask'; call: EmployeeToolCall }
   /** The company's rules leave it to the chat's own permission setting. */
@@ -154,13 +160,23 @@ function judgeCommand(
   if (look || filteredView) {
     return [{ answer: 'pass', opens: look ?? filteredView ?? [] }]
   }
+  const toolCheck = inspectEmployeeToolCommandFiles(command, scope)
+  if (toolCheck && toolCheck.ok) {
+    return [
+      {
+        answer: 'pass',
+        opens: toolCheck.readPaths,
+        writes: toolCheck.writePaths,
+        isEmployeeToolCommand: true
+      }
+    ]
+  }
+  if (toolCheck && !toolCheck.ok) {
+    return [{ answer: 'refuse', reason: toolCheck.reason }]
+  }
   const governed = hostGovernedCommand(command, scope)
   if (governed && (scope.governancePolicy !== 'approval' || governed.strictModeAllowed)) {
     return [{ answer: 'pass', opens: governed.opens }]
-  }
-  const toolFiles = governed ? undefined : employeeToolCommandFiles(command, scope)
-  if (toolFiles !== undefined && toolFiles !== null) {
-    return [{ answer: 'pass', opens: toolFiles.opens }]
   }
   // Nothing in it is for the owner to judge; the employee's rules say how to write it again.
   if (isRewritableOwnCliRead(command, scope)) {

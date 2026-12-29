@@ -14,6 +14,7 @@ import {
   collectRuntimeRegisteredNonBotWorkspaces,
   mergeReadonlyAllowedDirs
 } from '../bots/pelago-registered-workspaces'
+import { createRuntimeHandedDeliverableWorkResolver } from '../bots/pelago-handed-deliverables'
 import {
   mergeUniqueAllowedDirs,
   resolveSharedDeliverableZonesForBot,
@@ -103,9 +104,13 @@ async function foldersOf(
     }).catch(() => [])
   ])
   const [zones, subordinateHomes] = await Promise.all([
-    resolveSharedDeliverableZonesForBot({ bot, actsForOwner: true, sessionId, departments }).catch(
-      () => []
-    ),
+    resolveSharedDeliverableZonesForBot({
+      bot,
+      actsForOwner: true,
+      sessionId,
+      departments,
+      resolveHandedWork: createRuntimeHandedDeliverableWorkResolver(runtime)
+    }).catch(() => []),
     subordinateWorkFolders({ manager: bot, bots: runtime.bots.list(), departments }).catch(() => [])
   ])
   const shared = splitSharedDeliverableDirs(zones)

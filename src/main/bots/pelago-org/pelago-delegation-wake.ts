@@ -19,6 +19,7 @@ import {
   type PelagoSuperiorWakeKind
 } from './pelago-delegation-prompts'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
+import { recordInitialFallbackReviewWatch } from './pelago-delegation-review-watchdog'
 import { buildDelegationWakeMessageId } from './pelago-delegation-wake-guard'
 
 export const ACTIVE_DELEGATION_STATUS_SET = new Set<PelagoDelegationStatus>([
@@ -82,10 +83,18 @@ export async function wakeDelegationSuperior(
   const bots = deps.listBots()
   const departments = deps.listDepartments ? await deps.listDepartments() : undefined
   const target = resolveSuperiorTargetForDelegation(bots, effectiveDelegation, departments)
+  const wakeNow = deps.now ? deps.now() : Date.now()
+  const isSubmittedWake =
+    effectiveDelegation.status === 'submitted' &&
+    effectiveDelegation.issuerBotId !== null &&
+    (kind === 'reported' || kind === 'auto_captured' || kind === 'late_recovery')
   if (!target.bot) {
+    if (isSubmittedWake) {
+      await recordInitialFallbackReviewWatch(deps, effectiveDelegation, null, bots, wakeNow)
+    }
     return
   }
-  const messageId = buildDelegationWakeMessageId(effectiveDelegation, kind, Date.now())
+  const messageId = buildDelegationWakeMessageId(effectiveDelegation, kind, wakeNow)
   await deps
     .withdrawQueuedDelegationWakes?.(target.bot, target.sessionId, effectiveDelegation.delegationId, {
       keepMessageId: messageId
@@ -100,6 +109,9 @@ export async function wakeDelegationSuperior(
     { useNativeCollabTools: target.bot.agent === 'pelago-direct' }
   )
   await deps.sendToBotSession(target.bot, target.sessionId, prompt, { messageId })
+  if (isSubmittedWake && target.bot.id !== effectiveDelegation.issuerBotId) {
+    await recordInitialFallbackReviewWatch(deps, effectiveDelegation, target.bot, bots, wakeNow)
+  }
 }
 
 export function isBatchDelegationPolicy(policy: PelagoDelegationRecord['notifyPolicy']): boolean {
@@ -277,6 +289,9 @@ export async function notifySuperiorOnDelegationSettlement(
   now = Date.now(),
   _options?: { previousStatus?: PelagoDelegationStatus }
 ): Promise<void> {
+  if (delegation.status === 'submitted' && delegation.issuerBotId !== null) {
+    deps.armWatchdog?.()
+  }
   if (isBatchDelegationPolicy(delegation.notifyPolicy) && delegation.batchId) {
     const barrierStatus = await notifyBatchBarrierIfComplete(deps, delegation, now)
     // When a stalled or reworked sibling submits a real deliverable AFTER the batch barrier already fired,

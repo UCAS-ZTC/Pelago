@@ -772,7 +772,9 @@
         "tryAgain": "Try the step again",
         "tryAgainEffect": "The employee does this step once more. What was done before it stays.",
         "tryAgainToast": "The step is being done again."
-      }
+      },
+      "reviewOverdueOwnerNote": "{{assignee}} handed in \"{{title}}\", and {{superior}} still has not checked it. Please step in and review it.",
+      "reviewOverdueOwnerNoteUnavailable": "{{assignee}} handed in \"{{title}}\", and {{superior}} is unavailable to review it. Please step in and review it."
     },
     "modelRegistry": {
       "ownerOnlyFootnote": "Only you can edit model tiers and rules. Employees can view allowed models but cannot change them.",

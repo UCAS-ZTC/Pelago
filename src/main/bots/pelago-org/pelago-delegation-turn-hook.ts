@@ -112,7 +112,8 @@ export async function reportPelagoDelegationLocked(
       resultJson: resultPayload ? JSON.stringify(resultPayload) : null,
       ...(record.status === 'failed' ? { lastError: null } : {}),
       settledAt: now,
-      lastActivityAt: now
+      lastActivityAt: now,
+      reviewWatchJson: null
     },
     now,
     // What the host wrote down when a turn ended is a note, not the employee's report: the report takes its place
@@ -273,7 +274,8 @@ export async function handleSubordinateTurnFinished(
       summary: harvestedSummary,
       resultJson: nextResultJson,
       settledAt: now,
-      lastActivityAt: now
+      lastActivityAt: now,
+      reviewWatchJson: null
     },
     now,
     RECOVERABLE_DELEGATION_STATUSES

@@ -4,6 +4,16 @@ import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sa
 import { buildPelagoDirectivePrompt, buildPelagoRetryNote } from './pelago-delegation-prompts'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import {
+  SUBMITTED_REVIEW_ESCALATE_MS,
+  SUBMITTED_REVIEW_REMIND_MS,
+  sweepSubmittedPelagoDelegations
+} from './pelago-delegation-review-watchdog'
+export {
+  SUBMITTED_REVIEW_ESCALATE_MS,
+  SUBMITTED_REVIEW_REMIND_MS,
+  sweepSubmittedPelagoDelegations
+}
+import {
   ACTIVE_DELEGATION_STATUS_SET,
   abortBatchSiblingsOnFailFast,
   notifyBatchBarrierIfComplete,
@@ -160,6 +170,7 @@ export async function sweepStalledPelagoDelegations(
   if (updated.length > 0) {
     deps.notifyChanged()
   }
+  await sweepSubmittedPelagoDelegations(deps, now, withDelegationLock)
   return updated
 }
 
@@ -213,4 +224,5 @@ export async function handleUnavailableSubordinate(
   if (changed > 0) {
     deps.notifyChanged()
   }
+  await sweepSubmittedPelagoDelegations(deps, now, undefined, { onlyTargetBotId: botId })
 }

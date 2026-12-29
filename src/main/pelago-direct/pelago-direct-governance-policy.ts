@@ -11,6 +11,7 @@ import {
   isSafeSingleStructuredWorkerCommand
 } from './pelago-direct-bot-report-command'
 import { isGovernedBotCommand } from './pelago-direct-bot-text-file'
+import { employeeToolCommandPathRefusal } from './pelago-direct-engine-commands'
 import {
   BOT_COMMAND_REWRITE_REASON, companyToolCommandRedirect,
   isRewritableBotCommand,
@@ -207,7 +208,11 @@ export function classifyExecutionGovernanceGate(input: {
   }
 
   // In every mode: what it would save could never work.
-  const reason = isShell && companyToolCommandRedirect(readStr(input.args, 'command'), input.onOtherEngine === true)
+  const shellCmd = isShell ? readStr(input.args, 'command') : ''
+  const reason =
+    isShell &&
+    (companyToolCommandRedirect(shellCmd, input.onOtherEngine === true) ??
+      employeeToolCommandPathRefusal(shellCmd, input))
   if (reason) {
     return { mode: 'deny', reason }
   }

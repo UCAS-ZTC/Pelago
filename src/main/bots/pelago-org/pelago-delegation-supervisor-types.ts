@@ -87,4 +87,22 @@ export type PelagoSupervisorDeps = {
     artifactIds: readonly string[]
   ) => Promise<readonly PelagoVerifiedArtifactSummary[]>
   syncDelegationBriefingCard?: (delegation: PelagoDelegationRecord) => Promise<void>
+  /** Ensures the single delegation watchdog timer is armed (e.g. when work enters `submitted`). */
+  armWatchdog?: () => void
+  /** True when the superior is actively working on this delegation's chat/session right now. */
+  isSuperiorBusyWithDelegation?: (
+    superiorBot: Bot,
+    sessionId: string | null,
+    delegation: PelagoDelegationRecord
+  ) => Promise<boolean> | boolean
+  /** Writes a short human-readable notice into the owner's chat when review escalates to the top. */
+  notifyOwnerChat?: (input: {
+    sessionId: string | null
+    delegation: PelagoDelegationRecord
+    assigneeName: string
+    superiorName: string
+    superiorUnavailable: boolean
+    deliverablePaths: readonly string[]
+    text: string
+  }) => Promise<void>
 }

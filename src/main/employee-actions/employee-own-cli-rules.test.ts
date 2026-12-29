@@ -131,9 +131,9 @@ describe('9 real Pelago CLI approval examples cleared on their matching engines'
     const scratchMd = join(bench.scratchDir, 'exam2.md')
     const cmd = `pelago bot doc write --file ${outDoc} --from ${scratchMd} --title "2026-12-29 门店订单汇总"`
     expect(await runAntigravity(cmd)).toBe('runs')
-    // Codex and Pelago Direct do not have Antigravity's scratch dir granted.
-    expect(await runCodexPosix(cmd)).toBe('sheet')
-    expect(await runDirect(cmd)).toBe('sheet')
+    // Codex and Pelago Direct do not have Antigravity's scratch dir granted; refuse directly instead of asking owner.
+    expect(await runCodexPosix(cmd)).toBe('refused')
+    expect(await runDirect(cmd)).toBe('refused')
 
     // Also verify unquoted Windows backslash paths directly (independent of Linux runner OS).
     const winHome = String.raw`C:\Users\owner\.orca\bots\bot-1`
@@ -158,10 +158,9 @@ describe('9 real Pelago CLI approval examples cleared on their matching engines'
     expect(verdicts).toEqual([
       {
         answer: 'pass',
-        opens: [
-          'C:/Users/owner/.gemini/antigravity-cli/brain/conv-1/scratch/exam2.md',
-          'C:/Users/owner/.orca/bots/bot-1/exam2.docx'
-        ]
+        opens: ['C:/Users/owner/.gemini/antigravity-cli/brain/conv-1/scratch/exam2.md'],
+        writes: ['C:/Users/owner/.orca/bots/bot-1/exam2.docx'],
+        isEmployeeToolCommand: true
       }
     ])
   })
@@ -353,17 +352,17 @@ describe('command injections, outside paths, symlinks, and external triggers sta
       expect(await runAntigravity(addCmd), `agy add: ${badPath}`).toBe('sheet')
 
       const docCmd = `pelago bot doc write --file "${join(bench.home, 'out.docx')}" --from "${badPath}"`
-      expect(await runDirect(docCmd), `direct doc: ${badPath}`).toBe('sheet')
-      expect(await runAntigravity(docCmd), `agy doc: ${badPath}`).toBe('sheet')
+      expect(await runDirect(docCmd), `direct doc: ${badPath}`).toBe('refused')
+      expect(await runAntigravity(docCmd), `agy doc: ${badPath}`).toBe('refused')
     }
 
-    // Writing into Antigravity's scratch folder is not allowed without asking.
+    // Writing into Antigravity's scratch folder is refused directly (approving shell cannot bypass sandbox).
     const writeScratch = `pelago bot doc write --file "${join(bench.scratchDir, 'out.docx')}" --from "${join(bench.home, 'exam2.md')}"`
-    expect(await runAntigravity(writeScratch)).toBe('sheet')
+    expect(await runAntigravity(writeScratch)).toBe('refused')
 
-    // A symlink inside Antigravity's own scratch folder pointing outside must ask.
+    // A symlink inside Antigravity's own scratch folder pointing outside is refused directly.
     const symlinkEscape = `pelago bot doc write --file "${join(bench.home, 'out.docx')}" --from "${join(bench.scratchDir, 'escape-link.md')}"`
-    expect(await runAntigravity(symlinkEscape)).toBe('sheet')
+    expect(await runAntigravity(symlinkEscape)).toBe('refused')
   })
 
   it('refuses external/non-owner turns identically to before', async () => {

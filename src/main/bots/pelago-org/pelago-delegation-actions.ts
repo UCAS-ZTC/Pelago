@@ -112,6 +112,19 @@ export async function actOnPelagoDelegation(
         )
         .catch(() => undefined)
     }
+    const escalatedTargetId = record.reviewWatch?.currentTarget
+    if (
+      escalatedTargetId &&
+      escalatedTargetId !== 'owner' &&
+      escalatedTargetId !== superiorTarget.bot?.id
+    ) {
+      const escalatedBot = bots.find((entry) => entry.id === escalatedTargetId)
+      if (escalatedBot) {
+        await deps
+          .withdrawQueuedDelegationWakes?.(escalatedBot, null, settled.delegationId)
+          .catch(() => undefined)
+      }
+    }
     if (settled.parentDelegationId) {
       await store.touchDelegationActivity(settled.parentDelegationId, now)
       // Walk ancestors up to max depth to re-sync already-settled resultJson in SQLite when a child settles/cancels.
@@ -225,7 +238,7 @@ export async function actOnPelagoDelegation(
       status: 'in_progress', revisionCount: nextRevision, summary: null, resultJson: null,
       feedback: rejectFeedback, lastError: null, stallNotifiedAt: null,
       settledAt: null, lastActivityAt: now, revisionStartedAt: now,
-      revisionHistoryJson: JSON.stringify(priorHistory)
+      revisionHistoryJson: JSON.stringify(priorHistory), reviewWatchJson: null
     },
     now,
     REJECTABLE_STATUSES
@@ -240,6 +253,19 @@ export async function actOnPelagoDelegation(
         rejected.delegationId
       )
       .catch(() => undefined)
+  }
+  const escalatedRejectTarget = record.reviewWatch?.currentTarget
+  if (
+    escalatedRejectTarget &&
+    escalatedRejectTarget !== 'owner' &&
+    escalatedRejectTarget !== superiorTarget.bot?.id
+  ) {
+    const escalatedBot = bots.find((entry) => entry.id === escalatedRejectTarget)
+    if (escalatedBot) {
+      await deps
+        .withdrawQueuedDelegationWakes?.(escalatedBot, null, rejected.delegationId)
+        .catch(() => undefined)
+    }
   }
   const outcome = await deliverPelagoReworkTurn({
     deps,

@@ -12,6 +12,10 @@ import { registerPelagoDirectRecipientPredicate } from '../runtime/orchestration
 import type { RpcContext } from '../runtime/rpc/core'
 import { sendToBot } from '../runtime/rpc/methods/orchestration/messaging/bot-request-send'
 import { ORCHESTRATION_REPLY_METHOD } from '../runtime/rpc/methods/orchestration/messaging/reply-method'
+import {
+  findLatestColleagueReplyId,
+  formatTeammateSelfReplyRefusal
+} from '../runtime/rpc/methods/orchestration/messaging/reply-self-sent-hint'
 import { orchestrationCallerIdentity } from '../runtime/rpc/methods/orchestration/runs/run-scope'
 import { collectActiveModelFabricVaultSecrets } from './pelago-direct-model-catalog'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
@@ -199,15 +203,21 @@ export async function replyCollabTeammateMessage(
     `orca_session_id:${canonicalSession}`,
     ...(callerBot.chatSessionId ? [`orca_session_id:${callerBot.chatSessionId}`] : [])
   ])
-  const targetHandle = original.to_handle
-  let authorized = callerHandles.has(targetHandle)
-  if (!authorized && targetHandle.startsWith('orca_session_id:')) {
-    const toSessionId = targetHandle.slice('orca_session_id:'.length)
-    const toBot = botOfSession(runtime.bots, toSessionId)
-    if (toBot && toBot.id === callerBot.id) {
-      authorized = true
+  const isCallerHandle = (handle: string): boolean => {
+    if (callerHandles.has(handle)) {
+      return true
     }
+    if (handle.startsWith('orca_session_id:')) {
+      const sid = handle.slice('orca_session_id:'.length)
+      const ownerBot = botOfSession(runtime.bots, sid)
+      if (ownerBot && ownerBot.id === callerBot.id) {
+        return true
+      }
+    }
+    return false
   }
+  const targetHandle = original.to_handle
+  let authorized = isCallerHandle(targetHandle)
   if (!authorized && targetHandle.startsWith('run:')) {
     const runId = targetHandle.slice('run:'.length)
     const sender = orchestrationCallerIdentity(runtime, {
@@ -220,8 +230,17 @@ export async function replyCollabTeammateMessage(
     }
   }
   if (!authorized) {
+    const sentByCaller =
+      isCallerHandle(original.from_handle) || db.getBotRequest(original.id)?.from_bot_id === callerBot.id
+    if (sentByCaller) {
+      const replyId = findLatestColleagueReplyId(db, original, {
+        isAddressedToCaller: isCallerHandle,
+        isSentByCaller: isCallerHandle
+      })
+      throw new Error(formatTeammateSelfReplyRefusal(messageId, replyId))
+    }
     throw new Error(
-      `Message "${messageId}" is not addressed to your session; refusing cross-session reply.`
+      `Message "${messageId}" is not addressed to your session; refusing cross-session reply. Use teammate_send to message a teammate directly.`
     )
   }
   const receipt = await ORCHESTRATION_REPLY_METHOD.handler(
