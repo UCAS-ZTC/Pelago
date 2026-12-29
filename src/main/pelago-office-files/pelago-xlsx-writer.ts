@@ -22,6 +22,10 @@ const MIN_COLUMN_WIDTH = 8
 const MAX_COLUMN_WIDTH = 60
 /** Excel shows about eleven digits of an unformatted number. */
 const LONGEST_PLAIN_NUMBER = 12
+/** Wider than this, a sheet reads better on a page turned sideways. */
+const PORTRAIT_WIDTH = 100
+/** "Total" and the Chinese words for it, alone or before a colon or bracket. */
+const TOTAL_LABEL_RE = /^(?:(?:grand |sub)?totals?|sum|[\u5408\u603b\u7e3d\u5c0f][\u8ba1\u8a08])(?=$|[\s:\uff1a(\uff08])/i
 const SHEET_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml'
 /** Excel reads `_x0041_` inside a text as a character code. */
 const CHARACTER_CODE_RE = /_x[0-9A-Fa-f]{4}_/g
@@ -90,6 +94,7 @@ function numberWidth(value: number, format: string | undefined): number {
 
 class SheetWriter {
   private readonly widths: number[]
+  private readonly totalRow: number
 
   constructor(
     private readonly sheet: SheetInput,
@@ -99,6 +104,10 @@ class SheetWriter {
     private readonly strings: SharedStrings
   ) {
     this.widths = Array.from({ length: sheet.columnCount }, () => 0)
+    const last = sheet.rows.length - 1
+    const label = sheet.rows[last]?.find((cell) => cell.kind !== 'blank')
+    this.totalRow =
+      last > 0 && label?.kind === 'text' && TOTAL_LABEL_RE.test(label.value.trim()) ? last : -1
   }
 
   toXml(isFirst: boolean): string {
@@ -115,16 +124,19 @@ class SheetWriter {
     const pane = this.sheet.header
       ? '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/>'
       : ''
-    const columns = this.widths
-      .map((width, index) => {
-        const chars = Math.min(MAX_COLUMN_WIDTH, Math.max(MIN_COLUMN_WIDTH, width + 2))
-        return `<col min="${index + 1}" max="${index + 1}" width="${chars}" customWidth="1"/>`
-      })
+    const chars = this.widths.map((width) =>
+      Math.min(MAX_COLUMN_WIDTH, Math.max(MIN_COLUMN_WIDTH, width + 2))
+    )
+    const columns = chars
+      .map((width, index) => `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"/>`)
       .join('')
+    const isWide = chars.reduce((sum, width) => sum + width, 0) > PORTRAIT_WIDTH
     return (
-      `${OFFICE_XML_HEADER}<worksheet xmlns="${SHEET_NS}"><dimension ref="A1:${last}"/>` +
+      `${OFFICE_XML_HEADER}<worksheet xmlns="${SHEET_NS}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${last}"/>` +
       `<sheetViews><sheetView${isFirst ? ' tabSelected="1"' : ''} workbookViewId="0">${pane}</sheetView></sheetViews>` +
-      `<sheetFormatPr defaultRowHeight="16.5"/>${columns ? `<cols>${columns}</cols>` : ''}<sheetData>${rows}</sheetData></worksheet>`
+      `<sheetFormatPr defaultRowHeight="16.5"/>${columns ? `<cols>${columns}</cols>` : ''}<sheetData>${rows}</sheetData>` +
+      // Printed on A4 with every column on the page, however many pages long.
+      `<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" fitToHeight="0" orientation="${isWide ? 'landscape' : 'portrait'}"/></worksheet>`
     )
   }
 
@@ -136,7 +148,7 @@ class SheetWriter {
       cell.kind === 'formula' ? this.formulas.get(`${this.sheetIndex}:${row}:${column}`) : undefined
     const value: SheetValue = cell.kind === 'formula' ? formula?.value : cell.value
     const isHeader = this.sheet.header && row === 0
-    const look: CellLook = { header: isHeader }
+    const look: CellLook = { header: isHeader, total: row === this.totalRow }
     const format = isHeader ? undefined : this.sheet.formats.get(column)
     let width: number
     if (typeof value === 'number' || value === undefined) {

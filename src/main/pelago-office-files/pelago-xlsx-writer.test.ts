@@ -24,7 +24,7 @@ describe('buildXlsxFromSheets', () => {
     expect(cell(sheet, 'C2')).toMatch(/t="s"><v>\d+<\/v>/)
     expect(part('xl/sharedStrings.xml')).toContain('>00123<')
     expect(part('xl/sharedStrings.xml')).toContain('>110101199001011234<')
-    expect(cell(sheet, 'B5')).toBe('<c r="B5"><f>SUM(B2:B4)</f><v>2100</v></c>')
+    expect(cell(sheet, 'B5')).toMatch(/^<c r="B5" s="\d+"><f>SUM\(B2:B4\)<\/f><v>2100<\/v><\/c>$/)
     expect(part('xl/workbook.xml')).toContain('<sheet name="销售" sheetId="1" r:id="rId1"/>')
     expect(part('xl/workbook.xml')).not.toContain('fullCalcOnLoad')
     expect(written.formulas).toEqual([
@@ -37,6 +37,25 @@ describe('buildXlsxFromSheets', () => {
         isError: false
       }
     ])
+  })
+
+  it('makes the row of totals bold and prints every column on one page', () => {
+    const sheetOf = (rows: unknown[][]) => {
+      const part = readOfficeParts(buildXlsxFromSheets([{ name: 'A', rows }]).bytes)
+      return { sheet: part('xl/worksheets/sheet1.xml'), styles: part('xl/styles.xml') }
+    }
+    const { sheet, styles } = sheetOf(SALES)
+    const style = Number(/s="(\d+)"/.exec(cell(sheet, 'A5'))?.[1])
+    const looks = [...styles.split('<cellXfs')[1]!.matchAll(/<xf [^>]*>/g)].map(([xf]) => xf)
+    expect(looks[style]).toContain('fontId="1"')
+    expect(cell(sheet, 'A4')).not.toContain(' s=')
+    expect(sheet).toContain('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension')
+    expect(sheet).toMatch(/<\/sheetData><pageMargins [^>]*\/><pageSetup paperSize="9" fitToHeight="0" orientation="portrait"\/><\/worksheet>$/)
+
+    const wide = Array.from({ length: 12 }, (_, index) => `column number ${index}`)
+    expect(sheetOf([wide, wide]).sheet).toContain('orientation="landscape"')
+    // A shop called "Total Fitness" is no total.
+    expect(cell(sheetOf([['shop'], ['Totally Fit']]).sheet, 'A2')).not.toContain(' s=')
   })
 
   it('freezes a bold header and fits the columns, Chinese counting double', () => {

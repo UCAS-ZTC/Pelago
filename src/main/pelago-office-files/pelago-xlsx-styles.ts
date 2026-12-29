@@ -5,6 +5,8 @@ export const SHEET_NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/ma
 
 export type CellLook = {
   header?: boolean
+  /** The row of totals under a table. */
+  total?: boolean
   wrap?: boolean
   /** A text that starts with "=": without this mark it turns into a formula when somebody edits the cell. */
   literal?: boolean
@@ -32,6 +34,7 @@ export class XlsxStyleTable {
   indexOf(look: CellLook): number {
     const key = JSON.stringify([
       Boolean(look.header),
+      Boolean(look.total),
       Boolean(look.wrap),
       Boolean(look.literal),
       look.numberFormat
@@ -46,8 +49,8 @@ export class XlsxStyleTable {
         ? `<alignment vertical="center"${look.wrap ? ' wrapText="1"' : ''}/>`
         : ''
     const attributes =
-      `numFmtId="${formatId}" fontId="${look.header ? 1 : 0}" fillId="${look.header ? 2 : 0}" borderId="${look.header ? 1 : 0}" xfId="0"` +
-      `${look.literal ? ' quotePrefix="1"' : ''}${formatId ? ' applyNumberFormat="1"' : ''}${look.header ? ' applyFont="1" applyFill="1" applyBorder="1"' : ''}${alignment ? ' applyAlignment="1"' : ''}`
+      `numFmtId="${formatId}" fontId="${look.header || look.total ? 1 : 0}" fillId="${look.header ? 2 : 0}" borderId="${look.header ? 1 : look.total ? 2 : 0}" xfId="0"` +
+      `${look.literal ? ' quotePrefix="1"' : ''}${formatId ? ' applyNumberFormat="1"' : ''}${look.header ? ' applyFont="1" applyFill="1" applyBorder="1"' : look.total ? ' applyFont="1" applyBorder="1"' : ''}${alignment ? ' applyAlignment="1"' : ''}`
     const index = this.looks.size
     this.looks.set(key, {
       index,
@@ -79,7 +82,7 @@ export class XlsxStyleTable {
       formats.length > 0 ? `<numFmts count="${formats.length}">${formats.join('')}</numFmts>` : '',
       `<fonts count="2"><font><sz val="10.5"/>${font}</font><font><b/><sz val="10.5"/>${font}</font></fonts>`,
       '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEEF1F5"/><bgColor indexed="64"/></patternFill></fill></fills>',
-      '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFBFC5CE"/></bottom><diagonal/></border></borders>',
+      '<borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFBFC5CE"/></bottom><diagonal/></border><border><left/><right/><top style="thin"><color rgb="FFBFC5CE"/></top><bottom/><diagonal/></border></borders>',
       '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>',
       `<cellXfs count="${this.looks.size}">${[...this.looks.values()].map((look) => look.xml).join('')}</cellXfs>`,
       '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'
