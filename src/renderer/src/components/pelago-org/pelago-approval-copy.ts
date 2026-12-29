@@ -216,7 +216,7 @@ export function approvalAddressEffect(
   return call
     ? t(
         'ztc.org.matter.addressEffect',
-        'Every employee who may use this key can send to {{address}} ({{method}}) from now on, and you are not asked. You can take it back under Passwords & Keys.',
+        'Every employee who may use this key can send to {{address}} ({{method}}) from now on, and you are not asked. You can take it back under Tools and keys.',
         call
       )
     : null

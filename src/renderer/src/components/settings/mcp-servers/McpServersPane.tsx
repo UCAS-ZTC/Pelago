@@ -74,6 +74,7 @@ export function McpServersPane({
   const agents = useMcpServerAgents(target)
   const workspaces = useMcpHostWorkspaces(target)
   const [adding, setAdding] = useState(false)
+  const [pasting, setPasting] = useState(false)
   const [signingIn, setSigningIn] = useState<McpSignInServer | null>(null)
   const [moving, setMoving] = useState<ReadonlySet<string>>(new Set())
   const [copyProgress, setCopyProgress] = useState<CopyProgress | null>(null)
@@ -262,6 +263,8 @@ export function McpServersPane({
     locale
   )
   const canOpenLocalFile = target.kind === 'local' && !isPairedWebClientWindow()
+  // Only this computer has the vault a pasted key goes to.
+  const openAdd = () => (canOpenLocalFile ? setPasting(true) : setAdding(true))
   const firstRun = own.length === 0 && discovered.length > 0
   const isBusyRefreshing = refreshing || checkingProblems
   const refreshButton = (
@@ -315,7 +318,7 @@ export function McpServersPane({
   const addRow = (
     <McpAddServerRow
       label={t('settings.mcpServers.addServer', 'Add tool')}
-      onOpen={() => setAdding(true)}
+      onOpen={openAdd}
     />
   )
   const empty = own.length === 0 && fromPlugins.length === 0 && discovered.length === 0
@@ -359,7 +362,7 @@ export function McpServersPane({
           hostName={hostName}
           copying={copyProgress !== null}
           refreshing={isBusyRefreshing}
-          onAdd={() => setAdding(true)}
+          onAdd={openAdd}
           onRefresh={refresh}
           onCopyFromLocal={runCopyFromLocal}
         />
@@ -378,6 +381,12 @@ export function McpServersPane({
           {firstRun ? null : foundGroup}
         </>
       )}
+      <AddCompanyToolDialog
+        open={pasting}
+        onClose={() => setPasting(false)}
+        onSaved={refresh}
+        onFillInMyself={() => setAdding(true)}
+      />
       <McpServersAddDialog
         target={target}
         servers={list.servers}

@@ -47,14 +47,14 @@ export function putSecretsBack(
   insertPaste: (text: string) => boolean
 ): void {
   for (const { mark, value } of state.kept) {
-    for (let at = input.value.lastIndexOf(mark); at >= 0; ) {
+    for (let at = input.value.lastIndexOf(mark); at !== -1; ) {
       replaceAt(input, at, at + mark.length, value)
       at = at === 0 ? -1 : input.value.lastIndexOf(mark, at - 1)
     }
   }
   for (const { token, raw } of state.longPastes) {
     const at = input.value.indexOf(token)
-    if (at >= 0) {
+    if (at !== -1) {
       input.setSelectionRange(at, at + token.length)
       insertPaste(raw)
     }

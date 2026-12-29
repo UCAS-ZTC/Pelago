@@ -183,7 +183,7 @@ describe('PelagoCredentialVaultTab fail-closed localized UI', () => {
     })
     expect(screen.queryByText(/refusing to unlock vault/i)).toBeNull()
 
-    const addBtn = screen.getByRole('button', { name: pelagoZh.pelago.vault.addBtn })
+    const addBtn = screen.getByRole('button', { name: pelagoZh.pelago.companyTool.add })
     const auditBtn = screen.getByRole('button', { name: pelagoZh.pelago.vault.auditBtn })
     expect((addBtn as HTMLButtonElement).disabled).toBe(true)
     expect((auditBtn as HTMLButtonElement).disabled).toBe(true)

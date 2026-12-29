@@ -204,6 +204,14 @@ export function extractGovernanceDetailHint(
         target
       )
     }
+    case 'company_tool.save': {
+      return (
+        cleanSnippet(readNestedObject(payload, 'draft')?.name) ??
+        cleanSnippet(after?.name) ??
+        extractQuotedName(strippedSummary) ??
+        target
+      )
+    }
     case 'im.outbound_file_blocked': {
       const fileName = cleanSnippet(after?.fileName, 64) ?? extractQuotedName(strippedSummary) ?? target
       const category = cleanSnippet(after?.category, 32)

@@ -3284,7 +3284,7 @@
         "pages": "後續的命令只要識別為只讀取公開網頁，就不再逐個詢問。",
         "service": "可以繼續向這個服務的這個地址傳送請求，不再詢問。",
         "approveAddress": "批准，以後這個地址不再問",
-        "addressEffect": "以後能用這個密鑰的員工都可以向 {{address}}（{{method}}）傳送請求，不再問你。可以在「密碼和密鑰」裡取消。",
+        "addressEffect": "以後能用這個密鑰的員工都可以向 {{address}}（{{method}}）傳送請求，不再問你。可以在「工具和金鑰」裡取消。",
         "addressToast": "已批准。以後這個地址不再問你。"
       },
       "approvalLabel": {
@@ -3713,7 +3713,7 @@
         "notSet": "未設定"
       },
       "memory": {
-        "secretRefused": "這看起來是真的密碼或金鑰，不能寫進記憶。請讓老闆在「共享大腦 → 密碼和金鑰」裡儲存。"
+        "secretRefused": "這看起來是真的密碼或金鑰，不能寫進記憶。請讓老闆在「共享大腦 → 工具和金鑰」裡儲存。"
       },
       "workflowGate": {
         "agree": "同意，繼續",
@@ -6064,6 +6064,157 @@
     }
   },
   "pelago": {
+    "keptSecret": {
+      "password": "密碼",
+      "key": "金鑰",
+      "privateKey": "私鑰",
+      "kept": "密碼已收好，員工只看到代號",
+      "undo": "復原，照原樣傳",
+      "pasteFailed": "這段文字裡的密碼沒能收好，所以還沒放進輸入框。",
+      "sendFailed": "訊息裡的密碼沒能收好，所以還沒送出。",
+      "tryAgain": "再試一次",
+      "pasteAsIs": "照原樣放進來",
+      "sendAsIs": "照原樣傳"
+    },
+    "companyTool": {
+      "add": "新增工具",
+      "desc": "交一次就行。你允許的員工都能用，但誰也看不到密碼。",
+      "editServer": "修改伺服器",
+      "paste": {
+        "label": "把拿到的設定原樣貼進來",
+        "placeholder": "ssh root@203.0.113.7 -p 22\n密碼：…",
+        "hint": "伺服器登入資訊、網址和金鑰、curl、MCP 設定都可以。"
+      },
+      "recognized": "認出來了：{{names}}",
+      "unknown": "沒認出來這是什麼。{{name}}可以去查清楚並幫你弄好，密碼會先取出來。",
+      "unknownAlone": "沒認出來這是什麼。你可以自己填。",
+      "byHand": "沒有可以貼的？",
+      "byHandServer": "我來填一台伺服器",
+      "byHandOther": "我自己填別的",
+      "handOver": {
+        "button": "交給{{name}}去弄",
+        "preface": "請把下面的內容登記成公司的工具，讓大家都能用。登記後試一次，告訴我結果："
+      },
+      "keepFailed": "密碼沒能收好，什麼都沒有送出。",
+      "secretFound": "密碼或金鑰已認出，會加密存在這台電腦上，員工看不到。",
+      "secretAgain": "位址或帳號改了，請重新填密碼或私鑰。存好的密碼不會傳給別的機器。",
+      "save": "儲存並試一次",
+      "saving": "正在儲存並試用…",
+      "saveFailed": "沒能儲存。",
+      "tryFailed": "現在沒辦法試。",
+      "done": "已儲存，試過能用。員工現在就可以用了。",
+      "doneButFailed": "已儲存，但試了一次沒成功。",
+      "tryAgain": "再試一次",
+      "tryAgainNamed": "再試一次：{{name}}",
+      "change": "修改",
+      "close": "完成",
+      "discardTitle": "不儲存就關掉嗎？",
+      "discardDesc": "你貼的內容還沒有存到任何地方。",
+      "kind": {
+        "computer": "伺服器",
+        "webService": "網路服務",
+        "toolServer": "連接的工具"
+      },
+      "signIn": {
+        "key": "私鑰",
+        "password": "密碼"
+      },
+      "fact": {
+        "address": "位址",
+        "account": "帳號",
+        "signIn": "登入方式",
+        "key": "金鑰",
+        "command": "在這台電腦上執行",
+        "settings": "會拿到"
+      },
+      "keyGoes": {
+        "bearer": "以「Authorization: Bearer」一起傳送",
+        "header": "以「{{name}}」一起傳送",
+        "query": "放在網址裡，叫「{{name}}」",
+        "basic": "作為帳號「{{name}}」的密碼"
+      },
+      "field": {
+        "name": "名稱",
+        "port": "連接埠（一般是 22）",
+        "accountGuess": "你貼的內容裡沒寫。多數伺服器用 root。",
+        "method": "方式",
+        "keyGoes": "這個服務怎麼收金鑰",
+        "keyGoesGuess": "你貼的內容裡沒寫。不確定就用第一種，先試一次。",
+        "keyName": "服務給金鑰取的名字",
+        "howToUse": "怎麼用（可不填，員工會看到）"
+      },
+      "way": {
+        "bearer": "最常見的方式（Authorization: Bearer）",
+        "header": "用單獨的名字，例如 x-api-key",
+        "query": "接在網址後面",
+        "basic": "帳號加密碼"
+      },
+      "secret": {
+        "server": "密碼，或整段私鑰",
+        "service": "服務的金鑰",
+        "saved": "留空就繼續用存好的。",
+        "hint": "加密存在這台電腦上，員工看不到。"
+      },
+      "free": {
+        "server": "這台機器專門給員工用，操作不用問我",
+        "serverHint": "關閉時：隨便看，改動之前問你一次。",
+        "service": "呼叫這個位址不用問我",
+        "serviceHint": "關閉時：傳送內容之前會問你，那時也可以選擇以後都不問。"
+      },
+      "suggest": {
+        "server": "公司做事用的伺服器：可以在上面執行程式、編譯、測試、放網站。每個任務用自己的資料夾，做完清理乾淨。",
+        "service": "這個服務是做什麼的，要傳什麼，會回傳什麼。",
+        "tool": "這些工具是做什麼的，什麼時候用。",
+        "take": "用建議的寫法"
+      },
+      "server": {
+        "free": "操作不用問你",
+        "ask": "改動前問你一次",
+        "changed": "這個位址上現在是另一台機器。如果是你重裝了伺服器，這很正常。如果不是，可能有人冒充它；密碼沒有送出。",
+        "trust": "伺服器是我重裝的，重新信任",
+        "reallyDelete": "確定刪除"
+      },
+      "problem": {
+        "unreachable": "連不上伺服器。請檢查位址和連接埠，以及伺服器是否開著。",
+        "refused": "伺服器不接受這個帳號、密碼或私鑰。請核對後重新儲存。",
+        "key_unreadable": "私鑰讀不出來。可能沒有貼完整，或者私鑰的口令沒填、填錯了。",
+        "one_time_code": "這台伺服器每次登入都要一次性驗證碼，只有真人能填，員工用不了。",
+        "host_key_changed": "這個位址上現在是另一台機器，密碼沒有傳給它。",
+        "timed_out": "伺服器太久沒有回應。",
+        "changed": "這台伺服器的設定剛剛被改過或刪掉了，請再試一次。",
+        "missing_secret": "這台伺服器還沒有存密碼或私鑰。",
+        "lost": "和伺服器的連線中斷了。"
+      },
+      "page": {
+        "title": "工具和金鑰",
+        "desc": "員工做事能用的伺服器、網路服務和帳號。密碼和金鑰加密存在這台電腦上，員工和 AI 模型都看不到。不接受銀行卡、支付密碼和錢包助記詞。",
+        "emptyTitle": "還沒有工具",
+        "emptyDesc": "把伺服器、網路服務或金鑰交一次，你允許的員工就都能用。有兩種辦法：在這裡貼進來，或者在聊天裡直接傳給員工。"
+      },
+      "sheet": {
+        "title": "讓公司用上「{{name}}」？",
+        "changeTitle": "修改公司的工具「{{name}}」？",
+        "from": "{{name}}提出",
+        "what": "是什麼",
+        "newName": "新名稱",
+        "secret": "密碼",
+        "secretGoesTo": "只會傳給 {{host}}",
+        "secretToProgram": "只交給這台電腦上的這個程式",
+        "who": "誰能用",
+        "everyone": "所有員工，包括以後新來的",
+        "asks": "會問你嗎",
+        "asksNever": "不問，員工直接用",
+        "asksOnce": "改動前問一次，只是看不問",
+        "asksSend": "傳送內容之前會問",
+        "how": "怎麼用",
+        "unknownHost": "{{host}} 這個位址不在你貼的內容裡，請核對。同意後你的密碼會傳到那裡。",
+        "approve": "同意並試一次",
+        "reject": "不要",
+        "look": "看一下再決定",
+        "approvedToast": "已同意，正在儲存並試用。",
+        "rejectedToast": "沒有儲存。"
+      }
+    },
     "workNotice": {
       "result": "回報",
       "unfinished": "沒做完",
@@ -7053,8 +7204,8 @@
         "imChannelsDesc": "設定飛書長連線或 Telegram Bot 輪詢，實現零公網 IP 手機遙控與審批。",
         "a2aTitle": "跨團隊 A2A",
         "a2aDesc": "發布唯讀可驗證 SOP 技能並連線外部 A2A 對端團隊。",
-        "vaultTitle": "憑據檔案庫",
-        "vaultDesc": "使用系統鑰匙圈加密儲存非支付類 API 權杖與服務憑據。",
+        "vaultTitle": "工具和金鑰",
+        "vaultDesc": "員工能用的伺服器、網路服務、密碼和金鑰，加密存在這台電腦上。",
         "pipelinesTitle": "工作流程",
         "pipelinesDesc": "讓幾位員工按固定步驟完成一件事，每一步都可以檢查，沒通過就重做。",
         "openWorkspaceCta": "前往開啟 →"
@@ -7420,7 +7571,7 @@
         "storagePath": "本機目錄",
         "charsShort": "{{count}} 字"
       },
-      "tabVault": "密碼和金鑰",
+      "tabVault": "工具和金鑰",
       "soul": {
         "saved": "已儲存",
         "unsaved": "未儲存",
@@ -7443,7 +7594,7 @@
         "guardKeychain": "用系統自帶的加密儲存",
         "guardMetadata": "員工只看得到帳號名稱",
         "guardNoPayment": "不允許存銀行卡和支付密碼",
-        "showingCount": "目前顯示 {{shown}} / {{total}} 個帳號"
+        "showingCount": "顯示 {{shown}} / {{total}} 個"
       }
     },
     "events": {
@@ -9599,9 +9750,9 @@
       "auditHeading": "最近使用紀錄（絕不記錄密碼或金鑰明文）",
       "auditCount": "共 {{count}} 筆",
       "auditEmpty": "還沒有使用紀錄。",
-      "searchPlaceholder": "搜尋帳號名稱、別名、平台或網站網域…",
+      "searchPlaceholder": "搜尋名稱、位址或帳號…",
       "loading": "正在開啟本機密碼庫…",
-      "emptyFiltered": "未找到符合條件的帳號憑證。",
+      "emptyFiltered": "沒有符合的內容。",
       "emptyTitle": "還沒有儲存帳號或金鑰",
       "emptyDesc": "把常用平台的 API 金鑰或帳號密碼加密儲存在這台電腦上。你可以依部門或員工授權使用，員工能透過安全代發呼叫服務，但永遠看不到密碼明文。",
       "deletedToast": "已刪除憑證「{{name}}」。",

@@ -32,10 +32,10 @@ export function PelagoCredentialVaultFilterBar({
         <Input
           density="compact"
           inset="leadingIcon"
-          aria-label={t('pelago.vault.searchPlaceholder', 'Search accounts, aliases, services, or websites…')}
+          aria-label={t('pelago.vault.searchPlaceholder', 'Search by name, address or account…')}
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
-          placeholder={t('pelago.vault.searchPlaceholder', 'Search accounts, aliases, services, or websites…')}
+          placeholder={t('pelago.vault.searchPlaceholder', 'Search by name, address or account…')}
         />
       </div>
       <div className="flex flex-wrap items-center gap-1">
