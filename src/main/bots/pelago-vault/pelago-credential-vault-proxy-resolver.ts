@@ -177,7 +177,8 @@ export function resolveVaultEntrySecretForScope(input: {
       : effectiveSlot === 'secondarySecret'
         ? entry.secondarySecret
         : entry.secretValue
-  const value = rawVal?.trim() ?? ''
+  // A server compares a password letter by letter, blanks at the ends too.
+  const value = (entry.computer ? rawVal : rawVal?.trim()) ?? ''
   if (!value) {
     return {
       ok: false,
@@ -191,7 +192,7 @@ export function resolveVaultEntrySecretForScope(input: {
     ok: true,
     entry: toVaultSummary(entry),
     secretValue: value,
-    secondarySecret: secondaryTrimmed || null,
+    secondarySecret: (entry.computer ? entry.secondarySecret : secondaryTrimmed) || null,
     loginIdentifier: entry.loginIdentifier,
     allEntrySecrets: input.collectSecrets(entry)
   }

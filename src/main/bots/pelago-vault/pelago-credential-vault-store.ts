@@ -12,10 +12,12 @@ import type {
 } from '../../../shared/ztc-bots/pelago-credential-vault-schema'
 import { inCredentialFileOrder } from '../../credentials/credential-file-io'
 import { botsRootFolder } from '../bot-home'
+import { rememberHostKey, type VaultHostKeyRequest } from './pelago-credential-vault-computer'
 import {
   projectBotVaultMeta,
   pruneAclInVaultPayload,
   pushVaultAudit,
+  takeRotatedRefreshToken,
   toVaultSummary,
   VAULT_MAX_AUDITS
 } from './pelago-credential-vault-helpers'
@@ -62,6 +64,8 @@ export type PelagoCredentialVaultStore = {
   upsertEntry: (input: PelagoVaultUpsertInput) => Promise<PelagoCredentialVaultSummary>
   /** Remembers a call the owner allowed for good. */
   allowCallForGood: (request: VaultStandingCallRequest) => Promise<void>
+  /** Keeps the key a server showed at its first sign-in; false when the server was changed meanwhile. */
+  rememberHostKey: (request: VaultHostKeyRequest) => Promise<boolean>
   deleteEntry: (id: string) => Promise<boolean>
   revealSecret: (id: string) => Promise<PelagoCredentialVaultSecretFields>
   readSecretField: (id: string, field: keyof PelagoCredentialVaultSecretFields) => Promise<{ value: string; label: string } | null>
@@ -166,6 +170,18 @@ export function createPelagoCredentialVaultStore(
         }
       }),
 
+    rememberHostKey: (request) =>
+      inCredentialFileOrder(vaultPath, async () => {
+        const { payload, raw } = await readPayload()
+        const entry = payload.entries.find((e) => e.id === request.entryId)
+        const outcome = rememberHostKey(entry, request)
+        if (outcome === 'stored' && entry) {
+          pushVaultAudit(payload, 'proxy_tested', entry.id, entry.label, `host_key=${request.hostKey}`)
+          await writePayload(payload, raw)
+        }
+        return outcome !== 'other'
+      }),
+
     deleteEntry: (id) =>
       inCredentialFileOrder(vaultPath, async () => {
         const { payload, raw } = await readPayload()
@@ -263,17 +279,7 @@ export function createPelagoCredentialVaultStore(
         if (!rotatedRefreshToken.trim() || !checkStrongVaultSealing().available) { return false }
         const { payload, raw } = await readPayload().catch(() => ({ payload: emptyVaultPayload(), raw: null }))
         const entry = payload.entries.find((e) => e.id === entryId)
-        if (
-          !entry ||
-          entry.updatedAt !== expectedUpdatedAt ||
-          entry.proxy?.authScheme !== 'oauth2_refresh_token' ||
-          entry.secondarySecret === rotatedRefreshToken ||
-          (expectedPreviousRefreshToken !== undefined &&
-            (entry.secondarySecret?.trim() ?? null) !== (expectedPreviousRefreshToken?.trim() ?? null))
-        ) {
-          return false
-        }
-        entry.secondarySecret = rotatedRefreshToken
+        if (!entry || !takeRotatedRefreshToken(entry, { expectedUpdatedAt, rotatedRefreshToken, expectedPreviousRefreshToken })) { return false }
         pushVaultAudit(payload, 'proxy_used', entry.id, entry.label, 'oauth2_refresh_token_rotated')
         await writePayload(payload, raw, { purgePriorBackup: true })
         return true
