@@ -11,6 +11,7 @@ import type {
   ModelFabricIrPart
 } from '../model-fabric/model-fabric-ir-types'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
+import { getCachedProbedModelVision } from './pelago-direct-vision-probe-cache'
 
 export const KNOWN_TEXT_ONLY_MODEL_RE =
   /(?:^|[/:-])(?:deepseek-(?:chat|reasoner|r1|v3)|.*coder|.*codex|o3-mini)(?:$|[/:-])/i
@@ -88,7 +89,13 @@ export async function resolveDirectModelSupportsVision(
           continue
         }
         checked += 1
-        if (!isModelEntryConfirmedVision(target.modelId, entry)) {
+        const cached =
+          entry?.supportsVision === undefined
+            ? getCachedProbedModelVision(prov.id, target.modelId, prov.updatedAt)
+            : undefined
+        const effectiveEntry =
+          cached !== undefined ? { ...entry, supportsVision: cached } : entry
+        if (!isModelEntryConfirmedVision(target.modelId, effectiveEntry)) {
           return false
         }
       }
@@ -98,7 +105,13 @@ export async function resolveDirectModelSupportsVision(
     if (provider) {
       const lower = selection.modelId.trim().toLowerCase()
       const entry = provider.models.find((m) => m.id.trim().toLowerCase() === lower)
-      return isModelEntryConfirmedVision(selection.modelId, entry)
+      const cached =
+        entry?.supportsVision === undefined
+          ? getCachedProbedModelVision(provider.id, selection.modelId, provider.updatedAt)
+          : undefined
+      const effectiveEntry =
+        cached !== undefined ? { ...entry, supportsVision: cached } : entry
+      return isModelEntryConfirmedVision(selection.modelId, effectiveEntry)
     }
     return isModelEntryConfirmedVision(selection.modelId)
   } catch {

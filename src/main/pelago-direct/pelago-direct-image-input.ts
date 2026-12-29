@@ -11,6 +11,7 @@ import {
 import { classifyModelBuiltin } from '../../shared/ztc-bots/pelago-model-registry-defaults'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
 import { EXPLICIT_VL_NAME_RE, KNOWN_TEXT_ONLY_MODEL_RE } from './pelago-direct-vision-gate'
+import { getCachedProbedModelVision } from './pelago-direct-vision-probe-cache'
 
 export type DirectModelImageInputSnapshot = {
   providers: readonly ModelFabricProvider[]
@@ -81,7 +82,13 @@ export function resolveDirectModelImageInputFromSnapshot(
         continue
       }
       total += 1
-      const verdict = classifyModelEntryImageInput(target.modelId, entry)
+      let verdict = classifyModelEntryImageInput(target.modelId, entry)
+      if (verdict === 'unknown') {
+        const cached = getCachedProbedModelVision(provider.id, target.modelId, provider.updatedAt)
+        if (cached !== undefined) {
+          verdict = cached ? 'supported' : 'unsupported'
+        }
+      }
       if (verdict === 'supported') {
         supportedCount += 1
       } else if (verdict === 'unsupported') {
@@ -105,7 +112,14 @@ export function resolveDirectModelImageInputFromSnapshot(
   if (provider) {
     const lower = selection.modelId.trim().toLowerCase()
     const entry = provider.models.find((m) => m.id.trim().toLowerCase() === lower)
-    return classifyModelEntryImageInput(selection.modelId, entry)
+    const verdict = classifyModelEntryImageInput(selection.modelId, entry)
+    if (verdict === 'unknown') {
+      const cached = getCachedProbedModelVision(provider.id, selection.modelId, provider.updatedAt)
+      if (cached !== undefined) {
+        return cached ? 'supported' : 'unsupported'
+      }
+    }
+    return verdict
   }
   return classifyModelEntryImageInput(selection.modelId)
 }

@@ -24,6 +24,7 @@ import {
   type ModelFabricUpsertProviderInput
 } from '../../shared/model-fabric/model-fabric-schemas'
 import { normalizeProviderBaseUrl } from '../../shared/model-fabric/model-fabric-url-normalization'
+import { normalizeModelVisionSources } from './model-fabric-model-vision-mutation'
 
 export function normalizeKeyOrder(keys: readonly ModelFabricKeyMeta[]): ModelFabricKeyMeta[] {
   return [...keys]
@@ -102,7 +103,7 @@ export function buildUpsertedProviderList(
     ...(keepLearned ? { learnedAuthHeader: existing.learnedAuthHeader } : {}),
     enabled: input.enabled ?? existing?.enabled ?? true,
     keys: existing && !keysClearedForOriginChange ? normalizeKeyOrder(existing.keys) : [],
-    models: input.models ?? existing?.models ?? [],
+    models: input.models ? normalizeModelVisionSources(input.models, existing?.models) : (existing?.models ?? []),
     failover: {
       cooldownMs:
         input.failover?.cooldownMs ??

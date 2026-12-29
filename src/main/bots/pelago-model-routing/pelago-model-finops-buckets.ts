@@ -18,7 +18,7 @@ export function resolveRowUsageScope(row: {
   ) {
     return row.usage_scope
   }
-  if (row.routing_source === 'avatar-generation') {
+  if (row.routing_source === 'avatar-generation' || row.routing_source === 'pelago-vision-probe') {
     return 'system'
   }
   if (row.bot_id === '__direct__' || row.bot_id === '__engineering__') {

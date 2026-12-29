@@ -118,6 +118,7 @@ export const ModelFabricModelEntrySchema = lazyZodSchema(() =>
     contextWindow: z.number().int().positive().max(10_000_000).optional(),
     supportsTools: z.boolean().optional(),
     supportsVision: z.boolean().optional(),
+    supportsVisionSource: z.enum(['user', 'probe']).optional(),
     discovered: z.boolean().optional(),
     isRouteGroup: z.boolean().optional(),
     enabled: z.boolean().optional()

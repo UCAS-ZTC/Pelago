@@ -6083,7 +6083,8 @@
         "delegationGeneral": "一般任務",
         "directChat": "私訊直連",
         "lookAround": "背景巡檢",
-        "tidyUp": "記憶整理"
+        "tidyUp": "記憶整理",
+        "visionProbe": "內部看圖檢查"
       },
       "source": {
         "autoRoute": "自動選的",
@@ -6094,7 +6095,8 @@
         "user": "手動指定",
         "directChat": "直連對話",
         "sessionNaming": "替對話取名",
-        "avatarGen": "頭像生成"
+        "avatarGen": "頭像生成",
+        "visionProbe": "內部看圖檢查"
       },
       "taskKindTitle": "各類任務用了哪檔模型",
       "recentRoutesTitle": "最近用了哪些模型",
@@ -7887,7 +7889,9 @@
       "approvedApprovalNotice": "已批准：{{summary}}。",
       "rejectedApprovalNotice": "已拒絕：{{summary}}。",
       "managerApprovedNotice": "{{name}}已批准：{{summary}}。",
-      "managerRejectedNotice": "{{name}}已拒絕：{{summary}}。"
+      "managerRejectedNotice": "{{name}}已拒絕：{{summary}}。",
+      "visionProbeChecking": "正在確認這個模型能不能看圖…",
+      "visionProbeUnsupported": "這個模型看不了圖片，已用文字說明代替。可以換一個能看圖的模型。"
     },
     "modelFabric": {
       "title": "模型路由中心：已接入的 AI 模型",

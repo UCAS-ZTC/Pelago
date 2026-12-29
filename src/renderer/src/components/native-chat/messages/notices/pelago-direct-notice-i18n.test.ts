@@ -330,3 +330,30 @@ describe('dropped connection retry notice', () => {
     ).toBe('模型连接在回复之前断开，正在自动重试（1/2）。')
   })
 })
+
+describe('vision capability probe notices', () => {
+  it('localizes checking and unsupported notices across en, zh, and zh-Hant', () => {
+    const checking = 'Checking if this model can read images...'
+    expect(localizePelagoDirectTurnNotice(checking, makeTranslator(enOverlay) as never)).toBe(
+      enOverlay.pelago.direct.visionProbeChecking
+    )
+    expect(localizePelagoDirectTurnNotice(checking, makeTranslator(zhOverlay) as never)).toBe(
+      zhOverlay.pelago.direct.visionProbeChecking
+    )
+    expect(localizePelagoDirectTurnNotice(checking, makeTranslator(zhHantOverlay) as never)).toBe(
+      zhHantOverlay.pelago.direct.visionProbeChecking
+    )
+
+    const unsupported =
+      'This model cannot read images, so a text description was used instead. You can switch to a model that supports images.'
+    expect(localizePelagoDirectTurnNotice(unsupported, makeTranslator(enOverlay) as never)).toBe(
+      enOverlay.pelago.direct.visionProbeUnsupported
+    )
+    expect(localizePelagoDirectTurnNotice(unsupported, makeTranslator(zhOverlay) as never)).toBe(
+      zhOverlay.pelago.direct.visionProbeUnsupported
+    )
+    expect(localizePelagoDirectTurnNotice(unsupported, makeTranslator(zhHantOverlay) as never)).toBe(
+      zhHantOverlay.pelago.direct.visionProbeUnsupported
+    )
+  })
+})

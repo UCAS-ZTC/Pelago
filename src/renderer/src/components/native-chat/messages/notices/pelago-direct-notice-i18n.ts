@@ -62,6 +62,18 @@ export function localizePelagoDirectTurnNotice(
   approvalNotice?: Pick<PelagoApprovalNotice, 'state' | 'deciderName'>
 ): string {
   const trimmed = text.trim()
+  if (trimmed === 'Checking if this model can read images...') {
+    return t('pelago.direct.visionProbeChecking', 'Checking if this model can read images…')
+  }
+  if (
+    trimmed ===
+    'This model cannot read images, so a text description was used instead. You can switch to a model that supports images.'
+  ) {
+    return t(
+      'pelago.direct.visionProbeUnsupported',
+      "This model can't read images, so a text description was used instead. You can switch to a model that supports images."
+    )
+  }
   if (trimmed === 'The automatic summary could not be saved. This turn can continue, but later turns may need to summarize again.') {
     return t('pelago.direct.autoSummarySaveFailed', trimmed)
   }

@@ -2419,7 +2419,8 @@
         "delegationGeneral": "General Delegation",
         "directChat": "Direct Chat",
         "lookAround": "Background Check-in",
-        "tidyUp": "Memory Tidy-up"
+        "tidyUp": "Memory Tidy-up",
+        "visionProbe": "Image capability check"
       },
       "source": {
         "autoRoute": "Auto-routed",
@@ -2430,7 +2431,8 @@
         "user": "Manual / explicit",
         "directChat": "Direct chat",
         "sessionNaming": "Session naming",
-        "avatarGen": "Avatar generation"
+        "avatarGen": "Avatar generation",
+        "visionProbe": "Image capability check"
       },
       "taskKindTitle": "Auto-Routing by Task Scenario",
       "recentRoutesTitle": "Models used recently",
@@ -4223,7 +4225,9 @@
       "approvedApprovalNotice": "Approved: {{summary}}.",
       "rejectedApprovalNotice": "Rejected: {{summary}}.",
       "managerApprovedNotice": "{{name}} approved: {{summary}}.",
-      "managerRejectedNotice": "{{name}} rejected: {{summary}}."
+      "managerRejectedNotice": "{{name}} rejected: {{summary}}.",
+      "visionProbeChecking": "Checking if this model can read images…",
+      "visionProbeUnsupported": "This model can't read images, so a text description was used instead. You can switch to a model that supports images."
     },
     "modelFabric": {
       "title": "Model Routing Center: your AI models",

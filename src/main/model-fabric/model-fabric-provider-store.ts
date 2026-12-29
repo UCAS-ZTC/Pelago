@@ -17,29 +17,11 @@ import {
   defaultModelFabricVaultPath,
   type ModelFabricKeyVault
 } from './model-fabric-key-vault'
-import {
-  buildAddedKeyList,
-  buildUpdatedKeyList,
-  buildUpsertedProviderList,
-  normalizeKeyOrder,
-  parseProvidersFileList,
-  reorderKeyMetadata,
-  requireProviderIndex,
-  validateUniqueModelEntries
-} from './model-fabric-provider-mutations'
-import {
-  buildUpsertedRouteGroupList,
-  pruneDeletedProviderFromRouteGroups,
-  type ActiveKeySecret,
-  type ModelFabricProviderStore,
-  type ProvidersListSnapshot
-} from './model-fabric-route-group-mutations'
+import { buildAddedKeyList, buildUpdatedKeyList, buildUpsertedProviderList, normalizeKeyOrder, parseProvidersFileList, reorderKeyMetadata, requireProviderIndex, validateUniqueModelEntries } from './model-fabric-provider-mutations'
+import { buildProbedVisionProviderUpdate, normalizeModelVisionSources } from './model-fabric-model-vision-mutation'
+import { buildUpsertedRouteGroupList, pruneDeletedProviderFromRouteGroups, type ActiveKeySecret, type ModelFabricProviderStore, type ProvidersListSnapshot } from './model-fabric-route-group-mutations'
 
-export type {
-  ActiveKeySecret,
-  ModelFabricProviderStore,
-  ProvidersListSnapshot
-} from './model-fabric-route-group-mutations'
+export type { ActiveKeySecret, ModelFabricProviderStore, ProvidersListSnapshot } from './model-fabric-route-group-mutations'
 
 export const MODEL_FABRIC_PROVIDERS_FILENAME = 'pelago-model-providers.json'
 const OWNER_TAG = 'pelago-model-fabric'
@@ -276,10 +258,19 @@ export function createModelFabricProviderStore(
     replaceProviderModels: (providerId, models, syncedAt) =>
       mutateProvider(providerId, (current) => ({
         ...current,
-        models: validateUniqueModelEntries(models),
+        models: normalizeModelVisionSources(validateUniqueModelEntries(models), current.models),
         updatedAt: Date.now(),
         ...(syncedAt !== undefined ? { lastSyncedAt: syncedAt } : {})
       })),
+    recordProbedModelVision: (providerId, modelId, supportsVision) =>
+      serialized(async () => {
+        const { providers, routeGroups } = await readSnapshot()
+        const { next, result } = buildProbedVisionProviderUpdate(providers, providerId, modelId, supportsVision)
+        if (next) {
+          await writeFileState(next, routeGroups)
+        }
+        return result
+      }),
     resolveActiveKeySecrets: (providerId) =>
       serialized(async () => {
         const current = (await readSnapshot()).providers.find((entry) => entry.id === providerId)
