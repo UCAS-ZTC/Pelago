@@ -125,6 +125,27 @@ const VAULT_CATEGORY_SET: ReadonlySet<string> = new Set<PelagoVaultCategory>([
   'other'
 ])
 
+/** Why a call ran: an answer of the owner, a whole matter, an address allowed for good, or no question at all. */
+function vaultAuditBasisLabel(basis: string | undefined, t: Translate): string | null {
+  const [kind, id = ''] = basis?.split(':') ?? []
+  switch (kind) {
+    case 'asked':
+      return t('pelago.vault.auditBasis.asked', 'you approved it ({{id}})', { id })
+    case 'matter':
+      return t('pelago.vault.auditBasis.matter', 'you approved the whole matter ({{id}})', { id })
+    case 'address_rule':
+      return t('pelago.vault.auditBasis.addressRule', 'you allowed this address for good')
+    case 'chat':
+      return t('pelago.vault.auditBasis.chat', 'you approved it in the chat')
+    case 'read':
+      return t('pelago.vault.auditBasis.read', 'reading asks nobody')
+    case 'mode':
+      return t('pelago.vault.auditBasis.mode', 'your approval mode does not ask about it')
+    default:
+      return null
+  }
+}
+
 export function formatVaultAuditDetail(
   detail: string | null | undefined,
   t: Translate
@@ -161,8 +182,15 @@ export function formatVaultAuditDetail(
           ? t('pelago.vault.auditVisDepartments', 'Departments')
           : vis === 'bots'
             ? t('pelago.vault.auditVisBots', 'Employees')
-            : vis
+            : vis === 'all_bots'
+              ? t('pelago.vault.auditVisAll', 'All employees')
+              : vis
     return t('pelago.vault.auditDetailVisibility', 'Access: {{value}}', { value: visLabel })
+  }
+  if (raw.startsWith('standing_add=')) {
+    return t('pelago.vault.auditStandingAdd', 'No longer asks about {{value}}', {
+      value: raw.slice('standing_add='.length)
+    })
   }
   if (raw.startsWith('pruned_dept=')) {
     return t('pelago.vault.auditPrunedDept', 'Removed deleted department access')
@@ -212,6 +240,10 @@ export function formatVaultAuditDetail(
     }
     if (status) {
       segments.push(status === 'error' ? t('pelago.vault.auditReasonFailed', 'Blocked or request failed') : `HTTP ${status}`)
+    }
+    const basis = vaultAuditBasisLabel(kv.get('basis'), t)
+    if (basis) {
+      segments.push(basis)
     }
     if (rawDownload) {
       let decodedName = rawDownload

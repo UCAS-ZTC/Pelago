@@ -8,6 +8,7 @@ import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { parsePelagoApprovalPayload } from '../../../../shared/ztc-bots/pelago-approval-request-kind'
 import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import { memoryNotesOfProposal } from '../../../../shared/ztc-bots/pelago-memory-notes'
+import { PelagoAllowAddressButton } from './PelagoAllowAddressButton'
 import { PelagoMemoryNotesChoice } from './PelagoMemoryNotesChoice'
 import {
   extractStagedWritePreview,
@@ -75,6 +76,7 @@ export function PelagoApprovalRequestRow({
   const about = describeApproval(item, irreversible, t)
   const modelChange = approvalModelChange(item, t)
   const matterEffect = canApproveMatter ? about.matterEffect : null
+  const addressEffect = canApproveMatter ? about.addressEffect : null
   const sensitiveRead = about.kind === 'sensitive_read'
   const warn = irreversible || about.kind === 'build_script'
   const hasStagedDiff = extractStagedWritePreview(item).length > 0
@@ -195,6 +197,9 @@ export function PelagoApprovalRequestRow({
         {matterEffect ? (
           <Fact label={t('ztc.org.approvalField.matter', 'Whole matter')}>{matterEffect}</Fact>
         ) : null}
+        {addressEffect ? (
+          <Fact label={t('ztc.org.approvalField.always', 'From now on')}>{addressEffect}</Fact>
+        ) : null}
       </dl>
 
       <div className="flex flex-wrap items-center gap-1">
@@ -240,6 +245,11 @@ export function PelagoApprovalRequestRow({
             {t('ztc.org.matter.approveOnce', 'Just this once')}
           </Button>
         ) : null}
+        <PelagoAllowAddressButton
+          effect={addressEffect}
+          busy={busy}
+          onAllow={() => onDecide('approved', 'address')}
+        />
         <Button
           type="button"
           size="xs"

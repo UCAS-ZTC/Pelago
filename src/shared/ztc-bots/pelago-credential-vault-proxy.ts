@@ -2,6 +2,11 @@
 import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import {
+  PelagoVaultMainCallSchema,
+  vaultCallAddress,
+  type PelagoVaultMainCall
+} from './pelago-credential-vault-calls'
+import {
   matchesVaultAllowedHost,
   normalizeVaultAllowedHostRule,
   PELAGO_VAULT_MAX_ALLOWED_HOSTS
@@ -17,6 +22,7 @@ import {
   type PelagoVaultOAuth2Input
 } from './pelago-credential-vault-protocols'
 
+export * from './pelago-credential-vault-calls'
 export * from './pelago-credential-vault-host-rules'
 export * from './pelago-credential-vault-protocols'
 
@@ -48,6 +54,8 @@ export type PelagoVaultProxyConfig = {
   allowReadOnlyGraphql?: boolean
   allowPrivateNetwork: boolean
   oauth2?: PelagoVaultOAuth2Config | null
+  /** The service's own address. Employees may send there also while other writes are off. */
+  mainCall?: PelagoVaultMainCall | null
 }
 
 export type PelagoVaultProxyInput = {
@@ -63,6 +71,7 @@ export type PelagoVaultProxyInput = {
   allowReadOnlyGraphql?: boolean
   allowPrivateNetwork?: boolean
   oauth2?: PelagoVaultOAuth2Input | null
+  mainCall?: PelagoVaultMainCall | null
 }
 
 export type ParsedVaultRefToken = {
@@ -85,6 +94,24 @@ export function isValidVaultAuthHeaderName(raw: string): boolean {
 
 export function isValidVaultQueryParamName(raw: string): boolean {
   return SAFE_QUERY_PARAM_RE.test(raw.trim())
+}
+
+/** A stored address that is no longer reachable falls out; a new one that never was is an error. */
+function normalizeMainCall(
+  input: PelagoVaultMainCall | null | undefined,
+  prev: PelagoVaultMainCall | null | undefined,
+  isReachable: (url: URL) => boolean
+): PelagoVaultMainCall | null {
+  const call = input === undefined ? prev : input
+  if (!call) { return null }
+  const address = vaultCallAddress(call.address)
+  if (address && isReachable(new URL(address))) {
+    return { method: call.method, address }
+  }
+  if (input) {
+    throw new Error('The service address must be a full https:// address on an allowed host.')
+  }
+  return null
 }
 
 export function normalizeVaultProxyConfig(
@@ -153,6 +180,9 @@ export function normalizeVaultProxyConfig(
         matchesAllowedHost: matchesVaultAllowedHost
       })
     : null
+  const mainCall = normalizeMainCall(input.mainCall, prev?.mainCall, (url) =>
+    matchesVaultAllowedHost(url, allowedHosts, allowPrivateNetwork)
+  )
   const keepHeader =
     authScheme === 'header' || authScheme === 'query' || authScheme === 'dual_header' || isOAuth2VaultAuthScheme(authScheme)
   const keepPrefix = authScheme === 'header' || authScheme === 'dual_header' || isOAuth2VaultAuthScheme(authScheme)
@@ -168,7 +198,8 @@ export function normalizeVaultProxyConfig(
     allowWriteMethods,
     ...(allowReadOnlyGraphql ? { allowReadOnlyGraphql: true } : {}),
     allowPrivateNetwork,
-    ...(oauth2 ? { oauth2 } : {})
+    ...(oauth2 ? { oauth2 } : {}),
+    ...(mainCall ? { mainCall } : {})
   }
 }
 
@@ -185,7 +216,8 @@ export const PelagoVaultProxyConfigSchema = lazyZodSchema(() =>
     allowWriteMethods: z.boolean().optional(),
     allowReadOnlyGraphql: z.boolean().optional(),
     allowPrivateNetwork: z.boolean().optional(),
-    oauth2: PelagoVaultOAuth2ConfigSchema.nullable().optional()
+    oauth2: PelagoVaultOAuth2ConfigSchema.nullable().optional(),
+    mainCall: PelagoVaultMainCallSchema.nullable().optional()
   })
 )
 

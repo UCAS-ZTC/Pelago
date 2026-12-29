@@ -30,6 +30,11 @@ import {
   type VaultEnvelopePayload
 } from './pelago-credential-vault-io'
 import {
+  allowCallForGood,
+  assertHowToUseHoldsNoSecret,
+  type VaultStandingCallRequest
+} from './pelago-credential-vault-owner-words'
+import {
   assertUniqueVaultAlias,
   isCallerAuthorizedForVaultEntry,
   notifyPelagoVaultChanged,
@@ -55,6 +60,8 @@ export const defaultPelagoCredentialVaultPath = (): string =>
 export type PelagoCredentialVaultStore = {
   listEntries: () => Promise<{ available: boolean; protection: SecretSealing | null; reason?: string; entries: PelagoCredentialVaultSummary[] }>
   upsertEntry: (input: PelagoVaultUpsertInput) => Promise<PelagoCredentialVaultSummary>
+  /** Remembers a call the owner allowed for good. */
+  allowCallForGood: (request: VaultStandingCallRequest) => Promise<void>
   deleteEntry: (id: string) => Promise<boolean>
   revealSecret: (id: string) => Promise<PelagoCredentialVaultSecretFields>
   readSecretField: (id: string, field: keyof PelagoCredentialVaultSecretFields) => Promise<{ value: string; label: string } | null>
@@ -136,6 +143,7 @@ export function createPelagoCredentialVaultStore(
         if (!existing && payload.entries.length >= MAX_ENTRIES) { throw new PelagoCredentialVaultError('limit', `Maximum of ${MAX_ENTRIES} vault entries reached.`) }
         const { nextEntry, aclChanged, secretsMutated } = buildUpsertedVaultEntry(input, existing, `v_${randomUUID().replace(/-/g, '').slice(0, 16)}`, Date.now())
         assertUniqueVaultAlias(payload.entries, nextEntry.alias, existing?.id)
+        assertHowToUseHoldsNoSecret(nextEntry, payload.entries.filter((e) => e.id !== nextEntry.id))
         if (existingIdx !== -1) {
           payload.entries[existingIdx] = nextEntry
           pushVaultAudit(payload, aclChanged ? 'acl_changed' : 'updated', nextEntry.id, nextEntry.label, aclChanged ? `visibility=${nextEntry.visibility}` : null)
@@ -146,6 +154,16 @@ export function createPelagoCredentialVaultStore(
         await writePayload(payload, raw, { purgePriorBackup: secretsMutated })
         notifyPelagoVaultChanged(existing ? (aclChanged ? 'acl_changed' : 'updated') : 'created', nextEntry.id)
         return toVaultSummary(nextEntry)
+      }),
+
+    allowCallForGood: (request) =>
+      inCredentialFileOrder(vaultPath, async () => {
+        const { payload, raw } = await readPayload()
+        const entry = payload.entries.find((e) => e.id === request.entryId)
+        if (allowCallForGood(entry, request) && entry) {
+          pushVaultAudit(payload, 'acl_changed', entry.id, entry.label, `standing_add=${request.call.method} ${request.call.address}`)
+          await writePayload(payload, raw)
+        }
       }),
 
     deleteEntry: (id) =>

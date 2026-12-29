@@ -1,7 +1,6 @@
-// ACL visibility selector and encrypted secret input group for Pelago Credential Vault entries.
+// Who may use an entry of the Pelago Credential Vault.
 import { useMemo, useState } from 'react'
-import { Eye, EyeOff, Search, X } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Search, X } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -15,186 +14,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../../../shared/bot-types'
 import type { PelagoVaultVisibility } from '../../../../../../shared/ztc-bots/pelago-credential-vault-guard'
-import type { PelagoVaultAuthScheme } from '../../../../../../shared/ztc-bots/pelago-credential-vault-proxy'
 import type { PelagoDepartmentRecord } from '../../../../../../shared/ztc-bots/pelago-department-schema'
-
-export function PelagoCredentialVaultSecretInputs({
-  authScheme,
-  secretValue,
-  secondarySecret,
-  recoveryNotes,
-  hasSecret,
-  hasSecondarySecret,
-  hasRecoveryNotes,
-  clearSecret,
-  clearSecondary,
-  clearRecovery,
-  showSecrets,
-  onToggleShow,
-  onChangeSecret,
-  onChangeSecondary,
-  onChangeRecovery,
-  onToggleClearSecret,
-  onToggleClearSecondary,
-  onToggleClearRecovery
-}: {
-  authScheme?: PelagoVaultAuthScheme | null
-  secretValue: string
-  secondarySecret: string
-  recoveryNotes: string
-  hasSecret: boolean
-  hasSecondarySecret: boolean
-  hasRecoveryNotes: boolean
-  clearSecret: boolean
-  clearSecondary: boolean
-  clearRecovery: boolean
-  showSecrets: boolean
-  onToggleShow: () => void
-  onChangeSecret: (v: string) => void
-  onChangeSecondary: (v: string) => void
-  onChangeRecovery: (v: string) => void
-  onToggleClearSecret: () => void
-  onToggleClearSecondary: () => void
-  onToggleClearRecovery: () => void
-}): React.JSX.Element {
-  const t = useTranslate()
-  const primaryLabel =
-    authScheme === 'oauth2_client_credentials'
-      ? t('pelago.vault.secretOAuthClientLabel', 'Client Secret / App Secret')
-      : authScheme === 'oauth2_refresh_token'
-        ? t('pelago.vault.secretOAuthClientOptLabel', 'Client Secret (optional for public clients)')
-        : authScheme === 'dual_header'
-          ? t('pelago.vault.secretDualPrimaryLabel', 'Primary Key / Secret (required)')
-          : t('pelago.vault.passwordLabel', 'API Key / Token / Password')
-  const secondaryLabel =
-    authScheme === 'oauth2_refresh_token'
-      ? t('pelago.vault.secretOAuthRefreshLabel', 'OAuth2 Refresh Token (required)')
-      : authScheme === 'dual_header'
-        ? t('pelago.vault.secretDualSecondaryLabel', 'Secondary Key / Secret (required)')
-        : t('pelago.vault.secondaryLabel', 'Secondary Token / API Secret (optional)')
-  return (
-    <div className="flex flex-col gap-2 rounded-lg border border-border/80 bg-muted/20 p-3">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-2xs font-medium text-foreground">
-          {t('pelago.vault.sealedSection', 'Encrypted Secrets (Owner-Only, Never Sent to AI)')}
-        </span>
-        <Button type="button" size="xs" variant="ghost" onClick={onToggleShow}>
-          {showSecrets ? <EyeOff className="size-3" aria-hidden /> : <Eye className="size-3" aria-hidden />}
-          <span>
-            {showSecrets ? t('pelago.vault.hide', 'Hide') : t('pelago.vault.show', 'Show')}
-          </span>
-        </Button>
-      </div>
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center justify-between gap-2">
-          <Label htmlFor="vault-secret">{primaryLabel}</Label>
-          {hasSecret ? (
-            <button
-              type="button"
-              onClick={onToggleClearSecret}
-              className={cn(
-                'text-3xs underline-offset-2 hover:underline',
-                clearSecret ? 'font-medium text-destructive' : 'text-muted-foreground'
-              )}
-            >
-              {clearSecret
-                ? t('pelago.vault.willClearSecret', 'Will clear on save (undo)')
-                : t('pelago.vault.clearSavedSecret', 'Clear saved value')}
-            </button>
-          ) : null}
-        </div>
-        <Input
-          id="vault-secret"
-          type={showSecrets ? 'text' : 'password'}
-          autoComplete="new-password"
-          density="compact"
-          disabled={clearSecret}
-          value={secretValue}
-          onChange={(e) => onChangeSecret(e.target.value)}
-          placeholder={
-            clearSecret
-              ? t('pelago.vault.willClearPlaceholder', 'Saved value will be cleared on save')
-              : hasSecret
-                ? t('pelago.vault.keepExisting', 'Leave blank to keep existing encrypted value')
-                : t('pelago.vault.passwordPlaceholder', 'Enter API token, App Secret, or password')
-          }
-        />
-      </div>
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center justify-between gap-2">
-          <Label htmlFor="vault-secondary">{secondaryLabel}</Label>
-          {hasSecondarySecret ? (
-            <button
-              type="button"
-              onClick={onToggleClearSecondary}
-              className={cn(
-                'text-3xs underline-offset-2 hover:underline',
-                clearSecondary ? 'font-medium text-destructive' : 'text-muted-foreground'
-              )}
-            >
-              {clearSecondary
-                ? t('pelago.vault.willClearSecret', 'Will clear on save (undo)')
-                : t('pelago.vault.clearSavedSecret', 'Clear saved value')}
-            </button>
-          ) : null}
-        </div>
-        <Input
-          id="vault-secondary"
-          type={showSecrets ? 'text' : 'password'}
-          autoComplete="new-password"
-          density="compact"
-          disabled={clearSecondary}
-          value={secondarySecret}
-          onChange={(e) => onChangeSecondary(e.target.value)}
-          placeholder={
-            clearSecondary
-              ? t('pelago.vault.willClearPlaceholder', 'Saved value will be cleared on save')
-              : hasSecondarySecret
-                ? t('pelago.vault.keepExisting', 'Leave blank to keep existing encrypted value')
-                : t('pelago.vault.secondaryPlaceholder', 'Optional secondary API secret or OAuth refresh token')
-          }
-        />
-      </div>
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center justify-between gap-2">
-          <Label htmlFor="vault-recovery">
-            {t('pelago.vault.recoveryLabel', '2FA / Recovery Note (optional, non-financial)')}
-          </Label>
-          {hasRecoveryNotes ? (
-            <button
-              type="button"
-              onClick={onToggleClearRecovery}
-              className={cn(
-                'text-3xs underline-offset-2 hover:underline',
-                clearRecovery ? 'font-medium text-destructive' : 'text-muted-foreground'
-              )}
-            >
-              {clearRecovery
-                ? t('pelago.vault.willClearSecret', 'Will clear on save (undo)')
-                : t('pelago.vault.clearSavedSecret', 'Clear saved value')}
-            </button>
-          ) : null}
-        </div>
-        <Input
-          id="vault-recovery"
-          type={showSecrets ? 'text' : 'password'}
-          autoComplete="off"
-          density="compact"
-          disabled={clearRecovery}
-          value={recoveryNotes}
-          onChange={(e) => onChangeRecovery(e.target.value)}
-          placeholder={
-            clearRecovery
-              ? t('pelago.vault.willClearPlaceholder', 'Saved value will be cleared on save')
-              : hasRecoveryNotes
-                ? t('pelago.vault.keepExisting', 'Leave blank to keep existing encrypted value')
-                : t('pelago.vault.recoveryPlaceholder', 'e.g. Authenticator app on phone')
-          }
-        />
-      </div>
-    </div>
-  )
-}
 
 export function PelagoCredentialVaultAclPicker({
   visibility,
@@ -247,6 +67,9 @@ export function PelagoCredentialVaultAclPicker({
             <SelectItem value="owner_only">
               {t('pelago.vault.visOwnerOnly', 'Private (Hidden from all employees)')}
             </SelectItem>
+            <SelectItem value="all_bots">
+              {t('pelago.vault.visAllBots', 'All employees (also those hired later)')}
+            </SelectItem>
             <SelectItem value="departments">
               {t('pelago.vault.visDepartments', 'Specific Departments (Password hidden)')}
             </SelectItem>
@@ -257,7 +80,7 @@ export function PelagoCredentialVaultAclPicker({
         </Select>
       </div>
 
-      {visibility !== 'owner_only' ? (
+      {visibility === 'departments' || visibility === 'bots' ? (
         <div className="relative">
           <Search
             className="pointer-events-none absolute top-1/2 left-2.5 size-3 -translate-y-1/2 text-muted-foreground"

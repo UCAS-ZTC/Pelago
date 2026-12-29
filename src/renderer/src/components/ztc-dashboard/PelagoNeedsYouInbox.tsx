@@ -170,6 +170,8 @@ export function PelagoNeedsYouInbox({
       `approval:${proposalId}`,
       gate
         ? decision === 'approved' ? gate.approvedToast : gate.rejectedToast
+        : scope === 'address'
+        ? t('ztc.org.matter.addressToast', 'Approved. You are not asked about this address again.')
         : scope === 'matter'
         ? t('ztc.org.matter.approvedToast', 'Approved for the whole matter.')
         : decision === 'approved'

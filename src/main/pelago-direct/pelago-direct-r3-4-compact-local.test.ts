@@ -265,6 +265,9 @@ describe('R3-4 compact tiered tool loading & on-demand expansion', () => {
       deferredToolCategories: ctrl.getDeferredCategories()
     })
     const compactTokens = estimatePromptAndToolsTokens(compactPrompts, compactTools)
+    // The tools for saved services load later, so the prompt says that they exist.
+    expect(compactTools.some((t) => t.name.startsWith('vault_'))).toBe(false)
+    expect(compactPrompts.join('\n')).toContain('Category "vault" holds the services your owner saved with a key')
 
     expect(fullTools.length).toBeGreaterThanOrEqual(30)
     expect(compactTools.length).toBeLessThanOrEqual(12)

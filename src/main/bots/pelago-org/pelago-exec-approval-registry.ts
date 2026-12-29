@@ -1,5 +1,7 @@
 // Process-wide in-memory waiter registry bridging suspended execution tool calls to durable governance proposals.
 import type { PelagoExecutionGovernanceAction } from '../../../shared/ztc-bots/pelago-governance-contract'
+import { isSameVaultCall } from '../../../shared/ztc-bots/pelago-credential-vault-calls'
+import type { VaultStandingCallRequest } from '../pelago-vault/pelago-credential-vault-owner-words'
 import {
   isSameApprovalMatter,
   ownTaskOf,
@@ -24,6 +26,8 @@ type PendingExecutionWaiter = {
   createdAt: number
   /** Set when one approval may cover the whole matter this request belongs to. */
   matter?: ApprovalMatter
+  /** Set when the owner may allow this call of a saved service for good. */
+  vaultCall?: VaultStandingCallRequest
   resolve: (decision: ExecutionApprovalDecision) => void
 }
 
@@ -73,6 +77,7 @@ export function registerExecutionApprovalWaiter(input: {
   action: PelagoExecutionGovernanceAction
   fingerprint: string
   matter?: ApprovalMatter
+  vaultCall?: VaultStandingCallRequest
   signal?: AbortSignal
 }): { promise: Promise<ExecutionApprovalDecision>; cancel: () => void } {
   let settled = false
@@ -123,6 +128,7 @@ export function registerExecutionApprovalWaiter(input: {
     fingerprint: input.fingerprint,
     createdAt: Date.now(),
     ...(input.matter ? { matter: input.matter } : {}),
+    ...(input.vaultCall ? { vaultCall: input.vaultCall } : {}),
     resolve: finish
   })
   notifySessionPendingChanged(input.sessionId)
@@ -164,6 +170,7 @@ export function getPendingExecutionApprovalWaiter(proposalId: string): {
   fingerprint: string
   createdAt: number
   matter?: ApprovalMatter
+  vaultCall?: VaultStandingCallRequest
 } | null {
   const w = waitersByProposalId.get(proposalId)
   if (!w) {
@@ -176,7 +183,8 @@ export function getPendingExecutionApprovalWaiter(proposalId: string): {
     action: w.action,
     fingerprint: w.fingerprint,
     createdAt: w.createdAt,
-    ...(w.matter ? { matter: w.matter } : {})
+    ...(w.matter ? { matter: w.matter } : {}),
+    ...(w.vaultCall ? { vaultCall: w.vaultCall } : {})
   }
 }
 
@@ -187,6 +195,18 @@ export function pendingProposalIdsForMatter(matter: ApprovalMatter): string[] {
       [w.matter, w.matter && ownTaskOf(w.matter)].some(
         (waiting) => waiting && isSameApprovalMatter(waiting, matter)
       )
+    )
+    .map((w) => w.proposalId)
+}
+
+/** Requests now waiting, of any employee, for the call the owner just allowed for good. */
+export function pendingProposalIdsForVaultCall(request: VaultStandingCallRequest): string[] {
+  return Array.from(waitersByProposalId.values())
+    .filter(
+      ({ vaultCall }) =>
+        vaultCall?.entryId === request.entryId &&
+        vaultCall.entryUpdatedAt === request.entryUpdatedAt &&
+        isSameVaultCall(vaultCall.call, request.call)
     )
     .map((w) => w.proposalId)
 }

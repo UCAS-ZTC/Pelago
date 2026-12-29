@@ -22,7 +22,8 @@ import {
   deliverableFilesOf,
   parseDelegationUiDeliverables
 } from '@/components/pelago-org/pelago-delegation-deliverables-parser'
-import { approvalMatterEffect } from '@/components/pelago-org/pelago-approval-copy'
+import { PelagoAllowAddressButton } from '@/components/pelago-org/PelagoAllowAddressButton'
+import { approvalAddressEffect, approvalMatterEffect } from '@/components/pelago-org/pelago-approval-copy'
 import { isGovernanceProposalIrreversible } from '@/components/pelago-org/pelago-governance-format'
 import { workflowGateAsk } from '@/components/pelago-org/pelago-workflow-gate-ask'
 import type { PelagoApprovalScope } from '@/components/pelago-org/pelago-org-client'
@@ -292,6 +293,11 @@ export function PelagoNeedsYouRow({
                 {t('ztc.org.matter.approveOnce', 'Just this once')}
               </Button>
             ) : null}
+            <PelagoAllowAddressButton
+              effect={canApproveMatter ? approvalAddressEffect(item.proposal, t) : null}
+              busy={busy}
+              onAllow={() => onDecideProposal(item.proposal.proposalId, 'approved', item.screenAskId, 'address')}
+            />
             <Button
               type="button"
               size="xs"

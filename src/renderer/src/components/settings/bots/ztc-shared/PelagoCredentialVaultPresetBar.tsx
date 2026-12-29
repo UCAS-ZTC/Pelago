@@ -21,7 +21,7 @@ export function PelagoCredentialVaultPresetBar({
     <div className="flex flex-col gap-1.5 rounded-lg border border-border/70 bg-muted/20 p-2.5">
       <div className="flex items-center gap-1.5 text-2xs font-medium text-foreground">
         <Sparkles className="size-3 shrink-0 text-primary" aria-hidden />
-        <span>{t('pelago.vault.presetsTitle', 'Quick Service Templates')}</span>
+        <span>{t('pelago.vault.presetsTitle', 'Which service?')}</span>
       </div>
       <div className="flex flex-wrap gap-1.5">
         {PELAGO_VAULT_SERVICE_PRESETS.map((preset) => (
@@ -40,7 +40,7 @@ export function PelagoCredentialVaultPresetBar({
       <p className="text-3xs text-muted-foreground">
         {t(
           'pelago.vault.presetsHint',
-          'Pick a template to fill in the website domain and test address automatically, then enter your key below.'
+          'Pick one and only the key is left to fill in.'
         )}
       </p>
     </div>

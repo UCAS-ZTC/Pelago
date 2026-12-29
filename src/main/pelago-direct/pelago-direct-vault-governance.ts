@@ -21,6 +21,8 @@ export type PelagoVaultProxyAuditMeta = {
   httpMethod?: string
   targetHost?: string
   statusCode?: number
+  /** What let the call through: an answer, a whole matter, an address allowed for good, or no question at all. */
+  basis?: string
 }
 
 function readStr(args: Record<string, unknown>, key: string): string {
@@ -224,6 +226,7 @@ export async function recordVaultProxyPostAudit(input: {
       domain: host,
       ...(fields.url ? { url: fields.url.slice(0, 400) } : {}),
       ...(meta?.statusCode !== undefined ? { statusCode: meta.statusCode } : {}),
+      ...(meta?.basis ? { basis: meta.basis } : {}),
       isError: input.outcome.isError,
       ...(input.outcome.interrupted ? { interrupted: true } : {})
     },

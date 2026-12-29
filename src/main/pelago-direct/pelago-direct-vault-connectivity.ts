@@ -19,6 +19,7 @@ import {
 import { acquireVaultOAuthAccessToken } from './pelago-direct-vault-oauth'
 import { collectInternalControlLoopbackPorts } from './pelago-direct-vault-precheck'
 import { scrubVaultProxyText } from './pelago-direct-vault-scrubber'
+import { isServiceMainCall } from './pelago-direct-vault-standing'
 import { collectActiveModelFabricVaultSecrets } from './pelago-direct-vault-secrets'
 
 const TEST_TIMEOUT_MS = 10_000
@@ -137,6 +138,7 @@ export async function runVaultConnectivityTest(
   const isOAuth = isOAuth2VaultAuthScheme(proxy.authScheme)
   const method = params.method ?? 'GET'
   let canonicalGraphqlBody: string | undefined
+  let isReadOnlyGraphqlPost = false
   if (method === 'POST') {
     const gql = classifyReadOnlyGraphqlRequest({
       rawUrl: trimmedTestUrl,
@@ -144,12 +146,14 @@ export async function runVaultConnectivityTest(
       bodyText: params.body,
       headers: params.headers
     })
-    if (!gql.isReadOnlyQuery) {
+    isReadOnlyGraphqlPost = gql.isReadOnlyQuery
+    const call = { method, rawUrl: trimmedTestUrl, bodyText: params.body, hasMultipart: false }
+    if (!gql.isReadOnlyQuery && !isServiceMainCall(proxy, call)) {
       return {
         ok: false,
         status: null,
         latencyMs: Date.now() - startedAt,
-        error: 'Connectivity test only allows GET, HEAD, or read-only GraphQL query POST probes to a GraphQL endpoint.'
+        error: 'Connectivity test only allows GET, HEAD, read-only GraphQL query POST probes to a GraphQL endpoint, or a POST to the service address itself.'
       }
     }
     canonicalGraphqlBody = gql.canonicalBody
@@ -236,7 +240,7 @@ export async function runVaultConnectivityTest(
       method,
       callerHeaders: params.headers,
       bodyText: method === 'POST' ? (canonicalGraphqlBody ?? params.body) : undefined,
-      isReadOnlyGraphqlPost: method === 'POST',
+      isReadOnlyGraphqlPost,
       proxy,
       secretValue: activeSecret,
       secondarySecret: secondarySecret || null,

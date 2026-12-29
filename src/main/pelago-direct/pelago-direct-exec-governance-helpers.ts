@@ -12,6 +12,7 @@ import type {
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import { botOfSession } from '../bots/bot-session-tabs'
 import type { ExecutionApprovalDecision } from '../bots/pelago-org/pelago-exec-approval-registry'
+import type { VaultStandingCallRequest } from '../bots/pelago-vault/pelago-credential-vault-owner-words'
 import { pelagoCompanyExportsDir } from '../bots/pelago-shared-deliverables'
 import type { WorkflowCallApproval } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
 import { pelagoPipelineSnapshotsRoot } from '../bots/pelago-pipelines/pelago-pipeline-folder-snapshot'
@@ -36,10 +37,7 @@ export function mergeGovernanceSecrets(
   vaultSecrets: readonly string[],
   extraSecrets?: readonly string[]
 ): readonly string[] {
-  if (!extraSecrets || extraSecrets.length === 0) {
-    return vaultSecrets
-  }
-  return [...new Set([...vaultSecrets, ...extraSecrets])]
+  return [...new Set([...vaultSecrets, ...(extraSecrets ?? [])])]
 }
 
 /** Why a file change in the record has no undo; null when it has one. */
@@ -98,6 +96,8 @@ export type PelagoDirectExecutionGovernanceBridge = {
     vaultEntryId?: string
     vaultEntryLabel?: string
     httpMethod?: string
+    /** The call the owner may allow for good with their answer. */
+    vaultCall?: VaultStandingCallRequest
     peerId?: string
     peerName?: string
     skillId?: string

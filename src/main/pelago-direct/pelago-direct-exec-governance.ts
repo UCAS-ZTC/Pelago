@@ -103,6 +103,7 @@ export function createPelagoDirectExecutionGovernanceBridge(
         ...(input.vaultEntryId ? { vaultEntryId: scrubLine(input.vaultEntryId, 80) } : {}),
         ...(input.vaultEntryLabel ? { vaultEntryLabel: scrubLine(input.vaultEntryLabel, 120) } : {}),
         ...(input.httpMethod ? { httpMethod: scrubLine(input.httpMethod, 16) } : {}),
+        ...(input.vaultCall ? { standingCall: input.vaultCall.call } : {}),
         ...(input.peerId ? { peerId: scrubLine(input.peerId, 120) } : {}),
         ...(input.peerName ? { peerName: scrubLine(input.peerName, 120) } : {}),
         ...(input.skillId ? { skillId: scrubLine(input.skillId, 120) } : {}),
@@ -133,6 +134,7 @@ export function createPelagoDirectExecutionGovernanceBridge(
         action: input.action,
         fingerprint: input.fingerprint,
         ...(matter ? { matter } : {}),
+        vaultCall: input.vaultCall,
         signal: input.signal
       })
 

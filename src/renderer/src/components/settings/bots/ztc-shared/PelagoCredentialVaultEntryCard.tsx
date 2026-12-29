@@ -24,6 +24,7 @@ import type {
   PelagoCredentialVaultSummary,
   PelagoVaultCategory
 } from '../../../../../../shared/ztc-bots/pelago-credential-vault-schema'
+import { vaultAccessWords } from './pelago-credential-vault-access-words'
 import {
   copyPelagoVaultSecret,
   revealPelagoVaultSecret,
@@ -199,34 +200,8 @@ export function PelagoCredentialVaultEntryCard({
     try { await onDelete(entry) } finally { if (mountedRef.current) { setBusy(false) } }
   }
 
-  const formatAclNames = (ids: readonly string[], nameMap: ReadonlyMap<string, string>) => {
-    const shown = ids.slice(0, 2).map((id) => nameMap.get(id) ?? id)
-    return ids.length > shown.length ? `${shown.join(', ')} +${ids.length - shown.length}` : shown.join(', ')
-  }
-
   const hasAnySecret = entry.hasSecret || entry.hasSecondarySecret || entry.hasRecoveryNotes
-  const hasAuthorizedTargets =
-    (entry.visibility === 'departments' && entry.authorizedDepartmentIds.length > 0) ||
-    (entry.visibility === 'bots' && entry.authorizedBotIds.length > 0)
-  const hasProxyEnabled = Boolean(entry.proxy?.enabled && entry.proxy.allowedHosts.length > 0)
-  const aclText =
-    entry.visibility === 'departments' && entry.authorizedDepartmentIds.length > 0
-      ? hasProxyEnabled
-        ? t('pelago.vault.aclDeptsProxy', 'Allowed · {{names}}', {
-            names: formatAclNames(entry.authorizedDepartmentIds, deptNameById)
-          })
-        : t('pelago.vault.aclDepts', 'Name only · {{names}}', {
-            names: formatAclNames(entry.authorizedDepartmentIds, deptNameById)
-          })
-      : entry.visibility === 'bots' && entry.authorizedBotIds.length > 0
-        ? hasProxyEnabled
-          ? t('pelago.vault.aclBotsProxy', 'Allowed · {{names}}', {
-              names: formatAclNames(entry.authorizedBotIds, botNameById)
-            })
-          : t('pelago.vault.aclBots', 'Name only · {{names}}', {
-              names: formatAclNames(entry.authorizedBotIds, botNameById)
-            })
-        : t('pelago.vault.aclOwnerOnly', 'Private')
+  const access = vaultAccessWords(entry, { deptNameById, botNameById }, t)
 
   return (
     <div className="flex min-w-0 flex-col gap-2.5 rounded-xl border border-border bg-card p-3.5 shadow-2xs">
@@ -242,26 +217,30 @@ export function PelagoCredentialVaultEntryCard({
               </span>
               <Badge variant="secondary">{vaultCategoryLabel(entry.category, t)}</Badge>
               <Badge variant="outline" className="max-w-full">
-                {!hasAuthorizedTargets ? (
+                {!access.isShared ? (
                   <Lock className="size-2.5 shrink-0" aria-hidden />
                 ) : (
                   <Users className="size-2.5 shrink-0" aria-hidden />
                 )}
-                <span className="truncate">{aclText}</span>
+                <span className="truncate">{access.text}</span>
               </Badge>
             </div>
             <div className="mt-0.5 flex flex-wrap items-center gap-2 text-2xs text-muted-foreground">
               <span className="min-w-0 max-w-full truncate">{entry.serviceName}</span>
-              <span>·</span>
-              <button
-                type="button"
-                onClick={handleCopyLogin}
-                className="inline-flex min-w-0 max-w-full items-center gap-1 font-mono text-foreground/90 hover:text-primary"
-                title={t('pelago.vault.copyLoginHint', 'Copy account / client ID')}
-              >
-                <span className="min-w-0 max-w-full truncate">{entry.loginIdentifier}</span>
-                <Copy className="size-2.5 shrink-0 opacity-70" aria-hidden />
-              </button>
+              {entry.loginIdentifier ? (
+                <>
+                  <span>·</span>
+                  <button
+                    type="button"
+                    onClick={handleCopyLogin}
+                    className="inline-flex min-w-0 max-w-full items-center gap-1 font-mono text-foreground/90 hover:text-primary"
+                    title={t('pelago.vault.copyLoginHint', 'Copy account / client ID')}
+                  >
+                    <span className="min-w-0 max-w-full truncate">{entry.loginIdentifier}</span>
+                    <Copy className="size-2.5 shrink-0 opacity-70" aria-hidden />
+                  </button>
+                </>
+              ) : null}
               {entry.url ? (
                 <span className="min-w-0 max-w-full truncate opacity-75" title={entry.url}>
                   {entry.url}

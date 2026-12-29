@@ -11,7 +11,7 @@ export const PELAGO_VAULT_CATEGORIES = [
 
 export type PelagoVaultCategory = (typeof PELAGO_VAULT_CATEGORIES)[number]
 
-export const PELAGO_VAULT_VISIBILITIES = ['owner_only', 'departments', 'bots'] as const
+export const PELAGO_VAULT_VISIBILITIES = ['owner_only', 'departments', 'bots', 'all_bots'] as const
 export type PelagoVaultVisibility = (typeof PELAGO_VAULT_VISIBILITIES)[number]
 
 export type PaymentGuardReason = 'payment_card_number' | 'payment_keyword' | 'crypto_seed_phrase'
@@ -205,6 +205,7 @@ export function detectForbiddenPaymentCredential(fields: {
   loginIdentifier?: string | null
   url?: string | null
   notesNonSecret?: string | null
+  howToUse?: string | null
   tags?: readonly string[]
   secretValue?: string | null
   secondarySecret?: string | null
@@ -216,6 +217,7 @@ export function detectForbiddenPaymentCredential(fields: {
     ['loginIdentifier', fields.loginIdentifier ?? ''],
     ['url', fields.url ?? ''],
     ['notesNonSecret', fields.notesNonSecret ?? ''],
+    ['howToUse', fields.howToUse ?? ''],
     ['tags', (fields.tags ?? []).join(' ')],
     ['secretValue', fields.secretValue ?? ''],
     ['secondarySecret', fields.secondarySecret ?? ''],
@@ -259,7 +261,8 @@ export function detectForbiddenPaymentCredential(fields: {
     ['secretValue', fields.secretValue ?? ''],
     ['secondarySecret', fields.secondarySecret ?? ''],
     ['recoveryNotes', fields.recoveryNotes ?? ''],
-    ['notesNonSecret', fields.notesNonSecret ?? '']
+    ['notesNonSecret', fields.notesNonSecret ?? ''],
+    ['howToUse', fields.howToUse ?? '']
   ] as const) {
     if (value.trim() && looksLikeCryptoSeedPhrase(value, { hasCryptoContext })) {
       return {

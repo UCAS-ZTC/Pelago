@@ -84,6 +84,9 @@ const HOST_NOT_ALLOWED_RE = /is not in this credential's bound allowedHosts/i
 const INVALID_QUERY_RE = /Invalid auth query parameter name/i
 const INVALID_URL_RE = /URL must start with http:\/\/ or https:\/\//i
 const PROXY_HOSTS_REQUIRED_RE = /requires at least one valid allowed host/i
+const HOW_TO_USE_SECRET_RE = /text for employees contains a key/i
+const SERVICE_ADDRESS_RE = /service address must be a full/i
+const ACCOUNT_REQUIRED_RE = /Account \/ App ID is required/i
 const VAULT_LIMIT_RE = /Maximum of \d+ vault entries reached/i
 const VAULT_CORRUPT_RE = /decrypt or parse credential vault|vault payload is malformed|Unrecognized encrypted/i
 const GENERIC_VAULT_OP_FAILED_RE = /^Pelago Credential Vault operation failed\.?$/i
@@ -180,6 +183,18 @@ export function formatPelagoVaultError(error: unknown, t: Translate, fallback: s
       'pelago.vault.proxyHostsRequired',
       'Enter at least one allowed website domain before enabling safe forwarding.'
     )
+  }
+  if (HOW_TO_USE_SECRET_RE.test(message)) {
+    return t(
+      'pelago.vault.howToUse.refused',
+      'The text for employees contains a key or something that looks like one. Take it out; Pelago adds the key by itself.'
+    )
+  }
+  if (SERVICE_ADDRESS_RE.test(message)) {
+    return t('pelago.vault.addressRequired', 'Check the address of the service: a full https:// address on an allowed website.')
+  }
+  if (ACCOUNT_REQUIRED_RE.test(message)) {
+    return t('pelago.vault.accountRequired', 'This way of sending the key also needs the account or App ID, under More settings.')
   }
   if (VAULT_LIMIT_RE.test(message)) {
     return t('pelago.vault.limitReachedError', 'Maximum number of credential vault entries reached.')

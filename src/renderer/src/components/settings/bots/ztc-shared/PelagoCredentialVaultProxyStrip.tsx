@@ -84,12 +84,20 @@ export function PelagoCredentialVaultProxyStrip({
             <span className="truncate">
               {t('pelago.vault.proxyActiveBadge', 'Proxy · {{scheme}} · {{mode}}', {
                 scheme: vaultAuthSchemeShortLabel(proxy.authScheme, t),
-                mode: proxy.allowWriteMethods
+                mode: proxy.allowWriteMethods || (proxy.mainCall && proxy.mainCall.method !== 'GET')
                   ? t('pelago.vault.proxyReadWrite', 'Read/Write')
                   : t('pelago.vault.proxyReadOnly', 'Read-only')
               })}
             </span>
           </Badge>
+          {entry.standingCalls?.length ? (
+            <Badge
+              variant="outline"
+              title={entry.standingCalls.map(({ method, address }) => `${method} ${address}`).join('\n')}
+            >
+              {t('pelago.vault.noAskBadge', 'Runs without asking: {{count}}', { count: entry.standingCalls.length })}
+            </Badge>
+          ) : null}
           {proxy.allowReadOnlyGraphql ? (
             <Badge variant="outline">
               <span>{t('pelago.vault.graphqlBadge', 'GraphQL RO')}</span>

@@ -34,7 +34,7 @@ export const PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS: CommandSpec[] = [
   ),
   spec(
     'vault list',
-    'List the saved passwords and keys you may use, without showing them',
+    'List the services your owner saved with a password or key and how to use each; keys are never shown',
     '',
     ''
   ),

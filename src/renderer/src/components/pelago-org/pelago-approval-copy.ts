@@ -13,6 +13,7 @@ import type {
   PelagoGovernanceProposalRecord,
   PelagoMatterScopeKind
 } from '../../../../shared/ztc-bots/pelago-governance-contract'
+import { PelagoVaultStandingCallSchema } from '../../../../shared/ztc-bots/pelago-credential-vault-calls'
 import { memoryNotesOf } from '../../../../shared/ztc-bots/pelago-memory-notes'
 import {
   workflowGateAsk,
@@ -59,6 +60,7 @@ export const MATTER_EFFECT_COPY: Record<PelagoMatterScopeKind, string> = {
   tool: 'This external tool can be used again without asking.',
   site: 'This website can be opened again without asking.',
   search: 'More web searches run without asking.',
+  service: 'This address of the saved service can be called again without asking.',
   pages: 'More commands that Pelago recognizes as only reading public web pages run without asking.'
 }
 
@@ -90,6 +92,8 @@ export type ApprovalDescription = {
   rejectEffect: string | null
   /** What approving the whole matter allows, and until when; null when this request stands alone. */
   matterEffect: string | null
+  /** What "do not ask about this address again" allows; null when it is not offered. */
+  addressEffect: string | null
 }
 
 /** The label for requests whose governance action names something else; null keeps the action's label. */
@@ -192,6 +196,23 @@ export function approvalMatterEffect(
   return `${t(`ztc.org.matter.${kind}`, MATTER_EFFECT_COPY[kind])} ${until}`
 }
 
+/** Null unless the host offers to allow this address of the saved service for good. */
+export function approvalAddressEffect(
+  proposal: Pick<PelagoApprovalRequestInput, 'payloadJson'>,
+  t: Translate
+): string | null {
+  const call = PelagoVaultStandingCallSchema.safeParse(
+    parsePelagoApprovalPayload(proposal.payloadJson)?.standingCall
+  ).data
+  return call
+    ? t(
+        'ztc.org.matter.addressEffect',
+        'Every employee who may use this key can send to {{address}} ({{method}}) from now on, and you are not asked. You can take it back under Passwords & Keys.',
+        call
+      )
+    : null
+}
+
 export function describeApproval(
   proposal: PelagoGovernanceProposalRecord,
   irreversible: boolean,
@@ -234,6 +255,7 @@ export function describeApproval(
         : kind === 'org_change'
           ? t('ztc.org.approvalEffect.rejectChange', 'Nothing is changed.')
           : null,
-    matterEffect: approvalMatterEffect(proposal, t)
+    matterEffect: approvalMatterEffect(proposal, t),
+    addressEffect: approvalAddressEffect(proposal, t)
   }
 }
