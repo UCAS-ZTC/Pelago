@@ -20,7 +20,8 @@ export const botRulesKey = (rules: { block: string; name: string }): string =>
 /** Fingerprints of SOUL.md and MEMORY.md as the agent holds them; null: unknown. */
 export type BotHeldFiles = { soul: string | null; memory: string | null }
 
-// The record keeps 128 characters: the rules' whole key and this much of each file's.
+// The record keeps 256 characters: the rules' whole key, this much of each file's, and the shared notes' part
+// (`ztc-shared-turn-receipt.ts`).
 const FILE_KEY_CHARS = 24
 const UNKNOWN_FILE = '-'
 

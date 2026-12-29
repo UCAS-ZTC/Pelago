@@ -81,7 +81,7 @@ describe('the first turn after a restart', () => {
     expect(await chat.turn()).toBe('')
     await chat.restart()
     expect(await chat.turn()).toBe('')
-    // The record keeps at most 128 characters of the key.
+    // The record keeps 256 characters; the shared notes need up to 128 of them.
     expect(chat.key()!.length).toBeLessThanOrEqual(128)
   })
 
@@ -110,6 +110,19 @@ describe('the first turn after a restart', () => {
     const memory = await chat.turn()
     expect(memory).toContain('likes tea')
     expect(memory).not.toContain('SOUL.md')
+  })
+
+  it('does not call a SOUL.md updated when an older version left no word of it', async () => {
+    const chat = chatWith('Be brief.')
+    await chat.start()
+    chat.keepOnlyRulesKey()
+    await chat.restart()
+    const told = await chat.turn()
+    expect(told).toContain('may be unchanged')
+    expect(told).toContain('Be brief.')
+    expect(told).not.toContain('was updated')
+    await chat.restart()
+    expect(await chat.turn()).toBe('')
   })
 
   it('says that a SOUL.md was emptied while Pelago was closed', async () => {

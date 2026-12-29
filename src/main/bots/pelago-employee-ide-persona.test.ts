@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type { Bot } from '../../shared/bot-types'
 import { buildPelagoEmployeeIdePersona } from './pelago-employee-ide-persona'
@@ -152,7 +152,8 @@ describe('pelago-employee-ide-persona & botStructuredSessionWiring isolation', (
       lookAround: {
         botOfLook: () => null,
         botOfTidyUp: () => null,
-        lookTurnIsQuiet: () => false
+        lookTurnIsQuiet: () => false,
+        update: vi.fn()
       },
       turnReplied: () => {}
     })

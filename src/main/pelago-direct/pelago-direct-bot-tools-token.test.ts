@@ -147,7 +147,8 @@ describe('Pelago Direct ORCA_BOT_TOOLS_TOKEN session scoping & sealing', () => {
       lookAround: {
         botOfLook: () => null,
         botOfTidyUp: () => null,
-        lookTurnIsQuiet: () => false
+        lookTurnIsQuiet: () => false,
+        update: vi.fn()
       },
       turnReplied: vi.fn()
     })

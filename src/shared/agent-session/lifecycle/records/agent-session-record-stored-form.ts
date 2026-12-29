@@ -62,7 +62,7 @@ export function decodePersistedAgentSessionRecord<L extends PersistedAgentSessio
   const validKey =
     typeof instructionsKey === 'string' &&
     instructionsKey.length > 0 &&
-    instructionsKey.length <= 128
+    instructionsKey.length <= 256
   const lease = normalizeLegacyHandoffLease(record.lease)
   return {
     record: {

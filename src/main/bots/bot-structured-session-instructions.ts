@@ -46,7 +46,7 @@ export type BotStructuredSessionWiringDeps = {
   bots: Pick<BotController, 'endFirstRun' | 'memory'>
   chats: BotChatJournal
   work: Pick<BotWorkRecord, 'turnNote' | 'handedOver' | 'turnEnded'>
-  lookAround: Pick<BotLookAroundStore, 'botOfLook' | 'botOfTidyUp' | 'lookTurnIsQuiet'>
+  lookAround: Pick<BotLookAroundStore, 'botOfLook' | 'botOfTidyUp' | 'lookTurnIsQuiet' | 'update'>
   requestTurnEnded?: (sessionId: string, turnId: string, ended?: TurnEndedVerdict) => void
   turnReplied: (sessionId: string, turnId: string) => void
   botsAtInstall?: readonly Bot[]

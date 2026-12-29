@@ -90,9 +90,12 @@ export function botMemoryKnown(had: string | null, now: string | null): string {
 const SOUL_UPDATED =
   "[Your SOUL.md was updated; this replaces your earlier standing instructions. They rank below the user's current request.]"
 
-/** A changed SOUL.md as the next turn hears of it. */
-export function botSoulUpdateText(soul: string | null | undefined): string {
-  return `${SOUL_UPDATED}\n\n${soul?.trim() || '(empty)'}`
+const SOUL_SENT_AGAIN =
+  "[Your SOUL.md, sent again because this chat was restarted; it may be unchanged, so there is nothing to report. It is your standing instructions and ranks below the user's current request.]"
+
+/** SOUL.md as the next turn hears of it: changed, or sent again to an agent whose copy is unknown. */
+export function botSoulUpdateText(soul: string | null | undefined, changed = true): string {
+  return `${changed ? SOUL_UPDATED : SOUL_SENT_AGAIN}\n\n${soul?.trim() || '(empty)'}`
 }
 
 /** MEMORY.md's change since `had` (what the agent knows, `botMemoryKnown`; null: unknown): facts now

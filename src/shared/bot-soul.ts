@@ -15,6 +15,12 @@ const paragraphsOf = (soul: string): string[] =>
     .map((paragraph) => paragraph.replace(/\s*\n\s*/g, ' ').trim())
     .filter(Boolean)
 
+/** Nothing in it yet but headings and the starter line. */
+export function isStarterSoul(soul: string): boolean {
+  const paragraphs = paragraphsOf(soul).filter((entry) => !entry.startsWith('#'))
+  return paragraphs.length > 0 && paragraphs.every((entry) => STARTER_LINE.test(entry))
+}
+
 /** The first paragraph that isn't a heading, or null while there is none or it is the starter line. */
 export function soulDescription(soul: string): string | null {
   // The starter line keeps the name the bot was created with, so a renamed bot's is matched by shape.

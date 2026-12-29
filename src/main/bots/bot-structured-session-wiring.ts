@@ -14,11 +14,12 @@ import {
 } from '../mcp-servers/session-mcp-launch'
 import { sessionHostMcpDelivered } from '../mcp-servers/session-host-mcp-delivery'
 import { createBotTurnContext } from './bot-turn-context'
-import { withZtcSharedTurnContext } from './ztc-shared/ztc-shared-turn-sync'
+import { withZtcSharedTurnContext } from './ztc-shared/ztc-shared-turn-context'
 import { syncZtcSharedSkillsForBot } from './ztc-shared/ztc-shared-defaults-and-skills'
 import { ztcBotSharedSkillsEnabled } from '../../shared/ztc-bots/ztc-shared-bot-contract'
 import { resolveBotFirstRunRules } from './bot-preamble'
 import { linkBotOwnSkills } from './bot-own-skills'
+import { dismissForgottenSuggestions } from './bot-suggestion-forget'
 import {
   resolveWiredBotSessionInstructions,
   type BotStructuredSessionWiringDeps,
@@ -270,6 +271,10 @@ export function botStructuredSessionWiring(
       handedOver: (sessionId, message) => {
         deps.work.handedOver(sessionId, message)
         turnContext.handedOver?.(sessionId, message)
+        const botId = sessionBotIds.get(sessionId)
+        if (botId) {
+          dismissForgottenSuggestions(deps.lookAround, botId, message, Date.now())
+        }
       },
       turnEnded: (sessionId, turnId, readItems, writeNote, ended) => {
         deps.work.turnEnded(sessionId)

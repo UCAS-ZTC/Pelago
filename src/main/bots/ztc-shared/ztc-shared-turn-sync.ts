@@ -8,7 +8,6 @@ import {
   ztcBotSharedSoulEnabled
 } from '../../../shared/ztc-bots/ztc-shared-bot-contract'
 import { localBotHomeFilesystem, type BotHomeFilesystem } from '../bot-home'
-import type { BotTurnContext } from '../bot-turn-context-types'
 import {
   type BotMemoryTopics,
   botMemoryKnown,
@@ -39,11 +38,17 @@ import {
   buildZtcSharedPreambleParts,
   hasMeaningfulSharedMemory,
   hasMeaningfulSharedSoul,
-  mergeSharedTurnPlans,
   orgTerminologyTurnKey,
   quotedZtcSharedMemory,
   type ZtcSharedBotFlags
 } from './ztc-shared-topics-preamble'
+import {
+  SHARED_RECEIPT_UNKNOWN,
+  sharedBaselineFromReceipt,
+  sharedNotesSentAgain,
+  sharedReceipt,
+  type SharedTurnBaseline
+} from './ztc-shared-turn-receipt'
 
 export {
   ZTC_SHARED_BOT_RULE_LINES,
@@ -55,7 +60,7 @@ export {
   type ZtcSharedBotFlags
 }
 
-type SharedTurnFs = Pick<BotHomeFilesystem, 'readText'> &
+export type SharedTurnFs = Pick<BotHomeFilesystem, 'readText'> &
   Partial<Pick<BotHomeFilesystem, 'listNames' | 'statFile'>>
 
 export type ZtcSharedTurnTrackerOptions = {
@@ -63,21 +68,25 @@ export type ZtcSharedTurnTrackerOptions = {
   getLocale?: () => string | undefined
 }
 
-type SharedSessionGiven = {
+type SharedSessionGiven = SharedTurnBaseline & {
   botId: string
   fromDelivered: boolean
-  soul: string | null
-  memory: string | null
-  memoryText: string | null
-  topics: BotMemoryTopics | null
   topicsPromise: Promise<BotMemoryTopics> | null
-  dept: DeptTurnBaseline | null
   deptPromise: Promise<DeptTurnBaseline> | null
-  groupPurpose: string | null
   groupPurposePromise: Promise<string | null> | null
-  terminologyKey: string | null
   terminologyPromise: Promise<string | null> | null
+  /** Null for an agent that rebuilds its prompt on every start: it never needs one. */
+  receipt: string | null
+  /** The receipt a resumed agent came with, until the first turn compares it with the files. */
+  resumedWith: string | null
+  /** Resumed without a receipt: what it has is unknown until it takes a turn. */
+  unknown: boolean
+  /** The record held a receipt; losing it (a rewind) means the notes may be gone from the context. */
+  recorded: boolean
+  contextLost: boolean
 }
+
+export type SharedLaunchRecord = { rebuilt: boolean; recorded: string | null }
 
 type SharedSessionTrack = { botId: string; active: SharedSessionGiven; byHandle: Map<string, SharedSessionGiven> }
 
@@ -128,7 +137,7 @@ export function createZtcSharedTurnTracker(
       sessions.delete(sessionId)
     },
 
-    launched(sessionId: string, botId: string, shared: ZtcSharedRawFiles | null, delivered: boolean, handleKey?: string): void {
+    launched(sessionId: string, botId: string, shared: ZtcSharedRawFiles | null, delivered: boolean, handleKey?: string, record?: SharedLaunchRecord): void {
       const existing = sessions.get(sessionId)
       const sameBot = existing?.botId === botId ? existing : undefined
       const key = handleKey?.trim() || undefined
@@ -182,11 +191,33 @@ export function createZtcSharedTurnTracker(
                 return key
               })
               .catch(() => null)
-          : null
+          : null,
+        receipt: null,
+        resumedWith: delivered ? null : (record?.recorded ?? null),
+        unknown: !delivered && (record?.recorded ?? SHARED_RECEIPT_UNKNOWN) === SHARED_RECEIPT_UNKNOWN,
+        recorded: Boolean(record?.recorded),
+        contextLost: false
+      }
+      if (record && !record.rebuilt) {
+        entry.receipt = delivered
+          ? sharedReceipt({ ...entry, groupPurpose: undefined }, { useSoul, useMem })
+          : (record.recorded ?? SHARED_RECEIPT_UNKNOWN)
       }
       const byHandle = sameBot ? sameBot.byHandle : new Map<string, SharedSessionGiven>()
       if (key) { byHandle.set(key, entry) }
       sessions.set(sessionId, { botId, active: entry, byHandle })
+    },
+
+    /** The shared part of the session's receipt once its next turn is taken; null when it needs none. */
+    receipt: (sessionId: string): string | null => sessions.get(sessionId)?.active.receipt ?? null,
+
+    /** The record's receipt as a turn is planned: gone after a rewind, which may have cut the notes out. */
+    receiptSeen(sessionId: string, held: string | null | undefined): void {
+      const entry = sessions.get(sessionId)?.active
+      if (entry && held !== undefined) {
+        entry.contextLost ||= held === null && entry.recorded
+        entry.recorded = held !== null
+      }
     },
 
     async plan(sessionId: string): Promise<{ text: string; commit: () => void } | null> {
@@ -198,7 +229,6 @@ export function createZtcSharedTurnTracker(
       const useSoul = ztcBotSharedSoulEnabled(flags)
       const useMem = ztcBotSharedMemoryEnabled(flags)
       await resolvePendingBaselines(entry, useMem)
-      const prevDept: DeptTurnBaseline = entry.dept ?? EMPTY_DEPT_TURN_BASELINE
       const [files, topics, curDept, curGroupCtx, curDefaults] = await Promise.all([
         useSoul || useMem ? readZtcSharedRawFiles(fs, botsRoot) : Promise.resolve(null),
         useMem ? readTopics() : Promise.resolve(null),
@@ -213,6 +243,21 @@ export function createZtcSharedTurnTracker(
       const soulFp = files && hasMeaningfulSharedSoul(files.soul) ? fingerprint(files.soul) : null
       const memFp =
         files && hasMeaningfulSharedMemory(files.memory) ? fingerprint(files.memory) : null
+      const topicsNow = useMem ? topics : null
+      if (entry.resumedWith !== null) {
+        const held = sharedBaselineFromReceipt(entry.resumedWith, {
+          soul: soulFp,
+          memory: memFp,
+          memoryText: files?.memory ?? null,
+          topics: topicsNow,
+          dept: curDept,
+          groupPurpose: curGroupCtx?.purpose?.trim() || null,
+          terminologyKey: curDefaults
+            ? orgTerminologyTurnKey(curDefaults.orgTerminology, getLocale?.())
+            : null
+        })
+        Object.assign(entry, held, { resumedWith: null })
+      }
       const parts = buildSharedFilesTurnUpdates({
         useSoul,
         useMem,
@@ -225,6 +270,7 @@ export function createZtcSharedTurnTracker(
         prevTopics: entry.topics,
         curTopics: topics
       })
+      const prevDept: DeptTurnBaseline = entry.dept ?? EMPTY_DEPT_TURN_BASELINE
       parts.push(...buildDepartmentTurnUpdateParts(prevDept, curDept))
       const orgHot = buildGroupAndTerminologyTurnUpdates({
         curGroupCtx,
@@ -236,67 +282,38 @@ export function createZtcSharedTurnTracker(
       parts.push(...orgHot.parts)
       const { curGroupPurpose, curTerminologyKey } = orgHot
 
+      const next: Partial<SharedSessionGiven> = {
+        ...(useSoul && files ? { soul: soulFp } : {}),
+        ...(useMem && files
+          ? {
+              memory: memFp,
+              memoryText: botMemoryKnown(entry.memoryText, files.memory),
+              ...(topics ? { topics } : {})
+            }
+          : {}),
+        dept: deptBaselineFromSnapshot(curDept, prevDept),
+        ...(isBotGroupMemberSession(sessionId) ? { groupPurpose: curGroupPurpose } : {}),
+        ...(curTerminologyKey !== null ? { terminologyKey: curTerminologyKey } : {}),
+        unknown: false
+      }
+      if (entry.receipt !== null) {
+        entry.receipt = entry.contextLost
+          ? SHARED_RECEIPT_UNKNOWN
+          : sharedReceipt({ ...entry, ...next }, { useSoul, useMem })
+      }
       if (parts.length === 0) {
+        entry.unknown = false
         return null
       }
       return {
-        text: parts.join('\n\n'),
+        text: (entry.unknown ? sharedNotesSentAgain(parts) : parts).join('\n\n'),
         commit: () => {
           const live = sessions.get(sessionId)?.active
-          if (!live || live !== entry) {
-            return
-          }
-          if (useSoul && files) {
-            live.soul = soulFp
-          }
-          if (useMem && files) {
-            live.memory = memFp
-            live.memoryText = botMemoryKnown(live.memoryText, files.memory)
-            if (topics) {
-              live.topics = topics
-            }
-          }
-          live.dept = deptBaselineFromSnapshot(curDept, prevDept)
-          if (isBotGroupMemberSession(sessionId)) {
-            live.groupPurpose = curGroupPurpose
-          }
-          if (curTerminologyKey !== null) {
-            live.terminologyKey = curTerminologyKey
+          if (live && live === entry) {
+            Object.assign(live, next)
           }
         }
       }
     }
-  }
-}
-
-export type ZtcSharedBotTurnContext = Omit<BotTurnContext, 'launched'> & {
-  launched: (...args: [...Parameters<BotTurnContext['launched']>, provider?: string]) => void
-}
-
-/** Wraps an existing `BotTurnContext` with live shared-soul, shared-memory, and department charter/memory hot-reload. */
-export function withZtcSharedTurnContext(
-  base: BotTurnContext,
-  fs: SharedTurnFs = localBotHomeFilesystem,
-  getFlags: (botId: string) => ZtcSharedBotFlags | null = () => null,
-  botsRoot?: string,
-  options?: ZtcSharedTurnTrackerOptions
-): ZtcSharedBotTurnContext {
-  const tracker = createZtcSharedTurnTracker(fs, getFlags, botsRoot, options)
-  return {
-    ...base,
-    launched: (sessionId, botId, folder, files, delivered, rules, provider) => {
-      tracker.launched(sessionId, botId, files.shared ?? null, delivered, provider)
-      base.launched(sessionId, botId, folder, files, delivered, rules)
-    },
-    plan: async (sessionId, message, held, clientMessageId) =>
-      mergeSharedTurnPlans(
-        await base.plan(sessionId, message, held, clientMessageId),
-        await tracker.plan(sessionId).catch(() => null)
-      ),
-    launchUpdate: async (sessionId, message, held) =>
-      mergeSharedTurnPlans(
-        base.launchUpdate ? await base.launchUpdate(sessionId, message, held) : null,
-        await tracker.plan(sessionId).catch(() => null)
-      )
   }
 }
