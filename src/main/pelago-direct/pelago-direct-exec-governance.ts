@@ -90,6 +90,7 @@ export function createPelagoDirectExecutionGovernanceBridge(
         ...(input.displayPath ? { displayPath: scrubLine(input.displayPath, 260) } : {}),
         ...(input.command ? { command: scrubBounded(input.command, 16_000) } : {}),
         ...(input.cwd ? { cwd: scrubLine(input.cwd, 260) } : {}),
+        ...(input.purpose ? { purpose: scrubLine(input.purpose.replace(/\s+/g, ' ').trim(), 240) } : {}),
         ...(input.mcpServer ? { mcpServer: scrubLine(input.mcpServer, 80) } : {}),
         ...(input.mcpTool ? { mcpTool: scrubLine(input.mcpTool, 120) } : {}),
         ...(input.url ? { url: scrubLine(input.url, 500) } : {}),
@@ -206,8 +207,7 @@ export function createPelagoDirectExecutionGovernanceBridge(
             : {})
         })
         const prefix = input.approvedProposalId ? `[Approved ${input.approvedProposalId}] ` : ''
-        const verb =
-          input.op === 'delete' ? 'Deleted' : input.op === 'create' ? 'Created' : 'Updated'
+        const verb = input.op === 'delete' ? 'Deleted' : input.op === 'create' ? 'Created' : 'Updated'
         const safePath = scrubDirectToolText(input.displayPath, secrets).slice(0, 180)
         await runtime.pelagoOrg.recordAudit({
           actorKind: 'bot',

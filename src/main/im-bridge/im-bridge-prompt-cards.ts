@@ -70,13 +70,6 @@ export function buildGovernanceProposalCard(input: {
     pelagoApprovalRequestKind(proposal) === 'sensitive_read'
       ? imSensitiveReadCopy(input.locale)
       : null
-  const summary = sanitizeImInlineText(
-    scrubDirectToolText(
-      sensitiveRead?.summary(pelagoSensitiveReadPath(proposal)) ?? proposal.summary,
-      secrets
-    ),
-    300
-  )
   // The stored reason of a protected read is fixed English; its warning line says the same.
   const reason = proposal.reason && !sensitiveRead
     ? sanitizeImInlineText(scrubDirectToolText(proposal.reason, secrets), 280)
@@ -92,6 +85,15 @@ export function buildGovernanceProposalCard(input: {
   }
   const str = (key: string) =>
     typeof parsedPayload?.[key] === 'string' ? (parsedPayload[key] as string).trim() : ''
+  const summary = sanitizeImInlineText(
+    scrubDirectToolText(
+      sensitiveRead?.summary(pelagoSensitiveReadPath(proposal)) ??
+        // Why, in the employee's own words; the command itself stands below.
+        (str('purpose') || proposal.summary),
+      secrets
+    ),
+    300
+  )
   const isIrreversible =
     parsedPayload?.irreversible === true || isPelagoIrreversibleGovernanceAction(proposal.action)
   const isHumanApproval =

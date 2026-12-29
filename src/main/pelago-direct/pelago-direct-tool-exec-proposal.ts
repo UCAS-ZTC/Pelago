@@ -145,7 +145,8 @@ export function buildExecutionApprovalRequest(args: {
       ...(call.name === 'run_shell'
         ? {
             command: readDirectArgStr(parsedArgs, 'command'),
-            cwd: readDirectArgStr(parsedArgs, 'cwd') || undefined
+            cwd: readDirectArgStr(parsedArgs, 'cwd') || undefined,
+            purpose: readDirectArgStr(parsedArgs, 'purpose') || undefined
           }
         : {}),
       ...(mcpMeta

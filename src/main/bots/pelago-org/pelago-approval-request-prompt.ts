@@ -15,6 +15,7 @@ function askedWork(payload: Record<string, unknown> | null, summary: string): st
   const asked = [
     command || summary,
     ...(path && !command ? [path] : []),
+    ...(textOf(payload?.purpose) ? [`(the employee says it is for: ${textOf(payload?.purpose)})`] : []),
     ...(textOf(payload?.cwd) ? [`(in ${textOf(payload?.cwd)})`] : []),
     ...(textOf(payload?.diffPreview) ? ['', textOf(payload?.diffPreview)] : [])
   ].join('\n')

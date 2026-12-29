@@ -72,6 +72,8 @@ export type ApprovalDescription = {
   /** Set when the request is about one file. */
   filePath: string | null
   cwd: string | null
+  /** Why, in the employee's own words. */
+  purpose: string | null
   approveEffect: string
   /** Null when rejecting does more than cancel the request. */
   rejectEffect: string | null
@@ -118,6 +120,12 @@ export function approvalHeadline(
         )
   }
   return t(`ztc.org.approvalAsk.${kind}`, PELAGO_APPROVAL_ASK_COPY[kind], { actor })
+}
+
+/** Why the employee says it is needed; null for a request made without it. */
+export function approvalPurpose(proposal: Pick<PelagoApprovalRequestInput, 'payloadJson'>): string | null {
+  const purpose = parsePelagoApprovalPayload(proposal.payloadJson)?.purpose
+  return typeof purpose === 'string' && purpose.trim() ? purpose.trim() : null
 }
 
 /** Null unless the host offers to approve the whole matter. */
@@ -172,6 +180,7 @@ export function describeApproval(
         ? pelagoSensitiveReadPath(proposal)
         : (read('displayPath') ?? proposal.targetId),
     cwd: read('cwd'),
+    purpose: approvalPurpose(proposal),
     approveEffect: t(`ztc.org.approvalEffect.${effect}`, APPROVAL_EFFECT_COPY[effect], { actor }),
     rejectEffect: isExec
       ? t(

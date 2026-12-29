@@ -2930,7 +2930,8 @@
         "ifApproved": "核准後",
         "ifRejected": "駁回後",
         "matter": "整件事",
-        "manager": "主管意見"
+        "manager": "主管意見",
+        "purpose": "用途"
       },
       "matter": {
         "approve": "批准這件事",

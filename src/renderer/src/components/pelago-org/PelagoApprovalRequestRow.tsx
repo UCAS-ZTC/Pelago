@@ -120,6 +120,11 @@ export function PelagoApprovalRequestRow({
       </div>
 
       <dl className="flex min-w-0 flex-col gap-1">
+        {about.purpose ? (
+          <Fact label={t('ztc.org.approvalField.purpose', 'Purpose')}>
+            <span className="break-words text-foreground">{about.purpose}</span>
+          </Fact>
+        ) : null}
         {about.filePath ? (
           <Fact label={t('ztc.org.approvalField.file', 'File')}>
             <span className="break-all font-mono text-2xs">{about.filePath}</span>

@@ -482,7 +482,8 @@
         "ifApproved": "If approved",
         "ifRejected": "If rejected",
         "matter": "Whole matter",
-        "manager": "Manager"
+        "manager": "Manager",
+        "purpose": "Purpose"
       },
       "matter": {
         "approve": "Approve this matter",

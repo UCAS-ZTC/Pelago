@@ -19,7 +19,7 @@ import { memoryNotesOfProposal } from '../../../../shared/ztc-bots/pelago-memory
 import { computeScreenAskIdForProposal } from '../../../../shared/approvals/screen-ask-id'
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
 import { labelDelegationStatus } from '../pelago-org/PelagoDelegationRow'
-import { approvalHeadline } from '../pelago-org/pelago-approval-copy'
+import { approvalHeadline, approvalPurpose } from '../pelago-org/pelago-approval-copy'
 import { formatLocalizedDelegationNote } from '../pelago-org/pelago-delegation-localized-messages'
 import {
   extractExecutionProposalPreview,
@@ -92,7 +92,7 @@ export function buildPelagoNeedsYouItems({
             .map((note) => note.text)
             .join(' · ')
             .slice(0, 140)
-        : `${actor} · ${formatted.actionLabel}`
+        : `${actor} · ${approvalPurpose(proposal) ?? formatted.actionLabel}`
     if (isA2aApproval && rawPreview) {
       const promptIdx = rawPreview.indexOf('\nprompt:')
       const promptPart =

@@ -65,6 +65,18 @@ function memorySheet(
 afterEach(cleanup)
 
 describe('PelagoApprovalRequestRow', () => {
+  it('says what a command is for before it shows the command', () => {
+    const command = 'python -c "print(1)"'
+    const { container } = renderRow(
+      execProposal('exec.shell', { command, purpose: 'Check that the totals in your table are right' })
+    )
+    const text = container.textContent ?? ''
+    expect(text.indexOf('PurposeCheck that the totals')).toBeGreaterThan(-1)
+    expect(text.indexOf('PurposeCheck that the totals')).toBeLessThan(text.indexOf(command))
+    cleanup()
+    expect(renderRow(execProposal('exec.shell', { command })).container.textContent).not.toContain('Purpose')
+  })
+
   it('says who wants to read which protected file, for which task, and what each answer does', () => {
     const { container } = renderRow(sensitiveReadProposal(), 'Weekly health check')
     const text = container.textContent ?? ''

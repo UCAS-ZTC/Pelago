@@ -76,6 +76,7 @@ export type PelagoDirectExecutionGovernanceBridge = {
     displayPath?: string
     command?: string
     cwd?: string
+    purpose?: string
     mcpServer?: string
     mcpTool?: string
     url?: string

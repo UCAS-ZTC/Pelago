@@ -79,6 +79,8 @@ export type PelagoExecProposalPayload = {
   displayPath?: string
   command?: string
   cwd?: string
+  /** Why the command is run, in the employee's own words: a claim to read beside the command, not a fact. */
+  purpose?: string
   mcpServer?: string
   mcpTool?: string
   url?: string
