@@ -63,7 +63,10 @@ export async function attachToPelago({ port, shotsDir, timeoutMs = 60_000 }) {
     waitUntilGone: (words, waitMs) =>
       waitFor(`"${words}" to go`, async () => !(await screenText()).includes(words), waitMs),
     async click(words, waitMs) {
-      const spot = await waitFor(`the button "${words}"`, () => find(words), waitMs)
+      await this.press(await waitFor(`the button "${words}"`, () => find(words), waitMs))
+      await shot(words)
+    },
+    async press(spot) {
       for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
         const pressed = type !== 'mouseMoved'
         await session.send('Input.dispatchMouseEvent', {
@@ -74,13 +77,16 @@ export async function attachToPelago({ port, shotsDir, timeoutMs = 60_000 }) {
         })
       }
       await sleep(900)
-      await shot(words)
     },
     async type(selector, text) {
       await waitFor(`the field ${selector}`, () =>
         session.evaluate(`(() => {
           ${ON_TOP}
-          const field = [...document.querySelectorAll(${JSON.stringify(selector)})].find(onTop)
+          // On a small screen a person scrolls to the field first.
+          const field = [...document.querySelectorAll(${JSON.stringify(selector)})].find((el) => {
+            el.scrollIntoView({ block: 'center' })
+            return onTop(el)
+          })
           field?.focus()
           field?.select?.()
           return Boolean(field)

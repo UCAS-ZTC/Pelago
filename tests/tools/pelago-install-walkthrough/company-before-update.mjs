@@ -4,6 +4,7 @@ import { snapshotCompany } from './first-use.mjs'
 
 const CHIEF = '小周'
 const WRITER = '小林'
+const FIRST_MESSAGE = '你好，请介绍一下自己。'
 
 /** Makes a model service, two employees, a department, a chat, a finished task and a schedule. */
 export async function buildOlderCompany(app, model) {
@@ -50,9 +51,10 @@ export async function buildOlderCompany(app, model) {
     dtstart: Date.now(),
     enabled: true
   })
-  await app.call('bots.chat.send', { botId: hired[WRITER], text: '你好，请介绍一下自己。' })
+  await app.call('bots.chat.send', { botId: hired[WRITER], text: FIRST_MESSAGE })
   await finishTask(app, hired[WRITER], '更新前的任务')
   await openEmployee(app, WRITER)
+  await app.waitForText(FIRST_MESSAGE, 60_000)
   await app.waitForText(model.replyPrefix, 60_000)
   await app.shot('chat-before-update')
   return snapshotCompany(app)
@@ -71,7 +73,7 @@ export async function checkCompanyAfterUpdate(app, model, before) {
     }
   }
   await openEmployee(app, WRITER)
-  await app.waitForText('你好，请介绍一下自己。', 60_000)
+  await app.waitForText(FIRST_MESSAGE, 60_000)
   await app.shot('old-chat-after-update')
 
   const { bots } = await app.call('bots.list')
@@ -101,17 +103,21 @@ async function finishTask(app, botId, title) {
   })
 }
 
-/** Opens the chat from the list on the left. */
-function openEmployee(app, name) {
-  return waitUntil(`the employee ${name}`, () =>
-    app.evaluate(`(() => {
-      const row = [...document.querySelectorAll('*')].filter(
-        (el) => !el.children.length && el.textContent.trim() === ${JSON.stringify(name)} && el.getBoundingClientRect().left < 300
-      ).at(-1)
-      row?.click()
-      return Boolean(row)
+/** Opens the chat from the list on the left, and not from the same name elsewhere on the page. */
+async function openEmployee(app, name) {
+  let spot = null
+  await waitUntil(`the employee ${name} in the list`, async () => {
+    spot = await app.evaluate(`(() => {
+      const row = [...document.querySelectorAll('body *')].find(
+        (el) => !el.children.length && el.textContent.trim() === ${JSON.stringify(name)} &&
+          el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().right < 215
+      )
+      const box = row?.getBoundingClientRect()
+      return box ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : null
     })()`)
-  )
+    return spot
+  })
+  await app.press(spot)
 }
 
 async function waitUntil(what, check, waitMs = 90_000) {
