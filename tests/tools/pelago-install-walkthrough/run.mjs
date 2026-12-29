@@ -3,7 +3,8 @@
 // it installs into the normal place and works with the normal user data.
 //   run.mjs clean  --setup <setup.exe>
 //   run.mjs update --setup <setup.exe> --from-release v0.1.39
-import { existsSync, mkdirSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { startFakeUpstreamServer } from '../../e2e/pelago/pelago-cdp-harness.mjs'
@@ -11,8 +12,7 @@ import {
   getExeVersion,
   locateInstalledExe,
   resolveInstaller,
-  silentInstall,
-  silentUninstall
+  silentInstall
 } from '../win-update-e2e/installer-steps.mjs'
 import { runCommandSync } from '../win-update-e2e/powershell-runner.mjs'
 import { startPelago } from './app-driver.mjs'
@@ -88,18 +88,41 @@ function expectNoErrors(app) {
   expect(app.errors.length === 0, `no errors in the window ${app.errors.join(' | ')}`.trim())
 }
 
-function removeAndCheck() {
-  const exePath = locateInstalledExe()
-  expect(
-    silentUninstall(path.dirname(exePath), { allowDefaultLocation: true }),
-    'removing Pelago deletes the program'
+/** Removes the app with the command Windows runs from "Installed apps". */
+async function removeAndCheck() {
+  const folder = path.dirname(locateInstalledExe())
+  const { stdout } = runCommandSync(
+    `(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' | ` +
+      `Where-Object { $_.DisplayName -like 'Pelago*' }).QuietUninstallString`
   )
+  const command = stdout.trim()
+  console.log(`removing with ${command}`)
+  spawnSync(command, { shell: true, stdio: 'inherit' })
+  // The uninstaller goes on in a copy of itself after the command has returned.
+  const deadline = Date.now() + 120_000
+  while (existsSync(path.join(folder, 'Orca.exe')) || footprint().apps.length > 0) {
+    if (Date.now() > deadline) {
+      console.log(describeLeftovers(folder))
+      throw new Error('Pelago was still installed two minutes after removing it.')
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2000))
+  }
+  console.log('ok: removing Pelago deletes the program')
   const left = footprint()
   expect(left.shortcuts === 0 && left.apps.length === 0, 'no shortcut and no entry stays behind')
   expect(
     existsSync(path.join(process.env.USERPROFILE, '.orca')),
     'employees, chats and files stay on the disk after removing'
   )
+}
+
+function describeLeftovers(folder) {
+  const files = existsSync(folder) ? readdirSync(folder).slice(0, 40).join(', ') : 'none'
+  const { stdout } = runCommandSync(
+    `Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'orca|uninst|Au_|Un_' } | ` +
+      `ForEach-Object { "$($_.ProcessId) $($_.Name) $($_.CommandLine)" }`
+  )
+  return `files left: ${files}\nprocesses:\n${stdout.trim() || 'none'}`
 }
 
 async function clean() {
@@ -121,7 +144,7 @@ async function clean() {
   expect(!(await second.screenText()).includes('快速上手'), 'the welcome steps do not come back')
   expectNoErrors(second)
   await second.quit()
-  removeAndCheck()
+  await removeAndCheck()
 }
 
 async function update() {
