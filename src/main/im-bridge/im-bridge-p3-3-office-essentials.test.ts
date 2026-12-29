@@ -707,28 +707,38 @@ describe('P3-3 Interactive Multi-Select, Free-Text Q&A, Pipeline Gate Retry Note
         activeDelegations: 1,
         failedDelegations: 0,
         stalledDelegations: 0,
-        pendingProposals: 1,
+        waitingForOwner: 1,
         totalEvents: 12,
         failureEvents: 0,
+        problems: 0,
+        problemsMayBeMore: false,
         activeRules: 2,
         circuitBrokenRules: 0,
         finopsCalls: 8,
         finopsMeasuredUsd: 0.04,
         finopsEstimatedUsd: 0.01,
         finopsQuotaUnits: 0,
-        finopsFailovers: 0
+        finopsFailovers: 0,
+        finopsUnmeteredCalls: 0
       },
-      degraded: false,
+      problems: [],
+      snapshot: {
+        now: 1,
+        degraded: false,
+        bots: [],
+        pendingProposals: [],
+        delegations: [],
+        secrets: []
+      },
       aiNarrative: '今日产研运转平稳，仅 1 项发布门禁待您确认。',
       authorName: '总裁助理',
       fallbackNote: null,
-      pendingProposals: [],
-      secrets: [],
       locale: 'zh'
     })
-    expect(zhMarkdown).toContain('Pelago 每日 AI 经营简报')
-    expect(zhMarkdown).toContain('模型路由中心')
-    expect(zhMarkdown).toContain('在岗员工')
+    expect(zhMarkdown).toContain('**每日简报** · 由 总裁助理 总结')
+    expect(zhMarkdown).toContain('- **花费**：大约 $0.05')
+    expect(zhMarkdown).toContain('- **员工**：3（都可以工作）')
+    expect(zhMarkdown).not.toMatch(/模型路由中心|委派|事件/)
 
     const deliveredTitles: string[] = []
     const scheduler = new ImBridgeBriefingScheduler({
@@ -748,7 +758,7 @@ describe('P3-3 Interactive Multi-Select, Free-Text Q&A, Pipeline Gate Retry Note
       }
     })
     await scheduler.sendBriefingNow('feishu')
-    expect(deliveredTitles[0]).toMatch(/^Pelago 每日经营简报 · \d{4}-\d{2}-\d{2}$/)
+    expect(deliveredTitles[0]).toMatch(/^Pelago 每日简报 · \d{4}-\d{2}-\d{2}$/)
 
     sync.dispose()
     store.dispose()

@@ -6108,7 +6108,8 @@
         "events": {
           "review-requested": {
             "trigger": "When you’re asked to review a pull request",
-            "action": "Review it and post here"
+            "action": "Review it and post here",
+            "prompt": "A pull request is waiting on my owner’s review. Review it with the pr-review-checklist skill and post the findings here, with file and line. Don’t comment on GitHub unless my owner said I can."
           }
         }
       },
@@ -6124,7 +6125,8 @@
         "events": {
           "linear-assigned": {
             "trigger": "When a Linear issue is assigned to you",
-            "action": "Investigate it"
+            "action": "Investigate it",
+            "prompt": "A Linear issue was assigned to my owner. If it is a bug, reproduce it with the bug-reproduction skill in a new workspace and report the steps and the cause here. Don’t start a fix until my owner agrees."
           }
         }
       },
@@ -6140,7 +6142,8 @@
         "schedules": {
           "weekly-check": {
             "when": "Mondays at 9 AM",
-            "what": "New advisories and major versions"
+            "what": "New advisories and major versions",
+            "prompt": "Check the repos my owner picked for new security advisories and new major versions since last week. List them here, most urgent first, grouped the way the dependency-upgrade skill says."
           }
         }
       },
@@ -6156,7 +6159,8 @@
         "schedules": {
           "daily-list": {
             "when": "Weekdays at 9 AM",
-            "what": "Finished work waiting for review"
+            "what": "Finished work waiting for review",
+            "prompt": "List my owner’s workspaces whose agent finished with changes that have no pull request and no review yet, with the size of each diff and when it finished. Judge folder workspaces by activity only."
           }
         }
       },
@@ -6172,7 +6176,8 @@
         "schedules": {
           "weekly-list": {
             "when": "Fridays at 4 PM",
-            "what": "Workspaces ready to remove"
+            "what": "Workspaces ready to remove",
+            "prompt": "List my owner’s workspaces that look done or abandoned, using the workspace-hygiene skill, with anything uncommitted or unpushed. Remove nothing until my owner picks."
           }
         }
       },
@@ -6188,13 +6193,15 @@
         "schedules": {
           "weekly-review": {
             "when": "Mondays at 9 AM",
-            "what": "The week’s merged changes"
+            "what": "The week’s merged changes",
+            "prompt": "Review last week’s merged pull requests in the repos my owner picked with the security-checklist skill. List anything that needs a second look, with file and line, or say nothing was found."
           }
         },
         "events": {
           "pr-merged": {
             "trigger": "When a pull request merges",
-            "action": "Check it"
+            "action": "Check it",
+            "prompt": "A pull request merged. Check it with the security-checklist skill and post anything that needs a second look here, with file and line. Stay quiet if nothing does."
           }
         }
       },
@@ -6210,7 +6217,8 @@
         "schedules": {
           "readiness-list": {
             "when": "Weekdays at 9 AM",
-            "what": "Readiness list"
+            "what": "Readiness list",
+            "prompt": "Update the release readiness list with the release-readiness skill: failing checks, pull requests waiting for review, open blockers. Lead with blocked or ready."
           }
         }
       },
@@ -6237,13 +6245,15 @@
         "schedules": {
           "flaky-list": {
             "when": "Mondays at 9 AM",
-            "what": "Flaky checks"
+            "what": "Flaky checks",
+            "prompt": "Read the last week of check runs in the repos my owner picked and update the list of flaky checks with the ci-failure-triage skill, worst first."
           }
         },
         "events": {
           "check-failed": {
             "trigger": "When a check fails",
-            "action": "Say whether it’s flaky or real"
+            "action": "Say whether it’s flaky or real",
+            "prompt": "A check failed. If it isn’t on a branch my owner cares about, stop without posting. Otherwise sort it with the ci-failure-triage skill and post whether it is real, flaky or infrastructure, with the cause."
           }
         }
       },
@@ -6260,7 +6270,8 @@
         "events": {
           "deploy-called": {
             "trigger": "When your deploy tool calls",
-            "action": "Summarize the deploy"
+            "action": "Summarize the deploy",
+            "prompt": "The deploy tool called. Read what it sent, find the pull requests this deploy shipped, and post a short summary here. Lead with a failure if it failed."
           }
         }
       },
@@ -6276,7 +6287,8 @@
         "schedules": {
           "unanswered": {
             "when": "Weekdays, every 2 hours from 9 AM to 5 PM",
-            "what": "Unanswered questions"
+            "what": "Unanswered questions",
+            "prompt": "List new questions nobody has answered in the Slack channels my owner picked, oldest first, with links. Note which already have an issue."
           }
         }
       },
@@ -6292,7 +6304,8 @@
         "schedules": {
           "weekly-themes": {
             "when": "Mondays at 9 AM",
-            "what": "Themes of the week"
+            "what": "Themes of the week",
+            "prompt": "Group last week’s feedback in the channels my owner picked into themes with the feedback-themes skill, biggest first."
           }
         }
       },
@@ -6308,7 +6321,8 @@
         "events": {
           "bug-posted": {
             "trigger": "When someone posts in your bugs channel",
-            "action": "Draft an issue"
+            "action": "Draft an issue",
+            "prompt": "Someone posted in the bugs channel. If it reports a bug, draft an issue with the issue-triage skill: title, steps, expected and actual result, and any likely duplicate. Post the draft here; file it only after my owner approves."
           }
         }
       },
@@ -6324,7 +6338,8 @@
         "events": {
           "issue-opened": {
             "trigger": "When an issue is opened",
-            "action": "Propose labels and duplicates"
+            "action": "Propose labels and duplicates",
+            "prompt": "An issue was opened. Triage it with the issue-triage skill and post the proposed labels, likely duplicate and missing details here. Change nothing on GitHub unless my owner said I can."
           }
         }
       },
@@ -6340,7 +6355,8 @@
         "schedules": {
           "weekly-brief": {
             "when": "Fridays at 3 PM",
-            "what": "The brief"
+            "what": "The brief",
+            "prompt": "Write this week’s brief on the projects my owner picked with the status-brief skill: changed, blocked, needs a decision."
           }
         }
       },
@@ -6356,7 +6372,8 @@
         "schedules": {
           "weekly-docs": {
             "when": "Wednesdays at 10 AM",
-            "what": "Docs to update"
+            "what": "Docs to update",
+            "prompt": "Read last week’s merged pull requests in the repos my owner picked and list docs pages that now say something wrong, with the page, the line and what changed."
           }
         }
       },
@@ -6382,7 +6399,8 @@
         "schedules": {
           "monthly-list": {
             "when": "1st of each month at 9 AM",
-            "what": "Cleanup list"
+            "what": "Cleanup list",
+            "prompt": "List the team’s Linear issues untouched for 60 days, likely duplicates (using the issue-triage skill) and issues with no owner. Change nothing until my owner says so."
           }
         }
       },
@@ -6398,7 +6416,8 @@
         "events": {
           "incident-posted": {
             "trigger": "When someone posts in an incident channel",
-            "action": "Add it to the timeline"
+            "action": "Add it to the timeline",
+            "prompt": "Someone posted in the incident channel. Add what matters to the timeline with the incident-timeline skill, and read the thread it starts too. Post only when the timeline changes."
           }
         }
       },
@@ -6415,7 +6434,8 @@
         "schedules": {
           "weekly-handoff": {
             "when": "Fridays at 4 PM",
-            "what": "Handoff"
+            "what": "Handoff",
+            "prompt": "Write the on-call handoff for the past week: alerts by count, incidents with a one-line summary each, and open follow-ups with owners."
           }
         }
       },
@@ -6431,7 +6451,8 @@
         "schedules": {
           "daily-owed": {
             "when": "Daily at 4 PM",
-            "what": "What you still owe"
+            "what": "What you still owe",
+            "prompt": "Find questions to my owner with no reply, and things my owner said they’d do, in Slack threads and Linear comments. Oldest first, with links."
           }
         }
       },
@@ -6447,7 +6468,8 @@
         "schedules": {
           "daily-notes": {
             "when": "Weekdays at 9 AM",
-            "what": "Standup notes"
+            "what": "Standup notes",
+            "prompt": "Write my owner’s standup notes with the status-brief skill: what they and their agents did yesterday (workspaces, merged pull requests, moved issues) and what is next."
           }
         }
       },
@@ -6463,11 +6485,13 @@
         "schedules": {
           "morning": {
             "when": "Weekdays at 9 AM",
-            "what": "Emails that need you"
+            "what": "Emails that need you",
+            "prompt": "List emails since yesterday afternoon that need a reply from my owner, newest first, one line each. Skip newsletters and notifications. Never send email."
           },
           "afternoon": {
             "when": "Weekdays at 2 PM",
-            "what": "Emails that need you"
+            "what": "Emails that need you",
+            "prompt": "List emails since this morning that need a reply from my owner, newest first, one line each. Skip newsletters and notifications. Never send email."
           }
         }
       },
@@ -6483,7 +6507,8 @@
         "events": {
           "meeting-soon": {
             "trigger": "15 minutes before a meeting",
-            "action": "Prep note"
+            "action": "Prep note",
+            "prompt": "A meeting starts in 15 minutes. Write a short prep note: who is in it, and the issues, pull requests and docs it is about, with links."
           }
         }
       },
@@ -6501,7 +6526,8 @@
         "schedules": {
           "morning-plan": {
             "when": "Weekdays at 9 AM",
-            "what": "Daily top-3 priorities"
+            "what": "Daily top-3 priorities",
+            "prompt": "Review my owner’s active tasks, upcoming deadlines, and open follow-ups using the secretary-workflow skill. Present today’s Top 3 priorities and any urgent reminders."
           }
         }
       },
@@ -6517,11 +6543,13 @@
         "schedules": {
           "morning-brief": {
             "when": "Weekdays at 8:30 AM",
-            "what": "Morning focus brief"
+            "what": "Morning focus brief",
+            "prompt": "Write a crisp morning focus brief with the status-brief skill: carry-overs from yesterday, today’s key goal, and one potential blocker to clear early."
           },
           "evening-review": {
             "when": "Weekdays at 6:30 PM",
-            "what": "Evening wrap-up"
+            "what": "Evening wrap-up",
+            "prompt": "Write a brief evening wrap-up: what finished today, what rolls to tomorrow, and one suggested first step for the next morning."
           }
         }
       },
@@ -6537,7 +6565,8 @@
         "schedules": {
           "daily-check": {
             "when": "Daily at 5 PM",
-            "what": "Due soon & open promises"
+            "what": "Due soon & open promises",
+            "prompt": "Review open commitments, reminders, and captured ideas using the secretary-workflow skill. List anything due within 48 hours or overdue, oldest first."
           }
         }
       },
@@ -6563,7 +6592,8 @@
         "schedules": {
           "weekly-topics": {
             "when": "Mondays at 10 AM",
-            "what": "Weekly Xiaohongshu topic plan"
+            "what": "Weekly Xiaohongshu topic plan",
+            "prompt": "Propose 5 high-potential Xiaohongshu post ideas for this week using the social-content-ops skill, each with 2 cover title options, angle, and visual suggestion."
           }
         }
       },
@@ -6579,7 +6609,8 @@
         "schedules": {
           "daily-drafts": {
             "when": "Weekdays at 10 AM",
-            "what": "Daily X post ideas"
+            "what": "Daily X post ideas",
+            "prompt": "Draft 2 concise X/Twitter posts or 1 short thread outline from recent notes using the social-content-ops skill. Never publish externally without approval."
           }
         }
       },
@@ -6595,7 +6626,8 @@
         "schedules": {
           "weekly-calendar": {
             "when": "Tuesdays at 10 AM",
-            "what": "Multi-channel repurpose queue"
+            "what": "Multi-channel repurpose queue",
+            "prompt": "Review recent drafts and propose this week’s cross-platform distribution plan using the multi-platform-repurpose skill."
           }
         }
       },
@@ -6611,7 +6643,8 @@
         "schedules": {
           "weekly-pulse": {
             "when": "Fridays at 3 PM",
-            "what": "Community pulse & FAQ updates"
+            "what": "Community pulse & FAQ updates",
+            "prompt": "Summarize this week’s user questions and feedback themes using the feedback-themes skill, and propose 2 new FAQ entries."
           }
         }
       },
@@ -6627,7 +6660,8 @@
         "schedules": {
           "twice-weekly-perks": {
             "when": "Mon & Thu at 11 AM",
-            "what": "Verified AI perks & free tiers"
+            "what": "Verified AI perks & free tiers",
+            "prompt": "Compile verified public AI free API tiers, developer credit programs, and notable model price drops using the deals-verification-rubric skill. Rank by real value and deadline; never fabricate links."
           }
         }
       },
@@ -6643,7 +6677,8 @@
         "schedules": {
           "weekly-deals": {
             "when": "Wednesdays at 11 AM",
-            "what": "Wishlist deals roundup"
+            "what": "Wishlist deals roundup",
+            "prompt": "Check wishlist items and report worthwhile public tech/software deals using the deals-verification-rubric skill, highlighting renewal traps and real net savings."
           }
         }
       },
@@ -6659,7 +6694,8 @@
         "schedules": {
           "biweekly-renewals": {
             "when": "1st & 15th at 9 AM",
-            "what": "Upcoming renewals & idle plans"
+            "what": "Upcoming renewals & idle plans",
+            "prompt": "Audit tracked subscriptions using the deals-verification-rubric skill: list renewals due in the next 14 days, total monthly spend, and any rarely used plans worth downgrading."
           }
         }
       },
@@ -6715,7 +6751,8 @@
         "schedules": {
           "weekly-intel": {
             "when": "Fridays at 2 PM",
-            "what": "Weekly competitor brief"
+            "what": "Weekly competitor brief",
+            "prompt": "Compile this week’s verified competitor changes, pricing shifts, and positioning takeaways using the structured-research-brief skill."
           }
         }
       },
@@ -6741,7 +6778,8 @@
         "schedules": {
           "daily-quiz": {
             "when": "Weekdays at 8 PM",
-            "what": "5-minute spaced recall quiz"
+            "what": "5-minute spaced recall quiz",
+            "prompt": "Give my owner a quick 3-question recall quiz covering recent study notes and past mistakes, then summarize key takeaways."
           }
         }
       },
@@ -6757,7 +6795,8 @@
         "schedules": {
           "weekly-health": {
             "when": "Sundays at 10 AM",
-            "what": "Read-only disk & cache audit"
+            "what": "Read-only disk & cache audit",
+            "prompt": "Run a read-only local disk and developer cache audit using the local-system-hygiene skill. Report top reclaimable caches with exact commands; do not delete anything until my owner approves."
           }
         }
       },
@@ -8761,7 +8800,8 @@
       "newWorkspaceDidNotStart": "The new workspace and its agent did not start within {{seconds}} s.",
       "chatDidNotTakeRun": "The agent's chat did not take this run within {{seconds}} s.",
       "terminalDidNotStart": "The agent's terminal did not start within {{seconds}} s.",
-      "runCancelled": "Cancelled before Orca saw it finish."
+      "runCancelled": "Cancelled before Orca saw it finish.",
+      "stopped": "It was stopped before it finished."
     },
     "botTarget": {
       "fieldLabel": "Bot or project",
@@ -9303,6 +9343,18 @@
     }
   },
   "pelago": {
+    "workNotice": {
+      "result": "Report",
+      "unfinished": "Not finished",
+      "question": "Needs help",
+      "redo": "Sent back",
+      "assigned": "New task",
+      "step": "Pipeline step",
+      "check": "Checks failed",
+      "event": "Automatic",
+      "update": "Work update",
+      "fromYou": "You"
+    },
     "bots": {
       "share": {
         "linkPlaceholder": "Paste a shared bot link…"

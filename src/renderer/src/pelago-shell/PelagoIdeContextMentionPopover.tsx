@@ -54,7 +54,7 @@ export function PelagoIdeContextPillsRow({
     <div data-pelago-ide-composer-context-row="" className="flex min-w-0 flex-wrap items-center gap-1">
       <button type="button" disabled={disabled} data-pelago-ide-context-trigger="" onClick={onToggleMention} className="inline-flex h-5 shrink-0 cursor-pointer items-center gap-0.5 rounded-md border border-border/80 bg-muted/45 px-1.5 text-3xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-45">
         <Plus className="size-2.5" aria-hidden /><AtSign className="size-2.5" aria-hidden />
-        <span>{t('pelago.ide.context.addBtn', '上下文')}</span>
+        <span>{t('pelago.ide.context.addBtn', 'Context')}</span>
       </button>
       {showActiveFileAutoCapsule && activeFileRelativePath ? (
         <div className="inline-flex h-5 max-w-44 items-center gap-0.5 rounded-md border border-primary/30 bg-primary/8 pr-0.5 pl-1.5 text-3xs text-foreground">
@@ -66,7 +66,7 @@ export function PelagoIdeContextPillsRow({
             </TooltipTrigger>
             <TooltipContent side="top" sideOffset={4}>{t('pelago.ide.insertActiveFileTooltip', 'Insert @{{file}} into prompt', { file: activeFileRelativePath })}</TooltipContent>
           </Tooltip>
-          <button type="button" aria-label={t('pelago.ide.context.dismissActiveFile', '隐藏当前文件建议')} onClick={() => onDismissActiveFile(activeFileRelativePath)} className="inline-flex size-3.5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground">
+          <button type="button" aria-label={t('pelago.ide.context.dismissActiveFile', 'Dismiss active file suggestion')} onClick={() => onDismissActiveFile(activeFileRelativePath)} className="inline-flex size-3.5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground">
             <X className="size-2.5" aria-hidden />
           </button>
         </div>
@@ -76,7 +76,7 @@ export function PelagoIdeContextPillsRow({
           <button type="button" title={item.detail ?? item.label} onClick={() => onPreviewAttachment(item)} className="flex min-w-0 cursor-pointer items-center gap-1 truncate hover:underline">
             <ContextKindIcon kind={item.kind} /><span className="truncate font-mono">{item.label}</span>
           </button>
-          <button type="button" aria-label={t('pelago.ide.context.removePill', '移除 {{label}}', { label: item.label })} onClick={() => onRemoveAttachment(item.id)} className="inline-flex size-3.5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground">
+          <button type="button" aria-label={t('pelago.ide.context.removePill', 'Remove {{label}}', { label: item.label })} onClick={() => onRemoveAttachment(item.id)} className="inline-flex size-3.5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground">
             <X className="size-2.5" aria-hidden />
           </button>
         </div>
@@ -149,8 +149,8 @@ export function PelagoIdeContextMentionPopover({
   }, [category, docCandidates, fileCandidates])
 
   const changesLabel = isGitWorkspace
-    ? t('pelago.ide.context.gitChanges', 'Git 变更')
-    : t('pelago.ide.context.snapshotChanges', '工作区变更（快照）')
+    ? t('pelago.ide.context.gitChanges', 'Git Changes')
+    : t('pelago.ide.context.snapshotChanges', 'Snapshot changes')
 
   const attachGit = (): void => {
     if (!worktreeId || busyAction) { return }
@@ -161,7 +161,7 @@ export function PelagoIdeContextMentionPopover({
       (content) => {
         setBusyAction(null)
         if (!content) {
-          toast.info(t('pelago.ide.context.noGitChanges', '当前工作区没有未提交的变更。'))
+          toast.info(t('pelago.ide.context.noGitChanges', 'No uncommitted changes in this workspace.'))
           return
         }
         onAttach({
@@ -171,7 +171,7 @@ export function PelagoIdeContextMentionPopover({
           detail:
             isGitWorkspace && gitEntries.length > 0
               ? t('pelago.ide.changedFilesCount', '{{count}} files changed', { count: gitEntries.length })
-              : t('pelago.ide.context.liveDiff', '实时工作区变更'),
+              : t('pelago.ide.context.liveDiff', 'Uncommitted workspace diff'),
           content
         })
         onOpenChange(false)
@@ -187,14 +187,14 @@ export function PelagoIdeContextMentionPopover({
       (content) => {
         setBusyAction(null)
         if (!content) {
-          toast.info(t('pelago.ide.context.noTerminalOutput', '当前底部终端暂无可附加的输出内容。'))
+          toast.info(t('pelago.ide.context.noTerminalOutput', 'No terminal output in the current workspace yet.'))
           return
         }
         onAttach({
           id: 'terminal:active',
           kind: 'terminal',
-          label: t('pelago.ide.context.terminalOutput', '终端输出'),
-          detail: t('pelago.ide.context.recentTerminalLines', '最近终端输出'),
+          label: t('pelago.ide.context.terminalOutput', 'Terminal Output'),
+          detail: t('pelago.ide.context.recentTerminalLines', 'Recent terminal buffer'),
           content
         })
         onOpenChange(false)
@@ -224,17 +224,17 @@ export function PelagoIdeContextMentionPopover({
   }
 
   const categories: { id: MentionCategory; label: string }[] = [
-    { id: 'all', label: t('pelago.ide.context.catAll', '全部') },
-    { id: 'file', label: t('pelago.ide.context.catFile', '文件') },
-    { id: 'folder', label: t('pelago.ide.context.catFolder', '文件夹') },
+    { id: 'all', label: t('pelago.ide.context.catAll', 'All') },
+    { id: 'file', label: t('pelago.ide.context.catFile', 'Files') },
+    { id: 'folder', label: t('pelago.ide.context.catFolder', 'Folders') },
     {
       id: 'git',
       label: isGitWorkspace
-        ? t('pelago.ide.context.catGit', 'Git 变更')
-        : t('pelago.ide.context.snapshotChanges', '工作区变更（快照）')
+        ? t('pelago.ide.context.catGit', 'Git Changes')
+        : t('pelago.ide.context.snapshotChanges', 'Snapshot changes')
     },
-    { id: 'terminal', label: t('pelago.ide.context.catTerminal', '终端输出') },
-    { id: 'doc', label: t('pelago.ide.context.catDoc', '文档') }
+    { id: 'terminal', label: t('pelago.ide.context.catTerminal', 'Terminal') },
+    { id: 'doc', label: t('pelago.ide.context.catDoc', 'Docs') }
   ]
 
   const changesSearchHaystack = isGitWorkspace
@@ -263,8 +263,8 @@ export function PelagoIdeContextMentionPopover({
               type="text"
               value={query}
               onChange={(e) => onQueryChange(e.target.value)}
-              aria-label={t('pelago.ide.context.searchAria', '搜索要附加的上下文')}
-              placeholder={t('pelago.ide.context.searchPlaceholder', '搜索文件、文件夹、文档…')}
+              aria-label={t('pelago.ide.context.searchAria', 'Search context to attach')}
+              placeholder={t('pelago.ide.context.searchPlaceholder', 'Search files, folders, docs…')}
               className="w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
             />
           </div>
@@ -302,7 +302,7 @@ export function PelagoIdeContextMentionPopover({
                 <span className="shrink-0 text-3xs text-muted-foreground tabular-nums">
                   {isGitWorkspace && gitEntries.length > 0
                     ? t('pelago.ide.changedFilesCount', '{{count}} files changed', { count: gitEntries.length })
-                    : t('pelago.ide.context.liveDiff', '实时工作区变更')}
+                    : t('pelago.ide.context.liveDiff', 'Uncommitted workspace diff')}
                 </span>
               </button>
             ) : null}
@@ -317,9 +317,9 @@ export function PelagoIdeContextMentionPopover({
               >
                 <span className="flex min-w-0 items-center gap-2">
                   <TerminalSquare className="size-3.5 shrink-0 text-primary" aria-hidden />
-                  <span className="truncate font-medium">{t('pelago.ide.context.terminalOutput', '终端输出')}</span>
+                  <span className="truncate font-medium">{t('pelago.ide.context.terminalOutput', 'Terminal Output')}</span>
                 </span>
-                <span className="shrink-0 text-3xs text-muted-foreground">{t('pelago.ide.context.recentTerminalLines', '最近终端输出')}</span>
+                <span className="shrink-0 text-3xs text-muted-foreground">{t('pelago.ide.context.recentTerminalLines', 'Recent terminal buffer')}</span>
               </button>
             ) : null}
 
@@ -337,7 +337,7 @@ export function PelagoIdeContextMentionPopover({
                     <FileText className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
                     <span className="truncate font-mono text-2xs">{docPath}</span>
                   </span>
-                  <span className="shrink-0 text-3xs text-muted-foreground">{t('pelago.ide.context.catDoc', '文档')}</span>
+                  <span className="shrink-0 text-3xs text-muted-foreground">{t('pelago.ide.context.catDoc', 'Docs')}</span>
                 </button>
               ))}
 
@@ -358,7 +358,7 @@ export function PelagoIdeContextMentionPopover({
                     <Folder className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
                     <span className="truncate font-mono text-2xs">{folderPath}</span>
                   </span>
-                  <span className="shrink-0 text-3xs text-muted-foreground">{t('pelago.ide.context.catFolder', '文件夹')}</span>
+                  <span className="shrink-0 text-3xs text-muted-foreground">{t('pelago.ide.context.catFolder', 'Folders')}</span>
                 </button>
               ))}
 
@@ -379,7 +379,7 @@ export function PelagoIdeContextMentionPopover({
                     <FileCode2 className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
                     <span className="truncate font-mono text-2xs">{filePath}</span>
                   </span>
-                  <span className="shrink-0 text-3xs text-muted-foreground">{t('pelago.ide.context.catFile', '文件')}</span>
+                  <span className="shrink-0 text-3xs text-muted-foreground">{t('pelago.ide.context.catFile', 'Files')}</span>
                 </button>
               ))}
 

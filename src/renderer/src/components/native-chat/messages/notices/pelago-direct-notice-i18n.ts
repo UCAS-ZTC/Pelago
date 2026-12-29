@@ -1,6 +1,8 @@
 // Localizes structured Pelago Direct runtime turn-notices and upstream diagnostics emitted by main (R3-4, R2-12, R2-26).
 import type { Translate } from '@/i18n/use-translate'
+import type { PelagoApprovalNotice } from '../../../../../../shared/agent-session/journal/pelago-approval-notice'
 import { localizeApprovalWaitNotice } from './pelago-approval-wait-notice-i18n'
+import { localizePelagoChatLine } from './pelago-chat-line-i18n'
 import { localizePelagoDirectCompactionNotice } from './pelago-direct-compaction-notice-i18n'
 
 const COMPACT_TOOLS_NOTICE_RE =
@@ -49,8 +51,29 @@ export function isPelagoDirectDiagnosticNotice(text: string): boolean {
   )
 }
 
-export function localizePelagoDirectTurnNotice(text: string, t: Translate): string {
+/** "run_shell(pnpm test)" is the job "pnpm test". */
+function jobLabel(label: string): string {
+  return /^\w+\(([\s\S]+)\)$/.exec(label)?.[1] ?? label
+}
+
+export function localizePelagoDirectTurnNotice(
+  text: string,
+  t: Translate,
+  approvalNotice?: Pick<PelagoApprovalNotice, 'state' | 'deciderName' | 'purpose'>
+): string {
   const trimmed = text.trim()
+  if (trimmed === 'Checking if this model can read images...') {
+    return t('pelago.direct.visionProbeChecking', 'Checking if this model can read images…')
+  }
+  if (
+    trimmed ===
+    'This model cannot read images, so a text description was used instead. You can switch to a model that supports images.'
+  ) {
+    return t(
+      'pelago.direct.visionProbeUnsupported',
+      "This model can't read images, so a text description was used instead. You can switch to a model that supports images."
+    )
+  }
   if (trimmed === 'The automatic summary could not be saved. This turn can continue, but later turns may need to summarize again.') {
     return t('pelago.direct.autoSummarySaveFailed', trimmed)
   }
@@ -120,7 +143,7 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
   if (compactMatch?.[1] && compactMatch[2] && compactMatch[3]) {
     return t(
       'pelago.direct.compactToolsNotice',
-      'Compact tool mode enabled for {{model}} ({{window}} context): loaded {{count}} core tools with on-demand expansion.',
+      '{{model}} can only read {{window}} at a time, so it starts with its {{count}} most used tools and gets others when needed.',
       { model: compactMatch[1], window: compactMatch[2], count: Number(compactMatch[3]) }
     )
   }
@@ -128,7 +151,7 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
   if (compactCountMatch?.[1] && compactCountMatch[2] && compactCountMatch[3]) {
     return t(
       'pelago.direct.compactToolsCountNotice',
-      'Compact tool mode enabled for {{model}} ({{total}} tools available): loaded {{count}} core tools with on-demand expansion.',
+      'There are {{total}} tools, so {{model}} starts with the {{count}} most used ones and gets others when needed.',
       {
         model: compactCountMatch[1],
         total: Number(compactCountMatch[2]),
@@ -162,18 +185,18 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
   if (localizedCompaction !== null) {
     return localizedCompaction
   }
+  const approvalWait = localizeApprovalWaitNotice(trimmed, t, approvalNotice)
+  if (approvalWait !== null) {
+    return approvalWait
+  }
   const a2aWait = APPROVAL_WAIT_A2A_RE.exec(trimmed)
   if (a2aWait?.[1]) {
     const peerLabel = a2aWait[2] ? `${a2aWait[1]} (${a2aWait[2]})` : a2aWait[1]
     return t(
       'pelago.direct.waitingApprovalA2aNotice',
-      'Waiting for Founder approval before delegating to external A2A peer "{{peer}}". Check Home Briefing, Org Governance, or IM.',
+      'Waiting for your approval to give work to the outside team "{{peer}}". You can answer on Home.',
       { peer: peerLabel }
     )
-  }
-  const approvalWait = localizeApprovalWaitNotice(trimmed, t)
-  if (approvalWait !== null) {
-    return approvalWait
   }
   const resetRetry = STREAM_RESET_RETRY_RE.exec(trimmed)
   if (resetRetry?.[1] && resetRetry[2]) {
@@ -203,8 +226,8 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
   if (bgPromoted?.[1] && bgPromoted[2]) {
     return t(
       'pelago.direct.backgroundJobPromoted',
-      'Promoted {{label}} to background job {{jobId}} to handle your new steering message.',
-      { label: bgPromoted[1], jobId: bgPromoted[2] }
+      '“{{label}}” goes on in the background, so your new message can be answered.',
+      { label: jobLabel(bgPromoted[1]) }
     )
   }
   const bgSettled = BG_JOB_SETTLED_RE.exec(trimmed)
@@ -212,14 +235,14 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
     return bgSettled[3] === 'completed'
       ? t(
           'pelago.direct.backgroundJobCompleted',
-          'Background job {{jobId}} ({{label}}) completed.',
-          { jobId: bgSettled[1], label: bgSettled[2] }
+          '“{{label}}” finished in the background.',
+          { label: jobLabel(bgSettled[2]) }
         )
       : t(
           'pelago.direct.backgroundJobFailed',
-          'Background job {{jobId}} ({{label}}) failed.',
-          { jobId: bgSettled[1], label: bgSettled[2] }
+          '“{{label}}” failed in the background.',
+          { label: jobLabel(bgSettled[2]) }
         )
   }
-  return text
+  return localizePelagoChatLine(trimmed, t) ?? text
 }

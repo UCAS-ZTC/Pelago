@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
+import { PelagoAcceptCodeActions } from '@/pelago-shell/PelagoAcceptCodeActions'
 import type { PelagoPipelineRun } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import { PelagoRunFolderSnapshotCard } from './PelagoRunFolderSnapshotCard'
 import {
@@ -33,6 +34,7 @@ export function PelagoRunWorkspaceChangesCard({
   const [diffError, setDiffError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [expanded, setExpanded] = useState(true)
+  const [acceptedWorktreeId, setAcceptedWorktreeId] = useState<string | null>(null)
   const reqIdRef = useRef(0)
   const mountedRef = useRef(true)
 
@@ -123,6 +125,10 @@ export function PelagoRunWorkspaceChangesCard({
     )
   }
 
+  const displayBranch = activeDiff.branch
+    ? activeDiff.branch.replace(/^refs\/heads\//, '')
+    : ''
+
   return (
     <div
       data-pelago-git-worktree-card=""
@@ -133,7 +139,7 @@ export function PelagoRunWorkspaceChangesCard({
           <div className="flex min-w-0 items-center gap-1.5">
             <GitBranch className="size-3.5 shrink-0 text-primary" aria-hidden />
             <span className="truncate text-xs font-semibold text-foreground">
-              {t('pelago.pipelines.isolatedBranchTitle', 'Isolated Git Branch')}
+              {t('pelago.pipelines.isolatedBranchTitle', 'Code changes')}
             </span>
           </div>
           <Button
@@ -151,21 +157,40 @@ export function PelagoRunWorkspaceChangesCard({
             />
           </Button>
         </div>
-        {activeDiff.branch ? (
+        {displayBranch ? (
           <div className="flex flex-wrap items-center gap-1.5">
-            <Badge variant="secondary">
-              <span className="font-mono">{activeDiff.branch}</span>
+            <Badge variant="referenceLabel">
+              <span className="font-mono">{displayBranch}</span>
             </Badge>
           </div>
         ) : null}
       </div>
       {activeDiff.missing ? (
-        <p className="text-3xs text-muted-foreground">
-          {t(
-            'pelago.pipelines.missingWorktreeNotice',
-            'The isolated Git worktree for this run has been archived or removed.'
-          )}
-        </p>
+        isRunSettled && target.kind === 'local' ? (
+          <PelagoAcceptCodeActions
+            delivery={{
+              worktreeId: activeDiff.worktreeId,
+              repoId: activeDiff.repoId ?? undefined,
+              branch: activeDiff.branch ?? undefined,
+              mergedIntoBranch:
+                // The branch goes with the copy, so its name is no longer known then.
+                acceptedWorktreeId === activeDiff.worktreeId
+                  ? (activeDiff.branch ?? 'main')
+                  : undefined
+            }}
+            isLocal
+            isRunning={false}
+            worktreeMissing
+            commitTitle={run.pipelineName}
+          />
+        ) : (
+          <p className="text-3xs text-muted-foreground">
+            {t(
+              'pelago.pipelines.missingWorktreeNotice',
+              'The temporary copy of the code from this run has been archived or removed.'
+            )}
+          </p>
+        )
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2 font-mono text-3xs text-muted-foreground tabular-nums">
@@ -203,6 +228,26 @@ export function PelagoRunWorkspaceChangesCard({
               ) : null}
             </div>
           ) : null}
+          <PelagoAcceptCodeActions
+            delivery={{
+              worktreeId: activeDiff.worktreeId,
+              repoId: activeDiff.repoId ?? undefined,
+              branch: activeDiff.branch ?? undefined,
+              changedFileCount: activeDiff.changedFileCount,
+              addedLines: activeDiff.addedLines,
+              removedLines: activeDiff.removedLines,
+              files: activeDiff.files
+            }}
+            isLocal={target.kind === 'local'}
+            isRunning={!isRunSettled}
+            worktreeMissing={false}
+            disabled={offline || busy || loading}
+            commitTitle={run.pipelineName}
+            onAccepted={() => {
+              setAcceptedWorktreeId(activeDiff.worktreeId)
+              void loadDiff()
+            }}
+          />
         </>
       )}
     </div>

@@ -6,7 +6,6 @@ import type {
   PelagoPipelineSequenceNode
 } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { PelagoDefaultStateEntry } from './PelagoPipelineDefaultStateEditor'
-import type { PelagoPipelineComposerDraft } from './pelago-pipeline-run-focus'
 import {
   createDefaultAgentStep,
   type ComposerTopLevelNodeKind
@@ -22,19 +21,19 @@ export const TOP_LEVEL_NODE_BUTTONS: readonly {
     kind: 'agent_step',
     icon: Plus,
     labelKey: 'pelago.pipelines.addAgentStep',
-    fallback: 'Agent Step'
+    fallback: 'A step for an employee'
   },
   {
     kind: 'parallel',
     icon: GitFork,
     labelKey: 'pelago.pipelines.addParallel',
-    fallback: 'Parallel Group'
+    fallback: 'Several at the same time'
   },
   {
     kind: 'loop',
     icon: RefreshCw,
     labelKey: 'pelago.pipelines.addLoop',
-    fallback: 'Maker-Checker Loop'
+    fallback: 'Repeat until it passes a check'
   },
   {
     kind: 'gate_step',
@@ -46,34 +45,32 @@ export const TOP_LEVEL_NODE_BUTTONS: readonly {
     kind: 'branch',
     icon: GitBranch,
     labelKey: 'pelago.pipelines.addBranchNode',
-    fallback: 'Branch'
+    fallback: 'Different steps by condition'
   },
   {
     kind: 'subpipeline',
     icon: Layers,
     labelKey: 'pelago.pipelines.addSubpipeline',
-    fallback: 'Subpipeline'
+    fallback: 'Another workflow'
   },
   {
     kind: 'remote_agent_step',
     icon: Globe,
     labelKey: 'pelago.pipelines.addRemoteStep',
-    fallback: 'Remote A2A'
+    fallback: 'Ask another team'
   }
 ]
 
 export function buildInitialComposerRoot(
   editing: PelagoPipelineDefinition | null,
-  t: Translate,
-  initialDraft?: PelagoPipelineComposerDraft | null
+  t: Translate
 ): PelagoPipelineSequenceNode {
   if (editing) {
     return structuredClone(editing.rootNode)
   }
-  if (initialDraft) {
-    return structuredClone(initialDraft.rootNode)
-  }
-  return { id: 'root', kind: 'sequence', steps: [createDefaultAgentStep(1, '$chief', t)] }
+  // Nothing comes before the first step, so its instruction starts empty.
+  const first = { ...createDefaultAgentStep(1, '$chief', t), promptTemplate: '' }
+  return { id: 'root', kind: 'sequence', steps: [first] }
 }
 
 export function serializeComposerSnapshot(state: {

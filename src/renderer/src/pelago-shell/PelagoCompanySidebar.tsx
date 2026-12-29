@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { hasMacTrafficLights } from '@/app-shell/chrome/app-window-chrome'
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
 import { usePelagoPublishedAttention } from '@/components/app-rail/use-pelago-rail-attention'
+import { openBotChatTab } from '@/components/bots/bot-session-open'
 import { usePelagoOrgTerminology } from '@/components/pelago-org/pelago-org-display'
 import { useHostBotNeedsYouMap } from '@/components/pelago-org/pelago-team-sidebar-sorting'
 import { useTranslate } from '@/i18n/use-translate'
@@ -24,6 +25,7 @@ import {
 import { PelagoCompanySidebarWorkingSection } from './PelagoCompanySidebarWorkingSection'
 import { switchPelagoWorkspaceTier } from './pelago-mode-workspace-memory'
 import {
+  busyChatOf,
   useLiveWorkingBotIds,
   usePelagoWorkingSidebarStability
 } from './use-pelago-working-sidebar-stability'
@@ -174,7 +176,8 @@ export function PelagoCompanySidebar({
   } = usePelagoWorkingSidebarStability({
     items: flatSortedBots,
     liveWorkingIds: liveWorkingBotIds,
-    activeItemId: activeView === 'terminal' ? activeBotId : null
+    // An employee who is only open is not at work, so the open row is not kept in the list.
+    activeItemId: null
   })
 
   const navAndClose = (action: () => void) => {
@@ -186,6 +189,15 @@ export function PelagoCompanySidebar({
     (bot: Bot) =>
       runNav(() => {
         void openBotHomeTab(bot)
+      }, onAfterNavigate),
+    [onAfterNavigate]
+  )
+  // Someone who clicks an employee at work wants to see that work, which may run in a chat of its own.
+  const openBusyChat = useCallback(
+    (bot: Bot) =>
+      runNav(() => {
+        const sessionId = busyChatOf(useAppStore.getState(), bot)
+        void (sessionId ? openBotChatTab(bot, sessionId) : openBotHomeTab(bot))
       }, onAfterNavigate),
     [onAfterNavigate]
   )
@@ -203,6 +215,7 @@ export function PelagoCompanySidebar({
     shortcutsEnabled: mode === 'expanded' || inDrawer,
     runNav,
     openBotNav,
+    openWorkingBotNav: openBusyChat,
     onAfterNavigate
   })
 
@@ -315,7 +328,7 @@ export function PelagoCompanySidebar({
                 activeBotId={activeBotId}
                 activeView={activeView}
                 badgeIndexById={badgeIndexById}
-                onOpenBot={openBotNav}
+                onOpenBot={openBusyChat}
               />
             ) : null}
             {!isSearching || visibleRosterGroups.length > 0 ? (

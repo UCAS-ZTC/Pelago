@@ -61,7 +61,7 @@ export function NewBotTakesOver({
     <div className="space-y-1.5">
       <p className="text-xs text-muted-foreground">
         {staysBehind
-          ? t('bots.new.staysBehind', 'Stay on the proposing host')
+          ? t('bots.new.staysBehind', 'Stay on the proposing computer')
           : t('bots.new.takesOver', 'Takes over')}
       </p>
       <ul className="flex flex-wrap gap-1.5">

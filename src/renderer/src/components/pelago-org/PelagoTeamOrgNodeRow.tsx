@@ -29,7 +29,7 @@ import { readBotItemsNeedingOwner, subscribeToBotChanges } from '@/lib/bot-catal
 import { useBotHostOffline } from '@/lib/bot-host-views'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
-import { tuiAgentDisplayName } from '../../../../shared/agent-launch/catalog/tui-agent-display-names'
+import { outsideAgentDisplayName } from '../../../../shared/agent-launch/catalog/tui-agent-display-names'
 import type { Bot } from '../../../../shared/bot-types'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import type { ResolvedPelagoOrgTerminology } from '../../../../shared/ztc-bots/pelago-org-terminology'
@@ -80,6 +80,7 @@ export function PelagoTeamOrgNodeRow({
   const needsYou = explicitNeedsYou ?? liveNeedsYou
   const org = normalizeBotOrg(bot)
   const meta = deduplicatedBotMeta(bot, terms, { departmentName })
+  const outsideAgent = outsideAgentDisplayName(bot.agent)
   const indentPx = Math.min(depth, 5) * 12
   const workspaceId = folderWorkspaceKey(bot.folderWorkspaceId)
   const unreadActive = isUnread && !offline
@@ -161,16 +162,18 @@ export function PelagoTeamOrgNodeRow({
               </span>
               <span className="flex min-w-0 items-center gap-1 text-3xs text-muted-foreground">
                 {meta.subtitle ? <span className="min-w-0 truncate">{meta.subtitle}</span> : null}
-                {meta.subtitle ? (
+                {meta.subtitle && outsideAgent ? (
                   <span className="shrink-0" aria-hidden="true">
                     ·
                   </span>
                 ) : null}
-                <span
-                  className={meta.subtitle ? 'max-w-[70%] min-w-0 truncate' : 'min-w-0 truncate'}
-                >
-                  {tuiAgentDisplayName(bot.agent) ?? bot.agent}
-                </span>
+                {outsideAgent ? (
+                  <span
+                    className={meta.subtitle ? 'max-w-[70%] min-w-0 truncate' : 'min-w-0 truncate'}
+                  >
+                    {outsideAgent}
+                  </span>
+                ) : null}
               </span>
             </span>
 

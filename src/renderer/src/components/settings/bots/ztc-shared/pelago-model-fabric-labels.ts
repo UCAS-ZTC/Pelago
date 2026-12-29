@@ -152,6 +152,8 @@ export function modelFabricPresetLabel(t: Translate, preset: ModelFabricPreset):
       return t('pelago.modelFabric.preset.moonshot', preset.label)
     case 'volcengine':
       return t('pelago.modelFabric.preset.volcengine', preset.label)
+    case 'ollama':
+      return t('pelago.modelFabric.preset.ollama', preset.label)
     case 'custom':
       return t('pelago.modelFabric.preset.custom', preset.label)
     default:
@@ -258,10 +260,10 @@ export function vaultProtectionLabel(
   protection: SecretAtRestProtection | null
 ): string {
   if (protection === 'sealed') {
-    return t('pelago.modelFabric.vault.sealed', 'OS Keyring Encrypted')
+    return t('pelago.modelFabric.vault.sealed', 'OS Encrypted')
   }
   if (protection === 'plaintext') {
-    return t('pelago.modelFabric.vault.plaintext', 'Local File (Unsealed)')
+    return t('pelago.modelFabric.vault.plaintext', 'Local File (Not Encrypted)')
   }
   return t('pelago.modelFabric.vault.empty', 'Vault Empty')
 }

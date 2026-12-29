@@ -26,7 +26,7 @@ export function PelagoBotToolsOffWarning({
       <span>
         {t(
           'ztc.modelSwitch.botToolsOffWarning',
-          '{{agent}} does not load per-session external MCP tools. Some bot tools will be unavailable.',
+          '{{agent}} does not support loading external MCP tools per session; some employee tools are temporarily unavailable.',
           { agent: label }
         )}
       </span>

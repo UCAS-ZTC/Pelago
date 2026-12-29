@@ -64,7 +64,7 @@ export function PelagoPipelineWorkspaceSelect({
             {defaultOptionLabel ??
               t(
                 'pelago.pipelines.runWorkspaceSharedExports',
-                'Shared exports folder (_shared/exports/)'
+                'Shared folder for results'
               )}
           </SelectItem>
         ) : null}

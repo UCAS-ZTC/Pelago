@@ -141,7 +141,7 @@ export function AutomationDetail({
       <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
         {t(
           'auto.components.automations.AutomationDetail.221916d93c',
-          'Create an automation to start scheduling agent work.'
+          'Create an automation to start scheduling employee work.'
         )}
       </div>
     )

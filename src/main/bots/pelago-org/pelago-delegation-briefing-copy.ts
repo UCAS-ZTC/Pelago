@@ -31,14 +31,14 @@ export const BRIEFING_CHILD_STATUS_LABELS: Record<
   PelagoDelegationStatus,
   readonly [en: string, zh: string, zhHant: string]
 > = {
-  assigned: ['In progress', '执行中', '執行中'],
-  in_progress: ['In progress', '执行中', '執行中'],
+  assigned: ['In progress', '进行中', '進行中'],
+  in_progress: ['In progress', '进行中', '進行中'],
   submitted: ['Reported', '已汇报', '已回報'],
   accepted: ['Accepted', '已验收', '已驗收'],
-  rejected: ['Rework', '返工中', '返工中'],
+  rejected: ['Being changed', '修改中', '修改中'],
   failed: ['Failed', '失败', '失敗'],
-  escalated: ['Escalated', '已上报阻塞', '已上報阻塞'],
-  stalled: ['Stalled', '超时停滞', '逾時停滯'],
+  escalated: ['Asked for help', '已请上级协助', '已請上級協助'],
+  stalled: ['No progress', '太久没有进展', '太久沒有進展'],
   canceled: ['Canceled', '已取消', '已取消']
 }
 
@@ -59,55 +59,55 @@ export function buildBriefingSubtitle(
     total > 0
       ? pickBriefingText(
           locale,
-          ` · ${settled}/${total} subtasks`,
-          ` · 子任务 ${settled}/${total}`,
-          ` · 子任務 ${settled}/${total}`
+          ` · ${settled}/${total} smaller tasks done`,
+          ` · 小任务完成 ${settled}/${total}`,
+          ` · 小任務完成 ${settled}/${total}`
         )
       : ''
-  const rev = `${root.revisionCount}/${root.maxRevisions}`
+  const rev = root.revisionCount
   if (reworking) {
     return pickBriefingText(
       locale,
-      `Rework in progress (Rev ${rev}) · ${assigneeName}${childSuffix}`,
-      `返工修订中（第 ${rev} 轮）· ${assigneeName}${childSuffix}`,
-      `返工修訂中（第 ${rev} 輪）· ${assigneeName}${childSuffix}`
+      `Being changed (round ${rev}) · ${assigneeName}${childSuffix}`,
+      `退回修改中（第 ${rev} 次）· ${assigneeName}${childSuffix}`,
+      `退回修改中（第 ${rev} 次）· ${assigneeName}${childSuffix}`
     )
   }
   const map: Record<PelagoDelegationStatus, readonly [string, string, string]> = {
     assigned: [
-      `In progress · Coordinated by ${assigneeName}${childSuffix}`,
-      `执行中 · ${assigneeName} 统筹推进${childSuffix}`,
-      `執行中 · ${assigneeName} 統籌推進${childSuffix}`
+      `In progress · ${assigneeName}${childSuffix}`,
+      `进行中 · ${assigneeName}${childSuffix}`,
+      `進行中 · ${assigneeName}${childSuffix}`
     ],
     in_progress: [
-      `In progress · Coordinated by ${assigneeName}${childSuffix}`,
-      `执行中 · ${assigneeName} 统筹推进${childSuffix}`,
-      `執行中 · ${assigneeName} 統籌推進${childSuffix}`
+      `In progress · ${assigneeName}${childSuffix}`,
+      `进行中 · ${assigneeName}${childSuffix}`,
+      `進行中 · ${assigneeName}${childSuffix}`
     ],
     rejected: [
-      `Rework in progress (Rev ${rev}) · ${assigneeName}`,
-      `返工修订中（第 ${rev} 轮）· ${assigneeName}`,
-      `返工修訂中（第 ${rev} 輪）· ${assigneeName}`
+      `Being changed (round ${rev}) · ${assigneeName}`,
+      `退回修改中（第 ${rev} 次）· ${assigneeName}`,
+      `退回修改中（第 ${rev} 次）· ${assigneeName}`
     ],
     submitted: [
-      `Ready for review · Delivered by ${assigneeName}${childSuffix}`,
-      `待验收 · ${assigneeName} 已提交结论${childSuffix}`,
-      `待驗收 · ${assigneeName} 已提交結論${childSuffix}`
+      `Waiting for you · ${assigneeName} has reported${childSuffix}`,
+      `等你验收 · ${assigneeName}已汇报${childSuffix}`,
+      `等你驗收 · ${assigneeName}已回報${childSuffix}`
     ],
     accepted: [
       `Accepted · Completed by ${assigneeName}${childSuffix}`,
-      `已验收结单 · ${assigneeName}${childSuffix}`,
-      `已驗收結單 · ${assigneeName}${childSuffix}`
+      `已验收 · ${assigneeName}${childSuffix}`,
+      `已驗收 · ${assigneeName}${childSuffix}`
     ],
     escalated: [
-      `Needs attention · Escalated by ${assigneeName}`,
-      `需关注 · ${assigneeName} 上报阻塞`,
-      `需關注 · ${assigneeName} 上報阻塞`
+      `Needs a look · ${assigneeName} asks for help`,
+      `需要留意 · ${assigneeName}请求协助`,
+      `需要留意 · ${assigneeName}請求協助`
     ],
     stalled: [
-      'Needs attention · Delegation stalled',
-      '需关注 · 任务停滞超时',
-      '需關注 · 任務停滯逾時'
+      `Needs a look · ${assigneeName} has made no progress for a while`,
+      `需要留意 · ${assigneeName}太久没有进展`,
+      `需要留意 · ${assigneeName}太久沒有進展`
     ],
     failed: [`Failed · ${assigneeName}`, `执行失败 · ${assigneeName}`, `執行失敗 · ${assigneeName}`],
     canceled: [`Canceled · ${assigneeName}`, `已取消 · ${assigneeName}`, `已取消 · ${assigneeName}`]
@@ -176,7 +176,7 @@ export function buildBriefingActions(input: {
     actions.push(
       {
         id: 'accept-delegation',
-        label: t('Accept Delivery', '验收交付', '驗收交付'),
+        label: t('Accept', '验收通过', '驗收通過'),
         variant: activeCodes.length > 0 ? 'secondary' : 'default',
         kind: 'delegation_decision',
         delegationId: root.delegationId,
@@ -184,7 +184,7 @@ export function buildBriefingActions(input: {
       },
       {
         id: 'reject-delegation',
-        label: t('Request Rework', '打回返工', '退回返工'),
+        label: t('Ask for changes', '退回修改', '退回修改'),
         variant: 'outline',
         kind: 'delegation_decision',
         delegationId: root.delegationId,
@@ -199,9 +199,9 @@ export function buildBriefingActions(input: {
     kind: 'ask_bot',
     botId: root.assigneeBotId,
     prompt: t(
-      `Please give a concise update on directive ${root.delegationId} ("${safeTitle}"), including risks and next steps.`,
-      `请汇报监管任务 ${root.delegationId}（${safeTitle}）的最新进展、风险与下一步建议。`,
-      `請回報監管任務 ${root.delegationId}（${safeTitle}）的最新進展、風險與下一步建議。`
+      `How is the task "${safeTitle}" going? Tell me the progress, the risks and what comes next.`,
+      `「${safeTitle}」这个任务做得怎么样了？请说说进展、风险和下一步。`,
+      `「${safeTitle}」這個任務做得怎麼樣了？請說說進展、風險和下一步。`
     )
   })
   return actions

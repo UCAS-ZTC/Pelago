@@ -98,17 +98,17 @@ export function PelagoIdeExecutionTargetToggle({
 
   const label = isWorktree
     ? targetBranch
-      ? t('pelago.ide.targetWorktreeBranch', '隔离分支: {{branch}}', { branch: targetBranch })
-      : t('pelago.ide.targetWorktree', '隔离分支 Worktree')
-    : t('pelago.ide.targetLocal', '当前目录')
+      ? t('pelago.ide.targetWorktreeBranch', 'Worktree: {{branch}}', { branch: targetBranch })
+      : t('pelago.ide.targetWorktree', 'Isolated Worktree')
+    : t('pelago.ide.targetLocal', 'Current Directory')
 
   const tooltip = cannotUseWorktree
-    ? t('pelago.ide.targetWorktreeDisabledNonGit', '非 Git 普通文件夹不支持隔离分支 Worktree')
+    ? t('pelago.ide.targetWorktreeDisabledNonGit', 'Isolated worktree requires a Git repository')
     : locked
-      ? t('pelago.ide.targetLockedHint', '线程启动后执行目标已锁定')
+      ? t('pelago.ide.targetLockedHint', 'Execution target is locked after thread starts')
       : isWorktree
-        ? t('pelago.ide.targetWorktreeTooltip', '在隔离 Git Worktree 分支中执行修改，完成后一键合并或丢弃')
-        : t('pelago.ide.targetLocalTooltip', '直接在当前工作区目录执行；点击切换为隔离分支 Worktree')
+        ? t('pelago.ide.targetWorktreeTooltip', 'Run edits in an isolated Git worktree branch and merge or discard when done')
+        : t('pelago.ide.targetLocalTooltip', 'Run directly in the active workspace directory; click to switch to an isolated Git worktree')
 
   return (
     <Tooltip>
@@ -198,8 +198,8 @@ export function PelagoIdeModelRoutingPicker({
           type="button"
           disabled={disabled}
           data-pelago-ide-model-picker=""
-          aria-label={t('pelago.ide.modelPickerAria', '模型路由中心与代理选择')}
-          title={t('pelago.ide.modelRoutingCenter', '模型路由中心')}
+          aria-label={t('pelago.ide.modelPickerAria', 'Model Routing Center and agent picker')}
+          title={t('pelago.ide.modelRoutingCenter', 'Model Routing Center')}
           className="inline-flex h-6 max-w-36 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 text-3xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45"
         >
           <Cpu className="size-3 shrink-0 text-primary/85" aria-hidden />
@@ -211,7 +211,7 @@ export function PelagoIdeModelRoutingPicker({
           <div className="flex items-center justify-between px-2 py-0.5">
             <span className="inline-flex items-center gap-1 text-3xs font-semibold tracking-wide text-muted-foreground uppercase">
               <Layers className="size-3 text-primary" aria-hidden />
-              <span>{t('pelago.ide.modelRoutingCenter', '模型路由中心')}</span>
+              <span>{t('pelago.ide.modelRoutingCenter', 'Model Routing Center')}</span>
             </span>
             {onOpenModelFabricSettings ? (
               <button
@@ -223,7 +223,7 @@ export function PelagoIdeModelRoutingPicker({
                 className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-3xs font-medium text-primary hover:bg-primary/10"
               >
                 <SlidersHorizontal className="size-2.5" aria-hidden />
-                <span>{t('pelago.ide.configureModelFabricShort', '配置')}</span>
+                <span>{t('pelago.ide.configureModelFabricShort', 'Configure')}</span>
               </button>
             ) : null}
           </div>
@@ -295,7 +295,7 @@ export function PelagoIdeModelRoutingPicker({
 
             {runnableGroups.length === 0 && runnableProviders.length === 0 ? (
               <div className="px-2 py-1.5 text-3xs text-muted-foreground">
-                {t('pelago.ide.noModelFabricProviders', '暂未配置可用模型源，点击右上角前往配置。')}
+                {t('pelago.ide.noModelFabricProviders', 'No runnable model providers configured yet.')}
               </div>
             ) : null}
 
@@ -303,7 +303,7 @@ export function PelagoIdeModelRoutingPicker({
               <>
                 <div className="my-1 border-t border-border/60" />
                 <div className="px-2 py-0.5 text-3xs font-medium text-muted-foreground">
-                  {t('pelago.ide.agentPickerAria', '选择编码 Agent')}
+                  {t('pelago.ide.agentPickerAria', 'Select coding agent')}
                 </div>
                 {availableAgents.map((agent) => {
                   const active = selectedAgent === agent

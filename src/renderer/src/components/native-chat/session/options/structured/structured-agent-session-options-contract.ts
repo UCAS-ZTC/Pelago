@@ -37,6 +37,7 @@ export type StructuredSessionConversationSupport = {
   reportedThreadGoal: AgentSessionOptionsResult['reportedThreadGoal']
   contextUsage: AgentSessionOptionsResult['contextUsage']
   acceptsImages: boolean | undefined
+  imageInput: AgentSessionOptionsResult['imageInput']
   rewind: AgentSessionRewindSupport
   /** Whether the installed agent copies its conversation natively; absent means unknown. */
   forkSupport?: AgentSessionOptionsResult['forkSupport']

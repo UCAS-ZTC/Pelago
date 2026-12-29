@@ -41,8 +41,10 @@ export function getAutomationUsageStatusLabel(
   intlLocale?: string
 ): string {
   if (!usage || usage.status === 'unavailable') {
+    // Older runs stored an English note for this; that the run did not finish is said beside it already.
+    const stored = usage?.unavailableReason === 'run_not_finished' ? null : usage?.unavailableMessage
     return (
-      usage?.unavailableMessage ??
+      stored ??
       t('auto.components.automations.AutomationsPage.usageUnavailable', 'Usage unavailable')
     )
   }

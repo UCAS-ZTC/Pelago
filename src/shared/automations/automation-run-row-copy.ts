@@ -1,7 +1,8 @@
 // The run row's English phrases, by key; the desktop translates each, the phone reads them as is.
 
 export const AUTOMATION_RUN_COPY = {
-  waitOver: 'Wait over',
+  waitOver: 'Ended',
+  reminded: 'Reminded',
   scheduled: 'Scheduled',
   runNow: 'Run now',
   github: 'GitHub',
@@ -53,6 +54,7 @@ export const AUTOMATION_RUN_COPY = {
   showLess: 'Show less',
   waiting: 'Waiting',
   cancelled: 'Cancelled',
+  remindsAt: 'Reminds you {{time}}',
   until: 'Until {{time}}',
   noDeadline: 'No deadline',
   replied: '{{actor}} replied',
@@ -62,7 +64,7 @@ export const AUTOMATION_RUN_COPY = {
   afterThirtyDays: 'After 30 days',
   waitsFor: 'Waits for',
   thenLine: 'Then',
-  thenAt: 'Runs once at {{time}}',
+  thenAt: 'Reminds you once at {{time}}',
   thenOnce: 'Runs once, when it happens',
   thenOnceBy: 'Runs once; at {{time}} if nothing came',
   cancel: 'Cancel',

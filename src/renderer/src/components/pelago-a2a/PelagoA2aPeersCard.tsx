@@ -51,7 +51,7 @@ export function PelagoA2aPeersCard({
   const missingPeerInputs = !name.trim() || !cardUrl.trim()
   const addPeerDisabledReason =
     !formLocked && missingPeerInputs
-      ? t('pelago.a2a.addPeerDisabledReason', 'Enter both the peer name and Agent Card URL first.')
+      ? t('pelago.a2a.addPeerDisabledReason', 'Enter both the team name and team card URL first.')
       : undefined
 
   const resetForm = () => {
@@ -92,7 +92,7 @@ export function PelagoA2aPeersCard({
 
   const handleSavePeer = () => {
     if (!name.trim() || !cardUrl.trim()) {
-      toast.error(t('pelago.a2a.peerFieldsRequired', 'Peer name and Agent Card URL are required.'))
+      toast.error(t('pelago.a2a.peerFieldsRequired', 'Team name and team card URL are required.'))
       return
     }
     const currentEditing = editingPeer
@@ -117,8 +117,8 @@ export function PelagoA2aPeersCard({
       resetForm()
       toast.success(
         currentEditing
-          ? t('pelago.a2a.peerUpdated', 'Updated A2A peer "{{name}}".', { name: res.peer.name })
-          : t('pelago.a2a.peerAdded', 'Added A2A peer "{{name}}". Click Probe to discover skills.', {
+          ? t('pelago.a2a.peerUpdated', 'Updated team "{{name}}".', { name: res.peer.name })
+          : t('pelago.a2a.peerAdded', 'Added team "{{name}}". Click "Check Skills" to see what it can do.', {
               name: res.peer.name
             })
       )
@@ -141,8 +141,8 @@ export function PelagoA2aPeersCard({
       )
       toast.success(
         enabled
-          ? t('pelago.a2a.peerEnabled', 'Enabled A2A peer "{{name}}".', { name: peer.name })
-          : t('pelago.a2a.peerDisabled', 'Disabled A2A peer "{{name}}".', { name: peer.name })
+          ? t('pelago.a2a.peerEnabled', 'Enabled team "{{name}}".', { name: peer.name })
+          : t('pelago.a2a.peerDisabled', 'Disabled team "{{name}}".', { name: peer.name })
       )
     })
   }
@@ -165,7 +165,7 @@ export function PelagoA2aPeersCard({
           ) : (
             <Plus className="size-3" aria-hidden />
           )}
-          {t('pelago.a2a.addPeer', 'Add Peer')}
+          {t('pelago.a2a.addPeer', 'Add Team')}
         </>
       )}
     </Button>
@@ -176,13 +176,13 @@ export function PelagoA2aPeersCard({
       <div className="flex items-center gap-2">
         <Globe className="size-4 text-primary" aria-hidden />
         <h3 className="text-sm font-semibold text-foreground">
-          {t('pelago.a2a.peersTitle', 'External A2A Peers ({{n}})', { n: peers.length })}
+          {t('pelago.a2a.peersTitle', 'Connected External Teams ({{n}})', { n: peers.length })}
         </h3>
       </div>
       <p className="text-2xs text-muted-foreground">
         {t(
           'pelago.a2a.peersDesc',
-          'Add other Pelago installations or A2A agents. The cross-team step of an SOP pipeline can then give them work and check the result on this computer.'
+          'Add other Pelago teams or A2A agents. Workflow steps can then hand tasks to them and check the results on this computer.'
         )}
       </p>
 
@@ -190,7 +190,7 @@ export function PelagoA2aPeersCard({
         {editingPeer ? (
           <div className="flex items-center justify-between gap-2 text-3xs font-medium text-primary">
             <span>
-              {t('pelago.a2a.editingPeerBanner', 'Editing peer "{{name}}" ({{id}})', {
+              {t('pelago.a2a.editingPeerBanner', 'Editing team "{{name}}" ({{id}})', {
                 name: editingPeer.name,
                 id: editingPeer.peerId
               })}
@@ -212,7 +212,7 @@ export function PelagoA2aPeersCard({
             density="compact"
             disabled={formLocked}
             value={name}
-            placeholder={t('pelago.a2a.peerNamePlaceholder', 'Peer Name (e.g. Finance AI Team)')}
+            placeholder={t('pelago.a2a.peerNamePlaceholder', 'Team Name (e.g. Finance AI Team)')}
             onChange={(e) => setName(e.target.value)}
           />
           <Input
@@ -236,12 +236,12 @@ export function PelagoA2aPeersCard({
               editingPeer?.hasToken && !clearToken
                 ? t(
                     'pelago.a2a.peerTokenKeepPlaceholder',
-                    'Leave blank to keep saved Bearer token ({{tail}})',
+                    'Leave blank to keep saved access key ({{tail}})',
                     { tail: editingPeer.tokenTail ?? '••••' }
                   )
                 : t(
                     'pelago.a2a.peerTokenPlaceholder',
-                    'Bearer Token (optional, sealed in OS keyring)'
+                    'Access Key (optional, saved encrypted)'
                   )
             }
             onChange={(e) => {
@@ -261,7 +261,7 @@ export function PelagoA2aPeersCard({
                   disabled={formLocked}
                   onCheckedChange={setClearToken}
                 />
-                <span>{t('pelago.a2a.clearPeerToken', 'Clear token')}</span>
+                <span>{t('pelago.a2a.clearPeerToken', 'Clear key')}</span>
               </label>
             ) : null}
             <label className="flex items-center gap-1.5 text-3xs text-muted-foreground">
@@ -270,7 +270,7 @@ export function PelagoA2aPeersCard({
                 disabled={formLocked}
                 onCheckedChange={setAllowPrivate}
               />
-              <span>{t('pelago.a2a.allowPrivateLabel', 'Allow LAN / Loopback')}</span>
+              <span>{t('pelago.a2a.allowPrivateLabel', 'Allow local or LAN address')}</span>
             </label>
           </div>
           {addPeerDisabledReason ? (
@@ -306,7 +306,7 @@ export function PelagoA2aPeersCard({
 
       {peers.length === 0 ? (
         <p className="py-3 text-center text-2xs text-muted-foreground">
-          {t('pelago.a2a.noPeers', 'No external A2A peers registered yet.')}
+          {t('pelago.a2a.noPeers', 'No external teams added yet.')}
         </p>
       ) : (
         <ul className="flex flex-col gap-2">
@@ -384,7 +384,7 @@ export function PelagoA2aPeersCard({
                   if (editingPeerId === peer.peerId) {
                     resetForm()
                   }
-                  toast.success(t('pelago.a2a.peerRemoved', 'Peer removed.'))
+                  toast.success(t('pelago.a2a.peerRemoved', 'Team removed.'))
                 })
               }
             />

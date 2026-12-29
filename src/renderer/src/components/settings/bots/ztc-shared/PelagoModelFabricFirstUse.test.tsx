@@ -110,6 +110,21 @@ describe('adding the first model provider', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('lists services on the web before those on this computer', () => {
+    openDialog('openai')
+    const names = screen
+      .getAllByRole('button')
+      .filter((button) => button.hasAttribute('aria-pressed'))
+      .map((button) => button.textContent)
+    expect(names[0]).toBe('DeepSeek')
+    expect(names.slice(-3)).toEqual([
+      'Ollama / LM Studio',
+      'Other service on this computer',
+      expect.stringMatching(/^Custom/)
+    ])
+    expect(names).toHaveLength(MODEL_FABRIC_PRESETS.length)
+  })
+
   it('shows where to get a key for every provider that needs one', () => {
     const missing = MODEL_FABRIC_PRESETS.filter(
       (preset) => preset.requiresApiKey && preset.id !== 'custom' && !preset.keyPageUrl

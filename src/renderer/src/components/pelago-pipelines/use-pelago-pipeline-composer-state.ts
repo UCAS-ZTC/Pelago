@@ -23,7 +23,6 @@ import {
   createComposerTopLevelNode,
   type ComposerTopLevelNodeKind
 } from './pelago-pipeline-step-helpers'
-import type { PelagoPipelineComposerDraft } from './pelago-pipeline-run-focus'
 import {
   startPelagoPipelineRun,
   upsertPelagoPipeline,
@@ -36,14 +35,12 @@ import {
 
 export function usePelagoPipelineComposerState({
   editing,
-  initialDraft,
   target,
   onClose,
   onSaved,
   onRunPipeline
 }: {
   editing: PelagoPipelineDefinition | null
-  initialDraft?: PelagoPipelineComposerDraft | null
   target: PelagoPipelinesRpcTarget
   onClose: () => void
   onSaved: (pipelineId: string, runId?: string) => void
@@ -51,7 +48,6 @@ export function usePelagoPipelineComposerState({
 }) {
   const t = useTranslate()
   const confirmDiscard = usePelagoUnsavedConfirm()
-  const seed = editing ?? initialDraft ?? null
   const selectedHostId = useSelectedPelagoHostId()
   const hostId = resolvePipelineTargetHostId(target, selectedHostId)
   const { options: workspaceOptions } = usePelagoPipelineWorkspaceOptions(hostId)
@@ -61,28 +57,28 @@ export function usePelagoPipelineComposerState({
   const [requiresWorkspace, setRequiresWorkspace] = useState<boolean>(
     () => editing?.requiresWorkspace === true
   )
-  const [name, setName] = useState(() => seed?.name ?? '')
-  const [description, setDescription] = useState(() => seed?.description ?? '')
+  const [name, setName] = useState(() => editing?.name ?? '')
+  const [description, setDescription] = useState(() => editing?.description ?? '')
   const [maxTotalCostUsd, setMaxTotalCostUsd] = useState(() =>
     editing ? (editing.maxTotalCostUsd === null ? '' : String(editing.maxTotalCostUsd)) : '2.00'
   )
   const [maxConcurrentRuns, setMaxConcurrentRuns] = useState(() =>
     String(editing?.maxConcurrentRuns ?? 2)
   )
-  const [scheduleEnabled, setScheduleEnabled] = useState(() => seed?.schedule?.enabled === true)
-  const [scheduleCron, setScheduleCron] = useState(() => seed?.schedule?.cron ?? '@daily')
-  const [scheduleTimezone, setScheduleTimezone] = useState(() => seed?.schedule?.timezone ?? '')
+  const [scheduleEnabled, setScheduleEnabled] = useState(() => editing?.schedule?.enabled === true)
+  const [scheduleCron, setScheduleCron] = useState(() => editing?.schedule?.cron ?? '@daily')
+  const [scheduleTimezone, setScheduleTimezone] = useState(() => editing?.schedule?.timezone ?? '')
   const [scheduleCatchUpMinutes, setScheduleCatchUpMinutes] = useState(
-    () => seed?.schedule?.catchUpWindowMinutes ?? 0
+    () => editing?.schedule?.catchUpWindowMinutes ?? 0
   )
   const [scheduleSkipIfRunning, setScheduleSkipIfRunning] = useState(
-    () => seed?.schedule?.skipIfRunning ?? true
+    () => editing?.schedule?.skipIfRunning ?? true
   )
   const [scheduleInputEntries, setScheduleInputEntries] = useState(() =>
-    defaultStateToEntries(seed?.schedule?.input)
+    defaultStateToEntries(editing?.schedule?.input)
   )
   const [rootNode, setRootNode] = useState<PelagoPipelineSequenceNode>(() =>
-    buildInitialComposerRoot(editing, t, initialDraft)
+    buildInitialComposerRoot(editing, t)
   )
   const [defaultStateEntries, setDefaultStateEntries] = useState(() =>
     defaultStateToEntries(editing?.defaultState)
@@ -118,7 +114,7 @@ export function usePelagoPipelineComposerState({
     closingConfirmRef.current = true
     try {
       const ok = await confirmDiscard({
-        title: t('pelago.pipelines.discardComposerTitle', 'Discard unsaved SOP pipeline changes?'),
+        title: t('pelago.pipelines.discardComposerTitle', 'Discard unsaved workflow changes?'),
         description: t(
           'pelago.pipelines.discardComposerDesc',
           'Steps and settings you have not saved will be lost.'
@@ -178,12 +174,15 @@ export function usePelagoPipelineComposerState({
       scheduleInputEntries,
       defaultStateEntries,
       rootNode,
+      defaultStepTitle: (n) => t('pelago.pipelines.defaultStepTitle', 'Step {{n}}', { n }),
       messages: {
-        nameRequired: t('pelago.pipelines.nameRequired', 'Please enter a pipeline name.'),
+        nameRequired: t('pelago.pipelines.nameRequired', 'Please enter a workflow name.'),
         invalidCostCap: t(
           'pelago.pipelines.invalidCostCap',
           'Cost cap must be empty (unlimited) or between $0.001 and $500.'
-        )
+        ),
+        stepNeedsWords: (title) =>
+          t('pelago.pipelines.stepNeedsWords', '"{{title}}" does not say what to do yet.', { title })
       }
     })
     if (!built.ok) {
@@ -219,7 +218,7 @@ export function usePelagoPipelineComposerState({
                 .length > 0 ||
                 (savedPipeline.requiresWorkspace && !chosenIsLive))
             ) {
-              toast.success(t('pelago.pipelines.saved', 'Pipeline saved.'))
+              toast.success(t('pelago.pipelines.saved', 'Workflow saved.'))
               onSaved(pid)
               onClose()
               onRunPipeline(savedPipeline, chosenWorktreeId)
@@ -234,7 +233,7 @@ export function usePelagoPipelineComposerState({
                 },
                 target
               )
-              toast.success(t('pelago.pipelines.savedAndStarted', 'Pipeline saved and started.'))
+              toast.success(t('pelago.pipelines.savedAndStarted', 'Workflow saved and started.'))
               onSaved(pid, started.run.runId)
             } catch (runErr) {
               toast.error(
@@ -245,7 +244,7 @@ export function usePelagoPipelineComposerState({
               onSaved(pid)
             }
           } else {
-            toast.success(t('pelago.pipelines.saved', 'Pipeline saved.'))
+            toast.success(t('pelago.pipelines.saved', 'Workflow saved.'))
             onSaved(pid)
           }
           onClose()
@@ -253,7 +252,7 @@ export function usePelagoPipelineComposerState({
           toast.error(
             err instanceof Error
               ? err.message
-              : t('pelago.pipelines.saveFailed', 'Failed to save pipeline.')
+              : t('pelago.pipelines.saveFailed', 'Failed to save workflow.')
           )
         }
       },

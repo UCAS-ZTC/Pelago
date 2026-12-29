@@ -303,7 +303,7 @@ export function PelagoIdeActiveAgentBody({
                 className="inline-flex cursor-pointer items-center gap-1 rounded border border-sidebar-border bg-background px-2 py-0.5 text-3xs font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <MessageSquarePlus className="size-3" aria-hidden />
-                <span>{t('pelago.ide.threads.newThread', '新建对话线程')}</span>
+                <span>{t('pelago.ide.threads.newThread', 'New Thread')}</span>
               </button>
             ) : null}
           </div>

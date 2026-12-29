@@ -46,9 +46,9 @@ export function createDefaultAgentStep(
     promptTemplate: t
       ? t(
           'pelago.pipelines.defaultStepPrompt',
-          'Complete step task using context: {{prev.summary}}'
+          'Continue from the result of the step before: {{prev.summary}}'
         )
-      : 'Complete step task using context: {{prev.summary}}'
+      : 'Continue from the result of the step before: {{prev.summary}}'
   }
 }
 
@@ -81,6 +81,30 @@ export function collectAllPipelineNodeIds(node: PelagoPipelineNode): Set<string>
   return ids
 }
 
+/** The first step, in running order, that doesn't say what to do. */
+export function stepWithoutWords(node: PelagoPipelineNode): PelagoPipelineNode | null {
+  if (node.kind === 'agent_step' || node.kind === 'remote_agent_step') {
+    return node.promptTemplate.trim() ? null : node
+  }
+  const inner =
+    node.kind === 'sequence'
+      ? node.steps
+      : node.kind === 'parallel'
+        ? node.branches
+        : node.kind === 'loop'
+          ? node.body
+          : node.kind === 'branch'
+            ? [...node.thenSteps, ...(node.elseSteps ?? [])]
+            : []
+  for (const step of inner) {
+    const found = stepWithoutWords(step)
+    if (found) {
+      return found
+    }
+  }
+  return null
+}
+
 export function createComposerTopLevelNode(
   kind: ComposerTopLevelNodeKind,
   nextIndex: number,
@@ -102,7 +126,7 @@ export function createComposerTopLevelNode(
     return {
       id: nextPelagoNodeId('sub'),
       kind: 'subpipeline',
-      title: t('pelago.pipelines.newSubpipelineTitle', 'Run Subpipeline'),
+      title: t('pelago.pipelines.newSubpipelineTitle', 'Run Sub-workflow'),
       pipelineId: '',
       inheritWorktree: true
     }
@@ -159,7 +183,7 @@ export function createComposerTopLevelNode(
   return {
     id: nextPelagoNodeId('gate'),
     kind: 'gate_step',
-    title: t('pelago.pipelines.presetApproval', 'Founder Approval Gate'),
+    title: t('pelago.pipelines.presetApproval', 'Owner approval'),
     gate: {
       kind: 'human_approval',
       title: t('pelago.pipelines.approvalTitleDefault', 'Approve before continuing'),

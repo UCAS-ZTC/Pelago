@@ -20,3 +20,14 @@ export function localizedRelease(
   const language = releaseNoteLanguage(resolvedLanguage)
   return (language === 'en' ? undefined : release.chinese?.[language]) ?? release
 }
+
+/** What a release title says besides "Pelago v1.2.3", which the update card already shows. */
+export function releaseHeadline(title: string, version: string): string | null {
+  let rest = title.trim()
+  for (const known of ['Pelago', 'v', version]) {
+    if (rest.toLowerCase().startsWith(known.toLowerCase())) {
+      rest = rest.slice(known.length).trimStart()
+    }
+  }
+  return rest.replace(/^[\s:\uFF1A|\u2013\u2014-]+/, '') || null
+}

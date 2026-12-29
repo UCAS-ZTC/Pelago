@@ -21,7 +21,7 @@ export function triggerStartupNotificationRegistration(store: Store): void {
     title: translateMain('notifications.startupRegistration.title', 'Orca is ready to notify you'),
     body: translateMain(
       'notifications.startupRegistration.body',
-      'Allow notifications so Orca can alert you when agents finish or terminals need attention.'
+      'Allow notifications so Pelago can alert you when employees finish or need your attention.'
     )
   })
 

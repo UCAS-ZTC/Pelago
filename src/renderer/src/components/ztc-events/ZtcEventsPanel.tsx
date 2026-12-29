@@ -2,6 +2,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Play, Plus, X, Zap } from 'lucide-react'
 import { toast } from 'sonner'
+import { showEventRuleRequest } from '@/components/automations/overview/automatic-work-requests'
+import { ShownCard } from '@/components/automations/overview/ShownCard'
 import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirmation-dialog-context'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -13,6 +15,7 @@ import {
 } from '@/pelago-shell/pelago-topbar-context'
 import type { Bot } from '../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { pickTriageBot } from '../../../../shared/ztc-bots/pelago-triage-bot'
 import type { ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
 import { ZtcEventRuleEditorDialog } from './ZtcEventRuleEditorDialog'
 import { ZtcEventRuleFlowCard } from './ZtcEventRuleFlowCard'
@@ -46,7 +49,7 @@ export function ZtcEventsPanel({
   const confirm = useConfirmationDialog()
   const isCompanyDesk = usePelagoTopBarMounted()
   const inShell = usePelagoCompanyDeskMounted()
-  const { rules, events, totalEvents, webhook, loading, error, refresh } = useZtcEventsData({
+  const { rules, lastRuns, events, totalEvents, webhook, loading, error, refresh } = useZtcEventsData({
     hostId,
     target,
     enabled: !offline
@@ -55,6 +58,7 @@ export function ZtcEventsPanel({
   const [editingRule, setEditingRule] = useState<ZtcEventRule | null>(null)
   const [presetDraft, setPresetDraft] = useState<ZtcRuleDraft | null>(null)
   const [traceCorrelationId, setTraceCorrelationId] = useState<string | null>(null)
+  const [shownRuleId, setShownRuleId] = useState<string | null>(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [busyScopes, setBusyScopes] = useState<ReadonlySet<string>>(() => new Set())
   const busyScopesRef = useRef<Set<string>>(new Set())
@@ -87,7 +91,7 @@ export function ZtcEventsPanel({
   const controlsDisabled = busy || offline
   const isCurrent = (callScope: string) => mountedRef.current && scopeKeyRef.current === callScope
   const botById = useMemo(() => new Map(bots.map((b) => [b.id, b])), [bots])
-  const starterPresets = useMemo(() => buildZtcEventPresets(bots[0]?.id ?? '', t), [bots, t])
+  const starterPresets = useMemo(() => buildZtcEventPresets(pickTriageBot(bots)?.id ?? '', t), [bots, t])
 
   const runExclusive = async (fn: (callScope: string) => Promise<void>) => {
     const callScope = scopeKey
@@ -124,6 +128,20 @@ export function ZtcEventsPanel({
     setPresetDraft(null)
     setEditorOpen(true)
   }
+
+  useEffect(
+    () =>
+      showEventRuleRequest.listen(({ id }) => {
+        if (id) {
+          setShownRuleId(id)
+        } else {
+          setEditingRule(null)
+          setPresetDraft(null)
+          setEditorOpen(true)
+        }
+      }),
+    []
+  )
 
   const handleToggleRule = (rule: ZtcEventRule, enabled: boolean) =>
     runExclusive(async (callScope) => {
@@ -292,18 +310,24 @@ export function ZtcEventsPanel({
             ) : (
               <div className="flex flex-col gap-2.5">
                 {rules.map((rule) => (
-                  <ZtcEventRuleFlowCard
+                  <ShownCard
                     key={rule.id}
-                    rule={rule}
-                    botById={botById}
-                    confirmDelete={confirmDeleteId === rule.id}
-                    busy={controlsDisabled}
-                    onToggle={(checked) => void handleToggleRule(rule, checked)}
-                    onEdit={() => openEditRule(rule)}
-                    onRequestDelete={() => setConfirmDeleteId(rule.id)}
-                    onConfirmDelete={() => void handleDeleteRule(rule.id)}
-                    onCancelDelete={() => setConfirmDeleteId(null)}
-                  />
+                    shown={shownRuleId === rule.id}
+                    onSeen={() => setShownRuleId(null)}
+                  >
+                    <ZtcEventRuleFlowCard
+                      rule={rule}
+                      botById={botById}
+                      lastError={lastRuns?.[rule.id]?.error}
+                      confirmDelete={confirmDeleteId === rule.id}
+                      busy={controlsDisabled}
+                      onToggle={(checked) => void handleToggleRule(rule, checked)}
+                      onEdit={() => openEditRule(rule)}
+                      onRequestDelete={() => setConfirmDeleteId(rule.id)}
+                      onConfirmDelete={() => void handleDeleteRule(rule.id)}
+                      onCancelDelete={() => setConfirmDeleteId(null)}
+                    />
+                  </ShownCard>
                 ))}
               </div>
             )}

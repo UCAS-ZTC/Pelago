@@ -2,6 +2,11 @@
 import { randomUUID } from 'node:crypto'
 import { BoundedMap } from '../../../shared/collections/bounded-map'
 import {
+  failureCause,
+  FAILURE_TRIAGE_RULE_ID,
+  isTriageOwnFailure
+} from '../../../shared/ztc-events/pelago-failure-triage'
+import {
   ZTC_EVENT_HARD_MAX_DEPTH,
   type ZtcEventDispatchRecord,
   type ZtcEventEnvelope,
@@ -130,6 +135,9 @@ export class ZtcEventGuardTracker {
     if (event.depth >= cap) {
       return `max_depth_exceeded (${event.depth} >= ${cap})`
     }
+    if (isTriageOwnFailure(rule, event)) {
+      return 'own_failure'
+    }
     const subjectKey = event.subject ?? '*'
     const sep = '\u001f'
     const correlationTtlMs = 24 * 60 * 60 * 1000
@@ -143,7 +151,11 @@ export class ZtcEventGuardTracker {
     }
     let cdKey: string | null = null
     if (rule.cooldownMs > 0) {
-      cdKey = `${rule.id}${sep}${event.type}${sep}${subjectKey}`
+      // The triage rule waits per cause, so many chats failing alike wake one employee once.
+      const cause = rule.id === FAILURE_TRIAGE_RULE_ID ? failureCause(event) : null
+      cdKey = cause
+        ? `${rule.id}${sep}cause${sep}${cause}`
+        : `${rule.id}${sep}${event.type}${sep}${subjectKey}`
       const last = this.cooldowns.get(cdKey)
       if (last !== undefined && now - last < rule.cooldownMs) {
         return `cooldown_active (${rule.cooldownMs}ms)`

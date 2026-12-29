@@ -1,10 +1,17 @@
 // Option normalization & effort synchronization helpers for Pelago Direct sessions.
+import type { AgentSessionImageInputSupport } from '../../shared/agent-session/options/protocol/agent-session-options-result'
+import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
+import type { Bot } from '../../shared/bot-types'
 import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
 import { PELAGO_ROUTE_GROUP_PROVIDER_ID } from '../../shared/model-fabric/model-fabric-schemas'
+import { getHostModelFabricProviderStore } from '../model-fabric/model-fabric-provider-store'
+import { resolveDirectModelImageInput } from './pelago-direct-image-input'
 import {
   formatPelagoDirectModelOptionId,
   inferPelagoDirectModelEfforts,
-  parsePelagoDirectModelOptionId
+  listPelagoDirectModelOptions,
+  parsePelagoDirectModelOptionId,
+  resolvePelagoDirectSelection
 } from './pelago-direct-model-catalog'
 import type { PelagoDirectInteractionMode } from './pelago-direct-tool-definitions'
 
@@ -118,4 +125,41 @@ export function resolveAndSyncDirectDispatchOptions(
     selected.delete('effort')
   }
   return { interactionMode, effort }
+}
+
+/** Reads live Pelago Direct session options along with the active model's tri-state image input support. */
+export async function readPelagoDirectLiveOptions(
+  session: {
+    selected: ReadonlyMap<string, string>
+    modelChoice: (record: AgentSessionRecord | null) => {
+      explicitUserModelOption?: string
+      savedModelOption?: string
+    }
+    deps: {
+      readRecord: () => AgentSessionRecord | null
+      readBot: () => Bot | null
+    }
+  },
+  globalDefaultModelFabric?: ModelFabricSelectionRef | null
+): Promise<{
+  current: Record<string, string>
+  models: Awaited<ReturnType<typeof listPelagoDirectModelOptions>>['models']
+  imageInput: AgentSessionImageInputSupport
+}> {
+  const record = session.deps.readRecord()
+  const bot = session.deps.readBot()
+  const [{ models }, resolved] = await Promise.all([
+    listPelagoDirectModelOptions(globalDefaultModelFabric),
+    resolvePelagoDirectSelection({
+      ...session.modelChoice(record),
+      recordModelFabric: record?.modelFabric,
+      botModelFabric: bot?.modelFabric,
+      globalDefaultModelFabric: globalDefaultModelFabric ?? null
+    })
+  ])
+  const imageInput = await resolveDirectModelImageInput(
+    resolved?.selection,
+    getHostModelFabricProviderStore()
+  )
+  return { current: Object.fromEntries(session.selected), models, imageInput }
 }

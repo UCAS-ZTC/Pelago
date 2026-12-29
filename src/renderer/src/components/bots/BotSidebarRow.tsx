@@ -168,7 +168,7 @@ export function BotSidebarRow({
                     />
                     <WorktreeCardNotificationsMutedBadge worktreeId={workspaceId} />
                     {age ? (
-                      <span className="ml-auto shrink-0 text-3xs leading-none text-muted-foreground tabular-nums">
+                      <span className="ml-auto shrink-0 whitespace-nowrap text-3xs leading-none text-muted-foreground tabular-nums">
                         {age}
                       </span>
                     ) : null}

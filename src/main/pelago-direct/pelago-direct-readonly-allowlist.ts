@@ -19,6 +19,8 @@ import {
 export type DirectReadSandboxOptions = {
   /** Canonical directories allowed ONLY for read-only inspection (e.g. skill dirs, registered workspaces). */
   readonlyAllowedDirs?: readonly string[]
+  /** Those of `readonlyAllowedDirs` that are homes of employees below this one. */
+  subordinateHomes?: readonly string[]
   /** Exact canonical regular file paths allowed ONLY for read-only inspection (e.g. session attachments). */
   readonlyAllowedFiles?: readonly string[]
 }

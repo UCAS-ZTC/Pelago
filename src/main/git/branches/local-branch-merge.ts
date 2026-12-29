@@ -14,6 +14,7 @@ import {
   countDirtyEntries,
   detectNonMutatingMergeConflicts,
   hasGitCommitterIdentity,
+  inspectDirtyEntries,
   listPorcelainWorktrees,
   localBranchExists,
   resolveLocalTargetBranch,
@@ -108,20 +109,16 @@ export async function previewLocalBranchMerge(input: {
   const mainCheckout = worktrees.find((w) => !w.bare && !w.prunable)
   const targetCheckoutPath = targetWt?.path ?? mainCheckout?.path ?? null
   if (!targetCheckoutPath) {
-    return basePreviewFail(
-      input,
-      'git_error',
-      'Repository has no active non-bare checkout available for local merge.',
-      { sourceBranch, targetBranch }
-    )
+    return basePreviewFail(input, 'git_error', 'Repository has no active non-bare checkout available for local merge.', { sourceBranch, targetBranch })
   }
 
-  const [sourceDirtyCount, targetDirtyCount, stats, hasIdentity] = await Promise.all([
+  const [sourceDirtyCount, targetDirty, stats, hasIdentity] = await Promise.all([
     countDirtyEntries(input.worktreePath),
-    countDirtyEntries(targetCheckoutPath),
+    inspectDirtyEntries(targetCheckoutPath),
     computeBranchDiffStats(input.repoPath, targetBranch, sourceBranch),
     hasGitCommitterIdentity(input.repoPath)
   ])
+  const { count: targetDirtyCount, files: targetDirtyFiles } = targetDirty
   const sourceClean = sourceDirtyCount === 0
   const targetClean = targetDirtyCount === 0
 
@@ -170,6 +167,8 @@ export async function previewLocalBranchMerge(input: {
     sourceDirtyCount: Math.max(0, sourceDirtyCount),
     targetClean,
     targetDirtyCount: Math.max(0, targetDirtyCount),
+    ...(targetDirtyFiles.length > 0 ? { targetDirtyFiles } : {}),
+    hasIdentity,
     aheadCount: stats.aheadCount,
     behindCount: stats.behindCount,
     changedFileCount: stats.changedFileCount,

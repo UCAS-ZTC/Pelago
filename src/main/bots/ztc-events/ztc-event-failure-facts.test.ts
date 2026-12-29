@@ -1,7 +1,17 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { AutomationRun } from '../../../shared/automations/history/automation-run'
-import { automationRunErrorText, turnFailureOwner, turnFailureResult } from './ztc-event-failure-facts'
-import { emitLocalGitChangedToZtcEvents } from './ztc-event-producers'
+import {
+  automationRunErrorText,
+  failedTaskFacts,
+  isTransientModelFailureError,
+  runNeedsNoAttention,
+  startOfReply,
+  TRANSIENT_CHAT_FAILURE_WINDOW_MS,
+  TransientChatFailureTracker,
+  turnFailureOwner,
+  turnFailureResult
+} from './ztc-event-failure-facts'
+import { emitLocalGitChangedToZtcEvents, isUserInitiatedTurnInSnapshot } from './ztc-event-producers'
 
 const runtimeWith = (...runs: Partial<AutomationRun>[]) => ({
   listAutomationRuns: () => runs as AutomationRun[]
@@ -26,11 +36,196 @@ describe('failure facts', () => {
     expect(turnFailureOwner(runtimeWith(), base)).toEqual({})
   })
 
+  it('passes on what was said, never the code for having nothing to say', () => {
+    expect(startOfReply('NO_REPLY')).toBe('')
+    expect(startOfReply('Checked the inbox.\nNO_REPLY')).toBe('Checked the inbox.')
+    expect(startOfReply('x'.repeat(900))).toHaveLength(500)
+    expect(startOfReply('Done.\n```orca-result\n{"ok":true}\n```')).toBe('Done.')
+  })
+
+  it('says who does a failed task, what it asks for and how it last went', () => {
+    const run = (id: string, scheduledFor: number, status: AutomationRun['status'], automationId = 'a1') => ({
+      id, automationId, scheduledFor, status
+    })
+    const runtime = {
+      ...runtimeWith(run('r1', 10, 'completed'), run('r2', 20, 'dispatch_failed'), run('r3', 30, 'skipped_missed'),
+        run('r4', 40, 'completed'), run('r5', 50, 'completed'), run('x', 60, 'completed', 'a2'), run('now', 70, 'dispatch_failed')),
+      bots: { list: () => [{ id: 'b1', name: 'Li' }] }
+    }
+    const automation = { prompt: 'Sum up sales', bot: { botId: 'b1', runsIn: 'new', resultsTo: 'chat' } } as const
+    expect(failedTaskFacts(runtime, automation, { id: 'now', automationId: 'a1' })).toEqual({
+      doneBy: 'Li',
+      task: 'Sum up sales',
+      earlierRuns: [{ at: 50, ok: true }, { at: 40, ok: true }, { at: 20, ok: false }]
+    })
+    expect(failedTaskFacts(runtime, undefined, { id: 'y', automationId: 'a3' })).toEqual({ earlierRuns: [] })
+  })
+
+  it('calls nobody for a run that somebody stopped or that was skipped on purpose', () => {
+    const run = (status: AutomationRun['status'], errorCode?: string) => runNeedsNoAttention({ status, errorCode })
+    expect(run('dispatch_failed', 'stopped')).toBe(true)
+    expect(run('dispatch_failed', 'runCancelled')).toBe(true)
+    expect(run('skipped_precheck')).toBe(true)
+    expect(run('skipped_missed')).toBe(true)
+    expect(run('skipped_unavailable', 'botPaused')).toBe(true)
+    // Only the owner can sign in, so they have to hear of it.
+    expect(run('skipped_needs_interactive_auth')).toBe(false)
+    expect(run('dispatch_failed')).toBe(false)
+    expect(run('dispatch_failed', 'agentInterrupted')).toBe(false)
+    expect(run('completed')).toBe(false)
+  })
+
   it('names the product in a stored run error', () => {
     expect(automationRunErrorText({ error: 'Orca stopped before this run could launch.' })).toBe(
       'Pelago stopped before this run could launch.'
     )
     expect(automationRunErrorText({ error: null })).toBeNull()
+  })
+
+  it('recognizes transient model network and busy-service errors without catching auth, billing, or local errors', () => {
+    for (const transient of [
+      'upstream_stream_reset: Upstream connection closed unexpectedly mid-stream.',
+      'upstream_network_error: connect ECONNREFUSED 127.0.0.1:11434',
+      'upstream_timeout: Upstream connection timed out after 30000ms.',
+      'HTTP 429 Too Many Requests',
+      '[HTTP 429] Rate limit reached',
+      'Upstream request failed with HTTP 502.',
+      '[HTTP 503] Service Unavailable',
+      'HTTP 504 Gateway Timeout',
+      '[HTTP 529] Overloaded',
+      'Upstream connection timed out after 30000ms.',
+      'fetch failed'
+    ]) {
+      expect(isTransientModelFailureError(transient)).toBe(true)
+    }
+
+    for (const nonTransient of [
+      '',
+      null,
+      undefined,
+      'HTTP 401 Unauthorized',
+      'HTTP 403 Forbidden',
+      'HTTP 500 Internal Server Error',
+      '[HTTP 429] insufficient_quota: You exceeded your current quota',
+      'upstream_html_response: Upstream returned an HTML page instead of API JSON.',
+      'The disk is full'
+    ]) {
+      expect(isTransientModelFailureError(nonTransient)).toBe(false)
+    }
+  })
+
+  it('suppresses triage for user-initiated transient chat failures until a bot hits 3 within 30 minutes', () => {
+    const tracker = new TransientChatFailureTracker()
+    const base = {
+      sessionId: 'chat-1',
+      failed: true,
+      delegated: false,
+      homeChatId: 'chat-1',
+      botId: 'writer',
+      error: 'upstream_stream_reset: socket closed',
+      userInitiated: true,
+      transientTracker: tracker
+    }
+    const t0 = 1_000_000
+
+    // 1st and 2nd transient errors in 30 min are marked transientHandled.
+    expect(turnFailureOwner(runtimeWith(), { ...base, now: t0 })).toEqual({ transientHandled: true })
+    expect(turnFailureOwner(runtimeWith(), { ...base, now: t0 + 5 * 60_000 })).toEqual({
+      transientHandled: true
+    })
+    // Another bot has an independent counter.
+    expect(turnFailureOwner(runtimeWith(), { ...base, botId: 'other', now: t0 + 6 * 60_000 })).toEqual({
+      transientHandled: true
+    })
+    // 3rd transient error for the same bot within 30 min escalates normally (no transientHandled).
+    expect(turnFailureOwner(runtimeWith(), { ...base, now: t0 + 10 * 60_000 })).toEqual({})
+
+    // Once earlier timestamps age past 30 min, suppression resumes until 3 occur in the new window.
+    const later = t0 + TRANSIENT_CHAT_FAILURE_WINDOW_MS + 11 * 60_000
+    expect(turnFailureOwner(runtimeWith(), { ...base, now: later })).toEqual({
+      transientHandled: true
+    })
+
+    // Non-user-initiated turns, non-transient errors, delegations, and automations keep existing behavior.
+    expect(turnFailureOwner(runtimeWith(), { ...base, userInitiated: false, now: later + 1 })).toEqual(
+      {}
+    )
+    expect(
+      turnFailureOwner(runtimeWith(), { ...base, error: 'HTTP 401 Unauthorized', now: later + 2 })
+    ).toEqual({})
+    expect(
+      turnFailureOwner(runtimeWith(), { ...base, delegated: true, now: later + 3 })
+    ).toEqual({ delegationHandled: true })
+    expect(
+      turnFailureOwner(runtimeWith({ chatSessionId: 'chat-1', status: 'dispatched' }), {
+        ...base,
+        now: later + 4
+      })
+    ).toEqual({ automationHandled: true })
+  })
+
+  it('distinguishes user-typed chat turns from connector wakes and host-originated turns', () => {
+    const turnItem = {
+      itemId: 'turn-row-1',
+      revision: 1,
+      sequence: 2,
+      observedAt: 2000,
+      body: {
+        kind: 'turn' as const,
+        turnId: 't1',
+        state: 'completed' as const,
+        outcome: 'failure' as const,
+        userItemId: 'orca:msg-1',
+        startedAt: 1000,
+        completedAt: 2000
+      }
+    }
+    const baseUserMsg = {
+      itemId: 'orca:msg-1',
+      revision: 1,
+      sequence: 1,
+      observedAt: 1000,
+      body: {
+        kind: 'message' as const,
+        role: 'user' as const,
+        state: 'completed' as const,
+        blocks: [{ type: 'text' as const, text: 'hello' }]
+      }
+    }
+    const clientSend = {
+      clientMessageId: 'msg-1',
+      origin: 'client' as const,
+      source: { kind: 'user' as const }
+    }
+    expect(
+      isUserInitiatedTurnInSnapshot(
+        { items: [baseUserMsg, turnItem] as never, submissions: [clientSend] as never },
+        't1'
+      )
+    ).toBe(true)
+    // Event wake stamped origin: 'connector' is not user-initiated.
+    expect(
+      isUserInitiatedTurnInSnapshot(
+        {
+          items: [
+            { ...baseUserMsg, body: { ...baseUserMsg.body, origin: 'connector' } },
+            turnItem
+          ] as never,
+          submissions: [clientSend] as never
+        },
+        't1'
+      )
+    ).toBe(false)
+    // Host-originated send is not user-initiated.
+    expect(
+      isUserInitiatedTurnInSnapshot(
+        {
+          items: [baseUserMsg, turnItem] as never,
+          submissions: [{ clientMessageId: 'msg-1', origin: 'host' }] as never
+        },
+        't1'
+      )
+    ).toBe(false)
   })
 })
 

@@ -5,7 +5,7 @@ import StatusIndicator from '@/components/sidebar/workspace-card/surface/StatusI
 import { useTranslate } from '@/i18n/use-translate'
 import { openBotHomeTab } from '@/lib/bot-catalog'
 import { uiDateTimeFormat } from '@/i18n/ui-intl-formatters'
-import { formatShortTimeAgo } from '../../../../shared/time-format/short-time-ago'
+import { formatUiShortTimeAgo } from '@/i18n/short-time-ago'
 import { cn } from '@/lib/class-names'
 import { useBotUsageLimitStopIndex } from './use-bot-usage-limit-stops'
 import { UsageLimitStopMark } from './BotUsageLimitMark'
@@ -321,11 +321,11 @@ export function BotChatTreeGroup({
                 {chat.lastActiveAt > 0 ? (
                   <span
                     className={cn(
-                      'text-2xs text-muted-foreground tabular-nums',
+                      'whitespace-nowrap text-2xs text-muted-foreground tabular-nums',
                       botChatHasMenu(chat) && MENU_TAKES_PLACE
                     )}
                   >
-                    {formatShortTimeAgo(chat.lastActiveAt)}
+                    {formatUiShortTimeAgo(chat.lastActiveAt, undefined, t)}
                   </span>
                 ) : null}
                 <BotChatMoreButton

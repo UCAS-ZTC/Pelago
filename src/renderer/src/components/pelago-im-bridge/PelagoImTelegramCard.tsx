@@ -126,7 +126,7 @@ export function PelagoImTelegramCard({
         toast.warning(
           t(
             'pelago.imBridge.telegram.missingCredentials',
-            'Enter a Telegram Bot Token (@BotFather) before enabling this channel.'
+            'Enter a Telegram Bot Token (@BotFather) before turning this on.'
           )
         )
         return
@@ -198,7 +198,7 @@ export function PelagoImTelegramCard({
           <p className="text-2xs text-muted-foreground">
             {t(
               'pelago.imBridge.telegram.subtitle',
-              'Official Bot API long polling (zero webhook or public IP; supports system proxy & mirror).'
+              'Connects directly to Telegram (no public webhook needed; works with system proxy or mirror).'
             )}
           </p>
         </div>
@@ -245,7 +245,7 @@ export function PelagoImTelegramCard({
           <Select value={defaultBotId} disabled={disabled} onValueChange={(val) => setDraft((prev) => ({ ...prev, defaultBotId: val }))}>
             <SelectTrigger id="im-telegram-bot" size="xs" density="compact" className="w-full" aria-label={defaultBotLabel}><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value={AUTO_BOT_VALUE}>{t('pelago.imBridge.common.defaultBotAuto', '$chief / First active employee')}</SelectItem>
+              <SelectItem value={AUTO_BOT_VALUE}>{t('pelago.imBridge.common.defaultBotAuto', 'Chief / First active employee')}</SelectItem>
               {bots.map((bot) => <SelectItem key={bot.id} value={bot.id}>{bot.name}</SelectItem>)}
             </SelectContent>
           </Select>
@@ -265,7 +265,7 @@ export function PelagoImTelegramCard({
             <div className="text-3xs text-muted-foreground">
               {t(
                 'pelago.imBridge.telegram.useSystemProxyDesc',
-                'Automatically reuses OS / Clash / v2rayN / Surge proxy settings on desktop.'
+                'Automatically uses your desktop system proxy (such as Clash, v2rayN, or Surge).'
               )}
             </div>
           </div>
@@ -303,7 +303,7 @@ export function PelagoImTelegramCard({
           <span className="min-w-0 break-words">
             {t(
               'pelago.imBridge.telegram.missingCredentials',
-              'Enter a Telegram Bot Token (@BotFather) before enabling this channel.'
+              'Enter a Telegram Bot Token (@BotFather) before turning this on.'
             )}
           </span>
         </div>
@@ -313,7 +313,7 @@ export function PelagoImTelegramCard({
         <div className="flex flex-wrap items-center gap-1.5">
           {cfg.hasSecret ? (
             <Badge variant="outline">
-              {t('pelago.imBridge.common.vaultStored', 'Secret in OS vault')}
+              {t('pelago.imBridge.common.vaultStored', 'Key saved encrypted')}
             </Badge>
           ) : null}
         </div>

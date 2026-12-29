@@ -160,7 +160,7 @@ export function PelagoPipelineBlueprintImportDialog({
             )
           } else {
             toast.success(
-              t('pelago.pipelines.blueprintImported', 'Imported pipeline "{{name}}".', {
+              t('pelago.pipelines.blueprintImported', 'Imported workflow "{{name}}".', {
                 name: payload.name
               })
             )
@@ -171,7 +171,7 @@ export function PelagoPipelineBlueprintImportDialog({
           toast.error(
             err instanceof Error
               ? err.message
-              : t('pelago.pipelines.importFailed', 'Could not import the pipeline.')
+              : t('pelago.pipelines.importFailed', 'Could not import the workflow.')
           )
         }
       },
@@ -185,11 +185,11 @@ export function PelagoPipelineBlueprintImportDialog({
     <Dialog open={open} onOpenChange={(next) => !next && resetAndClose()}>
       <DialogContent size="form">
         <DialogHeader>
-          <DialogTitle>{t('pelago.pipelines.importTitle', 'Import an SOP pipeline')}</DialogTitle>
+          <DialogTitle>{t('pelago.pipelines.importTitle', 'Import a workflow')}</DialogTitle>
           <DialogDescription>
             {t(
               'pelago.pipelines.importDesc',
-              'Import a pipeline file someone shared (.pelago-pipeline.json). Keys in the file are removed, and its schedule starts turned off.'
+              'Import a workflow file someone shared (.pelago-pipeline.json). Keys in the file are removed, and its schedule starts turned off.'
             )}
           </DialogDescription>
         </DialogHeader>
@@ -289,7 +289,7 @@ export function PelagoPipelineBlueprintImportDialog({
                     <span>
                       {t(
                         'pelago.pipelines.importShellGateWarning',
-                        'This pipeline runs commands on your computer. Read the contents carefully before you allow it.'
+                        'This workflow runs commands on your computer. Read the contents carefully before you allow it.'
                       )}
                     </span>
                   </div>
@@ -304,7 +304,7 @@ export function PelagoPipelineBlueprintImportDialog({
                           {gate.sourcePipelineId
                             ? ` ${t(
                                 'pelago.pipelines.importShellGateTransitive',
-                                '(via subpipeline {{id}})',
+                                '(via sub-workflow {{id}})',
                                 { id: gate.sourcePipelineId }
                               )}`
                             : ''}
@@ -322,13 +322,13 @@ export function PelagoPipelineBlueprintImportDialog({
                       onCheckedChange={setAllowShellGates}
                       aria-label={t(
                         'pelago.pipelines.allowShellGatesImport',
-                        'Allow shell gate commands in imported blueprint'
+                        'I reviewed and allow these check commands'
                       )}
                     />
                     <span>
                       {t(
                         'pelago.pipelines.allowShellGatesImport',
-                        'I reviewed and allow these shell gate commands'
+                        'I reviewed and allow these check commands'
                       )}
                     </span>
                   </label>
@@ -343,7 +343,7 @@ export function PelagoPipelineBlueprintImportDialog({
             {t('pelago.common.cancel', 'Cancel')}
           </Button>
           <Button size="sm" disabled={!canSubmit || importing} onClick={() => void handleImport()}>
-            {t('pelago.pipelines.importConfirm', 'Import Pipeline')}
+            {t('pelago.pipelines.importConfirm', 'Import Workflow')}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -523,7 +523,7 @@ describe('Pelago Company Snapshot headBotId preservation, merge defaults, and im
     expect(msg).toContain('2 departments')
     expect(msg).toContain('3 employees')
     expect(msg).toContain('2 topics')
-    expect(msg).toContain('1 pipelines')
+    expect(msg).toContain('1 workflows')
     expect(msg).toContain('2 route groups')
   })
 

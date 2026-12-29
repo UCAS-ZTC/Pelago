@@ -161,6 +161,8 @@ export function PelagoOrgTidyBanner({
             '{{count}} employees report directly to {{owner}}. Move them under {{chief}} or into a new {{unit}}, so that their results are collected for you.',
             {
               count: detachedCount,
+              defaultValue_one:
+                '{{count}} employee reports directly to {{owner}}. Move them under {{chief}} or into a new {{unit}}, so that their results are collected for you.',
               owner: terms.ownerLabel,
               chief: chiefName,
               unit: terms.departmentLabel

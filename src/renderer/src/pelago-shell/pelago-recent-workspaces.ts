@@ -305,7 +305,7 @@ export function reopenRecentWorkspace(item: PelagoRecentWorkspaceItem): void {
   const outcome = activateAndRevealWorkspaceWithOutcome(item.id, { navigationIntent: 'user-open', executionHostId: item.hostId })
   if ('refused' in outcome) {
     if (!outcome.refused.failureNotified) {
-      toast.error(translate('pelago.welcomeHub.workspaceUnavailable', '工作区已不存在或当前主机未连接'))
+      toast.error(translate('pelago.welcomeHub.workspaceUnavailable', 'Workspace no longer exists or host is disconnected'))
     }
     return
   }

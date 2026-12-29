@@ -175,6 +175,7 @@ overrides:
   react-native-svg@15.16.0>css-select: 7.0.0
   jsdom@20.0.3>parse5: 8.1.1
   '@types/jsdom@20.0.1>parse5': 8.1.1
+  node-forge@<1.5.0: 1.5.0
 
 patchedDependencies:
   '@xterm/addon-webgl@0.20.0-beta.329': 950cfe01a8340b07dc7510a2909f32d9c449542e225cff6f031490b8689c6b8c
@@ -5486,8 +5487,8 @@ packages:
       encoding:
         optional: true
 
-  node-forge@1.4.4:
-    resolution: {integrity: sha512-T6VRRpF3+czIGcXW/LOeoD7Ej28d8CF1UMEAbJyJRUtYMvyXAgxUPW2kbUibumvV9LiUQAznJOFyeYclzSJMMg==}
+  node-forge@1.5.0:
+    resolution: {integrity: sha512-tgu4P1sZf7VLoFb6MYApMTG1R2wEItBN7GFtY180fgwO7ePGH7yIzRK97YsRiRJJZZTwEFOHnz+naCvz8DJgMQ==}
     engines: {node: '>= 6.13.0'}
 
   node-int64@0.4.0:
@@ -7954,7 +7955,7 @@ snapshots:
       glob: 14.0.6
       lan-network: 0.2.1
       multitars: 1.0.2
-      node-forge: 1.4.4
+      node-forge: 1.5.0
       npm-package-arg: 11.0.3
       ora: 3.4.0
       picomatch: 4.0.7(patch_hash=7c143f96c9f5a7cdcd18331c90fbedd016aef8b782982a2a6a015fa4087bf28c)
@@ -7990,7 +7991,7 @@ snapshots:
 
   '@expo/code-signing-certificates@0.0.7':
     dependencies:
-      node-forge: 1.4.4
+      node-forge: 1.5.0
 
   '@expo/config-plugins@58.0.11(supports-color@8.1.1)(typescript@7.0.2)':
     dependencies:
@@ -12908,7 +12909,7 @@ snapshots:
     dependencies:
       whatwg-url: 5.0.0
 
-  node-forge@1.4.4: {}
+  node-forge@1.5.0: {}
 
   node-int64@0.4.0: {}
 

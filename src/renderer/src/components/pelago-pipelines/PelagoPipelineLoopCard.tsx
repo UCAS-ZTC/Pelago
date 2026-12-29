@@ -156,7 +156,7 @@ export function PelagoPipelineLoopCard({
                 {t('pelago.pipelines.targetChief', 'Chief of Staff')}
               </SelectItem>
               <SelectItem value="$manager">
-                {t('pelago.pipelines.targetManager', '$manager (Manager)')}
+                {t('pelago.pipelines.targetManager', 'Direct manager')}
               </SelectItem>
               {bots.map((bot) => (
                 <SelectItem key={bot.id} value={bot.id}>

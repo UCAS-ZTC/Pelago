@@ -6,9 +6,8 @@ import {
   type BotMemoryTopics,
   botMemoryTopicsKey,
   botMemoryTopicsUpdateText,
-  botMemoryUpdateText,
   botMemoryKnown,
-  botSoulUpdateText,
+  botSoulFingerprint,
   botTurnFingerprint as fingerprint,
   readBotMemoryTopics
 } from './bot-turn-memory-update'
@@ -23,8 +22,8 @@ import {
 } from './bot-turn-linked-skills'
 import type { BotTurnContext, BotFirstRun, Held } from './bot-turn-context-types'
 import type { StructuredAgentSessionTurnContextPlan as TurnPlan } from '../native-chat/agent-session-wire/structured-agent-session-turn-context'
-import { botLaunchedInstructions, withBotRulesUpdate } from './bot-turn-rules-update'
-import { type BotTurnGiven as Given, launchedBotTurnGiven } from './bot-turn-given'
+import { type BotHeldFiles, botLaunchedInstructions, withBotRulesUpdate } from './bot-turn-rules-update'
+import { type BotTurnGiven as Given, botFileUpdates, launchedBotTurnGiven } from './bot-turn-given'
 import { writesHomeFile } from './bot-turn-source'
 import {
   besideTurn,
@@ -38,6 +37,7 @@ import { readBotHomeFiles } from './bot-preamble'
 import type { BotHomeFilesystem } from './bot-home'
 import { type BotMemoryRecord, createBotMemoryRecord, tagBotMemoryFile } from './bot-memory-record'
 import { readdGuard } from './bot-memory-readd-guard'
+import { memoryLinesTakenOut } from './bot-memory-taken-out'
 
 import { writeBotTurnMemoryReceipt } from './bot-turn-memory-receipt'
 import { readTurnWithRescue } from './pelago-bot-chat-merge-context'
@@ -94,9 +94,9 @@ export function createBotTurnContext(
     return given.get(sessionId) ?? entry
   }
   /** Orca's Tools and Rules, under the bot's current name, go first, where they outrank memory. */
-  const withOrcaRules = (sessionId: string, entry: Given, held: Held, plan: TurnPlan | null) => {
+  const withOrcaRules = (sessionId: string, entry: Given, held: Held, plan: TurnPlan | null, files: BotHeldFiles = entry) => {
     const known = { ...entry.orcaRules, name: currentBotName(entry.botId) ?? entry.orcaRules.name }
-    return withBotRulesUpdate(known, held, plan, (orcaRules) => update(sessionId, { orcaRules }))
+    return withBotRulesUpdate(known, held, plan, files, (orcaRules) => update(sessionId, { orcaRules }))
   }
   return {
     launched: (sessionId, botId, folder, files, delivered, orcaRules) => {
@@ -127,7 +127,7 @@ export function createBotTurnContext(
     // a person's words.
     launchedInstructions: (sessionId) => {
       const entry = given.get(sessionId)
-      return entry ? botLaunchedInstructions(entry.orcaRules) : null
+      return entry ? botLaunchedInstructions(entry.orcaRules, entry) : null
     },
     launchUpdate: async (sessionId, message, held) => {
       const stored = given.get(sessionId)
@@ -171,7 +171,7 @@ export function createBotTurnContext(
         recentChats(stored.botId, sessionId).catch(() => null),
         readTurnWithRescue(stored, sessionId, unansweredQuestionNote, message, clientMessageId)
       ])
-      const soul = fingerprint(files.soul)
+      const soul = botSoulFingerprint(files.soul)
       const memory = fingerprint(files.memory)
       const memoryRecord = record.version(entry.botId)
       update(sessionId, {
@@ -182,22 +182,18 @@ export function createBotTurnContext(
       })
       const skillsNow = skillsUpdate(entry)
       const rules = firstRun.rules(entry.botId, sessionId, files.soul)
-      const memoryNow =
-        memory !== entry.memory ? botMemoryUpdateText(entry.memoryText, files.memory) : null
+      const { soulNow, memoryNow, ...news } = botFileUpdates(entry, files, { soul, memory })
       const topicsNow = entry.topics ? botMemoryTopicsUpdateText(entry.topics, topics) : null
       const others = recent && recent.key !== entry.recentChats ? recent.text : null
-      const soulNow = soul !== entry.soul ? botSoulUpdateText(files.soul) : null
       // The row names only a file that differs from what the chat last had, not a resume's resend.
-      const hadSoul = entry.soul ?? entry.lastHad.soul
-      const hadMemory = entry.memory ?? entry.lastHad.memory
       const changed: BotContextChange[] = [
-        ...(soul !== hadSoul ? ['soul' as const] : []),
-        ...((memoryNow && memory !== hadMemory) || topicsNow ? ['memory' as const] : [])
+        ...(news.soulChanged ? ['soul' as const] : []),
+        ...(news.memoryChanged || topicsNow ? ['memory' as const] : [])
       ]
       const workNotes = [work, unanswered?.text].filter(Boolean)
       const updates = [soulNow, memoryNow, topicsNow, skillsNow?.text, others].filter(Boolean)
       if (updates.length === 0 && !rules && workNotes.length === 0) {
-        return withOrcaRules(sessionId, entry, held, null)
+        return withOrcaRules(sessionId, entry, held, null, { soul, memory })
       }
       return withOrcaRules(sessionId, entry, held, {
         text: [...(rules ? [rules] : []), ...updates, ...workNotes].join('\n\n'),
@@ -215,7 +211,7 @@ export function createBotTurnContext(
             ...(skillsNow ? { skills: skillsNow.skills } : {})
           })
         )
-      })
+      }, { soul, memory })
     },
     handedOver: (sessionId) =>
       update(sessionId, { memoryAtStart: null, topicsAtStart: null, receiptAtStart: null }),
@@ -268,7 +264,7 @@ export function createBotTurnContext(
             // Not known yet: everything in the file is new.
             const before = recorded ?? ''
             const keepOut = await readdGuard(fs, entry, record, turn)
-            const tagged = await tagBotMemoryFile(fs, entry.folder, before, label, keepOut)
+            const tagged = await tagBotMemoryFile(fs, entry.folder, before, label, keepOut, memoryLinesTakenOut(turn))
             await writeBotTurnMemoryReceipt(
               {
                 botId: entry.botId,
@@ -316,7 +312,7 @@ export function createBotTurnContext(
               !record.changedBesides(entry.botId, sessionId, now.memoryRecord)
             update(sessionId, {
               scannedThrough: scanned,
-              ...(botWrote('SOUL.md') ? { soul: fingerprint(soul) } : {}),
+              ...(botWrote('SOUL.md') ? { soul: botSoulFingerprint(soul) } : {}),
               ...(ownMemory
                 ? {
                     memory,

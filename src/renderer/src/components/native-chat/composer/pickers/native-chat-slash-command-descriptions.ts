@@ -74,7 +74,7 @@ const SHARED_SLASH_COMMAND_DESCRIPTIONS: SlashCommandDescriptionCopy = {
     'List, run, or control SOP pipelines': () =>
       translate(
         'components.native-chat.slashCommandDescriptions.pipeline',
-        'List, run, or control SOP pipelines'
+        'List, run, or control workflows'
       )
   }
 }

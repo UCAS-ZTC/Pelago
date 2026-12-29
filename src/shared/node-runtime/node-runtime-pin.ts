@@ -27,7 +27,11 @@ export const COMPAT_SERVER_TARGET_BASES: Record<CompatServerTarget, ServerTarget
 }
 
 // Include every target for Windows SSH node-pty/ConPTY slots (D5), although managed orcad launch remains POSIX-only (orcad-remote-host-support.ts).
-export const ORCAD_TEMPLATE_TARGETS: readonly ServerTarget[] = SERVER_TARGETS
+// Remote Macs are out of scope for now, so no release waits for a macOS build machine. To bring them back:
+// drop this filter, and add the two slots to MATRIX_SLOTS and to pelago-release-windows.yml.
+export const ORCAD_TEMPLATE_TARGETS: readonly ServerTarget[] = SERVER_TARGETS.filter(
+  (target) => !target.startsWith('darwin-')
+)
 
 export type NodeRuntimePin = {
   version: string

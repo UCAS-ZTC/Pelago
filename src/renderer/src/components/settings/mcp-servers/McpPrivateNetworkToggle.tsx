@@ -32,7 +32,7 @@ export function McpPrivateNetworkToggle({
         <span className="block text-muted-foreground">
           {t(
             'settings.mcpServers.connection.allowPrivateNetworkHint',
-            'Enable when an intranet domain resolves to a private IP (e.g. 10.x / 192.168.x / Tailscale). Cloud metadata endpoints remain blocked.'
+            'Turn on only if an internal address points to your private network (such as 10.x, 192.168.x, or Tailscale). Cloud metadata addresses stay blocked.'
           )}
         </span>
       </label>

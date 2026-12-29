@@ -107,10 +107,10 @@ export function ZtcSharedSoulEditor({
 
   const handleDiscard = async (): Promise<void> => {
     const ok = await confirmDiscard({
-      title: t('ztc.shared.discardSoulTitle', 'Discard unsaved SOUL.md edits?'),
+      title: t('ztc.shared.discardSoulTitle', 'Discard unsaved changes?'),
       description: t(
         'ztc.shared.discardSoulDesc',
-        'Your changes to the shared instructions are not saved and will be lost.'
+        'Your changes to company rules are not saved and will be lost.'
       )
     })
     if (!ok) {
@@ -137,7 +137,7 @@ export function ZtcSharedSoulEditor({
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0 space-y-0.5">
             <h2 className="text-sm font-semibold text-foreground">
-              {t('ztc.shared.tabInstructions', 'Shared Instructions')}
+              {t('ztc.shared.tabInstructions', 'Company Rules')}
             </h2>
             <p className="max-w-[72ch] text-2xs leading-relaxed text-muted-foreground">
               {t(
@@ -181,11 +181,11 @@ export function ZtcSharedSoulEditor({
         legacySoulConflictAttr
         conflictTitle={t(
           'ztc.shared.soulConflictTitle',
-          'SOUL.md changed on disk — your draft was preserved'
+          'Company rules changed elsewhere — your draft is safe'
         )}
         conflictDetail={t(
           'ztc.shared.soulConflictDetail',
-          'Another session or employee updated SOUL.md since you opened it. Choose whether to overwrite disk with your draft or reload the latest disk version.'
+          'Someone or an employee updated company rules since you opened this page. Choose whether to overwrite with your draft or load the latest version.'
         )}
         onReloadDisk={onReloadConflict}
         onOverwriteMine={onOverwriteConflict}
@@ -220,7 +220,7 @@ export function ZtcSharedSoulEditor({
             ? 'min-h-[clamp(12rem,36dvh,20rem)] flex-1 resize-none'
             : 'min-h-[12rem]'
         }
-        aria-label={t('ztc.shared.instructionsAria', 'Shared global bot instructions')}
+        aria-label={t('ztc.shared.instructionsAria', 'Company rules for all employees')}
       />
       <div
         className={cn(
@@ -230,10 +230,12 @@ export function ZtcSharedSoulEditor({
       >
         <span
           title={soulDisplayPath}
-          className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md bg-muted/45 px-2 py-1 font-mono text-2xs text-muted-foreground"
+          className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md bg-muted/45 px-2 py-1 text-2xs text-muted-foreground"
         >
           <FileText className="size-3 shrink-0 text-muted-foreground/80" aria-hidden />
-          <span className="truncate">{soulDisplayPath}</span>
+          <span className="truncate">
+            {t('pelago.shared.soul.fileLabel', 'Saved locally')}
+          </span>
         </span>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           {dirty ? (

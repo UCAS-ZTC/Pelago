@@ -45,14 +45,13 @@ export const ORCAD_PREBUILDS_DIR = join(ROOT, 'out', 'orcad-prebuilds')
 const PREBUILDS_DIR = ORCAD_PREBUILDS_DIR
 const WORK_DIR = join(ROOT, 'out', 'orcad-prebuild-work')
 
-/** Every slot a shipped matrix must fill. The single source of truth for the matrix. */
+/** Every slot a shipped matrix must fill. The single source of truth for the matrix.
+ *  Remote Macs are out of scope for now: see ORCAD_TEMPLATE_TARGETS. */
 export const MATRIX_SLOTS = [
   'linux-x64-glibc',
   'linux-arm64-glibc',
   'linux-x64-musl',
   'linux-arm64-musl',
-  'darwin-x64',
-  'darwin-arm64',
   'win32-x64',
   'win32-arm64'
 ]

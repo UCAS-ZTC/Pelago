@@ -1,6 +1,7 @@
 // Pure validation & payload construction helper for PelagoPipelineComposerSheet.
 import { validatePipelineAstStructure } from '../../../../shared/ztc-bots/pelago-pipeline-ast-checks'
 import { validatePipelineCron } from '../../../../shared/ztc-bots/pelago-pipeline-cron'
+import { fillNewPipelineStepDefaultTitles } from '../../../../shared/ztc-bots/pelago-pipeline-step-title'
 import type {
   PelagoPipelineDefinition,
   PelagoPipelineSchedule,
@@ -11,6 +12,7 @@ import {
   validateDefaultStateEntries,
   type PelagoDefaultStateEntry
 } from './PelagoPipelineDefaultStateEditor'
+import { collectAllPipelineNodeIds, stepWithoutWords } from './pelago-pipeline-step-helpers'
 import { SHARED_EXPORTS_WORKTREE_VALUE } from './use-pelago-pipeline-actions'
 
 export function resolveInitialComposerWorktreeId(
@@ -60,14 +62,28 @@ export function buildComposerUpsertPayload(params: {
   scheduleInputEntries: readonly PelagoDefaultStateEntry[]
   defaultStateEntries: readonly PelagoDefaultStateEntry[]
   rootNode: PelagoPipelineSequenceNode
+  defaultStepTitle?: (n: number) => string
   messages: {
     nameRequired: string
     invalidCostCap: string
+    stepNeedsWords: (title: string) => string
   }
 }): ComposerPayloadValidationResult {
   const trimmedName = params.name.trim()
   if (!trimmedName) {
     return { ok: false, error: params.messages.nameRequired }
+  }
+  const existingNodeIds = params.editing
+    ? collectAllPipelineNodeIds(params.editing.rootNode)
+    : new Set<string>()
+  const resolvedRootNode = fillNewPipelineStepDefaultTitles(
+    params.rootNode,
+    existingNodeIds,
+    params.defaultStepTitle
+  )
+  const unwritten = stepWithoutWords(resolvedRootNode)
+  if (unwritten) {
+    return { ok: false, error: params.messages.stepNeedsWords(unwritten.title || unwritten.id) }
   }
   const trimmedCost = params.maxTotalCostUsd.trim()
   let validatedCost: number | null = null
@@ -91,7 +107,7 @@ export function buildComposerUpsertPayload(params: {
   const hasScheduleInput = Object.keys(scheduleInput).length > 0
 
   const astError = validatePipelineAstStructure(
-    params.rootNode,
+    resolvedRootNode,
     defaultState,
     params.editing?.pipelineId
   )
@@ -150,7 +166,7 @@ export function buildComposerUpsertPayload(params: {
       name: trimmedName,
       description: params.description.trim() || null,
       enabled: params.editing?.enabled ?? true,
-      rootNode: params.rootNode,
+      rootNode: resolvedRootNode,
       defaultState,
       defaultWorktreeId: chosenWorktreeId,
       requiresWorkspace: params.requiresWorkspace,

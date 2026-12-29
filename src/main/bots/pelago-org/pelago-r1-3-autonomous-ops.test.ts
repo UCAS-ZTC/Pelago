@@ -134,6 +134,8 @@ function makeRuntime(bots: Bot[]) {
         listDepartments: async () => [{ deptId: 'dept-eng', name: 'Engineering', headBotId: 'bot-lead' }],
         listDelegations: async () => [],
         listProposals: async () => [],
+        listMemoryProposals: async () => [],
+        listOwnerProposals: async () => [],
         createProposal: async (payload: Record<string, unknown>) => {
           const rec = { proposalId: `prop-${createdProposals.length + 1}`, ...payload }
           createdProposals.push(rec)

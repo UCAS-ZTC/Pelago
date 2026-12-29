@@ -2,6 +2,7 @@
 // sandbox, and asking the owner about a plain read is noise, so the model is sent to the matching file tool.
 import { posix } from 'node:path'
 import { tokenizeStrictSingleCommand } from './pelago-direct-command-tokenizer'
+import { isStrictReadOnlyShellCommand } from './pelago-direct-readonly-shell'
 
 export type DirectFileReadTool = 'list_files' | 'read_file' | 'grep'
 
@@ -65,4 +66,56 @@ export function directFileToolForReadCommand(
 
 export function directFileToolRedirectReason(tool: DirectFileReadTool): string {
   return `Nothing was run. Reading workspace files needs no shell and no owner approval: call the ${tool} tool instead (list_files for folders, read_file for one file, grep to search).`
+}
+
+/** Changes nothing and tells nothing: the way people start or label a row of commands. */
+const FILLER_COMMANDS: ReadonlySet<string> = new Set(['cd', 'set-location', 'echo', 'write-output', 'write-host'])
+
+/** For `git status; type src\price.js; type package.json`: how to look at each thing without asking anybody.
+ *  Null when one part is more than a look. Nothing of it is run, so a split inside quotes only means null. */
+export function chainedReadsRedirectReason(
+  command: string,
+  scope: { launchDirectory?: string; folders: readonly string[]; actsForOwner?: boolean }
+): string | null {
+  const parts = command
+    .split(/;|&&|\r?\n/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+  if (parts.length < 2) {
+    return null
+  }
+  const alone: string[] = []
+  const withTool: string[] = []
+  for (const part of parts) {
+    const tool = directFileToolForReadCommand(part, scope.launchDirectory, scope.folders)
+    if (tool) {
+      withTool.push(`${tool} for \`${part}\``)
+    } else if (/^git remote (?:-v|--verbose)$/i.test(part)) {
+      // Its addresses may carry a password; the names are enough to go on with.
+      alone.push('`git remote`')
+    } else if (isStrictReadOnlyShellCommand(part, { actsForOwner: scope.actsForOwner })) {
+      alone.push(`\`${part}\``)
+    } else if (
+      !FILLER_COMMANDS.has(tokenizeStrictSingleCommand(part)?.[0]?.text.toLowerCase() ?? '')
+    ) {
+      return null
+    }
+  }
+  if (alone.length + withTool.length === 0) {
+    return null
+  }
+  return [
+    'Nothing was run. These are only looks, and looking needs no approval, one at a time.',
+    ...(alone.length > 0 ? [`Run each by itself: ${alone.join(', ')}.`] : []),
+    ...(withTool.length > 0 ? [`Use a file tool: ${withTool.join(', ')}.`] : [])
+  ].join(' ')
+}
+
+/** How to look without a shell and without asking, for one plain look or a row of them; null for anything else. */
+export function plainLookRedirectReason(
+  command: string,
+  scope: { launchDirectory?: string; folders: readonly string[]; actsForOwner?: boolean }
+): string | null {
+  const tool = directFileToolForReadCommand(command, scope.launchDirectory, scope.folders)
+  return tool ? directFileToolRedirectReason(tool) : chainedReadsRedirectReason(command, scope)
 }

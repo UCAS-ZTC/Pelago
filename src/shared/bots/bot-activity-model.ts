@@ -9,6 +9,7 @@ import type {
 } from '../agent-status/contracts/agent-status-types'
 import type { Automation } from '../automations/automation-definition'
 import type { AutomationRun, AutomationRunStatus } from '../automations/history/automation-run'
+import { wasRunStopped } from '../automations/history/automation-run-stopped'
 import type { Bot } from '../bot-types'
 import type { OrchestrationSessionWorker } from '../orchestration-session-workers'
 import type { ExternalConversationLink } from '../connectors/external-conversation-link'
@@ -196,19 +197,9 @@ function sessionDot(entry: BotActivityStatus | null): AgentDotState | null {
 }
 
 /** The dot a run's own status draws, for a run row without a chat status to show. */
-export function automationRunDot(status: AutomationRunStatus): AgentDotState {
-  switch (getToneForAutomationRunStatus(status)) {
-    case 'running':
-      return 'working'
-    case 'succeeded':
-      return 'done'
-    case 'failed':
-      return 'failed'
-    case 'skipped':
-    case 'never':
-    case 'unknown':
-      return 'idle'
-  }
+export function automationRunDot(run: Pick<AutomationRun, 'status' | 'errorCode'>): AgentDotState {
+  const tone = getToneForAutomationRunStatus(run.status, wasRunStopped(run))
+  return tone === 'running' ? 'working' : tone === 'succeeded' ? 'done' : tone === 'failed' ? tone : 'idle'
 }
 
 /** Still going, or waiting on someone: everything else is finished. */
@@ -311,7 +302,7 @@ export function buildBotActivity(input: BotActivityInput): BotActivity {
       ? chatDot && isLive(chatDot)
         ? chatDot
         : null
-      : automationRunDot(run.status)
+      : automationRunDot(run)
     const row: BotRunRow = {
       kind: 'run',
       key: `run:${run.id}`,

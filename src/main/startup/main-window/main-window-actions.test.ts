@@ -6,11 +6,14 @@ vi.mock('electron', () => ({
   clipboard: { writeText: vi.fn() },
   dialog: { showMessageBox: vi.fn() }
 }))
+const createSystemTray = vi.hoisted(() => vi.fn(() => null))
+vi.mock('../../tray/system-tray', () => ({ createSystemTray, setMacMenuBarIconVisible: vi.fn() }))
 
 import { mainProcessState } from '../main-process-state'
 import { quitTeardownStartGate } from '../quit/quit-teardown-start-gate'
 import { registerUpdaterService } from '../../updater/updater-service-slot'
 import {
+  createSystemTrayDeferred,
   openSettingsFromSystemMenu,
   sendOpenWorktreePalette,
   setMainWindowOpener,
@@ -74,6 +77,7 @@ describe('main-window-actions update quit guards', () => {
     vi.unstubAllEnvs()
     quitTeardownStartGate.resetForTests()
     mainProcessState.mainWindow = null
+    mainProcessState.store = null
   })
 
   it('does not reveal an existing main window or open one once the native install is closing windows', () => {
@@ -124,6 +128,18 @@ describe('main-window-actions update quit guards', () => {
     mainProcessState.mainWindow = null
     showMainWindowFromTray()
     expect(openWindow).not.toHaveBeenCalled()
+  })
+
+  it('leaves no tray icon on a launch that shows no window', () => {
+    vi.stubEnv('ORCA_BACKGROUND_LAUNCH', '1')
+    const getSettings = vi.fn(() => ({}))
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the tray start reads nothing else
+    mainProcessState.store = { getSettings } as never
+
+    createSystemTrayDeferred(createFakeWindow().window)()
+
+    expect(createSystemTray).not.toHaveBeenCalled()
+    expect(getSettings).not.toHaveBeenCalled()
   })
 
   it('reveals an existing window and opens one when not quitting', () => {

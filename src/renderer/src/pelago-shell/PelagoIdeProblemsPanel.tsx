@@ -70,12 +70,12 @@ export function PelagoIdeProblemsPanel(): React.JSX.Element {
       >
         <CheckCircle2 className="size-6 text-workspace-status-review/80" aria-hidden />
         <p className="text-xs font-medium text-foreground">
-          {t('pelago.ide.noProblemsTitle', '没有发现问题')}
+          {t('pelago.ide.noProblemsTitle', 'No problems detected')}
         </p>
         <p className="text-3xs text-muted-foreground">
           {t(
             'pelago.ide.noProblemsDesc',
-            '当前工作区没有合并冲突、检查失败或编辑器诊断错误。'
+            'No merge conflicts, check failures, or editor diagnostics in this workspace.'
           )}
         </p>
       </div>
@@ -87,11 +87,11 @@ export function PelagoIdeProblemsPanel(): React.JSX.Element {
       <div className="flex h-6 shrink-0 items-center gap-3 border-b border-border/60 bg-sidebar/30 px-3 text-3xs text-muted-foreground">
         <span className="inline-flex items-center gap-1">
           <XCircle className="size-3 text-destructive" aria-hidden />
-          {t('pelago.ide.problemsErrorsCount', '{{count}} 个错误', { count: errorCount })}
+          {t('pelago.ide.problemsErrorsCount', '{{count}} errors', { count: errorCount })}
         </span>
         <span className="inline-flex items-center gap-1">
           <AlertTriangle className="size-3 text-status-warning-text" aria-hidden />
-          {t('pelago.ide.problemsWarningsCount', '{{count}} 个警告', { count: warningCount })}
+          {t('pelago.ide.problemsWarningsCount', '{{count}} warnings', { count: warningCount })}
         </span>
       </div>
       <ul className="scrollbar-sleek flex-1 divide-y divide-border/50 overflow-y-auto">

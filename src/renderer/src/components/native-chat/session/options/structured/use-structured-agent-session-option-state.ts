@@ -99,6 +99,7 @@ export function useStructuredAgentSessionOptionState(args: {
             reportedThreadGoal: acceptedSupport.result.reportedThreadGoal,
             contextUsage: acceptedSupport.result.contextUsage,
             acceptsImages: acceptedSupport.result.acceptsImages,
+            imageInput: acceptedSupport.result.imageInput,
             steering: acceptedSupport.result.steering,
             canSwitchAccount: acceptedSupport.result.canSwitchAccount === true,
             canSwitchAntigravityAccount:
@@ -260,6 +261,7 @@ export function useStructuredAgentSessionOptionState(args: {
     conversationSupport: support,
     sessionSupport: {
       acceptsImages: support?.acceptsImages,
+      imageInput: support?.imageInput,
       canSwitchAccount: support?.canSwitchAccount,
       canSwitchAntigravityAccount: support?.canSwitchAntigravityAccount
     },

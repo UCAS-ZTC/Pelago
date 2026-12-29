@@ -195,7 +195,7 @@ export function PelagoModelFinopsCard({
                     'This remote host needs Pelago v0.0.6 or newer to clear the model ledger.'
                   )
                 : classified.message ||
-                    t('pelago.finops.clearFailed', 'Failed to clear model ledger.')
+                    t('pelago.finops.clearFailed', 'Could not clear model usage history.')
             )
           }
         }

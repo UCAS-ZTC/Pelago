@@ -193,7 +193,7 @@ export function PelagoSharedSkillsCard({
             <div className="min-w-0 space-y-0.5">
               <div className="flex flex-wrap items-center gap-1.5">
                 <h2 className="text-xs font-semibold text-foreground">
-                  {t('pelago.skills.sharedTeamTitle', 'Pelago Team & Employee Skills')}
+                  {t('pelago.skills.sharedTeamTitle', 'Company Shared Skills')}
                 </h2>
                 {sharedSkills.length > 0 ? (
                   <Badge variant="secondary">
@@ -201,10 +201,13 @@ export function PelagoSharedSkillsCard({
                   </Badge>
                 ) : null}
               </div>
-              <p className="text-2xs leading-relaxed text-muted-foreground">
+              <p
+                className="text-2xs leading-relaxed text-muted-foreground"
+                title={sharedSkillsPath ?? 'bots/_shared/skills'}
+              >
                 {t(
                   'pelago.skills.sharedTeamDesc',
-                  'Shared skills in bots/_shared/skills are automatically inherited by Pelago Direct employees without installing external CLIs.'
+                  'A skill is a set of instructions employees follow when they do that kind of work. Skills in the company shared folder are used by all employees.'
                 )}
               </p>
             </div>
@@ -216,6 +219,7 @@ export function PelagoSharedSkillsCard({
                 size="xs"
                 variant="outline"
                 data-pelago-shared-skills-open-folder=""
+                title={sharedSkillsPath}
                 onClick={() => void openLocalSkillsFolder(sharedSkillsPath)}
               >
                 <FolderOpen className="size-3" aria-hidden="true" />
@@ -231,11 +235,11 @@ export function PelagoSharedSkillsCard({
                 onClick={onCreateLocalSkill}
               >
                 <Plus className="size-3" aria-hidden="true" />
-                <span>{t('pelago.skills.createLocalSkill', 'Create Local Skill')}</span>
+                <span>{t('pelago.skills.createLocalSkill', 'New Skill')}</span>
               </Button>
             ) : null}
             <Button type="button" size="xs" variant="outline" onClick={openSharedBrainSkills}>
-              <span>{t('pelago.skills.openSharedBrainBtn', 'Open Shared Brain → Skills')}</span>
+              <span>{t('pelago.skills.openSharedBrainBtn', 'Manage in Shared Brain')}</span>
               <ArrowUpRight className="size-3" aria-hidden="true" />
             </Button>
           </div>
@@ -243,7 +247,7 @@ export function PelagoSharedSkillsCard({
 
         {effectiveState.status === 'offline' ? (
           <p className="text-2xs text-muted-foreground" data-pelago-shared-skills-status="offline">
-            {t('pelago.skills.sharedTeamOffline', 'Connect a host to load shared Pelago team skills.')}
+            {t('pelago.skills.sharedTeamOffline', 'Connect to this computer to load company shared skills.')}
           </p>
         ) : effectiveState.status === 'loading' && sharedSkills.length === 0 ? (
           <p
@@ -251,7 +255,7 @@ export function PelagoSharedSkillsCard({
             role="status"
             data-pelago-shared-skills-status="loading"
           >
-            {t('pelago.skills.sharedTeamLoading', 'Loading shared Pelago skills…')}
+            {t('pelago.skills.sharedTeamLoading', 'Loading company shared skills…')}
           </p>
         ) : effectiveState.status === 'error' ? (
           <div
@@ -260,7 +264,7 @@ export function PelagoSharedSkillsCard({
             data-pelago-shared-skills-status="error"
           >
             <span className="min-w-0 flex-1 truncate">
-              {t('pelago.skills.sharedTeamError', 'Could not load shared Pelago skills: {{detail}}', {
+              {t('pelago.skills.sharedTeamError', 'Could not load company shared skills: {{detail}}', {
                 detail: effectiveState.error ?? ''
               })}
             </span>

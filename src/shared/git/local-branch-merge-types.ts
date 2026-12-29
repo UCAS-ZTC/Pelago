@@ -31,6 +31,8 @@ export type LocalBranchMergePreviewResult = {
   sourceDirtyCount: number
   targetClean: boolean
   targetDirtyCount: number
+  targetDirtyFiles?: string[]
+  hasIdentity?: boolean
   aheadCount: number
   behindCount: number
   changedFileCount: number
@@ -59,4 +61,10 @@ export type LocalBranchMergeExecuteResult = {
   conflictFiles: string[]
   blockedCode?: LocalBranchMergeBlockedCode
   error?: string
+}
+
+export type SetLocalGitIdentityResult = {
+  ok: boolean
+  name: string
+  email: string
 }

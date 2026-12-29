@@ -19,7 +19,14 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../shared/bot-types'
-import type { PelagoPipelineStepExecution } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import type {
+  PelagoPipelineNode,
+  PelagoPipelineStepExecution
+} from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import {
+  findPipelineNodePromptById,
+  resolvePipelineStepDisplayTitle
+} from '../../../../shared/ztc-bots/pelago-pipeline-step-title'
 import type {
   PelagoVerifiedArtifactSummary,
   ZtcEvidenceRef
@@ -30,7 +37,7 @@ import {
   formatLocalizedGateReason,
   formatLocalizedPipelineRunError
 } from './pelago-pipeline-localized-messages'
-import { formatStepOutputText } from './pelago-pipeline-run-export'
+import { stepResultWords } from './pelago-run-step-words'
 import { formatPipelineDuration, formatPipelineDurationMs, pelagoTaskStateLabel } from './pelago-pipeline-status-styles'
 
 const EMPTY_ARTIFACTS: readonly PelagoVerifiedArtifactSummary[] = []
@@ -90,12 +97,14 @@ function StepStatusIcon({ status }: { status: PelagoPipelineStepExecution['statu
 
 export function PelagoRunStepTimeline({
   steps,
+  pipelineRootNode = null,
   bots,
   artifacts = EMPTY_ARTIFACTS,
   nowMs,
   onInspectEvidence
 }: {
   steps: readonly PelagoPipelineStepExecution[]
+  pipelineRootNode?: PelagoPipelineNode | null
   bots: readonly Bot[]
   artifacts?: readonly PelagoVerifiedArtifactSummary[]
   nowMs?: number
@@ -128,9 +137,17 @@ export function PelagoRunStepTimeline({
         const hasRetries = new Set(group.attempts.map((step) => step.iteration)).size < group.attempts.length
         const active = group.attempts[chosenIdx]!
         const isGate = active.nodeKind === 'gate_step'
+        const promptForTitle =
+          active.nodeKind === 'agent_step' || active.nodeKind === 'remote_agent_step'
+            ? (findPipelineNodePromptById(pipelineRootNode, group.nodeId) ?? active.renderedPrompt)
+            : null
+        const displayTitle = resolvePipelineStepDisplayTitle({
+          title: group.nodeTitle,
+          prompt: promptForTitle
+        })
         const botLabel = active.botId ? (botNameById.get(active.botId) ?? active.botId) : null
         const canceledGate = isGate && active.status === 'canceled'
-        const summaryText = canceledGate ? '' : formatStepOutputText(active)
+        const summaryText = canceledGate ? '' : stepResultWords(active, t)
         const isLongOutput = Boolean(
           summaryText && (summaryText.length > 80 || summaryText.split('\n').length > 3)
         )
@@ -155,7 +172,7 @@ export function PelagoRunStepTimeline({
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="truncate text-xs font-semibold text-foreground">
-                      {group.nodeTitle}
+                      {displayTitle}
                     </span>
                     {isGate ? (
                       <Badge variant="secondary">
@@ -183,14 +200,14 @@ export function PelagoRunStepTimeline({
                         {active.usage.cachedTokens
                           ? t(
                               'pelago.pipelines.usageSummaryCached',
-                              '{{in}} in / {{out}} out · {{cached}} cached',
+                              'Read {{in}} / wrote {{out}} tokens · {{cached}} reused',
                               {
                                 in: active.usage.inputTokens,
                                 out: active.usage.outputTokens,
                                 cached: active.usage.cachedTokens
                               }
                             )
-                          : t('pelago.pipelines.usageSummary', '{{in}} in / {{out}} out', {
+                          : t('pelago.pipelines.usageSummary', 'Read {{in}} / wrote {{out}} tokens', {
                               in: active.usage.inputTokens,
                               out: active.usage.outputTokens
                             })}
@@ -313,7 +330,7 @@ export function PelagoRunStepTimeline({
                         onClick={() =>
                           onInspectEvidence(
                             { artifactId: artId, verdict: ver.verdict },
-                            `${summary?.title ?? group.nodeTitle} · ${t('pelago.evidence.drawerTitle', 'See the source text')}`
+                            `${summary?.title ?? displayTitle} · ${t('pelago.evidence.drawerTitle', 'See the source text')}`
                           )
                         }
                       />
@@ -325,7 +342,7 @@ export function PelagoRunStepTimeline({
                 </div>
               ) : null}
 
-              <PelagoRunStepPromptBlock renderedPrompt={active.renderedPrompt} isGate={isGate} />
+              <PelagoRunStepPromptBlock renderedPrompt={active.renderedPrompt} isGate={isGate} exitCode={isGate && active.gateResult?.gateKind === 'shell' ? active.gateResult.exitCode : undefined} />
 
               {summaryText ? (
                 <div className="space-y-1">

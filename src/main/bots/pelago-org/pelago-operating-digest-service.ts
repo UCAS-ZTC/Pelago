@@ -1,6 +1,5 @@
 // Unified host-side AI Operating Digest service shared by Desktop Home Briefing and IM Bridge morning briefings.
 import {
-  buildPelagoOperatingDigest,
   PELAGO_DIGEST_CARD_IDS,
   type PelagoDigestPeriod
 } from '../../../shared/ztc-bots/pelago-operating-digest'
@@ -13,6 +12,7 @@ import {
   formatLocalCalendarDateKey,
   formatLocalIsoWeekKey
 } from '../../../shared/ztc-bots/pelago-operating-digest-schedule'
+import { pelagoDigestLabels } from '../../../shared/ztc-bots/pelago-operating-digest-words'
 import type { PelagoOperatingDigestMode } from '../../../shared/ztc-bots/ztc-shared-defaults-schema'
 import { ZTC_CARD_SHARED_OWNER_ID } from '../../../shared/ztc-cards/ztc-card-types'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
@@ -22,14 +22,10 @@ import { synthesizeExecutiveDigestNarrative } from './pelago-operating-digest-ai
 import {
   collectOperatingDigestSnapshot,
   formatOperatingDigestImMarkdown,
-  HOST_DIGEST_EVENT_LIMIT,
   type HostOperatingDigestSnapshot
 } from './pelago-operating-digest-context'
-import {
-  formatDigestFallbackNote,
-  getLocalizedHostDigestLabels,
-  resolveSubtitleModeLabel
-} from './pelago-operating-digest-labels'
+import { buildHostOperatingDigest } from './pelago-operating-digest-input'
+import { formatDigestFallbackNote } from './pelago-operating-digest-labels'
 
 type CoreDigestSynthesis = {
   period: PelagoDigestPeriod
@@ -76,16 +72,6 @@ export type GenerateHostOperatingDigestOptions = {
   now?: number
 }
 
-function formatDegradedNotice(locale: PelagoDigestLocale): string {
-  if (locale === 'zh') {
-    return '> 提示：部分主机运行记录库暂时不可用，当前简报数据可能不完整。'
-  }
-  if (locale === 'zh-Hant') {
-    return '> 提示：部分主機執行紀錄庫暫時無法使用，目前簡報資料可能不完整。'
-  }
-  return '> Note: Some host telemetry stores were temporarily unavailable; metrics may be partial.'
-}
-
 async function computeCoreDigestSynthesis(
   runtime: OrcaRuntimeService,
   period: PelagoDigestPeriod,
@@ -94,25 +80,7 @@ async function computeCoreDigestSynthesis(
   now: number
 ): Promise<CoreDigestSynthesis> {
   const snapshot = await collectOperatingDigestSnapshot(runtime, period, now)
-  const labels = getLocalizedHostDigestLabels(locale)
-  const botSnapshots = snapshot.bots.map((bot) => ({
-    id: bot.id,
-    name: bot.name,
-    paused: Boolean(bot.paused)
-  }))
-  const baseDigest = buildPelagoOperatingDigest({
-    period,
-    now,
-    eventsTruncated: snapshot.eventsTruncated,
-    eventFetchLimit: HOST_DIGEST_EVENT_LIMIT,
-    bots: botSnapshots,
-    delegations: snapshot.delegations,
-    pendingProposalCount: snapshot.pendingProposals.length,
-    events: snapshot.events,
-    rules: snapshot.rules,
-    finops: snapshot.finops,
-    labels
-  })
+  const digest = buildHostOperatingDigest(snapshot, { period, now, labels: pelagoDigestLabels(locale) })
 
   let modeUsed: PelagoOperatingDigestMode = 'zero_token'
   let fallbackReason: PelagoDigestFallbackReason | null = null
@@ -133,7 +101,7 @@ async function computeCoreDigestSynthesis(
           period,
           locale,
           snapshot,
-          stats: baseDigest.stats
+          digest
         })
         if (aiRes.ok) {
           modeUsed = 'ai'
@@ -215,19 +183,14 @@ export async function generatePelagoOperatingDigestOnHost(
   }
   const { snapshot, modeUsed, fallbackReason, aiNarrative, authorBotId, authorName, modelLabel } =
     core
-  const labels = getLocalizedHostDigestLabels(locale)
-  const botSnapshots = snapshot.bots.map((bot) => ({
-    id: bot.id,
-    name: bot.name,
-    paused: Boolean(bot.paused)
-  }))
+  const labels = pelagoDigestLabels(locale)
 
   const notes: string[] = []
   if (modeRequested === 'ai' && modeUsed === 'zero_token' && fallbackReason) {
     notes.push(formatDigestFallbackNote(locale, fallbackReason))
   }
   if (snapshot.degraded) {
-    notes.push(formatDegradedNotice(locale))
+    notes.push(`> ${labels.partlyUnread}`)
   }
   const fallbackNote = notes.length > 0 ? notes.join('\n\n') : null
 
@@ -244,23 +207,15 @@ export async function generatePelagoOperatingDigestOnHost(
     }
   }
 
-  const finalDigest = buildPelagoOperatingDigest({
+  const finalDigest = buildHostOperatingDigest(snapshot, {
     period,
     now: core.now,
     ...(options.pinned !== undefined ? { pinned: options.pinned } : {}),
     ...(effectivePreserveSpan ? { preserveSpan: true } : {}),
-    eventsTruncated: snapshot.eventsTruncated,
-    eventFetchLimit: HOST_DIGEST_EVENT_LIMIT,
-    bots: botSnapshots,
-    delegations: snapshot.delegations,
-    pendingProposalCount: snapshot.pendingProposals.length,
-    events: snapshot.events,
-    rules: snapshot.rules,
-    finops: snapshot.finops,
     aiNarrative,
     fallbackNote,
     modeTag: modeUsed === 'ai' ? 'ai-briefing' : 'zero-token',
-    subtitleModeLabel: resolveSubtitleModeLabel(locale, modeUsed, authorName),
+    subtitleModeLabel: modeUsed === 'ai' ? labels.summaryBy(authorName) : labels.countsOnly,
     labels
   })
 
@@ -284,15 +239,14 @@ export async function generatePelagoOperatingDigestOnHost(
   const imMarkdown = formatOperatingDigestImMarkdown({
     period,
     stats: finalDigest.stats,
-    degraded: snapshot.degraded,
+    problems: finalDigest.problems,
+    snapshot,
     aiNarrative,
     authorName,
     fallbackNote:
       modeRequested === 'ai' && modeUsed === 'zero_token' && fallbackReason
         ? formatDigestFallbackNote(locale, fallbackReason)
         : null,
-    pendingProposals: snapshot.pendingProposals,
-    secrets: snapshot.secrets,
     locale
   })
 

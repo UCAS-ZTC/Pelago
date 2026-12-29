@@ -52,7 +52,7 @@ const PUSH_ITEMS: readonly PushToggleItem[] = [
   {
     key: 'briefingDigests',
     labelKey: 'pelago.imBridge.push.briefingTitle',
-    labelFallback: 'Daily morning briefing & routine digests',
+    labelFallback: 'Daily briefing and scheduled tasks',
     descKey: 'pelago.imBridge.push.briefingDesc',
     descFallback:
       'Sends the daily briefing and a summary of scheduled tasks to your direct chat at your set time. The briefing can be an AI summary or counts only'
@@ -150,7 +150,7 @@ export function PelagoImPushToggles({
                     </span>
                     <div
                       role="group"
-                      aria-label={t('pelago.imBridge.push.briefingModeLabel', 'Briefing style')}
+                      aria-label={t('pelago.imBridge.push.briefingModeLabel', 'Briefing style (shared across channels)')}
                       className="inline-flex items-center gap-1"
                     >
                       <Button
@@ -181,7 +181,7 @@ export function PelagoImPushToggles({
                 <p className="w-full text-3xs text-muted-foreground">
                   {t(
                     'pelago.imBridge.push.desktopSharedHint',
-                    'Automatically reuses your Desktop scheduled briefing when enabled—no duplicate AI synthesis cost.'
+                    'The same briefing as on Home, at no extra model cost. To set one time for both, open Briefings in Automations.'
                   )}
                 </p>
               </div>

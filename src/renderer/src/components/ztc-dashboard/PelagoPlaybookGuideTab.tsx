@@ -13,6 +13,7 @@ import {
   Zap
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { openEventRule } from '@/components/automations/overview/automatic-work-requests'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -23,8 +24,13 @@ import type { Bot } from '../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import { PelagoCompanyBlueprintsSection } from './PelagoCompanyBlueprintsSection'
-import { pickTriageBot } from '../ztc-events/pelago-triage-bot'
-import { executePelagoPlaybook, type PelagoPlaybookId } from './pelago-playbook-actions'
+import { pickTriageBot } from '../../../../shared/ztc-bots/pelago-triage-bot'
+import { useZtcEventsData } from '../ztc-events/ztc-events-client'
+import {
+  executePelagoPlaybook,
+  PLAYBOOK_RULE_IDS,
+  type PelagoPlaybookId
+} from './pelago-playbook-actions'
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
 
 export function PelagoPlaybookGuideTab({
@@ -55,6 +61,18 @@ export function PelagoPlaybookGuideTab({
   const t = useTranslate()
   const [busyId, setBusyId] = useState<PelagoPlaybookId | null>(null)
   const [appliedIds, setAppliedIds] = useState<PelagoPlaybookId[]>([])
+  const events = useZtcEventsData({ hostId, target, enabled: !offline })
+  /** What is set up on this computer now, not only what was clicked here. */
+  const setUpState = (id: PelagoPlaybookId): { on: boolean; open: () => void } | null => {
+    if (id === 'local-webhook') {
+      return events.webhook?.enabled ? { on: true, open: () => onNavigateSection('events') } : null
+    }
+    const ruleId = PLAYBOOK_RULE_IDS[id]
+    const rule = ruleId ? events.rules.find((entry) => entry.id === ruleId) : undefined
+    return rule
+      ? { on: rule.enabled && !rule.circuitBroken, open: () => openEventRule(rule.id) }
+      : null
+  }
 
   const runScenario = async (id: PelagoPlaybookId) => {
     setBusyId(id)
@@ -63,7 +81,7 @@ export function PelagoPlaybookGuideTab({
         try {
           const ok = await executePelagoPlaybook(id, {
             target,
-            firstBotId: bots[0]?.id ?? '',
+            firstBotId: pickTriageBot(bots)?.id ?? '',
             triageBot: pickTriageBot(bots),
             t,
             onNavigateSection,
@@ -234,7 +252,8 @@ export function PelagoPlaybookGuideTab({
 
       <div className="grid grid-cols-1 gap-3 @2xl:grid-cols-2 @6xl:grid-cols-3">
         {items.map((item, idx) => {
-          const isApplied = appliedIds.includes(item.id)
+          const setUp = setUpState(item.id)
+          const isApplied = setUp !== null || appliedIds.includes(item.id)
           const isLast = idx === items.length - 1
           const spanTwo = items.length % 2 === 1 && isLast
           const spanThree = items.length % 3 === 1 && isLast
@@ -262,7 +281,13 @@ export function PelagoPlaybookGuideTab({
                     {isApplied ? (
                       <Badge variant="secondary">
                         <Check className="size-3" aria-hidden />
-                        <span>{t('ztc.commandCenter.guide.applied', 'Done')}</span>
+                        <span>
+                          {setUp === null
+                            ? t('ztc.commandCenter.guide.applied', 'Done')
+                            : setUp.on
+                              ? t('pelago.playbooks.on', 'On')
+                              : t('pelago.playbooks.off', 'Turned off')}
+                        </span>
                       </Badge>
                     ) : null}
                   </div>
@@ -273,7 +298,7 @@ export function PelagoPlaybookGuideTab({
                     size="xs"
                     variant={isApplied ? 'ghost' : 'outline'}
                     disabled={offline || busyId !== null}
-                    onClick={() => void runScenario(item.id)}
+                    onClick={() => (setUp ? setUp.open() : void runScenario(item.id))}
                   >
                     {busyId === item.id ? (
                       <Loader2
@@ -281,7 +306,9 @@ export function PelagoPlaybookGuideTab({
                         aria-hidden
                       />
                     ) : null}
-                    <span>{item.action}</span>
+                    <span>
+                      {setUp ? t('pelago.playbooks.view', 'View or change') : item.action}
+                    </span>
                   </Button>
                 </CardContent>
               </Card>

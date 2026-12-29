@@ -10,6 +10,7 @@ import {
   isPelagoIrreversibleGovernanceAction,
   type PelagoGovernanceProposalRecord
 } from '../../shared/ztc-bots/pelago-governance-contract'
+import { memoryNotesOf } from '../../shared/ztc-bots/pelago-memory-notes'
 import {
   pelagoApprovalRequestKind,
   pelagoSensitiveReadPath
@@ -69,13 +70,6 @@ export function buildGovernanceProposalCard(input: {
     pelagoApprovalRequestKind(proposal) === 'sensitive_read'
       ? imSensitiveReadCopy(input.locale)
       : null
-  const summary = sanitizeImInlineText(
-    scrubDirectToolText(
-      sensitiveRead?.summary(pelagoSensitiveReadPath(proposal)) ?? proposal.summary,
-      secrets
-    ),
-    300
-  )
   // The stored reason of a protected read is fixed English; its warning line says the same.
   const reason = proposal.reason && !sensitiveRead
     ? sanitizeImInlineText(scrubDirectToolText(proposal.reason, secrets), 280)
@@ -91,6 +85,15 @@ export function buildGovernanceProposalCard(input: {
   }
   const str = (key: string) =>
     typeof parsedPayload?.[key] === 'string' ? (parsedPayload[key] as string).trim() : ''
+  const summary = sanitizeImInlineText(
+    scrubDirectToolText(
+      sensitiveRead?.summary(pelagoSensitiveReadPath(proposal)) ??
+        // Why, in the employee's own words; the command itself stands below.
+        (str('purpose') || proposal.summary),
+      secrets
+    ),
+    300
+  )
   const isIrreversible =
     parsedPayload?.irreversible === true || isPelagoIrreversibleGovernanceAction(proposal.action)
   const isHumanApproval =
@@ -100,7 +103,11 @@ export function buildGovernanceProposalCard(input: {
   const runIdRaw = str('runId')
   const vaultMethod = str('httpMethod')
   const vaultLabel = str('vaultEntryLabel')
+  const notesRaw = memoryNotesOf(parsedPayload)
+    .map((note, index) => `${index + 1}. ${note.text}`)
+    .join('\n')
   const previewRaw =
+    notesRaw ||
     str('command') ||
     (proposal.action === 'pipeline.gate_approval' ? str('prompt') : '') ||
     (proposal.action === 'exec.browser_action' && str('argsPreview')) ||
@@ -137,8 +144,10 @@ export function buildGovernanceProposalCard(input: {
   }
   if (previewRaw.trim()) {
     const scrubbedPreview = scrubDirectToolText(previewRaw.trim(), secrets)
-    const truncated = scrubbedPreview.length > 800
-    const sliced = sliceAtCodeUnitLimit(scrubbedPreview, 800)
+    // Every note on a memory sheet is part of the answer, so more of it is shown.
+    const limit = notesRaw ? 2400 : 800
+    const truncated = scrubbedPreview.length > limit
+    const sliced = sliceAtCodeUnitLimit(scrubbedPreview, limit)
     const cleanPreview = escapeCodeFenceBody(sliced)
     const suffix = truncated
       ? `\n[TRUNCATED: +${Buffer.byteLength(scrubbedPreview.slice(sliced.length), 'utf8')} bytes omitted]`

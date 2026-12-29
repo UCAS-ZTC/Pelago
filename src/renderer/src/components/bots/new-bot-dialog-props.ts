@@ -43,5 +43,5 @@ export type NewBotDialogProps = {
   fromShare?: NewBotShareSource
   /** From a bot's card: the new bot is recorded against it, on whichever computer accepts it. */
   offerAcceptance?: BotOfferDialogAcceptance
-  targetDepartment?: Pick<PelagoTargetDepartment, 'deptId' | 'hostId'>
+  targetDepartment?: Pick<PelagoTargetDepartment, 'deptId' | 'hostId'> & { name?: string }
 }

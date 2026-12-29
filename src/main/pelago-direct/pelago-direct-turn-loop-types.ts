@@ -2,6 +2,7 @@
 import type { AgentSessionContextUsage } from '../../shared/agent-session/conversation-context/agent-session-context-usage'
 import type { AgentSessionFailureFact } from '../../shared/agent-session/failures/agent-session-failure'
 import type { AgentJournalTurnScope } from '../../shared/agent-session/journal/agent-session-journal-turn-scope'
+import type { PelagoApprovalNotice } from '../../shared/agent-session/journal/pelago-approval-notice'
 import type { BotAgent } from '../../shared/bot-types'
 import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
 import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-registry-schema'
@@ -106,7 +107,11 @@ export type PelagoDirectTurnParams = DirectReadSandboxOptions &
     toolsDisabled?: boolean
     replayCompactedNoticeEmitted?: boolean
     onEffectiveWindowNarrowed?: (capTokens: number) => void
-    emitNotice?: (text: string, presentation?: 'turn-notice' | 'compaction') => void
+    emitNotice?: (
+      text: string,
+      presentation?: 'turn-notice' | 'compaction',
+      approvalNotice?: PelagoApprovalNotice
+    ) => void
     vaultSecrets?: readonly string[]
     resolveCallerVaultScope?: () => Promise<VaultProxyCallerScope>
     vaultProxyEnabled?: boolean

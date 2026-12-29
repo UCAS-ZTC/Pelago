@@ -361,7 +361,7 @@ function AutomationRow({
     <LinkRow
       icon={<Hourglass className="size-3.5 text-muted-foreground" />}
       title={itemAutomationLabel(row, facts, t)}
-      tip={t('bots.items.link.automationOn', 'Will wake the agent for this item')}
+      tip={t('bots.items.link.automationOn', 'Will notify the employee for this item')}
     />
   )
 }

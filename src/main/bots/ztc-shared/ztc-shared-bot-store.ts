@@ -191,6 +191,13 @@ export async function writeZtcSharedSoul(
   })
 }
 
+/** One line of memory with where it came from; a source written into the text itself is not taken for one. */
+export function taggedFactText(fact: { text: string; sourceLabel?: string }): string {
+  const oneLine = fact.text.trim().replace(/\r?\n+/g, ' ')
+  const cleanText = oneLine.replace(/\s*\u00b7\s*from:/gi, ' - from:')
+  return fact.sourceLabel ? `${cleanText} · from: ${fact.sourceLabel}` : cleanText
+}
+
 /** Adds one fact to ~/.orca/bots/_shared/MEMORY.md with optional bot provenance tag (` · from: <name>`). */
 export async function addZtcSharedMemoryFact(
   memory: Pick<BotMemoryRecord, 'change'>,
@@ -203,11 +210,7 @@ export async function addZtcSharedMemoryFact(
   botsRoot: string = botsRootFolder()
 ): Promise<{ alreadyInMemory: boolean; line: string }> {
   const folder = await ensureZtcSharedBotFolder(fs, botsRoot)
-  const cleanText = input.text
-    .trim()
-    .replace(/\r?\n+/g, ' ')
-    .replace(/\s*\u00b7\s*from:/gi, ' - from:')
-  const taggedText = input.sourceLabel ? `${cleanText} · from: ${input.sourceLabel}` : cleanText
+  const taggedText = taggedFactText(input)
   let alreadyInMemory = false
   let writtenLine = ''
   await memory.change(ZTC_SHARED_MEMORY_BOT_ID, folder, input.by, (file) => {

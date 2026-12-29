@@ -79,12 +79,40 @@ export function normalizeRelPath(p: string): string {
   return p.replaceAll('\\', '/').trim()
 }
 
+const LINE_ENDINGS_KNOWN_MS = 60_000
+const lineEndingsByFolder = new Map<string, { args: readonly string[]; until: number }>()
+
+/** How this folder's checkout ends lines, as Git itself answers. The environment above leaves out the system's
+ *  settings, where Git for Windows keeps it, and without it every line of a changed file counts as changed. */
+async function lineEndingArgs(cwd: string): Promise<readonly string[]> {
+  const known = lineEndingsByFolder.get(cwd)
+  if (known && known.until > Date.now()) {
+    return known.args
+  }
+  const { GIT_CONFIG_NOSYSTEM: _noSystem, ...env } = buildSanitizedGitEnv()
+  const system = process.env.GIT_CONFIG_SYSTEM
+  // Exits with 1 when nobody set it.
+  const answer = await execFileAsync('git', ['config', '--get', 'core.autocrlf'], {
+    cwd: windowsFsPath(cwd),
+    timeout: GIT_TIMEOUT_MS,
+    encoding: 'utf8',
+    env: { ...env, ...(system ? { GIT_CONFIG_SYSTEM: system } : {}) }
+  }).catch(() => null)
+  const value = answer?.stdout.trim().toLowerCase() ?? ''
+  const args = ['true', 'input', 'false'].includes(value) ? ['-c', `core.autocrlf=${value}`] : []
+  if (lineEndingsByFolder.size > 200) {
+    lineEndingsByFolder.clear()
+  }
+  lineEndingsByFolder.set(cwd, { args, until: Date.now() + LINE_ENDINGS_KNOWN_MS })
+  return args
+}
+
 export async function runGitSafeWithStderr(
   cwd: string,
   args: readonly string[]
 ): Promise<{ ok: true; stdout: string } | { ok: false; stderr: string }> {
   try {
-    const { stdout } = await execFileAsync('git', [...GIT_SAFE_PREFIX, ...args], {
+    const { stdout } = await execFileAsync('git', [...GIT_SAFE_PREFIX, ...(await lineEndingArgs(cwd)), ...args], {
       cwd: windowsFsPath(cwd),
       timeout: GIT_TIMEOUT_MS,
       maxBuffer: GIT_MAX_BUFFER,

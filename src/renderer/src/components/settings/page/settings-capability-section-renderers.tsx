@@ -126,10 +126,10 @@ export function renderMcpServersSettingsSection(
   return (
     <SettingsSection
       id="mcp-servers"
-      title={t('settings.mcpServers.title', 'MCP servers')}
+      title={t('settings.mcpServers.title', 'Connected tools (MCP)')}
       description={t(
         'settings.mcpServers.description',
-        'Servers your agents can use. Changes apply to new sessions.'
+        'External tools (MCP) your employees and AI apps can use. Changes apply to new chats.'
       )}
       searchEntries={navigation.getSectionSearchEntries('mcp-servers')}
       // A server's page draws its own header: its logo, name and address.

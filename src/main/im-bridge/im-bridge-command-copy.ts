@@ -1,8 +1,10 @@
-// Localized help, pairing outcome, and operating briefing formatters for IM Bridge commands.
+// Localized help, pairing outcome, and briefing formatters for IM Bridge commands.
 import type {
   PelagoDigestPeriod,
   PelagoOperatingDigestStats
 } from '../../shared/ztc-bots/pelago-operating-digest'
+import { digestNumberLines } from '../../shared/ztc-bots/pelago-operating-digest-format'
+import { pelagoDigestLabels } from '../../shared/ztc-bots/pelago-operating-digest-words'
 import type { PelagoOperatingDigestMode } from '../../shared/ztc-bots/ztc-shared-defaults-schema'
 import type { ImPairingVerifyOutcome } from './im-bridge-pairing-store'
 
@@ -11,13 +13,13 @@ export function formatImHelpText(locale: 'en' | 'zh' | 'zh-Hant' = 'en'): string
     return [
       '**Pelago 远程指挥指令**',
       '- `/status` — 查看员工在线状态与待审批数（零 Token）',
-      '- `/briefing [daily|weekly] [ai|fast]`（别名 `/digest`）— 经营简报（支持 AI 执行简报或零 Token 快报）',
+      '- `/briefing [daily|weekly] [ai|fast]`（别名 `/digest`）— 每日或每周简报（加 `ai` 由 AI 写总结，加 `fast` 只统计数字）',
       '- `/approvals` — 列出并重推待处理治理审批与工具审批卡片',
       '- `/approve <screenAskId>` / `/deny <id|screenAskId>` — 凭精确 ScreenAskID 批准或拒绝待处理审批',
       '- `/to <员工>` — 切换默认对话员工（如 `/to $chief`）',
       '- `/stop [员工]` — 中止指定员工正在进行的回复',
       '- `/model [员工] [模型]` — 查看或切换员工模型',
-      '- `/pipeline [list|run <id>|status|pause|resume|approve <id>|reject <id>|cancel]` — 远程操控 SOP 流水线',
+      '- `/pipeline [list|run <id>|status|pause|resume|approve <id>|reject <id>|cancel]` — 查看和控制工作流程',
       '- `@<员工> <消息>` — 单次指定员工发言（不改变 `/to` 默认目标）',
       '- `/help` — 显示本指令帮助'
     ].join('\n')
@@ -26,13 +28,13 @@ export function formatImHelpText(locale: 'en' | 'zh' | 'zh-Hant' = 'en'): string
     return [
       '**Pelago 遠端指揮指令**',
       '- `/status` — 查看員工在線狀態與待審批數（零 Token）',
-      '- `/briefing [daily|weekly] [ai|fast]`（別名 `/digest`）— 經營簡報（支援 AI 執行簡報或零 Token 快報）',
+      '- `/briefing [daily|weekly] [ai|fast]`（別名 `/digest`）— 每日或每週簡報（加 `ai` 由 AI 寫總結，加 `fast` 只統計數字）',
       '- `/approvals` — 列出並重推待處理治理審批與工具審批卡片',
       '- `/approve <screenAskId>` / `/deny <id|screenAskId>` — 憑精確 ScreenAskID 批准或拒絕待處理審批',
       '- `/to <員工>` — 切換預設對話員工（如 `/to $chief`）',
       '- `/stop [員工]` — 中止指定員工正在進行的回覆',
       '- `/model [員工] [模型]` — 查看或切換員工模型',
-      '- `/pipeline [list|run <id>|status|pause|resume|approve <id>|reject <id>|cancel]` — 遠端操控 SOP 產線',
+      '- `/pipeline [list|run <id>|status|pause|resume|approve <id>|reject <id>|cancel]` — 檢視和控制工作流程',
       '- `@<員工> <訊息>` — 單次指定員工發言（不改變 `/to` 預設目標）',
       '- `/help` — 顯示本指令說明'
     ].join('\n')
@@ -40,13 +42,13 @@ export function formatImHelpText(locale: 'en' | 'zh' | 'zh-Hant' = 'en'): string
   return [
     '**Pelago Remote Control Commands**',
     '- `/status` — Company employees, working states & pending approvals (0-token)',
-    '- `/briefing [daily|weekly] [ai|fast]` (alias `/digest`) — Executive operating briefing (uses configured AI / 0-token mode)',
+    '- `/briefing [daily|weekly] [ai|fast]` (alias `/digest`) — Daily or weekly briefing (`ai`: with a summary by AI, `fast`: counts only)',
     '- `/approvals` — List pending governance proposals & tool approvals',
     '- `/approve <screenAskId>` / `/deny <id|screenAskId>` — Approve (with exact ScreenAskID) or deny a pending approval',
     '- `/to <bot>` — Switch default target employee (e.g. `/to $chief`)',
     '- `/stop [bot]` — Cancel the active turn on a target employee',
     '- `/model [bot] [spec]` — Inspect or switch employee model (e.g. `claude`, `pelago-direct`, `deepseek/deepseek-chat`)',
-    '- `/pipeline [list|run <id> [key=value ...]|status|pause|resume|approve <id>|reject <id>|cancel]` — Zero-token SOP pipeline remote control',
+    '- `/pipeline [list|run <id> [key=value ...]|status|pause|resume|approve <id>|reject <id>|cancel]` — See and control workflows',
     '- `@<bot> <message>` — Send one message directly to an employee without changing `/to`',
     '- `/help` — Show this command reference'
   ].join('\n')
@@ -134,50 +136,11 @@ export function formatImBriefingReply(
   degraded: boolean,
   locale: 'en' | 'zh' | 'zh-Hant' = 'en'
 ): string {
-  if (locale === 'zh') {
-    const title = period === 'weekly' ? '**Pelago 7 天经营数据概览**' : '**Pelago 24 小时经营数据概览**'
-    const lines = [
-      title,
-      '',
-      `- **在岗员工**：${stats.activeBots} 在岗 / 共 ${stats.totalBots} 名（${stats.pausedBots} 已暂停）`,
-      `- **任务委派**：已完成 ${stats.completedDelegations} · 进行中 ${stats.activeDelegations} · 失败 ${stats.failedDelegations} · 停滞 ${stats.stalledDelegations}`,
-      `- **治理审批**：${stats.pendingProposals} 项待创始人拍板`,
-      `- **事件引擎**：${stats.totalEvents} 条事件（失败 ${stats.failureEvents}）· ${stats.activeRules} 条启用规则（已熔断 ${stats.circuitBrokenRules}）`
-    ]
-    if (degraded) {
-      lines.push('', '（部分历史统计数据源暂时不可用。）')
-    }
-    return lines.join('\n')
-  }
-  if (locale === 'zh-Hant') {
-    const title = period === 'weekly' ? '**Pelago 7 天經營數據概覽**' : '**Pelago 24 小時經營數據概覽**'
-    const lines = [
-      title,
-      '',
-      `- **在崗員工**：${stats.activeBots} 在崗 / 共 ${stats.totalBots} 名（${stats.pausedBots} 已暫停）`,
-      `- **任務委派**：已完成 ${stats.completedDelegations} · 進行中 ${stats.activeDelegations} · 失敗 ${stats.failedDelegations} · 停滯 ${stats.stalledDelegations}`,
-      `- **治理審批**：${stats.pendingProposals} 項待創始人拍板`,
-      `- **事件引擎**：${stats.totalEvents} 條事件（失敗 ${stats.failureEvents}）· ${stats.activeRules} 條啟用規則（已熔斷 ${stats.circuitBrokenRules}）`
-    ]
-    if (degraded) {
-      lines.push('', '（部分歷史統計資料源暫時不可用。）')
-    }
-    return lines.join('\n')
-  }
-  const title =
-    period === 'weekly'
-      ? '**Pelago 7-Day Operating Briefing**'
-      : '**Pelago 24h Operating Briefing**'
-  const lines = [
-    title,
+  const labels = pelagoDigestLabels(locale)
+  return [
+    `**${period === 'weekly' ? labels.weeklyNumbers : labels.dailyNumbers}**`,
     '',
-    `- **Employees**: ${stats.activeBots} active / ${stats.totalBots} total (${stats.pausedBots} paused)`,
-    `- **Delegations**: ${stats.completedDelegations} completed · ${stats.activeDelegations} active · ${stats.failedDelegations} failed · ${stats.stalledDelegations} stalled`,
-    `- **Governance**: ${stats.pendingProposals} pending approval(s)`,
-    `- **Event Engine**: ${stats.totalEvents} events (${stats.failureEvents} failures) · ${stats.activeRules} active rules (${stats.circuitBrokenRules} circuit-broken)`
-  ]
-  if (degraded) {
-    lines.push('', '(Some digest history stores were temporarily unavailable.)')
-  }
-  return lines.join('\n')
+    ...digestNumberLines(stats, labels),
+    ...(degraded ? ['', labels.partlyUnread] : [])
+  ].join('\n')
 }

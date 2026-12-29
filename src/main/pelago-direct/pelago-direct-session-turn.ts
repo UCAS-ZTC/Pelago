@@ -40,7 +40,7 @@ import {
 import { getSessionCalibrationState, invalidateMeasuredAnchorAfterL1Clearing, setSessionCalibrationState } from './pelago-direct-context-usage'
 import { endMcpBridgeTurnSafely } from './pelago-direct-background-promotion-dispatch'
 import { runPelagoDirectTurnLoop } from './pelago-direct-turn-loop'
-import { resolveDirectModelSupportsVision } from './pelago-direct-vision-gate'
+import { resolveDirectTurnSupportsVisionWithProbe } from './pelago-direct-turn-vision-probe'
 
 export {
   buildDirectProviderHandleLink,
@@ -121,6 +121,7 @@ export async function executePelagoDirectSessionTurn(
     const {
       liveStandingInstructions,
       liveReadonlyAllowedDirs,
+      liveSubordinateHomes,
       liveWritableAllowedDirs,
       liveReadonlyAllowedWorkspaces
     } = resolveDirectTurnAccessSnapshot({
@@ -213,7 +214,7 @@ export async function executePelagoDirectSessionTurn(
       actsForOwner,
       liveStandingInstructions
     })
-    const supportsVision = await resolveDirectModelSupportsVision(policyResult.selection, modelFabricService.store)
+    const supportsVision = await resolveDirectTurnSupportsVisionWithProbe({ selection: policyResult.selection, modelFabricService, userParts: resolvedInput.parts, replayImageLimit, reads: args.reads, sessionId: args.sessionId, compactionStorageRoot: args.compactionStorageRoot, skipItemIds: args.steering?.trackedUserItemIds ?? args.skipIds, botId: liveBot && !personaUnavailable ? liveBot.id : undefined, signal: args.controller.signal, emitNotice })
     const { replay, floorKey, replayCompactedNoticeEmitted, scrubbedHistory } =
       await replayAndScrubDirectTurnHistory({
         args, contextBudget: assembled.contextBudget, replayImageLimit, supportsVision, imageOpts, vaultSecrets, emitNotice
@@ -273,6 +274,7 @@ export async function executePelagoDirectSessionTurn(
         vaultSecrets,
         resolveCallerVaultScope,
         liveReadonlyAllowedDirs,
+        liveSubordinateHomes,
         liveWritableAllowedDirs,
         liveReadonlyAllowedWorkspaces,
         readonlyAllowedFiles,

@@ -47,3 +47,19 @@ export function routesStayWithinBotIds(
   }
   return true
 }
+
+/** A rule may be written with an employee's name; it is kept with their id, so that a new name does not break it. */
+export function routesWithEmployeeIds(
+  routes: readonly ZtcEventRoute[],
+  allBots: readonly Pick<Bot, 'id' | 'name'>[]
+): ZtcEventRoute[] {
+  return routes.map((route) => {
+    const { action } = route
+    if (action.kind !== 'wake_bot' || allBots.some((bot) => bot.id === action.botId)) {
+      return route
+    }
+    const name = action.botId.trim().toLowerCase()
+    const named = allBots.filter((bot) => bot.name.trim().toLowerCase() === name)
+    return named.length === 1 ? { ...route, action: { ...action, botId: named[0]!.id } } : route
+  })
+}

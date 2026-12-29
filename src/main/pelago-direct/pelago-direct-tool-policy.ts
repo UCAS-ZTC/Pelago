@@ -4,13 +4,11 @@ import {
   LOOK_AROUND_REFUSAL,
   lookAroundCommandRefusal,
   REPLY_ONLY_REFUSAL,
+  runsOnlyOwnCliOrGh,
   type ReadOnlySessionMode
 } from '../bots/bot-look-around-policy'
 import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
-import {
-  sanitizeMcpSingleLineLabel,
-  type PelagoDirectMcpToolMeta
-} from './pelago-direct-mcp-schema'
+import { sanitizeMcpSingleLineLabel, type PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import {
   isPelagoDirectCollabToolName,
   isPelagoDirectDevAndArtifactToolName,
@@ -22,13 +20,16 @@ import {
   type PelagoDirectInteractionMode,
   type PelagoDirectPermissionMode
 } from './pelago-direct-tool-definitions'
+import { directFileToolPath, directFileToolVerb } from './pelago-direct-file-write-tools'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import {
   isSafeIsolatedWorkerCheckCommand,
   isSafeSingleGovernedBotCommand,
   isSafeSingleStructuredWorkerCommand
 } from './pelago-direct-bot-report-command'
-import { isOwnWorkingFile, isProtectedDirectRead } from './pelago-direct-plain-read'
+import { isOwnCliRead } from './pelago-direct-own-cli-read'
+import { plainLookRedirectReason } from './pelago-direct-file-read-command'
+import { isOwnFreeWrite, isOwnWorkingFile, isProtectedDirectRead, readableFolders } from './pelago-direct-plain-read'
 import { isStrictReadOnlyShellCommand } from './pelago-direct-readonly-shell'
 import {
   defaultDirectToolRegistry,
@@ -144,7 +145,7 @@ export function classifyDirectToolPolicy(
     interactionMode: PelagoDirectInteractionMode
     readOnlyMode: ReadOnlySessionMode | null
     alwaysAllowed: ReadonlySet<string>
-    sessionId?: string; launchDirectory?: string; readonlyAllowedDirs?: readonly string[]; writableAllowedDirs?: readonly string[]
+    sessionId?: string; launchDirectory?: string; readonlyAllowedDirs?: readonly string[]; subordinateHomes?: readonly string[]; writableAllowedDirs?: readonly string[]
     secrets?: readonly string[]
     platform?: NodeJS.Platform
     mcpToolMeta?: ReadonlyMap<string, PelagoDirectMcpToolMeta>
@@ -208,7 +209,8 @@ export function classifyDirectToolPolicy(
     if (toolName === 'run_shell') {
       const cmd = readStr(args, 'command')
       if (!cmd) { return { decision: 'deny', reason: 'Shell command cannot be empty.' } }
-      if (!isStrictReadOnlyShellCommand(cmd, { actsForOwner: ctx.actsForOwner !== false })) {
+      // Git stays with the stricter rules; the CLI and gh are held to the look's own allow-list below.
+      if (!isStrictReadOnlyShellCommand(cmd, { actsForOwner: ctx.actsForOwner !== false }) && !(ctx.actsForOwner !== false && runsOnlyOwnCliOrGh(cmd))) {
         return { decision: 'deny', reason: `${LOOK_AROUND_REFUSAL} (command is not an allowed read-only shell command)` }
       }
       for (const shell of codexCommandShells(ctx.platform)) {
@@ -254,7 +256,7 @@ export function classifyDirectToolPolicy(
   if (ctx.interactionMode === 'plan' || ctx.interactionMode === 'ask') {
     return readOnlyInteractionRefusal(ctx.interactionMode, `Tool "${toolName}"`)
   }
-  const rawPath = readStr(args, 'path') || (toolName === 'generate_presentation' ? readStr(args, 'output_path') : '')
+  const rawPath = directFileToolPath(toolName, args)
   const rawCmd = readStr(args, 'command')
   const rawCwd = readStr(args, 'cwd')
   if (toolName === 'run_shell' && !rawCmd) { return { decision: 'deny', reason: 'Shell command cannot be empty.' } }
@@ -272,17 +274,10 @@ export function classifyDirectToolPolicy(
     const normalizedBuildPath = normalizeDirectPolicyPath(rawPath) || rawPath
     const buildApprovalKey = `edit_build_script:${toolName}:${normalizedBuildPath}`
     if (ctx.alwaysAllowed.has(buildApprovalKey)) { return { decision: 'allow' } }
-    const verb = toolName === 'write_file' ? 'Write file' : 'Edit file'
-    return {
-      decision: 'ask',
-      approvalKey: buildApprovalKey,
-      title: `${verb}: ${normalizedBuildPath}`,
-      detail: normalizedBuildPath,
-      blockedPath: normalizedBuildPath
-    }
+    return { decision: 'ask', approvalKey: buildApprovalKey, title: `${directFileToolVerb(toolName)} file: ${normalizedBuildPath}`, detail: normalizedBuildPath, blockedPath: normalizedBuildPath }
   }
   if (ctx.permissionMode === 'accept-edits' && EDIT_TOOLS.has(toolName)) { return { decision: 'allow' } }
-  if (EDIT_TOOLS.has(toolName) && ctx.isBotSession === true && ctx.actsForOwner === true && ctx.isAuthorizedSharedDeliverableWrite === true) {
+  if (EDIT_TOOLS.has(toolName) && ctx.isBotSession === true && ctx.actsForOwner === true && (ctx.isAuthorizedSharedDeliverableWrite === true || isOwnFreeWrite(rawPath, ctx))) {
     return { decision: 'allow' }
   }
   if (
@@ -298,6 +293,8 @@ export function classifyDirectToolPolicy(
   ) {
     return { decision: 'allow' }
   }
+  // Company rules let these through too: the clock, and git's own views of the project.
+  if (toolName === 'run_shell' && ctx.actsForOwner === true && (isOwnCliRead(rawCmd, ctx) || isStrictReadOnlyShellCommand(rawCmd))) { return { decision: 'allow' } }
   const sessionHasFileWrites =
     ctx.hasSessionFileWrites === true ||
     (ctx.hasSessionFileWrites !== false && Boolean(ctx.sessionId) && hasDirectSessionFileWrites(ctx.sessionId!))
@@ -314,7 +311,10 @@ export function classifyDirectToolPolicy(
   const approvalKey =
     toolName === 'run_shell' ? shellApprovalKey(rawCmd, rawCwd) : toolName === 'delete_file' ? `delete_file:${rawPath}` : toolName
   if (ctx.alwaysAllowed.has(approvalKey)) { return { decision: 'allow' } }
+  // In a project chat too: a look at files is never put before the owner.
+  const look = toolName === 'run_shell' && ctx.actsForOwner !== false ? plainLookRedirectReason(rawCmd, { ...ctx, folders: readableFolders(ctx) }) : null
+  if (look) { return { decision: 'deny', reason: look } }
   if (toolName === 'run_shell') { return { decision: 'ask', approvalKey, title: 'Run shell command', detail: rawCmd } }
-  const verb = toolName === 'write_file' || toolName === 'generate_presentation' ? 'Write file' : toolName === 'edit_file' ? 'Edit file' : 'Delete file'
+  const verb = `${directFileToolVerb(toolName)} file`
   return { decision: 'ask', approvalKey, title: rawPath ? `${verb}: ${rawPath}` : verb, detail: rawPath || '(no path)', ...(rawPath ? { blockedPath: rawPath } : {}) }
 }

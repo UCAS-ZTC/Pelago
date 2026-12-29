@@ -81,7 +81,7 @@ function CustomRuleForm({
       ? matchKind === 'exact' && (trimmedModel.includes('*') || trimmedModel.includes('?'))
         ? t(
             'ztc.modelRegistry.customDialog.errWildcardInExact',
-            'Wildcards (* / ?) require Rule type "Wildcard glob".'
+            'Patterns with * or ? need Rule type "Batch match (*)".'
           )
         : t(
             'ztc.modelRegistry.customDialog.errInvalidPattern',
@@ -151,7 +151,7 @@ function CustomRuleForm({
                   {t('ztc.modelRegistry.customDialog.exact', 'Exact model')}
                 </SelectItem>
                 <SelectItem value="glob">
-                  {t('ztc.modelRegistry.customDialog.glob', 'Wildcard glob')}
+                  {t('ztc.modelRegistry.customDialog.glob', 'Batch match (*)')}
                 </SelectItem>
               </SelectContent>
             </Select>
@@ -159,7 +159,7 @@ function CustomRuleForm({
 
           <div className="space-y-1">
             <Label htmlFor={`${idPrefix}-agent`} variant="dialog-muted">
-              {t('ztc.modelRegistry.customDialog.harness', 'Provider / Engine')}
+              {t('ztc.modelRegistry.customDialog.harness', 'Model source')}
             </Label>
             <Select disabled={busy} value={agent} onValueChange={setAgent}>
               <SelectTrigger id={`${idPrefix}-agent`} size="sm" className="w-full">
@@ -184,15 +184,15 @@ function CustomRuleForm({
         <div className="space-y-1">
           <Label htmlFor={`${idPrefix}-pattern`} variant="dialog-muted">
             {matchKind === 'glob'
-              ? t('ztc.modelRegistry.customDialog.globLabel', 'Model glob pattern')
-              : t('ztc.modelRegistry.customDialog.modelLabel', 'Model ID')}
+              ? t('ztc.modelRegistry.customDialog.globLabel', 'Model name pattern (supports *)')
+              : t('ztc.modelRegistry.customDialog.modelLabel', 'Model name')}
           </Label>
           <Input
             id={`${idPrefix}-pattern`}
             disabled={busy}
             value={modelPattern}
             aria-invalid={validationHint !== null}
-            placeholder={matchKind === 'glob' ? 'ollama/* or *flash*' : 'deepseek/deepseek-v3'}
+            placeholder={matchKind === 'glob' ? t('pelago.modelRegistry.customDialog.globPlaceholder', 'ollama/* or *flash*') : 'deepseek/deepseek-v3'}
             onChange={(event) => setModelPattern(event.target.value)}
           />
           {validationHint ? (
@@ -339,7 +339,7 @@ function CustomRuleForm({
 
         <div className="space-y-1">
           <Label htmlFor={`${idPrefix}-note`} variant="dialog-muted">
-            {t('ztc.modelRegistry.customDialog.note', 'Short routing hint (shown to bots)')}
+            {t('ztc.modelRegistry.customDialog.note', 'Short tip for employees')}
           </Label>
           <Input
             id={`${idPrefix}-note`}
@@ -394,12 +394,12 @@ export function PelagoModelCustomRuleDialog({
       <DialogContent size="form" scrollable busy={busy}>
         <DialogHeader>
           <DialogTitle>
-            {t('ztc.modelRegistry.customDialog.title', 'Add Custom Model or Wildcard Rule')}
+            {t('ztc.modelRegistry.customDialog.title', 'Add Custom Model or Batch Rule')}
           </DialogTitle>
           <DialogDescription>
             {t(
               'ztc.modelRegistry.customDialog.desc',
-              'Register an undiscovered model ID or match a family with wildcards (e.g. pelago-direct::*).'
+              "Add a model name that wasn't listed automatically, or use * to put a group of models into the same tier (for example ollama/*)."
             )}
           </DialogDescription>
         </DialogHeader>

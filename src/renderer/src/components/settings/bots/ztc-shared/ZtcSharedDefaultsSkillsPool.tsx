@@ -53,20 +53,24 @@ export function ZtcSharedDefaultsSkillsPool({
               type="button"
               data-ztc-shared-skills-open-folder=""
               disabled={offline}
-              title={t('pelago.skills.openSharedFolder', 'Open Shared Folder')}
+              title={skillsPath}
               onClick={() => void openLocalSkillsFolder(skillsPath)}
-              className="inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-md bg-muted/40 px-2 py-1 font-mono text-2xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-md bg-muted/40 px-2 py-1 text-2xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
             >
               <FolderOpen className="size-3 shrink-0" aria-hidden="true" />
-              <span className="truncate">{skillsPath}</span>
+              <span className="truncate">
+                {t('pelago.skills.openSharedFolder', 'Open Shared Folder')}
+              </span>
             </button>
           ) : (
             <span
-              className="flex min-w-0 max-w-full items-center gap-1 rounded-md bg-muted/40 px-2 py-1 font-mono text-2xs text-muted-foreground"
+              className="flex min-w-0 max-w-full items-center gap-1 rounded-md bg-muted/40 px-2 py-1 text-2xs text-muted-foreground"
               title={skillsPath}
             >
               <FolderOpen className="size-3 shrink-0" aria-hidden="true" />
-              <span className="min-w-0 break-all">{skillsPath}</span>
+              <span className="truncate">
+                {t('pelago.skills.sharedFolderLabel', 'Shared folder')}
+              </span>
             </span>
           )}
           {isLocalHost && sharedSkills.length > 0 ? (
@@ -79,7 +83,7 @@ export function ZtcSharedDefaultsSkillsPool({
               onClick={() => setCreateSkillOpen(true)}
             >
               <Plus className="size-3" aria-hidden="true" />
-              <span>{t('pelago.skills.createLocalSkill', 'Create Local Skill')}</span>
+              <span>{t('pelago.skills.createLocalSkill', 'New Skill')}</span>
             </Button>
           ) : null}
         </div>
@@ -89,11 +93,13 @@ export function ZtcSharedDefaultsSkillsPool({
           <div className="flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/15">
             <Sparkles className="size-5" aria-hidden="true" />
           </div>
-          <p className="max-w-[48ch] text-xs leading-relaxed text-muted-foreground">
+          <p
+            className="max-w-[48ch] text-xs leading-relaxed text-muted-foreground"
+            title={skillsPath}
+          >
             {t(
               'ztc.shared.defaults.skillsPoolEmpty',
-              'Create a local skill or drop any <skill-name>/SKILL.md folder into {{path}} to auto-link it into every bot at launch.',
-              { path: skillsPath }
+              'No shared skills yet. Click "New Skill" below, or place a skill folder into the company shared folder so every employee can use it.'
             )}
           </p>
           {isLocalHost ? (
@@ -105,7 +111,7 @@ export function ZtcSharedDefaultsSkillsPool({
               onClick={() => setCreateSkillOpen(true)}
             >
               <Plus className="size-3.5" aria-hidden="true" />
-              <span>{t('pelago.skills.createLocalSkill', 'Create Local Skill')}</span>
+              <span>{t('pelago.skills.createLocalSkill', 'New Skill')}</span>
             </Button>
           ) : null}
         </div>

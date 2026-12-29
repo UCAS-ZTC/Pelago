@@ -81,7 +81,7 @@ describe('R1-47 MonacoInlineRewriteWidget loading-period defaultModelFabric fall
       />
     )
 
-    const textarea = screen.getByLabelText('AI 行内改写指令')
+    const textarea = screen.getByLabelText('AI inline rewrite instruction')
     fireEvent.change(textarea, { target: { value: 'Add JSDoc' } })
     fireEvent.keyDown(textarea, { key: 'Enter', shiftKey: false })
 

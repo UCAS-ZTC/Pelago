@@ -10,6 +10,7 @@ import {
   SCREEN_ASK_CONFLICT_STATUS
 } from '../../../shared/approvals/screen-ask-id'
 import { runKeyedSerializedOperation } from '../../../shared/concurrency/keyed-serialized-operations'
+import { withKeptMemoryNotes } from '../../../shared/ztc-bots/pelago-memory-notes'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
 import {
@@ -18,6 +19,8 @@ import {
 } from './pelago-exec-approval-registry'
 import { applyApprovedPelagoProposal } from './pelago-governance-executor'
 import { decideWithMatterScope } from './pelago-matter-approval-decision'
+import { closeExpiredPipelineGate, rejectPipelineGate } from './pelago-proposal-gate'
+import type { ProposalDecisionExtra } from './pelago-proposal-queries'
 
 const proposalDecisionQueues = new Map<string, Promise<void>>()
 
@@ -35,7 +38,21 @@ export function isDesktopOnlyGovernanceProposalAction(action: PelagoGovernanceAc
   return DESKTOP_ONLY_PROPOSAL_ACTIONS.has(action)
 }
 
-export type ProposalDecisionOrigin = 'desktop' | 'paired-device' | 'im-bridge'
+export type ProposalDecisionOrigin = 'desktop' | 'paired-device' | 'im-bridge' | 'manager'
+
+export type DecidePelagoProposalInput = {
+  proposalId: string
+  decision: 'approved' | 'rejected'
+  note?: string | null
+  origin?: ProposalDecisionOrigin
+  /** Who answers when `origin` is `manager`; the request must be waiting for them. */
+  managerBotId?: string
+  /** On a sheet of memory notes: the notes to write, counted from 0; absent means all. */
+  keep?: readonly number[]
+  expectedScreenAskId?: string
+  /** `matter` also approves later requests of the same kind for this matter. */
+  scope?: 'once' | 'matter'
+}
 
 export type DecidePelagoProposalResult =
   | {
@@ -54,34 +71,9 @@ export type DecidePelagoProposalResult =
     }
 
 /** Atomically decides a pending proposal, applies approved changes, and cleanly settles stale execution waiters. */
-function extractGateRunId(payloadJson: string): { runId: string; expectedStepExecId: string } {
-  try {
-    const raw: unknown = JSON.parse(payloadJson)
-    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
-      const rec = raw as Record<string, unknown>
-      return {
-        runId: typeof rec.runId === 'string' ? rec.runId.trim() : '',
-        expectedStepExecId:
-          typeof rec.expectedStepExecId === 'string' ? rec.expectedStepExecId.trim() : ''
-      }
-    }
-  } catch {
-    // Malformed payload JSON falls through cleanly.
-  }
-  return { runId: '', expectedStepExecId: '' }
-}
-
 export function decideAndApplyPelagoProposal(
   runtime: OrcaRuntimeService,
-  input: {
-    proposalId: string
-    decision: 'approved' | 'rejected'
-    note?: string | null
-    origin?: ProposalDecisionOrigin
-    expectedScreenAskId?: string
-    /** `matter` also approves later requests of the same kind for this matter. */
-    scope?: 'once' | 'matter'
-  }
+  input: DecidePelagoProposalInput
 ): Promise<DecidePelagoProposalResult> {
   return runKeyedSerializedOperation(proposalDecisionQueues, input.proposalId, () =>
     decideWithMatterScope(
@@ -93,15 +85,31 @@ export function decideAndApplyPelagoProposal(
   )
 }
 
+/** Who answers and which notes stay, as the answer stores them. */
+function decisionExtra(
+  existing: PelagoGovernanceProposalRecord,
+  input: DecidePelagoProposalInput
+): ProposalDecisionExtra {
+  if (
+    input.origin === 'manager' &&
+    (!input.managerBotId || existing.approverBotId !== input.managerBotId)
+  ) {
+    throw new InvalidArgumentError(`Request ${input.proposalId} does not wait for this manager.`)
+  }
+  const extra = { approverBotId: input.origin === 'manager' ? input.managerBotId : null }
+  if (!input.keep || input.decision !== 'approved') {
+    return extra
+  }
+  const payloadJson = withKeptMemoryNotes(existing.payloadJson, input.keep)
+  if (payloadJson === null) {
+    throw new InvalidArgumentError('Choose at least one of the notes on this request to keep.')
+  }
+  return { ...extra, payloadJson }
+}
+
 async function decideAndApplyPelagoProposalLocked(
   runtime: OrcaRuntimeService,
-  input: {
-    proposalId: string
-    decision: 'approved' | 'rejected'
-    note?: string | null
-    origin?: ProposalDecisionOrigin
-    expectedScreenAskId?: string
-  }
+  input: DecidePelagoProposalInput
 ): Promise<DecidePelagoProposalResult> {
   const existing = await runtime.pelagoOrg.getProposal(input.proposalId)
   if (!existing) {
@@ -154,6 +162,7 @@ async function decideAndApplyPelagoProposalLocked(
       }
     }
   }
+  const extra = decisionExtra(existing, input)
   const origin = input.origin ?? 'desktop'
   if (origin !== 'desktop' && DESKTOP_ONLY_PROPOSAL_ACTIONS.has(existing.action)) {
     throw new InvalidArgumentError(
@@ -204,7 +213,7 @@ async function decideAndApplyPelagoProposalLocked(
       input.decision,
       input.note ?? null,
       input.expectedScreenAskId,
-      { silent: true }
+      { silent: true, extra }
     )
     if (!atomic.ok) {
       if (atomic.code === 'screen_ask_conflict') {
@@ -232,7 +241,7 @@ async function decideAndApplyPelagoProposalLocked(
       input.proposalId,
       input.decision,
       input.note ?? null,
-      { silent: true }
+      { silent: true, extra }
     )
   }
   if (!decided) {
@@ -248,7 +257,7 @@ async function decideAndApplyPelagoProposalLocked(
       runtime.pelagoOrg.notifyProposalDecided(decided)
       return { ok: true, proposal: decided, audit }
     } catch (error) {
-      await runtime.pelagoOrg.revertProposalToPending(input.proposalId)
+      await runtime.pelagoOrg.revertProposalToPending(input.proposalId, existing)
       if (
         isPelagoExecutionGovernanceAction(decided.action) &&
         !hasPendingExecutionApprovalWaiter(decided.proposalId)
@@ -262,18 +271,7 @@ async function decideAndApplyPelagoProposalLocked(
           runtime.pelagoOrg.notifyProposalDecided(closed)
         }
       } else if (decided.action === 'pipeline.gate_approval') {
-        const runId = extractGateRunId(decided.payloadJson).runId
-        const latestRun = runId ? await runtime.pelagoPipelines.getRun(runId).catch(() => null) : null
-        if (!latestRun || latestRun.status !== 'input-required') {
-          const closed = await runtime.pelagoOrg
-            .decideProposal(decided.proposalId, 'rejected', 'Pipeline gate expired or no longer awaiting approval.', {
-              silent: true
-            })
-            .catch(() => null)
-          if (closed) {
-            runtime.pelagoOrg.notifyProposalDecided(closed)
-          }
-        }
+        await closeExpiredPipelineGate(runtime, decided)
       }
       throw error
     }
@@ -281,34 +279,16 @@ async function decideAndApplyPelagoProposalLocked(
   if (input.decision === 'rejected' && isPelagoExecutionGovernanceAction(decided.action)) {
     resolveExecutionApprovalWaiter(decided.proposalId, {
       approved: false,
-      note: input.note ?? null
+      note: input.note ?? null,
+      ...(input.managerBotId ? { managerBotId: input.managerBotId } : {})
     })
   }
   if (input.decision === 'rejected' && decided.action === 'pipeline.gate_approval') {
-    const { runId, expectedStepExecId } = extractGateRunId(decided.payloadJson)
-    if (runId) {
-      try {
-        const liveRun = await runtime.pelagoPipelines.getRun(runId)
-        const matchingGate =
-          liveRun &&
-          liveRun.status === 'input-required' &&
-          (liveRun.pausedReason === 'human_approval' || liveRun.pausedReason === 'gate_escalated') &&
-          (!liveRun.cursor.pendingApprovalProposalId ||
-            liveRun.cursor.pendingApprovalProposalId === decided.proposalId) &&
-          (expectedStepExecId || null) === (liveRun.cursor.pendingGateStepExecId ?? null)
-        if (matchingGate) {
-          await runtime.pelagoPipelines.engine.decideGate(runId, 'rejected', input.note ?? undefined)
-        }
-      } catch (error) {
-        const latestRun = await runtime.pelagoPipelines.getRun(runId).catch(() => null)
-        if (!latestRun || latestRun.status !== 'input-required') {
-          // Run already timed out or settled; keep proposal closed as rejected instead of zombie pending.
-          runtime.pelagoOrg.notifyProposalDecided(decided)
-          return { ok: true, proposal: decided, audit: null }
-        }
-        await runtime.pelagoOrg.revertProposalToPending(input.proposalId)
-        throw error
-      }
+    try {
+      await rejectPipelineGate(runtime, decided, input.note)
+    } catch (error) {
+      await runtime.pelagoOrg.revertProposalToPending(input.proposalId, existing)
+      throw error
     }
   }
   runtime.pelagoOrg.notifyProposalDecided(decided)

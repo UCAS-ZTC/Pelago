@@ -5,6 +5,7 @@ import type { Bot } from '../../shared/bot-types'
 import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
 import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
 import { resolvePelagoDirectSelection } from './pelago-direct-model-catalog'
+import { withPausedNote } from './pelago-direct-paused-employee'
 import type { DirectStandingInstructionsSnapshot } from './pelago-direct-standing-instructions'
 import { resolveStandingInstructionsSnapshot } from './pelago-direct-standing-instructions'
 import type { RegisteredReadableWorkspace } from '../bots/pelago-registered-workspaces'
@@ -18,7 +19,8 @@ const COMPACT_BASE_SYSTEM_PROMPT =
 const BASE_SYSTEM_PROMPT =
   'You are Pelago Direct, a built-in assistant running in-process over Model Routing Center. ' +
   'File write/edit/delete tools work inside your current workspace directory AND any listed Shared Deliverable Workspaces (by absolute path); shell tools run inside your current workspace directory; read_file, list_files, grep, and extract_grounded may also inspect listed read-only project workspaces, Shared Deliverable Workspaces, or attached files by absolute path. ' +
-  'Prefer read_file, list_files, grep, edit_file, write_file, extract_grounded (for source-verified facts with character offsets), and built-in collaboration tools (delegation_dispatch, delegation_report, delegation_escalate, delegation_action, delegation_list, dashboard_card_upsert, pipeline_list, pipeline_run, pipeline_run_status, shared_memory_read, shared_memory_write, and im_send_file to return generated reports or images back to the owner via Feishu/Telegram when available) over run_shell whenever possible. ' +
+  'Prefer read_file, list_files, grep, edit_file, write_file, extract_grounded (for source-verified facts with character offsets), and built-in collaboration tools (delegation_dispatch, delegation_report, delegation_escalate, delegation_action, delegation_list, approval_decide, dashboard_card_upsert, pipeline_list, pipeline_create, pipeline_run, pipeline_run_status, shared_memory_read, shared_memory_write, and, only when it is listed, im_send_file to send a report or image to the owner in Feishu/Telegram) over run_shell whenever possible. ' +
+  'A file you save is delivered: the owner opens it in Pelago, so do not ask them to connect a chat app for it. ' +
   'read_file natively extracts PDFs (automatically falling back to Vision OCR for scanned/image-only pages), DOCX, XLSX, and PPTX, prepending a Document Map for long files—use start_page/end_page (PDF/PPTX), sheet_name (XLSX), start_line/end_line, or outline_only: true to inspect middle sections cleanly without truncation. ' +
   'Never invent file contents or command outputs; inspect files before editing and give concise, accurate answers.'
 
@@ -140,7 +142,8 @@ export function buildDirectTurnSystemPrompts(args: {
   const runtimeEnvHint =
     `Runtime environment: OS=${osLabel}, current local date=${localDate} (${timeZone}). ` +
     'Built-in list_files, read_file, and grep already show EVERY file and directory you are authorized to access (including your workspace and all listed Shared Deliverable Workspaces). ' +
-    'NEVER call run_shell (ls, dir, find, cat, head, tail, date, pwd, tree) to check the time, re-list directories, or probe parent/sibling folders outside your listed workspaces—doing so pauses the team on a manual owner approval prompt. ' +
+    'NEVER call run_shell (ls, dir, find, cat, head, tail, pwd, tree) to re-list directories or probe parent/sibling folders outside your listed workspaces—doing so pauses the team on a manual owner approval prompt. ' +
+    'Only when the time of day matters, run `date` by itself; it needs no approval. ' +
     'If listed workspaces have no source data files yet, proceed directly with the available context using write_file/edit_file and clearly note any unverified items.'
   const hashlineHint =
     args.preferHashlineEditing === true && args.interactionMode !== 'plan' && args.interactionMode !== 'ask'
@@ -175,6 +178,7 @@ export function resolveDirectTurnAccessSnapshot(args: {
 }): {
   liveStandingInstructions: string | null
   liveReadonlyAllowedDirs: readonly string[]
+  liveSubordinateHomes: readonly string[]
   liveWritableAllowedDirs: readonly string[]
   liveReadonlyAllowedWorkspaces: readonly RegisteredReadableWorkspace[]
 } {
@@ -190,8 +194,17 @@ export function resolveDirectTurnAccessSnapshot(args: {
     ownerHomeActive && !args.hasRefreshStandingInstructions ? args.writableAllowedDirs : []
   )
   return {
-    liveStandingInstructions: args.personaUnavailable ? null : snap.standingInstructions,
+    liveStandingInstructions: args.personaUnavailable
+      ? null
+      : withPausedNote(
+          snap.standingInstructions,
+          args.isBotHomeSession && args.liveBot?.paused === true
+        ),
     liveReadonlyAllowedDirs: botActiveForReadonly ? (snap.readonlyAllowedDirs ?? []) : [],
+    liveSubordinateHomes:
+      ownerHomeActive && args.refreshedStanding && typeof args.refreshedStanding === 'object'
+        ? (args.refreshedStanding.subordinateHomes ?? [])
+        : [],
     liveWritableAllowedDirs: ownerHomeActive ? (snap.writableAllowedDirs ?? []) : [],
     liveReadonlyAllowedWorkspaces: ownerHomeActive ? (snap.readonlyAllowedWorkspaces ?? []) : []
   }

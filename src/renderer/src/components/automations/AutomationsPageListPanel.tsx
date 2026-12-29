@@ -1,17 +1,23 @@
-import { Plus } from 'lucide-react'
-import { useTranslate } from '@/i18n/use-translate'
-import {
-  RailPageHeader,
-  RailPagePrimaryButton,
-  RailPageRefreshButton
-} from '@/components/rail-page/RailPageHeader'
-import React from 'react'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import { RailPageHeader, RailPageRefreshButton } from '@/components/rail-page/RailPageHeader'
+import { PelagoBriefingScheduleDialog } from '@/components/ztc-dashboard/PelagoBriefingScheduleDialog'
+import { useBots } from '@/lib/bot-catalog'
+import { ownBotHost } from '@/lib/bot-hosts'
+import React, { useMemo, useState } from 'react'
 import type { AutomationsPageController } from './use-automations-page-controller'
 import { AutomationsListPanel } from './listing/AutomationsListPanel'
 import { AutomationsPageSkeleton } from './AutomationsPageSkeleton'
 import { nextAutomationListSort } from './listing/automation-list-view'
 import { ExternalAutomationUncheckedHostsLine } from './external/ExternalAutomationUncheckedHostsLine'
 import { externalAutomationScopeKey } from './external/external-automation-scope-keys'
+import { AutomaticWorkSections, matchesSearch } from './overview/AutomaticWorkSections'
+import { AutomationsCreateMenu } from './overview/AutomationsCreateMenu'
+import { OneTimeRemindersSection } from './overview/OneTimeRemindersSection'
+import {
+  buildOneTimeReminderItems,
+  matchesOneTimeReminderSearch
+} from './overview/one-time-reminders'
+import type { AutomaticWork } from './overview/use-automatic-work'
 
 export function AutomationsPageListPanel({
   loadingList,
@@ -20,6 +26,7 @@ export function AutomationsPageListPanel({
   tabs,
   notice,
   controller,
+  work,
   onOpenDetail
 }: {
   loadingList: boolean
@@ -28,9 +35,13 @@ export function AutomationsPageListPanel({
   tabs: React.ReactNode
   notice: React.ReactNode
   controller: AutomationsPageController
+  work: AutomaticWork
   onOpenDetail: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const intlLocale = useIntlLocale()
+  const bots = useBots()
+  const [ownTarget] = useState(() => ownBotHost().target)
   const newAutomationLabel = t(
     'auto.components.automations.AutomationsPage.newAutomation',
     'New Automation'
@@ -79,6 +90,19 @@ export function AutomationsPageListPanel({
       hostCatalog.selectHost({ kind: 'all' })
     }
   }
+  const { briefing } = work.settings
+  const visibleReminders = useMemo(
+    () =>
+      buildOneTimeReminderItems(list.visibleRows, bots, relativeNow, { t, intlLocale }).filter(
+        (item) => matchesOneTimeReminderSearch(item, listSearchQuery)
+      ),
+    [bots, intlLocale, list.visibleRows, listSearchQuery, relativeNow, t]
+  )
+  const moreWorkFound =
+    !listSearchQuery.trim() ||
+    [...work.workflows, ...work.rules, ...work.briefings].some((row) =>
+      matchesSearch(row, listSearchQuery)
+    )
   return (
     <>
       <RailPageHeader
@@ -96,15 +120,14 @@ export function AutomationsPageListPanel({
                 onRefresh={() => {
                   hostCatalog.refreshHosts()
                   void pageRefresh.refresh()
+                  work.refresh()
                 }}
               />
-              <RailPagePrimaryButton
-                icon={<Plus className="size-3.5" />}
+              <AutomationsCreateMenu
                 label={newAutomationLabel}
-                aria-label={newAutomationLabel}
-                onClick={() => editorActions.openCreateDialog()}
-                disabled={!destination.canCreateAutomation}
-                data-contextual-tour-target="automations-create"
+                canCreateTask={destination.canCreateAutomation}
+                onCreateTask={() => editorActions.openCreateDialog()}
+                onOpenBriefings={() => work.setBriefingOpen(true)}
               />
             </>
           )
@@ -182,8 +205,47 @@ export function AutomationsPageListPanel({
           requestExternalAction={externalActions.requestExternalAction}
           openCreateDialog={editorActions.openCreateDialog}
           onOpenDetail={onOpenDetail}
+          reminders={
+            visibleReminders.length > 0
+              ? ({ showHost, withHeader, isFirst }) => (
+                  <OneTimeRemindersSection
+                    items={visibleReminders}
+                    now={relativeNow}
+                    showHost={showHost}
+                    withHeader={withHeader}
+                    isFirst={isFirst}
+                    canCancel={(row) => destination.isAutomationRowActionEnabled(row, 'delete')}
+                    onCancel={managementActions.requestDeleteAutomation}
+                  />
+                )
+              : null
+          }
+          moreWork={
+            moreWorkFound
+              ? ({ showHost, withHeader }) => (
+                  <AutomaticWorkSections
+                    work={work}
+                    query={listSearchQuery}
+                    now={relativeNow}
+                    showHost={showHost}
+                    withHeader={withHeader}
+                  />
+                )
+              : null
+          }
         />
       )}
+      {briefing ? (
+        <PelagoBriefingScheduleDialog
+          open={work.briefingOpen}
+          target={ownTarget}
+          initialMode={briefing.mode}
+          initialSchedule={briefing.schedule}
+          offline={false}
+          onClose={() => work.setBriefingOpen(false)}
+          onSaved={work.settings.refresh}
+        />
+      ) : null}
     </>
   )
 }

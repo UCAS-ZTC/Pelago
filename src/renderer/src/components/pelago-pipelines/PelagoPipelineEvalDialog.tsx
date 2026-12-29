@@ -188,7 +188,7 @@ export function PelagoPipelineEvalDialog({
             toast.error(
               t(
                 'pelago.pipelines.evalApplyNoMatches',
-                'No matching agent steps were updated. Check governance approvals or pipeline steps.'
+                'No matching employee steps were updated. Check governance approvals or workflow steps.'
               )
             )
             return
@@ -201,7 +201,7 @@ export function PelagoPipelineEvalDialog({
             rootOnly
               ? t(
                   'pelago.pipelines.evalApplied',
-                  'Applied candidate model to {{n}} step(s) (v{{v}}): {{nodes}}',
+                  'Applied candidate model to {{n}} step(s) (v{{v}}): {{nodes}}. Rollback anytime in Governance Audit.',
                   {
                     n: updatedLabels.length,
                     v: res.pipeline.version,
@@ -210,7 +210,7 @@ export function PelagoPipelineEvalDialog({
                 )
               : t(
                   'pelago.pipelines.evalAppliedMulti',
-                  'Applied candidate model to {{n}} step(s) across {{p}} pipeline(s): {{nodes}}',
+                  'Applied candidate model to {{n}} step(s) across {{p}} workflow(s): {{nodes}}',
                   {
                     n: updatedLabels.length,
                     p: updatedPipelinesCount,
@@ -284,7 +284,7 @@ export function PelagoPipelineEvalDialog({
               <span>
                 {t(
                   'pelago.pipelines.evalSkipShellToggle',
-                  'Skip shell gates in sandbox (marked honestly as skipped, not counted as passed)'
+                  'Skip check commands during dry run (marked honestly as skipped, not counted as passed)'
                 )}
               </span>
             </label>
@@ -364,7 +364,7 @@ export function PelagoPipelineEvalDialog({
               onClick={() => void handleApplyEval()}
             >
               <CheckCircle2 className="size-3.5 text-[var(--status-success)]" aria-hidden />
-              {t('pelago.pipelines.evalApplyBtn', 'Apply Model to Pipeline')}
+              {t('pelago.pipelines.evalApplyBtn', 'Apply Model to Workflow')}
             </Button>
           ) : null}
           <Button

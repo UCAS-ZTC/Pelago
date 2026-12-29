@@ -177,7 +177,7 @@ export function PelagoModelPolicyOverrideForm({
             { scope, ...(deptId ? { deptId } : {}), ...(botId ? { botId } : {}), policy: null },
             target
           )
-          toast.success(t('ztc.modelOverride.cleared', 'Reverted to inherited model policy.'))
+          toast.success(t('ztc.modelOverride.cleared', 'Reset to follow company/manager default.'))
           await onSaved?.(null)
         } catch (err: unknown) {
           toast.error(
@@ -216,7 +216,7 @@ export function PelagoModelPolicyOverrideForm({
     },
     {
       key: 'dhard',
-      label: t('ztc.modelOverride.dailyHardUsd', 'Daily lock ($)'),
+      label: t('ztc.modelOverride.dailyHardUsd', 'Daily limit ($)'),
       value: dailyHardUsd,
       set: setDailyHardUsd,
       min: '0.01',
@@ -225,7 +225,7 @@ export function PelagoModelPolicyOverrideForm({
     },
     {
       key: 'whard',
-      label: t('ztc.modelOverride.weeklyHardUsd', 'Weekly lock ($)'),
+      label: t('ztc.modelOverride.weeklyHardUsd', 'Weekly limit ($)'),
       value: weeklyHardUsd,
       set: setWeeklyHardUsd,
       min: '0.01',
@@ -234,7 +234,7 @@ export function PelagoModelPolicyOverrideForm({
     },
     {
       key: 'qhard',
-      label: t('ztc.modelOverride.dailyHardQuota', 'Daily quota lock (x)'),
+      label: t('ztc.modelOverride.dailyHardQuota', 'Daily usage limit (x)'),
       value: dailyHardQuota,
       set: setDailyHardQuota,
       min: '0.1',
@@ -248,7 +248,7 @@ export function PelagoModelPolicyOverrideForm({
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <div className="space-y-1">
           <Label variant="dialog-muted" htmlFor={`${idPrefix}-mode`}>
-            {t('ztc.modelOverride.mode', 'Routing mode')}
+            {t('ztc.modelOverride.mode', 'Model selection')}
           </Label>
           <Select disabled={busy} value={routingMode} onValueChange={setRoutingMode}>
             <SelectTrigger id={`${idPrefix}-mode`} size="sm" density="compact" className="w-full">
@@ -256,7 +256,7 @@ export function PelagoModelPolicyOverrideForm({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={POLICY_INHERIT_VALUE}>
-                {t('ztc.modelOverride.inheritOpt', 'Inherit')}
+                {t('ztc.modelOverride.inheritOpt', 'Follow company default')}
               </SelectItem>
               {PELAGO_ROUTING_MODES.map((m) => (
                 <SelectItem key={m} value={m}>
@@ -269,7 +269,7 @@ export function PelagoModelPolicyOverrideForm({
 
         <div className="space-y-1">
           <Label variant="dialog-muted" htmlFor={`${idPrefix}-max`}>
-            {t('ztc.modelOverride.maxTier', 'Max tier')}
+            {t('ztc.modelOverride.maxTier', 'Highest tier')}
           </Label>
           <Select disabled={busy} value={maxTier} onValueChange={setMaxTier}>
             <SelectTrigger id={`${idPrefix}-max`} size="sm" density="compact" className="w-full">
@@ -277,7 +277,7 @@ export function PelagoModelPolicyOverrideForm({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={POLICY_INHERIT_VALUE}>
-                {t('ztc.modelOverride.inheritOpt', 'Inherit')}
+                {t('ztc.modelOverride.inheritOpt', 'Follow company default')}
               </SelectItem>
               {PELAGO_ROUTABLE_TIERS.map((tier) => (
                 <SelectItem key={tier} value={tier}>
@@ -298,7 +298,7 @@ export function PelagoModelPolicyOverrideForm({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={POLICY_INHERIT_VALUE}>
-                {t('ztc.modelOverride.inheritOpt', 'Inherit')}
+                {t('ztc.modelOverride.inheritOpt', 'Follow company default')}
               </SelectItem>
               {PELAGO_ROUTABLE_TIERS.map((tier) => (
                 <SelectItem key={tier} value={tier}>
@@ -391,7 +391,7 @@ export function PelagoModelPolicyOverrideForm({
           onClick={() => void handleClear()}
         >
           <RotateCcw className="size-3" aria-hidden="true" />
-          {t('ztc.modelOverride.reset', 'Inherit parent')}
+          {t('ztc.modelOverride.reset', 'Reset to default')}
         </Button>
         <Button type="button" size="xs" disabled={busy} onClick={() => void handleSave()}>
           <Save className="size-3" aria-hidden="true" />

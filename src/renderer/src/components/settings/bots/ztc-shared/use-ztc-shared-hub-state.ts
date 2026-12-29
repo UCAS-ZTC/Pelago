@@ -238,7 +238,7 @@ export function useZtcSharedHubState({
           }
           if ('ok' in result && !result.ok) {
             setSoulConflict({ diskSoul: result.soul, diskSignature: result.soulSignature })
-            toast.error(t('ztc.shared.soulConflictPreserved', 'SOUL.md changed on disk. Your draft was preserved — choose Overwrite or Reload.'))
+            toast.error(t('ztc.shared.soulConflictPreserved', 'Company rules changed elsewhere. Your draft is safe — choose Overwrite or Reload.'))
             return
           }
           const nextSignature = 'soulSignature' in result ? result.soulSignature : expectedSig
@@ -249,10 +249,10 @@ export function useZtcSharedHubState({
           setSoulConflict(null)
           setSoulRestored(null)
           setData((prev) => (prev ? { ...prev, soul: draftToSave, soulSignature: nextSignature } : prev))
-          toast.success(t('ztc.shared.soulSaved', 'Shared instructions saved. Every employee uses them from the next reply on.'))
+          toast.success(t('ztc.shared.soulSaved', 'Company rules saved. Every employee follows them from their next reply.'))
         } catch (err: unknown) {
           if (mountedRef.current && targetKeyRef.current === callTarget) {
-            toast.error(err instanceof Error ? err.message : t('ztc.shared.soulSaveFailed', 'Could not save shared instructions'))
+            toast.error(err instanceof Error ? err.message : t('ztc.shared.soulSaveFailed', 'Could not save company rules'))
           }
         }
       },

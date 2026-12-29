@@ -7,11 +7,13 @@ import {
   RotateCcw,
   XCircle
 } from 'lucide-react'
+import CommentMarkdown from '@/components/comment-markdown/CommentMarkdown'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Textarea } from '@/components/ui/textarea'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { botChatPreviewText } from '../../../../shared/bots/bot-chat-preview-text'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoDelegationGrantScope } from '../../../../shared/ztc-bots/pelago-org-schema'
 import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
@@ -75,6 +77,7 @@ export function PelagoDelegationRow({
   onOpenSession,
   onAction,
   onInspectArtifact,
+  onCodeAccepted,
   onReworkOpenChange,
   onReworkFeedbackChange
 }: {
@@ -90,6 +93,7 @@ export function PelagoDelegationRow({
   onOpenSession: () => void
   onAction: (action: 'accept' | 'reject' | 'cancel', feedback?: string) => void
   onInspectArtifact?: (evidence: ZtcEvidenceRef) => void
+  onCodeAccepted?: () => void
   onReworkOpenChange: (open: boolean) => void
   onReworkFeedbackChange: (value: string) => void
 }): React.JSX.Element {
@@ -115,6 +119,7 @@ export function PelagoDelegationRow({
         ? t('ztc.org.delegation.notifyPolicies.batch_all', 'Report when all are done')
         : t('ztc.org.delegation.notifyPolicies.each', 'Report each one')
 
+  const summary = formatLocalizedDelegationNote(t, item.summary)
   const routing = item.routing
   const routingTierLabel = (tier: 'economy' | 'balanced' | 'frontier'): string =>
     tier === 'economy'
@@ -127,9 +132,6 @@ export function PelagoDelegationRow({
     <div className="flex shrink-0 min-w-0 flex-col gap-1.5 overflow-hidden rounded-lg border border-border/70 bg-muted/15 p-2.5">
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-1.5">
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
-          <span className="max-w-full break-all font-mono text-2xs text-muted-foreground">
-            {item.delegationId}
-          </span>
           <Badge variant={statusVariant(item.status)} className="max-w-full">
             <span className="truncate">{labelDelegationStatus(item.status, t)}</span>
           </Badge>
@@ -153,24 +155,9 @@ export function PelagoDelegationRow({
           {item.batchId ? (
             <Badge variant="outline" className="max-w-full">
               <span className="truncate">
-                {t('ztc.org.delegation.batchBadge', 'Batch {{id}} · {{policy}}', {
-                  id: item.batchId,
+                {t('ztc.org.delegation.inBatch', 'Part of a batch · {{policy}}', {
                   policy: notifyLabel
                 })}
-              </span>
-            </Badge>
-          ) : null}
-          {routing ? (
-            <Badge
-              variant={routing.escalatedFromTier ? 'default' : 'outline'}
-              className="max-w-full"
-              title={[routing.model, routing.routingReason].filter(Boolean).join(' · ')}
-            >
-              <span className="truncate">
-                {routing.escalatedFromTier
-                  ? `${routingTierLabel(routing.escalatedFromTier)} → ${routingTierLabel(routing.tier)}`
-                  : routingTierLabel(routing.tier)}
-                {routing.model ? ` · ${routing.model}` : ''}
               </span>
             </Badge>
           ) : null}
@@ -285,24 +272,26 @@ export function PelagoDelegationRow({
           : ''}
       </div>
 
-      {item.summary ? (
-        <p
-          className={
-            expanded
-              ? 'min-w-0 break-words text-xs whitespace-pre-wrap text-foreground/90'
-              : 'line-clamp-2 min-w-0 break-words text-xs text-foreground/90'
-          }
-        >
-          {item.summary}
+      {summary && expanded ? (
+        <CommentMarkdown
+          content={summary}
+          className="min-w-0 break-words text-xs text-foreground/90"
+        />
+      ) : summary ? (
+        <p className="line-clamp-2 min-w-0 break-words text-xs text-foreground/90">
+          {botChatPreviewText(summary) || summary}
         </p>
       ) : null}
 
       <PelagoDelegationDeliverablesStrip
         resultJson={item.resultJson}
         assigneeBotId={item.assigneeBotId}
+        taskTitle={item.title}
+        delegationStatus={item.status}
         expanded={expanded}
         canOpenLocalFile={canOpenLocalFile}
         onInspectArtifact={onInspectArtifact}
+        onCodeAccepted={onCodeAccepted}
       />
 
       {item.lastError ? (
@@ -343,11 +332,48 @@ export function PelagoDelegationRow({
               </span>
             </div>
           ) : null}
-          {item.resultJson ? (
-            <pre className="scrollbar-sleek max-h-36 overflow-auto whitespace-pre-wrap break-all rounded-md bg-background/80 p-2 font-mono text-3xs text-foreground">
-              {item.resultJson}
-            </pre>
+          {routing ? (
+            <div className="min-w-0 break-words" title={routing.routingReason || undefined}>
+              <span className="font-medium text-muted-foreground">
+                {t('pelago.org.delegation.modelUsedLabel', 'Model used: ')}
+              </span>
+              <span className="text-foreground">
+                {(() => {
+                  const tierText = routing.escalatedFromTier
+                    ? t(
+                        'pelago.org.delegation.modelTierUpgraded',
+                        'upgraded from {{from}} to {{to}}',
+                        {
+                          from: routingTierLabel(routing.escalatedFromTier),
+                          to: routingTierLabel(routing.tier)
+                        }
+                      )
+                    : routingTierLabel(routing.tier)
+                  return routing.model
+                    ? t('pelago.org.delegation.modelWithTier', '{{model}} ({{tier}})', {
+                        model: routing.model,
+                        tier: tierText
+                      })
+                    : tierText
+                })()}
+              </span>
+            </div>
           ) : null}
+          <details className="min-w-0 text-muted-foreground">
+            <summary className="cursor-pointer select-none">
+              {t('ztc.org.proposals.rawRecord', 'Raw record (for troubleshooting)')}
+            </summary>
+            <div className="mt-1 flex min-w-0 flex-col gap-1 font-mono text-3xs">
+              <span className="break-all select-text">
+                {[item.delegationId, item.batchId].filter(Boolean).join(' \u00b7 ')}
+              </span>
+              {item.resultJson ? (
+                <pre className="scrollbar-sleek max-h-36 overflow-auto whitespace-pre-wrap break-all rounded-md bg-background/80 p-2 text-foreground">
+                  {item.resultJson}
+                </pre>
+              ) : null}
+            </div>
+          </details>
         </div>
       ) : null}
     </div>

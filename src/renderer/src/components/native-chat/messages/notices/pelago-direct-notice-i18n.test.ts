@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import enOverlay from '../../../../../../shared/i18n/pelago-en.json'
 import zhOverlay from '../../../../../../shared/i18n/pelago-zh.json'
 import zhHantOverlay from '../../../../../../shared/i18n/pelago-zh-Hant.json'
+import { describeApprovalWaitNotice } from './pelago-approval-wait-notice-i18n'
 import { formatCompactionDividerLabel } from './pelago-direct-compaction-notice-i18n'
 import { localizePelagoDirectTurnNotice } from './pelago-direct-notice-i18n'
 
@@ -45,13 +46,13 @@ describe('localizePelagoDirectTurnNotice (W0-01 compact tools count localization
       'Compact tool mode enabled for group/gm (37 tools available): loaded 9 core tools with on-demand expansion.'
 
     expect(localizePelagoDirectTurnNotice(rawNotice, makeTranslator(zhOverlay) as never)).toBe(
-      '已为 group/gm（共 37 个可用工具）启用精简工具模式：首轮加载 9 个核心工具，其余能力按需动态展开。'
+      '工具共有 37 个，先给 group/gm 最常用的 9 个，需要时再加。'
     )
     expect(localizePelagoDirectTurnNotice(rawNotice, makeTranslator(zhHantOverlay) as never)).toBe(
-      '已為 group/gm（共 37 個可用工具）啟用精簡工具模式：首輪載入 9 個核心工具，其餘能力按需動態展開。'
+      '工具共有 37 個，先給 group/gm 最常用的 9 個，需要時再加。'
     )
     expect(localizePelagoDirectTurnNotice(rawNotice, makeTranslator(enOverlay) as never)).toBe(
-      rawNotice
+      'There are 37 tools, so group/gm starts with the 9 most used ones and gets others when needed.'
     )
   })
 
@@ -62,48 +63,50 @@ describe('localizePelagoDirectTurnNotice (W0-01 compact tools count localization
     expect(
       localizePelagoDirectTurnNotice(rawContextNotice, makeTranslator(zhOverlay) as never)
     ).toBe(
-      '已为 bad-502-model（16K 上下文）启用精简工具模式：首轮加载 9 个核心工具，其余能力按需动态展开。'
+      'bad-502-model 一次能读的内容较少（16K），先给它最常用的 9 个工具，需要时再加。'
     )
     expect(
       localizePelagoDirectTurnNotice(rawContextNotice, makeTranslator(zhHantOverlay) as never)
     ).toBe(
-      '已為 bad-502-model（16K 上下文）啟用精簡工具模式：首輪載入 9 個核心工具，其餘能力按需動態展開。'
+      'bad-502-model 一次能讀的內容較少（16K），先給它最常用的 9 個工具，需要時再加。'
     )
     expect(
       localizePelagoDirectTurnNotice(rawContextNotice, makeTranslator(enOverlay) as never)
-    ).toBe(rawContextNotice)
+    ).toBe(
+      'bad-502-model can only read 16K at a time, so it starts with its 9 most used tools and gets others when needed.'
+    )
   })
 
   it('localizes W1-04 background-promotion turn notices and W1-02 runaway_tool_args across zh, zh-Hant, and en', () => {
     const promoted =
       'Promoted run_shell(pnpm test) to background job bg_440d55ab to handle your new steering message.'
     expect(localizePelagoDirectTurnNotice(promoted, makeTranslator(zhOverlay) as never)).toBe(
-      '已将 run_shell(pnpm test) 转为后台任务 bg_440d55ab 继续运行，优先响应你的新指令。'
+      '“pnpm test”转到后台继续运行，先回应你的新消息。'
     )
     expect(localizePelagoDirectTurnNotice(promoted, makeTranslator(zhHantOverlay) as never)).toBe(
-      '已將 run_shell(pnpm test) 轉為背景任務 bg_440d55ab 繼續執行，優先回應你的新指令。'
+      '「pnpm test」轉到背景繼續執行，先回應你的新訊息。'
     )
     expect(localizePelagoDirectTurnNotice(promoted, makeTranslator(enOverlay) as never)).toBe(
-      promoted
+      '\u201cpnpm test\u201d goes on in the background, so your new message can be answered.'
     )
 
     const completed = 'Background job bg_440d55ab (run_shell(pnpm test)) completed.'
     expect(localizePelagoDirectTurnNotice(completed, makeTranslator(zhOverlay) as never)).toBe(
-      '后台任务 bg_440d55ab（run_shell(pnpm test)）已完成。'
+      '后台运行的“pnpm test”已完成。'
     )
     expect(localizePelagoDirectTurnNotice(completed, makeTranslator(zhHantOverlay) as never)).toBe(
-      '背景任務 bg_440d55ab（run_shell(pnpm test)）已完成。'
+      '背景執行的「pnpm test」已完成。'
     )
     expect(localizePelagoDirectTurnNotice(completed, makeTranslator(enOverlay) as never)).toBe(
-      completed
+      '\u201cpnpm test\u201d finished in the background.'
     )
 
     const failed = 'Background job bg_99aabbcc (web_fetch(https://example.com)) failed.'
     expect(localizePelagoDirectTurnNotice(failed, makeTranslator(zhOverlay) as never)).toBe(
-      '后台任务 bg_99aabbcc（web_fetch(https://example.com)）执行失败。'
+      '后台运行的“https://example.com”失败了。'
     )
     expect(localizePelagoDirectTurnNotice(failed, makeTranslator(zhHantOverlay) as never)).toBe(
-      '背景任務 bg_99aabbcc（web_fetch(https://example.com)）執行失敗。'
+      '背景執行的「https://example.com」失敗了。'
     )
 
     const runaway =
@@ -144,18 +147,18 @@ describe('localizePelagoDirectTurnNotice (W0-01 compact tools count localization
       formatCompactionDividerLabel(manualTools, '上下文已压缩', makeTranslator(zhOverlay) as never)
     ).toBe('上下文已压缩 · 已清理 6 条旧工具输出（14.5k → 7.1k，节省 51%）')
     expect(localizePelagoDirectTurnNotice(manualTools, makeTranslator(zhOverlay) as never)).toBe(
-      '已清理 6 条旧工具输出（约 14.5k → 7.1k tokens，节省 51%）。'
+      '已清理 6 条旧的工具结果（占用从约 14.5k 减到 7.1k，省下 51%）。'
     )
     expect(
       localizePelagoDirectTurnNotice(manualTools, makeTranslator(zhHantOverlay) as never)
-    ).toBe('已清理 6 筆舊工具輸出（約 14.5k → 7.1k tokens，節省 51%）。')
+    ).toBe('已清理 6 筆舊的工具結果（占用從約 14.5k 減到 7.1k，省下 51%）。')
 
     const inTurnTools = 'Cleared 4 earlier tool output(s) to stay within context limits.'
     expect(
       formatCompactionDividerLabel(inTurnTools, '上下文已压缩', makeTranslator(zhOverlay) as never)
     ).toBe('上下文已压缩 · 已清理 4 条旧工具输出')
     expect(localizePelagoDirectTurnNotice(inTurnTools, makeTranslator(zhOverlay) as never)).toBe(
-      '本轮已自动清理更早的 4 条工具输出，以保持在上下文窗口范围内。'
+      '对话太长，已自动清理较早的 4 条工具结果。'
     )
 
     const skipped = 'Nothing to compact yet — conversation history is already concise.'
@@ -169,10 +172,10 @@ describe('localizePelagoDirectTurnNotice (W0-01 compact tools count localization
     const failed =
       'Manual compaction could not be persisted; keeping existing conversation context.'
     expect(localizePelagoDirectTurnNotice(failed, makeTranslator(zhOverlay) as never)).toBe(
-      '手动压缩结果保存失败，已保留当前对话上下文。'
+      '整理对话没有保存成功，原来的对话内容都还在。'
     )
     expect(localizePelagoDirectTurnNotice(failed, makeTranslator(zhHantOverlay) as never)).toBe(
-      '手動壓縮結果儲存失敗，已保留目前對話上下文。'
+      '整理對話沒有儲存成功，原來的對話內容都還在。'
     )
   })
 })
@@ -204,6 +207,148 @@ describe('approval wait notice', () => {
         makeNestedTranslator(zhOverlay) as never
       )
     ).not.toContain('Commit code')
+  })
+
+  it('renders approved and rejected notices once decided, including optional approver name', () => {
+    const rawWait = wait('exec.shell', 'Run terminal command: npm test')
+    const rawManagerWait =
+      'Waiting for manager "测试主管" to approve (exec.shell): Run terminal command: npm test.'
+
+    // Pending stays unchanged.
+    expect(
+      localizePelagoDirectTurnNotice(rawWait, makeNestedTranslator(zhOverlay) as never, {
+        state: 'waiting'
+      })
+    ).toBe('这一步需要你批准：执行终端命令 · npm test。')
+    expect(
+      localizePelagoDirectTurnNotice(rawManagerWait, makeNestedTranslator(zhOverlay) as never, {
+        state: 'waiting'
+      })
+    ).toBe('已请 测试主管 审批这一步：执行终端命令 · npm test。')
+
+    // Approved / rejected by owner (even if originally asked a manager).
+    expect(
+      localizePelagoDirectTurnNotice(rawWait, makeNestedTranslator(zhOverlay) as never, {
+        state: 'approved'
+      })
+    ).toBe('已批准：执行终端命令 · npm test。')
+    expect(
+      localizePelagoDirectTurnNotice(rawManagerWait, makeNestedTranslator(zhOverlay) as never, {
+        state: 'rejected'
+      })
+    ).toBe('已拒绝：执行终端命令 · npm test。')
+    expect(
+      localizePelagoDirectTurnNotice(rawWait, makeNestedTranslator(zhHantOverlay) as never, {
+        state: 'rejected'
+      })
+    ).toBe('已拒絕：執行終端命令 · npm test。')
+    expect(
+      localizePelagoDirectTurnNotice(rawWait, makeNestedTranslator(enOverlay) as never, {
+        state: 'approved'
+      })
+    ).toBe('Approved: Run Terminal Command · npm test.')
+
+    // Approved / rejected by named manager.
+    expect(
+      localizePelagoDirectTurnNotice(rawManagerWait, makeNestedTranslator(zhOverlay) as never, {
+        state: 'approved',
+        deciderName: '测试主管'
+      })
+    ).toBe('测试主管已批准：执行终端命令 · npm test。')
+    expect(
+      localizePelagoDirectTurnNotice(rawManagerWait, makeNestedTranslator(zhHantOverlay) as never, {
+        state: 'rejected',
+        deciderName: '測試主管'
+      })
+    ).toBe('測試主管已拒絕：執行終端命令 · npm test。')
+    expect(
+      localizePelagoDirectTurnNotice(rawManagerWait, makeNestedTranslator(enOverlay) as never, {
+        state: 'approved',
+        deciderName: 'Lead'
+      })
+    ).toBe('Lead approved: Run Terminal Command · npm test.')
+
+    // Standalone appended outcome fallback text also localizes cleanly.
+    expect(
+      localizePelagoDirectTurnNotice(
+        'Approved by "测试主管" (exec.shell): Run terminal command: npm test.',
+        makeNestedTranslator(zhOverlay) as never
+      )
+    ).toBe('测试主管已批准：执行终端命令 · npm test。')
+
+    // A2A approval wait notice turns into approved/rejected once decided.
+    const a2aWait =
+      'Waiting for Founder approval before delegating to external A2A peer "Partner" (sync). Check Home Briefing, Org Governance, or IM.'
+    expect(
+      localizePelagoDirectTurnNotice(a2aWait, makeNestedTranslator(zhOverlay) as never, {
+        state: 'approved'
+      })
+    ).toBe('已批准：把工作交给外部团队 · Partner (sync)。')
+  })
+
+  it('shows purpose instead of raw shell command when provided, and exposes the command separately for hover/expand', () => {
+    const rawWait = wait('exec.shell', 'Run terminal command: python -c "import zipfile, sys"')
+    const rawMgrWait =
+      'Waiting for manager "测试主管" to approve (exec.shell): Run terminal command: python -c "import zipfile, sys".'
+    const rawStandaloneApproved =
+      'Approved (exec.shell): Run terminal command: python -c "import zipfile, sys".'
+    const zhT = makeNestedTranslator(zhOverlay) as never
+    const hantT = makeNestedTranslator(zhHantOverlay) as never
+    const enT = makeNestedTranslator(enOverlay) as never
+
+    expect(
+      describeApprovalWaitNotice(rawWait, zhT, {
+        state: 'waiting',
+        purpose: '检查表格里的合计对不对。'
+      })
+    ).toEqual({
+      text: '这一步需要你批准：检查表格里的合计对不对。',
+      command: 'python -c "import zipfile, sys"'
+    })
+
+    expect(
+      localizePelagoDirectTurnNotice(rawMgrWait, zhT, {
+        state: 'waiting',
+        purpose: '检查表格里的合计对不对'
+      })
+    ).toBe('已请 测试主管 审批这一步：检查表格里的合计对不对。')
+
+    expect(
+      localizePelagoDirectTurnNotice(rawWait, zhT, {
+        state: 'approved',
+        purpose: '检查表格里的合计对不对'
+      })
+    ).toBe('已批准：检查表格里的合计对不对。')
+
+    expect(
+      localizePelagoDirectTurnNotice(rawWait, hantT, {
+        state: 'rejected',
+        purpose: '檢查表格裡的合計對不對'
+      })
+    ).toBe('已拒絕：檢查表格裡的合計對不對。')
+
+    expect(
+      localizePelagoDirectTurnNotice(rawMgrWait, enT, {
+        state: 'approved',
+        deciderName: 'Lead',
+        purpose: 'Check that the totals in your table are right.'
+      })
+    ).toBe('Lead approved: Check that the totals in your table are right.')
+
+    expect(
+      describeApprovalWaitNotice(rawStandaloneApproved, zhT, {
+        state: 'approved',
+        purpose: '检查表格里的合计对不对'
+      })
+    ).toEqual({
+      text: '已批准：检查表格里的合计对不对。',
+      command: 'python -c "import zipfile, sys"'
+    })
+
+    // Without purpose, existing display is preserved and no hidden command is extracted.
+    expect(describeApprovalWaitNotice(rawWait, zhT, { state: 'waiting' })).toEqual({
+      text: '这一步需要你批准：执行终端命令 · python -c "import zipfile, sys"。'
+    })
   })
 })
 
@@ -249,5 +394,32 @@ describe('dropped connection retry notice', () => {
         makeTranslator(zhOverlay) as never
       )
     ).toBe('模型连接在回复之前断开，正在自动重试（1/2）。')
+  })
+})
+
+describe('vision capability probe notices', () => {
+  it('localizes checking and unsupported notices across en, zh, and zh-Hant', () => {
+    const checking = 'Checking if this model can read images...'
+    expect(localizePelagoDirectTurnNotice(checking, makeTranslator(enOverlay) as never)).toBe(
+      enOverlay.pelago.direct.visionProbeChecking
+    )
+    expect(localizePelagoDirectTurnNotice(checking, makeTranslator(zhOverlay) as never)).toBe(
+      zhOverlay.pelago.direct.visionProbeChecking
+    )
+    expect(localizePelagoDirectTurnNotice(checking, makeTranslator(zhHantOverlay) as never)).toBe(
+      zhHantOverlay.pelago.direct.visionProbeChecking
+    )
+
+    const unsupported =
+      'This model cannot read images, so a text description was used instead. You can switch to a model that supports images.'
+    expect(localizePelagoDirectTurnNotice(unsupported, makeTranslator(enOverlay) as never)).toBe(
+      enOverlay.pelago.direct.visionProbeUnsupported
+    )
+    expect(localizePelagoDirectTurnNotice(unsupported, makeTranslator(zhOverlay) as never)).toBe(
+      zhOverlay.pelago.direct.visionProbeUnsupported
+    )
+    expect(localizePelagoDirectTurnNotice(unsupported, makeTranslator(zhHantOverlay) as never)).toBe(
+      zhHantOverlay.pelago.direct.visionProbeUnsupported
+    )
   })
 })

@@ -5,6 +5,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
+import { memorySourceWords } from '@/lib/pelago-memory-source'
 import { ImeInput } from '@/lib/text-input/ime/ime-text-field'
 
 const MAX_INLINE_SOURCES = 8
@@ -56,8 +57,12 @@ export function ZtcSharedMemoryFilterBar({
   const filteredPopoverSources = useMemo(() => {
     const normalized = sourceQuery.trim().toLowerCase()
     const pool = normalized ? sources : overflowSources
-    return normalized ? pool.filter((src) => src.toLowerCase().includes(normalized)) : pool
-  }, [overflowSources, sourceQuery, sources])
+    return normalized
+      ? pool.filter((src) =>
+          `${src}\n${memorySourceWords(src, t)}`.toLowerCase().includes(normalized)
+        )
+      : pool
+  }, [overflowSources, sourceQuery, sources, t])
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -118,7 +123,7 @@ export function ZtcSharedMemoryFilterBar({
             <button
               key={src}
               type="button"
-              title={src}
+              title={memorySourceWords(src, t)}
               aria-pressed={activeSource === src}
               onClick={() => onSourceChange(src)}
               className={cn(
@@ -128,7 +133,7 @@ export function ZtcSharedMemoryFilterBar({
                   : 'border-border bg-card text-muted-foreground hover:text-foreground'
               )}
             >
-              {src}
+              {memorySourceWords(src, t)}
             </button>
           ))}
           {overflowSources.length > 0 ? (
@@ -191,7 +196,7 @@ export function ZtcSharedMemoryFilterBar({
                         <button
                           key={src}
                           type="button"
-                          title={src}
+                          title={memorySourceWords(src, t)}
                           onClick={() => {
                             onSourceChange(src)
                             setMoreOpen(false)
@@ -204,7 +209,7 @@ export function ZtcSharedMemoryFilterBar({
                               : 'text-foreground'
                           )}
                         >
-                          <span className="truncate">{src}</span>
+                          <span className="truncate">{memorySourceWords(src, t)}</span>
                           {activeSource === src ? (
                             <Check className="size-3.5 shrink-0" aria-hidden />
                           ) : null}

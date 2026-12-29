@@ -169,16 +169,11 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const CLOCK = { hour: 'numeric', minute: '2-digit' } as const
 
 /** How a wait's deadline reads: "2:14 AM" today, "Fri 5 PM" within the week, "Nov 14, 5 PM"
- *  further; minutes only off the hour. Each app formats with its own locale. */
+ *  further; minutes only off the hour, never seconds. Each app formats with its own locale. */
 export function botWaitTimeFormat(at: number, now: number): Intl.DateTimeFormatOptions {
   const date = new Date(at)
-  // A reminder set to the second keeps its seconds; a whole hour stays short ("5 PM").
-  const time =
-    date.getSeconds() !== 0
-      ? { ...CLOCK, second: '2-digit' as const }
-      : date.getMinutes() === 0
-        ? { hour: 'numeric' as const }
-        : CLOCK
+  // A whole hour stays short ("5 PM"); seconds are omitted so relative timers do not show noisy seconds.
+  const time = date.getMinutes() === 0 ? { hour: 'numeric' as const } : CLOCK
   if (date.toDateString() === new Date(now).toDateString()) {
     return time
   }

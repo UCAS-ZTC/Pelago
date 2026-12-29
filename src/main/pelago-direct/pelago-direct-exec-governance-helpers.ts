@@ -19,6 +19,7 @@ import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import type { MatterScope } from './pelago-direct-matter-scope'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+import type { WorkflowTestsQuestion } from './pelago-direct-workflow-tests'
 
 const execFileAsync = promisify(execFile)
 
@@ -40,6 +41,28 @@ export function mergeGovernanceSecrets(
   return [...new Set([...vaultSecrets, ...extraSecrets])]
 }
 
+export function employeeNameOf(
+  runtime: OrcaRuntimeService,
+  botId: string | null | undefined
+): string | null {
+  return (botId && runtime.bots.list().find((bot) => bot.id === botId)?.name) || null
+}
+
+/** The manager who approved it, for the audit record; null when the owner did or nobody was asked. */
+export async function approvingManagerOf(
+  runtime: OrcaRuntimeService,
+  approvedProposalId: string | undefined
+): Promise<string | null> {
+  if (!approvedProposalId) {
+    return null
+  }
+  try {
+    return (await runtime.pelagoOrg.getProposal(approvedProposalId))?.approverBotId ?? null
+  } catch {
+    return null
+  }
+}
+
 export type PelagoDirectExecutionGovernanceBridge = {
   requestApproval: (input: {
     sessionId: string
@@ -54,6 +77,7 @@ export type PelagoDirectExecutionGovernanceBridge = {
     displayPath?: string
     command?: string
     cwd?: string
+    purpose?: string
     mcpServer?: string
     mcpTool?: string
     url?: string
@@ -73,7 +97,9 @@ export type PelagoDirectExecutionGovernanceBridge = {
     matterScope?: MatterScope | null
     extraSecrets?: readonly string[]
     signal?: AbortSignal
-  }) => Promise<ExecutionApprovalDecision & { proposalId?: string }>
+    /** Called once the request waits: with the manager's name (or null for the owner) and its proposal id. */
+    onAsked?: (managerName: string | null, proposalId?: string) => void
+  }) => Promise<ExecutionApprovalDecision & { proposalId?: string; managerName?: string | null }>
 
   /** The owner's earlier approval of this whole matter, when it covers the request. */
   approvedMatterProposalId?: (input: {
@@ -137,6 +163,9 @@ export type PelagoDirectExecutionGovernanceBridge = {
   }) => Promise<void>
 
   isBotActive?: (botId: string) => boolean
+
+  /** Whether this chat is a step of a workflow that runs the project's tests itself (see mayRunWorkflowTests). */
+  mayRunWorkflowTests?: (question: WorkflowTestsQuestion) => Promise<boolean>
 }
 
 export function resolveGovernanceActorInfo(

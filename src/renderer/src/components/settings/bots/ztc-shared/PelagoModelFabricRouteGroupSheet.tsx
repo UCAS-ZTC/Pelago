@@ -43,10 +43,10 @@ export function PelagoModelFabricRouteGroupSheet(props: {
     await runWithFinally(
       async () => {
         const ok = await confirmDiscard({
-          title: t('pelago.modelFabric.groups.discardTitle', 'Discard unsaved route group changes?'),
+          title: t('pelago.modelFabric.groups.discardTitle', 'Discard unsaved model group changes?'),
           description: t(
             'pelago.modelFabric.groups.discardDesc',
-            'Your unsaved routing rules and targets will be lost.'
+            'Your unsaved switching rules and selected models will be lost.'
           )
         })
         if (ok) {
@@ -108,7 +108,7 @@ export function PelagoModelFabricRouteGroupSheet(props: {
               {t('pelago.modelFabric.groups.createTitle', 'New model group')}
             </SheetTitle>
             <SheetDescription className="sr-only">
-              {t('pelago.modelFabric.groups.settingsTitle', 'Routing Policy')}
+              {t('pelago.modelFabric.groups.settingsTitle', 'How models are picked')}
             </SheetDescription>
           </>
         )}

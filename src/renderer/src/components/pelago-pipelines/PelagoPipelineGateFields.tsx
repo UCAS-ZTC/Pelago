@@ -181,7 +181,7 @@ export function PelagoPipelineGateFields({
                 {t('pelago.pipelines.gateHumanApproval', 'Human Approval (Desktop + IM)')}
               </SelectItem>
               <SelectItem value="shell">
-                {t('pelago.pipelines.gateShell', 'Shell Command Precheck')}
+                {t('pelago.pipelines.gateShell', 'Check command')}
               </SelectItem>
             </SelectContent>
           </Select>

@@ -82,7 +82,7 @@ export function PelagoBriefingDigestMenu({
           ) : (
             <FileBarChart2 className="size-3.5" aria-hidden />
           )}
-          <span>{t('pelago.digest.generateMenu', 'Digest')}</span>
+          <span>{t('pelago.digest.generateMenu', 'Briefing')}</span>
           {scheduleBadge ? (
             <span
               data-pelago-digest-schedule-pill=""
@@ -97,7 +97,7 @@ export function PelagoBriefingDigestMenu({
       <DropdownMenuContent align="end" sideOffset={6} className="w-60">
         <DropdownMenuLabel>
           {digestMode === 'ai'
-            ? t('pelago.digest.menuHeadingAi', 'AI Executive Briefing')
+            ? t('pelago.digest.menuHeadingAi', 'Briefing with a summary by AI')
             : t('pelago.digest.menuHeading', 'Counts only (no AI)')}
         </DropdownMenuLabel>
         <DropdownMenuItem
@@ -105,20 +105,20 @@ export function PelagoBriefingDigestMenu({
           data-pelago-digest-generate="daily"
           onSelect={() => onGenerate('daily', pinOnGenerate, pinTouched, digestMode)}
         >
-          <span>{t('pelago.digest.generateDaily', 'Morning digest (24h)')}</span>
+          <span>{t('pelago.digest.generateDaily', 'Daily briefing (last 24 hours)')}</span>
         </DropdownMenuItem>
         <DropdownMenuItem
           disabled={busy || offline}
           data-pelago-digest-generate="weekly"
           onSelect={() => onGenerate('weekly', pinOnGenerate, pinTouched, digestMode)}
         >
-          <span>{t('pelago.digest.generateWeekly', 'Weekly review (7d)')}</span>
+          <span>{t('pelago.digest.generateWeekly', 'Weekly briefing (last 7 days)')}</span>
         </DropdownMenuItem>
         {onSetDigestMode ? (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuLabel>
-              {t('pelago.digest.modeSectionLabel', 'Briefing Mode (Desktop & IM)')}
+              {t('pelago.digest.modeSectionLabel', 'How it is written')}
             </DropdownMenuLabel>
             <DropdownMenuRadioGroup
               value={digestMode}
@@ -136,7 +136,7 @@ export function PelagoBriefingDigestMenu({
               >
                 <span className="inline-flex items-center gap-1.5">
                   <Sparkles className="size-3 text-primary" aria-hidden />
-                  <span>{t('pelago.digest.modeAi', 'AI Executive Summary')}</span>
+                  <span>{t('pelago.digest.modeAi', 'Summary by AI')}</span>
                 </span>
               </DropdownMenuRadioItem>
               <DropdownMenuRadioItem
@@ -161,7 +161,7 @@ export function PelagoBriefingDigestMenu({
             setPinTouched(true)
           }}
         >
-          <span>{t('pelago.digest.pinGenerated', 'Pin generated digest')}</span>
+          <span>{t('pelago.digest.pinGenerated', 'Keep it at the top of Home')}</span>
         </DropdownMenuCheckboxItem>
         {onOpenSchedule ? (
           <>
@@ -214,20 +214,20 @@ export function PelagoDigestCardFooter({
   const terms = usePelagoOrgTerminology(rawTerminology, hostId)
   const scheduleLabel =
     period === 'daily'
-      ? t('pelago.digest.scheduleDaily', 'Schedule daily')
-      : t('pelago.digest.scheduleWeekly', 'Schedule weekly')
+      ? t('pelago.digest.scheduleDaily', 'Make one every day')
+      : t('pelago.digest.scheduleWeekly', 'Make one every week')
   const askChiefDisabled = !hasChief || chiefPaused || busy || offline
   const askChiefTitle = !hasChief
-    ? t('pelago.digest.askChiefNoChief', 'Appoint a {{label}} first to request a review', {
+    ? t('pelago.digest.askChiefNoChief', 'Appoint a {{label}} first', {
         label: terms.chiefLabel
       })
     : chiefPaused
       ? t(
           'pelago.digest.askChiefPaused',
-          '{{name}} is paused — resume {{label}} first to request a review',
+          '{{name}} is paused. Resume {{label}} first.',
           { name: chiefName ?? terms.chiefLabel, label: terms.chiefLabel }
         )
-      : t('pelago.digest.askChiefHint', 'Open {{label}} chat with this summary as a draft', {
+      : t('pelago.digest.askChiefHint', 'Opens the chat with {{label}} and fills in this briefing. You send it yourself.', {
           label: terms.chiefLabel
         })
   const alternateMode: PelagoOperatingDigestMode = cardMode === 'ai' ? 'zero_token' : 'ai'
@@ -240,7 +240,7 @@ export function PelagoDigestCardFooter({
       {cardMode ? (
         <Badge variant={cardMode === 'ai' ? 'secondary' : 'outline'}>
           {cardMode === 'ai'
-            ? t('pelago.digest.badgeAi', 'AI Briefing')
+            ? t('pelago.digest.badgeAi', 'Summary by AI')
             : t('pelago.digest.badgeZero', 'Counts only')}
         </Badge>
       ) : null}
@@ -266,7 +266,7 @@ export function PelagoDigestCardFooter({
           data-pelago-digest-alt-mode={alternateMode}
           title={
             alternateMode === 'ai'
-              ? t('pelago.digest.oneShotAiHint', 'Regenerate this card once with AI summary')
+              ? t('pelago.digest.oneShotAiHint', 'Make this card again with a summary by AI, just this once')
               : t('pelago.digest.oneShotZeroHint', 'Update this card with counts only, just this once')
           }
           onClick={() => onRegenerateWithMode(alternateMode)}
@@ -293,7 +293,7 @@ export function PelagoDigestCardFooter({
       >
         <Crown className="size-3" aria-hidden />
         <span>
-          {t('pelago.digest.askChiefBtn', 'Ask {{label}} to review', {
+          {t('pelago.digest.askChiefBtn', 'Ask {{label}} what to do next', {
             label: terms.chiefLabel
           })}
         </span>

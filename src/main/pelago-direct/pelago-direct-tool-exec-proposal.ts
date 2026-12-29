@@ -1,4 +1,5 @@
 // Approval proposal payload builder for Pelago Direct execution governance gates.
+import { normalizePelagoApprovalNoticePurpose } from '../../shared/agent-session/journal/pelago-approval-notice'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { extractBrowserActionProposalFields } from './pelago-direct-browser-governance'
 import type { PelagoDirectA2aPrecheckSuccess } from './pelago-direct-collab-a2a-ops'
@@ -9,6 +10,7 @@ import {
 } from './pelago-direct-governance-policy'
 import type { MatterScope } from './pelago-direct-matter-scope'
 import { sanitizeMcpSingleLineLabel, type PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
+import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import type { DirectToolDispatchContext } from './pelago-direct-tool-dispatch-helpers'
 import { readDirectArgStr } from './pelago-direct-tool-exec-audit'
@@ -145,7 +147,8 @@ export function buildExecutionApprovalRequest(args: {
       ...(call.name === 'run_shell'
         ? {
             command: readDirectArgStr(parsedArgs, 'command'),
-            cwd: readDirectArgStr(parsedArgs, 'cwd') || undefined
+            cwd: readDirectArgStr(parsedArgs, 'cwd') || undefined,
+            purpose: readDirectArgStr(parsedArgs, 'purpose') || undefined
           }
         : {}),
       ...(mcpMeta
@@ -168,4 +171,91 @@ export function buildExecutionApprovalRequest(args: {
       signal: ctx.signal
     }
   }
+}
+
+/** The chat's line while a manager is asked; the app reads it back in the user's language. */
+export function managerWaitNotice(
+  managerName: string,
+  decision: { action: string; summary: string }
+): string {
+  const name = managerName.replace(/["\r\n]+/g, ' ').trim()
+  return `Waiting for manager "${name}" to approve (${decision.action}): ${decision.summary}.`
+}
+
+/** Appended outcome line paired with an earlier wait notice by proposalId (older clients read it directly). */
+export function approvalDecisionNotice(input: {
+  approved: boolean
+  managerName?: string | null
+  action: string
+  summary: string
+  a2aPeer?: { peerName: string; skillId?: string | null } | null
+}): string {
+  const verb = input.approved ? 'Approved' : 'Rejected'
+  const cleanName = input.managerName?.replace(/["\r\n]+/g, ' ').trim()
+  const by = cleanName ? ` by "${cleanName}"` : ''
+  if (input.a2aPeer) {
+    const skill = input.a2aPeer.skillId ? ` (${input.a2aPeer.skillId})` : ''
+    return `${verb}${by} delegating to external A2A peer "${input.a2aPeer.peerName}"${skill}.`
+  }
+  return `${verb}${by} (${input.action}): ${input.summary}.`
+}
+
+/** Requests approval and appends linked waiting/outcome chat notices when not aborted. */
+export async function requestExecutionApprovalWithNotices(input: {
+  bridge: ExecutionGovernanceBridge
+  ctx: Pick<DirectToolDispatchContext, 'emitApprovalWaitNotice' | 'signal'>
+  decision: { action: string; summary: string }
+  waitNotice: string
+  request: Parameters<ExecutionGovernanceBridge['requestApproval']>[0]
+  precheckedA2a: PelagoDirectA2aPrecheckSuccess | null
+}): Promise<Awaited<ReturnType<ExecutionGovernanceBridge['requestApproval']>>> {
+  const purpose =
+    input.request.purpose !== undefined
+      ? normalizePelagoApprovalNoticePurpose(
+          scrubDirectToolText(input.request.purpose, input.request.extraSecrets ?? [])
+        )
+      : undefined
+  let askedProposalId: string | null = null
+  const approval = await input.bridge.requestApproval({
+    ...input.request,
+    onAsked: (manager, proposalId) => {
+      askedProposalId = proposalId ?? null
+      input.ctx.emitApprovalWaitNotice?.(
+        manager ? managerWaitNotice(manager, input.decision) : input.waitNotice,
+        proposalId ? { proposalId, state: 'waiting', ...(purpose ? { purpose } : {}) } : undefined
+      )
+    }
+  })
+  if (!approval.interrupted && !input.ctx.signal.aborted && askedProposalId) {
+    const deciderName = approval.managerName?.trim() || undefined
+    input.ctx.emitApprovalWaitNotice?.(
+      approvalDecisionNotice({
+        approved: approval.approved,
+        managerName: deciderName,
+        action: input.decision.action,
+        summary: input.decision.summary,
+        a2aPeer: input.precheckedA2a
+          ? { peerName: input.precheckedA2a.peerName, skillId: input.precheckedA2a.skillId }
+          : null
+      }),
+      {
+        proposalId: askedProposalId,
+        state: approval.approved ? 'approved' : 'rejected',
+        ...(deciderName ? { deciderName } : {}),
+        ...(purpose ? { purpose } : {})
+      }
+    )
+  }
+  return approval
+}
+
+/** What the employee reads when a request was rejected. */
+export function refusalWords(answer: {
+  proposalId?: string
+  managerName?: string | null
+  note?: string | null
+}): string {
+  const who = answer.managerName ? `Your manager ${answer.managerName}` : 'The owner'
+  const id = answer.proposalId ? ` (${answer.proposalId})` : ''
+  return `${who} rejected this request${id}${answer.note ? `: ${answer.note}` : ''}.`
 }

@@ -19,3 +19,29 @@ export function isRewritableBotCommand(command: string): boolean {
 
 export const BOT_COMMAND_REWRITE_REASON =
   'Nothing was run. This command needs no owner approval, but its text has characters that are not allowed. Write it on one line, use / in file paths, and leave out & | < > ^ ! $ %, backticks, curly quotes and escaped quotes. Then run it again.'
+
+const WORKFLOW_COMMAND_RE =
+  /(?:^|[;&|]\s*)(?:pelago|orca)(?:\.exe|\.cmd)?\s+bot\s+pipeline\s+(run|status|upsert)\b/i
+/** Chats already told of the tool that makes workflows: what it cannot express still goes through the command. */
+const toldOfCreateTool = new Set<string>()
+const MAX_TOLD_CHATS = 500
+
+/** Making or starting a workflow from a shell would ask the owner about a command they cannot judge, while the
+ *  tools for it ask only when the workflow itself needs a yes. */
+export function workflowCommandRedirect(command: string, sessionId?: string): string | null {
+  const action = WORKFLOW_COMMAND_RE.exec(command.trim())?.[1]?.toLowerCase()
+  if (action === undefined) {
+    return null
+  }
+  if (action !== 'upsert') {
+    return 'Nothing was run. Start a workflow with the pipeline_run tool, and wait for its result with pipeline_run_status and wait_seconds, not from a shell. If you do not have these tools, enable the "pipelines" category first.'
+  }
+  if (!sessionId || toldOfCreateTool.has(sessionId)) {
+    return null
+  }
+  if (toldOfCreateTool.size >= MAX_TOLD_CHATS) {
+    toldOfCreateTool.clear()
+  }
+  toldOfCreateTool.add(sessionId)
+  return 'Nothing was saved. Use the pipeline_create tool instead: it takes employee names and plain text, checks and rounds of rework included, and usually needs no approval (enable the "pipelines" category first if you do not have it). Only a workflow with branches, parallel steps or a command needs this file; then run the same command again and the owner is asked.'
+}

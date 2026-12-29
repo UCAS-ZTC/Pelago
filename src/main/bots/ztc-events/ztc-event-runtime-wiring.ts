@@ -17,13 +17,15 @@ import type { BotsDbWorkerClient } from '../db-worker/bots-db-worker-client'
 import type { ZtcCardsHost } from '../ztc-cards/ztc-cards-host'
 import { wakeBotFromZtcEvent } from './ztc-event-bot-wake'
 import { runEventPipelineRoute, runSandboxedEventCommand } from './ztc-event-command-runner'
+import { refreshShippedRulesOnStartup } from './ztc-event-default-triage'
 import { ZtcEventEngine } from './ztc-event-engine'
-import { automationRunErrorText, turnFailureOwner, turnFailureResult } from './ztc-event-failure-facts'
+import { automationRunErrorText, eventWordsLocale, failedTaskFacts, startOfReply, TransientChatFailureTracker, turnFailureOwner, turnFailureResult } from './ztc-event-failure-facts'
 import { ztcEventsStoreFile, type ZtcEventsRemote } from './ztc-events-ops'
 import { ZtcLocalWebhookServer } from './ztc-local-webhook'
 
 export class ZtcEventsHost {
   private readonly stores = new Map<string, ZtcEventsRemote>()
+  private readonly transientFailures = new TransientChatFailureTracker()
   private disposed = false
   readonly engine: ZtcEventEngine
   readonly webhook: ZtcLocalWebhookServer
@@ -45,6 +47,7 @@ export class ZtcEventsHost {
         const departments = runtime.pelagoOrg.listDepartmentsCached()
         return resolveDynamicOrgBotTarget(bots, selector, actorBotId, departments)?.id ?? selector
       },
+      locale: () => eventWordsLocale(deps.runtime()),
       wakeBot: (input) => wakeBotFromZtcEvent(deps.runtime(), input),
       runAutomation: async (automationId) => {
         const run = await deps.runtime().runAutomationNow(automationId)
@@ -58,8 +61,7 @@ export class ZtcEventsHost {
 
     this.webhook = new ZtcLocalWebhookServer({
       userDataPath: () => getProfileUserDataPath(),
-      onEvent: ({ type, subject, payload, result }) =>
-        this.engine.emit({ type, source: 'local.webhook', subject, payload, result })
+      onEvent: ({ type, subject, payload, result }) => this.engine.emit({ type, source: 'local.webhook', subject, payload, result })
     })
 
     deps.botCards.setActionEventListener(({ card, action, context }) =>
@@ -137,9 +139,8 @@ export class ZtcEventsHost {
   }
 
   startWebhookIfEnabled(): void {
-    if (this.disposed) {
-      return
-    }
+    if (this.disposed) { return }
+    void refreshShippedRulesOnStartup(this.engine, () => this.hasActiveStore(), () => this.deps.runtime().bots.list())
     void this.deps.runtime().pelagoOrg.reconcileOnStartup()
     void this.deps.runtime().pelagoPipelines.start()
     void this.webhook.startIfEnabled().catch((error: unknown) => {
@@ -154,6 +155,7 @@ export class ZtcEventsHost {
     this.disposed = true
     this.engine.dispose()
     this.stores.clear()
+    this.transientFailures.clear()
     this.deps.botCards.setActionEventListener(null)
     await this.webhook.dispose().catch(() => {})
   }
@@ -170,7 +172,7 @@ export class ZtcEventsHost {
       ok: !failed,
       durationMs,
       error: automationRunErrorText(run),
-      outputPreview: outputText.slice(0, 500),
+      outputPreview: startOfReply(outputText),
       ...fenced,
       ...explicit
     }
@@ -183,28 +185,22 @@ export class ZtcEventsHost {
         automationId: run.automationId,
         automationName: automation?.name ?? run.automationId,
         runId: run.id,
-        status: run.status,
-        chatSessionId: run.chatSessionId ?? null
+        status: run.status, chatSessionId: run.chatSessionId ?? null,
+        ...(failed ? failedTaskFacts(this.deps.runtime(), automation, run) : {})
       },
       result: mergedResult
     }))
   }
 
   /** Emits `bot.turn.completed` or `bot.turn.failed` with 3-tier structured return extraction. */
-  onBotTurnFinished(input: {
-    botId: string
-    sessionId: string
-    turnId: string
-    outcome: string
-    assistantText?: string
-  }): void {
+  onBotTurnFinished(input: { botId: string; sessionId: string; turnId: string; outcome: string; assistantText?: string; userInitiated?: boolean }): void {
     // Only true failures emit `bot.turn.failed` (never owner `/stop` cancellation or superseded turns).
     const failed = input.outcome === 'failure'
     const explicit = this.engine.takeExplicitReturn(input.sessionId, 'turn')
     const fenced = explicit ? null : extractZtcStructuredResult(input.assistantText)
     const mergedResult = {
       outcome: input.outcome, ok: !failed, ...turnFailureResult(failed, input),
-      outputPreview: (input.assistantText ?? '').slice(0, 500),
+      outputPreview: startOfReply(input.assistantText ?? ''),
       ...fenced,
       ...explicit
     }
@@ -235,7 +231,7 @@ export class ZtcEventsHost {
             botId: input.botId,
             sessionId: input.sessionId,
             turnId: input.turnId,
-            ...turnFailureOwner(runtime, { sessionId: input.sessionId, failed, delegated: Boolean(activeDel), homeChatId: runtime.bots.list().find((bot) => bot.id === input.botId)?.chatSessionId })
+            ...turnFailureOwner(runtime, { sessionId: input.sessionId, failed, delegated: Boolean(activeDel), homeChatId: runtime.bots.list().find((bot) => bot.id === input.botId)?.chatSessionId, botId: input.botId, error: mergedResult.error, userInitiated: input.userInitiated, transientTracker: this.transientFailures })
           },
           result: mergedResult
         }))

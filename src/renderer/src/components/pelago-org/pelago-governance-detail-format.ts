@@ -6,6 +6,8 @@ import type {
 } from '../../../../shared/ztc-bots/pelago-governance-contract'
 
 const QUOTED_TOKEN_RE = /"([^"\n]{1,64})"/
+/** The summary of a suggested note, as `pelago-combat-memory-proposals.ts` writes it. */
+const SUGGESTED_NOTE_RE = /^Suggest department memory for ([^:]+): (.+)$/
 const GENERIC_TARGET_IDS = new Set([
   'global',
   'shared',
@@ -71,6 +73,12 @@ function meaningfulTarget(targetId: string | null | undefined): string | null {
     return null
   }
   return trimmed
+}
+
+function departmentName(...snapshots: (Record<string, unknown> | null)[]): string | null {
+  const [payload, ...others] = snapshots
+  const names = [payload?.name, ...others.map((entry) => readNestedObject(entry, 'department')?.name)]
+  return names.map((name) => cleanSnippet(name)).find((name) => name !== null) ?? null
 }
 
 function extractQuotedName(summary: string): string | null {
@@ -165,25 +173,19 @@ export function extractGovernanceDetailHint(
       return record.action === 'bot.org.assign' && name && role ? `${name} (${role})` : name
     }
     case 'department.memory.set': {
+      const [, place, note] = SUGGESTED_NOTE_RE.exec(strippedSummary) ?? []
       const deptName =
-        cleanSnippet(payload?.name) ??
-        cleanSnippet(readNestedObject(after, 'department')?.name) ??
-        cleanSnippet(readNestedObject(before, 'department')?.name) ??
+        departmentName(payload, after, before) ??
+        place ??
         extractQuotedName(strippedSummary) ??
         target
-      const factSnippet = payload?.op === 'append' ? cleanSnippet(payload?.text, 44) : null
+      const factSnippet = cleanSnippet(payload?.op === 'append' ? payload.text : note, 44)
       return deptName && factSnippet ? `${deptName} · ${factSnippet}` : deptName
     }
     case 'department.upsert':
     case 'department.delete':
     case 'department.assign': {
-      return (
-        cleanSnippet(payload?.name) ??
-        cleanSnippet(readNestedObject(after, 'department')?.name) ??
-        cleanSnippet(readNestedObject(before, 'department')?.name) ??
-        extractQuotedName(strippedSummary) ??
-        target
-      )
+      return departmentName(payload, after, before) ?? extractQuotedName(strippedSummary) ?? target
     }
     case 'group_meta.set': {
       const kind = cleanSnippet(payload?.kind) ?? cleanSnippet(after?.kind)

@@ -100,7 +100,7 @@ export function PelagoCredentialVaultTab({
                   formatPelagoVaultError(
                     listedResult.reason,
                     t,
-                    t('pelago.vault.loadFailed', 'Failed to load credential vault.')
+                    t('pelago.vault.loadFailed', 'Could not open passwords and keys.')
                   )
                 )
               }
@@ -127,7 +127,7 @@ export function PelagoCredentialVaultTab({
                 formatPelagoVaultError(
                   err,
                   t,
-                  t('pelago.vault.loadFailed', 'Failed to load credential vault.')
+                  t('pelago.vault.loadFailed', 'Could not open passwords and keys.')
                 )
               )
             }
@@ -175,7 +175,7 @@ export function PelagoCredentialVaultTab({
           }
         } catch (err) {
           if (seq === auditSeqRef.current) {
-            const fallback = t('pelago.vault.auditLoadFailed', 'Could not load vault audit log.')
+            const fallback = t('pelago.vault.auditLoadFailed', 'Could not load activity log.')
             setAuditError(formatPelagoVaultError(err, t, fallback))
           }
         }
@@ -252,11 +252,11 @@ export function PelagoCredentialVaultTab({
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <ShieldCheck className="size-4 shrink-0 text-status-success" aria-hidden />
             <h3 className="text-sm font-semibold text-foreground">
-              {t('pelago.vault.title', 'Account & Credential Archive')}
+              {t('pelago.vault.title', 'Passwords & Keys Vault')}
             </h3>
             {isStronglyEncrypted ? (
               <Badge variant="secondary">
-                {t('pelago.vault.encryptedBadge', 'OS Keychain / DPAPI Encrypted')}
+                {t('pelago.vault.encryptedBadge', 'Encrypted by OS')}
               </Badge>
             ) : null}
           </div>
@@ -269,7 +269,7 @@ export function PelagoCredentialVaultTab({
               onClick={() => setShowAudit((v) => !v)}
             >
               <History className="size-3" aria-hidden />
-              <span>{t('pelago.vault.auditBtn', 'Audit Log')}</span>
+              <span>{t('pelago.vault.auditBtn', 'Activity Log')}</span>
             </Button>
             <Button
               type="button"
@@ -279,14 +279,14 @@ export function PelagoCredentialVaultTab({
               onClick={openAddDialog}
             >
               <Plus className="size-3" aria-hidden />
-              <span>{t('pelago.vault.addBtn', 'Add Credential')}</span>
+              <span>{t('pelago.vault.addBtn', 'Add Account')}</span>
             </Button>
           </div>
         </div>
         <p className="max-w-[72ch] text-2xs leading-relaxed text-muted-foreground">
           {t(
             'pelago.vault.securitySummary',
-            'Store non-payment logins and API tokens sealed locally outside bot folders. Never exported in snapshots and never disclosed in plaintext to AI models or tools — enable Controlled Execution Proxy or use ${vault:<alias>} in Host MCP servers so authorized employees invoke bound services locally with immediate department revocation. Bank cards, payment PINs, and crypto seed phrases are blocked.'
+            'Passwords and API keys are encrypted locally on this computer. They are never exported in backups and never shown in plaintext to AI models or tools. Authorized employees can call approved websites through this computer without seeing the secret, and revoking access takes effect immediately. Bank cards, payment PINs, and crypto seed phrases are blocked. Use ${vault:<alias>} in Connected Tools (MCP).'
           )}
         </p>
       </div>

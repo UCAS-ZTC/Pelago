@@ -15,6 +15,9 @@ export type DirectReadScope = {
   actsForOwner?: boolean
   /** Folders the host granted this session for reading only. */
   readonlyAllowedDirs?: readonly string[]
+  /** Homes of the employees below a manager, granted for reading only. They are listed here by the host and
+   *  never told by their path: the same folder may also be granted as somebody's project. */
+  subordinateHomes?: readonly string[]
   /** Shared deliverable folders, where the session already writes without asking. */
   writableAllowedDirs?: readonly string[]
 }
@@ -52,8 +55,20 @@ export function sharedReadFolders(scope: DirectReadScope): string[] {
   ]
 }
 
-/** The path relative to the employee's own home, or to a shared folder it was granted; null when elsewhere. */
-function grantedRelativePath(rawPath: string, scope: DirectReadScope): string | null {
+/** All folders whose ordinary files this session may read without asking: the shared ones and, for a manager,
+ *  the homes of the employees below them. Changing anything in those homes is another matter. */
+export function readableFolders(scope: DirectReadScope): string[] {
+  return scope.actsForOwner === false
+    ? []
+    : [...sharedReadFolders(scope), ...(scope.subordinateHomes ?? []).map(posixPath)]
+}
+
+/** The path relative to the employee's own home, or to one of `folders`; null when elsewhere. */
+function grantedRelativePath(
+  rawPath: string,
+  scope: DirectReadScope,
+  folders: readonly string[]
+): string | null {
   const path = posixPath(rawPath)
   const home = scope.launchDirectory ? posixPath(scope.launchDirectory) : ''
   if (isEmployeeHome(home)) {
@@ -62,7 +77,7 @@ function grantedRelativePath(rawPath: string, scope: DirectReadScope): string | 
       return inHome
     }
   }
-  for (const folder of sharedReadFolders(scope)) {
+  for (const folder of folders) {
     const inFolder = relativeInside(path, folder)
     if (inFolder !== null) {
       return inFolder
@@ -79,10 +94,23 @@ export function hasShortNameSegment(path: string): boolean {
 /** An ordinary file in the employee's own home or a shared company folder: no dot-file or dot-folder on the
  *  way, no short name, and no secret name. */
 export function isPlainEmployeeFile(rawPath: string, scope: DirectReadScope): boolean {
+  return isPlainFileIn(rawPath, scope, sharedReadFolders(scope))
+}
+
+/** The same for reading, where a manager's look into the homes below them counts too. */
+export function isPlainReadableFile(rawPath: string, scope: DirectReadScope): boolean {
+  return isPlainFileIn(rawPath, scope, readableFolders(scope))
+}
+
+function isPlainFileIn(
+  rawPath: string,
+  scope: DirectReadScope,
+  folders: readonly string[]
+): boolean {
   if (scope.actsForOwner === false) {
     return false
   }
-  const relative = grantedRelativePath(rawPath, scope)
+  const relative = grantedRelativePath(rawPath, scope, folders)
   return (
     relative !== null &&
     relative !== '' &&
@@ -116,7 +144,23 @@ export function isOwnWorkingFile(
   )
 }
 
+const OWN_RULES_FILE_RE = /(?:^|[\\/])(?:bot\.json|(?:soul|agents|claude)\.md)$/i
+
+/** What an employee may write without asking whatever their permission is: their notes, their memory and
+ *  their work, but not the files that say who they are and what they may do. */
+export function isOwnFreeWrite(
+  rawPath: string,
+  scope: DirectReadScope & { isBotSession?: boolean; isStructuredWorkerSession?: boolean }
+): boolean {
+  return isOwnWorkingFile(rawPath, scope) && !OWN_RULES_FILE_RE.test(rawPath.trim())
+}
+
 /** Without a scope this is the plain path rule. */
 export function isProtectedDirectRead(rawPath: string, scope: DirectReadScope = {}): boolean {
+  return isSensitiveWorkspaceSecretPath(rawPath) && !isPlainReadableFile(rawPath, scope)
+}
+
+/** True for a place where a command or a change needs an answer of its own, also when reading there is fine. */
+export function isProtectedPlace(rawPath: string, scope: DirectReadScope): boolean {
   return isSensitiveWorkspaceSecretPath(rawPath) && !isPlainEmployeeFile(rawPath, scope)
 }

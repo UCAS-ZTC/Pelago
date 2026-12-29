@@ -78,7 +78,7 @@ export async function openLocalFolderWithOneStepPicker(): Promise<void> {
       return
     }
   }
-  const scanErrorMsg = translate('pelago.welcomeHub.scanFolderFailed', '无法扫描所选目录，请检查路径是否存在或是否有访问权限')
+  const scanErrorMsg = translate('pelago.welcomeHub.scanFolderFailed', 'Unable to scan the selected folder. Please check that the path exists and is accessible.')
   let scan: Awaited<ReturnType<typeof initialState.scanNestedRepos>> = null
   try {
     scan = await initialState.scanNestedRepos(selectedPath, undefined, { scanId: createNestedRepoScanId(), runtimeEnvironmentId: null })
@@ -124,14 +124,14 @@ function resolveHostBadgeText(
   t: ReturnType<typeof useTranslate>
 ): string {
   if (hostKind === 'local') {
-    return t('pelago.welcomeHub.hostLocal', '本地')
+    return t('pelago.welcomeHub.hostLocal', 'Local')
   }
   const prefix =
     hostKind === 'wsl'
       ? t('pelago.welcomeHub.hostWsl', 'WSL')
       : hostKind === 'ssh'
         ? t('pelago.welcomeHub.hostSsh', 'SSH')
-        : t('pelago.welcomeHub.hostServer', '服务器')
+        : t('pelago.welcomeHub.hostServer', 'Server')
   return hostLabel ? `${prefix} · ${hostLabel}` : prefix
 }
 
@@ -168,24 +168,24 @@ export function PelagoIdeWelcomeHub(): React.JSX.Element {
   const actionCards = [
     {
       id: 'open-local',
-      title: t('pelago.welcomeHub.openLocalFolder', '打开本地文件夹'),
-      description: t('pelago.welcomeHub.openLocalFolderDesc', '直接选取本地 Git 仓库或普通目录开始编码'),
+      title: t('pelago.welcomeHub.openLocalFolder', 'Open Local Folder'),
+      description: t('pelago.welcomeHub.openLocalFolderDesc', 'Pick a local Git repository or plain directory to start coding'),
       icon: openingLocalFolder ? Loader2 : FolderOpen,
       spinning: openingLocalFolder,
       onClick: handleOpenLocalFolder
     },
     {
       id: 'clone-repo',
-      title: t('pelago.welcomeHub.cloneRepo', '克隆仓库'),
-      description: t('pelago.welcomeHub.cloneRepoDesc', '通过 Git URL 拉取远程仓库到工作区'),
+      title: t('pelago.welcomeHub.cloneRepo', 'Clone Repository'),
+      description: t('pelago.welcomeHub.cloneRepoDesc', 'Clone a remote Git repository into a workspace'),
       icon: Globe,
       spinning: false,
       onClick: handleOpenClone
     },
     {
       id: 'connect-remote',
-      title: t('pelago.welcomeHub.connectRemote', '连接远程 SSH / WSL'),
-      description: t('pelago.welcomeHub.connectRemoteDesc', '连接 SSH 主机、WSL 2 发行版或远程服务器'),
+      title: t('pelago.welcomeHub.connectRemote', 'Connect SSH / WSL'),
+      description: t('pelago.welcomeHub.connectRemoteDesc', 'Connect an SSH host, WSL 2 distro, or remote server'),
       icon: Server,
       spinning: false,
       onClick: handleOpenRemote
@@ -195,7 +195,7 @@ export function PelagoIdeWelcomeHub(): React.JSX.Element {
   return (
     <section
       data-pelago-ide-welcome-hub=""
-      aria-label={t('pelago.welcomeHub.ariaLabel', '工程工作台欢迎中枢')}
+      aria-label={t('pelago.welcomeHub.ariaLabel', 'Engineering IDE Welcome Hub')}
       className="scrollbar-sleek flex min-h-0 flex-1 flex-col items-center overflow-y-auto bg-background px-6 py-10 select-none"
     >
       <div className="my-auto flex w-full max-w-3xl flex-col gap-7">
@@ -210,7 +210,7 @@ export function PelagoIdeWelcomeHub(): React.JSX.Element {
             <p className="text-xs text-muted-foreground">
               {t(
                 'pelago.welcomeHub.subtitle',
-                '打开本地目录、克隆仓库或连接远程 SSH / WSL 工作区'
+                'Open a local folder, clone a repository, or connect to SSH / WSL'
               )}
             </p>
           </div>
@@ -252,7 +252,7 @@ export function PelagoIdeWelcomeHub(): React.JSX.Element {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <h2 className="text-xs font-semibold tracking-wide text-foreground">
-                {t('pelago.welcomeHub.recentTitle', '最近工作区')}
+                {t('pelago.welcomeHub.recentTitle', 'Recent Workspaces')}
               </h2>
               <span className="rounded-full bg-muted px-2 py-0.5 text-3xs font-medium text-muted-foreground tabular-nums">
                 {recentWorkspaces.length}
@@ -268,14 +268,14 @@ export function PelagoIdeWelcomeHub(): React.JSX.Element {
                 type="text"
                 value={filterQuery}
                 onChange={(event) => setFilterQuery(event.target.value)}
-                placeholder={t('pelago.welcomeHub.filterPlaceholder', '筛选名称、路径或主机…')}
-                aria-label={t('pelago.welcomeHub.filterAria', '筛选最近工作区')}
+                placeholder={t('pelago.welcomeHub.filterPlaceholder', 'Filter by name, path, or host…')}
+                aria-label={t('pelago.welcomeHub.filterAria', 'Filter recent workspaces')}
                 className="h-7 w-full rounded-md border border-border bg-background pr-7 pl-8 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
               {filterQuery ? (
                 <button
                   type="button"
-                  aria-label={t('pelago.welcomeHub.clearFilter', '清空筛选')}
+                  aria-label={t('pelago.welcomeHub.clearFilter', 'Clear filter')}
                   onClick={() => setFilterQuery('')}
                   className="absolute top-1/2 right-1.5 inline-flex size-4 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
                 >
@@ -289,16 +289,16 @@ export function PelagoIdeWelcomeHub(): React.JSX.Element {
             <div className="flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border/80 py-8 text-center">
               <p className="text-xs font-medium text-muted-foreground">
                 {recentWorkspaces.length === 0
-                  ? t('pelago.welcomeHub.emptyRecent', '暂无最近打开的工作区')
-                  : t('pelago.welcomeHub.noFilterMatches', '没有匹配的最近工作区')}
+                  ? t('pelago.welcomeHub.emptyRecent', 'No recent workspaces yet')
+                  : t('pelago.welcomeHub.noFilterMatches', 'No matching recent workspaces')}
               </p>
               <p className="text-3xs text-muted-foreground/80">
                 {recentWorkspaces.length === 0
                   ? t(
                       'pelago.welcomeHub.emptyRecentHint',
-                      '使用上方入口打开本地目录、克隆仓库或连接远程主机'
+                      'Use the actions above to open a folder, clone a repo, or connect remotely'
                     )
-                  : t('pelago.welcomeHub.noFilterMatchesHint', '尝试更换关键词或清空筛选条件')}
+                  : t('pelago.welcomeHub.noFilterMatchesHint', 'Try a different keyword or clear the filter')}
               </p>
             </div>
           ) : (
@@ -308,7 +308,7 @@ export function PelagoIdeWelcomeHub(): React.JSX.Element {
                 const kindBadge =
                   item.kind === 'git'
                     ? t('pelago.welcomeHub.kindGit', 'Git')
-                    : t('pelago.welcomeHub.kindFolder', '目录')
+                    : t('pelago.welcomeHub.kindFolder', 'Folder')
                 return (
                   <li
                     key={item.key}
@@ -361,8 +361,8 @@ export function PelagoIdeWelcomeHub(): React.JSX.Element {
                       <button
                         type="button"
                         aria-pressed={item.pinned}
-                        aria-label={item.pinned ? t('pelago.welcomeHub.unpinRecent', '取消置顶') : t('pelago.welcomeHub.pinRecent', '置顶工作区')}
-                        title={item.pinned ? t('pelago.welcomeHub.unpinRecent', '取消置顶') : t('pelago.welcomeHub.pinRecent', '置顶工作区')}
+                        aria-label={item.pinned ? t('pelago.welcomeHub.unpinRecent', 'Unpin workspace') : t('pelago.welcomeHub.pinRecent', 'Pin workspace')}
+                        title={item.pinned ? t('pelago.welcomeHub.unpinRecent', 'Unpin workspace') : t('pelago.welcomeHub.pinRecent', 'Pin workspace')}
                         onClick={() => togglePinRecentWorkspaceItem(item)}
                         className={cn(
                           'inline-flex size-6 cursor-pointer items-center justify-center rounded transition-opacity hover:bg-background hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
@@ -373,8 +373,8 @@ export function PelagoIdeWelcomeHub(): React.JSX.Element {
                       </button>
                       <button
                         type="button"
-                        aria-label={t('pelago.welcomeHub.removeRecent', '从历史记录移除')}
-                        title={t('pelago.welcomeHub.removeRecent', '从历史记录移除')}
+                        aria-label={t('pelago.welcomeHub.removeRecent', 'Remove from history')}
+                        title={t('pelago.welcomeHub.removeRecent', 'Remove from history')}
                         onClick={() => removeRecentWorkspaceItem(item)}
                         className="inline-flex size-6 cursor-pointer items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-background hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >

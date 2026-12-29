@@ -33,10 +33,10 @@ export function PelagoCredentialVaultFilterBar({
         <Input
           density="compact"
           inset="leadingIcon"
-          aria-label={t('pelago.vault.searchPlaceholder', 'Search credentials, aliases, services, allowed hosts…')}
+          aria-label={t('pelago.vault.searchPlaceholder', 'Search accounts, aliases, services, or websites…')}
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
-          placeholder={t('pelago.vault.searchPlaceholder', 'Search credentials, aliases, services, allowed hosts…')}
+          placeholder={t('pelago.vault.searchPlaceholder', 'Search accounts, aliases, services, or websites…')}
         />
       </div>
       <div className="flex flex-wrap items-center gap-1">
@@ -79,7 +79,7 @@ export function PelagoCredentialVaultLoadingState(): React.JSX.Element {
   return (
     <div className="flex min-h-[18rem] flex-1 items-center justify-center gap-2 rounded-xl border border-border/80 bg-card px-4 py-12 text-xs text-muted-foreground pelago-surface-card">
       <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
-      <span>{t('pelago.vault.loading', 'Unlocking local vault…')}</span>
+      <span>{t('pelago.vault.loading', 'Opening local vault…')}</span>
     </div>
   )
 }
@@ -104,7 +104,7 @@ export function PelagoCredentialVaultEmptyState({
       <p className="text-sm font-semibold text-foreground">
         {filtered
           ? t('pelago.vault.emptyFiltered', 'No matching credentials found.')
-          : t('pelago.vault.emptyTitle', 'No saved credentials yet')}
+          : t('pelago.vault.emptyTitle', 'No saved accounts or keys yet')}
       </p>
       {filtered ? (
         onResetFilters ? (
@@ -117,7 +117,7 @@ export function PelagoCredentialVaultEmptyState({
           <p className="max-w-[48ch] text-xs leading-relaxed text-muted-foreground">
             {t(
               'pelago.vault.emptyDesc',
-              'Store enterprise API tokens, OAuth2 apps, and service credentials locally with OS encryption. Use quick templates for GitHub, Linear, Notion, or Feishu Open Platform and grant authorized employees zero-plaintext proxy access.'
+              'Store API keys and service logins encrypted on this computer. Authorize specific departments or employees so they can call services safely without ever seeing your password.'
             )}
           </p>
           <div className="flex flex-wrap justify-center gap-1.5 pt-1">
@@ -134,7 +134,7 @@ export function PelagoCredentialVaultEmptyState({
           {canAdd ? (
             <Button type="button" size="sm" className="mt-1" onClick={onAdd}>
               <Plus className="size-3.5" aria-hidden />
-              <span>{t('pelago.vault.addBtn', 'Add Credential')}</span>
+              <span>{t('pelago.vault.addBtn', 'Add Account')}</span>
             </Button>
           ) : null}
         </>

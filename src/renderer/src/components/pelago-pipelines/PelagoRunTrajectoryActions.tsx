@@ -68,7 +68,7 @@ export function PelagoRunTrajectoryActions({
           throw new Error(
             res.run.errorMessage
               ? formatLocalizedPipelineRunError(t, res.run.errorMessage)
-              : t('pelago.pipelines.runEndedBeforeResume', 'Pipeline run is no longer waiting for input.')
+              : t('pelago.pipelines.runEndedBeforeResume', 'Workflow run is no longer waiting for input.')
           )
         }
         return res
@@ -77,7 +77,7 @@ export function PelagoRunTrajectoryActions({
         ? t('pelago.pipelines.gateApprovedResumed', 'Approved. The run continues.')
         : note
           ? t('pelago.pipelines.resumedWithFeedback', 'Resumed with feedback.')
-          : t('pelago.pipelines.runResumed', 'Pipeline run resumed.')
+          : t('pelago.pipelines.runResumed', 'Resumed run.')
     )
 
   return (
@@ -105,7 +105,7 @@ export function PelagoRunTrajectoryActions({
             onClick={() =>
               void onRunAction(
                 () => cancelPelagoPipelineRun(run.runId, 'Canceled by owner', target),
-                t('pelago.pipelines.runCanceled', 'Pipeline run canceled.')
+                t('pelago.pipelines.runCanceled', 'Workflow run canceled.')
               )
             }
           >
@@ -206,7 +206,7 @@ export function PelagoRunTrajectoryActions({
             onClick={() =>
               void onRunAction(
                 () => cancelPelagoPipelineRun(run.runId, 'Canceled by owner', target),
-                t('pelago.pipelines.runCanceled', 'Pipeline run canceled.')
+                t('pelago.pipelines.runCanceled', 'Workflow run canceled.')
               )
             }
           >
@@ -270,7 +270,7 @@ export function PelagoRunTrajectoryActions({
               onClick={() => onOpenEval(run.pipelineId, run.pipelineName, run.runId)}
             >
               <FlaskConical className="size-3" aria-hidden />
-              {t('pelago.pipelines.compareModel', 'Compare Model')}
+              {t('pelago.pipelines.compareModel', 'Try other models')}
             </Button>
           ) : null}
           {steps.length > 0 ? (

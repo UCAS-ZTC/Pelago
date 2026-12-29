@@ -144,6 +144,7 @@ export async function applyHostPipelineSinks(
       sinks: node.sinks ?? [],
       evalRoot,
       pipelineName: ctx.definition.name,
+      stepTitle: node.title,
       stepArtifactIds,
       stepVerification,
       dryRunSinks: ctx.run.dryRunSinks,

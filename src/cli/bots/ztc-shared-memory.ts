@@ -8,6 +8,7 @@ import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { callBots, findBot } from './bot'
 import { pelagoCliBotCaller } from './pelago-governance'
+import { formatLocalTime } from '../output/local-time'
 
 export const ZTC_BOT_SHARED_MEMORY_HANDLERS: Record<string, CommandHandler> = {
   'bot shared-memory list': async ({ client, json }) => {
@@ -173,7 +174,7 @@ export const ZTC_BOT_SHARED_MEMORY_HANDLERS: Record<string, CommandHandler> = {
         : rows
             .map(
               (row) =>
-                `${row.id}  ${new Date(row.at).toISOString()}  ${row.summary ?? `added=${row.added?.length ?? 0} removed=${row.removed?.length ?? 0}`}`
+                `${row.id}  ${formatLocalTime(row.at)}  ${row.summary ?? `added=${row.added?.length ?? 0} removed=${row.removed?.length ?? 0}`}`
             )
             .join('\n')
     )

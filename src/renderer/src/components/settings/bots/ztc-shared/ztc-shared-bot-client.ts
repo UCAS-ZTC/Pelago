@@ -100,7 +100,13 @@ export type CombatMemoryConsolidationRpcResult = {
     pipelines: number
     warRooms: number
   }
-  createdProposals: { proposalId: string; action: string; targetId: string; summary: string }[]
+  createdProposals: {
+    proposalId: string
+    action: string
+    targetId: string
+    summary: string
+    payloadJson: string
+  }[]
   deduplicatedCount: number
   lastRunAt: number
 }

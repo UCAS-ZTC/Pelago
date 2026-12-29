@@ -195,3 +195,39 @@ describe('PelagoNeedsYouInbox whole-matter approval', () => {
     expect(vi.mocked(decidePelagoProposal).mock.calls[1]![0]).not.toHaveProperty('scope')
   })
 })
+
+describe('PelagoNeedsYouInbox memory sheet', () => {
+  it('sends the owner to the full list instead of approving notes that are not shown here', () => {
+    const onNavigateSection = vi.fn()
+    const sheet = {
+      ...sensitiveReadProposal(),
+      action: 'department.memory.set' as const,
+      targetId: 'dept-1',
+      payloadJson: JSON.stringify({
+        source: 'combat_memory_consolidation',
+        op: 'append',
+        name: 'Web',
+        notes: [{ text: 'Ship on Mondays' }, { text: 'Use the short logo' }]
+      })
+    }
+    render(
+      <PelagoNeedsYouInbox
+        hostId={LOCAL_EXECUTION_HOST_ID}
+        bots={[]}
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the inbox reads only these lists.
+        orgState={{ pendingProposals: [sheet], delegations: [] } as never}
+        target={{ kind: 'local' }}
+        refreshSeq={0}
+        onNavigateSection={onNavigateSection}
+        onRefreshOrg={vi.fn(async () => {})}
+      />
+    )
+    expect(
+      screen.getByText('Ops Lead suggests saving work experience to the memory of Web (2)')
+    ).toBeTruthy()
+    expect(screen.getByText('Ship on Mondays · Use the short logo')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Read and choose' }))
+    expect(onNavigateSection).toHaveBeenCalledWith('org')
+  })
+})

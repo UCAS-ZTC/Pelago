@@ -99,7 +99,7 @@ export function PelagoStatusBarModeMenu({
     },
     {
       id: 'pro',
-      label: t('ztc.statusBar.modeProItem', 'Engineering · 4-pane coding IDE'),
+      label: t('ztc.statusBar.modeProItem', 'Engineering · for writing code'),
       icon: <Layers className="size-3.5 shrink-0" aria-hidden />
     },
     {

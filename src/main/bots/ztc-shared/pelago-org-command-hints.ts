@@ -135,6 +135,11 @@ export function buildPelagoHierarchyCommandHints(input: {
     hints.push(
       `- **Configure Event Engine rules**: \`${BOT_ORCA_CLI} event rules upsert (--file <json> | --id <id> --name "..." --on <type> --wake-bot ${wakeTargets} --prompt "...")\`, \`${BOT_ORCA_CLI} event rules toggle --id <id> --enabled true|false\`, \`${BOT_ORCA_CLI} event rules remove <id>\`.`
     )
+    if (useNativeCollab) {
+      hints.push(
+        `- **Create or update multi-step workflows (Native Tool)**: Call \`pipeline_create\` when multiple employees hand off work or a step needs checking and rework (use automation schedule commands for a simple timed reminder).`
+      )
+    }
   }
 
   if (directManager) {

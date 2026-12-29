@@ -21,6 +21,8 @@ const COMPACT_CORE_TOOL_NAMES = new Set([
   'write_file',
   'edit_file',
   'run_shell',
+  'create_document',
+  'create_spreadsheet',
   'web_search',
   'delegation_report',
   'teammate_reply'
@@ -35,6 +37,10 @@ const COMPACT_CORE_DESCRIPTIONS: Readonly<Record<string, string>> = {
   edit_file:
     'Edit an existing file via exact old_text/new_text OR content-anchored hashline_edits (replace/insert_after/delete using LINE#HASH from read_file).',
   run_shell: 'Run a shell command inside the workspace directory.',
+  create_document:
+    'Create a Word document (.docx) from Markdown; no Python or shell needed. Page break: a line with <!-- pagebreak -->.',
+  create_spreadsheet:
+    'Create an Excel workbook (.xlsx) from rows of cells; no Python or shell needed. Amounts as numbers, IDs as text, formulas like "=SUM(B2:B9)"; reports the calculated values. For a CSV, read_file it first.',
   web_search: 'Search public web sources and return cited snippets.',
   delegation_report: 'Submit your task progress or final deliverable summary to your manager.',
   teammate_reply: 'Reply directly in-process to an incoming teammate orchestration message by message_id.'
@@ -86,7 +92,7 @@ export const COMPACT_CATEGORY_SYNONYMS: Readonly<Record<CompactToolCategory, str
   vault: 'vault credential secret api proxy http 凭据 密钥 代理 接口',
   web_research: 'web fetch research grounded extract 联网 网页 抓取 检索 核验 原文',
   files_extra: 'delete question 删除 提问 澄清',
-  pipelines: 'pipeline sop workflow 流水线 产线 蓝图',
+  pipelines: 'pipeline sop workflow 流水线 产线 蓝图 流程 工作流程',
   a2a: 'a2a peer partner external team cross-team delegate 跨团队 外部团队 外部伙伴 伙伴团队 协作团队 外部协作',
   dev_code: 'workspace repo git branch code diff artifact 代码 仓库 分支 工作区 改动 证据',
   collaboration: 'delegation memory card im send reply teammate 委派 汇报 回复 同事 记忆 简报 卡片 飞书 电报',

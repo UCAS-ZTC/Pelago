@@ -376,7 +376,7 @@ export function PelagoWarRoomEmptyState({
           <p className="text-xs text-muted-foreground">
             {t(
               'pelago.warroom.emptyMembersHint',
-              'Add AI employees to this channel to start multi-agent collaboration.'
+              'Add AI employees to this channel to work together.'
             )}
           </p>
           <Button

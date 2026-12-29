@@ -116,6 +116,7 @@ for (const layout of layouts) {
     await expect(newAutomation).toBeVisible()
     await expect(newAutomation).toHaveAttribute('data-contextual-tour-target', 'automations-create')
     await newAutomation.click()
+    await orcaPage.getByRole('menuitem', { name: /at set times/i }).click()
     await expect(orcaPage.getByRole('dialog', { name: /create automation/i })).toBeVisible()
     await orcaPage.keyboard.press('ControlOrMeta+f')
     await expect(toolbar.locator('input')).not.toBeFocused()

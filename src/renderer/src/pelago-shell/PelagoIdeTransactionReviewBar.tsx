@@ -130,7 +130,7 @@ export function PelagoIdeTransactionReviewBar({
   const isSessionRunning = sessionStatus === 'working' || sessionStatus === 'attention'
   const actionsDisabled = busyAction !== null || isSessionRunning
   const runningLockTip = isSessionRunning
-    ? t('pelago.ide.worktree.runningLockedTooltip', 'AI 正在运行中，请先停止当前会话后再操作工作区')
+    ? t('pelago.ide.worktree.runningLockedTooltip', 'AI is currently running in this isolated branch. Wait for completion or stop generation before merging or discarding.')
     : null
   const prevSessionStatusRef = useRef<{ sessionId: string | null; status: string | null }>({
     sessionId: null,
@@ -212,7 +212,7 @@ export function PelagoIdeTransactionReviewBar({
   const applyTooltip =
     runningLockTip ??
     (hasNoWorktreeChanges
-      ? t('pelago.ide.worktree.noChangesTooltip', '当前隔离分支尚无可合并改动')
+      ? t('pelago.ide.worktree.noChangesTooltip', 'No changes ready to merge yet.')
       : null)
 
   if (changedCount === 0 && !isWorktreeThread) {
@@ -263,7 +263,7 @@ export function PelagoIdeTransactionReviewBar({
         setBusyAction(null)
         notifyExternalFileReload(effectiveWorktreeId, effectiveWorktreePath, [entry.path])
         setTurnRefreshNonce((n) => n + 1)
-        toast.success(t('pelago.ide.review.folderFileRolledBack', '已撤回 {{path}} 到快照基线', { path: entry.path }))
+        toast.success(t('pelago.ide.review.folderFileRolledBack', 'Rolled back {{path}}', { path: entry.path }))
       },
       (err) => { setBusyAction(null); toast.error(err instanceof Error ? err.message : String(err)) }
     )
@@ -280,7 +280,7 @@ export function PelagoIdeTransactionReviewBar({
       setBusyAction(null); setConfirmDiscardWorktree(false)
       if (!res.ok) { toast.error(res.message); return }
       onWorktreeCleared(activeThread.threadId)
-      toast.success(t('pelago.ide.review.worktreeDiscarded', '已丢弃并清理隔离分支工作区'))
+      toast.success(t('pelago.ide.review.worktreeDiscarded', 'Discarded and cleaned up isolated worktree'))
     })
   }
 
@@ -292,7 +292,7 @@ export function PelagoIdeTransactionReviewBar({
       () => {
         setBusyAction(null); setFolderSnapSummary(null)
         notifyExternalFileReload(effectiveWorktreeId, effectiveWorktreePath, affectedPaths)
-        toast.success(t('pelago.ide.review.folderRolledBack', '已回退到工作区基线快照'))
+        toast.success(t('pelago.ide.review.folderRolledBack', 'Rolled back to workspace baseline snapshot'))
       },
       (err) => { setBusyAction(null); toast.error(err instanceof Error ? err.message : String(err)) }
     )
@@ -323,7 +323,7 @@ export function PelagoIdeTransactionReviewBar({
           <span className="truncate tabular-nums">
             {changedCount > 0
               ? t('pelago.ide.changedFilesCount', '{{count}} files changed', { count: changedCount })
-              : t('pelago.ide.review.worktreeBranchBadge', '隔离分支：{{branch}}', { branch: activeThread?.targetBranch || 'worktree' })}
+              : t('pelago.ide.review.worktreeBranchBadge', 'Worktree: {{branch}}', { branch: activeThread?.targetBranch || 'worktree' })}
           </span>
           {totalAdded > 0 || totalRemoved > 0 ? (
             <span className="flex shrink-0 items-center gap-1 font-mono text-3xs tabular-nums">
@@ -336,13 +336,13 @@ export function PelagoIdeTransactionReviewBar({
         <div className="flex shrink-0 flex-wrap items-center gap-1">
           {changedCount > 0 ? (
             <button type="button" data-pelago-ide-review-btn="" data-pelago-ide-review-all-diff="" onClick={handleOpenAllDiff} className="cursor-pointer rounded border border-border bg-background px-1.5 py-0.5 text-3xs font-medium text-foreground transition-colors hover:bg-accent">
-              {t('pelago.ide.review.viewAllDiff', '查看全部 Diff')}
+              {t('pelago.ide.review.viewAllDiff', 'View All Diff')}
             </button>
           ) : null}
           {!isGitWorkspace && changedCount > 0 ? (
             <MaybeTooltip tip={runningLockTip}>
               <button type="button" data-pelago-ide-rollback-snapshot="" disabled={actionsDisabled} onClick={handleRollbackFolder} className="cursor-pointer rounded border border-border bg-background px-1.5 py-0.5 text-3xs font-medium text-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50">
-                {t('pelago.ide.review.rollbackSnapshot', '回退快照')}
+                {t('pelago.ide.review.rollbackSnapshot', 'Rollback Snapshot')}
               </button>
             </MaybeTooltip>
           ) : null}
@@ -351,7 +351,7 @@ export function PelagoIdeTransactionReviewBar({
               <div className="flex items-center gap-1">
                 <MaybeTooltip tip={runningLockTip}>
                   <button type="button" data-pelago-ide-worktree-discard-confirm="" disabled={actionsDisabled} onClick={handleConfirmDiscardWorktree} className="cursor-pointer rounded bg-destructive px-1.5 py-0.5 text-3xs font-medium text-destructive-foreground disabled:cursor-not-allowed disabled:opacity-50">
-                    {t('pelago.ide.review.confirmDiscard', '确认丢弃')}
+                    {t('pelago.ide.review.confirmDiscard', 'Confirm Discard')}
                   </button>
                 </MaybeTooltip>
                 <button type="button" onClick={() => setConfirmDiscardWorktree(false)} className="cursor-pointer rounded px-1.5 py-0.5 text-3xs text-muted-foreground hover:bg-accent">
@@ -363,13 +363,13 @@ export function PelagoIdeTransactionReviewBar({
                 <MaybeTooltip tip={applyTooltip}>
                   <button type="button" data-pelago-ide-worktree-apply="" disabled={applyDisabled} onClick={handleApplyWorktree} className="inline-flex cursor-pointer items-center gap-1 rounded bg-primary px-1.5 py-0.5 text-3xs font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50">
                     <GitMerge className="size-2.5" aria-hidden />
-                    <span>{t('pelago.ide.review.applyToMain', '应用回主分支')}</span>
+                    <span>{t('pelago.ide.review.applyToMain', 'Apply to Main')}</span>
                   </button>
                 </MaybeTooltip>
                 <MaybeTooltip tip={runningLockTip}>
                   <button type="button" data-pelago-ide-worktree-discard="" disabled={actionsDisabled} onClick={() => setConfirmDiscardWorktree(true)} className="inline-flex cursor-pointer items-center gap-1 rounded border border-border bg-background px-1.5 py-0.5 text-3xs font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-50">
                     <Trash2 className="size-2.5" aria-hidden />
-                    <span>{t('pelago.ide.review.discardCleanup', '丢弃清理')}</span>
+                    <span>{t('pelago.ide.review.discardCleanup', 'Discard & Clean')}</span>
                   </button>
                 </MaybeTooltip>
               </>

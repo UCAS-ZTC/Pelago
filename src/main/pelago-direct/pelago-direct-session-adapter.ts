@@ -10,7 +10,8 @@ import type { AgentSessionAcquisition, StructuredAgentSessionAcquireInput, Struc
 import { AgentSessionPreSpawnError } from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import type { StructuredAgentRuntimeAdapter } from '../runtime/agent-session/installation/structured-agent-runtime-registration-types'
 import { resolveAgentSessionLaunchDirectory } from '../runtime/agent-session/launch/agent-session-launch-directory'
-import { collectActiveModelFabricVaultSecrets, listPelagoDirectModelOptions } from './pelago-direct-model-catalog'
+import { collectActiveModelFabricVaultSecrets } from './pelago-direct-model-catalog'
+import { readPelagoDirectLiveOptions } from './pelago-direct-session-options'
 import { createDirectActsForOwnerReader, withDirectBotTokenSecret } from './pelago-direct-bot-token'
 import { runPelagoDirectManualCompaction } from './pelago-direct-manual-compaction'
 import { PelagoDirectSession } from './pelago-direct-session-state'
@@ -219,13 +220,11 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
   runningPermissionMode = (id: string): AgentChatPermissionChoice | undefined =>
     this.sessions.get(id)?.permissionChoice
 
-  readOptions: NonNullable<StructuredAgentSessionAdapter['readOptions']> = async (input) => {
-    const session = this.requireLive(input.sessionId, input.fence)
-    const { models } = await listPelagoDirectModelOptions(
+  readOptions: NonNullable<StructuredAgentSessionAdapter['readOptions']> = async (input) =>
+    readPelagoDirectLiveOptions(
+      this.requireLive(input.sessionId, input.fence),
       this.deps.readGlobalDefaultModelFabric?.()
     )
-    return { current: Object.fromEntries(session.selected), models }
-  }
 
   revokeSessionPermissions: NonNullable<StructuredAgentSessionAdapter['revokeSessionPermissions']> = (
     id

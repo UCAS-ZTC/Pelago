@@ -1,6 +1,7 @@
 // Specialized governance gate rules for sensitive reads, autonomous worker build scripts, IM sends & code tasks.
 import { basename } from 'node:path'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
+import { directFileToolVerb } from './pelago-direct-file-write-tools'
 import { type DirectReadScope, isProtectedDirectRead } from './pelago-direct-plain-read'
 import type { PelagoDirectPermissionMode } from './pelago-direct-tool-definitions'
 import type { ExecutionGovernanceDecision } from './pelago-direct-governance-policy'
@@ -61,17 +62,11 @@ export function classifyAutonomousWorkerBuildGate(input: {
   ) {
     const rawPath = readStr(input.args, 'path') || '(workspace file)'
     if (isSensitiveWorkerBuildScriptPath(rawPath)) {
-      const verb =
-        input.toolName === 'delete_file'
-          ? 'Delete'
-          : input.toolName === 'write_file'
-            ? 'Write'
-            : 'Edit'
       return {
         mode: 'governance_proposal',
         action: input.toolName === 'delete_file' ? 'exec.file_delete' : 'exec.file_write',
         targetId: rawPath,
-        summary: `${verb} build/hook script ${rawPath}`,
+        summary: `${directFileToolVerb(input.toolName)} build/hook script ${rawPath}`,
         irreversible: false,
         impactSummary:
           'Modifying build, test, or hook scripts inside an isolated coding worker requires explicit Founder approval.',

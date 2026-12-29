@@ -1,5 +1,5 @@
 // Overview tab panel (identity, reporting line, model toolkit, real 7-day FinOps) for PelagoEmployeeContextDrawer.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Coins, Cpu, Crown, GitBranch } from 'lucide-react'
 import { BotAvatar } from '@/components/bots/BotAvatar'
 import type { PelagoOrgRpcTarget } from '@/components/pelago-org/pelago-org-client'
@@ -13,6 +13,7 @@ import {
 } from '@/components/pelago-org/use-pelago-finops-preview'
 import { usePelagoFounderLabel } from '@/components/pelago-org/use-pelago-founder-label'
 import { Badge } from '@/components/ui/badge'
+import { PelagoEmployeeSuggestions } from '@/components/ztc-dashboard/PelagoEmployeeSuggestions'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
@@ -22,14 +23,15 @@ import { useAppStore } from '@/store/index'
 import { chatPaneKey } from '../../../shared/agent-session/view/structured-agent-session-projection'
 import type { Bot } from '../../../shared/bot-types'
 import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
-import type { PelagoRoutableTier } from '../../../shared/ztc-bots/pelago-model-registry-schema'
-import type { NormalizedBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
+import {
+  formatEmployeeFinopsMixLine,
+  formatEmployeeFinopsTierLabel
+} from './pelago-employee-finops-copy'
 
 export type PelagoDrawerJumpFn = (fn: (s: ReturnType<typeof useAppStore.getState>) => void) => void
 
 export function PelagoEmployeeOverviewTab({
   bot,
-  org,
   meta,
   departmentName,
   managerBot,
@@ -40,7 +42,6 @@ export function PelagoEmployeeOverviewTab({
   onAfterNavigate
 }: {
   bot: Bot
-  org: NormalizedBotOrg
   meta: { roleBadge: string | null; subtitle: string }
   departmentName: string | null
   managerBot: Bot | null
@@ -54,6 +55,7 @@ export function PelagoEmployeeOverviewTab({
   const rawTerminology = useRawPelagoOrgTerminology(bot.hostId)
   const founder = usePelagoFounderLabel(bot.hostId, rawTerminology)
   const [finopsRefreshSeq, setFinopsRefreshSeq] = useState(0)
+  const onlyThisOne = useMemo(() => [bot], [bot])
   const isWorking = useAppStore((s) => {
     if (
       bot.chatSessionId &&
@@ -114,15 +116,9 @@ export function PelagoEmployeeOverviewTab({
   const hasCalls = Boolean(finops && finops.totalCalls > 0)
   const tierShares = finops ? computeFinopsTierShares(finops) : []
   const barSegments = computeNormalizedBarWidths(tierShares)
+  const finopsMixLine = formatEmployeeFinopsMixLine(tierShares, t)
   const finopsHeadline = finops ? formatTransparentFinopsHeadline(finops, t) : null
   const primaryModel = bot.launch?.model?.trim() || null
-
-  const tierLabel = (tier: PelagoRoutableTier): string =>
-    tier === 'economy'
-      ? t('ztc.modelRegistry.tier.economy', 'Economy')
-      : tier === 'frontier'
-        ? t('ztc.modelRegistry.tier.frontier', 'Frontier')
-        : t('ztc.modelRegistry.tier.balanced', 'Balanced')
 
   const openTeammate = (targetBot: Bot) => {
     void openBotHomeTab(targetBot)
@@ -144,13 +140,14 @@ export function PelagoEmployeeOverviewTab({
                 <span className="max-w-full truncate">{meta.roleBadge}</span>
               </Badge>
             ) : null}
-            {org.role === 'chief' ? <Badge variant="outline">L1</Badge> : null}
             {bot.paused ? (
               <Badge variant="outline">{t('pelago.desk.paused', 'Paused')}</Badge>
             ) : null}
           </div>
         </div>
       </section>
+
+      <PelagoEmployeeSuggestions hostId={bot.hostId} bots={onlyThisOne} offline={offline} />
 
       <section className="space-y-2">
         <div className="flex items-center gap-1.5 text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -174,7 +171,7 @@ export function PelagoEmployeeOverviewTab({
             ) : (
               <span className="inline-flex min-w-0 items-center gap-1 truncate text-2xs font-medium text-foreground">
                 <Crown className="size-3 shrink-0 text-primary" aria-hidden />
-                <span className="truncate">{`${founder.label} (L0)`}</span>
+                <span className="truncate">{founder.label}</span>
               </span>
             )}
           </div>
@@ -227,7 +224,11 @@ export function PelagoEmployeeOverviewTab({
         <div className="space-y-2 rounded-xl border border-border/80 bg-background/60 p-3">
           <div className="flex items-center justify-between gap-2 text-xs">
             <span className="text-muted-foreground">{t('pelago.desk.engine', 'Runs on')}</span>
-            <span className="truncate font-medium text-foreground">{getAgentLabel(bot.agent)}</span>
+            <span className="truncate font-medium text-foreground">
+              {bot.agent === 'pelago-direct'
+                ? t('pelago.desk.engineBuiltIn', 'Pelago, with your connected models')
+                : getAgentLabel(bot.agent)}
+            </span>
           </div>
           {primaryModel ? (
             <div className="flex items-center justify-between gap-2 text-xs">
@@ -294,30 +295,20 @@ export function PelagoEmployeeOverviewTab({
                 </div>
               ) : null}
             </div>
-            <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted">
-              {barSegments.map(({ share, widthPct }) => (
-                <div
-                  key={share.tier}
-                  style={{ width: `${widthPct}%`, backgroundColor: FINOPS_TIER_FILL[share.tier] }}
-                  title={`${tierLabel(share.tier)}: ${share.label} (${share.calls})`}
-                />
-              ))}
-            </div>
-            <div className="flex flex-wrap gap-x-2.5 gap-y-1 text-3xs text-muted-foreground tabular-nums">
-              {tierShares
-                .filter((s) => s.calls > 0)
-                .map((s) => {
-                  const pctValue = s.label.endsWith('%') ? s.label.slice(0, -1) : s.label
-                  return (
-                    <span key={s.tier}>
-                      {t('pelago.finops.tierShareLabel', '{{tier}} share {{pct}}%', {
-                        tier: tierLabel(s.tier),
-                        pct: pctValue
-                      })}
-                    </span>
-                  )
-                })}
-            </div>
+            {barSegments.length > 0 ? (
+              <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted">
+                {barSegments.map(({ share, widthPct }) => (
+                  <div
+                    key={share.tier}
+                    style={{ width: `${widthPct}%`, backgroundColor: FINOPS_TIER_FILL[share.tier] }}
+                    title={`${formatEmployeeFinopsTierLabel(share.tier, t)}: ${share.label} (${share.calls})`}
+                  />
+                ))}
+              </div>
+            ) : null}
+            {finopsMixLine ? (
+              <div className="text-3xs text-muted-foreground tabular-nums">{finopsMixLine}</div>
+            ) : null}
           </div>
         ) : (
           <div className="rounded-xl border border-border/70 bg-background/50 px-3 py-2.5 text-2xs text-muted-foreground">

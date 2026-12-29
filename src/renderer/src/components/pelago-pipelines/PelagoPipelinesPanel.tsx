@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { WifiOff } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
+import { showWorkflowRequest } from '@/components/automations/overview/automatic-work-requests'
+import { ShownCard } from '@/components/automations/overview/ShownCard'
 import { usePelagoCompanyDeskMounted } from '@/pelago-shell/pelago-topbar-context'
 import type { Bot } from '../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
@@ -23,13 +25,7 @@ import {
 } from './PelagoPipelinesPanelChrome'
 import { PelagoRecentRunsList } from './PelagoRecentRunsList'
 import { PelagoRunTrajectoryPanel } from './PelagoRunTrajectoryPanel'
-import {
-  consumeFocusedPipelineRun,
-  consumePendingPipelineComposerDraft,
-  subscribeFocusPipelineRun,
-  subscribeOpenPipelineComposerDraft,
-  type PelagoPipelineComposerDraft
-} from './pelago-pipeline-run-focus'
+import { consumeFocusedPipelineRun, subscribeFocusPipelineRun } from './pelago-pipeline-run-focus'
 import { usePelagoPipelinesData, type PelagoPipelinesRpcTarget } from './pelago-pipelines-client'
 import {
   usePelagoPipelineActions,
@@ -81,9 +77,9 @@ function PelagoPipelinesWorkspace({
   const [composerState, setComposerState] = useState<{
     open: boolean
     editing: PelagoPipelineDefinition | null
-    draft?: PelagoPipelineComposerDraft | null
     key: number
-  }>({ open: false, editing: null, draft: null, key: 0 })
+  }>({ open: false, editing: null, key: 0 })
+  const [shownPipelineId, setShownPipelineId] = useState<string | null>(null)
   const { snapshot: a2aSnapshot } = usePelagoA2aSnapshot({
     hostId,
     target,
@@ -129,18 +125,22 @@ function PelagoPipelinesWorkspace({
       if (!isWideRef.current) { setNarrowRunSheetOpen(true) }
       void refresh()
     }
-    const openDraft = (draft: PelagoPipelineComposerDraft) => {
-      if (draft.hostId && draft.hostId !== hostId) { return }
-      setComposerState((prev) => ({ open: true, editing: null, draft, key: prev.key + 1 }))
-    }
     const pendingRun = consumeFocusedPipelineRun()
     if (pendingRun) { openFocused(pendingRun) }
-    const pendingDraft = consumePendingPipelineComposerDraft(hostId)
-    if (pendingDraft) { openDraft(pendingDraft) }
-    const unsubRun = subscribeFocusPipelineRun((runId) => openFocused(runId))
-    const unsubDraft = subscribeOpenPipelineComposerDraft((draft) => openDraft(draft))
-    return () => { unsubRun(); unsubDraft() }
-  }, [hostId, refresh])
+    return subscribeFocusPipelineRun((runId) => openFocused(runId))
+  }, [refresh])
+
+  useEffect(
+    () =>
+      showWorkflowRequest.listen(({ id }) => {
+        if (id) {
+          setShownPipelineId(id)
+        } else {
+          setComposerState((prev) => ({ open: true, editing: null, key: prev.key + 1 }))
+        }
+      }),
+    []
+  )
 
   const existingIds = useMemo(() => new Set(pipelines.map((p) => p.pipelineId)), [pipelines])
   const lastRunByPipeline = useMemo(() => {
@@ -160,7 +160,7 @@ function PelagoPipelinesWorkspace({
   const showBlueprints = blueprintsExpanded ?? pipelines.length === 0
 
   const openNewComposer = () =>
-    setComposerState((prev) => ({ open: true, editing: null, draft: null, key: prev.key + 1 }))
+    setComposerState((prev) => ({ open: true, editing: null, key: prev.key + 1 }))
 
   const handleInspectRun = (runId: string | null) => {
     setSelectedRunId(runId)
@@ -209,7 +209,7 @@ function PelagoPipelinesWorkspace({
         <p className="mx-auto max-w-[68ch] leading-relaxed">
           {t(
             'pelago.pipelines.legacyHostUnsupported',
-            'This remote host is running an older version without SOP Pipelines support. Upgrade the host to enable Pipelines.'
+            'This remote host is running an older version without Workflows support. Upgrade the host to enable Workflows.'
           )}
         </p>
       </div>
@@ -219,6 +219,7 @@ function PelagoPipelinesWorkspace({
   const renderTrajectoryPanel = (fillHeight = false) => (
     <PelagoRunTrajectoryPanel
       runs={runs}
+      pipelines={pipelines}
       totalRuns={totalRuns}
       selectedRunId={selectedRunId}
       bots={bots}
@@ -268,7 +269,7 @@ function PelagoPipelinesWorkspace({
               <span>
                 {t(
                   'pelago.pipelines.offlineBanner',
-                  'Host is currently offline. Reconnect to start, edit, or approve SOP pipeline runs.'
+                  'Host is currently offline. Reconnect to start, edit, or approve workflow runs.'
                 )}
               </span>
             </div>
@@ -305,29 +306,29 @@ function PelagoPipelinesWorkspace({
           {pipelines.length > 0 ? (
             <div className="flex flex-col gap-2.5">
               {pipelines.map((pipe) => (
-                <PelagoPipelineCard
+                <ShownCard
                   key={pipe.pipelineId}
-                  pipeline={pipe}
-                  lastRun={lastRunByPipeline.get(pipe.pipelineId) ?? null}
-                  bots={bots}
-                  offline={offline}
-                  runningBusy={busyPipeIds.has(pipe.pipelineId)}
-                  busyAction={busyActionByPipeId.get(pipe.pipelineId) ?? null}
-                  onRun={() => handleTriggerRun(pipe)}
-                  onToggle={(enabled) => void handleToggle(pipe, enabled)}
-                  onEdit={() =>
-                    setComposerState((prev) => ({
-                      open: true,
-                      editing: pipe,
-                      draft: null,
-                      key: prev.key + 1
-                    }))
-                  }
-                  onDuplicate={() => void handleDuplicate(pipe)}
-                  onExport={() => handleExportBlueprint(pipe)}
-                  onDelete={() => void handleDelete(pipe)}
-                  onInspectRun={(runId) => handleInspectRun(runId)}
-                />
+                  shown={shownPipelineId === pipe.pipelineId}
+                  onSeen={() => setShownPipelineId(null)}
+                >
+                  <PelagoPipelineCard
+                    pipeline={pipe}
+                    lastRun={lastRunByPipeline.get(pipe.pipelineId) ?? null}
+                    bots={bots}
+                    offline={offline}
+                    runningBusy={busyPipeIds.has(pipe.pipelineId)}
+                    busyAction={busyActionByPipeId.get(pipe.pipelineId) ?? null}
+                    onRun={() => handleTriggerRun(pipe)}
+                    onToggle={(enabled) => void handleToggle(pipe, enabled)}
+                    onEdit={() =>
+                      setComposerState((prev) => ({ open: true, editing: pipe, key: prev.key + 1 }))
+                    }
+                    onDuplicate={() => void handleDuplicate(pipe)}
+                    onExport={() => handleExportBlueprint(pipe)}
+                    onDelete={() => void handleDelete(pipe)}
+                    onInspectRun={(runId) => handleInspectRun(runId)}
+                  />
+                </ShownCard>
               ))}
             </div>
           ) : !showBlueprints ? (

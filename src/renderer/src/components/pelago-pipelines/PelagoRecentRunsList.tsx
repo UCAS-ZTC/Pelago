@@ -11,7 +11,8 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
-import { useTranslate } from '@/i18n/use-translate'
+import { formatAutomationDateTime } from '../automations/automation-page-parts'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type {
   PelagoPipelineRun,
@@ -72,7 +73,7 @@ function triggerKindTag(
     case 'a2a':
       return t('pelago.pipelines.triggerA2a', 'partner')
     case 'subpipeline':
-      return t('pelago.pipelines.triggerSubpipeline', 'pipeline')
+      return t('pelago.pipelines.triggerSubpipeline', 'workflow')
     case 'im':
       return t('pelago.pipelines.triggerIm', 'chat app')
     default:
@@ -98,6 +99,7 @@ export function PelagoRecentRunsList({
   onSelectRun: (runId: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const intlLocale = useIntlLocale()
   const [filter, setFilter] = useState<TriggerFilter>('all')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [search, setSearch] = useState('')
@@ -274,7 +276,7 @@ export function PelagoRecentRunsList({
             <p className="mx-auto max-w-[32ch] text-2xs leading-relaxed text-muted-foreground">
               {t(
                 'pelago.pipelines.noRunsYet',
-                'Create a pipeline from a template and run it. The progress of each step appears here.'
+                'Create a workflow from a template and run it. The progress of each step appears here.'
               )}
             </p>
           </div>
@@ -318,7 +320,9 @@ export function PelagoRecentRunsList({
                         {item.pipelineName}
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-3xs text-muted-foreground tabular-nums">
-                        <span>{item.runId.slice(0, 12)}</span>
+                        <span title={item.runId}>
+                          {formatAutomationDateTime(item.createdAt, t, intlLocale)}
+                        </span>
                         <span>${item.totalCostUsd.toFixed(4)}</span>
                         {triggerLabel ? (
                           <Badge variant="outline">

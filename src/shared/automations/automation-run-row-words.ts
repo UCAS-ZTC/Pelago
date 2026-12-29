@@ -45,10 +45,10 @@ export function automationRunEventSourceKey(run: {
   return source !== undefined && isLabeledSource(source) ? SOURCE_LABELS[source] : 'what.other'
 }
 
-/** What fired: Wait over, Scheduled, Run now, or the event's source. */
+/** What fired: Reminded (time-only reminder), Ended (event wait), Scheduled, Run now, or the event's source. */
 export function automationRunLabel(run: AutomationRunMessage, say: SayAutomationRun): string {
   if (run.wait) {
-    return say('waitOver')
+    return (run.automation.on ?? []).length === 0 ? say('reminded') : say('waitOver')
   }
   if (run.trigger === 'manual') {
     return say('runNow')

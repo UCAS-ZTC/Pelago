@@ -25,6 +25,7 @@ import {
   PelagoStagedWriteDiffPreview
 } from '@/components/pelago-org/PelagoStagedWriteDiffPreview'
 import type { PelagoCodeDeliverySummary } from '../../../../shared/ztc-bots/pelago-code-delivery-contract'
+import { memoryNotesOfProposal } from '../../../../shared/ztc-bots/pelago-memory-notes'
 import type { PelagoNeedsYouItem } from './use-pelago-needs-you-inbox'
 
 export function PelagoNeedsYouRow({
@@ -82,6 +83,9 @@ export function PelagoNeedsYouRow({
     item.kind === 'approval' && isGovernanceProposalIrreversible(item.proposal)
   const matterEffect =
     canApproveMatter && item.kind === 'approval' ? approvalMatterEffect(item.proposal, t) : null
+  // Its notes do not fit in this row; they are approved where all of them can be read.
+  const hasUnseenNotes =
+    item.kind === 'approval' && memoryNotesOfProposal(item.proposal).length > 1
   const hasStagedDiffApproval =
     item.kind === 'approval' && extractStagedWritePreview(item.proposal).length > 0
 
@@ -181,32 +185,38 @@ export function PelagoNeedsYouRow({
             <Button
               type="button"
               size="xs"
-              variant="secondary"
+              variant={hasUnseenNotes ? 'default' : 'secondary'}
               disabled={busy}
               onClick={() => onActivate()}
             >
-              <span>{t('pelago.briefing.needsYou.inspect', 'Inspect')}</span>
-            </Button>
-            <Button
-              type="button"
-              size="xs"
-              disabled={busy}
-              title={matterEffect ?? undefined}
-              onClick={() =>
-                matterEffect
-                  ? onDecideProposal(item.proposal.proposalId, 'approved', item.screenAskId, 'matter')
-                  : onDecideProposal(item.proposal.proposalId, 'approved', item.screenAskId)
-              }
-            >
-              <Check className="size-3" aria-hidden />
               <span>
-                {matterEffect
-                  ? t('ztc.org.matter.approve', 'Approve this matter')
-                  : hasStagedDiffApproval
-                    ? t('ztc.org.proposals.approveAndActivate', 'Approve & Activate')
-                    : t('ztc.org.proposals.approve', 'Approve')}
+                {hasUnseenNotes
+                  ? t('ztc.org.memoryNotes.choose', 'Read and choose')
+                  : t('pelago.briefing.needsYou.inspect', 'Inspect')}
               </span>
             </Button>
+            {hasUnseenNotes ? null : (
+              <Button
+                type="button"
+                size="xs"
+                disabled={busy}
+                title={matterEffect ?? undefined}
+                onClick={() =>
+                  matterEffect
+                    ? onDecideProposal(item.proposal.proposalId, 'approved', item.screenAskId, 'matter')
+                    : onDecideProposal(item.proposal.proposalId, 'approved', item.screenAskId)
+                }
+              >
+                <Check className="size-3" aria-hidden />
+                <span>
+                  {matterEffect
+                    ? t('ztc.org.matter.approve', 'Approve this matter')
+                    : hasStagedDiffApproval
+                      ? t('ztc.org.proposals.approveAndActivate', 'Approve & Activate')
+                      : t('ztc.org.proposals.approve', 'Approve')}
+                </span>
+              </Button>
+            )}
             {matterEffect ? (
               <Button
                 type="button"

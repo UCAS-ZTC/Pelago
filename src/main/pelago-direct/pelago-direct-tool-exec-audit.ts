@@ -17,6 +17,8 @@ import {
   type PelagoBrowserAuditMeta
 } from './pelago-direct-browser-governance'
 import { isStrictReadOnlyShellCommand } from './pelago-direct-governance-policy'
+import { isDirectFileChangeTool } from './pelago-direct-file-write-tools'
+import { isOwnCliRead } from './pelago-direct-own-cli-read'
 import { sanitizeMcpSingleLineLabel } from './pelago-direct-mcp-schema'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import type { DirectToolDispatchContext } from './pelago-direct-tool-dispatch'
@@ -73,10 +75,7 @@ export async function capturePreExecutionAuditState(
   }
 
   if (
-    call.name === 'write_file' ||
-    call.name === 'edit_file' ||
-    call.name === 'delete_file' ||
-    call.name === 'generate_presentation'
+    isDirectFileChangeTool(call.name)
   ) {
     const resolvedFile = await resolveFileTargetForAudit(call.name, parsedArgs, ctx)
     if (!resolvedFile.ok) {
@@ -99,6 +98,7 @@ export async function capturePreExecutionAuditState(
     const skipFingerprint =
       !command ||
       isStrictReadOnlyShellCommand(command) ||
+      isOwnCliRead(command, ctx) ||
       isSafeSingleGovernedBotCommand(command) ||
       isSafeSingleStructuredWorkerCommand(command)
     const workspaceBefore = skipFingerprint
@@ -136,7 +136,7 @@ export async function recordPostExecutionAudit(
   if (
     !outcome.isError &&
     !outcome.interrupted &&
-    (call.name === 'write_file' || call.name === 'edit_file' || call.name === 'delete_file') &&
+    isDirectFileChangeTool(call.name) &&
     pre.fileTarget
   ) {
     const action = call.name === 'delete_file' ? 'exec.file_delete' : 'exec.file_write'
@@ -272,6 +272,7 @@ export async function recordPostExecutionAudit(
     if (
       !command ||
       isStrictReadOnlyShellCommand(command) ||
+      isOwnCliRead(command, ctx) ||
       isSafeSingleGovernedBotCommand(command) ||
       isSafeSingleStructuredWorkerCommand(command)
     ) {

@@ -106,7 +106,7 @@ export function PelagoModelFabricRouteGroupsBlock({
             toast.error(
               err instanceof Error
                 ? err.message
-                : t('pelago.modelFabric.groups.saveFailed', 'Could not save route group.')
+                : t('pelago.modelFabric.groups.saveFailed', 'Could not save model group.')
             )
           }
         }

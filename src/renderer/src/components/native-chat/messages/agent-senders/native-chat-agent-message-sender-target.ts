@@ -133,7 +133,7 @@ export function agentMessageSenderUnavailableText(
   name: string | undefined
 ): string {
   const subject =
-    name ?? translate('components.native-chat.agentMessage.unnamedSenderSubject', 'An agent')
+    name ?? translate('components.native-chat.agentMessage.unnamedSenderSubject', 'Another employee')
   return target.kind === 'replaced'
     ? translate(
         'components.native-chat.agentMessage.senderReplaced',

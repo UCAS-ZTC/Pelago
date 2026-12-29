@@ -11,6 +11,7 @@ import {
 import { sanitizeImInlineText } from './im-bridge-command-format'
 import type { ImCommandResult } from './im-bridge-command-router'
 import type { ImSlashCommand } from './im-bridge-inbound-types'
+import { imReplyWords, type ImReplyWords } from './im-bridge-reply-words'
 
 const MAX_IM_PIPELINE_RESUME_NOTE_LEN = MAX_PIPELINE_SLASH_NOTE_LEN
 
@@ -38,10 +39,11 @@ export function parseImPipelineRunCommand(rawArgs: string): ParsedImPipelineRunA
 
 export async function handleImPipelineCommand(
   deps: ImPipelineCommandDeps | undefined,
-  cmd: ImSlashCommand
+  cmd: ImSlashCommand,
+  words: ImReplyWords = imReplyWords()
 ): Promise<ImCommandResult> {
   if (!deps) {
-    return { handled: true, replyText: 'SOP Pipelines are unavailable on this host.' }
+    return { handled: true, replyText: words.workflowsMissing }
   }
   const sub = (cmd.args[0] ?? 'list').toLowerCase()
   const arg = cmd.args[1]?.trim() ?? ''
@@ -51,31 +53,31 @@ export async function handleImPipelineCommand(
     if (sub === 'list') {
       const [pipes, runs] = await Promise.all([deps.listPipelines(), deps.listRuns(5)])
       if (pipes.length === 0) {
-        return { handled: true, replyText: 'No SOP pipelines configured yet.' }
+        return { handled: true, replyText: words.noWorkflows }
       }
       const cappedPipes = pipes.slice(0, 20)
       const pipeLines = cappedPipes.map(
         (p) =>
-          `- \`${sanitizeImInlineText(p.pipelineId, 48)}\` **${sanitizeImInlineText(p.name, 64)}** (${p.enabled ? 'on' : 'off'}${p.schedule?.enabled ? ` · ⏰ ${sanitizeImInlineText(p.schedule.cron, 32)}` : ''})`
+          `- \`${sanitizeImInlineText(p.pipelineId, 48)}\` **${sanitizeImInlineText(p.name, 64)}** (${p.enabled ? words.on : words.off}${p.schedule?.enabled ? ` · ${words.timed}` : ''})`
       )
       if (pipes.length > cappedPipes.length) {
-        pipeLines.push(`- … (+${pipes.length - cappedPipes.length} more)`)
+        pipeLines.push(`- … ${words.more(pipes.length - cappedPipes.length)}`)
       }
       const runLines =
         runs.length > 0
           ? [
               '',
-              '**Recent Runs**:',
+              words.recentRuns,
               ...runs.map(
                 (r) =>
-                  `- \`${sanitizeImInlineText(r.runId, 48)}\` [${sanitizeImInlineText(r.status, 24)}] ${sanitizeImInlineText(r.pipelineName, 48)} ($${r.totalCostUsd.toFixed(4)})`
+                  `- ${sanitizeImInlineText(r.pipelineName, 48)} · ${words.runStatus[r.status]} · $${r.totalCostUsd.toFixed(4)} · \`${sanitizeImInlineText(r.runId, 48)}\``
               )
             ]
           : []
       return {
         handled: true,
         markdown: true,
-        replyText: ['**SOP Pipelines**:', ...pipeLines, ...runLines].join('\n')
+        replyText: [words.workflows, ...pipeLines, ...runLines].join('\n')
       }
     }
 
@@ -85,28 +87,36 @@ export async function handleImPipelineCommand(
         return {
           handled: true,
           markdown: true,
-          replyText: `${parsed.error}\nUsage: \`/pipeline run <pipeline-id> [key=value key2="quoted value"]\``
+          replyText: words.runUsage
         }
       }
-      const argCount = Object.keys(parsed.input).length
       const run = await deps.startRun(parsed.pipelineId, parsed.input)
-      const argSuffix = argCount > 0 ? ` · ${argCount} input arg(s)` : ''
       return {
         handled: true,
         markdown: true,
-        replyText: `Started pipeline **${sanitizeImInlineText(run.pipelineName, 64)}** · Run \`${sanitizeImInlineText(run.runId, 48)}\` (${sanitizeImInlineText(run.status, 24)})${argSuffix}`
+        replyText: words.started(
+          sanitizeImInlineText(run.pipelineName, 64),
+          sanitizeImInlineText(run.runId, 48)
+        )
       }
     }
 
     if (sub === 'status' && arg) {
       const run = await deps.getRun(arg)
       if (!run) {
-        return { handled: true, replyText: `Pipeline run not found: ${safeArg}` }
+        return { handled: true, replyText: words.runNotFound(safeArg) }
       }
       return {
         handled: true,
         markdown: true,
-        replyText: `**${sanitizeImInlineText(run.pipelineName, 64)}** (\`${sanitizeImInlineText(run.runId, 48)}\`)\n- Status: \`${sanitizeImInlineText(run.status, 24)}\`${run.pausedReason ? ` (${sanitizeImInlineText(run.pausedReason, 32)})` : ''}\n- Cost: $${run.totalCostUsd.toFixed(4)}${run.errorMessage ? `\n- Error: ${sanitizeImInlineText(run.errorMessage, 240)}` : ''}`
+        replyText: [
+          `**${sanitizeImInlineText(run.pipelineName, 64)}** (\`${sanitizeImInlineText(run.runId, 48)}\`)`,
+          `- ${words.runState}: ${words.runStatus[run.status]}`,
+          `- ${words.runCost}: $${run.totalCostUsd.toFixed(4)}`,
+          ...(run.errorMessage
+            ? [`- ${words.runError}: ${sanitizeImInlineText(run.errorMessage, 240)}`]
+            : [])
+        ].join('\n')
       }
     }
 
@@ -115,8 +125,8 @@ export async function handleImPipelineCommand(
       return {
         handled: true,
         replyText: run
-          ? `Pause requested for ${sanitizeImInlineText(run.runId, 48)} (${sanitizeImInlineText(run.status, 24)}).`
-          : `Run not found: ${safeArg}`
+          ? words.pausing(sanitizeImInlineText(run.runId, 48))
+          : words.runNotFound(safeArg)
       }
     }
     if (sub === 'resume' && arg) {
@@ -126,15 +136,15 @@ export async function handleImPipelineCommand(
       return {
         handled: true,
         replyText: run
-          ? `Resumed ${sanitizeImInlineText(run.runId, 48)} (${sanitizeImInlineText(run.status, 24)}).`
-          : `Run not found: ${safeArg}`
+          ? words.resumed(sanitizeImInlineText(run.runId, 48))
+          : words.runNotFound(safeArg)
       }
     }
     if ((sub === 'approve' || sub === 'reject') && arg) {
       if (!deps.decideGate) {
         return {
           handled: true,
-          replyText: 'Pipeline gate approval commands are unavailable on this host.'
+          replyText: words.workflowsMissing
         }
       }
       const rawNote = cmd.args.slice(2).join(' ').trim()
@@ -144,8 +154,8 @@ export async function handleImPipelineCommand(
       return {
         handled: true,
         replyText: run
-          ? `${decision === 'approved' ? 'Approved' : 'Rejected'} ${sanitizeImInlineText(run.runId, 48)} (${sanitizeImInlineText(run.status, 24)}).`
-          : `Run not found: ${safeArg}`
+          ? words[decision](sanitizeImInlineText(run.runId, 48))
+          : words.runNotFound(safeArg)
       }
     }
     if (sub === 'cancel' && arg) {
@@ -153,19 +163,18 @@ export async function handleImPipelineCommand(
       return {
         handled: true,
         replyText: run
-          ? `Canceled ${sanitizeImInlineText(run.runId, 48)}.`
-          : `Run not found: ${safeArg}`
+          ? words.canceled(sanitizeImInlineText(run.runId, 48))
+          : words.runNotFound(safeArg)
       }
     }
   } catch (err) {
     const msg = sanitizeImInlineText(err instanceof Error ? err.message : String(err), 200)
-    return { handled: true, replyText: `Pipeline command failed: ${msg}` }
+    return { handled: true, replyText: words.workflowFailed(msg) }
   }
 
   return {
     handled: true,
     markdown: true,
-    replyText:
-      'Usage: `/pipeline list | run <pipeline-id> [key=value ...] | status <run-id> | pause <run-id> | resume <run-id> [note] | approve <run-id> [note] | reject <run-id> [note] | cancel <run-id>`'
+    replyText: words.workflowUsage
   }
 }

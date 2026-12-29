@@ -158,8 +158,8 @@ export function ZtcEventRunPipelineActionFields({
     }
   }, [providedPipelines, providedPipelinesLoaded, target])
 
-  const selectPh = t('ztc.events.editor.route.selectPipeline', 'Select SOP pipeline…')
-  const idPh = t('pelago.pipelines.pipelineIdPlaceholder', 'SOP Pipeline ID')
+  const selectPh = t('ztc.events.editor.route.selectPipeline', 'Select workflow…')
+  const idPh = t('pelago.pipelines.pipelineIdPlaceholder', 'Workflow ID')
   const trimmedPipelineId = action.pipelineId.trim()
   const selectedPipeline = pipelines.find((p) => p.pipelineId === trimmedPipelineId) ?? null
   const suggestedKeys = useMemo(() => {
@@ -204,7 +204,7 @@ export function ZtcEventRunPipelineActionFields({
         <p className="text-3xs text-muted-foreground">
           {t(
             'ztc.events.editor.route.noPipelinesHint',
-            'There are no SOP pipelines yet. Create one from a template in SOP Pipelines, or type a pipeline ID.'
+            'There are no workflows yet. Create one from a template in Workflows, or type a workflow ID.'
           )}
         </p>
       )}
@@ -218,14 +218,14 @@ export function ZtcEventRunPipelineActionFields({
 
       <div className="flex flex-col gap-1">
         <span className="text-2xs font-medium text-muted-foreground">
-          {t('ztc.events.editor.route.pipelineWorktreeLabel', 'Workspace (optional)')}
+          {t('ztc.events.editor.route.pipelineWorktreeLabel', 'Project to run in (optional)')}
         </span>
         <PelagoPipelineWorkspaceSelect
           value={action.worktreeId ?? SHARED_EXPORTS_WORKTREE_VALUE}
           options={workspaceOptions}
           defaultOptionLabel={t(
             'ztc.events.editor.route.pipelineWorkspaceDefault',
-            'Use the project set in the pipeline (without one, files go to _shared/exports)'
+            'The workflow\'s own project (without one, results go to the shared results folder)'
           )}
           onChange={(val) =>
             onChange({
@@ -246,13 +246,13 @@ export function ZtcEventRunPipelineActionFields({
             <Label htmlFor={trustedToolsId} variant="control" className="cursor-pointer">
               {t(
                 'ztc.events.editor.route.allowTrustedToolsLabel',
-                'Allow trusted local owner events to run tool-enabled steps'
+                'Let this rule start workflows that use files or commands on this computer'
               )}
             </Label>
             <p className="mt-0.5 text-3xs leading-snug text-muted-foreground">
               {t(
                 'ztc.events.editor.route.allowTrustedToolsDesc',
-                'Applies ONLY to local git/PR watch, owner automations, and owner-authorized loopback webhooks. External/bot events remain strictly zero-trust isolated.'
+                'Only for events of this computer: code changes, scheduled tasks, card buttons and your own programs. Events from outside or from employees never get this.'
               )}
             </p>
           </div>
@@ -268,7 +268,7 @@ export function ZtcEventRunPipelineActionFields({
           }
           aria-label={t(
             'ztc.events.editor.route.allowTrustedToolsLabel',
-            'Allow trusted local owner events to run tool-enabled steps'
+            'Let this rule start workflows that use files or commands on this computer'
           )}
         />
       </div>
@@ -289,7 +289,7 @@ export function ZtcEventRunPipelineActionFields({
           <span className="min-w-0 text-2xs font-medium text-muted-foreground">
             {t(
               'ztc.events.editor.route.inputTemplateLabel',
-              'Input mapping (optional — leave empty to forward webhook payload fields automatically)'
+              'What to fill in for the workflow (optional; when empty it gets the event\'s own data)'
             )}
           </span>
           <Button
@@ -305,13 +305,13 @@ export function ZtcEventRunPipelineActionFields({
             }
           >
             <Plus className="size-3" aria-hidden />
-            {t('ztc.events.editor.route.addInputField', 'Add field')}
+            {t('ztc.events.editor.route.addInputField', 'Add one')}
           </Button>
         </div>
         {suggestedKeys.length > 0 ? (
           <div className="flex flex-wrap items-center gap-1">
             <span className="text-3xs text-muted-foreground">
-              {t('ztc.events.editor.route.suggestedInputs', 'Detected inputs:')}
+              {t('ztc.events.editor.route.suggestedInputs', 'This workflow asks for:')}
             </span>
             {suggestedKeys.map((key) => (
               <Button
@@ -337,7 +337,7 @@ export function ZtcEventRunPipelineActionFields({
               density="compact"
               variant="code"
               className="w-32 shrink-0"
-              aria-label={t('ztc.events.editor.route.inputKeyPlaceholder', 'Input key')}
+              aria-label={t('ztc.events.editor.route.inputKeyPlaceholder', 'Name')}
               value={row.key}
               placeholder="topic"
               onChange={(e) =>
@@ -348,7 +348,7 @@ export function ZtcEventRunPipelineActionFields({
               density="compact"
               variant="code"
               className="min-w-0 flex-1"
-              aria-label={t('ztc.events.editor.route.inputValuePlaceholder', 'Value template')}
+              aria-label={t('ztc.events.editor.route.inputValuePlaceholder', 'Text')}
               value={row.value}
               placeholder="{{result.topic}}"
               onChange={(e) =>
@@ -359,7 +359,7 @@ export function ZtcEventRunPipelineActionFields({
               type="button"
               size="icon-xs"
               variant="ghost"
-              aria-label={t('ztc.events.editor.route.removeInputField', 'Remove input field')}
+              aria-label={t('ztc.events.editor.route.removeInputField', 'Remove')}
               onClick={() => commitRows(rows.filter((_, i) => i !== idx))}
             >
               <Trash2 className="size-3" aria-hidden />

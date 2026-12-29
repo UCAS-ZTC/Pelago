@@ -204,6 +204,7 @@ const READ_ONLY_PRIVILEGED_WORKSPACE_RPC_ALLOWLIST = new Set([
   'bots.tools.details',
   'bots.tools.list',
   'bots.tools.signInStatus',
+  'bots.upNext.list',
   'bots.upNext.unseen',
   'bots.work.list',
   // browser.profile* read-only

@@ -43,19 +43,19 @@ export function PelagoImBridgeOverviewCard({
         <div className="flex flex-wrap items-center gap-2">
           <ShieldCheck className="size-4 shrink-0 text-status-success" aria-hidden />
           <span className="text-xs font-semibold text-foreground">
-            {t('pelago.imBridge.overview.title', 'Official IM Remote Control')}
+            {t('pelago.imBridge.overview.title', 'Control Pelago from Chat Apps (IM)')}
           </span>
           {snapshot ? (
             <Badge variant={snapshot.vaultProtected ? 'outline' : 'destructive'}>
               {snapshot.vaultProtected
-                ? t('pelago.imBridge.overview.vaultSealed', 'OS Keyring Vault')
-                : t('pelago.imBridge.overview.vaultPlaintext', 'Vault unsealed on host')}
+                ? t('pelago.imBridge.overview.vaultSealed', 'OS Encrypted')
+                : t('pelago.imBridge.overview.vaultPlaintext', 'OS encryption off')}
             </Badge>
           ) : null}
           {snapshot?.durableStoreReady ? (
             <Badge variant="secondary">
               <Database className="size-3 shrink-0 text-primary" aria-hidden />
-              <span>{t('pelago.imBridge.overview.durableQueue', 'Crash-Safe Queue')}</span>
+              <span>{t('pelago.imBridge.overview.durableQueue', 'Restart-Safe')}</span>
             </Badge>
           ) : null}
         </div>
@@ -74,7 +74,7 @@ export function PelagoImBridgeOverviewCard({
       <p className="max-w-[74ch] text-2xs leading-relaxed text-muted-foreground">
         {t(
           'pelago.imBridge.overview.desc',
-          'Control your Pelago company directly from Feishu or Telegram 1-on-1 DMs using official outbound connections — supporting bidirectional image/PDF/Office attachments, restart-safe long-task replies, interactive multi-select & free-text Q&A, pipeline gate approvals, and AI executive morning briefings.'
+          'Connect Feishu or Telegram to manage your Pelago team from 1-on-1 direct chat—send images and documents both ways, approve tasks, receive daily briefings, and never lose long-task progress on restart.'
         )}
       </p>
 
@@ -82,19 +82,19 @@ export function PelagoImBridgeOverviewCard({
         <Badge variant="outline">
           <FileUp className="size-3 shrink-0 text-primary" aria-hidden />
           <span>
-            {t('pelago.imBridge.overview.capAttachments', 'Image / PDF / Office Attachments')}
+            {t('pelago.imBridge.overview.capAttachments', 'Image, PDF & Office Files')}
           </span>
         </Badge>
         <Badge variant="outline">
           <CheckCircle2 className="size-3 shrink-0 text-status-success" aria-hidden />
           <span>
-            {t('pelago.imBridge.overview.capDurable', 'Restart-Safe Long Tasks & Progress')}
+            {t('pelago.imBridge.overview.capDurable', 'Restart-Safe Long Tasks')}
           </span>
         </Badge>
         <Badge variant="outline">
           <ListChecks className="size-3 shrink-0 text-primary" aria-hidden />
           <span>
-            {t('pelago.imBridge.overview.capInteractive', 'Multi-Select, Free-Text & Pipeline Gates')}
+            {t('pelago.imBridge.overview.capInteractive', 'Questions & Approvals')}
           </span>
         </Badge>
         <Badge variant="outline">
@@ -106,7 +106,7 @@ export function PelagoImBridgeOverviewCard({
       <div className="flex flex-wrap items-center gap-1.5">
         <Terminal className="size-3 shrink-0 text-muted-foreground" aria-hidden />
         <span className="text-3xs text-muted-foreground">
-          {t('pelago.imBridge.overview.commandsLabel', 'Remote commands:')}
+          {t('pelago.imBridge.overview.commandsLabel', 'Chat commands:')}
         </span>
         {SLASH_COMMAND_PILLS.map((cmd) => (
           <code

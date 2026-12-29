@@ -51,7 +51,7 @@ export function ZtcSharedDefaultsProjectsSection({
         <p className="max-w-[72ch] text-xs leading-relaxed text-muted-foreground">
           {t(
             'ztc.shared.defaults.defaultSkillProjectsDesc',
-            'Specific local projects whose skills are attached to every newly created bot.'
+            'Checked repositories have their skills linked automatically for every new employee.'
           )}
         </p>
       </div>

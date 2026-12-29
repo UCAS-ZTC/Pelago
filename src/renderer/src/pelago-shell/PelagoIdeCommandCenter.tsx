@@ -93,7 +93,7 @@ export function PelagoIdeCommandCenter({
   const activeFileName = activeFilePath ? basename(activeFilePath) : null
   const displayLabel = activeFileName
     ? `${activeFileName} · ${workspaceLabel}`
-    : workspaceLabel || t('pelago.commandCenter.placeholder', '搜索文件或输入 > 执行命令')
+    : workspaceLabel || t('pelago.commandCenter.placeholder', 'Search files or type > for commands')
   const shortcutHint = isMac ? '⌘P' : 'Ctrl+P'
 
   return (
@@ -104,7 +104,7 @@ export function PelagoIdeCommandCenter({
         data-pelago-ide-command-center=""
         aria-label={t(
           'pelago.commandCenter.triggerAria',
-          '打开命令中心 (搜索文件、执行命令或切换工作区)'
+          'Open Command Center (search files, run commands, or switch workspaces)'
         )}
         onClick={() => {
           setInitialQuery('')

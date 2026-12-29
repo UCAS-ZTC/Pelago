@@ -181,7 +181,7 @@ export function PelagoModelChainSlotCard({
                   <Badge variant="outline">
                     <span className="max-w-[10rem] truncate font-mono text-3xs">
                       {ref.providerId === PELAGO_ROUTE_GROUP_PROVIDER_ID
-                        ? t('pelago.modelFabric.groupBadge', 'Group')
+                        ? t('pelago.modelFabric.groupBadge', 'Model group')
                         : ref.providerId}
                     </span>
                   </Badge>
@@ -217,8 +217,8 @@ export function PelagoModelChainSlotCard({
                     variant="ghost"
                     size="icon-xs"
                     disabled={disabled}
-                    title={t('ztc.modelRegistry.slot.remove', 'Remove from chain')}
-                    aria-label={`${t('ztc.modelRegistry.slot.remove', 'Remove from chain')}: ${modelLabel}`}
+                    title={t('ztc.modelRegistry.slot.remove', 'Remove')}
+                    aria-label={`${t('ztc.modelRegistry.slot.remove', 'Remove')}: ${modelLabel}`}
                     onClick={() => remove(pos)}
                   >
                     <X className="size-3" aria-hidden="true" />
@@ -298,7 +298,7 @@ export function PelagoModelChainSlotCard({
                         <Badge variant="outline">
                           <span className="max-w-[8rem] truncate font-mono text-3xs">
                             {entry.providerId === PELAGO_ROUTE_GROUP_PROVIDER_ID
-                              ? t('pelago.modelFabric.groupBadge', 'Group')
+                              ? t('pelago.modelFabric.groupBadge', 'Model group')
                               : entry.providerId}
                           </span>
                         </Badge>

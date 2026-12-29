@@ -140,7 +140,7 @@ export function usePelagoA2aSnapshot(options?: {
     activeHostIdRef.current = hostId
   }, [hostId])
 
-  const loadFailedLabel = t('pelago.a2a.loadFailed', 'Failed to load Cross-Team A2A settings.')
+  const loadFailedLabel = t('pelago.a2a.loadFailed', 'Could not load cross-team settings.')
 
   const refresh = useCallback(async () => {
     if (!enabled) {

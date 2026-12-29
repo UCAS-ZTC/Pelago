@@ -6,6 +6,7 @@ import { useAppStore } from '../../../store/index'
 import { useTranslate } from '@/i18n/use-translate'
 import { localizedRelease } from '@/lib/release-note-language'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
+import { ReleaseSummary } from './ReleaseSummary'
 
 function isAnimatedGif(url: string | undefined): boolean {
   return typeof url === 'string' && url.toLowerCase().endsWith('.gif')
@@ -25,6 +26,7 @@ function ExternallyManagedNote(): React.JSX.Element {
 }
 
 export function UpdateAvailableRichContent({
+  version,
   release,
   releasesBehind,
   prefersReducedMotion,
@@ -36,6 +38,7 @@ export function UpdateAvailableRichContent({
   onClose,
   externallyManaged = false
 }: {
+  version: string
   release: NonNullable<ChangelogData['release']>
   releasesBehind: number | null
   prefersReducedMotion: boolean
@@ -59,7 +62,7 @@ export function UpdateAvailableRichContent({
         onClick={onClose}
       />
       <h3 className="text-sm font-semibold">
-        {t('auto.components.UpdateCard.f58b5c57a6', 'New:')} {words.title}
+        {t('updates.card.availableTitle', 'Pelago v{{version}} is available', { version })}
       </h3>
       {showMedia && (
         <div className="relative overflow-hidden rounded-md">
@@ -79,25 +82,20 @@ export function UpdateAvailableRichContent({
           />
         </div>
       )}
-      <p className="text-sm text-muted-foreground">
-        {words.description}
-        {releasesBehind !== null && releasesBehind > 1 && (
-          <>
-            {' '}
-            <button
-              type="button"
-              className="text-xs text-muted-foreground/70 underline hover:text-foreground inline"
-              onClick={(event) => openAppHttpLink(release.releaseNotesUrl, { event })}
-            >
-              {t(
-                'auto.components.UpdateCard.moreSinceLastUpdate',
-                '+{{count}} more since your last update',
-                { count: releasesBehind - 1 }
-              )}
-            </button>
-          </>
-        )}
-      </p>
+      <ReleaseSummary version={version} title={words.title} description={words.description} />
+      {releasesBehind !== null && releasesBehind > 1 && (
+        <button
+          type="button"
+          className="text-xs text-muted-foreground/70 underline hover:text-foreground self-start"
+          onClick={(event) => openAppHttpLink(release.releaseNotesUrl, { event })}
+        >
+          {t(
+            'auto.components.UpdateCard.moreSinceLastUpdate',
+            '+{{count}} more since your last update',
+            { count: releasesBehind - 1 }
+          )}
+        </button>
+      )}
       <button
         type="button"
         className="text-xs text-muted-foreground underline hover:text-foreground self-start"

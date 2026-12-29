@@ -67,6 +67,27 @@ describe('ZtcEventEngine & matcher invariants', () => {
     expect(await engine.listEventPage({ type: 'none' })).toEqual({ events: [], total: 0 })
   })
 
+  it('says when each rule last did something, not when it let an event pass', async () => {
+    const { engine } = setupHarness()
+    expect(await engine.latestRuleRuns()).toEqual({})
+    const rule = (id: string, value: number) => ({
+      id,
+      name: id,
+      enabled: true,
+      eventTypes: ['x.scored'],
+      cooldownMs: 0,
+      routes: [{ id: 'r', name: 'r', when: { path: 'result.score', op: '<' as const, value }, action: { kind: 'wake_bot' as const, botId: 'b', promptTemplate: 'Look.' } }]
+    })
+    await engine.upsertRule(rule('often', 90))
+    await engine.upsertRule(rule('seldom', 10))
+    const before = Date.now()
+    await engine.emit({ type: 'x.scored', source: 'test', result: { score: 50 } })
+    const runs = await engine.latestRuleRuns()
+    expect(Object.keys(runs)).toEqual(['often'])
+    expect(runs.often).toMatchObject({ ok: true })
+    expect(runs.often!.at).toBeGreaterThanOrEqual(before)
+  })
+
   it('extracts trailing orca-result JSON blocks and blocks prototype path traversal', () => {
     const text = [
       'Early output:',

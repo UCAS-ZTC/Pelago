@@ -1,9 +1,12 @@
 // Target file resolution and pre-approval diff preview helpers for Pelago Direct execution auditing.
+import { applyTextEditReplacement } from './workspace-bridge/direct-workspace-bridge'
 import {
   applyDirectHashlineEditsToText,
   buildBoundedDirectDiff,
   readDirectPriorForWrite
 } from './pelago-direct-file-io'
+import { directFileToolPath } from './pelago-direct-file-write-tools'
+import { officeFilePreviewText } from '../pelago-office-files/pelago-office-direct-tools'
 import {
   PathSandboxError,
   resolveSandboxedDeletePath,
@@ -32,9 +35,7 @@ export async function resolveFileTargetForAudit(
   | { ok: true; absPath: string; displayPath: string }
   | { ok: false; sandboxError?: string }
 > {
-  const rawPath =
-    readDirectArgStr(args, 'path') ||
-    (toolName === 'generate_presentation' ? readDirectArgStr(args, 'output_path') : '')
+  const rawPath = directFileToolPath(toolName, args)
   if (!rawPath) {
     return { ok: false }
   }
@@ -62,6 +63,10 @@ export async function buildPreApprovalFileDiffPreview(
   displayPath: string
 ): Promise<string | undefined> {
   try {
+    const officeText = officeFilePreviewText(toolName, args)
+    if (officeText !== null) {
+      return buildBoundedDirectDiff(displayPath, '/dev/null', '', officeText)?.patch
+    }
     if (toolName === 'write_file' && typeof args.content === 'string') {
       const prior = await readDirectPriorForWrite(absPath, displayPath)
       if (prior.status === 'opaque') {
@@ -95,14 +100,16 @@ export async function buildPreApprovalFileDiffPreview(
       if (prior.status !== 'text') {
         return undefined
       }
-      const next =
+      const edited = applyTextEditReplacement(
+        displayPath,
+        prior.text,
+        args.old_text,
+        args.new_text,
         args.replace_all === true
-          ? prior.text.split(args.old_text).join(args.new_text)
-          : prior.text.replace(args.old_text, args.new_text)
-      if (next === prior.text) {
-        return undefined
-      }
-      return buildBoundedDirectDiff(displayPath, `a/${displayPath}`, prior.text, next)?.patch
+      )
+      return 'errorText' in edited || edited.after === prior.text
+        ? undefined
+        : buildBoundedDirectDiff(displayPath, `a/${displayPath}`, prior.text, edited.after)?.patch
     }
   } catch {
     return undefined

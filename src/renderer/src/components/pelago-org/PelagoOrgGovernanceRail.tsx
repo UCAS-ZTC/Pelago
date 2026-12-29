@@ -1,13 +1,16 @@
 // Wide-viewport right governance & FinOps rail (Overview | Approvals | FinOps) for PelagoOrgPanel.
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
+import { useNow } from '@/lib/window-activity/use-now'
 import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import { delegationNeedsOwner } from '../../../../shared/ztc-bots/pelago-owner-attention'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoModelFinopsSummary } from '../../../../shared/ztc-bots/pelago-model-finops-types'
 import { PelagoDelegationsCard } from './PelagoDelegationsCard'
 import { PelagoDepartmentEfficiencyCard } from './PelagoDepartmentEfficiencyCard'
+import { PelagoManagerApprovals } from './PelagoManagerApprovals'
 import { PelagoModelFinopsCard } from './PelagoModelFinopsCard'
 import { PelagoOrgRailOverviewTab } from './PelagoOrgRailOverviewTab'
 import { PelagoProposalsAndAuditCard } from './PelagoProposalsAndAuditCard'
@@ -18,13 +21,6 @@ import type {
 } from './pelago-org-rail-navigation'
 
 const TAB_ORDER: readonly PelagoOrgRailTab[] = ['overview', 'approvals', 'finops']
-const ATTENTION_DELEGATION_STATUSES = new Set<PelagoDelegationRecord['status']>([
-  'failed',
-  'escalated',
-  'stalled',
-  'submitted'
-])
-
 export function PelagoOrgGovernanceRail({
   hostId,
   target,
@@ -40,6 +36,7 @@ export function PelagoOrgGovernanceRail({
   botNameById,
   departments,
   pendingProposals,
+  managerApprovals,
   recentAudits,
   delegations,
   activeDelegations,
@@ -54,14 +51,13 @@ export function PelagoOrgGovernanceRail({
   activeTab?: PelagoOrgRailTab
   focusRequest?: { section: PelagoOrgRailFocusSection; nonce: number } | null
   onSelectTab?: (tab: PelagoOrgRailTab) => void
-  policyBadgeText?: string
-  timeoutText?: string
   refreshSeq: number
   finops: PelagoModelFinopsSummary | null
   bots: readonly Bot[]
   botNameById: ReadonlyMap<string, string>
   departments: readonly PelagoDepartmentRecord[]
   pendingProposals: PelagoOrgStateSnapshot['pendingProposals']
+  managerApprovals?: PelagoOrgStateSnapshot['managerApprovals']
   recentAudits: PelagoOrgStateSnapshot['recentAudits']
   delegations: readonly PelagoDelegationRecord[]
   activeDelegations: number
@@ -120,13 +116,14 @@ export function PelagoOrgGovernanceRail({
     }
   }
 
+  const minute = useNow(60_000)
   const nonCanceledCount = useMemo(
     () => delegations.filter((d) => d.status !== 'canceled').length,
     [delegations]
   )
   const attentionDelegations = useMemo(
-    () => delegations.filter((d) => ATTENTION_DELEGATION_STATUSES.has(d.status)).length,
-    [delegations]
+    () => delegations.filter((d) => delegationNeedsOwner(d, minute)).length,
+    [delegations, minute]
   )
   const hasEfficiency = departments.length > 0 || nonCanceledCount > 0
   const approvalsBadgeCount = pendingProposals.length + attentionDelegations
@@ -138,7 +135,7 @@ export function PelagoOrgGovernanceRail({
       label: t('pelago.org.rail.approvals', 'Needs you'),
       count: approvalsBadgeCount > 0 ? approvalsBadgeCount : undefined
     },
-    { id: 'finops', label: t('pelago.org.rail.finops', 'FinOps') }
+    { id: 'finops', label: t('pelago.org.rail.finops', 'Cost') }
   ]
 
   const onTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, current: PelagoOrgRailTab) => {
@@ -248,6 +245,14 @@ export function PelagoOrgGovernanceRail({
                 onChanged={onRefresh}
               />
             </div>
+            <PelagoManagerApprovals
+              key={`${hostId}:managers`}
+              target={target}
+              approvals={managerApprovals}
+              botNameById={botNameById}
+              delegations={delegations}
+              onChanged={onRefresh}
+            />
             <div data-pelago-rail-section="delegations" className="min-w-0">
               <PelagoDelegationsCard
                 key={hostId}
@@ -263,6 +268,7 @@ export function PelagoOrgGovernanceRail({
                 target={target}
                 proposals={pendingProposals}
                 audits={recentAudits}
+                botNameById={botNameById}
                 sections="audit"
                 onChanged={onRefresh}
               />

@@ -127,7 +127,7 @@ export function PelagoModelTierSlotsSection({
           <p className="max-w-[72ch] text-2xs leading-relaxed text-muted-foreground">
             {t(
               'ztc.modelRegistry.slotsSubheading',
-              'Bots pick tiers by task; Pelago automatically walks down the chain across providers on rate limits.'
+              'Employees pick a tier by task difficulty. If the first model hits a limit or fails, Pelago switches down the backup list automatically.'
             )}
           </p>
         </div>
@@ -228,7 +228,7 @@ export function PelagoModelTierSlotsSection({
             ) : (
               <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
             )}
-            {t('ztc.modelRegistry.specialtiesHeading', 'Specialty Priority Chains (Optional)')}
+            {t('ztc.modelRegistry.specialtiesHeading', 'Preferred Models by Task Type (Optional)')}
           </span>
           <Badge variant="secondary">
             <span className="tabular-nums text-3xs">

@@ -93,8 +93,12 @@ export function formatAutomationDateTimeWithRelative(
 
 export function getAutomationRunStatusLabel(
   status: AutomationRun['status'],
-  t: Translate = translate
+  t: Translate = translate,
+  stopped = false
 ): string {
+  if (stopped) {
+    return t('auto.components.automations.automationPageParts.runStatusStopped', 'Stopped')
+  }
   switch (status) {
     case 'pending':
       return t('auto.components.automations.automationPageParts.runStatusPending', 'Queued')

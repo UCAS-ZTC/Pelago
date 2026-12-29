@@ -58,7 +58,7 @@ export function PelagoIdeReviewFileList({
         ? gitEntries.map((entry) => {
             const stat = diffStats.byPath.get(entry.path)
             const revertTip =
-              disabledTooltip ?? t('pelago.ide.review.revertFile', '撤回 {{path}}', { path: entry.path })
+              disabledTooltip ?? t('pelago.ide.review.revertFile', 'Revert {{path}}', { path: entry.path })
             return (
               <div
                 key={`${entry.area}:${entry.path}`}
@@ -91,7 +91,7 @@ export function PelagoIdeReviewFileList({
                       <button
                         type="button"
                         data-pelago-ide-git-revert={entry.path}
-                        aria-label={t('pelago.ide.review.revertFile', '撤回 {{path}}', {
+                        aria-label={t('pelago.ide.review.revertFile', 'Revert {{path}}', {
                           path: entry.path
                         })}
                         disabled={actionsDisabled}
@@ -111,7 +111,7 @@ export function PelagoIdeReviewFileList({
           })
         : folderEntries.map((item) => {
             const revertTip =
-              disabledTooltip ?? t('pelago.ide.review.revertFile', '撤回 {{path}}', { path: item.path })
+              disabledTooltip ?? t('pelago.ide.review.revertFile', 'Revert {{path}}', { path: item.path })
             return (
               <div
                 key={item.path}
@@ -147,7 +147,7 @@ export function PelagoIdeReviewFileList({
                       <button
                         type="button"
                         data-pelago-ide-snapshot-revert={item.path}
-                        aria-label={t('pelago.ide.review.revertFile', '撤回 {{path}}', {
+                        aria-label={t('pelago.ide.review.revertFile', 'Revert {{path}}', {
                           path: item.path
                         })}
                         disabled={actionsDisabled}

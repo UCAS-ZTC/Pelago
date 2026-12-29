@@ -73,7 +73,7 @@ export function buildCodeReviewLoopRoot(
                 outputKey: 'qaReview',
                 promptTemplate: t(
                   'pelago.pipelines.bp.code.qaPrompt',
-                  'Review the REAL code diff for task "{{input.task}}" on branch/mode {{workspace.branch}}.\nChanged files:\n{{steps.builder-step.codeDelivery.changedFilesSummary}}\n\nDiff:\n{{steps.builder-step.codeDelivery.diffPreview}}\n\nBuilder summary: {{steps.builder-step.summary}}\nAutomated check: {{steps.test-gate.reason}}\nReturn strict JSON: {"ok": boolean, "score": 0-100, "summary": "..."}.'
+                  'Review the REAL code diff for task "{{input.task}}" on branch {{workspace.branch}}.\nChanged files:\n{{steps.builder-step.codeDelivery.changedFilesSummary}}\n\nGit diff:\n{{steps.builder-step.codeDelivery.diffPreview}}\n\nBuilder summary: {{steps.builder-step.summary}}\nAutomated check: {{steps.test-gate.reason}}\nReturn strict JSON: {"ok": boolean, "score": 0-100, "summary": "..."}.'
                 )
               },
               {
@@ -89,7 +89,7 @@ export function buildCodeReviewLoopRoot(
                 outputKey: 'secAudit',
                 promptTemplate: t(
                   'pelago.pipelines.bp.code.secPrompt',
-                  'Audit the REAL diff on branch/mode {{workspace.branch}} for security vulnerabilities, secret leaks, or regressions.\nChanged files:\n{{steps.builder-step.codeDelivery.changedFilesSummary}}\n\nDiff:\n{{steps.builder-step.codeDelivery.diffPreview}}\nReturn strict JSON: {"ok": boolean, "risks": ["..."]}.'
+                  'Audit the REAL git diff on branch {{workspace.branch}} for security vulnerabilities, secret leaks, or regressions.\nChanged files:\n{{steps.builder-step.codeDelivery.changedFilesSummary}}\n\nGit diff:\n{{steps.builder-step.codeDelivery.diffPreview}}\nReturn strict JSON: {"ok": boolean, "risks": ["..."]}.'
                 )
               }
             ]

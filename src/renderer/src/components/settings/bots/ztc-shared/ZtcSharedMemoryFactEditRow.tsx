@@ -182,14 +182,14 @@ export function ZtcSharedMemoryFactEditRow({
         offline={disabled}
         conflictTitle={t(
           'pelago.drafts.factMissingTitle',
-          'Original fact was modified or removed on disk'
+          'The original memory was edited or deleted elsewhere'
         )}
         conflictDetail={t(
           'pelago.drafts.factMissingDetail',
-          'Your edited draft was preserved. Save it as a new shared fact or discard the draft.'
+          'Your draft is still here. Save it as a new shared memory or discard it.'
         )}
         reloadLabel={t('pelago.drafts.discardDraft', 'Discard draft')}
-        overwriteLabel={t('pelago.drafts.saveAsNewFact', 'Save as new fact')}
+        overwriteLabel={t('pelago.drafts.saveAsNewFact', 'Save as new memory')}
         onReloadDisk={handleCancel}
         onOverwriteMine={onSaveAsNew ? () => void handleSaveAsNew() : undefined}
         onDiscardRestored={handleCancel}

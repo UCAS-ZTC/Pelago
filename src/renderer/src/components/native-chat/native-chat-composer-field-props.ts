@@ -17,6 +17,7 @@ import type { NativeChatSteerChordPreview } from '../../../../shared/native-chat
 import type { NativeChatComposerImageAttachment } from './attachments/chips/native-chat-image-attachment'
 import type { NativeChatOptionPickerRequest } from './session/options/controls/native-chat-option-picker-request'
 import type { NativeChatHarnessSwitchControl } from './session/options/structured/use-native-chat-harness-switch'
+import type { AgentSessionImageInputSupport } from '../../../../shared/agent-session/options/protocol/agent-session-options-result'
 
 export type NativeChatComposerFieldProps = {
   dock?: React.ReactNode
@@ -40,6 +41,8 @@ export type NativeChatComposerFieldProps = {
   activeSuggestion: number
   notices: readonly NativeChatComposerNotice[]
   imageAttachments: readonly NativeChatComposerImageAttachment[]
+  /** Tri-state image input capability of the active model; `'unsupported'` shows a non-blocking hint. */
+  imageInput?: AgentSessionImageInputSupport
   /** A structured chat numbers its images, as its chips in the prompt read. */
   numberImages?: boolean
   /** The paired server a structured chat runs on, which reads back files stored there. */

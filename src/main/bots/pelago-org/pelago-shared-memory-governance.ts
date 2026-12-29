@@ -4,6 +4,7 @@ import {
   isValidZtcSharedTopicName,
   ZTC_SHARED_MEMORY_BOT_ID
 } from '../../../shared/ztc-bots/ztc-shared-bot-contract'
+import { keptMemoryNotes } from '../../../shared/ztc-bots/pelago-memory-notes'
 import { PELAGO_ARTIFACT_ID_PATTERN } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
@@ -12,6 +13,7 @@ import {
   snapshotSharedProvenanceForFacts,
   type SharedProvenanceSnapshot
 } from './pelago-shared-memory-provenance-snap'
+import { addNotesToSharedMemory } from './pelago-shared-memory-notes'
 import { assertNoSecretsInStagedWrite } from './pelago-subordinate-fs-safe'
 import {
   addZtcSharedMemoryFact,
@@ -153,6 +155,10 @@ export async function applyApprovedSharedMemoryProposal(
   runtime.bots.assertEnabled()
   return serializedZtcSharedMemoryOp(async () => {
     const beforeSnap = await readZtcSharedSnapshot()
+    const notes = keptMemoryNotes(payload)
+    if (op === 'add' && notes.length > 0) {
+      return addNotesToSharedMemory(runtime, beforeSnap.memory, notes)
+    }
     if (op === 'add') {
       const text = typeof payload.text === 'string' ? payload.text.trim() : ''
       const sourceLabel =

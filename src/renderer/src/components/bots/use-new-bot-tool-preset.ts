@@ -30,6 +30,7 @@ export type NewBotToolPresetController = {
   setCapability: (key: 'webAccessEnabled' | 'googleEnabled' | 'hostMcpEnabled', value: boolean) => void
   toggleHostMcp: (serverId: string, enabled: boolean) => void
   reset: () => void
+  customized?: boolean
   createFields: ReturnType<typeof buildCreateBotToolPolicyFields>
 }
 
@@ -145,6 +146,10 @@ export function useNewBotToolPreset(input: {
   }, [])
 
   const hasGoogleAccounts = google.status === 'ready' && google.google.accounts.length > 0
+  const customized =
+    manualPresetId !== null ||
+    Object.keys(capOverrides).length > 0 ||
+    Object.keys(mcpOverrides).length > 0
   const createFields = useMemo(() => buildCreateBotToolPolicyFields(draft), [draft])
 
   return {
@@ -159,6 +164,7 @@ export function useNewBotToolPreset(input: {
     setCapability,
     toggleHostMcp,
     reset,
+    customized,
     createFields
   }
 }

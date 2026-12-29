@@ -55,14 +55,14 @@ export function PelagoImDingTalkCard({
           <div className="flex flex-wrap items-center gap-2">
             <MessageSquare className="size-4 shrink-0 text-foreground" aria-hidden />
             <h3 className="text-sm font-semibold text-foreground">
-              {t('pelago.imBridge.dingtalk.title', 'DingTalk Stream')}
+              {t('pelago.imBridge.dingtalk.title', 'DingTalk')}
             </h3>
             <PelagoImStatusBadge state={status.state} />
           </div>
           <p className="text-2xs text-muted-foreground">
             {t(
               'pelago.imBridge.dingtalk.subtitle',
-              'Pure-TS Stream WebSocket with 30s Ping/Pong keepalive, ActionCard/Markdown replies, and outbound DLP.'
+              'Direct DingTalk Stream connection with card replies and automatic secret leak checks.'
             )}
           </p>
         </div>
@@ -116,12 +116,12 @@ export function PelagoImDingTalkCard({
         <div className="flex flex-wrap items-center gap-1.5">
           {config.hasSecret ? (
             <Badge variant="outline">
-              {t('pelago.imBridge.common.vaultStored', 'Secret in OS vault')}
+              {t('pelago.imBridge.common.vaultStored', 'Key saved encrypted')}
             </Badge>
           ) : null}
           <Badge variant="secondary">
             <ShieldCheck className="size-3" aria-hidden />
-            <span>{t('pelago.imBridge.common.outboundDlp', 'Outbound DLP active')}</span>
+            <span>{t('pelago.imBridge.common.outboundDlp', 'Secret leak check on')}</span>
           </Badge>
         </div>
         <Button

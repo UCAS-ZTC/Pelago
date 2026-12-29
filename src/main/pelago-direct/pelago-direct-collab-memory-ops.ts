@@ -8,6 +8,7 @@ import {
   withPelagoDepartmentMemoryLock,
   writePelagoDepartmentMemory
 } from '../bots/pelago-org/pelago-department-memory'
+import { departmentMemorySnapshot } from '../bots/pelago-org/pelago-department-memory-snapshot'
 import {
   evaluatePelagoGovernanceAccess,
   type PelagoGovernanceDecision,
@@ -278,8 +279,8 @@ export async function writeCollabSharedMemory(
       targetDeptId,
       `Updated department MEMORY.md for "${dept.name}"`,
       safeReason,
-      { deptId: targetDeptId, text: prev },
-      { deptId: targetDeptId, text: saved }
+      departmentMemorySnapshot(targetDeptId, prev),
+      departmentMemorySnapshot(targetDeptId, saved)
     )
     return {
       scope: 'department',

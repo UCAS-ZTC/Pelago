@@ -218,7 +218,7 @@ describe('P2-3 execution approval registry & IM irreversibility cards', () => {
     })
     expect(card.template).toBe('red')
     expect(card.title).toContain('Irreversible')
-    expect(card.markdown).toContain('cannot be automatically rolled back')
+    expect(card.markdown).toContain('cannot be undone afterwards')
     expect(card.markdown).toContain('npm run deploy')
   })
 

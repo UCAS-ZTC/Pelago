@@ -9,6 +9,7 @@ using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -22,6 +23,17 @@ internal sealed class PelagoSetup : Form
     [DllImport("user32.dll")] static extern bool SystemParametersInfo(int action, int param, out int enabled, int flags);
     [DllImport("user32.dll")] static extern bool ReleaseCapture();
     [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hwnd, int msg, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr hwnd, int command);
+    [DllImport("user32.dll")] static extern bool SetLayeredWindowAttributes(IntPtr hwnd, int colorKey, byte alpha, int flags);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, int flags);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int processId);
+    [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr hwnd, out int processId);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, StringBuilder name, int size);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool ShutdownBlockReasonCreate(IntPtr hwnd, string reason);
+    delegate bool WindowVisitor(IntPtr hwnd, IntPtr state);
+    [DllImport("user32.dll")] static extern bool EnumWindows(WindowVisitor visit, IntPtr state);
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int key, ref int value, int size);
 
     static string Marker(string name) { return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ui-" + name); }
@@ -36,9 +48,13 @@ internal sealed class PelagoSetup : Form
     [STAThread]
     static void Main(string[] args)
     {
-        if (args.Length != 3) return;
+        // owner process id, version, "update" or "install", NSIS language id, NSIS window handle
+        if (args.Length != 5) return;
+        IntPtr nsisWindow = IntPtr.Zero;
+        bool replacesNsisWindow = false, finished = false;
         try
         {
+            nsisWindow = new IntPtr(long.Parse(args[4], CultureInfo.InvariantCulture));
             bool dpiSet = false;
             try { dpiSet = SetProcessDpiAwarenessContext(new IntPtr(-4)); }
             catch (EntryPointNotFoundException) { }
@@ -46,16 +62,18 @@ internal sealed class PelagoSetup : Form
             Application.EnableVisualStyles();
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
             using (var owner = Process.GetProcessById(int.Parse(args[0], CultureInfo.InvariantCulture)))
-            using (var form = new PelagoSetup(owner, args[1], args[2] == "update"))
+            using (var form = new PelagoSetup(owner, args[1], args[2] == "update", args[3], nsisWindow))
             {
                 // Prepare the window before handing it off. On startup timeout
-                // NSIS keeps its default banner, so never show a second window.
+                // NSIS shows its default banner, so never show a second window.
                 File.WriteAllText(Marker("ready"), "");
                 for (int i = 0; i < 110 && !IsOwnerExited(owner); i++)
                 {
                     if (File.Exists(Marker("show")))
                     {
+                        replacesNsisWindow = true;
                         Application.Run(form);
+                        finished = form.leaving;
                         break;
                     }
                     Thread.Sleep(20);
@@ -68,6 +86,13 @@ internal sealed class PelagoSetup : Form
         }
         finally
         {
+            // This window failed while files are still being replaced: bring the NSIS window back,
+            // so that the user never faces a running installation with nothing on screen.
+            if (replacesNsisWindow && !finished)
+            {
+                SetLayeredWindowAttributes(nsisWindow, 0, 255, LWA_ALPHA);
+                ShowWindowAsync(nsisWindow, SW_SHOW);
+            }
             try { File.WriteAllText(Marker("closed"), ""); }
             catch (Exception) { }
         }
@@ -75,7 +100,13 @@ internal sealed class PelagoSetup : Form
 
     const int W = 600, H = 406;
     const int WM_DPICHANGED = 0x02E0, WM_NCLBUTTONDBLCLK = 0x00A3, HTCAPTION = 2;
+    const int SW_HIDE = 0, SW_SHOW = 5, LWA_ALPHA = 2, ASFW_ANY = -1;
+    const int SWP_KEEP_BOUNDS_ASYNC = 0x4013; // NOSIZE | NOMOVE | NOACTIVATE | ASYNCWINDOWPOS
+    static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
     readonly Process installer;
+    readonly int installerId;
+    readonly IntPtr nsisWindow;
+    IntPtr raisedDialog;
     readonly string version;
     readonly bool update, chinese, traditional, motion, highContrast;
     readonly Stopwatch clock = Stopwatch.StartNew();
@@ -93,14 +124,16 @@ internal sealed class PelagoSetup : Form
 
     string T(string cn, string tw, string en) { return traditional ? tw : chinese ? cn : en; }
 
-    PelagoSetup(Process owner, string release, bool upgrade)
+    PelagoSetup(Process owner, string release, bool upgrade, string language, IntPtr standardWindow)
     {
         installer = owner;
+        installerId = owner.Id;
+        nsisWindow = standardWindow;
         version = "v" + release;
         update = upgrade;
-        var culture = CultureInfo.CurrentUICulture;
-        chinese = culture.TwoLetterISOLanguageName == "zh";
-        traditional = chinese && (culture.Name == "zh-TW" || culture.Name == "zh-HK" || culture.Name == "zh-MO" || culture.Name.Contains("Hant"));
+        // PELAGO_CHOOSE_LANGUAGE in pelago-progress.nsh decides, so every installer window agrees.
+        traditional = language == "1028";
+        chinese = traditional || language == "2052";
         highContrast = SystemInformation.HighContrast;
         int animate;
         motion = !highContrast && SystemParametersInfo(0x1042, 0, out animate, 0) && animate != 0;
@@ -160,7 +193,39 @@ internal sealed class PelagoSetup : Form
         catch (EntryPointNotFoundException) { }
         timer.Interval = motion ? 33 : 200;
         timer.Tick += delegate { RefreshStatus(); };
-        Shown += delegate { RefreshStatus(); timer.Start(); };
+        Shown += delegate
+        {
+            ShutdownBlockReasonCreate(Handle, TitleText());
+            RefreshStatus();
+            timer.Start();
+        };
+    }
+
+    // The NSIS window has no purpose while this one is on screen, and it can appear late.
+    void HideNsisWindow()
+    {
+        if (IsWindowVisible(nsisWindow)) ShowWindowAsync(nsisWindow, SW_HIDE);
+    }
+
+    // A question or error of the installer belongs to the hidden NSIS window, so it has no taskbar
+    // button. Keep it above every other window, or the user could wait for it without seeing it.
+    void RaiseInstallerDialog()
+    {
+        if (raisedDialog != IntPtr.Zero && IsWindowVisible(raisedDialog)) return;
+        raisedDialog = IntPtr.Zero;
+        EnumWindows(delegate(IntPtr hwnd, IntPtr state)
+        {
+            int processId;
+            GetWindowThreadProcessId(hwnd, out processId);
+            if (processId != installerId || hwnd == nsisWindow || !IsWindowVisible(hwnd)) return true;
+            var name = new StringBuilder(16);
+            GetClassName(hwnd, name, name.Capacity);
+            if (name.ToString() != "#32770") return true;
+            raisedDialog = hwnd;
+            SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_KEEP_BOUNDS_ASYNC);
+            SetForegroundWindow(hwnd);
+            return false;
+        }, IntPtr.Zero);
     }
 
     [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr icon);
@@ -217,6 +282,9 @@ internal sealed class PelagoSetup : Form
             e.Cancel = true;
             WindowState = FormWindowState.Minimized;
         }
+        // Windows lets a program without a visible window be ended at shutdown, and the installer
+        // has none now. Hold the shutdown here until the files are in place.
+        if (!leaving && e.CloseReason == CloseReason.WindowsShutDown) e.Cancel = true;
         base.OnFormClosing(e);
     }
 
@@ -229,9 +297,13 @@ internal sealed class PelagoSetup : Form
             if (IsOwnerExited(installer) || File.Exists(Marker("abort")) || (stage == 3 && ms - finishTime > 480))
             {
                 leaving = true;
+                // Hand the foreground to the error message or to Pelago itself.
+                AllowSetForegroundWindow(ASFW_ANY);
                 Close();
                 return;
             }
+            HideNsisWindow();
+            RaiseInstallerDialog();
             int next = File.Exists(Marker("complete")) ? 3 : File.Exists(Marker("register")) ? 2 :
                 File.Exists(Marker("unpack")) ? 1 : 0;
             if (next > stage)

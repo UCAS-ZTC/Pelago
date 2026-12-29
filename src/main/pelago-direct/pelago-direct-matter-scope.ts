@@ -12,7 +12,7 @@ import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import {
   type DirectReadScope,
   isPlainEmployeeFile,
-  isProtectedDirectRead
+  isProtectedPlace
 } from './pelago-direct-plain-read'
 
 export type MatterScope = {
@@ -131,7 +131,7 @@ export function matterScopeForRequest(input: {
       return input.filePath === null ||
         input.fileIrreversible ||
         EMPLOYEE_IDENTITY_FILE_RE.test(input.filePath) ||
-        isProtectedDirectRead(input.filePath, input.scope)
+        isProtectedPlace(input.filePath, input.scope)
         ? null
         : { kind: 'work', key: 'work' }
     case 'exec.web_access':

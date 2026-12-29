@@ -32,7 +32,7 @@ export function PelagoA2aActivityCard({
         <div className="flex items-center gap-2">
           <Activity className="size-4 text-primary" aria-hidden />
           <h3 className="text-sm font-semibold text-foreground">
-            {t('pelago.a2a.inboundActivityTitle', 'Recent Inbound A2A Activity')}
+            {t('pelago.a2a.inboundActivityTitle', 'Recent Partner Team Activity')}
           </h3>
         </div>
         <Badge variant="outline">
@@ -43,7 +43,7 @@ export function PelagoA2aActivityCard({
         <p className="py-3 text-center text-2xs text-muted-foreground">
           {t(
             'pelago.a2a.noInboundActivity',
-            'No inbound A2A requests yet. When a partner team invokes an exposed skill, sandboxed execution logs appear here.'
+            'No partner team requests yet. When another team uses a shared workflow, records appear here.'
           )}
         </p>
       ) : (

@@ -42,7 +42,7 @@ export function ZtcEventPipelineTrustGuardBanner({
         <p className="leading-snug">
           {t(
             'ztc.events.editor.trustGuard.noTrustedTrigger',
-            'Trusted local tools is enabled, but none of the selected triggers are trusted local owner events (local.git.changed, local.pr.checks_finished, local.webhook.*, automation.*, card.action).'
+            'This workflow may use files and commands on this computer, but none of the chosen events can start it. Choose a scheduled task, a code change, a card button or a program on this computer.'
           )}
         </p>
       </div>
@@ -56,7 +56,7 @@ export function ZtcEventPipelineTrustGuardBanner({
         >
           <Wand2 className="size-3" aria-hidden />
           <span>
-            {t('ztc.events.editor.trustGuard.migrateTopicsBtn', 'Use local.webhook.* namespace')}
+            {t('ztc.events.editor.trustGuard.migrateTopicsBtn', 'Use a name for programs on this computer (local.webhook.…)')}
           </span>
         </Button>
       ) : null}
@@ -80,7 +80,7 @@ export function ZtcEventPipelineTrustGuardBanner({
             <p className="leading-snug">
               {t(
                 'ztc.events.editor.trustGuard.unknownPipelineId',
-                'Pipeline "{{id}}" was not found on this host — tool permission requirements cannot be verified until it is deployed.',
+                'Workflow "{{id}}" is not on this computer, so Pelago can\'t tell what it needs.',
                 { id: rawPipelineId.trim() }
               )}
             </p>
@@ -103,20 +103,20 @@ export function ZtcEventPipelineTrustGuardBanner({
 
   const capLabels: string[] = []
   if (scope.hasToolCapableAgentStep) {
-    capLabels.push(t('ztc.events.editor.trustGuard.capTools', 'tool-enabled employee steps'))
+    capLabels.push(t('ztc.events.editor.trustGuard.capTools', 'steps where an employee uses files or commands'))
   }
   if (scope.hasShell) {
-    capLabels.push(t('ztc.events.editor.trustGuard.capShell', 'command quality gates'))
+    capLabels.push(t('ztc.events.editor.trustGuard.capShell', 'a check that runs a command'))
   }
   if (scope.hasFileExtraction) {
-    capLabels.push(t('ztc.events.editor.trustGuard.capFiles', 'local document extraction'))
+    capLabels.push(t('ztc.events.editor.trustGuard.capFiles', 'a step that reads documents on this computer'))
   }
   if (scope.hasRemote) {
-    capLabels.push(t('ztc.events.editor.trustGuard.capRemote', 'cross-team A2A calls'))
+    capLabels.push(t('ztc.events.editor.trustGuard.capRemote', 'a step done by another team'))
   }
   if (scope.unresolvedChildIds.length > 0) {
     capLabels.push(
-      t('ztc.events.editor.trustGuard.capUnresolvedChild', 'unresolved sub-pipeline ({{ids}})', {
+      t('ztc.events.editor.trustGuard.capUnresolvedChild', 'a workflow inside it that can\'t be found ({{ids}})', {
         ids: scope.unresolvedChildIds.join(', ')
       })
     )
@@ -142,7 +142,7 @@ export function ZtcEventPipelineTrustGuardBanner({
             <p className="leading-snug">
               {t(
                 'ztc.events.editor.trustGuard.missingOptIn',
-                'This pipeline uses {{capabilities}}, which will be blocked at runtime unless you enable "Allow trusted local owner events to run tool-enabled steps".',
+                'This workflow has {{capabilities}}. The rule can\'t start it without your permission.',
                 { capabilities: capabilitiesText }
               )}
             </p>
@@ -156,7 +156,7 @@ export function ZtcEventPipelineTrustGuardBanner({
           >
             <ShieldCheck className="size-3" aria-hidden />
             <span>
-              {t('ztc.events.editor.trustGuard.enableNowBtn', 'Enable trusted local tools')}
+              {t('ztc.events.editor.trustGuard.enableNowBtn', 'Allow it')}
             </span>
           </Button>
         </div>
@@ -173,7 +173,7 @@ export function ZtcEventPipelineTrustGuardBanner({
             <p className="leading-snug">
               {t(
                 'ztc.events.editor.trustGuard.untrustedTriggers',
-                'Trigger(s) {{triggers}} are not trusted local owner events, so {{capabilities}} will be blocked when they fire. Use local.webhook.<topic> for local scripts.',
+                '{{triggers}} can\'t start a workflow that has {{capabilities}}. The name of an event from a program on this computer must begin with local.webhook.',
                 {
                   triggers: trust.untrustedPatterns.join(', '),
                   capabilities: capabilitiesText
@@ -193,7 +193,7 @@ export function ZtcEventPipelineTrustGuardBanner({
               <span>
                 {t(
                   'ztc.events.editor.trustGuard.migrateTopicsBtn',
-                  'Use local.webhook.* namespace'
+                  'Use a name for programs on this computer (local.webhook.…)'
                 )}
               </span>
             </Button>

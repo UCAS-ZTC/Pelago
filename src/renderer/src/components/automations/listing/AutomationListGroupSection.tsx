@@ -8,8 +8,8 @@ const GROUP_LABELS: Record<AutomationListGroupId, { key: string; fallback: strin
     key: 'auto.components.automations.listGroups.attention',
     fallback: 'Needs attention'
   },
-  active: { key: 'auto.components.automations.listGroups.active', fallback: 'Active' },
-  paused: { key: 'auto.components.automations.listGroups.paused', fallback: 'Paused' }
+  active: { key: 'auto.components.automations.listGroups.active', fallback: 'Scheduled tasks' },
+  paused: { key: 'auto.components.automations.listGroups.paused', fallback: 'Paused tasks' }
 }
 
 /** One labelled group of rows; the label names the group for screen readers too. */

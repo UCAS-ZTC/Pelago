@@ -39,7 +39,7 @@ export function PelagoModelFabricModelListHeader({
           {routeGroupCount > 0 ? (
             <Badge variant="secondary">
               <span className="text-3xs tabular-nums">
-                {t('pelago.modelFabric.models.routeGroupCount', '{{count}} route groups', {
+                {t('pelago.modelFabric.models.routeGroupCount', '{{count}} model groups', {
                   count: routeGroupCount
                 })}
               </span>
@@ -47,6 +47,13 @@ export function PelagoModelFabricModelListHeader({
           ) : null}
         </div>
       </div>
+
+      <p className="text-3xs text-muted-foreground">
+        {t(
+          'pelago.modelFabric.models.nameHint',
+          'A model name is the exact ID of a model from this service (such as deepseek-chat). "Update model list" usually fills this in for you.'
+        )}
+      </p>
 
       <div className="flex flex-wrap items-center gap-1.5">
         <form onSubmit={onAddModel} className="flex min-w-0 flex-1 items-center gap-1.5">

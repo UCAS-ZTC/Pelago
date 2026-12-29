@@ -76,6 +76,7 @@ export const LOCALIZATION_SURFACES = {
       path.join('src', 'shared', 'bots', 'bot-group-remote-ask-lines.ts'),
       path.join('src', 'shared', 'bots', 'bot-app-lines.ts'),
       path.join('src', 'shared', 'bots', 'bot-tool-draft.ts'),
+      path.join('src', 'shared', 'ztc-bots', 'pelago-work-notice-words.ts'),
       path.join('src', 'shared', 'bot-tools.ts'),
       path.join('src', 'shared', 'bot-tool-sign-in.ts'),
       path.join('src', 'shared', 'connectors', 'connector-message-asker-view.ts'),

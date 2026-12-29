@@ -161,10 +161,10 @@ describe('Pelago v0.1.20 SOP Pipeline UI Fixes', () => {
 
     // Wait for reports; newest failed report is shown initially, so Apply button is absent until selecting older passing report.
     await waitFor(() => expect(screen.getByText(/eval-failed-new/)).toBeTruthy())
-    expect(screen.queryByRole('button', { name: /Apply Model to Pipeline/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Apply Model to Workflow/i })).toBeNull()
 
     fireEvent.click(screen.getByRole('tab', { name: /eval-pass-ol/i }))
-    expect(screen.getByRole('button', { name: /Apply Model to Pipeline/i })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Apply Model to Workflow/i })).toBeTruthy()
     expect(screen.getByText(/Lexical · Numeric · Polarity/i)).toBeTruthy()
   })
 
@@ -248,7 +248,8 @@ describe('Pelago v0.1.20 SOP Pipeline UI Fixes', () => {
     const r4 = render(
       <PelagoPipelineAgentStepFields node={agentNode} bots={[]} onChange={(n) => { agentNode = n }} />
     )
-    fireEvent.click(screen.getByRole('switch', { name: /retry once/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'More settings' }))
+    fireEvent.click(screen.getByRole('switch', { name: /Try once more/i }))
     expect(agentNode.retryable).toBe(true)
     r4.unmount()
 
@@ -317,7 +318,7 @@ describe('Pelago v0.1.20 SOP Pipeline UI Fixes', () => {
       )
     }
     const r7 = render(<SinkHarness />)
-    fireEvent.change(screen.getByLabelText(/IM title template/i), { target: { value: 'Ops Alert' } })
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Ops Alert' } })
     fireEvent.click(screen.getByRole('button', { name: 'Feishu' }))
     expect(sinks[0]).toMatchObject({ titleTemplate: 'Ops Alert', channels: ['feishu'] })
     r7.unmount()
@@ -389,7 +390,7 @@ describe('Pelago v0.1.20 SOP Pipeline UI Fixes', () => {
       scheduleInputEntries: [{ id: '1', key: 'topic', value: 'Morning Brief' }],
       defaultStateEntries: [],
       rootNode: deptPipe.rootNode,
-      messages: { nameRequired: 'Name required', invalidCostCap: 'Invalid cost' }
+      messages: { nameRequired: 'Name required', invalidCostCap: 'Invalid cost', stepNeedsWords: (title) => `${title}?` }
     })
     expect(built.ok).toBe(true)
     if (built.ok) {

@@ -94,7 +94,7 @@ describe('PelagoPipelineBlueprintImportDialog', () => {
     expect(screen.getByText('echo hidden-child-cmd')).toBeTruthy()
     expect(screen.getByText(/Calls external A2A peer\(s\): a2apeer_partner/)).toBeTruthy()
 
-    const submit = screen.getByRole('button', { name: /import pipeline/i }) as HTMLButtonElement
+    const submit = screen.getByRole('button', { name: /import workflow/i }) as HTMLButtonElement
     expect(submit.disabled).toBe(true)
 
     const optIn = screen.getByRole('switch')

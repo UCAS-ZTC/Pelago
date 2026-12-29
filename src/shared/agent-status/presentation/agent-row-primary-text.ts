@@ -1,3 +1,4 @@
+import { pelagoPromptWords } from '../../ztc-bots/pelago-prompt-words'
 import type { AgentStatusEntry } from '../contracts/agent-status-types'
 import { getRuntimePathBasename } from '../../file-access/cross-platform-path'
 import {
@@ -61,7 +62,7 @@ export function getAgentRowPrimaryText(
 
 /** A prompt as a label: its words, else an attached file's name, else '' when it opens with pasted data. */
 export function getAgentPromptLabel(prompt: string): string {
-  const text = prompt.trim()
+  const text = pelagoPromptWords(prompt.trim())
   const attachedFile = ATTACHED_FILE_LEAD.exec(text)
   if (attachedFile) {
     const closer = text.lastIndexOf(ATTACHED_FILE_CLOSER)

@@ -2,6 +2,7 @@
 import { toast } from 'sonner'
 import type { Translate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../shared/bot-types'
+import { FAILURE_TRIAGE_RULE_ID } from '../../../../shared/ztc-events/pelago-failure-triage'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
 import { addZtcSharedMemory } from '../settings/bots/ztc-shared/ztc-shared-bot-client'
 import {
@@ -26,6 +27,14 @@ export type PelagoPlaybookId =
   | 'git-pr'
   | 'local-webhook'
   | 'hierarchy-escalation'
+
+/** The rule each setup adds. One that is there already may hold the user's own changes. */
+export const PLAYBOOK_RULE_IDS: Readonly<Partial<Record<PelagoPlaybookId, string>>> = {
+  'failure-triage': FAILURE_TRIAGE_RULE_ID,
+  'eval-router': 'pelago-playbook-eval-router',
+  'git-pr': 'pelago-playbook-pr-checks',
+  'hierarchy-escalation': 'pelago-playbook-hierarchy-escalation'
+}
 
 export type PelagoPlaybookContext = {
   target: ZtcCardsRuntimeTarget
@@ -88,7 +97,7 @@ export async function executePelagoPlaybook(
           yPath: 'result.score',
           detailMarkdownTemplate: t(
             'ztc.events.editor.route.presetEvalDetail',
-            'The run (`{{payload.runId}}`) finished with a score of **{{result.score}}** and status `{{result.status}}`.'
+            'This run finished with a score of **{{result.score}}**.'
           )
         }
       }
@@ -103,7 +112,7 @@ export async function executePelagoPlaybook(
           botId: firstBotId,
           promptTemplate: t(
             'ztc.events.editor.route.presetEvalPrompt',
-            'Evaluation regression detected (score={{result.score}}). Please analyze and propose a fix.'
+            'This scheduled task scored {{result.score}}, which is below 90. Find out why and suggest how to do better.'
           )
         }
       })
@@ -191,7 +200,7 @@ export async function executePelagoPlaybook(
               botId: firstBotId,
               promptTemplate: t(
                 'ztc.commandCenter.guide.scenarios.prPrompt',
-                'PR checks failed ({{subject}}). Result: {{result}}. Please inspect logs and propose a fix.'
+                'The automatic checks of a pull request did not pass. Read the logs, find out why and suggest a fix.'
               )
             }
           }
@@ -236,13 +245,13 @@ export async function executePelagoPlaybook(
               shared: true,
               titleTemplate: t(
                 'ztc.events.editor.route.presetHierarchyCardTitle',
-                'Delegated task alert · {{event.type}}'
+                'Delegated task alert · {{payload.title}}'
               ),
-              subtitleTemplate: '{{event.type}} · {{payload.delegationId}}',
+              subtitleTemplate: '{{payload.actor.name}}',
               statusTemplate: 'warn',
               markdownTemplate: t(
                 'ztc.events.editor.route.presetHierarchyPrompt',
-                'The task of {{payload.actor.name}} (`{{payload.delegationId}}`) has a problem: `{{event.type}}`.\n\nDetails: {{result}}\n\nYou can retry it or give it to someone else.'
+                '{{payload.actor.name}} has a problem with the task "{{payload.title}}".\n\n{{result.error}}{{result.reason}}\n\nYou can retry it or give it to someone else.'
               ),
               tags: ['hierarchy', 'escalation']
             }

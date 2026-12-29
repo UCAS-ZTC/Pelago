@@ -78,7 +78,7 @@ export function useImBridgePanelDiagnostics({
             setDiagnosticReports((prev) => ({ ...prev, [channel]: report }))
             if (!opts?.silent) {
               if (report.ok) {
-                toast.success(t('pelago.imBridge.diagnostics.toastPassed', 'Diagnostics passed'))
+                toast.success(t('pelago.imBridge.diagnostics.toastPassed', 'All checks passed'))
               } else {
                 toast.warning(formatPelagoUiError(report.summary, t))
               }

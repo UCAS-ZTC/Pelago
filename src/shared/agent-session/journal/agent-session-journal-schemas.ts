@@ -14,6 +14,7 @@ import * as z from 'zod'
 import { AgentSessionContextUsageSchema } from '../conversation-context/agent-session-context-usage-schema'
 import { AgentJournalThreadGoalStateSchema } from './agent-session-journal-thread-goal-schema'
 import { AgentSessionFailureFactSchema } from '../failures/agent-session-failure-fact-schema'
+import { PelagoApprovalNoticeSchema } from './pelago-approval-notice'
 import { knownTags, openDiscriminatedUnion } from './agent-session-journal-open-union'
 import { SubagentEntry } from './agent-session-journal-subagent-schema'
 import { AgentJournalHarnessSwitchSchema } from './agent-session-harness-switch-schema'
@@ -247,7 +248,8 @@ const KnownItemBody = z.discriminatedUnion('kind', [
         sourceMissing: z.literal(true).optional()
       })
       .optional(),
-    harnessSwitch: AgentJournalHarnessSwitchSchema.optional()
+    harnessSwitch: AgentJournalHarnessSwitchSchema.optional(),
+    approvalNotice: PelagoApprovalNoticeSchema.optional()
   }),
   z.object({
     kind: z.literal('turn'),

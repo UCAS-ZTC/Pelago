@@ -25,12 +25,15 @@ export function isCoordinatorOnlyNews(
   return agentState === 'done' && reportsToCoordinator(readOrchestration())
 }
 
-/** The header Pelago opens a delegation turn with; a shown prompt is cut short, so its end may be missing. */
-const DELEGATION_HEADER_RE = /^\[Pelago (?:Directive|Rework Request|auto-escalation)\b([^\]]*)/i
+/** The header Pelago opens a delegation turn or a request to a manager with; a shown prompt is cut short, so
+ *  its end may be missing. */
+const DELEGATION_HEADER_RE =
+  /^\[Pelago (?:Directive|Rework Request|auto-escalation|Approval Request)\b([^\]]*)/i
 const DELEGATION_ORIGIN_RE = /\bFrom:\s*(\S[^\]]*)$/i
 
 /**
- * True when a chat prompt is a delegation turn a superior bot sent, so its end is that bot's news.
+ * True when a chat prompt is a delegation turn a superior bot sent, or an employee's request to its manager,
+ * so its end is that bot's news.
  * Work the person asked for is not, and neither is a header that names no sender.
  */
 export function isSuperiorDelegationPrompt(prompt: string | null | undefined): boolean {

@@ -207,7 +207,9 @@ export async function assembleTurnToolsAndBudget(input: {
     hasCollabServices: Boolean(args.pelagoDirectCollab),
     policy: governancePolicy,
     readOnlyMode: args.readOnlyMode,
-    interactionMode: args.interactionMode
+    interactionMode: args.interactionMode,
+    // A record that can't be read must not take the tool away.
+    hasChatApp: (await args.pelagoDirectCollab?.hasChatApp?.().catch(() => true)) ?? true
   })
   const allAuthorizedTools = toolsForDirectMode(
     args.readOnlyMode,

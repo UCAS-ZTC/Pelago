@@ -26,7 +26,7 @@ export const getGeneralConfirmationSearchEntries = createLocalizedCatalog(() => 
     ),
     description: translate(
       'settings.general.confirmations.runningHelp',
-      'Ask before stopping an agent or command that’s still running.'
+      'Ask before stopping an employee or command that’s still running.'
     ),
     keywords: [
       ...translateSearchKeyword('settings.general.search.keywords.confirmations', 'confirmations'),

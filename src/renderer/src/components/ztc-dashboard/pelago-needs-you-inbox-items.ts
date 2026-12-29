@@ -13,9 +13,13 @@ import {
   tidyAttentionGist
 } from '../../../../shared/ztc-bots/pelago-attention-triage'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import { delegationNeedsOwner } from '../../../../shared/ztc-bots/pelago-owner-attention'
+import { proposalActorWords } from '@/lib/pelago-memory-source'
+import { memoryNotesOfProposal } from '../../../../shared/ztc-bots/pelago-memory-notes'
 import { computeScreenAskIdForProposal } from '../../../../shared/approvals/screen-ask-id'
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
 import { labelDelegationStatus } from '../pelago-org/PelagoDelegationRow'
+import { approvalHeadline, approvalPurpose } from '../pelago-org/pelago-approval-copy'
 import { formatLocalizedDelegationNote } from '../pelago-org/pelago-delegation-localized-messages'
 import {
   extractExecutionProposalPreview,
@@ -29,13 +33,6 @@ export {
   type PelagoNeedsYouFilter,
   type PelagoNeedsYouItem
 } from './pelago-needs-you-inbox-filter'
-
-const ATTENTION_DELEGATION_STATUSES = new Set<PelagoDelegationRecord['status']>([
-  'failed',
-  'escalated',
-  'stalled',
-  'submitted'
-])
 
 function delegationPriority(status: PelagoDelegationRecord['status']): number {
   if (status === 'failed' || status === 'escalated') {
@@ -69,11 +66,12 @@ export function buildPelagoNeedsYouItems({
 
   for (const proposal of orgState?.pendingProposals ?? []) {
     const actor =
-      proposal.actorBotName || botNameById.get(proposal.actorBotId) || proposal.actorBotId
+      proposalActorWords(proposal.actorBotName) || botNameById.get(proposal.actorBotId) || proposal.actorBotId
     const formatted = formatGovernanceRecordDisplay(proposal, t)
     const isA2aApproval = proposal.action === 'exec.a2a_invoke'
     const rawPreview = isA2aApproval ? extractExecutionProposalPreview(proposal) : null
-    let briefTitle = formatted.title
+    const notes = memoryNotesOfProposal(proposal)
+    let briefTitle = notes.length > 0 ? approvalHeadline(proposal, t) : formatted.title
     if (isA2aApproval) {
       try {
         const parsed = JSON.parse(proposal.payloadJson || '{}') as {
@@ -88,7 +86,13 @@ export function buildPelagoNeedsYouItems({
         briefTitle = formatted.title
       }
     }
-    let briefSubtitle = `${actor} · ${formatted.actionLabel}`
+    let briefSubtitle =
+      notes.length > 0
+        ? notes
+            .map((note) => note.text)
+            .join(' · ')
+            .slice(0, 140)
+        : `${actor} · ${approvalPurpose(proposal) ?? formatted.actionLabel}`
     if (isA2aApproval && rawPreview) {
       const promptIdx = rawPreview.indexOf('\nprompt:')
       const promptPart =
@@ -129,17 +133,17 @@ export function buildPelagoNeedsYouItems({
   }
 
   for (const del of orgState?.delegations ?? []) {
-    if (!ATTENTION_DELEGATION_STATUSES.has(del.status)) {
+    if (!delegationNeedsOwner(del, now)) {
       continue
     }
     const assignee = botNameById.get(del.assigneeBotId) ?? del.assigneeBotId
     const detail =
       (del.lastError ? formatLocalizedDelegationNote(t, del.lastError) : '') ||
-      del.summary ||
+      formatLocalizedDelegationNote(t, del.summary) ||
       labelDelegationStatus(del.status, t)
     const isSubmitted = del.status === 'submitted'
     const quiet = isSubmitted && isQuietHeartbeatText(del.summary ?? del.title)
-    const gist = tidyAttentionGist(del.summary ?? detail, del.title)
+    const gist = tidyAttentionGist(del.summary ? formatLocalizedDelegationNote(t, del.summary) : detail, del.title)
     out.push({
       id: `delegation:${del.delegationId}`,
       kind: 'delegation',

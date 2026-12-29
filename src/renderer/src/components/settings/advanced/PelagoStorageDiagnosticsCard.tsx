@@ -22,7 +22,7 @@ function categoryLabel(category: PelagoStorageDatabaseCategory, t: Translate): s
     case 'company-org':
       return t('pelago.storage.categories.companyOrg', 'Organization & Governance')
     case 'pipelines':
-      return t('pelago.storage.categories.pipelines', 'SOP Pipelines')
+      return t('pelago.storage.categories.pipelines', 'Workflows')
     case 'artifacts':
       return t('pelago.storage.categories.artifacts', 'Verified Artifacts')
     case 'model-routing':

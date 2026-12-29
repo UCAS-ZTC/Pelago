@@ -88,18 +88,26 @@ const FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, string>> = {
   delegation_report: 'Delegation Report',
   delegation_action: 'Delegation Review',
   delegation_list: 'Delegations',
+  approval_decide: 'Approval',
   a2a_list_peers: 'Cross-Team A2A Peers',
   a2a_delegate: 'Cross-Team A2A Delegate'
 }
 
-/** Tense-free command/tool arguments; surrounding activity text carries state so this never claims a just-finished call still runs. */
-export function describeLatestToolCall(call: NativeChatToolCallBlock): string {
+/** Tense-free command/tool arguments; surrounding activity text carries state so this never claims a just-finished call still runs.
+ *  `ownToolWords` gives Pelago's own tools their name in the reader's language. */
+export function describeLatestToolCall(
+  call: NativeChatToolCallBlock,
+  ownToolWords?: (toolName: string) => string | null
+): string {
   const { toolName, preview, isCommand } = describeActiveToolCall(call)
   if (isCommand) {
     return preview || toolName
   }
-  const friendly = FRIENDLY_BUILTIN_TOOL_NAMES[toolName.trim().toLowerCase()] ?? toolName
-  return preview ? `${friendly} ${preview}` : friendly
+  const own =
+    ownToolWords?.(toolName) ?? FRIENDLY_BUILTIN_TOOL_NAMES[toolName.trim().toLowerCase()]
+  // A name people can read says enough; the raw arguments stay in the opened row.
+  const words = own && preview.startsWith('{') ? '' : preview
+  return words ? `${own ?? toolName} ${words}` : (own ?? toolName)
 }
 
 /** Newest active call; lifecycle-less blocks count only during a known working turn so restored orphan calls cannot spin forever. */

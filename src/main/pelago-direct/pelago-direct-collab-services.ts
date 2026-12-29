@@ -5,7 +5,7 @@ import { botOfSession, botOfSessionOrPersona } from '../bots/bot-session-tabs'
 import { botTurnFor } from '../bots/bot-turn-for'
 import { ownerActsInTurn } from '../bots/bot-turn-recorded'
 import { readZtcSharedDefaults } from '../bots/ztc-shared/ztc-shared-defaults-and-skills'
-import { sendCollabImFile } from '../im-bridge/im-bridge-collab-send-file'
+import { isChatAppConnected, sendCollabImFile } from '../im-bridge/im-bridge-collab-send-file'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { PelagoDirectCollabServicesWithReply } from './pelago-direct-collab-executor'
 import {
@@ -13,6 +13,7 @@ import {
   listCollabA2aPeers,
   precheckCollabA2aDelegate
 } from './pelago-direct-collab-a2a-ops'
+import { decideCollabApproval } from './pelago-direct-collab-approval-tool'
 import { inspectCollabArtifacts } from './pelago-direct-collab-artifact-ops'
 import {
   notifyCollabWorkspaceFileChanged,
@@ -31,6 +32,7 @@ import {
   startCollabCodeTask
 } from './pelago-direct-collab-dev-ops'
 import { readCollabSharedMemory, writeCollabSharedMemory } from './pelago-direct-collab-memory-ops'
+import { createCollabPipeline } from './pelago-direct-collab-pipeline-create'
 import {
   getCollabPipelineRunStatus,
   listCollabPipelines,
@@ -48,6 +50,7 @@ import {
 } from './pelago-direct-collab-teammate-ops'
 import type { PelagoDirectCollabCaller } from './pelago-direct-collab-types'
 import { createPelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance'
+import { mayRunWorkflowTests, type WorkflowTestsQuestion } from './pelago-direct-workflow-tests'
 import { executeOwnerPipelineSlashCommand } from './pelago-direct-pipeline-command'
 
 async function requireVerifiedOwnerBot(
@@ -91,7 +94,10 @@ export function createPelagoDirectCollabServices(
   runtime: OrcaRuntimeService
 ): PelagoDirectCollabServicesWithReply {
   registerPelagoDirectRuntimeRecipientPredicate(runtime)
-  const executionGovernance = createPelagoDirectExecutionGovernanceBridge(runtime)
+  const executionGovernance = {
+    ...createPelagoDirectExecutionGovernanceBridge(runtime),
+    mayRunWorkflowTests: (question: WorkflowTestsQuestion) => mayRunWorkflowTests(runtime, question)
+  }
   return {
     readGovernancePolicy: async () =>
       (await readZtcSharedDefaults().catch(() => null))?.governancePolicy ?? 'approval',
@@ -130,6 +136,8 @@ export function createPelagoDirectCollabServices(
       ),
     actOnDelegation: async (caller, input) =>
       actOnCollabDelegation(runtime, await requireVerifiedOwnerBot(runtime, caller), input),
+    decideApproval: async (caller, input) =>
+      decideCollabApproval(runtime, await requireVerifiedOwnerBot(runtime, caller), input),
     listDelegations: async (caller, input) =>
       listCollabDelegations(runtime, await requireVerifiedOwnerBot(runtime, caller), input),
     sendTeammateMessage: async (caller, input) =>
@@ -151,6 +159,13 @@ export function createPelagoDirectCollabServices(
 
     listPipelines: async (caller, input) =>
       listCollabPipelines(runtime, await requireVerifiedOwnerBot(runtime, caller), input),
+    createPipeline: async (caller, input) =>
+      createCollabPipeline(
+        runtime,
+        await requireVerifiedOwnerBot(runtime, caller),
+        caller.sessionId,
+        input
+      ),
     runPipeline: async (caller, input) =>
       runCollabPipeline(
         runtime,
@@ -174,6 +189,7 @@ export function createPelagoDirectCollabServices(
         caller.sessionId,
         input
       ),
+    hasChatApp: () => isChatAppConnected(runtime),
     sendImFile: async (caller, input) =>
       sendCollabImFile(
         runtime,

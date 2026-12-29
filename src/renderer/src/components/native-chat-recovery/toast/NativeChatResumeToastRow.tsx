@@ -120,7 +120,9 @@ export function NativeChatResumeToastRow({
           <span className="min-w-0 flex-1 truncate text-xs text-foreground/90" title={name}>
             {name}
           </span>
-          <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{age}</span>
+          <span className="shrink-0 whitespace-nowrap text-[11px] tabular-nums text-muted-foreground">
+            {age}
+          </span>
         </div>
         {reason && (
           // One line beside the buttons; a long activity label truncates, its full text on hover.

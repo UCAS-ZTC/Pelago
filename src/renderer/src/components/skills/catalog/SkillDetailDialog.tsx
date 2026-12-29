@@ -133,7 +133,7 @@ export function SkillDetailDialog({
           setLoadError(
             err instanceof Error
               ? err.message
-              : t('pelago.skills.readFileFailed', 'Could not read SKILL.md.')
+              : t('pelago.skills.readFileFailed', 'Could not read skill instructions.')
           )
         }
       })
@@ -178,19 +178,19 @@ export function SkillDetailDialog({
       })
       if (writeResult && 'ok' in writeResult && writeResult.ok === false) {
         throw new Error(
-          t('pelago.skills.saveConflictError', 'Could not save SKILL.md because the file changed on disk.')
+          t('pelago.skills.saveConflictError', 'Could not save because this skill file changed on disk.')
         )
       }
       setContent(draft)
       setEditing(false)
       window.dispatchEvent(new Event(INSTALLED_AGENT_SKILLS_CHANGED_EVENT))
       onSaved?.(skill, draft)
-      toast.success(t('pelago.skills.saveSuccess', 'Saved SKILL.md.'))
+      toast.success(t('pelago.skills.saveSuccess', 'Saved skill instructions.'))
     } catch (err: unknown) {
       setSaveError(
         err instanceof Error
           ? err.message
-          : t('pelago.skills.saveFailed', 'Could not save SKILL.md.')
+          : t('pelago.skills.saveFailed', 'Could not save skill instructions.')
       )
     } finally {
       setSaving(false)
@@ -229,11 +229,11 @@ export function SkillDetailDialog({
             <div className="space-y-2 border-t border-border pt-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-medium text-foreground">
-                  {t('pelago.skills.editMarkdownLabel', 'Edit SKILL.md')}
+                  {t('pelago.skills.editMarkdownLabel', 'Edit instructions')}
                 </span>
               </div>
               <Textarea
-                aria-label={t('pelago.skills.editMarkdownLabel', 'Edit SKILL.md')}
+                aria-label={t('pelago.skills.editMarkdownLabel', 'Edit instructions')}
                 rows={12}
                 value={draft}
                 disabled={saving}
@@ -249,11 +249,13 @@ export function SkillDetailDialog({
           ) : loadingContent ? (
             <div className="flex items-center gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
               <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-              <span>{t('pelago.skills.loadingMarkdown', 'Loading SKILL.md…')}</span>
+              <span>{t('pelago.skills.loadingMarkdown', 'Loading instructions…')}</span>
             </div>
           ) : content !== null ? (
             <div className="space-y-1.5 border-t border-border pt-3">
-              <span className="text-xs font-medium text-muted-foreground">SKILL.md</span>
+              <span className="text-xs font-medium text-muted-foreground" title="SKILL.md">
+                {t('pelago.skills.instructionsHeading', 'Instructions')}
+              </span>
               <pre className="scrollbar-sleek max-h-56 overflow-auto rounded-lg border border-border/70 bg-muted/25 p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-words text-foreground">
                 {content}
               </pre>
@@ -264,7 +266,7 @@ export function SkillDetailDialog({
 
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 border-t border-border pt-4 text-xs">
             {agents.length > 0 ? (
-              <DetailRow label={t('auto.components.skills.SkillDetailDialog.agents', 'Agents')}>
+              <DetailRow label={t('auto.components.skills.SkillDetailDialog.agents', 'Used by')}>
                 {agents.join(', ')}
               </DetailRow>
             ) : null}
@@ -313,7 +315,7 @@ export function SkillDetailDialog({
                 ) : (
                   <Save className="size-3.5" aria-hidden="true" />
                 )}
-                {t('pelago.skills.saveMarkdownAction', 'Save SKILL.md')}
+                {t('pelago.skills.saveMarkdownAction', 'Save instructions')}
               </Button>
             </>
           ) : (
@@ -357,7 +359,7 @@ export function SkillDetailDialog({
                   onClick={startEditing}
                 >
                   <Pencil className="size-3.5" aria-hidden="true" />
-                  {t('pelago.skills.editMarkdownAction', 'Edit SKILL.md')}
+                  {t('pelago.skills.editMarkdownAction', 'Edit instructions')}
                 </Button>
               ) : null}
               {onShare ? (

@@ -170,7 +170,7 @@ function CloudShareDisabled(): React.JSX.Element {
           <DialogDescription>
             {t(
               'pelago.bots.share.disabledDescription',
-              'Standalone Pelago does not fetch remote Orca Cloud bot share links. Create employees locally from templates or import local files instead.'
+              'Standalone Pelago does not fetch remote cloud share links. Create employees locally from templates or import local files instead.'
             )}
           </DialogDescription>
         </DialogHeader>

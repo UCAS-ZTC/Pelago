@@ -59,7 +59,7 @@ export function PelagoCredentialVaultOAuthFields({
     <div className="flex flex-col gap-2 rounded-md border border-border/60 bg-background/50 p-2.5">
       <div className="flex flex-col gap-1">
         <Label htmlFor="vault-oauth-token-url">
-          {t('pelago.vault.oauthTokenUrlLabel', 'OAuth2 Token Endpoint URL (required)')}
+          {t('pelago.vault.oauthTokenUrlLabel', 'OAuth2 Token URL (required)')}
         </Label>
         <Input
           id="vault-oauth-token-url"
@@ -78,11 +78,11 @@ export function PelagoCredentialVaultOAuthFields({
             {isRefresh
               ? t(
                   'pelago.vault.oauthRefreshHint',
-                  'Host automatically exchanges your Refresh Token (secondary secret) for short-lived access tokens and caches them encrypted.'
+                  'This computer automatically exchanges your Refresh Token (secondary secret) for short-lived access tokens and refreshes them before expiry.'
                 )
               : t(
                   'pelago.vault.oauthClientHint',
-                  'Host exchanges Account/App ID + Primary Secret for short-lived access tokens, auto-refreshing before expiry.'
+                  'This computer automatically exchanges your App ID and Primary Secret for short-lived access tokens and refreshes them before expiry.'
                 )}
           </p>
         )}

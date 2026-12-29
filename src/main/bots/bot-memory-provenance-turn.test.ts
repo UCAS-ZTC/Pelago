@@ -122,7 +122,7 @@ function bot(memory: string) {
         context.handedOver?.(sessionId, said('go'))
         const plan = await context.plan(sessionId, said('go'))
         plan?.given(TAKEN)
-        return plan?.text ?? null
+        return plan?.text || null
       },
       /** A turn start the ride-along doesn't go with, such as a message with an attachment. */
       startedUncarried: async () => {

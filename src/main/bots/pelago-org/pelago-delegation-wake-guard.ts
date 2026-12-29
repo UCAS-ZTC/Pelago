@@ -43,6 +43,16 @@ export function buildDelegationWakeMessageId(
   return `${String(admissible ? changedAt : now).padStart(13, '0')}-${hex16(delegationId)}${hex16(`${delegationId}:r${revisionCount}:${kind}`)}`
 }
 
+/** The request a manager is asked to answer, one id per manager. Built like a delegation wake, so
+ *  `withdrawQueuedDelegationWakesForBot` finds it by the request's own id. */
+export function buildApprovalWakeMessageId(
+  proposalId: string,
+  managerBotId: string,
+  now: number
+): string {
+  return `${String(now).padStart(13, '0')}-${hex16(proposalId)}${hex16(`${proposalId}:ask:${managerBotId}`)}`
+}
+
 /** The same wake for the superior's Home Chat, once its own session refused it: one id cannot name two sends. */
 export function homeChatWakeMessageId(messageId: string): string {
   return `${messageId.slice(0, -16)}${hex16(`home:${messageId}`)}`

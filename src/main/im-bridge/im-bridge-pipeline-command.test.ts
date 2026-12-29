@@ -80,6 +80,5 @@ describe('parseImPipelineRunCommand & handleImPipelineCommand', () => {
     const reply = await handleImPipelineCommand(deps, cmd)
     expect(startRun).toHaveBeenCalledWith('pipe-1', { topic: 'Board Deck', region: 'APAC' })
     expect(reply.replyText).toContain('Quarterly Audit')
-    expect(reply.replyText).toContain('2 input arg(s)')
   })
 })

@@ -1,5 +1,6 @@
 // Shared types and shared-deliverable path authorization helpers for Pelago Direct tool dispatch.
 import type { AgentJournalTurnScope } from '../../shared/agent-session/journal/agent-session-journal-turn-scope'
+import type { PelagoApprovalNotice } from '../../shared/agent-session/journal/pelago-approval-notice'
 import type { BotAgent } from '../../shared/bot-types'
 import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
 import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-registry-schema'
@@ -17,6 +18,7 @@ import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-run
 import type { PelagoDirectBackgroundJobRegistry } from './pelago-direct-background-promotion'
 import type { PelagoDirectCollabServices } from './pelago-direct-collab-types'
 import type { PelagoDirectCompactToolController } from './pelago-direct-compact-tools'
+import { directFileToolPath, isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import {
   boundUtf8HeadTail,
@@ -57,7 +59,7 @@ export type DirectToolDispatchContext = DirectReadSandboxOptions &
     isStructuredWorkerSession?: boolean
     actsForOwner?: boolean
     allowAutonomousA2a?: boolean
-    emitApprovalWaitNotice?: (message: string) => void
+    emitApprovalWaitNotice?: (message: string, approvalNotice?: PelagoApprovalNotice) => void
     pelagoDirectCollab?: PelagoDirectCollabServices
     worktreeId?: string | null
     spawnToken?: string
@@ -104,7 +106,11 @@ export type DirectToolDispatchContext = DirectReadSandboxOptions &
     steering?: PelagoDirectSteeringQueue
     backgroundJobs?: PelagoDirectBackgroundJobRegistry
     isEnded?: () => boolean
-    emitNotice?: (text: string, presentation?: 'turn-notice' | 'compaction') => void
+    emitNotice?: (
+      text: string,
+      presentation?: 'turn-notice' | 'compaction',
+      approvalNotice?: PelagoApprovalNotice
+    ) => void
     callMcpTool?: (
       qualifiedName: string,
       args: Record<string, unknown>,
@@ -124,19 +130,9 @@ export async function resolveAuthorizedSharedDeliverableFlags(
   isAuthorizedSharedDeliverableWrite: boolean
   isAuthorizedSharedDeliverableMutation: boolean
 }> {
-  const targetPath =
-    typeof args.path === 'string' && args.path.trim().length > 0
-      ? args.path.trim()
-      : toolName === 'generate_presentation' &&
-          typeof args.output_path === 'string' &&
-          args.output_path.trim().length > 0
-        ? args.output_path.trim()
-        : ''
+  const targetPath = directFileToolPath(toolName, args)
   if (
-    (toolName !== 'write_file' &&
-      toolName !== 'edit_file' &&
-      toolName !== 'delete_file' &&
-      toolName !== 'generate_presentation') ||
+    !isDirectFileChangeTool(toolName) ||
     ctx.isBotHomeSession !== true ||
     ctx.actsForOwner !== true ||
     !ctx.writableAllowedDirs?.length ||

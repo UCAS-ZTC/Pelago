@@ -27,6 +27,8 @@ const FILE_MUTATING_TOOL_NAMES = new Set([
   'edit_file',
   'write_file',
   'create_file',
+  'create_document',
+  'create_spreadsheet',
   'delete_file',
   'replace_file_content',
   'multi_replace_file_content',

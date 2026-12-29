@@ -9,13 +9,16 @@ import { cn } from '@/lib/class-names'
 import { hasVisibleOverlay } from '@/lib/overlay-interaction/visible-overlay'
 import type { Bot } from '../../../../shared/bot-types'
 import type { ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
+import { withCurrentShippedWords } from '../../../../shared/ztc-events/pelago-shipped-rule-words'
 import { summarizeZtcEventCondition } from './ztc-event-condition-summary'
+import { dispatchErrorWords } from './ztc-event-dispatch-words'
 import { ZtcEventRouteActionPill } from './ZtcEventRouteActionPill'
 import { translateEventTriggerLabel } from './ZtcEventRulePresets'
 
 export function ZtcEventRuleFlowCard({
-  rule,
+  rule: saved,
   botById,
+  lastError,
   confirmDelete,
   busy,
   onToggle,
@@ -26,6 +29,8 @@ export function ZtcEventRuleFlowCard({
 }: {
   rule: ZtcEventRule
   botById: ReadonlyMap<string, Bot>
+  /** Why its last action failed; missing when it did not. */
+  lastError?: string
   confirmDelete: boolean
   busy: boolean
   onToggle: (enabled: boolean) => void
@@ -35,6 +40,7 @@ export function ZtcEventRuleFlowCard({
   onCancelDelete: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const rule = withCurrentShippedWords(saved) ?? saved
   const [showAllRoutes, setShowAllRoutes] = useState(false)
   const cancelRef = useRef<HTMLButtonElement>(null)
   const deleteTriggerRef = useRef<HTMLButtonElement>(null)
@@ -126,6 +132,13 @@ export function ZtcEventRuleFlowCard({
           {rule.description ? (
             <p className="text-2xs break-words text-muted-foreground">{rule.description}</p>
           ) : null}
+          {lastError ? (
+            <p className="text-2xs break-words text-destructive">
+              {t('ztc.events.lastError', 'Last time it failed: {{reason}}', {
+                reason: dispatchErrorWords(lastError, t)
+              })}
+            </p>
+          ) : null}
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
@@ -193,7 +206,7 @@ export function ZtcEventRuleFlowCard({
 
       <div className="flex flex-col gap-2">
         {(visibleRoutes.length > 0 ? visibleRoutes : [null]).map((route) => {
-          const cond = route ? summarizeZtcEventCondition(route.when, t) : null
+          const cond = route ? summarizeZtcEventCondition(route.when, botById, t) : null
           return (
             <div
               key={route ? route.id : 'no-routes'}
@@ -228,9 +241,9 @@ export function ZtcEventRuleFlowCard({
                     <ArrowRight className="size-3 shrink-0 text-muted-foreground" aria-hidden />
                   ) : null}
                   <span
-                    title={cond.full}
+                    title={cond.text}
                     className={cn(
-                      'inline-flex min-w-0 max-w-[min(16rem,100%)] items-center gap-1 rounded-full border px-2.5 py-1 text-3xs',
+                      'inline-flex min-w-0 max-w-full items-center gap-1 rounded-2xl border px-2.5 py-1 text-3xs',
                       cond.kind === 'never'
                         ? 'border-destructive/40 bg-destructive/8 text-destructive'
                         : 'border-border/80 bg-background text-muted-foreground'
@@ -238,12 +251,9 @@ export function ZtcEventRuleFlowCard({
                   >
                     <Filter className="size-2.5 shrink-0 opacity-75" aria-hidden />
                     <span
-                      className={cn(
-                        'truncate',
-                        cond.kind === 'expr' && 'font-mono text-foreground'
-                      )}
+                      className={cn('min-w-0 break-words', cond.kind === 'expr' && 'text-foreground')}
                     >
-                      {cond.display}
+                      {cond.text}
                     </span>
                   </span>
                   <ArrowRight className="size-3 shrink-0 text-muted-foreground" aria-hidden />
@@ -277,7 +287,6 @@ export function ZtcEventRuleFlowCard({
             </button>
           ) : null}
         </div>
-        <span>{t('ztc.events.depthLimit', 'up to {{depth}} chained rules', { depth: rule.maxDepth })}</span>
       </div>
     </article>
   )

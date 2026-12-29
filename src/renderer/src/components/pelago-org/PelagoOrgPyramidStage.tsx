@@ -2,7 +2,6 @@
 import { useState } from 'react'
 import { Crown, Loader2, Plus, UserPlus } from 'lucide-react'
 import { openBotTemplates } from '@/components/bots/templates/bot-templates-open'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useTranslate } from '@/i18n/use-translate'
@@ -282,7 +281,6 @@ export function PelagoOrgPyramidStage(props: PyramidStageProps): React.JSX.Eleme
                   <span className="size-1.5 rounded-full bg-primary" aria-hidden />
                   <span>{props.terms.chiefLabel}</span>
                 </span>
-                <Badge variant="default">L1</Badge>
               </div>
               {props.chiefBot ? (
                 <PyramidEmployeePill

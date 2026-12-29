@@ -21,7 +21,7 @@ export function getPelagoExperienceModeQuickActions(): CmdJQuickAction[] {
       title: translate('ztc.cmdJ.modeSimpleTitle', 'Switch to Company Mode'),
       description: translate(
         'ztc.cmdJ.modeSimpleDesc',
-        'Full AI company OS with 256px employee roster & Briefing (coding terminals keep running in background).'
+        'Go to your AI company: employees, tasks and the briefing. Terminals keep running in the background.'
       ),
       icon: Sparkles,
       verbKeywords: [
@@ -59,7 +59,7 @@ export function getPelagoExperienceModeQuickActions(): CmdJQuickAction[] {
       title: translate('ztc.cmdJ.modeProTitle', 'Switch to Engineering Mode'),
       description: translate(
         'ztc.cmdJ.modeProDesc',
-        '4-pane coding IDE with Left Explorer, Center Code Editor, Bottom Terminal & Right AI Agent (company tasks keep running).'
+        'Go to the window for writing code. Company tasks keep running in the background.'
       ),
       icon: Layers,
       verbKeywords: [

@@ -52,6 +52,25 @@ describe('existing-profile default cohorts', () => {
     workspaceSession: {}
   })
 
+  it('asks before commands on a new profile and leaves an existing one working as it did', async () => {
+    const store = createStore()
+    expect(store.getSettings().agentPermissionDefault).toBe('accept-edits')
+    expect(store.getSettings().nativeChatPermissionMode).toBe('accept-edits')
+    store.updateSettings({ agentPermissionDefault: 'full-access' })
+    await store.flushAsync()
+    await closeTestStores()
+    // As every profile of an earlier version is saved: the choice is in the file.
+    expect(createStore().getSettings().agentPermissionDefault).toBe('full-access')
+  })
+
+  it.each([
+    ['one from before permissions were a setting', {}],
+    ['one that has saved arguments', { agentYoloDefaultsMigrated: true, agentPermissionDefault: 'full-access' }]
+  ])('keeps Full access on %s', (_name, settings) => {
+    writeDataFile(legacyProfile(settings))
+    expect(createStore().getSettings().agentPermissionDefault).toBe('full-access')
+  })
+
   it('starts App rail on and the sidebar Mobile item off for a new profile, across restart, and keeps saved choices', async () => {
     const store = createStore()
     expect(store.getSettings().experimentalAppRail).toBe(true)

@@ -276,6 +276,7 @@ import {
   ConnectorConnectStart,
   ConnectorConnectWait
 } from './bots-connector-setup-params'
+import { BotRecentFilesParams } from './bots-files-params'
 import { BotImportDoneCard, BotImportPlanCard, BotImportSources } from './bots-import-params'
 import {
   BotItemsAdd,
@@ -1041,6 +1042,7 @@ import {
   GitRebaseFromBase,
   GitRemoteCommitUrl,
   GitRemoteFileUrl,
+  GitSetLocalIdentity,
   GitSwitchBranch,
   GitTargetedRemote
 } from './source-control/git-params'
@@ -1708,6 +1710,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.delegation.list': PelagoDelegationListParams,
   'bots.delegation.report': PelagoDelegationReportParams,
   'bots.delete': BotDelete,
+  'bots.files.recent': BotRecentFilesParams,
   'bots.github.setDefaultBot': BotGitHubDefaultBot,
   'bots.github.state': null,
   'bots.github.unlink': BotGitHubUnlink,
@@ -1845,6 +1848,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.tools.signIn.wait': BotToolSignInWait,
   'bots.tools.signInStatus': BotToolTarget,
   'bots.tools.update': BotToolUpdate,
+  'bots.upNext.list': null,
   'bots.upNext.seen': BotUpNextSeen,
   'bots.upNext.unseen': null,
   'bots.update': BotUpdate,
@@ -2171,6 +2175,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'git.revert': GitCommitAction,
   'git.sequencerAbort': GitSequencer,
   'git.sequencerContinue': GitSequencer,
+  'git.setLocalIdentity': GitSetLocalIdentity,
   'git.stage': GitFilePath,
   'git.status': GitStatusParams,
   'git.submoduleStatus': GitSubmoduleStatus,

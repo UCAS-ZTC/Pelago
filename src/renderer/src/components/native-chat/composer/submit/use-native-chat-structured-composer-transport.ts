@@ -23,6 +23,7 @@ import type { Translate } from '@/i18n/use-translate'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
 import { useAppStore } from '@/store'
 import { useNativeChatIdeModeSync } from '@/components/native-chat/session/options/structured/native-chat-ide-mode-context'
+import { resolveStructuredSessionImageInput } from '@/components/native-chat/session/options/structured/structured-session-image-input'
 import { nativeChatShowsPromptSuggestions } from '../../../../../../shared/native-chat/settings/native-chat-appearance-settings'
 
 function nativeChatSessionAttachmentNotReadyNotice(
@@ -122,6 +123,17 @@ export function useNativeChatStructuredComposerTransport(args: {
     props.agent,
     controller.acceptsImages
   )
+  const imageInput =
+    props.agent === 'pelago-direct'
+      ? resolveStructuredSessionImageInput({
+          catalogModels: controller.imageInputCatalogModels,
+          overlayModelId: controller.imageInputOverlayModelId,
+          pendingSwitchModelFabric: harnessSwitch?.pendingSwitch?.modelFabric,
+          effectiveModelFabric: harnessSwitch?.effectiveModelFabric,
+          modelOption: controller.optionSnapshot.find((row) => row.id === 'model'),
+          reportedImageInput: controller.reportedImageInput
+        })
+      : controller.imageInput
   // The local runtime is this build; a paired host must say it answers agentSession.mcp.
   const remoteManagesMcp =
     useStructuredAgentSessionHostCapabilityState(
@@ -239,6 +251,7 @@ export function useNativeChatStructuredComposerTransport(args: {
       setCommandsMenuOpen: controller.setCommandsMenuOpen,
       commandsChecking: controller.commandsChecking,
       acceptsImages,
+      ...(imageInput !== undefined ? { imageInput } : {}),
       contextUsage: controller.contextUsage,
       liveJournalItems: controller.liveJournalItems,
       promptSuggestion: showsPromptSuggestions ? controller.promptSuggestion : null,
@@ -260,6 +273,7 @@ export function useNativeChatStructuredComposerTransport(args: {
     }
   }, [
     acceptsImages,
+    imageInput,
     controller,
     managesMcp,
     mcpTray,

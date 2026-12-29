@@ -230,11 +230,14 @@ export function PelagoEmployeeDeliverablesSection({
                       <PelagoDelegationDeliverablesStrip
                         resultJson={item.resultJson}
                         assigneeBotId={item.assigneeBotId}
+                        taskTitle={item.title}
+                        delegationStatus={item.status}
                         expanded
                         canOpenLocalFile={canOpenLocalFile}
                         onInspectArtifact={(evidence) =>
                           setSelectedEvidence({ evidence, title: item.title })
                         }
+                        onCodeAccepted={() => void refreshOrg()}
                       />
                     </div>
                   ))}
@@ -312,9 +315,6 @@ export function PelagoEmployeeDeliverablesSection({
                           />
                         </div>
                       </div>
-                      <span className="truncate font-mono text-3xs text-muted-foreground">
-                        {artifact.artifactId}
-                      </span>
                     </button>
                     )
                   })}

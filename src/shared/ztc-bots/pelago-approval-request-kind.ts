@@ -17,6 +17,7 @@ export const PELAGO_APPROVAL_REQUEST_KINDS = [
   'browser_action',
   'a2a_invoke',
   'pipeline_gate',
+  'memory_notes',
   'org_change'
 ] as const
 
@@ -59,7 +60,8 @@ export const PELAGO_APPROVAL_ASK_COPY: Record<PelagoApprovalRequestKind, string>
   vault_proxy: '{{actor}} wants to use a saved credential with an external service',
   browser_action: '{{actor}} wants to act on a web page',
   a2a_invoke: '{{actor}} wants to hand a task to an external team',
-  pipeline_gate: '{{actor}} asks whether an SOP pipeline may continue',
+  pipeline_gate: '{{actor}} asks whether a workflow may continue',
+  memory_notes: '{{actor}} suggests saving work experience to memory',
   org_change: '{{actor}} asks to change company settings'
 }
 
@@ -103,6 +105,9 @@ export function pelagoApprovalRequestKind(
     payload.impactSummary.startsWith('Modifying build, test, or hook scripts')
   ) {
     return 'build_script'
+  }
+  if (payload?.source === 'combat_memory_consolidation') {
+    return 'memory_notes'
   }
   return KIND_BY_ACTION[request.action] ?? 'org_change'
 }

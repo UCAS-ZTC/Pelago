@@ -1,8 +1,14 @@
-// Anti-spam deduplication and governed proposal persistence for Combat Memory Consolidation.
+// Turns what one review of the work suggests into approval requests: one sheet per memory it would change.
 import { parseBotMemoryFacts } from '../../../shared/bot-memory-lines'
 import type { Bot } from '../../../shared/bot-types'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoGovernanceProposalRecord } from '../../../shared/ztc-bots/pelago-governance-contract'
+import {
+  droppedMemoryNotes,
+  memoryNotesFields,
+  memoryNotesOfProposal,
+  type PelagoMemoryNote
+} from '../../../shared/ztc-bots/pelago-memory-notes'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { sanitizeUntrustedSubrunText } from '../pelago-model-routing/pelago-model-subrun-io'
@@ -15,9 +21,10 @@ import {
 } from './pelago-combat-memory-dedup'
 
 const MAX_SUGGESTIONS_PER_RUN = 3
-const REJECTED_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000
+/** A refused note is not suggested again for this long. */
+export const REFUSED_NOTE_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000
 
-export async function persistDedupedCombatMemoryProposals(input: {
+type ConsolidationInput = {
   runtime: OrcaRuntimeService
   now: number
   mode: 'manual' | 'nightly' | 'daytime_catchup'
@@ -26,144 +33,132 @@ export async function persistDedupedCombatMemoryProposals(input: {
   sharedMemoryText: string
   deptMemoryPreviews: ReadonlyMap<string, string>
   departments: readonly PelagoDepartmentRecord[]
-  pendingProposals: readonly PelagoGovernanceProposalRecord[]
-  rejectedProposals: readonly PelagoGovernanceProposalRecord[]
+  /** Memory requests that still wait or were answered lately. */
+  earlierProposals: readonly PelagoGovernanceProposalRecord[]
   secrets: readonly string[]
-}): Promise<{ createdProposals: PelagoGovernanceProposalRecord[]; deduplicatedCount: number }> {
-  const { runtime, now, mode, authorBot, candidates, secrets } = input
-  const deptById = new Map<string, PelagoDepartmentRecord>(
-    input.departments.map((d) => [d.deptId, d])
-  )
-  const existingSharedLines = parseBotMemoryFacts(input.sharedMemoryText).map((f) => f.text)
-  const recentRejectedCutoff = now - REJECTED_COOLDOWN_MS
-  const blockedSharedTexts: string[] = [...existingSharedLines]
-  const blockedDeptTexts = new Map<string, string[]>()
+}
+
+/** Notes that wait for an answer or were refused lately, with the memory they were meant for (`null`: the
+ *  company's). Notes that were saved are in the memory itself. */
+export function notesNotToRepeat(
+  earlierProposals: readonly PelagoGovernanceProposalRecord[],
+  now: number
+): { place: string | null; texts: string[] }[] {
+  return earlierProposals.flatMap((proposal) => {
+    const isRecent = (proposal.decidedAt ?? proposal.createdAt) >= now - REFUSED_NOTE_COOLDOWN_MS
+    if (proposal.status !== 'pending' && !isRecent) {
+      return []
+    }
+    const notes =
+      proposal.status === 'approved' ? droppedMemoryNotes(proposal) : memoryNotesOfProposal(proposal)
+    const single = proposal.status === 'approved' ? null : extractProposalMemoryText(proposal)
+    const texts = notes.length > 0 ? notes.map((note) => note.text) : single ? [single] : []
+    const place = proposal.action === 'department.memory.set' ? proposal.targetId : null
+    return texts.length > 0 ? [{ place, texts }] : []
+  })
+}
+
+/** Texts a new note must not repeat, per department and for the company (`null`). */
+function blockedTexts(input: ConsolidationInput): Map<string | null, string[]> {
+  const blocked = new Map<string | null, string[]>([
+    [null, parseBotMemoryFacts(input.sharedMemoryText).map((fact) => fact.text)]
+  ])
   for (const [deptId, text] of input.deptMemoryPreviews.entries()) {
-    blockedDeptTexts.set(
+    blocked.set(
       deptId,
       text
         .split(/\r?\n/)
-        .map((l) => l.trim())
-        .filter((l) => Boolean(l) && !/^#{1,6}\s/.test(l))
+        .map((line) => line.trim())
+        .filter((line) => Boolean(line) && !/^#{1,6}\s/.test(line))
     )
   }
-  const collectProposalLines = (p: PelagoGovernanceProposalRecord) => {
-    const txt = extractProposalMemoryText(p)
-    if (!txt) {
-      return
-    }
-    if (p.action === 'shared_memory.edit') {
-      blockedSharedTexts.push(txt)
-    } else if (p.action === 'department.memory.set') {
-      const list = blockedDeptTexts.get(p.targetId) ?? []
-      list.push(txt)
-      blockedDeptTexts.set(p.targetId, list)
-    }
+  for (const { place, texts } of notesNotToRepeat(input.earlierProposals, input.now)) {
+    blocked.set(place, [...(blocked.get(place) ?? []), ...texts])
   }
-  for (const p of input.pendingProposals) {
-    collectProposalLines(p)
-  }
-  for (const p of input.rejectedProposals) {
-    if ((p.decidedAt ?? p.createdAt) >= recentRejectedCutoff) {
-      collectProposalLines(p)
-    }
-  }
+  return blocked
+}
 
-  const createdProposals: PelagoGovernanceProposalRecord[] = []
+/** A candidate as a note to show; null when it holds a secret or says nothing. */
+function cleanNote(
+  candidate: CombatMemoryCandidate,
+  secrets: readonly string[]
+): PelagoMemoryNote | null {
+  if (
+    [candidate.text, candidate.reason, candidate.evidenceSource ?? ''].some((text) =>
+      containsCombatMemorySecret(text, secrets)
+    )
+  ) {
+    return null
+  }
+  const clean = (text: string): string =>
+    scrubDirectToolText(sanitizeUntrustedSubrunText(text), secrets)
+      .replace(COMBAT_MEMORY_BIDI_RE, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+  const text = clean(candidate.text)
+  return text.length < 8
+    ? null
+    : {
+        text,
+        reason: clean(candidate.reason).slice(0, 260) || null,
+        sourceLabel: clean(candidate.evidenceSource ?? '').slice(0, 80) || null
+      }
+}
+
+export async function persistDedupedCombatMemoryProposals(input: ConsolidationInput): Promise<{
+  createdProposals: PelagoGovernanceProposalRecord[]
+  /** Notes on all the sheets together. */
+  noteCount: number
+  deduplicatedCount: number
+}> {
+  const deptById = new Map(input.departments.map((dept) => [dept.deptId, dept]))
+  const blocked = blockedTexts(input)
+  const sheets = new Map<string | null, PelagoMemoryNote[]>()
+  let noteCount = 0
   let deduplicatedCount = 0
-  const actorBotId = authorBot?.id ?? '__pelago_memory__'
-  const actorBotName = authorBot?.name ?? 'Pelago Memory'
-
-  for (const cand of candidates) {
-    if (createdProposals.length >= MAX_SUGGESTIONS_PER_RUN) {
+  for (const candidate of input.candidates) {
+    if (noteCount >= MAX_SUGGESTIONS_PER_RUN) {
       break
     }
-    if (
-      containsCombatMemorySecret(cand.text, secrets) ||
-      containsCombatMemorySecret(cand.reason, secrets) ||
-      (cand.evidenceSource ? containsCombatMemorySecret(cand.evidenceSource, secrets) : false)
-    ) {
+    const note = cleanNote(candidate, input.secrets)
+    const place = candidate.scope === 'department' ? (candidate.deptId ?? '') : null
+    if (!note || (place !== null && !deptById.has(place))) {
       continue
     }
-    const sanitizedText = scrubDirectToolText(sanitizeUntrustedSubrunText(cand.text), secrets)
-      .replace(COMBAT_MEMORY_BIDI_RE, '')
-      .replace(/\s+/g, ' ')
-      .trim()
-    if (!sanitizedText || sanitizedText.length < 8) {
-      continue
-    }
-    const sanitizedReason = scrubDirectToolText(sanitizeUntrustedSubrunText(cand.reason), secrets)
-      .replace(COMBAT_MEMORY_BIDI_RE, '')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 260)
-    const evidenceSource = cand.evidenceSource
-      ? scrubDirectToolText(sanitizeUntrustedSubrunText(cand.evidenceSource), secrets)
-          .replace(COMBAT_MEMORY_BIDI_RE, '')
-          .replace(/\s+/g, ' ')
-          .trim()
-          .slice(0, 80)
-      : 'Combat Memory'
-
-    if (cand.scope === 'department') {
-      if (!cand.deptId || !deptById.has(cand.deptId)) {
-        continue
-      }
-      const dept = deptById.get(cand.deptId)!
-      const existingDept = blockedDeptTexts.get(dept.deptId) ?? []
-      if (isDuplicateMemoryFact(sanitizedText, existingDept)) {
-        deduplicatedCount += 1
-        continue
-      }
-      existingDept.push(sanitizedText)
-      blockedDeptTexts.set(dept.deptId, existingDept)
-      const proposal = await runtime.pelagoOrg.createProposal(
-        {
-          actorBotId,
-          actorBotName,
-          action: 'department.memory.set',
-          targetId: dept.deptId,
-          summary: `Suggest department memory for ${dept.name}: ${sanitizedText.slice(0, 100)}`,
-          reason: sanitizedReason || null,
-          payloadJson: JSON.stringify({
-            deptId: dept.deptId,
-            name: dept.name,
-            op: 'append',
-            text: sanitizedText,
-            sourceLabel: evidenceSource,
-            source: 'combat_memory_consolidation'
-          })
-        },
-        { silentImPush: mode !== 'manual' }
-      )
-      createdProposals.push(proposal)
-      continue
-    }
-
-    if (isDuplicateMemoryFact(sanitizedText, blockedSharedTexts)) {
+    const known = blocked.get(place) ?? []
+    if (isDuplicateMemoryFact(note.text, known)) {
       deduplicatedCount += 1
       continue
     }
-    blockedSharedTexts.push(sanitizedText)
-    const proposal = await runtime.pelagoOrg.createProposal(
-      {
-        actorBotId,
-        actorBotName,
-        action: 'shared_memory.edit',
-        targetId: '_shared/MEMORY.md',
-        summary: `Suggest shared memory fact: ${sanitizedText.slice(0, 100)}`,
-        reason: sanitizedReason || null,
-        payloadJson: JSON.stringify({
-          op: 'add',
-          text: sanitizedText,
-          sourceLabel: evidenceSource,
-          source: 'combat_memory_consolidation'
-        })
-      },
-      { silentImPush: mode !== 'manual' }
-    )
-    createdProposals.push(proposal)
+    blocked.set(place, [...known, note.text])
+    sheets.set(place, [...(sheets.get(place) ?? []), note])
+    noteCount += 1
   }
 
-  return { createdProposals, deduplicatedCount }
+  const createdProposals: PelagoGovernanceProposalRecord[] = []
+  for (const [place, notes] of sheets) {
+    const dept = place === null ? null : deptById.get(place)!
+    const first = notes[0]!.text.slice(0, 100)
+    const more = notes.length > 1 ? ` (+${notes.length - 1})` : ''
+    createdProposals.push(
+      await input.runtime.pelagoOrg.createProposal(
+        {
+          actorBotId: input.authorBot?.id ?? '__pelago_memory__',
+          actorBotName: input.authorBot?.name ?? 'Pelago',
+          action: dept ? 'department.memory.set' : 'shared_memory.edit',
+          targetId: dept ? dept.deptId : '_shared/MEMORY.md',
+          summary: dept
+            ? `Suggest department memory for ${dept.name}: ${first}${more}`
+            : `Suggest shared memory fact: ${first}${more}`,
+          reason: notes.length === 1 ? notes[0]!.reason : null,
+          payloadJson: JSON.stringify({
+            ...(dept ? { deptId: dept.deptId, name: dept.name, op: 'append' } : { op: 'add' }),
+            ...memoryNotesFields(notes)
+          })
+        },
+        { silentImPush: input.mode !== 'manual' }
+      )
+    )
+  }
+  return { createdProposals, noteCount, deduplicatedCount }
 }

@@ -35,11 +35,11 @@ describe('PelagoA2aTokensSection', () => {
       />
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /copy pairing summary/i }))
+    fireEvent.click(screen.getByRole('button', { name: /copy pairing info/i }))
     expect(copied[0]).toContain('https://a2a.example.com/.well-known/agent-card.json')
     expect(copied[0]).not.toContain(fakeToken)
 
-    fireEvent.click(screen.getByRole('button', { name: /pairing \+ token/i }))
+    fireEvent.click(screen.getByRole('button', { name: /pairing \+ key/i }))
     expect(copied[1]).toContain(fakeToken)
     expect(copied[1]).toContain('Exposed Skills: pipe_audit')
     expect(copied[1]).not.toContain('pipe_secret')
@@ -68,15 +68,15 @@ describe('PelagoA2aTokensSection', () => {
       />
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /configure token scope/i }))
+    fireEvent.click(screen.getByRole('button', { name: /configure key scope/i }))
     fireEvent.click(screen.getByRole('button', { name: 'Risk Audit' }))
     fireEvent.change(screen.getByLabelText(/max requests/i), { target: { value: '0' } })
-    fireEvent.click(screen.getByRole('button', { name: /mint token/i }))
+    fireEvent.click(screen.getByRole('button', { name: /create key/i }))
     expect(onMint).not.toHaveBeenCalled()
 
     fireEvent.change(screen.getByLabelText(/max requests/i), { target: { value: '25' } })
     fireEvent.change(screen.getByLabelText(/max cost/i), { target: { value: '0.5' } })
-    fireEvent.click(screen.getByRole('button', { name: /mint token/i }))
+    fireEvent.click(screen.getByRole('button', { name: /create key/i }))
 
     expect(onMint).toHaveBeenCalledWith({
       label: 'Finance Team',

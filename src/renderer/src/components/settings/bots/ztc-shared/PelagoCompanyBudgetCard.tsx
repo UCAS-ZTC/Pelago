@@ -62,7 +62,7 @@ function CompanyBudgetFormInner({
     const dq = parseOptionalCap(dailyQuota, MAX_COMPANY_WEEKLY_OR_QUOTA)
     if (!ds.ok || !dh.ok || !wh.ok || !dq.ok) {
       toast.error(
-        t('ztc.modelRegistry.companyBudgetInvalid', 'Budget caps must be positive finite numbers.')
+        t('ztc.modelRegistry.companyBudgetInvalid', 'Spending limits must be numbers greater than 0.')
       )
       return
     }
@@ -79,7 +79,7 @@ function CompanyBudgetFormInner({
       toast.error(
         t(
           'ztc.modelRegistry.companyBudgetDailyGtWeekly',
-          'Daily hard cap must be less than or equal to weekly hard cap.'
+          'Daily spending limit cannot be higher than the weekly limit.'
         )
       )
       return
@@ -119,7 +119,7 @@ function CompanyBudgetFormInner({
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <Shield className="size-3.5 text-primary" aria-hidden />
           <span className="font-medium text-foreground">
-            {t('ztc.modelRegistry.companyBudgetTitle', 'Company Aggregate Budget Guardrails')}
+            {t('ztc.modelRegistry.companyBudgetTitle', 'Company Spending Limits')}
           </span>
           <span className="text-3xs text-muted-foreground">
             {t(
@@ -131,7 +131,7 @@ function CompanyBudgetFormInner({
         {!readOnly ? (
           <Button type="button" size="xs" variant="outline" onClick={handleSave}>
             <Save className="size-3" aria-hidden />
-            {t('ztc.modelRegistry.companyBudgetSave', 'Save Caps')}
+            {t('ztc.modelRegistry.companyBudgetSave', 'Save Limits')}
           </Button>
         ) : null}
       </div>
@@ -139,7 +139,7 @@ function CompanyBudgetFormInner({
       <div className="grid grid-cols-2 gap-2 @[36rem]/team-pane:grid-cols-4">
         <div className="space-y-1">
           <Label variant="dialog-muted" htmlFor={`${idPrefix}-ds`}>
-            {t('ztc.modelRegistry.dailySoftUsd', 'Daily soft warn ($)')}
+            {t('ztc.modelRegistry.dailySoftUsd', 'Daily reminder ($)')}
           </Label>
           <Input
             id={`${idPrefix}-ds`}
@@ -155,7 +155,7 @@ function CompanyBudgetFormInner({
         </div>
         <div className="space-y-1">
           <Label variant="dialog-muted" htmlFor={`${idPrefix}-dh`}>
-            {t('ztc.modelRegistry.dailyHardUsd', 'Daily hard cap ($)')}
+            {t('ztc.modelRegistry.dailyHardUsd', 'Daily limit ($)')}
           </Label>
           <Input
             id={`${idPrefix}-dh`}
@@ -171,7 +171,7 @@ function CompanyBudgetFormInner({
         </div>
         <div className="space-y-1">
           <Label variant="dialog-muted" htmlFor={`${idPrefix}-wh`}>
-            {t('ztc.modelRegistry.weeklyHardUsd', 'Weekly hard cap ($)')}
+            {t('ztc.modelRegistry.weeklyHardUsd', 'Weekly limit ($)')}
           </Label>
           <Input
             id={`${idPrefix}-wh`}
@@ -191,10 +191,10 @@ function CompanyBudgetFormInner({
             htmlFor={`${idPrefix}-dq`}
             title={t(
               'ztc.modelRegistry.dailyHardQuotaHint',
-              'Weighted request units across Pelago Direct, Model Routing Center API, and subscription calls (excludes free local models).'
+              "Counts weighted model calls across all employees and connected tools (free local models don't count)."
             )}
           >
-            {t('ztc.modelRegistry.dailyHardQuota', 'Daily hard quota (u)')}
+            {t('ztc.modelRegistry.dailyHardQuota', 'Daily usage limit (u)')}
           </Label>
           <Input
             id={`${idPrefix}-dq`}

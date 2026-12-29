@@ -214,8 +214,8 @@ export function PelagoCredentialVaultForm({
               <Lock className="size-4 text-primary" aria-hidden />
               <span>
                 {editing
-                  ? t('pelago.vault.editTitle', 'Edit Credential Entry')
-                  : t('pelago.vault.addTitle', 'Add Credential Entry')}
+                  ? t('pelago.vault.editTitle', 'Edit Account or Key')
+                  : t('pelago.vault.addTitle', 'Add Account or Key')}
               </span>
             </span>
           </DialogTitle>
@@ -236,7 +236,7 @@ export function PelagoCredentialVaultForm({
       {guardCheck.blocked ? (
         <div role="alert" className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-2xs text-destructive">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          <span>{t('pelago.vault.paymentBlocked', 'Payment cards, bank passwords, and crypto seed phrases are not permitted in Pelago Vault.')}</span>
+          <span>{t('pelago.vault.paymentBlocked', 'Bank cards, payment PINs, and crypto seed phrases are not allowed here. Please use a dedicated password manager.')}</span>
         </div>
       ) : null}
 

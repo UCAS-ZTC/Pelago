@@ -97,7 +97,7 @@ export function PelagoPipelineNodeIdEditor({
       return
     }
     if (allNodeIds?.has(trimmed)) {
-      const msg = t('pelago.pipelines.nodeIdDuplicate', 'Duplicate step ID in this pipeline.')
+      const msg = t('pelago.pipelines.nodeIdDuplicate', 'Duplicate step ID in this workflow.')
       setError(msg)
       if (revertOnInvalid) {
         setDraft(nodeId)
@@ -144,12 +144,12 @@ export function PelagoPipelineNodeIdEditor({
     <div className="flex flex-col gap-1">
       <div className="flex flex-wrap items-center gap-1.5">
         <label className="flex min-w-0 items-center gap-1 text-3xs text-muted-foreground">
-          <span className="shrink-0 font-medium">{t('pelago.pipelines.nodeIdLabel', 'Step ID:')}</span>
+          <span className="shrink-0 font-medium">{t('pelago.pipelines.nodeIdLabel', 'Number for references:')}</span>
           <Input
             variant="code"
             density="compact"
             className="h-6 w-36 max-w-full"
-            aria-label={t('pelago.pipelines.nodeIdLabel', 'Step ID:')}
+            aria-label={t('pelago.pipelines.nodeIdLabel', 'Number for references:')}
             value={draft}
             placeholder={t('pelago.pipelines.nodeIdPlaceholder', 'e.g. fetch_metrics')}
             onChange={(e) => {
@@ -199,10 +199,10 @@ const LEAF_CHOICES: readonly {
   labelKey: string
   fallback: string
 }[] = [
-  { kind: 'agent_step', icon: User, labelKey: 'pelago.pipelines.addAgentStep', fallback: 'Employee Step' },
+  { kind: 'agent_step', icon: User, labelKey: 'pelago.pipelines.addAgentStep', fallback: 'A step for an employee' },
   { kind: 'gate_step', icon: ShieldCheck, labelKey: 'pelago.pipelines.addGate', fallback: 'Check' },
-  { kind: 'subpipeline', icon: Layers, labelKey: 'pelago.pipelines.addSubpipeline', fallback: 'Subpipeline' },
-  { kind: 'remote_agent_step', icon: Globe, labelKey: 'pelago.pipelines.addRemoteStep', fallback: 'Remote A2A Step' }
+  { kind: 'subpipeline', icon: Layers, labelKey: 'pelago.pipelines.addSubpipeline', fallback: 'Another workflow' },
+  { kind: 'remote_agent_step', icon: Globe, labelKey: 'pelago.pipelines.addRemoteStep', fallback: 'Ask another team' }
 ]
 
 const COMPOSITE_CHOICES: readonly {
@@ -211,10 +211,10 @@ const COMPOSITE_CHOICES: readonly {
   labelKey: string
   fallback: string
 }[] = [
-  { kind: 'parallel', icon: GitFork, labelKey: 'pelago.pipelines.addParallel', fallback: 'Parallel Fan-Out' },
-  { kind: 'branch', icon: GitBranch, labelKey: 'pelago.pipelines.addBranchNode', fallback: 'Conditional Branch' },
-  { kind: 'loop', icon: RefreshCw, labelKey: 'pelago.pipelines.addLoop', fallback: 'Maker-Checker Loop' },
-  { kind: 'sequence', icon: ListOrdered, labelKey: 'pelago.pipelines.addSequence', fallback: 'Step Sequence' }
+  { kind: 'parallel', icon: GitFork, labelKey: 'pelago.pipelines.addParallel', fallback: 'Several at the same time' },
+  { kind: 'branch', icon: GitBranch, labelKey: 'pelago.pipelines.addBranchNode', fallback: 'Different steps by condition' },
+  { kind: 'loop', icon: RefreshCw, labelKey: 'pelago.pipelines.addLoop', fallback: 'Repeat until it passes a check' },
+  { kind: 'sequence', icon: ListOrdered, labelKey: 'pelago.pipelines.addSequence', fallback: 'A group of steps' }
 ]
 
 export function PelagoPipelineAddChildMenu({
@@ -255,12 +255,12 @@ export function PelagoPipelineAddChildMenu({
       <DropdownMenuTrigger asChild>
         <Button size="xs" variant={variant} disabled={!canAddLeaf}>
           <Plus className="size-3" aria-hidden />
-          {label ?? t('pelago.pipelines.addChildNode', 'Add Node…')}
+          {label ?? t('pelago.pipelines.addChildNode', 'Add a step…')}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-52">
         <DropdownMenuLabel variant="title">
-          {t('pelago.pipelines.nodeGroupSteps', 'Steps & Gates')}
+          {t('pelago.pipelines.nodeGroupSteps', 'Steps and checks')}
         </DropdownMenuLabel>
         {LEAF_CHOICES.map(({ kind, icon: Icon, labelKey, fallback }) => (
           <DropdownMenuItem key={kind} onSelect={() => onAdd(buildChild(kind))}>
@@ -271,8 +271,8 @@ export function PelagoPipelineAddChildMenu({
         <DropdownMenuSeparator />
         <DropdownMenuLabel variant="title">
           {canAddComposite
-            ? t('pelago.pipelines.nodeGroupComposite', 'Composite Control Flow')
-            : t('pelago.pipelines.maxNestingReached', 'Max nesting depth reached')}
+            ? t('pelago.pipelines.nodeGroupComposite', 'Arrange steps')
+            : t('pelago.pipelines.maxNestingReached', 'No deeper level is possible')}
         </DropdownMenuLabel>
         {COMPOSITE_CHOICES.map(({ kind, icon: Icon, labelKey, fallback }) => (
           <DropdownMenuItem

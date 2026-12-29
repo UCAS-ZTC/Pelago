@@ -182,7 +182,6 @@ export function AutomationEditorSettingsSidebar({
         {saved?.on.length ? (
           <AutomationBotEventsField
             triggers={saved.on}
-            onCloseEditor={onClose}
             onEditInChat={
               askInChat
                 ? () =>

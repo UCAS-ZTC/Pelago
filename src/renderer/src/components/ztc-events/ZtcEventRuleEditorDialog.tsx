@@ -72,7 +72,7 @@ export function ZtcEventRuleEditorDialog({
       if (autosRes.status === 'fulfilled') {
         setAutomations(autosRes.value)
       } else {
-        failures.push(t('ztc.events.editor.automationsLoadFailed', 'automations'))
+        failures.push(t('ztc.events.editor.automationsLoadFailed', 'scheduled tasks'))
       }
       if (pipesRes.status === 'fulfilled') {
         setPipelines(pipesRes.value)
@@ -80,13 +80,13 @@ export function ZtcEventRuleEditorDialog({
       } else {
         setPipelines([])
         setPipelinesLoaded(false)
-        failures.push(t('ztc.events.editor.pipelinesLoadFailed', 'SOP pipelines'))
+        failures.push(t('ztc.events.editor.pipelinesLoadFailed', 'workflows'))
       }
       if (failures.length > 0) {
         setDepsError(
           t(
             'ztc.events.editor.depsLoadFailed',
-            'Failed to load {{items}} for route target selectors.',
+            'Could not load the list of {{items}}.',
             { items: failures.join(' & ') }
           )
         )
@@ -108,10 +108,10 @@ export function ZtcEventRuleEditorDialog({
     confirmingRef.current = true
     try {
       const ok = await confirmDiscard({
-        title: t('ztc.events.editor.discardTitle', 'Discard unsaved event rule?'),
+        title: t('ztc.events.editor.discardTitle', 'Discard this rule?'),
         description: t(
           'ztc.events.editor.discardDesc',
-          'Your unsaved triggers and conditional routes will be lost.'
+          'What you entered will be lost.'
         )
       })
       if (ok) {
@@ -145,8 +145,8 @@ export function ZtcEventRuleEditorDialog({
         <DialogHeader>
           <DialogTitle>
             {editing
-              ? t('ztc.events.editor.editTitle', 'Edit Event Rule')
-              : t('ztc.events.editor.newTitle', 'New Result-Driven Event Rule')}
+              ? t('ztc.events.editor.editTitle', 'Edit rule')
+              : t('ztc.events.editor.newTitle', 'New rule')}
           </DialogTitle>
         </DialogHeader>
         {open ? (

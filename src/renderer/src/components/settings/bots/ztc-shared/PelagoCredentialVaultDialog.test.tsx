@@ -39,7 +39,7 @@ describe('[R1-37] PelagoCredentialVaultDialog fixed header/footer, close button 
       expect(grid.className).toContain('items-end')
     }
 
-    expect(screen.getByText(/Add Credential Entry/i)).toBeTruthy()
+    expect(screen.getByText(/Add Account or Key/i)).toBeTruthy()
     expect(screen.getByRole('button', { name: /Save Encrypted/i })).toBeTruthy()
   })
 })

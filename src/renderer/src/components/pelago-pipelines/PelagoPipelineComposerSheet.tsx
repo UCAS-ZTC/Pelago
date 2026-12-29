@@ -14,14 +14,12 @@ import { PelagoPipelineWorkspaceSelect } from './PelagoPipelineRunInputDialog'
 import { PelagoPipelineStepEditor } from './PelagoPipelineStepEditor'
 import { TOP_LEVEL_NODE_BUTTONS } from './pelago-pipeline-composer-helpers'
 import { collectAllPipelineNodeIds } from './pelago-pipeline-step-helpers'
-import type { PelagoPipelineComposerDraft } from './pelago-pipeline-run-focus'
 import type { PelagoPipelinesRpcTarget } from './pelago-pipelines-client'
 import { usePelagoPipelineComposerState } from './use-pelago-pipeline-composer-state'
 
 export function PelagoPipelineComposerSheet({
   open,
   editing,
-  initialDraft,
   bots,
   availablePipelines,
   a2aPeers,
@@ -33,7 +31,6 @@ export function PelagoPipelineComposerSheet({
 }: {
   open: boolean
   editing: PelagoPipelineDefinition | null
-  initialDraft?: PelagoPipelineComposerDraft | null
   bots: readonly Bot[]
   availablePipelines?: readonly PelagoPipelineDefinition[]
   a2aPeers?: readonly PelagoA2aPeerConfig[]
@@ -46,7 +43,6 @@ export function PelagoPipelineComposerSheet({
   const t = useTranslate()
   const state = usePelagoPipelineComposerState({
     editing,
-    initialDraft,
     target,
     onClose,
     onSaved,
@@ -102,8 +98,8 @@ export function PelagoPipelineComposerSheet({
         <div className="shrink-0 border-b border-border px-4 py-3 pr-10">
           <SheetTitle>
             {editing
-              ? t('pelago.pipelines.editTitle', 'Edit SOP Pipeline')
-              : t('pelago.pipelines.newTitle', 'New SOP Pipeline')}
+              ? t('pelago.pipelines.editTitle', 'Edit Workflow')
+              : t('pelago.pipelines.newTitle', 'New Workflow')}
           </SheetTitle>
           <SheetDescription>
             {t(
@@ -126,6 +122,13 @@ export function PelagoPipelineComposerSheet({
             scheduleSkipIfRunning={state.scheduleSkipIfRunning}
             scheduleInputEntries={state.scheduleInputEntries}
             suggestedInputKeys={state.suggestedInputKeys}
+            inputDefaults={
+              <PelagoPipelineDefaultStateEditor
+                entries={state.defaultStateEntries}
+                suggestedKeys={state.suggestedInputKeys}
+                onChange={state.setDefaultStateEntries}
+              />
+            }
             onName={state.setName}
             onDescription={state.setDescription}
             onMaxTotalCostUsd={state.setMaxTotalCostUsd}
@@ -136,11 +139,6 @@ export function PelagoPipelineComposerSheet({
             onScheduleCatchUpMinutes={state.setScheduleCatchUpMinutes}
             onScheduleSkipIfRunning={state.setScheduleSkipIfRunning}
             onScheduleInputEntries={state.setScheduleInputEntries}
-          />
-          <PelagoPipelineDefaultStateEditor
-            entries={state.defaultStateEntries}
-            suggestedKeys={state.suggestedInputKeys}
-            onChange={state.setDefaultStateEntries}
           />
           <div className="flex flex-col gap-1.5">
             {state.rootNode.steps.map((step, idx) => (
@@ -221,11 +219,11 @@ export function PelagoPipelineComposerSheet({
                 }}
                 aria-label={t(
                   'pelago.pipelines.requiresWorkspaceToggle',
-                  'Require bound project workspace'
+                  'A project must be chosen before it runs'
                 )}
               />
               <span>
-                {t('pelago.pipelines.requiresWorkspaceToggle', 'Require workspace')}
+                {t('pelago.pipelines.requiresWorkspaceToggle', 'A project must be chosen before it runs')}
               </span>
             </label>
           </div>

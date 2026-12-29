@@ -164,7 +164,7 @@ export function CaffeinateStatusSegment(): React.JSX.Element | null {
               <span className="text-[11px] font-normal text-muted-foreground">
                 {t(
                   'auto.components.status.bar.CaffeinateStatusSegment.autoDescription',
-                  'Stay awake while an agent is working'
+                  'Stay awake while an employee is working'
                 )}
               </span>
             </span>

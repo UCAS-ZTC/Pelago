@@ -84,6 +84,25 @@ describe('PelagoProposalsAndAuditCard bot.create rollback visibility', () => {
     expect(rollbackMock).toHaveBeenCalledWith('A-1', { kind: 'local' })
   })
 
+  it('names the manager who approved a change, and nobody for one the owner approved', () => {
+    const audit = { summary: '[Approved P-2] Update shared defaults', beforeJson: '{}' }
+    const { container } = render(
+      <PelagoProposalsAndAuditCard
+        target={{ kind: 'local' }}
+        proposals={[]}
+        audits={[
+          makeAudit({ ...audit, auditId: 'A-1', authorizedByBotId: 'lead' }),
+          makeAudit({ ...audit, auditId: 'A-2', authorizedByBotId: null })
+        ]}
+        botNameById={new Map([['lead', 'Site Lead']])}
+        sections="audit"
+        onChanged={vi.fn(async () => {})}
+      />
+    )
+    expect((container.textContent ?? '').split('Approved by Site Lead')).toHaveLength(2)
+    expect(container.textContent).not.toContain('Approved by {{')
+  })
+
   it('formats distinct localized proposal/audit summaries and wraps JSON snapshot diff blocks (G-05 & G-06)', () => {
     const { container } = render(
       <PelagoProposalsAndAuditCard
@@ -129,12 +148,23 @@ describe('PelagoProposalsAndAuditCard bot.create rollback visibility', () => {
             summary: '[Approved P-2] Update shared global bot defaults',
             beforeJson: JSON.stringify({ defaults: { chiefGroupTriage: false } }),
             afterJson: JSON.stringify({ defaults: { chiefGroupTriage: true } })
+          }),
+          makeAudit({
+            auditId: 'A-3',
+            action: 'department.memory.set',
+            targetId: 'dept-86fb9eb2',
+            summary: '[Approved P-3] Suggest department memory for Web: Ship on Mondays (+1)',
+            beforeJson: null,
+            afterJson: null
           })
         ]}
         onChanged={vi.fn(async () => {})}
       />
     )
 
+    expect(
+      screen.getByText('Approved · Update Department Memory · Web · Ship on Mondays (+1)')
+    ).toBeTruthy()
     expect(screen.getByText('Update Shared SOUL · Tone Rules')).toBeTruthy()
     expect(screen.getByText('Update Shared Defaults · chiefGroupTriage')).toBeTruthy()
     expect(screen.getByText('Approved · Update Shared Defaults · chiefGroupTriage')).toBeTruthy()

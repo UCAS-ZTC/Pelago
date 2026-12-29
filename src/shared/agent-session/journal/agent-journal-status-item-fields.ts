@@ -2,6 +2,7 @@ import type { AgentSessionForkedFromMark } from '../conversation-naming/agent-se
 import type { AgentSessionProviderContextBoundary } from '../conversation-context/agent-session-provider-context'
 import type { AgentSessionHarnessSwitchRow } from '../lifecycle/provider-switch/agent-session-provider-switch'
 import type { AgentJournalTurnLifecycle } from './agent-journal-turn-lifecycle'
+import type { PelagoApprovalNotice } from './pelago-approval-notice'
 import type {
   AgentJournalBoundedPayload,
   AgentJournalThreadGoalState
@@ -33,4 +34,6 @@ export type AgentJournalStatusItemFields = {
   forkedFrom?: AgentSessionForkedFromMark
   /** On a harness-switched divider row: which harnesses the chat switched between. */
   harnessSwitch?: AgentSessionHarnessSwitchRow
+  /** On a Pelago Direct execution approval status row: links a waiting line to its appended outcome. */
+  approvalNotice?: PelagoApprovalNotice
 }

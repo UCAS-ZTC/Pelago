@@ -212,7 +212,7 @@ export async function collectCombatMemoryCorpus(
     counts.delegations += 1
     snippets.push({
       sourceKind: 'delegation',
-      label: `Accepted Delegation ${d.delegationId}`,
+      label: `Accepted task: ${cleanSnippet(d.title, secrets).slice(0, 60)}`,
       deptId: dept?.deptId ?? null,
       deptName: dept?.name ?? null,
       botName: assignee?.name ?? null,

@@ -270,7 +270,7 @@ export function usePelagoCompanySnapshotDialog(props: {
           toast.warning(
             t(
               'pelago.snapshot.unresolvedCrossHostRefsToast',
-              'Imported with {{rules}} unresolved event rule target(s) and {{pipelines}} unresolved pipeline target(s) — please review bindings.',
+              'Imported with {{rules}} unresolved event rule target(s) and {{pipelines}} unresolved workflow target(s) — please review bindings.',
               { rules: summary.unresolvedRuleRefs, pipelines: summary.unresolvedPipelineRefs }
             )
           )

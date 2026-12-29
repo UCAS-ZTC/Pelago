@@ -1,0 +1,129 @@
+// Runs `create_document` and `create_spreadsheet` for Pelago Direct.
+import type {
+  DirectToolExecutionOutput,
+  DirectToolRunContext
+} from '../pelago-direct/pelago-direct-tool-runner'
+import { describeTextLength } from '../pelago-direct/pelago-direct-text-length'
+import { buildDocxFromMarkdown } from './pelago-docx-writer'
+import { readOfficePath, writeOfficeFile } from './pelago-office-file-output'
+import { OfficeInputError } from './pelago-office-xml'
+import { buildXlsxFromSheets, type XlsxFormulaReport, type XlsxResult } from './pelago-xlsx-writer'
+
+const MAX_REPORTED_FORMULAS = 60
+const MAX_REPORTED_PROBLEMS = 10
+
+function count(number: number, noun: string): string {
+  return `${number} ${noun}${number === 1 ? '' : 's'}`
+}
+
+export async function execDirectCreateDocument(
+  args: Record<string, unknown>,
+  ctx: DirectToolRunContext
+): Promise<DirectToolExecutionOutput> {
+  const path = readOfficePath(args, '.docx')
+  if (typeof args.markdown !== 'string' || !args.markdown.trim()) {
+    throw new OfficeInputError('"markdown" must hold the text of the document.')
+  }
+  const title = typeof args.title === 'string' ? args.title : undefined
+  const document = buildDocxFromMarkdown(args.markdown, { title })
+  const saved = await writeOfficeFile(ctx, path, document.bytes)
+  const parts = [
+    ...(document.headings > 0 ? [count(document.headings, 'heading')] : []),
+    ...(document.tables > 0 ? [count(document.tables, 'table')] : [])
+  ]
+  const links =
+    document.unusableLinks > 0
+      ? `\n${count(document.unusableLinks, 'link')} became plain text: only http, https and mailto addresses work in the file.`
+      : ''
+  return {
+    text: `${saved.created ? 'Created' : 'Replaced'} the Word document ${saved.displayPath} (${document.bytes.byteLength} bytes${parts.length > 0 ? `, ${parts.join(', ')}` : ''}; ${describeTextLength(document.plainText)}).${links}`,
+    isError: false
+  }
+}
+
+function describeFormula(formula: XlsxFormulaReport, isOnlySheet: boolean): string {
+  const place = isOnlySheet ? formula.cell : `${formula.sheet}!${formula.cell}`
+  return `${place}${formula.label ? ` [${formula.label}]` : ''} = ${formula.value ?? 'calculated when Excel opens the file'}  (${formula.formula.slice(0, 80)})`
+}
+
+function describeWorkbook(workbook: XlsxResult): string[] {
+  const { formulas, textNumbers } = workbook
+  const isOnlySheet = workbook.sheets.length === 1
+  const lines: string[] = []
+  if (formulas.length > 0) {
+    // Totals usually stand at the end, so the end is always shown.
+    const shown =
+      formulas.length > MAX_REPORTED_FORMULAS
+        ? [...formulas.slice(0, 20), ...formulas.slice(20 - MAX_REPORTED_FORMULAS)]
+        : formulas
+    lines.push(
+      `Calculated values (use these numbers in your answer)${shown.length < formulas.length ? `, ${shown.length} of ${formulas.length}` : ''}:`,
+      ...shown.map((formula) => describeFormula(formula, isOnlySheet))
+    )
+  }
+  const errors = formulas.filter((formula) => formula.isError)
+  if (errors.length > 0) {
+    lines.push(
+      `Warning: ${count(errors.length, 'formula')} gives an error: ${errors
+        .slice(0, MAX_REPORTED_PROBLEMS)
+        .map((formula) => `${formula.sheet}!${formula.cell} ${formula.value}`)
+        .join(', ')}. Correct the cells and create the file again.`
+    )
+  }
+  if (textNumbers.length > 0) {
+    lines.push(
+      `Warning: these columns hold numbers as text, which the formulas leave out: ${textNumbers
+        .slice(0, MAX_REPORTED_PROBLEMS)
+        .map(({ sheet, cell }) => `${sheet}!${cell}`)
+        .join(', ')}. If they are amounts, send them without quotes and create the file again.`
+    )
+  }
+  return lines
+}
+
+export async function execDirectCreateSpreadsheet(
+  args: Record<string, unknown>,
+  ctx: DirectToolRunContext
+): Promise<DirectToolExecutionOutput> {
+  const path = readOfficePath(args, '.xlsx')
+  const workbook = buildXlsxFromSheets(args.sheets)
+  const saved = await writeOfficeFile(ctx, path, workbook.bytes)
+  const sheets = workbook.sheets.map(
+    (sheet) => `"${sheet.name}" ${count(sheet.rows, 'row')} x ${count(sheet.columns, 'column')}`
+  )
+  return {
+    text: [
+      `${saved.created ? 'Created' : 'Replaced'} the Excel workbook ${saved.displayPath} (${workbook.bytes.byteLength} bytes; ${sheets.join(', ')}).`,
+      ...describeWorkbook(workbook)
+    ].join('\n'),
+    isError: false
+  }
+}
+
+function previewCell(cell: unknown): string {
+  return typeof cell === 'object' && cell !== null
+    ? JSON.stringify(cell)
+    : String(cell ?? '').replace(/[\t\r\n]+/g, ' ')
+}
+
+/** The content as text, for whoever has to approve the file before it exists. */
+export function officeFilePreviewText(
+  toolName: string,
+  args: Record<string, unknown>
+): string | null {
+  if (toolName === 'create_document') {
+    return typeof args.markdown === 'string' ? args.markdown : null
+  }
+  if (toolName !== 'create_spreadsheet' || !Array.isArray(args.sheets)) {
+    return null
+  }
+  return args.sheets
+    .map((sheet: { name?: unknown; rows?: unknown } | null) => {
+      const rows = Array.isArray(sheet?.rows) ? sheet.rows : []
+      return [
+        `=== ${previewCell(sheet?.name)} ===`,
+        ...rows.map((row: unknown) => (Array.isArray(row) ? row.map(previewCell).join('\t') : ''))
+      ].join('\n')
+    })
+    .join('\n')
+}

@@ -267,7 +267,7 @@ describe('[P0-8] Plan A Settings Alignment across Accounts, Stats, Agents, Chat,
 
     expect(screen.getByText(/Pelago Model Routing Center & API Keys/i)).toBeTruthy()
     expect(screen.getByRole('button', { name: /Open Model Routing/i })).toBeTruthy()
-    expect(screen.getByText(/External CLI & IDE accounts are hidden/i)).toBeTruthy()
+    expect(screen.getByText(/External coding tool accounts are hidden/i)).toBeTruthy()
     expect(screen.queryByTestId('claude-accounts-section')).toBeNull()
     expect(screen.queryByTestId('codex-accounts-section')).toBeNull()
     expect(screen.queryByTestId('cursor-accounts-section')).toBeNull()
@@ -328,7 +328,7 @@ describe('[P0-8] Plan A Settings Alignment across Accounts, Stats, Agents, Chat,
     // R1-39 / R2-22: zero-CLI settings search hides disabled external CLIs & default surface section,
     // exposes single opt-in external engines entry, and routes IM/A2A/Vault/SOP via first-class domain jumps.
     expect(planAAgents.some((entry) => 'targetSectionId' in entry && entry.targetSectionId === AGENT_DEFAULT_SURFACE_SECTION_ID)).toBe(false)
-    expect(planAAgentTitles.has('External IDE / CLI Engines')).toBe(true)
+    expect(planAAgentTitles.has('External Coding Tools')).toBe(true)
     expect(planAAgentTitles.has('MiMo Code')).toBe(false)
     expect(planAAgentTitles.has('Prime Agent')).toBe(false)
     expect(planAAgentTitles.has('Kimi')).toBe(false)

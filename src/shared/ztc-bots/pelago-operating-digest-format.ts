@@ -1,312 +1,192 @@
-// Localized label defaults and deterministic Zod-bounded block/markdown formatters for Pelago operating digests.
+// Zod-bounded card blocks and Markdown lines of the daily and weekly briefing.
 import { sliceAtCodeUnitLimit } from '../text/surrogate-safe-text-slice'
-import type {
-  ZtcCardBlock,
-  ZtcMetricItem,
-  ZtcProgressItem,
-  ZtcTableRow
-} from '../ztc-cards/ztc-card-types'
-import type { ZtcEventEnvelope } from '../ztc-events/ztc-event-types'
-import type { PelagoModelFinopsSummary } from './pelago-model-finops-types'
-import type { PelagoRoutableTier } from './pelago-model-registry-schema'
+import type { ZtcCardBlock, ZtcMetricItem, ZtcTableRow } from '../ztc-cards/ztc-card-types'
+import type { PelagoOperatingDigestStats } from './pelago-operating-digest'
+import type { PelagoDigestProblem } from './pelago-operating-digest-problems'
+import { formatDigestTime, type PelagoDigestLabels } from './pelago-operating-digest-words'
 
-export type PelagoDigestLabels = {
-  dailyTitle: string
-  weeklyTitle: string
-  dailyWindow: string
-  weeklyWindow: string
-  subtitlePrefix: string
-  emptyWindowNote: string
-  eventsTruncatedNote: (limit: number) => string
-  metricTeam: string
-  metricTeamDelta: (paused: number) => string
-  metricDelegations: string
-  metricDelegationsDelta: (active: number, stalled: number) => string
-  metricDelegationsFailed: (failed: number) => string
-  metricApprovals: string
-  metricApprovalsDelta: (pending: number) => string
-  metricEvents: string
-  metricEventsDelta: (failures: number) => string
-  metricRules: string
-  metricRulesDelta: (broken: number) => string
-  metricFinopsCalls: string
-  finopsMeasuredLabel: string
-  finopsEstimatedLabel: string
-  finopsUnmeteredLabel?: string
-  finopsQuotaLabel: string
-  finopsFailoversLabel: string
-  tierLabel: Record<PelagoRoutableTier, string>
-  failuresTableTitle: string
-  colEventType: string
-  colSubject: string
-  colTime: string
-  chiefPromptLead: string
-}
-
-export const DEFAULT_PELAGO_DIGEST_LABELS: PelagoDigestLabels = {
-  dailyTitle: 'Morning Operating Digest',
-  weeklyTitle: 'Weekly Operating Review',
-  dailyWindow: 'Last 24h',
-  weeklyWindow: 'Last 7d',
-  subtitlePrefix: 'Snapshot',
-  emptyWindowNote:
-    'No operating activity was recorded in this window. Metrics stay at zero until real delegations, events, or model calls occur.',
-  eventsTruncatedNote: (limit) =>
-    `Note: inspected the latest ${limit} host events; older events in this window are not included.`,
-  metricTeam: 'Active Employees',
-  metricTeamDelta: (paused) => (paused > 0 ? `${paused} paused` : 'All ready'),
-  metricDelegations: 'Delegations Done',
-  metricDelegationsDelta: (active, stalled) =>
-    stalled > 0 ? `${active} active · ${stalled} stalled` : `${active} active`,
-  metricDelegationsFailed: (failed) => `${failed} failed`,
-  metricApprovals: 'Pending Approvals',
-  metricApprovalsDelta: (pending) => (pending > 0 ? 'Needs founder' : 'Clear'),
-  metricEvents: 'Events Logged',
-  metricEventsDelta: (failures) => (failures > 0 ? `${failures} failures` : '0 failures'),
-  metricRules: 'Active Rules',
-  metricRulesDelta: (broken) => (broken > 0 ? `${broken} circuit-broken` : 'Healthy'),
-  metricFinopsCalls: 'Model Calls',
-  finopsMeasuredLabel: 'Measured',
-  finopsEstimatedLabel: 'Estimated',
-  finopsUnmeteredLabel: 'Native unmetered',
-  finopsQuotaLabel: 'Quota units',
-  finopsFailoversLabel: 'Failovers',
-  tierLabel: { economy: 'Economy', balanced: 'Balanced', frontier: 'Frontier' },
-  failuresTableTitle: 'Top Recent Anomalies',
-  colEventType: 'Event',
-  colSubject: 'Subject',
-  colTime: 'Time (UTC)',
-  chiefPromptLead: 'Please review this real operating digest and highlight concrete next actions:'
-}
+const MAX_LISTED_PROBLEMS = 5
 
 export function clipNonEmpty(value: string, max: number, fallback: string): string {
   const trimmed = sliceAtCodeUnitLimit(value.trim(), max).trim()
   return trimmed.length > 0 ? trimmed : sliceAtCodeUnitLimit(fallback, max)
 }
 
-export function formatDigestUtcStamp(ms: number): string {
-  const iso = new Date(ms).toISOString()
-  return `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`
-}
-
-function formatDigestUsd(value: number): string {
-  return value <= 0 ? '$0.00' : value < 0.01 ? `$${value.toFixed(4)}` : `$${value.toFixed(2)}`
-}
-
-export function formatDigestFinopsCostLine(
-  finops: PelagoModelFinopsSummary,
-  labels: PelagoDigestLabels
+/** What the models cost; empty when nothing was charged. */
+export function digestCostText(
+  stats: Pick<PelagoOperatingDigestStats, 'finopsMeasuredUsd' | 'finopsEstimatedUsd'>,
+  labels: Pick<PelagoDigestLabels, 'costAbout' | 'costSmall'>
 ): string {
-  const parts: string[] = []
-  if (finops.measuredCostUsd > 0) {
-    parts.push(`${labels.finopsMeasuredLabel}: ${formatDigestUsd(finops.measuredCostUsd)}`)
+  const usd = stats.finopsMeasuredUsd + stats.finopsEstimatedUsd
+  if (usd <= 0) {
+    return ''
   }
-  if (finops.estimatedCostUsd > 0) {
-    parts.push(`${labels.finopsEstimatedLabel}: ~${formatDigestUsd(finops.estimatedCostUsd)}`)
+  if (usd < 0.01) {
+    return labels.costSmall
   }
-  if ((finops.unmeteredCalls ?? 0) > 0) {
-    parts.push(
-      `${labels.finopsUnmeteredLabel ?? 'Native unmetered'}: ${finops.unmeteredCalls ?? 0}`
-    )
-  }
-  if (finops.totalQuotaUnits > 0) {
-    parts.push(`${labels.finopsQuotaLabel}: ${finops.totalQuotaUnits}`)
-  }
-  if (finops.failoverCalls > 0) {
-    parts.push(`${labels.finopsFailoversLabel}: ${finops.failoverCalls}`)
-  }
-  return sliceAtCodeUnitLimit(parts.join(' · '), 60_000)
+  const text = `$${usd.toFixed(2)}`
+  return stats.finopsEstimatedUsd > 0 ? labels.costAbout(text) : text
 }
 
-export function buildDigestTierProgressItems(
-  finops: PelagoModelFinopsSummary,
+type DigestTile = { label: string; value: string; note?: string }
+
+/** How the company is doing and what the reader has to do. */
+export function digestTiles(
+  stats: PelagoOperatingDigestStats,
   labels: PelagoDigestLabels
-): ZtcProgressItem[] {
-  const total = finops.totalCalls
-  if (total <= 0) {
-    return []
-  }
-  return finops.byTier
-    .filter((bucket) => bucket.calls > 0)
-    .map((bucket) => {
-      const pct = Math.round((bucket.calls / total) * 100)
-      const rawLabel =
-        bucket.tier === 'economy' || bucket.tier === 'balanced' || bucket.tier === 'frontier'
-          ? labels.tierLabel[bucket.tier]
-          : String(bucket.tier)
-      return {
-        label: clipNonEmpty(rawLabel, 100, String(bucket.tier)),
-        value: bucket.calls,
-        max: total,
-        detail: sliceAtCodeUnitLimit(`${bucket.calls} (${pct}%)`, 160),
-        status: bucket.tier === 'frontier' && pct >= 70 ? 'warn' : 'info'
-      }
-    })
+): DigestTile[] {
+  const cost = digestCostText(stats, labels)
+  return [
+    {
+      label: labels.decisions,
+      value: String(stats.waitingForOwner),
+      note: stats.waitingForOwner > 0 ? labels.decisionsWaiting : labels.decisionsNone
+    },
+    {
+      label: labels.done,
+      value: String(stats.completedDelegations),
+      ...(stats.failedDelegations > 0 ? { note: labels.notDone(stats.failedDelegations) } : {})
+    },
+    {
+      label: labels.underWay,
+      value: String(stats.activeDelegations),
+      ...(stats.stalledDelegations > 0 ? { note: labels.stuck(stats.stalledDelegations) } : {})
+    },
+    {
+      label: labels.problems,
+      value: `${stats.problems}${stats.problemsMayBeMore ? '+' : ''}`,
+      note: stats.problems > 0 ? labels.problemsListed : labels.problemsNone
+    },
+    {
+      label: labels.employees,
+      value: String(stats.totalBots),
+      note:
+        stats.totalBots === 0
+          ? labels.employeesNone
+          : stats.pausedBots > 0
+            ? labels.employeesPaused(stats.pausedBots)
+            : labels.employeesAll
+    },
+    ...(cost
+      ? [
+          {
+            label: labels.cost,
+            value: cost,
+            ...(stats.finopsUnmeteredCalls > 0 ? { note: labels.costNoSubscription } : {})
+          }
+        ]
+      : [])
+  ]
 }
 
-export function buildDigestFailureRows(
-  failures: readonly Pick<ZtcEventEnvelope, 'eventId' | 'type' | 'occurredAt' | 'subject'>[]
+function problemWhat(problem: PelagoDigestProblem, labels: PelagoDigestLabels): string {
+  return problem.times > 1 ? labels.times(problem.what, problem.times) : problem.what
+}
+
+/** The latest problems in words, one line each. */
+export function digestProblemLines(
+  problems: readonly PelagoDigestProblem[],
+  labels: PelagoDigestLabels
+): string[] {
+  return problems
+    .slice(0, MAX_LISTED_PROBLEMS)
+    .map((problem) =>
+      [
+        problemWhat(problem, labels),
+        ...(problem.about ? [problem.about] : []),
+        ...(problem.at === null ? [] : [formatDigestTime(problem.at, labels)])
+      ].join(' \u00b7 ')
+    )
+}
+
+function problemRows(
+  problems: readonly PelagoDigestProblem[],
+  labels: PelagoDigestLabels
 ): ZtcTableRow[] {
-  return failures.slice(0, 3).map((ev, idx) => ({
-    id: clipNonEmpty(ev.eventId, 80, `anomaly-${idx + 1}`),
+  return problems.slice(0, MAX_LISTED_PROBLEMS).map((problem, index) => ({
+    id: clipNonEmpty(problem.id, 80, `problem-${index + 1}`),
     cells: {
-      type: sliceAtCodeUnitLimit(ev.type, 80),
-      subject: ev.subject?.trim() ? sliceAtCodeUnitLimit(ev.subject.trim(), 80) : '—',
-      time: formatDigestUtcStamp(ev.occurredAt).slice(11, 16)
+      what: problemWhat(problem, labels),
+      about: sliceAtCodeUnitLimit(problem.about ?? '-', 80),
+      time: problem.at === null ? '-' : formatDigestTime(problem.at, labels)
     },
-    badge: { column: 'type', tone: ev.type.endsWith('.failed') ? 'error' : 'warn' }
+    badge: { column: 'what', tone: problem.tone }
   }))
 }
 
 export type PelagoDigestRenderParams = {
   hasActivity: boolean
-  eventsTruncated: boolean
   eventFetchLimit: number
-  activeBots: number
-  totalBots: number
-  pausedBots: number
-  completedDelegations: number
-  failedDelegations: number
-  activeDelegations: number
-  stalledDelegations: number
-  pendingProposals: number
-  totalEvents: number
-  failures: readonly Pick<ZtcEventEnvelope, 'eventId' | 'type' | 'occurredAt' | 'subject'>[]
-  totalRules: number
-  activeRules: number
-  circuitBrokenRules: number
-  finops: PelagoModelFinopsSummary | null
-  costLine: string
+  stats: PelagoOperatingDigestStats
+  problems: readonly PelagoDigestProblem[]
   aiNarrative?: string | null
   fallbackNote?: string | null
   labels: PelagoDigestLabels
 }
 
 export function buildDigestCardBlocks(params: PelagoDigestRenderParams): ZtcCardBlock[] {
-  const { labels } = params
-  const eventsValue = params.eventsTruncated ? `${params.totalEvents}+` : String(params.totalEvents)
-  const items: ZtcMetricItem[] = [
-    {
-      label: clipNonEmpty(labels.metricTeam, 80, 'Active Employees'),
-      value: `${params.activeBots}/${params.totalBots}`,
-      delta: sliceAtCodeUnitLimit(labels.metricTeamDelta(params.pausedBots), 40),
-      trend: 'flat'
-    },
-    {
-      label: clipNonEmpty(labels.metricDelegations, 80, 'Delegations Done'),
-      value: String(params.completedDelegations),
-      delta: sliceAtCodeUnitLimit(
-        labels.metricDelegationsDelta(params.activeDelegations, params.stalledDelegations),
-        40
-      ),
-      trend: params.failedDelegations > 0 || params.stalledDelegations > 0 ? 'down' : 'flat'
-    },
-    {
-      label: clipNonEmpty(labels.metricApprovals, 80, 'Pending Approvals'),
-      value: String(params.pendingProposals),
-      delta: sliceAtCodeUnitLimit(labels.metricApprovalsDelta(params.pendingProposals), 40),
-      trend: params.pendingProposals > 0 ? 'up' : 'flat'
-    },
-    {
-      label: clipNonEmpty(labels.metricEvents, 80, 'Events Logged'),
-      value: eventsValue,
-      delta: sliceAtCodeUnitLimit(labels.metricEventsDelta(params.failures.length), 40),
-      trend: params.failures.length > 0 ? 'down' : 'flat'
-    }
-  ]
-  if (params.totalRules > 0 || params.circuitBrokenRules > 0) {
-    items.push({
-      label: clipNonEmpty(labels.metricRules, 80, 'Active Rules'),
-      value: String(params.activeRules),
-      delta: sliceAtCodeUnitLimit(labels.metricRulesDelta(params.circuitBrokenRules), 40),
-      trend: params.circuitBrokenRules > 0 ? 'down' : 'flat'
+  const { labels, stats, problems } = params
+  const items = digestTiles(stats, labels).map(
+    ({ label, value, note }): ZtcMetricItem => ({
+      label: sliceAtCodeUnitLimit(label, 80),
+      value,
+      ...(note ? { delta: sliceAtCodeUnitLimit(note, 40) } : {})
     })
-  }
-  if (params.finops && params.finops.totalCalls > 0) {
-    const shortDelta =
-      params.finops.failoverCalls > 0
-        ? `${labels.finopsFailoversLabel}: ${params.finops.failoverCalls}`
-        : params.finops.measuredCostUsd > 0
-          ? `${labels.finopsMeasuredLabel}: ${formatDigestUsd(params.finops.measuredCostUsd)}`
-          : params.finops.estimatedCostUsd > 0
-            ? `${labels.finopsEstimatedLabel}: ${formatDigestUsd(params.finops.estimatedCostUsd)}`
-            : params.finops.totalQuotaUnits > 0
-              ? `${labels.finopsQuotaLabel}: ${params.finops.totalQuotaUnits}`
-              : ''
-    items.push({
-      label: clipNonEmpty(labels.metricFinopsCalls, 80, 'Model Calls'),
-      value: String(params.finops.totalCalls),
-      ...(shortDelta ? { delta: sliceAtCodeUnitLimit(shortDelta, 40) } : {}),
-      trend: params.finops.failoverCalls > 0 ? 'down' : 'flat'
-    })
-  }
+  )
   const blocks: ZtcCardBlock[] = [{ type: 'metrics', id: 'digest-kpis', items }]
+  const markdown = (id: string, content: string, max = 60_000): void => {
+    blocks.push({ type: 'markdown', id, content: sliceAtCodeUnitLimit(content, max) })
+  }
   if (params.aiNarrative?.trim()) {
-    blocks.push({ type: 'markdown', id: 'digest-ai-summary', content: sliceAtCodeUnitLimit(params.aiNarrative.trim(), 60_000) })
+    markdown('digest-ai-summary', params.aiNarrative.trim())
   } else if (!params.hasActivity) {
-    blocks.push({ type: 'markdown', id: 'digest-empty', content: sliceAtCodeUnitLimit(labels.emptyWindowNote, 60_000) })
+    markdown('digest-empty', labels.nothingHappened)
   }
   if (params.fallbackNote?.trim()) {
-    blocks.push({ type: 'markdown', id: 'digest-ai-fallback', content: sliceAtCodeUnitLimit(params.fallbackNote.trim(), 1_000) })
+    markdown('digest-ai-fallback', params.fallbackNote.trim(), 1_000)
   }
-  if (params.eventsTruncated) {
-    blocks.push({ type: 'markdown', id: 'digest-truncated', content: sliceAtCodeUnitLimit(labels.eventsTruncatedNote(params.eventFetchLimit), 60_000) })
-  }
-  if (params.finops && params.finops.totalCalls > 0) {
-    const tierItems = buildDigestTierProgressItems(params.finops, labels)
-    if (tierItems.length > 0) { blocks.push({ type: 'progress', id: 'digest-tiers', items: tierItems }) }
-    if (params.costLine) { blocks.push({ type: 'markdown', id: 'digest-finops-note', content: params.costLine }) }
-  }
-  if (params.failures.length > 0) {
+  if (problems.length > 0) {
     blocks.push({
       type: 'table',
       id: 'digest-failures',
-      title: sliceAtCodeUnitLimit(labels.failuresTableTitle, 120),
+      title: sliceAtCodeUnitLimit(labels.problemsTitle, 120),
       columns: [
-        { key: 'type', label: clipNonEmpty(labels.colEventType, 80, 'Event') },
-        { key: 'subject', label: clipNonEmpty(labels.colSubject, 80, 'Subject') },
-        { key: 'time', label: clipNonEmpty(labels.colTime, 80, 'Time'), align: 'right' }
+        { key: 'what', label: sliceAtCodeUnitLimit(labels.colProblem, 80) },
+        { key: 'about', label: sliceAtCodeUnitLimit(labels.colAbout, 80) },
+        { key: 'time', label: sliceAtCodeUnitLimit(labels.colTime, 80), align: 'right' }
       ],
-      rows: buildDigestFailureRows(params.failures)
+      rows: problemRows(problems, labels)
     })
   }
+  if (stats.problemsMayBeMore) {
+    markdown('digest-truncated', labels.onlyLatest(params.eventFetchLimit))
+  }
   return blocks
+}
+
+export function digestNumberLines(
+  stats: PelagoOperatingDigestStats,
+  labels: PelagoDigestLabels
+): string[] {
+  return digestTiles(stats, labels).map(({ label, value, note }) =>
+    // A list of numbers in a chat has nothing "below" it.
+    labels.line(label, value, note === labels.problemsListed ? undefined : note)
+  )
 }
 
 export function formatDigestSummaryMarkdown(
   params: PelagoDigestRenderParams & { title: string; windowLabel: string }
 ): string {
-  const { labels } = params
-  const eventsValue = params.eventsTruncated ? `${params.totalEvents}+` : String(params.totalEvents)
-  const lines = [
+  const { labels, stats, problems } = params
+  return [
     labels.chiefPromptLead,
     '',
     `## ${params.title} (${params.windowLabel})`,
-    `- ${labels.metricTeam}: ${params.activeBots}/${params.totalBots} (${labels.metricTeamDelta(params.pausedBots)})`,
-    `- ${labels.metricDelegations}: ${params.completedDelegations} (${labels.metricDelegationsDelta(params.activeDelegations, params.stalledDelegations)}, ${labels.metricDelegationsFailed(params.failedDelegations)})`,
-    `- ${labels.metricApprovals}: ${params.pendingProposals}`,
-    `- ${labels.metricEvents}: ${eventsValue} (${labels.metricEventsDelta(params.failures.length)})`,
-    `- ${labels.metricRules}: ${params.activeRules} (${labels.metricRulesDelta(params.circuitBrokenRules)})`
-  ]
-  if (params.finops && params.finops.totalCalls > 0) {
-    lines.push(
-      params.costLine
-        ? `- ${labels.metricFinopsCalls}: ${params.finops.totalCalls} (${params.costLine})`
-        : `- ${labels.metricFinopsCalls}: ${params.finops.totalCalls}`
-    )
-  }
-  if (params.eventsTruncated) {
-    lines.push('', labels.eventsTruncatedNote(params.eventFetchLimit))
-  }
-  if (!params.hasActivity) {
-    lines.push('', labels.emptyWindowNote)
-  } else if (params.failures.length > 0) {
-    lines.push('', `### ${labels.failuresTableTitle}`)
-    for (const ev of params.failures.slice(0, 3)) {
-      lines.push(
-        `- [${ev.type}] ${ev.subject?.trim() || '—'} (${formatDigestUtcStamp(ev.occurredAt)})`
-      )
-    }
-  }
-  return lines.join('\n')
+    ...digestNumberLines(stats, labels),
+    ...(stats.problemsMayBeMore ? ['', labels.onlyLatest(params.eventFetchLimit)] : []),
+    ...(params.hasActivity ? [] : ['', labels.nothingHappened]),
+    ...(problems.length > 0
+      ? ['', `### ${labels.problemsTitle}`, ...digestProblemLines(problems, labels).map((l) => `- ${l}`)]
+      : [])
+  ].join('\n')
 }

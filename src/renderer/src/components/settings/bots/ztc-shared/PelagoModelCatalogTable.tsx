@@ -129,7 +129,7 @@ export function PelagoModelCatalogTable({
       {globRules.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border/75 bg-muted/20 px-3 py-2 text-2xs pelago-inset-well">
           <span className="font-medium text-muted-foreground">
-            {t('ztc.modelRegistry.globRules', 'Wildcard rules:')}
+            {t('ztc.modelRegistry.globRules', 'Batch match rules:')}
           </span>
           {globRules.map((rule) => (
             <Badge key={rule.pattern} variant="secondary" className="max-w-full">
@@ -224,7 +224,7 @@ export function PelagoModelCatalogTable({
             onClick={onRefresh}
           >
             <RefreshCw className={loading ? 'size-3 animate-spin' : 'size-3'} aria-hidden="true" />
-            {t('ztc.modelRegistry.refreshCatalog', 'Refresh')}
+            {t('ztc.modelRegistry.refreshCatalog', 'Refresh list')}
           </Button>
           <Button
             type="button"
@@ -233,7 +233,7 @@ export function PelagoModelCatalogTable({
             onClick={onOpenAddCustom}
           >
             <Plus className="size-3" aria-hidden="true" />
-            {t('ztc.modelRegistry.addCustom', 'Add custom / glob')}
+            {t('ztc.modelRegistry.addCustom', 'Add custom rule')}
           </Button>
         </div>
       </div>
@@ -268,7 +268,7 @@ export function PelagoModelCatalogTable({
                 <td colSpan={6} className="px-3 py-6 text-center text-xs text-muted-foreground">
                   {t(
                     'ztc.modelRegistry.emptyTable',
-                    'No models match the current filters. Add a custom model or refresh discovery.'
+                    'No models match your filters. Try refreshing the list or adding a custom model.'
                   )}
                 </td>
               </tr>
@@ -309,14 +309,14 @@ export function PelagoModelCatalogTable({
           </Button>
         </div>
       ) : null}
-      <p className="max-w-[72ch] text-3xs leading-relaxed text-muted-foreground">
+      <p
+        className="max-w-[72ch] text-3xs leading-relaxed text-muted-foreground"
+        title={overridesDisplayPath ?? undefined}
+      >
         {t(
           'ztc.modelRegistry.ownerOnlyFootnote',
-          'Owner-only registry. Bots can read allowed models but cannot modify tier classifications.'
+          'Only you can edit model tiers and rules. Employees can view allowed models but cannot change them.'
         )}
-        {overridesDisplayPath ? (
-          <span className="ml-1.5 break-all font-mono opacity-80">({overridesDisplayPath})</span>
-        ) : null}
       </p>
     </section>
   )

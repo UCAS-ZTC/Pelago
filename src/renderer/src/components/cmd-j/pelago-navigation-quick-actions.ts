@@ -131,9 +131,9 @@ export function getPelagoNavigationQuickActions(): CmdJQuickAction[] {
     makeAction(
       'pelago-open-schedules',
       'ztc.cmdJ.openSchedulesTitle',
-      'Open Scheduled Automations',
+      'Open Automations',
       'ztc.cmdJ.openSchedulesDesc',
-      'Have employees do work at set times.',
+      'See and set up everything that runs by itself.',
       CalendarClock,
       'automations schedules cron 定时任务 定时例程 自动化 例程 定時任務 定時排程 自動化',
       nav((s) => s.openAutomationsPage())

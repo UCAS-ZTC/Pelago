@@ -391,11 +391,11 @@ describe('PelagoIdeAgentPanel', () => {
 
     expect(screen.queryByRole('button', { name: 'Review current Git changes for bugs' })).toBeNull()
     expect(
-      screen.getByRole('button', { name: 'Summarize the files and structure of this folder' })
+      screen.getByRole('button', { name: "Summarize this folder's file and directory structure" })
     ).toBeTruthy()
     expect(
       screen.getByRole('button', {
-        name: 'Find key issues, TODOs, or improvements in this workspace'
+        name: 'Check key issues, TODOs, or improvements in this workspace'
       })
     ).toBeTruthy()
 

@@ -179,7 +179,7 @@ export function GeneralQuickChatSection({
       </SearchableSetting>
 
       <SearchableSetting
-        title={t('pelago.settings.pip.enableTitle', 'Non-stealing PiP agent monitor')}
+        title={t('pelago.settings.pip.enableTitle', 'Non-stealing PiP employee monitor')}
         description={t(
           'pelago.settings.pip.enableDesc',
           'Show compact bottom-right live previews with Emergency Stop and Take Over controls while an AI employee automates a browser or desktop task.'
@@ -187,7 +187,7 @@ export function GeneralQuickChatSection({
         keywords={['pip', 'picture in picture', 'monitor', 'emergency stop', 'takeover']}
       >
         <SettingsSwitchRow
-          label={t('pelago.settings.pip.enableTitle', 'Non-stealing PiP agent monitor')}
+          label={t('pelago.settings.pip.enableTitle', 'Non-stealing PiP employee monitor')}
           description={t(
             'pelago.settings.pip.enableDesc',
             'Show compact bottom-right live previews with Emergency Stop and Take Over controls while an AI employee automates a browser or desktop task.'

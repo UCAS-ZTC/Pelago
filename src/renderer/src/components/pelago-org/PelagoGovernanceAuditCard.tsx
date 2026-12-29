@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import { proposalActorWords } from '@/lib/pelago-memory-source'
 import type { PelagoGovernanceAuditRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import { PelagoAuditRollbackConflictDialog } from './PelagoAuditRollbackConflictDialog'
 import { PelagoAuditShellChangesBox } from './PelagoAuditShellChangesBox'
@@ -34,10 +35,12 @@ export function canRollbackAuditEntry(entry: PelagoGovernanceAuditRecord): boole
 export function PelagoGovernanceAuditCard({
   target,
   audits,
+  botNameById,
   onChanged
 }: {
   target: PelagoOrgRpcTarget
   audits: readonly PelagoGovernanceAuditRecord[]
+  botNameById?: ReadonlyMap<string, string>
   onChanged: () => Promise<void>
 }): React.JSX.Element {
   const t = useTranslate()
@@ -91,6 +94,10 @@ export function PelagoGovernanceAuditCard({
               const irreversible = entry.rolledBackAt === null && isAuditEntryIrreversible(entry)
               const hasSnapshot = entry.beforeJson !== null || entry.afterJson !== null
               const display = formatGovernanceRecordDisplay(entry, t)
+              const approvedBy =
+                display.approvedProposalId && entry.authorizedByBotId
+                  ? botNameById?.get(entry.authorizedByBotId)
+                  : undefined
               const localizedReason = formatGovernanceReason(entry.reason, false, t)
               const shellChanges =
                 entry.action === 'exec.shell' ? extractShellWorkspaceChanges(entry.afterJson) : null
@@ -106,9 +113,9 @@ export function PelagoGovernanceAuditCard({
                         <Badge variant="secondary" className="max-w-full">
                           <span className="truncate">
                             {entry.actorKind === 'bot'
-                              ? (entry.actorBotName ??
-                                entry.actorBotId ??
-                                t('ztc.org.audit.botActorFallback', 'Bot'))
+                              ? (entry.actorBotName
+                                ? proposalActorWords(entry.actorBotName)
+                                : t('ztc.org.audit.botActorFallback', 'Bot'))
                               : t('ztc.org.ownerLabel', 'Owner')}
                           </span>
                         </Badge>
@@ -125,6 +132,13 @@ export function PelagoGovernanceAuditCard({
                       >
                         {display.summary}
                       </div>
+                      {approvedBy ? (
+                        <div className="min-w-0 break-words text-2xs text-muted-foreground">
+                          {t('ztc.org.audit.approvedBy', 'Approved by {{name}}', {
+                            name: approvedBy
+                          })}
+                        </div>
+                      ) : null}
                       {localizedReason ? (
                         <div
                           className="line-clamp-2 min-w-0 break-words text-2xs text-muted-foreground"

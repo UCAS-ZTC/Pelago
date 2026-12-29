@@ -112,7 +112,8 @@ export const AUTOMATION_METHODS = [
         action: 'create',
         callerSessionId,
         hasBotTarget: params.bot !== undefined,
-        targetBotId: params.bot?.botId
+        targetBotId: params.bot?.botId,
+        repeats: !params.once
       })
       const bot =
         params.bot &&

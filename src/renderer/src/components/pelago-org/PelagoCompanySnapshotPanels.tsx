@@ -161,7 +161,7 @@ export function PelagoSnapshotImportPreviewPanel({
         </div>
         <div className="rounded-md border border-border/70 bg-background/80 px-2.5 py-1.5">
           <div className="text-3xs text-muted-foreground">
-            {t('pelago.snapshot.diffPipelines', 'SOP Pipelines')}
+            {t('pelago.snapshot.diffPipelines', 'Workflows')}
           </div>
           <div className="font-medium text-foreground">
             +{diff.pipelinesToAdd} / ~{diff.pipelinesToUpdate} / ={diff.pipelinesToSkip}
@@ -205,7 +205,7 @@ export function PelagoSnapshotImportPreviewPanel({
           <span>
             {t(
               'pelago.snapshot.remoteHostSkippedHint',
-              'Remote host safety: {{peers}} A2A peer(s) and {{pipelines}} shell/file-writing pipeline(s) are skipped on remote hosts.',
+              'Remote host safety: {{peers}} A2A peer(s) and {{pipelines}} shell/file-writing workflow(s) are skipped on remote hosts.',
               {
                 peers: diff.remoteSkippedA2aPeerCount,
                 pipelines: diff.remoteSkippedPrivilegedPipelineCount
@@ -221,7 +221,7 @@ export function PelagoSnapshotImportPreviewPanel({
           <span>
             {t(
               'pelago.snapshot.crossHostRefsHint',
-              '{{rules}} event rule(s) and {{pipelines}} pipeline(s) reference specific employee/department/automation IDs — known employees and departments are auto-remapped, and any unresolved targets will be flagged after import.',
+              '{{rules}} event rule(s) and {{pipelines}} workflow(s) reference specific employee/department/automation IDs — known employees and departments are auto-remapped, and any unresolved targets will be flagged after import.',
               { rules: diff.crossHostRuleCount, pipelines: diff.crossHostPipelineCount }
             )}
           </span>
@@ -308,7 +308,7 @@ export function PelagoSnapshotImportPreviewPanel({
             <span className="text-2xs">
               {t(
                 'pelago.snapshot.includeShellRulesAndPipelines',
-                'Include {{count}} shell command rule(s) / shell-gate SOP pipeline(s) (skipped by default for safety)',
+                'Include {{count}} shell command rule(s) / shell-gate workflow(s) (skipped by default for safety)',
                 {
                   count:
                     diff.shellCommandRuleCount +

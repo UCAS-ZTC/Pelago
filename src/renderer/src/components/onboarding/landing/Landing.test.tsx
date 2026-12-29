@@ -45,7 +45,7 @@ describe('[R2-32] Landing empty Projects CTA hierarchy & ModelsSettingsPane sing
     render(<Landing />)
 
     const addProjectBtn = screen.getByRole('button', { name: /Add project/i })
-    const commandCenterBtn = screen.getByRole('button', { name: /Command Center/i })
+    const commandCenterBtn = screen.getByRole('button', { name: /Open Briefing/i })
     const createWorkspaceBtn = screen.getByRole('button', {
       name: /Create workspace/i
     }) as HTMLButtonElement

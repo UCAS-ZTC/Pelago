@@ -130,7 +130,7 @@ export function PelagoPipelineDefaultStateEditor({
           )}
           <span>
             {titleLabel ??
-              t('pelago.pipelines.defaultInputsTitle', 'Default Runtime Inputs ({{n}})', {
+              t('pelago.pipelines.defaultInputsTitle', 'Starting values ({{n}})', {
                 n: validKeys.size
               })}
           </span>
@@ -168,7 +168,7 @@ export function PelagoPipelineDefaultStateEditor({
               {emptyHint ??
                 t(
                   'pelago.pipelines.defaultInputsEmpty',
-                  'Optional fallback values for {{input.*}} variables when running manually or on a Cron schedule.'
+                  'Used when nothing is entered at the start.'
                 )}
             </p>
           ) : (

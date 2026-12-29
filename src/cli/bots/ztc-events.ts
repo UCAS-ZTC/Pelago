@@ -16,6 +16,7 @@ import { RuntimeClientError } from '../runtime/connection/types'
 import { callBots } from './bot'
 import { pelagoCliBotCaller } from './pelago-governance'
 import { buildInlineEventRuleSpec } from './pelago-inline-event-rule'
+import { formatLocalTime } from '../output/local-time'
 
 const READONLY_RULE_EXPORT_KEYS = new Set([
   'createdAt',
@@ -235,7 +236,7 @@ export const ZTC_EVENT_HANDLERS: Record<string, CommandHandler> = {
         : events
             .map(
               (ev) =>
-                `${new Date(ev.occurredAt).toISOString()}  ${ev.type}  depth=${ev.depth}  corr=${ev.correlationId}  id=${ev.eventId}`
+                `${formatLocalTime(ev.occurredAt, true)}  ${ev.type}  depth=${ev.depth}  corr=${ev.correlationId}  id=${ev.eventId}`
             )
             .join('\n')
     )

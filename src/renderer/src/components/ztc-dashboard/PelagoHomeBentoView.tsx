@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { useLiveAccessRequests } from '@/components/activity/inbox/use-live-access-requests'
 import { useLiveDashboardSnapshot } from '@/components/dashboard/snapshot/useLiveDashboardSnapshot'
+import { useNow } from '@/lib/window-activity/use-now'
 import { usePelagoTopBarMounted } from '@/pelago-shell/pelago-topbar-context'
 import {
   PelagoBriefingEmptyState,
@@ -18,6 +19,7 @@ import type {
   PelagoPipelineRun
 } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import { isQuietHeartbeatText } from '../../../../shared/ztc-bots/pelago-attention-triage'
+import { delegationAsksOwner } from '../../../../shared/ztc-bots/pelago-owner-attention'
 import type { ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
 import type { ZtcEventEnvelope, ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
 import { PelagoDepartmentEfficiencyCard } from '../pelago-org/PelagoDepartmentEfficiencyCard'
@@ -30,6 +32,7 @@ import { PelagoBriefingScheduleDialog } from './PelagoBriefingScheduleDialog'
 import { PelagoCardsSection } from './PelagoCardsSection'
 import { PelagoConnectModelStep } from './PelagoConnectModelStep'
 import { PelagoBriefingDigestMenu } from './PelagoDigestControls'
+import { PelagoEmployeeSuggestions } from './PelagoEmployeeSuggestions'
 import { PelagoHomeBentoSideStack } from './PelagoHomeBentoSideStack'
 import { PelagoHomeTeamOpsQuickInitBanner } from './PelagoHomeTeamOpsQuickInitBanner'
 import { PelagoNeedsYouInbox } from './PelagoNeedsYouInbox'
@@ -41,12 +44,11 @@ import {
   readStarterStripDismissed,
   writeStarterStripDismissed
 } from './pelago-dashboard-session-storage'
-import { useFailedSchedulesNotice } from './use-failed-schedules-notice'
 import { usePelagoDigestRunner } from './use-pelago-digest-runner'
 import { usePelagoStarterPipelinesRunner } from './use-pelago-starter-pipelines-runner'
+import { useUnfinishedWorkNotice } from './use-unfinished-work-notice'
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
 
-const ATTENTION_DELEGATION_STATUSES = new Set(['failed', 'escalated', 'stalled', 'submitted'])
 const EMPTY_PIPELINES: readonly PelagoPipelineDefinition[] = []
 const EMPTY_PIPELINE_RUNS: readonly PelagoPipelineRun[] = []
 const NOOP_ASYNC = async (): Promise<void> => {}
@@ -80,6 +82,7 @@ export function PelagoHomeBentoView(props: {
     onRemoveDemoCards, onResetFilters, onSelectDrillDown
   } = props
   const isCompanyDesk = usePelagoTopBarMounted()
+  const minute = useNow(60_000)
   const [dismissedStarterHosts, setDismissedStarterHosts] = useState<Readonly<Record<string, boolean>>>(
     {}
   )
@@ -87,7 +90,7 @@ export function PelagoHomeBentoView(props: {
   const accessRequests = useLiveAccessRequests()
   const needsYouByBotId = useHostBotNeedsYouMap(bots)
   const waitingForModelCount = useBotsWaitingForModel(bots, hostId)
-  const failedSchedules = useFailedSchedulesNotice(hostId, recentEvents)
+  const unfinishedWork = useUnfinishedWorkNotice(hostId, { events: recentEvents, rules: eventRules, runs: pipelineRuns })
   const {
     featuredPipelines,
     startingIds,
@@ -153,7 +156,7 @@ export function PelagoHomeBentoView(props: {
     ACTIVE_DELEGATION_STATUSES.has(d.status)
   ).length
   const attentionDelegationCount = delegations.filter(
-    (d) => ATTENTION_DELEGATION_STATUSES.has(d.status) && !(d.status === 'submitted' && isQuietHeartbeatText(d.summary ?? d.title))
+    (d) => delegationAsksOwner(d, minute)
   ).length
   const hostAccessRequestCount = accessRequests.filter((request) => request.hostId === hostId).length
   let botNeedsYouCount = 0
@@ -235,7 +238,7 @@ export function PelagoHomeBentoView(props: {
     <PelagoSereneIdleHomeView
       hostId={hostId} target={target} offline={offline} bots={bots} chiefBot={chiefBot}
       orgState={orgState} showOverview={showOverview} refreshBusy={refreshBusy}
-      inboxRefreshSeq={inboxRefreshSeq} digestMenu={digestMenu} waitingForModelCount={waitingForModelCount} failedSchedules={failedSchedules}
+      inboxRefreshSeq={inboxRefreshSeq} digestMenu={digestMenu} waitingForModelCount={waitingForModelCount} unfinishedWork={unfinishedWork}
       starterPipelinesStrip={starterPipelinesStrip} onNavigateSection={onNavigateSection}
       onOpenModelRegistry={onOpenModelRegistry} onToggleOverview={onToggleOverview}
       onRefreshAll={onRefreshAll} onRefreshOrg={onRefreshOrg}
@@ -297,7 +300,7 @@ export function PelagoHomeBentoView(props: {
           rawTerminology={orgState?.orgTerminology}
           botCount={bots.length}
           waitingForModelCount={waitingForModelCount}
-          failedScheduleCount={failedSchedules.count}
+          unfinishedWorkCount={unfinishedWork.count}
           pendingApprovalCount={totalNeedsYouCount}
           activeDelegationCount={activeDelegations}
           showOverview={showOverview}
@@ -310,22 +313,15 @@ export function PelagoHomeBentoView(props: {
         <div className="flex justify-end">{digestMenu}</div>
       )}
       <PelagoConnectModelStep waitingCount={waitingForModelCount} onConnect={onOpenModelRegistry} />
-      {failedSchedules.notice}
+      {unfinishedWork.notice}
 
       <div className="grid grid-cols-1 items-stretch gap-3.5 @[68rem]/rail-page:grid-cols-12">
-        <div
-          className={
-            hasAnyActivity ? 'min-w-0 @[68rem]/rail-page:col-span-8' : 'col-span-full min-w-0'
-          }
-        >
+        <div className={hasAnyActivity ? 'min-w-0 space-y-3.5 @[68rem]/rail-page:col-span-8' : 'col-span-full min-w-0'}>
           <PelagoAskChiefBar
-            key={`chief:${hostId}`}
-            hostId={hostId}
-            chiefBot={chiefBot}
-            target={target}
-            onNavigateSection={onNavigateSection}
-            onDispatched={onRefreshOrg}
+            key={`chief:${hostId}`} hostId={hostId} chiefBot={chiefBot} target={target}
+            onNavigateSection={onNavigateSection} onDispatched={onRefreshOrg}
           />
+          <PelagoEmployeeSuggestions hostId={hostId} bots={bots} offline={offline} />
         </div>
         {hasAnyActivity ? (
           <div className="flex min-w-0 flex-col gap-3 @[68rem]/rail-page:col-span-4">

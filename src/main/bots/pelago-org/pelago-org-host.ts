@@ -2,7 +2,8 @@
 import { access } from 'node:fs/promises'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoDepartmentRecord, PelagoGroupMetaRecord } from '../../../shared/ztc-bots/pelago-department-schema'
-import { isPelagoExecutionGovernanceAction, type PelagoGovernanceProposalRecord, type PelagoProposalStatus } from '../../../shared/ztc-bots/pelago-governance-contract'
+import type { PelagoGovernanceProposalRecord, PelagoProposalStatus } from '../../../shared/ztc-bots/pelago-governance-contract'
+import type { PelagoApprovalDesk } from './pelago-approval-desk'
 import { withPelagoApprovalOwnerNotices } from './pelago-approval-owner-notice'
 import { cancelExecutionApprovalsForBot } from './pelago-exec-approval-registry'
 import type { StructuredAgentSessionRequestFailure } from '../../native-chat/agent-session-wire/observations/structured-agent-session-request-failures'
@@ -12,15 +13,18 @@ import { botGroupRoomOfSession } from '../bot-group-runtime'
 import { botOfSessionOrPersona } from '../bot-session-tabs'
 import type { BotsDbWorkerClient } from '../db-worker/bots-db-worker-client'
 import { buildPelagoSupervisorDeps } from './pelago-delegation-session-cancel'
+import { closeOrphanedExecutionRequests, createRuntimeApprovalDesk } from './pelago-approval-desk-runtime'
 import { PelagoDelegationSupervisor } from './pelago-delegation-supervisor'
 import { bindPelagoGroupContextResolver, resolveSafeGroupFolderPath } from './pelago-group-context-registry'
 import { pelagoOrgStoreFile, type PelagoOrgRemote } from './pelago-org-ops'
 import type { PelagoDepartmentUpsertRowInput, PelagoGroupMetaUpsertRowInput } from './pelago-department-queries'
 import type { PelagoAuditAppendInput, PelagoProposalCreateInput } from './pelago-org-store'
+import type { ProposalDecision, ProposalDecisionExtra } from './pelago-proposal-queries'
 
 const STALL_SWEEP_INTERVAL_MS = 30_000
 
 export type PelagoProposalLifecycleEvent =
+  /** It waits for the owner from now on, new or passed on by a manager. */
   | { kind: 'created'; proposal: PelagoGovernanceProposalRecord; silentImPush?: boolean }
   | { kind: 'decided'; proposal: PelagoGovernanceProposalRecord }
 
@@ -33,6 +37,7 @@ export class PelagoOrgHost {
   private stallTimer: ReturnType<typeof setTimeout> | null = null
   private readonly unregisterGroupContext: () => void
   readonly supervisor: PelagoDelegationSupervisor
+  readonly approvals: PelagoApprovalDesk
 
   constructor(
     private readonly deps: {
@@ -51,6 +56,13 @@ export class PelagoOrgHost {
         readUiLanguage: deps.readUiLanguage
       })
     )
+    this.approvals = createRuntimeApprovalDesk({
+      store: () => this.store(),
+      listDepartments: () => this.listDepartments(),
+      runtime: deps.runtime,
+      changed: deps.notify,
+      askOwner: (proposal, silent) => this.askOwner(proposal, silent)
+    })
     this.unregisterGroupContext = bindPelagoGroupContextResolver({
       isDisposed: () => this.disposed,
       findRoom: (sessionId) => botGroupRoomOfSession(this.deps.runtime(), sessionId),
@@ -96,28 +108,9 @@ export class PelagoOrgHost {
       return
     }
     await this.listDepartments().catch(() => [])
-    // In-memory execution approval waiters do not survive process restart; close orphaned pending `exec.*` proposals cleanly.
-    const pending = await this.store()
-      .listProposals('pending', 200)
-      .catch(() => [] as PelagoGovernanceProposalRecord[])
-    for (const prop of pending) {
-      if (!isPelagoExecutionGovernanceAction(prop.action)) {
-        continue
-      }
-      const closed = await this.store()
-        .decideProposal(
-          prop.proposalId,
-          'rejected',
-          'Session ended or app restarted before approval.'
-        )
-        .catch(() => null)
-      if (closed) {
-        this.notifyProposalDecided(closed)
-      }
-    }
-    const hasSweepable = await this.store()
-      .applyStartupGrace()
-      .catch(() => false)
+    await closeOrphanedExecutionRequests(this.store(), (closed) => this.notifyProposalDecided(closed))
+    await this.approvals.resume().catch((error: unknown) => console.warn('[pelago-org] manager requests not resumed', error))
+    const hasSweepable = await this.store().applyStartupGrace().catch(() => false)
     if (hasSweepable && !this.disposed) {
       this.armStallWatchdog()
     }
@@ -184,6 +177,7 @@ export class PelagoOrgHost {
     cancelExecutionApprovalsForBot(botId, `Employee unavailable (${reason}) before approval.`)
     this.deps.runtime().pelagoPrCi?.untrackForBot(botId)
     if (!(await this.hasActiveStore())) { return }
+    await this.approvals.managerUnavailable(botId).catch(() => undefined)
     await this.supervisor.onSubordinateUnavailable(botId, reason).catch((error: unknown) => {
       console.warn('[pelago-org] subordinate unavailable hook failed', error)
     })
@@ -196,6 +190,7 @@ export class PelagoOrgHost {
   }
   recordAudit = (input: PelagoAuditAppendInput) => this.notifySaved(() => this.store().appendAudit(input))
   listAudits = async (limit = 50) => ((await this.hasActiveStore()) ? this.store().listAudits(limit) : [])
+  listFileAuditsBy = async (botId: string, limit = 50) => ((await this.hasActiveStore()) ? this.store().listFileAuditsBy(botId, limit) : [])
   getAudit = async (id: string) => ((await this.hasActiveStore()) ? this.store().getAudit(id) : null)
   markAuditRolledBack = (id: string) => this.notifySaved(() => this.store().markAuditRolledBack(id))
   onProposalEvent(listener: (event: PelagoProposalLifecycleEvent) => void): () => void {
@@ -207,44 +202,49 @@ export class PelagoOrgHost {
       try { listener(event) } catch (err) { console.warn('[pelago-org] proposal listener threw', err) }
     }
   }
+  private askOwner(proposal: PelagoGovernanceProposalRecord, silent: boolean): void {
+    this.emitProposalEvent({ kind: 'created', proposal, ...(silent ? { silentImPush: true } : {}) })
+  }
   createProposal = async (input: PelagoProposalCreateInput, options?: { silentImPush?: boolean }) => {
-    const saved = await this.notifySaved(() => this.store().createProposal(input))
-    this.emitProposalEvent({
-      kind: 'created',
-      proposal: saved,
-      ...(options?.silentImPush ? { silentImPush: true } : {})
-    })
+    const approverBotId = await this.approvals.managerIdFor(input)
+    const saved = await this.notifySaved(() => this.store().createProposal({ ...input, approverBotId }))
+    const silent = options?.silentImPush === true
+    if (saved.approverBotId) { void this.approvals.ask(saved, { silent }) } else { this.askOwner(saved, silent) }
     return saved
   }
+  /** What waits for the owner; requests a manager is asked about are not among them. */
+  listOwnerProposals = async (limit = 50) => (await this.hasActiveStore()) ? this.store().listOwnerProposals(limit) : []
+  listManagerProposals = async () => (await this.hasActiveStore()) ? this.store().listManagerProposals() : []
   listProposals = async (status?: PelagoProposalStatus, limit = 50) =>
     (await this.hasActiveStore()) ? this.store().listProposals(status, limit) : []
+  listMemoryProposals = async (since: number) => (await this.hasActiveStore()) ? this.store().listMemoryProposals(since) : []
   listPendingPipelineProposals = async () =>
     (await this.hasActiveStore()) ? this.store().listPendingPipelineProposals() : []
   getProposal = async (id: string) => ((await this.hasActiveStore()) ? this.store().getProposal(id) : null)
   notifyProposalDecided(proposal: PelagoGovernanceProposalRecord): void {
+    this.approvals.settled(proposal.proposalId)
     this.emitProposalEvent({ kind: 'decided', proposal })
   }
   decideProposal = async (
-    id: string, decision: 'approved' | 'rejected', note?: string | null, options?: { silent?: boolean }
+    id: string, decision: ProposalDecision, note?: string | null, options?: { silent?: boolean; extra?: ProposalDecisionExtra }
   ) => {
-    const saved = await this.notifySaved(() => this.store().decideProposal(id, decision, note))
-    if (saved && !options?.silent) {
-      this.emitProposalEvent({ kind: 'decided', proposal: saved })
-    }
+    const saved = await this.notifySaved(() => this.store().decideProposal(id, decision, note, undefined, options?.extra))
+    if (saved && !options?.silent) { this.notifyProposalDecided(saved) }
     return saved
   }
   decideProposalWithScreenAskId = async (
-    id: string, decision: 'approved' | 'rejected', note?: string | null, expectedScreenAskId?: string, options?: { silent?: boolean }
+    id: string, decision: ProposalDecision, note?: string | null, expectedScreenAskId?: string,
+    options?: { silent?: boolean; extra?: ProposalDecisionExtra }
   ) => {
-    const res = await this.store().decideProposalWithScreenAskId(id, decision, note, expectedScreenAskId)
+    const res = await this.store().decideProposalWithScreenAskId(id, decision, note, expectedScreenAskId, undefined, options?.extra)
     if (res.ok) {
       this.deps.notify()
-      if (!options?.silent) { this.emitProposalEvent({ kind: 'decided', proposal: res.proposal }) }
+      if (!options?.silent) { this.notifyProposalDecided(res.proposal) }
     }
     return res
   }
-  revertProposalToPending = (id: string) =>
-    this.notifySaved(() => this.store().revertProposalToPending(id))
+  revertProposalToPending = (id: string, before?: ProposalDecisionExtra) =>
+    this.notifySaved(() => this.store().revertProposalToPending(id, before))
   listDelegations = async (
     filter: { botId?: string; batchId?: string; activeOnly?: boolean; limit?: number } = {}
   ) => ((await this.hasActiveStore()) ? this.store().listDelegations(filter) : [])
@@ -306,6 +306,7 @@ export class PelagoOrgHost {
 
   dispose(): void {
     this.disposed = true
+    this.approvals.dispose()
     this.unregisterGroupContext()
     if (this.stallTimer) { clearTimeout(this.stallTimer); this.stallTimer = null }
     this.proposalListeners.clear()

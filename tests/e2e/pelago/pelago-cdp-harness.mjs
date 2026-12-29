@@ -265,7 +265,12 @@ export async function createCdpSession(wsUrl) {
       return
     }
     if (msg.method === 'Runtime.exceptionThrown') {
-      errors.push(msg.params?.exceptionDetails?.text ?? 'Uncaught renderer exception')
+      const details = msg.params?.exceptionDetails
+      errors.push(
+        [details?.text ?? 'Uncaught renderer exception', details?.exception?.description]
+          .filter(Boolean)
+          .join(' ')
+      )
     }
   })
   const send = (method, params = {}) =>

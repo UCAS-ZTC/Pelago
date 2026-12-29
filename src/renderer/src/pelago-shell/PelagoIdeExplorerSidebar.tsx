@@ -119,7 +119,7 @@ export function PelagoIdeExplorerSidebar({
     },
     {
       id: 'worktrees',
-      label: t('pelago.topbar.openWorktreeTree', 'Projects & Worktrees'),
+      label: t('pelago.topbar.openWorktreeTree', 'Git & Worktree tree'),
       icon: <FolderGit2 className="size-4" aria-hidden />
     }
   ]

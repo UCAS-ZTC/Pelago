@@ -130,7 +130,9 @@ export function NativeChatMentionChatList({
             <span className="flex min-w-0 items-baseline gap-2">
               <span className="min-w-0 flex-1 truncate">{chat.title}</span>
               {chat.time ? (
-                <span className="shrink-0 text-2xs text-muted-foreground">{chat.time}</span>
+                <span className="shrink-0 whitespace-nowrap text-2xs text-muted-foreground">
+                  {chat.time}
+                </span>
               ) : null}
             </span>
             <span className="block truncate text-xs text-muted-foreground">{chat.line}</span>

@@ -97,7 +97,7 @@ function formatWhen(automation: Automation): string {
     return events.length > 0 ? `runs on events: ${events.join('; ')}` : 'never runs'
   }
   const nextPart = automation.enabled
-    ? `  next: ${new Date(automation.nextRunAt).toISOString()}`
+    ? `  next: ${formatLocalTime(automation.nextRunAt)}`
     : '  next: — (disabled)'
   const schedule = `${formatAutomationSchedule(automation.rrule)}${nextPart}`
   return events.length > 0 ? `${schedule}  also on ${events.length} event(s)` : schedule
@@ -112,7 +112,7 @@ function formatOnce(automation: Automation): string {
   // A reminder: no event, so only its time starts it.
   return (automation.on ?? []).length === 0
     ? `runs once at ${formatLocalTime(by, true)}`
-    : `runs once, on an event or at ${new Date(by).toISOString()}, whichever comes first`
+    : `runs once, on an event or at ${formatLocalTime(by)}, whichever comes first`
 }
 
 /** A bot automation that runs in a chosen chat, as --runs-in takes it, with that chat's saved title. */
@@ -205,7 +205,7 @@ export function formatAutomationShow(result: AutomationShowPayload): string {
         : 'none'
     }`,
     ...(hasAutomationSchedule(automation) && automation.enabled
-      ? [`nextRunAt: ${new Date(automation.nextRunAt).toISOString()}`]
+      ? [`nextRunAt: ${formatLocalTime(automation.nextRunAt)}`]
       : []),
     ...projectLines,
     `workspaceMode: ${automation.workspaceMode}`,
@@ -286,7 +286,7 @@ export function formatAutomationRun(
     `title: ${result.run.title}`,
     `status: ${result.run.status}`,
     `trigger: ${result.run.trigger}`,
-    `scheduledFor: ${new Date(result.run.scheduledFor).toISOString()}`,
+    `scheduledFor: ${formatLocalTime(result.run.scheduledFor)}`,
     ...(result.run.workspaceId ? [`workspaceId: ${result.run.workspaceId}`] : []),
     ...(result.run.terminalSessionId ? [`terminalSessionId: ${result.run.terminalSessionId}`] : []),
     ...(result.run.terminalPaneKey ? [`terminalPaneKey: ${result.run.terminalPaneKey}`] : []),
@@ -326,7 +326,7 @@ export function formatAutomationRuns(result: { runs: AutomationRun[] }): string 
   return result.runs
     .map(
       (run) =>
-        `${run.id}  ${run.automationId}  ${run.status}  ${run.trigger}  ${new Date(run.scheduledFor).toISOString()}\n${run.title}${run.precheckResult ? `\nprecheck: ${formatAutomationRunPrecheck(run)}` : ''}${run.error ? `\nerror: ${run.error}` : ''}`
+        `${run.id}  ${run.automationId}  ${run.status}  ${run.trigger}  ${formatLocalTime(run.scheduledFor)}\n${run.title}${run.precheckResult ? `\nprecheck: ${formatAutomationRunPrecheck(run)}` : ''}${run.error ? `\nerror: ${run.error}` : ''}`
     )
     .join('\n\n')
 }

@@ -326,12 +326,12 @@ describe('Pelago unified encrypted drafts across all editors', () => {
     const editInput = (await screen.findByLabelText('Edit shared memory fact')) as HTMLInputElement
     expect(editInput.value).toBe('Edited vanished fact')
 
-    // Save triggers server conflict -> shows Save as new fact recovery action without losing text!
+    // Save triggers server conflict -> shows Save as new memory recovery action without losing text!
     fireEvent.click(screen.getByRole('button', { name: 'Save fact' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: /Save as new fact/i })).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('button', { name: /Save as new memory/i })).toBeTruthy())
     expect(editInput.value).toBe('Edited vanished fact')
 
-    fireEvent.click(screen.getByRole('button', { name: /Save as new fact/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Save as new memory/i }))
     await waitFor(() => expect(mocks.addSharedMemory).toHaveBeenCalledWith('Edited vanished fact', undefined))
     expect(factEditScopedDrafts.get(draftScopeKey(parts))).toBeUndefined()
   })

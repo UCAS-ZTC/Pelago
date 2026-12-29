@@ -80,7 +80,7 @@ export function McpCustomServerStep({
     addMcpServer(target, { config: withPrefixes(config), ...(workspaces ? { workspaces } : {}) })
   return (
     <div className="scrollbar-sleek min-h-0 space-y-4 overflow-y-auto p-6">
-      <DialogTitle>{t('settings.mcpServers.custom.title', 'Custom server')}</DialogTitle>
+      <DialogTitle>{t('settings.mcpServers.custom.title', 'Custom tool')}</DialogTitle>
       <BotToolEditor
         context={{ platform }}
         host={null}
@@ -89,16 +89,16 @@ export function McpCustomServerStep({
         words={{
           sourceLabel: t(
             'settings.mcpServers.custom.sourceLabel',
-            'Server URL, start command or config'
+            'Tool address, command, or setup text'
           ),
           sourceHint: t(
             'settings.mcpServers.custom.sourceHint',
-            'Paste a server URL, start command or config, or enter the details yourself.'
+            'Paste the tool’s address, command, or config, or fill in the fields below.'
           ),
           nameTaken: (name) =>
             t(
               'settings.mcpServers.custom.nameTaken',
-              'A server named {{name}} already exists. Choose another name.',
+              'A tool named {{name}} already exists. Choose another name.',
               { name }
             )
         }}

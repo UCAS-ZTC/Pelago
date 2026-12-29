@@ -23,7 +23,7 @@ export function NativeChatApprovalTypingGuardBanner({
         )
       : t(
           'pelago.uxGuards.approvalRedirectCue',
-          'Approval waiting — press Enter to redirect the agent, or choose an option below.'
+          'Approval waiting — press Enter to send new instructions, or choose an option below.'
         )
   return (
     <div

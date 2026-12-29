@@ -79,6 +79,8 @@ export type PelagoExecProposalPayload = {
   displayPath?: string
   command?: string
   cwd?: string
+  /** Why the command is run, in the employee's own words: a claim to read beside the command, not a fact. */
+  purpose?: string
   mcpServer?: string
   mcpTool?: string
   url?: string
@@ -101,6 +103,8 @@ export type PelagoExecProposalPayload = {
   matterScope?: PelagoMatterScopeKind
   /** The larger task a matter approval covers, when it is not the one named on the request. */
   matterTaskTitle?: string
+  /** The scheduled task it was asked in, when nobody is in that chat; a manager may answer it. */
+  scheduledTask?: string
 }
 
 export type PelagoExecFileBeforeSnapshot = {
@@ -224,6 +228,9 @@ export type PelagoGovernanceProposalRecord = {
   reason: string | null
   payloadJson: string
   status: PelagoProposalStatus
+  /** The manager it waits for, or who answered it; null when that is the owner. */
+  approverBotId?: string | null
+  /** The answer's note. While it waits for the owner: why the manager passed it on. */
   decisionNote: string | null
   createdAt: number
   decidedAt: number | null
@@ -287,6 +294,8 @@ export const PelagoProposalDecideParams = lazyZodSchema(() =>
     note: z.string().max(400).optional(),
     /** `matter` also approves later requests of the same kind for this matter; absent means this one only. */
     scope: z.enum(['once', 'matter']).optional(),
+    /** On a sheet of memory notes: the notes to write, counted from 0; absent means all of them. */
+    keep: z.array(z.number().int().min(0).max(19)).min(1).max(20).optional(),
     /** Optional ScreenAskID anti-race content hash; mismatch rejects with 409 conflict. */
     expectedScreenAskId: z.string().trim().min(1).max(64).optional()
   })

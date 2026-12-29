@@ -1,6 +1,5 @@
 import { MessageSquare, Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { useAppStore } from '@/store/index'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import {
@@ -59,16 +58,13 @@ export function eventTriggerLine(trigger: AutomationEventTrigger): string {
 /** A bot automation's events, read-only: they are set up and changed by chatting with the bot. */
 export function AutomationBotEventsField({
   triggers,
-  onEditInChat,
-  onCloseEditor
+  onEditInChat
 }: {
   triggers: readonly AutomationEventTrigger[]
   /** Absent when the bot is gone: nothing can change them then. */
   onEditInChat?: () => void
-  onCloseEditor?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const openZtcDashboardPage = useAppStore((s) => s.openZtcDashboardPage)
   return (
     <Field
       className="mb-4"
@@ -84,25 +80,12 @@ export function AutomationBotEventsField({
             </li>
           ))}
         </ul>
-        <div className="flex flex-wrap items-center gap-2">
-          {onEditInChat ? (
-            <Button variant="outline" size="sm" onClick={onEditInChat}>
-              <MessageSquare />
-              {t('automations.botEvents.editInChat', 'Edit in chat')}
-            </Button>
-          ) : null}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              onCloseEditor?.()
-              openZtcDashboardPage('events')
-            }}
-          >
-            <Zap />
-            {t('ztc.events.manageRules', 'Event Rules')}
+        {onEditInChat ? (
+          <Button variant="outline" size="sm" className="self-start" onClick={onEditInChat}>
+            <MessageSquare />
+            {t('automations.botEvents.editInChat', 'Edit in chat')}
           </Button>
-        </div>
+        ) : null}
       </div>
     </Field>
   )

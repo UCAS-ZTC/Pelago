@@ -139,7 +139,7 @@ export function formatTransparentFinopsHeadline(
   if (compactParts.length === 0) {
     compactParts.push(
       localFreeCalls > 0
-        ? `$0.00 (${t('pelago.finops.basis.localFree', 'Local free')})`
+        ? `$0.00 (${t('pelago.finops.basis.localFree', 'Local / Free')})`
         : formatFinopsUsd(0)
     )
   }
@@ -191,7 +191,7 @@ export function formatHonestFinopsSavings(
     (finops.activeTierCount ?? finops.byTier.filter((b) => b.calls > 0).length) <= 1
 
   if (basis === 'single_model_direct' || inferredSingleModel) {
-    const compact = t('pelago.finops.savings.singleModelBadge', 'Single-model direct')
+    const compact = t('pelago.finops.savings.singleModelBadge', 'Single tier only')
     return {
       kind: 'single_model',
       pct: 0,
@@ -211,7 +211,7 @@ export function formatHonestFinopsSavings(
     }
   }
   if (basis === 'unmetered_or_local_only' || inferredUnmetered) {
-    const label = t('pelago.finops.savings.unmeteredOnly', 'No API baseline')
+    const label = t('pelago.finops.savings.unmeteredOnly', 'Nothing to compare yet')
     return {
       kind: 'unmetered',
       pct: 0,
@@ -234,7 +234,7 @@ export function formatHonestFinopsSavings(
       compactBadge: t('ztc.home.bento.savedBadge', '~{{pct}}% saved', { pct }),
       statCardValue: kpiValue,
       kpiHeaderLabel: baseline
-        ? t('pelago.finops.savings.kpiHeaderBaseline', 'vs Configured Baseline')
+        ? t('pelago.finops.savings.kpiHeaderBaseline', 'vs Baseline Model')
         : t('pelago.finops.savings.kpiHeaderRouting', 'Tier Savings'),
       kpiValue,
       kpiCaption: baseline
@@ -275,46 +275,30 @@ export function formatHonestFinopsSavings(
 
 export function formatFinopsTaskKindLabel(taskKind: string, t: FinopsTranslateFn): string {
   switch (taskKind) {
-    case 'report_upward':
-      return t('pelago.finops.taskKind.reportUpward', 'Upward Report')
-    case 'group_triage':
-      return t('pelago.finops.taskKind.groupTriage', 'War Room Triage')
-    case 'delegation_code':
-      return t('pelago.finops.taskKind.delegationCode', 'Coding Delegation')
-    case 'delegation_general':
-      return t('pelago.finops.taskKind.delegationGeneral', 'General Delegation')
-    case 'direct_chat':
-      return t('pelago.finops.taskKind.directChat', 'Direct Chat')
-    case 'look_around':
-      return t('pelago.finops.taskKind.lookAround', 'Background Check-in')
-    case 'tidy_up':
-      return t('pelago.finops.taskKind.tidyUp', 'Memory Tidy-up')
-    default:
-      return taskKind
+    case 'report_upward': return t('pelago.finops.taskKind.reportUpward', 'Upward Report')
+    case 'group_triage': return t('pelago.finops.taskKind.groupTriage', 'Group Triage')
+    case 'delegation_code': return t('pelago.finops.taskKind.delegationCode', 'Coding Delegation')
+    case 'delegation_general': return t('pelago.finops.taskKind.delegationGeneral', 'General Delegation')
+    case 'direct_chat': return t('pelago.finops.taskKind.directChat', 'Direct Chat')
+    case 'look_around': return t('pelago.finops.taskKind.lookAround', 'Background Check-in')
+    case 'tidy_up': return t('pelago.finops.taskKind.tidyUp', 'Memory Tidy-up')
+    case 'vision_probe': return t('pelago.finops.taskKind.visionProbe', 'Image capability check')
+    default: return taskKind
   }
 }
 
 export function formatFinopsRoutingSourceLabel(source: string, t: FinopsTranslateFn): string {
   switch (source) {
-    case 'auto-route':
-      return t('pelago.finops.source.autoRoute', 'Auto-routed')
-    case 'escalation':
-      return t('pelago.finops.source.escalation', 'Auto-escalated')
-    case 'failover':
-      return t('pelago.finops.source.failover', 'Quota failover')
-    case 'policy':
-      return t('pelago.finops.source.policy', 'Policy rule')
-    case 'bot-self':
-      return t('pelago.finops.source.botSelf', 'Employee choice')
-    case 'user':
-      return t('pelago.finops.source.user', 'Manual / explicit')
-    case 'pelago-direct':
-      return t('pelago.finops.source.directChat', 'Direct chat')
-    case 'pelago-direct-naming':
-      return t('pelago.finops.source.sessionNaming', 'Session naming')
-    case 'avatar-generation':
-      return t('pelago.finops.source.avatarGen', 'Avatar generation')
-    default:
-      return source
+    case 'auto-route': return t('pelago.finops.source.autoRoute', 'Auto-routed')
+    case 'escalation': return t('pelago.finops.source.escalation', 'Auto-escalated')
+    case 'failover': return t('pelago.finops.source.failover', 'Quota failover')
+    case 'policy': return t('pelago.finops.source.policy', 'Policy rule')
+    case 'bot-self': return t('pelago.finops.source.botSelf', 'Employee choice')
+    case 'user': return t('pelago.finops.source.user', 'Manual / explicit')
+    case 'pelago-direct': return t('pelago.finops.source.directChat', 'Direct chat')
+    case 'pelago-direct-naming': return t('pelago.finops.source.sessionNaming', 'Session naming')
+    case 'avatar-generation': return t('pelago.finops.source.avatarGen', 'Avatar generation')
+    case 'pelago-vision-probe': return t('pelago.finops.source.visionProbe', 'Image capability check')
+    default: return source
   }
 }

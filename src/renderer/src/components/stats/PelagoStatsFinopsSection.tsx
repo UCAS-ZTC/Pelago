@@ -356,7 +356,7 @@ export function PelagoStatsFinopsSection({
               <p className="min-w-0 flex-1 text-xs text-muted-foreground">
                 {t(
                   'ztc.finops.empty',
-                  'No routed model usage recorded in this window yet. Metrics populate automatically as bots complete turns or model subtasks.'
+                  'No model usage recorded in this period yet. Usage appears here automatically after employees complete chats or tasks.'
                 )}
               </p>
               <Button type="button" variant="outline" size="xs" onClick={handleOpenModelRouting}>

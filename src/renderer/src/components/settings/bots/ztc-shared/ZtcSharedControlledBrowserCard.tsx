@@ -165,7 +165,7 @@ export function ZtcSharedControlledBrowserCard({
           toast.success(
             t(
               'pelago.controlledBrowser.openedToast',
-              'Controlled browser opened in an isolated login profile. Close it after signing in.'
+              'Opened the dedicated employee browser. Sign in, then close the window so employees can continue.'
             )
           )
           await refreshStatus(true)
@@ -218,7 +218,7 @@ export function ZtcSharedControlledBrowserCard({
           toast.success(
             t(
               'pelago.controlledBrowser.clearedToast',
-              'Cleared isolated controlled browser session ({{count}} site(s)).',
+              'Cleared employee browser logins ({{count}} site(s)).',
               { count: res.clearedDomains }
             )
           )
@@ -246,12 +246,12 @@ export function ZtcSharedControlledBrowserCard({
       <div data-pelago-controlled-browser="" className="space-y-1.5 border-t border-border/60 pt-3">
         <span className="flex items-center gap-1.5 text-xs font-medium text-foreground">
           <ShieldCheck className="size-3.5 shrink-0 text-primary" aria-hidden />
-          {t('pelago.controlledBrowser.title', 'Controlled Built-in Browser (Isolated Profile)')}
+          {t('pelago.controlledBrowser.title', 'Dedicated Employee Browser (Isolated)')}
         </span>
         <p className="text-2xs text-muted-foreground">
           {t(
             'pelago.controlledBrowser.remoteHostDisabled',
-            'Owner login and isolated browser session controls are only available on the local desktop host.'
+            'Employee browser login and sign-out controls are only available on the local desktop computer.'
           )}
         </p>
       </div>
@@ -274,7 +274,7 @@ export function ZtcSharedControlledBrowserCard({
         <div className="flex min-w-0 items-center gap-1.5">
           <ShieldCheck className="size-3.5 shrink-0 text-primary" aria-hidden />
           <span className="text-xs font-medium text-foreground">
-            {t('pelago.controlledBrowser.title', 'Controlled Built-in Browser (Isolated Profile)')}
+            {t('pelago.controlledBrowser.title', 'Dedicated Employee Browser (Isolated)')}
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -312,7 +312,7 @@ export function ZtcSharedControlledBrowserCard({
       <p className="text-2xs leading-relaxed text-muted-foreground">
         {t(
           'pelago.controlledBrowser.description',
-          'Built-in employees browse dynamic SaaS/OA/ERP pages in a dedicated isolated browser profile that never reads your personal browser cookies or passwords. When a site requires QR/SMS login or human verification, sign in yourself below—employees never bypass CAPTCHAs and Strict Mode (C) requests approval before clicks or form submissions.'
+          'Built-in employees open websites (such as OA, ERP, or admin dashboards) in a separate browser profile that never touches your personal cookies or passwords. When a site asks for QR/SMS login or CAPTCHA, sign in yourself below—employees never bypass CAPTCHAs, and Strict Mode asks your approval before clicks or form submissions.'
         )}
       </p>
 

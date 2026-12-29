@@ -107,13 +107,13 @@ export function vaultAuditActionLabel(
     case 'acl_changed':
       return t('pelago.vault.audit.aclChanged', 'Access updated')
     case 'proxy_used':
-      return t('pelago.vault.audit.proxyUsed', 'Proxy call')
+      return t('pelago.vault.audit.proxyUsed', 'Called for employee')
     case 'proxy_denied':
-      return t('pelago.vault.audit.proxyDenied', 'Proxy blocked')
+      return t('pelago.vault.audit.proxyDenied', 'Request blocked')
     case 'proxy_tested':
-      return t('pelago.vault.audit.proxyTested', 'Connectivity test')
+      return t('pelago.vault.audit.proxyTested', 'Connection test')
     case 'mcp_injected':
-      return t('pelago.vault.audit.mcpInjected', 'MCP injected')
+      return t('pelago.vault.audit.mcpInjected', 'Filled into tool')
   }
 }
 
@@ -137,7 +137,7 @@ export function formatVaultAuditDetail(
     const field = raw.slice('field='.length)
     const fieldLabel =
       field === 'secretValue'
-        ? t('pelago.vault.passwordShort', 'Password')
+        ? t('pelago.vault.passwordShort', 'Primary Secret')
         : field === 'secondarySecret'
           ? t('pelago.vault.tokenShort', 'Token')
           : field === 'recoveryNotes'
@@ -156,7 +156,7 @@ export function formatVaultAuditDetail(
     const vis = raw.slice('visibility='.length)
     const visLabel =
       vis === 'owner_only'
-        ? t('pelago.vault.aclOwnerOnly', 'Private (Owner only)')
+        ? t('pelago.vault.aclOwnerOnly', 'Private')
         : vis === 'departments'
           ? t('pelago.vault.auditVisDepartments', 'Departments')
           : vis === 'bots'
@@ -171,7 +171,7 @@ export function formatVaultAuditDetail(
     return t('pelago.vault.auditPrunedBot', 'Removed deleted employee access')
   }
   if (raw === 'oauth2_token_ok=true') {
-    return t('pelago.vault.auditOAuthOk', 'OAuth2 token exchange verified')
+    return t('pelago.vault.auditOAuthOk', 'OAuth2 token check passed')
   }
   if (
     raw.includes('host=') ||
@@ -206,7 +206,7 @@ export function formatVaultAuditDetail(
       segments.push(host)
     }
     if (oauthOk === 'true') {
-      segments.push(t('pelago.vault.auditOAuthOk', 'OAuth2 token exchange verified'))
+      segments.push(t('pelago.vault.auditOAuthOk', 'OAuth2 token check passed'))
     } else if (oauthOk === 'false') {
       segments.push(t('pelago.vault.auditOAuthFail', 'OAuth2 token exchange failed'))
     }
@@ -229,8 +229,8 @@ export function formatVaultAuditDetail(
         precheck_denied: t('pelago.vault.auditReasonPrecheck', 'Blocked by pre-execution policy'),
         blocked_or_failed: t('pelago.vault.auditReasonFailed', 'Blocked or request failed'),
         read_only: t('pelago.vault.auditReasonReadOnly', 'Read-only policy'),
-        host_not_allowed: t('pelago.vault.auditReasonHost', 'Host not allowed'),
-        proxy_disabled: t('pelago.vault.auditReasonProxyOff', 'Proxy disabled'),
+        host_not_allowed: t('pelago.vault.auditReasonHost', 'Website not allowed'),
+        proxy_disabled: t('pelago.vault.auditReasonProxyOff', 'Safe forwarding is off'),
         missing_secret: t('pelago.vault.auditReasonMissingSecret', 'Secret field empty'),
         unavailable: t('pelago.vault.auditReasonUnavailable', 'Vault locked')
       }

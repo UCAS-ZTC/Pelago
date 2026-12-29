@@ -11,14 +11,19 @@ import { findChiefBot } from '../../../../shared/ztc-bots/pelago-org-tree'
 import type { PelagoPipelineDefinition } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
 import type { ZtcEventRouteAction } from '../../../../shared/ztc-events/ztc-event-types'
+import { MoreSettings } from '../automations/MoreSettings'
 import { ZtcEventNotifyImActionFields } from './ZtcEventNotifyImActionFields'
 import { ZtcEventRunCommandActionFields } from './ZtcEventRunCommandActionFields'
 import { ZtcEventRunPipelineActionFields } from './ZtcEventRunPipelineActionFields'
 import type { ZtcEventsRpcTarget } from './ztc-events-client'
 
+/** What the instruction can quote, by the name people know it. */
 const TEMPLATE_VAR_CHIPS = [
-  '{{result.status}}', '{{result.score}}', '{{result.summary}}', '{{result.outputPreview}}',
-  '{{payload.actor.name}}', '{{payload.actor.managerName}}', '{{payload.delegationId}}', '{{payload.runId}}'
+  { token: '{{result.summary}}', key: 'ztc.events.editor.route.varSummary', fallback: 'summary' },
+  { token: '{{result.outputPreview}}', key: 'ztc.events.editor.route.varReply', fallback: 'start of the reply' },
+  { token: '{{result.score}}', key: 'ztc.events.editor.route.varScore', fallback: 'score' },
+  { token: '{{payload.actor.name}}', key: 'ztc.events.editor.route.varEmployee', fallback: 'employee' },
+  { token: '{{payload.actor.managerName}}', key: 'ztc.events.editor.route.varManager', fallback: 'manager' }
 ] as const
 
 function extractSeriesForCard(cards: readonly ZtcCardRecord[], cardId: string): { id: string; name: string }[] {
@@ -115,22 +120,24 @@ export function ZtcEventRouteActionFields({
             size="sm"
             density="compact"
             className="w-full"
-            aria-label={t('ztc.events.editor.route.selectBot', 'Select target bot…')}
+            aria-label={t('ztc.events.editor.route.selectBot', 'Choose an employee…')}
           >
             <SelectValue
-              placeholder={t('ztc.events.editor.route.selectBot', 'Select target bot…')}
+              placeholder={t('ztc.events.editor.route.selectBot', 'Choose an employee…')}
             />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="$manager">
-              {t('ztc.events.editor.route.dynamicManager', 'The direct manager of whoever triggered it ($manager)')}
+              {t('ztc.events.editor.route.dynamicManager', 'The direct manager of whoever it concerns')}
             </SelectItem>
             <SelectItem value="$chief">
-              {t('ztc.events.editor.route.dynamicChief', 'Chief of Staff ($chief)')}
+              {t('ztc.events.editor.route.dynamicChief', 'Chief of Staff')}
             </SelectItem>
             {bots.map((bot) => (
               <SelectItem key={bot.id} value={bot.id}>
-                {bot.name}
+                {bot.paused
+                  ? t('ztc.events.editor.route.pausedBot', '{{name}} (paused)', { name: bot.name })
+                  : bot.name}
               </SelectItem>
             ))}
           </SelectContent>
@@ -141,8 +148,19 @@ export function ZtcEventRouteActionFields({
             <span>
               {t(
                 'ztc.events.editor.route.missingBotWarning',
-                'Previous target bot ({{id}}) no longer exists. Pick a new target.',
+                'This employee is no longer here. Choose someone else.',
                 { id: action.botId }
+              )}
+            </span>
+          </div>
+        ) : null}
+        {bots.some((bot) => bot.id === action.botId && bot.paused) ? (
+          <div className="flex items-center gap-1 text-2xs text-ztc-chart-3">
+            <AlertTriangle className="size-3 shrink-0" />
+            <span>
+              {t(
+                'ztc.events.editor.route.pausedBotWarning',
+                'This employee is paused and will not answer. Choose someone else, or let them work again.'
               )}
             </span>
           </div>
@@ -162,31 +180,37 @@ export function ZtcEventRouteActionFields({
           rows={2}
           aria-label={t(
             'ztc.events.editor.route.promptPlaceholder',
-            'Instruction template (supports {{result.*}}, {{payload.*}})'
+            'Tell the employee what to do'
           )}
           value={action.promptTemplate}
           onChange={(e) => onChange({ ...action, promptTemplate: e.target.value })}
           placeholder={t(
             'ztc.events.editor.route.promptPlaceholder',
-            'Instruction template (supports {{result.*}}, {{payload.*}})'
+            'Tell the employee what to do'
           )}
         />
-        <div className="flex flex-wrap items-center gap-1">
-          <span className="text-2xs text-muted-foreground">
-            {t('ztc.events.editor.route.insertVar', 'Insert:')}
-          </span>
-          {TEMPLATE_VAR_CHIPS.map((token) => (
-            <Button
-              key={token}
-              type="button"
-              size="xs"
-              variant="ghost"
-              onClick={() => appendVar(token)}
-            >
-              <code className="text-2xs">{token}</code>
-            </Button>
-          ))}
-        </div>
+        <p className="text-2xs text-muted-foreground">
+          {t(
+            'ztc.events.editor.route.factsAdded',
+            'What happened is added below your words automatically.'
+          )}
+        </p>
+        <MoreSettings label={t('ztc.events.editor.route.insertVar', 'Quote a detail in your words')}>
+          <div className="flex flex-wrap items-center gap-1">
+            {TEMPLATE_VAR_CHIPS.map(({ token, key, fallback }) => (
+              <Button
+                key={token}
+                type="button"
+                size="xs"
+                variant="outline"
+                title={token}
+                onClick={() => appendVar(token)}
+              >
+                {t(key, fallback)}
+              </Button>
+            ))}
+          </div>
+        </MoreSettings>
       </div>
     )
   }
@@ -231,12 +255,14 @@ export function ZtcEventRouteActionFields({
             ) : null}
           </div>
         ) : null}
-        <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-          <Input density="compact" aria-label={cardIdPh} value={action.cardId} onChange={(e) => onChange({ ...action, cardId: e.target.value })} placeholder={cardIdPh} />
-          <Input density="compact" aria-label={seriesIdPh} value={action.seriesId} onChange={(e) => onChange({ ...action, seriesId: e.target.value })} placeholder={seriesIdPh} />
-          <Input density="compact" aria-label={xPh} value={action.xTemplate} onChange={(e) => onChange({ ...action, xTemplate: e.target.value })} placeholder={xPh} />
-          <Input density="compact" aria-label={yPh} value={action.yPath} onChange={(e) => onChange({ ...action, yPath: e.target.value })} placeholder={yPh} />
-        </div>
+        <MoreSettings>
+          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+            <Input density="compact" aria-label={cardIdPh} value={action.cardId} onChange={(e) => onChange({ ...action, cardId: e.target.value })} placeholder={cardIdPh} />
+            <Input density="compact" aria-label={seriesIdPh} value={action.seriesId} onChange={(e) => onChange({ ...action, seriesId: e.target.value })} placeholder={seriesIdPh} />
+            <Input density="compact" aria-label={xPh} value={action.xTemplate} onChange={(e) => onChange({ ...action, xTemplate: e.target.value })} placeholder={xPh} />
+            <Input density="compact" aria-label={yPh} value={action.yPath} onChange={(e) => onChange({ ...action, yPath: e.target.value })} placeholder={yPh} />
+          </div>
+        </MoreSettings>
       </div>
     )
   }
@@ -244,8 +270,8 @@ export function ZtcEventRouteActionFields({
   if (action.kind === 'upsert_card') {
     const selectCardPh = t('ztc.events.editor.route.selectCard', 'Pick existing card…')
     const cardIdPh = t('ztc.events.editor.route.cardIdPlaceholder', 'Target cardId')
-    const titlePh = t('ztc.events.editor.route.titleTemplatePlaceholder', 'titleTemplate')
-    const mdPh = t('ztc.events.editor.route.markdownTemplatePlaceholder', 'markdownTemplate')
+    const titlePh = t('ztc.events.editor.route.titleTemplatePlaceholder', 'Card title')
+    const mdPh = t('ztc.events.editor.route.markdownTemplatePlaceholder', 'Card text')
     return (
       <div className="flex flex-col gap-1.5">
         {cards.length > 0 ? (
@@ -256,11 +282,11 @@ export function ZtcEventRouteActionFields({
             onSelect={(cardId) => onChange({ ...action, cardId })}
           />
         ) : null}
-        <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-          <Input density="compact" aria-label={cardIdPh} value={action.cardId} onChange={(e) => onChange({ ...action, cardId: e.target.value })} placeholder={cardIdPh} />
-          <Input density="compact" aria-label={titlePh} value={action.titleTemplate} onChange={(e) => onChange({ ...action, titleTemplate: e.target.value })} placeholder={titlePh} />
-        </div>
+        <Input density="compact" aria-label={titlePh} value={action.titleTemplate} onChange={(e) => onChange({ ...action, titleTemplate: e.target.value })} placeholder={titlePh} />
         <Textarea rows={2} aria-label={mdPh} value={action.markdownTemplate} onChange={(e) => onChange({ ...action, markdownTemplate: e.target.value })} placeholder={mdPh} />
+        <MoreSettings>
+          <Input density="compact" aria-label={cardIdPh} value={action.cardId} onChange={(e) => onChange({ ...action, cardId: e.target.value })} placeholder={cardIdPh} />
+        </MoreSettings>
       </div>
     )
   }
@@ -288,7 +314,9 @@ export function ZtcEventRouteActionFields({
             </SelectContent>
           </Select>
         ) : null}
-        <Input density="compact" aria-label={autoIdPh} value={action.automationId} onChange={(e) => onChange({ ...action, automationId: e.target.value })} placeholder={autoIdPh} />
+        {automations.length === 0 || (action.automationId && !matchingAuto) ? (
+          <Input density="compact" aria-label={autoIdPh} value={action.automationId} onChange={(e) => onChange({ ...action, automationId: e.target.value })} placeholder={autoIdPh} />
+        ) : null}
       </div>
     )
   }
@@ -313,6 +341,6 @@ export function ZtcEventRouteActionFields({
       />
     )
   }
-  const chainedPlaceholder = t('ztc.events.editor.route.chainedEventPlaceholder', 'Chained eventType')
+  const chainedPlaceholder = t('ztc.events.editor.route.chainedEventPlaceholder', 'Name of the event to send, for example deploy.ready')
   return <Input density="compact" aria-label={chainedPlaceholder} value={action.eventType} onChange={(e) => onChange({ ...action, eventType: e.target.value })} placeholder={chainedPlaceholder} />
 }

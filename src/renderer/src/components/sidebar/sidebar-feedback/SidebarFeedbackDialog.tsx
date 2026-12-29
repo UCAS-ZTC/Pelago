@@ -166,7 +166,7 @@ export function SidebarFeedbackDialog({
           <DialogDescription>
             {t(
               'pelago.feedback.description',
-              'Feedback stays local until you submit an issue on UCAS-ZTC/Pelago. Nothing is sent to upstream orca.dev servers.'
+              'Feedback stays local until you submit an issue on UCAS-ZTC/Pelago. Nothing is sent to any external server.'
             )}
           </DialogDescription>
         </DialogHeader>

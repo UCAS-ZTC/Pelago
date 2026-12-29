@@ -6,6 +6,7 @@ import type { ExecutionHostId } from '../../../../shared/execution-host/executio
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
 import { PelagoAskChiefBar } from './PelagoAskChiefBar'
 import { PelagoConnectModelStep } from './PelagoConnectModelStep'
+import { PelagoEmployeeSuggestions } from './PelagoEmployeeSuggestions'
 import { PelagoHomeBentoSideStack } from './PelagoHomeBentoSideStack'
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
 
@@ -15,7 +16,7 @@ export function PelagoSereneIdleHomeView({
   offline,
   bots,
   waitingForModelCount,
-  failedSchedules,
+  unfinishedWork,
   chiefBot,
   orgState,
   showOverview,
@@ -34,7 +35,7 @@ export function PelagoSereneIdleHomeView({
   offline: boolean
   bots: readonly Bot[]
   waitingForModelCount: number
-  failedSchedules: { count: number; notice: React.JSX.Element }
+  unfinishedWork: { count: number; notice: React.JSX.Element }
   chiefBot: Bot | null
   orgState: PelagoOrgStateSnapshot | null
   showOverview: boolean
@@ -58,7 +59,7 @@ export function PelagoSereneIdleHomeView({
         rawTerminology={orgState?.orgTerminology}
         botCount={bots.length}
         waitingForModelCount={waitingForModelCount}
-        failedScheduleCount={failedSchedules.count}
+        unfinishedWorkCount={unfinishedWork.count}
         pendingApprovalCount={0}
         activeDelegationCount={0}
         showOverview={showOverview}
@@ -69,7 +70,7 @@ export function PelagoSereneIdleHomeView({
         onRefresh={onRefreshAll}
       />
       <PelagoConnectModelStep waitingCount={waitingForModelCount} onConnect={onOpenModelRegistry} />
-      {failedSchedules.notice}
+      {unfinishedWork.notice}
       <PelagoAskChiefBar
         key={`chief:${hostId}`}
         hostId={hostId}
@@ -78,6 +79,7 @@ export function PelagoSereneIdleHomeView({
         onNavigateSection={onNavigateSection}
         onDispatched={onRefreshOrg}
       />
+      <PelagoEmployeeSuggestions hostId={hostId} bots={bots} offline={offline} />
       {starterPipelinesStrip}
       <PelagoHomeBentoSideStack
         hostId={hostId}

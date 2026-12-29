@@ -121,7 +121,7 @@ export function createRuntimeImBridgeApprovalSync(args: {
     readConfig: async () => (await args.configStore.readConfig()).config,
     onProposalEvent: (listener) => args.runtime().pelagoOrg.onProposalEvent(listener),
     decideProposal: (input) => decideAndApplyPelagoProposal(args.runtime(), { ...input, origin: 'im-bridge' }),
-    listPendingProposals: () => args.runtime().pelagoOrg.listProposals('pending', 200),
+    listPendingProposals: () => args.runtime().pelagoOrg.listOwnerProposals(200),
     onExternalCliAskEvent: (listener) => agentHookServer.externalPreToolUseGate.subscribe(listener),
     listPendingExternalCliAsks: () => Promise.resolve(agentHookServer.externalPreToolUseGate.listPendingAsks()),
     resolveExternalCliAsk: (input) => agentHookServer.externalPreToolUseGate.resolveAsk(input),
@@ -190,7 +190,7 @@ export function createRuntimeImBridgeCommandRouter(args: {
     listBots: () => args.runtime().bots.list(),
     listDepartments: () => args.runtime().pelagoOrg.listDepartments(),
     listDelegations: () => args.runtime().pelagoOrg.listDelegations({ limit: 100 }),
-    listPendingProposals: () => args.runtime().pelagoOrg.listProposals('pending', 20),
+    listPendingProposals: () => args.runtime().pelagoOrg.listOwnerProposals(20),
     listPendingExternalCliAsks: () => Promise.resolve(agentHookServer.externalPreToolUseGate.listPendingAsks()),
     decideProposal: (input) => decideAndApplyPelagoProposal(args.runtime(), { ...input, origin: 'im-bridge' }),
     resolveExternalCliAsk: (input) => agentHookServer.externalPreToolUseGate.resolveAsk(input),
@@ -205,8 +205,8 @@ export function createRuntimeImBridgeCommandRouter(args: {
       await args.configStore.setActiveBotId(channel, botId)
       args.notifyChanged()
     },
-    stopBotSession: (bot) => cancelImBotActiveTurn(bot),
-    switchBotModel: (bot, spec) => switchImBotModel(args.runtime(), bot, spec),
+    stopBotSession: (bot, words) => cancelImBotActiveTurn(bot, words),
+    switchBotModel: (bot, spec, words) => switchImBotModel(args.runtime(), bot, spec, words),
     repushPendingApprovals: (ch) => args.approvalSync.repushPendingForChannel(ch),
     generateBriefing: async ({ period, mode }) => {
       const rt = args.runtime()
@@ -261,7 +261,7 @@ export function createRuntimeImBridgeBriefingScheduler(args: {
     readConfig: async () => (await args.configStore.readConfig()).config,
     listBots: () => args.runtime().bots.list(),
     listDelegations: () => args.runtime().pelagoOrg.listDelegations({ limit: 100 }),
-    listPendingProposals: () => args.runtime().pelagoOrg.listProposals('pending', 20),
+    listPendingProposals: () => args.runtime().pelagoOrg.listOwnerProposals(20),
     listRecentEvents: async (sinceMs, limit) =>
       (await args.runtime().ztcEvents.engine.listEvents({ limit })).filter(
         (ev) => ev.occurredAt >= sinceMs

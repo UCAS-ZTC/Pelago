@@ -1,7 +1,6 @@
 // Live shared workspace & linked department deliverable files list for the War Room right-hand Files tab.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertCircle, FileText, Loader2, RefreshCw } from 'lucide-react'
-import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { translate } from '@/i18n/i18n'
@@ -10,21 +9,11 @@ import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { callBotRpc, useStableBotRef } from '@/lib/bot-hosts'
 import { onBotsChanged } from '@/lib/bots-changed-window-event'
 import { cn } from '@/lib/class-names'
-import {
-  openLocalDeliverableOrReveal,
-  revealLocalFileInManager
-} from '@/lib/safe-deliverable-file-open'
 import { botGroupRoomConcerned } from '../../../shared/bots/bot-change-scope'
 import type { BotGroup, BotGroupSharedFileEntry } from '../../../shared/bots/bot-group'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
 import { PelagoWarRoomFileList } from './PelagoWarRoomFileList'
-
-const TIMESTAMP_FORMAT: Intl.DateTimeFormatOptions = {
-  month: 'short',
-  day: 'numeric',
-  hour: 'numeric',
-  minute: '2-digit'
-}
+import { SHARED_FILE_TIME, useSharedFileActions } from './use-shared-file-actions'
 
 const REFRESH_DEBOUNCE_MS = 350
 
@@ -125,48 +114,9 @@ export function PelagoDepartmentFilesSection({
     }
   }, [groupRef.hostId, groupRef.id, loadFiles])
 
-  const formatter = useMemo(() => uiDateTimeFormat(TIMESTAMP_FORMAT, intlLocale), [intlLocale])
+  const formatter = useMemo(() => uiDateTimeFormat(SHARED_FILE_TIME, intlLocale), [intlLocale])
 
-  const copyPath = async (value: string) => {
-    try {
-      await window.api.ui.writeClipboardText(value)
-      toast.success(t('pelago.org.delegation.copiedDeliverablePath', 'Copied deliverable file path.'))
-    } catch {
-      toast.error(t('pelago.feedback.copyFailed', 'Could not copy to clipboard.'))
-    }
-  }
-
-  const handleOpenFile = async (entry: BotGroupSharedFileEntry) => {
-    if (isLocalHost && entry.fullPath) {
-      const opened = await openLocalDeliverableOrReveal(entry.fullPath)
-      if (opened) {
-        return
-      }
-      try {
-        await window.api.ui.writeClipboardText(entry.fullPath)
-        toast.info(
-          t(
-            'pelago.org.delegation.openDeliverableFallbackCopied',
-            'Could not open file directly; copied its path instead.'
-          )
-        )
-      } catch {
-        toast.error(t('pelago.feedback.copyFailed', 'Could not copy to clipboard.'))
-      }
-      return
-    }
-    await copyPath(entry.fullPath ?? entry.relativePath)
-  }
-
-  const handleRevealFile = async (entry: BotGroupSharedFileEntry) => {
-    if (!isLocalHost || !entry.fullPath) {
-      return
-    }
-    const revealed = await revealLocalFileInManager(entry.fullPath)
-    if (!revealed) {
-      await copyPath(entry.fullPath)
-    }
-  }
+  const { copyPath, openFile, revealFile } = useSharedFileActions(isLocalHost)
 
   return (
     <section
@@ -249,8 +199,8 @@ export function PelagoDepartmentFilesSection({
                   files={files}
                   isLocalHost={isLocalHost}
                   formatter={formatter}
-                  onOpenFile={(entry) => void handleOpenFile(entry)}
-                  onRevealFile={(entry) => void handleRevealFile(entry)}
+                  onOpenFile={(entry) => void openFile(entry)}
+                  onRevealFile={(entry) => void revealFile(entry)}
                   onCopyPath={(path) => void copyPath(path)}
                 />
                 {truncated ? (

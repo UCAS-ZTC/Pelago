@@ -106,7 +106,7 @@ export function PelagoCredentialVaultProxyStrip({
       ) : (
         <span className="inline-flex items-center gap-1 text-3xs text-muted-foreground">
           <Shield className="size-2.5 shrink-0 opacity-70" aria-hidden />
-          <span>{t('pelago.vault.proxyOffHint', 'Metadata only · Proxy & MCP off')}</span>
+          <span>{t('pelago.vault.proxyOffHint', 'Saved only · Proxy off')}</span>
         </span>
       )}
     </div>

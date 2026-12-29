@@ -99,8 +99,8 @@ export function useAutomationsPageRefresh({
       }).catch(() => undefined)
       try {
         const nextAutomations = await listAutomationsForTarget(target)
-        // A bot's waits are listed in its sidebar, never with automations.
-        setAutomations(nextAutomations.filter((automation) => !automation.once))
+        // One-time waits stay out of scheduled tasks via listedAutomationRows, and appear in One-time reminders.
+        setAutomations(nextAutomations)
         setAutomationHostTargetKey(getAutomationHostTargetKey(target))
         setFailedAuthorityKeys((current) => {
           if (!current.has(authorityKey)) {

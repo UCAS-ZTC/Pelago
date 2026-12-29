@@ -4,13 +4,17 @@ import { ChevronLeft, Loader2, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { useTranslate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { Bot } from '../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
-import type { PelagoPipelineRun } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import type {
+  PelagoPipelineDefinition,
+  PelagoPipelineRun
+} from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
+import { formatAutomationDateTime } from '../automations/automation-page-parts'
 import { PelagoRecentRunsList } from './PelagoRecentRunsList'
 import { PelagoRunStepTimeline } from './PelagoRunStepTimeline'
 import { PelagoRunTrajectoryActions } from './PelagoRunTrajectoryActions'
@@ -29,6 +33,7 @@ import {
 
 export function PelagoRunTrajectoryPanel({
   runs,
+  pipelines,
   totalRuns,
   selectedRunId,
   bots,
@@ -44,6 +49,7 @@ export function PelagoRunTrajectoryPanel({
   onMutated
 }: {
   runs: readonly PelagoPipelineRun[]
+  pipelines?: readonly PelagoPipelineDefinition[]
   totalRuns?: number
   selectedRunId: string | null
   bots: readonly Bot[]
@@ -59,6 +65,7 @@ export function PelagoRunTrajectoryPanel({
   onMutated: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const intlLocale = useIntlLocale()
   const [busy, setBusy] = useState(false)
   const [nowMs, setNowMs] = useState(() => Date.now())
 
@@ -169,14 +176,18 @@ export function PelagoRunTrajectoryPanel({
           </div>
           {run ? (
             <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-3xs text-muted-foreground tabular-nums">
-              <span>{run.runId}</span>
+              <span title={run.runId}>
+                {formatAutomationDateTime(run.createdAt, t, intlLocale)}
+              </span>
               <span>{formatPipelineDuration(run.startedAt, run.settledAt, effectiveNowMs)}</span>
               <span>${run.totalCostUsd.toFixed(4)}</span>
-              <span>
-                {t('pelago.pipelines.gatesPassedCount', '{{n}} checks passed', {
-                  n: gatesPassed
-                })}
-              </span>
+              {gatesPassed > 0 ? (
+                <span>
+                  {t('pelago.pipelines.gatesPassedCount', '{{n}} checks passed', {
+                    n: gatesPassed
+                  })}
+                </span>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -245,6 +256,9 @@ export function PelagoRunTrajectoryPanel({
         <PelagoRunStepTimeline
           key={`timeline-${selectedRunId}`}
           steps={run ? stepsForRunDisplay(run, steps) : steps}
+          pipelineRootNode={
+            run ? (pipelines?.find((p) => p.pipelineId === run.pipelineId)?.rootNode ?? null) : null
+          }
           bots={bots}
           artifacts={matchedDetail?.artifacts ?? []}
           nowMs={effectiveNowMs}

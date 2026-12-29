@@ -4,6 +4,10 @@ import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { AutomationBotTarget } from '../../shared/automations/automation-definition'
 import { hasAutomationSchedule } from '../../shared/automation-event-triggers'
 import {
+  automationRunFailure,
+  type AutomationRunFailure
+} from '../../shared/automations/history/automation-run-failure-copy'
+import {
   automationResultNoteBody,
   automationResultNoteClientMessageId,
   makeAutomationResultNote,
@@ -44,6 +48,16 @@ export async function leave(
     console.warn('[bots] could not add a run result note to the Chat', error)
     return { error: "The result couldn't be added to the bot's Chat." }
   }
+}
+
+/** Somebody stopped the run: its note says so, and the owner is not told that something went wrong. */
+export async function leaveStopped(
+  deps: BotRunNoteDependencies,
+  result: BotRunResult
+): Promise<{ status: 'dispatch_failed' } & AutomationRunFailure> {
+  const stopped = automationRunFailure('stopped')
+  await leave(deps, result, 'couldNotFinish', stopped.error)
+  return { status: 'dispatch_failed', ...stopped }
 }
 
 function botRunResultNote(

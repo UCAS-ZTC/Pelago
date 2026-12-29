@@ -94,7 +94,7 @@ function WaitRow({
   const wording = useAutomationRunWording(automation)
   const { say } = wording
   const { open, setOpen } = useNativeChatDisclosure(`automation-row:${messageId}`, false)
-  const label = waitRowLabel(state, say)
+  const label = waitRowLabel(state, say, automation)
   const status = waitRowStatus(automation, state, wording)
   const timestamp = waitRowTime(state, madeAt)
   const when = botAutomationWhen(automation)

@@ -106,7 +106,7 @@ describe('ZtcSharedControlledBrowserCard (R2-2)', () => {
     render(<ZtcSharedControlledBrowserCard disabled={false} isLocalHost={false} />)
     expect(
       screen.getByText(
-        'Owner login and isolated browser session controls are only available on the local desktop host.'
+        'Employee browser login and sign-out controls are only available on the local desktop computer.'
       )
     ).toBeTruthy()
     expect(callRuntimeRpcMock).not.toHaveBeenCalled()

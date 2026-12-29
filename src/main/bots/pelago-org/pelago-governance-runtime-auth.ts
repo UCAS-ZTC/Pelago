@@ -13,6 +13,7 @@ import {
   type PelagoGovernanceDecision,
   type PelagoGovernanceRequest
 } from './pelago-governance-gate'
+import { ownerIsAskingInChat } from './pelago-unattended-work'
 
 function isPrivilegedGovernanceMutationForBrowser(request: PelagoGovernanceRequest): boolean {
   if (request.touchesPrivilegePolicy || isPelagoExecutionGovernanceAction(request.action)) {
@@ -198,6 +199,11 @@ export async function authorizePelagoGovernance(
     isOwnerCaller: false,
     callerBot,
     turnActsForOwner: turnFor === 'owner',
+    ownerIsAsking:
+      /^(?:event_rule|pipeline)\./.test(request.action) &&
+      turnFor === 'owner' &&
+      verifiedSessionId !== undefined &&
+      ownerIsAskingInChat(runtime, verifiedSessionId, activeDelegation),
     bots: runtime.bots.list(),
     departments,
     policy: defaults.governancePolicy,

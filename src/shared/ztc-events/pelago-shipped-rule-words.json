@@ -1,0 +1,459 @@
+[
+  [
+    "Ask an employee to look when something fails",
+    "Routine & Worker Failure Triage"
+  ],
+  [
+    "出错时叫员工来查",
+    "例程与 Worker 故障自动排查"
+  ],
+  [
+    "出錯時叫員工來查",
+    "例程與 Worker 故障自動排查"
+  ],
+  [
+    "When a scheduled task or a background task fails, the chosen employee looks for the cause.",
+    "Automatically wake your bot when any routine or worker fails."
+  ],
+  [
+    "When a scheduled task, a background task or an employee reply fails, the chosen employee looks for the cause.",
+    "Automatically wake your bot when any routine, worker or chat turn fails."
+  ],
+  [
+    "定时任务或后台任务出错时，叫指定的员工来查原因。",
+    "当任意例程或后台 Worker 失败时，自动唤醒指定 Bot 分析根因。",
+    "当任意例程或后台 Worker 失败时，自动唤醒指定员工分析根因。"
+  ],
+  [
+    "定时任务、后台任务或员工回复出错时，叫指定的员工来查原因。",
+    "当任意例程、后台 Worker 或对话轮次失败时，自动唤醒指定员工分析根因。"
+  ],
+  [
+    "定時任務或背景任務出錯時，叫指定的員工來查原因。",
+    "當任意例程或背景 Worker 失敗時，自動喚醒指定 Bot 分析根因。",
+    "當任意例行任務或背景 Worker 失敗時，自動喚醒指定員工分析根因。"
+  ],
+  [
+    "定時任務、背景任務或員工回覆出錯時，叫指定的員工來查原因。",
+    "當任意例行任務、背景 Worker 或對話輪次失敗時，自動喚醒指定員工分析根因。"
+  ],
+  [
+    "Ask an employee to look",
+    "Wake triage bot",
+    "Wake review bot on CI fail"
+  ],
+  [
+    "叫员工来查",
+    "失败后立即唤醒排查 Bot",
+    "失败后立即唤醒排查员工",
+    "唤醒排查 Bot",
+    "唤醒排查员工"
+  ],
+  [
+    "叫員工來查",
+    "失敗後立即喚醒排查 Bot",
+    "失敗後立即喚醒排查員工",
+    "喚醒排查 Bot",
+    "喚醒排查員工"
+  ],
+  [
+    "Something failed. Find out why and suggest a fix.",
+    "Routine/worker failed ({{event.type}}), result: {{result}}. Please analyze and suggest a fix.",
+    "Something failed ({{event.type}}), result: {{result}}. Please analyze and suggest a fix."
+  ],
+  [
+    "有件事出错了。请查明原因，并提出修复建议。",
+    "例程或后台 Worker 执行失败（{{event.type}}），返回值：{{result}}。请快速定位原因并给出修复建议。",
+    "执行失败（{{event.type}}），返回值：{{result}}。请快速定位原因并给出修复建议。"
+  ],
+  [
+    "有件事出錯了。請查明原因，並提出修復建議。",
+    "例程或背景 Worker 執行失敗（{{event.type}}），回傳值：{{result}}。請快速定位原因並提供修復建議。",
+    "執行失敗（{{event.type}}），回傳值：{{result}}。請快速定位原因並提供修復建議。"
+  ],
+  [
+    "Ask an employee to look when code checks fail",
+    "PR CI Failure Alert"
+  ],
+  [
+    "代码检查没通过时叫员工来看",
+    "PR CI 检查失败自动提醒"
+  ],
+  [
+    "程式碼檢查沒通過時叫員工來看",
+    "PR CI 檢查失敗自動提醒"
+  ],
+  [
+    "When the automatic checks of a pull request fail, an employee finds out why and suggests a fix.",
+    "Automatically wake a bot when local PR checks finish with failures."
+  ],
+  [
+    "代码合并请求（PR）的自动检查没通过时，叫一位员工来看原因并提出修改办法。",
+    "当本地监控到 PR CI 检查未通过时，自动唤醒指定 Bot 查看日志并给出修复思路。",
+    "当本地监控到 PR CI 检查未通过时，自动唤醒指定员工查看日志并给出修复思路。"
+  ],
+  [
+    "程式碼合併請求（PR）的自動檢查沒通過時，叫一位員工來看原因並提出修改辦法。",
+    "當本機監控到 PR CI 檢查未通過時，自動喚醒指定 Bot 檢視日誌並提供修復思路。",
+    "當本機監控到 PR CI 檢查未通過時，自動喚醒指定員工檢視日誌並提出修復思路。"
+  ],
+  [
+    "叫员工来看",
+    "CI 失败时唤醒审查 Bot",
+    "CI 失败时唤醒审查员工"
+  ],
+  [
+    "叫員工來看",
+    "CI 失敗時喚醒審查 Bot",
+    "CI 失敗時喚醒審閱員工"
+  ],
+  [
+    "The automatic checks of a pull request did not pass. Read the logs, find out why and suggest a fix.",
+    "PR checks failed ({{subject}}). Result: {{result}}. Please inspect logs and propose a fix."
+  ],
+  [
+    "一个代码合并请求（PR）的自动检查没通过。请看日志，查明原因，并提出修改办法。",
+    "检测到 PR 检查失败（{{subject}}），详情：{{result}}。请分析失败日志并协助修复。"
+  ],
+  [
+    "一個程式碼合併請求（PR）的自動檢查沒通過。請看日誌，查明原因，並提出修改辦法。",
+    "偵測到 PR 檢查失敗（{{subject}}），詳情：{{result}}。請分析失敗日誌並協助修復。"
+  ],
+  [
+    "Tell an employee when a task scores low",
+    "Eval Return Router"
+  ],
+  [
+    "任务得分低时通知员工",
+    "评测返回值分级路由"
+  ],
+  [
+    "任務得分低時通知員工",
+    "評測回傳值分級路由"
+  ],
+  [
+    "After each scheduled task, its score goes on a Home card at no model cost. Below 90, an employee is asked to find out why. The task result must contain a score.",
+    "Append score to live chart (0-token) and wake a bot when score < 90.",
+    "Append score to a live chart card (0-token) and wake a bot when score < 90.",
+    "Update the summary card with the latest score (0 tokens) and wake an employee if the score is below 90."
+  ],
+  [
+    "定时任务完成后，把得分记到首页卡片，不消耗模型额度；低于 90 分就叫员工来查原因。任务结果里要带有分数。",
+    "零 Token 将分数追加到实时曲线卡片；当得分低于 90 分时自动唤醒 Bot 排查回归。",
+    "零 Token 将分数追加到实时曲线卡片；当得分低于 90 分时自动唤醒员工排查回归。",
+    "零 Token 将最新得分写入摘要卡片，低于 90 分时自动唤醒员工排查回归。"
+  ],
+  [
+    "定時任務完成後，把得分記到首頁卡片，不消耗模型額度；低於 90 分就叫員工來查原因。任務結果裡要帶有分數。",
+    "零 Token 將分數追加至即時曲線卡片；當得分低於 90 分時自動喚醒 Bot 排查回歸。",
+    "零 Token 將分數追加至即時曲線卡片；當得分低於 90 分時自動喚醒員工排查回歸。",
+    "零 Token 將最新得分寫入摘要卡片，低於 90 分時自動喚醒員工排查回歸。"
+  ],
+  [
+    "Put the score on a Home card",
+    "Append score to Dashboard chart (0-token)",
+    "Update Eval Summary card on Dashboard (0-token)"
+  ],
+  [
+    "把得分记到首页卡片",
+    "追加得分到实时图表卡片（零 Token）",
+    "更新评测摘要卡片（零 Token）"
+  ],
+  [
+    "把得分記到首頁卡片",
+    "追加得分至即時圖表卡片（零 Token）",
+    "更新評測摘要卡片（零 Token）"
+  ],
+  [
+    "Below 90, ask an employee to look",
+    "Wake bot when result.score < 90"
+  ],
+  [
+    "低于 90 分时，叫员工来查",
+    "当 result.score < 90 时唤醒 Bot",
+    "当 result.score < 90 时唤醒员工"
+  ],
+  [
+    "低於 90 分時，叫員工來查",
+    "當 result.score < 90 時喚醒 Bot",
+    "當 result.score < 90 時喚醒員工"
+  ],
+  [
+    "This scheduled task scored {{result.score}}, which is below 90. Find out why and suggest how to do better.",
+    "Evaluation regression detected (score={{result.score}}). Please analyze and propose a fix."
+  ],
+  [
+    "这次定时任务只得了 {{result.score}} 分，低于 90 分。请查明原因，并提出改进办法。",
+    "检测到评测分数回归（score={{result.score}}），请分析原因并提出修复方案。"
+  ],
+  [
+    "這次定時任務只得了 {{result.score}} 分，低於 90 分。請查明原因，並提出改進辦法。",
+    "偵測到評測分數回歸（score={{result.score}}），請分析原因並提出修復方案。"
+  ],
+  [
+    "This run finished with a score of **{{result.score}}**.",
+    "Run `{{payload.runId}}` finished with score **{{result.score}}**.",
+    "The run (`{{payload.runId}}`) finished with a score of **{{result.score}}** and status `{{result.status}}`.",
+    "Run `{{payload.runId}}` finished with score **{{result.score}}** (`{{result.status}}`)."
+  ],
+  [
+    "这次运行已完成，得分 **{{result.score}}**。",
+    "批次 `{{payload.runId}}` 完成，得分 **{{result.score}}**。",
+    "批次 `{{payload.runId}}` 完成，得分 **{{result.score}}**（`{{result.status}}`）。",
+    "这次运行（`{{payload.runId}}`）已完成，得分 **{{result.score}}**，状态 `{{result.status}}`。"
+  ],
+  [
+    "這次執行已完成，得分 **{{result.score}}**。",
+    "這次執行（`{{payload.runId}}`）已完成，得分 **{{result.score}}**，狀態 `{{result.status}}`。"
+  ],
+  [
+    "Tell an employee when a background task fails",
+    "Worker Failure Triage"
+  ],
+  [
+    "后台任务失败时通知员工",
+    "Worker 失败自动排查"
+  ],
+  [
+    "背景任務失敗時通知員工",
+    "Worker 失敗自動排查"
+  ],
+  [
+    "When a background task fails, the employee you choose gets the error summary right away and looks into it.",
+    "Wake a specialist bot immediately whenever a background worker fails."
+  ],
+  [
+    "后台任务失败后，马上把错误摘要交给你指定的员工去查。",
+    "任意后台 Worker 任务异常失败时，立即唤醒指定 Bot 定位排查。",
+    "任意后台 Worker 任务异常失败时，立即唤醒指定员工定位排查。"
+  ],
+  [
+    "背景任務失敗後，馬上把錯誤摘要交給你指定的員工去查。",
+    "任意背景 Worker 任務異常失敗時，立即喚醒指定 Bot 定位排查。",
+    "任意背景 Worker 任務異常失敗時，立即喚醒指定員工定位排查。"
+  ],
+  [
+    "A background task failed. Find out why and suggest a fix.",
+    "Worker {{payload.fromHandle}} failed (dispatch {{payload.dispatchId}}). Summary: {{result.summary}}"
+  ],
+  [
+    "一个后台任务失败了。请查明原因，并提出修复建议。",
+    "后台 Worker {{payload.fromHandle}} 执行失败（dispatch {{payload.dispatchId}}）。摘要：{{result.summary}}"
+  ],
+  [
+    "一個背景任務失敗了。請查明原因，並提出修復建議。",
+    "背景 Worker {{payload.fromHandle}} 執行失敗（dispatch {{payload.dispatchId}}）。摘要：{{result.summary}}"
+  ],
+  [
+    "Update a card with data from another program",
+    "Local Training Webhook -> Card",
+    "Local Webhook -> Live Card"
+  ],
+  [
+    "用其他程序的数据更新卡片",
+    "本地训练 Webhook → 实时卡片",
+    "本地 Webhook → 实时简报卡片"
+  ],
+  [
+    "用其他程式的資料更新卡片",
+    "本機訓練 Webhook → 即時卡片",
+    "本機 Webhook → 即時簡報卡片"
+  ],
+  [
+    "When a script or program on your computer sends data, a Home card is created or updated at no model cost. Turn on receiving below first.",
+    "Update a live chart card at 0 LLM cost whenever a local script posts JSON.",
+    "Auto-create and update a shared live card at 0 LLM cost whenever a local script posts JSON."
+  ],
+  [
+    "你电脑上的脚本或程序发来数据后，首页卡片会自动新建或更新，不消耗模型额度。要先打开下方的接收开关。",
+    "本地脚本通过 HTTP 推送 JSON 指标时，零大模型成本实时刷新图表卡片。",
+    "本地脚本通过 HTTP 推送 JSON 数据时，零大模型成本自动创建或刷新实时简报卡片。"
+  ],
+  [
+    "你電腦上的腳本或程式發來資料後，首頁卡片會自動新增或更新，不消耗模型額度。要先開啟下方的接收開關。",
+    "本機腳本透過 HTTP 推送 JSON 指標時，零大模型成本即時刷新圖表卡片。",
+    "本機腳本透過 HTTP 推送 JSON 資料時，零大模型成本自動建立或更新即時簡報卡片。"
+  ],
+  [
+    "Update the card with the data received",
+    "Patch chart point from webhook result",
+    "Upsert live card from webhook payload"
+  ],
+  [
+    "用收到的数据更新卡片",
+    "从 Webhook 返回值追加曲线数据点",
+    "按 Webhook 数据更新实时简报卡片"
+  ],
+  [
+    "用收到的資料更新卡片",
+    "從 Webhook 回傳值追加曲線資料點",
+    "依 Webhook 資料更新即時簡報卡片"
+  ],
+  [
+    "Step: {{result.step}}\n\nValue: {{result.value}}\n\n{{result.summary}}",
+    "Step **{{result.step}}** reported `{{result.value}}`.",
+    "Latest event **{{event.type}}** (`{{subject}}`): step **{{result.step}}**, value `{{result.value}}`.\n\n{{result.summary}}"
+  ],
+  [
+    "步骤：{{result.step}}\n\n数值：{{result.value}}\n\n{{result.summary}}",
+    "步数 **{{result.step}}** 上报数值 `{{result.value}}`。",
+    "最新事件 **{{event.type}}**（`{{subject}}`）：步数 **{{result.step}}**，上报数值 `{{result.value}}`。\n\n{{result.summary}}"
+  ],
+  [
+    "步驟：{{result.step}}\n\n數值：{{result.value}}\n\n{{result.summary}}",
+    "步數 **{{result.step}}** 上報數值 `{{result.value}}`。",
+    "最新事件 **{{event.type}}**（`{{subject}}`）：步數 **{{result.step}}**，上報數值 `{{result.value}}`。\n\n{{result.summary}}"
+  ],
+  [
+    "Tell someone when a delegated task is in trouble",
+    "Subordinate Failure / Stall → Wake Direct Manager"
+  ],
+  [
+    "Note delegated tasks in trouble on a card",
+    "Subordinate Failure / Stall → Escalation Briefing Card",
+    "Delegation Failure / Stall → Live Alert Card"
+  ],
+  [
+    "下级任务出问题时提醒",
+    "下级失败/超时 → 自动唤醒直属上级"
+  ],
+  [
+    "下級任務出問題時提醒",
+    "下級失敗/逾時 → 自動喚醒直屬上級"
+  ],
+  [
+    "When a delegated task fails, stops making progress or needs a manager, somebody is told. The direct manager is also told automatically.",
+    "Automatically route failed, stalled, or escalated subordinate delegations upward to $manager."
+  ],
+  [
+    "When a delegated task fails, stops making progress or needs a manager, it is noted on a Home card. The direct manager is told separately and automatically.",
+    "Log failed, stalled, or escalated subordinate delegations to a 0-token shared Command Center briefing card (superiors are already woken by PelagoDelegationSupervisor).",
+    "Record failed, stalled, or escalated subordinate delegations on a 0-token shared Briefing escalation card (superiors are already woken by PelagoDelegationSupervisor).",
+    "Record failed, stalled, or escalated subordinate delegations on a shared Live Alert Card (managers are already notified automatically by the Delegation Supervisor)."
+  ],
+  [
+    "下级任务失败、超时没有进展或需要上级协助时提醒。直属上级也会自动收到通知。",
+    "当任意下级委派失败、看门狗超时或阻塞升级时，自动沿组织汇报链唤醒 $manager 介入处理。"
+  ],
+  [
+    "下級任務失敗、逾時沒有進展或需要上級協助時提醒。直屬上級也會自動收到通知。",
+    "當任意下級委派失敗、看門狗逾時或阻塞升級時，自動沿組織彙報鏈喚醒 $manager 介入處理。"
+  ],
+  [
+    "Tell someone",
+    "Wake direct active manager ($manager)"
+  ],
+  [
+    "Update the alert card",
+    "Update shared escalation briefing card (0-token)",
+    "Update shared Delegation Alert card (0-token)"
+  ],
+  [
+    "发出提醒",
+    "唤醒直属活跃上级 ($manager)"
+  ],
+  [
+    "發出提醒",
+    "喚醒直屬活躍上級 ($manager)"
+  ],
+  [
+    "{{payload.actor.name}} has a problem with the task \"{{payload.title}}\". Look into it, then retry it or give it to someone else.",
+    "Subordinate {{payload.actor.name}} triggered {{event.type}} on delegation {{payload.delegationId}}. Detail: {{result}}. Please triage or reassign."
+  ],
+  [
+    "{{payload.actor.name}} has a problem with the task \"{{payload.title}}\".\n\n{{result.error}}{{result.reason}}\n\nYou can retry it or give it to someone else.",
+    "Subordinate **{{payload.actor.name}}** triggered `{{event.type}}` on delegation `{{payload.delegationId}}`.\n\nDetail: {{result}}",
+    "The task of {{payload.actor.name}} (`{{payload.delegationId}}`) has a problem: `{{event.type}}`.\n\nDetails: {{result}}\n\nYou can retry it or give it to someone else."
+  ],
+  [
+    "{{payload.actor.name}}的任务「{{payload.title}}」出了问题。请查明原因，然后重试或改派给别人。",
+    "下级 {{payload.actor.name}} 在委派 {{payload.delegationId}} 上触发了 {{event.type}}，详情：{{result}}。请及时排查、重试或改派。"
+  ],
+  [
+    "{{payload.actor.name}}的任务「{{payload.title}}」出了问题。\n\n{{result.error}}{{result.reason}}\n\n你可以重试，或改派给别人。",
+    "{{payload.actor.name}} 的任务（`{{payload.delegationId}}`）出了问题：`{{event.type}}`。\n\n详情：{{result}}\n\n你可以重试，或改派给别人。"
+  ],
+  [
+    "{{payload.actor.name}}的任務「{{payload.title}}」出了問題。請查明原因，然後重試或改派給別人。",
+    "下級 {{payload.actor.name}} 於委派 {{payload.delegationId}} 上觸發了 {{event.type}}，詳情：{{result}}。請及時排查、重試或改派。"
+  ],
+  [
+    "{{payload.actor.name}}的任務「{{payload.title}}」出了問題。\n\n{{result.error}}{{result.reason}}\n\n你可以重試，或改派給別人。",
+    "{{payload.actor.name}} 的任務（`{{payload.delegationId}}`）出了問題：`{{event.type}}`。\n\n詳情：{{result}}\n\n你可以重試，或改派給別人。"
+  ],
+  [
+    "Something happened that needs a look. Read what is below and handle it.",
+    "Event {{event.type}} finished with result {{result}}. Please inspect and take action.",
+    "Event {{event.type}} triggered with result: {{result}}"
+  ],
+  [
+    "有一件事需要处理。请看下面的内容，然后处理好。",
+    "事件 {{event.type}} 已触发，返回结果：{{result}}。请检查并采取相应措施。"
+  ],
+  [
+    "有一件事需要處理。請看下面的內容，然後處理好。",
+    "事件 {{event.type}} 已觸發，回傳結果：{{result}}。請檢查並採取相應措施。"
+  ],
+  [
+    "Ask an employee when the conditions match",
+    "Wake Bot on Match"
+  ],
+  [
+    "符合条件时叫员工处理",
+    "命中条件时唤醒 Bot",
+    "命中条件时唤醒员工"
+  ],
+  [
+    "符合條件時叫員工處理",
+    "命中條件時喚醒 Bot",
+    "命中條件時喚醒員工"
+  ],
+  [
+    "Task score · {{payload.automationName}}",
+    "Eval Summary · {{payload.automationName}}"
+  ],
+  [
+    "任务得分 · {{payload.automationName}}",
+    "评测摘要 · {{payload.automationName}}"
+  ],
+  [
+    "任務得分 · {{payload.automationName}}",
+    "評測摘要 · {{payload.automationName}}"
+  ],
+  [
+    "From a program on this computer",
+    "Local Webhook · {{event.type}}",
+    "From a local program · {{event.type}}"
+  ],
+  [
+    "本机程序通知",
+    "本地 Webhook · {{event.type}}",
+    "本机程序通知 · {{event.type}}"
+  ],
+  [
+    "本機程式通知",
+    "本機程式通知 · {{event.type}}"
+  ],
+  [
+    "Delegated task alert · {{payload.title}}",
+    "Delegation Escalation Alert",
+    "Delegated task alert · {{event.type}}",
+    "Delegation Alert · {{event.type}}"
+  ],
+  [
+    "下级任务提醒 · {{payload.title}}",
+    "委派升级告警",
+    "委派升级告警 · {{event.type}}",
+    "下级任务提醒 · {{event.type}}"
+  ],
+  [
+    "下級任務提醒 · {{payload.title}}",
+    "委派上報警示",
+    "委派上報警示 · {{event.type}}",
+    "下級任務提醒 · {{event.type}}"
+  ],
+  [
+    "{{payload.actor.name}}",
+    "{{event.type}} · {{payload.delegationId}}"
+  ]
+]

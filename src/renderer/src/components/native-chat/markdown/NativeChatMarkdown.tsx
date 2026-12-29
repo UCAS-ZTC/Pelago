@@ -19,9 +19,16 @@ import {
   MarkdownListItem,
   markdownNodeDirection
 } from '@/components/comment-markdown/markdown-text-direction'
+import { usePelagoWorkspaceTier } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { cn } from '@/lib/class-names'
 import { withoutPendingNativeChatVisualDirectiveTail } from '../../../../../shared/native-chat/visuals/native-chat-visual-directive'
 import { NativeChatMarkdownCodeBlockContext } from './native-chat-markdown-code-block-context'
+import { copyShortenedFilePathSelection } from './native-chat-short-file-path'
+import {
+  NativeChatShortFileLink,
+  resolveShortenedInlineCodeLink
+} from './NativeChatShortFileLink'
+import { useNativeChatBotAnswers } from '../messages/rows/native-chat-bot-answer-context'
 import { useNativeChatVisualMarkdownExtension } from '../media/visuals/native-chat-visual-markdown-extension'
 import {
   useNativeChatFileLinkExists,
@@ -87,6 +94,8 @@ type NativeChatMarkdownProps = Omit<
   fadeAnimates?: boolean
   /** False keeps Markdown images and embedded media as links instead of auto-loading URLs. */
   renderImages?: boolean
+  /** Override whether openable inline-code absolute file paths shorten to their file name. */
+  shortenAbsoluteFileLinks?: boolean
 }
 
 const NO_NAMES: readonly string[] = []
@@ -214,7 +223,8 @@ function createNativeChatImageExtension(
   everyone: boolean,
   slackMentions: boolean,
   slackPeople: SlackPeople | null,
-  renderImages: boolean
+  renderImages: boolean,
+  shortenInlinePaths: boolean
 ): CommentMarkdownExtension {
   const Anchor = createDocumentCommentMarkdownComponents(onLinkClick, undefined, renderImages).a
   const base = withFileDestinations(
@@ -238,6 +248,20 @@ function createNativeChatImageExtension(
           <NativeChatMarkdownImageFallback src={src} alt={alt} Anchor={Anchor} />
         ),
       a: (props) => {
+        const shortenedCode = shortenInlinePaths
+          ? resolveShortenedInlineCodeLink(props.href, props.children)
+          : null
+        if (shortenedCode) {
+          return (
+            <NativeChatShortFileLink
+              node={props.node}
+              href={props.href}
+              codeElement={shortenedCode.codeElement}
+              shortened={shortenedCode.shortened}
+              onLinkClick={onLinkClick}
+            />
+          )
+        }
         const renderAnchor = (children: ReactNode): ReactNode => (
           <NativeChatLinkPeek href={props.href}>
             {typeof Anchor === 'function' ? (
@@ -288,9 +312,18 @@ export function NativeChatMarkdown({
   slackMentions = false,
   fadeAnimates = true,
   renderImages = true,
+  shortenAbsoluteFileLinks,
+  onCopy,
   ...props
 }: NativeChatMarkdownProps): React.JSX.Element {
   const onLinkClick = useNativeChatLinkClick()
+  const workspaceTier = usePelagoWorkspaceTier()
+  const inBotChat = useNativeChatBotAnswers()
+  const shortenInlinePaths =
+    (shortenAbsoluteFileLinks ?? (workspaceTier === 'simple' && inBotChat)) &&
+    variant === 'document' &&
+    linkifyFilePaths &&
+    onLinkClick !== undefined
   const wordFadeArmed = useWordFadeArmed(fadeFrom !== undefined && fadeAnimates)
   const visualExtension = useNativeChatVisualMarkdownExtension(visualMessageId)
   const mentionNames = withBoundBotMentions(useContext(NativeChatMentionNamesContext), content)
@@ -308,7 +341,8 @@ export function NativeChatMarkdown({
             everyone,
             slackMentions,
             slackPeople,
-            renderImages
+            renderImages,
+            shortenInlinePaths
           )
         : withFileDestinations(visualExtension, mentionNames, everyone, slackMentions, slackPeople),
     [
@@ -316,6 +350,7 @@ export function NativeChatMarkdown({
       mentionNames,
       onLinkClick,
       renderImages,
+      shortenInlinePaths,
       slackMentions,
       slackPeople,
       variant,
@@ -342,6 +377,12 @@ export function NativeChatMarkdown({
       >
         <CommentMarkdown
           {...props}
+          onCopy={(event) => {
+            onCopy?.(event)
+            if (shortenInlinePaths && !event.defaultPrevented) {
+              copyShortenedFilePathSelection(event, event.currentTarget)
+            }
+          }}
           variant={variant}
           growing={contentGrowing}
           // Only the document variant's links can peek; bare #123 links follow it.

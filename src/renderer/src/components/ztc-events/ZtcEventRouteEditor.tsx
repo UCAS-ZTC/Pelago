@@ -13,6 +13,7 @@ import { useTranslate, type Translate } from '@/i18n/use-translate'
 import type { Automation } from '../../../../shared/automations/automation-definition'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoPipelineDefinition } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import { pickTriageBot } from '../../../../shared/ztc-bots/pelago-triage-bot'
 import type { ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
 import type {
   ZtcEventRoute,
@@ -27,12 +28,12 @@ const ROUTE_ACTION_LABEL_SPECS: Readonly<
 > = {
   wake_bot: ['ztc.events.editor.route.actionWakeBot', 'Ask an employee to handle it'],
   patch_card: ['ztc.events.editor.route.actionPatchCard', 'Add a point to a chart card'],
-  upsert_card: ['ztc.events.editor.route.actionUpsertCard', 'Create or update a card'],
-  run_automation: ['ztc.events.editor.route.actionRunAutomation', 'Trigger Automation'],
-  run_command: ['ztc.events.editor.route.actionRunCommand', 'Run Local Command'],
-  emit_event: ['ztc.events.editor.route.actionEmitEvent', 'Emit Chained Event'],
+  upsert_card: ['ztc.events.editor.route.actionUpsertCard', 'Create or update a card on Home'],
+  run_automation: ['ztc.events.editor.route.actionRunAutomation', 'Run a scheduled task'],
+  run_command: ['ztc.events.editor.route.actionRunCommand', 'Run a command on this computer'],
+  emit_event: ['ztc.events.editor.route.actionEmitEvent', 'Start other rules'],
   notify_im: ['ztc.events.editor.route.actionNotifyIm', 'Message you on Feishu or Telegram'],
-  run_pipeline: ['ztc.events.editor.route.actionRunPipeline', 'Trigger SOP Pipeline']
+  run_pipeline: ['ztc.events.editor.route.actionRunPipeline', 'Run Workflow']
 }
 
 function resolveRouteNameOnActionSwitch(
@@ -87,7 +88,7 @@ function defaultActionForKind(
         botId,
         promptTemplate: t(
           'ztc.events.editor.route.defaultWakePrompt',
-          'Event {{event.type}} triggered with result: {{result}}'
+          'Something happened that needs a look. Read what is below and handle it.'
         )
       }
     case 'patch_card': {
@@ -109,10 +110,10 @@ function defaultActionForKind(
         kind: 'upsert_card',
         cardId: 'event-status-card',
         shared: true,
-        titleTemplate: t('ztc.events.editor.route.defaultUpsertTitle', '{{event.type}} Status'),
+        titleTemplate: t('ztc.events.editor.route.defaultUpsertTitle', 'Latest result'),
         markdownTemplate: t(
           'ztc.events.editor.route.defaultUpsertMd',
-          'Latest result: `{{result}}`'
+          '{{result.outputPreview}}{{result.error}}'
         )
       }
     case 'run_automation':
@@ -129,10 +130,10 @@ function defaultActionForKind(
       return {
         kind: 'notify_im',
         target: 'owner_dm',
-        titleTemplate: t('ztc.events.editor.route.defaultNotifyImTitle', 'Event · {{event.type}}'),
+        titleTemplate: t('ztc.events.editor.route.defaultNotifyImTitle', 'Something happened in Pelago'),
         messageTemplate: t(
           'ztc.events.editor.route.defaultNotifyImMessage',
-          'Event {{event.type}} ({{subject}}) finished with status: {{result.status}}'
+          'From: {{payload.automationName}}{{payload.pipelineName}}{{payload.title}}\n{{result.outputPreview}}{{result.error}}'
         ),
         severity: 'info'
       }
@@ -172,21 +173,21 @@ export function ZtcEventRouteEditor({
   onRemove: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const firstBotId = bots[0]?.id ?? ''
+  const firstBotId = pickTriageBot(bots)?.id ?? ''
 
   return (
     <div className="flex flex-col gap-2.5 rounded-lg border border-border bg-muted/20 p-3">
-      <div className="flex items-center gap-2">
-        <Input
-          density="compact"
-          value={route.name}
-          onChange={(e) => onChange({ ...route, name: e.target.value })}
-          placeholder={t(
-            'ztc.events.editor.route.namePlaceholder',
-            'Name this action, for example: ask an employee to look'
-          )}
-        />
-        {canRemove ? (
+      {canRemove ? (
+        <div className="flex items-center gap-2">
+          <Input
+            density="compact"
+            value={route.name}
+            onChange={(e) => onChange({ ...route, name: e.target.value })}
+            placeholder={t(
+              'ztc.events.editor.route.namePlaceholder',
+              'Name this action, for example: ask an employee to look'
+            )}
+          />
           <Button
             size="icon-xs"
             variant="ghost"
@@ -195,19 +196,11 @@ export function ZtcEventRouteEditor({
           >
             <Trash2 className="size-3.5" />
           </Button>
-        ) : null}
-      </div>
-
-      <ZtcEventRouteConditionRow
-        when={route.when}
-        onChange={(nextWhen) => onChange({ ...route, when: nextWhen })}
-      />
+        </div>
+      ) : null}
 
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2">
-          <span className="text-2xs font-medium text-muted-foreground">
-            {t('ztc.events.editor.route.thenLabel', 'THEN:')}
-          </span>
           <Select
             value={route.action.kind}
             onValueChange={(value) => {
@@ -221,33 +214,38 @@ export function ZtcEventRouteEditor({
               })
             }}
           >
-            <SelectTrigger size="sm" density="compact" className="w-60">
+            <SelectTrigger
+              size="sm"
+              density="compact"
+              className="w-60"
+              aria-label={t('ztc.events.editor.doTitle', '2. What should happen?')}
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="wake_bot">
                 {t('ztc.events.editor.route.actionWakeBot', 'Ask an employee to handle it')}
               </SelectItem>
-              <SelectItem value="patch_card">
-                {t('ztc.events.editor.route.actionPatchCard', 'Add a point to a chart card')}
-              </SelectItem>
-              <SelectItem value="upsert_card">
-                {t('ztc.events.editor.route.actionUpsertCard', 'Create or update a card')}
-              </SelectItem>
-              <SelectItem value="run_automation">
-                {t('ztc.events.editor.route.actionRunAutomation', 'Trigger Automation')}
-              </SelectItem>
-              <SelectItem value="run_command">
-                {t('ztc.events.editor.route.actionRunCommand', 'Run Local Command')}
-              </SelectItem>
-              <SelectItem value="emit_event">
-                {t('ztc.events.editor.route.actionEmitEvent', 'Emit Chained Event')}
-              </SelectItem>
               <SelectItem value="notify_im">
                 {t('ztc.events.editor.route.actionNotifyIm', 'Message you on Feishu or Telegram')}
               </SelectItem>
+              <SelectItem value="upsert_card">
+                {t('ztc.events.editor.route.actionUpsertCard', 'Create or update a card on Home')}
+              </SelectItem>
+              <SelectItem value="run_automation">
+                {t('ztc.events.editor.route.actionRunAutomation', 'Run a scheduled task')}
+              </SelectItem>
               <SelectItem value="run_pipeline">
-                {t('ztc.events.editor.route.actionRunPipeline', 'Trigger SOP Pipeline')}
+                {t('ztc.events.editor.route.actionRunPipeline', 'Run Workflow')}
+              </SelectItem>
+              <SelectItem value="patch_card">
+                {t('ztc.events.editor.route.actionPatchCard', 'Add a point to a chart card')}
+              </SelectItem>
+              <SelectItem value="run_command">
+                {t('ztc.events.editor.route.actionRunCommand', 'Run a command on this computer')}
+              </SelectItem>
+              <SelectItem value="emit_event">
+                {t('ztc.events.editor.route.actionEmitEvent', 'Start other rules')}
               </SelectItem>
             </SelectContent>
           </Select>
@@ -266,6 +264,11 @@ export function ZtcEventRouteEditor({
           onMigrateBareTopics={onMigrateBareTopics}
         />
       </div>
+
+      <ZtcEventRouteConditionRow
+        when={route.when}
+        onChange={(nextWhen) => onChange({ ...route, when: nextWhen })}
+      />
     </div>
   )
 }

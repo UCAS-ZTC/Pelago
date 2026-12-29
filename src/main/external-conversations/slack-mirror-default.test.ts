@@ -1,9 +1,11 @@
 import { expect, it } from 'vitest'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
+import { SLACK_MIRROR_FEATURE } from '../../shared/connectors/connector-slack-mirror-contract'
 import type { ConnectorAsker } from '../../shared/connectors/connector-cloud-contract'
 import type { ExternalConversationLink } from '../../shared/connectors/external-conversation-link'
 import { readLinks, type ExternalConversationLinkStore } from './external-conversation-links'
 import { SlackMirror } from './slack-mirror'
+import type { SlackMirrorCloud } from './slack-mirror-cloud'
 
 const WORKTREE = 'repo-1::/w'
 const workspace = { worktreeId: WORKTREE, sshHostId: null }
@@ -11,7 +13,8 @@ const TS = '1700000000.000100'
 
 function mirrorWith(
   links: ExternalConversationLink[],
-  botSetting?: boolean
+  botSetting?: boolean,
+  cloud: SlackMirrorCloud | null = null
 ): { mirror: SlackMirror; link: () => ExternalConversationLink } {
   let record: { externalConversations?: unknown; hostId: typeof LOCAL_EXECUTION_HOST_ID } = {
     externalConversations: links,
@@ -27,7 +30,7 @@ function mirrorWith(
   }
   const mirror = new SlackMirror({
     store,
-    cloud: () => null,
+    cloud: () => cloud,
     orcaName: () => '',
     botSetting: () => botSetting,
     readMessage: async () => null,
@@ -128,4 +131,32 @@ it('leaves an existing chat on the mode it saved', () => {
   const older = mirrorWith([link(thread)])
   older.mirror.opened({ workspace, link: older.link() }, member, false)
   expect(older.link().mirror).toBeUndefined()
+})
+
+it("posts the owner's words, never a report Pelago passed on in their chat", () => {
+  const cloud = {
+    cloudFeatures: () => new Set([SLACK_MIRROR_FEATURE]),
+    call: () => new Promise(() => {})
+  } as unknown as SlackMirrorCloud
+  const { mirror, link: read } = mirrorWith(
+    [link(`T1:C1:${TS}:UBOT`, { mirror: true })],
+    undefined,
+    cloud
+  )
+  const admit = (clientMessageId: string, memorySource?: string): void =>
+    mirror.admitted({
+      workspaceId: WORKTREE,
+      sessionId: 's1',
+      clientMessageId,
+      body: {
+        kind: 'message',
+        role: 'user',
+        blocks: [{ type: 'text', text: 'hi' }],
+        ...(memorySource ? { memorySource } : {})
+      }
+    } as Parameters<SlackMirror['admitted']>[0])
+  admit('wake', 'Delegation update')
+  expect(read().mirrorPosts).toBeUndefined()
+  admit('typed')
+  expect(Object.keys(read().mirrorPosts ?? {})).toHaveLength(1)
 })

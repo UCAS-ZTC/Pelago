@@ -35,7 +35,7 @@ function computerErrorLabel(blocked: BotCreateHostBlock, updatable: boolean, t: 
     case 'no-bots':
       return updatable
         ? t('bots.new.validation.updateOrca', 'Update Orca')
-        : t('bots.new.validation.botsUnavailable', 'Bots unavailable')
+        : t('bots.new.validation.botsUnavailable', 'Can’t run employees here')
     case 'needs-server':
       return t('bots.new.hostNeedsServer', 'Needs Orca server')
   }
@@ -116,11 +116,11 @@ export function BotRunsOnPicker({
   const wslNoAgent = noAgents && !settingUp && !hostWaking && !host.blocked && wslDistro !== null
   const agentInvalid = showSubmitFeedback && !host.blocked && noAgents && !settingUp
   const findingAgents = showSubmitFeedback && !host.blocked && model.state === 'loading'
-  const agentLabel = t('bots.new.agent', 'Agent')
+  const agentLabel = t('bots.new.agent', 'AI program')
   const controls = (
     <>
       <div className="min-w-0 space-y-1">
-        <Label variant="settings">{t('bots.new.computer', 'Host')}</Label>
+        <Label variant="settings">{t('bots.new.computer', 'Computer')}</Label>
         <div ref={computerRef}>
           <BotComputerPicker
             hostChoice={hostChoice}
@@ -167,7 +167,7 @@ export function BotRunsOnPicker({
                       ? t('bots.new.wslNoAgent.field', 'No agent in {{distro}}', {
                           distro: wslDistro
                         })
-                      : t('bots.new.validation.noAgents', 'No agents')}
+                      : t('bots.new.validation.noAgents', 'No AI program installed')}
               </span>
             </div>
           ) : (
@@ -185,12 +185,12 @@ export function BotRunsOnPicker({
         </div>
         {agentInvalid ? (
           <p id={agentErrorId} role="alert" className="text-2xs text-destructive">
-            {t('bots.new.validation.noAgentsAvailable', 'No agents available')}
+            {t('bots.new.validation.noAgentsAvailable', 'No AI program is ready on this computer')}
           </p>
         ) : null}
         {findingAgents ? (
           <p role="status" className="text-2xs text-muted-foreground">
-            {t('bots.new.validation.findingAgents', 'Finding agents…')}
+            {t('bots.new.validation.findingAgents', 'Checking available programs…')}
           </p>
         ) : null}
         {agentAsked && !agentInvalid && !findingAgents ? (

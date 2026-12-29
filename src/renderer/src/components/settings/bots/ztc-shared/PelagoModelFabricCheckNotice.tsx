@@ -1,5 +1,6 @@
 // What the last connection check found, in plain words, with the endpoint's own answer behind "Show details".
 import React from 'react'
+import { CheckCircle2 } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { ModelFabricCheck } from './pelago-model-fabric-check'
@@ -16,8 +17,12 @@ export function PelagoModelFabricCheckNotice({
   }
   if (check.issue === null) {
     return (
-      <p role="status" className="text-2xs text-muted-foreground">
-        {check.text}
+      <p
+        role="status"
+        className="flex items-center gap-1.5 rounded-md border border-status-success-border bg-status-success-background px-2.5 py-2 text-2xs text-foreground"
+      >
+        <CheckCircle2 className="size-3.5 shrink-0 text-status-success" aria-hidden />
+        <span>{check.text}</span>
       </p>
     )
   }

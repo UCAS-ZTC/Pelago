@@ -226,7 +226,8 @@ export async function persistModelFabricUsageRecord(
     record.usage,
     record.cacheSignal
   )
-  const isSystemSource = record.routingSource === 'avatar-generation'
+  const isSystemSource =
+    record.routingSource === 'avatar-generation' || record.routingSource === 'pelago-vision-probe'
   return recordBotModelUsageSafe({
     id: record.requestId,
     bot,

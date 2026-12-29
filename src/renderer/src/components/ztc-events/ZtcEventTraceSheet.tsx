@@ -11,7 +11,13 @@ import { useAppStore } from '@/store'
 import type { ZtcEventDispatchRecord, ZtcEventTrace } from '../../../../shared/ztc-events/ztc-event-types'
 import { requestFocusPipelineRun } from '../pelago-pipelines/pelago-pipeline-run-focus'
 import { getZtcEventTrace, replayZtcEvent, type ZtcEventsRpcTarget } from './ztc-events-client'
-import { eventSourceName, type EventEmployeeNames } from './ztc-event-row-text'
+import {
+  eventSourceName,
+  eventTaskTitles,
+  readableEventSubject,
+  type EventEmployeeNames
+} from './ztc-event-row-text'
+import { dispatchErrorWords, dispatchSummaryWords, dispatchTitle } from './ztc-event-dispatch-words'
 import { translateEventTriggerLabel } from './ZtcEventRulePresets'
 
 function extractLinkedPipelineRunId(dsp: ZtcEventDispatchRecord): string | null {
@@ -59,7 +65,7 @@ function labelDispatchActionKind(
     case 'notify_im':
       return t('ztc.events.trace.actionKind.notify_im', 'Message you')
     case 'run_pipeline':
-      return t('ztc.events.trace.actionKind.run_pipeline', 'Run SOP Pipeline')
+      return t('ztc.events.trace.actionKind.run_pipeline', 'Run Workflow')
     case 'guard':
       return t('ztc.events.trace.actionKind.guard', 'Automatic stop')
   }
@@ -186,6 +192,7 @@ export function ZtcEventTraceSheet({
     )
   }
 
+  const taskTitles = eventTaskTitles(trace?.events ?? [])
   return (
     <Sheet
       open={correlationId !== null}
@@ -245,6 +252,7 @@ export function ZtcEventTraceSheet({
             ) : null}
 
             {trace?.events.map((event) => {
+              const subject = readableEventSubject(event, taskTitles)
               const eventDispatches = trace.dispatches.filter((d) => d.eventId === event.eventId)
               return (
                 <div
@@ -263,7 +271,7 @@ export function ZtcEventTraceSheet({
                         title={event.source}
                         className="truncate text-2xs text-muted-foreground"
                       >
-                        {eventSourceName(event, employees)}
+                        {eventSourceName(event, employees, t)}
                       </span>
                     </div>
                     <Button
@@ -280,9 +288,7 @@ export function ZtcEventTraceSheet({
 
                   <div className="text-3xs text-muted-foreground tabular-nums">
                     {new Date(event.occurredAt).toLocaleString(locale)}
-                    {event.subject
-                      ? ` · ${t('ztc.events.trace.subject', 'subject: {{subject}}', { subject: event.subject })}`
-                      : ''}
+                    {subject ? ` · ${subject}` : ''}
                   </div>
 
                   <div className="flex flex-col gap-1">
@@ -329,7 +335,7 @@ export function ZtcEventTraceSheet({
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span className="min-w-0 break-words font-medium text-foreground">
-                                {dsp.ruleName} → {dsp.routeName}
+                                {dispatchTitle(dsp, t)}
                               </span>
                               <div className="flex shrink-0 items-center gap-1">
                                 <Badge variant="referenceLabel" title={dsp.actionKind}>
@@ -341,7 +347,9 @@ export function ZtcEventTraceSheet({
                               </div>
                             </div>
                             {dsp.summary ? (
-                              <div className="min-w-0 break-words text-muted-foreground">{dsp.summary}</div>
+                              <div className="min-w-0 break-words text-muted-foreground">
+                                {dispatchSummaryWords(dsp.summary, t)}
+                              </div>
                             ) : null}
                             {warning ? (
                               <div className="flex items-start gap-1 rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-background)] px-2 py-1 text-3xs text-[var(--status-warning-text)]">
@@ -365,14 +373,14 @@ export function ZtcEventTraceSheet({
                                 >
                                   <ExternalLink className="size-3" aria-hidden />
                                   <span>
-                                    {t('ztc.events.trace.openPipelineRun', 'Open Pipeline Run')}
+                                    {t('ztc.events.trace.openPipelineRun', 'Open Workflow Run')}
                                   </span>
                                 </Button>
                               </div>
                             ) : null}
                             {dsp.error ? (
                               <div className="min-w-0 break-words text-destructive">
-                                {formatPelagoUiError(dsp.error, t)}
+                                {dispatchErrorWords(dsp.error, t)}
                               </div>
                             ) : null}
                           </div>

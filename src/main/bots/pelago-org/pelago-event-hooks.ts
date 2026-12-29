@@ -3,6 +3,7 @@ import type { ZtcEventEmitInput } from '../ztc-events/ztc-event-engine'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { ancestorBotsOf, normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
 import { botOfSession } from '../bot-session-tabs'
+import type { PelagoOrgRemote } from './pelago-org-ops'
 
 export function enrichPelagoEventActor(
   runtime: OrcaRuntimeService,
@@ -33,6 +34,20 @@ export function enrichPelagoEventActor(
       }
     }
   }
+}
+
+/** Gives a delegated task's event the task's title, so people read what it is about instead of its number. */
+export async function nameDelegationEventTask(
+  store: Pick<PelagoOrgRemote, 'getDelegation'>,
+  input: ZtcEventEmitInput
+): Promise<ZtcEventEmitInput> {
+  const { payload } = input
+  const delegationId = payload?.delegationId
+  if (typeof delegationId !== 'string' || typeof payload?.title === 'string') {
+    return input
+  }
+  const title = (await store.getDelegation(delegationId).catch(() => null))?.title
+  return title ? { ...input, payload: { ...payload, title } } : input
 }
 
 /** Resolves the bot that created an orchestration worker dispatch so `worker.*` events carry `actorBotId`. */

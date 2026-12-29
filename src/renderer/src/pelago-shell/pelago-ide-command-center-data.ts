@@ -75,29 +75,29 @@ export function buildCommandCenterCommands(args: {
 }): CommandCenterCommandItem[] {
   const { t, activeWorktreeId, isMac } = args
   const mod = isMac ? '⌘' : 'Ctrl+'
-  const layoutCat = t('pelago.commandCenter.catLayout', '布局与面板')
-  const editorCat = t('pelago.commandCenter.catEditor', '编辑器与终端')
-  const workspaceCat = t('pelago.commandCenter.catWorkspace', '工作区与模式')
-  const appearanceCat = t('pelago.commandCenter.catAppearance', '外观与设置')
+  const layoutCat = t('pelago.commandCenter.catLayout', 'Layout & Panes')
+  const editorCat = t('pelago.commandCenter.catEditor', 'Editor & Terminal')
+  const workspaceCat = t('pelago.commandCenter.catWorkspace', 'Workspaces & Modes')
+  const appearanceCat = t('pelago.commandCenter.catAppearance', 'Appearance & Settings')
 
   return [
-    { id: 'toggle-left-pane', label: t('pelago.commandCenter.cmdToggleLeft', '切换左侧边栏'), category: layoutCat, shortcut: `${mod}B`, aliases: ['left', 'sidebar', 'explorer', 'toggle', '左侧栏', '边栏'], run: () => togglePelagoIdeLeftOpen() },
-    { id: 'toggle-bottom-pane', label: t('pelago.commandCenter.cmdToggleBottom', '切换底部终端面板'), category: layoutCat, shortcut: isMac ? '⌃`' : 'Ctrl+`', aliases: ['bottom', 'terminal', 'panel', 'toggle', '底部', '终端'], run: () => togglePelagoIdeBottomOpen() },
-    { id: 'toggle-right-agent', label: t('pelago.commandCenter.cmdToggleRight', '切换右侧 AI 编程助手'), category: layoutCat, shortcut: `${mod}L`, aliases: ['right', 'agent', 'ai', 'assistant', 'toggle', '助手', '右侧'], run: () => togglePelagoIdeRightAgentOpen() },
+    { id: 'toggle-left-pane', label: t('pelago.commandCenter.cmdToggleLeft', 'Toggle Left Sidebar'), category: layoutCat, shortcut: `${mod}B`, aliases: ['left', 'sidebar', 'explorer', 'toggle', '左侧栏', '边栏'], run: () => togglePelagoIdeLeftOpen() },
+    { id: 'toggle-bottom-pane', label: t('pelago.commandCenter.cmdToggleBottom', 'Toggle Bottom Terminal Panel'), category: layoutCat, shortcut: isMac ? '⌃`' : 'Ctrl+`', aliases: ['bottom', 'terminal', 'panel', 'toggle', '底部', '终端'], run: () => togglePelagoIdeBottomOpen() },
+    { id: 'toggle-right-agent', label: t('pelago.commandCenter.cmdToggleRight', 'Toggle Right AI Coding Assistant'), category: layoutCat, shortcut: `${mod}L`, aliases: ['right', 'agent', 'ai', 'assistant', 'toggle', '助手', '右侧'], run: () => togglePelagoIdeRightAgentOpen() },
     {
-      id: 'show-explorer', label: t('pelago.commandCenter.cmdShowExplorer', '显示文件资源管理器'), category: layoutCat, shortcut: `${mod}⇧E`,
+      id: 'show-explorer', label: t('pelago.commandCenter.cmdShowExplorer', 'Show Explorer'), category: layoutCat, shortcut: `${mod}⇧E`,
       aliases: ['explorer', 'files', 'tree', '文件', '资源管理器'],
       run: () => { useAppStore.getState().setRightSidebarExplorerView('files'); setPelagoIdeLeftTab('explorer') }
     },
     {
-      id: 'show-search', label: t('pelago.commandCenter.cmdShowSearch', '在工作区中全局搜索'), category: layoutCat, shortcut: `${mod}⇧F`,
+      id: 'show-search', label: t('pelago.commandCenter.cmdShowSearch', 'Search in Workspace'), category: layoutCat, shortcut: `${mod}⇧F`,
       aliases: ['search', 'grep', 'find', '搜索', '全局'],
       run: () => { useAppStore.getState().setRightSidebarExplorerView('search'); setPelagoIdeLeftTab('search') }
     },
-    { id: 'show-source-control', label: t('pelago.commandCenter.cmdShowSourceControl', '显示源代码管理'), category: layoutCat, shortcut: `${mod}⇧G`, aliases: ['git', 'source control', 'diff', '源码', '源代码管理'], run: () => setPelagoIdeLeftTab('source-control') },
-    { id: 'show-worktrees', label: t('pelago.commandCenter.cmdShowWorktrees', '显示工作区与分支树'), category: layoutCat, aliases: ['worktree', 'branch', 'project', '工作区', '分支'], run: () => setPelagoIdeLeftTab('worktrees') },
+    { id: 'show-source-control', label: t('pelago.commandCenter.cmdShowSourceControl', 'Show Source Control'), category: layoutCat, shortcut: `${mod}⇧G`, aliases: ['git', 'source control', 'diff', '源码', '源代码管理'], run: () => setPelagoIdeLeftTab('source-control') },
+    { id: 'show-worktrees', label: t('pelago.commandCenter.cmdShowWorktrees', 'Show Workspaces & Branches'), category: layoutCat, aliases: ['worktree', 'branch', 'project', '工作区', '分支'], run: () => setPelagoIdeLeftTab('worktrees') },
     {
-      id: 'split-editor-right', label: t('pelago.commandCenter.cmdSplitEditorRight', '向右侧分屏编辑器'), category: editorCat, aliases: ['split', 'editor', 'right', '分屏', '编辑器'],
+      id: 'split-editor-right', label: t('pelago.commandCenter.cmdSplitEditorRight', 'Split Editor Right'), category: editorCat, aliases: ['split', 'editor', 'right', '分屏', '编辑器'],
       run: () => {
         const s = useAppStore.getState()
         const wtId = activeWorktreeId ?? s.activeWorktreeId
@@ -114,7 +114,7 @@ export function buildCommandCenterCommands(args: {
       }
     },
     {
-      id: 'new-terminal', label: t('pelago.commandCenter.cmdNewTerminal', '新建终端'), category: editorCat,
+      id: 'new-terminal', label: t('pelago.commandCenter.cmdNewTerminal', 'New Terminal'), category: editorCat,
       aliases: ['terminal', 'shell', 'new', '终端', '新建'],
       run: () => {
         const s = useAppStore.getState()
@@ -125,16 +125,16 @@ export function buildCommandCenterCommands(args: {
         void s.openNewTerminalTabInActiveWorkspace(gid)
       }
     },
-    { id: 'open-welcome-hub', label: t('pelago.commandCenter.cmdOpenWelcomeHub', '打开欢迎中枢'), category: workspaceCat, aliases: ['welcome', 'hub', 'home', '欢迎', '中枢'], run: () => runInIdeView((s) => { s.setActiveWorktree(null) }) },
-    { id: 'open-local-folder', label: t('pelago.welcomeHub.openLocalFolder', '打开本地文件夹'), category: workspaceCat, aliases: ['open', 'folder', 'local', '打开', '文件夹', '本地'], run: () => openLocalFolderWithOneStepPicker() },
-    { id: 'connect-remote', label: t('pelago.welcomeHub.connectRemote', '连接远程 SSH / WSL'), category: workspaceCat, aliases: ['ssh', 'wsl', 'remote', 'server', '远程', '连接'], run: () => useAppStore.getState().openModal('add-repo', { entryRequest: { id: Date.now(), kind: 'remote', hostId: LOCAL_EXECUTION_HOST_ID } }) },
+    { id: 'open-welcome-hub', label: t('pelago.commandCenter.cmdOpenWelcomeHub', 'Open Welcome Hub'), category: workspaceCat, aliases: ['welcome', 'hub', 'home', '欢迎', '中枢'], run: () => runInIdeView((s) => { s.setActiveWorktree(null) }) },
+    { id: 'open-local-folder', label: t('pelago.welcomeHub.openLocalFolder', 'Open Local Folder'), category: workspaceCat, aliases: ['open', 'folder', 'local', '打开', '文件夹', '本地'], run: () => openLocalFolderWithOneStepPicker() },
+    { id: 'connect-remote', label: t('pelago.welcomeHub.connectRemote', 'Connect SSH / WSL'), category: workspaceCat, aliases: ['ssh', 'wsl', 'remote', 'server', '远程', '连接'], run: () => useAppStore.getState().openModal('add-repo', { entryRequest: { id: Date.now(), kind: 'remote', hostId: LOCAL_EXECUTION_HOST_ID } }) },
     { id: 'new-worktree', label: t('pelago.workspaceHub.newWorktreeMenu', 'New Isolated Worktree…'), category: workspaceCat, aliases: ['worktree', 'branch', 'isolated', '隔离分支', '新建'], run: () => useAppStore.getState().openModal('new-workspace-composer') },
-    { id: 'switch-company-mode', label: t('pelago.commandCenter.cmdSwitchCompanyMode', '切换到公司模式'), category: workspaceCat, aliases: ['company', 'mode', 'simple', '公司模式', '切换'], run: () => switchPelagoWorkspaceTier('simple') },
-    { id: 'theme-light', label: t('pelago.commandCenter.cmdThemeLight', '切换主题：浅色 (Nebula Aura Light)'), category: appearanceCat, aliases: ['theme', 'light', 'nebula', '浅色', '主题'], run: () => switchAppTheme('light') },
-    { id: 'theme-dark', label: t('pelago.commandCenter.cmdThemeDark', '切换主题：深色 (Nebula Aura Violet)'), category: appearanceCat, aliases: ['theme', 'dark', 'violet', 'nebula', '深色', '主题'], run: () => switchAppTheme('dark') },
-    { id: 'theme-system', label: t('pelago.commandCenter.cmdThemeSystem', '切换主题：跟随系统'), category: appearanceCat, aliases: ['theme', 'system', 'auto', '系统', '主题'], run: () => switchAppTheme('system') },
+    { id: 'switch-company-mode', label: t('pelago.commandCenter.cmdSwitchCompanyMode', 'Switch to Company Mode'), category: workspaceCat, aliases: ['company', 'mode', 'simple', '公司模式', '切换'], run: () => switchPelagoWorkspaceTier('simple') },
+    { id: 'theme-light', label: t('pelago.commandCenter.cmdThemeLight', 'Switch Theme: Nebula Aura Light'), category: appearanceCat, aliases: ['theme', 'light', 'nebula', '浅色', '主题'], run: () => switchAppTheme('light') },
+    { id: 'theme-dark', label: t('pelago.commandCenter.cmdThemeDark', 'Switch Theme: Nebula Aura Violet'), category: appearanceCat, aliases: ['theme', 'dark', 'violet', 'nebula', '深色', '主题'], run: () => switchAppTheme('dark') },
+    { id: 'theme-system', label: t('pelago.commandCenter.cmdThemeSystem', 'Switch Theme: System'), category: appearanceCat, aliases: ['theme', 'system', 'auto', '系统', '主题'], run: () => switchAppTheme('system') },
     {
-      id: 'open-model-routing', label: t('pelago.commandCenter.cmdOpenModelRouting', '打开模型路由中心设置'), category: appearanceCat,
+      id: 'open-model-routing', label: t('pelago.commandCenter.cmdOpenModelRouting', 'Open Model Routing Center Settings'), category: appearanceCat,
       aliases: ['model', 'routing', 'byok', 'api', '模型路由中心', '模型'],
       run: () => {
         const s = useAppStore.getState()
@@ -152,14 +152,14 @@ export function formatCommandCenterHostTag(
   t: Translate
 ): string {
   if (hostKind === 'local') {
-    return t('pelago.welcomeHub.hostLocal', '本地')
+    return t('pelago.welcomeHub.hostLocal', 'Local')
   }
   const prefix =
     hostKind === 'wsl'
       ? t('pelago.welcomeHub.hostWsl', 'WSL')
       : hostKind === 'ssh'
         ? t('pelago.welcomeHub.hostSsh', 'SSH')
-        : t('pelago.welcomeHub.hostServer', '服务器')
+        : t('pelago.welcomeHub.hostServer', 'Server')
   return hostLabel ? `${prefix} · ${hostLabel}` : prefix
 }
 

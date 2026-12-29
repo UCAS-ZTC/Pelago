@@ -50,7 +50,7 @@ export function PelagoDashboardPageHeader({
             : isIntegrations
               ? t('ztc.hub.integrationsTitle', 'Tools & Integrations')
               : isPipelines
-                ? t('pelago.pipelines.title', 'SOP Pipelines')
+                ? t('pelago.pipelines.title', 'Workflows')
                 : t('ztc.hub.eventsTitle', 'Events & Local Webhook')
       }
       count={isHome && cardCount > 0 ? filteredCardCount : undefined}
@@ -84,7 +84,7 @@ export function PelagoDashboardPageHeader({
           {isTeam ? (
             <Button size="toolbar" variant="outline" onClick={onOpenTemplates}>
               <Sparkles className="size-3.5" />
-              <span>{t('ztc.home.askChief.browseTemplates', 'Bot Templates')}</span>
+              <span>{t('ztc.home.askChief.browseTemplates', 'Browse employee templates')}</span>
             </Button>
           ) : null}
           {isHome || isTeam ? (

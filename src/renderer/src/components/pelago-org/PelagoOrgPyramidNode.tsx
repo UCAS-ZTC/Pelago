@@ -192,11 +192,12 @@ export function PelagoOrgPyramidNode({ node, cb }: { node: DepartmentTreeNode; c
           <button
             type="button"
             onClick={() => cb.onSelectDept(dept)}
-            className="flex min-w-0 flex-1 items-center gap-1.5 rounded-xs text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            // One line high: the kind drops out of sight before the name is cut short.
+            className="flex h-5 min-w-0 flex-1 flex-wrap content-start items-center gap-x-1.5 overflow-hidden rounded-xs text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           >
             <span
               title={dept.name}
-              className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground"
+              className="max-w-full truncate text-xs leading-5 font-semibold text-foreground"
             >
               {dept.name}
             </span>

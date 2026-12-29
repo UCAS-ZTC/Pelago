@@ -1,35 +1,56 @@
 import { describe, expect, it } from 'vitest'
-import type { Translate } from '@/i18n/use-translate'
-import { formatLocalizedDelegationNote } from './pelago-delegation-localized-messages'
+import { translateZh as t } from '@/i18n/catalog-translate.test-fixture'
+import en from '../../../../shared/i18n/pelago-en.json'
+import zh from '../../../../shared/i18n/pelago-zh.json'
+import zhHant from '../../../../shared/i18n/pelago-zh-Hant.json'
+import {
+  PELAGO_SYSTEM_NOTE_WORDS,
+  pelagoSystemNoteText
+} from '../../../../shared/ztc-bots/pelago-system-note'
+import {
+  formatLocalizedDelegationNote,
+  localizeDelegationNotesIn
+} from './pelago-delegation-localized-messages'
 
-function createZhTranslate(): Translate {
-  const map: Record<string, string> = {
-    'ztc.org.delegation.systemError.botPaused': '{{bot}} 已被暂停。',
-    'ztc.org.delegation.systemError.stalled': '已超过 {{elapsed}} 分钟无进展（超时阈值 {{timeout}} 分钟）。',
-    'ztc.org.delegation.systemError.failFastCanceled': '同批任务（{{triggerId}}）触发快速熔断取消：{{reason}}'
-  }
-  return ((key: string, fallback?: string, opts?: Record<string, unknown>) =>
-    (map[key] ?? fallback ?? key).replace(/\{\{(\w+)\}\}/g, (_m, k: string) =>
-      String(opts?.[k] ?? '')
-    )) as Translate
-}
+describe('notes Pelago writes about delegated work', () => {
+  it.each([
+    ['慢速调研员 was paused.', '慢速调研员 已被暂停。'],
+    ['Subordinate 质量验证工程师 was paused.', '质量验证工程师 已被暂停。'],
+    [
+      'No progress for 30 minutes (timeout 30m).',
+      '已经 30 分钟没有进展（提醒时间为 30 分钟）。'
+    ],
+    [
+      'Batch fail-fast circuit-breaker triggered by D-119a708a: No progress for 1 minutes (timeout 1m).',
+      '同一批任务中有一个失败，这个任务已取消：已经 1 分钟没有进展（提醒时间为 1 分钟）。'
+    ],
+    ['Exceeded maximum rework revisions (3).', '已经返工 3 次，仍然没有通过。'],
+    ['Session start failed: 没有可用的模型', '任务没能开始：没有可用的模型'],
+    ['(Subordinate finished its turn without producing text output.)', '工作结束了，但没有留下文字结果。'],
+    ['Subordinate turn ended with outcome "failure".', '失败了，没有记录原因。打开对话可以看到停在哪里。'],
+    ['上游数据缺失', '上游数据缺失']
+  ])('%s', (stored, shown) => {
+    expect(formatLocalizedDelegationNote(t, stored)).toBe(shown)
+    expect(pelagoSystemNoteText(stored, 'zh')).toBe(shown)
+  })
 
-describe('V22-06: formatLocalizedDelegationNote', () => {
-  it('localizes paused, stalled, and fail-fast canceled system messages while preserving custom errors', () => {
-    const t = createZhTranslate()
-    expect(formatLocalizedDelegationNote(t, '慢速调研员 was paused.')).toBe('慢速调研员 已被暂停。')
-    expect(formatLocalizedDelegationNote(t, 'Subordinate 质量验证工程师 was paused.')).toBe(
-      '质量验证工程师 已被暂停。'
-    )
-    expect(formatLocalizedDelegationNote(t, 'No progress for 1 minutes (timeout 1m).')).toBe(
-      '已超过 1 分钟无进展（超时阈值 1 分钟）。'
+  it('translates a note inside a report or a saved Home card and keeps every other word', () => {
+    const stored = '**写周报**\n\nNo progress for 30 minutes (timeout 30m).\n\nNo progress for me either.'
+    expect(localizeDelegationNotesIn(t, stored)).toBe(
+      '**写周报**\n\n已经 30 分钟没有进展（提醒时间为 30 分钟）。\n\nNo progress for me either.'
     )
     expect(
-      formatLocalizedDelegationNote(
-        t,
-        'Batch fail-fast circuit-breaker triggered by D-119a708a: FAILFAST_CANARY_R1'
+      localizeDelegationNotesIn(t, '**异常说明**：No progress for 30 minutes (timeout 30m).')
+    ).toBe('**异常说明**：已经 30 分钟没有进展（提醒时间为 30 分钟）。')
+  })
+
+  it('says the same on cards as in the catalogs', () => {
+    const says = (index: 0 | 1 | 2) =>
+      Object.fromEntries(
+        Object.entries(PELAGO_SYSTEM_NOTE_WORDS).map(([id, words]) => [id, words[index]])
       )
-    ).toBe('同批任务（D-119a708a）触发快速熔断取消：FAILFAST_CANARY_R1')
-    expect(formatLocalizedDelegationNote(t, '上游数据缺失')).toBe('上游数据缺失')
+    expect(en.ztc.org.delegation.systemError).toEqual(says(0))
+    expect(zh.ztc.org.delegation.systemError).toEqual(says(1))
+    expect(zhHant.ztc.org.delegation.systemError).toEqual(says(2))
   })
 })

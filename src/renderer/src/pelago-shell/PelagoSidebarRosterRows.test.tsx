@@ -101,10 +101,18 @@ describe('PelagoSidebarRosterRows empty departments', () => {
     expect(buildPelagoSidebarRoleSubtitle(chiefSameName, zhTerms)).not.toContain(
       zhTerms.memberLabel
     )
-    expect(buildPelagoSidebarRoleSubtitle(chiefSameName, zhTerms)).toBe('Pelago Direct')
-    expect(buildPelagoSidebarRoleSubtitle(chiefCustomName, zhTerms)).toBe(
-      `${zhTerms.chiefLabel} · Pelago Direct`
+    expect(buildPelagoSidebarRoleSubtitle(chiefSameName, zhTerms)).toBe('')
+    expect(buildPelagoSidebarRoleSubtitle(chiefCustomName, zhTerms)).toBe(zhTerms.chiefLabel)
+  })
+
+  it('shows the job, and the program only when it is not Pelago itself', () => {
+    const zhTerms = resolvePelagoOrgTerminology(undefined, 'zh-CN')
+    const writer = makeBot('b-writer', '小李', { role: 'member', title: '运营专员' })
+    expect(buildPelagoSidebarRoleSubtitle(writer, zhTerms)).toBe('运营专员')
+    expect(buildPelagoSidebarRoleSubtitle({ ...writer, agent: 'codex' }, zhTerms)).toBe(
+      '运营专员 · Codex'
     )
+    expect(buildPelagoSidebarRoleSubtitle(makeBot('b-new', '小王'), zhTerms)).toBe(zhTerms.memberLabel)
   })
 
   it('orders parent departments immediately before indented child sub-departments regardless of alphabet (P1 B-07)', () => {

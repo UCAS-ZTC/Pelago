@@ -108,10 +108,10 @@ const DEFAULT_GATE_TITLE_ENTRIES: readonly (readonly [string, string])[] = [
   ['pelago.pipelines.presetZeroUngrounded', 'Every conclusion has a source'],
   ['pelago.pipelines.presetScore90', 'Score of 90 or more'],
   ['pelago.pipelines.presetOkTrue', 'Result is OK (output.ok = true)'],
-  ['pelago.pipelines.presetApproval', 'Founder Approval Gate'],
+  ['pelago.pipelines.presetApproval', 'Owner approval'],
   ['pelago.pipelines.gateGrounding', 'Check sources'],
   ['pelago.pipelines.gateJsonPath', 'JSON / Schema Condition'],
-  ['pelago.pipelines.gateShell', 'Shell Command Precheck'],
+  ['pelago.pipelines.gateShell', 'Check command'],
   ['pelago.pipelines.gateHumanApproval', 'Human Approval (Desktop + IM)']
 ]
 
@@ -123,9 +123,9 @@ export function defaultTitleForGateKind(kind: PelagoPipelineGateSpec['kind'], t:
     return t('pelago.pipelines.presetOkTrue', 'Result is OK (output.ok = true)')
   }
   if (kind === 'shell') {
-    return t('pelago.pipelines.gateShell', 'Shell Command Precheck')
+    return t('pelago.pipelines.gateShell', 'Check command')
   }
-  return t('pelago.pipelines.presetApproval', 'Founder Approval Gate')
+  return t('pelago.pipelines.presetApproval', 'Owner approval')
 }
 
 export function isDefaultGateTitle(title: string, t: Translate): boolean {
@@ -187,7 +187,7 @@ export function buildGatePresetNode(
   }
   return {
     ...node,
-    title: t('pelago.pipelines.presetApproval', 'Founder Approval Gate'),
+    title: t('pelago.pipelines.presetApproval', 'Owner approval'),
     gate: {
       kind: 'human_approval',
       title: t('pelago.pipelines.approvalTitleDefault', 'Approve before continuing'),

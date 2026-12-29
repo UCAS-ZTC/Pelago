@@ -120,10 +120,15 @@ export function PelagoAskChiefBar({
       toast.warning(
         t(
           'pelago.home.askChief.pausedToast',
-          '{{name}} is currently paused. Resume {{name}} first to send directives.',
+          '{{name}} is currently paused. Resume first to send directives.',
           { name: chiefBot.name }
         )
       )
+      return
+    }
+    // A suggestion such as "Please write a document for me about:" still needs its topic.
+    if (/[:\uFF1A]$/u.test(trimmed) && !trimmed.includes('\n')) {
+      toast.warning(t('pelago.home.askChief.finishSentence', 'Finish the sentence first, then send it.'))
       return
     }
     submittingRef.current = true
@@ -151,7 +156,7 @@ export function PelagoAskChiefBar({
             await dispatchPelagoDelegation(
               {
                 toBot: chiefBot.id,
-                title: title || t('ztc.home.askChief.defaultTaskTitle', 'Owner directive'),
+                title: title || t('ztc.home.askChief.defaultTaskTitle', 'Founder directive'),
                 body: submittedText
               },
               target
@@ -231,7 +236,7 @@ export function PelagoAskChiefBar({
   const headingDuplicatesLabel =
     chiefBot.name.trim().toLowerCase() === terms.chiefLabel.trim().toLowerCase()
   const submitDisabledReason = chiefPaused
-    ? t('pelago.home.askChief.pausedToast', '{{name}} is currently paused. Resume {{name}} first to send directives.', { name: chiefBot.name })
+    ? t('pelago.home.askChief.pausedToast', '{{name}} is currently paused. Resume first to send directives.', { name: chiefBot.name })
     : prompt.trim().length === 0
       ? t('pelago.home.askChief.disabledNoMessageTooltip', 'Enter a task instruction before dispatching.')
       : undefined
@@ -360,7 +365,7 @@ export function PelagoAskChiefBar({
                 )
               : t(
                   'ztc.home.askChief.chatPlaceholder',
-                  'Ask {{name}} to coordinate bots, update rules, or configure team defaults…',
+                  'Ask "{{name}}" to coordinate employees, tune event rules, or update Shared Brain…',
                   { name: chiefBot.name }
                 )
           }

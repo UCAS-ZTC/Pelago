@@ -118,7 +118,7 @@ export function PelagoDevicesRailMenu({
         {!webClient ? (
           <DropdownMenuItem onSelect={() => openPage((s) => s.openMobilePage())}>
             <Smartphone className="size-3.5" />
-            <span>{t('ztc.rail.devicesMenu.mobile', 'Mobile Companion Pairing')}</span>
+            <span>{t('ztc.rail.devicesMenu.mobile', 'Mobile Companion pairing')}</span>
           </DropdownMenuItem>
         ) : null}
         <DropdownMenuItem onSelect={openDiskSpace}>

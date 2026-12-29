@@ -103,7 +103,7 @@ export function useConfirmBotAgentSwitch(): (
               <li className="text-[var(--status-warning-text)]">
                 {translate(
                   'ztc.modelSwitch.botToolsOffWarning',
-                  '{{agent}} does not load per-session external MCP tools. Some bot tools will be unavailable.',
+                  '{{agent}} does not support loading external MCP tools per session; some employee tools are temporarily unavailable.',
                   { agent }
                 )}
               </li>

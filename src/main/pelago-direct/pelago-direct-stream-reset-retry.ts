@@ -1,5 +1,6 @@
-// A model connection that drops before any of its reply arrived has changed nothing, so asking again is safe.
-// Once part of a reply was shown, the turn still fails and the owner decides.
+// A model connection that drops before any words of its answer were shown has changed nothing: a tool call runs only
+// once it is complete. Asking again is safe then. Once part of an answer was shown, the turn still fails and the
+// owner decides.
 import { ModelFabricInProcessError } from '../model-fabric/model-fabric-inprocess-body'
 import type { ModelFabricStreamEvent } from '../model-fabric/model-fabric-stream-ir-types'
 
@@ -9,13 +10,6 @@ const STREAM_RESET_RE = /\bupstream_stream_reset\b/
 const STREAM_RESET_NOTICE = 'Model connection dropped before a reply arrived'
 /** A proxy in front of the model gave up on the request; the same request usually works a moment later. */
 const GATEWAY_STATUS_CODES: ReadonlySet<number> = new Set([502, 503, 504, 529])
-const REPLY_EVENT_KINDS: ReadonlySet<ModelFabricStreamEvent['kind']> = new Set([
-  'block_start',
-  'block_delta',
-  'block_stop',
-  'stream_end'
-])
-
 function abortableDelay(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
     if (signal.aborted) {
@@ -44,7 +38,7 @@ export function createDirectStreamResetRetry(options: {
   retryGatewayError: (error: unknown) => Promise<boolean>
 } {
   let retries = 0
-  let replyStarted = false
+  let answerShown = false
   const waitForNextTry = async (notice: string): Promise<boolean> => {
     if (options.signal.aborted || retries >= DIRECT_STREAM_RESET_MAX_RETRIES) {
       return false
@@ -56,16 +50,16 @@ export function createDirectStreamResetRetry(options: {
   }
   return {
     async *observe(events) {
-      replyStarted = false
+      answerShown = false
       for await (const event of events) {
-        replyStarted ||= REPLY_EVENT_KINDS.has(event.kind)
+        answerShown ||= event.kind === 'block_delta' && event.deltaType === 'text' && Boolean(event.text)
         yield event
       }
     },
     async retryAfter(error, hasIterationsLeft) {
       const message = error instanceof Error ? error.message : String(error ?? '')
       return (
-        !replyStarted &&
+        !answerShown &&
         hasIterationsLeft &&
         STREAM_RESET_RE.test(message) &&
         (await waitForNextTry(STREAM_RESET_NOTICE)) &&

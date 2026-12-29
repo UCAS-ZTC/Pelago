@@ -7,15 +7,18 @@ import { useTranslate } from '@/i18n/use-translate'
 
 export function PelagoRunStepPromptBlock({
   renderedPrompt,
-  isGate = false
+  isGate = false,
+  exitCode
 }: {
   renderedPrompt: string | null | undefined
   isGate?: boolean
+  exitCode?: number | null
 }): React.JSX.Element | null {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
   const trimmed = renderedPrompt?.trim() ?? ''
-  if (!trimmed) {
+  const hasExitCode = typeof exitCode === 'number'
+  if (!trimmed && !hasExitCode) {
     return null
   }
 
@@ -34,11 +37,11 @@ export function PelagoRunStepPromptBlock({
           <span className="min-w-0 break-words">
             {isGate
               ? open
-                ? t('pelago.pipelines.hideGatePrompt', 'Hide Rendered Command / Prompt')
-                : t('pelago.pipelines.showGatePrompt', 'Rendered Command / Prompt')
+                ? t('pelago.pipelines.hideGatePrompt', 'Hide check details')
+                : t('pelago.pipelines.showGatePrompt', 'Check details')
               : open
                 ? t('pelago.pipelines.hideRenderedPrompt', 'Hide Rendered Prompt')
-                : t('pelago.pipelines.showRenderedPrompt', 'Rendered Prompt')}
+                : t('pelago.pipelines.showRenderedPrompt', 'What the employee was asked')}
           </span>
           {open ? (
             <ChevronUp className="size-3 shrink-0" aria-hidden />
@@ -46,7 +49,7 @@ export function PelagoRunStepPromptBlock({
             <ChevronDown className="size-3 shrink-0" aria-hidden />
           )}
         </Button>
-        {open ? (
+        {open && trimmed ? (
           <Button
             type="button"
             size="xs"
@@ -73,9 +76,18 @@ export function PelagoRunStepPromptBlock({
         ) : null}
       </div>
       {open ? (
-        <pre className="scrollbar-sleek max-h-64 min-w-0 max-w-full overflow-x-hidden overflow-y-auto whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-md border border-border/70 bg-muted/30 px-2.5 py-2 font-mono text-3xs leading-relaxed text-foreground">
-          {trimmed}
-        </pre>
+        <div className="space-y-1">
+          {trimmed ? (
+            <pre className="scrollbar-sleek max-h-64 min-w-0 max-w-full overflow-x-hidden overflow-y-auto whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-md border border-border/70 bg-muted/30 px-2.5 py-2 font-mono text-3xs leading-relaxed text-foreground">
+              {trimmed}
+            </pre>
+          ) : null}
+          {hasExitCode ? (
+            <div className="font-mono text-3xs text-muted-foreground">
+              {t('pelago.pipelines.gateExitCodeDetail', 'Exit code: {{code}}', { code: exitCode })}
+            </div>
+          ) : null}
+        </div>
       ) : null}
     </div>
   )

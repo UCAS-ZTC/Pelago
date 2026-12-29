@@ -125,7 +125,7 @@ export function PelagoBriefingEmptyState({
         t('pelago.briefing.capPipelinesBullet2', 'One finished job can start the next, and other programs on your computer can send notices'),
         t('pelago.briefing.capPipelinesBullet3', 'Connect several model providers and see the cost of the last 7 days')
       ],
-      cta: t('pelago.briefing.capPipelinesCta', 'See SOP Pipelines'),
+      cta: t('pelago.briefing.capPipelinesCta', 'See Workflows'),
       onClick: onOpenPipelines ?? onOpenBlueprints
     }
   ]

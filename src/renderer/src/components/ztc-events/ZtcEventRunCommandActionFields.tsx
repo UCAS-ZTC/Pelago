@@ -24,15 +24,15 @@ export function ZtcEventRunCommandActionFields({
   const [timeoutDraft, setTimeoutDraft] = useState<string | null>(null)
   const hostId = useSelectedPelagoHostId()
   const { options: workspaceOptions } = usePelagoPipelineWorkspaceOptions(hostId)
-  const cmdPlaceholder = t('ztc.events.editor.route.commandPlaceholder', 'Command template')
+  const cmdPlaceholder = t('ztc.events.editor.route.commandPlaceholder', 'Command to run, such as npm test')
   const cwdPlaceholder = t(
     'ztc.events.editor.route.cwdPlaceholder',
-    'Subfolder inside workspace (optional)'
+    'Folder in the project (optional)'
   )
-  const timeoutPlaceholder = t('ztc.events.editor.route.timeoutPlaceholder', 'Timeout ms (30000)')
+  const timeoutPlaceholder = t('ztc.events.editor.route.timeoutPlaceholder', 'Longest run in ms (30000)')
   const nextPlaceholder = t(
     'ztc.events.editor.route.followUpEventPlaceholder',
-    'Follow-up event type (optional)'
+    'Event to send when it has finished (optional)'
   )
 
   return (
@@ -62,7 +62,7 @@ export function ZtcEventRunCommandActionFields({
             options={workspaceOptions}
             defaultOptionLabel={t(
               'ztc.events.editor.route.commandWorkspaceDefault',
-              'Auto: first registered project workspace'
+              'The first project you added'
             )}
             onChange={(val) =>
               onChange({

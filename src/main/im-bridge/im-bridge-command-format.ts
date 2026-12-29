@@ -19,6 +19,7 @@ export {
   formatImPairingOutcome,
   parseImBriefingArgs
 } from './im-bridge-command-copy'
+import type { ImReplyWords } from './im-bridge-reply-words'
 
 const VALID_BOT_AGENTS = new Set<string>(BOT_AGENTS)
 const CONTROL_CHAR_RE = /\p{Cc}/u
@@ -42,8 +43,13 @@ export function sanitizeImInlineText(raw: string, maxChars = 160): string {
   return sliceAtCodeUnitLimit(collapsed, maxChars)
 }
 
-export function formatImStatusBotLine(bot: Bot, working: boolean, isTarget: boolean): string {
-  const state = bot.paused ? 'paused' : working ? 'working' : 'idle'
+function formatImStatusBotLine(
+  bot: Bot,
+  working: boolean,
+  isTarget: boolean,
+  words: ImReplyWords
+): string {
+  const state = words.employeeState[bot.paused ? 'paused' : working ? 'working' : 'idle']
   const role = bot.org?.role === 'chief' ? ' · $chief' : ''
   const rawModel = bot.modelFabric
     ? `${bot.agent} (${bot.modelFabric.providerId}/${bot.modelFabric.modelId})`
@@ -51,7 +57,7 @@ export function formatImStatusBotLine(bot: Bot, working: boolean, isTarget: bool
       ? `${bot.agent}/${bot.launch.model}`
       : bot.agent
   const star = isTarget ? ' ★' : ''
-  return `- **${sanitizeImInlineText(bot.name, 64)}**${star}${role} — \`${state}\` · \`${sanitizeImInlineText(rawModel, 96)}\``
+  return `- **${sanitizeImInlineText(bot.name, 64)}**${star}${role} — ${state} · \`${sanitizeImInlineText(rawModel, 96)}\``
 }
 
 export type ParsedImModelSpec = {
@@ -144,11 +150,12 @@ export function formatImApprovalsReply(
   proposals: readonly PelagoGovernanceProposalRecord[],
   inlineApprovals: readonly { botName?: string; title: string }[],
   repushed: number,
-  externalCliAsks: readonly UnifiedApprovalAsk[] = []
+  externalCliAsks: readonly UnifiedApprovalAsk[],
+  words: ImReplyWords
 ): string {
-  const lines = ['**Pending Approvals**', '']
+  const lines = [words.approvalsTitle, '']
   if (externalCliAsks.length > 0) {
-    lines.push(`**External CLI Tool Gates (${externalCliAsks.length})**`)
+    lines.push(words.fromOtherTools(externalCliAsks.length))
     for (const ask of externalCliAsks.slice(0, 10)) {
       const who = ask.botName ? `${sanitizeImInlineText(ask.botName, 40)} · ` : ''
       lines.push(
@@ -158,7 +165,7 @@ export function formatImApprovalsReply(
     lines.push('')
   }
   if (proposals.length > 0) {
-    lines.push(`**Company Governance (${proposals.length})**`)
+    lines.push(words.fromCompany(proposals.length))
     for (const p of proposals.slice(0, 10)) {
       lines.push(
         `- \`${p.proposalId.slice(0, 8)}\` · \`${computeScreenAskIdForProposal(p)}\` · ${sanitizeImInlineText(p.actorBotName, 48)}: ${sanitizeImInlineText(p.summary, 140)}`
@@ -167,14 +174,14 @@ export function formatImApprovalsReply(
     lines.push('')
   }
   if (inlineApprovals.length > 0) {
-    lines.push(`**Agent Tool Approvals (${inlineApprovals.length})**`)
+    lines.push(words.fromChats(inlineApprovals.length))
     for (const item of inlineApprovals.slice(0, 10)) {
       const who = item.botName ? `${sanitizeImInlineText(item.botName, 48)}: ` : ''
       lines.push(`- ${who}${sanitizeImInlineText(item.title, 140)}`)
     }
   }
   if (repushed > 0) {
-    lines.push('', `Sent ${repushed} interactive approval card(s) below.`)
+    lines.push('', words.cardsSent(repushed))
   }
   return lines.join('\n')
 }
@@ -186,28 +193,30 @@ export function formatImStatusReply(input: {
   activeTargetBotId?: string
   isBotSessionWorking: (sessionId: string) => boolean
   degraded: boolean
+  words: ImReplyWords
 }): string {
+  const { words } = input
   const lines = [
-    `**Pelago Status** · ${input.bots.length} employees · ${input.activeDelegations} active delegations · ${input.pendingApprovalCount} pending approvals`,
+    words.status(input.bots.length, input.activeDelegations, input.pendingApprovalCount),
     ''
   ]
   if (input.bots.length === 0) {
-    lines.push('No employees created yet in Pelago Desktop.')
+    lines.push(words.noEmployees)
   } else {
     for (const bot of input.bots.slice(0, 20)) {
       const working = Boolean(bot.chatSessionId && input.isBotSessionWorking(bot.chatSessionId))
-      lines.push(formatImStatusBotLine(bot, working, bot.id === input.activeTargetBotId))
+      lines.push(formatImStatusBotLine(bot, working, bot.id === input.activeTargetBotId, words))
     }
   }
   if (input.degraded) {
-    lines.push('', '(Some host status stores were temporarily unavailable.)')
+    lines.push('', words.someUnreadable)
   }
   return lines.join('\n')
 }
 
-export function formatImModelInspectReply(bot: Bot): string {
+export function formatImModelInspectReply(bot: Bot, words: ImReplyWords): string {
   const modelDesc = bot.modelFabric
     ? `${bot.agent} · Model Routing Center ${bot.modelFabric.providerId}/${bot.modelFabric.modelId}`
     : `${bot.agent}${bot.launch?.model ? ` / ${bot.launch.model}` : ''}`
-  return `**${sanitizeImInlineText(bot.name, 64)}** current model: \`${sanitizeImInlineText(modelDesc, 128)}\``
+  return words.currentModel(sanitizeImInlineText(bot.name, 64), sanitizeImInlineText(modelDesc, 128))
 }

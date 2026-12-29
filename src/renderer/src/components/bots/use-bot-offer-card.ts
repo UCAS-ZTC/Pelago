@@ -13,6 +13,9 @@ import {
   proposalCreateParams,
   type BotCreateOfferRecord
 } from '../../../../shared/bots/bot-proposal'
+import { botTemplate } from '../../../../shared/bots/bot-templates'
+import { botTemplateNamesShown } from '../../../../shared/bots/bot-template-text'
+import { activeProposalLanguage } from './new-bot-draft'
 import {
   UNRESOLVED_OWNER_HOST_ID,
   type ExecutionHostId
@@ -207,7 +210,13 @@ export function useBotOfferCard({
   const createTarget = explicit ? destination : undefined
   const createAgent = offer.proposal.agent ?? proposer.agent
   const templateHost = createTarget?.hostId ?? proposer.hostId
-  const options = { templatePackages: botHostHas(templateHost, BOTS_TEMPLATES_RUNTIME_CAPABILITY) }
+  const template = botTemplate(offer.proposal.templateId)
+  const botLanguage = activeProposalLanguage(t)
+  const options = {
+    templatePackages: botHostHas(templateHost, BOTS_TEMPLATES_RUNTIME_CAPABILITY),
+    ...botTemplateNamesShown(template, t),
+    ...(botLanguage ? { botLanguage } : {})
+  }
   const toastError = (error: unknown) => toast.error(botErrorMessage(error))
   const dialog: BotOfferDialogAcceptance = {
     sourceHostId: proposer.hostId,

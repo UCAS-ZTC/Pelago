@@ -29,6 +29,12 @@ describe('W2-01 pelago-attention-triage', () => {
     expect(tidyAttentionGist('## Daily Summary:\n- **Heads up:** Revenue grew 14% WoW...')).toBe(
       'Revenue grew 14% WoW'
     )
+    // The id Pelago gave a task says nothing to its owner.
+    expect(tidyAttentionGist('测试主管的委派 D-be24ae6cafde41cb 我没法用附件交付')).toBe(
+      '测试主管的委派 我没法用附件交付'
+    )
+    expect(tidyAttentionGist('等待审批（P-f65943a9）后继续')).toBe('等待审批 后继续')
+    expect(tidyAttentionGist('Use plan D-12 for this')).toBe('Use plan D-12 for this')
     expect(tidyAttentionGist('汇报一下：昨天...不对，今天下午三点完成发布：')).toBe(
       '今天下午三点完成发布'
     )

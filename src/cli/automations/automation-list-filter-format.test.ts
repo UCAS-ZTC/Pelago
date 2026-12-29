@@ -8,6 +8,7 @@ import {
   formatAutomationShow
 } from './automation-format'
 import { AUTOMATION_HANDLERS } from './automations'
+import { formatLocalTime } from '../output/local-time'
 
 function makeAutomation(overrides: Partial<Automation> & { id: string; name: string }): Automation {
   return {
@@ -72,7 +73,7 @@ describe('Finding #4 (CLI): automations list --bot filter, owner display, and di
     expect(text).not.toContain('2025-12-04')
     expect(text).toContain('next: — (disabled)')
     // Enabled task keeps its nextRunAt timestamp
-    expect(text).toContain('next: 2026-06-10T09:00:00.000Z')
+    expect(text).toContain(`next: ${formatLocalTime(Date.UTC(2026, 5, 10, 9, 0, 0))}`)
 
     // formatAutomationShow also suppresses nextRunAt on disabled tasks
     const showDisabled = formatAutomationShow({ automation: disabledXOps })

@@ -21,6 +21,7 @@ import {
   type BotOrgSnap
 } from './pelago-department-mutations'
 import { hasLiveDepartmentGroup } from './pelago-department-proposal-apply'
+import { rolledBackMemoryText } from './pelago-shared-memory-rollback'
 
 export {
   applyApprovedDepartmentProposal,
@@ -57,7 +58,8 @@ function sanitizeDeptSnapshotForRestore(
 export async function rollbackDepartmentAudit(
   runtime: OrcaRuntimeService,
   audit: PelagoGovernanceAuditRecord,
-  before: Record<string, unknown>
+  before: Record<string, unknown>,
+  after: Record<string, unknown> = {}
 ): Promise<void> {
   const restoreBots = async (snaps: unknown) => {
     if (!Array.isArray(snaps)) {
@@ -168,15 +170,17 @@ export async function rollbackDepartmentAudit(
       throw new InvalidArgumentError(`Department no longer exists: ${deptId}`)
     }
     if (before.op === 'append') {
-      const addedLine = typeof before.addedLine === 'string' ? before.addedLine.trim() : null
-      if (!addedLine) {
+      // One approval may have added several lines.
+      const added = typeof before.addedLine === 'string' ? before.addedLine.split('\n') : []
+      const addedLines = new Set(added.map((line) => line.trim()).filter(Boolean))
+      if (addedLines.size === 0) {
         return
       }
       await withPelagoDepartmentMemoryLock(deptId, async () => {
         const current = await readPelagoDepartmentMemory(deptId)
         const filtered = current
           .split(/\r?\n/)
-          .filter((line) => line.trim() !== addedLine)
+          .filter((line) => !addedLines.has(line.trim()))
           .join('\n')
         const normalized = filtered.trim() ? `${filtered.trimEnd()}\n` : ''
         await writePelagoDepartmentMemory(deptId, normalized)
@@ -187,8 +191,17 @@ export async function rollbackDepartmentAudit(
       throw new InvalidArgumentError('No previous department memory snapshot to roll back.')
     }
     const priorText = before.text
+    const changedTo = after.text
     await withPelagoDepartmentMemoryLock(deptId, async () => {
-      await writePelagoDepartmentMemory(deptId, priorText)
+      await writePelagoDepartmentMemory(
+        deptId,
+        typeof changedTo === 'string'
+          ? rolledBackMemoryText(await readPelagoDepartmentMemory(deptId), {
+              before: priorText,
+              after: changedTo
+            })
+          : priorText
+      )
     })
     return
   }

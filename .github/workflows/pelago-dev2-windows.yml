@@ -7,12 +7,19 @@ on:
   push:
     branches: [dev2]
   workflow_dispatch:
+    inputs:
+      installer_run:
+        description: 'Only repeat the install walkthrough, with the test installer of this run id.'
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
-  group: pelago-dev2-windows-${{ github.ref }}
+  group: pelago-dev2-windows-${{ github.ref }}-${{ inputs.installer_run || 'build' }}
   cancel-in-progress: true
 
 env:
@@ -22,6 +29,7 @@ env:
 jobs:
   windows-tests:
     name: Windows-only tests
+    if: ${{ !inputs.installer_run }}
     runs-on: windows-2022
     timeout-minutes: 45
     steps:
@@ -73,6 +81,7 @@ jobs:
 
   windows-installer:
     name: Windows test installer
+    if: ${{ !inputs.installer_run }}
     runs-on: windows-2022
     timeout-minutes: 90
     steps:
@@ -144,3 +153,55 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
+
+  windows-install-walkthrough:
+    name: Installed on a fresh Windows (${{ matrix.scenario }})
+    needs: windows-installer
+    if: ${{ !cancelled() && (needs.windows-installer.result == 'success' || inputs.installer_run) }}
+    runs-on: windows-2022
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        # clean: never had Pelago; update: has the last published version with a small company in it.
+        scenario: [clean, update]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          check-latest: true
+
+      - name: Download test installer
+        uses: actions/download-artifact@v5
+        with:
+          pattern: pelago-dev2-windows-*
+          path: test-installer
+          run-id: ${{ inputs.installer_run || github.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Install and use it as a person does
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCENARIO: ${{ matrix.scenario }}
+        run: |
+          set -euo pipefail
+          SETUP="$(find test-installer -name '*-windows-setup.exe' | head -1)"
+          FROM="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+          node tests/tools/pelago-install-walkthrough/run.mjs "$SCENARIO" --setup "$SETUP" --from-release "$FROM"
+
+      - name: Keep the pictures of every step
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pelago-install-walkthrough-${{ matrix.scenario }}
+          path: pelago-install-walkthrough/
+          if-no-files-found: warn
+          retention-days: 7

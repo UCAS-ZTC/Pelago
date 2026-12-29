@@ -39,8 +39,8 @@ afterEach(async () => {
   }
 })
 
-describe('Pelago v0.1.39 SQLite v1->v2 upgrade, notification suppression & Shared Brain hardening', () => {
-  it('P0 fence: upgrades a legacy user_version=1 pelago-org.sqlite lacking revision_history_json cleanly to v2', async () => {
+describe('Pelago SQLite upgrades, notification suppression & Shared Brain hardening', () => {
+  it('P0 fence: upgrades a legacy user_version=1 pelago-org.sqlite lacking revision_history_json cleanly to v3', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'pelago-org-v1-upgrade-'))
     tempDirs.push(dir)
     const dbPath = join(dir, 'pelago-org.sqlite')
@@ -76,7 +76,7 @@ describe('Pelago v0.1.39 SQLite v1->v2 upgrade, notification suppression & Share
     `)
     legacyDb.close()
 
-    // Opening via PelagoOrgStore MUST migrate user_version 1 -> 2 and add revision_history_json!
+    // Opening via PelagoOrgStore MUST migrate user_version 1 -> 3 and add revision_history_json!
     const store = PelagoOrgStore.open(dbPath)
     openStores.push(store)
 
@@ -100,12 +100,43 @@ describe('Pelago v0.1.39 SQLite v1->v2 upgrade, notification suppression & Share
     expect(updated?.revisionHistory).toHaveLength(1)
     expect(updated?.revisionHistory?.[0]?.summary).toBe('v0')
 
-    // Verify PRAGMA user_version reached 2.
+    // Verify PRAGMA user_version reached 3.
     store.dispose()
     const verifyDb = new SyncDatabase(dbPath)
     const version = verifyDb.pragma('user_version', { simple: true })
     verifyDb.close()
-    expect(version).toBe(2)
+    expect(version).toBe(3)
+  })
+
+  it('P0 fence: a v0.1.39 database (user_version=2) gains approver_bot_id and keeps its waiting requests', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'pelago-org-v2-upgrade-'))
+    tempDirs.push(dir)
+    const dbPath = join(dir, 'pelago-org.sqlite')
+    const input = {
+      actorBotId: 'writer',
+      actorBotName: 'Writer',
+      action: 'department.memory.set' as const,
+      targetId: 'dept-web',
+      summary: 'Suggest a note',
+      payloadJson: '{}'
+    }
+    const before = PelagoOrgStore.open(dbPath)
+    const { proposalId } = before.createProposal(input)
+    before.dispose()
+    // What v0.1.39 left on disk: the same table without the new column.
+    const legacyDb = new SyncDatabase(dbPath)
+    legacyDb.exec(
+      'ALTER TABLE pelago_governance_proposals DROP COLUMN approver_bot_id; PRAGMA user_version = 2;'
+    )
+    legacyDb.close()
+
+    const store = PelagoOrgStore.open(dbPath)
+    openStores.push(store)
+    expect(store.listOwnerProposals().map((entry) => entry.proposalId)).toEqual([proposalId])
+    const forManager = store.createProposal({ ...input, approverBotId: 'lead' })
+    expect(store.listManagerProposals().map((entry) => entry.proposalId)).toEqual([
+      forManager.proposalId
+    ])
   })
 
   it('suppresses desktop/mobile popups for superior-dispatched subordinate delegation turns while keeping owner & awaitingUser prompts audible', () => {

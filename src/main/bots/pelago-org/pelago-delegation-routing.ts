@@ -12,6 +12,7 @@ import type {
   PelagoModelSpecialty,
   PelagoRoutableTier
 } from '../../../shared/ztc-bots/pelago-model-registry-schema'
+import { DELEGATION_DISPATCH_SOURCE } from '../../../shared/ztc-bots/pelago-work-notice'
 import {
   rememberFoundingSessionTurnRouting,
   type TurnRoutingHint
@@ -182,7 +183,7 @@ export async function startRoutedSubordinateSession(
     message: {
       text: prompt,
       clientMessageId: `pelago-del-${randomUUID()}`,
-      run: { memorySource: 'Delegation dispatch' }
+      run: { memorySource: DELEGATION_DISPATCH_SOURCE }
     }
   })
   if (actualSessionId !== preSessionId && route?.routingHint) {

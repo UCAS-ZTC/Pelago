@@ -24,7 +24,7 @@ export function PelagoPipelineEvalPreflightBanner({
     notices.push(
       t(
         'pelago.pipelines.evalPreflightDelegation',
-        '{{n}} delegation/headless agent step(s): full tool-session side effects are not isolated like direct LLM turns.',
+        '{{n}} delegated employee step(s): full tool-session side effects are not isolated like direct LLM turns.',
         { n: summary.delegationStepCount }
       )
     )
@@ -33,7 +33,7 @@ export function PelagoPipelineEvalPreflightBanner({
     notices.push(
       t(
         'pelago.pipelines.evalPreflightApproval',
-        '{{n}} human_approval gate(s): sandbox replay cannot auto-approve manual gates and may pause or fail.',
+        '{{n}} approval step(s): dry run cannot auto-approve manual checks and may pause or fail.',
         { n: summary.humanApprovalCount }
       )
     )
@@ -157,7 +157,7 @@ export function PelagoPipelineEvalRunPicker({
           <p className="text-2xs text-muted-foreground">
             {t(
               'pelago.pipelines.evalNoCompletedRuns',
-              'Complete at least one production run of this pipeline first.'
+              'Complete at least one production run of this workflow first.'
             )}
           </p>
         ) : (

@@ -28,6 +28,7 @@ import {
 import { readZtcSharedDefaults } from '../../../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
 import { assertHumanOwner } from './bots-caller-gates'
+import { departmentsReadableByCallerBot } from './pelago-department-read-access'
 import { PELAGO_DEPARTMENT_METHODS } from './pelago-department-methods'
 import { PELAGO_ORG_AUDIT_METHODS } from './pelago-org-audit-methods'
 import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
@@ -61,10 +62,11 @@ export const PELAGO_ORG_METHODS = [
     params: PelagoOrgStateParams,
     handler: async (params, context) => {
       const bots = context.runtime.bots.list()
-      const [defaults, pendingProposals, recentAudits, delegations, departments, groupMeta] =
+      const [defaults, pendingProposals, managerApprovals, recentAudits, delegations, departments, groupMeta] =
         await Promise.all([
           readZtcSharedDefaults(),
-          context.runtime.pelagoOrg.listProposals('pending', 50),
+          context.runtime.pelagoOrg.listOwnerProposals(50),
+          context.runtime.pelagoOrg.listManagerProposals(),
           context.runtime.pelagoOrg.listAudits(params.auditLimit ?? 40),
           context.runtime.pelagoOrg.listDelegations({
             activeOnly: params.includeSettledDelegations ? false : undefined,
@@ -81,7 +83,11 @@ export const PELAGO_ORG_METHODS = [
       const sanitizedAudits = isUntrustedCaller
         ? recentAudits.map((entry) => ({ ...entry, beforeJson: null, afterJson: null }))
         : isRestrictedCaller
-          ? await sanitizeOrgStateAuditsForRestrictedCaller(recentAudits)
+          ? await sanitizeOrgStateAuditsForRestrictedCaller(
+              recentAudits,
+              undefined,
+              departmentsReadableByCallerBot(context, departments)
+            )
           : recentAudits.map((entry) => ({
               ...entry,
               beforeJson: stripLegacyInlineSnapshot(entry.beforeJson)
@@ -104,6 +110,8 @@ export const PELAGO_ORG_METHODS = [
         combatMemoryAutoEnabled: defaults.combatMemoryAutoEnabled,
         combatMemoryDaytimeCatchup: defaults.combatMemoryDaytimeCatchup,
         pendingProposals: sanitizedProposals,
+        /** Requests a manager is asked about; the owner may still answer them first. */
+        managerApprovals: isRestrictedCaller ? [] : managerApprovals,
         pendingExternalCliAsks,
         recentAudits: sanitizedAudits,
         delegations
@@ -259,6 +267,7 @@ export const PELAGO_ORG_METHODS = [
         decision: params.decision,
         note: params.note ?? null,
         ...(params.scope ? { scope: params.scope } : {}),
+        ...(params.keep ? { keep: params.keep } : {}),
         ...(params.expectedScreenAskId ? { expectedScreenAskId: params.expectedScreenAskId } : {}),
         origin: context.pairedDeviceId !== undefined ? 'paired-device' : 'desktop'
       })

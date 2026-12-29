@@ -1,19 +1,22 @@
 import React from 'react'
 import { cn } from '@/lib/class-names'
-import type { AutomationRunStatus } from '../../../../../shared/automations/history/automation-run'
+import type { AutomationRun } from '../../../../../shared/automations/history/automation-run'
+import { wasRunStopped } from '../../../../../shared/automations/history/automation-run-stopped'
 import { useTranslate } from '@/i18n/use-translate'
 import { getToneForAutomationRunStatus } from '../../../../../shared/automation-last-run'
 import { getAutomationRunStatusLabel } from '../automation-page-parts'
 
+type ShownRun = Pick<AutomationRun, 'status' | 'errorCode'>
+
 /** A run's outcome at a glance; the status word next to it carries the meaning. */
 export function AutomationRunStatusDot({
-  status,
+  run,
   className
 }: {
-  status: AutomationRunStatus
+  run: ShownRun
   className?: string
 }): React.JSX.Element {
-  const tone = getToneForAutomationRunStatus(status)
+  const tone = getToneForAutomationRunStatus(run.status, wasRunStopped(run))
   return (
     <span
       aria-hidden="true"
@@ -32,18 +35,18 @@ export function AutomationRunStatusDot({
 
 /** Dot + status word, the one way run status is drawn; a failure reads in red. */
 export function AutomationRunStatusLabel({
-  status,
+  run,
   pill = false,
   className
 }: {
-  status: AutomationRunStatus
+  run: ShownRun
   /** A soft-tinted pill for the run page header. */
   pill?: boolean
   className?: string
 }): React.JSX.Element {
   const t = useTranslate()
-  const tone = getToneForAutomationRunStatus(status)
-  const label = getAutomationRunStatusLabel(status, t)
+  const tone = getToneForAutomationRunStatus(run.status, wasRunStopped(run))
+  const label = getAutomationRunStatusLabel(run.status, t, wasRunStopped(run))
   return (
     <span
       title={label}
@@ -55,7 +58,7 @@ export function AutomationRunStatusLabel({
         className
       )}
     >
-      <AutomationRunStatusDot status={status} />
+      <AutomationRunStatusDot run={run} />
       <span className="min-w-0 truncate">{label}</span>
     </span>
   )

@@ -185,7 +185,7 @@ export function ZtcSharedBotHubCard({
     loading && !data ? (
       <div className="flex items-center gap-2 rounded-xl border border-border/70 bg-card/50 px-4 py-8 text-xs text-muted-foreground">
         <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
-        {t('ztc.shared.loading', 'Loading shared bot configuration…')}
+        {t('ztc.shared.loading', 'Loading Shared Brain…')}
       </div>
     ) : error ? (
       <div

@@ -20,6 +20,7 @@ import { deleteBot, openBotHomeTab } from '@/lib/bot-catalog'
 import { useAppStore } from '@/store'
 import { selectFolderWorkspaceOnHost } from '@/store/folder-workspaces/folder-workspace-record-index'
 import type { Bot } from '../../../../shared/bot-types'
+import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import type { BotUpdateParams } from '../../../../shared/rpc-contract/bots-params'
 import type { resolveEffectiveManager } from '../../../../shared/ztc-bots/pelago-department-manager-resolution'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
@@ -37,6 +38,8 @@ export async function removePelagoEmployee(bot: Bot): Promise<boolean> {
     await deleteBot(bot)
     return true
   }
+  const { activeView, activeWorktreeId } = useAppStore.getState()
+  const wasOnTheirPage = activeView === 'terminal' && activeWorktreeId === folderWorkspaceKey(home.id)
   let removeError: unknown
   const deleted = await deleteFolderWorkspaceUnlessUnsaved(
     useAppStore.getState,
@@ -55,6 +58,10 @@ export async function removePelagoEmployee(bot: Bot): Promise<boolean> {
   )
   if (deleted === false && removeError) {
     throw removeError
+  }
+  // Their page is gone, and what stands behind it is the empty page of the engineering side.
+  if (deleted === true && wasOnTheirPage) {
+    useAppStore.getState().openZtcDashboardPage()
   }
   return deleted === true
 }

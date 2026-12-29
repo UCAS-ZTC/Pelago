@@ -96,7 +96,7 @@ function buildDomainJumpEntries(
     },
     {
       id: 'jump-hub-pipelines',
-      title: t('pelago.settings.search.pipelinesTitle', 'SOP Pipelines'),
+      title: t('pelago.settings.search.pipelinesTitle', 'Workflows'),
       domainLabel: hubLabel,
       icon: Workflow,
       keywords: ['sop', 'pipeline', 'pipelines', 'workflow', '产线', '流水线', '自动化', '產線', '流水線', '自動化'],
@@ -120,7 +120,7 @@ function buildDomainJumpEntries(
     },
     {
       id: 'jump-hub-schedules',
-      title: t('ztc.hub.tabs.schedules', 'Schedules'),
+      title: t('ztc.hub.tabs.schedules', 'Overview'),
       domainLabel: hubLabel,
       icon: CalendarClock,
       keywords: ['automation', 'automations', 'schedule', 'routine', 'cron', '定时', '定時', '排程', '例程', '自动化', '自動化'],
@@ -167,7 +167,7 @@ function buildDomainJumpEntries(
     },
     {
       id: 'jump-devices-mobile',
-      title: t('ztc.rail.devicesMenu.mobile', 'Mobile Companion Pairing'),
+      title: t('ztc.rail.devicesMenu.mobile', 'Mobile Companion pairing'),
       domainLabel: devicesLabel,
       icon: Smartphone,
       desktopOnly: true,

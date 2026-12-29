@@ -167,6 +167,7 @@ export const MOBILE_BOT_RPC_METHODS = [
   'bots.tools.signIn.wait',
   'bots.tools.signInStatus',
   'bots.tools.update',
+  'bots.upNext.list',
   'bots.upNext.seen',
   'bots.upNext.unseen',
   'bots.update',

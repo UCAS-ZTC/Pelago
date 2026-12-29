@@ -120,7 +120,7 @@ export function PelagoPipelineSubpipelineFields({
     <div className="grid grid-cols-1 gap-2 @md:grid-cols-2">
       <div className="flex flex-col gap-1">
         <span className="text-3xs text-muted-foreground">
-          {t('pelago.pipelines.subpipelineIdLabel', 'Target Pipeline ID')}
+          {t('pelago.pipelines.subpipelineIdLabel', 'Target Workflow ID')}
         </span>
         {candidates.length > 0 ? (
           <Select
@@ -168,7 +168,7 @@ export function PelagoPipelineSubpipelineFields({
       </div>
       <label className="flex flex-col gap-1">
         <span className="text-3xs text-muted-foreground">
-          {t('pelago.pipelines.outputKeyLabel', 'Save Output As State Key (optional)')}
+          {t('pelago.pipelines.outputKeyLabel', 'Keep the result under a name (optional):')}
         </span>
         <Input
           variant="code"
@@ -183,7 +183,7 @@ export function PelagoPipelineSubpipelineFields({
           checked={node.inheritWorktree !== false}
           onCheckedChange={(checked) => onChange({ ...node, inheritWorktree: checked })}
         />
-        <span>{t('pelago.pipelines.subpipelineInheritWorktree', 'Inherit parent worktree')}</span>
+        <span>{t('pelago.pipelines.subpipelineInheritWorktree', 'Use parent workflow workspace')}</span>
       </label>
 
       <div className="flex flex-col gap-1.5 rounded-md border border-border/70 bg-muted/15 p-2 @md:col-span-2">

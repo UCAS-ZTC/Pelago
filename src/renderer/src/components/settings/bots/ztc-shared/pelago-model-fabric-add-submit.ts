@@ -168,7 +168,7 @@ export async function saveNewModelFabricProvider(args: {
     const rawMsg =
       err instanceof Error
         ? err.message
-        : t('pelago.modelFabric.add.createFailed', 'Could not add provider.')
+        : t('pelago.modelFabric.add.createFailed', 'Could not add AI service.')
     return {
       ok: false,
       errorMessage: scrubSubmittedSecrets(rawMsg, keysToSave)
@@ -193,7 +193,7 @@ export async function saveNewModelFabricProvider(args: {
       const rawMsg =
         keyError instanceof Error
           ? keyError.message
-          : t('pelago.modelFabric.add.createFailed', 'Could not add provider.')
+          : t('pelago.modelFabric.add.createFailed', 'Could not add AI service.')
       return {
         ok: false,
         partialProvider: finalProvider,

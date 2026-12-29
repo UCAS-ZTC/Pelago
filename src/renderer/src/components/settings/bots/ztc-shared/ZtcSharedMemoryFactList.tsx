@@ -6,6 +6,7 @@ import { PelagoVerificationBadge } from '@/components/pelago-evidence/PelagoEvid
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
+import { memorySourceWords } from '@/lib/pelago-memory-source'
 import {
   draftScopeKey,
   factEditScopedDrafts,
@@ -211,7 +212,7 @@ export function ZtcSharedMemoryFactList({
         {pinnedEditCard}
         <div className="flex flex-1 flex-col items-center justify-center gap-2.5 rounded-xl border border-border/80 bg-card px-5 py-10 text-center text-xs text-muted-foreground pelago-surface-card pelago-empty-stage">
           <p className="max-w-[48ch] leading-relaxed">
-            {t('pelago.shared.memory.noMatches', 'No shared facts match your filter.')}
+            {t('pelago.shared.memory.noMatches', 'No shared memories match your filter.')}
           </p>
           <Button type="button" size="xs" variant="outline" onClick={onResetFilters}>
             {t('pelago.briefing.filterReset', 'Reset')}
@@ -258,10 +259,10 @@ export function ZtcSharedMemoryFactList({
                       <span className="truncate">{matchedBot.name}</span>
                     </span>
                   ) : fact.source ? (
-                    <span title={fact.source} className="inline-flex min-w-0 max-w-full items-center gap-1">
+                    <span title={memorySourceWords(fact.source, t)} className="inline-flex min-w-0 max-w-full items-center gap-1">
                       <User className="size-3 shrink-0" aria-hidden />
                       <Badge variant="secondary" className="max-w-full shrink">
-                        <span className="truncate">{fact.source}</span>
+                        <span className="truncate">{memorySourceWords(fact.source, t)}</span>
                       </Badge>
                     </span>
                   ) : null}

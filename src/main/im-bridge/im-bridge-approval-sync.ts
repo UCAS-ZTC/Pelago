@@ -15,6 +15,7 @@ import {
   reconcileSessionPendingPrompts, repushPendingApprovalsForChannel, resolveClosedSessionApprovalCards,
   subscribeImApprovalHost, type ImApprovalPersistenceController
 } from './im-bridge-approval-persistence'
+import { approvalNoticeInWords, approvalOutcomeInWords } from './im-bridge-approval-notices'
 import { formatExternalCliAskClosedBanner, publishExternalCliAskCards } from './im-bridge-external-cli-ask-cards'
 import { publishGovernanceProposalCards, publishInlinePromptCards } from './im-bridge-approval-publisher'
 import {
@@ -265,7 +266,7 @@ export class ImBridgeApprovalSync {
     await this.persistence.ensureHydrated()
     await this.interactivePrompts.deleteTarget(targetKey)
     const result = await resolveTrackedApprovalCards({
-      targetKey, banner, callbacks: this.callbacks, tracked: this.tracked,
+      targetKey, banner: approvalNoticeInWords(banner, this.deps.getLocale?.()), callbacks: this.callbacks, tracked: this.tracked,
       updateApprovalCard: this.deps.updateApprovalCard, options
     })
     this.persistence.enqueuePersist()
@@ -307,7 +308,7 @@ export class ImBridgeApprovalSync {
           refreshGovernanceAfterError, getHost: this.currentHost, markResolved: this.markResolved,
           onInteractiveUpdated: () => this.persistence.enqueuePersist(), locale
         })
-    })
+    }).then((outcome) => approvalOutcomeInWords(outcome, locale))
   }
 
   repushPendingForChannel(channel: ImBridgeChannelId): Promise<number> {

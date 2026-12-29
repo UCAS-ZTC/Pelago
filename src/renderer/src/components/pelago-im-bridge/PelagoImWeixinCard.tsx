@@ -44,7 +44,7 @@ export function PelagoImWeixinCard({
           <div className="flex flex-wrap items-center gap-2">
             <QrCode className="size-4 shrink-0 text-foreground" aria-hidden />
             <h3 className="text-sm font-semibold text-foreground">
-              {t('pelago.imBridge.weixin.title', 'WeChat iLink (Experimental Personal)')}
+              {t('pelago.imBridge.weixin.title', 'Personal WeChat (Experimental)')}
             </h3>
             <Badge variant="warning">
               {t('pelago.imBridge.weixin.experimentalBadge', 'Experimental · Opt-In')}
@@ -54,7 +54,7 @@ export function PelagoImWeixinCard({
           <p className="text-2xs text-muted-foreground">
             {t(
               'pelago.imBridge.weixin.subtitle',
-              'Personal-use iLink long-poll channel with single-user /pair binding, AES-128-ECB CDN, 1h stale-token cooldown, and 100% outbound DLP. Not an enterprise SLA channel.'
+              'Personal WeChat iLink connection for one owner only, with automatic secret leak checks. Not an enterprise channel—login sessions may expire.'
             )}
           </p>
         </div>
@@ -90,7 +90,7 @@ export function PelagoImWeixinCard({
           <span>
             {t(
               'pelago.imBridge.weixin.consentLabel',
-              'I understand this is an experimental personal WeChat iLink integration (no enterprise SLA; sessions may expire with a 1-hour -14 cooldown) and opt in at my own discretion.'
+              'I understand this is an experimental personal WeChat feature (no enterprise SLA; expired logins pause for 1 hour) and choose to enable it.'
             )}
           </span>
         </label>
@@ -100,7 +100,7 @@ export function PelagoImWeixinCard({
         <div className="rounded-lg border border-destructive/40 bg-card px-3 py-2 text-2xs text-destructive">
           {t(
             'pelago.imBridge.weixin.cooldownNotice',
-            'WeChat iLink session expired (-14). Polling is paused for 1 hour — scan a fresh QR code to resume immediately.'
+            'Personal WeChat login expired. Reconnecting is paused for 1 hour—scan a new QR code to resume right away.'
           )}
         </div>
       ) : null}
@@ -114,7 +114,7 @@ export function PelagoImWeixinCard({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Badge variant="secondary">
           <ShieldCheck className="size-3" aria-hidden />
-          <span>{t('pelago.imBridge.common.outboundDlp', 'Outbound DLP active')}</span>
+          <span>{t('pelago.imBridge.common.outboundDlp', 'Secret leak check on')}</span>
         </Badge>
         <div className="flex flex-wrap items-center gap-1.5">
           <Button

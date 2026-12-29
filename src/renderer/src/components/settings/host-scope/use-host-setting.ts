@@ -4,11 +4,10 @@ import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { runtimeHostConnectionStateForEntry } from '@/runtime/hosts/connections/runtime-host-connection-state'
 import { useAppStateValue } from '@/store/retained-views/app-state-view'
 import { useRuntimeHostStatusSelector } from '@/store/slices/runtime-status/views/use-runtime-status-view'
-import type { Translate } from '@/i18n/use-translate'
+import { useTranslate, type Translate } from '@/i18n/use-translate'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { isConnectedRuntimeHostState } from '../../../../../shared/remote-runtime/host-status/runtime-host-connection-state'
-import { getLocalExecutionHostLabel } from '../../../../../shared/execution-host/execution-host'
 import { errorMessage } from '../../../../../shared/errors/error-message'
 import type { HostNotificationSettings } from '../../../../../shared/notifications/notification-settings-types'
 import {
@@ -188,13 +187,14 @@ export function useServerSettingValue<T>(args: {
 
 /** The picked host's name, or this computer's. */
 export function useSettingsHostLabel(owner: RuntimeClientTarget): string {
+  const t = useTranslate()
   const environmentId = owner.kind === 'environment' ? owner.environmentId : null
   const hostName = useAppStateValue((state) =>
     environmentId
       ? state.runtimeEnvironments.find((entry) => entry.id === environmentId)?.name
       : null
   )
-  return hostName ?? getLocalExecutionHostLabel()
+  return hostName ?? t('auto.components.sidebar.hostSection.thisComputer', 'This computer')
 }
 
 /** Reads and writes one setting on the host that owns it: this app's settings, or a server's. */

@@ -1,9 +1,11 @@
 // The approvals an employee is waiting for in this chat, right above the message box: the owner answers
-// where the work stopped, without looking for it on another page.
+// where the work stopped, without looking for it on another page. What a manager answers is listed below.
 import { useTranslate } from '@/i18n/use-translate'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { parsePelagoApprovalPayload } from '../../../../shared/ztc-bots/pelago-approval-request-kind'
+import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import { PelagoApprovalRequestRow } from './PelagoApprovalRequestRow'
+import { orgBotNames, PelagoManagerApprovals } from './PelagoManagerApprovals'
 import { usePelagoOrgState } from './pelago-org-client'
 import { usePelagoProposalDecisions } from './use-pelago-proposal-decision'
 
@@ -17,16 +19,21 @@ export function PelagoChatApprovals({
   const t = useTranslate()
   const { state, refresh } = usePelagoOrgState({ target })
   const decisions = usePelagoProposalDecisions(target, refresh)
-  const waiting = (state?.pendingProposals ?? []).filter(
-    (proposal) => parsePelagoApprovalPayload(proposal.payloadJson)?.sessionId === sessionId
-  )
-  if (waiting.length === 0) {
+  const ofThisChat = (proposal: PelagoGovernanceProposalRecord): boolean =>
+    parsePelagoApprovalPayload(proposal.payloadJson)?.sessionId === sessionId
+  const waiting = (state?.pendingProposals ?? []).filter(ofThisChat)
+  const withManager = (state?.managerApprovals ?? []).filter(ofThisChat)
+  if (waiting.length === 0 && withManager.length === 0) {
     return null
   }
   return (
     <div
       role="group"
-      aria-label={t('ztc.org.proposals.chatGroup', 'Waiting for your approval')}
+      aria-label={
+        waiting.length > 0
+          ? t('ztc.org.proposals.chatGroup', 'Waiting for your approval')
+          : t('ztc.org.managerApprovals.title', 'A manager is answering')
+      }
       data-pelago-chat-approvals=""
       className="mx-auto w-full max-w-(--chat-content-max-width) shrink-0 px-3 pt-2 sm:px-4"
     >
@@ -43,9 +50,16 @@ export function PelagoChatApprovals({
             busyDecision={decisions.busyDecision(item.proposalId)}
             note={decisions.note(item.proposalId)}
             onNoteChange={(note) => decisions.setNote(item.proposalId, note)}
-            onDecide={(decision, scope) => void decisions.decide(item, decision, scope)}
+            onDecide={(...answer) => void decisions.decide(item, ...answer)}
           />
         ))}
+        <PelagoManagerApprovals
+          target={target}
+          approvals={withManager}
+          botNameById={orgBotNames(state?.tree)}
+          delegations={state?.delegations}
+          onChanged={refresh}
+        />
       </div>
     </div>
   )

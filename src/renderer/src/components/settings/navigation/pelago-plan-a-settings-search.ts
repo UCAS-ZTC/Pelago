@@ -111,7 +111,7 @@ export function buildPelagoWorkspaceSearchEntries(t: Translate = translate): Set
     },
     {
       targetSectionId: PELAGO_WORKSPACE_SEARCH_TARGET_IDS.pipelines,
-      title: t('pelago.settings.search.pipelinesTitle', 'SOP Pipelines'),
+      title: t('pelago.settings.search.pipelinesTitle', 'Workflows'),
       description: t(
         'pelago.settings.search.pipelinesDesc',
         'Have several employees do a job in fixed steps, with checks and a redo when a check fails.'
@@ -131,7 +131,7 @@ export function buildPlanAAccountsSearchEntries(
       title: t('pelago.accounts.modelFabricTitle', 'Pelago Model Routing Center & API Keys'),
       description: t(
         'pelago.accounts.modelFabricDesc',
-        'Configure API keys, custom endpoints, local Ollama models, and fallback route groups for DeepSeek, OpenAI, Anthropic, Gemini, MiniMax, and Qwen inside Shared Brain → Model Routing Center.'
+        'Manage API keys, custom addresses, local Ollama models, and backup model groups for DeepSeek, OpenAI, Anthropic, Gemini, MiniMax, and Qwen in Shared Brain → Model Routing Center.'
       ),
       keywords: [
         'model routing center',

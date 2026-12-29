@@ -1,10 +1,10 @@
 import type { AgentJournalSubmission } from '../journal/agent-session-journal-types'
 import { agentJournalSubmissionKey } from '../journal/agent-session-journal-item-key'
-import { readAgentMessageSource } from '../journal/agent-session-message-source'
 import type { AgentSessionQueuedMessage } from '../requests/agent-session-queued-message-wire'
 import type { NativeChatMessage } from '../../native-chat/native-chat-types'
 import { nativeChatMessageSenderFields } from '../../native-chat-message-sender-fields'
 import { structuralValuesEqual } from '../../collections/structural-value-equality'
+import { shownMessageSource } from './messages/shown-message-source'
 import { handedOffQueuedMessageIds } from './structured-agent-session-draft-hand-off'
 
 /** Another agent's message waiting its turn: drawn after the chat's live activity in its delivered
@@ -14,7 +14,7 @@ export function queuedMessageIsWaitingAgentMail(message: AgentSessionQueuedMessa
     message.state === 'waiting' &&
     !message.paused &&
     message.body.command === undefined &&
-    readAgentMessageSource(message.body.from) !== undefined
+    shownMessageSource(message.body) !== undefined
   )
 }
 

@@ -23,7 +23,7 @@ import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 
 /** What the dialog names: an automation, with where its runs work when it knows (the Automations page). */
 export type AutomationDeleteTarget = Pick<Automation, 'name'> &
-  Partial<Pick<Automation, 'workspaceMode'>>
+  Partial<Pick<Automation, 'workspaceMode' | 'once' | 'on'>>
 
 export function AutomationDeleteDialog({
   deleteTarget,
@@ -51,6 +51,8 @@ export function AutomationDeleteDialog({
   const t = useTranslate()
   const reasonId = useId()
   const workspaceMode = deleteTarget?.workspaceMode
+  const isReminderWait = Boolean(deleteTarget?.once)
+  const isEventWait = isReminderWait && (deleteTarget?.on?.length ?? 0) > 0
   const confirm = (
     <Button
       ref={confirmButtonRef}
@@ -60,7 +62,9 @@ export function AutomationDeleteDialog({
       onClick={onConfirm}
     >
       <Trash2 className="size-4" />
-      {t('auto.components.automations.AutomationsPage.15e0bfb13b', 'Delete')}
+      {isReminderWait
+        ? t('pelago.automatic.cancelReminderConfirm', 'Cancel reminder')
+        : t('auto.components.automations.AutomationsPage.15e0bfb13b', 'Delete')}
     </Button>
   )
   return (
@@ -74,17 +78,31 @@ export function AutomationDeleteDialog({
         onCloseAutoFocus={onCloseAutoFocus}
       >
         <DialogHeader>
-          <DialogTitle size="compact">{t('common.delete', 'Delete')}</DialogTitle>
+          <DialogTitle size="compact">
+            {isReminderWait
+              ? t('pelago.automatic.cancelReminderTitle', 'Cancel reminder')
+              : t('common.delete', 'Delete')}
+          </DialogTitle>
           <DialogDescription className="text-xs">
             <Trans
               i18n={i18n}
               defaults={
-                workspaceMode
-                  ? t(
-                      'auto.components.automations.AutomationsPage.deleteAutomationDescription',
-                      'Delete <name/> and its run history. Workspaces created by previous runs are not deleted.'
-                    )
-                  : t('bots.automations.deleteDescription', 'Delete <name/> and its run history.')
+                isReminderWait
+                  ? isEventWait
+                    ? t(
+                        'pelago.automatic.cancelWaitDescription',
+                        'Cancel <name/>? It will stop waiting.'
+                      )
+                    : t(
+                        'pelago.automatic.cancelReminderDescription',
+                        'Cancel <name/>? It will not remind you.'
+                      )
+                  : workspaceMode
+                    ? t(
+                        'auto.components.automations.AutomationsPage.deleteAutomationDescription',
+                        'Delete <name/> and its run history. Workspaces created by previous runs are not deleted.'
+                      )
+                    : t('bots.automations.deleteDescription', 'Delete <name/> and its run history.')
               }
               components={{
                 name: (
@@ -96,7 +114,7 @@ export function AutomationDeleteDialog({
             />
           </DialogDescription>
         </DialogHeader>
-        {deleteTarget && workspaceMode ? (
+        {deleteTarget && workspaceMode && !isReminderWait ? (
           <div className="rounded-md border border-border/70 bg-muted/35 px-3 py-2 text-xs">
             <div className="break-all font-medium text-foreground">{deleteTarget.name}</div>
             <div className="mt-1 text-muted-foreground">
@@ -129,7 +147,9 @@ export function AutomationDeleteDialog({
         </button>
         <DialogFooter>
           <Button variant="outline" onClick={onCancel}>
-            {t('auto.components.automations.AutomationsPage.73f630b49d', 'Cancel')}
+            {isReminderWait
+              ? t('pelago.automatic.keepReminder', 'Keep')
+              : t('auto.components.automations.AutomationsPage.73f630b49d', 'Cancel')}
           </Button>
           {confirmDisabledReason ? (
             // A disabled button takes no pointer, so its wrapper shows why.

@@ -121,7 +121,7 @@ export function PelagoModelFabricContextEditor({
         <span>
           {t(
             'pelago.modelFabric.models.contextHeading',
-            'Context window (tokens) & tool calling'
+            'Max conversation length (context) & tool use'
           )}
         </span>
         <div className="flex flex-wrap items-center gap-1">
@@ -200,7 +200,7 @@ export function PelagoModelFabricContextEditor({
         <span className="text-3xs text-muted-foreground">
           {t(
             'pelago.modelFabric.models.contextHint',
-            'Models ≤ 32K auto-enable compact on-demand tools; local Ollama endpoints align num_ctx.'
+            'Models at 32K or less automatically use shorter tool instructions to save space; local Ollama models sync their context size automatically.'
           )}
         </span>
         <Button type="button" size="xs" disabled={disabled} onClick={onApply}>

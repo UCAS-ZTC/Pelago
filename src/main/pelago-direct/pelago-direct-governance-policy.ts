@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import type { PelagoExecutionGovernanceAction } from '../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
+import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import { isGitCommitShellCommand } from '../bots/pelago-org/pelago-exec-git-rollback'
 import { classifyA2aDelegateGovernanceGate } from './pelago-direct-a2a-governance'
 import {
@@ -12,18 +13,16 @@ import {
 } from './pelago-direct-bot-report-command'
 import {
   BOT_COMMAND_REWRITE_REASON,
-  isRewritableBotCommand
+  isRewritableBotCommand,
+  workflowCommandRedirect
 } from './pelago-direct-bot-command-rewrite'
 import { classifyBrowserActionGovernanceGate } from './pelago-direct-browser-governance'
 import {
   isOwnFileDeleteCommand,
   OWN_FILE_DELETE_REDIRECT_REASON
 } from './pelago-direct-file-delete-command'
-import {
-  directFileToolForReadCommand,
-  directFileToolRedirectReason
-} from './pelago-direct-file-read-command'
-import { type DirectReadScope, isEmployeeHome, sharedReadFolders } from './pelago-direct-plain-read'
+import { plainLookRedirectReason } from './pelago-direct-file-read-command'
+import { type DirectReadScope, isEmployeeHome, readableFolders } from './pelago-direct-plain-read'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import { sanitizeMcpSingleLineLabel } from './pelago-direct-mcp-schema'
 import {
@@ -32,8 +31,14 @@ import {
   classifySecretReadGovernanceGate
 } from './pelago-direct-governance-rules'
 import { isStrictReadOnlyShellCommand } from './pelago-direct-readonly-shell'
+import {
+  directFileToolPath,
+  directFileToolVerb,
+  isDirectFileChangeTool
+} from './pelago-direct-file-write-tools'
 import type { PelagoDirectPermissionMode } from './pelago-direct-tool-definitions'
 import { hasDirectSessionFileWrites } from './pelago-direct-tool-registry'
+import { isOwnCliRead, isRewritableOwnCliRead, OWN_CLI_READ_REWRITE_REASON } from './pelago-direct-own-cli-read'
 import { classifyVaultProxyGovernanceGate } from './pelago-direct-vault-governance'
 import { classifyWebAccessGovernanceGate } from './pelago-direct-web-governance'
 import {
@@ -42,8 +47,6 @@ import {
 } from './pelago-direct-worker-checks'
 
 export { isStrictReadOnlyShellCommand }
-
-const MUTATING_FS_TOOLS = new Set(['write_file', 'edit_file', 'delete_file', 'generate_presentation'])
 
 function readStr(args: Record<string, unknown>, key: string): string {
   const v = args[key]
@@ -68,13 +71,9 @@ function buildShellGovernanceProposal(
   isIsolatedCommit: boolean,
   scope: DirectReadScope
 ): ExecutionGovernanceDecision {
-  const fileTool = directFileToolForReadCommand(
-    rawCmd,
-    scope.launchDirectory,
-    sharedReadFolders(scope)
-  )
-  if (fileTool) {
-    return { mode: 'deny', reason: directFileToolRedirectReason(fileTool) }
+  const redirect = plainLookRedirectReason(rawCmd, { ...scope, folders: readableFolders(scope) })
+  if (redirect) {
+    return { mode: 'deny', reason: redirect }
   }
   if (isEmployeeHome(scope.launchDirectory) && isOwnFileDeleteCommand(rawCmd, scope)) {
     return { mode: 'deny', reason: OWN_FILE_DELETE_REDIRECT_REASON }
@@ -134,6 +133,7 @@ export function classifyExecutionGovernanceGate(input: {
   sessionId?: string
   launchDirectory?: string
   readonlyAllowedDirs?: readonly string[]
+  subordinateHomes?: readonly string[]
   writableAllowedDirs?: readonly string[]
   governancePolicy: PelagoGovernancePolicy
   permissionMode: PelagoDirectPermissionMode
@@ -148,6 +148,7 @@ export function classifyExecutionGovernanceGate(input: {
   webAccessPolicy?: PelagoWebAccessPolicy
   vaultSecrets?: readonly string[]
   platform?: NodeJS.Platform
+  readOnlyMode?: ReadOnlySessionMode | null
 }): ExecutionGovernanceDecision {
   // Engineering Mode personal IDE chats are governed by standard user IDE controls, not Company bot governance.
   if (!input.isCompanyBot) {
@@ -176,7 +177,7 @@ export function classifyExecutionGovernanceGate(input: {
   }
 
   const isMcp = Boolean(input.mcpMeta)
-  const isMutatingFs = MUTATING_FS_TOOLS.has(input.toolName)
+  const isMutatingFs = isDirectFileChangeTool(input.toolName)
   const isShell = input.toolName === 'run_shell'
   const isImSendFile = input.toolName === 'im_send_file'
   const isCodeTaskStart = input.toolName === 'code_task_start'
@@ -241,10 +242,7 @@ export function classifyExecutionGovernanceGate(input: {
 
   // File writes, edits & deletes
   if (isMutatingFs) {
-    const rawPath =
-      readStr(input.args, 'path') ||
-      (input.toolName === 'generate_presentation' ? readStr(input.args, 'output_path') : '') ||
-      '(workspace file)'
+    const rawPath = directFileToolPath(input.toolName, input.args) || '(workspace file)'
     if (input.toolName === 'delete_file') {
       return {
         mode: 'governance_proposal',
@@ -262,12 +260,11 @@ export function classifyExecutionGovernanceGate(input: {
       input.governancePolicy === 'approval' ||
       (input.isStructuredWorkerSession && isSensitiveWorkerBuildScriptPath(rawPath))
     ) {
-      const verb = input.toolName === 'write_file' || input.toolName === 'generate_presentation' ? 'Write' : 'Edit'
       return {
         mode: 'governance_proposal',
         action: 'exec.file_write',
         targetId: rawPath,
-        summary: `${verb} file ${rawPath}`,
+        summary: `${directFileToolVerb(input.toolName)} file ${rawPath}`,
         irreversible: false,
         impactSummary:
           'A pre-write snapshot will be captured so this file change can be rolled back in 1 click.',
@@ -279,8 +276,18 @@ export function classifyExecutionGovernanceGate(input: {
 
   // Shell commands (`run_shell`)
   const rawCmd = readStr(input.args, 'command')
-  if (!rawCmd || isStrictReadOnlyShellCommand(rawCmd, { actsForOwner: input.actsForOwner })) {
+  if (
+    !rawCmd ||
+    isStrictReadOnlyShellCommand(rawCmd, { actsForOwner: input.actsForOwner }) ||
+    isOwnCliRead(rawCmd, input)
+  ) {
     return { mode: 'pass' }
+  }
+  const redirect =
+    workflowCommandRedirect(rawCmd, input.sessionId) ??
+    (isRewritableOwnCliRead(rawCmd, input) ? OWN_CLI_READ_REWRITE_REASON : null)
+  if (redirect) {
+    return { mode: 'deny', reason: redirect }
   }
   const isIsolatedCommit =
     isGitCommitShellCommand(rawCmd) && Boolean(input.isIsolatedGitWorktree)

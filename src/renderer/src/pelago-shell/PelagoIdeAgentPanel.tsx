@@ -191,7 +191,7 @@ export function PelagoIdeAgentPanel({
           ? nextModelSelection.modelId
           : formatPelagoIdeAgentName(nextAgent, t)
       toast.info(
-        t('pelago.ide.composer.newThreadSwitchedToast', '已开启新对话线程并切换至 {{engine}}', {
+        t('pelago.ide.composer.newThreadSwitchedToast', 'Switched engine — started a new thread with {{engine}} (previous thread kept in history).', {
           engine: label
         })
       )

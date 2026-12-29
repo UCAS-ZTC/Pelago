@@ -1,5 +1,4 @@
-// Built-in template words as the template pages show them, in the UI language, under named keys
-// (`bots.templates.<id>.<field>`). Bots made from a template keep the English: display words only.
+// Built-in template words in the UI language, under named keys (`bots.templates.<id>.<field>`).
 import { BOT_TEMPLATES, type BotTemplate, type BotTemplateSkill } from './bot-templates'
 import { BOT_TEMPLATE_SKILL_LINES, botTemplateEventParts, freeBotName } from './bot-template-view'
 
@@ -18,9 +17,9 @@ type BotTemplateField =
 type BotTemplateSchedule = BotTemplate['schedules'][number]
 type BotTemplateEvent = BotTemplate['events'][number]
 
-const scheduleKey = (schedule: BotTemplateSchedule, part: 'when' | 'what'): string =>
+const scheduleKey = (schedule: BotTemplateSchedule, part: 'when' | 'what' | 'prompt'): string =>
   `schedules.${schedule.id}.${part}`
-const eventKey = (event: BotTemplateEvent, part: 'trigger' | 'action'): string =>
+const eventKey = (event: BotTemplateEvent, part: 'trigger' | 'action' | 'prompt'): string =>
   `events.${event.id}.${part}`
 
 /** Each English template word with its key under `bots.templates.<id>.`. */
@@ -37,13 +36,15 @@ export function botTemplateTextKeys(template: BotTemplate): [key: string, englis
     ['example2', template.example[1]],
     ...template.schedules.flatMap((schedule): [string, string][] => [
       [scheduleKey(schedule, 'when'), schedule.when],
-      [scheduleKey(schedule, 'what'), schedule.what]
+      [scheduleKey(schedule, 'what'), schedule.what],
+      [scheduleKey(schedule, 'prompt'), schedule.prompt]
     ]),
     ...template.events.flatMap((event): [string, string | undefined][] => {
       const parts = botTemplateEventParts(event.name)
       return [
         [eventKey(event, 'trigger'), parts.trigger],
-        [eventKey(event, 'action'), parts.action ?? undefined]
+        [eventKey(event, 'action'), parts.action ?? undefined],
+        [eventKey(event, 'prompt'), event.prompt]
       ]
     })
   ]
@@ -78,6 +79,58 @@ export function botTemplateScheduleWords(
   return {
     when: shown(template, scheduleKey(schedule, 'when'), schedule.when, t),
     what: shown(template, scheduleKey(schedule, 'what'), schedule.what, t)
+  }
+}
+
+export function botTemplateSchedulePrompt(
+  template: BotTemplate,
+  schedule: BotTemplateSchedule,
+  t: Translate
+): string {
+  return shown(template, scheduleKey(schedule, 'prompt'), schedule.prompt, t)
+}
+
+export function botTemplateEventPrompt(
+  template: BotTemplate,
+  event: BotTemplateEvent,
+  t: Translate
+): string {
+  return shown(template, eventKey(event, 'prompt'), event.prompt, t)
+}
+
+/** What the owner read on the template's page, for the host to name and describe the employee's tasks by. */
+export function botTemplateNamesShown(
+  template: BotTemplate | null | undefined,
+  t: Translate
+): {
+  templateNameShown?: string
+  scheduleNames?: Record<string, string>
+  schedulePrompts?: Record<string, string>
+  eventPrompts?: Record<string, string>
+} {
+  if (!template) {
+    return {}
+  }
+  const scheduleNames = Object.fromEntries(
+    template.schedules.map((schedule) => [
+      schedule.id,
+      botTemplateScheduleWords(template, schedule, t).what
+    ])
+  )
+  const schedulePrompts = Object.fromEntries(
+    template.schedules.map((schedule) => [
+      schedule.id,
+      botTemplateSchedulePrompt(template, schedule, t)
+    ])
+  )
+  const eventPrompts = Object.fromEntries(
+    template.events.map((event) => [event.id, botTemplateEventPrompt(template, event, t)])
+  )
+  return {
+    templateNameShown: botTemplateWord(template, 'name', t),
+    scheduleNames,
+    ...(template.schedules.length > 0 ? { schedulePrompts } : {}),
+    ...(template.events.length > 0 ? { eventPrompts } : {})
   }
 }
 

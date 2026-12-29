@@ -77,7 +77,7 @@ export function PelagoModelRoutingTracePanel({
             })}
           </p>
           <p className="text-3xs text-muted-foreground">
-            {t('pelago.finops.basis.unmeteredNoteShort', 'Direct login · unmetered')}
+            {t('pelago.finops.basis.unmeteredNoteShort', 'Subscription · count only')}
           </p>
         </div>
 
@@ -188,8 +188,8 @@ export function PelagoModelRoutingTracePanel({
                   : entry.costBasis === 'estimated'
                     ? `~${formatFinopsUsd(entry.costUsd)} ${t('pelago.finops.basis.estimatedShort', 'Est.')}`
                     : entry.costBasis === 'unmetered'
-                      ? t('pelago.finops.basis.unmeteredBadge', 'Native unmetered')
-                      : t('pelago.finops.basis.localFree', 'Local free')
+                      ? t('pelago.finops.basis.unmeteredBadge', 'Subscription · unbilled')
+                      : t('pelago.finops.basis.localFree', 'Local / Free')
               return (
                 <div
                   key={entry.id}

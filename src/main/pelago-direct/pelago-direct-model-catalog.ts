@@ -20,6 +20,7 @@ import {
 } from '../../shared/model-fabric/model-fabric-readiness'
 import { getHostModelFabricProviderStore } from '../model-fabric/model-fabric-provider-store'
 import type { AgentModelCatalogProbe } from '../native-chat/agent-model-catalog/agent-model-catalog-discovery'
+import { applyPelagoDirectModelVisionFlags } from './pelago-direct-image-input'
 
 export { collectActiveModelFabricVaultSecrets } from './pelago-direct-vault-secrets'
 
@@ -158,9 +159,7 @@ export async function listPelagoDirectModelOptions(
   )
   const preferredReady =
     normalizedPreferred &&
-    isSelectionReady(normalizedPreferred, snapshot.providers, snapshot.routeGroups, {
-      requireListedModel: true
-    })
+    isSelectionReady(normalizedPreferred, snapshot.providers, snapshot.routeGroups, { requireListedModel: true })
       ? normalizedPreferred
       : null
   const preferredOptionId = preferredReady
@@ -214,10 +213,9 @@ export async function listPelagoDirectModelOptions(
     })
   }
 
+  applyPelagoDirectModelVisionFlags(models, snapshot)
   const defaultModelId =
-    (preferredOptionId && models.some((m) => m.id === preferredOptionId)
-      ? preferredOptionId
-      : null) ??
+    (preferredOptionId && models.some((m) => m.id === preferredOptionId) ? preferredOptionId : null) ??
     models[0]?.id ??
     null
   return { models, defaultModelId, defaultSelection }

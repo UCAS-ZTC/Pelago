@@ -66,7 +66,7 @@ const EN_COPY: ImCardCopy = {
   actor: 'Actor',
   action: 'Action',
   summary: 'Summary',
-  pipelineRun: 'Pipeline Run',
+  pipelineRun: 'Workflow',
   cwd: 'CWD',
   reason: 'Reason',
   status: 'Status',
@@ -85,14 +85,14 @@ const EN_COPY: ImCardCopy = {
   nextStep: (n) => `Next (${n})`,
   submitSelected: (n) => `Submit (${n})`,
   irreversibleWarning:
-    '**⚠️ Warning**: Irreversible external, terminal, or pipeline gate action — cannot be automatically rolled back. Please double-check before approving.',
+    '**⚠️ Warning**: This cannot be undone afterwards. Please read it carefully before you approve.',
   desktopRequired:
     '**Desktop Required**: This high-privilege configuration change must be approved directly in Pelago Desktop.',
   desktopRequiredFooter: 'Open Pelago Desktop to review and approve.',
   awaitingNoteBody: (isHuman) =>
     isHuman
-      ? '✍️ **Awaiting your note**: Reply directly to this card with your review note to approve and continue the pipeline.'
-      : '✍️ **Awaiting revision note**: Reply directly to this card with feedback to re-run the pipeline step.',
+      ? '✍️ **Awaiting your note**: Reply directly to this card with your note. The workflow continues with it.'
+      : '✍️ **Awaiting revision note**: Reply directly to this card with what to change. The workflow does this step again.',
   awaitingNoteFooter: 'Reply to this card with your note, or tap Approve / Reject / Cancel Note.',
   defaultGovFooter: 'Tap below or review inside Pelago Desktop.',
   govTitle: (id, kind) =>
@@ -119,7 +119,7 @@ const EN_COPY: ImCardCopy = {
   toastNoteArmed: (isHuman) =>
     isHuman
       ? 'Reply to this card with your review note to approve & continue.'
-      : 'Reply to this card with your revision note to re-run the pipeline.',
+      : 'Reply to this card with your revision note to have the workflow do it again.',
   toastNoteDisarmed: 'Note input cancelled.',
   toastSelected: (l) => `Selected: ${l}`,
   toastDeselected: (l) => `Deselected: ${l}`,
@@ -156,7 +156,7 @@ const ZH_COPY: ImCardCopy = {
   actor: '发起员工',
   action: '操作类型',
   summary: '摘要',
-  pipelineRun: '流水线运行',
+  pipelineRun: '工作流程',
   cwd: '工作目录',
   reason: '原因',
   status: '状态',
@@ -174,13 +174,13 @@ const ZH_COPY: ImCardCopy = {
   awaitingTextBtn: '✍️ 等待文字回复',
   nextStep: (n) => `下一步 (${n})`,
   submitSelected: (n) => `提交已选 (${n})`,
-  irreversibleWarning: '**⚠️ 风险提示**：该操作涉及不可自动回滚的外部动作、终端执行或流水线门禁，请确认后再批准。',
+  irreversibleWarning: '**⚠️ 风险提示**：这件事做了以后不能自动撤销，请看清楚再批准。',
   desktopRequired: '**需桌面端确认**：该高权限配置变更必须在 Pelago 桌面端直接审批。',
   desktopRequiredFooter: '请打开 Pelago 桌面端查看并审批。',
   awaitingNoteBody: (isHuman) =>
     isHuman
-      ? '✍️ **等待你的审批意见**：请直接回复本条消息输入意见，将附意见批准并继续流水线。'
-      : '✍️ **等待你的修改意见**：请直接回复本条消息输入意见，流水线将按你的意见重新执行当前步骤。',
+      ? '✍️ **等待你的审批意见**：请直接回复本条消息输入意见，工作流程会带着你的意见继续。'
+      : '✍️ **等待你的修改意见**：请直接回复本条消息输入意见，工作流程会按你的意见重做当前这一步。',
   awaitingNoteFooter: '请回复本条卡片输入意见，或直接点击 批准 / 拒绝 / 取消输入。',
   defaultGovFooter: '点击下方按钮远程拍板，或在 Pelago 桌面端同步处理。',
   govTitle: (id, kind) =>
@@ -191,7 +191,7 @@ const ZH_COPY: ImCardCopy = {
   questionFooter: (m) =>
     m === 'text' ? '请直接回复本条消息输入文字答案。' : m === 'multi' ? '点击选项多选切换，完成后点击「提交已选」。' : m === 'singleWithText' ? '请选择下方选项，或点击「文字回复」。' : '请点击下方按钮选择答案。',
   toastNoteArmed: (isHuman) =>
-    isHuman ? '请直接回复本条卡片输入审批意见，将附意见通过并继续流水线。' : '请直接回复本条卡片输入修改意见，将按意见重跑流水线。',
+    isHuman ? '请直接回复本条卡片输入审批意见，工作流程会带着你的意见继续。' : '请直接回复本条卡片输入修改意见，工作流程会按你的意见重做。',
   toastNoteDisarmed: '已取消意见输入。',
   toastSelected: (l) => `已选：${l}`,
   toastDeselected: (l) => `已取消：${l}`,
@@ -226,7 +226,7 @@ const ZH_HANT_COPY: ImCardCopy = {
   ...ZH_COPY,
   actor: '發起員工',
   action: '操作類型',
-  pipelineRun: '流水線運行',
+  pipelineRun: '工作流程',
   cwd: '工作目錄',
   status: '狀態',
   employee: '員工',
@@ -240,13 +240,13 @@ const ZH_HANT_COPY: ImCardCopy = {
   textReplyBtn: '文字回覆',
   awaitingTextBtn: '✍️ 等待文字回覆',
   submitSelected: (n) => `提交已選 (${n})`,
-  irreversibleWarning: '**⚠️ 風險提示**：該操作涉及不可自動回滾的外部動作、終端執行或流水線門禁，請確認後再批准。',
+  irreversibleWarning: '**⚠️ 風險提示**：這件事做了以後不能自動復原，請看清楚再批准。',
   desktopRequired: '**需桌面端確認**：該高權限設定變更必須在 Pelago 桌面端直接審批。',
   desktopRequiredFooter: '請開啟 Pelago 桌面端查看並審批。',
   awaitingNoteBody: (isHuman) =>
     isHuman
-      ? '✍️ **等待你的審批意見**：請直接回覆本則訊息輸入意見，將附意見批准並繼續流水線。'
-      : '✍️ **等待你的修改意見**：請直接回覆本則訊息輸入意見，流水線將按你的意見重新執行目前步驟。',
+      ? '✍️ **等待你的審批意見**：請直接回覆本則訊息輸入意見，工作流程會帶著你的意見繼續。'
+      : '✍️ **等待你的修改意見**：請直接回覆本則訊息輸入意見，工作流程會依你的意見重做目前這一步。',
   awaitingNoteFooter: '請回覆本張卡片輸入意見，或直接點擊 批准 / 拒絕 / 取消輸入。',
   defaultGovFooter: '點擊下方按鈕遠端拍板，或在 Pelago 桌面端同步處理。',
   govTitle: (id, kind) =>
@@ -257,7 +257,7 @@ const ZH_HANT_COPY: ImCardCopy = {
   questionFooter: (m) =>
     m === 'text' ? '請直接回覆本則訊息輸入文字答案。' : m === 'multi' ? '點擊選項多選切換，完成後點擊「提交已選」。' : m === 'singleWithText' ? '請選擇下方選項，或點擊「文字回覆」。' : '請點擊下方按鈕選擇答案。',
   toastNoteArmed: (isHuman) =>
-    isHuman ? '請直接回覆本張卡片輸入審批意見，將附意見通過並繼續流水線。' : '請直接回覆本張卡片輸入修改意見，將按意見重跑流水線。',
+    isHuman ? '請直接回覆本張卡片輸入審批意見，工作流程會帶著你的意見繼續。' : '請直接回覆本張卡片輸入修改意見，工作流程會依你的意見重做。',
   toastNoteDisarmed: '已取消意見輸入。',
   toastSelected: (l) => `已選：${l}`,
   toastSelectAtLeastOne: '請至少勾選一項或點擊「文字回覆」。',

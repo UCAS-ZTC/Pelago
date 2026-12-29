@@ -159,7 +159,7 @@ export function McpRepoServersSection({
 
   return (
     <SettingsGroup
-      title={t('settings.mcpServers.title', 'MCP servers')}
+      title={t('settings.mcpServers.title', 'Connected tools (MCP)')}
       action={
         <Button variant="ghost" size="xs" disabled={isBusyRefreshing} onClick={handleRefresh}>
           <RefreshCw className={isBusyRefreshing ? 'size-3.5 animate-spin' : 'size-3.5'} />
@@ -195,7 +195,7 @@ export function McpRepoServersSection({
             role="status"
           >
             <Loader2 className="size-3.5 animate-spin" />
-            <span>{t('settings.mcpServers.loading', 'Reading MCP servers…')}</span>
+            <span>{t('settings.mcpServers.loading', 'Loading connected tools…')}</span>
           </div>
         ) : null}
         {servers.map((server) => {

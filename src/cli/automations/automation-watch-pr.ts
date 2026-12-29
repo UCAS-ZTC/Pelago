@@ -49,13 +49,13 @@ export function parseWatchedPr(raw: string): string {
 }
 
 /** Milliseconds in "45m", "2h" or "1h30m", up to a wait's furthest deadline. */
-export function parseWatchDuration(raw: string): number {
+export function parseWaitLength(raw: string, flag: '--for' | '--in'): number {
   const match = /^(?:(\d+)h)?(?:(\d+)m)?$/i.exec(raw.trim())
   const ms = (Number(match?.[1] ?? 0) * 60 + Number(match?.[2] ?? 0)) * 60 * 1000
   if (!match || !Number.isFinite(ms) || ms <= 0 || ms > WAIT_MAX_DEADLINE_MS) {
     throw new RuntimeClientError(
       'invalid_argument',
-      '--for takes a length like 45m, 2h or 1h30m, up to a year'
+      `${flag} takes a length like 45m, 2h or 1h30m, up to a year`
     )
   }
   return ms
@@ -71,7 +71,7 @@ function watchDeadline(flags: Flags, now: number): string {
   if (by !== undefined) {
     return by
   }
-  const ms = length === undefined ? WATCH_PR_DEFAULT_MS : parseWatchDuration(length)
+  const ms = length === undefined ? WATCH_PR_DEFAULT_MS : parseWaitLength(length, '--for')
   return new Date(now + ms).toISOString()
 }
 

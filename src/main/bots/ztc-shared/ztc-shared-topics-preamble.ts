@@ -156,7 +156,8 @@ export function mergeSharedTurnPlans(
   }
   return {
     ...basePlan,
-    text: `${sharedUpdate.text}\n\n${basePlan.text}`,
+    // A plan may only owe a receipt, with nothing to say.
+    text: [sharedUpdate.text, basePlan.text].filter(Boolean).join('\n\n'),
     given: (receipt: { instructionsRecorded: boolean }) => {
       sharedUpdate.commit()
       basePlan.given(receipt)

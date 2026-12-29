@@ -65,7 +65,7 @@ describe('applyPelagoLocaleOverlay', () => {
     expect(instance.t('ztc.commandCenter.title')).toBe('指挥中心')
     expect(instance.t('ztc.shared.hubTitle')).toBe('团队共享中心')
     expect(instance.t('ztc.events.editor.triggerLabels.delegation.failed')).toBe('下级任务执行失败')
-    expect(instance.t('pelago.desk.sessionMenuLabel')).toBe('工位会话')
+    expect(instance.t('pelago.desk.sessionMenuLabel')).toBe('员工的对话')
     expect(instance.t('pelago.desk.tabOverview')).toBe('档案')
     expect(instance.t('bots.chat.mentionPlaceholder')).toBe(
       '下达指令，@ 提及同事或文件，/ 使用命令'
@@ -97,7 +97,7 @@ describe('applyPelagoLocaleOverlay', () => {
     expect(instance.t('ztc.commandCenter.title')).toBe('指揮中心')
     expect(instance.t('ztc.shared.hubTitle')).toBe('團隊共享中心')
     expect(instance.t('ztc.cards.time.justNow')).toBe('剛剛')
-    expect(instance.t('ztc.org.policy.balancedTitle')).toBe('平衡治理模式')
+    expect(instance.t('ztc.org.policy.balancedTitle')).toBe('平時自己決定，重要的問你')
     expect(instance.t('settings.general.about.version', { version: '0.0.1' })).toBe('Pelago v0.0.1')
     expect(instance.t('ztc.about.attribution')).toBe('MIT 協議開源 · UCAS-ZTC/Pelago')
   })

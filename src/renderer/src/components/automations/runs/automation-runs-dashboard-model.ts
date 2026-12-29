@@ -1,7 +1,5 @@
-import type {
-  AutomationRun,
-  AutomationRunStatus
-} from '../../../../../shared/automations/history/automation-run'
+import type { AutomationRun } from '../../../../../shared/automations/history/automation-run'
+import { wasRunStopped } from '../../../../../shared/automations/history/automation-run-stopped'
 import type { AutomationRunWorkspaceRecord } from './automation-run-view-state'
 import { parseExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import type { AutomationActionNotice } from '../hosts/automation-row-action-dispatch'
@@ -110,7 +108,12 @@ export function buildAutomationRunsDashboardEntries(
     .sort((left, right) => right.run.scheduledFor - left.run.scheduledFor)
 }
 
-function matchesStatus(status: AutomationRunStatus, filter: AutomationRunsStatusFilter): boolean {
+function matchesStatus(
+  run: Pick<AutomationRun, 'status' | 'errorCode'>,
+  filter: AutomationRunsStatusFilter
+): boolean {
+  const { status } = run
+  const stopped = wasRunStopped(run)
   if (filter === 'all') {
     return true
   }
@@ -118,10 +121,10 @@ function matchesStatus(status: AutomationRunStatus, filter: AutomationRunsStatus
     return status === 'completed'
   }
   if (filter === 'failed') {
-    return status === 'dispatch_failed'
+    return status === 'dispatch_failed' && !stopped
   }
   if (filter === 'skipped') {
-    return status.startsWith('skipped')
+    return stopped || status.startsWith('skipped')
   }
   return status === 'pending' || status === 'dispatching' || status === 'dispatched'
 }
@@ -141,7 +144,7 @@ export function filterAutomationRunsDashboardEntries({
   const selectedHosts = new Set(hostKeys)
   return entries.filter((entry) => {
     if (
-      !matchesStatus(entry.run.status, status) ||
+      !matchesStatus(entry.run, status) ||
       (selectedHosts.size > 0 && !selectedHosts.has(entry.hostKey))
     ) {
       return false
@@ -166,7 +169,7 @@ export function countAutomationRunOutcomes(
       continue
     }
     const successful = entry.run.status === 'completed'
-    const failed = entry.run.status === 'dispatch_failed'
+    const failed = entry.run.status === 'dispatch_failed' && !wasRunStopped(entry.run)
     if (entry.run.scheduledFor >= weekAgo) {
       counts.successful7d += successful ? 1 : 0
       counts.failed7d += failed ? 1 : 0

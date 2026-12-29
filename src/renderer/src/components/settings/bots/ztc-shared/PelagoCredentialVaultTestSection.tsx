@@ -208,7 +208,7 @@ export function PelagoCredentialVaultTestSection({
           <p className="text-3xs text-muted-foreground">
             {t(
               'pelago.vault.testHint',
-              'Runs a read-only host probe directly from Pelago and returns only status, latency, and a scrubbed summary (never plaintext secrets).'
+              'Sends a read-only check directly from this computer and shows only whether it connected—never your secret.'
             )}
           </p>
         )}

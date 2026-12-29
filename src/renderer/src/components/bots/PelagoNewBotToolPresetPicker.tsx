@@ -1,5 +1,5 @@
 // Compact least-privilege tool & Host MCP preset picker inside the New Bot dialog.
-import React, { useState } from 'react'
+import React, { useId, useState } from 'react'
 import { ChevronDown, ChevronRight, ShieldCheck } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -26,7 +26,7 @@ function presetLabel(t: Translate, id: PelagoRoleToolPresetId): string {
     case 'operations':
       return t('w35.toolPreset.roleOperations', 'Operations')
     case 'custom_all':
-      return t('w35.toolPreset.roleCustomAll', 'Inherit All')
+      return t('w35.toolPreset.roleCustomAll', 'Same as company default')
   }
 }
 
@@ -38,6 +38,7 @@ export function PelagoNewBotToolPresetPicker({
   onDismissDialog?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const detailsId = useId()
   const [expanded, setExpanded] = useState(false)
   const { presetId, inferredPreset, draft, hostMcps, hasGoogleAccounts, hub } = controller
   const disabledSet = new Set(draft.disabledHostMcpIds)
@@ -47,7 +48,7 @@ export function PelagoNewBotToolPresetPicker({
 
   const summaryParts: string[] = []
   if (draft.webAccessEnabled) {
-    summaryParts.push(t('w35.toolPreset.capWebBrowser', 'Web & Browser'))
+    summaryParts.push(t('w35.toolPreset.capWebBrowser', 'Web & browser'))
   }
   if (draft.googleEnabled) {
     summaryParts.push(t('w35.toolPreset.capGoogle', 'Google'))
@@ -55,17 +56,17 @@ export function PelagoNewBotToolPresetPicker({
   if (draft.hostMcpEnabled) {
     summaryParts.push(
       hostMcps.length > 0
-        ? t('w35.toolPreset.capMcpCount', 'Host MCP {{enabled}}/{{total}}', {
+        ? t('w35.toolPreset.capMcpCount', 'Connected tools on this computer ({{enabled}}/{{total}})', {
             enabled: enabledMcps.length,
             total: hostMcps.length
           })
-        : t('w35.toolPreset.capMcpAny', 'Host MCP')
+        : t('w35.toolPreset.capMcpAny', 'Connected tools on this computer')
     )
   }
   const skillCount = hub?.sharedSkills.length ?? 0
   if (hub?.defaults?.defaultInheritSharedSkills !== false && skillCount > 0) {
     summaryParts.push(
-      t('ztc.shared.newBotBanner.skills', '{{count}} Shared Skills', { count: skillCount })
+      t('ztc.shared.newBotBanner.skills', '{{count}} shared skills', { count: skillCount })
     )
   }
 
@@ -83,7 +84,7 @@ export function PelagoNewBotToolPresetPicker({
         <div className="flex min-w-0 items-center gap-1.5">
           <ShieldCheck className="size-3.5 shrink-0 text-primary" aria-hidden />
           <span className="truncate font-medium text-foreground">
-            {t('w35.toolPreset.heading', 'Default Tool Preset (Least Privilege)')}
+            {t('w35.toolPreset.heading', 'Tools this employee can use')}
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
@@ -94,17 +95,17 @@ export function PelagoNewBotToolPresetPicker({
             data-pelago-tool-preset-inherit-all=""
             onClick={controller.inheritAll}
           >
-            {t('w35.toolPreset.inheritAll', 'Inherit all')}
+            {t('w35.toolPreset.inheritAll', 'Same as company default')}
           </Button>
           <Button type="button" size="xs" variant="link-muted" onClick={handleCustomizeDefaults}>
-            {t('ztc.shared.newBotBanner.customize', 'Customize defaults')}
+            {t('ztc.shared.newBotBanner.customize', 'Edit company defaults')}
           </Button>
         </div>
       </div>
 
       <div
         role="radiogroup"
-        aria-label={t('w35.toolPreset.heading', 'Default Tool Preset (Least Privilege)')}
+        aria-label={t('w35.toolPreset.heading', 'Tools this employee can use')}
         className="flex flex-wrap gap-1.5"
       >
         {PELAGO_ROLE_TOOL_PRESET_IDS.map((id) => {
@@ -138,16 +139,17 @@ export function PelagoNewBotToolPresetPicker({
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2">
         <div className="min-w-0 flex-1 text-muted-foreground">
-          <span>{t('w35.toolPreset.previewPrefix', 'Enabled: ')}</span>
+          <span>{t('w35.toolPreset.previewPrefix', 'Can use: ')}</span>
           <span className="text-foreground">
             {summaryParts.length > 0
               ? summaryParts.join(' · ')
-              : t('w35.toolPreset.previewNone', 'Core workspace tools only')}
+              : t('w35.toolPreset.previewNone', 'Basic file and folder tools only')}
           </span>
         </div>
         <button
           type="button"
           aria-expanded={expanded}
+          aria-controls={detailsId}
           data-pelago-tool-preset-toggle-details=""
           onClick={() => setExpanded((prev) => !prev)}
           className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-3xs font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
@@ -157,12 +159,12 @@ export function PelagoNewBotToolPresetPicker({
           ) : (
             <ChevronRight className="size-3" aria-hidden />
           )}
-          <span>{t('w35.toolPreset.customizeTools', 'Customize tools')}</span>
+          <span>{t('w35.toolPreset.customizeTools', 'Choose one by one')}</span>
         </button>
       </div>
 
       {expanded ? (
-        <div className="space-y-2 border-t border-border/60 pt-2">
+        <div id={detailsId} className="space-y-2 border-t border-border/60 pt-2">
           <div className="flex flex-wrap gap-3">
             <label className="inline-flex cursor-pointer items-center gap-1.5 text-3xs text-foreground">
               <Checkbox
@@ -171,7 +173,7 @@ export function PelagoNewBotToolPresetPicker({
                   controller.setCapability('webAccessEnabled', checked === true)
                 }
               />
-              <span>{t('w35.toolPreset.capWebBrowser', 'Web & Browser')}</span>
+              <span>{t('w35.toolPreset.capWebBrowser', 'Web & browser')}</span>
             </label>
             <label className="inline-flex cursor-pointer items-center gap-1.5 text-3xs text-foreground">
               <Checkbox
@@ -194,14 +196,14 @@ export function PelagoNewBotToolPresetPicker({
                   controller.setCapability('hostMcpEnabled', checked === true)
                 }
               />
-              <span>{t('w35.toolPreset.capMcpAny', 'Host MCP')}</span>
+              <span>{t('w35.toolPreset.capMcpAny', 'Connected tools on this computer')}</span>
             </label>
           </div>
 
           {draft.hostMcpEnabled && hostMcps.length > 0 ? (
             <div className="space-y-1">
               <div className="text-3xs font-medium text-muted-foreground">
-                {t('w35.toolPreset.hostMcpListLabel', 'Host MCP Servers')}
+                {t('w35.toolPreset.hostMcpListLabel', 'Tools connected on this computer')}
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {hostMcps.map((server) => {

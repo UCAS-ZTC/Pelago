@@ -4,6 +4,7 @@ import {
   type AutomationRun,
   type AutomationRunStatus
 } from './automation-run'
+import { wasRunStopped } from './automation-run-stopped'
 import type { SetupTrustMismatch } from '../../worktree/create-types'
 
 export type AutomationUsageSummary = {
@@ -17,6 +18,8 @@ export type AutomationUsageSummary = {
   estimatedCostUsd: number | null
   /** Newest retained run's status, so list filters never fetch run history. Optional: older projections omit it. */
   lastRunStatus?: AutomationRunStatus | null
+  /** Somebody stopped that run; its status alone reads as a failure. */
+  lastRunStopped?: true
   lastRunAt?: number | null
   /** The newest run's listed time (its scheduled slot); older projections omit it. */
   lastRunListedAt?: number | null
@@ -72,6 +75,7 @@ export function summarizeAutomationRunUsage(
     totalTokens,
     estimatedCostUsd: hasKnownCost ? estimatedCostUsd : null,
     lastRunStatus: latest?.status ?? null,
+    ...(latest && wasRunStopped(latest) ? { lastRunStopped: true } : {}),
     lastRunAt: latest ? getAutomationRunLastRunAt(latest) : null,
     lastRunListedAt: latest ? getAutomationRunListedAt(latest) : null,
     ...(latest?.setupSkippedReason === 'setup-changed'

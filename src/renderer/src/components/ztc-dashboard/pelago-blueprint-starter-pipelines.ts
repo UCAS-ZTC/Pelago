@@ -42,7 +42,7 @@ export const BLUEPRINT_STARTER_PIPELINES: Record<
       nameFallback: 'Daily Editorial & Growth Briefing',
       descKey: 'pelago.blueprints.pipelines.mediaBriefing.desc',
       descFallback:
-        'Chief Editor compiles today’s publishing priorities, content risks, and top 3 actions onto Briefing.',
+        'Lists what to publish today, what to watch out for and the three things to do first. The result appears on Home.',
       cardId: 'sop-bp-media-briefing',
       cardTitleKey: 'pelago.blueprints.pipelines.mediaBriefing.cardTitle',
       cardTitleFallback: 'Editorial & Growth Briefing',
@@ -68,10 +68,10 @@ export const BLUEPRINT_STARTER_PIPELINES: Record<
       pipelineId: 'bp-solo-media-topic-sprint',
       blueprintId: 'solo-media',
       nameKey: 'pelago.blueprints.pipelines.mediaSprint.name',
-      nameFallback: 'Topic to Hooks & Distribution Plan',
+      nameFallback: 'Openings and Publishing Plan for a Topic',
       descKey: 'pelago.blueprints.pipelines.mediaSprint.desc',
       descFallback:
-        'Editorial Lead drafts 3 sharp hooks and an outline, then Social Ops adapts a multi-channel launch plan.',
+        'One employee writes three openings and an outline, another turns them into a publishing list for each platform. The result appears on Home.',
       cardId: 'sop-bp-media-sprint',
       cardTitleKey: 'pelago.blueprints.pipelines.mediaSprint.cardTitle',
       cardTitleFallback: 'Topic Hooks & Distribution Plan',
@@ -112,7 +112,7 @@ export const BLUEPRINT_STARTER_PIPELINES: Record<
       nameFallback: 'Engineering Executive Briefing',
       descKey: 'pelago.blueprints.pipelines.studioBriefing.desc',
       descFallback:
-        'Engineering Chief synthesizes sprint priorities, release blockers, and next actions onto Briefing.',
+        'Lists what matters most this week, the risks of releasing and the three things to do first. The result appears on Home.',
       cardId: 'sop-bp-studio-briefing',
       cardTitleKey: 'pelago.blueprints.pipelines.studioBriefing.cardTitle',
       cardTitleFallback: 'Engineering Executive Briefing',
@@ -142,7 +142,7 @@ export const BLUEPRINT_STARTER_PIPELINES: Record<
       nameFallback: 'Release Readiness & Risk Check',
       descKey: 'pelago.blueprints.pipelines.studioHealth.desc',
       descFallback:
-        'Product Builder scopes technical checks, then QA Verifier audits edge cases and Go/No-Go criteria.',
+        'One employee lists what to check in the project, another judges the risks and whether it can be released.',
       cardId: 'sop-bp-studio-health',
       cardTitleKey: 'pelago.blueprints.pipelines.studioHealth.cardTitle',
       cardTitleFallback: 'Release Readiness & Risk Review',
@@ -184,7 +184,7 @@ export const BLUEPRINT_STARTER_PIPELINES: Record<
       nameFallback: 'Lab Research & Experiment Briefing',
       descKey: 'pelago.blueprints.pipelines.labBriefing.desc',
       descFallback:
-        'Research Lead summarizes active hypotheses, reproducibility risks, and next experiment priorities.',
+        'Lists the main research question, what may not hold up and which experiments to do next. The result appears on Home.',
       cardId: 'sop-bp-lab-briefing',
       cardTitleKey: 'pelago.blueprints.pipelines.labBriefing.cardTitle',
       cardTitleFallback: 'Lab Research Briefing',
@@ -214,7 +214,7 @@ export const BLUEPRINT_STARTER_PIPELINES: Record<
       nameFallback: 'Topic Framing & Experiment Protocol',
       descKey: 'pelago.blueprints.pipelines.labStudy.desc',
       descFallback:
-        'Literature Scout frames key baselines and claims, then Experiment Engineer designs deterministic ablations.',
+        'One employee sorts out the question and the methods to compare with, another designs an experiment others can repeat.',
       cardId: 'sop-bp-lab-study',
       cardTitleKey: 'pelago.blueprints.pipelines.labStudy.cardTitle',
       cardTitleFallback: 'Research Framing & Experiment Protocol',

@@ -25,7 +25,10 @@ export function NativeChatSessionOptionPickerTrigger({
   onKeyDown: React.KeyboardEventHandler<HTMLButtonElement>
 }): React.JSX.Element {
   const t = useTranslate()
-  const showAgentSuffix = Boolean(props.agentLabel && props.agentLabel !== props.modelLabel)
+  // Pelago's own engine is the normal case; the model's name says enough there.
+  const showAgentSuffix =
+    Boolean(props.agentLabel && props.agentLabel !== props.modelLabel) &&
+    props.agentIcon !== 'pelago-direct'
   return (
     <Tooltip>
       <TooltipTrigger asChild>

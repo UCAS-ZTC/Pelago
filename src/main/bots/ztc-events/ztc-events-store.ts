@@ -10,6 +10,7 @@ import {
   type ZtcEventEnvelope,
   type ZtcEventRoute,
   type ZtcEventRule,
+  type ZtcEventRuleLastRuns,
   type ZtcEventTrace
 } from '../../../shared/ztc-events/ztc-event-types'
 import { hardenSqliteDatabaseFiles } from '../../sqlite/harden-database-files'
@@ -18,6 +19,7 @@ import { eventRowToEnvelope, eventRuleRowToRecord } from './ztc-events-rows'
 import {
   deleteEventGuardRowsForRule,
   getEventTraceRows,
+  latestRuleRunRows,
   initializeZtcEventsSchema,
   listActiveEventGuardRows,
   listEventPageRows,
@@ -299,6 +301,10 @@ export class ZtcEventsStore {
         record.startedAt,
         record.finishedAt
       )
+  }
+
+  latestRuleRuns(): ZtcEventRuleLastRuns {
+    return latestRuleRunRows(this.db)
   }
 
   getTrace(correlationId: string): ZtcEventTrace {

@@ -15,7 +15,8 @@ import { PelagoPipelineGateFields } from './PelagoPipelineGateFields'
 import { PelagoPipelineRunInputDialog } from './PelagoPipelineRunInputDialog'
 import { PelagoPipelineSinksEditor } from './PelagoPipelineSinksEditor'
 import { buildSwitchedGateNode } from './pelago-pipeline-gate-helpers'
-import { createDefaultAgentStep } from './pelago-pipeline-step-helpers'
+import { buildInitialComposerRoot } from './pelago-pipeline-composer-helpers'
+import { createDefaultAgentStep, stepWithoutWords } from './pelago-pipeline-step-helpers'
 import {
   SHARED_EXPORTS_WORKTREE_VALUE,
   usePelagoPipelineWorkspaceOptions
@@ -201,11 +202,28 @@ describe('Domain D SOP Pipeline fixes (D-05, D-09, D-12, D-13, D-14)', () => {
     )
     expect(
       screen.getByRole('combobox', { name: /Project to run in/i }).textContent
-    ).toContain('Shared exports folder')
+    ).toContain('Shared folder for results')
     fireEvent.click(screen.getByRole('button', { name: /^run$/i }))
     await waitFor(() => expect(onRun).toHaveBeenCalledTimes(1))
     expect(onRun.mock.calls[0]?.[2]).toBeNull()
     expect(SHARED_EXPORTS_WORKTREE_VALUE).toBe('__shared_exports__')
+  })
+
+  it('starts a new workflow with an empty instruction and names the step that still has none', () => {
+    const root = buildInitialComposerRoot(null, ((_key: string, fallback: string) => fallback) as never)
+    const [first] = root.steps
+    expect(first).toMatchObject({ kind: 'agent_step', promptTemplate: '' })
+    expect(stepWithoutWords(root)?.id).toBe(first?.id)
+    const written = createDefaultAgentStep(1)
+    const unwritten = { ...createDefaultAgentStep(2), promptTemplate: '  ' }
+    expect(stepWithoutWords({ id: 'r', kind: 'sequence', steps: [written] })).toBeNull()
+    expect(
+      stepWithoutWords({
+        id: 'r',
+        kind: 'sequence',
+        steps: [written, { id: 'p', kind: 'parallel', branches: [written, unwritten] } as never]
+      })?.id
+    ).toBe(unwritten.id)
   })
 
   it('[P2 D-12/D-14] localizes default step title/prompt, sink kind badges, and stacks execution mode hint vertically', () => {
@@ -214,13 +232,13 @@ describe('Domain D SOP Pipeline fixes (D-05, D-09, D-12, D-13, D-14)', () => {
         return `步骤 ${String(opts?.n ?? '')}`
       }
       if (key === 'pelago.pipelines.defaultStepPrompt') {
-        return '基于以下上下文完成本步骤任务：{{prev.summary}}'
+        return '接着上一步的结果继续做。上一步的结果：{{prev.summary}}'
       }
       return fallback
     }) as never
     const step = createDefaultAgentStep(2, '$chief', zhT)
     expect(step.title).toBe('步骤 2')
-    expect(step.promptTemplate).toBe('基于以下上下文完成本步骤任务：{{prev.summary}}')
+    expect(step.promptTemplate).toBe('接着上一步的结果继续做。上一步的结果：{{prev.summary}}')
 
     const sinks: PelagoPipelineStepSink[] = [
       { kind: 'upsert_card', cardId: 'c1', titleTemplate: 'T', markdownTemplate: '{{prev.summary}}' },
@@ -231,10 +249,10 @@ describe('Domain D SOP Pipeline fixes (D-05, D-09, D-12, D-13, D-14)', () => {
     const rSinks = render(
       <PelagoPipelineSinksEditor sinks={sinks} bots={[]} departments={[]} onChange={vi.fn()} />
     )
-    expect(screen.getByText('Briefing Card')).toBeTruthy()
-    expect(screen.getByText('Append Memory')).toBeTruthy()
-    expect(screen.getByText('IM Notification')).toBeTruthy()
-    expect(screen.getByText('Write File')).toBeTruthy()
+    // Each result is named as the button that adds it.
+    for (const name of ['Card on Home', 'Remember it', 'Message me', 'Save as a file']) {
+      expect(screen.getAllByText(name)).toHaveLength(2)
+    }
     expect(screen.queryByText('upsert_card')).toBeNull()
     expect(screen.queryByText('append_memory')).toBeNull()
     expect(screen.queryByText('notify_im')).toBeNull()
@@ -250,7 +268,8 @@ describe('Domain D SOP Pipeline fixes (D-05, D-09, D-12, D-13, D-14)', () => {
       promptTemplate: 'Run'
     }
     render(<PelagoPipelineAgentStepFields node={agentNode} bots={[]} onChange={vi.fn()} />)
-    const hint = screen.getByText(/Select Direct HTTP for zero-side-effect Sandbox Eval/i)
+    fireEvent.click(screen.getByRole('button', { name: 'More settings' }))
+    const hint = screen.getByText('Pelago picks what fits the step.')
     expect(hint.parentElement?.className).toContain('flex-col')
     expect(hint.parentElement?.className).not.toContain('sm:grid-cols-[12rem_minmax(0,1fr)]')
   })

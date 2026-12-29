@@ -124,7 +124,8 @@ export function resolveAutomationHostListRows(
         automation: row.automation,
         catalogRef: entry.stableRef,
         hostLabel: entry.label,
-        usageSummary: row.usageSummary ?? null
+        usageSummary: row.usageSummary ?? null,
+        ...(row.waitFired ? { waitFired: true } : {})
       }
       capturedRows.push({ rowKey: listRow.key, row })
       rows.push(listRow)

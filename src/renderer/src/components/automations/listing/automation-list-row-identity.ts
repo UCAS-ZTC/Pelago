@@ -38,6 +38,8 @@ export type AutomationListRow = {
   hostLabel: string
   /** What the owning authority reported; null means unknown, never zero. */
   usageSummary: AutomationUsageSummary | null
+  /** True when the authority reported this one-time wait as already triggered. */
+  waitFired?: boolean
 }
 
 const ROW_KEY_NAMESPACE = 'row'

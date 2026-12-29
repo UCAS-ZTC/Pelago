@@ -122,7 +122,15 @@ export async function runCollabPipeline(
     scope.hasRemote ||
     scope.unresolvedChildIds.length > 0
   if (hasPrivilegedSinkOrGate) {
-    if (!auth.manageEventRules) {
+    // A team lead may start the workflow they made for the owner, which puts its result on Home.
+    const isOwnWithCard =
+      def.ownerBotId === callerBot.id &&
+      !scope.hasShell &&
+      !scope.hasWriteFile &&
+      !scope.hasIm &&
+      !scope.hasRemote &&
+      scope.unresolvedChildIds.length === 0
+    if (!auth.manageEventRules && !isOwnWithCard) {
       throw new Error(
         'Pipelines with shell gates, write_file/IM/shared sinks, or remote A2A steps require elevated governance authority.'
       )
@@ -165,15 +173,44 @@ export async function runCollabPipeline(
   }
 }
 
+const STILL_RUNNING: ReadonlySet<string> = new Set(['submitted', 'working'])
+const RUN_LOOK_MS = 1_500
+/** Enough for a short article; the whole of a longer one is on Home and in the run's own page. */
+const RESULT_CHARS = 6_000
+
+/** The run once it has ended or waits for somebody, or as it is when the time is up. */
+async function settledRun(
+  host: OrcaRuntimeService['pelagoPipelines'],
+  runId: string,
+  waitSeconds: number
+): ReturnType<OrcaRuntimeService['pelagoPipelines']['getRun']> {
+  const until = Date.now() + waitSeconds * 1_000
+  for (;;) {
+    const run = await host.getRun(runId)
+    if (!run || !STILL_RUNNING.has(run.status) || Date.now() + RUN_LOOK_MS > until) {
+      return run
+    }
+    await new Promise((resolve) => setTimeout(resolve, RUN_LOOK_MS))
+  }
+}
+
+function lastResultText(steps: readonly { status: string; output?: unknown }[]): string | null {
+  const texts = steps.flatMap(({ status, output }) => {
+    const text = (output as { summary?: unknown } | null | undefined)?.summary
+    return status === 'completed' && typeof text === 'string' && text.trim() ? [text] : []
+  })
+  return texts.at(-1)?.slice(0, RESULT_CHARS) ?? null
+}
+
 export async function getCollabPipelineRunStatus(
   runtime: OrcaRuntimeService,
   callerBot: Bot,
   sessionId: string,
-  input: { runId?: string; pipelineId?: string; limit?: number }
+  input: { runId?: string; pipelineId?: string; limit?: number; waitSeconds?: number }
 ): Promise<Record<string, unknown>> {
   const host = runtime.pelagoPipelines
   if (input.runId?.trim()) {
-    const run = await host.getRun(input.runId.trim())
+    const run = await settledRun(host, input.runId.trim(), input.waitSeconds ?? 0)
     if (!run) {
       return { run: null }
     }
@@ -205,7 +242,8 @@ export async function getCollabPipelineRunStatus(
         status: s.status,
         errorMessage: s.errorMessage,
         outputPreview: s.output ? JSON.stringify(s.output).slice(0, 300) : null
-      }))
+      })),
+      result: run.status === 'completed' ? lastResultText(steps) : null
     }
   }
   const limit = Math.max(1, Math.min(25, input.limit ?? 10))

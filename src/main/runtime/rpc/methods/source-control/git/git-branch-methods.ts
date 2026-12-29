@@ -6,12 +6,17 @@ import {
 import {
   GitLocalBranchMergePreview,
   GitMergeLocalBranch,
+  GitSetLocalIdentity,
   GitSwitchBranch
 } from '../../../../../../shared/rpc-contract/source-control/git-params'
 import {
   executeLocalBranchMerge,
   previewLocalBranchMerge
 } from '../../../../../git/branches/local-branch-merge'
+import {
+  LocalGitIdentityError,
+  setLocalGitIdentity
+} from '../../../../../git/branches/local-git-identity'
 import {
   executeSshBranchMerge,
   previewSshBranchMerge
@@ -130,6 +135,31 @@ export const GIT_BRANCH_METHODS = [
         }).catch(() => undefined)
       }
       return res
+    }
+  }),
+  defineMethod({
+    name: 'git.setLocalIdentity',
+    permission: 'workspace',
+    params: GitSetLocalIdentity,
+    handler: async (params, context) => {
+      assertHostDesktopOwner(
+        context,
+        'Setting local Git identity is restricted to the local desktop owner.'
+      )
+      const target = await resolveMergeWorktreeContext(context.runtime, params.worktree)
+      if (target.sshTargetId) {
+        throw new InvalidArgumentError(
+          'Setting local Git identity is only supported for local Git repositories.'
+        )
+      }
+      try {
+        return await setLocalGitIdentity(target.repoPath, params.name)
+      } catch (err) {
+        if (err instanceof LocalGitIdentityError) {
+          throw new InvalidArgumentError(err.message)
+        }
+        throw err
+      }
     }
   })
 ]

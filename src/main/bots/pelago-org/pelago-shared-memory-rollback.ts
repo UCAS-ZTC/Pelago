@@ -92,6 +92,14 @@ function normalizeKey(text: string): string {
   return text.replace(/\s+/g, ' ').trim()
 }
 
+/** The current text without what this change did to it; what others wrote since then stays. */
+export function rolledBackMemoryText(
+  current: string,
+  change: { before: string; after: string }
+): string {
+  return computeConcurrentSafeRollbackMemory(current, change.before, { memory: change.after }, null)
+}
+
 function computeConcurrentSafeRollbackMemory(
   currentText: string,
   beforeMemory: string,

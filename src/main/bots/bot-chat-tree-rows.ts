@@ -32,7 +32,7 @@ export function terminalRunChats(
     if (run.chatSessionId || skippedBeforeLaunch(run) || !automation) {
       return []
     }
-    const running = automationRunDot(run.status) === 'working'
+    const running = automationRunDot(run) === 'working'
     const pane = run.terminalPaneKey ? chatLive(rowByPaneKey.get(run.terminalPaneKey)) : 'idle'
     return [
       {

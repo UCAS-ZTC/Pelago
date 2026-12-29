@@ -30,7 +30,7 @@ function createUnavailableAutomationUsage(
   collectedAt: number,
   provider: AutomationRunUsage['provider'],
   unavailableReason: AutomationRunUsage['unavailableReason'],
-  unavailableMessage: string
+  unavailableMessage: string | null
 ): AutomationRunUsage {
   return {
     status: 'unavailable',
@@ -133,15 +133,16 @@ export async function collectAutomationRunUsage({
   const unavailable = (
     provider: AutomationRunUsage['provider'],
     unavailableReason: AutomationRunUsage['unavailableReason'],
-    unavailableMessage: string
+    unavailableMessage: string | null
   ): AutomationRunUsage =>
     createUnavailableAutomationUsage(collectedAt, provider, unavailableReason, unavailableMessage)
 
   if (!automation || run.status !== 'completed') {
     return unavailable(
       getAutomationUsageProvider(automation),
+      // The reason says it all; a sentence here would be shown untranslated beside every failed run.
       'run_not_finished',
-      'Usage is only collected for completed automation runs.'
+      null
     )
   }
   if (automation.executionTargetType === 'ssh') {

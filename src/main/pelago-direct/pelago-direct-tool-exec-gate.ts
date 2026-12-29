@@ -4,9 +4,12 @@ import { runA2aDelegatePrecheck } from './pelago-direct-a2a-governance'
 import { extractBrowserActionProposalFields } from './pelago-direct-browser-governance'
 import type { ControlledBrowserPinnedTargetExpectation } from './pelago-direct-browser-port'
 import type { PelagoDirectA2aPrecheckSuccess } from './pelago-direct-collab-a2a-ops'
+import { isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import { classifyExecutionGovernanceGate } from './pelago-direct-governance-policy'
 import { resolveSandboxedDirPath } from './pelago-direct-path-sandbox'
 import { isRestorablePlainDelete, matterScopeForRequest } from './pelago-direct-matter-scope'
+import { PAUSED_EMPLOYEE_TOOL_REASON } from './pelago-direct-paused-employee'
+import { readFailureReason } from './pelago-direct-read-precheck'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import {
   hasDirectSessionFileWrites,
@@ -18,7 +21,11 @@ import {
   readDirectArgStr,
   resolveFileTargetForAudit
 } from './pelago-direct-tool-exec-audit'
-import { buildExecutionApprovalRequest } from './pelago-direct-tool-exec-proposal'
+import {
+  buildExecutionApprovalRequest,
+  refusalWords,
+  requestExecutionApprovalWithNotices
+} from './pelago-direct-tool-exec-proposal'
 import { verifyPostApprovalExecutionToctou } from './pelago-direct-tool-exec-toctou'
 import { extractWebAccessProposalFields } from './pelago-direct-web-governance'
 import {
@@ -27,6 +34,7 @@ import {
   type VaultProxyPrecheckSuccess
 } from './pelago-direct-vault-precheck'
 import { isPelagoDirectVaultProxyToolName } from './pelago-direct-vault-tool-defs'
+import { isTestOfOwnWorkflow } from './pelago-direct-workflow-tests'
 
 export {
   capturePreExecutionAuditState,
@@ -64,6 +72,15 @@ export async function evaluateExecutionGovernanceGate(
     return { kind: 'pass', governancePolicy: 'balanced' }
   }
 
+  const actorBotId = ctx.botId ?? ctx.initialBotId ?? undefined
+  const isActorPaused = (): boolean => {
+    const governance = ctx.pelagoDirectCollab?.executionGovernance
+    return Boolean(actorBotId && governance?.isBotActive && !governance.isBotActive(actorBotId))
+  }
+  if (isActorPaused()) {
+    return { kind: 'deny', reason: PAUSED_EMPLOYEE_TOOL_REASON }
+  }
+
   const governancePolicy: PelagoGovernancePolicy = await ctx.pelagoDirectCollab
     .readGovernancePolicy()
     .catch(() => 'approval')
@@ -88,6 +105,7 @@ export async function evaluateExecutionGovernanceGate(
     sessionId: ctx.sessionId,
     launchDirectory: ctx.launchDirectory,
     readonlyAllowedDirs: ctx.readonlyAllowedDirs,
+    subordinateHomes: ctx.subordinateHomes,
     writableAllowedDirs: ctx.writableAllowedDirs,
     governancePolicy,
     permissionMode: ctx.permissionMode,
@@ -100,18 +118,14 @@ export async function evaluateExecutionGovernanceGate(
     isAuthorizedSharedDeliverableWrite: isAuthorizedSharedDeliverableMutation,
     mcpMeta,
     webAccessPolicy: ctx.webAccessPolicy,
-    vaultSecrets: ctx.secrets
+    vaultSecrets: ctx.secrets,
+    readOnlyMode: ctx.readOnlyMode
   })
 
   if (decision.mode === 'pass') {
-    const actorBotId = ctx.botId ?? ctx.initialBotId ?? undefined
-    if (actorBotId && bridge?.isBotActive && !bridge.isBotActive(actorBotId)) {
-      return {
-        kind: 'deny',
-        reason: 'Employee is currently paused or unavailable; refusing to execute.'
-      }
-    }
-    return { kind: 'pass', governancePolicy }
+    return isActorPaused()
+      ? { kind: 'deny', reason: PAUSED_EMPLOYEE_TOOL_REASON }
+      : { kind: 'pass', governancePolicy }
   }
   if (decision.mode === 'deny') {
     return { kind: 'deny', reason: decision.reason }
@@ -123,6 +137,10 @@ export async function evaluateExecutionGovernanceGate(
     }
   }
 
+  if (governancePolicy !== 'approval' && (await isTestOfOwnWorkflow(call.name, parsedArgs, ctx))) {
+    return { kind: 'approved', governancePolicy }
+  }
+
   if (call.name === 'run_shell') {
     // A folder the command may not run in fails anyway, so say it before asking the owner.
     const folderError = await resolveSandboxedDirPath(ctx.launchDirectory, shellCwd).then(
@@ -132,6 +150,11 @@ export async function evaluateExecutionGovernanceGate(
     if (folderError) {
       return { kind: 'deny', reason: `Nothing was run. ${folderError}` }
     }
+  }
+
+  const readFailure = await readFailureReason(call.name, parsedArgs, ctx)
+  if (readFailure) {
+    return { kind: 'deny', reason: `Nothing was read. ${readFailure}` }
   }
 
   let precheckedVault: VaultProxyPrecheckSuccess | null = null
@@ -162,12 +185,7 @@ export async function evaluateExecutionGovernanceGate(
     precheckedA2a = pre.pre
   }
 
-  const isFsMutation =
-    call.name === 'write_file' ||
-    call.name === 'edit_file' ||
-    call.name === 'delete_file' ||
-    call.name === 'generate_presentation'
-  const resolvedResult = isFsMutation
+  const resolvedResult = isDirectFileChangeTool(call.name)
     ? await resolveFileTargetForAudit(call.name, parsedArgs, ctx)
     : null
   if (resolvedResult && !resolvedResult.ok && resolvedResult.sandboxError) {
@@ -186,7 +204,6 @@ export async function evaluateExecutionGovernanceGate(
         readOnlyHashOnly: call.name !== 'delete_file'
       })
     : null
-  const actorBotId = ctx.botId ?? ctx.initialBotId ?? undefined
   // Relative to the folder, so an employee home behind a link still counts as their own. In a coding session only
   // the full path shows that a file lies in a shared folder.
   const filePath =
@@ -202,8 +219,8 @@ export async function evaluateExecutionGovernanceGate(
       scope: ctx
     })
   ) {
-    return actorBotId && bridge.isBotActive && !bridge.isBotActive(actorBotId)
-      ? { kind: 'deny', reason: 'Employee is currently paused or unavailable; refusing to execute.' }
+    return isActorPaused()
+      ? { kind: 'deny', reason: PAUSED_EMPLOYEE_TOOL_REASON }
       : { kind: 'approved', governancePolicy }
   }
   const matterScope = matterScopeForRequest({
@@ -250,12 +267,16 @@ export async function evaluateExecutionGovernanceGate(
     diffPreview,
     matterScope
   })
-  if (!matterProposalId) {
-    ctx.emitApprovalWaitNotice?.(waitNotice)
-  }
-  const approval: Awaited<ReturnType<typeof bridge.requestApproval>> = matterProposalId
+  const approval = matterProposalId
     ? { approved: true, proposalId: matterProposalId }
-    : await bridge.requestApproval(request)
+    : await requestExecutionApprovalWithNotices({
+        bridge,
+        ctx,
+        decision,
+        waitNotice,
+        request,
+        precheckedA2a
+      })
 
   if (approval.interrupted || ctx.signal.aborted) {
     return {
@@ -264,11 +285,7 @@ export async function evaluateExecutionGovernanceGate(
     }
   }
   if (!approval.approved) {
-    const noteSuffix = approval.note ? `: ${approval.note}` : ''
-    return {
-      kind: 'deny',
-      reason: `Founder rejected execution request${approval.proposalId ? ` (${approval.proposalId})` : ''}${noteSuffix}.`
-    }
+    return { kind: 'deny', reason: refusalWords(approval) }
   }
 
   const toctou = await verifyPostApprovalExecutionToctou({

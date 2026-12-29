@@ -122,11 +122,11 @@ export function renderNotificationsSettingsSection(
         serverName === null
           ? t(
               'auto.components.settings.Settings.7210ac09c4',
-              'Native desktop notifications for agent activity and terminal events.'
+              'Native desktop notifications for employee activity and terminal events.'
             )
           : t(
               'components.settings.notifications.server.sectionDescription',
-              'Alerts {{host}} sends for its agents and terminals.',
+              'Alerts {{host}} sends for its employees and terminals.',
               { host: serverName }
             )
       }

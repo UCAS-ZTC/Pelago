@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { makeTestBotItem } from '../../shared/bots/bot-item.test-fixture'
-import { lookAroundIdleItemFacts } from './bot-look-around-prompt'
+import { lookAroundIdleItemFacts, lookAroundPrompt } from './bot-look-around-prompt'
 
 it('keeps item and chat titles on one quoted line inside the facts fence', () => {
   const item = makeTestBotItem(7, {
@@ -16,4 +16,10 @@ it('keeps item and chat titles on one quoted line inside the facts fence', () =>
       '>>>>>'
     ].join('\n')
   )
+})
+
+it('asks for words the owner knows, not for item numbers', () => {
+  const prompt = lookAroundPrompt({ focus: '', history: { open: [], started: [], dismissed: [] } })
+  expect(prompt).toContain('never by item numbers, ids or command names')
+  expect(prompt).not.toMatch(/Name the item number|open that item in Items/)
 })

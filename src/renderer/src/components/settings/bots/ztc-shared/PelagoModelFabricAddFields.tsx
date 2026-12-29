@@ -162,6 +162,13 @@ export function PelagoModelFabricAddFields({
           <p id="pmf-add-key-error" role="alert" className={cn('text-3xs', DESTRUCTIVE_TEXT_CLASS)}>
             {keyErr}
           </p>
+        ) : preset.requiresApiKey ? (
+          <p className="text-3xs text-muted-foreground">
+            {t(
+              'pelago.modelFabric.field.apiKeyHint',
+              'Your API key is the access credential from your AI service so Pelago can call it on your account.'
+            )}
+          </p>
         ) : null}
         {keyPageUrl ? (
           <Button

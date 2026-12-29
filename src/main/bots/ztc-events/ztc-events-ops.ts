@@ -18,6 +18,7 @@ export const ZTC_EVENTS_OPS = [
   'listEvents',
   'listEventPage',
   'appendDispatch',
+  'latestRuleRuns',
   'getTrace',
   'pruneOld'
 ] as const satisfies readonly (keyof ZtcEventsStore)[]

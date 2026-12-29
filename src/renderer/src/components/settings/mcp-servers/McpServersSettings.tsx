@@ -39,7 +39,7 @@ export function McpServersSettings({
     return (
       <div className="flex items-center gap-2 px-1 text-sm text-muted-foreground" role="status">
         <Loader2 className="size-4 animate-spin" />
-        <span>{t('settings.mcpServers.loading', 'Reading MCP servers…')}</span>
+        <span>{t('settings.mcpServers.loading', 'Loading connected tools…')}</span>
       </div>
     )
   }
@@ -61,7 +61,7 @@ export function McpServersSettings({
           {subPage ? (
             <Button variant="ghost" size="sm" onClick={back}>
               <ChevronLeft />
-              {t('settings.mcpServers.backToList', 'Back to MCP servers')}
+              {t('settings.mcpServers.backToList', 'Back to connected tools')}
             </Button>
           ) : null}
         </div>
@@ -72,14 +72,14 @@ export function McpServersSettings({
     return (
       <div className="space-y-3 px-1" role="status">
         <p className="text-sm text-muted-foreground">
-          {t('settings.mcpServers.unsupported', 'MCP servers aren’t available on {{host}}.', {
+          {t('settings.mcpServers.unsupported', 'Connected tools (MCP) are not available on {{host}}.', {
             host: hostName
           })}
         </p>
         {subPage ? (
           <Button variant="ghost" size="sm" onClick={back}>
             <ChevronLeft />
-            {t('settings.mcpServers.backToList', 'Back to MCP servers')}
+            {t('settings.mcpServers.backToList', 'Back to connected tools')}
           </Button>
         ) : null}
       </div>

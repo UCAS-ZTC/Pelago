@@ -133,6 +133,20 @@ export const GitMergeLocalBranch = lazyZodSchema(() =>
   })
 )
 
+export const GitSetLocalIdentity = lazyZodSchema(() =>
+  WorktreeSelector.extend({
+    name: z
+      .unknown()
+      .transform((v) => (typeof v === 'string' ? v.replace(/[\r\n<>\0]/g, '').trim() : ''))
+      .pipe(
+        z
+          .string()
+          .min(1, 'Missing Git identity name')
+          .max(80, 'Git identity name must be at most 80 characters')
+      )
+  })
+)
+
 // Why: optional so older hosts strip it and stage the listed `filePaths` instead.
 export const GitBulkStage = lazyZodSchema(() =>
   GitBulkPaths.extend({

@@ -206,7 +206,7 @@ export function RemoteSshConnectBrowseView({
             {phase.outcome.message ??
               t(
                 'pelago.workspaceHub.sshFallbackDesc',
-                'Pelago could not start its remote server on this host. You can still browse folders in Plain SSH mode, configure a Node mirror, open a plain SSH terminal, or retry.'
+                'Pelago could not start its remote server on this host. You can still configure a Node mirror, open a plain SSH terminal, or retry.'
               )}
           </DialogDescription>
         </DialogHeader>

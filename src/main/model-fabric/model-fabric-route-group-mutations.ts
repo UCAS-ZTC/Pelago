@@ -13,6 +13,9 @@ import type {
   ModelFabricUpsertProviderInput
 } from '../../shared/model-fabric/model-fabric-schemas'
 import type { SecretAtRestProtection } from '../../shared/secure-storage/secret-at-rest-protection'
+import type { RecordProbedModelVisionResult } from './model-fabric-model-vision-mutation'
+
+export type { RecordProbedModelVisionResult }
 
 export type ActiveKeySecret = { keyId: string; label: string; secret: string }
 
@@ -57,6 +60,11 @@ export type ModelFabricProviderStore = {
     models: readonly ModelFabricModelEntry[],
     syncedAt?: number
   ) => Promise<ModelFabricProvider>
+  recordProbedModelVision?: (
+    providerId: string,
+    modelId: string,
+    supportsVision: boolean
+  ) => Promise<RecordProbedModelVisionResult>
   resolveActiveKeySecrets: (providerId: string) => Promise<ActiveKeySecret[]>
   listAllVaultSecrets?: () => Promise<string[]>
   protectionStatus: () => Promise<SecretAtRestProtection | null>

@@ -91,12 +91,12 @@ export function ZtcSharedWebSearchProviderFields({
       >
         <span className="flex items-center gap-1.5 text-xs font-medium text-foreground">
           <Search className="size-3.5 shrink-0 text-primary" aria-hidden />
-          {t('pelago.webAccess.searchProviderTitle', 'Search Engine Provider')}
+          {t('pelago.webAccess.searchProviderTitle', 'Search Engine')}
         </span>
         <p className="text-2xs text-muted-foreground">
           {t(
             'pelago.webAccess.remoteHostDisabled',
-            'Web-access policy can only be edited on the local host.'
+            'Web search settings can only be changed on this computer.'
           )}
         </p>
       </div>
@@ -180,7 +180,7 @@ export function ZtcSharedWebSearchProviderFields({
         clearingActive
           ? t(
               'pelago.webAccess.keyClearedAutoFallback',
-              'API key cleared; active search provider switched back to Auto fallback.'
+              'API key cleared. Switched back to Auto (No Key Needed).'
             )
           : t('pelago.webAccess.providerSaved', 'Search engine configuration saved')
       )
@@ -225,7 +225,7 @@ export function ZtcSharedWebSearchProviderFields({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="flex items-center gap-1.5 text-xs font-medium text-foreground">
             <Search className="size-3.5 shrink-0 text-primary" aria-hidden />
-            {t('pelago.webAccess.searchProviderTitle', 'Search Engine Provider')}
+            {t('pelago.webAccess.searchProviderTitle', 'Search Engine')}
           </span>
           {selectedKeyMeta?.hasKey ? (
             <Badge variant="outline">
@@ -241,7 +241,7 @@ export function ZtcSharedWebSearchProviderFields({
         <p className="text-2xs leading-relaxed text-muted-foreground">
           {t(
             'pelago.webAccess.searchProviderDesc',
-            'Use Zero-Key Automatic Fallback out of the box, or configure an official search API (Brave, Tavily, Exa, Serper, Bocha, or self-hosted SearXNG) for research-grade stability without CAPTCHA walls.'
+            'Works out of the box with no API key, or connect an official search API (Brave, Tavily, Exa, Serper, Bocha, or self-hosted SearXNG) for higher reliability and fewer CAPTCHAs.'
           )}
         </p>
       </div>

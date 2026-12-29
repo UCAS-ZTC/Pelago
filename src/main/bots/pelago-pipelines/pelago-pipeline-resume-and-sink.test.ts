@@ -280,6 +280,32 @@ describe('Pelago SOP Resume from Failed Step, write_file Sink & Step Usage', () 
     expect(writeFileSpy).not.toHaveBeenCalled()
   })
 
+  it('names a result after its workflow and step, in a path that any name fits', async () => {
+    const upsert = vi.fn(async (_card: { title: string }) => ({ cardId: 'c', version: 1 }))
+    const writeFile = vi.fn(async (_file: { relativePath: string }) => 'ok')
+    const run = (pipelineName: string, stepTitle: string, pathTemplate: string) =>
+      applyPipelineStepSinks({ botCards: { upsert, patchPoint: vi.fn() } as never, writeFile }, {
+        sinks: [
+          { kind: 'upsert_card', cardId: 'c', shared: true, titleTemplate: '{{pipeline.name}}', markdownTemplate: 'x' },
+          { kind: 'write_file', pathTemplate, contentTemplate: 'x', mode: 'overwrite' }
+        ],
+        evalRoot: { input: { topic: '../up' } },
+        pipelineName,
+        stepTitle,
+        stepArtifactIds: [],
+        stepVerification: null,
+        dryRunSinks: false,
+        actsForOwner: true
+      })
+    const path = 'reports/{{pipeline.name}}/{{step.title}}.md'
+    await run('Q3: \u9500\u552e/ads', '..\\..\\x', path)
+    expect(upsert.mock.calls[0]![0].title).toBe('Q3: \u9500\u552e/ads')
+    expect(writeFile.mock.calls[0]![0].relativePath).toBe('reports/Q3- \u9500\u552e-ads/-.-x.md')
+    await run('...', '', path)
+    expect(writeFile.mock.calls[1]![0].relativePath).toBe('reports/workflow/workflow.md')
+    await expect(run('a', 'b', 'reports/{{input.topic}}.md')).rejects.toThrow(/unsafe path/)
+  })
+
   it('prevents decideGate from resurrecting terminal runs, enforces persisted cost cap, detects write_file AST & guards cancel->resume race', async () => {
     const store = openTempStore()
     const now = 1_770_000_000_000

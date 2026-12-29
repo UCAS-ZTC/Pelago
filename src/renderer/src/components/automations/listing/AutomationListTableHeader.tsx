@@ -24,7 +24,7 @@ const COLUMNS: readonly HeaderColumn[] = [
   },
   {
     key: 'auto.components.automations.AutomationsPage.tableProject',
-    fallback: 'Project'
+    fallback: 'Employee or project'
   },
   {
     key: 'auto.components.automations.AutomationsPage.tableHost',

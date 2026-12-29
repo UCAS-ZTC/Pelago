@@ -31,6 +31,7 @@ import type { TeamRestartOptions } from './updater-required-restart'
 import { sameTeamUpdateRestartScope } from './team-update-restart-record'
 import { configureMacShipItScheduling } from '../mac-install/macos-shipit-scheduling'
 import { handleElectronUpdaterProxyLogin } from './electron-updater-proxy-session'
+import { passUiLanguageToWindowsSetup } from './windows-update-setup-language'
 import { resolveWindowsUpdateInstallDirectory } from './windows-update-install-directory'
 import type {
   PreQuitCleanupFailureMode,
@@ -94,6 +95,7 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
     trigger: UpdateInstallTrigger,
     isCurrentTeamRestart?: () => boolean
   ): void {
+    passUiLanguageToWindowsSetup()
     super.quitAndInstall(trigger, isCurrentTeamRestart)
   }
 

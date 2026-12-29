@@ -6,8 +6,9 @@ import { ORCA_CLI_SHELL_LAUNCHER } from '../../shared/cli/orca-cli-display-comma
 /** The shell a command runs in: Bash (or Codex's sh wrapper), or Claude's PowerShell tool on Windows. */
 export type LookAroundShell = 'bash' | 'powershell'
 
-/** A shell can read nothing else into these: no globs, braces, tildes, history or expansion. */
-const PLAIN_WORD = /^[A-Za-z0-9._/:=@,+-]+$/
+/** A shell can read nothing else into these: no globs, braces, tildes, history or expansion. Chinese
+ *  characters are plain too, since employees and folders are often named with them. */
+const PLAIN_WORD = /^[A-Za-z0-9\u4E00-\u9FFF._/:=@,+-]+$/
 
 /** PowerShell reads curly quotes as quotes and these dashes as `-`, so a quoted value could close
  *  early; refused in both shells, since a command string may reach either. */
@@ -34,15 +35,25 @@ export function trimBlanks(text: string): string {
 
 type Word = { text: string; quoted: boolean }
 
+/** Double-quoted text that every shell here takes literally: nothing that expands or escapes, and no
+ *  quote of either kind, so it means the same as in single quotes. */
+const LITERAL_DOUBLE_QUOTED = /"[^"'$`\\!%\n\r]*"/
+
+const WORD = new RegExp(
+  `(?<=^|[ \\t])(?:'([^'\\n\\r]*)'|(${LITERAL_DOUBLE_QUOTED.source})|([^\\s']+))(?=[ \\t]|$)`,
+  'g'
+)
+
 /**
- * Splits a command into words: plain words, or single-quoted text with no quote inside. Null for
- * anything else, so no shell syntax (piping, redirection, expansion, globs) reaches the checks.
+ * Splits a command into words: plain words, or quoted text with no quote inside. Null for anything
+ * else, so no shell syntax (piping, redirection, expansion, globs) reaches the checks.
  */
 export function words(command: string): Word[] | null {
   const out: Word[] = []
   let consumed = ''
-  for (const match of command.matchAll(/(?<=^|[ \t])(?:'([^'\n\r]*)'|([^\s']+))(?=[ \t]|$)/g)) {
-    const [whole, quoted, plain] = match
+  for (const match of command.matchAll(WORD)) {
+    const [whole, single, double, plain] = match
+    const quoted = single ?? double?.slice(1, -1)
     if (plain !== undefined && (!PLAIN_WORD.test(plain) || plain.startsWith('='))) {
       return null
     }
@@ -57,17 +68,17 @@ export function words(command: string): Word[] | null {
 }
 
 /**
- * Splits a command at `;`, `&&` and `||` outside single quotes. Where this misreads the shell's
- * quoting, a part keeps a stray quote and `words` refuses it.
+ * Splits a command at `;`, `&&` and `||` outside quotes. Where this misreads the shell's quoting, a
+ * part keeps a stray quote or a backslash and `words` refuses it.
  */
 export function chainParts(command: string): string[] {
   const parts: string[] = []
   let start = 0
-  let quoted = false
+  let quoted = ''
   for (let index = 0; index < command.length; index++) {
     const char = command[index]
-    if (char === "'") {
-      quoted = !quoted
+    if (quoted ? char === quoted : char === "'" || char === '"') {
+      quoted = quoted ? '' : char!
     } else if (!quoted && (char === ';' || ('&|'.includes(char) && command[index + 1] === char))) {
       parts.push(trimBlanks(command.slice(start, index)))
       index += char === ';' ? 0 : 1
@@ -108,10 +119,35 @@ export function unwrapShell(command: string): string {
 /** How a bot's preamble names this session's own CLI on POSIX; Orca seals the variable. */
 export const BOT_CLI_PREFIX = `${ORCA_CLI_SHELL_LAUNCHER} `
 
+/** The command with Pelago's own CLI under its one name here. It answers to `pelago` too, the name
+ *  bots are told on Windows, where a shell doesn't expand the launcher's form. */
+export function withCanonicalCli(command: string, shell: LookAroundShell): string {
+  return shell === 'bash' && command.startsWith(BOT_CLI_PREFIX)
+    ? `orca ${command.slice(BOT_CLI_PREFIX.length)}`
+    : command.replace(/^pelago(?=[ \t]|$)/, 'orca')
+}
+
+/** Whether every part of a chain names Pelago's own CLI or `gh`, and nothing wraps them. A caller with
+ *  stricter rules for other programs still has to hold each part to the allow-list. */
+export function runsOnlyOwnCliOrGh(command: string): boolean {
+  return everyPartRuns(command, /^(?:orca|gh)[ \t]/)
+}
+
+/** The same for Pelago's own CLI alone. */
+export function runsOnlyOwnCli(command: string): boolean {
+  return everyPartRuns(command, /^orca[ \t]/)
+}
+
+function everyPartRuns(command: string, program: RegExp): boolean {
+  return chainParts(trimBlanks(command)).every((part) =>
+    program.test(withCanonicalCli(part, 'bash'))
+  )
+}
+
 /** Shell syntax a look-around command may not use, named for the refusal, with the matched text or not. */
 const SHELL_SYNTAX: readonly (readonly [RegExp, string, boolean])[] = [
   [/\n|\r/, 'a second line', false],
-  [/"/, "double quotes (use 'single quotes')", false],
+  [/"/, "special characters in double quotes (use 'single quotes')", false],
   [/\|/, 'a pipe', true],
   [/\d*(?:>>?|<)(?:&\d*-?)?/, 'a redirect', true],
   [/&/, 'running in the background', true],
@@ -124,7 +160,9 @@ function syntaxRefusal(what: string): string {
 
 /** Names the shell syntax that kept `command` from splitting into plain words. */
 export function shellSyntaxRefusal(command: string): string {
-  const unquoted = command.replace(/'[^'\n\r]*'/g, "''")
+  const unquoted = command
+    .replace(/'[^'\n\r]*'/g, "''")
+    .replace(new RegExp(LITERAL_DOUBLE_QUOTED, 'g'), "''")
   for (const [pattern, name, show] of SHELL_SYNTAX) {
     const match = pattern.exec(unquoted)
     if (match) {

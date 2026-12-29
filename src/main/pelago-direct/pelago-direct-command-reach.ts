@@ -8,7 +8,7 @@ import {
   type DirectReadScope,
   hasShortNameSegment,
   isEmployeeHome,
-  isProtectedDirectRead,
+  isProtectedPlace,
   sharedReadFolders
 } from './pelago-direct-plain-read'
 
@@ -102,7 +102,7 @@ export function reachesProtectedPlace(
     if (place === '' || ownFolders.includes(place.toLowerCase())) {
       return false
     }
-    return isProtectedDirectRead(isInHome(place) ? place.slice(home.length + 1) : place, scope)
+    return isProtectedPlace(isInHome(place) ? place.slice(home.length + 1) : place, scope)
   }
   const isProtectedFolder = (folder: string): boolean =>
     hasShortNameSegment(folder) || (isUnknown(folder) ? inEmployeeHome : isProtected(folder))

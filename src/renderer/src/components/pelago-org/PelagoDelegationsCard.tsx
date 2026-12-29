@@ -159,6 +159,7 @@ export function PelagoDelegationsCard({
                   onInspectArtifact={(evidence) =>
                     setSelectedEvidence({ evidence, title: item.title })
                   }
+                  onCodeAccepted={() => void onChanged()}
                   onReworkOpenChange={(open) => {
                     setReworkOpenId(open ? item.delegationId : null)
                     if (!open) {

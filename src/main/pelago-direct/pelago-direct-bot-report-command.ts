@@ -5,6 +5,10 @@ import {
   tokenizeStrictSingleCommand,
   validateGovernedFlags as validateFlags
 } from './pelago-direct-command-tokenizer'
+import {
+  matchGovernedEventRuleCommand,
+  matchGovernedOwnAutomationCommand
+} from './pelago-direct-bot-automation-command'
 import { matchGovernedBotModelOrConfigureCommand } from './pelago-direct-bot-model-command'
 import { isSafeLocalGitCommitCommand } from './pelago-direct-git-commit-command'
 import {
@@ -169,6 +173,12 @@ function matchGovernedCommand(
   if (bin.text !== 'orca' && bin.text !== 'pelago' && bin.text !== 'orca-dev') {
     return false
   }
+  if (allowDelegationOps && group.text === 'automations') {
+    return matchGovernedOwnAutomationCommand(tokens, validateFlags)
+  }
+  if (allowDelegationOps && group.text === 'event') {
+    return matchGovernedEventRuleCommand(tokens, validateFlags)
+  }
   if (allowDelegationOps && group.text !== 'bot') {
     return matchGovernedWorkspaceOrOrchestrationCommand(tokens, 'bot', validateFlags)
   }
@@ -268,7 +278,8 @@ export function isSafeSingleBotReportCommand(rawCommand: string): boolean {
 
 /**
  * Strict UTF-8 single-command parser for all server-governed Pelago bot CLI operations:
- * `bot report|escalate|dispatch|list|org tree|dept list|item|delegation|artifact|model|configure`.
+ * `bot report|escalate|dispatch|list|org tree|dept list|item|delegation|artifact|model|configure`, and
+ * an employee's own `automations create|edit|remove|run|cancel-run`, and `event rules upsert|toggle|remove`.
  */
 export function isSafeSingleGovernedBotCommand(rawCommand: string): boolean {
   return matchGovernedCommand(rawCommand, true)

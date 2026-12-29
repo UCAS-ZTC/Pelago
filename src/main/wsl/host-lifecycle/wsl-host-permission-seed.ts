@@ -3,6 +3,7 @@ import { AGENT_LAUNCH_PERMISSION_SEED_CAPABILITY } from '../../../shared/agent-l
 import type { AgentLaunchSettingsMutation } from '../../../shared/agent-launch/choices/agent-launch-settings'
 import {
   isAgentPermissionChoice,
+  NEW_INSTALL_AGENT_PERMISSION,
   normalizeAgentPermissionOverrides,
   type AgentPermissionGlobalSettings
 } from '../../../shared/agent-launch/permissions/tui-agent-permission-choice'
@@ -23,11 +24,8 @@ export type WslHostPermissionSeed = {
 export async function seedWslHostAgentPermission(seed: WslHostPermissionSeed): Promise<boolean> {
   const choice = isAgentPermissionChoice(seed.local.agentPermissionDefault)
     ? seed.local.agentPermissionDefault
-    : 'full-access'
+    : NEW_INSTALL_AGENT_PERMISSION
   const overrides = normalizeAgentPermissionOverrides(seed.local.agentPermissionOverrides)
-  if (choice === 'full-access' && Object.keys(overrides).length === 0) {
-    return false
-  }
   // Older hosts have no conditional write; an unconditional one could undo a choice made meanwhile.
   if ((await seed.hostSupports(AGENT_LAUNCH_PERMISSION_SEED_CAPABILITY)) !== 'supported') {
     return false

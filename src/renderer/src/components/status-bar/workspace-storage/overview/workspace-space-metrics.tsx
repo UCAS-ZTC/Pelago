@@ -5,7 +5,7 @@ import {
   getWorkspaceSpaceScanDateTimeLabel,
   getWorkspaceSpaceScanTimeLabel
 } from '../workspace-space-format'
-import { formatShortTimeAgo } from '../../../../../../shared/time-format/short-time-ago'
+import { formatUiShortTimeAgo } from '@/i18n/short-time-ago'
 
 export function Metric({
   label,
@@ -32,7 +32,7 @@ export function Metric({
           label
         )}
       </div>
-      <div className="shrink-0 text-sm font-semibold tabular-nums" title={title}>
+      <div className="shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums" title={title}>
         {shortValue ? (
           <>
             <span className="md:hidden">{shortValue}</span>
@@ -72,7 +72,7 @@ export function UpdatedMetric({
       title={
         scannedAt === null ? undefined : getWorkspaceSpaceScanDateTimeLabel(scannedAt, intlLocale)
       }
-      shortValue={scannedAt === null ? undefined : formatShortTimeAgo(scannedAt, now)}
+      shortValue={scannedAt === null ? undefined : formatUiShortTimeAgo(scannedAt, now, t)}
       value={
         scannedAt === null
           ? isScanning

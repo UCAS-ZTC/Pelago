@@ -206,7 +206,7 @@ export function PelagoIdeUnifiedComposer({
     if (disabled) { return }
     const trimmed = draft.trim()
     if (!trimmed && attachedContexts.length === 0) { return }
-    const effectivePrompt = trimmed || t('pelago.ide.context.analyzeAttached', '请分析并处理以上附加的上下文内容。')
+    const effectivePrompt = trimmed || t('pelago.ide.context.analyzeAttached', 'Analyze and work with the attached context.')
     const materialized = materializePelagoIdePromptWithContexts('', attachedContexts).trim()
     onSubmit({ prompt: effectivePrompt, contextBlocks: materialized })
     setAttachedContexts([])
@@ -325,7 +325,7 @@ export function PelagoIdeUnifiedComposer({
               lockCrossEngine={hasStartedSession && isWorking}
               lockCrossEngineTooltip={t(
                 'pelago.ide.composer.stopBeforeSwitchTooltip',
-                '请先停止当前生成再切换编码引擎'
+                'Stop the active generation or open a new thread before switching engines.'
               )}
               onSelectModel={onModelSelect}
               onSelectAgent={onAgentChange}
@@ -350,7 +350,7 @@ export function PelagoIdeUnifiedComposer({
                 type="button"
                 data-pelago-ide-agent-stop=""
                 disabled={isStopping}
-                aria-label={t('pelago.ide.stopResponse', '停止生成')}
+                aria-label={t('pelago.ide.stopResponse', 'Stop generating')}
                 onClick={onStop}
                 className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full bg-destructive text-destructive-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
               >

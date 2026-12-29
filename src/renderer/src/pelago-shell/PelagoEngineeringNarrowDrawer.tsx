@@ -109,7 +109,7 @@ export function PelagoEngineeringNarrowDrawer({
       data-pelago-company-sidebar=""
       data-pelago-sidebar-mode="ide-drawer"
       data-pelago-in-drawer=""
-      aria-label={t('pelago.ide.activityBarAria', 'Engineering IDE activity bar')}
+      aria-label={t('pelago.ide.activityBarAria', 'Engineering IDE navigation')}
       className="flex h-full w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground select-none"
     >
       <div
@@ -152,7 +152,7 @@ export function PelagoEngineeringNarrowDrawer({
         >
           <FolderGit2 className="size-4 shrink-0" aria-hidden />
           <span className="truncate">
-            {t('pelago.topbar.openWorktreeTree', 'Projects & Worktrees')}
+            {t('pelago.topbar.openWorktreeTree', 'Git & Worktree tree')}
           </span>
         </button>
 

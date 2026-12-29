@@ -1,4 +1,5 @@
 // Card publishing & pending-prompt enumeration helpers for IM Bridge dual-approval sync.
+import { approvalNoticeInWords } from './im-bridge-approval-notices'
 import type { AgentJournalRenderItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import { computeScreenAskIdForApprovalItem } from '../../shared/approvals/screen-ask-id'
 export { buildExternalCliAskCard, buildExternalCliAskCardForOwner, publishExternalCliAskCards } from './im-bridge-external-cli-ask-cards'
@@ -194,7 +195,7 @@ export async function publishGovernanceProposalCards(input: {
         channel,
         dmChatId: owner.dmChatId,
         card,
-        staleBanner: 'Approval no longer pending.'
+        staleBanner: approvalNoticeInWords('Approval no longer pending.', input.locale)
       })
     ) {
       sentCount += 1
@@ -254,7 +255,7 @@ export async function publishInlinePromptCards(input: {
     if (
       card &&
       (await deliverIfStillLive({
-        ...input, channel, dmChatId: owner.dmChatId, card, staleBanner: 'Already resolved in Pelago Desktop.',
+        ...input, channel, dmChatId: owner.dmChatId, card, staleBanner: approvalNoticeInWords('Already resolved in Pelago Desktop.', input.locale),
         onDelivered: (c, msg) => {
           deliveredMsgId = msg.messageId
           input.onDelivered(c, msg)

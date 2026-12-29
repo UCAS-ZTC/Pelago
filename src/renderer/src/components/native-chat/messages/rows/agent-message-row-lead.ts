@@ -4,6 +4,10 @@ import {
   agentMessageHeadingNamesRecipient,
   type AgentMessageHeading
 } from '../../../../../../shared/agent-session/view/messages/agent-message-presentation'
+import {
+  pelagoWorkHeadingUnnamed,
+  pelagoWorkHeadingWord
+} from '../../../../../../shared/ztc-bots/pelago-work-notice-words'
 
 /** A recipient's name where it stands alone, as a hover title: German says "an Eule", so the
  *  name never reads as what was handed over. */
@@ -17,9 +21,13 @@ export function agentMessageRowFallback(
   heading: AgentMessageHeading,
   t: Translate = translate
 ): string {
-  return agentMessageHeadingNamesRecipient(heading)
-    ? t('components.native-chat.agentMessage.unnamedRecipient', 'an agent')
-    : t('components.native-chat.agentMessage.unnamedSender', 'an agent')
+  if (agentMessageHeadingNamesRecipient(heading)) {
+    return t('components.native-chat.agentMessage.unnamedRecipient', 'another employee')
+  }
+  return (
+    pelagoWorkHeadingUnnamed(heading, t) ??
+    t('components.native-chat.agentMessage.unnamedSender', 'another employee')
+  )
 }
 
 /** The words an agent message's row starts with ("Started", "Update from"). */
@@ -61,6 +69,8 @@ export function agentMessageRowLead(
       return standalone
         ? t('components.native-chat.agentMessage.event.message', 'Message')
         : t('components.native-chat.agentMessage.row.message', 'Message from')
+    default:
+      return pelagoWorkHeadingWord(heading, t)
   }
 }
 

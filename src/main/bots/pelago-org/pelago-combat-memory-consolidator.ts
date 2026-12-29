@@ -15,7 +15,11 @@ import {
   parseCombatMemoryCandidatesStrict,
   type CombatMemoryConsolidationResult
 } from './pelago-combat-memory-dedup'
-import { persistDedupedCombatMemoryProposals } from './pelago-combat-memory-proposals'
+import {
+  notesNotToRepeat,
+  persistDedupedCombatMemoryProposals,
+  REFUSED_NOTE_COOLDOWN_MS
+} from './pelago-combat-memory-proposals'
 import {
   invokeCombatMemoryDistiller,
   resolvePolicyGatedConsolidationRoute
@@ -160,10 +164,9 @@ async function executeCombatMemoryConsolidation(
     }
   }
 
-  const [sharedSnap, pendingProposals, rejectedProposals] = await Promise.all([
+  const [sharedSnap, earlierProposals] = await Promise.all([
     readZtcSharedSnapshot().catch(() => ({ memory: '' })),
-    runtime.pelagoOrg.listProposals('pending', 100).catch(() => []),
-    runtime.pelagoOrg.listProposals('rejected', 150).catch(() => [])
+    runtime.pelagoOrg.listMemoryProposals(now - REFUSED_NOTE_COOLDOWN_MS).catch(() => [])
   ])
   const deptMemoryPreviews = new Map<string, string>()
   for (const dept of corpus.departments) {
@@ -175,6 +178,7 @@ async function executeCombatMemoryConsolidation(
     corpus,
     existingSharedMemory: sharedSnap.memory,
     deptMemoryPreviews,
+    askedNotes: notesNotToRepeat(earlierProposals, now).flatMap(({ texts }) => texts),
     locale: options.locale ?? resolveHostDigestLocale(runtime)
   })
 
@@ -198,14 +202,13 @@ async function executeCombatMemoryConsolidation(
     }
   }
 
-  const { createdProposals, deduplicatedCount } = await persistDedupedCombatMemoryProposals({
+  const { createdProposals, noteCount, deduplicatedCount } = await persistDedupedCombatMemoryProposals({
     runtime, now, mode: options.mode, authorBot,
     candidates: parsedResult.candidates,
     sharedMemoryText: sharedSnap.memory,
     deptMemoryPreviews,
     departments: corpus.departments,
-    pendingProposals,
-    rejectedProposals,
+    earlierProposals,
     secrets: corpus.secrets
   })
 
@@ -221,7 +224,7 @@ async function executeCombatMemoryConsolidation(
       lastTriggerKind: options.mode,
       lastOutcome: createdProposals.length > 0 ? 'created' : 'up_to_date',
       lastRunnerLabel: runnerLabel,
-      lastCreatedCount: createdProposals.length
+      lastCreatedCount: noteCount
     },
     options.stateFilePath
   ).catch(() => undefined)

@@ -23,6 +23,7 @@ export function usePelagoCompanySidebarNav({
   shortcutsEnabled,
   runNav,
   openBotNav,
+  openWorkingBotNav = openBotNav,
   onAfterNavigate
 }: {
   activeView: string
@@ -38,6 +39,7 @@ export function usePelagoCompanySidebarNav({
   shortcutsEnabled: boolean
   runNav: (fn: (s: ReturnType<typeof useAppStore.getState>) => void, onAfter?: () => void) => void
   openBotNav: (bot: Bot) => void
+  openWorkingBotNav?: (bot: Bot) => void
   onAfterNavigate?: () => void
 }): {
   primaryItems: PelagoPrimaryNavItem[]
@@ -142,14 +144,14 @@ export function usePelagoCompanySidebarNav({
         ...primaryItems.map((item) => ({ id: `nav:${item.id}`, onActivate: item.onClick })),
         ...stableWorkingBots.map((bot) => ({
           id: `working:${bot.id}`,
-          onActivate: () => openBotNav(bot)
+          onActivate: () => openWorkingBotNav(bot)
         })),
         ...flatSortedBots.map((bot) => ({
           id: `bot:${bot.id}`,
           onActivate: () => openBotNav(bot)
         }))
       ].slice(0, 9),
-    [flatSortedBots, openBotNav, primaryItems, stableWorkingBots]
+    [flatSortedBots, openBotNav, openWorkingBotNav, primaryItems, stableWorkingBots]
   )
 
   const { badgeIndexById } = useSidebarShortcutBadges(shortcutTargets, {

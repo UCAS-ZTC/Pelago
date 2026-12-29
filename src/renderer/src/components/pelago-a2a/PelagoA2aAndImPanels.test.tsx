@@ -105,7 +105,7 @@ describe('[R1-52] A2A & IM Bridge local_desktop_only banners & scoped cleanup ba
       />
     )
     expect(
-      await screen.findByText(/only be managed directly on that desktop machine/i)
+      await screen.findByText(/directly on that host desktop/i)
     ).toBeTruthy()
     expect(document.querySelector('[data-pelago-local-desktop-only-banner]')).not.toBeNull()
   })
@@ -193,14 +193,14 @@ describe('[R2-33] A2A 3-row reflow & disabled-control hover Tooltips across core
       />
     )
 
-    const tokenInput = screen.getByPlaceholderText(/Bearer Token/i)
+    const tokenInput = screen.getByPlaceholderText(/Access Key/i)
     expect(tokenInput.className).toContain('w-full')
     expect(tokenInput.parentElement?.querySelector('button')).toBeNull()
 
-    const addPeerBtn = screen.getByRole('button', { name: /Add Peer/i }) as HTMLButtonElement
+    const addPeerBtn = screen.getByRole('button', { name: /Add Team/i }) as HTMLButtonElement
     expect(addPeerBtn.disabled).toBe(true)
     expect(addPeerBtn.closest('span[title]')?.getAttribute('title')).toBe(
-      'Enter both the peer name and Agent Card URL first.'
+      'Enter both the team name and team card URL first.'
     )
   })
 
@@ -223,10 +223,10 @@ describe('[R2-33] A2A 3-row reflow & disabled-control hover Tooltips across core
       />
     )
 
-    const mintBtn = screen.getByRole('button', { name: /Mint Token/i }) as HTMLButtonElement
+    const mintBtn = screen.getByRole('button', { name: /Create Key/i }) as HTMLButtonElement
     expect(mintBtn.disabled).toBe(true)
     expect(mintBtn.closest('span[title]')?.getAttribute('title')).toBe(
-      'Enter a token label and select at least one allowed skill.'
+      'Enter a team name and select at least one shared workflow.'
     )
   })
 

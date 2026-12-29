@@ -21,6 +21,7 @@ vi.mock('@/components/pelago-org/pelago-org-client', () => ({
 }))
 
 import { PelagoPipelineSinksEditor } from './PelagoPipelineSinksEditor'
+import { createDefaultPipelineSink } from './pelago-pipeline-sink-helpers'
 
 function makeDepartment(deptId: string, name: string): PelagoDepartmentRecord {
   return {
@@ -82,6 +83,17 @@ afterEach(() => {
 })
 
 describe('PelagoPipelineSinksEditor append_memory scope selectors', () => {
+  it('names a new result after its workflow, asks nothing extra and never shares a card by accident', () => {
+    const one = createDefaultPipelineSink('upsert_card')
+    const two = createDefaultPipelineSink('upsert_card')
+    expect(one).toMatchObject({ kind: 'upsert_card', titleTemplate: '{{pipeline.name}}' })
+    expect(one.kind === 'upsert_card' && two.kind === 'upsert_card' && one.cardId !== two.cardId).toBe(true)
+    for (const kind of ['upsert_card', 'append_memory', 'notify_im', 'write_file'] as const) {
+      // An input here would make the owner fill in a topic that nothing else uses.
+      expect(JSON.stringify(createDefaultPipelineSink(kind))).not.toMatch(/input\.|SOP|sop/)
+    }
+  })
+
   it('renders live Department selector, shows inline validation when empty, and binds departmentId cleanly', async () => {
     const departments = [
       makeDepartment('dept-eng', 'Engineering'),
@@ -107,7 +119,7 @@ describe('PelagoPipelineSinksEditor append_memory scope selectors', () => {
     expect(validationAlert.textContent).toContain('Select a target department')
 
     // Selecting a department binds departmentId and clears inline validation
-    const deptTrigger = screen.getByRole('combobox', { name: 'Target department' })
+    const deptTrigger = screen.getByRole('combobox', { name: 'Department' })
     expect(deptTrigger.getAttribute('aria-invalid')).toBe('true')
     fireEvent.click(deptTrigger)
     fireEvent.click(await screen.findByText('Engineering'))
@@ -141,7 +153,7 @@ describe('PelagoPipelineSinksEditor append_memory scope selectors', () => {
     const validationAlert = screen.getByRole('alert')
     expect(validationAlert.textContent).toContain('Select a target bot')
 
-    const botTrigger = screen.getByRole('combobox', { name: 'Target bot' })
+    const botTrigger = screen.getByRole('combobox', { name: 'Employee' })
     expect(botTrigger.getAttribute('aria-invalid')).toBe('true')
     fireEvent.click(botTrigger)
     fireEvent.click(await screen.findByText('Beta Reviewer'))
@@ -171,13 +183,13 @@ describe('PelagoPipelineSinksEditor append_memory scope selectors', () => {
       />
     )
 
-    fireEvent.click(screen.getByRole('combobox', { name: 'Target department' }))
+    fireEvent.click(screen.getByRole('combobox', { name: 'Department' }))
     fireEvent.click(await screen.findByText('Research Lab'))
     expect(latest[0]).toMatchObject({ scope: 'department', departmentId: 'dept-research' })
 
     // Switching scope to shared drops stale departmentId
-    fireEvent.click(screen.getByRole('combobox', { name: 'Memory scope' }))
-    fireEvent.click(await screen.findByText('Shared Brain'))
+    fireEvent.click(screen.getByRole('combobox', { name: 'Who may remember it' }))
+    fireEvent.click(await screen.findByText('Everyone (shared brain)'))
     expect(latest[0]).toEqual({
       kind: 'append_memory',
       scope: 'shared',

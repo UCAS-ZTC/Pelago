@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { isValidZtcSharedTopicName } from '../../../shared/ztc-bots/ztc-shared-bot-contract'
 import { applyApprovedSharedMemoryProposal } from './pelago-shared-memory-governance'
+import { writeNotesToSharedMemory } from './pelago-shared-memory-notes'
 import { rollbackSharedMemoryAudit } from './pelago-shared-memory-rollback'
 import { createBotMemoryRecord } from '../bot-memory-record'
 import { localBotHomeFilesystem } from '../bot-home'
@@ -116,6 +117,32 @@ describe('Pelago Shared Memory & Topic Governance Proposal Executor', () => {
         content: 'bad'
       })
     ).rejects.toThrow(/Invalid topic filename/i)
+  })
+
+  it('saves the notes of one sheet in one write, or none of them', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pelago-notes-'))
+    tempDirs.push(dir)
+    const record = createBotMemoryRecord(localBotHomeFilesystem)
+    const change = vi.fn(record.change)
+    const save = (...notes: [text: string, sourceLabel?: string][]) =>
+      writeNotesToSharedMemory(
+        { change },
+        notes.map(([text, sourceLabel]) => ({ text, sourceLabel: sourceLabel ?? null })),
+        dir
+      )
+    const read = async () => (await readZtcSharedSnapshot(undefined, dir)).memory
+    await ensureZtcSharedBotFolder(undefined, dir)
+    const start = await read()
+
+    await expect(save(['Ship on Mondays'], ['-'])).rejects.toThrow()
+    expect(await read()).toBe(start)
+
+    change.mockClear()
+    await save(['Ship on Mondays', 'Ops'], ['Use the short logo'])
+    expect(change).toHaveBeenCalledTimes(1)
+    const text = await read()
+    expect(text).toContain('Ship on Mondays \u00b7 from: Ops')
+    expect(text).toContain('Use the short logo')
   })
 
   it('creates, reads, and safely deletes shared topic files on disk', async () => {

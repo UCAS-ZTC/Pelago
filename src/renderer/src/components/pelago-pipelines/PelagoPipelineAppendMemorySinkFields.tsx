@@ -50,19 +50,19 @@ export function PelagoPipelineAppendMemorySinkFields({
           size="sm"
           density="compact"
           data-pelago-sink-memory-scope-select=""
-          aria-label={t('pelago.pipelines.sinkMemoryScopeAria', 'Memory scope')}
+          aria-label={t('pelago.pipelines.sinkMemoryScopeAria', 'Who may remember it')}
           className="w-full"
         >
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="shared">
-            {t('pelago.pipelines.sinkScopeShared', 'Shared Brain')}
+            {t('pelago.pipelines.sinkScopeShared', 'Everyone (shared brain)')}
           </SelectItem>
           <SelectItem value="department">
-            {t('pelago.pipelines.sinkScopeDepartment', 'Department Memory')}
+            {t('pelago.pipelines.sinkScopeDepartment', 'One department')}
           </SelectItem>
-          <SelectItem value="bot">{t('pelago.pipelines.sinkScopeBot', 'Bot Memory')}</SelectItem>
+          <SelectItem value="bot">{t('pelago.pipelines.sinkScopeBot', 'One employee')}</SelectItem>
         </SelectContent>
       </Select>
 
@@ -75,12 +75,12 @@ export function PelagoPipelineAppendMemorySinkFields({
             size="sm"
             density="compact"
             data-pelago-sink-department-select=""
-            aria-label={t('pelago.pipelines.sinkDepartmentAria', 'Target department')}
+            aria-label={t('pelago.pipelines.sinkDepartmentAria', 'Department')}
             aria-invalid={missingDepartment}
             className="w-full"
           >
             <SelectValue
-              placeholder={t('pelago.pipelines.sinkPickDepartment', 'Select department...')}
+              placeholder={t('pelago.pipelines.sinkPickDepartment', 'Choose a department...')}
             />
           </SelectTrigger>
           <SelectContent>
@@ -100,11 +100,11 @@ export function PelagoPipelineAppendMemorySinkFields({
             size="sm"
             density="compact"
             data-pelago-sink-bot-select=""
-            aria-label={t('pelago.pipelines.sinkBotAria', 'Target bot')}
+            aria-label={t('pelago.pipelines.sinkBotAria', 'Employee')}
             aria-invalid={missingBot}
             className="w-full"
           >
-            <SelectValue placeholder={t('pelago.pipelines.sinkPickBot', 'Select bot...')} />
+            <SelectValue placeholder={t('pelago.pipelines.sinkPickBot', 'Choose an employee...')} />
           </SelectTrigger>
           <SelectContent>
             {sink.botId && !bots.some((bot) => bot.id === sink.botId) ? (
@@ -123,7 +123,7 @@ export function PelagoPipelineAppendMemorySinkFields({
         density="compact"
         className={sink.scope !== 'shared' ? '@md:col-span-2' : undefined}
         value={sink.factTemplate}
-        placeholder={t('pelago.pipelines.sinkFact', 'Memory fact template ({{prev.summary}})')}
+        placeholder={t('pelago.pipelines.sinkFact', 'What to remember')}
         onChange={(e) => onChange({ ...sink, factTemplate: e.target.value })}
       />
 

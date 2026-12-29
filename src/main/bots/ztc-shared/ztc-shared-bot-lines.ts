@@ -39,14 +39,14 @@ function buildDirectSharedToolLines(orgTier: BotPromptOrgTier = 'flat'): string[
   const collabToolsLine =
     orgTier === 'member'
       ? `- Native Pelago Collaboration Tools (preferred over shell CLI — zero quoting or approval friction): \`delegation_report\`, \`delegation_escalate\`, \`delegation_list\`, \`teammate_send\`, \`teammate_reply\`, \`dashboard_card_upsert\`, \`pipeline_list\`, \`shared_memory_read\`, \`shared_memory_write\`.`
-      : `- Native Pelago Collaboration Tools (preferred over shell CLI — zero quoting or approval friction): \`delegation_dispatch\`, \`delegation_report\`, \`delegation_escalate\`, \`delegation_action\`, \`delegation_list\`, \`subordinate_inspect\`, \`subordinate_write\`, \`governance_matrix\`, \`dashboard_card_upsert\`, \`pipeline_list\`, \`pipeline_run\`, \`pipeline_run_status\`, \`shared_memory_read\`, \`shared_memory_write\`.`
+      : `- Native Pelago Collaboration Tools (preferred over shell CLI — zero quoting or approval friction): \`delegation_dispatch\`, \`delegation_report\`, \`delegation_escalate\`, \`delegation_action\`, \`delegation_list\`, \`subordinate_inspect\`, \`subordinate_write\`, \`governance_matrix\`, \`dashboard_card_upsert\`, \`pipeline_list\`, \`pipeline_create\`, \`pipeline_run\`, \`pipeline_run_status\`, \`shared_memory_read\`, \`shared_memory_write\`.`
   return [
     collabToolsLine,
     `- Shared & department memory: use \`shared_memory_read\` (\`scope: "company" | "department"\`, optional \`department_id\` / \`query\`) and \`shared_memory_write\` (\`scope: "company" | "department"\`, \`mode: "append" | "replace"\`, \`text\`, optional \`department_id\` / \`reason\`).`,
     `- Live Dashboard briefing cards: use \`dashboard_card_upsert\` (\`card_id\`, \`title\`, optional \`subtitle\`, \`status\`, \`markdown\`, \`metrics\`, \`tags\`, \`shared\`, \`span\`) to publish KPIs and structured Markdown briefs directly on Home.`,
     orgTier === 'member'
       ? `- Automation pipelines: inspect available company workflows with \`pipeline_list\`.`
-      : `- Automation pipelines: discover and run company workflows with \`pipeline_list\`, \`pipeline_run\`, and \`pipeline_run_status\`.`,
+      : `- Automation pipelines: create, discover, and run company workflows with \`pipeline_create\`, \`pipeline_list\`, \`pipeline_run\`, and \`pipeline_run_status\`.`,
     `- Result-driven Event Engine & Multi-Model Toolbox: emit custom events via \`${cli} event emit <type> --payload '<json>'\` or return a trailing \`\`\`orca-result JSON block; inspect or invoke governed model routing via ONE standalone command: \`${cli} bot model catalog\`, \`${cli} bot model run --tier economy|balanced|frontier [--specialty <tag>] --prompt "..."\`, or \`${cli} bot model switch --reason "..." --tier <tier> [--scope next-turn|session|default]\`.`
   ]
 }

@@ -16,7 +16,7 @@ export function PelagoImTelegramAdvancedFields(props: {
   const t = useTranslate()
   const allowPrivateLabel = t(
     'pelago.imBridge.common.allowPrivateNetLabel',
-    'Allow private LAN / localhost endpoint'
+    'Allow local or LAN address'
   )
 
   return (
@@ -32,7 +32,7 @@ export function PelagoImTelegramAdvancedFields(props: {
         ) : (
           <ChevronRight className="size-3.5" aria-hidden />
         )}
-        <span>{t('pelago.imBridge.common.advancedNetwork', 'Advanced endpoint options')}</span>
+        <span>{t('pelago.imBridge.common.advancedNetwork', 'Advanced network')}</span>
       </button>
 
       {props.showAdvanced ? (
@@ -44,7 +44,7 @@ export function PelagoImTelegramAdvancedFields(props: {
             >
               {t(
                 'pelago.imBridge.telegram.customBaseUrlLabel',
-                'Custom Bot API Base URL / Mirror (optional)'
+                'Custom Bot API URL / Mirror (optional)'
               )}
             </label>
             <Input

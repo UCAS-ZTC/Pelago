@@ -106,10 +106,10 @@ describe('Local skill workflow & Shared Skills folder open (Item 4)', () => {
     fireEvent.change(screen.getByLabelText('Short description'), {
       target: { value: 'Run pre-release checks' }
     })
-    fireEvent.change(screen.getByLabelText('Instructions (SKILL.md)'), {
+    fireEvent.change(screen.getByLabelText('Instructions'), {
       target: { value: '1. Run vitest\n2. Check changelog' }
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Create SKILL.md' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create Skill' }))
 
     await waitFor(() => {
       expect(mocks.writeFile).toHaveBeenCalledTimes(1)
@@ -173,7 +173,7 @@ describe('Local skill workflow & Shared Skills folder open (Item 4)', () => {
     expect(document.querySelector('[data-pelago-create-local-skill-dialog]')).not.toBeNull()
 
     fireEvent.change(screen.getByLabelText('Skill name'), { target: { value: 'Release Guide' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Create SKILL.md' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create Skill' }))
 
     await waitFor(() => {
       expect(runtimeCall).toHaveBeenCalledWith(
@@ -219,7 +219,7 @@ describe('Local skill workflow & Shared Skills folder open (Item 4)', () => {
     )
 
     fireEvent.change(screen.getByLabelText('Skill name'), { target: { value: '财报核验规范' } })
-    const submitBtn = screen.getByRole('button', { name: 'Create SKILL.md' })
+    const submitBtn = screen.getByRole('button', { name: 'Create Skill' })
     expect((submitBtn as HTMLButtonElement).disabled).toBe(false)
     fireEvent.click(submitBtn)
 

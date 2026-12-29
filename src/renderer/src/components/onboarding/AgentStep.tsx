@@ -59,7 +59,7 @@ export function AgentStep({
   chatAgents = NO_CHAT_AGENTS,
   chatDetected = null,
   nativeChatProviders,
-  yoloPermissions = true,
+  yoloPermissions = false,
   onYoloPermissionsChange,
   onBeforeOpenModelFabric
 }: AgentStepProps) {

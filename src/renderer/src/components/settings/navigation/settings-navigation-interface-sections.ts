@@ -106,7 +106,7 @@ export function buildInterfaceSettingsSections(
             title: t('auto.hooks.useSettingsNavigationMetadata.2eece16ad1', 'Notifications'),
             description: t(
               'auto.hooks.useSettingsNavigationMetadata.7682607591',
-              'Native desktop notifications for agent and terminal events.'
+              'Native desktop notifications for employee activity and terminal events.'
             ),
             icon: Bell,
             searchEntries: getNotificationsPaneSearchEntries(),

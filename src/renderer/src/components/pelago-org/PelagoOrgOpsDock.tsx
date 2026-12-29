@@ -11,6 +11,7 @@ import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-
 import type { PelagoModelFinopsSummary } from '../../../../shared/ztc-bots/pelago-model-finops-types'
 import { PelagoDelegationsCard } from './PelagoDelegationsCard'
 import { PelagoDepartmentEfficiencyCard } from './PelagoDepartmentEfficiencyCard'
+import { PelagoManagerApprovals } from './PelagoManagerApprovals'
 import { PelagoModelFinopsCard } from './PelagoModelFinopsCard'
 import { PelagoProposalsAndAuditCard } from './PelagoProposalsAndAuditCard'
 import type { PelagoOrgRpcTarget, PelagoOrgStateSnapshot } from './pelago-org-client'
@@ -35,6 +36,7 @@ export function PelagoOrgOpsDock({
   botNameById,
   departments,
   pendingProposals,
+  managerApprovals,
   recentAudits,
   delegations,
   activeDelegations,
@@ -58,6 +60,7 @@ export function PelagoOrgOpsDock({
   botNameById: ReadonlyMap<string, string>
   departments: readonly PelagoDepartmentRecord[]
   pendingProposals: PelagoOrgStateSnapshot['pendingProposals']
+  managerApprovals?: PelagoOrgStateSnapshot['managerApprovals']
   recentAudits: PelagoOrgStateSnapshot['recentAudits']
   delegations: readonly PelagoDelegationRecord[]
   activeDelegations: number
@@ -267,14 +270,25 @@ export function PelagoOrgOpsDock({
       </div>
 
       {showAudit ? (
-        <PelagoProposalsAndAuditCard
-          key={hostId}
-          target={target}
-          proposals={pendingProposals}
-          audits={recentAudits}
-          delegations={delegations}
-          onChanged={onRefresh}
-        />
+        <>
+          <PelagoProposalsAndAuditCard
+            key={hostId}
+            target={target}
+            proposals={pendingProposals}
+            audits={recentAudits}
+            delegations={delegations}
+            botNameById={botNameById}
+            onChanged={onRefresh}
+          />
+          <PelagoManagerApprovals
+            key={`${hostId}:managers`}
+            target={target}
+            approvals={managerApprovals}
+            botNameById={botNameById}
+            delegations={delegations}
+            onChanged={onRefresh}
+          />
+        </>
       ) : null}
 
       {showDelegations ? (

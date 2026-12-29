@@ -7,6 +7,7 @@ import { Progress } from '../../ui/progress'
 import { useTranslate } from '@/i18n/use-translate'
 import { localizedRelease } from '@/lib/release-note-language'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
+import { ReleaseSummary } from './ReleaseSummary'
 
 function isAnimatedGif(url: string | undefined): boolean {
   return typeof url === 'string' && url.toLowerCase().endsWith('.gif')
@@ -47,7 +48,7 @@ export function UpdateDownloadingContent({
       <div className="flex items-start justify-between gap-2">
         {words ? (
           <h3 className="text-sm font-semibold">
-            {t('auto.components.UpdateCard.f58b5c57a6', 'New:')} {words.title}
+            {t('updates.card.downloadingTitle', 'Downloading Pelago v{{version}}', { version })}
           </h3>
         ) : (
           <h3 className="text-sm font-semibold">
@@ -82,13 +83,15 @@ export function UpdateDownloadingContent({
           />
         </div>
       )}
-      <p className="text-sm text-muted-foreground">
-        {words
-          ? words.description
-          : t('auto.components.UpdateCard.93794ea932', 'Pelago v{{value0}} is downloading.', {
-              value0: version
-            })}
-      </p>
+      {words ? (
+        <ReleaseSummary version={version} title={words.title} description={words.description} />
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {t('auto.components.UpdateCard.93794ea932', 'Pelago v{{value0}} is downloading.', {
+            value0: version
+          })}
+        </p>
+      )}
       {showReleaseNotes && releaseNotesUrl && (
         <button
           type="button"

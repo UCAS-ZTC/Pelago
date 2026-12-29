@@ -69,15 +69,15 @@ export function buildPelagoIdeAgentQuickPrompts({
           })
         : t(
             'pelago.ide.promptFolderOverview',
-            'Summarize the files and structure of this folder'
+            "Summarize this folder's file and directory structure"
           ),
       t(
         'pelago.ide.promptReviewWorkspace',
-        'Find key issues, TODOs, or improvements in this workspace'
+        'Check key issues, TODOs, or improvements in this workspace'
       ),
       t(
         'pelago.ide.promptImproveWorkspace',
-        'Draft or refine documentation and code in this folder'
+        'Draft or improve docs and code in this folder'
       )
     ]
   }

@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import {
   applyBotMemoryChange,
   type BotMemoryChange,
+  type BotMemoryLine,
   botMemoryChange,
   botMemoryFactKeys,
   botMemoryLineKey,
@@ -262,7 +263,7 @@ export function createBotMemoryRecord(
 }
 
 /** A chat's turn end: puts back the facts a write lost since the record's `before` (a fact leaves
- *  only through a change the record makes) and marks those written, onto the file only as it still
+ *  only through a change the record makes, or an edit of just that line) and marks those written, onto the file only as it still
  *  is; what it put back. Null when it can't read the file or every try lost to another write, so the
  *  record stays and the next turn end tries again. */
 export async function tagBotMemoryFile(
@@ -272,7 +273,9 @@ export async function tagBotMemoryFile(
   /** Read only when the file has a fact `before` lacks: the only line a label marks. */
   label: () => Promise<string | null>,
   /** Of the lines the file has that `before` lacks, those to take back out (see readdGuard). */
-  keepOut?: (added: string[]) => Promise<string[]>
+  keepOut?: (added: string[]) => Promise<string[]>,
+  /** Of the facts the file lost, those the turn took out on purpose (see memoryLinesTakenOut). */
+  takenOut: (missing: BotMemoryLine) => boolean = () => false
 ): Promise<{ text: string; kept: BotMemoryChange } | null> {
   const path = join(folder, 'MEMORY.md')
   for (let attempt = 0; attempt < REWRITE_ATTEMPTS; attempt += 1) {
@@ -280,7 +283,7 @@ export async function tagBotMemoryFile(
     if (current === null) {
       return null
     }
-    const lost = botMemoryChange(before, current).removed
+    const lost = botMemoryChange(before, current).removed.filter((line) => !takenOut(line))
     const restored = applyBotMemoryChange(current, { added: lost, removed: [] })
     const fresh = botMemoryChange(before, restored).added
     // Before the record knew the file, every line reads as new: nothing to keep out then.

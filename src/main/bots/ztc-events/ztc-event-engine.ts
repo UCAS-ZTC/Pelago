@@ -9,6 +9,7 @@ import {
   type ZtcEventDispatchRecord,
   type ZtcEventEnvelope,
   type ZtcEventRule,
+  type ZtcEventRuleLastRuns,
   type ZtcEventTrace
 } from '../../../shared/ztc-events/ztc-event-types'
 import {
@@ -148,6 +149,10 @@ export class ZtcEventEngine {
     return this.deps.store().listRules()
   }
 
+  latestRuleRuns(): Promise<ZtcEventRuleLastRuns> {
+    return this.deps.store().latestRuleRuns()
+  }
+
   async upsertRule(input: ZtcEventRuleUpsertInput): Promise<ZtcEventRule> {
     const saved = await this.deps.store().upsertRule(input)
     this.deps.notifyChanged()
@@ -235,6 +240,7 @@ export class ZtcEventEngine {
     const executorDeps: ZtcEventActionExecutorDeps = {
       botCards: this.deps.botCards,
       resolveBotId: this.deps.resolveBotId,
+      locale: this.deps.locale,
       wakeBot: this.deps.wakeBot,
       runAutomation: this.deps.runAutomation,
       runCommand: this.deps.runCommand,

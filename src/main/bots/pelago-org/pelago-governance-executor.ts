@@ -267,7 +267,8 @@ export async function applyApprovedPelagoProposal(
     actorKind: 'bot',
     actorBotId: proposal.actorBotId,
     actorBotName: proposal.actorBotName,
-    authorizedByBotId: proposal.authorizedByBotId,
+    // On an approved request this names the manager who approved it, and nobody when the owner did.
+    authorizedByBotId: proposal.approverBotId,
     delegationId: proposal.delegationId,
     action: proposal.action,
     targetId: auditTargetId,

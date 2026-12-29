@@ -98,7 +98,7 @@ export function PelagoHubIntegrationsPanel({
             onFocus={() => LazyMcpServersSettings.preload()}
           >
             <Plug className="size-3.5" aria-hidden />
-            <span>{t('ztc.hub.integrations.mcpTab', 'MCP Servers')}</span>
+            <span>{t('ztc.hub.integrations.mcpTab', 'Connected Tools')}</span>
           </TabsTrigger>
           <TabsTrigger
             value="providers"
@@ -106,7 +106,7 @@ export function PelagoHubIntegrationsPanel({
             onFocus={() => LazyIntegrationsPane.preload()}
           >
             <Blocks className="size-3.5" aria-hidden />
-            <span>{t('ztc.hub.integrations.providersTab', 'External Services')}</span>
+            <span>{t('ztc.hub.integrations.providersTab', 'Online Services')}</span>
           </TabsTrigger>
           <TabsTrigger
             value="im-bridge"
@@ -115,7 +115,7 @@ export function PelagoHubIntegrationsPanel({
             onFocus={() => LazyPelagoImBridgePanel.preload()}
           >
             <MessageSquare className="size-3.5" aria-hidden />
-            <span>{t('ztc.hub.integrations.imBridgeTab', 'IM Channels')}</span>
+            <span>{t('ztc.hub.integrations.imBridgeTab', 'Chat Apps')}</span>
           </TabsTrigger>
           <TabsTrigger
             value="a2a"
@@ -124,7 +124,7 @@ export function PelagoHubIntegrationsPanel({
             onFocus={() => LazyPelagoA2aPanel.preload()}
           >
             <Globe className="size-3.5" aria-hidden />
-            <span>{t('ztc.hub.integrations.a2aTab', 'Cross-Team A2A')}</span>
+            <span>{t('ztc.hub.integrations.a2aTab', 'Other Teams')}</span>
           </TabsTrigger>
         </TabsList>
 
@@ -132,7 +132,7 @@ export function PelagoHubIntegrationsPanel({
           {subTab === 'mcp' && mcpSubPage ? (
             <Button type="button" size="xs" variant="ghost" onClick={() => onMcpSubPage(null)}>
               <ChevronLeft className="size-3.5" aria-hidden />
-              <span>{t('settings.mcpServers.backToList', 'Back to MCP servers')}</span>
+              <span>{t('settings.mcpServers.backToList', 'Back to connected tools')}</span>
             </Button>
           ) : null}
           {subTab === 'providers' ? (
@@ -144,7 +144,7 @@ export function PelagoHubIntegrationsPanel({
                 onClick={() => openSettingsPane('tasks')}
               >
                 <ListChecks className="size-3.5" aria-hidden />
-                <span>{t('ztc.hub.integrations.taskSourcesBtn', 'Task source filters')}</span>
+                <span>{t('ztc.hub.integrations.taskSourcesBtn', 'Task filters')}</span>
               </Button>
               <Button
                 type="button"
@@ -178,11 +178,11 @@ export function PelagoHubIntegrationsPanel({
                 {hasMultipleHosts
                   ? t(
                       'ztc.hub.integrations.mcpDesc',
-                      'Manage host MCP servers shared across coding agents and bots. Switch hosts in the top-right picker.'
+                      'Connected tools (MCP) let your employees work directly with outside apps—such as querying databases or operating design software. Switch computers in the top-right menu.'
                     )
                   : t(
                       'ztc.hub.integrations.mcpDescSingleHost',
-                      'Manage MCP servers shared across coding agents and bots on this host.'
+                      'Connected tools (MCP) let your employees work directly with outside apps on this computer—such as querying databases or operating design software.'
                     )}
               </p>
             )}

@@ -9,6 +9,7 @@ import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { callBots } from './bot'
 import { pelagoCliBotCaller } from './pelago-governance'
+import { formatLocalTime } from '../output/local-time'
 
 export const PELAGO_PIPELINE_V018_HANDLERS: Record<string, CommandHandler> = {
   'bot pipeline compare': async ({ flags, client, json }) => {
@@ -95,7 +96,7 @@ export const PELAGO_PIPELINE_V018_HANDLERS: Record<string, CommandHandler> = {
       if (turnOff) {
         return `Cleared schedule for pipeline ${pipeline?.pipelineId ?? pipelineId}.`
       }
-      const nextStr = nextRunAt ? ` (next run: ${new Date(nextRunAt).toISOString()})` : ''
+      const nextStr = nextRunAt ? ` (next run: ${formatLocalTime(nextRunAt)})` : ''
       return `Scheduled pipeline ${pipeline?.pipelineId ?? pipelineId} [${cron}]${nextStr}`
     })
   },

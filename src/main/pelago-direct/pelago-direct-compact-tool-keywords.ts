@@ -1,0 +1,34 @@
+// Words people and models use for a file type when they look for the tool that makes it. A search such as
+// "spreadsheet xlsx excel create table" holds words no description has, so one of these is enough.
+const KEYWORDS_BY_TOOL: Readonly<Record<string, readonly string[]>> = {
+  create_document: ['word', 'docx', '\u6587\u6863', '\u6587\u6a94', '\u6587\u4ef6\u6a94'],
+  create_spreadsheet: [
+    'excel',
+    'xlsx',
+    'xls',
+    'openpyxl',
+    'spreadsheet',
+    'workbook',
+    '\u8868\u683c',
+    '\u7535\u5b50\u8868',
+    '\u96fb\u5b50\u8868',
+    '\u8a66\u7b97\u8868'
+  ],
+  generate_presentation: [
+    'powerpoint',
+    'pptx',
+    'ppt',
+    'slides',
+    '\u5e7b\u706f\u7247',
+    '\u6f14\u793a\u6587\u7a3f',
+    '\u7c21\u5831',
+    '\u6295\u5f71\u7247'
+  ]
+}
+
+/** `query` is in lower case. A Latin word must stand by itself: "password" does not ask for Word. */
+export function matchesDirectToolKeyword(toolName: string, query: string): boolean {
+  return (KEYWORDS_BY_TOOL[toolName] ?? []).some((keyword) =>
+    /^[a-z]+$/.test(keyword) ? query.split(/[^a-z]+/).includes(keyword) : query.includes(keyword)
+  )
+}

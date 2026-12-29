@@ -129,7 +129,7 @@ export function MacNotificationPermissionCard({
           <p className="text-[13px] leading-relaxed text-muted-foreground">
             {t(
               'auto.components.onboarding.NotificationStep.4f7bce5644',
-              'macOS will alert you when agents finish or terminals need attention.'
+              'macOS will alert you when employees finish or need your attention.'
             )}
           </p>
         </div>

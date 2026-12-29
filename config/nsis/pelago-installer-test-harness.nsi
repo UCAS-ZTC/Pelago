@@ -2,6 +2,7 @@
 ; Compiles the REAL config/nsis/pelago-installer.nsh in three modes:
 ;   1. Standard installer mode (default): runtime executable for automated rollback tests
 ;   2. One-click + C# progress banner mode (-DONE_CLICK): verifies PelagoSetup.cs + pelago-progress.nsh
+;      (add -DHARNESS_VISIBLE for the build that verify-installer-windows.mjs runs on screen)
 ;   3. Uninstaller mode (-DBUILD_UNINSTALLER): verifies customUnInstall + uninstaller build under -WX
 ;
 ; All registry operations in this harness are strictly scoped to isolated test keys under
@@ -10,7 +11,12 @@
 Unicode true
 SetCompressor zlib
 RequestExecutionLevel user
-SilentInstall silent
+!ifdef HARNESS_VISIBLE
+  SilentInstall normal
+  Page instfiles
+!else
+  SilentInstall silent
+!endif
 ShowInstDetails nevershow
 
 !ifndef HARNESS_OUT_FILE
@@ -327,6 +333,10 @@ Section "install"
     ; 3. Unpack stage + fake v2 payload.
     !ifmacrodef customInstallStage
       !insertmacro customInstallStage unpack
+    !endif
+    !ifdef HARNESS_VISIBLE
+      ; Time for verify-installer-windows.mjs to look at the screen.
+      Sleep 12000
     !endif
     Call HarnessUnpackV2Payload
 

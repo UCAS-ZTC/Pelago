@@ -1,23 +1,32 @@
-// Zero-token pure operating digest aggregator (24h morning briefing / 7d weekly review) from real host snapshots.
+// Builds the daily and weekly briefing from what the host recorded, without a model.
 import { sliceAtCodeUnitLimit } from '../text/surrogate-safe-text-slice'
 import type { ZtcCardBlock, ZtcCardStatus } from '../ztc-cards/ztc-card-types'
-import type { ZtcEventEnvelope, ZtcEventRule } from '../ztc-events/ztc-event-types'
 import {
   PELAGO_ACTIVE_DELEGATION_STATUSES,
   type PelagoDelegationRecord
 } from './pelago-delegation-contract'
 import type { PelagoModelFinopsSummary } from './pelago-model-finops-types'
 import {
-  DEFAULT_PELAGO_DIGEST_LABELS,
   buildDigestCardBlocks,
   clipNonEmpty,
-  formatDigestFinopsCostLine,
-  formatDigestSummaryMarkdown,
-  formatDigestUtcStamp,
-  type PelagoDigestLabels
+  formatDigestSummaryMarkdown
 } from './pelago-operating-digest-format'
+import {
+  collectDigestProblems,
+  isDigestFailure,
+  type PelagoDigestEvent,
+  type PelagoDigestProblem,
+  type PelagoDigestRule
+} from './pelago-operating-digest-problems'
+import {
+  DEFAULT_PELAGO_DIGEST_LABELS,
+  formatDigestTime,
+  type PelagoDigestLabels
+} from './pelago-operating-digest-words'
+import { delegationAsksOwner } from './pelago-owner-attention'
 
-export type { PelagoDigestLabels } from './pelago-operating-digest-format'
+export type { PelagoDigestProblem } from './pelago-operating-digest-problems'
+export type { PelagoDigestLabels } from './pelago-operating-digest-words'
 
 export type PelagoDigestPeriod = 'daily' | 'weekly'
 
@@ -57,16 +66,14 @@ export type PelagoOperatingDigestInput = {
   eventsTruncated?: boolean
   eventFetchLimit?: number
   bots: readonly PelagoDigestBotSnapshot[]
-  delegations: readonly Pick<
+  delegations: readonly (Pick<
     PelagoDelegationRecord,
     'delegationId' | 'status' | 'createdAt' | 'updatedAt' | 'settledAt'
-  >[]
+  > &
+    Partial<Pick<PelagoDelegationRecord, 'title' | 'summary' | 'issuerBotId'>>)[]
   pendingProposalCount: number
-  events: readonly Pick<
-    ZtcEventEnvelope,
-    'eventId' | 'type' | 'occurredAt' | 'subject' | 'result'
-  >[]
-  rules: readonly Pick<ZtcEventRule, 'enabled' | 'circuitBroken'>[]
+  events: readonly PelagoDigestEvent[]
+  rules: readonly PelagoDigestRule[]
   finops?: PelagoModelFinopsSummary | null
   aiNarrative?: string | null
   modeTag?: 'ai-briefing' | 'zero-token'
@@ -85,9 +92,14 @@ export type PelagoOperatingDigestStats = {
   failedDelegations: number
   activeDelegations: number
   stalledDelegations: number
-  pendingProposals: number
+  /** Approvals, and tasks that wait for the owner's yes or help, as Home counts them. */
+  waitingForOwner: number
   totalEvents: number
   failureEvents: number
+  /** Different things that went wrong, each counted once however often it failed. */
+  problems: number
+  /** Older events of the period were not looked at. */
+  problemsMayBeMore: boolean
   activeRules: number
   circuitBrokenRules: number
   finopsCalls: number
@@ -95,6 +107,7 @@ export type PelagoOperatingDigestStats = {
   finopsEstimatedUsd: number
   finopsQuotaUnits: number
   finopsFailovers: number
+  finopsUnmeteredCalls: number
 }
 
 export type PelagoDigestUpsertPayload = {
@@ -112,26 +125,12 @@ export type PelagoDigestUpsertPayload = {
 export type PelagoOperatingDigestResult = {
   hasActivity: boolean
   stats: PelagoOperatingDigestStats
+  problems: readonly PelagoDigestProblem[]
   cardPayload: PelagoDigestUpsertPayload
   summaryText: string
 }
 
 const ACTIVE_SET = new Set<string>(PELAGO_ACTIVE_DELEGATION_STATUSES)
-const FAILURE_EVENT_TYPES = new Set<string>([
-  'delegation.escalated',
-  'delegation.stalled',
-  'delegation.rejected'
-])
-
-function isFailureEvent(event: Pick<ZtcEventEnvelope, 'type' | 'result'>): boolean {
-  if (event.type.endsWith('.failed') || FAILURE_EVENT_TYPES.has(event.type)) {
-    return true
-  }
-  if (event.result.ok === false) {
-    return true
-  }
-  return typeof event.result.error === 'string' && event.result.error.trim().length > 0
-}
 
 function inWindow(ts: number | null | undefined, start: number, end: number): boolean {
   return typeof ts === 'number' && Number.isFinite(ts) && ts >= start && ts <= end
@@ -142,8 +141,7 @@ export function buildPelagoOperatingDigest(
 ): PelagoOperatingDigestResult {
   const labels: PelagoDigestLabels = {
     ...DEFAULT_PELAGO_DIGEST_LABELS,
-    ...input.labels,
-    tierLabel: { ...DEFAULT_PELAGO_DIGEST_LABELS.tierLabel, ...input.labels?.tierLabel }
+    ...input.labels
   }
   const now = Number.isFinite(input.now) ? Math.floor(input.now) : Date.now()
   const windowStart = now - PELAGO_DIGEST_WINDOW_MS[input.period]
@@ -176,24 +174,22 @@ export function buildPelagoOperatingDigest(
   }
 
   const windowEvents = input.events.filter((event) => inWindow(event.occurredAt, windowStart, now))
-  const failureList = windowEvents
-    .filter(isFailureEvent)
-    .toSorted((a, b) =>
-      b.occurredAt !== a.occurredAt
-        ? b.occurredAt - a.occurredAt
-        : a.eventId < b.eventId
-          ? -1
-          : a.eventId > b.eventId
-            ? 1
-            : 0
-    )
+  const problems = collectDigestProblems({
+    events: windowEvents,
+    rules: input.rules,
+    bots: input.bots,
+    delegations: input.delegations,
+    labels
+  })
+  const eventFetchLimit = input.eventFetchLimit ?? 200
 
   const activeRules = input.rules.filter((rule) => rule.enabled && !rule.circuitBroken).length
   const circuitBrokenRules = input.rules.filter((rule) => rule.circuitBroken).length
-  const pendingProposals = Math.max(0, Math.floor(input.pendingProposalCount))
+  const waitingForOwner =
+    Math.max(0, Math.floor(input.pendingProposalCount)) +
+    input.delegations.filter((task) => delegationAsksOwner(task, now)).length
   const finops = input.finops ?? null
   const finopsCalls = finops?.totalCalls ?? 0
-  const costLine = finops && finopsCalls > 0 ? formatDigestFinopsCostLine(finops, labels) : ''
 
   const stats: PelagoOperatingDigestStats = {
     windowStart,
@@ -205,31 +201,35 @@ export function buildPelagoOperatingDigest(
     failedDelegations,
     activeDelegations,
     stalledDelegations,
-    pendingProposals,
+    waitingForOwner,
     totalEvents: windowEvents.length,
-    failureEvents: failureList.length,
+    failureEvents: windowEvents.filter(isDigestFailure).length,
+    problems: problems.length,
+    problemsMayBeMore: Boolean(input.eventsTruncated && windowEvents.length >= eventFetchLimit),
     activeRules,
     circuitBrokenRules,
     finopsCalls,
     finopsMeasuredUsd: finops?.measuredCostUsd ?? 0,
     finopsEstimatedUsd: finops?.estimatedCostUsd ?? 0,
     finopsQuotaUnits: finops?.totalQuotaUnits ?? 0,
-    finopsFailovers: finops?.failoverCalls ?? 0
+    finopsFailovers: finops?.failoverCalls ?? 0,
+    finopsUnmeteredCalls: finops?.unmeteredCalls ?? 0
   }
 
   const hasActivity =
     completedDelegations > 0 ||
     failedDelegations > 0 ||
     activeDelegations > 0 ||
-    pendingProposals > 0 ||
+    waitingForOwner > 0 ||
     windowEvents.length > 0 ||
+    problems.length > 0 ||
     finopsCalls > 0
 
   const status: ZtcCardStatus = !hasActivity
     ? 'neutral'
     : circuitBrokenRules > 0 || failedDelegations > 0
       ? 'error'
-      : pendingProposals > 0 || stalledDelegations > 0 || failureList.length > 0
+      : waitingForOwner > 0 || stalledDelegations > 0 || problems.length > 0
         ? 'warn'
         : 'ok'
 
@@ -243,33 +243,17 @@ export function buildPelagoOperatingDigest(
     160,
     fallbackTitle
   )
-  const subtitlePrefix = input.subtitleModeLabel?.trim() || labels.subtitlePrefix
+  const writtenBy = input.subtitleModeLabel?.trim() || labels.countsOnly
   const subtitle = sliceAtCodeUnitLimit(
-    `${windowLabel} · ${subtitlePrefix} ${formatDigestUtcStamp(now)}`,
+    `${windowLabel} \u00b7 ${writtenBy} \u00b7 ${formatDigestTime(now, labels)}`,
     240
   )
 
-  const eventFetchLimit = input.eventFetchLimit ?? 200
-  const eventsTruncated = Boolean(input.eventsTruncated && windowEvents.length >= eventFetchLimit)
   const sharedSummaryParams = {
     hasActivity,
-    eventsTruncated,
     eventFetchLimit,
-    activeBots,
-    totalBots,
-    pausedBots,
-    completedDelegations,
-    failedDelegations,
-    activeDelegations,
-    stalledDelegations,
-    pendingProposals,
-    totalEvents: windowEvents.length,
-    failures: failureList,
-    totalRules: input.rules.length,
-    activeRules,
-    circuitBrokenRules,
-    finops,
-    costLine,
+    stats,
+    problems,
     aiNarrative: input.aiNarrative ?? null,
     fallbackNote: input.fallbackNote ?? null,
     labels
@@ -280,6 +264,7 @@ export function buildPelagoOperatingDigest(
   return {
     hasActivity,
     stats,
+    problems,
     cardPayload: {
       cardId: PELAGO_DIGEST_CARD_IDS[input.period],
       shared: true,

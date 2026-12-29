@@ -18,6 +18,7 @@ import {
 import {
   buildReplayUnitsFromJournalItems,
   DEFAULT_MAX_REPLAY_BYTES,
+  isReplayedStop,
   MAX_TOOL_ARGS_JSON_BYTES,
   PER_MESSAGE_REPLAY_BYTES,
   PER_TOOL_REPLAY_BYTES,
@@ -231,6 +232,7 @@ export async function replayJournalToIrMessagesWithMeta(
             const match = /\b(\d+)\s+earlier\s+(?:session\s+)?message/i.exec(body.text)
             priorCompactionCount = Math.max(priorCompactionCount, match?.[1] ? Math.max(1, Number(match[1])) : 1)
           }
+          if (isReplayedStop(item) && !(checkpoint && sequence <= checkpoint.throughSequence)) { collected.push(item) }
           return
         }
         if (!options.skipItemIds?.has(item.itemId) && sequence > maxSequence) { maxSequence = sequence }

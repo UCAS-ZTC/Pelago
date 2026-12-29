@@ -34,6 +34,8 @@ export type AutomationListResult = {
   items: AutomationListItem[]
   /** Optional authority-wide orphan count; preserve absence because zero would settle an uncounted bucket. */
   orphanCount?: number
+  /** Wait IDs whose single run has already started and is pending deletion once finished. */
+  firedWaits?: string[]
 }
 
 /** What a host with no scoped list support returns, and all an old client reads. */

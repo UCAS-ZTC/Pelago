@@ -22,6 +22,7 @@ import {
   boundedLabelOrUndefined,
   nonEmpty,
   rowConversationName,
+  rowPrompt,
   rowTask
 } from './dashboard-card-labels'
 import type { DashboardSnapshotInput } from './build-dashboard-snapshot'
@@ -122,7 +123,7 @@ export function buildDashboardSnapshotCard(args: {
     hasReview: context ? context.hasReview || context.review !== undefined : undefined,
     review: context?.review,
     subagents: subagents,
-    lastUserMessage: isTitleDerived ? undefined : nonEmpty(row.entry.prompt),
+    lastUserMessage: isTitleDerived ? undefined : nonEmpty(rowPrompt(row)),
     lastAgentMessage: isTitleDerived ? undefined : nonEmpty(row.entry.lastAssistantMessage),
     startedAt: row.startedAt,
     finishedAt,

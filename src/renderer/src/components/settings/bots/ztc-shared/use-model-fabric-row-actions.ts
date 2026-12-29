@@ -79,7 +79,7 @@ export function useModelFabricRowActions(args: {
             toast.error(
               err instanceof Error
                 ? err.message
-                : t('pelago.modelFabric.toggleFailed', 'Failed to toggle provider.')
+                : t('pelago.modelFabric.toggleFailed', 'Could not switch AI service status.')
             )
           }
         }

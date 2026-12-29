@@ -16,7 +16,7 @@ import {
 } from '../../../../shared/bots/bot-look-around'
 import type { Bot } from '../../../../shared/bot-types'
 import { resolve, suggest } from '../../../bots/bot-look-around-state'
-import { markUpNextSeen, upNextUnseenByBot } from '../../../bots/bot-look-around-seen'
+import { markUpNextSeen, upNextByBot, upNextUnseenByBot } from '../../../bots/bot-look-around-seen'
 import { botOfSession } from '../../../bots/bot-session-tabs'
 import { runtimeLookAroundRunner } from '../../../bots/bot-look-around-runtime'
 import { noteInChat } from '../../../bots/bot-chat-status-line'
@@ -192,6 +192,14 @@ export const BOT_LOOK_AROUND_METHODS = [
       }
       return outcome
     }
+  }),
+  defineMethod({
+    name: 'bots.upNext.list',
+    permission: 'workspace',
+    params: null,
+    handler: (_params, { runtime }) => ({
+      suggestions: upNextByBot(runtime.lookAround, runtime.bots.list(), Date.now())
+    })
   }),
   defineMethod({
     name: 'bots.upNext.unseen',

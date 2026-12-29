@@ -180,7 +180,7 @@ export function PelagoIdeStatusBar({
           <button
             type="button"
             data-pelago-ide-git-branch=""
-            title={t('pelago.ide.statusBar.switchBranchTip', '查看工作区与分支')}
+            title={t('pelago.ide.statusBar.switchBranchTip', 'View workspaces & branches')}
             onClick={() => {
               setPelagoIdeLeftTab('worktrees')
               setPelagoIdeLeftOpen(true)
@@ -250,7 +250,7 @@ export function PelagoIdeStatusBar({
       <div className="flex shrink-0 items-center gap-2">
         {activeFile && cursorLine !== null && cursorColumn !== null ? (
           <span data-pelago-ide-cursor-pos="" className="px-1 text-3xs text-muted-foreground tabular-nums">
-            {t('pelago.ide.statusBar.cursorPos', '行 {{line}}, 列 {{column}}', {
+            {t('pelago.ide.statusBar.cursorPos', 'Ln {{line}}, Col {{column}}', {
               line: cursorLine,
               column: cursorColumn
             })}
@@ -263,8 +263,8 @@ export function PelagoIdeStatusBar({
               className="hidden px-1 text-3xs text-muted-foreground sm:inline tabular-nums"
             >
               {spaces
-                ? t('pelago.ide.statusBar.indentSpaces', '空格: {{size}}', { size: tabSize })
-                : t('pelago.ide.statusBar.indentTabs', '制表符: {{size}}', { size: tabSize })}
+                ? t('pelago.ide.statusBar.indentSpaces', 'Spaces: {{size}}', { size: tabSize })
+                : t('pelago.ide.statusBar.indentTabs', 'Tab Size: {{size}}', { size: tabSize })}
             </span>
             <PelagoIdeEncodingMenu
               fileId={activeFile.id}

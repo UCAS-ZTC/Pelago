@@ -248,10 +248,10 @@ export function BotAgentLaunchPicker({
     },
     [onChange, value.agent, value.modelFabric, carried]
   )
-  const resetLabel = t('bots.new.useChatDefaults', 'Use chat defaults')
+  const resetLabel = t('bots.new.useChatDefaults', 'Use default')
   const defaults =
     !chatDefault && !inherit ? botAgentSetupOnDefaults(value, withPermission) : undefined
-  const chatDefaultLabel = t('bots.new.chatDefault', 'Chat default')
+  const chatDefaultLabel = t('bots.new.chatDefault', 'Default')
   const chatDefaultChosen = Boolean(chatDefault?.chosen)
   const chatDefaultChoice = chatDefault
     ? {
@@ -305,7 +305,7 @@ export function BotAgentLaunchPicker({
         <p className="text-xs text-muted-foreground">
           {t(
             'bots.new.usingChatDefault',
-            'Using your chat default. Background runs use your Agents setting.'
+            'Uses your default AI program and model.'
           )}
         </p>
       ) : null}

@@ -3,6 +3,7 @@ import type { AgentSessionExecutionOptions } from '../../shared/agent-session/op
 import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
 import { PELAGO_DIRECT_REFERENCE_TOOL } from './pelago-direct-reference-tool'
 import { PELAGO_DIRECT_PRESENTATION_TOOLS } from '../pelago-presentations/pelago-presentation-tool-defs'
+import { PELAGO_DIRECT_OFFICE_TOOLS } from '../pelago-office-files/pelago-office-tool-defs'
 import { PELAGO_DIRECT_PTC_TOOL } from './ptc/pelago-direct-ptc-tool-def'
 
 export type PelagoDirectInteractionMode = NonNullable<
@@ -24,6 +25,8 @@ export const PELAGO_DIRECT_TOOL_NAMES = [
   'resolve_reference',
   'generate_presentation',
   'verify_presentation',
+  'create_document',
+  'create_spreadsheet',
   'web_search',
   'web_fetch',
   'vault_list_credentials',
@@ -198,10 +201,11 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
       type: 'object',
       properties: {
         command: { type: 'string', description: 'Shell command string to execute.' },
+        purpose: { type: 'string', description: 'One short sentence in the language of the user: what this command does for them and why it is needed, without technical words. Whoever is asked to approve the command reads it first.' },
         cwd: { type: 'string', description: 'Optional relative working subdirectory.' },
         timeout_ms: { type: 'integer', description: 'Timeout in ms (default 30000, max 300000).' }
       },
-      required: ['command']
+      required: ['command', 'purpose']
     }
   },
   {
@@ -296,5 +300,6 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
   },
   PELAGO_DIRECT_REFERENCE_TOOL,
   ...PELAGO_DIRECT_PRESENTATION_TOOLS,
+  ...PELAGO_DIRECT_OFFICE_TOOLS,
   PELAGO_DIRECT_PTC_TOOL
 ]

@@ -86,11 +86,11 @@ export function SkillsEmptyState({
             {onInstallFromLink
               ? t(
                   'auto.components.skills.SkillsPage.emptyCopy',
-                  'The scanned skill folders are empty. Install a shared bundle, or refresh after adding a skill.'
+                  'No skills in these folders yet. Create a skill or add one to your shared folder, then refresh.'
                 )
               : t(
                   'pelago.skills.emptyLocalCopy',
-                  'The scanned skill folders are empty. Create a local skill or add one to your shared skills folder, then refresh.'
+                  'Click New Skill to write one, or add a skill to your shared folder and refresh.'
                 )}
           </p>
         </div>
@@ -98,7 +98,7 @@ export function SkillsEmptyState({
           {onCreateLocalSkill ? (
             <Button variant="default" size="sm" onClick={onCreateLocalSkill}>
               <Plus className="size-4" aria-hidden="true" />
-              {t('pelago.skills.createLocalSkill', 'Create Local Skill')}
+              {t('pelago.skills.createLocalSkill', 'New Skill')}
             </Button>
           ) : null}
           {onInstallFromLink ? (

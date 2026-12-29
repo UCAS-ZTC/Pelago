@@ -139,7 +139,7 @@ export function PelagoEngineeringTopBarStrip({
     isCodeProjectView &&
     hasActiveWorkspace &&
     (narrowMode ? narrowIdeSheet === 'right' : ideLayout.rightAgentOpen)
-  const openWorkspaceTip = t('pelago.ide.welcome.openWorkspaceToEnable', '打开工作区后启用此面板')
+  const openWorkspaceTip = t('pelago.ide.welcome.openWorkspaceToEnable', 'Open a workspace to enable this panel')
 
   const companyPill = (
     <button

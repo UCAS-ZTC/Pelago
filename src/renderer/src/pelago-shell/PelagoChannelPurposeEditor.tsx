@@ -129,7 +129,7 @@ export function ChannelPurposeEditor({
             toast.error(
               t(
                 'pelago.drafts.conflictToast',
-                'Content changed on disk. Your draft was preserved — compare, reload, or overwrite.'
+                'This content changed elsewhere. Your draft is safe — compare, load the latest version, or overwrite it.'
               )
             )
             return

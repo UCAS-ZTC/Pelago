@@ -8,11 +8,12 @@ import type { PelagoOrgTerminology } from '../../../shared/ztc-bots/pelago-org-t
 
 export { PelagoBriefingEmptyState } from './PelagoBriefingEmptyState'
 
-function greetingKeyForHour(hour: number): { key: string; fallback: string } {
-  if (hour < 12) {
+export function greetingKeyForHour(hour: number): { key: string; fallback: string } {
+  // Past midnight is still a late evening for whoever is up.
+  if (hour >= 5 && hour < 12) {
     return { key: 'pelago.briefing.greetMorning', fallback: 'Good morning, {{name}}' }
   }
-  if (hour < 18) {
+  if (hour >= 12 && hour < 18) {
     return { key: 'pelago.briefing.greetAfternoon', fallback: 'Good afternoon, {{name}}' }
   }
   return { key: 'pelago.briefing.greetEvening', fallback: 'Good evening, {{name}}' }
@@ -23,7 +24,7 @@ export function PelagoBriefingHeader({
   rawTerminology,
   botCount,
   waitingForModelCount = 0,
-  failedScheduleCount = 0,
+  unfinishedWorkCount = 0,
   pendingApprovalCount,
   activeDelegationCount,
   showOverview,
@@ -39,7 +40,7 @@ export function PelagoBriefingHeader({
   /** Employees that cannot work until an AI model is connected. */
   waitingForModelCount?: number
   /** Scheduled tasks whose latest run failed and that the reader has not acknowledged. */
-  failedScheduleCount?: number
+  unfinishedWorkCount?: number
   pendingApprovalCount: number
   activeDelegationCount: number
   showOverview: boolean
@@ -86,11 +87,11 @@ export function PelagoBriefingHeader({
               '{{ready}} ready · {{waiting}} waiting for an AI model',
               { ready: botCount - waitingForModelCount, waiting: waitingForModelCount }
             )
-        : failedScheduleCount > 0
+        : unfinishedWorkCount > 0
           ? t(
               'pelago.briefing.summaryFailedSchedules',
-              '{{bots}} ready · Scheduled tasks that did not finish: {{failed}}',
-              { bots: botCount, failed: failedScheduleCount }
+              '{{bots}} ready · Automatic work that did not finish: {{failed}}',
+              { bots: botCount, failed: unfinishedWorkCount }
             )
           : botCount === 1
           ? t('pelago.briefing.summaryQuietOne', '{{bots}} employee ready · All clear', {

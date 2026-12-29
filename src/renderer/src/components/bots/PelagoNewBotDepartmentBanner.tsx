@@ -49,6 +49,19 @@ export function formatNewBotDepartmentOrigin(deptName: string, t: Translate): st
   })
 }
 
+export function targetDepartmentTemplateOptions(
+  targetDepartment?: Pick<PelagoTargetDepartment, 'deptId' | 'hostId'> & { name?: string }
+): { departmentId: string; departmentName: string; hostId: ExecutionHostId } | undefined {
+  if (!targetDepartment) {
+    return undefined
+  }
+  return {
+    departmentId: targetDepartment.deptId,
+    departmentName: targetDepartment.name?.trim() || targetDepartment.deptId,
+    hostId: targetDepartment.hostId
+  }
+}
+
 export async function assignCreatedBotToDepartment(
   bot: Bot,
   targetDept: PelagoTargetDepartment,
@@ -56,7 +69,7 @@ export async function assignCreatedBotToDepartment(
 ): Promise<void> {
   if (canonicalExecutionHostId(bot.hostId) !== canonicalExecutionHostId(targetDept.hostId)) {
     toast.error(
-      t('pelago.dept.employeeAssignFailed', 'Created bot, but could not assign to {{dept}}.', {
+      t('pelago.dept.employeeAssignFailed', 'Created employee, but could not assign to {{dept}}.', {
         dept: targetDept.name
       })
     )
@@ -80,7 +93,7 @@ export async function assignCreatedBotToDepartment(
     toast.error(
       err instanceof Error
         ? err.message
-        : t('pelago.dept.employeeAssignFailed', 'Created bot, but could not assign to {{dept}}.', {
+        : t('pelago.dept.employeeAssignFailed', 'Created employee, but could not assign to {{dept}}.', {
             dept: targetDept.name
           })
     )
@@ -102,7 +115,7 @@ export function PelagoNewBotDepartmentBanner({
         <span className="truncate text-foreground">
           {t(
             'pelago.dept.newEmployeeBanner',
-            'Creating directly inside department “{{dept}}” — auto-assigns reporting line and channel.',
+            'Hiring into “{{dept}}” — joins this department and its group chat.',
             { dept: department.name }
           )}
         </span>

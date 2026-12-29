@@ -1,7 +1,7 @@
 // Scoped Gate-1 approval store & sensitive/protected path assertions for Pelago Direct path sandboxing.
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { PathSandboxError, toDisplayRelPath } from './pelago-direct-path-primitives'
-import { type DirectReadScope, isPlainEmployeeFile } from './pelago-direct-plain-read'
+import { type DirectReadScope, isPlainReadableFile } from './pelago-direct-plain-read'
 import {
   isSensitiveWorkspaceSecretPath,
   normalizeDirectPolicyPath
@@ -59,7 +59,7 @@ export function isApprovedSensitiveReadPath(
 
 /** Enforces sensitive credential file refusal unless explicitly approved by Gate-1/owner. The last candidate
  *  is the real target: when the owner is known to be acting, an ordinary file in the employee's home or a
- *  shared company folder is not a secret, whichever tool opens it. */
+ *  shared company folder, or below a manager, is not a secret, whichever tool opens it. */
 export function assertSensitiveReadAllowed(
   displayPath: string,
   candidates: readonly (string | undefined)[],
@@ -69,7 +69,7 @@ export function assertSensitiveReadAllowed(
     return
   }
   const realTarget = candidates.at(-1)
-  if (options?.actsForOwner === true && realTarget && isPlainEmployeeFile(realTarget, options)) {
+  if (options?.actsForOwner === true && realTarget && isPlainReadableFile(realTarget, options)) {
     return
   }
   if (options?.actsForOwner === false) {

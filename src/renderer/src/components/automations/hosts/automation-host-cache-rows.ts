@@ -39,6 +39,7 @@ export function toScopedAutomationHostRows(
   result: ScopedAutomationList
 ): AutomationHostRow[] {
   const itemsById = new Map(result.items.map((item) => [item.automationId, item]))
+  const firedWaits = result.firedWaits ? new Set(result.firedWaits) : null
   const rows: AutomationHostRow[] = []
   for (const automation of result.automations) {
     const item = itemsById.get(automation.id)
@@ -53,7 +54,8 @@ export function toScopedAutomationHostRows(
       selector: item.selector,
       usageSummary,
       // An absent or unreadable projection reads as unavailable rather than as zero usage.
-      usageKnown: usageSummary !== null
+      usageKnown: usageSummary !== null,
+      ...(firedWaits?.has(automation.id) ? { waitFired: true } : {})
     })
   }
   return rows

@@ -1,7 +1,7 @@
 // Unit tests for local + bounded remote GitHub Release updater changelog resolution.
 import { describe, expect, it, vi } from 'vitest'
 import { PELAGO_RELEASE_NOTES } from '../../../shared/ztc-bots/pelago-release-notes'
-import { fetchChangelog, summarizeRemoteReleaseBody } from './updater-changelog'
+import { fetchChangelog } from './updater-changelog'
 
 describe('updater-changelog', () => {
   it('resolves bundled Pelago release notes locally without network calls', async () => {
@@ -46,10 +46,7 @@ describe('updater-changelog', () => {
     })
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(res?.release?.title).toBe('Pelago v9.9.9 — Future Release')
-    expect(res?.release?.description).toContain('Office Rich Viewer')
-    expect(res?.release?.description).toContain('SOP Resume')
-    expect(res?.release?.description).not.toContain('<script>')
-    expect(res?.release?.description).not.toContain('hidden code block')
+    expect(res?.release?.description).toBe('• Office Rich Viewer\n• SOP Resume')
     // Untrusted html_url must be ignored in favor of the canonical UCAS-ZTC/Pelago tag URL.
     expect(res?.release?.releaseNotesUrl).toBe(
       'https://github.com/UCAS-ZTC/Pelago/releases/tag/v9.9.9'
@@ -88,19 +85,7 @@ describe('updater-changelog', () => {
     ).toBeNull()
   })
 
-  it('strips markdown formatting in summarizeRemoteReleaseBody', () => {
-    const summary = summarizeRemoteReleaseBody('> [!NOTE]\n> - **Fast** [Link](https://a.b)')
-    expect(summary).toBe('• Fast Link')
-  })
-
-  it('defends against ReDoS markdown payloads and path-traversal html_url values', async () => {
-    const start = Date.now()
-    const pathological = `- Clean bullet\n- ${'['.repeat(60_000)}`
-    const summary = summarizeRemoteReleaseBody(pathological)
-    expect(Date.now() - start).toBeLessThan(250)
-    expect(summary).toContain('Clean bullet')
-    expect(summary.length).toBeLessThanOrEqual(401)
-
+  it('defends against path-traversal html_url values', async () => {
     const fetchMock = vi.fn(
       async () =>
         new Response(

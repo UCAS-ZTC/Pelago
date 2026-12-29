@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, ChevronRight, Minus } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { uiCollator } from '@/i18n/ui-intl-formatters'
-import { useIntlLocale } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type {
   ZtcCardBlock,
@@ -14,6 +14,7 @@ import type {
   ZtcTableRow
 } from '../../../../shared/ztc-cards/ztc-card-types'
 import { BotItemMarkdown } from '../bots/items/BotItemMarkdown'
+import { localizeDelegationNotesIn } from '../pelago-org/pelago-delegation-localized-messages'
 import { buildSparklinePath } from './ZtcChartGeometry'
 import { ZtcInteractiveChart } from './ZtcInteractiveChart'
 import { ZtcLiveRoutinesBlock, ZtcLiveTasksBlock } from './ZtcLiveSummaryBlocks'
@@ -191,12 +192,13 @@ export function ZtcCardBlocks({
   target?: ZtcCardsRuntimeTarget
   onSelectDrillDown?: (drillDown: ZtcDrillDown) => void
 }): React.JSX.Element {
+  const t = useTranslate()
   return (
     <div className="@container flex flex-col gap-3">
       {blocks.map((block) => {
         const key = stableBlockKey(block)
         if (block.type === 'markdown') {
-          return <BotItemMarkdown key={key} text={block.content} />
+          return <BotItemMarkdown key={key} text={localizeDelegationNotesIn(t, block.content)} />
         }
         if (block.type === 'metrics') {
           return (

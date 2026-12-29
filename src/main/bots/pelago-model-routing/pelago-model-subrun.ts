@@ -154,7 +154,7 @@ async function settleSubrunWithOptionalEscalation(args: {
         await appendCallerSubrunNotice(
           runtime,
           input.callerSessionId,
-          `[Model subtask ${retryDone.status} · escalated ${decision.tier}→${retryRoute.decision.tier}] ${formatSubrunModelTag(retryRoute.decision)}`,
+          `[Model subtask ${retryDone.status} · escalated] ${formatSubrunModelTag(retryRoute.decision)}`,
           retryDone.summary
         )
         return formatSubrunResult({
@@ -179,7 +179,7 @@ async function settleSubrunWithOptionalEscalation(args: {
   await appendCallerSubrunNotice(
     runtime,
     input.callerSessionId,
-    `[Model subtask ${done.status}] ${modelTag} (${decision.tier})${filesHint}`,
+    `[Model subtask ${done.status}] ${modelTag}${filesHint}`,
     done.summary
   )
   return formatSubrunResult({
@@ -265,7 +265,7 @@ export async function executeBotModelSubrun(
           await appendCallerSubrunNotice(
             runtime,
             input.callerSessionId,
-            `[Model subtask failed] ${modelTag} (${decision.tier})`,
+            `[Model subtask failed] ${modelTag}`,
             msg
           ).catch(() => undefined)
         })

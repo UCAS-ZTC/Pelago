@@ -1,5 +1,5 @@
 // Collapsible Execution Harness selector for PelagoBotModelFabricPicker (4x4 full-bridge matrix).
-import React from 'react'
+import React, { useId } from 'react'
 import { ChevronDown, ChevronRight, Cpu } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DESTRUCTIVE_TEXT_CLASS } from '@/components/settings/bots/ztc-shared/pelago-model-fabric-labels'
@@ -31,12 +31,14 @@ export function PelagoBotHarnessSelector({
   onSelect: (next: BotAgent) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const listId = useId()
   const currentCompatible = isHarnessCompatibleWithProtocol(agent, protocol)
   return (
     <div className="space-y-1.5 border-t border-border/60 pt-1.5">
       <button
         type="button"
         aria-expanded={open}
+        aria-controls={listId}
         onClick={onToggleOpen}
         className="flex w-full items-center justify-between gap-2 rounded-sm text-left text-3xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
@@ -48,7 +50,7 @@ export function PelagoBotHarnessSelector({
           )}
           <Cpu className="size-3 shrink-0" aria-hidden />
           <span className="truncate">
-            {t('pelago.modelFabric.picker.harnessTitle', 'Execution Harness')}
+            {t('pelago.modelFabric.picker.harnessTitle', 'Run with')}
           </span>
         </span>
         <span
@@ -64,18 +66,18 @@ export function PelagoBotHarnessSelector({
         <p role="alert" className={cn('text-3xs', DESTRUCTIVE_TEXT_CLASS)}>
           {t(
             'pelago.modelFabric.picker.nativeOnlyNote',
-            'This harness runs native CLI only and cannot route through Model Routing Center. Choose Pelago Direct, Claude, Codex, or Antigravity below.'
+            'This program can only use its own built-in models and cannot use Model Routing Center. Choose Pelago Direct, Claude, Codex, or Antigravity below.'
           )}
         </p>
       ) : null}
       {open ? (
-        <div className="flex flex-wrap gap-1 pt-0.5">
+        <div id={listId} className="flex flex-wrap gap-1 pt-0.5">
           {candidates.map((candidate) => {
             const cap = getHarnessByokCapability(candidate)
             const ok = isHarnessCompatibleWithProtocol(candidate, protocol)
             const suffix =
               cap.byokMode === 'native-only'
-                ? t('pelago.modelFabric.picker.nativeOnly', 'Native only')
+                ? t('pelago.modelFabric.picker.nativeOnly', 'Built-in models only')
                 : null
             return (
               <Button

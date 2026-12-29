@@ -6,12 +6,10 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
-import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { cn } from '@/lib/class-names'
 import {
   BOT_NAME_MAX_LENGTH,
-  type Bot as BotRecord,
-  type BotAgent
+  type Bot as BotRecord
 } from '../../../../shared/bot-types'
 import type { PelagoPrimaryFocus } from './pelago-onboarding-preferences'
 
@@ -23,7 +21,7 @@ export function PelagoWelcomeChiefStep({
   bots,
   chiefBot,
   repoCount,
-  defaultBotAgent,
+  engineName,
   chiefName,
   onChiefNameChange,
   busy,
@@ -38,7 +36,7 @@ export function PelagoWelcomeChiefStep({
   bots: readonly BotRecord[]
   chiefBot: BotRecord | null
   repoCount: number
-  defaultBotAgent: BotAgent | undefined
+  engineName: string | null
   chiefName: string
   onChiefNameChange: (value: string) => void
   busy: boolean
@@ -73,10 +71,10 @@ export function PelagoWelcomeChiefStep({
               })}
             </span>
           </div>
-          {defaultBotAgent ? (
+          {engineName ? (
             <Badge variant="outline">
               {t('ztc.onboarding.step2.engineBadge', 'Runs on: {{name}}', {
-                name: getAgentLabel(defaultBotAgent)
+                name: engineName
               })}
             </Badge>
           ) : null}
@@ -164,7 +162,7 @@ export function PelagoWelcomeChiefStep({
                 disabled={busy}
                 onClick={onBrowseTemplates}
               >
-                <span>{t('ztc.home.askChief.browseTemplates', 'Bot Templates')}</span>
+                <span>{t('ztc.home.askChief.browseTemplates', 'Browse employee templates')}</span>
               </Button>
             </form>
           </div>

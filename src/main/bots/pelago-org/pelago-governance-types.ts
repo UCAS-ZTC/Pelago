@@ -48,6 +48,8 @@ export type PelagoGovernanceRequest = {
   pipelineContainsImSink?: boolean
   /** True when a pipeline definition writes to shared cards or company/department memory. */
   pipelineContainsSharedSink?: boolean
+  /** What it shares are cards on Home only, never the company's memory. */
+  pipelineSharesOnlyCards?: boolean
   /** True when a pipeline definition has an enabled autonomous cron schedule. */
   pipelineContainsSchedule?: boolean
   /** True when a pipeline definition invokes another subpipeline. */
@@ -85,6 +87,8 @@ export type PelagoGovernanceEvalInput = {
   isOwnerCaller: boolean
   callerBot: Bot | null
   turnActsForOwner: boolean
+  /** The owner wrote this turn's message: no scheduled task and no task from a manager is under way. */
+  ownerIsAsking?: boolean
   bots: readonly Bot[]
   departments?: readonly PelagoDepartmentRecord[]
   policy: PelagoGovernancePolicy

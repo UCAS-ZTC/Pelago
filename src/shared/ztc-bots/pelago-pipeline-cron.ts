@@ -142,14 +142,19 @@ function hasReachableMonthDay(parsed: ParsedPelagoCron): boolean {
   return false
 }
 
+/** The five fields behind a preset such as `@daily`; any other expression as it is. */
+export function expandPipelineCron(expression: string): string {
+  const trimmed = expression.trim()
+  return CRON_ALIASES.get(trimmed.toLowerCase()) ?? trimmed
+}
+
 /** Parses a standard 5-field cron expression (or preset alias) without regex backtracking. */
 export function parsePipelineCron(rawExpression: string): ParsedPelagoCron {
   const trimmed = rawExpression.trim()
   if (!trimmed || trimmed.length > MAX_EXPRESSION_LENGTH) {
     throw new Error('Cron expression must be 1–128 characters.')
   }
-  const expanded = CRON_ALIASES.get(trimmed.toLowerCase()) ?? trimmed
-  const fields = expanded.split(/\s+/)
+  const fields = expandPipelineCron(trimmed).split(/\s+/)
   if (fields.length !== 5) {
     throw new Error(
       'Cron expression must have 5 fields (`minute hour day-of-month month day-of-week`) or a supported alias.'

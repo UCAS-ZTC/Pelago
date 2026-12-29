@@ -30,6 +30,7 @@ import { structuredAgentSessionImmediatePermission } from './structured-agent-se
 import type { StructuredAgentSessionMutationContext } from '../operations/structured-agent-session-mutation-context'
 import { readStructuredSessionRecovery } from '../recovery/structured-agent-session-recovery-read'
 import { fillUnknownModelEfforts } from '../../../../shared/agent-session/options/model-catalog/agent-session-model-efforts'
+import { resolveStructuredSessionOptionsImageInput } from './structured-agent-session-image-input'
 
 /** A live child's own answer, or the answer at rest; the goal, usage and rewind either way. */
 export async function readStructuredAgentSessionOptions(
@@ -292,6 +293,9 @@ export async function readStructuredAgentSessionOptions(
       : {}),
     // Live children may narrow declared capabilities, never expand them.
     acceptsImages: capabilities?.imagePrompts === true && options.acceptsImages !== false,
+    ...((imageInput) => (imageInput ? { imageInput } : {}))(
+      resolveStructuredSessionOptionsImageInput(agent, options.models, saved.model, current.model, live, record, context.deps.resolveSessionBotModelFabric)
+    ),
     steering: capabilities
       ? capabilities.steering === 'inject' && options.steering !== 'queue'
         ? 'inject'

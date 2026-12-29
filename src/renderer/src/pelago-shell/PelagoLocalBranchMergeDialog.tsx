@@ -1,22 +1,39 @@
-// Engineering Mode local isolated branch merge preview & confirmation dialog (conflict pre-check + optional cleanup).
+// Local isolated branch merge preview & confirmation dialog supporting both Engineering Mode and plain-language Company Mode.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertTriangle, ArrowRight, FileCode2, GitBranch, GitMerge, RefreshCw, XCircle } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
+import { Check, GitMerge, RefreshCw, XCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { useTranslate } from '@/i18n/use-translate'
 import { toast } from 'sonner'
 import { LOCAL_EXECUTION_HOST_ID, type ExecutionHostId } from '../../../shared/execution-host/execution-host'
-import type { LocalBranchMergePreviewResult } from '../../../shared/git/local-branch-merge-types'
+import type {
+  LocalBranchMergeExecuteResult,
+  LocalBranchMergePreviewResult
+} from '../../../shared/git/local-branch-merge-types'
 import type { GitStatusEntry } from '../../../shared/git/status/git-status-types'
+import {
+  collectCompanyMergeDisplayFiles,
+  countUniquePendingDirtyFiles,
+  formatCompanyMergeDescription,
+  PelagoCompanyMergeDialogBody,
+  resolveMergeProjectName
+} from './PelagoCompanyMergeDialogBody'
+import { PelagoEngineeringMergeDialogBody } from './PelagoEngineeringMergeDialogBody'
+import { useCompanyMergeFixActions } from './pelago-company-merge-fixes'
 import { stageAndCommitWorktreeChanges } from './pelago-ide-transaction-review-ops'
 import {
   fetchLocalBranchMergePreview,
   formatLocalMergeBlockedReason,
-  LocalMergeCheckRow,
-  runLocalBranchMergeAndCleanup
+  runLocalBranchMergeAndCleanup,
+  type LocalMergeDialogAudience
 } from './pelago-local-merge-dialog-parts'
 
 export function PelagoLocalBranchMergeDialog({
@@ -28,6 +45,11 @@ export function PelagoLocalBranchMergeDialog({
   defaultTargetBranch,
   pendingDirtyEntries,
   autoCommitMessage,
+  audience = 'engineering',
+  projectName,
+  changedFileCountHint,
+  successToastMessage,
+  onMerged,
   onMergedAndCleaned,
   onOpenChange
 }: {
@@ -39,10 +61,16 @@ export function PelagoLocalBranchMergeDialog({
   defaultTargetBranch?: string
   pendingDirtyEntries?: readonly GitStatusEntry[]
   autoCommitMessage?: string
+  audience?: LocalMergeDialogAudience
+  projectName?: string
+  changedFileCountHint?: number
+  successToastMessage?: string
+  onMerged?: (result?: LocalBranchMergeExecuteResult) => void
   onMergedAndCleaned?: () => void
   onOpenChange: (open: boolean) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const isCompanyMode = audience === 'company'
   const resolvedHostId = hostId ?? LOCAL_EXECUTION_HOST_ID
   const [loading, setLoading] = useState(false)
   const [merging, setMerging] = useState(false)
@@ -53,12 +81,6 @@ export function PelagoLocalBranchMergeDialog({
   const [prevDialogKey, setPrevDialogKey] = useState(dialogKey)
   const previewSeqRef = useRef(0)
   const mountedRef = useRef(true)
-
-  if (prevDialogKey !== dialogKey) {
-    setPrevDialogKey(dialogKey)
-    setPreview(null)
-    setLoadError(null)
-  }
 
   useEffect(() => {
     mountedRef.current = true
@@ -71,7 +93,12 @@ export function PelagoLocalBranchMergeDialog({
     const seq = ++previewSeqRef.current
     setLoading(true)
     setLoadError(null)
-    const fallback = t('pelago.ide.localMerge.previewFailed', 'Failed to inspect merge readiness.')
+    const fallback = isCompanyMode
+      ? t(
+          'pelago.acceptCode.previewFailed',
+          'Could not check whether these changes are ready to use.'
+        )
+      : t('pelago.ide.localMerge.previewFailed', 'Failed to inspect merge readiness.')
     const outcome = await fetchLocalBranchMergePreview(worktreeId, fallback)
     if (!mountedRef.current || seq !== previewSeqRef.current) {
       return
@@ -83,7 +110,30 @@ export function PelagoLocalBranchMergeDialog({
       setLoadError(outcome.errorMessage)
     }
     setLoading(false)
-  }, [worktreeId, t])
+  }, [isCompanyMode, t, worktreeId])
+
+  const {
+    fixing,
+    fixError,
+    setFixError,
+    handleSaveMainProjectChanges,
+    handleSetLocalIdentity
+  } = useCompanyMergeFixActions({
+    worktreeId,
+    repoId,
+    preview,
+    merging,
+    mountedRef,
+    refreshPreview,
+    t
+  })
+
+  if (prevDialogKey !== dialogKey) {
+    setPrevDialogKey(dialogKey)
+    setPreview(null)
+    setLoadError(null)
+    setFixError(null)
+  }
 
   useEffect(() => {
     if (open) {
@@ -107,8 +157,10 @@ export function PelagoLocalBranchMergeDialog({
     preview && preview.worktreeId === worktreeId && (preview.canMerge || autoCommitReady)
   )
 
+  const busy = merging || fixing
+
   const handleConfirmMerge = async () => {
-    if (!preview || !canConfirmMerge || merging) {
+    if (!preview || !canConfirmMerge || busy) {
       return
     }
     setMerging(true)
@@ -128,10 +180,15 @@ export function PelagoLocalBranchMergeDialog({
         return
       }
     }
-    const fallbackFailed = t(
-      'pelago.ide.localMerge.mergeFailed',
-      'Merge was aborted safely without modifying the target branch.'
-    )
+    const fallbackFailed = isCompanyMode
+      ? t(
+          'pelago.acceptCode.applyFailed',
+          'Could not apply changes. Your main project was not modified.'
+        )
+      : t(
+          'pelago.ide.localMerge.mergeFailed',
+          'Merge was aborted safely without modifying the target branch.'
+        )
     const outcome = await runLocalBranchMergeAndCleanup({
       worktreeId,
       targetBranch: preview.targetBranch,
@@ -141,6 +198,12 @@ export function PelagoLocalBranchMergeDialog({
       fallbackMergeFailed: fallbackFailed,
       onDialogClose: () => onOpenChange(false),
       onMergeSuccessToast: (res) => {
+        if (isCompanyMode) {
+          toast.success(
+            successToastMessage || t('pelago.acceptCode.appliedToast', 'The changes are now in your project.')
+          )
+          return
+        }
         const shortSha = res.mergedCommitSha ? res.mergedCommitSha.slice(0, 7) : ''
         toast.success(
           t('pelago.ide.localMerge.mergeSuccess', 'Merged "{{source}}" into "{{target}}"{{sha}}.', {
@@ -152,13 +215,21 @@ export function PelagoLocalBranchMergeDialog({
       },
       onCleanupSkippedToast: () => {
         toast.info(
-          t(
-            'pelago.ide.localMerge.cleanupSkipped',
-            'Branch merged cleanly. You can remove the isolated worktree manually when ready.'
-          )
+          isCompanyMode
+            ? t(
+                'pelago.acceptCode.cleanupSkipped',
+                'Changes applied, but the temporary copy could not be removed automatically.'
+              )
+            : t(
+                'pelago.ide.localMerge.cleanupSkipped',
+                'Branch merged cleanly. You can remove the isolated worktree manually when ready.'
+              )
         )
       }
     })
+    if (outcome.merged || outcome.cleanedUp) {
+      onMerged?.(outcome.result)
+    }
     if (outcome.cleanedUp) {
       onMergedAndCleaned?.()
     }
@@ -171,34 +242,68 @@ export function PelagoLocalBranchMergeDialog({
   }
 
   const blockedMessage =
-    preview && !autoCommitReady ? formatLocalMergeBlockedReason(preview, t) : null
+    preview && !autoCommitReady ? formatLocalMergeBlockedReason(preview, t, audience) : null
+
+  const resolvedProjectName = resolveMergeProjectName(projectName, preview?.repoPath)
+  const effectiveCompanyFileCount = preview
+    ? Math.max(
+        collectCompanyMergeDisplayFiles(preview, pendingDirtyEntries).length,
+        preview.changedFileCount
+      )
+    : Math.max(changedFileCountHint ?? 0, countUniquePendingDirtyFiles(pendingDirtyEntries))
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !merging && onOpenChange(next)}>
-      <DialogContent data-pelago-local-merge-dialog="" className="max-w-lg">
+    <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
+      <DialogContent
+        data-pelago-local-merge-dialog=""
+        data-pelago-local-merge-audience={audience}
+        className="max-w-lg"
+      >
         <DialogHeader>
           <DialogTitle>
             <span className="inline-flex items-center gap-2">
-              <GitMerge className="size-4 text-primary" aria-hidden />
+              {isCompanyMode ? (
+                <Check className="size-4 text-primary" aria-hidden />
+              ) : (
+                <GitMerge className="size-4 text-primary" aria-hidden />
+              )}
               <span>
-                {t('pelago.ide.localMerge.dialogTitleBranch', 'Merge into {{branch}}', {
-                  branch: preview?.targetBranch || defaultTargetBranch || 'main'
-                })}
+                {isCompanyMode
+                  ? t('pelago.acceptCode.dialogTitle', 'Use these changes')
+                  : t('pelago.ide.localMerge.dialogTitleBranch', 'Merge into {{branch}}', {
+                      branch: preview?.targetBranch || defaultTargetBranch || 'main'
+                    })}
               </span>
             </span>
           </DialogTitle>
           <DialogDescription>
-            {t(
-              'pelago.ide.localMerge.dialogDesc',
-              'Pre-checks working tree cleanliness and merge conflicts before merging your isolated branch locally.'
-            )}
+            {isCompanyMode
+              ? formatCompanyMergeDescription({
+                  t,
+                  fileCount: effectiveCompanyFileCount,
+                  projectName: resolvedProjectName
+                })
+              : t(
+                  'pelago.ide.localMerge.dialogDesc',
+                  'Pre-checks working tree cleanliness and merge conflicts before merging your isolated branch locally.'
+                )}
           </DialogDescription>
         </DialogHeader>
 
         {loading ? (
           <div className="flex items-center gap-2 py-6 text-xs text-muted-foreground">
             <LoadingSpinner className="size-4" />
-            <span>{t('pelago.ide.localMerge.checking', 'Running cleanliness and conflict pre-check…')}</span>
+            <span>
+              {isCompanyMode
+                ? t(
+                    'pelago.acceptCode.checking',
+                    'Checking whether these changes can be added safely…'
+                  )
+                : t(
+                    'pelago.ide.localMerge.checking',
+                    'Running cleanliness and conflict pre-check…'
+                  )}
+            </span>
           </div>
         ) : loadError ? (
           <div
@@ -209,147 +314,35 @@ export function PelagoLocalBranchMergeDialog({
             <span className="min-w-0 break-words">{loadError}</span>
           </div>
         ) : preview ? (
-          <div className="flex min-w-0 flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2">
-              <div className="flex min-w-0 flex-wrap items-center gap-1.5 font-mono text-xs">
-                <GitBranch className="size-3.5 shrink-0 text-primary" aria-hidden />
-                <span className="max-w-44 truncate font-medium text-foreground">
-                  {preview.sourceBranch || '—'}
-                </span>
-                <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                <Badge variant="secondary">
-                  <span className="font-mono">{preview.targetBranch || 'main'}</span>
-                </Badge>
-              </div>
-              <div className="flex shrink-0 items-center gap-2 text-2xs tabular-nums text-muted-foreground">
-                <span>
-                  {t('pelago.ide.localMerge.commitsAhead', '{{count}} commit(s)', {
-                    count: preview.aheadCount
-                  })}
-                </span>
-                <span className="font-mono text-status-success">+{preview.addedLines}</span>
-                <span className="font-mono text-destructive">-{preview.removedLines}</span>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-1.5 text-xs">
-              <LocalMergeCheckRow
-                ok={preview.sourceClean}
-                label={t('pelago.ide.localMerge.sourceCleanLabel', 'Isolated branch working tree')}
-                detail={
-                  preview.sourceClean
-                    ? t('pelago.ide.localMerge.cleanStatus', 'Clean')
-                    : t('pelago.ide.localMerge.dirtyStatus', '{{count}} uncommitted change(s)', {
-                        count: preview.sourceDirtyCount
-                      })
-                }
-              />
-              <LocalMergeCheckRow
-                ok={preview.targetClean}
-                label={t('pelago.ide.localMerge.targetCleanLabel', 'Target branch working tree')}
-                detail={
-                  preview.targetClean
-                    ? t('pelago.ide.localMerge.cleanStatus', 'Clean')
-                    : t('pelago.ide.localMerge.dirtyStatus', '{{count}} uncommitted change(s)', {
-                        count: preview.targetDirtyCount
-                      })
-                }
-              />
-              <LocalMergeCheckRow
-                ok={!preview.hasConflicts}
-                label={t('pelago.ide.localMerge.conflictCheckLabel', 'Merge conflict pre-check')}
-                detail={
-                  preview.hasConflicts
-                    ? t('pelago.ide.localMerge.conflictsFound', '{{count}} conflicting file(s)', {
-                        count: Math.max(1, preview.conflictFiles.length)
-                      })
-                    : t('pelago.ide.localMerge.noConflicts', 'No conflicts detected')
-                }
-              />
-            </div>
-
-            {autoCommitReady ? (
-              <div
-                role="status"
-                data-pelago-local-merge-autocommit-note=""
-                className="flex items-start gap-2 rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-xs text-foreground"
-              >
-                <GitBranch className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden />
-                <span className="min-w-0 break-words">
-                  {t(
-                    'pelago.ide.worktree.autoCommitPreviewNote',
-                    '确认合并时将自动暂存并提交当前 {{count}} 个未提交改动后再合并到 {{branch}}。',
-                    {
-                      count: pendingDirtyEntries?.length ?? preview.sourceDirtyCount,
-                      branch: preview.targetBranch || 'main'
-                    }
-                  )}
-                </span>
-              </div>
-            ) : null}
-
-            {blockedMessage ? (
-              <div
-                role="alert"
-                className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-              >
-                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="break-words">{blockedMessage}</div>
-                  {preview.conflictFiles.length > 0 ? (
-                    <ul className="list-disc space-y-0.5 pl-4 font-mono text-2xs">
-                      {preview.conflictFiles.slice(0, 8).map((file) => (
-                        <li key={file} className="truncate">
-                          {file}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </div>
-              </div>
-            ) : null}
-
-            {preview.files.length > 0 ? (
-              <div className="flex flex-col gap-1">
-                <div className="text-2xs font-medium text-muted-foreground">
-                  {t('pelago.ide.localMerge.changedFilesHeading', 'Changed files ({{count}})', {
-                    count: preview.changedFileCount
-                  })}
-                </div>
-                <div className="scrollbar-sleek max-h-36 overflow-y-auto rounded-lg border border-border bg-muted/20 p-1.5">
-                  {preview.files.map((file) => (
-                    <div
-                      key={file.path}
-                      className="flex items-center justify-between gap-2 rounded px-1.5 py-1 text-2xs"
-                    >
-                      <span className="flex min-w-0 items-center gap-1.5 font-mono text-foreground/90">
-                        <FileCode2 className="size-3 shrink-0 text-muted-foreground" aria-hidden />
-                        <span className="truncate">{file.path}</span>
-                      </span>
-                      <span className="flex shrink-0 items-center gap-1.5 font-mono tabular-nums">
-                        <span className="text-status-success">+{file.addedLines}</span>
-                        <span className="text-destructive">-{file.removedLines}</span>
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-
-            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-border/80 bg-muted/20 px-3 py-2 text-xs">
-              <Checkbox
-                checked={cleanupAfterMerge}
-                disabled={merging}
-                onCheckedChange={(v) => setCleanupAfterMerge(v === true)}
-              />
-              <span className="text-foreground">
-                {t(
-                  'pelago.ide.localMerge.cleanupAfterMerge',
-                  'Archive and clean up this isolated branch worktree after merge'
-                )}
-              </span>
-            </label>
-          </div>
+          isCompanyMode ? (
+            <PelagoCompanyMergeDialogBody
+              preview={preview}
+              repoId={repoId}
+              defaultTargetBranch={defaultTargetBranch}
+              pendingDirtyEntries={pendingDirtyEntries}
+              autoCommitReady={autoCommitReady}
+              blockedMessage={blockedMessage}
+              cleanupAfterMerge={cleanupAfterMerge}
+              merging={merging}
+              fixing={fixing}
+              fixError={fixError}
+              onSaveMainProjectChanges={handleSaveMainProjectChanges}
+              onSetLocalIdentity={handleSetLocalIdentity}
+              onCleanupChange={setCleanupAfterMerge}
+              t={t}
+            />
+          ) : (
+            <PelagoEngineeringMergeDialogBody
+              preview={preview}
+              pendingDirtyEntries={pendingDirtyEntries}
+              autoCommitReady={autoCommitReady}
+              blockedMessage={blockedMessage}
+              cleanupAfterMerge={cleanupAfterMerge}
+              merging={merging}
+              onCleanupChange={setCleanupAfterMerge}
+              t={t}
+            />
+          )
         ) : null}
 
         <DialogFooter>
@@ -358,18 +351,25 @@ export function PelagoLocalBranchMergeDialog({
               type="button"
               size="xs"
               variant="ghost"
-              disabled={loading || merging}
-              onClick={() => void refreshPreview()}
+              disabled={loading || busy}
+              onClick={() => {
+                setFixError(null)
+                void refreshPreview()
+              }}
             >
               <RefreshCw className="size-3.5" aria-hidden />
-              <span>{t('pelago.ide.localMerge.recheck', 'Re-check')}</span>
+              <span>
+                {isCompanyMode
+                  ? t('pelago.acceptCode.recheck', 'Check again')
+                  : t('pelago.ide.localMerge.recheck', 'Re-check')}
+              </span>
             </Button>
             <div className="flex items-center gap-2">
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
-                disabled={merging}
+                disabled={busy}
                 onClick={() => onOpenChange(false)}
               >
                 {t('ztc.cards.cancel', 'Cancel')}
@@ -378,21 +378,27 @@ export function PelagoLocalBranchMergeDialog({
                 type="button"
                 size="sm"
                 variant="default"
-                disabled={loading || merging || !canConfirmMerge}
+                disabled={loading || busy || !canConfirmMerge}
                 data-pelago-local-merge-confirm=""
                 onClick={() => void handleConfirmMerge()}
               >
                 {merging ? (
                   <LoadingSpinner className="size-3.5" />
+                ) : isCompanyMode ? (
+                  <Check className="size-3.5" aria-hidden />
                 ) : (
                   <GitMerge className="size-3.5" aria-hidden />
                 )}
                 <span>
-                  {merging
-                    ? t('pelago.ide.localMerge.merging', 'Merging…')
-                    : t('pelago.ide.localMerge.confirmMergeBtn', 'Merge into {{branch}}', {
-                        branch: preview?.targetBranch || 'main'
-                      })}
+                  {isCompanyMode
+                    ? merging
+                      ? t('pelago.acceptCode.applying', 'Applying…')
+                      : t('pelago.acceptCode.confirmApplyBtn', 'Use these changes')
+                    : merging
+                      ? t('pelago.ide.localMerge.merging', 'Merging…')
+                      : t('pelago.ide.localMerge.confirmMergeBtn', 'Merge into {{branch}}', {
+                          branch: preview?.targetBranch || 'main'
+                        })}
                 </span>
               </Button>
             </div>

@@ -24,7 +24,7 @@ export function PelagoSectionTabsBar({
         onClick={() => onSelectSection('org')}
       >
         <GitBranch className="size-3.5" aria-hidden />
-        <span>{t('ztc.commandCenter.tabs.org', 'Org & Governance')}</span>
+        <span>{t('ztc.commandCenter.tabs.org', 'Organization')}</span>
         {pendingApprovalCount > 0 ? (
           <Badge
             variant="default"

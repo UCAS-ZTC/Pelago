@@ -8,7 +8,6 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoModelFinopsSummary } from '../../../../shared/ztc-bots/pelago-model-finops-types'
-import { normalizeBotOrg } from '../../../../shared/ztc-bots/pelago-org-tree'
 import { emitBotsChangedWindowEvent } from '@/lib/bots-changed-window-event'
 import type { PelagoOrgStateSnapshot } from './pelago-org-client'
 
@@ -273,12 +272,12 @@ describe('R1-17 + R1-45 reactive push, Single-Flight deduplication & bounded org
     render(<PelagoModelFabricSection target={{ kind: 'environment', environmentId: 'remote-1' }} />)
     await waitFor(() => {
       expect(
-        screen.getByText(/can only be managed directly on that desktop machine/i)
+        screen.getByText(/directly on that host desktop/i)
       ).toBeTruthy()
     })
   })
 
-  it('renders PelagoEmployeeOverviewTab with tierShareLabel (no double %%), refreshes on botsChanged(finops), and schedules zero 15s polling intervals', async () => {
+  it('renders PelagoEmployeeOverviewTab with plain-language model mix (no double %%), refreshes on botsChanged(finops), and schedules zero 15s polling intervals', async () => {
     const setIntervalSpy = vi.spyOn(globalThis, 'setInterval')
     const bot = {
       id: 'bot-emp',
@@ -292,7 +291,6 @@ describe('R1-17 + R1-45 reactive push, Single-Flight deduplication & bounded org
     render(
       <PelagoEmployeeOverviewTab
         bot={bot}
-        org={normalizeBotOrg(bot)}
         meta={{ roleBadge: null, subtitle: '' }}
         departmentName={null}
         managerBot={null}
@@ -304,10 +302,9 @@ describe('R1-17 + R1-45 reactive push, Single-Flight deduplication & bounded org
     )
 
     await waitFor(() => expect(mocks.fetchPelagoModelFinopsSummary).toHaveBeenCalledTimes(1))
-    // Verify tierShareLabel formatting has single '%' (no '%%').
+    // Verify plain-language mix line formatting has single '%' (no '%%').
     await waitFor(() => {
-      expect(screen.getByText('Economy share 50%')).toBeTruthy()
-      expect(screen.getByText('Balanced share 50%')).toBeTruthy()
+      expect(screen.getByText('About 50% on cost-saving models')).toBeTruthy()
     })
     expect(screen.queryByText(/%%/)).toBeNull()
 

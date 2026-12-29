@@ -92,7 +92,7 @@ export function McpServersPane({
         ) : (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin" />
-            <span>{t('settings.mcpServers.loading', 'Reading MCP servers…')}</span>
+            <span>{t('settings.mcpServers.loading', 'Loading connected tools…')}</span>
           </div>
         )}
       </div>
@@ -272,7 +272,7 @@ export function McpServersPane({
   const foundGroup =
     discovered.length > 0 ? (
       <SettingsGroup
-        title={t('settings.mcpServers.found.title', 'In your agents')}
+        title={t('settings.mcpServers.found.title', 'Found in other AI tools')}
         description={
           firstRun
             ? t('settings.mcpServers.found.summary', 'Found {{count}} servers in {{agents}}', {
@@ -313,7 +313,7 @@ export function McpServersPane({
     ) : null
   const addRow = (
     <McpAddServerRow
-      label={t('settings.mcpServers.addServer', 'Add a server')}
+      label={t('settings.mcpServers.addServer', 'Add tool')}
       onOpen={() => setAdding(true)}
     />
   )
@@ -365,7 +365,7 @@ export function McpServersPane({
       ) : (
         <>
           {firstRun ? foundGroup : null}
-          <SettingsGroup title={t('settings.mcpServers.yours', 'Yours')} action={refreshButton}>
+          <SettingsGroup title={t('settings.mcpServers.yours', 'Your tools')} action={refreshButton}>
             {own.map((server) => row(server, mcpServerLine(server)))}
             {addRow}
           </SettingsGroup>

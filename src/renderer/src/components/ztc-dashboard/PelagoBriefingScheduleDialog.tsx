@@ -1,4 +1,4 @@
-// Native Desktop Scheduled Operating Briefing settings dialog (daily/weekly schedule, mode, catch-up & IM dedup).
+// The one place to set the daily and weekly briefing: when, how it is written, and which chat apps get it too.
 import { useEffect, useRef, useState } from 'react'
 import { CalendarClock, Loader2, Sparkles, Zap } from 'lucide-react'
 import { toast } from 'sonner'
@@ -20,7 +20,6 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
-import { Switch } from '@/components/ui/switch'
 import { getIntlLocale } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
@@ -37,6 +36,13 @@ import {
   savePelagoGovernanceSettings,
   type PelagoOrgRpcTarget
 } from '../pelago-org/pelago-org-client'
+import { PelagoBriefingChannelsField } from './PelagoBriefingChannelsField'
+import { PelagoBriefingSwitchRow } from './PelagoBriefingSwitchRow'
+import {
+  readBriefingChannels,
+  saveBriefingChannel,
+  type BriefingChannel
+} from './pelago-briefing-channels'
 
 const WEEKDAYS = [
   { value: '1', key: 'pelago.digest.schedule.mon', fallback: 'Monday' },
@@ -46,6 +52,11 @@ const WEEKDAYS = [
   { value: '5', key: 'pelago.digest.schedule.fri', fallback: 'Friday' },
   { value: '6', key: 'pelago.digest.schedule.sat', fallback: 'Saturday' },
   { value: '0', key: 'pelago.digest.schedule.sun', fallback: 'Sunday' }
+] as const
+
+const MODES = [
+  { value: 'ai', icon: Sparkles, key: 'pelago.digest.modeAi', fallback: 'Summary by AI' },
+  { value: 'zero_token', icon: Zap, key: 'pelago.digest.modeZeroToken', fallback: 'Counts only (no AI)' }
 ] as const
 
 const TIME_HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/
@@ -77,6 +88,9 @@ export function PelagoBriefingScheduleDialog({
     normalizeOperatingDigestSchedule(initialSchedule)
   )
   const [status, setStatus] = useState<PelagoDesktopBriefingStatusResponse | null>(null)
+  /** As saved, and as shown; null while unread or not readable from this window. */
+  const [savedChannels, setSavedChannels] = useState<BriefingChannel[] | null>(null)
+  const [channels, setChannels] = useState<BriefingChannel[] | null>(null)
   const [saving, setSaving] = useState(false)
   const mountedRef = useRef(true)
   const dirtyRef = useRef(false)
@@ -116,6 +130,14 @@ export function PelagoBriefingScheduleDialog({
         }
       })
       .catch(() => undefined)
+    setSavedChannels(null)
+    setChannels(null)
+    void readBriefingChannels(target).then((read) => {
+      if (!cancelled && mountedRef.current && targetKeyRef.current === targetKey) {
+        setSavedChannels(read)
+        setChannels(read)
+      }
+    })
     return () => {
       cancelled = true
     }
@@ -147,6 +169,14 @@ export function PelagoBriefingScheduleDialog({
             { operatingDigestMode: mode, operatingDigestSchedule: cleanSchedule },
             target
           )
+          for (const channel of channels ?? []) {
+            // One briefing, one time: an app that gets it follows the time set here.
+            const time = cleanSchedule.dailyEnabled ? cleanSchedule.dailyTime : channel.time
+            const before = savedChannels?.find((entry) => entry.id === channel.id)
+            if (before?.on !== channel.on || (channel.on && before.time !== time)) {
+              await saveBriefingChannel(target, { ...channel, time })
+            }
+          }
           if (!mountedRef.current || targetKeyRef.current !== startedKey) {
             return
           }
@@ -155,7 +185,7 @@ export function PelagoBriefingScheduleDialog({
             return
           }
           toast.success(
-            t('pelago.digest.schedule.savedToast', 'Desktop scheduled briefing settings saved.')
+            t('pelago.digest.schedule.savedToast', 'Briefing settings saved.')
           )
           onClose()
         } catch (err) {
@@ -199,78 +229,62 @@ export function PelagoBriefingScheduleDialog({
           <DialogTitle>
             <span className="flex items-center gap-2">
               <CalendarClock className="size-4 shrink-0 text-primary" aria-hidden />
-              <span>{t('pelago.digest.schedule.title', 'Scheduled Desktop Briefings')}</span>
+              <span>{t('pelago.digest.schedule.title', 'Daily and weekly briefing')}</span>
             </span>
           </DialogTitle>
           <DialogDescription>
             {t(
               'pelago.digest.schedule.desc',
-              'Automatically generate daily and weekly executive briefing cards on your Home screen—works standalone without configuring Feishu or Telegram.'
+              'At the time you choose, Pelago sums up what your employees did and puts it on Home.'
             )}
           </DialogDescription>
         </DialogHeader>
 
         <div className="scrollbar-sleek min-h-0 flex-1 space-y-3 overflow-y-auto py-1 pr-1">
           <div className="space-y-2.5 rounded-lg border border-border bg-muted/20 p-3">
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <Label htmlFor="pelago-briefing-daily-switch" variant="control">
-                  {t('pelago.digest.schedule.dailyLabel', 'Daily Morning Briefing')}
-                </Label>
-                <p className="text-2xs text-muted-foreground">
-                  {t(
-                    'pelago.digest.schedule.dailyHint',
-                    'Generates a 24h operating summary card at your chosen local time.'
-                  )}
-                </p>
-              </div>
-              <Switch
-                id="pelago-briefing-daily-switch"
-                data-pelago-briefing-daily-switch=""
-                checked={schedule.dailyEnabled}
-                disabled={saving || offline}
-                onCheckedChange={(checked) =>
-                  updateSchedule((prev) => ({ ...prev, dailyEnabled: Boolean(checked) }))
-                }
-              />
-            </div>
+            <PelagoBriefingSwitchRow
+              id="pelago-briefing-daily-switch"
+              label={t('pelago.digest.schedule.dailyLabel', 'Daily briefing')}
+              hint={t(
+                'pelago.digest.schedule.dailyHint',
+                'The past 24 hours: what was done, what is stuck and what needs you.'
+              )}
+              checked={schedule.dailyEnabled}
+              disabled={saving || offline}
+              onChange={(dailyEnabled) => updateSchedule((prev) => ({ ...prev, dailyEnabled }))}
+            />
             {schedule.dailyEnabled ? (
               <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-2">
                 <Label htmlFor="pelago-briefing-daily-time" variant="dialog-muted">
-                  {t('pelago.digest.schedule.timeLabel', 'Local generation time')}
+                  {t('pelago.digest.schedule.timeLabel', 'Time')}
                 </Label>
                 <Input
-                  id="pelago-briefing-daily-time" data-pelago-briefing-daily-time="" type="time"
-                  variant="code" density="compact" value={schedule.dailyTime} disabled={saving || offline}
-                  onChange={(e) => handleTimeChange('dailyTime', e.target.value)} className="w-32"
+                  id="pelago-briefing-daily-time"
+                  data-pelago-briefing-daily-time=""
+                  type="time"
+                  variant="code"
+                  density="compact"
+                  value={schedule.dailyTime}
+                  disabled={saving || offline}
+                  onChange={(e) => handleTimeChange('dailyTime', e.target.value)}
+                  className="w-32"
                 />
               </div>
             ) : null}
           </div>
 
           <div className="space-y-2.5 rounded-lg border border-border bg-muted/20 p-3">
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <Label htmlFor="pelago-briefing-weekly-switch" variant="control">
-                  {t('pelago.digest.schedule.weeklyLabel', 'Weekly Operating Review')}
-                </Label>
-                <p className="text-2xs text-muted-foreground">
-                  {t(
-                    'pelago.digest.schedule.weeklyHint',
-                    'Generates a 7-day progress, blocker, and cost review card once a week.'
-                  )}
-                </p>
-              </div>
-              <Switch
-                id="pelago-briefing-weekly-switch"
-                data-pelago-briefing-weekly-switch=""
-                checked={schedule.weeklyEnabled}
-                disabled={saving || offline}
-                onCheckedChange={(checked) =>
-                  updateSchedule((prev) => ({ ...prev, weeklyEnabled: Boolean(checked) }))
-                }
-              />
-            </div>
+            <PelagoBriefingSwitchRow
+              id="pelago-briefing-weekly-switch"
+              label={t('pelago.digest.schedule.weeklyLabel', 'Weekly briefing')}
+              hint={t(
+                'pelago.digest.schedule.weeklyHint',
+                'The past 7 days: what was finished, what needs you and what the models cost.'
+              )}
+              checked={schedule.weeklyEnabled}
+              disabled={saving || offline}
+              onChange={(weeklyEnabled) => updateSchedule((prev) => ({ ...prev, weeklyEnabled }))}
+            />
             {schedule.weeklyEnabled ? (
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2">
                 <Select
@@ -281,106 +295,108 @@ export function PelagoBriefingScheduleDialog({
                   }
                 >
                   <SelectTrigger
-                    size="sm" density="compact" className="w-32" data-pelago-briefing-weekly-day=""
-                    aria-label={t('pelago.digest.schedule.weeklyLabel', 'Weekly Operating Review')}
+                    size="sm"
+                    density="compact"
+                    className="w-32"
+                    data-pelago-briefing-weekly-day=""
+                    aria-label={t('pelago.digest.schedule.weeklyLabel', 'Weekly briefing')}
                   >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {WEEKDAYS.map((day) => (
-                      <SelectItem key={day.value} value={day.value}>{t(day.key, day.fallback)}</SelectItem>
+                      <SelectItem key={day.value} value={day.value}>
+                        {t(day.key, day.fallback)}
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
                 <Input
-                  type="time" variant="code" density="compact" className="w-32"
-                  aria-label={t('pelago.digest.schedule.timeLabel', 'Local generation time')}
-                  data-pelago-briefing-weekly-time="" value={schedule.weeklyTime}
-                  disabled={saving || offline} onChange={(e) => handleTimeChange('weeklyTime', e.target.value)}
+                  type="time"
+                  variant="code"
+                  density="compact"
+                  className="w-32"
+                  aria-label={t('pelago.digest.schedule.timeLabel', 'Time')}
+                  data-pelago-briefing-weekly-time=""
+                  value={schedule.weeklyTime}
+                  disabled={saving || offline}
+                  onChange={(e) => handleTimeChange('weeklyTime', e.target.value)}
                 />
               </div>
             ) : null}
           </div>
 
+          {channels ? (
+            <PelagoBriefingChannelsField
+              channels={channels}
+              withHome={schedule.dailyEnabled}
+              disabled={saving || offline}
+              onChange={setChannels}
+              onLeave={onClose}
+            />
+          ) : null}
+
           <div className="space-y-2 rounded-lg border border-border bg-muted/20 p-3">
             <div className="text-xs font-medium text-foreground">
-              {t('pelago.digest.modeSectionLabel', 'Briefing Mode (Desktop & IM)')}
+              {t('pelago.digest.modeSectionLabel', 'How it is written')}
             </div>
             <div
               role="group"
-              aria-label={t('pelago.digest.modeSectionLabel', 'Briefing Mode (Desktop & IM)')}
+              aria-label={t('pelago.digest.modeSectionLabel', 'How it is written')}
               className="grid grid-cols-1 gap-2 sm:grid-cols-2"
             >
-              <Button
-                type="button" size="sm" variant={mode === 'ai' ? 'default' : 'outline'}
-                aria-pressed={mode === 'ai'} disabled={saving || offline}
-                onClick={() => updateMode('ai')} className="min-w-0 justify-start"
-              >
-                <Sparkles className="size-3.5 shrink-0" aria-hidden />
-                <span className="truncate">{t('pelago.digest.modeAi', 'AI Executive Summary')}</span>
-              </Button>
-              <Button
-                type="button" size="sm" variant={mode === 'zero_token' ? 'default' : 'outline'}
-                aria-pressed={mode === 'zero_token'} disabled={saving || offline}
-                onClick={() => updateMode('zero_token')} className="min-w-0 justify-start"
-              >
-                <Zap className="size-3.5 shrink-0" aria-hidden />
-                <span className="truncate">{t('pelago.digest.modeZeroToken', 'Counts only (no AI)')}</span>
-              </Button>
+              {MODES.map(({ value, icon: Icon, key, fallback }) => (
+                <Button
+                  key={value}
+                  type="button"
+                  size="sm"
+                  variant={mode === value ? 'default' : 'outline'}
+                  aria-pressed={mode === value}
+                  disabled={saving || offline}
+                  onClick={() => updateMode(value)}
+                  className="min-w-0 justify-start"
+                >
+                  <Icon className="size-3.5 shrink-0" aria-hidden />
+                  <span className="truncate">{t(key, fallback)}</span>
+                </Button>
+              ))}
             </div>
           </div>
 
           <div className="space-y-2.5 rounded-lg border border-border bg-muted/20 p-3">
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <Label htmlFor="pelago-briefing-catchup-switch" variant="control">
-                  {t('pelago.digest.schedule.catchupLabel', 'Catch up on wake / startup')}
-                </Label>
-                <p className="text-2xs text-muted-foreground">
-                  {t(
-                    'pelago.digest.schedule.catchupHint',
-                    'If your computer was asleep at the scheduled time, generate the missed briefing automatically once you open Pelago.'
-                  )}
-                </p>
-              </div>
-              <Switch
-                id="pelago-briefing-catchup-switch"
-                data-pelago-briefing-catchup-switch=""
-                checked={schedule.catchUpMissed}
-                disabled={saving || offline}
-                onCheckedChange={(checked) =>
-                  updateSchedule((prev) => ({ ...prev, catchUpMissed: Boolean(checked) }))
-                }
-              />
-            </div>
-            <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-2">
-              <Label htmlFor="pelago-briefing-pin-switch" variant="control">
-                {t('pelago.digest.pinGenerated', 'Pin generated digest')}
-              </Label>
-              <Switch
+            <PelagoBriefingSwitchRow
+              id="pelago-briefing-catchup-switch"
+              label={t('pelago.digest.schedule.catchupLabel', 'Make up for a missed briefing')}
+              hint={t(
+                'pelago.digest.schedule.catchupHint',
+                'If the computer was off or asleep at that time, the briefing is made the next time you open Pelago.'
+              )}
+              checked={schedule.catchUpMissed}
+              disabled={saving || offline}
+              onChange={(catchUpMissed) => updateSchedule((prev) => ({ ...prev, catchUpMissed }))}
+            />
+            <div className="border-t border-border/60 pt-2">
+              <PelagoBriefingSwitchRow
                 id="pelago-briefing-pin-switch"
+                label={t('pelago.digest.pinGenerated', 'Keep it at the top of Home')}
                 checked={schedule.pinGenerated}
                 disabled={saving || offline}
-                onCheckedChange={(checked) =>
-                  updateSchedule((prev) => ({ ...prev, pinGenerated: Boolean(checked) }))
-                }
+                onChange={(pinGenerated) => updateSchedule((prev) => ({ ...prev, pinGenerated }))}
               />
             </div>
           </div>
 
-          <p className="rounded-md border border-border/60 bg-background/70 px-2.5 py-2 text-2xs text-muted-foreground">
-            {t(
-              'pelago.digest.schedule.imDedupNote',
-              'If Feishu or Telegram briefing push is also enabled, it automatically reuses the same generated briefing with zero duplicate model cost.'
-            )}
-            {lastDaily || lastWeekly ? (
-              <span className="mt-1 block text-foreground/80">
-                {lastDaily ? t('pelago.digest.schedule.lastDaily', 'Last daily auto-briefing: {{time}}', { time: lastDaily }) : null}
-                {lastDaily && lastWeekly ? ' · ' : null}
-                {lastWeekly ? t('pelago.digest.schedule.lastWeekly', 'Last weekly auto-review: {{time}}', { time: lastWeekly }) : null}
-              </span>
-            ) : null}
-          </p>
+          {lastDaily || lastWeekly ? (
+            <p className="px-1 text-2xs text-muted-foreground">
+              {lastDaily
+                ? t('pelago.digest.schedule.lastDaily', 'Last daily briefing: {{time}}', { time: lastDaily })
+                : null}
+              {lastDaily && lastWeekly ? ' · ' : null}
+              {lastWeekly
+                ? t('pelago.digest.schedule.lastWeekly', 'Last weekly briefing: {{time}}', { time: lastWeekly })
+                : null}
+            </p>
+          ) : null}
         </div>
 
         <DialogFooter className="shrink-0">

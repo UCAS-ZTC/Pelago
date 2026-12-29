@@ -1,15 +1,11 @@
 // RPC methods for ZTC Event Engine rule CRUD (`events.rules.*`) with Pelago governance & audit hooks.
-import {
-  ZtcEventRuleDeleteParams,
-  ZtcEventRuleToggleParams,
-  ZtcEventRuleUpsertParams,
-  ZtcEventRulesListParams
-} from '../../../../shared/ztc-events/ztc-event-schema'
+import { ZtcEventRuleDeleteParams, ZtcEventRuleToggleParams, ZtcEventRuleUpsertParams } from '../../../../shared/ztc-events/ztc-event-schema'
 import type { ZtcEventRoute } from '../../../../shared/ztc-events/ztc-event-types'
 import {
   authorizePelagoGovernance,
   resolveCallerBotFromRpc
 } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
+import { routesWithEmployeeIds } from '../../../bots/pelago-org/pelago-governance-route-scope'
 import { analyzePipelineSecurityScope } from '../../../bots/pelago-pipelines/pelago-pipeline-security-scope'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { assertHostDesktopOwner } from './bots-caller-gates'
@@ -170,19 +166,12 @@ async function queueOrAuditRule(
 
 export const ZTC_EVENT_RULE_METHODS = [
   defineMethod({
-    name: 'events.rules.list',
-    permission: 'workspace',
-    params: ZtcEventRulesListParams,
-    handler: async (_params, context) => ({
-      rules: await context.runtime.ztcEvents.engine.listRules()
-    })
-  }),
-  defineMethod({
     name: 'events.rules.upsert',
     permission: 'workspace',
     params: ZtcEventRuleUpsertParams,
     handler: async (params, context) => {
-      const { callerSessionId, botToken, reason, ...ruleInput } = params
+      const { callerSessionId, botToken, reason, ...given } = params
+      const ruleInput = { ...given, routes: routesWithEmployeeIds(given.routes, context.runtime.bots.list()) }
       const prev = ruleInput.id
         ? ((await context.runtime.ztcEvents.engine.listRules()).find(
             (r) => r.id === ruleInput.id

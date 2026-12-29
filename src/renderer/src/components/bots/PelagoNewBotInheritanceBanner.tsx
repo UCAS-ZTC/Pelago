@@ -46,14 +46,14 @@ export function PelagoNewBotInheritanceBanner({
     defaults?.defaultInheritSharedSoul !== false ||
     defaults?.defaultInheritSharedMemory !== false
   ) {
-    parts.push(t('ztc.shared.newBotBanner.soulMemory', 'Shared SOUL & Memory'))
+    parts.push(t('ztc.shared.newBotBanner.soulMemory', 'Company guidelines & memory'))
   }
   if (defaults?.defaultHostMcpEnabled !== false) {
     const mcpCount = mcpList?.servers.length ?? 0
     parts.push(
       mcpCount > 0
-        ? t('ztc.shared.newBotBanner.hostMcp', '{{count}} Host MCPs', { count: mcpCount })
-        : t('ztc.shared.newBotBanner.hostMcpAny', 'Host MCP Tools')
+        ? t('ztc.shared.newBotBanner.hostMcp', '{{count}} connected tools', { count: mcpCount })
+        : t('ztc.shared.newBotBanner.hostMcpAny', 'Connected tools on this computer')
     )
   }
   if (
@@ -61,12 +61,12 @@ export function PelagoNewBotInheritanceBanner({
     google.status === 'ready' &&
     google.google.accounts.length > 0
   ) {
-    parts.push(t('ztc.shared.newBotBanner.google', 'Google Access'))
+    parts.push(t('ztc.shared.newBotBanner.google', 'Google account'))
   }
   const skillCount = hub?.sharedSkills.length ?? 0
   if (defaults?.defaultInheritSharedSkills !== false && skillCount > 0) {
     parts.push(
-      t('ztc.shared.newBotBanner.skills', '{{count}} Shared Skills', { count: skillCount })
+      t('ztc.shared.newBotBanner.skills', '{{count}} shared skills', { count: skillCount })
     )
   }
 
@@ -80,12 +80,12 @@ export function PelagoNewBotInheritanceBanner({
       <div className="flex min-w-0 items-center gap-1.5">
         <Layers className="size-3.5 shrink-0 text-primary" />
         <span className="truncate">
-          {t('ztc.shared.newBotBanner.prefix', 'Inherits automatically: ')}
+          {t('ztc.shared.newBotBanner.prefix', 'Automatically gets: ')}
           <span className="text-foreground">{parts.join(' · ')}</span>
         </span>
       </div>
       <Button type="button" size="xs" variant="link-muted" onClick={handleCustomize}>
-        {t('ztc.shared.newBotBanner.customize', 'Customize defaults')}
+        {t('ztc.shared.newBotBanner.customize', 'Edit company defaults')}
       </Button>
     </div>
   )

@@ -657,6 +657,14 @@ describe('R2-01 & R2-08 Unified control-plane RPC gates (5 caller profiles x 2 h
             { worktree: 'wt-1' } as never,
             ctx
           )
+      },
+      {
+        label: 'git.setLocalIdentity',
+        invoke: (ctx) =>
+          GIT_BRANCH_METHODS.find((m) => m.name === 'git.setLocalIdentity')!.handler(
+            { worktree: 'wt-1', name: 'Pelago' } as never,
+            ctx
+          )
       }
     ]
 

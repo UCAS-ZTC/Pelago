@@ -2,7 +2,7 @@ import { isTuiAgent } from '../catalog/tui-agent-config'
 import {
   agentPermissionChoices,
   applyAllAgentsPermission,
-  hasTypedAgentPermission,
+  NEW_INSTALL_AGENT_PERMISSION,
   type AgentPermissionChoice,
   type AgentPermissionGlobalSettings
 } from '../permissions/tui-agent-permission-choice'
@@ -13,11 +13,12 @@ export type AgentPermissionSeed = {
   overrides: Partial<Record<string, AgentPermissionChoice>>
 }
 
-/** A host nobody has chosen a permission on: the product default for every agent. */
+/** A host nobody has chosen a permission on: the product default for every agent, which was Full
+ *  access on hosts set up by an earlier version. */
 export function isUntouchedAgentPermission(settings: AgentPermissionGlobalSettings): boolean {
+  const choice = settings.agentPermissionDefault
   return (
-    hasTypedAgentPermission(settings) &&
-    settings.agentPermissionDefault === 'full-access' &&
+    (choice === NEW_INSTALL_AGENT_PERMISSION || choice === 'full-access') &&
     Object.keys(settings.agentPermissionOverrides ?? {}).length === 0
   )
 }

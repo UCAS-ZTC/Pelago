@@ -348,6 +348,7 @@ export function PelagoWelcomeDialog({
             chiefBot={chiefBot}
             repoCount={repoCount}
             defaultBotAgent={defaultBotAgent}
+            modelServiceLabel={fabricProviders.find((p) => p.enabled)?.label ?? null}
             chiefName={chiefName}
             onChiefNameChange={(v) => {
               setChiefNameOverride(v)

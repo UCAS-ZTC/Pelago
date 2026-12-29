@@ -37,6 +37,7 @@ import {
 } from './im-bridge-inbound-types'
 import type { ImBridgePairingStore } from './im-bridge-pairing-store'
 import { handleImPipelineCommand, type ImPipelineCommandDeps } from './im-bridge-pipeline-command'
+import { imReplyWords, type ImReplyWords } from './im-bridge-reply-words'
 import { handleImSlashApprovalCommand, type ImSlashApprovalDeps } from './im-bridge-slash-approval'
 
 export type ImPendingInlineApprovalSummary = {
@@ -56,8 +57,8 @@ export type ImCommandRouterDeps = ImSlashApprovalDeps & {
   listPendingInlineApprovals: () => Promise<readonly ImPendingInlineApprovalSummary[]>
   isBotSessionWorking: (sessionId: string) => boolean
   setActiveBotId: (channel: ImInboundMessage['channel'], botId: string) => Promise<void>
-  stopBotSession: (bot: Bot) => Promise<{ stopped: boolean; message: string }>
-  switchBotModel: (bot: Bot, spec: ParsedImModelSpec) => Promise<string>
+  stopBotSession: (bot: Bot, words: ImReplyWords) => Promise<{ stopped: boolean; message: string }>
+  switchBotModel: (bot: Bot, spec: ParsedImModelSpec, words: ImReplyWords) => Promise<string>
   repushPendingApprovals?: (channel: ImInboundMessage['channel']) => Promise<number>
   pipelines?: ImPipelineCommandDeps
   generateBriefing?: (args: {
@@ -76,6 +77,8 @@ export type ImCommandResult = {
 
 export class ImBridgeCommandRouter {
   constructor(private readonly deps: ImCommandRouterDeps) {}
+
+  private get words(): ImReplyWords { return imReplyWords(this.deps.getLocale?.()) }
 
   private async safeRead<T>(
     task: () => Promise<readonly T[]>,
@@ -161,13 +164,13 @@ export class ImBridgeCommandRouter {
         result = await this.handleModel(cmd, context)
         break
       case 'pipeline':
-        result = await handleImPipelineCommand(this.deps.pipelines, cmd)
+        result = await handleImPipelineCommand(this.deps.pipelines, cmd, this.words)
         break
       default:
         result = {
           handled: true,
           markdown: true,
-          replyText: `Unknown command \`/${cmd.name}\`. Send \`/help\` for supported commands.`
+          replyText: this.words.unknownCommand(sanitizeImInlineText(cmd.name, 32))
         }
     }
     return this.scrubResult(result)
@@ -202,7 +205,8 @@ export class ImBridgeCommandRouter {
         pendingApprovalCount: proposals.length + inlineApprovals.length + externalCliAsks.length,
         activeTargetBotId: activeTarget?.id,
         isBotSessionWorking: (sid) => this.deps.isBotSessionWorking(sid),
-        degraded: degraded.flag
+        degraded: degraded.flag,
+        words: this.words
       })
     }
   }
@@ -250,8 +254,8 @@ export class ImBridgeCommandRouter {
       return {
         handled: true,
         replyText: degraded.flag
-          ? 'No pending approvals found (some stores temporarily unavailable).'
-          : 'No pending governance proposals or tool approvals.'
+          ? `${this.words.nothingToApprove} ${this.words.someUnreadable}`
+          : this.words.nothingToApprove
       }
     }
     const repushed = this.deps.repushPendingApprovals
@@ -260,17 +264,17 @@ export class ImBridgeCommandRouter {
     return {
       handled: true,
       markdown: true,
-      replyText: formatImApprovalsReply(proposals, inlineApprovals, repushed, externalCliAsks)
+      replyText: formatImApprovalsReply(proposals, inlineApprovals, repushed, externalCliAsks, this.words)
     }
   }
 
   private async handleSwitchTarget(channel: ImInboundMessage['channel'], cmd: ImSlashCommand): Promise<ImCommandResult> {
-    if (!cmd.rawArgs) { return { handled: true, replyText: 'Usage: /to <employee-name-or-$chief>' } }
+    if (!cmd.rawArgs) { return { handled: true, replyText: this.words.toUsage } }
     const departments = await this.deps.listDepartments().catch(() => [])
     const bot = resolveImBotBySelector(this.deps.listBots(), cmd.rawArgs, departments)
-    if (!bot) { return { handled: true, replyText: `Employee not found: ${sanitizeImInlineText(cmd.rawArgs, 64)}` } }
+    if (!bot) { return { handled: true, replyText: this.words.employeeNotFound(sanitizeImInlineText(cmd.rawArgs, 64)) } }
     await this.deps.setActiveBotId(channel, bot.id)
-    return { handled: true, markdown: true, replyText: `Target employee switched to **${sanitizeImInlineText(bot.name, 64)}** (\`${bot.agent}\`).` }
+    return { handled: true, markdown: true, replyText: this.words.talkingTo(sanitizeImInlineText(bot.name, 64)) }
   }
 
   private async handleStop(cmd: ImSlashCommand, context: { activeBotId?: string; defaultBotId?: string }): Promise<ImCommandResult> {
@@ -278,8 +282,8 @@ export class ImBridgeCommandRouter {
     const bot = resolveDefaultImBot(this.deps.listBots(), {
       overrideSelector: cmd.rawArgs || undefined, activeBotId: context.activeBotId, defaultBotId: context.defaultBotId, departments
     })
-    if (!bot) { return { handled: true, replyText: 'No matching employee found to stop.' } }
-    const res = await this.deps.stopBotSession(bot)
+    if (!bot) { return { handled: true, replyText: this.words.nobodyToStop } }
+    const res = await this.deps.stopBotSession(bot, this.words)
     return { handled: true, replyText: res.message }
   }
 
@@ -287,12 +291,12 @@ export class ImBridgeCommandRouter {
     const bots = this.deps.listBots()
     const departments = await this.deps.listDepartments().catch(() => [])
     const { bot: targetBot, rawSpec } = resolveModelCommandArgs(bots, departments, cmd, context)
-    if (!targetBot) { return { handled: true, replyText: 'Employee not found for /model.' } }
-    if (!rawSpec) { return { handled: true, markdown: true, replyText: formatImModelInspectReply(targetBot) } }
+    if (!targetBot) { return { handled: true, replyText: this.words.employeeNotFound(sanitizeImInlineText(cmd.rawArgs, 64)) } }
+    if (!rawSpec) { return { handled: true, markdown: true, replyText: formatImModelInspectReply(targetBot, this.words) } }
     const parsed = parseImModelSpec(rawSpec)
     if (!parsed) {
-      return { handled: true, replyText: `Invalid model spec "${sanitizeImInlineText(rawSpec, 64)}". Examples: claude, codex, pelago-direct, deepseek/deepseek-chat` }
+      return { handled: true, replyText: this.words.badModel(sanitizeImInlineText(rawSpec, 64)) }
     }
-    return { handled: true, markdown: true, replyText: await this.deps.switchBotModel(targetBot, parsed) }
+    return { handled: true, markdown: true, replyText: await this.deps.switchBotModel(targetBot, parsed, this.words) }
   }
 }

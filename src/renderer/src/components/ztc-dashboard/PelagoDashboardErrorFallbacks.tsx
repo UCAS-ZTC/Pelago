@@ -107,7 +107,7 @@ export function PelagoCardErrorFallback({
       </div>
       <div className="space-y-1">
         <div className="text-xs font-semibold text-foreground">
-          {t('pelago.cards.renderErrorTitle', 'Card failed to render')}
+          {t('pelago.cards.renderErrorTitle', 'Card render error')}
         </div>
         <p className="max-w-[34ch] truncate text-3xs text-muted-foreground">
           {card.title || card.cardId}
@@ -130,7 +130,7 @@ export function PelagoCardErrorFallback({
           ) : (
             <Trash2 className="size-3" aria-hidden />
           )}
-          <span>{t('pelago.cards.removeCard', 'Remove')}</span>
+          <span>{t('pelago.cards.removeCard', 'Remove card')}</span>
         </Button>
       </div>
     </article>

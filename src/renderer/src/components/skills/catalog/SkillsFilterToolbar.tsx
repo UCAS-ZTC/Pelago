@@ -112,14 +112,14 @@ export function SkillsFilterToolbar({
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuLabel>
-                    {t('auto.components.skills.SkillsPage.filterProvider', 'Filter by agent')}
+                    {t('auto.components.skills.SkillsPage.filterProvider', 'Filter by tool')}
                   </DropdownMenuLabel>
                   <DropdownMenuRadioGroup
                     value={filters.agent}
                     onValueChange={(agent) => onFiltersChange({ ...filters, agent })}
                   >
                     <DropdownMenuRadioItem value="all">
-                      {t('auto.components.skills.filter.allAgents', 'All agents')}
+                      {t('auto.components.skills.filter.allAgents', 'All')}
                     </DropdownMenuRadioItem>
                     {agentOptions.map((option) => (
                       <DropdownMenuRadioItem key={option.id} value={option.id}>

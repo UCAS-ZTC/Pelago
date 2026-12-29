@@ -1,7 +1,7 @@
 // V22-01 security & functional tests: read-only registered workspaces for Pelago Direct bots & repo list.
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type { Bot } from '../../shared/bot-types'
@@ -410,5 +410,39 @@ describe('[V22-01] Pelago Direct read-only workspace tools, extract_grounded & s
     })
     expect(refreshedExternal.readonlyAllowedDirs).not.toContain(realProj)
     expect(refreshedExternal.standingInstructions ?? '').not.toContain(realProj)
+
+    // A manager may look into the homes of the employees below them, for as long as they are below them.
+    const colleague = async (id: string, org: Bot['org']): Promise<Bot> => {
+      await mkdir(join(botsRoot, id), { recursive: true })
+      return { ...bot, id, name: id, folder: id, org }
+    }
+    const lead: Bot = { ...bot, org: { role: 'lead' } }
+    const member = await colleague('bot-member', { role: 'member', managerBotId: lead.id })
+    const peer = await colleague('bot-peer', { role: 'member' })
+    const homesFor = async (liveBot: Bot, others: Bot[], actsForOwner = true) => {
+      const { readonlyAllowedDirs, subordinateHomes, standingInstructions } =
+        await refreshDirectStandingInstructions({
+          sessionId: record.sessionId,
+          record,
+          launchDirectory: botHome,
+          readOnlyMode: null,
+          liveBot,
+          actsForOwner,
+          fallbackStandingInstructions: null,
+          sources,
+          listBots: () => [liveBot, ...others],
+          botsRoot
+        })
+      const homes = (subordinateHomes ?? []).map((folder) => basename(folder))
+      expect(subordinateHomes?.every((folder) => readonlyAllowedDirs?.includes(folder)) ?? true).toBe(true)
+      expect(Boolean(standingInstructions?.includes('Work Folders of the Employees Below You'))).toBe(
+        homes.length > 0
+      )
+      return homes
+    }
+    expect(await homesFor(lead, [member, peer])).toEqual(['bot-member'])
+    expect(await homesFor(lead, [{ ...member, org: { role: 'member' } }, peer])).toEqual([])
+    expect(await homesFor({ ...lead, org: { role: 'member' } }, [member, peer])).toEqual([])
+    expect(await homesFor(lead, [member, peer], false)).toEqual([])
   })
 })

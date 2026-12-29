@@ -38,7 +38,7 @@ describe('P1-5: Pipeline Studio Editor & Run Trace UI', () => {
         onRename={onRename}
       />
     )
-    const input = screen.getByLabelText(/Step ID/i) as HTMLInputElement
+    const input = screen.getByLabelText(/Number for references/i) as HTMLInputElement
     expect(input.value).toBe('step_1')
 
     // Duplicate ID rejected
@@ -62,7 +62,7 @@ describe('P1-5: Pipeline Studio Editor & Run Trace UI', () => {
         onAdd={onAdd}
       />
     )
-    const trigger = screen.getByRole('button', { name: /Add Node/i })
+    const trigger = screen.getByRole('button', { name: /Add a step/i })
     expect(trigger).toBeTruthy()
     expect((trigger as HTMLButtonElement).disabled).toBe(false)
   })
@@ -87,12 +87,14 @@ describe('P1-5: Pipeline Studio Editor & Run Trace UI', () => {
     }
 
     render(<Harness />)
-    const outputKeyInput = screen.getByLabelText(/Output Key/i)
+    fireEvent.click(screen.getByRole('button', { name: /More settings/ }))
+    const outputKeyInput = screen.getByLabelText(/Keep the result under a name/i)
     fireEvent.change(outputKeyInput, { target: { value: 'release_notes' } })
     expect(screen.getByTestId('out-key').textContent).toBe('release_notes')
 
     // Click workspace path chip inserts {{workspace.path}}
-    fireEvent.click(screen.getByRole('button', { name: '{{workspace.path}}' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Quote a detail in your words' }))
+    fireEvent.click(screen.getByRole('button', { name: 'project folder' }))
     expect(screen.getByTestId('prompt').textContent).toContain('{{workspace.path}}')
   })
 
@@ -136,7 +138,7 @@ describe('P1-5: Pipeline Studio Editor & Run Trace UI', () => {
   it('collapses Rendered Prompt by default and expands to display full prompt text', () => {
     render(<PelagoRunStepPromptBlock renderedPrompt="Real rendered prompt with [MARKER-P15]" />)
     expect(screen.queryByText(/MARKER-P15/)).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: /Rendered Prompt/i }))
+    fireEvent.click(screen.getByRole('button', { name: /What the employee was asked/i }))
     expect(screen.getByText(/MARKER-P15/)).toBeTruthy()
   })
 
@@ -186,7 +188,7 @@ describe('P1-5: Pipeline Studio Editor & Run Trace UI', () => {
       scheduleInputEntries: [],
       defaultStateEntries: [],
       rootNode: { id: 'root', kind: 'sequence', steps: sampleSteps },
-      messages: { nameRequired: 'Required', invalidCostCap: 'Invalid' }
+      messages: { nameRequired: 'Required', invalidCostCap: 'Invalid', stepNeedsWords: (title) => `${title}?` }
     })
     expect(bound.ok).toBe(true)
     if (bound.ok) {
@@ -208,7 +210,7 @@ describe('P1-5: Pipeline Studio Editor & Run Trace UI', () => {
       scheduleInputEntries: [],
       defaultStateEntries: [],
       rootNode: { id: 'root', kind: 'sequence', steps: sampleSteps },
-      messages: { nameRequired: 'Required', invalidCostCap: 'Invalid' }
+      messages: { nameRequired: 'Required', invalidCostCap: 'Invalid', stepNeedsWords: (title) => `${title}?` }
     })
     expect(unbound.ok).toBe(true)
     if (unbound.ok) {

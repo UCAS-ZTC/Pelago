@@ -44,7 +44,7 @@ export function resolvePelagoTopBarTitle({
       return t('pelago.nav.sharedBrain', 'Shared Brain')
     }
     if (ztcSection === 'pipelines') {
-      return t('pelago.nav.pipelines', 'Pipelines')
+      return t('pelago.nav.pipelines', 'Workflows')
     }
     if (ztcSection === 'events') {
       return t('pelago.nav.events', 'Events')
@@ -61,7 +61,7 @@ export function resolvePelagoTopBarTitle({
     return activeIdeWorkspaceLabel ?? t('pelago.nav.projects', 'Projects')
   }
   if (activeView === 'automations') {
-    return t('pelago.nav.schedules', 'Schedules')
+    return t('pelago.nav.automations', 'Automations')
   }
   if (activeView === 'skills') {
     return t('pelago.nav.skills', 'Skills')
@@ -192,13 +192,13 @@ export function buildPelagoTopBarSubNav({
     tabs: [
       {
         id: 'automations',
-        label: t('pelago.nav.schedules', 'Schedules'),
+        label: t('pelago.nav.schedules', 'Overview'),
         active: activeView === 'automations',
         onClick: () => runNav((s) => s.openAutomationsPage())
       },
       {
         id: 'pipelines',
-        label: t('pelago.nav.pipelines', 'Pipelines'),
+        label: t('pelago.nav.pipelines', 'Workflows'),
         active: activeView === 'ztc-dashboard' && ztcSection === 'pipelines',
         onClick: () => runNav((s) => s.openZtcDashboardPage('pipelines'))
       },

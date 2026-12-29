@@ -167,7 +167,7 @@ export function usePelagoPipelineActions({
             t('pelago.pipelines.proposedNotice', 'Submitted. It takes effect after you approve it.')
           )
         } else {
-          toast.success(t('pelago.pipelines.duplicated', 'Duplicated pipeline.'))
+          toast.success(t('pelago.pipelines.duplicated', 'Duplicated workflow.'))
         }
         onRefresh()
         return true
@@ -175,7 +175,7 @@ export function usePelagoPipelineActions({
         toast.error(
           err instanceof Error
             ? err.message
-            : t('pelago.pipelines.saveFailed', 'Failed to save pipeline.')
+            : t('pelago.pipelines.saveFailed', 'Failed to save workflow.')
         )
         return false
       }
@@ -216,7 +216,7 @@ export function usePelagoPipelineActions({
         )
       } else {
         toast.success(
-          t('pelago.pipelines.exportedBlueprint', 'Exported pipeline {{file}}.', {
+          t('pelago.pipelines.exportedBlueprint', 'Exported workflow {{file}}.', {
             file: exported.filename
           })
         )
@@ -225,7 +225,7 @@ export function usePelagoPipelineActions({
       toast.error(
         err instanceof Error
           ? err.message
-          : t('pelago.pipelines.exportFailed', 'Could not export the pipeline.')
+          : t('pelago.pipelines.exportFailed', 'Could not export the workflow.')
       )
     }
   }

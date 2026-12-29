@@ -125,10 +125,10 @@ export const getPelagoQuotaBarSearchEntries = createLocalizedCatalog((): Setting
 export const getPelagoShellAppearanceSearchEntries = createLocalizedCatalog(
   (): SettingsSearchEntry[] => [
     {
-      title: translate('pelago.settings.avatarStyleTitle', 'Employee avatar style'),
+      title: translate('pelago.settings.avatarStyleTitle', 'Employee pictures'),
       description: translate(
         'pelago.settings.avatarStyleDesc',
-        'Show geometric theme-matched monograms or cartoon mascots. Custom uploaded photos always take priority.'
+        'Show the picture chosen when hiring, or the first letter of the name on a colour. A photo you upload is always shown.'
       ),
       keywords: [...PELAGO_AVATAR_STYLE_KEYWORDS]
     },
