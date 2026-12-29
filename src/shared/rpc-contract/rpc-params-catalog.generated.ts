@@ -1433,6 +1433,14 @@ import {
   PelagoWindowsExplorerContextMenuStatusParams
 } from '../ztc-bots/pelago-windows-explorer-context-menu-contract'
 import {
+  PelagoWorkflowDraftAnswerParams,
+  PelagoWorkflowDraftCreateParams,
+  PelagoWorkflowDraftGetParams,
+  PelagoWorkflowDraftListParams,
+  PelagoWorkflowDraftTrialParams,
+  PelagoWorkflowOwnToolsParams
+} from '../ztc-bots/pelago-workflow-rpc-params'
+import {
   ZtcSharedEmptyParams,
   ZtcSharedGetParams,
   ZtcSharedMemoryAddParams,
@@ -2622,12 +2630,19 @@ export const RPC_PARAMS_BY_METHOD = {
   'pelago.models.setOverride': PelagoModelSetOverrideParams,
   'pelago.pipelines.delete': PelagoPipelineDeleteParams,
   'pelago.pipelines.detectTestCommand': PelagoPipelineDetectTestCommandParams,
+  'pelago.pipelines.drafts.confirm': PelagoWorkflowDraftAnswerParams,
+  'pelago.pipelines.drafts.create': PelagoWorkflowDraftCreateParams,
+  'pelago.pipelines.drafts.discard': PelagoWorkflowDraftAnswerParams,
+  'pelago.pipelines.drafts.get': PelagoWorkflowDraftGetParams,
+  'pelago.pipelines.drafts.list': PelagoWorkflowDraftListParams,
+  'pelago.pipelines.drafts.trial': PelagoWorkflowDraftTrialParams,
   'pelago.pipelines.eval.apply': PelagoPipelineEvalApplyParams,
   'pelago.pipelines.eval.compare': PelagoPipelineEvalCompareParams,
   'pelago.pipelines.eval.get': PelagoPipelineEvalGetParams,
   'pelago.pipelines.eval.list': PelagoPipelineEvalListParams,
   'pelago.pipelines.get': PelagoPipelineGetParams,
   'pelago.pipelines.list': PelagoPipelineListParams,
+  'pelago.pipelines.ownTools': PelagoWorkflowOwnToolsParams,
   'pelago.pipelines.run': PelagoPipelineRunStartParams,
   'pelago.pipelines.runs.applyChanges': PelagoPipelineRunApplyChangesParams,
   'pelago.pipelines.runs.cancel': PelagoPipelineRunCancelParams,

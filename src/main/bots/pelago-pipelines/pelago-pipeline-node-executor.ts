@@ -7,11 +7,15 @@ import {
   type PelagoPipelineNode,
   type PelagoPipelineStepExecution
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
+import {
+  isGroundedExtractionStep,
+  pipelineStepTakesTools
+} from '../../../shared/ztc-bots/pelago-pipeline-step-mode'
 import { hasForbiddenJsonKey } from '../../../shared/ztc-events/ztc-json-path-evaluator'
-import { runAgentStepWithRetry } from './pelago-pipeline-approval-timeout'
 import { executeBranchNode, markPipelineNodeCompleted } from './pelago-pipeline-branch-node'
 import { executeLoopNode, executeParallelNode } from './pelago-pipeline-control-nodes'
 import { executeGateStepNode } from './pelago-pipeline-gate-node'
+import { runAgentStepWithItsTools } from './pelago-pipeline-must-use'
 import { executeRemoteAgentStepNode } from './pelago-pipeline-remote-step'
 import {
   applyStepSinksSafely,
@@ -23,6 +27,7 @@ import {
   PipelineLoopBounceSignal,
   PipelinePauseSignal,
   buildPipelineEvalRoot,
+  pipelineRunMayUseTools,
   type PipelineNodeExecutorDeps,
   type PipelineNodeRuntimeState,
   type SubpipelineExecOutcome
@@ -132,7 +137,11 @@ async function executeAgentStepNode(
     iteration,
     attempt: 1,
     status: 'working',
-    executionMode: node.executionMode === 'delegation' ? 'delegation' : 'direct_http',
+    executionMode:
+      !isGroundedExtractionStep(node) &&
+      pipelineStepTakesTools(node, pipelineRunMayUseTools(ctx.run))
+        ? 'delegation'
+        : 'direct_http',
     botId: null,
     modelUsed: null,
     delegationId: null,
@@ -165,13 +174,14 @@ async function executeAgentStepNode(
   const priorArtifactIds = ctx.lastArtifactIds
   const priorVerification = ctx.lastVerification
   try {
-    const outcome = await runAgentStepWithRetry({ deps, ctx, node, stepRecord, iteration, now })
+    const outcome = await runAgentStepWithItsTools({ deps, ctx, node, stepRecord, iteration, now })
     const finishedAt = now()
     Object.assign(stepRecord, {
       status: 'completed' as const,
       executionMode: outcome.executionMode,
       botId: outcome.botId,
       modelUsed: outcome.modelUsed,
+      modelSource: outcome.modelSource ?? null,
       delegationId: outcome.delegationId,
       sessionId: outcome.sessionId,
       renderedPrompt: outcome.renderedPrompt ?? null,
@@ -180,6 +190,7 @@ async function executeAgentStepNode(
       verification: outcome.verification,
       costUsd: outcome.costUsd,
       usage: outcome.usage ?? null,
+      ...deps.callsOfStep?.(stepExecId),
       finishedAt,
       updatedAt: finishedAt
     })
@@ -220,7 +231,7 @@ async function executeAgentStepNode(
       nodeId: node.id,
       iteration,
       kind: 'step_completed',
-      summary: `Completed "${node.title}" (${outcome.modelUsed ?? outcome.executionMode}${outcome.routing?.escalatedFromTier ? ` · escalated ${outcome.routing.escalatedFromTier}->${outcome.routing.tier}` : ''})`,
+      summary: `Completed "${node.title}" (${outcome.modelUsed ?? outcome.executionMode})`,
       data: {
         costUsd: outcome.costUsd,
         artifactCount: outcome.artifactIds.length,
@@ -284,10 +295,13 @@ async function executeAgentStepNode(
           : null
     stepRecord.status = pauseSignal ? 'canceled' : 'failed'
     stepRecord.errorMessage = pauseSignal
-      ? 'Paused by owner'
+      ? pauseSignal.reason === 'owner_paused'
+        ? 'Paused by owner'
+        : (pauseSignal.approvalPrompt ?? pauseSignal.message)
       : error instanceof Error
         ? error.message
         : String(error)
+    Object.assign(stepRecord, deps.callsOfStep?.(stepExecId))
     stepRecord.finishedAt = finishedAt
     stepRecord.updatedAt = finishedAt
     await deps.saveStep(stepRecord)

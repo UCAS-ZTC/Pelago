@@ -4,6 +4,7 @@ import {
   type PelagoPipelineRun,
   type PelagoPipelineSubpipelineNode
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
+import { fittingPipelineDurationMs } from '../../../shared/ztc-bots/pelago-pipeline-step-mode'
 import type { PelagoPipelineEngineDeps, StartPipelineRunInput } from './pelago-pipeline-engine'
 import { analyzePipelineSecurityScope } from './pelago-pipeline-security-scope'
 import {
@@ -126,7 +127,13 @@ export async function executeSubpipelineChildRun(
   }
 
   const childRunId = childRun.runId
-  const timeoutMs = node.timeoutMs ?? PELAGO_PIPELINE_DEFAULT_TIMEOUT_MS
+  // The child ends by its own limit; this one only catches a child that never answers.
+  const timeoutMs =
+    node.timeoutMs ??
+    Math.max(
+      PELAGO_PIPELINE_DEFAULT_TIMEOUT_MS,
+      childDef.maxDurationMs ?? fittingPipelineDurationMs(childDef.rootNode)
+    )
   let timeoutHandle: ReturnType<typeof setTimeout> | null = null
   const cancelChild = (reason: string) => {
     void host.cancelRun(childRunId, reason).catch(() => undefined)

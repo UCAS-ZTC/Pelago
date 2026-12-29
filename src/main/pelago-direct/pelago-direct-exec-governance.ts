@@ -17,6 +17,7 @@ import {
   capturePostMutationFileState,
   capturePreMutationFileSnapshot
 } from '../bots/pelago-org/pelago-exec-snapshot-store'
+import { workflowApprovalOfCall } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import {
   approvingManagerOf,
@@ -52,6 +53,8 @@ export function createPelagoDirectExecutionGovernanceBridge(
       const found = await resolveApprovalMatter(runtime, sessionId)
       return found && findMatterGrant({ ...found, scopeKey: matterScope.key, governancePolicy })
     },
+
+    workflowApprovalOf: (input) => workflowApprovalOfCall(runtime, input),
 
     requestApproval: async (input) => {
       if (input.signal?.aborted) {
@@ -150,9 +153,7 @@ export function createPelagoDirectExecutionGovernanceBridge(
         throw err
       }
 
-      if (matter) {
-        await approveIfMatterIsApproved(runtime, proposalId, matter)
-      }
+      await (matter && approveIfMatterIsApproved(runtime, proposalId, matter))
 
       const decision = await waiter.promise
       if (decision.interrupted) {

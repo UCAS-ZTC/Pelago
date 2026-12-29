@@ -94,6 +94,13 @@ export function needsSingleApproval(
   )
 }
 
+/** One operation of one tool server as it is configured now; another configuration is another matter. */
+export function mcpMatterKey(
+  meta: Pick<PelagoDirectMcpToolMeta, 'serverDigest' | 'serverName' | 'rawToolName'>
+): string {
+  return JSON.stringify(['tool', meta.serverDigest, meta.serverName, meta.rawToolName])
+}
+
 /** The scope one approval of this request may cover, or null when it always stands alone. */
 export function matterScopeForRequest(input: {
   toolName: string
@@ -111,10 +118,7 @@ export function matterScopeForRequest(input: {
     return null
   }
   if (input.mcpMeta) {
-    const { serverDigest, serverName, rawToolName, destructiveHint } = input.mcpMeta
-    return destructiveHint
-      ? null
-      : { kind: 'tool', key: JSON.stringify(['tool', serverDigest, serverName, rawToolName]) }
+    return input.mcpMeta.destructiveHint ? null : { kind: 'tool', key: mcpMatterKey(input.mcpMeta) }
   }
   switch (input.action) {
     case 'exec.shell':

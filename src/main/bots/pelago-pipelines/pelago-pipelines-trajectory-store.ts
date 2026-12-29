@@ -1,10 +1,12 @@
-// Trajectory and eval-report SQL queries for PelagoPipelinesStore.
+// Trajectory, eval-report and running-step SQL queries for PelagoPipelinesStore.
 import type {
   PelagoPipelineEvalReport,
+  PelagoPipelineStepExecution,
   PelagoPipelineTrajectoryEvent
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import type SyncDatabase from '../../sqlite/sync-database'
-import { evalRowToRecord, trajectoryRowToRecord } from './pelago-pipelines-schema'
+import { aggregateEvalCases } from './pelago-pipeline-eval-metrics'
+import { evalRowToRecord, stepRowToRecord, trajectoryRowToRecord } from './pelago-pipelines-schema'
 
 export function insertTrajectoryEvent(
   db: SyncDatabase,
@@ -98,4 +100,47 @@ export function selectEvalReports(
     .prepare('SELECT * FROM pipeline_eval_reports ORDER BY created_at DESC LIMIT ?')
     .all(clamped)
     .map(evalRowToRecord)
+}
+
+/** Evals the last process left running: their open cases and they themselves failed. */
+export function failStaleEvals(db: SyncDatabase, now: number, reason: string): number {
+  const stale = db
+    .prepare("SELECT * FROM pipeline_eval_reports WHERE status IN ('submitted', 'working')")
+    .all()
+    .map(evalRowToRecord)
+  for (const report of stale) {
+    const cases = report.cases.map((c) =>
+      c.candidateStatus === 'submitted' || c.candidateStatus === 'working'
+        ? { ...c, candidateStatus: 'failed' as const, errorMessage: c.errorMessage ?? reason }
+        : c
+    )
+    upsertEvalReport(db, {
+      ...report,
+      status: 'failed',
+      cases,
+      aggregate: aggregateEvalCases(cases),
+      updatedAt: now,
+      settledAt: now
+    })
+  }
+  return stale.length
+}
+
+/** The step this chat is working on now, in any run or in the one named. */
+export function selectActiveStepOfSession(
+  db: SyncDatabase,
+  sessionId: string,
+  runId?: string
+): PelagoPipelineStepExecution | null {
+  const row = db
+    .prepare(
+      `SELECT s.* FROM pipeline_step_executions s
+         JOIN pipeline_runs r ON r.run_id = s.run_id
+        WHERE s.session_id = ? AND (? IS NULL OR s.run_id = ?)
+          AND s.status IN ('submitted', 'working')
+          AND r.status IN ('submitted', 'working')
+        LIMIT 1`
+    )
+    .get(sessionId, runId ?? null, runId ?? null)
+  return row ? stepRowToRecord(row) : null
 }

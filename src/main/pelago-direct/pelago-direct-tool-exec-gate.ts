@@ -1,5 +1,6 @@
 // Execution-layer governance approval gate & TOCTOU verifier for Pelago Direct.
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
+import type { WorkflowCallApproval } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
 import { runA2aDelegatePrecheck } from './pelago-direct-a2a-governance'
 import { extractBrowserActionProposalFields } from './pelago-direct-browser-governance'
 import type { ControlledBrowserPinnedTargetExpectation } from './pelago-direct-browser-port'
@@ -21,6 +22,7 @@ import {
   readDirectArgStr,
   resolveFileTargetForAudit
 } from './pelago-direct-tool-exec-audit'
+import { standingApprovalOf } from './pelago-direct-standing-approval'
 import {
   buildExecutionApprovalRequest,
   refusalWords,
@@ -47,6 +49,8 @@ export type ExecutionGateResult =
   | {
       kind: 'approved'
       approvedProposalId?: string
+      /** The owner's yes to a workflow plan covered this call; no sheet was asked for. */
+      workflowApproval?: WorkflowCallApproval
       governancePolicy: PelagoGovernancePolicy
       pinnedVaultApproval?: PinnedVaultApprovalState | null
       pinnedBrowserTarget?: ControlledBrowserPinnedTargetExpectation | null
@@ -234,12 +238,8 @@ export async function evaluateExecutionGovernanceGate(
     fileIrreversible: preApprovalSnap === null || preApprovalSnap.irreversible === true,
     scope: ctx
   })
-  const matterProposalId =
-    matterScope && bridge.approvedMatterProposalId
-      ? await bridge
-          .approvedMatterProposalId({ sessionId: ctx.sessionId, matterScope, governancePolicy })
-          .catch(() => null)
-      : null
+  const { sessionId } = ctx
+  const standing = await standingApprovalOf({ bridge, sessionId, matterScope, mcpMeta, governancePolicy })
   const diffPreview = resolvedFile
     ? await buildPreApprovalFileDiffPreview(
         call.name,
@@ -267,16 +267,16 @@ export async function evaluateExecutionGovernanceGate(
     diffPreview,
     matterScope
   })
-  const approval = matterProposalId
-    ? { approved: true, proposalId: matterProposalId }
-    : await requestExecutionApprovalWithNotices({
-        bridge,
-        ctx,
-        decision,
-        waitNotice,
-        request,
-        precheckedA2a
-      })
+  const approval =
+    standing ??
+    (await requestExecutionApprovalWithNotices({
+      bridge,
+      ctx,
+      decision,
+      waitNotice,
+      request,
+      precheckedA2a
+    }))
 
   if (approval.interrupted || ctx.signal.aborted) {
     return {
@@ -312,6 +312,7 @@ export async function evaluateExecutionGovernanceGate(
   return {
     kind: 'approved',
     approvedProposalId: approval.proposalId,
+    ...(standing?.workflowApproval ? { workflowApproval: standing.workflowApproval } : {}),
     governancePolicy,
     ...(toctou.pinnedVaultApproval ? { pinnedVaultApproval: toctou.pinnedVaultApproval } : {}),
     ...(browserFields.pinnedTarget ? { pinnedBrowserTarget: browserFields.pinnedTarget } : {}),

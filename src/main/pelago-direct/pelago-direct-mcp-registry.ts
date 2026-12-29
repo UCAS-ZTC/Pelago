@@ -1,7 +1,7 @@
 // Live Host + Bot-private MCP bridge registry & default launch-server loader for Pelago Direct sessions.
 import { createHash } from 'node:crypto'
 import type { BotToolServer } from '../../shared/bot-tools'
-import type { Bot } from '../../shared/bot-types'
+import type { Bot, BotAgent } from '../../shared/bot-types'
 import { mcpServerWorkspaceKeyOf } from '../../shared/mcp-servers/mcp-servers'
 import { ztcBotHostMcpEnabled } from '../../shared/ztc-bot-host-mcp-default'
 import { botHomeFolder } from '../bots/bot-home'
@@ -162,7 +162,10 @@ function digestBotPrivateServer(server: BotToolServer, snapshot: BotToolsSnapsho
 export async function defaultLoadDirectMcpLaunchServers(args: {
   bot: Bot | null
   worktreeId: string | null
+  /** Whose list: servers may be meant for some programs only. */
+  agent?: BotAgent
 }): Promise<PelagoDirectMcpLaunchSnapshot> {
+  const agent = args.agent ?? 'pelago-direct'
   const hostFolder = mcpHostListFolder()
   const servers: BotToolServer[] = []
   const serverIds = new Map<string, string | null>()
@@ -198,13 +201,13 @@ export async function defaultLoadDirectMcpLaunchServers(args: {
     const readHostOnce = () => sharedHostSnapshot
     const [res, entryRes] = await Promise.all([
       mcpServersWithDigestsForLaunch(
-        'pelago-direct',
+        agent,
         workspace,
         hostFolder,
         readHostOnce,
         excludeIds
       ),
-      mcpServerEntriesForLaunch('pelago-direct', workspace, hostFolder, readHostOnce, excludeIds)
+      mcpServerEntriesForLaunch(agent, workspace, hostFolder, readHostOnce, excludeIds)
     ])
     const hostIds = new Map<string, string | null>(
       entryRes.entries.map((entry) => [entry.server.name, entry.id])

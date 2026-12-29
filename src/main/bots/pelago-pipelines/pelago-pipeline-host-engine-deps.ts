@@ -11,6 +11,8 @@ import {
 } from './pelago-pipeline-host-gate-sinks'
 import { extractStructuredTurnResult } from './pelago-pipeline-host-wiring'
 import { runPelagoRemoteAgentStep } from './pelago-pipeline-remote-driver'
+import { callsOfStep, closeStepSession, openStepRecord, openStepSession } from './pelago-pipeline-tool-record'
+import { reportWorkflowRun } from './pelago-workflow-run-reporter'
 import { executePipelineAgentStep } from './pelago-pipeline-step-driver'
 import { resolvePipelineRunWorkspaceContext } from './pelago-pipeline-workspace-binding'
 import type { PelagoPipelinesRemote } from './pelago-pipelines-ops'
@@ -28,6 +30,7 @@ export function buildPelagoPipelineEngineDeps(args: {
       resolvePipelineRunWorkspaceContext(args.runtime(), run, def, options),
     executeAgentStep: async (ctx, node, stepExecId, evalRoot) => {
       const runtime = args.runtime()
+      openStepRecord(stepExecId)
       return executePipelineAgentStep({
         runtime, run: ctx.run, node, stepExecId, evalRoot,
         departments: runtime.pelagoOrg.listDepartmentsCached(),
@@ -35,10 +38,17 @@ export function buildPelagoPipelineEngineDeps(args: {
         onPromptRendered: async (renderedPrompt) => {
           await args.store().updateStepExecutionStatus(stepExecId, ['submitted', 'working'], { renderedPrompt }).catch(() => undefined)
         },
-        preRegisterSession: (sessionId, botId, isIso) => args.engine().registerStepSession(ctx.run.runId, sessionId, botId, isIso),
-        unregisterSession: (sessionId) => args.engine().unregisterStepSession(sessionId),
+        preRegisterSession: (sessionId, botId, isIso) => {
+          args.engine().registerStepSession(ctx.run.runId, sessionId, botId, isIso)
+          openStepSession(sessionId, { stepExecId, runId: ctx.run.runId, nodeId: node.id, botId })
+        },
+        unregisterSession: (sessionId) => {
+          args.engine().unregisterStepSession(sessionId)
+          closeStepSession(sessionId)
+        },
         onSessionBound: async (sessionId, botId, isIso) => {
           args.engine().registerStepSession(ctx.run.runId, sessionId, botId, isIso)
+          openStepSession(sessionId, { stepExecId, runId: ctx.run.runId, nodeId: node.id, botId })
           await args.store().updateStepExecutionStatus(stepExecId, ['submitted', 'working'], { sessionId, botId })
         },
         waitForSessionTurn: (botId, sessionId, timeoutMs, signal) =>
@@ -63,6 +73,8 @@ export function buildPelagoPipelineEngineDeps(args: {
       applyHostPipelineSinks(args.runtime(), ctx, node, evalRoot, stepArtifactIds, stepVerification),
     emitEvent: (ev) => args.runtime().ztcEvents.engine.emit(ev),
     onRunSettled: (run) => args.runtime().ztcEvents.onPipelineRunSettled(run),
+    onRunEnded: (run) => reportWorkflowRun(args.runtime(), run),
+    callsOfStep,
     canBotInvokePrivilegedPipeline: async (botId, scope) => {
       const bot = args.runtime().bots.list().find((b) => b.id === botId)
       if (!bot || bot.paused) {

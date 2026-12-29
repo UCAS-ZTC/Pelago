@@ -71,7 +71,17 @@ export function buildPelagoPipelineNodeSchema(
       .min(1_000)
       .max(30 * 60_000)
       .optional(),
-    retryable: z.boolean().optional()
+    retryable: z.boolean().optional(),
+    mustUseTools: z
+      .array(
+        z.strictObject({
+          kind: z.enum(['mcp', 'skill', 'program']),
+          name: z.string().trim().min(1).max(120),
+          operations: z.array(z.string().trim().min(1).max(128)).max(24)
+        })
+      )
+      .max(6)
+      .optional()
   })
 
   const gateStep = z.strictObject({

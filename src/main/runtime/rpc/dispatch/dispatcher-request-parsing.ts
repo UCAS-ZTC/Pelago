@@ -23,7 +23,7 @@ export function parseRpcRequestParams(
     const message =
       request.method === 'bots.cards.upsert'
         ? formatCardUpsertValidationError(result.error, rawParams)
-        : formatZodError(result.error)
+        : (method.describeParamsError ?? formatZodError)(result.error)
     return {
       error: invalidArgumentResponse(request, meta, message)
     }

@@ -21,7 +21,7 @@ export const BOT_COMMAND_REWRITE_REASON =
   'Nothing was run. This command needs no owner approval, but its text has characters that are not allowed. Write it on one line, use / in file paths, and leave out & | < > ^ ! $ %, backticks, curly quotes and escaped quotes. Then run it again.'
 
 const WORKFLOW_COMMAND_RE =
-  /(?:^|[;&|]\s*)(?:pelago|orca)(?:\.exe|\.cmd)?\s+bot\s+pipeline\s+(run|status|upsert)\b/i
+  /(?:^|[;&|]\s*)(?:pelago|orca)(?:\.exe|\.cmd)?\s+bot\s+pipeline\s+(runs?|status|upsert|create|pause|resume|cancel|confirm|try|discard|tools)\b/i
 /** Chats already told of the tool that makes workflows: what it cannot express still goes through the command. */
 const toldOfCreateTool = new Set<string>()
 const MAX_TOLD_CHATS = 500
@@ -33,6 +33,12 @@ export function workflowCommandRedirect(command: string, sessionId?: string): st
   if (action === undefined) {
     return null
   }
+  if (action === 'create' || action === 'tools') {
+    return 'Nothing was saved. Use the pipeline_create tool, and pipeline_list with tools_of to see the tools of an employee, not a shell. If you do not have these tools, enable the "pipelines" category first.'
+  }
+  if (action !== 'upsert' && action !== 'run' && action !== 'runs' && action !== 'status') {
+    return 'Nothing was done. Use the pipeline_run tool with its action (pause, resume, cancel, confirm_plan, try_plan, discard_plan), not a shell. If you do not have it, enable the "pipelines" category first.'
+  }
   if (action !== 'upsert') {
     return 'Nothing was run. Start a workflow with the pipeline_run tool, and wait for its result with pipeline_run_status and wait_seconds, not from a shell. If you do not have these tools, enable the "pipelines" category first.'
   }
@@ -43,5 +49,5 @@ export function workflowCommandRedirect(command: string, sessionId?: string): st
     toldOfCreateTool.clear()
   }
   toldOfCreateTool.add(sessionId)
-  return 'Nothing was saved. Use the pipeline_create tool instead: it takes employee names and plain text, checks and rounds of rework included, and usually needs no approval (enable the "pipelines" category first if you do not have it). Only a workflow with branches, parallel steps or a command needs this file; then run the same command again and the owner is asked.'
+  return 'Nothing was saved. Use the pipeline_create tool instead: it takes employee names and plain text, checks and rounds of rework included, and the owner confirms the plan on a card (enable the "pipelines" category first if you do not have it). Only a workflow with branches, parallel steps or a command needs this file; then run the same command again and the owner is asked.'
 }

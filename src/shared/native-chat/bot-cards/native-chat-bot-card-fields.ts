@@ -6,6 +6,7 @@ import type { BotRequestCard } from '../../bots/bot-request-card'
 import type { GoogleSetupCardRef } from '../../google/google-setup-card'
 import type { ComposioSetupCardRef } from '../../composio/composio-setup-card'
 import type { AgentJournalToolAddedItem } from '../../agent-journal-orca-card-items'
+import type { PelagoWorkflowRowFields } from '../../ztc-bots/pelago-workflow-notice-rows'
 import type { SentSessionRequest } from '../transcript/events/sent-session-request'
 
 /** Each card a status line can carry in place of its text, by its field. */
@@ -32,7 +33,7 @@ export type NativeChatBotCardFieldValues = {
  *  decision) to show anywhere. */
 export type NativeChatBotCardFields = {
   [F in keyof NativeChatBotCardFieldValues]?: NativeChatBotCardFieldValues[F]
-}
+} & PelagoWorkflowRowFields
 
 /** Each card a whole message is drawn as, by its field. */
 export type NativeChatBotMessageCardFieldValues = {

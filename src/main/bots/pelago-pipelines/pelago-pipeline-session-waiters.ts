@@ -4,6 +4,9 @@ import { hasPendingExecutionApprovalForSession } from '../pelago-org/pelago-exec
 const MAX_APPROVAL_WAIT_EXTENSION_MS = 24 * 60 * 60_000
 const APPROVAL_DEFER_POLL_MS = 30_000
 
+/** What the waiter answers when the time is up, as `waitForTurn` writes it below. */
+export const PIPELINE_SESSION_TIMED_OUT_RE = /^Step timed out after \d+ms\.$/
+
 export type PipelineSessionSettlement = {
   ok: boolean
   text: string

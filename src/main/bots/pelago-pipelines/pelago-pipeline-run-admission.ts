@@ -24,7 +24,7 @@ export async function admitPelagoPipelineRun(params: {
 }): Promise<PelagoPipelineRun | null> {
   const { deps, lastRunByPipeline, input, slot, trackExecution } = params
   const store = deps.store()
-  const def = await store.getDefinition(input.pipelineId)
+  const def = input.trial?.definition ?? (await store.getDefinition(input.pipelineId))
   if (!def) {
     throw new Error(`Pipeline not found: ${input.pipelineId}`)
   }
@@ -55,7 +55,7 @@ export async function admitPelagoPipelineRun(params: {
     throw new Error(`Circular pipeline invocation detected for "${def.pipelineId}".`)
   }
   const now = params.now()
-  if (def.cooldownMs > 0 && input.triggerKind !== 'eval_replay') {
+  if (def.cooldownMs > 0 && input.triggerKind !== 'eval_replay' && !input.trial) {
     const prev = lastRunByPipeline.get(def.pipelineId) ?? 0
     if (now - prev < def.cooldownMs) {
       throw new Error(`Pipeline "${def.name}" is in cooldown (${def.cooldownMs}ms).`)
@@ -71,7 +71,7 @@ export async function admitPelagoPipelineRun(params: {
     }
     return null
   }
-  if (activeForPipe >= def.maxConcurrentRuns) {
+  if (activeForPipe >= def.maxConcurrentRuns && !input.trial) {
     throw new Error(
       `Pipeline "${def.name}" reached maxConcurrentRuns (${def.maxConcurrentRuns}).`
     )
@@ -99,7 +99,7 @@ export async function admitPelagoPipelineRun(params: {
     nodeId: null,
     iteration: null,
     kind: 'run_started' as const,
-    summary: `Started "${def.name}" v${def.version}${run.dryRunSinks ? ' [dry-run eval]' : ''}`,
+    summary: `Started "${def.name}" v${def.version}${run.dryRunSinks ? ' [dry-run eval]' : ''}${input.trial ? ' [trial]' : ''}`,
     data: {
       triggerKind: run.triggerKind,
       provenance: run.provenance,
@@ -108,12 +108,14 @@ export async function admitPelagoPipelineRun(params: {
     createdAt: now
   }
   if (slot === undefined) {
-    await store.createRun(run, event)
+    await store.createRun(run, event, input.trial?.revision)
   } else if (!(await store.createScheduledRun(run, event, slot))) {
     // The worker may have committed before the previous process exited.
     return null
   }
-  lastRunByPipeline.set(def.pipelineId, now)
+  if (!input.trial) {
+    lastRunByPipeline.set(def.pipelineId, now)
+  }
   deps.notifyChanged()
   trackExecution(run, effectiveDef, input.skipShellGates === true)
   return run

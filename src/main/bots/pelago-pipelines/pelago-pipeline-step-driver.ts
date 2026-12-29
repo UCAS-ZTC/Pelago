@@ -7,13 +7,16 @@ import type {
   PelagoTaskKind
 } from '../../../shared/ztc-bots/pelago-model-registry-schema'
 import { resolveDynamicOrgBotTarget } from '../../../shared/ztc-bots/pelago-org-tree'
-import {
-  PELAGO_PIPELINE_DEFAULT_STEP_TIMEOUT_MS,
-  type PelagoPipelineAgentStepNode,
-  type PelagoPipelineResolvedExecutionMode,
-  type PelagoPipelineRun,
-  type PelagoPipelineStepUsage
+import type {
+  PelagoPipelineAgentStepNode,
+  PelagoPipelineResolvedExecutionMode,
+  PelagoPipelineRun,
+  PelagoPipelineStepUsage
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
+import {
+  pipelineStepTakesTools,
+  pipelineStepTimeoutMs
+} from '../../../shared/ztc-bots/pelago-pipeline-step-mode'
 import type { PelagoVerificationSummary } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { collectActiveModelFabricVaultSecrets } from '../../pelago-direct/pelago-direct-model-catalog'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
@@ -23,8 +26,11 @@ import { loadEffectiveModelPolicyForBot } from '../pelago-model-routing/pelago-m
 import { executeDelegationPipelineStep } from './pelago-pipeline-delegation-step'
 import { tryExecuteDirectHttpPipelineStep } from './pelago-pipeline-direct-step'
 import { tryExecuteGroundedExtractStep } from './pelago-pipeline-extract-step'
-import { isUntrustedEventPipelineRun } from './pelago-pipeline-signals'
-import { resolvePipelineStepTierAndTaskKind } from './pelago-pipeline-step-escalation'
+import {
+  isUntrustedEventPipelineRun,
+  pipelineRunMayUseTools
+} from './pelago-pipeline-signals'
+import { resolvePipelineStepTier } from './pelago-pipeline-step-escalation'
 import {
   parseJsonOrTextOutput,
   renderPipelineStepPrompt,
@@ -46,6 +52,8 @@ export type StepDriverOutcome = {
     routingSource: string
     escalatedFromTier?: PelagoRoutableTier
   }
+  /** `step`: the owner named a model or tier on the step; `employee`: the employee's main agent did it. */
+  modelSource?: 'employee' | 'step'
   renderedPrompt?: string | null
   output: Record<string, unknown>
   artifactIds: string[]
@@ -65,16 +73,6 @@ export type StepSessionWaiter = (
   structuredResult: Record<string, unknown> | null
   error?: string
 }>
-
-function shouldPreferDelegation(node: PelagoPipelineAgentStepNode): boolean {
-  if (node.executionMode === 'delegation' || node.executionMode === 'headless') {
-    return true
-  }
-  if (node.executionMode === 'direct_http') {
-    return false
-  }
-  return node.specialty === 'coding' || node.specialty === 'debugging'
-}
 
 export async function executePipelineAgentStep(args: {
   runtime: OrcaRuntimeService
@@ -135,19 +133,13 @@ export async function executePipelineAgentStep(args: {
   const override = resolveModelOverrideForStep(run.modelOverrides, node.id, bot.id)
   const requestedTier = override ? override.tier : node.tier
   const effectiveModelSpec = override ? override.modelSpec : node.modelSpec
-  const { taskKind, effectiveTier, tierSource, escalatedFromTier: loopEscalatedFrom } =
-    resolvePipelineStepTierAndTaskKind({
-      node,
-      workspace: args.workspace,
-      evalRoot,
-      policy: policy.effective,
-      policyCeiling,
-      requestedTier,
-      effectiveModelSpec,
-      budgetHardLocked: layeredBudget.hardLocked
-    })
+  const { taskKind, explicitTier } = resolvePipelineStepTier({
+    node,
+    workspace: args.workspace,
+    policyCeiling,
+    requestedTier
+  })
   const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
-  const timeoutMs = node.timeoutMs ?? PELAGO_PIPELINE_DEFAULT_STEP_TIMEOUT_MS
   const prompt = renderPipelineStepPrompt(node.promptTemplate, evalRoot)
   const scrubbedRenderedPrompt = scrubDirectToolText(prompt, vaultSecrets).slice(0, 16_000)
   await args.onPromptRendered?.(scrubbedRenderedPrompt).catch(() => undefined)
@@ -163,7 +155,7 @@ export async function executePipelineAgentStep(args: {
     companyPolicy: policy.company,
     departments: policy.departments,
     departmentsUnavailable: policy.departmentsUnavailable,
-    effectiveTier,
+    effectiveTier: explicitTier,
     effectiveModelSpec,
     vaultSecrets,
     workspace: args.workspace,
@@ -173,7 +165,16 @@ export async function executePipelineAgentStep(args: {
     return { ...extracted, renderedPrompt: scrubbedRenderedPrompt }
   }
 
-  if (!shouldPreferDelegation(node)) {
+  const mayUseTools = pipelineRunMayUseTools(run)
+  // One plain call can only stand for an employee whose main agent is such a call, or for a model the owner
+  // named on the step. Everyone else does the step on their own program.
+  const isPlainAgent = bot.agent === 'pelago-direct' || Boolean(effectiveModelSpec || explicitTier)
+  if (!pipelineStepTakesTools(node, mayUseTools) && !isPlainAgent && !mayUseTools) {
+    throw new Error(
+      `Step "${node.title}" is done by "${bot.name}" on ${bot.agent}, and a run started from outside or a replay may not start that program. Give the step to an employee on Pelago Direct, or name a model on the step.`
+    )
+  }
+  if (isPlainAgent && !pipelineStepTakesTools(node, mayUseTools)) {
     const direct = await tryExecuteDirectHttpPipelineStep({
       runtime,
       run,
@@ -184,13 +185,9 @@ export async function executePipelineAgentStep(args: {
       prompt,
       policyCeiling,
       taskKind,
-      routingMode: policy.effective.routingMode,
-      escalateOnFailure: policy.effective.escalateOnFailure,
-      escalatedFromTier: loopEscalatedFrom,
-      effectiveTier,
-      tierSource,
+      explicitTier,
       effectiveModelSpec,
-      timeoutMs,
+      timeoutMs: pipelineStepTimeoutMs(node, false),
       vaultSecrets,
       signal,
       parseOutput: (rawText) => parseJsonOrTextOutput(rawText, node.outputMode)
@@ -210,14 +207,11 @@ export async function executePipelineAgentStep(args: {
     scrubbedRenderedPrompt,
     policyCeiling,
     taskKind,
-    routingMode: policy.effective.routingMode,
-    escalatedFromTier: loopEscalatedFrom,
-    effectiveTier,
-    tierSource,
+    explicitTier,
     effectiveModelSpec,
     hasInteractiveOwnerAuthority,
     isUntrustedEventRun,
-    timeoutMs,
+    timeoutMs: pipelineStepTimeoutMs(node, true),
     vaultSecrets,
     workspace: args.workspace,
     signal,

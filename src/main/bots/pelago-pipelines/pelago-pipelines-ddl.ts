@@ -91,6 +91,9 @@ CREATE TABLE IF NOT EXISTS pipeline_step_executions (
   error_message TEXT,
   cost_usd REAL NOT NULL DEFAULT 0,
   usage_json TEXT,
+  tool_uses_json TEXT,
+  model_source TEXT,
+  sub_agent_models_json TEXT,
   started_at INTEGER,
   finished_at INTEGER,
   updated_at INTEGER NOT NULL
@@ -133,4 +136,37 @@ CREATE TABLE IF NOT EXISTS pipeline_eval_reports (
 );
 CREATE INDEX IF NOT EXISTS idx_pipeline_eval_pipeline
   ON pipeline_eval_reports (pipeline_id, created_at DESC);
+
+-- A plan that waits for its owner. A row stays, emptied, once it has ended: the revision only goes up,
+-- so a card or an answer from before can never meet a later plan of the same workflow.
+CREATE TABLE IF NOT EXISTS pipeline_drafts (
+  pipeline_id TEXT PRIMARY KEY,
+  revision INTEGER NOT NULL,
+  ended_as TEXT,
+  name TEXT NOT NULL,
+  plan_json TEXT NOT NULL,
+  definition_json TEXT NOT NULL,
+  replaces_version INTEGER,
+  created_by_bot_id TEXT NOT NULL,
+  session_id TEXT,
+  trial_run_id TEXT,
+  tool_grants_json TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+-- What a trial runs, kept until the run itself goes: nothing else holds it once the plan has changed.
+CREATE TABLE IF NOT EXISTS pipeline_run_definitions (
+  run_id TEXT PRIMARY KEY,
+  definition_json TEXT NOT NULL,
+  approval_json TEXT NOT NULL
+);
+
+-- What the owner said yes to when they confirmed a plan: which operations of their own tools, and where to
+-- report. For exactly that version; a later save of the workflow leaves it behind.
+CREATE TABLE IF NOT EXISTS pipeline_confirmations (
+  pipeline_id TEXT PRIMARY KEY,
+  version INTEGER NOT NULL,
+  approval_json TEXT NOT NULL
+);
 `

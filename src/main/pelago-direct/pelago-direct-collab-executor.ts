@@ -19,7 +19,7 @@ import {
   reqBoundedStr
 } from './pelago-direct-collab-executor-dev'
 import { parseManagerAnswer } from './pelago-direct-collab-approval-args'
-import { executeDirectPipelineCollabTool } from './pelago-direct-collab-pipeline-create-args'
+import { executeDirectPipelineCollabTool } from './pelago-direct-collab-pipeline-tool'
 import {
   isPelagoDirectA2aToolName,
   type PelagoDirectCollabToolName

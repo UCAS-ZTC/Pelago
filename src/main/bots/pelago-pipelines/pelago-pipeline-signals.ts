@@ -18,6 +18,7 @@ import type {
   PelagoVerificationSummary
 } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { StepDriverOutcome } from './pelago-pipeline-step-driver'
+import type { StepCalls } from './pelago-pipeline-tool-record'
 import type { PelagoPipelinesRemote } from './pelago-pipelines-ops'
 import {
   buildPipelineWorkspaceEvalObject,
@@ -50,6 +51,8 @@ export type StartPipelineRunInput = {
   inheritedFolderSnapshot?: PelagoPipelineRun['cursor']['folderSnapshot']
   a2aCallerTokenId?: string | null
   a2aMessageId?: string
+  /** A plan that waits for its owner, run once as it stands: the saved version is neither read nor changed. */
+  trial?: { definition: PelagoPipelineDefinition; revision: number }
 }
 
 export type PelagoPipelineEngineDeps = {
@@ -92,6 +95,9 @@ export type PelagoPipelineEngineDeps = {
   }) => Promise<string | null>
   onApprovalTimeoutScheduled?: (timeoutAt: number) => void
   onRunSettled?: (run: PelagoPipelineRun) => Promise<void> | void
+  /** Completed, failed or canceled: once for every end. */
+  onRunEnded?: (run: PelagoPipelineRun) => Promise<void> | void
+  callsOfStep?: PipelineNodeExecutorDeps['callsOfStep']
   prepareRunWorkspace?: (
     run: PelagoPipelineRun,
     def: PelagoPipelineDefinition,
@@ -227,6 +233,8 @@ export type PipelineNodeExecutorDeps = {
     data: Record<string, unknown>
   ) => Promise<void>
   isPauseRequested: (runId: string) => Promise<boolean>
+  /** What this step called and which sub-agents it started, so far. */
+  callsOfStep?: (stepExecId: string) => StepCalls
   now?: () => number
 }
 
@@ -240,6 +248,12 @@ export function isUntrustedEventPipelineRun(run: PelagoPipelineRun): boolean {
     return true
   }
   return run.triggerKind === 'event' && cursorFlag !== false
+}
+
+/** Whether a step of this run may work as the employee with their tools: for the owner, from a trusted
+ *  trigger, and not a replay that must leave no trace. */
+export function pipelineRunMayUseTools(run: PelagoPipelineRun): boolean {
+  return run.actsForOwner && !run.dryRunSinks && !isUntrustedEventPipelineRun(run)
 }
 
 export function buildPipelineEvalRoot(ctx: PipelineNodeRuntimeState): Record<string, unknown> {

@@ -9,6 +9,10 @@ import type { ResolvedPelagoOrgTerminology } from '../../../shared/ztc-bots/pela
 import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
 import { BOT_ORCA_CLI } from '../bot-cli-command'
 
+/** The same for every employee; it stands in every prompt, so it stays this short. */
+const WORKFLOW_PLAN_RULE =
+  'Ask back at most once, only for what you cannot do without, all questions in one message; what you decide yourself goes into `assumptions`. Then say in two or three plain sentences what will happen and that it waits for the owner\'s yes; it is not active before that.'
+
 function buildLiveGovernanceMatrixSummary(
   self: Bot,
   policy: PelagoGovernancePolicy,
@@ -137,7 +141,11 @@ export function buildPelagoHierarchyCommandHints(input: {
     )
     if (useNativeCollab) {
       hints.push(
-        `- **Create or update multi-step workflows (Native Tool)**: Call \`pipeline_create\` when multiple employees hand off work or a step needs checking and rework (use automation schedule commands for a simple timed reminder).`
+        `- **Workflows (Native Tool)**: Turn a request for work that comes back into a whole plan with \`pipeline_create\` (a simple timed reminder is an automation). ${WORKFLOW_PLAN_RULE}`
+      )
+    } else {
+      hints.push(
+        `- **Workflows**: Turn a request for work that comes back into a whole plan with \`${BOT_ORCA_CLI} bot pipeline create --file <path|->\` (\`--example\` prints one; \`${BOT_ORCA_CLI} bot pipeline tools <employee>\` shows the owner's own tools; a simple timed reminder is an automation). ${WORKFLOW_PLAN_RULE} Pass their answer on with \`${BOT_ORCA_CLI} bot pipeline confirm|try|discard <id> --revision <n>\`.`
       )
     }
   }

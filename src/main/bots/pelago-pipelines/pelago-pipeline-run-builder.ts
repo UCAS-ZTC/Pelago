@@ -114,6 +114,7 @@ export function buildInitialPipelineRun(params: {
       ? { effectiveMaxTotalCostUsd: effectiveDef.maxTotalCostUsd }
       : {}),
     ancestorPipelineIds: [...(input.ancestorPipelineIds ?? [])],
+    ...(input.trial ? { trialOfRevision: input.trial.revision } : {}),
     totalStepExecutions: 0
   }
   if (typeof input.untrustedEventSource === 'boolean') {

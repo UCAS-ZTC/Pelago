@@ -7,6 +7,7 @@ import type {
   PelagoPipelineStepExecution,
   PelagoPipelineTrajectoryEvent
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
+import type { PelagoWorkflowDraft } from '../../../shared/ztc-bots/pelago-workflow-plan'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
 import { subscribeSystemPowerLifecycle } from '../../power/system-power-lifecycle'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -190,6 +191,26 @@ export class PelagoPipelinesHost {
 
   async getDefinition(pipelineId: string): Promise<PelagoPipelineDefinition | null> {
     return (await this.hasActiveStore()) ? this.store().getDefinition(pipelineId) : null
+  }
+
+  /** What this run runs: a trial's own copy, else the saved version. */
+  async getDefinitionForRun(runId: string): Promise<PelagoPipelineDefinition | null> {
+    return (await this.hasActiveStore()) ? this.store().getDefinitionForRun(runId) : null
+  }
+
+  async listDrafts(): Promise<PelagoWorkflowDraft[]> {
+    return (await this.hasActiveStore()) ? this.store().listDrafts() : []
+  }
+
+  async getDraft(pipelineId: string): Promise<PelagoWorkflowDraft | null> {
+    return (await this.hasActiveStore()) ? this.store().getDraft(pipelineId) : null
+  }
+
+  /** An employee who left cannot answer for the plans they made. */
+  async onBotDeleted(botId: string): Promise<void> {
+    if ((await this.hasActiveStore()) && (await this.store().endDraftsOfBot(botId)) > 0) {
+      this.deps.notify()
+    }
   }
 
   async listRuns(filter?: PelagoPipelineRunsListFilter): Promise<PelagoPipelineRun[]> {

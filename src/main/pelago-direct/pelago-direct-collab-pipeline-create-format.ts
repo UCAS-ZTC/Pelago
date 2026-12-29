@@ -1,10 +1,10 @@
 // Employee name resolution and plain-language localized summaries for `pipeline_create`.
 import type { Bot } from '../../shared/bot-types'
 import type {
-  BuiltSimpleWorkflow,
   SimpleWorkflowLocale,
   SimpleWorkflowStepSummary
 } from '../../shared/ztc-bots/pelago-simple-workflow'
+import type { PelagoWorkflowDraft } from '../../shared/ztc-bots/pelago-workflow-plan'
 
 function activeEmployeeNamesText(bots: readonly Bot[], locale: SimpleWorkflowLocale): string {
   const names = bots.filter((b) => !b.paused).map((b) => b.name)
@@ -104,121 +104,57 @@ function formatStepLine(step: SimpleWorkflowStepSummary, locale: SimpleWorkflowL
   return `${step.index}. ${step.employeeName}：${step.title}${extras.length > 0 ? `（${extras.join('；')}）` : ''}`
 }
 
-export function formatWorkflowOutcomeText(args: {
+/** What the employee reads after handing in a plan: the facts to tell the owner, and what counts as their yes. */
+export function formatWorkflowPlanText(args: {
   locale: SimpleWorkflowLocale
-  built: BuiltSimpleWorkflow
-  proposed: boolean
-  updated: boolean
-  runNowRequested: boolean
-  runId?: string
-  runError?: string
+  draft: PelagoWorkflowDraft
+  steps: readonly SimpleWorkflowStepSummary[]
+  /** Replaces a plan that waited already. */
+  revises: boolean
+  /** Added by Pelago to what the employee assumed. */
+  notes: readonly string[]
 }): string {
-  const { locale, built, proposed, updated, runNowRequested, runId, runError } = args
-  const where =
-    locale === 'zh'
-      ? '自动化 > 工作流程'
-      : locale === 'zh-Hant'
-        ? '自動化 > 工作流程'
-        : 'Automations > Workflows'
-  const lines: string[] = []
-  if (proposed) {
-    lines.push(
-      locale === 'zh'
-        ? `工作流程「${built.name}」已交给老板批准，不要重复建。`
-        : locale === 'zh-Hant'
-          ? `工作流程「${built.name}」已交給老闆批准，不要重複建立。`
-          : `Workflow "${built.name}" has been sent to the owner for approval. Do not create it again.`
-    )
-  } else {
-    lines.push(
-      locale === 'zh'
-        ? updated
-          ? `已更新工作流程「${built.name}」。`
-          : `已创建工作流程「${built.name}」。`
-        : locale === 'zh-Hant'
-          ? updated
-            ? `已更新工作流程「${built.name}」。`
-            : `已建立工作流程「${built.name}」。`
-          : updated
-            ? `Updated workflow "${built.name}".`
-            : `Created workflow "${built.name}".`
-    )
-  }
-  lines.push(locale === 'zh' ? '步骤清单：' : locale === 'zh-Hant' ? '步驟清單：' : 'Steps:')
-  for (const step of built.stepSummaries) {
-    lines.push(formatStepLine(step, locale))
-  }
-  if (built.questionKeys.length > 0) {
-    const joined = built.questionKeys.join(locale === 'en' ? ', ' : '、')
-    lines.push(
-      locale === 'zh'
-        ? `每次开始前需填写：${joined}`
-        : locale === 'zh-Hant'
-          ? `每次開始前需填寫：${joined}`
-          : `Filled in before each run: ${joined}`
-    )
-  }
-  if (built.cardId) {
-    lines.push(
-      locale === 'zh'
-        ? '完成后会把结果放到首页的共享卡片。'
-        : locale === 'zh-Hant'
-          ? '完成後會把結果放到首頁的共享卡片。'
-          : 'The final result will be shown on a shared card on Home.'
-    )
-  }
-  if (built.schedule) {
-    lines.push(
-      locale === 'zh'
-        ? `定时计划：${built.schedule.cron}（本机时区）`
-        : locale === 'zh-Hant'
-          ? `定時計畫：${built.schedule.cron}（本機時區）`
-          : `Schedule: ${built.schedule.cron} (local timezone)`
-    )
-  }
-  lines.push(
-    proposed
-      ? locale === 'zh'
-        ? `老板批准后可在「${where}」查看。`
-        : locale === 'zh-Hant'
-          ? `老闆批准後可在「${where}」查看。`
-          : `Once approved by the owner, it will appear under ${where}.`
-      : locale === 'zh'
-        ? `查看位置：${where}`
-        : locale === 'zh-Hant'
-          ? `查看位置：${where}`
-          : `Where to find it: ${where}`
-  )
-  if (!proposed && runId) {
-    // For the model, not the owner: it names a tool.
-    lines.push(
-      `A trial run has started. Now call pipeline_run_status with run_id "${runId}" and wait_seconds 120, then tell the owner what came out. If it is still running after that, say so and where to see it.`
-    )
-  } else if (!proposed && !runNowRequested) {
-    lines.push(`To run it: pipeline_run with pipeline_id "${built.pipelineId}".`)
-  } else if (!proposed && runNowRequested && runError) {
-    lines.push(
-      locale === 'zh'
-        ? `流程已保存，但立即试跑未能启动：${runError}`
-        : locale === 'zh-Hant'
-          ? `流程已儲存，但立即試跑未能啟動：${runError}`
-          : `The workflow was saved, but starting the immediate run failed: ${runError}`
-    )
-  } else if (proposed && runNowRequested) {
-    lines.push(
-      locale === 'zh'
-        ? '批准后即可开始运行。'
-        : locale === 'zh-Hant'
-          ? '批准後即可開始執行。'
-          : 'It can be run once the owner approves it.'
-    )
-  }
-  lines.push(
-    locale === 'zh'
-      ? '回复老板时请用自然直白的话讲清流程步骤和查看位置，不要出现 JSON 或内部名词。'
-      : locale === 'zh-Hant'
-        ? '回覆老闆時請用自然直白的話講清流程步驟和查看位置，不要出現 JSON 或內部名詞。'
-        : 'Reply to the owner in plain language describing the steps and where to find it, without JSON or internal jargon.'
-  )
-  return lines.join('\n')
+  const { locale, draft, steps, revises, notes } = args
+  const { plan, pipelineId, revision } = draft
+  const pick = (zh: string, hant: string, en: string): string =>
+    locale === 'zh' ? zh : locale === 'zh-Hant' ? hant : en
+  const list = (items: readonly string[]): string => items.join(locale === 'en' ? '; ' : '\u3001')
+  const when = plan.schedule
+    ? `${pick('自动运行', '自動執行', 'Runs by itself')}: ${plan.schedule.cron}${plan.schedule.timezone ? ` (${plan.schedule.timezone})` : ''}`
+    : pick('有人启动时才运行', '有人啟動時才執行', 'Runs only when somebody starts it')
+  return [
+    revises
+      ? pick(
+          `方案「${draft.name}」已改好（第 ${revision} 版），等老板确认，还没有启用。`,
+          `方案「${draft.name}」已改好（第 ${revision} 版），等老闆確認，還沒有啟用。`,
+          `The plan "${draft.name}" was changed (revision ${revision}). It waits for the owner and is not switched on.`
+        )
+      : pick(
+          `方案「${draft.name}」已交给老板，等他确认，还没有启用。`,
+          `方案「${draft.name}」已交給老闆，等他確認，還沒有啟用。`,
+          `The plan "${draft.name}" was handed to the owner. It waits for them and is not switched on.`
+        ),
+    ...(draft.replacesVersion === null
+      ? []
+      : [
+          pick(
+            '正在用的旧版本照常运行，确认后才会换成新版。',
+            '正在用的舊版本照常執行，確認後才會換成新版。',
+            'The version in use goes on unchanged until then.'
+          )
+        ]),
+    pick('步骤清单：', '步驟清單：', 'Steps:'),
+    ...steps.map((step) => formatStepLine(step, locale)),
+    when,
+    ...(plan.questions.length > 0
+      ? [
+          `${pick('每次开始前需填写：', '每次開始前需填寫：', 'Filled in before each run: ')}${list(plan.questions)}`
+        ]
+      : []),
+    ...(notes.length > 0
+      ? [`${pick('老板还需要知道：', '老闆還需要知道：', 'The owner should also know: ')}${notes.join(' ')}`]
+      : []),
+    // For the model, not the owner: it names tools and ids.
+    `[pipeline_id "${pipelineId}", revision ${revision}] The owner sees the plan as a card in this chat. Now tell them in two or three plain sentences what will happen and when, name what you assumed, and that it waits for their yes. Do not say it is active, and end your turn. When they answer: yes -> pipeline_run with action "confirm_plan"; try it first -> "try_plan"; drop it -> "discard_plan"; changes -> pipeline_create again with this pipeline_id. In a shell the same is \`pelago bot pipeline confirm|try|discard ${pipelineId} --revision ${revision}\`.`
+  ].join('\n')
 }
