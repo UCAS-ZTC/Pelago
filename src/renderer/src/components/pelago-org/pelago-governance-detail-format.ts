@@ -95,9 +95,8 @@ export function extractGovernanceDetailHint(
   const target = meaningfulTarget(record.targetId)
 
   switch (record.action) {
-    case 'shared_soul.set': {
+    case 'shared_soul.set':
       return cleanSnippet(payload?.text) ?? cleanSnippet(after?.text) ?? 'SOUL.md'
-    }
     case 'shared_defaults.set': {
       const defaultsObj = readNestedObject(payload, 'defaults') ?? readNestedObject(after, 'defaults')
       const keys = defaultsObj ? Object.keys(defaultsObj).slice(0, 3) : []
