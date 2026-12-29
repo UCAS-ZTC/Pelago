@@ -318,7 +318,7 @@ describe('Pelago v0.1.20 SOP Pipeline UI Fixes', () => {
       )
     }
     const r7 = render(<SinkHarness />)
-    fireEvent.change(screen.getByLabelText(/IM title template/i), { target: { value: 'Ops Alert' } })
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Ops Alert' } })
     fireEvent.click(screen.getByRole('button', { name: 'Feishu' }))
     expect(sinks[0]).toMatchObject({ titleTemplate: 'Ops Alert', channels: ['feishu'] })
     r7.unmount()

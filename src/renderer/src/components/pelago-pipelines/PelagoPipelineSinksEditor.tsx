@@ -21,6 +21,7 @@ import { usePelagoHostDepartments } from '@/pelago-shell/pelago-topbar-context'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoPipelineStepSink } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import { MoreSettings } from '../automations/MoreSettings'
 import { PelagoPipelineAppendMemorySinkFields } from './PelagoPipelineAppendMemorySinkFields'
 import {
   createDefaultPipelineSink,
@@ -40,6 +41,15 @@ function getStableSinkKey(sink: PelagoPipelineStepSink): string {
   const key = `sink_${nextSinkKeySeq++}`
   sinkStableKeys.set(sink, key)
   return key
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }): React.JSX.Element {
+  return (
+    <label className="flex min-w-0 flex-col gap-1 text-3xs text-muted-foreground @md:col-span-2">
+      <span>{label}</span>
+      {children}
+    </label>
+  )
 }
 
 export function PelagoPipelineSinksEditor({
@@ -177,7 +187,7 @@ export function PelagoPipelineSinksEditor({
                   type="button"
                   size="icon-xs"
                   variant="ghost"
-                  aria-label={t('pelago.pipelines.sinkRemove', 'Remove sink')}
+                  aria-label={t('pelago.pipelines.sinkRemove', 'Remove')}
                   onClick={() => removeAt(idx)}
                 >
                   <Trash2 className="size-3" />
@@ -186,29 +196,35 @@ export function PelagoPipelineSinksEditor({
 
               {sink.kind === 'upsert_card' ? (
                 <div className="grid grid-cols-1 gap-1.5 @md:grid-cols-2">
-                  <Input
-                    variant="code"
-                    density="compact"
-                    value={sink.cardId}
-                    placeholder="card-id"
-                    onChange={(e) => updateAt(idx, { ...sink, cardId: e.target.value })}
-                  />
-                  <Input
-                    density="compact"
-                    value={sink.titleTemplate}
-                    placeholder={t('pelago.pipelines.sinkCardTitle', 'Card title template')}
-                    onChange={(e) => updateAt(idx, { ...sink, titleTemplate: e.target.value })}
-                  />
-                  <Input
-                    density="compact"
-                    className="@md:col-span-2"
-                    value={sink.markdownTemplate}
-                    placeholder={t(
-                      'pelago.pipelines.sinkMarkdown',
-                      'Markdown body ({{prev.summary}})'
-                    )}
-                    onChange={(e) => updateAt(idx, { ...sink, markdownTemplate: e.target.value })}
-                  />
+                  <Field label={t('pelago.pipelines.sinkCardTitle', 'Title')}>
+                    <Input
+                      density="compact"
+                      value={sink.titleTemplate}
+                      onChange={(e) => updateAt(idx, { ...sink, titleTemplate: e.target.value })}
+                    />
+                  </Field>
+                  <Field label={t('pelago.pipelines.sinkMarkdown', 'Text')}>
+                    <Input
+                      density="compact"
+                      value={sink.markdownTemplate}
+                      onChange={(e) => updateAt(idx, { ...sink, markdownTemplate: e.target.value })}
+                    />
+                  </Field>
+                  <MoreSettings>
+                    <Field
+                      label={t(
+                        'pelago.pipelines.sinkCardId',
+                        'Card number (results with the same number share one card)'
+                      )}
+                    >
+                      <Input
+                        variant="code"
+                        density="compact"
+                        value={sink.cardId}
+                        onChange={(e) => updateAt(idx, { ...sink, cardId: e.target.value })}
+                      />
+                    </Field>
+                  </MoreSettings>
                 </div>
               ) : sink.kind === 'append_memory' ? (
                 <PelagoPipelineAppendMemorySinkFields
@@ -247,9 +263,9 @@ export function PelagoPipelineSinksEditor({
                   </Select>
                   <Input
                     density="compact"
-                    aria-label={t('pelago.pipelines.sinkImTitle', 'IM title template')}
+                    aria-label={t('pelago.pipelines.sinkImTitle', 'Title')}
                     value={sink.titleTemplate ?? ''}
-                    placeholder={t('pelago.pipelines.sinkImTitle', 'IM title template')}
+                    placeholder={t('pelago.pipelines.sinkImTitle', 'Title')}
                     onChange={(e) =>
                       updateAt(idx, {
                         ...sink,
@@ -257,16 +273,13 @@ export function PelagoPipelineSinksEditor({
                       })
                     }
                   />
-                  <Input
-                    density="compact"
-                    className="@md:col-span-2"
-                    value={sink.messageTemplate}
-                    placeholder={t(
-                      'pelago.pipelines.sinkImMessage',
-                      'IM message ({{prev.summary}})'
-                    )}
-                    onChange={(e) => updateAt(idx, { ...sink, messageTemplate: e.target.value })}
-                  />
+                  <Field label={t('pelago.pipelines.sinkImMessage', 'Message')}>
+                    <Input
+                      density="compact"
+                      value={sink.messageTemplate}
+                      onChange={(e) => updateAt(idx, { ...sink, messageTemplate: e.target.value })}
+                    />
+                  </Field>
                   <div className="flex flex-wrap items-center gap-1.5 @md:col-span-2">
                     <span className="text-3xs text-muted-foreground">
                       {t('pelago.pipelines.sinkImChannels', 'Channels:')}
@@ -332,22 +345,22 @@ export function PelagoPipelineSinksEditor({
                     density="compact"
                     value={sink.pathTemplate}
                     placeholder="reports/output.md"
+                    aria-label={t('pelago.pipelines.sinkFilePath', 'Folder and file name')}
                     onChange={(e) => updateAt(idx, { ...sink, pathTemplate: e.target.value })}
                   />
-                  <Input
-                    density="compact"
-                    className="@md:col-span-2"
-                    value={sink.contentTemplate}
-                    placeholder={t(
-                      'pelago.pipelines.sinkFileContent',
-                      'File content template ({{prev.summary}})'
-                    )}
-                    onChange={(e) => updateAt(idx, { ...sink, contentTemplate: e.target.value })}
-                  />
+                  <Field
+                    label={t('pelago.pipelines.sinkFileContent', 'Text of the file')}
+                  >
+                    <Input
+                      density="compact"
+                      value={sink.contentTemplate}
+                      onChange={(e) => updateAt(idx, { ...sink, contentTemplate: e.target.value })}
+                    />
+                  </Field>
                   <p className="text-3xs text-muted-foreground @md:col-span-2">
                     {t(
                       'pelago.pipelines.sinkFileWorkspaceHint',
-                      'Writes relative to the selected run workspace. When no workspace is chosen, files are saved under _shared/exports/.'
+                      'The folder is inside the project this workflow runs in. Without a project it is inside the shared results folder.'
                     )}
                   </p>
                 </div>
@@ -362,6 +375,12 @@ export function PelagoPipelineSinksEditor({
               )}
             </div>
           ))}
+          <p className="text-3xs text-muted-foreground">
+            {t(
+              'pelago.pipelines.sinkTokenHint',
+              '{{prev.summary}} is the result of this step, {{pipeline.name}} is the name of this workflow.'
+            )}
+          </p>
         </div>
       ) : null}
     </div>

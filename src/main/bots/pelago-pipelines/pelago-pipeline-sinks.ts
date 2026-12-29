@@ -14,6 +14,7 @@ import {
   renderSafeJsonTemplate
 } from '../../../shared/ztc-events/ztc-json-path-evaluator'
 import type { ZtcCardsHost } from '../ztc-cards/ztc-cards-host'
+import { renderSafeSinkPathTemplate, withWorkflowNames } from './pelago-pipeline-sink-names'
 
 export type PipelineSinkDeps = {
   botCards: Pick<ZtcCardsHost, 'upsert' | 'patchPoint'>
@@ -96,25 +97,6 @@ function parseFiniteNumber(raw: unknown): number | null {
   return null
 }
 
-function renderSafeSinkPathTemplate(
-  template: string,
-  evalRoot: Record<string, unknown>,
-  now: number
-): string {
-  // Reject directory separators, drive colons, `..`, or control chars inside interpolated template values.
-  return template
-    .replace(/\{\{([^}]+)\}\}/g, (_match, expr: string) => {
-      const rendered = renderSafeJsonTemplate(`{{${expr}}}`, evalRoot, now).trim()
-      if (/[/\\:]|\.\.|[\p{Cc}]/u.test(rendered)) {
-        throw new Error(
-          `Pipeline write_file sink path placeholder "{{${expr.trim()}}}" produced unsafe path characters.`
-        )
-      }
-      return rendered
-    })
-    .trim()
-}
-
 function buildEvidenceRef(
   artifactIds: readonly string[],
   verification: PelagoVerificationSummary | null,
@@ -135,6 +117,7 @@ export async function applyPipelineStepSinks(
     sinks: readonly PelagoPipelineStepSink[]
     evalRoot: Record<string, unknown>
     pipelineName: string
+    stepTitle?: string
     stepArtifactIds: readonly string[]
     stepVerification: PelagoVerificationSummary | null
     dryRunSinks: boolean
@@ -142,7 +125,8 @@ export async function applyPipelineStepSinks(
     initiatedByBotId?: string | null
   }
 ): Promise<string[]> {
-  const { sinks, evalRoot, dryRunSinks } = input
+  const { sinks, dryRunSinks } = input
+  const evalRoot = withWorkflowNames(input.evalRoot, input.pipelineName, input.stepTitle ?? '')
   const actsForOwner = input.actsForOwner !== false
   if (sinks.length === 0) {
     return []

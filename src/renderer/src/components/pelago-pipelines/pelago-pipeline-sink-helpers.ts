@@ -1,6 +1,7 @@
-// Default factories and localized badge labels for SOP Pipeline output sinks.
+// Default factories and localized badge labels for what a workflow step does with its result.
 import type { Translate } from '@/i18n/use-translate'
 import type { PelagoPipelineStepSink } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import { nextPelagoNodeId } from './pelago-pipeline-step-helpers'
 
 export type PelagoCreatableSinkKind = 'upsert_card' | 'append_memory' | 'notify_im' | 'write_file'
 
@@ -8,9 +9,10 @@ export function createDefaultPipelineSink(kind: PelagoCreatableSinkKind): Pelago
   if (kind === 'upsert_card') {
     return {
       kind: 'upsert_card',
-      cardId: 'sop-card',
+      // Its own card: with one shared number, two workflows would overwrite each other's results.
+      cardId: nextPelagoNodeId('card'),
       shared: true,
-      titleTemplate: 'SOP Output · {{input.topic}}',
+      titleTemplate: '{{pipeline.name}}',
       statusTemplate: 'ok',
       markdownTemplate: '{{prev.summary}}',
       attachEvidence: true
@@ -27,14 +29,14 @@ export function createDefaultPipelineSink(kind: PelagoCreatableSinkKind): Pelago
   if (kind === 'write_file') {
     return {
       kind: 'write_file',
-      pathTemplate: 'reports/sop-output.md',
+      pathTemplate: 'reports/{{pipeline.name}}/{{step.title}}.md',
       contentTemplate: '{{prev.summary}}',
       mode: 'overwrite'
     }
   }
   return {
     kind: 'notify_im',
-    titleTemplate: 'SOP Update',
+    titleTemplate: '{{pipeline.name}}',
     messageTemplate: '{{prev.summary}}',
     severity: 'info'
   }
@@ -43,14 +45,14 @@ export function createDefaultPipelineSink(kind: PelagoCreatableSinkKind): Pelago
 export function pelagoSinkKindLabel(kind: PelagoPipelineStepSink['kind'], t: Translate): string {
   switch (kind) {
     case 'upsert_card':
-      return t('pelago.pipelines.sinkKindCard', 'Briefing Card')
+      return t('pelago.pipelines.sinkKindCard', 'Card on Home')
     case 'append_memory':
-      return t('pelago.pipelines.sinkKindMemory', 'Append Memory')
+      return t('pelago.pipelines.sinkKindMemory', 'Remember it')
     case 'notify_im':
-      return t('pelago.pipelines.sinkKindIm', 'IM Notification')
+      return t('pelago.pipelines.sinkKindIm', 'Message me')
     case 'write_file':
-      return t('pelago.pipelines.sinkKindFile', 'Write File')
+      return t('pelago.pipelines.sinkKindFile', 'Save as a file')
     case 'patch_card':
-      return t('pelago.pipelines.sinkKindPatchCard', 'Patch Chart')
+      return t('pelago.pipelines.sinkKindPatchCard', 'Point in a chart')
   }
 }

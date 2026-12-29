@@ -35,15 +35,25 @@ export function trimBlanks(text: string): string {
 
 type Word = { text: string; quoted: boolean }
 
+/** Double-quoted text that every shell here takes literally: nothing that expands or escapes, and no
+ *  quote of either kind, so it means the same as in single quotes. */
+const LITERAL_DOUBLE_QUOTED = /"[^"'$`\\!%\n\r]*"/
+
+const WORD = new RegExp(
+  `(?<=^|[ \\t])(?:'([^'\\n\\r]*)'|(${LITERAL_DOUBLE_QUOTED.source})|([^\\s']+))(?=[ \\t]|$)`,
+  'g'
+)
+
 /**
- * Splits a command into words: plain words, or single-quoted text with no quote inside. Null for
- * anything else, so no shell syntax (piping, redirection, expansion, globs) reaches the checks.
+ * Splits a command into words: plain words, or quoted text with no quote inside. Null for anything
+ * else, so no shell syntax (piping, redirection, expansion, globs) reaches the checks.
  */
 export function words(command: string): Word[] | null {
   const out: Word[] = []
   let consumed = ''
-  for (const match of command.matchAll(/(?<=^|[ \t])(?:'([^'\n\r]*)'|([^\s']+))(?=[ \t]|$)/g)) {
-    const [whole, quoted, plain] = match
+  for (const match of command.matchAll(WORD)) {
+    const [whole, single, double, plain] = match
+    const quoted = single ?? double?.slice(1, -1)
     if (plain !== undefined && (!PLAIN_WORD.test(plain) || plain.startsWith('='))) {
       return null
     }
@@ -58,17 +68,17 @@ export function words(command: string): Word[] | null {
 }
 
 /**
- * Splits a command at `;`, `&&` and `||` outside single quotes. Where this misreads the shell's
- * quoting, a part keeps a stray quote and `words` refuses it.
+ * Splits a command at `;`, `&&` and `||` outside quotes. Where this misreads the shell's quoting, a
+ * part keeps a stray quote or a backslash and `words` refuses it.
  */
 export function chainParts(command: string): string[] {
   const parts: string[] = []
   let start = 0
-  let quoted = false
+  let quoted = ''
   for (let index = 0; index < command.length; index++) {
     const char = command[index]
-    if (char === "'") {
-      quoted = !quoted
+    if (quoted ? char === quoted : char === "'" || char === '"') {
+      quoted = quoted ? '' : char!
     } else if (!quoted && (char === ';' || ('&|'.includes(char) && command[index + 1] === char))) {
       parts.push(trimBlanks(command.slice(start, index)))
       index += char === ';' ? 0 : 1
@@ -137,7 +147,7 @@ function everyPartRuns(command: string, program: RegExp): boolean {
 /** Shell syntax a look-around command may not use, named for the refusal, with the matched text or not. */
 const SHELL_SYNTAX: readonly (readonly [RegExp, string, boolean])[] = [
   [/\n|\r/, 'a second line', false],
-  [/"/, "double quotes (use 'single quotes')", false],
+  [/"/, "special characters in double quotes (use 'single quotes')", false],
   [/\|/, 'a pipe', true],
   [/\d*(?:>>?|<)(?:&\d*-?)?/, 'a redirect', true],
   [/&/, 'running in the background', true],
@@ -150,7 +160,9 @@ function syntaxRefusal(what: string): string {
 
 /** Names the shell syntax that kept `command` from splitting into plain words. */
 export function shellSyntaxRefusal(command: string): string {
-  const unquoted = command.replace(/'[^'\n\r]*'/g, "''")
+  const unquoted = command
+    .replace(/'[^'\n\r]*'/g, "''")
+    .replace(new RegExp(LITERAL_DOUBLE_QUOTED, 'g'), "''")
   for (const [pattern, name, show] of SHELL_SYNTAX) {
     const match = pattern.exec(unquoted)
     if (match) {

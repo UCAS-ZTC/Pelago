@@ -11,7 +11,8 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
-import { useTranslate } from '@/i18n/use-translate'
+import { formatAutomationDateTime } from '../automations/automation-page-parts'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type {
   PelagoPipelineRun,
@@ -98,6 +99,7 @@ export function PelagoRecentRunsList({
   onSelectRun: (runId: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const intlLocale = useIntlLocale()
   const [filter, setFilter] = useState<TriggerFilter>('all')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [search, setSearch] = useState('')
@@ -318,7 +320,9 @@ export function PelagoRecentRunsList({
                         {item.pipelineName}
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-3xs text-muted-foreground tabular-nums">
-                        <span>{item.runId.slice(0, 12)}</span>
+                        <span title={item.runId}>
+                          {formatAutomationDateTime(item.createdAt, t, intlLocale)}
+                        </span>
                         <span>${item.totalCostUsd.toFixed(4)}</span>
                         {triggerLabel ? (
                           <Badge variant="outline">

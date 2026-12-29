@@ -249,10 +249,10 @@ describe('Domain D SOP Pipeline fixes (D-05, D-09, D-12, D-13, D-14)', () => {
     const rSinks = render(
       <PelagoPipelineSinksEditor sinks={sinks} bots={[]} departments={[]} onChange={vi.fn()} />
     )
-    expect(screen.getByText('Briefing Card')).toBeTruthy()
-    expect(screen.getByText('Append Memory')).toBeTruthy()
-    expect(screen.getByText('IM Notification')).toBeTruthy()
-    expect(screen.getByText('Write File')).toBeTruthy()
+    // Each result is named as the button that adds it.
+    for (const name of ['Card on Home', 'Remember it', 'Message me', 'Save as a file']) {
+      expect(screen.getAllByText(name)).toHaveLength(2)
+    }
     expect(screen.queryByText('upsert_card')).toBeNull()
     expect(screen.queryByText('append_memory')).toBeNull()
     expect(screen.queryByText('notify_im')).toBeNull()

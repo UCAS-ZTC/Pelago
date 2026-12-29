@@ -25,7 +25,8 @@ Found on 2026-12-29 in the test company with gm: two employees named real next s
 
 - `withCanonicalCli` reads `pelago` and the POSIX launcher as the one CLI name of the allow-list. The list itself did not grow.
 - For a look that acts for its owner, Pelago Direct lets a command through its first check when every part names the CLI or `gh`. Each part must still pass `lookAroundCommandRefusal` for PowerShell and Bash. A chain with `git` or any other program stays with the strict rules, and a shell wrapper is refused.
-- `isOwnCliRead` (`pelago-direct-own-cli-read.ts`) lets commands that only view through Pelago's own CLI pass the approval rules, in a look and in every other chat of the owner. `gh` counts only in a look. A view with a pipe, a redirect or double quotes is sent back to the model with the way to write it.
+- `isOwnCliRead` (`pelago-direct-own-cli-read.ts`) lets commands that only view through Pelago's own CLI pass the approval rules, in a look and in every other chat of the owner. `gh` counts only in a look. A view with a pipe or a redirect is sent back to the model with the way to write it.
+- Chinese names without quotes, and double quotes with nothing in them that a shell expands, count as plain text: models write employees' names both ways.
 
 **Invariant**: every command a read-only prompt names must be a command that run may execute, for every engine and platform, and none of them may wait for an approval.
 

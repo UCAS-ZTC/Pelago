@@ -97,6 +97,7 @@ describe.each(['win32', 'linux', 'darwin'] as const)('a look on %s', (platform) 
       named.join('; '),
       `${cli} bot item list --all 2>&1`,
       `${cli} bot chats --bot 测试主管`,
+      `${cli} bot chats --bot "测试 主管"`,
       `${cli} bot suggest --title 'x' --why 'y' --ask 'z'`,
       'gh pr list',
       'git status'
@@ -114,13 +115,13 @@ describe.each(['win32', 'linux', 'darwin'] as const)('a look on %s', (platform) 
         approvalNeeded(command, mode, null, owner)
       expect(inChat(`${cli} bot chats`)).toBe('pass')
       expect(inChat(`${cli} bot chats --bot 测试主管`)).toBe('pass')
+      expect(inChat(`${cli} bot shared-memory search "weekly report; sales"`)).toBe('pass')
       expect(inChat(`${cli} automations list; ${cli} bot work list 2>&1`)).toBe('pass')
       // Told how to write it, instead of asking the owner.
       for (const command of [
         `${cli} automations list | head -20`,
         `${cli} automations list 2>&1 | sort | Select-Object -First 5`,
-        `${cli} automations list > out.txt`,
-        `${cli} bot shared-memory search "weekly report"`
+        `${cli} automations list > out.txt`
       ]) {
         expect([command, inChat(command)]).toEqual([command, 'deny'])
       }
@@ -156,6 +157,12 @@ describe.each(['win32', 'linux', 'darwin'] as const)('a look on %s', (platform) 
       `sh -c '${cli} bot list'`,
       `${cli} bot list > out.txt`,
       `${cli} bot list | sh`,
+      `${cli} bot chats --bot "$(rm x)"`,
+      `${cli} bot chats --bot "a\\"; rm -rf x; echo "`,
+      `${cli} bot chats --bot \\"; rm -rf x \\"`,
+      `${cli} bot chats --bot "a' ; rm -rf x; echo 'b"`,
+      `${cli} bot chats --bot "a\`"; rm -rf x; echo "`,
+      `${cli} bot chats --bot "a""; rm -rf x; ""b"`,
       'pelago bot list --pairing-code=x',
       'gh pr merge 1',
       'gh api repos/x/y -X POST',

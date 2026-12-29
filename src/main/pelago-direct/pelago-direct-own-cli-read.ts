@@ -52,15 +52,12 @@ function withoutOutputHandling(command: string): string | null {
     : null
 }
 
-/** A view whose output is filtered or saved, or whose text is in double quotes. The model can write
- *  it so that nobody has to be asked; it is never run in the repaired form. */
+/** A view whose output is filtered or saved. The model can write it so that nobody has to be asked; it
+ *  is never run in the repaired form. */
 export function isRewritableOwnCliRead(command: string, scope: OwnCliReadScope): boolean {
-  const viewed = withoutOutputHandling(command)?.replace(
-    /(?<=[ \t])"([^"'$\x60\\]*)"(?=[ \t]|$)/g,
-    "'$1'"
-  )
-  return viewed !== undefined && !isOwnCliRead(command, scope) && isOwnCliRead(viewed, scope)
+  const viewed = withoutOutputHandling(command)
+  return viewed !== null && !isOwnCliRead(command, scope) && isOwnCliRead(viewed, scope)
 }
 
 export const OWN_CLI_READ_REWRITE_REASON =
-  "Nothing was run. Viewing with Pelago's own commands needs no owner approval, but only without a pipe, a redirect or double quotes. Leave those out, put text in 'single quotes' and run it again; its output comes back to you."
+  "Nothing was run. Viewing with Pelago's own commands needs no owner approval, but only without a pipe or a redirect. Leave those out and run it again; its output comes back to you."
