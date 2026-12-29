@@ -50,6 +50,19 @@ export function buildBotCreateToolLine(orgTier: BotPromptOrgTier): string[] {
 }
 
 /** Coordination & delegation boundary rule tailored to flat mode vs Chief/Lead/Member tiers. */
+/** One way for each kind of work, so that nobody has to weigh several that would do. */
+export function whichWayLine(agent: BotAgent, orgTier: BotPromptOrgTier): string {
+  const direct = agent === 'pelago-direct'
+  const cli = BOT_ORCA_CLI
+  const handOver =
+    orgTier === 'member'
+      ? ''
+      : ` work for somebody below you: ${direct ? '`delegation_dispatch`' : `\`${cli} bot dispatch\``}, always, also for a small job;`
+  return `- One way for each kind of work, no second one beside it:${handOver} a quick question to a colleague: ${
+    direct ? '`teammate_send`' : `\`${cli} orchestration send --type question\``
+  }; a question to your owner: here in the chat, and an item or a card only when they have to choose between options or the answer is for another day; once later or on a schedule: an automation; "when X happens, do Y": an event rule; three or more steps that build on each other, with a check between them: a workflow. When two would do, take the one named first here.`
+}
+
 export function buildBotOrgCoordinationRule(
   agent: BotAgent,
   orgTier: BotPromptOrgTier
