@@ -18,7 +18,7 @@ const PRIVATE_OR_ON_SCREEN = new Set(
     // Sessions and messages of other agents; employees have their own tools for these.
     'agent orchestration search',
     // For people who set Pelago up or write plugins, not for work an employee does.
-    'agent-context jira mcp plugin ports workspace google host'
+    'jira mcp plugin ports workspace google host'
   ].flatMap((groups) => groups.split(' '))
 )
 /** Single commands that sound like a view but do something, or show what came from outside. */

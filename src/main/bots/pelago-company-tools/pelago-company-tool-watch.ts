@@ -11,7 +11,7 @@ import { idOfToolServer, isRelayed, listedToolServers, noteServerAnswer } from '
 /** A failing call is often tried again at once; the server is asked once for all of them. */
 const ASK_AGAIN_MS = 60_000
 /** For a chat that opens while nothing speaks against the server. */
-const STILL_GOOD_MS = 30 * 60_000
+const STILL_GOOD_MS = 5 * 60_000
 /** After the agent has started its own: two starts of `npx` at once can break the package they fetch. */
 const AFTER_OPENING_MS = 20_000
 
@@ -81,6 +81,16 @@ export async function lookAtToolServers(names: readonly string[], ports: Ports =
         console.warn('[company-tools] could not look at a tool server', error)
       )
     }
+  }
+}
+
+/** An engine says that a server did not start for it. */
+export async function noteServerNotStarted(server: string, ports: Ports = PORTS): Promise<void> {
+  const listFolder = ports.listFolder()
+  for (const id of await ownWay(listFolder, (name) => name === server)) {
+    await ask(id, listFolder, ports).catch((error: unknown) =>
+      console.warn('[company-tools] could not look at a tool server that did not start', error)
+    )
   }
 }
 

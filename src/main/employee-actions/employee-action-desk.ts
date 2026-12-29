@@ -2,7 +2,7 @@
 // request becomes the same sheet Pelago Direct makes: one for a matter, first to the manager where one may
 // answer, in every place where sheets are shown. The engine waits meanwhile.
 import { randomUUID } from 'node:crypto'
-import { noteEngineToolCall } from '../bots/pelago-company-tools/pelago-company-tool-watch'
+import { noteEngineToolCall, noteServerNotStarted } from '../bots/pelago-company-tools/pelago-company-tool-watch'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import { extractBrowserActionProposalFields } from '../pelago-direct/pelago-direct-browser-governance'
 import {
@@ -272,6 +272,7 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
   return {
     covers: (sessionId) => ports.employeeOf(sessionId) !== null,
     answer,
+    toolServerFailed: (server) => void noteServerNotStarted(server),
     ended: (result) => {
       noteToolUses(result)
       record.ended(result)

@@ -20,6 +20,7 @@ import {
   resolveIncomingGatewayRoute,
   type GatewayHttpMethod
 } from './model-fabric-gateway-route-payload'
+import { withOwnersModelNamed } from './model-fabric-own-model-name'
 import {
   dispatchAcrossGrantTargets,
   singleProtocolOrNull,
@@ -67,6 +68,8 @@ export async function proxyAuthenticatedGatewayRequest(params: {
   method: string
   parsedUrl: URL
   sessionId: string
+  /** The model the owner chose for the chat, as they know it. */
+  modelId: string
   plan: Exclude<ResolvedGrantPlan, { kind: 'error' }>
   signal: AbortSignal
   stallMs: number
@@ -105,7 +108,11 @@ export async function proxyAuthenticatedGatewayRequest(params: {
   if (!parsedRes.ok) {
     return fail(400, parsedRes.error)
   }
-  const parsedBody = parsedRes.body
+  // Only Codex speaks this protocol to the gateway.
+  const parsedBody =
+    parsedRes.body && route.protocol === 'openai-responses' && route.kind === 'infer'
+      ? withOwnersModelNamed(parsedRes.body, params.modelId)
+      : parsedRes.body
   if (!nativeSameProtocol && route.kind === 'count_tokens') {
     if (!parsedBody) {
       return fail(400, 'Missing JSON request body.')

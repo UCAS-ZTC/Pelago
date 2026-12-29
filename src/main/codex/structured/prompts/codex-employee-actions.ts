@@ -79,6 +79,13 @@ export class CodexEmployeeActions {
       }
       return
     }
+    if (method === 'mcpServer/startupStatus/updated') {
+      const server = readString(record, 'name')
+      if (server && record.status === 'failed' && desk.covers(sessionId)) {
+        desk.toolServerFailed?.(server)
+      }
+      return
+    }
     if (method === 'item/fileChange/patchUpdated') {
       const itemId = readString(record, 'itemId')
       const known = itemId ? this.bySession.get(session)?.running.get(itemId) : undefined

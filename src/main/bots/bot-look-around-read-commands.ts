@@ -66,6 +66,9 @@ export const READ_COMMANDS: Record<string, readonly (readonly string[])[]> = {
     ['linear', 'team', 'members'],
     ['linear', 'team', 'states'],
     ['status'],
+    // The commands Pelago has, and the names of the tool servers without their addresses.
+    ['agent-context'],
+    ['mcp', 'list'],
     ['agent', 'installed'],
     ['agent', 'models'],
     ['host', 'list'],

@@ -64,6 +64,8 @@ export type EmployeeActionDesk = {
   answer: (request: EmployeeActionRequest) => Promise<EmployeeActionAnswer>
   /** A call has ended; what it changed goes into the employee's record. */
   ended: (result: EmployeeActionResult) => void
+  /** The engine could not start a tool server it was given. */
+  toolServerFailed?: (server: string) => void
 }
 
 /** The parts a request is made of. */

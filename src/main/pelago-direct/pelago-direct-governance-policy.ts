@@ -12,7 +12,7 @@ import {
 } from './pelago-direct-bot-report-command'
 import { isGovernedBotCommand } from './pelago-direct-bot-text-file'
 import {
-  BOT_COMMAND_REWRITE_REASON,
+  BOT_COMMAND_REWRITE_REASON, companyToolCommandRedirect,
   isRewritableBotCommand,
   workflowCommandRedirect
 } from './pelago-direct-bot-command-rewrite'
@@ -202,6 +202,12 @@ export function classifyExecutionGovernanceGate(input: {
       mode: 'deny',
       reason: `Execution tool "${input.toolName}" is blocked on external/untrusted triggers (requires verified owner provenance).`
     }
+  }
+
+  // In every mode: what it would save could never work.
+  const reason = isShell && companyToolCommandRedirect(readStr(input.args, 'command'), input.onOtherEngine === true)
+  if (reason) {
+    return { mode: 'deny', reason }
   }
 
   // Mode B (autonomous): isolated workers editing build/test/hook scripts still require Gate 1 approval unless `full-access`.

@@ -68,6 +68,8 @@ const ACTIONS: readonly Action[] = [
     ['runs', 'runs', 'sheet'],
     OWN_WAY
   ]),
+  // A tool with a kept password is the company's, and only company_tool_add puts the password in.
+  command('pelago bot tools add box npx box-mcp --env BOX_KEY=k3f9a2b7', REFUSED),
   command('pelago bot web read --url https://example.com', ['runs', 'runs', 'sheet'], [
     RUNS,
     'the command brings its own sheet in strict mode'

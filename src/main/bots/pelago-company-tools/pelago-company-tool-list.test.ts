@@ -30,7 +30,7 @@ import { storeCompanyTool } from './pelago-company-tool-save'
 import { CompanyToolStates, companyToolStates, noteToolResult } from './pelago-company-tool-state'
 import { tryCompanyTool } from './pelago-company-tool-try'
 import { watchRelayed } from './pelago-company-tool-use'
-import { forgetToolServerLooksForTests, lookAtToolServers, noteEngineToolCall } from './pelago-company-tool-watch'
+import { forgetToolServerLooksForTests, lookAtToolServers, noteEngineToolCall, noteServerNotStarted } from './pelago-company-tool-watch'
 import {
   bots,
   computerDraft,
@@ -250,6 +250,14 @@ describe('the state', () => {
     forgetToolServerLooksForTests()
     await lookAtToolServers(['charts', 'none'], ports)
     expect(await rowOf('Charts')).toMatchObject({ state: 'works', recentUses: 2 })
+    // Used a moment ago, but Codex says it did not start this time.
+    await changeHostEntries(bench.listFolder, (entries) =>
+      entries.map((entry) => ({ ...entry, server: { ...entry.server, command: 'no-such-program', args: [] } as never }))
+    )
+    forgetToolServerLooksForTests()
+    await noteServerNotStarted('charts', ports)
+    expect(await rowOf('Charts')).toMatchObject({ state: 'fails', problem: 'does_not_start' })
+    noteToolResult({ kind: 'tool_server', id: saved.id }, { ok: true })
     const tryAgain = vi.fn(async () => undefined)
     forgetToolServerLooksForTests()
     await lookAtToolServers(['charts'], { ...ports, tryServer: tryAgain })

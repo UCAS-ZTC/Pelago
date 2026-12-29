@@ -272,7 +272,7 @@ export class ModelFabricLoopbackGateway {
       }
       releaseBudgetSlot = trackInFlightBudgetRequest(grant.botId)
       await proxyAuthenticatedGatewayRequest({
-        req, res, method, parsedUrl, sessionId: grant.sessionId, plan, signal: controller.signal,
+        req, res, method, parsedUrl, sessionId: grant.sessionId, modelId: grant.modelId, plan, signal: controller.signal,
         stallMs: this.stallMs, cooldowns: this.cooldowns, health: this.health, affinity: this.affinity,
         fetchUpstream: this.fetchUpstream, store: this.store,
         resolveThoughtSignature: (callId) => this.thoughtSignatures.get(token, callId),

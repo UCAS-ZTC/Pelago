@@ -1,6 +1,7 @@
 // A `pelago bot ...` command an employee may run freely, refused only for how its text is written. The owner
 // cannot judge that, so the model is told how to write it. The command is never run in its repaired form.
 import { isSafeSingleGovernedBotCommand } from './pelago-direct-bot-report-command'
+import { PELAGO_KEPT_SECRET_REFS_IN_TEXT } from '../../shared/ztc-bots/pelago-company-tool'
 import { isEmployeeToolCommand } from './pelago-direct-engine-commands'
 
 const isGoverned = (command: string): boolean =>
@@ -24,6 +25,20 @@ export function isRewritableBotCommand(command: string): boolean {
 
 export const BOT_COMMAND_REWRITE_REASON =
   'Nothing was run. This command needs no owner approval, but its text has characters that are not allowed. Write it on one line, use / in file paths, and leave out & | < > ^ ! $ %, backticks, curly quotes and escaped quotes. Then run it again.'
+
+const OWN_TOOL_COMMAND_RE =
+  /(?:^|[;&|]\s*)(?:pelago|orca)(?:\.exe|\.cmd)?\s+bot\s+tools\s+(?:add|host-mcp)\b/i
+
+/** A tool with a kept password belongs to the company: from a shell only the code would be saved, not the password. */
+export function companyToolCommandRedirect(command: string, onOtherEngine: boolean): string | null {
+  return OWN_TOOL_COMMAND_RE.test(command) && (command.match(PELAGO_KEPT_SECRET_REFS_IN_TEXT)?.length ?? 0) > 0
+    ? `Nothing was saved. A code in it stands for a password Pelago keeps, and only ${
+        onOtherEngine
+          ? '`pelago bot company-tool add --from <draft.json>`'
+          : 'the company_tool_add tool (enable the "vault" category first if you do not have it)'
+      } can put it in. Use that; the owner confirms the tool once.`
+    : null
+}
 
 const WORKFLOW_COMMAND_RE =
   /(?:^|[;&|]\s*)(?:pelago|orca)(?:\.exe|\.cmd)?\s+bot\s+pipeline\s+(runs?|status|upsert|create|pause|resume|cancel|confirm|try|discard|tools)\b/i

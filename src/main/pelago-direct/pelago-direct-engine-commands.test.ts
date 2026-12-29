@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest'
-import { isRewritableBotCommand } from './pelago-direct-bot-command-rewrite'
+import { describe, expect, it } from 'vitest'
+import { companyToolCommandRedirect, isRewritableBotCommand } from './pelago-direct-bot-command-rewrite'
 import { isEmployeeToolCommand } from './pelago-direct-engine-commands'
 
 const raw = String.raw
@@ -32,4 +32,14 @@ it('sends a command back for its quotes instead of asking the owner about it', (
   expect(isRewritableBotCommand(raw`pelago bot web search --query "\"Yunnan coffee\" price" --max 8`)).toBe(true)
   expect(isRewritableBotCommand(raw`pelago bot web search --query "a" ; rm -rf x`)).toBe(false)
   expect(isRewritableBotCommand('pelago bot web search --query "a"')).toBe(false)
+})
+
+describe('a tool of the company typed as a command', () => {
+  it('is sent to the one way that can put the kept password in, named as the engine has it', () => {
+    const typed = 'pelago bot tools add box npx box-mcp --env BOX_KEY=k3f9a2b7'
+    expect(companyToolCommandRedirect(typed, false)).toContain('company_tool_add')
+    expect(companyToolCommandRedirect(typed, true)).toContain('pelago bot company-tool add --from')
+    expect(companyToolCommandRedirect('pelago bot tools add https://mcp.example.com/mcp', false)).toBeNull()
+    expect(companyToolCommandRedirect('echo k3f9a2b7', false)).toBeNull()
+  })
 })

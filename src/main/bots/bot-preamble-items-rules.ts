@@ -137,9 +137,13 @@ export function buildCloudCompatRuleLines(
 
 function mcpToolsLine(agent: BotAgent): string {
   const cli = BOT_ORCA_CLI
+  const forCompany =
+    agent === 'pelago-direct'
+      ? ' For yourself alone: one your owner hands you for the company, or whose config holds a code such as `k3f9a2b7`, goes to `company_tool_add` (tool category "vault").'
+      : ` For yourself alone: one your owner hands you for the company, or whose config holds a code such as \`k3f9a2b7\`, goes to \`${cli} bot company-tool add\`.`
   return agent === 'pelago-direct'
-    ? `- An MCP server you don't have: \`${cli} bot tools add <its URL or the command that starts it>\`; \`${cli} bot tools\` lists yours and your owner's. Stdio and API-key/header HTTP MCP servers work directly in Pelago Direct (use \`/mcp\` for status or reconnect); browser OAuth login (\`${cli} bot tools connect <name>\`) is supported on external CLI agents (Claude Code / Codex) only.`
-    : `- An MCP server you don't have (such as Notion's): \`${cli} bot tools add <its URL or the command that starts it>\`; \`${cli} bot tools\` lists yours and your owner's. If it signs in in a browser, run \`${cli} bot tools connect <name>\` and give your owner the page it prints.`
+    ? `- An MCP server you don't have: \`${cli} bot tools add <its URL or the command that starts it>\`; \`${cli} bot tools\` lists yours and your owner's. Stdio and API-key/header HTTP MCP servers work directly in Pelago Direct (use \`/mcp\` for status or reconnect); browser OAuth login (\`${cli} bot tools connect <name>\`) is supported on external CLI agents (Claude Code / Codex) only.${forCompany}`
+    : `- An MCP server you don't have (such as Notion's): \`${cli} bot tools add <its URL or the command that starts it>\`; \`${cli} bot tools\` lists yours and your owner's. If it signs in in a browser, run \`${cli} bot tools connect <name>\` and give your owner the page it prints.${forCompany}`
 }
 
 export function buildBotToolLines(
