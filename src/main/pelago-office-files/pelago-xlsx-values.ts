@@ -11,6 +11,8 @@ export type CellValue = number | string | boolean | ExcelError | null
 export class CannotEvaluate extends Error {}
 
 const PLAIN_NUMBER_RE = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/
+const COMMA_NUMBER_RE = /^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d*)?$/
+const PERCENT_NUMBER_RE = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?\s*%$/
 /** Texts Excel may read as a number, a date, a time or an amount, by the rules of its language. */
 const MAYBE_NUMBER_RE =
   /^[\s$\u00A5\uFFE5\u20AC\u00A3(+-]*[\d.][\d\s.,:/%)$\u20AC\u00A3\u5143\u5E74\u6708\u65E5\u53F7\u65F6\u5206\u79D2apmtz+-]*$/i
@@ -45,19 +47,67 @@ export function isPlainNumberText(value: CellValue): boolean {
 
 /** Excel calculates with 15 digits, so 0.1+0.2 shows and compares as 0.3. */
 export function fifteenDigits(value: number): number {
-  return Number(value.toPrecision(15))
+  const rounded = Number(value.toPrecision(15))
+  return rounded === 0 ? 0 : rounded
 }
 
-/** Rounds half away from zero, as Excel does. */
-export function roundHalfUp(value: number, digits: number): number {
-  if (digits > 15) {
-    return value
+/** Shifts decimal digits via exponential string after 15-digit normalization to avoid IEEE-754 drift. */
+function roundWithMode(value: number, digits: number, mode: 'half' | 'up' | 'down'): number {
+  const normalized = fifteenDigits(value)
+  if (normalized === 0) {
+    return 0
   }
-  const [mantissa, exponent] = value.toExponential().split('e')
-  // Moving the decimal point in the text avoids 1.005 * 100 = 100.49999.
-  const shifted = Math.round(Math.abs(Number(`${mantissa}e${Number(exponent) + digits}`)))
+  const d = Math.trunc(digits)
+  const [mantissa, rawExp] = Math.abs(normalized).toExponential().split('e')
+  const exp = Number(rawExp) + d
+  if (exp > 20) {
+    return normalized
+  }
+  if (exp < -1) {
+    if (mode !== 'up') {
+      return 0
+    }
+    const unit = Number(`1e${-d}`)
+    return Number.isFinite(unit) ? Math.sign(normalized) * unit : Number.POSITIVE_INFINITY
+  }
+  const scaled = Number(`${mantissa}e${exp}`)
+  const shifted =
+    mode === 'half' ? Math.round(scaled) : mode === 'up' ? Math.ceil(scaled) : Math.floor(scaled)
+  if (shifted === 0) {
+    return 0
+  }
   const [whole, power] = shifted.toExponential().split('e')
-  return Math.sign(value) * Number(`${whole}e${Number(power) - digits}`)
+  const out = Math.sign(normalized) * Number(`${whole}e${Number(power) - d}`)
+  return Number.isFinite(out) ? fifteenDigits(out) : out
+}
+
+/** Rounds half away from zero, as Excel ROUND does. */
+export function roundHalfUp(value: number, digits: number): number {
+  return roundWithMode(value, digits, 'half')
+}
+
+/** Rounds away from zero (ROUNDUP) or toward zero (ROUNDDOWN/TRUNC), matching Excel. */
+export function roundDirected(value: number, digits: number, mode: 'up' | 'down'): number {
+  return roundWithMode(value, digits, mode)
+}
+
+/** Parses a text argument for Excel VALUE(), deferring locale-dependent currency/date texts to Excel. */
+export function parseValueText(text: string): number | ExcelError {
+  const trimmed = text.trim()
+  if (PLAIN_NUMBER_RE.test(trimmed)) {
+    return Number(trimmed)
+  }
+  if (COMMA_NUMBER_RE.test(trimmed)) {
+    return Number(trimmed.replaceAll(',', ''))
+  }
+  if (PERCENT_NUMBER_RE.test(trimmed)) {
+    return Number(trimmed.slice(0, -1).trim()) / 100
+  }
+  const maybe = readNumberText(trimmed)
+  if (maybe === 'unsure') {
+    throw new CannotEvaluate()
+  }
+  return maybe ?? new ExcelError('#VALUE!')
 }
 
 export function toNumber(value: CellValue): number | ExcelError {
@@ -138,9 +188,9 @@ export function compareValues(
   }
 }
 
-type PatternPart = { any: true } | { any: false; one: boolean; text: string }
+export type PatternPart = { any: true } | { any: false; one: boolean; text: string }
 
-function readPattern(pattern: string): PatternPart[] {
+export function readPattern(pattern: string): PatternPart[] {
   const parts: PatternPart[] = []
   const characters = [...pattern.toLowerCase()]
   for (let i = 0; i < characters.length; i += 1) {
@@ -183,6 +233,11 @@ function matchesPattern(parts: readonly PatternPart[], value: string): boolean {
     part += 1
   }
   return part === parts.length
+}
+
+/** Case-insensitive Excel wildcard match (`*`, `?`, `~` escapes). */
+export function matchesWildcardPattern(pattern: string, value: string): boolean {
+  return matchesPattern(readPattern(pattern), value)
 }
 
 export type Condition = (value: CellValue) => boolean

@@ -101,6 +101,20 @@ function describeWorkbook(workbook: XlsxResult): string[] {
       ...shown.map((formula) => describeFormula(formula, isOnlySheet))
     )
   }
+  const excelCalculated = formulas.filter((formula) => formula.value === undefined)
+  if (excelCalculated.length > 0) {
+    const shown = excelCalculated
+      .slice(0, MAX_REPORTED_PROBLEMS)
+      .map((formula) => `${isOnlySheet ? formula.cell : `${formula.sheet}!${formula.cell}`} (${formula.formula.slice(0, 40)})`)
+      .join(', ')
+    const extra =
+      excelCalculated.length > MAX_REPORTED_PROBLEMS
+        ? ` (+${excelCalculated.length - MAX_REPORTED_PROBLEMS} more)`
+        : ''
+    lines.push(
+      `Note: ${count(excelCalculated.length, 'formula')} will be calculated when Excel opens the file: ${shown}${extra}.`
+    )
+  }
   lines.push('Layout:', ...workbook.sheets.flatMap(describeSheetLayout))
   const errors = formulas.filter((formula) => formula.isError)
   if (errors.length > 0) {

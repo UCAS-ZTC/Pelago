@@ -1,16 +1,16 @@
-// Calculates the formulas of a workbook, so that previews show numbers and the model reports the right totals.
+// Calculates workbook formulas so previews show numbers and reports reflect real totals.
 import { cellName, type SheetInput } from './pelago-xlsx-cells'
-import { conditionalTotal } from './pelago-xlsx-formula-conditions'
-import { applyOperator, totalOf } from './pelago-xlsx-operators'
+import { dispatchFormulaCall } from './pelago-xlsx-formula-dispatch'
 import { parseFormulaOrSkip, type FormulaNode } from './pelago-xlsx-formula-parser'
+import { resolveLookupRange } from './pelago-xlsx-formula-refs-eval'
 import type { FormulaRange } from './pelago-xlsx-formula-tokens'
+import { applyOperator } from './pelago-xlsx-operators'
 import { OfficeInputError } from './pelago-office-xml'
 import {
   CannotEvaluate,
   ExcelError,
   fifteenDigits,
   isPlainNumberText,
-  roundHalfUp,
   toBoolean,
   toNumber,
   type CellValue
@@ -31,10 +31,12 @@ export type FormulaCell = {
 }
 
 type Entry = FormulaCell & { node: FormulaNode | null; state: 'new' | 'busy' | 'done' }
-type CallNode = Extract<FormulaNode, { kind: 'call' }>
 type EvalOptions = { tolerateErrors?: boolean; cachedValues?: ReadonlyMap<string, Exclude<CellValue, null>> }
 
 class ChainTooLong extends Error {}
+class PropagatedExcelError {
+  constructor(readonly error: ExcelError) {}
+}
 
 class WorkbookCalculator {
   readonly entries = new Map<string, Entry>()
@@ -42,6 +44,8 @@ class WorkbookCalculator {
   readonly textNumbers = new Map<string, string>()
   private visits = 0
   private depth = 0
+  private activeRow = 0
+  private activeColumn = 0
 
   constructor(
     private readonly sheets: readonly SheetInput[],
@@ -97,6 +101,10 @@ class WorkbookCalculator {
     if (entry.state === 'done' || !entry.node) { return }
     if (this.depth >= MAX_CALL_DEPTH) { throw new ChainTooLong() }
     entry.state = 'busy'
+    const prevRow = this.activeRow
+    const prevCol = this.activeColumn
+    this.activeRow = entry.row
+    this.activeColumn = entry.column
     this.depth += 1
     try {
       entry.value = this.finalValue(this.evaluate(entry.node))
@@ -106,6 +114,8 @@ class WorkbookCalculator {
       if (!(error instanceof CannotEvaluate)) { throw error }
     } finally {
       this.depth -= 1
+      this.activeRow = prevRow
+      this.activeColumn = prevCol
     }
   }
 
@@ -118,20 +128,12 @@ class WorkbookCalculator {
 
   private cell(sheet: number, row: number, column: number): CellValue {
     this.visits += 1
-    if (this.visits > MAX_CELL_VISITS) {
-      throw new CannotEvaluate()
-    }
+    if (this.visits > MAX_CELL_VISITS) { throw new CannotEvaluate() }
     const input = this.sheets[sheet]!.rows[row]?.[column]
-    if (!input || input.kind === 'blank') {
-      return null
-    }
-    if (input.kind !== 'formula') {
-      return input.value
-    }
+    if (!input || input.kind === 'blank') { return null }
+    if (input.kind !== 'formula') { return input.value }
     const key = `${sheet}:${row}:${column}`
-    if (this.options.cachedValues?.has(key)) {
-      return this.options.cachedValues.get(key)!
-    }
+    if (this.options.cachedValues?.has(key)) { return this.options.cachedValues.get(key)! }
     const entry = this.entries.get(key)
     if (!entry) { throw new CannotEvaluate() }
     this.calculate(entry)
@@ -139,10 +141,30 @@ class WorkbookCalculator {
     return entry.value
   }
 
+  private resolveRange(node: FormulaNode): FormulaRange | null {
+    if (node.kind === 'range') { return node }
+    if (node.kind === 'call' && (node.name === 'INDEX' || node.name === 'CHOOSE')) {
+      const resolved = resolveLookupRange(node.name, node.args, {
+        evaluate: (arg) => this.evaluate(arg),
+        cell: (s, r, c) => this.cell(s, r, c),
+        resolveRange: (arg) => this.resolveRange(arg),
+        currentRow: this.activeRow,
+        currentColumn: this.activeColumn
+      })
+      if (resolved instanceof ExcelError) { throw new PropagatedExcelError(resolved) }
+      return resolved
+    }
+    return null
+  }
+
   private evaluate(node: FormulaNode): CellValue {
     switch (node.kind) {
       case 'value':
         return node.value
+      case 'error':
+        return new ExcelError(node.code)
+      case 'omitted':
+        return null
       case 'range':
         return this.cell(node.sheet, node.top, node.left)
       case 'plus':
@@ -159,62 +181,24 @@ class WorkbookCalculator {
       case 'binary':
         return applyOperator(node.operator, this.evaluate(node.left), this.evaluate(node.right))
       case 'call':
-        return this.call(node)
-    }
-  }
-
-  private call(node: CallNode): CellValue {
-    const { name, args } = node
-    const value = (index: number): CellValue => this.evaluate(args[index]!)
-    switch (name) {
-      case 'IF': {
-        const test = toBoolean(value(0))
-        return test instanceof ExcelError
-          ? test
-          : test
-            ? value(1)
-            : args.length > 2
-              ? value(2)
-              : false
-      }
-      case 'IFERROR': {
-        const first = value(0)
-        return first instanceof ExcelError ? value(1) : first
-      }
-      case 'NOT': {
-        const test = toBoolean(value(0))
-        return test instanceof ExcelError ? test : !test
-      }
-      case 'ABS': {
-        const number = toNumber(value(0))
-        return number instanceof ExcelError ? number : Math.abs(number)
-      }
-      case 'ROUND': {
-        const [number, digits] = [toNumber(value(0)), toNumber(value(1))]
-        return number instanceof ExcelError
-          ? number
-          : digits instanceof ExcelError
-            ? digits
-            : roundHalfUp(number, Math.trunc(digits))
-      }
-      case 'AND':
-      case 'OR':
-        return this.logical(name, args)
-      case 'COUNT':
-      case 'COUNTA':
-        return this.count(name, args)
-      case 'SUM':
-      case 'AVERAGE':
-      case 'MIN':
-      case 'MAX':
-        return this.total(name, args)
-      default:
-        return conditionalTotal(node, {
-          evaluate: (arg) => this.evaluate(arg),
-          cell: (sheet, row, column) => this.cell(sheet, row, column),
-          filledSize: (sheet) => [this.sheets[sheet]!.rows.length, this.sheets[sheet]!.columnCount],
-          noteAdded: (value, sheet, row, column) => this.noteAdded(value, sheet, row, column)
-        })
+        try {
+          return dispatchFormulaCall(node, {
+            evaluate: (arg) => this.evaluate(arg),
+            cell: (s, r, c) => this.cell(s, r, c),
+            filledSize: (s) => [this.sheets[s]!.rows.length, this.sheets[s]!.columnCount],
+            resolveRange: (arg) => this.resolveRange(arg),
+            cells: (range, added) => this.cells(range, added),
+            collectNumbers: (list) => this.collectNumbers(list),
+            count: (name, list) => this.count(name, list),
+            logical: (name, list) => this.logical(name, list),
+            noteAdded: (val, s, r, c) => this.noteAdded(val, s, r, c),
+            currentRow: this.activeRow,
+            currentColumn: this.activeColumn
+          })
+        } catch (err) {
+          if (err instanceof PropagatedExcelError) { return err.error }
+          throw err
+        }
     }
   }
 
@@ -232,42 +216,36 @@ class WorkbookCalculator {
     for (let row = range.top; row <= bottom; row += 1) {
       for (let column = range.left; column <= right; column += 1) {
         const value = this.cell(range.sheet, row, column)
-        if (added) {
-          this.noteAdded(value, range.sheet, row, column)
-        }
+        if (added) { this.noteAdded(value, range.sheet, row, column) }
         yield value
       }
     }
   }
 
-  private total(name: 'SUM' | 'AVERAGE' | 'MIN' | 'MAX', args: readonly FormulaNode[]): CellValue {
+  private collectNumbers(args: readonly FormulaNode[]): number[] | ExcelError {
     const numbers: number[] = []
     for (const arg of args) {
-      if (arg.kind === 'range') {
-        for (const value of this.cells(arg, true)) {
-          if (value instanceof ExcelError) {
-            return value
-          }
-          if (typeof value === 'number') {
-            numbers.push(value)
-          }
+      const range = this.resolveRange(arg)
+      if (range) {
+        for (const value of this.cells(range, true)) {
+          if (value instanceof ExcelError) { return value }
+          if (typeof value === 'number') { numbers.push(value) }
         }
       } else {
         const number = toNumber(this.evaluate(arg))
-        if (number instanceof ExcelError) {
-          return number
-        }
+        if (number instanceof ExcelError) { return number }
         numbers.push(number)
       }
     }
-    return totalOf(name, numbers)
+    return numbers
   }
 
   private count(name: 'COUNT' | 'COUNTA', args: readonly FormulaNode[]): number {
     let count = 0
     for (const arg of args) {
-      if (arg.kind === 'range') {
-        for (const value of this.cells(arg)) {
+      const range = this.resolveRange(arg)
+      if (range) {
+        for (const value of this.cells(range)) {
           count += (name === 'COUNT' ? typeof value === 'number' : value !== null) ? 1 : 0
         }
       } else {
@@ -278,26 +256,22 @@ class WorkbookCalculator {
     return count
   }
 
-  private logical(name: 'AND' | 'OR', args: readonly FormulaNode[]): CellValue {
+  private logical(name: 'AND' | 'OR' | 'XOR', args: readonly FormulaNode[]): CellValue {
     const tests: boolean[] = []
     for (const arg of args) {
-      const values = arg.kind === 'range' ? this.cells(arg) : [this.evaluate(arg)]
+      const range = this.resolveRange(arg)
+      const values = range ? this.cells(range) : [this.evaluate(arg)]
       for (const value of values) {
-        if (arg.kind === 'range' && (value === null || typeof value === 'string')) {
-          continue
-        }
+        if (range && (value === null || typeof value === 'string')) { continue }
         const test = toBoolean(value)
-        if (test instanceof ExcelError) {
-          return test
-        }
+        if (test instanceof ExcelError) { return test }
         tests.push(test)
       }
     }
-    return tests.length === 0
-      ? new ExcelError('#VALUE!')
-      : name === 'AND'
-        ? tests.every(Boolean)
-        : tests.some(Boolean)
+    if (tests.length === 0) { return new ExcelError('#VALUE!') }
+    if (name === 'AND') { return tests.every(Boolean) }
+    if (name === 'OR') { return tests.some(Boolean) }
+    return tests.filter(Boolean).length % 2 === 1
   }
 }
 

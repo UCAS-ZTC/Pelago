@@ -329,7 +329,7 @@ describe('Excel (.xlsx) inspection on Pelago-written and handcrafted workbooks',
         <row r="4">
           <c r="A4" t="inlineStr"><is><t>Stats</t></is></c>
           <c r="B4" s="1"><f>(SUM(B2:B3)+AVERAGE(B2:B3)+MIN(B2:B3)+MAX(B2:B3))</f></c>
-          <c r="C4"><f>VLOOKUP(A2,Data!B5:D10,3,FALSE)</f></c>
+          <c r="C4"><f>PMT(0.05/12,12,-10000)</f></c>
         </row>
         <row r="5">
           <c r="A5" t="inlineStr"><is><t>DependsOnUncalc</t></is></c>
@@ -354,7 +354,7 @@ describe('Excel (.xlsx) inspection on Pelago-written and handcrafted workbooks',
     // SUM(30,9.6)=39.6 + AVG=19.8 + MIN=9.6 + MAX=30 = 99.00
     expect(parsed.text).toContain('4\tStats\t99.00 (=(SUM(B2:B3)+AVERAGE(B2:B3)+MIN(B2:B3)+MAX(B2:B3)))')
     // Unsupported, dependent-on-unsupported, and circular formulas report [uncalculated], never 0.
-    expect(parsed.text).toContain('[uncalculated] (=VLOOKUP(A2,Data!B5:D10,3,FALSE))')
+    expect(parsed.text).toContain('[uncalculated] (=PMT(0.05/12,12,-10000))')
     expect(parsed.text).toContain('5\tDependsOnUncalc\t[uncalculated] (=C4+1)\t[uncalculated] (=C5+1)')
 
     // Grounding cell index & fact check still map true row numbers and block changed numbers.

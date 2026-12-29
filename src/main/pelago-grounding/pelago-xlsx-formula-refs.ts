@@ -76,9 +76,18 @@ function isStringNode(node: FormulaNode): boolean {
   return node.kind === 'value' && typeof node.value === 'string'
 }
 
+const TEXT_OK_FUNCTIONS = new Set([
+  'COUNTA', 'CONCAT', 'CONCATENATE', 'TEXTJOIN', 'LEFT', 'RIGHT', 'MID', 'LEN', 'TRIM',
+  'UPPER', 'LOWER', 'SUBSTITUTE', 'FIND', 'SEARCH', 'VALUE', 'TEXT',
+  'ISBLANK', 'ISNUMBER', 'ISTEXT', 'ISERROR', 'ISNA', 'ROW', 'COLUMN', 'ROWS', 'COLUMNS'
+])
+const LOOKUP_FUNCTIONS = new Set(['VLOOKUP', 'HLOOKUP', 'XLOOKUP', 'INDEX', 'MATCH'])
+
 function collectAstRefs(node: FormulaNode, context: RefContext, out: CollectedRef[]): void {
   switch (node.kind) {
     case 'value':
+    case 'error':
+    case 'omitted':
       return
     case 'range':
       out.push({ range: node, context })
@@ -100,19 +109,33 @@ function collectAstRefs(node: FormulaNode, context: RefContext, out: CollectedRe
       return
     }
     case 'call': {
-      const { name, args } = node
-      if (name === 'SUMIF') {
-        args.forEach((arg, idx) => collectAstRefs(arg, idx === 2 ? 'numeric' : 'criteria', out))
-      } else if (name === 'SUMIFS') {
-        args.forEach((arg, idx) => collectAstRefs(arg, idx === 0 ? 'numeric' : 'criteria', out))
-      } else if (name === 'COUNTIF' || name === 'COUNTIFS') {
-        args.forEach((arg) => collectAstRefs(arg, 'criteria', out))
-      } else if (name === 'COUNTA') {
+      const { name, args, passthrough } = node
+      if (passthrough) {
         args.forEach((arg) => collectAstRefs(arg, 'text_ok', out))
-      } else if (name === 'IF' || name === 'IFERROR') {
+      } else if (name === 'SUMIF' || name === 'AVERAGEIF') {
+        args.forEach((arg, idx) => collectAstRefs(arg, idx === 2 ? 'numeric' : 'criteria', out))
+      } else if (name === 'SUMIFS' || name === 'AVERAGEIFS' || name === 'MAXIFS' || name === 'MINIFS') {
+        args.forEach((arg, idx) => collectAstRefs(arg, idx === 0 ? 'numeric' : 'criteria', out))
+      } else if (name === 'COUNTIF' || name === 'COUNTIFS' || name === 'COUNTBLANK') {
+        args.forEach((arg) => collectAstRefs(arg, 'criteria', out))
+      } else if (TEXT_OK_FUNCTIONS.has(name)) {
+        args.forEach((arg) => collectAstRefs(arg, 'text_ok', out))
+      } else if (LOOKUP_FUNCTIONS.has(name)) {
+        args.forEach((arg, idx) =>
+          collectAstRefs(arg, idx === 0 && name !== 'INDEX' ? 'text_ok' : 'criteria', out)
+        )
+      } else if (name === 'IF' || name === 'IFERROR' || name === 'IFNA') {
         args.forEach((arg, idx) =>
           collectAstRefs(arg, idx === 0 && name === 'IF' ? 'text_ok' : context, out)
         )
+      } else if (name === 'IFS') {
+        args.forEach((arg, idx) => collectAstRefs(arg, idx % 2 === 0 ? 'text_ok' : context, out))
+      } else if (name === 'SWITCH') {
+        args.forEach((arg, idx) =>
+          collectAstRefs(arg, idx === 0 || (idx % 2 === 1 && idx + 1 < args.length) ? 'text_ok' : context, out)
+        )
+      } else if (name === 'CHOOSE') {
+        args.forEach((arg, idx) => collectAstRefs(arg, idx === 0 ? 'numeric' : context, out))
       } else {
         args.forEach((arg) => collectAstRefs(arg, 'numeric', out))
       }

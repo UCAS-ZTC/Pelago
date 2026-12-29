@@ -1,8 +1,18 @@
-// Reads the formulas a caller may write. The text can come from an untrusted table, so only a short list of
-// functions gets through; everything that reaches outside the workbook is refused.
+// Parses Excel formulas against the safe catalog; anything reaching outside the workbook is refused.
 import { cellName, columnLetters } from './pelago-xlsx-cells'
 import {
+  EVALUATED_FUNCTIONS,
+  PASSTHROUGH_FUNCTIONS,
+  refusalReasonForFunction,
+  spillRefusal,
+  stripXlfnPrefix,
+  suggestClosestFunctions,
+  toXmlFunctionName,
+  type FormulaSignature
+} from './pelago-xlsx-formula-catalog'
+import {
   INSTEAD,
+  LAST_COLUMN,
   LAST_ROW,
   refuse,
   tokenize,
@@ -10,70 +20,32 @@ import {
   type FormulaRange,
   type Token
 } from './pelago-xlsx-formula-tokens'
+import type { ExcelErrorCode } from './pelago-xlsx-values'
 
 const MAX_FORMULA_CHARS = 8_000
 const MAX_NESTING = 60
 
 export type FormulaNode =
   | { kind: 'value'; value: number | string | boolean }
+  | { kind: 'error'; code: ExcelErrorCode }
+  | { kind: 'omitted' }
   | FormulaRange
   | { kind: 'negate' | 'plus' | 'percent'; operand: FormulaNode }
   | { kind: 'binary'; operator: string; left: FormulaNode; right: FormulaNode }
-  | { kind: 'call'; name: FormulaFunctionName; args: FormulaNode[] }
-
-/** `each` arguments take a range or a single value, `range` only a range, `one` only a single value. */
-type ArgumentKind = 'each' | 'range' | 'one'
-type Signature = {
-  least: number
-  most: number
-  kind: (index: number) => ArgumentKind
-  pairsFrom?: number
-}
-
-const aggregate: Signature = { least: 1, most: 255, kind: () => 'each' }
-const FUNCTIONS = {
-  SUM: aggregate,
-  AVERAGE: aggregate,
-  COUNT: aggregate,
-  COUNTA: aggregate,
-  MIN: aggregate,
-  MAX: aggregate,
-  AND: aggregate,
-  OR: aggregate,
-  NOT: { least: 1, most: 1, kind: () => 'one' },
-  ROUND: { least: 2, most: 2, kind: () => 'one' },
-  ABS: { least: 1, most: 1, kind: () => 'one' },
-  WEEKDAY: { least: 1, most: 2, kind: () => 'one' },
-  TEXT: { least: 2, most: 2, kind: () => 'one' },
-  IF: { least: 2, most: 3, kind: () => 'one' },
-  IFERROR: { least: 2, most: 2, kind: () => 'one' },
-  SUMIF: { least: 2, most: 3, kind: (index) => (index === 1 ? 'one' : 'range') },
-  SUMIFS: {
-    least: 3,
-    most: 255,
-    pairsFrom: 1,
-    kind: (index) => (index > 0 && index % 2 === 0 ? 'one' : 'range')
-  },
-  COUNTIF: { least: 2, most: 2, kind: (index) => (index === 1 ? 'one' : 'range') },
-  COUNTIFS: {
-    least: 2,
-    most: 254,
-    pairsFrom: 0,
-    kind: (index) => (index % 2 === 1 ? 'one' : 'range')
-  }
-} satisfies Record<string, Signature>
-export type FormulaFunctionName = keyof typeof FUNCTIONS
-
-const FUNCTION_NAMES = Object.keys(FUNCTIONS).join(', ')
+  | { kind: 'call'; name: string; passthrough?: boolean; args: FormulaNode[] }
 
 export function isSingleCell(range: FormulaRange): boolean {
   return range.top === range.bottom && range.left === range.right
 }
 
 function rangeName(range: FormulaRange): string {
-  return range.bottom === LAST_ROW
-    ? `${columnLetters(range.left)}:${columnLetters(range.right)}`
-    : `${cellName(range.top, range.left)}:${cellName(range.bottom, range.right)}`
+  if (range.bottom === LAST_ROW && range.top === 0) {
+    return `${columnLetters(range.left)}:${columnLetters(range.right)}`
+  }
+  if (range.right === LAST_COLUMN && range.left === 0) {
+    return `${range.top + 1}:${range.bottom + 1}`
+  }
+  return `${cellName(range.top, range.left)}:${cellName(range.bottom, range.right)}`
 }
 
 const BINARY_LEVELS: readonly (readonly string[])[] = [
@@ -87,15 +59,17 @@ const BINARY_LEVELS: readonly (readonly string[])[] = [
 class FormulaParser {
   private at = 0
   private depth = 0
+  /** The function whose argument is being read. */
+  private parent: string | null = null
 
   constructor(
-    private readonly tokens: readonly Token[],
+    private readonly tokens: Token[],
     private readonly source: string,
     private readonly place: FormulaPlace
   ) {}
 
   parse(): FormulaNode {
-    const node = this.single(this.binary(0))
+    const node = this.single(this.binary(0, false))
     if (this.at < this.tokens.length) {
       this.fail(`"${this.tokens[this.at]!.text}" is not expected there.`)
     }
@@ -106,16 +80,20 @@ class FormulaParser {
     refuse(this.place, this.source, reason)
   }
 
+  private isOperator(operator: string, offset = 0): boolean {
+    const token = this.tokens[this.at + offset]
+    return token?.type === 'operator' && token.text === operator
+  }
+
   private take(operator: string): boolean {
-    const token = this.tokens[this.at]
-    if (token?.type === 'operator' && token.text === operator) {
+    if (this.isOperator(operator)) {
       this.at += 1
       return true
     }
     return false
   }
 
-  /** Excel would silently use one cell of a wider range, so such a formula is refused. */
+  /** Excel would silently use one cell of a wider range, so such a formula is refused outside array args. */
   private single(node: FormulaNode): FormulaNode {
     if (node.kind === 'range' && !isSingleCell(node)) {
       this.fail(
@@ -125,50 +103,53 @@ class FormulaParser {
     return node
   }
 
-  private binary(level: number): FormulaNode {
+  private binary(level: number, allowRanges: boolean): FormulaNode {
     const operators = BINARY_LEVELS[level]
     if (!operators) {
-      return this.unary()
+      return this.unary(allowRanges)
     }
-    let left = this.binary(level + 1)
+    let left = this.binary(level + 1, allowRanges)
     for (;;) {
       const token = this.tokens[this.at]
       if (token?.type !== 'operator' || !operators.includes(token.text)) {
         return left
       }
       this.at += 1
-      const right = this.binary(level + 1)
+      const right = this.binary(level + 1, allowRanges)
       left = {
         kind: 'binary',
         operator: token.text,
-        left: this.single(left),
-        right: this.single(right)
+        left: allowRanges ? left : this.single(left),
+        right: allowRanges ? right : this.single(right)
       }
     }
   }
 
-  private unary(): FormulaNode {
+  private unary(allowRanges: boolean): FormulaNode {
     this.depth += 1
     if (this.depth > MAX_NESTING) {
       this.fail('it is nested too deeply.')
     }
     let node: FormulaNode
     if (this.take('-')) {
-      node = { kind: 'negate', operand: this.single(this.unary()) }
+      const op = this.unary(allowRanges)
+      node = { kind: 'negate', operand: allowRanges ? op : this.single(op) }
     } else if (this.take('+')) {
-      node = { kind: 'plus', operand: this.single(this.unary()) }
+      const op = this.unary(allowRanges)
+      node = { kind: 'plus', operand: allowRanges ? op : this.single(op) }
     } else {
-      node = this.primary()
+      node = this.primary(allowRanges)
       while (this.take('%')) {
-        node = { kind: 'percent', operand: this.single(node) }
+        node = { kind: 'percent', operand: allowRanges ? node : this.single(node) }
       }
     }
     this.depth -= 1
     return node
   }
 
-  private primary(): FormulaNode {
-    const token = this.tokens[this.at]
+  private primary(allowRanges: boolean): FormulaNode {
+    const tokenIndex = this.at
+    const token = this.tokens[tokenIndex]
     this.at += 1
     if (token?.type === 'number') {
       return { kind: 'value', value: Number(token.text) }
@@ -176,14 +157,17 @@ class FormulaParser {
     if (token?.type === 'string') {
       return { kind: 'value', value: token.text.slice(1, -1).replaceAll('""', '"') }
     }
+    if (token?.type === 'error') {
+      return { kind: 'error', code: token.code }
+    }
     if (token?.type === 'range') {
       return token.range
     }
     if (token?.type === 'name') {
-      return this.named(token.text)
+      return this.named(token, allowRanges)
     }
     if (token?.text === '(') {
-      const inner = this.binary(0)
+      const inner = this.binary(0, allowRanges)
       if (!this.take(')')) {
         this.fail('a closing bracket is missing.')
       }
@@ -192,39 +176,85 @@ class FormulaParser {
     return this.fail(token ? `"${token.text}" is not expected there.` : 'it is not complete.')
   }
 
-  private named(name: string): FormulaNode {
+  private named(token: Extract<Token, { type: 'name' }>, allowRanges: boolean): FormulaNode {
+    const rawName = token.text
     if (!this.take('(')) {
-      return name === 'TRUE' || name === 'FALSE'
-        ? { kind: 'value', value: name === 'TRUE' }
-        : this.fail(`"${name}" is not a cell; put text in double quotes.`)
-    }
-    if (!Object.hasOwn(FUNCTIONS, name)) {
-      this.fail(`the function ${name} is not available. Available: ${FUNCTION_NAMES}. ${INSTEAD}`)
-    }
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: checked with Object.hasOwn above.
-    const known = name as FormulaFunctionName
-    const signature: Signature = FUNCTIONS[known]
-    const args: FormulaNode[] = []
-    do {
-      const node = this.binary(0)
-      const kind = signature.kind(args.length)
-      if (kind === 'range' && node.kind !== 'range') {
-        this.fail(`argument ${args.length + 1} of ${name} must be a range such as A2:A9.`)
+      if (rawName === 'TRUE' || rawName === 'FALSE') {
+        return { kind: 'value', value: rawName === 'TRUE' }
       }
-      args.push(kind === 'one' ? this.single(node) : node)
-    } while (this.take(','))
-    if (!this.take(')')) {
-      this.fail(`the closing bracket of ${name} is missing.`)
+      this.fail(`"${rawName}" is not a cell; put text in double quotes.`)
     }
-    const { least, most, pairsFrom } = signature
+    const base = stripXlfnPrefix(rawName)
+    const blocked = refusalReasonForFunction(base, rawName)
+    if (blocked) {
+      this.fail(blocked)
+    }
+    const signature = Object.hasOwn(EVALUATED_FUNCTIONS, base) ? EVALUATED_FUNCTIONS[base] : undefined
+    const isPassthrough = !signature && PASSTHROUGH_FUNCTIONS.has(base)
+    if (!signature && !isPassthrough) {
+      const closest = suggestClosestFunctions(base)
+      const hint =
+        closest.length > 0
+          ? `Did you mean: ${closest.join(', ')}?`
+          : 'Check the spelling; common Excel functions are supported.'
+      this.fail(`the function ${rawName} is not available. ${hint} ${INSTEAD}`)
+    }
+    // Rewrite function name token to its canonical OOXML name (adding _xlfn. when required).
+    token.text = toXmlFunctionName(base)
+    const spill = spillRefusal(base, this.parent)
+    if (spill) {
+      this.fail(spill)
+    }
+    const outer = this.parent
+    this.parent = base
+    const call = this.parseCallArgs(base, signature, isPassthrough, allowRanges)
+    this.parent = outer
+    return call
+  }
+
+  private parseCallArgs(
+    base: string,
+    signature: FormulaSignature | undefined,
+    isPassthrough: boolean,
+    allowRanges: boolean
+  ): FormulaNode {
+    const args: FormulaNode[] = []
+    if (!this.isOperator(')')) {
+      do {
+        if (this.isOperator(',') || this.isOperator(')')) {
+          if (signature && signature.kind(args.length) === 'range') {
+            this.fail(`argument ${args.length + 1} of ${base} must be a range such as A2:A9.`)
+          }
+          args.push({ kind: 'omitted' })
+          continue
+        }
+        const kind = signature ? signature.kind(args.length) : 'array'
+        const argAllowRanges = isPassthrough || kind === 'array' || (allowRanges && kind === 'one')
+        const node = this.binary(0, argAllowRanges)
+        const isRangeLike =
+          node.kind === 'range' ||
+          (node.kind === 'call' &&
+            (node.name === 'INDEX' || node.name === 'CHOOSE' || node.passthrough === true))
+        if (kind === 'range' && !isRangeLike) {
+          this.fail(`argument ${args.length + 1} of ${base} must be a range such as A2:A9.`)
+        }
+        args.push(kind === 'one' && !argAllowRanges ? this.single(node) : node)
+      } while (this.take(','))
+    }
+    if (!this.take(')')) {
+      this.fail(`the closing bracket of ${base} is missing.`)
+    }
+    const least = signature?.least ?? 0
+    const most = signature?.most ?? 255
+    const pairsFrom = signature?.pairsFrom
     if (
       args.length < least ||
       args.length > most ||
       (pairsFrom !== undefined && (args.length - pairsFrom) % 2 !== 0)
     ) {
-      this.fail(`${name} has the wrong number of arguments (${args.length}).`)
+      this.fail(`${base} has the wrong number of arguments (${args.length}).`)
     }
-    return { kind: 'call', name: known, args }
+    return { kind: 'call', name: base, ...(isPassthrough ? { passthrough: true } : {}), args }
   }
 }
 
