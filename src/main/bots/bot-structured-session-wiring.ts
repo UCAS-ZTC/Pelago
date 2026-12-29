@@ -132,6 +132,8 @@ export function botStructuredSessionWiring(
     return null
   }
   const sessionBotIds = new Map<string, string>()
+  /** Whose chat each launched session is, for every engine; `sessionBotIds` leaves out Pelago Direct. */
+  const chatBotIds = new BoundedMap<string, string>({ maxEntries: 2_000 })
   const liveDisabledHostMcpIds = (sessionId: string): readonly string[] | undefined => {
     const botId = sessionBotIds.get(sessionId)
     return botId ? (botById(botId)?.disabledHostMcpIds ?? []) : undefined
@@ -157,16 +159,10 @@ export function botStructuredSessionWiring(
         allBots: deps.store().getBots?.() ?? [],
         turnContext: {
           ...turnContext,
-          launched: (sessionId, botId, folder, files, delivered, rules) =>
-            turnContext.launched(
-              sessionId,
-              botId,
-              folder,
-              files,
-              delivered,
-              rules,
-              record.provider
-            )
+          launched: (sessionId, botId, ...rest) => {
+            chatBotIds.set(sessionId, botId)
+            turnContext.launched(sessionId, botId, ...rest, record.provider)
+          }
         },
         listDepartments: deps.listDepartments,
         listRegisteredWorkspaces,
@@ -271,7 +267,7 @@ export function botStructuredSessionWiring(
       handedOver: (sessionId, message) => {
         deps.work.handedOver(sessionId, message)
         turnContext.handedOver?.(sessionId, message)
-        const botId = sessionBotIds.get(sessionId)
+        const botId = chatBotIds.get(sessionId)
         if (botId) {
           dismissForgottenSuggestions(deps.lookAround, botId, message, Date.now())
         }
