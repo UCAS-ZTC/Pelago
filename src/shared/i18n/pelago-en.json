@@ -230,7 +230,9 @@
         "moreTypes": "More…",
         "doTitle": "2. What should happen?",
         "containsRequired": "Enter the text to look for in the result.",
-        "cooldownSeconds": "Seconds to wait before it runs again"
+        "cooldownSeconds": "Seconds to wait before it runs again",
+        "maxDepth": "Max triggers in a row",
+        "maxDepthHint": "Stops rules from triggering each other endlessly."
       },
       "webhook": {
         "hide": "Hide",
@@ -4228,7 +4230,9 @@
       "managerApprovedNotice": "{{name}} approved: {{summary}}.",
       "managerRejectedNotice": "{{name}} rejected: {{summary}}.",
       "visionProbeChecking": "Checking if this model can read images…",
-      "visionProbeUnsupported": "This model can't read images, so a text description was used instead. You can switch to a model that supports images."
+      "visionProbeUnsupported": "This model can't read images, so a text description was used instead. You can switch to a model that supports images.",
+      "showApprovalCommand": "View command",
+      "hideApprovalCommand": "Hide command"
     },
     "modelFabric": {
       "title": "Model Routing Center: your AI models",

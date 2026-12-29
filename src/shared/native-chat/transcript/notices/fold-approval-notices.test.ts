@@ -6,7 +6,12 @@ import { foldApprovalNotices } from './fold-approval-notices'
 function statusRow(
   id: string,
   text: string,
-  approvalNotice?: { proposalId: string; state: 'waiting' | 'approved' | 'rejected'; deciderName?: string }
+  approvalNotice?: {
+    proposalId: string
+    state: 'waiting' | 'approved' | 'rejected'
+    deciderName?: string
+    purpose?: string
+  }
 ): NativeChatMessage {
   return {
     id,
@@ -102,5 +107,28 @@ describe('foldApprovalNotices', () => {
         : undefined
     ).toBeUndefined()
     expect(result[1]).toBe(standalone)
+  })
+
+  it('preserves purpose when folding an outcome row into its matching waiting row', () => {
+    const wait = statusRow(
+      'm1',
+      'Waiting for Founder approval (exec.shell): Run terminal command: python check.py.',
+      { proposalId: 'P-55555555', state: 'waiting', purpose: '检查表格里的合计对不对' }
+    )
+    const decidedWithoutPurpose = statusRow(
+      'm2',
+      'Approved (exec.shell): Run terminal command: python check.py.',
+      { proposalId: 'P-55555555', state: 'approved' }
+    )
+
+    const projected = projectNativeChatTranscriptMessages([wait, decidedWithoutPurpose])
+    expect(projected).toHaveLength(1)
+    expect(projected[0]!.blocks[0]).toMatchObject({
+      approvalNotice: {
+        proposalId: 'P-55555555',
+        state: 'approved',
+        purpose: '检查表格里的合计对不对'
+      }
+    })
   })
 })

@@ -1,4 +1,5 @@
 // Approval proposal payload builder for Pelago Direct execution governance gates.
+import { normalizePelagoApprovalNoticePurpose } from '../../shared/agent-session/journal/pelago-approval-notice'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { extractBrowserActionProposalFields } from './pelago-direct-browser-governance'
 import type { PelagoDirectA2aPrecheckSuccess } from './pelago-direct-collab-a2a-ops'
@@ -9,6 +10,7 @@ import {
 } from './pelago-direct-governance-policy'
 import type { MatterScope } from './pelago-direct-matter-scope'
 import { sanitizeMcpSingleLineLabel, type PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
+import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import type { DirectToolDispatchContext } from './pelago-direct-tool-dispatch-helpers'
 import { readDirectArgStr } from './pelago-direct-tool-exec-audit'
@@ -207,6 +209,12 @@ export async function requestExecutionApprovalWithNotices(input: {
   request: Parameters<ExecutionGovernanceBridge['requestApproval']>[0]
   precheckedA2a: PelagoDirectA2aPrecheckSuccess | null
 }): Promise<Awaited<ReturnType<ExecutionGovernanceBridge['requestApproval']>>> {
+  const purpose =
+    input.request.purpose !== undefined
+      ? normalizePelagoApprovalNoticePurpose(
+          scrubDirectToolText(input.request.purpose, input.request.extraSecrets ?? [])
+        )
+      : undefined
   let askedProposalId: string | null = null
   const approval = await input.bridge.requestApproval({
     ...input.request,
@@ -214,7 +222,7 @@ export async function requestExecutionApprovalWithNotices(input: {
       askedProposalId = proposalId ?? null
       input.ctx.emitApprovalWaitNotice?.(
         manager ? managerWaitNotice(manager, input.decision) : input.waitNotice,
-        proposalId ? { proposalId, state: 'waiting' } : undefined
+        proposalId ? { proposalId, state: 'waiting', ...(purpose ? { purpose } : {}) } : undefined
       )
     }
   })
@@ -233,7 +241,8 @@ export async function requestExecutionApprovalWithNotices(input: {
       {
         proposalId: askedProposalId,
         state: approval.approved ? 'approved' : 'rejected',
-        ...(deciderName ? { deciderName } : {})
+        ...(deciderName ? { deciderName } : {}),
+        ...(purpose ? { purpose } : {})
       }
     )
   }

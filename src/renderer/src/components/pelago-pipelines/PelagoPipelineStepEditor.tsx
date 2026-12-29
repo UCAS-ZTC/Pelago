@@ -1,4 +1,5 @@
 // Connected Vertical Step Spine editors for Agent Step, Parallel Fan-Out, Maker-Checker Loop, and Gate nodes.
+import { useState } from 'react'
 import { ArrowDown, ArrowUp, GitFork, ListOrdered, Plus, ShieldCheck, Trash2, User } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -9,6 +10,10 @@ import {
   PELAGO_MAX_PARALLEL_BRANCHES,
   type PelagoPipelineNode
 } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import {
+  isDefaultPipelineStepTitle,
+  summarizePipelineStepPrompt
+} from '../../../../shared/ztc-bots/pelago-pipeline-step-title'
 import {
   PelagoPipelineRemoteStepCard,
   PelagoPipelineSubpipelineCard,
@@ -54,6 +59,7 @@ export function PelagoPipelineStepEditor({
   onRemove: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const [editingDefaultTitle, setEditingDefaultTitle] = useState(false)
   const keyFor = (id: string): string => composerContext?.getNodeKey?.(id) ?? id
   const renameCurrentNode = (nextId: string) => {
     composerContext?.renameNodeKey?.(node.id, nextId)
@@ -351,6 +357,10 @@ export function PelagoPipelineStepEditor({
     )
   }
 
+  const fallbackStepTitle = t('pelago.pipelines.defaultStepTitle', 'Step {{n}}', { n: index + 1 })
+  const suggestedStepTitle = summarizePipelineStepPrompt(node.promptTemplate) || fallbackStepTitle
+  const showPlaceholderOnly = !editingDefaultTitle && isDefaultPipelineStepTitle(node.title)
+
   return (
     <div className="flex min-w-0 flex-col gap-2.5 rounded-xl border bg-card p-3 shadow-xs">
       <div className="flex items-center gap-2">
@@ -362,8 +372,13 @@ export function PelagoPipelineStepEditor({
           variant="name"
           density="compact"
           className="h-7 flex-1"
-          value={node.title}
-          onChange={(e) => onChange({ ...node, title: e.target.value })}
+          value={showPlaceholderOnly ? '' : node.title}
+          placeholder={suggestedStepTitle}
+          onChange={(e) => {
+            const nextTitle = e.target.value
+            setEditingDefaultTitle(nextTitle.trim().length > 0)
+            onChange({ ...node, title: nextTitle })
+          }}
         />
         {headerControls}
       </div>

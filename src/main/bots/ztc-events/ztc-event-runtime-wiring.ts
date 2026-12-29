@@ -19,12 +19,13 @@ import { wakeBotFromZtcEvent } from './ztc-event-bot-wake'
 import { runEventPipelineRoute, runSandboxedEventCommand } from './ztc-event-command-runner'
 import { refreshShippedRulesOnStartup } from './ztc-event-default-triage'
 import { ZtcEventEngine } from './ztc-event-engine'
-import { automationRunErrorText, eventWordsLocale, failedTaskFacts, startOfReply, turnFailureOwner, turnFailureResult } from './ztc-event-failure-facts'
+import { automationRunErrorText, eventWordsLocale, failedTaskFacts, startOfReply, TransientChatFailureTracker, turnFailureOwner, turnFailureResult } from './ztc-event-failure-facts'
 import { ztcEventsStoreFile, type ZtcEventsRemote } from './ztc-events-ops'
 import { ZtcLocalWebhookServer } from './ztc-local-webhook'
 
 export class ZtcEventsHost {
   private readonly stores = new Map<string, ZtcEventsRemote>()
+  private readonly transientFailures = new TransientChatFailureTracker()
   private disposed = false
   readonly engine: ZtcEventEngine
   readonly webhook: ZtcLocalWebhookServer
@@ -154,6 +155,7 @@ export class ZtcEventsHost {
     this.disposed = true
     this.engine.dispose()
     this.stores.clear()
+    this.transientFailures.clear()
     this.deps.botCards.setActionEventListener(null)
     await this.webhook.dispose().catch(() => {})
   }
@@ -191,13 +193,7 @@ export class ZtcEventsHost {
   }
 
   /** Emits `bot.turn.completed` or `bot.turn.failed` with 3-tier structured return extraction. */
-  onBotTurnFinished(input: {
-    botId: string
-    sessionId: string
-    turnId: string
-    outcome: string
-    assistantText?: string
-  }): void {
+  onBotTurnFinished(input: { botId: string; sessionId: string; turnId: string; outcome: string; assistantText?: string; userInitiated?: boolean }): void {
     // Only true failures emit `bot.turn.failed` (never owner `/stop` cancellation or superseded turns).
     const failed = input.outcome === 'failure'
     const explicit = this.engine.takeExplicitReturn(input.sessionId, 'turn')
@@ -235,7 +231,7 @@ export class ZtcEventsHost {
             botId: input.botId,
             sessionId: input.sessionId,
             turnId: input.turnId,
-            ...turnFailureOwner(runtime, { sessionId: input.sessionId, failed, delegated: Boolean(activeDel), homeChatId: runtime.bots.list().find((bot) => bot.id === input.botId)?.chatSessionId })
+            ...turnFailureOwner(runtime, { sessionId: input.sessionId, failed, delegated: Boolean(activeDel), homeChatId: runtime.bots.list().find((bot) => bot.id === input.botId)?.chatSessionId, botId: input.botId, error: mergedResult.error, userInitiated: input.userInitiated, transientTracker: this.transientFailures })
           },
           result: mergedResult
         }))

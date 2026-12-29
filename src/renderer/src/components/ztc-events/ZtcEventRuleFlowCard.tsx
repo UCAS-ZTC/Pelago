@@ -287,7 +287,6 @@ export function ZtcEventRuleFlowCard({
             </button>
           ) : null}
         </div>
-        <span>{t('ztc.events.depthLimit', 'up to {{depth}} chained rules', { depth: rule.maxDepth })}</span>
       </div>
     </article>
   )

@@ -4,7 +4,7 @@
 import type { PelagoApprovalNotice } from '../../../agent-session/journal/pelago-approval-notice'
 import type { NativeChatMessage, NativeChatTextBlock } from '../../native-chat-types'
 
-type ApprovalOutcome = Pick<PelagoApprovalNotice, 'state' | 'deciderName'>
+type ApprovalOutcome = Pick<PelagoApprovalNotice, 'state' | 'deciderName' | 'purpose'>
 
 function approvalNoticeBlock(message: NativeChatMessage): NativeChatTextBlock | undefined {
   if (message.role !== 'system') {
@@ -28,20 +28,24 @@ function applyOutcome(
   proposalId: string,
   outcome: ApprovalOutcome
 ): NativeChatMessage {
+  const existingPurpose = approvalNoticeBlock(message)?.approvalNotice?.purpose
+  const purpose = outcome.purpose ?? existingPurpose
   const cached = resolvedWaitingRows.get(message)
   const cachedNotice = cached ? approvalNoticeBlock(cached)?.approvalNotice : undefined
   if (
     cached &&
     cachedNotice?.proposalId === proposalId &&
     cachedNotice.state === outcome.state &&
-    cachedNotice.deciderName === outcome.deciderName
+    cachedNotice.deciderName === outcome.deciderName &&
+    cachedNotice.purpose === purpose
   ) {
     return cached
   }
   const nextNotice: PelagoApprovalNotice = {
     proposalId,
     state: outcome.state,
-    ...(outcome.deciderName ? { deciderName: outcome.deciderName } : {})
+    ...(outcome.deciderName ? { deciderName: outcome.deciderName } : {}),
+    ...(purpose ? { purpose } : {})
   }
   const next: NativeChatMessage = {
     ...message,
@@ -69,7 +73,8 @@ export function foldApprovalNotices(messages: NativeChatMessage[]): NativeChatMe
     } else {
       outcomes.set(notice.proposalId, {
         state: notice.state,
-        ...(notice.deciderName ? { deciderName: notice.deciderName } : {})
+        ...(notice.deciderName ? { deciderName: notice.deciderName } : {}),
+        ...(notice.purpose ? { purpose: notice.purpose } : {})
       })
     }
   }

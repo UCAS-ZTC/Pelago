@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import enOverlay from '../../../../../../shared/i18n/pelago-en.json'
 import zhOverlay from '../../../../../../shared/i18n/pelago-zh.json'
 import zhHantOverlay from '../../../../../../shared/i18n/pelago-zh-Hant.json'
+import { describeApprovalWaitNotice } from './pelago-approval-wait-notice-i18n'
 import { formatCompactionDividerLabel } from './pelago-direct-compaction-notice-i18n'
 import { localizePelagoDirectTurnNotice } from './pelago-direct-notice-i18n'
 
@@ -283,6 +284,71 @@ describe('approval wait notice', () => {
         state: 'approved'
       })
     ).toBe('已批准：把工作交给外部团队 · Partner (sync)。')
+  })
+
+  it('shows purpose instead of raw shell command when provided, and exposes the command separately for hover/expand', () => {
+    const rawWait = wait('exec.shell', 'Run terminal command: python -c "import zipfile, sys"')
+    const rawMgrWait =
+      'Waiting for manager "测试主管" to approve (exec.shell): Run terminal command: python -c "import zipfile, sys".'
+    const rawStandaloneApproved =
+      'Approved (exec.shell): Run terminal command: python -c "import zipfile, sys".'
+    const zhT = makeNestedTranslator(zhOverlay) as never
+    const hantT = makeNestedTranslator(zhHantOverlay) as never
+    const enT = makeNestedTranslator(enOverlay) as never
+
+    expect(
+      describeApprovalWaitNotice(rawWait, zhT, {
+        state: 'waiting',
+        purpose: '检查表格里的合计对不对。'
+      })
+    ).toEqual({
+      text: '这一步需要你批准：检查表格里的合计对不对。',
+      command: 'python -c "import zipfile, sys"'
+    })
+
+    expect(
+      localizePelagoDirectTurnNotice(rawMgrWait, zhT, {
+        state: 'waiting',
+        purpose: '检查表格里的合计对不对'
+      })
+    ).toBe('已请 测试主管 审批这一步：检查表格里的合计对不对。')
+
+    expect(
+      localizePelagoDirectTurnNotice(rawWait, zhT, {
+        state: 'approved',
+        purpose: '检查表格里的合计对不对'
+      })
+    ).toBe('已批准：检查表格里的合计对不对。')
+
+    expect(
+      localizePelagoDirectTurnNotice(rawWait, hantT, {
+        state: 'rejected',
+        purpose: '檢查表格裡的合計對不對'
+      })
+    ).toBe('已拒絕：檢查表格裡的合計對不對。')
+
+    expect(
+      localizePelagoDirectTurnNotice(rawMgrWait, enT, {
+        state: 'approved',
+        deciderName: 'Lead',
+        purpose: 'Check that the totals in your table are right.'
+      })
+    ).toBe('Lead approved: Check that the totals in your table are right.')
+
+    expect(
+      describeApprovalWaitNotice(rawStandaloneApproved, zhT, {
+        state: 'approved',
+        purpose: '检查表格里的合计对不对'
+      })
+    ).toEqual({
+      text: '已批准：检查表格里的合计对不对。',
+      command: 'python -c "import zipfile, sys"'
+    })
+
+    // Without purpose, existing display is preserved and no hidden command is extracted.
+    expect(describeApprovalWaitNotice(rawWait, zhT, { state: 'waiting' })).toEqual({
+      text: '这一步需要你批准：执行终端命令 · python -c "import zipfile, sys"。'
+    })
   })
 })
 

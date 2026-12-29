@@ -57,7 +57,7 @@ export function ZtcEventGovernanceSection({
             </label>
             <label className="flex flex-col gap-1">
               <span className="text-2xs font-medium text-muted-foreground">
-                {t('ztc.events.editor.maxDepth', 'Rules that may start each other')}
+                {t('ztc.events.editor.maxDepth', 'Max triggers in a row')}
               </span>
               <Input
                 density="compact"
@@ -69,6 +69,12 @@ export function ZtcEventGovernanceSection({
                   onChange({ maxDepth: Math.max(1, Math.min(12, Number(e.target.value) || 6)) })
                 }
               />
+              <span className="text-3xs text-muted-foreground">
+                {t(
+                  'ztc.events.editor.maxDepthHint',
+                  'Stops rules from triggering each other endlessly.'
+                )}
+              </span>
             </label>
             <label className="flex flex-col gap-1">
               <span className="text-2xs font-medium text-muted-foreground">

@@ -175,7 +175,8 @@ const block = lazyZodSchema(() =>
         .object({
           proposalId: z.string(),
           state: z.enum(['waiting', 'approved', 'rejected']),
-          deciderName: text
+          deciderName: text,
+          purpose: text
         })
         .optional()
     }),

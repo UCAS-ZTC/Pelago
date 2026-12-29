@@ -17,8 +17,15 @@ const APPROVAL_DECIDED_RE =
   /^(Approved|Rejected)(?: by "([^"\n]+)")? \(([^)]+)\): ([\s\S]+?)\.$/
 const APPROVAL_DECIDED_A2A_RE =
   /^(Approved|Rejected)(?: by "([^"\n]+)")? delegating to external A2A peer "(.+?)"(?: \((.+?)\))?\.$/
+const SHELL_COMMAND_SUMMARY_RE = /^Run terminal command: ([\s\S]+)$/
 
-type ApprovalNoticeOutcome = Pick<PelagoApprovalNotice, 'state' | 'deciderName'>
+type ApprovalNoticeOutcome = Pick<PelagoApprovalNotice, 'state' | 'deciderName' | 'purpose'>
+
+export type LocalizedApprovalWaitNotice = {
+  text: string
+  /** Underlying command tucked behind the plain-language purpose for hover or expand. */
+  command?: string
+}
 
 type SummaryShape = { re: RegExp; targetIdPrefix?: string; toolName?: string }
 
@@ -26,7 +33,7 @@ const SUMMARY_SHAPES: readonly SummaryShape[] = [
   { re: /^Read sensitive credential file ([\s\S]+)$/, targetIdPrefix: 'secret_read:' },
   { re: /^Send file "([\s\S]+)" via IM\b/, toolName: 'im_send_file' },
   { re: /^Start isolated code worker in "([\s\S]+?)"/, toolName: 'code_task_start' },
-  { re: /^Run terminal command: ([\s\S]+)$/ },
+  { re: SHELL_COMMAND_SUMMARY_RE },
   { re: /^(?:Write|Edit|Delete) file ([\s\S]+)$/ },
   { re: /^\w+ build\/hook script ([\s\S]+)$/ },
   { re: /^Call external MCP tool ([\s\S]+)$/ },
@@ -58,8 +65,34 @@ function describeWait(action: PelagoGovernanceAction, summary: string, t: Transl
   return labelGovernanceAction(action, t)
 }
 
-const waitSummary = (action: string, summary: string, t: Translate): string =>
-  isGovernanceAction(action) ? describeWait(action, summary, t) : summary
+function cleanPurposeSummary(purpose: string | undefined): string | null {
+  const singleLine = purpose?.replace(/\s+/g, ' ').trim()
+  if (!singleLine) {
+    return null
+  }
+  return singleLine.replace(/[.\u3002]+$/, '').trim() || singleLine
+}
+
+function extractShellCommand(summary: string): string | undefined {
+  const command = SHELL_COMMAND_SUMMARY_RE.exec(summary)?.[1]?.replace(/\s+/g, ' ').trim()
+  return command || undefined
+}
+
+function resolveApprovalSummary(
+  action: string,
+  rawSummary: string,
+  purpose: string | undefined,
+  t: Translate
+): { summary: string; command?: string } {
+  const cleanedPurpose = cleanPurposeSummary(purpose)
+  if (cleanedPurpose) {
+    const command = extractShellCommand(rawSummary)
+    return command ? { summary: cleanedPurpose, command } : { summary: cleanedPurpose }
+  }
+  return {
+    summary: isGovernanceAction(action) ? describeWait(action, rawSummary, t) : rawSummary
+  }
+}
 
 function formatDecidedNotice(
   state: 'approved' | 'rejected',
@@ -85,59 +118,67 @@ function formatDecidedNotice(
 }
 
 /** Null when `text` is not an approval wait or decision notice. */
-export function localizeApprovalWaitNotice(
+export function describeApprovalWaitNotice(
   text: string,
   t: Translate,
   outcome?: ApprovalNoticeOutcome
-): string | null {
+): LocalizedApprovalWaitNotice | null {
   const decidedState =
     outcome?.state === 'approved' || outcome?.state === 'rejected' ? outcome.state : null
   const manager = MANAGER_WAIT_RE.exec(text)
   if (manager?.[1] && manager[2] && manager[3]) {
-    const summary = waitSummary(manager[2], manager[3], t)
-    if (decidedState) {
-      return formatDecidedNotice(decidedState, outcome?.deciderName, summary, t)
-    }
-    return t(
-      'pelago.direct.waitingManagerNotice',
-      'Asked {{name}} to approve this step: {{summary}}.',
-      { name: manager[1], summary }
-    )
+    const { summary, command } = resolveApprovalSummary(manager[2], manager[3], outcome?.purpose, t)
+    const rendered = decidedState
+      ? formatDecidedNotice(decidedState, outcome?.deciderName, summary, t)
+      : t(
+          'pelago.direct.waitingManagerNotice',
+          'Asked {{name}} to approve this step: {{summary}}.',
+          { name: manager[1], summary }
+        )
+    return command ? { text: rendered, command } : { text: rendered }
   }
   const match = APPROVAL_WAIT_RE.exec(text)
   if (match?.[1] && match[2]) {
-    const summary = waitSummary(match[1], match[2], t)
-    if (decidedState) {
-      return formatDecidedNotice(decidedState, outcome?.deciderName, summary, t)
-    }
-    return t(
-      'pelago.direct.waitingApprovalNotice',
-      'This step needs your approval: {{summary}}.',
-      { summary }
-    )
+    const { summary, command } = resolveApprovalSummary(match[1], match[2], outcome?.purpose, t)
+    const rendered = decidedState
+      ? formatDecidedNotice(decidedState, outcome?.deciderName, summary, t)
+      : t(
+          'pelago.direct.waitingApprovalNotice',
+          'This step needs your approval: {{summary}}.',
+          { summary }
+        )
+    return command ? { text: rendered, command } : { text: rendered }
   }
   const a2aWait = APPROVAL_WAIT_A2A_RE.exec(text)
   if (a2aWait?.[1] && decidedState) {
     const peerLabel = a2aWait[2] ? `${a2aWait[1]} (${a2aWait[2]})` : a2aWait[1]
     const summary = `${labelGovernanceAction('exec.a2a_invoke', t)} · ${peerLabel}`
-    return formatDecidedNotice(decidedState, outcome?.deciderName, summary, t)
+    return { text: formatDecidedNotice(decidedState, outcome?.deciderName, summary, t) }
   }
   const decided = APPROVAL_DECIDED_RE.exec(text)
   if (decided?.[1] && decided[3] && decided[4]) {
     const state = decidedState ?? (decided[1] === 'Approved' ? 'approved' : 'rejected')
-    return formatDecidedNotice(
-      state,
-      outcome?.deciderName ?? decided[2],
-      waitSummary(decided[3], decided[4], t),
-      t
-    )
+    const { summary, command } = resolveApprovalSummary(decided[3], decided[4], outcome?.purpose, t)
+    const rendered = formatDecidedNotice(state, outcome?.deciderName ?? decided[2], summary, t)
+    return command ? { text: rendered, command } : { text: rendered }
   }
   const a2aDecided = APPROVAL_DECIDED_A2A_RE.exec(text)
   if (a2aDecided?.[1] && a2aDecided[3]) {
     const state = decidedState ?? (a2aDecided[1] === 'Approved' ? 'approved' : 'rejected')
     const peerLabel = a2aDecided[4] ? `${a2aDecided[3]} (${a2aDecided[4]})` : a2aDecided[3]
     const summary = `${labelGovernanceAction('exec.a2a_invoke', t)} · ${peerLabel}`
-    return formatDecidedNotice(state, outcome?.deciderName ?? a2aDecided[2], summary, t)
+    return {
+      text: formatDecidedNotice(state, outcome?.deciderName ?? a2aDecided[2], summary, t)
+    }
   }
   return null
+}
+
+/** Null when `text` is not an approval wait or decision notice. */
+export function localizeApprovalWaitNotice(
+  text: string,
+  t: Translate,
+  outcome?: ApprovalNoticeOutcome
+): string | null {
+  return describeApprovalWaitNotice(text, t, outcome)?.text ?? null
 }

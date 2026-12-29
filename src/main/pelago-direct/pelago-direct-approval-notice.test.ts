@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { PelagoApprovalNotice } from '../../shared/agent-session/journal/pelago-approval-notice'
+import {
+  PELAGO_APPROVAL_NOTICE_PURPOSE_MAX_CHARS,
+  type PelagoApprovalNotice
+} from '../../shared/agent-session/journal/pelago-approval-notice'
+import { createDirectTurnNoticeEmitter } from './pelago-direct-local-commands'
 import { evaluateExecutionGovernanceGate } from './pelago-direct-tool-exec-gate'
 
 function makeContext(
@@ -17,7 +21,7 @@ function makeContext(
     interactionMode: 'default' as const,
     readOnlyMode: null,
     alwaysAllowed: new Set<string>(),
-    secrets: [],
+    secrets: [] as string[],
     isBotHomeSession: true,
     botId: 'bot-writer',
     initialBotId: 'bot-writer',
@@ -94,5 +98,65 @@ describe('evaluateExecutionGovernanceGate append-only approval notices', () => {
     expect(result.kind).toBe('interrupted')
     expect(notices).toHaveLength(1)
     expect(notices[0]?.approvalNotice).toEqual({ proposalId: 'P-int789', state: 'waiting' })
+  })
+
+  it('carries scrubbed, length-bounded purpose onto both waiting and decided approvalNotice records', async () => {
+    const syntheticVaultSecret = ['pelago', 'vault', 'secret', '9988776655'].join('_')
+    const syntheticKey = ['sk', 'live', 'approvalpurpose1234567890'].join('-')
+    const rawPurpose = `  Check table totals\nwith ${syntheticVaultSecret} and ${syntheticKey} ${'x'.repeat(260)} `
+    const { ctx, notices } = makeContext(async (input) => {
+      input.onAsked?.(null, 'P-purp1')
+      return { approved: true, proposalId: 'P-purp1', managerName: null }
+    })
+    ctx.secrets = [syntheticVaultSecret]
+    const purposeCall = {
+      callId: 'c2',
+      name: 'run_shell',
+      argsJson: JSON.stringify({ command: 'python check.py', purpose: rawPurpose })
+    }
+
+    const result = await evaluateExecutionGovernanceGate(
+      purposeCall,
+      { command: 'python check.py', purpose: rawPurpose },
+      ctx as never,
+      false
+    )
+    expect(result.kind).toBe('approved')
+    expect(notices).toHaveLength(2)
+    for (const notice of notices) {
+      const purpose = notice.approvalNotice?.purpose ?? ''
+      expect(purpose.length).toBeGreaterThan(0)
+      expect(purpose.length).toBeLessThanOrEqual(PELAGO_APPROVAL_NOTICE_PURPOSE_MAX_CHARS)
+      expect(purpose).toContain('Check table totals with')
+      expect(purpose).not.toContain('\n')
+      expect(purpose).not.toContain(syntheticVaultSecret)
+      expect(purpose).not.toContain(syntheticKey)
+    }
+
+    // Emitter also scrubs and bounds approvalNotice.purpose before writing to the journal.
+    const appended: unknown[] = []
+    const emit = createDirectTurnNoticeEmitter({
+      sessionId: 'sess-emit',
+      turnScope: { kind: 'turn', turnItemId: 'turn-1' },
+      sink: {
+        appendItem: (_id: unknown, body: unknown) => {
+          appended.push(body)
+        },
+        publish: vi.fn()
+      } as never,
+      isEnded: () => false,
+      getSecrets: () => [syntheticVaultSecret]
+    })
+    emit('Waiting for Founder approval (exec.shell): Run terminal command: python check.py.', 'turn-notice', {
+      proposalId: 'P-purp2',
+      state: 'waiting',
+      purpose: `Check ${syntheticVaultSecret} ${'a'.repeat(300)}`
+    })
+    const body = appended[0] as { approvalNotice?: PelagoApprovalNotice }
+    expect(body.approvalNotice?.purpose).toBeDefined()
+    expect(body.approvalNotice?.purpose?.length).toBeLessThanOrEqual(
+      PELAGO_APPROVAL_NOTICE_PURPOSE_MAX_CHARS
+    )
+    expect(body.approvalNotice?.purpose).not.toContain(syntheticVaultSecret)
   })
 })

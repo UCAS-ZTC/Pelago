@@ -32,5 +32,6 @@ describe('failure triage rule', () => {
     expect(wakes('bot.turn.failed', { botId: 'system' })).toBe(false)
     expect(wakes('bot.turn.failed', { botId: 'writer', delegationHandled: true })).toBe(false)
     expect(wakes('bot.turn.failed', { botId: 'writer', automationHandled: true })).toBe(false)
+    expect(wakes('bot.turn.failed', { botId: 'writer', transientHandled: true })).toBe(false)
   })
 })

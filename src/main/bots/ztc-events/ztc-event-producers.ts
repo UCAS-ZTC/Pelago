@@ -1,8 +1,13 @@
 // Thin producer hooks wiring Orca automations, bot turns, workers, git, and PR checks into ZtcEventEngine.
+import type { AgentJournalSnapshot } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import type { Bot } from '../../../shared/bot-types'
 import { BoundedMap } from '../../../shared/collections/bounded-map'
 import { isFinalAutomationRunStatus } from '../../../shared/automations/history/automation-run'
-import { botGroupCompletedReply, botTurnFailureText } from '../../../shared/bots/bot-group'
+import {
+  botGroupCompletedReply,
+  botTurnFailureText,
+  isBotGroupMemberSession
+} from '../../../shared/bots/bot-group'
 import type { Repo } from '../../../shared/repository/repo-types'
 import type { AutomationService } from '../../automations/automation-service'
 import type { TurnEndedVerdict } from '../../native-chat/agent-session-wire/structured-agent-session-turn-context'
@@ -11,6 +16,7 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { requireStructuredHost } from '../bot-chat-session'
 import { botGroupRoomOfSession } from '../bot-group-runtime'
 import { botOfCaller } from '../bot-of-caller'
+import { personSendsOf, typedInOrcaByPerson } from '../bot-typed-in-orca'
 import { runNeedsNoAttention } from './ztc-event-failure-facts'
 import type { ZtcEventsHost } from './ztc-event-runtime-wiring'
 
@@ -59,6 +65,22 @@ export function attachZtcAutomationRunHook(
   }
 }
 
+/** True when the turn's opening message in a journal snapshot was typed by a person in Pelago chat. */
+export function isUserInitiatedTurnInSnapshot(
+  snapshot: Pick<AgentJournalSnapshot, 'items' | 'submissions'>,
+  turnId: string
+): boolean {
+  const turnRow = snapshot.items.find(
+    (item) => item.body.kind === 'turn' && item.body.turnId === turnId
+  )
+  if (!turnRow || turnRow.body.kind !== 'turn' || !turnRow.body.userItemId) {
+    return false
+  }
+  const { userItemId } = turnRow.body
+  const opener = snapshot.items.find((item) => item.itemId === userItemId)
+  return Boolean(opener && typedInOrcaByPerson(opener, personSendsOf(snapshot.submissions)))
+}
+
 /** Emits `bot.turn.completed` or `bot.turn.failed` after a bot turn finishes. */
 export function emitBotTurnEndedToZtcEvents(
   runtime: OrcaRuntimeService,
@@ -74,6 +96,7 @@ export function emitBotTurnEndedToZtcEvents(
   void Promise.resolve()
     .then(async () => {
       let assistantText: string | undefined
+      let userInitiated = false
       try {
         const host = await requireStructuredHost(runtime)
         const { snapshot } = await (
@@ -86,6 +109,12 @@ export function emitBotTurnEndedToZtcEvents(
         const turnRow = snapshot.items.find(
           (item) => item.body.kind === 'turn' && item.body.turnId === turnId
         )
+        const isPipelineSession = Boolean(
+          runtime.pelagoPipelines?.getBoundBotIdForSession?.(sessionId)
+        )
+        if (!isPipelineSession && !isBotGroupMemberSession(sessionId)) {
+          userInitiated = isUserInitiatedTurnInSnapshot(snapshot, turnId)
+        }
         const turnItems = turnRow
           ? snapshot.items.filter(
               (item) =>
@@ -110,7 +139,8 @@ export function emitBotTurnEndedToZtcEvents(
         sessionId,
         turnId,
         outcome,
-        assistantText
+        assistantText,
+        userInitiated
       })
     })
     .catch(() => {})

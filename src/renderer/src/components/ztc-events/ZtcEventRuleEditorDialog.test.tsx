@@ -27,6 +27,7 @@ vi.mock('../automations/hosts/automation-host-client', async (importOriginal) =>
 import type { Bot } from '../../../../shared/bot-types'
 import type { ZtcEventCondition, ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
 import { ZtcEventRuleEditorDialog } from './ZtcEventRuleEditorDialog'
+import { ZtcEventRuleFlowCard } from './ZtcEventRuleFlowCard'
 
 const employee = (id: string, name: string, paused = false): Bot =>
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the form reads only these fields.
@@ -133,4 +134,33 @@ it('warns when the chosen employee is paused', () => {
     routes: [{ id: 'a', name: '', action: { kind: 'wake_bot', botId: 'idle', promptTemplate: '' } }]
   })
   expect(screen.getByText(/This employee is paused and will not answer/)).toBeTruthy()
+})
+
+it('hides chain-depth jargon on rule cards and explains max triggers in plain words inside More settings', async () => {
+  const rule = saved(undefined)
+  const card = render(
+    <ZtcEventRuleFlowCard
+      rule={rule}
+      botById={new Map(bots.map((b) => [b.id, b]))}
+      confirmDelete={false}
+      busy={false}
+      onToggle={vi.fn()}
+      onEdit={vi.fn()}
+      onRequestDelete={vi.fn()}
+      onConfirmDelete={vi.fn()}
+      onCancelDelete={vi.fn()}
+    />
+  )
+  expect(card.container.textContent).not.toMatch(/chained rules|最多连锁|最多連鎖/i)
+  card.unmount()
+
+  open(rule)
+  fireEvent.click(screen.getByRole('button', { name: /More settings/i }))
+  const maxInput = screen.getByLabelText(/Max triggers in a row/i) as HTMLInputElement
+  expect(maxInput.value).toBe('6')
+  expect(screen.getByText('Stops rules from triggering each other endlessly.')).toBeTruthy()
+  fireEvent.change(maxInput, { target: { value: '4' } })
+  save()
+  await waitFor(() => expect(upsert).toHaveBeenCalledTimes(1))
+  expect(upsert.mock.calls[0]![0]).toMatchObject({ maxDepth: 4 })
 })

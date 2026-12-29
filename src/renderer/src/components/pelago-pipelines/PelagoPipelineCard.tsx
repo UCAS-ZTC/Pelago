@@ -25,6 +25,7 @@ import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../shared/bot-types'
 import { resolveDynamicOrgBotTarget } from '../../../../shared/ztc-bots/pelago-org-tree'
 import { pipelineContainsShellGate } from '../../../../shared/ztc-bots/pelago-pipeline-ast-checks'
+import { resolvePipelineStepDisplayTitle } from '../../../../shared/ztc-bots/pelago-pipeline-step-title'
 import type {
   PelagoPipelineDefinition,
   PelagoPipelineNode,
@@ -51,7 +52,9 @@ export function formatPipelineCostCapUsd(usd: number): string {
 function unstaffedStep(node: PelagoPipelineNode, bots: readonly Bot[]): string | null {
   if (node.kind === 'agent_step' && !/^(dept:|\$dept_head)/i.test(node.botTarget)) {
     const bot = resolveDynamicOrgBotTarget(bots, node.botTarget)
-    return !bot || bot.paused ? node.title : null
+    return !bot || bot.paused
+      ? resolvePipelineStepDisplayTitle({ title: node.title, prompt: node.promptTemplate })
+      : null
   }
   const children = node.kind === 'sequence' ? node.steps
     : node.kind === 'parallel' ? node.branches
@@ -77,6 +80,15 @@ function summarizeFlowPills(node: PelagoPipelineNode): FlowPill[] {
   }
   if (node.kind === 'branch') {
     return [{ id: node.id, label: `${node.title} ?`, kind: 'branch' }]
+  }
+  if (node.kind === 'agent_step' || node.kind === 'remote_agent_step') {
+    return [
+      {
+        id: node.id,
+        label: resolvePipelineStepDisplayTitle({ title: node.title, prompt: node.promptTemplate }),
+        kind: node.kind
+      }
+    ]
   }
   return [{ id: node.id, label: node.title, kind: node.kind }]
 }

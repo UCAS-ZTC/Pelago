@@ -12,6 +12,7 @@ import {
   refreshShippedRulesOnStartup
 } from './ztc-event-default-triage'
 import { ZtcEventEngine } from './ztc-event-engine'
+import { TransientChatFailureTracker, turnFailureOwner } from './ztc-event-failure-facts'
 import { inProcessZtcEvents } from './ztc-events-ops'
 import { ZtcEventsStore } from './ztc-events-store'
 
@@ -237,5 +238,107 @@ describe('default failure triage rule', () => {
         prompt: scenarios.failurePrompt
       })
     }
+  })
+
+  it('upgrades saved default failure rules with transientHandled filtering without touching user-edited rules', async () => {
+    // Saved default rule from before transientHandled was added (3-clause when, 600s cooldown).
+    const preTransientRule: ZtcEventRuleUpsertInput = {
+      ...failureTriageRule('other', FAILURE_TRIAGE_WORDINGS.zh.now),
+      routes: [
+        {
+          id: 'triage-failure',
+          name: FAILURE_TRIAGE_WORDINGS.zh.now.routeName,
+          when: {
+            all: [
+              { path: 'payload.delegationHandled', op: '!exists' },
+              { path: 'payload.automationHandled', op: '!exists' },
+              { path: 'payload.botId', op: '!=', value: 'other' }
+            ]
+          },
+          action: {
+            kind: 'wake_bot',
+            botId: 'other',
+            promptTemplate: FAILURE_TRIAGE_WORDINGS.zh.now.prompt
+          }
+        }
+      ]
+    }
+    store.upsertRule(preTransientRule, 1_000)
+    await refresh()
+    const upgraded = store.getRule(RULE_ID)
+    expect(upgraded?.routes[0]?.when).toEqual(
+      failureTriageRule('other', FAILURE_TRIAGE_WORDINGS.zh.now).routes[0]!.when
+    )
+    expect(target()).toBe('other')
+    // Second refresh is a no-op.
+    await refresh()
+    expect(store.getRule(RULE_ID)).toEqual(upgraded)
+
+    // User-edited rules (custom cooldown, custom when, custom name) are left untouched.
+    const customEdits: ZtcEventRuleUpsertInput[] = [
+      { ...preTransientRule, cooldownMs: 45_000 },
+      { ...preTransientRule, name: '我的故障排查' },
+      {
+        ...preTransientRule,
+        routes: [{ ...preTransientRule.routes[0]!, when: { path: 'payload.botId', op: '!=', value: 'other' } }]
+      }
+    ]
+    for (const edited of customEdits) {
+      store.deleteRule(RULE_ID)
+      const saved = store.upsertRule(edited, 2_000)
+      await refresh()
+      expect(store.getRule(RULE_ID)).toEqual(saved)
+    }
+  })
+
+  it('records occasional transient user-chat failures without waking triage, then wakes on the 3rd within 30 minutes', async () => {
+    store.upsertRule(failureTriageRule('system', FAILURE_TRIAGE_WORDINGS.zh.now))
+    const tracker = new TransientChatFailureTracker()
+    const runtime = { listAutomationRuns: () => [] }
+    const emitUserTransient = (error: string, now: number) =>
+      engine.emit({
+        type: 'bot.turn.failed',
+        source: 'bot:writer',
+        subject: 's-home',
+        actorBotId: 'writer',
+        occurredAt: now,
+        payload: {
+          botId: 'writer',
+          sessionId: 's-home',
+          ...turnFailureOwner(runtime, {
+            sessionId: 's-home',
+            failed: true,
+            delegated: false,
+            homeChatId: 's-home',
+            botId: 'writer',
+            error,
+            userInitiated: true,
+            transientTracker: tracker,
+            now
+          })
+        },
+        result: { error }
+      })
+
+    await emitUserTransient('upstream_stream_reset: closed', 1_000)
+    await emitUserTransient('HTTP 503 Service Unavailable', 60_000)
+    expect(woken).toEqual([])
+    expect(store.listEvents({ type: 'bot.turn.failed' })).toHaveLength(2)
+
+    // 3rd transient error within 30 min wakes triage as usual.
+    await emitUserTransient('upstream_timeout: timed out', 120_000)
+    expect(woken).toEqual(['system'])
+    expect(store.listEvents({ type: 'bot.turn.failed' })).toHaveLength(3)
+
+    // Scheduled automation failures keep waking triage immediately.
+    await engine.emit({
+      type: 'automation.failed',
+      source: 'automation:a1',
+      subject: 'a1',
+      occurredAt: 180_000,
+      payload: { automationId: 'a1' },
+      result: { error: 'HTTP 502 Bad Gateway' }
+    })
+    expect(woken).toEqual(['system', 'system'])
   })
 })

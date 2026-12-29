@@ -2533,7 +2533,7 @@
         "matchMode": "有幾件事要做時",
         "matchAll": "符合條件的都做",
         "matchFirst": "只做第一件符合條件的",
-        "maxDepth": "規則之間最多連續觸發幾次",
+        "maxDepth": "最多連續觸發幾次",
         "cooldownMs": "防抖冷卻（毫秒）",
         "nameRequired": "請填寫規則名稱。",
         "saveFailed": "儲存事件規則失敗。",
@@ -2726,7 +2726,8 @@
         "moreTypes": "更多…",
         "doTitle": "2. 要做什麼？",
         "containsRequired": "請填寫要在結果裡找的文字。",
-        "cooldownSeconds": "再次執行前至少隔幾秒"
+        "cooldownSeconds": "再次執行前至少隔幾秒",
+        "maxDepthHint": "防止規則互相觸發停不下來。"
       },
       "filterAlerts": "告警與失敗",
       "filterNormal": "正常",
@@ -7892,7 +7893,9 @@
       "managerApprovedNotice": "{{name}}已批准：{{summary}}。",
       "managerRejectedNotice": "{{name}}已拒絕：{{summary}}。",
       "visionProbeChecking": "正在確認這個模型能不能看圖…",
-      "visionProbeUnsupported": "這個模型看不了圖片，已用文字說明代替。可以換一個能看圖的模型。"
+      "visionProbeUnsupported": "這個模型看不了圖片，已用文字說明代替。可以換一個能看圖的模型。",
+      "showApprovalCommand": "檢視命令",
+      "hideApprovalCommand": "收起命令"
     },
     "modelFabric": {
       "title": "模型路由中心：已接入的 AI 模型",

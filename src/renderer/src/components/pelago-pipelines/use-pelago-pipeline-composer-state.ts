@@ -174,6 +174,7 @@ export function usePelagoPipelineComposerState({
       scheduleInputEntries,
       defaultStateEntries,
       rootNode,
+      defaultStepTitle: (n) => t('pelago.pipelines.defaultStepTitle', 'Step {{n}}', { n }),
       messages: {
         nameRequired: t('pelago.pipelines.nameRequired', 'Please enter a workflow name.'),
         invalidCostCap: t(

@@ -9,7 +9,10 @@ import { cn } from '@/lib/class-names'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { Bot } from '../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
-import type { PelagoPipelineRun } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import type {
+  PelagoPipelineDefinition,
+  PelagoPipelineRun
+} from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { formatAutomationDateTime } from '../automations/automation-page-parts'
 import { PelagoRecentRunsList } from './PelagoRecentRunsList'
@@ -30,6 +33,7 @@ import {
 
 export function PelagoRunTrajectoryPanel({
   runs,
+  pipelines,
   totalRuns,
   selectedRunId,
   bots,
@@ -45,6 +49,7 @@ export function PelagoRunTrajectoryPanel({
   onMutated
 }: {
   runs: readonly PelagoPipelineRun[]
+  pipelines?: readonly PelagoPipelineDefinition[]
   totalRuns?: number
   selectedRunId: string | null
   bots: readonly Bot[]
@@ -251,6 +256,9 @@ export function PelagoRunTrajectoryPanel({
         <PelagoRunStepTimeline
           key={`timeline-${selectedRunId}`}
           steps={run ? stepsForRunDisplay(run, steps) : steps}
+          pipelineRootNode={
+            run ? (pipelines?.find((p) => p.pipelineId === run.pipelineId)?.rootNode ?? null) : null
+          }
           bots={bots}
           artifacts={matchedDetail?.artifacts ?? []}
           nowMs={effectiveNowMs}

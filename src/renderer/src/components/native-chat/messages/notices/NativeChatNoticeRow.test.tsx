@@ -229,5 +229,60 @@ describe('[R2-12 & R2-26] Pelago Direct SSE/HTML/empty-body notice & error local
     )
     expect(document.body.textContent).toContain('Lead approved:')
     expect(document.body.textContent).not.toContain('needs your approval')
+    expect(screen.queryByRole('button', { name: 'View command' })).toBeNull()
+  })
+
+  it('shows purpose instead of raw shell command and reveals the command only on hover or expand', () => {
+    const rawCmd = 'python -c "import zipfile; print(1)"'
+    const { rerender } = render(
+      <NativeChatNoticeRow
+        block={{
+          type: 'text',
+          tone: 'notice',
+          presentation: 'turn-notice',
+          text: `Waiting for Founder approval (exec.shell): Run terminal command: ${rawCmd}.`,
+          approvalNotice: {
+            proposalId: 'P-5678',
+            state: 'waiting',
+            purpose: 'Check that the totals in your table are right'
+          }
+        }}
+      />
+    )
+    const headline = screen.getByTitle(rawCmd)
+    expect(headline.textContent).toBe(
+      'This step needs your approval: Check that the totals in your table are right.'
+    )
+    expect(document.body.textContent).not.toContain('zipfile')
+
+    const toggle = screen.getByRole('button', { name: 'View command' })
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByText(rawCmd)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Hide command' })).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide command' }))
+    expect(document.body.textContent).not.toContain('zipfile')
+
+    // Approved/rejected folded state keeps showing the purpose and hover/expand command.
+    rerender(
+      <NativeChatNoticeRow
+        block={{
+          type: 'text',
+          tone: 'notice',
+          presentation: 'turn-notice',
+          text: `Waiting for Founder approval (exec.shell): Run terminal command: ${rawCmd}.`,
+          approvalNotice: {
+            proposalId: 'P-5678',
+            state: 'rejected',
+            purpose: 'Check that the totals in your table are right'
+          }
+        }}
+      />
+    )
+    expect(screen.getByTitle(rawCmd).textContent).toBe(
+      'Rejected: Check that the totals in your table are right.'
+    )
   })
 })

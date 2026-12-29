@@ -9,7 +9,7 @@ import {
   type FailureTriageWording
 } from '../../../shared/ztc-events/pelago-failure-triage'
 import { withCurrentShippedWords } from '../../../shared/ztc-events/pelago-shipped-rule-words'
-import type { ZtcEventRule } from '../../../shared/ztc-events/ztc-event-types'
+import type { ZtcEventRoute, ZtcEventRule } from '../../../shared/ztc-events/ztc-event-types'
 import type { ZtcEventEngine } from './ztc-event-engine'
 
 type Era = {
@@ -79,9 +79,26 @@ export const FAILURE_TRIAGE_WORDINGS: Record<'en' | 'zh' | 'zh-Hant', Era> = {
 }
 
 const OLD_COOLDOWN_MS = 10_000
+const TRANSIENT_HANDLED_CLAUSE = { path: 'payload.transientHandled', op: '!exists' } as const
 
 const sameSet = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && b.every((item) => a.includes(item))
+
+/** Matches the exact 3-clause `when` shipped before transient user-chat filtering was added. */
+function readPreviousShippedTriageWhen(when: ZtcEventRoute['when']): { botId: string } | null {
+  if (!when || !('all' in when) || !Array.isArray(when.all) || when.all.length !== 3) {
+    return null
+  }
+  const [c0, c1, c2] = when.all
+  if (
+    !c0 || !('path' in c0) || c0.path !== 'payload.delegationHandled' || c0.op !== '!exists' ||
+    !c1 || !('path' in c1) || c1.path !== 'payload.automationHandled' || c1.op !== '!exists' ||
+    !c2 || !('path' in c2) || c2.path !== 'payload.botId' || c2.op !== '!=' || typeof c2.value !== 'string'
+  ) {
+    return null
+  }
+  return { botId: c2.value }
+}
 
 /** The target and language of a rule still exactly as versions before v0.1.39 wrote it; null once edited. */
 function readOldDefault(rule: ZtcEventRule): { botId: string; now: FailureTriageWording } | null {
@@ -126,15 +143,51 @@ export function refreshedFailureTriageRule(
       ? { ...failureTriageRule(triage.id, old.now), enabled: rule.enabled }
       : null
   }
-  // v0.1.39 chose well but let one cause wake them once per chat; only its waiting time changes.
-  const action = rule.routes[0]?.action
-  const wording = Object.values(FAILURE_TRIAGE_WORDINGS).find(({ now }) => now.name === rule.name)
-  if (rule.cooldownMs !== OLD_COOLDOWN_MS || !wording || action?.kind !== 'wake_bot') {
+  const [route, ...others] = rule.routes
+  const action = route?.action
+  if (
+    !route ||
+    others.length > 0 ||
+    route.id !== 'triage-failure' ||
+    action?.kind !== 'wake_bot' ||
+    action.target ||
+    rule.matchMode !== 'first' ||
+    rule.maxDepth !== 4 ||
+    (rule.cooldownMs !== OLD_COOLDOWN_MS && rule.cooldownMs !== FAILURE_TRIAGE_COOLDOWN_MS)
+  ) {
     return null
   }
-  return sameSet(rule.eventTypes, failureTriageRule(action.botId, wording.now).eventTypes)
-    ? { ...savedRuleInput(rule), cooldownMs: FAILURE_TRIAGE_COOLDOWN_MS }
-    : null
+  const wording = Object.values(FAILURE_TRIAGE_WORDINGS).find(
+    ({ now }) =>
+      now.name === rule.name &&
+      now.description === (rule.description ?? '') &&
+      now.routeName === route.name &&
+      now.prompt === action.promptTemplate
+  )
+  if (!wording || !sameSet(rule.eventTypes, failureTriageRule(action.botId, wording.now).eventTypes)) {
+    return null
+  }
+  const needsCooldownUpgrade = rule.cooldownMs === OLD_COOLDOWN_MS
+  const prevWhen = readPreviousShippedTriageWhen(route.when)
+  if ((!needsCooldownUpgrade && !prevWhen) || (rule.circuitBroken && !needsCooldownUpgrade)) {
+    return null
+  }
+  const nextRoutes = prevWhen
+    ? [
+        {
+          ...route,
+          when: {
+            all: [
+              { path: 'payload.delegationHandled', op: '!exists' as const },
+              { path: 'payload.automationHandled', op: '!exists' as const },
+              TRANSIENT_HANDLED_CLAUSE,
+              { path: 'payload.botId', op: '!=' as const, value: prevWhen.botId }
+            ]
+          }
+        }
+      ]
+    : rule.routes
+  return { ...savedRuleInput(rule), cooldownMs: FAILURE_TRIAGE_COOLDOWN_MS, routes: nextRoutes }
 }
 
 /** The rule as saved, for writing it again with changes. */

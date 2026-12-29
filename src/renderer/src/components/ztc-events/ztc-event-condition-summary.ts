@@ -59,7 +59,12 @@ function valueWords(value: unknown, t: Translate): string {
 
 /** The conditions of Pelago's own rules, said for what they mean. */
 function knownLeafWords({ path, op, value }: Leaf, names: Names, t: Translate): string | null {
-  if ((path === 'payload.delegationHandled' || path === 'payload.automationHandled') && op === '!exists') {
+  if (
+    (path === 'payload.delegationHandled' ||
+      path === 'payload.automationHandled' ||
+      path === 'payload.transientHandled') &&
+    op === '!exists'
+  ) {
     return t('pelago.events.condition.notHandled', 'nobody has been told yet')
   }
   if (path === 'payload.botId' && (op === '!=' || op === '=') && typeof value === 'string') {

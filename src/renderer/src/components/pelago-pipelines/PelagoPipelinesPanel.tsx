@@ -219,6 +219,7 @@ function PelagoPipelinesWorkspace({
   const renderTrajectoryPanel = (fillHeight = false) => (
     <PelagoRunTrajectoryPanel
       runs={runs}
+      pipelines={pipelines}
       totalRuns={totalRuns}
       selectedRunId={selectedRunId}
       bots={bots}

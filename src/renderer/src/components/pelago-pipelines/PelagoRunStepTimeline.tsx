@@ -19,7 +19,14 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../shared/bot-types'
-import type { PelagoPipelineStepExecution } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import type {
+  PelagoPipelineNode,
+  PelagoPipelineStepExecution
+} from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import {
+  findPipelineNodePromptById,
+  resolvePipelineStepDisplayTitle
+} from '../../../../shared/ztc-bots/pelago-pipeline-step-title'
 import type {
   PelagoVerifiedArtifactSummary,
   ZtcEvidenceRef
@@ -90,12 +97,14 @@ function StepStatusIcon({ status }: { status: PelagoPipelineStepExecution['statu
 
 export function PelagoRunStepTimeline({
   steps,
+  pipelineRootNode = null,
   bots,
   artifacts = EMPTY_ARTIFACTS,
   nowMs,
   onInspectEvidence
 }: {
   steps: readonly PelagoPipelineStepExecution[]
+  pipelineRootNode?: PelagoPipelineNode | null
   bots: readonly Bot[]
   artifacts?: readonly PelagoVerifiedArtifactSummary[]
   nowMs?: number
@@ -128,6 +137,14 @@ export function PelagoRunStepTimeline({
         const hasRetries = new Set(group.attempts.map((step) => step.iteration)).size < group.attempts.length
         const active = group.attempts[chosenIdx]!
         const isGate = active.nodeKind === 'gate_step'
+        const promptForTitle =
+          active.nodeKind === 'agent_step' || active.nodeKind === 'remote_agent_step'
+            ? (findPipelineNodePromptById(pipelineRootNode, group.nodeId) ?? active.renderedPrompt)
+            : null
+        const displayTitle = resolvePipelineStepDisplayTitle({
+          title: group.nodeTitle,
+          prompt: promptForTitle
+        })
         const botLabel = active.botId ? (botNameById.get(active.botId) ?? active.botId) : null
         const canceledGate = isGate && active.status === 'canceled'
         const summaryText = canceledGate ? '' : stepResultWords(active, t)
@@ -155,7 +172,7 @@ export function PelagoRunStepTimeline({
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="truncate text-xs font-semibold text-foreground">
-                      {group.nodeTitle}
+                      {displayTitle}
                     </span>
                     {isGate ? (
                       <Badge variant="secondary">
@@ -313,7 +330,7 @@ export function PelagoRunStepTimeline({
                         onClick={() =>
                           onInspectEvidence(
                             { artifactId: artId, verdict: ver.verdict },
-                            `${summary?.title ?? group.nodeTitle} · ${t('pelago.evidence.drawerTitle', 'See the source text')}`
+                            `${summary?.title ?? displayTitle} · ${t('pelago.evidence.drawerTitle', 'See the source text')}`
                           )
                         }
                       />

@@ -41,12 +41,8 @@ import { NativeChatDividerRow } from '../../NativeChatDividerRow'
 import { NativeChatHostStatusLine } from './NativeChatHostStatusLine'
 import { agentSessionRestartNoteText } from './agent-session-restart-note-text'
 import * as Details from '../diagnostics/NativeChatProviderDetails'
-import {
-  NativeChatCompactionDividerNotice,
-  NativeChatNoticeFoldedErrorRow,
-  NativeChatSettledPermissionNoticeRow,
-  resolveFoldedNoticeError
-} from './NativeChatNoticeFoldedErrorRow'
+import { NativeChatCompactionDividerNotice, NativeChatNoticeFoldedErrorRow, NativeChatSettledPermissionNoticeRow, resolveFoldedNoticeError } from './NativeChatNoticeFoldedErrorRow'
+import { NativeChatApprovalNoticeText } from './NativeChatApprovalNoticeText'
 import { NativeChatSetupButton } from '../../host-access/NativeChatSetupButton'
 import {
   isNativeChatFailureRowResolved,
@@ -366,7 +362,7 @@ export function NativeChatNoticeRow({
       >
         <div className="flex items-start gap-2">
           {Icon ? <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" /> : null}
-          <p className="min-w-0 flex-1 whitespace-pre-wrap break-words">{localizedText}</p>
+          <NativeChatApprovalNoticeText text={localizedText} rawText={tone ? text : undefined} approvalNotice={tone ? block.approvalNotice : undefined} />
           {continueOffered ? (
             <NativeChatInterruptedContinueButton onContinue={orcaStopView.continueNow} />
           ) : null}
