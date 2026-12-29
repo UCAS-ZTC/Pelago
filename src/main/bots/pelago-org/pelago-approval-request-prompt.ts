@@ -84,6 +84,6 @@ export function buildApprovalRequestPrompt(
           `- "reject": it does not fit; say in ${note} what to do instead.`
         ]),
     `- "${passUp}": you cannot judge it, or it needs the owner; say why in ${note}.`,
-    'Then end your turn with one short sentence. Start no other work for this.'
+    'Then end your turn with one short sentence in your owner\'s language, about the work and not about commands. Start no other work for this.'
   ].join('\n')
 }
