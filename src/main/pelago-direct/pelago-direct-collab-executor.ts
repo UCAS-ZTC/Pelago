@@ -19,11 +19,13 @@ import {
   reqBoundedStr
 } from './pelago-direct-collab-executor-dev'
 import { parseManagerAnswer } from './pelago-direct-collab-approval-args'
+import { addCompanyToolFor } from './pelago-direct-collab-company-tool'
 import { executeDirectPipelineCollabTool } from './pelago-direct-collab-pipeline-tool'
 import {
   isPelagoDirectA2aToolName,
   type PelagoDirectCollabToolName
 } from './pelago-direct-collab-tool-defs'
+import type { CompanyToolAsker } from '../bots/pelago-company-tools/pelago-company-tool-ask'
 import type { PelagoDirectCollabCaller, PelagoDirectCollabServices } from './pelago-direct-collab-types'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 
@@ -48,6 +50,7 @@ export async function executeDirectCollabTool(
     interactionMode?: string
     pinnedA2aAnchor?: string | null
     signal?: AbortSignal
+    onNotice?: CompanyToolAsker['onNotice']
   }
 ): Promise<{ text: string; isError: boolean; untrustedSourceLabel?: string }> {
   const scrub = (raw: string) => scrubDirectToolText(raw, ctx.secrets)
@@ -203,6 +206,9 @@ export async function executeDirectCollabTool(
         })
         break
       }
+      case 'company_tool_add':
+        result = await addCompanyToolFor(caller, args, ctx)
+        break
       case 'im_send_file':
         if (!ctx.services.sendImFile) {
           throw new Error('IM file delivery service is unavailable in this session.')
@@ -277,7 +283,7 @@ export async function executeDirectCollabTool(
         break
       }
     }
-    if (name === 'pipeline_create' && typeof result.text === 'string') {
+    if ((name === 'pipeline_create' || name === 'company_tool_add') && typeof result.text === 'string') {
       return { text: scrub(result.text), isError: false }
     }
     return {

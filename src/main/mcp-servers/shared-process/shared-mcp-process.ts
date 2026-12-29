@@ -22,7 +22,7 @@ import {
   type Result
 } from '@modelcontextprotocol/sdk/types.js'
 import type { RequestHandlerExtra } from '@modelcontextprotocol/sdk/shared/protocol.js'
-import { ChildStdioMcpTransport, logChildStderr } from './child-stdio-mcp-transport'
+import { ChildStdioMcpTransport, logChildStderr, type SharedMcpLaunch } from './child-stdio-mcp-transport'
 import { answerNoSession, answerSessionGone, cut } from './shared-mcp-http-answers'
 import { SharedMcpResourceSubscriptions } from './shared-mcp-resource-subscriptions'
 import { abortAll, initializeChild, McpPeer, minLoggingLevel } from './shared-mcp-peer'
@@ -35,14 +35,7 @@ import {
 } from './shared-mcp-session'
 
 /** What starts the child: an absolute program, its args and env, run in the user's home. */
-export type SharedMcpLaunch = {
-  program: string
-  args: readonly string[]
-  env: Record<string, string>
-  cwd: string
-  /** Started with a saved key, which its own output could repeat: that is not logged. */
-  holdsKeys?: boolean
-}
+export type { SharedMcpLaunch }
 
 // `npx -y` fetches the package on its first run.
 const START_TIMEOUT_MS = 120_000
@@ -210,11 +203,7 @@ export class SharedMcpProcess {
       })
       this.process = child
       this.exited = new Promise((resolve) => child.once('close', () => resolve()))
-      if (launch.holdsKeys) {
-        child.stderr.resume().on('error', () => {})
-      } else {
-        logChildStderr(this.name, child)
-      }
+      logChildStderr(this.name, child, launch.holdsKeys)
       child.once('error', (error) => {
         console.warn(`[mcp-servers] ${this.name}'s shared process failed to start`, error.message)
       })

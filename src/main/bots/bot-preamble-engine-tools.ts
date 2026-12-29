@@ -2,16 +2,26 @@
 // others run them as commands. Kept short, since every chat carries it.
 import type { BotAgent } from '../../shared/bot-types'
 
+/** When the owner hands over a server, a key or a config: what the codes in it mean, and what to do with it. */
+function companyToolLine(call: string): string {
+  return (
+    `- Your owner hands you a server, a web service, a key or a tool config for the company: codes like \`k3f9a2b7\` in it stand for passwords Pelago keeps. Work out what it is (a server over SSH, a web address with a key, an MCP tool server), look up the vendor's documentation if you are not sure how it is called, then ${call}, with the code where the password belongs. ` +
+    'Never ask for the password, write it down, or sign in by hand from a shell. If their text still shows a password itself, do not repeat it: ask them to paste it again, so that Pelago can keep it.'
+  )
+}
+
 export function engineToolLines(agent: BotAgent, cli: string): string[] {
   if (agent === 'pelago-direct') {
     return [
-      '- A service your owner saved with a key: `vault_list_credentials` lists each with how to use it, `vault_http_request` calls it; look there first whenever your owner names a service, also one you know.'
+      '- A service your owner saved with a key: `vault_list_credentials` lists each with how to use it, `vault_http_request` calls it; look there first whenever your owner names a service, also one you know.',
+      companyToolLine('call `company_tool_add` (tool category "vault")')
     ]
   }
   return [
     `- Real Word, Excel and PowerPoint files: \`${cli} bot doc write --file <x.docx|x.xlsx|x.pptx> --from <text.md|sheets.json|slides.json>\` (\`--help\` shows the formats; the \`--from\` file lies in your home folder); never build one with a script.`,
     `- The web, unless your owner names a search service: your own search, or \`${cli} bot web search --query "<words>"\`; to read a page or document, also to find its true address or date, \`${cli} bot web read --url <address>\`. Never use curl or a script for it: that asks your owner.`,
     `- A service your owner saved with a password or key: \`${cli} bot vault list\` lists each with how to use it; look there first whenever your owner names a service, also one you know, not in the environment, the skills or \`--help\`. Then \`${cli} bot vault request --credential <alias> --url <address>\`; Pelago adds the secret and you never see it. Never ask for one in the chat.`,
+    companyToolLine(`write a draft file and run \`${cli} bot company-tool add --from <draft.json>\` (\`--help\` shows one for each kind)`),
     `- A file to your owner's chat app: \`${cli} bot im send-file --file <path>\`. An email for your owner to send: \`${cli} bot email draft --to <address> --subject "..." --from <body.txt>\`. An approval request Pelago sent you as a manager: \`${cli} bot approval decide --id <P-...> --decision approve|reject|pass-up\`.`,
     `- To ask your owner as little as possible: read, search and change files with your own file tools, not from a shell; run \`${cli}\` commands one at a time, on one line, without a pipe or a redirect. A text that has quotes, line breaks or & | < > ^ ! $ % in it goes into a file of yours, named with \`--from\` or the command's own \`-file\` flag. If one of these commands is turned down at once, nobody refused you: write it that way and run it again.`
   ]

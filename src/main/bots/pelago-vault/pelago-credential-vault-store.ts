@@ -1,15 +1,9 @@
 // OS-encrypted, fail-closed local Credential Vault stored outside bots/ with atomic writes, proxy resolver & audit log.
 import { dirname, join, resolve } from 'node:path'
-import type { SecretSealing } from '../../../shared/secure-storage/secret-store'
-import type {
-  PelagoCredentialVaultAuditEntry,
-  PelagoCredentialVaultBotMeta,
-  PelagoCredentialVaultSecretFields,
-  PelagoCredentialVaultSummary
-} from '../../../shared/ztc-bots/pelago-credential-vault-schema'
+import type { PelagoCredentialVaultBotMeta } from '../../../shared/ztc-bots/pelago-credential-vault-schema'
 import { inCredentialFileOrder } from '../../credentials/credential-file-io'
 import { botsRootFolder } from '../bot-home'
-import { rememberHostKey, type VaultHostKeyRequest } from './pelago-credential-vault-computer'
+import { rememberHostKey } from './pelago-credential-vault-computer'
 import {
   projectBotVaultMeta,
   pruneAclInVaultPayload,
@@ -25,30 +19,25 @@ import {
   PelagoCredentialVaultError,
   readEncryptedVaultPayload,
   writeEncryptedVaultPayload,
-  type VaultEnvelopePayload,
-  type VaultUpsertInput
+  type VaultEnvelopePayload
 } from './pelago-credential-vault-io'
-import {
-  allowCallForGood,
-  type VaultStandingCallRequest
-} from './pelago-credential-vault-owner-words'
+import { allowCallForGood } from './pelago-credential-vault-owner-words'
 import {
   isCallerAuthorizedForVaultEntry,
   notifyPelagoVaultChanged,
-  resolveVaultEntrySecretForScope,
-  type VaultProxyCallerScope,
-  type VaultProxySecretResolution
+  resolveVaultEntrySecretForScope
 } from './pelago-credential-vault-proxy-resolver'
-import { upsertVaultEntryIn, type KeptSecretsForEntry } from './pelago-credential-vault-upsert'
+import type { PelagoCredentialVaultStore } from './pelago-credential-vault-store-type'
+import { upsertVaultEntryIn } from './pelago-credential-vault-upsert'
 import {
   dropKeptSecretsIn,
   keepSecretsIn,
   keptSecretIn,
   keptSecretValues,
-  pruneKeptSecrets,
-  type KeptSecretMeta
+  pruneKeptSecrets
 } from './pelago-kept-secrets'
 
+export type { PelagoCredentialVaultStore }
 export { PelagoCredentialVaultError } from './pelago-credential-vault-io'
 export {
   getPelagoVaultRevision,
@@ -61,43 +50,6 @@ const VAULT_FILENAME = 'pelago-credential-vault.enc'
 
 export const defaultPelagoCredentialVaultPath = (): string =>
   join(dirname(botsRootFolder()), VAULT_FILENAME)
-
-export type PelagoCredentialVaultStore = {
-  listEntries: () => Promise<{ available: boolean; protection: SecretSealing | null; reason?: string; entries: PelagoCredentialVaultSummary[] }>
-  /** `kept`: codes whose passwords the entry takes over; they are gone afterwards. */
-  upsertEntry: (input: VaultUpsertInput, kept?: KeptSecretsForEntry) => Promise<PelagoCredentialVaultSummary>
-  keepSecrets: (input: Parameters<typeof keepSecretsIn>[1]) => Promise<string[]>
-  dropKeptSecrets: (refs: readonly string[]) => Promise<number>
-  /** Throws when nothing is kept under the code. */
-  keptSecretMeta: (ref: string) => Promise<KeptSecretMeta>
-  /** Remembers a call the owner allowed for good. */
-  allowCallForGood: (request: VaultStandingCallRequest) => Promise<void>
-  /** Keeps the key a server showed at its first sign-in; false when the server was changed meanwhile. */
-  rememberHostKey: (request: VaultHostKeyRequest) => Promise<boolean>
-  deleteEntry: (id: string) => Promise<boolean>
-  revealSecret: (id: string) => Promise<PelagoCredentialVaultSecretFields>
-  readSecretField: (id: string, field: keyof PelagoCredentialVaultSecretFields) => Promise<{ value: string; label: string } | null>
-  listAudit: (limit?: number) => Promise<PelagoCredentialVaultAuditEntry[]>
-  listAuthorizedMetadataForBot: (botId: string, departmentIds: string | readonly string[] | null, options?: { maxItems?: number }) => Promise<PelagoCredentialVaultBotMeta[]>
-  listAuthorizedMetadataForScope: (scope: VaultProxyCallerScope) => Promise<PelagoCredentialVaultBotMeta[]>
-  resolveAuthorizedSecretForProxy: (input: { entryRef: string; scope: VaultProxyCallerScope; slot?: 'secretValue' | 'secondarySecret' | 'loginIdentifier'; requireProxyEnabled?: boolean; toolServerId?: string | null }) => Promise<VaultProxySecretResolution>
-  recordProxyAudit: (action: 'proxy_used' | 'proxy_denied' | 'proxy_tested' | 'mcp_injected', entryId: string, entryLabel: string, detail: string | null) => Promise<void>
-  readEntryForOwnerConnectivityTest: (id: string) => Promise<{
-    entry: PelagoCredentialVaultSummary
-    secretValue: string | null
-    secondarySecret: string | null
-    allEntrySecrets: string[]
-  } | null>
-  persistRotatedRefreshToken?: (
-    entryId: string,
-    expectedUpdatedAt: number,
-    rotatedRefreshToken: string,
-    expectedPreviousRefreshToken?: string | null
-  ) => Promise<boolean>
-  listAllSecretValues: () => Promise<string[]>
-  pruneDeletedDepartmentAcl: (deptId: string) => Promise<number>
-  pruneDeletedBotAcl: (botId: string) => Promise<number>
-}
 
 export function createPelagoCredentialVaultStore(
   rawPath: string = defaultPelagoCredentialVaultPath()

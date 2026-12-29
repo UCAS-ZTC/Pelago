@@ -27,6 +27,7 @@ import {
   restoreFileFromAuditSnapshot,
   type RestoreFileAuditOptions
 } from './pelago-exec-snapshot-store'
+import { rollbackCompanyTool } from '../pelago-company-tools/pelago-company-tool-rollback'
 import { rollbackPipelineAudit } from '../pelago-pipelines/pelago-pipeline-governance-apply'
 
 const inFlightRollbacks = new Set<string>()
@@ -224,6 +225,9 @@ export async function rollbackPelagoAuditRecordWithDetail(
       case 'pipeline.delete':
       case 'pipeline.gate_approval':
         await rollbackPipelineAudit(runtime, audit, before)
+        break
+      case 'company_tool.save':
+        await rollbackCompanyTool(runtime, before, parseSnapshot(audit.afterJson))
         break
       case 'shared_memory.edit':
       case 'shared_memory.undo':

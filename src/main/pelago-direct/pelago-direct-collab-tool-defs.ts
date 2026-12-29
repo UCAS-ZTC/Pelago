@@ -9,6 +9,7 @@ import type { PelagoDirectInteractionMode } from './pelago-direct-tool-definitio
 import { defaultDirectToolRegistry } from './pelago-direct-tool-registry'
 import { PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS } from './pelago-direct-collab-tool-defs-ops'
 import { PELAGO_DIRECT_APPROVAL_TOOL } from './pelago-direct-collab-tool-defs-approval'
+import { PELAGO_DIRECT_COMPANY_TOOL } from './pelago-direct-collab-tool-defs-company'
 import { PELAGO_DIRECT_TEAMMATE_TOOLS } from './pelago-direct-collab-tool-defs-teammate'
 import {
   isPelagoDirectA2aToolName,
@@ -35,7 +36,7 @@ export const PELAGO_DIRECT_COLLAB_TOOL_NAMES = [
   'delegation_dispatch', 'delegation_report', 'delegation_escalate', 'delegation_action',
   'delegation_list', 'approval_decide', 'teammate_send', 'teammate_reply', 'dashboard_card_upsert',
   'pipeline_list', 'pipeline_create', 'pipeline_run', 'pipeline_run_status',
-  'shared_memory_read', 'shared_memory_write', 'im_send_file', 'draft_email',
+  'shared_memory_read', 'shared_memory_write', 'im_send_file', 'draft_email', 'company_tool_add',
   ...PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES,
   ...PELAGO_DIRECT_A2A_TOOL_NAMES,
   ...PELAGO_DIRECT_SUBORDINATE_TOOL_NAMES
@@ -190,6 +191,7 @@ export const PELAGO_DIRECT_COLLAB_TOOLS: readonly ModelFabricIrTool[] = [
     }
   },
   PELAGO_DIRECT_APPROVAL_TOOL,
+  PELAGO_DIRECT_COMPANY_TOOL,
   ...PELAGO_DIRECT_TEAMMATE_TOOLS,
   {
     name: 'dashboard_card_upsert',

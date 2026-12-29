@@ -64,6 +64,10 @@ export function argsFromFile(tool: PelagoEmployeeTool, text: string): Record<str
       }
       return value
     }
+    case 'company_tool_add': {
+      const value = parsed(text)
+      return !Array.isArray(value) && 'draft' in value ? { draft: value.draft } : { draft: value }
+    }
     default:
       throw new Error(`"${tool}" takes nothing from a file.`)
   }

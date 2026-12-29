@@ -129,7 +129,8 @@ export async function dispatchDirectCollabToolCall(args: {
       readonlyAllowedFiles: ctx.readonlyAllowedFiles,
       interactionMode: liveCtx.interactionMode,
       pinnedA2aAnchor,
-      signal: jobSignal
+      signal: jobSignal,
+      onNotice: ctx.emitApprovalWaitNotice
     })
   const collabUntrustedLabel =
     toolName === 'a2a_delegate' ? 'External A2A peer response' : undefined
