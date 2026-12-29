@@ -5,15 +5,20 @@ import {
   usePelagoExperienceMode,
   usePelagoWorkspaceTier
 } from '@/app-shell/appearance/pelago-experience-mode-store'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { findBotByWorkspace } from '@/components/bots/bot-workspace'
 import { useLiveDashboardSnapshot } from '@/components/dashboard/snapshot/useLiveDashboardSnapshot'
 import { useBots } from '@/lib/bot-catalog'
+import { usePelagoIdeAgentSession } from '@/pelago-shell/pelago-ide-agent-session-registry'
 import { deliverPromptToActiveWorktreeAgent } from '@/pelago-shell/pelago-ide-direct-prompt-delivery'
 import {
   usePelagoIdeDedicatedEditorActive,
   usePelagoIdeLayout
 } from '@/pelago-shell/pelago-ide-layout-store'
 import { useActiveWorktreeHasVisibleBrowserPane } from '@/pelago-shell/pelago-stage-geometry'
+import { resolveStructuredAgentSessionOwner } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
 import { useAppStore } from '@/store/index'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import { normalizeBotOrg } from '../../../../shared/ztc-bots/pelago-org-tree'
 import { FocusChatCapsule } from './FocusChatCapsule'
 import { sendCapsulePromptToChief } from './focus-capsule-chief-send'
@@ -26,11 +31,26 @@ export function FocusChatCapsuleHost(): React.JSX.Element {
   const dashboard = useLiveDashboardSnapshot()
   const activeView = useAppStore((s) => s.activeView)
   const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
+  const activeHostId = useAppStore((s) =>
+    activeWorktreeId
+      ? (resolveStructuredAgentSessionOwner(s, activeWorktreeId, 'pelago-direct') ??
+        LOCAL_EXECUTION_HOST_ID)
+      : LOCAL_EXECUTION_HOST_ID
+  )
+  const liveIdeSession = usePelagoIdeAgentSession(activeHostId, activeWorktreeId)
   const showDedicatedIdeEditor = usePelagoIdeDedicatedEditorActive(activeWorktreeId)
   const hasVisibleBrowserPane = useActiveWorktreeHasVisibleBrowserPane(
     activeWorktreeId,
     activeView === 'terminal'
   )
+  const chief = bots.find((bot) => normalizeBotOrg(bot).role === 'chief')
+  const keepSecretsEnabled =
+    !isWebClientLocation() &&
+    (activeWorktreeId
+      ? activeHostId === LOCAL_EXECUTION_HOST_ID &&
+        (findBotByWorkspace(bots, activeWorktreeId, LOCAL_EXECUTION_HOST_ID) !== null ||
+          Boolean(liveIdeSession?.personaBotId))
+      : chief?.hostId === LOCAL_EXECUTION_HOST_ID)
 
   const activeWorkingCard = useMemo(() => {
     const workingCards = dashboard.cards.filter((card) => card.bucket === 'working')
@@ -97,6 +117,7 @@ export function FocusChatCapsuleHost(): React.JSX.Element {
       showDedicatedIdeEditor={showDedicatedIdeEditor}
       hasVisibleBrowserPane={hasVisibleBrowserPane}
       activeWorktreeId={activeWorktreeId}
+      keepSecretsEnabled={keepSecretsEnabled}
       isWorking={isWorking}
       workingLabel={workingLabel}
       onSubmitPrompt={handleSubmitPrompt}

@@ -16,7 +16,8 @@ export function NativeChatInteractiveCard({
   onAnswerInTerminal,
   shouldFocus = false,
   answerInputRef,
-  draftScopeKey
+  draftScopeKey,
+  keepSecretsEnabled
 }: {
   card: NonNullable<InteractivePromptCard>
   send: NativeChatInteractiveSend
@@ -32,6 +33,7 @@ export function NativeChatInteractiveCard({
   answerInputRef?: React.RefObject<HTMLTextAreaElement | null>
   /** Composer draft scope for recovering typed custom answers on question expiry/cancel/supersede. */
   draftScopeKey?: string
+  keepSecretsEnabled?: boolean
 }): React.JSX.Element {
   const { sendAnswer, sendRawVerified, cancelPending, cancelAsk } = send
   // Keep paced multi-step answers visible until delivery settles; block duplicate submissions meanwhile.
@@ -77,6 +79,7 @@ export function NativeChatInteractiveCard({
         isSubmitting={submitting}
         isCancelling={cancelling}
         answerInputRef={answerInputRef}
+        keepSecretsEnabled={keepSecretsEnabled}
         onAnswer={(selections) => {
           if (submittingRef.current) {
             return

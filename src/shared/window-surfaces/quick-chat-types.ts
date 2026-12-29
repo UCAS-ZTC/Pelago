@@ -1,4 +1,5 @@
 // Electron-free shared contracts for Global Floating Quick Chat ("Ask Chief").
+import type { PelagoKeptSecretKind } from '../ztc-bots/pelago-company-tool'
 
 export const DEFAULT_QUICK_CHAT_SHORTCUT = 'CommandOrControl+Shift+Space'
 
@@ -69,6 +70,20 @@ export type QuickChatSendPayload = {
   context?: ForegroundWindowContext | null
 }
 
+export type QuickChatKeepSecretsPayload = {
+  secrets: { kind: PelagoKeptSecretKind; value: string }[]
+  hosts: string[]
+}
+
+export type QuickChatKeepSecretsResult = {
+  available: boolean
+  refs: string[]
+}
+
+export type QuickChatDropKeptSecretsPayload = {
+  refs: string[]
+}
+
 export type QuickChatDispatchToMainPayload = {
   messageId: string
   text: string
@@ -112,6 +127,8 @@ export const QUICK_CHAT_CHANNELS = {
   send: 'quickChat:send',
   setContextOptIn: 'quickChat:setContextOptIn',
   dismissContext: 'quickChat:dismissContext',
+  keepSecrets: 'quickChat:keepSecrets',
+  dropKeptSecrets: 'quickChat:dropKeptSecrets',
   expand: 'quickChat:expand',
   close: 'quickChat:close',
   // Push events

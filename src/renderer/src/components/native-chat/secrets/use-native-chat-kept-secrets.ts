@@ -2,7 +2,7 @@
 // typed text when it is sent. The message is built only after that, so nothing that was sent is ever changed.
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
-import { canKeepSecrets, dropKeptSecrets, keepSecrets } from '@/lib/kept-secrets/keep-secrets-client'
+import { defaultKeptSecretsClient } from '@/lib/kept-secrets/keep-secrets-client'
 import {
   keptSecretMark,
   keptSecretWord,
@@ -19,6 +19,7 @@ import { insertNativeChatComposerDraftText } from '../drafts/native-chat-compose
 import { readNativeChatDraftCache } from '../drafts/native-chat-draft-views'
 import { nativeChatKeptSecretsNotice } from './native-chat-kept-secrets-notice'
 import {
+  allowSecretsAsIs,
   changeKeptSecrets,
   pruneKeptSecrets,
   readKeptSecrets,
@@ -40,14 +41,6 @@ export type NativeChatKeptSecrets = {
   /** A send that waited and may go on, if the box still holds `text`. */
   ready: (Held & { text: string }) | null
   clearReady: () => void
-}
-
-function allowAsIs(scopeKey: string, text: string): void {
-  const values = secretsOf(findSecrets(text)).map((secret) => secret.value)
-  changeKeptSecrets(scopeKey, {
-    failed: null,
-    asIs: new Set([...readKeptSecrets(scopeKey).asIs, ...values])
-  })
 }
 
 export function useNativeChatKeptSecrets(args: {
@@ -75,10 +68,10 @@ export function useNativeChatKeptSecrets(args: {
   /** Null where this computer keeps nothing encrypted: the text then goes as it always did. */
   const keep = useCallback(
     async (secrets: readonly FoundSecret[], hosts: readonly string[]) => {
-      if (!(await canKeepSecrets())) {
+      const refs = await defaultKeptSecretsClient.keep(secrets, hosts)
+      if (!refs) {
         return null
       }
-      const refs = await keepSecrets(secrets, hosts)
       return new Map<string, KeptInDraft>(
         secrets.map(({ kind, value }) => {
           const ref = refs.get(value) ?? ''
@@ -115,7 +108,7 @@ export function useNativeChatKeptSecrets(args: {
         (marks) => {
           if (!marks) {
             changeKeptSecrets(scopeKey, { busy: false })
-            allowAsIs(scopeKey, text)
+            allowSecretsAsIs(scopeKey, text)
             place(text, insert)
             return
           }
@@ -155,7 +148,7 @@ export function useNativeChatKeptSecrets(args: {
       asIs: new Set([...now.asIs, ...all.map((entry) => entry.value)])
     })
     putSecretsBack(input, now, lastInsert.current)
-    dropKeptSecrets(all.map((entry) => entry.ref))
+    defaultKeptSecretsClient.drop(all.map((entry) => entry.ref))
     input.focus()
   }, [scopeKey, textareaRef])
 
@@ -188,14 +181,14 @@ export function useNativeChatKeptSecrets(args: {
       void keep(secrets, found.hosts).then((marks) => {
         if (!marks) {
           changeKeptSecrets(scopeKey, { busy: false })
-          allowAsIs(scopeKey, draft)
+          allowSecretsAsIs(scopeKey, draft)
           return
         }
         const kept = [...marks.values()]
         const input = shownScope.current === scopeKey ? textareaRef.current : null
         const { asIs, kept: earlier } = readKeptSecrets(scopeKey)
         if (!input || !putCodesIn(input, marks, asIs)) {
-          dropKeptSecrets(kept.map((entry) => entry.ref))
+          defaultKeptSecretsClient.drop(kept.map((entry) => entry.ref))
           fail()
           return
         }
@@ -224,7 +217,7 @@ export function useNativeChatKeptSecrets(args: {
   const undoLatest = useLatestHandler(undo)
   const pasteAgain = useLatestHandler((text: string, asIs: boolean) => {
     if (asIs) {
-      allowAsIs(scopeKey, text)
+      allowSecretsAsIs(scopeKey, text)
       place(text, lastInsert.current)
     } else {
       insertPaste(text, lastInsert.current)
@@ -234,7 +227,7 @@ export function useNativeChatKeptSecrets(args: {
     const text = readNativeChatDraftCache(scopeKey)
     changeKeptSecrets(scopeKey, { failed: null })
     if (asIs) {
-      allowAsIs(scopeKey, text)
+      allowSecretsAsIs(scopeKey, text)
     }
     setReady({ scopeKey, text, intent: refused.current })
   })

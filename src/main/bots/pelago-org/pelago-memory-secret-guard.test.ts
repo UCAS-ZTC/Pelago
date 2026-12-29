@@ -14,7 +14,7 @@ describe('memory secret guard across shared, department, and private memory', ()
 
     for (const sample of [cnPassword, cnKey, cnOtp, enPassword]) {
       await expect(assertNoSecretsInStagedWrite(sample, '_shared/MEMORY.md', [])).rejects.toThrow(
-        /password or key.*Shared Brain.*Passwords and keys/i
+        /password or key.*Shared Brain.*Tools and keys/i
       )
     }
   })

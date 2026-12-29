@@ -12,6 +12,8 @@ import {
   findApprovalDeclineOptionId,
   useApprovalTypingGuard
 } from './native-chat-typing-approval-guard'
+import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import { useNativeChatEmployeeHere } from '../secrets/use-native-chat-employee-here'
 import { useNativeChatQuestionDraftRecovery } from './native-chat-question-draft-recovery'
 import type { NativeChatApprovalTypingGuardCue } from './NativeChatApprovalTypingGuardBanner'
 
@@ -23,7 +25,13 @@ type StructuredController = ReturnType<typeof useStructuredAgentSession>
  * redirect, and expired/cancelled/superseded question card draft recovery).
  */
 export function useNativeChatStructuredUxGuards(args: {
-  pane: { sessionId: string; isVisible: boolean; isFocusedGroup: boolean }
+  pane: {
+    sessionId: string
+    tabId?: string
+    target?: RuntimeClientTarget
+    isVisible: boolean
+    isFocusedGroup: boolean
+  }
   controller: StructuredController
   promptResponse: PromptResponse
   answerInputRef: RefObject<HTMLTextAreaElement | null>
@@ -45,10 +53,17 @@ export function useNativeChatStructuredUxGuards(args: {
     onCancel: () => void
     shouldFocus: boolean
     answerInputRef: RefObject<HTMLTextAreaElement | null>
+    keepSecretsEnabled: boolean
   }
   onBeforeComposerSend: () => void
 } {
   const { pane, controller, promptResponse, answerInputRef } = args
+  const keepSecretsEnabled = useNativeChatEmployeeHere(
+    pane.tabId ?? '',
+    pane.target
+      ? { runtime: pane.target.kind === 'local' ? 'local' : 'remote', worktreeId: undefined }
+      : undefined
+  )
   const prompt = useBotLinkPrompt(pane.sessionId, controller.prompts)
   const promptsUnanswerable = pendingPromptsAllUnanswerableHere(controller.prompts)
   const draftScopeKey = structuredAgentSessionDraftScopeKey(pane.sessionId)
@@ -125,7 +140,8 @@ export function useNativeChatStructuredUxGuards(args: {
         !approvalGuard.keepComposerOpen &&
         pane.isVisible &&
         pane.isFocusedGroup,
-      answerInputRef
+      answerInputRef,
+      keepSecretsEnabled
     },
     onBeforeComposerSend
   }

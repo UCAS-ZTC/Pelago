@@ -31,6 +31,7 @@ export type NativeChatIdeModeBridge = {
   pendingModelOption?: { value: string; version: number } | null
   registerLiveController?: (controller: NativeChatIdeLiveController | null) => void
   onLiveSnapshotChange?: (snapshot: NativeChatIdeLiveSnapshot) => void
+  employeeHere?: boolean
 }
 
 export const NativeChatIdeModeContext = createContext<NativeChatIdeModeBridge | null>(null)

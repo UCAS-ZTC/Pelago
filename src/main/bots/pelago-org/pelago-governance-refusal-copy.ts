@@ -22,6 +22,6 @@ export function memorySecretRefusedText(): string {
   const translate = getRuntimeDesktopSurface().translateNotification ?? englishTranslate
   return translate(
     'ztc.org.memory.secretRefused',
-    'This looks like a real password or key and cannot be saved in memory. Ask the owner to save it in Shared Brain \u2192 Passwords and keys instead.'
+    'This looks like a real password or key and cannot be saved in memory. Ask the owner to save it in Shared Brain \u2192 Tools and keys instead.'
   )
 }
