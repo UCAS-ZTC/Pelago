@@ -24,7 +24,11 @@ With codex-cli 0.180 an employee on a model of the Model Routing Center:
    - The chat did not name its model. Codex took its own newest one, and for that it sends the tools as an `additional_tools` input item, which the gateway did not read.
    - Codex hands MCP servers over in groups (`namespace`) and takes a call back only when it names the group. The gateway flattened the groups and answered with the bare name: "unsupported call: list_orders". No tool an owner had added could ever be called.
 
-The unit tests used requests written by hand, with neither groups nor the new item.
+4. Two later finds of the same kind, seen only in the real app:
+   - The name of the chat's model was set at launch and dropped again when the chat was opened (`codex-structured-session-acquire.ts`), so Codex went on as its own newest model. A thread that is open already also keeps its old name whatever a resume asks for; each turn has to name the model.
+   - The task for a sub-agent comes as an `agent_message` input item. The gateway left it out, and the sub-agent answered with a greeting while the main agent waited.
+
+The unit tests used requests written by hand, with neither groups nor the new items, and tested the launch and the opened thread apart from each other.
 
 ## 3. Real Code Fix
 
@@ -38,7 +42,8 @@ The unit tests used requests written by hand, with neither groups nor the new it
 ## 4. Permanent Regression Fence
 
 - `codex-thread-provider-move.test.ts` answers as the real 0.180 does, with its exact words.
-- `model-fabric-responses-tools.test.ts` uses the tool list the real 0.180 sends for a chat with one added server.
+- `model-fabric-responses-tools.test.ts` uses the tool list the real 0.180 sends for a chat with one added server, and the messages between its agents.
+- `codex-managed-model-turn.test.ts` goes the whole way from the launch to the turn.
 
 ## 5. Verification
 

@@ -155,3 +155,33 @@ describe('tools Codex hands over in groups', () => {
     expect(Buffer.from(built.body!).toString()).toContain('mcp__shop_orders__list_orders')
   })
 })
+
+describe('what one agent of Codex writes to another', () => {
+  const written = (content: unknown) =>
+    parseOpenAiResponsesRequestToIr({
+      model: 'group/gm',
+      input: [
+        { type: 'message', role: 'developer', content: [{ type: 'input_text', text: 'You are a sub-agent.' }] },
+        { type: 'agent_message', author: '/root', recipient: '/root/cups', content }
+      ]
+    }).messages
+
+  it('reaches the model: the task, and the answer to the main agent', () => {
+    // As codex-cli 0.180 sends it to a provider that is not OpenAI: the task in clear, under the name of the sealed one.
+    expect(
+      written([
+        { type: 'input_text', text: 'Message Type: NEW_TASK\nPayload:\n' },
+        { type: 'encrypted_content', encrypted_content: 'Count the cups of 2026-12-28.' }
+      ])
+    ).toEqual([
+      { role: 'user', parts: [{ kind: 'text', text: 'Message Type: NEW_TASK\nPayload:\nCount the cups of 2026-12-28.' }] }
+    ])
+    expect(written([{ type: 'input_text', text: 'Payload:\n42 cups' }])).toEqual([
+      { role: 'user', parts: [{ kind: 'text', text: 'Payload:\n42 cups' }] }
+    ])
+  })
+  it('leaves out what only OpenAI can read', () => {
+    const sealed = ['gAAAA', 'Bn3x_opaque'].join('')
+    expect(written([{ type: 'encrypted_content', encrypted_content: sealed }])).toEqual([])
+  })
+})

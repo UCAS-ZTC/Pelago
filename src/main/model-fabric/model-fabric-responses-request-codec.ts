@@ -11,6 +11,7 @@ import {
 } from './model-fabric-ir-types'
 import { parseReasoningEffort } from './model-fabric-ir-normalization'
 import {
+  parseCodexAgentMessage,
   parseResponsesMessageParts,
   parseResponsesToolOutput
 } from './model-fabric-responses-content-parts'
@@ -104,6 +105,8 @@ export function parseOpenAiResponsesRequestToIr(
       const type = typeof item.type === 'string' ? item.type : ''
       if (type === 'reasoning') {
         pushMsg('assistant', extractResponsesReasoningParts(item))
+      } else if (type === 'agent_message') {
+        pushMsg('user', parseCodexAgentMessage(item.content))
       } else if (type === 'function_call' && typeof item.name === 'string') {
         pushMsg('assistant', [
           {

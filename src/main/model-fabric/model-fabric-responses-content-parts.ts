@@ -6,6 +6,9 @@ import {
 } from './model-fabric-ir-types'
 import { parseBase64DataUri } from './model-fabric-ir-normalization'
 
+/** A Fernet token. */
+const SEALED_BY_OPENAI = /^gAAAA[\w-]+={0,2}$/
+
 export function parseResponsesImage(item: Record<string, unknown>): ModelFabricIrImagePart | null {
   const rawUrl = typeof item.image_url === 'string' ? item.image_url : ''
   if (!rawUrl) {
@@ -65,6 +68,22 @@ export function parseResponsesMessageParts(
     }
   }
   return out
+}
+
+/** What one agent of Codex writes to another: the task for a sub-agent, its answer. Codex calls the text itself
+ *  `encrypted_content`; it is, on OpenAI's own service only, and nobody else can read that. */
+export function parseCodexAgentMessage(content: unknown): ModelFabricIrPart[] {
+  const text = (Array.isArray(content) ? content : [])
+    .map((item) => {
+      if (!isJsonRecord(item)) {
+        return ''
+      }
+      const sealed = item.type === 'encrypted_content' ? item.encrypted_content : undefined
+      const written = typeof sealed === 'string' && !SEALED_BY_OPENAI.test(sealed) ? sealed : item.text
+      return typeof written === 'string' ? written : ''
+    })
+    .join('')
+  return text.trim() ? [{ kind: 'text', text }] : []
 }
 
 export function parseResponsesToolOutput(output: unknown): {
