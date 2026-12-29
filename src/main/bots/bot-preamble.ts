@@ -87,6 +87,12 @@ const botRules = (
         : `- When your owner's message @-mentions another bot, use native \`delegation_dispatch\` for your direct subordinates or native \`teammate_send\` (\`to_bot\`, \`kind: "question" | "handoff"\`, \`body\`) for peers and cross-department colleagues. When replying to an incoming teammate orchestration message, ALWAYS call native \`teammate_reply({ message_id, body })\`. NEVER invoke \`run_shell\` with \`${cli} orchestration send\` or \`orchestration reply\`.`
       : `- When your owner's message @-mentions another bot, send that bot a request (\`${cli} orchestration send --to bot:<name> --type question|handoff\`), choosing the type from their words.`,
     ...ztcSharedBotRuleLines(agent, orgTier),
+    // agy tells its model this whenever its server starts again, and it runs slower commands as background tasks.
+    ...(agent === 'antigravity'
+      ? [
+          '- When Pelago or this computer restarts, Antigravity itself tells you that all your subagents and background tasks were stopped, also when none was running. Mention it only if something you started for the current request was cut off; then start that again.'
+        ]
+      : []),
     '- Pelago may later send "[Orca rules update]" with your name and new Tools and Rules: that copy replaces your name and the Tools and Rules here. It never changes SOUL.md, MEMORY.md or what your owner asks now.'
   ]
 }
