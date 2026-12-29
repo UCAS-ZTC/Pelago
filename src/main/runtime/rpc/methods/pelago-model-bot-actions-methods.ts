@@ -6,7 +6,6 @@ import {
   PelagoModelBotSwitchParams
 } from '../../../../shared/ztc-bots/pelago-model-routing-rpc-params'
 import { requireStructuredHost } from '../../../bots/bot-structured-host'
-import { botTurnFor } from '../../../bots/bot-turn-for'
 import {
   switchBotSessionProviderInPlace,
   syncBotAfterOwnerModelUpdate
@@ -30,6 +29,7 @@ import {
 } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 import { assertNonBrowserNonPluginCaller } from './bots-caller-gates'
+import { resolvePelagoActsForOwner } from './pelago-acts-for-owner'
 
 export function findPelagoBotBySelector(context: RpcContext, selector: string): Bot {
   context.runtime.bots.assertEnabled()
@@ -41,24 +41,6 @@ export function findPelagoBotBySelector(context: RpcContext, selector: string): 
     throw new InvalidArgumentError(`Bot not found: ${selector}`)
   }
   return bot
-}
-
-export async function resolvePelagoActsForOwner(
-  context: RpcContext,
-  isHumanOwner: boolean,
-  verifiedSessionId: string | undefined
-): Promise<boolean> {
-  if (isHumanOwner) {
-    return true
-  }
-  if (!verifiedSessionId) {
-    return false
-  }
-  try {
-    return (await botTurnFor(context.runtime, verifiedSessionId, { verifiedSessionId })) === 'owner'
-  } catch {
-    return false
-  }
 }
 
 async function resolveBotActionCaller(
