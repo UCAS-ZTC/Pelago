@@ -4364,9 +4364,9 @@
         "estimated": "估算"
       },
       "kpi": {
-        "callsTokens": "调用 / Token",
-        "measuredCost": "API 成本",
-        "quotaSaved": "订阅配额权重",
+        "callsTokens": "使用次数 / Token",
+        "measuredCost": "花费",
+        "quotaSaved": "按档位折算的用量",
         "savings": "较全前沿节省"
       },
       "tokensUnit": "Token",
@@ -8348,7 +8348,7 @@
         "capAttachments": "互发图片、PDF 和办公文档",
         "capDurable": "长任务重启不丢进度",
         "capInteractive": "选择提问与审批确认",
-        "capVoice": "移动端语音指令",
+        "capVoice": "用手机发语音派活",
         "commandsLabel": "聊天快捷指令："
       },
       "status": {
@@ -8392,7 +8392,7 @@
         "enableAria": "启用 Telegram 通道",
         "tokenLabel": "Bot Token（@BotFather）",
         "tokenPlaceholder": "粘贴 @BotFather 令牌（123456:ABC...）",
-        "useSystemProxyTitle": "复用桌面系统代理",
+        "useSystemProxyTitle": "使用电脑的系统网络代理",
         "useSystemProxyDesc": "自动走电脑的系统代理（如 Clash、v2rayN、Surge），方便顺畅连接。",
         "customBaseUrlLabel": "自定义 API 地址或镜像（选填）",
         "missingCredentials": "请先填写 Telegram Bot Token（从 @BotFather 获取），再开启。",
@@ -8419,11 +8419,11 @@
         "saveCredsFirst": "请先保存有效凭证再运行自检"
       },
       "voice": {
-        "title": "移动端语音指令",
+        "title": "用手机发语音派活",
         "desc": "在飞书或 Telegram 私聊里直接发语音，Pelago 会转成文字发回给你确认，再交给员工处理。",
-        "enableAria": "启用移动端语音指令",
+        "enableAria": "用手机发语音派活",
         "disabledBadge": "已关闭",
-        "unconfiguredBadge": "未配置语音转写引擎",
+        "unconfiguredBadge": "还没设置语音转文字",
         "sourceSpeechProvider": "桌面语音服务商",
         "sourceOpenAi": "桌面语音（OpenAI）",
         "sourceLocalSpeech": "桌面本地语音（{{target}}）",

@@ -4364,9 +4364,9 @@
         "estimated": "估算"
       },
       "kpi": {
-        "callsTokens": "呼叫 / Token",
-        "measuredCost": "API 成本",
-        "quotaSaved": "訂閱配額權重",
+        "callsTokens": "使用次數 / Token",
+        "measuredCost": "花費",
+        "quotaSaved": "按檔位折算的用量",
         "savings": "較全前沿節省"
       },
       "tokensUnit": "Token",
@@ -8348,7 +8348,7 @@
         "capAttachments": "互傳圖片、PDF 和辦公文件",
         "capDurable": "長任務重啟不遺失進度",
         "capInteractive": "選擇提問與審批確認",
-        "capVoice": "行動端語音指令",
+        "capVoice": "用手機傳語音派工作",
         "commandsLabel": "聊天快捷指令："
       },
       "status": {
@@ -8392,7 +8392,7 @@
         "enableAria": "啟用 Telegram 通道",
         "tokenLabel": "Bot Token（@BotFather）",
         "tokenPlaceholder": "貼上 @BotFather 權杖（123456:ABC...）",
-        "useSystemProxyTitle": "沿用桌面系統代理",
+        "useSystemProxyTitle": "使用電腦的系統網路代理",
         "useSystemProxyDesc": "自動走電腦的系統代理（如 Clash、v2rayN、Surge），方便順暢連線。",
         "customBaseUrlLabel": "自訂 API 網址或鏡像（選填）",
         "missingCredentials": "請先填寫 Telegram Bot Token（從 @BotFather 取得），再開啟。",
@@ -8419,11 +8419,11 @@
         "saveCredsFirst": "請先儲存有效憑證再執行自檢"
       },
       "voice": {
-        "title": "行動端語音指令",
+        "title": "用手機傳語音派工作",
         "desc": "在飛書或 Telegram 私訊裡直接傳送語音，Pelago 會轉成文字回傳給你確認，再交給員工處理。",
-        "enableAria": "啟用行動端語音指令",
+        "enableAria": "用手機傳語音派工作",
         "disabledBadge": "已關閉",
-        "unconfiguredBadge": "未設定語音轉寫引擎",
+        "unconfiguredBadge": "還沒設定語音轉文字",
         "sourceSpeechProvider": "桌面語音服務商",
         "sourceOpenAi": "桌面語音（OpenAI）",
         "sourceLocalSpeech": "桌面本機語音（{{target}}）",
