@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type { Bot } from '../../shared/bot-types'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
+import { localBotHomeFilesystem } from './bot-home'
 import { createBotMemoryRecord } from './bot-memory-record'
 import { buildPelagoEmployeeIdePersona } from './pelago-employee-ide-persona'
 import { botStructuredSessionWiring } from './bot-structured-session-wiring'
@@ -194,7 +195,7 @@ describe('pelago-employee-ide-persona & botStructuredSessionWiring isolation', (
       const update = vi.fn()
       const wiring = botStructuredSessionWiring({
         store: () => ({ getBots: () => [bot], getRepos: () => [] }),
-        bots: { endFirstRun: async () => {}, memory: createBotMemoryRecord() },
+        bots: { endFirstRun: async () => {}, memory: createBotMemoryRecord(localBotHomeFilesystem) },
         // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: this path reads no chat.
         chats: { messagesSince: async () => [], lastReply: async () => null } as never,
         work: { turnNote: async () => null, handedOver: () => {}, turnEnded: () => {} },
