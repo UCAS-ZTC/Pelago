@@ -13,6 +13,13 @@ export { buildCompactIrTool, classifyCompactToolCategory, type CompactToolCatego
 
 export const ENABLE_TOOLS_TOOL_NAME = 'enable_tools'
 const MAX_EXPAND_PER_CALL = 12
+/** The owner's own tools reach the company's real data. This many stand there from the start, as they do on every
+ *  other engine: an employee who cannot see one says that there is no data. */
+const MAX_OWN_TOOLS_AT_START = 8
+const MAX_OWN_TOOLS_DESCRIBED = 20
+
+const firstWords = (text: string | undefined): string =>
+  (text ?? '').replace(/\s+/g, ' ').trim().slice(0, 80)
 
 export type CompactToolExpansionResult = {
   activated: string[]
@@ -42,6 +49,14 @@ function buildEnableToolsDefinition(
   const summary = categories
     .map((cat) => {
       const list = deferredByCategory.get(cat)!
+      if (cat === 'mcp') {
+        const named = list
+          .slice(0, MAX_OWN_TOOLS_DESCRIBED)
+          .map((t) => `${t.name}: ${firstWords(t.description)}`)
+          .join(' | ')
+        const more = list.length > MAX_OWN_TOOLS_DESCRIBED ? ` | +${list.length - MAX_OWN_TOOLS_DESCRIBED} more` : ''
+        return `mcp, your owner's own tools and data, to look at before you say that something is missing (${named}${more})`
+      }
       const sample = list
         .slice(0, 4)
         .map((t) => t.name)
@@ -84,11 +99,14 @@ export function createCompactToolController(
   const authorizedByName = new Map<string, ModelFabricIrTool>()
   const authorizedList: ModelFabricIrTool[] = []
   const compactCoreList: ModelFabricIrTool[] = []
+  const ownAtStart: ModelFabricIrTool[] = []
   const coreNames = new Set<string>()
   const activeNames = new Set<string>()
   const appendedOrder: string[] = []
   const initialDeferredByCategory = new Map<CompactToolCategory, ModelFabricIrTool[]>()
 
+  const ownTools = allAuthorizedTools.filter((tool) => classifyCompactToolCategory(tool.name) === 'mcp')
+  const showsOwnTools = ownTools.length <= MAX_OWN_TOOLS_AT_START
   for (const tool of allAuthorizedTools) {
     if (authorizedByName.has(tool.name)) {
       continue
@@ -100,6 +118,10 @@ export function createCompactToolController(
       coreNames.add(tool.name)
       activeNames.add(tool.name)
       compactCoreList.push(buildCompactIrTool(tool))
+    } else if (cat === 'mcp' && showsOwnTools) {
+      coreNames.add(tool.name)
+      activeNames.add(tool.name)
+      ownAtStart.push(tool)
     } else {
       const list = initialDeferredByCategory.get(cat) ?? []
       list.push(tool)
@@ -159,7 +181,7 @@ export function createCompactToolController(
     getInitialDeferredCategories: () => [...initialDeferredByCategory.keys()],
     getDeferredCategories: () => [...computeRemainingByCategory().keys()],
     getActiveTools: () => {
-      const tools: ModelFabricIrTool[] = [...compactCoreList]
+      const tools: ModelFabricIrTool[] = [...compactCoreList, ...ownAtStart]
       if (fixedEnableToolsDef) {
         tools.push(fixedEnableToolsDef)
       }

@@ -569,3 +569,15 @@ describe('finished Excel workbook options', () => {
     })
   })
 })
+
+it('takes the column names under header too, once, and says what header may be', () => {
+  const names = ['Day', 'Sales']
+  const rows = [['Mon', 3], ['Tue', 4]]
+  const byName = buildXlsxFromSheets([{ name: 'S', title: 'Week', header: names, rows }])
+  const byRow = buildXlsxFromSheets([{ name: 'S', title: 'Week', header: true, rows: [names, ...rows] }])
+  const both = buildXlsxFromSheets([{ name: 'S', title: 'Week', header: names, rows: [names, ...rows] }])
+  expect(byName.sheets).toEqual(byRow.sheets)
+  expect(both.sheets).toEqual(byRow.sheets)
+  expect(byName.sheets[0]).toMatchObject({ headerRow: 2, dataRows: [3, 4] })
+  expect(() => buildXlsxFromSheets([{ name: 'S', header: 'Day', rows }])).toThrow('list of column names')
+})

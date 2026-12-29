@@ -201,6 +201,18 @@ function convertDateColumns(sheet: WorkbookSheet): void {
   }
 }
 
+/** `header` says whether the first row is one. The column names themselves are taken there too: many write them so. */
+function readHeader(raw: unknown, rows: readonly unknown[], name: string): { rows: readonly unknown[]; header: boolean } {
+  if (Array.isArray(raw)) {
+    const isThereAlready = JSON.stringify(rows[0]) === JSON.stringify(raw)
+    return { rows: isThereAlready ? rows : [raw, ...rows], header: true }
+  }
+  if (raw !== undefined && raw !== null && typeof raw !== 'boolean') {
+    throw new OfficeInputError(`header of sheet "${name}": must be true, false or the list of column names.`)
+  }
+  return { rows, header: raw !== false }
+}
+
 export function readSheets(raw: unknown): WorkbookSheet[] {
   const list = Array.isArray(raw) ? raw : isRecord(raw) && 'rows' in raw ? [raw] : null
   if (!list || list.length === 0) {
@@ -221,18 +233,16 @@ export function readSheets(raw: unknown): WorkbookSheet[] {
     }
     const name = readSheetName(entry.name, sheetIndex, taken)
     assertAllowedKeys(entry, ALLOWED_SHEET_KEYS, `Sheet "${name}"`)
-    if (entry.header !== undefined && entry.header !== null && typeof entry.header !== 'boolean') {
-      throw new OfficeInputError(`header of sheet "${name}": must be true or false.`)
-    }
+    const { rows: rawRows, header: hasHeader } = readHeader(entry.header, entry.rows, name)
     const titleLines = readTitleLines(entry.title, name)
     const titleRowCount = titleLines.length
-    if (titleRowCount + entry.rows.length > MAX_SHEET_ROWS) {
+    if (titleRowCount + rawRows.length > MAX_SHEET_ROWS) {
       throw new OfficeInputError(
-        `Sheet "${name}" has ${titleRowCount + entry.rows.length} rows; one sheet takes ${MAX_SHEET_ROWS}.`
+        `Sheet "${name}" has ${titleRowCount + rawRows.length} rows; one sheet takes ${MAX_SHEET_ROWS}.`
       )
     }
     let columnCount = 0
-    const bodyRows = entry.rows.map((row, rowIndex) => {
+    const bodyRows = rawRows.map((row, rowIndex) => {
       if (!Array.isArray(row)) {
         throw new OfficeInputError(
           `Sheet "${name}" row ${rowIndex + 1} must be a list of cells, for example ["North", 120].`
@@ -260,7 +270,7 @@ export function readSheets(raw: unknown): WorkbookSheet[] {
     }
     const titleRows: CellInput[][] = titleLines.map((line) => [{ kind: 'text', value: line }])
     const rows = titleRowCount > 0 ? [...titleRows, ...bodyRows] : bodyRows
-    const header = entry.header !== false && bodyRows.length > 0
+    const header = hasHeader && bodyRows.length > 0
     const headerRowIndex = header ? titleRowCount : -1
     const filter = readFilterFlag(entry.filter, name, header, bodyRows.length)
     const explicitTotalRows = readTotalRows(

@@ -217,7 +217,7 @@ describe('Wave 3 Hardening: A2A RBAC, Workspace Access, Bilingual Compact Discov
     const persisted = new Set<string>()
     const ctrlTurn1 = createCompactToolController([...tools, ...mcpTools], persisted)
     const enableDef = ctrlTurn1.getActiveTools().find((t) => t.name === ENABLE_TOOLS_TOOL_NAME)
-    expect(enableDef?.description).toContain('+16')
+    expect(enableDef?.description).toContain('mcp__demo__tool_19: Demo MCP tool 19')
 
     // Chinese keyword query matches A2A category cleanly!
     const expanded = ctrlTurn1.expand({ query: '跨团队' })
