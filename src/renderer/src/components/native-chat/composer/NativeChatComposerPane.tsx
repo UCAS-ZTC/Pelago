@@ -1,7 +1,4 @@
 import { useNativeChatComposerEditSession } from '../queue/editing/use-native-chat-composer-edit-session'
-import { useNativeChatComposerNotice } from './controls/use-native-chat-composer-notice'
-import { useNativeChatComposerHint } from './controls/native-chat-composer-hint'
-import { useNativeChatMobileHoldNotice } from '../host-access/use-native-chat-mobile-hold-notice'
 import { forwardRef, useCallback, useRef } from 'react'
 import { useNativeChatComposerCaret } from './editor/use-native-chat-composer-caret'
 import { useNativeChatComposerInterrupt } from './submit/use-native-chat-composer-interrupt'
@@ -34,11 +31,7 @@ import { useImeEnterGestureOwnership } from '@/lib/text-input/ime/ime-compositio
 import { useNativeChatComposerAppMenuSelection } from './focus/use-native-chat-composer-app-menu-selection'
 import { useNativeChatComposerSubmit } from './submit/use-native-chat-composer-submit'
 import { useNativeChatComposerCommandPicker } from './pickers/use-native-chat-composer-command-picker'
-import { useNativeChatEmployeeHere } from '../secrets/use-native-chat-employee-here'
-import {
-  useNativeChatGuardedSend,
-  useNativeChatKeptSecrets
-} from '../secrets/use-native-chat-kept-secrets'
+import { useNativeChatComposerProtection } from '../secrets/use-native-chat-composer-protection'
 import type * as C from './native-chat-composer-types'
 
 type ComposerHandle = C.NativeChatComposerHandle
@@ -99,19 +92,11 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       setDraft,
       setCaret
     })
-    const { notices, setNotice } = useNativeChatComposerNotice(
-      chatNotices,
-      useNativeChatMobileHoldNotice(structuredTransport ? null : targetPtyId, canSend),
-      draftScopeKey
-    )
     const { textareaRef } = useNativeChatComposerAppMenuSelection(imeEnterGesture.isComposing)
-    const secrets = useNativeChatKeptSecrets({
-      scopeKey: draftScopeKey,
-      enabled: useNativeChatEmployeeHere(terminalTabId, structuredTransport, roomIsHere),
-      draft,
-      textareaRef
+    const { notices, setNotice, secrets, placeholderHint } = useNativeChatComposerProtection({
+      terminalTabId, roomIsHere, structuredTransport, targetPtyId, canSend, draftScopeKey, draft,
+      textareaRef, chatNotices, unavailableHint
     })
-    const hint = useNativeChatComposerHint(draftScopeKey, draft)
     const recall = useNativeChatComposerRecall({
       draft,
       source: recallSource,
@@ -289,14 +274,6 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       setCaret
     })
 
-    const guarded = useNativeChatGuardedSend(
-      secrets,
-      draftScopeKey,
-      draft,
-      submission.send,
-      editSession
-    )
-
     const { sendHeld, ...sendButton } = nativeChatComposerSendState({
       agent,
       draft,
@@ -315,19 +292,10 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
 
     const { send, chooseEditItem, fieldOverrides, dispatchPickerCommand } =
       useNativeChatComposerEditSession({
-        root,
-        handle: localHandle,
-        ref,
-        draftScopeKey,
-        agent,
-        disabled,
-        sendHeld,
-        ...picker,
-        structuredTransport,
-        sendStructured,
+        root, handle: localHandle, ref, draftScopeKey, draft, secrets, editSession, agent, disabled, sendHeld,
+        ...picker, structuredTransport, sendStructured,
         ptyCommandRouting: { ...ptyCommandRouting, setActiveSuggestion },
-        setNotice,
-        ...guarded
+        setNotice, sendMessage: submission.send
       })
 
     const interrupt = useNativeChatComposerInterrupt({
@@ -417,7 +385,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
             disabled={disabled}
             hasPty={hasPty}
             canSend={canSend}
-            placeholderHint={unavailableHint ?? hint}
+            placeholderHint={placeholderHint}
             idleHint={afterStop ? undefined : mentions.hint}
             autocomplete={mentions.autocomplete}
             mentionFiles={mentions.listed}

@@ -2,23 +2,25 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { ClipboardList, Crown, Loader2, MessageSquare, Search, Send } from 'lucide-react'
 import { toast } from 'sonner'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { KeptSecretsNoticeBar } from '@/components/kept-secrets/KeptSecretsNoticeBar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
-import { openBotHomeTab, updateBot } from '@/lib/bot-catalog'
+import { updateBot } from '@/lib/bot-catalog'
+import { useKeptSecretsInput } from '@/lib/kept-secrets/use-kept-secrets-input'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { usePelagoTopBarMounted } from '@/pelago-shell/pelago-topbar-context'
 import { useAppStore } from '@/store/index'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
 import type { Bot } from '../../../../shared/bot-types'
-import { stopSendWithoutModel, toastBotSendFailure } from '../bots/bot-send-failure'
-import { dispatchPelagoDelegation, type PelagoOrgRpcTarget } from '../pelago-org/pelago-org-client'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
+import type { PelagoOrgRpcTarget } from '../pelago-org/pelago-org-client'
 import { usePelagoOrgTerminology } from '../pelago-org/pelago-org-display'
-import { askChiefStartersInEveryLanguage } from './pelago-ask-chief-starters'
-import { deriveAskChiefDirectiveTitle } from './pelago-ask-chief-title'
+import { runAskChiefDirectiveSubmit } from './pelago-ask-chief-submit'
 import {
   getAskChiefDraftSnapshot,
   getServerAskChiefDraftSnapshot,
@@ -76,7 +78,14 @@ export function PelagoAskChiefBar({
   const submittingRef = useRef(false)
   const resumingRef = useRef(false)
   const mountedRef = useRef(true)
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const chiefPaused = Boolean(chiefBot?.paused)
+  const keptSecrets = useKeptSecretsInput({
+    scopeKey: `ask-chief:${draftHostKey}`,
+    enabled: !isWebClientLocation() && target.kind === 'local' && chiefBot?.hostId === LOCAL_EXECUTION_HOST_ID,
+    value: prompt, getValue: () => readAskChiefDraft(draftHostKey).prompt, setValue: setPrompt,
+    inputRef: textareaRef, keepOnPaste: true
+  })
   useEffect(() => {
     mountedRef.current = true
     return () => { mountedRef.current = false }
@@ -111,22 +120,9 @@ export function PelagoAskChiefBar({
     )
   }
 
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault()
-    const trimmed = prompt.trim()
-    if (!trimmed || !chiefBot || submitting || submittingRef.current) {
-      return
-    }
-    if (chiefBot.paused) {
-      toast.warning(
-        t(
-          'pelago.home.askChief.pausedToast',
-          '{{name}} is currently paused. Resume first to send directives.',
-          { name: chiefBot.name }
-        )
-      )
-      return
-    }
+  const dispatchSafeText = async (rawText: string) => {
+    const trimmed = rawText.trim()
+    if (!trimmed || !chiefBot || submitting || submittingRef.current) { return }
     // A suggestion such as "Please write a document for me about:" still needs its topic.
     if (/[:\uFF1A]$/u.test(trimmed) && !trimmed.includes('\n')) {
       toast.warning(t('pelago.home.askChief.finishSentence', 'Finish the sentence first, then send it.'))
@@ -134,82 +130,19 @@ export function PelagoAskChiefBar({
     }
     submittingRef.current = true
     setSubmitting(true)
-    const submittedText = trimmed
-    const submittedMode = mode
-    const restoreDraft = () => {
-      if (submittedMode === 'dispatch' && readAskChiefDraft(draftHostKey).prompt.trim().length === 0) {
-        writeAskChiefDraft(draftHostKey, submittedText, submittedMode)
-      }
-    }
     await runWithFinally(
-      async () => {
-        try {
-          if (submittedMode === 'dispatch') {
-            // Optimistically clear before RPC so an Idle -> Active remount never reads the stale draft back.
-            writeAskChiefDraft(draftHostKey, '', submittedMode)
-          }
-          if (await stopSendWithoutModel(chiefBot, target)) {
-            restoreDraft()
-            return
-          }
-          if (submittedMode === 'dispatch') {
-            const title = deriveAskChiefDirectiveTitle(
-              submittedText,
-              askChiefStartersInEveryLanguage(t)
-            )
-            await dispatchPelagoDelegation(
-              {
-                toBot: chiefBot.id,
-                title: title || t('ztc.home.askChief.defaultTaskTitle', 'Founder directive'),
-                body: submittedText
-              },
-              target
-            )
-            if (mountedRef.current) {
-              await onDispatched()
-            }
-            toast.success(
-              t(
-                'ztc.home.askChief.dispatchSuccess',
-                '{{name}} has the task. You will be told when it is done.',
-                { name: chiefBot.name, label: terms.chiefLabel }
-              )
-            )
-          } else {
-            let sentConfirmed = false
-            const clearDraftOnSent = () => {
-              sentConfirmed = true
-              writeAskChiefDraft(draftHostKey, '', submittedMode)
-            }
-            const opened = await openBotHomeTab(chiefBot, {
-              send: submittedText,
-              onSent: clearDraftOnSent
-            })
-            if (opened) {
-              if (!sentConfirmed) {
-                clearDraftOnSent()
-              }
-            } else if (sentConfirmed) {
-              toast.warning(
-                t(
-                  'pelago.home.askChief.sentButOpenFailed',
-                  'Sent to {{name}}, but could not open its chat right now.',
-                  { name: chiefBot.name }
-                )
-              )
-            } else {
-              toast.error(
-                t('ztc.home.askChief.openChatFailed', 'Could not open {{name}}’s chat right now.', {
-                  name: chiefBot.name
-                })
-              )
-            }
-          }
-        } catch (err) {
-          restoreDraft()
-          toastBotSendFailure(err, chiefBot)
-        }
-      },
+      () =>
+        runAskChiefDirectiveSubmit({
+          submittedText: trimmed,
+          submittedMode: mode,
+          draftHostKey,
+          chiefBot,
+          chiefLabel: terms.chiefLabel,
+          target,
+          t,
+          isMounted: () => mountedRef.current,
+          onDispatched
+        }),
       () => {
         submittingRef.current = false
         if (mountedRef.current) {
@@ -217,6 +150,23 @@ export function PelagoAskChiefBar({
         }
       }
     )
+  }
+
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault()
+    const trimmed = prompt.trim()
+    if ((!trimmed && !keptSecrets.busy) || !chiefBot || submitting || submittingRef.current) { return }
+    if (chiefBot.paused) {
+      toast.warning(
+        t('pelago.home.askChief.pausedToast', '{{name}} is currently paused. Resume first to send directives.', { name: chiefBot.name })
+      )
+      return
+    }
+    if (!keptSecrets.busy && /[:\uFF1A]$/u.test(trimmed) && !trimmed.includes('\n')) {
+      toast.warning(t('pelago.home.askChief.finishSentence', 'Finish the sentence first, then send it.'))
+      return
+    }
+    keptSecrets.guardSend((safeText) => { void dispatchSafeText(safeText) })
   }
 
   if (!chiefBot) {
@@ -348,11 +298,14 @@ export function PelagoAskChiefBar({
         />
       ) : null}
 
-      <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-wrap items-end gap-2">
+      <KeptSecretsNoticeBar notice={keptSecrets.notice} />
+      <form onSubmit={handleSubmit} className="flex flex-wrap items-end gap-2">
         <Textarea
+          ref={textareaRef}
           rows={2}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
+          onPaste={keptSecrets.handlePaste}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !isImeOwnedKeyboardEvent(e)) {
               e.preventDefault()

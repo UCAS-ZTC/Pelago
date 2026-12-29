@@ -1,5 +1,7 @@
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { useTranslate } from '@/i18n/use-translate'
 import { useState } from 'react'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import { NativeChatApprovalCard } from '../native-chat/prompts/NativeChatApprovalCard'
 import { NativeChatStructuredQuestionCard } from '../native-chat/prompts/NativeChatStructuredQuestionCard'
 import { chatApprovalFromJournal } from '../../../../shared/native-chat/input/native-chat-interactive-prompt'
@@ -65,11 +67,21 @@ export function BotGroupApprovalDock({
           {memberName(member.botId)} {t('bots.groups.needsYou', '· Needs you')}
         </div>
       )}
-      <Request key={member.sessionId} session={session} />
+      <Request
+        key={member.sessionId}
+        session={session}
+        keepSecretsEnabled={!isWebClientLocation() && group.hostId === LOCAL_EXECUTION_HOST_ID}
+      />
     </div>
   )
 }
-function Request({ session }: { session: BotGroupSession }): React.JSX.Element | null {
+function Request({
+  session,
+  keepSecretsEnabled
+}: {
+  session: BotGroupSession
+  keepSecretsEnabled: boolean
+}): React.JSX.Element | null {
   const hold = useStructuredPromptResponseHold(session.respond)
   const prompt = session.prompts[0]
   if (!prompt) {
@@ -100,6 +112,7 @@ function Request({ session }: { session: BotGroupSession }): React.JSX.Element |
         isSubmitting={hold.holds(prompt)}
         onCancel={cancel}
         shouldFocus={false}
+        keepSecretsEnabled={keepSecretsEnabled}
       />
     )
   }

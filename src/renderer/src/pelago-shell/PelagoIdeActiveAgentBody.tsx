@@ -2,6 +2,7 @@
 import { Suspense, useCallback, useMemo, useRef, useState } from 'react'
 import { MessageSquarePlus, SlidersHorizontal } from 'lucide-react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
+import { useBotForWorkspace } from '@/components/bots/bot-workspace'
 import { RecoverableRenderErrorBoundary } from '@/components/error-boundaries/RecoverableRenderErrorBoundary'
 import { NativeChatComposerEditorOwner } from '@/components/native-chat/composer/editor/native-chat-composer-editor-owner'
 import { NativeChatHostOutageOwner } from '@/components/native-chat/host-access/native-chat-host-outage-owner'
@@ -27,6 +28,7 @@ import type { RuntimeClientTarget } from '../../../shared/remote-runtime/host-ca
 import type { IdeAgentMode } from './PelagoIdeAgentModeSelector'
 import { PelagoIdeTransactionReviewBar } from './PelagoIdeTransactionReviewBar'
 import { PelagoIdeUnifiedComposer } from './PelagoIdeUnifiedComposer'
+import { isPelagoIdeEmployeeHere } from './pelago-ide-employee-here'
 import type {
   PelagoIdeAgentSessionRecord,
   PelagoIdeAgentThreadRecord
@@ -191,6 +193,15 @@ export function PelagoIdeActiveAgentBody({
     [pendingModelOption, session.sessionId]
   )
 
+  const workspaceBot = useBotForWorkspace(worktreeId)
+  const employeeHere = isPelagoIdeEmployeeHere({
+    hostId,
+    selectedAgent: session.agent,
+    employeeBindingEnabled,
+    employees,
+    selectedBotId,
+    workspaceBot
+  })
   const ideModeBridge = useMemo(
     () => ({
       agentMode,
@@ -198,11 +209,13 @@ export function PelagoIdeActiveAgentBody({
       onInteractionModeSynced: handleInteractionModeSynced,
       pendingModelOption: activePendingModel,
       registerLiveController,
-      onLiveSnapshotChange: handleLiveSnapshotChange
+      onLiveSnapshotChange: handleLiveSnapshotChange,
+      employeeHere
     }),
     [
       activePendingModel,
       agentMode,
+      employeeHere,
       handleInteractionModeSynced,
       handleLiveSnapshotChange,
       modeChangeVersion,

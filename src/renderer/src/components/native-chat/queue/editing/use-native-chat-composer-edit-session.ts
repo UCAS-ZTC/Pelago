@@ -23,13 +23,19 @@ import type {
   NativeChatComposerHandle
 } from '../../composer/native-chat-composer-types'
 import type { NativeChatStructuredComposerTransport } from '../../composer/submit/native-chat-structured-composer-transport'
+import {
+  useNativeChatGuardedSend,
+  type NativeChatKeptSecrets
+} from '../../secrets/use-native-chat-kept-secrets'
 
 export function useNativeChatComposerEditSession({
-  editSession,
+  editSession: rawEditSession,
   root,
   handle,
   ref,
   draftScopeKey,
+  draft,
+  secrets,
   agent,
   structuredTransport,
   sendStructured,
@@ -37,7 +43,7 @@ export function useNativeChatComposerEditSession({
   setNotice,
   disabled,
   sendHeld,
-  sendMessage,
+  sendMessage: rawSendMessage,
   completeItem
 }: {
   editSession: NativeChatComposerProps['editSession']
@@ -46,6 +52,8 @@ export function useNativeChatComposerEditSession({
   /** The composer's own ref: its handle plus `submit`, which sends as Enter does. */
   ref: ForwardedRef<NativeChatComposerHandle>
   draftScopeKey: string
+  draft: string
+  secrets: NativeChatKeptSecrets
   agent: AgentType
   structuredTransport: NativeChatStructuredComposerTransport | undefined
   sendStructured: (text: string) => void
@@ -56,6 +64,13 @@ export function useNativeChatComposerEditSession({
   sendMessage: (intent?: NativeChatComposerSendIntent) => void
   completeItem: (item: NativeChatPickerItem) => void
 }) {
+  const { sendMessage, editSession } = useNativeChatGuardedSend(
+    secrets,
+    draftScopeKey,
+    draft,
+    rawSendMessage,
+    rawEditSession
+  )
   const sessionCommands = structuredTransport?.sessionCommands
   const hostSetsGoals = structuredTransport?.threadGoal !== undefined
   const hostSetsInteractionMode =

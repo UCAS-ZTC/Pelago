@@ -747,7 +747,7 @@
         "notSet": "not set"
       },
       "memory": {
-        "secretRefused": "This looks like a real password or key and cannot be saved in memory. Ask the owner to save it in Shared Brain → Passwords and keys instead."
+        "secretRefused": "This looks like a real password or key and cannot be saved in memory. Ask the owner to save it in Shared Brain → Tools and keys instead."
       },
       "workflowGate": {
         "agree": "Agree and go on",

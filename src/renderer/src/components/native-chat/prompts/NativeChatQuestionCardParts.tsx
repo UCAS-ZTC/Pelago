@@ -54,6 +54,8 @@ export type NativeChatQuestionCardProps = {
   recoveryTarget?: { scopeKey: string; promptKey: string }
   /** A card drawn flush on top (the dock's usage-limit card); the card squares its top corners under it. */
   joinedAbove?: React.ReactNode
+  /** Keep passwords and keys in the local vault before sending answers to a local employee. */
+  keepSecretsEnabled?: boolean
 }
 
 /** Reports the card's picks and words to its draft as they change. */

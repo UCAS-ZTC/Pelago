@@ -2,7 +2,10 @@ import { ipcRenderer } from 'electron'
 import {
   QUICK_CHAT_CHANNELS,
   type QuickChatDispatchToMainPayload,
+  type QuickChatDropKeptSecretsPayload,
   type QuickChatExpandPayload,
+  type QuickChatKeepSecretsPayload,
+  type QuickChatKeepSecretsResult,
   type QuickChatMainSyncPayload,
   type QuickChatSendPayload,
   type QuickChatShortcutStatus,
@@ -19,6 +22,8 @@ export type QuickChatBridgeApi = {
   send: (payload: QuickChatSendPayload) => Promise<QuickChatStateSnapshot>
   setContextOptIn: (enabled: boolean) => Promise<QuickChatStateSnapshot>
   dismissContext: () => Promise<QuickChatStateSnapshot>
+  keepSecrets: (payload: QuickChatKeepSecretsPayload) => Promise<QuickChatKeepSecretsResult>
+  dropKeptSecrets: (payload: QuickChatDropKeptSecretsPayload) => Promise<{ dropped: number }>
   expand: (draft?: string) => Promise<void>
   close: () => Promise<void>
   onStateChanged: (callback: (snapshot: QuickChatStateSnapshot) => void) => () => void
@@ -36,6 +41,8 @@ export const quickChatApi: QuickChatBridgeApi = {
   send: (payload) => ipcRenderer.invoke(QUICK_CHAT_CHANNELS.send, payload),
   setContextOptIn: (enabled) => ipcRenderer.invoke(QUICK_CHAT_CHANNELS.setContextOptIn, enabled),
   dismissContext: () => ipcRenderer.invoke(QUICK_CHAT_CHANNELS.dismissContext),
+  keepSecrets: (payload) => ipcRenderer.invoke(QUICK_CHAT_CHANNELS.keepSecrets, payload),
+  dropKeptSecrets: (payload) => ipcRenderer.invoke(QUICK_CHAT_CHANNELS.dropKeptSecrets, payload),
   expand: (draft) => ipcRenderer.invoke(QUICK_CHAT_CHANNELS.expand, draft),
   close: () => ipcRenderer.invoke(QUICK_CHAT_CHANNELS.close),
   onStateChanged: (callback) => {

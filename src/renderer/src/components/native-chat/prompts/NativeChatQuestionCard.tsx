@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { KeptSecretsNoticeBar } from '@/components/kept-secrets/KeptSecretsNoticeBar'
 import { useNativeChatQuestionForm } from './use-native-chat-question-form'
+import { useQuestionCardKeptSecrets } from './use-question-card-kept-secrets'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import { NativeChatQuestionText } from './NativeChatQuestionText'
@@ -10,7 +12,6 @@ import {
   nativeChatQuestionCardLabel
 } from './NativeChatQuestionCardHeader'
 import { NativeChatQuestionAnswerField } from './NativeChatQuestionAnswerField'
-import type { AskAnswerSelection } from '../../../../../shared/native-chat/input/questions/native-chat-ask-answer'
 import { usePromptCardColumn } from './NativeChatPromptCollapse'
 import { useNativeChatPromptCardFocus } from './use-native-chat-prompt-card-focus'
 import { useNativeChatQuestionAutoAdvance } from './use-native-chat-question-auto-advance'
@@ -58,7 +59,8 @@ export function NativeChatQuestionCard({
   draft,
   memoryKey,
   recoveryTarget,
-  joinedAbove = null
+  joinedAbove = null,
+  keepSecretsEnabled = false
 }: NativeChatQuestionCardProps): React.JSX.Element {
   const t = useTranslate()
   const column = usePromptCardColumn(
@@ -134,6 +136,10 @@ export function NativeChatQuestionCard({
       chooseTypedAnswer(qi)
     }
   }
+  const keptSecrets = useQuestionCardKeptSecrets({
+    prompt, index, otherText, freeTextInputs, memoryKey, recoveryTarget, enabled: keepSecretsEnabled,
+    inputRef: answerInputRef, typedAnswerChosen, setOtherAt: setOther, setOtherText
+  })
 
   // By picked option, not label: a provider may offer a choice whose label is empty.
   const answeredAt = (qi: number, sel = selections, oth = otherText): boolean =>
@@ -159,30 +165,24 @@ export function NativeChatQuestionCard({
   const currentTypedAnswerChosen = typedAnswerChosen(index)
 
   const submitAll = (sel: number[][], oth: string[]): void => {
-    if (latchRef.current || blockedRef.current) {
-      return
-    }
-    const resolved: AskAnswerSelection[] = prompt.questions.map((_, i) => ({
-      indices: pickedOptions(i, sel),
-      other: typedAnswerChosen(i, sel, oth) ? typedText(i, oth) : ''
-    }))
-    const answeredSteps = resolved.map(
-      (s, i) => s.indices.length > 0 || (s.other ?? '').length > 0 || acceptsEmpty(i)
-    )
+    if (latchRef.current || blockedRef.current) { return }
+    const answeredSteps = prompt.questions.map((_, i) => answeredAt(i, sel, oth))
     // With nothing to dismiss, or a caller that needs every answer, only a whole answer goes, from
     // any path (pick, Enter, Submit): an empty step is shown instead.
     const firstEmpty = onCancel && !requiresEveryAnswer ? -1 : answeredSteps.indexOf(false)
-    if (firstEmpty !== -1) {
-      setIndex(firstEmpty)
-    } else if (answeredSteps.some(Boolean)) {
+    if (firstEmpty !== -1) { setIndex(firstEmpty); return }
+    if (!answeredSteps.some(Boolean)) { return }
+    keptSecrets.guardSubmit(sel, oth, (safeOther) => {
+      if (latchRef.current || blockedRef.current) { return }
       latchRef.current = true
-      if (recoveryTarget) {
-        markQuestionCardSubmitted(recoveryTarget.scopeKey, recoveryTarget.promptKey)
-      }
+      if (recoveryTarget) { markQuestionCardSubmitted(recoveryTarget.scopeKey, recoveryTarget.promptKey) }
       // Queued before onAnswer, so even a throwing send commits and releases the latch.
       setAttempt((value) => value + 1)
-      onAnswer(resolved)
-    }
+      onAnswer(prompt.questions.map((_, i) => ({
+        indices: pickedOptions(i, sel),
+        other: typedAnswerChosen(i, sel, safeOther) ? typedText(i, safeOther) : ''
+      })))
+    })
   }
 
   // Submit from an explicit snapshot so the latest pick cannot be lost to asynchronous state updates.
@@ -378,6 +378,7 @@ export function NativeChatQuestionCard({
                   placeholder={answerPlaceholder}
                   inputRef={answerInputRef}
                   onChange={(value) => setOther(index, value)}
+                  onPaste={keptSecrets.handlePaste}
                   onPointerChoose={() => {
                     autoAdvance.cancel()
                     if ((otherText[index] ?? '').trim().length > 0) {
@@ -387,6 +388,7 @@ export function NativeChatQuestionCard({
                   onEnter={() => confirm(true)}
                 />
               ) : null}
+              <KeptSecretsNoticeBar notice={keptSecrets.notice} className="mx-3.5 mt-2" />
             </div>
             <div
               data-native-chat-dock-pinned
