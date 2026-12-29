@@ -1,5 +1,6 @@
 // Zod-validated approval proposal execution for department & group-meta governance actions.
 import { botMemoryDate } from '../../../shared/bot-memory-lines'
+import { factWithoutLineStart } from '../../../shared/bot-memory-quick-add'
 import {
   PelagoDepartmentAssignParams,
   PelagoDepartmentDeleteParams,
@@ -71,14 +72,15 @@ type AddedNote = Pick<PelagoMemoryNote, 'text' | 'sourceLabel'>
 
 /** One note as a line of the memory file. */
 function memoryLine({ text, sourceLabel }: AddedNote): { fact: string; line: string } {
-  const fact = text.replace(/\r?\n+/g, ' ').trim().replace(/^[-*]\s+/, '').trim()
+  const today = botMemoryDate(new Date())
+  const fact = factWithoutLineStart(text.replace(/\r?\n+/g, ' '), today).trim()
   if (!fact || text.trim().length > DEPARTMENT_MEMORY_APPEND_MAX_CHARS) {
     throw new InvalidArgumentError('Invalid department.memory.set append text.')
   }
   const source = sourceLabel?.replace(/[\r\n]+/g, ' ').trim().slice(0, 80)
   return {
     fact,
-    line: `- [${botMemoryDate(new Date())}] ${fact}${source ? ` · from: ${source}` : ''}`
+    line: `- [${today}] ${fact}${source ? ` · from: ${source}` : ''}`
   }
 }
 

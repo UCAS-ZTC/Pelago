@@ -19,6 +19,14 @@ export function botMemoryFactHasWords(text: string): boolean {
   return text.trim() !== '' && Boolean(parseBotMemoryFacts(written)[0]?.text)
 }
 
+/** A fact as an employee may write it, already looking like a line of the file: the line gets its own bullet
+ *  and today's date, so those are not written twice. Another day's date says something, and stays. */
+export function factWithoutLineStart(fact: string, date: string): string {
+  const words = fact.trim().replace(/^[-*]\s+/, '')
+  const start = /^\[?(\d{4}-\d{2}-\d{2})\]?(?:\s*[:\u2013\u2014\uff1a-]\s*|\s+)(?=\S)/.exec(words)
+  return start?.[1] === date ? words.slice(start[0].length) : words
+}
+
 /** What an owner's Quick add of `fact` asks of MEMORY.md (`file`): the new line, and whether the
  *  file already states the fact (`stated`), when it asks nothing. Throws when the add has no
  *  words (BOT_MEMORY_NO_FACT) or would save nothing. */
@@ -30,7 +38,7 @@ export function quickAddBotMemoryChange(
   if (!botMemoryFactHasWords(fact)) {
     throw new Error(BOT_MEMORY_NO_FACT)
   }
-  const next = addBotMemoryFact(file, fact, date)
+  const next = addBotMemoryFact(file, factWithoutLineStart(fact, date), date)
   if (next === file) {
     return { change: { added: [], removed: [] }, stated: true }
   }

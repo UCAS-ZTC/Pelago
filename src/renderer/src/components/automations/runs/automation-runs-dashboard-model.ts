@@ -1,6 +1,4 @@
-import type {
-  AutomationRun,
-} from '../../../../../shared/automations/history/automation-run'
+import type { AutomationRun } from '../../../../../shared/automations/history/automation-run'
 import { wasRunStopped } from '../../../../../shared/automations/history/automation-run-stopped'
 import type { AutomationRunWorkspaceRecord } from './automation-run-view-state'
 import { parseExecutionHostId } from '../../../../../shared/execution-host/execution-host'

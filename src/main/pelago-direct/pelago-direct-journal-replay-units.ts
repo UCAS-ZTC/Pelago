@@ -5,6 +5,10 @@ import type {
   AgentJournalMessageItem,
   AgentJournalRenderItem
 } from '../../shared/agent-session/journal/agent-session-journal-types'
+import {
+  isStructuredAgentSessionStopNote,
+  STOP_NOTE_CANCELLATION_REQUESTED
+} from '../../shared/agent-session/view/structured-agent-session-stop-note-identity'
 import { getRuntimePathBasename } from '../../shared/file-access/cross-platform-path'
 import { untrustedContent } from '../../shared/quoted-text-fence'
 import { clampUtf8TextPrefix } from '../../shared/text/utf8-byte-limits'
@@ -186,6 +190,31 @@ function uniqueCallId(base: string, itemId: string, seen: Set<string>): string {
   return candidate
 }
 
+/** Without this the model sees half-done work and nothing about the Stop, and goes on with it in the next turn.
+ *  A message sent in place of the running reply stops it too, hence the last words. */
+const STOPPED_HERE =
+  '[Pelago: the user stopped you here. What you were doing is over. Take it up again only if their next message is about it.]'
+
+export function isReplayedStop({
+  itemId,
+  body
+}: Pick<AgentJournalRenderItem, 'itemId' | 'body'>): boolean {
+  return (
+    body.kind === 'status' &&
+    body.text === STOP_NOTE_CANCELLATION_REQUESTED &&
+    isStructuredAgentSessionStopNote(itemId)
+  )
+}
+
+function textUnit(role: 'user' | 'assistant', text: string): ReplayUnit {
+  const msg: ModelFabricIrMessage = { role, parts: [{ kind: 'text', text }] }
+  return {
+    messages: [msg],
+    tokens: estimateIrMessageTokens(msg),
+    bytes: estimateIrMessageBytes(msg)
+  }
+}
+
 /** Converts root journal rows into atomic replay units while recording pre-compaction user texts. */
 export function buildReplayUnitsFromJournalItems(
   items: readonly Pick<AgentJournalRenderItem, 'itemId' | 'body' | 'agentId'>[],
@@ -215,18 +244,11 @@ export function buildReplayUnitsFromJournalItems(
           if (body.role === 'user') {
             postFloorUserTexts.push(text)
           }
-          const bounded = boundUtf8HeadTail(text, caps.msgCap).text
-          const msg: ModelFabricIrMessage = {
-            role: body.role,
-            parts: [{ kind: 'text', text: bounded }]
-          }
-          units.push({
-            messages: [msg],
-            tokens: estimateIrMessageTokens(msg),
-            bytes: estimateIrMessageBytes(msg)
-          })
+          units.push(textUnit(body.role, boundUtf8HeadTail(text, caps.msgCap).text))
         }
       }
+    } else if (isReplayedStop(item)) {
+      units.push(textUnit('user', STOPPED_HERE))
     } else if (body.kind === 'tool-call' && body.state !== 'running') {
       const rawCallId = body.callId?.trim() || `replay_${item.itemId}`
       const callId = uniqueCallId(rawCallId, item.itemId, seenCallIds)

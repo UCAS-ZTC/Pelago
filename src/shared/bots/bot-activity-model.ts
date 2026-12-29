@@ -197,21 +197,9 @@ function sessionDot(entry: BotActivityStatus | null): AgentDotState | null {
 }
 
 /** The dot a run's own status draws, for a run row without a chat status to show. */
-export function automationRunDot(
-  run: Pick<AutomationRun, 'status' | 'errorCode'>
-): AgentDotState {
-  switch (getToneForAutomationRunStatus(run.status, wasRunStopped(run))) {
-    case 'running':
-      return 'working'
-    case 'succeeded':
-      return 'done'
-    case 'failed':
-      return 'failed'
-    case 'skipped':
-    case 'never':
-    case 'unknown':
-      return 'idle'
-  }
+export function automationRunDot(run: Pick<AutomationRun, 'status' | 'errorCode'>): AgentDotState {
+  const tone = getToneForAutomationRunStatus(run.status, wasRunStopped(run))
+  return tone === 'running' ? 'working' : tone === 'succeeded' ? 'done' : tone === 'failed' ? tone : 'idle'
 }
 
 /** Still going, or waiting on someone: everything else is finished. */
