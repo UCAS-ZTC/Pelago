@@ -95,6 +95,7 @@ function buildReviewLoopNode(params: {
     botTarget: review.employeeBotId,
     outputMode: 'json',
     promptTemplate: reviewParts.join('\n\n'),
+    checks: workerId,
     ...(mustUse.length > 0 ? { mustUseTools: mustUse } : {})
   }
   const gateNode: PelagoPipelineGateStepNode = {

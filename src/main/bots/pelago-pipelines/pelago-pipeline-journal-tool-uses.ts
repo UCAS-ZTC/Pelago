@@ -70,7 +70,16 @@ export async function recordToolCallsFromChat(input: {
         item.state === 'failed'
           ? scrubDirectToolText(item.output?.head ?? 'failed', vaultSecrets).replace(/\s+/g, ' ').trim()
           : undefined
-      calls.push({ ...calledBy(item), ...(error === undefined ? {} : { error }) })
+      const called = calledBy(item)
+      const answer =
+        error === undefined && called.kind === 'mcp'
+          ? scrubDirectToolText(item.output?.head ?? '', vaultSecrets)
+          : ''
+      calls.push({
+        ...called,
+        ...(error === undefined ? {} : { error }),
+        ...(answer ? { answer } : {})
+      })
     })
     for (const call of calls) {
       recordStepToolCall(stepExecId, call)

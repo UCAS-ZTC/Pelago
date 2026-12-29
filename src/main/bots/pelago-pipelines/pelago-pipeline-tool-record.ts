@@ -13,6 +13,8 @@ export type WorkflowStepSession = {
 export type StepToolCall = Pick<PelagoWorkflowToolUse, 'kind' | 'name' | 'operation'> & {
   /** What went wrong, in short; absent when the call succeeded. */
   error?: string
+  /** What the owner's tool answered; the start of it is kept as proof for whoever checks the step. */
+  answer?: string
 }
 
 type StepRecord = {
@@ -24,6 +26,7 @@ type StepRecord = {
 const MAX_STEPS = 256
 const MAX_USES = 40
 const MAX_ERROR_CHARS = 200
+const MAX_ANSWER_CHARS = 300
 
 const sessions = new Map<string, WorkflowStepSession>()
 const records = new BoundedMap<string, StepRecord>({ maxEntries: MAX_STEPS })
@@ -64,6 +67,7 @@ export function recordStepToolCall(stepExecId: string, call: StepToolCall, at = 
     return
   }
   const failed = call.error === undefined ? 0 : 1
+  const lastAnswer = call.answer?.replace(/\s+/g, ' ').trim().slice(0, MAX_ANSWER_CHARS) || known?.lastAnswer
   uses.set(key, {
     kind: call.kind,
     name: call.name,
@@ -73,7 +77,8 @@ export function recordStepToolCall(stepExecId: string, call: StepToolCall, at = 
     firstAt: known?.firstAt ?? at,
     lastAt: at,
     lastError:
-      call.error === undefined ? (known?.lastError ?? null) : call.error.slice(0, MAX_ERROR_CHARS)
+      call.error === undefined ? (known?.lastError ?? null) : call.error.slice(0, MAX_ERROR_CHARS),
+    ...(lastAnswer ? { lastAnswer } : {})
   })
 }
 

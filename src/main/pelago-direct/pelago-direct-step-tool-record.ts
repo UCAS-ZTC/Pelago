@@ -56,16 +56,19 @@ function callsOf(
   return [{ kind: 'built_in', name: call.name, operation: null }]
 }
 
-/** The words of an error without the fence around text from outside. */
-function shortError(text: string): string {
-  const words = text
+/** The words of an answer without the fence around text from outside. */
+function plainWords(text: string): string {
+  return text
     .split('\n')
     .filter((line) => !/^\s*[<>]{3,}|untrusted/i.test(line))
     .join(' ')
     .replace(/\[Orca: [^\]]*\]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-  return words.slice(0, MAX_ERROR_CHARS) || 'failed'
+}
+
+function shortError(text: string): string {
+  return plainWords(text).slice(0, MAX_ERROR_CHARS) || 'failed'
 }
 
 export async function countingStepToolCall(
@@ -85,8 +88,20 @@ export async function countingStepToolCall(
       : outcome.part.kind === 'tool_result' && outcome.part.isError
         ? shortError(outcome.part.text)
         : undefined
+  const answer =
+    error === undefined && outcome.kind !== 'interrupted' && outcome.part.kind === 'tool_result'
+      ? plainWords(outcome.part.text)
+      : ''
   for (const called of callsOf(call, ctx)) {
-    recordStepToolCall(step.stepExecId, { ...called, ...(error === undefined ? {} : { error }) }, at)
+    recordStepToolCall(
+      step.stepExecId,
+      {
+        ...called,
+        ...(error === undefined ? {} : { error }),
+        ...(called.kind === 'mcp' && answer ? { answer } : {})
+      },
+      at
+    )
   }
   return outcome
 }

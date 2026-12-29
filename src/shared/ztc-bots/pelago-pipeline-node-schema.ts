@@ -81,7 +81,8 @@ export function buildPelagoPipelineNodeSchema(
         })
       )
       .max(6)
-      .optional()
+      .optional(),
+    checks: nodeId.optional()
   })
 
   const gateStep = z.strictObject({

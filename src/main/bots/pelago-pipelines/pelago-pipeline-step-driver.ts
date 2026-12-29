@@ -24,6 +24,7 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { evaluateLayeredBotBudgetStatus } from '../pelago-model-routing/pelago-layered-budget'
 import { outsiderCapWasSet } from '../pelago-model-routing/pelago-model-policy-chain'
 import { loadEffectiveModelPolicyForBot } from '../pelago-model-routing/pelago-model-router-runtime'
+import { checkedWorkRecord } from './pelago-pipeline-checked-work'
 import { executeDelegationPipelineStep } from './pelago-pipeline-delegation-step'
 import { tryExecuteDirectHttpPipelineStep } from './pelago-pipeline-direct-step'
 import { tryExecuteGroundedExtractStep } from './pelago-pipeline-extract-step'
@@ -149,7 +150,13 @@ export async function executePipelineAgentStep(args: {
     requestedTier
   })
   const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
-  const prompt = renderPipelineStepPrompt(node.promptTemplate, evalRoot)
+  const checked = node.checks
+    ? checkedWorkRecord(node.checks, await runtime.pelagoPipelines.store().listStepExecutions(run.runId))
+    : null
+  const prompt = [
+    renderPipelineStepPrompt(node.promptTemplate, evalRoot),
+    ...(checked ? [checked] : [])
+  ].join('\n\n')
   const scrubbedRenderedPrompt = scrubDirectToolText(prompt, vaultSecrets).slice(0, 16_000)
   await args.onPromptRendered?.(scrubbedRenderedPrompt).catch(() => undefined)
   const extracted = await tryExecuteGroundedExtractStep({

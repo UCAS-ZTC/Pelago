@@ -190,6 +190,8 @@ export type PelagoPipelineAgentStepNode = {
   retryable?: boolean
   /** The step is not done unless each of these was really called with success; the host counts. */
   mustUseTools?: PelagoPipelineMustUseTool[]
+  /** The step whose work this one judges: it is told what the host saw that step call. */
+  checks?: string
 }
 
 /** `operations`: any one of them counts; none named: any of the tool's. */

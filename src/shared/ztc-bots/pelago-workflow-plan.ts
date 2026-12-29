@@ -46,6 +46,8 @@ export type PelagoWorkflowToolUse = {
   firstAt: number
   lastAt: number
   lastError: string | null
+  /** The start of the tool's own last answer, for a tool of the owner; words from outside. */
+  lastAnswer?: string
 }
 
 export type PelagoWorkflowPlanStep = {
