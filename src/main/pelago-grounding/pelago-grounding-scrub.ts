@@ -140,6 +140,7 @@ export function scrubNumberDifference(
   const scrub = (raw: string | null): string | null =>
     raw === null ? null : scrubDirectToolText(raw, vaultSecrets).slice(0, 60)
   return {
+    ...difference,
     claimNumber: scrub(difference.claimNumber),
     sourceNumber: scrub(difference.sourceNumber)
   }

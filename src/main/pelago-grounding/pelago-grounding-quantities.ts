@@ -4,6 +4,7 @@ import {
   D,
   FEW,
   HALF,
+  KILO_UNIT,
   NUMERALS,
   SEVERAL,
   SLASH_FRACTION_RE,
@@ -22,6 +23,7 @@ import {
   scaleDecimal
 } from './pelago-grounding-number-values'
 import { NON_QUANTITY_FIRST_CHARS, nonQuantityWordEnd } from './pelago-grounding-numeral-words'
+import { readUnit } from './pelago-grounding-units'
 
 export type { GroundingQuantity }
 
@@ -30,7 +32,7 @@ const CANDIDATE_RE = new RegExp(
   'gu'
 )
 const CHINESE_SCALE_RE = new RegExp(
-  `[ \\t]{0,3}(?:[\u4e2a\u500b](?=[\u4ebf\u5104]))?(?!\u767e\u5206[\u70b9\u9ede\u6bd4])([${CHINESE_MULTIPLIER_CHARS}]+)`,
+  `[ \\t]{0,3}(?:[\u4e2a\u500b](?=[\u4ebf\u5104]))?(?!\u767e\u5206[\u70b9\u9ede\u6bd4])((?:(?!${KILO_UNIT})[${CHINESE_MULTIPLIER_CHARS}])+)`,
   'y'
 )
 const NEXT_PART_RE = new RegExp(`(${D}+(?:[.\uff0e]${D}+)?)([${CHINESE_MULTIPLIER_CHARS}]+)`, 'y')
@@ -153,7 +155,7 @@ export function extractGroundingQuantities(text: string): GroundingQuantity[] {
       pos = wordEnd
       continue
     }
-    const previousEnd = quantities.at(-1)?.end ?? -1
+    const previousEnd = Math.max(quantities.at(-1)?.end ?? -1, quantities.at(-1)?.unit?.end ?? -1)
     const slashed = matchAt(SLASH_FRACTION_RE, text, pos)?.[0]
     const dotted = slashed === undefined ? readDotted(text, pos) : null
     if (slashed !== undefined) {
@@ -172,7 +174,32 @@ export function extractGroundingQuantities(text: string): GroundingQuantity[] {
       }
       quantities.push(finishQuantity(text, number, previousEnd))
     }
-    pos = quantities.at(-1)!.end
+    const last = quantities.at(-1)!
+    const unit = /[%\u2030]\+?$/.test(last.key) ? null : readUnit(text, last.start, last.end)
+    if (unit) {
+      last.unit = unit
+    }
+    // The unit is read with its number: `\u5343\u514b` and `m\u00b2` hold numeral characters of their own.
+    pos = Math.max(last.end, unit?.end ?? 0)
   }
+  shareRangeUnits(text, quantities)
   return quantities
+}
+
+const RANGE_BETWEEN_RE = /^ ?(?:[-\u2013\u2014~\uff5e\u81f3\u5230]|to) ?$/
+
+/** In `5-10 kg` the unit belongs to both numbers. */
+function shareRangeUnits(text: string, quantities: GroundingQuantity[]): void {
+  for (let index = quantities.length - 2; index >= 0; index -= 1) {
+    const current = quantities[index]!
+    const next = quantities[index + 1]!
+    if (
+      !current.unit &&
+      next.unit &&
+      next.start - current.end <= 4 &&
+      RANGE_BETWEEN_RE.test(text.slice(current.end, next.start))
+    ) {
+      current.unit = next.unit
+    }
+  }
 }

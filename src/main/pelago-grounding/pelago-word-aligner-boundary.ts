@@ -1,31 +1,5 @@
 // Boundary & numeric-unit attachment guards for Pelago deterministic WordAligner.
-import { hasNegationIntegrity, isAccountingNegativeParen } from './pelago-grounding-tokenizer'
-
-const CLAUSE_BREAK_RE = /[\u3002\uff01\uff1f!?.;\uff1b\n,\uff0c\uff1a:()\uff08\uff09[\]]|\b(?:and|but|while|whereas)\b/gi
-const MAX_LEADING_NEGATION_LOOKBACK = 20
-
-/** Rejects matches that slice off an immediately preceding negation marker in the same clause. */
-export function hasCleanLeadingNegationBoundary(
-  source: string,
-  start: number,
-  end: number,
-  claimText: string
-): boolean {
-  if (start <= 0) {
-    return true
-  }
-  const rawPrefix = source.slice(Math.max(0, start - MAX_LEADING_NEGATION_LOOKBACK), start)
-  let cutPos = 0
-  CLAUSE_BREAK_RE.lastIndex = 0
-  for (const match of rawPrefix.matchAll(CLAUSE_BREAK_RE)) {
-    cutPos = (match.index ?? 0) + match[0].length
-  }
-  const clausePrefix = rawPrefix.slice(cutPos)
-  if (!clausePrefix.trim()) {
-    return true
-  }
-  return hasNegationIntegrity(claimText, `${clausePrefix}${source.slice(start, end)}`)
-}
+import { isAccountingNegativeParen } from './pelago-grounding-ascii-number'
 
 const ASCII_WORD_CHAR = /^[A-Za-z0-9\uFF10-\uFF19\uFF21-\uFF3A\uFF41-\uFF5A]$/
 const DIGIT_CHAR = /^[0-9\uFF10-\uFF19]$/

@@ -1,7 +1,7 @@
 // The number gate: a claim is grounded only by a source span with the same numbers, in the same order.
 import type { PelagoNumberDifference } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { GroundingQuantity } from './pelago-grounding-quantities'
-import { multisetContains } from './pelago-grounding-tokenizer'
+import { headerUnits, type QuantityUnit } from './pelago-grounding-units'
 
 const NEARBY_CHARS = 6
 
@@ -28,21 +28,30 @@ function firstQuantityEndingAfter(
   return low
 }
 
-/**
- * Compares the claim's quantities with every source quantity the span touches. A quantity the span only
- * touches counts in full, so a claim of `5` never passes on `50` or on `5` of a larger unit.
- */
-export function findNumberDifference(
-  claim: readonly GroundingQuantity[],
+function quantityRange(
   source: readonly GroundingQuantity[],
   spanStart: number,
   spanEnd: number
-): PelagoNumberDifference | null {
+): [from: number, to: number] {
   const from = firstQuantityEndingAfter(source, spanStart)
   let to = from
   while (to < source.length && source[to]!.start < spanEnd) {
     to += 1
   }
+  return [from, to]
+}
+
+/**
+ * Compares the claim's quantities with every source quantity the span touches. A quantity the span only
+ * touches counts in full, so a claim of `5` never passes on `50` or on `5` of a larger unit.
+ */
+function findNumberDifference(
+  claim: readonly GroundingQuantity[],
+  source: readonly GroundingQuantity[],
+  spanStart: number,
+  spanEnd: number
+): PelagoNumberDifference | null {
+  const [from, to] = quantityRange(source, spanStart, spanEnd)
   let head = 0
   while (
     head < claim.length &&
@@ -78,63 +87,79 @@ export function findNumberDifference(
   return { claimNumber: claimed?.raw ?? null, sourceNumber: found?.raw ?? null }
 }
 
-const ZH_NON_UNIT_WORDS_REGEX =
-  /\u4e8b\u534a\u529f\u500d|\u5143\u65e6|\u5143\u7d20|\u5355\u5143|\u516c\u5143|\u5143\u5e74|\u591a\u5143|\u4e00\u5143\u5316/g
-const HONORIFIC_MS_REGEX = /(?<![A-Za-z0-9])Ms\.(?![A-Za-z0-9])/g
-// Scale words and percent signs belong to the value of a quantity, so only the other units are listed here.
-const UNIT_MARKER_REGEX =
-  /\u00b0[cf]|[$\u00a5\u20ac\u00a3]|\u7f8e\u5143|\u6b27\u5143|[\u5143\u500d]|(?<![a-z0-9])(?:usd|eur|cny|rmb|gbp|jpy|tb|gb|mb|kb|ms|kg|lb)(?![a-z0-9])/g
-const NON_CRITICAL_UNITS: ReadonlySet<string> = new Set(['\u00b0c', '\u00b0f', 'ms', 'kg', 'lb'])
-
-function extractUnitMarkers(text: string): string[] {
-  return (
-    text
-      .normalize('NFKC')
-      .replace(ZH_NON_UNIT_WORDS_REGEX, ' ')
-      .replace(HONORIFIC_MS_REGEX, ' ')
-      .toLowerCase()
-      .match(UNIT_MARKER_REGEX) ?? []
-  )
+/** A number with its unit, as written. */
+function withUnit(text: string, { start, end, unit }: GroundingQuantity): string {
+  return unit && Math.abs(unit.start - end) <= 3
+    ? text.slice(Math.min(start, unit.start), Math.max(end, unit.end))
+    : text.slice(Math.min(start, unit?.start ?? start), end)
 }
 
-/** Next to a number, the claim's units must be in the source, and no currency or data unit may be dropped. */
-export function hasUnitIntegrity(extractionText: string, matchedSourceText: string): boolean {
-  const claimed = extractUnitMarkers(extractionText)
-  const source = extractUnitMarkers(matchedSourceText)
-  const isCritical = (unit: string): boolean => !NON_CRITICAL_UNITS.has(unit)
-  return (
-    multisetContains(source, claimed) &&
-    multisetContains(claimed.filter(isCritical), source.filter(isCritical))
-  )
+function agree(a: QuantityUnit, b: QuantityUnit): boolean {
+  return a.keys.some((key) => b.keys.includes(key))
 }
 
-/** State of the number gate for one claim; keeps the difference seen in the closest rejected passage. */
-export type NumberGate = {
-  claimText: string
-  claimQuantities: readonly GroundingQuantity[]
-  difference: PelagoNumberDifference | null
-  differenceRatio: number
+/** Compares the units of numbers that are already known to be equal, one by one. */
+function findUnitDifference(
+  claim: readonly GroundingQuantity[],
+  claimText: string,
+  source: readonly GroundingQuantity[],
+  sourceText: string,
+  spanStart: number,
+  spanEnd: number
+): PelagoNumberDifference | null {
+  const [from] = quantityRange(source, spanStart, spanEnd)
+  let header: string[] | null = null
+  for (const [index, claimed] of claim.entries()) {
+    const found = source[from + index]!
+    const unit = claimed.unit
+    if (unit && found.unit ? agree(unit, found.unit) : !unit && !found.unit) {
+      continue
+    }
+    if (!unit || !found.unit) {
+      if ((unit ?? found.unit)!.isOptional) {
+        continue
+      }
+      // `Weight (kg): 5` states the unit of its 5 once, in front.
+      if (unit) {
+        header ??= headerUnits(sourceText.slice(spanStart, spanEnd))
+        if (unit.keys.some((key) => header!.includes(key))) {
+          continue
+        }
+      }
+      // A quote may stop right after the number, but may not go on with a word the source does not have.
+      if (
+        found.unit &&
+        found.unit.start >= spanEnd &&
+        !/^[ \t]*\p{L}/u.test(claimText.slice(claimed.end))
+      ) {
+        continue
+      }
+    }
+    return {
+      kind: 'unit',
+      claimNumber: withUnit(claimText, claimed),
+      sourceNumber: withUnit(sourceText, found)
+    }
+  }
+  return null
 }
 
-/** True when the span carries the claim's numbers and units; otherwise remembers which number differs. */
-export function passesNumberGate(
-  gate: NumberGate,
+/** The first number, or unit of a number, on which claim and source span differ. */
+export function findQuantityDifference(
+  claim: { text: string; quantities: readonly GroundingQuantity[] },
   source: { sourceText: string; quantities: readonly GroundingQuantity[] },
   spanStart: number,
-  spanEnd: number,
-  matchRatio: number
-): boolean {
-  const { claimQuantities, claimText } = gate
-  const difference = findNumberDifference(claimQuantities, source.quantities, spanStart, spanEnd)
-  if (difference) {
-    if (matchRatio > gate.differenceRatio) {
-      gate.difference = difference
-      gate.differenceRatio = matchRatio
-    }
-    return false
-  }
+  spanEnd: number
+): PelagoNumberDifference | null {
   return (
-    claimQuantities.length === 0 ||
-    hasUnitIntegrity(claimText, source.sourceText.slice(spanStart, spanEnd))
+    findNumberDifference(claim.quantities, source.quantities, spanStart, spanEnd) ??
+    findUnitDifference(
+      claim.quantities,
+      claim.text,
+      source.quantities,
+      source.sourceText,
+      spanStart,
+      spanEnd
+    )
   )
 }

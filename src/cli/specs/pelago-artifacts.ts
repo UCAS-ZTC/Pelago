@@ -48,7 +48,7 @@ export const PELAGO_ARTIFACT_COMMAND_SPECS: CommandSpec[] = [
     booleanFlags: ['strict'],
     notes: [
       ...CLAIMS_FORMAT_NOTES,
-      'A claim whose number differs from the source is never grounded; the same value written another way (5, five) is.',
+      'A claim is not grounded when a number, a unit, a negation or an opposite (above/below, agreed/refused) differs from the source, and the result names both words. The same value or unit written another way (5 or five, kg or kilograms) is fine.',
       '--claims-file - reads the claims from standard input.'
     ],
     examples: [
