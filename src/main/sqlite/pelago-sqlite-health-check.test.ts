@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { closeBotsDbStores, handleBotsDbRequest } from '../bots/db-worker/bots-db-worker-entry'
+import { PELAGO_ORG_SCHEMA_VERSION } from '../bots/pelago-org/pelago-org-store'
 import { openWalDatabase } from './open-wal-database'
 import { checkPelagoSqliteDatabaseHealth } from './pelago-sqlite-health-check'
 import SyncDatabase from './sync-database'
@@ -29,7 +30,7 @@ describe('checkPelagoSqliteDatabaseHealth', () => {
     const dbPath = join(dir, 'pelago-org.sqlite')
     const db = openWalDatabase({
       path: dbPath,
-      schemaVersion: 3,
+      schemaVersion: PELAGO_ORG_SCHEMA_VERSION,
       migrate: (conn) => {
         conn.exec(`
           CREATE TABLE parents (id TEXT PRIMARY KEY);
@@ -50,8 +51,8 @@ describe('checkPelagoSqliteDatabaseHealth', () => {
     expect(outcome.timedOut).toBe(false)
     expect(outcome.skippedReason).toBeNull()
     expect(outcome.schemaNewer).toBe(false)
-    expect(outcome.storedUserVersion).toBe(3)
-    expect(outcome.knownSchemaVersion).toBe(3)
+    expect(outcome.storedUserVersion).toBe(PELAGO_ORG_SCHEMA_VERSION)
+    expect(outcome.knownSchemaVersion).toBe(PELAGO_ORG_SCHEMA_VERSION)
     expect(outcome.integrityErrors).toEqual([])
     expect(outcome.foreignKeyViolations).toEqual([])
   })
@@ -130,7 +131,7 @@ describe('checkPelagoSqliteDatabaseHealth', () => {
 
     expect(outcome.schemaNewer).toBe(true)
     expect(outcome.storedUserVersion).toBe(99)
-    expect(outcome.knownSchemaVersion).toBe(3)
+    expect(outcome.knownSchemaVersion).toBe(PELAGO_ORG_SCHEMA_VERSION)
     expect(outcome.integrityErrors).toEqual([])
     expect(outcome.foreignKeyViolations).toEqual([])
     expect(statSync(dbPath).size).toBe(sizeBefore)
