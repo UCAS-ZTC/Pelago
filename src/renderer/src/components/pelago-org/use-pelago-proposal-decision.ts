@@ -89,8 +89,11 @@ export function usePelagoProposalDecisions(
                   ? t('ztc.org.memoryNotes.savedToast', 'Saved to memory: {{count}}.', {
                       count: keep?.length ?? notes.length
                     })
-                  : scope === 'address'
-                    ? t('ztc.org.matter.addressToast', 'Approved. You are not asked about this address again.')
+                  : scope === 'for_good' || scope === 'address'
+                    ? t(
+                        'pelago.standing.approvedToast',
+                        'Approved. You will not be asked about this kind of thing again.'
+                      )
                   : scope === 'matter'
                     ? t('ztc.org.matter.approvedToast', 'Approved for the whole matter.')
                     : t('ztc.org.proposals.approvedToast', 'Approved. It is being carried out.')

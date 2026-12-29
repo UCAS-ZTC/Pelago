@@ -22,8 +22,11 @@ import {
   deliverableFilesOf,
   parseDelegationUiDeliverables
 } from '@/components/pelago-org/pelago-delegation-deliverables-parser'
-import { PelagoAllowAddressButton } from '@/components/pelago-org/PelagoAllowAddressButton'
-import { approvalAddressEffect, approvalMatterEffect } from '@/components/pelago-org/pelago-approval-copy'
+import {
+  PelagoStandingOfferConfirmBox,
+  usePelagoStandingOfferConfirm
+} from '@/components/pelago-org/PelagoStandingOfferConfirm'
+import { approvalMatterEffect, approvalStandingChoice } from '@/components/pelago-org/pelago-approval-copy'
 import { isGovernanceProposalIrreversible } from '@/components/pelago-org/pelago-governance-format'
 import { workflowGateAsk } from '@/components/pelago-org/pelago-workflow-gate-ask'
 import { companyToolAsk } from '@/components/pelago-org/pelago-company-tool-ask'
@@ -35,6 +38,7 @@ import {
 import type { PelagoCodeDeliverySummary } from '../../../../shared/ztc-bots/pelago-code-delivery-contract'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import { memoryNotesOfProposal } from '../../../../shared/ztc-bots/pelago-memory-notes'
+import { PelagoNeedsYouApprovalButtons } from './PelagoNeedsYouApprovalButtons'
 import { PelagoNeedsYouTriageButtons } from './PelagoNeedsYouTriageButtons'
 import type { PelagoNeedsYouItem } from './use-pelago-needs-you-inbox'
 
@@ -101,13 +105,17 @@ export function PelagoNeedsYouRow({
     item.kind === 'approval' && isGovernanceProposalIrreversible(item.proposal)
   const matterEffect =
     canApproveMatter && item.kind === 'approval' ? approvalMatterEffect(item.proposal, t) : null
+  const standingChoice =
+    canApproveMatter && item.kind === 'approval' ? approvalStandingChoice(item.proposal, t) : null
+  const standingConfirm = usePelagoStandingOfferConfirm(
+    item.kind === 'approval' ? item.proposal.proposalId : ''
+  )
   const gate = item.kind === 'approval' ? workflowGateAsk(item.proposal, t) : null
   // Its notes do not fit in this row; they are approved where all of them can be read.
   const hasUnseenNotes =
     item.kind === 'approval' && memoryNotesOfProposal(item.proposal).length > 1
   // Where its password goes has to be read first, too.
   const tool = item.kind === 'approval' ? companyToolAsk(item.proposal, t) : null
-  const isReadFirst = hasUnseenNotes || tool !== null
   const hasStagedDiffApproval =
     item.kind === 'approval' && extractStagedWritePreview(item.proposal).length > 0
 
@@ -246,76 +254,23 @@ export function PelagoNeedsYouRow({
           </Button>
         ) : null}
         {item.kind === 'approval' ? (
-          <>
-            <Button
-              type="button"
-              size="xs"
-              variant={isReadFirst ? 'default' : 'secondary'}
-              disabled={busy}
-              onClick={() => onActivate()}
-            >
-              <span>
-                {hasUnseenNotes
-                  ? t('ztc.org.memoryNotes.choose', 'Read and choose')
-                  : tool
-                    ? t('pelago.companyTool.sheet.look', 'Look and decide')
-                    : t('pelago.briefing.needsYou.inspect', 'Inspect')}
-              </span>
-            </Button>
-            {isReadFirst ? null : (
-              <Button
-                type="button"
-                size="xs"
-                disabled={busy}
-                title={gate?.approveEffect ?? matterEffect ?? undefined}
-                onClick={() =>
-                  matterEffect
-                    ? onDecideProposal(item.proposal.proposalId, 'approved', item.screenAskId, 'matter')
-                    : onDecideProposal(item.proposal.proposalId, 'approved', item.screenAskId)
-                }
-              >
-                <Check className="size-3" aria-hidden />
-                <span>
-                  {gate
-                    ? gate.approve
-                    : matterEffect
-                    ? t('ztc.org.matter.approve', 'Approve this matter')
-                    : hasStagedDiffApproval
-                      ? t('ztc.org.proposals.approveAndActivate', 'Approve & Activate')
-                      : t('ztc.org.proposals.approve', 'Approve')}
-                </span>
-              </Button>
-            )}
-            {matterEffect ? (
-              <Button
-                type="button"
-                size="xs"
-                variant="secondary"
-                disabled={busy}
-                onClick={() =>
-                  onDecideProposal(item.proposal.proposalId, 'approved', item.screenAskId)
-                }
-              >
-                {t('ztc.org.matter.approveOnce', 'Just this once')}
-              </Button>
-            ) : null}
-            <PelagoAllowAddressButton
-              effect={canApproveMatter ? approvalAddressEffect(item.proposal, t) : null}
-              busy={busy}
-              onAllow={() => onDecideProposal(item.proposal.proposalId, 'approved', item.screenAskId, 'address')}
-            />
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              disabled={busy}
-              title={gate?.rejectEffect}
-              onClick={() => onDecideProposal(item.proposal.proposalId, 'rejected', item.screenAskId)}
-            >
-              <X className="size-3" aria-hidden />
-              <span>{gate?.reject ?? tool?.reject ?? t('ztc.org.proposals.reject', 'Reject')}</span>
-            </Button>
-          </>
+          <PelagoNeedsYouApprovalButtons
+            proposalId={item.proposal.proposalId}
+            screenAskId={item.screenAskId}
+            busy={busy}
+            hasUnseenNotes={hasUnseenNotes}
+            hasStagedDiffApproval={hasStagedDiffApproval}
+            tool={tool}
+            gate={gate}
+            matterEffect={matterEffect}
+            standingChoice={standingChoice}
+            standingOpen={standingConfirm.open}
+            standingConfirmId={standingConfirm.confirmId}
+            standingTriggerRef={standingConfirm.triggerRef}
+            onToggleStanding={standingConfirm.toggle}
+            onActivate={onActivate}
+            onDecideProposal={onDecideProposal}
+          />
         ) : item.kind === 'external-cli-ask' && onResolveExternalCliAsk ? (
           <>
             <Button
@@ -400,6 +355,24 @@ export function PelagoNeedsYouRow({
         )}
         {isResult ? null : triageButtons}
       </div>
+      {item.kind === 'approval' && standingChoice && standingConfirm.open ? (
+        <div className="w-full pt-1">
+          <PelagoStandingOfferConfirmBox
+            id={standingConfirm.confirmId}
+            message={standingChoice.confirmMessage}
+            busy={busy}
+            onConfirm={() =>
+              onDecideProposal(
+                item.proposal.proposalId,
+                'approved',
+                item.screenAskId,
+                standingChoice.scope
+              )
+            }
+            onCancel={standingConfirm.cancel}
+          />
+        </div>
+      ) : null}
       {hasStagedDiffApproval && item.kind === 'approval' ? (
         <div className="w-full pt-1">
           <PelagoStagedWriteDiffPreview proposal={item.proposal} compact />

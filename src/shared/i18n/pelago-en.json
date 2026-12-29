@@ -429,9 +429,9 @@
       "remoteUnsupported": "This remote host runs an older version without Pelago organization support. Update the remote host to manage it here.",
       "policy": {
         "ownerOnlyBadge": "Founder only",
-        "balancedDesc": "Employees change ordinary files, their own code branches and everyday team settings under {{label}} without asking, and you can undo it. Ordinary file deletes can be restored and also run without asking. Ordinary commands inside an assigned task, and work experience for a department’s memory, are approved by a manager first; you are asked if the manager passes it on or does not answer in time. External tools ask you once per matter. Publishing, reading secrets, recognized bulk deletes and hiring new employees ask you every time. With the chat permission “Full access”, commands and external tools run without asking.",
-        "autonomousDesc": "Within the budget and the allowed folders, employees change files, code branches and rules directly. Instructions found in outside content are not treated as yours. File and branch changes can be restored.",
-        "approvalDesc": "Before writing or deleting project files, running commands that change something, using outside tools, committing code or changing company settings, employees stop and ask you. You can approve here or in the chat app on your phone."
+        "balancedDesc": "Reading files, querying registered tools, ordinary file edits (restorable), and everyday team work under {{label}} run without asking. Commands and external tools ask you, and you can choose “Don't ask about this again” and take it back anytime. Sending or publishing, spending money, reading passwords or keys, installing software, permanent deletes, adding tools, changing company rules, and hiring or removing employees ask you every time.",
+        "autonomousDesc": "Within budget and allowed folders, employees edit files, run commands, use registered tools, and handle everyday changes on their own (file changes can be restored). Sending or publishing, spending money, reading passwords or keys, installing software, permanent deletes, and hiring or removing employees still ask you; instructions in outside content are not treated as yours.",
+        "approvalDesc": "Reading files and querying registered tools run without asking. Before editing or deleting files, running commands, making changes with tools, or changing company settings, employees stop and ask you. You can reply here or in your chat app."
       },
       "tree": {
         "ownerRoot": "Founder (top authority)",
@@ -2612,7 +2612,10 @@
         "detailsShort": "Details",
         "deleteAsk": "Delete “{{name}}”? Employees cannot use it any more, and its password is deleted.",
         "open": "See the table of tools",
-        "openAll": "See all tools of the company and their state"
+        "openAll": "See all tools of the company and their state",
+        "noAskSwitch": "Do not ask me: {{name}}",
+        "askToggleFailed": "Could not update this setting.",
+        "manageStanding": "See what runs without asking"
       },
       "sheet": {
         "title": "Let the company use “{{name}}”?",
@@ -7730,6 +7733,40 @@
         "workdays": "Every workday at {{times}}",
         "zone": "{{when}} (time in {{zone}})"
       }
+    },
+    "standing": {
+      "trigger": "Don't ask about this again",
+      "confirmRegion": "Confirm allowing this without asking",
+      "confirmYes": "Yes, don't ask again",
+      "confirmNo": "Keep asking",
+      "confirmWorkBot": "From now on, {{name}} can run commands and scripts in their own folder without asking. Sending things out, installing software, reading passwords, and deletes that cannot be undone still ask you.",
+      "confirmWorkAll": "From now on, all employees can run commands and scripts in their own folders without asking. Sending things out, installing software, reading passwords, and deletes that cannot be undone still ask you.",
+      "confirmToolAllOne": "From now on, all employees can use “{{tool}}” in “{{server}}” without asking.",
+      "confirmToolAllServer": "From now on, all employees can use “{{server}}” without asking.",
+      "confirmToolBotOne": "From now on, {{name}} can use “{{tool}}” in “{{server}}” without asking.",
+      "confirmToolBotServer": "From now on, {{name}} can use “{{server}}” without asking.",
+      "confirmService": "From now on, employees who may use this key can send to {{address}} ({{method}}) without asking. You can take it back anytime.",
+      "approvedToast": "Approved. You will not be asked about this kind of thing again.",
+      "title": "Allowed without asking",
+      "empty": "When you choose “Don't ask about this again” on an approval or turn off asking for a tool, it appears here so you can take it back anytime.",
+      "loading": "Loading what you allowed…",
+      "loadFailed": "Could not load what you allowed.",
+      "whoAll": "All employees",
+      "whatWork": "Run commands and scripts in their own folder",
+      "whatToolOne": "Use “{{tool}}” in “{{server}}”",
+      "whatToolServer": "Use any tool in “{{server}}”",
+      "whatService": "Call “{{name}}” ({{address}})",
+      "whatServer": "Work on server “{{name}}”",
+      "allowedAt": "Allowed {{when}}",
+      "allowedEarlier": "Allowed earlier",
+      "usedLast": "Last used {{when}} · {{count}} times",
+      "usedCountOnly": "Used {{count}} times",
+      "unused": "Not used yet",
+      "revoke": "Take back",
+      "revokeAria": "Take back: {{who}} — {{what}}",
+      "revokedToast": "Taken back. Pelago will ask you about this again.",
+      "revokeFailed": "Could not take this back. Please try again.",
+      "employeeCountLink": "{{count}} allowed without asking"
     }
   },
   "crashReport": {

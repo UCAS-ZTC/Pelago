@@ -4,7 +4,9 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { ChevronDown, ChevronUp, Loader2, Pencil, Play, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { CompanyToolState } from '@/components/company-tool/CompanyToolState'
+import { findToolServerStandingPermission } from '@/components/pelago-org/pelago-standing-client'
 import { Button } from '@/components/ui/button'
+import { Switch } from '@/components/ui/switch'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { formatUiRelativeTime } from '@/i18n/relative-time-format'
 import { cn } from '@/lib/class-names'
@@ -12,15 +14,23 @@ import { companyToolKindWords } from '@/lib/company-tool/company-tool-words'
 import { toolUsersWords } from '@/lib/company-tool/company-tool-state-words'
 import type { PelagoCompanyToolRow } from '../../../../../../../shared/ztc-bots/pelago-company-tool'
 import type { PelagoCredentialVaultSummary } from '../../../../../../../shared/ztc-bots/pelago-credential-vault-schema'
+import type { PelagoStandingPermission } from '../../../../../../../shared/ztc-bots/pelago-standing-permission'
 import { formatPelagoVaultError } from '../pelago-credential-vault-errors'
 import { CompanyToolIcon } from './CompanyToolCard'
 import { tryCompanyTool } from './company-tool-client'
-import { deleteCompanyTool, trustServerAgain } from './company-tool-row-actions'
+import {
+  canToggleCompanyToolNoAsk,
+  deleteCompanyTool,
+  setCompanyToolNoAsk,
+  trustServerAgain
+} from './company-tool-row-actions'
 
 export const TOOL_COLUMNS =
   '@[46rem]/tools:grid-cols-[minmax(0,1.5fr)_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1fr)_7rem]'
 
-type Work = 'trying' | 'trusting' | 'deleting'
+type Work = 'trying' | 'trusting' | 'deleting' | 'asking'
+
+const EMPTY_STANDING_PERMISSIONS: readonly PelagoStandingPermission[] = []
 
 function Cell({ label, children }: { label: string; children: React.ReactNode }): React.JSX.Element {
   return (
@@ -34,6 +44,8 @@ function Cell({ label, children }: { label: string; children: React.ReactNode })
 export function CompanyToolTableRow({
   tool,
   entry,
+  standingPermissions = EMPTY_STANDING_PERMISSIONS,
+  standingLoaded = false,
   readAt,
   more,
   onReview,
@@ -43,6 +55,8 @@ export function CompanyToolTableRow({
   tool: PelagoCompanyToolRow
   /** Its entry in the vault; a tool server has none. */
   entry: PelagoCredentialVaultSummary | null
+  standingPermissions?: readonly PelagoStandingPermission[]
+  standingLoaded?: boolean
   readAt: number
   /** What else stands behind "Details". */
   more?: React.ReactNode
@@ -75,7 +89,9 @@ export function CompanyToolTableRow({
           t,
           kind === 'deleting'
             ? t('pelago.vault.deleteFailed', 'Delete failed.')
-            : t('pelago.companyTool.tryFailed', 'It could not be tried just now.')
+            : kind === 'asking'
+              ? t('pelago.companyTool.table.askToggleFailed', 'Could not update this setting.')
+              : t('pelago.companyTool.tryFailed', 'It could not be tried just now.')
         )
       )
     }
@@ -91,6 +107,14 @@ export function CompanyToolTableRow({
   const needsSecret = tool.problem === 'secret_refused' || tool.problem === 'secret_missing'
   const { lastUse } = tool
   const named = (key: string, fallback: string): string => t(key, fallback, { name: tool.name })
+  const canToggleNoAsk = canToggleCompanyToolNoAsk(tool, entry)
+  const isNoAsk =
+    tool.kind === 'tool_server' && standingLoaded
+      ? findToolServerStandingPermission(standingPermissions, tool.id) !== null
+      : !tool.asksFirst
+  const askModeText = isNoAsk
+    ? t('pelago.companyTool.table.asksNot', 'Does not ask you')
+    : t('pelago.companyTool.table.asks', 'Asks you before changes')
 
   return (
     <div
@@ -140,11 +164,35 @@ export function CompanyToolTableRow({
       </div>
       <Cell label={t('pelago.companyTool.table.who', 'Who may use it')}>
         {toolUsersWords(tool.forWhom, t)}
-        <span className="block text-3xs text-muted-foreground">
-          {tool.asksFirst
-            ? t('pelago.companyTool.table.asks', 'Asks you before changes')
-            : t('pelago.companyTool.table.asksNot', 'Does not ask you')}
-        </span>
+        {canToggleNoAsk ? (
+          <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5">
+            <Switch
+              id={`${id}-no-ask`}
+              size="compact"
+              checked={isNoAsk}
+              disabled={isBusy}
+              aria-label={named('pelago.companyTool.table.noAskSwitch', 'Do not ask me: {{name}}')}
+              onCheckedChange={(checked) =>
+                void run('asking', () =>
+                  setCompanyToolNoAsk({
+                    tool,
+                    entry,
+                    standing: standingPermissions,
+                    allow: checked
+                  })
+                )
+              }
+            />
+            <label
+              htmlFor={`${id}-no-ask`}
+              className="cursor-pointer text-3xs text-muted-foreground"
+            >
+              {askModeText}
+            </label>
+          </div>
+        ) : (
+          <span className="block text-3xs text-muted-foreground">{askModeText}</span>
+        )}
       </Cell>
       <Cell label={t('pelago.companyTool.table.addedBy', 'Registered by')}>
         {tool.addedBy?.name ?? t('pelago.companyTool.table.you', 'You')}

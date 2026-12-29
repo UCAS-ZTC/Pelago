@@ -216,8 +216,8 @@ export function fetchPelagoDesktopBriefingStatus(
 }
 
 /** `matter` also approves later requests of the same kind for the same matter, `address` every later call of this
- *  address of the saved service. */
-export type PelagoApprovalScope = 'once' | 'matter' | 'address'
+ *  address of the saved service, and `for_good` allows this kind of request without asking again. */
+export type PelagoApprovalScope = 'once' | 'matter' | 'address' | 'for_good'
 
 export function decidePelagoProposal(
   params: {

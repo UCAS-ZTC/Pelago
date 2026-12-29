@@ -1,11 +1,17 @@
 // @vitest-environment happy-dom
 // The table of company tools on the page "Tools and keys": where each tool stands, and what the owner can do.
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  consumePelagoOrgStandingNavigation,
+  usePendingPelagoOrgStandingNavigation
+} from '@/components/pelago-org/pelago-org-rail-navigation'
 import { emitBotsChangedWindowEvent } from '@/lib/bots-changed-window-event'
+import { useAppStore } from '@/store'
 import type { Bot } from '../../../../../../../shared/bot-types'
 import type { PelagoCompanyToolRow } from '../../../../../../../shared/ztc-bots/pelago-company-tool'
 import type { PelagoCredentialVaultSummary } from '../../../../../../../shared/ztc-bots/pelago-credential-vault-schema'
+import type { PelagoStandingPermission } from '../../../../../../../shared/ztc-bots/pelago-standing-permission'
 import { PelagoCredentialVaultTab } from '../PelagoCredentialVaultTab'
 
 const mocks = vi.hoisted(() => ({
@@ -277,4 +283,119 @@ it('sends the owner to the assistant first, and keeps mere logins apart', async 
   })
   fireEvent.click(screen.getByRole('button', { name: 'Add it myself' }))
   expect(screen.getByLabelText('Paste what you were given, just as it is')).toBeTruthy()
+})
+
+describe('do-not-ask switch and standing permissions link in the tools table', () => {
+  it('switches a tool server between asking and not asking via bots.standing.allow and revoke', async () => {
+    let perms: PelagoStandingPermission[] = []
+    mocks.rpc.mockImplementation(async (_target: unknown, method: string, params: Record<string, unknown>) => {
+      switch (method) {
+        case 'bots.companyTool.list':
+          return { tools: mocks.rows }
+        case 'bots.vault.list':
+          return { available: true, protection: { kind: 'os-keychain' }, entries: mocks.entries }
+        case 'bots.standing.list':
+          return { permissions: perms }
+        case 'bots.standing.allow':
+          perms = [
+            {
+              id: 'sp-box',
+              bot: null,
+              what: { kind: 'tool', serverId: 'm_1', serverName: 'Box', tool: null },
+              createdAt: 1,
+              lastUsedAt: null,
+              uses: 0
+            }
+          ]
+          return { ok: true }
+        case 'bots.standing.revoke':
+          if (params.id === 'sp-box') {
+            perms = []
+          }
+          return { ok: true }
+        default:
+          return {}
+      }
+    })
+
+    await open([row({ id: 'm_1', kind: 'tool_server', name: 'Box', where: 'npx box-mcp', asksFirst: true })])
+    const toggle = within(line('m_1')).getByRole('switch', { name: 'Do not ask me: Box' })
+    expect(toggle.getAttribute('aria-checked')).toBe('false')
+    expect(line('m_1').textContent).toContain('Asks you before changes')
+
+    fireEvent.click(toggle)
+    await waitFor(() =>
+      expect(sent('bots.standing.allow')).toEqual([
+        { botId: null, what: { kind: 'tool', serverId: 'm_1', serverName: 'Box', tool: null } }
+      ])
+    )
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'))
+    expect(line('m_1').textContent).toContain('Does not ask you')
+
+    fireEvent.click(toggle)
+    await waitFor(() => expect(sent('bots.standing.revoke')).toEqual([{ id: 'sp-box' }]))
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'))
+    expect(line('m_1').textContent).toContain('Asks you before changes')
+  })
+
+  it('uses the same switch for servers and web services, and links to Allowed without asking', async () => {
+    const openPage = vi.fn()
+    const origOpen = useAppStore.getState().openZtcDashboardPage
+    useAppStore.setState({ openZtcDashboardPage: openPage })
+    const navHook = renderHook(() => usePendingPelagoOrgStandingNavigation())
+    try {
+      await open(
+        [
+          row({ id: 'v_1', kind: 'computer', name: 'Agent box', asksFirst: false }),
+          row({ id: 'v_2', kind: 'web_service', name: 'Exa', where: 'POST https://api.exa.ai/search', asksFirst: true })
+        ],
+        [
+          entry({ id: 'v_1' }),
+          entry({
+            id: 'v_2',
+            label: 'Exa',
+            computer: null,
+            proxy: {
+              enabled: true,
+              allowedHosts: ['api.exa.ai'],
+              authScheme: 'header',
+              headerName: 'x-api-key',
+              secretSlot: 'secretValue',
+              allowWriteMethods: false,
+              allowReadOnlyGraphql: false,
+              allowPrivateNetwork: false,
+              mainCall: { method: 'POST', address: 'https://api.exa.ai/search' }
+            },
+            standingCalls: []
+          })
+        ]
+      )
+
+      fireEvent.click(within(line('v_1')).getByRole('switch', { name: 'Do not ask me: Agent box' }))
+      await waitFor(() =>
+        expect(sent('bots.vault.upsert')).toContainEqual(
+          expect.objectContaining({ id: 'v_1', computer: expect.objectContaining({ use: 'ask' }) })
+        )
+      )
+
+      fireEvent.click(within(line('v_2')).getByRole('switch', { name: 'Do not ask me: Exa' }))
+      await waitFor(() =>
+        expect(sent('bots.vault.upsert')).toContainEqual(
+          expect.objectContaining({
+            id: 'v_2',
+            standingCalls: [{ method: 'POST', address: 'https://api.exa.ai/search' }]
+          })
+        )
+      )
+
+      fireEvent.click(screen.getByRole('button', { name: 'See what runs without asking' }))
+      expect(openPage).toHaveBeenCalledWith('org')
+      expect(navHook.result.current).not.toBeNull()
+      if (navHook.result.current) {
+        consumePelagoOrgStandingNavigation(navHook.result.current.nonce)
+      }
+    } finally {
+      useAppStore.setState({ openZtcDashboardPage: origOpen })
+    }
+  })
 })

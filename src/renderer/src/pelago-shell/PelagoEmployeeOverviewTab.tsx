@@ -2,7 +2,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Coins, Cpu, Crown, GitBranch } from 'lucide-react'
 import { BotAvatar } from '@/components/bots/BotAvatar'
+import { PelagoEmployeeStandingLink } from '@/components/pelago-org/PelagoEmployeeStandingLink'
 import type { PelagoOrgRpcTarget } from '@/components/pelago-org/pelago-org-client'
+import { requestPelagoOrgStandingNavigation } from '@/components/pelago-org/pelago-org-rail-navigation'
 import { useRawPelagoOrgTerminology } from '@/components/pelago-org/pelago-org-display'
 import { formatTransparentFinopsHeadline } from '@/components/pelago-org/pelago-finops-display'
 import {
@@ -148,6 +150,15 @@ export function PelagoEmployeeOverviewTab({
       </section>
 
       <PelagoEmployeeSuggestions hostId={bot.hostId} bots={onlyThisOne} offline={offline} />
+      <PelagoEmployeeStandingLink
+        botId={bot.id}
+        target={target}
+        offline={offline}
+        onOpen={() => {
+          requestPelagoOrgStandingNavigation()
+          onJump((s) => s.openZtcDashboardPage('org'))
+        }}
+      />
 
       <section className="space-y-2">
         <div className="flex items-center gap-1.5 text-3xs font-semibold uppercase tracking-wider text-muted-foreground">

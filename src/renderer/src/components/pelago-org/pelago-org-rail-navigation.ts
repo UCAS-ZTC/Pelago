@@ -54,3 +54,43 @@ export function usePendingPelagoOrgRailNavigation(): PelagoOrgRailNavigationRequ
     () => null
   )
 }
+
+export type PelagoOrgStandingNavigationRequest = { nonce: number }
+
+let pendingStanding: PelagoOrgStandingNavigationRequest | null = null
+const standingListeners = new Set<() => void>()
+
+function emitStanding(): void {
+  for (const listener of standingListeners) {
+    listener()
+  }
+}
+
+/** Requests expanding the governance card and "Allowed without asking" list on the Organization page. */
+export function requestPelagoOrgStandingNavigation(): void {
+  pendingStanding = { nonce: nextNonce++ }
+  emitStanding()
+}
+
+export function consumePelagoOrgStandingNavigation(nonce: number): void {
+  if (pendingStanding?.nonce !== nonce) {
+    return
+  }
+  pendingStanding = null
+  emitStanding()
+}
+
+function subscribeStanding(listener: () => void): () => void {
+  standingListeners.add(listener)
+  return () => {
+    standingListeners.delete(listener)
+  }
+}
+
+export function usePendingPelagoOrgStandingNavigation(): PelagoOrgStandingNavigationRequest | null {
+  return useSyncExternalStore(
+    subscribeStanding,
+    () => pendingStanding,
+    () => null
+  )
+}

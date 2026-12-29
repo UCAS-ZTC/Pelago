@@ -34,6 +34,9 @@ import { listSubtreeBotIds, normalizeBotOrg } from '../../../../shared/ztc-bots/
 import { validateBotOrgAssignment } from '../../../../shared/ztc-bots/pelago-org-tree-validation'
 import { cleanBotAuthorityOverrides, PelagoOrgBotAuthorityList } from './PelagoOrgBotAuthorityList'
 import { PelagoBotModelFabricPicker } from '@/components/bots/PelagoBotModelFabricPicker'
+import { useAppStore } from '@/store'
+import { PelagoEmployeeStandingLink } from './PelagoEmployeeStandingLink'
+import { requestPelagoOrgStandingNavigation } from './pelago-org-rail-navigation'
 import {
   PelagoOrgBotInspectorFooter,
   PelagoOrgBotInspectorHeader,
@@ -353,6 +356,16 @@ export function PelagoOrgBotInspector({
             onChange={(key, value) => setAuthority((prev) => ({ ...prev, [key]: value }))}
           />
         </form>
+        <PelagoEmployeeStandingLink
+          botId={bot.id}
+          target={target}
+          offline={hostOffline}
+          onOpen={() => {
+            onClose()
+            requestPelagoOrgStandingNavigation()
+            useAppStore.getState().openZtcDashboardPage?.('org')
+          }}
+        />
         <PelagoBotModelFabricPicker
           hostId={bot.hostId}
           target={target}

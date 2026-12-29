@@ -5,7 +5,10 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { PelagoCompanyToolRow } from '../../../../../../../shared/ztc-bots/pelago-company-tool'
 import type { PelagoCredentialVaultSummary } from '../../../../../../../shared/ztc-bots/pelago-credential-vault-schema'
+import type { PelagoStandingPermission } from '../../../../../../../shared/ztc-bots/pelago-standing-permission'
 import { CompanyToolTableRow, TOOL_COLUMNS } from './CompanyToolTableRow'
+
+const EMPTY_STANDING_PERMISSIONS: readonly PelagoStandingPermission[] = []
 
 /** The two ways to hand a tool over; by far most owners take the first. */
 export function AddCompanyToolButtons({
@@ -46,6 +49,8 @@ export function CompanyToolTable({
   rows,
   readAt,
   entryById,
+  standingPermissions = EMPTY_STANDING_PERMISSIONS,
+  standingLoaded = false,
   contactName,
   detailsOf,
   onReview,
@@ -55,6 +60,8 @@ export function CompanyToolTable({
   rows: readonly PelagoCompanyToolRow[]
   readAt: number
   entryById: ReadonlyMap<string, PelagoCredentialVaultSummary>
+  standingPermissions?: readonly PelagoStandingPermission[]
+  standingLoaded?: boolean
   contactName: string | null
   detailsOf: (entry: PelagoCredentialVaultSummary) => React.ReactNode
   onReview: (proposalId: string) => void
@@ -111,6 +118,8 @@ export function CompanyToolTable({
               key={`${tool.kind}:${tool.id}`}
               tool={tool}
               entry={entry}
+              standingPermissions={standingPermissions}
+              standingLoaded={standingLoaded}
               readAt={readAt}
               more={entry ? detailsOf(entry) : undefined}
               onReview={onReview}
