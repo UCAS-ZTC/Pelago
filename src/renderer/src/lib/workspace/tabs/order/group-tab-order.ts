@@ -4,6 +4,7 @@ import {
   type TabGroup
 } from '../../../../../../shared/workspace-layout/tab-groups/tab-types'
 import { workspaceEditorFiles } from '@/store/slices/editor/tabs/workspace-editor-files'
+import { getFoldedFinishedTaskTabIds } from '@/components/tab-bar/model/folded-finished-task-tabs-registry'
 import type { AppState } from '../../../../store/types'
 import { reconcileTabOrder } from './reconcile-tab-order'
 
@@ -182,8 +183,9 @@ export function getActiveTabNavOrder(
     : undefined
 
   if (group) {
+    const foldedIds = getFoldedFinishedTaskTabIds(worktreeId, group.id)
     const groupTabs = (state.unifiedTabsByWorktree[worktreeId] ?? []).filter(
-      (tab) => tab.groupId === group.id
+      (tab) => tab.groupId === group.id && !foldedIds.has(tab.id)
     )
     // Unified terminal tabs render before legacy runtime hydration; keep them cyclable so activation can restore the runtime.
     const groupTerminalIds = new Set([

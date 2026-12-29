@@ -117,6 +117,18 @@ export function shouldFoldFinishedTaskChat(
   return true
 }
 
+/** Sorts folded finished-task entries by finishedAt descending, then lastActiveAt descending, then chatId ascending. */
+export function compareFinishedTaskChats(
+  a: { finishedAt: number; lastActiveAt: number; chatId: string },
+  b: { finishedAt: number; lastActiveAt: number; chatId: string }
+): number {
+  return (
+    b.finishedAt - a.finishedAt ||
+    b.lastActiveAt - a.lastActiveAt ||
+    (a.chatId < b.chatId ? -1 : a.chatId > b.chatId ? 1 : 0)
+  )
+}
+
 /** Splits items into active items (preserving input order) and folded finished-task items sorted by finishedAt descending. */
 export function partitionFinishedTaskChats<T>(
   items: readonly T[],
@@ -138,12 +150,7 @@ export function partitionFinishedTaskChats<T>(
       active.push(item)
     }
   }
-  finishedWithAt.sort(
-    (a, b) =>
-      b.finishedAt - a.finishedAt ||
-      b.lastActiveAt - a.lastActiveAt ||
-      (a.chatId < b.chatId ? -1 : a.chatId > b.chatId ? 1 : 0)
-  )
+  finishedWithAt.sort(compareFinishedTaskChats)
   return { active, finishedTasks: finishedWithAt.map((entry) => entry.item) }
 }
 

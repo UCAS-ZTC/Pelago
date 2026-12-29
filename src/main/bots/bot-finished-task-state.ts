@@ -16,10 +16,17 @@ import { agentHookServer } from '../agent-hooks/server/agent-hook-server'
 import { createCanonicalOrcaSessionResolver } from '../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
 import type { AgentSessionRecordReader } from '../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
 import {
-  EMPTY_BOT_DELEGATION_CHAT_STATES,
-  type BotDelegationChatStates,
-  type BotDelegationSessionRow
+  readBotItemsNeedsYouChatIds,
+  type BotItemsNeedsYouSource
+} from './bot-items-needs-you-chats'
+import type {
+  BotDelegationChatStates,
+  BotDelegationSessionRow
 } from './pelago-org/pelago-delegation-chat-states'
+import {
+  readPelagoOrgDelegationChatStates,
+  type PelagoOrgDelegationStatesSource
+} from './pelago-org/pelago-delegation-chat-states-host'
 import {
   hasPendingExecutionApprovalForDelegation,
   hasPendingExecutionApprovalForSession
@@ -34,13 +41,10 @@ export type BotFinishedTaskInputs = {
 }
 
 export type RuntimeFinishedTaskSources = {
-  pelagoOrg?: {
-    readBotDelegationChatStates?: (botId: string) => Promise<BotDelegationChatStates>
-  }
-  botItems?: {
-    needsYouChatIds?: (botId: string) => Promise<string[]>
-  }
+  pelagoOrg?: PelagoOrgDelegationStatesSource
+  botItems?: BotItemsNeedsYouSource
   getAgentStatusSnapshotFn?: (() => readonly AgentStatusIpcPayload[]) | null
+  listPendingExternalCliAsks?: () => readonly { sessionId?: string }[]
 }
 
 function delegationFinishedAt(row: Pick<BotDelegationSessionRow, 'settledAt' | 'updatedAt'>): number {
@@ -68,30 +72,37 @@ function spokenAtForFinishedTask(
   return turn.at
 }
 
-/** Reads all delegation and open-question inputs for one bot in a single batch (zero per-chat queries). */
+/**
+ * Reads all delegation and open-question inputs for one bot in a single batch (zero per-chat queries).
+ * Fails closed (`null`) if any required store or pending-ask read fails so chats with unread questions never fold.
+ */
 export async function readRuntimeBotFinishedTaskInputs(
   runtime: RuntimeFinishedTaskSources,
   botId: string
-): Promise<BotFinishedTaskInputs> {
+): Promise<BotFinishedTaskInputs | null> {
+  if (!runtime.pelagoOrg) {
+    return null
+  }
   const [delegationStates, needsYouIds] = await Promise.all([
-    runtime.pelagoOrg?.readBotDelegationChatStates
-      ? runtime.pelagoOrg
-          .readBotDelegationChatStates(botId)
-          .catch(() => EMPTY_BOT_DELEGATION_CHAT_STATES)
-      : Promise.resolve(EMPTY_BOT_DELEGATION_CHAT_STATES),
-    runtime.botItems?.needsYouChatIds
-      ? runtime.botItems.needsYouChatIds(botId).catch(() => [])
-      : Promise.resolve([])
+    readPelagoOrgDelegationChatStates(runtime.pelagoOrg, botId),
+    runtime.botItems ? readBotItemsNeedsYouChatIds(runtime.botItems, botId) : Promise.resolve([])
   ])
+  if (delegationStates === null || needsYouIds === null) {
+    return null
+  }
   const externalPendingSessionIds = new Set<string>()
   try {
-    for (const ask of agentHookServer.externalPreToolUseGate.listPendingAsks()) {
+    const asks = runtime.listPendingExternalCliAsks
+      ? runtime.listPendingExternalCliAsks()
+      : agentHookServer.externalPreToolUseGate.listPendingAsks()
+    for (const ask of asks) {
       if (ask.sessionId) {
         externalPendingSessionIds.add(ask.sessionId)
       }
     }
-  } catch {
-    // Gate may be uninitialized in isolated unit tests.
+  } catch (error) {
+    console.warn('[bots] failed to read pending external CLI asks for finished-task fold', error)
+    return null
   }
   return {
     delegationStates,
@@ -191,7 +202,7 @@ export function resolveBotFinishedTasks(input: {
 export async function readBotFinishedTasksForTree(input: {
   enabled: boolean
   botId: string
-  readInputs?: (botId: string) => Promise<BotFinishedTaskInputs>
+  readInputs?: (botId: string) => Promise<BotFinishedTaskInputs | null>
   homeRoot: string | null
   store: AgentSessionRecordReader | null
   rootOf: (sessionId: string) => string
@@ -214,11 +225,11 @@ export async function annotateBotChatRowsWithFinishedTasks(
   now = Date.now(),
   rootOfOverride?: (id: string) => string
 ): Promise<BotChatRow[]> {
-  if (!bot.id || rows.length === 0 || !runtime.pelagoOrg?.readBotDelegationChatStates) {
+  if (!bot.id || rows.length === 0 || !runtime.pelagoOrg) {
     return [...rows]
   }
   const inputs = await readRuntimeBotFinishedTaskInputs(runtime, bot.id)
-  if (inputs.delegationStates.delegations.length === 0) {
+  if (!inputs || inputs.delegationStates.delegations.length === 0) {
     return [...rows]
   }
   const canonical = store ? createCanonicalOrcaSessionResolver(store) : (id: string) => id

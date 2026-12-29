@@ -18,7 +18,6 @@ import { PelagoDelegationSupervisor } from './pelago-delegation-supervisor'
 import { bindPelagoGroupContextResolver, resolveSafeGroupFolderPath } from './pelago-group-context-registry'
 import { pelagoOrgStoreFile, type PelagoOrgRemote } from './pelago-org-ops'
 import type { PelagoDepartmentUpsertRowInput, PelagoGroupMetaUpsertRowInput } from './pelago-department-queries'
-import { EMPTY_BOT_DELEGATION_CHAT_STATES, type BotDelegationChatStates } from './pelago-delegation-chat-states'
 import type { PelagoAuditAppendInput, PelagoProposalCreateInput } from './pelago-org-store'
 import type { ProposalDecision, ProposalDecisionExtra } from './pelago-proposal-queries'
 
@@ -246,10 +245,9 @@ export class PelagoOrgHost {
   }
   revertProposalToPending = (id: string, before?: ProposalDecisionExtra) =>
     this.notifySaved(() => this.store().revertProposalToPending(id, before))
-  listDelegations = async (filter: { botId?: string; batchId?: string; activeOnly?: boolean; limit?: number } = {}) =>
-    (await this.hasActiveStore()) ? this.store().listDelegations(filter) : []
-  readBotDelegationChatStates = async (botId: string): Promise<BotDelegationChatStates> =>
-    (await this.hasActiveStore()) ? this.store().readBotDelegationChatStates(botId) : EMPTY_BOT_DELEGATION_CHAT_STATES
+  listDelegations = async (
+    filter: { botId?: string; batchId?: string; activeOnly?: boolean; limit?: number } = {}
+  ) => ((await this.hasActiveStore()) ? this.store().listDelegations(filter) : [])
   listDepartmentsCached(): readonly PelagoDepartmentRecord[] {
     return this.departmentsByPath.get(pelagoOrgStoreFile(getProfileUserDataPath())) ?? []
   }
@@ -258,7 +256,9 @@ export class PelagoOrgHost {
     const gen = (this.departmentsGenByPath.get(path) ?? 0) + 1
     this.departmentsGenByPath.set(path, gen)
     const rows = (await this.hasActiveStore(path)) ? await this.storeAt(path).listDepartments() : []
-    if (!this.disposed && this.departmentsGenByPath.get(path) === gen) { this.departmentsByPath.set(path, rows) }
+    if (!this.disposed && this.departmentsGenByPath.get(path) === gen) {
+      this.departmentsByPath.set(path, rows)
+    }
     return rows
   }
   getDepartment = async (deptId: string) =>
@@ -270,9 +270,13 @@ export class PelagoOrgHost {
     const store = this.storeAt(path)
     const res = await op(store)
     const rows = await store.listDepartments().catch(() => null)
-    if (rows && !this.disposed && this.departmentsGenByPath.get(path) === gen) { this.departmentsByPath.set(path, rows) }
+    if (rows && !this.disposed && this.departmentsGenByPath.get(path) === gen) {
+      this.departmentsByPath.set(path, rows)
+    }
     void import('../../pelago-direct/pelago-direct-mcp-registry')
-      .then(({ invalidatePelagoDirectMcpForVaultBindings }) => invalidatePelagoDirectMcpForVaultBindings())
+      .then(({ invalidatePelagoDirectMcpForVaultBindings }) =>
+        invalidatePelagoDirectMcpForVaultBindings()
+      )
       .catch(() => undefined)
     this.deps.notify()
     return res

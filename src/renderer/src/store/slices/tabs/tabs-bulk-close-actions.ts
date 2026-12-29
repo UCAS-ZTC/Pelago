@@ -5,6 +5,7 @@ import {
 } from '@/runtime/workspace-layout/intents/layout-owner-pending-tabs'
 import { editorTabsRetirement } from '../editor/tabs/editor-tab-retirement'
 import { editorTabWorkspace } from '../editor/tabs/workspace-editor-files'
+import { getFoldedFinishedTaskTabIds } from '@/components/tab-bar/model/folded-finished-task-tabs-registry'
 import type { TabsSlice, TabsSliceGet, TabsSliceSet } from './tabs-slice-contract'
 import { findGroupForTab, findTabAndWorktree } from './tab-group-state'
 
@@ -52,8 +53,15 @@ export function createTabsBulkCloseActions(
       if (!group) {
         return []
       }
+      const foldedIds = getFoldedFinishedTaskTabIds(worktreeId, group.id)
       const closedIds = (state.unifiedTabsByWorktree[worktreeId] ?? [])
-        .filter((item) => item.groupId === group.id && item.id !== tabId && !item.isPinned)
+        .filter(
+          (item) =>
+            item.groupId === group.id &&
+            item.id !== tabId &&
+            !item.isPinned &&
+            !foldedIds.has(item.id)
+        )
         .map((item) => item.id)
       get().closeUnifiedTabs(closedIds)
       return closedIds
@@ -70,11 +78,14 @@ export function createTabsBulkCloseActions(
       if (!group) {
         return []
       }
-      const index = group.tabOrder.indexOf(tabId)
+      const foldedIds = getFoldedFinishedTaskTabIds(worktreeId, group.id)
+      const visibleOrder =
+        foldedIds.size === 0 ? group.tabOrder : group.tabOrder.filter((id) => !foldedIds.has(id))
+      const index = visibleOrder.indexOf(tabId)
       if (index === -1) {
         return []
       }
-      const closableIds = group.tabOrder
+      const closableIds = visibleOrder
         .slice(index + 1)
         .filter(
           (id) =>
@@ -97,11 +108,14 @@ export function createTabsBulkCloseActions(
       if (!group) {
         return []
       }
-      const index = group.tabOrder.indexOf(tabId)
+      const foldedIds = getFoldedFinishedTaskTabIds(worktreeId, group.id)
+      const visibleOrder =
+        foldedIds.size === 0 ? group.tabOrder : group.tabOrder.filter((id) => !foldedIds.has(id))
+      const index = visibleOrder.indexOf(tabId)
       if (index === -1) {
         return []
       }
-      const closableIds = group.tabOrder
+      const closableIds = visibleOrder
         .slice(0, index)
         .filter(
           (id) =>

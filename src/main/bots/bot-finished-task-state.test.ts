@@ -1,8 +1,9 @@
 // End-to-end host tests for finished-task chat folding across PelagoOrgStore, BotItemsStore, chatTree, search, and bots.chats.
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { agentHookServer } from '../agent-hooks/server/agent-hook-server'
 import {
   agentSessionConversationView,
   type AgentSessionConversationView
@@ -25,13 +26,17 @@ import '../runtime/orchestration/db/dispatch-row-writer'
 import '../runtime/orchestration/db/attempt-outcome-projection'
 import { makeTestBot } from './bot.test-fixture'
 import { BotItemsStore } from './bot-items-store'
+import { readBotItemsNeedsYouChatIds } from './bot-items-needs-you-chats'
 import { searchBotChats } from './bot-chat-search-host'
 import { readBotChatTreeParts, type BotChatTreeHost } from './bot-chat-tree-host'
 import {
   annotateBotChatRowsWithFinishedTasks,
-  readRuntimeBotFinishedTaskInputs
+  readRuntimeBotFinishedTaskInputs,
+  type RuntimeFinishedTaskSources
 } from './bot-finished-task-state'
 import { PelagoOrgStore } from './pelago-org/pelago-org-store'
+import { EMPTY_BOT_DELEGATION_CHAT_STATES } from './pelago-org/pelago-delegation-chat-states'
+import { readPelagoOrgDelegationChatStates } from './pelago-org/pelago-delegation-chat-states-host'
 import { inProcessPelagoOrg } from './pelago-org/pelago-org-ops'
 import { actOnPelagoDelegation } from './pelago-org/pelago-delegation-actions'
 import {
@@ -437,5 +442,191 @@ describe('finished-task delegation chat folding (host & SQLite)', () => {
     ).length
     expect(foldedCount).toBe(COUNT)
     expect(elapsedMs).toBeLessThan(2000)
+  })
+
+  it('treats missing DB files as empty, but fails closed (folds nothing) when needsYouChatIds, listPendingAsks, or org reads fail', async () => {
+    const { orgStore: org, orchDb: db } = setupStores()
+    const bot = makeTestBot({ id: 'eng-fail-closed', chatSessionId: testOrcaSessionId('fc-home-1') })
+    const home = folderWorkspaceKey(bot.folderWorkspaceId)
+    const sAccepted = testOrcaSessionId('fc-accepted-1')
+    const del = org.createDelegation(
+      { assigneeBotId: bot.id, assigneeSessionId: sAccepted, title: 'Finished drill', body: 'Work' },
+      NOW - 10 * HOUR
+    )
+    org.updateDelegation(
+      del.delegationId,
+      { status: 'accepted', settledAt: NOW - 8 * HOUR, lastActivityAt: NOW - 8 * HOUR },
+      NOW - 8 * HOUR
+    )
+    const records = new Map<string, AgentSessionConversationView>([
+      [
+        bot.chatSessionId!,
+        makeSessionRecord(bot.chatSessionId!, home, 'Home Chat', {
+          lastTurn: { state: 'settled', at: NOW - 1000, prompt: 'Hi', reply: 'Hi' }
+        })
+      ],
+      [
+        sAccepted,
+        makeSessionRecord(sAccepted, home, 'Finished drill', {
+          lastTurn: { state: 'settled', at: NOW - 9 * HOUR, prompt: 'Run', reply: 'Done' }
+        })
+      ]
+    ])
+    const reader = {
+      getRecord: (id: string) => records.get(id) ?? null,
+      listRecords: () => [...records.values()]
+    }
+
+    // Helper: runs both chatTree and bots.chats against `sources` and returns how many chats fold.
+    const countFolded = async (sources: RuntimeFinishedTaskSources) => {
+      const host: BotChatTreeHost = {
+        bots: () => [bot],
+        externalConversations: () => [],
+        chatTabs: async () => [],
+        statusRows: () => [],
+        automations: () => [],
+        automationRuns: () => new Map(),
+        recordedWorkers: async () => [],
+        sessionRecords: async () => reader,
+        db: () => db,
+        dispatchWorkers: async () => [],
+        backgroundRuns: { botOfLook: () => null, botOfTidyUp: () => null },
+        finishedTaskInputs: (botId) => readRuntimeBotFinishedTaskInputs(sources, botId)
+      }
+      const parts = await readBotChatTreeParts(host, { botId: bot.id })
+      const treeFolded = parts.tree.chats.filter((chat) =>
+        shouldFoldFinishedTaskChat(chat, { now: NOW })
+      ).length
+      const rows = listBotChats(reader, db, bot, null, {
+        botOfLook: () => null,
+        botOfTidyUp: () => null
+      })
+      const annotated = await annotateBotChatRowsWithFinishedTasks(sources, bot, reader, rows, NOW)
+      const cliFolded = annotated.filter((row) => row.finishedTask?.folded === true).length
+      return { treeFolded, cliFolded }
+    }
+
+    // 1. Missing items/org files (ENOENT) are genuinely empty without creating a store.
+    const freshDir = mkdtempSync(join(tmpdir(), 'pelago-missing-db-'))
+    try {
+      const openItemsSpy = vi.fn(() => ({ needsYouChatIds: async () => ['should-not-run'] }))
+      expect(
+        await readBotItemsNeedsYouChatIds(
+          { openedStore: () => null, store: openItemsSpy },
+          bot.id,
+          { storePath: join(freshDir, 'bot-items.sqlite'), isCurrentPath: () => true }
+        )
+      ).toEqual([])
+      expect(openItemsSpy).not.toHaveBeenCalled()
+
+      const openOrgSpy = vi.fn(() => ({
+        readBotDelegationChatStates: async () => EMPTY_BOT_DELEGATION_CHAT_STATES
+      }))
+      expect(
+        await readPelagoOrgDelegationChatStates(
+          { store: openOrgSpy },
+          bot.id,
+          { storePath: join(freshDir, 'pelago-org.sqlite'), isCurrentPath: () => true }
+        )
+      ).toEqual(EMPTY_BOT_DELEGATION_CHAT_STATES)
+      expect(openOrgSpy).not.toHaveBeenCalled()
+
+      // Non-ENOENT filesystem error (EACCES) and store query error on existing file both return null (fail closed).
+      const eacces = Object.assign(new Error('permission denied'), { code: 'EACCES' })
+      expect(
+        await readBotItemsNeedsYouChatIds(
+          { openedStore: () => null, store: openItemsSpy },
+          bot.id,
+          {
+            storePath: join(freshDir, 'bot-items.sqlite'),
+            isCurrentPath: () => true,
+            accessFn: async () => {
+              throw eacces
+            }
+          }
+        )
+      ).toBeNull()
+      expect(
+        await readPelagoOrgDelegationChatStates(
+          { store: openOrgSpy },
+          bot.id,
+          {
+            storePath: join(freshDir, 'pelago-org.sqlite'),
+            isCurrentPath: () => true,
+            accessFn: async () => {
+              throw eacces
+            }
+          }
+        )
+      ).toBeNull()
+
+      const existingItemsPath = join(freshDir, 'bot-items.sqlite')
+      writeFileSync(existingItemsPath, '')
+      expect(
+        await readBotItemsNeedsYouChatIds(
+          {
+            openedStore: () => null,
+            store: () => ({
+              needsYouChatIds: async () => {
+                throw new Error('sqlite busy')
+              }
+            })
+          },
+          bot.id,
+          { storePath: existingItemsPath, isCurrentPath: () => true }
+        )
+      ).toBeNull()
+    } finally {
+      rmSync(freshDir, { recursive: true, force: true })
+    }
+
+    // Sanity check: healthy reads fold the accepted delegation chat.
+    const healthy: RuntimeFinishedTaskSources = {
+      pelagoOrg: { readBotDelegationChatStates: async (id) => org.readBotDelegationChatStates(id) },
+      botItems: { needsYouChatIds: async () => [] }
+    }
+    expect(await countFolded(healthy)).toEqual({ treeFolded: 1, cliFolded: 1 })
+
+    // Failure mode A: needsYouChatIds rejects or returns null -> fold NOTHING.
+    expect(
+      await countFolded({
+        ...healthy,
+        botItems: {
+          needsYouChatIds: async () => {
+            throw new Error('items db unreadable')
+          }
+        }
+      })
+    ).toEqual({ treeFolded: 0, cliFolded: 0 })
+    expect(
+      await countFolded({
+        ...healthy,
+        botItems: { needsYouChatIds: async () => null }
+      })
+    ).toEqual({ treeFolded: 0, cliFolded: 0 })
+
+    // Failure mode B: listPendingAsks throws -> fold NOTHING.
+    const pendingAsksSpy = vi
+      .spyOn(agentHookServer.externalPreToolUseGate, 'listPendingAsks')
+      .mockImplementation(() => {
+        throw new Error('pre-tool-use gate unavailable')
+      })
+    try {
+      expect(await countFolded(healthy)).toEqual({ treeFolded: 0, cliFolded: 0 })
+    } finally {
+      pendingAsksSpy.mockRestore()
+    }
+
+    // Failure mode C: pelagoOrg delegation states read fails -> fold NOTHING.
+    expect(
+      await countFolded({
+        ...healthy,
+        pelagoOrg: {
+          readBotDelegationChatStates: async () => {
+            throw new Error('org db corrupted')
+          }
+        }
+      })
+    ).toEqual({ treeFolded: 0, cliFolded: 0 })
   })
 })

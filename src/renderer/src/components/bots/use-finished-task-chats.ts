@@ -180,14 +180,9 @@ export function useFinishedTaskFoldContext(
   const expiredCount = useNowSnapshot(
     FINISHED_TASK_CLOCK_MS,
     countExpired,
-    expiryTimes.length > 0 && countExpired(0) < expiryTimes.length
+    countExpired(0) < expiryTimes.length
   )
-  const now = useMemo(
-    () => (expiredCount >= expiryTimes.length ? Date.now() : Date.now()),
-    // Re-evaluate `now` only when another 24h hold expires or inputs change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [expiredCount, expiryTimes]
-  )
+  const now = expiredCount === 0 ? 0 : expiryTimes[expiredCount - 1]!
 
   return useMemo(
     () => ({ now, activeSessionIds, pinnedSessionIds }),

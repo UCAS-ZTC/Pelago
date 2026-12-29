@@ -13,6 +13,7 @@ import {
   shouldTargetPelagoIdeDedicatedEditorTabs
 } from '@/pelago-shell/pelago-ide-editor-continuity'
 import { displayedTabOrder } from '@/components/bots/bot-home-tab-order'
+import { getFoldedFinishedTaskTabIds } from '@/components/tab-bar/model/folded-finished-task-tabs-registry'
 import type { HomeBotLookup } from '@/components/tab-bar/model/pinned-home-tab'
 
 type TabNumberShortcutState = Pick<
@@ -31,7 +32,9 @@ export function resolveTabNumberShortcutTarget(
   state: TabNumberShortcutState,
   index: number,
   /** Defaults to the bot catalog, as the tab bar reads it. */
-  homeBotFor?: HomeBotLookup | null
+  homeBotFor?: HomeBotLookup | null,
+  /** Defaults to the folded finished-task tab IDs published by the group's tab bar. */
+  foldedTabIds?: ReadonlySet<string>
 ): Tab | null {
   if (state.activeView !== 'terminal' || state.activeWorktreeId === null || index < 0) {
     return null
@@ -47,8 +50,9 @@ export function resolveTabNumberShortcutTarget(
     return null
   }
 
+  const foldedIds = foldedTabIds ?? getFoldedFinishedTaskTabIds(worktreeId, group.id)
   const groupTabs = (state.unifiedTabsByWorktree[worktreeId] ?? []).filter(
-    (tab) => tab.groupId === group.id
+    (tab) => tab.groupId === group.id && !foldedIds.has(tab.id)
   )
   const tabById = new Map(groupTabs.map((tab) => [tab.id, tab]))
   // Match TabBar reconciliation: stored order is authoritative, but append mounted tabs missing during hydration/drag races.

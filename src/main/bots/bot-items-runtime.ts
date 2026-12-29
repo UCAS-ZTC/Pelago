@@ -2,7 +2,11 @@
 import type { Bot } from '../../shared/bot-types'
 import type { BotItem, BotItemEvent } from '../../shared/bots/bot-items'
 import { botItemsNeedingOwnerByBot } from '../../shared/bots/bot-item-groups'
-import { botItemsChangeScope, type BotChangeScope, type BotNeedsYouCounts } from '../../shared/bots/bot-change-scope'
+import {
+  botItemsChangeScope,
+  type BotChangeScope,
+  type BotNeedsYouCounts
+} from '../../shared/bots/bot-change-scope'
 import { getProfileUserDataPath } from '../orca-profiles/profile-storage-paths'
 import { retainedItemAttachmentUploads } from './bot-item-attachment-retention'
 import { botItemViewsFromRows, type BotItemViewDeps } from './bot-item-views'
@@ -10,7 +14,11 @@ import { BotItemWorkerLinks } from './bot-item-worker-links'
 import { trackDispatchLinks, type TrackedBotItems } from './bot-item-dispatch-link-refs'
 import { dispatchStarter, dispatchStarterBotId } from './bot-item-dispatch-facts'
 import { botItemsFileExists, botItemsStoreFile } from './bot-items-input'
-import { BotItemLinkJoin, type BotItemAutomations, type BotItemGitHubCache } from './bot-items-link-join'
+import {
+  BotItemLinkJoin,
+  type BotItemAutomations,
+  type BotItemGitHubCache
+} from './bot-items-link-join'
 import type { BotItemsRemote } from './bot-items-ops'
 import type { ItemWaitEnded } from '../../shared/automations/item-wait-events'
 import { eventViewOf } from './bot-items-rows'
@@ -285,12 +293,6 @@ export class BotItemsHost {
     const store = this.openedStore()
     const rows = store ? await store.needsYou().catch(warn) : []
     return rows && { ...botItemsNeedingOwnerByBot(rows, this.deps.bots(), now), at: now }
-  }
-
-  /** Chat ids for `botId` that currently have an open Needs you item; empty when no items file exists. */
-  async needsYouChatIds(botId: string): Promise<string[]> {
-    const store = await this.existingStore(false).catch(() => null)
-    return store ? ((await store.needsYouChatIds(botId).catch(warn)) ?? []) : []
   }
 
   /** Items as the wire shows them, links joined in one batch; `summary` leaves out the long texts a

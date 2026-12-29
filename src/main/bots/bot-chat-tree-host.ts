@@ -52,8 +52,8 @@ export type BotChatTreeHost = BotActivityHost & {
   pairedServerCards?: (botId: string) => boolean
   /** Whether the user deleted the chat this session was part of. */
   chatDeleted?: (sessionId: string) => boolean
-  /** Batch delegation & open-question inputs for folding finished-task chats (one read per bot). */
-  finishedTaskInputs?: (botId: string) => Promise<BotFinishedTaskInputs>
+  /** Batch delegation & open-question inputs for folding finished-task chats (one read per bot); null fails closed. */
+  finishedTaskInputs?: (botId: string) => Promise<BotFinishedTaskInputs | null>
 }
 
 function handedWorker(row: ReturnType<typeof handedAgentRows>[number]): BotChatTreeWorker {
