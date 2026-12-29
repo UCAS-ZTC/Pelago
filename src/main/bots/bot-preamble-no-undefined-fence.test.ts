@@ -218,7 +218,10 @@ describe('Issue 3 fence: Chief of Staff & configured employee Turn 1 initializat
     })
     const blankSoul = starterSoul('New bot')
     expect(isConfiguredFirstRunBot(blankStarter, blankSoul)).toBe(false)
-    expect(resolveBotFirstRunRules(blankStarter, blankSoul)).toBe(BOT_FIRST_RUN_RULES)
+    expect(resolveBotFirstRunRules(blankStarter, blankSoul, 'en')).toBe(BOT_FIRST_RUN_RULES)
+    expect(resolveBotFirstRunRules(blankStarter, blankSoul, 'zh')).toContain('in simplified Chinese, in one short sentence')
+    expect(resolveBotFirstRunRules(blankStarter, blankSoul, 'zh-Hant')).toContain('想讓我先做點什麼')
+    expect(resolveBotFirstRunRules(blankStarter, blankSoul, 'ja')).toContain('in Japanese, in one short sentence')
     expect(BOT_FIRST_RUN_RULES).toContain('run no commands and read nothing')
 
     const chief = makeBot('chief-1', 'Chief of Staff', 'antigravity', {
@@ -243,7 +246,7 @@ describe('Issue 3 fence: Chief of Staff & configured employee Turn 1 initializat
       [customSoulMember, customSoul]
     ] as const) {
       expect(isConfiguredFirstRunBot(bot, soul)).toBe(true)
-      const rules = resolveBotFirstRunRules(bot, soul)
+      const rules = resolveBotFirstRunRules(bot, soul, 'en')
       expect(rules).toBe(BOT_CONFIGURED_FIRST_RUN_RULES)
       expect(rules).not.toContain('run no commands and read nothing')
       expect(rules).toContain('2-3 concrete, immediately actionable next steps')

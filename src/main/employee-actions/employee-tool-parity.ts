@@ -1,5 +1,6 @@
 // What an employee on Antigravity or Codex has for each tool built into Pelago Direct. A new built-in tool must be
 // added here, with its counterpart or the reason why there is none; `employee-tool-parity.test.ts` holds it.
+import { PELAGO_NATIVE_TOOL_COMMANDS } from '../../shared/ztc-bots/pelago-native-tool-commands'
 
 export type ToolCounterpart =
   /** The engine can do it itself. */
@@ -15,6 +16,10 @@ const command = (path: string, note?: string): ToolCounterpart => ({
   ...(note ? { note } : {})
 })
 
+const MAPPED_COMMANDS: Record<string, ToolCounterpart> = Object.fromEntries(
+  Object.entries(PELAGO_NATIVE_TOOL_COMMANDS).map(([tool, cmd]) => [tool, command(cmd)])
+)
+
 export const TOOL_COUNTERPARTS: Readonly<Record<string, ToolCounterpart>> = {
   read_file: engine,
   list_files: engine,
@@ -28,50 +33,5 @@ export const TOOL_COUNTERPARTS: Readonly<Record<string, ToolCounterpart>> = {
     by: 'none',
     why: 'it only runs several built-in tools from one script; an engine calls its own tools one after another'
   },
-  extract_grounded: command('bot artifact verify'),
-  resolve_reference: command('bot ref show'),
-  generate_presentation: command('bot doc write'),
-  create_document: command('bot doc write'),
-  create_spreadsheet: command('bot doc write'),
-  verify_presentation: command('bot doc check'),
-  web_search: command('bot web search'),
-  web_fetch: command('bot web read'),
-  vault_list_credentials: command('bot vault list'),
-  vault_http_request: command('bot vault request'),
-  company_tool_add: command('bot company-tool add'),
-  company_overview: command('bot overview'),
-  server_run: command('bot server run'),
-  server_copy: command('bot server copy'),
-  browser_open: command('bot browser open'),
-  browser_snapshot: command('bot browser snapshot'),
-  browser_click: command('bot browser click'),
-  browser_type: command('bot browser type'),
-  browser_scroll: command('bot browser scroll'),
-  browser_screenshot: command('bot browser screenshot'),
-  delegation_dispatch: command('bot dispatch'),
-  delegation_report: command('bot report'),
-  delegation_escalate: command('bot escalate'),
-  delegation_action: command('bot delegation accept'),
-  delegation_list: command('bot delegation list'),
-  approval_decide: command('bot approval decide'),
-  teammate_send: command('orchestration send'),
-  teammate_reply: command('orchestration reply'),
-  dashboard_card_upsert: command('bot card upsert'),
-  pipeline_list: command('bot pipeline list'),
-  pipeline_create: command('bot pipeline create'),
-  pipeline_run: command('bot pipeline run'),
-  pipeline_run_status: command('bot pipeline status'),
-  shared_memory_read: command('bot shared-memory search'),
-  shared_memory_write: command('bot shared-memory add'),
-  im_send_file: command('bot im send-file'),
-  draft_email: command('bot email draft'),
-  workspace_list: command('repo list'),
-  code_task_start: command('orchestration worker-start'),
-  code_branch_inspect: command('orchestration worker-show'),
-  artifact_inspect: command('bot artifact show'),
-  a2a_list_peers: command('bot a2a list'),
-  a2a_delegate: command('bot a2a delegate'),
-  subordinate_inspect: command('bot inspect'),
-  subordinate_write: command('bot memory-write'),
-  governance_matrix: command('bot governance matrix')
+  ...MAPPED_COMMANDS
 }

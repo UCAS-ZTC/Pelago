@@ -2,18 +2,14 @@
 // `pelago bot doc write`, ... The call goes through the very dispatcher Pelago Direct uses, so permission, sheet,
 // checks and record are the same by construction.
 import { randomUUID } from 'node:crypto'
-import { readFile, stat, writeFile } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import type { AgentChatPermissionChoice } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import type { Bot } from '../../shared/bot-types'
 import type {
   PelagoEmployeeTool,
   PelagoEmployeeToolRunResult
 } from '../../shared/ztc-bots/pelago-employee-tool-contract'
-import {
-  ensureSandboxedParentDir,
-  resolveSandboxedReadPath,
-  resolveSandboxedWritePath
-} from '../pelago-direct/pelago-direct-path-sandbox'
+import { resolveSandboxedReadPath } from '../pelago-direct/pelago-direct-path-sandbox'
 import { dispatchDirectToolCall } from '../pelago-direct/pelago-direct-tool-dispatch'
 import type { DirectToolDispatchContext } from '../pelago-direct/pelago-direct-tool-dispatch-helpers'
 import { approvalNoticeWriter } from './employee-action-runtime'
@@ -116,36 +112,6 @@ function withSheetForInteractiveTool(
   }
 }
 
-async function saveScreenshotIfRequested(
-  outPath: string | undefined,
-  images: readonly { mediaType?: string; data?: string }[] | undefined,
-  ctx: DirectToolDispatchContext
-): Promise<{ savedPath: string; bytes: number } | { error: string } | null> {
-  if (!outPath) {
-    return null
-  }
-  const image = images?.[0]
-  if (!image?.data) {
-    return { error: 'the browser gave no picture. Nothing was saved.' }
-  }
-  if (!/\.png$/i.test(outPath)) {
-    return { error: '--out must name a new .png file. Nothing was saved.' }
-  }
-  try {
-    const resolved = await resolveSandboxedWritePath(ctx.launchDirectory, outPath, ctx)
-    await ensureSandboxedParentDir(resolved.realRoot, resolved.targetPath)
-    const buffer = Buffer.from(image.data, 'base64')
-    // Only a new file: a picture never takes the place of something that is there.
-    await writeFile(resolved.targetPath, buffer, { flag: 'wx' })
-    return { savedPath: resolved.displayPath, bytes: buffer.length }
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
-      return { error: 'there is a file of that name already. Choose another name.' }
-    }
-    return { error: error instanceof Error ? error.message : String(error) }
-  }
-}
-
 export async function runEmployeeTool(
   deps: EmployeeToolContextDeps & { folderOf: (sessionId: string) => Promise<string> },
   input: {
@@ -173,14 +139,6 @@ export async function runEmployeeTool(
   })
   const fromFile =
     input.from === undefined ? {} : argsFromFile(input.tool, await readFrom(input.from, ctx))
-  const outPath =
-    input.tool === 'browser_screenshot' && typeof input.args.out === 'string' && input.args.out.trim()
-      ? input.args.out.trim()
-      : undefined
-  const mergedArgs: Record<string, unknown> = { ...fromFile, ...input.args }
-  if (input.tool === 'browser_screenshot') {
-    delete mergedArgs.out
-  }
   const dispatchCtx: DirectToolDispatchContext = {
     ...ctx,
     onOtherEngine: false,
@@ -190,24 +148,12 @@ export async function runEmployeeTool(
     {
       callId: `employee-tool:${randomUUID()}`,
       name: input.tool,
-      argsJson: JSON.stringify(mergedArgs)
+      argsJson: JSON.stringify({ ...fromFile, ...input.args })
     },
     withSheetForInteractiveTool(dispatchCtx, input.tool)
   )
   if (outcome.kind === 'interrupted' || outcome.part.kind !== 'tool_result') {
     return { text: 'Stopped before it was done.', isError: true }
-  }
-  if (input.tool === 'browser_screenshot' && !outcome.part.isError) {
-    const saved = await saveScreenshotIfRequested(outPath, outcome.part.images, ctx)
-    if (saved && 'error' in saved) {
-      return { text: `Could not save screenshot: ${saved.error}`, isError: true }
-    }
-    if (saved) {
-      return {
-        text: `${outcome.part.text}\nSaved screenshot to: ${saved.savedPath} (${saved.bytes} bytes).`,
-        isError: false
-      }
-    }
   }
   return { text: outcome.part.text, isError: outcome.part.isError === true }
 }

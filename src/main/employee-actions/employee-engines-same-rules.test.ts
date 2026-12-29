@@ -50,22 +50,22 @@ const ACTIONS: readonly Action[] = [
   command('pelago bot list | head -5', ['refused', 'chat', 'refused'], [RUNS, NO_FILE_TOOL]),
   command('pelago bot list > list.txt', ['refused', 'chat', 'refused'], [REFUSED, NO_REWRITE]),
   // Its own governed commands
-  command('pelago bot report --summary "Done"', ['runs', 'runs', 'sheet']),
+  command('pelago bot report --summary "Done"', ['runs', 'runs', 'sheet'], [RUNS, OWN_WAY]),
   command('pelago bot item add --title "Call Ben"', ['runs', 'runs', 'sheet']),
   command('pelago bot item add --title "Call Ben" --description-file notes.md --json', ['runs', 'runs', 'sheet']),
   command('pelago bot item add --title "Call Ben" --description-file .env', ASKS),
   command('pelago bot item add --title "A > B"', ['refused', 'chat', 'sheet'], [['refused', 'refused', 'sheet'], NO_REWRITE]),
-  command('pelago bot escalate --reason "No access"', ['runs', 'runs', 'sheet']),
+  command('pelago bot escalate --reason "No access"', ['runs', 'runs', 'sheet'], [RUNS, OWN_WAY]),
   command('pelago orchestration send --to bot:Ben --type question --subject Hi --body Hello', REFUSED, [
-    ['runs', 'runs', 'sheet'],
+    RUNS,
     OWN_WAY
   ]),
   command('pelago orchestration reply --id msg_1 --body Yes', REFUSED, [
-    ['runs', 'runs', 'sheet'],
+    RUNS,
     OWN_WAY
   ]),
   command('pelago bot pipeline run weekly-report', ['refused', 'chat', 'refused'], [
-    ['runs', 'runs', 'sheet'],
+    RUNS,
     OWN_WAY
   ]),
   // A tool with a kept password is the company's, and only company_tool_add puts the password in.

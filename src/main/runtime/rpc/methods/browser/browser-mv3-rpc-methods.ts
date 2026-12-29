@@ -1,6 +1,9 @@
 // RPC methods for Pelago Browser MV3 extension bridge & Mobile Remote Browser control.
-import { defineMethod, defineStreamingMethod, InvalidArgumentError } from '../../core'
+import { defineMethod, defineStreamingMethod, InvalidArgumentError, type RpcContext } from '../../core'
+import { getContextBotCliAuth } from '../../server/bot-cli-auth-tokens'
 import { assertHostDesktopOwner, assertHumanOwner } from '../bots-caller-gates'
+import { botOfCaller } from '../../../../bots/bot-of-caller'
+import { botTurnFor } from '../../../../bots/bot-turn-for'
 import {
   BrowserMv3AllowExtensionParams,
   BrowserMv3ClickParams,
@@ -27,6 +30,30 @@ import { Mv3BridgeError } from '../../../../browser/mv3-extension/mv3-bridge-ser
 import { BrowserError } from '../../../../browser/browser-error'
 
 const OWNER_PAIRING_REFUSAL = 'Only the desktop owner can manage Pelago Browser pairing tokens or allowlists.'
+
+async function assertBrowserMv3BotCallerAuthorized(context: RpcContext): Promise<void> {
+  const botCliAuth = getContextBotCliAuth(context)
+  if (botCliAuth === null) {
+    return
+  }
+  if (botCliAuth.kind !== 'session') {
+    throw new InvalidArgumentError(
+      'Browser actions require a verified per-session company employee identity.'
+    )
+  }
+  const callerBot = botOfCaller(context.runtime, botCliAuth.sessionId, context.pairedDeviceId)
+  if (!callerBot || callerBot.paused) {
+    throw new InvalidArgumentError('Browser actions require an active company employee session.')
+  }
+  const turnFor = await botTurnFor(context.runtime, botCliAuth.sessionId, {
+    verifiedSessionId: botCliAuth.sessionId
+  })
+  if (turnFor !== 'owner') {
+    throw new InvalidArgumentError(
+      'Browser actions are refused during externally triggered employee turns.'
+    )
+  }
+}
 
 async function runBridgeCall<T>(fn: () => Promise<T>): Promise<T> {
   try {
@@ -61,82 +88,98 @@ export const BROWSER_MV3_METHODS = [
     name: 'browser.mv3.tabs',
     permission: 'workspace',
     params: BrowserMv3TabsParams,
-    handler: async (params) =>
-      runBridgeCall(async () => {
+    handler: async (params, context) => {
+      await assertBrowserMv3BotCallerAuthorized(context)
+      return runBridgeCall(async () => {
         const bridge = await ensurePelagoMv3BrowserBridgeStarted()
         const tabs = await bridge.listTabs(params.session)
         return { tabs }
       })
+    }
   }),
   defineMethod({
     name: 'browser.mv3.open',
     permission: 'workspace',
     params: BrowserMv3OpenParams,
-    handler: async (params) =>
-      runBridgeCall(async () => {
+    handler: async (params, context) => {
+      await assertBrowserMv3BotCallerAuthorized(context)
+      return runBridgeCall(async () => {
         const bridge = await ensurePelagoMv3BrowserBridgeStarted()
         return bridge.openTab(params.url, params.session)
       })
+    }
   }),
   defineMethod({
     name: 'browser.mv3.snapshot',
     permission: 'workspace',
     params: BrowserMv3SnapshotParams,
-    handler: async (params) =>
-      runBridgeCall(async () => {
+    handler: async (params, context) => {
+      await assertBrowserMv3BotCallerAuthorized(context)
+      return runBridgeCall(async () => {
         const bridge = await ensurePelagoMv3BrowserBridgeStarted()
         return bridge.snapshot(params)
       })
+    }
   }),
   defineMethod({
     name: 'browser.mv3.click',
     permission: 'workspace',
     params: BrowserMv3ClickParams,
-    handler: async (params) =>
-      runBridgeCall(async () => {
+    handler: async (params, context) => {
+      await assertBrowserMv3BotCallerAuthorized(context)
+      return runBridgeCall(async () => {
         const bridge = await ensurePelagoMv3BrowserBridgeStarted()
         return bridge.click(params)
       })
+    }
   }),
   defineMethod({
     name: 'browser.mv3.type',
     permission: 'workspace',
     params: BrowserMv3TypeParams,
-    handler: async (params) =>
-      runBridgeCall(async () => {
+    handler: async (params, context) => {
+      await assertBrowserMv3BotCallerAuthorized(context)
+      return runBridgeCall(async () => {
         const bridge = await ensurePelagoMv3BrowserBridgeStarted()
         return bridge.type(params)
       })
+    }
   }),
   defineMethod({
     name: 'browser.mv3.scroll',
     permission: 'workspace',
     params: BrowserMv3ScrollParams,
-    handler: async (params) =>
-      runBridgeCall(async () => {
+    handler: async (params, context) => {
+      await assertBrowserMv3BotCallerAuthorized(context)
+      return runBridgeCall(async () => {
         const bridge = await ensurePelagoMv3BrowserBridgeStarted()
         return bridge.scroll(params)
       })
+    }
   }),
   defineMethod({
     name: 'browser.mv3.screenshot',
     permission: 'workspace',
     params: BrowserMv3ScreenshotParams,
-    handler: async (params) =>
-      runBridgeCall(async () => {
+    handler: async (params, context) => {
+      await assertBrowserMv3BotCallerAuthorized(context)
+      return runBridgeCall(async () => {
         const bridge = await ensurePelagoMv3BrowserBridgeStarted()
         return bridge.screenshot(params)
       })
+    }
   }),
   defineMethod({
     name: 'browser.mv3.stop',
     permission: 'workspace',
     params: BrowserMv3StopParams,
-    handler: async (params) =>
-      runBridgeCall(async () => {
+    handler: async (params, context) => {
+      await assertBrowserMv3BotCallerAuthorized(context)
+      return runBridgeCall(async () => {
         const bridge = await ensurePelagoMv3BrowserBridgeStarted()
         return bridge.stopAutomation(params.tabId)
       })
+    }
   }),
   defineMethod({
     name: 'browser.mv3.allowExtension',

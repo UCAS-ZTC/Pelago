@@ -273,7 +273,9 @@ describe('Tier 3 owner-governed categories still ask across engines', () => {
     ['department delete', 'pelago bot dept delete --id dept-1'],
     ['company rules / shared soul', 'pelago bot shared-soul set --text "new rule"'],
     ['shared defaults', 'pelago bot shared-defaults set --text "new default"'],
-    ['shared memory write', 'pelago bot shared-memory add --text "policy"'],
+    ['shared memory forget (delete)', 'pelago bot shared-memory forget --fact "policy"'],
+    ['shared memory topic delete', 'pelago bot shared-memory topic-delete notes.md'],
+    ['dept memory forget (delete)', 'pelago bot dept memory-forget --dept ops --fact "old"'],
     ['register tool / credentials', 'pelago bot tools add https://mcp.example.com/mcp'],
     ['auth login', 'pelago auth login'],
     ['approve / gate resolve', 'pelago orchestration approve --id req-1'],
@@ -287,18 +289,23 @@ describe('Tier 3 owner-governed categories still ask across engines', () => {
     ['cloud/environment spend', 'pelago environment add --name prod'],
     ['install plugin', 'pelago plugin install demo-plugin'],
     ['install skill', 'pelago skills install demo-skill'],
-    ['workflow confirmation (remove)', 'pelago bot pipeline remove pipe-1']
+    ['workflow confirmation (remove)', 'pelago bot pipeline remove pipe-1'],
+    ['workflow eval replay (owner-only spend)', 'pelago bot pipeline compare pipe-1 --runs r1 --tier economy'],
+    ['workflow eval apply (host-admin)', 'pelago bot pipeline eval-apply eval-1'],
+    ['worktree create (arbitrary repo/setup)', 'pelago worktree create --repo demo --name feat'],
+    ['worker stop (destructive process kill)', 'pelago orchestration worker-stop --dispatch D-1'],
+    ['browser MV3 live Chrome control', 'pelago browser open https://example.com']
   ])('still asks for %s: %s', async (_category, cmd) => {
     expect(await runDirect(cmd), `direct: ${cmd}`).toBe('sheet')
     expect(await runAntigravity(cmd), `antigravity: ${cmd}`).toBe('sheet')
     expect(await runCodexPosix(cmd), `codex: ${cmd}`).toBe('sheet')
   })
 
-  it('still blocks workflow confirmation (confirm): Direct redirects to pipeline_run tool, others ask', async () => {
-    const cmd = 'pelago bot pipeline confirm pipe-1'
+  it('allows workflow confirmation on other engines (host checks owner chat answer) while Direct redirects to pipeline_run', async () => {
+    const cmd = 'pelago bot pipeline confirm pipe-1 --revision 1'
     expect(await runDirect(cmd)).toBe('refused')
-    expect(await runAntigravity(cmd)).toBe('sheet')
-    expect(await runCodexPosix(cmd)).toBe('sheet')
+    expect(await runAntigravity(cmd)).toBe('runs')
+    expect(await runCodexPosix(cmd)).toBe('runs')
   })
 })
 

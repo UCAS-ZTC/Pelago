@@ -67,7 +67,7 @@ export const PELAGO_EMPLOYEE_BROWSER_TOOL_HANDLERS: Record<string, CommandHandle
     const out = flagText(flags, 'out')
     await runEmployeeToolCli(context, 'browser_screenshot', {
       label: flagText(flags, 'label'),
-      out: out ? resolve(cwd, out) : undefined
+      save_as: out ? resolve(cwd, out) : undefined
     })
   },
   'bot ref show': async (context) => {

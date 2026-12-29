@@ -2,6 +2,7 @@
 import { app, BrowserWindow, nativeTheme } from 'electron'
 import type { NativeSettingsProjection } from '../../core-desktop/native-settings-projection'
 import { desktopPreloadPath, desktopRendererHtmlPath } from '../desktop-bundle-paths'
+import { isBackgroundLaunch } from '../activation/foreground-activation-policy'
 import { resolveInitialWindowBackgroundColor } from '../presentation/window-material-options'
 import { installPrivilegedWindowNavigationPolicy } from '../security/privileged-window-navigation'
 import { isWindowDevToolsEnabled } from '../security/window-devtools-policy'
@@ -83,8 +84,10 @@ export function createPipMonitorWindow(options: {
 
   win.once('ready-to-show', () => {
     if (!win.isDestroyed()) {
-      // Strictly non-stealing reveal across Windows, macOS, and Linux.
-      win.showInactive()
+      // Strictly non-stealing reveal across Windows, macOS, and Linux; none at all in a background launch.
+      if (!isBackgroundLaunch()) {
+        win.showInactive()
+      }
       const snap = getSnapshot()
       if (snap && !win.webContents.isDestroyed()) {
         win.webContents.send(PIP_CHANNELS.snapshotChanged, snap)

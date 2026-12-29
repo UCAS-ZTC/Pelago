@@ -1,6 +1,7 @@
 import { afterWorkerStartWait } from './start/readiness/worker-start-waits'
 import { isWorkerAwaitingAgent } from '../../../../orchestration/db/worker-dispatch/worker-awaiting-agent-stage'
 import { OrchestrationError } from '../../../../orchestration/orchestration-error'
+import { assertBotMayAccessDispatch } from '../access/orchestration-bot-caller-auth'
 import { defineOrchestrationMethod } from '../access/orchestration-method-access'
 import { mapWithConcurrency } from '../../../../../../shared/concurrency/map-with-concurrency'
 import type { OrcaRuntimeService } from '../../../../orca-runtime'
@@ -21,8 +22,10 @@ export const ORCHESTRATION_WORKER_STOP_METHODS = [
     access: { kind: 'writes', targets: { dispatch: 'dispatch' } },
     permission: 'workspace',
     params: WorkerDispatchParams,
-    handler: (params, { runtime, orchestrationMutation }) =>
-      stopWorkerAndHelpers(runtime, params.dispatch, orchestrationMutation)
+    handler: async (params, ctx) => {
+      await assertBotMayAccessDispatch(ctx, params.dispatch, { allowSubordinateDelegation: false })
+      return stopWorkerAndHelpers(ctx.runtime, params.dispatch, ctx.orchestrationMutation)
+    }
   })
 ]
 
