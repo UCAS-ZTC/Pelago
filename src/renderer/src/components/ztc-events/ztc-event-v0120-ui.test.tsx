@@ -129,7 +129,7 @@ describe('Pelago v0.1.20 Event Rules & Local Webhook UI Fixes', () => {
       )
     }
     render(<Harness />)
-    const timeoutInput = screen.getByPlaceholderText('Timeout ms (30000)') as HTMLInputElement
+    const timeoutInput = screen.getByPlaceholderText('Longest run in ms (30000)') as HTMLInputElement
 
     fireEvent.change(timeoutInput, { target: { value: '3' } })
     expect(timeoutInput.value).toBe('3')

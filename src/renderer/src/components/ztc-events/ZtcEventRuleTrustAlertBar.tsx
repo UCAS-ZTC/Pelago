@@ -109,18 +109,18 @@ export function ZtcEventRuleTrustAlertBar({
           {showCombined
             ? t(
                 'ztc.events.editor.trustGuard.formCombinedAlert',
-                '{{count}} workflow action(s) require both a trusted local.webhook.* trigger and trusted local tools opt-in or they will be blocked when triggered.',
+                '{{count}} workflows in this rule need your permission and another event name before the rule can start them.',
                 { count: summary.missingOptInCount }
               )
             : showMigrateOnly
               ? t(
                   'ztc.events.editor.trustGuard.formMigrateAlert',
-                  '{{count}} tool-enabled workflow action(s) are paired with untrusted bare topics; switch to local.webhook.* so local scripts can run them.',
+                  '{{count}} workflows in this rule can\'t be started by this event name. The name of an event from a program on this computer must begin with local.webhook.',
                   { count: summary.toolCapableRouteCount }
                 )
               : t(
                   'ztc.events.editor.trustGuard.formSummaryAlert',
-                  '{{count}} workflow action(s) require trusted local tools opt-in or they will fail when triggered.',
+                  '{{count}} workflows in this rule need your permission before the rule can start them.',
                   { count: summary.missingOptInCount }
                 )}
         </span>
@@ -138,11 +138,11 @@ export function ZtcEventRuleTrustAlertBar({
             {showCombined
               ? t(
                   'ztc.events.editor.trustGuard.migrateAndEnableAllBtn',
-                  'Use local.webhook.* & enable opt-in'
+                  'Change the name and allow'
                 )
               : t(
                   'ztc.events.editor.trustGuard.migrateTopicsBtn',
-                  'Use local.webhook.* namespace'
+                  'Use a name for programs on this computer (local.webhook.…)'
                 )}
           </span>
         </Button>
@@ -156,7 +156,7 @@ export function ZtcEventRuleTrustAlertBar({
         >
           <ShieldCheck className="size-3" aria-hidden />
           <span>
-            {t('ztc.events.editor.trustGuard.enableAllBtn', 'Enable opt-in for all actions')}
+            {t('ztc.events.editor.trustGuard.enableAllBtn', 'Allow all')}
           </span>
         </Button>
       )}
