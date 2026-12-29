@@ -241,6 +241,7 @@ describe('from a request to a plan', () => {
     ['a time in the goal', { goal: '早上 9 点有早报', schedule: 'manual' }, /早上 9 点/],
     ['a time in English', { name: 'Brief', goal: 'A brief every weekday', schedule: 'manual' }, /every weekday/],
     ['no word on when', { schedule: undefined }, /"schedule" is missing/],
+    ['no word on what was decided for the owner', { assumptions: undefined }, /"assumptions" is missing/],
     ['a cron that is none', { schedule: 'at nine' }, /Invalid schedule/],
     ['no goal', { goal: undefined }, /"goal" must be/],
     ['a step without a task', { steps: [REQUEST.steps[0], { employee: '小王' }] }, /"steps\[1\]\.task" must be/],

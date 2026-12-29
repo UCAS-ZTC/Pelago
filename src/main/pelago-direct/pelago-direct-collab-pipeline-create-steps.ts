@@ -11,16 +11,17 @@ import type { PelagoWorkflowOwnTool } from '../../shared/ztc-bots/pelago-workflo
 import type { WorkflowToolGrant } from '../bots/pelago-pipelines/pelago-pipeline-draft-store'
 import { canCountToolCalls } from '../bots/pelago-pipelines/pelago-pipeline-journal-tool-uses'
 import {
+  configuredServerNames,
   readInstalledOwnTools,
   resolveOwnTools,
-  type InstalledOwnTools
+  speaksOf,
+  unnamedToolText,
+  type InstalledOwnTools,
+  type OwnToolRequest
 } from '../bots/pelago-pipelines/pelago-workflow-own-tools'
 import { readZtcSharedDefaults } from '../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
-import type {
-  CreateCollabPipelineInput,
-  CreateCollabPipelineStepArg
-} from './pelago-direct-collab-pipeline-create-args'
+import type { CreateCollabPipelineInput } from './pelago-direct-collab-pipeline-create-args'
 import { resolveEmployeeByName } from './pelago-direct-collab-pipeline-create-format'
 
 type Notes = {
@@ -120,23 +121,43 @@ export async function resolvePlanSteps(
 
   const grants: WorkflowToolGrant[] = []
   const notes = new Set<string>()
-  const ownToolsOf = async (
-    step: CreateCollabPipelineStepArg,
-    worker: Bot,
-    index: number
-  ): Promise<PelagoWorkflowOwnTool[]> => {
-    if (step.ownTools.length === 0) {
+  const configured = new Map<string, Promise<readonly string[]>>()
+  const configuredFor = (bot: Bot): Promise<readonly string[]> => {
+    const known = configured.get(bot.id) ?? configuredServerNames(bot)
+    configured.set(bot.id, known)
+    return known
+  }
+  const ownToolsOf = async (part: {
+    worker: Bot
+    requested: readonly OwnToolRequest[]
+    /** Where the part stands in the request, and the node its calls will come from. */
+    at: string
+    nodeId: string
+    words: string
+  }): Promise<PelagoWorkflowOwnTool[]> => {
+    const { worker, requested, at } = part
+    const resolved =
+      requested.length === 0
+        ? null
+        : await resolveOwnTools({
+            employee: worker,
+            at: `${at}.own_tools`,
+            requested,
+            installed: await installedFor(worker),
+            words: part.words
+          })
+    const unnamed = (await configuredFor(worker)).filter(
+      (name) =>
+        speaksOf(part.words, name) &&
+        !requested.some((tool) => tool.name.trim().toLowerCase() === name.toLowerCase())
+    )
+    if (unnamed.length > 0) {
+      throw new Error(unnamedToolText(at, unnamed, await installedFor(worker)))
+    }
+    if (!resolved) {
       return []
     }
-    const resolved = await resolveOwnTools({
-      employee: worker,
-      at: `steps[${index}].own_tools`,
-      requested: step.ownTools,
-      installed: await installedFor(worker),
-      words: [step.task, step.how ?? '', step.title ?? ''].join('\n')
-    })
-    // The builder names the worker's node after the step's number.
-    grants.push(...resolved.grants.map((grant) => ({ ...grant, nodeId: `step-${index + 1}` })))
+    grants.push(...resolved.grants.map((grant) => ({ ...grant, nodeId: part.nodeId })))
     const told = [
       ...resolved.alwaysAsked.map(words.alwaysAsked),
       ...notesOnTools(worker, resolved.ownTools, defaults?.governancePolicy ?? 'approval', words)
@@ -154,7 +175,14 @@ export async function resolvePlanSteps(
       title: step.title,
       how: step.how,
       tools: step.tools,
-      ownTools: await ownToolsOf(step, worker, index),
+      ownTools: await ownToolsOf({
+        worker,
+        requested: step.ownTools,
+        at: `steps[${index}]`,
+        // The builder names the nodes after the step's number.
+        nodeId: `step-${index + 1}`,
+        words: [step.task, step.how ?? '', step.title ?? ''].join('\n')
+      }),
       cautions: step.cautions,
       // On an outside program the main agent is that program; a plain call would be somebody else.
       plainCall: worker.agent === 'pelago-direct',
@@ -166,7 +194,14 @@ export async function resolvePlanSteps(
               employeeName: reviewer.name,
               criteria: step.review.criteria,
               maxRounds: step.review.maxRounds,
-              ifStillFailing: step.review.ifStillFailing
+              ifStillFailing: step.review.ifStillFailing,
+              ownTools: await ownToolsOf({
+                worker: reviewer,
+                requested: step.review.ownTools,
+                at: `steps[${index}].review`,
+                nodeId: `step-${index + 1}-review`,
+                words: step.review.criteria
+              })
             }
           }
         : {})

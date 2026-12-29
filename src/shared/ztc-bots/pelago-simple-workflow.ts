@@ -5,6 +5,7 @@ import type {
   PelagoPipelineAgentStepNode,
   PelagoPipelineGateStepNode,
   PelagoPipelineLoopNode,
+  PelagoPipelineMustUseTool,
   PelagoPipelineNode,
   PelagoPipelineSequenceNode,
   PelagoPipelineStepSink
@@ -18,9 +19,11 @@ import {
   formatOwnerInputsBlock,
   isTextOnlyStep,
   normalizeQuestionKeys,
+  ownToolsBlock,
   stepPlanBlocks
 } from './pelago-simple-workflow-parts'
 import { simpleWorkflowPlan } from './pelago-simple-workflow-plan'
+import type { PelagoWorkflowOwnTool } from './pelago-workflow-plan'
 import {
   SIMPLE_WORKFLOW_COPY,
   type BuiltSimpleWorkflow,
@@ -45,6 +48,14 @@ const MAX_STEPS = 8
 const MAX_REVIEW_ROUNDS = 5
 const DEFAULT_REVIEW_ROUNDS = 3
 const APPROVAL_TIMEOUT_MS = 24 * 60 * 60_000
+
+function mustUseToolsOf(
+  tools: readonly PelagoWorkflowOwnTool[] | undefined
+): PelagoPipelineMustUseTool[] {
+  return (tools ?? []).flatMap(({ kind, name, operations, mustUse }) =>
+    mustUse ? [{ kind, name, operations: operations.map((entry) => entry.name) }] : []
+  )
+}
 
 function buildReviewLoopNode(params: {
   workerNode: PelagoPipelineAgentStepNode
@@ -73,15 +84,18 @@ function buildReviewLoopNode(params: {
     `${copy.reviewWorkLabel}\n{{steps.${workerId}.summary}}`,
     `${copy.reviewCriteriaLabel}\n${criteria}`,
     ...params.cautions,
+    ...ownToolsBlock(copy, review.ownTools),
     copy.reviewJsonRule
   ]
+  const mustUse = mustUseToolsOf(review.ownTools)
   const reviewerNode: PelagoPipelineAgentStepNode = {
     id: reviewId,
     kind: 'agent_step',
     title: clipTitle(copy.reviewStepTitle(stepTitle)),
     botTarget: review.employeeBotId,
     outputMode: 'json',
-    promptTemplate: reviewParts.join('\n\n')
+    promptTemplate: reviewParts.join('\n\n'),
+    ...(mustUse.length > 0 ? { mustUseTools: mustUse } : {})
   }
   const gateNode: PelagoPipelineGateStepNode = {
     id: `${workerId}-gate`,
@@ -181,9 +195,7 @@ export function buildSimpleWorkflowDefinition(input: SimpleWorkflowBuildInput): 
       isTextOnlyStep(step) ? copy.resultOnly : copy.resultWithFiles
     ]
 
-    const mustUse = (step.ownTools ?? []).flatMap(({ kind, name, operations, mustUse: must }) =>
-      must ? [{ kind, name, operations: operations.map((entry) => entry.name) }] : []
-    )
+    const mustUse = mustUseToolsOf(step.ownTools)
     const attachSinkDirectly = isLastStep && showOnHome && !hasReview && !askOwnerAfter
     const workerNode: PelagoPipelineAgentStepNode = {
       id: workerId,

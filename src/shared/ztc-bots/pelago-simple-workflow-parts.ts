@@ -7,6 +7,7 @@ import type {
   SimpleWorkflowStepInput,
   WorkflowCopy
 } from './pelago-simple-workflow-copy'
+import type { PelagoWorkflowOwnTool } from './pelago-workflow-plan'
 
 const MAX_QUESTIONS = 4
 
@@ -84,6 +85,21 @@ export function cautionsBlock(
   return listed(copy.cautionsHeading, [...(step.cautions ?? []), ...(forAll ?? [])])
 }
 
+/** The owner's tools under their heading, with those that really have to be called. */
+export function ownToolsBlock(
+  copy: WorkflowCopy,
+  tools: readonly PelagoWorkflowOwnTool[] | undefined,
+  others: readonly string[] = []
+): string[] {
+  const own = tools ?? []
+  const mustUse = own.filter((tool) => tool.mustUse).map((tool) => tool.name)
+  return listed(copy.toolsHeading, [
+    ...others,
+    ...own.map(copy.ownToolLine),
+    ...(mustUse.length > 0 ? [copy.mustUseLine(mustUse.join(', '))] : [])
+  ])
+}
+
 export function isTextOnlyStep(step: SimpleWorkflowStepInput): boolean {
   return step.tools?.length === 1 && step.tools[0] === 'none' && !step.ownTools?.length
 }
@@ -95,18 +111,13 @@ export function stepPlanBlocks(
   step: SimpleWorkflowStepInput
 ): string[] {
   const tools = (step.tools ?? []).filter((tool) => tool !== 'none')
-  const own = step.ownTools ?? []
-  const mustUse = own.filter((tool) => tool.mustUse).map((tool) => tool.name)
   return [
     ...(input.goal?.trim() ? [`${copy.goalHeading}\n${input.goal.trim()}`] : []),
     ...(step.how?.trim() ? [`${copy.howHeading}\n${step.how.trim()}`] : []),
-    ...listed(
-      copy.toolsHeading,
-      [
-        ...tools.map((tool) => copy.toolNames[tool]),
-        ...own.map(copy.ownToolLine),
-        ...(mustUse.length > 0 ? [copy.mustUseLine(mustUse.join(', '))] : [])
-      ]
+    ...ownToolsBlock(
+      copy,
+      step.ownTools,
+      tools.map((tool) => copy.toolNames[tool])
     ),
     ...cautionsBlock(copy, step, input.cautions)
   ]

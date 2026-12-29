@@ -112,6 +112,33 @@ export async function readInstalledOwnTools(
   }
 }
 
+/** The servers this employee has, by name; none of them is started for it. */
+export async function configuredServerNames(bot: Bot): Promise<readonly string[]> {
+  const launch = await defaultLoadDirectMcpLaunchServers({
+    bot,
+    worktreeId: null,
+    agent: bot.agent
+  }).catch(() => null)
+  return launch?.servers.map((server) => server.name) ?? []
+}
+
+/** Whether a text names a tool as a word of its own; a name of one or two letters says nothing. */
+export function speaksOf(text: string, name: string): boolean {
+  const word = name.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return name.trim().length > 2 && new RegExp(`(?<![A-Za-z0-9_-])${word}(?![A-Za-z0-9_-])`, 'i').test(text)
+}
+
+/** A plan that speaks of the owner's tool and does not list it would ask at each call, and nobody would see
+ *  whether the tool was really used. */
+export function unnamedToolText(
+  at: string,
+  names: readonly string[],
+  installed: InstalledOwnTools
+): string {
+  const listed = names.map((name) => `"${name}"`).join(', ')
+  return `"${at}" speaks of ${listed}, but "${at}.own_tools" does not list it. Add it with "name", "purpose" and the "operations" this part calls, so that the owner's yes covers them and Pelago can check that they were used. When this part does not call it, leave its name out of the text. ${installedText(installed)}`
+}
+
 function installedText({ servers, skills, unreachable }: InstalledOwnTools): string {
   const parts = [
     ...servers.map(

@@ -38,7 +38,8 @@ export function simpleWorkflowPlan(
               employeeName: step.review.employeeName,
               criteria: step.review.criteria.trim(),
               maxRounds: summaries[index]?.maxRounds ?? 1,
-              ifStillFailing: summaries[index]?.ifStillFailing ?? 'ask_owner'
+              ifStillFailing: summaries[index]?.ifStillFailing ?? 'ask_owner',
+              ...(step.review.ownTools?.length ? { ownTools: [...step.review.ownTools] } : {})
             }
           }
         : {}),

@@ -231,6 +231,7 @@ const handIn = async (ownTool: Record<string, unknown> = {}, plan: Record<string
     parseCreatePipelineArgs({
       name: 'Shop sales',
       goal: 'The owner knows how much was sold.',
+      assumptions: [],
       schedule: 'manual',
       show_on_home: false,
       steps: [
@@ -292,6 +293,36 @@ describe('the owner\u2019s own tools in a plan', () => {
   ])('refuses %s with the real ones', async (_name, tool, words) => {
     await expect(handIn(tool)).rejects.toThrow(words)
     expect(store.listDrafts()).toEqual([])
+  })
+
+  it('refuses a step that speaks of the tool and does not list it, with what to write', async () => {
+    const step = (over: Record<string, unknown>) => ({ steps: [{ employee: 'Ada', task: 'Add up the orders.', ...over }] })
+    await expect(handIn({}, step({ how: 'Read them in Shop.' }))).rejects.toThrow(
+      /"steps\[0\]" speaks of "shop", but "steps\[0\]\.own_tools" does not list it\..*Installed: "shop" \(list_orders/
+    )
+    const review = { employee: 'Ada', criteria: 'The sum is that of the orders in shop.' }
+    await expect(handIn({}, step({ review }))).rejects.toThrow(/"steps\[0\]\.review\.own_tools" does not list it/)
+    expect(store.listDrafts()).toEqual([])
+    // A longer word is another word.
+    expect((await handIn({}, step({ how: 'Ask the shopkeeper or see my-shop.' }))).plan.steps[0]!.ownTools).toEqual([])
+  })
+
+  it('lets the one who checks call what the plan lists for them, and nothing else', async () => {
+    const review = {
+      employee: 'Ada',
+      criteria: 'The sum is that of the orders in shop.',
+      own_tools: [{ name: 'shop', purpose: 'compare', operations: ['list_orders'] }]
+    }
+    const draft = await handIn({}, { steps: [{ employee: 'Ada', task: 'Write down the sum.', review }] })
+    expect(draft.plan.steps[0]!.review?.ownTools).toMatchObject([{ name: 'shop', mustUse: true, operations: [{ name: 'list_orders' }] }])
+    const [loop] = draft.definition.rootNode.steps
+    expect((loop as { body: unknown[] }).body[1]).toMatchObject({
+      id: 'step-1-review',
+      mustUseTools: [{ kind: 'mcp', name: 'shop', operations: ['list_orders'] }]
+    })
+    expect(store.getDraftGrants(draft.pipelineId)).toEqual([
+      expect.objectContaining({ nodeId: 'step-1-review', readOnly: true })
+    ])
   })
 
   it('tells the owner which calls still ask', async () => {

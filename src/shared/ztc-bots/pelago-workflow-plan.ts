@@ -64,6 +64,8 @@ export type PelagoWorkflowPlanStep = {
     criteria: string
     maxRounds: number
     ifStillFailing: 'ask_owner' | 'use_last'
+    /** Tools of the owner the one who checks calls themself; absent when there are none. */
+    ownTools?: PelagoWorkflowOwnTool[]
   }
   askOwnerAfter: boolean
 }

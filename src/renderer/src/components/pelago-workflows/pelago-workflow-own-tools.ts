@@ -21,7 +21,9 @@ export function ownToolsOfStep(
 }
 
 export function usesOwnTools(plan: PelagoWorkflowPlan): boolean {
-  return plan.steps.some((step) => ownToolsOfStep(step).length > 0)
+  return plan.steps.some(
+    (step) => ownToolsOfStep(step).length > 0 || (step.review?.ownTools?.length ?? 0) > 0
+  )
 }
 
 /** A tool of the owner's own without which a saved step is not done; the host keeps these with the step. */

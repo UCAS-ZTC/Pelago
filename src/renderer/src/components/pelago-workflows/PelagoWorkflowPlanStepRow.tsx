@@ -85,6 +85,11 @@ function ReviewLine({
               { count: review.maxRounds }
             )}
       </p>
+      {review.ownTools?.length ? (
+        <div className="mt-1.5">
+          <PelagoWorkflowOwnToolList tools={review.ownTools} />
+        </div>
+      ) : null}
     </Line>
   )
 }

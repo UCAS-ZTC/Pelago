@@ -17,6 +17,8 @@ export type SimpleWorkflowReviewInput = {
   criteria: string
   maxRounds?: number
   ifStillFailing?: 'ask_owner' | 'use_last'
+  /** Tools of the owner the one who checks calls themself. */
+  ownTools?: readonly PelagoWorkflowOwnTool[]
 }
 
 export type SimpleWorkflowStepInput = {

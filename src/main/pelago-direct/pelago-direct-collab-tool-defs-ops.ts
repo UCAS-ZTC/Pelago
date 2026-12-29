@@ -1,6 +1,30 @@
 // Pipeline & Shared Memory flat 4-dialect-safe JSON schemas for Pelago Direct native collaboration tools.
 import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
 
+const OWN_TOOLS_SCHEMA = {
+  type: 'array',
+  description:
+    "Tools the owner added themselves (see pipeline_list tools_of). The owner's yes covers exactly the operations named here.",
+  items: {
+    type: 'object',
+    properties: {
+      kind: { type: 'string', enum: ['mcp', 'skill', 'program'] },
+      name: { type: 'string', description: 'As it is installed.' },
+      purpose: { type: 'string', description: 'What the step uses it for.' },
+      operations: {
+        type: 'array',
+        description: 'For mcp: the operations the step may call.',
+        items: { type: 'string' }
+      },
+      must_use: {
+        type: 'boolean',
+        description: 'The step is not done without it (default: when the task names it).'
+      }
+    },
+    required: ['name', 'purpose']
+  }
+} as const
+
 export const PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'pipeline_list',
@@ -46,29 +70,7 @@ export const PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS: readonly ModelFabricIrTool
                   enum: ['web', 'browser', 'files', 'documents', 'programs', 'none']
                 }
               },
-              own_tools: {
-                type: 'array',
-                description:
-                  "Tools the owner added themselves (see pipeline_list tools_of). The owner's yes covers exactly the operations named here.",
-                items: {
-                  type: 'object',
-                  properties: {
-                    kind: { type: 'string', enum: ['mcp', 'skill', 'program'] },
-                    name: { type: 'string', description: 'As it is installed.' },
-                    purpose: { type: 'string', description: 'What the step uses it for.' },
-                    operations: {
-                      type: 'array',
-                      description: 'For mcp: the operations the step may call.',
-                      items: { type: 'string' }
-                    },
-                    must_use: {
-                      type: 'boolean',
-                      description: 'The step is not done without it (default: when the task names it).'
-                    }
-                  },
-                  required: ['name', 'purpose']
-                }
-              },
+              own_tools: OWN_TOOLS_SCHEMA,
               cautions: {
                 type: 'array',
                 description: 'What to mind in this step.',
@@ -80,6 +82,10 @@ export const PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS: readonly ModelFabricIrTool
                 properties: {
                   employee: { type: 'string', description: 'Name of who checks.' },
                   criteria: { type: 'string', description: 'What is checked, point by point.' },
+                  own_tools: {
+                    ...OWN_TOOLS_SCHEMA,
+                    description: "The owner's own tools the one who checks calls themself, in the same form."
+                  },
                   max_rounds: { type: 'integer', description: 'Tries in all, 1 to 5 (default 3).' },
                   if_still_failing: {
                     type: 'string',
@@ -127,7 +133,7 @@ export const PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS: readonly ModelFabricIrTool
           description: 'A short report in this chat after each run (default true); needs no step of its own.'
         }
       },
-      required: ['name', 'goal', 'steps', 'schedule']
+      required: ['name', 'goal', 'steps', 'assumptions', 'schedule']
     }
   },
   {

@@ -12,6 +12,8 @@ export type CreateCollabPipelineReviewArg = {
   criteria: string
   maxRounds?: number
   ifStillFailing?: 'ask_owner' | 'use_last'
+  /** What the one who checks calls themself, such as the orders the numbers came from. */
+  ownTools: OwnToolRequest[]
 }
 
 export type CreateCollabPipelineStepArg = {
@@ -191,7 +193,8 @@ function readReview(step: PlanFields): CreateCollabPipelineReviewArg | undefined
     employee: review.text('employee', 120),
     criteria: review.text('criteria', 3_000),
     maxRounds: review.count('max_rounds', 1, 5),
-    ifStillFailing: review.oneOf('if_still_failing', ['ask_owner', 'use_last'])
+    ifStillFailing: review.oneOf('if_still_failing', ['ask_owner', 'use_last']),
+    ownTools: readOwnTools(review)
   }
 }
 
@@ -234,6 +237,11 @@ export function parseCreatePipelineArgs(args: Record<string, unknown>): CreateCo
       askOwnerAfter: step.bool('ask_owner_after', false)
     })
   )
+  if (plan.raw('assumptions') === undefined) {
+    throw new Error(
+      '"assumptions" is missing: list what you decided yourself and the owner did not say, such as where a file goes or who checks; [] when there is nothing.'
+    )
+  }
   const pipelineId = plan.optText('pipeline_id', 80)
   const timezone = plan.optText('timezone', 64)
   return {

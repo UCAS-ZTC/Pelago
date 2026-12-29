@@ -161,7 +161,7 @@ describe('pipeline_create native tool', () => {
     const coerced = parseCreatePipelineArgs({
       name: '小模型参数兼容',
         goal: '给老板的成果',
-        schedule: 'manual',
+        assumptions: [], schedule: 'manual',
       steps: [
         {
           employee: '小王',
@@ -177,7 +177,7 @@ describe('pipeline_create native tool', () => {
       parseCreatePipelineArgs({
         name: '超限',
         goal: '给老板的成果',
-        schedule: 'manual',
+        assumptions: [], schedule: 'manual',
         steps: [{ employee: '小王', task: '写标语', review: { employee: '小李', criteria: 'ok', max_rounds: '9' } }]
       })
     ).toThrow('"steps[0].review.max_rounds" must be a whole number between 1 and 5')
@@ -240,7 +240,7 @@ describe('pipeline_create native tool', () => {
           parseCreatePipelineArgs({
             name: '标语流程',
         goal: '给老板的成果',
-        schedule: 'manual',
+        assumptions: [], schedule: 'manual',
             steps: [{ employee: '不存在的人', task: '写标语' }]
           })
         )
@@ -254,7 +254,7 @@ describe('pipeline_create native tool', () => {
           parseCreatePipelineArgs({
             name: '标语流程',
         goal: '给老板的成果',
-        schedule: 'manual',
+        assumptions: [], schedule: 'manual',
             steps: [{ employee: '小张', task: '写标语' }]
           })
         )
@@ -268,7 +268,7 @@ describe('pipeline_create native tool', () => {
           parseCreatePipelineArgs({
             name: '标语流程',
         goal: '给老板的成果',
-        schedule: 'manual',
+        assumptions: [], schedule: 'manual',
             steps: [
               {
                 employee: '小王',
@@ -311,7 +311,7 @@ describe('pipeline_create native tool', () => {
           }
         ],
         questions: ['店名'],
-        schedule: 'manual'
+        assumptions: [], schedule: 'manual'
       })
       expect(made).toMatchObject({ waitsForOwner: true, revision: 1, changesActiveWorkflow: false })
       const text = String(made.text)
@@ -325,7 +325,7 @@ describe('pipeline_create native tool', () => {
         name: '  店面标语制作  ',
         goal: '一句新标语',
         steps: [{ employee: '小王', task: '写一句新的标语' }],
-        schedule: 'manual'
+        assumptions: [], schedule: 'manual'
       })
       expect(next).toMatchObject({ pipelineId: made.pipelineId, revision: 2 })
       expect(await harness.pipeRemote.listDrafts()).toHaveLength(1)
@@ -343,7 +343,7 @@ describe('pipeline_create native tool', () => {
           name: '老板自己的流程',
           goal: '覆盖测试',
           steps: [{ employee: '小王', task: '覆盖测试' }],
-          schedule: 'manual'
+          assumptions: [], schedule: 'manual'
         })
       ).rejects.toThrow(/不会覆盖/)
       await expect(
@@ -352,7 +352,7 @@ describe('pipeline_create native tool', () => {
           name: '改名',
           goal: '覆盖测试',
           steps: [{ employee: '小王', task: '覆盖测试' }],
-          schedule: 'manual'
+          assumptions: [], schedule: 'manual'
         })
       ).rejects.toThrow(/belongs to the owner/)
     } finally {
@@ -379,6 +379,7 @@ describe('pipeline_create native tool', () => {
             name: '每日晨报',
             goal: '每个工作日早上 9 点有一份晨报',
             steps: [{ employee: '小王', task: '写今日晨报' }],
+            assumptions: [],
             schedule: '0 9 * * 1-5',
             timezone: 'Asia/Shanghai'
           })
@@ -414,7 +415,7 @@ describe('pipeline_create native tool', () => {
         parseCreatePipelineArgs({
           name: '组内协作流程',
         goal: '给老板的成果',
-        schedule: 'manual',
+        assumptions: [], schedule: 'manual',
           steps: [{ employee: '小王', task: '写周报' }],
           show_on_home: false
         })
@@ -431,7 +432,7 @@ describe('pipeline_create native tool', () => {
           parseCreatePipelineArgs({
             name: '组长首页流程',
         goal: '给老板的成果',
-        schedule: 'manual',
+        assumptions: [], schedule: 'manual',
             steps: [{ employee: '小王', task: '写周报' }],
             show_on_home: true
           })
@@ -446,7 +447,7 @@ describe('pipeline_create native tool', () => {
           parseCreatePipelineArgs({
             name: '越界流程',
         goal: '给老板的成果',
-        schedule: 'manual',
+        assumptions: [], schedule: 'manual',
             steps: [{ employee: '小赵', task: '写周报' }],
             show_on_home: false
           })
@@ -462,7 +463,7 @@ describe('pipeline_create native tool', () => {
           parseCreatePipelineArgs({
             name: '员工自建流程',
         goal: '给老板的成果',
-        schedule: 'manual',
+        assumptions: [], schedule: 'manual',
             steps: [{ employee: '小王', task: '写周报' }],
             show_on_home: false
           })
@@ -490,7 +491,7 @@ describe('pipeline_create native tool', () => {
       const services = createPelagoDirectCollabServices(harness.runtime)
       const rejected = await executeDirectCollabTool(
         'pipeline_create',
-        { name: '外部触发流程', goal: '测试', schedule: 'manual', steps: [{ employee: '小王', task: '写点东西' }] },
+        { name: '外部触发流程', goal: '测试', assumptions: [], schedule: 'manual', steps: [{ employee: '小王', task: '写点东西' }] },
         { sessionId: chief.chatSessionId!, initialBotId: chief.id, services, secrets: [] }
       )
       expect(rejected.isError).toBe(true)
@@ -501,7 +502,7 @@ describe('pipeline_create native tool', () => {
       turnForSpy.mockResolvedValue('owner')
       const ok = await executeDirectCollabTool(
         'pipeline_create',
-        { name: '纯文本返回检查', goal: '测试', schedule: 'manual', steps: [{ employee: '小王', task: '写一段介绍' }] },
+        { name: '纯文本返回检查', goal: '测试', assumptions: [], schedule: 'manual', steps: [{ employee: '小王', task: '写一段介绍' }] },
         { sessionId: chief.chatSessionId!, initialBotId: chief.id, services, secrets: [] }
       )
       expect(ok.isError).toBe(false)
