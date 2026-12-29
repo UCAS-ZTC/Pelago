@@ -15,7 +15,12 @@ import { dropKeptSecretsIn, keptSecretIn } from './pelago-kept-secrets'
 
 const MAX_ENTRIES = 200
 
-export type KeptSecretsForEntry = { secretRef?: string; secondarySecretRef?: string }
+export type KeptSecretsForEntry = {
+  secretRef?: string
+  secondarySecretRef?: string
+  /** The codes stay valid until the caller drops them: more has to be saved before they are used up. */
+  isKeptOn?: boolean
+}
 
 export type VaultEntryUpsert = {
   entry: StoredVaultEntry
@@ -59,10 +64,8 @@ export function upsertVaultEntryIn(
     payload.entries.unshift(entry)
     pushVaultAudit(payload, 'created', entry.id, entry.label, `category=${entry.category}`)
   }
-  const taken = dropKeptSecretsIn(
-    payload,
-    [kept.secretRef, kept.secondarySecretRef].filter((ref) => ref !== undefined)
-  )
+  const refs = [kept.secretRef, kept.secondarySecretRef].filter((ref) => ref !== undefined)
+  const taken = kept.isKeptOn ? 0 : dropKeptSecretsIn(payload, refs)
   return {
     entry,
     change: existing ? (aclChanged ? 'acl_changed' : 'updated') : 'created',

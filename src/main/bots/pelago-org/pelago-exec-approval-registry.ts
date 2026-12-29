@@ -1,5 +1,5 @@
 // Process-wide in-memory waiter registry bridging suspended execution tool calls to durable governance proposals.
-import type { PelagoExecutionGovernanceAction } from '../../../shared/ztc-bots/pelago-governance-contract'
+import type { PelagoGovernanceAction } from '../../../shared/ztc-bots/pelago-governance-contract'
 import { isSameVaultCall } from '../../../shared/ztc-bots/pelago-credential-vault-calls'
 import type { VaultStandingCallRequest } from '../pelago-vault/pelago-credential-vault-owner-words'
 import {
@@ -21,7 +21,7 @@ type PendingExecutionWaiter = {
   sessionId: string
   botId: string
   delegationId: string | null
-  action: PelagoExecutionGovernanceAction
+  action: PelagoGovernanceAction
   fingerprint: string
   createdAt: number
   /** Set when one approval may cover the whole matter this request belongs to. */
@@ -74,7 +74,7 @@ export function registerExecutionApprovalWaiter(input: {
   sessionId: string
   botId: string
   delegationId?: string | null
-  action: PelagoExecutionGovernanceAction
+  action: PelagoGovernanceAction
   fingerprint: string
   matter?: ApprovalMatter
   vaultCall?: VaultStandingCallRequest
@@ -166,7 +166,7 @@ export function getPendingExecutionApprovalWaiter(proposalId: string): {
   sessionId: string
   botId: string
   delegationId: string | null
-  action: PelagoExecutionGovernanceAction
+  action: PelagoGovernanceAction
   fingerprint: string
   createdAt: number
   matter?: ApprovalMatter

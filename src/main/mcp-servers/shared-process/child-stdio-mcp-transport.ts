@@ -5,6 +5,16 @@ import { ReadBuffer, serializeMessage } from '@modelcontextprotocol/sdk/shared/s
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js'
 import type { JSONRPCMessage } from '@modelcontextprotocol/sdk/types.js'
 
+/** One command server ready to start. */
+export type SharedMcpLaunch = {
+  program: string
+  args: readonly string[]
+  env: Record<string, string>
+  cwd: string
+  /** Started with a saved key, which its own output could repeat: that is not logged. */
+  holdsKeys?: boolean
+}
+
 export class ChildStdioMcpTransport implements Transport {
   onclose?: () => void
   onerror?: (error: Error) => void
@@ -74,7 +84,15 @@ export class ChildStdioMcpTransport implements Transport {
 const STDERR_LOG_BUDGET_BYTES = 4 * 1024
 
 /** The first few KiB of what the child writes to stderr, as warnings under its name. */
-export function logChildStderr(name: string, child: ChildProcessWithoutNullStreams): void {
+export function logChildStderr(
+  name: string,
+  child: ChildProcessWithoutNullStreams,
+  holdsKeys = false
+): void {
+  if (holdsKeys) {
+    child.stderr.resume().on('error', () => {})
+    return
+  }
   let budget = STDERR_LOG_BUDGET_BYTES
   child.stderr.on('data', (chunk: Buffer) => {
     if (budget <= 0) {

@@ -9,6 +9,7 @@ import type {
 import type { PelagoVerificationVerdict } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { ZtcCardStatus } from '../../shared/ztc-cards/ztc-card-types'
 import type { ManagerAnswer } from '../bots/pelago-org/pelago-approval-manager-answer'
+import type { CompanyToolAsker } from '../bots/pelago-company-tools/pelago-company-tool-ask'
 import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance'
 import type { PelagoDirectA2aPrecheckResult } from './pelago-direct-collab-a2a-ops'
 import type { PelagoPipelineRunControl } from '../bots/pelago-pipelines/pelago-pipeline-bot-auth'
@@ -190,6 +191,11 @@ export type PelagoDirectCollabServices = {
       readonlyAllowedFiles?: readonly string[]
       secrets?: readonly string[]
     }
+  ) => Promise<Record<string, unknown>>
+  /** Asks the owner, saves and tries the tool; answers what the employee reads. */
+  addCompanyTool?: (
+    caller: PelagoDirectCollabCaller,
+    input: Pick<CompanyToolAsker, 'signal' | 'onNotice'> & { draft: unknown }
   ) => Promise<Record<string, unknown>>
   draftEmail?: (
     caller: PelagoDirectCollabCaller,

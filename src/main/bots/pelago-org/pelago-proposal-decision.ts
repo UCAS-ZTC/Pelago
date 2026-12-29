@@ -31,7 +31,9 @@ const DESKTOP_ONLY_PROPOSAL_ACTIONS: ReadonlySet<PelagoGovernanceAction> = new S
   'event_rule.upsert',
   'event_rule.toggle',
   'event_rule.delete',
-  'shared_defaults.set'
+  'shared_defaults.set',
+  // It spends the owner's key.
+  'company_tool.save'
 ])
 
 export function isDesktopOnlyGovernanceProposalAction(action: PelagoGovernanceAction): boolean {
@@ -277,7 +279,10 @@ async function decideAndApplyPelagoProposalLocked(
       throw error
     }
   }
-  if (input.decision === 'rejected' && isPelagoExecutionGovernanceAction(decided.action)) {
+  if (
+    input.decision === 'rejected' &&
+    (isPelagoExecutionGovernanceAction(decided.action) || decided.action === 'company_tool.save')
+  ) {
     resolveExecutionApprovalWaiter(decided.proposalId, {
       approved: false,
       note: input.note ?? null,
