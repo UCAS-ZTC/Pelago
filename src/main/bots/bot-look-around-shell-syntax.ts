@@ -6,8 +6,9 @@ import { ORCA_CLI_SHELL_LAUNCHER } from '../../shared/cli/orca-cli-display-comma
 /** The shell a command runs in: Bash (or Codex's sh wrapper), or Claude's PowerShell tool on Windows. */
 export type LookAroundShell = 'bash' | 'powershell'
 
-/** A shell can read nothing else into these: no globs, braces, tildes, history or expansion. */
-const PLAIN_WORD = /^[A-Za-z0-9._/:=@,+-]+$/
+/** A shell can read nothing else into these: no globs, braces, tildes, history or expansion. Chinese
+ *  characters are plain too, since employees and folders are often named with them. */
+const PLAIN_WORD = /^[A-Za-z0-9\u4E00-\u9FFF._/:=@,+-]+$/
 
 /** PowerShell reads curly quotes as quotes and these dashes as `-`, so a quoted value could close
  *  early; refused in both shells, since a command string may reach either. */
@@ -119,8 +120,17 @@ export function withCanonicalCli(command: string, shell: LookAroundShell): strin
 /** Whether every part of a chain names Pelago's own CLI or `gh`, and nothing wraps them. A caller with
  *  stricter rules for other programs still has to hold each part to the allow-list. */
 export function runsOnlyOwnCliOrGh(command: string): boolean {
+  return everyPartRuns(command, /^(?:orca|gh)[ \t]/)
+}
+
+/** The same for Pelago's own CLI alone. */
+export function runsOnlyOwnCli(command: string): boolean {
+  return everyPartRuns(command, /^orca[ \t]/)
+}
+
+function everyPartRuns(command: string, program: RegExp): boolean {
   return chainParts(trimBlanks(command)).every((part) =>
-    /^(?:orca|gh)[ \t]/.test(withCanonicalCli(part, 'bash'))
+    program.test(withCanonicalCli(part, 'bash'))
   )
 }
 

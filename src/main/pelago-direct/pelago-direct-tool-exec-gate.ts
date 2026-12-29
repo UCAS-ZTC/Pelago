@@ -106,7 +106,8 @@ export async function evaluateExecutionGovernanceGate(
     isAuthorizedSharedDeliverableWrite: isAuthorizedSharedDeliverableMutation,
     mcpMeta,
     webAccessPolicy: ctx.webAccessPolicy,
-    vaultSecrets: ctx.secrets
+    vaultSecrets: ctx.secrets,
+    readOnlyMode: ctx.readOnlyMode
   })
 
   if (decision.mode === 'pass') {

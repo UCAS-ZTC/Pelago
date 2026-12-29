@@ -26,6 +26,7 @@ import {
   isSafeSingleGovernedBotCommand,
   isSafeSingleStructuredWorkerCommand
 } from './pelago-direct-bot-report-command'
+import { isOwnCliRead } from './pelago-direct-own-cli-read'
 import { isOwnWorkingFile, isProtectedDirectRead } from './pelago-direct-plain-read'
 import { isStrictReadOnlyShellCommand } from './pelago-direct-readonly-shell'
 import {
@@ -297,6 +298,7 @@ export function classifyDirectToolPolicy(
   ) {
     return { decision: 'allow' }
   }
+  if (toolName === 'run_shell' && isOwnCliRead(rawCmd, ctx)) { return { decision: 'allow' } }
   const sessionHasFileWrites =
     ctx.hasSessionFileWrites === true ||
     (ctx.hasSessionFileWrites !== false && Boolean(ctx.sessionId) && hasDirectSessionFileWrites(ctx.sessionId!))

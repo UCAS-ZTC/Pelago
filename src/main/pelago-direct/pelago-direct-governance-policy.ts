@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import type { PelagoExecutionGovernanceAction } from '../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
+import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import { isGitCommitShellCommand } from '../bots/pelago-org/pelago-exec-git-rollback'
 import { classifyA2aDelegateGovernanceGate } from './pelago-direct-a2a-governance'
 import {
@@ -34,6 +35,7 @@ import {
 import { isStrictReadOnlyShellCommand } from './pelago-direct-readonly-shell'
 import type { PelagoDirectPermissionMode } from './pelago-direct-tool-definitions'
 import { hasDirectSessionFileWrites } from './pelago-direct-tool-registry'
+import { isOwnCliRead, isRewritableOwnCliRead, OWN_CLI_READ_REWRITE_REASON } from './pelago-direct-own-cli-read'
 import { classifyVaultProxyGovernanceGate } from './pelago-direct-vault-governance'
 import { classifyWebAccessGovernanceGate } from './pelago-direct-web-governance'
 import {
@@ -149,6 +151,7 @@ export function classifyExecutionGovernanceGate(input: {
   webAccessPolicy?: PelagoWebAccessPolicy
   vaultSecrets?: readonly string[]
   platform?: NodeJS.Platform
+  readOnlyMode?: ReadOnlySessionMode | null
 }): ExecutionGovernanceDecision {
   // Engineering Mode personal IDE chats are governed by standard user IDE controls, not Company bot governance.
   if (!input.isCompanyBot) {
@@ -280,8 +283,15 @@ export function classifyExecutionGovernanceGate(input: {
 
   // Shell commands (`run_shell`)
   const rawCmd = readStr(input.args, 'command')
-  if (!rawCmd || isStrictReadOnlyShellCommand(rawCmd, { actsForOwner: input.actsForOwner })) {
+  if (
+    !rawCmd ||
+    isStrictReadOnlyShellCommand(rawCmd, { actsForOwner: input.actsForOwner }) ||
+    isOwnCliRead(rawCmd, input)
+  ) {
     return { mode: 'pass' }
+  }
+  if (isRewritableOwnCliRead(rawCmd, input)) {
+    return { mode: 'deny', reason: OWN_CLI_READ_REWRITE_REASON }
   }
   const isIsolatedCommit =
     isGitCommitShellCommand(rawCmd) && Boolean(input.isIsolatedGitWorktree)

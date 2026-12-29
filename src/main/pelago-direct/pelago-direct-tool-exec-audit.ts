@@ -17,6 +17,7 @@ import {
   type PelagoBrowserAuditMeta
 } from './pelago-direct-browser-governance'
 import { isStrictReadOnlyShellCommand } from './pelago-direct-governance-policy'
+import { isOwnCliRead } from './pelago-direct-own-cli-read'
 import { sanitizeMcpSingleLineLabel } from './pelago-direct-mcp-schema'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import type { DirectToolDispatchContext } from './pelago-direct-tool-dispatch'
@@ -99,6 +100,7 @@ export async function capturePreExecutionAuditState(
     const skipFingerprint =
       !command ||
       isStrictReadOnlyShellCommand(command) ||
+      isOwnCliRead(command, ctx) ||
       isSafeSingleGovernedBotCommand(command) ||
       isSafeSingleStructuredWorkerCommand(command)
     const workspaceBefore = skipFingerprint
@@ -272,6 +274,7 @@ export async function recordPostExecutionAudit(
     if (
       !command ||
       isStrictReadOnlyShellCommand(command) ||
+      isOwnCliRead(command, ctx) ||
       isSafeSingleGovernedBotCommand(command) ||
       isSafeSingleStructuredWorkerCommand(command)
     ) {
