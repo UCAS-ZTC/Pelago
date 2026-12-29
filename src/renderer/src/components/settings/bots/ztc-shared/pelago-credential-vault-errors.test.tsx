@@ -38,7 +38,13 @@ vi.mock('@/i18n/use-translate', () => ({
 }))
 
 vi.mock('@/components/pelago-org/pelago-org-client', () => ({
-  fetchPelagoOrgState: vi.fn(async () => ({ departments: [] }))
+  fetchPelagoOrgState: vi.fn(async () => ({ departments: [] })),
+  usePelagoOrgState: () => ({ state: null, refresh: vi.fn() }),
+  decidePelagoProposal: vi.fn()
+}))
+
+vi.mock('@/lib/company-tool/use-company-tool-rows', () => ({
+  useCompanyToolRows: () => ({ rows: [], readAt: 0, failed: false, reload: async () => undefined })
 }))
 
 vi.mock('./pelago-credential-vault-client', async (importOriginal) => {
@@ -183,7 +189,7 @@ describe('PelagoCredentialVaultTab fail-closed localized UI', () => {
     })
     expect(screen.queryByText(/refusing to unlock vault/i)).toBeNull()
 
-    const addBtn = screen.getByRole('button', { name: pelagoZh.pelago.vault.addBtn })
+    const addBtn = screen.getByRole('button', { name: pelagoZh.pelago.companyTool.addMyself })
     const auditBtn = screen.getByRole('button', { name: pelagoZh.pelago.vault.auditBtn })
     expect((addBtn as HTMLButtonElement).disabled).toBe(true)
     expect((auditBtn as HTMLButtonElement).disabled).toBe(true)

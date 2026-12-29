@@ -527,7 +527,7 @@
         "server": "More commands and file copies on this server run without asking.",
         "service": "This address of the saved service can be called again without asking.",
         "approveAddress": "Approve, and do not ask about this address again",
-        "addressEffect": "Every employee who may use this key can send to {{address}} ({{method}}) from now on, and you are not asked. You can take it back under Passwords & Keys.",
+        "addressEffect": "Every employee who may use this key can send to {{address}} ({{method}}) from now on, and you are not asked. You can take it back under Tools and keys.",
         "addressToast": "Approved. You are not asked about this address again."
       },
       "approvalLabel": {
@@ -2417,6 +2417,226 @@
     }
   },
   "pelago": {
+    "keptSecret": {
+      "password": "Password",
+      "key": "Key",
+      "privateKey": "Private key",
+      "kept": "The password is stored safely. The employee only sees a code.",
+      "undo": "Undo, send it as it is",
+      "pasteFailed": "The password in this text could not be stored safely, so the text is not in the box yet.",
+      "sendFailed": "The password in this message could not be stored safely, so the message was not sent.",
+      "tryAgain": "Try again",
+      "pasteAsIs": "Put it in as it is",
+      "sendAsIs": "Send it as it is"
+    },
+    "companyTool": {
+      "add": "Add a tool",
+      "desc": "Hand it over once, and every employee you allow can use it without seeing the password.",
+      "editServer": "Change the server",
+      "paste": {
+        "label": "Paste what you were given, just as it is",
+        "placeholder": "ssh root@203.0.113.7 -p 22\nPassword: …",
+        "hint": "The login of a server, an address with its key, a curl command, or the settings of a connected tool (MCP)."
+      },
+      "recognized": "Recognized: {{names}}",
+      "unknown": "Pelago does not recognize this. {{name}} can look it up and set it up for you; passwords are taken out first.",
+      "unknownAlone": "Pelago does not recognize this. You can fill in the details yourself.",
+      "byHand": "Nothing to paste?",
+      "byHandServer": "Fill in a server",
+      "byHandOther": "Fill in something else",
+      "handOver": {
+        "button": "Leave it to {{name}}",
+        "preface": "Please register this as a tool of the company, so that everybody can use it. Try it once and tell me what came of it:"
+      },
+      "keepFailed": "The password could not be stored safely. Nothing was sent.",
+      "secretFound": "The password or key was recognized. It is stored encrypted on this computer, and no employee sees it.",
+      "secretAgain": "The address or the account changed. Enter the password or key again: a saved one is never sent to another machine.",
+      "save": "Save and try once",
+      "saving": "Saving and trying…",
+      "saveFailed": "It could not be saved.",
+      "tryFailed": "It could not be tried just now.",
+      "done": "Saved, and it works. Employees can use it from now on.",
+      "doneButFailed": "Saved, but the try did not work.",
+      "tryAgain": "Try again",
+      "tryAgainNamed": "Try again: {{name}}",
+      "change": "Change",
+      "close": "Done",
+      "discardTitle": "Close without saving?",
+      "discardDesc": "What you pasted is not stored anywhere yet.",
+      "kind": {
+        "computer": "Server",
+        "webService": "Web service",
+        "toolServer": "Tool server"
+      },
+      "signIn": {
+        "key": "Private key",
+        "password": "Password"
+      },
+      "fact": {
+        "address": "Address",
+        "account": "Account",
+        "signIn": "Signs in with",
+        "key": "Key",
+        "command": "Runs on this computer",
+        "settings": "Gets"
+      },
+      "keyGoes": {
+        "bearer": "Sent along as “Authorization: Bearer”",
+        "header": "Sent along as “{{name}}”",
+        "query": "In the address, as “{{name}}”",
+        "basic": "As the password of the account “{{name}}”"
+      },
+      "field": {
+        "name": "Name",
+        "port": "Port (usually 22)",
+        "accountGuess": "It was not in the text. Most servers use root.",
+        "method": "Way",
+        "keyGoes": "How the service wants its key",
+        "keyGoesGuess": "It was not in the text. If you are not sure, leave the first one and try it.",
+        "keyName": "What the service calls the key",
+        "howToUse": "How to use it (optional, employees read this)"
+      },
+      "way": {
+        "bearer": "The usual way (Authorization: Bearer)",
+        "header": "Under a name of its own, such as x-api-key",
+        "query": "At the end of the address",
+        "basic": "As account and password"
+      },
+      "secret": {
+        "server": "Password, or the whole private key",
+        "service": "Key of the service",
+        "saved": "Leave it empty to keep the saved one.",
+        "hint": "Stored encrypted on this computer. No employee sees it."
+      },
+      "free": {
+        "server": "This machine is only for employees: do not ask me",
+        "serverHint": "Off: looking around is free, and you are asked once before something is changed.",
+        "service": "Do not ask me before calling this address",
+        "serviceHint": "Off: you are asked before something is sent, and can then allow it for good."
+      },
+      "suggest": {
+        "server": "A server for our work: run programs, build, test and host things here. Keep each task in a folder of its own and clean up afterwards.",
+        "service": "What the service is for, what to send and what comes back.",
+        "tool": "What these tools are for and when to use them.",
+        "take": "Use the suggestion"
+      },
+      "server": {
+        "trust": "I reinstalled it, trust it again"
+      },
+      "problem": {
+        "unreachable": "The server could not be reached. Check the address and the port, and whether the server is running.",
+        "refused": "The server did not accept the account, the password or the key. Check them, then save them again.",
+        "key_unreadable": "The private key could not be read. It is not a complete private key, or its passphrase is missing or wrong.",
+        "one_time_code": "The server asks for a one-time code at every sign-in, which only a person can give. Employees cannot use it.",
+        "host_key_changed": "Another machine answers at this address than before. The password was not sent to it.",
+        "timed_out": "The server did not answer in time.",
+        "changed": "The server was changed or removed in Pelago meanwhile. Try again.",
+        "missing_secret": "No password or key is saved for this server.",
+        "lost": "The connection to the server broke off."
+      },
+      "refused": {
+        "address": "Check the address: it has to be complete, start with https:// and hold no password.",
+        "server": "Check the address, the port and the account of the server.",
+        "secret": "The password or key is missing or does not fit. Enter it again.",
+        "words": "Something that looks like a password stands in the name or under “How to use it”. Employees read that; take it out.",
+        "run": "Something in these settings looks like a password that was not recognized. Fill it in yourself, or leave it to an employee.",
+        "gone": "This tool was removed meanwhile. Add it again."
+      },
+      "page": {
+        "title": "Tools and keys",
+        "desc": "Servers, web services and accounts that employees may use for their work. Passwords and keys are stored encrypted on this computer; employees and AI models never see them. Bank cards, payment PINs and wallet phrases are not accepted.",
+        "emptyTitle": "No tools yet"
+      },
+      "tell": "Send to {{name}}",
+      "tellHint": "Paste the login or key you were given, and say: register it as a tool of the company",
+      "addMyself": "Add it myself",
+      "nobody": "Nobody yet",
+      "state": {
+        "waiting": "Waiting for your yes",
+        "trying": "Being tried",
+        "works": "Works",
+        "fails": "Does not work",
+        "notTried": "Not tried yet",
+        "off": "Switched off"
+      },
+      "why": {
+        "unreachable": "It cannot be reached.",
+        "passwordRefused": "The password or key is not right.",
+        "keyRefused": "The key is not accepted.",
+        "missing": "The password or key is missing.",
+        "identity": "Another server answers than before.",
+        "timedOut": "It did not answer in time.",
+        "noStart": "It does not start.",
+        "other": "Something went wrong."
+      },
+      "todo": {
+        "unreachableServer": "The server may be switched off, or the address is wrong.",
+        "unreachable": "Check the address and your internet connection.",
+        "passwordRefused": "Enter another one.",
+        "keyRefused": "It may have expired. Enter another one.",
+        "missing": "Enter it once.",
+        "identity": "If you reinstalled it, trust it again. If not, somebody may be standing in between; the password was not sent.",
+        "timedOut": "Try it again in a while.",
+        "noStart": "See the message under Details, or ask an employee to look at it.",
+        "other": "See the message under Details."
+      },
+      "logins": {
+        "title": "Logins that are only stored",
+        "desc": "Employees cannot use these for anything; they are kept for you."
+      },
+      "table": {
+        "title": "Company tools",
+        "empty": "Send {{name}} the login of a server or the key of a service in the chat, and it is set up for everybody. For example: “This is our server: ssh root@203.0.113.7, password … Register it as a tool of the company.” You can also add it yourself.",
+        "emptyAlone": "Add a server or a service with its key once, and every employee you allow can work with it.",
+        "failed": "The list of tools could not be read.",
+        "tool": "Tool",
+        "state": "State",
+        "who": "Who may use it",
+        "addedBy": "Registered by",
+        "lastUse": "Last used",
+        "actions": "Actions",
+        "you": "You",
+        "uses": "{{count}} times in 7 days",
+        "unused": "Not used yet",
+        "asks": "Asks you before changes",
+        "asksNot": "Does not ask you",
+        "review": "Look and confirm",
+        "reviewDesc": "Nothing is saved before you say yes.",
+        "answered": "This was answered already.",
+        "newSecret": "Enter it again",
+        "try": "Try once: {{name}}",
+        "change": "Change: {{name}}",
+        "delete": "Delete: {{name}}",
+        "details": "Details: {{name}}",
+        "detailsShort": "Details",
+        "deleteAsk": "Delete “{{name}}”? Employees cannot use it any more, and its password is deleted.",
+        "open": "See the table of tools",
+        "openAll": "See all tools of the company and their state"
+      },
+      "sheet": {
+        "title": "Let the company use “{{name}}”?",
+        "changeTitle": "Change the tool “{{name}}” of the company?",
+        "from": "From {{name}}",
+        "what": "What it is",
+        "newName": "New name",
+        "secret": "Password",
+        "secretGoesTo": "Is sent to {{host}} only",
+        "secretToProgram": "Is given to this program on this computer only",
+        "who": "Who may use it",
+        "everyone": "All employees, also those hired later",
+        "asks": "Asks you",
+        "asksNever": "No, employees use it without asking",
+        "asksOnce": "Once before something is changed; looking is free",
+        "asksSend": "Before something is sent",
+        "how": "How to use it",
+        "unknownHost": "The address {{host}} was not in what you pasted. Check it before you agree: your password is sent there.",
+        "approve": "Agree and try it once",
+        "reject": "No",
+        "look": "Look and decide",
+        "approvedToast": "Agreed. It is being saved and tried.",
+        "rejectedToast": "Nothing was saved."
+      }
+    },
     "workNotice": {
       "result": "Report",
       "unfinished": "Not finished",
@@ -3380,8 +3600,8 @@
         "imChannelsDesc": "Configure Feishu long connection or Telegram Bot polling for zero-public-IP mobile remote control.",
         "a2aTitle": "Cross-Team A2A",
         "a2aDesc": "Expose verified read-only SOP skills and connect external A2A peer teams.",
-        "vaultTitle": "Credential Vault",
-        "vaultDesc": "Store encrypted non-payment API tokens and service credentials in your OS keyring.",
+        "vaultTitle": "Tools and keys",
+        "vaultDesc": "Servers, web services, passwords and keys that employees may use, stored encrypted on this computer.",
         "pipelinesTitle": "Workflows",
         "pipelinesDesc": "Have several employees do a job in fixed steps, with checks and a redo when a check fails.",
         "openWorkspaceCta": "Open →"
@@ -3773,7 +3993,7 @@
         "storagePath": "Local folder",
         "charsShort": "{{count}} chars"
       },
-      "tabVault": "Passwords and keys",
+      "tabVault": "Tools and keys",
       "soul": {
         "saved": "Saved",
         "unsaved": "Unsaved",
@@ -3793,10 +4013,7 @@
         "skillsCount": "{{count}} skills"
       },
       "vault": {
-        "guardKeychain": "OS Keychain sealed",
-        "guardMetadata": "Metadata-only bot ACL",
-        "guardNoPayment": "Payment data blocked",
-        "showingCount": "Showing {{shown}} / {{total}} accounts"
+        "showingCount": "Showing {{shown}} / {{total}}"
       }
     },
     "events": {
@@ -5944,19 +6161,15 @@
       "title": "Passwords & Keys Vault",
       "encryptedBadge": "Encrypted by OS",
       "auditBtn": "Activity Log",
-      "addBtn": "Add Account",
-      "securitySummary": "Passwords and API keys are encrypted locally on this computer. They are never exported in backups and never shown in plaintext to AI models or tools. Authorized employees can call approved websites through this computer without seeing the secret, and revoking access takes effect immediately. Bank cards, payment PINs, and crypto seed phrases are blocked. Use ${vault:<alias>} in Connected Tools (MCP).",
       "unavailableTitle": "OS encryption is unavailable — Vault locked",
       "unavailableDesc": "Pelago refuses to store personal credentials without OS keychain/DPAPI encryption.",
       "loadFailed": "Could not open passwords and keys.",
       "auditHeading": "Recent Activity (No Secrets Logged)",
       "auditCount": "{{count}} entries",
       "auditEmpty": "No activity recorded yet.",
-      "searchPlaceholder": "Search accounts, aliases, services, or websites…",
+      "searchPlaceholder": "Search by name, address or account…",
       "loading": "Opening local vault…",
-      "emptyFiltered": "No matching credentials found.",
-      "emptyTitle": "No saved accounts or keys yet",
-      "emptyDesc": "Store API keys and service logins encrypted on this computer. Authorize specific departments or employees so they can call services safely without ever seeing your password.",
+      "emptyFiltered": "Nothing matches.",
       "deletedToast": "Deleted “{{name}}”.",
       "deleteFailed": "Delete failed.",
       "cat": {

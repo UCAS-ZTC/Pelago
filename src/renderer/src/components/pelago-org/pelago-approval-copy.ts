@@ -15,6 +15,7 @@ import type {
 } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import { PelagoVaultStandingCallSchema } from '../../../../shared/ztc-bots/pelago-credential-vault-calls'
 import { memoryNotesOf } from '../../../../shared/ztc-bots/pelago-memory-notes'
+import { companyToolAsk } from './pelago-company-tool-ask'
 import {
   workflowGateAsk,
   workflowGateHeadline,
@@ -53,6 +54,8 @@ export const APPROVAL_EFFECT_COPY: Record<ApprovalEffectKey, string> = {
   a2a_invoke: 'The task, with secrets removed, goes to the external team and cannot be taken back.',
   pipeline_gate: 'The pipeline continues with its next step.',
   memory_notes: 'The notes are added to the memory. You can undo it from the audit log.',
+  company_tool:
+    'It is saved and tried right away. The employees you allow can use it from then on; none of them sees the password or key.',
   org_change: 'The change takes effect right away.'
 }
 
@@ -129,6 +132,12 @@ export function approvalHeadline(
 ): string {
   const kind = pelagoApprovalRequestKind(proposal)
   const actor = proposalActorWords(proposal.actorBotName)
+  if (kind === 'company_tool') {
+    const tool = companyToolAsk(proposal, t)
+    if (tool) {
+      return tool.headline
+    }
+  }
   if (kind === 'pipeline_gate') {
     return workflowGateHeadline(proposal.actorBotName, t)
   }
@@ -212,7 +221,7 @@ export function approvalAddressEffect(
   return call
     ? t(
         'ztc.org.matter.addressEffect',
-        'Every employee who may use this key can send to {{address}} ({{method}}) from now on, and you are not asked. You can take it back under Passwords & Keys.',
+        'Every employee who may use this key can send to {{address}} ({{method}}) from now on, and you are not asked. You can take it back under Tools and keys.',
         call
       )
     : null

@@ -22,6 +22,7 @@ export function PelagoCredentialVaultAclPicker({
   bots,
   deptIds,
   botIds,
+  withoutPrivate = false,
   onVisibilityChange,
   onToggleDept,
   onToggleBot
@@ -31,6 +32,8 @@ export function PelagoCredentialVaultAclPicker({
   bots: readonly Bot[]
   deptIds: readonly string[]
   botIds: readonly string[]
+  /** For what only makes sense shared. */
+  withoutPrivate?: boolean
   onVisibilityChange: (next: PelagoVaultVisibility) => void
   onToggleDept: (deptId: string) => void
   onToggleBot: (botId: string) => void
@@ -64,9 +67,11 @@ export function PelagoCredentialVaultAclPicker({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="owner_only">
-              {t('pelago.vault.visOwnerOnly', 'Private (Hidden from all employees)')}
-            </SelectItem>
+            {withoutPrivate ? null : (
+              <SelectItem value="owner_only">
+                {t('pelago.vault.visOwnerOnly', 'Private (Hidden from all employees)')}
+              </SelectItem>
+            )}
             <SelectItem value="all_bots">
               {t('pelago.vault.visAllBots', 'All employees (also those hired later)')}
             </SelectItem>

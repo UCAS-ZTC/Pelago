@@ -12,7 +12,9 @@ export function vaultAccessWords(
   names: { deptNameById: ReadonlyMap<string, string>; botNameById: ReadonlyMap<string, string> },
   t: Translate
 ): { isShared: boolean; text: string } {
-  const isUsable = Boolean(entry.proxy?.enabled && entry.proxy.allowedHosts.length > 0)
+  const isUsable = Boolean(
+    entry.computer || entry.toolServer || (entry.proxy?.enabled && entry.proxy.allowedHosts.length > 0)
+  )
   if (entry.visibility === 'all_bots') {
     return {
       isShared: true,

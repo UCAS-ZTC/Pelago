@@ -72,10 +72,10 @@ function buildDomainJumpEntries(
     },
     {
       id: 'jump-team-vault',
-      title: t('pelago.settings.search.vaultTitle', 'Credential Vault'),
+      title: t('pelago.settings.search.vaultTitle', 'Tools and keys'),
       domainLabel: teamLabel,
       icon: KeyRound,
-      keywords: ['vault', 'credential', 'credentials', '凭据', '凭据档案', '凭据库', '钥匙串', '憑證', '憑證檔案', '憑證庫', '鑰匙圈'],
+      keywords: ['tool', 'server', 'vps', 'ssh', 'password', 'key', '工具', '服务器', '密码', '密钥', '伺服器', '密碼', '金鑰', 'vault', 'credential', 'credentials', '凭据', '凭据档案', '凭据库', '钥匙串', '憑證', '憑證檔案', '憑證庫', '鑰匙圈'],
       run: () => exitSettingsAndRun((s) => s.openZtcDashboardPage('shared', { sharedTab: 'vault' }))
     },
     {

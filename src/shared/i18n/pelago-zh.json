@@ -3290,7 +3290,7 @@
         "server": "在这台服务器上执行其他命令、传输文件时不再询问。",
         "service": "可以继续向这个服务的这个地址发送请求，不再询问。",
         "approveAddress": "批准，以后这个地址不再问",
-        "addressEffect": "以后能用这个密钥的员工都可以向 {{address}}（{{method}}）发送请求，不再问你。可以在「密码和密钥」里取消。",
+        "addressEffect": "以后能用这个密钥的员工都可以向 {{address}}（{{method}}）发送请求，不再问你。可以在「工具和密钥」里取消。",
         "addressToast": "已批准。以后这个地址不再问你。"
       },
       "approvalLabel": {
@@ -3719,7 +3719,7 @@
         "notSet": "未设置"
       },
       "memory": {
-        "secretRefused": "这看起来是真的密码或密钥，不能写进记忆。请让老板在“共享大脑 → 密码和密钥”里保存。"
+        "secretRefused": "这看起来是真的密码或密钥，不能写进记忆。请让老板在“共享大脑 → 工具和密钥”里保存。"
       },
       "workflowGate": {
         "agree": "同意，继续",
@@ -6070,6 +6070,226 @@
     }
   },
   "pelago": {
+    "keptSecret": {
+      "password": "密码",
+      "key": "密钥",
+      "privateKey": "私钥",
+      "kept": "密码已收好，员工只看到代号",
+      "undo": "撤销，照原样发",
+      "pasteFailed": "这段文字里的密码没能收好，所以还没放进输入框。",
+      "sendFailed": "消息里的密码没能收好，所以还没发出去。",
+      "tryAgain": "再试一次",
+      "pasteAsIs": "照原样放进来",
+      "sendAsIs": "照原样发"
+    },
+    "companyTool": {
+      "add": "添加工具",
+      "desc": "交一次就行。你允许的员工都能用，但谁也看不到密码。",
+      "editServer": "修改服务器",
+      "paste": {
+        "label": "把拿到的配置原样贴进来",
+        "placeholder": "ssh root@203.0.113.7 -p 22\n密码：…",
+        "hint": "服务器登录信息、网址和密钥、curl、MCP 配置都可以。"
+      },
+      "recognized": "认出来了：{{names}}",
+      "unknown": "没认出来这是什么。{{name}}可以去查清楚并帮你弄好，密码会先取出来。",
+      "unknownAlone": "没认出来这是什么。你可以自己填。",
+      "byHand": "没有可以贴的？",
+      "byHandServer": "我来填一台服务器",
+      "byHandOther": "我自己填别的",
+      "handOver": {
+        "button": "交给{{name}}去弄",
+        "preface": "请把下面的内容登记成公司的工具，让大家都能用。登记后试一次，告诉我结果："
+      },
+      "keepFailed": "密码没能收好，什么都没有发出去。",
+      "secretFound": "密码或密钥已认出，会加密存在这台电脑上，员工看不到。",
+      "secretAgain": "地址或账号改了，请重新填密码或私钥。存好的密码不会发给别的机器。",
+      "save": "保存并试一次",
+      "saving": "正在保存并试用…",
+      "saveFailed": "没能保存。",
+      "tryFailed": "现在没法试。",
+      "done": "已保存，试过能用。员工现在就可以用了。",
+      "doneButFailed": "已保存，但试了一次没成功。",
+      "tryAgain": "再试一次",
+      "tryAgainNamed": "再试一次：{{name}}",
+      "change": "修改",
+      "close": "完成",
+      "discardTitle": "不保存就关掉吗？",
+      "discardDesc": "你贴的内容还没有存到任何地方。",
+      "kind": {
+        "computer": "服务器",
+        "webService": "网络服务",
+        "toolServer": "工具服务"
+      },
+      "signIn": {
+        "key": "私钥",
+        "password": "密码"
+      },
+      "fact": {
+        "address": "地址",
+        "account": "账号",
+        "signIn": "登录方式",
+        "key": "密钥",
+        "command": "在这台电脑上运行",
+        "settings": "会拿到"
+      },
+      "keyGoes": {
+        "bearer": "以「Authorization: Bearer」一起发送",
+        "header": "以「{{name}}」一起发送",
+        "query": "放在网址里，叫「{{name}}」",
+        "basic": "作为账号「{{name}}」的密码"
+      },
+      "field": {
+        "name": "名称",
+        "port": "端口（一般是 22）",
+        "accountGuess": "你贴的内容里没写。多数服务器用 root。",
+        "method": "方式",
+        "keyGoes": "这个服务怎么收密钥",
+        "keyGoesGuess": "你贴的内容里没写。不确定就用第一种，先试一次。",
+        "keyName": "服务给密钥起的名字",
+        "howToUse": "怎么用（可不填，员工会看到）"
+      },
+      "way": {
+        "bearer": "最常见的方式（Authorization: Bearer）",
+        "header": "用单独的名字，比如 x-api-key",
+        "query": "接在网址后面",
+        "basic": "账号加密码"
+      },
+      "secret": {
+        "server": "密码，或整段私钥",
+        "service": "服务的密钥",
+        "saved": "留空就继续用存好的。",
+        "hint": "加密存在这台电脑上，员工看不到。"
+      },
+      "free": {
+        "server": "这台机器专门给员工用，操作不用问我",
+        "serverHint": "关闭时：随便看，改动之前问你一次。",
+        "service": "调用这个地址不用问我",
+        "serviceHint": "关闭时：发送内容之前会问你，那时也可以选择以后都不问。"
+      },
+      "suggest": {
+        "server": "公司干活用的服务器：可以在上面运行程序、编译、测试、放网站。每个任务用自己的文件夹，做完清理干净。",
+        "service": "这个服务是做什么的，要发什么，会返回什么。",
+        "tool": "这些工具是做什么的，什么时候用。",
+        "take": "用建议的写法"
+      },
+      "server": {
+        "trust": "服务器是我重装的，重新信任"
+      },
+      "problem": {
+        "unreachable": "连不上服务器。请检查地址和端口，以及服务器是否开着。",
+        "refused": "服务器不接受这个账号、密码或私钥。请核对后重新保存。",
+        "key_unreadable": "私钥读不出来。可能没有贴完整，或者私钥的口令没填、填错了。",
+        "one_time_code": "这台服务器每次登录都要一次性验证码，只有真人能填，员工用不了。",
+        "host_key_changed": "这个地址上现在是另一台机器，密码没有发给它。",
+        "timed_out": "服务器太久没有回应。",
+        "changed": "这台服务器的设置刚刚被改过或删掉了，请再试一次。",
+        "missing_secret": "这台服务器还没有存密码或私钥。",
+        "lost": "和服务器的连接断了。"
+      },
+      "refused": {
+        "address": "请检查地址：要写完整，以 https:// 开头，里面不能有密码。",
+        "server": "请检查服务器的地址、端口和账号。",
+        "secret": "密码或密钥没有填，或者对不上。请重新填一次。",
+        "words": "名称或「怎么用」里有像密码的内容。员工会看到这些文字，请拿掉。",
+        "run": "这份设置里还有像密码的内容没被认出来。请自己填，或者交给员工去弄。",
+        "gone": "这个工具刚刚被删掉了，请重新添加。"
+      },
+      "page": {
+        "title": "工具和密钥",
+        "desc": "员工干活能用的服务器、网络服务和账号。密码和密钥加密存在这台电脑上，员工和 AI 模型都看不到。不接受银行卡、支付密码和钱包助记词。",
+        "emptyTitle": "还没有工具"
+      },
+      "tell": "发给{{name}}",
+      "tellHint": "把拿到的登录信息或密钥贴进来，再说一句：登记成公司的工具",
+      "addMyself": "自己添加",
+      "nobody": "还没有人",
+      "state": {
+        "waiting": "等你确认",
+        "trying": "正在试",
+        "works": "可以用",
+        "fails": "用不了",
+        "notTried": "还没试过",
+        "off": "已关闭"
+      },
+      "why": {
+        "unreachable": "连不上。",
+        "passwordRefused": "密码或私钥不对。",
+        "keyRefused": "密钥不被接受。",
+        "missing": "还没有密码或密钥。",
+        "identity": "服务器换过了。",
+        "timedOut": "太久没有回应。",
+        "noStart": "启动不了。",
+        "other": "出错了。"
+      },
+      "todo": {
+        "unreachableServer": "服务器可能关机了，或者地址不对。",
+        "unreachable": "请检查地址和网络。",
+        "passwordRefused": "换一个试试。",
+        "keyRefused": "可能过期了，换一个密钥。",
+        "missing": "填一次就好。",
+        "identity": "如果是你重装的，重新信任就行。如果不是，可能有人冒充它；密码没有发出去。",
+        "timedOut": "过一会儿再试。",
+        "noStart": "看「详情」里的报错，或者让员工看看。",
+        "other": "请看「详情」。"
+      },
+      "logins": {
+        "title": "只是存着的账号密码",
+        "desc": "员工用不了这些，只是替你存着。"
+      },
+      "table": {
+        "title": "公司工具",
+        "empty": "在聊天里把服务器登录信息或服务的密钥发给{{name}}，它会帮大家弄好。比如：「这是我们的服务器：ssh root@203.0.113.7，密码 …。登记成公司的工具。」也可以自己添加。",
+        "emptyAlone": "把服务器或服务的密钥添加一次，你允许的员工就都能用。",
+        "failed": "没能读出工具表。",
+        "tool": "工具",
+        "state": "状态",
+        "who": "谁能用",
+        "addedBy": "谁登记的",
+        "lastUse": "最近使用",
+        "actions": "操作",
+        "you": "你",
+        "uses": "7 天内用了 {{count}} 次",
+        "unused": "还没人用过",
+        "asks": "改动前会问你",
+        "asksNot": "不用问你",
+        "review": "查看并确认",
+        "reviewDesc": "你同意之前什么都不会保存。",
+        "answered": "这件事已经处理过了。",
+        "newSecret": "重新填写",
+        "try": "试一次：{{name}}",
+        "change": "修改：{{name}}",
+        "delete": "删除：{{name}}",
+        "details": "详情：{{name}}",
+        "detailsShort": "详情",
+        "deleteAsk": "删除「{{name}}」？员工以后就用不了，存着的密码也会删掉。",
+        "open": "在工具表里看",
+        "openAll": "看全部公司工具和状态"
+      },
+      "sheet": {
+        "title": "让公司用上「{{name}}」？",
+        "changeTitle": "修改公司的工具「{{name}}」？",
+        "from": "{{name}}提出",
+        "what": "是什么",
+        "newName": "新名称",
+        "secret": "密码",
+        "secretGoesTo": "只会发给 {{host}}",
+        "secretToProgram": "只交给这台电脑上的这个程序",
+        "who": "谁能用",
+        "everyone": "所有员工，包括以后新来的",
+        "asks": "会问你吗",
+        "asksNever": "不问，员工直接用",
+        "asksOnce": "改动前问一次，只是看不问",
+        "asksSend": "发送内容之前会问",
+        "how": "怎么用",
+        "unknownHost": "{{host}} 这个地址不在你贴的内容里，请核对。同意后你的密码会发到那里。",
+        "approve": "同意并试一次",
+        "reject": "不要",
+        "look": "看一下再决定",
+        "approvedToast": "已同意，正在保存并试用。",
+        "rejectedToast": "没有保存。"
+      }
+    },
     "workNotice": {
       "result": "汇报",
       "unfinished": "没做完",
@@ -7059,8 +7279,8 @@
         "imChannelsDesc": "配置飞书长连接或 Telegram Bot 轮询，实现零公网 IP 手机遥控与审批。",
         "a2aTitle": "跨团队 A2A",
         "a2aDesc": "发布只读可验证 SOP 技能并连接外部 A2A 对端团队。",
-        "vaultTitle": "凭据档案库",
-        "vaultDesc": "使用系统钥匙串加密保存非支付类 API 令牌与服务凭据。",
+        "vaultTitle": "工具和密钥",
+        "vaultDesc": "员工能用的服务器、网络服务、密码和密钥，加密存在这台电脑上。",
         "pipelinesTitle": "工作流程",
         "pipelinesDesc": "让几位员工按固定步骤完成一件事，每一步都可以检查，没通过就重做。",
         "openWorkspaceCta": "前往打开 →"
@@ -7426,7 +7646,7 @@
         "storagePath": "本地目录",
         "charsShort": "{{count}} 字"
       },
-      "tabVault": "密码和密钥",
+      "tabVault": "工具和密钥",
       "soul": {
         "saved": "已保存",
         "unsaved": "未保存",
@@ -7446,10 +7666,7 @@
         "skillsCount": "{{count}} 项技能"
       },
       "vault": {
-        "guardKeychain": "用系统自带的加密保存",
-        "guardMetadata": "员工只看得到账号名称",
-        "guardNoPayment": "不允许存银行卡和支付密码",
-        "showingCount": "当前显示 {{shown}} / {{total}} 个账号"
+        "showingCount": "显示 {{shown}} / {{total}} 个"
       }
     },
     "events": {
@@ -9597,19 +9814,15 @@
       "title": "账号密码与密钥库",
       "encryptedBadge": "本机系统加密保护",
       "auditBtn": "使用记录",
-      "addBtn": "添加账号",
-      "securitySummary": "账号密码和 API 密钥都加密保存在这台电脑上，不会随备份导出，也不会给 AI 看到明文。授权给部门或员工后，员工只能通过安全代发调用对应网站，看不到真实密码；取消授权后立刻失效。严禁存放银行卡号、支付密码或加密货币助记词。在连接工具（MCP）配置里可用 ${vault:<别名>} 引用。",
       "unavailableTitle": "系统加密不可用 — 密码库已锁定",
       "unavailableDesc": "Pelago 拒绝在缺少系统钥匙串 / DPAPI 加密保护的情况下明文保存个人账号凭据。",
       "loadFailed": "没能打开密码库。",
       "auditHeading": "最近使用记录（绝不记录密码或密钥明文）",
       "auditCount": "共 {{count}} 条",
       "auditEmpty": "还没有使用记录。",
-      "searchPlaceholder": "搜索账号名称、别名、平台或网站域名…",
+      "searchPlaceholder": "搜索名称、地址或账号…",
       "loading": "正在打开本机密码库…",
-      "emptyFiltered": "未找到匹配的账号凭据。",
-      "emptyTitle": "还没有保存账号或密钥",
-      "emptyDesc": "把常用平台的 API 密钥或账号密码加密保存在这台电脑上。你可以按部门或员工授权使用，员工能通过安全代发调用服务，但永远看不到密码明文。",
+      "emptyFiltered": "没有符合的内容。",
       "deletedToast": "已删除凭据「{{name}}」。",
       "deleteFailed": "删除失败。",
       "cat": {

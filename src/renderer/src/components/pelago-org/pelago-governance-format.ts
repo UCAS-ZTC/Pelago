@@ -38,6 +38,7 @@ const ACTION_FALLBACKS: Record<PelagoGovernanceAction, string> = {
   'pipeline.toggle': 'Toggle SOP Pipeline',
   'pipeline.delete': 'Delete SOP Pipeline',
   'pipeline.gate_approval': 'Decide whether an SOP pipeline continues',
+  'company_tool.save': 'Save a tool for the company',
   'im.outbound_file_blocked': 'Blocked IM Outbound File',
   'exec.file_write': 'Write Project / Shared File',
   'exec.file_delete': 'Delete File',
@@ -275,10 +276,10 @@ export function isAuditEntryIrreversible(entry: PelagoGovernanceAuditRecord): bo
     return true
   }
   const after = parseGovernanceJsonObject(entry.afterJson)
-  if (after?.irreversible === true && entry.beforeJson === null) {
-    return true
-  }
-  return isPelagoExecutionGovernanceAction(entry.action) && entry.beforeJson === null
+  return (
+    entry.beforeJson === null &&
+    (after?.irreversible === true || isPelagoExecutionGovernanceAction(entry.action))
+  )
 }
 
 export function formatGovernanceRecordDisplay(

@@ -34,7 +34,7 @@ export function PelagoSharedBrainInlineTabs({
     { id: 'memory', label: t('ztc.shared.tabMemory', 'Shared Memory') },
     { id: 'instructions', label: t('ztc.shared.tabInstructions', 'Company Rules') },
     ...deptTabs,
-    { id: 'vault', label: t('pelago.shared.tabVault', 'Passwords and keys') },
+    { id: 'vault', label: t('pelago.shared.tabVault', 'Tools and keys') },
     { id: 'defaults', label: t('ztc.shared.tabDefaults', 'Skills & Defaults') },
     { id: 'models', label: t('ztc.shared.tabModels', 'Model Routing') }
   ]

@@ -1,5 +1,6 @@
 import { useNativeChatComposerEditSession } from '../queue/editing/use-native-chat-composer-edit-session'
 import { useNativeChatComposerNotice } from './controls/use-native-chat-composer-notice'
+import { useNativeChatComposerHint } from './controls/native-chat-composer-hint'
 import { useNativeChatMobileHoldNotice } from '../host-access/use-native-chat-mobile-hold-notice'
 import { forwardRef, useCallback, useRef } from 'react'
 import { useNativeChatComposerCaret } from './editor/use-native-chat-composer-caret'
@@ -33,6 +34,11 @@ import { useImeEnterGestureOwnership } from '@/lib/text-input/ime/ime-compositio
 import { useNativeChatComposerAppMenuSelection } from './focus/use-native-chat-composer-app-menu-selection'
 import { useNativeChatComposerSubmit } from './submit/use-native-chat-composer-submit'
 import { useNativeChatComposerCommandPicker } from './pickers/use-native-chat-composer-command-picker'
+import { useNativeChatEmployeeHere } from '../secrets/use-native-chat-employee-here'
+import {
+  useNativeChatGuardedSend,
+  useNativeChatKeptSecrets
+} from '../secrets/use-native-chat-kept-secrets'
 import type * as C from './native-chat-composer-types'
 
 type ComposerHandle = C.NativeChatComposerHandle
@@ -43,6 +49,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
     {
       terminalTabId,
       room,
+      roomIsHere,
       editSession,
       paneKey,
       draftScopeKey = paneKey,
@@ -98,6 +105,13 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       draftScopeKey
     )
     const { textareaRef } = useNativeChatComposerAppMenuSelection(imeEnterGesture.isComposing)
+    const secrets = useNativeChatKeptSecrets({
+      scopeKey: draftScopeKey,
+      enabled: useNativeChatEmployeeHere(terminalTabId, structuredTransport, roomIsHere),
+      draft,
+      textareaRef
+    })
+    const hint = useNativeChatComposerHint(draftScopeKey, draft)
     const recall = useNativeChatComposerRecall({
       draft,
       source: recallSource,
@@ -188,6 +202,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       resolvePendingImageAttachment: attachments.pendingChips.resolve,
       revealPendingImageAttachment: attachments.revealPendingImageAttachment,
       dropPendingImageAttachment: attachments.dropPendingImageAttachment,
+      insertPasteThrough: secrets.insertPaste,
       pastedTextEditor: structuredTransport ? attachments.scopeEditor : null,
       setNotice
     })
@@ -274,6 +289,14 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       setCaret
     })
 
+    const guarded = useNativeChatGuardedSend(
+      secrets,
+      draftScopeKey,
+      draft,
+      submission.send,
+      editSession
+    )
+
     const { sendHeld, ...sendButton } = nativeChatComposerSendState({
       agent,
       draft,
@@ -292,7 +315,6 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
 
     const { send, chooseEditItem, fieldOverrides, dispatchPickerCommand } =
       useNativeChatComposerEditSession({
-        editSession,
         root,
         handle: localHandle,
         ref,
@@ -305,7 +327,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
         sendStructured,
         ptyCommandRouting: { ...ptyCommandRouting, setActiveSuggestion },
         setNotice,
-        sendMessage: submission.send
+        ...guarded
       })
 
     const interrupt = useNativeChatComposerInterrupt({
@@ -395,12 +417,12 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
             disabled={disabled}
             hasPty={hasPty}
             canSend={canSend}
-            placeholderHint={unavailableHint}
+            placeholderHint={unavailableHint ?? hint}
             idleHint={afterStop ? undefined : mentions.hint}
             autocomplete={mentions.autocomplete}
             mentionFiles={mentions.listed}
             activeSuggestion={mentions.activeIndex ?? activeSuggestion}
-            notices={mentions.notices}
+            notices={secrets.notice ? [...mentions.notices, secrets.notice] : mentions.notices}
             imageAttachments={imageAttachments}
             numberImages={Boolean(structuredTransport)}
             attachmentEnvironmentId={structuredTransport?.runtimeEnvironmentId ?? undefined}

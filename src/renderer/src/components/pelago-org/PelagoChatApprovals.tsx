@@ -4,6 +4,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { parsePelagoApprovalPayload } from '../../../../shared/ztc-bots/pelago-approval-request-kind'
 import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
+import { PelagoAnsweredTools } from './PelagoAnsweredTools'
 import { PelagoApprovalRequestRow } from './PelagoApprovalRequestRow'
 import { orgBotNames, PelagoManagerApprovals } from './PelagoManagerApprovals'
 import { usePelagoOrgState } from './pelago-org-client'
@@ -26,8 +27,17 @@ export function PelagoChatApprovals({
   }
   const waiting = (state?.pendingProposals ?? []).filter(ofThisChat)
   const withManager = (state?.managerApprovals ?? []).filter(ofThisChat)
+  // The tools of a company are kept on this computer only.
+  const answered =
+    target.kind === 'local' ? (
+      <PelagoAnsweredTools
+        sessionId={sessionId}
+        waiting={state ? waiting : null}
+        isAlone={waiting.length === 0 && withManager.length === 0}
+      />
+    ) : null
   if (waiting.length === 0 && withManager.length === 0) {
-    return null
+    return answered
   }
   return (
     <div
@@ -63,6 +73,7 @@ export function PelagoChatApprovals({
           delegations={state?.delegations}
           onChanged={refresh}
         />
+        {answered}
       </div>
     </div>
   )

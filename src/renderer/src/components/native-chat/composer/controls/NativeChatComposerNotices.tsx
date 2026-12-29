@@ -1,4 +1,4 @@
-import { AlertCircle, Paperclip, ServerOff, Smartphone, X } from 'lucide-react'
+import { AlertCircle, KeyRound, Paperclip, ServerOff, Smartphone, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
@@ -102,7 +102,9 @@ function NoticeRow({ notice }: { notice: NativeChatComposerNotice }): React.JSX.
         ? Smartphone
         : isError
           ? AlertCircle
-          : Paperclip
+          : notice.kind === 'kept'
+            ? KeyRound
+            : Paperclip
   const dismissLabel = t('components.native-chat.notices.dismiss', 'Dismiss')
   const foldedError =
     isError && !notice.content ? foldProviderError(notice.text, notice.errorText, t) : null
@@ -111,7 +113,9 @@ function NoticeRow({ notice }: { notice: NativeChatComposerNotice }): React.JSX.
     (foldedError.details !== null || foldedError.suggestModelRouting || Boolean(notice.errorText))
   return (
     <li data-notice-kind={notice.kind} className={cn(isError && 'bg-destructive/5')}>
-      <div className="flex items-start gap-2 px-2.5 py-1.5">
+      <div
+        className={cn('flex items-start gap-2 px-2.5 py-1.5', notice.otherAction && 'flex-wrap')}
+      >
         <Icon
           aria-hidden
           className={cn(
@@ -126,7 +130,8 @@ function NoticeRow({ notice }: { notice: NativeChatComposerNotice }): React.JSX.
         ) : (
           <p
             className={cn(
-              'min-w-0 flex-1 select-text py-px leading-5 [overflow-wrap:anywhere]',
+              notice.otherAction ? 'min-w-48' : 'min-w-0',
+              'flex-1 select-text py-px leading-5 [overflow-wrap:anywhere]',
               'text-muted-foreground',
               isError && 'text-foreground',
               isHostWarning && 'text-destructive'
@@ -136,6 +141,7 @@ function NoticeRow({ notice }: { notice: NativeChatComposerNotice }): React.JSX.
           </p>
         )}
         {notice.action ? <NoticeAction {...notice.action} /> : null}
+        {notice.otherAction ? <NativeChatActionButton {...notice.otherAction} /> : null}
         {notice.onDismiss ? (
           <Button
             type="button"

@@ -16,6 +16,8 @@ type UseNativeChatComposerHandleArgs = Parameters<typeof useNativeChatTypedInser
     pastedTextEditor: (() => NativeChatComposerInput | null) | null
     /** Text this long pastes as a "Pasted text" file; defaults to chat's. */
     longPasteThreshold?: number
+    /** Changes a paste on its way in; it may put it in a moment later. */
+    insertPasteThrough?: (text: string, insert: (text: string) => boolean) => boolean
   }
 
 /** Expose typed/pasted insertion to pane routing and return the paste handler. */
@@ -61,7 +63,7 @@ export function useNativeChatComposerHandle(
     [focusInput, attachmentScopeKey]
   )
 
-  const insertPastedTextOrFile = useNativeChatPastedTextFile({
+  const insertWholePaste = useNativeChatPastedTextFile({
     scopeKey: args.attachmentScopeKey ?? '',
     // Without a draft scope there is no draft for a pending paste to settle in.
     scopeEditor: args.attachmentScopeKey ? args.pastedTextEditor : null,
@@ -70,6 +72,12 @@ export function useNativeChatComposerHandle(
     setNotice: args.setNotice,
     longPasteThreshold: args.longPasteThreshold
   })
+  const { insertPasteThrough } = args
+  const insertPastedTextOrFile = useCallback(
+    (text: string): boolean =>
+      insertPasteThrough ? insertPasteThrough(text, insertWholePaste) : insertWholePaste(text),
+    [insertPasteThrough, insertWholePaste]
+  )
   const { handlePaste: handlePasteEvent, pasteFromClipboard } = useNativeChatComposerPaste({
     ...pasteArgs,
     insertTypedText: insertPastedTextOrFile
