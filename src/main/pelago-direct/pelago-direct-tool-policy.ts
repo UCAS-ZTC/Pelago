@@ -27,7 +27,7 @@ import {
   isSafeSingleStructuredWorkerCommand
 } from './pelago-direct-bot-report-command'
 import { isOwnCliRead } from './pelago-direct-own-cli-read'
-import { isOwnWorkingFile, isProtectedDirectRead } from './pelago-direct-plain-read'
+import { isOwnFreeWrite, isOwnWorkingFile, isProtectedDirectRead } from './pelago-direct-plain-read'
 import { isStrictReadOnlyShellCommand } from './pelago-direct-readonly-shell'
 import {
   defaultDirectToolRegistry,
@@ -282,7 +282,7 @@ export function classifyDirectToolPolicy(
     }
   }
   if (ctx.permissionMode === 'accept-edits' && EDIT_TOOLS.has(toolName)) { return { decision: 'allow' } }
-  if (EDIT_TOOLS.has(toolName) && ctx.isBotSession === true && ctx.actsForOwner === true && ctx.isAuthorizedSharedDeliverableWrite === true) {
+  if (EDIT_TOOLS.has(toolName) && ctx.isBotSession === true && ctx.actsForOwner === true && (ctx.isAuthorizedSharedDeliverableWrite === true || isOwnFreeWrite(rawPath, ctx))) {
     return { decision: 'allow' }
   }
   if (

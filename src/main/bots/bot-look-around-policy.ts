@@ -3,7 +3,7 @@
 import type { ConnectorActionArgs } from '../../shared/connector-action-contract'
 import { CLI_BOOLEAN_FLAGS, CLI_GLOBAL_VALUE_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import { isSensitiveWorkspaceSecretPath } from '../pelago-direct/pelago-direct-tool-registry'
-import { asksForCliHelp, READ_COMMANDS } from './bot-look-around-read-commands'
+import { asksForCliHelp, READ_COMMANDS, READS_ONLY_ALONE } from './bot-look-around-read-commands'
 import {
   chainParts,
   characterRefusal,
@@ -159,6 +159,9 @@ function partRefusal(part: string, shell: LookAroundShell): string | null {
   const refused = args.find((word) => REFUSED_ARGUMENTS[program]?.(word) === true)
   if (refused !== undefined) {
     return notARead(`"${refused}" makes "${name}" more than a read`)
+  }
+  if (READS_ONLY_ALONE.has(name) && cliPositionalWords(args).length > 0) {
+    return notARead(`"${name}" only lists when it stands alone`)
   }
   if (name === 'orca bot chats' && cliPositionalWords(args).includes('open')) {
     return notARead('"orca bot chats open" changes which tabs are open')

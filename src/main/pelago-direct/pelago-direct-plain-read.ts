@@ -144,6 +144,17 @@ export function isOwnWorkingFile(
   )
 }
 
+const OWN_RULES_FILE_RE = /(?:^|[\\/])(?:bot\.json|(?:soul|agents|claude)\.md)$/i
+
+/** What an employee may write without asking whatever their permission is: their notes, their memory and
+ *  their work, but not the files that say who they are and what they may do. */
+export function isOwnFreeWrite(
+  rawPath: string,
+  scope: DirectReadScope & { isBotSession?: boolean; isStructuredWorkerSession?: boolean }
+): boolean {
+  return isOwnWorkingFile(rawPath, scope) && !OWN_RULES_FILE_RE.test(rawPath.trim())
+}
+
 /** Without a scope this is the plain path rule. */
 export function isProtectedDirectRead(rawPath: string, scope: DirectReadScope = {}): boolean {
   return isSensitiveWorkspaceSecretPath(rawPath) && !isPlainReadableFile(rawPath, scope)

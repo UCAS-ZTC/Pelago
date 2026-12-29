@@ -1,13 +1,15 @@
 // The commands that only read: what a look may run, and what needs nobody's approval in an owner's chat.
 
 /** Read-only commands, by program then subcommand words; the subcommand must come first. Each is whole:
- *  what follows it are its own arguments, never a further subcommand, which could write. */
+ *  what follows it are its own arguments, never a further subcommand, which could write; for the ones in
+ *  `READS_ONLY_ALONE` that is checked. */
 export const READ_COMMANDS: Record<string, readonly (readonly string[])[]> = {
   orca: [
     ['slack', 'find'],
     ['slack', 'read'],
     ['slack', 'check'],
     ['bot', 'connectors'],
+    ['bot', 'tools'],
     ['bot', 'list'],
     ['bot', 'chats'],
     ['bot', 'item', 'list'],
@@ -58,6 +60,9 @@ export const READ_COMMANDS: Record<string, readonly (readonly string[])[]> = {
   ],
   git: [['log'], ['diff'], ['status'], ['branch'], ['rev-parse'], ['ls-files']]
 }
+
+/** Commands that list when they stand alone, while a word after them names one that changes something. */
+export const READS_ONLY_ALONE: ReadonlySet<string> = new Set(['orca bot tools'])
 
 /** The CLI's groups that answer `--help` themselves; a few others hand their words to another program. */
 const GROUPS_WITH_HELP: ReadonlySet<string> = new Set([

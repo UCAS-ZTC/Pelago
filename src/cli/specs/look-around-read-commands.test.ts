@@ -14,9 +14,10 @@ describe('commands that count as viewing', () => {
 
   it('are listed whole: no other command passes because it begins like one', () => {
     // From v0.1.20 on "event rules" let "event rules remove" through as a read.
+    expect(lookAroundCommandAllowed('orca bot tools --bot ada --json')).toBe(true)
     const allowed = commands.filter((path) => lookAroundCommandAllowed(`orca ${path}`))
     expect(allowed.filter((path) => !reads.includes(path))).toEqual([])
-    for (const path of ['event rules remove r1', 'event rules toggle --id r1', 'event rules upsert --id r1']) {
+    for (const path of ['event rules remove r1', 'event rules toggle --id r1', 'event rules upsert --id r1', 'bot tools add x', 'bot tools --bot ada rm x']) {
       expect([path, lookAroundCommandAllowed(`orca ${path}`)]).toEqual([path, false])
     }
   })
