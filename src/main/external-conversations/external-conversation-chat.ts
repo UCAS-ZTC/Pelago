@@ -101,7 +101,7 @@ export function watchChatNews(
       emit: (event) => {
         if (event.type === 'prompt') {
           listener({ kind: 'prompt', sessionId: event.prompt.sessionId })
-        } else if (event.type === 'completion') {
+        } else if (event.type === 'completion' && !event.completion.automationResult) {
           const { sessionId, outcome, completedAt } = event.completion
           listener({
             kind: 'turn-ended',

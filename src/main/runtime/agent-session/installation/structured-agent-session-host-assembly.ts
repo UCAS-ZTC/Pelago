@@ -168,7 +168,11 @@ export async function installOnJournal(
     installed.subscribeTurnCompletions({
       id: 'host-turn-context',
       emit: (event) => {
-        if (event.type === 'completion' && event.completion.reason !== 'reset') {
+        if (
+          event.type === 'completion' &&
+          event.completion.reason !== 'reset' &&
+          !event.completion.automationResult
+        ) {
           const { sessionId, turnId, outcome } = event.completion
           turnEnded(
             sessionId,
@@ -190,7 +194,11 @@ export async function installOnJournal(
       id: 'host-turn-replied',
       includeHeld: true,
       emit: (event) => {
-        if (event.type === 'completion' && event.completion.reason !== 'reset') {
+        if (
+          event.type === 'completion' &&
+          event.completion.reason !== 'reset' &&
+          !event.completion.automationResult
+        ) {
           turnReplied(event.completion.sessionId, event.completion.turnId)
         }
       }
@@ -211,7 +219,12 @@ export async function installOnJournal(
       stopTurnAttention = installed.subscribeTurnCompletions({
         id: 'host-turn-attention',
         includePrompts: true,
-        emit: (event) => onTurnAttention(event, installed.readStatusSummary)
+        emit: (event) => {
+          if (event.type === 'completion' && event.completion.automationResult) {
+            return
+          }
+          onTurnAttention(event, installed.readStatusSummary)
+        }
       })
     }
     installAgentSessionAttachments({

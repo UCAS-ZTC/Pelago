@@ -46,6 +46,7 @@ import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/ag
 import { isNativeLocalLocation } from '../../shared/execution-host/execution-host'
 import { mintPelagoDirectBotIdentityTools } from '../pelago-direct/pelago-direct-bot-token'
 import { createStoreRegisteredWorkspacesLister } from './pelago-registered-workspaces'
+import { isQuietAutomationRunSession } from './bot-quiet-automation-runs'
 
 /** The agents that reload a watched skills folder mid-chat (checked on Claude 2.1.319, Codex 0.163). */
 const LIVE_SKILLS_PROVIDERS = new Set(['claude', 'codex'])
@@ -308,7 +309,8 @@ export function botStructuredSessionWiring(
           ? 'reply-only'
           : null,
     quietTurnEnd: (sessionId, outcome, usageLimited) =>
-      deps.lookAround.lookTurnIsQuiet(sessionId, outcome, usageLimited === true),
+      deps.lookAround.lookTurnIsQuiet(sessionId, outcome, usageLimited === true) ||
+      isQuietAutomationRunSession(sessionId),
     isBotHome: (workspaceId) => lookup.byHome(workspaceId) !== null
   }
 }

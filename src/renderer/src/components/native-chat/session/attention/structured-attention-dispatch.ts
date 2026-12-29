@@ -53,6 +53,11 @@ import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime
 import { toRuntimeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { getNotificationWorkspaceLabels } from '@/attention/notification-workspace-labels'
 import { createStructuredAttentionSurface } from './structured-attention-surface'
+import {
+  automationResultNotificationPayload,
+  isAutomationResultBotPaused,
+  isViewingAutomationPage
+} from './structured-automation-result-attention'
 import type { StructuredTab } from '../status/structured-agent-session-tabs'
 import { chatPaneKey } from '../../../../../../shared/agent-session/view/structured-agent-session-projection'
 
@@ -98,12 +103,25 @@ function dispatchStructuredAttention(
     return
   }
   const botHome = botHomeOfSession(sessionId)
-  if (isBotAttentionSilenced(readBots(), botHome ?? tab.worktreeId, news)) {
+  const bots = readBots()
+  const automationResult = edge.type === 'completion' ? edge.completion.automationResult : undefined
+  if (automationResult && isAutomationResultBotPaused(bots, botHome ?? tab.worktreeId)) {
+    return
+  }
+  if (isBotAttentionSilenced(bots, botHome ?? tab.worktreeId, news)) {
     return
   }
   const attentionKey = agentSessionAttentionKey(edge)
   const state = useAppStore.getState()
   const paneKey = chatPaneKey(tab.entityId)
+  // A manual "Run now" while actively viewing that automation's page counts as already seen.
+  if (
+    automationResult?.manual === true &&
+    isViewingAutomationPage(state, automationResult.automationId)
+  ) {
+    state.acknowledgeAgents([paneKey])
+    return
+  }
   const readOrchestration = () => canonicalOrchestrationForRow(state, paneKey)
   const currentPrompt = state.agentStatusByPaneKey.get(paneKey)?.prompt
   const readExecutionHostId = () =>
@@ -157,6 +175,10 @@ function dispatchStructuredAttention(
       if (promptWasRead()) {
         return
       }
+      // Do not disturb with a desktop notification when the owner is already viewing this chat.
+      if (automationResult && decision.unread === null) {
+        return
+      }
       // Per-worktree mute keeps the unread writes above but drops the interruption.
       const deliveryState = useAppStore.getState()
       if (
@@ -194,6 +216,9 @@ function dispatchStructuredAttention(
           ...(news.outcome ? { agentTurnOutcome: news.outcome } : {}),
           ...(edge.type === 'completion' && edge.completion.failure
             ? { agentFailure: edge.completion.failure }
+            : {}),
+          ...(automationResult
+            ? { automationResult: automationResultNotificationPayload(automationResult) }
             : {}),
           ...(row?.prompt ? { agentPrompt: row.prompt } : {}),
           ...(row?.lastAssistantMessage

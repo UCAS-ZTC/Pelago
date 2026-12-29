@@ -41,6 +41,8 @@ export type BotAutomationSessions = {
       beforeDelivery?: () => boolean
       /** Recorded before the conversation starts. */
       actsFor: BotConversationActsFor
+      /** Silences the background run's own turn-end alert when Home Chat owns the result. */
+      quietTurnEnd?: boolean
     }
   ): Promise<BotRunSend>
   /** One of the bot's chats by its id from `orca bot chats`; when it is gone, the bot's Chat with
@@ -296,7 +298,8 @@ export function createBotAutomationDispatcher(
                     // Its owner: the event is content, whoever made the automation.
                     actsFor: [...OWNER_ACTS_FOR],
                     ...(run.triggeredBy ? { triggeredBy: run.triggeredBy } : {})
-                  }
+                  },
+                  ...(saved === 'chat' ? { quietTurnEnd: true } : {})
                 })
     } catch (error) {
       // The run already took this launch: its turn watch reports the refused send.

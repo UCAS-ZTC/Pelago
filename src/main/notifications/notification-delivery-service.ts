@@ -12,6 +12,10 @@ import {
 } from '../ipc/notifications/notification-options'
 import { translateMain } from '../i18n/main-i18n'
 import { reserveNotificationCooldown } from '../../shared/notifications/notification-burst-cooldown'
+import {
+  AUTOMATION_RESULT_NOTIFICATION_COOLDOWN_MS,
+  automationResultNotificationCooldownKey
+} from '../../shared/bots/bot-automation-result-notification'
 import { toHostSessionPaneKey } from '../../shared/workspace-layout/terminal-surface-id'
 import { isNotificationSourceEnabled } from '../../shared/notifications/notification-source-gate'
 import { notificationDeliveryId } from '../../shared/notifications/notification-delivery-id'
@@ -60,6 +64,8 @@ export function createNotificationDeliveryService(
 ): NotificationDeliveryService {
   const recentDesktopNotifications = new Map<string, number>()
   const recentMobileNotifications = new Map<string, number>()
+  const recentAutomationDesktopNotifications = new Map<string, number>()
+  const recentAutomationMobileNotifications = new Map<string, number>()
 
   // Keyed news is announced once by its producer, so only its own repeat may collapse it.
   const dedupeKeyFor = (request: NotificationDispatchRequest): string =>
@@ -67,6 +73,22 @@ export function createNotificationDeliveryService(
       request.executionHost,
       request.attentionKey ?? request.worktreeId ?? request.worktreeLabel ?? 'global'
     ])
+
+  const reserveAutomationCooldown = (
+    recent: Map<string, number>,
+    request: NotificationDispatchRequest,
+    now: number
+  ): boolean =>
+    !request.automationResult ||
+    reserveNotificationCooldown(
+      recent,
+      automationResultNotificationCooldownKey(
+        request.automationResult.automationId,
+        request.executionHost
+      ),
+      now,
+      AUTOMATION_RESULT_NOTIFICATION_COOLDOWN_MS
+    )
 
   const deliverNativeAndRecord = (
     request: NotificationDispatchRequest,
@@ -138,7 +160,9 @@ export function createNotificationDeliveryService(
         deps.dispatchMobileNotification &&
         request.source !== 'test'
       ) {
+        const now = deps.now()
         if (
+          reserveAutomationCooldown(recentAutomationMobileNotifications, request, now) &&
           reserveNotificationCooldown(
             recentMobileNotifications,
             JSON.stringify([
@@ -147,7 +171,7 @@ export function createNotificationDeliveryService(
               request.agentState,
               dedupeKeyFor(request)
             ]),
-            deps.now()
+            now
           )
         ) {
           const options = readNotificationOptions()
@@ -194,14 +218,12 @@ export function createNotificationDeliveryService(
 
       // Explicit Settings tests bypass burst deduplication.
       if (request.source !== 'test') {
+        const now = deps.now()
+        if (!reserveAutomationCooldown(recentAutomationDesktopNotifications, request, now)) {
+          return { delivered: false, reason: 'cooldown' }
+        }
         // Collapse unkeyed worktree events across sources; attention keys isolate their own repeats.
-        if (
-          !reserveNotificationCooldown(
-            recentDesktopNotifications,
-            dedupeKeyFor(request),
-            deps.now()
-          )
-        ) {
+        if (!reserveNotificationCooldown(recentDesktopNotifications, dedupeKeyFor(request), now)) {
           return { delivered: false, reason: 'cooldown' }
         }
       }

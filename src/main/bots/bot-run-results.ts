@@ -153,22 +153,18 @@ export async function deliverBotRunResult(
   }
   if (ended.outcome === 'cancellation') { return resultNote.leaveStopped(deps, result) }
   if (ended.outcome !== 'success') {
-    notifyBotCouldNotFinish(
-      deps,
-      bot,
-      automation,
-      {
-        title: BOT_COULD_NOT_FINISH_COPY.title(bot.name),
-        body: BOT_COULD_NOT_FINISH_COPY.turnEnded(automation.name),
-        phone: false
-      },
-      result.sessionId
-    )
     const error = COPY.failed(ended.outcome)
-    await resultNote.leave(deps, result, 'couldNotFinish', ended.message.trim() || error)
     const why =
       ended.error ??
       structuredAgentSessionRefusalLine(ended.refusal, tuiAgentDisplayName(bot.agent) ?? undefined)
+    // When the Home Chat note carries the failure, Home Chat owns unread and notification (no duplicate banner).
+    const noted = await resultNote.leaveFailure(deps, result, ended.message.trim() || why || error)
+    if (!noted) {
+      const silencedRun = target.runsIn === 'new' && target.resultsTo === 'chat'
+      const body = BOT_COULD_NOT_FINISH_COPY.turnEnded(automation.name)
+      const notice = { title: BOT_COULD_NOT_FINISH_COPY.title(bot.name), body }
+      notifyBotCouldNotFinish(deps, bot, automation, silencedRun ? notice : { ...notice, phone: false }, result.sessionId)
+    }
     return { status: 'dispatch_failed', error: why ?? error }
   }
   const message = quietBotResultText(ended.message.trim())

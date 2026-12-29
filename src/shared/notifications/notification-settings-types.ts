@@ -11,6 +11,7 @@ import type { AgentStatusState, AgentType } from '../agent-status/contracts/agen
 import type { AgentSessionFailureFact } from '../agent-session/failures/agent-session-failure'
 import type { AgentTurnOutcome } from '../agent-status/lifecycle/agent-turn-outcome'
 import type { ExecutionHostId } from '../execution-host/execution-host'
+import type { AutomationResultNotificationPayload } from '../bots/bot-automation-result-notification'
 import type { NotificationSourceId } from './notification-source'
 
 export type NotificationSettings = {
@@ -130,6 +131,8 @@ export type NotificationDispatchRequest = {
   structuredOrigin?: StructuredAttentionOrigin
   /** The execution host already pushed this to its paired phones, so main must not fan it out again. */
   mobileDeliveredByHost?: boolean
+  /** Arriving automation-result note metadata; drives title/body formatting and 10-minute cooldown. */
+  automationResult?: AutomationResultNotificationPayload
 }
 
 export type NotificationDispatchResult = {

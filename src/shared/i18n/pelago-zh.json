@@ -11509,6 +11509,15 @@
       "revokedToast": "已收回，以后这件事会再问你。",
       "revokeFailed": "没能收回，请重试。",
       "employeeCountLink": "有 {{count}} 件事不用问你"
+    },
+    "notifications": {
+      "automationResult": {
+        "title": "{{bot}} · {{automation}}",
+        "fallbackTitle": "定时任务",
+        "finishedBody": "新结果已送达。",
+        "couldNotFinishWithReason": "没能完成：{{reason}}",
+        "couldNotFinish": "这项任务没能完成。"
+      }
     }
   },
   "crashReport": {

@@ -53,7 +53,7 @@ async function noticeWords(
     .then(() => readChat?.(live))
     .catch(() => null)
   const request = state?.latestRequest
-  if (request?.outcome !== 'failure') {
+  if (request?.kind === 'automation-result' || request?.outcome !== 'failure') {
     return { why: 'ended' }
   }
   // The failure report reads its words after the turn ends; until then the notice says it failed.
