@@ -5,11 +5,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from '../../../shared/bot-types'
 import type { PelagoPipelineAgentStepNode, PelagoPipelineRun } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 
-const seen = vi.hoisted((): { started: Record<string, unknown>[]; routed: unknown[]; plain: Record<string, unknown>[]; tier: string } => ({
+const seen = vi.hoisted((): { started: Record<string, unknown>[]; routed: unknown[]; plain: Record<string, unknown>[]; tier: string; company: unknown } => ({
   started: [],
   routed: [],
   plain: [],
-  tier: 'frontier'
+  tier: 'frontier',
+  company: null
 }))
 vi.mock('../bot-chat-session', () => ({
   startBotSession: async (_runtime: unknown, bot: unknown, input: { sessionId: string; modelFabric?: unknown }) => {
@@ -32,7 +33,7 @@ vi.mock('../pelago-model-routing/pelago-model-ledger-store', () => ({
 vi.mock('../pelago-model-routing/pelago-model-router-runtime', () => ({
   loadEffectiveModelPolicyForBot: async () => ({
     effective: { maxTier: seen.tier, externalMaxTier: 'economy', routingMode: 'autonomous', escalateOnFailure: true, taskRules: {}, budget: null },
-    company: null,
+    company: seen.company,
     departments: [],
     departmentsUnavailable: false
   }),
@@ -101,6 +102,7 @@ beforeEach(() => {
   seen.routed = []
   seen.plain = []
   seen.tier = 'frontier'
+  seen.company = null
 })
 
 describe('a step is done by the employee\u2019s main agent', () => {
@@ -138,13 +140,17 @@ describe('a step is done by the employee\u2019s main agent', () => {
     expect(seen.routed).toEqual([expect.objectContaining({ tier: 'economy' })])
   })
 
-  it('refuses a model above the limit instead of swapping it, and leaves one within it alone', async () => {
+  it('holds a model named on the step to the highest tier, and the employee\u2019s own to none for its owner', async () => {
     seen.tier = 'economy'
-    await expect(runStep(DIRECT)).rejects.toThrow(/exceeds policy ceiling \(economy\)/)
-    seen.tier = 'balanced'
-    expect(await runStep(DIRECT)).toMatchObject({ modelUsed: 'mine@own-1' })
-    // Somebody outside is held to the lower limit.
-    await expect(runStep(DIRECT, { executionMode: 'direct_http' }, {}, { actsForOwner: false, triggerKind: 'a2a' })).rejects.toThrow(/exceeds policy ceiling \(economy\)/)
+    await expect(runStep(DIRECT, { modelSpec: 'other@own-1' })).rejects.toThrow(/ceiling \(economy\)/)
+    expect(await runStep(DIRECT)).toMatchObject({ modelUsed: 'mine@own-1', modelSource: 'employee' })
+  })
+
+  it('holds the employee\u2019s own model to a cap for outside people only when somebody set one', async () => {
+    const fromOutside = () => runStep(DIRECT, { executionMode: 'direct_http' }, {}, { actsForOwner: false, triggerKind: 'a2a' })
+    expect(await fromOutside()).toMatchObject({ modelUsed: 'mine@own-1' })
+    seen.company = { externalMaxTier: 'economy' }
+    await expect(fromOutside()).rejects.toThrow(/exceeds policy ceiling \(economy\)/)
   })
 
   it('does not let a run from outside start the program, nor another model in its place', async () => {

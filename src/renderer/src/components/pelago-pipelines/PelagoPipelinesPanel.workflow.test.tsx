@@ -135,7 +135,7 @@ describe('the tools in a run', () => {
         title: 'Count orders',
         botTarget: 'ada',
         promptTemplate: 'Count.',
-        mustUseTools: [{ kind: 'mcp', name: 'shop', operations: ['list_orders'] }]
+        mustUseTools: [{ kind: 'mcp' as const, name: 'shop', operations: ['list_orders'] }]
       }
     ]
   }

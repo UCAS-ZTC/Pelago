@@ -20,7 +20,7 @@ function refuse(
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only these members are read.
     {
       proposalId: 'prop-1',
-      payloadJson: JSON.stringify({ runId: 'prun-1', ...(stepExecId ? { stepExecId } : {}) })
+      payloadJson: JSON.stringify({ runId: 'prun-1', ...(stepExecId ? { expectedStepExecId: stepExecId } : {}) })
     } as PelagoGovernanceProposalRecord,
     null
   ).then(() => decideGate)
