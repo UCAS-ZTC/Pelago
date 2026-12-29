@@ -16,6 +16,8 @@ import type {
   LocalBranchMergePreviewResult
 } from '../../../shared/git/local-branch-merge-types'
 
+export type LocalMergeDialogAudience = 'engineering' | 'company'
+
 export async function fetchLocalBranchMergePreview(
   worktreeId: string,
   fallbackMessage: string
@@ -54,7 +56,12 @@ export async function runLocalBranchMergeAndCleanup({
   onDialogClose: () => void
   onMergeSuccessToast: (res: LocalBranchMergeExecuteResult) => void
   onCleanupSkippedToast: () => void
-}): Promise<{ needsRefresh: boolean; cleanedUp: boolean }> {
+}): Promise<{
+  needsRefresh: boolean
+  cleanedUp: boolean
+  merged: boolean
+  result?: LocalBranchMergeExecuteResult
+}> {
   try {
     const envId = runtimeEnvironmentIdOrLocalUnlessTwin(useAppStore.getState(), worktreeId)
     const target = runtimeTargetForOwnerEnvironment(envId)
@@ -70,7 +77,7 @@ export async function runLocalBranchMergeAndCleanup({
     )
     if (!res.ok || !res.merged) {
       toast.error(res.error ?? fallbackMergeFailed)
-      return { needsRefresh: true, cleanedUp: false }
+      return { needsRefresh: true, cleanedUp: false, merged: false }
     }
     onMergeSuccessToast(res)
     const store = useAppStore.getState()
@@ -113,19 +120,92 @@ export async function runLocalBranchMergeAndCleanup({
         useAppStore.getState().setGitStatus(mainWt.id, freshMain)
       }
     }
-    return { needsRefresh: false, cleanedUp }
+    return { needsRefresh: false, cleanedUp, merged: true, result: res }
   } catch (err) {
     toast.error(err instanceof Error ? err.message : fallbackMergeFailed)
-    return { needsRefresh: true, cleanedUp: false }
+    return { needsRefresh: true, cleanedUp: false, merged: false }
+  }
+}
+
+function formatCompanyMergeBlockedReason(
+  preview: LocalBranchMergePreviewResult,
+  t: ReturnType<typeof useTranslate>
+): string {
+  switch (preview.blockedCode) {
+    case 'main_worktree':
+      return t(
+        'pelago.acceptCode.blockedMainWorktree',
+        'These changes are already in your main project.'
+      )
+    case 'detached_head':
+      return t(
+        'pelago.acceptCode.blockedDetachedHead',
+        'This copy is not on a named branch yet, so it cannot be applied automatically.'
+      )
+    case 'target_branch_missing':
+      return t(
+        'pelago.acceptCode.blockedTargetMissing',
+        'Could not find the main version of this project to put these changes into.'
+      )
+    case 'same_branch':
+      return t(
+        'pelago.acceptCode.blockedSameBranch',
+        'This copy is already on the main version of the project.'
+      )
+    case 'source_dirty':
+      return t(
+        'pelago.acceptCode.blockedSourceDirty',
+        'This copy still has {{count}} unsaved change(s). Save them first, then use these changes.',
+        { count: preview.sourceDirtyCount }
+      )
+    case 'target_dirty':
+      return t(
+        'pelago.acceptCode.blockedTargetDirty',
+        'Your main project has {{count}} unsaved change(s). Handle them first, then use these changes.',
+        { count: preview.targetDirtyCount }
+      )
+    case 'nothing_to_merge':
+      return t(
+        'pelago.acceptCode.blockedNothingToMerge',
+        'There are no new changes to put into your project (they may already be applied).'
+      )
+    case 'missing_git_identity':
+      return t(
+        'pelago.acceptCode.blockedMissingIdentity',
+        'Your name and email are not set for saving code yet. Set them up first, then try again.'
+      )
+    case 'merge_conflicts':
+      return t(
+        'pelago.acceptCode.blockedMergeConflicts',
+        'Some files were also changed in your main project and conflict with these changes. Resolve the conflicts first.'
+      )
+    case 'unsupported_host':
+      return t(
+        'pelago.acceptCode.blockedUnsupportedHost',
+        'Changes from a remote project cannot be applied directly here.'
+      )
+    case 'git_error':
+    case undefined:
+      return (
+        preview.blockedReason ??
+        t(
+          'pelago.acceptCode.previewFailed',
+          'Could not check whether these changes are ready to use.'
+        )
+      )
   }
 }
 
 export function formatLocalMergeBlockedReason(
   preview: LocalBranchMergePreviewResult,
-  t: ReturnType<typeof useTranslate>
+  t: ReturnType<typeof useTranslate>,
+  audience: LocalMergeDialogAudience = 'engineering'
 ): string | null {
   if (!preview.blockedCode && !preview.blockedReason) {
     return null
+  }
+  if (audience === 'company') {
+    return formatCompanyMergeBlockedReason(preview, t)
   }
   switch (preview.blockedCode) {
     case 'main_worktree':

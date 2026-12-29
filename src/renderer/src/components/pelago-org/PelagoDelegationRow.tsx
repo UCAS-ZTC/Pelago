@@ -77,6 +77,7 @@ export function PelagoDelegationRow({
   onOpenSession,
   onAction,
   onInspectArtifact,
+  onCodeAccepted,
   onReworkOpenChange,
   onReworkFeedbackChange
 }: {
@@ -92,6 +93,7 @@ export function PelagoDelegationRow({
   onOpenSession: () => void
   onAction: (action: 'accept' | 'reject' | 'cancel', feedback?: string) => void
   onInspectArtifact?: (evidence: ZtcEvidenceRef) => void
+  onCodeAccepted?: () => void
   onReworkOpenChange: (open: boolean) => void
   onReworkFeedbackChange: (value: string) => void
 }): React.JSX.Element {
@@ -284,9 +286,12 @@ export function PelagoDelegationRow({
       <PelagoDelegationDeliverablesStrip
         resultJson={item.resultJson}
         assigneeBotId={item.assigneeBotId}
+        taskTitle={item.title}
+        delegationStatus={item.status}
         expanded={expanded}
         canOpenLocalFile={canOpenLocalFile}
         onInspectArtifact={onInspectArtifact}
+        onCodeAccepted={onCodeAccepted}
       />
 
       {item.lastError ? (

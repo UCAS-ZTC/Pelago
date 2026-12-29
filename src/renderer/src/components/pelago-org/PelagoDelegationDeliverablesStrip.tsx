@@ -1,8 +1,6 @@
 // Compact Deliverables & Verified Evidence strip for PelagoDelegationRow (clickable artifacts + deliverable files).
-import { useState } from 'react'
 import {
   CheckCircle2,
-  Code2,
   Copy,
   ExternalLink,
   FileCheck2,
@@ -12,15 +10,17 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { PelagoVerificationBadge } from '@/components/pelago-evidence/PelagoVerificationBadge'
-import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { handleOsFileDragStart, isLocalDraggableFilePath } from '@/lib/files/drag-out-os-file'
 import {
   basenameOfFilePath,
   openLocalDeliverableOrReveal
 } from '@/lib/safe-deliverable-file-open'
-import { openWorktreeDiffInEngineeringMode } from '@/pelago-shell/pelago-engineering-review-jump'
-import type { PelagoCodeDeliverySummary } from '../../../../shared/ztc-bots/pelago-code-delivery-contract'
+import { PelagoAcceptCodeActions } from '@/pelago-shell/PelagoAcceptCodeActions'
+import {
+  PELAGO_ACTIVE_DELEGATION_STATUSES,
+  type PelagoDelegationStatus
+} from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import {
   isServerPersistedFullReportPath,
@@ -33,17 +33,22 @@ export { parseDelegationUiDeliverables, type ParsedDelegationUiDeliverables }
 export function PelagoDelegationDeliverablesStrip({
   resultJson,
   assigneeBotId,
+  taskTitle,
+  delegationStatus,
   canOpenLocalFile = false,
-  onInspectArtifact
+  onInspectArtifact,
+  onCodeAccepted
 }: {
   resultJson: string | null | undefined
   expanded?: boolean
   assigneeBotId?: string | null
+  taskTitle?: string | null
+  delegationStatus?: PelagoDelegationStatus
   canOpenLocalFile?: boolean
   onInspectArtifact?: (evidence: ZtcEvidenceRef) => void
+  onCodeAccepted?: () => void
 }): React.JSX.Element | null {
   const t = useTranslate()
-  const [openingReview, setOpeningReview] = useState(false)
   const parsed = parseDelegationUiDeliverables(resultJson)
   const files = [
     ...new Set([
@@ -61,28 +66,11 @@ export function PelagoDelegationDeliverablesStrip({
     return null
   }
 
-  const handleReviewCodeInEngineering = async (delivery: PelagoCodeDeliverySummary) => {
-    if (openingReview) {
-      return
-    }
-    setOpeningReview(true)
-    try {
-      const opened = await openWorktreeDiffInEngineeringMode({
-        codeDelivery: delivery,
-        bindBotId: assigneeBotId ?? null
-      }).catch(() => false)
-      if (!opened) {
-        toast.error(
-          t(
-            'pelago.org.delegation.reviewInEngineeringFailed',
-            'Could not open that code branch in Engineering Mode — the worktree may have been removed.'
-          )
-        )
-      }
-    } finally {
-      setOpeningReview(false)
-    }
-  }
+  const isDelegationRunning = Boolean(
+    delegationStatus && PELAGO_ACTIVE_DELEGATION_STATUSES.includes(delegationStatus)
+  )
+  const awaitingTaskAcceptance =
+    delegationStatus === 'submitted' || delegationStatus === 'escalated'
 
   const copyPath = async (filePath: string) => {
     try {
@@ -161,20 +149,15 @@ export function PelagoDelegationDeliverablesStrip({
                 </span>
               ) : null}
             </div>
-            {canOpenLocalFile ? (
-              <Button
-                type="button"
-                size="xs"
-                variant="default"
-                disabled={openingReview}
-                data-pelago-review-in-engineering={delivery.worktreeId}
-                onClick={() => void handleReviewCodeInEngineering(delivery)}
-                className="shrink-0"
-              >
-                <Code2 className="size-3 shrink-0" aria-hidden />
-                <span>{t('pelago.org.delegation.reviewInEngineering', 'Review in Engineering')}</span>
-              </Button>
-            ) : null}
+            <PelagoAcceptCodeActions
+              delivery={delivery}
+              isLocal={canOpenLocalFile}
+              isRunning={isDelegationRunning}
+              commitTitle={taskTitle}
+              bindBotId={assigneeBotId ?? null}
+              awaitingTaskAcceptance={awaitingTaskAcceptance}
+              onAccepted={onCodeAccepted}
+            />
           </div>
         )
       })}

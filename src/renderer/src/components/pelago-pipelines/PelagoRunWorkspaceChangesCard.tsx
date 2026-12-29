@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
+import { PelagoAcceptCodeActions } from '@/pelago-shell/PelagoAcceptCodeActions'
 import type { PelagoPipelineRun } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import { PelagoRunFolderSnapshotCard } from './PelagoRunFolderSnapshotCard'
 import {
@@ -33,6 +34,7 @@ export function PelagoRunWorkspaceChangesCard({
   const [diffError, setDiffError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [expanded, setExpanded] = useState(true)
+  const [acceptedWorktreeId, setAcceptedWorktreeId] = useState<string | null>(null)
   const reqIdRef = useRef(0)
   const mountedRef = useRef(true)
 
@@ -160,12 +162,28 @@ export function PelagoRunWorkspaceChangesCard({
         ) : null}
       </div>
       {activeDiff.missing ? (
-        <p className="text-3xs text-muted-foreground">
-          {t(
-            'pelago.pipelines.missingWorktreeNotice',
-            'The isolated Git worktree for this run has been archived or removed.'
-          )}
-        </p>
+        isRunSettled && target.kind === 'local' ? (
+          <PelagoAcceptCodeActions
+            delivery={{
+              worktreeId: activeDiff.worktreeId,
+              repoId: activeDiff.repoId ?? undefined,
+              branch: activeDiff.branch ?? undefined,
+              mergedIntoBranch:
+                acceptedWorktreeId === activeDiff.worktreeId ? activeDiff.branch : undefined
+            }}
+            isLocal
+            isRunning={false}
+            worktreeMissing
+            commitTitle={run.pipelineName}
+          />
+        ) : (
+          <p className="text-3xs text-muted-foreground">
+            {t(
+              'pelago.pipelines.missingWorktreeNotice',
+              'The isolated Git worktree for this run has been archived or removed.'
+            )}
+          </p>
+        )
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2 font-mono text-3xs text-muted-foreground tabular-nums">
@@ -203,6 +221,26 @@ export function PelagoRunWorkspaceChangesCard({
               ) : null}
             </div>
           ) : null}
+          <PelagoAcceptCodeActions
+            delivery={{
+              worktreeId: activeDiff.worktreeId,
+              repoId: activeDiff.repoId ?? undefined,
+              branch: activeDiff.branch ?? undefined,
+              changedFileCount: activeDiff.changedFileCount,
+              addedLines: activeDiff.addedLines,
+              removedLines: activeDiff.removedLines,
+              files: activeDiff.files
+            }}
+            isLocal={target.kind === 'local'}
+            isRunning={!isRunSettled}
+            worktreeMissing={false}
+            disabled={offline || busy || loading}
+            commitTitle={run.pipelineName}
+            onAccepted={() => {
+              setAcceptedWorktreeId(activeDiff.worktreeId)
+              void loadDiff()
+            }}
+          />
         </>
       )}
     </div>
