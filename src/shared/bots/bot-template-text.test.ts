@@ -189,4 +189,39 @@ describe('zh-Hant bot template & skill parity with zh (base + Pelago overlays)',
       action: '審閱並發佈到這裡'
     })
   })
+
+  it('provides en, zh, and zh-Hant prompts for every template schedule and event without forbidden terms', () => {
+    const enLeaves = collectLeaves(mergedEn)
+    const zhLeaves = collectLeaves(mergedZh)
+    const zhHantLeaves = collectLeaves(mergedZhHant)
+    const skillNameRe = /\b([a-z]+(?:-[a-z]+)+)\s+skill\b/g
+
+    let checkedPrompts = 0
+    for (const template of BOT_TEMPLATES) {
+      const entries = [
+        ...template.schedules.map((s) => [`bots.templates.${template.id}.schedules.${s.id}.prompt`, s.prompt] as const),
+        ...template.events.map((e) => [`bots.templates.${template.id}.events.${e.id}.prompt`, e.prompt] as const)
+      ]
+      for (const [key, english] of entries) {
+        checkedPrompts += 1
+        expect(enLeaves[key], `en prompt mismatch for ${key}`).toBe(english)
+        const zhVal = zhLeaves[key]
+        const hantVal = zhHantLeaves[key]
+        expect(zhVal && zhVal.trim(), `missing zh prompt for ${key}`).toBeTruthy()
+        expect(hantVal && hantVal.trim(), `missing zh-Hant prompt for ${key}`).toBeTruthy()
+        expect(zhVal, `zh prompt should be localized for ${key}`).not.toBe(english)
+        expect(hantVal, `zh-Hant prompt should be localized for ${key}`).not.toBe(english)
+        for (const forbidden of ['智能体', '智能體', '代理', '便宜', 'Orca', 'Magpie', 'Model Fabric']) {
+          expect(zhVal, `forbidden ${forbidden} in zh ${key}`).not.toContain(forbidden)
+          expect(hantVal, `forbidden ${forbidden} in zh-Hant ${key}`).not.toContain(forbidden)
+        }
+        for (const match of english.matchAll(skillNameRe)) {
+          const skill = match[1]!
+          expect(zhVal, `missing skill ${skill} in zh ${key}`).toContain(skill)
+          expect(hantVal, `missing skill ${skill} in zh-Hant ${key}`).toContain(skill)
+        }
+      }
+    }
+    expect(checkedPrompts).toBeGreaterThan(0)
+  })
 })

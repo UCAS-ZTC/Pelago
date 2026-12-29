@@ -4587,7 +4587,8 @@
         "events": {
           "review-requested": {
             "trigger": "当有人请你评审 PR 时",
-            "action": "评审并发到这里"
+            "action": "评审并发到这里",
+            "prompt": "有 PR 等我评审时，用 pr-review-checklist 技能做一次评审，把发现的问题连同文件和行号发到这里。未经我同意，不要在 GitHub 上留言。"
           }
         }
       },
@@ -4603,7 +4604,8 @@
         "events": {
           "linear-assigned": {
             "trigger": "当 Linear 议题分配给你时",
-            "action": "调查它"
+            "action": "调查它",
+            "prompt": "有 Linear 议题分配给我时，如果属于 Bug，就用 bug-reproduction 技能在新工作区里复现，并把复现步骤和原因发到这里。等我同意后再开始修复。"
           }
         }
       },
@@ -4619,7 +4621,8 @@
         "schedules": {
           "weekly-check": {
             "when": "每周一上午 9 点",
-            "what": "新的安全公告和主版本"
+            "what": "新的安全公告和主版本",
+            "prompt": "检查我选定的仓库自上周以来有没有新的安全公告和主版本更新，按 dependency-upgrade 技能的方法分组，把最紧急的排在最前面列在这里。"
           }
         }
       },
@@ -4635,7 +4638,8 @@
         "schedules": {
           "daily-list": {
             "when": "工作日上午 9 点",
-            "what": "等待评审的已完成工作"
+            "what": "等待评审的已完成工作",
+            "prompt": "列出我名下已完成改动但还没提 PR、也没人评审的工作区，标明每个工作区的改动行数和完成时间。普通文件夹工作区只按最近活动时间判断。"
           }
         }
       },
@@ -4651,7 +4655,8 @@
         "schedules": {
           "weekly-list": {
             "when": "每周五下午 4 点",
-            "what": "可以移除的工作区"
+            "what": "可以移除的工作区",
+            "prompt": "用 workspace-hygiene 技能列出我名下看起来已完成或闲置的工作区，注明有没有未提交或未推送的改动。等我选定后再删，不要擅自删除。"
           }
         }
       },
@@ -4667,13 +4672,15 @@
         "schedules": {
           "weekly-review": {
             "when": "每周一上午 9 点",
-            "what": "本周合并的更改"
+            "what": "本周合并的更改",
+            "prompt": "用 security-checklist 技能检查我选定的仓库上周合并的所有 PR，列出需要复核的风险点并附上文件和行号；没发现问题就直接说明未发现问题。"
           }
         },
         "events": {
           "pr-merged": {
             "trigger": "当 PR 合并时",
-            "action": "检查它"
+            "action": "检查它",
+            "prompt": "有 PR 合并时，用 security-checklist 技能检查一遍，把需要复核的风险点连同文件和行号发到这里；没问题就保持安静，不用发消息。"
           }
         }
       },
@@ -4689,7 +4696,8 @@
         "schedules": {
           "readiness-list": {
             "when": "工作日上午 9 点",
-            "what": "就绪清单"
+            "what": "就绪清单",
+            "prompt": "用 release-readiness 技能更新发布就绪清单：失败的检查、待评审的 PR 和未解决的阻塞项，开头先给结论（受阻还是可发布）。"
           }
         }
       },
@@ -4716,13 +4724,15 @@
         "schedules": {
           "flaky-list": {
             "when": "每周一上午 9 点",
-            "what": "不稳定的检查"
+            "what": "不稳定的检查",
+            "prompt": "查看我选定的仓库过去一周的检查运行记录，用 ci-failure-triage 技能更新不稳定检查清单，按最频繁出错的排在前面。"
           }
         },
         "events": {
           "check-failed": {
             "trigger": "当检查失败时",
-            "action": "判断是偶发还是真实失败"
+            "action": "判断是偶发还是真实失败",
+            "prompt": "有检查失败时，如果不在我关注的分支上，直接结束不用发消息；否则用 ci-failure-triage 技能归类，说明这是真实故障、偶发波动还是基础设施问题，并附上原因。"
           }
         }
       },
@@ -4739,7 +4749,8 @@
         "events": {
           "deploy-called": {
             "trigger": "当你的部署工具调用时",
-            "action": "汇总这次部署"
+            "action": "汇总这次部署",
+            "prompt": "部署工具发来通知时，读取发来的内容，找出这次部署包含的 PR，并把简短摘要发到这里；如果部署失败，把失败信息写在最前面。"
           }
         }
       },
@@ -4755,7 +4766,8 @@
         "schedules": {
           "unanswered": {
             "when": "工作日上午 9 点至下午 5 点，每 2 小时一次",
-            "what": "未回答的问题"
+            "what": "未回答的问题",
+            "prompt": "列出我选定的 Slack 频道里还没人回答的新问题，按时间从早到晚附上链接，并注明哪些已经建了议题。"
           }
         }
       },
@@ -4771,7 +4783,8 @@
         "schedules": {
           "weekly-themes": {
             "when": "每周一上午 9 点",
-            "what": "本周主题"
+            "what": "本周主题",
+            "prompt": "用 feedback-themes 技能把上周我选定频道里的反馈按主题归类，把提及最多的排在最前面。"
           }
         }
       },
@@ -4787,7 +4800,8 @@
         "events": {
           "bug-posted": {
             "trigger": "当有人在你的 Bug 频道发消息时",
-            "action": "起草议题"
+            "action": "起草议题",
+            "prompt": "Bug 反馈频道有新消息时，如果是在报 Bug，就用 issue-triage 技能起草一条议题：包含标题、复现步骤、预期结果与实际结果，以及可能重复的已有议题。先把草稿发到这里，等我批准后再正式提交。"
           }
         }
       },
@@ -4803,7 +4817,8 @@
         "events": {
           "issue-opened": {
             "trigger": "当有新议题时",
-            "action": "提议标签和重复项"
+            "action": "提议标签和重复项",
+            "prompt": "有新议题提交时，用 issue-triage 技能分诊，把建议的标签、可能重复的议题和缺失的信息发到这里。未经我同意，不要在 GitHub 上做任何修改。"
           }
         }
       },
@@ -4819,7 +4834,8 @@
         "schedules": {
           "weekly-brief": {
             "when": "每周五下午 3 点",
-            "what": "简报"
+            "what": "简报",
+            "prompt": "用 status-brief 技能整理我选定项目的本周简报：有哪些变化、卡在哪里、哪些事需要我拍板。"
           }
         }
       },
@@ -4835,7 +4851,8 @@
         "schedules": {
           "weekly-docs": {
             "when": "每周三上午 10 点",
-            "what": "需要更新的文档"
+            "what": "需要更新的文档",
+            "prompt": "查看我选定的仓库上周合并的 PR，列出已经和代码对不上的文档页面，注明页面路径、具体行号和变化内容。"
           }
         }
       },
@@ -4861,7 +4878,8 @@
         "schedules": {
           "monthly-list": {
             "when": "每月 1 日上午 9 点",
-            "what": "清理清单"
+            "what": "清理清单",
+            "prompt": "列出团队里 60 天没动过的 Linear 议题、可能重复的议题（用 issue-triage 技能判断）以及无人认领的议题。未经我同意，先不要修改任何内容。"
           }
         }
       },
@@ -4877,7 +4895,8 @@
         "events": {
           "incident-posted": {
             "trigger": "当有人在事故频道发消息时",
-            "action": "添加到时间线"
+            "action": "添加到时间线",
+            "prompt": "事故频道有新消息时，用 incident-timeline 技能把关键进展补充到时间线，同时跟进它引发的回复串；只有时间线有更新时再发到这里。"
           }
         }
       },
@@ -4894,7 +4913,8 @@
         "schedules": {
           "weekly-handoff": {
             "when": "每周五下午 4 点",
-            "what": "交接"
+            "what": "交接",
+            "prompt": "整理过去一周的值班交接单：按次数汇总告警、用一句话概括每起事故，并列出还没收尾的跟进事项及负责人。"
           }
         }
       },
@@ -4910,7 +4930,8 @@
         "schedules": {
           "daily-owed": {
             "when": "每天下午 4 点",
-            "what": "你还欠着的回复"
+            "what": "你还欠着的回复",
+            "prompt": "在 Slack 对话串和 Linear 评论里找出别人问我但还没回复的问题，以及我答应过要办的事项，按时间从早到晚列出并附上链接。"
           }
         }
       },
@@ -4926,7 +4947,8 @@
         "schedules": {
           "daily-notes": {
             "when": "工作日上午 9 点",
-            "what": "站会笔记"
+            "what": "站会笔记",
+            "prompt": "用 status-brief 技能帮我写站会笔记：汇总我和员工昨天做了什么（工作区进展、已合并的 PR、推进的议题），以及接下来要做什么。"
           }
         }
       },
@@ -4942,11 +4964,13 @@
         "schedules": {
           "morning": {
             "when": "工作日上午 9 点",
-            "what": "需要你处理的邮件"
+            "what": "需要你处理的邮件",
+            "prompt": "列出昨天下午以来需要我回复的邮件，按时间从新到旧，每封一行；跳过订阅简报和系统通知，绝不要代发邮件。"
           },
           "afternoon": {
             "when": "工作日下午 2 点",
-            "what": "需要你处理的邮件"
+            "what": "需要你处理的邮件",
+            "prompt": "列出今天上午以来需要我回复的邮件，按时间从新到旧，每封一行；跳过订阅简报和系统通知，绝不要代发邮件。"
           }
         }
       },
@@ -4962,7 +4986,102 @@
         "events": {
           "meeting-soon": {
             "trigger": "会议开始前 15 分钟",
-            "action": "准备笔记"
+            "action": "准备笔记",
+            "prompt": "会议还有 15 分钟开始时，写一份简短的会前准备：列出参会人，以及会议涉及的议题、PR 和文档，并附上链接。"
+          }
+        }
+      },
+      "competitor-analyst": {
+        "schedules": {
+          "weekly-intel": {
+            "prompt": "用 structured-research-brief 技能整理本周已核实的竞品动态、定价变化和定位要点，形成简报发给我。"
+          }
+        }
+      },
+      "study-language-coach": {
+        "schedules": {
+          "daily-quiz": {
+            "prompt": "结合我最近的学习笔记和错题记录，出 3 道快问快答帮我复习回顾，最后总结核心要点。"
+          }
+        }
+      },
+      "xhs-operator": {
+        "schedules": {
+          "weekly-topics": {
+            "prompt": "用 social-content-ops 技能给出本周 5 个高潜力小红书选题，每个附上 2 个封面标题备选、切入角度和配图建议。"
+          }
+        }
+      },
+      "x-twitter-operator": {
+        "schedules": {
+          "daily-drafts": {
+            "prompt": "根据我最近的笔记，用 social-content-ops 技能起草 2 条精简的 X / Twitter 推文，或 1 份短串推大纲。未经我批准，绝不对外发布。"
+          }
+        }
+      },
+      "longform-channel-ops": {
+        "schedules": {
+          "weekly-calendar": {
+            "prompt": "查看我最近的稿件，用 multi-platform-repurpose 技能给出本周的多平台分发改写计划。"
+          }
+        }
+      },
+      "community-user-ops": {
+        "schedules": {
+          "weekly-pulse": {
+            "prompt": "用 feedback-themes 技能汇总本周的用户提问和反馈主题，并起草 2 条新的 FAQ 条目供我审核。"
+          }
+        }
+      },
+      "ai-perks-hunter": {
+        "schedules": {
+          "twice-weekly-perks": {
+            "prompt": "用 deals-verification-rubric 技能整理已核实的公开 AI 免费 API 额度、开发者赠金计划和重要模型降价信息，按实际省钱价值和截止日期排序，绝不编造链接。"
+          }
+        }
+      },
+      "tech-deals-radar": {
+        "schedules": {
+          "weekly-deals": {
+            "prompt": "对照我的心愿清单，用 deals-verification-rubric 技能筛选真正值得入手的公开科技与软件优惠，重点标出续费陷阱和实际净省金额。"
+          }
+        }
+      },
+      "subscription-watchdog": {
+        "schedules": {
+          "biweekly-renewals": {
+            "prompt": "用 deals-verification-rubric 技能盘点我记录的各项订阅：列出未来 14 天内即将续费的项目、月度总支出，以及很少使用、值得降级或取消的套餐。"
+          }
+        }
+      },
+      "local-system-maintainer": {
+        "schedules": {
+          "weekly-health": {
+            "prompt": "用 local-system-hygiene 技能做一次只读的本机磁盘和开发缓存巡检，列出最占空间的可清理缓存并附上对应命令；未经我批准，不要删除任何文件。"
+          }
+        }
+      },
+      "executive-secretary": {
+        "schedules": {
+          "morning-plan": {
+            "prompt": "用 secretary-workflow 技能梳理我当前的待办事项、临近截止日期和未完成跟进，给出今天的 Top 3 重点工作和紧急提醒。"
+          }
+        }
+      },
+      "daily-briefing-coach": {
+        "schedules": {
+          "morning-brief": {
+            "prompt": "用 status-brief 技能写一份精简的晨间聚焦简报：昨天顺延下来的事项、今天的核心目标，以及一个需要尽早扫清的潜在卡点。"
+          },
+          "evening-review": {
+            "prompt": "写一份简短的晚间收尾复盘：今天完成了什么、哪些顺延到明天，并给出明早第一步的行动建议。"
+          }
+        }
+      },
+      "promise-tracker": {
+        "schedules": {
+          "daily-check": {
+            "prompt": "用 secretary-workflow 技能检查我未完成的承诺、提醒和记下的想法，把 48 小时内到期或已超期的事项按时间从早到晚列出来。"
           }
         }
       }

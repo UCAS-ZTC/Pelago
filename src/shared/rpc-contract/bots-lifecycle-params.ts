@@ -49,6 +49,13 @@ const HandedWorkspaces = lazyZodSchema(() =>
   z.array(HandedWorkspaceSchema).min(1).max(HANDED_WORKSPACES_MAX)
 )
 
+/** Upper bound on a client-localized template schedule/event prompt sent in `fromTemplate`. */
+export const BOT_TEMPLATE_PROMPT_MAX = 2000
+
+const TemplatePromptMap = lazyZodSchema(() =>
+  z.record(z.string().max(64), z.string().trim().min(1).max(BOT_TEMPLATE_PROMPT_MAX))
+)
+
 export const BotCreate = lazyZodSchema(() =>
   z.object({
     name: NewBotNameSchema,
@@ -80,7 +87,11 @@ export const BotCreate = lazyZodSchema(() =>
         id: z.string().min(1).max(64),
         skills: z.array(z.string().min(1).max(64)).max(32),
         /** Its schedules' names as the client showed them, by schedule id; older hosts ignore them. */
-        scheduleNames: z.record(z.string().max(64), z.string().trim().min(1).max(120)).optional()
+        scheduleNames: z.record(z.string().max(64), z.string().trim().min(1).max(120)).optional(),
+        /** Its schedules' prompts in the owner's UI language, by schedule id; older hosts ignore them. */
+        schedulePrompts: TemplatePromptMap.optional(),
+        /** Its suggested event rules' prompts in the owner's UI language, by event id; older hosts ignore them. */
+        eventPrompts: TemplatePromptMap.optional()
       })
       .optional(),
     /** With `fromTemplate`: the template's name as the client showed it, in its own language. A bot

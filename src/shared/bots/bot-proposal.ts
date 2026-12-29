@@ -122,6 +122,10 @@ export type ProposalCreateTarget = {
   templateNameShown?: string
   /** Its schedules' names in the same language, by schedule id. */
   scheduleNames?: Record<string, string>
+  /** Its schedules' task prompts in the owner's language, by schedule id. */
+  schedulePrompts?: Record<string, string>
+  /** Its suggested event rules' prompts in the owner's language, by event id. */
+  eventPrompts?: Record<string, string>
   /** Active Pelago UI language for SOUL.md & first-run kickoff localization. */
   botLanguage?: 'zh' | 'zh-Hant' | 'en'
   /** From a bot's card: that card. */
@@ -152,7 +156,13 @@ export function proposalCreateParams(
           fromTemplate: {
             id: template.id,
             skills: [...(target.skills ?? template.skills)],
-            ...(target.scheduleNames ? { scheduleNames: target.scheduleNames } : {})
+            ...(target.scheduleNames ? { scheduleNames: target.scheduleNames } : {}),
+            ...(target.schedulePrompts && Object.keys(target.schedulePrompts).length > 0
+              ? { schedulePrompts: target.schedulePrompts }
+              : {}),
+            ...(target.eventPrompts && Object.keys(target.eventPrompts).length > 0
+              ? { eventPrompts: target.eventPrompts }
+              : {})
           }
         }
       : {}),

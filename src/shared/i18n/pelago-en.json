@@ -1887,7 +1887,266 @@
       "blankFor": "Blank employee for “{{query}}”",
       "paletteLine": "Employee template",
       "pr-review": {
-        "line": "Reviews pull requests you’re asked to review and lists risky changes."
+        "line": "Reviews pull requests you’re asked to review and lists risky changes.",
+        "events": {
+          "review-requested": {
+            "prompt": "A pull request is waiting on my owner’s review. Review it with the pr-review-checklist skill and post the findings here, with file and line. Don’t comment on GitHub unless my owner said I can."
+          }
+        }
+      },
+      "bug-investigation": {
+        "events": {
+          "linear-assigned": {
+            "prompt": "A Linear issue was assigned to my owner. If it is a bug, reproduce it with the bug-reproduction skill in a new workspace and report the steps and the cause here. Don’t start a fix until my owner agrees."
+          }
+        }
+      },
+      "dependency-updates": {
+        "schedules": {
+          "weekly-check": {
+            "prompt": "Check the repos my owner picked for new security advisories and new major versions since last week. List them here, most urgent first, grouped the way the dependency-upgrade skill says."
+          }
+        }
+      },
+      "unreviewed-work": {
+        "schedules": {
+          "daily-list": {
+            "prompt": "List my owner’s workspaces whose agent finished with changes that have no pull request and no review yet, with the size of each diff and when it finished. Judge folder workspaces by activity only."
+          }
+        }
+      },
+      "workspace-cleanup": {
+        "schedules": {
+          "weekly-list": {
+            "prompt": "List my owner’s workspaces that look done or abandoned, using the workspace-hygiene skill, with anything uncommitted or unpushed. Remove nothing until my owner picks."
+          }
+        }
+      },
+      "security-check": {
+        "schedules": {
+          "weekly-review": {
+            "prompt": "Review last week’s merged pull requests in the repos my owner picked with the security-checklist skill. List anything that needs a second look, with file and line, or say nothing was found."
+          }
+        },
+        "events": {
+          "pr-merged": {
+            "prompt": "A pull request merged. Check it with the security-checklist skill and post anything that needs a second look here, with file and line. Stay quiet if nothing does."
+          }
+        }
+      },
+      "competitor-analyst": {
+        "schedules": {
+          "weekly-intel": {
+            "prompt": "Compile this week’s verified competitor changes, pricing shifts, and positioning takeaways using the structured-research-brief skill."
+          }
+        }
+      },
+      "study-language-coach": {
+        "schedules": {
+          "daily-quiz": {
+            "prompt": "Give my owner a quick 3-question recall quiz covering recent study notes and past mistakes, then summarize key takeaways."
+          }
+        }
+      },
+      "xhs-operator": {
+        "schedules": {
+          "weekly-topics": {
+            "prompt": "Propose 5 high-potential Xiaohongshu post ideas for this week using the social-content-ops skill, each with 2 cover title options, angle, and visual suggestion."
+          }
+        }
+      },
+      "x-twitter-operator": {
+        "schedules": {
+          "daily-drafts": {
+            "prompt": "Draft 2 concise X/Twitter posts or 1 short thread outline from recent notes using the social-content-ops skill. Never publish externally without approval."
+          }
+        }
+      },
+      "longform-channel-ops": {
+        "schedules": {
+          "weekly-calendar": {
+            "prompt": "Review recent drafts and propose this week’s cross-platform distribution plan using the multi-platform-repurpose skill."
+          }
+        }
+      },
+      "community-user-ops": {
+        "schedules": {
+          "weekly-pulse": {
+            "prompt": "Summarize this week’s user questions and feedback themes using the feedback-themes skill, and propose 2 new FAQ entries."
+          }
+        }
+      },
+      "ai-perks-hunter": {
+        "schedules": {
+          "twice-weekly-perks": {
+            "prompt": "Compile verified public AI free API tiers, developer credit programs, and notable model price drops using the deals-verification-rubric skill. Rank by real value and deadline; never fabricate links."
+          }
+        }
+      },
+      "tech-deals-radar": {
+        "schedules": {
+          "weekly-deals": {
+            "prompt": "Check wishlist items and report worthwhile public tech/software deals using the deals-verification-rubric skill, highlighting renewal traps and real net savings."
+          }
+        }
+      },
+      "subscription-watchdog": {
+        "schedules": {
+          "biweekly-renewals": {
+            "prompt": "Audit tracked subscriptions using the deals-verification-rubric skill: list renewals due in the next 14 days, total monthly spend, and any rarely used plans worth downgrading."
+          }
+        }
+      },
+      "local-system-maintainer": {
+        "schedules": {
+          "weekly-health": {
+            "prompt": "Run a read-only local disk and developer cache audit using the local-system-hygiene skill. Report top reclaimable caches with exact commands; do not delete anything until my owner approves."
+          }
+        }
+      },
+      "incident-notes": {
+        "events": {
+          "incident-posted": {
+            "prompt": "Someone posted in the incident channel. Add what matters to the timeline with the incident-timeline skill, and read the thread it starts too. Post only when the timeline changes."
+          }
+        }
+      },
+      "oncall-handoff": {
+        "schedules": {
+          "weekly-handoff": {
+            "prompt": "Write the on-call handoff for the past week: alerts by count, incidents with a one-line summary each, and open follow-ups with owners."
+          }
+        }
+      },
+      "followup": {
+        "schedules": {
+          "daily-owed": {
+            "prompt": "Find questions to my owner with no reply, and things my owner said they’d do, in Slack threads and Linear comments. Oldest first, with links."
+          }
+        }
+      },
+      "standup": {
+        "schedules": {
+          "daily-notes": {
+            "prompt": "Write my owner’s standup notes with the status-brief skill: what they and their agents did yesterday (workspaces, merged pull requests, moved issues) and what is next."
+          }
+        }
+      },
+      "email-digest": {
+        "schedules": {
+          "morning": {
+            "prompt": "List emails since yesterday afternoon that need a reply from my owner, newest first, one line each. Skip newsletters and notifications. Never send email."
+          },
+          "afternoon": {
+            "prompt": "List emails since this morning that need a reply from my owner, newest first, one line each. Skip newsletters and notifications. Never send email."
+          }
+        }
+      },
+      "meeting-prep": {
+        "events": {
+          "meeting-soon": {
+            "prompt": "A meeting starts in 15 minutes. Write a short prep note: who is in it, and the issues, pull requests and docs it is about, with links."
+          }
+        }
+      },
+      "executive-secretary": {
+        "schedules": {
+          "morning-plan": {
+            "prompt": "Review my owner’s active tasks, upcoming deadlines, and open follow-ups using the secretary-workflow skill. Present today’s Top 3 priorities and any urgent reminders."
+          }
+        }
+      },
+      "daily-briefing-coach": {
+        "schedules": {
+          "morning-brief": {
+            "prompt": "Write a crisp morning focus brief with the status-brief skill: carry-overs from yesterday, today’s key goal, and one potential blocker to clear early."
+          },
+          "evening-review": {
+            "prompt": "Write a brief evening wrap-up: what finished today, what rolls to tomorrow, and one suggested first step for the next morning."
+          }
+        }
+      },
+      "promise-tracker": {
+        "schedules": {
+          "daily-check": {
+            "prompt": "Review open commitments, reminders, and captured ideas using the secretary-workflow skill. List anything due within 48 hours or overdue, oldest first."
+          }
+        }
+      },
+      "briefing": {
+        "schedules": {
+          "weekly-brief": {
+            "prompt": "Write this week’s brief on the projects my owner picked with the status-brief skill: changed, blocked, needs a decision."
+          }
+        }
+      },
+      "docs-upkeep": {
+        "schedules": {
+          "weekly-docs": {
+            "prompt": "Read last week’s merged pull requests in the repos my owner picked and list docs pages that now say something wrong, with the page, the line and what changed."
+          }
+        }
+      },
+      "backlog-cleanup": {
+        "schedules": {
+          "monthly-list": {
+            "prompt": "List the team’s Linear issues untouched for 60 days, likely duplicates (using the issue-triage skill) and issues with no owner. Change nothing until my owner says so."
+          }
+        }
+      },
+      "release": {
+        "schedules": {
+          "readiness-list": {
+            "prompt": "Update the release readiness list with the release-readiness skill: failing checks, pull requests waiting for review, open blockers. Lead with blocked or ready."
+          }
+        }
+      },
+      "ci-failures": {
+        "schedules": {
+          "flaky-list": {
+            "prompt": "Read the last week of check runs in the repos my owner picked and update the list of flaky checks with the ci-failure-triage skill, worst first."
+          }
+        },
+        "events": {
+          "check-failed": {
+            "prompt": "A check failed. If it isn’t on a branch my owner cares about, stop without posting. Otherwise sort it with the ci-failure-triage skill and post whether it is real, flaky or infrastructure, with the cause."
+          }
+        }
+      },
+      "deploy-watch": {
+        "events": {
+          "deploy-called": {
+            "prompt": "The deploy tool called. Read what it sent, find the pull requests this deploy shipped, and post a short summary here. Lead with a failure if it failed."
+          }
+        }
+      },
+      "support": {
+        "schedules": {
+          "unanswered": {
+            "prompt": "List new questions nobody has answered in the Slack channels my owner picked, oldest first, with links. Note which already have an issue."
+          }
+        }
+      },
+      "feedback": {
+        "schedules": {
+          "weekly-themes": {
+            "prompt": "Group last week’s feedback in the channels my owner picked into themes with the feedback-themes skill, biggest first."
+          }
+        }
+      },
+      "bug-intake": {
+        "events": {
+          "bug-posted": {
+            "prompt": "Someone posted in the bugs channel. If it reports a bug, draft an issue with the issue-triage skill: title, steps, expected and actual result, and any likely duplicate. Post the draft here; file it only after my owner approves."
+          }
+        }
+      },
+      "issue-triage": {
+        "events": {
+          "issue-opened": {
+            "prompt": "An issue was opened. Triage it with the issue-triage skill and post the proposed labels, likely duplicate and missing details here. Change nothing on GitHub unless my owner said I can."
+          }
+        }
       }
     },
     "section": {

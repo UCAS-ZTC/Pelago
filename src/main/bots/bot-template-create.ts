@@ -29,6 +29,10 @@ export function templatePackage(
     shownName?: string
     /** The schedules' names as the owner read them, by schedule id. */
     scheduleNames?: Readonly<Record<string, string>>
+    /** The schedules' prompts in the owner's language, by schedule id. */
+    schedulePrompts?: Readonly<Record<string, string>>
+    /** The suggested event rules' prompts in the owner's language, by event id. */
+    eventPrompts?: Readonly<Record<string, string>>
   }
 ): BotPackageApply {
   const kept = new Set(keptSkills)
@@ -41,6 +45,15 @@ export function templatePackage(
         : ''
   const scheduleName = ({ id, what }: BotTemplate['schedules'][number]): string =>
     `${displayName}: ${options?.scheduleNames?.[id] ?? what}`
+  // Use the client's localized prompt without appending the English language suffix; if a client fell
+  // back to the raw English prompt under a non-English UI language, keep the suffix as a safety net.
+  const resolvePrompt = (provided: string | undefined, english: string): string => {
+    const trimmed = provided?.trim()
+    if (trimmed && (!langSuffix || trimmed !== english)) {
+      return trimmed
+    }
+    return `${english}${langSuffix}`
+  }
   return {
     files: template.skills
       .filter((skill) => kept.has(skill))
@@ -51,7 +64,7 @@ export function templatePackage(
     tools: [],
     schedules: template.schedules.map((schedule) => ({
       name: scheduleName(schedule),
-      prompt: `${schedule.prompt}${langSuffix}`,
+      prompt: resolvePrompt(options?.schedulePrompts?.[schedule.id], schedule.prompt),
       rrule: schedule.rrule
     })),
     setup: {
@@ -60,11 +73,11 @@ export function templatePackage(
       connectors: [...template.connectors],
       toolsToSignIn: [],
       schedulesOff: template.schedules.map(scheduleName),
-      eventsSuggested: template.events.map(({ name, source, event, prompt }) => ({
+      eventsSuggested: template.events.map(({ id, name, source, event, prompt }) => ({
         name,
         source,
         event,
-        prompt: `${prompt}${langSuffix}`
+        prompt: resolvePrompt(options?.eventPrompts?.[id], prompt)
       })),
       ...(template.needsSetup ? { sharerNote: template.needsSetup } : {})
     }
@@ -94,7 +107,9 @@ export function botTemplateCreation(
         templatePackage(template, fromTemplate.skills, {
           language,
           shownName,
-          scheduleNames: fromTemplate.scheduleNames
+          scheduleNames: fromTemplate.scheduleNames,
+          schedulePrompts: fromTemplate.schedulePrompts,
+          eventPrompts: fromTemplate.eventPrompts
         })
       )
   }
