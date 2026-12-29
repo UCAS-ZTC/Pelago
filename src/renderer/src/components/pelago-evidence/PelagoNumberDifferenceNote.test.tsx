@@ -31,10 +31,21 @@ describe('PelagoNumberDifferenceNote', () => {
     expect(items[1]).toBe('nine cats')
   })
 
+  it('speaks of a word, not of a number, when a negation is only in the claim', () => {
+    const { container } = render(
+      <PelagoNumberDifferenceNote
+        difference={{ kind: 'wording', claimNumber: 'never', sourceNumber: null }}
+      />
+    )
+    expect(container.textContent).toContain('never')
+    expect(container.textContent).not.toContain('number')
+  })
+
   it('has its text in all three languages', () => {
     for (const catalog of [en, zh, zhHant]) {
       const texts = catalog.pelago.evidence
       expect(texts.numberDiffers).toMatch(/\{\{claim\}\}.*\{\{source\}\}/)
+      expect(texts.wordNotInSource).toContain('{{claim}}')
       expect(texts.numberNotInSource).toContain('{{claim}}')
       expect(texts.numberLeftOut).toContain('{{source}}')
     }

@@ -127,11 +127,16 @@ export type PelagoArtifactSource = {
 
 export type PelagoSpanAttributeValue = string | number | boolean | null
 
-/** Why a claim was refused although a close passage exists: a number in it differs from the source. */
+/**
+ * Why a claim was refused although a close passage exists: a number, a unit, or a negating or opposite word
+ * differs from the source. The two fields keep their first names because stored results have them.
+ */
 export type PelagoNumberDifference = {
-  /** The number as written in the claim; null when the claim leaves out a number of the source passage. */
+  /** What the two fields hold; absent in results stored when only numbers were compared. */
+  kind?: 'number' | 'unit' | 'wording'
+  /** The number or word as written in the claim; null when the claim leaves it out. */
   claimNumber: string | null
-  /** The number as written in the source; null when the source passage has no such number. */
+  /** The number or word as written in the source; null when the source passage has none. */
   sourceNumber: string | null
 }
 
@@ -173,7 +178,7 @@ export type PelagoGroundingSpan = {
   alignmentStatus: PelagoAlignmentStatus
   /** 0..1 deterministic confidence score (1.0 exact, 0.9 greater/lesser, LCS ratio fuzzy, 0 ungrounded). */
   confidence: number
-  /** Present on an ungrounded span when only a number separates it from the source. */
+  /** Present on an ungrounded span when only a number, unit or negating word separates it from the source. */
   numberDifference?: PelagoNumberDifference
   attributes?: Record<string, PelagoSpanAttributeValue>
   contextBefore?: string
@@ -192,7 +197,7 @@ export type PelagoVerificationSummary = {
   verdict: PelagoVerificationVerdict
   /** Capped preview of ungrounded claim texts for UI alerts and Phase 2 Loop feedback. */
   ungroundedTexts: string[]
-  /** Capped list of the ungrounded claims whose number differs from the source, with both numbers. */
+  /** Capped list of the ungrounded claims that differ from the source in one number, unit or word. */
   numberMismatches?: PelagoNumberMismatch[]
 }
 

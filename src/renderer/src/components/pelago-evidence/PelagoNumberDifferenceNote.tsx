@@ -1,4 +1,4 @@
-// Says which number of a claim differs from the source, for the evidence drawer, tool card and pipeline gates.
+// Says which number, unit or negating word of a claim differs from the source, for the evidence drawer, tool card and pipeline gates.
 import { useTranslate } from '@/i18n/use-translate'
 import type {
   PelagoNumberDifference,
@@ -26,17 +26,23 @@ export function PelagoNumberDifferenceNote({
             'The claim says {{claim}}, the source says {{source}}.',
             { claim, source }
           )
-        : claim !== null
+        : claim !== null && difference.kind === 'wording'
           ? t(
-              'pelago.evidence.numberNotInSource',
-              'The claim says {{claim}}. This passage of the source has no such number.',
+              'pelago.evidence.wordNotInSource',
+              'The claim says {{claim}}. This passage of the source does not.',
               { claim }
             )
-          : t(
-              'pelago.evidence.numberLeftOut',
-              'The source also says {{source}}, which the claim leaves out.',
-              { source: source ?? '' }
-            )}
+          : claim !== null
+            ? t(
+                'pelago.evidence.numberNotInSource',
+                'The claim says {{claim}}. This passage of the source has no such number.',
+                { claim }
+              )
+            : t(
+                'pelago.evidence.numberLeftOut',
+                'The source also says {{source}}, which the claim leaves out.',
+                { source: source ?? '' }
+              )}
     </span>
   )
 }

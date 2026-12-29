@@ -26,12 +26,25 @@ describe('PelagoArtifactsStore & source-reader security boundaries', () => {
           title: 'Team',
           producerKind: 'bot_cli',
           groundingPolicy,
-          source: { kind: 'inline_text', label: 'team.md', text: '工程中心有一名专员' },
-          claims: [{ extractionClass: 'headcount', extractionText: '工程中心有五名专员' }]
+          source: {
+            kind: 'inline_text',
+            label: 'team.md',
+            text: '工程中心有一名专员。客户不同意该项变更方案。'
+          },
+          claims: ['工程中心有五名专员', '客户同意该项变更方案'].map((extractionText) => ({
+            extractionClass: 'fact',
+            extractionText
+          }))
         })
         store.save(artifact)
         const expected = [
-          { claimText: '工程中心有五名专员', claimNumber: '五', sourceNumber: '一' }
+          { claimText: '工程中心有五名专员', claimNumber: '五', sourceNumber: '一' },
+          {
+            claimText: '客户同意该项变更方案',
+            kind: 'wording',
+            claimNumber: '同意',
+            sourceNumber: '不同意'
+          }
         ]
         expect(store.get(artifact.artifactId)?.verification.numberMismatches).toEqual(expected)
         expect(store.getManySummaries([artifact.artifactId])[0]?.verification.numberMismatches).toEqual(expected)

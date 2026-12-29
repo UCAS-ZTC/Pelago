@@ -1,12 +1,9 @@
 // Inverted-index windowed LCS fuzzy token alignment with density & numeric integrity gates.
 import type { PelagoAlignmentStatus } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
-import { passesNumberGate, type NumberGate } from './pelago-grounding-number-gate'
-import { hasNegationIntegrity, type GroundingToken } from './pelago-grounding-tokenizer'
+import { passesFactGate, type FactGate } from './pelago-grounding-fact-gate'
+import type { GroundingToken } from './pelago-grounding-tokenizer'
 import type { AlignmentResult, SourceAlignmentIndex } from './pelago-word-aligner'
-import {
-  hasCleanLeadingNegationBoundary,
-  hasCleanNumericUnitBoundary
-} from './pelago-word-aligner-boundary'
+import { hasCleanNumericUnitBoundary } from './pelago-word-aligner-boundary'
 import { computeWindowLcsBounds, computeWindowLcsLength } from './pelago-word-aligner-lcs'
 
 export const FUZZY_ALIGNMENT_MIN_THRESHOLD = 0.75
@@ -85,17 +82,16 @@ function collectCandidateWindowStarts(
 }
 
 /**
- * Tier 3 fuzzy alignment: bounded windowed LCS guarded by threshold >= 0.75, density >= 1/3, and the number gate.
+ * Tier 3 fuzzy alignment: bounded windowed LCS guarded by threshold >= 0.75, density >= 1/3, and the fact gate.
  * `anyNumber` only looks for the passage whose number the claim changed; the gate still rejects that passage.
  */
 export function findFuzzyLcsMatch(
   index: SourceAlignmentIndex,
   extTokens: readonly GroundingToken[],
-  gate: NumberGate,
+  gate: FactGate,
   tokenCursor: number,
   anyNumber = false
 ): AlignmentResult | null {
-  const extractionText = gate.claimText
   const m = extTokens.length
   if (m < 2 || m > MAX_LCS_WINDOW_TOKENS) {
     return null
@@ -151,12 +147,9 @@ export function findFuzzyLcsMatch(
       }
       const charStart = index.tokens[firstMatched]!.start
       const charEnd = index.tokens[lastMatched]!.end
-      const matchedText = index.sourceText.slice(charStart, charEnd)
       if (
-        !passesNumberGate(gate, index, charStart, charEnd, ratio) ||
-        !hasCleanNumericUnitBoundary(index.sourceText, charStart, charEnd) ||
-        !hasNegationIntegrity(extractionText, matchedText) ||
-        !hasCleanLeadingNegationBoundary(index.sourceText, charStart, charEnd, extractionText)
+        !passesFactGate(gate, index, charStart, charEnd, { ratio, isQuote: false }) ||
+        !hasCleanNumericUnitBoundary(index.sourceText, charStart, charEnd)
       ) {
         continue
       }

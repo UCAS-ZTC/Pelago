@@ -13,6 +13,7 @@ import {
   multiplierExponent,
   scaleDecimal
 } from './pelago-grounding-number-values'
+import type { QuantityUnit } from './pelago-grounding-units'
 
 export type GroundingQuantity = {
   /** Value in one canonical spelling; two quantities are equal when their keys are equal. */
@@ -21,6 +22,7 @@ export type GroundingQuantity = {
   raw: string
   start: number
   end: number
+  unit?: QuantityUnit
 }
 
 export type ReadNumber = { value: string; start: number; end: number; isDigits: boolean }
@@ -43,8 +45,10 @@ const SIGNED_RE = new RegExp(
 )
 const PLAIN_RE = new RegExp(PLAIN, 'y')
 const VERSION_RE = new RegExp(`${D}+(?:[.\uff0e]${D}+){2,}`, 'y')
+// In `\u4e09\u5343\u514b` the \u5343 belongs to the unit kilogram.
+export const KILO_UNIT = '\u5343[\u514b\u74e6\u7c73\u5361\u4f0f\u5e15\u8d6b\u7126]'
 const CHINESE_RE = new RegExp(
-  `(?:[${NUMERALS}]|[${FEW}${SEVERAL}](?=[${CHINESE_MULTIPLIER_CHARS}])(?!.${FRACTION_OF[0]}))[${NUMERALS}${FEW}]*(?:[\u70b9\u9ede]([${CHINESE_DIGIT_CHARS}]+)([${CHINESE_MULTIPLIER_CHARS}]*)(?![${NUMERALS}\u5206\u523b\u949f\u9418]))?`,
+  `(?:[${NUMERALS}]|[${FEW}${SEVERAL}](?=[${CHINESE_MULTIPLIER_CHARS}])(?!.${FRACTION_OF[0]}))(?:(?!${KILO_UNIT})[${NUMERALS}${FEW}])*(?:[\u70b9\u9ede]([${CHINESE_DIGIT_CHARS}]+)([${CHINESE_MULTIPLIER_CHARS}]*)(?![${NUMERALS}\u5206\u523b\u949f\u9418]))?`,
   'uy'
 )
 export const SLASH_FRACTION_RE = new RegExp(

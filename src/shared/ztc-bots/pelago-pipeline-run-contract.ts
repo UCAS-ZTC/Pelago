@@ -30,7 +30,7 @@ export type PelagoPipelineGateResult = {
   reasonCode?: string
   reasonParams?: Record<string, string | number>
   ungroundedTexts?: string[]
-  /** Which of `ungroundedTexts` differ from the source only by a number, with both numbers. */
+  /** Which of `ungroundedTexts` differ from the source only by a number, unit or negating word. */
   numberMismatches?: PelagoNumberMismatch[]
   staleSources?: string[]
   exitCode?: number | null

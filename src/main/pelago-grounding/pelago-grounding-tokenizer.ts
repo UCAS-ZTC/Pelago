@@ -6,6 +6,8 @@ import {
   isAccountingNegativeParen,
   NEGATIVE_CURRENCY_EXACT_RE
 } from './pelago-grounding-ascii-number'
+import type { GroundingFacts } from './pelago-grounding-fact-gate'
+import type { PolarityTerm } from './pelago-grounding-polarity'
 import type { GroundingQuantity } from './pelago-grounding-quantities'
 
 export { extractCanonicalNumbers, isAccountingNegativeParen }
@@ -77,7 +79,7 @@ export function normalizeGroundingToken(raw: string): string {
  */
 export function tokenizeForGrounding(
   text: string,
-  quantities: readonly GroundingQuantity[] = []
+  { quantities, polarity }: GroundingFacts = { quantities: [], polarity: [] }
 ): GroundingToken[] {
   const tokens: GroundingToken[] = []
   TOKEN_PATTERN.lastIndex = 0
@@ -96,7 +98,7 @@ export function tokenizeForGrounding(
       isSymbol: SYMBOL_ONLY_PATTERN.test(norm)
     })
   }
-  return mergeQuantities(tokens, quantities)
+  return mergeFacts(tokens, factTokens(quantities, polarity))
 }
 
 /** Shared prefix of quantity tokens; the tokenizer never emits a raw `#`. */
@@ -106,90 +108,79 @@ function isLatinWord(token: GroundingToken): boolean {
   return token.raw.length > 1 && /\p{L}/u.test(token.raw)
 }
 
-/** Replaces the tokens of each quantity by one token named after its value, so `5`, `\uFF15` and `\u4e94` are equal. */
-function mergeQuantities(
-  tokens: readonly GroundingToken[],
-  quantities: readonly GroundingQuantity[]
+/** One token per number, per unit written after it and per negation, each named after its meaning. */
+function factTokens(
+  quantities: readonly GroundingQuantity[],
+  polarity: readonly PolarityTerm[]
 ): GroundingToken[] {
-  if (quantities.length === 0) {
-    return [...tokens]
-  }
+  const numbers = quantities.flatMap(({ raw, key, start, end, unit }, index) => {
+    const number = { raw, norm: `${QUANTITY_NORM_PREFIX}${key}`, start, end, isSymbol: false }
+    const isOwnUnit = unit && unit.start >= end && unit !== quantities[index + 1]?.unit
+    return isOwnUnit
+      ? [
+          number,
+          { raw: unit.raw, norm: `@${unit.keys[0]}`, start: unit.start, end: unit.end, isSymbol: false }
+        ]
+      : [number]
+  })
+  // Words for up and down stay words: they tell a close paraphrase from a quote.
+  const negations = polarity
+    .filter((term) => term.isStrict && !term.keys[0]!.startsWith('direction:'))
+    .map(({ raw, keys, start, end }) => ({ raw, norm: `!${keys[0]}`, start, end, isSymbol: false }))
   const merged: GroundingToken[] = []
-  let next = 0
-  const pushQuantity = (quantity: GroundingQuantity): void => {
-    const { raw, start, end } = quantity
-    merged.push({ raw, norm: `${QUANTITY_NORM_PREFIX}${quantity.key}`, start, end, isSymbol: false })
-  }
-  for (const token of tokens) {
-    while (next < quantities.length && quantities[next]!.end <= token.start) {
-      pushQuantity(quantities[next]!)
-      next += 1
-    }
-    const quantity = quantities[next]
-    if (!quantity || quantity.start >= token.end) {
+  for (const token of [...numbers, ...negations].toSorted((a, b) => a.start - b.start)) {
+    if (token.start >= (merged.at(-1)?.end ?? 0)) {
       merged.push(token)
-    } else if (isLatinWord(token) && (quantity.start > token.start || quantity.end < token.end)) {
-      // `Q3` and `v1.2.3` stay whole words; the number gate still compares the digits in them.
-      merged.push(token)
-      while (next < quantities.length && quantities[next]!.end <= token.end) {
-        next += 1
-      }
     }
-  }
-  for (; next < quantities.length; next += 1) {
-    pushQuantity(quantities[next]!)
   }
   return merged
 }
 
-const ZH_NON_NEGATING_COMPOUNDS_REGEX =
-  /\u4e0d\u53ef\u5426\u8ba4|\u4e0d\u53ef\u9006|\u4e0d\u52a8\u4ea7|\u4e0d\u9508\u94a2|\u65e0\u4eba\u673a|\u4e0d\u540c|\u4e0d\u9519|\u4e0d\u65ad|\u4e0d\u5c11|\u4e0d\u51e1|\u4e0d\u4fd7|\u4e0d\u83f2|\u4e0d\u96be|\u4e0d\u4e4f|\u4e0d\u7981|\u4e0d\u4ec5|\u65e0\u8bba|\u65e0\u7ebf|\u65e0\u635f|\u65e0\u7591|\u65e0\u5173|\u65e0\u7f1d|\u65e0\u9650|\u672a\u6765|\u672a\u5fc5|\u672a\u77e5|\u975e\u5e38|\u975e\u6d32|\u662f\u5426|\u5426\u5219/g
-const NEGATION_MARKER_REGEX =
-  /\u6ca1\u6709|\u5e76\u975e|\u7edd\u4e0d|\u5426\u8ba4|\u5426\u5b9a|\u5426\u51b3|\u7981\u6b62|\u4e25\u7981|\u7f3a\u4e4f|[\u4e0d\u672a\u65e0\u975e\u5426]|(?<![a-z0-9'])(?:not|no|never|without|neither|nor|none|nothing|fail|failed|fails|failing|deny|denied|denies|unable|zero|cannot|can't|don't|didn't|doesn't|won't|isn't|aren't|wasn't|weren't|shouldn't|wouldn't|couldn't|haven't|hasn't|hadn't)(?![a-z0-9'])/g
-
-/** Extracts English & CJK negation/polarity markers in canonical form. */
-export function extractNegationMarkers(text: string): string[] {
-  const normalized = text
-    .normalize('NFKC')
-    .replace(/[\u2018\u2019\u02BC\uFF07]/g, "'")
-    .replace(ZH_NON_NEGATING_COMPOUNDS_REGEX, ' ')
-    .toLowerCase()
-  const matches = normalized.match(NEGATION_MARKER_REGEX)
-  return matches ? [...matches] : []
-}
-
-/** Verifies symmetric negation/polarity parity so dropping OR inserting a negation never passes grounding. */
-export function hasNegationIntegrity(extractionText: string, matchedSourceText: string): boolean {
-  const claimed = extractNegationMarkers(extractionText)
-  const source = extractNegationMarkers(matchedSourceText)
-  if (claimed.length !== source.length) {
-    return false
+/** Puts the fact tokens in place of the words they stand for, so `5`, `\uFF15` and `\u4e94` are equal. */
+function mergeFacts(
+  tokens: readonly GroundingToken[],
+  facts: readonly GroundingToken[]
+): GroundingToken[] {
+  if (facts.length === 0) {
+    return [...tokens]
   }
-  return multisetContains(source, claimed) && multisetContains(claimed, source)
-}
-
-export function multisetContains(
-  sourceItems: readonly string[],
-  claimedItems: readonly string[]
-): boolean {
-  if (claimedItems.length === 0) {
-    return true
-  }
-  if (sourceItems.length < claimedItems.length) {
-    return false
-  }
-  const counts = new Map<string, number>()
-  for (const item of sourceItems) {
-    counts.set(item, (counts.get(item) ?? 0) + 1)
-  }
-  for (const item of claimedItems) {
-    const remaining = counts.get(item) ?? 0
-    if (remaining <= 0) {
-      return false
+  const merged: GroundingToken[] = []
+  let next = 0
+  for (const token of tokens) {
+    while (next < facts.length && facts[next]!.end <= token.start) {
+      merged.push(facts[next]!)
+      next += 1
     }
-    counts.set(item, remaining - 1)
+    const fact = facts[next]
+    if (!fact || fact.start >= token.end) {
+      merged.push(token)
+    } else if (isLatinWord(token) && (fact.start > token.start || fact.end < token.end)) {
+      // `Q3` and `v1.2.3` stay whole words; the fact gate still compares the digits in them.
+      merged.push(token)
+      while (next < facts.length && facts[next]!.end <= token.end) {
+        next += 1
+      }
+    }
   }
-  return true
+  for (; next < facts.length; next += 1) {
+    merged.push(facts[next]!)
+  }
+  return merged
+}
+
+/** Index of the first token that starts at or after `charOffset`. */
+export function firstTokenAtOrAfterChar(tokens: readonly GroundingToken[], charOffset: number): number {
+  let lo = 0
+  let hi = tokens.length
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+    if (tokens[mid]!.start < charOffset) {
+      lo = mid + 1
+    } else {
+      hi = mid
+    }
+  }
+  return lo
 }
 
 /** Precomputes 0-based UTF-16 start offset of every line (counts `\n`, CRLF- and LF-safe). */
