@@ -32,16 +32,18 @@ export async function attachToPelago({ port, shotsDir, timeoutMs = 60_000 }) {
     const file = `${String(shots).padStart(2, '0')}-${name.replaceAll(/[^\p{L}\p{N}-]+/gu, '_').slice(0, 60)}.jpg`
     writeFileSync(path.join(shotsDir, file), Buffer.from(data, 'base64'))
   }
-  /** The middle of the topmost control whose words, label or placeholder are exactly `words`. */
-  const find = (words) =>
-    session.evaluate(`(() => {
-      const words = ${JSON.stringify(words)}
-      const onTop = (el) => {
+  /** Only what a person could reach: visible and not behind a dialog. */
+  const ON_TOP = `const onTop = (el) => {
         const box = el.getBoundingClientRect()
         if (!box.width || !box.height) return false
         const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
         return Boolean(hit && (el.contains(hit) || hit.contains(el)))
-      }
+      }`
+  /** The middle of the topmost control whose words, label or placeholder are exactly `words`. */
+  const find = (words) =>
+    session.evaluate(`(() => {
+      const words = ${JSON.stringify(words)}
+      ${ON_TOP}
       const named = [...document.querySelectorAll('button,a,[role],label,input,textarea,div,span')].filter(
         (el) => ((el.innerText || '').trim() === words || el.getAttribute('aria-label') === words) && onTop(el)
       )
@@ -75,11 +77,10 @@ export async function attachToPelago({ port, shotsDir, timeoutMs = 60_000 }) {
       await shot(words)
     },
     async type(selector, text) {
-      const focused = await waitFor(`the field ${selector}`, () =>
+      await waitFor(`the field ${selector}`, () =>
         session.evaluate(`(() => {
-          const field = [...document.querySelectorAll(${JSON.stringify(selector)})].find(
-            (el) => el.getBoundingClientRect().width > 0
-          )
+          ${ON_TOP}
+          const field = [...document.querySelectorAll(${JSON.stringify(selector)})].find(onTop)
           field?.focus()
           field?.select?.()
           return Boolean(field)
@@ -87,7 +88,11 @@ export async function attachToPelago({ port, shotsDir, timeoutMs = 60_000 }) {
       )
       await session.send('Input.insertText', { text })
       await sleep(400)
-      return focused
+      await waitFor(`the words in ${selector}`, () =>
+        session.evaluate(
+          `[...document.querySelectorAll(${JSON.stringify(selector)})].some((el) => el.value === ${JSON.stringify(text)})`
+        )
+      )
     },
     async call(method, params = {}) {
       const answer = await session.evaluate(
@@ -150,6 +155,7 @@ async function getJson(port, name) {
   return (await fetch(`http://127.0.0.1:${port}/json/${name}`)).json()
 }
 
+// A helper process that outlives the app can keep the old port, so every start needs its own.
 async function waitForPage(port, timeoutMs) {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {

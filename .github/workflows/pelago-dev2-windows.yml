@@ -7,12 +7,19 @@ on:
   push:
     branches: [dev2]
   workflow_dispatch:
+    inputs:
+      installer_run:
+        description: 'Only repeat the install walkthrough, with the test installer of this run id.'
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
-  group: pelago-dev2-windows-${{ github.ref }}
+  group: pelago-dev2-windows-${{ github.ref }}-${{ inputs.installer_run || 'build' }}
   cancel-in-progress: true
 
 env:
@@ -22,6 +29,7 @@ env:
 jobs:
   windows-tests:
     name: Windows-only tests
+    if: ${{ !inputs.installer_run }}
     runs-on: windows-2022
     timeout-minutes: 45
     steps:
@@ -73,6 +81,7 @@ jobs:
 
   windows-installer:
     name: Windows test installer
+    if: ${{ !inputs.installer_run }}
     runs-on: windows-2022
     timeout-minutes: 90
     steps:
@@ -148,6 +157,7 @@ jobs:
   windows-install-walkthrough:
     name: Installed on a fresh Windows (${{ matrix.scenario }})
     needs: windows-installer
+    if: ${{ !cancelled() && (needs.windows-installer.result == 'success' || inputs.installer_run) }}
     runs-on: windows-2022
     timeout-minutes: 25
     strategy:
@@ -171,8 +181,10 @@ jobs:
       - name: Download test installer
         uses: actions/download-artifact@v5
         with:
-          name: pelago-dev2-windows-${{ github.run_number }}
+          pattern: pelago-dev2-windows-*
           path: test-installer
+          run-id: ${{ inputs.installer_run || github.run_id }}
+          github-token: ${{ github.token }}
 
       - name: Install and use it as a person does
         shell: bash

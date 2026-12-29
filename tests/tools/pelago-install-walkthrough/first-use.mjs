@@ -21,6 +21,8 @@ export async function walkThroughFirstUse(app, model) {
   await app.click('下一步')
   await app.waitForText('使用的 AI')
   await app.click('启动 AI 公司')
+  // The welcome window stays while it hires the team.
+  await app.waitUntilGone('快速上手', 120_000)
   await app.waitForText('直连总裁助理', 60_000)
   await app.shot('company-started')
 

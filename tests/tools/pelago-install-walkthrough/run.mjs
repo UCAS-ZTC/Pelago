@@ -51,7 +51,7 @@ function start(exePath) {
   const name = `start-${runs}`
   return startPelago({
     exePath,
-    port: 9333,
+    port: 9333 + runs,
     shotsDir: path.join(out, name),
     logFile: path.join(out, `${name}.log`)
   })
