@@ -195,6 +195,13 @@ export const ORCHESTRATION_COLLAB_SPECS: ReadonlyMap<string, CollabSpecEntry> = 
     }
   ],
   [
+    'task-list',
+    {
+      key: 'orchestration task-list',
+      flags: spec('status run from', 'ready brief full')
+    }
+  ],
+  [
     'inbox',
     {
       key: 'orchestration inbox',

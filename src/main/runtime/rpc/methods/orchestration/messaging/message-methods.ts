@@ -1,5 +1,5 @@
 import { ORCHESTRATION_REPLY_METHOD } from './reply-method'
-import { scopeBotInboxParams } from '../access/orchestration-bot-mailbox-auth'
+import { assertBotCheckCallerAuthorized, scopeBotInboxParams } from '../access/orchestration-bot-mailbox-auth'
 import { defineOrchestrationMethod } from '../access/orchestration-method-access'
 import { inspectedRunAccess, taskCreateAccess, taskUpdateAccess } from '../access/run-access-rules'
 import type { TaskStatus } from '../../../../orchestration/db/orchestration-records'
@@ -105,8 +105,10 @@ export const ORCHESTRATION_MESSAGE_METHODS = [
       collection: true,
       rule: inspectedRunAccess
     },
-    handler: (params, { runtime }, { run }) => {
-      const db = runtime.getOrchestrationDb()
+    handler: (params, ctx, { run }) => {
+      // An employee sees the tasks of its own work only.
+      assertBotCheckCallerAuthorized(ctx, { run: params.run })
+      const db = ctx.runtime.getOrchestrationDb()
       // Add nullable assignee_handle/dispatch_id without changing legacy non-dispatched rows.
       const joined = db.listTasksWithDispatch({
         status: params.status as TaskStatus,

@@ -332,6 +332,7 @@ describe('newly allowed sibling commands, file flags, and stdin (`-`) fences', (
       `pelago bot pipeline run weekly-report --input-file "${join(bench.home, 'plan.json')}"`,
       'pelago orchestration worker-list --json',
       'pelago orchestration worker-read --dispatch D-1 --limit 20 --json',
+      'pelago orchestration task-list --from orca_session_id:2ca651c0-20a8-4db3-b2d5-db0e2269ae16',
       'pelago orchestration inbox --limit 10 --json',
       'pelago orchestration check --peek --json'
     ]

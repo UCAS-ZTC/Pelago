@@ -328,6 +328,10 @@ describe('Host RPC security fences for governed bot CLI commands', () => {
     await expect(
       check.handler({ terminal: `orca_session_id:${SESS_B}` } as never, botCtx(runtime))
     ).rejects.toThrow(/not authorized/i)
+    const taskList = ORCHESTRATION_MESSAGE_METHODS.find((m) => m.name === 'orchestration.taskList')!
+    await expect(
+      Promise.resolve().then(() => taskList.handler({ run: 'run-other' } as never, botCtx(runtime)))
+    ).rejects.toThrow()
   })
 
   it('blocks browser.mv3.* RPCs for externally triggered or paused bot sessions', async () => {

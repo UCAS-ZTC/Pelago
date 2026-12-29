@@ -135,6 +135,7 @@ export function isStrictModeNativeEquivalentCommand(command: string): boolean {
       sub.text === 'worker-show' ||
       sub.text === 'worker-list' ||
       sub.text === 'worker-read' ||
+      sub.text === 'task-list' ||
       sub.text === 'inbox' ||
       sub.text === 'check'
     )
