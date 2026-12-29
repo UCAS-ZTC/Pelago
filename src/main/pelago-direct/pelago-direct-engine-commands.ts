@@ -26,6 +26,10 @@ const TOOL_COMMANDS: ReadonlyMap<string, GovernedFlagSpec> = new Map([
   ['web read', spec('url from max-chars start-page end-page', 'render')]
 ])
 
+const SINGLE_WORD_TOOL_COMMANDS: ReadonlyMap<string, GovernedFlagSpec> = new Map([
+  ['overview', spec('')]
+])
+
 const REPLY = spec('id body run')
 const WORKFLOW_RUN = spec('input worktree', 'dry-run-sinks wait')
 const WORKFLOW_ID_RE = /^[\p{L}\p{N}][\p{L}\p{N}_-]{0,99}$/u
@@ -35,11 +39,17 @@ function isOwnCli(token: GovernedParsedToken | undefined): boolean {
 }
 
 export function matchGovernedToolCommand(tokens: readonly GovernedParsedToken[]): boolean {
+  if (tokens[1]?.text !== 'bot' || tokens[1]?.wasQuoted || tokens[2]?.wasQuoted) {
+    return false
+  }
+  const singleFlags = tokens[2] ? SINGLE_WORD_TOOL_COMMANDS.get(tokens[2].text) : undefined
+  if (singleFlags !== undefined) {
+    return validateGovernedFlags(tokens, 3, singleFlags, true)
+  }
   const flags = TOOL_COMMANDS.get(`${tokens[2]?.text} ${tokens[3]?.text}`)
   return (
     flags !== undefined &&
-    tokens[1]?.text === 'bot' &&
-    tokens.slice(1, 4).every(({ wasQuoted }) => !wasQuoted) &&
+    tokens[3]?.wasQuoted === false &&
     validateGovernedFlags(tokens, 4, flags, true)
   )
 }

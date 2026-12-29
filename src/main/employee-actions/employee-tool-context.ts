@@ -45,14 +45,19 @@ export type EmployeeSession = {
  *  for a plain engineering chat, a code worker, and the runs that only read. */
 export function employeeOfSession(
   runtime: OrcaRuntimeService,
-  sessionId: string
+  sessionId: string,
+  options?: { allowLookAround?: boolean }
 ): EmployeeSession | null {
-  if (
-    !runtime.bots.enabled() ||
-    runtime.lookAround.botOfLook(sessionId) !== null ||
-    runtime.lookAround.botOfTidyUp(sessionId) !== null
-  ) {
+  if (!runtime.bots.enabled() || runtime.lookAround.botOfTidyUp(sessionId) !== null) {
     return null
+  }
+  const lookBotId = runtime.lookAround.botOfLook(sessionId)
+  if (lookBotId !== null) {
+    if (!options?.allowLookAround) {
+      return null
+    }
+    const lookBot = runtime.bots.list().find((entry) => entry.id === lookBotId) ?? null
+    return lookBot ? { bot: lookBot, isIsolatedStep: false } : null
   }
   const own = botOfSession(runtime.bots, sessionId)
   if (own) {

@@ -126,6 +126,9 @@ export const PELAGO_EMPLOYEE_TOOL_HANDLERS: Record<string, CommandHandler> = {
   'bot vault list': async (context) => {
     await run(context, 'vault_list_credentials', {})
   },
+  'bot overview': async (context) => {
+    await run(context, 'company_overview', {})
+  },
   'bot vault request': async (context) => {
     const { flags } = context
     if (!text(flags, 'from')) {

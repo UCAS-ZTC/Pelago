@@ -39,6 +39,12 @@ export const PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS: CommandSpec[] = [
     ''
   ),
   spec(
+    'overview',
+    'Show a single concise status overview of the company or your team (for Chief of Staff and managers with subordinates)',
+    '',
+    ''
+  ),
+  spec(
     'vault request',
     'Call a web service with a saved password or key; Pelago adds it and never shows it',
     '--credential <alias> --url <url> [--method GET|HEAD|POST|PUT|PATCH|DELETE] [--body <text>] [--headers-json <json>] [--save-to <path>] | --from <request.json> ',

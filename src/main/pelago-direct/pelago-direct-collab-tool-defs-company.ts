@@ -1,4 +1,6 @@
-// `company_tool_add`: an employee hands in a server, a web address with a key or a tool server for the whole company.
+// `company_tool_add` and `company_overview`: company tools and single-call status overview.
+import type { Bot } from '../../shared/bot-types'
+import { normalizeBotOrg } from '../../shared/ztc-bots/pelago-org-tree'
 import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
 
 const text = (description: string) => ({ type: 'string', description })
@@ -84,4 +86,32 @@ export const PELAGO_DIRECT_COMPANY_TOOL: ModelFabricIrTool = {
     },
     required: ['draft']
   }
+}
+
+export const PELAGO_DIRECT_OVERVIEW_TOOL: ModelFabricIrTool = {
+  name: 'company_overview',
+  description:
+    'Read one concise status overview of the company (for Chief of Staff) or your subordinate team (for managers with subordinates): pending owner items, delegations, 24h failures, broken company tools, model tier health, today/yesterday spend and remaining budget, and paused/busy employees. Read-only, no approval needed.',
+  inputSchema: {
+    type: 'object',
+    properties: {}
+  }
+}
+
+export const PELAGO_DIRECT_COMPANY_TOOLS: readonly ModelFabricIrTool[] = [
+  PELAGO_DIRECT_COMPANY_TOOL,
+  PELAGO_DIRECT_OVERVIEW_TOOL
+]
+
+export function canBotSeeCompanyOverview(
+  bot: Bot,
+  role: string,
+  canManageSubs: boolean,
+  hasSubordinates: boolean | undefined
+): boolean {
+  return (
+    normalizeBotOrg(bot).authority.manageSubordinates !== false &&
+    ((role === 'chief' && canManageSubs) ||
+      (hasSubordinates !== undefined ? hasSubordinates : canManageSubs))
+  )
 }

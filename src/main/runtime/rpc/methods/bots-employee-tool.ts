@@ -25,7 +25,12 @@ export const BOT_EMPLOYEE_TOOL_METHOD = defineMethod({
     if (!callerBot || callerBot.paused || !verifiedSessionId || context.pairedDeviceId) {
       throw new InvalidArgumentError('This command works only in a chat of an active employee.')
     }
-    if ((await botTurnFor(runtime, verifiedSessionId, { verifiedSessionId })) !== 'owner') {
+    const isLookAroundOverview =
+      params.tool === 'company_overview' && runtime.lookAround.botOfLook(verifiedSessionId) !== null
+    if (
+      !isLookAroundOverview &&
+      (await botTurnFor(runtime, verifiedSessionId, { verifiedSessionId })) !== 'owner'
+    ) {
       throw new InvalidArgumentError(
         'This command works only while the employee answers the owner, not somebody else.'
       )

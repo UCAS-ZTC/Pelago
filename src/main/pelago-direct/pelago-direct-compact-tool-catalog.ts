@@ -95,7 +95,7 @@ export const COMPACT_CATEGORY_SYNONYMS: Readonly<Record<CompactToolCategory, str
   pipelines: 'pipeline sop workflow 流水线 产线 蓝图 流程 工作流程',
   a2a: 'a2a peer partner external team cross-team delegate 跨团队 外部团队 外部伙伴 伙伴团队 协作团队 外部协作',
   dev_code: 'workspace repo git branch code diff artifact 代码 仓库 分支 工作区 改动 证据',
-  collaboration: 'delegation memory card im send reply teammate 委派 汇报 回复 同事 记忆 简报 卡片 飞书 电报',
+  collaboration: 'delegation memory card im send reply teammate overview status briefing checkup 委派 汇报 回复 同事 记忆 简报 卡片 飞书 电报 现状 总览 晨会 体检',
   mcp: 'mcp plugin integration external tool 外部工具 插件 集成'
 }
 

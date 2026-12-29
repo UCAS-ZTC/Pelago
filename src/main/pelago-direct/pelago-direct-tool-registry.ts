@@ -41,6 +41,7 @@ const BUILTIN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[] = [
     (name) => ({ name, accessKind: 'vault', compactCategory: 'vault', untrustedOutput: true }) as const
   ),
   { name: 'company_tool_add', accessKind: 'collab', compactCategory: 'vault', untrustedOutput: false },
+  { name: 'company_overview', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false, managerOnly: true, readOnlyCollab: true },
   // Built-in controlled browser tools
   { name: 'browser_open', accessKind: 'browser', compactCategory: 'browser', untrustedOutput: true },
   { name: 'browser_snapshot', accessKind: 'browser', compactCategory: 'browser', untrustedOutput: true },
@@ -91,17 +92,9 @@ export class DirectToolRegistry {
     return this
   }
 
-  get(name: string): DirectToolDescriptor | undefined {
-    return this.byName.get(name)
-  }
-
-  has(name: string): boolean {
-    return this.byName.has(name)
-  }
-
-  list(): DirectToolDescriptor[] {
-    return [...this.byName.values()]
-  }
+  get(name: string): DirectToolDescriptor | undefined { return this.byName.get(name) }
+  has(name: string): boolean { return this.byName.has(name) }
+  list(): DirectToolDescriptor[] { return [...this.byName.values()] }
 
   namesByPredicate(pred: (d: DirectToolDescriptor) => boolean): ReadonlySet<string> {
     const out = new Set<string>()

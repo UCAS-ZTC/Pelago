@@ -19,7 +19,7 @@ import {
   reqBoundedStr
 } from './pelago-direct-collab-executor-dev'
 import { parseManagerAnswer } from './pelago-direct-collab-approval-args'
-import { addCompanyToolFor } from './pelago-direct-collab-company-tool'
+import { type addCompanyToolFor, executeDirectCompanyCollabTool } from './pelago-direct-collab-company-tool'
 import { executeDirectPipelineCollabTool } from './pelago-direct-collab-pipeline-tool'
 import {
   isPelagoDirectA2aToolName,
@@ -129,29 +129,19 @@ export async function executeDirectCollabTool(
         })
         break
       case 'teammate_send': {
-        if (!ctx.services.sendTeammateMessage) {
-          throw new Error('Teammate messaging service is unavailable in this session.')
-        }
+        if (!ctx.services.sendTeammateMessage) { throw new Error('Teammate messaging service is unavailable in this session.') }
         const kind = optEnum(args, 'kind', ['question', 'handoff'] as const)
-        if (!kind) {
-          throw new Error('Argument "kind" must be "question" or "handoff".')
-        }
+        if (!kind) { throw new Error('Argument "kind" must be "question" or "handoff".') }
         result = await ctx.services.sendTeammateMessage(caller, {
-          toBot: reqBoundedStr(args, 'to_bot', 120),
-          kind,
-          subject: optBoundedStr(args, 'subject', 140),
-          body: reqBoundedStr(args, 'body', 16_000),
-          newChat: args.new_chat === true
+          toBot: reqBoundedStr(args, 'to_bot', 120), kind, subject: optBoundedStr(args, 'subject', 140),
+          body: reqBoundedStr(args, 'body', 16_000), newChat: args.new_chat === true
         })
         break
       }
       case 'teammate_reply': {
-        if (!ctx.services.replyTeammateMessage) {
-          throw new Error('Teammate reply service is unavailable in this session.')
-        }
+        if (!ctx.services.replyTeammateMessage) { throw new Error('Teammate reply service is unavailable in this session.') }
         result = await ctx.services.replyTeammateMessage(caller, {
-          messageId: reqBoundedStr(args, 'message_id', 160),
-          body: reqBoundedStr(args, 'body', 16_000)
+          messageId: reqBoundedStr(args, 'message_id', 160), body: reqBoundedStr(args, 'body', 16_000)
         })
         break
       }
@@ -206,7 +196,8 @@ export async function executeDirectCollabTool(
         break
       }
       case 'company_tool_add':
-        result = await addCompanyToolFor(caller, args, ctx)
+      case 'company_overview':
+        result = await executeDirectCompanyCollabTool(name, args, caller, ctx)
         break
       case 'im_send_file':
         if (!ctx.services.sendImFile) {
@@ -282,7 +273,10 @@ export async function executeDirectCollabTool(
         break
       }
     }
-    if ((name === 'pipeline_create' || name === 'company_tool_add') && typeof result.text === 'string') {
+    if (
+      (name === 'pipeline_create' || name === 'company_tool_add' || name === 'company_overview') &&
+      typeof result.text === 'string'
+    ) {
       return { text: scrub(result.text), isError: false }
     }
     return {
