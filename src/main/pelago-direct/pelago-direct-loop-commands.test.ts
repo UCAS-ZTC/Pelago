@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import { COMMAND_SPECS } from '../../cli/specs'
+import { hostGovernedCommand } from '../employee-actions/employee-shell-looks'
 import { botCommandRewriteReason } from './pelago-direct-bot-command-rewrite'
 import { isGovernedBotCommand } from './pelago-direct-bot-text-file'
 
@@ -30,6 +31,17 @@ describe.each(LOOP)('pelago %s', (name) => {
     const value = spec?.booleanFlags?.includes(flag) ? '' : flag.endsWith('-file') ? ' text.md' : ' "3"'
     expect(isGovernedBotCommand(`pelago ${name} --${flag}${value}`, scope)).toBe(true)
   })
+})
+
+// These two go between colleagues; the rule reads them as a whole, so they are written out here.
+it.each([
+  'pelago orchestration send --to bot:Ben --type handoff --subject "Price list" --body-file job.md',
+  'pelago orchestration send --to bot:Ben --type question --subject "Price list" --body-file=notes/job.md --json',
+  'pelago orchestration reply --id msg_1 --body-file answer.md'
+])('a colleague gets a longer text from a file: %s', (command) => {
+  const seen = hostGovernedCommand(command, scope)
+  expect(seen?.opens).toHaveLength(1)
+  expect(hostGovernedCommand(command.replace(/[\w/]+\.md/, '.env'), scope)).toBeNull()
 })
 
 describe('a text without quotes around it', () => {
