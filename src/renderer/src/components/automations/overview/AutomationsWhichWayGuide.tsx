@@ -72,7 +72,7 @@ export function AutomationsWhichWayGuide({
       icon: Zap,
       when: t(
         'pelago.automatic.newRuleHint',
-        'As soon as something happens (like new email or a changed file)'
+        'As soon as something happens (a task failed, another program sends a notice)'
       ),
       kind: t('pelago.automatic.newRule', 'Event rule'),
       actionLabel: t('pelago.automatic.whichWayNewRule', 'New event rule'),
@@ -168,7 +168,8 @@ export function AutomationsWhichWayGuide({
                   <p className="min-w-0 flex-1 leading-relaxed text-foreground/90">
                     {t(
                       'pelago.automatic.whichWayAskChief',
-                      'You can also tell your Chief of Staff in one sentence, and they will fill it in for you to confirm.'
+                      'You can also tell {{name}} in one sentence, and they will fill it in for you to confirm.',
+                      { name: chief.name }
                     )}
                   </p>
                   <Button
@@ -180,7 +181,7 @@ export function AutomationsWhichWayGuide({
                     className="shrink-0"
                   >
                     <MessageSquare className="size-3.5" aria-hidden="true" />
-                    {t('pelago.automatic.whichWayOpenChief', 'Open Chief of Staff chat')}
+                    {t('pelago.automatic.whichWayOpenChief', 'Open chat')}
                   </Button>
                 </div>
               ) : null}

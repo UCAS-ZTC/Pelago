@@ -138,10 +138,10 @@ describe('AutomationsWhichWayGuide', () => {
     )
     expect(
       screen.getByText(
-        'You can also tell your Chief of Staff in one sentence, and they will fill it in for you to confirm.'
+        'You can also tell Alice in one sentence, and they will fill it in for you to confirm.'
       )
     ).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Open Chief of Staff chat' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open chat' }))
     expect(catalog.openBotHomeTab).toHaveBeenCalledWith(catalog.bots[0])
   })
 
@@ -153,10 +153,10 @@ describe('AutomationsWhichWayGuide', () => {
     render(
       <AutomationsWhichWayGuide hasAutomaticWork={false} canCreateTask onCreateTask={vi.fn()} />
     )
-    expect(screen.queryByRole('button', { name: 'Open Chief of Staff chat' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Open chat' })).toBeNull()
     expect(
       screen.queryByText(
-        'You can also tell your Chief of Staff in one sentence, and they will fill it in for you to confirm.'
+        /You can also tell .* in one sentence/
       )
     ).toBeNull()
   })
@@ -190,7 +190,7 @@ describe('AutomationsWhichWayGuide', () => {
       'Scheduled task',
       'At a set time (like a daily report at 9 AM)',
       'Event rule',
-      'As soon as something happens (like new email or a changed file)',
+      'As soon as something happens (a task failed, another program sends a notice)',
       'Workflow',
       'Several steps in order, with someone checking in between'
     ]) {
