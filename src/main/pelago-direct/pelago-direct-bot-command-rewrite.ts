@@ -82,6 +82,26 @@ function unknownSwitches(command: string, scope?: DirectReadScope): string[] {
   return unknown.length > 0 && isGoverned([base, ...known].join(' '), scope) ? unknown : []
 }
 
+/** A value without its switch (`bot doc read a.docx`), when that is all that is wrong. Run like this the program finds
+ *  no such command, and an employee then tells everybody that this computer does not have it. */
+function valueWithoutSwitch(command: string, scope?: DirectReadScope): string | null {
+  const tokens = parseGovernedTokens(command)
+  const quoted = tokens?.map(({ text, wasQuoted }) => (wasQuoted ? `"${text}"` : text)) ?? []
+  for (const length of [4, 3]) {
+    const rest = tokens?.slice(length) ?? []
+    const firstSwitch = rest.findIndex(({ text, wasQuoted }) => !wasQuoted && text.startsWith('--'))
+    const stray = firstSwitch === -1 ? rest.length : firstSwitch
+    const base = quoted.slice(0, length).join(' ')
+    const others = quoted.slice(length + stray)
+    // Some commands do take a name by itself; what is wrong with one of those is something else.
+    const takesName = isGoverned([base, 'name', ...others].join(' '), scope)
+    if (stray > 0 && !takesName && isGoverned([base, ...others].join(' '), scope)) {
+      return base
+    }
+  }
+  return null
+}
+
 /** How to write a command that nobody has to be asked about; null when that is not what stops it. */
 export function botCommandRewriteReason(command: string, scope?: DirectReadScope): string | null {
   if (NON_REWRITABLE_INJECTION_RE.test(command) || isGoverned(command, scope)) {
@@ -95,9 +115,13 @@ export function botCommandRewriteReason(command: string, scope?: DirectReadScope
     return BOT_COMMAND_QUOTES_REASON
   }
   const unknown = unknownSwitches(command, scope)
-  return unknown.length > 0
-    ? `Nothing was run. This command has no ${unknown.join(', ')}. Leave that out, or run the command with --help to see what it takes.`
-    : null
+  if (unknown.length > 0) {
+    return `Nothing was run. This command has no ${unknown.join(', ')}. Leave that out, or run the command with --help to see what it takes.`
+  }
+  const base = valueWithoutSwitch(command, scope)
+  return base === null
+    ? null
+    : `Nothing was run. The command exists, but every value needs its switch in front, such as --file <path> or --id <id>. Run \`${base} --help\` to see its switches.`
 }
 
 const BOT_COMMAND_QUOTES_REASON =

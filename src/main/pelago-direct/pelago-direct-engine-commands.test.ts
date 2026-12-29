@@ -37,6 +37,15 @@ it('allows balanced escaped quotes in queries while still rewriting forbidden cm
   expect(botCommandRewriteReason('pelago bot web search --query "a"')).toBeNull()
 })
 
+it('names the missing switch, so that nobody takes the command for one this computer does not have', () => {
+  for (const command of ['pelago bot doc read "D:/files/a.docx"', 'pelago bot delegation accept D-1', 'pelago bot doc read a.docx --json']) {
+    expect(botCommandRewriteReason(command), command).toContain('every value needs its switch in front')
+  }
+  expect(botCommandRewriteReason('pelago bot doc read --file "D:/files/a.docx"')).toBeNull()
+  expect(botCommandRewriteReason('pelago bot doc burn "D:/files/a.docx"')).toBeNull()
+  expect(botCommandRewriteReason('pelago bot doc read a.docx; rm a.docx')).toBeNull()
+})
+
 describe('a tool of the company typed as a command', () => {
   it('is sent to the one way that can put the kept password in, named as the engine has it', () => {
     const typed = 'pelago bot tools add box npx box-mcp --env BOX_KEY=k3f9a2b7'
