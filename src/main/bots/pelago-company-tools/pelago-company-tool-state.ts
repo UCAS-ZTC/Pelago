@@ -69,6 +69,8 @@ export class CompanyToolStates {
   private readonly records = new Map<string, ToolRecord>()
   private readonly trying = new Map<string, number>()
   private loaded: Promise<void> | null = null
+  /** Settled at the first use, never by a write that comes later. Null: nowhere to keep it. */
+  private path: string | null = null
   private timer: ReturnType<typeof setTimeout> | null = null
   private listener: () => void = () => {}
 
@@ -155,12 +157,15 @@ export class CompanyToolStates {
     }
     clearTimeout(this.timer)
     this.timer = null
+    if (this.path === null) {
+      return
+    }
     const secrets = await this.secrets().catch(() => [])
     for (const record of this.records.values()) {
       record.detail = clean(record.detail, secrets)
     }
     const text = JSON.stringify({ version: 1, tools: Object.fromEntries(this.records) })
-    await stageCredentialFile(this.filePath(), Buffer.from(text, 'utf8'), { durable: false, createDirectory: true })
+    await stageCredentialFile(this.path, Buffer.from(text, 'utf8'), { durable: false, createDirectory: true })
   }
 
   private change(tool: CompanyToolRef, change: (record: ToolRecord) => boolean): void {
@@ -185,12 +190,22 @@ export class CompanyToolStates {
   }
 
   private load(): Promise<void> {
-    this.loaded ??= this.read().catch(() => undefined)
+    if (!this.loaded) {
+      try {
+        this.path = this.filePath()
+      } catch {
+        this.path = null
+      }
+      this.loaded = this.read(this.path).catch(() => undefined)
+    }
     return this.loaded
   }
 
-  private async read(): Promise<void> {
-    const text = await readFile(this.filePath(), 'utf8')
+  private async read(path: string | null): Promise<void> {
+    if (path === null) {
+      return
+    }
+    const text = await readFile(path, 'utf8')
     const { tools } = z.object({ tools: z.record(z.string(), z.unknown()) }).parse(JSON.parse(text))
     for (const [key, value] of Object.entries(tools)) {
       const parsed = RecordSchema.safeParse(value)
