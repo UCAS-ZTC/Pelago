@@ -4,34 +4,9 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { useTranslate } from '@/i18n/use-translate'
 import type { PelagoPipelineInputVarSpec } from '../../../../shared/ztc-bots/pelago-pipeline-input-vars'
-
-/** Everyday names for the inputs of the ready-made pipelines; any other input keeps its own name. */
-function inputLabel(t: Translate, key: string): string {
-  switch (key) {
-    case 'topic':
-      return t('pelago.pipelines.inputLabels.topic', 'Topic')
-    case 'sourceText':
-      return t('pelago.pipelines.inputLabels.sourceText', 'Source text')
-    case 'filePath':
-      return t('pelago.pipelines.inputLabels.filePath', 'File')
-    case 'sourceFile':
-      return t('pelago.pipelines.inputLabels.sourceFile', 'File')
-    case 'task':
-      return t('pelago.pipelines.inputLabels.task', 'Task')
-    case 'testCommand':
-      return t('pelago.pipelines.inputLabels.testCommand', 'Test command')
-    case 'channelA':
-      return t('pelago.pipelines.inputLabels.channelA', 'What the first employee looks up')
-    case 'channelB':
-      return t('pelago.pipelines.inputLabels.channelB', 'What the second employee looks up')
-    case 'context':
-      return t('pelago.pipelines.inputLabels.context', 'Extra notes')
-    default:
-      return key
-  }
-}
+import { pipelineInputLabel } from './pelago-pipeline-input-label'
 
 export function PelagoPipelineRunInputField({
   spec,
@@ -49,7 +24,7 @@ export function PelagoPipelineRunInputField({
   onBrowse: (key: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const label = inputLabel(t, spec.key)
+  const label = pipelineInputLabel(t, spec.key)
 
   return (
     <div className="flex shrink-0 flex-col gap-1">

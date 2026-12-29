@@ -13,6 +13,7 @@ import type {
 } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import { formatLocalizedPipelineRunError } from './pelago-pipeline-localized-messages'
 import { downloadPipelineRunReport } from './pelago-pipeline-run-export'
+import { stopsForUnusedTool } from './pelago-run-stop-words'
 import {
   cancelPelagoPipelineRun,
   decidePelagoPipelineGate,
@@ -54,7 +55,16 @@ export function PelagoRunTrajectoryActions({
   const isWaitingHuman = run.status === 'input-required'
   const hasPendingGate = Boolean(run.cursor.pendingGateStepExecId)
   const isEscalatedLoop =
-    run.pausedReason === 'gate_escalated' && Boolean(run.cursor.escalatedLoopNodeId) && !hasPendingGate
+    run.pausedReason === 'gate_escalated' &&
+    Boolean(run.cursor.escalatedLoopNodeId) &&
+    !hasPendingGate
+  // A check that did not pass; every other wait with a gate is one the workflow was set up for.
+  const isFailedCheck = run.pausedReason === 'gate_escalated'
+  const isPlannedStop = hasPendingGate && !isFailedCheck
+  /** A trial belongs to a plan that is not saved yet, so there is no workflow to start anew or compare. */
+  const isTrial = 'trialOfRevision' in run.cursor
+  /** The host does not continue a run that spent its limit. */
+  const spentItsLimit = /reached maxTotalCostUsd/.test(run.errorMessage ?? '')
   const isTerminal =
     run.status === 'completed' || run.status === 'failed' || run.status === 'canceled'
 
@@ -68,7 +78,10 @@ export function PelagoRunTrajectoryActions({
           throw new Error(
             res.run.errorMessage
               ? formatLocalizedPipelineRunError(t, res.run.errorMessage)
-              : t('pelago.pipelines.runEndedBeforeResume', 'Workflow run is no longer waiting for input.')
+              : t(
+                  'pelago.pipelines.runEndedBeforeResume',
+                  'Workflow run is no longer waiting for input.'
+                )
           )
         }
         return res
@@ -123,18 +136,22 @@ export function PelagoRunTrajectoryActions({
             ) : (
               <Play className="size-3" aria-hidden />
             )}
-            {hasPendingGate
-              ? t('pelago.pipelines.approveContinue', 'Approve & Continue')
-              : isEscalatedLoop
-                ? t('pelago.pipelines.acceptContinue', 'Accept & Continue')
-                : t('pelago.pipelines.resume', 'Resume')}
+            {stopsForUnusedTool(run)
+              ? t('ztc.org.workflowGate.tryAgain', 'Try the step again')
+              : isFailedCheck
+                ? t('ztc.org.workflowGate.useThis', 'Use this version')
+                : isPlannedStop
+                  ? t('ztc.org.workflowGate.agree', 'Agree and go on')
+                  : t('pelago.pipelines.resume', 'Go on')}
           </Button>
           <Popover open={feedbackOpen} onOpenChange={setFeedbackOpen}>
             <PopoverTrigger asChild>
               <Button size="xs" variant="outline" disabled={offline || busy}>
                 {hasPendingGate
-                  ? t('pelago.pipelines.actions.approveWithNote', 'Review with note')
-                  : t('pelago.pipelines.feedbackResume', 'Feedback & Retry')}
+                  ? t('pelago.pipelines.actions.approveWithNote', 'Answer with a note')
+                  : isEscalatedLoop
+                    ? t('pelago.pipelines.feedbackResume', 'Say what to improve, try again')
+                    : t('pelago.pipelines.goOnWithNote', 'Add a note and go on')}
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-72" align="end">
@@ -172,12 +189,16 @@ export function PelagoRunTrajectoryActions({
                       }}
                     >
                       <X className="size-3" aria-hidden />
-                      {t('pelago.pipelines.reject', 'Reject')}
+                      {isFailedCheck
+                        ? t('ztc.org.workflowGate.stop', 'Stop this run')
+                        : t('ztc.org.workflowGate.disagree', 'Disagree and stop')}
                     </Button>
                   ) : null}
                   <Button
                     size="xs"
-                    disabled={offline || busy || (isEscalatedLoop && feedbackNote.trim().length === 0)}
+                    disabled={
+                      offline || busy || (isEscalatedLoop && feedbackNote.trim().length === 0)
+                    }
                     onClick={() => {
                       setFeedbackOpen(false)
                       approveOrResume(feedbackNote)
@@ -189,11 +210,13 @@ export function PelagoRunTrajectoryActions({
                     ) : (
                       <Play className="size-3" aria-hidden />
                     )}
-                    {hasPendingGate
-                      ? t('pelago.pipelines.approveContinue', 'Approve & Continue')
-                      : isEscalatedLoop
-                        ? t('pelago.pipelines.sendFeedbackRetry', 'Send Feedback & Retry')
-                        : t('pelago.pipelines.resume', 'Resume')}
+                    {isPlannedStop
+                      ? t('ztc.org.workflowGate.agree', 'Agree and go on')
+                      : hasPendingGate
+                        ? t('ztc.org.workflowGate.useThis', 'Use this version')
+                        : isEscalatedLoop
+                          ? t('pelago.pipelines.sendFeedbackRetry', 'Send and try again')
+                          : t('pelago.pipelines.resume', 'Go on')}
                   </Button>
                 </div>
               </div>
@@ -205,20 +228,27 @@ export function PelagoRunTrajectoryActions({
             disabled={offline || busy}
             onClick={() =>
               void onRunAction(
-                () => cancelPelagoPipelineRun(run.runId, 'Canceled by owner', target),
-                t('pelago.pipelines.runCanceled', 'Workflow run canceled.')
+                () =>
+                  isPlannedStop
+                    ? decidePelagoPipelineGate(run.runId, 'rejected', undefined, target)
+                    : cancelPelagoPipelineRun(run.runId, 'Canceled by owner', target),
+                t('ztc.org.workflowGate.stoppedToast', 'The run was stopped.')
               )
             }
           >
             <Square className="size-3" aria-hidden />
-            {t('pelago.pipelines.cancelRun', 'Cancel')}
+            {isPlannedStop
+              ? t('ztc.org.workflowGate.disagree', 'Disagree and stop')
+              : t('ztc.org.workflowGate.stop', 'Stop this run')}
           </Button>
         </>
       ) : null}
 
       {isTerminal ? (
         <>
-          {(run.status === 'failed' || run.status === 'canceled') && !run.dryRunSinks ? (
+          {(run.status === 'failed' || run.status === 'canceled') &&
+          !run.dryRunSinks &&
+          !spentItsLimit ? (
             <Button
               size="xs"
               disabled={offline || busy}
@@ -227,42 +257,42 @@ export function PelagoRunTrajectoryActions({
                   () => resumePelagoPipelineRun(run.runId, undefined, target),
                   t(
                     'pelago.pipelines.resumedFromCheckpoint',
-                    'Resumed run from last completed step.'
+                    'It goes on from the step that failed.'
                   )
                 )
               }
             >
               <Play className="size-3" aria-hidden />
-              {run.cursor.completedNodeIds.length > 0
-                ? t('pelago.pipelines.resumeFromFailedStep', 'Resume from failed step')
-                : t('pelago.pipelines.retryFailedStep', 'Retry failed step')}
+              {t('pelago.pipelines.resumeFromFailedStep', 'Go on from the step that failed')}
             </Button>
           ) : null}
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={offline || busy}
-            onClick={() =>
-              void onRunAction(
-                async () => {
-                  const res = await startPelagoPipelineRun(
-                    {
-                      pipelineId: run.pipelineId,
-                      input: run.input,
-                      ...(run.worktreeId ? { worktreeId: run.worktreeId } : {})
-                    },
-                    target
-                  )
-                  onSelectRun(res.run.runId)
-                },
-                t('pelago.pipelines.reRunStarted', 'Started new run.')
-              )
-            }
-          >
-            <RotateCcw className="size-3" aria-hidden />
-            {t('pelago.pipelines.reRun', 'Re-run')}
-          </Button>
-          {!run.dryRunSinks ? (
+          {isTrial ? null : (
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={offline || busy}
+              onClick={() =>
+                void onRunAction(
+                  async () => {
+                    const res = await startPelagoPipelineRun(
+                      {
+                        pipelineId: run.pipelineId,
+                        input: run.input,
+                        ...(run.worktreeId ? { worktreeId: run.worktreeId } : {})
+                      },
+                      target
+                    )
+                    onSelectRun(res.run.runId)
+                  },
+                  t('pelago.pipelines.reRunStarted', 'Started new run.')
+                )
+              }
+            >
+              <RotateCcw className="size-3" aria-hidden />
+              {t('pelago.pipelines.reRun', 'Re-run')}
+            </Button>
+          )}
+          {!run.dryRunSinks && !isTrial ? (
             <Button
               size="xs"
               variant="secondary"

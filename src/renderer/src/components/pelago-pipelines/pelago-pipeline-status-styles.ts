@@ -48,6 +48,9 @@ export function pelagoTaskStateLabel(
       if (pausedReason === 'budget_locked') {
         return t('pelago.pipelines.state.budgetLocked', 'Budget locked')
       }
+      if (pausedReason === 'gate_escalated') {
+        return t('pelago.pipelines.state.waitsForYou', 'Waiting for you')
+      }
       return t('pelago.pipelines.state.inputRequired', 'Waiting Approval')
     case 'completed':
       return t('pelago.pipelines.state.completed', 'Completed')
@@ -81,4 +84,11 @@ export function formatPipelineDuration(
   }
   const end = finishedAt ?? nowMs ?? Date.now()
   return formatPipelineDurationMs(end - startedAt)
+}
+
+export function formatPipelineCostCapUsd(usd: number): string {
+  if (usd > 0 && usd < 0.01) {
+    return usd.toFixed(4).replace(/0$/, '')
+  }
+  return usd.toFixed(2)
 }

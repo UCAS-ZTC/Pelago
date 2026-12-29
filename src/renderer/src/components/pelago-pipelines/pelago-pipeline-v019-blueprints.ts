@@ -18,7 +18,6 @@ export function buildRiskTriageBranchRoot(
         botTarget: roles.analyst ?? '$chief',
         executionMode: 'delegation',
         personaMode: 'inherit',
-        tier: 'economy',
         specialty: 'speed',
         outputMode: 'json',
         outputKey: 'triage',
@@ -47,7 +46,6 @@ export function buildRiskTriageBranchRoot(
             title: t('pelago.pipelines.bp.risk.escalateTitle', 'Chief of Staff writes a plan'),
             botTarget: roles.chief ?? '$chief',
             executionMode: 'direct_http',
-            tier: 'balanced',
             specialty: 'writing',
             promptTemplate: t('pelago.pipelines.bp.risk.escalatePrompt', 'Draft an urgent 3-bullet mitigation action plan for this high-risk signal: {{steps.triage-score.summary}}'),
             sinks: [
@@ -76,7 +74,6 @@ export function buildRiskTriageBranchRoot(
             title: t('pelago.pipelines.bp.risk.digestTitle', 'Leave a short note'),
             botTarget: roles.analyst ?? '$chief',
             executionMode: 'direct_http',
-            tier: 'economy',
             promptTemplate: t('pelago.pipelines.bp.risk.digestPrompt', 'Write a concise 2-sentence status-normal update from: {{steps.triage-score.summary}}'),
             sinks: [
               {
@@ -122,7 +119,6 @@ export function buildPartnerA2aAuditRoot(
             botTarget: roles.chief ?? '$chief',
             executionMode: 'delegation',
             personaMode: 'inherit',
-            tier: 'balanced',
             outputMode: 'text',
             outputKey: 'partnerSource',
             promptTemplate: t(
@@ -175,7 +171,6 @@ export function buildPartnerA2aAuditRoot(
         title: t('pelago.pipelines.bp.partnerA2a.briefTitle', 'Chief of Staff writes the summary'),
         botTarget: roles.chief ?? '$chief',
         executionMode: 'direct_http',
-        tier: 'balanced',
         promptTemplate: t('pelago.pipelines.bp.partnerA2a.briefPrompt', 'Summarize the locally verified cross-team partner audit findings into executive takeaways: {{prev.summary}}'),
         sinks: [
           {

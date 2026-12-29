@@ -60,7 +60,10 @@ export async function rejectPipelineGate(
       (liveRun.pausedReason === 'human_approval' || liveRun.pausedReason === 'gate_escalated') &&
       (!liveRun.cursor.pendingApprovalProposalId ||
         liveRun.cursor.pendingApprovalProposalId === proposal.proposalId) &&
-      (expectedStepExecId || null) === (liveRun.cursor.pendingGateStepExecId ?? null)
+      // A step that stopped by itself (its tool was not used) waits without an open check of its own.
+      (liveRun.cursor.pendingGateStepExecId
+        ? liveRun.cursor.pendingGateStepExecId === expectedStepExecId
+        : !expectedStepExecId || liveRun.cursor.pendingApprovalProposalId === proposal.proposalId)
     if (matchingGate) {
       await runtime.pelagoPipelines.engine.decideGate(runId, 'rejected', note ?? undefined)
     }

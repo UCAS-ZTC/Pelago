@@ -26,7 +26,6 @@ import {
   resolveBotModelRouteRuntime
 } from './pelago-model-router-runtime'
 
-export { isNonEscalatableErrorText, resolveAutoEscalationRoute } from './pelago-auto-escalation'
 
 export class PelagoPolicyRouteBlockedError extends Error {
   constructor(message: string) {

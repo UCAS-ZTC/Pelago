@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { renderHook, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, renderHook, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DashboardCard } from '../../../../shared/agent-status/presentation/dashboard-snapshot'
 import type { Bot } from '../../../../shared/bot-types'
 import {
@@ -67,6 +67,7 @@ vi.mock('@/components/ztc-dashboard/use-pelago-host-selection', () => ({
   useSelectedPelagoHostId: () => mocks.selectedHostId
 }))
 
+import { draft } from '../pelago-workflows/workflow-plan.test-fixture'
 import { usePelagoRailAttention } from '../app-rail/use-pelago-rail-attention'
 import { usePelagoNeedsYouInbox } from './use-pelago-needs-you-inbox'
 
@@ -117,6 +118,7 @@ function makeCard(
   }
 }
 
+afterEach(cleanup)
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.selectedHostId = LOCAL_EXECUTION_HOST_ID
@@ -207,7 +209,9 @@ describe('usePelagoNeedsYouInbox & usePelagoRailAttention parity (P3-57)', () =>
     })
 
     // Paused bot RPC was never called and its items never appear in inbox.
-    expect(mocks.callRuntimeRpc).toHaveBeenCalledTimes(1)
+    expect(
+      mocks.callRuntimeRpc.mock.calls.filter(([, method]) => method === 'bots.items.owner.list')
+    ).toHaveLength(1)
     expect(mocks.callRuntimeRpc).toHaveBeenCalledWith(
       { kind: 'local' },
       'bots.items.owner.list',
@@ -269,5 +273,32 @@ describe('usePelagoNeedsYouInbox & usePelagoRailAttention parity (P3-57)', () =>
       // Only 1 proposal + 1 real delegation = 2 (HEARTBEAT_OK is quiet-folded, NOT counted).
       expect(rail.result.current.homeNeedsYou).toBe(2)
     })
+  })
+
+  it('counts a workflow that waits for its owner in both places', async () => {
+    mocks.dashboardCards = []
+    mocks.accessRequests = []
+    mocks.needsOwnerByBotId = new Map()
+    mocks.fetchPelagoOrgState.mockResolvedValue({ pendingProposals: [], delegations: [] })
+    mocks.callRuntimeRpc.mockImplementation(async (_target: unknown, method: string) =>
+      method === 'pelago.pipelines.drafts.list' ? { drafts: [draft()] } : {}
+    )
+    const inbox = renderHook(() =>
+      usePelagoNeedsYouInbox({
+        hostId: LOCAL_EXECUTION_HOST_ID,
+        target: { kind: 'local' },
+        bots: mocks.bots,
+        orgState: null
+      })
+    )
+    const rail = renderHook(() => usePelagoRailAttention())
+    await waitFor(() => {
+      expect(inbox.result.current.items.map((item) => item.kind)).toEqual(['workflow-draft'])
+      expect(rail.result.current.homeNeedsYou).toBe(1)
+    })
+    // One list for both, not one call each.
+    expect(
+      mocks.callRuntimeRpc.mock.calls.filter(([, method]) => method === 'pelago.pipelines.drafts.list')
+    ).toHaveLength(1)
   })
 })

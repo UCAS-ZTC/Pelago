@@ -31,6 +31,10 @@ export async function activatePelagoNeedsYouItem(args: {
     onNavigateSection('org')
     return
   }
+  if (item.kind === 'workflow-draft') {
+    onNavigateSection('pipelines')
+    return
+  }
   if (item.kind === 'access-request') {
     reviewAccessRequest(item.request)
     return

@@ -27,8 +27,8 @@ export function analyzeEvalBlueprintCompatibility(
       return
     }
     if (node.kind === 'agent_step') {
-      const mode = node.executionMode ?? 'delegation'
-      if (mode === 'delegation' || mode === 'headless') {
+      // `auto` works with the employee's tools too; a replay has none.
+      if (node.executionMode !== 'direct_http') {
         delegationStepCount += 1
       }
       return

@@ -24,6 +24,8 @@ import {
 } from '../pelago-org/pelago-org-client'
 import { PelagoDelegationResultDialog } from '../pelago-org/PelagoDelegationResultDialog'
 import { usePelagoDelegationActions } from '../pelago-org/use-pelago-delegation-actions'
+import { PelagoWorkflowDraftDialog } from '../pelago-workflows/PelagoWorkflowDraftDialog'
+import { workflowGateAsk } from '../pelago-org/pelago-workflow-gate-ask'
 import {
   PelagoNeedsYouFilterBar,
   PelagoNeedsYouQuietFold
@@ -64,7 +66,7 @@ export function PelagoNeedsYouInbox({
   onRefreshOrg: () => Promise<void>
 }): React.JSX.Element {
   const t = useTranslate()
-  const { items, dashboardCards, refreshBotItems } = usePelagoNeedsYouInbox({ hostId, bots, orgState })
+  const { items, dashboardCards, refreshBotItems } = usePelagoNeedsYouInbox({ hostId, target, bots, orgState })
   const triageLocal = usePelagoTriageLocalState()
   const partitioned = useMemo(
     () =>
@@ -161,16 +163,21 @@ export function PelagoNeedsYouInbox({
     decision: 'approved' | 'rejected',
     expectedScreenAskId?: string,
     scope?: PelagoApprovalScope
-  ) =>
-    runDecision(
+  ) => {
+    const proposal = orgState?.pendingProposals.find((entry) => entry.proposalId === proposalId)
+    const gate = proposal ? workflowGateAsk(proposal, t) : null
+    return runDecision(
       `approval:${proposalId}`,
-      scope === 'matter'
+      gate
+        ? decision === 'approved' ? gate.approvedToast : gate.rejectedToast
+        : scope === 'matter'
         ? t('ztc.org.matter.approvedToast', 'Approved for the whole matter.')
         : decision === 'approved'
         ? t('ztc.org.proposals.approvedToast', 'Approved. It is being carried out.')
         : t('ztc.org.proposals.rejectedToast', 'Approval request rejected.'),
       () => decidePelagoProposal({ proposalId, decision, expectedScreenAskId, ...(scope ? { scope } : {}) }, target)
     )
+  }
 
   const resolveCliAsk = (askId: string, decision: 'allow' | 'deny', expectedScreenAskId: string) =>
     runDecision(
@@ -213,7 +220,7 @@ export function PelagoNeedsYouInbox({
   const openItemPlace = (item: PelagoNeedsYouItem) =>
     activatePelagoNeedsYouItem({ item, hostId, bots, dashboardCards, onNavigateSection, t })
   const activateItem = async (item: PelagoNeedsYouItem) => {
-    if (item.kind === 'delegation') {
+    if (item.kind === 'delegation' || item.kind === 'workflow-draft') {
       setDetailsId(item.id)
       return
     }
@@ -237,6 +244,14 @@ export function PelagoNeedsYouInbox({
           setDetailsId(null)
           void openItemPlace(shown)
         }}
+        onClose={() => setDetailsId(null)}
+      />
+    ) : shown?.kind === 'workflow-draft' ? (
+      <PelagoWorkflowDraftDialog
+        draft={shown.draft}
+        hostId={hostId}
+        target={target}
+        bots={bots}
         onClose={() => setDetailsId(null)}
       />
     ) : null

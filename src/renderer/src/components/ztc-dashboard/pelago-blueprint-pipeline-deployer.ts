@@ -121,7 +121,6 @@ export async function deployBlueprintStarterPipelines(params: {
           ),
           executionMode: workspaceGrounded ? ('delegation' as const) : ('auto' as const),
           personaMode: 'inherit' as const,
-          tier: step.tier,
           outputMode: 'text' as const,
           promptTemplate,
           ...(isLast

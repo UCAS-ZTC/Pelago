@@ -6,6 +6,7 @@ import type { BotItem } from '../../../../shared/bots/bot-items'
 import type { PelagoAttentionTier } from '../../../../shared/ztc-bots/pelago-attention-triage'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
+import type { PelagoWorkflowDraft } from '../../../../shared/ztc-bots/pelago-workflow-plan'
 import type { UnifiedApprovalAsk } from '../../../../shared/approvals/unified-approval-ask'
 
 type NeedsYouBase = {
@@ -43,6 +44,10 @@ export type PelagoNeedsYouItem =
       item: BotItem
     })
   | (NeedsYouBase & {
+      kind: 'workflow-draft'
+      draft: PelagoWorkflowDraft
+    })
+  | (NeedsYouBase & {
       kind: 'agent-session'
       card: DashboardCard
     })
@@ -56,6 +61,13 @@ export type PelagoNeedsYouFilter =
   | 'governance'
   | 'bot'
   | 'agent'
+
+const GOVERNANCE_KINDS: ReadonlySet<PelagoNeedsYouItem['kind']> = new Set([
+  'approval',
+  'delegation',
+  'external-cli-ask',
+  'workflow-draft'
+])
 
 export function filterPelagoNeedsYouItems(
   items: readonly PelagoNeedsYouItem[],
@@ -71,9 +83,7 @@ export function filterPelagoNeedsYouItems(
 } {
   const attentionCount = items.filter((i) => (i.tier ?? 'attention') === 'attention').length
   const itemsCount = items.filter((i) => i.tier === 'items').length
-  const govCount = items.filter(
-    (i) => i.kind === 'approval' || i.kind === 'delegation' || i.kind === 'external-cli-ask'
-  ).length
+  const govCount = items.filter((i) => GOVERNANCE_KINDS.has(i.kind)).length
   const botCount = items.filter((i) => i.kind === 'bot-item' || i.kind === 'access-request').length
   const agentCount = items.filter((i) => i.kind === 'agent-session').length
   const effectiveFilter: PelagoNeedsYouFilter =
@@ -95,7 +105,7 @@ export function filterPelagoNeedsYouItems(
       return item.tier === 'items'
     }
     if (effectiveFilter === 'governance') {
-      return item.kind === 'approval' || item.kind === 'delegation' || item.kind === 'external-cli-ask'
+      return GOVERNANCE_KINDS.has(item.kind)
     }
     if (effectiveFilter === 'bot') {
       return item.kind === 'bot-item' || item.kind === 'access-request'

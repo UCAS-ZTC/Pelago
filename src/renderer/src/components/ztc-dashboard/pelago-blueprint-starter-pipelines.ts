@@ -24,7 +24,6 @@ export type BlueprintStarterPipelineSpec = {
     titleKey: string
     titleFallback: string
     roleId: string | '$chief'
-    tier: 'economy' | 'balanced'
     promptKey: string
     promptFallback: string
   }[]
@@ -57,7 +56,6 @@ export const BLUEPRINT_STARTER_PIPELINES: Record<
           titleKey: 'pelago.blueprints.pipelines.mediaBriefing.step1',
           titleFallback: 'Compile Executive Editorial Briefing',
           roleId: '$chief',
-          tier: 'balanced',
           promptKey: 'pelago.blueprints.pipelines.mediaBriefing.prompt1',
           promptFallback:
             'Prepare a crisp, decision-ready editorial briefing for the founder focused on: {{input.focus}}.\nOutput concise Markdown in the team language with 3 short sections:\n1. **Core Focus & Opportunities**\n2. **Risks & Quality Guardrails**\n3. **Top 3 Next Actions (with owner roles)**\nKeep it grounded, actionable, and under 220 words.'
@@ -86,7 +84,6 @@ export const BLUEPRINT_STARTER_PIPELINES: Record<
           titleKey: 'pelago.blueprints.pipelines.mediaSprint.step1',
           titleFallback: 'Draft 3 Hooks & Core Outline',
           roleId: 'media-script-writer',
-          tier: 'balanced',
           promptKey: 'pelago.blueprints.pipelines.mediaSprint.prompt1',
           promptFallback:
             'Draft a punchy content brief for topic: {{input.topic}}.\nProvide:\n- 3 distinct opening hooks (curiosity, contrarian, practical)\n- A 4-point script outline\n- 2 claims that must be fact-checked before publishing.\nBe concise and concrete.'
@@ -96,7 +93,6 @@ export const BLUEPRINT_STARTER_PIPELINES: Record<
           titleKey: 'pelago.blueprints.pipelines.mediaSprint.step2',
           titleFallback: 'Build Multi-Channel Launch Checklist',
           roleId: 'media-social-ops',
-          tier: 'economy',
           promptKey: 'pelago.blueprints.pipelines.mediaSprint.prompt2',
           promptFallback:
             'Turn the editorial brief below into an execution-ready multi-channel launch plan for X and Xiaohongshu.\n\nEditorial brief:\n{{prev.summary}}\n\nOutput clean Markdown with:\n1. **Selected Best Hook & Angle**\n2. **Platform Adaptation (X thread + Xiaohongshu post)**\n3. **Publish & Engagement Checklist**\nKeep it concise and ready for founder sign-off.'
@@ -128,7 +124,6 @@ export const BLUEPRINT_STARTER_PIPELINES: Record<
           titleKey: 'pelago.blueprints.pipelines.studioBriefing.step1',
           titleFallback: 'Synthesize Engineering Briefing',
           roleId: '$chief',
-          tier: 'balanced',
           promptKey: 'pelago.blueprints.pipelines.studioBriefing.prompt1',
           promptFallback:
             'Prepare a crisp, decision-ready engineering briefing for the founder focused on: {{input.focus}}.\nOutput concise Markdown in the team language with 3 short sections:\n1. **Delivery Status & Focus**\n2. **Technical Risks & Guardrails**\n3. **Top 3 Recommended Actions (with owning squad)**\nKeep it grounded, concrete, and under 220 words.'
@@ -158,7 +153,6 @@ export const BLUEPRINT_STARTER_PIPELINES: Record<
           titleKey: 'pelago.blueprints.pipelines.studioHealth.step1',
           titleFallback: 'Draft Implementation & Health Checklist',
           roleId: 'studio-builder',
-          tier: 'balanced',
           promptKey: 'pelago.blueprints.pipelines.studioHealth.prompt1',
           promptFallback:
             'Create a focused engineering health & readiness checklist for: {{input.scope}}.\nCover architecture invariants, state persistence, and error-handling hotspots in concise bullet points.'
@@ -168,7 +162,6 @@ export const BLUEPRINT_STARTER_PIPELINES: Record<
           titleKey: 'pelago.blueprints.pipelines.studioHealth.step2',
           titleFallback: 'Audit Regression Risks & Go/No-Go Gate',
           roleId: 'studio-qa',
-          tier: 'balanced',
           promptKey: 'pelago.blueprints.pipelines.studioHealth.prompt2',
           promptFallback:
             'Review the engineering checklist below and produce a concise Release Readiness Review card.\n\nChecklist:\n{{prev.summary}}\n\nOutput clean Markdown with:\n1. **Top 3 Regression Risks**\n2. **Verification Matrix (must-pass checks)**\n3. **Release Gate Recommendation**\nKeep it scannable and actionable.'
@@ -200,7 +193,6 @@ export const BLUEPRINT_STARTER_PIPELINES: Record<
           titleKey: 'pelago.blueprints.pipelines.labBriefing.step1',
           titleFallback: 'Compile Lab Executive Briefing',
           roleId: '$chief',
-          tier: 'balanced',
           promptKey: 'pelago.blueprints.pipelines.labBriefing.prompt1',
           promptFallback:
             'Prepare a crisp lab operating briefing for the PI focused on: {{input.focus}}.\nOutput concise Markdown in the team language with 3 short sections:\n1. **Research Priorities**\n2. **Reproducibility & Citation Guardrails**\n3. **Next 3 Concrete Lab Actions**\nKeep it rigorous and under 220 words.'
@@ -229,7 +221,6 @@ export const BLUEPRINT_STARTER_PIPELINES: Record<
           titleKey: 'pelago.blueprints.pipelines.labStudy.step1',
           titleFallback: 'Frame Baselines & Verification Criteria',
           roleId: 'lab-lit-scout',
-          tier: 'balanced',
           promptKey: 'pelago.blueprints.pipelines.labStudy.prompt1',
           promptFallback:
             'Frame a structured study scoping memo for topic: {{input.topic}}.\nList core hypotheses, 3 essential baseline families, and citation/evidence pitfalls to verify.'
@@ -239,7 +230,6 @@ export const BLUEPRINT_STARTER_PIPELINES: Record<
           titleKey: 'pelago.blueprints.pipelines.labStudy.step2',
           titleFallback: 'Design Deterministic Ablation Protocol',
           roleId: 'lab-exp-eng',
-          tier: 'balanced',
           promptKey: 'pelago.blueprints.pipelines.labStudy.prompt2',
           promptFallback:
             'Convert the scoping memo below into a reproducible experiment protocol card.\n\nScoping memo:\n{{prev.summary}}\n\nOutput clean Markdown with:\n1. **Controlled Ablation Matrix**\n2. **Seeds, Splits & Evaluation Metrics**\n3. **Negative-Result & Leakage Guardrails**\nKeep it clear and ready to execute.'

@@ -1,17 +1,12 @@
 // Vertical Run Trajectory Timeline with Maker-Checker iteration pills, 0-token gate callouts, and Evidence Drawer triggers.
 import { useState } from 'react'
 import {
-  AlertTriangle,
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Clock,
   Copy,
-  Loader2,
   RefreshCw,
   ShieldAlert,
-  ShieldCheck,
-  XCircle
+  ShieldCheck
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
@@ -33,7 +28,10 @@ import type {
 } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { PelagoVerificationBadge } from '../pelago-evidence/PelagoEvidenceDrawer'
 import { PelagoUngroundedClaimList } from '../pelago-evidence/PelagoNumberDifferenceNote'
+import { PelagoWorkflowToolUses } from '../pelago-workflows/PelagoWorkflowToolUses'
+import { toolsNotUsed, toolUsesOfStep } from '../pelago-workflows/pelago-workflow-tool-use'
 import { PelagoRunStepPromptBlock } from './PelagoRunStepPromptBlock'
+import { PelagoRunStepStatusIcon } from './PelagoRunStepStatusIcon'
 import {
   formatLocalizedGateReason,
   formatLocalizedPipelineRunError
@@ -68,32 +66,6 @@ function groupStepsByNode(steps: readonly PelagoPipelineStepExecution[]): StepGr
     group.attempts.push(step)
   }
   return order.map((id) => byNode.get(id)!)
-}
-
-function StepStatusIcon({ status }: { status: PelagoPipelineStepExecution['status'] }) {
-  if (status === 'completed') {
-    return <CheckCircle2 className="size-4 shrink-0 text-[var(--status-success)]" aria-hidden />
-  }
-  if (status === 'working') {
-    return (
-      <Loader2
-        className="size-4 shrink-0 animate-spin text-primary motion-reduce:animate-none"
-        aria-hidden
-      />
-    )
-  }
-  if (status === 'input-required') {
-    return (
-      <AlertTriangle
-        className="size-4 shrink-0 text-[var(--status-warning-foreground)]"
-        aria-hidden
-      />
-    )
-  }
-  if (status === 'failed') {
-    return <XCircle className="size-4 shrink-0 text-destructive" aria-hidden />
-  }
-  return <Clock className="size-4 shrink-0 text-muted-foreground" aria-hidden />
 }
 
 export function PelagoRunStepTimeline({
@@ -153,6 +125,8 @@ export function PelagoRunStepTimeline({
           summaryText && (summaryText.length > 80 || summaryText.split('\n').length > 3)
         )
         const isExpanded = Boolean(expandedStepIds[active.stepExecId])
+        const toolUses = toolUsesOfStep(active)
+        const isOver = active.status !== 'working' && active.status !== 'submitted'
 
         return (
           <li key={group.nodeId} className="relative min-w-0">
@@ -160,7 +134,7 @@ export function PelagoRunStepTimeline({
               className="absolute -left-[1.35rem] top-2.5 flex size-5 items-center justify-center rounded-full bg-background ring-2 ring-background"
               aria-hidden
             >
-              <StepStatusIcon status={active.status} />
+              <PelagoRunStepStatusIcon status={active.status} />
             </span>
 
             <div
@@ -335,6 +309,13 @@ export function PelagoRunStepTimeline({
                     {t('pelago.pipelines.clickEvidenceHint', 'Click to inspect source highlights')}
                   </span>
                 </div>
+              ) : null}
+
+              {toolUses ? (
+                <PelagoWorkflowToolUses
+                  uses={toolUses}
+                  notUsed={isOver ? toolsNotUsed(pipelineRootNode, group.nodeId, toolUses) : undefined}
+                />
               ) : null}
 
               <PelagoRunStepPromptBlock renderedPrompt={active.renderedPrompt} isGate={isGate} exitCode={isGate && active.gateResult?.gateKind === 'shell' ? active.gateResult.exitCode : undefined} />

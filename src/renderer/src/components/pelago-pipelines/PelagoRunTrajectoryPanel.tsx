@@ -16,6 +16,7 @@ import type {
 import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { formatAutomationDateTime } from '../automations/automation-page-parts'
 import { PelagoRecentRunsList } from './PelagoRecentRunsList'
+import { PelagoRunStopNotice } from './PelagoRunStopNotice'
 import { PelagoRunStepTimeline } from './PelagoRunStepTimeline'
 import { PelagoRunTrajectoryActions } from './PelagoRunTrajectoryActions'
 import { PelagoRunWorkspaceChangesCard } from './PelagoRunWorkspaceChangesCard'
@@ -193,6 +194,8 @@ export function PelagoRunTrajectoryPanel({
         </div>
       </div>
 
+      {run ? <PelagoRunStopNotice run={run} steps={displaySteps} /> : null}
+
       {run ? (
         <PelagoRunTrajectoryActions
           key={`actions-${run.runId}`}
@@ -235,12 +238,6 @@ export function PelagoRunTrajectoryPanel({
             <RefreshCw className="size-3" aria-hidden />
             {t('pelago.common.retry', 'Retry')}
           </Button>
-        </div>
-      ) : null}
-
-      {run?.errorMessage ? (
-        <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-2.5 py-2 text-2xs text-destructive">
-          {formatLocalizedPipelineRunError(t, run.errorMessage)}
         </div>
       ) : null}
 

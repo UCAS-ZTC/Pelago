@@ -11,7 +11,7 @@ import {
 import { inferLocalTaskHint } from '../../../shared/ztc-bots/pelago-model-policy-hints'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
-import { isNonEscalatableErrorText } from './pelago-auto-routing'
+import { isNonEscalatableErrorText } from './pelago-auto-escalation'
 import type { ModelRouteResolution } from './pelago-model-router'
 import { resolveBotModelRouteRuntime } from './pelago-model-router-runtime'
 import {

@@ -7,6 +7,7 @@ import { isScreenAskConflictRpcError } from '@/runtime/rpc/calls/runtime-rpc-res
 import { computeScreenAskIdForProposal } from '../../../../shared/approvals/screen-ask-id'
 import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import { memoryNotesOfProposal } from '../../../../shared/ztc-bots/pelago-memory-notes'
+import { workflowGateAsk } from './pelago-workflow-gate-ask'
 import {
   decidePelagoProposal,
   type PelagoApprovalScope,
@@ -75,16 +76,21 @@ export function usePelagoProposalDecisions(
             })
           }
           const notes = memoryNotesOfProposal(proposal)
+          const gate = workflowGateAsk(proposal, t)
           toast.success(
-            decision === 'rejected'
-              ? t('ztc.org.proposals.rejectedToast', 'Approval request rejected.')
-              : notes.length > 0
-                ? t('ztc.org.memoryNotes.savedToast', 'Saved to memory: {{count}}.', {
-                    count: keep?.length ?? notes.length
-                  })
-                : scope === 'matter'
-                  ? t('ztc.org.matter.approvedToast', 'Approved for the whole matter.')
-                  : t('ztc.org.proposals.approvedToast', 'Approved. It is being carried out.')
+            gate
+              ? decision === 'rejected'
+                ? gate.rejectedToast
+                : gate.approvedToast
+              : decision === 'rejected'
+                ? t('ztc.org.proposals.rejectedToast', 'Approval request rejected.')
+                : notes.length > 0
+                  ? t('ztc.org.memoryNotes.savedToast', 'Saved to memory: {{count}}.', {
+                      count: keep?.length ?? notes.length
+                    })
+                  : scope === 'matter'
+                    ? t('ztc.org.matter.approvedToast', 'Approved for the whole matter.')
+                    : t('ztc.org.proposals.approvedToast', 'Approved. It is being carried out.')
           )
           await Promise.resolve(onChanged()).catch(() => undefined)
         } catch (err) {
@@ -122,8 +128,7 @@ export function usePelagoProposalDecisions(
   return {
     busyDecision: (proposalId) => busyDecisionById.get(proposalId) ?? null,
     note: (proposalId) => proposalNotes[proposalId] ?? '',
-    setNote: (proposalId, note) =>
-      setProposalNotes((prev) => ({ ...prev, [proposalId]: note })),
+    setNote: (proposalId, note) => setProposalNotes((prev) => ({ ...prev, [proposalId]: note })),
     decide
   }
 }

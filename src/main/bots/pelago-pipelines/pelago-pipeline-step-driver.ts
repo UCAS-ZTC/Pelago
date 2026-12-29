@@ -22,6 +22,7 @@ import { collectActiveModelFabricVaultSecrets } from '../../pelago-direct/pelago
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { evaluateLayeredBotBudgetStatus } from '../pelago-model-routing/pelago-layered-budget'
+import { outsiderCapWasSet } from '../pelago-model-routing/pelago-model-policy-chain'
 import { loadEffectiveModelPolicyForBot } from '../pelago-model-routing/pelago-model-router-runtime'
 import { executeDelegationPipelineStep } from './pelago-pipeline-delegation-step'
 import { tryExecuteDirectHttpPipelineStep } from './pelago-pipeline-direct-step'
@@ -127,12 +128,20 @@ export async function executePipelineAgentStep(args: {
   }
   const isUntrustedEventRun = isUntrustedEventPipelineRun(run)
   const hasInteractiveOwnerAuthority = run.actsForOwner && !isUntrustedEventRun
-  const policyCeiling = hasInteractiveOwnerAuthority
-    ? policy.effective.maxTier
-    : clampTier(policy.effective.externalMaxTier, policy.effective.maxTier)
   const override = resolveModelOverrideForStep(run.modelOverrides, node.id, bot.id)
   const requestedTier = override ? override.tier : node.tier
   const effectiveModelSpec = override ? override.modelSpec : node.modelSpec
+  const outsideCeiling = clampTier(policy.effective.externalMaxTier, policy.effective.maxTier)
+  // The highest tier is about other models. The employee's own is the owner's choice and held only to a cap
+  // someone set for messages from outside.
+  const policyCeiling =
+    requestedTier || effectiveModelSpec
+      ? hasInteractiveOwnerAuthority
+        ? policy.effective.maxTier
+        : outsideCeiling
+      : hasInteractiveOwnerAuthority || !outsiderCapWasSet(policy, bot)
+        ? 'frontier'
+        : outsideCeiling
   const { taskKind, explicitTier } = resolvePipelineStepTier({
     node,
     workspace: args.workspace,

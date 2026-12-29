@@ -9,6 +9,7 @@ import {
   GitBranch,
   KeyRound,
   ShieldAlert,
+  Workflow,
   X
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
@@ -23,6 +24,7 @@ import {
 } from '@/components/pelago-org/pelago-delegation-deliverables-parser'
 import { approvalMatterEffect } from '@/components/pelago-org/pelago-approval-copy'
 import { isGovernanceProposalIrreversible } from '@/components/pelago-org/pelago-governance-format'
+import { workflowGateAsk } from '@/components/pelago-org/pelago-workflow-gate-ask'
 import type { PelagoApprovalScope } from '@/components/pelago-org/pelago-org-client'
 import {
   extractStagedWritePreview,
@@ -97,6 +99,7 @@ export function PelagoNeedsYouRow({
     item.kind === 'approval' && isGovernanceProposalIrreversible(item.proposal)
   const matterEffect =
     canApproveMatter && item.kind === 'approval' ? approvalMatterEffect(item.proposal, t) : null
+  const gate = item.kind === 'approval' ? workflowGateAsk(item.proposal, t) : null
   // Its notes do not fit in this row; they are approved where all of them can be read.
   const hasUnseenNotes =
     item.kind === 'approval' && memoryNotesOfProposal(item.proposal).length > 1
@@ -139,6 +142,8 @@ export function PelagoNeedsYouRow({
           )
         ) : item.kind === 'access-request' ? (
           <KeyRound className="size-4 shrink-0 text-status-warning-text" aria-hidden />
+        ) : item.kind === 'workflow-draft' ? (
+          <Workflow className="size-4 shrink-0 text-primary" aria-hidden />
         ) : item.kind === 'bot-item' ? (
           <BotIcon className="size-4 shrink-0 text-primary" aria-hidden />
         ) : (
@@ -169,7 +174,14 @@ export function PelagoNeedsYouRow({
               </Badge>
             </span>
           ) : null}
-          <span className="mt-0.5 block truncate text-2xs text-muted-foreground" title={item.subtitle}>
+          <span
+            className={cn(
+              'mt-0.5 block text-2xs text-muted-foreground',
+              // Why a workflow stopped is what the answer depends on.
+              gate ? 'line-clamp-2' : 'truncate'
+            )}
+            title={item.subtitle}
+          >
             {item.subtitle}
           </span>
           {codeDelivery ? (
@@ -248,7 +260,7 @@ export function PelagoNeedsYouRow({
                 type="button"
                 size="xs"
                 disabled={busy}
-                title={matterEffect ?? undefined}
+                title={gate?.approveEffect ?? matterEffect ?? undefined}
                 onClick={() =>
                   matterEffect
                     ? onDecideProposal(item.proposal.proposalId, 'approved', item.screenAskId, 'matter')
@@ -257,7 +269,9 @@ export function PelagoNeedsYouRow({
               >
                 <Check className="size-3" aria-hidden />
                 <span>
-                  {matterEffect
+                  {gate
+                    ? gate.approve
+                    : matterEffect
                     ? t('ztc.org.matter.approve', 'Approve this matter')
                     : hasStagedDiffApproval
                       ? t('ztc.org.proposals.approveAndActivate', 'Approve & Activate')
@@ -283,10 +297,11 @@ export function PelagoNeedsYouRow({
               size="xs"
               variant="outline"
               disabled={busy}
+              title={gate?.rejectEffect}
               onClick={() => onDecideProposal(item.proposal.proposalId, 'rejected', item.screenAskId)}
             >
               <X className="size-3" aria-hidden />
-              <span>{t('ztc.org.proposals.reject', 'Reject')}</span>
+              <span>{gate?.reject ?? t('ztc.org.proposals.reject', 'Reject')}</span>
             </Button>
           </>
         ) : item.kind === 'external-cli-ask' && onResolveExternalCliAsk ? (
@@ -359,7 +374,9 @@ export function PelagoNeedsYouRow({
           <Button type="button" size="xs" variant="outline" onClick={onActivate}>
             <ExternalLink className="size-3" aria-hidden />
             <span>
-              {item.kind === 'agent-session'
+              {item.kind === 'workflow-draft'
+                ? t('pelago.workflows.home.read', 'Read the plan')
+                : item.kind === 'agent-session'
                 ? t('ztc.home.inbox.openSession', 'Jump to Session')
                 : item.kind === 'bot-item'
                   ? t('ztc.home.inbox.openBot', 'Open Bot')

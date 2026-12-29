@@ -11,7 +11,7 @@ import {
 import type { PelagoModelCatalogEntry } from '../../../shared/ztc-bots/pelago-model-registry-schema'
 import { PELAGO_MODEL_FINOPS_METHOD } from '../../runtime/rpc/methods/pelago-model-finops-method'
 import { attachBotCliAuthToContext } from '../../runtime/rpc/server/bot-cli-auth-tokens'
-import { isNonEscalatableErrorText } from './pelago-auto-routing'
+import { isNonEscalatableErrorText } from './pelago-auto-escalation'
 import { computeUsageEventCost, evaluateBotBudgetStatus } from './pelago-model-budget'
 import { PelagoModelLedgerStore } from './pelago-model-ledger-store'
 import { resolveModelRoute } from './pelago-model-router'
