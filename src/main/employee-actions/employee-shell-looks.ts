@@ -110,7 +110,7 @@ export function shellLook(command: string, cwd: string | undefined, scope: LookS
   if (scope.actsForOwner !== true || !scope.launchDirectory) {
     return null
   }
-  let folder = pathInFolders(cwd ?? '.', scope.launchDirectory, lookFolders(scope))
+  const folder = pathInFolders(cwd ?? '.', scope.launchDirectory, lookFolders(scope))
   if (folder === null) {
     // Pelago's own commands say the same in every folder.
     return isOwnCliRead(command, scope) || isOwnAgentRead(command, scope) ? [] : null
@@ -120,12 +120,14 @@ export function shellLook(command: string, cwd: string | undefined, scope: LookS
   }
   const parts = command.split(/;|&&|\r?\n/).map((part) => part.trim())
   const seen: string[] = []
+  let at: string = folder
   for (const part of parts.filter((entry, index) => entry !== '' || index < parts.length - 1)) {
-    const look = lookPart(part, folder, scope)
+    const [view = '', ...filters] = withoutHarmlessRedirects(part).split('|').map((entry) => entry.trim())
+    const look = filters.every((filter) => PLAIN_FILTER_RE.test(filter)) ? lookPart(view, at, scope) : null
     if (!look) {
       return null
     }
-    folder = look.folder
+    at = look.folder
     seen.push(...look.paths)
   }
   return seen
@@ -133,7 +135,7 @@ export function shellLook(command: string, cwd: string | undefined, scope: LookS
 
 /** A view by Pelago's own commands, cut to size by a filter that opens no file and writes none. */
 export function isFilteredOwnView(command: string, scope: LookScope): boolean {
-  const [view, ...filters] = command.replace(/\s2>(?:&1|\/dev\/null|\$null)(?=\s|$)/g, '').split('|')
+  const [view, ...filters] = withoutHarmlessRedirects(command).split('|')
   return (
     filters.length > 0 &&
     filters.every((part) => PLAIN_FILTER_RE.test(part.trim())) &&
@@ -141,12 +143,18 @@ export function isFilteredOwnView(command: string, scope: LookScope): boolean {
   )
 }
 
+/** Errors thrown away or shown with the rest. */
+const withoutHarmlessRedirects = (command: string): string =>
+  command.replace(/\s2>(?:&1|\/dev\/null|\$null)(?=\s|$)/g, '')
+
 /** One search word; a leading `-` or `/` would be another switch. */
 const WORD = String.raw`(?:"(?![-/])[^"$\x60\\]*"|'(?![-/])[^'\\]*'|[\w@][\w.@-]*)`
 const PLAIN_FILTER_RE = new RegExp(
   String.raw`^(?:(?:head|tail)(?:\s+-(?:n\s*)?\d+)?|wc(?:\s+-[lwc])?|sort|uniq|` +
     String.raw`grep(?:\s+-[ivnwEFc]+)?\s+${WORD}|findstr(?:\s+/[ivn])*\s+${WORD}|` +
     String.raw`select-string(?:\s+-pattern)?\s+${WORD}|select-object\s+-(?:first|last|skip)\s+\d+|` +
+    // Columns by their plain names; a `{ ... }` there would be code.
+    String.raw`(?:select-object|format-table|format-list|ft|fl)(?:\s+-(?:property|autosize|wrap))*(?:\s+[a-z]+(?:\s*,\s*[a-z]+)*)?|` +
     String.raw`out-string|sort-object|measure-object)$`,
   'i'
 )

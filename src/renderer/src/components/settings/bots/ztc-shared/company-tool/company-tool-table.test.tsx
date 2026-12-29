@@ -240,8 +240,11 @@ describe('what can be done with a line', () => {
     expect(sent('bots.vault.delete')).toEqual([])
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(sent('bots.vault.delete')).toEqual([{ id: 'v_1' }]))
-    fireEvent.click(screen.getByRole('button', { name: 'Change: Agent box' }))
-    expect(screen.getByRole('dialog', { name: 'Change the server' })).toBeTruthy()
+    // The line is free again once the host has answered.
+    const change = screen.getByRole<HTMLButtonElement>('button', { name: 'Change: Agent box' })
+    await waitFor(() => expect(change.disabled).toBe(false))
+    fireEvent.click(change)
+    expect(await screen.findByRole('dialog', { name: 'Change the server' })).toBeTruthy()
   })
 })
 

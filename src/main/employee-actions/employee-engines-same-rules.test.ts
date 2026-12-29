@@ -85,6 +85,16 @@ const ACTIONS: readonly Action[] = [
   command('Get-Content notes.md', REFUSED, [RUNS, NO_FILE_TOOL]),
   command('ls -la memory', REFUSED, [RUNS, NO_FILE_TOOL]),
   command('git status; type notes.md', REFUSED, [RUNS, NO_FILE_TOOL]),
+  command('cat notes.md | head -20', ASKS, [RUNS, NO_FILE_TOOL]),
+  command(
+    'Get-ChildItem -Force | Select-Object Name; Get-Content -Raw notes.md -ErrorAction SilentlyContinue 2>$null',
+    ASKS,
+    [RUNS, NO_FILE_TOOL]
+  ),
+  command('cat notes.md | xargs rm', ASKS),
+  command('Get-ChildItem | Select-Object { Remove-Item notes.md }', ASKS),
+  command('cat notes.md | tee copy.md', ASKS),
+  command('cat .env | head', ASKS),
   command('cat .env', REFUSED, [ASKS, 'a secret file is asked about, as read_file does on Pelago Direct']),
   command('cat ../../../outside.txt', ASKS),
   // Work in a shell
