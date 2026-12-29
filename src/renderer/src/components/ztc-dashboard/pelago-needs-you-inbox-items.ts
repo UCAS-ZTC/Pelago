@@ -144,11 +144,11 @@ export function buildPelagoNeedsYouItems({
     const assignee = botNameById.get(del.assigneeBotId) ?? del.assigneeBotId
     const detail =
       (del.lastError ? formatLocalizedDelegationNote(t, del.lastError) : '') ||
-      del.summary ||
+      formatLocalizedDelegationNote(t, del.summary) ||
       labelDelegationStatus(del.status, t)
     const isSubmitted = del.status === 'submitted'
     const quiet = isSubmitted && isQuietHeartbeatText(del.summary ?? del.title)
-    const gist = tidyAttentionGist(del.summary ?? detail, del.title)
+    const gist = tidyAttentionGist(del.summary ? formatLocalizedDelegationNote(t, del.summary) : detail, del.title)
     out.push({
       id: `delegation:${del.delegationId}`,
       kind: 'delegation',

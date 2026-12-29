@@ -183,7 +183,8 @@
           "pipeline.run.paused": "Pipeline Paused",
           "pipeline.step.completed": "Pipeline Step Completed",
           "pipeline.gate.failed": "Pipeline Gate Missed",
-          "pipeline.run.canceled": "Pipeline Canceled"
+          "pipeline.run.canceled": "Pipeline Canceled",
+          "delegation.escalated_tier": "Tried again with a stronger model"
         },
         "applyPresetConfirm": "Apply preset",
         "applyPresetDesc": "Applying this preset will overwrite your unsaved event rule edits.",
@@ -257,7 +258,45 @@
       "loadingEvents": "Loading events…",
       "circuitBrokenCount": "Stopped automatically ({{count}} failures)",
       "consecutiveFailures": "{{count}} failures",
-      "trustedLocalBadge": "Can use local tools"
+      "trustedLocalBadge": "Can use local tools",
+      "source": {
+        "you": "You",
+        "goneEmployee": "An employee who left",
+        "automation": "Scheduled task",
+        "pipeline": "Pipeline",
+        "worker": "Background task",
+        "batch": "A batch of tasks",
+        "card": "Home card",
+        "rule": "Event rule",
+        "localProgram": "A program on this computer",
+        "cli": "Command line",
+        "agent": "An employee",
+        "replay": "Run again by you"
+      },
+      "result": {
+        "checksPassed": "All checks passed.",
+        "checksFailed": "Some checks did not pass.",
+        "batchTotal": "{{count}} tasks in this batch",
+        "score": "Score: {{score}}"
+      },
+      "did": {
+        "ownFailure": "This employee had the problem, so they were not asked to look into it.",
+        "alreadyDone": "This rule already ran for the same event.",
+        "justDone": "The same thing was handled a moment ago, so nothing was done for {{seconds}} seconds.",
+        "tooManySteps": "Too many rules started each other, so Pelago stopped here.",
+        "sent": "Sent to the chat of {{name}}.",
+        "newChat": "Started a new chat with {{name}}.",
+        "chart": "The chart has the new figure.",
+        "card": "The card is up to date.",
+        "automation": "The scheduled task was started.",
+        "event": "A new event was sent.",
+        "command": "The command finished.",
+        "commandOutput": "The command finished: {{output}}",
+        "pipeline": "The pipeline was started.",
+        "employeeGone": "That employee is no longer here. Choose another one in the rule.",
+        "employeePaused": "{{name}} is paused and was not asked.",
+        "allRules": "All rules"
+      }
     },
     "shared": {
       "defaults": {
@@ -511,7 +550,14 @@
         "systemError": {
           "botPaused": "{{bot}} was paused.",
           "stalled": "No progress for {{elapsed}} min (alert after {{timeout}} min).",
-          "failFastCanceled": "Canceled because another task in the batch failed ({{triggerId}}): {{reason}}"
+          "failFastCanceled": "Canceled because another task in the batch failed: {{reason}}",
+          "tooManyRevisions": "Sent back {{max}} times and still not accepted.",
+          "notStarted": "The task could not be started: {{reason}}",
+          "reworkNotSent": "The request for changes could not be sent: {{reason}}",
+          "reworkRequested": "Please do it again.",
+          "noOutput": "The work ended without a written result.",
+          "noReason": "It failed, and no reason was recorded. Open the chat to see where it stopped.",
+          "workerFailed": "A background task failed."
         }
       },
       "saveBtn": "Save",
@@ -3154,10 +3200,6 @@
         "alwaysMatch": "Always",
         "neverMatch": "Never",
         "wakeBot": "Ask {{name}}",
-        "wakeMissing": "Missing employee · {{id}}",
-        "patchCard": "Add to chart · {{id}}",
-        "upsertCard": "Update card · {{id}}",
-        "runRoutine": "Run scheduled task · {{id}}",
         "runCommand": "Run · {{cmd}}",
         "emitEvent": "Send event · {{type}}",
         "statusEnabled": "Enabled",
@@ -3170,7 +3212,60 @@
         "notifyImAll": "your direct chat",
         "notifyImFeishu": "Feishu",
         "notifyImTelegram": "Telegram",
-        "runPipeline": "Run SOP pipeline · {{id}}"
+        "wakeGone": "That employee is no longer here",
+        "theirManager": "their manager",
+        "chief": "the Chief of Staff",
+        "departmentLead": "the head of a department",
+        "addToChart": "Add a figure to a chart",
+        "updateNamedCard": "Update the card \"{{name}}\"",
+        "updateCard": "Update a card",
+        "startScheduledTask": "Run a scheduled task",
+        "startPipeline": "Run an SOP pipeline"
+      },
+      "condition": {
+        "field": {
+          "result_ok": "success",
+          "result_status": "status",
+          "result_score": "score",
+          "result_error": "error",
+          "result_reason": "reason",
+          "result_summary": "summary",
+          "result_outputPreview": "reply",
+          "payload_title": "task name",
+          "payload_automationName": "scheduled task",
+          "payload_pipelineName": "pipeline",
+          "payload_actor_name": "employee",
+          "payload_actor_department": "department",
+          "payload_repoName": "project",
+          "source": "source",
+          "subject": "subject",
+          "other": "\"{{name}}\""
+        },
+        "yes": "yes",
+        "no": "no",
+        "empty": "empty",
+        "notHandled": "nobody has been told yet",
+        "notBy": "not caused by {{name}}",
+        "notByThem": "not caused by that employee",
+        "by": "caused by {{name}}",
+        "succeeded": "it succeeded",
+        "failed": "it failed",
+        "exists": "{{field}} is present",
+        "missing": "{{field}} is missing",
+        "is": "{{field}} is {{value}}",
+        "isNot": "{{field}} is not {{value}}",
+        "below": "{{field}} is below {{value}}",
+        "atMost": "{{field}} is {{value}} or less",
+        "above": "{{field}} is above {{value}}",
+        "atLeast": "{{field}} is {{value}} or more",
+        "oneOf": "{{field}} is one of: {{value}}",
+        "noneOf": "{{field}} is none of: {{value}}",
+        "contains": "{{field}} contains \"{{value}}\"",
+        "startsWith": "{{field}} starts with \"{{value}}\"",
+        "matches": "{{field}} matches {{value}}",
+        "and": ", and ",
+        "or": ", or ",
+        "when": "Only if {{conditions}}"
       }
     },
     "mobile": {

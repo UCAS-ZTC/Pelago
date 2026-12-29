@@ -1,4 +1,5 @@
 import { translate } from '@/i18n/i18n'
+import { localizeDelegationNotesIn } from '@/components/pelago-org/pelago-delegation-localized-messages'
 import { agentMessageTranscriptText } from '../../../../../../shared/agent-session/view/messages/agent-message-display-text'
 import type { NativeChatMessage } from '../../../../../../shared/native-chat/native-chat-types'
 import { nativeChatMessageCopyText } from '../../../../../../shared/native-chat/transcript/messages/native-chat-message-copy-text'
@@ -41,7 +42,8 @@ export function nativeChatRowCopyText(message: NativeChatMessage): string {
   if (!message.from || !(message.role === 'user' || message.agentStart)) {
     return nativeChatMessageCopyText(message, nativeChatStoppedBeforeStartLabel())
   }
-  const text = agentMessageTranscriptText(message.blocks, message.from, message.shortened)
+  const words = agentMessageTranscriptText(message.blocks, message.from, message.shortened)
+  const text = message.from.workNotice ? localizeDelegationNotesIn(translate, words) : words
   const items = message.agentStartItems ?? []
   if (items.length === 0) {
     return text

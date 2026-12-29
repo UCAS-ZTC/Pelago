@@ -2,6 +2,7 @@
 import { basename } from 'node:path'
 import type { Bot } from '../../../shared/bot-types'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { pelagoSystemNoteText } from '../../../shared/ztc-bots/pelago-system-note'
 import type { ZtcCardBlock, ZtcMetricItem } from '../../../shared/ztc-cards/ztc-card-types'
 import {
   childStatusLabel,
@@ -40,6 +41,7 @@ export function buildBriefingCardBlocks(args: {
   const { root, descendants, botsById, deliverables, files, settledCount, reworking, locale, scrub } =
     args
   const t = (en: string, zh: string, zhHant: string) => pickBriefingText(locale, en, zh, zhHant)
+  const note = (raw: string): string => pelagoSystemNoteText(scrub(raw), locale)
   const blocks: ZtcCardBlock[] = []
 
   if (descendants.length > 0) {
@@ -130,20 +132,20 @@ export function buildBriefingCardBlocks(args: {
   const mdParts: string[] = []
   if (reworking && root.feedback?.trim()) {
     mdParts.push(
-      `${t('**Rework Feedback**: ', '**返工意见**：', '**返工意見**：')}${clampBriefingText(scrub(root.feedback), 600)}`
+      `${t('**Rework Feedback**: ', '**返工意见**：', '**返工意見**：')}${clampBriefingText(note(root.feedback), 600)}`
     )
   } else if (root.status === 'canceled' && root.feedback?.trim()) {
     mdParts.push(
-      `${t('**Cancellation Note**: ', '**取消原因**：', '**取消原因**：')}${clampBriefingText(scrub(root.feedback), 600)}`
+      `${t('**Cancellation Note**: ', '**取消原因**：', '**取消原因**：')}${clampBriefingText(note(root.feedback), 600)}`
     )
   } else if ((root.status === 'submitted' || root.status === 'accepted') && root.summary?.trim()) {
-    mdParts.push(clampBriefingText(scrub(root.summary), 1_800))
+    mdParts.push(clampBriefingText(note(root.summary), 1_800))
   } else if (
     (root.status === 'failed' || root.status === 'escalated' || root.status === 'stalled') &&
     root.lastError?.trim()
   ) {
     mdParts.push(
-      `${t('**Blocker / Error**: ', '**异常说明**：', '**異常說明**：')}${clampBriefingText(scrub(root.lastError), 600)}`
+      `${t('**Blocker / Error**: ', '**异常说明**：', '**異常說明**：')}${clampBriefingText(note(root.lastError), 600)}`
     )
   } else if (root.body.trim()) {
     mdParts.push(clampBriefingText(scrub(root.body), 420))
