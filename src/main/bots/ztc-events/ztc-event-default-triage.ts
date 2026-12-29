@@ -1,4 +1,4 @@
-// Brings a failure-triage rule made by an older version up to date, as long as its owner never touched it.
+// Brings the ready-made rules saved by an older version up to date, as long as their owner never touched them.
 import type { Bot } from '../../../shared/bot-types'
 import { pickTriageBot } from '../../../shared/ztc-bots/pelago-triage-bot'
 import {
@@ -8,13 +8,14 @@ import {
   type FailureTriageRuleInput,
   type FailureTriageWording
 } from '../../../shared/ztc-events/pelago-failure-triage'
+import { withCurrentShippedWords } from '../../../shared/ztc-events/pelago-shipped-rule-words'
 import type { ZtcEventRule } from '../../../shared/ztc-events/ztc-event-types'
 import type { ZtcEventEngine } from './ztc-event-engine'
 
 type Era = {
   /** Every wording the older versions shipped in this language. */
   old: { name: string; descriptions: string[]; routeNames: string[]; prompt: string }
-  /** The wording of today's catalog, which v0.1.39 also used. */
+  /** The wording of today's catalog; v0.1.39 had the same name and description. */
   now: FailureTriageWording
 }
 
@@ -36,7 +37,7 @@ export const FAILURE_TRIAGE_WORDINGS: Record<'en' | 'zh' | 'zh-Hant', Era> = {
         'When a scheduled task, a background task or an employee reply fails, the chosen employee looks for the cause.',
       routeName: 'Ask an employee to look',
       prompt:
-        'Something failed ({{event.type}}), result: {{result}}. Please analyze and suggest a fix.'
+        'Something failed. Find out why and suggest a fix.'
     }
   },
   zh: {
@@ -54,7 +55,7 @@ export const FAILURE_TRIAGE_WORDINGS: Record<'en' | 'zh' | 'zh-Hant', Era> = {
       name: '出错时叫员工来查',
       description: '定时任务、后台任务或员工回复出错时，叫指定的员工来查原因。',
       routeName: '叫员工来查',
-      prompt: '执行失败（{{event.type}}），返回值：{{result}}。请快速定位原因并给出修复建议。'
+      prompt: '有件事出错了。请查明原因，并提出修复建议。'
     }
   },
   'zh-Hant': {
@@ -72,7 +73,7 @@ export const FAILURE_TRIAGE_WORDINGS: Record<'en' | 'zh' | 'zh-Hant', Era> = {
       name: '出錯時叫員工來查',
       description: '定時任務、背景任務或員工回覆出錯時，叫指定的員工來查原因。',
       routeName: '叫員工來查',
-      prompt: '執行失敗（{{event.type}}），回傳值：{{result}}。請快速定位原因並提供修復建議。'
+      prompt: '有件事出錯了。請查明原因，並提出修復建議。'
     }
   }
 }
@@ -131,14 +132,23 @@ export function refreshedFailureTriageRule(
   if (rule.cooldownMs !== OLD_COOLDOWN_MS || !wording || action?.kind !== 'wake_bot') {
     return null
   }
-  const { id, name, description, eventTypes, matchMode, maxDepth, routes, enabled } = rule
-  return sameSet(eventTypes, failureTriageRule(action.botId, wording.now).eventTypes)
-    ? { id, name, description, eventTypes, matchMode, maxDepth, routes, enabled, cooldownMs: FAILURE_TRIAGE_COOLDOWN_MS }
+  return sameSet(rule.eventTypes, failureTriageRule(action.botId, wording.now).eventTypes)
+    ? { ...savedRuleInput(rule), cooldownMs: FAILURE_TRIAGE_COOLDOWN_MS }
     : null
 }
 
-/** Runs once at startup. The refreshed rule no longer looks old, so later starts leave it alone. */
-export async function refreshFailureTriageOnStartup(
+/** The rule as saved, for writing it again with changes. */
+function savedRuleInput(rule: ZtcEventRule): FailureTriageRuleInput & { enabled: boolean } {
+  const { id, name, description, eventTypes, matchMode, maxDepth, cooldownMs, routes, enabled } = rule
+  return { id, name, description, eventTypes, matchMode, maxDepth, cooldownMs, routes, enabled }
+}
+
+/**
+ * Runs once at startup: refreshes the failure rule, then gives every ready-made rule today's words. A refreshed rule
+ * no longer looks old, so later starts leave it alone. Writing a rule also restarts one that stopped itself after
+ * failures, so new words alone wait until its owner turns it on again.
+ */
+export async function refreshShippedRulesOnStartup(
   engine: Pick<ZtcEventEngine, 'listRules' | 'upsertRule'>,
   hasActiveStore: () => Promise<boolean>,
   listBots: () => readonly Bot[]
@@ -147,12 +157,19 @@ export async function refreshFailureTriageOnStartup(
     if (!(await hasActiveStore())) {
       return
     }
-    const rule = (await engine.listRules()).find(({ id }) => id === FAILURE_TRIAGE_RULE_ID)
-    const next = rule ? refreshedFailureTriageRule(rule, listBots()) : null
-    if (next) {
-      await engine.upsertRule(next)
+    for (const rule of await engine.listRules()) {
+      const refreshed =
+        rule.id === FAILURE_TRIAGE_RULE_ID ? refreshedFailureTriageRule(rule, listBots()) : null
+      if (rule.circuitBroken && !refreshed) {
+        continue
+      }
+      const saved = refreshed ?? savedRuleInput(rule)
+      const next = withCurrentShippedWords(saved) ?? refreshed
+      if (next) {
+        await engine.upsertRule(next)
+      }
     }
   } catch (error: unknown) {
-    console.warn('[ztc-events] could not refresh the failure triage rule', error)
+    console.warn('[ztc-events] could not refresh the ready-made rules', error)
   }
 }

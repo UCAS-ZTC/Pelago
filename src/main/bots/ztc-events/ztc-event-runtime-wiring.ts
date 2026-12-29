@@ -17,9 +17,9 @@ import type { BotsDbWorkerClient } from '../db-worker/bots-db-worker-client'
 import type { ZtcCardsHost } from '../ztc-cards/ztc-cards-host'
 import { wakeBotFromZtcEvent } from './ztc-event-bot-wake'
 import { runEventPipelineRoute, runSandboxedEventCommand } from './ztc-event-command-runner'
-import { refreshFailureTriageOnStartup } from './ztc-event-default-triage'
+import { refreshShippedRulesOnStartup } from './ztc-event-default-triage'
 import { ZtcEventEngine } from './ztc-event-engine'
-import { automationRunErrorText, turnFailureOwner, turnFailureResult } from './ztc-event-failure-facts'
+import { automationRunErrorText, eventWordsLocale, turnFailureOwner, turnFailureResult } from './ztc-event-failure-facts'
 import { ztcEventsStoreFile, type ZtcEventsRemote } from './ztc-events-ops'
 import { ZtcLocalWebhookServer } from './ztc-local-webhook'
 
@@ -46,6 +46,7 @@ export class ZtcEventsHost {
         const departments = runtime.pelagoOrg.listDepartmentsCached()
         return resolveDynamicOrgBotTarget(bots, selector, actorBotId, departments)?.id ?? selector
       },
+      locale: () => eventWordsLocale(deps.runtime()),
       wakeBot: (input) => wakeBotFromZtcEvent(deps.runtime(), input),
       runAutomation: async (automationId) => {
         const run = await deps.runtime().runAutomationNow(automationId)
@@ -139,7 +140,7 @@ export class ZtcEventsHost {
 
   startWebhookIfEnabled(): void {
     if (this.disposed) { return }
-    void refreshFailureTriageOnStartup(this.engine, () => this.hasActiveStore(), () => this.deps.runtime().bots.list())
+    void refreshShippedRulesOnStartup(this.engine, () => this.hasActiveStore(), () => this.deps.runtime().bots.list())
     void this.deps.runtime().pelagoOrg.reconcileOnStartup()
     void this.deps.runtime().pelagoPipelines.start()
     void this.webhook.startIfEnabled().catch((error: unknown) => {

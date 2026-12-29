@@ -5,10 +5,13 @@ import type { AgentMessageSender } from '../agent-session/journal/agent-session-
 import { agentMessagePreviewLine } from '../agent-session/view/messages/agent-message-preview-line'
 import type { AgentJournalMessageItem } from '../agent-session/journal/agent-session-journal-types'
 import type { NativeChatBlock } from '../native-chat/native-chat-types'
+import { inlineUntrusted } from '../quoted-text-fence'
+import { currentShippedRuleText } from '../ztc-events/pelago-shipped-rule-words'
+import { eventOutcomeText } from '../ztc-events/ztc-event-result-words'
 import { PELAGO_OWNER_ORIGIN_LABEL } from '../orchestration/workers/dispatched-worker-attention'
 import { readApprovalNotice } from './pelago-approval-notice-text'
 import { readDelegationNotice } from './pelago-delegation-notice-text'
-import { type PelagoNoticeText, quotedCode, readFence } from './pelago-notice-text'
+import { nextFence, type PelagoNoticeText, quotedCode, readFence } from './pelago-notice-text'
 
 /** What the host writes as `memorySource` on these messages; no client can send one. */
 export const DELEGATION_UPDATE_SOURCE = 'Delegation update'
@@ -80,7 +83,7 @@ function originOf(body: NoticeBody): PelagoWorkNoticeOrigin | null {
   return PIPELINE_SOURCE_RE.test(memorySource) ? 'pipeline' : null
 }
 
-const EVENT_HEADER_RE = /^\[Event: [^\]\n]* \u00b7 rule: ([^\]\n]*) \u00b7 correlation: [^\]\n]*\]$/m
+const EVENT_HEADER_RE = /^\[Event: ([^\]\n]*) \u00b7 rule: ([^\]\n]*) \u00b7 correlation: [^\]\n]*\]$/m
 const PIPELINE_ESCALATION_RE = /^\[SOP Pipeline Escalation\] "(.*)" \(run [^)\n]*\)\n/
 
 function readEventNotice(text: string): PelagoNoticeText | null {
@@ -91,8 +94,33 @@ function readEventNotice(text: string): PelagoNoticeText | null {
   // The rule's own instruction comes first; the raw event after it is for the agent.
   const header = EVENT_HEADER_RE.exec(text)
   return header
-    ? { kind: 'event', names: [header[1]!], text: text.slice(0, header.index).trim() }
+    ? {
+        kind: 'event',
+        names: [currentShippedRuleText(header[2]!)],
+        text: eventRequestWords(
+          text.slice(0, header.index).trim(),
+          header[1]!,
+          text.slice(header.index + header[0].length + 1)
+        )
+      }
     : null
+}
+
+/** Rules of older versions quoted the event's code and its whole result as JSON inside their request; a
+ *  person reads what the result says. */
+function eventRequestWords(request: string, type: string, data: string): string {
+  const words = request.replace(`\uff08${type}\uff09`, '').replace(` (${type})`, '')
+  if (!words.includes('{"')) {
+    return words
+  }
+  try {
+    const { payload = {}, result = {} } = JSON.parse(nextFence(data.split('\n'), 0)?.text ?? '')
+    const quoted = inlineUntrusted(JSON.stringify(result))
+    return words.replace(quoted, () => eventOutcomeText({ payload, result }, 'en') || '\u2026')
+  } catch {
+    // A shortened message has no whole result to read.
+    return words
+  }
 }
 
 const CHECK_HEADER_RE = /^CI checks failed on PR #(\d+) \((\S+)\)/

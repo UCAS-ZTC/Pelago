@@ -4,6 +4,10 @@ import {
   type AutomationRun
 } from '../../../shared/automations/history/automation-run'
 import { sanitizePelagoUserText } from '../../../shared/i18n/pelago-brand-copy'
+import type { EventWordsLocale } from '../../../shared/ztc-events/ztc-event-result-words'
+import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { resolveBriefingLocale } from '../pelago-org/pelago-delegation-briefing-copy'
+import { resolveActiveOrgPreambleLocale } from '../ztc-shared/ztc-shared-topics-preamble'
 
 /** A failed turn always says why, or where to look when no reason was recorded. */
 export function turnFailureResult(
@@ -47,4 +51,15 @@ export function turnFailureOwner(
 
 export function automationRunErrorText(run: Pick<AutomationRun, 'error'>): string | null {
   return run.error ? sanitizePelagoUserText(run.error) : null
+}
+
+/** The owner's language, for the words Pelago adds to a message or a card; English before settings load. */
+export function eventWordsLocale(runtime: Pick<OrcaRuntimeService, 'requireStore'>): EventWordsLocale {
+  try {
+    return resolveBriefingLocale(
+      resolveActiveOrgPreambleLocale(runtime.requireStore().getSettings().uiLanguage)
+    )
+  } catch {
+    return 'en'
+  }
 }

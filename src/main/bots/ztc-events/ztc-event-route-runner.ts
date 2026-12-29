@@ -1,13 +1,16 @@
 // Action executor for a single matched ZtcEventRoute (`wake_bot`, `patch_card`, `upsert_card`, etc.).
 import { randomUUID } from 'node:crypto'
-import { fenceQuotedText, inlineUntrusted } from '../../../shared/quoted-text-fence'
 import {
   bindZtcShellTemplateEnv,
   readZtcEventPath,
   renderZtcObjectTemplate,
-  renderZtcSafePromptTemplate,
   renderZtcTemplate
 } from '../../../shared/ztc-events/ztc-event-matcher'
+import type { EventWordsLocale } from '../../../shared/ztc-events/ztc-event-result-words'
+import {
+  buildEventWakeMessage,
+  eventForReaders
+} from '../../../shared/ztc-events/ztc-event-wake-message'
 import type {
   ZtcEventDispatchRecord,
   ZtcEventEnvelope,
@@ -26,6 +29,8 @@ import {
 export type ZtcEventActionExecutorDeps = {
   botCards: Pick<ZtcCardsHost, 'upsert' | 'patchPoint'>
   resolveBotId?: (selector: string, actorBotId?: string) => string
+  /** The owner's language, for the words Pelago adds itself. */
+  locale?: () => EventWordsLocale
   wakeBot: (input: {
     botId: string
     prompt: string
@@ -88,18 +93,14 @@ export async function executeZtcEventRoute(
   const startedAt = Date.now()
   const dispatchId = `dsp-${randomUUID()}`
   const { action } = route
+  const locale = deps.locale?.() ?? 'en'
+  // Cards and messages are read by people; conditions, commands and follow-up events use the event as it came.
+  const shown = eventForReaders(event, locale)
   try {
     let summary = ''
     let metadata: Record<string, unknown> | undefined
     if (action.kind === 'wake_bot') {
-      const rendered = renderZtcSafePromptTemplate(action.promptTemplate, event)
-      const header = `[Event: ${inlineUntrusted(event.type)} · rule: ${inlineUntrusted(rule.name)} · correlation: ${inlineUntrusted(event.correlationId)} · depth: ${event.depth}]`
-      const prompt = [
-        rendered,
-        '',
-        header,
-        fenceQuotedText(JSON.stringify({ payload: event.payload, result: event.result }, null, 2))
-      ].join('\n')
+      const prompt = buildEventWakeMessage(rule, action.promptTemplate, event, locale)
       summary = await deps.wakeBot({
         botId: action.botId,
         prompt,
@@ -113,9 +114,9 @@ export async function executeZtcEventRoute(
         throw new Error(`patch_card yPath "${action.yPath}" did not resolve to a finite number.`)
       }
       const x =
-        renderZtcTemplate(action.xTemplate, event).trim() ||
+        renderZtcTemplate(action.xTemplate, shown).trim() ||
         new Date(event.occurredAt).toISOString()
-      const detailMd = action.detailMarkdownTemplate ? renderZtcTemplate(action.detailMarkdownTemplate, event) : undefined
+      const detailMd = action.detailMarkdownTemplate ? renderZtcTemplate(action.detailMarkdownTemplate, shown) : undefined
       const card = await deps.botCards.patchPoint({
         cardId: action.cardId,
         ownerBotId: resolveCardOwnerBotId(deps.resolveBotId, action, event),
@@ -124,10 +125,10 @@ export async function executeZtcEventRoute(
         seriesName: action.seriesName,
         x,
         y,
-        status: asCardStatus(action.statusTemplate ? renderZtcTemplate(action.statusTemplate, event) : undefined),
-        subtitle: action.subtitleTemplate ? renderZtcTemplate(action.subtitleTemplate, event) : undefined,
+        status: asCardStatus(action.statusTemplate ? renderZtcTemplate(action.statusTemplate, shown) : undefined),
+        subtitle: action.subtitleTemplate ? renderZtcTemplate(action.subtitleTemplate, shown) : undefined,
         drillDown: detailMd
-          ? { title: action.detailTitleTemplate ? renderZtcTemplate(action.detailTitleTemplate, event) : `${action.seriesId} @ ${x}`, markdown: detailMd }
+          ? { title: action.detailTitleTemplate ? renderZtcTemplate(action.detailTitleTemplate, shown) : `${action.seriesId} @ ${x}`, markdown: detailMd }
           : undefined,
         maxPoints: action.maxPoints
       })
@@ -136,11 +137,11 @@ export async function executeZtcEventRoute(
       const card = await deps.botCards.upsert({
         cardId: action.cardId,
         ownerBotId: resolveCardOwnerBotId(deps.resolveBotId, action, event),
-        title: renderZtcTemplate(action.titleTemplate, event),
-        subtitle: action.subtitleTemplate ? renderZtcTemplate(action.subtitleTemplate, event) : undefined,
-        status: asCardStatus(action.statusTemplate ? renderZtcTemplate(action.statusTemplate, event) : undefined),
+        title: renderZtcTemplate(action.titleTemplate, shown),
+        subtitle: action.subtitleTemplate ? renderZtcTemplate(action.subtitleTemplate, shown) : undefined,
+        status: asCardStatus(action.statusTemplate ? renderZtcTemplate(action.statusTemplate, shown) : undefined),
         tags: action.tags,
-        blocks: [{ type: 'markdown', content: renderZtcTemplate(action.markdownTemplate, event) }]
+        blocks: [{ type: 'markdown', content: renderZtcTemplate(action.markdownTemplate, shown) }]
       })
       summary = `Upserted card "${card.cardId}" -> v${card.version}`
     } else if (action.kind === 'run_automation') {
@@ -204,8 +205,8 @@ export async function executeZtcEventRoute(
       if (!deps.notifyIm) {
         throw new Error('IM Bridge notification handler is unavailable on this host.')
       }
-      const title = action.titleTemplate ? renderZtcTemplate(action.titleTemplate, event).trim() : undefined
-      const message = renderZtcTemplate(action.messageTemplate, event).trim()
+      const title = action.titleTemplate ? renderZtcTemplate(action.titleTemplate, shown).trim() : undefined
+      const message = renderZtcTemplate(action.messageTemplate, shown).trim()
       if (!message) {
         throw new Error('notify_im messageTemplate rendered to empty text.')
       }
