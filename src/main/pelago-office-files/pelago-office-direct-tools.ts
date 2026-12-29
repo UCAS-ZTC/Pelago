@@ -12,13 +12,40 @@ import {
 import { buildDocxFromMarkdown } from './pelago-docx-writer'
 import { readOfficePath, writeOfficeFile } from './pelago-office-file-output'
 import { OfficeInputError } from './pelago-office-xml'
-import { buildXlsxFromSheets, type XlsxFormulaReport, type XlsxResult } from './pelago-xlsx-writer'
+import {
+  buildXlsxFromSheets,
+  type XlsxFormulaReport,
+  type XlsxResult,
+  type XlsxSheetReport
+} from './pelago-xlsx-writer'
 
 const MAX_REPORTED_FORMULAS = 60
 const MAX_REPORTED_PROBLEMS = 10
 
 function count(number: number, noun: string): string {
   return `${number} ${noun}${number === 1 ? '' : 's'}`
+}
+
+function rowRangeLabel(label: string, range: readonly [number, number]): string {
+  return range[0] === range[1] ? `${label} row ${range[0]}` : `${label} rows ${range[0]}-${range[1]}`
+}
+
+function describeSheetLayout(sheet: XlsxSheetReport): string[] {
+  const parts: string[] = []
+  if (sheet.titleRows) { parts.push(rowRangeLabel('title', sheet.titleRows)) }
+  if (sheet.headerRow !== undefined) { parts.push(`header row ${sheet.headerRow}`) }
+  if (sheet.dataRows) { parts.push(rowRangeLabel('data', sheet.dataRows)) }
+  if (sheet.totalRows) { parts.push(rowRangeLabel('total', sheet.totalRows)) }
+  if (sheet.filterRange) { parts.push(`filter ${sheet.filterRange}`) }
+  const out = [`- "${sheet.name}": ${parts.length > 0 ? parts.join(', ') : 'empty'}`]
+  sheet.charts.forEach((chart, idx) => {
+    const title = chart.title ? ` "${chart.title}"` : ''
+    const seriesDesc = chart.series.map((s) => `"${s.name}"=${s.values}`).join(', ')
+    out.push(
+      `  Chart ${idx + 1} (${chart.type}${title}) at ${chart.place}: categories ${chart.categories}; series ${seriesDesc}`
+    )
+  })
+  return out
 }
 
 export async function execDirectCreateDocument(
@@ -67,6 +94,7 @@ function describeWorkbook(workbook: XlsxResult): string[] {
       ...shown.map((formula) => describeFormula(formula, isOnlySheet))
     )
   }
+  lines.push('Layout:', ...workbook.sheets.flatMap(describeSheetLayout))
   const errors = formulas.filter((formula) => formula.isError)
   if (errors.length > 0) {
     lines.push(
@@ -140,10 +168,17 @@ export function officeFilePreviewText(
     return null
   }
   return args.sheets
-    .map((sheet: { name?: unknown; rows?: unknown } | null) => {
+    .map((sheet: { name?: unknown; title?: unknown; rows?: unknown } | null) => {
+      const titleLines =
+        typeof sheet?.title === 'string'
+          ? sheet.title.split(/\r?\n/).filter((line) => line.trim())
+          : Array.isArray(sheet?.title)
+            ? sheet.title.map(previewCell).filter((line) => line.trim())
+            : []
       const rows = Array.isArray(sheet?.rows) ? sheet.rows : []
       return [
         `=== ${previewCell(sheet?.name)} ===`,
+        ...titleLines,
         ...rows.map((row: unknown) => (Array.isArray(row) ? row.map(previewCell).join('\t') : ''))
       ].join('\n')
     })

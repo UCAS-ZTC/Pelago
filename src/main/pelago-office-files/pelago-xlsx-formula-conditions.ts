@@ -1,4 +1,5 @@
-// SUMIF, SUMIFS, COUNTIF and COUNTIFS.
+// SUMIF, SUMIFS, COUNTIF, COUNTIFS, and date-function delegates (WEEKDAY, TEXT).
+import { evaluateDateFormulaCall } from './pelago-xlsx-dates'
 import type { FormulaNode } from './pelago-xlsx-formula-parser'
 import type { FormulaRange } from './pelago-xlsx-formula-tokens'
 import {
@@ -28,6 +29,9 @@ export function conditionalTotal(
   { name, args }: Extract<FormulaNode, { kind: 'call' }>,
   workbook: WorkbookAccess
 ): CellValue {
+  if (name === 'WEEKDAY' || name === 'TEXT') {
+    return evaluateDateFormulaCall(name, args.length, (idx) => workbook.evaluate(args[idx]!))
+  }
   const first = name === 'SUMIFS' ? 1 : 0
   const last = name === 'SUMIF' ? 2 : args.length
   const tests: { range: FormulaRange; holds: Condition }[] = []

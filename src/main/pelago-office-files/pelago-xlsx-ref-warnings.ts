@@ -3,7 +3,7 @@ import {
   inspectFormulaReferences,
   type XlsxRefInspectSheet
 } from '../pelago-grounding/pelago-xlsx-formula-refs'
-import { columnLetters, type SheetInput } from './pelago-xlsx-cells'
+import { columnLetters, type WorkbookSheet } from './pelago-xlsx-cells'
 import type { FormulaCell } from './pelago-xlsx-formula-eval'
 import { ExcelError } from './pelago-xlsx-values'
 
@@ -24,7 +24,7 @@ function shownSheetVal(value: number | string | boolean | ExcelError | undefined
 
 /** Collects warnings for formulas in a written workbook that reference empty or text cells. */
 export function collectWrittenFormulaRefWarnings(
-  sheets: readonly SheetInput[],
+  sheets: readonly WorkbookSheet[],
   cells: ReadonlyMap<string, FormulaCell>
 ): XlsxFormulaRefWarning[] {
   if (cells.size === 0) {
@@ -35,6 +35,7 @@ export function collectWrittenFormulaRefWarnings(
     rowCount: sheet.rows.length,
     colCount: sheet.columnCount,
     hasHeader: sheet.header,
+    firstDataRow: sheet.titleRowCount + (sheet.header ? 1 : 0),
     getCell: (r, c) => {
       const input = sheet.rows[r]?.[c]
       if (!input || input.kind === 'blank') {
