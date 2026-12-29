@@ -96,7 +96,7 @@ export async function listAllStandingPermissions(
             name: entry.label,
             address: `${call.method} ${call.address}`
           },
-          createdAt: entry.createdAt,
+          createdAt: null,
           lastUsedAt: null,
           uses: 0
         })
@@ -107,7 +107,7 @@ export async function listAllStandingPermissions(
         id: serverStandingId(entry.id),
         bot: null,
         what: { kind: 'server', entryId: entry.id, name: entry.label },
-        createdAt: entry.createdAt,
+        createdAt: null,
         lastUsedAt: null,
         uses: 0
       })

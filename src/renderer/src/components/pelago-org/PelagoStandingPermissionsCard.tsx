@@ -64,7 +64,11 @@ export function PelagoStandingPermissionsCard({
     toast.error(msg)
   }
 
-  const formatUsage = (item: PelagoStandingPermission): string => {
+  const formatUsage = (item: PelagoStandingPermission): string | null => {
+    // Calls of a saved service and work on a server are not counted, so nothing is said about them.
+    if (item.what.kind === 'service' || item.what.kind === 'server') {
+      return null
+    }
     if (item.lastUsedAt !== null) {
       return t('pelago.standing.usedLast', 'Last used {{when}} · {{count}} times', {
         when: formatUiRelativeTime(item.lastUsedAt - readAt, locale),
@@ -163,6 +167,7 @@ export function PelagoStandingPermissionsCard({
                   {permissions.map((item) => {
                     const { who, what } = describeStandingPermission(item, t)
                     const busy = revokingIds.has(item.id)
+                    const usage = formatUsage(item)
                     return (
                       <li
                         key={item.id}
@@ -180,8 +185,12 @@ export function PelagoStandingPermissionsCard({
                           </div>
                           <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-2xs text-muted-foreground tabular-nums">
                             <span>{formatCreated(item)}</span>
-                            <span aria-hidden>·</span>
-                            <span>{formatUsage(item)}</span>
+                            {usage ? (
+                              <>
+                                <span aria-hidden>·</span>
+                                <span>{usage}</span>
+                              </>
+                            ) : null}
                           </div>
                         </div>
                         <div className="flex shrink-0 items-center self-start @[38rem]/standing:self-center">
