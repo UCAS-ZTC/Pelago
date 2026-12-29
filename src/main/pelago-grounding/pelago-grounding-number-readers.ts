@@ -23,6 +23,8 @@ export type GroundingQuantity = {
   start: number
   end: number
   unit?: QuantityUnit
+  /** True when this quantity is part of a calendar date expression (e.g. `2026-12-28`, `Dec 28`). */
+  isDate?: boolean
 }
 
 export type ReadNumber = { value: string; start: number; end: number; isDigits: boolean }

@@ -12,12 +12,13 @@ import { ExternalAutomationUncheckedHostsLine } from './external/ExternalAutomat
 import { externalAutomationScopeKey } from './external/external-automation-scope-keys'
 import { AutomaticWorkSections, matchesSearch } from './overview/AutomaticWorkSections'
 import { AutomationsCreateMenu } from './overview/AutomationsCreateMenu'
+import { AutomationsWhichWayGuide } from './overview/AutomationsWhichWayGuide'
 import { OneTimeRemindersSection } from './overview/OneTimeRemindersSection'
 import {
   buildOneTimeReminderItems,
   matchesOneTimeReminderSearch
 } from './overview/one-time-reminders'
-import type { AutomaticWork } from './overview/use-automatic-work'
+import { automaticWorkCount, type AutomaticWork } from './overview/use-automatic-work'
 
 export function AutomationsPageListPanel({
   loadingList,
@@ -91,13 +92,16 @@ export function AutomationsPageListPanel({
     }
   }
   const { briefing } = work.settings
-  const visibleReminders = useMemo(
-    () =>
-      buildOneTimeReminderItems(list.visibleRows, bots, relativeNow, { t, intlLocale }).filter(
-        (item) => matchesOneTimeReminderSearch(item, listSearchQuery)
-      ),
-    [bots, intlLocale, list.visibleRows, listSearchQuery, relativeNow, t]
+  const allReminders = useMemo(
+    () => buildOneTimeReminderItems(list.visibleRows, bots, relativeNow, { t, intlLocale }),
+    [bots, intlLocale, list.visibleRows, relativeNow, t]
   )
+  const visibleReminders = useMemo(
+    () => allReminders.filter((item) => matchesOneTimeReminderSearch(item, listSearchQuery)),
+    [allReminders, listSearchQuery]
+  )
+  const hasAutomaticWork =
+    hasListItems || allReminders.length > 0 || automaticWorkCount(work) > 0
   const moreWorkFound =
     !listSearchQuery.trim() ||
     [...work.workflows, ...work.rules, ...work.briefings].some((row) =>
@@ -139,6 +143,13 @@ export function AutomationsPageListPanel({
         <AutomationsListPanel
           tabs={tabs}
           notice={notice}
+          guide={
+            <AutomationsWhichWayGuide
+              hasAutomaticWork={hasAutomaticWork}
+              canCreateTask={destination.canCreateAutomation}
+              onCreateTask={() => editorActions.openCreateDialog()}
+            />
+          }
           hasListItems={hasListItems}
           hasFilteredListItems={hasFilteredListItems}
           listSearchQuery={listSearchQuery}

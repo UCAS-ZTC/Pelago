@@ -3,10 +3,12 @@ import { useSyncExternalStore } from 'react'
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
 
 export type PelagoPrimaryFocus = 'both' | 'team' | 'code'
+export type PelagoAutomationsGuidePreference = 'auto' | 'open' | 'closed'
 
 const FOCUS_STORAGE_KEY = 'pelago.primaryFocus.v1'
 const QUICK_START_DISMISSED_KEY = 'pelago.quickStartDismissed.v1'
 const SETTINGS_CHECKLIST_DISMISSED_KEY = 'pelago.settingsChecklistDismissed.v1'
+const AUTOMATIONS_GUIDE_KEY = 'pelago.automationsGuide.v1'
 
 export const PELAGO_OPEN_WELCOME_EVENT = 'pelago:open-welcome-wizard'
 export const PELAGO_ONBOARDING_VERSION = '2.0'
@@ -18,18 +20,24 @@ type OnboardingPrefsSnapshot = {
   primaryFocus: PelagoPrimaryFocus
   quickStartDismissed: boolean
   settingsChecklistDismissed: boolean
+  automationsGuide: PelagoAutomationsGuidePreference
 }
 
 const DEFAULT_SNAPSHOT: OnboardingPrefsSnapshot = {
   primaryFocus: 'both',
   quickStartDismissed: false,
-  settingsChecklistDismissed: false
+  settingsChecklistDismissed: false,
+  automationsGuide: 'auto'
 }
 
 let cachedSnapshot: OnboardingPrefsSnapshot | null = null
 
 function parseFocus(raw: string | null): PelagoPrimaryFocus {
   return raw === 'team' || raw === 'code' || raw === 'both' ? raw : 'both'
+}
+
+function parseAutomationsGuide(raw: string | null): PelagoAutomationsGuidePreference {
+  return raw === 'open' || raw === 'closed' ? raw : 'auto'
 }
 
 function readSnapshot(): OnboardingPrefsSnapshot {
@@ -41,7 +49,8 @@ function readSnapshot(): OnboardingPrefsSnapshot {
       primaryFocus: parseFocus(window.localStorage.getItem(FOCUS_STORAGE_KEY)),
       quickStartDismissed: window.localStorage.getItem(QUICK_START_DISMISSED_KEY) === '1',
       settingsChecklistDismissed:
-        window.localStorage.getItem(SETTINGS_CHECKLIST_DISMISSED_KEY) === '1'
+        window.localStorage.getItem(SETTINGS_CHECKLIST_DISMISSED_KEY) === '1',
+      automationsGuide: parseAutomationsGuide(window.localStorage.getItem(AUTOMATIONS_GUIDE_KEY))
     }
   } catch {
     return DEFAULT_SNAPSHOT
@@ -66,7 +75,8 @@ function updateCached(next: OnboardingPrefsSnapshot): void {
   if (
     prev.primaryFocus === next.primaryFocus &&
     prev.quickStartDismissed === next.quickStartDismissed &&
-    prev.settingsChecklistDismissed === next.settingsChecklistDismissed
+    prev.settingsChecklistDismissed === next.settingsChecklistDismissed &&
+    prev.automationsGuide === next.automationsGuide
   ) {
     return
   }
@@ -82,7 +92,8 @@ function handleStorage(event: StorageEvent): void {
     event.key !== null &&
     event.key !== FOCUS_STORAGE_KEY &&
     event.key !== QUICK_START_DISMISSED_KEY &&
-    event.key !== SETTINGS_CHECKLIST_DISMISSED_KEY
+    event.key !== SETTINGS_CHECKLIST_DISMISSED_KEY &&
+    event.key !== AUTOMATIONS_GUIDE_KEY
   ) {
     return
   }
@@ -143,6 +154,19 @@ export function setPelagoSettingsChecklistDismissed(dismissed: boolean): void {
     // Ignore storage quota or sandbox denials.
   }
   updateCached({ ...getSnapshot(), settingsChecklistDismissed: dismissed })
+}
+
+export function setPelagoAutomationsGuide(preference: PelagoAutomationsGuidePreference): void {
+  try {
+    if (preference === 'auto') {
+      window.localStorage.removeItem(AUTOMATIONS_GUIDE_KEY)
+    } else {
+      window.localStorage.setItem(AUTOMATIONS_GUIDE_KEY, preference)
+    }
+  } catch {
+    // Ignore storage quota or sandbox denials.
+  }
+  updateCached({ ...getSnapshot(), automationsGuide: preference })
 }
 
 export function usePelagoOnboardingPreferences(): OnboardingPrefsSnapshot {
