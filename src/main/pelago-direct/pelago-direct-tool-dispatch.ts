@@ -28,9 +28,8 @@ import {
   makeDirectToolResult
 } from './pelago-direct-tool-dispatch-executors'
 import {
-  resolveAuthorizedSharedDeliverableFlags,
-  type DirectToolDispatchContext,
-  type DirectToolDispatchOutcome
+  resolveAuthorizedSharedDeliverableFlags, resolveOwnAgentReadCheck,
+  type DirectToolDispatchContext, type DirectToolDispatchOutcome
 } from './pelago-direct-tool-dispatch-helpers'
 import {
   capturePreExecutionAuditState,
@@ -160,7 +159,7 @@ async function runDirectToolCall(
     interactionMode: liveCtx.interactionMode,
     readOnlyMode: liveCtx.readOnlyMode,
     alwaysAllowed: liveCtx.alwaysAllowed,
-    sessionId: liveCtx.sessionId, launchDirectory: liveCtx.launchDirectory, readonlyAllowedDirs: liveCtx.readonlyAllowedDirs, subordinateHomes: liveCtx.subordinateHomes, writableAllowedDirs: liveCtx.writableAllowedDirs,
+    sessionId: liveCtx.sessionId, launchDirectory: liveCtx.launchDirectory, readonlyAllowedDirs: liveCtx.readonlyAllowedDirs, subordinateHomes: liveCtx.subordinateHomes, writableAllowedDirs: liveCtx.writableAllowedDirs, canReadOwnAgentSession: resolveOwnAgentReadCheck(liveCtx),
     secrets: liveCtx.secrets,
     mcpToolMeta: liveCtx.mcpToolMeta,
     isBotSession,

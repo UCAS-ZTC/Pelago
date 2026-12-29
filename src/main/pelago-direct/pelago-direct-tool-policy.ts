@@ -24,7 +24,7 @@ import { directFileToolPath, directFileToolVerb } from './pelago-direct-file-wri
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import { isSafeIsolatedWorkerCheckCommand, isSafeSingleStructuredWorkerCommand } from './pelago-direct-bot-report-command'
 import { isGovernedBotCommand } from './pelago-direct-bot-text-file'
-import { isOwnCliRead } from './pelago-direct-own-cli-read'
+import { isOwnAgentRead, isOwnCliRead } from './pelago-direct-own-cli-read'
 import { plainLookRedirectReason } from './pelago-direct-file-read-command'
 import { isOwnFreeWrite, isOwnWorkingFile, isProtectedDirectRead, readableFolders } from './pelago-direct-plain-read'
 import { isStrictReadOnlyShellCommand } from './pelago-direct-readonly-shell'
@@ -142,7 +142,7 @@ export function classifyDirectToolPolicy(
     interactionMode: PelagoDirectInteractionMode
     readOnlyMode: ReadOnlySessionMode | null
     alwaysAllowed: ReadonlySet<string>
-    sessionId?: string; launchDirectory?: string; readonlyAllowedDirs?: readonly string[]; subordinateHomes?: readonly string[]; writableAllowedDirs?: readonly string[]
+    sessionId?: string; launchDirectory?: string; readonlyAllowedDirs?: readonly string[]; subordinateHomes?: readonly string[]; writableAllowedDirs?: readonly string[]; canReadOwnAgentSession?: (targetSessionId: string) => boolean
     secrets?: readonly string[]
     platform?: NodeJS.Platform
     mcpToolMeta?: ReadonlyMap<string, PelagoDirectMcpToolMeta>
@@ -291,7 +291,7 @@ export function classifyDirectToolPolicy(
     return { decision: 'allow' }
   }
   // Company rules let these through too: the clock, and git's own views of the project.
-  if (toolName === 'run_shell' && ctx.actsForOwner === true && (isOwnCliRead(rawCmd, ctx) || isStrictReadOnlyShellCommand(rawCmd))) { return { decision: 'allow' } }
+  if (toolName === 'run_shell' && ctx.actsForOwner === true && (isOwnCliRead(rawCmd, ctx) || isOwnAgentRead(rawCmd, ctx) || isStrictReadOnlyShellCommand(rawCmd))) { return { decision: 'allow' } }
   const sessionHasFileWrites =
     ctx.hasSessionFileWrites === true ||
     (ctx.hasSessionFileWrites !== false && Boolean(ctx.sessionId) && hasDirectSessionFileWrites(ctx.sessionId!))

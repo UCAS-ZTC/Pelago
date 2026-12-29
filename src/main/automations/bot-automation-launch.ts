@@ -161,14 +161,23 @@ export function createBotAutomationDispatcher(
   return async ({ automation, run, target, gate }) => {
     const turns = await results.watch()
     const asker = run.event ? automationEventAsker(run.event, target.bot.members) : null
+    const now = Date.now()
     const text =
       automation.once?.by !== undefined && run.trigger === 'scheduled'
         ? automationDeadlinePrompt(
             automation.prompt,
             automation.once.by,
-            Boolean(automation.on?.length)
+            Boolean(automation.on?.length),
+            { now, timezone: automation.timezone }
           )
-        : automationRunPrompt(automation.prompt, run.event, asker)
+        : automationRunPrompt(
+            automation.prompt,
+            run.event,
+            asker,
+            run.trigger === 'scheduled'
+              ? { scheduledFor: run.scheduledFor, now, timezone: automation.timezone }
+              : undefined
+          )
     const automationRun = captureAutomationRunMessage(automation, run, text, asker)
     const { runsIn } = target
     const chosenChat = automation.bot?.chat?.sessionId

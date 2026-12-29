@@ -1,37 +1,25 @@
 // Process-wide in-memory waiter registry bridging suspended execution tool calls to durable governance proposals.
 import type { PelagoExecutionGovernanceAction } from '../../../shared/ztc-bots/pelago-governance-contract'
-import { isSameVaultCall } from '../../../shared/ztc-bots/pelago-credential-vault-calls'
 import type { VaultStandingCallRequest } from '../pelago-vault/pelago-credential-vault-owner-words'
+import type { ApprovalMatter } from './pelago-matter-approval-grants'
 import {
-  isSameApprovalMatter,
-  ownTaskOf,
-  type ApprovalMatter
-} from './pelago-matter-approval-grants'
+  cancelProposalSubscribersWhere,
+  findPendingProposalIdsForMatter,
+  findPendingProposalIdsForVaultCall,
+  matchesJoinableProposal,
+  type ExecutionApprovalDecision,
+  type ExecutionApprovalWaiterHandle,
+  type PendingExecutionProposal,
+  type PendingExecutionReady
+} from './pelago-exec-approval-queries'
 
-export type ExecutionApprovalDecision = {
-  approved: boolean
-  interrupted?: boolean
-  note?: string | null
-  /** The manager who answered; absent when the owner did. */
-  managerBotId?: string
-}
+export type {
+  ExecutionApprovalDecision,
+  ExecutionApprovalWaiterHandle,
+  PendingExecutionReady
+} from './pelago-exec-approval-queries'
 
-type PendingExecutionWaiter = {
-  proposalId: string
-  sessionId: string
-  botId: string
-  delegationId: string | null
-  action: PelagoExecutionGovernanceAction
-  fingerprint: string
-  createdAt: number
-  /** Set when one approval may cover the whole matter this request belongs to. */
-  matter?: ApprovalMatter
-  /** Set when the owner may allow this call of a saved service for good. */
-  vaultCall?: VaultStandingCallRequest
-  resolve: (decision: ExecutionApprovalDecision) => void
-}
-
-const waitersByProposalId = new Map<string, PendingExecutionWaiter>()
+const waitersByProposalId = new Map<string, PendingExecutionProposal>()
 const pendingSessionListeners = new Map<string, Set<(hasPending: boolean) => void>>()
 
 function notifySessionPendingChanged(sessionId: string): void {
@@ -68,6 +56,56 @@ export function onExecutionApprovalPendingChanged(
   }
 }
 
+function attachSubscriber(
+  proposal: PendingExecutionProposal,
+  input: { sessionId: string; botId: string; delegationId: string | null; signal?: AbortSignal }
+): ExecutionApprovalWaiterHandle {
+  let settled = false
+  let lastWaiter = false
+  let resolveFn!: (decision: ExecutionApprovalDecision) => void
+  const id = Symbol('waiter')
+  const promise = new Promise<ExecutionApprovalDecision>((resolve) => {
+    resolveFn = resolve
+  })
+  const cleanup = (): void => {
+    input.signal?.removeEventListener('abort', onAbort)
+  }
+  const finish = (decision: ExecutionApprovalDecision): void => {
+    if (settled) {
+      return
+    }
+    settled = true
+    cleanup()
+    if (proposal.subscribers.delete(id) && proposal.subscribers.size === 0) {
+      if (waitersByProposalId.get(proposal.proposalId) === proposal) {
+        waitersByProposalId.delete(proposal.proposalId)
+        lastWaiter = decision.interrupted === true
+      }
+    }
+    notifySessionPendingChanged(input.sessionId)
+    resolveFn(decision)
+  }
+  const onAbort = (): void => {
+    finish({ approved: false, interrupted: true, note: 'Session ended or canceled before approval.' })
+  }
+  proposal.subscribers.set(id, {
+    id,
+    sessionId: input.sessionId,
+    botId: input.botId,
+    delegationId: input.delegationId,
+    finish,
+    cleanup
+  })
+  notifySessionPendingChanged(input.sessionId)
+  input.signal?.addEventListener('abort', onAbort, { once: true })
+  return {
+    proposalId: proposal.proposalId,
+    promise,
+    cancel: () => finish({ approved: false, interrupted: true, note: 'Execution wait canceled.' }),
+    wasLastWaiter: () => lastWaiter
+  }
+}
+
 /** Registers a suspended tool call waiting on a durable governance proposal; resolves once on decision or abort. */
 export function registerExecutionApprovalWaiter(input: {
   proposalId: string
@@ -76,89 +114,109 @@ export function registerExecutionApprovalWaiter(input: {
   delegationId?: string | null
   action: PelagoExecutionGovernanceAction
   fingerprint: string
+  callKey?: string
   matter?: ApprovalMatter
   vaultCall?: VaultStandingCallRequest
+  ready?: Promise<PendingExecutionReady>
   signal?: AbortSignal
-}): { promise: Promise<ExecutionApprovalDecision>; cancel: () => void } {
-  let settled = false
-  let resolveFn!: (decision: ExecutionApprovalDecision) => void
-
-  const promise = new Promise<ExecutionApprovalDecision>((resolve) => {
-    resolveFn = resolve
-  })
-
-  const cleanup = (): void => {
-    waitersByProposalId.delete(input.proposalId)
-    if (input.signal) {
-      input.signal.removeEventListener('abort', onAbort)
-    }
-    notifySessionPendingChanged(input.sessionId)
-  }
-
-  const finish = (decision: ExecutionApprovalDecision): void => {
-    if (settled) {
-      return
-    }
-    settled = true
-    cleanup()
-    resolveFn(decision)
-  }
-
-  const onAbort = (): void => {
-    finish({ approved: false, interrupted: true, note: 'Session ended or canceled before approval.' })
-  }
-
+}): ExecutionApprovalWaiterHandle {
   if (input.signal?.aborted) {
     return {
+      proposalId: input.proposalId,
       promise: Promise.resolve({
         approved: false,
         interrupted: true,
         note: 'Session ended or canceled before approval.'
       }),
-      cancel: () => undefined
+      cancel: () => undefined,
+      wasLastWaiter: () => true
     }
   }
-
-  waitersByProposalId.set(input.proposalId, {
+  const proposal: PendingExecutionProposal = {
     proposalId: input.proposalId,
     sessionId: input.sessionId,
     botId: input.botId,
     delegationId: input.delegationId ?? null,
     action: input.action,
     fingerprint: input.fingerprint,
+    ...(input.callKey ? { callKey: input.callKey } : {}),
     createdAt: Date.now(),
     ...(input.matter ? { matter: input.matter } : {}),
     ...(input.vaultCall ? { vaultCall: input.vaultCall } : {}),
-    resolve: finish
+    ...(input.ready ? { ready: input.ready } : {}),
+    subscribers: new Map()
+  }
+  waitersByProposalId.set(input.proposalId, proposal)
+  return attachSubscriber(proposal, {
+    sessionId: input.sessionId,
+    botId: input.botId,
+    delegationId: input.delegationId ?? null,
+    signal: input.signal
   })
-  notifySessionPendingChanged(input.sessionId)
-
-  if (input.signal) {
-    input.signal.addEventListener('abort', onAbort, { once: true })
-  }
-
-  return {
-    promise,
-    cancel: () => finish({ approved: false, interrupted: true, note: 'Execution wait canceled.' })
-  }
 }
 
-/** Resolves a live waiting tool call when the owner approves or rejects its governance proposal. */
+/** Joins an already-waiting identical proposal on the same matter, or returns null when a new sheet is needed. */
+export function joinExecutionApprovalWaiter(input: {
+  sessionId: string
+  botId: string
+  delegationId?: string | null
+  action: PelagoExecutionGovernanceAction
+  matter?: ApprovalMatter
+  callKey?: string
+  signal?: AbortSignal
+}): (ExecutionApprovalWaiterHandle & {
+  ready?: Promise<PendingExecutionReady>
+  alreadyWaitingInSession: boolean
+}) | null {
+  if (!input.matter || !input.callKey || input.signal?.aborted) {
+    return null
+  }
+  const criteria = { botId: input.botId, action: input.action, matter: input.matter, callKey: input.callKey }
+  for (const proposal of waitersByProposalId.values()) {
+    if (!matchesJoinableProposal(proposal, criteria)) {
+      continue
+    }
+    const alreadyWaitingInSession = Array.from(proposal.subscribers.values()).some(
+      (sub) => sub.sessionId === input.sessionId
+    )
+    const handle = attachSubscriber(proposal, {
+      sessionId: input.sessionId,
+      botId: input.botId,
+      delegationId: input.delegationId ?? null,
+      signal: input.signal
+    })
+    return { ...handle, ...(proposal.ready ? { ready: proposal.ready } : {}), alreadyWaitingInSession }
+  }
+  return null
+}
+
+/** Resolves all live waiting callers when the owner approves or rejects their governance proposal. */
 export function resolveExecutionApprovalWaiter(
   proposalId: string,
   decision: ExecutionApprovalDecision
 ): boolean {
-  const waiter = waitersByProposalId.get(proposalId)
-  if (!waiter) {
+  const proposal = waitersByProposalId.get(proposalId)
+  if (!proposal) {
     return false
   }
-  waiter.resolve(decision)
+  waitersByProposalId.delete(proposalId)
+  const subs = Array.from(proposal.subscribers.values())
+  proposal.subscribers.clear()
+  for (const sub of subs) {
+    sub.finish(decision)
+  }
   return true
+}
+
+/** Cancels a proposal and every waiter on it when creating its durable record failed. */
+export function abortExecutionApprovalProposal(proposalId: string, note: string): void {
+  resolveExecutionApprovalWaiter(proposalId, { approved: false, interrupted: true, note })
 }
 
 /** Returns whether a specific execution governance proposal still has a live waiting session. */
 export function hasPendingExecutionApprovalWaiter(proposalId: string): boolean {
-  return waitersByProposalId.has(proposalId)
+  const proposal = waitersByProposalId.get(proposalId)
+  return Boolean(proposal && proposal.subscribers.size > 0)
 }
 
 /** Returns metadata for a live pending execution approval waiter (used for TOCTOU fingerprint checks). */
@@ -173,7 +231,7 @@ export function getPendingExecutionApprovalWaiter(proposalId: string): {
   vaultCall?: VaultStandingCallRequest
 } | null {
   const w = waitersByProposalId.get(proposalId)
-  if (!w) {
+  if (!w || w.subscribers.size === 0) {
     return null
   }
   return {
@@ -190,39 +248,25 @@ export function getPendingExecutionApprovalWaiter(proposalId: string): {
 
 /** Requests now waiting that an approval of `matter` also answers. */
 export function pendingProposalIdsForMatter(matter: ApprovalMatter): string[] {
-  return Array.from(waitersByProposalId.values())
-    .filter((w) =>
-      [w.matter, w.matter && ownTaskOf(w.matter)].some(
-        (waiting) => waiting && isSameApprovalMatter(waiting, matter)
-      )
-    )
-    .map((w) => w.proposalId)
+  return findPendingProposalIdsForMatter(waitersByProposalId.values(), matter)
 }
 
 /** Requests now waiting, of any employee, for the call the owner just allowed for good. */
 export function pendingProposalIdsForVaultCall(request: VaultStandingCallRequest): string[] {
-  return Array.from(waitersByProposalId.values())
-    .filter(
-      ({ vaultCall }) =>
-        vaultCall?.entryId === request.entryId &&
-        vaultCall.entryUpdatedAt === request.entryUpdatedAt &&
-        isSameVaultCall(vaultCall.call, request.call)
-    )
-    .map((w) => w.proposalId)
+  return findPendingProposalIdsForVaultCall(waitersByProposalId.values(), request)
 }
 
 /** True when any session in `sessionIds` currently has an execution tool call paused for Founder approval. */
-export function hasPendingExecutionApprovalForSession(
-  sessionIdOrIds: string | readonly string[]
-): boolean {
+export function hasPendingExecutionApprovalForSession(sessionIdOrIds: string | readonly string[]): boolean {
   if (waitersByProposalId.size === 0) {
     return false
   }
-  const set =
-    typeof sessionIdOrIds === 'string' ? new Set([sessionIdOrIds]) : new Set(sessionIdOrIds)
-  for (const w of waitersByProposalId.values()) {
-    if (set.has(w.sessionId)) {
-      return true
+  const set = typeof sessionIdOrIds === 'string' ? new Set([sessionIdOrIds]) : new Set(sessionIdOrIds)
+  for (const proposal of waitersByProposalId.values()) {
+    for (const sub of proposal.subscribers.values()) {
+      if (set.has(sub.sessionId)) {
+        return true
+      }
     }
   }
   return false
@@ -233,8 +277,8 @@ export function hasPendingExecutionApprovalForDelegation(delegationId: string): 
   if (!delegationId || waitersByProposalId.size === 0) {
     return false
   }
-  for (const w of waitersByProposalId.values()) {
-    if (w.delegationId === delegationId) {
+  for (const proposal of waitersByProposalId.values()) {
+    if (proposal.delegationId === delegationId || Array.from(proposal.subscribers.values()).some((s) => s.delegationId === delegationId)) {
       return true
     }
   }
@@ -242,54 +286,28 @@ export function hasPendingExecutionApprovalForDelegation(delegationId: string): 
 }
 
 /** Cancels all pending execution approval waiters bound to a closed/aborted session and returns their proposal IDs. */
-export function cancelExecutionApprovalsForSession(
-  sessionId: string,
-  note = 'Session ended before approval.'
-): string[] {
-  const canceled: string[] = []
-  for (const w of Array.from(waitersByProposalId.values())) {
-    if (w.sessionId === sessionId) {
-      canceled.push(w.proposalId)
-      w.resolve({ approved: false, interrupted: true, note })
-    }
-  }
-  return canceled
+export function cancelExecutionApprovalsForSession(sessionId: string, note = 'Session ended before approval.'): string[] {
+  return cancelProposalSubscribersWhere(waitersByProposalId.values(), (sub) => sub.sessionId === sessionId, note)
 }
 
 /** Cancels all pending execution approval waiters bound to a paused/deleted bot. */
-export function cancelExecutionApprovalsForBot(
-  botId: string,
-  note = 'Employee became unavailable before approval.'
-): string[] {
-  const canceled: string[] = []
-  for (const w of Array.from(waitersByProposalId.values())) {
-    if (w.botId === botId) {
-      canceled.push(w.proposalId)
-      w.resolve({ approved: false, interrupted: true, note })
-    }
-  }
-  return canceled
+export function cancelExecutionApprovalsForBot(botId: string, note = 'Employee became unavailable before approval.'): string[] {
+  return cancelProposalSubscribersWhere(waitersByProposalId.values(), (sub) => sub.botId === botId, note)
 }
 
 /** Cancels all pending execution approval waiters bound to a canceled delegation. */
-export function cancelExecutionApprovalsForDelegation(
-  delegationId: string,
-  note = 'Delegation was canceled before approval.'
-): string[] {
-  const canceled: string[] = []
-  for (const w of Array.from(waitersByProposalId.values())) {
-    if (w.delegationId === delegationId) {
-      canceled.push(w.proposalId)
-      w.resolve({ approved: false, interrupted: true, note })
-    }
-  }
-  return canceled
+export function cancelExecutionApprovalsForDelegation(delegationId: string, note = 'Delegation was canceled before approval.'): string[] {
+  return cancelProposalSubscribersWhere(
+    waitersByProposalId.values(),
+    (sub, proposal) => sub.delegationId === delegationId || proposal.delegationId === delegationId,
+    note
+  )
 }
 
 /** Test-only cleanup helper. */
 export function clearExecutionApprovalWaitersForTests(): void {
-  for (const w of Array.from(waitersByProposalId.values())) {
-    w.resolve({ approved: false, interrupted: true, note: 'Test reset.' })
+  for (const proposalId of Array.from(waitersByProposalId.keys())) {
+    resolveExecutionApprovalWaiter(proposalId, { approved: false, interrupted: true, note: 'Test reset.' })
   }
   waitersByProposalId.clear()
 }

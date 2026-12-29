@@ -61,6 +61,7 @@ export type DirectToolDispatchContext = DirectReadSandboxOptions &
     onOtherEngine?: boolean
     actsForOwner?: boolean
     allowAutonomousA2a?: boolean
+    canReadOwnAgentSession?: (targetSessionId: string) => boolean
     emitApprovalWaitNotice?: (message: string, approvalNotice?: PelagoApprovalNotice) => void
     pelagoDirectCollab?: PelagoDirectCollabServices
     worktreeId?: string | null
@@ -123,6 +124,24 @@ export type DirectToolDispatchContext = DirectReadSandboxOptions &
 export type DirectToolDispatchOutcome =
   | { kind: 'result'; part: ModelFabricIrPart }
   | { kind: 'interrupted' }
+
+/** Resolves the host-backed predicate authorizing read-only `pelago agent read <id>` for this session. */
+export function resolveOwnAgentReadCheck(
+  ctx: Pick<
+    DirectToolDispatchContext,
+    'sessionId' | 'botId' | 'initialBotId' | 'canReadOwnAgentSession' | 'pelagoDirectCollab'
+  >
+): ((targetSessionId: string) => boolean) | undefined {
+  if (ctx.canReadOwnAgentSession) {
+    return ctx.canReadOwnAgentSession
+  }
+  const check = ctx.pelagoDirectCollab?.executionGovernance?.canReadOwnAgentSession
+  if (!check) {
+    return undefined
+  }
+  const callerBotId = ctx.botId ?? ctx.initialBotId ?? undefined
+  return (targetSessionId) => check({ callerSessionId: ctx.sessionId, callerBotId, targetSessionId })
+}
 
 export async function resolveAuthorizedSharedDeliverableFlags(
   toolName: string,

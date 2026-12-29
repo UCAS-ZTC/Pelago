@@ -37,6 +37,11 @@ export function recordChildDepth(sessionId: string, depth: number, callerSession
   }
 }
 
+/** True when `sessionId` was recorded as a child model subrun spawned by another session. */
+export function hasSubrunCaller(sessionId: string): boolean {
+  return callerOfRun.has(sessionId)
+}
+
 /** The chat of the main agent a sub-agent works for; the session itself when it is nobody's sub-agent. */
 export function mainSessionOf(sessionId: string): string {
   let current = sessionId

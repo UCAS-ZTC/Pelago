@@ -4,6 +4,7 @@ import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-sc
 import type { extractBrowserActionProposalFields } from './pelago-direct-browser-governance'
 import type { PelagoDirectA2aPrecheckSuccess } from './pelago-direct-collab-a2a-ops'
 import type { PelagoDirectCollabServices } from './pelago-direct-collab-types'
+import { canonicalCallArgs, computeExecutionCallKey } from './pelago-direct-call-key'
 import {
   computeExecutionApprovalFingerprint,
   type ExecutionGovernanceDecision
@@ -72,18 +73,34 @@ export function buildExecutionApprovalRequest(args: {
       ])
     : null
   const a2aPriorAnchor = precheckedA2a?.toctouAnchor ?? null
+  const priorAnchor =
+    preApprovalSnap?.sha256 ??
+    gitPriorAnchor ??
+    vaultPriorAnchor ??
+    a2aPriorAnchor ??
+    browserFields.priorAnchor ??
+    null
+  const targetPathForKey = resolvedFile?.absPath ?? decision.targetId
   const fingerprint = computeExecutionApprovalFingerprint({
     sessionId: ctx.sessionId,
     toolName: call.name,
-    targetPath: resolvedFile?.absPath ?? decision.targetId,
+    targetPath: targetPathForKey,
     argsJson: call.argsJson,
-    priorSha256:
-      preApprovalSnap?.sha256 ??
-      gitPriorAnchor ??
-      vaultPriorAnchor ??
-      a2aPriorAnchor ??
-      browserFields.priorAnchor ??
-      null
+    priorSha256: priorAnchor
+  })
+  const callKey = computeExecutionCallKey({
+    action: decision.action,
+    toolIdentity: mcpMeta
+      ? ['mcp', mcpMeta.serverDigest, mcpMeta.serverName, mcpMeta.rawToolName]
+      : ['tool', call.name],
+    targetPath: targetPathForKey,
+    argsCanonical: canonicalCallArgs({
+      toolName: call.name,
+      parsedArgs,
+      fallbackArgsJson: call.argsJson,
+      launchDirectory: ctx.launchDirectory
+    }),
+    priorSha256: priorAnchor
   })
 
   const webFields = extractWebAccessProposalFields(call.name, parsedArgs)
@@ -174,6 +191,7 @@ export function buildExecutionApprovalRequest(args: {
       argsPreview: enrichedArgsPreview,
       ...(diffPreview ? { diffPreview } : {}),
       fingerprint,
+      callKey,
       priorSha256: preApprovalSnap?.sha256 ?? null,
       governancePolicy,
       matterScope,
@@ -228,8 +246,11 @@ export async function requestExecutionApprovalWithNotices(input: {
   let askedProposalId: string | null = null
   const approval = await input.bridge.requestApproval({
     ...input.request,
-    onAsked: (manager, proposalId) => {
+    onAsked: (manager, proposalId, options) => {
       askedProposalId = proposalId ?? null
+      if (options?.silent) {
+        return
+      }
       input.ctx.emitApprovalWaitNotice?.(
         manager ? managerWaitNotice(manager, input.decision) : input.waitNotice,
         proposalId ? { proposalId, state: 'waiting', ...(purpose ? { purpose } : {}) } : undefined

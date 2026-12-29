@@ -16,6 +16,7 @@ import {
   hasDirectSessionFileWrites,
   type DirectToolDispatchContext
 } from './pelago-direct-tool-dispatch'
+import { resolveOwnAgentReadCheck } from './pelago-direct-tool-dispatch-helpers'
 import {
   buildPreApprovalFileDiffPreview,
   isCompanyBotContext,
@@ -111,6 +112,7 @@ export async function evaluateExecutionGovernanceGate(
     readonlyAllowedDirs: ctx.readonlyAllowedDirs,
     subordinateHomes: ctx.subordinateHomes,
     writableAllowedDirs: ctx.writableAllowedDirs,
+    canReadOwnAgentSession: resolveOwnAgentReadCheck(ctx),
     governancePolicy,
     permissionMode: ctx.permissionMode,
     isCompanyBot,
