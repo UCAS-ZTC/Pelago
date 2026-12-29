@@ -18,6 +18,7 @@ import {
 } from './pelago-direct-journal-input'
 import { buildDirectJournalPayload, scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import { STEER_SKIPPED_TOOL_OUTPUT } from './pelago-direct-steering'
+import { countingStepToolCall } from './pelago-direct-step-tool-record'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import { isPelagoDirectToolName } from './pelago-direct-tool-definitions'
 import {
@@ -65,7 +66,14 @@ export type {
 } from './pelago-direct-tool-dispatch-helpers'
 
 /** Validates, authorizes, runs, and journals one Pelago Direct tool call. */
-export async function dispatchDirectToolCall(
+export function dispatchDirectToolCall(
+  call: PendingDirectToolCall,
+  ctx: DirectToolDispatchContext
+): Promise<DirectToolDispatchOutcome> {
+  return countingStepToolCall(call, ctx, () => runDirectToolCall(call, ctx))
+}
+
+async function runDirectToolCall(
   call: PendingDirectToolCall,
   ctx: DirectToolDispatchContext
 ): Promise<DirectToolDispatchOutcome> {
@@ -167,14 +175,7 @@ export async function dispatchDirectToolCall(
   })
   if (verdict.decision === 'deny') {
     emitToolRow('failed', verdict.reason)
-    return makeDirectToolResult(
-      call,
-      verdict.reason,
-      true,
-      liveCtx.secrets,
-      undefined,
-      liveCtx.maxToolResultBytes
-    )
+    return makeDirectToolResult(call, verdict.reason, true, liveCtx.secrets, undefined, liveCtx.maxToolResultBytes)
   }
   ctx.compactToolController?.autoActivateIfAuthorized(call.name)
 
@@ -253,7 +254,8 @@ export async function dispatchDirectToolCall(
       parsed.value,
       ctx,
       isAuthorizedSharedDeliverableMutation,
-      approvedProposalId
+      approvedProposalId,
+      execGate.kind === 'approved' ? execGate.workflowApproval : undefined
     )
 
     const mcpMeta = ctx.mcpToolMeta?.get(call.name)

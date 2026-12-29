@@ -87,7 +87,12 @@ export async function discoverPelagoDirectSkills(input: {
   linkedProjects: readonly LinkedSkillProject[]
   botsRoot?: string
   homeDir?: string | null
-}): Promise<{ skillsPrompt: string | null; readonlyAllowedDirs: string[] }> {
+}): Promise<{
+  skillsPrompt: string | null
+  readonlyAllowedDirs: string[]
+  /** The employee's own and the company's, as listed in the prompt. */
+  skills: DirectDiscoveredSkill[]
+}> {
   const allowedDirSet = new Set<string>()
   let ownSkills: DirectDiscoveredSkill[] = []
   let sharedSkills: DirectDiscoveredSkill[] = []
@@ -225,6 +230,7 @@ export async function discoverPelagoDirectSkills(input: {
   const sections = [directSection, linkedSection].filter((part): part is string => Boolean(part))
   return {
     skillsPrompt: sections.length > 0 ? sections.join('\n\n') : null,
-    readonlyAllowedDirs: [...allowedDirSet]
+    readonlyAllowedDirs: [...allowedDirSet],
+    skills: [...ownSkills, ...sharedSkills]
   }
 }

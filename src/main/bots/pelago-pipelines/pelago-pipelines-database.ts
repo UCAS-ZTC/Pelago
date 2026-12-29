@@ -11,11 +11,20 @@ export function withPipelineTransaction<T>(db: SyncDatabase, fn: () => T): T {
   return runInWalTransaction(db, fn)
 }
 
+/** Raise it with every change below, and add an upgrade test from the version before. 1: plans that wait
+ *  for their owner; workflows nobody gave a time limit get the one that fits their steps. */
+const PIPELINES_SCHEMA_VERSION = 1
+
+/** The limits earlier versions wrote without being asked: 10 minutes for a saved workflow, 30 for one an
+ *  employee made. No screen ever set another, and steps with tools need longer. */
+const UNASKED_DURATIONS_MS = [10 * 60_000, 30 * 60_000]
+
 export function openPipelineDatabase(path: string): SyncDatabase {
   return openWalDatabase({
     path,
     busyTimeoutMs: 5_000,
-    migrate: (db) => {
+    schemaVersion: PIPELINES_SCHEMA_VERSION,
+    migrate: (db, currentVersion) => {
       db.exec(PELAGO_PIPELINES_SCHEMA)
       if (!hasTableColumn(db, 'pipeline_definitions', 'schedule_json')) {
         db.exec('ALTER TABLE pipeline_definitions ADD COLUMN schedule_json TEXT')
@@ -32,7 +41,17 @@ export function openPipelineDatabase(path: string): SyncDatabase {
       if (!hasTableColumn(db, 'pipeline_step_executions', 'rendered_prompt')) {
         db.exec('ALTER TABLE pipeline_step_executions ADD COLUMN rendered_prompt TEXT')
       }
+      for (const column of ['tool_uses_json', 'model_source', 'sub_agent_models_json']) {
+        if (!hasTableColumn(db, 'pipeline_step_executions', column)) {
+          db.exec(`ALTER TABLE pipeline_step_executions ADD COLUMN ${column} TEXT`)
+        }
+      }
       repairPipelineHistory(db)
+      if (currentVersion < 1) {
+        db.prepare(
+          'UPDATE pipeline_definitions SET max_duration_ms = NULL WHERE max_duration_ms IN (?, ?)'
+        ).run(...UNASKED_DURATIONS_MS)
+      }
     }
   })
 }

@@ -1,12 +1,10 @@
-// Governed workflow creation & optional test-run handler for Pelago Direct's `pipeline_create` tool.
+// An employee turns a request into a whole plan: names and tools are checked against what is really there, the
+// workflow is built from it, and the plan waits for its owner. The native `pipeline_create` tool and
+// `pelago bot pipeline create` both end here.
 import { randomUUID } from 'node:crypto'
 import type { Bot } from '../../shared/bot-types'
-import { validatePipelineAstStructure } from '../../shared/ztc-bots/pelago-pipeline-ast-checks'
 import type { PelagoPipelineDefinition } from '../../shared/ztc-bots/pelago-pipeline-contract'
-import {
-  PelagoPipelineScheduleSchema,
-  PelagoPipelineSequenceNodeSchema
-} from '../../shared/ztc-bots/pelago-pipeline-node-schema'
+import { PelagoPipelineSequenceNodeSchema } from '../../shared/ztc-bots/pelago-pipeline-node-schema'
 import {
   buildSimpleWorkflowDefinition,
   type SimpleWorkflowLocale
@@ -18,22 +16,18 @@ import {
 } from '../bots/pelago-org/pelago-operating-digest-labels'
 import { ownerIsAskingInChat } from '../bots/pelago-org/pelago-unattended-work'
 import { PELAGO_MAX_SCHEDULED_PIPELINES } from '../bots/pelago-pipelines/pelago-pipeline-scheduler'
-import {
-  analyzePipelineSecurityScope,
-  isReferencedByScheduledPipeline,
-  isReferencedByTrustedToolEventRule
-} from '../bots/pelago-pipelines/pelago-pipeline-security-scope'
+import { pipelineUpsertScope } from '../bots/pelago-pipelines/pelago-pipeline-upsert-scope'
+import { handInWorkflowPlan } from '../bots/pelago-pipelines/pelago-workflow-draft-save'
 import { readZtcSharedDefaults } from '../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import { resolveActiveOrgPreambleLocale } from '../bots/ztc-shared/ztc-shared-topics-preamble'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { CreateCollabPipelineInput } from './pelago-direct-collab-pipeline-create-args'
-import {
-  formatWorkflowOutcomeText,
-  resolveEmployeeByName
-} from './pelago-direct-collab-pipeline-create-format'
-import { runCollabPipeline } from './pelago-direct-collab-pipeline-ops'
+import { formatWorkflowPlanText } from './pelago-direct-collab-pipeline-create-format'
+import { resolvePlanSteps } from './pelago-direct-collab-pipeline-create-steps'
 
-function resolveOwnerWorkflowLocale(runtime: OrcaRuntimeService): SimpleWorkflowLocale {
+const DEFAULT_MAX_COST_USD = 2
+
+export function resolveOwnerWorkflowLocale(runtime: OrcaRuntimeService): SimpleWorkflowLocale {
   try {
     const rt = runtime as unknown as {
       store?: { getSettings?: () => { uiLanguage?: string } }
@@ -49,6 +43,110 @@ function resolveOwnerWorkflowLocale(runtime: OrcaRuntimeService): SimpleWorkflow
   return resolveHostDigestLocale(runtime)
 }
 
+type Target = {
+  pipelineId: string
+  existing: PelagoPipelineDefinition | null
+  /** Its plan waits already and is replaced by this one. */
+  revises: boolean
+}
+
+/** The workflow or waiting plan this one changes: the one named, else this employee's own of the same name. */
+async function targetOf(
+  runtime: OrcaRuntimeService,
+  callerBot: Bot,
+  input: CreateCollabPipelineInput,
+  allDefs: readonly PelagoPipelineDefinition[],
+  locale: SimpleWorkflowLocale
+): Promise<Target> {
+  const drafts = await runtime.pelagoPipelines.listDrafts()
+  const nameOfOwner = (botId: string | null): string | null =>
+    runtime.bots.list().find((bot) => bot.id === botId)?.name ?? null
+  if (input.pipelineId) {
+    const existing = allDefs.find((def) => def.pipelineId === input.pipelineId) ?? null
+    const draft = drafts.find((entry) => entry.pipelineId === input.pipelineId) ?? null
+    const owner = existing ? existing.ownerBotId : (draft?.createdByBotId ?? null)
+    if (!existing && !draft) {
+      throw new Error(
+        `"pipeline_id": there is no plan or workflow "${input.pipelineId}". Leave it out for a new one.`
+      )
+    }
+    if (owner !== callerBot.id) {
+      throw new Error(
+        `"pipeline_id": this workflow belongs to ${nameOfOwner(owner) ?? 'the owner'}, so only they can change it.`
+      )
+    }
+    return { pipelineId: input.pipelineId, existing, revises: draft !== null }
+  }
+  const key = input.name.trim().toLowerCase()
+  const same = [
+    ...allDefs.map((def) => ({ id: def.pipelineId, name: def.name, owner: def.ownerBotId })),
+    ...drafts.map((entry) => ({
+      id: entry.pipelineId,
+      name: entry.name,
+      owner: entry.createdByBotId as string | null
+    }))
+  ].filter((entry) => entry.name.trim().toLowerCase() === key)
+  const other = same.find((entry) => entry.owner !== callerBot.id)
+  if (other) {
+    const by = nameOfOwner(other.owner)
+    throw new Error(
+      locale === 'zh'
+        ? `已经存在由${by ? `「${by}」` : '其他人'}创建的同名工作流程「${other.name}」，不会覆盖。请换一个名称。`
+        : locale === 'zh-Hant'
+          ? `已經存在由${by ? `「${by}」` : '其他人'}建立的同名工作流程「${other.name}」，不會覆蓋。請換一個名稱。`
+          : `A workflow named "${other.name}" already exists and belongs to ${by ? `"${by}"` : 'another owner'}, so it will not be overwritten. Please choose a different name.`
+    )
+  }
+  const pipelineId = same[0]?.id ?? `pipe_${randomUUID().replace(/-/g, '').slice(0, 8)}`
+  return {
+    pipelineId,
+    existing: allDefs.find((def) => def.pipelineId === pipelineId) ?? null,
+    revises: drafts.some((entry) => entry.pipelineId === pipelineId)
+  }
+}
+
+/** Whether this employee may propose such a workflow at all; a refusal stays one, the owner is not asked. */
+async function assertMayPropose(
+  runtime: OrcaRuntimeService,
+  callerBot: Bot,
+  sessionId: string,
+  definition: PelagoPipelineDefinition,
+  existing: PelagoPipelineDefinition | null,
+  allDefs: readonly PelagoPipelineDefinition[]
+): Promise<void> {
+  const [scope, defaults, departments, rawDelegation] = await Promise.all([
+    pipelineUpsertScope(runtime, {
+      allDefs,
+      pipelineId: definition.pipelineId,
+      rootNode: definition.rootNode,
+      schedule: definition.schedule ?? null,
+      existing,
+      ownerBotId: callerBot.id
+    }),
+    readZtcSharedDefaults().catch(() => null),
+    runtime.pelagoOrg.listDepartments().catch(() => []),
+    runtime.pelagoOrg.findActiveDelegationForSession(sessionId).catch(() => null)
+  ])
+  const activeDelegation = rawDelegation?.assigneeBotId === callerBot.id ? rawDelegation : null
+  const gate = evaluatePelagoGovernanceAccess({
+    isOwnerCaller: false,
+    callerBot,
+    turnActsForOwner: true,
+    ownerIsAsking: ownerIsAskingInChat(runtime, sessionId, activeDelegation),
+    bots: runtime.bots.list(),
+    departments,
+    policy: defaults?.governancePolicy ?? 'approval',
+    activeDelegation,
+    request: {
+      ...scope.request,
+      pipelineSharesOnlyCards: !JSON.stringify(existing?.rootNode ?? null).includes('append_memory')
+    }
+  })
+  if (gate.verdict === 'deny') {
+    throw new Error(gate.message)
+  }
+}
+
 export async function createCollabPipeline(
   runtime: OrcaRuntimeService,
   callerBot: Bot,
@@ -56,156 +154,47 @@ export async function createCollabPipeline(
   input: CreateCollabPipelineInput
 ): Promise<Record<string, unknown>> {
   const locale = resolveOwnerWorkflowLocale(runtime)
-  const bots = runtime.bots.list()
-
-  // Resolve and validate every employee name before reading/writing any workflow state.
-  const resolvedSteps = input.steps.map((step) => {
-    const worker = resolveEmployeeByName(bots, step.employee, locale)
-    const reviewer = step.review ? resolveEmployeeByName(bots, step.review.employee, locale) : null
-    return {
-      employeeBotId: worker.id,
-      employeeName: worker.name,
-      task: step.task,
-      title: step.title,
-      askOwnerAfter: step.askOwnerAfter === true,
-      ...(step.review && reviewer
-        ? {
-            review: {
-              employeeBotId: reviewer.id,
-              employeeName: reviewer.name,
-              criteria: step.review.criteria,
-              maxRounds: step.review.maxRounds,
-              ifStillFailing: step.review.ifStillFailing
-            }
-          }
-        : {})
-    }
-  })
-
+  // Everybody and everything the plan names is looked up before any workflow is read or written.
+  const { steps, grants, notes } = await resolvePlanSteps(runtime, input, locale)
   const allDefs = await runtime.pelagoPipelines.listDefinitions(false)
-  const targetNameKey = input.name.trim().toLowerCase()
-  const sameNameDefs = allDefs.filter((d) => d.name.trim().toLowerCase() === targetNameKey)
-  const otherOwnerDef = sameNameDefs.find((d) => d.ownerBotId !== callerBot.id)
-  if (otherOwnerDef) {
-    const ownerBot = otherOwnerDef.ownerBotId
-      ? bots.find((b) => b.id === otherOwnerDef.ownerBotId)
-      : null
-    throw new Error(
-      locale === 'zh'
-        ? `已经存在由${ownerBot ? `「${ownerBot.name}」` : '其他人'}创建的同名工作流程「${otherOwnerDef.name}」，不会覆盖。请换一个名称。`
-        : locale === 'zh-Hant'
-          ? `已經存在由${ownerBot ? `「${ownerBot.name}」` : '其他人'}建立的同名工作流程「${otherOwnerDef.name}」，不會覆蓋。請換一個名稱。`
-          : `A workflow named "${otherOwnerDef.name}" already exists and belongs to ${ownerBot ? `"${ownerBot.name}"` : 'another owner'}, so it will not be overwritten. Please choose a different name.`
-    )
-  }
-  const existing = sameNameDefs.find((d) => d.ownerBotId === callerBot.id) ?? null
-  const pipelineId = existing?.pipelineId ?? `pipe_${randomUUID().replace(/-/g, '').slice(0, 8)}`
-
+  const { pipelineId, existing, revises } = await targetOf(
+    runtime,
+    callerBot,
+    input,
+    allDefs,
+    locale
+  )
+  const maxTotalCostUsd = existing ? existing.maxTotalCostUsd : DEFAULT_MAX_COST_USD
   const built = buildSimpleWorkflowDefinition({
     pipelineId,
     name: input.name,
-    description: input.description,
-    steps: resolvedSteps,
+    description: input.goal,
+    goal: input.goal,
+    steps,
+    cautions: input.cautions,
+    assumptions: [...input.assumptions, ...notes],
     questions: input.questions,
     showOnHome: input.showOnHome,
+    reportInChat: input.reportInChat,
     schedule: input.schedule,
+    ...(input.timezone ? { timezone: input.timezone } : {}),
     locale,
-    ownerBotId: callerBot.id
+    ownerBotId: callerBot.id,
+    maxTotalCostUsd
   })
-
-  const rootCheck = PelagoPipelineSequenceNodeSchema.safeParse(built.rootNode)
-  if (!rootCheck.success) {
-    throw new Error(`Generated workflow failed schema validation: ${rootCheck.error.message}`)
+  const checked = PelagoPipelineSequenceNodeSchema.safeParse(built.rootNode)
+  if (!checked.success) {
+    const [issue] = checked.error.issues
+    throw new Error(`The plan is too long for one step: ${issue?.path.join('.')} ${issue?.message}`)
   }
-  if (built.schedule) {
-    const schedCheck = PelagoPipelineScheduleSchema.safeParse(built.schedule)
-    if (!schedCheck.success) {
-      throw new Error(`Invalid workflow schedule: ${schedCheck.error.message}`)
-    }
-  }
-  const astErr = validatePipelineAstStructure(built.rootNode, built.defaultState, pipelineId)
-  if (astErr) {
-    throw new Error(astErr)
-  }
-
-  if (built.schedule?.enabled === true && !existing?.schedule?.enabled) {
-    const enabledSchedCount = allDefs.filter((d) => d.schedule?.enabled === true).length
-    if (enabledSchedCount >= PELAGO_MAX_SCHEDULED_PIPELINES) {
+  if (built.schedule && !existing?.schedule?.enabled) {
+    const scheduled = allDefs.filter((def) => def.schedule?.enabled === true).length
+    if (scheduled >= PELAGO_MAX_SCHEDULED_PIPELINES) {
       throw new Error(
         `Maximum number of scheduled pipelines (${PELAGO_MAX_SCHEDULED_PIPELINES}) reached.`
       )
     }
   }
-
-  const nextScope = analyzePipelineSecurityScope(allDefs, built.rootNode, pipelineId)
-  const prevScope = existing
-    ? analyzePipelineSecurityScope(allDefs, existing.rootNode, pipelineId)
-    : null
-  const hasShell = nextScope.hasShell || Boolean(prevScope?.hasShell)
-  const hasWriteFile = nextScope.hasWriteFile || Boolean(prevScope?.hasWriteFile)
-  const hasIm = nextScope.hasIm || Boolean(prevScope?.hasIm)
-  const hasSharedSink = nextScope.hasSharedSink || Boolean(prevScope?.hasSharedSink)
-  const hasSubpipeline = nextScope.hasSubpipeline || Boolean(prevScope?.hasSubpipeline)
-  const hasRemote = nextScope.hasRemote || Boolean(prevScope?.hasRemote)
-  const hasUnresolvedSub =
-    nextScope.unresolvedChildIds.length > 0 || (prevScope?.unresolvedChildIds.length ?? 0) > 0
-  const referencedByScheduled = existing ? isReferencedByScheduledPipeline(allDefs, pipelineId) : false
-  const exposedByA2a = existing
-    ? await runtime.pelagoA2a?.isPipelineExposed?.(allDefs, pipelineId).catch(() => false)
-    : false
-  const eventRules = existing
-    ? await runtime.ztcEvents?.engine?.listRules?.().catch(() => null)
-    : []
-  const referencedByTrustedRule = existing
-    ? eventRules === null
-      ? true
-      : isReferencedByTrustedToolEventRule(eventRules, allDefs, pipelineId)
-    : false
-  const hasSchedule = Boolean(
-    built.schedule ||
-      existing?.schedule ||
-      referencedByScheduled ||
-      exposedByA2a ||
-      referencedByTrustedRule
-  )
-  const targets = [...new Set([...nextScope.botTargets, ...(prevScope ? prevScope.botTargets : [])])]
-
-  const [defaults, departments, rawDelegation] = await Promise.all([
-    readZtcSharedDefaults().catch(() => null),
-    runtime.pelagoOrg.listDepartments().catch(() => []),
-    runtime.pelagoOrg.findActiveDelegationForSession(sessionId).catch(() => null)
-  ])
-  const activeDelegation =
-    rawDelegation && rawDelegation.assigneeBotId === callerBot.id ? rawDelegation : null
-  const gate = evaluatePelagoGovernanceAccess({
-    isOwnerCaller: false,
-    callerBot,
-    turnActsForOwner: true,
-    ownerIsAsking: ownerIsAskingInChat(runtime, sessionId, activeDelegation),
-    bots,
-    departments,
-    policy: defaults?.governancePolicy ?? 'approval',
-    activeDelegation,
-    request: {
-      action: 'pipeline.upsert',
-      pipelineContainsShell: hasShell,
-      pipelineContainsWriteFile: hasWriteFile,
-      pipelineContainsImSink: hasIm,
-      pipelineContainsSharedSink: hasSharedSink,
-      pipelineSharesOnlyCards: !JSON.stringify(existing?.rootNode ?? null).includes('append_memory'),
-      pipelineContainsSchedule: hasSchedule,
-      pipelineContainsSubpipeline: hasSubpipeline,
-      pipelineContainsRemoteAgent: hasRemote,
-      pipelineHasUnresolvedSubpipeline: hasUnresolvedSub,
-      pipelineOwnerBotId: callerBot.id,
-      pipelineExistingOwnerBotId: existing ? existing.ownerBotId : undefined,
-      pipelineBotTargets: targets
-    }
-  })
-  if (gate.verdict === 'deny') {
-    throw new Error(gate.message)
-  }
-
   const now = Date.now()
   const definition: PelagoPipelineDefinition = {
     pipelineId,
@@ -218,99 +207,38 @@ export async function createCollabPipeline(
     defaultWorktreeId: null,
     requiresWorkspace: false,
     schedule: built.schedule,
-    maxTotalCostUsd: existing?.maxTotalCostUsd ?? 2,
-    maxDurationMs: existing?.maxDurationMs ?? 30 * 60_000,
+    maxTotalCostUsd,
+    // Null: what its steps need.
+    maxDurationMs: existing?.maxDurationMs ?? null,
     maxConcurrentRuns: existing?.maxConcurrentRuns ?? 2,
     cooldownMs: existing?.cooldownMs ?? 0,
     ownerBotId: callerBot.id,
     createdAt: existing?.createdAt ?? now,
     updatedAt: now
   }
+  await assertMayPropose(runtime, callerBot, sessionId, definition, existing, allDefs)
 
-  if (gate.verdict === 'propose') {
-    const capTags = [
-      hasSharedSink ? 'shared sink' : '',
-      hasSchedule ? 'schedule' : '',
-      definition.maxTotalCostUsd !== null ? `cap $${definition.maxTotalCostUsd}` : ''
-    ].filter(Boolean)
-    const capSuffix = capTags.length > 0 ? ` (${capTags.join(', ')})` : ''
-    const proposal = await runtime.pelagoOrg.createProposal({
-      actorBotId: gate.actorBot!.id,
-      actorBotName: gate.actorBot!.name,
-      authorizedByBotId: gate.authorizedByBotId,
-      delegationId: gate.delegationId,
-      action: 'pipeline.upsert',
-      targetId: pipelineId,
-      summary: `${existing ? 'Update' : 'Create'} workflow "${definition.name}"${capSuffix}`,
-      reason: null,
-      payloadJson: JSON.stringify({ definition, expectedVersion: existing?.version ?? 0 })
-    })
-    return {
-      ok: true,
-      proposed: true,
-      updated: Boolean(existing),
-      pipelineId,
-      name: definition.name,
-      proposalId: proposal.proposalId,
-      text: formatWorkflowOutcomeText({
-        locale,
-        built,
-        proposed: true,
-        updated: Boolean(existing),
-        runNowRequested: input.runNow
-      })
-    }
-  }
-
-  const saved = await runtime.pelagoPipelines.store().upsertDefinition(definition)
-  await runtime.pelagoPipelines.syncSchedule()
-  await runtime.pelagoOrg.recordAudit({
-    actorKind: gate.actorKind,
-    actorBotId: gate.actorBot?.id ?? null,
-    actorBotName: gate.actorBot?.name ?? null,
-    authorizedByBotId: gate.authorizedByBotId,
-    delegationId: gate.delegationId,
-    action: 'pipeline.upsert',
-    targetId: saved.pipelineId,
-    summary: `${existing ? 'Updated' : 'Created'} workflow "${saved.name}" v${saved.version}`,
-    reason: null,
-    beforeJson: JSON.stringify({ pipeline: existing }),
-    afterJson: JSON.stringify({ pipeline: saved })
+  const draft = await handInWorkflowPlan(runtime, {
+    definition,
+    plan: built.plan,
+    toolGrants: grants,
+    replacesVersion: existing?.version ?? null,
+    bot: callerBot,
+    sessionId
   })
-  runtime.notifyBotsChanged({ kinds: ['pipelines'] })
-
-  let runId: string | undefined
-  let runError: string | undefined
-  if (input.runNow) {
-    try {
-      const started = await runCollabPipeline(runtime, callerBot, sessionId, {
-        pipelineId: saved.pipelineId
-      })
-      if (typeof started.runId === 'string') {
-        runId = started.runId
-      }
-    } catch (err) {
-      runError = err instanceof Error ? err.message : String(err)
-    }
-  }
-
   return {
     ok: true,
-    proposed: false,
-    updated: Boolean(existing),
-    pipelineId: saved.pipelineId,
-    version: saved.version,
-    name: saved.name,
-    ...(runId ? { runId } : {}),
-    ...(runError ? { runError } : {}),
-    text: formatWorkflowOutcomeText({
+    waitsForOwner: true,
+    pipelineId,
+    revision: draft.revision,
+    name: draft.name,
+    changesActiveWorkflow: existing !== null,
+    text: formatWorkflowPlanText({
       locale,
-      built,
-      proposed: false,
-      updated: Boolean(existing),
-      runNowRequested: input.runNow,
-      runId,
-      runError
+      draft,
+      steps: built.stepSummaries,
+      revises,
+      notes
     })
   }
 }

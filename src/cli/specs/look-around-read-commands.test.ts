@@ -28,6 +28,8 @@ const ASKS = new Set([
   'bot import plan',
   'bot import read',
   'bot import sources',
+  // It starts the employee's tool servers to ask them.
+  'bot pipeline tools',
   'repo unhide',
   'webhooks calls'
 ])

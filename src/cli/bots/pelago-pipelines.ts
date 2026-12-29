@@ -1,12 +1,11 @@
-// CLI handlers for `bot pipeline` (list, show, upsert, remove, run, runs, status, pause, resume, cancel, compare).
-import { readUtf8FlagFile } from '../arguments/read-flag-file'
+// CLI handlers for `bot pipeline` (list, show, create, upsert, remove, run, runs, status, pause, resume, cancel, compare).
 import type {
   PelagoPipelineDefinition,
   PelagoPipelineRun,
   PelagoPipelineStepExecution,
   PelagoPipelineTrajectoryEvent
 } from '../../shared/ztc-bots/pelago-pipeline-contract'
-import { readStdin } from '../arguments/flag-or-stdin-payload'
+import type { PelagoWorkflowDraft } from '../../shared/ztc-bots/pelago-workflow-plan'
 import { getBooleanFlag, getOptionalStringFlag } from '../arguments/flags'
 import type { CommandHandler } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
@@ -14,31 +13,7 @@ import { RuntimeClientError } from '../runtime/connection/types'
 import { callBots } from './bot'
 import { pelagoCliBotCaller } from './pelago-governance'
 import { PELAGO_PIPELINE_V018_HANDLERS } from './pelago-pipelines-v018'
-
-async function readJsonFromPathOrStdin(
-  filePath: string,
-  label: string,
-  otherFlags: string
-): Promise<Record<string, unknown>> {
-  const raw =
-    filePath === '-'
-      ? await readStdin(label, `Pipe the ${label} JSON into this command, or use ${otherFlags}.`)
-      : await readUtf8FlagFile(filePath, label)
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(raw)
-  } catch (err) {
-    throw new RuntimeClientError(
-      'invalid_argument',
-      `Invalid ${label} JSON: ${err instanceof Error ? err.message : String(err)}`
-    )
-  }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new RuntimeClientError('invalid_argument', `${label} JSON must be an object.`)
-  }
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: verified plain JSON object.
-  return parsed as Record<string, unknown>
-}
+import { PELAGO_WORKFLOW_PLAN_HANDLERS, readJsonFromPathOrStdin } from './pelago-workflow-plans'
 
 function formatRunLine(run: PelagoPipelineRun): string {
   const cost = `$${run.totalCostUsd.toFixed(4)}`
@@ -92,14 +67,18 @@ export const PELAGO_PIPELINE_HANDLERS: Record<string, CommandHandler> = {
     }
     const body = await readJsonFromPathOrStdin(filePath, 'pipeline', '--file <path>')
     const reason = getOptionalStringFlag(flags, 'reason')?.trim()
-    const res = await callBots<{ pipeline: PelagoPipelineDefinition | null; proposed: boolean }>(
+    const res = await callBots<{
+      pipeline: PelagoPipelineDefinition | null
+      proposed: boolean
+      draft?: PelagoWorkflowDraft
+    }>(
       client,
       'pelago.pipelines.upsert',
       { ...body, ...(reason ? { reason } : {}), ...pelagoCliBotCaller() }
     )
-    printResult(res, json, ({ pipeline, proposed }) =>
+    printResult(res, json, ({ pipeline, proposed, draft }) =>
       proposed
-        ? 'Pipeline upsert queued as a governance proposal for owner approval.'
+        ? `Handed in as a plan. It waits for the owner and is not switched on (${draft?.pipelineId}, revision ${draft?.revision}).`
         : pipeline
           ? `Saved pipeline ${pipeline.pipelineId} v${pipeline.version} (${pipeline.name})`
           : 'Pipeline updated.'
@@ -236,6 +215,11 @@ export const PELAGO_PIPELINE_HANDLERS: Record<string, CommandHandler> = {
         lines.push(
           `  [${s.status}] ${s.nodeTitle} (iter ${s.iteration}) · ${s.modelUsed ?? s.executionMode}`
         )
+        for (const use of s.toolUses ?? []) {
+          lines.push(
+            `    ${use.name}${use.operation ? ` / ${use.operation}` : ''}: ${use.calls} calls${use.failed > 0 ? `, ${use.failed} failed (${use.lastError})` : ''}`
+          )
+        }
       }
       if (includeTrajectory && trajectory.length > 0) {
         lines.push('--- Trajectory ---')
@@ -290,5 +274,6 @@ export const PELAGO_PIPELINE_HANDLERS: Record<string, CommandHandler> = {
     const run = requireFound(res.result.run, `Run not found: ${runId}`)
     printResult(res, json, () => formatRunLine(run))
   },
-  ...PELAGO_PIPELINE_V018_HANDLERS
+  ...PELAGO_PIPELINE_V018_HANDLERS,
+  ...PELAGO_WORKFLOW_PLAN_HANDLERS
 }

@@ -101,6 +101,7 @@ export function prunePipelineRunsRetention(db: SyncDatabase, now: number): numbe
   const placeholders = ids.map(() => '?').join(', ')
   db.prepare(`DELETE FROM pipeline_step_executions WHERE run_id IN (${placeholders})`).run(...ids)
   db.prepare(`DELETE FROM pipeline_trajectory_events WHERE run_id IN (${placeholders})`).run(...ids)
+  db.prepare(`DELETE FROM pipeline_run_definitions WHERE run_id IN (${placeholders})`).run(...ids)
   db.prepare(`DELETE FROM pipeline_runs WHERE run_id IN (${placeholders})`).run(...ids)
   return ids.length
 }

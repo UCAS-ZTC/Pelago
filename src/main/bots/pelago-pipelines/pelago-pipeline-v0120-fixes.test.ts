@@ -272,7 +272,7 @@ describe('Pelago v0.1.20 SOP Pipelines Regression Suite', () => {
         promptTemplate: 'Run'
       },
       policyCeiling: 'frontier',
-      effectiveTier: 'frontier',
+      explicitTier: 'frontier',
       effectiveModelSpec: 'claude-opus-4-6',
       hasInteractiveOwnerAuthority: true
     })

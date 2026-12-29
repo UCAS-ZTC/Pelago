@@ -46,7 +46,7 @@ function buildDirectSharedToolLines(orgTier: BotPromptOrgTier = 'flat'): string[
     `- Live Dashboard briefing cards: use \`dashboard_card_upsert\` (\`card_id\`, \`title\`, optional \`subtitle\`, \`status\`, \`markdown\`, \`metrics\`, \`tags\`, \`shared\`, \`span\`) to publish KPIs and structured Markdown briefs directly on Home. For a chart, add its points one by one: \`${cli} bot card patch <card-id> --series <id> --x <label> --y <num> --create-chart\` (the flag adds a line chart when the card has none).`,
     orgTier === 'member'
       ? `- Automation pipelines: inspect available company workflows with \`pipeline_list\`.`
-      : `- Automation pipelines: create, discover, and run company workflows with \`pipeline_create\`, \`pipeline_list\`, \`pipeline_run\`, and \`pipeline_run_status\`.`,
+      : `- Automation pipelines: \`pipeline_create\` hands in the plan of a workflow, \`pipeline_list\`, \`pipeline_run\` and \`pipeline_run_status\` find, start, control and follow one.`,
     `- Result-driven Event Engine & Multi-Model Toolbox: emit custom events via \`${cli} event emit <type> --payload '<json>'\` or return a trailing \`\`\`orca-result JSON block; inspect or invoke governed model routing via ONE standalone command: \`${cli} bot model catalog\`, \`${cli} bot model run --tier economy|balanced|frontier [--specialty <tag>] --prompt "..."\`, or \`${cli} bot model switch --reason "..." --tier <tier> [--scope next-turn|session|default]\`.`
   ]
 }

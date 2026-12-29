@@ -13,6 +13,7 @@ import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-sc
 import { botOfSession } from '../bots/bot-session-tabs'
 import type { ExecutionApprovalDecision } from '../bots/pelago-org/pelago-exec-approval-registry'
 import { pelagoCompanyExportsDir } from '../bots/pelago-shared-deliverables'
+import type { WorkflowCallApproval } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
 import { pelagoPipelineSnapshotsRoot } from '../bots/pelago-pipelines/pelago-pipeline-folder-snapshot'
 import { isDescendantOrEqual } from '../filesystem/local-file-io/filesystem-path-containment'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -107,6 +108,14 @@ export type PelagoDirectExecutionGovernanceBridge = {
     matterScope: MatterScope
     governancePolicy: PelagoGovernancePolicy
   }) => Promise<string | null>
+
+  /** The confirmed plan of the workflow this chat is a step of, when it covers exactly this call. */
+  workflowApprovalOf?: (input: {
+    sessionId: string
+    matterKey: string
+    readOnlyHint: boolean
+    governancePolicy: PelagoGovernancePolicy
+  }) => Promise<WorkflowCallApproval | null>
 
   capturePreFileSnapshot: (input: {
     absPath: string

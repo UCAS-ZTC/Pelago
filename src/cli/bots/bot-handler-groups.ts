@@ -129,6 +129,11 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
     keys: [
       'bot pipeline list',
       'bot pipeline show',
+      'bot pipeline create',
+      'bot pipeline confirm',
+      'bot pipeline try',
+      'bot pipeline discard',
+      'bot pipeline tools',
       'bot pipeline upsert',
       'bot pipeline remove',
       'bot pipeline run',

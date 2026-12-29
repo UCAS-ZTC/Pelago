@@ -1,4 +1,5 @@
 // Shared runtime execution, trajectory, and model-swap eval contracts for Pelago SOP Pipelines.
+import type { PelagoWorkflowToolUse } from './pelago-workflow-plan'
 import type { PelagoRoutableTier } from './pelago-model-registry-schema'
 import type {
   PelagoPipelineGateSpec,
@@ -61,7 +62,12 @@ export type PelagoPipelineStepExecution = {
   status: PelagoTaskState
   executionMode: PelagoPipelineResolvedExecutionMode
   botId: string | null
+  /** The main model that did the step. */
   modelUsed: string | null
+  /** `employee`: the program and model chosen for the employee; `step`: a model or tier the owner set on the step. */
+  modelSource?: 'employee' | 'step' | null
+  /** Models of sub-agents the employee started for the step. */
+  subAgentModels?: string[] | null
   delegationId: string | null
   sessionId: string | null
   input: Record<string, unknown> | null
@@ -75,6 +81,8 @@ export type PelagoPipelineStepExecution = {
   errorMessage: string | null
   costUsd: number
   usage?: PelagoPipelineStepUsage | null
+  /** What the step really called, counted by the host. Null: nobody could count (see the step's employee). */
+  toolUses?: PelagoWorkflowToolUse[] | null
   startedAt: number | null
   finishedAt: number | null
   updatedAt: number
@@ -157,6 +165,8 @@ export type PelagoPipelineCursor = {
   /** Scoped rework feedback per loop node ID so nested inner loops never clobber outer loop feedback across pause/resume. */
   loopFeedbackById?: Record<string, { feedback: string; ungroundedTexts: string[] }>
   ancestorPipelineIds?: string[]
+  /** A trial of a waiting plan: which revision. The run keeps that definition to its end. */
+  trialOfRevision?: number
   totalStepExecutions: number
 }
 

@@ -21,6 +21,7 @@ import {
 } from '../../../bots/pelago-model-routing/pelago-model-router'
 import { resolveBotModelRouteRuntime } from '../../../bots/pelago-model-routing/pelago-model-router-runtime'
 import { executeBotModelSubrun } from '../../../bots/pelago-model-routing/pelago-model-subrun'
+import { recordStepSubAgent } from '../../../bots/pelago-pipelines/pelago-pipeline-tool-record'
 import { describeBotModelChange } from '../../../bots/pelago-org/pelago-bot-model-change'
 import {
   authorizePelagoGovernance,
@@ -108,13 +109,15 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
       assertNotBackgroundReadOnlySession(context, verifiedSessionId)
       const actsForOwner = await resolvePelagoActsForOwner(context, isOwner, verifiedSessionId)
       const { botToken: _tok, botId: _bid, callerSessionId: _csid, ...runOpts } = params
-      return executeBotModelSubrun(context.runtime, {
+      const result = await executeBotModelSubrun(context.runtime, {
         ...runOpts,
         bot,
         isOwner,
         callerSessionId: verifiedSessionId,
         actsForOwner
       })
+      recordStepSubAgent(verifiedSessionId, [result.agent, result.model].filter(Boolean).join(' / '))
+      return result
     }
   }),
 

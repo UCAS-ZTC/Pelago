@@ -163,8 +163,8 @@ export function upsertStepExecution(
       step_exec_id, run_id, node_id, node_title, node_kind, iteration, attempt,
       status, execution_mode, bot_id, model_used, delegation_id, session_id,
       input_json, rendered_prompt, output_json, artifact_ids_json, verification_json, gate_result_json,
-      feedback, error_message, cost_usd, usage_json, started_at, finished_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      feedback, error_message, cost_usd, usage_json, tool_uses_json, model_source, sub_agent_models_json, started_at, finished_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(step_exec_id) DO UPDATE SET
       attempt = excluded.attempt,
       status = excluded.status,
@@ -182,6 +182,9 @@ export function upsertStepExecution(
       error_message = excluded.error_message,
       cost_usd = excluded.cost_usd,
       usage_json = excluded.usage_json,
+      tool_uses_json = excluded.tool_uses_json,
+      model_source = excluded.model_source,
+      sub_agent_models_json = excluded.sub_agent_models_json,
       started_at = excluded.started_at,
       finished_at = excluded.finished_at,
       updated_at = excluded.updated_at`
@@ -209,6 +212,9 @@ export function upsertStepExecution(
     step.errorMessage,
     step.costUsd,
     step.usage ? JSON.stringify(step.usage) : null,
+    step.toolUses ? JSON.stringify(step.toolUses) : null,
+    step.modelSource ?? null,
+    step.subAgentModels ? JSON.stringify(step.subAgentModels) : null,
     step.startedAt,
     step.finishedAt,
     step.updatedAt

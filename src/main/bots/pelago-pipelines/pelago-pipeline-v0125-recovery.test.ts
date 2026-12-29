@@ -148,7 +148,7 @@ describe('SOP state consistency after interruption', () => {
       })
       seed.dispose()
       const raw = new DatabaseSync(path)
-      raw.exec(`DELETE FROM pipeline_data_migrations;
+      raw.exec(`PRAGMA user_version = 0; DELETE FROM pipeline_data_migrations;
         CREATE TRIGGER fail_repair BEFORE INSERT ON pipeline_data_migrations
         BEGIN SELECT RAISE(ABORT, 'simulated full disk'); END;`)
       try {

@@ -4,13 +4,13 @@ import type { Bot } from '../../../shared/bot-types'
 import { OWNER_ACTS_FOR } from '../../../shared/bots/bot-acts-for'
 import type {
   PelagoRoutableTier,
-  PelagoRoutingMode,
   PelagoTaskKind
 } from '../../../shared/ztc-bots/pelago-model-registry-schema'
 import type {
   PelagoPipelineAgentStepNode,
   PelagoPipelineRun
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
+import { pipelineStepTimedOutText } from '../../../shared/ztc-bots/pelago-pipeline-step-mode'
 import { pipelineStepSource } from '../../../shared/ztc-bots/pelago-work-notice'
 import { hasForbiddenJsonKey } from '../../../shared/ztc-events/ztc-json-path-evaluator'
 import { stopChat } from '../../external-conversations/external-conversation-chat'
@@ -19,14 +19,17 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { startBotSession } from '../bot-chat-session'
 import { requireStructuredHost } from '../bot-structured-host'
 import { getHostModelLedgerRemote } from '../pelago-model-routing/pelago-model-ledger-store'
+import { outputOfChatAnswer } from './pelago-pipeline-chat-answer'
 import { aggregateVerificationSummaries } from './pelago-pipeline-gates'
+import { recordToolCallsFromChat } from './pelago-pipeline-journal-tool-uses'
 import {
   preRegisterSessionTurnRouting,
   resolveDelegationSessionRoute,
   syncLiveSessionTurnRouting
 } from './pelago-pipeline-session-routing'
+import { PIPELINE_SESSION_TIMED_OUT_RE } from './pelago-pipeline-session-waiters'
 import type { StepDriverOutcome, StepSessionWaiter } from './pelago-pipeline-step-driver'
-import { parseJsonOrTextOutput, scrubStructuredValue } from './pelago-pipeline-step-prompt'
+import { scrubStructuredValue } from './pelago-pipeline-step-prompt'
 import {
   collectPipelineStepCodeDelivery,
   type PelagoPipelineWorkspaceContext
@@ -42,10 +45,7 @@ export async function executeDelegationPipelineStep(args: {
   scrubbedRenderedPrompt: string
   policyCeiling: PelagoRoutableTier
   taskKind?: PelagoTaskKind
-  routingMode: PelagoRoutingMode
-  escalatedFromTier?: PelagoRoutableTier
-  effectiveTier?: PelagoRoutableTier
-  tierSource?: 'explicit' | 'heuristic' | 'escalated'
+  explicitTier?: PelagoRoutableTier
   effectiveModelSpec?: string
   hasInteractiveOwnerAuthority: boolean
   isUntrustedEventRun: boolean
@@ -99,10 +99,7 @@ export async function executeDelegationPipelineStep(args: {
     node,
     policyCeiling: args.policyCeiling,
     taskKind: args.taskKind,
-    routingMode: args.routingMode,
-    escalatedFromTier: args.escalatedFromTier,
-    effectiveTier: args.effectiveTier,
-    tierSource: args.tierSource,
+    explicitTier: args.explicitTier,
     effectiveModelSpec: args.effectiveModelSpec,
     hasInteractiveOwnerAuthority
   })
@@ -161,29 +158,20 @@ export async function executeDelegationPipelineStep(args: {
     signal.addEventListener('abort', onAbort, { once: true })
     const settled = await args.waitForSessionTurn(bot.id, sessionId, timeoutMs, signal)
     if (!settled.ok) {
-      if (settled.error && /timed out/i.test(settled.error)) {
+      if (settled.error && PIPELINE_SESSION_TIMED_OUT_RE.test(settled.error)) {
         onAbort()
+        throw new Error(pipelineStepTimedOutText(node.title, timeoutMs))
       }
       throw new Error(settled.error || `Bot "${bot.name}" step failed.`)
     }
     const cleanText = scrubDirectToolText(settled.text, vaultSecrets)
-    const scrubbedStructured =
+    const baseOutput = outputOfChatAnswer(
+      cleanText,
       settled.structuredResult && !hasForbiddenJsonKey(settled.structuredResult)
         ? scrubStructuredValue(settled.structuredResult, vaultSecrets)
-        : null
-    const baseOutput =
-      scrubbedStructured &&
-      typeof scrubbedStructured === 'object' &&
-      !Array.isArray(scrubbedStructured)
-        ? {
-            ...scrubbedStructured,
-            summary:
-              typeof (scrubbedStructured as Record<string, unknown>).summary === 'string' &&
-              String((scrubbedStructured as Record<string, unknown>).summary).trim()
-                ? String((scrubbedStructured as Record<string, unknown>).summary)
-                : cleanText.slice(0, 8_000)
-          }
-        : parseJsonOrTextOutput(cleanText, node.outputMode)
+        : null,
+      node.outputMode
+    )
     const rawCodeDelivery = workspaceOverride
       ? await collectPipelineStepCodeDelivery({
           workspace: args.workspace,
@@ -219,10 +207,19 @@ export async function executeDelegationPipelineStep(args: {
     } catch {
       sessionCostUsd = 0
     }
+    // The program's own default has no name before it ran; the usage record knows what it was.
+    const modelUsed =
+      sessionRoute.modelUsed ??
+      (await getHostModelLedgerRemote()
+        .readSessionUsage(sessionId, stepStartedAtMs - 1_000, Date.now())
+        .then((usage) => (usage?.model ? `${sessionRoute.bot.agent} (${usage.model})` : null))
+        .catch(() => null)) ??
+      sessionRoute.bot.agent
     return {
       executionMode: node.executionMode === 'headless' ? 'headless' : 'delegation',
       botId: bot.id,
-      modelUsed: sessionRoute.modelUsed,
+      modelUsed,
+      modelSource: sessionRoute.modelSource,
       sessionId,
       delegationId: null,
       ...(sessionRoute.routingMeta
@@ -232,10 +229,7 @@ export async function executeDelegationPipelineStep(args: {
               ...(sessionRoute.routingMeta.taskKind
                 ? { taskKind: sessionRoute.routingMeta.taskKind }
                 : {}),
-              routingSource: sessionRoute.routingMeta.routingSource,
-              ...(sessionRoute.routingMeta.escalatedFromTier
-                ? { escalatedFromTier: sessionRoute.routingMeta.escalatedFromTier }
-                : {})
+              routingSource: sessionRoute.routingMeta.routingSource
             }
           }
         : {}),
@@ -249,6 +243,13 @@ export async function executeDelegationPipelineStep(args: {
     if (onAbort) {
       signal.removeEventListener('abort', onAbort)
     }
+    await recordToolCallsFromChat({
+      runtime,
+      agent: sessionRoute.bot.agent,
+      sessionId,
+      stepExecId,
+      vaultSecrets
+    })
     args.unregisterSession?.(boundSessionId)
     if (sessionId !== boundSessionId) {
       args.unregisterSession?.(sessionId)

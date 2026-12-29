@@ -19,7 +19,11 @@ export function parseRpcRequestParams(
   const result = getCompiledSchema(method.params).safeParse(request.params ?? {})
   if (!result.success) {
     return {
-      error: invalidArgumentResponse(request, meta, formatZodError(result.error))
+      error: invalidArgumentResponse(
+        request,
+        meta,
+        (method.describeParamsError ?? formatZodError)(result.error)
+      )
     }
   }
   return { value: result.data }

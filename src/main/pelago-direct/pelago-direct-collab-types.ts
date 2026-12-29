@@ -11,6 +11,8 @@ import type { ZtcCardStatus } from '../../shared/ztc-cards/ztc-card-types'
 import type { ManagerAnswer } from '../bots/pelago-org/pelago-approval-manager-answer'
 import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance'
 import type { PelagoDirectA2aPrecheckResult } from './pelago-direct-collab-a2a-ops'
+import type { PelagoPipelineRunControl } from '../bots/pelago-pipelines/pelago-pipeline-bot-auth'
+import type { WorkflowDraftAnswer } from '../bots/pelago-pipelines/pelago-workflow-draft-answer'
 import type { CreateCollabPipelineInput } from './pelago-direct-collab-pipeline-create-args'
 
 export type PelagoDirectCollabCaller = {
@@ -122,11 +124,21 @@ export type PelagoDirectCollabServices = {
   ) => Promise<Record<string, unknown>>
   listPipelines: (
     caller: PelagoDirectCollabCaller,
-    input: { enabledOnly?: boolean }
+    input: { enabledOnly?: boolean; toolsOf?: string }
   ) => Promise<Record<string, unknown>>
   createPipeline?: (
     caller: PelagoDirectCollabCaller,
     input: CreateCollabPipelineInput
+  ) => Promise<Record<string, unknown>>
+  /** For a run this employee started themselves. */
+  controlPipelineRun?: (
+    caller: PelagoDirectCollabCaller,
+    input: { runId: string; control: PelagoPipelineRunControl }
+  ) => Promise<Record<string, unknown>>
+  /** What the owner said about a waiting plan, in this chat. */
+  answerWorkflowPlan?: (
+    caller: PelagoDirectCollabCaller,
+    input: { pipelineId: string; revision: number; answer: WorkflowDraftAnswer }
   ) => Promise<Record<string, unknown>>
   runPipeline: (
     caller: PelagoDirectCollabCaller,

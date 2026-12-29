@@ -115,6 +115,9 @@ export class PelagoPipelineEvalRunner {
       if (!run || run.pipelineId !== def.pipelineId) {
         throw new Error(`Baseline run "${runId}" not found for pipeline "${def.pipelineId}".`)
       }
+      if (run.cursor.trialOfRevision !== undefined) {
+        throw new Error('A trial run cannot be compared: it ran a plan, not the saved workflow.')
+      }
       const steps = await store.listStepExecutions(runId)
       baselines.push({ run, steps })
     }

@@ -188,6 +188,7 @@ export async function settleCompletedPipelineRun(args: {
   }
   deps.notifyChanged()
   await deps.onRunSettled?.(settled)
+  await deps.onRunEnded?.(settled)
   await emitIfLive(
     'pipeline.run.completed',
     { artifactIds: settled.artifactIds, pipelineName: def.name },
@@ -247,6 +248,7 @@ export async function settleFailedPipelineRun(args: {
   }
   deps.notifyChanged()
   await deps.onRunSettled?.(failed)
+  await deps.onRunEnded?.(failed)
   await emitIfLive(
     'pipeline.run.failed',
     { error: message, pipelineName: def.name },

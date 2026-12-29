@@ -16,6 +16,7 @@ import {
   recordBrowserActionPostAudit,
   type PelagoBrowserAuditMeta
 } from './pelago-direct-browser-governance'
+import type { WorkflowCallApproval } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
 import { isStrictReadOnlyShellCommand } from './pelago-direct-governance-policy'
 import { isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import { isOwnCliRead } from './pelago-direct-own-cli-read'
@@ -58,6 +59,8 @@ export type PreExecutionAuditState = {
   }
   gitBefore?: PelagoExecGitBeforeSnapshot | null
   workspaceBefore?: WorkspaceFingerprintSnapshot | null
+  /** The workflow plan whose confirmation covered this call. */
+  workflowApproval?: WorkflowCallApproval
 }
 
 /** Captures pre-mutation file snapshot or git HEAD anchor right before running a company bot tool call. */
@@ -66,7 +69,8 @@ export async function capturePreExecutionAuditState(
   parsedArgs: Record<string, unknown>,
   ctx: DirectToolDispatchContext,
   isAuthorizedSharedDeliverableMutation: boolean,
-  approvedProposalId?: string
+  approvedProposalId?: string,
+  workflowApproval?: WorkflowCallApproval
 ): Promise<PreExecutionAuditState> {
   const isCompanyBot = isCompanyBotContext(ctx)
   const bridge = ctx.pelagoDirectCollab?.executionGovernance
@@ -107,7 +111,7 @@ export async function capturePreExecutionAuditState(
     return { approvedProposalId, gitBefore, workspaceBefore }
   }
 
-  return { approvedProposalId }
+  return { approvedProposalId, ...(workflowApproval ? { workflowApproval } : {}) }
 }
 
 /** Records reversible file/git snapshots or irreversible shell/MCP audit logs (always auditing irreversible attempts). */
@@ -241,10 +245,13 @@ export async function recordPostExecutionAudit(
       botId,
       action: 'exec.mcp_tool',
       targetId: label,
-      summary: `Executed MCP tool ${label}`,
+      summary: pre.workflowApproval
+        ? `Executed MCP tool ${label}, approved with the plan of workflow "${pre.workflowApproval.workflow}" v${pre.workflowApproval.version}${pre.workflowApproval.trial ? ' (trial)' : ''}`
+        : `Executed MCP tool ${label}`,
       details: {
         server: safeServer,
         tool: mcpMeta.displayToolName,
+        ...(pre.workflowApproval ? { workflowApproval: pre.workflowApproval } : {}),
         isError: outcome.isError,
         ...(outcome.interrupted ? { interrupted: true } : {})
       },
