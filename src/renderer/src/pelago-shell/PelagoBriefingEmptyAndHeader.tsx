@@ -8,11 +8,12 @@ import type { PelagoOrgTerminology } from '../../../shared/ztc-bots/pelago-org-t
 
 export { PelagoBriefingEmptyState } from './PelagoBriefingEmptyState'
 
-function greetingKeyForHour(hour: number): { key: string; fallback: string } {
-  if (hour < 12) {
+export function greetingKeyForHour(hour: number): { key: string; fallback: string } {
+  // Past midnight is still a late evening for whoever is up.
+  if (hour >= 5 && hour < 12) {
     return { key: 'pelago.briefing.greetMorning', fallback: 'Good morning, {{name}}' }
   }
-  if (hour < 18) {
+  if (hour >= 12 && hour < 18) {
     return { key: 'pelago.briefing.greetAfternoon', fallback: 'Good afternoon, {{name}}' }
   }
   return { key: 'pelago.briefing.greetEvening', fallback: 'Good evening, {{name}}' }
