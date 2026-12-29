@@ -2,7 +2,7 @@
 // request becomes the same sheet Pelago Direct makes: one for a matter, first to the manager where one may
 // answer, in every place where sheets are shown. The engine waits meanwhile.
 import { randomUUID } from 'node:crypto'
-import { noteEngineToolUse } from '../bots/pelago-company-tools/pelago-company-tool-use'
+import { noteEngineToolCall } from '../bots/pelago-company-tools/pelago-company-tool-watch'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import { extractBrowserActionProposalFields } from '../pelago-direct/pelago-direct-browser-governance'
 import {
@@ -96,12 +96,12 @@ function asItCame(
 export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): EmployeeActionDesk {
   const record = createEmployeeActionRecord(ports)
 
-  /** Another engine calls some of the owner's tool servers by itself. A failed call may be the tool's own answer. */
+  /** Another engine calls some of the owner's tool servers by itself. */
   const noteToolUses = ({ sessionId, action, failed }: EmployeeActionResult): void => {
-    const employee = failed ? null : ports.employeeOf(sessionId)
+    const employee = ports.employeeOf(sessionId)
     for (const part of employee ? partsOf(action) : []) {
       if (employee && part.kind === 'tool' && !part.isMaybeOther) {
-        void noteEngineToolUse(employee.bot.id, part.server)
+        void noteEngineToolCall({ botId: employee.bot.id, server: part.server, failed })
       }
     }
   }

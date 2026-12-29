@@ -1,4 +1,5 @@
 // A host's structured-session wiring for bots: preambles, own tools, the turn context, and look-around turns.
+import { toolServersOpened } from './pelago-company-tools/pelago-company-tool-watch'
 import type { Bot } from '../../shared/bot-types'
 import { createBotModelFabricSessionWiring } from './bot-model-fabric-wiring'
 import { BoundedMap } from '../../shared/collections/bounded-map'
@@ -227,6 +228,7 @@ export function botStructuredSessionWiring(
       void (launched
         ? launchedTools.set(record.sessionId, launched)
         : launchedTools.delete(record.sessionId))
+      toolServersOpened(Object.keys(launched?.host?.digests ?? {}))
       return tools
     },
     launchTools: {

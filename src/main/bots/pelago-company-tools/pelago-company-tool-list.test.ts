@@ -29,7 +29,8 @@ import { removeToolServer } from './pelago-company-tool-rollback'
 import { storeCompanyTool } from './pelago-company-tool-save'
 import { CompanyToolStates, companyToolStates, noteToolResult } from './pelago-company-tool-state'
 import { tryCompanyTool } from './pelago-company-tool-try'
-import { noteEngineToolUse, watchRelayed } from './pelago-company-tool-use'
+import { watchRelayed } from './pelago-company-tool-use'
+import { forgetToolServerLooksForTests, lookAtToolServers, noteEngineToolCall } from './pelago-company-tool-watch'
 import {
   bots,
   computerDraft,
@@ -213,10 +214,47 @@ describe('the state', () => {
     await through(toolCall, async () => new Response('', { status: 401 }), true)
     expect(await rowOf('relayed')).toMatchObject({ state: 'works', recentUses: 3 })
 
-    await noteEngineToolUse('bot-2', 'direct')
+    await noteEngineToolCall({ botId: 'bot-2', server: 'direct', failed: false })
     // Seen at the relay already, so it is not counted twice.
-    await noteEngineToolUse('bot-2', 'relayed')
+    await noteEngineToolCall({ botId: 'bot-2', server: 'relayed', failed: false })
     expect([(await rowOf('direct')).recentUses, (await rowOf('relayed')).recentUses]).toEqual([1, 3])
+  })
+
+  it('of a server another engine reaches by itself is looked up when a call fails, or when it never started', async () => {
+    forgetToolServerLooksForTests()
+    const saved = await storeCompanyTool(toolServerDraft({ by: 'command', command: process.execPath, args: [writeToolServer(bench.dir)] }), bench.context)
+    const ports = {
+      listFolder: () => bench.listFolder,
+      tryServer: (id: string, _folder: string, use?: { botId: string; name: string }) =>
+        tryCompanyTool({ id, kind: 'tool_server', ...(use ? { use } : {}) }, bench.context)
+    }
+    const failed = { botId: 'bot-2', server: 'charts', failed: true }
+    // The tool turned the call down, but it is there.
+    await noteEngineToolCall(failed, ports)
+    expect(await rowOf('Charts')).toMatchObject({ state: 'works', lastUse: { employee: 'Emil', ok: true }, recentUses: 1 })
+
+    await changeHostEntries(bench.listFolder, (entries) =>
+      entries.map((entry) => ({ ...entry, server: { ...entry.server, command: 'no-such-program', args: [] } as never }))
+    )
+    // Asked a moment ago.
+    await noteEngineToolCall(failed, ports)
+    expect((await rowOf('Charts')).state).toBe('works')
+    forgetToolServerLooksForTests()
+    await noteEngineToolCall(failed, ports)
+    expect(await rowOf('Charts')).toMatchObject({ state: 'fails', problem: 'does_not_start', lastUse: { employee: 'Emil', ok: false } })
+
+    // Nobody can call what did not start, so a chat that opens makes Pelago look again.
+    await changeHostEntries(bench.listFolder, (entries) =>
+      entries.map((entry) => ({ ...entry, server: { ...entry.server, command: process.execPath, args: [writeToolServer(bench.dir)] } as never }))
+    )
+    forgetToolServerLooksForTests()
+    await lookAtToolServers(['charts', 'none'], ports)
+    expect(await rowOf('Charts')).toMatchObject({ state: 'works', recentUses: 2 })
+    const tryAgain = vi.fn(async () => undefined)
+    forgetToolServerLooksForTests()
+    await lookAtToolServers(['charts'], { ...ports, tryServer: tryAgain })
+    expect(tryAgain).not.toHaveBeenCalled()
+    expect(saved.name).toBe('charts')
   })
 
   it('is told to employees with the list of what they may use, so they can answer the owner', async () => {

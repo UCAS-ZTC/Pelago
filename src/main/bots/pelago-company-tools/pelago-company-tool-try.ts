@@ -11,7 +11,7 @@ import { runVaultConnectivityTest } from '../../pelago-direct/pelago-direct-vaul
 import { readBotToolOAuth } from '../bot-tool-credentials'
 import { tryComputer } from '../pelago-computers/pelago-computer-try'
 import type { CompanyToolContext } from './pelago-company-tool-context'
-import { companyToolStates, noteToolResult } from './pelago-company-tool-state'
+import { companyToolStates, noteToolResult, type CompanyToolResult } from './pelago-company-tool-state'
 import { connectionProblem } from './pelago-company-tool-use'
 import { COMPANY_TOOL_WORDS } from './pelago-company-tool-words'
 
@@ -134,11 +134,12 @@ async function tryServer(
 }
 
 export async function tryCompanyTool(
-  tool: { id: string; kind: PelagoCompanyToolKind },
+  /** `use`: the call of an employee that made Pelago look. */
+  tool: { id: string; kind: PelagoCompanyToolKind; use?: CompanyToolResult['use'] },
   context: CompanyToolContext,
   ports: Partial<CompanyToolTryPorts> = {}
 ): Promise<CompanyToolTried> {
-  const { id, kind } = tool
+  const { id, kind, use } = tool
   const all = { ...PORTS, ...ports }
   const states = companyToolStates()
   states.setTrying({ id, kind }, true)
@@ -148,7 +149,7 @@ export async function tryCompanyTool(
       : kind === 'web_service'
         ? tryService(id, context, all)
         : tryToolServer(id, context, all))
-    noteToolResult({ id, kind }, { ok, ...(problem ? { problem } : {}), ...(detail ? { detail } : {}) })
+    noteToolResult({ id, kind }, { ok, ...(problem ? { problem } : {}), ...(detail ? { detail } : {}), ...(use ? { use } : {}) })
     return { ok, words }
   } finally {
     states.setTrying({ id, kind }, false)

@@ -3,7 +3,6 @@
 import type { BotToolServer } from '../../../shared/bot-tools'
 import type { PelagoCompanyToolProblem } from '../../../shared/ztc-bots/pelago-company-tool'
 import { hasToolServerVaultRefs } from '../../../shared/ztc-bots/pelago-tool-server-refs'
-import { mcpHostListFolder } from '../../mcp-servers/mcp-host-list-folder'
 import { toolCallerName } from '../../mcp-servers/tool-caller-scope'
 import { botToolEntries, readBotToolsSnapshot } from '../bot-tools-file'
 import type { BotToolEntry } from '../bot-tool-entry-extras'
@@ -110,21 +109,12 @@ export function listedToolServers(folder: string): Promise<BotToolEntry[]> {
   return listed.entries
 }
 
-const idOf = (entry: BotToolEntry | undefined): string | null =>
+export const idOfToolServer = (entry: BotToolEntry | undefined): string | null =>
   typeof entry?.extras.id === 'string' ? entry.extras.id : null
 
 /** Whether the relay stands between the agents and this server, so that it sees every call. */
-const isRelayed = ({ server, extras }: BotToolEntry): boolean =>
+export const isRelayed = ({ server, extras }: BotToolEntry): boolean =>
   'url' in server ? server.credential !== undefined : extras.sharedProcess === true || hasToolServerVaultRefs(server)
-
-/** A call another engine made to a server it runs or reaches by itself. */
-export async function noteEngineToolUse(botId: string, serverName: string): Promise<void> {
-  const entries = await listedToolServers(mcpHostListFolder()).catch(() => [])
-  const entry = entries.find(({ server }) => server.name === serverName)
-  if (entry && !isRelayed(entry)) {
-    noteServerAnswer(idOf(entry), { usedBy: botId })
-  }
-}
 
 const isToolCall = (body: Uint8Array | undefined): boolean =>
   body !== undefined && /"method"\s*:\s*"tools\/call"/.test(Buffer.from(body).toString('utf8', 0, 65_536))
@@ -139,7 +129,7 @@ export async function watchRelayed(
   }
   const entries = await listedToolServers(call.folder).catch(() => [])
   const entry = entries.find(({ server }) => 'url' in server && server.credential === call.credentialId)
-  const id = idOf(entry)
+  const id = idOfToolServer(entry)
   const usedBy = isToolCall(call.body) ? { usedBy: call.owner } : {}
   try {
     const answer = await send()
