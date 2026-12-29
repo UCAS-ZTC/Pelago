@@ -18,6 +18,7 @@ import {
 } from './bot-first-run-rules'
 import {
   buildBotOrgCoordinationRule,
+  whichWayLine,
   buildBotToolLines,
   buildCloudCompatRuleLines,
   buildLegacyBotItemRules,
@@ -81,6 +82,7 @@ const botRules = (
     `- ${workflowWaitRecipe(cli)}`,
     "- Answer questions and small lookups yourself; don't start a worker for them.",
     buildBotOrgCoordinationRule(agent, orgTier),
+    ...(orgTier === 'flat' ? [] : [whichWayLine(agent, orgTier)]),
     agent === 'pelago-direct'
       ? orgTier === 'member'
         ? `- When your owner's message @-mentions another bot, use native \`teammate_send\` (\`to_bot\`, \`kind: "question" | "handoff"\`, \`body\`) to reach peers or cross-department colleagues. When replying to an incoming teammate orchestration message, ALWAYS call native \`teammate_reply({ message_id, body })\`. NEVER invoke \`run_shell\` with \`${cli} orchestration send\` or \`orchestration reply\`.`
