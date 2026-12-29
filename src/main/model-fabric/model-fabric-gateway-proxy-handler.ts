@@ -240,6 +240,7 @@ export async function proxyAuthenticatedGatewayRequest(params: {
         signal: params.signal,
         stallMs: params.stallMs,
         customToolNames: built.customToolNames,
+        toolGroups: built.toolGroups,
         redactSecrets: secrets,
         onThoughtSignature: params.saveThoughtSignature,
         onCacheSignal,
@@ -288,6 +289,7 @@ export async function proxyAuthenticatedGatewayRequest(params: {
       writeText: (txt) => writeGatewayChunk(res, txt),
       model: modelId,
       customToolNames: built.customToolNames,
+      toolGroups: built.toolGroups,
       onThoughtSignature: params.saveThoughtSignature
     })
     finishSuccess(usage)
@@ -295,7 +297,8 @@ export async function proxyAuthenticatedGatewayRequest(params: {
     return
   }
   const encoded = encodeIrResponseForProtocol(route.protocol, irResp, {
-    customToolNames: built.customToolNames
+    customToolNames: built.customToolNames,
+    toolGroups: built.toolGroups
   })
   finishSuccess(irResp.usage)
   sendGatewayJsonOk(res, encoded)

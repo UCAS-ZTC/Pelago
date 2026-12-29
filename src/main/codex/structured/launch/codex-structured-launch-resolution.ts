@@ -156,8 +156,10 @@ export function codexStructuredLaunchPart(
     const args = codexStructuredLaunchArgs(await deps.resolveLaunchArgs())
     const head = agentSessionProviderHandleChainHead(record.providerHandleChain)
     const resumeThreadId = head?.handle.nativeId ?? null
-    // Match the first turn's model to avoid duplicate prompt injection on a model switch.
-    const model = record.options?.model
+    // Match the first turn's model to avoid duplicate prompt injection on a model switch. A chat on the
+    // Model Routing Center names its model too: without one Codex takes its own newest, and hands the
+    // tools over in the form only that one reads.
+    const model = record.modelFabric?.modelId ?? record.options?.model
     const visuals = await basis.visuals()
     const launchDirectory = await basis.launchDirectory()
     const selectedHome = await deps.prepareLaunchAccountHome?.(record, launchDirectory)

@@ -4,10 +4,12 @@ import {
   type ModelFabricIrPart,
   type ModelFabricIrResponse,
   type ModelFabricIrStopReason,
-  type ModelFabricIrUsage
+  type ModelFabricIrUsage,
+  type ModelFabricToolGroup
 } from './model-fabric-ir-types'
 import { unwrapCustomToolInput } from './model-fabric-ir-normalization'
 import { extractOpenAiUsage } from './model-fabric-openai-response-codec'
+import { responsesToolCallName } from './model-fabric-responses-tools'
 
 export function extractResponsesTextContent(content: unknown): string {
   if (typeof content === 'string') {
@@ -166,7 +168,8 @@ export function parseOpenAiResponsesResponseToIr(
 
 export function encodeIrToOpenAiResponsesResponse(
   ir: ModelFabricIrResponse,
-  customToolNames?: ReadonlySet<string>
+  customToolNames?: ReadonlySet<string>,
+  toolGroups?: ReadonlyMap<string, ModelFabricToolGroup>
 ): Record<string, unknown> {
   const output: Record<string, unknown>[] = []
   const textBlocks: Record<string, unknown>[] = []
@@ -211,7 +214,7 @@ export function encodeIrToOpenAiResponsesResponse(
           type: 'custom_tool_call',
           status: 'completed',
           call_id: part.id,
-          name: part.name,
+          ...responsesToolCallName(part.name, toolGroups),
           input: part.rawInput ?? unwrapCustomToolInput(part.argsJson)
         })
       } else {
@@ -220,7 +223,7 @@ export function encodeIrToOpenAiResponsesResponse(
           type: 'function_call',
           status: 'completed',
           call_id: part.id,
-          name: part.name,
+          ...responsesToolCallName(part.name, toolGroups),
           arguments: part.argsJson || '{}'
         })
       }

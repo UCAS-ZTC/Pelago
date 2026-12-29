@@ -26,7 +26,8 @@ import {
   hasAnyIrUsage,
   type ModelFabricIrRequest,
   type ModelFabricIrResponse,
-  type ModelFabricIrUsage
+  type ModelFabricIrUsage,
+  type ModelFabricToolGroup
 } from './model-fabric-ir-types'
 import {
   encodeIrToOpenAiChatRequest,
@@ -56,6 +57,7 @@ import { parseOpenAiResponsesSseStream } from './model-fabric-sse-responses-pars
 import {
   isCumulativePromptProtocol,
   mergeStreamUsage,
+  type ModelFabricReplyToolForms,
   type ModelFabricStreamEmitterFn,
   type ModelFabricStreamEvent,
   type ModelFabricStreamParserFn,
@@ -82,7 +84,7 @@ export type ModelFabricProtocolAdapter = {
   ) => ModelFabricIrResponse
   readonly encodeIrToResponse: (
     ir: ModelFabricIrResponse,
-    options: { customToolNames?: ReadonlySet<string> }
+    options: ModelFabricReplyToolForms
   ) => Record<string, unknown>
   readonly resolveUpstreamUrl: (
     baseUrl: string,
@@ -123,7 +125,7 @@ export const MODEL_FABRIC_PROTOCOL_ADAPTERS = {
     encodeIrToRequest: (ir, targetModel) => encodeIrToOpenAiResponsesRequest(ir, targetModel),
     parseResponseToIr: (body) => parseOpenAiResponsesResponseToIr(body),
     encodeIrToResponse: (ir, options) =>
-      encodeIrToOpenAiResponsesResponse(ir, options.customToolNames),
+      encodeIrToOpenAiResponsesResponse(ir, options.customToolNames, options.toolGroups),
     resolveUpstreamUrl: (baseUrl) => joinProviderEndpoint(baseUrl, 'responses'),
     streamParser: parseOpenAiResponsesSseStream,
     streamEmitter: emitOpenAiResponsesSseStream,
@@ -188,7 +190,7 @@ export function parseResponseToIr(
 export function encodeIrResponseForProtocol(
   protocol: ModelFabricProtocol,
   ir: ModelFabricIrResponse,
-  options: { customToolNames?: ReadonlySet<string> } = {}
+  options: ModelFabricReplyToolForms = {}
 ): Record<string, unknown> {
   return getModelFabricProtocolAdapter(protocol).encodeIrToResponse(ir, options)
 }
@@ -235,12 +237,14 @@ export async function emitIrResponseAsSse(params: {
   writeText: ModelFabricStreamWriteFn
   model: string
   customToolNames?: ReadonlySet<string>
+  toolGroups?: ReadonlyMap<string, ModelFabricToolGroup>
   onThoughtSignature?: (callId: string, signature: string) => void
 }): Promise<ModelFabricIrUsage> {
   const emitter = getStreamEmitter(params.incomingProtocol)
   return emitter(irResponseToStreamEvents(params.response), params.writeText, {
     model: params.model,
     customToolNames: params.customToolNames,
+    toolGroups: params.toolGroups,
     onThoughtSignature: params.onThoughtSignature
   })
 }
@@ -254,6 +258,7 @@ export async function streamCrossProtocolSse(params: {
   signal?: AbortSignal
   stallMs?: number
   customToolNames?: ReadonlySet<string>
+  toolGroups?: ReadonlyMap<string, ModelFabricToolGroup>
   allowedToolNames?: ReadonlySet<string>
   redactSecrets?: readonly string[]
   onThoughtSignature?: (callId: string, signature: string) => void
@@ -289,6 +294,7 @@ export async function streamCrossProtocolSse(params: {
   return emitter(trackedEvents, params.writeText, {
     model: params.model,
     customToolNames: params.customToolNames,
+    toolGroups: params.toolGroups,
     onThoughtSignature: params.onThoughtSignature
   })
 }

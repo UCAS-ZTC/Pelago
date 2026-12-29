@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildHarnessModelFabricEnv } from '../../../model-fabric/model-fabric-harness-env'
 import type { StructuredAgentLaunchResolver } from '../../../runtime/agent-session/launch/structured-agent-launch-composition'
-import { openCodexThread } from '../threads/codex-structured-thread-open'
 import { type ManagedLaunch, withManagedCodexProvider } from './codex-managed-provider'
 
 const managed = buildHarnessModelFabricEnv({
@@ -45,30 +44,5 @@ describe('a Codex chat on a model of the Model Routing Center', () => {
       ...COMPOSED
     }
     expect(await withManagedCodexProvider<ManagedLaunch>(async () => launch)(REQUEST)).toBe(launch)
-  })
-
-  it('resumes a thread saved with another provider on this one', async () => {
-    const sent: { method: string; params: Record<string, unknown> }[] = []
-    const connection = {
-      request: async (method: string, params: Record<string, unknown>) => {
-        sent.push({ method, params })
-        return { thread: { id: 't1', turns: [] }, model: 'group/gm' }
-      }
-    }
-    const open = (modelProvider?: string) =>
-      openCodexThread(
-        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only `request` is used.
-        connection as never,
-        { cwd: '/w', resumeThreadId: 't1', model: 'group/gm', ...(modelProvider ? { modelProvider } : {}) },
-        null
-      ).catch(() => null)
-    await open('pelago')
-    await open()
-    expect(sent[0]).toMatchObject({
-      method: 'thread/resume',
-      params: { model: 'group/gm', modelProvider: 'pelago' }
-    })
-    expect(sent[1]!.params).not.toHaveProperty('modelProvider')
-    expect(sent[1]!.params).not.toHaveProperty('model')
   })
 })

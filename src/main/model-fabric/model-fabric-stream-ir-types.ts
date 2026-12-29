@@ -1,7 +1,11 @@
 // Hub-and-spoke canonical streaming IR events & SSE formatting shared by all 4 parsers/emitters.
 import type { ModelFabricCacheSignal } from './model-fabric-cache-signal'
 import type { ModelFabricProtocol } from '../../shared/model-fabric/model-fabric-identifiers'
-import type { ModelFabricIrStopReason, ModelFabricIrUsage } from './model-fabric-ir-types'
+import type {
+  ModelFabricIrStopReason,
+  ModelFabricIrUsage,
+  ModelFabricToolGroup
+} from './model-fabric-ir-types'
 
 export type ModelFabricStreamBlockKind = 'thinking' | 'text' | 'tool_call'
 
@@ -45,9 +49,14 @@ export type ModelFabricStreamParserOptions = {
   allowedToolNames?: ReadonlySet<string>
 }
 
-export type ModelFabricStreamEmitterOptions = {
-  model: string
+/** What a reply must know of the request's tools to call them back in the form they came in. */
+export type ModelFabricReplyToolForms = {
   customToolNames?: ReadonlySet<string>
+  toolGroups?: ReadonlyMap<string, ModelFabricToolGroup>
+}
+
+export type ModelFabricStreamEmitterOptions = ModelFabricReplyToolForms & {
+  model: string
   onThoughtSignature?: (callId: string, signature: string) => void
 }
 

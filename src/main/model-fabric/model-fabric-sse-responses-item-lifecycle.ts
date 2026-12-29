@@ -12,6 +12,8 @@ export type ResponsesBlockState = {
   itemId: string
   callId: string
   name: string
+  /** The group the tool came in; Codex takes a call back only when it is named. */
+  namespace?: string
   isCustom: boolean
   phase?: 'commentary' | 'final_answer'
   opened: boolean
@@ -76,6 +78,7 @@ export async function openResponsesStreamBlock(
         status: 'in_progress',
         call_id: block.callId,
         name: block.name,
+        ...(block.namespace ? { namespace: block.namespace } : {}),
         input: ''
       }
     })
@@ -88,6 +91,7 @@ export async function openResponsesStreamBlock(
         status: 'in_progress',
         call_id: block.callId,
         name: block.name,
+        ...(block.namespace ? { namespace: block.namespace } : {}),
         arguments: ''
       }
     })
@@ -204,6 +208,7 @@ export async function closeResponsesStreamBlock(
       status: 'completed',
       call_id: block.callId,
       name: block.name,
+      ...(block.namespace ? { namespace: block.namespace } : {}),
       input: rawInput
     }
     await ctx.emit('response.output_item.done', { output_index: block.outputIndex, item })
@@ -230,6 +235,7 @@ export async function closeResponsesStreamBlock(
     status: 'completed',
     call_id: block.callId,
     name: block.name,
+    ...(block.namespace ? { namespace: block.namespace } : {}),
     arguments: finalArgs
   }
   await ctx.emit('response.output_item.done', { output_index: block.outputIndex, item })

@@ -10,8 +10,9 @@ import {
   parseGeminiModelPath,
   rewriteGeminiScopedPath
 } from './model-fabric-gateway-http'
-import { isJsonRecord } from './model-fabric-ir-types'
+import { isJsonRecord, type ModelFabricToolGroup } from './model-fabric-ir-types'
 import { collectCustomToolNames } from './model-fabric-ir-normalization'
+import { collectToolGroups } from './model-fabric-responses-tools'
 import {
   encodeIrForProtocol,
   parseRequestToIr,
@@ -32,6 +33,7 @@ export type BuiltUpstreamPayload =
       body?: Uint8Array
       wantStream: boolean
       customToolNames?: ReadonlySet<string>
+      toolGroups?: ReadonlyMap<string, ModelFabricToolGroup>
     }
   | { error: string; status?: number }
 
@@ -162,6 +164,7 @@ export function buildGatewayUpstreamPayload(params: {
     resolveThoughtSignature: params.resolveThoughtSignature
   })
   const customToolNames = collectCustomToolNames(ir.tools)
+  const toolGroups = collectToolGroups(ir.tools)
   return {
     url: resolveCrossProtocolUpstreamUrl(
       provider.baseUrl,
@@ -171,6 +174,7 @@ export function buildGatewayUpstreamPayload(params: {
     ),
     body: Buffer.from(JSON.stringify(encoded), 'utf8'),
     wantStream: ir.stream,
-    ...(customToolNames.size > 0 ? { customToolNames } : {})
+    ...(customToolNames.size > 0 ? { customToolNames } : {}),
+    ...(toolGroups.size > 0 ? { toolGroups } : {})
   }
 }
