@@ -1,5 +1,8 @@
 // O(N) line-preserving PEM & vault secret scrubbers and prototype-safe record scrubbers for Pelago grounding.
-import type { PelagoSpanAttributeValue } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
+import type {
+  PelagoNumberDifference,
+  PelagoSpanAttributeValue
+} from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanitizer'
 
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
@@ -127,4 +130,17 @@ export function scrubSpanAttributes(
     })
   }
   return out
+}
+
+export function scrubNumberDifference(
+  difference: PelagoNumberDifference,
+  vaultSecrets: readonly string[]
+): PelagoNumberDifference {
+  // A digit run can be as long as the document; the reason only has to name it.
+  const scrub = (raw: string | null): string | null =>
+    raw === null ? null : scrubDirectToolText(raw, vaultSecrets).slice(0, 60)
+  return {
+    claimNumber: scrub(difference.claimNumber),
+    sourceNumber: scrub(difference.sourceNumber)
+  }
 }

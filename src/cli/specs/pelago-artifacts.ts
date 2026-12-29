@@ -1,5 +1,6 @@
 // CLI command specs for `bot artifact` (extract, 0-token verify, list, show, remove).
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
+import { CLAIMS_FORMAT_NOTES } from '../bots/pelago-artifact-claims-format'
 import type { CommandSpec } from '../discovery/command-spec'
 
 export const PELAGO_ARTIFACT_COMMAND_SPECS: CommandSpec[] = [
@@ -44,7 +45,15 @@ export const PELAGO_ARTIFACT_COMMAND_SPECS: CommandSpec[] = [
       'worktree',
       'task'
     ],
-    booleanFlags: ['strict']
+    booleanFlags: ['strict'],
+    notes: [
+      ...CLAIMS_FORMAT_NOTES,
+      'A claim whose number differs from the source is never grounded; the same value written another way (5, five) is.',
+      '--claims-file - reads the claims from standard input.'
+    ],
+    examples: [
+      'orca bot artifact verify --title "Team facts" --file report.md --claims-file claims.json'
+    ]
   },
   {
     path: ['bot', 'artifact', 'list'],

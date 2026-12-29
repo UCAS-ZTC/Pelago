@@ -24,7 +24,7 @@ export const FLAG_HELP_TEXT: Record<string, string> = {
   'pairing-code':
     '--pairing-code <code>  Run against a remote Pelago server using a pelago://pair?... code',
   'element-index': '--element-index <n>   Element index from get-app-state',
-  title: '--title <text>         Custom title for the terminal tab (omit to reset)',
+  title: '--title <text>         Title',
   enter: '--enter                Append Enter after sending text',
   'wait-submit':
     '--wait-submit <seconds> Wait up to this long to see the prompt start a turn; never resends',

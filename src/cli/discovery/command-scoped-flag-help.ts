@@ -6,6 +6,29 @@ const FILE_OPEN_FOCUS_HELP =
 
 const BOT_ITEM_TITLE_HELP = "--title <text>         The item's title"
 
+const TERMINAL_TAB_TITLE_HELP =
+  '--title <text>         Custom title for the terminal tab (omit to reset)'
+
+// `--title` names a different thing in each command, so every command that takes it says which.
+const TITLE_FLAG_HELP: Record<string, string> = {
+  'terminal create': TERMINAL_TAB_TITLE_HELP,
+  'terminal rename': TERMINAL_TAB_TITLE_HELP,
+  'bot card upsert': '--title <text>         Title of the card',
+  'bot artifact extract': '--title <text>         Title of the result (default: the source name)',
+  'bot artifact verify': '--title <text>         Title of the result',
+  'bot create': "--title <text>         The bot's job title",
+  'bot org assign': "--title <text>         The bot's job title",
+  'bot suggest': '--title <text>         Title of the suggestion',
+  'calendar create': '--title <text>         Title of the event',
+  'calendar update': '--title <text>         New title of the event',
+  'docs create': '--title <text>         Title of the document; also accepted positionally',
+  'sheets create': '--title <text>         Title of the spreadsheet; also accepted positionally',
+  'jira create': '--title <text>         Title of the Jira issue',
+  'linear save-issue': '--title <text>         Title of the Linear issue',
+  'slack canvas': '--title <text>         Title of the canvas',
+  'slack list': '--title <text>         Title of the list'
+}
+
 const AGENT_ID_FLAG_HELP =
   "--id <id>              The agent's orca_session_id: ID; also accepted positionally"
 
@@ -242,5 +265,8 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
 }
 
 export function formatCommandScopedFlagHelp(command: string, flag: string): string | undefined {
-  return COMMAND_SCOPED_FLAG_HELP[command]?.[flag]
+  return (
+    COMMAND_SCOPED_FLAG_HELP[command]?.[flag] ??
+    (flag === 'title' ? TITLE_FLAG_HELP[command] : undefined)
+  )
 }

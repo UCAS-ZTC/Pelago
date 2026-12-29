@@ -7,9 +7,11 @@ import { useTranslate } from '@/i18n/use-translate'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type {
   PelagoAlignmentStatus,
+  PelagoNumberDifference,
   PelagoVerificationSummary
 } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { PelagoEvidenceDrawer, PelagoVerificationBadge } from './PelagoEvidenceDrawer'
+import { PelagoNumberDifferenceNote } from './PelagoNumberDifferenceNote'
 import { PelagoVisionOcrBadge } from './PelagoVisionOcrBadge'
 import {
   resolveArtifactsTargetHostId,
@@ -32,6 +34,7 @@ export type GroundedExtractToolPayload = {
     extractionClass: string
     extractionText: string
     alignmentStatus: PelagoAlignmentStatus
+    numberDifference?: PelagoNumberDifference
     lineStart: number | null
     pageNumber?: number | null
     rowNumber?: number | null
@@ -140,23 +143,26 @@ export function PelagoGroundedExtractToolCard({
           {previewSpans.map((span) => (
             <li
               key={span.spanId}
-              className="flex items-center justify-between gap-2 rounded-md border border-border/60 bg-background/70 px-2 py-1 text-2xs"
+              className="rounded-md border border-border/60 bg-background/70 px-2 py-1 text-2xs"
             >
-              <div className="flex min-w-0 items-center gap-1.5">
-                <Badge variant="outline" className="shrink-0">
-                  {span.extractionClass}
-                </Badge>
-                <span className="truncate text-foreground">{span.extractionText}</span>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <Badge variant="outline" className="shrink-0">
+                    {span.extractionClass}
+                  </Badge>
+                  <span className="truncate text-foreground">{span.extractionText}</span>
+                </div>
+                <span className="shrink-0 font-mono text-3xs tabular-nums text-muted-foreground">
+                  {span.pageNumber != null && span.lineStart !== null
+                    ? `P.${span.pageNumber} · L${span.lineStart}`
+                    : span.rowNumber != null && span.columnName
+                      ? `R${span.rowNumber} · ${span.columnName}`
+                      : span.lineStart !== null
+                        ? `L${span.lineStart}`
+                        : t('pelago.evidence.notInSource', 'Not found in source')}
+                </span>
               </div>
-              <span className="shrink-0 font-mono text-3xs tabular-nums text-muted-foreground">
-                {span.pageNumber != null && span.lineStart !== null
-                  ? `P.${span.pageNumber} · L${span.lineStart}`
-                  : span.rowNumber != null && span.columnName
-                    ? `R${span.rowNumber} · ${span.columnName}`
-                    : span.lineStart !== null
-                      ? `L${span.lineStart}`
-                      : t('pelago.evidence.notInSource', 'Not found in source')}
-              </span>
+              <PelagoNumberDifferenceNote difference={span.numberDifference} />
             </li>
           ))}
         </ul>

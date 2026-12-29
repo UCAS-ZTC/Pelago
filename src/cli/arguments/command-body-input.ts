@@ -38,12 +38,16 @@ export async function readCommandBody(
   return body
 }
 
-/** Reads `--<flag> <text>` or `--<flag>-file <path|->`, refusing both. */
+/**
+ * Reads `--<flag> <text>` or `--<flag>-file <path|->`, refusing both. `limitStdinWait` gives up on a stdin
+ * that stays silent; the bot commands set it.
+ */
 export async function readTextOrFileFlag(
   flags: Map<string, string | boolean>,
   cwd: string,
   flag: string,
-  required: boolean
+  required: boolean,
+  { limitStdinWait = false }: { limitStdinWait?: boolean } = {}
 ): Promise<string | undefined> {
   const fileFlag = `${flag}-file`
   const hasText = flags.has(flag)
@@ -62,10 +66,16 @@ export async function readTextOrFileFlag(
   }
   return hasText
     ? getRequiredStringFlagAllowingEmpty(flags, flag)
-    : readBodyFile(getRequiredStringFlag(flags, fileFlag), cwd)
+    : readBodyFile(
+        getRequiredStringFlag(flags, fileFlag),
+        cwd,
+        limitStdinWait
+          ? `Pipe the text into this command, or use --${flag} <text> or --${fileFlag} <path>.`
+          : undefined
+      )
 }
 
-async function readBodyFile(path: string, cwd: string): Promise<string> {
+async function readBodyFile(path: string, cwd: string, hintWhenSilent?: string): Promise<string> {
   if (path !== '-') {
     const isWslLinuxPath = Boolean(
       getWslCallerDistro(cwd) && path.startsWith('/') && !path.startsWith('//')
@@ -79,5 +89,5 @@ async function readBodyFile(path: string, cwd: string): Promise<string> {
       throw new RuntimeClientError('invalid_argument', `Could not read ${resolved}: ${reason}`)
     }
   }
-  return readStdin('body')
+  return readStdin('body', hintWhenSilent)
 }

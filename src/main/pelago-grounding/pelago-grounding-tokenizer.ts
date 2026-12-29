@@ -1,5 +1,15 @@
 // CJK-aware Unicode & NFKC tokenizer preserving exact raw UTF-16 code-unit offsets (CRLF-safe).
 
+import {
+  canonicalizeAsciiNumber,
+  extractCanonicalNumbers,
+  isAccountingNegativeParen,
+  NEGATIVE_CURRENCY_EXACT_RE
+} from './pelago-grounding-ascii-number'
+import type { GroundingQuantity } from './pelago-grounding-quantities'
+
+export { extractCanonicalNumbers, isAccountingNegativeParen }
+
 export type GroundingToken = {
   /** Exact slice from the original raw text. */
   raw: string
@@ -28,33 +38,6 @@ const TOKEN_PATTERN =
   /[(\uff08]\s*(?:[$\u00a5\u20ac\u00a3\uFF04\uFFE5]\s*(?:[0-9\uFF10-\uFF19]+(?:[,\uFF0C][0-9\uFF10-\uFF19]{3}(?![0-9\uFF10-\uFF19]))*(?:[.\uFF0E][0-9\uFF10-\uFF19]+)?|[.\uFF0E][0-9\uFF10-\uFF19]+)|[0-9\uFF10-\uFF19]{1,3}(?:[,\uFF0C][0-9\uFF10-\uFF19]{3}(?![0-9\uFF10-\uFF19]))+(?:[.\uFF0E][0-9\uFF10-\uFF19]+)?|[0-9\uFF10-\uFF19]+[.\uFF0E][0-9\uFF10-\uFF19]+|[.\uFF0E][0-9\uFF10-\uFF19]+|(?:(?!(?:19|20)[0-9\uFF10-\uFF19]{2}\s*[)\uff09])[0-9\uFF10-\uFF19]{3,}))\s*[)\uff09]|(?<![A-Za-z0-9\uFF10-\uFF19])[-\u2212\uff0d][$\u00a5\u20ac\u00a3\uFF04\uFFE5]\s*(?:[0-9\uFF10-\uFF19]+(?:[,\uFF0C][0-9\uFF10-\uFF19]{3}(?![0-9\uFF10-\uFF19]))*(?:[.\uFF0E][0-9\uFF10-\uFF19]+)?|[.\uFF0E][0-9\uFF10-\uFF19]+)|(?<![A-Za-z0-9\uFF10-\uFF19])[-\u2212\uff0d](?:[0-9\uFF10-\uFF19]+(?:[,\uFF0C][0-9\uFF10-\uFF19]{3}(?![0-9\uFF10-\uFF19]))*(?:[.\uFF0E][0-9\uFF10-\uFF19]+)?|[.\uFF0E][0-9\uFF10-\uFF19]+)|[0-9\uFF10-\uFF19]+(?:[,\uFF0C][0-9\uFF10-\uFF19]{3}(?![0-9\uFF10-\uFF19]))*(?:[.\uFF0E][0-9\uFF10-\uFF19]+)?|(?<![A-Za-z0-9\uFF10-\uFF19])[.\uFF0E][0-9\uFF10-\uFF19]+|(?:(?!\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}|\p{Script=Hangul})[\p{L}\p{N}])+(?:[._\-\uFF0E](?:(?!\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}|\p{Script=Hangul})[\p{L}\p{N}])+)*|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|\u00b0[CcFf]|[%$\u00a5\u20ac\u00a3\u2103\u2030\uFF05\uFF04\uFFE5]/gu
 
 const SYMBOL_ONLY_PATTERN = /^(?:[%$\u00a5\u20ac\u00a3\u2103\u2030]+|\u00b0[cf])$/
-
-const ACCOUNTING_PAREN_EXACT_RE =
-  /^\(\s*(?:([$\u00a5\u20ac\u00a3])\s*(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)|(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+|\.\d+|(?!(?:19|20)\d\d\s*\))\d{3,}))\s*\)$/
-const ACCOUNTING_PAREN_EXTRACT_RE =
-  /\(\s*(?:([$\u00a5\u20ac\u00a3])\s*(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)|(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+|\.\d+|(?!(?:19|20)\d\d\s*\))\d{3,}))\s*\)/g
-const NEGATIVE_CURRENCY_EXACT_RE = /^-[$\u00a5\u20ac\u00a3]\s*(\d+(?:,\d{3}(?!\d))*(?:\.\d+)?|\.\d+)$/
-const NEGATIVE_CURRENCY_EXTRACT_RE =
-  /(?<![A-Za-z0-9.])-[$\u00a5\u20ac\u00a3]\s*(\d+(?:,\d{3}(?!\d))*(?:\.\d+)?|\.\d+)/g
-
-/** Returns true only for genuine financial accounting-negative parentheses (currency, decimal, or thousands-grouped). */
-export function isAccountingNegativeParen(raw: string): boolean {
-  return ACCOUNTING_PAREN_EXACT_RE.test(raw.normalize('NFKC'))
-}
-
-function canonicalizeAsciiNumber(raw: string): string {
-  const signed = raw.startsWith('-')
-  const unsigned = signed ? raw.slice(1) : raw
-  const normalized = unsigned.startsWith('.') ? `0${unsigned}` : unsigned
-  const [intRaw, fracRaw] = normalized.split('.')
-  const normInt = (intRaw ?? '0').replace(/^0+(?=\d)/, '') || '0'
-  const normFrac = (fracRaw ?? '').replace(/0+$/, '')
-  const body = normFrac ? `${normInt}.${normFrac}` : normInt
-  if (body === '0') {
-    return '0'
-  }
-  return signed ? `-${body}` : body
-}
 
 /** Normalizes a token for comparison (NFKC fullwidth->halfwidth + lowercase + canonical signed numbers). */
 export function normalizeGroundingToken(raw: string): string {
@@ -92,7 +75,10 @@ export function normalizeGroundingToken(raw: string): string {
  * Tokenizes raw text without modifying CRLF/whitespace so every token's [start, end]
  * maps verbatim onto raw UTF-16 offsets (matching disk files and Monaco editor offsets).
  */
-export function tokenizeForGrounding(text: string): GroundingToken[] {
+export function tokenizeForGrounding(
+  text: string,
+  quantities: readonly GroundingQuantity[] = []
+): GroundingToken[] {
   const tokens: GroundingToken[] = []
   TOKEN_PATTERN.lastIndex = 0
   let match: RegExpExecArray | null
@@ -110,63 +96,50 @@ export function tokenizeForGrounding(text: string): GroundingToken[] {
       isSymbol: SYMBOL_ONLY_PATTERN.test(norm)
     })
   }
-  return tokens
+  return mergeQuantities(tokens, quantities)
 }
 
-/** Extracts canonical signed numeric literals (NFKC + comma-stripped + accounting parentheses `(18.5)` -> `-18.5`). */
-export function extractCanonicalNumbers(text: string): string[] {
-  const nfkc = text.normalize('NFKC').replace(/[\u2212\uFF0D]/g, '-')
-  const collapsed = nfkc
-    .replace(
-      ACCOUNTING_PAREN_EXTRACT_RE,
-      (_match, _cur: string | undefined, curNum: string | undefined, finNum: string | undefined) =>
-        ` -${curNum ?? finNum ?? ''} `
-    )
-    .replace(NEGATIVE_CURRENCY_EXTRACT_RE, (_match, curNum: string) => ` -${curNum} `)
-    .replace(/(?<=\d),(?=\d{3}(?!\d))/g, '')
-  const matches = collapsed.match(
-    /(?<![A-Za-z0-9.])-\d+(?:\.\d+)?|(?<![A-Za-z0-9.])-?\.\d+|\d+(?:\.\d+)?/g
-  )
-  if (!matches) {
-    return []
+/** Shared prefix of quantity tokens; the tokenizer never emits a raw `#`. */
+export const QUANTITY_NORM_PREFIX = '#'
+
+function isLatinWord(token: GroundingToken): boolean {
+  return token.raw.length > 1 && /\p{L}/u.test(token.raw)
+}
+
+/** Replaces the tokens of each quantity by one token named after its value, so `5`, `\uFF15` and `\u4e94` are equal. */
+function mergeQuantities(
+  tokens: readonly GroundingToken[],
+  quantities: readonly GroundingQuantity[]
+): GroundingToken[] {
+  if (quantities.length === 0) {
+    return [...tokens]
   }
-  return matches.map(canonicalizeAsciiNumber)
-}
-
-const CHINESE_NUMERAL_REGEX =
-  /[\u96f6\u3007\u4e00\u4e8c\u4e24\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341\u767e\u5343\u4e07\u4ebf\u58f9\u8d30\u53c1\u8086\u4f0d\u9646\u67d2\u634c\u7396\u62fe\u4f70\u4edf\u842c]{2,}|[\u96f6\u3007\u4e00\u4e8c\u4e24\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341\u58f9\u8d30\u53c1\u8086\u4f0d\u9646\u67d2\u634c\u7396\u62fe](?=[%\u2030\u5143\u4e07\u4ebf\u5343\u767e\u4e2a\u6b21\u500d\u5e74\u5929\u6708\u65e5\u5ea6])/g
-
-function extractChineseNumerals(text: string): string[] {
-  const matches = text.match(CHINESE_NUMERAL_REGEX)
-  return matches ? [...matches] : []
-}
-
-const ZH_NON_UNIT_WORDS_REGEX =
-  /\u4e8b\u534a\u529f\u500d|\u5343\u65b9\u767e\u8ba1|\u5143\u65e6|\u5143\u7d20|\u5355\u5143|\u767e\u8d27|\u4e07\u4e00|\u5343\u4e07|\u516c\u5143|\u5143\u5e74|\u591a\u5143|\u4e00\u5143\u5316|\u767e\u79d1|\u767e\u59d3/g
-const HONORIFIC_MS_REGEX = /(?<![A-Za-z0-9])Ms\.(?![A-Za-z0-9])/g
-const UNIT_MARKER_REGEX =
-  /\u00b0[cf]|[%\u2030$\u00a5\u20ac\u00a3]|\u7f8e\u5143|\u6b27\u5143|[\u4e07\u4ebf\u5343\u767e\u5143\u500d]|(?<![a-z0-9])(?:trillion|billion|million|thousand|usd|eur|cny|rmb|gbp|jpy|tb|gb|mb|kb|ms|kg|lb)(?![a-z0-9])/g
-const CRITICAL_UNIT_MARKER_REGEX =
-  /[%\u2030$\u00a5\u20ac\u00a3]|\u7f8e\u5143|\u6b27\u5143|[\u4e07\u4ebf\u5343\u767e\u5143\u500d]|(?<![a-z0-9])(?:trillion|billion|million|thousand|usd|eur|cny|rmb|gbp|jpy|tb|gb|mb|kb)(?![a-z0-9])/g
-
-function extractUnitMarkers(text: string): string[] {
-  const scrubbed = text
-    .normalize('NFKC')
-    .replace(ZH_NON_UNIT_WORDS_REGEX, ' ')
-    .replace(HONORIFIC_MS_REGEX, ' ')
-    .toLowerCase()
-  const matches = scrubbed.match(UNIT_MARKER_REGEX)
-  return matches ? [...matches] : []
-}
-
-function extractCriticalUnitMarkers(text: string): string[] {
-  const scrubbed = text
-    .normalize('NFKC')
-    .replace(ZH_NON_UNIT_WORDS_REGEX, ' ')
-    .replace(HONORIFIC_MS_REGEX, ' ')
-    .toLowerCase()
-  const matches = scrubbed.match(CRITICAL_UNIT_MARKER_REGEX)
-  return matches ? [...matches] : []
+  const merged: GroundingToken[] = []
+  let next = 0
+  const pushQuantity = (quantity: GroundingQuantity): void => {
+    const { raw, start, end } = quantity
+    merged.push({ raw, norm: `${QUANTITY_NORM_PREFIX}${quantity.key}`, start, end, isSymbol: false })
+  }
+  for (const token of tokens) {
+    while (next < quantities.length && quantities[next]!.end <= token.start) {
+      pushQuantity(quantities[next]!)
+      next += 1
+    }
+    const quantity = quantities[next]
+    if (!quantity || quantity.start >= token.end) {
+      merged.push(token)
+    } else if (isLatinWord(token) && (quantity.start > token.start || quantity.end < token.end)) {
+      // `Q3` and `v1.2.3` stay whole words; the number gate still compares the digits in them.
+      merged.push(token)
+      while (next < quantities.length && quantities[next]!.end <= token.end) {
+        next += 1
+      }
+    }
+  }
+  for (; next < quantities.length; next += 1) {
+    pushQuantity(quantities[next]!)
+  }
+  return merged
 }
 
 const ZH_NON_NEGATING_COMPOUNDS_REGEX =
@@ -195,7 +168,7 @@ export function hasNegationIntegrity(extractionText: string, matchedSourceText: 
   return multisetContains(source, claimed) && multisetContains(claimed, source)
 }
 
-function multisetContains(
+export function multisetContains(
   sourceItems: readonly string[],
   claimedItems: readonly string[]
 ): boolean {
@@ -215,43 +188,6 @@ function multisetContains(
       return false
     }
     counts.set(item, remaining - 1)
-  }
-  return true
-}
-
-/**
- * Verifies every numeric literal (signed ASCII & Chinese numerals) and numeric unit/currency marker
- * in `extractionText` is present (respecting multiplicity) inside `matchedSourceText`.
- * Prevents hallucinations like `18.5% -> 81.5%`, `-18.5 -> 18.5`, `18.5 亿元 -> 18.5 万元`, or `百分之十八 -> 百分之八十`.
- */
-export function hasNumericIntegrity(extractionText: string, matchedSourceText: string): boolean {
-  const claimedNums = extractCanonicalNumbers(extractionText)
-  const sourceNums = extractCanonicalNumbers(matchedSourceText)
-  if (!multisetContains(sourceNums, claimedNums)) {
-    return false
-  }
-  const claimedZhNums = extractChineseNumerals(extractionText)
-  const sourceZhNums = extractChineseNumerals(matchedSourceText)
-  if (!multisetContains(sourceZhNums, claimedZhNums)) {
-    return false
-  }
-  if (
-    claimedNums.length > 0 ||
-    claimedZhNums.length > 0 ||
-    sourceNums.length > 0 ||
-    sourceZhNums.length > 0
-  ) {
-    const claimedUnits = extractUnitMarkers(extractionText)
-    const sourceUnits = extractUnitMarkers(matchedSourceText)
-    if (!multisetContains(sourceUnits, claimedUnits)) {
-      return false
-    }
-    // Bidirectional check on critical magnitude/percentage/currency units so dropping `亿`/`万`/`million`/`%`/`$` never passes.
-    const claimedCritical = extractCriticalUnitMarkers(extractionText)
-    const sourceCritical = extractCriticalUnitMarkers(matchedSourceText)
-    if (!multisetContains(claimedCritical, sourceCritical)) {
-      return false
-    }
   }
   return true
 }

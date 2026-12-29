@@ -13,7 +13,7 @@ const READONLY_CARD_EXPORT_KEYS = new Set(['version', 'createdAt', 'updatedAt', 
 
 async function readTextOrStdin(filePath: string, label: string): Promise<string> {
   if (filePath === '-') {
-    return readStdin(label)
+    return readStdin(label, `Pipe the JSON into this command, or use ${label} <path>.`)
   }
   return readUtf8FlagFile(filePath, label)
 }

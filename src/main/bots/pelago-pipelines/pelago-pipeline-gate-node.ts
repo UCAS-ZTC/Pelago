@@ -4,6 +4,7 @@ import type {
   PelagoPipelineGateStepNode,
   PelagoPipelineStepExecution
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
+import { describeNumberDifference } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { renderSafeJsonTemplate } from '../../../shared/ztc-events/ztc-json-path-evaluator'
 import { collectActiveModelFabricVaultSecrets } from '../../pelago-direct/pelago-direct-model-catalog'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
@@ -187,7 +188,10 @@ export async function executeGateStepNode(
     const customFeedback = node.feedbackTemplate
       ? scrub(renderSafeJsonTemplate(node.feedbackTemplate, evalRoot, finishedAt))
       : ''
-    const ungrounded = (gateResult.ungroundedTexts ?? []).map(scrub)
+    const ungrounded = (gateResult.ungroundedTexts ?? []).map((text) => {
+      const mismatch = gateResult.numberMismatches?.find((entry) => entry.claimText === text)
+      return scrub(mismatch ? `${text} (${describeNumberDifference(mismatch)})` : text)
+    })
     const ungroundedNote =
       ungrounded.length > 0 ? ` Ungrounded claims to fix: ${ungrounded.join(' | ')}` : ''
     const feedback = [customFeedback, safeReason, ungroundedNote].filter(Boolean).join(' ')

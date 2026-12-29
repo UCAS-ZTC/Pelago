@@ -125,6 +125,15 @@ async function linkRefArg(ref: string, cwd: string): Promise<string> {
   return ref
 }
 
+function readItemText(
+  flags: HandlerContext['flags'],
+  cwd: string,
+  flag: string,
+  required: boolean
+): Promise<string | undefined> {
+  return readTextOrFileFlag(flags, cwd, flag, required, { limitStdinWait: true })
+}
+
 export const BOT_ITEM_HANDLERS: Record<string, CommandHandler> = {
   'bot item add': async (ctx) => {
     const { flags, cwd } = ctx
@@ -134,8 +143,8 @@ export const BOT_ITEM_HANDLERS: Record<string, CommandHandler> = {
     )
     await write(ctx, 'bots.items.add', {
       title: getRequiredStringFlag(flags, 'title'),
-      ...optional('description', await readTextOrFileFlag(flags, cwd, 'description', false)),
-      ...optional('doneMeans', await readTextOrFileFlag(flags, cwd, 'done-means', false)),
+      ...optional('description', await readItemText(flags, cwd, 'description', false)),
+      ...optional('doneMeans', await readItemText(flags, cwd, 'done-means', false)),
       ...(status ? { status: statusFlag(status) } : {}),
       ...(links.length > 0 ? { links } : {}),
       ...optional('forBot', getOptionalStringFlag(flags, 'for')),
@@ -153,16 +162,16 @@ export const BOT_ITEM_HANDLERS: Record<string, CommandHandler> = {
       )
     }
     const ask = botItemAskFromFlags(ctx, BOT_ITEM_ASK_BOOLEAN_FLAGS)
-    const comment = await readTextOrFileFlag(flags, cwd, 'comment', false)
+    const comment = await readItemText(flags, cwd, 'comment', false)
     await write(ctx, 'bots.items.set', {
       item: itemId(flags),
       ...(expectedVersion === undefined ? {} : { expectedVersion }),
       ...optional('title', getOptionalStringFlag(flags, 'title')),
-      ...optional('description', await readTextOrFileFlag(flags, cwd, 'description', false)),
-      ...optional('doneMeans', await readTextOrFileFlag(flags, cwd, 'done-means', false)),
+      ...optional('description', await readItemText(flags, cwd, 'description', false)),
+      ...optional('doneMeans', await readItemText(flags, cwd, 'done-means', false)),
       ...(status ? { status: statusFlag(status) } : {}),
-      ...optional('note', await readTextOrFileFlag(flags, cwd, 'note', false)),
-      ...optional('reason', await readTextOrFileFlag(flags, cwd, 'reason', false)),
+      ...optional('note', await readItemText(flags, cwd, 'note', false)),
+      ...optional('reason', await readItemText(flags, cwd, 'reason', false)),
       ...(ask ? botItemAskParams(ask, comment) : optional('comment', comment)),
       ...files(flags, cwd)
     })
@@ -173,7 +182,7 @@ export const BOT_ITEM_HANDLERS: Record<string, CommandHandler> = {
     await write(ctx, 'bots.items.comment', {
       item: itemId(flags),
       // Files alone make a comment.
-      text: (await readTextOrFileFlag(flags, cwd, 'text', !attached.files)) ?? '',
+      text: (await readItemText(flags, cwd, 'text', !attached.files)) ?? '',
       ...attached
     })
   },
@@ -181,14 +190,14 @@ export const BOT_ITEM_HANDLERS: Record<string, CommandHandler> = {
     const { flags, cwd } = ctx
     await write(ctx, 'bots.items.done', {
       item: itemId(flags),
-      ...optional('note', await readTextOrFileFlag(flags, cwd, 'note', false))
+      ...optional('note', await readItemText(flags, cwd, 'note', false))
     })
   },
   'bot item cancel': async (ctx) => {
     const { flags, cwd } = ctx
     await write(ctx, 'bots.items.cancel', {
       item: itemId(flags),
-      reason: await readTextOrFileFlag(flags, cwd, 'reason', true)
+      reason: await readItemText(flags, cwd, 'reason', true)
     })
   },
   'bot item link': async (ctx) => {

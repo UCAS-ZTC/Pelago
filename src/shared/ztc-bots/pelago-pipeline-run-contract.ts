@@ -9,6 +9,7 @@ import type {
   PelagoPipelineTriggerKind
 } from './pelago-pipeline-contract'
 import type {
+  PelagoNumberMismatch,
   PelagoTaskState,
   PelagoVerificationSummary
 } from './pelago-verified-artifact-contract'
@@ -29,6 +30,8 @@ export type PelagoPipelineGateResult = {
   reasonCode?: string
   reasonParams?: Record<string, string | number>
   ungroundedTexts?: string[]
+  /** Which of `ungroundedTexts` differ from the source only by a number, with both numbers. */
+  numberMismatches?: PelagoNumberMismatch[]
   staleSources?: string[]
   exitCode?: number | null
   stdoutPreview?: string

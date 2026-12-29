@@ -4,6 +4,7 @@ import type {
   PelagoPipelineGateSpec
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import type {
+  PelagoNumberMismatch,
   PelagoVerificationSummary,
   PelagoVerifiedArtifact,
   PelagoVerifiedArtifactSummary
@@ -34,6 +35,7 @@ export function aggregateVerificationSummaries(
   let ungroundedCount = 0
   let schemaValid = true
   const ungroundedTexts: string[] = []
+  const numberMismatches: PelagoNumberMismatch[] = []
 
   for (const s of summaries) {
     totalClaims += s.totalClaims
@@ -49,6 +51,7 @@ export function aggregateVerificationSummaries(
         ungroundedTexts.push(txt)
       }
     }
+    numberMismatches.push(...(s.numberMismatches ?? []).slice(0, 25 - numberMismatches.length))
   }
   const groundingRate = totalClaims > 0 ? Number((groundedCount / totalClaims).toFixed(4)) : 0
   const verdict =
@@ -69,7 +72,8 @@ export function aggregateVerificationSummaries(
     groundingRate,
     schemaValid,
     verdict,
-    ungroundedTexts
+    ungroundedTexts,
+    ...(numberMismatches.length > 0 ? { numberMismatches } : {})
   }
 }
 
@@ -163,6 +167,7 @@ export async function evaluateGroundingGate(
       ? { pct, grounded: agg.groundedCount, total: agg.totalClaims }
       : { detail },
     ...(agg.ungroundedTexts.length > 0 ? { ungroundedTexts: agg.ungroundedTexts } : {}),
+    ...(agg.numberMismatches ? { numberMismatches: agg.numberMismatches } : {}),
     ...(staleSources.length > 0 ? { staleSources } : {}),
     evaluatedAt: now
   }

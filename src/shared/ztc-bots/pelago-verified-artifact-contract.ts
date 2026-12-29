@@ -127,6 +127,27 @@ export type PelagoArtifactSource = {
 
 export type PelagoSpanAttributeValue = string | number | boolean | null
 
+/** Why a claim was refused although a close passage exists: a number in it differs from the source. */
+export type PelagoNumberDifference = {
+  /** The number as written in the claim; null when the claim leaves out a number of the source passage. */
+  claimNumber: string | null
+  /** The number as written in the source; null when the source passage has no such number. */
+  sourceNumber: string | null
+}
+
+export type PelagoNumberMismatch = PelagoNumberDifference & { claimText: string }
+
+/** Plain-words reason for agents and the CLI; the app translates the two numbers itself. */
+export function describeNumberDifference(difference: PelagoNumberDifference): string {
+  const { claimNumber, sourceNumber } = difference
+  if (claimNumber !== null && sourceNumber !== null) {
+    return `the claim says "${claimNumber}", the source says "${sourceNumber}"`
+  }
+  return claimNumber !== null
+    ? `the claim says "${claimNumber}", which this passage of the source does not say`
+    : `the source also says "${sourceNumber}", which the claim leaves out`
+}
+
 export type PelagoGroundingSpan = {
   spanId: string
   sourceIndex: number
@@ -152,6 +173,8 @@ export type PelagoGroundingSpan = {
   alignmentStatus: PelagoAlignmentStatus
   /** 0..1 deterministic confidence score (1.0 exact, 0.9 greater/lesser, LCS ratio fuzzy, 0 ungrounded). */
   confidence: number
+  /** Present on an ungrounded span when only a number separates it from the source. */
+  numberDifference?: PelagoNumberDifference
   attributes?: Record<string, PelagoSpanAttributeValue>
   contextBefore?: string
   contextAfter?: string
@@ -169,6 +192,8 @@ export type PelagoVerificationSummary = {
   verdict: PelagoVerificationVerdict
   /** Capped preview of ungrounded claim texts for UI alerts and Phase 2 Loop feedback. */
   ungroundedTexts: string[]
+  /** Capped list of the ungrounded claims whose number differs from the source, with both numbers. */
+  numberMismatches?: PelagoNumberMismatch[]
 }
 
 export type PelagoArtifactModelUsage = {

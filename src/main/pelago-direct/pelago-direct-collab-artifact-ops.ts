@@ -30,8 +30,17 @@ function sanitizeArtifactForBot(
     ...(src.mediaType ? { mediaType: src.mediaType } : {})
   }))
 
+  const { numberMismatches, ...verification } = artifact.verification
   const sanitizedVerification = {
-    ...artifact.verification,
+    ...verification,
+    ...(includeClaims && numberMismatches
+      ? {
+          numberMismatches: numberMismatches.map((entry) => ({
+            ...entry,
+            claimText: scrub(entry.claimText)
+          }))
+        }
+      : {}),
     ungroundedTexts: includeClaims
       ? artifact.verification.ungroundedTexts.map((txt) => scrub(txt))
       : []
