@@ -174,6 +174,32 @@ describe('a server over SSH', () => {
     expect(await bench.secretOf(id)).toBe(password)
   })
 
+  it('goes on recognizing the server after any change but another address or account', async () => {
+    const secretRef = await bench.keep(fakeKey(), [], 'password')
+    const { id } = await storeCompanyTool(computerDraft({ secretRef }), bench.context)
+    const machine = { host: '203.0.113.7', port: 22_022, user: 'root' }
+    await bench.store.rememberHostKey({ entryId: id, computer: machine, hostKey: 'SHA256:first' })
+    const hostKeyAfter = async (over: Record<string, unknown>) => {
+      await storeCompanyTool(computerDraft({ id, ...over }), bench.context)
+      return (await entryOf(id)).computer?.hostKey
+    }
+    for (const over of [
+      { name: 'Compute' },
+      { howToUse: 'For long jobs.' },
+      { forWhom: { who: 'employees', employeeIds: ['bot-1'] } },
+      { use: 'ask' },
+      { secretRef: await bench.keep(fakeKey(), [], 'password') }
+    ]) {
+      expect([over, await hostKeyAfter(over)]).toEqual([over, 'SHA256:first'])
+    }
+    for (const other of [{ port: 22 }, { user: 'agent' }, { host: '203.0.113.8' }]) {
+      const code = await bench.keep(fakeKey(), [], 'password')
+      expect([other, await hostKeyAfter({ ...other, secretRef: code })]).toEqual([other, null])
+      await hostKeyAfter({ secretRef: await bench.keep(fakeKey(), [], 'password') })
+      await bench.store.rememberHostKey({ entryId: id, computer: machine, hostKey: 'SHA256:first' })
+    }
+  })
+
   it('stays when nothing answers there', async () => {
     const secretRef = await bench.keep(fakeKey(), [], 'password')
     const saved = await saveCompanyTool(computerDraft({ secretRef, host: '127.0.0.1', port: 1 }), bench.context)
