@@ -3,7 +3,11 @@
 import { resolvePelagoCliCommand } from './pelago-cli-command-catalog'
 import { parseGovernedTokens } from './pelago-direct-command-tokenizer'
 import type { ShellCommand } from './pelago-direct-command-words'
-import { type DirectReadScope, isPlainCommandFilePath } from './pelago-direct-plain-read'
+import {
+  type DirectReadScope,
+  isPlainCommandFilePath,
+  isPlainReadOnlyCommandPath
+} from './pelago-direct-plain-read'
 import type { GovernedParsedToken } from './pelago-direct-worker-command'
 
 export const MAX_SHORT_SLEEP_SECONDS = 600
@@ -165,8 +169,12 @@ export function checkPelagoCommandFilePaths(
     if (scope.actsForOwner !== true) {
       return null
     }
+    const canRead = (path: string): boolean =>
+      key === 'bot doc read'
+        ? isPlainReadOnlyCommandPath(path, scope)
+        : isPlainCommandFilePath(path, scope, 'read')
     if (
-      !readPaths.every((path) => path.length > 0 && !/^[-~]/.test(path) && isPlainCommandFilePath(path, scope, 'read')) ||
+      !readPaths.every((path) => path.length > 0 && !/^[-~]/.test(path) && canRead(path)) ||
       !writePaths.every((path) => path.length > 0 && !/^[-~]/.test(path) && isPlainCommandFilePath(path, scope, 'write'))
     ) {
       return null

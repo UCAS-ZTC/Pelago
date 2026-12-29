@@ -97,12 +97,12 @@ export function assertLookAroundMayCall(
     (authSessionId && runtime.lookAround?.botOfLook?.(authSessionId)) ||
     (sessionId && runtime.lookAround?.botOfLook?.(sessionId)) ||
     (typeof caller === 'string' && caller && runtime.lookAround?.botOfLook?.(caller))
-  const isReadOnlyOverviewTool =
+  const tool =
+    typeof params === 'object' && params !== null ? (params as { tool?: unknown }).tool : undefined
+  const isReadOnlyLookAroundTool =
     request.method === PELAGO_EMPLOYEE_TOOL_RUN_METHOD &&
-    typeof params === 'object' &&
-    params !== null &&
-    (params as { tool?: unknown }).tool === 'company_overview'
-  if (lookSession && isBlockedMethod && !isReadOnlyOverviewTool) {
+    (tool === 'company_overview' || tool === 'read_file')
+  if (lookSession && isBlockedMethod && !isReadOnlyLookAroundTool) {
     throw new InvalidArgumentError(LOOK_AROUND_REFUSAL)
   }
 }

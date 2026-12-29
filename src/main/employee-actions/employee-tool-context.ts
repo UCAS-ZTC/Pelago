@@ -4,6 +4,8 @@ import type { AgentChatPermissionChoice } from '../../shared/agent-launch/permis
 import { AGENT_JOURNAL_THREAD_SCOPE } from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { Bot } from '../../shared/bot-types'
 import { effectiveBotAuthority } from '../../shared/ztc-bots/pelago-org-authority'
+import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
+import { resolveExtractBudgetGuard } from '../bots/pelago-model-routing/pelago-extract-budget-guard'
 import { loadedBotGroupHomeFolderIds } from '../bots/bot-group-runtime'
 import { botOfSession, botOfSessionOrPersona } from '../bots/bot-session-tabs'
 import { ownerActsInTurn } from '../bots/bot-turn-recorded'
@@ -18,6 +20,7 @@ import {
   splitSharedDeliverableDirs
 } from '../bots/pelago-shared-deliverables'
 import { resolveAntigravityConversationScratchDir } from '../antigravity/antigravity-conversation-scratch'
+import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { PelagoDirectCollabServices } from '../pelago-direct/pelago-direct-collab-types'
 import { createDirectTurnVaultScopeResolver } from '../pelago-direct/pelago-direct-mcp-vault-scope'
@@ -79,7 +82,8 @@ async function foldersOf(
   runtime: OrcaRuntimeService,
   { bot, isIsolatedStep }: EmployeeSession,
   sessionId: string,
-  launchDirectory: string
+  launchDirectory: string,
+  actsForOwner: boolean
 ): Promise<Folders> {
   const skills = await discoverPelagoDirectSkills({
     launchDirectory,
@@ -89,7 +93,7 @@ async function foldersOf(
     ({ readonlyAllowedDirs }) => readonlyAllowedDirs,
     () => []
   )
-  if (isIsolatedStep) {
+  if (isIsolatedStep || !actsForOwner) {
     return { readonlyAllowedDirs: skills, subordinateHomes: [], writableAllowedDirs: [] }
   }
   const [departments, projects] = await Promise.all([
@@ -141,23 +145,41 @@ export async function employeeToolContext(
     turnId?: string | null
     folder: string
     permission: AgentChatPermissionChoice
+    actsForOwner?: boolean
+    readOnlyMode?: ReadOnlySessionMode | null
+    attachVisionOcr?: boolean
     signal: AbortSignal
     onNotice: NonNullable<DirectToolDispatchContext['emitApprovalWaitNotice']>
   }
 ): Promise<DirectToolDispatchContext> {
   const { runtime, collab } = deps
   const { bot, isIsolatedStep } = employee
+  const actsForOwner = input.actsForOwner ?? true
+  const readOnlyMode = input.readOnlyMode ?? null
   const readBot = (): Bot | null => runtime.bots.list().find((entry) => entry.id === bot.id) ?? null
   const sessionRecord = getStructuredAgentSessionHost()?.deps.store.getRecord(input.sessionId)
-  const scratchDir = isIsolatedStep
-    ? null
-    : resolveAntigravityConversationScratchDir(sessionRecord, input.providerSessionId)
-  const [folders, secrets, webAccessPolicy, governancePolicy] = await Promise.all([
-    foldersOf(runtime, employee, input.sessionId, input.folder),
+  const scratchDir =
+    isIsolatedStep || !actsForOwner
+      ? null
+      : resolveAntigravityConversationScratchDir(sessionRecord, input.providerSessionId)
+  const needsVisionOcr = input.attachVisionOcr === true && actsForOwner && readOnlyMode === null
+  const [folders, secrets, webAccessPolicy, governancePolicy, ocrGuard] = await Promise.all([
+    foldersOf(runtime, employee, input.sessionId, input.folder, actsForOwner),
     collectActiveModelFabricVaultSecrets().catch(() => []),
     collab.readWebAccessPolicy?.(bot).catch(() => undefined),
-    collab.readGovernancePolicy().catch(() => 'approval' as const)
+    collab.readGovernancePolicy().catch(() => 'approval' as const),
+    needsVisionOcr ? resolveExtractBudgetGuard(runtime, bot).catch(() => null) : Promise.resolve(null)
   ])
+  let modelFabricService: DirectToolDispatchContext['modelFabricService']
+  if (needsVisionOcr) {
+    try {
+      const svc = getHostModelFabricService()
+      svc.setBotResolver((botId) => runtime.bots.list().find((entry) => entry.id === botId))
+      modelFabricService = svc
+    } catch {
+      modelFabricService = undefined
+    }
+  }
   const authority = effectiveBotAuthority(bot, governancePolicy)
   return {
     sessionId: input.sessionId,
@@ -169,8 +191,8 @@ export async function employeeToolContext(
     hasBoundPersona: isIsolatedStep,
     isStructuredWorkerSession: isIsolatedStep,
     onOtherEngine: true,
-    actsForOwner: true,
-    allowAutonomousA2a: authority.manageSubordinates || authority.manageSharedHub,
+    actsForOwner,
+    allowAutonomousA2a: actsForOwner && (authority.manageSubordinates || authority.manageSharedHub),
     emitApprovalWaitNotice: input.onNotice,
     pelagoDirectCollab: collab,
     worktreeId: sessionRecord?.location.workspaceId ?? null,
@@ -178,7 +200,7 @@ export async function employeeToolContext(
     turnScope: AGENT_JOURNAL_THREAD_SCOPE,
     permissionMode: normalizeDirectPermissionMode(input.permission),
     interactionMode: 'default',
-    readOnlyMode: null,
+    readOnlyMode,
     alwaysAllowed: new Set(),
     prompts: new PelagoDirectPromptRegistry(),
     // The engine writes its own rows; a question of Pelago Direct has no card here and is turned down.
@@ -190,7 +212,10 @@ export async function employeeToolContext(
     } as unknown as DirectToolDispatchContext['sink'],
     signal: input.signal,
     secrets,
-    vaultProxyEnabled: true,
+    vaultProxyEnabled: actsForOwner && readOnlyMode === null,
+    ...(modelFabricService ? { modelFabricService } : {}),
+    ...(ocrGuard?.allowedTiers ? { allowedTiers: ocrGuard.allowedTiers } : {}),
+    ...(ocrGuard?.checkBudgetHardLocked ? { checkBudgetHardLocked: ocrGuard.checkBudgetHardLocked } : {}),
     resolveCallerVaultScope: createDirectTurnVaultScopeResolver({
       readBot,
       fallbackBot: bot,
@@ -199,7 +224,7 @@ export async function employeeToolContext(
       hasBoundPersona: isIsolatedStep,
       isStructuredWorkerSession: isIsolatedStep,
       personaUnavailable: false,
-      readEffectiveActsForOwner: () => deps.readSessionActsForOwner(input.sessionId),
+      readEffectiveActsForOwner: () => actsForOwner && deps.readSessionActsForOwner(input.sessionId),
       listDepartments: () => runtime.pelagoOrg.listDepartments()
     }),
     ...(webAccessPolicy ? { webAccessPolicy } : {}),

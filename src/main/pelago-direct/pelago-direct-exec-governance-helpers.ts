@@ -10,6 +10,7 @@ import type {
 } from '../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import { botOfSession } from '../bots/bot-session-tabs'
+import type { RecoveredPreFileState } from '../bots/pelago-org/pelago-exec-snapshot-blobs'
 import { pelagoCompanyExportsDir } from '../bots/pelago-shared-deliverables'
 import type { WorkflowCallApproval } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
 import { pelagoPipelineSnapshotsRoot } from '../bots/pelago-pipelines/pelago-pipeline-folder-snapshot'
@@ -43,13 +44,20 @@ export function mergeGovernanceSecrets(
   return [...new Set([...vaultSecrets, ...(extraSecrets ?? [])])]
 }
 
+const NO_UNDO_REASONS: Readonly<Record<string, string>> = {
+  main_worktree: 'Main worktree change (irreversible)',
+  not_seen_before: 'Changed without asking first (irreversible)',
+  outside_workspace: 'Changed outside the employee folder (irreversible)',
+  diff_mismatch: 'Diff did not match the live file (irreversible)',
+  not_text: 'Non-text file changed without asking first (irreversible)',
+  blob_write_failed: 'Backup snapshot could not be saved (irreversible)'
+}
+
 /** Why a file change in the record has no undo; null when it has one. */
 export function noUndoReason(before: PelagoExecFileBeforeSnapshot | null): string | null {
-  if (before?.snapshotOmittedReason === 'main_worktree') {
-    return 'Main worktree change (irreversible)'
-  }
-  if (before?.snapshotOmittedReason === 'not_seen_before') {
-    return 'Changed without asking first (irreversible)'
+  const mapped = before?.snapshotOmittedReason ? NO_UNDO_REASONS[before.snapshotOmittedReason] : undefined
+  if (mapped) {
+    return mapped
   }
   return before?.irreversible ? 'Snapshot exceeded 2 MB limit (irreversible)' : null
 }
@@ -119,6 +127,15 @@ export type PelagoDirectExecutionGovernanceBridge = {
     isBotHomeSession: boolean
     worktreeId?: string | null
     readOnlyHashOnly?: boolean
+  }) => Promise<PelagoExecFileBeforeSnapshot | null>
+
+  captureRecoveredFileSnapshot?: (input: {
+    absPath: string
+    displayPath: string
+    isExternalSharedMutation: boolean
+    isBotHomeSession: boolean
+    worktreeId?: string | null
+    recovered: RecoveredPreFileState
   }) => Promise<PelagoExecFileBeforeSnapshot | null>
 
   recordFileAudit: (input: {

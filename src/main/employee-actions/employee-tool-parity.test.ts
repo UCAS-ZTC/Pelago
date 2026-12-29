@@ -45,6 +45,7 @@ it('names only commands the CLI has, and a reason where there is nothing', () =>
     expect(counterpart, name).toMatchObject({ by: 'command', command: expect.stringMatching(/^bot browser /) })
   }
   expect(TOOL_COUNTERPARTS.resolve_reference).toEqual({ by: 'command', command: 'bot ref show' })
+  expect(TOOL_COUNTERPARTS.read_file).toMatchObject({ by: 'command', command: 'bot doc read' })
 })
 
 it('lets every tool command through the permission rules, with all its flags and handlers', () => {
@@ -68,6 +69,7 @@ it('tells the other engines about them, and Pelago Direct not', () => {
   for (const agent of ['antigravity', 'codex'] as const) {
     const rules = botRulesBlock(agent, false, 'chief')
     for (const words of [
+      'bot doc read',
       'bot doc write',
       'bot doc check',
       'bot web read',
@@ -84,6 +86,7 @@ it('tells the other engines about them, and Pelago Direct not', () => {
     }
   }
   const directRules = botRulesBlock('pelago-direct', false, 'chief')
+  expect(directRules).not.toContain('bot doc read')
   expect(directRules).not.toContain('bot doc write')
   expect(directRules).not.toContain('bot browser open')
 })

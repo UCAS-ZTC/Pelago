@@ -90,6 +90,13 @@ export const PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS: CommandSpec[] = [
     ]
   ),
   spec(
+    'doc read',
+    'Read a local PDF, Word, Excel, PowerPoint or text file (supports page/slide ranges, Excel sheets, line ranges, and document outline)',
+    '--file <path> [--start-page <n>] [--end-page <n>] [--sheet-name <name>] [--start-line <n>] [--end-line <n>] [--outline-only] ',
+    'file start-page end-page sheet-name start-line end-line',
+    ['outline-only']
+  ),
+  spec(
     'doc write',
     'Write a real Word, Excel or PowerPoint file; the ending of --file decides which',
     '--file <x.docx|x.xlsx|x.pptx> --from <text.md|sheets.json|slides.json> [--title <str>] ',

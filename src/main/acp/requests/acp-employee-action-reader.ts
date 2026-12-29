@@ -1,7 +1,10 @@
 // Reads what an ACP tool call does. An agent may write a path, a command or an address under many names; when two
 // places disagree, or none says it, the call is "unclear" and is never allowed on a guess.
 import { fileURLToPath } from 'node:url'
-import type { EmployeeAction } from '../../employee-actions/employee-action'
+import type {
+  EmployeeAction,
+  EmployeeFileChangeEvidence
+} from '../../employee-actions/employee-action'
 import type { ToolCallUpdate } from '../generated/acp-protocol.generated'
 
 export type AcpCallFacts = Pick<
@@ -10,6 +13,22 @@ export type AcpCallFacts = Pick<
 > & {
   /** Every input the call was told with; two that differ make it unclear. */
   inputs: readonly unknown[]
+}
+
+function mergeContent(
+  known: AcpCallFacts['content'],
+  update: ToolCallUpdate['content']
+): AcpCallFacts['content'] {
+  if (update === undefined || update === null) {
+    return known
+  }
+  const updateDiffPaths = new Set(
+    update.flatMap((entry) => (entry.type === 'diff' ? [entry.path] : []))
+  )
+  const keptKnownDiffs = (known ?? []).filter(
+    (entry) => entry.type === 'diff' && !updateDiffPaths.has(entry.path)
+  )
+  return keptKnownDiffs.length > 0 ? [...keptKnownDiffs, ...update] : update
 }
 
 export function mergeAcpCall(
@@ -21,12 +40,39 @@ export function mergeAcpCall(
     title: update.title ?? known?.title,
     name: update.name ?? known?.name,
     locations: update.locations ?? known?.locations,
-    content: update.content ?? known?.content,
+    content: mergeContent(known?.content, update.content),
     inputs:
       update.rawInput === undefined || update.rawInput === null
         ? (known?.inputs ?? [])
         : [...(known?.inputs ?? []), update.rawInput].slice(-4)
   }
+}
+
+/** Per-file ACP diff blocks reported on this call, with `file:` URIs normalized to filesystem paths. */
+export function acpCallFileChanges(facts: AcpCallFacts): EmployeeFileChangeEvidence[] {
+  const out: EmployeeFileChangeEvidence[] = []
+  for (const entry of facts.content ?? []) {
+    if (entry.type !== 'diff') {
+      continue
+    }
+    let path = entry.path
+    if (/^file:/i.test(path)) {
+      try {
+        path = fileURLToPath(path)
+      } catch {
+        continue
+      }
+    } else if (/^[a-z][a-z0-9+.-]+:\/\//i.test(path)) {
+      continue
+    }
+    out.push({
+      kind: 'acp_diff',
+      path,
+      oldText: entry.oldText,
+      newText: entry.newText
+    })
+  }
+  return out
 }
 
 type Fields = Record<string, unknown>

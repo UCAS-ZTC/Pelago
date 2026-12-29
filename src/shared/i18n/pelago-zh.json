@@ -3409,7 +3409,11 @@
         "reasonBackupRollback": "撤销时覆盖了后来的修改（已先备份）。",
         "reasonBackupRollbackOf": "这次撤销覆盖了后来的修改（{{auditId}}），已先备份。",
         "approvedBy": "由 {{name}} 批准",
-        "reasonNotSeenBefore": "员工改这个文件之前没有先询问，所以没有保存原来的内容，无法自动撤销。"
+        "reasonNotSeenBefore": "员工改这个文件之前没有先询问，所以没有保存原来的内容，无法自动撤销。",
+        "reasonOutsideWorkspace": "这个文件在员工文件夹之外，无法自动撤销。",
+        "reasonDiffMismatch": "记录到的改动和当前文件内容对不上，为避免改坏文件，无法自动撤销。",
+        "reasonNotText": "这不是纯文本文件，且修改前没有先询问，无法自动撤销。",
+        "reasonBlobWriteFailed": "未能安全保存修改前的内容，无法自动撤销。"
       },
       "delegation": {
         "title": "派出的任务",

@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import type { AgentChatPermissionChoice } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import type { Bot } from '../../shared/bot-types'
+import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import type {
   PelagoEmployeeTool,
   PelagoEmployeeToolRunResult
@@ -100,6 +101,7 @@ function withSheetForInteractiveTool(
   const collab = ctx.pelagoDirectCollab
   const needsSheet =
     tool === 'vault_http_request' ||
+    (tool === 'read_file' && ctx.actsForOwner !== false && ctx.readOnlyMode == null) ||
     ((tool === 'browser_click' || tool === 'browser_type') && ctx.permissionMode === 'ask')
   if (!needsSheet || !collab) {
     return ctx
@@ -152,6 +154,8 @@ export async function runEmployeeTool(
     bot: Bot
     sessionId: string
     permission: AgentChatPermissionChoice | undefined
+    actsForOwner?: boolean
+    readOnlyMode?: ReadOnlySessionMode | null
     tool: PelagoEmployeeTool
     args: Record<string, unknown>
     from?: string
@@ -159,7 +163,7 @@ export async function runEmployeeTool(
   }
 ): Promise<PelagoEmployeeToolRunResult> {
   const employee = employeeOfSession(deps.runtime, input.sessionId, {
-    allowLookAround: input.tool === 'company_overview'
+    allowLookAround: input.tool === 'company_overview' || input.tool === 'read_file'
   })
   if (!employee || employee.bot.id !== input.bot.id) {
     throw new Error('This command works only in a chat of an active employee.')
@@ -168,6 +172,9 @@ export async function runEmployeeTool(
     sessionId: input.sessionId,
     folder: await deps.folderOf(input.sessionId),
     permission: input.permission ?? 'ask',
+    ...(input.actsForOwner !== undefined ? { actsForOwner: input.actsForOwner } : {}),
+    ...(input.readOnlyMode !== undefined ? { readOnlyMode: input.readOnlyMode } : {}),
+    attachVisionOcr: input.tool === 'read_file',
     signal: input.signal,
     onNotice: approvalNoticeWriter(input.sessionId)
   })

@@ -12,7 +12,12 @@ import type { AcpSessionEvent } from '../protocol/acp-session-events'
 import { acpAgentName } from '../session/acp-structured-agent-definitions'
 import type { AcpStructuredChild } from '../session/children/acp-structured-child'
 import type { AcpRequestContext } from '../transport/acp-json-rpc-peer'
-import { type AcpCallFacts, mergeAcpCall, readAcpEmployeeAction } from './acp-employee-action-reader'
+import {
+  acpCallFileChanges,
+  type AcpCallFacts,
+  mergeAcpCall,
+  readAcpEmployeeAction
+} from './acp-employee-action-reader'
 import type { AcpStructuredPrompts } from './acp-structured-prompts'
 
 type AskingChild = Pick<
@@ -39,6 +44,8 @@ function optionFor(
 export class AcpEmployeeActions {
   /** Calls that have not ended, by their id: a permission request names little more than the id. */
   private readonly calls = new BoundedMap<string, AcpCallFacts>({ maxEntries: 256 })
+  /** Calls already reported as ended or replayed from history, so duplicate updates record once. */
+  private readonly finished = new BoundedMap<string, true>({ maxEntries: 512 })
 
   constructor(
     private readonly desk: EmployeeActionDesk,
@@ -69,15 +76,25 @@ export class AcpEmployeeActions {
       return
     }
     this.calls.delete(update.toolCallId)
-    // A call whose start was never seen may be an older one, told again.
-    if (known && !isHistory && this.desk.covers(this.sessionId)) {
+    if (this.finished.get(update.toolCallId)) {
+      return
+    }
+    if (isHistory) {
+      this.finished.set(update.toolCallId, true)
+      return
+    }
+    // A bare `tool_call_update` whose start was never seen may be stale; a one-shot `tool_call` is self-contained.
+    if ((known || update.sessionUpdate === 'tool_call') && this.desk.covers(this.sessionId)) {
+      this.finished.set(update.toolCallId, true)
+      const fileChanges = acpCallFileChanges(facts)
       this.desk.ended({
         sessionId: this.sessionId,
         ...(turnId !== undefined ? { turnId } : {}),
         callId: update.toolCallId,
         folder: this.folder,
         action: readAcpEmployeeAction(facts),
-        failed: update.status === 'failed'
+        failed: update.status === 'failed',
+        ...(fileChanges.length > 0 ? { fileChanges } : {})
       })
     }
   }
@@ -106,6 +123,8 @@ export class AcpEmployeeActions {
     const cancelled: RequestPermissionResponse = { outcome: { outcome: 'cancelled' } }
     const prompts: AcpStructuredPrompts = child.prompts
     const { toolCallId } = request.toolCall
+    const merged = mergeAcpCall(this.calls.get(toolCallId), request.toolCall)
+    this.calls.set(toolCallId, merged)
     const review = await prompts.underReview(context.signal, (signal) =>
       this.desk
         .answer({
@@ -119,9 +138,7 @@ export class AcpEmployeeActions {
           callId: toolCallId,
           folder: this.folder,
           permission: narrower(child.permission, running),
-          action: readAcpEmployeeAction(
-            mergeAcpCall(this.calls.get(toolCallId), request.toolCall)
-          ),
+          action: readAcpEmployeeAction(merged),
           signal
         })
         .catch((error: unknown) => {

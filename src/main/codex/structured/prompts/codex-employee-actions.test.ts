@@ -91,6 +91,39 @@ it('reports what ended, and that an unasked command could change nothing', () =>
   )
 })
 
+it('reports unasked fileChange items in accept-edits as writable with merged diffs and deduplicates completions', () => {
+  const { actions, session, ended } = bench()
+  Object.assign(session, {
+    permissions: { acquiredMode: 'accept-edits', appliedMode: 'accept-edits', cwd: '/h' }
+  })
+  actions.observe('chat-1', session, 'item/started', {
+    item: { id: 'fc1', type: 'fileChange', status: 'inProgress', changes: [] }
+  })
+  actions.observe('chat-1', session, 'item/fileChange/patchUpdated', {
+    itemId: 'fc1',
+    changes: [{ path: '/h/a.txt', kind: { type: 'update' }, diff: '@@ -1 +1 @@\n-a\n+b\n' }]
+  })
+  const done = { item: { id: 'fc1', type: 'fileChange', status: 'completed', changes: [] } }
+  actions.observe('chat-1', session, 'item/completed', done)
+  actions.observe('chat-1', session, 'item/completed', done)
+  expect(ended).toHaveBeenCalledTimes(1)
+  expect(ended).toHaveBeenCalledWith(
+    expect.objectContaining({
+      callId: 'fc1',
+      failed: false,
+      isReadOnlyUnlessAsked: false,
+      fileChanges: [
+        {
+          kind: 'codex_change',
+          path: '/h/a.txt',
+          changeKind: 'update',
+          diff: '@@ -1 +1 @@\n-a\n+b\n'
+        }
+      ]
+    })
+  )
+})
+
 it("says when a tool's name may belong to a server of the owner's own Codex settings", async () => {
   const codexHome = await mkdtemp(join(tmpdir(), 'codex-home-'))
   await writeFile(join(codexHome, 'config.toml'), '[mcp_servers.shop]\ncommand = "node"\n')
