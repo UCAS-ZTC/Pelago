@@ -30,7 +30,7 @@ import {
   formatLocalizedGateReason,
   formatLocalizedPipelineRunError
 } from './pelago-pipeline-localized-messages'
-import { formatStepOutputText } from './pelago-pipeline-run-export'
+import { stepResultWords } from './pelago-run-step-words'
 import { formatPipelineDuration, formatPipelineDurationMs, pelagoTaskStateLabel } from './pelago-pipeline-status-styles'
 
 const EMPTY_ARTIFACTS: readonly PelagoVerifiedArtifactSummary[] = []
@@ -130,7 +130,7 @@ export function PelagoRunStepTimeline({
         const isGate = active.nodeKind === 'gate_step'
         const botLabel = active.botId ? (botNameById.get(active.botId) ?? active.botId) : null
         const canceledGate = isGate && active.status === 'canceled'
-        const summaryText = canceledGate ? '' : formatStepOutputText(active)
+        const summaryText = canceledGate ? '' : stepResultWords(active, t)
         const isLongOutput = Boolean(
           summaryText && (summaryText.length > 80 || summaryText.split('\n').length > 3)
         )

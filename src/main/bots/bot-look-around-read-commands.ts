@@ -23,6 +23,9 @@ export const READ_COMMANDS: Record<string, readonly (readonly string[])[]> = {
     ['bot', 'shared-memory', 'topic-read'],
     ['event', 'rules', 'list'],
     ['event', 'log'],
+    ['event', 'trace'],
+    // Its token is shown to the owner at the desktop only; the host refuses it to anybody else.
+    ['event', 'webhook', 'status'],
     ['bot', 'work', 'list'],
     ['bot', 'org', 'tree'],
     ['bot', 'inspect'],

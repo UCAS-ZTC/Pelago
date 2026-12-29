@@ -4716,10 +4716,10 @@
       "addSubpipeline": "Another workflow",
       "addRemoteStep": "Ask another team",
       "branchBadge": "Depends on a condition",
-      "branchThenLabel": "Then Steps",
-      "branchElseLabel": "Else Steps (optional)",
-      "addThenStep": "Add Then Step",
-      "addElseStep": "Add Else Step",
+      "branchThenLabel": "If yes",
+      "branchElseLabel": "If not (optional)",
+      "addThenStep": "Add a step for yes",
+      "addElseStep": "Add a step for no",
       "branchPathLabel": "Which result to look at",
       "branchCompoundSummary": "Compound condition preserved: {{kind}}",
       "branchReplaceSingle": "Replace with single rule",
@@ -5194,7 +5194,9 @@
       "stepNeedsWords": "\"{{title}}\" does not say what to do yet.",
       "sinkCardId": "Card number (results with the same number share one card)",
       "sinkFilePath": "Folder and file name",
-      "sinkTokenHint": "{{prev.summary}} is the result of this step, {{pipeline.name}} is the name of this workflow."
+      "sinkTokenHint": "{{prev.summary}} is the result of this step, {{pipeline.name}} is the name of this workflow.",
+      "branchMatched": "The condition is met, so the steps under \"If yes\" run.",
+      "branchNotMatched": "The condition is not met, so the steps under \"If not\" run."
     },
     "a2a": {
       "loadFailed": "Failed to load Cross-Team A2A settings.",

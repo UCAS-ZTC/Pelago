@@ -8511,10 +8511,10 @@
       "addSubpipeline": "另一個工作流程",
       "addRemoteStep": "請其他團隊來做",
       "branchBadge": "依條件分開處理",
-      "branchThenLabel": "符合條件執行（Then）",
-      "branchElseLabel": "否則執行（Else，選填）",
-      "addThenStep": "新增 Then 步驟",
-      "addElseStep": "新增 Else 步驟",
+      "branchThenLabel": "符合條件時做",
+      "branchElseLabel": "不符合時做（可選）",
+      "addThenStep": "新增符合條件時的步驟",
+      "addElseStep": "新增不符合時的步驟",
       "branchPathLabel": "看哪一項結果",
       "branchCompoundSummary": "已保留複合條件：{{kind}}",
       "branchReplaceSingle": "替換為單條條件",
@@ -8998,7 +8998,9 @@
       "stepNeedsWords": "「{{title}}」還沒寫要做什麼。",
       "sinkCardId": "卡片編號（編號相同的結果放進同一張卡片）",
       "sinkFilePath": "資料夾和檔案名稱",
-      "sinkTokenHint": "{{prev.summary}} 代表這一步的結果，{{pipeline.name}} 代表這個流程的名稱。"
+      "sinkTokenHint": "{{prev.summary}} 代表這一步的結果，{{pipeline.name}} 代表這個流程的名稱。",
+      "branchMatched": "條件符合，接著做「符合條件時做」裡的步驟。",
+      "branchNotMatched": "條件不符合，接著做「不符合時做」裡的步驟；沒有就跳過。"
     },
     "a2a": {
       "loadFailed": "載入跨團隊 A2A 設定失敗。",

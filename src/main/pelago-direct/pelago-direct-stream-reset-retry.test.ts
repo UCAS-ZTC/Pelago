@@ -6,7 +6,19 @@ import { createDirectStreamResetRetry } from './pelago-direct-stream-reset-retry
 
 const reset = new UpstreamStreamResetError('ECONNRESET')
 const START: ModelFabricStreamEvent = { kind: 'stream_start', id: 's', model: 'm' }
-const TEXT: ModelFabricStreamEvent = { kind: 'block_start', blockKey: 't', blockKind: 'text' }
+const TEXT: ModelFabricStreamEvent = {
+  kind: 'block_delta',
+  blockKey: 't',
+  deltaType: 'text',
+  text: 'Your backup'
+}
+const HALF_A_TOOL_CALL: ModelFabricStreamEvent[] = [
+  START,
+  { kind: 'block_start', blockKey: 'r', blockKind: 'thinking' },
+  { kind: 'block_delta', blockKey: 'r', deltaType: 'thinking', text: 'I need a rule' },
+  { kind: 'block_start', blockKey: 'c', blockKind: 'tool_call', callId: 'c1', name: 'run_shell' },
+  { kind: 'block_delta', blockKey: 'c', deltaType: 'tool_args', text: '{"comm' }
+]
 
 function setup(signal = new AbortController().signal) {
   const emitNotice = vi.fn()
@@ -40,7 +52,13 @@ describe('retry after a dropped model connection', () => {
     ])
   })
 
-  it('never repeats a call whose reply had started, but may retry the next call', async () => {
+  it('asks again when it broke off in a tool call, which never ran', async () => {
+    const { retry } = setup()
+    await play(retry, HALF_A_TOOL_CALL)
+    expect(await retry.retryAfter(reset, true)).toBe(true)
+  })
+
+  it('never repeats a call whose answer was being shown, but may retry the next call', async () => {
     const { retry } = setup()
     await play(retry, [START, TEXT])
     expect(await retry.retryAfter(reset, true)).toBe(false)

@@ -90,7 +90,7 @@ export function PelagoPipelineBranchCard({
       <PelagoPipelineBranchConditionFields node={node} onChange={onChange} />
       <div className="flex flex-col gap-1.5 border-l-2 border-primary/40 pl-3">
         <span className="text-3xs font-semibold text-muted-foreground">
-          {t('pelago.pipelines.branchThenLabel', 'Then Steps')}
+          {t('pelago.pipelines.branchThenLabel', 'If yes')}
         </span>
         {node.thenSteps.map((child, cIdx) =>
           renderChild(child, cIdx, node.thenSteps.length, {
@@ -119,7 +119,7 @@ export function PelagoPipelineBranchCard({
             }
           >
             <Plus className="size-3" aria-hidden />
-            {t('pelago.pipelines.addThenStep', 'Add Then Step')}
+            {t('pelago.pipelines.addThenStep', 'Add a step for yes')}
           </Button>
           <PelagoPipelineAddChildMenu
             depth={depth}
@@ -133,7 +133,7 @@ export function PelagoPipelineBranchCard({
       </div>
       <div className="flex flex-col gap-1.5 border-l-2 border-border pl-3">
         <span className="text-3xs font-semibold text-muted-foreground">
-          {t('pelago.pipelines.branchElseLabel', 'Else Steps (optional)')}
+          {t('pelago.pipelines.branchElseLabel', 'If not (optional)')}
         </span>
         {elseSteps.map((child, cIdx) =>
           renderChild(child, cIdx, elseSteps.length, {
@@ -163,7 +163,7 @@ export function PelagoPipelineBranchCard({
             }
           >
             <Plus className="size-3" aria-hidden />
-            {t('pelago.pipelines.addElseStep', 'Add Else Step')}
+            {t('pelago.pipelines.addElseStep', 'Add a step for no')}
           </Button>
           <PelagoPipelineAddChildMenu
             depth={depth}

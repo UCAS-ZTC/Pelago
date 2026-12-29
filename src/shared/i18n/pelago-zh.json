@@ -8511,10 +8511,10 @@
       "addSubpipeline": "另一个工作流程",
       "addRemoteStep": "请其他团队来做",
       "branchBadge": "按条件分开处理",
-      "branchThenLabel": "满足条件执行（Then）",
-      "branchElseLabel": "否则执行（Else，可选）",
-      "addThenStep": "添加 Then 步骤",
-      "addElseStep": "添加 Else 步骤",
+      "branchThenLabel": "满足条件时做",
+      "branchElseLabel": "不满足时做（可选）",
+      "addThenStep": "添加满足条件时的步骤",
+      "addElseStep": "添加不满足时的步骤",
       "branchPathLabel": "看哪一项结果",
       "branchCompoundSummary": "已保留复合条件：{{kind}}",
       "branchReplaceSingle": "替换为单条条件",
@@ -8998,7 +8998,9 @@
       "stepNeedsWords": "“{{title}}”还没写要做什么。",
       "sinkCardId": "卡片编号（编号相同的结果放进同一张卡片）",
       "sinkFilePath": "文件夹和文件名",
-      "sinkTokenHint": "{{prev.summary}} 代表这一步的结果，{{pipeline.name}} 代表这个流程的名称。"
+      "sinkTokenHint": "{{prev.summary}} 代表这一步的结果，{{pipeline.name}} 代表这个流程的名称。",
+      "branchMatched": "条件满足，接着做“满足条件时做”里的步骤。",
+      "branchNotMatched": "条件不满足，接着做“不满足时做”里的步骤；没有就跳过。"
     },
     "a2a": {
       "loadFailed": "加载跨团队 A2A 配置失败。",
