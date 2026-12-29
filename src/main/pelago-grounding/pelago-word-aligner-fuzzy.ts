@@ -90,7 +90,8 @@ export function findFuzzyLcsMatch(
   extTokens: readonly GroundingToken[],
   gate: FactGate,
   tokenCursor: number,
-  anyNumber = false
+  anyNumber = false,
+  claimIndexMap?: readonly number[]
 ): AlignmentResult | null {
   const m = extTokens.length
   if (m < 2 || m > MAX_LCS_WINDOW_TOKENS) {
@@ -139,7 +140,10 @@ export function findFuzzyLcsMatch(
     if (computeWindowLcsLength(window, extTokens) < minLcsNeeded) {
       continue
     }
-    for (const { lcsLen, firstMatched, lastMatched } of computeWindowLcsBounds(window, extTokens)) {
+    for (const { lcsLen, firstMatched, lastMatched, pairs } of computeWindowLcsBounds(
+      window,
+      extTokens
+    )) {
       const ratio = lcsLen / m
       const density = lcsLen / (lastMatched - firstMatched + 1)
       if (ratio < FUZZY_ALIGNMENT_MIN_THRESHOLD || density < FUZZY_ALIGNMENT_MIN_DENSITY) {
@@ -147,8 +151,11 @@ export function findFuzzyLcsMatch(
       }
       const charStart = index.tokens[firstMatched]!.start
       const charEnd = index.tokens[lastMatched]!.end
+      const matchedPairs = claimIndexMap
+        ? pairs.map(([cIdx, sIdx]) => [claimIndexMap[cIdx]!, sIdx] as const)
+        : pairs
       if (
-        !passesFactGate(gate, index, charStart, charEnd, { ratio, isQuote: false }) ||
+        !passesFactGate(gate, index, charStart, charEnd, { ratio, isQuote: false, matchedPairs }) ||
         !hasCleanNumericUnitBoundary(index.sourceText, charStart, charEnd)
       ) {
         continue
@@ -173,13 +180,15 @@ export function findFuzzyLcsMatch(
   const charEnd = index.tokens[best.lastIdx]!.end
   const matchedText = index.sourceText.slice(charStart, charEnd)
   const status: PelagoAlignmentStatus =
-    best.score === 1 && best.lastIdx - best.firstIdx + 1 > m ? 'greater' : 'fuzzy'
+    !claimIndexMap && best.score === 1 && best.lastIdx - best.firstIdx + 1 > m ? 'greater' : 'fuzzy'
   return {
     charStart,
     charEnd,
     matchedText,
     alignmentStatus: status,
-    confidence: Number((status === 'greater' ? 0.92 : best.score * 0.9).toFixed(3)),
+    confidence: Number(
+      (status === 'greater' ? 0.92 : best.score * (claimIndexMap ? 0.85 : 0.9)).toFixed(3)
+    ),
     nextTokenCursor: best.lastIdx + 1
   }
 }

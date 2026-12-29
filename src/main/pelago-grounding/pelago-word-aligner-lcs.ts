@@ -1,4 +1,5 @@
 // Longest-common-subsequence windows over grounding tokens.
+import type { MatchedTokenPair } from './pelago-grounding-entity-gate'
 import { QUANTITY_NORM_PREFIX, type GroundingToken } from './pelago-grounding-tokenizer'
 
 export type LcsWindow = {
@@ -9,14 +10,19 @@ export type LcsWindow = {
   anyNumber: boolean
 }
 
-export type LcsBounds = { lcsLen: number; firstMatched: number; lastMatched: number }
+export type LcsBounds = {
+  lcsLen: number
+  firstMatched: number
+  lastMatched: number
+  pairs: readonly MatchedTokenPair[]
+}
 
 function sameToken(claimNorm: string, sourceNorm: string, anyNumber: boolean): boolean {
   return (
     claimNorm === sourceNorm ||
     (anyNumber &&
-      claimNorm.startsWith(QUANTITY_NORM_PREFIX) &&
-      sourceNorm.startsWith(QUANTITY_NORM_PREFIX))
+      ((claimNorm.startsWith(QUANTITY_NORM_PREFIX) && sourceNorm.startsWith(QUANTITY_NORM_PREFIX)) ||
+        (claimNorm.startsWith('@') && sourceNorm.startsWith('@'))))
   )
 }
 
@@ -86,6 +92,7 @@ export function computeWindowLcsBounds(
     let j = end
     let firstMatched = -1
     let lastMatched = -1
+    const reversedPairs: MatchedTokenPair[] = []
     while (i > 0 && j > 0) {
       if (isMatch(i, j)) {
         const srcIdx = window.start + j - 1
@@ -93,6 +100,7 @@ export function computeWindowLcsBounds(
           lastMatched = srcIdx
         }
         firstMatched = srcIdx
+        reversedPairs.push([i - 1, srcIdx])
         i -= 1
         j -= 1
       } else if (dp[(i - 1) * cols + j]! >= dp[i * cols + (j - 1)]!) {
@@ -101,7 +109,8 @@ export function computeWindowLcsBounds(
         j -= 1
       }
     }
-    return { lcsLen, firstMatched, lastMatched }
+    reversedPairs.reverse()
+    return { lcsLen, firstMatched, lastMatched, pairs: reversedPairs }
   }
 
   let earliestEnd = n

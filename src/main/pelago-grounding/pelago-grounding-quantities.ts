@@ -23,6 +23,7 @@ import {
   scaleDecimal
 } from './pelago-grounding-number-values'
 import { NON_QUANTITY_FIRST_CHARS, nonQuantityWordEnd } from './pelago-grounding-numeral-words'
+import { markCalendarDateQuantities } from './pelago-grounding-references'
 import { readUnit } from './pelago-grounding-units'
 
 export type { GroundingQuantity }
@@ -183,6 +184,7 @@ export function extractGroundingQuantities(text: string): GroundingQuantity[] {
     pos = Math.max(last.end, unit?.end ?? 0)
   }
   shareRangeUnits(text, quantities)
+  markCalendarDateQuantities(text, quantities)
   return quantities
 }
 

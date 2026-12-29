@@ -1,6 +1,7 @@
 // The number gate: a claim is grounded only by a source span with the same numbers, in the same order.
 import type { PelagoNumberDifference } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { GroundingQuantity } from './pelago-grounding-quantities'
+import { hasDateMention } from './pelago-grounding-references'
 import { headerUnits, type QuantityUnit } from './pelago-grounding-units'
 
 const NEARBY_CHARS = 6
@@ -41,47 +42,42 @@ function quantityRange(
   return [from, to]
 }
 
-/**
- * Compares the claim's quantities with every source quantity the span touches. A quantity the span only
- * touches counts in full, so a claim of `5` never passes on `50` or on `5` of a larger unit.
- */
-function findNumberDifference(
+function findNumberDifferenceInSlice(
   claim: readonly GroundingQuantity[],
-  source: readonly GroundingQuantity[],
+  sourceSlice: readonly GroundingQuantity[],
+  neighborBefore: GroundingQuantity | undefined,
+  neighborAfter: GroundingQuantity | undefined,
   spanStart: number,
   spanEnd: number
 ): PelagoNumberDifference | null {
-  const [from, to] = quantityRange(source, spanStart, spanEnd)
   let head = 0
   while (
     head < claim.length &&
-    from + head < to &&
-    sameQuantity(claim[head]!, source[from + head]!)
+    head < sourceSlice.length &&
+    sameQuantity(claim[head]!, sourceSlice[head]!)
   ) {
     head += 1
   }
-  if (head === claim.length && from + head === to) {
+  if (head === claim.length && head === sourceSlice.length) {
     return null
   }
   let tail = 0
   while (
     tail < claim.length - head &&
-    tail < to - from - head &&
-    sameQuantity(claim[claim.length - 1 - tail]!, source[to - 1 - tail]!)
+    tail < sourceSlice.length - head &&
+    sameQuantity(claim[claim.length - 1 - tail]!, sourceSlice[sourceSlice.length - 1 - tail]!)
   ) {
     tail += 1
   }
   const claimed = head < claim.length - tail ? claim[head]! : null
-  let found = from + head < to - tail ? source[from + head]! : null
+  let found = head < sourceSlice.length - tail ? sourceSlice[head]! : null
   if (claimed && !found) {
     // The source number often stands right beside the matched words; name it.
-    const after = source[to]
-    const before = source[from - 1]
     found =
-      after && after.start - spanEnd <= NEARBY_CHARS && !sameQuantity(after, claimed)
-        ? after
-        : before && spanStart - before.end <= NEARBY_CHARS && !sameQuantity(before, claimed)
-          ? before
+      neighborAfter && neighborAfter.start - spanEnd <= NEARBY_CHARS && !sameQuantity(neighborAfter, claimed)
+        ? neighborAfter
+        : neighborBefore && spanStart - neighborBefore.end <= NEARBY_CHARS && !sameQuantity(neighborBefore, claimed)
+          ? neighborBefore
           : null
   }
   return { claimNumber: claimed?.raw ?? null, sourceNumber: found?.raw ?? null }
@@ -102,15 +98,14 @@ function agree(a: QuantityUnit, b: QuantityUnit): boolean {
 function findUnitDifference(
   claim: readonly GroundingQuantity[],
   claimText: string,
-  source: readonly GroundingQuantity[],
+  sourceSlice: readonly GroundingQuantity[],
   sourceText: string,
   spanStart: number,
   spanEnd: number
 ): PelagoNumberDifference | null {
-  const [from] = quantityRange(source, spanStart, spanEnd)
   let header: string[] | null = null
   for (const [index, claimed] of claim.entries()) {
-    const found = source[from + index]!
+    const found = sourceSlice[index]!
     const unit = claimed.unit
     if (unit && found.unit ? agree(unit, found.unit) : !unit && !found.unit) {
       continue
@@ -151,12 +146,45 @@ export function findQuantityDifference(
   spanStart: number,
   spanEnd: number
 ): PelagoNumberDifference | null {
-  return (
-    findNumberDifference(claim.quantities, source.quantities, spanStart, spanEnd) ??
+  const [from, to] = quantityRange(source.quantities, spanStart, spanEnd)
+  const sourceSlice = source.quantities.slice(from, to)
+  const neighborBefore = source.quantities[from - 1]
+  const neighborAfter = source.quantities[to]
+  const strictDiff =
+    findNumberDifferenceInSlice(
+      claim.quantities,
+      sourceSlice,
+      neighborBefore,
+      neighborAfter,
+      spanStart,
+      spanEnd
+    ) ??
     findUnitDifference(
       claim.quantities,
       claim.text,
-      source.quantities,
+      sourceSlice,
+      source.sourceText,
+      spanStart,
+      spanEnd
+    )
+  if (!strictDiff || hasDateMention(claim.quantities) || !sourceSlice.some((q) => q.isDate)) {
+    return strictDiff
+  }
+  // When the claim omits the calendar date entirely, ignore calendar-date quantities inside the source span.
+  const nonDateSource = sourceSlice.filter((q) => !q.isDate)
+  return (
+    findNumberDifferenceInSlice(
+      claim.quantities,
+      nonDateSource,
+      neighborBefore,
+      neighborAfter,
+      spanStart,
+      spanEnd
+    ) ??
+    findUnitDifference(
+      claim.quantities,
+      claim.text,
+      nonDateSource,
       source.sourceText,
       spanStart,
       spanEnd

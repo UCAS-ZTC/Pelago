@@ -32,6 +32,8 @@ import type { AutomationHostCatalogEntry } from '../hosts/automation-host-catalo
 export type AutomationsListPanelProps = {
   tabs: React.ReactNode
   notice: React.ReactNode
+  /** Collapsible "which one to use when" guide shown above the list. */
+  guide?: React.ReactNode
   hasListItems: boolean
   hasFilteredListItems: boolean
   listSearchQuery: string

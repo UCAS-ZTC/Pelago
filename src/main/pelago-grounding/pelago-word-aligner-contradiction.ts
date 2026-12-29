@@ -1,6 +1,7 @@
 // Among similar statements a claim about one can match another: `B is done` fits `A is done` as well as `B is not done`.
 import type { PelagoNumberDifference } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { passesFactGate, type FactGate } from './pelago-grounding-fact-gate'
+import { isCoveredByReferences } from './pelago-grounding-references'
 import { firstTokenAtOrAfterChar, type GroundingToken } from './pelago-grounding-tokenizer'
 import type { SourceAlignmentIndex } from './pelago-word-aligner'
 import { computeWindowLcsBounds, computeWindowLcsLength } from './pelago-word-aligner-lcs'
@@ -53,11 +54,11 @@ export function findContradictingStatement(
     claimTokens
   )
   const checked = new Set<number>()
-  for (const { norm } of claimTokens) {
-    if (inAccepted.has(norm)) {
+  for (const token of claimTokens) {
+    if (inAccepted.has(token.norm) || isCoveredByReferences(token, gate.claimRefs ?? [])) {
       continue
     }
-    for (const position of (positionsByNorm.get(norm) ?? []).slice(0, MAX_CHECKED_STATEMENTS)) {
+    for (const position of (positionsByNorm.get(token.norm) ?? []).slice(0, MAX_CHECKED_STATEMENTS)) {
       const statement = statementAround(index, position)
       if (checked.has(statement.start) || isAccepted(tokens[position]!)) {
         continue

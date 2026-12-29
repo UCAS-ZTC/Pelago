@@ -11,6 +11,11 @@ import {
   type GroundingFacts
 } from './pelago-grounding-fact-gate'
 import {
+  extractValidClaimReferences,
+  hasEnoughCoreTokens,
+  stripValidReferenceTokens
+} from './pelago-grounding-references'
+import {
   firstTokenAtOrAfterChar,
   tokenizeForGrounding,
   type GroundingToken
@@ -127,7 +132,8 @@ function findExactTokenSequence(
   extTokens: readonly GroundingToken[],
   gate: FactGate,
   tokenCursor: number,
-  coverage = 1
+  coverage = 1,
+  claimIndexMap?: readonly number[]
 ): AlignmentResult | null {
   const firstPositions = index.positionsByNorm.get(extTokens[0]!.norm)
   if (!firstPositions || firstPositions.length === 0) {
@@ -155,10 +161,14 @@ function findExactTokenSequence(
       const charStart = index.tokens[startPos]!.start
       const charEnd = index.tokens[startPos + m - 1]!.end
       const matchedText = index.sourceText.slice(charStart, charEnd)
+      const matchedPairs = claimIndexMap
+        ? Array.from({ length: m }, (_, j) => [claimIndexMap[j]!, startPos + j] as const)
+        : undefined
       if (
         !passesFactGate(gate, index, charStart, charEnd, {
           ratio: coverage,
-          isQuote: coverage === 1
+          isQuote: coverage === 1 && !claimIndexMap,
+          ...(matchedPairs ? { matchedPairs } : {})
         }) ||
         !hasCleanNumericUnitBoundary(index.sourceText, charStart, charEnd)
       ) {
@@ -199,7 +209,8 @@ function findBoundaryAdjustedMatch(
         continue
       }
       const sub = extTokens.slice(trimLeft, m - trimRight)
-      const hit = findExactTokenSequence(index, sub, gate, tokenCursor, subLen / m)
+      const indexMap = Array.from({ length: subLen }, (_, j) => trimLeft + j)
+      const hit = findExactTokenSequence(index, sub, gate, tokenCursor, subLen / m, indexMap)
       if (!hit) {
         continue
       }
@@ -211,6 +222,35 @@ function findBoundaryAdjustedMatch(
     }
   }
   return null
+}
+
+/** Tier 3b: aligns a claim whose referential words (`that day`, `the store`, `it`, or Chinese equivalents) refer to context in the source. */
+function findReferenceAdjustedMatch(
+  index: SourceAlignmentIndex,
+  extTokens: readonly GroundingToken[],
+  gate: FactGate,
+  tokenCursor: number
+): AlignmentResult | null {
+  const refs = gate.claimRefs ?? []
+  if (refs.length === 0) {
+    return null
+  }
+  const { coreTokens, coreToOriginal } = stripValidReferenceTokens(extTokens, refs)
+  if (coreTokens.length >= extTokens.length || !hasEnoughCoreTokens(coreTokens)) {
+    return null
+  }
+  const exactCore = findExactTokenSequence(
+    index,
+    coreTokens,
+    gate,
+    tokenCursor,
+    coreTokens.length / extTokens.length,
+    coreToOriginal
+  )
+  if (exactCore) {
+    return { ...exactCore, alignmentStatus: 'fuzzy', confidence: 0.85 }
+  }
+  return findFuzzyLcsMatch(index, coreTokens, gate, tokenCursor, false, coreToOriginal)
 }
 
 /**
@@ -232,13 +272,16 @@ export function alignExtractionToSource(
 
   const gate = openFactGate(trimmed)
   const extTokens = tokenizeForGrounding(trimmed, gate)
+  gate.claimTokens = extTokens
+  gate.claimRefs = extractValidClaimReferences(trimmed, index.sourceText, index.quantities)
   const hit =
     findRawExactSubstring(index, gate, tokenCursor) ??
     (extTokens.length === 0
       ? null
       : (findExactTokenSequence(index, extTokens, gate, tokenCursor) ??
         findBoundaryAdjustedMatch(index, extTokens, gate, tokenCursor) ??
-        findFuzzyLcsMatch(index, extTokens, gate, tokenCursor)))
+        findFuzzyLcsMatch(index, extTokens, gate, tokenCursor) ??
+        findReferenceAdjustedMatch(index, extTokens, gate, tokenCursor)))
   const contradiction =
     hit && (hit.alignmentStatus === 'lesser' || hit.alignmentStatus === 'fuzzy')
       ? findContradictingStatement(index, extTokens, gate, {
@@ -255,6 +298,12 @@ export function alignExtractionToSource(
   if (!gate.difference && gate.quantities.length > 0) {
     // A changed number can leave too few equal words in a short claim; look again for the passage it came from.
     findFuzzyLcsMatch(index, extTokens, gate, tokenCursor, true)
+    if (!gate.difference && (gate.claimRefs?.length ?? 0) > 0) {
+      const { coreTokens, coreToOriginal } = stripValidReferenceTokens(extTokens, gate.claimRefs!)
+      if (coreTokens.length < extTokens.length && hasEnoughCoreTokens(coreTokens)) {
+        findFuzzyLcsMatch(index, coreTokens, gate, tokenCursor, true, coreToOriginal)
+      }
+    }
   }
   return {
     ...ungroundedResult(tokenCursor),

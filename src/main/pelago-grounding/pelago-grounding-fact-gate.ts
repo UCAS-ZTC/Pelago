@@ -1,5 +1,6 @@
 // The fact gate: a passage grounds a claim only when numbers, units, negations and opposites are the same in both.
 import type { PelagoNumberDifference } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
+import { findEntityDifference, type MatchedTokenPair } from './pelago-grounding-entity-gate'
 import { findQuantityDifference } from './pelago-grounding-number-gate'
 import {
   extractPolarityTerms,
@@ -9,6 +10,8 @@ import {
   type PolarityTerm
 } from './pelago-grounding-polarity'
 import { extractGroundingQuantities, type GroundingQuantity } from './pelago-grounding-quantities'
+import type { ReferenceSpan } from './pelago-grounding-references'
+import type { GroundingToken } from './pelago-grounding-tokenizer'
 
 export type GroundingFacts = {
   quantities: readonly GroundingQuantity[]
@@ -18,8 +21,11 @@ export type GroundingFacts = {
 /** State of the gate for one claim; keeps the difference seen in the closest refused passage. */
 export type FactGate = GroundingFacts & {
   claimText: string
+  claimTokens?: readonly GroundingToken[]
+  claimRefs?: readonly ReferenceSpan[]
   difference: PelagoNumberDifference | null
   differenceRatio: number
+  differenceFromEntity?: boolean
 }
 
 export function readFacts(text: string): GroundingFacts {
@@ -30,7 +36,10 @@ export function openFactGate(claimText: string): FactGate {
   return { claimText, ...readFacts(claimText), difference: null, differenceRatio: 0 }
 }
 
-type GatedSource = GroundingFacts & { sourceText: string }
+type GatedSource = GroundingFacts & {
+  sourceText: string
+  tokens?: readonly GroundingToken[]
+}
 
 /** An exact quote can only change its meaning by what it leaves out in front, behind, or in a cut word. */
 function findCutPolarity(
@@ -76,9 +85,9 @@ export function passesFactGate(
   source: GatedSource,
   start: number,
   end: number,
-  match: { ratio: number; isQuote: boolean }
+  match: { ratio: number; isQuote: boolean; matchedPairs?: readonly MatchedTokenPair[] }
 ): boolean {
-  const difference =
+  const coreDifference =
     findQuantityDifference(
       { text: gate.claimText, quantities: gate.quantities },
       source,
@@ -88,9 +97,31 @@ export function passesFactGate(
     (match.isQuote
       ? findCutPolarity(gate, source, start, end)
       : findWordingDifference(gate, source, start, end))
-  if (difference && match.ratio > gate.differenceRatio) {
+  const entityDifference =
+    coreDifference || match.isQuote || !match.matchedPairs || !gate.claimTokens || !source.tokens
+      ? null
+      : findEntityDifference({
+          claimText: gate.claimText,
+          claimTokens: gate.claimTokens,
+          claimQuantities: gate.quantities,
+          claimPolarity: gate.polarity,
+          claimRefs: gate.claimRefs ?? [],
+          sourceText: source.sourceText,
+          sourceTokens: source.tokens,
+          sourceQuantities: source.quantities,
+          sourcePolarity: source.polarity,
+          matchedPairs: match.matchedPairs
+        })
+  const difference = coreDifference ?? entityDifference
+  const fromEntity = coreDifference === null && entityDifference !== null
+  if (
+    difference &&
+    (match.ratio > gate.differenceRatio ||
+      (!fromEntity && gate.differenceFromEntity && match.ratio >= gate.differenceRatio))
+  ) {
     gate.difference = difference
     gate.differenceRatio = match.ratio
+    gate.differenceFromEntity = fromEntity
   }
   return difference === null
 }
