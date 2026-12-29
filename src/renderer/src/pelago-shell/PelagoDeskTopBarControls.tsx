@@ -1,18 +1,12 @@
 // Inline session switcher (+ new chat/thread/terminal) and pane controls hosted in PelagoTopBar for Employee Desks and Channels.
-import {
-  ChevronDown,
-  FileText,
-  MessageSquarePlus,
-  Plus,
-  ShieldOff,
-  SquareSplitVertical,
-  Terminal
-} from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { ChevronDown, MessageSquarePlus, ShieldOff, SquareSplitVertical, Terminal } from 'lucide-react'
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import { botErrorMessage } from '@/components/bots/bot-presentation'
+import { useBotOwnChatTree } from '@/components/bots/use-bot-chat-tree'
+import { useFinishedTaskFoldContext } from '@/components/bots/use-finished-task-chats'
 import { useBotForChatTab } from '@/components/bots/bot-workspace'
-import { useBotNewChatLaunch } from '@/components/bots/use-bot-new-chat-launch'
 import { NativeChatSettingsButton } from '@/components/native-chat/appearance/NativeChatSettingsButton'
 import { useRevokeToolPermissions } from '@/components/native-chat/pane/actions/use-revoke-tool-permissions'
 import { runNativeChatSplitTarget } from '@/components/native-chat/pane/routing/native-chat-layout-actions'
@@ -21,7 +15,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
@@ -33,87 +26,12 @@ import { useAppStore } from '@/store/index'
 import type { Bot } from '../../../shared/bot-types'
 import type { BotGroup } from '../../../shared/bots/bot-group'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
+import {
+  countPelagoDeskVisibleTabs,
+  PelagoDeskBotChatsMenuSection,
+  PelagoDeskBotSessionActions
+} from './PelagoDeskBotChatsMenuSection'
 import { useIsSingleLeafBotDesk } from './use-pelago-desk-tab-strip'
-
-function BotSessionActions({
-  bot,
-  groupId,
-  activeSession
-}: {
-  bot: Bot
-  groupId: string | undefined
-  activeSession: { sessionId: string; agent: string; executionHostId?: ExecutionHostId } | null
-}) {
-  const t = useTranslate()
-  const offline = useBotHostOffline(bot.hostId)
-  const { newHomeChat, startSideChat } = useBotNewChatLaunch(bot)
-  const openNewTerminal = useAppStore((s) => s.openNewTerminalTabInActiveWorkspace)
-  const openNewMarkdown = useAppStore((s) => s.openNewMarkdownInActiveWorkspace)
-  const revokePermissions = useRevokeToolPermissions(
-    activeSession?.sessionId ?? '',
-    activeSession?.executionHostId,
-    activeSession?.agent
-  )
-
-  return (
-    <>
-      <DropdownMenuLabel>
-        {t('pelago.desk.sessionMenuLabel', 'Desk conversations')}
-      </DropdownMenuLabel>
-      <DropdownMenuItem disabled={offline} onSelect={() => void newHomeChat()}>
-        <MessageSquarePlus className="size-3.5" aria-hidden />
-        <span>{t('bots.newHomeChat.action', 'New Home Chat')}</span>
-      </DropdownMenuItem>
-      <DropdownMenuItem disabled={offline} onSelect={() => startSideChat(bot.agent)}>
-        <Plus className="size-3.5" aria-hidden />
-        <span>{t('pelago.desk.newSideChat', 'New side chat')}</span>
-      </DropdownMenuItem>
-      <DropdownMenuSeparator />
-      <DropdownMenuItem
-        disabled={offline || !groupId}
-        onSelect={() => {
-          if (!groupId) {
-            return
-          }
-          void openNewTerminal(groupId).catch((err: unknown) =>
-            toast.error(err instanceof Error ? err.message : String(err))
-          )
-        }}
-      >
-        <Terminal className="size-3.5" aria-hidden />
-        <span>{t('pelago.desk.openTerminal', 'Open terminal')}</span>
-      </DropdownMenuItem>
-      <DropdownMenuItem
-        disabled={offline || !groupId}
-        onSelect={() => {
-          if (!groupId) {
-            return
-          }
-          void openNewMarkdown(groupId).catch((err: unknown) =>
-            toast.error(err instanceof Error ? err.message : String(err))
-          )
-        }}
-      >
-        <FileText className="size-3.5" aria-hidden />
-        <span>{t('pelago.desk.newNote', 'New Markdown note')}</span>
-      </DropdownMenuItem>
-      {activeSession && revokePermissions.supported ? (
-        <>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            disabled={offline || revokePermissions.pending}
-            onSelect={() => void revokePermissions.revoke()}
-          >
-            <ShieldOff className="size-3.5" aria-hidden />
-            <span>
-              {t('components.native-chat.revokeToolPermissions', 'Revoke Tool Permissions')}
-            </span>
-          </DropdownMenuItem>
-        </>
-      ) : null}
-    </>
-  )
-}
 
 function GroupSessionActions({
   group,
@@ -178,40 +96,54 @@ export function PelagoDeskSessionPill({
   worktreeId: string | null
 }): React.JSX.Element | null {
   const t = useTranslate()
-  const { groupId, tabCount, activeSessionId, activeSessionAgent, activeSessionHostId } =
-    useAppStore(
-      useShallow((state) => {
-        if (!worktreeId) {
-          return {
-            groupId: undefined,
-            tabCount: 0,
-            activeSessionId: null,
-            activeSessionAgent: undefined,
-            activeSessionHostId: undefined
-          }
-        }
-        const groups = state.groupsByWorktree[worktreeId]
-        const activeGroupId = state.activeGroupIdByWorktree[worktreeId] ?? groups?.[0]?.id
-        const activeGroup = groups?.find((g) => g.id === activeGroupId) ?? groups?.[0]
-        const tabs = state.unifiedTabsByWorktree[worktreeId]
-        const activeTabId = activeGroup?.activeTabId
-        const activeTab =
-          (activeTabId ? tabs?.find((entry) => entry.id === activeTabId) : undefined) ??
-          (activeGroupId
-            ? tabs?.find(
-                (entry) => entry.groupId === activeGroupId && entry.contentType === 'agent-session'
-              )
-            : undefined)
-        const sessionTab = activeTab?.contentType === 'agent-session' ? activeTab : undefined
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [showFinished, setShowFinished] = useState(false)
+  const botChatTree = useBotOwnChatTree(activeBot)
+  const { groupId, tabs, activeSessionId, activeSessionAgent, activeSessionHostId } = useAppStore(
+    useShallow((state) => {
+      if (!worktreeId) {
         return {
-          groupId: activeGroupId,
-          tabCount: tabs?.length ?? 0,
-          activeSessionId: sessionTab?.entityId ?? activeBot?.chatSessionId ?? null,
-          activeSessionAgent: sessionTab?.agentSessionAgent ?? activeBot?.agent,
-          activeSessionHostId: sessionTab?.executionHostId
+          groupId: undefined,
+          tabs: undefined,
+          activeSessionId: null,
+          activeSessionAgent: undefined,
+          activeSessionHostId: undefined
         }
-      })
-    )
+      }
+      const groups = state.groupsByWorktree[worktreeId]
+      const activeGroupId = state.activeGroupIdByWorktree[worktreeId] ?? groups?.[0]?.id
+      const activeGroupObj = groups?.find((g) => g.id === activeGroupId) ?? groups?.[0]
+      const worktreeTabs = state.unifiedTabsByWorktree[worktreeId]
+      const activeTabId = activeGroupObj?.activeTabId
+      const activeTab =
+        (activeTabId ? worktreeTabs?.find((entry) => entry.id === activeTabId) : undefined) ??
+        (activeGroupId
+          ? worktreeTabs?.find(
+              (entry) => entry.groupId === activeGroupId && entry.contentType === 'agent-session'
+            )
+          : undefined)
+      const sessionTab = activeTab?.contentType === 'agent-session' ? activeTab : undefined
+      return {
+        groupId: activeGroupId,
+        tabs: worktreeTabs,
+        activeSessionId: sessionTab?.entityId ?? activeBot?.chatSessionId ?? null,
+        activeSessionAgent: sessionTab?.agentSessionAgent ?? activeBot?.agent,
+        activeSessionHostId: sessionTab?.executionHostId
+      }
+    })
+  )
+  const extraActive = useMemo(
+    () => (activeSessionId ? [activeSessionId] : []),
+    [activeSessionId]
+  )
+  const foldCtx = useFinishedTaskFoldContext(activeBot, botChatTree.chats, {
+    alwaysTrackWorkspaceActiveTabs: true,
+    extraActiveSessionIds: extraActive
+  })
+  const tabCount = useMemo(
+    () => (activeBot ? countPelagoDeskVisibleTabs(tabs, botChatTree.chats, foldCtx) : (tabs?.length ?? 0)),
+    [tabs, activeBot, botChatTree.chats, foldCtx]
+  )
   const activeSession =
     activeBot && activeSessionId && activeSessionAgent
       ? {
@@ -232,7 +164,16 @@ export function PelagoDeskSessionPill({
       : t('pelago.desk.channelMain', 'Main channel')
 
   return (
-    <DropdownMenu modal={false}>
+    <DropdownMenu
+      open={menuOpen}
+      onOpenChange={(next) => {
+        setMenuOpen(next)
+        if (!next) {
+          setShowFinished(false)
+        }
+      }}
+      modal={false}
+    >
       <DropdownMenuTrigger asChild>
         <button
           type="button"
@@ -242,16 +183,33 @@ export function PelagoDeskSessionPill({
         >
           <span className="hidden sm:inline">{label}</span>
           {tabCount > 1 ? (
-            <span className="rounded-full bg-muted px-1 font-mono text-3xs text-muted-foreground tabular-nums">
+            <span
+              data-pelago-desk-session-count=""
+              className="rounded-full bg-muted px-1 font-mono text-3xs text-muted-foreground tabular-nums"
+            >
               {tabCount}
             </span>
           ) : null}
           <ChevronDown className="size-3 text-muted-foreground" aria-hidden />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
+      <DropdownMenuContent align="start" className="w-64 max-w-[calc(100vw-2rem)]">
         {activeBot ? (
-          <BotSessionActions bot={activeBot} groupId={groupId} activeSession={activeSession} />
+          <>
+            <PelagoDeskBotChatsMenuSection
+              bot={activeBot}
+              chats={botChatTree.chats}
+              foldCtx={foldCtx}
+              activeSessionId={activeSessionId}
+              showFinished={showFinished}
+              onToggleFinished={() => setShowFinished((open) => !open)}
+            />
+            <PelagoDeskBotSessionActions
+              bot={activeBot}
+              groupId={groupId}
+              activeSession={activeSession}
+            />
+          </>
         ) : null}
         {!activeBot && activeGroup ? (
           <GroupSessionActions

@@ -29,6 +29,10 @@ import {
   type RenderedTabStrip,
   stripSizeClassName
 } from './rendered-tab-strip'
+import {
+  FinishedTaskTabsDropdown,
+  type FoldedFinishedTaskTabEntry
+} from '../FinishedTaskTabsDropdown'
 
 const LazyTabBarNewTabMenuContent = lazyWithRetry(
   () =>
@@ -65,7 +69,9 @@ export function renderTabBarSurface(
     itemActions,
     surfaceRef,
     bot,
-    botGroup
+    botGroup,
+    foldedFinishedTasks,
+    onSelectFinishedTask
   }: {
     props: TabBarProps
     runtime: TabBarRuntimeModel
@@ -82,6 +88,8 @@ export function renderTabBarSurface(
     bot: Bot | null
     /** Set in a group's home, where the menu leads with a new thread. */
     botGroup: BotGroup | null
+    foldedFinishedTasks?: readonly FoldedFinishedTaskTabEntry[]
+    onSelectFinishedTask?: (entry: FoldedFinishedTaskTabEntry) => void
   },
   t: Translate = translate
 ): React.JSX.Element {
@@ -219,6 +227,12 @@ export function renderTabBarSurface(
             {t('auto.components.tab.bar.TabBar.232e075b07', 'Scroll tabs right')}
           </TooltipContent>
         </Tooltip>
+      ) : null}
+      {foldedFinishedTasks && foldedFinishedTasks.length > 0 && onSelectFinishedTask ? (
+        <FinishedTaskTabsDropdown
+          entries={foldedFinishedTasks}
+          onSelect={onSelectFinishedTask}
+        />
       ) : null}
       <DropdownMenu
         open={newTabMenuOpen}

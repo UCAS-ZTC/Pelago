@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { AttachedWorktreeCards } from '@/components/sidebar/AttachedWorktreeCards'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
@@ -32,6 +32,8 @@ import { openBotSession } from './bot-session-open'
 import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
 import { useBotsRevealRequest } from './bots-sidebar-reveal-context'
 import { BotSidebarOlderToggle } from './BotSidebarOlderChats'
+import { FinishedTaskChatsSection } from './FinishedTaskChatsToggle'
+import { splitBotSidebarFinishedTasks, useFinishedTaskFoldContext } from './use-finished-task-chats'
 import {
   useBotHomeFrontTab,
   useBotSidebarOlderChats,
@@ -54,6 +56,8 @@ export function BotSidebarChats({
   onStep,
   showOlder,
   onToggleOlder,
+  showFinishedTasks,
+  onToggleFinishedTasks,
   onOpen
 }: {
   bot: Bot
@@ -68,9 +72,14 @@ export function BotSidebarChats({
   onStep: (chatId: string, steps: number) => void
   showOlder: boolean
   onToggleOlder: () => void
+  showFinishedTasks?: boolean
+  onToggleFinishedTasks?: () => void
   onOpen: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const [localShowFinished, setLocalShowFinished] = useState(false)
+  const finishedOpen = showFinishedTasks ?? localShowFinished
+  const toggleFinished = onToggleFinishedTasks ?? (() => setLocalShowFinished((open) => !open))
   const { chats: rawChats, workspaceChats } = tree
   const pendingDeletedKeys = usePendingDeletedChatKeys()
   const chats = useMemo(
@@ -140,10 +149,15 @@ export function BotSidebarChats({
         : null,
     [reveal, revealWorker]
   )
+  const foldCtx = useFinishedTaskFoldContext(bot, chats)
+  const { active: activeViews, finishedTasks: finishedViews } = useMemo(
+    () => splitBotSidebarFinishedTasks(view.chats, chats, foldCtx),
+    [view.chats, chats, foldCtx]
+  )
   const { recent, older } = useBotSidebarOlderChats({
     bot,
     entryKey: botSidebarEntryKey(bot),
-    views: view.chats,
+    views: activeViews,
     readChats: chats,
     workspaces: allWorkspaces,
     workspaceChats,
@@ -245,6 +259,17 @@ export function BotSidebarChats({
     // `contents`, so the rows stay the parent's flex children; it only watches the pointer and focus.
     <div ref={holdRef} className="contents" {...holdHandlers}>
       {rows}
+      <FinishedTaskChatsSection
+        count={finishedViews.length}
+        open={finishedOpen}
+        onToggle={toggleFinished}
+        variant="sidebar"
+        toggleDataAttr="data-bot-sidebar-finished-toggle"
+        listDataAttr="data-bot-sidebar-finished-list"
+        listClassName="gap-1"
+      >
+        {finishedViews.map((chatView) => chatRow(chatView, true))}
+      </FinishedTaskChatsSection>
       {view.stray.length > 0 ? (
         <AttachedWorktreeCards
           roots={view.stray}

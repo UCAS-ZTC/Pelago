@@ -1,5 +1,16 @@
+import type { PelagoDelegationStatus } from '../ztc-bots/pelago-delegation-contract'
+
 /** How a chat is printed and named in `--chat`; `--chat` takes it with or without the prefix. */
 export const BOT_CHAT_ID_PREFIX = 'chat:'
+
+/** Marker attached when a bot chat belongs to a delegated task in a terminal state. */
+export type BotChatRowFinishedTask = {
+  delegationId: string
+  status: PelagoDelegationStatus
+  finishedAt: number
+  /** True when the finished-task chat folds away from the default list. */
+  folded: boolean
+}
 
 /** One of a bot's chats, as `orca bot chats` lists it; `id` is its Orca session id, for `--chat`. */
 export type BotChatRow = {
@@ -16,6 +27,8 @@ export type BotChatRow = {
   closed: boolean
   /** Why a closed chat takes no mail; absent while it takes mail, and from an older host. */
   reason?: BotChatUnreachable
+  /** Set when this chat belongs to a delegated task in a terminal state. */
+  finishedTask?: BotChatRowFinishedTask
 }
 
 /** Why one of a bot's chats takes no mail, from the delivery check's own refusal. */

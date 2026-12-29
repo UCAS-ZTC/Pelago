@@ -29,6 +29,14 @@ import {
 } from './model/pinned-home-tab'
 import { resolveRenderedTabStrip } from './strip/rendered-tab-strip'
 import type { TabPinOptions } from '@/store/slices/tabs/tabs-slice-contract'
+import { useBotOwnChatTree } from '../bots/use-bot-chat-tree'
+import { openBotSession } from '../bots/bot-session-open'
+import {
+  indexChatsBySessionId,
+  useFinishedTaskFoldContext
+} from '../bots/use-finished-task-chats'
+import { shouldFoldFinishedTaskChat } from '../../../../shared/bots/bot-finished-task-chats'
+import type { FoldedFinishedTaskTabEntry } from './FinishedTaskTabsDropdown'
 
 const EMPTY_ROWS: readonly ClientHostedBrowserRow[] = []
 const itemIdOf = (item: TabBarItem): string => item.id
@@ -81,14 +89,106 @@ function TabBarInner(props: TabBarProps): React.JSX.Element {
     () => findPinnedHomeTabId(projectedItems.orderedItems, homeBotFor),
     [projectedItems.orderedItems, homeBotFor]
   )
+  const botChatTree = useBotOwnChatTree(bot)
+  const activeTabEntityId = useMemo(() => {
+    const activeItem = projectedItems.orderedItems.find(
+      (item) => item.id === projectedItems.activeVisibleTabId
+    )
+    return activeItem?.type === 'agent-session' ? activeItem.data.entityId : null
+  }, [projectedItems.orderedItems, projectedItems.activeVisibleTabId])
+  const extraActiveSessionIds = useMemo(
+    () => (activeTabEntityId ? [activeTabEntityId] : []),
+    [activeTabEntityId]
+  )
+  const foldCtx = useFinishedTaskFoldContext(bot, botChatTree.chats, {
+    alwaysTrackWorkspaceActiveTabs: true,
+    extraActiveSessionIds
+  })
+  const { visibleOrderedItems, foldedFinishedTasks } = useMemo(() => {
+    if (!bot || botChatTree.chats.length === 0) {
+      return {
+        visibleOrderedItems: projectedItems.orderedItems,
+        foldedFinishedTasks: [] as FoldedFinishedTaskTabEntry[]
+      }
+    }
+    const chatBySessionId = indexChatsBySessionId(botChatTree.chats)
+    const visible: TabBarItem[] = []
+    const foldedByChatId = new Map<string, FoldedFinishedTaskTabEntry>()
+    const visibleChatIds = new Set<string>()
+    for (const item of projectedItems.orderedItems) {
+      if (
+        item.type !== 'agent-session' ||
+        item.id === pinnedHomeId ||
+        item.isPinned ||
+        item.id === projectedItems.activeVisibleTabId
+      ) {
+        visible.push(item)
+        if (item.type === 'agent-session') {
+          const matched = chatBySessionId.get(item.data.entityId)
+          visibleChatIds.add(matched?.chatId ?? item.data.entityId)
+        }
+        continue
+      }
+      const chat = chatBySessionId.get(item.data.entityId)
+      if (chat && shouldFoldFinishedTaskChat({ ...chat, isPinned: item.isPinned }, foldCtx)) {
+        foldedByChatId.set(chat.chatId, {
+          chatId: chat.chatId,
+          title: item.data.customLabel?.trim() || chat.title || item.data.label,
+          finishedAt: chat.finishedTask!.finishedAt,
+          lastActiveAt: chat.lastActiveAt,
+          unifiedTabId: item.unifiedTabId,
+          visibleTabId: item.id
+        })
+      } else {
+        visible.push(item)
+        visibleChatIds.add(chat?.chatId ?? item.data.entityId)
+      }
+    }
+    for (const chat of botChatTree.chats) {
+      if (
+        !chat.closed &&
+        !visibleChatIds.has(chat.chatId) &&
+        !foldedByChatId.has(chat.chatId) &&
+        shouldFoldFinishedTaskChat(chat, foldCtx)
+      ) {
+        foldedByChatId.set(chat.chatId, {
+          chatId: chat.chatId,
+          title: chat.title,
+          finishedAt: chat.finishedTask!.finishedAt,
+          lastActiveAt: chat.lastActiveAt
+        })
+      }
+    }
+    const entries = [...foldedByChatId.values()].sort(
+      (a, b) =>
+        b.finishedAt - a.finishedAt ||
+        b.lastActiveAt - a.lastActiveAt ||
+        (a.chatId < b.chatId ? -1 : a.chatId > b.chatId ? 1 : 0)
+    )
+    return { visibleOrderedItems: visible, foldedFinishedTasks: entries }
+  }, [
+    bot,
+    botChatTree.chats,
+    projectedItems.orderedItems,
+    projectedItems.activeVisibleTabId,
+    pinnedHomeId,
+    foldCtx
+  ])
+  const visibleSortableIds = useMemo(
+    () =>
+      foldedFinishedTasks.length === 0
+        ? projectedItems.sortableIds
+        : visibleOrderedItems.map((item) => item.id),
+    [foldedFinishedTasks.length, projectedItems.sortableIds, visibleOrderedItems]
+  )
   // Why memoized: dnd-kit re-renders every tab in a context whose items array changes identity.
   const orderedItems = useMemo(
-    () => withPinnedHomeFirst(projectedItems.orderedItems, pinnedHomeId, itemIdOf),
-    [projectedItems.orderedItems, pinnedHomeId]
+    () => withPinnedHomeFirst(visibleOrderedItems, pinnedHomeId, itemIdOf),
+    [visibleOrderedItems, pinnedHomeId]
   )
   const sortableIds = useMemo(
-    () => withPinnedHomeFirst(projectedItems.sortableIds, pinnedHomeId, idOf),
-    [projectedItems.sortableIds, pinnedHomeId]
+    () => withPinnedHomeFirst(visibleSortableIds, pinnedHomeId, idOf),
+    [visibleSortableIds, pinnedHomeId]
   )
   const reorderedDropIndicators = useMemo(
     () =>
@@ -103,6 +203,22 @@ function TabBarInner(props: TabBarProps): React.JSX.Element {
     sortableIds,
     dropIndicatorByVisibleId: reorderedDropIndicators ?? projectedItems.dropIndicatorByVisibleId
   }
+  const onSelectFinishedTask = useCallback(
+    (entry: FoldedFinishedTaskTabEntry) => {
+      if (entry.unifiedTabId && props.onActivateAgentSession) {
+        props.onActivateAgentSession(entry.unifiedTabId)
+        return
+      }
+      if (entry.visibleTabId) {
+        props.onActivate(entry.visibleTabId)
+        return
+      }
+      if (bot) {
+        openBotSession(bot, entry.chatId)
+      }
+    },
+    [bot, props]
+  )
   const pinnedSortableIds = useMemo(() => (pinnedHomeId ? [pinnedHomeId] : []), [pinnedHomeId])
   const stripSortableIds = useMemo(
     () => stripSortableIdsWithoutPinnedHome(sortableIds, pinnedHomeId),
@@ -185,7 +301,9 @@ function TabBarInner(props: TabBarProps): React.JSX.Element {
       itemActions,
       surfaceRef,
       bot,
-      botGroup
+      botGroup,
+      foldedFinishedTasks,
+      onSelectFinishedTask
     },
     t
   )

@@ -2360,6 +2360,10 @@
     },
     "host": {
       "botWorkspaceUnavailable": "This employee’s workspace isn’t available here now, so the page can’t open in it."
+    },
+    "chats": {
+      "finishedTasksGroup": "Finished tasks ({{count}})",
+      "finishedTasksListAria": "Finished task chats"
     }
   },
   "browser": {
@@ -3087,7 +3091,8 @@
       "engineBuiltIn": "Pelago, with your connected models",
       "recentFiles": "Recent files",
       "recentFilesFailed": "Could not list the files just now.",
-      "recentFilesEmpty": "No files yet. Documents, tables and slides this employee makes appear here."
+      "recentFilesEmpty": "No files yet. Documents, tables and slides this employee makes appear here.",
+      "openChatsLabel": "Active chats"
     },
     "whatsNew": {
       "pill": "What's new",

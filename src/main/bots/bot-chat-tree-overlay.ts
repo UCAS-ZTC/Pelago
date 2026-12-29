@@ -3,6 +3,7 @@
 import type { AgentStatusIpcPayload } from '../../shared/agent-status/contracts/agent-status-ipc-payload'
 import type { AgentListVerdict } from '../../shared/agent-status/presentation/agent-list-status'
 import type { BotChatFacts } from '../../shared/bots/bot-chat-tree-model'
+import type { BotChatFinishedTask } from '../../shared/bots/bot-finished-task-chats'
 import type { BotChatBaseChat, BotChatInputs } from './bot-chat-tree-base'
 import { chatLive, chatReadUnread, terminalRunChats } from './bot-chat-tree-rows'
 
@@ -18,12 +19,14 @@ export function overlayBotChats(
     tabTitles: ReadonlyMap<string, string>
     tabbed: ReadonlySet<string>
     unseen: ReadonlySet<string>
+    finishedTasks?: ReadonlyMap<string, BotChatFinishedTask>
   }
 ): BotChatFacts[] {
   const shown = chats.filter((chat) => !chat.empty || live.tabbed.has(chat.chatId))
   return [
     ...shown.map((chat): BotChatFacts => {
       const status = live.rowByPaneKey.get(chat.paneKey)
+      const finishedTask = live.finishedTasks?.get(chat.chatId)
       return {
         chatId: chat.chatId,
         title: chat.home ? chat.title : live.tabTitles.get(chat.chatId) || chat.title,
@@ -41,7 +44,8 @@ export function overlayBotChats(
         ...(chat.closed ? { closedAt: chat.lastActiveAt } : {}),
         ...(chat.preview ? { preview: chat.preview } : {}),
         tab: live.tabbed.has(chat.chatId),
-        ...(live.unseen.has(chat.chatId) ? { unseen: true } : {})
+        ...(live.unseen.has(chat.chatId) ? { unseen: true } : {}),
+        ...(finishedTask ? { finishedTask } : {})
       }
     }),
     ...terminalRunChats(inputs.runs, inputs.automationById, live.rowByPaneKey)

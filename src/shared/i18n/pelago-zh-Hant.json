@@ -5396,7 +5396,9 @@
     "chats": {
       "moreMatches_one": "還有 {{count}} 個符合項目。請輸入更多名稱內容來縮小搜尋範圍。",
       "showMoreWorkers_one": "再顯示 {{count}} 個工作者",
-      "home": "主聊天"
+      "home": "主聊天",
+      "finishedTasksGroup": "已完成的任務（{{count}}）",
+      "finishedTasksListAria": "已完成的任務聊天"
     },
     "settingsView": {
       "memoryFiles_one": "{{count}} 個檔案",
@@ -6740,7 +6742,8 @@
       "engineBuiltIn": "Pelago 內建，使用你接入的模型",
       "recentFiles": "最近的檔案",
       "recentFilesFailed": "暫時列不出檔案，請稍後再看。",
-      "recentFilesEmpty": "還沒有檔案。這位員工做的文件、試算表和投影片會出現在這裡。"
+      "recentFilesEmpty": "還沒有檔案。這位員工做的文件、試算表和投影片會出現在這裡。",
+      "openChatsLabel": "目前聊天"
     },
     "whatsNew": {
       "pill": "更新說明",
