@@ -15,6 +15,7 @@ import {
 import { overlayEnvironmentVariables } from '../../../shared/shell/launch/environment-overlay'
 import { RelayRefusal } from '../../bots/tool-relay/bot-tool-relay-requests'
 import { answerUnavailable } from '../../bots/tool-relay/bot-tool-relay-sign-in-answer'
+import { commandWithSavedKeys, savedKeysStamp } from '../../bots/tool-relay/bot-tool-relay-saved-keys'
 import { sharedMcpProcessServers, type McpCommandServer } from '../mcp-shared-process-servers'
 import { answerNoSession, answerParseError, answerSessionGone } from './shared-mcp-http-answers'
 import type { isInitializeRequest as IsInitializeRequestFn } from '@modelcontextprotocol/sdk/types.js'
@@ -70,7 +71,7 @@ export type SharedMcpProcessRequest = {
 type Deps = {
   /** The list's shared command servers, by id. */
   servers: (folder: string) => Promise<ReadonlyMap<string, McpCommandServer>>
-  prepare: (server: McpCommandServer) => Promise<SharedMcpLaunch>
+  prepare: (server: McpCommandServer, serverId: string) => Promise<SharedMcpLaunch>
 }
 
 const fingerprintOf = (server: McpCommandServer): string =>
@@ -78,8 +79,15 @@ const fingerprintOf = (server: McpCommandServer): string =>
     .update(JSON.stringify([server.command, server.args, server.env ?? {}]))
     .digest('hex')
 
+const fingerprintWithKeys = async (server: McpCommandServer, serverId: string): Promise<string> =>
+  `${fingerprintOf(server)}${await savedKeysStamp(server, serverId)}`
+
 /** The user's login-shell environment with the server's own env over it, run from the home folder. */
-async function prepareLaunch(server: McpCommandServer): Promise<SharedMcpLaunch> {
+async function prepareLaunch(
+  listed: McpCommandServer,
+  serverId: string
+): Promise<SharedMcpLaunch> {
+  const server = await commandWithSavedKeys(listed, serverId)
   const env = structuredAgentBaseEnvironment({
     shellEnv: await hostShellEnvironment(),
     policy: { inheritAll: true, names: [] }
@@ -101,7 +109,7 @@ async function prepareLaunch(server: McpCommandServer): Promise<SharedMcpLaunch>
   if (!program) {
     throw new Error(`${server.command} wasn’t found on this computer`)
   }
-  return { program, args: server.args, env: withServer, cwd }
+  return { program, args: server.args, env: withServer, cwd, holdsKeys: server !== listed }
 }
 
 export class SharedMcpProcesses {
@@ -158,9 +166,9 @@ export class SharedMcpProcesses {
     }
     const { isInitializeRequest, SharedMcpProcess, SharedMcpStartFailed } =
       await loadSharedMcpRuntimeModules()
+    const fingerprint = await fingerprintWithKeys(server, serverId)
     // Read after the last await before start(), so concurrent first initializes share one child.
     let process = this.running.get(key)
-    const fingerprint = fingerprintOf(server)
     if (process && process.fingerprint !== fingerprint) {
       process.stop()
       process = undefined
@@ -180,7 +188,7 @@ export class SharedMcpProcesses {
         answerUnavailable(req, res, body)
         return true
       }
-      process = this.start(key, server, fingerprint, SharedMcpProcess)
+      process = this.start(key, serverId, server, fingerprint, SharedMcpProcess)
     }
     try {
       return await process.handle(req, res, parsed, normalizeArrayItems)
@@ -190,7 +198,7 @@ export class SharedMcpProcesses {
         // replaced (its command changed) failed nothing, so it can't hide that start's failure.
         const latest = this.running.get(key)
         if (!this.failed.has(key) && (latest === undefined || latest === process)) {
-          console.warn(`[mcp-servers] ${server.name}'s shared process couldn’t start`, error.reason)
+          console.warn(`[mcp-servers] ${server.name}'s shared process couldn’t start`, wordsOf(error.reason))
           this.recordFailedStart(key, fingerprint)
         }
       }
@@ -217,8 +225,9 @@ export class SharedMcpProcesses {
       if (!key.startsWith(prefix)) {
         continue
       }
-      const server = servers.get(key.slice(prefix.length))
-      if (!server || fingerprintOf(server) !== process.fingerprint) {
+      const serverId = key.slice(prefix.length)
+      const server = servers.get(serverId)
+      if (!server || (await fingerprintWithKeys(server, serverId)) !== process.fingerprint) {
         process.stop()
       }
     }
@@ -248,6 +257,7 @@ export class SharedMcpProcesses {
 
   private start(
     key: string,
+    serverId: string,
     server: McpCommandServer,
     fingerprint: string,
     ProcessClass: typeof SharedMcpProcess
@@ -258,7 +268,7 @@ export class SharedMcpProcesses {
       fingerprint,
       async () => {
         await this.exiting.get(key)
-        return this.deps.prepare(server)
+        return this.deps.prepare(server, serverId)
       },
       (stopped) => {
         if (this.running.get(key) === stopped) {
@@ -277,6 +287,9 @@ export class SharedMcpProcesses {
     return process
   }
 }
+
+/** The message alone: a failed start also carries its arguments, and a key may be among them. */
+const wordsOf = (reason: unknown): string => (reason instanceof Error ? reason.message : 'unknown reason')
 
 const delay = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms).unref())

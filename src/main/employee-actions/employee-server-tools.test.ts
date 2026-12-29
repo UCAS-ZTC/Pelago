@@ -38,6 +38,12 @@ vi.mock('../bots/pelago-vault/pelago-credential-vault-store', async (original) =
   getHostPelagoCredentialVaultStore: () => vault.store
 }))
 
+const noted = vi.fn()
+vi.mock('../bots/pelago-company-tools/pelago-company-tool-state', async (original) => ({
+  ...(await original<Record<string, unknown>>()),
+  noteToolResult: (...args: unknown[]) => noted(...args)
+}))
+
 type Answer = NonNullable<Parameters<typeof startTestServer>[0]['answer']>
 let answer: Answer
 const say =
@@ -50,6 +56,7 @@ const say =
   }
 
 beforeEach(async () => {
+  noted.mockReset()
   bench = await createEngineBench()
   vault = openTestVault()
   password = testPassword()
@@ -246,6 +253,44 @@ describe('what comes back', () => {
     await save({ port: 1 }, { alias: 'off' })
     expect(await direct('server_run', { server: 'off', command: 'ls' })).toMatch(/could not be reached/)
     expect((await record())[0]!.detail).toContain('exit=failed')
+  })
+})
+
+describe('the state in the table of tools', () => {
+  it('follows whether Pelago gets in, not what a command comes to', async () => {
+    const { id } = await save()
+    const tool = { kind: 'computer', id }
+    const use = { botId: 'bot-1', name: 'Nora' }
+    const as: Partial<DirectToolDispatchContext> = {
+      resolveCallerVaultScope: async () => ({ botId: 'bot-1', botName: 'Nora', departmentIds: [] })
+    }
+    const last = async (command: string, over = {}) => {
+      noted.mockReset()
+      await direct('server_run', { server: 'box', command, ...over }, as)
+      return noted.mock.calls
+    }
+    answer = say('', 5)
+    expect(await last('false')).toEqual([[tool, { ok: true, use }]])
+    answer = () => undefined
+    expect(await last('sleep 9', { timeout_seconds: 1 })).toEqual([[tool, { ok: true, use }]])
+    expect(await last('')).toEqual([])
+
+    await vault.save({ id, computer: serverAt(server.port), secretValue: testPassword() })
+    expect(await last('ls')).toEqual([
+      [tool, { ok: false, problem: 'secret_refused', detail: expect.stringContaining('did not accept'), use }]
+    ])
+    await vault.save({ id, computer: serverAt(1), secretValue: password })
+    expect(await last('ls')).toEqual([[tool, expect.objectContaining({ ok: false, problem: 'unreachable' })]])
+
+    const { port } = server
+    await vault.save({ id, computer: serverAt(port), secretValue: password })
+    answer = say('fine')
+    await last('ls')
+    closeAllComputers()
+    await server.close()
+    server = await startTestServer({ password, port })
+    expect(await last('ls')).toEqual([[tool, expect.objectContaining({ ok: false, problem: 'identity_changed' })]])
+    expect(server.commands).toEqual([])
   })
 })
 

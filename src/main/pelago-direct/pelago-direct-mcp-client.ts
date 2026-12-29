@@ -66,6 +66,8 @@ export type PelagoDirectMcpConnectContext = {
   callerVaultScope?: VaultProxyCallerScope
   vaultStore?: PelagoCredentialVaultStore
   signal?: AbortSignal
+  /** Longer for a first start, which may fetch a package. */
+  connectTimeoutMs?: number
   createTransport?: (server: BotToolServer) => Promise<Transport>
 }
 
@@ -212,9 +214,10 @@ export async function connectPelagoDirectMcpServer(
     })
   }
 
-  const connectGuard = buildCombinedSignal(CONNECT_TIMEOUT_MS, ctx.signal)
+  const connectTimeout = ctx.connectTimeoutMs ?? CONNECT_TIMEOUT_MS
+  const connectGuard = buildCombinedSignal(connectTimeout, ctx.signal)
   try {
-    await client.connect(transport, { signal: connectGuard.signal, timeout: CONNECT_TIMEOUT_MS })
+    await client.connect(transport, { signal: connectGuard.signal, timeout: connectTimeout })
     const tools = await listServerToolsBounded(client, connectGuard.signal)
     return {
       serverId: ctx.serverId ?? null,

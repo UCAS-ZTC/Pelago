@@ -70,6 +70,14 @@ const SafeUrlSchema = lazyZodSchema(() =>
     }, 'URL must start with http:// or https:// without embedded credentials.')
 )
 
+/** A key saved for one tool server (MCP): it goes to that server's host or into its process, and nowhere else. */
+export type PelagoVaultToolServer = {
+  /** The server's id in this computer's list. */
+  serverId: string
+  /** Host and port of its address; null for a server started by a command. */
+  host: string | null
+}
+
 export type PelagoCredentialVaultSummary = {
   id: string
   alias?: string | null
@@ -88,6 +96,7 @@ export type PelagoCredentialVaultSummary = {
   proxy?: PelagoVaultProxyConfig | null
   /** Calls the owner allowed for good; they run without a question. */
   standingCalls?: PelagoVaultStandingCall[]
+  toolServer?: PelagoVaultToolServer
   /** A server employees work on over SSH; the secret is its password or private key, the second the key's passphrase. */
   computer?: PelagoComputer | null
   hasSecret: boolean
@@ -111,6 +120,8 @@ export type PelagoCredentialVaultBotMeta = {
   serviceName: string
   loginIdentifier: string
   url: string | null
+  /** The key of a tool server, which only that server's own tools use. */
+  isToolServerKey?: true
   howToUse?: string
   proxy?: PelagoVaultProxyConfig | null
   standingCalls?: PelagoVaultStandingCall[]

@@ -194,7 +194,7 @@ export async function defaultLoadDirectMcpLaunchServers(args: {
   // 2. Host-shared MCP servers from Settings -> MCP Servers (only when allowed on the bot).
   if (!args.bot || ztcBotHostMcpEnabled(args.bot.hostMcpServers)) {
     const workspace = args.bot
-      ? ('any' as const)
+      ? { botId: args.bot.id }
       : { key: args.worktreeId ? mcpServerWorkspaceKeyOf(args.worktreeId) : null }
     const excludeIds = args.bot?.disabledHostMcpIds
     const sharedHostSnapshot = readBotToolsSnapshot(hostFolder)

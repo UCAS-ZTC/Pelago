@@ -5,6 +5,8 @@ import { PelagoCredentialVaultError, type StoredVaultEntry } from './pelago-cred
 
 export type VaultProxyCallerScope = {
   botId: string | null
+  /** For the record of who used it. */
+  botName?: string
   departmentIds: readonly string[]
   /** True ONLY for direct desktop-owner personal chats (non-bot sessions). */
   isLocalDesktopOwner?: boolean
@@ -102,6 +104,8 @@ export function resolveVaultEntrySecretForScope(input: {
   scope: VaultProxyCallerScope
   slot?: 'secretValue' | 'secondarySecret' | 'loginIdentifier'
   requireProxyEnabled?: boolean
+  /** The tool server that asks; an entry saved for a tool server answers to no other. */
+  toolServerId?: string | null
   collectSecrets: (entry: StoredVaultEntry) => string[]
 }): VaultProxySecretResolution {
   const entry = findVaultEntryByRef(input.entries, input.entryRef)
@@ -118,7 +122,18 @@ export function resolveVaultEntrySecretForScope(input: {
       entryLabel: entry.label
     }
   }
-  if (input.requireProxyEnabled && !entry.proxy?.enabled) {
+  const isForThisServer =
+    entry.toolServer !== undefined && entry.toolServer.serverId === input.toolServerId
+  if (entry.toolServer && !isForThisServer) {
+    return {
+      ok: false,
+      code: 'proxy_disabled',
+      reason: `The key "${entry.label}" was saved for one tool server only. Use the tools of that server.`,
+      entryId: entry.id,
+      entryLabel: entry.label
+    }
+  }
+  if (input.requireProxyEnabled && !isForThisServer && !entry.proxy?.enabled) {
     return {
       ok: false,
       code: 'proxy_disabled',

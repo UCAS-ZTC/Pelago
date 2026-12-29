@@ -33,6 +33,8 @@ export type ServerCall = {
   /** The server's name, as the owner wrote it. */
   name: string
   computer: PelagoComputer
+  /** The employee who asks; null for the owner's own chat. */
+  by: { botId: string; name: string } | null
   work: ServerWork
   /** Nothing on the server changes, and nothing secret comes back. */
   isLook: boolean
@@ -164,6 +166,7 @@ async function readServerCall(input: ServerCheckInput): Promise<ServerCall | Ser
     entryUpdatedAt: entry.updatedAt,
     name: entry.label,
     computer: entry.computer,
+    by: scope.botId === null ? null : { botId: scope.botId, name: scope.botName ?? scope.botId },
     work,
     isLook: isLookOf(work),
     secret: secretValue,

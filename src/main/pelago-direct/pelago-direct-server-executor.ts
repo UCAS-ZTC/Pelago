@@ -1,18 +1,22 @@
 // Runs `server_run` and `server_copy`. The password goes into the sign-in and nowhere else.
 import { basename } from 'node:path'
 import type { PelagoCredentialVaultBotMeta } from '../../shared/ztc-bots/pelago-credential-vault-schema'
+import type { Client } from 'ssh2'
+import { COMPANY_TOOL_PROBLEM_OF } from '../../shared/ztc-bots/pelago-computer-words'
 import { withComputer } from '../bots/pelago-computers/pelago-computer-connections'
+import { noteToolResult } from '../bots/pelago-company-tools/pelago-company-tool-state'
 import { fetchFile, MAX_COPY_BYTES, sendFile } from '../bots/pelago-computers/pelago-computer-copy'
 import {
   runOnComputer,
   type ComputerOutput,
   type ComputerRun
 } from '../bots/pelago-computers/pelago-computer-run'
+import { PelagoComputerError } from '../bots/pelago-computers/pelago-computer-sign-in'
 import {
   getHostPelagoCredentialVaultStore,
   type PelagoCredentialVaultStore
 } from '../bots/pelago-vault/pelago-credential-vault-store'
-import { checkServerCall, type ServerCall, type ServerWork } from './pelago-direct-server-check'
+import { checkServerCall, type ServerCall } from './pelago-direct-server-check'
 import { serverCallAsks, serverWorkWords } from './pelago-direct-server-governance'
 import type { PelagoDirectServerToolName } from './pelago-direct-server-tool-defs'
 import type { DirectToolExecutionOutput, DirectToolRunContext } from './pelago-direct-tool-runner'
@@ -116,10 +120,18 @@ export async function execDirectServerTool(
   }
   const signal = ctx.signal ?? new AbortController().signal
   const basis = pinned?.basis ?? (ctx.botId ? (call.isLook ? 'look' : 'free') : 'chat')
+  let isSignedIn = false
   let done: Done
   try {
-    done = await doWork(call, work, ctx, [...secrets, ...call.secrets], signal, scrub, store)
+    const onServer: OnServer = (stop, act) =>
+      withComputer(call, stop, (client) => {
+        isSignedIn = true
+        return act(client)
+      }, store)
+    done = await doWork(call, ctx, [...secrets, ...call.secrets], signal, scrub, onServer)
+    noteUse(call, null, isSignedIn)
   } catch (error) {
+    noteUse(call, error, isSignedIn)
     done = { text: scrub(`Nothing was done. ${error instanceof Error ? error.message : String(error)}`), isError: true }
   }
   const said = scrub(work.do === 'run' ? work.command : `${work.do} ${work.from} -> ${work.to}`)
@@ -142,22 +154,32 @@ export async function execDirectServerTool(
   }
 }
 
+type OnServer = <T>(stop: AbortSignal, act: (client: Client) => Promise<T>) => Promise<T>
+
+/** Signed in is fine, whatever the command or the file came to. A call that never got to the server says nothing. */
+function noteUse(call: ServerCall, error: unknown, isSignedIn: boolean): void {
+  const tool = { kind: 'computer', id: call.entryId } as const
+  const use = call.by ? { use: call.by } : {}
+  const problem = error instanceof PelagoComputerError ? COMPANY_TOOL_PROBLEM_OF[error.problem] : null
+  if (problem !== null && error instanceof PelagoComputerError) {
+    noteToolResult(tool, { ok: false, problem, detail: error.message, ...use })
+  } else if (isSignedIn) {
+    noteToolResult(tool, { ok: true, ...use })
+  }
+}
+
 async function doWork(
   call: ServerCall,
-  work: ServerWork,
   ctx: DirectToolRunContext,
   secrets: readonly string[],
   stop: AbortSignal,
   scrub: Scrub,
-  store: PelagoCredentialVaultStore
+  onServer: OnServer
 ): Promise<Done> {
-  const signIn = { entryId: call.entryId, computer: call.computer, secret: call.secret, passphrase: call.passphrase }
+  const { work } = call
   if (work.do === 'run') {
-    const run = await withComputer(
-      signIn,
-      stop,
-      (client) => runOnComputer(client, { ...work, timeoutMs: work.seconds * 1_000, signal: stop }),
-      store
+    const run = await onServer(stop, (client) =>
+      runOnComputer(client, { ...work, timeoutMs: work.seconds * 1_000, signal: stop })
     )
     return runWords(run, work.seconds, scrub)
   }
@@ -166,14 +188,14 @@ async function doWork(
     const file = await resolveVaultUploadFile(work.from, ctx)
     const bytes = await readVaultUploadFile(file, { maxBytes: MAX_COPY_BYTES, secrets, basicLogin: call.computer.user })
     const name = basename(file.targetPath)
-    const sent = await withComputer(signIn, signal, (client) => sendFile(client, { bytes, name, to: work.to, signal }), store)
+    const sent = await onServer(signal, (client) => sendFile(client, { bytes, name, to: work.to, signal }))
     return {
       text: scrub(`Copied ${file.displayPath} (${bytes.byteLength} bytes) to ${sent.path}.${sent.replaced ? ' It replaced the file that was there.' : ''}`),
       isError: false
     }
   }
   const target = await resolveVaultDownloadTarget(work.to, ctx, { mustBeNew: true })
-  const bytes = await withComputer(signIn, signal, (client) => fetchFile(client, { from: work.from, signal }), store)
+  const bytes = await onServer(signal, (client) => fetchFile(client, { from: work.from, signal }))
   await checkFetched(bytes, basename(target.targetPath), secrets)
   await writeVaultDownload(target, bytes)
   return { text: scrub(`Copied ${work.from} (${bytes.byteLength} bytes) to ${target.targetPath}.`), isError: false }

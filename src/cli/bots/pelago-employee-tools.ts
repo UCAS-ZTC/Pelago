@@ -175,6 +175,10 @@ export const PELAGO_EMPLOYEE_TOOL_HANDLERS: Record<string, CommandHandler> = {
         : {})
     })
   },
+  'bot company-tool add': async (context) => {
+    required(context.flags, 'from')
+    await run(context, 'company_tool_add', {})
+  },
   'bot doc write': async (context) => {
     const { flags } = context
     const file = required(flags, 'file')

@@ -9,11 +9,18 @@ const { Server, utils } = loadSsh2()
 
 export type TestKey = { private: string; public: string }
 
-export const testKey = (passphrase?: string): TestKey =>
-  utils.generateKeyPairSync(
-    'ed25519',
-    passphrase ? { passphrase, cipher: 'aes256-ctr', rounds: 1 } : undefined
-  )
+/** ssh2 writes one key in 256 wrong (a zero byte is lost), so a broken one is drawn again. */
+export function testKey(passphrase?: string): TestKey {
+  for (;;) {
+    const key = utils.generateKeyPairSync(
+      'ed25519',
+      passphrase ? { passphrase, cipher: 'aes256-ctr', rounds: 1 } : undefined
+    )
+    if (!(utils.parseKey(key.private, passphrase) instanceof Error)) {
+      return key
+    }
+  }
+}
 
 export type TestServer = {
   port: number

@@ -24,6 +24,7 @@ function isDesktopOnlyAuditAction(action: PelagoGovernanceAuditRecord['action'])
     action === 'event_rule.upsert' ||
     action === 'event_rule.toggle' ||
     action === 'event_rule.delete' ||
+    action === 'company_tool.save' ||
     isPelagoExecutionGovernanceAction(action)
   )
 }

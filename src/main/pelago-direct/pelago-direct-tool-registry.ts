@@ -41,6 +41,7 @@ const BUILTIN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[] = [
   { name: 'vault_http_request', accessKind: 'vault', compactCategory: 'vault', untrustedOutput: true },
   { name: 'server_run', accessKind: 'vault', compactCategory: 'vault', untrustedOutput: true },
   { name: 'server_copy', accessKind: 'vault', compactCategory: 'vault', untrustedOutput: true },
+  { name: 'company_tool_add', accessKind: 'collab', compactCategory: 'vault', untrustedOutput: false },
   // Built-in controlled browser tools
   { name: 'browser_open', accessKind: 'browser', compactCategory: 'browser', untrustedOutput: true },
   { name: 'browser_snapshot', accessKind: 'browser', compactCategory: 'browser', untrustedOutput: true },
@@ -99,9 +100,7 @@ export class DirectToolRegistry {
     return this.byName.has(name)
   }
 
-  list(): DirectToolDescriptor[] {
-    return [...this.byName.values()]
-  }
+  list = (): DirectToolDescriptor[] => [...this.byName.values()]
 
   namesByPredicate(pred: (d: DirectToolDescriptor) => boolean): ReadonlySet<string> {
     const out = new Set<string>()

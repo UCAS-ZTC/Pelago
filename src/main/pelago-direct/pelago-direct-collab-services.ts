@@ -2,6 +2,7 @@
 import type { Bot } from '../../shared/bot-types'
 import { resolveEffectiveWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import { botOfSession, botOfSessionOrPersona } from '../bots/bot-session-tabs'
+import { addCompanyToolForEmployee } from '../bots/pelago-company-tools/pelago-company-tool-ask'
 import { botTurnFor } from '../bots/bot-turn-for'
 import { ownerActsInTurn } from '../bots/bot-turn-recorded'
 import { readZtcSharedDefaults } from '../bots/ztc-shared/ztc-shared-defaults-and-skills'
@@ -184,6 +185,10 @@ export function createPelagoDirectCollabServices(
         caller.sessionId,
         input
       ),
+    addCompanyTool: async (caller, { draft, ...how }) => {
+      const bot = await requireVerifiedOwnerBot(runtime, caller)
+      return { text: await addCompanyToolForEmployee(runtime, { bot, sessionId: caller.sessionId, ...how }, draft) }
+    },
     runPipeline: async (caller, input) =>
       runCollabPipeline(
         runtime,

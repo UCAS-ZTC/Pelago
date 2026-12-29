@@ -1,18 +1,9 @@
 // OS-encrypted, fail-closed local Credential Vault stored outside bots/ with atomic writes, proxy resolver & audit log.
-import { randomUUID } from 'node:crypto'
 import { dirname, join, resolve } from 'node:path'
-import type { SecretSealing } from '../../../shared/secure-storage/secret-store'
-import { detectForbiddenPaymentCredential } from '../../../shared/ztc-bots/pelago-credential-vault-guard'
-import type {
-  PelagoCredentialVaultAuditEntry,
-  PelagoCredentialVaultBotMeta,
-  PelagoCredentialVaultSecretFields,
-  PelagoCredentialVaultSummary,
-  PelagoVaultUpsertInput
-} from '../../../shared/ztc-bots/pelago-credential-vault-schema'
+import type { PelagoCredentialVaultBotMeta } from '../../../shared/ztc-bots/pelago-credential-vault-schema'
 import { inCredentialFileOrder } from '../../credentials/credential-file-io'
 import { botsRootFolder } from '../bot-home'
-import { rememberHostKey, type VaultHostKeyRequest } from './pelago-credential-vault-computer'
+import { rememberHostKey } from './pelago-credential-vault-computer'
 import {
   projectBotVaultMeta,
   pruneAclInVaultPayload,
@@ -22,7 +13,6 @@ import {
   VAULT_MAX_AUDITS
 } from './pelago-credential-vault-helpers'
 import {
-  buildUpsertedVaultEntry,
   checkStrongVaultSealing,
   collectEntrySecretValues,
   emptyVaultPayload,
@@ -31,20 +21,23 @@ import {
   writeEncryptedVaultPayload,
   type VaultEnvelopePayload
 } from './pelago-credential-vault-io'
+import { allowCallForGood } from './pelago-credential-vault-owner-words'
 import {
-  allowCallForGood,
-  assertHowToUseHoldsNoSecret,
-  type VaultStandingCallRequest
-} from './pelago-credential-vault-owner-words'
-import {
-  assertUniqueVaultAlias,
   isCallerAuthorizedForVaultEntry,
   notifyPelagoVaultChanged,
-  resolveVaultEntrySecretForScope,
-  type VaultProxyCallerScope,
-  type VaultProxySecretResolution
+  resolveVaultEntrySecretForScope
 } from './pelago-credential-vault-proxy-resolver'
+import type { PelagoCredentialVaultStore } from './pelago-credential-vault-store-type'
+import { upsertVaultEntryIn } from './pelago-credential-vault-upsert'
+import {
+  dropKeptSecretsIn,
+  keepSecretsIn,
+  keptSecretIn,
+  keptSecretValues,
+  pruneKeptSecrets
+} from './pelago-kept-secrets'
 
+export type { PelagoCredentialVaultStore }
 export { PelagoCredentialVaultError } from './pelago-credential-vault-io'
 export {
   getPelagoVaultRevision,
@@ -54,42 +47,9 @@ export {
 } from './pelago-credential-vault-proxy-resolver'
 
 const VAULT_FILENAME = 'pelago-credential-vault.enc'
-const MAX_ENTRIES = 200
 
 export const defaultPelagoCredentialVaultPath = (): string =>
   join(dirname(botsRootFolder()), VAULT_FILENAME)
-
-export type PelagoCredentialVaultStore = {
-  listEntries: () => Promise<{ available: boolean; protection: SecretSealing | null; reason?: string; entries: PelagoCredentialVaultSummary[] }>
-  upsertEntry: (input: PelagoVaultUpsertInput) => Promise<PelagoCredentialVaultSummary>
-  /** Remembers a call the owner allowed for good. */
-  allowCallForGood: (request: VaultStandingCallRequest) => Promise<void>
-  /** Keeps the key a server showed at its first sign-in; false when the server was changed meanwhile. */
-  rememberHostKey: (request: VaultHostKeyRequest) => Promise<boolean>
-  deleteEntry: (id: string) => Promise<boolean>
-  revealSecret: (id: string) => Promise<PelagoCredentialVaultSecretFields>
-  readSecretField: (id: string, field: keyof PelagoCredentialVaultSecretFields) => Promise<{ value: string; label: string } | null>
-  listAudit: (limit?: number) => Promise<PelagoCredentialVaultAuditEntry[]>
-  listAuthorizedMetadataForBot: (botId: string, departmentIds: string | readonly string[] | null, options?: { maxItems?: number }) => Promise<PelagoCredentialVaultBotMeta[]>
-  listAuthorizedMetadataForScope: (scope: VaultProxyCallerScope) => Promise<PelagoCredentialVaultBotMeta[]>
-  resolveAuthorizedSecretForProxy: (input: { entryRef: string; scope: VaultProxyCallerScope; slot?: 'secretValue' | 'secondarySecret' | 'loginIdentifier'; requireProxyEnabled?: boolean }) => Promise<VaultProxySecretResolution>
-  recordProxyAudit: (action: 'proxy_used' | 'proxy_denied' | 'proxy_tested' | 'mcp_injected', entryId: string, entryLabel: string, detail: string | null) => Promise<void>
-  readEntryForOwnerConnectivityTest: (id: string) => Promise<{
-    entry: PelagoCredentialVaultSummary
-    secretValue: string | null
-    secondarySecret: string | null
-    allEntrySecrets: string[]
-  } | null>
-  persistRotatedRefreshToken?: (
-    entryId: string,
-    expectedUpdatedAt: number,
-    rotatedRefreshToken: string,
-    expectedPreviousRefreshToken?: string | null
-  ) => Promise<boolean>
-  listAllSecretValues: () => Promise<string[]>
-  pruneDeletedDepartmentAcl: (deptId: string) => Promise<number>
-  pruneDeletedBotAcl: (botId: string) => Promise<number>
-}
 
 export function createPelagoCredentialVaultStore(
   rawPath: string = defaultPelagoCredentialVaultPath()
@@ -102,6 +62,14 @@ export function createPelagoCredentialVaultStore(
     priorRaw: Buffer | null,
     options?: { purgePriorBackup?: boolean }
   ) => writeEncryptedVaultPayload(vaultPath, bakPath, payload, priorRaw, options)
+
+  const openForChange = async () => {
+    const sealing = checkStrongVaultSealing()
+    if (!sealing.available) {
+      throw new PelagoCredentialVaultError('encryption_unavailable', sealing.reason ?? 'OS encryption is unavailable. Refusing to save credentials unencrypted.')
+    }
+    return readPayload()
+  }
 
   function pruneAcl(kind: 'department' | 'bot', targetId: string): Promise<number> {
     return inCredentialFileOrder(vaultPath, async () => {
@@ -132,32 +100,35 @@ export function createPelagoCredentialVaultStore(
         return { available: true, protection: sealing.protection, entries: payload.entries.map(toVaultSummary) }
       }),
 
-    upsertEntry: (input) =>
+    upsertEntry: (input, kept) =>
       inCredentialFileOrder(vaultPath, async () => {
-        const guard = detectForbiddenPaymentCredential(input)
-        if (guard.blocked) { throw new PelagoCredentialVaultError('payment_blocked', guard.message) }
-        const sealing = checkStrongVaultSealing()
-        if (!sealing.available) {
-          throw new PelagoCredentialVaultError('encryption_unavailable', sealing.reason ?? 'OS encryption is unavailable. Refusing to save credentials unencrypted.')
-        }
-        const { payload, raw } = await readPayload()
-        const existingIdx = input.id ? payload.entries.findIndex((e) => e.id === input.id) : -1
-        const existing = existingIdx === -1 ? null : payload.entries[existingIdx]
-        if (input.id && !existing) { throw new PelagoCredentialVaultError('not_found', `Vault entry not found: ${input.id}`) }
-        if (!existing && payload.entries.length >= MAX_ENTRIES) { throw new PelagoCredentialVaultError('limit', `Maximum of ${MAX_ENTRIES} vault entries reached.`) }
-        const { nextEntry, aclChanged, secretsMutated } = buildUpsertedVaultEntry(input, existing, `v_${randomUUID().replace(/-/g, '').slice(0, 16)}`, Date.now())
-        assertUniqueVaultAlias(payload.entries, nextEntry.alias, existing?.id)
-        assertHowToUseHoldsNoSecret(nextEntry, payload.entries.filter((e) => e.id !== nextEntry.id))
-        if (existingIdx !== -1) {
-          payload.entries[existingIdx] = nextEntry
-          pushVaultAudit(payload, aclChanged ? 'acl_changed' : 'updated', nextEntry.id, nextEntry.label, aclChanged ? `visibility=${nextEntry.visibility}` : null)
-        } else {
-          payload.entries.unshift(nextEntry)
-          pushVaultAudit(payload, 'created', nextEntry.id, nextEntry.label, `category=${nextEntry.category}`)
-        }
-        await writePayload(payload, raw, { purgePriorBackup: secretsMutated })
-        notifyPelagoVaultChanged(existing ? (aclChanged ? 'acl_changed' : 'updated') : 'created', nextEntry.id)
-        return toVaultSummary(nextEntry)
+        const { payload, raw } = await openForChange()
+        const saved = upsertVaultEntryIn(payload, input, kept ?? {}, Date.now())
+        await writePayload(payload, raw, { purgePriorBackup: saved.isSecretChanged })
+        notifyPelagoVaultChanged(saved.change, saved.entry.id)
+        return toVaultSummary(saved.entry)
+      }),
+
+    keepSecrets: (input) =>
+      inCredentialFileOrder(vaultPath, async () => {
+        const { payload, raw } = await openForChange()
+        const refs = keepSecretsIn(payload, input, Date.now())
+        await writePayload(payload, raw)
+        return refs
+      }),
+
+    dropKeptSecrets: (refs) =>
+      inCredentialFileOrder(vaultPath, async () => {
+        const { payload, raw } = await openForChange()
+        const dropped = dropKeptSecretsIn(payload, refs)
+        if (dropped > 0) { await writePayload(payload, raw, { purgePriorBackup: true }) }
+        return dropped
+      }),
+
+    keptSecretMeta: (ref) =>
+      inCredentialFileOrder(vaultPath, async () => {
+        const { kind, hosts } = keptSecretIn((await openForChange()).payload, ref, Date.now())
+        return { ref, kind, hosts: [...hosts] }
       }),
 
     allowCallForGood: (request) =>
@@ -251,7 +222,7 @@ export function createPelagoCredentialVaultStore(
         const { payload } = await readPayload().catch(() => ({ payload: emptyVaultPayload(), raw: null }))
         return resolveVaultEntrySecretForScope({
           entries: payload.entries, entryRef: input.entryRef, scope: input.scope,
-          slot: input.slot, requireProxyEnabled: input.requireProxyEnabled,
+          slot: input.slot, requireProxyEnabled: input.requireProxyEnabled, toolServerId: input.toolServerId,
           collectSecrets: (entry) => collectEntrySecretValues(entry, 4)
         })
       }),
@@ -288,8 +259,10 @@ export function createPelagoCredentialVaultStore(
     listAllSecretValues: () =>
       inCredentialFileOrder(vaultPath, async () => {
         if (!checkStrongVaultSealing().available) { return [] }
-        const { payload } = await readPayload().catch(() => ({ payload: emptyVaultPayload(), raw: null }))
-        const secrets = new Set<string>()
+        const { payload, raw } = await readPayload().catch(() => ({ payload: emptyVaultPayload(), raw: null }))
+        // Asked before every turn, so what is too old also goes when nobody saves anything.
+        if (pruneKeptSecrets(payload, Date.now())) { await writePayload(payload, raw, { purgePriorBackup: true }).catch(() => undefined) }
+        const secrets = new Set(keptSecretValues(payload).filter((value) => value.length >= 6))
         for (const entry of payload.entries) {
           for (const val of collectEntrySecretValues(entry)) { secrets.add(val) }
         }

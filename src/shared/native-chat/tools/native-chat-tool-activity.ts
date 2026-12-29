@@ -80,6 +80,7 @@ const FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, string>> = {
   vault_list_credentials: 'Credential Archive',
   server_run: 'Server',
   server_copy: 'Server File',
+  company_tool_add: 'Company Tool',
   web_search: 'Web Search',
   web_fetch: 'Web Fetch',
   workspace_list: 'Workspaces',

@@ -25,6 +25,10 @@ const previewOf = (work: ServerWork): string =>
     ? `${work.command}${work.input === undefined ? '' : `\n\n# Input:\n${work.input}`}`
     : `${work.from} -> ${work.to}`
 
+/** What the owner sees above the command: which machine, under which account. */
+const placeOf = ({ name, computer }: Pick<ServerCall, 'name' | 'computer'>): string =>
+  `${name.slice(0, 80)} (${computer.user}@${computer.host}:${computer.port})`
+
 /** Whether somebody has to say yes first: always while the owner approves everything, else for a change on a
  *  server they want to be asked about. */
 export function serverCallAsks(
@@ -42,7 +46,7 @@ export function serverGovernanceDecision(
     ? {
         mode: 'governance_proposal',
         action: 'exec.server',
-        targetId: call.name.slice(0, 120),
+        targetId: placeOf(call),
         summary: serverWorkWords(call.work, call.name),
         irreversible: true,
         impactSummary: 'What is changed on a server cannot be undone by Pelago.',
@@ -82,7 +86,7 @@ export function serverProposalFields(call: ServerCall) {
   return {
     vaultEntryId: call.entryId,
     vaultEntryLabel: call.name,
-    domain: `${computer.user}@${computer.host}:${computer.port}`,
+    domain: computer.host,
     ...(work.do === 'run' ? { command: previewOf(work), ...(work.folder ? { cwd: work.folder } : {}) } : {})
   }
 }
