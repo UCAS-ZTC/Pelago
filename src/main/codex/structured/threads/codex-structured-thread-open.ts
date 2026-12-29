@@ -265,7 +265,9 @@ export async function openCodexThread(
     typeof result.thread === 'object' && result.thread !== null
       ? (result.thread as Record<string, unknown>)
       : {}
-  const model = nonEmptyString(result.model)
+  // Codex keeps the old name of a thread that is open already, whatever the resume asked for. Each turn names
+  // the model from here, so the chat goes on under the right one.
+  const model = (launch.modelProvider ? launch.model : undefined) ?? nonEmptyString(result.model)
   const effort = nonEmptyString(result.reasoningEffort)
   const serviceTierKnown = Object.hasOwn(result, 'serviceTier')
   const serviceTier = nonEmptyString(result.serviceTier)

@@ -85,7 +85,11 @@ describe('a Codex chat whose employee moved to another model provider', () => {
 
   it('resumes the thread itself while the provider stays the same', async () => {
     const managed = codexWith({ provider: 'pelago', configured: ['pelago'] })
-    expect(await managed.open({ model: 'group/gm', modelProvider: 'pelago' })).toMatchObject({ threadId: 't1' })
+    // The answer still says "old-model", as it does for a thread that is open already: each turn names the new one.
+    expect(await managed.open({ model: 'group/gm', modelProvider: 'pelago' })).toMatchObject({
+      threadId: 't1',
+      model: 'group/gm'
+    })
     expect(managed.sent[0]!.params).toMatchObject({ model: 'group/gm' })
     const login = codexWith({ provider: 'openai', configured: ['openai'] })
     expect(await login.open({})).toMatchObject({ threadId: 't1' })
@@ -95,6 +99,10 @@ describe('a Codex chat whose employee moved to another model provider', () => {
     ])
   })
 
+  it("keeps the model Codex reports for a chat on Codex's own login", async () => {
+    const own = codexWith({ provider: 'openai', configured: ['openai'] })
+    expect(await own.open({ model: 'gpt-x' })).toMatchObject({ threadId: 't1', model: 'old-model' })
+  })
   it('leaves a provider the user took out of their own Codex settings to them', async () => {
     const codex = codexWith({ provider: 'corp', configured: ['openai'] })
     await expect(codex.open({})).rejects.toThrow('no longer configured')
