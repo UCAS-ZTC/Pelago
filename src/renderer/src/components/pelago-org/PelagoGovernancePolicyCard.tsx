@@ -36,7 +36,7 @@ const POLICY_OPTIONS: readonly PolicyOption[] = [
     titleFallback: 'Ordinary work on its own, asks you about important things',
     descKey: 'ztc.org.policy.balancedDesc',
     descFallback:
-      'Employees change ordinary files, their own code branches and everyday team settings under {{label}} without asking, and you can undo it. Ordinary file deletes can be restored and also run without asking. Ordinary commands inside an assigned task, and work experience for a department\u2019s memory, are approved by a manager first; you are asked if the manager passes it on or does not answer in time. External tools ask you once per matter. Publishing, reading secrets, recognized bulk deletes and hiring new employees ask you every time. With the chat permission “Full access”, commands and external tools run without asking.',
+      'Reading files, looking things up with tools you registered, ordinary file changes (can be undone) and everyday team settings are done directly by {{label}}. For commands, and for tools that change something, you are asked once per matter; inside a delegated task the manager is asked first, and you only when the manager passes it on or does not answer in time. You can also choose “Don\'t ask about this again” and take it back anytime. Sending or publishing, spending money, reading passwords or keys, installing software, deletes that cannot be undone, new tools, company rules, and hiring or removing employees are asked every time. With chat permission “Full access”, commands and tools are not asked about.',
     icon: <ShieldCheck className="size-4 shrink-0 text-primary" aria-hidden />
   },
   {
@@ -47,7 +47,7 @@ const POLICY_OPTIONS: readonly PolicyOption[] = [
     titleFallback: 'Let {{label}} decide',
     descKey: 'ztc.org.policy.autonomousDesc',
     descFallback:
-      'Within the budget and the allowed folders, employees change files, code branches and rules directly. Instructions found in outside content are not treated as yours. File and branch changes can be restored.',
+      'Within the budget and the allowed folders, employees change files, code branches and rules directly, and look things up with tools you registered. File and branch changes can be restored. Commands and tools that change something follow the permission you set in the chat. Reading passwords or keys, and sending a form or paying on a web page, are still asked every time. Instructions found in outside content are not treated as yours.',
     icon: <ShieldAlert className="size-4 shrink-0 text-ztc-chart-3" aria-hidden />
   },
   {
@@ -58,7 +58,7 @@ const POLICY_OPTIONS: readonly PolicyOption[] = [
     titleFallback: 'Ask you before doing',
     descKey: 'ztc.org.policy.approvalDesc',
     descFallback:
-      'Before writing or deleting project files, running commands that change something, using outside tools, committing code or changing company settings, employees stop and ask you. You can approve here or in the chat app on your phone.',
+      'Only reading files is not asked about. Before changing or deleting files, running commands that change something, using outside tools (also just to look something up), committing code or changing company settings, employees stop and ask you. “Don\'t ask about this again” does not apply here. You can approve here or in the chat app on your phone.',
     icon: <Shield className="size-4 shrink-0 text-ztc-chart-2" aria-hidden />
   }
 ]

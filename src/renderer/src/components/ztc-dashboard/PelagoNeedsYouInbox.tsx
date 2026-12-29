@@ -26,6 +26,7 @@ import { PelagoDelegationResultDialog } from '../pelago-org/PelagoDelegationResu
 import { usePelagoDelegationActions } from '../pelago-org/use-pelago-delegation-actions'
 import { PelagoWorkflowDraftDialog } from '../pelago-workflows/PelagoWorkflowDraftDialog'
 import { workflowGateAsk } from '../pelago-org/pelago-workflow-gate-ask'
+import { approvalDecidedWords } from '../pelago-org/pelago-approval-decided-words'
 import { companyToolAsk } from '../pelago-org/pelago-company-tool-ask'
 import {
   PelagoNeedsYouFilterBar,
@@ -170,15 +171,7 @@ export function PelagoNeedsYouInbox({
     const gate = proposal ? (workflowGateAsk(proposal, t) ?? companyToolAsk(proposal, t)) : null
     return runDecision(
       `approval:${proposalId}`,
-      gate
-        ? decision === 'approved' ? gate.approvedToast : gate.rejectedToast
-        : scope === 'address'
-        ? t('ztc.org.matter.addressToast', 'Approved. You are not asked about this address again.')
-        : scope === 'matter'
-        ? t('ztc.org.matter.approvedToast', 'Approved for the whole matter.')
-        : decision === 'approved'
-        ? t('ztc.org.proposals.approvedToast', 'Approved. It is being carried out.')
-        : t('ztc.org.proposals.rejectedToast', 'Approval request rejected.'),
+      approvalDecidedWords({ decision, scope, gate }, t),
       () => decidePelagoProposal({ proposalId, decision, expectedScreenAskId, ...(scope ? { scope } : {}) }, target)
     )
   }

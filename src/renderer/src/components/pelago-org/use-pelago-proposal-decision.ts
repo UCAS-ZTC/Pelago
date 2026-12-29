@@ -7,6 +7,7 @@ import { isScreenAskConflictRpcError } from '@/runtime/rpc/calls/runtime-rpc-res
 import { computeScreenAskIdForProposal } from '../../../../shared/approvals/screen-ask-id'
 import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import { memoryNotesOfProposal } from '../../../../shared/ztc-bots/pelago-memory-notes'
+import { approvalDecidedWords } from './pelago-approval-decided-words'
 import { companyToolAsk } from './pelago-company-tool-ask'
 import { workflowGateAsk } from './pelago-workflow-gate-ask'
 import {
@@ -79,21 +80,11 @@ export function usePelagoProposalDecisions(
           const notes = memoryNotesOfProposal(proposal)
           const gate = workflowGateAsk(proposal, t) ?? companyToolAsk(proposal, t)
           toast.success(
-            gate
-              ? decision === 'rejected'
-                ? gate.rejectedToast
-                : gate.approvedToast
-              : decision === 'rejected'
-                ? t('ztc.org.proposals.rejectedToast', 'Approval request rejected.')
-                : notes.length > 0
-                  ? t('ztc.org.memoryNotes.savedToast', 'Saved to memory: {{count}}.', {
-                      count: keep?.length ?? notes.length
-                    })
-                  : scope === 'address'
-                    ? t('ztc.org.matter.addressToast', 'Approved. You are not asked about this address again.')
-                  : scope === 'matter'
-                    ? t('ztc.org.matter.approvedToast', 'Approved for the whole matter.')
-                    : t('ztc.org.proposals.approvedToast', 'Approved. It is being carried out.')
+            !gate && decision === 'approved' && notes.length > 0
+              ? t('ztc.org.memoryNotes.savedToast', 'Saved to memory: {{count}}.', {
+                  count: keep?.length ?? notes.length
+                })
+              : approvalDecidedWords({ decision, scope, gate }, t)
           )
           await Promise.resolve(onChanged()).catch(() => undefined)
         } catch (err) {

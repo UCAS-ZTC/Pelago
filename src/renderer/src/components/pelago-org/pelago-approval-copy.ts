@@ -13,8 +13,11 @@ import type {
   PelagoGovernanceProposalRecord,
   PelagoMatterScopeKind
 } from '../../../../shared/ztc-bots/pelago-governance-contract'
-import { PelagoVaultStandingCallSchema } from '../../../../shared/ztc-bots/pelago-credential-vault-calls'
 import { memoryNotesOf } from '../../../../shared/ztc-bots/pelago-memory-notes'
+import {
+  approvalStandingChoice,
+  type ApprovalStandingChoice
+} from './pelago-standing-offer'
 import { companyToolAsk } from './pelago-company-tool-ask'
 import {
   workflowGateAsk,
@@ -100,8 +103,8 @@ export type ApprovalDescription = {
   rejectEffect: string | null
   /** What approving the whole matter allows, and until when; null when this request stands alone. */
   matterEffect: string | null
-  /** What "do not ask about this address again" allows; null when it is not offered. */
-  addressEffect: string | null
+  /** Unified "do not ask about this again" choice; null when it is not offered. */
+  standingChoice: ApprovalStandingChoice | null
 }
 
 /** The label for requests whose governance action names something else; null keeps the action's label. */
@@ -210,22 +213,7 @@ export function approvalMatterEffect(
   return `${t(`ztc.org.matter.${kind}`, MATTER_EFFECT_COPY[kind])} ${until}`
 }
 
-/** Null unless the host offers to allow this address of the saved service for good. */
-export function approvalAddressEffect(
-  proposal: Pick<PelagoApprovalRequestInput, 'payloadJson'>,
-  t: Translate
-): string | null {
-  const call = PelagoVaultStandingCallSchema.safeParse(
-    parsePelagoApprovalPayload(proposal.payloadJson)?.standingCall
-  ).data
-  return call
-    ? t(
-        'ztc.org.matter.addressEffect',
-        'Every employee who may use this key can send to {{address}} ({{method}}) from now on, and you are not asked. You can take it back under Tools and keys.',
-        call
-      )
-    : null
-}
+export { approvalStandingChoice } from './pelago-standing-offer'
 
 export function describeApproval(
   proposal: PelagoGovernanceProposalRecord,
@@ -270,6 +258,6 @@ export function describeApproval(
           ? t('ztc.org.approvalEffect.rejectChange', 'Nothing is changed.')
           : null,
     matterEffect: approvalMatterEffect(proposal, t),
-    addressEffect: approvalAddressEffect(proposal, t)
+    standingChoice: approvalStandingChoice(proposal, t)
   }
 }

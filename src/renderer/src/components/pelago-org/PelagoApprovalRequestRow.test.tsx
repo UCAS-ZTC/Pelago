@@ -277,7 +277,7 @@ describe('PelagoApprovalRequestRow', () => {
     expect(screen.queryByText('Model')).toBeNull()
   })
 
-  it('lets the owner allow an address of a saved service for good, on their own computer only', () => {
+  it('lets the owner allow an address of a saved service for good through the same 2-step confirmation, on their own computer only', () => {
     const call = { method: 'POST', address: 'https://api.exa.ai/search' }
     const request = (standingCall?: unknown) =>
       sensitiveReadProposal({
@@ -290,18 +290,25 @@ describe('PelagoApprovalRequestRow', () => {
           ...(standingCall ? { matterScope: 'service', standingCall } : {})
         })
       })
-    const name = /do not ask about this address again/
+    const triggerName = "Don't ask about this again"
     const { container, onDecide } = renderRow(request(call))
-    expect(container.textContent).toContain('can send to https://api.exa.ai/search (POST) from now on')
-    fireEvent.click(screen.getByRole('button', { name }))
+    expect(container.querySelector('[data-pelago-standing-confirm]')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: triggerName }))
+    expect(onDecide).not.toHaveBeenCalled()
+    expect(container.textContent).toContain('can send to https://api.exa.ai/search (POST) without asking')
+    fireEvent.click(screen.getByRole('button', { name: 'Keep asking' }))
+    expect(onDecide).not.toHaveBeenCalled()
+    expect(container.querySelector('[data-pelago-standing-confirm]')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: triggerName }))
+    fireEvent.click(screen.getByRole('button', { name: "Yes, don't ask again" }))
     expect(onDecide).toHaveBeenCalledWith('approved', 'address')
     cleanup()
     for (const other of [undefined, { ...call, method: 'DELETE' }]) {
       renderRow(request(other))
-      expect(screen.queryByRole('button', { name })).toBeNull()
+      expect(screen.queryByRole('button', { name: triggerName })).toBeNull()
       cleanup()
     }
     renderRow(request(call), null, false)
-    expect(screen.queryByRole('button', { name })).toBeNull()
+    expect(screen.queryByRole('button', { name: triggerName })).toBeNull()
   })
 })

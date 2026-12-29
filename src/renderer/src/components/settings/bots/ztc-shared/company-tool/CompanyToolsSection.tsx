@@ -1,10 +1,13 @@
 // The upper half of "Tools and keys": the table of company tools with everything that opens from it.
 import { useMemo, useState } from 'react'
-import { RefreshCw } from 'lucide-react'
+import { RefreshCw, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
+import { requestPelagoOrgStandingNavigation } from '@/components/pelago-org/pelago-org-rail-navigation'
+import { usePelagoStandingPermissions } from '@/components/pelago-org/use-pelago-standing-permissions'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { openBotHomeTab } from '@/lib/bot-catalog'
+import { ownBotHost } from '@/lib/bot-hosts'
 import type { CompanyToolRows } from '@/lib/company-tool/use-company-tool-rows'
 import { useAppStore } from '@/store'
 import type { Bot } from '../../../../../../../shared/bot-types'
@@ -39,9 +42,14 @@ export function CompanyToolsSection({
   const [adding, setAdding] = useState<{ server: PelagoCredentialVaultSummary | null } | null>(null)
   const [reviewing, setReviewing] = useState<string | null>(null)
   const entryById = useMemo(() => new Map(entries.map((entry) => [entry.id, entry])), [entries])
+  const standing = usePelagoStandingPermissions({ target: ownBotHost().target, enabled: true })
   const contact = employeeForTools(bots)
   const changed = async (): Promise<void> => {
-    await Promise.all([tools.reload(), onChanged()])
+    await Promise.all([tools.reload(), standing.reload(true), onChanged()])
+  }
+  const openStanding = (): void => {
+    requestPelagoOrgStandingNavigation()
+    useAppStore.getState().openZtcDashboardPage('org')
   }
 
   const tell = async (): Promise<void> => {
@@ -76,9 +84,15 @@ export function CompanyToolsSection({
   return (
     <section className="flex min-w-0 flex-col gap-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-xs font-semibold text-foreground">
-          {t('pelago.companyTool.table.title', 'Company tools')}
-        </h4>
+        <div className="flex flex-wrap items-center gap-2">
+          <h4 className="text-xs font-semibold text-foreground">
+            {t('pelago.companyTool.table.title', 'Company tools')}
+          </h4>
+          <Button type="button" size="xs" variant="link" onClick={openStanding}>
+            <ShieldCheck className="size-3" aria-hidden />
+            <span>{t('pelago.companyTool.table.manageStanding', 'See what runs without asking')}</span>
+          </Button>
+        </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <AddCompanyToolButtons
             contactName={contact?.name ?? null}
@@ -105,6 +119,8 @@ export function CompanyToolsSection({
           rows={tools.rows}
           readAt={tools.readAt}
           entryById={entryById}
+          standingPermissions={standing.permissions}
+          standingLoaded={standing.loaded}
           contactName={contact?.name ?? null}
           detailsOf={(entry) => (
             <>

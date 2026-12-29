@@ -3100,13 +3100,13 @@
         "updated": "審批設定已更新。",
         "balancedBadge": "預設推薦",
         "balancedTitle": "平時自己決定，重要的問你",
-        "balancedDesc": "改一般檔案、改自己的程式碼分支和日常團隊設定，由{{label}}直接處理，事後可以撤銷；刪除一般檔案可以復原，也不用問。任務裡要執行的一般命令，以及要寫進部門記憶的工作經驗，先由上級主管審批；主管轉交或沒有及時答覆，才來問你。使用外部工具，同一件事只問你一次。對外發布、讀取金鑰、識別到的批次刪除和新建員工，每次都會問你。聊天權限為「完整存取權」時，執行命令和使用外部工具不會詢問。",
+        "balancedDesc": "看檔案、用你登記的工具查東西、改一般檔案（可以還原）和日常團隊設定，由{{label}}直接處理。執行命令、用工具做改動，同一件事只問一次；派下去的任務先問上級主管，主管轉交或沒有及時答覆才來問你。也可以選「以後這類都不用問」，隨時能收回。對外傳送發布、花錢、讀密碼金鑰、裝軟體、無法復原的刪除、登記新工具、改公司規定、招人或刪人，每次都會問你。聊天權限為「完整存取權」時，執行命令和用工具不問。",
         "autonomousBadge": "完全信任",
         "autonomousTitle": "放手讓{{label}}決定",
-        "autonomousDesc": "員工在預算和允許的資料夾範圍內，直接改檔案、改程式碼分支和調整規則。來自外部內容的指令不會被當成你的指令。檔案和程式碼分支的改動可以一鍵還原。",
+        "autonomousDesc": "在預算和允許的資料夾裡，員工直接改檔案、改程式碼分支、調整規則，也能用你登記的工具查東西；檔案和程式碼分支的改動可以還原。執行命令、用工具做改動，依聊天裡設的權限來。讀密碼金鑰、在網頁上送出表單或付款，每次仍會問你。外部內容裡的指令不會被當成你的指令。",
         "approvalBadge": "嚴格審批",
         "approvalTitle": "先問你，再動手",
-        "approvalDesc": "員工寫或刪專案檔案、執行會改動電腦的指令、使用外部工具、提交程式碼、改公司設定之前，都先停下來問你。可以在這裡批准，也可以在手機的聊天軟體裡批准。",
+        "approvalDesc": "只有看檔案不用問。改或刪檔案、執行會改動電腦的命令、使用外部工具（只是查東西也算）、提交程式碼、改公司設定之前，員工都先停下來問你；「以後這類都不用問」在這一檔不起作用。可以在這裡批准，也可以在手機的聊天軟體裡批准。",
         "shortBalanced": "平時自己決定，重要的問你",
         "shortAutonomous": "放手讓員工決定",
         "shortApproval": "先問你，再動手"
@@ -6265,7 +6265,10 @@
         "detailsShort": "詳情",
         "deleteAsk": "刪除「{{name}}」？員工以後就用不了，存著的密碼也會刪掉。",
         "open": "在工具表裡看",
-        "openAll": "看全部公司工具和狀態"
+        "openAll": "看全部公司工具和狀態",
+        "noAskSwitch": "不用問我：{{name}}",
+        "askToggleFailed": "沒能更新這項設定。",
+        "manageStanding": "查看你放行過的事"
       },
       "sheet": {
         "title": "讓公司用上「{{name}}」？",
@@ -10962,7 +10965,7 @@
     },
     "chat": {
       "permissionAskDesc": "改檔案或執行命令前先問你",
-      "permissionAcceptEditsDesc": "改檔案不用問；執行命令或使用外部工具前會先問，同一件事只問一次",
+      "permissionAcceptEditsDesc": "改檔案不用問；執行命令或用外部工具做改動前會先問，同一件事只問一次",
       "permissionFullAccessDesc": "不再詢問，只有讀取金鑰和無法復原的刪除會先問你",
       "foldedFailedTools": "{{count}} 項沒有完成",
       "composer": {
@@ -11451,6 +11454,40 @@
         "bot-runtime": "員工執行紀錄",
         "other": "本機資料檔案"
       }
+    },
+    "standing": {
+      "trigger": "以後這類都不用問",
+      "confirmRegion": "確認以後不用再問",
+      "confirmYes": "好，以後不問",
+      "confirmNo": "不，照舊問我",
+      "confirmWorkBot": "以後{{name}}在自己資料夾裡執行命令和腳本都不問你。對外傳送、裝軟體、讀密碼、無法復原的刪除仍然會問；剛看過外面的網頁或郵件時，也還會問。",
+      "confirmWorkAll": "以後所有員工在自己資料夾裡執行命令和腳本都不問你。對外傳送、裝軟體、讀密碼、無法復原的刪除仍然會問；剛看過外面的網頁或郵件時，也還會問。",
+      "confirmToolAllOne": "以後所有員工用「{{server}}」的「{{tool}}」都不問你。",
+      "confirmToolAllServer": "以後所有員工用「{{server}}」都不問你。工具自己標明會刪東西的操作仍然會問。",
+      "confirmToolBotOne": "以後{{name}}用「{{server}}」的「{{tool}}」都不問你。",
+      "confirmToolBotServer": "以後{{name}}用「{{server}}」都不問你。工具自己標明會刪東西的操作仍然會問。",
+      "confirmService": "以後能用這個金鑰的員工向 {{address}}（{{method}}）傳送請求都不問你。隨時可以收回。",
+      "approvedToast": "已批准，以後這類事不再問你。",
+      "title": "你放行過的事",
+      "empty": "你在審批單裡選「以後這類都不用問」，或在工具表裡把某個工具設為不用問後，都會列在這裡，隨時可以收回。",
+      "loading": "正在載入你放行過的事…",
+      "loadFailed": "沒能讀出你放行過的事。",
+      "whoAll": "所有員工",
+      "whatWork": "在自己資料夾裡執行命令和腳本",
+      "whatToolOne": "用「{{server}}」的「{{tool}}」",
+      "whatToolServer": "用「{{server}}」裡的所有操作",
+      "whatService": "呼叫「{{name}}」（{{address}}）",
+      "whatServer": "在伺服器「{{name}}」上操作",
+      "allowedAt": "{{when}} 放行",
+      "allowedEarlier": "之前已放行",
+      "usedLast": "最近使用：{{when}} · 共 {{count}} 次",
+      "usedCountOnly": "用過 {{count}} 次",
+      "unused": "還沒用過",
+      "revoke": "收回",
+      "revokeAria": "收回：{{who}} — {{what}}",
+      "revokedToast": "已收回，以後這件事會再問你。",
+      "revokeFailed": "沒能收回，請重試。",
+      "employeeCountLink": "有 {{count}} 件事不用問你"
     }
   },
   "crashReport": {
