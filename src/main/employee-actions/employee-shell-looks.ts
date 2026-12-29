@@ -169,6 +169,21 @@ export function shellLook(command: string, cwd: string | undefined, scope: LookS
   return seen
 }
 
+/** A look at the place where Pelago keeps the company's data: other employees' homes, settings, chats. Nobody needs it
+ *  for their work, and an owner asked about it could only guess. Null for any other command. */
+export function lookAtCompanyData(command: string, cwd: string | undefined, scope: LookScope): string | null {
+  const home = scope.launchDirectory?.replaceAll('\\', '/') ?? ''
+  const root = /^(.*\/\.orca)\/bots\/[^/]+\/?$/i.exec(home)?.[1]
+  if (!root) {
+    return null
+  }
+  const seen = shellLook(command, cwd, {
+    ...scope,
+    sessionTempDirs: [...(scope.sessionTempDirs ?? []), root]
+  })
+  return seen?.find((path) => pathInFolders(path, home, lookFolders(scope)) === null) ?? null
+}
+
 /** A view by Pelago's own commands, optionally followed by `2>&1` and/or pure output filters. */
 export function filteredOwnViewOpens(command: string, scope: LookScope): string[] | null {
   const cleaned = withoutHarmlessRedirects(command)

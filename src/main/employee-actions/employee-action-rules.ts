@@ -14,6 +14,7 @@ import {
   isRewritableOwnCliRead,
   OWN_CLI_READ_REWRITE_REASON
 } from '../pelago-direct/pelago-direct-own-cli-read'
+import { formatAllowedFoldersRefusal } from '../pelago-direct/pelago-direct-path-refusal'
 import type { DirectReadScope } from '../pelago-direct/pelago-direct-plain-read'
 import type { PelagoDirectPermissionMode } from '../pelago-direct/pelago-direct-tool-definitions'
 import { classifyDirectToolPolicy } from '../pelago-direct/pelago-direct-tool-policy'
@@ -23,6 +24,7 @@ import {
   deletedOwnFiles,
   filteredOwnViewOpens,
   hostGovernedCommand,
+  lookAtCompanyData,
   pathInFolders,
   shellLook,
   showsFilesOfGit
@@ -156,6 +158,16 @@ function judgeCommand(
   const filteredView = look ? null : filteredOwnViewOpens(command, scope)
   if (look || filteredView) {
     return [{ answer: 'pass', opens: look ?? filteredView ?? [] }]
+  }
+  const companyData = lookAtCompanyData(command, action.cwd, scope)
+  if (companyData !== null) {
+    const reason = formatAllowedFoldersRefusal({
+      ...scope,
+      rawPath: companyData,
+      access: 'read',
+      launchDirectory: scope.launchDirectory ?? ''
+    })
+    return [{ answer: 'refuse', reason: `Nothing was run. ${reason}` }]
   }
   const toolCheck = inspectEmployeeToolCommandFiles(command, scope)
   if (toolCheck && toolCheck.ok) {
