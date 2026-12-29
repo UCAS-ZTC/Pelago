@@ -28,7 +28,8 @@ import {
   isSafeSingleStructuredWorkerCommand
 } from './pelago-direct-bot-report-command'
 import { isOwnCliRead } from './pelago-direct-own-cli-read'
-import { isOwnFreeWrite, isOwnWorkingFile, isProtectedDirectRead } from './pelago-direct-plain-read'
+import { plainLookRedirectReason } from './pelago-direct-file-read-command'
+import { isOwnFreeWrite, isOwnWorkingFile, isProtectedDirectRead, readableFolders } from './pelago-direct-plain-read'
 import { isStrictReadOnlyShellCommand } from './pelago-direct-readonly-shell'
 import {
   defaultDirectToolRegistry,
@@ -273,13 +274,7 @@ export function classifyDirectToolPolicy(
     const normalizedBuildPath = normalizeDirectPolicyPath(rawPath) || rawPath
     const buildApprovalKey = `edit_build_script:${toolName}:${normalizedBuildPath}`
     if (ctx.alwaysAllowed.has(buildApprovalKey)) { return { decision: 'allow' } }
-    return {
-      decision: 'ask',
-      approvalKey: buildApprovalKey,
-      title: `${directFileToolVerb(toolName)} file: ${normalizedBuildPath}`,
-      detail: normalizedBuildPath,
-      blockedPath: normalizedBuildPath
-    }
+    return { decision: 'ask', approvalKey: buildApprovalKey, title: `${directFileToolVerb(toolName)} file: ${normalizedBuildPath}`, detail: normalizedBuildPath, blockedPath: normalizedBuildPath }
   }
   if (ctx.permissionMode === 'accept-edits' && EDIT_TOOLS.has(toolName)) { return { decision: 'allow' } }
   if (EDIT_TOOLS.has(toolName) && ctx.isBotSession === true && ctx.actsForOwner === true && (ctx.isAuthorizedSharedDeliverableWrite === true || isOwnFreeWrite(rawPath, ctx))) {
@@ -315,6 +310,9 @@ export function classifyDirectToolPolicy(
   const approvalKey =
     toolName === 'run_shell' ? shellApprovalKey(rawCmd, rawCwd) : toolName === 'delete_file' ? `delete_file:${rawPath}` : toolName
   if (ctx.alwaysAllowed.has(approvalKey)) { return { decision: 'allow' } }
+  // In a project chat too: a look at files is never put before the owner.
+  const look = toolName === 'run_shell' && ctx.actsForOwner !== false ? plainLookRedirectReason(rawCmd, { ...ctx, folders: readableFolders(ctx) }) : null
+  if (look) { return { decision: 'deny', reason: look } }
   if (toolName === 'run_shell') { return { decision: 'ask', approvalKey, title: 'Run shell command', detail: rawCmd } }
   const verb = `${directFileToolVerb(toolName)} file`
   return { decision: 'ask', approvalKey, title: rawPath ? `${verb}: ${rawPath}` : verb, detail: rawPath || '(no path)', ...(rawPath ? { blockedPath: rawPath } : {}) }

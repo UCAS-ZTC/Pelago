@@ -20,11 +20,7 @@ import {
   isOwnFileDeleteCommand,
   OWN_FILE_DELETE_REDIRECT_REASON
 } from './pelago-direct-file-delete-command'
-import {
-  chainedReadsRedirectReason,
-  directFileToolForReadCommand,
-  directFileToolRedirectReason
-} from './pelago-direct-file-read-command'
+import { plainLookRedirectReason } from './pelago-direct-file-read-command'
 import { type DirectReadScope, isEmployeeHome, readableFolders } from './pelago-direct-plain-read'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import { sanitizeMcpSingleLineLabel } from './pelago-direct-mcp-schema'
@@ -74,14 +70,7 @@ function buildShellGovernanceProposal(
   isIsolatedCommit: boolean,
   scope: DirectReadScope
 ): ExecutionGovernanceDecision {
-  const fileTool = directFileToolForReadCommand(
-    rawCmd,
-    scope.launchDirectory,
-    readableFolders(scope)
-  )
-  const redirect = fileTool
-    ? directFileToolRedirectReason(fileTool)
-    : chainedReadsRedirectReason(rawCmd, { ...scope, folders: readableFolders(scope) })
+  const redirect = plainLookRedirectReason(rawCmd, { ...scope, folders: readableFolders(scope) })
   if (redirect) {
     return { mode: 'deny', reason: redirect }
   }

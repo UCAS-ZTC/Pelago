@@ -110,3 +110,12 @@ export function chainedReadsRedirectReason(
     ...(withTool.length > 0 ? [`Use a file tool: ${withTool.join(', ')}.`] : [])
   ].join(' ')
 }
+
+/** How to look without a shell and without asking, for one plain look or a row of them; null for anything else. */
+export function plainLookRedirectReason(
+  command: string,
+  scope: { launchDirectory?: string; folders: readonly string[]; actsForOwner?: boolean }
+): string | null {
+  const tool = directFileToolForReadCommand(command, scope.launchDirectory, scope.folders)
+  return tool ? directFileToolRedirectReason(tool) : chainedReadsRedirectReason(command, scope)
+}

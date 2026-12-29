@@ -5,6 +5,7 @@ import { join, posix } from 'node:path'
 import { createTwoFilesPatch } from 'diff'
 import type { DirectToolDiff } from '../pelago-direct-file-io'
 import type { DirectHashlineEditResult } from '../pelago-direct-hashline-file-io'
+import { withLineEndingsOf } from '../pelago-direct-line-endings'
 import { assertCleanRawPath, PathSandboxError } from '../pelago-direct-path-primitives'
 import type { DirectShellResult } from '../pelago-direct-shell-runner'
 import type { RtkFinopsRecorderTarget } from '../pelago-direct-rtk-output-filter'
@@ -261,10 +262,12 @@ export function assertProtectedRemoteWorkspacePath(displayPath: string): void {
 export function applyTextEditReplacement(
   displayPath: string,
   before: string,
-  oldText: string,
-  newText: string,
+  givenOldText: string,
+  givenNewText: string,
   replaceAll: boolean
 ): { after: string; count: number } | { errorText: string } {
+  const oldText = before.includes(givenOldText) ? givenOldText : withLineEndingsOf(before, givenOldText)
+  const newText = withLineEndingsOf(before, givenNewText)
   const firstIdx = before.indexOf(oldText)
   if (firstIdx === -1) {
     return { errorText: `edit_file failed: exact "old_text" not found in ${displayPath}.` }

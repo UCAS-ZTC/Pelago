@@ -1,4 +1,5 @@
 // Target file resolution and pre-approval diff preview helpers for Pelago Direct execution auditing.
+import { applyTextEditReplacement } from './workspace-bridge/direct-workspace-bridge'
 import {
   applyDirectHashlineEditsToText,
   buildBoundedDirectDiff,
@@ -99,14 +100,16 @@ export async function buildPreApprovalFileDiffPreview(
       if (prior.status !== 'text') {
         return undefined
       }
-      const next =
+      const edited = applyTextEditReplacement(
+        displayPath,
+        prior.text,
+        args.old_text,
+        args.new_text,
         args.replace_all === true
-          ? prior.text.split(args.old_text).join(args.new_text)
-          : prior.text.replace(args.old_text, args.new_text)
-      if (next === prior.text) {
-        return undefined
-      }
-      return buildBoundedDirectDiff(displayPath, `a/${displayPath}`, prior.text, next)?.patch
+      )
+      return 'errorText' in edited || edited.after === prior.text
+        ? undefined
+        : buildBoundedDirectDiff(displayPath, `a/${displayPath}`, prior.text, edited.after)?.patch
     }
   } catch {
     return undefined

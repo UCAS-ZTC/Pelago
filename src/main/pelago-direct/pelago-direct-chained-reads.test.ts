@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { chainedReadsRedirectReason } from './pelago-direct-file-read-command'
 import { classifyExecutionGovernanceGate } from './pelago-direct-governance-policy'
 import { isStrictReadOnlyShellCommand } from './pelago-direct-readonly-shell'
+import { classifyDirectToolPolicy } from './pelago-direct-tool-policy'
 
 const scope = { launchDirectory: 'D:/work/shop', folders: [], actsForOwner: true }
 const asked =
@@ -26,13 +27,27 @@ describe('a row of plain looks in one command', () => {
         args: { command: asked },
         governancePolicy: 'balanced',
         permissionMode: 'accept-edits',
-        isBotSession: true,
+        isCompanyBot: true,
         isStructuredWorkerSession: true,
         actsForOwner: true,
+        isAuthorizedSharedDeliverableWrite: false,
         launchDirectory: 'D:/work/shop'
-      } as never)
+      })
     ).toMatchObject({ mode: 'deny', reason })
     expect(chainedReadsRedirectReason('cd src && dir', scope)).toContain('list_files for `dir`')
+  })
+
+  it('is answered the same way in a project chat, while a command that does something is asked for', () => {
+    const decide = (command: string) =>
+      classifyDirectToolPolicy('run_shell', { command }, {
+        permissionMode: 'ask',
+        actsForOwner: true,
+        launchDirectory: 'D:/work/shop',
+        alwaysAllowed: new Set<string>()
+      } as never)
+    expect(decide(asked)).toMatchObject({ decision: 'deny' })
+    expect(decide('type package.json')).toMatchObject({ decision: 'deny' })
+    expect(decide('npm test')).toMatchObject({ decision: 'ask' })
   })
 
   it('is still asked for when one part does more, or lies outside', () => {

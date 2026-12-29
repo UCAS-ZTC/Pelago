@@ -22,6 +22,7 @@ import {
   verifyDirectTargetBeforeMutate
 } from '../pelago-direct-file-io'
 import { editLocalHashlineFile } from '../pelago-direct-hashline-file-io'
+import { withLineEndingsOf } from '../pelago-direct-line-endings'
 import {
   ensureSandboxedParentDir,
   resolveSandboxedDeletePath,
@@ -102,7 +103,8 @@ export class LocalWorkspaceBridge implements DirectWorkspaceBridge {
     const prior = await readDirectPriorForWrite(fsTarget, displayPath)
     opts?.signal?.throwIfAborted()
     await verifyDirectTargetBeforeMutate(realRoot, fsTarget)
-    await writeFileDurable(buildDirectTmpWritePath(fsTarget), fsTarget, content)
+    const written = prior.status === 'text' ? withLineEndingsOf(prior.text, content) : content
+    await writeFileDurable(buildDirectTmpWritePath(fsTarget), fsTarget, written)
     const diff =
       prior.status === 'opaque'
         ? undefined
@@ -110,7 +112,7 @@ export class LocalWorkspaceBridge implements DirectWorkspaceBridge {
             displayPath,
             prior.status === 'missing' ? '/dev/null' : `a/${displayPath}`,
             prior.status === 'text' ? prior.text : '',
-            content
+            written
           )
     return {
       created: prior.status === 'missing',
