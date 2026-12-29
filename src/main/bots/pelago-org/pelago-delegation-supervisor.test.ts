@@ -109,6 +109,46 @@ describe('PelagoDelegationSupervisor (zero-token event-driven supervision)', () 
     }
   })
 
+  it('lets the real report take the place of what was noted when the turn ended, until the superior has answered', async () => {
+    const chief = makeBot('chief', 'Chief', { role: 'chief', managerBotId: null })
+    const lead = makeBot('lead', 'Lead', { role: 'lead', managerBotId: 'chief' })
+    const h = createHarness([chief, lead])
+    try {
+      const del = await h.supervisor.dispatch({
+        issuerBot: chief,
+        issuerSessionId: 'sess-chief-home',
+        toBot: 'Lead',
+        title: 'Price list',
+        body: 'Have a colleague make it.'
+      })
+      const sessionId = del.assigneeSessionId!
+      await h.supervisor.onSubordinateTurnFinished({
+        botId: 'lead',
+        sessionId,
+        outcome: 'success',
+        assistantText: 'Handed to a colleague, not done yet.'
+      })
+      const report = (summary: string) =>
+        h.supervisor.report({
+          delegationId: del.delegationId,
+          callerBot: lead,
+          callerSessionId: sessionId,
+          summary
+        })
+      const reported = await report('Checked: prices.xlsx is ready.')
+      expect(reported).toMatchObject({
+        status: 'submitted',
+        autoCaptured: false,
+        summary: 'Checked: prices.xlsx is ready.'
+      })
+      expect(h.woken).toHaveLength(2)
+      expect(h.woken[1]).toMatchObject({ botId: 'chief', prompt: expect.stringContaining('prices.xlsx') })
+      await expect(report('Once more.')).rejects.toThrow('cannot accept a new report')
+    } finally {
+      h.store.dispose()
+    }
+  })
+
   it('does NOT falsely wake Chief when a Lead finishes its turn while waiting on child delegations or workers', async () => {
     const chief = makeBot('chief', 'Chief', { role: 'chief', managerBotId: null })
     const lead = makeBot('lead', 'EngLead', { role: 'lead', managerBotId: 'chief' })

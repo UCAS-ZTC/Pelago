@@ -115,7 +115,11 @@ export async function reportPelagoDelegationLocked(
       lastActivityAt: now
     },
     now,
-    REPORTABLE_DELEGATION_STATUSES
+    // What the host wrote down when a turn ended is a note, not the employee's report: the report takes its place
+    // until the superior has answered.
+    record.status === 'submitted' && record.autoCaptured
+      ? [...REPORTABLE_DELEGATION_STATUSES, 'submitted']
+      : REPORTABLE_DELEGATION_STATUSES
   )
   if (!updated) {
     throw new Error(

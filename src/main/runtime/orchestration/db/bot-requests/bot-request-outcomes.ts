@@ -69,6 +69,30 @@ export function getBotRequestOutcome(
   return row?.outcome ?? null
 }
 
+/** Whether one of these chats handed a colleague work, or asked them something, that has no outcome yet. */
+export function hasOpenBotRequestFrom(
+  this: OrchestrationDb,
+  fromHandles: readonly string[],
+  withinHours: number
+): boolean {
+  if (fromHandles.length === 0) {
+    return false
+  }
+  return (
+    this.db
+      .prepare(
+        `SELECT 1 FROM bot_requests r
+         JOIN messages m ON m.id = r.message_id
+         LEFT JOIN bot_request_outcomes o ON o.message_id = r.message_id
+         WHERE m.from_handle IN (${fromHandles.map(() => '?').join(', ')})
+           AND r.purpose IN ('handoff', 'question') AND o.message_id IS NULL
+           AND r.created_at >= datetime('now', ?)
+         LIMIT 1`
+      )
+      .get(...fromHandles, `-${Math.max(1, Math.floor(withinHours))} hours`) !== undefined
+  )
+}
+
 /** Requests to a bot that no one has read yet and that have no outcome, with their mail. */
 export function listUnreadBotRequests(
   this: OrchestrationDb,
@@ -94,6 +118,7 @@ export type BotRequestOutcomeMethods = {
   recordBotAnswer: typeof recordBotAnswer
   getBotRequestOutcome: typeof getBotRequestOutcome
   listUnreadBotRequests: typeof listUnreadBotRequests
+  hasOpenBotRequestFrom: typeof hasOpenBotRequestFrom
 }
 
 export function attachBotRequestOutcomes(ctor: { prototype: object }): void {
@@ -101,6 +126,7 @@ export function attachBotRequestOutcomes(ctor: { prototype: object }): void {
     recordBotRequestOutcome,
     recordBotAnswer,
     getBotRequestOutcome,
-    listUnreadBotRequests
+    listUnreadBotRequests,
+    hasOpenBotRequestFrom
   })
 }

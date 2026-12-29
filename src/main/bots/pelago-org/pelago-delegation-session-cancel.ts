@@ -3,6 +3,7 @@ import { structuredAgentSessionPayloadFingerprint } from '../../../shared/agent-
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { isOrcaSessionId } from '../../../shared/agent-session/identity/orca-session-address'
+import { ORCA_SESSION_ADDRESS_PREFIX } from '../../../shared/agent-session/identity/orca-session-address-prefix'
 import { canonicalOrcaSessionId } from '../../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
 import { mintAgentSessionOperationId } from '../../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -29,6 +30,9 @@ import { enrichPelagoEventActor, nameDelegationEventTask } from './pelago-event-
 import { withdrawQueuedDelegationWakesForBot } from './pelago-delegation-wake-guard'
 import { sendWorkMessageToBot } from './pelago-work-message'
 import type { PelagoOrgRemote } from './pelago-org-ops'
+
+/** A colleague who has not answered after this long no longer keeps a hand-over open; it then counts as stuck. */
+const COLLEAGUE_ANSWER_HOURS = 12
 
 function expandSessionLineageIds(sessionId: string): string[] {
   if (!sessionId.trim()) {
@@ -159,7 +163,12 @@ export function buildPelagoSupervisorDeps(input: {
         }
         return (
           sessionIds.length > 0 &&
-          db.listDispatchesCreatedByAny({ orcaSessionIds: sessionIds, paneKeys: [] }, 0).length > 0
+          (db.listDispatchesCreatedByAny({ orcaSessionIds: sessionIds, paneKeys: [] }, 0).length > 0 ||
+            // Work handed to a colleague comes back by mail and wakes this chat again: until then nothing is done.
+            db.hasOpenBotRequestFrom(
+              sessionIds.map((id) => `${ORCA_SESSION_ADDRESS_PREFIX}${id}`),
+              COLLEAGUE_ANSWER_HOURS
+            ))
         )
       } catch {
         return false
