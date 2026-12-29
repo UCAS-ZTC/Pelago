@@ -4,6 +4,7 @@
 import { posix } from 'node:path'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import { isShortSleepCommand } from '../pelago-direct/pelago-cli-command-check'
+import { isPureCalculation } from '../pelago-direct/pelago-direct-pure-calculation'
 import {
   isStrictModeNativeEquivalentCommand,
   matchGovernedCollabCommand
@@ -89,7 +90,7 @@ function lookPart(
   if (ownCliFiles !== null) {
     return { folder, paths: ownCliFiles }
   }
-  if (isStrictReadOnlyShellCommand(part, { actsForOwner: true }) || isShortSleepCommand(part)) {
+  if (isStrictReadOnlyShellCommand(part, { actsForOwner: true }) || isShortSleepCommand(part) || isPureCalculation(part)) {
     return { folder, paths: [] }
   }
   const tokens = tokenizeStrictSingleCommand(part.replaceAll('\\', '/')) ?? []
@@ -146,7 +147,7 @@ export function shellLook(command: string, cwd: string | undefined, scope: LookS
   if (ownCliFiles !== null) {
     return ownCliFiles
   }
-  if (isOwnAgentRead(command, scope) || isShortSleepCommand(command)) {
+  if (isOwnAgentRead(command, scope) || isShortSleepCommand(command) || isPureCalculation(command)) {
     return []
   }
   const folder = pathInFolders(cwd ?? '.', scope.launchDirectory, lookFolders(scope))
