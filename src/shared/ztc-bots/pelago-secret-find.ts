@@ -11,6 +11,8 @@ type Span = { start: number; end: number; kind: PelagoKeptSecretKind }
 
 const MAX_TEXT = 200_000
 const ALREADY_KEPT = /^k\d[0-9a-z]{6}$/
+/** The sign the chat shows for a code. */
+const KEPT_SIGN = /\u3014[^\u3014\u3015\n]*?(k\d[0-9a-z]{6})\u3015/g
 const PLACEHOLDER =
   /^(?:[*x\u2022.]{3,}|<.*>?|\$\{?\w.*|\{\{.*|%\w+%|(?:process|os|env|import\.meta)[.(].*|(?:your|my|the)[-_ ]?\w*(?:password|passwd|pass|key|token|secret)\w*|password|passwd|secret|token|null|none|undefined|true|false|changeme|redacted|\[redacted\])$/i
 
@@ -59,7 +61,7 @@ const looksMixed = (value: string): boolean =>
   value.length >= 6 && /[A-Za-z]/.test(value) && /[\d!@#$%^&*+=?~]/.test(value)
 
 function isSecretValue(value: string, least: number): boolean {
-  return value.length >= least && !ALREADY_KEPT.test(value) && !PLACEHOLDER.test(value)
+  return value.length >= least && !ALREADY_KEPT.test(value.trim()) && !PLACEHOLDER.test(value)
 }
 
 function collect(text: string): Span[] {
@@ -174,7 +176,8 @@ export function findSecrets(source: string): PelagoSecretFind {
     return { parts: [source], hosts: [] }
   }
   const text = withBlobsDecoded(source)
-  const first = collect(text)
+  // Read as the bare code, in the same length so that every place stays where it is.
+  const first = collect(text.replace(KEPT_SIGN, (sign, code: string) => code.padEnd(sign.length)))
   const spans = [...first, ...repeats(text, first)].sort((a, b) => a.start - b.start || b.end - a.end)
   const parts: PelagoSecretFind['parts'] = []
   let at = 0

@@ -11,7 +11,7 @@ const SK = ['sk', 'proj', 'a1b2c3d4e5f6g7h8i9'].join('-')
 const PEM = [`-----BEGIN OPENSSH PRIVATE ${'KEY'}-----`, 'b3BlbnNzaC1rZXktdjEAAAAA', 'QyNTUxOQ==', `-----END OPENSSH PRIVATE ${'KEY'}-----`].join('\n')
 
 /** As the chat box and the dialog do it. */
-function masked(source: string): { text: string; values: string[]; privateKeys: Set<string>; hosts: string[] } {
+function masked(source: string, sign = (code: string) => code): { text: string; values: string[]; privateKeys: Set<string>; hosts: string[] } {
   const { parts, hosts } = findSecrets(source)
   const values: string[] = []
   const privateKeys = new Set<string>()
@@ -25,7 +25,7 @@ function masked(source: string): { text: string; values: string[]; privateKeys: 
       if (part.kind === 'private_key') {
         privateKeys.add(code)
       }
-      return code
+      return sign(code)
     })
     .join('')
   return { text, values, privateKeys, hosts }
@@ -34,6 +34,12 @@ function masked(source: string): { text: string; values: string[]; privateKeys: 
 function read(source: string) {
   const { text, values, privateKeys } = masked(source)
   const reading = readToolConfig(text, 'win32', privateKeys)
+  // The chat puts the code into a sign, looks at the text once more before it sends, and an employee may paste it on.
+  const signed = masked(source, (code) => `\u3014\u5bc6\u7801 ${code}\u3015`).text
+  for (const once of [text, signed]) {
+    expect(findSecrets(once).parts.filter((part) => typeof part !== 'string')).toEqual([])
+  }
+  expect(readToolConfig(signed, 'win32', privateKeys)).toEqual(reading)
   for (const value of values) {
     expect(JSON.stringify(reading)).not.toContain(value)
   }
