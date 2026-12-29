@@ -220,7 +220,7 @@ describe('native-chat-compaction-feedback (detection & 3-locale toast formatting
       formatCompactionResultToast(failed!, null, makeTranslator(zhOverlay) as never)
     ).toEqual({
       variant: 'error',
-      message: '上下文压缩失败：手动压缩结果保存失败，已保留当前对话上下文。'
+      message: '上下文压缩失败：整理对话没有保存成功，原来的对话内容都还在。'
     })
   })
 

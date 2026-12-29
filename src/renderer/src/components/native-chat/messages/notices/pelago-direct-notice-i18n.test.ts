@@ -171,10 +171,10 @@ describe('localizePelagoDirectTurnNotice (W0-01 compact tools count localization
     const failed =
       'Manual compaction could not be persisted; keeping existing conversation context.'
     expect(localizePelagoDirectTurnNotice(failed, makeTranslator(zhOverlay) as never)).toBe(
-      '手动压缩结果保存失败，已保留当前对话上下文。'
+      '整理对话没有保存成功，原来的对话内容都还在。'
     )
     expect(localizePelagoDirectTurnNotice(failed, makeTranslator(zhHantOverlay) as never)).toBe(
-      '手動壓縮結果儲存失敗，已保留目前對話上下文。'
+      '整理對話沒有儲存成功，原來的對話內容都還在。'
     )
   })
 })

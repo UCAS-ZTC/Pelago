@@ -312,10 +312,9 @@ export function NativeChatNoticeRow({
         : tone === 'notice'
           ? Info
           : null
-  const localizedText =
-    tone === 'notice' || tone === 'warning' || tone === 'error'
-      ? localizePelagoDirectTurnNotice(text, t)
-      : (localizePelagoChatLine(text, t) ?? text)
+  const localizedText = tone
+    ? localizePelagoDirectTurnNotice(text, t)
+    : (localizePelagoChatLine(text, t) ?? text)
   const foldedErrorView = resolveFoldedNoticeError({
     tone,
     localizedText,

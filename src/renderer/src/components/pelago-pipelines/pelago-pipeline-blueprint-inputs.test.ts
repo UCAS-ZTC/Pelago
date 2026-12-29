@@ -18,10 +18,11 @@ it('gives every example input of the ready-made templates a Chinese text', () =>
 })
 
 it('keeps the English examples in English and whatever a person wrote', () => {
-  const english = (key: string, fallback: string) =>
-    Reflect.get(en.pelago.pipelines.bpInput, key.split('.').at(-1)!) ?? fallback
+  const examples = new Map(Object.entries(en.pelago.pipelines.bpInput))
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: called with a key and a default only.
+  const english = ((key: string) => examples.get(key.split('.').at(-1)!)) as typeof t
   for (const { defaultState } of PELAGO_PIPELINE_BLUEPRINTS) {
-    expect(withReadableExamples(defaultState, english as typeof t)).toEqual(defaultState)
+    expect(withReadableExamples(defaultState, english)).toEqual(defaultState)
   }
   expect(withReadableExamples({ topic: '我的主题', n: 3 }, t)).toEqual({ topic: '我的主题', n: 3 })
   expect(withReadableExamples(undefined, t)).toBeUndefined()

@@ -5,6 +5,7 @@ import { botChatPreviewText } from '../../../../shared/bots/bot-chat-preview-tex
 import { ellipsizeCodeUnits } from '../../../../shared/text/surrogate-safe-text-slice'
 import type { ZtcEventEnvelope } from '../../../../shared/ztc-events/ztc-event-types'
 import { localizePelagoDirectTurnNotice } from '../native-chat/messages/notices/pelago-direct-notice-i18n'
+import { eventTextAt } from '../../../../shared/ztc-events/ztc-event-result-words'
 import { formatLocalizedDelegationNote } from '../pelago-org/pelago-delegation-localized-messages'
 
 const PREVIEW_MAX_CHARS = 200
@@ -39,17 +40,6 @@ export type EventEmployeeNames = ReadonlyMap<string, { name: string }>
 type EventRow = Pick<ZtcEventEnvelope, 'type' | 'source'> &
   Partial<Pick<ZtcEventEnvelope, 'subject' | 'payload' | 'result'>>
 
-function textAt(value: unknown, ...path: string[]): string | null {
-  let current = value
-  for (const key of path) {
-    current =
-      typeof current === 'object' && current !== null && Object.hasOwn(current, key)
-        ? Reflect.get(current, key)
-        : undefined
-  }
-  return typeof current === 'string' && current.trim() ? current.trim() : null
-}
-
 function looksLikeId(text: string): boolean {
   return HEX_ID.test(text) || PELAGO_ID.test(text)
 }
@@ -58,8 +48,8 @@ function looksLikeId(text: string): boolean {
 export function eventTaskTitles(events: readonly EventRow[]): ReadonlyMap<string, string> {
   const titles = new Map<string, string>()
   for (const { payload } of events) {
-    const id = textAt(payload, 'delegationId')
-    const title = textAt(payload, 'title')
+    const id = eventTextAt(payload, 'delegationId')
+    const title = eventTextAt(payload, 'title')
     if (id && title) {
       titles.set(id, title)
     }
@@ -77,24 +67,25 @@ export function eventSourceName(
   const at = source.indexOf(':')
   const kind = at === -1 ? source : source.slice(0, at)
   const rest = at === -1 ? '' : source.slice(at + 1)
-  const actor = textAt(payload, 'actor', 'name')
+  const actor = eventTextAt(payload, 'actor', 'name')
   switch (kind) {
     case 'owner':
       return t('ztc.events.source.you', 'You')
     case 'bot':
       return (
-        employees.get(rest)?.name ?? actor ?? t('ztc.events.source.goneEmployee', 'An employee who left')
+        employees.get(rest)?.name ??
+        (actor || t('ztc.events.source.goneEmployee', 'An employee who left'))
       )
     case 'automation':
-      return textAt(payload, 'automationName') ?? t('ztc.events.source.automation', 'Scheduled task')
+      return eventTextAt(payload, 'automationName') || t('ztc.events.source.automation', 'Scheduled task')
     case 'pipeline':
-      return textAt(payload, 'pipelineName') ?? t('ztc.events.source.pipeline', 'Pipeline')
+      return eventTextAt(payload, 'pipelineName') || t('ztc.events.source.pipeline', 'Pipeline')
     case 'worker':
-      return actor ?? t('ztc.events.source.worker', 'Background task')
+      return actor || t('ztc.events.source.worker', 'Background task')
     case 'batch':
       return t('ztc.events.source.batch', 'A batch of tasks')
     case 'card':
-      return textAt(payload, 'actionLabel') ?? t('ztc.events.source.card', 'Home card')
+      return eventTextAt(payload, 'actionLabel') || t('ztc.events.source.card', 'Home card')
     case 'rule':
       return t('ztc.events.source.rule', 'Event rule')
     case 'local.webhook':
@@ -120,15 +111,16 @@ export function readableEventSubject(
 ): string | null {
   const { subject, payload, source } = event
   const title =
-    textAt(payload, 'title') ?? taskTitles.get(textAt(payload, 'delegationId') ?? subject ?? '')
+    eventTextAt(payload, 'title') ||
+    taskTitles.get(eventTextAt(payload, 'delegationId') || (subject ?? ''))
   if (title) {
     return title
   }
-  const automation = textAt(payload, 'automationName')
+  const automation = eventTextAt(payload, 'automationName')
   if (automation && !source.startsWith('automation:')) {
     return automation
   }
-  if (!subject || looksLikeId(subject) || source.includes(subject) || /^card:/.test(source)) {
+  if (!subject || looksLikeId(subject) || source.includes(subject) || source.startsWith('card:')) {
     return null
   }
   return /^(?:bot|automation|worker|batch|git):/.test(source) ? null : subject
@@ -145,9 +137,9 @@ export function readableEventError(text: string, t: Translate): string {
   return ONLY_ASCII.test(text) ? formatPelagoUiError(text, t) : text
 }
 
-function listedFields(result: object): string {
+function listedFields(result: Readonly<Record<string, unknown>>): string {
   return Object.entries(result)
-    .flatMap(([key, value]: [string, unknown]) => {
+    .flatMap(([key, value]) => {
       const shown =
         (typeof value === 'string' && value.trim() !== '' && !looksLikeId(value.trim())) ||
         typeof value === 'number' ||
@@ -165,27 +157,26 @@ export function eventResultPreview(event: EventRow, t: Translate): string {
   if (typeof result !== 'object' || result === null) {
     return ''
   }
-  const reason = textAt(result, 'reason') ?? textAt(payload, 'reason')
-  const error = textAt(result, 'error') ?? (reason && REASON_CODE.test(reason) ? null : reason)
+  const reason = eventTextAt(result, 'reason') || eventTextAt(payload, 'reason')
+  const error = eventTextAt(result, 'error') || (REASON_CODE.test(reason) ? '' : reason)
   if (error) {
     return clip(readableEventError(error, t))
   }
   for (const field of TEXT_FIELDS) {
-    const text = textAt(result, field)
+    const text = eventTextAt(result, field)
     if (text) {
       return clip(botChatPreviewText(formatLocalizedDelegationNote(t, text)) || text)
     }
   }
   if (type === 'local.pr.checks_finished') {
-    return Reflect.get(result, 'ok') === true
+    return result.ok === true
       ? t('ztc.events.result.checksPassed', 'All checks passed.')
       : t('ztc.events.result.checksFailed', 'Some checks did not pass.')
   }
-  const total: unknown = Reflect.get(result, 'total')
+  const { total, score } = result
   if (type === 'delegation.batch.completed' && typeof total === 'number') {
     return t('ztc.events.result.batchTotal', '{{count}} tasks in this batch', { count: total })
   }
-  const score: unknown = Reflect.get(result, 'score')
   if (typeof score === 'number') {
     return t('ztc.events.result.score', 'Score: {{score}}', { score })
   }
