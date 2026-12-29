@@ -4,6 +4,7 @@ import { Brain } from 'lucide-react'
 import { PelagoEvidenceDrawer } from '@/components/pelago-evidence/PelagoEvidenceDrawer'
 import { Badge } from '@/components/ui/badge'
 import { useTranslate } from '@/i18n/use-translate'
+import { memorySourceWords } from '@/lib/pelago-memory-source'
 import { useEncryptedDraft } from '@/lib/drafts/use-encrypted-draft'
 import { parseBotMemoryFacts } from '../../../../../../shared/bot-memory-lines'
 import type { Bot } from '../../../../../../shared/bot-types'
@@ -136,10 +137,11 @@ function ZtcSharedMemoryTabInner({
       return (
         fact.text.toLowerCase().includes(q) ||
         (fact.source?.toLowerCase().includes(q) ?? false) ||
+        (fact.source ? memorySourceWords(fact.source, t).toLowerCase().includes(q) : false) ||
         (fact.date?.toLowerCase().includes(q) ?? false)
       )
     })
-  }, [activeProvenance, activeSource, debouncedQuery, facts, provenanceByFact])
+  }, [activeProvenance, activeSource, debouncedQuery, facts, provenanceByFact, t])
 
   const { botById, botByName } = useMemo(() => {
     const byId = new Map<string, Bot>()

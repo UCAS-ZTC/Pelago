@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import { proposalActorWords } from '@/lib/pelago-memory-source'
 import type { PelagoGovernanceAuditRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import { PelagoAuditRollbackConflictDialog } from './PelagoAuditRollbackConflictDialog'
 import { PelagoAuditShellChangesBox } from './PelagoAuditShellChangesBox'
@@ -112,9 +113,9 @@ export function PelagoGovernanceAuditCard({
                         <Badge variant="secondary" className="max-w-full">
                           <span className="truncate">
                             {entry.actorKind === 'bot'
-                              ? (entry.actorBotName ??
-                                entry.actorBotId ??
-                                t('ztc.org.audit.botActorFallback', 'Bot'))
+                              ? (entry.actorBotName
+                                ? proposalActorWords(entry.actorBotName)
+                                : t('ztc.org.audit.botActorFallback', 'Bot'))
                               : t('ztc.org.ownerLabel', 'Owner')}
                           </span>
                         </Badge>

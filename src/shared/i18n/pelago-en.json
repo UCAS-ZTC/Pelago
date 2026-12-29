@@ -558,7 +558,8 @@
           "noOutput": "The work ended without a written result.",
           "noReason": "It failed, and no reason was recorded. Open the chat to see where it stopped.",
           "workerFailed": "A background task failed."
-        }
+        },
+        "inBatch": "Part of a batch · {{policy}}"
       },
       "saveBtn": "Save",
       "dept": {
@@ -658,7 +659,16 @@
         "waitingFor": "Waiting for {{name}}",
         "someManager": "the manager",
         "answerMyself": "Answer it myself"
-      }
+      },
+      "memorySource": {
+        "chat": "A chat with you",
+        "feishu": "Your Feishu messages",
+        "telegram": "Your Telegram messages",
+        "task": "Accepted task: {{name}}",
+        "pipeline": "Pipeline: {{name}}",
+        "group": "Group chat {{name}}"
+      },
+      "founderIsYou": "You"
     },
     "modelRegistry": {
       "ownerOnlyFootnote": "Founder editable only. Employees can only inspect permitted models and cannot alter tiers.",
@@ -698,8 +708,8 @@
       }
     },
     "finops": {
-      "failoverNotice": "Quota limit hit on {{from}}; auto-switched to {{to}} ({{tier}}). Re-send your message to continue.",
-      "failoverRetryingNotice": "Quota limit hit on {{from}}; auto-switched to {{to}} ({{tier}}) and automatically retrying your message.",
+      "failoverNotice": "{{from}} has no quota left right now. This chat uses {{to}} instead. Send your message again to go on.",
+      "failoverRetryingNotice": "{{from}} has no quota left right now. This chat uses {{to}} instead, and your message is being sent again.",
       "desc": "See how often models were called, what it cost and how much was saved by giving simple work to cheaper models."
     },
     "about": {
@@ -2286,7 +2296,8 @@
       "deliverablesDelegationSection": "Delegation Deliverables",
       "deliverablesArtifactsSection": "Verified Evidence",
       "relatedViews": "Related Views",
-      "channelThread": "Thread"
+      "channelThread": "Thread",
+      "engineBuiltIn": "Pelago, with your connected models"
     },
     "whatsNew": {
       "pill": "What's new",
@@ -3078,7 +3089,6 @@
         "openSession": "Open Session",
         "openChat": "Open Chat",
         "copiedDeliverablePath": "Copied deliverable file path.",
-        "inspectEvidence": "Inspect verified evidence {{id}}",
         "fullReportFile": "Full Report",
         "copyDeliverablePathTitle": "Copy path: {{path}}",
         "openDeliverableFileTitle": "Open file: {{path}}",
@@ -3095,7 +3105,9 @@
         "reworkSentToast": "Rework feedback sent to employee.",
         "reworkTitle": "Request rework",
         "reworkPlaceholder": "Describe what needs to be revised or verified…",
-        "confirmRework": "Send rework"
+        "confirmRework": "Send rework",
+        "evidenceNumbered": "Evidence {{number}}",
+        "openEvidence": "See what this result is based on"
       },
       "role": {
         "chief": "Chief",
@@ -3810,8 +3822,8 @@
       "compactionDividerToolsMetricsOne": "{{base}} · {{count}} earlier tool output ({{before}} → {{after}}, -{{percent}}%)",
       "compactionDividerToolsMetrics": "{{base}} · {{count}} earlier tool outputs ({{before}} → {{after}}, -{{percent}}%)",
       "compactionDividerMetrics": "{{base}} · {{before}} → {{after}} (-{{percent}}%)",
-      "compactToolsNotice": "Compact tool mode enabled for {{model}} ({{window}} context): loaded {{count}} core tools with on-demand expansion.",
-      "compactToolsCountNotice": "Compact tool mode enabled for {{model}} ({{total}} tools available): loaded {{count}} core tools with on-demand expansion.",
+      "compactToolsNotice": "{{model}} can only read {{window}} at a time, so it starts with its {{count}} most used tools and gets others when needed.",
+      "compactToolsCountNotice": "There are {{total}} tools, so {{model}} starts with the {{count}} most used ones and gets others when needed.",
       "plainChatFallbackNotice": "The model “{{model}}” cannot use tools, so this chat is text only: no files, web or teamwork. To use them, choose another model in Model Routing Center.",
       "chatOnlyConfiguredNotice": "The model “{{model}}” is set to text chat only: it cannot open files or the web here. To do that, choose another model in Model Routing Center.",
       "outputLimitNotice": "This reply reached the length limit and may be incomplete. Send \"continue\" to get the rest.",
@@ -3841,7 +3853,7 @@
       "modelFallback": "The chosen model {{chosen}} is not available right now, so this chat uses {{used}} instead. Check it in Model Routing Center.",
       "serviceBusyRetry": "The model service is busy (HTTP {{status}}); trying again ({{attempt}}/{{total}}).",
       "streamResetRetry": "Model connection dropped before a reply arrived; trying again ({{attempt}}/{{total}}).",
-      "waitingApprovalA2aNotice": "Waiting for Founder approval before delegating to external A2A peer \"{{peer}}\". Check Home Briefing, Org Governance, or IM.",
+      "waitingApprovalA2aNotice": "Waiting for your approval to give work to the outside team \"{{peer}}\". You can answer on Home.",
       "modelNotSelected": "No AI model is connected yet. Add an API key or connect Ollama in Model Routing Center, then try again.",
       "openModelRoutingCta": "Connect a model",
       "upstreamStreamReset": "The connection to the AI service broke while it was answering. Try again.",
@@ -3851,9 +3863,9 @@
       "reasoningOnlyEmptyResponse": "The model thought about it but gave no answer. Try again.",
       "turnFailed": "This reply failed before it was finished. Try again.",
       "turnInterrupted": "This reply was stopped before it was finished.",
-      "backgroundJobPromoted": "Promoted {{label}} to background job {{jobId}} to handle your new steering message.",
-      "backgroundJobCompleted": "Background job {{jobId}} ({{label}}) completed.",
-      "backgroundJobFailed": "Background job {{jobId}} ({{label}}) failed.",
+      "backgroundJobPromoted": "“{{label}}” goes on in the background, so your new message can be answered.",
+      "backgroundJobCompleted": "“{{label}}” finished in the background.",
+      "backgroundJobFailed": "“{{label}}” failed in the background.",
       "ttftContextEstimate": "· ~{{tokens}} tokens",
       "ttftContextEstimateTitle": "Reading ~{{tokens}} tokens of context before first token",
       "waitingManagerNotice": "Asked {{name}} to approve this step: {{summary}}."
@@ -5086,7 +5098,19 @@
       "subpipelineInputKey": "Child input key",
       "subpipelineInputTemplateEmpty": "No overrides mapped. Add key/template pairs (e.g. topic -> {{prev.summary}}) to feed child {{input.*}} variables.",
       "subpipelineInputTemplateLabel": "Child Input Template Mapping (optional)",
-      "subpipelineInputValue": "Child input template"
+      "subpipelineInputValue": "Child input template",
+      "bpInput": {
+        "researchTopic": "Weekly Product & Market Developments",
+        "codeTask": "Implement the requested change and ensure unit tests pass.",
+        "briefingTopic": "AI Agent Industry & Product Releases",
+        "briefingSourceA": "Industry & Competitor Releases",
+        "briefingSourceB": "Community & Developer Feedback",
+        "auditTopic": "Key Metrics & Regression Audit",
+        "riskTopic": "Daily Operations & Release Risk Check",
+        "partnerTopic": "Cross-Team Deliverable Audit",
+        "statusTopic": "Executive Status Brief",
+        "raceTask": "Design and implement the optimal solution with clear trade-offs and tests."
+      }
     },
     "a2a": {
       "loadFailed": "Failed to load Cross-Team A2A settings.",
@@ -6379,6 +6403,29 @@
       "a2aListPeers": "Look at outside teams",
       "a2aDelegate": "Assign a task to an outside team",
       "approvalDecide": "Answer an approval request"
+    },
+    "chatLine": {
+      "anotherModel": "another model",
+      "stepTimedOut": "{{model}} took too long on its step and was stopped.",
+      "stepFailedAgain": "A stronger model, {{model}}, tried this step again and also failed.",
+      "stepFailed": "{{model}} could not finish the step it was given.",
+      "stepDoneAgain": "A stronger model, {{model}}, finished this step.",
+      "stepDone": "{{model}} finished the step it was given.",
+      "filesChanged": "Files changed: {{count}}.",
+      "stepClosed": "It stopped before it was finished.",
+      "stepRefused": "The model did not take the task.",
+      "stepNotStarted": "The model did not start in time.",
+      "lookAroundStopped": "Look around was turned off because it failed {{count}} times in a row. You can turn it on again in this employee’s settings.",
+      "lookAroundOn": "Look around was turned on.",
+      "lookAroundOff": "Look around was turned off.",
+      "lookAroundSame": "Look around stays as it was.",
+      "lookAroundChanged": "The settings of Look around were changed.",
+      "tidyUpStopped": "Memory tidy-up was turned off because it failed {{count}} times in a row. {{reason}}",
+      "policyModel": "The company settings do not allow {{chosen}} here, so this chat uses {{used}}.",
+      "policyNoModel": "The company settings do not allow {{chosen}}, and no other connected model is allowed. Change this in Model Routing Center.",
+      "employeeAway": "This chat’s employee is paused or gone, so Pelago asks you before every step.",
+      "toolsAway": "These connected tools could not be reached this time: {{names}}",
+      "tooManyImages": "Only {{count}} images can be sent at once, so the others were left out."
     }
   },
   "crashReport": {
