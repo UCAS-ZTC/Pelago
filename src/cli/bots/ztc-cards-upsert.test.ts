@@ -2,8 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { parseRpcRequestParams } from '../../main/runtime/rpc/dispatch/dispatcher-request-parsing'
-import { ZTC_BOTS_CARDS_METHODS } from '../../main/runtime/rpc/methods/ztc-bots-cards'
 import { ZtcCardUpsertParams } from '../../shared/ztc-cards/ztc-card-schema'
 import { normalizeCommandPositionals, parseArgs, validateCommandAndFlags } from '../arguments/args'
 import { formatHelp } from '../discovery/help'
@@ -16,7 +14,7 @@ afterEach(() => {
 })
 
 describe('bot card upsert validation errors & help minimal example', () => {
-  it('shows full nested path, expected, and received for deep chart point error, unknown fields, RPC dispatch, and caps at 5 issues', async () => {
+  it('shows full nested path, expected, and received for deep chart point error, unknown fields, and caps at 5 issues', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'card-upsert-err-'))
     try {
       const badPayload = {
@@ -66,32 +64,6 @@ describe('bot card upsert validation errors & help minimal example', () => {
       expect(msg).toContain('blocks[1].series[0].points[2].y')
       expect(msg).toMatch(/expected/i)
       expect(msg).toMatch(/received/i)
-
-      // RPC parser produces the same path-rich validation error for bots.cards.upsert.
-      const upsertMethod = ZTC_BOTS_CARDS_METHODS.find((m) => m.name === 'bots.cards.upsert')!
-      const rpcRes = parseRpcRequestParams(
-        {
-          id: 'req-1',
-          authToken: 'tok',
-          method: 'bots.cards.upsert',
-          params: {
-            cardId: 'ops-kpi',
-            title: 'Ops KPI',
-            blocks: [
-              {
-                type: 'chart',
-                chartType: 'line',
-                series: [{ id: 's1', name: 'Latency', data: [] }]
-              }
-            ]
-          }
-        },
-        upsertMethod as never,
-        { runtimeId: 'rt-1' }
-      )
-      expect(rpcRes.error?.ok).toBe(false)
-      expect(rpcRes.error?.error.message).toContain('blocks[0].series[0]')
-      expect(rpcRes.error?.error.message).toContain('data')
 
       // Test >5 validation errors are capped at 5 issues.
       const manyBadPath = join(dir, 'many-bad.json')

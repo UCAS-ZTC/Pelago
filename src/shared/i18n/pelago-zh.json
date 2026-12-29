@@ -2894,14 +2894,14 @@
       "target": {
         "missingWithAvailable": "找不到员工「{{target}}」（可能已被删除）。可选员工：{{available}}。",
         "missingNoneAvailable": "找不到员工「{{target}}」，目前还没有创建员工。",
-        "required": "请选择要唤醒的员工。",
+        "required": "请选择由哪位员工处理。",
         "ambiguous": "有多个员工叫「{{target}}」，请按编号指定：{{available}}。",
         "pausedNotice": "员工「{{name}}」当前已暂停，暂停期间不会执行。",
         "noChiefNotice": "当前还没有任命总裁助理，任命前暂时找不到人执行。",
         "pausedChiefNotice": "总裁助理「{{name}}」当前已暂停，暂停期间不会执行。",
         "noManagerNotice": "当前还没有设置直属上级，设置前暂时找不到人执行。",
         "noDeptHeadNotice": "当前还没有可用的部门负责人，设置前暂时找不到人执行。",
-        "deptUnresolvedNotice": "部门目标「{{target}}」当前找不到可唤醒的员工，补齐前暂时不会执行。",
+        "deptUnresolvedNotice": "部门「{{target}}」现在没有能处理的员工，有人之前这条规则不会执行。",
         "deptPausedNotice": "部门目标「{{target}}」当前对应的员工「{{name}}」已暂停，暂停期间不会执行。"
       }
     },

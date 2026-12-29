@@ -52,7 +52,7 @@ export function validateEventRuleWakeTargets(
     }
     const raw = route.action.botId.trim()
     if (!raw) {
-      return { ok: false, error: t('ztc.events.target.required', 'Choose an employee to wake.') }
+      return { ok: false, error: t('ztc.events.target.required', 'Choose the employee who handles this.') }
     }
     const lower = raw.toLowerCase()
     if (lower === '$chief') {
@@ -109,7 +109,7 @@ export function validateEventRuleWakeTargets(
         addWarning(
           t(
             'ztc.events.target.deptUnresolvedNotice',
-            'Department "{{target}}" has no employee to wake right now, so this rule will wait until one is available.',
+            'Department "{{target}}" has nobody who could handle this right now, so this rule will wait until somebody is there.',
             { target: raw }
           )
         )
