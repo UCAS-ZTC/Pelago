@@ -69,6 +69,14 @@ describe('event rules upsert', () => {
     printed = []
     expect(await run(INLINE, pending)).toBe('Queued event rule change for owner approval (P-1).')
   })
+
+  it('prints paused or unresolved-target warnings returned by the host', async () => {
+    const text = await run(INLINE, {
+      ...saved(30_000),
+      warnings: ['"Idle" is paused, so this rule will not run while paused.']
+    })
+    expect(text).toContain('Note: "Idle" is paused, so this rule will not run while paused.')
+  })
 })
 
 describe('event emit', () => {

@@ -15,6 +15,7 @@ export type SavedEventRuleAnswer = {
   proposal?: { proposalId: string }
   /** The wait the rule gets once approved; an older host sends none. */
   cooldownMs?: number
+  warnings?: string[]
 }
 
 /** `--cooldown <seconds>` in milliseconds; undefined when it is not given. */
@@ -40,12 +41,15 @@ function waitWords(cooldownMs: number): string {
 }
 
 export function formatSavedEventRule(answer: SavedEventRuleAnswer): string {
-  const { rule, pendingApproval, proposal } = answer
+  const { rule, pendingApproval, proposal, warnings } = answer
   const cooldownMs = pendingApproval ? answer.cooldownMs : rule?.cooldownMs
   const saved = pendingApproval
     ? `Queued event rule change for owner approval (${proposal?.proposalId ?? 'pending'}).`
     : `Saved event rule "${rule?.name ?? 'rule'}" (${rule?.id ?? ''}).`
-  return cooldownMs === undefined ? saved : `${saved} ${waitWords(cooldownMs)}`
+  const head = cooldownMs === undefined ? saved : `${saved} ${waitWords(cooldownMs)}`
+  return warnings && warnings.length > 0
+    ? [head, ...warnings.map((warning) => `Note: ${warning}`)].join('\n')
+    : head
 }
 
 export function formatEventRuleList({ rules }: { rules: readonly ZtcEventRule[] }): string {

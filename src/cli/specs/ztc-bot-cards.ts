@@ -1,5 +1,6 @@
 // CLI command specs for `orca bot card` (Hark-style live interactive dashboard cards).
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
+import { BOT_CARD_UPSERT_EXAMPLE_JSON } from '../../shared/ztc-cards/ztc-card-validation-error'
 import type { CommandSpec } from '../discovery/command-spec'
 
 export const ZTC_BOT_CARDS_COMMAND_SPECS: CommandSpec[] = [
@@ -39,6 +40,9 @@ export const ZTC_BOT_CARDS_COMMAND_SPECS: CommandSpec[] = [
       'shared'
     ],
     booleanFlags: ['pin', 'shared'],
+    examples: [
+      `echo '${BOT_CARD_UPSERT_EXAMPLE_JSON}' | pelago bot card upsert weekly-kpi --file -`
+    ],
     positionalArgs: ['card-id']
   },
   {

@@ -13,6 +13,7 @@ import {
   type ZtcEventRule
 } from '../../../shared/ztc-events/ztc-event-types'
 import type { ZtcEventEmitInput } from './ztc-event-engine'
+import { redactEventRecord } from './ztc-event-redaction'
 import type { ZtcEventsRemote } from './ztc-events-ops'
 
 export function buildZtcEventEnvelope(input: ZtcEventEmitInput): ZtcEventEnvelope {
@@ -29,8 +30,8 @@ export function buildZtcEventEnvelope(input: ZtcEventEmitInput): ZtcEventEnvelop
     depth: Math.max(0, input.depth ?? 0),
     ...(input.actorBotId ? { actorBotId: input.actorBotId } : {}),
     ...(input.subject ? { subject: input.subject } : {}),
-    payload: input.payload ?? {},
-    result: input.result ?? {}
+    payload: redactEventRecord(input.payload),
+    result: redactEventRecord(input.result)
   }
 }
 

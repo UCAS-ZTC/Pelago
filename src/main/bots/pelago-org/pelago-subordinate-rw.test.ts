@@ -411,7 +411,7 @@ describe('Hierarchical Subordinate Read + Staged Write + Governance Matrix', () 
         target: 'private_memory',
         content: `Store token=${badSecret}`
       })
-    ).rejects.toThrow(/blocked by Pelago DLP/i)
+    ).rejects.toThrow(/password or key|Shared Brain/i)
 
     // 5. Owner direct desktop configureBot applies immediately without self-approval
     const ownerRes = (await PELAGO_CONFIGURE_BOT_METHOD.handler(

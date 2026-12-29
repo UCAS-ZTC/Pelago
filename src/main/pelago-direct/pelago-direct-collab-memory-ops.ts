@@ -34,6 +34,8 @@ import {
   linkSharedMemoryEvidence,
   validateSharedMemoryEvidence
 } from '../runtime/rpc/methods/ztc-bots-shared-memory-audit'
+import { collectAllPelagoCredentialVaultSecrets } from '../bots/pelago-vault/pelago-credential-vault-store'
+import { assertNoSecretsInStagedWrite } from '../bots/pelago-org/pelago-subordinate-fs-safe'
 import { collectActiveModelFabricVaultSecrets } from './pelago-direct-model-catalog'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 
@@ -152,12 +154,22 @@ export async function writeCollabSharedMemory(
     artifactId?: string
   }
 ): Promise<Record<string, unknown>> {
-  const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
-  const trimmed = scrubDirectToolText(input.text.trim(), vaultSecrets)
-  const safeReason = input.reason ? scrubDirectToolText(input.reason, vaultSecrets) : undefined
-  if (!trimmed) {
+  const [modelSecrets, credSecrets] = await Promise.all([
+    collectActiveModelFabricVaultSecrets().catch(() => []),
+    collectAllPelagoCredentialVaultSecrets().catch(() => [])
+  ])
+  const vaultSecrets = [...modelSecrets, ...credSecrets]
+  const rawTrimmed = input.text.trim()
+  if (!rawTrimmed) {
     throw new Error('Memory text must be non-empty.')
   }
+  await assertNoSecretsInStagedWrite(
+    rawTrimmed,
+    input.scope === 'company' ? '_shared/MEMORY.md' : '_departments/MEMORY.md',
+    vaultSecrets
+  )
+  const trimmed = rawTrimmed
+  const safeReason = input.reason ? scrubDirectToolText(input.reason, vaultSecrets) : undefined
   if (input.scope === 'company') {
     if (input.mode === 'replace') {
       throw new Error(

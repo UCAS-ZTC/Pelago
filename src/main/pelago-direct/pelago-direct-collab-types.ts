@@ -78,7 +78,8 @@ export type PelagoDirectCollabServices = {
   actOnDelegation: (
     caller: PelagoDirectCollabCaller,
     input: {
-      delegationId: string
+      delegationId?: string
+      batchId?: string
       action: 'accept' | 'reject' | 'cancel'
       feedback?: string
     }

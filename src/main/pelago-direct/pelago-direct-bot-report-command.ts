@@ -76,6 +76,11 @@ const DELEGATION_SHOW_SPEC: FlagSpec = {
   boolFlags: new Set(['--json'])
 }
 
+const DELEGATION_ACCEPT_SPEC: FlagSpec = {
+  valueFlags: new Set(['--id', '--delegation', '--batch', '--feedback']),
+  boolFlags: new Set(['--json'])
+}
+
 const DELEGATION_MUTATE_SPEC: FlagSpec = {
   valueFlags: new Set(['--id', '--delegation', '--feedback']),
   boolFlags: new Set(['--json'])
@@ -153,7 +158,7 @@ const BOT_ITEM_SUB_SPECS: Readonly<
 const DELEGATION_SUB_SPECS: Readonly<Record<string, FlagSpec>> = {
   list: DELEGATION_LIST_SPEC,
   show: DELEGATION_SHOW_SPEC,
-  accept: DELEGATION_MUTATE_SPEC,
+  accept: DELEGATION_ACCEPT_SPEC,
   reject: DELEGATION_MUTATE_SPEC,
   cancel: DELEGATION_MUTATE_SPEC
 }

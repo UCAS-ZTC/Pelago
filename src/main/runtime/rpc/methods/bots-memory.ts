@@ -22,6 +22,7 @@ import {
   ZtcSharedSkillsImportParams
 } from '../../../../shared/ztc-bots/pelago-org-rpc-params'
 import { botHomeFolder } from '../../../bots/bot-home'
+import { assertNoSecretsInStagedWrite } from '../../../bots/pelago-org/pelago-subordinate-fs-safe'
 import {
   exportZtcSharedSkillFiles,
   importAndSyncZtcSharedSkillFiles
@@ -145,6 +146,9 @@ export const BOT_MEMORY_METHODS = [
       const { bot, by } = authorizeBotMemoryMutation(params, context)
       if (params.fact === undefined && params.text.trim() === '') {
         throw new InvalidArgumentError('Missing text')
+      }
+      if (params.text.trim()) {
+        await assertNoSecretsInStagedWrite(params.text, 'MEMORY.md')
       }
       // A Quick add the file already states changes nothing and leaves nothing to undo.
       let stated = false

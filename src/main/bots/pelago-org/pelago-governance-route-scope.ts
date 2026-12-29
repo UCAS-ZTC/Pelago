@@ -1,5 +1,10 @@
 import type { Bot } from '../../../shared/bot-types'
+import { englishTranslate } from '../../../shared/i18n/english-translate'
+import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
+import { validateEventRuleWakeTargets } from '../../../shared/ztc-events/ztc-event-rule-targets'
 import type { ZtcEventRoute } from '../../../shared/ztc-events/ztc-event-types'
+import { getRuntimeDesktopSurface } from '../../runtime/construction/runtime-desktop-surface'
+import { InvalidArgumentError } from '../../runtime/rpc/core'
 
 export function routesContainShellCommand(routes: readonly ZtcEventRoute[] | undefined): boolean {
   return Boolean(routes?.some((route) => route.action.kind === 'run_command'))
@@ -62,4 +67,22 @@ export function routesWithEmployeeIds(
     const named = allBots.filter((bot) => bot.name.trim().toLowerCase() === name)
     return named.length === 1 ? { ...route, action: { ...action, botId: named[0]!.id } } : route
   })
+}
+
+/** Validates wake_bot targets for event_rule.upsert consistently across RPC and post-approval apply. */
+export async function assertValidEventRuleWakeTargets(
+  runtime: {
+    bots?: { list?: () => readonly Bot[] }
+    pelagoOrg?: { listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]> }
+  },
+  routes: readonly ZtcEventRoute[]
+): Promise<string[]> {
+  const bots = runtime.bots?.list?.() ?? []
+  const departments = (await runtime.pelagoOrg?.listDepartments?.().catch(() => [])) ?? []
+  const translate = getRuntimeDesktopSurface().translateNotification ?? englishTranslate
+  const check = validateEventRuleWakeTargets(routes, bots, departments, translate)
+  if (!check.ok) {
+    throw new InvalidArgumentError(check.error)
+  }
+  return check.warnings
 }

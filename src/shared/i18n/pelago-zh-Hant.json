@@ -2890,7 +2890,20 @@
         "workflowGone": "那個工作流程已經不在了。請在規則裡換一個。",
         "noChart": "那張卡片上還沒有圖表。請讓員工加一個圖表，或在規則裡換一張卡片。"
       },
-      "lastError": "上次沒有成功：{{reason}}"
+      "lastError": "上次沒有成功：{{reason}}",
+      "target": {
+        "missingWithAvailable": "找不到員工「{{target}}」（可能已被刪除）。可選員工：{{available}}。",
+        "missingNoneAvailable": "找不到員工「{{target}}」，目前還沒有建立員工。",
+        "required": "請選擇要喚醒的員工。",
+        "ambiguous": "有多位員工叫「{{target}}」，請按編號指定：{{available}}。",
+        "pausedNotice": "員工「{{name}}」目前已暫停，暫停期間不會執行。",
+        "noChiefNotice": "目前還沒有任命總裁助理，任命前暫時找不到人執行。",
+        "pausedChiefNotice": "總裁助理「{{name}}」目前已暫停，暫停期間不會執行。",
+        "noManagerNotice": "目前還沒有設定直屬上級，設定前暫時找不到人執行。",
+        "noDeptHeadNotice": "目前還沒有可用的部門負責人，設定前暫時找不到人執行。",
+        "deptUnresolvedNotice": "部門目標「{{target}}」目前找不到可喚醒的員工，補齊前暫時不會執行。",
+        "deptPausedNotice": "部門目標「{{target}}」目前對應的員工「{{name}}」已暫停，暫停期間不會執行。"
+      }
     },
     "shared": {
       "hubTitle": "團隊共享中心",
@@ -3686,6 +3699,9 @@
       "modelChange": {
         "noModel": "未指定模型",
         "notSet": "未設定"
+      },
+      "memory": {
+        "secretRefused": "這看起來是真的密碼或金鑰，不能寫進記憶。請讓老闆在「共享大腦 → 密碼和金鑰」裡儲存。"
       }
     },
     "rail": {

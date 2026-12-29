@@ -165,22 +165,16 @@ export const PELAGO_DIRECT_COLLAB_TOOLS: readonly ModelFabricIrTool[] = [
   },
   {
     name: 'delegation_action',
-    description: 'Accept, reject (with rework feedback), or cancel a subordinate delegation.',
+    description: 'Accept, reject (with rework feedback), or cancel a delegation, or batch-accept reported delegations you issued (`action: "accept"` with `batch_id`).',
     inputSchema: {
       type: 'object',
       properties: {
-        delegation_id: { type: 'string', description: 'Target delegation ID (`D-...`).' },
-        action: {
-          type: 'string',
-          enum: ['accept', 'reject', 'cancel'],
-          description: 'Settlement action to take.'
-        },
-        feedback: {
-          type: 'string',
-          description: 'Rework feedback (required when rejecting) or cancellation reason.'
-        }
+        delegation_id: { type: 'string', description: 'Target delegation ID (`D-...`). Pass either `delegation_id` or `batch_id`.' },
+        batch_id: { type: 'string', description: 'Batch ID to accept all reported delegations you issued (only with `action: "accept"`).' },
+        action: { type: 'string', enum: ['accept', 'reject', 'cancel'], description: 'Settlement action to take.' },
+        feedback: { type: 'string', description: 'Rework feedback (required when rejecting) or cancellation reason.' }
       },
-      required: ['delegation_id', 'action']
+      required: ['action']
     }
   },
   {

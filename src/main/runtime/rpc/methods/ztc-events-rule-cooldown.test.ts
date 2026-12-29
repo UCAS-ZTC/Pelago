@@ -34,7 +34,7 @@ beforeEach(() => {
   store = ZtcEventsStore.open(':memory:')
   proposed = []
   runtime = {
-    bots: { list: () => [] },
+    bots: { list: () => [{ id: 'ada', name: 'Ada' }] },
     ztcEvents: {
       engine: {
         listRules: async () => store.listRules(),
