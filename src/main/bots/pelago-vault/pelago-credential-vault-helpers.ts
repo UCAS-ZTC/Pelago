@@ -37,6 +37,7 @@ export function projectBotVaultMeta(entry: StoredVaultEntry): PelagoCredentialVa
     serviceName: clean(entry.serviceName),
     loginIdentifier: clean(entry.loginIdentifier),
     url: safeUrl ? clean(safeUrl) : null,
+    ...(entry.howToUse ? { howToUse: clean(entry.howToUse) } : {}),
     ...(entry.proxy
       ? {
           proxy: {
@@ -54,7 +55,8 @@ export function projectBotVaultMeta(entry: StoredVaultEntry): PelagoCredentialVa
               : {})
           }
         }
-      : {})
+      : {}),
+    ...(entry.standingCalls ? { standingCalls: entry.standingCalls.map((call) => ({ ...call })) } : {})
   }
 }
 
@@ -65,6 +67,7 @@ export function toVaultSummary(entry: StoredVaultEntry): PelagoCredentialVaultSu
     tags: [...entry.tags],
     authorizedDepartmentIds: [...entry.authorizedDepartmentIds],
     authorizedBotIds: [...entry.authorizedBotIds],
+    ...(entry.standingCalls ? { standingCalls: entry.standingCalls.map((call) => ({ ...call })) } : {}),
     ...(entry.proxy
       ? {
           proxy: {

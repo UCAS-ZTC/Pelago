@@ -79,6 +79,10 @@ export function isCallerAuthorizedForVaultEntry(
   if (entry.visibility === 'owner_only') {
     return false
   }
+  // Also employees who are hired later.
+  if (entry.visibility === 'all_bots') {
+    return true
+  }
   if (entry.visibility === 'bots') {
     return entry.authorizedBotIds.includes(scope.botId)
   }

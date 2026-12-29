@@ -50,8 +50,9 @@ export type DecidePelagoProposalInput = {
   /** On a sheet of memory notes: the notes to write, counted from 0; absent means all. */
   keep?: readonly number[]
   expectedScreenAskId?: string
-  /** `matter` also approves later requests of the same kind for this matter. */
-  scope?: 'once' | 'matter'
+  /** `matter` also approves later requests of the same kind for this matter, `address` every later call of this
+   *  address of the saved service. */
+  scope?: 'once' | 'matter' | 'address'
 }
 
 export type DecidePelagoProposalResult =

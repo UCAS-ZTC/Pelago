@@ -9,6 +9,11 @@ import {
   type PelagoVaultVisibility
 } from './pelago-credential-vault-guard'
 import {
+  PELAGO_VAULT_MAX_STANDING_CALLS,
+  PelagoVaultStandingCallSchema,
+  type PelagoVaultStandingCall
+} from './pelago-credential-vault-calls'
+import {
   PelagoVaultAliasSchema,
   PelagoVaultProxyConfigSchema,
   type PelagoVaultProxyConfig
@@ -23,6 +28,8 @@ export {
 export * from './pelago-credential-vault-proxy'
 
 const CONTROL_CHAR_INLINE = /[\p{Cc}]/u
+const CONTROL_CHAR_IN_TEXT = /[^\P{Cc}\n\r\t]/u
+export const PELAGO_VAULT_MAX_HOW_TO_USE = 1000
 const VAULT_ENTRY_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/
 
 export const PelagoVaultEntryIdSchema = lazyZodSchema(() =>
@@ -68,12 +75,16 @@ export type PelagoCredentialVaultSummary = {
   serviceName: string
   loginIdentifier: string
   url: string | null
+  /** For the owner alone; `howToUse` is what employees read. */
   notesNonSecret: string | null
+  howToUse?: string | null
   tags: string[]
   visibility: PelagoVaultVisibility
   authorizedDepartmentIds: string[]
   authorizedBotIds: string[]
   proxy?: PelagoVaultProxyConfig | null
+  /** Calls the owner allowed for good; they run without a question. */
+  standingCalls?: PelagoVaultStandingCall[]
   hasSecret: boolean
   hasSecondarySecret: boolean
   hasRecoveryNotes: boolean
@@ -95,7 +106,9 @@ export type PelagoCredentialVaultBotMeta = {
   serviceName: string
   loginIdentifier: string
   url: string | null
+  howToUse?: string
   proxy?: PelagoVaultProxyConfig | null
+  standingCalls?: PelagoVaultStandingCall[]
 }
 
 export type PelagoCredentialVaultAuditAction =
@@ -128,17 +141,23 @@ export const PelagoVaultUpsertParams = lazyZodSchema(() =>
     label: SafeInlineText(80).refine((v) => v.length >= 1, 'Label is required.'),
     category: z.enum(PELAGO_VAULT_CATEGORIES),
     serviceName: SafeInlineText(80).refine((v) => v.length >= 1, 'Service name is required.'),
-    loginIdentifier: SafeInlineText(160).refine(
-      (v) => v.length >= 1,
-      'Account / login is required.'
-    ),
+    /** An API key has no account. */
+    loginIdentifier: SafeInlineText(160).optional(),
     url: SafeUrlSchema.nullable().optional(),
     notesNonSecret: z.string().trim().max(1000).nullable().optional(),
+    howToUse: z
+      .string()
+      .trim()
+      .max(PELAGO_VAULT_MAX_HOW_TO_USE)
+      .refine((v) => !CONTROL_CHAR_IN_TEXT.test(v), 'Control characters are not allowed.')
+      .nullable()
+      .optional(),
     tags: z.array(SafeInlineText(32)).max(12).optional(),
     visibility: z.enum(PELAGO_VAULT_VISIBILITIES).optional(),
     authorizedDepartmentIds: z.array(PelagoDepartmentIdSchema).max(50).optional(),
     authorizedBotIds: z.array(z.string().trim().min(1).max(64)).max(100).optional(),
     proxy: PelagoVaultProxyConfigSchema.nullable().optional(),
+    standingCalls: z.array(PelagoVaultStandingCallSchema).max(PELAGO_VAULT_MAX_STANDING_CALLS).optional(),
     /** When undefined on edit, existing encrypted secret is preserved; null clears it; string replaces it. */
     secretValue: z.string().max(4096).nullable().optional(),
     secondarySecret: z.string().max(4096).nullable().optional(),

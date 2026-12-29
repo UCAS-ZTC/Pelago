@@ -22,7 +22,7 @@ import {
   readDirectArgStr,
   resolveFileTargetForAudit
 } from './pelago-direct-tool-exec-audit'
-import { standingApprovalOf } from './pelago-direct-standing-approval'
+import { standingApprovalOf, vaultMatterKeyOf, withApprovalBasis } from './pelago-direct-standing-approval'
 import {
   buildExecutionApprovalRequest,
   refusalWords,
@@ -235,12 +235,12 @@ export async function evaluateExecutionGovernanceGate(
     cwd: shellCwd,
     domain: extractWebAccessProposalFields(call.name, parsedArgs).domain,
     mcpMeta,
+    vaultMatterKey: vaultMatterKeyOf(precheckedVault, governancePolicy),
     filePath,
     fileIrreversible: preApprovalSnap === null || preApprovalSnap.irreversible === true,
     scope: ctx
   })
-  const { sessionId } = ctx
-  const standing = await standingApprovalOf({ bridge, sessionId, matterScope, mcpMeta, governancePolicy })
+  const standing = await standingApprovalOf({ bridge, sessionId: ctx.sessionId, matterScope, mcpMeta, governancePolicy, vault: precheckedVault })
   const diffPreview = resolvedFile
     ? await buildPreApprovalFileDiffPreview(
         call.name,
@@ -315,7 +315,7 @@ export async function evaluateExecutionGovernanceGate(
     approvedProposalId: approval.proposalId,
     ...(standing?.workflowApproval ? { workflowApproval: standing.workflowApproval } : {}),
     governancePolicy,
-    ...(toctou.pinnedVaultApproval ? { pinnedVaultApproval: toctou.pinnedVaultApproval } : {}),
+    ...(toctou.pinnedVaultApproval ? { pinnedVaultApproval: withApprovalBasis(toctou.pinnedVaultApproval, standing, approval.proposalId) } : {}),
     ...(browserFields.pinnedTarget ? { pinnedBrowserTarget: browserFields.pinnedTarget } : {}),
     ...(toctou.pinnedA2aAnchor ? { pinnedA2aAnchor: toctou.pinnedA2aAnchor } : {})
   }

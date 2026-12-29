@@ -21,6 +21,11 @@ import { classifyReadOnlyGraphqlRequest } from './pelago-direct-vault-graphql'
 import { normalizeVaultHttpMethod } from './pelago-direct-vault-governance'
 import { assertVaultTargetUrlAllowed } from './pelago-direct-vault-http-client'
 import {
+  isServiceMainCall,
+  vaultCallStanding,
+  type VaultCallStanding
+} from './pelago-direct-vault-standing'
+import {
   parseVaultMultipartArgs,
   prepareVaultMultipartBody,
   type PreparedVaultMultipartPayload
@@ -60,6 +65,8 @@ export type VaultProxyPrecheckSuccess = {
   preparedMultipart?: PreparedVaultMultipartPayload | null
   method: NonNullable<ReturnType<typeof normalizeVaultHttpMethod>>
   host: string
+  /** Null when this call always needs an answer of its own. */
+  standing: VaultCallStanding | null
 }
 
 function parseHeaderMapSimple(raw: unknown): Record<string, string> | undefined {
@@ -127,9 +134,10 @@ export async function precheckVaultProxyAccess(input: {
     headers: parseHeaderMapSimple(input.args.headers),
     hasMultipart
   })
+  const call = { method, rawUrl, bodyText, hasMultipart }
   const allowedAsReadOnlyGraphql =
     method === 'POST' && !hasMultipart && proxy.allowReadOnlyGraphql === true && gql.isReadOnlyQuery
-  if (method !== 'GET' && method !== 'HEAD' && !proxy.allowWriteMethods && !allowedAsReadOnlyGraphql) {
+  if (method !== 'GET' && method !== 'HEAD' && !proxy.allowWriteMethods && !allowedAsReadOnlyGraphql && !isServiceMainCall(proxy, call)) {
     const hint = gql.isReadOnlyQuery && !proxy.allowReadOnlyGraphql
       ? ' Enable "Allow read-only GraphQL queries" or "Allow write methods" on this credential.'
       : ''
@@ -187,13 +195,16 @@ export async function precheckVaultProxyAccess(input: {
         proxy.authScheme, proxy.secretSlot, proxy.headerName, proxy.headerPrefix ?? null,
         proxy.secondaryHeaderName ?? null, proxy.secondaryHeaderPrefix ?? null,
         proxy.allowWriteMethods, proxy.allowReadOnlyGraphql ?? false,
-        proxy.allowPrivateNetwork, proxy.allowedHosts, proxy.oauth2 ?? null
+        proxy.allowPrivateNetwork, proxy.allowedHosts, proxy.oauth2 ?? null, proxy.mainCall ?? null
       ]))
       .digest('hex').slice(0, 24)
     return {
       ok: true, entryId: entry.id, entryLabel: entry.label, entryUpdatedAt: entry.updatedAt,
       vaultRevision, secretSlot: proxy.secretSlot, authScheme: proxy.authScheme, headerName: proxy.headerName,
-      configFingerprint, uploadFilesDigest, preparedMultipart, method, host: parsedUrl.host.toLowerCase()
+      configFingerprint, uploadFilesDigest, preparedMultipart, method, host: parsedUrl.host.toLowerCase(),
+      standing: vaultCallStanding({
+        entry, call, savesFile: Boolean(saveResponseTo), configFingerprint, secrets: resolved
+      })
     }
   } catch (err) {
     return deny(err instanceof Error ? err.message : 'Blocked target URL for vault credential.', entry.id, entry.label)
@@ -206,6 +217,8 @@ export type PinnedVaultApprovalState = {
   configFingerprint: string
   uploadFilesDigest: string
   preparedMultipart?: PreparedVaultMultipartPayload | null
+  /** What let the call through, for the use record: `asked:P-1`, `matter:P-1`, `address_rule`, `chat`. */
+  basis?: string
 }
 
 export function hasVaultPrecheckDrifted(
@@ -216,7 +229,8 @@ export function hasVaultPrecheckDrifted(
     post.entryId !== pre.entryId ||
     post.entryUpdatedAt !== pre.entryUpdatedAt ||
     post.configFingerprint !== pre.configFingerprint ||
-    post.uploadFilesDigest !== pre.uploadFilesDigest
+    post.uploadFilesDigest !== pre.uploadFilesDigest ||
+    (pre.standing?.isAllowedForGood === true && post.standing?.isAllowedForGood !== true)
   )
 }
 
@@ -246,7 +260,10 @@ export async function runWithIdeAskVaultToctouPin(input: {
     args: input.args, ctx: input.ctx, baseSecrets: input.baseSecrets, auditReason: 'precheck_denied'
   })
   if (!pre.ok) { return { kind: 'denied', message: pre.reason } }
-  const approval = await input.requestApproval()
+  // Where the company leaves everything to its employees, the chat asks; the owner's lasting yes answers that too.
+  const isAllowedForGood =
+    pre.standing?.isAllowedForGood === true && Boolean(input.ctx.botId) && input.ctx.actsForOwner === true
+  const approval = isAllowedForGood ? { kind: 'approved' as const } : await input.requestApproval()
   if (approval.kind !== 'approved') { return approval }
   const post = await precheckAndAuditVaultProxy({
     args: input.args, ctx: input.ctx, baseSecrets: input.baseSecrets, auditReason: 'post_approval_revoked'
@@ -258,7 +275,8 @@ export async function runWithIdeAskVaultToctouPin(input: {
       message: 'Vault credential or upload file changed while awaiting approval; refusing stale proxy call.'
     }
   }
-  return { kind: 'approved', pinned: toPinnedVaultApprovalState(post) }
+  const basis = isAllowedForGood ? 'address_rule' : 'chat'
+  return { kind: 'approved', pinned: { ...toPinnedVaultApprovalState(post), basis } }
 }
 
 export async function precheckAndAuditVaultProxy(input: {

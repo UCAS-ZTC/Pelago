@@ -3,6 +3,7 @@ import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { BotLaunchSchema } from '../bots/bot-launch'
 import { BOT_AGENTS } from '../bots/bot-record-schemas'
+import type { PelagoVaultStandingCall } from './pelago-credential-vault-calls'
 import { PelagoBotAuthorityInputSchema, PELAGO_ORG_ROLES } from './pelago-org-schema'
 
 export const PELAGO_EXECUTION_GOVERNANCE_ACTIONS = [
@@ -67,8 +68,8 @@ export function isPelagoIrreversibleGovernanceAction(action: PelagoGovernanceAct
 }
 
 /** What one approval may cover for the rest of a matter: its commands and file changes, one external tool,
- *  one website, web searches, or commands that only read public web pages. */
-export type PelagoMatterScopeKind = 'work' | 'tool' | 'site' | 'search' | 'pages'
+ *  one website, web searches, commands that only read public web pages, or one address of one saved service. */
+export type PelagoMatterScopeKind = 'work' | 'tool' | 'site' | 'search' | 'pages' | 'service'
 
 export type PelagoExecProposalPayload = {
   kind: 'exec_approval'
@@ -89,6 +90,8 @@ export type PelagoExecProposalPayload = {
   vaultEntryId?: string
   vaultEntryLabel?: string
   httpMethod?: string
+  /** Set when the owner may allow this call of a saved service for good. */
+  standingCall?: PelagoVaultStandingCall
   peerId?: string
   peerName?: string
   skillId?: string
@@ -292,8 +295,9 @@ export const PelagoProposalDecideParams = lazyZodSchema(() =>
     proposalId: z.string().min(1),
     decision: z.enum(['approved', 'rejected']),
     note: z.string().max(400).optional(),
-    /** `matter` also approves later requests of the same kind for this matter; absent means this one only. */
-    scope: z.enum(['once', 'matter']).optional(),
+    /** `matter` also approves later requests of the same kind for this matter, `address` every later call of this
+     *  address of the saved service; absent means this one only. */
+    scope: z.enum(['once', 'matter', 'address']).optional(),
     /** On a sheet of memory notes: the notes to write, counted from 0; absent means all of them. */
     keep: z.array(z.number().int().min(0).max(19)).min(1).max(20).optional(),
     /** Optional ScreenAskID anti-race content hash; mismatch rejects with 409 conflict. */

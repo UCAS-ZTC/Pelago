@@ -2,6 +2,9 @@
 import { readFile, rm, stat } from 'node:fs/promises'
 import { getSecretStore, type SecretSealing } from '../../../shared/secure-storage/secret-store'
 import {
+  isOAuth2VaultAuthScheme,
+  matchesVaultAllowedHost,
+  normalizeStandingCalls,
   normalizeVaultProxyConfig,
   type PelagoCredentialVaultAuditEntry,
   type PelagoCredentialVaultSecretFields,
@@ -220,18 +223,29 @@ export function buildUpsertedVaultEntry(
       err instanceof Error ? err.message : 'Invalid controlled proxy configuration.'
     )
   }
+  const loginIdentifier = (input.loginIdentifier ?? existing?.loginIdentifier ?? '').trim()
+  if (!loginIdentifier && proxy && (proxy.authScheme === 'basic' || isOAuth2VaultAuthScheme(proxy.authScheme))) {
+    throw new PelagoCredentialVaultError('validation', 'Account / App ID is required for this way of sending the key.')
+  }
+  const howToUse = (input.howToUse === undefined ? existing?.howToUse : input.howToUse)?.trim() || null
+  const standingCalls = proxy
+    ? normalizeStandingCalls(input.standingCalls ?? existing?.standingCalls ?? [], (url) =>
+        matchesVaultAllowedHost(url, proxy.allowedHosts, proxy.allowPrivateNetwork)
+      )
+    : []
   const nextEntry: StoredVaultEntry = {
     id: existing?.id ?? input.id ?? newId,
     ...(alias ? { alias } : {}),
     label: input.label.trim(),
     category: input.category,
     serviceName: input.serviceName.trim(),
-    loginIdentifier: input.loginIdentifier.trim(),
+    loginIdentifier,
     url: input.url !== undefined ? input.url?.trim() || null : (existing?.url ?? null),
     notesNonSecret:
       input.notesNonSecret !== undefined
         ? input.notesNonSecret?.trim() || null
         : (existing?.notesNonSecret ?? null),
+    ...(howToUse ? { howToUse } : {}),
     tags:
       input.tags !== undefined
         ? [...new Set(input.tags.map((tag) => tag.trim()).filter(Boolean))]
@@ -240,6 +254,7 @@ export function buildUpsertedVaultEntry(
     authorizedDepartmentIds,
     authorizedBotIds,
     ...(proxy ? { proxy } : {}),
+    ...(standingCalls.length > 0 ? { standingCalls } : {}),
     secretValue,
     secondarySecret,
     recoveryNotes,
@@ -254,7 +269,8 @@ export function buildUpsertedVaultEntry(
     (existing.visibility !== nextEntry.visibility ||
       existing.authorizedDepartmentIds.join(',') !== nextEntry.authorizedDepartmentIds.join(',') ||
       existing.authorizedBotIds.join(',') !== nextEntry.authorizedBotIds.join(',') ||
-      JSON.stringify(existing.proxy ?? null) !== JSON.stringify(nextEntry.proxy ?? null))
+      JSON.stringify([existing.proxy ?? null, existing.standingCalls ?? []]) !==
+        JSON.stringify([nextEntry.proxy ?? null, standingCalls]))
   const secretsMutated =
     existing !== null &&
     (existing.secretValue !== nextEntry.secretValue ||

@@ -215,8 +215,9 @@ export function fetchPelagoDesktopBriefingStatus(
   return callRuntimeRpc(target, 'pelago.digest.status', {})
 }
 
-/** `matter` also approves later requests of the same kind for the same matter. */
-export type PelagoApprovalScope = 'once' | 'matter'
+/** `matter` also approves later requests of the same kind for the same matter, `address` every later call of this
+ *  address of the saved service. */
+export type PelagoApprovalScope = 'once' | 'matter' | 'address'
 
 export function decidePelagoProposal(
   params: {

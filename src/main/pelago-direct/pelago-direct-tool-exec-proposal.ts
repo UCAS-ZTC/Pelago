@@ -107,7 +107,17 @@ export function buildExecutionApprovalRequest(args: {
               vaultEntryId: precheckedVault.entryId,
               vaultEntryLabel: precheckedVault.entryLabel,
               httpMethod: precheckedVault.method,
-              domain: precheckedVault.host
+              domain: precheckedVault.host,
+              // Offered together with the matter: never in the mode in which the owner approves everything.
+              ...(matterScope?.kind === 'service' && precheckedVault.standing
+                ? {
+                    vaultCall: {
+                      entryId: precheckedVault.entryId,
+                      entryUpdatedAt: precheckedVault.entryUpdatedAt,
+                      call: precheckedVault.standing.call
+                    }
+                  }
+                : {})
             }
           : {})
       }
