@@ -188,7 +188,7 @@ export function PelagoDelegationDeliverablesStrip({
           totalClaims={parsed.verification.totalClaims}
         />
       ) : null}
-      {parsed.artifactIds.map((artifactId) =>
+      {parsed.artifactIds.map((artifactId, index) =>
         onInspectArtifact ? (
           <button
             key={artifactId}
@@ -201,12 +201,14 @@ export function PelagoDelegationDeliverablesStrip({
               })
             }
             className="inline-flex max-w-full cursor-pointer items-center gap-1 rounded-md border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-3xs font-medium text-foreground transition-colors hover:border-primary/55 hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            title={t('pelago.org.delegation.inspectEvidence', 'Inspect verified evidence {{id}}', {
-              id: artifactId
-            })}
+            title={t('pelago.org.delegation.openEvidence', 'See what this result is based on')}
           >
             <FileCheck2 className="size-3 shrink-0 text-primary" aria-hidden />
-            <span className="truncate font-mono">{artifactId}</span>
+            <span className="truncate">
+              {t('pelago.org.delegation.evidenceNumbered', 'Evidence {{number}}', {
+                number: index + 1
+              })}
+            </span>
           </button>
         ) : (
           <span
@@ -215,7 +217,11 @@ export function PelagoDelegationDeliverablesStrip({
             className="inline-flex max-w-full items-center gap-1 rounded-md border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-3xs font-medium text-foreground"
           >
             <FileCheck2 className="size-3 shrink-0 text-primary" aria-hidden />
-            <span className="truncate font-mono">{artifactId}</span>
+            <span className="truncate">
+              {t('pelago.org.delegation.evidenceNumbered', 'Evidence {{number}}', {
+                number: index + 1
+              })}
+            </span>
           </span>
         )
       )}

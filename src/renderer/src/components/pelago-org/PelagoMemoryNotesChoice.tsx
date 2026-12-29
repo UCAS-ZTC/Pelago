@@ -2,10 +2,13 @@
 import { useId } from 'react'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useTranslate } from '@/i18n/use-translate'
+import { memorySourceWords } from '@/lib/pelago-memory-source'
 import type { PelagoMemoryNote } from '../../../../shared/ztc-bots/pelago-memory-notes'
 
 function NoteText({ note }: { note: PelagoMemoryNote }): React.JSX.Element {
-  const origin = [note.reason, note.sourceLabel].filter(Boolean).join(' \u00b7 ')
+  const t = useTranslate()
+  const source = note.sourceLabel ? memorySourceWords(note.sourceLabel, t) : null
+  const origin = [note.reason, source].filter(Boolean).join(' \u00b7 ')
   return (
     <span className="min-w-0 flex-1">
       <span className="block break-words text-xs text-foreground">{note.text}</span>

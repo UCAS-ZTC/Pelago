@@ -25,6 +25,7 @@ import {
   upsertPelagoPipeline,
   type PelagoPipelinesRpcTarget
 } from './pelago-pipelines-client'
+import { withReadableExamples } from './pelago-pipeline-blueprint-inputs'
 import { usePelagoPipelineWorkspaceOptions } from './use-pelago-pipeline-actions'
 
 export function PelagoPipelineBlueprintsStrip({
@@ -133,7 +134,7 @@ export function PelagoPipelineBlueprintsStrip({
               description: summary,
               enabled: ready,
               rootNode: bp.buildRootNode(bindings),
-              ...(bp.defaultState ? { defaultState: bp.defaultState } : {}),
+              ...(bp.defaultState ? { defaultState: withReadableExamples(bp.defaultState, t) } : {}),
               ...(bp.requiresWorkspace
                 ? {
                     requiresWorkspace: true,

@@ -22,6 +22,22 @@ function isDynamicBotSelector(botId: string): boolean {
   return botId.startsWith('$') || botId.startsWith('dept:')
 }
 
+function dynamicBotWords(selector: string, t: Translate): string {
+  if (selector === '$manager') {
+    return t('pelago.events.flow.theirManager', 'their manager')
+  }
+  return selector === '$chief'
+    ? t('pelago.events.flow.chief', 'the Chief of Staff')
+    : t('pelago.events.flow.departmentLead', 'the head of a department')
+}
+
+/** A card's title without the parts filled in later: "Task alert · {{event.type}}" is "Task alert". */
+function fixedTitle(template: string): string {
+  return template
+    .replace(/\{\{[^}]*\}\}/g, '')
+    .replace(/^[\s\u00b7:\uff1a-]+|[\s\u00b7:\uff1a-]+$/g, '')
+}
+
 export function ZtcEventRouteActionPill({
   route,
   botById,
@@ -39,10 +55,11 @@ export function ZtcEventRouteActionPill({
     const bot = botById.get(action.botId)
     const dynamic = !bot && isDynamicBotSelector(action.botId)
     const missing = !bot && !dynamic
-    const name = bot?.name ?? action.botId
     const label = missing
-      ? t('pelago.events.flow.wakeMissing', 'Missing employee · {{id}}', { id: action.botId })
-      : t('pelago.events.flow.wakeBot', 'Ask {{name}}', { name })
+      ? t('pelago.events.flow.wakeGone', 'That employee is no longer here')
+      : t('pelago.events.flow.wakeBot', 'Ask {{name}}', {
+          name: bot?.name ?? dynamicBotWords(action.botId, t)
+        })
     return (
       <span
         title={label}
@@ -64,29 +81,30 @@ export function ZtcEventRouteActionPill({
     )
   }
   if (action.kind === 'patch_card') {
-    const label = t('pelago.events.flow.patchCard', 'Add to chart · {{id}}', { id: action.cardId })
+    const label = t('pelago.events.flow.addToChart', 'Add a figure to a chart')
     return (
-      <span className={baseClass} title={label}>
+      <span className={baseClass} title={action.cardId}>
         <BarChart3 className="size-3 shrink-0 text-primary" aria-hidden />
         <span className="truncate">{label}</span>
       </span>
     )
   }
   if (action.kind === 'upsert_card') {
-    const label = t('pelago.events.flow.upsertCard', 'Update card · {{id}}', { id: action.cardId })
+    const name = fixedTitle(action.titleTemplate)
+    const label = name
+      ? t('pelago.events.flow.updateNamedCard', 'Update the card "{{name}}"', { name })
+      : t('pelago.events.flow.updateCard', 'Update a card')
     return (
-      <span className={baseClass} title={label}>
+      <span className={baseClass} title={action.cardId}>
         <FilePlus2 className="size-3 shrink-0 text-primary" aria-hidden />
         <span className="truncate">{label}</span>
       </span>
     )
   }
   if (action.kind === 'run_automation') {
-    const label = t('pelago.events.flow.runRoutine', 'Run scheduled task · {{id}}', {
-      id: action.automationId
-    })
+    const label = t('pelago.events.flow.startScheduledTask', 'Run a scheduled task')
     return (
-      <span className={baseClass} title={label}>
+      <span className={baseClass} title={action.automationId}>
         <Clock className="size-3 shrink-0 text-primary" aria-hidden />
         <span className="truncate">{label}</span>
       </span>
@@ -113,11 +131,9 @@ export function ZtcEventRouteActionPill({
     )
   }
   if (action.kind === 'run_pipeline') {
-    const label = t('pelago.events.flow.runPipeline', 'Run SOP pipeline · {{id}}', {
-      id: action.pipelineId
-    })
+    const label = t('pelago.events.flow.startPipeline', 'Run an SOP pipeline')
     return (
-      <span className={baseClass} title={label}>
+      <span className={baseClass} title={action.pipelineId}>
         <Workflow className="size-3 shrink-0 text-primary" aria-hidden />
         <span className="truncate">{label}</span>
       </span>

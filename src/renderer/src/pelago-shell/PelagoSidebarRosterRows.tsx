@@ -157,14 +157,16 @@ export function PelagoSidebarBotRow({
             <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-primary" />
           ) : null}
         </span>
-        <span
-          className={cn(
-            'truncate text-3xs leading-tight',
-            isActive ? 'text-sidebar-accent-foreground/90' : 'text-sidebar-foreground/75'
-          )}
-        >
-          {subtitle}
-        </span>
+        {subtitle ? (
+          <span
+            className={cn(
+              'truncate text-3xs leading-tight',
+              isActive ? 'text-sidebar-accent-foreground/90' : 'text-sidebar-foreground/75'
+            )}
+          >
+            {subtitle}
+          </span>
+        ) : null}
       </span>
     </button>
   )
@@ -249,7 +251,7 @@ export function PelagoSidebarRailBotButton({
   const t = useTranslate()
   const status = useBotLiveStatus(bot)
   const subtitle = buildPelagoSidebarRoleSubtitle(bot, terms)
-  const baseLabel = `${bot.name} · ${subtitle}`
+  const baseLabel = subtitle ? `${bot.name} · ${subtitle}` : bot.name
   const ariaLabel =
     needsYouCount > 0
       ? `${baseLabel} · ${needsYouCount} ${t('pelago.sidebar.needsAttentionSr', 'needs attention')}`

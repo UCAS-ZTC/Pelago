@@ -232,7 +232,7 @@ export function PelagoOrgFounderPill({
       <span className="max-w-52 truncate text-sm font-semibold tracking-tight text-foreground">
         {founder.label}
       </span>
-      <Badge variant="outline">L0</Badge>
+      <Badge variant="outline">{t('ztc.org.founderIsYou', 'You')}</Badge>
       <Pencil
         className="size-3 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
         aria-hidden

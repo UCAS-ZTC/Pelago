@@ -143,7 +143,7 @@ export function PelagoHomeBentoSideStack({
                     })}
               </span>
             </span>
-            <Badge variant="outline">L1</Badge>
+            {chiefBot ? <Badge variant="outline">{terms.chiefLabel}</Badge> : null}
           </div>
 
           {visibleRoots.length > 0 ? (

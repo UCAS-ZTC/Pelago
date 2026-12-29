@@ -26,6 +26,7 @@ const BUILT_IN_EVENT_TRIGGER_FALLBACKS: Readonly<Record<string, string>> = {
   'delegation.rejected': 'Sent back by manager',
   'delegation.stalled': 'Delegated task without progress',
   'delegation.accepted': 'Accepted by manager',
+  'delegation.escalated_tier': 'Tried again with a stronger model',
   'delegation.canceled': 'Delegated task canceled',
   'delegation.batch.completed': 'Whole batch finished',
   'pipeline.run.started': 'Pipeline Started',
@@ -131,7 +132,7 @@ export function createEmptyRoute(defaultBotId: string, t: Translate): ZtcEventRo
       botId: defaultBotId,
       promptTemplate: t(
         'ztc.events.editor.route.defaultWakePrompt',
-        'Event {{event.type}} triggered with result: {{result}}'
+        'Something happened that needs a look. Read what is below and handle it.'
       )
     }
   }
@@ -173,7 +174,7 @@ export function buildZtcEventPresets(
               statusTemplate: 'ok',
               markdownTemplate: t(
                 'ztc.events.editor.route.presetEvalDetail',
-                'The run (`{{payload.runId}}`) finished with a score of **{{result.score}}** and status `{{result.status}}`.'
+                'This run finished with a score of **{{result.score}}**.'
               ),
               tags: ['eval', 'metrics']
             }
@@ -187,7 +188,7 @@ export function buildZtcEventPresets(
               botId: defaultBotId,
               promptTemplate: t(
                 'ztc.events.editor.route.presetEvalPrompt',
-                'Evaluation regression detected (score={{result.score}}). Please analyze and propose a fix.'
+                'This scheduled task scored {{result.score}}, which is below 90. Find out why and suggest how to do better.'
               )
             }
           }
@@ -215,7 +216,7 @@ export function buildZtcEventPresets(
               botId: triageBotId,
               promptTemplate: t(
                 'ztc.events.editor.route.presetWorkerPrompt',
-                'Worker {{payload.fromHandle}} failed (dispatch {{payload.dispatchId}}). Summary: {{result.summary}}'
+                'A background task failed. Find out why and suggest a fix.'
               )
             }
           }
@@ -247,12 +248,12 @@ export function buildZtcEventPresets(
               shared: true,
               titleTemplate: t(
                 'ztc.events.editor.route.presetWebhookCardTitle',
-                'From a local program · {{event.type}}'
+                'From a program on this computer'
               ),
               statusTemplate: 'ok',
               markdownTemplate: t(
                 'ztc.events.editor.route.presetWebhookDetail',
-                'Latest event **{{event.type}}** (`{{subject}}`): step **{{result.step}}**, value `{{result.value}}`.\n\n{{result.summary}}'
+                'Step: {{result.step}}\n\nValue: {{result.value}}\n\n{{result.summary}}'
               ),
               tags: ['webhook', 'live']
             }
@@ -288,12 +289,12 @@ export function buildZtcEventPresets(
               shared: true,
               titleTemplate: t(
                 'ztc.events.editor.route.presetHierarchyCardTitle',
-                'Delegated task alert · {{event.type}}'
+                'Delegated task alert · {{payload.title}}'
               ),
               statusTemplate: 'error',
               markdownTemplate: t(
                 'ztc.events.editor.route.presetHierarchyPrompt',
-                'The task of {{payload.actor.name}} (`{{payload.delegationId}}`) has a problem: `{{event.type}}`.\n\nDetails: {{result}}\n\nYou can retry it or give it to someone else.'
+                '{{payload.actor.name}} has a problem with the task "{{payload.title}}".\n\n{{result.error}}{{result.reason}}\n\nYou can retry it or give it to someone else.'
               ),
               tags: ['delegation', 'alert']
             }

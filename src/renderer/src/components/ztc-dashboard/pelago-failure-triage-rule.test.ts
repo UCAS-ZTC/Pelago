@@ -11,8 +11,7 @@ describe('failure triage rule', () => {
       description:
         'When a scheduled task, a background task or an employee reply fails, the chosen employee looks for the cause.',
       routeName: 'Ask an employee to look',
-      prompt:
-        'Something failed ({{event.type}}), result: {{result}}. Please analyze and suggest a fix.'
+      prompt: 'Something failed. Find out why and suggest a fix.'
     }
     const t = ((_key: string, fallback: string) => fallback) as never
     expect(buildFailureTriageRule('system', t)).toEqual(failureTriageRule('system', wording))

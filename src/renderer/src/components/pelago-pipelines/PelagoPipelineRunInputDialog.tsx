@@ -28,6 +28,7 @@ import {
   PelagoDetectedTestCommandBanner,
   PelagoPipelineWorkspaceSelect
 } from './PelagoPipelineWorkspaceField'
+import { withReadableExamples } from './pelago-pipeline-blueprint-inputs'
 import type { PelagoPipelinesRpcTarget } from './pelago-pipelines-client'
 import {
   SHARED_EXPORTS_WORKTREE_VALUE,
@@ -120,9 +121,8 @@ export function PelagoPipelineRunInputDialog({
   const missingRequiredWorkspace =
     requiresWorkspace &&
     (!effectiveWorktreeId || effectiveWorktreeId === SHARED_EXPORTS_WORKTREE_VALUE)
-  const vars = pipeline
-    ? extractPipelineInputVariables(pipeline.rootNode, pipeline.defaultState)
-    : []
+  const defaults = withReadableExamples(pipeline?.defaultState, t)
+  const vars = pipeline ? extractPipelineInputVariables(pipeline.rootNode, defaults) : []
   const fileSourceKey = vars.some((v) => v.key === 'filePath')
     ? 'filePath'
     : vars.some((v) => v.key === 'sourceFile')
@@ -181,7 +181,7 @@ export function PelagoPipelineRunInputDialog({
               : fileSourceKey
             : null
         const effectiveDrafts = inactiveKey ? { ...drafts, [inactiveKey]: '' } : drafts
-        const input = buildPipelineRunInputRecord(vars, effectiveDrafts, pipeline.defaultState)
+        const input = buildPipelineRunInputRecord(vars, effectiveDrafts, defaults)
         if (inactiveKey) {
           // Explicitly clear the inactive source key so backend defaultState cannot resurrect it.
           input[inactiveKey] = ''

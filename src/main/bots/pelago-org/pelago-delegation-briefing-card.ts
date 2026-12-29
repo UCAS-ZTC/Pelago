@@ -156,7 +156,7 @@ async function buildBriefingCardInput(
     blocks,
     actions,
     evidence: firstArtifactId
-      ? { artifactId: firstArtifactId, verdict: deliverables.verification?.verdict ?? 'unverified', label: t('Evidence', '证据溯源', '證據溯源') }
+      ? { artifactId: firstArtifactId, verdict: deliverables.verification?.verdict ?? 'unverified', label: t('What it is based on', '查看依据', '查看依據') }
       : null,
     updatedByBotId: root.assigneeBotId
   }

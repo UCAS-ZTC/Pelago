@@ -9,7 +9,7 @@ import { failureTriageRule } from '../../../shared/ztc-events/pelago-failure-tri
 import type { ZtcEventRuleUpsertInput } from './ztc-events-store'
 import {
   FAILURE_TRIAGE_WORDINGS,
-  refreshFailureTriageOnStartup
+  refreshShippedRulesOnStartup
 } from './ztc-event-default-triage'
 import { ZtcEventEngine } from './ztc-event-engine'
 import { inProcessZtcEvents } from './ztc-events-ops'
@@ -74,7 +74,7 @@ describe('default failure triage rule', () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
-  const refresh = () => refreshFailureTriageOnStartup(engine, async () => true, () => BOTS)
+  const refresh = () => refreshShippedRulesOnStartup(engine, async () => true, () => BOTS)
   const target = () => {
     const action = store.getRule(RULE_ID)?.routes[0]?.action
     return action?.kind === 'wake_bot' ? action.botId : null
@@ -107,12 +107,32 @@ describe('default failure triage rule', () => {
     expect(store.getRule(RULE_ID)).toEqual(refreshed && { ...refreshed })
   })
 
-  it('never changes a target or a rule the owner chose', async () => {
+  it('gives a rule with another target today\u2019s words and leaves its target and settings alone', async () => {
+    store.upsertRule(oldRule('writer'), 1_000)
+    store.upsertRule(oldRule('other', { cooldownMs: 60_000, enabled: false }), 2_000)
+    await refresh()
+    expect(store.getRule(RULE_ID)).toMatchObject({
+      name: '出错时叫员工来查',
+      // It still listens to tasks only, so it must not promise more.
+      description: '定时任务或后台任务出错时，叫指定的员工来查原因。',
+      eventTypes: ['automation.failed', 'worker.failed'],
+      cooldownMs: 60_000,
+      enabled: false,
+      routes: [
+        {
+          name: '叫员工来查',
+          action: { botId: 'other', promptTemplate: '有件事出错了。请查明原因，并提出修复建议。' }
+        }
+      ]
+    })
+  })
+
+  it('never changes words the owner wrote', async () => {
+    const own = oldRule('other')
+    const route = own.routes[0]!
     const edits: ZtcEventRuleUpsertInput[] = [
-      oldRule('other'),
       oldRule('writer', { name: '我的规则' }),
-      oldRule('writer', { eventTypes: ['automation.failed'] }),
-      oldRule('writer', { cooldownMs: 60_000 })
+      oldRule('writer', { description: '出错就叫他' })
     ]
     for (const edit of edits) {
       store.upsertRule(oldRule('writer'), 1_000)
@@ -121,6 +141,44 @@ describe('default failure triage rule', () => {
       expect(store.getRule(RULE_ID)).toEqual(saved)
       store.deleteRule(RULE_ID)
     }
+    store.upsertRule({
+      ...own,
+      routes: [{ ...route, action: { kind: 'wake_bot', botId: 'other', promptTemplate: '先看 {{result}}' } }]
+    })
+    await refresh()
+    expect(store.getRule(RULE_ID)?.routes[0]?.action).toMatchObject({ promptTemplate: '先看 {{result}}' })
+  })
+
+  it('gives the other ready-made rules today\u2019s words, except one that stopped itself', async () => {
+    const pr = {
+      id: 'pelago-playbook-pr-checks',
+      name: 'PR CI 检查失败自动提醒',
+      description: '当本地监控到 PR CI 检查未通过时，自动唤醒指定员工查看日志并给出修复思路。',
+      eventTypes: ['local.pr.checks_finished'],
+      routes: [
+        {
+          id: 'pr-ci-fail',
+          name: 'CI 失败时唤醒审查员工',
+          action: {
+            kind: 'wake_bot' as const,
+            botId: 'other',
+            promptTemplate: '检测到 PR 检查失败（{{subject}}），详情：{{result}}。请分析失败日志并协助修复。'
+          }
+        }
+      ]
+    }
+    store.upsertRule(pr)
+    store.upsertRule({ ...pr, id: 'stopped' })
+    for (let failure = 0; failure < 5; failure += 1) {
+      store.recordRuleOutcome('stopped', false)
+    }
+    expect(store.getRule('stopped')?.circuitBroken).toBe(true)
+    await refresh()
+    expect(store.getRule(pr.id)).toMatchObject({
+      name: '代码检查没通过时叫员工来看',
+      routes: [{ name: '叫员工来看' }]
+    })
+    expect(store.getRule('stopped')).toMatchObject({ circuitBroken: true, name: pr.name })
   })
 
   it('keeps a switched-off rule off and makes no rule where there is none', async () => {

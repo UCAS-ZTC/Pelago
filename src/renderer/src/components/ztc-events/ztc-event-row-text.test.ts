@@ -1,41 +1,105 @@
 import { describe, expect, it } from 'vitest'
-import { eventResultPreview, eventSourceName, readableEventSubject } from './ztc-event-row-text'
+import { translateZh as t } from '@/i18n/catalog-translate.test-fixture'
+import {
+  eventResultPreview,
+  eventSourceName,
+  eventTaskTitles,
+  readableEventSubject
+} from './ztc-event-row-text'
 
 const ID = '84494a29-d524-49af-9752-988c1102ac42'
+const TASK = 'D-b09f856e306c4816'
+const none = new Map<string, { name: string }>()
+const noTitles = new Map<string, string>()
 
 describe('one line of the event history', () => {
   it('names the employee instead of showing an id', () => {
     const employees = new Map([[ID, { name: 'Chief' }]])
-    expect(eventSourceName({ source: `bot:${ID}` }, employees)).toBe('Chief')
-    expect(eventSourceName({ source: 'bot:removed' }, employees)).toBe('bot:removed')
-    expect(eventSourceName({ source: 'git:pelago' }, employees)).toBe('git:pelago')
+    expect(eventSourceName({ source: `bot:${ID}` }, employees, t)).toBe('Chief')
+    expect(eventSourceName({ source: 'bot:removed' }, employees, t)).toBe('已不在的员工')
+    expect(
+      eventSourceName({ source: 'bot:removed', payload: { actor: { name: '小李' } } }, employees, t)
+    ).toBe('小李')
+    expect(eventSourceName({ source: 'git:pelago' }, employees, t)).toBe('pelago')
   })
 
-  it('names the scheduled task or pipeline that ran', () => {
-    const none = new Map<string, { name: string }>()
+  it('names the scheduled task or pipeline that ran, and says what else an event can come from', () => {
     const source = `automation:${ID}`
-    expect(eventSourceName({ source, payload: { automationName: 'Morning list' } }, none)).toBe(
+    expect(eventSourceName({ source, payload: { automationName: 'Morning list' } }, none, t)).toBe(
       'Morning list'
     )
     expect(
-      eventSourceName({ source: `pipeline:${ID}`, payload: { pipelineName: 'Weekly report' } }, none)
+      eventSourceName({ source: `pipeline:${ID}`, payload: { pipelineName: 'Weekly report' } }, none, t)
     ).toBe('Weekly report')
-    expect(eventSourceName({ source, payload: { automationName: 3 } }, none)).toBe(source)
-    expect(eventSourceName({ source }, none)).toBe(source)
+    expect(eventSourceName({ source, payload: { automationName: 3 } }, none, t)).toBe('定时任务')
+    expect(eventSourceName({ source: 'owner' }, none, t)).toBe('你')
+    expect(eventSourceName({ source: 'local.webhook' }, none, t)).toBe('本机其他程序')
+    expect(eventSourceName({ source: 'worker:term_1' }, none, t)).toBe('后台任务')
   })
 
-  it('leaves out subjects that are only an id', () => {
-    expect(readableEventSubject(ID)).toBeNull()
-    expect(readableEventSubject(undefined)).toBeNull()
-    expect(readableEventSubject('nightly-report')).toBe('nightly-report')
+  it('shows the title of a task instead of its number', () => {
+    const assigned = {
+      type: 'delegation.assigned',
+      source: 'owner',
+      subject: TASK,
+      payload: { delegationId: TASK, title: '写本周周报' }
+    }
+    const reported = {
+      type: 'delegation.reported',
+      source: `bot:${ID}`,
+      subject: TASK,
+      payload: { delegationId: TASK }
+    }
+    const titles = eventTaskTitles([reported, assigned])
+    expect(readableEventSubject(assigned, noTitles)).toBe('写本周周报')
+    expect(readableEventSubject(reported, titles)).toBe('写本周周报')
+    expect(readableEventSubject(reported, noTitles)).toBeNull()
   })
 
-  it('shows what was said, the error first, and JSON only when there is no text', () => {
-    expect(eventResultPreview({ outcome: 'success', ok: true, outputPreview: 'Done.' })).toBe('Done.')
-    expect(eventResultPreview({ error: 'No model', outputPreview: 'partial' })).toBe('No model')
-    expect(eventResultPreview({ score: 91 })).toBe('{"score":91}')
-    expect(eventResultPreview({})).toBe('')
-    expect(eventResultPreview(null)).toBe('')
-    expect(eventResultPreview({ outputPreview: 'x'.repeat(500) }).length).toBeLessThanOrEqual(201)
+  it('leaves out subjects that are only an id or already named', () => {
+    const at = (source: string, subject?: string, payload = {}) =>
+      readableEventSubject({ source, payload, ...(subject ? { subject } : {}) }, noTitles)
+    expect(at('local.webhook', ID)).toBeNull()
+    expect(at('local.webhook')).toBeNull()
+    expect(at('worker:term_ab12', 'ctx_9f')).toBeNull()
+    expect(at('pr:o/r#1', 'o/r#1')).toBeNull()
+    expect(at('local.webhook', 'nightly-report')).toBe('nightly-report')
+    expect(at('owner', 'manual-test', { automationName: '手动测试' })).toBe('手动测试')
+  })
+
+  const preview = (result: unknown, type = 'local.webhook', payload = {}) =>
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: stored results can be anything.
+    eventResultPreview({ type, source: 'x', payload, result: result as Record<string, unknown> }, t)
+
+  it('says nothing where the event name already says it, never raw JSON', () => {
+    expect(preview({ ok: true, status: 'accepted' }, 'delegation.accepted')).toBe('')
+    expect(preview({ status: 'in_progress', delegationId: TASK }, 'delegation.assigned')).toBe('')
+    expect(preview({ ok: true, status: 'in_progress', tier: 'frontier' })).toBe('')
+    expect(preview({ status: 'failed', ok: false, reason: 'circuit_broken' }, 'worker.failed')).toBe('')
+    expect(preview({})).toBe('')
+    expect(preview(null)).toBe('')
+  })
+
+  it('shows the error first, then what was said', () => {
+    expect(preview({ outcome: 'success', ok: true, outputPreview: '**Done.**' })).toBe('Done.')
+    expect(preview({ error: '没有模型', outputPreview: 'partial' })).toBe('没有模型')
+    expect(preview({ outputPreview: 'x'.repeat(500) }).length).toBeLessThanOrEqual(201)
+  })
+
+  it('explains Pelago notes and program errors in the reader language', () => {
+    expect(preview({ reason: 'No progress for 30 minutes (timeout 30m).' }, 'delegation.stalled')).toBe(
+      '已经 30 分钟没有进展（提醒时间为 30 分钟）。'
+    )
+    expect(preview({ error: 'connect ECONNREFUSED 127.0.0.1:9' })).not.toContain('ECONNREFUSED')
+    expect(preview({ error: 'upstream_stream_reset: closed' })).not.toContain('upstream')
+    // A person's own words that mention a timeout stay as written.
+    expect(preview({ error: '等待审批 timeout 了' })).toBe('等待审批 timeout 了')
+  })
+
+  it('shows results of other programs as short facts', () => {
+    expect(preview({ score: 91, status: 'ok' })).toBe('得分 91')
+    expect(preview({ step: 'ep-1', value: 94.2, runId: 'r1' })).toBe('step: ep-1 \u00b7 value: 94.2')
+    expect(preview({ ok: false, checksCount: 3 }, 'local.pr.checks_finished')).toBe('有检查没通过。')
+    expect(preview({ ok: true, total: 3 }, 'delegation.batch.completed')).toBe('这一批共 3 个任务')
   })
 })

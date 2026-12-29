@@ -144,7 +144,7 @@ export async function persistDedupedCombatMemoryProposals(input: ConsolidationIn
       await input.runtime.pelagoOrg.createProposal(
         {
           actorBotId: input.authorBot?.id ?? '__pelago_memory__',
-          actorBotName: input.authorBot?.name ?? 'Pelago Memory',
+          actorBotName: input.authorBot?.name ?? 'Pelago',
           action: dept ? 'department.memory.set' : 'shared_memory.edit',
           targetId: dept ? dept.deptId : '_shared/MEMORY.md',
           summary: dept

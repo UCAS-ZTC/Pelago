@@ -23,13 +23,11 @@ import { chatPaneKey } from '../../../shared/agent-session/view/structured-agent
 import type { Bot } from '../../../shared/bot-types'
 import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 import type { PelagoRoutableTier } from '../../../shared/ztc-bots/pelago-model-registry-schema'
-import type { NormalizedBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
 
 export type PelagoDrawerJumpFn = (fn: (s: ReturnType<typeof useAppStore.getState>) => void) => void
 
 export function PelagoEmployeeOverviewTab({
   bot,
-  org,
   meta,
   departmentName,
   managerBot,
@@ -40,7 +38,6 @@ export function PelagoEmployeeOverviewTab({
   onAfterNavigate
 }: {
   bot: Bot
-  org: NormalizedBotOrg
   meta: { roleBadge: string | null; subtitle: string }
   departmentName: string | null
   managerBot: Bot | null
@@ -144,7 +141,6 @@ export function PelagoEmployeeOverviewTab({
                 <span className="max-w-full truncate">{meta.roleBadge}</span>
               </Badge>
             ) : null}
-            {org.role === 'chief' ? <Badge variant="outline">L1</Badge> : null}
             {bot.paused ? (
               <Badge variant="outline">{t('pelago.desk.paused', 'Paused')}</Badge>
             ) : null}
@@ -174,7 +170,7 @@ export function PelagoEmployeeOverviewTab({
             ) : (
               <span className="inline-flex min-w-0 items-center gap-1 truncate text-2xs font-medium text-foreground">
                 <Crown className="size-3 shrink-0 text-primary" aria-hidden />
-                <span className="truncate">{`${founder.label} (L0)`}</span>
+                <span className="truncate">{founder.label}</span>
               </span>
             )}
           </div>
@@ -227,7 +223,11 @@ export function PelagoEmployeeOverviewTab({
         <div className="space-y-2 rounded-xl border border-border/80 bg-background/60 p-3">
           <div className="flex items-center justify-between gap-2 text-xs">
             <span className="text-muted-foreground">{t('pelago.desk.engine', 'Runs on')}</span>
-            <span className="truncate font-medium text-foreground">{getAgentLabel(bot.agent)}</span>
+            <span className="truncate font-medium text-foreground">
+              {bot.agent === 'pelago-direct'
+                ? t('pelago.desk.engineBuiltIn', 'Pelago, with your connected models')
+                : getAgentLabel(bot.agent)}
+            </span>
           </div>
           {primaryModel ? (
             <div className="flex items-center justify-between gap-2 text-xs">

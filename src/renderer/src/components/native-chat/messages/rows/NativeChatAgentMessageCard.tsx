@@ -20,6 +20,7 @@ import {
   foldedMailCard,
   foldedMailSenderLabel
 } from '../../../../../../shared/agent-session/view/messages/folded-mail-card'
+import { localizeDelegationNotesIn } from '@/components/pelago-org/pelago-delegation-localized-messages'
 import { agentMessageTranscriptText } from '../../../../../../shared/agent-session/view/messages/agent-message-display-text'
 import { agentMessagePreviewLine } from '../../../../../../shared/agent-session/view/messages/agent-message-preview-line'
 import { agentMessageSessionWorker } from '../../../../../../shared/agent-session/view/messages/agent-message-dispatch'
@@ -125,10 +126,10 @@ function SingleAgentMessageCard({
 }): React.JSX.Element {
   const t = useTranslate()
   // A sender's status change redraws the row; the body's text and first line are read once per body.
-  const text = useMemo(
-    () => agentMessageTranscriptText(message.blocks, from, message.shortened),
-    [message.blocks, from, message.shortened]
-  )
+  const text = useMemo(() => {
+    const words = agentMessageTranscriptText(message.blocks, from, message.shortened)
+    return from.workNotice ? localizeDelegationNotesIn(t, words) : words
+  }, [message.blocks, from, message.shortened, t])
   const worker = agentMessageSessionWorker(message, useNativeChatWorkers())
   const sender = agentMessagePrimarySender(from)
   const dispatchId = message.agentStartDispatchId ?? worker?.dispatchId

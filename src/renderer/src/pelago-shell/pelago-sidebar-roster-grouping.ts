@@ -151,17 +151,19 @@ export function groupPelagoRosterBots(
   return groups
 }
 
+/** The employee's job, and the program they run on when it is not Pelago itself; empty when the name says it. */
 export function buildPelagoSidebarRoleSubtitle(
   bot: Bot,
   terms: ResolvedPelagoOrgTerminology
 ): string {
   const org = normalizeBotOrg(bot)
   const meta = deduplicatedBotMeta(bot, terms)
-  const agentLabel = getAgentLabel(bot.agent)
+  // Pelago's own engine is what everybody runs on unless another program is named.
+  const engine = bot.agent === 'pelago-direct' ? '' : getAgentLabel(bot.agent)
   const roleText =
-    meta.roleBadge || meta.titleLabel || (org.role === 'member' ? terms.memberLabel : null)
-  if (!roleText || roleText.trim().toLowerCase() === bot.name.trim().toLowerCase()) {
-    return agentLabel
-  }
-  return `${roleText} · ${agentLabel}`
+    (org.role === 'chief'
+      ? meta.roleBadge || meta.titleLabel
+      : meta.titleLabel || meta.roleBadge || (org.role === 'member' ? terms.memberLabel : '')) || ''
+  const shownRole = roleText.trim().toLowerCase() === bot.name.trim().toLowerCase() ? '' : roleText
+  return [shownRole, engine].filter(Boolean).join(' \u00b7 ')
 }

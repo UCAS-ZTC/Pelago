@@ -250,7 +250,6 @@ export function PelagoBotEmptyState({
                 <h2 className="truncate text-xl font-semibold tracking-tight text-chat-foreground-strong">
                   {bot.name}
                 </h2>
-                {org.role === 'chief' ? <Badge variant="outline">L1</Badge> : null}
                 {meta.roleBadge ? (
                   <Badge variant="secondary">
                     <span className="max-w-64 truncate">{meta.roleBadge}</span>

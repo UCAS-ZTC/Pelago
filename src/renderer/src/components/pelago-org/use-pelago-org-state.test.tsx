@@ -8,7 +8,6 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoModelFinopsSummary } from '../../../../shared/ztc-bots/pelago-model-finops-types'
-import { normalizeBotOrg } from '../../../../shared/ztc-bots/pelago-org-tree'
 import { emitBotsChangedWindowEvent } from '@/lib/bots-changed-window-event'
 import type { PelagoOrgStateSnapshot } from './pelago-org-client'
 
@@ -292,7 +291,6 @@ describe('R1-17 + R1-45 reactive push, Single-Flight deduplication & bounded org
     render(
       <PelagoEmployeeOverviewTab
         bot={bot}
-        org={normalizeBotOrg(bot)}
         meta={{ roleBadge: null, subtitle: '' }}
         departmentName={null}
         managerBot={null}

@@ -18,6 +18,7 @@ import { NativeChatCodeBlock } from '../../markdown/code/NativeChatCodeBlock'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
+import { localizePelagoChatLine } from './pelago-chat-line-i18n'
 import { localizePelagoDirectTurnNotice } from './pelago-direct-notice-i18n'
 import { cn } from '@/lib/class-names'
 import type { NativeChatTextBlock } from '../../../../../../shared/native-chat/native-chat-types'
@@ -314,7 +315,7 @@ export function NativeChatNoticeRow({
   const localizedText =
     tone === 'notice' || tone === 'warning' || tone === 'error'
       ? localizePelagoDirectTurnNotice(text, t)
-      : text
+      : (localizePelagoChatLine(text, t) ?? text)
   const foldedErrorView = resolveFoldedNoticeError({
     tone,
     localizedText,

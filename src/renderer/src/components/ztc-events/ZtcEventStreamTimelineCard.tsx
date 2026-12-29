@@ -11,6 +11,7 @@ import { formatRelativeCardTime } from '../ztc-dashboard/ztc-cards-client'
 import {
   eventResultPreview,
   eventSourceName,
+  eventTaskTitles,
   readableEventSubject,
   type EventEmployeeNames
 } from './ztc-event-row-text'
@@ -84,9 +85,10 @@ export function ZtcEventStreamTimelineCard({
   }, [events.length])
 
   const previews = useMemo(
-    () => new Map(events.map((ev) => [ev.eventId, eventResultPreview(ev.result)])),
-    [events]
+    () => new Map(events.map((ev) => [ev.eventId, eventResultPreview(ev, t)])),
+    [events, t]
   )
+  const taskTitles = useMemo(() => eventTaskTitles(events), [events])
 
   const filteredEvents = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -107,13 +109,14 @@ export function ZtcEventStreamTimelineCard({
         ev.type.toLowerCase().includes(q) ||
         triggerLabel.includes(q) ||
         ev.source.toLowerCase().includes(q) ||
-        eventSourceName(ev, employees).toLowerCase().includes(q) ||
+        eventSourceName(ev, employees, t).toLowerCase().includes(q) ||
+        (readableEventSubject(ev, taskTitles)?.toLowerCase().includes(q) ?? false) ||
         (ev.subject?.toLowerCase().includes(q) ?? false) ||
         ev.correlationId.toLowerCase().includes(q) ||
         preview.includes(q)
       )
     })
-  }, [employees, events, previews, search, statusFilter, t])
+  }, [employees, events, previews, search, statusFilter, t, taskTitles])
 
   const isFiltered = search.trim().length > 0 || statusFilter !== 'all'
   const heightClass = isCompanyDesk
@@ -308,7 +311,7 @@ export function ZtcEventStreamTimelineCard({
             {filteredEvents.map((ev, index) => {
               const triggerLabel = translateEventTriggerLabel(t, ev.type)
               const preview = previews.get(ev.eventId) ?? ''
-              const subject = readableEventSubject(ev.subject)
+              const subject = readableEventSubject(ev, taskTitles)
               const hasNext = index < filteredEvents.length - 1
               return (
                 <li key={ev.eventId} className="relative">
@@ -334,7 +337,6 @@ export function ZtcEventStreamTimelineCard({
                       <span className="flex items-center justify-between gap-2">
                         <span
                           className="truncate text-2xs font-semibold text-foreground"
-                          title={ev.type}
                         >
                           {triggerLabel}
                         </span>
@@ -343,13 +345,13 @@ export function ZtcEventStreamTimelineCard({
                         </span>
                       </span>
                       <span className="flex min-w-0 flex-wrap items-center gap-1 text-3xs text-muted-foreground">
-                        <span className="max-w-full truncate" title={ev.source}>
-                          {eventSourceName(ev, employees)}
+                        <span className="max-w-full truncate">
+                          {eventSourceName(ev, employees, t)}
                         </span>
                         {subject ? (
                           <span
                             title={subject}
-                            className="max-w-[min(18rem,100%)] truncate rounded bg-muted px-1 py-0.5 font-mono text-3xs"
+                            className="max-w-[min(18rem,100%)] truncate rounded bg-muted px-1 py-0.5 text-3xs"
                           >
                             {subject}
                           </span>

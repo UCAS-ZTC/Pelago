@@ -312,9 +312,6 @@ export function PelagoEmployeeDeliverablesSection({
                           />
                         </div>
                       </div>
-                      <span className="truncate font-mono text-3xs text-muted-foreground">
-                        {artifact.artifactId}
-                      </span>
                     </button>
                     )
                   })}

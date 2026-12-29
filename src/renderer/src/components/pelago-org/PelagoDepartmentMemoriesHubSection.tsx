@@ -222,9 +222,6 @@ export function PelagoDepartmentMemoriesHubSection({
                         </span>
                       </Badge>
                     </span>
-                    <span className="mt-0.5 block truncate font-mono text-3xs text-muted-foreground">
-                      {`_departments/${dept.deptId}/MEMORY.md`}
-                    </span>
                   </span>
                   <FileText
                     aria-hidden
@@ -252,13 +249,7 @@ export function PelagoDepartmentMemoriesHubSection({
                   <h3 className="truncate text-sm font-semibold text-foreground">
                     {inlineDept.name}
                   </h3>
-                  <Badge variant="secondary" className="shrink-0">
-                    MEMORY.md
-                  </Badge>
                 </div>
-                <span className="min-w-0 max-w-full truncate font-mono text-3xs text-muted-foreground">
-                  {`_departments/${inlineDept.deptId}/MEMORY.md`}
-                </span>
               </div>
               {offline ? (
                 <p className="pt-3 text-2xs text-muted-foreground">

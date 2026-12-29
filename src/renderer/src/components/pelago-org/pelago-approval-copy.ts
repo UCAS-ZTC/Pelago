@@ -1,5 +1,6 @@
 // Plain-language description of one pending approval: who asks for what, on what, and what each answer does.
 import type { Translate } from '@/i18n/use-translate'
+import { proposalActorWords } from '@/lib/pelago-memory-source'
 import {
   PELAGO_APPROVAL_ASK_COPY,
   parsePelagoApprovalPayload,
@@ -99,7 +100,7 @@ export function approvalHeadline(
   t: Translate
 ): string {
   const kind = pelagoApprovalRequestKind(proposal)
-  const actor = proposal.actorBotName
+  const actor = proposalActorWords(proposal.actorBotName)
   if (kind === 'memory_notes') {
     const payload = parsePelagoApprovalPayload(proposal.payloadJson)
     const count = memoryNotesOf(payload).length
@@ -153,7 +154,7 @@ export function describeApproval(
   t: Translate
 ): ApprovalDescription {
   const kind = pelagoApprovalRequestKind(proposal)
-  const actor = proposal.actorBotName
+  const actor = proposalActorWords(proposal.actorBotName)
   const payload = parsePelagoApprovalPayload(proposal.payloadJson)
   const read = (key: string): string | null => {
     const value = payload?.[key]

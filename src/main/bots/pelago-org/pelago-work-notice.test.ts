@@ -8,6 +8,9 @@ import {
   agentMessageSenderCanOpen,
   agentMessageSenderIsSelfNamed
 } from '../../../shared/agent-session/view/messages/agent-message-presentation'
+import { fenceQuotedText, inlineUntrusted } from '../../../shared/quoted-text-fence'
+import type { ZtcEventEnvelope } from '../../../shared/ztc-events/ztc-event-types'
+import { buildEventWakeMessage } from '../../../shared/ztc-events/ztc-event-wake-message'
 import { agentMessageTranscriptText } from '../../../shared/agent-session/view/messages/agent-message-display-text'
 import { shownMessageSource } from '../../../shared/agent-session/view/messages/shown-message-source'
 import { projectQueuedMessageCards } from '../../../shared/agent-session/view/structured-agent-session-queued-cards'
@@ -208,6 +211,18 @@ describe('work from above', () => {
   })
 })
 
+const failedReply = (error: string): ZtcEventEnvelope => ({
+  eventId: 'e1',
+  type: 'bot.turn.failed',
+  source: 'bot:b1',
+  occurredAt: Date.UTC(2026, 11, 28, 2, 5),
+  correlationId: 'c1',
+  rootKey: 'r1',
+  depth: 0,
+  payload: { botId: 'b1', actor: { name: '小李' } },
+  result: { outcome: 'failure', ok: false, error, outputPreview: '写到一半' }
+})
+
 describe('other messages Pelago writes', () => {
   it('shows a rule that fired by its name and its instruction, without the raw event', () => {
     const row = shown(
@@ -218,6 +233,35 @@ describe('other messages Pelago writes', () => {
       ['故障自动排查'],
       'work-event',
       '看看哪里出错了。'
+    ])
+  })
+
+  it('reads the message of today\u2019s failure rule: what failed, when and why', () => {
+    const wake = buildEventWakeMessage(
+      { name: '出错时叫员工来查' },
+      '有件事出错了。请查明原因，并提出修复建议。',
+      failedReply('连接中断'),
+      'zh'
+    )
+    const row = shown(wake, { origin: 'connector' })
+    expect([row.names, row.heading]).toEqual([['出错时叫员工来查'], 'work-event'])
+    expect(row.text).toMatch(
+      /^有件事出错了。请查明原因，并提出修复建议。\n\n- 出错的事：员工回复失败（小李）\n- 时间：\S.*\n- 错误：连接中断$/
+    )
+  })
+
+  it('reads the message of an older rule without its code and its JSON', () => {
+    const event = failedReply('连接中断')
+    const old = [
+      `执行失败（${event.type}），返回值：${inlineUntrusted(JSON.stringify(event.result))}。请快速定位原因并给出修复建议。`,
+      '',
+      `[Event: ${event.type} \u00b7 rule: 例程与 Worker 故障自动排查 \u00b7 correlation: c1 \u00b7 depth: 0]`,
+      fenceQuotedText(JSON.stringify({ payload: event.payload, result: event.result }, null, 2))
+    ].join('\n')
+    const row = shown(old, { origin: 'connector' })
+    expect([row.names, row.text]).toEqual([
+      ['出错时叫员工来查'],
+      '执行失败，返回值：连接中断。请快速定位原因并给出修复建议。'
     ])
   })
 

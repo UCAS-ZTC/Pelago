@@ -13,6 +13,7 @@ import {
   tidyAttentionGist
 } from '../../../../shared/ztc-bots/pelago-attention-triage'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import { proposalActorWords } from '@/lib/pelago-memory-source'
 import { memoryNotesOfProposal } from '../../../../shared/ztc-bots/pelago-memory-notes'
 import { computeScreenAskIdForProposal } from '../../../../shared/approvals/screen-ask-id'
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
@@ -71,7 +72,7 @@ export function buildPelagoNeedsYouItems({
 
   for (const proposal of orgState?.pendingProposals ?? []) {
     const actor =
-      proposal.actorBotName || botNameById.get(proposal.actorBotId) || proposal.actorBotId
+      proposalActorWords(proposal.actorBotName) || botNameById.get(proposal.actorBotId) || proposal.actorBotId
     const formatted = formatGovernanceRecordDisplay(proposal, t)
     const isA2aApproval = proposal.action === 'exec.a2a_invoke'
     const rawPreview = isA2aApproval ? extractExecutionProposalPreview(proposal) : null
@@ -144,11 +145,11 @@ export function buildPelagoNeedsYouItems({
     const assignee = botNameById.get(del.assigneeBotId) ?? del.assigneeBotId
     const detail =
       (del.lastError ? formatLocalizedDelegationNote(t, del.lastError) : '') ||
-      del.summary ||
+      formatLocalizedDelegationNote(t, del.summary) ||
       labelDelegationStatus(del.status, t)
     const isSubmitted = del.status === 'submitted'
     const quiet = isSubmitted && isQuietHeartbeatText(del.summary ?? del.title)
-    const gist = tidyAttentionGist(del.summary ?? detail, del.title)
+    const gist = tidyAttentionGist(del.summary ? formatLocalizedDelegationNote(t, del.summary) : detail, del.title)
     out.push({
       id: `delegation:${del.delegationId}`,
       kind: 'delegation',

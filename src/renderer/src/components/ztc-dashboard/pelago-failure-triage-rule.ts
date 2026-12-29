@@ -21,7 +21,7 @@ export function buildFailureTriageRule(triageBotId: string, t: Translate): Failu
     ),
     prompt: t(
       'ztc.commandCenter.guide.scenarios.failurePrompt',
-      'Something failed ({{event.type}}), result: {{result}}. Please analyze and suggest a fix.'
+      'Something failed. Find out why and suggest a fix.'
     )
   })
 }

@@ -235,6 +235,7 @@ export class ZtcEventEngine {
     const executorDeps: ZtcEventActionExecutorDeps = {
       botCards: this.deps.botCards,
       resolveBotId: this.deps.resolveBotId,
+      locale: this.deps.locale,
       wakeBot: this.deps.wakeBot,
       runAutomation: this.deps.runAutomation,
       runCommand: this.deps.runCommand,

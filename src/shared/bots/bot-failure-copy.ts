@@ -1,5 +1,6 @@
 // One English table for bot failures people see: main keeps the English for the CLI and older
 // clients and sends the code with it, and each client translates by code.
+import { sanitizePelagoUserText } from '../i18n/pelago-brand-copy'
 import type { BotChatTranslate } from './bot-chat-tree'
 
 export const BOT_FAILURE_COPY = {
@@ -201,8 +202,17 @@ export function botFailureText(failure: BotFailure, t: BotChatTranslate): string
   return t(`bots.failures.${failure.code}`, BOT_FAILURE_COPY[failure.code], failure.params)
 }
 
+/** Older records hold only the English; its code is found by the exact sentence. */
+function failureOfEnglish(english: string): BotFailure | null {
+  const text = english.trim()
+  const code = BOT_FAILURE_CODES.find(
+    (entry) => BOT_FAILURE_COPY[entry] === text || sanitizePelagoUserText(BOT_FAILURE_COPY[entry]) === text
+  )
+  return code && !BOT_FAILURE_COPY[code].includes('{{') ? botFailure(code) : null
+}
+
 /** A status line main sent as English with an optional code: translated when the code is known. */
 export function botCodedText(english: string, failure: unknown, t: BotChatTranslate): string {
-  const known = readBotFailure(failure)
-  return known ? botFailureText(known, t) : english
+  const known = readBotFailure(failure) ?? failureOfEnglish(english)
+  return known ? botFailureText(known, t) : sanitizePelagoUserText(english)
 }
