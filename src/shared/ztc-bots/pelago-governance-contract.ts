@@ -76,6 +76,8 @@ export type PelagoExecProposalPayload = {
   action: PelagoExecutionGovernanceAction
   toolName: string
   sessionId: string
+  /** The main agent's chat when a sub-agent of it asks: the request is answered there too. */
+  mainSessionId?: string
   targetPath?: string
   displayPath?: string
   command?: string

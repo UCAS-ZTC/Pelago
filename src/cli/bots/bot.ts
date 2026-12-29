@@ -23,11 +23,18 @@ export function formatBot(bot: Bot): string {
 export function callBots<TResult>(
   client: HandlerContext['client'],
   method: string,
-  params?: Record<string, unknown>
+  params?: Record<string, unknown>,
+  options?: { timeoutMs: number }
 ) {
+  if (options) {
+    return client.call<TResult>(method, params, options)
+  }
   // An absent params key, not `undefined`, keeps a params-less method's request shape.
   return params === undefined ? client.call<TResult>(method) : client.call<TResult>(method, params)
 }
+
+/** For what may wait for the owner's yes: they may take their time, and the app ends the wait, not the command. */
+export const OWNER_ANSWER_TIMEOUT_MS = 12 * 60 * 60_000
 
 /** bots.list; webhooks says whether the host's Orca Cloud takes webhooks, absent without one;
  *  connectorStatus 'signed-out' or 'needs-sign-in' that the host isn't signed in to Orca Cloud. */

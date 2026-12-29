@@ -56,6 +56,8 @@ function inferSubAgentTaskKind(prompt: string): 'delegation_code' | 'delegation_
 }
 
 const SYNC_WAIT_TIMEOUT_MS = 180_000
+/** Work with tools takes longer than an answer; a wait for the owner's yes is not counted. */
+const TOOL_WAIT_TIMEOUT_MS = 10 * 60 * 1_000
 const ASYNC_WAIT_TIMEOUT_MS = 10 * 60 * 1_000
 
 async function waitAndStopChild(runtime: OrcaRuntimeService, sessionId: string, timeoutMs: number) {
@@ -135,7 +137,7 @@ async function settleSubrunWithOptionalEscalation(args: {
         }
         const retrySessionId = randomUUID()
         markTrackedModelSubrunSession(retrySessionId)
-        recordChildDepth(retrySessionId, args.depth)
+        recordChildDepth(retrySessionId, args.depth, input.callerSessionId)
         const retryDone = await settleSubrunAttempt({
           runtime,
           input,
@@ -293,7 +295,7 @@ export async function executeBotModelSubrun(
     }
     return await settleSubrunWithOptionalEscalation({
       ...settleBase,
-      timeoutMs: SYNC_WAIT_TIMEOUT_MS
+      timeoutMs: input.requiresTools === false ? SYNC_WAIT_TIMEOUT_MS : TOOL_WAIT_TIMEOUT_MS
     })
   } finally {
     if (!asyncSlotHandedOff) {

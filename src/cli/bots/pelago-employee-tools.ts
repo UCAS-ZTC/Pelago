@@ -9,10 +9,8 @@ import { getBooleanFlag, getOptionalStringFlag } from '../arguments/flags'
 import type { CommandHandler, HandlerContext } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
+import { OWNER_ANSWER_TIMEOUT_MS } from './bot'
 import { pelagoCliBotCaller } from './pelago-governance'
-
-/** The owner may take their time over a sheet. */
-const ANSWER_TIMEOUT_MS = 12 * 60 * 60_000
 
 type Flags = HandlerContext['flags']
 
@@ -77,7 +75,7 @@ async function run(
       ...(from ? { from: resolve(cwd, from) } : {}),
       ...pelagoCliBotCaller()
     },
-    { timeoutMs: ANSWER_TIMEOUT_MS }
+    { timeoutMs: OWNER_ANSWER_TIMEOUT_MS }
   )
   if (response.result.isError) {
     throw new RuntimeClientError('invalid_argument', response.result.text)

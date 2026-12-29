@@ -72,6 +72,16 @@ describe('PelagoChatApprovals', () => {
     )
   })
 
+  it('shows what a sub-agent of this chat waits for', () => {
+    const asked = waiting('p-helper', 'helper-1', 'npm test')
+    const payload = { ...JSON.parse(asked.payloadJson), mainSessionId: 'chat-1' }
+    mocks.pending = [{ ...asked, payloadJson: JSON.stringify(payload) }]
+    const { container } = render(
+      <PelagoChatApprovals sessionId="chat-1" target={{ kind: 'local' }} />
+    )
+    expect(container.textContent).toContain('npm test')
+  })
+
   it('offers no whole-matter answer away from the computer the employee works on', () => {
     render(
       <PelagoChatApprovals

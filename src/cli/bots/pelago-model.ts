@@ -17,7 +17,7 @@ import { getBooleanFlag, getOptionalStringFlag } from '../arguments/flags'
 import type { CommandHandler } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
-import { callBots } from './bot'
+import { callBots, OWNER_ANSWER_TIMEOUT_MS } from './bot'
 import { pelagoCliBotCaller } from './pelago-governance'
 
 type CatalogResponse = {
@@ -203,23 +203,28 @@ export const PELAGO_MODEL_HANDLERS: Record<string, CommandHandler> = {
     const isAsync = getBooleanFlag(flags, 'async')
     const noTools = getBooleanFlag(flags, 'no-tools')
     const escalate = getBooleanFlag(flags, 'escalate')
-    const res = await callBots<RunResponse>(client, 'pelago.models.botRun', {
-      prompt,
-      ...(botId ? { botId } : {}),
-      ...(tier ? { tier } : {}),
-      ...(specialty ? { specialty } : {}),
-      ...(agent ? { agent } : {}),
-      ...(providerId ? { providerId } : {}),
-      ...(model ? { model } : {}),
-      ...(effort ? { effort } : {}),
-      ...(cwd ? { cwd } : {}),
-      ...(context ? { context } : {}),
-      ...(isAsync ? { async: true } : {}),
-      ...(noTools ? { requiresTools: false } : {}),
-      ...(escalate ? { escalateOnFailure: true } : {}),
-      ...(reason ? { reason } : {}),
-      ...pelagoCliBotCaller()
-    })
+    const res = await callBots<RunResponse>(
+      client,
+      'pelago.models.botRun',
+      {
+        prompt,
+        ...(botId ? { botId } : {}),
+        ...(tier ? { tier } : {}),
+        ...(specialty ? { specialty } : {}),
+        ...(agent ? { agent } : {}),
+        ...(providerId ? { providerId } : {}),
+        ...(model ? { model } : {}),
+        ...(effort ? { effort } : {}),
+        ...(cwd ? { cwd } : {}),
+        ...(context ? { context } : {}),
+        ...(isAsync ? { async: true } : {}),
+        ...(noTools ? { requiresTools: false } : {}),
+        ...(escalate ? { escalateOnFailure: true } : {}),
+        ...(reason ? { reason } : {}),
+        ...pelagoCliBotCaller()
+      },
+      { timeoutMs: OWNER_ANSWER_TIMEOUT_MS }
+    )
     printResult(res, json, (out) => {
       const scope = out.providerId ? `${out.agent}@${out.providerId}` : out.agent
       const target = `${scope}${out.model ? `::${out.model}` : ''} [${out.tier}]`

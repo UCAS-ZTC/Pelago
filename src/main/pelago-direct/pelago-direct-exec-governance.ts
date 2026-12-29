@@ -17,6 +17,7 @@ import {
   capturePostMutationFileState,
   capturePreMutationFileSnapshot
 } from '../bots/pelago-org/pelago-exec-snapshot-store'
+import { mainSessionOf } from '../bots/pelago-model-routing/pelago-model-subrun-slots'
 import { workflowApprovalOfCall } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import {
@@ -85,11 +86,13 @@ export function createPelagoDirectExecutionGovernanceBridge(
       const scrubBounded = (s: string, maxLen: number) =>
         boundWithTruncationMarker(scrubDirectToolText(s, secrets), maxLen)
       const proposalId = `P-${randomUUID().slice(0, 8)}`
+      const mainSessionId = mainSessionOf(input.sessionId)
       const payload: PelagoExecProposalPayload = {
         kind: 'exec_approval',
         action: input.action,
         toolName: input.toolName,
         sessionId: input.sessionId,
+        ...(mainSessionId === input.sessionId ? {} : { mainSessionId }),
         ...(input.targetPath ? { targetPath: scrubLine(input.targetPath, 500) } : {}),
         ...(input.displayPath ? { displayPath: scrubLine(input.displayPath, 260) } : {}),
         ...(input.command ? { command: scrubBounded(input.command, 16_000) } : {}),

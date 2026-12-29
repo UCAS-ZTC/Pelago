@@ -15,6 +15,7 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { BotConversationActsFor } from '../../runtime/orchestration/db/bot-requests/bot-conversation-acts-for-store'
 import { startBotSession } from '../bot-chat-session'
 import { requireStructuredHost } from '../bot-structured-host'
+import { hasPendingExecutionApprovalForSession } from '../pelago-org/pelago-exec-approval-registry'
 import type { ModelRouteResolution } from './pelago-model-router'
 import type { BotModelSubrunInput } from './pelago-model-subrun-slots'
 
@@ -91,12 +92,16 @@ export async function waitForSubrunCompletion(
 }> {
   const host = await requireStructuredHost(runtime)
   const startedAt = Date.now()
-  const deadline = startedAt + timeoutMs
+  let deadline = startedAt + timeoutMs
   let sawActivity = false
   let sawTurn = false
 
   while (Date.now() < deadline) {
+    const polledAt = Date.now()
     await new Promise((resolve) => setTimeout(resolve, SYNC_POLL_INTERVAL_MS))
+    if (hasPendingExecutionApprovalForSession(sessionId)) {
+      deadline += Date.now() - polledAt
+    }
     const conv = await host.conversation(sessionId).catch(() => null)
     if (!conv) {
       if (sawTurn || Date.now() - startedAt > PRE_TURN_STARTUP_TIMEOUT_MS) {

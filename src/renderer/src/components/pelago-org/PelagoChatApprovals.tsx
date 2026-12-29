@@ -19,8 +19,11 @@ export function PelagoChatApprovals({
   const t = useTranslate()
   const { state, refresh } = usePelagoOrgState({ target })
   const decisions = usePelagoProposalDecisions(target, refresh)
-  const ofThisChat = (proposal: PelagoGovernanceProposalRecord): boolean =>
-    parsePelagoApprovalPayload(proposal.payloadJson)?.sessionId === sessionId
+  const ofThisChat = (proposal: PelagoGovernanceProposalRecord): boolean => {
+    const payload = parsePelagoApprovalPayload(proposal.payloadJson)
+    // What a sub-agent asks stops the main agent's work here just the same.
+    return payload?.sessionId === sessionId || payload?.mainSessionId === sessionId
+  }
   const waiting = (state?.pendingProposals ?? []).filter(ofThisChat)
   const withManager = (state?.managerApprovals ?? []).filter(ofThisChat)
   if (waiting.length === 0 && withManager.length === 0) {

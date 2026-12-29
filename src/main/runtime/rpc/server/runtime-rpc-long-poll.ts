@@ -38,7 +38,11 @@ export function classifyRuntimeLongPoll(request: RpcRequest): RuntimeLongPollCla
     return 'wait'
   }
   // It may wait for the owner's answer to a sheet; when the command is stopped, so is the request.
-  if (request.method === PELAGO_EMPLOYEE_TOOL_RUN_METHOD) {
+  // So does a sub-agent, which also takes minutes when it works with tools.
+  if (
+    request.method === PELAGO_EMPLOYEE_TOOL_RUN_METHOD ||
+    request.method === 'pelago.models.botRun'
+  ) {
     return 'wait'
   }
   // Prompts wait for readiness; workspace creates can also wait a minute for setup without a prompt.

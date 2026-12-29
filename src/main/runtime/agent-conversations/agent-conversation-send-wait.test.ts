@@ -546,6 +546,10 @@ it('waits as a long poll, subscribed before it reads, and lets go on every exit'
   expect(classifyRuntimeLongPoll({ id: 'x', authToken: 't', method: 'agent.wait' })).toBe(
     'agent-wait'
   )
+  // A sub-agent with tools takes minutes, and may wait for the owner's yes.
+  expect(classifyRuntimeLongPoll({ id: 'x', authToken: 't', method: 'pelago.models.botRun' })).toBe(
+    'wait'
+  )
   const { send, agentWait, dispatch, rig: current } = await start()
   const person = await liveTurn(current, 'person-turn')
   const sent = receiptOf(await send(REQUEST_A, 'queued'))

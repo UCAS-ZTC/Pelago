@@ -12,6 +12,7 @@ export const PELAGO_MAX_CONCURRENT_MODEL_RUNS = 3
 const MAX_DEPTH_TRACKED = 1024
 
 const sessionRunDepth = new Map<string, number>()
+const callerOfRun = new Map<string, string>()
 const botActiveRuns = new Map<string, Set<string>>()
 
 export function getModelRunDepth(sessionId: string | undefined): number {
@@ -22,14 +23,31 @@ export function getActiveModelRunCount(botId: string): number {
   return botActiveRuns.get(botId)?.size ?? 0
 }
 
-export function recordChildDepth(sessionId: string, depth: number): void {
+export function recordChildDepth(sessionId: string, depth: number, callerSessionId?: string): void {
   if (sessionRunDepth.size >= MAX_DEPTH_TRACKED) {
     const oldest = sessionRunDepth.keys().next().value
     if (oldest !== undefined) {
       sessionRunDepth.delete(oldest)
+      callerOfRun.delete(oldest)
     }
   }
   sessionRunDepth.set(sessionId, depth)
+  if (callerSessionId) {
+    callerOfRun.set(sessionId, callerSessionId)
+  }
+}
+
+/** The chat of the main agent a sub-agent works for; the session itself when it is nobody's sub-agent. */
+export function mainSessionOf(sessionId: string): string {
+  let current = sessionId
+  for (let depth = 0; depth < PELAGO_MAX_MODEL_RUN_DEPTH; depth += 1) {
+    const caller = callerOfRun.get(current)
+    if (!caller) {
+      break
+    }
+    current = caller
+  }
+  return current
 }
 
 /** Acquires a concurrency + nesting-depth slot for a bot subrun; returns a release handle or throws. */
@@ -55,7 +73,7 @@ export function acquireModelRunSlot(
     )
   }
   active.add(childSessionId)
-  recordChildDepth(childSessionId, depth)
+  recordChildDepth(childSessionId, depth, callerSessionId)
   let released = false
   return {
     depth,
