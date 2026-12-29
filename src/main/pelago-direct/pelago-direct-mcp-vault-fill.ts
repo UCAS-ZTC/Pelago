@@ -9,6 +9,7 @@ import type {
   PelagoCredentialVaultStore,
   VaultProxyCallerScope
 } from '../bots/pelago-vault/pelago-credential-vault-store'
+import { SavedKeyError } from '../bots/pelago-company-tools/pelago-saved-key-error'
 import type { BoundMcpVaultEntry } from './pelago-direct-mcp-vault-scope'
 
 export type VaultRefAsker = {
@@ -73,8 +74,9 @@ async function secretFor(
     if (resolved.entryId && resolved.entryLabel) {
       await denied(ask, { id: resolved.entryId, label: resolved.entryLabel }, `reason=${resolved.code}`)
     }
-    throw new Error(
-      `MCP server "${ask.serverName}" cannot inject vault credential "${token.entryRef}": ${resolved.reason}`
+    throw new SavedKeyError(
+      `MCP server "${ask.serverName}" cannot inject vault credential "${token.entryRef}": ${resolved.reason}`,
+      resolved.code
     )
   }
   const { entry } = resolved

@@ -13,14 +13,14 @@ function companyToolLine(call: string): string {
 export function engineToolLines(agent: BotAgent, cli: string): string[] {
   if (agent === 'pelago-direct') {
     return [
-      '- A service your owner saved with a key: `vault_list_credentials` lists each with how to use it, `vault_http_request` calls it; look there first whenever your owner names a service, also one you know.',
+      '- A service your owner saved with a key: `vault_list_credentials` lists each with how to use it, `vault_http_request` calls it; look there first whenever your owner names a service, also one you know. It lists servers too: `server_run` runs a command on one, `server_copy` copies a file.',
       companyToolLine('call `company_tool_add` (tool category "vault")')
     ]
   }
   return [
     `- Real Word, Excel and PowerPoint files: \`${cli} bot doc write --file <x.docx|x.xlsx|x.pptx> --from <text.md|sheets.json|slides.json>\` (\`--help\` shows the formats; the \`--from\` file lies in your home folder); never build one with a script.`,
     `- The web, unless your owner names a search service: your own search, or \`${cli} bot web search --query "<words>"\`; to read a page or document, also to find its true address or date, \`${cli} bot web read --url <address>\`. Never use curl or a script for it: that asks your owner.`,
-    `- A service your owner saved with a password or key: \`${cli} bot vault list\` lists each with how to use it; look there first whenever your owner names a service, also one you know, not in the environment, the skills or \`--help\`. Then \`${cli} bot vault request --credential <alias> --url <address>\`; Pelago adds the secret and you never see it. Never ask for one in the chat.`,
+    `- A service your owner saved with a password or key: \`${cli} bot vault list\` lists each with how to use it; look there first whenever your owner names a service, also one you know, not in the environment, the skills or \`--help\`. Then \`${cli} bot vault request --credential <alias> --url <address>\`; Pelago adds the secret and you never see it. Never ask for one in the chat. It lists servers too: \`${cli} bot server run --server <name> --command "<command>"\`, \`${cli} bot server copy\` for files.`,
     companyToolLine(`write a draft file and run \`${cli} bot company-tool add --from <draft.json>\` (\`--help\` shows one for each kind)`),
     `- A file to your owner's chat app: \`${cli} bot im send-file --file <path>\`. An email for your owner to send: \`${cli} bot email draft --to <address> --subject "..." --from <body.txt>\`. An approval request Pelago sent you as a manager: \`${cli} bot approval decide --id <P-...> --decision approve|reject|pass-up\`.`,
     `- To ask your owner as little as possible: read, search and change files with your own file tools, not from a shell; run \`${cli}\` commands one at a time, on one line, without a pipe or a redirect. A text that has quotes, line breaks or & | < > ^ ! $ % in it goes into a file of yours, named with \`--from\` or the command's own \`-file\` flag. If one of these commands is turned down at once, nobody refused you: write it that way and run it again.`

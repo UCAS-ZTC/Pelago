@@ -1317,6 +1317,7 @@ import {
 } from '../support/pelago-support-contract'
 import { NetworkPortForwardAttachParams } from '../workspace/ports/port-forward-loopback-host'
 import {
+  PelagoCompanyToolListParams,
   PelagoCompanyToolSaveParams,
   PelagoCompanyToolTryParams,
   PelagoDropKeptSecretsParams,
@@ -1691,6 +1692,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.chats.search': BotChatSearch,
   'bots.chats.seen': BotChatsSeen,
   'bots.chats.unseen': null,
+  'bots.companyTool.list': PelagoCompanyToolListParams,
   'bots.companyTool.save': PelagoCompanyToolSaveParams,
   'bots.companyTool.try': PelagoCompanyToolTryParams,
   'bots.composio.add': ComposioBot,

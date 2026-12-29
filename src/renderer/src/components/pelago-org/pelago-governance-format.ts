@@ -47,6 +47,7 @@ const ACTION_FALLBACKS: Record<PelagoGovernanceAction, string> = {
   'exec.mcp_tool': 'Call External MCP Tool',
   'exec.web_access': 'Controlled Web Access',
   'exec.vault_proxy': 'Controlled Vault Proxy',
+  'exec.server': 'Run a Command on a Server',
   'exec.browser_action': 'Controlled Browser Action',
   'exec.a2a_invoke': 'Cross-Team A2A Delegation'
 }
@@ -119,10 +120,7 @@ export function extractExecutionProposalPreview(
           : typeof payload.content === 'string' && payload.content.trim()
             ? payload.content.trim()
             : null
-      if (!memText) {
-        return null
-      }
-      return memText.length > 360 ? `${memText.slice(0, 359)}…` : memText
+      return memText && memText.length > 360 ? `${memText.slice(0, 359)}…` : memText
     }
     return null
   }

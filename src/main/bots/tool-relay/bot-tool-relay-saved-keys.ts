@@ -2,6 +2,10 @@
 // list names a key only as `${vault:<id>}`; the relay puts it in, for an employee who may use it.
 import { createHash } from 'node:crypto'
 import { parseVaultRefTokens } from '../../../shared/ztc-bots/pelago-credential-vault-proxy'
+import {
+  noteServerError,
+  watchRelayed as watchUpstream
+} from '../pelago-company-tools/pelago-company-tool-use'
 import { hasToolServerVaultRefs, toolServerTexts } from '../../../shared/ztc-bots/pelago-tool-server-refs'
 import {
   sharedMcpProcessServer,
@@ -59,8 +63,20 @@ export async function withSavedKeys(
     })
     return { ...answer, url: httpUrl ?? answer.url, headers: httpHeaders ?? answer.headers }
   } catch (error) {
+    noteServerError(typeof entry?.extras.id === 'string' ? entry.extras.id : null, { ...texts }, error, '')
     throw refused(error)
   }
+}
+
+type Ready = Extract<BotToolCredentialAnswer, { kind: 'ready' }>
+
+/** Sends the call, and notes what the answer says about the server. */
+export function watchRelayed(
+  call: Omit<Parameters<typeof watchUpstream>[0], 'isRenewable'>,
+  answer: Ready,
+  send: (answer: Ready) => Promise<Response>
+): Promise<Response> {
+  return watchUpstream({ ...call, isRenewable: answer.bearer !== undefined }, () => send(answer))
 }
 
 /** A server Pelago runs once for all: whoever asks must be allowed every key it was started with. */

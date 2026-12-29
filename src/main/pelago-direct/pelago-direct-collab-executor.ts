@@ -25,7 +25,6 @@ import {
   isPelagoDirectA2aToolName,
   type PelagoDirectCollabToolName
 } from './pelago-direct-collab-tool-defs'
-import type { CompanyToolAsker } from '../bots/pelago-company-tools/pelago-company-tool-ask'
 import type { PelagoDirectCollabCaller, PelagoDirectCollabServices } from './pelago-direct-collab-types'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 
@@ -50,7 +49,7 @@ export async function executeDirectCollabTool(
     interactionMode?: string
     pinnedA2aAnchor?: string | null
     signal?: AbortSignal
-    onNotice?: CompanyToolAsker['onNotice']
+    onNotice?: Parameters<typeof addCompanyToolFor>[2]['onNotice']
   }
 ): Promise<{ text: string; isError: boolean; untrustedSourceLabel?: string }> {
   const scrub = (raw: string) => scrubDirectToolText(raw, ctx.secrets)

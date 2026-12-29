@@ -89,7 +89,7 @@ export function classifyCompactToolCategory(toolName: string): CompactToolCatego
 export const COMPACT_CATEGORY_SYNONYMS: Readonly<Record<CompactToolCategory, string>> = {
   core: 'file read write edit search 文件 读取 写入 搜索 终端',
   browser: 'browser web page click screenshot form 浏览器 网页 点击 填表 截图',
-  vault: 'vault credential secret api proxy http 凭据 密钥 代理 接口',
+  vault: 'vault credential secret api proxy http server ssh vps 凭据 密钥 代理 接口 服务器',
   web_research: 'web fetch research grounded extract 联网 网页 抓取 检索 核验 原文',
   files_extra: 'delete question 删除 提问 澄清',
   pipelines: 'pipeline sop workflow 流水线 产线 蓝图 流程 工作流程',

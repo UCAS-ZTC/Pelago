@@ -23,6 +23,9 @@ export type PelagoVaultProxyAuditMeta = {
   statusCode?: number
   /** What let the call through: an answer, a whole matter, an address allowed for good, or no question at all. */
   basis?: string
+  /** Set for a change on a server: what was done, in words. The status is then the exit code. */
+  serverWork?: string
+  command?: string
 }
 
 function readStr(args: Record<string, unknown>, key: string): string {

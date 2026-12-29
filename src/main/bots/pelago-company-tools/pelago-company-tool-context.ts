@@ -3,6 +3,7 @@ import type { PelagoCredentialVaultStore } from '../pelago-vault/pelago-credenti
 import { getHostPelagoCredentialVaultStore } from '../pelago-vault/pelago-credential-vault-store'
 import { resolveHostDigestLocale } from '../pelago-org/pelago-operating-digest-labels'
 import { mcpHostListFolder } from '../../mcp-servers/mcp-host-list-folder'
+import { sharedMcpProcesses } from '../../mcp-servers/shared-process/shared-mcp-processes'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { CompanyToolLocale } from './pelago-company-tool-words'
 
@@ -25,6 +26,8 @@ export function companyToolContext(runtime: OrcaRuntimeService, signal?: AbortSi
       runtime.notifyBotsChanged?.({ kinds: ['settings'] })
       if (what === 'tool_servers') {
         runtime.notifyMcpServersChanged()
+        // One that was changed or removed stops now, not at its next request.
+        void sharedMcpProcesses.reconcile(mcpHostListFolder()).catch(() => {})
       }
     },
     ...(signal ? { signal } : {})

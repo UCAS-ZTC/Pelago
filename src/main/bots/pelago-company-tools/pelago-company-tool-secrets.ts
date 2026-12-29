@@ -61,6 +61,8 @@ export function secretGoesTo(draft: PelagoCompanyToolDraft): string | null {
 }
 
 const SECRET_NAME = /(?:api[-_]?key|token|secret|passw|passphrase|authorization|credential|private[-_]?key|access[-_]?key|^x-.*key$|[-_]key$|^-*key$)/i
+/** Whether a header, field, flag or variable of this name holds a password or key. */
+export const isSecretName = (name: string): boolean => SECRET_NAME.test(name)
 const AUTH_WORD = /^(?:bearer|basic|token|apikey|key)$/i
 const PLAIN_VALUE = /^(?:|true|false|\d{1,5}|https?:\/\/\S+|\$\{\w+\})$/i
 

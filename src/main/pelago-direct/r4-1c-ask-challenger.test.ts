@@ -218,6 +218,8 @@ describe('R4-1C Ask Mode Bypass Challenger', () => {
       'ask_user_question',
       'vault_list_credentials',
       'vault_http_request',
+      'server_run',
+      'server_copy',
       'browser_click',
       'browser_type',
       ...mutatingCollabNames,

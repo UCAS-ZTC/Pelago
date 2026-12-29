@@ -8,6 +8,7 @@ import {
   type PelagoCredentialVaultStore
 } from '../pelago-vault/pelago-credential-vault-store'
 import { companyToolContext } from './pelago-company-tool-context'
+import { companyToolStates } from './pelago-company-tool-state'
 
 /** Removes a server from this computer's list, and the passwords saved for it. */
 export async function removeToolServer(
@@ -16,6 +17,7 @@ export async function removeToolServer(
   listFolder: string = mcpHostListFolder()
 ): Promise<void> {
   await removeMcpServer(serverId, listFolder)
+  companyToolStates().forget({ kind: 'tool_server', id: serverId })
   try {
     const { entries } = await store.listEntries()
     for (const { id } of entries.filter(({ toolServer }) => toolServer?.serverId === serverId)) {

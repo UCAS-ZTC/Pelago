@@ -216,6 +216,7 @@ export async function dispatchDirectSandboxedToolCall(args: {
     toolName === 'web_fetch' ||
     toolName === 'web_search' ||
     toolName === 'vault_http_request' ||
+    toolName.startsWith('server_') ||
     toolName.startsWith('browser_')
       ? `External ${toolName} output`
       : undefined

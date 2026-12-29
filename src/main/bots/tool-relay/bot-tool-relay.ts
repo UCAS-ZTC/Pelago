@@ -232,7 +232,7 @@ export class BotToolRelay {
       const body = method === 'POST' ? await readBody(req) : undefined
       const { process: serverId, normalizeArrayItems } = match
       await savedKeys.assertMayUseSavedKeys(grant.owner, folder, serverId)
-      const opts = { folder, serverId, req, res, body, signal: abort.signal, normalizeArrayItems }
+      const opts = { folder, serverId, req, res, body, signal: abort.signal, normalizeArrayItems, owner: grant.owner }
       await processes.handle(opts)
     } catch (error) {
       this.fail(res, call?.abort.signal, error, label)
@@ -305,7 +305,7 @@ export class BotToolRelay {
           throw new RelayRefusal(404, SESSION_ENDED)
         }
       }
-      upstream = await upstreamClient.sendUpstream(this.fetchUpstream, req, answer, body, signal)
+      upstream = await savedKeys.watchRelayed({ owner, scope, folder, credentialId, body, signal }, answer, (ready) => upstreamClient.sendUpstream(this.fetchUpstream, req, ready, body, signal))
       // Only Orca's own sign-in can renew a refused token; saved headers are passed on as refused.
       if (upstream.status !== 401 || answer.bearer === undefined) {
         break

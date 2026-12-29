@@ -20,6 +20,7 @@ import {
   decodeTextBufferForSecretScan,
   hasExecutableMagicHeader,
   isBlockedVaultFileExtOrName,
+  piecesToScan,
   VAULT_SAFE_MEDIA_MIME_BY_EXT,
   VAULT_SAFE_UPLOAD_MIME_ALLOWLIST
 } from './pelago-direct-vault-file-guards'
@@ -184,6 +185,43 @@ function encodeDispositionFilename(safeName: string): string {
   return `filename="${asciiFallback}"; filename*=UTF-8''${rfc5987}`
 }
 
+type VaultUploadFile = Awaited<ReturnType<typeof resolveSandboxedReadPath>>
+
+/** Where a file that leaves this computer may lie, and which names never leave it. */
+export async function resolveVaultUploadFile(path: string, ctx: DirectToolRunContext): Promise<VaultUploadFile> {
+  const resolved = await resolveSandboxedReadPath(ctx.launchDirectory, path, {
+    readonlyAllowedDirs: ctx.readonlyAllowedDirs,
+    readonlyAllowedFiles: ctx.readonlyAllowedFiles,
+    writableAllowedDirs: ctx.writableAllowedDirs,
+    actsForOwner: ctx.actsForOwner
+  })
+  if (isBlockedVaultFileExtOrName(basename(resolved.targetPath), relative(resolved.realRoot, resolved.targetPath))) {
+    throw new Error(`Uploading file "${resolved.displayPath}" is blocked by security policy.`)
+  }
+  return resolved
+}
+
+/** Its bytes, once they hold no program and no saved secret. */
+export async function readVaultUploadFile(
+  resolved: VaultUploadFile,
+  limits: { maxBytes: number; secrets: readonly string[]; basicLogin?: string | null }
+): Promise<Uint8Array> {
+  const bytes = await readRegularFileBytesPinned(resolved.targetPath, limits.maxBytes)
+  if (hasExecutableMagicHeader(bytes)) {
+    throw new Error(`Refusing to upload executable binary "${resolved.displayPath}".`)
+  }
+  for await (const piece of piecesToScan(bytes, limits.secrets)) {
+    if (binaryContainsProtectedSecret(piece, limits.secrets, limits.basicLogin)) {
+      throw new Error(`Refusing to upload "${resolved.displayPath}": file contains protected secret material.`)
+    }
+    const decodedText = decodeTextBufferForSecretScan(piece)
+    if (decodedText !== null && containsOutboundSecret(decodedText, limits.secrets)) {
+      throw new Error(`Refusing to upload "${resolved.displayPath}": file text contains secret material.`)
+    }
+  }
+  return bytes
+}
+
 /** Validates sandboxed files, scans for secret leaks, and builds a bounded RFC 7578 multipart payload. */
 export async function prepareVaultMultipartBody(input: {
   args: Record<string, unknown>
@@ -218,32 +256,15 @@ export async function prepareVaultMultipartBody(input: {
   }
 
   for (const item of files) {
-    const resolved = await resolveSandboxedReadPath(input.ctx.launchDirectory, item.path, {
-      readonlyAllowedDirs: input.ctx.readonlyAllowedDirs,
-      readonlyAllowedFiles: input.ctx.readonlyAllowedFiles,
-      writableAllowedDirs: input.ctx.writableAllowedDirs,
-      actsForOwner: input.ctx.actsForOwner
-    })
-    const relToRoot = relative(resolved.realRoot, resolved.targetPath)
+    const resolved = await resolveVaultUploadFile(item.path, input.ctx)
     const diskBase = basename(resolved.targetPath)
-    if (isBlockedVaultFileExtOrName(diskBase, relToRoot)) {
-      throw new Error(`Uploading file "${resolved.displayPath}" is blocked by security policy.`)
-    }
     const ext = extname(diskBase).toLowerCase()
     if (!isAllowedUploadExt(ext)) {
       throw new Error(`File type "${ext || diskBase}" is not allowed for vault proxy upload.`)
     }
-    const bytes = await readRegularFileBytesPinned(resolved.targetPath, VAULT_PROXY_MAX_UPLOAD_FILE_BYTES)
-    if (hasExecutableMagicHeader(bytes)) {
-      throw new Error(`Refusing to upload executable binary "${resolved.displayPath}".`)
-    }
-    if (binaryContainsProtectedSecret(bytes, input.allSecrets, input.basicLogin)) {
-      throw new Error(`Refusing to upload "${resolved.displayPath}": file contains protected secret material.`)
-    }
-    const decodedText = decodeTextBufferForSecretScan(bytes)
-    if (decodedText !== null && containsOutboundSecret(decodedText, input.allSecrets)) {
-      throw new Error(`Refusing to upload "${resolved.displayPath}": file text contains secret material.`)
-    }
+    const bytes = await readVaultUploadFile(resolved, {
+      maxBytes: VAULT_PROXY_MAX_UPLOAD_FILE_BYTES, secrets: input.allSecrets, basicLogin: input.basicLogin
+    })
     const inferredMime =
       item.content_type ??
       detectImageMagicMime(bytes) ??

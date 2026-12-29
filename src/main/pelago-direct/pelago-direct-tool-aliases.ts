@@ -48,6 +48,8 @@ export const NO_FUZZY_TOOL_TARGETS: ReadonlySet<string> = new Set([
   'create_document',
   'create_spreadsheet',
   'vault_http_request',
+  'server_run',
+  'server_copy',
   'im_send_file',
   'a2a_delegate',
   'delegation_dispatch',
