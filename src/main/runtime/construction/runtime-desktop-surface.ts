@@ -21,6 +21,19 @@ export type DesktopNotificationSound = {
   volume: number
 }
 
+export type DocxImagePrepareInput = {
+  bytes: Uint8Array
+  mime: 'image/png' | 'image/jpeg'
+  maxWidthPx: number
+  jpegQuality: number
+  exifOrientation: number
+}
+
+export type DocxImagePrepareResult = {
+  bytes: Uint8Array
+  mime: 'image/png' | 'image/jpeg'
+}
+
 export type RuntimeDesktopSurface = {
   /** Headless hosts retain the formatter's English defaults. */
   translateNotification?(key: string, fallback: string, values?: Record<string, unknown>): string
@@ -61,6 +74,9 @@ export type RuntimeDesktopSurface = {
   isResourceViewVisible?(rendererId: number): boolean
   /** Re-encodes as a PNG fitting `maxEdge`; null if undecodable. Absent on Node hosts. */
   encodeRepoIconPng?(bytes: Uint8Array, maxEdge: number): Uint8Array | null
+  /** Resizes and re-encodes a PNG/JPEG for Word embedding (applying EXIF orientation and keeping alpha PNGs as PNG);
+   *  null if undecodable. Absent on headless Node hosts. */
+  prepareDocxImage?(input: DocxImagePrepareInput): DocxImagePrepareResult | null
   /** A GET answering redirects with the 3xx, without proxy login; absent where fetch already does. */
   fetchRepoIcon?(url: string, init: RequestInit): Promise<Response>
   /** A GET on the page's own browser session, so the icon leaves by the page's route; null without a live guest here. */

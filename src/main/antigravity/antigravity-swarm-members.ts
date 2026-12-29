@@ -1,11 +1,18 @@
 // Read and classify Swarm worker state from Antigravity's local members.json snapshot.
 
+import { createHash } from 'node:crypto'
 import { readFile, stat } from 'node:fs/promises'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import type { NativeChatSubagentState } from '../../shared/native-chat/native-chat-types'
 
 const MAX_MEMBERS_BYTES = 256 * 1024
+
+export type SwarmMembersFileStat = {
+  mtimeMs: number
+  size: number
+  contentHash?: string
+}
 
 const rawMemberSchema = lazyZodSchema(() =>
   z.looseObject({
@@ -35,25 +42,36 @@ export type SwarmMemberSnapshot = {
 
 export async function readSwarmMembersFile(
   membersPath: string,
-  prevStat: { mtimeMs: number; size: number },
+  prevStat: SwarmMembersFileStat,
   forceRead = false
-): Promise<{ stat: { mtimeMs: number; size: number }; members: SwarmMemberSnapshot[] } | null> {
+): Promise<{ stat: SwarmMembersFileStat; members: SwarmMemberSnapshot[] } | null> {
   let st
   try {
     st = await stat(membersPath)
   } catch {
     return null
   }
-  if (
-    !st.isFile() ||
-    st.size > MAX_MEMBERS_BYTES ||
-    (!forceRead && st.mtimeMs === prevStat.mtimeMs && st.size === prevStat.size)
-  ) {
+  if (!st.isFile() || st.size > MAX_MEMBERS_BYTES) {
+    return null
+  }
+  let rawBytes: Buffer
+  try {
+    rawBytes = await readFile(membersPath)
+  } catch {
+    return null
+  }
+  if (rawBytes.byteLength > MAX_MEMBERS_BYTES) {
+    return null
+  }
+  // Hash content instead of relying only on mtime+size, which collides on same-size overwrites
+  // (e.g. RUNNING -> STOPPED or member swap) within one filesystem timestamp tick.
+  const contentHash = createHash('sha256').update(rawBytes).digest('hex')
+  if (!forceRead && prevStat.contentHash !== undefined && contentHash === prevStat.contentHash) {
     return null
   }
   let raw: unknown
   try {
-    raw = JSON.parse(await readFile(membersPath, 'utf8'))
+    raw = JSON.parse(rawBytes.toString('utf8'))
   } catch {
     return null
   }
@@ -86,5 +104,5 @@ export async function readSwarmMembersFile(
     const model = member.applied_model || member.model || member.desired_model
     members.push({ id, label: model ? `${name} (${model})` : name, state })
   }
-  return { stat: { mtimeMs: st.mtimeMs, size: st.size }, members }
+  return { stat: { mtimeMs: st.mtimeMs, size: rawBytes.byteLength, contentHash }, members }
 }
