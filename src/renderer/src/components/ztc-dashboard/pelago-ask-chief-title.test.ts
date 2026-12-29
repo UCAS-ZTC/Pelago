@@ -97,4 +97,8 @@ describe('task title from other words', () => {
       title('Prepare the quarterly report for the board with all regional numbers included')
     ).toBe('Prepare the quarterly report for the board with all…')
   })
+
+  it('says that a password stood there, without its code', () => {
+    expect(title('203.0.113.7:22:deploy:〔密码 k3f9a2b7〕 登记一下')).toBe('203.0.113.7:22:deploy:密码 登记一下')
+  })
 })

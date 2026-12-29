@@ -1,5 +1,5 @@
-// In-app alert for approvals an employee is waiting on: one toast per host and kind that stays until they are
-// decided, seen on their own cards, or closed, and comes back only when a new approval arrives.
+// In-app alert for approvals an employee is waiting on: one toast per host and kind that goes when they are
+// decided, seen on their own cards, or closed, or after a while, and comes back only when a new approval arrives.
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store'
@@ -9,6 +9,10 @@ import { parsePelagoApprovalPayload } from '../../../../shared/ztc-bots/pelago-a
 import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import { approvalHeadline } from './pelago-approval-copy'
 import { requestPelagoOrgRailNavigation } from './pelago-org-rail-navigation'
+
+/** Long enough to read and act on. The counts on Home and in the bars stay; a toast that stays too covers the
+ *  input box of the coding panel. Sonner stops the clock while the window is hidden. */
+const ALERT_SHOWS_MS = 30_000
 
 type HostAlert = { known: Set<string>; showing: boolean }
 
@@ -71,15 +75,17 @@ function syncAlert(
     return
   }
   alert.showing = true
+  const hidden = (): void => {
+    alert.showing = false
+  }
   toast.warning(copy.title(waiting.length), {
     id: toastId(key),
     description: (newest ?? waiting[0])?.line,
-    duration: Infinity,
+    duration: ALERT_SHOWS_MS,
     closeButton: true,
     action: { label: copy.action, onClick: copy.open },
-    onDismiss: () => {
-      alert.showing = false
-    }
+    onDismiss: hidden,
+    onAutoClose: hidden
   })
 }
 

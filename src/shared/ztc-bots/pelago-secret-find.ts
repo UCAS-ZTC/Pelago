@@ -1,6 +1,7 @@
 // Finds passwords and keys in a text the owner pastes, so that they can be kept before the text goes anywhere.
 // Wrong finds are cheap (the owner sees and undoes them), missed ones are not: vendors write logins in many ways.
 import type { PelagoKeptSecretKind } from './pelago-company-tool'
+import { KEPT_SIGN } from './pelago-kept-sign'
 
 export type PelagoSecretPart = { kind: PelagoKeptSecretKind; value: string }
 /** The text cut into plain parts and secrets, in order; `hosts` are the hosts it names. A base64 blob that
@@ -11,8 +12,6 @@ type Span = { start: number; end: number; kind: PelagoKeptSecretKind }
 
 const MAX_TEXT = 200_000
 const ALREADY_KEPT = /^k\d[0-9a-z]{6}$/
-/** The sign the chat shows for a code. */
-const KEPT_SIGN = /\u3014[^\u3014\u3015\n]*?(k\d[0-9a-z]{6})\u3015/g
 const PLACEHOLDER =
   /^(?:[*x\u2022.]{3,}|<.*>?|\$\{?\w.*|\{\{.*|%\w+%|(?:process|os|env|import\.meta)[.(].*|(?:your|my|the)[-_ ]?\w*(?:password|passwd|pass|key|token|secret)\w*|password|passwd|secret|token|null|none|undefined|true|false|changeme|redacted|\[redacted\])$/i
 

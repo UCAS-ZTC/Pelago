@@ -1,4 +1,5 @@
 // Names a task after what the reader wrote in Home's box.
+import { keptSignsAsWords } from '../../../../shared/ztc-bots/pelago-kept-sign'
 import type { AskChiefStarter } from './pelago-ask-chief-starters'
 
 const MAX_TITLE_CHARS = 54
@@ -45,7 +46,7 @@ export function deriveAskChiefDirectiveTitle(
   text: string,
   starters: readonly AskChiefStarter[]
 ): string {
-  const trimmed = text.trim()
+  const trimmed = keptSignsAsWords(text).trim()
   const starter = starters.find((entry) => trimmed.startsWith(entry.prompt.trim()))
   if (!starter) {
     return shorten(openingWords(trimmed), MAX_TITLE_CHARS)

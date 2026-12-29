@@ -2,6 +2,7 @@
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
 import { ALL_TUI_AGENTS } from '../../../shared/agent-launch/catalog/tui-agent-display-names'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
+import { keptSignsAsWords } from '../../../shared/ztc-bots/pelago-kept-sign'
 
 export type PelagoIdeExecutionTarget = 'local' | 'worktree'
 export type PelagoIdeModelSelectionRef = { providerId: string; modelId: string }
@@ -57,7 +58,7 @@ const IDE_SESSION_TITLE_PREFIX_RE =
   /^(?:\[(?:Active file:(?:[^[\]\r\n]|\[(?:[^[\]\r\n]|\[[^[\]\r\n]*\])*\])*|Ask mode[^\]\r\n]*|Context [^\]\r\n]*)\]\s*)+/i
 
 export function sanitizePelagoIdeSessionTitle(raw: string | undefined): string {
-  return raw ? raw.trim().replace(IDE_SESSION_TITLE_PREFIX_RE, '').trim() : ''
+  return raw ? keptSignsAsWords(raw.trim().replace(IDE_SESSION_TITLE_PREFIX_RE, '')).trim() : ''
 }
 
 function readLocalStorageRaw(key: string): string | null {

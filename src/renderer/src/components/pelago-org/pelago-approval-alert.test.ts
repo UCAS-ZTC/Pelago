@@ -28,6 +28,7 @@ type AlertOptions = {
   duration: number
   action: { onClick: () => void }
   onDismiss: () => void
+  onAutoClose: () => void
 }
 
 function lastAlert(): { title: string; options: AlertOptions } {
@@ -42,12 +43,11 @@ beforeEach(() => {
 })
 
 describe('syncPelagoApprovalAlert', () => {
-  it('stays on screen with who wants what, and opens the approvals tab', () => {
+  it('says who wants what, and opens the approvals tab', () => {
     syncPelagoApprovalAlert(HOST, [sensitiveReadProposal()], [])
     const { title, options } = lastAlert()
     expect(title).toBe('An approval is waiting for you')
     expect(options.description).toBe('Ops Lead wants to read a protected file')
-    expect(options.duration).toBe(Infinity)
     options.action.onClick()
     expect(navigate).toHaveBeenCalledWith({ tab: 'approvals', focus: 'proposals' })
     expect(openZtcDashboardPage).toHaveBeenCalledWith('org')
@@ -68,6 +68,17 @@ describe('syncPelagoApprovalAlert', () => {
     const first = sensitiveReadProposal()
     syncPelagoApprovalAlert(HOST, [first], [])
     lastAlert().options.onDismiss()
+    syncPelagoApprovalAlert(HOST, [first], [])
+    expect(warning).toHaveBeenCalledTimes(1)
+    syncPelagoApprovalAlert(HOST, [first, sensitiveReadProposal({ proposalId: 'P-2' })], [])
+    expect(warning).toHaveBeenCalledTimes(2)
+  })
+
+  it('goes after a while, so that it covers no input box for good, and returns only for something new', () => {
+    const first = sensitiveReadProposal()
+    syncPelagoApprovalAlert(HOST, [first], [])
+    expect(lastAlert().options.duration).toBeLessThanOrEqual(60_000)
+    lastAlert().options.onAutoClose()
     syncPelagoApprovalAlert(HOST, [first], [])
     expect(warning).toHaveBeenCalledTimes(1)
     syncPelagoApprovalAlert(HOST, [first, sensitiveReadProposal({ proposalId: 'P-2' })], [])

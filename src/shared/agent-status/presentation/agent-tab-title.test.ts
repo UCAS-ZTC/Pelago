@@ -27,4 +27,8 @@ describe('deriveGeneratedTabTitle', () => {
   it('keeps the clause after a leading full-width mark', () => {
     expect(deriveGeneratedTabTitle('？ログインが壊れた')).toBe('ログインが壊れた')
   })
+
+  it('says that a password stood there, without its code', () => {
+    expect(deriveGeneratedTabTitle('登录 agent 〔密码 k3f9a2b7〕 看磁盘')).toBe('登录 agent 密码 看磁盘')
+  })
 })
