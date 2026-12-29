@@ -3,6 +3,7 @@
 import type { ConnectorActionArgs } from '../../shared/connector-action-contract'
 import { CLI_BOOLEAN_FLAGS, CLI_GLOBAL_VALUE_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import { isSensitiveWorkspaceSecretPath } from '../pelago-direct/pelago-direct-tool-registry'
+import { asksForCliHelp, READ_COMMANDS } from './bot-look-around-read-commands'
 import {
   chainParts,
   characterRefusal,
@@ -37,50 +38,6 @@ export function toolFreeSession(mode: ReadOnlySessionMode | null): boolean {
 }
 
 export const REPLY_ONLY_REFUSAL = 'A tidy-up only replies: everything it needs is in its prompt.'
-
-/** Read-only commands, by program then subcommand words; the subcommand must come first. */
-const READ_COMMANDS: Record<string, readonly (readonly string[])[]> = {
-  orca: [
-    ['slack', 'find'],
-    ['slack', 'read'],
-    ['slack', 'check'],
-    ['bot', 'connectors'],
-    ['bot', 'list'],
-    ['bot', 'chats'],
-    ['bot', 'item', 'list'],
-    ['bot', 'item', 'show'],
-    ['bot', 'card', 'list'],
-    ['bot', 'card', 'show'],
-    ['bot', 'artifact', 'list'],
-    ['bot', 'artifact', 'show'],
-    ['bot', 'shared-memory', 'list'],
-    ['bot', 'shared-memory', 'search'],
-    ['bot', 'shared-memory', 'topic-read'],
-    ['event', 'rules'],
-    ['event', 'log'],
-    ['bot', 'work', 'list'],
-    ['linear', 'issue'],
-    ['linear', 'search'],
-    ['linear', 'list-issues'],
-    ['bot', 'suggest'],
-    ['automations', 'list'],
-    ['automations', 'show'],
-    ['repo', 'list'],
-    ['worktree', 'ps'],
-    ['worktree', 'list']
-  ],
-  gh: [
-    ['pr', 'view'],
-    ['pr', 'list'],
-    ['pr', 'checks'],
-    ['pr', 'diff'],
-    ['issue', 'view'],
-    ['issue', 'list'],
-    ['run', 'view'],
-    ['run', 'list']
-  ],
-  git: [['log'], ['diff'], ['status'], ['branch'], ['rev-parse'], ['ls-files']]
-}
 
 /** Arguments that make an otherwise-read command write, run something, or send something. */
 const REFUSED_ARGUMENTS: Record<string, (word: string) => boolean> = {
@@ -185,6 +142,9 @@ function partRefusal(part: string, shell: LookAroundShell): string | null {
     return notARead('an empty command runs nothing')
   }
   const [program, ...rest] = parsed.map((word) => word.text)
+  if (program === 'orca' && asksForCliHelp(rest)) {
+    return null
+  }
   // A bare name, so PATH picks the real program, not `./gh` or `node_modules/.bin/git`; an
   // environment assignment (`FOO=1 gh`) is no name at all.
   const allowed = Object.hasOwn(READ_COMMANDS, program) ? READ_COMMANDS[program] : undefined
