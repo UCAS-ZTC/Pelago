@@ -284,7 +284,7 @@ function PelagoImBridgePanelContent({
   const handleSendBriefingNow = (channel: ImBridgeChannelId) => {
     void runChannelAction(channel, async () => {
       await sendImBriefingNow(channel, target)
-      if (mountedRef.current) { toast.success(t('pelago.imBridge.toast.briefingSent', 'Operating briefing delivered to your DM')) }
+      if (mountedRef.current) { toast.success(t('pelago.imBridge.toast.briefingSent', 'Briefing sent to your direct chat')) }
     })
   }
 

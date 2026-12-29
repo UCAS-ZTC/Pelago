@@ -5,7 +5,7 @@ import { sliceAtCodeUnitLimit } from '../../../shared/text/surrogate-safe-text-s
 import { resolveEffectiveModelPolicy } from '../../../shared/ztc-bots/pelago-model-policy-resolution'
 import type {
   PelagoDigestPeriod,
-  PelagoOperatingDigestStats
+  PelagoOperatingDigestResult
 } from '../../../shared/ztc-bots/pelago-operating-digest'
 import type {
   PelagoDigestFallbackReason,
@@ -32,10 +32,8 @@ import {
 import { sanitizeUntrustedSubrunText } from '../pelago-model-routing/pelago-model-subrun-io'
 import { recordSubrunModelUsageSafe } from '../pelago-model-routing/pelago-model-usage-recorder'
 import { buildPelagoPipelineDirectSystemPrompt } from '../pelago-pipelines/pelago-pipeline-direct-persona'
-import {
-  buildOperatingDigestPromptPacket,
-  type HostOperatingDigestSnapshot
-} from './pelago-operating-digest-context'
+import type { HostOperatingDigestSnapshot } from './pelago-operating-digest-context'
+import { buildOperatingDigestPromptPacket } from './pelago-operating-digest-prompt'
 
 const AI_DIGEST_TIMEOUT_MS = 60_000
 const AI_DIGEST_MAX_TOKENS = 4_096
@@ -148,9 +146,9 @@ export async function synthesizeExecutiveDigestNarrative(args: {
   period: PelagoDigestPeriod
   locale: PelagoDigestLocale
   snapshot: HostOperatingDigestSnapshot
-  stats: PelagoOperatingDigestStats
+  digest: Pick<PelagoOperatingDigestResult, 'stats' | 'problems'>
 }): Promise<DigestAiSynthesisResult> {
-  const { runtime, period, locale, snapshot, stats } = args
+  const { runtime, period, locale, snapshot, digest } = args
   // Graceful fallback: active Chief -> active Dept Head/Lead -> active Employee -> Charter (ONLY for 0-bot workspaces).
   // Refuse AI spend whenever bots exist and ALL of them are paused.
   const operator = resolveActiveOrgOperatorBot(snapshot.bots, snapshot.departments)
@@ -163,7 +161,7 @@ export async function synthesizeExecutiveDigestNarrative(args: {
     return { ok: false, reason: route.reason, authorBot }
   }
 
-  const prompt = buildOperatingDigestPromptPacket({ period, locale, snapshot, stats })
+  const prompt = buildOperatingDigestPromptPacket({ period, locale, snapshot, digest })
   const systemPrompt = authorBot
     ? await buildPelagoPipelineDirectSystemPrompt({
         run: {
@@ -176,13 +174,13 @@ export async function synthesizeExecutiveDigestNarrative(args: {
         node: {
           personaMode: 'inherit',
           outputMode: 'text',
-          title: period === 'daily' ? 'Morning Operating Digest' : 'Weekly Operating Review'
+          title: period === 'daily' ? 'Daily briefing' : 'Weekly briefing'
         },
         bot: authorBot,
         departments: snapshot.departments,
         vaultSecrets: snapshot.secrets
       })
-    : ['You are Pelago Chief of Staff. Synthesize factual, grounded executive operating briefings concisely.']
+    : ['You are the Chief of Staff of a company of AI employees. Write short, factual briefings in plain words.']
 
   const svc = getHostModelFabricService()
   svc.setBotResolver((id) => runtime.bots.list().find((b) => b.id === id))

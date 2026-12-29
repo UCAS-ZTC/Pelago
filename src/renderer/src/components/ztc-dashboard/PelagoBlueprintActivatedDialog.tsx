@@ -157,7 +157,7 @@ export function PelagoBlueprintActivatedDialog({
             toast.success(
               t(
                 'pelago.blueprints.activated.briefingArmedToastTime',
-                'Enabled daily {{time}} desktop morning briefing (with automatic wake catch-up).',
+                'The daily briefing is on, every day at {{time}}.',
                 { time: dailyTime }
               )
             )
@@ -212,11 +212,11 @@ export function PelagoBlueprintActivatedDialog({
             {firstPipelineId
               ? t(
                   'pelago.blueprints.activated.desc',
-                  'Departments, employees, and starter workflows are wired up. Kick off your first live run or turn on automatic daily morning briefings right now.'
+                  'Departments, employees, and starter workflows are wired up. Kick off your first live run or turn on the daily briefing right now.'
                 )
               : t(
                   'pelago.blueprints.activated.descNoPipelines',
-                  'Your departments and team are ready. Enable automatic daily morning briefings or jump straight to Home Briefing.'
+                  'Your departments and team are ready. Turn on the daily briefing or jump straight to Home Briefing.'
                 )}
           </DialogDescription>
         </DialogHeader>
@@ -289,13 +289,13 @@ export function PelagoBlueprintActivatedDialog({
                   <div className="text-xs font-semibold text-foreground">
                     {t(
                       'pelago.blueprints.activated.briefingTitle',
-                      'Enable daily morning executive briefing (09:00)'
+                      'Daily briefing every morning (09:00)'
                     )}
                   </div>
                   <p className="text-2xs text-muted-foreground">
                     {t(
                       'pelago.blueprints.activated.briefingHint',
-                      'Auto-generates a pinned desktop briefing card every morning (catches up on wake).'
+                      'Puts a briefing at the top of Home every morning. If the computer was off, it is made the next time you open Pelago.'
                     )}
                   </p>
                 </div>

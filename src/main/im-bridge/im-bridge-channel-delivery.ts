@@ -24,7 +24,7 @@ import type {
 
 export const TELEGRAM_IM_BOT_COMMANDS: readonly TelegramBotCommand[] = [
   { command: 'status', description: 'Show company employees & pending approvals' },
-  { command: 'briefing', description: 'AI executive briefing or fast 24h/7d operating digest' },
+  { command: 'briefing', description: 'Daily or weekly briefing' },
   { command: 'approvals', description: 'List & re-send pending approval cards' },
   { command: 'to', description: 'Switch default target employee' },
   { command: 'stop', description: 'Cancel active turn on target employee' },
