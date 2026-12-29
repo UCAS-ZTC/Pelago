@@ -188,14 +188,18 @@ function encodeDispositionFilename(safeName: string): string {
 type VaultUploadFile = Awaited<ReturnType<typeof resolveSandboxedReadPath>>
 
 /** Where a file that leaves this computer may lie, and which names never leave it. */
-export async function resolveVaultUploadFile(path: string, ctx: DirectToolRunContext): Promise<VaultUploadFile> {
+export async function resolveVaultUploadFile(
+  path: string,
+  ctx: DirectToolRunContext,
+  allow: { code?: boolean } = {}
+): Promise<VaultUploadFile> {
   const resolved = await resolveSandboxedReadPath(ctx.launchDirectory, path, {
     readonlyAllowedDirs: ctx.readonlyAllowedDirs,
     readonlyAllowedFiles: ctx.readonlyAllowedFiles,
     writableAllowedDirs: ctx.writableAllowedDirs,
     actsForOwner: ctx.actsForOwner
   })
-  if (isBlockedVaultFileExtOrName(basename(resolved.targetPath), relative(resolved.realRoot, resolved.targetPath))) {
+  if (isBlockedVaultFileExtOrName(basename(resolved.targetPath), relative(resolved.realRoot, resolved.targetPath), allow)) {
     throw new Error(`Uploading file "${resolved.displayPath}" is blocked by security policy.`)
   }
   return resolved
@@ -204,10 +208,10 @@ export async function resolveVaultUploadFile(path: string, ctx: DirectToolRunCon
 /** Its bytes, once they hold no program and no saved secret. */
 export async function readVaultUploadFile(
   resolved: VaultUploadFile,
-  limits: { maxBytes: number; secrets: readonly string[]; basicLogin?: string | null }
+  limits: { maxBytes: number; secrets: readonly string[]; basicLogin?: string | null; code?: boolean }
 ): Promise<Uint8Array> {
   const bytes = await readRegularFileBytesPinned(resolved.targetPath, limits.maxBytes)
-  if (hasExecutableMagicHeader(bytes)) {
+  if (hasExecutableMagicHeader(bytes, limits)) {
     throw new Error(`Refusing to upload executable binary "${resolved.displayPath}".`)
   }
   for await (const piece of piecesToScan(bytes, limits.secrets)) {

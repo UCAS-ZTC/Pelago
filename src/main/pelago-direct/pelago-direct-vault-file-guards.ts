@@ -23,6 +23,12 @@ export const VAULT_EXTRA_BLOCKED_EXTS = new Set([
   '.hta', '.lnk', '.url', '.reg', '.inf', '.jar', '.war', '.class', '.wasm', '.apk', '.ipa'
 ])
 
+/** Source code and pages: what somebody puts on their own server. Programs in machine code are not among them. */
+const CODE_EXTS = new Set([
+  '.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.py', '.php', '.rb', '.sh', '.bash', '.zsh', '.html', '.htm',
+  '.xhtml', '.svg', '.xml'
+])
+
 const VAULT_PROTECTED_SEGMENTS = new Set([
   '.orca', '.claude', '.cursor', '.agents', '.codex', '.gemini',
   '.ssh', '.aws', '.gnupg', '.kube', '.docker',
@@ -62,15 +68,18 @@ function isBlockedSingleSegment(seg: string): boolean {
   return !lower ? false : VAULT_PROTECTED_SEGMENTS.has(lower) || isSensitiveExternalPathSegment(seg)
 }
 
-export function isBlockedVaultFileExtOrName(rawName: string, relToRoot?: string): boolean {
+export function isBlockedVaultFileExtOrName(
+  rawName: string,
+  relToRoot?: string,
+  { code = false }: { code?: boolean } = {}
+): boolean {
   const normalized = rawName.replace(/\\/g, '/')
   const base = basename(normalized)
   const sanitized = sanitizeSafeFileName(base, extname(base).toLowerCase() || '.bin')
   for (const candidate of [base, sanitized]) {
     const ext = extname(candidate).toLowerCase()
     if (
-      IM_BLOCKED_EXTENSIONS.has(ext) ||
-      VAULT_EXTRA_BLOCKED_EXTS.has(ext) ||
+      ((IM_BLOCKED_EXTENSIONS.has(ext) || VAULT_EXTRA_BLOCKED_EXTS.has(ext)) && !(code && CODE_EXTS.has(ext))) ||
       IM_BLOCKED_BASENAME_RE.test(candidate) ||
       isBlockedSingleSegment(candidate)
     ) {
@@ -84,11 +93,11 @@ export function isBlockedVaultFileExtOrName(rawName: string, relToRoot?: string)
   return relToRoot ? hasSensitiveExternalRelativePath(relToRoot) : false
 }
 
-export function hasExecutableMagicHeader(bytes: Uint8Array): boolean {
+export function hasExecutableMagicHeader(bytes: Uint8Array, { code = false }: { code?: boolean } = {}): boolean {
   if (bytes.byteLength < 2) {
     return false
   }
-  if ((bytes[0] === 0x4d && bytes[1] === 0x5a) || (bytes[0] === 0x23 && bytes[1] === 0x21)) {
+  if ((bytes[0] === 0x4d && bytes[1] === 0x5a) || (!code && bytes[0] === 0x23 && bytes[1] === 0x21)) {
     return true
   }
   if (bytes.byteLength >= 4) {

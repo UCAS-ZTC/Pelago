@@ -185,8 +185,8 @@ async function doWork(
   }
   const signal = AbortSignal.any([stop, AbortSignal.timeout(COPY_TIMEOUT_MS)])
   if (work.do === 'send') {
-    const file = await resolveVaultUploadFile(work.from, ctx)
-    const bytes = await readVaultUploadFile(file, { maxBytes: MAX_COPY_BYTES, secrets, basicLogin: call.computer.user })
+    const file = await resolveVaultUploadFile(work.from, ctx, { code: true })
+    const bytes = await readVaultUploadFile(file, { maxBytes: MAX_COPY_BYTES, secrets, basicLogin: call.computer.user, code: true })
     const name = basename(file.targetPath)
     const sent = await onServer(signal, (client) => sendFile(client, { bytes, name, to: work.to, signal }))
     return {

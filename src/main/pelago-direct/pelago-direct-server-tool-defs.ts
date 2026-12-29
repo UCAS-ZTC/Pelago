@@ -42,7 +42,7 @@ export const PELAGO_DIRECT_SERVER_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'server_copy',
     description:
-      'Copy one file (at most 100 MB) between your folders and a server your owner saved. A script goes over with server_run and its input instead.',
+      'Copy one file (at most 100 MB) between your folders and a server your owner saved. Scripts and source code can go to the server; several files go as one .zip.',
     inputSchema: {
       type: 'object',
       properties: {

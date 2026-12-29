@@ -153,7 +153,7 @@ async function readServerCall(input: ServerCheckInput): Promise<ServerCall | Ser
   }
   try {
     if (work.do === 'send') {
-      await resolveVaultUploadFile(work.from, ctx)
+      await resolveVaultUploadFile(work.from, ctx, { code: true })
     } else if (work.do === 'fetch') {
       await resolveVaultDownloadTarget(work.to, ctx, { mustBeNew: true })
     }

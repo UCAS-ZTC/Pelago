@@ -373,11 +373,13 @@ describe('files', () => {
   it('leave this computer and come to it only by the rules for saved services', async () => {
     await save()
     writeFileSync(join(bench.home, 'leak.txt'), `the password is ${password}`)
-    writeFileSync(join(bench.home, 'run.txt'), '#!/bin/sh\nrm x')
+    writeFileSync(join(bench.home, 'leak.sh'), `#!/bin/sh\nexport P='${password}'`)
+    writeFileSync(join(bench.home, 'tool.dat'), Buffer.from([0x7f, 0x45, 0x4c, 0x46, 0, 0]))
     expect(await send('.env', '/srv/x')).toMatch(/Nothing was copied/)
     expect(await send('../../../outside.txt', '/srv/x')).toMatch(/Nothing was copied/)
     expect(await send('leak.txt', '/srv/x')).toMatch(/secret material/)
-    expect(await send('run.txt', '/srv/x')).toMatch(/Refusing to upload/)
+    expect(await send('leak.sh', '/srv/x')).toMatch(/secret material/)
+    expect(await send('tool.dat', '/srv/x')).toMatch(/Refusing to upload executable/)
     expect([...server.files.keys()]).toEqual([])
 
     server.files.set('/srv/leak.txt', Buffer.from(`x ${password}`))
@@ -387,6 +389,15 @@ describe('files', () => {
     expect(await fetch('/srv/leak.txt', '../../../got.txt')).toMatch(/Nothing was copied/)
     expect(await fetch('/srv/leak.txt', '.env')).toMatch(/Nothing was copied/)
     expect(existsSync(join(bench.home, 'got.txt'))).toBe(false)
+  })
+
+  it('may be scripts and source code on the way to the server', async () => {
+    await save()
+    for (const name of ['deploy.sh', 'app.py', 'index.html']) {
+      writeFileSync(join(bench.home, name), '#!/bin/sh\necho hello')
+      expect(await send(name, `/srv/${name}`)).toContain(`/srv/${name}`)
+    }
+    expect([...server.files.keys()]).toEqual(['/srv/deploy.sh', '/srv/app.py', '/srv/index.html'])
   })
 
   it('from the server ask when their name says they hold a secret', async () => {
