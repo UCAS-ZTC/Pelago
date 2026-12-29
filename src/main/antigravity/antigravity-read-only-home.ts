@@ -1,6 +1,6 @@
-// Isolated temporary `--gemini-dir` home for Antigravity read-only sessions (look-around / tidy-up).
+// Isolated temporary `--gemini-dir` home for Antigravity look-around sessions.
 // Keeps user MCP configs, hooks and `toolPermission: "always-proceed"` out of the run while keeping
-// the employee's own sign-in method, selected saved account, or Model Fabric loopback credentials.
+// the employee's own sign-in method, selected saved account, or Model Routing Center loopback credentials.
 import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { resolveAntigravityChatAuthConfig } from '../../shared/agent-accounts/antigravity/antigravity-chat-auth-config'
@@ -163,8 +163,9 @@ function antigravityReadOnlyAccount(input: {
   }
 }
 
-/** Wraps an Antigravity launch so read-only and tool-free runs execute in a clean temporary
- *  `--gemini-dir` on a dedicated process, isolated from user MCP configs, hooks, and shared pools. */
+/** Wraps an Antigravity launch so look-around runs execute in a clean temporary `--gemini-dir` on
+ *  a dedicated process, isolated from user MCP configs, hooks, and shared pools. Memory tidy-up
+ *  (`reply-only` / `toolFree`) keeps its original launch path unchanged. */
 export function withAntigravityReadOnlyHome(
   deps: { dataDirectory: string; logger?: StructuredAgentSessionLogger },
   agentSpec: Pick<AcpLaunchSpec, 'agent'>,
@@ -174,7 +175,7 @@ export function withAntigravityReadOnlyHome(
     return part
   }
   return async (basis, identity) => {
-    if (!basis.readOnly && !basis.toolFree) {
+    if (basis.readOnly !== 'look-around' || basis.toolFree) {
       return part(basis, identity)
     }
     const folder = await acpRunFolder(join(deps.dataDirectory, 'antigravity-read-only'), deps.logger)

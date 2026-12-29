@@ -64,8 +64,8 @@ export function withAcpToolFreeFolder(
   }
 }
 
-/** Wraps an ACP launch with both empty-folder isolation (tool-free) and Antigravity's clean
- *  temporary home (all read-only runs). */
+/** Wraps an ACP launch with empty-folder isolation (tool-free) and Antigravity's clean temporary
+ *  home (look-around only). */
 export function withAcpReadOnlyLaunch(
   deps: { dataDirectory: string; logger?: StructuredAgentSessionLogger },
   agentSpec: Pick<AcpLaunchSpec, 'agent'>,
@@ -86,7 +86,7 @@ export function acpToolFreeRun<
       acquire: { ...acquire, permissionMode: 'ask' }
     }
   }
-  if (launch.readOnly) {
+  if (launch.readOnly === 'look-around') {
     return {
       launch,
       acquire: { ...acquire, permissionMode: 'ask' }

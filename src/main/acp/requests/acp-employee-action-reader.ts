@@ -154,30 +154,25 @@ export function readAcpEmployeeAction(facts: AcpCallFacts): EmployeeAction {
   }
   const name = facts.name ?? ''
   const queries = [...new Set(inputs.flatMap((input) => values(input, QUERY_KEYS)))]
-  const urls = [...new Set(inputs.flatMap((input) => values(input, new Set(['url']))))]
+  const urls = [...new Set(inputs.flatMap((input) => values(input, FETCH_URL_KEYS)))]
   if (facts.kind === 'fetch' && urls.length === 1) {
     return { kind: 'fetch', url: urls[0]! }
   }
-  const webFetchUrls = [
-    ...new Set(
-      inputs
-        .flatMap((input) => values(input, FETCH_URL_KEYS))
-        .filter((entry) => HTTP_URL_RE.test(entry))
-    )
-  ]
+  const webFetchUrls = urls.filter((entry) => HTTP_URL_RE.test(entry))
   if (webFetchUrls.length === 1 && WEB_FETCH_TOOL_RE.test(name)) {
     return { kind: 'fetch', url: webFetchUrls[0]! }
   }
+  const searchDomains = (): string[] => [
+    ...new Set(
+      inputs
+        .flatMap((input) => values(input, DOMAIN_KEYS))
+        .flatMap((entry) => entry.split(','))
+        .map((entry) => entry.trim())
+        .filter(Boolean)
+    )
+  ]
   if (queries.length === 1 && WEB_TOOL_RE.test(name || (facts.title ?? ''))) {
-    const domains = [
-      ...new Set(
-        inputs
-          .flatMap((input) => values(input, DOMAIN_KEYS))
-          .flatMap((entry) => entry.split(','))
-          .map((entry) => entry.trim())
-          .filter(Boolean)
-      )
-    ]
+    const domains = searchDomains()
     return {
       kind: 'search',
       query: queries[0]!,
@@ -191,12 +186,25 @@ export function readAcpEmployeeAction(facts: AcpCallFacts): EmployeeAction {
   switch (facts.kind) {
     case 'read':
       return paths.length > 0 ? { kind: 'read', paths } : unclear
-    case 'search':
-      return paths.length > 0
-        ? { kind: 'read', paths }
-        : LOCAL_SEARCH_RE.test(name)
-          ? { kind: 'read', paths: ['.'] }
-          : unclear
+    case 'search': {
+      if (paths.length > 0) {
+        return { kind: 'read', paths }
+      }
+      if (LOCAL_SEARCH_RE.test(name) || LOCAL_SEARCH_RE.test(facts.title ?? '')) {
+        return { kind: 'read', paths: ['.'] }
+      }
+      // Built-in ACP web search (e.g. agy 1.6.x) omits `name` and reports `kind: "search"` with
+      // `rawInput.query` and no local paths.
+      if (queries.length === 1) {
+        const domains = searchDomains()
+        return {
+          kind: 'search',
+          query: queries[0]!,
+          ...(domains.length > 0 ? { domains } : {})
+        }
+      }
+      return unclear
+    }
     case 'edit':
       return paths.length > 0 ? { kind: 'write', paths } : unclear
     case 'delete':

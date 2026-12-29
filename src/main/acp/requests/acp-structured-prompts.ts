@@ -18,6 +18,7 @@ import { ACP_FORM_ELICITATION_METHOD } from './acp-form-elicitation'
 import { acpUrlElicitationPresentation, isAcpUrlElicitation } from './acp-url-elicitation'
 import type { AcpRequestContext } from '../transport/acp-json-rpc-peer'
 import type { AcpStructuredLane } from '../journal/acp-structured-lane'
+import type { AcpRefusalContinuation } from '../turns/acp-refusal-continuation'
 import type { AcpEmployeeActions } from './acp-employee-actions'
 
 type OpenRequest = {
@@ -45,7 +46,9 @@ export class AcpStructuredPrompts {
     /** Allows interactive requests and content from requests that settled immediately. */
     private readonly admits: () => boolean,
     /** Present for an employee's chat, whose requests the company's rules answer. */
-    readonly employeeActions?: AcpEmployeeActions
+    readonly employeeActions?: AcpEmployeeActions,
+    /** Present on dialects that continue a turn after a permission refusal ends it silently. */
+    readonly refusalContinuation?: AcpRefusalContinuation
   ) {}
 
   get size(): number {
@@ -175,6 +178,7 @@ export class AcpStructuredPrompts {
       }
       throw error
     }
+    let refusedApproval = false
     if (entry.permissionRequest) {
       const parsedReply = RequestPermissionResponseSchema.safeParse(reply)
       if (parsedReply.success) {
@@ -182,9 +186,22 @@ export class AcpStructuredPrompts {
           entry.permissionRequest,
           parsedReply.data
         ).response
+        if (
+          entry.presentation.body.kind === 'approval' &&
+          parsedReply.data.outcome.outcome === 'selected'
+        ) {
+          const chosenId = parsedReply.data.outcome.optionId
+          const chosen = entry.permissionRequest.options.find(
+            (option) => option.optionId === chosenId
+          )
+          refusedApproval = chosen?.kind === 'reject_once' || chosen?.kind === 'reject_always'
+        }
       }
     }
     entry.settle(reply)
+    if (refusedApproval && entry.permissionRequest && !entry.signal.aborted) {
+      this.refusalContinuation?.notePermissionRefusal(entry.permissionRequest)
+    }
     // Release the timeline's hold; withdrawal keeps the committed answer.
     const lane = this.lane()
     lane?.apply([

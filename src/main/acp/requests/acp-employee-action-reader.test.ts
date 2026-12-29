@@ -30,6 +30,14 @@ it('reads the calls agy makes', () => {
     kind: 'search',
     query: 'coffee'
   })
+  expect(read({ kind: 'search', title: 'Search', rawInput: { query: 'Pelago status' } })).toEqual({
+    kind: 'search',
+    query: 'Pelago status'
+  })
+  expect(read({ kind: 'read', rawInput: { Path: '/h/notes.md' } })).toEqual({
+    kind: 'read',
+    paths: ['/h/notes.md']
+  })
   expect(
     read({
       kind: 'search',

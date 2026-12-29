@@ -24,7 +24,7 @@ import type { AcpStructuredPrompts } from '../../requests/acp-structured-prompts
 import { withAcpUrlElicitation } from '../../requests/acp-url-elicitation'
 import { acpSharedToolLaunch } from '../acp-shared-tool-launch'
 import type { AcpStructuredSessionAdapterDeps } from '../acp-structured-session-adapter-deps'
-import type { AcpLookAroundGuard } from '../acp-look-around-guard'
+import { isAcpLookAround, type AcpLookAroundGuard } from '../acp-look-around-guard'
 import { acpRunRequests } from '../acp-tool-free-run'
 import type { AcpStructuredChild } from '../children/acp-structured-child'
 import type { AcpSharedServerPool } from '../../shared-server/acp-shared-server-pool'
@@ -97,9 +97,9 @@ export async function spawnAcpStructuredConnection(input: {
         })
       // Relay candidates need their cwd for routing. Direct-only launches can wait for admission.
       const processCwd = admit && !acpSpecRelays(deps.spec) ? undefined : await resolveProcessCwd()
-      const isolatedReadOnly = Boolean(launch.readOnly || launch.toolFree)
+      const isolatedLookAround = isAcpLookAround(launch)
       const useSharedServers = Boolean(
-        input.sharedServers && !isolatedReadOnly && !launch.appBoundGrants
+        input.sharedServers && !isolatedLookAround && !launch.appBoundGrants
       )
       const preflighted =
         admit || useSharedServers

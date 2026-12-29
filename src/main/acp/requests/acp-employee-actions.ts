@@ -12,6 +12,7 @@ import type { AcpSessionEvent } from '../protocol/acp-session-events'
 import { acpAgentName } from '../session/acp-structured-agent-definitions'
 import type { AcpStructuredChild } from '../session/children/acp-structured-child'
 import type { AcpRequestContext } from '../transport/acp-json-rpc-peer'
+import type { AcpRefusalInput } from '../turns/acp-refusal-continuation'
 import { type AcpCallFacts, mergeAcpCall, readAcpEmployeeAction } from './acp-employee-action-reader'
 import type { AcpStructuredPrompts } from './acp-structured-prompts'
 
@@ -43,7 +44,8 @@ export class AcpEmployeeActions {
   constructor(
     private readonly desk: EmployeeActionDesk,
     private readonly sessionId: string,
-    private readonly folder: string
+    private readonly folder: string,
+    private readonly onRefusal?: (refusal: AcpRefusalInput) => void
   ) {}
 
   /** `isHistory`: told again when a chat reopens. An open call is worth knowing then, an ended one is recorded. */
@@ -106,6 +108,8 @@ export class AcpEmployeeActions {
     const cancelled: RequestPermissionResponse = { outcome: { outcome: 'cancelled' } }
     const prompts: AcpStructuredPrompts = child.prompts
     const { toolCallId } = request.toolCall
+    const facts = mergeAcpCall(this.calls.get(toolCallId), request.toolCall)
+    const action = readAcpEmployeeAction(facts)
     const review = await prompts.underReview(context.signal, (signal) =>
       this.desk
         .answer({
@@ -119,9 +123,7 @@ export class AcpEmployeeActions {
           callId: toolCallId,
           folder: this.folder,
           permission: narrower(child.permission, running),
-          action: readAcpEmployeeAction(
-            mergeAcpCall(this.calls.get(toolCallId), request.toolCall)
-          ),
+          action,
           signal
         })
         .catch((error: unknown) => {
@@ -136,6 +138,15 @@ export class AcpEmployeeActions {
       case 'allow':
         return allow
       case 'refuse':
+        if (!review.decided.interrupted) {
+          this.onRefusal?.({
+            toolCallId,
+            facts,
+            action,
+            reason: review.decided.reason,
+            ...(review.decided.reasonFromPerson ? { reasonFromPerson: true } : {})
+          })
+        }
         return optionFor(request, 'reject_once') ?? cancelled
       case 'ask-in-chat':
         return null

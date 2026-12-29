@@ -55,9 +55,41 @@ export type EmployeeActionContextInput = Pick<
 
 export type EmployeeActionAnswer =
   | { kind: 'allow' }
-  | { kind: 'refuse'; reason: string }
+  | { kind: 'refuse'; reason: string; reasonFromPerson?: boolean; interrupted?: boolean }
   /** The host does not answer: the engine's own question goes to the chat, as in any other session. */
   | { kind: 'ask-in-chat' }
+
+/** Converts an approval-sheet outcome into a refusal answer while marking human-written notes. */
+export function employeeApprovalRefusal(
+  reason: string,
+  approval: { interrupted?: boolean; note?: string | null },
+  aborted: boolean
+): EmployeeActionAnswer {
+  if (approval.interrupted || aborted) {
+    return { kind: 'refuse', reason, interrupted: true }
+  }
+  return {
+    kind: 'refuse',
+    reason,
+    ...(approval.note?.trim() ? { reasonFromPerson: true } : {})
+  }
+}
+
+/** Converts an execution governance gate denial or interruption into an `EmployeeActionAnswer`. */
+export function employeeGateRefusal(
+  gate:
+    | { kind: 'deny'; reason: string; reasonFromPerson?: boolean }
+    | { kind: 'interrupted'; message: string }
+): EmployeeActionAnswer {
+  if (gate.kind === 'interrupted') {
+    return { kind: 'refuse', reason: gate.message, interrupted: true }
+  }
+  return {
+    kind: 'refuse',
+    reason: gate.reason,
+    ...(gate.reasonFromPerson ? { reasonFromPerson: true } : {})
+  }
+}
 
 export type EmployeeActionResult = Pick<
   EmployeeActionRequest,

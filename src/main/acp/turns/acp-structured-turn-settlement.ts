@@ -1,7 +1,7 @@
 import type { SubmissionRejectionFact } from '../../../shared/agent-session/failures/agent-session-failure'
 import type { StructuredAgentSessionCommandRun } from '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import { GENERIC_ACP_DIALECT } from '../acp-dialects/acp-dialect'
-import type { PromptResponse } from '../generated/acp-protocol.generated'
+import type { ContentBlock, PromptResponse } from '../generated/acp-protocol.generated'
 import { AcpAuthRequiredError, type AcpAgentError } from '../transport/acp-errors'
 import { acpCompactPrompt } from './acp-compaction-turn'
 import { settleAcpAgentPromptError } from './acp-agent-prompt-error'
@@ -12,6 +12,8 @@ export type AcpInFlightTurn = {
   send: AcpTurnSend
   /** Written to the wire; prevents a concurrent steer from overtaking the active prompt. */
   sent: boolean
+  /** Host `/compact` command turn; never eligible for refusal continuation. */
+  compact?: true
   /** Buffered if a concurrent steer settles before the active prompt yields. */
   settled?: { ok: true; result: PromptResponse } | { ok: false; error: unknown }
 }
@@ -40,7 +42,8 @@ export function sendAcpTurnPrompt(
     onResult: (result: PromptResponse) => void
     onError: (error: unknown) => void
   },
-  earlier?: Promise<PromptResponse>
+  earlier?: Promise<PromptResponse>,
+  promptOverride?: ContentBlock[]
 ): void {
   const meta = deps.lane.translator.injectsPromptIdentity
     ? { promptId, requestId: promptId }
@@ -61,11 +64,12 @@ export function sendAcpTurnPrompt(
     handlers.onError(error)
   }
   // Overlapping prompts settle and promote in wire frame order; single-prompt dialects keep async settlement.
+  const prompt = promptOverride ?? entry.send.prompt
   const answered =
     earlier ??
     (deps.dialect?.promptSteers
-      ? deps.connection.prompt(entry.send.prompt, meta, onResult, onError)
-      : deps.connection.prompt(entry.send.prompt, meta))
+      ? deps.connection.prompt(prompt, meta, onResult, onError)
+      : deps.connection.prompt(prompt, meta))
   entry.sent = true
   answered.then(onResult, onError)
 }

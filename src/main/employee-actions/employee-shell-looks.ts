@@ -2,6 +2,7 @@
 // model to a file tool instead; another engine has no such tool here, and its request can only be allowed or
 // refused. So the command itself is allowed to run, and is read far more strictly than a hint would need.
 import { posix } from 'node:path'
+import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import { isShortSleepCommand } from '../pelago-direct/pelago-cli-command-check'
 import {
   isStrictModeNativeEquivalentCommand,
@@ -23,7 +24,10 @@ import {
 } from '../pelago-direct/pelago-direct-plain-read'
 import { isStrictReadOnlyShellCommand } from '../pelago-direct/pelago-direct-readonly-shell'
 
-type LookScope = DirectReadScope & { platform?: NodeJS.Platform }
+type LookScope = DirectReadScope & {
+  platform?: NodeJS.Platform
+  readOnlyMode?: ReadOnlySessionMode | null
+}
 
 const LISTS = new Set(['ls', 'dir', 'gci', 'get-childitem', 'tree'])
 const SHOWS = new Set(['cat', 'type', 'gc', 'get-content', 'head', 'tail'])

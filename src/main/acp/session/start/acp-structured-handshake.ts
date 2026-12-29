@@ -32,9 +32,7 @@ import type { AcpStructuredPrompts } from '../../requests/acp-structured-prompts
 import { acpSessionStartMeta } from '../../launch/acp-session-meta'
 import { withAcpSessionOpen } from '../../launch/acp-instructions'
 import type { AcpStructuredSessionAdapterDeps } from '../acp-structured-session-adapter-deps'
-import { AcpStructuredTurns } from '../../turns/acp-structured-turns'
 import type { AcpStructuredTurnsDeps } from '../../turns/acp-turn-dispatch-contract'
-import { acpNoModelSelected } from '../../turns/acp-model-command'
 import { applyAcpHandshakePermissionMode } from '../../options/acp-live-permission-mode'
 import { bindAcpResumeCursor, buildAcpHandshakeLink } from '../../options/acp-resume-cursor-sync'
 import {
@@ -42,6 +40,7 @@ import {
   deferAcpPermissionMode
 } from '../../options/acp-deferred-permission-mode'
 import { createAcpReadingControl } from '../acp-session-lane-slot'
+import { createAcpHandshakeTurns } from '../acp-session-guards'
 import { assertAcpStartingSession, type AcpStructuredChild } from '../children/acp-structured-child'
 
 type AcpHandshakeInput = {
@@ -284,22 +283,21 @@ export async function initializeAcpStructuredSession(
   child.childStops = childStops
   child.lane = liveLane
   bindAcpResumeCursor(child, deps, resumeCursor)
-  child.turns = new AcpStructuredTurns({
-    steeringSessionId: spec.dialect.sessionSteering?.(initialized) ? started.sessionId : undefined,
+  child.turns = createAcpHandshakeTurns({
+    initialized,
+    startedSessionId: started.sessionId,
+    resumed: child.resumed,
+    spec,
     connection,
-    withdrawRequests: () => prompts.withdrawAll(),
+    prompts,
     lane: liveLane,
+    options,
     agentName,
-    dialect: spec.dialect,
-    compactCommand: spec.dialect.compactCommand,
     now,
-    settle: onSettled,
-    sessionLost: input.onSessionLost,
-    keepSessionAfterLoss: (error) =>
-      !child.resumed && spec.dialect.sessionLossNeedsResume?.(error) === true,
-    cancelGraceMs: deps.stopGraceMs,
-    onCancelTimeout: input.onCancelTimeout,
-    modelRefusal: (error) => acpNoModelSelected(spec.dialect, options, error)
+    onSettled,
+    onSessionLost: input.onSessionLost,
+    stopGraceMs: deps.stopGraceMs,
+    onCancelTimeout: input.onCancelTimeout
   })
   if (deferredPermission !== undefined) {
     deferAcpPermissionMode(child, deferredPermission, acpDeferredPermissionHooks(child, deps))

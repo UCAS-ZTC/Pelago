@@ -323,6 +323,57 @@ describe('Antigravity look-around host enforcement', () => {
     expect(hasLookAroundReadOnlyViolation('agy-look-session')).toBe(false)
     expect(run.session.journalClosed).toBeNull()
 
+    // Host allows shellLook folder inspection commands (e.g. Windows Get-ChildItem, ls, type notes.md).
+    for (const [id, cmd] of [
+      [10, 'Get-ChildItem'],
+      [11, 'ls -la'],
+      [12, 'type notes.md']
+    ] as const) {
+      const lookCmd = await run.agent.request(id, 'session/request_permission', {
+        sessionId: 'agy-conv-1',
+        toolCall: {
+          toolCallId: `look-cmd-${id}`,
+          kind: 'execute',
+          title: cmd,
+          rawInput: { CommandLine: cmd, Cwd: run.botFolder },
+          status: 'pending'
+        },
+        options: [
+          { optionId: 'once', kind: 'allow_once', name: 'Once' },
+          { optionId: 'deny', kind: 'reject_once', name: 'Deny' }
+        ]
+      })
+      expect(lookCmd.result, cmd).toEqual({ outcome: { outcome: 'selected', optionId: 'once' } })
+    }
+
+    // Sensitive files, parent traversal, and git secret/config commands remain refused.
+    for (const [id, cmd] of [
+      [13, 'type .env'],
+      [14, 'Get-ChildItem ..'],
+      [15, 'git show HEAD:.env'],
+      [16, 'git log -S secret'],
+      [17, 'git config --get user.name']
+    ] as const) {
+      const refusedCmd = await run.agent.request(id, 'session/request_permission', {
+        sessionId: 'agy-conv-1',
+        toolCall: {
+          toolCallId: `refuse-cmd-${id}`,
+          kind: 'execute',
+          title: cmd,
+          rawInput: { CommandLine: cmd, Cwd: run.botFolder },
+          status: 'pending'
+        },
+        options: [
+          { optionId: 'once', kind: 'allow_once', name: 'Once' },
+          { optionId: 'deny', kind: 'reject_once', name: 'Deny' }
+        ]
+      })
+      expect(refusedCmd.result, cmd).toEqual({
+        outcome: { outcome: 'selected', optionId: 'deny' },
+        _meta: { reason: LOOK_AROUND_REFUSAL }
+      })
+    }
+
     // Non-permission client requests are refused with LOOK_AROUND_REFUSAL.
     const fsWrite = await run.agent.request(4, 'fs/write_text_file', {
       sessionId: 'agy-conv-1',
@@ -340,27 +391,49 @@ describe('Antigravity look-around host enforcement', () => {
     })
     run.child.proveClose = () => new Promise(() => {})
 
-    // Safe unasked local read & think do not interrupt the session.
-    run.agent.notify('session/update', {
-      sessionId: 'agy-conv-1',
-      update: { sessionUpdate: 'tool_call', toolCallId: 't1', kind: 'think', title: 'Thinking' }
-    })
-    run.agent.notify('session/update', {
-      sessionId: 'agy-conv-1',
-      update: {
+    // Safe unasked local reads, allowlisted commands, built-in web search and public http(s) fetch do not violate.
+    for (const update of [
+      { sessionUpdate: 'tool_call', toolCallId: 't1', kind: 'think', title: 'Thinking' },
+      {
         sessionUpdate: 'tool_call',
         toolCallId: 'r1',
         kind: 'read',
         title: 'Read notes.md',
-        rawInput: { path: join(run.botFolder, 'notes.md') },
-        status: 'in_progress'
+        rawInput: { Path: join(run.botFolder, 'notes.md') },
+        status: 'completed'
+      },
+      {
+        sessionUpdate: 'tool_call',
+        toolCallId: 'cmd-gci',
+        kind: 'execute',
+        title: 'Get-ChildItem',
+        rawInput: { CommandLine: 'Get-ChildItem', Cwd: run.botFolder },
+        status: 'completed'
+      },
+      {
+        sessionUpdate: 'tool_call',
+        toolCallId: 'ws-1',
+        kind: 'search',
+        title: 'Search',
+        rawInput: { query: 'Pelago' },
+        status: 'completed'
+      },
+      {
+        sessionUpdate: 'tool_call',
+        toolCallId: 'wf-1',
+        kind: 'fetch',
+        title: 'Fetch docs',
+        rawInput: { url: 'https://example.com/docs' },
+        status: 'completed'
       }
-    })
+    ]) {
+      run.agent.notify('session/update', { sessionId: 'agy-conv-1', update })
+    }
     await tick()
     expect(hasLookAroundReadOnlyViolation('look-unasked-write')).toBe(false)
     expect(run.session.journalClosed).toBeNull()
 
-    // Unasked write immediately interrupts the turn and records the read-only violation.
+    // Unasked write that completes without permission immediately interrupts the turn and records violation.
     run.agent.on('session/prompt', (frame) => {
       run.agent.notify('session/update', {
         sessionId: 'agy-conv-1',
@@ -371,6 +444,14 @@ describe('Antigravity look-around host enforcement', () => {
           title: 'Write notes.md',
           rawInput: { TargetFile: join(run.botFolder, 'notes.md') },
           status: 'in_progress'
+        }
+      })
+      run.agent.notify('session/update', {
+        sessionId: 'agy-conv-1',
+        update: {
+          sessionUpdate: 'tool_call_update',
+          toolCallId: 'w1',
+          status: 'completed'
         }
       })
       setImmediate(() => run.agent.reply(frame, { stopReason: 'end_turn' }))
@@ -583,18 +664,18 @@ describe('Antigravity look-around host enforcement', () => {
         kind: 'read',
         title: 'Read .env',
         rawInput: { path: join(botFolder, '.env') },
-        status: 'in_progress'
+        status: 'completed'
       })
     ],
     [
-      'unasked shell command',
+      'unasked disallowed shell command',
       () => ({
         sessionUpdate: 'tool_call',
         toolCallId: 'u-cmd',
         kind: 'execute',
         title: 'Run shell',
-        rawInput: { CommandLine: 'git status' },
-        status: 'in_progress'
+        rawInput: { CommandLine: 'rm -rf notes.md' },
+        status: 'completed'
       })
     ],
     [
@@ -605,18 +686,18 @@ describe('Antigravity look-around host enforcement', () => {
         kind: 'execute',
         title: 'MCP Tool post',
         rawInput: { ServerName: 'slack', ToolName: 'post', Arguments: {} },
-        status: 'in_progress'
+        status: 'completed'
       })
     ],
     [
-      'unasked web fetch',
+      'unasked private web fetch',
       () => ({
         sessionUpdate: 'tool_call',
         toolCallId: 'u-fetch',
         kind: 'fetch',
-        title: 'Fetch URL',
-        rawInput: { url: 'https://example.com' },
-        status: 'in_progress'
+        title: 'Fetch internal URL',
+        rawInput: { url: 'http://127.0.0.1:8080/admin' },
+        status: 'completed'
       })
     ],
     [
@@ -628,10 +709,10 @@ describe('Antigravity look-around host enforcement', () => {
         name: 'mystery_tool',
         title: 'Mystery',
         rawInput: { x: 1 },
-        status: 'in_progress'
+        status: 'completed'
       })
     ]
-  ])('interrupts immediately on %s without prior permission', async (label, buildUpdate) => {
+  ])('interrupts immediately when %s completes without permission', async (label, buildUpdate) => {
     const sessionId = `look-${label.replace(/[^a-z0-9]+/gi, '-')}`
     const run = await acquireAntigravityRun({ readOnly: 'look-around', sessionId })
     run.child.proveClose = () => new Promise(() => {})
