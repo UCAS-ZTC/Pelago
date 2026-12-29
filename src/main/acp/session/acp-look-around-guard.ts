@@ -1,10 +1,12 @@
 // Host-enforced read-only guard for ACP look-around sessions (Layer 2 permission answering +
 // Layer 3 unasked tool-call watchdog). Never prompts the owner and never accepts `allow_always`.
+import { realpath } from 'node:fs/promises'
 import { BoundedMap } from '../../../shared/collections/bounded-map'
 import { LOOK_AROUND_REFUSAL } from '../../bots/bot-look-around-policy'
 import { recordLookAroundReadOnlyViolation } from '../../bots/bot-look-around-violation'
 import type { EmployeeAction } from '../../employee-actions/employee-action'
 import { pathsStayInside } from '../../employee-actions/employee-action-places'
+import { pathInFolders } from '../../employee-actions/employee-shell-looks'
 import type { DirectReadScope } from '../../pelago-direct/pelago-direct-plain-read'
 import type {
   RequestPermissionRequest,
@@ -77,6 +79,8 @@ function normalizeUpdate(
 export function createAcpLookAroundGuard(input: {
   sessionId: string
   folder: string
+  /** See `AcpStructuredLaunch.ownOutputDir`: reading it again is no look outside. */
+  ownOutputDir?: string
   spec: Pick<AcpLaunchSpec, 'agent' | 'dialect'>
   readScope?: (signal: AbortSignal) => Promise<DirectReadScope | null>
   onViolation: (reason: string) => void
@@ -152,6 +156,26 @@ export function createAcpLookAroundGuard(input: {
         }
       })
       .catch(() => triggerViolation(`unasked read could not be verified (${label})`))
+  }
+
+  /** By name now, and by its real place as soon as that is known. */
+  const readsOwnOutput = (action: EmployeeAction, label: string): boolean => {
+    const own = input.ownOutputDir
+    if (!own || action.kind !== 'read' || !action.paths.every((path) => pathInFolders(path, own, [own]))) {
+      return false
+    }
+    for (const path of action.paths) {
+      void realpath(path).then(
+        (real) => {
+          if (pathInFolders(real, own, [own]) === null) {
+            triggerViolation(`unasked read escaped allowed folders (${label})`)
+          }
+        },
+        // Nothing there, so nothing was read.
+        () => undefined
+      )
+    }
+    return true
   }
 
   const handleUnaskedDisallowed = (
@@ -283,6 +307,10 @@ export function createAcpLookAroundGuard(input: {
         return
       }
       if (isPureThinkCall(facts, action) || isUnaskedWebRead(action)) {
+        clearUnaskedTimer(update.toolCallId)
+        return
+      }
+      if (readsOwnOutput(action, label)) {
         clearUnaskedTimer(update.toolCallId)
         return
       }

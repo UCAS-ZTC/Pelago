@@ -217,6 +217,7 @@ export function withAntigravityReadOnlyHome(
           ...launch,
           spec: isolatedSpec,
           args: updatedArgs,
+          ownOutputDir: join(homeDir, ANTIGRAVITY_ACP_HOME, 'brain'),
           release
         }
       }

@@ -48,6 +48,7 @@ export async function createAcpSessionGuards(input: {
     ? createAcpLookAroundGuard({
         sessionId,
         folder: launch.cwd,
+        ...(launch.ownOutputDir ? { ownOutputDir: launch.ownOutputDir } : {}),
         spec,
         ...(deps.employeeActions?.readScope
           ? {

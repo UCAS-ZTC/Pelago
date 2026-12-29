@@ -78,6 +78,8 @@ export type AcpStructuredLaunch = StructuredAgentCommand &
     readOnly?: ReadOnlySessionMode
     /** A tool-free run (`StructuredAgentLaunchBasis.toolFree`) and the empty folder it starts in. */
     toolFree?: { cwd: string }
+    /** Where this one run's agent puts long outputs of its own tools, to read them again. */
+    ownOutputDir?: string
     /** The bot's own tools and `spec.ownMcpServers`, opened with each session; absent: none. */
     mcpServers?: McpServer[]
     /** Carries grants that end with this app (a bot's tool-relay token), so it can't outlive it. */
