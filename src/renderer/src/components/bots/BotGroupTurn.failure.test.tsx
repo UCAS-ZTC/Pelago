@@ -137,6 +137,6 @@ describe('R3-08 BotGroupTurn failed pelago-direct turn localization & header sta
 
     const text = container.textContent ?? ''
     expect(text).toContain('尚未启动')
-    expect(container.querySelector('p[role="alert"]')?.textContent).toContain('paused or unavailable')
+    expect(container.querySelector('p[role="alert"]')?.textContent).toContain('已暂停或不可用')
   })
 })

@@ -222,7 +222,6 @@ export async function appendQuotaFailoverNotice(input: {
   nextAgent: BotAgent
   nextProviderId?: string
   nextModel?: string
-  tier: PelagoRoutableTier
   willAutoRetry: boolean
   customText?: string
 }): Promise<void> {
@@ -231,23 +230,21 @@ export async function appendQuotaFailoverNotice(input: {
   if (!conv || fence === undefined) {
     return
   }
-  const from = input.failedProviderId
-    ? `${input.failedAgent}@${input.failedProviderId}`
-    : input.failedAgent
-  const to = `${input.nextAgent}${input.nextProviderId ? `@${input.nextProviderId}` : ''}${input.nextModel ? `/${input.nextModel}` : ''}`
+  const from = input.failedProviderId ?? input.failedAgent
+  const to = input.nextModel ?? input.nextProviderId ?? input.nextAgent
   const translate = getRuntimeDesktopSurface().translateNotification ?? englishTranslate
   const notice =
     input.customText ??
     (input.willAutoRetry
       ? translate(
           'ztc.finops.failoverRetryingNotice',
-          'Quota limit hit on {{from}}; auto-switched to {{to}} ({{tier}}) and automatically retrying your message.',
-          { from, to, tier: input.tier }
+          '{{from}} has no quota left right now. This chat uses {{to}} instead, and your message is being sent again.',
+          { from, to }
         )
       : translate(
           'ztc.finops.failoverNotice',
-          'Quota limit hit on {{from}}; auto-switched to {{to}} ({{tier}}). Re-send your message to continue.',
-          { from, to, tier: input.tier }
+          '{{from}} has no quota left right now. This chat uses {{to}} instead. Send your message again to go on.',
+          { from, to }
         ))
   await conv.journal
     .appendItem(
