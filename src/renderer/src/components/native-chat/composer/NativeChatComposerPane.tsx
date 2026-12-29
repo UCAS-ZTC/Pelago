@@ -85,12 +85,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       draft.length
     )
     useNativeChatLaunchDraftAdoption({
-      terminalTabId,
-      agent,
-      launchSeed,
-      draft,
-      setDraft,
-      setCaret
+      terminalTabId, agent, launchSeed, draft, setDraft, setCaret
     })
     const { textareaRef } = useNativeChatComposerAppMenuSelection(imeEnterGesture.isComposing)
     const { notices, setNotice, secrets, placeholderHint } = useNativeChatComposerProtection({
@@ -98,10 +93,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       textareaRef, chatNotices, unavailableHint
     })
     const recall = useNativeChatComposerRecall({
-      draft,
-      source: recallSource,
-      inputRef: textareaRef,
-      scopeKey: draftScopeKey
+      draft, source: recallSource, inputRef: textareaRef, scopeKey: draftScopeKey
     })
     const { cancelPendingSends, trackPendingSend } = useNativeChatSendLifecycle(
       terminalTabId,
@@ -299,11 +291,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       })
 
     const interrupt = useNativeChatComposerInterrupt({
-      inert: inputOwnedByCard,
-      cancelPendingSends,
-      isWorking,
-      onStop,
-      resolveTarget
+      inert: inputOwnedByCard, cancelPendingSends, isWorking, onStop, resolveTarget
     })
 
     const loopClosure = useNativeChatComposerLoopClosure({
@@ -357,14 +345,8 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
     )
 
     const draftEvents = useNativeChatDraftEvents({
-      draftScopeKey,
-      draft,
-      setDraft,
-      setCaret,
-      setActiveSuggestion,
-      handleDraftOrCaretChange,
-      flushDraftAppends,
-      flushPendingAttachments: attachments.flushPendingAttachments
+      draftScopeKey, draft, setDraft, setCaret, setActiveSuggestion, handleDraftOrCaretChange,
+      flushDraftAppends, flushPendingAttachments: attachments.flushPendingAttachments
     })
 
     const workspaceFooter =
