@@ -3070,18 +3070,18 @@
         "cardDesc": "選擇{{label}}能不能自己修改共享中心、部門架構、聯動規則和下級員工的設定。可以隨時切換，員工做的改動可以還原。",
         "ownerOnlyBadge": "僅創辦人可改",
         "updated": "審批設定已更新。",
-        "balancedBadge": "模式 A · 預設推薦",
+        "balancedBadge": "預設推薦",
         "balancedTitle": "平時自己決定，重要的問你",
         "balancedDesc": "改一般檔案、改自己的程式碼分支和日常團隊設定，由{{label}}直接處理，事後可以撤銷；刪除一般檔案可以復原，也不用問。任務裡要執行的一般命令，以及要寫進部門記憶的工作經驗，先由上級主管審批；主管轉交或沒有及時答覆，才來問你。使用外部工具，同一件事只問你一次。對外發布、讀取金鑰、識別到的批次刪除和新建員工，每次都會問你。聊天權限為「完整存取權」時，執行命令和使用外部工具不會詢問。",
-        "autonomousBadge": "模式 B · 完全信任",
+        "autonomousBadge": "完全信任",
         "autonomousTitle": "放手讓{{label}}決定",
         "autonomousDesc": "員工在預算和允許的資料夾範圍內，直接改檔案、改程式碼分支和調整規則。來自外部內容的指令不會被當成你的指令。檔案和程式碼分支的改動可以一鍵還原。",
-        "approvalBadge": "模式 C · 嚴格審批",
-        "approvalTitle": "審批先行模式",
-        "approvalDesc": "員工發起的專案/共享檔案寫入與刪除、非唯讀終端命令、外部 MCP 工具呼叫、分支提交及全域組織設定變更，均先暫停並進入統一待拍板收件匣（桌面與手機 IM 皆可一鍵審批）。",
-        "shortBalanced": "模式 A · 平衡自治",
-        "shortAutonomous": "模式 B · 全權自治",
-        "shortApproval": "模式 C · 審批先行"
+        "approvalBadge": "嚴格審批",
+        "approvalTitle": "先問你，再動手",
+        "approvalDesc": "員工寫或刪專案檔案、執行會改動電腦的指令、使用外部工具、提交程式碼、改公司設定之前，都先停下來問你。可以在這裡批准，也可以在手機的聊天軟體裡批准。",
+        "shortBalanced": "平時自己決定，重要的問你",
+        "shortAutonomous": "放手讓員工決定",
+        "shortApproval": "先問你，再動手"
       },
       "supervision": {
         "saved": "事件監管設定已儲存。",
@@ -4051,7 +4051,8 @@
         "hostChanged": "初始化期間活動主機已切換，請確認選項後重試。",
         "termsPendingApproval": "組織稱謂變更已依目前治理策略提交審批佇列。",
         "blueprintBlankNamed": "空白起步（1 名{{chief}}）",
-        "blueprintToastOne": "已部署「{{name}}」（建立 1 個單元）。"
+        "blueprintToastOne": "已部署「{{name}}」（建立 1 個單元）。",
+        "engineNotConnected": "還沒有接入 AI 模型"
       },
       "theme": {
         "followSystem": "跟隨系統",
@@ -4358,7 +4359,7 @@
       "savedUnits": "節省 {{units}}x",
       "tierShare": "各檔位使用占比",
       "tierShareAria": "依模型層級堆疊的呼叫分佈圖",
-      "providerShare": "各 AI 服務使用排行",
+      "providerShare": "各 AI 程式用了多少次",
       "basis": {
         "measured": "實測",
         "estimated": "估算"
@@ -4366,7 +4367,7 @@
       "kpi": {
         "callsTokens": "使用次數 / Token",
         "measuredCost": "花費",
-        "quotaSaved": "按檔位折算的用量",
+        "quotaSaved": "按模型檔位折算的用量",
         "savings": "較全前沿節省"
       },
       "tokensUnit": "Token",
@@ -6149,7 +6150,7 @@
         "singleModelFull": "現在只用一檔模型",
         "singleModelHint": "在模型路由中心給至少兩檔都選好模型後，這裡會顯示省了多少錢。",
         "singleModelTooltip": "現在只用了一檔模型，沒有可以比較的，所以不顯示省錢比例。",
-        "unmeteredOnly": "無 API 計費基線",
+        "unmeteredOnly": "還沒有可比較的花費",
         "vsConfiguredModel": "和 {{model}} 相比",
         "vsConfiguredTooltip": "和全部都用 {{model}} 相比，省下的錢",
         "allFrontier": "全部用的是旗艦檔",
@@ -6269,7 +6270,8 @@
         "sendAssignTask": "派任務",
         "modeToggleAria": "派任務還是聊天",
         "emptySubmitTip": "請先寫要做什麼",
-        "disabledNoMessageTooltip": "請先寫要做什麼。"
+        "disabledNoMessageTooltip": "請先寫要做什麼。",
+        "finishSentence": "請先把這句話補充完整，再傳送。"
       },
       "sampleCardBadge": "範例卡片",
       "bento": {
@@ -7606,15 +7608,15 @@
         "workspaceGroundedNote": "提示：此工作流已關聯真實本機工作區。請在撰寫結論前先檢視專案關鍵檔案（如 README、專案設定清單或原始碼目錄），確保每項判斷皆有真實專案依據。",
         "mediaBriefing": {
           "name": "每日內容與成長經營簡報",
-          "desc": "由主編綜整今日選題排期、內容合規風險與前三項優先行動，自動發佈至簡報頁。",
+          "desc": "列出今天要發的內容、要注意的風險和最該先做的三件事，結果顯示在首頁。",
           "cardTitle": "內容與成長經營簡報",
           "defaultFocus": "本週主打選題排期、短影音二次分發節奏與留存下滑風險",
           "step1": "彙整內容成長簡報",
           "prompt1": "請圍繞以下主題為老闆撰寫一份精煉、可直接決策的每日內容經營簡報：{{input.focus}}。\n請使用繁體中文 Markdown 輸出 3 個短節（總字數控制在 280 字以內）：\n1. **核心進展與選題機會**\n2. **內容風險與品質紅線**\n3. **今日前三項建議行動（標明負責崗位）**"
         },
         "mediaSprint": {
-          "name": "選題爆款鉤子與分發方案",
-          "desc": "文案策劃主筆先產出 3 條爆款鉤子與大綱，再由社群營運接力產生多平台分發清單並上架簡報卡。",
+          "name": "一個選題的開頭和發布方案",
+          "desc": "先由一位員工寫出 3 個開頭和大綱，再由另一位整理成各平台的發布清單，結果顯示在首頁。",
           "cardTitle": "選題鉤子與多平台分發方案",
           "defaultTopic": "一人創作者如何用 AI 內容團隊穩定日更且不失個人表達質感",
           "step1": "起草 3 條開場鉤子與大綱",
@@ -7624,7 +7626,7 @@
         },
         "studioBriefing": {
           "name": "研發日常經營簡報",
-          "desc": "由研發總助彙整當前迭代優先級、發佈風險與前三項關鍵行動，一鍵產出經營簡報卡。",
+          "desc": "列出這週最重要的開發工作、發布的風險和最該先做的三件事，結果顯示在首頁。",
           "cardTitle": "研發經營簡報",
           "defaultFocus": "當前迭代交付健康度、潛在回歸風險點與本週前三項研發重點",
           "step1": "彙整研發經營簡報",
@@ -7632,7 +7634,7 @@
         },
         "studioHealth": {
           "name": "專案健康巡檢與發佈風險評估",
-          "desc": "產品研發主管先梳理架構與穩定性檢查項，再由測試核驗負責人審查邊界回歸風險與放行標準。",
+          "desc": "先由一位員工列出專案要檢查的地方，再由另一位判斷風險、說明能不能發布。",
           "cardTitle": "發佈就緒度與風險評估",
           "defaultScope": "發版前健康巡檢：核心互動鏈路、本機資料持久化安全與桌面安裝包校驗",
           "step1": "梳理核心架構與健康檢查項",
@@ -7642,7 +7644,7 @@
         },
         "labBriefing": {
           "name": "課題組科研進展簡報",
-          "desc": "由科研負責人梳理當前核心假設、實驗可重現性風險與下階段優先實驗，一鍵發佈至簡報頁。",
+          "desc": "列出現在最重要的研究問題、可能站不住腳的地方和接下來該做的實驗，結果顯示在首頁。",
           "cardTitle": "課題組科研簡報",
           "defaultFocus": "當前基線對比進展、文獻引證核驗狀態與下一輪消融實驗優先級",
           "step1": "彙整課題組科研簡報",
@@ -7650,7 +7652,7 @@
         },
         "labStudy": {
           "name": "課題調研與可重現實驗方案",
-          "desc": "文獻調研主筆先拆解核心假設與基線譜系，再由實驗工程主筆設計固定隨機種子的消融實驗方案。",
+          "desc": "先由一位員工理清問題和要對比的方法，再由另一位設計別人也能重複的實驗。",
           "cardTitle": "課題框架與可重現實驗方案",
           "defaultTopic": "結構化任務中多智慧體協同核驗相比單模型直出的可靠性評估",
           "step1": "梳理基線譜系與核驗標準",
@@ -8049,7 +8051,8 @@
         "allowPrivate": "允許連線到區域網路裡的位址",
         "allowPrivateHint": "只有 AI 服務裝在你自己區域網路的其他裝置上時才開啟。",
         "apiKeyHint": "API 金鑰是 AI 服務商給你的存取憑證，用來驗證帳號並計費。",
-        "baseUrlHint": "服務商提供的 API 網址，一般用預設值即可，接自建或中轉服務時再改。"
+        "baseUrlHint": "服務商提供的 API 網址，一般用預設值即可，接自建或中轉服務時再改。",
+        "baseUrlHintCustom": "填服務商給你的 API 網址，結尾常常是 /v1。"
       },
       "magpie": {
         "port": "連接埠",
@@ -8284,12 +8287,13 @@
         "keyTooLong": "API 金鑰超出最大長度限制。"
       },
       "preset": {
-        "magpie-local": "本機模型服務",
+        "magpie-local": "其他本機服務",
         "dashscope": "阿里雲通義千問（DashScope）",
         "zhipu": "智譜 GLM",
         "moonshot": "月之暗面 Kimi",
         "volcengine": "火山方舟",
-        "custom": "自訂服務"
+        "custom": "自訂服務",
+        "ollama": "Ollama / LM Studio"
       },
       "switcher": {
         "title": "模型路由中心 · 路由組",
@@ -8691,7 +8695,7 @@
       "onFailStop": "立即終止並標記失敗",
       "minGroundingRate": "至少多少內容要有出處（0–1）",
       "maxUngrounded": "允許最大未落地條數",
-      "shellGateGovernanceNote": "治理模式 A 下包含檢查指令的流程須經負責人審批，且從快照匯入時預設關閉。",
+      "shellGateGovernanceNote": "按預設的審批設定，流程裡要執行檢查指令時，開始前需要你批准。匯入的流程預設是關閉的。",
       "recentRuns": "近期執行",
       "noRunsYet": "用左邊的範本建好一條並執行後，這裡會顯示每一步的進度。",
       "dryRunTag": "模擬執行",
@@ -10228,19 +10232,19 @@
       "headline_one": "更新中斷了 {{count}} 個執行中的任務。",
       "headline_other": "更新中斷了 {{count}} 個執行中的任務。",
       "close": "關閉",
-      "subtitle": "一鍵續跑因更新中斷的 Pelago Direct 對話與工作流程。",
-      "resuming": "正在續跑…",
-      "resumeAll": "一鍵續跑",
+      "subtitle": "更新時中斷的對話和工作流程，可以從停下的地方接著做。",
+      "resuming": "正在繼續…",
+      "resumeAll": "全部繼續",
       "details": "詳情",
       "dismiss": "忽略",
-      "directTag": "直連對話",
-      "untitledDirect": "Pelago Direct 對話",
+      "directTag": "對話",
+      "untitledDirect": "沒有標題的對話",
       "pipelineTag": "流程",
-      "resumeOne": "續跑",
-      "resumedToast_one": "已續跑 {{count}} 個中斷的任務。",
-      "resumedToast_other": "已續跑 {{count}} 個中斷的任務。",
-      "resumePartialFailed": "部分中斷的任務無法自動續跑。",
-      "resumeFailed": "續跑中斷的任務失敗。"
+      "resumeOne": "繼續",
+      "resumedToast_one": "{{count}} 個中斷的任務已經接著做了。",
+      "resumedToast_other": "{{count}} 個中斷的任務已經接著做了。",
+      "resumePartialFailed": "有些中斷的任務沒能自動繼續。打開它們傳一則訊息就能接著做。",
+      "resumeFailed": "中斷的任務沒能繼續。打開它們傳一則訊息就能接著做。"
     },
     "uxGuards": {
       "approvalTypingGuardCue": "有待確認審批 — 可繼續輸入，按 Enter 將安全傳送訊息而不會誤點審批。",

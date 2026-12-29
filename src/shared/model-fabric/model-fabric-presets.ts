@@ -28,7 +28,7 @@ export const MODEL_FABRIC_MAGPIE_DEFAULT_URL = 'http://127.0.0.1:3425'
 export const MODEL_FABRIC_PRESETS: readonly ModelFabricPreset[] = [
   {
     id: 'magpie-local',
-    label: 'Model Routing Center (Local)',
+    label: 'Other service on this computer',
     defaultBaseUrl: MODEL_FABRIC_MAGPIE_DEFAULT_URL,
     defaultProtocol: 'openai-chat',
     supportedProtocols: ['openai-chat', 'anthropic-messages', 'openai-responses', 'gemini'],
@@ -219,7 +219,7 @@ export const MODEL_FABRIC_PRESETS: readonly ModelFabricPreset[] = [
   },
   {
     id: 'ollama',
-    label: 'Ollama / LM Studio / vLLM',
+    label: 'Ollama / LM Studio',
     defaultBaseUrl: 'http://127.0.0.1:11434/v1',
     defaultProtocol: 'openai-chat',
     supportedProtocols: ['openai-chat', 'anthropic-messages'],

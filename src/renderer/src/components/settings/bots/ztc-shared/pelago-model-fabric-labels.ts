@@ -152,6 +152,8 @@ export function modelFabricPresetLabel(t: Translate, preset: ModelFabricPreset):
       return t('pelago.modelFabric.preset.moonshot', preset.label)
     case 'volcengine':
       return t('pelago.modelFabric.preset.volcengine', preset.label)
+    case 'ollama':
+      return t('pelago.modelFabric.preset.ollama', preset.label)
     case 'custom':
       return t('pelago.modelFabric.preset.custom', preset.label)
     default:

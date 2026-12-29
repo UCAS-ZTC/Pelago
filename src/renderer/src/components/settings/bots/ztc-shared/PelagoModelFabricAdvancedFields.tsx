@@ -143,10 +143,15 @@ export function PelagoModelFabricAdvancedFields({
                 </p>
               ) : (
                 <p className="text-3xs text-muted-foreground">
-                  {t(
-                    'pelago.modelFabric.field.baseUrlHint',
-                    'The web address for the AI service. Usually keep the default unless you use a custom or proxy address.'
-                  )}
+                  {preset.id === 'custom'
+                    ? t(
+                        'pelago.modelFabric.field.baseUrlHintCustom',
+                        'The API web address your provider gave you. It often ends with /v1.'
+                      )
+                    : t(
+                        'pelago.modelFabric.field.baseUrlHint',
+                        'The web address for the AI service. Usually keep the default unless you use a custom or proxy address.'
+                      )}
                 </p>
               )}
             </div>

@@ -37,6 +37,7 @@ export function PelagoWelcomeLaunchStep({
   chiefBot,
   repoCount,
   defaultBotAgent,
+  modelServiceLabel,
   chiefName,
   onChiefNameChange,
   busy,
@@ -60,6 +61,8 @@ export function PelagoWelcomeLaunchStep({
   chiefBot: BotRecord | null
   repoCount: number
   defaultBotAgent: BotAgent | undefined
+  /** The AI service connected for Pelago's own engine, if any. */
+  modelServiceLabel?: string | null
   chiefName: string
   onChiefNameChange: (value: string) => void
   busy: boolean
@@ -76,6 +79,14 @@ export function PelagoWelcomeLaunchStep({
   const detectedWorkspace = usePrimaryBlueprintWorkspace(hostId)
   const primaryWorkspace = isWorkspaceAwareBlueprint(selectedBlueprintId) ? detectedWorkspace : null
   const hasSelectedBlueprint = selectedBlueprintId !== null
+  // Pelago's own engine runs on the service just connected, so that is the name to show.
+  const engineName =
+    defaultBotAgent === 'pelago-direct'
+      ? (modelServiceLabel ??
+        t('ztc.onboarding.launch.engineNotConnected', 'No AI model connected yet'))
+      : defaultBotAgent
+        ? getAgentLabel(defaultBotAgent)
+        : null
   const summaryTiles = [
     {
       id: 'theme',
@@ -85,9 +96,7 @@ export function PelagoWelcomeLaunchStep({
     {
       id: 'engine',
       label: t('ztc.onboarding.launch.summaryEngine', 'Runs on'),
-      value: defaultBotAgent
-        ? getAgentLabel(defaultBotAgent)
-        : t('ztc.onboarding.launch.engineAuto', 'Auto-select')
+      value: engineName ?? t('ztc.onboarding.launch.engineAuto', 'Auto-select')
     },
     {
       id: 'blueprint',
@@ -123,7 +132,7 @@ export function PelagoWelcomeLaunchStep({
         bots={bots}
         chiefBot={chiefBot}
         repoCount={repoCount}
-        defaultBotAgent={defaultBotAgent}
+        engineName={engineName}
         chiefName={chiefName}
         onChiefNameChange={onChiefNameChange}
         busy={busy}

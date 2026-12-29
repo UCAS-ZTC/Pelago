@@ -1,7 +1,6 @@
 // Curated provider preset picker grid, local Magpie detection box & endpoint action bar.
 import React from 'react'
 import { Activity, CheckCircle2, Loader2, Radar, RefreshCw } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -21,6 +20,14 @@ export function isValidTcpPortText(raw: string): boolean {
   return Number.isInteger(n) && n >= 1 && n <= 65535
 }
 
+/** Services on the web first: most people have an account there. Then those on this computer. */
+const PRESETS_IN_ORDER = [
+  ...MODEL_FABRIC_PRESETS.filter((item) => !item.isLocalLoopback && item.id !== 'custom'),
+  ...MODEL_FABRIC_PRESETS.filter((item) => item.id === 'ollama'),
+  ...MODEL_FABRIC_PRESETS.filter((item) => item.id === 'magpie-local'),
+  ...MODEL_FABRIC_PRESETS.filter((item) => item.id === 'custom')
+]
+
 export function PelagoModelFabricPresetGrid({
   selectedId,
   disabled,
@@ -33,7 +40,7 @@ export function PelagoModelFabricPresetGrid({
   const t = useTranslate()
   return (
     <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-      {MODEL_FABRIC_PRESETS.map((item) => {
+      {PRESETS_IN_ORDER.map((item) => {
         const displayLabel = modelFabricPresetLabel(t, item)
         return (
           <button
@@ -51,11 +58,6 @@ export function PelagoModelFabricPresetGrid({
             )}
           >
             <span className="truncate">{displayLabel}</span>
-            {item.id === 'magpie-local' ? (
-              <Badge variant="secondary">
-                <span className="text-3xs">{t('pelago.modelFabric.badge.local', 'Local')}</span>
-              </Badge>
-            ) : null}
           </button>
         )
       })}

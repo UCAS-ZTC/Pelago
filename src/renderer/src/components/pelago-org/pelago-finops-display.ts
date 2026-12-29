@@ -211,7 +211,7 @@ export function formatHonestFinopsSavings(
     }
   }
   if (basis === 'unmetered_or_local_only' || inferredUnmetered) {
-    const label = t('pelago.finops.savings.unmeteredOnly', 'No API baseline')
+    const label = t('pelago.finops.savings.unmeteredOnly', 'Nothing to compare yet')
     return {
       kind: 'unmetered',
       pct: 0,

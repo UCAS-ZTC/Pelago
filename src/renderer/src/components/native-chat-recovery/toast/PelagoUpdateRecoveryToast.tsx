@@ -97,7 +97,7 @@ export function PelagoUpdateRecoveryToast({
             <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
               {t(
                 'pelago.updateRecovery.subtitle',
-                'Resume interrupted Pelago Direct chats and workflows where they left off.'
+                'Continue the chats and workflows the update interrupted.'
               )}
             </p>
             {errorMessage ? (
@@ -113,8 +113,8 @@ export function PelagoUpdateRecoveryToast({
               onClick={onResumeAll}
             >
               {resuming
-                ? t('pelago.updateRecovery.resuming', 'Resuming…')
-                : t('pelago.updateRecovery.resumeAll', 'Resume all')}
+                ? t('pelago.updateRecovery.resuming', 'Continuing…')
+                : t('pelago.updateRecovery.resumeAll', 'Continue all')}
             </Button>
             <Button
               type="button"
@@ -150,11 +150,11 @@ export function PelagoUpdateRecoveryToast({
               >
                 <span className="min-w-0 truncate">
                   <span className="mr-1.5 rounded bg-muted px-1 py-0.5 text-[10px] font-medium text-muted-foreground">
-                    {t('pelago.updateRecovery.directTag', 'Direct')}
+                    {t('pelago.updateRecovery.directTag', 'Chat')}
                   </span>
                   {item.title ||
                     item.promptPreview ||
-                    t('pelago.updateRecovery.untitledDirect', 'Pelago Direct chat')}
+                    t('pelago.updateRecovery.untitledDirect', 'Chat without a title')}
                 </span>
                 {onResumeDirect ? (
                   <Button
@@ -164,7 +164,7 @@ export function PelagoUpdateRecoveryToast({
                     disabled={resuming}
                     onClick={() => onResumeDirect(item.sessionId)}
                   >
-                    {t('pelago.updateRecovery.resumeOne', 'Resume')}
+                    {t('pelago.updateRecovery.resumeOne', 'Continue')}
                   </Button>
                 ) : null}
               </li>
@@ -188,7 +188,7 @@ export function PelagoUpdateRecoveryToast({
                     disabled={resuming}
                     onClick={() => onResumePipeline(run.runId)}
                   >
-                    {t('pelago.updateRecovery.resumeOne', 'Resume')}
+                    {t('pelago.updateRecovery.resumeOne', 'Continue')}
                   </Button>
                 ) : null}
               </li>

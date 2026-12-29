@@ -171,9 +171,9 @@ function ConnectedPelagoUpdateRecoveryToast({
         onSnapshotChange(res.snapshot)
         if (resumedCount > 0) {
           toast.success(
-            t('pelago.updateRecovery.resumedToast', 'Resumed {{count}} interrupted tasks.', {
+            t('pelago.updateRecovery.resumedToast', '{{count}} interrupted tasks continue.', {
               count: resumedCount,
-              defaultValue_one: 'Resumed {{count}} interrupted task.'
+              defaultValue_one: '{{count}} interrupted task continues.'
             })
           )
         }
@@ -182,7 +182,7 @@ function ConnectedPelagoUpdateRecoveryToast({
             failed[0]?.error ??
               t(
                 'pelago.updateRecovery.resumePartialFailed',
-                'Some interrupted tasks could not be resumed automatically.'
+                'Some interrupted tasks could not continue on their own. Open them and send a message to go on.'
               )
           )
         }
@@ -193,7 +193,7 @@ function ConnectedPelagoUpdateRecoveryToast({
         setErrorMessage(
           error instanceof Error
             ? error.message
-            : t('pelago.updateRecovery.resumeFailed', 'Failed to resume interrupted tasks.')
+            : t('pelago.updateRecovery.resumeFailed', 'The interrupted tasks could not continue. Open them and send a message to go on.')
         )
       }
       setResuming(false)

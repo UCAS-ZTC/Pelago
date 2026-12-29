@@ -435,6 +435,7 @@ describe('Pelago Welcome Onboarding & Blueprint Starter Deployment', () => {
         chiefBot={null}
         repoCount={0}
         defaultBotAgent="pelago-direct"
+        modelServiceLabel="DeepSeek"
         chiefName="COO"
         onChiefNameChange={vi.fn()}
         busy={false}
@@ -446,6 +447,9 @@ describe('Pelago Welcome Onboarding & Blueprint Starter Deployment', () => {
       />
     )
     expect(screen.getByText('Create or assign your COO')).toBeTruthy()
+    // The service just connected, not the name of the engine inside Pelago.
+    expect(screen.getByText('DeepSeek')).toBeTruthy()
+    expect(document.body.textContent).not.toContain('Pelago Direct')
     expect(screen.getByRole('textbox', { name: 'COO name' }).getAttribute('placeholder')).toBe(
       'COO'
     )

@@ -260,7 +260,7 @@ export function PelagoModelFinopsBody({
         </div>
         <div className="rounded-lg border border-border/80 bg-background p-2.5">
           <p className="text-3xs text-muted-foreground">
-            {t('ztc.finops.kpi.quotaSaved', 'Sub Quota Weight')}
+            {t('ztc.finops.kpi.quotaSaved', 'Usage weighted by model tier')}
           </p>
           <p className="mt-1 text-sm font-semibold text-foreground tabular-nums">
             {data.totalQuotaUnits}x
@@ -357,7 +357,7 @@ export function PelagoModelFinopsBody({
 
           <div className="space-y-2">
             <h4 className="text-2xs font-medium text-foreground">
-              {t('ztc.finops.providerShare', 'Usage by AI service')}
+              {t('ztc.finops.providerShare', 'Usage by AI program')}
             </h4>
             <div className="space-y-1.5">
               {data.byAgent.slice(0, 6).map((row) => {

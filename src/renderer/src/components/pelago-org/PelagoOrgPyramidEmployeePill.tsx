@@ -4,7 +4,7 @@ import { BotAvatar } from '@/components/bots/BotAvatar'
 import { useTranslate } from '@/i18n/use-translate'
 import { readBotItemsNeedingOwner } from '@/lib/bot-catalog-snapshot'
 import { cn } from '@/lib/class-names'
-import { tuiAgentDisplayName } from '../../../../shared/agent-launch/catalog/tui-agent-display-names'
+import { outsideAgentDisplayName } from '../../../../shared/agent-launch/catalog/tui-agent-display-names'
 import type { Bot } from '../../../../shared/bot-types'
 import type { ResolvedPelagoOrgTerminology } from '../../../../shared/ztc-bots/pelago-org-terminology'
 import { normalizeBotOrg } from '../../../../shared/ztc-bots/pelago-org-tree'
@@ -55,6 +55,7 @@ export function PyramidEmployeePill({
         ? terms.leadLabel
         : ''
   const subtitleText = meta.subtitle || fallbackRoleLabel
+  const outsideAgent = outsideAgentDisplayName(bot.agent)
   const needsYou = readBotItemsNeedingOwner(bot) ?? 0
   const draggable = org.role !== 'chief'
 
@@ -134,17 +135,19 @@ export function PyramidEmployeePill({
         </span>
         <span className="flex min-w-0 items-center gap-1 text-3xs text-muted-foreground">
           {subtitleText ? <span className="min-w-0 truncate">{subtitleText}</span> : null}
-          {subtitleText ? (
+          {subtitleText && outsideAgent ? (
             <span className="shrink-0" aria-hidden="true">
               ·
             </span>
           ) : null}
-          <span className={subtitleText ? 'max-w-[70%] min-w-0 truncate' : 'min-w-0 truncate'}>
-            {tuiAgentDisplayName(bot.agent) ?? bot.agent}
-            {Object.keys(bot.launchByAgent ?? {}).length > 1
-              ? ` +${Object.keys(bot.launchByAgent ?? {}).length - 1}`
-              : ''}
-          </span>
+          {outsideAgent ? (
+            <span className={subtitleText ? 'max-w-[70%] min-w-0 truncate' : 'min-w-0 truncate'}>
+              {outsideAgent}
+              {Object.keys(bot.launchByAgent ?? {}).length > 1
+                ? ` +${Object.keys(bot.launchByAgent ?? {}).length - 1}`
+                : ''}
+            </span>
+          ) : null}
         </span>
       </span>
 

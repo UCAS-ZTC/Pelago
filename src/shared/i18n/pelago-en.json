@@ -97,7 +97,8 @@
       },
       "launch": {
         "blueprintBlankNamed": "Blank (1 {{chief}})",
-        "blueprintToastOne": "Deployed “{{name}}” (1 unit)."
+        "blueprintToastOne": "Deployed “{{name}}” (1 unit).",
+        "engineNotConnected": "No AI model connected yet"
       },
       "step2": {
         "chiefTitleNamed": "Create or assign your {{chief}}",
@@ -415,7 +416,7 @@
         "ownerOnlyBadge": "Founder only",
         "balancedDesc": "Employees change ordinary files, their own code branches and everyday team settings under {{label}} without asking, and you can undo it. Ordinary file deletes can be restored and also run without asking. Ordinary commands inside an assigned task, and work experience for a department’s memory, are approved by a manager first; you are asked if the manager passes it on or does not answer in time. External tools ask you once per matter. Publishing, reading secrets, recognized bulk deletes and hiring new employees ask you every time. With the chat permission “Full access”, commands and external tools run without asking.",
         "autonomousDesc": "Within the budget and the allowed folders, employees change files, code branches and rules directly. Instructions found in outside content are not treated as yours. File and branch changes can be restored.",
-        "approvalDesc": "Every mutating file write/delete, non-readonly terminal command, external MCP tool, branch commit, and global org edit pauses in the approval inbox (Desktop & IM) until you approve."
+        "approvalDesc": "Before writing or deleting project files, running commands that change something, using outside tools, committing code or changing company settings, employees stop and ask you. You can approve here or in the chat app on your phone."
       },
       "tree": {
         "ownerRoot": "Founder (top authority)",
@@ -2497,7 +2498,7 @@
         "singleModelFull": "Single-model direct (no tier split)",
         "singleModelHint": "Add a second tier in Model Routing Center to enable multi-tier cost savings.",
         "singleModelTooltip": "Single-model direct (multi-tier routing inactive). Configure at least two tiers to measure real savings.",
-        "unmeteredOnly": "No API baseline",
+        "unmeteredOnly": "Nothing to compare yet",
         "vsConfiguredModel": "vs {{model}}",
         "vsConfiguredTooltip": "Estimated savings vs configured {{model}}",
         "allFrontier": "All calls on Frontier tier",
@@ -2617,7 +2618,8 @@
         "sendAssignTask": "Dispatch Task",
         "modeToggleAria": "Command delivery mode",
         "emptySubmitTip": "Enter a directive above to dispatch",
-        "disabledNoMessageTooltip": "Enter a task instruction before dispatching."
+        "disabledNoMessageTooltip": "Enter a task instruction before dispatching.",
+        "finishSentence": "Finish the sentence first, then send it."
       },
       "sampleCardBadge": "Sample card",
       "bento": {
@@ -3954,15 +3956,15 @@
         "workspaceGroundedNote": "Note: A real local workspace is linked to this workflow. Inspect key workspace files (such as README, project manifest, or recent source layout) before writing your summary so every finding is grounded in actual project files.",
         "mediaBriefing": {
           "name": "Daily Editorial & Growth Briefing",
-          "desc": "Chief Editor compiles today’s publishing priorities, content risks, and top 3 actions onto Briefing.",
+          "desc": "Lists what to publish today, what to watch out for and the three things to do first. The result appears on Home.",
           "cardTitle": "Editorial & Growth Briefing",
           "defaultFocus": "This week’s flagship topic slate, short-form repurposing cadence, and retention risks",
           "step1": "Compile Executive Editorial Briefing",
           "prompt1": "Prepare a crisp, decision-ready editorial briefing for the founder focused on: {{input.focus}}.\nOutput concise Markdown in English with 3 short sections:\n1. **Core Focus & Opportunities**\n2. **Risks & Quality Guardrails**\n3. **Top 3 Next Actions (with owner roles)**\nKeep it grounded, actionable, and under 220 words."
         },
         "mediaSprint": {
-          "name": "Topic to Hooks & Distribution Plan",
-          "desc": "Editorial Lead drafts 3 sharp hooks and an outline, then Social Ops adapts a multi-channel launch plan.",
+          "name": "Openings and Publishing Plan for a Topic",
+          "desc": "One employee writes three openings and an outline, another turns them into a publishing list for each platform. The result appears on Home.",
           "cardTitle": "Topic Hooks & Distribution Plan",
           "defaultTopic": "How a one-person creator runs an AI editorial team without losing authentic voice",
           "step1": "Draft 3 Hooks & Core Outline",
@@ -3972,7 +3974,7 @@
         },
         "studioBriefing": {
           "name": "Engineering Executive Briefing",
-          "desc": "Engineering Chief synthesizes sprint priorities, release blockers, and next actions onto Briefing.",
+          "desc": "Lists what matters most this week, the risks of releasing and the three things to do first. The result appears on Home.",
           "cardTitle": "Engineering Executive Briefing",
           "defaultFocus": "Current sprint delivery health, regression risk areas, and top 3 engineering priorities",
           "step1": "Synthesize Engineering Briefing",
@@ -3980,7 +3982,7 @@
         },
         "studioHealth": {
           "name": "Release Readiness & Risk Check",
-          "desc": "Product Builder scopes technical checks, then QA Verifier audits edge cases and Go/No-Go criteria.",
+          "desc": "One employee lists what to check in the project, another judges the risks and whether it can be released.",
           "cardTitle": "Release Readiness & Risk Review",
           "defaultScope": "Pre-release checklist covering core UI flows, data persistence safety, and cross-platform packaging",
           "step1": "Draft Implementation & Health Checklist",
@@ -3990,7 +3992,7 @@
         },
         "labBriefing": {
           "name": "Lab Research & Experiment Briefing",
-          "desc": "Research Lead summarizes active hypotheses, reproducibility risks, and next experiment priorities.",
+          "desc": "Lists the main research question, what may not hold up and which experiments to do next. The result appears on Home.",
           "cardTitle": "Lab Research Briefing",
           "defaultFocus": "Active baseline comparisons, citation audit status, and upcoming ablation priorities",
           "step1": "Compile Lab Executive Briefing",
@@ -3998,7 +4000,7 @@
         },
         "labStudy": {
           "name": "Topic Framing & Experiment Protocol",
-          "desc": "Literature Scout frames key baselines and claims, then Experiment Engineer designs deterministic ablations.",
+          "desc": "One employee sorts out the question and the methods to compare with, another designs an experiment others can repeat.",
           "cardTitle": "Research Framing & Experiment Protocol",
           "defaultTopic": "Evaluating multi-agent verification reliability vs single-model prompting on structured tasks",
           "step1": "Frame Baselines & Verification Criteria",
@@ -4397,7 +4399,8 @@
         "allowPrivate": "Allow addresses on the local network",
         "allowPrivateHint": "Turn this on only if the AI service runs on another device in your own network.",
         "apiKeyHint": "Your API key is the access credential from your AI service so Pelago can call it on your account.",
-        "baseUrlHint": "The web address for the AI service. Usually keep the default unless you use a custom or proxy address."
+        "baseUrlHint": "The web address for the AI service. Usually keep the default unless you use a custom or proxy address.",
+        "baseUrlHintCustom": "The API web address your provider gave you. It often ends with /v1."
       },
       "magpie": {
         "port": "Port",
@@ -4632,12 +4635,13 @@
         "keyTooLong": "API key exceeds maximum length."
       },
       "preset": {
-        "magpie-local": "Local Model Service",
+        "magpie-local": "Other service on this computer",
         "dashscope": "Alibaba Qwen (DashScope)",
         "zhipu": "Zhipu GLM",
         "moonshot": "Moonshot Kimi",
         "volcengine": "Volcengine Ark",
-        "custom": "Custom AI Service"
+        "custom": "Custom AI Service",
+        "ollama": "Ollama / LM Studio"
       },
       "switcher": {
         "title": "My Models & Route Groups",
@@ -5048,7 +5052,7 @@
       "onFailStop": "Stop & Fail Run",
       "minGroundingRate": "Share that must have a source (0–1)",
       "maxUngrounded": "Max Ungrounded Claims",
-      "shellGateGovernanceNote": "Workflows with check commands require Owner approval under Governance Mode A and stay disabled on snapshot import by default.",
+      "shellGateGovernanceNote": "With the usual approval setting, a workflow that runs a check command needs your approval before it starts. Imported ones are switched off at first.",
       "recentRuns": "Recent Runs",
       "noRunsYet": "Create a workflow from a template and run it. The progress of each step appears here.",
       "dryRunTag": "test run",
@@ -6576,19 +6580,19 @@
       "headline_one": "{{count}} task was interrupted by the update.",
       "headline_other": "{{count}} tasks were interrupted by the update.",
       "close": "Close",
-      "subtitle": "Resume interrupted Pelago Direct chats and workflows where they left off.",
-      "resuming": "Resuming…",
-      "resumeAll": "Resume all",
+      "subtitle": "Continue the chats and workflows the update interrupted.",
+      "resuming": "Continuing…",
+      "resumeAll": "Continue all",
       "details": "Details",
       "dismiss": "Dismiss",
-      "directTag": "Direct",
-      "untitledDirect": "Pelago Direct chat",
+      "directTag": "Chat",
+      "untitledDirect": "Chat without a title",
       "pipelineTag": "Workflow",
-      "resumeOne": "Resume",
-      "resumedToast_one": "Resumed {{count}} interrupted task.",
-      "resumedToast_other": "Resumed {{count}} interrupted tasks.",
-      "resumePartialFailed": "Some interrupted tasks could not be resumed automatically.",
-      "resumeFailed": "Failed to resume interrupted tasks."
+      "resumeOne": "Continue",
+      "resumedToast_one": "{{count}} interrupted task continues.",
+      "resumedToast_other": "{{count}} interrupted tasks continue.",
+      "resumePartialFailed": "Some interrupted tasks could not continue on their own. Open them and send a message to go on.",
+      "resumeFailed": "The interrupted tasks could not continue. Open them and send a message to go on."
     },
     "uxGuards": {
       "approvalTypingGuardCue": "Approval waiting — keep typing; pressing Enter sends your message without approving.",

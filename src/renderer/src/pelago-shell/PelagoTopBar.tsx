@@ -237,7 +237,9 @@ export function PelagoTopBar({
               </h1>
             )}
 
-            {activeBot ? <Badge variant="outline">{getAgentLabel(activeBot.agent)}</Badge> : null}
+            {activeBot && activeBot.agent !== 'pelago-direct' ? (
+              <Badge variant="outline">{getAgentLabel(activeBot.agent)}</Badge>
+            ) : null}
             {!activeBot && activeGroup ? (
               <Badge variant="outline">
                 {t('pelago.warroom.memberCount', '{{count}} members', {

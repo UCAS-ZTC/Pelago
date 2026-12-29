@@ -126,6 +126,11 @@ export function PelagoAskChiefBar({
       )
       return
     }
+    // A suggestion such as "Please write a document for me about:" still needs its topic.
+    if (/[:\uFF1A]$/u.test(trimmed) && !trimmed.includes('\n')) {
+      toast.warning(t('pelago.home.askChief.finishSentence', 'Finish the sentence first, then send it.'))
+      return
+    }
     submittingRef.current = true
     setSubmitting(true)
     const submittedText = trimmed

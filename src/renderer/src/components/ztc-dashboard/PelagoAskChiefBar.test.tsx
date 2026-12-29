@@ -107,6 +107,21 @@ describe('PelagoAskChiefBar', () => {
     storeRepos.current = []
   })
 
+  it('asks to finish a suggestion before handing it over', () => {
+    render(
+      <PelagoAskChiefBar
+        chiefBot={makeChief(false)}
+        target={{ kind: 'local' }}
+        onNavigateSection={vi.fn()}
+        onDispatched={vi.fn(async () => undefined)}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Write a document/ }))
+    fireEvent.submit(screen.getByRole('textbox').closest('form')!)
+    expect(mocks.toastWarning).toHaveBeenCalledWith('Finish the sentence first, then send it.')
+    expect(mocks.dispatchPelagoDelegation).not.toHaveBeenCalled()
+  })
+
   it('shows paused badge & banner with Resume action and blocks submit while chief is paused', async () => {
     const onDispatched = vi.fn(async () => undefined)
     mocks.updateBot.mockResolvedValue(makeChief(false))

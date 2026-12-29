@@ -186,10 +186,10 @@ export function PelagoOrgPanel({
 
   const policyBadgeText =
     resolvedPolicy === 'autonomous'
-      ? t('ztc.org.policy.shortAutonomous', 'Mode B · Autonomous')
+      ? t('ztc.org.policy.shortAutonomous', 'Employees decide on their own')
       : resolvedPolicy === 'approval'
-        ? t('ztc.org.policy.shortApproval', 'Mode C · Approval First')
-        : t('ztc.org.policy.shortBalanced', 'Mode A · Balanced')
+        ? t('ztc.org.policy.shortApproval', 'Asks you before doing')
+        : t('ztc.org.policy.shortBalanced', 'Ordinary work on its own, asks you about important things')
   const timeoutText = t('ztc.org.strip.timeout', 'Alert after {{min}} min', { min: timeoutMinutes })
   const triageText = chiefGroupTriage
     ? t('ztc.org.strip.triageOn', 'Lead replies first')
