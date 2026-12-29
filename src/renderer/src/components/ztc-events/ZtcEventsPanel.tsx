@@ -15,6 +15,7 @@ import {
 } from '@/pelago-shell/pelago-topbar-context'
 import type { Bot } from '../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { pickTriageBot } from '../../../../shared/ztc-bots/pelago-triage-bot'
 import type { ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
 import { ZtcEventRuleEditorDialog } from './ZtcEventRuleEditorDialog'
 import { ZtcEventRuleFlowCard } from './ZtcEventRuleFlowCard'
@@ -90,7 +91,7 @@ export function ZtcEventsPanel({
   const controlsDisabled = busy || offline
   const isCurrent = (callScope: string) => mountedRef.current && scopeKeyRef.current === callScope
   const botById = useMemo(() => new Map(bots.map((b) => [b.id, b])), [bots])
-  const starterPresets = useMemo(() => buildZtcEventPresets(bots[0]?.id ?? '', t), [bots, t])
+  const starterPresets = useMemo(() => buildZtcEventPresets(pickTriageBot(bots)?.id ?? '', t), [bots, t])
 
   const runExclusive = async (fn: (callScope: string) => Promise<void>) => {
     const callScope = scopeKey

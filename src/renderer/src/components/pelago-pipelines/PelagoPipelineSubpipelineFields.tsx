@@ -168,7 +168,7 @@ export function PelagoPipelineSubpipelineFields({
       </div>
       <label className="flex flex-col gap-1">
         <span className="text-3xs text-muted-foreground">
-          {t('pelago.pipelines.outputKeyLabel', 'Save Output As State Key (optional)')}
+          {t('pelago.pipelines.outputKeyLabel', 'Keep the result under a name (optional):')}
         </span>
         <Input
           variant="code"

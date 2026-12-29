@@ -201,7 +201,7 @@ describe('Domain D SOP Pipeline fixes (D-05, D-09, D-12, D-13, D-14)', () => {
     )
     expect(
       screen.getByRole('combobox', { name: /Project to run in/i }).textContent
-    ).toContain('Shared exports folder')
+    ).toContain('Shared folder for results')
     fireEvent.click(screen.getByRole('button', { name: /^run$/i }))
     await waitFor(() => expect(onRun).toHaveBeenCalledTimes(1))
     expect(onRun.mock.calls[0]?.[2]).toBeNull()
@@ -250,7 +250,8 @@ describe('Domain D SOP Pipeline fixes (D-05, D-09, D-12, D-13, D-14)', () => {
       promptTemplate: 'Run'
     }
     render(<PelagoPipelineAgentStepFields node={agentNode} bots={[]} onChange={vi.fn()} />)
-    const hint = screen.getByText(/Select Direct HTTP for zero-side-effect Sandbox Eval/i)
+    fireEvent.click(screen.getByRole('button', { name: 'More settings' }))
+    const hint = screen.getByText('Pelago picks what fits the step.')
     expect(hint.parentElement?.className).toContain('flex-col')
     expect(hint.parentElement?.className).not.toContain('sm:grid-cols-[12rem_minmax(0,1fr)]')
   })

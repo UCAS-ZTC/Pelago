@@ -367,12 +367,18 @@ export function PelagoPipelineStepEditor({
         />
         {headerControls}
       </div>
-      <PelagoPipelineNodeIdEditor
-        nodeId={node.id}
-        allNodeIds={allNodeIds}
-        onRename={renameCurrentNode}
+      <PelagoPipelineAgentStepFields
+        node={node}
+        bots={bots}
+        idEditor={
+          <PelagoPipelineNodeIdEditor
+            nodeId={node.id}
+            allNodeIds={allNodeIds}
+            onRename={renameCurrentNode}
+          />
+        }
+        onChange={onChange}
       />
-      <PelagoPipelineAgentStepFields node={node} bots={bots} onChange={onChange} />
     </div>
   )
 }

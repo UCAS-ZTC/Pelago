@@ -81,7 +81,7 @@ export function PelagoPlaybookGuideTab({
         try {
           const ok = await executePelagoPlaybook(id, {
             target,
-            firstBotId: bots[0]?.id ?? '',
+            firstBotId: pickTriageBot(bots)?.id ?? '',
             triageBot: pickTriageBot(bots),
             t,
             onNavigateSection,

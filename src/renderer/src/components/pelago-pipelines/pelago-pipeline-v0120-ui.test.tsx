@@ -248,7 +248,8 @@ describe('Pelago v0.1.20 SOP Pipeline UI Fixes', () => {
     const r4 = render(
       <PelagoPipelineAgentStepFields node={agentNode} bots={[]} onChange={(n) => { agentNode = n }} />
     )
-    fireEvent.click(screen.getByRole('switch', { name: /retry once/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'More settings' }))
+    fireEvent.click(screen.getByRole('switch', { name: /Try once more/i }))
     expect(agentNode.retryable).toBe(true)
     r4.unmount()
 

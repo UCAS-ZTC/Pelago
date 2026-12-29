@@ -6,10 +6,7 @@ import { pelagoTaskStateLabel } from '@/components/pelago-pipelines/pelago-pipel
 import { translateEventTriggerLabel } from '@/components/ztc-events/ZtcEventRulePresets'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { AutomationLastRunTone } from '../../../../../shared/automation-last-run'
-import {
-  describeAutomationSchedule,
-  formatAutomationScheduleTime
-} from '../../../../../shared/automations/scheduling/automation-schedules'
+import { describeAutomationSchedule } from '../../../../../shared/automations/scheduling/automation-schedules'
 import type {
   PelagoPipelineDefinition,
   PelagoPipelineNode,
@@ -21,7 +18,10 @@ import {
 } from '../../../../../shared/ztc-bots/pelago-pipeline-cron'
 import { resolveDynamicOrgBotTarget } from '../../../../../shared/ztc-bots/pelago-org-tree'
 import type { ZtcEventRoute, ZtcEventRule } from '../../../../../shared/ztc-events/ztc-event-types'
-import { formatUiAutomationScheduleDescriptor } from '../details/automation-schedule-label'
+import {
+  formatUiAutomationScheduleDescriptor,
+  formatUiScheduleTime
+} from '../details/automation-schedule-label'
 import type { AutomationLastRunSnapshot } from '../listing/automation-list-last-run'
 
 export type AutomaticWorkKind = 'workflow' | 'rule' | 'briefing'
@@ -258,7 +258,7 @@ export function briefingRows(
   const home = t('pelago.automatic.onHome', 'Home')
   const timeText = (time: string): string => {
     const { hour, minute } = clock(time)
-    return formatAutomationScheduleTime(hour, minute)
+    return formatUiScheduleTime(hour, minute, intlLocale)
   }
   const last = (lastAt: number, failed: boolean): AutomationLastRunSnapshot =>
     lastAt > 0 || failed

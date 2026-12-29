@@ -21,19 +21,19 @@ export const TOP_LEVEL_NODE_BUTTONS: readonly {
     kind: 'agent_step',
     icon: Plus,
     labelKey: 'pelago.pipelines.addAgentStep',
-    fallback: 'Agent Step'
+    fallback: 'A step for an employee'
   },
   {
     kind: 'parallel',
     icon: GitFork,
     labelKey: 'pelago.pipelines.addParallel',
-    fallback: 'Parallel Group'
+    fallback: 'Several at the same time'
   },
   {
     kind: 'loop',
     icon: RefreshCw,
     labelKey: 'pelago.pipelines.addLoop',
-    fallback: 'Maker-Checker Loop'
+    fallback: 'Repeat until it passes a check'
   },
   {
     kind: 'gate_step',
@@ -45,19 +45,19 @@ export const TOP_LEVEL_NODE_BUTTONS: readonly {
     kind: 'branch',
     icon: GitBranch,
     labelKey: 'pelago.pipelines.addBranchNode',
-    fallback: 'Branch'
+    fallback: 'Different steps by condition'
   },
   {
     kind: 'subpipeline',
     icon: Layers,
     labelKey: 'pelago.pipelines.addSubpipeline',
-    fallback: 'Subpipeline'
+    fallback: 'Another workflow'
   },
   {
     kind: 'remote_agent_step',
     icon: Globe,
     labelKey: 'pelago.pipelines.addRemoteStep',
-    fallback: 'Remote A2A'
+    fallback: 'Ask another team'
   }
 ]
 

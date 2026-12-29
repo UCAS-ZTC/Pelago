@@ -122,6 +122,13 @@ export function PelagoPipelineComposerSheet({
             scheduleSkipIfRunning={state.scheduleSkipIfRunning}
             scheduleInputEntries={state.scheduleInputEntries}
             suggestedInputKeys={state.suggestedInputKeys}
+            inputDefaults={
+              <PelagoPipelineDefaultStateEditor
+                entries={state.defaultStateEntries}
+                suggestedKeys={state.suggestedInputKeys}
+                onChange={state.setDefaultStateEntries}
+              />
+            }
             onName={state.setName}
             onDescription={state.setDescription}
             onMaxTotalCostUsd={state.setMaxTotalCostUsd}
@@ -132,11 +139,6 @@ export function PelagoPipelineComposerSheet({
             onScheduleCatchUpMinutes={state.setScheduleCatchUpMinutes}
             onScheduleSkipIfRunning={state.setScheduleSkipIfRunning}
             onScheduleInputEntries={state.setScheduleInputEntries}
-          />
-          <PelagoPipelineDefaultStateEditor
-            entries={state.defaultStateEntries}
-            suggestedKeys={state.suggestedInputKeys}
-            onChange={state.setDefaultStateEntries}
           />
           <div className="flex flex-col gap-1.5">
             {state.rootNode.steps.map((step, idx) => (
@@ -217,11 +219,11 @@ export function PelagoPipelineComposerSheet({
                 }}
                 aria-label={t(
                   'pelago.pipelines.requiresWorkspaceToggle',
-                  'Require bound project workspace'
+                  'A project must be chosen before it runs'
                 )}
               />
               <span>
-                {t('pelago.pipelines.requiresWorkspaceToggle', 'Require workspace')}
+                {t('pelago.pipelines.requiresWorkspaceToggle', 'A project must be chosen before it runs')}
               </span>
             </label>
           </div>

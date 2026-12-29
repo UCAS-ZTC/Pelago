@@ -1,10 +1,10 @@
 // "Also send to" in the briefing settings: the chat apps linked to the owner.
+import { formatUiScheduleTime } from '@/components/automations/details/automation-schedule-label'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
-import { formatAutomationScheduleTime } from '../../../../shared/automations/scheduling/automation-schedules'
 import { parseBriefingTime } from '../../../../shared/ztc-bots/pelago-operating-digest-schedule'
 import { briefingChannelName, type BriefingChannel } from './pelago-briefing-channels'
 
@@ -59,7 +59,7 @@ export function PelagoBriefingChannelsField({
                     {withHome
                       ? t('pelago.digest.schedule.channelWithHome', 'Sent when the one on Home is ready.')
                       : t('pelago.digest.schedule.channelAlone', 'Sent every day at {{time}}.', {
-                          time: formatAutomationScheduleTime(hour, minute)
+                          time: formatUiScheduleTime(hour, minute)
                         })}
                   </p>
                 ) : null}

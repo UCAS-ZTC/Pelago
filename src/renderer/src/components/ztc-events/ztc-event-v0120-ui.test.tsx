@@ -263,6 +263,7 @@ describe('Pelago v0.1.20 Event Rules & Local Webhook UI Fixes', () => {
         onSaved={vi.fn()}
       />
     )
+    fireEvent.click(screen.getByRole('button', { name: 'More…' }))
     expect(screen.getByRole('button', { name: 'Pipeline Canceled' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'pipeline.run.canceled' })).toBeNull()
     rDialog.unmount()
@@ -281,7 +282,7 @@ describe('Pelago v0.1.20 Event Rules & Local Webhook UI Fixes', () => {
           bots={[]}
           cards={[]}
           automations={[]}
-          canRemove={false}
+          canRemove
           onChange={(next) => {
             route = next
             setCurrent(next)
@@ -300,7 +301,7 @@ describe('Pelago v0.1.20 Event Rules & Local Webhook UI Fixes', () => {
     const nameInput = screen.getByPlaceholderText('Name this action, for example: ask an employee to look')
     fireEvent.change(nameInput, { target: { value: 'Custom P0 Escalation' } })
     fireEvent.click(screen.getAllByRole('combobox')[0]!)
-    fireEvent.click(await screen.findByText('Run Local Command'))
+    fireEvent.click(await screen.findByText('Run a command on this computer'))
     expect(route.name).toBe('Custom P0 Escalation')
     rRoute.unmount()
 

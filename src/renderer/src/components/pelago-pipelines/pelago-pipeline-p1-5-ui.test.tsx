@@ -38,7 +38,7 @@ describe('P1-5: Pipeline Studio Editor & Run Trace UI', () => {
         onRename={onRename}
       />
     )
-    const input = screen.getByLabelText(/Step ID/i) as HTMLInputElement
+    const input = screen.getByLabelText(/Number for references/i) as HTMLInputElement
     expect(input.value).toBe('step_1')
 
     // Duplicate ID rejected
@@ -62,7 +62,7 @@ describe('P1-5: Pipeline Studio Editor & Run Trace UI', () => {
         onAdd={onAdd}
       />
     )
-    const trigger = screen.getByRole('button', { name: /Add Node/i })
+    const trigger = screen.getByRole('button', { name: /Add a step/i })
     expect(trigger).toBeTruthy()
     expect((trigger as HTMLButtonElement).disabled).toBe(false)
   })
@@ -87,12 +87,14 @@ describe('P1-5: Pipeline Studio Editor & Run Trace UI', () => {
     }
 
     render(<Harness />)
-    const outputKeyInput = screen.getByLabelText(/Output Key/i)
+    fireEvent.click(screen.getByRole('button', { name: /More settings/ }))
+    const outputKeyInput = screen.getByLabelText(/Keep the result under a name/i)
     fireEvent.change(outputKeyInput, { target: { value: 'release_notes' } })
     expect(screen.getByTestId('out-key').textContent).toBe('release_notes')
 
     // Click workspace path chip inserts {{workspace.path}}
-    fireEvent.click(screen.getByRole('button', { name: '{{workspace.path}}' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Quote a detail in your words' }))
+    fireEvent.click(screen.getByRole('button', { name: 'project folder' }))
     expect(screen.getByTestId('prompt').textContent).toContain('{{workspace.path}}')
   })
 

@@ -65,13 +65,13 @@ export function ZtcEventNotifyImActionFields({
             size="sm"
             density="compact"
             className="w-full"
-            aria-label={t('ztc.events.editor.route.imChannelsLabel', 'IM channels')}
+            aria-label={t('ztc.events.editor.route.imChannelsLabel', 'Send to')}
           >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">
-              {t('ztc.events.editor.route.imChannelsAll', 'All paired IM channels')}
+              {t('ztc.events.editor.route.imChannelsAll', 'Every connected chat app')}
             </SelectItem>
             <SelectItem value="feishu">
               {t('ztc.events.editor.route.imChannelsFeishu', 'Feishu / Lark only')}
@@ -94,7 +94,7 @@ export function ZtcEventNotifyImActionFields({
             size="sm"
             density="compact"
             className="w-full"
-            aria-label={t('ztc.events.editor.route.imSeverityLabel', 'Severity')}
+            aria-label={t('ztc.events.editor.route.imSeverityLabel', 'Colour')}
           >
             <SelectValue />
           </SelectTrigger>
@@ -116,13 +116,13 @@ export function ZtcEventNotifyImActionFields({
         density="compact"
         aria-label={t(
           'ztc.events.editor.route.imTitlePlaceholder',
-          'Card title template (optional)'
+          'Title (optional)'
         )}
         value={action.titleTemplate ?? ''}
         onChange={(e) => onChange({ ...action, titleTemplate: e.target.value || undefined })}
         placeholder={t(
           'ztc.events.editor.route.imTitlePlaceholder',
-          'Card title template (optional)'
+          'Title (optional)'
         )}
       />
 
@@ -130,19 +130,19 @@ export function ZtcEventNotifyImActionFields({
         rows={2}
         aria-label={t(
           'ztc.events.editor.route.imMessagePlaceholder',
-          'Message template sent to owner DM (supports {{result.*}}, {{payload.*}})'
+          'What the message says'
         )}
         value={action.messageTemplate}
         onChange={(e) => onChange({ ...action, messageTemplate: e.target.value })}
         placeholder={t(
           'ztc.events.editor.route.imMessagePlaceholder',
-          'Message template sent to owner DM (supports {{result.*}}, {{payload.*}})'
+          'What the message says'
         )}
       />
 
       <div className="flex flex-wrap items-center gap-1">
         <span className="text-2xs text-muted-foreground">
-          {t('ztc.events.editor.route.insertVar', 'Insert:')}
+          {t('ztc.events.editor.route.insertVar', 'Quote a detail in your words')}
         </span>
         {NOTIFY_IM_VARS.map((token) => (
           <Button

@@ -113,7 +113,7 @@ export function PelagoPipelineSinksEditor({
           ) : (
             <ChevronRight className="size-3" aria-hidden />
           )}
-          <span>{t('pelago.pipelines.sinksTitle', 'Output Sinks')}</span>
+          <span>{t('pelago.pipelines.sinksTitle', 'When the step is done')}</span>
           {sinks.length > 0 ? (
             <Badge variant="outline">
               <span className="font-mono tabular-nums">{sinks.length}</span>
@@ -129,7 +129,7 @@ export function PelagoPipelineSinksEditor({
             disabled={sinks.length >= 6}
           >
             <Plus className="size-3" aria-hidden />
-            {t('pelago.pipelines.sinkAddCard', 'Card')}
+            {t('pelago.pipelines.sinkAddCard', 'Card on Home')}
           </Button>
           <Button
             type="button"
@@ -139,7 +139,7 @@ export function PelagoPipelineSinksEditor({
             disabled={sinks.length >= 6}
           >
             <Plus className="size-3" aria-hidden />
-            {t('pelago.pipelines.sinkAddMemory', 'Memory')}
+            {t('pelago.pipelines.sinkAddMemory', 'Remember it')}
           </Button>
           <Button
             type="button"
@@ -149,7 +149,7 @@ export function PelagoPipelineSinksEditor({
             disabled={sinks.length >= 6}
           >
             <Plus className="size-3" aria-hidden />
-            {t('pelago.pipelines.sinkAddIm', 'IM')}
+            {t('pelago.pipelines.sinkAddIm', 'Message me')}
           </Button>
           <Button
             type="button"
@@ -159,7 +159,7 @@ export function PelagoPipelineSinksEditor({
             disabled={sinks.length >= 6}
           >
             <Plus className="size-3" aria-hidden />
-            {t('pelago.pipelines.sinkAddFile', 'File')}
+            {t('pelago.pipelines.sinkAddFile', 'Save as a file')}
           </Button>
         </div>
       </div>
@@ -249,7 +249,7 @@ export function PelagoPipelineSinksEditor({
                     density="compact"
                     aria-label={t('pelago.pipelines.sinkImTitle', 'IM title template')}
                     value={sink.titleTemplate ?? ''}
-                    placeholder={t('pelago.pipelines.sinkImTitle', 'IM title template (optional)')}
+                    placeholder={t('pelago.pipelines.sinkImTitle', 'IM title template')}
                     onChange={(e) =>
                       updateAt(idx, {
                         ...sink,

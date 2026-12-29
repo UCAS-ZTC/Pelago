@@ -114,7 +114,7 @@ export function createInitialRuleDraft(
   return {
     name: '',
     description: '',
-    eventTypes: ['automation.completed'],
+    eventTypes: ['automation.failed'],
     matchMode: 'all',
     maxDepth: 6,
     cooldownMs: 0,
@@ -126,7 +126,6 @@ export function createEmptyRoute(defaultBotId: string, t: Translate): ZtcEventRo
   return {
     id: `route-${Date.now().toString(36).slice(-4)}`,
     name: t('ztc.events.editor.route.emptyRouteName', 'Ask an employee when the conditions match'),
-    when: { path: 'result.ok', op: '=', value: false },
     action: {
       kind: 'wake_bot',
       botId: defaultBotId,

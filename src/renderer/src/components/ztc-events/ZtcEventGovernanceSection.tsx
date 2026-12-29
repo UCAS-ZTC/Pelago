@@ -1,6 +1,4 @@
-// Collapsible governance settings (Match Mode, Max Chain Depth, Cooldown) for ZtcEventRuleEditorDialog.
-import { ChevronDown } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+// The settings of a rule most people leave as they are: which actions run, chained rules, and a pause between runs.
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -10,51 +8,34 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { useTranslate } from '@/i18n/use-translate'
-import { cn } from '@/lib/class-names'
+import { MoreSettings } from '../automations/MoreSettings'
 
 export function ZtcEventGovernanceSection({
-  expanded,
-  onToggle,
   matchMode,
   maxDepth,
   cooldownMs,
-  onChange
+  onChange,
+  children
 }: {
-  expanded: boolean
-  onToggle: () => void
   matchMode: 'all' | 'first'
   maxDepth: number
   cooldownMs: number
   onChange: (patch: { matchMode?: 'all' | 'first'; maxDepth?: number; cooldownMs?: number }) => void
+  children?: React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
+  const changed = [matchMode !== 'all', maxDepth !== 6, cooldownMs > 0].filter(Boolean).length
 
   return (
-    <div className="flex flex-col gap-2 border-t border-border/60 pt-2">
-      <Button
-        type="button"
-        size="xs"
-        variant="ghost"
-        className="self-start"
-        aria-expanded={expanded}
-        onClick={onToggle}
-      >
-        <ChevronDown className={cn('size-3.5 transition-transform', expanded && 'rotate-180')} />
-        <span>
-          {t(
-            'ztc.events.editor.advancedToggle',
-            'Advanced Governance (Match Mode / Depth / Cooldown)'
-          )}
-        </span>
-      </Button>
-
-      {expanded ? (
+    <div className="border-t border-border/60 pt-2">
+      <MoreSettings changed={changed}>
+        {children}
         <div className="@container">
           <div className="grid grid-cols-1 gap-2 @sm:grid-cols-3">
-            <div className="flex flex-col gap-1">
-              <label className="text-2xs font-medium text-muted-foreground">
-                {t('ztc.events.editor.matchMode', 'Match Mode')}
-              </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-2xs font-medium text-muted-foreground">
+                {t('ztc.events.editor.matchMode', 'With several actions')}
+              </span>
               <Select
                 value={matchMode}
                 onValueChange={(value) =>
@@ -66,18 +47,18 @@ export function ZtcEventGovernanceSection({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">
-                    {t('ztc.events.editor.matchAll', 'Run all matching routes')}
+                    {t('ztc.events.editor.matchAll', 'Do every one that fits')}
                   </SelectItem>
                   <SelectItem value="first">
-                    {t('ztc.events.editor.matchFirst', 'Stop after first match')}
+                    {t('ztc.events.editor.matchFirst', 'Do only the first that fits')}
                   </SelectItem>
                 </SelectContent>
               </Select>
-            </div>
-            <div className="flex flex-col gap-1">
-              <label className="text-2xs font-medium text-muted-foreground">
-                {t('ztc.events.editor.maxDepth', 'Max Chain Depth')}
-              </label>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-2xs font-medium text-muted-foreground">
+                {t('ztc.events.editor.maxDepth', 'Rules that may start each other')}
+              </span>
               <Input
                 density="compact"
                 type="number"
@@ -88,22 +69,24 @@ export function ZtcEventGovernanceSection({
                   onChange({ maxDepth: Math.max(1, Math.min(12, Number(e.target.value) || 6)) })
                 }
               />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label className="text-2xs font-medium text-muted-foreground">
-                {t('ztc.events.editor.cooldownMs', 'Cooldown (ms)')}
-              </label>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-2xs font-medium text-muted-foreground">
+                {t('ztc.events.editor.cooldownSeconds', 'Seconds to wait before it runs again')}
+              </span>
               <Input
                 density="compact"
                 type="number"
                 min={0}
-                value={String(cooldownMs)}
-                onChange={(e) => onChange({ cooldownMs: Math.max(0, Number(e.target.value) || 0) })}
+                value={String(cooldownMs / 1000)}
+                onChange={(e) =>
+                  onChange({ cooldownMs: Math.round(Math.max(0, Number(e.target.value) || 0) * 1000) })
+                }
               />
-            </div>
+            </label>
           </div>
         </div>
-      ) : null}
+      </MoreSettings>
     </div>
   )
 }

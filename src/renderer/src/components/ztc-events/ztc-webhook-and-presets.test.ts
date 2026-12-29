@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // Unit tests for Windows PowerShell local webhook snippets, default port alignment, preset matching & patch_card input deduplication.
 import { createElement } from 'react'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   buildLocalWebhookCurlSnippet,
@@ -106,6 +106,7 @@ describe('ZTC Local Webhook snippet formatting, preset matching & route action f
         onChange: vi.fn()
       })
     )
+    fireEvent.click(screen.getByRole('button', { name: 'More settings' }))
     expect(screen.getAllByLabelText('Chart seriesId')).toHaveLength(1)
   })
 

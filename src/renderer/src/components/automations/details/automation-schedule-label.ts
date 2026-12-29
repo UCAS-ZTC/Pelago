@@ -3,9 +3,24 @@ import {
   formatAutomationScheduleTime,
   type AutomationScheduleDescriptor
 } from '../../../../../shared/automations/scheduling/automation-schedules'
-import { translate } from '@/i18n/i18n'
+import { getIntlLocale, translate } from '@/i18n/i18n'
+import { uiDateTimeFormat } from '@/i18n/ui-intl-formatters'
 import type { Translate } from '@/i18n/use-translate'
 import { getUiWeekdayNames } from '@/i18n/weekday-names'
+
+const CLOCK = { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' } as const
+
+/** The clock as the interface language writes it. English is spoken where 9:00 PM and 21:00 are both
+ *  usual, so there the computer's region decides. */
+export function formatUiScheduleTime(
+  hour: number,
+  minute: number,
+  intlLocale: string = getIntlLocale()
+): string {
+  return intlLocale.startsWith('en')
+    ? formatAutomationScheduleTime(hour, minute)
+    : uiDateTimeFormat(CLOCK, intlLocale).format(Date.UTC(2000, 0, 1, hour, minute))
+}
 
 /** Translate whole schedule sentences for locale grammar; the shared English formatter also serves the CLI. */
 export function formatUiAutomationScheduleDescriptor(
@@ -29,7 +44,7 @@ export function formatUiAutomationScheduleDescriptor(
       { minute: String(descriptor.minute).padStart(2, '0') }
     )
   }
-  const time = formatAutomationScheduleTime(descriptor.hour, descriptor.minute)
+  const time = formatUiScheduleTime(descriptor.hour, descriptor.minute, intlLocale)
   if (descriptor.kind === 'daily') {
     return t(
       'auto.components.automations.automation.schedule.label.280ccd2701',

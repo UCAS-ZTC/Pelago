@@ -156,7 +156,7 @@ export function ZtcEventRuleTrustAlertBar({
         >
           <ShieldCheck className="size-3" aria-hidden />
           <span>
-            {t('ztc.events.editor.trustGuard.enableAllBtn', 'Enable opt-in for all')}
+            {t('ztc.events.editor.trustGuard.enableAllBtn', 'Enable opt-in for all actions')}
           </span>
         </Button>
       )}

@@ -97,15 +97,17 @@ export function AutomaticWorkRowView({
         {who}
       </span>
       {showHost ? <span /> : null}
-      {on && nextAt === null ? (
+      {!on ? (
+        <span className="text-muted-foreground">{t('pelago.automatic.off', 'Off')}</span>
+      ) : nextAt === null ? (
         <span className="text-muted-foreground" aria-hidden>
           –
         </span>
       ) : (
         <AutomationListNextRunCell
-          enabled={on}
+          enabled
           nextRunLabel={formatAutomationNextRun(nextAt, now, t, intlLocale)}
-          nextRunTitle={nextAt === null ? undefined : formatAutomationDateTime(nextAt, t, intlLocale)}
+          nextRunTitle={formatAutomationDateTime(nextAt, t, intlLocale)}
         />
       )}
       {last ? (

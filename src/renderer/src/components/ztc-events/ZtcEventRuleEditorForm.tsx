@@ -5,7 +5,7 @@ import { usePelagoUnsavedConfirm } from '@/components/settings/bots/ztc-shared/u
 import { Button } from '@/components/ui/button'
 import { DialogFooter } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { useTranslate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { ownBotHost } from '@/lib/bot-hosts'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { Automation } from '../../../../shared/automations/automation-definition'
@@ -33,6 +33,7 @@ import {
   ZtcEventRuleTrustAlertBar
 } from './ZtcEventRuleTrustAlertBar'
 import { ZtcEventTypesField } from './ZtcEventTypesField'
+import { suggestRuleName } from './suggest-rule-name'
 import { upsertZtcEventRule, type ZtcEventsRpcTarget } from './ztc-events-client'
 
 export function ZtcEventRuleEditorForm({
@@ -71,8 +72,10 @@ export function ZtcEventRuleEditorForm({
   onSaved: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const intlLocale = useIntlLocale()
   const confirmDiscard = usePelagoUnsavedConfirm()
-  const firstBotId = bots[0]?.id ?? ''
+  // Someone at work who can look into things; the first on the list may be paused.
+  const firstBotId = pickTriageBot(bots)?.id ?? ''
   const [draft, setDraft] = useState<ZtcRuleDraft>(() =>
     editing
       ? createInitialRuleDraft(editing, firstBotId, t)
@@ -80,14 +83,6 @@ export function ZtcEventRuleEditorForm({
         ? structuredClone(initialDraft)
         : createInitialRuleDraft(null, firstBotId, t)
   )
-  const [showAdvanced, setShowAdvanced] = useState(() => {
-    const seed = editing ?? initialDraft
-    return (
-      seed !== null &&
-      seed !== undefined &&
-      (seed.matchMode !== 'all' || seed.maxDepth !== 6 || seed.cooldownMs > 0)
-    )
-  })
   const [customTopic, setCustomTopic] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [fetchedPipelines, setFetchedPipelines] = useState<PelagoPipelineDefinition[]>([])
@@ -156,17 +151,17 @@ export function ZtcEventRuleEditorForm({
     onDirtyChange(isDirty)
   }, [isDirty, onDirtyChange])
 
-  const presets = buildZtcEventPresets(firstBotId, t, pickTriageBot(bots)?.id)
+  const presets = buildZtcEventPresets(firstBotId, t)
 
   const handleApplyPreset = async (presetDraft: ZtcRuleDraft) => {
     if (isDirty) {
       const ok = await confirmDiscard({
-        title: t('ztc.events.editor.applyPresetTitle', 'Replace current edits with preset?'),
+        title: t('ztc.events.editor.applyPresetTitle', 'Use this template?'),
         description: t(
           'ztc.events.editor.applyPresetDesc',
-          'Applying this preset will overwrite your unsaved event rule edits.'
+          'It replaces what you entered.'
         ),
-        confirmLabel: t('ztc.events.editor.applyPresetConfirm', 'Apply preset')
+        confirmLabel: t('ztc.events.editor.applyPresetConfirm', 'Use template')
       })
       if (!ok) {
         return
@@ -208,8 +203,10 @@ export function ZtcEventRuleEditorForm({
     }))
   }
 
+  const ruleName = draft.name.trim() || suggestRuleName(draft, bots, { t, intlLocale })
+
   const handleSave = async () => {
-    if (!draft.name.trim()) {
+    if (!ruleName) {
       setError(t('ztc.events.editor.nameRequired', 'Rule name is required.'))
       return
     }
@@ -220,9 +217,16 @@ export function ZtcEventRuleEditorForm({
       setError(
         t(
           'ztc.events.editor.notifyImMessageRequired',
-          'IM notification message template cannot be empty.'
+          'Enter what the message says.'
         )
       )
+      return
+    }
+    const emptySearch = draft.routes.some(
+      ({ when }) => when && 'op' in when && when.op === 'contains' && when.value === ''
+    )
+    if (emptySearch) {
+      setError(t('ztc.events.editor.containsRequired', 'Enter the text to look for in the result.'))
       return
     }
     onSavingChange(true)
@@ -233,7 +237,7 @@ export function ZtcEventRuleEditorForm({
           await upsertZtcEventRule(
             {
               ...(draft.id ? { id: draft.id } : {}),
-              name: draft.name.trim(),
+              name: ruleName,
               ...(draft.description.trim() ? { description: draft.description.trim() } : {}),
               eventTypes: draft.eventTypes,
               matchMode: draft.matchMode,
@@ -279,7 +283,7 @@ export function ZtcEventRuleEditorForm({
       {!editing ? (
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-2xs font-medium text-muted-foreground">
-            {t('ztc.events.editor.presetsLabel', 'Presets:')}
+            {t('ztc.events.editor.presetsLabel', 'Start from:')}
           </span>
           {presets.map((preset) => (
             <Button
@@ -295,37 +299,18 @@ export function ZtcEventRuleEditorForm({
         </div>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <div className="flex flex-col gap-1">
-          <label className="text-xs font-medium text-foreground">
-            {t('ztc.events.editor.ruleName', 'Rule Name')}
-          </label>
-          <Input
-            density="compact"
-            disabled={saving}
-            value={draft.name}
-            onChange={(e) => setDraft((p) => ({ ...p, name: e.target.value }))}
-            placeholder={t(
-              'ztc.events.editor.ruleNamePlaceholder',
-              'For example: ask an employee when the score is below 90'
-            )}
-          />
-        </div>
-        <div className="flex flex-col gap-1">
-          <label className="text-xs font-medium text-foreground">
-            {t('ztc.events.editor.description', 'Description (optional)')}
-          </label>
-          <Input
-            density="compact"
-            disabled={saving}
-            value={draft.description}
-            onChange={(e) => setDraft((p) => ({ ...p, description: e.target.value }))}
-            placeholder={t(
-              'ztc.events.editor.descriptionPlaceholder',
-              'What this rule coordinates'
-            )}
-          />
-        </div>
+      <div className="flex flex-col gap-1">
+        <label className="text-xs font-medium text-foreground">
+          {t('ztc.events.editor.ruleName', 'Name (optional)')}
+        </label>
+        <Input
+          density="compact"
+          disabled={saving}
+          aria-label={t('ztc.events.editor.ruleName', 'Name (optional)')}
+          value={draft.name}
+          onChange={(e) => setDraft((p) => ({ ...p, name: e.target.value }))}
+          placeholder={ruleName}
+        />
       </div>
 
       <ZtcEventTypesField
@@ -340,9 +325,7 @@ export function ZtcEventRuleEditorForm({
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
           <label className="text-xs font-medium text-foreground">
-            {t('ztc.events.editor.routesTitle', 'Conditional Routes ({{count}})', {
-              count: draft.routes.length
-            })}
+            {t('ztc.events.editor.doTitle', '2. What should happen?')}
           </label>
           <Button
             size="xs"
@@ -353,7 +336,7 @@ export function ZtcEventRuleEditorForm({
             }
           >
             <Plus className="size-3.5" />
-            <span>{t('ztc.events.editor.addRoute', 'Add Route')}</span>
+            <span>{t('ztc.events.editor.addRoute', 'Add another')}</span>
           </Button>
         </div>
 
@@ -382,13 +365,20 @@ export function ZtcEventRuleEditorForm({
       </div>
 
       <ZtcEventGovernanceSection
-        expanded={showAdvanced}
-        onToggle={() => setShowAdvanced((prev) => !prev)}
         matchMode={draft.matchMode}
         maxDepth={draft.maxDepth}
         cooldownMs={draft.cooldownMs}
         onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
-      />
+      >
+        <Input
+          density="compact"
+          disabled={saving}
+          value={draft.description}
+          onChange={(e) => setDraft((p) => ({ ...p, description: e.target.value }))}
+          aria-label={t('ztc.events.editor.description', 'Description (optional)')}
+          placeholder={t('ztc.events.editor.description', 'Description (optional)')}
+        />
+      </ZtcEventGovernanceSection>
 
       <ZtcEventRuleTrustAlertBar
         summary={formTrustSummary}
