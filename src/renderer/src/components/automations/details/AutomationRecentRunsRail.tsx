@@ -15,6 +15,7 @@ import { AutomationOwnerConflictNotice } from '../hosts/AutomationOwnerConflictN
 import type { AutomationActionNotice } from '../hosts/automation-row-action-dispatch'
 import type { AutomationHostRecoveryAction } from '../hosts/automation-host-status-descriptors'
 import { formatAutomationRunLabel } from '../runs/automation-run-identity-label'
+import { wasRunStopped } from '../../../../../shared/automations/history/automation-run-stopped'
 import { AutomationRunStatusDot } from '../runs/AutomationRunStatusDot'
 
 const RECENT_RUN_LIMIT = 8
@@ -82,19 +83,19 @@ export function AutomationRecentRunsRail({
                     onClick={() => onOpenRun(run)}
                     className="flex w-full min-w-0 items-center gap-2 px-4 py-2 text-left text-[13px] transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50"
                   >
-                    <AutomationRunStatusDot status={run.status} />
+                    <AutomationRunStatusDot run={run} />
                     <span className="min-w-0 flex-1 truncate">
                       {formatAutomationRunLabel(run, t, intlLocale)}
                       {showStatus ? (
                         <span
                           className={cn(
                             'ml-1.5',
-                            run.status === 'dispatch_failed'
+                            run.status === 'dispatch_failed' && !wasRunStopped(run)
                               ? 'text-destructive'
                               : 'text-muted-foreground'
                           )}
                         >
-                          {getAutomationRunStatusLabel(run.status, t)}
+                          {getAutomationRunStatusLabel(run.status, t, wasRunStopped(run))}
                         </span>
                       ) : null}
                     </span>

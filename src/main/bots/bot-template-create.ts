@@ -24,7 +24,12 @@ export type BotTemplateCreateDeps = BotPackageApplyDeps & {
 export function templatePackage(
   template: BotTemplate,
   keptSkills: readonly string[],
-  options?: { language?: 'zh' | 'zh-Hant' | 'en'; shownName?: string }
+  options?: {
+    language?: 'zh' | 'zh-Hant' | 'en'
+    shownName?: string
+    /** The schedules' names as the owner read them, by schedule id. */
+    scheduleNames?: Readonly<Record<string, string>>
+  }
 ): BotPackageApply {
   const kept = new Set(keptSkills)
   const displayName = options?.shownName?.trim() || template.name
@@ -34,6 +39,8 @@ export function templatePackage(
       : options?.language === 'zh-Hant'
         ? ' (Respond and write all deliverables in Traditional Chinese unless asked otherwise.)'
         : ''
+  const scheduleName = ({ id, what }: BotTemplate['schedules'][number]): string =>
+    `${displayName}: ${options?.scheduleNames?.[id] ?? what}`
   return {
     files: template.skills
       .filter((skill) => kept.has(skill))
@@ -43,7 +50,7 @@ export function templatePackage(
       })),
     tools: [],
     schedules: template.schedules.map((schedule) => ({
-      name: `${displayName}: ${schedule.what}`,
+      name: scheduleName(schedule),
       prompt: `${schedule.prompt}${langSuffix}`,
       rrule: schedule.rrule
     })),
@@ -52,7 +59,7 @@ export function templatePackage(
       firstSteps: `${template.firstChat}${langSuffix}`,
       connectors: [...template.connectors],
       toolsToSignIn: [],
-      schedulesOff: template.schedules.map((schedule) => `${displayName}: ${schedule.what}`),
+      schedulesOff: template.schedules.map(scheduleName),
       eventsSuggested: template.events.map(({ name, source, event, prompt }) => ({
         name,
         source,
@@ -84,7 +91,11 @@ export function botTemplateCreation(
       applyBotPackage(
         deps,
         bot,
-        templatePackage(template, fromTemplate.skills, { language, shownName })
+        templatePackage(template, fromTemplate.skills, {
+          language,
+          shownName,
+          scheduleNames: fromTemplate.scheduleNames
+        })
       )
   }
 }

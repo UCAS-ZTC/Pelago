@@ -40,7 +40,7 @@ import { BOTS_TEMPLATES_RUNTIME_CAPABILITY } from '../../../../shared/bot-runtim
 import { useBotHostHas } from '@/lib/bot-host-status'
 import { DEFAULT_BOT_AVATAR_COLOR } from '../../../../shared/bots/bot-avatar-color'
 import { botTemplate, type BotTemplateSkill } from '../../../../shared/bots/bot-templates'
-import { botTemplateWord } from '../../../../shared/bots/bot-template-text'
+import { botTemplateNamesShown } from '../../../../shared/bots/bot-template-text'
 import { NewBotTemplateParts } from './NewBotTemplateParts'
 import { NewBotProposalFields, NewBotTakesOver } from './NewBotProposalFields'
 import { NewBotPurposeField } from './NewBotPurposeField'
@@ -195,7 +195,7 @@ export function NewBotDialog({
                   {
                     templatePackages,
                     skills: [...kept],
-                    templateNameShown: template ? botTemplateWord(template, 'name', t) : undefined
+                    ...botTemplateNamesShown(template, t)
                   }
                 )
               : { name: trimmedName }),

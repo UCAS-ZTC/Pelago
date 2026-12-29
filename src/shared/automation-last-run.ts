@@ -22,9 +22,12 @@ export function indexLatestAutomationRuns<
   return latest
 }
 
-export function getToneForAutomationRunStatus(status: AutomationRunStatus): AutomationLastRunTone {
+export function getToneForAutomationRunStatus(
+  status: AutomationRunStatus,
+  stopped = false
+): AutomationLastRunTone {
   if (status === 'dispatch_failed') {
-    return 'failed'
+    return stopped ? 'skipped' : 'failed'
   }
   if (status === 'completed') {
     return 'succeeded'

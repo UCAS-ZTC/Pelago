@@ -5,6 +5,7 @@ import {
   isFinalAutomationRunStatus,
   type AutomationRun
 } from '../../../shared/automations/history/automation-run'
+import { wasRunStopped } from '../../../shared/automations/history/automation-run-stopped'
 import { quietBotResultText } from '../../../shared/bot-quiet-result'
 import { sanitizePelagoUserText } from '../../../shared/i18n/pelago-brand-copy'
 import type { EventWordsLocale } from '../../../shared/ztc-events/ztc-event-result-words'
@@ -60,7 +61,6 @@ export function turnFailureOwner(
     : {}
 }
 
-const STOPPED_BY_SOMEBODY = new Set(['stopped', 'runCancelled'])
 const SKIPPED_ON_PURPOSE = new Set<AutomationRun['status']>([
   'skipped_precheck',
   'skipped_missed',
@@ -70,7 +70,7 @@ const SKIPPED_ON_PURPOSE = new Set<AutomationRun['status']>([
 /** A run somebody stopped, or one that was skipped because its check said so, the computer was off or the
  *  employee is paused: nothing went wrong, so nobody is called to look into it. */
 export function runNeedsNoAttention(run: Pick<AutomationRun, 'status' | 'errorCode'>): boolean {
-  return SKIPPED_ON_PURPOSE.has(run.status) || STOPPED_BY_SOMEBODY.has(run.errorCode ?? '')
+  return SKIPPED_ON_PURPOSE.has(run.status) || wasRunStopped(run)
 }
 
 const EARLIER_RUNS_SHOWN = 3

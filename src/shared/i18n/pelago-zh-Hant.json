@@ -1721,6 +1721,9 @@
         },
         "recentRuns": {
           "allRuns_one": "全部 {{count}} 次執行"
+        },
+        "automationPageParts": {
+          "runStatusStopped": "已停止"
         }
       },
       "activity": {

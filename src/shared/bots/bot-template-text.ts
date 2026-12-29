@@ -81,6 +81,24 @@ export function botTemplateScheduleWords(
   }
 }
 
+/** What the owner read on the template's page, for the host to name the employee's things by. */
+export function botTemplateNamesShown(
+  template: BotTemplate | null | undefined,
+  t: Translate
+): { templateNameShown?: string; scheduleNames?: Record<string, string> } {
+  return template
+    ? {
+        templateNameShown: botTemplateWord(template, 'name', t),
+        scheduleNames: Object.fromEntries(
+          template.schedules.map((schedule) => [
+            schedule.id,
+            botTemplateScheduleWords(template, schedule, t).what
+          ])
+        )
+      }
+    : {}
+}
+
 /** A template event's trigger and action, each translated after the English split. */
 export function botTemplateEventWords(
   template: BotTemplate,

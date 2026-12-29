@@ -1,4 +1,5 @@
 // The bot's automations as its Automations tab lists them, paused ones included.
+import { wasRunStopped } from '../automations/history/automation-run-stopped'
 import { indexLatestAutomationRuns } from '../automation-last-run'
 import type {
   AutomationConnectorEventTrigger,
@@ -140,6 +141,7 @@ export type BotAutomationRunFacts = Pick<
   | 'automationId'
   | 'createdAt'
   | 'status'
+  | 'errorCode'
   | 'dispatchedAt'
   | 'startedAt'
   | 'occurrenceCount'
@@ -156,7 +158,7 @@ export function buildBotAutomationRows<A extends BotAutomationRowFacts>(
     .map((automation): BotAutomationRow<A> => {
       const newest = latestRuns.get(automation.id)
       const latest = automation.enabled ? newest : undefined
-      const failing = latest?.status === 'dispatch_failed'
+      const failing = latest?.status === 'dispatch_failed' && !wasRunStopped(latest)
       const needsSignIn = latest?.status === 'skipped_needs_interactive_auth'
       return {
         key: automation.id,

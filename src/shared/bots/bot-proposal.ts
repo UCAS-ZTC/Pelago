@@ -120,6 +120,8 @@ export type ProposalCreateTarget = {
   skills?: readonly string[]
   /** The template's name as this client shows it, when it proposed the bot's name in that language. */
   templateNameShown?: string
+  /** Its schedules' names in the same language, by schedule id. */
+  scheduleNames?: Record<string, string>
   /** Active Pelago UI language for SOUL.md & first-run kickoff localization. */
   botLanguage?: 'zh' | 'zh-Hant' | 'en'
   /** From a bot's card: that card. */
@@ -146,7 +148,13 @@ export function proposalCreateParams(
     ...(proposal.worktrees?.length ? { handOff: proposal.worktrees } : {}),
     seed,
     ...(template && target.templatePackages
-      ? { fromTemplate: { id: template.id, skills: [...(target.skills ?? template.skills)] } }
+      ? {
+          fromTemplate: {
+            id: template.id,
+            skills: [...(target.skills ?? template.skills)],
+            ...(target.scheduleNames ? { scheduleNames: target.scheduleNames } : {})
+          }
+        }
       : {}),
     ...(template && target.templateNameShown
       ? { templateNameShown: target.templateNameShown }

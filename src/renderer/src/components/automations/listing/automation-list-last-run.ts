@@ -6,6 +6,7 @@ import {
   type AutomationRun,
   type AutomationRunStatus
 } from '../../../../../shared/automations/history/automation-run'
+import { wasRunStopped } from '../../../../../shared/automations/history/automation-run-stopped'
 import type { ExternalAutomationJob } from '../../../../../shared/automations/external/external-automation'
 import {
   formatAutomationDateTime,
@@ -39,6 +40,7 @@ export function getAutomationRowLastRunSnapshot(
     automation: Automation
     usageSummary: {
       lastRunStatus?: AutomationRunStatus | null
+      lastRunStopped?: true
       lastRunAt?: number | null
       lastRunListedAt?: number | null
     } | null
@@ -47,6 +49,7 @@ export function getAutomationRowLastRunSnapshot(
 ): AutomationLastRunSnapshot {
   const status = row.usageSummary?.lastRunStatus
   if (status) {
+    const stopped = row.usageSummary?.lastRunStopped === true
     return {
       // Why: rows, rail and run pages name a run by its slot; older hosts only send lastRunAt.
       at:
@@ -54,8 +57,8 @@ export function getAutomationRowLastRunSnapshot(
         row.usageSummary?.lastRunAt ??
         row.automation.lastRunAt ??
         null,
-      tone: getToneForAutomationRunStatus(status),
-      statusLabel: getAutomationRunStatusLabel(status, t)
+      tone: getToneForAutomationRunStatus(status, stopped),
+      statusLabel: getAutomationRunStatusLabel(status, t, stopped)
     }
   }
   return getLocalAutomationLastRunSnapshot(row.automation, undefined, t)
@@ -67,10 +70,11 @@ export function getLocalAutomationLastRunSnapshot(
   t?: Translate
 ): AutomationLastRunSnapshot {
   if (lastRun) {
+    const stopped = wasRunStopped(lastRun)
     return {
       at: getAutomationRunListedAt(lastRun),
-      tone: getToneForAutomationRunStatus(lastRun.status),
-      statusLabel: getAutomationRunStatusLabel(lastRun.status, t)
+      tone: getToneForAutomationRunStatus(lastRun.status, stopped),
+      statusLabel: getAutomationRunStatusLabel(lastRun.status, t, stopped)
     }
   }
   if (automation.lastRunAt) {

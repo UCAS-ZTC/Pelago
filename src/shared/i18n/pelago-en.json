@@ -1485,6 +1485,11 @@
             "64fb057667": "Teaches agents the pelago emulator commands for this worktree."
           }
         }
+      },
+      "automations": {
+        "automationPageParts": {
+          "runStatusStopped": "Stopped"
+        }
       }
     },
     "hooks": {

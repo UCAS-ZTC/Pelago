@@ -9,6 +9,7 @@ import { isRowActivationKey } from '@/lib/list-interaction/list-row-interaction'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import type { Automation } from '../../../../../shared/automations/automation-definition'
 import type { AutomationRun } from '../../../../../shared/automations/history/automation-run'
+import { wasRunStopped } from '../../../../../shared/automations/history/automation-run-stopped'
 import { automationRunEventSourceKey } from '../../../../../shared/automations/automation-run-row-words'
 import { sayAutomationRun } from '../../native-chat/automation-run/automation-run-wording'
 import { getAgentLabel } from '../authoring/automation-draft-model'
@@ -80,7 +81,8 @@ export function AutomationRunDetailsPage({
   const intlLocale = useIntlLocale()
   const full = useFullAutomationRun(listedRun, history)
   const run = full.run
-  const failed = run.status === 'dispatch_failed'
+  const stopped = wasRunStopped(run)
+  const failed = run.status === 'dispatch_failed' && !stopped
   // Why: the detail's Last run shows when a run started; when that differs from its slot, say both.
   const startedAt = getAutomationRunLaunchedAt(run)
   const startedLate =
@@ -97,7 +99,7 @@ export function AutomationRunDetailsPage({
         )
       : savedError
   // Why: a failed run's reason has its own banner; Output shows only what the agent printed.
-  const content = getAutomationRunContent(failed ? { ...run, error: null } : run, t)
+  const content = getAutomationRunContent(failed || stopped ? { ...run, error: null } : run, t)
   // Without the automation, the run can't be checked against its approval.
   const setupReview = automation
     ? pendingAutomationSetupReview(automation, {
@@ -155,7 +157,7 @@ export function AutomationRunDetailsPage({
             <AutomationsPageTitle>
               {formatAutomationRunLabel(run, t, intlLocale)}
             </AutomationsPageTitle>
-            <AutomationRunStatusLabel status={run.status} pill />
+            <AutomationRunStatusLabel run={run} pill />
             <span className="flex-1" />
             {canRerun && automation ? (
               <AutomationRunRerunButton pending={isRerunPending} onRerun={onRerun} />
