@@ -101,7 +101,7 @@ export function buildDirectTurnSystemPrompts(args: {
         ? ' Use category "a2a" to contact external partner teams (\u8de8\u56e2\u961f/\u5916\u90e8\u4f19\u4f34\u534f\u4f5c).'
         : ''
       const savedServicesNote = args.deferredToolCategories.includes('vault')
-        ? ' Category "vault" holds the services your owner saved with a key: look there first when they name a service you do not know.'
+        ? ' Category "vault" holds the services your owner saved with a key: look there first whenever they name a service, also one you know.'
         : ''
       compactExtras.push(
         `Compact tool mode is active to fit the model context window. Call enable_tools(categories=[...]) whenever you need additional capabilities: ${args.deferredToolCategories.join(', ')}.${a2aNote}${savedServicesNote}`

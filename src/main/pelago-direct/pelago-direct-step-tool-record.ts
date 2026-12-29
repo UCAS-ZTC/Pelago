@@ -19,8 +19,9 @@ import { PTC_TOOL_NAME } from './ptc/pelago-direct-ptc-types'
 
 /** They only open or bundle other calls, which are counted themselves. */
 const NOT_A_CALL: ReadonlySet<string> = new Set([ENABLE_TOOLS_TOOL_NAME, PTC_TOOL_NAME])
-/** Moving about and printing is not using a program. */
+/** Moving about, printing and Pelago's own commands are not using a program of the owner. */
 const SHELL_WORDS: ReadonlySet<string> = new Set([
+  'pelago', 'orca', 'orca-dev',
   'cd', 'echo', 'pwd', 'ls', 'dir', 'cat', 'type', 'printf', 'set', 'export', 'true', 'false', 'sleep',
   'start-sleep', 'write-output', 'write-host', 'get-content', 'get-childitem', 'set-location'
 ])

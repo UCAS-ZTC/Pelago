@@ -20,7 +20,7 @@ export const PELAGO_DIRECT_VAULT_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'vault_list_credentials',
     description:
-      'List the services your owner saved with a key, each with how to use it (howToUse), the address to call (callMethod, callAddress) and what runs without asking. Look here first when your owner names a service you do not know. Holds non-secret metadata for local Credential Archive entries authorized for this employee or department (alias, id, service, login identifier, allowed hosts, auth scheme including Bearer/Header/Dual-Header/OAuth2, GraphQL read-only support, and write permission). Plaintext secrets are NEVER returned.',
+      'List the services your owner saved with a key, each with how to use it (howToUse), the address to call (callMethod, callAddress) and what runs without asking. Look here first whenever your owner names a service, also one you know. Holds non-secret metadata for local Credential Archive entries authorized for this employee or department (alias, id, service, login identifier, allowed hosts, auth scheme including Bearer/Header/Dual-Header/OAuth2, GraphQL read-only support, and write permission). Plaintext secrets are NEVER returned.',
     inputSchema: {
       type: 'object',
       properties: {}

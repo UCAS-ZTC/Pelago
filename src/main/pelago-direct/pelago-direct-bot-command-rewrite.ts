@@ -1,6 +1,10 @@
 // A `pelago bot ...` command an employee may run freely, refused only for how its text is written. The owner
 // cannot judge that, so the model is told how to write it. The command is never run in its repaired form.
 import { isSafeSingleGovernedBotCommand } from './pelago-direct-bot-report-command'
+import { isEmployeeToolCommand } from './pelago-direct-engine-commands'
+
+const isGoverned = (command: string): boolean =>
+  isSafeSingleGovernedBotCommand(command) || isEmployeeToolCommand(command)
 
 function withoutUnsafeText(command: string): string {
   return command
@@ -12,8 +16,9 @@ function withoutUnsafeText(command: string): string {
 
 export function isRewritableBotCommand(command: string): boolean {
   return (
-    !isSafeSingleGovernedBotCommand(command) &&
-    isSafeSingleGovernedBotCommand(withoutUnsafeText(command))
+    !isGoverned(command) &&
+    // Escaped quotes inside a quoted text leave two quotes side by side once they are plain.
+    (isGoverned(withoutUnsafeText(command)) || isGoverned(withoutUnsafeText(command.replace(/\\["']/g, ''))))
   )
 }
 

@@ -113,7 +113,7 @@ describe.each(['pelago-direct', 'antigravity', 'codex'] as const)('on %s', (agen
   it('is told in one sentence where the saved services are', () => {
     const lines = engineToolLines(agent, 'pelago').filter((line) => line.includes('your owner saved'))
     expect(lines).toHaveLength(1)
-    expect(lines[0]).toMatch(/how to use it.*look there first when your owner names a service you do not know/)
+    expect(lines[0]).toMatch(/how to use it.*look there first whenever your owner names a service, also one you know/)
     expect(lines[0]).toContain(agent === 'pelago-direct' ? 'vault_list_credentials' : 'pelago bot vault list')
   })
 })

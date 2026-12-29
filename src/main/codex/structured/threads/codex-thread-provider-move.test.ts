@@ -85,7 +85,8 @@ describe('a Codex chat whose employee moved to another model provider', () => {
 
   it('resumes the thread itself while the provider stays the same', async () => {
     const managed = codexWith({ provider: 'pelago', configured: ['pelago'] })
-    expect(await managed.open({ modelProvider: 'pelago' })).toMatchObject({ threadId: 't1' })
+    expect(await managed.open({ model: 'group/gm', modelProvider: 'pelago' })).toMatchObject({ threadId: 't1' })
+    expect(managed.sent[0]!.params).toMatchObject({ model: 'group/gm' })
     const login = codexWith({ provider: 'openai', configured: ['openai'] })
     expect(await login.open({})).toMatchObject({ threadId: 't1' })
     expect([...managed.sent, ...login.sent].map((call) => call.method)).toEqual([

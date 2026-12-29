@@ -1,4 +1,5 @@
 import { BoundedMap } from '../../../../shared/collections/bounded-map'
+import { isRemarkOnManagedModel } from '../launch/codex-managed-provider'
 import {
   CODEX_JOURNAL_ADMITTED,
   type CodexJournalTranslationAdmission
@@ -28,6 +29,9 @@ export class CodexStartupWarnings {
   ): CodexJournalTranslationAdmission {
     if (!PAIRED_KINDS.has(kind)) {
       return appendRow()
+    }
+    if (isRemarkOnManagedModel(text.trim())) {
+      return CODEX_JOURNAL_ADMITTED
     }
     // configWarning keeps the raw summary while warning rows are trimmed.
     const key = `${threadId}\0${text.trim()}`

@@ -141,8 +141,13 @@ export async function openCodexThread(
   if (!resumeThreadId) {
     opened = await startThread()
   } else {
-    // Omitting model preserves the resumed thread's model, provider and effort.
-    const resumeParams = { threadId: resumeThreadId, ...threadSettings }
+    // Omitting model preserves the resumed thread's model, provider and effort. A chat on the Model Routing
+    // Center goes on under the name of the model it runs on now.
+    const resumeParams = {
+      threadId: resumeThreadId,
+      ...threadSettings,
+      ...(launch.modelProvider && launch.model ? { model: launch.model } : {})
+    }
     const fork = (loaded: boolean): Promise<unknown> => {
       throwIfSignalAborted(signal)
       forkedFromThreadId = resumeThreadId

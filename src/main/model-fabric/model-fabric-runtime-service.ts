@@ -149,6 +149,7 @@ export class ModelFabricRuntimeService {
         upstreamProtocol: primaryTarget.provider.protocol,
         gatewayBaseUrl: grant.baseUrl,
         token: grant.token,
+        modelId: params.selection.modelId,
         onRejected: () => this.revokeIfTokenMatches(params.sessionId, grant.token)
       })
     } catch (error) {
