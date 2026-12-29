@@ -25,7 +25,16 @@ const FAILURE_EVENT_TYPES = new Set<string>([
   'delegation.rejected'
 ])
 
+/** The run stopped on purpose: it waits for a yes, or the owner paused it. */
+const PLANNED_PAUSES = new Set(['human_approval', 'owner_paused'])
+
 export function isDigestFailure(event: Pick<ZtcEventEnvelope, 'type' | 'result'>): boolean {
+  if (
+    event.type === 'pipeline.run.paused' &&
+    PLANNED_PAUSES.has(eventTextAt(event.result, 'pausedReason'))
+  ) {
+    return false
+  }
   if (event.type.endsWith('.failed') || FAILURE_EVENT_TYPES.has(event.type)) {
     return true
   }

@@ -19,7 +19,7 @@ import type {
   PelagoPipelineRun
 } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import { isQuietHeartbeatText } from '../../../../shared/ztc-bots/pelago-attention-triage'
-import { delegationNeedsOwner } from '../../../../shared/ztc-bots/pelago-owner-attention'
+import { delegationAsksOwner } from '../../../../shared/ztc-bots/pelago-owner-attention'
 import type { ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
 import type { ZtcEventEnvelope, ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
 import { PelagoDepartmentEfficiencyCard } from '../pelago-org/PelagoDepartmentEfficiencyCard'
@@ -156,7 +156,7 @@ export function PelagoHomeBentoView(props: {
     ACTIVE_DELEGATION_STATUSES.has(d.status)
   ).length
   const attentionDelegationCount = delegations.filter(
-    (d) => delegationNeedsOwner(d, minute) && !(d.status === 'submitted' && isQuietHeartbeatText(d.summary ?? d.title))
+    (d) => delegationAsksOwner(d, minute)
   ).length
   const hostAccessRequestCount = accessRequests.filter((request) => request.hostId === hostId).length
   let botNeedsYouCount = 0

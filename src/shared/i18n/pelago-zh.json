@@ -9156,7 +9156,8 @@
       "sinkTokenHint": "{{prev.summary}} 代表这一步的结果，{{pipeline.name}} 代表这个流程的名称。",
       "branchMatched": "条件满足，接着做“满足条件时做”里的步骤。",
       "branchNotMatched": "条件不满足，接着做“不满足时做”里的步骤；没有就跳过。",
-      "factsFound": "{{total}} 条里有 {{found}} 条在原文中找到"
+      "factsFound": "{{total}} 条里有 {{found}} 条在原文中找到",
+      "partsFinished": "{{total}} 项同时进行，已完成 {{done}} 项"
     },
     "a2a": {
       "loadFailed": "加载跨团队 A2A 配置失败。",

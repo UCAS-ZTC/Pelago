@@ -269,6 +269,8 @@ describe('generatePelagoOperatingDigestOnHost (P2-1)', () => {
     const { imMarkdown } = await generatePelagoOperatingDigestOnHost(runtime as never, { locale: 'zh' })
     expect(imMarkdown).toContain('**近 24 小时的数字**')
     expect(imMarkdown).toContain('- **正在做的任务**：1（1 个太久没有进展）')
+    expect(imMarkdown).toContain('- **等你决定**：2（需要你处理）')
+    expect(imMarkdown).toMatch(/\*\*等你决定\*\*\n- 产品研发: Update .*\n- 产品研发: Fix release checkout/)
     expect(imMarkdown).toMatch(/\*\*最近出的问题\*\*\n- 定时任务失败 · Nightly news .*\d+月\d+日 \d+:\d\d/)
     expect(imMarkdown).not.toMatch(/tok-super-secret|automation\.failed|0b9b1f0e|委派|熔断/)
   })

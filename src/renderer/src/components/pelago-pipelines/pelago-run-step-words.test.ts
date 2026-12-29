@@ -28,6 +28,11 @@ describe('what a step came to', () => {
     )
   })
 
+  it('says how many parts are through when several ran side by side', () => {
+    const output = { ok: true, branches: { a: { summary: '{"ok":true}' } }, completedBranches: 2, totalBranches: 2 }
+    expect(stepResultWords(step({ nodeKind: 'parallel', output }), t)).toBe('{{done}} of {{total}} parts finished')
+  })
+
   it('stays the answer of an employee', () => {
     expect(stepResultWords(step({ nodeKind: 'agent_step', output: { summary: '- [x] Done' } }), t)).toBe('- [x] Done')
   })

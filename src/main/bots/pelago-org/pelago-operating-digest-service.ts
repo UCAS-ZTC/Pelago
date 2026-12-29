@@ -240,15 +240,13 @@ export async function generatePelagoOperatingDigestOnHost(
     period,
     stats: finalDigest.stats,
     problems: finalDigest.problems,
-    degraded: snapshot.degraded,
+    snapshot,
     aiNarrative,
     authorName,
     fallbackNote:
       modeRequested === 'ai' && modeUsed === 'zero_token' && fallbackReason
         ? formatDigestFallbackNote(locale, fallbackReason)
         : null,
-    pendingProposals: snapshot.pendingProposals,
-    secrets: snapshot.secrets,
     locale
   })
 

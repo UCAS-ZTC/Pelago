@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ZtcCardUpsertParams } from '../ztc-cards/ztc-card-schema'
+import type { PelagoDelegationRecord } from './pelago-delegation-contract'
 import type { PelagoModelFinopsSummary } from './pelago-model-finops-types'
 import {
   PELAGO_DIGEST_CARD_IDS,
@@ -189,7 +190,7 @@ describe('pelago-operating-digest', () => {
       completedDelegations: 1,
       activeDelegations: 1,
       stalledDelegations: 1,
-      pendingProposals: 2,
+      waitingForOwner: 3,
       totalEvents: 5,
       failureEvents: 4,
       activeRules: 1,
@@ -209,7 +210,7 @@ describe('pelago-operating-digest', () => {
     }
     const kpis = result.cardPayload.blocks.find((b) => b.id === 'digest-kpis')
     expect(kpis?.type === 'metrics' ? kpis.items : []).toEqual([
-      { label: 'Waiting for you', value: '2', delta: 'Needs your decision' },
+      { label: 'Waiting for you', value: '3', delta: 'Needs your decision' },
       { label: 'Tasks done', value: '1' },
       { label: 'Tasks under way', value: '1', delta: '1 without progress for too long' },
       { label: 'Things that went wrong', value: '5', delta: 'Listed below' },
@@ -365,6 +366,50 @@ describe('pelago-operating-digest', () => {
     }
   })
 
+  it('counts what Home shows as waiting for the owner, and no planned stop as a problem', () => {
+    const task = (id: string, status: PelagoDelegationRecord['status'], issuerBotId: string | null) => ({
+      delegationId: id,
+      title: id,
+      status,
+      issuerBotId,
+      summary: 'Finished',
+      createdAt: NOW - HOUR,
+      updatedAt: NOW - 60_000,
+      settledAt: null
+    })
+    const pause = (id: string, pausedReason: string) => ({
+      eventId: id,
+      type: 'pipeline.run.paused' as const,
+      occurredAt: NOW - HOUR,
+      payload: { pipelineName: id },
+      result: { ok: false, status: 'input-required', pausedReason }
+    })
+    const { stats, problems, cardPayload } = buildPelagoOperatingDigest({
+      period: 'daily',
+      now: NOW,
+      bots: [{ id: 'b1', name: 'A', paused: false }],
+      delegations: [
+        task('report for the owner', 'submitted', null),
+        task('report for a manager', 'submitted', 'b1'),
+        task('under way', 'in_progress', null)
+      ],
+      pendingProposalCount: 1,
+      events: [
+        pause('waits for a yes', 'human_approval'),
+        pause('paused by the owner', 'owner_paused'),
+        pause('checks kept failing', 'gate_escalated')
+      ],
+      rules: []
+    })
+    expect(stats.waitingForOwner).toBe(2)
+    expect(problems.map((problem) => problem.about)).toEqual(['checks kept failing'])
+    const tiles = cardPayload.blocks.find((block) => block.type === 'metrics')
+    expect(tiles?.type === 'metrics' ? tiles.items[0] : null).toMatchObject({
+      label: 'Waiting for you',
+      value: '2'
+    })
+  })
+
   it('fits every number and note on a tile in each language', () => {
     for (const locale of ['en', 'zh', 'zh-Hant'] as const) {
       const labels = pelagoDigestLabels(locale)
@@ -380,7 +425,7 @@ describe('pelago-operating-digest', () => {
         labels
       })
       const tiles = digestTiles(
-        { ...stats, pendingProposals: 12, failedDelegations: 12, stalledDelegations: 12 },
+        { ...stats, waitingForOwner: 12, failedDelegations: 12, stalledDelegations: 12 },
         labels
       )
       expect(tiles).toHaveLength(6)

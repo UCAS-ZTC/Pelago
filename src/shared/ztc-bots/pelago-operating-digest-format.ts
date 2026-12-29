@@ -39,8 +39,8 @@ export function digestTiles(
   return [
     {
       label: labels.decisions,
-      value: String(stats.pendingProposals),
-      note: stats.pendingProposals > 0 ? labels.decisionsWaiting : labels.decisionsNone
+      value: String(stats.waitingForOwner),
+      note: stats.waitingForOwner > 0 ? labels.decisionsWaiting : labels.decisionsNone
     },
     {
       label: labels.done,

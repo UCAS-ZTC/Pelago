@@ -37,6 +37,11 @@ describe('a step that answers with data only', () => {
     expect(parseJsonOrTextOutput(JSON.stringify(data), 'json').summary).toBe(summary)
   })
 
+  it('gives long entries of a list a line each', () => {
+    const risks = ['The price of exactly ten pieces changes', 'No test covers eleven pieces or a negative count']
+    expect(readableAnswer('{}', { ok: true, risks })).toBe(`- **ok**: true\n- **risks**:\n  - ${risks[0]}\n  - ${risks[1]}`)
+  })
+
   it('keeps the words of the answer when there are any, and its own summary first of all', () => {
     expect(parseJsonOrTextOutput(`Everything is fine.\n\n${block}`, 'json').summary).toBe('Everything is fine.')
     expect(parseJsonOrTextOutput('{"status":"ok","summary":"Done"}', 'json').summary).toBe('Done')

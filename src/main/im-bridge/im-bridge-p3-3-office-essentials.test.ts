@@ -707,7 +707,7 @@ describe('P3-3 Interactive Multi-Select, Free-Text Q&A, Pipeline Gate Retry Note
         activeDelegations: 1,
         failedDelegations: 0,
         stalledDelegations: 0,
-        pendingProposals: 1,
+        waitingForOwner: 1,
         totalEvents: 12,
         failureEvents: 0,
         problems: 0,
@@ -722,12 +722,17 @@ describe('P3-3 Interactive Multi-Select, Free-Text Q&A, Pipeline Gate Retry Note
         finopsUnmeteredCalls: 0
       },
       problems: [],
-      degraded: false,
+      snapshot: {
+        now: 1,
+        degraded: false,
+        bots: [],
+        pendingProposals: [],
+        delegations: [],
+        secrets: []
+      },
       aiNarrative: '今日产研运转平稳，仅 1 项发布门禁待您确认。',
       authorName: '总裁助理',
       fallbackNote: null,
-      pendingProposals: [],
-      secrets: [],
       locale: 'zh'
     })
     expect(zhMarkdown).toContain('**每日简报** · 由 总裁助理 总结')

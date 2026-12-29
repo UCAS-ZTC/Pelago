@@ -15,6 +15,7 @@ import {
   DEFAULT_PELAGO_DIGEST_LABELS,
   pelagoDigestLabels
 } from '../../../shared/ztc-bots/pelago-operating-digest-words'
+import { delegationAsksOwner } from '../../../shared/ztc-bots/pelago-owner-attention'
 import type { PelagoPipelineRun } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import { pelagoSystemNoteText } from '../../../shared/ztc-bots/pelago-system-note'
 import type { ZtcCardRecord } from '../../../shared/ztc-cards/ztc-card-types'
@@ -94,7 +95,7 @@ function snapshotLines(
   const lines = [
     `Employees: ${stats.totalBots}${stats.pausedBots > 0 ? `, ${stats.pausedBots} of them paused` : ''}`,
     `Tasks: ${stats.completedDelegations} done, ${stats.activeDelegations} under way (${stats.stalledDelegations} of them without progress for too long), ${stats.failedDelegations} did not succeed`,
-    `Waiting for the owner's decision: ${stats.pendingProposals}`,
+    `Waiting for the owner's decision: ${stats.waitingForOwner}`,
     ...(cost ? [`Cost of the AI models: ${cost.toLowerCase()}`] : [])
   ]
   const section = (title: string, rows: readonly string[]): void => {
@@ -105,12 +106,6 @@ function snapshotLines(
   if (snapshot.degraded) {
     lines.push('Some records could not be read: say that this briefing may be incomplete.')
   }
-  section(
-    "Waiting for the owner's decision",
-    snapshot.pendingProposals
-      .slice(0, 6)
-      .map((p) => `${clean(p.actorBotName, 40)} asks: ${clean(p.summary, 140)}`)
-  )
   const inPeriod = (d: { settledAt: number | null; updatedAt: number }) =>
     (d.settledAt ?? d.updatedAt) >= snapshot.windowStart
   const taskRow = (d: HostOperatingDigestSnapshot['delegations'][number]): string => {
@@ -118,6 +113,15 @@ function snapshotLines(
     const said = note(d.summary, 140)
     return `${clean(d.title, 90)} (${who}, ${TASK_STATE[d.status]})${said ? `: ${said}` : ''}`
   }
+  section("Waiting for the owner's decision", [
+    ...snapshot.pendingProposals
+      .slice(0, 6)
+      .map((p) => `${clean(p.actorBotName, 40)} asks: ${clean(p.summary, 140)}`),
+    ...snapshot.delegations
+      .filter((d) => delegationAsksOwner(d, snapshot.now))
+      .slice(0, 6)
+      .map(taskRow)
+  ])
   section(
     'Tasks in trouble',
     snapshot.delegations

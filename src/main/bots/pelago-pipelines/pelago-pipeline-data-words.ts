@@ -30,7 +30,9 @@ function part([key, value]: [string, unknown]): string[] {
   }
   if (Array.isArray(value) && value.length > 0) {
     if (value.every(isPlain)) {
-      return [`- **${key}**: ${value.join(', ')}`]
+      return value.join(', ').length > 80
+        ? [`- **${key}**:`, ...value.map((item) => `  - ${item}`)]
+        : [`- **${key}**: ${value.join(', ')}`]
     }
     return value.every(isRow) ? [`\n**${key}**\n\n${table(value)}\n`] : []
   }

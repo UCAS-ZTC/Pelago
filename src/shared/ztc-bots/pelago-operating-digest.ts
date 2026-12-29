@@ -23,6 +23,7 @@ import {
   formatDigestTime,
   type PelagoDigestLabels
 } from './pelago-operating-digest-words'
+import { delegationAsksOwner } from './pelago-owner-attention'
 
 export type { PelagoDigestProblem } from './pelago-operating-digest-problems'
 export type { PelagoDigestLabels } from './pelago-operating-digest-words'
@@ -69,7 +70,7 @@ export type PelagoOperatingDigestInput = {
     PelagoDelegationRecord,
     'delegationId' | 'status' | 'createdAt' | 'updatedAt' | 'settledAt'
   > &
-    Partial<Pick<PelagoDelegationRecord, 'title'>>)[]
+    Partial<Pick<PelagoDelegationRecord, 'title' | 'summary' | 'issuerBotId'>>)[]
   pendingProposalCount: number
   events: readonly PelagoDigestEvent[]
   rules: readonly PelagoDigestRule[]
@@ -91,7 +92,8 @@ export type PelagoOperatingDigestStats = {
   failedDelegations: number
   activeDelegations: number
   stalledDelegations: number
-  pendingProposals: number
+  /** Approvals, and tasks that wait for the owner's yes or help, as Home counts them. */
+  waitingForOwner: number
   totalEvents: number
   failureEvents: number
   /** Different things that went wrong, each counted once however often it failed. */
@@ -183,7 +185,9 @@ export function buildPelagoOperatingDigest(
 
   const activeRules = input.rules.filter((rule) => rule.enabled && !rule.circuitBroken).length
   const circuitBrokenRules = input.rules.filter((rule) => rule.circuitBroken).length
-  const pendingProposals = Math.max(0, Math.floor(input.pendingProposalCount))
+  const waitingForOwner =
+    Math.max(0, Math.floor(input.pendingProposalCount)) +
+    input.delegations.filter((task) => delegationAsksOwner(task, now)).length
   const finops = input.finops ?? null
   const finopsCalls = finops?.totalCalls ?? 0
 
@@ -197,7 +201,7 @@ export function buildPelagoOperatingDigest(
     failedDelegations,
     activeDelegations,
     stalledDelegations,
-    pendingProposals,
+    waitingForOwner,
     totalEvents: windowEvents.length,
     failureEvents: windowEvents.filter(isDigestFailure).length,
     problems: problems.length,
@@ -216,7 +220,7 @@ export function buildPelagoOperatingDigest(
     completedDelegations > 0 ||
     failedDelegations > 0 ||
     activeDelegations > 0 ||
-    pendingProposals > 0 ||
+    waitingForOwner > 0 ||
     windowEvents.length > 0 ||
     problems.length > 0 ||
     finopsCalls > 0
@@ -225,7 +229,7 @@ export function buildPelagoOperatingDigest(
     ? 'neutral'
     : circuitBrokenRules > 0 || failedDelegations > 0
       ? 'error'
-      : pendingProposals > 0 || stalledDelegations > 0 || problems.length > 0
+      : waitingForOwner > 0 || stalledDelegations > 0 || problems.length > 0
         ? 'warn'
         : 'ok'
 

@@ -1,6 +1,5 @@
 // The daily and weekly briefing as a chat-app message.
 import { sliceAtCodeUnitLimit } from '../../../shared/text/surrogate-safe-text-slice'
-import type { PelagoGovernanceProposalRecord } from '../../../shared/ztc-bots/pelago-governance-contract'
 import type {
   PelagoDigestPeriod,
   PelagoDigestProblem,
@@ -8,23 +7,28 @@ import type {
 } from '../../../shared/ztc-bots/pelago-operating-digest'
 import { digestProblemLines } from '../../../shared/ztc-bots/pelago-operating-digest-format'
 import { pelagoDigestLabels } from '../../../shared/ztc-bots/pelago-operating-digest-words'
+import { delegationAsksOwner } from '../../../shared/ztc-bots/pelago-owner-attention'
 import { formatImBriefingReply, sanitizeImInlineText } from '../../im-bridge/im-bridge-command-format'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
+import type { HostOperatingDigestSnapshot } from './pelago-operating-digest-context'
 
 export function formatOperatingDigestImMarkdown(args: {
   period: PelagoDigestPeriod
   stats: PelagoOperatingDigestStats
   problems: readonly PelagoDigestProblem[]
-  degraded: boolean
+  snapshot: Pick<
+    HostOperatingDigestSnapshot,
+    'now' | 'degraded' | 'bots' | 'pendingProposals' | 'delegations' | 'secrets'
+  >
   aiNarrative: string | null
   authorName: string | null
   fallbackNote: string | null
-  pendingProposals: readonly PelagoGovernanceProposalRecord[]
-  secrets: readonly string[]
   locale?: 'en' | 'zh' | 'zh-Hant'
 }): string {
   const locale = args.locale ?? 'en'
   const labels = pelagoDigestLabels(locale)
+  const { snapshot } = args
+  const nameOf = new Map(snapshot.bots.map((bot) => [bot.id, bot.name]))
   const parts: string[] = []
   const list = (title: string, rows: readonly string[]): void => {
     if (rows.length > 0) {
@@ -43,14 +47,21 @@ export function formatOperatingDigestImMarkdown(args: {
       ''
     )
   }
-  parts.push(formatImBriefingReply(args.period, args.stats, args.degraded, locale))
+  parts.push(formatImBriefingReply(args.period, args.stats, snapshot.degraded, locale))
   // The summary has told these already.
   if (!args.aiNarrative?.trim()) {
     list(
       labels.decisions,
-      args.pendingProposals
-        .slice(0, 3)
-        .map((p) => `${sanitizeImInlineText(p.actorBotName, 40)}: ${sanitizeImInlineText(p.summary, 120)}`)
+      [
+        ...snapshot.pendingProposals.map((p) => [p.actorBotName, p.summary]),
+        ...snapshot.delegations
+          .filter((task) => delegationAsksOwner(task, snapshot.now))
+          .map((task) => [nameOf.get(task.assigneeBotId) ?? '', task.title])
+      ]
+        .slice(0, 5)
+        .map(([who = '', what = '']) =>
+          [sanitizeImInlineText(who, 40), sanitizeImInlineText(what, 120)].filter(Boolean).join(': ')
+        )
     )
     list(
       labels.problemsTitle,
@@ -60,5 +71,5 @@ export function formatOperatingDigestImMarkdown(args: {
   if (args.fallbackNote) {
     parts.push('', args.fallbackNote.replace(/^>\s*/, ''))
   }
-  return scrubDirectToolText(parts.join('\n'), args.secrets)
+  return scrubDirectToolText(parts.join('\n'), snapshot.secrets)
 }

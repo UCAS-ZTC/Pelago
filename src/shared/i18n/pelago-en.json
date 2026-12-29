@@ -5493,7 +5493,8 @@
       "sinkTokenHint": "{{prev.summary}} is the result of this step, {{pipeline.name}} is the name of this workflow.",
       "branchMatched": "The condition is met, so the steps under \"If yes\" run.",
       "branchNotMatched": "The condition is not met, so the steps under \"If not\" run.",
-      "factsFound": "{{found}} of {{total}} found in the source"
+      "factsFound": "{{found}} of {{total}} found in the source",
+      "partsFinished": "{{done}} of {{total}} parts finished"
     },
     "a2a": {
       "loadFailed": "Failed to load Cross-Team A2A settings.",
