@@ -1,6 +1,8 @@
 // Puts what an employee on another engine did into the same record as Pelago Direct's work, with an undo where
 // the earlier content was saved before the engine went on. What the engine changed without asking is recorded
 // too, without an undo: its earlier content was never seen, and a guess could damage work.
+import type { WorkflowCallApproval } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
+import type { StandingPermissionApproval } from '../pelago-direct/pelago-direct-standing-approval'
 import {
   resolveFileTargetForAudit,
   type PreExecutionAuditState
@@ -20,7 +22,11 @@ import type { EmployeeActionDeskPorts } from './employee-action-desk'
 import type { EmployeeToolCall } from './employee-action-rules'
 import { shellLook } from './employee-shell-looks'
 
-export type RecordedCall = EmployeeToolCall & { approvedProposalId?: string }
+export type RecordedCall = EmployeeToolCall & {
+  approvedProposalId?: string
+  workflowApproval?: WorkflowCallApproval
+  standingPermission?: StandingPermissionApproval
+}
 
 type ExpectedCall = { call: RecordedCall; pre: PreExecutionAuditState }
 type Expected = {
@@ -152,7 +158,9 @@ export function createEmployeeActionRecord(ports: EmployeeActionDeskPorts): {
           call.args,
           withTool,
           shared.isAuthorizedSharedDeliverableMutation,
-          call.approvedProposalId
+          call.approvedProposalId,
+          call.workflowApproval,
+          call.standingPermission
         ).catch(() => ({}))
         prepared.push({ call, pre })
       }

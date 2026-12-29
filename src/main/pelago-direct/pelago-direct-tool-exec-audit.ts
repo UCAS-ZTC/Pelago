@@ -15,6 +15,7 @@ import {
   type PelagoBrowserAuditMeta
 } from './pelago-direct-browser-governance'
 import type { WorkflowCallApproval } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
+import type { StandingPermissionApproval } from './pelago-direct-standing-approval'
 import { isStrictReadOnlyShellCommand } from './pelago-direct-governance-policy'
 import { isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import { isOwnAgentRead, isOwnCliRead } from './pelago-direct-own-cli-read'
@@ -61,6 +62,8 @@ export type PreExecutionAuditState = {
   workspaceBefore?: WorkspaceFingerprintSnapshot | null
   /** The workflow plan whose confirmation covered this call. */
   workflowApproval?: WorkflowCallApproval
+  /** The standing permission that let this call run without asking. */
+  standingPermission?: StandingPermissionApproval
 }
 
 /** Captures pre-mutation file snapshot or git HEAD anchor right before running a company bot tool call. */
@@ -70,49 +73,38 @@ export async function capturePreExecutionAuditState(
   ctx: DirectToolDispatchContext,
   isAuthorizedSharedDeliverableMutation: boolean,
   approvedProposalId?: string,
-  workflowApproval?: WorkflowCallApproval
+  workflowApproval?: WorkflowCallApproval,
+  standingPermission?: StandingPermissionApproval
 ): Promise<PreExecutionAuditState> {
   const isCompanyBot = isCompanyBotContext(ctx)
   const bridge = ctx.pelagoDirectCollab?.executionGovernance
+  const standing = standingPermission ? { standingPermission } : {}
   if (!isCompanyBot || !bridge) {
-    return { approvedProposalId }
+    return { approvedProposalId, ...standing }
   }
 
-  if (
-    isDirectFileChangeTool(call.name)
-  ) {
+  if (isDirectFileChangeTool(call.name)) {
     const resolvedFile = await resolveFileTargetForAudit(call.name, parsedArgs, ctx)
-    if (!resolvedFile.ok) {
-      return { approvedProposalId }
-    }
+    if (!resolvedFile.ok) { return { approvedProposalId, ...standing } }
     const before = await bridge.capturePreFileSnapshot({
-      absPath: resolvedFile.absPath,
-      displayPath: resolvedFile.displayPath,
+      absPath: resolvedFile.absPath, displayPath: resolvedFile.displayPath,
       isExternalSharedMutation: isAuthorizedSharedDeliverableMutation,
-      isBotHomeSession: ctx.isBotHomeSession === true,
-      worktreeId: ctx.worktreeId
+      isBotHomeSession: ctx.isBotHomeSession === true, worktreeId: ctx.worktreeId
     })
-    return { approvedProposalId, fileTarget: { ...resolvedFile, before } }
+    return { approvedProposalId, ...standing, fileTarget: { ...resolvedFile, before } }
   }
-
   if (call.name === 'run_shell') {
     const command = readDirectArgStr(parsedArgs, 'command')
     const cwd = readDirectArgStr(parsedArgs, 'cwd') || undefined
     const gitBefore = await bridge.capturePreGitCommit({ command, worktreeId: ctx.worktreeId, cwd })
-    const skipFingerprint =
-      !command ||
-      isStrictReadOnlyShellCommand(command) ||
-      isOwnCliRead(command, ctx) ||
+    const skipFingerprint = !command || isStrictReadOnlyShellCommand(command) || isOwnCliRead(command, ctx) ||
       isOwnAgentRead(command, { ...ctx, canReadOwnAgentSession: resolveOwnAgentReadCheck(ctx) }) ||
-      isGovernedBotCommand(command, ctx) ||
-      isSafeSingleStructuredWorkerCommand(command)
-    const workspaceBefore = skipFingerprint
-      ? null
-      : await captureWorkspaceFingerprint(ctx.launchDirectory).catch(() => null)
-    return { approvedProposalId, gitBefore, workspaceBefore }
+      isGovernedBotCommand(command, ctx) || isSafeSingleStructuredWorkerCommand(command)
+    const workspaceBefore = skipFingerprint ? null : await captureWorkspaceFingerprint(ctx.launchDirectory).catch(() => null)
+    return { approvedProposalId, ...standing, gitBefore, workspaceBefore }
   }
 
-  return { approvedProposalId, ...(workflowApproval ? { workflowApproval } : {}) }
+  return { approvedProposalId, ...(workflowApproval ? { workflowApproval } : {}), ...standing }
 }
 
 /** Records reversible file/git snapshots or irreversible shell/MCP audit logs (always auditing irreversible attempts). */
@@ -163,6 +155,7 @@ export async function recordPostExecutionAudit(
       before: pre.fileTarget.before,
       diffPreview: outcome.diffPatch,
       approvedProposalId: pre.approvedProposalId,
+      standingPermission: pre.standingPermission,
       extraSecrets: ctx.secrets
     })
     return
@@ -257,6 +250,7 @@ export async function recordPostExecutionAudit(
         ...(outcome.interrupted ? { interrupted: true } : {})
       },
       approvedProposalId: pre.approvedProposalId,
+      standingPermission: pre.standingPermission,
       extraSecrets: ctx.secrets
     })
     return
@@ -271,6 +265,7 @@ export async function recordPostExecutionAudit(
         before: pre.gitBefore,
         command,
         approvedProposalId: pre.approvedProposalId,
+        standingPermission: pre.standingPermission,
         extraSecrets: ctx.secrets
       })
       if (recordedGit) {
@@ -308,6 +303,7 @@ export async function recordPostExecutionAudit(
         ...(workspaceChanges ? { workspaceChanges } : {})
       },
       approvedProposalId: pre.approvedProposalId,
+      standingPermission: pre.standingPermission,
       extraSecrets: ctx.secrets
     })
   }

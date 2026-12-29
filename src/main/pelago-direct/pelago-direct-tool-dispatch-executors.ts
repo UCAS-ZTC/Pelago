@@ -36,6 +36,11 @@ import {
   isBackgroundJobStoppedFailure,
   recordCollabPostExecutionAudit
 } from './pelago-direct-background-promotion-dispatch'
+import { isPelagoControlledBrowserToolName } from '../../shared/ztc-bots/pelago-controlled-browser-contract'
+import {
+  isExternalWebReadCommand,
+  markTurnReadExternalContent
+} from './pelago-direct-turn-external-reads'
 import type { PinnedVaultApprovalState } from './pelago-direct-vault-precheck'
 
 export { makeDirectToolResult }
@@ -208,18 +213,18 @@ export async function dispatchDirectSandboxedToolCall(args: {
       ...(pinnedBrowserTarget ? { pinnedBrowserTarget } : {})
     })
   const approvedSensitivePaths = collectApprovedSensitiveReadPaths(toolName, parsedArgs, liveCtx)
-  const invokeSandboxed = (jobSignal: AbortSignal) =>
-    approvedSensitivePaths.length > 0
+  const invokeSandboxed = (jobSignal: AbortSignal) => {
+    const readsExternalWeb =
+      toolName === 'web_fetch' || toolName === 'web_search' || isPelagoControlledBrowserToolName(toolName) ||
+      (toolName === 'run_shell' && typeof parsedArgs.command === 'string' && isExternalWebReadCommand(parsedArgs.command))
+    if (readsExternalWeb) { markTurnReadExternalContent(liveCtx.sessionId, liveCtx.turnId) }
+    return approvedSensitivePaths.length > 0
       ? withApprovedSensitiveReadPath(approvedSensitivePaths, () => runSandboxed(jobSignal))
       : runSandboxed(jobSignal)
+  }
   const defaultExternalLabel =
-    toolName === 'web_fetch' ||
-    toolName === 'web_search' ||
-    toolName === 'vault_http_request' ||
-    toolName.startsWith('server_') ||
-    toolName.startsWith('browser_')
-      ? `External ${toolName} output`
-      : undefined
+    toolName === 'web_fetch' || toolName === 'web_search' || toolName === 'vault_http_request' ||
+    toolName.startsWith('server_') || toolName.startsWith('browser_') ? `External ${toolName} output` : undefined
   const sandboxStep = await executeWithDirectBackgroundPromotion({
     call,
     parsedArgs,

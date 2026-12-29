@@ -130,7 +130,9 @@ export const MCP_SERVER_METHODS = [
       return onHost(
         context,
         async () => {
-          await removeToolServer(params.id)
+          await removeToolServer(params.id, undefined, undefined, (serverId) =>
+            context.runtime.pelagoOrg.onToolServerDeleted(serverId)
+          )
           return { removed: params.id }
         },
         'written'
@@ -279,12 +281,7 @@ export const MCP_SERVER_METHODS = [
     params: McpServerConnect,
     handler: async (params, context) => {
       const botCliAuth = assertHostMcpConnectCaller(context)
-      return onHost(context, () =>
-        mcpServerConnection(context.runtime, {
-          ...params,
-          botCliAuth
-        })
-      )
+      return onHost(context, () => mcpServerConnection(context.runtime, { ...params, botCliAuth }))
     }
   }),
   defineMethod({

@@ -50,14 +50,17 @@ const SINGLE_APPROVAL_WORDS: readonly RegExp[] = [
   anywhere('icacls|takeown|chown|pkill|killall|taskkill|stop-process|set-executionpolicy'),
   anywhere('new-service|register-scheduledtask|restart-computer|stop-computer'),
   /\bsetenvironmentvariable\s*\(|\bhk(?:cu|lm|cr|u|ey_\w+):?\\/i,
-  // Publishing and remote state
+  // Publishing, billing, and remote state
   /\bgit\s+push\b/i,
-  anywhere('kubectl|terraform|pulumi|ansible-playbook|gcloud|vercel|netlify|wrangler|flyctl|heroku|firebase'),
-  // Network
-  anywhere('curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod|start-bitstransfer|bitsadmin|certutil'),
-  anywhere('scp|sftp|rsync|rclone|ncat|netcat|socat|telnet|sendmail|send-mailmessage'),
+  anywhere('kubectl|terraform|pulumi|ansible-playbook|gcloud|vercel|netlify|wrangler|flyctl|heroku|firebase|stripe|doctl|aliyun|tccli|gsutil|azcopy|s3cmd'),
+  // Network and outbound sending
+  anywhere('curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod|start-bitstransfer|bitsadmin|certutil|xh|httpie|wscat|websocat|grpcurl'),
+  anywhere('scp|sftp|rsync|rclone|ncat|netcat|socat|telnet|sendmail|send-mailmessage|mailx|mutt|msmtp'),
   /\bnet\.webclient\b|\bhttpclient\b|\bdownload(?:file|string|data)\s*\(|\burlopen\b|\burlretrieve\b|\bfetch\s*\(/i,
   /\b(?:requests|httpx)\.(?:get|post|put|patch|delete|request|stream|session|client)\b|\bhttps?['"]?\)?\.(?:get|request)\s*\(/i,
+  /\b(?:smtplib|paramiko|ftplib|imaplib|poplib|aiohttp|pycurl|nodemailer|ssh2|websockets|urllib3|urllib\.request)\b/i,
+  /\b(?:import\s+(?:[\w.,\s]+,\s*)?socket\b|from\s+socket\s+import\b|socket\.(?:socket|create_connection|create_server|connect|sendto)\b|__import__\s*\(\s*['"](?:socket|smtplib|paramiko|ftplib|http|urllib)['"])/i,
+  /\b(?:http\.client|xmlrpc\.client|(?:net|tls)['"]?\)?\.(?:connect|createConnection)\s*\(|dgram['"]?\)?\.createSocket\s*\(|new\s+WebSocket\s*\(|webbrowser\.open)\b/i,
   anywhere('install-module|install-package|install-script'),
   // Hidden or generated commands
   anywhere('iex|invoke-expression|mshta|rundll32|regsvr32'),

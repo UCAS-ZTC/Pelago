@@ -1,5 +1,7 @@
 // What the vault can do for the host. Employees never hold it.
 import type { SecretSealing } from '../../../shared/secure-storage/secret-store'
+import type { PelagoComputerUse } from '../../../shared/ztc-bots/pelago-company-tool'
+import type { PelagoVaultStandingCall } from '../../../shared/ztc-bots/pelago-credential-vault-calls'
 import type {
   PelagoCredentialVaultAuditEntry,
   PelagoCredentialVaultBotMeta,
@@ -23,6 +25,13 @@ export type PelagoCredentialVaultStore = {
   keptSecretMeta: (ref: string) => Promise<KeptSecretMeta>
   /** Remembers a call the owner allowed for good. */
   allowCallForGood: (request: VaultStandingCallRequest) => Promise<void>
+  /** Removes matching standing calls from a saved service so they ask again immediately. */
+  revokeStandingCall?: (
+    entryId: string,
+    matches: (call: PelagoVaultStandingCall) => boolean
+  ) => Promise<boolean>
+  /** Changes a saved server's `use` mode ('free' | 'ask') immediately. */
+  setComputerUse?: (entryId: string, use: PelagoComputerUse) => Promise<boolean>
   /** Keeps the key a server showed at its first sign-in; false when the server was changed meanwhile. */
   rememberHostKey: (request: VaultHostKeyRequest) => Promise<boolean>
   deleteEntry: (id: string) => Promise<boolean>

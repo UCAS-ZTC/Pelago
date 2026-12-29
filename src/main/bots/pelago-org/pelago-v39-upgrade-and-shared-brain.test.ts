@@ -40,7 +40,7 @@ afterEach(async () => {
 })
 
 describe('Pelago SQLite upgrades, notification suppression & Shared Brain hardening', () => {
-  it('P0 fence: upgrades a legacy user_version=1 pelago-org.sqlite lacking revision_history_json cleanly to v3', async () => {
+  it('P0 fence: upgrades a legacy user_version=1 pelago-org.sqlite lacking revision_history_json cleanly to v4', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'pelago-org-v1-upgrade-'))
     tempDirs.push(dir)
     const dbPath = join(dir, 'pelago-org.sqlite')
@@ -100,12 +100,12 @@ describe('Pelago SQLite upgrades, notification suppression & Shared Brain harden
     expect(updated?.revisionHistory).toHaveLength(1)
     expect(updated?.revisionHistory?.[0]?.summary).toBe('v0')
 
-    // Verify PRAGMA user_version reached 3.
+    // Verify PRAGMA user_version reached 4.
     store.dispose()
     const verifyDb = new SyncDatabase(dbPath)
     const version = verifyDb.pragma('user_version', { simple: true })
     verifyDb.close()
-    expect(version).toBe(3)
+    expect(version).toBe(4)
   })
 
   it('P0 fence: a v0.1.39 database (user_version=2) gains approver_bot_id and keeps its waiting requests', async () => {

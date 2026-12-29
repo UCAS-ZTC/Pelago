@@ -22,6 +22,10 @@ import {
   requestExecutionApprovalWithNotices
 } from '../pelago-direct/pelago-direct-tool-exec-proposal'
 import {
+  markTurnReadExternalContent,
+  noteSessionTurn
+} from '../pelago-direct/pelago-direct-turn-external-reads'
+import {
   partsOf,
   type EmployeeActionAnswer,
   type EmployeeActionDesk,
@@ -35,7 +39,12 @@ import {
   type EmployeeToolCall,
   judgeEmployeeAction
 } from './employee-action-rules'
-import { wasGivenBefore, withInstalledTools } from './employee-standing-yes'
+import {
+  actionReadsExternalWeb,
+  wasGivenBefore,
+  withApprovalMeta,
+  withInstalledTools
+} from './employee-standing-yes'
 import type { EmployeeSession } from './employee-tool-context'
 
 export type EmployeeActionDeskPorts = {
@@ -43,7 +52,9 @@ export type EmployeeActionDeskPorts = {
   actsForOwner: (sessionId: string, turnId: string | null) => Promise<boolean>
   context: (
     employee: EmployeeSession,
-    input: Pick<EmployeeActionRequest, 'sessionId' | 'folder' | 'permission' | 'signal'>
+    input: Pick<EmployeeActionRequest, 'sessionId' | 'folder' | 'permission' | 'signal'> & {
+      turnId?: string | null
+    }
   ) => Promise<DirectToolDispatchContext>
   /** The tool as it is installed for the employee right now; null when it is not found or does not answer. */
   installedTool: (
@@ -147,51 +158,34 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
       diffPreview: undefined,
       matterScope: null
     })
-    const approval = await requestExecutionApprovalWithNotices({
-      bridge,
-      ctx,
-      decision,
-      waitNotice,
-      request: sheet,
-      precheckedA2a: null
-    })
-    if (!approval.approved) {
-      return refuse(refusalWords(approval))
+    const allowIfClean = (req: EmployeeActionRequest): EmployeeActionAnswer => {
+      if (actionReadsExternalWeb(req.action)) { markTurnReadExternalContent(req.sessionId, req.turnId) }
+      return ALLOW
     }
+    const approval = await requestExecutionApprovalWithNotices({
+      bridge, ctx, decision, waitNotice, request: sheet, precheckedA2a: null
+    })
+    if (!approval.approved) { return refuse(refusalWords(approval)) }
     await record.expect(request, ctx, [{ ...call, approvedProposalId: approval.proposalId }])
-    return ALLOW
+    return allowIfClean(request)
   }
 
-  const askEach = async (
-    calls: readonly EmployeeToolCall[],
-    ctx: DirectToolDispatchContext
-  ): Promise<RecordedCall[] | EmployeeActionAnswer> => {
+  const askEach = async (calls: readonly EmployeeToolCall[], ctx: DirectToolDispatchContext): Promise<RecordedCall[] | EmployeeActionAnswer> => {
     const done: RecordedCall[] = []
     for (const call of calls) {
-      const withTool = call.mcpMeta
-        ? { ...ctx, mcpToolMeta: new Map([[call.tool, call.mcpMeta]]) }
-        : ctx
+      const withTool = call.mcpMeta ? { ...ctx, mcpToolMeta: new Map([[call.tool, call.mcpMeta]]) } : ctx
       const shared = await resolveAuthorizedSharedDeliverableFlags(call.tool, call.args, withTool)
-      const gate = await evaluateExecutionGovernanceGate(
-        pending(call),
-        call.args,
-        withTool,
-        shared.isAuthorizedSharedDeliverableMutation
-      )
+      const gate = await evaluateExecutionGovernanceGate(pending(call), call.args, withTool, shared.isAuthorizedSharedDeliverableMutation)
       if (gate.kind === 'deny' || gate.kind === 'interrupted') {
         return refuse(gate.kind === 'deny' ? gate.reason : gate.message)
       }
-      done.push({
-        ...call,
-        ...(gate.kind === 'approved' && gate.approvedProposalId
-          ? { approvedProposalId: gate.approvedProposalId }
-          : {})
-      })
+      done.push(gate.kind === 'approved' ? withApprovalMeta(call, { proposalId: gate.approvedProposalId, workflowApproval: gate.workflowApproval, standingPermission: gate.standingPermission }) : call)
     }
     return done
   }
 
   const answer = async (request: EmployeeActionRequest): Promise<EmployeeActionAnswer> => {
+    noteSessionTurn(request.sessionId, request.turnId)
     const employee = ports.employeeOf(request.sessionId)
     // Full access never asks, and a turn for somebody else keeps the question it has today.
     if (
@@ -249,24 +243,25 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
     const calls = verdicts.flatMap((verdict) =>
       'call' in verdict && verdict.call ? [verdict.call] : []
     )
+    const allowAction = (): EmployeeActionAnswer => {
+      if (actionReadsExternalWeb(request.action)) { markTurnReadExternalContent(request.sessionId, request.turnId) }
+      return ALLOW
+    }
     if (answers.has('ask-in-chat')) {
-      const isGivenBefore =
-        calls.length === 1 && (await wasGivenBefore(calls[0]!, ctx, governancePolicy))
-      await record.expect(request, ctx, calls, { askedInChat: !isGivenBefore })
-      return isGivenBefore ? ALLOW : IN_CHAT
+      const prior = calls.length === 1 ? await wasGivenBefore(calls[0]!, ctx, governancePolicy) : null
+      const recorded: RecordedCall[] = prior ? [withApprovalMeta(calls[0]!, prior)] : calls
+      await record.expect(request, ctx, recorded, { askedInChat: !prior })
+      return prior ? allowAction() : IN_CHAT
     }
     const asked = verdicts.flatMap((verdict) => (verdict.answer === 'ask' ? [verdict.call] : []))
     if (asked.length === 0) {
       await record.expect(request, ctx, calls)
-      return ALLOW
+      return allowAction()
     }
     const approved = await askEach(asked, ctx)
-    if (!Array.isArray(approved)) {
-      return approved as EmployeeActionAnswer
-    }
-    const others = calls.filter((call) => !asked.includes(call))
-    await record.expect(request, ctx, [...approved, ...others])
-    return ALLOW
+    if (!Array.isArray(approved)) { return approved as EmployeeActionAnswer }
+    await record.expect(request, ctx, [...approved, ...calls.filter((call) => !asked.includes(call))])
+    return allowAction()
   }
 
   return {
@@ -274,6 +269,9 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
     answer,
     toolServerFailed: (server) => void noteServerNotStarted(server),
     ended: (result) => {
+      if (!result.failed && actionReadsExternalWeb(result.action)) {
+        markTurnReadExternalContent(result.sessionId)
+      }
       noteToolUses(result)
       record.ended(result)
     }

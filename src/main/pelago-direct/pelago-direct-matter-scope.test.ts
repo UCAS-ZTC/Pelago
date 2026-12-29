@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { isHostReadOnlyMcpQuery, isReadOnlyMcpToolOperation, splitToolNameWords } from './pelago-direct-mcp-readonly'
 import { matterScopeForRequest, needsSingleApproval } from './pelago-direct-matter-scope'
 import { classifyDirectToolPolicy } from './pelago-direct-tool-policy'
 
@@ -328,5 +329,185 @@ describe('scripts in an employee home', () => {
     expect(write('package.json', { launchDirectory: 'C:/repo' })).toBe('ask')
     expect(write('package.json', { actsForOwner: false })).toBe('ask')
     expect(write('../other/package.json')).toBe('ask')
+  })
+})
+
+describe('hardened outbound, package install, and spending checks in needsSingleApproval', () => {
+  it.each([
+    // Package managers & remote code execution
+    'python -m pip install requests',
+    'python -mpip install requests',
+    'python3 -m pip install flask',
+    'npm i left-pad',
+    'npm --yes exec cowsay',
+    'bun x cowsay',
+    'npx cowsay',
+    'npx -y tsc',
+    'npx @scope/tool',
+    'npx playwright install',
+    'uv add httpx',
+    'uv tool install ruff',
+    'uv run -w requests script.py',
+    'uv run --with-editable . script.py',
+    'uv python install 3.12',
+    'uv self update',
+    'gem install rails',
+    'gem update',
+    'cargo install ripgrep',
+    'cargo install --path .',
+    'cargo binstall ripgrep',
+    'brew install jq',
+    'brew tap homebrew/cask',
+    'apt install jq',
+    'apt-get install -y jq',
+    'pacman -S jq',
+    'dpkg -i pkg.deb',
+    'rpm -i pkg.rpm',
+    'flatpak install org.app',
+    'snap install jq',
+    'rustup toolchain install nightly',
+    'easy_install foo',
+    'python -m ensurepip',
+    // Outbound sending, sockets, SSH, HTTP clients
+    'python -c "import smtplib; smtplib.SMTP(\'mail.example.com\')"',
+    'python -m smtplib',
+    'python -c "import socket; socket.create_connection((\'example.com\', 80))"',
+    'python -c "from socket import socket; s = socket()"',
+    'python -c "import paramiko; c = paramiko.SSHClient()"',
+    'python -c "import ftplib; ftplib.FTP(\'ftp.example.com\')"',
+    'python -c "import aiohttp"',
+    'python -c "import urllib3"',
+    'python -c "import urllib.request"',
+    'python -c "import http.client"',
+    'python -c "import webbrowser; webbrowser.open(\'https://example.com\')"',
+    'node -e "require(\'net\').connect(80, \'example.com\')"',
+    'node -e "new WebSocket(\'wss://example.com\')"',
+    'node -e "const m = require(\'nodemailer\')"',
+    'mailx -s hi user@example.com',
+    'msmtp user@example.com',
+    'xh https://example.com',
+    'wscat -c wss://example.com',
+    'grpcurl example.com:443 list',
+    // Publishing, spending, cloud writes
+    'twine upload dist/*',
+    'python -m twine upload dist/*',
+    'twine register dist/pkg.whl',
+    'docker push repo/img:1',
+    'docker compose push',
+    'docker buildx build --push .',
+    'docker login',
+    'podman push repo/img:1',
+    'gh release create v1.0.0',
+    'gh pr create --title test',
+    'gh pr merge 42',
+    'gh api -X POST /repos/org/repo/issues -f title=hi',
+    'stripe charges create --amount=1000',
+    'doctl compute droplet create box',
+    'gsutil cp a.txt gs://bucket/a.txt',
+    'azcopy copy a.txt https://acct.blob.core.windows.net/c',
+    's3cmd put a.txt s3://bucket/a.txt'
+  ])('always asks individually for %s', (command) => {
+    expect(needsSingleApproval(command, scope)).toBe(true)
+  })
+
+  it.each([
+    'npx --no-install cowsay',
+    'npx playwright test',
+    'uv run scripts/report.py',
+    'brew --version',
+    'docker ps'
+  ])('does not over-block routine local command %s', (command) => {
+    expect(needsSingleApproval(command, scope)).toBe(false)
+  })
+})
+
+describe('host read-only MCP query classification', () => {
+  const hostMeta = (rawToolName: string, over: Record<string, unknown> = {}) =>
+    ({
+      qualifiedName: `mcp__shop__${rawToolName}`,
+      serverId: 'srv-shop-1',
+      serverTitle: 'Shop',
+      serverSource: 'host' as const,
+      serverName: 'shop',
+      serverDigest: 'digest-1',
+      rawToolName,
+      displayToolName: rawToolName,
+      description: '',
+      readOnlyHint: false,
+      destructiveHint: false,
+      hasToolHints: false,
+      irTool: { name: `mcp__shop__${rawToolName}`, description: '', inputSchema: { type: 'object' } },
+      ...over
+    }) as const
+
+  it('splits snake_case, kebab-case, camelCase, and PascalCase tool names', () => {
+    expect(splitToolNameWords('list_orders')).toEqual(['list', 'orders'])
+    expect(splitToolNameWords('listOrders')).toEqual(['list', 'orders'])
+    expect(splitToolNameWords('getHTTPStatus')).toEqual(['get', 'http', 'status'])
+    expect(splitToolNameWords('describe-table')).toEqual(['describe', 'table'])
+  })
+
+  it.each([
+    'get_user',
+    'getUserById',
+    'list_orders',
+    'listOrders',
+    'getOrder',
+    'search_docs',
+    'findItems',
+    'read_record',
+    'querySql',
+    'fetch_metrics',
+    'showStatus',
+    'describeTable',
+    'count_rows',
+    'lookupAccount',
+    'checkHealth'
+  ])('treats unannotated host query %s as read-only', (name) => {
+    expect(isHostReadOnlyMcpQuery(hostMeta(name))).toBe(true)
+  })
+
+  it.each([
+    'create_order',
+    'updateOrder',
+    'delete_item',
+    'removeTag',
+    'set_config',
+    'addMember',
+    'send_email',
+    'postMessage',
+    'writeFile',
+    'run_query',
+    'execSql',
+    'payInvoice',
+    'buy_item',
+    'order_pizza',
+    'orderFood',
+    'get_and_delete',
+    'listAndUpdate',
+    'search_and_send',
+    'check_and_pay',
+    'fetch_and_exec',
+    'mystery_action'
+  ])('fails closed on non-query or mixed name %s', (name) => {
+    expect(isHostReadOnlyMcpQuery(hostMeta(name))).toBe(false)
+  })
+
+  it('respects explicit annotations and rejects bot-private or destructive tools', () => {
+    expect(isReadOnlyMcpToolOperation(hostMeta('custom_op', { readOnlyHint: true, hasToolHints: true }))).toBe(true)
+    expect(
+      isReadOnlyMcpToolOperation(
+        hostMeta('list_orders', { readOnlyHint: true, destructiveHint: true, hasToolHints: true })
+      )
+    ).toBe(false)
+    // Explicit behavioral hints without readOnlyHint:true do not fall back to the name heuristic.
+    expect(
+      isReadOnlyMcpToolOperation(
+        hostMeta('list_orders', { readOnlyHint: false, destructiveHint: false, hasToolHints: true })
+      )
+    ).toBe(false)
+    // Bot-private or host-unregistered servers are never exempt from asking.
+    expect(isHostReadOnlyMcpQuery(hostMeta('list_orders', { serverSource: 'bot' }))).toBe(false)
+    expect(isHostReadOnlyMcpQuery(hostMeta('list_orders', { serverId: null }))).toBe(false)
   })
 })

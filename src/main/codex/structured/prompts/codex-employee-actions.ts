@@ -15,6 +15,7 @@ import type {
   CodexSession,
   CodexStructuredSessionAdapterDeps
 } from '../session-lifecycle/codex-structured-session-state'
+import { markTurnReadExternalContent } from '../../../pelago-direct/pelago-direct-turn-external-reads'
 import { codexItemAction, readCodexEmployeeAction } from './codex-employee-action-reader'
 import { CODEX_MCP_ELICITATION_METHOD } from './codex-prompt-registry'
 
@@ -99,6 +100,10 @@ export class CodexEmployeeActions {
     }
     const item = readRecord(record.item)
     const id = readString(item, 'id')
+    if (method === 'item/completed' && String(item.type) === 'webSearch' && desk.covers(sessionId)) {
+      markTurnReadExternalContent(sessionId, [...(session.activeTurnIds ?? [])].at(-1) ?? null)
+      return
+    }
     if (!id || !/^(?:commandExecution|fileChange|mcpToolCall)$/.test(String(item.type))) {
       return
     }

@@ -9,6 +9,7 @@ import {
 } from '../bots/bot-look-around-policy'
 import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
 import { sanitizeMcpSingleLineLabel, type PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
+import { isHostReadOnlyMcpQuery } from './pelago-direct-mcp-readonly'
 import {
   isPelagoDirectCollabToolName,
   isPelagoDirectDevAndArtifactToolName,
@@ -168,6 +169,9 @@ export function classifyDirectToolPolicy(
       return readOnlyInteractionRefusal(ctx.interactionMode, `MCP tool "${mcpMeta.serverName}/${mcpMeta.displayToolName}"`)
     }
     if (ctx.permissionMode === 'full-access') { return { decision: 'allow' } }
+    if (ctx.actsForOwner === true && (ctx.isBotSession === true || ctx.isStructuredWorkerSession === true || ctx.hasBoundPersona === true) && isHostReadOnlyMcpQuery(mcpMeta)) {
+      return { decision: 'allow' }
+    }
     const serializedArgs = serializeMcpArgs(args)
     // Pin server digest so editing a server's URL/command invalidates prior approvals; pin destructive tools to exact args.
     const approvalKey = mcpMeta.destructiveHint

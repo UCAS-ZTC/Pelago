@@ -24,7 +24,14 @@ import {
   resolveFileTargetForAudit
 } from './pelago-direct-tool-exec-audit'
 import { serverGate, serverMatterKey } from './pelago-direct-server-governance'
-import { standingApprovalOf, vaultMatterKeyOf, withApprovalBasis } from './pelago-direct-standing-approval'
+import {
+  autonomousStandingApprovalOf,
+  standingApprovalOf,
+  standingOfferGrantForRequest,
+  vaultMatterKeyOf,
+  withApprovalBasis,
+  type StandingPermissionApproval
+} from './pelago-direct-standing-approval'
 import {
   buildExecutionApprovalRequest,
   refusalWords,
@@ -53,6 +60,8 @@ export type ExecutionGateResult =
       approvedProposalId?: string
       /** The owner's yes to a workflow plan covered this call; no sheet was asked for. */
       workflowApproval?: WorkflowCallApproval
+      /** A persistent standing permission covered this call; no sheet was asked for. */
+      standingPermission?: StandingPermissionApproval
       governancePolicy: PelagoGovernancePolicy
       pinnedVaultApproval?: PinnedVaultApprovalState | null
       pinnedBrowserTarget?: ControlledBrowserPinnedTargetExpectation | null
@@ -66,7 +75,8 @@ export async function evaluateExecutionGovernanceGate(
   call: PendingDirectToolCall,
   parsedArgs: Record<string, unknown>,
   ctx: DirectToolDispatchContext,
-  isAuthorizedSharedDeliverableMutation: boolean
+  isAuthorizedSharedDeliverableMutation: boolean,
+  options?: { directPolicyDecision?: 'allow' | 'ask' }
 ): Promise<ExecutionGateResult> {
   const isCompanyBot = isCompanyBotContext(ctx)
   if (!isCompanyBot) {
@@ -107,34 +117,29 @@ export async function evaluateExecutionGovernanceGate(
   }
   const { server, onServer } = await serverGate(call.name, parsedArgs, ctx, governancePolicy)
   const decision = onServer ?? classifyExecutionGovernanceGate({
-    toolName: call.name,
-    args: parsedArgs,
-    sessionId: ctx.sessionId,
-    launchDirectory: ctx.launchDirectory,
-    readonlyAllowedDirs: ctx.readonlyAllowedDirs,
-    subordinateHomes: ctx.subordinateHomes,
-    writableAllowedDirs: ctx.writableAllowedDirs,
-    canReadOwnAgentSession: resolveOwnAgentReadCheck(ctx),
-    governancePolicy,
-    permissionMode: ctx.permissionMode,
-    isCompanyBot,
+    toolName: call.name, args: parsedArgs, sessionId: ctx.sessionId, launchDirectory: ctx.launchDirectory,
+    readonlyAllowedDirs: ctx.readonlyAllowedDirs, subordinateHomes: ctx.subordinateHomes,
+    writableAllowedDirs: ctx.writableAllowedDirs, canReadOwnAgentSession: resolveOwnAgentReadCheck(ctx),
+    governancePolicy, permissionMode: ctx.permissionMode, isCompanyBot,
     isStructuredWorkerSession: ctx.isStructuredWorkerSession === true,
-    hasSessionFileWrites: hasDirectSessionFileWrites(ctx.sessionId),
-    isIsolatedGitWorktree,
-    actsForOwner: ctx.actsForOwner === true,
-    allowAutonomousA2a: ctx.allowAutonomousA2a,
+    hasSessionFileWrites: hasDirectSessionFileWrites(ctx.sessionId), isIsolatedGitWorktree,
+    actsForOwner: ctx.actsForOwner === true, allowAutonomousA2a: ctx.allowAutonomousA2a,
     isAuthorizedSharedDeliverableWrite: isAuthorizedSharedDeliverableMutation,
-    mcpMeta,
-    webAccessPolicy: ctx.webAccessPolicy,
-    vaultSecrets: ctx.secrets,
-    readOnlyMode: ctx.readOnlyMode,
-    onOtherEngine: ctx.onOtherEngine
+    mcpMeta, webAccessPolicy: ctx.webAccessPolicy, vaultSecrets: ctx.secrets,
+    readOnlyMode: ctx.readOnlyMode, onOtherEngine: ctx.onOtherEngine
   })
 
   if (decision.mode === 'pass') {
-    return isActorPaused()
-      ? { kind: 'deny', reason: PAUSED_EMPLOYEE_TOOL_REASON }
-      : { kind: 'pass', governancePolicy }
+    if (isActorPaused()) {
+      return { kind: 'deny', reason: PAUSED_EMPLOYEE_TOOL_REASON }
+    }
+    if (governancePolicy === 'autonomous' && options?.directPolicyDecision === 'ask' && bridge && ctx.actsForOwner === true && ctx.permissionMode !== 'full-access') {
+      const auto = await autonomousStandingApprovalOf({ call, parsedArgs, ctx, actorBotId, bridge, mcpMeta, shellCwd, isAuthorizedSharedDeliverableMutation })
+      if (auto) {
+        return { kind: 'approved', approvedProposalId: auto.proposalId, ...(auto.workflowApproval ? { workflowApproval: auto.workflowApproval } : {}), ...(auto.standingPermission ? { standingPermission: auto.standingPermission } : {}), governancePolicy }
+      }
+    }
+    return { kind: 'pass', governancePolicy }
   }
   if (decision.mode === 'deny') {
     return { kind: 'deny', reason: decision.reason }
@@ -245,77 +250,36 @@ export async function evaluateExecutionGovernanceGate(
     fileIrreversible: preApprovalSnap === null || preApprovalSnap.irreversible === true,
     scope: ctx
   })
-  const standing = await standingApprovalOf({ bridge, sessionId: ctx.sessionId, matterScope, mcpMeta, governancePolicy, vault: precheckedVault })
-  const diffPreview = resolvedFile
-    ? await buildPreApprovalFileDiffPreview(call.name, parsedArgs, resolvedFile.absPath, resolvedFile.displayPath)
-    : undefined
-
+  const standing = await standingApprovalOf({
+    bridge, sessionId: ctx.sessionId, botId: actorBotId, turnId: ctx.turnId,
+    actsForOwner: ctx.actsForOwner, matterScope, mcpMeta, governancePolicy, vault: precheckedVault
+  })
+  const standingOffer = standingOfferGrantForRequest({ matterScope, mcpMeta, governancePolicy, actsForOwner: ctx.actsForOwner })
+  const diffPreview = resolvedFile ? await buildPreApprovalFileDiffPreview(call.name, parsedArgs, resolvedFile.absPath, resolvedFile.displayPath) : undefined
   const browserFields = extractBrowserActionProposalFields(call.name, parsedArgs, ctx.sessionId)
   const { waitNotice, request } = buildExecutionApprovalRequest({
-    call,
-    parsedArgs,
-    ctx,
-    actorBotId,
-    decision,
-    governancePolicy,
-    mcpMeta,
-    resolvedFile,
-    preApprovalSnap,
-    preGitCheck,
-    precheckedVault,
-    server,
-    precheckedA2a,
-    browserFields,
-    diffPreview,
-    matterScope
+    call, parsedArgs, ctx, actorBotId, decision, governancePolicy, mcpMeta, resolvedFile, preApprovalSnap,
+    preGitCheck, precheckedVault, server, precheckedA2a, browserFields, diffPreview, matterScope, standingOffer
   })
-  const approval =
-    standing ??
-    (await requestExecutionApprovalWithNotices({
-      bridge,
-      ctx,
-      decision,
-      waitNotice,
-      request,
-      precheckedA2a
-    }))
+  const approval = standing ?? (await requestExecutionApprovalWithNotices({ bridge, ctx, decision, waitNotice, request, precheckedA2a }))
 
   if (approval.interrupted || ctx.signal.aborted) {
-    return {
-      kind: 'interrupted',
-      message: approval.note || 'Execution canceled while waiting for Founder approval.'
-    }
+    return { kind: 'interrupted', message: approval.note || 'Execution canceled while waiting for Founder approval.' }
   }
-  if (!approval.approved) {
-    return { kind: 'deny', reason: refusalWords(approval) }
-  }
+  if (!approval.approved) { return { kind: 'deny', reason: refusalWords(approval) } }
 
   const toctou = await verifyPostApprovalExecutionToctou({
-    call,
-    parsedArgs,
-    ctx,
-    collab: ctx.pelagoDirectCollab,
-    bridge,
-    actorBotId,
-    decisionAction: decision.action,
-    isAuthorizedSharedDeliverableMutation,
-    browserFields,
-    precheckedVault,
-    server,
-    precheckedA2a,
-    resolvedFile,
-    preApprovalSnap,
-    preGitCheck,
-    shellCwd
+    call, parsedArgs, ctx, collab: ctx.pelagoDirectCollab, bridge, actorBotId, decisionAction: decision.action,
+    isAuthorizedSharedDeliverableMutation, browserFields, precheckedVault, server, precheckedA2a,
+    resolvedFile, preApprovalSnap, preGitCheck, shellCwd
   })
-  if (!toctou.ok) {
-    return { kind: 'deny', reason: toctou.reason }
-  }
+  if (!toctou.ok) { return { kind: 'deny', reason: toctou.reason } }
 
   return {
     kind: 'approved',
     approvedProposalId: approval.proposalId,
     ...(standing?.workflowApproval ? { workflowApproval: standing.workflowApproval } : {}),
+    ...(standing?.standingPermission ? { standingPermission: standing.standingPermission } : {}),
     governancePolicy,
     ...(toctou.pinnedVaultApproval ? { pinnedVaultApproval: withApprovalBasis(toctou.pinnedVaultApproval, standing, approval.proposalId) } : {}),
     ...(browserFields.pinnedTarget ? { pinnedBrowserTarget: browserFields.pinnedTarget } : {}),

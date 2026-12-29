@@ -3,6 +3,7 @@ import {
   findMatterGrant,
   resolveApprovalMatter
 } from '../bots/pelago-org/pelago-matter-approval-grants'
+import { matchStandingPermissionForCall } from '../bots/pelago-org/pelago-standing-permissions'
 import {
   capturePostGitCommitAnchor,
   capturePreGitCommitAnchor,
@@ -52,6 +53,8 @@ export function createPelagoDirectExecutionGovernanceBridge(
 
     workflowApprovalOf: (input) => workflowApprovalOfCall(runtime, input),
 
+    standingPermissionOf: (input) => matchStandingPermissionForCall(runtime, input),
+
     canReadOwnAgentSession: (input) => canEmployeeReadAgentSession(runtime, input),
 
     requestApproval: (input) => requestExecutionApprovalOnHost(runtime, input),
@@ -91,7 +94,11 @@ export function createPelagoDirectExecutionGovernanceBridge(
             ? { diffPreview: scrubDirectToolText(input.diffPreview, secrets).slice(0, 2000) }
             : {})
         })
-        const prefix = input.approvedProposalId ? `[Approved ${input.approvedProposalId}] ` : ''
+        const prefix = input.approvedProposalId
+          ? `[Approved ${input.approvedProposalId}] `
+          : input.standingPermission
+            ? `[Standing ${input.standingPermission.id}] `
+            : ''
         const verb = input.op === 'delete' ? 'Deleted' : input.op === 'create' ? 'Created' : 'Updated'
         const safePath = scrubDirectToolText(input.displayPath, secrets).slice(0, 180)
         await runtime.pelagoOrg.recordAudit({
@@ -105,7 +112,15 @@ export function createPelagoDirectExecutionGovernanceBridge(
           summary: `${prefix}${verb} ${safePath}`,
           reason: noUndoReason(input.before),
           beforeJson: input.before ? JSON.stringify(input.before) : null,
-          afterJson: JSON.stringify(after)
+          afterJson: JSON.stringify({
+            ...after,
+            ...(input.standingPermission
+              ? {
+                  basis: `standing:${input.standingPermission.id}`,
+                  standingPermissionId: input.standingPermission.id
+                }
+              : {})
+          })
         })
       } catch {
         // Non-fatal audit logging must never break tool output.
@@ -136,7 +151,11 @@ export function createPelagoDirectExecutionGovernanceBridge(
           collectActiveModelFabricVaultSecrets().catch(() => [])
         ])
         const secrets = mergeGovernanceSecrets(vaultSecrets, input.extraSecrets)
-        const prefix = input.approvedProposalId ? `[Approved ${input.approvedProposalId}] ` : ''
+        const prefix = input.approvedProposalId
+          ? `[Approved ${input.approvedProposalId}] `
+          : input.standingPermission
+            ? `[Standing ${input.standingPermission.id}] `
+            : ''
         const safeSubject = scrubDirectToolText(after.commitSubject, secrets).slice(0, 140)
         const safeCommand = after.command
           ? scrubDirectToolText(after.command, secrets).slice(0, 240)
@@ -155,7 +174,13 @@ export function createPelagoDirectExecutionGovernanceBridge(
           afterJson: JSON.stringify({
             ...after,
             commitSubject: safeSubject,
-            ...(safeCommand ? { command: safeCommand } : {})
+            ...(safeCommand ? { command: safeCommand } : {}),
+            ...(input.standingPermission
+              ? {
+                  basis: `standing:${input.standingPermission.id}`,
+                  standingPermissionId: input.standingPermission.id
+                }
+              : {})
           })
         })
         return true
@@ -172,10 +197,18 @@ export function createPelagoDirectExecutionGovernanceBridge(
           collectActiveModelFabricVaultSecrets().catch(() => [])
         ])
         const secrets = mergeGovernanceSecrets(vaultSecrets, input.extraSecrets)
-        const prefix = input.approvedProposalId ? `[Approved ${input.approvedProposalId}] ` : ''
+        const prefix = input.approvedProposalId
+          ? `[Approved ${input.approvedProposalId}] `
+          : input.standingPermission
+            ? `[Standing ${input.standingPermission.id}] `
+            : ''
         const safeDetails: Record<string, unknown> = { irreversible: true }
         for (const [k, v] of Object.entries(input.details)) {
           safeDetails[k] = scrubGovernanceAuditValue(v, secrets, 0)
+        }
+        if (input.standingPermission) {
+          safeDetails.basis = `standing:${input.standingPermission.id}`
+          safeDetails.standingPermissionId = input.standingPermission.id
         }
         await runtime.pelagoOrg.recordAudit({
           actorKind: 'bot',
@@ -186,7 +219,9 @@ export function createPelagoDirectExecutionGovernanceBridge(
           action: input.action,
           targetId: scrubDirectToolText(input.targetId, secrets).slice(0, 180),
           summary: `${prefix}${scrubDirectToolText(input.summary, secrets).slice(0, 200)}`,
-          reason: 'Irreversible external execution action',
+          reason: input.standingPermission
+            ? `Allowed by standing permission ${input.standingPermission.id}`
+            : 'Irreversible external execution action',
           beforeJson: null,
           afterJson: JSON.stringify(safeDetails)
         })

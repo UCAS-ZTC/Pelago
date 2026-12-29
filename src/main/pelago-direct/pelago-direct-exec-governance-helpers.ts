@@ -21,7 +21,9 @@ import type {
   ExecutionApprovalRequestResult
 } from './pelago-direct-exec-approval-request'
 import type { MatterScope } from './pelago-direct-matter-scope'
+import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+import type { StandingPermissionApproval } from './pelago-direct-standing-approval'
 import type { WorkflowTestsQuestion } from './pelago-direct-workflow-tests'
 
 const execFileAsync = promisify(execFile)
@@ -99,6 +101,17 @@ export type PelagoDirectExecutionGovernanceBridge = {
     governancePolicy: PelagoGovernancePolicy
   }) => Promise<WorkflowCallApproval | null>
 
+  /** A persistent standing permission granted by the owner that covers this call. */
+  standingPermissionOf?: (input: {
+    sessionId: string
+    botId?: string
+    turnId?: string
+    actsForOwner: boolean
+    matterScope: MatterScope
+    mcpMeta?: PelagoDirectMcpToolMeta
+    governancePolicy: PelagoGovernancePolicy
+  }) => Promise<StandingPermissionApproval | null>
+
   capturePreFileSnapshot: (input: {
     absPath: string
     displayPath: string
@@ -118,6 +131,7 @@ export type PelagoDirectExecutionGovernanceBridge = {
     before: PelagoExecFileBeforeSnapshot | null
     diffPreview?: string
     approvedProposalId?: string
+    standingPermission?: StandingPermissionApproval
     extraSecrets?: readonly string[]
   }) => Promise<void>
 
@@ -133,6 +147,7 @@ export type PelagoDirectExecutionGovernanceBridge = {
     before: PelagoExecGitBeforeSnapshot
     command: string
     approvedProposalId?: string
+    standingPermission?: StandingPermissionApproval
     extraSecrets?: readonly string[]
   }) => Promise<boolean>
 
@@ -151,6 +166,7 @@ export type PelagoDirectExecutionGovernanceBridge = {
     summary: string
     details: Record<string, unknown>
     approvedProposalId?: string
+    standingPermission?: StandingPermissionApproval
     extraSecrets?: readonly string[]
   }) => Promise<void>
 

@@ -180,12 +180,7 @@ async function runDirectToolCall(
 
   emitToolRow('running')
   try {
-    const execGate = await evaluateExecutionGovernanceGate(
-      call,
-      parsed.value,
-      liveCtx,
-      isAuthorizedSharedDeliverableMutation
-    )
+    const execGate = await evaluateExecutionGovernanceGate(call, parsed.value, liveCtx, isAuthorizedSharedDeliverableMutation, { directPolicyDecision: verdict.decision })
     if (execGate.kind === 'interrupted') {
       emitToolRow('failed', execGate.message, 'interrupted')
       return { kind: 'interrupted' }
@@ -249,12 +244,9 @@ async function runDirectToolCall(
     }
 
     const preAudit = await capturePreExecutionAuditState(
-      call,
-      parsed.value,
-      ctx,
-      isAuthorizedSharedDeliverableMutation,
-      approvedProposalId,
-      execGate.kind === 'approved' ? execGate.workflowApproval : undefined
+      call, parsed.value, ctx, isAuthorizedSharedDeliverableMutation, approvedProposalId,
+      execGate.kind === 'approved' ? execGate.workflowApproval : undefined,
+      execGate.kind === 'approved' ? execGate.standingPermission : undefined
     )
 
     const mcpMeta = ctx.mcpToolMeta?.get(call.name)

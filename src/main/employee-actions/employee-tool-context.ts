@@ -131,6 +131,7 @@ export async function employeeToolContext(
   employee: EmployeeSession,
   input: {
     sessionId: string
+    turnId?: string | null
     folder: string
     permission: AgentChatPermissionChoice
     signal: AbortSignal
@@ -149,6 +150,7 @@ export async function employeeToolContext(
   const authority = effectiveBotAuthority(bot, governancePolicy)
   return {
     sessionId: input.sessionId,
+    ...(input.turnId ? { turnId: input.turnId } : {}),
     agent: bot.agent,
     botId: bot.id,
     initialBotId: isIsolatedStep ? null : bot.id,

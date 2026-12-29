@@ -27,7 +27,7 @@ import {
 } from '../../../bots/pelago-org/pelago-shared-hub-governance'
 import { readZtcSharedDefaults } from '../../../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
-import { assertHumanOwner } from './bots-caller-gates'
+import { assertHumanOwner, localDesktopOwnerOnly } from './bots-caller-gates'
 import { departmentsReadableByCallerBot } from './pelago-department-read-access'
 import { PELAGO_DEPARTMENT_METHODS } from './pelago-department-methods'
 import { PELAGO_ORG_AUDIT_METHODS } from './pelago-org-audit-methods'
@@ -262,6 +262,15 @@ export const PELAGO_ORG_METHODS = [
     params: PelagoProposalDecideParams,
     handler: async (params, context) => {
       assertHumanOwner(context, 'Only the human owner can approve or reject governance proposals.')
+      if (
+        params.decision === 'approved' &&
+        (params.scope === 'for_good' || params.scope === 'address')
+      ) {
+        localDesktopOwnerOnly(
+          context,
+          'Only the local desktop owner can allow this for good.'
+        )
+      }
       const outcome = await decideAndApplyPelagoProposal(context.runtime, {
         proposalId: params.proposalId,
         decision: params.decision,

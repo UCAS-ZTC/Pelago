@@ -40,6 +40,7 @@ import {
 import { getSessionCalibrationState, invalidateMeasuredAnchorAfterL1Clearing, setSessionCalibrationState } from './pelago-direct-context-usage'
 import { endMcpBridgeTurnSafely } from './pelago-direct-background-promotion-dispatch'
 import { runPelagoDirectTurnLoop } from './pelago-direct-turn-loop'
+import { noteSessionTurn } from './pelago-direct-turn-external-reads'
 import { resolveDirectTurnSupportsVisionWithProbe } from './pelago-direct-turn-vision-probe'
 
 export {
@@ -60,6 +61,7 @@ export async function executePelagoDirectSessionTurn(
   let vaultSecrets: readonly string[] = []
   let mcpPrepared = false
   try {
+    noteSessionTurn(args.sessionId, args.turnId)
     const {
       sessionBotToken,
       liveBot,
@@ -251,45 +253,16 @@ export async function executePelagoDirectSessionTurn(
         emitNotice,
         deptSnap
       })
-    const res = await runPelagoDirectTurnLoop(
-      buildPelagoDirectTurnLoopParams({
-        args,
-        liveBot,
-        isBotHomeSession,
-        hasBoundPersona,
-        personaUnavailable,
-        isStructuredWorkerSession,
-        actsForOwner,
-        selection: policyResult.selection,
-        supportsVision,
-        downgraded: policyResult.downgraded,
-        accessors,
-        assembled,
-        scrubbedHistory,
-        ...(replay.maxSequence && replay.maxSequence > 0 ? { replayCheckpointAnchor: { floorKey, epoch: replay.epoch ?? null, throughSequence: replay.maxSequence, priorCompactedMessages: replay.compactedMessages } } : {}),
-        userParts: resolvedInput.parts,
-        modelFabricService,
-        replayCompactedNoticeEmitted,
-        emitNotice,
-        vaultSecrets,
-        resolveCallerVaultScope,
-        liveReadonlyAllowedDirs,
-        liveSubordinateHomes,
-        liveWritableAllowedDirs,
-        liveReadonlyAllowedWorkspaces,
-        readonlyAllowedFiles,
-        allowedTiers,
-        webAccessPolicy,
-        checkBudgetHardLocked,
-        mcpTools: mcpSnap.tools,
-        imageOpts,
-        readonlyAllowedFilesMutable: readonlyAllowedFiles
-      })
-    )
-    outcome = res.outcome
-    errorMessage = res.errorMessage
-    failure = res.failure
-    contextUsage = res.contextUsage
+    const res = await runPelagoDirectTurnLoop(buildPelagoDirectTurnLoopParams({
+      args, liveBot, isBotHomeSession, hasBoundPersona, personaUnavailable, isStructuredWorkerSession, actsForOwner,
+      selection: policyResult.selection, supportsVision, downgraded: policyResult.downgraded, accessors, assembled, scrubbedHistory,
+      ...(replay.maxSequence && replay.maxSequence > 0 ? { replayCheckpointAnchor: { floorKey, epoch: replay.epoch ?? null, throughSequence: replay.maxSequence, priorCompactedMessages: replay.compactedMessages } } : {}),
+      userParts: resolvedInput.parts, modelFabricService, replayCompactedNoticeEmitted, emitNotice, vaultSecrets,
+      resolveCallerVaultScope, liveReadonlyAllowedDirs, liveSubordinateHomes, liveWritableAllowedDirs,
+      liveReadonlyAllowedWorkspaces, readonlyAllowedFiles, allowedTiers, webAccessPolicy, checkBudgetHardLocked,
+      mcpTools: mcpSnap.tools, imageOpts, readonlyAllowedFilesMutable: readonlyAllowedFiles
+    }))
+    outcome = res.outcome; errorMessage = res.errorMessage; failure = res.failure; contextUsage = res.contextUsage
   } catch (error) {
     outcome = args.controller.signal.aborted ? 'interrupted' : 'failed'
     const raw = error instanceof Error ? error.message : 'Pelago Direct turn failed.'

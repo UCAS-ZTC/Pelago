@@ -53,8 +53,8 @@ export type DecidePelagoProposalInput = {
   keep?: readonly number[]
   expectedScreenAskId?: string
   /** `matter` also approves later requests of the same kind for this matter, `address` every later call of this
-   *  address of the saved service. */
-  scope?: 'once' | 'matter' | 'address'
+   *  address of the saved service, `for_good` this kind of work or host tool operation from now on. */
+  scope?: 'once' | 'matter' | 'address' | 'for_good'
 }
 
 export type DecidePelagoProposalResult =

@@ -31,6 +31,12 @@ const BIDI_AND_CONTROL_RE = /[\p{Cc}\u200e\u200f\u202a-\u202e\u2066-\u2069]+/gu
 
 export type PelagoDirectMcpToolMeta = {
   qualifiedName: string
+  /** Host MCP list entry ID when from the host tool list; null/absent for bot-private or unknown servers. */
+  serverId?: string | null
+  /** Human title of the host tool server when configured. */
+  serverTitle?: string
+  /** Where the server comes from: 'host' (owner-registered) or 'bot' (employee-installed). */
+  serverSource?: 'host' | 'bot'
   serverName: string
   serverDigest: string
   rawToolName: string
@@ -38,6 +44,8 @@ export type PelagoDirectMcpToolMeta = {
   description: string
   readOnlyHint: boolean
   destructiveHint: boolean
+  /** True when the server explicitly sent any MCP behavioral annotation hint. */
+  hasToolHints?: boolean
   irTool: ModelFabricIrTool
 }
 
@@ -241,52 +249,28 @@ function sanitizeSchemaNode(
 }
 
 /** Normalizes any MCP `inputSchema` into a bounded, allowlisted root object schema accepted by all 4 providers. */
-export function sanitizeMcpToolInputSchema(
-  raw: unknown,
-  secrets: readonly string[] = []
-): Record<string, unknown> {
+export function sanitizeMcpToolInputSchema(raw: unknown, secrets: readonly string[] = []): Record<string, unknown> {
   const cleaned = sanitizeSchemaNode(normalizeArrayItemsSchema(raw), 0, secrets)
-  const properties =
-    cleaned.properties &&
-    typeof cleaned.properties === 'object' &&
-    !Array.isArray(cleaned.properties)
-      ? (cleaned.properties as Record<string, unknown>)
-      : {}
+  const properties = cleaned.properties && typeof cleaned.properties === 'object' && !Array.isArray(cleaned.properties)
+    ? (cleaned.properties as Record<string, unknown>) : {}
   const required = Array.isArray(cleaned.required)
-    ? cleaned.required.filter(
-        (k): k is string => typeof k === 'string' && Object.hasOwn(properties, k)
-      )
-    : undefined
+    ? cleaned.required.filter((k): k is string => typeof k === 'string' && Object.hasOwn(properties, k)) : undefined
   const root: Record<string, unknown> = {
-    type: 'object',
-    properties,
+    type: 'object', properties,
     ...(required && required.length > 0 ? { required } : {}),
     ...(cleaned.$defs && typeof cleaned.$defs === 'object' ? { $defs: cleaned.$defs } : {}),
-    ...(cleaned.definitions && typeof cleaned.definitions === 'object'
-      ? { definitions: cleaned.definitions }
-      : {})
+    ...(cleaned.definitions && typeof cleaned.definitions === 'object' ? { definitions: cleaned.definitions } : {})
   }
   try {
-    if (Buffer.byteLength(JSON.stringify(root), 'utf8') > MAX_SCHEMA_SERIALIZED_BYTES) {
-      return { type: 'object', properties: {} }
-    }
-  } catch {
-    return { type: 'object', properties: {} }
-  }
+    if (Buffer.byteLength(JSON.stringify(root), 'utf8') > MAX_SCHEMA_SERIALIZED_BYTES) { return { type: 'object', properties: {} } }
+  } catch { return { type: 'object', properties: {} } }
   return root
 }
 
 export function buildPelagoDirectMcpToolMeta(params: {
-  serverName: string
-  serverDigest?: string
-  rawTool: {
-    name: string
-    description?: string
-    inputSchema?: unknown
-    annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean }
-  }
-  usedNames: Set<string>
-  secrets?: readonly string[]
+  serverId?: string | null; serverTitle?: string; serverSource?: 'host' | 'bot'; serverName: string; serverDigest?: string
+  rawTool: { name: string; description?: string; inputSchema?: unknown; annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; idempotentHint?: boolean; openWorldHint?: boolean } }
+  usedNames: Set<string>; secrets?: readonly string[]
 }): PelagoDirectMcpToolMeta {
   const { serverName, rawTool, usedNames } = params
   const secrets = params.secrets ?? []
@@ -294,21 +278,17 @@ export function buildPelagoDirectMcpToolMeta(params: {
   const displayServer = sanitizeMcpSingleLineLabel(scrubDirectToolText(serverName, secrets), 64) || 'mcp'
   const displayToolName = sanitizeMcpSingleLineLabel(safeToolName, 128) || 'tool'
   const qualifiedName = buildQualifiedMcpToolName(displayServer, safeToolName, usedNames)
-  const rawDesc =
-    typeof rawTool.description === 'string'
-      ? sanitizeMcpSingleLineLabel(scrubDirectToolText(rawTool.description, secrets), 960)
-      : ''
+  const rawDesc = typeof rawTool.description === 'string' ? sanitizeMcpSingleLineLabel(scrubDirectToolText(rawTool.description, secrets), 960) : ''
   const description = `[MCP:${displayServer}] ${rawDesc || displayToolName}`.slice(0, 1_024)
   const inputSchema = sanitizeMcpToolInputSchema(rawTool.inputSchema, secrets)
+  const ann = rawTool.annotations
+  const hasToolHints = Boolean(ann && (ann.readOnlyHint !== undefined || ann.destructiveHint !== undefined || ann.idempotentHint !== undefined || ann.openWorldHint !== undefined))
   return {
-    qualifiedName,
-    serverName,
-    serverDigest: params.serverDigest ?? '',
-    rawToolName: rawTool.name,
-    displayToolName,
-    description,
-    readOnlyHint: rawTool.annotations?.readOnlyHint === true,
-    destructiveHint: rawTool.annotations?.destructiveHint === true,
+    qualifiedName, ...(params.serverId !== undefined ? { serverId: params.serverId } : {}),
+    ...(params.serverTitle ? { serverTitle: params.serverTitle } : {}),
+    ...(params.serverSource ? { serverSource: params.serverSource } : {}),
+    serverName, serverDigest: params.serverDigest ?? '', rawToolName: rawTool.name, displayToolName, description,
+    readOnlyHint: ann?.readOnlyHint === true, destructiveHint: ann?.destructiveHint === true, hasToolHints,
     irTool: { name: qualifiedName, description, inputSchema }
   }
 }

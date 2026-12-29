@@ -20,6 +20,11 @@ import { pelagoOrgStoreFile, type PelagoOrgRemote } from './pelago-org-ops'
 import type { PelagoDepartmentUpsertRowInput, PelagoGroupMetaUpsertRowInput } from './pelago-department-queries'
 import type { PelagoAuditAppendInput, PelagoProposalCreateInput } from './pelago-org-store'
 import type { ProposalDecision, ProposalDecisionExtra } from './pelago-proposal-queries'
+import type { StandingPermissionUpsertInput } from './pelago-standing-permission-queries'
+import {
+  createPelagoStandingHostOps,
+  type PelagoStandingHostOps
+} from './pelago-standing-permission-use-buffer'
 
 const STALL_SWEEP_INTERVAL_MS = 30_000
 
@@ -33,6 +38,7 @@ export class PelagoOrgHost {
   private readonly departmentsByPath = new Map<string, PelagoDepartmentRecord[]>()
   private readonly departmentsGenByPath = new Map<string, number>()
   private readonly proposalListeners = new Set<(event: PelagoProposalLifecycleEvent) => void>()
+  private readonly standing: PelagoStandingHostOps
   private disposed = false
   private stallTimer: ReturnType<typeof setTimeout> | null = null
   private readonly unregisterGroupContext: () => void
@@ -41,33 +47,24 @@ export class PelagoOrgHost {
 
   constructor(
     private readonly deps: {
-      db: Pick<BotsDbWorkerClient, 'org'>
-      runtime: () => OrcaRuntimeService
-      notify: () => void
-      readUiLanguage?: () => string | undefined
+      db: Pick<BotsDbWorkerClient, 'org'>; runtime: () => OrcaRuntimeService; notify: () => void; readUiLanguage?: () => string | undefined
     }
   ) {
-    this.supervisor = new PelagoDelegationSupervisor(
-      buildPelagoSupervisorDeps({
-        store: () => this.store(),
-        listDepartments: () => this.listDepartments(),
-        runtime: deps.runtime,
-        notify: deps.notify,
-        readUiLanguage: deps.readUiLanguage
-      })
-    )
+    this.standing = createPelagoStandingHostOps({
+      hasActiveStore: () => this.hasActiveStore(), store: () => this.store(),
+      notifySaved: (op) => this.notifySaved(op), notifySettingsChanged: () => this.deps.runtime().notifyBotsChanged?.({ kinds: ['settings'] })
+    })
+    this.supervisor = new PelagoDelegationSupervisor(buildPelagoSupervisorDeps({
+      store: () => this.store(), listDepartments: () => this.listDepartments(),
+      runtime: deps.runtime, notify: deps.notify, readUiLanguage: deps.readUiLanguage
+    }))
     this.approvals = createRuntimeApprovalDesk({
-      store: () => this.store(),
-      listDepartments: () => this.listDepartments(),
-      runtime: deps.runtime,
-      changed: deps.notify,
-      askOwner: (proposal, silent) => this.askOwner(proposal, silent)
+      store: () => this.store(), listDepartments: () => this.listDepartments(),
+      runtime: deps.runtime, changed: deps.notify, askOwner: (proposal, silent) => this.askOwner(proposal, silent)
     })
     this.unregisterGroupContext = bindPelagoGroupContextResolver({
-      isDisposed: () => this.disposed,
-      findRoom: (sessionId) => botGroupRoomOfSession(this.deps.runtime(), sessionId),
-      resolveGroupFolderPath: (group) =>
-        resolveSafeGroupFolderPath(this.deps.runtime().listFolderWorkspaces, group),
+      isDisposed: () => this.disposed, findRoom: (sessionId) => botGroupRoomOfSession(this.deps.runtime(), sessionId),
+      resolveGroupFolderPath: (group) => resolveSafeGroupFolderPath(this.deps.runtime().listFolderWorkspaces, group),
       getGroupMeta: (groupId) => this.getGroupMeta(groupId)
     })
   }
@@ -270,14 +267,8 @@ export class PelagoOrgHost {
     const store = this.storeAt(path)
     const res = await op(store)
     const rows = await store.listDepartments().catch(() => null)
-    if (rows && !this.disposed && this.departmentsGenByPath.get(path) === gen) {
-      this.departmentsByPath.set(path, rows)
-    }
-    void import('../../pelago-direct/pelago-direct-mcp-registry')
-      .then(({ invalidatePelagoDirectMcpForVaultBindings }) =>
-        invalidatePelagoDirectMcpForVaultBindings()
-      )
-      .catch(() => undefined)
+    if (rows && !this.disposed && this.departmentsGenByPath.get(path) === gen) { this.departmentsByPath.set(path, rows) }
+    void import('../../pelago-direct/pelago-direct-mcp-registry').then((m) => m.invalidatePelagoDirectMcpForVaultBindings()).catch(() => undefined)
     this.deps.notify()
     return res
   }
@@ -285,8 +276,17 @@ export class PelagoOrgHost {
   deleteDepartment = (deptId: string) => this.mutateDepartments((store) => store.deleteDepartment(deptId))
   onBotDeleted = async (botId: string, botName?: string) => {
     if (botName) { await this.onBotUnavailable(botId, `${botName} was deleted.`).catch(() => {}) }
-    if (await this.hasActiveStore()) { await this.mutateDepartments((store) => store.clearDepartmentHeadBot(botId)) }
+    if (await this.hasActiveStore()) {
+      await this.mutateDepartments((store) => store.clearDepartmentHeadBot(botId))
+      await this.standing.removeForBot(botId).catch(() => 0)
+    }
   }
+  listStandingPermissions = () => this.standing.list()
+  upsertStandingPermission = (input: StandingPermissionUpsertInput) => this.standing.upsert(input)
+  deleteStandingPermission = (id: string) => this.standing.remove(id)
+  onToolServerDeleted = (serverId: string) => this.standing.removeForServer(serverId)
+  recordStandingPermissionUse = (id: string, now?: number) => this.standing.recordUse(id, now)
+  flushStandingPermissionUses = () => this.standing.flushUses()
   onGroupDeleted = async (groupId: string) => {
     if (await this.hasActiveStore()) { await this.mutateDepartments((store) => store.unlinkDepartmentGroup(groupId)) }
   }
@@ -306,6 +306,7 @@ export class PelagoOrgHost {
 
   dispose(): void {
     this.disposed = true
+    this.standing.dispose()
     this.approvals.dispose()
     this.unregisterGroupContext()
     if (this.stallTimer) { clearTimeout(this.stallTimer); this.stallTimer = null }

@@ -10,14 +10,18 @@ import {
 import { companyToolContext } from './pelago-company-tool-context'
 import { companyToolStates } from './pelago-company-tool-state'
 
-/** Removes a server from this computer's list, and the passwords saved for it. */
+/** Removes a server from this computer's list, its saved passwords, and any standing permissions. */
 export async function removeToolServer(
   serverId: string,
   store: PelagoCredentialVaultStore = getHostPelagoCredentialVaultStore(),
-  listFolder: string = mcpHostListFolder()
+  listFolder: string = mcpHostListFolder(),
+  onRemoved?: (serverId: string) => Promise<unknown>
 ): Promise<void> {
   await removeMcpServer(serverId, listFolder)
   companyToolStates().forget({ kind: 'tool_server', id: serverId })
+  await onRemoved?.(serverId).catch((error: unknown) => {
+    console.warn('[company-tools] could not clear standing permissions for removed tool server', error)
+  })
   try {
     const { entries } = await store.listEntries()
     for (const { id } of entries.filter(({ toolServer }) => toolServer?.serverId === serverId)) {
@@ -41,7 +45,9 @@ export async function rollbackCompanyTool(
   }
   const context = companyToolContext(runtime)
   if (kind === 'tool_server') {
-    await removeToolServer(id, context.store, context.listFolder)
+    await removeToolServer(id, context.store, context.listFolder, (serverId) =>
+      runtime.pelagoOrg.onToolServerDeleted(serverId)
+    )
     context.changed('tool_servers')
     return
   }
