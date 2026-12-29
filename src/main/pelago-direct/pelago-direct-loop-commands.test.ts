@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest'
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import { COMMAND_SPECS } from '../../cli/specs'
 import { hostGovernedCommand } from '../employee-actions/employee-shell-looks'
-import { botCommandRewriteReason } from './pelago-direct-bot-command-rewrite'
+import { PELAGO_CLI_COMMAND_TIERS } from './pelago-cli-command-tiers'
+import { botCommandRewriteReason, OWNER_SWITCHES } from './pelago-direct-bot-command-rewrite'
+import { isEmployeeToolCommand } from './pelago-direct-engine-commands'
 import { isGovernedBotCommand } from './pelago-direct-bot-text-file'
 
 const scope = { launchDirectory: 'D:/data/.orca/bots/bot-2', actsForOwner: true } as const
@@ -59,9 +61,45 @@ describe('a text without quotes around it', () => {
     'pelago bot dispatch --to Ben --title "The list" --body "Make the list"',
     'pelago bot dispatch --to Ben --title "The list" --body Make the list; git push',
     'pelago bot dispatch --to Ben --title "The list" --body Make the list | tee x',
-    'pelago bot dispatch --to Ben --unknown Make the list',
     'pelago bot create --name Ben --purpose Make the list'
   ])('is not what stops this one: %s', (command) => {
     expect(botCommandRewriteReason(command, scope)).toBeNull()
+  })
+})
+
+describe('a switch that is not there', () => {
+  it.each([
+    ['pelago bot doc write --file a.docx --from a.md --style 1.5', '--style'],
+    ['pelago bot dispatch --to Ben --title "List" --body "Make it" --urgent --color red', '--urgent, --color'],
+    ['pelago bot delegation accept --id D-1 --reason "Good"', '--reason']
+  ])('is named, and nobody is asked: %s', (command, names) => {
+    expect(botCommandRewriteReason(command, scope)).toContain(`has no ${names}.`)
+  })
+
+  it.each([
+    'pelago bot item set 3 --file a.png',
+    'pelago bot item add --title "x" --description-file .env',
+    'pelago bot doc write --file C:/elsewhere/a.docx --from a.md',
+    'pelago bot create --name Ben --style x',
+    'git status --style x'
+  ])('is not what stops this one: %s', (command) => {
+    expect(botCommandRewriteReason(command, scope)).toBeNull()
+  })
+
+  // Whatever `--help` offers is never called unknown.
+  const everyday = COMMAND_SPECS.flatMap(({ path, allowedFlags, booleanFlags, positionalArgs }) => {
+    const name = path.join(' ')
+    const isEveryday = PELAGO_CLI_COMMAND_TIERS[name] === 'routine' || isEmployeeToolCommand(`pelago ${name}`)
+    return path[0] === 'bot' && isEveryday
+      ? allowedFlags
+          .filter((flag) => !GLOBAL_FLAGS.includes(flag) && !OWNER_SWITCHES.has(`--${flag}`))
+          .map((flag) => ({
+            command: `pelago ${name}${positionalArgs?.length ? ' abc' : ''} --${flag}${booleanFlags?.includes(flag) ? '' : ' 3'}`
+          }))
+      : []
+  })
+  it('knows every switch of the everyday commands', () => {
+    expect(everyday.length).toBeGreaterThan(100)
+    expect(everyday.filter(({ command }) => botCommandRewriteReason(command, scope)?.includes('has no'))).toEqual([])
   })
 })

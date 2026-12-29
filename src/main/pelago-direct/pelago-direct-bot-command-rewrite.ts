@@ -48,6 +48,40 @@ function withLooseTextsQuoted(command: string): string | null {
   return hasLooseText ? parts.join(' ') : null
 }
 
+/** Switches these commands do have, but which are the owner's to allow: asking for them is no mistake. */
+export const OWNER_SWITCHES: ReadonlySet<string> = new Set(['--file', '--pin', '--offer', '--pipeline-id'])
+
+/** Switches the command does not have, when they are all that is wrong with it. */
+function unknownSwitches(command: string, scope?: DirectReadScope): string[] {
+  const tokens = parseGovernedTokens(command)
+  if (!tokens || tokens[1]?.text !== 'bot') {
+    return []
+  }
+  const quoted = tokens.map(({ text, wasQuoted }) => (wasQuoted ? `"${text}"` : text))
+  const first = tokens.findIndex(({ text, wasQuoted }) => !wasQuoted && text.startsWith('--'))
+  if (first < 3) {
+    return []
+  }
+  const base = quoted.slice(0, first).join(' ')
+  const known: string[] = []
+  const unknown: string[] = []
+  for (let i = first; i < tokens.length; ) {
+    let end = i + 1
+    while (end < tokens.length && (tokens[end]!.wasQuoted || !tokens[end]!.text.startsWith('--'))) {
+      end += 1
+    }
+    const [name = ''] = tokens[i]!.text.split('=')
+    const isKnown = ['', ' 3', ' a.md'].some((value) => isGoverned(`${base} ${name}${value}`, scope))
+    if (isKnown || OWNER_SWITCHES.has(name)) {
+      known.push(quoted.slice(i, end).join(' '))
+    } else {
+      unknown.push(name)
+    }
+    i = end
+  }
+  return unknown.length > 0 && isGoverned([base, ...known].join(' '), scope) ? unknown : []
+}
+
 /** How to write a command that nobody has to be asked about; null when that is not what stops it. */
 export function botCommandRewriteReason(command: string, scope?: DirectReadScope): string | null {
   if (NON_REWRITABLE_INJECTION_RE.test(command) || isGoverned(command, scope)) {
@@ -57,7 +91,13 @@ export function botCommandRewriteReason(command: string, scope?: DirectReadScope
     return BOT_COMMAND_REWRITE_REASON
   }
   const quoted = withLooseTextsQuoted(command)
-  return quoted !== null && isGoverned(quoted, scope) ? BOT_COMMAND_QUOTES_REASON : null
+  if (quoted !== null && isGoverned(quoted, scope)) {
+    return BOT_COMMAND_QUOTES_REASON
+  }
+  const unknown = unknownSwitches(command, scope)
+  return unknown.length > 0
+    ? `Nothing was run. This command has no ${unknown.join(', ')}. Leave that out, or run the command with --help to see what it takes.`
+    : null
 }
 
 const BOT_COMMAND_QUOTES_REASON =
