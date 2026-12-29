@@ -21,8 +21,8 @@ import {
 } from './pelago-direct-tool-exec-audit'
 import {
   buildExecutionApprovalRequest,
-  managerWaitNotice,
-  refusalWords
+  refusalWords,
+  requestExecutionApprovalWithNotices
 } from './pelago-direct-tool-exec-proposal'
 import { verifyPostApprovalExecutionToctou } from './pelago-direct-tool-exec-toctou'
 import { extractWebAccessProposalFields } from './pelago-direct-web-governance'
@@ -262,12 +262,15 @@ export async function evaluateExecutionGovernanceGate(
     diffPreview,
     matterScope
   })
-  const approval: Awaited<ReturnType<typeof bridge.requestApproval>> = matterProposalId
+  const approval = matterProposalId
     ? { approved: true, proposalId: matterProposalId }
-    : await bridge.requestApproval({
-        ...request,
-        onAsked: (manager) =>
-          ctx.emitApprovalWaitNotice?.(manager ? managerWaitNotice(manager, decision) : waitNotice)
+    : await requestExecutionApprovalWithNotices({
+        bridge,
+        ctx,
+        decision,
+        waitNotice,
+        request,
+        precheckedA2a
       })
 
   if (approval.interrupted || ctx.signal.aborted) {

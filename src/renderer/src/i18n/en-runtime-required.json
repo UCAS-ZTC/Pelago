@@ -3544,7 +3544,7 @@
         "thenOnceBy": "Runs once; at {{time}} if nothing came",
         "until": "Until {{time}}",
         "updatedAutomation": "Updated automation",
-        "waitOver": "Wait over",
+        "waitOver": "Ended",
         "waiting": "Waiting",
         "webhook": "Webhook",
         "webhookCall": "Webhook call",

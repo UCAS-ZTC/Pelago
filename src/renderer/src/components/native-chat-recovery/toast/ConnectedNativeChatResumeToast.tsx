@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { toast } from 'sonner'
 import { useAppStore } from '../../../store/index'
 import { activateAiVaultStructuredSession } from '@/lib/agent-session/open/activate-ai-vault-structured-session'
+import { useBots, useBotsEnabled } from '@/lib/bot-catalog'
 import { getStructuredAgentSessionStatusFeed } from '@/runtime/native-chat/status/structured-agent-session-status-feed'
 import { structuredChatShownName } from '@/runtime/native-chat/naming/structured-chat-shown-name'
+import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import { NATIVE_CHAT_RESUME_SETTING_SECTION_ID } from '../../settings/chat/native-chat-resume-setting-target'
 import {
   useNativeChatRestartOffer,
@@ -13,6 +15,7 @@ import type { NativeChatRestartStore } from '../offers/native-chat-restart-runti
 import type { ResumeFailureAction } from '../failures/native-chat-resume-failure-guidance'
 import { resumeRunFailures } from '../runs/native-chat-resume-run-view'
 import { resumeToastShowsDetails, resumeToastView } from './native-chat-resume-toast-view'
+import { resumeToastChatName } from './native-chat-resume-toast-name'
 import { NativeChatResumeToast } from './NativeChatResumeToast'
 import { useResumeToastAutoDismiss } from './use-resume-toast-auto-dismiss'
 
@@ -91,9 +94,23 @@ export function ConnectedNativeChatResumeToast({
     resumeToastShowsDetails(view)
   )
 
+  const botsEnabled = useBotsEnabled()
+  const bots = useBots(botsEnabled)
+  const hostId = getRuntimeTargetHostId(store.target)
+  const workspaceBySession = useMemo(
+    () => new Map(view.rows.map((row) => [row.candidate.sessionId, row.candidate.workspaceId])),
+    [view.rows]
+  )
   const feed = getStructuredAgentSessionStatusFeed(store.target)
   const nameFor = (sessionId: string, fallback: string) =>
-    structuredChatShownName(feed, sessionId)?.trim() || fallback
+    resumeToastChatName({
+      sessionId,
+      workspaceId: workspaceBySession.get(sessionId),
+      hostId,
+      shownName: structuredChatShownName(feed, sessionId),
+      fallback,
+      bots
+    })
 
   const onRowAction = (action: ResumeFailureAction, sessionId: string): void => {
     if (action === 'dismiss') {

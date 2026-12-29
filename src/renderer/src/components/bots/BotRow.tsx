@@ -63,7 +63,7 @@ export function BotRow({
   const { workspaceId, status, hostLabel, offline, description, line, limit, now } = details
   const isUnread = home.isUnread && !offline
   const upNextNew = useBotUpNextUnseen(bot)
-  const age = offline ? null : botRowLineAge(line, now)
+  const age = offline ? null : botRowLineAge(line, now, t)
   const hostPill = hostLabel ? <BotRowHostIcon label={hostLabel} /> : null
   // The Bots search matches purposes from what each listed row shows; it never reads SOUL.md.
   const purposeKey = botSidebarEntryKey(bot)

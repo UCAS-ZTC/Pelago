@@ -9,6 +9,7 @@ import { automationRunCoversWaitEnded } from '../../automations/automation-run-m
 import type { WaitEnding } from '../../automation-once'
 import type { BotAutomationFacts } from '../../bots/bot-automation-rows'
 import { foldToolMessages } from '../tools/native-chat-tool-fold'
+import { foldApprovalNotices, joinsApprovalNoticeFold } from './notices/fold-approval-notices'
 import { foldSubagentItems } from './subagents/native-chat-subagent-items'
 import {
   nativeChatTurnMembership,
@@ -123,7 +124,8 @@ export function joinsAutomationRunFold(message: NativeChatMessage): boolean {
     message.automationRun ||
     message.automationRunNotStarted ||
     message.waitEnded ||
-    message.automationSaved?.automation.once
+    message.automationSaved?.automation.once ||
+    joinsApprovalNoticeFold(message)
   )
 }
 
@@ -138,24 +140,26 @@ export function foldAutomationRunCards(messages: NativeChatMessage[]): NativeCha
   })
   const endings = waitEndings(messages)
   if (runs.length === 0 && endings.size === 0) {
-    return messages
+    return foldApprovalNotices(messages)
   }
   const sent = new Set(messages.flatMap((message) => message.automationRun?.runId ?? []))
-  return messages.flatMap((message) => {
-    const card = message.waitEnded
-    if (card && runs.some((run) => automationRunCoversWaitEnded(run, card))) {
-      return []
-    }
-    const ending = message.automationSaved?.automation.once
-      ? endings.get(message.automationSaved.automation.id)
-      : undefined
-    if (ending) {
-      return [endedWait(message, ending.ending, ending.on)]
-    }
-    return message.automationRunNotStarted && sent.has(message.automationRunNotStarted.run.runId)
-      ? [sentAgain(message)]
-      : [message]
-  })
+  return foldApprovalNotices(
+    messages.flatMap((message) => {
+      const card = message.waitEnded
+      if (card && runs.some((run) => automationRunCoversWaitEnded(run, card))) {
+        return []
+      }
+      const ending = message.automationSaved?.automation.once
+        ? endings.get(message.automationSaved.automation.id)
+        : undefined
+      if (ending) {
+        return [endedWait(message, ending.ending, ending.on)]
+      }
+      return message.automationRunNotStarted && sent.has(message.automationRunNotStarted.run.runId)
+        ? [sentAgain(message)]
+        : [message]
+    })
+  )
 }
 
 type WaitEndingFacts = { ending: WaitEnding; on: BotAutomationFacts['on'] }

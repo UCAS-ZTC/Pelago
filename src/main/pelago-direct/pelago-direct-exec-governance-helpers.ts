@@ -96,8 +96,8 @@ export type PelagoDirectExecutionGovernanceBridge = {
     matterScope?: MatterScope | null
     extraSecrets?: readonly string[]
     signal?: AbortSignal
-    /** Called once the request waits: with the manager's name, or null for the owner. */
-    onAsked?: (managerName: string | null) => void
+    /** Called once the request waits: with the manager's name (or null for the owner) and its proposal id. */
+    onAsked?: (managerName: string | null, proposalId?: string) => void
   }) => Promise<ExecutionApprovalDecision & { proposalId?: string; managerName?: string | null }>
 
   /** The owner's earlier approval of this whole matter, when it covers the request. */

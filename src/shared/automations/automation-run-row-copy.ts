@@ -1,7 +1,8 @@
 // The run row's English phrases, by key; the desktop translates each, the phone reads them as is.
 
 export const AUTOMATION_RUN_COPY = {
-  waitOver: 'Wait over',
+  waitOver: 'Ended',
+  reminded: 'Reminded',
   scheduled: 'Scheduled',
   runNow: 'Run now',
   github: 'GitHub',

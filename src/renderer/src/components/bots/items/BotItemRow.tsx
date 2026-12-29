@@ -12,7 +12,7 @@ import { useMenuPointerExitClose } from '@/components/ui/menu-pointer-exit-close
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import { formatShortTimeAgo } from '../../../../../shared/time-format/short-time-ago'
+import { formatUiShortTimeAgo } from '@/i18n/short-time-ago'
 import { botItemActivityAt, type BotItem } from '../../../../../shared/bots/bot-items'
 import type { Bot } from '../../../../../shared/bot-types'
 import { botItemQuestionLine } from '../../../../../shared/bots/bot-item-ask'
@@ -223,8 +223,8 @@ function BotItemRowView({
                       })}
                     </span>
                   ) : (
-                    <span className="text-xs tabular-nums text-muted-foreground @max-[284px]:hidden">
-                      {formatShortTimeAgo(botItemActivityAt(item, now), now)}
+                    <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground @max-[284px]:hidden">
+                      {formatUiShortTimeAgo(botItemActivityAt(item, now), now, t)}
                     </span>
                   )}
                 </span>

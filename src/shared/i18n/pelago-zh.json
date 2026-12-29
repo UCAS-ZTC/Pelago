@@ -5243,7 +5243,9 @@
         "deny": "拒绝",
         "folderTrust": {
           "hint": "读取、修改或运行这个文件夹里的文件前，会先征求你的同意"
-        }
+        },
+        "readProtectedFile": "读取受保护的文件",
+        "readProtectedFilePath": "读取受保护的文件：{{path}}"
       },
       "notices": {
         "harnessSwitched": "已从 {{from}} 切换至 {{to}}",
@@ -5561,6 +5563,10 @@
       },
       "sideChat": {
         "argumentHint": "<问题>"
+      },
+      "automationRun": {
+        "waitOver": "已结束",
+        "reminded": "已提醒"
       }
     },
     "onboarding": {
@@ -5998,7 +6004,19 @@
         "title": "省钱建议",
         "unrecognizedPolicy": "没有改动：这位员工的设置来自更新的 Pelago 版本，为免覆盖，请先更新。"
       },
-      "tierShareLabel": "{{tier}}占比 {{pct}}%"
+      "tierShareLabel": "{{tier}}占比 {{pct}}%",
+      "mix": {
+        "allEconomy": "全部用的是省钱的模型",
+        "allBalanced": "全部用的是均衡的模型",
+        "allFrontier": "全部用的是更强的模型",
+        "someEconomy": "约 {{pct}}% 用的是省钱的模型",
+        "underOneEconomy": "不到 1% 用的是省钱的模型",
+        "someBalanced": "约 {{pct}}% 用的是均衡的模型",
+        "someFrontier": "约 {{pct}}% 用的是更强的模型",
+        "tierEconomy": "省钱的模型",
+        "tierBalanced": "均衡的模型",
+        "tierFrontier": "更强的模型"
+      }
     },
     "home": {
       "legacyDemoNotice": "当前显示示例演示卡片（静态演示数据，非真实运行统计）。",
@@ -7740,7 +7758,11 @@
       "backgroundJobFailed": "后台运行的“{{label}}”失败了。",
       "ttftContextEstimate": "· ~{{tokens}} tokens",
       "ttftContextEstimateTitle": "正在读对话内容（约 {{tokens}}），马上开始回复",
-      "waitingManagerNotice": "已请 {{name}} 审批这一步：{{summary}}。"
+      "waitingManagerNotice": "已请 {{name}} 审批这一步：{{summary}}。",
+      "approvedApprovalNotice": "已批准：{{summary}}。",
+      "rejectedApprovalNotice": "已拒绝：{{summary}}。",
+      "managerApprovedNotice": "{{name}}已批准：{{summary}}。",
+      "managerRejectedNotice": "{{name}}已拒绝：{{summary}}。"
     },
     "modelFabric": {
       "title": "模型路由中心：已接入的 AI 模型",
@@ -10395,6 +10417,14 @@
       "less": "收起",
       "more": "显示全部 {{total}} 条",
       "settings": "巡视设置"
+    },
+    "time": {
+      "shortAgo": {
+        "now": "刚刚",
+        "minutes": "{{n}}分钟",
+        "hours": "{{n}}小时",
+        "days": "{{n}}天"
+      }
     }
   },
   "crashReport": {

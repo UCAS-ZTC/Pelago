@@ -132,7 +132,11 @@ export function waitRowState(
     : { kind: 'waiting', once: automation.once }
 }
 
-export function waitRowLabel(state: WaitRowState, say: SayAutomationRun): string {
+export function waitRowLabel(
+  state: WaitRowState,
+  say: SayAutomationRun,
+  automation?: Pick<BotAutomationFacts, 'on'>
+): string {
   switch (state.kind) {
     case 'waiting':
       return say('waiting')
@@ -140,8 +144,10 @@ export function waitRowLabel(state: WaitRowState, say: SayAutomationRun): string
       return say('cancelled')
     case 'ended':
     case 'past':
-    case 'over':
-      return say('waitOver')
+    case 'over': {
+      const rules = state.kind === 'ended' && state.on ? { on: state.on } : automation
+      return rules && isReminder(rules) ? say('reminded') : say('waitOver')
+    }
   }
 }
 

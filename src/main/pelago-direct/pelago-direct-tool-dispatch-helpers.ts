@@ -1,5 +1,6 @@
 // Shared types and shared-deliverable path authorization helpers for Pelago Direct tool dispatch.
 import type { AgentJournalTurnScope } from '../../shared/agent-session/journal/agent-session-journal-turn-scope'
+import type { PelagoApprovalNotice } from '../../shared/agent-session/journal/pelago-approval-notice'
 import type { BotAgent } from '../../shared/bot-types'
 import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
 import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-registry-schema'
@@ -57,7 +58,7 @@ export type DirectToolDispatchContext = DirectReadSandboxOptions &
     isStructuredWorkerSession?: boolean
     actsForOwner?: boolean
     allowAutonomousA2a?: boolean
-    emitApprovalWaitNotice?: (message: string) => void
+    emitApprovalWaitNotice?: (message: string, approvalNotice?: PelagoApprovalNotice) => void
     pelagoDirectCollab?: PelagoDirectCollabServices
     worktreeId?: string | null
     spawnToken?: string
@@ -104,7 +105,11 @@ export type DirectToolDispatchContext = DirectReadSandboxOptions &
     steering?: PelagoDirectSteeringQueue
     backgroundJobs?: PelagoDirectBackgroundJobRegistry
     isEnded?: () => boolean
-    emitNotice?: (text: string, presentation?: 'turn-notice' | 'compaction') => void
+    emitNotice?: (
+      text: string,
+      presentation?: 'turn-notice' | 'compaction',
+      approvalNotice?: PelagoApprovalNotice
+    ) => void
     callMcpTool?: (
       qualifiedName: string,
       args: Record<string, unknown>,

@@ -21922,7 +21922,7 @@
         "openMemory": "打开记忆"
       },
       "automationRun": {
-        "waitOver": "等待结束",
+        "waitOver": "已结束",
         "scheduled": "按计划",
         "runNow": "立即运行",
         "github": "GitHub",

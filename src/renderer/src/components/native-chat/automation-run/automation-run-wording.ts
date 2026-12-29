@@ -16,6 +16,7 @@ import {
 // Literal keys, so localization extraction keeps each.
 const KEYS: Record<AutomationRunCopyKey, string> = {
   waitOver: 'components.native-chat.automationRun.waitOver',
+  reminded: 'components.native-chat.automationRun.reminded',
   scheduled: 'components.native-chat.automationRun.scheduled',
   runNow: 'components.native-chat.automationRun.runNow',
   github: 'components.native-chat.automationRun.github',

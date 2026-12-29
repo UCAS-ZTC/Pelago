@@ -7,6 +7,7 @@ import { readWholeAgentSessionFailureFact } from '../failures/agent-session-fail
 import type { AgentJournalStatusItem } from '../journal/agent-session-journal-types'
 import type { AgentJournalTurnScope } from '../journal/agent-session-journal-turn-scope'
 import { readAgentSessionOrcaStop } from '../lifecycle/stopping/agent-session-orca-stop'
+import { readPelagoApprovalNotice } from '../journal/pelago-approval-notice'
 import { automationResultNoteOf } from '../../bots/bot-automation-result-note'
 import { botMemoryUpdatedNoteOf } from '../../bots/bot-memory-updated-note'
 import { botContextNoteOf } from '../../bots/bot-context-note'
@@ -36,6 +37,7 @@ export function structuredAgentSessionStatusBlock(
   itemId?: string
 ): NativeChatTextBlock {
   const failure = readWholeAgentSessionFailureFact(body.failure)
+  const approvalNotice = readPelagoApprovalNotice(body.approvalNotice)
   const orcaStop = readAgentSessionOrcaStop(body.orcaStop)
   const automationResult = automationResultNoteOf(body)
   const botContext = botContextNoteOf(body)
@@ -74,6 +76,7 @@ export function structuredAgentSessionStatusBlock(
     ...(botContext ? { botContext } : {}),
     ...(botMemoryUpdated ? { botMemoryUpdated } : {}),
     ...(tidyUp ? { tidyUp } : {}),
+    ...(approvalNotice ? { approvalNotice } : {}),
     ...(connectorOffer ? { connectorOffer } : {}),
     ...(botCreateOffer ? { botCreateOffer } : {}),
     ...(botImportPlan ? { botImportPlan } : {}),

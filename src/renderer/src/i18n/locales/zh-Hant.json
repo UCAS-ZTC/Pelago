@@ -22433,7 +22433,7 @@
         "openMemory": "開啟記憶"
       },
       "automationRun": {
-        "waitOver": "等待結束",
+        "waitOver": "已結束",
         "scheduled": "已排程",
         "runNow": "立即執行",
         "github": "GitHub",

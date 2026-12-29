@@ -144,7 +144,7 @@ export function createPelagoDirectExecutionGovernanceBridge(
           reason: scrubLine(input.impactSummary, 300),
           payloadJson: JSON.stringify(payload)
         })
-        input.onAsked?.(employeeNameOf(runtime, asked?.approverBotId))
+        input.onAsked?.(employeeNameOf(runtime, asked?.approverBotId), proposalId)
       } catch (err) {
         waiter.cancel()
         throw err

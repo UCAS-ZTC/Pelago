@@ -6,6 +6,7 @@ import type {
 } from './bot-cards/native-chat-bot-card-fields'
 import type { AgentSessionForkedFromMark } from '../agent-session/conversation-naming/agent-session-fork-name'
 import type { AgentSessionHarnessSwitchRow } from '../agent-session/lifecycle/provider-switch/agent-session-provider-switch'
+import type { PelagoApprovalNotice } from '../agent-session/journal/pelago-approval-notice'
 import type { PelagoMessageRoutingMeta } from '../agent-session/journal/pelago-message-attribution'
 import type { AgentSessionProviderContextBoundary } from '../agent-session/conversation-context/agent-session-provider-context'
 // IPC-serializable conversation contract: plain JSON only, no classes/Maps/Dates. Sources prefer transcripts, then hooks,
@@ -93,6 +94,8 @@ export type NativeChatTextBlock = {
   botContext?: BotContextNote
   /** A tidy-up changed the bot's memory: the line offers its summary. */
   tidyUp?: BotTidyUpNote
+  /** Execution governance wait/decision notice linked by proposalId for display-layer folding. */
+  approvalNotice?: PelagoApprovalNotice
 } & NativeChatBotCardFields
 
 /** Tool arguments remain unknown because provider shapes differ; renderers preview the serialized payload. */

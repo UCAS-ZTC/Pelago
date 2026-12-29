@@ -5,6 +5,7 @@ import type { AgentSessionContextUsage } from '../../shared/agent-session/conver
 import type { AgentSessionFailureFact } from '../../shared/agent-session/failures/agent-session-failure'
 import { agentSessionFailureWords } from '../../shared/agent-session/failures/agent-session-failure-words'
 import type { AgentJournalTurnScope } from '../../shared/agent-session/journal/agent-session-journal-turn-scope'
+import type { PelagoApprovalNotice } from '../../shared/agent-session/journal/pelago-approval-notice'
 import { AGENT_SESSION_TURN_NOTICE_PRESENTATION } from '../../shared/agent-session/journal/agent-session-turn-notice'
 import type { Bot } from '../../shared/bot-types'
 import type { NativeChatBlock } from '../../shared/native-chat/native-chat-types'
@@ -189,8 +190,12 @@ export function createDirectTurnNoticeEmitter(args: {
   sink: StructuredAgentSessionEventSink
   isEnded: () => boolean
   getSecrets: () => readonly string[]
-}): (text: string, presentation?: 'turn-notice' | 'compaction') => void {
-  return (text, presentation = AGENT_SESSION_TURN_NOTICE_PRESENTATION) => {
+}): (
+  text: string,
+  presentation?: 'turn-notice' | 'compaction',
+  approvalNotice?: PelagoApprovalNotice
+) => void {
+  return (text, presentation = AGENT_SESSION_TURN_NOTICE_PRESENTATION, approvalNotice) => {
     if (args.isEnded()) {
       return
     }
@@ -200,7 +205,8 @@ export function createDirectTurnNoticeEmitter(args: {
         kind: 'status',
         tone: 'notice',
         presentation,
-        text: scrubDirectToolText(text, args.getSecrets())
+        text: scrubDirectToolText(text, args.getSecrets()),
+        ...(approvalNotice ? { approvalNotice } : {})
       },
       { turnScope: args.turnScope }
     )

@@ -3,7 +3,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { AttachedWorktreeCards } from '@/components/sidebar/AttachedWorktreeCards'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { openBotHomeTab } from '@/lib/bot-catalog'
-import { formatShortTimeAgo } from '../../../../shared/time-format/short-time-ago'
+import { formatUiShortTimeAgo } from '@/i18n/short-time-ago'
 import { cn } from '@/lib/class-names'
 import { usePendingDeletedChatKeys } from '@/lib/agent-session/chat-deletion/use-delayed-undo-chat-delete'
 import { useAppStore } from '@/store'
@@ -282,7 +282,7 @@ function trailingText(t: Translate, trailing: BotSidebarChatTrailing | null): st
   }
   return trailing.kind === 'summary'
     ? chatFoldSummary(t, trailing.counts)
-    : formatShortTimeAgo(trailing.at)
+    : formatUiShortTimeAgo(trailing.at, undefined, t)
 }
 
 function BotSidebarChat({

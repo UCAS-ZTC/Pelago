@@ -1,5 +1,6 @@
 // Localizes structured Pelago Direct runtime turn-notices and upstream diagnostics emitted by main (R3-4, R2-12, R2-26).
 import type { Translate } from '@/i18n/use-translate'
+import type { PelagoApprovalNotice } from '../../../../../../shared/agent-session/journal/pelago-approval-notice'
 import { localizeApprovalWaitNotice } from './pelago-approval-wait-notice-i18n'
 import { localizePelagoChatLine } from './pelago-chat-line-i18n'
 import { localizePelagoDirectCompactionNotice } from './pelago-direct-compaction-notice-i18n'
@@ -55,7 +56,11 @@ function jobLabel(label: string): string {
   return /^\w+\(([\s\S]+)\)$/.exec(label)?.[1] ?? label
 }
 
-export function localizePelagoDirectTurnNotice(text: string, t: Translate): string {
+export function localizePelagoDirectTurnNotice(
+  text: string,
+  t: Translate,
+  approvalNotice?: Pick<PelagoApprovalNotice, 'state' | 'deciderName'>
+): string {
   const trimmed = text.trim()
   if (trimmed === 'The automatic summary could not be saved. This turn can continue, but later turns may need to summarize again.') {
     return t('pelago.direct.autoSummarySaveFailed', trimmed)
@@ -168,6 +173,10 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
   if (localizedCompaction !== null) {
     return localizedCompaction
   }
+  const approvalWait = localizeApprovalWaitNotice(trimmed, t, approvalNotice)
+  if (approvalWait !== null) {
+    return approvalWait
+  }
   const a2aWait = APPROVAL_WAIT_A2A_RE.exec(trimmed)
   if (a2aWait?.[1]) {
     const peerLabel = a2aWait[2] ? `${a2aWait[1]} (${a2aWait[2]})` : a2aWait[1]
@@ -176,10 +185,6 @@ export function localizePelagoDirectTurnNotice(text: string, t: Translate): stri
       'Waiting for your approval to give work to the outside team "{{peer}}". You can answer on Home.',
       { peer: peerLabel }
     )
-  }
-  const approvalWait = localizeApprovalWaitNotice(trimmed, t)
-  if (approvalWait !== null) {
-    return approvalWait
   }
   const resetRetry = STREAM_RESET_RETRY_RE.exec(trimmed)
   if (resetRetry?.[1] && resetRetry[2]) {

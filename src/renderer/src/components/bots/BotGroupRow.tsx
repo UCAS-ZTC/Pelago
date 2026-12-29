@@ -93,7 +93,7 @@ export function BotGroupRow({
           throw new Error(botErrorMessage(error))
         }
       }}
-      age={botRowLineAge(line, now)}
+      age={botRowLineAge(line, now, t)}
       line={<BotRowLineView line={line} unread={home.isUnread} now={now} />}
       hoverDetails={() => (
         <BotGroupHoverDetails

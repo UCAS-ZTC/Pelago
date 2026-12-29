@@ -22,7 +22,7 @@ import { ForkMarkedName } from '@/components/native-chat/fork/ForkMarkedName'
 import { forkMarkedNameText } from '@/components/native-chat/fork/fork-marked-name-text'
 import { lastEnteredDoneAt } from '@/components/dashboard/rows/agent-finished-timestamp'
 import CacheTimer, { usePromptCacheCountdownForPane } from './CacheTimer'
-import { formatShortTimeAgo } from '../../../../../../shared/time-format/short-time-ago'
+import { formatUiShortTimeAgo } from '@/i18n/short-time-ago'
 import { translate } from '@/i18n/i18n'
 import { compactAgentStatusLine } from '../../../../../../shared/agent-status/presentation/agent-compact-status'
 import { getCompactAgentLineOrder } from './worktree-card-compact-agent-line-order'
@@ -90,9 +90,13 @@ export function getCompactAgentTimestamp(agent: DashboardAgentRowData): number |
   return startedAt > 0 ? startedAt : null
 }
 
-function getCompactAgentTime(agent: DashboardAgentRowData, now: number): string | null {
+function getCompactAgentTime(
+  agent: DashboardAgentRowData,
+  now: number,
+  t?: Translate
+): string | null {
   const at = getCompactAgentTimestamp(agent)
-  return at === null ? null : formatShortTimeAgo(at, now)
+  return at === null ? null : formatUiShortTimeAgo(at, now, t)
 }
 
 type CompactAgentRowProps = {
@@ -172,7 +176,7 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
     forkNamed && text === primary ? <ForkMarkedName name={text} /> : text
   const rowTitle = `${shownText(leadingText)}${trailingText ? ` - ${shownText(trailingText)}` : ''}`
   const model = agent.entry.model?.trim() ?? ''
-  const shortTime = getCompactAgentTime(agent, now)
+  const shortTime = getCompactAgentTime(agent, now, t)
   const cacheTimer = usePromptCacheCountdownForPane(agent.paneKey, cacheTimerActive)
 
   const handleActivate = useCallback(
@@ -188,7 +192,7 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
   const timestamp = shortTime ? (
     <span
       className={cn(
-        'shrink-0 text-[10px] tabular-nums',
+        'shrink-0 whitespace-nowrap text-[10px] tabular-nums',
         highlighted ? 'text-foreground/80' : 'text-muted-foreground/85'
       )}
     >

@@ -4,7 +4,7 @@ import { AgentStateDot } from '@/components/agent/status/AgentStateDot'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useNow } from '@/lib/window-activity/use-now'
 import { cn } from '@/lib/class-names'
-import { formatShortTimeAgo } from '../../../../../shared/time-format/short-time-ago'
+import { formatUiShortTimeAgo } from '@/i18n/short-time-ago'
 import {
   formatAbsoluteDate,
   activityThreadStatusId,
@@ -25,6 +25,7 @@ export function EventTime({
   compact?: boolean
   className?: string
 }): React.JSX.Element {
+  const t = useTranslate()
   const intlLocale = useIntlLocale()
   // Memoized rows ignore unrelated writes; refresh this leaf from the visibility-gated 30s clock, matching WorktreeCardAgents.
   const now = useNow(30_000)
@@ -36,14 +37,14 @@ export function EventTime({
           type="button"
           className={cn(
             'rounded text-muted-foreground hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
-            compact ? 'px-0 py-0 text-2xs tabular-nums' : 'px-1 py-0.5 text-xs',
+            compact ? 'whitespace-nowrap px-0 py-0 text-2xs tabular-nums' : 'px-1 py-0.5 text-xs',
             className
           )}
           aria-label={absolute}
           onClick={(event) => event.stopPropagation()}
         >
           {compact
-            ? formatShortTimeAgo(timestamp, now)
+            ? formatUiShortTimeAgo(timestamp, now, t)
             : formatRelativeTime(timestamp, now, intlLocale)}
         </button>
       </TooltipTrigger>

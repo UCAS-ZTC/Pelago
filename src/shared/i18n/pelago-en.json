@@ -1613,7 +1613,9 @@
         "deleteFilePath": "Delete file: {{path}}",
         "allowOnce": "Allow once",
         "allowForSession": "Allow for session",
-        "deny": "Deny"
+        "deny": "Deny",
+        "readProtectedFile": "Read protected file",
+        "readProtectedFilePath": "Read protected file: {{path}}"
       },
       "notices": {
         "harnessSwitched": "Switched from {{from}} to {{to}}"
@@ -1633,6 +1635,10 @@
         "unnamedRecipient": "another employee",
         "unnamedSender": "another employee",
         "unnamedSenderSubject": "Another employee"
+      },
+      "automationRun": {
+        "waitOver": "Ended",
+        "reminded": "Reminded"
       }
     },
     "terminalPane": {
@@ -2194,7 +2200,19 @@
         "title": "Ways to save",
         "unrecognizedPolicy": "Cannot update automatically: policy contains fields from a newer host version."
       },
-      "tierShareLabel": "{{tier}} share {{pct}}%"
+      "tierShareLabel": "{{tier}} share {{pct}}%",
+      "mix": {
+        "allEconomy": "All on cost-saving models",
+        "allBalanced": "All on balanced models",
+        "allFrontier": "All on stronger models",
+        "someEconomy": "About {{pct}}% on cost-saving models",
+        "underOneEconomy": "Under 1% on cost-saving models",
+        "someBalanced": "About {{pct}}% on balanced models",
+        "someFrontier": "About {{pct}}% on stronger models",
+        "tierEconomy": "Cost-saving models",
+        "tierBalanced": "Balanced models",
+        "tierFrontier": "Stronger models"
+      }
     },
     "home": {
       "legacyDemoNotice": "Showing a sample demo card (sample metrics, not live usage).",
@@ -3936,7 +3954,11 @@
       "backgroundJobFailed": "“{{label}}” failed in the background.",
       "ttftContextEstimate": "· ~{{tokens}} tokens",
       "ttftContextEstimateTitle": "Reading ~{{tokens}} tokens of context before first token",
-      "waitingManagerNotice": "Asked {{name}} to approve this step: {{summary}}."
+      "waitingManagerNotice": "Asked {{name}} to approve this step: {{summary}}.",
+      "approvedApprovalNotice": "Approved: {{summary}}.",
+      "rejectedApprovalNotice": "Rejected: {{summary}}.",
+      "managerApprovedNotice": "{{name}} approved: {{summary}}.",
+      "managerRejectedNotice": "{{name}} rejected: {{summary}}."
     },
     "modelFabric": {
       "title": "Model Routing Center: your AI models",
@@ -6591,6 +6613,14 @@
       "less": "Show fewer",
       "more": "Show all {{total}}",
       "settings": "When they look around"
+    },
+    "time": {
+      "shortAgo": {
+        "now": "now",
+        "minutes": "{{n}}m",
+        "hours": "{{n}}h",
+        "days": "{{n}}d"
+      }
     }
   },
   "crashReport": {

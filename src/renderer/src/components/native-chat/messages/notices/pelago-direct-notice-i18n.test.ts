@@ -207,6 +207,83 @@ describe('approval wait notice', () => {
       )
     ).not.toContain('Commit code')
   })
+
+  it('renders approved and rejected notices once decided, including optional approver name', () => {
+    const rawWait = wait('exec.shell', 'Run terminal command: npm test')
+    const rawManagerWait =
+      'Waiting for manager "测试主管" to approve (exec.shell): Run terminal command: npm test.'
+
+    // Pending stays unchanged.
+    expect(
+      localizePelagoDirectTurnNotice(rawWait, makeNestedTranslator(zhOverlay) as never, {
+        state: 'waiting'
+      })
+    ).toBe('这一步需要你批准：执行终端命令 · npm test。')
+    expect(
+      localizePelagoDirectTurnNotice(rawManagerWait, makeNestedTranslator(zhOverlay) as never, {
+        state: 'waiting'
+      })
+    ).toBe('已请 测试主管 审批这一步：执行终端命令 · npm test。')
+
+    // Approved / rejected by owner (even if originally asked a manager).
+    expect(
+      localizePelagoDirectTurnNotice(rawWait, makeNestedTranslator(zhOverlay) as never, {
+        state: 'approved'
+      })
+    ).toBe('已批准：执行终端命令 · npm test。')
+    expect(
+      localizePelagoDirectTurnNotice(rawManagerWait, makeNestedTranslator(zhOverlay) as never, {
+        state: 'rejected'
+      })
+    ).toBe('已拒绝：执行终端命令 · npm test。')
+    expect(
+      localizePelagoDirectTurnNotice(rawWait, makeNestedTranslator(zhHantOverlay) as never, {
+        state: 'rejected'
+      })
+    ).toBe('已拒絕：執行終端命令 · npm test。')
+    expect(
+      localizePelagoDirectTurnNotice(rawWait, makeNestedTranslator(enOverlay) as never, {
+        state: 'approved'
+      })
+    ).toBe('Approved: Run Terminal Command · npm test.')
+
+    // Approved / rejected by named manager.
+    expect(
+      localizePelagoDirectTurnNotice(rawManagerWait, makeNestedTranslator(zhOverlay) as never, {
+        state: 'approved',
+        deciderName: '测试主管'
+      })
+    ).toBe('测试主管已批准：执行终端命令 · npm test。')
+    expect(
+      localizePelagoDirectTurnNotice(rawManagerWait, makeNestedTranslator(zhHantOverlay) as never, {
+        state: 'rejected',
+        deciderName: '測試主管'
+      })
+    ).toBe('測試主管已拒絕：執行終端命令 · npm test。')
+    expect(
+      localizePelagoDirectTurnNotice(rawManagerWait, makeNestedTranslator(enOverlay) as never, {
+        state: 'approved',
+        deciderName: 'Lead'
+      })
+    ).toBe('Lead approved: Run Terminal Command · npm test.')
+
+    // Standalone appended outcome fallback text also localizes cleanly.
+    expect(
+      localizePelagoDirectTurnNotice(
+        'Approved by "测试主管" (exec.shell): Run terminal command: npm test.',
+        makeNestedTranslator(zhOverlay) as never
+      )
+    ).toBe('测试主管已批准：执行终端命令 · npm test。')
+
+    // A2A approval wait notice turns into approved/rejected once decided.
+    const a2aWait =
+      'Waiting for Founder approval before delegating to external A2A peer "Partner" (sync). Check Home Briefing, Org Governance, or IM.'
+    expect(
+      localizePelagoDirectTurnNotice(a2aWait, makeNestedTranslator(zhOverlay) as never, {
+        state: 'approved'
+      })
+    ).toBe('已批准：把工作交给外部团队 · Partner (sync)。')
+  })
 })
 
 /** Action labels are stored under dotted leaf keys (`ztc.org.actions` -> `exec.shell`). */

@@ -5243,7 +5243,9 @@
         "deny": "拒絕",
         "folderTrust": {
           "hint": "讀取、修改或執行這個資料夾裡的檔案前，會先徵求你的同意"
-        }
+        },
+        "readProtectedFile": "讀取受保護的檔案",
+        "readProtectedFilePath": "讀取受保護的檔案：{{path}}"
       },
       "notices": {
         "harnessSwitched": "已從 {{from}} 切換至 {{to}}",
@@ -5561,6 +5563,10 @@
       },
       "sideChat": {
         "argumentHint": "<問題>"
+      },
+      "automationRun": {
+        "waitOver": "已結束",
+        "reminded": "已提醒"
       }
     },
     "onboarding": {
@@ -5998,7 +6004,19 @@
         "title": "省錢建議",
         "unrecognizedPolicy": "沒有改動：這位員工的設定來自更新的 Pelago 版本，為免覆蓋，請先更新。"
       },
-      "tierShareLabel": "{{tier}}占比 {{pct}}%"
+      "tierShareLabel": "{{tier}}占比 {{pct}}%",
+      "mix": {
+        "allEconomy": "全部用的是省錢的模型",
+        "allBalanced": "全部用的是均衡的模型",
+        "allFrontier": "全部用的是更強的模型",
+        "someEconomy": "約 {{pct}}% 用的是省錢的模型",
+        "underOneEconomy": "不到 1% 用的是省錢的模型",
+        "someBalanced": "約 {{pct}}% 用的是均衡的模型",
+        "someFrontier": "約 {{pct}}% 用的是更強的模型",
+        "tierEconomy": "省錢的模型",
+        "tierBalanced": "均衡的模型",
+        "tierFrontier": "更強的模型"
+      }
     },
     "home": {
       "legacyDemoNotice": "目前顯示範例示範卡片（靜態示範資料，非真實執行統計）。",
@@ -7740,7 +7758,11 @@
       "backgroundJobFailed": "背景執行的「{{label}}」失敗了。",
       "ttftContextEstimate": "· ~{{tokens}} tokens",
       "ttftContextEstimateTitle": "正在讀對話內容（約 {{tokens}}），馬上開始回覆",
-      "waitingManagerNotice": "已請 {{name}} 審批這一步：{{summary}}。"
+      "waitingManagerNotice": "已請 {{name}} 審批這一步：{{summary}}。",
+      "approvedApprovalNotice": "已批准：{{summary}}。",
+      "rejectedApprovalNotice": "已拒絕：{{summary}}。",
+      "managerApprovedNotice": "{{name}}已批准：{{summary}}。",
+      "managerRejectedNotice": "{{name}}已拒絕：{{summary}}。"
     },
     "modelFabric": {
       "title": "模型路由中心：已接入的 AI 模型",
@@ -10395,6 +10417,14 @@
       "less": "收起",
       "more": "顯示全部 {{total}} 條",
       "settings": "巡視設定"
+    },
+    "time": {
+      "shortAgo": {
+        "now": "剛剛",
+        "minutes": "{{n}}分鐘",
+        "hours": "{{n}}小時",
+        "days": "{{n}}天"
+      }
     }
   },
   "crashReport": {

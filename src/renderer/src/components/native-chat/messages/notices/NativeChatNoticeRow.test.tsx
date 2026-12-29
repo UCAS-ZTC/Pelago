@@ -214,4 +214,20 @@ describe('[R2-12 & R2-26] Pelago Direct SSE/HTML/empty-body notice & error local
     fireEvent.click(retryBtn!)
     expect(retryFailedTurn).toHaveBeenCalledTimes(1)
   })
+
+  it('renders an approval wait row as approved once its approvalNotice outcome is folded in', () => {
+    render(
+      <NativeChatNoticeRow
+        block={{
+          type: 'text',
+          tone: 'notice',
+          presentation: 'turn-notice',
+          text: 'Waiting for Founder approval (exec.shell): Run terminal command: npm test.',
+          approvalNotice: { proposalId: 'P-1234', state: 'approved', deciderName: 'Lead' }
+        }}
+      />
+    )
+    expect(document.body.textContent).toContain('Lead approved:')
+    expect(document.body.textContent).not.toContain('needs your approval')
+  })
 })

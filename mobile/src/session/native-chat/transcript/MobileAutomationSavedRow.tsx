@@ -79,7 +79,7 @@ export function MobileAutomationSavedMessage({
   const waitState = waitRowState(message, bot?.cancelledWaits, now, waits)
   const when = automationWhenText(automation, true, t)
   const label = waitState
-    ? waitRowLabel(waitState, say)
+    ? waitRowLabel(waitState, say, automation)
     : say(message.automationSaved?.change === 'updated' ? 'updatedAutomation' : 'createdAutomation')
   const status = waitState
     ? waitRowStatus(automation, waitState, wording)

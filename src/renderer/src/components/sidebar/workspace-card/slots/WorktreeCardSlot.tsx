@@ -2,14 +2,14 @@ import React from 'react'
 import { CircleX } from 'lucide-react'
 import { AgentQuestionIcon } from '@/components/agent/status/AgentQuestionIcon'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
-import { formatShortTimeAgo } from '../../../../../../shared/time-format/short-time-ago'
+import { formatUiShortTimeAgo } from '@/i18n/short-time-ago'
 import { cn } from '@/lib/class-names'
 import type { SlotException, SlotSignal } from './worktree-card-slot-signal'
 import type { SlotTarget } from './worktree-card-slot-targets'
 import { SlotJumpTrigger } from './worktree-card-slot-jump'
 
-function formatSlotTime(at: number | null, now: number): string {
-  return at === null ? '' : formatShortTimeAgo(at, now)
+function formatSlotTime(at: number | null, now: number, t: Translate): string {
+  return at === null ? '' : formatUiShortTimeAgo(at, now, t)
 }
 
 function slotLabel(signal: SlotSignal, t: Translate): string | undefined {
@@ -63,7 +63,7 @@ export function WorktreeCardSlot({
     >
       {signal.kind === 'offline'
         ? t('sidebar.cardSlot.offline', 'offline')
-        : formatSlotTime(signal.at, now)}
+        : formatSlotTime(signal.at, now, t)}
     </span>
   )
 }

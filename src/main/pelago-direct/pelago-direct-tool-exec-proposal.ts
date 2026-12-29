@@ -180,6 +180,66 @@ export function managerWaitNotice(
   return `Waiting for manager "${name}" to approve (${decision.action}): ${decision.summary}.`
 }
 
+/** Appended outcome line paired with an earlier wait notice by proposalId (older clients read it directly). */
+export function approvalDecisionNotice(input: {
+  approved: boolean
+  managerName?: string | null
+  action: string
+  summary: string
+  a2aPeer?: { peerName: string; skillId?: string | null } | null
+}): string {
+  const verb = input.approved ? 'Approved' : 'Rejected'
+  const cleanName = input.managerName?.replace(/["\r\n]+/g, ' ').trim()
+  const by = cleanName ? ` by "${cleanName}"` : ''
+  if (input.a2aPeer) {
+    const skill = input.a2aPeer.skillId ? ` (${input.a2aPeer.skillId})` : ''
+    return `${verb}${by} delegating to external A2A peer "${input.a2aPeer.peerName}"${skill}.`
+  }
+  return `${verb}${by} (${input.action}): ${input.summary}.`
+}
+
+/** Requests approval and appends linked waiting/outcome chat notices when not aborted. */
+export async function requestExecutionApprovalWithNotices(input: {
+  bridge: ExecutionGovernanceBridge
+  ctx: Pick<DirectToolDispatchContext, 'emitApprovalWaitNotice' | 'signal'>
+  decision: { action: string; summary: string }
+  waitNotice: string
+  request: Parameters<ExecutionGovernanceBridge['requestApproval']>[0]
+  precheckedA2a: PelagoDirectA2aPrecheckSuccess | null
+}): Promise<Awaited<ReturnType<ExecutionGovernanceBridge['requestApproval']>>> {
+  let askedProposalId: string | null = null
+  const approval = await input.bridge.requestApproval({
+    ...input.request,
+    onAsked: (manager, proposalId) => {
+      askedProposalId = proposalId ?? null
+      input.ctx.emitApprovalWaitNotice?.(
+        manager ? managerWaitNotice(manager, input.decision) : input.waitNotice,
+        proposalId ? { proposalId, state: 'waiting' } : undefined
+      )
+    }
+  })
+  if (!approval.interrupted && !input.ctx.signal.aborted && askedProposalId) {
+    const deciderName = approval.managerName?.trim() || undefined
+    input.ctx.emitApprovalWaitNotice?.(
+      approvalDecisionNotice({
+        approved: approval.approved,
+        managerName: deciderName,
+        action: input.decision.action,
+        summary: input.decision.summary,
+        a2aPeer: input.precheckedA2a
+          ? { peerName: input.precheckedA2a.peerName, skillId: input.precheckedA2a.skillId }
+          : null
+      }),
+      {
+        proposalId: askedProposalId,
+        state: approval.approved ? 'approved' : 'rejected',
+        ...(deciderName ? { deciderName } : {})
+      }
+    )
+  }
+  return approval
+}
+
 /** What the employee reads when a request was rejected. */
 export function refusalWords(answer: {
   proposalId?: string

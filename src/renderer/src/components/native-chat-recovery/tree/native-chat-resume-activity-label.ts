@@ -1,5 +1,6 @@
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
+import { localizeNativeChatApprovalTitle } from '@/components/native-chat/session/options/structured/native-chat-ide-mode-context'
 import type { AgentSessionRestartActivity } from '../../../../../shared/agent-session/lifecycle/stopping/agent-session-restart-activity'
 
 export type ResumeActivityLabel = {
@@ -25,17 +26,19 @@ export function resumeActivityLabel(
   const [prompt] = activity.prompts
   // Describe the lead’s recorded state; completed leads leave the activity description to their children.
   if (activity.state === 'blocked' && prompt) {
+    const promptLabel =
+      prompt.kind === 'approval' ? localizeNativeChatApprovalTitle(prompt.label, t) : prompt.label
     parts.push(
       prompt.kind === 'approval'
         ? t(
             'auto.components.NativeChatResumeOnRestartModal.activityApproval',
             'Waiting for your approval: {{value0}}',
-            { value0: named(prompt.label, t) }
+            { value0: named(promptLabel, t) }
           )
         : t(
             'auto.components.NativeChatResumeOnRestartModal.activityQuestion',
             'Waiting for your answer: {{value0}}',
-            { value0: named(prompt.label, t) }
+            { value0: named(promptLabel, t) }
           )
     )
   } else if (activity.state === 'working') {
@@ -88,8 +91,12 @@ export function resumeActivityLabel(
   }
   return {
     summary: parts.join(' · '),
-    detail: [...activity.prompts, ...activity.tasks]
-      .map((entry) => entry.label)
+    detail: [
+      ...activity.prompts.map((entry) =>
+        entry.kind === 'approval' ? localizeNativeChatApprovalTitle(entry.label, t) : entry.label
+      ),
+      ...activity.tasks.map((entry) => entry.label)
+    ]
       .filter(Boolean)
       .join('\n')
   }

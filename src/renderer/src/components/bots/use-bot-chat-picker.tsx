@@ -2,7 +2,7 @@
 // can mail now, joined to the Activity panel's rows by id), and whether a picked chat may be sent.
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
-import { formatShortTimeAgo } from '../../../../shared/time-format/short-time-ago'
+import { formatUiShortTimeAgo } from '@/i18n/short-time-ago'
 import { botHostTarget } from '@/lib/bot-hosts'
 import { readCachedRuntimeEnvironmentCapability } from '@/runtime/rpc/compatibility/runtime-compatibility-cache'
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
@@ -237,7 +237,7 @@ function mailableChats(
         search: `${title}\n${chat.preview ?? ''}\n${chat.originLabel ?? ''}`,
         icon: <BotChatStatusSlot chat={chat} className="h-5 w-4" iconClassName="size-3.5" />,
         line: <BotChatLine bot={bot} chat={chat} folded={false} />,
-        time: chat.lastActiveAt > 0 ? formatShortTimeAgo(chat.lastActiveAt) : null,
+        time: chat.lastActiveAt > 0 ? formatUiShortTimeAgo(chat.lastActiveAt, undefined, t) : null,
         plain: chat.origin === 'home' && !self
       }
     }),
@@ -256,7 +256,7 @@ function mailableChats(
           />
         ),
         line,
-        time: row.lastActivityAt > 0 ? formatShortTimeAgo(row.lastActivityAt) : null,
+        time: row.lastActivityAt > 0 ? formatUiShortTimeAgo(row.lastActivityAt, undefined, t) : null,
         plain: row.home && !self
       }
     })

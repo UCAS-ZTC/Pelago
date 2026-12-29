@@ -277,7 +277,7 @@ describe('R1-17 + R1-45 reactive push, Single-Flight deduplication & bounded org
     })
   })
 
-  it('renders PelagoEmployeeOverviewTab with tierShareLabel (no double %%), refreshes on botsChanged(finops), and schedules zero 15s polling intervals', async () => {
+  it('renders PelagoEmployeeOverviewTab with plain-language model mix (no double %%), refreshes on botsChanged(finops), and schedules zero 15s polling intervals', async () => {
     const setIntervalSpy = vi.spyOn(globalThis, 'setInterval')
     const bot = {
       id: 'bot-emp',
@@ -302,10 +302,9 @@ describe('R1-17 + R1-45 reactive push, Single-Flight deduplication & bounded org
     )
 
     await waitFor(() => expect(mocks.fetchPelagoModelFinopsSummary).toHaveBeenCalledTimes(1))
-    // Verify tierShareLabel formatting has single '%' (no '%%').
+    // Verify plain-language mix line formatting has single '%' (no '%%').
     await waitFor(() => {
-      expect(screen.getByText('Economy share 50%')).toBeTruthy()
-      expect(screen.getByText('Balanced share 50%')).toBeTruthy()
+      expect(screen.getByText('About 50% on cost-saving models')).toBeTruthy()
     })
     expect(screen.queryByText(/%%/)).toBeNull()
 

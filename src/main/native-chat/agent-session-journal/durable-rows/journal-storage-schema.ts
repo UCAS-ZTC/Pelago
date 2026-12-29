@@ -170,6 +170,13 @@ const block = lazyZodSchema(() =>
           handoffPreview: text,
           handoffModifiedFiles: z.array(z.string()).optional()
         })
+        .optional(),
+      approvalNotice: z
+        .object({
+          proposalId: z.string(),
+          state: z.enum(['waiting', 'approved', 'rejected']),
+          deciderName: text
+        })
         .optional()
     }),
     toolCallBlock.extend({ state: text, endedAs: text }),

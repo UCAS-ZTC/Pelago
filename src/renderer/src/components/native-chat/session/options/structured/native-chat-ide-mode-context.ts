@@ -45,7 +45,12 @@ export function localizeNativeChatApprovalTitle(
   const prefixes: readonly [string, string, string][] = [
     ['Write file', 'components.native-chat.approval.writeFile', 'Write file'],
     ['Edit file', 'components.native-chat.approval.editFile', 'Edit file'],
-    ['Delete file', 'components.native-chat.approval.deleteFile', 'Delete file']
+    ['Delete file', 'components.native-chat.approval.deleteFile', 'Delete file'],
+    [
+      'Read sensitive credential file',
+      'components.native-chat.approval.readProtectedFile',
+      'Read protected file'
+    ]
   ]
   for (const [verb, key, fallback] of prefixes) {
     if (rawTitle === verb) {
