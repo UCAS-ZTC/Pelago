@@ -9,6 +9,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoDelegationGrantScope } from '../../../../shared/ztc-bots/pelago-org-schema'
 import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
@@ -71,6 +72,8 @@ export function PelagoDelegationRow({
   canOpenLocalFile = false,
   busy,
   expanded,
+  highlighted = false,
+  rowRef,
   onToggleExpand,
   onOpenSession,
   onAction,
@@ -83,6 +86,8 @@ export function PelagoDelegationRow({
   canOpenLocalFile?: boolean
   busy: boolean
   expanded: boolean
+  highlighted?: boolean
+  rowRef?: (el: HTMLDivElement | null) => void
   onToggleExpand: () => void
   onOpenSession: () => void
   /** True once the host took the action. */
@@ -109,7 +114,15 @@ export function PelagoDelegationRow({
         : t('ztc.org.delegation.notifyPolicies.each', 'Report each one')
 
   return (
-    <div className="flex shrink-0 min-w-0 flex-col gap-1.5 overflow-hidden rounded-lg border border-border/70 bg-muted/15 p-2.5">
+    <div
+      ref={rowRef}
+      data-pelago-delegation-id={item.delegationId}
+      data-pelago-delegation-highlighted={highlighted ? 'true' : undefined}
+      className={cn(
+        'flex shrink-0 min-w-0 flex-col gap-1.5 overflow-hidden rounded-lg border border-border/70 bg-muted/15 p-2.5 transition-colors',
+        highlighted && 'border-primary/60 bg-primary/[0.06] ring-2 ring-primary/50'
+      )}
+    >
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-1.5">
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
           <Badge variant={statusVariant(item.status)} className="max-w-full">

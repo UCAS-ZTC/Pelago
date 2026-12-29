@@ -1,16 +1,26 @@
-// Lightweight external-store navigation request targeting a specific Pelago Org Governance Rail tab/section.
+// Lightweight external-store navigation request targeting a specific Pelago Org Governance Rail tab/section/item.
 import { useSyncExternalStore } from 'react'
 
 export type PelagoOrgRailTab = 'overview' | 'approvals' | 'finops'
 export type PelagoOrgRailFocusSection = 'proposals' | 'delegations'
+export type PelagoOrgRailJumpTarget = { kind: 'bot' | 'dept'; id: string }
+export type PelagoOrgItemFocusTarget = {
+  kind: 'delegation' | 'proposal'
+  id: string
+  nonce: number
+}
 
 export type PelagoOrgRailNavigationRequest = {
   tab: PelagoOrgRailTab
   focus?: PelagoOrgRailFocusSection
+  jump?: PelagoOrgRailJumpTarget
+  delegationId?: string
+  proposalId?: string
   nonce: number
 }
 
 let pendingRequest: PelagoOrgRailNavigationRequest | null = null
+let pendingItemFocus: PelagoOrgItemFocusTarget | null = null
 let nextNonce = 1
 const listeners = new Set<() => void>()
 
@@ -23,11 +33,25 @@ function emit(): void {
 export function requestPelagoOrgRailNavigation(input: {
   tab: PelagoOrgRailTab
   focus?: PelagoOrgRailFocusSection
+  jump?: PelagoOrgRailJumpTarget
+  delegationId?: string
+  proposalId?: string
 }): void {
+  const nonce = nextNonce++
   pendingRequest = {
     tab: input.tab,
     ...(input.focus ? { focus: input.focus } : {}),
-    nonce: nextNonce++
+    ...(input.jump ? { jump: input.jump } : {}),
+    ...(input.delegationId ? { delegationId: input.delegationId } : {}),
+    ...(input.proposalId ? { proposalId: input.proposalId } : {}),
+    nonce
+  }
+  if (input.delegationId) {
+    pendingItemFocus = { kind: 'delegation', id: input.delegationId, nonce }
+  } else if (input.proposalId) {
+    pendingItemFocus = { kind: 'proposal', id: input.proposalId, nonce }
+  } else {
+    pendingItemFocus = null
   }
   emit()
 }
@@ -37,6 +61,14 @@ export function consumePelagoOrgRailNavigation(nonce: number): void {
     return
   }
   pendingRequest = null
+  emit()
+}
+
+export function consumePelagoOrgItemFocus(nonce: number): void {
+  if (pendingItemFocus?.nonce !== nonce) {
+    return
+  }
+  pendingItemFocus = null
   emit()
 }
 
@@ -51,6 +83,14 @@ export function usePendingPelagoOrgRailNavigation(): PelagoOrgRailNavigationRequ
   return useSyncExternalStore(
     subscribe,
     () => pendingRequest,
+    () => null
+  )
+}
+
+export function usePendingPelagoOrgItemFocus(): PelagoOrgItemFocusTarget | null {
+  return useSyncExternalStore(
+    subscribe,
+    () => pendingItemFocus,
     () => null
   )
 }

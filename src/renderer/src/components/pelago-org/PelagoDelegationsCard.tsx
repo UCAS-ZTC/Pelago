@@ -1,5 +1,5 @@
 // Live zero-token event-driven delegation feed showing auto-harvested reports, fail-fast crashes, stalls, rework, and batch status.
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Activity, Loader2 } from 'lucide-react'
 import { PelagoEvidenceDrawer } from '@/components/pelago-evidence/PelagoEvidenceDrawer'
 import { Badge } from '@/components/ui/badge'
@@ -10,7 +10,13 @@ import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified
 import { PelagoDelegationRow } from './PelagoDelegationRow'
 import { openDelegationAssigneeSession } from './pelago-delegation-session-open'
 import type { PelagoOrgRpcTarget } from './pelago-org-client'
+import {
+  consumePelagoOrgItemFocus,
+  usePendingPelagoOrgItemFocus
+} from './pelago-org-rail-navigation'
 import { usePelagoDelegationActions } from './use-pelago-delegation-actions'
+
+const HIGHLIGHT_MS = 4_000
 
 export function PelagoDelegationsCard({
   target,
@@ -26,10 +32,46 @@ export function PelagoDelegationsCard({
   const t = useTranslate()
   const { busyIds, act } = usePelagoDelegationActions(target, onChanged)
   const [expandedId, setExpandedId] = useState<string | null>(null)
+  const [highlightedId, setHighlightedId] = useState<string | null>(null)
+  const [scrollRequest, setScrollRequest] = useState<{ id: string; nonce: number } | null>(null)
+  const rowRefs = useRef(new Map<string, HTMLDivElement | null>())
+  const itemFocus = usePendingPelagoOrgItemFocus()
   const [selectedEvidence, setSelectedEvidence] = useState<{
     evidence: ZtcEvidenceRef
     title: string
   } | null>(null)
+
+  useEffect(() => {
+    if (itemFocus?.kind !== 'delegation') {
+      return
+    }
+    if (!delegations.some((entry) => entry.delegationId === itemFocus.id)) {
+      return
+    }
+    const targetId = itemFocus.id
+    setHighlightedId(targetId)
+    setExpandedId(targetId)
+    setScrollRequest({ id: targetId, nonce: itemFocus.nonce })
+    consumePelagoOrgItemFocus(itemFocus.nonce)
+  }, [delegations, itemFocus])
+
+  useEffect(() => {
+    if (!scrollRequest) {
+      return
+    }
+    const raf = requestAnimationFrame(() => {
+      rowRefs.current.get(scrollRequest.id)?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [scrollRequest])
+
+  useEffect(() => {
+    if (!highlightedId) {
+      return
+    }
+    const timer = setTimeout(() => setHighlightedId(null), HIGHLIGHT_MS)
+    return () => clearTimeout(timer)
+  }, [highlightedId])
 
   const handleOpenSession = (item: PelagoDelegationRecord, assigneeName: string) =>
     openDelegationAssigneeSession({ delegation: item, assigneeName, target, t })
@@ -90,6 +132,14 @@ export function PelagoDelegationsCard({
                   canOpenLocalFile={target.kind === 'local'}
                   busy={busyIds.has(item.delegationId)}
                   expanded={expanded}
+                  highlighted={highlightedId === item.delegationId}
+                  rowRef={(el) => {
+                    if (el) {
+                      rowRefs.current.set(item.delegationId, el)
+                    } else {
+                      rowRefs.current.delete(item.delegationId)
+                    }
+                  }}
                   onToggleExpand={() => setExpandedId(expanded ? null : item.delegationId)}
                   onOpenSession={() => void handleOpenSession(item, assigneeName)}
                   onAction={(action, feedback) => act(item, action, feedback)}

@@ -31,6 +31,10 @@ import {
   formatGovernanceRecordDisplay
 } from '../pelago-org/pelago-governance-format'
 import type { BotNeedsYouEntry, PelagoNeedsYouItem } from './pelago-needs-you-inbox-filter'
+import {
+  formatRestartCheckInboxSubtitle,
+  formatRestartCheckInboxTitle
+} from './pelago-restart-check-copy'
 
 export {
   filterPelagoNeedsYouItems,
@@ -72,6 +76,20 @@ export function buildPelagoNeedsYouItems({
   now?: number
 }): PelagoNeedsYouItem[] {
   const out: PelagoNeedsYouItem[] = []
+
+  const restartFindings = orgState?.restartCheck?.findings ?? []
+  if (restartFindings.length > 0) {
+    out.push({
+      id: 'restart-check:summary',
+      kind: 'restart-check',
+      tier: 'attention',
+      priority: -1,
+      createdAt: orgState?.restartCheck?.checkedAt || now,
+      title: formatRestartCheckInboxTitle(restartFindings.length, t),
+      subtitle: formatRestartCheckInboxSubtitle(restartFindings, t),
+      findings: restartFindings
+    })
+  }
 
   for (const proposal of orgState?.pendingProposals ?? []) {
     const actor =

@@ -9,6 +9,11 @@ import type { WorkspaceCleanupRunner } from '../workspaces/cleanup/workspace-cle
 import { registerWorkspaceCleanupRunnerLoader } from '../workspaces/cleanup/workspace-cleanup-runner-registry'
 import { worktreeRemovalLifetime } from '../workspaces/removal/worktree-removal-lifetime'
 import { wslHostsServing } from '../wsl/host-lifecycle/wsl-host-gate'
+import {
+  disposePelagoRestartCheck,
+  initPelagoRestartCheck,
+  schedulePelagoRestartCheck
+} from '../bots/pelago-restart-check/pelago-restart-check-host-api'
 
 const STAR_NAG_IPC_CHANNELS = [
   'star-nag:dismiss',
@@ -127,12 +132,19 @@ export function scheduleDeferredMaintenance(
   deps: {
     paths: { userData: string }
     native: { afterFirstWindowShown(task: () => void, fallbackMs: number): void }
+    registerCleanup?: (cleanup: () => void) => void
   },
   releaseProviderMaintenance: () => void
 ): void {
   const { paths, native } = deps
   const afterFirstWindow = (task: () => void): void =>
     native.afterFirstWindowShown(task, WORKTREE_TRASH_SWEEP_FALLBACK_MS)
+  // Stamp startupAt immediately during launch; defer the actual self-check ~15s past first window paint.
+  initPelagoRestartCheck(runtime)
+  deps.registerCleanup?.(() => disposePelagoRestartCheck(runtime))
+  afterFirstWindow(() => {
+    schedulePelagoRestartCheck(runtime)
+  })
   // Finish recorded deletes and old trash left across crashes; defer disk sweeps so they do not compete with first paint/catalog hydration.
   afterFirstWindow(() => {
     releaseProviderMaintenance()

@@ -35,6 +35,7 @@ import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
 import { PELAGO_CONFIGURE_BOT_METHOD } from './pelago-org-configure-method'
 import { PELAGO_ORG_HOTSPOT_TEAM_METHOD } from './pelago-org-hotspot-method'
 import { PELAGO_ORG_SUBORDINATE_METHODS } from './pelago-org-subordinate-methods'
+import { getCachedPelagoRestartCheckReport } from '../../../bots/pelago-restart-check/pelago-restart-check-host-api'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { ScreenAskConflictError } from '../../../../shared/approvals/screen-ask-id'
 import { agentHookServer } from '../../../agent-hooks/server/agent-hook-server'
@@ -114,7 +115,8 @@ export const PELAGO_ORG_METHODS = [
         managerApprovals: isRestrictedCaller ? [] : managerApprovals,
         pendingExternalCliAsks,
         recentAudits: sanitizedAudits,
-        delegations
+        delegations,
+        restartCheck: isRestrictedCaller ? null : getCachedPelagoRestartCheckReport(context.runtime)
       }
     }
   }),

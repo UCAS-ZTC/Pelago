@@ -47,6 +47,8 @@ import {
 } from './pelago-org-rows'
 import * as proposalQ from './pelago-proposal-queries'
 
+export const PELAGO_ORG_SCHEMA_VERSION = 3
+
 const ORG_PRUNE_EVERY_WRITES = 100
 const ORG_PRUNE_INTERVAL_MS = 6 * 60 * 60 * 1_000
 
@@ -125,7 +127,7 @@ export class PelagoOrgStore {
   static open(path: string): PelagoOrgStore {
     const db = openWalDatabase({
       path,
-      schemaVersion: 3,
+      schemaVersion: PELAGO_ORG_SCHEMA_VERSION,
       migrate: (conn) => {
         conn.exec(PELAGO_ORG_SCHEMA)
         conn.exec(deptQ.PELAGO_DEPARTMENTS_SCHEMA)
