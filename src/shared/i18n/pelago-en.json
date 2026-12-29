@@ -2325,7 +2325,10 @@
       "deliverablesArtifactsSection": "Verified Evidence",
       "relatedViews": "Related Views",
       "channelThread": "Thread",
-      "engineBuiltIn": "Pelago, with your connected models"
+      "engineBuiltIn": "Pelago, with your connected models",
+      "recentFiles": "Recent files",
+      "recentFilesFailed": "Could not list the files just now.",
+      "recentFilesEmpty": "No files yet. Documents, tables and slides this employee makes appear here."
     },
     "whatsNew": {
       "pill": "What's new",

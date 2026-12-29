@@ -5772,7 +5772,10 @@
       "deliverablesArtifactsSection": "核對過來源的資料",
       "relatedViews": "相關檢視",
       "channelThread": "話題",
-      "engineBuiltIn": "Pelago 內建，使用你接入的模型"
+      "engineBuiltIn": "Pelago 內建，使用你接入的模型",
+      "recentFiles": "最近的檔案",
+      "recentFilesFailed": "暫時列不出檔案，請稍後再看。",
+      "recentFilesEmpty": "還沒有檔案。這位員工做的文件、試算表和投影片會出現在這裡。"
     },
     "whatsNew": {
       "pill": "更新說明",

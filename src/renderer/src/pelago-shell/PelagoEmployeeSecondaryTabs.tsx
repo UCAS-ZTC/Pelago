@@ -20,6 +20,7 @@ import type { PelagoOrgRpcTarget } from '@/components/pelago-org/pelago-org-clie
 import type { Bot } from '../../../shared/bot-types'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
 import { PelagoEmployeeDeliverablesSection } from './PelagoEmployeeDeliverablesSection'
+import { PelagoEmployeeRecentFiles } from './PelagoEmployeeRecentFiles'
 import type { PelagoDrawerJumpFn } from './PelagoEmployeeOverviewTab'
 
 export function PelagoEmployeeMemoryTab({
@@ -178,6 +179,15 @@ export function PelagoEmployeeWorkspaceTab({
 
   return (
     <>
+      <PelagoEmployeeRecentFiles key={`files:${bot.hostId}:${bot.id}`} bot={bot} offline={offline} />
+
+      <PelagoEmployeeDeliverablesSection
+        key={`${bot.hostId}:${bot.id}`}
+        bot={bot}
+        target={target}
+        offline={offline}
+      />
+
       <section className="space-y-2">
         <div className="flex items-center gap-1.5 text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
           <FolderOpen className="size-3" aria-hidden />
@@ -233,13 +243,6 @@ export function PelagoEmployeeWorkspaceTab({
           </div>
         </div>
       </section>
-
-      <PelagoEmployeeDeliverablesSection
-        key={`${bot.hostId}:${bot.id}`}
-        bot={bot}
-        target={target}
-        offline={offline}
-      />
 
       <section className="space-y-2">
         <div className="flex items-center gap-1.5 text-3xs font-semibold uppercase tracking-wider text-muted-foreground">

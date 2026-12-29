@@ -5772,7 +5772,10 @@
       "deliverablesArtifactsSection": "核对过来源的资料",
       "relatedViews": "相关视图",
       "channelThread": "话题",
-      "engineBuiltIn": "Pelago 自带，使用你接入的模型"
+      "engineBuiltIn": "Pelago 自带，使用你接入的模型",
+      "recentFiles": "最近的文件",
+      "recentFilesFailed": "暂时列不出文件，请稍后再看。",
+      "recentFilesEmpty": "还没有文件。这位员工做的文档、表格和幻灯片会出现在这里。"
     },
     "whatsNew": {
       "pill": "更新说明",
