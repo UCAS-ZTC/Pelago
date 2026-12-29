@@ -234,3 +234,9 @@ export function latestBesideResult(
   const isNewer = request.turnState === 'running' || (request.settledAt ?? 0) >= (result.settledAt ?? 0)
   return isNewer ? request : result
 }
+
+/** The preview of a result the owner should hear of; empty for any other row. */
+export function automationResultWords(body: AgentJournalItemBody): string {
+  const note = actionableAutomationResultNoteOf(body)
+  return note ? formatAutomationResultPreviewLine(note) : ''
+}

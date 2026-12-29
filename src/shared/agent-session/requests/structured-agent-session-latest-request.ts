@@ -38,7 +38,7 @@ import type { AutomationResultNote } from '../../bots/bot-automation-result-note
 import {
   actionableAutomationResultNoteOf,
   automationResultRequestFromItem,
-  formatAutomationResultPreviewLine,
+  automationResultWords,
   latestBesideResult
 } from '../../bots/bot-automation-result-notification'
 
@@ -289,11 +289,7 @@ export function latestStructuredAgentSessionAssistantMessage(
     if (body?.kind === 'message' && body.role === 'user') {
       return ''
     }
-    const automationResult = body ? actionableAutomationResultNoteOf(body) : null
-    if (automationResult) {
-      return formatAutomationResultPreviewLine(automationResult)
-    }
-    const prose = rootAssistantProse(item)
+    const prose = (body && automationResultWords(body)) || rootAssistantProse(item)
     if (prose.trim()) {
       return prose
     }
