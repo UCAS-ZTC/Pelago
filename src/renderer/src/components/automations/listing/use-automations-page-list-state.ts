@@ -21,7 +21,11 @@ import {
 import { buildExternalAutomationListEntries } from '../external/external-automation-list-entries'
 import { externalAutomationScopeEntries } from '../external/external-automation-scope-gating'
 import { externalAutomationUncheckedSummary } from '../external/external-automation-unchecked-hosts'
-import { buildAutomationListViewItems, sortAutomationListViewItems } from './automation-list-view'
+import {
+  buildAutomationListViewItems,
+  listedAutomationRows,
+  sortAutomationListViewItems
+} from './automation-list-view'
 import { useIntlLocale } from '@/i18n/use-translate'
 import { automationListBotHost } from './automation-list-bot-host'
 import { unscopedAutomationListRows } from './automation-list-row-identity'
@@ -81,6 +85,7 @@ export function useAutomationsPageListState({
   })
   const unscopedRows = useMemo(() => unscopedAutomationListRows(automations), [automations])
   const visibleRows = hostCatalog.rows.answered ? hostCatalog.rows.rows : unscopedRows
+  const listedRows = useMemo(() => listedAutomationRows(visibleRows), [visibleRows])
   const capturedAutomationOwners = hostCatalog.rows.capturedOwners
   const botHostId = listFilter.bot?.hostId ?? null
   const botHost = useMemo(
@@ -113,7 +118,7 @@ export function useAutomationsPageListState({
   const selectedExternal =
     externalAutomationEntries.find((entry) => entry.key === selectedExternalKey) ??
     // Why: a key that no longer resolves (job removed, history replay) must not open another job.
-    (selectedExternalKey === null && visibleRows.length === 0
+    (selectedExternalKey === null && listedRows.length === 0
       ? (externalAutomationEntries[0] ?? null)
       : null)
   const selectedRow =
@@ -124,7 +129,7 @@ export function useAutomationsPageListState({
           ) ??
           visibleRows.find((row) => row.automation.id === selectedId) ??
           null)
-        : (visibleRows[0] ?? null)
+        : (listedRows[0] ?? null)
       : null
   const selected = selectedRow?.automation ?? null
   const {
@@ -231,6 +236,7 @@ export function useAutomationsPageListState({
     scopedExternal,
     unscopedRows,
     visibleRows,
+    listedRows,
     capturedAutomationOwners,
     externalAutomationEntries,
     externalManagersUnchecked,

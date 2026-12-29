@@ -158,10 +158,18 @@ export function validateAutomationListResponse(
     automations.push(automation)
     items.push(item)
   }
+  const firedWaits = Array.isArray(raw.firedWaits)
+    ? raw.firedWaits.filter((id): id is string => typeof id === 'string' && id.length > 0)
+    : undefined
   return {
     ok: true,
     // Omit unreported counts; zero would claim authoritative absence.
-    result: { automations, items, ...(orphanCount === undefined ? {} : { orphanCount }) },
+    result: {
+      automations,
+      items,
+      ...(orphanCount === undefined ? {} : { orphanCount }),
+      ...(firedWaits && firedWaits.length > 0 ? { firedWaits } : {})
+    },
     invalidRows
   }
 }

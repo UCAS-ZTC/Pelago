@@ -169,7 +169,7 @@ function waitsForReply(automation: Pick<BotAutomationFacts, 'on'>): boolean {
   return (automation.on ?? []).some((rule) => REPLY_EVENTS.has(`${rule.source}.${rule.event}`))
 }
 
-/** "Until 5 PM", "No deadline", "Nora replied", "No reply by 5 PM", "After 30 days"; empty when cancelled, or when a reminder came due. */
+/** "Reminds you 5 PM", "Until 5 PM", "No deadline", "Nora replied", "No reply by 5 PM", "After 30 days"; empty when cancelled, or when a reminder came due. */
 export function waitRowStatus(
   automation: Pick<BotAutomationFacts, 'on'>,
   state: WaitRowState,
@@ -178,7 +178,7 @@ export function waitRowStatus(
   if (state.kind === 'waiting') {
     return state.once.by === undefined
       ? say('noDeadline')
-      : say('until', { time: formatTime(state.once.by) })
+      : say(isReminder(automation) ? 'remindsAt' : 'until', { time: formatTime(state.once.by) })
   }
   if (state.kind === 'cancelled' || state.kind === 'past' || state.kind === 'over') {
     return ''

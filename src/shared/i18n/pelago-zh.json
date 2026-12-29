@@ -5687,7 +5687,9 @@
       },
       "automationRun": {
         "waitOver": "已结束",
-        "reminded": "已提醒"
+        "reminded": "已提醒",
+        "remindsAt": "将在 {{time}} 提醒",
+        "thenAt": "在 {{time}} 提醒你一次"
       },
       "memoryUpdated": {
         "title": "记忆已更新",
@@ -10394,7 +10396,8 @@
       "foldedFailedTools": "{{count}} 项没有完成",
       "composer": {
         "modelNoImageInput": "现在用的模型看不了图片。可以换一个能看图的模型，或用文字描述。"
-      }
+      },
+      "fileLinkAria": "{{name}}，文件，{{path}}"
     },
     "schedules": {
       "forEmployees": "交给员工",
@@ -10517,7 +10520,18 @@
       "moreSettings": "更多设置",
       "settingsChanged": "已改 {{count}} 项",
       "ruleDone": "已执行",
-      "ruleFailed": "没做成"
+      "ruleFailed": "没做成",
+      "groupReminders": "一次性提醒",
+      "reminderWaitBy": "等待：{{what}}，最晚到 {{time}}",
+      "reminderWaitOnly": "等待：{{what}}",
+      "cancelReminderAria": "取消“{{name}}”",
+      "cancelReminderTitle": "取消提醒",
+      "cancelReminderDescription": "取消 <name/>？到时间后不会再提醒。",
+      "cancelWaitDescription": "取消 <name/>？之后不会再继续等待。",
+      "cancelReminderConfirm": "取消提醒",
+      "keepReminder": "保留",
+      "reminderChatUnavailable": "设置这条提醒的聊天已不可用。",
+      "openReminderChatAria": "打开“{{name}}”所在的聊天"
     },
     "unfinishedWork": {
       "titleWorkflow": "工作流程“{{name}}”没有完成",

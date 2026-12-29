@@ -28,7 +28,7 @@ export function useAutomationsPageController() {
   const destination = useAutomationsPageDestinationState({ store, local, list })
   const runsDashboard = useAutomationRunsDashboard({
     enabled: local.pageView === 'runs',
-    rows: list.visibleRows,
+    rows: list.listedRows,
     context: destination.automationDispatchContext,
     legacyTarget: destination.automationHostTargetFor,
     authorityForRow: destination.automationAuthorityForRow,

@@ -53,7 +53,8 @@ export function makeAutomationListRow(
     automation,
     ...(overrides.catalogRef ? { catalogRef: overrides.catalogRef } : {}),
     hostLabel: overrides.hostLabel ?? 'This computer',
-    usageSummary: overrides.usageSummary ?? null
+    usageSummary: overrides.usageSummary ?? null,
+    ...(overrides.waitFired ? { waitFired: true } : {})
   }
 }
 

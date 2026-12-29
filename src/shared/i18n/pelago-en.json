@@ -1641,7 +1641,9 @@
       },
       "automationRun": {
         "waitOver": "Ended",
-        "reminded": "Reminded"
+        "reminded": "Reminded",
+        "remindsAt": "Reminds you {{time}}",
+        "thenAt": "Reminds you once at {{time}}"
       },
       "memoryUpdated": {
         "title": "Memory updated",
@@ -6731,7 +6733,8 @@
       "foldedFailedTools": "{{count}} not completed",
       "composer": {
         "modelNoImageInput": "The current model can't read images. Switch to a model that supports images, or describe it in text."
-      }
+      },
+      "fileLinkAria": "{{name}}, file, {{path}}"
     },
     "schedules": {
       "forEmployees": "For an employee",
@@ -6854,7 +6857,18 @@
       "moreSettings": "More settings",
       "settingsChanged": "{{count}} changed",
       "ruleDone": "Done",
-      "ruleFailed": "Failed"
+      "ruleFailed": "Failed",
+      "groupReminders": "One-time reminders",
+      "reminderWaitBy": "Waiting: {{what}} · latest {{time}}",
+      "reminderWaitOnly": "Waiting: {{what}}",
+      "cancelReminderAria": "Cancel “{{name}}”",
+      "cancelReminderTitle": "Cancel reminder",
+      "cancelReminderDescription": "Cancel <name/>? It will not remind you.",
+      "cancelWaitDescription": "Cancel <name/>? It will stop waiting.",
+      "cancelReminderConfirm": "Cancel reminder",
+      "keepReminder": "Keep",
+      "reminderChatUnavailable": "The chat for this reminder is no longer available.",
+      "openReminderChatAria": "Open chat for “{{name}}”"
     },
     "unfinishedWork": {
       "titleWorkflow": "Workflow “{{name}}” did not finish",

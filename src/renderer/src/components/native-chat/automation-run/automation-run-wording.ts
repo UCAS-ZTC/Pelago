@@ -68,6 +68,7 @@ const KEYS: Record<AutomationRunCopyKey, string> = {
   showLess: 'components.native-chat.automationRun.showLess',
   waiting: 'components.native-chat.automationRun.waiting',
   cancelled: 'components.native-chat.automationRun.cancelled',
+  remindsAt: 'components.native-chat.automationRun.remindsAt',
   until: 'components.native-chat.automationRun.until',
   noDeadline: 'components.native-chat.automationRun.noDeadline',
   replied: 'components.native-chat.automationRun.replied',

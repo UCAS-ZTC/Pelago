@@ -21,6 +21,8 @@ export type AutomationHostRow = {
   usageSummary: AutomationUsageSummary | null
   /** False on the legacy path, where the authority sends no projection and none may be fetched. */
   usageKnown: boolean
+  /** True when the authority reported this one-time wait as already triggered. */
+  waitFired?: boolean
 }
 
 export type AutomationHostQueryErrorCode =

@@ -186,7 +186,7 @@ export function AutomationsPageSurface({
                 <RunsScopeNote />
               </>
             }
-            rows={list.visibleRows}
+            rows={list.listedRows}
             entries={runsDashboard.entries}
             failures={runsDashboard.failures}
             loading={runsDashboard.loading}
