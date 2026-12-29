@@ -267,7 +267,7 @@ describe('time', () => {
     await vi.waitFor(() => expect(server.commands).toHaveLength(1))
     stop.abort()
     expect(await running).toBe('interrupted')
-    expect(server.signals).toContain('TERM')
+    await vi.waitFor(() => expect(server.signals).toContain('TERM'))
     answer = say('fine')
     expect(await run('ls')).toContain('fine')
   })

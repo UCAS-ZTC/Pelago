@@ -223,6 +223,7 @@ export function extractGovernanceDetailHint(
       const subj = cleanSnippet(after?.commitSubject, 48)
       return branch && subj ? `${branch} · ${subj}` : (branch ?? cleanSnippet(payload?.command, 56) ?? target)
     }
+    case 'exec.server':
     case 'exec.shell':
       return cleanSnippet(payload?.command, 64) ?? cleanSnippet(after?.command, 64) ?? target
     case 'exec.mcp_tool': {
@@ -255,8 +256,6 @@ export function extractGovernanceDetailHint(
       }
       return host && label ? `${host} · ${label}` : (host ?? label ?? target)
     }
-    case 'exec.server':
-      return [target, cleanSnippet(payload?.command ?? after?.command ?? payload?.argsPreview, 64)].filter(Boolean).join(' · ')
     case 'exec.browser_action': {
       const host =
         cleanSnippet(payload?.domain, 48) ??

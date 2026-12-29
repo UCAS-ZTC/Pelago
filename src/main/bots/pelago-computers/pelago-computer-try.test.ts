@@ -75,7 +75,7 @@ describe('the first try of a server', () => {
         computer: serverAt(server.port, { signIn: 'key' }), secretValue, secondarySecret
       })
       expect(await tryComputer(id, vault.store)).toEqual({
-        ok: false, words: PELAGO_COMPUTER_PROBLEMS.key_unreadable
+        ok: false, words: PELAGO_COMPUTER_PROBLEMS.key_unreadable, problem: 'secret_refused'
       })
     }
     expect(server.connected()).toBe(0)
@@ -88,14 +88,16 @@ describe('the first try of a server', () => {
     const code = await start({ asksForPassword: right, question: 'One-time password: ' })
     const words = async (port: number, secretValue: string) => {
       const { id } = await vault.save({ computer: serverAt(port), secretValue })
-      return (await tryComputer(id, vault.store)).words
+      const tried = await tryComputer(id, vault.store)
+      return [tried.words, tried.problem]
     }
-    expect(await words(plain.port, testPassword())).toBe(PELAGO_COMPUTER_PROBLEMS.refused)
-    expect(await words(pam.port, testPassword())).toBe(PELAGO_COMPUTER_PROBLEMS.refused)
-    expect(await words(code.port, right)).toBe(PELAGO_COMPUTER_PROBLEMS.one_time_code)
+    const { refused, one_time_code: oneTime, unreachable } = PELAGO_COMPUTER_PROBLEMS
+    expect(await words(plain.port, testPassword())).toEqual([refused, 'secret_refused'])
+    expect(await words(pam.port, testPassword())).toEqual([refused, 'secret_refused'])
+    expect(await words(code.port, right)).toEqual([oneTime, 'other'])
     const { port } = plain
     await plain.close()
-    expect(await words(port, right)).toBe(PELAGO_COMPUTER_PROBLEMS.unreachable)
+    expect(await words(port, right)).toEqual([unreachable, 'unreachable'])
     expect(await hostKeyKept()).toBeNull()
   })
 
@@ -110,7 +112,7 @@ describe('the first try of a server', () => {
 
     const second = await start({ password, port })
     expect(await tryComputer(id, vault.store)).toEqual({
-      ok: false, words: PELAGO_COMPUTER_PROBLEMS.host_key_changed
+      ok: false, words: PELAGO_COMPUTER_PROBLEMS.host_key_changed, problem: 'identity_changed'
     })
     expect(second.signIns).toBe(0)
     await vault.save({ id, computer: serverAt(port) })
@@ -135,7 +137,7 @@ describe('the first try of a server', () => {
   it('has nothing to try without a server or a password', async () => {
     const noSecret = await vault.save({ computer: serverAt(22) })
     expect(await tryComputer(noSecret.id, vault.store)).toEqual({
-      ok: false, words: PELAGO_COMPUTER_PROBLEMS.missing_secret
+      ok: false, words: PELAGO_COMPUTER_PROBLEMS.missing_secret, problem: 'secret_missing'
     })
     expect(await tryComputer('gone', vault.store)).toMatchObject({ ok: false })
   })

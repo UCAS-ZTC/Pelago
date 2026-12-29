@@ -66,19 +66,25 @@ type RunInput = { command: string; folder?: string; input?: string; timeoutMs: n
 export function runOnComputer(client: Client, input: RunInput): Promise<ComputerRun> {
   return new Promise((resolve, reject) => {
     const lost = (): void => reject(new PelagoComputerError('lost'))
+    // A dead line can take a minute to be noticed.
+    const stop = (): void => reject(new Error('Stopped.'))
     client.once('close', lost)
+    input.signal.addEventListener('abort', stop, { once: true })
     try {
       client.exec(commandInFolder(input.command, input.folder), (error, channel) => {
         client.off('close', lost)
+        input.signal.removeEventListener('abort', stop)
         if (error) {
           reject(error)
         } else {
-          // At once: a quick command has ended by the next turn of the loop, and `exit` is told only once.
+          // At once: a quick command has ended by the next turn of the loop, and `exit` is told only once. Also after
+          // a stop: the command runs by now and has to be ended.
           resolve(attend(client, channel, input))
         }
       })
     } catch {
       client.off('close', lost)
+      input.signal.removeEventListener('abort', stop)
       lost()
     }
   })
