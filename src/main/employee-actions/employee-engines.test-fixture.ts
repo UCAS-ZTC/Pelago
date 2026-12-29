@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Bot } from '../../shared/bot-types'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
+import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import type { PelagoExecFileBeforeSnapshot } from '../../shared/ztc-bots/pelago-governance-contract'
 import type { RequestPermissionRequest } from '../acp/generated/acp-protocol.generated'
 import { AcpEmployeeActions } from '../acp/requests/acp-employee-actions'
@@ -41,6 +42,11 @@ export async function createEngineBench() {
   const sheets: FakeSheet[] = []
   const audits: { kind: string; target: string; before?: unknown; summary?: string }[] = []
   let policy: PelagoGovernancePolicy = 'balanced'
+  let webAccessPolicy: PelagoWebAccessPolicy = {
+    enabled: true,
+    allowedDomains: [],
+    blockedDomains: []
+  }
   let approve = true
   const bot = { id: 'bot-1', name: 'Nora', agent: 'antigravity', paused: false } as Bot
 
@@ -113,7 +119,7 @@ export async function createEngineBench() {
       vaultProxyEnabled: true,
       turnScope: { kind: 'thread' },
       sink: { appendItem: () => {}, appendTombstone: () => {}, publish: () => {} },
-      webAccessPolicy: { enabled: true, allowedDomains: [], blockedDomains: [] },
+      webAccessPolicy,
       signal: new AbortController().signal,
       pelagoDirectCollab: {
         readGovernancePolicy: async () => policy,
@@ -288,6 +294,7 @@ export async function createEngineBench() {
     askCodex,
     employeeActions,
     setPolicy: (next: PelagoGovernancePolicy) => void (policy = next),
+    setWebAccessPolicy: (next: PelagoWebAccessPolicy) => void (webAccessPolicy = next),
     setApprove: (next: boolean) => void (approve = next),
     setOwner: (next: boolean) => void (owner = next),
     dispose: () => rm(root, { recursive: true, force: true })

@@ -16,7 +16,7 @@ describe('pelago browser MV3 CLI commands', () => {
     }
   })
 
-  it('registers all 8 pelago browser MV3 subcommands in COMMAND_SPECS', () => {
+  it('registers all 9 pelago browser MV3 subcommands in COMMAND_SPECS', () => {
     const expected = [
       ['browser', 'status'],
       ['browser', 'tabs'],
@@ -24,6 +24,7 @@ describe('pelago browser MV3 CLI commands', () => {
       ['browser', 'snapshot'],
       ['browser', 'click'],
       ['browser', 'type'],
+      ['browser', 'scroll'],
       ['browser', 'screenshot'],
       ['browser', 'stop']
     ]
@@ -34,7 +35,7 @@ describe('pelago browser MV3 CLI commands', () => {
     }
   })
 
-  it('dispatches RPCs cleanly for status, tabs, open, snapshot, click, type, screenshot (--out), and stop', async () => {
+  it('dispatches RPCs cleanly for status, tabs, open, snapshot, click, type, scroll, screenshot (--out), and stop', async () => {
     const calls: { method: string; params: unknown }[] = []
     const printed: string[] = []
     vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
@@ -91,6 +92,9 @@ describe('pelago browser MV3 CLI commands', () => {
         if (method === 'browser.mv3.click' || method === 'browser.mv3.type') {
           return { ok: true, result: { ok: true, tabId: 101, ref: 'e1' } }
         }
+        if (method === 'browser.mv3.scroll') {
+          return { ok: true, result: { ok: true, tabId: 101, direction: 'down', pixels: 800 } }
+        }
         if (method === 'browser.mv3.screenshot') {
           return {
             ok: true,
@@ -128,6 +132,7 @@ describe('pelago browser MV3 CLI commands', () => {
     await BROWSER_MV3_HANDLERS['browser snapshot']!(ctx({ tab: 't101', interactive: true }))
     await BROWSER_MV3_HANDLERS['browser click']!(ctx({ ref: 'e1', tab: '101', double: true }))
     await BROWSER_MV3_HANDLERS['browser type']!(ctx({ ref: 'e2', text: 'hello', clear: true, submit: true }))
+    await BROWSER_MV3_HANDLERS['browser scroll']!(ctx({ tab: '101', direction: 'down', pixels: '800' }))
     await BROWSER_MV3_HANDLERS['browser screenshot']!(ctx({ tab: '101', format: 'png', out: outFile }))
     await BROWSER_MV3_HANDLERS['browser stop']!(ctx({ tab: '101' }))
 
@@ -138,14 +143,17 @@ describe('pelago browser MV3 CLI commands', () => {
       'browser.mv3.snapshot',
       'browser.mv3.click',
       'browser.mv3.type',
+      'browser.mv3.scroll',
       'browser.mv3.screenshot',
       'browser.mv3.stop'
     ])
     expect(calls[3]?.params).toEqual({ tab: 101, interactive: true })
     expect(calls[4]?.params).toEqual({ ref: 'e1', tab: 101, double: true })
     expect(calls[5]?.params).toEqual({ ref: 'e2', text: 'hello', clear: true, submit: true })
+    expect(calls[6]?.params).toEqual({ tab: 101, direction: 'down', pixels: 800 })
     expect(readFileSync(outFile, 'utf8')).toBe('PNGDATA')
     expect(printed.join('\n')).toContain('127.0.0.1:23041')
+    expect(printed.join('\n')).toContain('Scrolled down in Pelago tab t101.')
     expect(printed.join('\n')).toContain('Stopped Pelago Browser automation')
   })
 })

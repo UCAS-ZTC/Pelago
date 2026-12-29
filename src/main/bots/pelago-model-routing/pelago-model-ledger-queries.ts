@@ -224,6 +224,8 @@ export type SessionUsageTotals = {
   cacheReadTokens: number
   cacheWriteTokens: number
   costUsd: number
+  /** Without the total row of a turn on an engine's own login: Pelago sees no call there and only guesses. */
+  countedCalls: number
 }
 
 /** What one chat used between two times; `model` is the one that took the most calls. With `turnId`
@@ -240,7 +242,8 @@ export function readSessionUsageTotals(
     .prepare(
       `SELECT model, COUNT(*) AS calls, SUM(input_tokens) AS input_tokens,
               SUM(output_tokens) AS output_tokens, SUM(cache_read_tokens) AS cache_read_tokens,
-              SUM(cache_creation_tokens) AS cache_creation_tokens, SUM(cost_usd) AS cost_usd
+              SUM(cache_creation_tokens) AS cache_creation_tokens, SUM(cost_usd) AS cost_usd,
+              SUM(CASE WHEN id LIKE 'turn:%' AND cost_basis = 'unmetered' THEN 0 ELSE 1 END) AS counted_calls
        FROM pelago_model_usage_events
        WHERE session_id = ? AND ${
          turnId === undefined
@@ -260,6 +263,7 @@ export function readSessionUsageTotals(
     cache_read_tokens: number
     cache_creation_tokens: number
     cost_usd: number
+    counted_calls: number
   }[]
   const sum = (pick: (row: (typeof rows)[number]) => number): number =>
     rows.reduce((total, row) => total + pick(row), 0)
@@ -270,6 +274,7 @@ export function readSessionUsageTotals(
     outputTokens: safeNonNegInt(sum((row) => row.output_tokens)),
     cacheReadTokens: safeNonNegInt(sum((row) => row.cache_read_tokens)),
     cacheWriteTokens: safeNonNegInt(sum((row) => row.cache_creation_tokens)),
-    costUsd: roundUsd(safeNonNegNumber(sum((row) => row.cost_usd)))
+    costUsd: roundUsd(safeNonNegNumber(sum((row) => row.cost_usd))),
+    countedCalls: safeNonNegInt(sum((row) => row.counted_calls))
   }
 }

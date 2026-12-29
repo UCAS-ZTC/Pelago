@@ -21,7 +21,14 @@ export const PELAGO_EMPLOYEE_TOOLS = [
   'a2a_list_peers',
   'a2a_delegate',
   'web_search',
-  'web_fetch'
+  'web_fetch',
+  'browser_open',
+  'browser_snapshot',
+  'browser_click',
+  'browser_type',
+  'browser_scroll',
+  'browser_screenshot',
+  'resolve_reference'
 ] as const
 export type PelagoEmployeeTool = (typeof PELAGO_EMPLOYEE_TOOLS)[number]
 

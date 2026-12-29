@@ -10507,7 +10507,9 @@
       "searxngErrProtocol": "SearXNG 位址必須以 http:// 或 https:// 開頭。",
       "searxngErrCreds": "請勿於位址中嵌入帳號密碼，請改用金鑰輸入框。",
       "searxngErrQuery": "SearXNG 基礎位址不可包含查詢參數或錨點。",
-      "searxngErrBlocked": "出於安全保護，已攔截這個位址（不允許雲端中繼資料或萬用位址）。"
+      "searxngErrBlocked": "出於安全保護，已攔截這個位址（不允許雲端中繼資料或萬用位址）。",
+      "botRowNoteCodex": "關閉聯網，或者設定了網站規則後，新開的對話裡 Codex 自帶的聯網搜尋也會關掉；透過 Pelago 搜尋和讀網頁則馬上按這裡的設定來。",
+      "botRowNoteAntigravity": "透過 Pelago 搜尋和讀網頁，以及 Antigravity 會先來詢問的聯網操作，都按這裡的設定來。Antigravity 自帶的聯網搜尋有時不詢問就直接執行，這種情況 Pelago 攔不住。"
     },
     "browserMv3": {
       "title": "Pelago Chrome/Edge MV3 瀏覽器擴充功能",

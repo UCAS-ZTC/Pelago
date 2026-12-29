@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { PELAGO_EMPLOYEE_TOOL_HANDLERS } from '../../cli/bots/pelago-employee-tools'
 import { COMMAND_SPECS } from '../../cli/specs'
 import { PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS } from '../../cli/specs/pelago-employee-tools'
 import { PELAGO_EMPLOYEE_TOOLS } from '../../shared/ztc-bots/pelago-employee-tool-contract'
@@ -39,11 +40,18 @@ it('names only commands the CLI has, and a reason where there is nothing', () =>
       expect(counterpart.why.length, tool).toBeGreaterThan(20)
     }
   }
+  for (const { name } of PELAGO_DIRECT_BROWSER_TOOLS) {
+    const counterpart = TOOL_COUNTERPARTS[name]
+    expect(counterpart, name).toMatchObject({ by: 'command', command: expect.stringMatching(/^bot browser /) })
+  }
+  expect(TOOL_COUNTERPARTS.resolve_reference).toEqual({ by: 'command', command: 'bot ref show' })
 })
 
-it('lets every tool command through the permission rules, with all its flags', () => {
-  expect(PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS.length).toBeGreaterThan(10)
+it('lets every tool command through the permission rules, with all its flags and handlers', () => {
+  expect(PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS.length).toBeGreaterThan(15)
   for (const { path, allowedFlags, booleanFlags = [] } of PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS) {
+    const commandKey = path.join(' ')
+    expect(Object.hasOwn(PELAGO_EMPLOYEE_TOOL_HANDLERS, commandKey), commandKey).toBe(true)
     const own = allowedFlags.filter((flag) => !['help', 'json', 'pairing-code', 'environment'].includes(flag))
     const line = [
       'pelago',
@@ -59,9 +67,23 @@ it('lets every tool command through the permission rules, with all its flags', (
 it('tells the other engines about them, and Pelago Direct not', () => {
   for (const agent of ['antigravity', 'codex'] as const) {
     const rules = botRulesBlock(agent, false, 'chief')
-    for (const words of ['bot doc write', 'bot web read', 'bot vault request', 'bot im send-file', 'bot approval decide']) {
+    for (const words of [
+      'bot doc write',
+      'bot doc check',
+      'bot web read',
+      'bot browser open',
+      'bot browser scroll',
+      'bot browser screenshot',
+      'bot vault request',
+      'bot a2a delegate',
+      'bot ref show',
+      'bot im send-file',
+      'bot approval decide'
+    ]) {
       expect(rules, `${agent}: ${words}`).toContain(words)
     }
   }
-  expect(botRulesBlock('pelago-direct', false, 'chief')).not.toContain('bot doc write')
+  const directRules = botRulesBlock('pelago-direct', false, 'chief')
+  expect(directRules).not.toContain('bot doc write')
+  expect(directRules).not.toContain('bot browser open')
 })

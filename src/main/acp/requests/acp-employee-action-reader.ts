@@ -42,7 +42,12 @@ const PATH_KEYS = new Set(
     'searchpath searchdirectory source src destination dest oldpath newpath from to uri').split(' ')
 )
 const QUERY_KEYS = new Set(['query', 'q', 'searchquery'])
+const DOMAIN_KEYS = new Set(['domain', 'domains', 'site', 'sites'])
+const FETCH_URL_KEYS = new Set(['url', 'uri', 'website', 'webpage'])
 const WEB_TOOL_RE = /web/i
+const WEB_FETCH_TOOL_RE =
+  /(?:web|url|page|http).*(?:fetch|read|get|open|load|browse)|(?:fetch|read|get).*(?:web|url|page)/i
+const HTTP_URL_RE = /^https?:\/\//i
 const LOCAL_SEARCH_RE = /grep|glob|find|search_?files|list/i
 const ABSOLUTE_RE = /^(?:[a-z]:[\\/]|\/|~|\\\\|file:)/i
 
@@ -153,8 +158,31 @@ export function readAcpEmployeeAction(facts: AcpCallFacts): EmployeeAction {
   if (facts.kind === 'fetch' && urls.length === 1) {
     return { kind: 'fetch', url: urls[0]! }
   }
+  const webFetchUrls = [
+    ...new Set(
+      inputs
+        .flatMap((input) => values(input, FETCH_URL_KEYS))
+        .filter((entry) => HTTP_URL_RE.test(entry))
+    )
+  ]
+  if (webFetchUrls.length === 1 && WEB_FETCH_TOOL_RE.test(name)) {
+    return { kind: 'fetch', url: webFetchUrls[0]! }
+  }
   if (queries.length === 1 && WEB_TOOL_RE.test(name || (facts.title ?? ''))) {
-    return { kind: 'search', query: queries[0]! }
+    const domains = [
+      ...new Set(
+        inputs
+          .flatMap((input) => values(input, DOMAIN_KEYS))
+          .flatMap((entry) => entry.split(','))
+          .map((entry) => entry.trim())
+          .filter(Boolean)
+      )
+    ]
+    return {
+      kind: 'search',
+      query: queries[0]!,
+      ...(domains.length > 0 ? { domains } : {})
+    }
   }
   const paths = pathsOf(facts, inputs)
   if (paths === null) {

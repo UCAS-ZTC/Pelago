@@ -18,12 +18,19 @@ const TOOL_COMMANDS: ReadonlyMap<string, GovernedFlagSpec> = new Map([
   ['server run', spec('server command folder timeout from')],
   ['server copy', spec('server upload download to from')],
   ['doc write', spec('file from title')],
-  ['doc check', spec('file')],
-  ['email draft', spec('to cc subject body from')],
+  ['doc check', spec('file artifacts sources', 'visual-qa')],
+  ['email draft', spec('to cc subject body from in-reply-to source-email-id')],
   ['a2a list', spec('refresh')],
-  ['a2a delegate', spec('peer prompt from skill')],
+  ['a2a delegate', spec('peer prompt from skill context-json timeout')],
   ['web search', spec('query domain max from')],
-  ['web read', spec('url from max-chars start-page end-page', 'render')]
+  ['web read', spec('url from max-chars start-page end-page sheet-name', 'render no-save-evidence')],
+  ['browser open', spec('url from wait-ms')],
+  ['browser snapshot', spec('max-chars')],
+  ['browser click', spec('ref wait-ms')],
+  ['browser type', spec('ref value from wait-ms', 'submit no-clear')],
+  ['browser scroll', spec('direction pixels ref wait-ms')],
+  ['browser screenshot', spec('label out')],
+  ['ref show', spec('uri', 'full')]
 ])
 
 const SINGLE_WORD_TOOL_COMMANDS: ReadonlyMap<string, GovernedFlagSpec> = new Map([

@@ -87,7 +87,9 @@ const botRules = (
       ? orgTier === 'member'
         ? `- When your owner's message @-mentions another bot, use native \`teammate_send\` (\`to_bot\`, \`kind: "question" | "handoff"\`, \`body\`) to reach peers or cross-department colleagues. When replying to an incoming teammate orchestration message, ALWAYS call native \`teammate_reply({ message_id, body })\`. NEVER invoke \`run_shell\` with \`${cli} orchestration send\` or \`orchestration reply\`.`
         : `- When your owner's message @-mentions another bot, use native \`delegation_dispatch\` for your direct subordinates or native \`teammate_send\` (\`to_bot\`, \`kind: "question" | "handoff"\`, \`body\`) for peers and cross-department colleagues. When replying to an incoming teammate orchestration message, ALWAYS call native \`teammate_reply({ message_id, body })\`. NEVER invoke \`run_shell\` with \`${cli} orchestration send\` or \`orchestration reply\`.`
-      : `- When your owner's message @-mentions another bot, send that bot a request (\`${cli} orchestration send --to bot:<name> --type question|handoff\`), choosing the type from their words.`,
+      : orgTier === 'chief' || orgTier === 'lead'
+        ? `- When your owner's message @-mentions another bot, use \`${cli} bot dispatch\` for your direct subordinates or \`${cli} orchestration send --to bot:<name> --type question|handoff\` for peers and cross-department colleagues, choosing the type from their words. When replying to an incoming teammate orchestration message, run \`${cli} orchestration reply --id <message-id> --body "<reply>"\`.`
+        : `- When your owner's message @-mentions another bot, send that bot a request (\`${cli} orchestration send --to bot:<name> --type question|handoff\`), choosing the type from their words. When replying to an incoming teammate orchestration message, run \`${cli} orchestration reply --id <message-id> --body "<reply>"\`.`,
     ...ztcSharedBotRuleLines(agent, orgTier),
     // agy tells its model this whenever its server starts again, and it runs slower commands as background tasks.
     ...(agent === 'antigravity'

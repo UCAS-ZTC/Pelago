@@ -119,7 +119,9 @@ export function resolveFailedModelFabricTarget(input: {
     input.explicitProviderId ??
     fromRecord?.providerId ??
     parsedModel?.providerId ??
-    (input.failedAgent === 'pelago-direct' ? input.bot.modelFabric?.providerId : undefined) ??
+    (input.failedAgent === 'pelago-direct' || input.failedAgent === input.bot.agent
+      ? input.bot.modelFabric?.providerId
+      : undefined) ??
     globalDefault?.providerId
   let bareModel =
     parsedModel?.modelId ??

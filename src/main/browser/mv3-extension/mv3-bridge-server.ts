@@ -296,6 +296,10 @@ export class PelagoMv3BrowserBridge {
     return this.requestExtension('agent.action', { action: 'type', session, args })
   }
 
+  scroll(args: { direction?: 'down' | 'up' | 'top' | 'bottom'; pixels?: number; ref?: string; tab?: number | string; session?: string }) {
+    return this.requestExtension('agent.action', { action: 'scroll', session: args.session ?? 'default', args })
+  }
+
   screenshot(args: { tab?: number | string; format?: 'png' | 'jpeg'; fullPage?: boolean; ref?: string; session?: string }) {
     return this.requestExtension('agent.action', { action: 'screenshot', session: args.session ?? 'default', args })
   }

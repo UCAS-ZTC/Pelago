@@ -56,6 +56,16 @@ export const BrowserMv3TypeParams = lazyZodSchema(() =>
   })
 )
 
+export const BrowserMv3ScrollParams = lazyZodSchema(() =>
+  z.strictObject({
+    direction: z.enum(['down', 'up', 'top', 'bottom']).optional(),
+    pixels: z.number().int().min(1).max(20_000).optional(),
+    ref: z.string().trim().min(1).max(256).optional(),
+    tab: tabIdOrString().optional(),
+    session: z.string().trim().min(1).max(128).optional()
+  })
+)
+
 export const BrowserMv3ScreenshotParams = lazyZodSchema(() =>
   z.strictObject({
     tab: tabIdOrString().optional(),

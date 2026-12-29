@@ -16,6 +16,7 @@ import { useIntlLocale, useTranslate, type Translate } from '@/i18n/use-translat
 import { botAgentLabel } from '@/components/bots/bot-presentation'
 import { toolsLine } from '@/components/bots/bot-settings-row-states'
 import type { Bot } from '../../../../../shared/bot-types'
+import { asksBySheet } from '../../../../../shared/ztc-bots/pelago-governed-engines'
 import type {
   BotInheritedTool,
   BotOwnTool,
@@ -246,7 +247,7 @@ export function BotToolsSection({ bot }: { bot: Bot }): React.JSX.Element {
         }
       />
       <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card shadow-xs">
-        {bot.agent === 'pelago-direct' ? <BotWebAccessRow bot={bot} /> : null}
+        {asksBySheet(bot.agent) ? <BotWebAccessRow bot={bot} /> : null}
         {/* Present only from a host that serves MCP servers. */}
         {tools?.hostMcpServers !== undefined ? (
           <BotHostMcpServersRow bot={bot} enabled={tools.hostMcpServers} />

@@ -5,13 +5,14 @@ import type {
   AutomationRunUsage
 } from '../../../shared/automations/history/automation-run'
 import { agentSessionProviderHandleChainHead } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
-import { ANSWERED_TOGETHER_NOTICE } from '../../../shared/automations/history/automation-run-answered-together'
-import { getHostModelLedgerRemote } from '../../bots/pelago-model-routing/pelago-model-ledger-store'
-import { GATEWAY_USAGE_WAIT_MS } from '../../bots/pelago-model-routing/pelago-model-usage-recorder'
 import type { Store } from '../../persistence/loading-store/store'
 import { AutomationRunNotFoundError } from '../../persistence/scheduling-automations/automation-run-update-guard'
 import { readAgentSessionRecordStore } from '../../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
-import { readAutomationRunOwnTurn } from './run-own-turn'
+import {
+  collectRoutedRunUsage,
+  createUnavailableAutomationUsage,
+  getAutomationUsageProvider
+} from './run-routed-usage'
 import type { AutomationRunWriter } from './run-writer'
 
 /** The run's chat record names Claude's session id, which the usage index keys exactly (#55925). */
@@ -24,98 +25,6 @@ function resolveRunProviderSessionId(run: AutomationRun): string | null {
     return null
   }
   return agentSessionProviderHandleChainHead(record.providerHandleChain)?.handle.nativeId ?? null
-}
-
-function createUnavailableAutomationUsage(
-  collectedAt: number,
-  provider: AutomationRunUsage['provider'],
-  unavailableReason: AutomationRunUsage['unavailableReason'],
-  unavailableMessage: string | null
-): AutomationRunUsage {
-  return {
-    status: 'unavailable',
-    provider,
-    model: null,
-    inputTokens: null,
-    outputTokens: null,
-    cacheReadTokens: null,
-    cacheWriteTokens: null,
-    reasoningOutputTokens: null,
-    totalTokens: null,
-    estimatedCostUsd: null,
-    estimatedCostSource: null,
-    providerSessionId: null,
-    attribution: null,
-    collectedAt,
-    unavailableReason,
-    unavailableMessage
-  }
-}
-
-function getAutomationUsageProvider(
-  automation: Automation | undefined
-): AutomationRunUsage['provider'] {
-  if (automation?.agentId === 'codex') {
-    return 'codex'
-  }
-  if (automation?.agentId === 'claude') {
-    return 'claude'
-  }
-  return null
-}
-
-/** The Model Routing Center records every call it makes for a chat, whichever model answered. */
-async function collectRoutedRunUsage(
-  automation: Automation,
-  run: AutomationRun,
-  collectedAt: number
-): Promise<AutomationRunUsage | null> {
-  if (run.sessionKind !== 'chat' || !run.chatSessionId) {
-    return null
-  }
-  // The chat may answer others before, between and after this run, so only its own turn counts.
-  const turn = await readAutomationRunOwnTurn(run, Boolean(automation.bot)).catch(() => null)
-  if (!turn) {
-    return null
-  }
-  if (turn.kind === 'shared') {
-    return createUnavailableAutomationUsage(
-      collectedAt,
-      automation.agentId === 'pelago-direct' ? 'pelago-direct' : null,
-      'ambiguous_session',
-      ANSWERED_TOGETHER_NOTICE
-    )
-  }
-  const used = await getHostModelLedgerRemote()
-    .readSessionUsage(
-      run.chatSessionId,
-      turn.startedAt ?? run.startedAt ?? run.createdAt,
-      turn.completedAt === null ? collectedAt : turn.completedAt + GATEWAY_USAGE_WAIT_MS,
-      turn.turnId
-    )
-    .catch(() => null)
-  if (!used || used.calls === 0) {
-    return null
-  }
-  const { model, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, costUsd } = used
-  return {
-    status: 'known',
-    provider: 'pelago-direct',
-    model,
-    inputTokens,
-    outputTokens,
-    cacheReadTokens,
-    cacheWriteTokens,
-    reasoningOutputTokens: null,
-    totalTokens: inputTokens + outputTokens + cacheReadTokens + cacheWriteTokens,
-    estimatedCostUsd: costUsd,
-    estimatedCostSource: 'api_equivalent',
-    providerSessionId: run.chatSessionId,
-    attribution: 'provider_session_time_window',
-    collectedAt,
-    unavailableReason: null,
-    unavailableMessage: null
-  }
 }
 
 export async function collectAutomationRunUsage({
@@ -169,6 +78,12 @@ export async function collectAutomationRunUsage({
       )
   }
   if (automation.agentId === 'codex') {
+    // On a model of the Model Routing Center the calls are counted there; Codex's own records have them only for
+    // its own login.
+    const routed = await collectRoutedRunUsage(automation, run, collectedAt)
+    if (routed) {
+      return routed
+    }
     if (!codexUsage) {
       return unavailable('codex', 'scan_failed', 'Codex usage store is unavailable.')
     }
@@ -183,9 +98,16 @@ export async function collectAutomationRunUsage({
         unavailable('codex', 'scan_failed', 'Codex usage was unavailable when this run finished.')
       )
   }
-  const direct = await collectRoutedRunUsage(automation, run, collectedAt)
-  if (direct) {
-    return direct
+  const routed = await collectRoutedRunUsage(automation, run, collectedAt)
+  if (routed) {
+    return routed
+  }
+  if (automation.agentId === 'antigravity') {
+    return unavailable(
+      'antigravity',
+      'no_matching_session',
+      'Antigravity runs on its own login and does not say what a run used.'
+    )
   }
   return automation.agentId === 'pelago-direct'
     ? unavailable('pelago-direct', 'no_matching_session', 'No model call was recorded for this run.')

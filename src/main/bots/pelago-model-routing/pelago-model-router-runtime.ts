@@ -175,12 +175,11 @@ export async function resolveBackgroundTaskBot(
       if (supported.length === 0) {
         return []
       }
-      const nextAgent =
-        bot.agent === 'pelago-direct' && supported.includes('pelago-direct')
-          ? 'pelago-direct'
-          : supported.includes(entry.agent)
-            ? entry.agent
-            : supported[0]!
+      const nextAgent = supported.includes(bot.agent)
+        ? bot.agent
+        : supported.includes(entry.agent)
+          ? entry.agent
+          : supported[0]!
       return [
         nextAgent === entry.agent &&
         (!entry.compatibleAgents || supported.length === entry.compatibleAgents.length)

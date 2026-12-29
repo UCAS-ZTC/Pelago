@@ -213,7 +213,19 @@ export function judgeEmployeeAction(
       case 'fetch':
         return [judgeCall({ tool: 'web_fetch', args: { url: action.url } }, scope, [])]
       case 'search':
-        return [judgeCall({ tool: 'web_search', args: { query: action.query } }, scope, [])]
+        return [
+          judgeCall(
+            {
+              tool: 'web_search',
+              args: {
+                query: action.query,
+                ...(action.domains?.length ? { domains: action.domains } : {})
+              }
+            },
+            scope,
+            []
+          )
+        ]
       case 'tool': {
         const mcpMeta = mcpMetaOf(action, scope)
         return [judgeCall({ tool: mcpMeta.qualifiedName, args: action.args, mcpMeta }, scope, [])]

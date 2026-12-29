@@ -101,19 +101,25 @@ export const PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS: CommandSpec[] = [
       'PowerPoint: --from is JSON, {"title":"...","themeId":"nebula-aura-light|nebula-aura-dark|corporate-clean","slides":[{"id":"s1","layout":"cover","title":"..."},{"id":"s2","layout":"two-column","title":"...","bullets":["..."]}]}. Layouts: cover, agenda, kpi-grid, two-column, chart, table, timeline, quote, summary.'
     ]
   ),
-  spec('doc check', 'Check a PowerPoint file: is it whole, what stands on each slide', '--file <x.pptx> ', 'file'),
+  spec(
+    'doc check',
+    'Check a PowerPoint file: is it whole, what stands on each slide, and verify numbers against sources',
+    '--file <x.pptx> [--artifacts <id1,id2>] [--sources <file1,file2>] [--visual-qa] ',
+    'file artifacts sources',
+    ['visual-qa']
+  ),
   spec(
     'email draft',
     'Put an email draft before the owner, who sends it themself',
-    '--to <a@b.c,...> [--cc <...>] --subject <str> (--body <text> | --from <body.txt>) ',
-    'to cc subject body from'
+    '--to <a@b.c,...> [--cc <...>] --subject <str> (--body <text> | --from <body.txt>) [--in-reply-to <msg-id>] [--source-email-id <id>] ',
+    'to cc subject body from in-reply-to source-email-id'
   ),
   spec('a2a list', "List the owner's partner teams outside this company", '[--refresh <peer id>] ', 'refresh'),
   spec(
     'a2a delegate',
     'Hand a request to a partner team outside this company',
-    '--peer <id> (--prompt <text> | --from <file>) [--skill <id>] ',
-    'peer prompt from skill'
+    '--peer <id> (--prompt <text> | --from <file>) [--skill <id>] [--context-json <json>] [--timeout <5..180>] ',
+    'peer prompt from skill context-json timeout'
   ),
   spec(
     'web search',
@@ -124,8 +130,52 @@ export const PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS: CommandSpec[] = [
   spec(
     'web read',
     "Read a public web page or document, held to the owner's web rules",
-    '(--url <url> | --from <file with the address>) [--max-chars <500..24000>] [--start-page <n>] [--end-page <n>] [--render] ',
-    'url from max-chars start-page end-page',
-    ['render']
+    '(--url <url> | --from <file with the address>) [--max-chars <500..24000>] [--start-page <n>] [--end-page <n>] [--sheet-name <name>] [--render] [--no-save-evidence] ',
+    'url from max-chars start-page end-page sheet-name',
+    ['render', 'no-save-evidence']
+  ),
+  spec(
+    'browser open',
+    "Open a public webpage in Pelago's isolated controlled browser and return element refs (e1, e2, ...)",
+    '(--url <url> | --from <file with the address>) [--wait-ms <150..4000>] ',
+    'url from wait-ms'
+  ),
+  spec(
+    'browser snapshot',
+    "Read the current page's live text and element refs (e1, e2, ...) in Pelago's isolated controlled browser",
+    '[--max-chars <1500..28000>] ',
+    'max-chars'
+  ),
+  spec(
+    'browser click',
+    "Click a semantic element ref (e.g. e3) in Pelago's isolated controlled browser (asks the owner where required)",
+    '--ref <e1> [--wait-ms <150..4000>] ',
+    'ref wait-ms'
+  ),
+  spec(
+    'browser type',
+    "Fill or select a semantic element ref (e.g. e2) in Pelago's isolated controlled browser (asks the owner where required)",
+    '--ref <e1> (--value <text> | --from <file>) [--submit] [--no-clear] [--wait-ms <150..4000>] ',
+    'ref value from wait-ms',
+    ['submit', 'no-clear']
+  ),
+  spec(
+    'browser scroll',
+    "Scroll the page or bring a semantic element ref into view in Pelago's isolated controlled browser",
+    '[--direction down|up|top|bottom] [--pixels <n>] [--ref <e1>] [--wait-ms <150..4000>] ',
+    'direction pixels ref wait-ms'
+  ),
+  spec(
+    'browser screenshot',
+    "Capture a screenshot of Pelago's isolated controlled browser (pass --out <path> to save the PNG in your folder)",
+    '[--label <str>] [--out <path>] ',
+    'label out'
+  ),
+  spec(
+    'ref show',
+    'Resolve a pelago://<kind>/<id> reference URI into a pointer card (or full scrubbed body with --full)',
+    '--uri <pelago://kind/id> [--full] ',
+    'uri',
+    ['full']
   )
 ]

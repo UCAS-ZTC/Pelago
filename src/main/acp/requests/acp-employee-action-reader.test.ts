@@ -30,6 +30,27 @@ it('reads the calls agy makes', () => {
     kind: 'search',
     query: 'coffee'
   })
+  expect(
+    read({
+      kind: 'search',
+      name: 'search_web',
+      rawInput: { query: 'coffee', domain: 'docs.python.org' }
+    })
+  ).toEqual({
+    kind: 'search',
+    query: 'coffee',
+    domains: ['docs.python.org']
+  })
+  expect(
+    read({
+      kind: 'read',
+      name: 'read_url_content',
+      rawInput: { uri: 'https://docs.python.org/3/' }
+    })
+  ).toEqual({
+    kind: 'fetch',
+    url: 'https://docs.python.org/3/'
+  })
 })
 
 it('calls anything it cannot be sure of unclear', () => {

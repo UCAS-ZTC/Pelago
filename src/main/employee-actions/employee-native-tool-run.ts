@@ -2,14 +2,18 @@
 // `pelago bot doc write`, ... The call goes through the very dispatcher Pelago Direct uses, so permission, sheet,
 // checks and record are the same by construction.
 import { randomUUID } from 'node:crypto'
-import { readFile, stat } from 'node:fs/promises'
+import { readFile, stat, writeFile } from 'node:fs/promises'
 import type { AgentChatPermissionChoice } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import type { Bot } from '../../shared/bot-types'
 import type {
   PelagoEmployeeTool,
   PelagoEmployeeToolRunResult
 } from '../../shared/ztc-bots/pelago-employee-tool-contract'
-import { resolveSandboxedReadPath } from '../pelago-direct/pelago-direct-path-sandbox'
+import {
+  ensureSandboxedParentDir,
+  resolveSandboxedReadPath,
+  resolveSandboxedWritePath
+} from '../pelago-direct/pelago-direct-path-sandbox'
 import { dispatchDirectToolCall } from '../pelago-direct/pelago-direct-tool-dispatch'
 import type { DirectToolDispatchContext } from '../pelago-direct/pelago-direct-tool-dispatch-helpers'
 import { approvalNoticeWriter } from './employee-action-runtime'
@@ -42,7 +46,10 @@ export function argsFromFile(tool: PelagoEmployeeTool, text: string): Record<str
     case 'create_document':
       return { markdown: text }
     case 'web_fetch':
+    case 'browser_open':
       return { url: (text.trim().split(/\r?\n/, 1)[0] ?? '').trim() }
+    case 'browser_type':
+      return { value: text }
     case 'web_search':
       return { query: text.trim() }
     case 'draft_email':
@@ -84,14 +91,17 @@ async function readFrom(path: string, ctx: DirectToolDispatchContext): Promise<s
   return readFile(targetPath, 'utf8')
 }
 
-/** The saved-password tool asks in the chat when the company leaves everything to the employee; from a command
- *  there is no such card, so the owner gets a sheet. */
-function withSheetForVault(
+/** Saved-password calls and ask-mode mutating browser actions ask in chat when company policy is autonomous;
+ *  from a CLI command there is no chat card, so step down to balanced to show an owner approval sheet instead. */
+function withSheetForInteractiveTool(
   ctx: DirectToolDispatchContext,
   tool: PelagoEmployeeTool
 ): DirectToolDispatchContext {
   const collab = ctx.pelagoDirectCollab
-  if (tool !== 'vault_http_request' || !collab) {
+  const needsSheet =
+    tool === 'vault_http_request' ||
+    ((tool === 'browser_click' || tool === 'browser_type') && ctx.permissionMode === 'ask')
+  if (!needsSheet || !collab) {
     return ctx
   }
   return {
@@ -103,6 +113,36 @@ function withSheetForVault(
         return policy === 'autonomous' ? 'balanced' : policy
       }
     }
+  }
+}
+
+async function saveScreenshotIfRequested(
+  outPath: string | undefined,
+  images: readonly { mediaType?: string; data?: string }[] | undefined,
+  ctx: DirectToolDispatchContext
+): Promise<{ savedPath: string; bytes: number } | { error: string } | null> {
+  if (!outPath) {
+    return null
+  }
+  const image = images?.[0]
+  if (!image?.data) {
+    return { error: 'the browser gave no picture. Nothing was saved.' }
+  }
+  if (!/\.png$/i.test(outPath)) {
+    return { error: '--out must name a new .png file. Nothing was saved.' }
+  }
+  try {
+    const resolved = await resolveSandboxedWritePath(ctx.launchDirectory, outPath, ctx)
+    await ensureSandboxedParentDir(resolved.realRoot, resolved.targetPath)
+    const buffer = Buffer.from(image.data, 'base64')
+    // Only a new file: a picture never takes the place of something that is there.
+    await writeFile(resolved.targetPath, buffer, { flag: 'wx' })
+    return { savedPath: resolved.displayPath, bytes: buffer.length }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
+      return { error: 'there is a file of that name already. Choose another name.' }
+    }
+    return { error: error instanceof Error ? error.message : String(error) }
   }
 }
 
@@ -133,16 +173,41 @@ export async function runEmployeeTool(
   })
   const fromFile =
     input.from === undefined ? {} : argsFromFile(input.tool, await readFrom(input.from, ctx))
+  const outPath =
+    input.tool === 'browser_screenshot' && typeof input.args.out === 'string' && input.args.out.trim()
+      ? input.args.out.trim()
+      : undefined
+  const mergedArgs: Record<string, unknown> = { ...fromFile, ...input.args }
+  if (input.tool === 'browser_screenshot') {
+    delete mergedArgs.out
+  }
+  const dispatchCtx: DirectToolDispatchContext = {
+    ...ctx,
+    onOtherEngine: false,
+    ...(input.tool === 'browser_screenshot' ? { supportsVision: true } : {})
+  }
   const outcome = await dispatchDirectToolCall(
     {
       callId: `employee-tool:${randomUUID()}`,
       name: input.tool,
-      argsJson: JSON.stringify({ ...fromFile, ...input.args })
+      argsJson: JSON.stringify(mergedArgs)
     },
-    withSheetForVault({ ...ctx, onOtherEngine: false }, input.tool)
+    withSheetForInteractiveTool(dispatchCtx, input.tool)
   )
   if (outcome.kind === 'interrupted' || outcome.part.kind !== 'tool_result') {
     return { text: 'Stopped before it was done.', isError: true }
+  }
+  if (input.tool === 'browser_screenshot' && !outcome.part.isError) {
+    const saved = await saveScreenshotIfRequested(outPath, outcome.part.images, ctx)
+    if (saved && 'error' in saved) {
+      return { text: `Could not save screenshot: ${saved.error}`, isError: true }
+    }
+    if (saved) {
+      return {
+        text: `${outcome.part.text}\nSaved screenshot to: ${saved.savedPath} (${saved.bytes} bytes).`,
+        isError: false
+      }
+    }
   }
   return { text: outcome.part.text, isError: outcome.part.isError === true }
 }

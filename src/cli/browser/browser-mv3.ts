@@ -171,6 +171,32 @@ export const BROWSER_MV3_HANDLERS: Record<string, CommandHandler> = {
     printResult(result, json, (value) => `Typed into ${value.ref} in Pelago tab t${value.tabId}.`)
   },
 
+  'browser scroll': async ({ flags, client, json }) => {
+    const tab = parseOptionalTabId(getOptionalStringFlag(flags, 'tab'))
+    const rawDirection = getOptionalStringFlag(flags, 'direction')?.trim().toLowerCase()
+    if (rawDirection && !['down', 'up', 'top', 'bottom'].includes(rawDirection)) {
+      throw new RuntimeClientError('invalid_argument', '--direction must be down, up, top, or bottom')
+    }
+    const pixels = parseOptionalPositiveInt(getOptionalStringFlag(flags, 'pixels'), 'pixels')
+    const ref = getOptionalStringFlag(flags, 'ref')
+    const session = getOptionalStringFlag(flags, 'session')
+    const result = await client.call<{ ok: boolean; tabId: number; direction?: string; ref?: string }>(
+      'browser.mv3.scroll',
+      {
+        ...(rawDirection ? { direction: rawDirection } : {}),
+        ...(pixels !== undefined ? { pixels } : {}),
+        ...(ref ? { ref } : {}),
+        ...(tab !== undefined ? { tab } : {}),
+        ...(session ? { session } : {})
+      }
+    )
+    printResult(result, json, (value) =>
+      value.ref
+        ? `Scrolled ${value.ref} into view in Pelago tab t${value.tabId}.`
+        : `Scrolled ${value.direction ?? 'down'} in Pelago tab t${value.tabId}.`
+    )
+  },
+
   'browser screenshot': async ({ flags, client, cwd, json }) => {
     const tab = parseOptionalTabId(getOptionalStringFlag(flags, 'tab'))
     const format = getOptionalImageFormatFlag(flags, 'format')

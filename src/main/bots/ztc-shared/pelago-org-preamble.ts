@@ -178,9 +178,10 @@ export async function buildPelagoOrgRosterSection(input: {
       if (out.length > 0) {
         out.push('')
       }
+      const activeAgent = input.sessionAgent ?? self.agent
       out.push(
         '### Code Delivery Workflow',
-        buildIsolatedCodeChangesHint((input.sessionAgent ?? self.agent) === 'pelago-direct')
+        buildIsolatedCodeChangesHint(activeAgent === 'pelago-direct', activeAgent)
       )
     }
     return out.length > 0 ? out.join('\n') : null
@@ -308,12 +309,6 @@ export async function buildPelagoOrgRosterSection(input: {
     selfDept,
     departments
   })
-  const useNativePeerCollab = (input.sessionAgent ?? self.agent) === 'pelago-direct'
-  if (useNativePeerCollab) {
-    commandHints.push(
-      '- **Reply to incoming teammate messages (Native Tool)**: Call `teammate_reply` (`message_id`, `body`) — NEVER invoke `run_shell` with `orchestration reply` or `orchestration send`.'
-    )
-  }
 
   if (commandHints.length > 0) {
     sections.push('', '### Hierarchy & Governance Commands', ...commandHints)

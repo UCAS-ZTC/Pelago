@@ -183,7 +183,7 @@ function buildBatchCompleteFooter(
     parts.push(
       useNativeCollabTools
         ? 'Then synthesize your executive update (you may also publish/update a Home briefing card via `dashboard_card_upsert`).'
-        : 'Then synthesize your executive update.'
+        : `Then synthesize your executive update (you may also publish/update a Home briefing card via \`${BOT_ORCA_CLI} bot card upsert\`).`
     )
   }
   return parts.join(' ')

@@ -88,7 +88,10 @@ function createCodexAdapter(context: StructuredAgentAdapterContext): StructuredA
               ? { prepareLaunchAccountHome: deps.prepareLaunchAccountHome }
               : {}),
             ...(deps.resolveCodexCommand ? { resolveCommand: deps.resolveCodexCommand } : {}),
-            ...(deps.sharedCodexServers ? { sharedServers: deps.sharedCodexServers } : {})
+            ...(deps.sharedCodexServers ? { sharedServers: deps.sharedCodexServers } : {}),
+            ...(deps.resolveSessionWebAccessPolicy
+              ? { resolveSessionWebAccessPolicy: deps.resolveSessionWebAccessPolicy }
+              : {})
           })
         )
       ),
