@@ -60,18 +60,22 @@ export async function resolvePelagoActsForOwner(
   }
 }
 
-function resolveBotActionCaller(
+async function resolveBotActionCaller(
   context: RpcContext,
   params: { botId?: string; botToken?: string; callerSessionId?: string },
   command: string
-): { isOwner: boolean; bot: Bot; verifiedSessionId: string | undefined } {
+): Promise<{ isOwner: boolean; bot: Bot; verifiedSessionId: string | undefined }> {
   assertNonBrowserNonPluginCaller(context, `Unauthorized caller for ${command}.`)
   const resolved = resolveCallerBotFromRpc(context, params)
   const isOwner = !resolved.isAgent || isLocalHumanCliCaller(context, params, resolved)
   if (!isOwner && !params.botToken?.trim()) {
-    throw new InvalidArgumentError(
-      `Run \`${command}\` from an active bot session (verified ORCA_BOT_TOOLS_TOKEN required).`
-    )
+    // The transport pins a sealed shell to its chat, as `bot artifact` relies on. Pelago Direct
+    // withholds the token on turns its owner did not start, so without one the turn must be the owner's.
+    const sealed = Boolean(resolved.callerBot && resolved.verifiedSessionId)
+    if (!sealed || !(await resolvePelagoActsForOwner(context, false, resolved.verifiedSessionId))) {
+      const why = sealed ? 'in a turn its owner started; an outside trigger started this one' : 'verified ORCA_BOT_TOOLS_TOKEN required'
+      throw new InvalidArgumentError(`Run \`${command}\` from an active bot session (${why}).`)
+    }
   }
   const bot = isOwner
     ? params.botId
@@ -107,7 +111,7 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
     permission: 'workspace',
     params: PelagoModelBotRunParams,
     handler: async (params, context) => {
-      const { isOwner, bot, verifiedSessionId } = resolveBotActionCaller(
+      const { isOwner, bot, verifiedSessionId } = await resolveBotActionCaller(
         context,
         params,
         'pelago bot model run'
@@ -135,7 +139,7 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
     permission: 'workspace',
     params: PelagoModelBotSwitchParams,
     handler: async (params, context) => {
-      const { isOwner, bot, verifiedSessionId } = resolveBotActionCaller(
+      const { isOwner, bot, verifiedSessionId } = await resolveBotActionCaller(
         context,
         params,
         'pelago bot model switch'

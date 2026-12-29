@@ -12,7 +12,13 @@ const mocks = vi.hoisted(() => ({
   switchBotSessionProviderInPlace: vi.fn(),
   syncBotAfterOwnerModelUpdate: vi.fn(),
   requireStructuredHost: vi.fn(),
-  resolveBotForZtcEventSession: vi.fn()
+  resolveBotForZtcEventSession: vi.fn(),
+  botTurnFor: vi.fn()
+}))
+
+vi.mock('../../../bots/bot-turn-for', async (actual) => ({
+  ...(await actual<Record<string, unknown>>()),
+  botTurnFor: (...args: unknown[]) => mocks.botTurnFor(...args)
 }))
 
 vi.mock('../../../bots/pelago-model-routing/pelago-model-catalog-aggregator', () => ({
@@ -149,6 +155,7 @@ beforeEach(() => {
     permissionSteppedDown: false
   })
   mocks.requireStructuredHost.mockRejectedValue(new Error('no host'))
+  mocks.botTurnFor.mockResolvedValue('none')
   mocks.switchBotSessionProviderInPlace.mockResolvedValue({
     ok: true,
     result: { applied: 'immediate' }
@@ -220,6 +227,28 @@ describe('Pelago model routing local human CLI owner authorization (I-02)', () =
     const remoteCliCtx = makeContext({ pairedDeviceId: 'phone-other' })
     await expect(catalog({ botId: 'Alpha' }, remoteCliCtx)).rejects.toThrow(
       /Run `pelago bot model catalog` from inside a bot session/
+    )
+  })
+
+  it('lets a sealed chat without the token start its own subtask, only in its owner turn', async () => {
+    const ctx = makeContext()
+    attachBotCliAuthToContext(ctx, { kind: 'session', sessionId: botA.chatSessionId! })
+    await expect(botRun({ prompt: 'Summarize' }, ctx)).rejects.toThrow(/an outside trigger started/)
+
+    mocks.botTurnFor.mockResolvedValue('owner')
+    const run = (await botRun({ prompt: 'Summarize' }, ctx)) as Record<string, unknown>
+    expect(run.sessionId).toBe('sub-1')
+    expect(mocks.executeBotModelSubrun).toHaveBeenCalledWith(
+      ctx.runtime,
+      expect.objectContaining({
+        bot: botA,
+        isOwner: false,
+        actsForOwner: true,
+        callerSessionId: botA.chatSessionId
+      })
+    )
+    await expect(botRun({ botId: 'Beta', prompt: 'Hijack' }, ctx)).rejects.toThrow(
+      /only invoke model actions for itself/
     )
   })
 
