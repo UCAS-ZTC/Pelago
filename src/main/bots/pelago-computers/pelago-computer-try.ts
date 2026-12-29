@@ -1,6 +1,11 @@
 // Tries a saved server right after it was added: signs in, recognizes it from then on, and says what it is.
 import { getHostPelagoCredentialVaultStore, type PelagoCredentialVaultStore } from '../pelago-vault/pelago-credential-vault-store'
-import { PELAGO_COMPUTER_PROBLEMS } from '../../../shared/ztc-bots/pelago-computer-words'
+import type { PelagoCompanyToolProblem } from '../../../shared/ztc-bots/pelago-company-tool'
+import {
+  COMPANY_TOOL_PROBLEM_OF,
+  PELAGO_COMPUTER_PROBLEMS,
+  type PelagoComputerProblem
+} from '../../../shared/ztc-bots/pelago-computer-words'
 import { withComputer } from './pelago-computer-connections'
 import { runOnComputer } from './pelago-computer-run'
 import { PelagoComputerError } from './pelago-computer-sign-in'
@@ -40,21 +45,29 @@ export function machineWords(printed: string): string {
   ].join(', ')
 }
 
+export type ComputerTried = { ok: boolean; words: string; problem?: PelagoCompanyToolProblem }
+
+const failed = (problem: PelagoComputerProblem): ComputerTried => ({
+  ok: false,
+  words: PELAGO_COMPUTER_PROBLEMS[problem],
+  problem: COMPANY_TOOL_PROBLEM_OF[problem] ?? 'other'
+})
+
 /** For the owner, so without a look at who may use it. The words hold no secret. */
 export async function tryComputer(
   entryId: string,
   store: PelagoCredentialVaultStore = getHostPelagoCredentialVaultStore()
-): Promise<{ ok: boolean; words: string }> {
+): Promise<ComputerTried> {
+  const signal = AbortSignal.timeout(2 * LOOK_TIMEOUT_MS)
   try {
     const found = await store.readEntryForOwnerConnectivityTest(entryId)
     const computer = found?.entry.computer
     if (!found || !computer) {
-      return { ok: false, words: PELAGO_COMPUTER_PROBLEMS.changed }
+      return failed('changed')
     }
     if (!found.secretValue) {
-      return { ok: false, words: PELAGO_COMPUTER_PROBLEMS.missing_secret }
+      return failed('missing_secret')
     }
-    const signal = AbortSignal.timeout(2 * LOOK_TIMEOUT_MS)
     const run = await withComputer(
       { entryId, computer, secret: found.secretValue, passphrase: found.secondarySecret },
       signal,
@@ -63,10 +76,10 @@ export async function tryComputer(
     )
     return { ok: true, words: machineWords(run.output.head) }
   } catch (error) {
-    return {
-      ok: false,
-      words:
-        error instanceof PelagoComputerError ? error.message : PELAGO_COMPUTER_PROBLEMS.unreachable
-    }
+    return error instanceof PelagoComputerError
+      ? failed(error.problem)
+      : signal.aborted
+        ? failed('timed_out')
+        : { ok: false, words: 'Pelago signed in, but the server runs no command for this account.', problem: 'other' }
   }
 }

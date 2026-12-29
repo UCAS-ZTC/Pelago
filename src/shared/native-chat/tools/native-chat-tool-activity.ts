@@ -79,6 +79,8 @@ const FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, string>> = {
   vault_http_request: 'Vault Proxy',
   vault_list_credentials: 'Credential Archive',
   company_tool_add: 'Company Tool',
+  server_run: 'Server',
+  server_copy: 'Server File',
   web_search: 'Web Search',
   web_fetch: 'Web Fetch',
   workspace_list: 'Workspaces',

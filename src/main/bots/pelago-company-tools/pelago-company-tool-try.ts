@@ -1,10 +1,6 @@
 // Tries a saved company tool and says in one line what came of it. Nothing that could cost money or change
 // something is sent: such an address is only asked whether it is there and takes the key.
 import type { PelagoCompanyToolKind, PelagoCompanyToolProblem } from '../../../shared/ztc-bots/pelago-company-tool'
-import {
-  PELAGO_COMPUTER_PROBLEMS,
-  type PelagoComputerProblem
-} from '../../../shared/ztc-bots/pelago-computer-words'
 import type { PelagoVaultTestConnectivityResult } from '../../../shared/ztc-bots/pelago-credential-vault-schema'
 import { readHostEntries } from '../../mcp-servers/mcp-host-list'
 import {
@@ -128,27 +124,13 @@ async function tryToolServer(
   }
 }
 
-const COMPUTER_PROBLEMS: Readonly<Record<PelagoComputerProblem, PelagoCompanyToolProblem>> = {
-  unreachable: 'unreachable',
-  refused: 'secret_refused',
-  key_unreadable: 'secret_refused',
-  one_time_code: 'other',
-  host_key_changed: 'identity_changed',
-  timed_out: 'timed_out',
-  changed: 'other',
-  missing_secret: 'secret_missing',
-  lost: 'unreachable'
-}
-
 async function tryServer(
   id: string,
   { store }: CompanyToolContext,
   ports: CompanyToolTryPorts
 ): Promise<Found> {
-  const { ok, words } = await ports.tryComputer(id, store)
-  const problems = Object.entries(PELAGO_COMPUTER_PROBLEMS) as [PelagoComputerProblem, string][]
-  const known = problems.find(([, text]) => text === words)?.[0]
-  return { ok, words, detail: words, ...(ok ? {} : { problem: known ? COMPUTER_PROBLEMS[known] : 'other' }) }
+  const tried = await ports.tryComputer(id, store)
+  return { ...tried, detail: tried.words }
 }
 
 export async function tryCompanyTool(

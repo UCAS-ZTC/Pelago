@@ -223,6 +223,7 @@ export function extractGovernanceDetailHint(
       const subj = cleanSnippet(after?.commitSubject, 48)
       return branch && subj ? `${branch} · ${subj}` : (branch ?? cleanSnippet(payload?.command, 56) ?? target)
     }
+    case 'exec.server':
     case 'exec.shell':
       return cleanSnippet(payload?.command, 64) ?? cleanSnippet(after?.command, 64) ?? target
     case 'exec.mcp_tool': {

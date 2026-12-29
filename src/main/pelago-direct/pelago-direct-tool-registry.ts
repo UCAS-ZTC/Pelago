@@ -40,6 +40,8 @@ const BUILTIN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[] = [
   { name: 'vault_list_credentials', accessKind: 'vault', compactCategory: 'vault', untrustedOutput: true },
   { name: 'vault_http_request', accessKind: 'vault', compactCategory: 'vault', untrustedOutput: true },
   { name: 'company_tool_add', accessKind: 'collab', compactCategory: 'vault', untrustedOutput: false },
+  { name: 'server_run', accessKind: 'vault', compactCategory: 'vault', untrustedOutput: true },
+  { name: 'server_copy', accessKind: 'vault', compactCategory: 'vault', untrustedOutput: true },
   // Built-in controlled browser tools
   { name: 'browser_open', accessKind: 'browser', compactCategory: 'browser', untrustedOutput: true },
   { name: 'browser_snapshot', accessKind: 'browser', compactCategory: 'browser', untrustedOutput: true },

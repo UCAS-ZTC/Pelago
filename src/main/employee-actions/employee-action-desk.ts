@@ -141,6 +141,7 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
       preApprovalSnap: null,
       preGitCheck: null,
       precheckedVault: null,
+      server: null,
       precheckedA2a: null,
       browserFields: extractBrowserActionProposalFields('run_shell', {}, ctx.sessionId),
       diffPreview: undefined,

@@ -180,6 +180,12 @@ export function nativeChatToolLineLabel(
       target = ref ? `${method} ${safeUrl}${suffix} (${ref})` : `${method} ${safeUrl}${suffix}`
       title = safeUrl
       verb = phaseVerb(phase, { running: 'fetching', completed: 'fetched', failed: 'triedFetch' })
+    } else if (lowerName === 'server_run' || lowerName === 'server_copy') {
+      const text = (key: 'server' | 'command' | 'from' | 'to'): string => nativeChatToolInputText(call.input, key) ?? ''
+      const work = lowerName === 'server_run' ? text('command') : `${text('from')} → ${text('to')}`
+      target = `${text('server')}: ${summarizeToolInput(work)}`
+      title = target
+      verb = phaseVerb(phase, { running: 'running', completed: 'ran', failed: 'triedEdit' })
     } else if (lowerName === 'vault_list_credentials') {
       target = 'Credential Archive'
       title = 'Credential Archive'

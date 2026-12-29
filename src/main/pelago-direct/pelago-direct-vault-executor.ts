@@ -10,6 +10,7 @@ import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import type { DirectToolExecutionOutput, DirectToolRunContext } from './pelago-direct-tool-runner'
 import { saveVaultBinaryResponseToDeliverable } from './pelago-direct-vault-download'
 import { classifyReadOnlyGraphqlRequest } from './pelago-direct-vault-graphql'
+import { serverForList } from './pelago-direct-server-executor'
 import { normalizeVaultHttpMethod } from './pelago-direct-vault-governance'
 import { guardedVaultHttpRequest, type GuardedVaultHttpInput } from './pelago-direct-vault-http-client'
 import { collectInternalControlLoopbackPorts, resolveVaultCallerScope } from './pelago-direct-vault-precheck'
@@ -54,6 +55,10 @@ export async function execDirectVaultListCredentials(
   }
   const states = await toolStatesFor(items.map(({ id, computer }) => ({ kind: computer ? 'computer' : 'web_service', id })))
   const payload = items.map((item, index) => {
+    const server = serverForList(item)
+    if (server) {
+      return { ...server, ...states[index] }
+    }
     const proxyEnabled = item.proxy?.enabled === true
     const defaultSlot =
       item.proxy?.authScheme === 'oauth2_refresh_token' || item.proxy?.secretSlot === 'secondarySecret'
@@ -68,7 +73,7 @@ export async function execDirectVaultListCredentials(
       allowReadOnlyGraphql: item.proxy?.allowReadOnlyGraphql === true,
       ...(item.proxy?.mainCall ? { callMethod: item.proxy.mainCall.method, callAddress: item.proxy.mainCall.address } : {}),
       ...(item.standingCalls?.length ? { runsWithoutAsking: item.standingCalls.map((call) => `${call.method} ${call.address}`) } : {}),
-      ...(proxyEnabled || item.computer ? states[index] : {}),
+      ...(proxyEnabled ? states[index] : {}),
       ...(item.howToUse ? { howToUse: item.howToUse } : {}),
       oauth2Enabled: item.proxy ? isOAuth2VaultAuthScheme(item.proxy.authScheme) : false
     }
@@ -76,7 +81,7 @@ export async function execDirectVaultListCredentials(
   return {
     text: scrubDirectToolText(JSON.stringify({ credentials: payload, ...(toolServers.length > 0 ? { toolServers } : {}) }, null, 2), secrets),
     isError: false,
-    untrustedSourceLabel: 'Saved services you may use; "howToUse" is what your owner wrote about calling each'
+    untrustedSourceLabel: 'Saved services and servers you may use; "howToUse" is what your owner wrote about each'
   }
 }
 

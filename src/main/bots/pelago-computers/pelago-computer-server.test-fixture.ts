@@ -39,7 +39,7 @@ export const inShell: Answer = (command, channel) => {
   child.stderr.on('data', (chunk: Buffer) => channel.stderr.write(chunk))
   channel.on('data', (chunk: Buffer) => child.stdin.write(chunk))
   channel.on('end', () => child.stdin.end())
-  channel.on('signal', () => process.kill(-child.pid!, 'SIGKILL'))
+  channel.on('signal', (name: string) => process.kill(-child.pid!, `SIG${name}`))
   child.on('close', (code) => {
     channel.exit(code ?? 137)
     channel.end()
@@ -164,6 +164,8 @@ export async function startTestServer(options: {
       client.on('session', (accept) => {
         const session = accept()
         let running: ServerChannel | null = null
+        // ssh2's server hears nothing more after the end of the input; OpenSSH does.
+        session.on('eof', () => Reflect.set(session, '_ending', false))
         session.on('signal', (acceptSignal, _reject, info) => {
           acceptSignal?.()
           state.signals.push(info.name)
@@ -174,6 +176,8 @@ export async function startTestServer(options: {
           state.commands.push(info.command)
           const channel = acceptExec()
           running = channel
+          // A command runs on when its input has ended.
+          channel.allowHalfOpen = true
           channel.on('error', () => undefined)
           const answer =
             options.answer ??

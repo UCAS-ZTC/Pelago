@@ -10,6 +10,8 @@ import {
   classifyReadOnlyGraphqlRequest,
   isGraphqlEndpointPath
 } from './pelago-direct-vault-graphql'
+import { serverToolPolicy } from './pelago-direct-server-governance'
+import { isServerToolName } from './pelago-direct-server-tool-defs'
 import { isPelagoDirectVaultToolName } from './pelago-direct-vault-tool-defs'
 import { isPelagoDirectWebToolName } from './pelago-direct-web-tool-defs'
 
@@ -27,6 +29,8 @@ export function classifyWebAndVaultDirectToolPolicy(
     interactionMode: PelagoDirectInteractionMode
     alwaysAllowed: ReadonlySet<string>
     isBotSession?: boolean
+    hasBoundPersona?: boolean
+    isStructuredWorkerSession?: boolean
     actsForOwner?: boolean
     vaultProxyEnabled?: boolean
     webAccessPolicy?: PelagoWebAccessPolicy
@@ -64,6 +68,10 @@ export function classifyWebAndVaultDirectToolPolicy(
       }
     }
     return { decision: 'allow' }
+  }
+  if (isServerToolName(toolName)) {
+    const isCompanyBot = Boolean(ctx.isBotSession || ctx.hasBoundPersona || ctx.isStructuredWorkerSession)
+    return serverToolPolicy(toolName, args, { ...ctx, isCompanyBot })
   }
   if (ctx.interactionMode === 'plan' || ctx.interactionMode === 'ask') {
     return {

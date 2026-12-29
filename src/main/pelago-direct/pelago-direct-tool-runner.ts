@@ -44,6 +44,7 @@ import {
   execDirectVaultHttpRequest,
   execDirectVaultListCredentials
 } from './pelago-direct-vault-executor'
+import { execDirectServerTool } from './pelago-direct-server-executor'
 import type { PelagoVaultProxyAuditMeta } from './pelago-direct-vault-governance'
 import type { PinnedVaultApprovalState } from './pelago-direct-vault-precheck'
 import type { RtkFinopsRecorderTarget } from './pelago-direct-rtk-output-filter'
@@ -258,6 +259,8 @@ const DIRECT_SANDBOXED_TOOL_EXECUTORS = {
   web_fetch: (args, ctx, secrets) => execDirectWebFetch(args, ctx, secrets),
   vault_list_credentials: (_args, ctx, secrets) => execDirectVaultListCredentials(ctx, secrets),
   vault_http_request: (args, ctx, secrets) => execDirectVaultHttpRequest(args, ctx, secrets),
+  server_run: (args, ctx, secrets) => execDirectServerTool('server_run', args, ctx, secrets),
+  server_copy: (args, ctx, secrets) => execDirectServerTool('server_copy', args, ctx, secrets),
   browser_open: (args, ctx, secrets) => execDirectControlledBrowserTool('browser_open', args, ctx, secrets),
   browser_snapshot: (args, ctx, secrets) => execDirectControlledBrowserTool('browser_snapshot', args, ctx, secrets),
   browser_click: (args, ctx, secrets) => execDirectControlledBrowserTool('browser_click', args, ctx, secrets),

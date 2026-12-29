@@ -27,6 +27,7 @@ import {
   readDirectArgStr,
   resolveFileTargetForAudit
 } from './pelago-direct-tool-exec-audit-preview'
+import { recordServerPostAudit } from './pelago-direct-server-governance'
 import {
   recordVaultProxyPostAudit,
   type PelagoVaultProxyAuditMeta
@@ -178,7 +179,7 @@ export async function recordPostExecutionAudit(
   if (await recordWebAccessPostAudit(commonAudit)) {
     return
   }
-  if (await recordVaultProxyPostAudit(commonAudit)) {
+  if ((await recordVaultProxyPostAudit(commonAudit)) || (await recordServerPostAudit(commonAudit))) {
     return
   }
   if (await recordBrowserActionPostAudit(commonAudit)) {

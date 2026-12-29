@@ -1,4 +1,5 @@
 // Why Pelago is not signed in to a saved server. The sentences are fixed, so the app can show its own translation.
+import type { PelagoCompanyToolProblem } from './pelago-company-tool'
 
 export const PELAGO_COMPUTER_PROBLEMS = {
   unreachable:
@@ -18,3 +19,16 @@ export const PELAGO_COMPUTER_PROBLEMS = {
 } as const
 
 export type PelagoComputerProblem = keyof typeof PELAGO_COMPUTER_PROBLEMS
+
+/** What it means for the state of the tool; null when the server itself is not at fault. */
+export const COMPANY_TOOL_PROBLEM_OF: Record<PelagoComputerProblem, PelagoCompanyToolProblem | null> = {
+  unreachable: 'unreachable',
+  refused: 'secret_refused',
+  key_unreadable: 'secret_refused',
+  one_time_code: 'other',
+  host_key_changed: 'identity_changed',
+  timed_out: 'timed_out',
+  changed: null,
+  missing_secret: 'secret_missing',
+  lost: 'unreachable'
+}
