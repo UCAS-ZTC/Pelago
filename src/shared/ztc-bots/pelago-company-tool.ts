@@ -11,7 +11,8 @@ export type PelagoCompanyToolKind = (typeof PELAGO_COMPANY_TOOL_KINDS)[number]
 export const PELAGO_KEPT_SECRET_KINDS = ['password', 'key', 'private_key'] as const
 export type PelagoKeptSecretKind = (typeof PELAGO_KEPT_SECRET_KINDS)[number]
 
-const KEPT_SECRET_REF = /^k[0-9a-z]{7}$/
+/** A digit second, so that no word is taken for one. */
+const KEPT_SECRET_REF = /^k\d[0-9a-z]{6}$/
 export const PelagoKeptSecretRefSchema = lazyZodSchema(() =>
   z.string().trim().regex(KEPT_SECRET_REF, 'Use the code that stands in place of the password, such as k3f9a2b7.')
 )
@@ -46,7 +47,8 @@ export const PelagoComputerSchema = lazyZodSchema(() =>
 )
 export type PelagoComputer = z.infer<typeof PelagoComputerSchema>
 
-const secretOrText = () => z.union([line(2_000), z.strictObject({ secretRef: PelagoKeptSecretRefSchema })])
+/** Text in which a code stands where the password or key belongs, as in "Bearer k3f9a2b7". */
+const textWithCodes = () => line(2_000)
 
 const common = () => ({
   /** Set to change a tool that exists. */
@@ -88,19 +90,23 @@ export const PelagoCompanyToolDraftSchema = lazyZodSchema(() =>
     }),
     z.strictObject({
       kind: z.literal('tool_server'),
+      // Codes may stand in the address, the headers, the arguments and the environment.
       ...common(),
       run: z.discriminatedUnion('by', [
-        z.strictObject({ by: z.literal('url'), url: z.string().trim().url().max(2_000), headers: z.record(line(64), secretOrText()).optional() }),
+        z.strictObject({ by: z.literal('url'), url: z.string().trim().url().max(2_000), headers: z.record(line(64), textWithCodes()).optional() }),
         z.strictObject({
           by: z.literal('command'),
           command: line(1_000),
           args: z.array(z.string().max(2_000)).max(64),
-          env: z.record(line(128), secretOrText()).optional()
+          env: z.record(line(128), textWithCodes()).optional()
         })
       ])
     })
   ])
 )
+/** Codes in a text, also inside the sign the chat shows for them. */
+export const PELAGO_KEPT_SECRET_REFS_IN_TEXT = /(?<![0-9A-Za-z])k\d[0-9a-z]{6}(?![0-9A-Za-z])/g
+
 export type PelagoCompanyToolDraft = z.infer<typeof PelagoCompanyToolDraftSchema>
 
 /** What came of saving it: it is kept even when the first try fails, and the words say why it failed. */
@@ -137,3 +143,59 @@ export const PelagoCompanyToolSaveParams = lazyZodSchema(() =>
 export const PelagoCompanyToolTryParams = lazyZodSchema(() =>
   z.strictObject({ id: line(64), kind: z.enum(PELAGO_COMPANY_TOOL_KINDS) })
 )
+
+/** Where a tool stands, for the owner's table. */
+export const PELAGO_COMPANY_TOOL_STATES = [
+  /** An employee handed it in and the owner has not answered. */
+  'waiting_for_owner',
+  'trying',
+  /** The last try or the last use went well. */
+  'works',
+  'fails',
+  'not_tried',
+  /** Switched off by the owner. */
+  'off'
+] as const
+export type PelagoCompanyToolState = (typeof PELAGO_COMPANY_TOOL_STATES)[number]
+
+/** Why it fails, each with words of its own in the owner's language. */
+export const PELAGO_COMPANY_TOOL_PROBLEMS = [
+  'unreachable',
+  'secret_refused',
+  'secret_missing',
+  'identity_changed',
+  'timed_out',
+  'does_not_start',
+  'other'
+] as const
+export type PelagoCompanyToolProblem = (typeof PELAGO_COMPANY_TOOL_PROBLEMS)[number]
+
+/** One line of the table: all kinds together, whichever way they came in. Holds no secret. */
+export type PelagoCompanyToolRow = {
+  /** Of the tool; of the request while it waits for the owner. */
+  id: string
+  kind: PelagoCompanyToolKind
+  name: string
+  /** The address, user@host, or the command. A code or a reference stands where a key belongs. */
+  where: string
+  state: PelagoCompanyToolState
+  problem: PelagoCompanyToolProblem | null
+  /** What the last try said, as it came: a machine's system and memory, the names of the tools, an error. */
+  detail: string | null
+  /** When the state was last found out, by a try or by a use. */
+  checkedAt: number | null
+  forWhom: { who: 'everyone' | 'nobody' } | { who: 'departments' | 'employees'; names: string[] }
+  /** The employee who registered it; null: the owner. */
+  addedBy: { botId: string; name: string } | null
+  addedAt: number | null
+  asksFirst: boolean
+  lastUse: { at: number; employee: string; ok: boolean } | null
+  /** Uses in the last seven days. */
+  recentUses: number
+  /** The open sheet, while it waits for the owner. */
+  proposalId: string | null
+}
+
+export const PELAGO_COMPANY_TOOL_LIST_METHOD = 'bots.companyTool.list'
+export const PelagoCompanyToolListParams = lazyZodSchema(() => z.strictObject({}))
+export type PelagoCompanyToolListResult = { tools: PelagoCompanyToolRow[] }
