@@ -112,7 +112,12 @@ export function formatAutomationTriggerOptions(
       : []),
     ...(bot?.cloudSignedOut ? [signedOutTriggerOptionsNote(bot)] : []),
     ...sources,
-    'Besides these, only a time starts one: `--trigger` for a schedule, or `--once --by <ISO time>` alone for a one-time reminder ("in 10 minutes"). For an event that isn\'t listed, tell your owner instead of polling for it on a schedule. This list grows as connectors and Pelago update: run this again before saying an event can\'t start one.',
+    ...(bot
+      ? [
+          `A program on your owner's computer (a backup, a build, a script) can tell you something too. That takes an event rule, not an automation: \`pelago event rules upsert --name "<what for>" --on <word.word, as backup.done> --wake-bot "${bot.name}" --prompt "<what to do; the notice follows it>"\`. Then tell your owner the one step left for them: in Automations, the Events tab (\u81ea\u52a8\u5316 > \u4e8b\u4ef6\u8054\u52a8) turns on receiving notices and gives a command to copy; run at the end of their program, with backup.done as the name in its address, it sends the notice.`
+        ]
+      : []),
+    'Besides these, only a time starts an automation: `--trigger` for a schedule, or `--once --by <ISO time>` alone for a one-time reminder ("in 10 minutes"). For an event that isn\'t listed, tell your owner instead of polling for it on a schedule. This list grows as connectors and Pelago update: run this again before saying an event can\'t start one.',
     "A run gets your prompt, then the event: its source, kind and time; for Slack, the channel id and message ts (and thread ts in a thread); then, quoted, who did it, where, a link and the text. With --results-to thread (the default when only these events start it), the run answers in the event's thread: `pelago bot reply` posts there, and so does its final message. `pelago skills get orca-cli --reference automations` has each source's fields."
   ].join('\n\n')
 }

@@ -85,6 +85,8 @@ export type PelagoGovernanceEvalInput = {
   isOwnerCaller: boolean
   callerBot: Bot | null
   turnActsForOwner: boolean
+  /** The owner wrote this turn's message: no scheduled task and no task from a manager is under way. */
+  ownerIsAsking?: boolean
   bots: readonly Bot[]
   departments?: readonly PelagoDepartmentRecord[]
   policy: PelagoGovernancePolicy

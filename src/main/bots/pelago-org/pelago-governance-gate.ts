@@ -143,9 +143,11 @@ export function evaluatePelagoGovernanceAccess(
             'Your delegated `manage_own_rules` grant only permits non-shell rules targeting yourself or `$manager`.'
           )
     }
-    // "Tell me when the backup is done": a rule that wakes only the one who writes it, for the owner to agree to.
+    // "Tell me when the backup is done": a rule that wakes only the one who writes it. Asked for in this chat it
+    // is like their own schedule, and a second yes would only repeat the request; otherwise the owner agrees first.
     if (onlyThemselves && !hasShell && (eventRoutes?.length || existingRoutes?.length)) {
-      return { verdict: 'propose', ...authMeta }
+      const settled = input.ownerIsAsking === true && !auth.requiresOwnerApprovalForGlobalConfig
+      return { verdict: settled ? 'allow' : 'propose', ...authMeta }
     }
     return deny(
       `${bot.name} is not authorized to modify event rules. Escalate to your manager or Chief of Staff.`

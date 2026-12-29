@@ -285,19 +285,29 @@ describe('pelago-governance-gate security boundaries', () => {
 
     // Worker without grant may only ask the owner for a rule waking itself; with `manage_own_rules` it sets one.
     // Never Ops or shell.
-    const asked = (eventRoutes: typeof WAKE_FE) =>
+    const asked = (
+      eventRoutes: typeof WAKE_FE,
+      ownerIsAsking = false,
+      policy: 'balanced' | 'approval' = 'balanced'
+    ) =>
       evaluatePelagoGovernanceAccess({
         isOwnerCaller: false,
         callerBot: WORKER,
         turnActsForOwner: true,
+        ownerIsAsking,
         bots: BOTS,
-        policy: 'balanced',
+        policy,
         activeDelegation: null,
         request: { action: 'event_rule.upsert', eventRoutes }
       }).verdict
     expect(asked(WAKE_FE)).toBe('propose')
     expect(asked(WAKE_OPS)).toBe('deny')
     expect(asked(SHELL_ROUTE)).toBe('deny')
+    // The owner asked for it in this chat: no second yes, unless the company wants one for everything.
+    expect(asked(WAKE_FE, true)).toBe('allow')
+    expect(asked(WAKE_FE, true, 'approval')).toBe('propose')
+    expect(asked(WAKE_OPS, true)).toBe('deny')
+    expect(asked(SHELL_ROUTE, true)).toBe('deny')
 
     const granted = evaluatePelagoGovernanceAccess({
       isOwnerCaller: false,
