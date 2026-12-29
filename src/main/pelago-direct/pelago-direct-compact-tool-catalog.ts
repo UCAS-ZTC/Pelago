@@ -40,7 +40,7 @@ const COMPACT_CORE_DESCRIPTIONS: Readonly<Record<string, string>> = {
   create_document:
     'Create a Word document (.docx) from Markdown; no Python or shell needed. Page break: a line with <!-- pagebreak -->.',
   create_spreadsheet:
-    'Create an Excel workbook (.xlsx) from rows of cells; no Python or shell needed. Amounts as numbers, IDs as text, formulas like "=SUM(B2:B9)"; reports the calculated values. For a CSV, read_file it first.',
+    'Create a finished Excel workbook (.xlsx); no Python or shell needed. Supports title (string/list), header, filter, total_rows, number_formats (numbers & dates like yyyy-mm-dd), column_widths, wrap_columns, and charts (column/bar/line/pie). Formulas & chart ranges use final Excel row numbers (1 title line -> header row 2, data starts row 3). Example: {"name":"Sales","title":"Dec Daily Sales","rows":[["Date","Revenue"],["2026-12-01",1200],["2026-12-02",1500],["Total","=SUM(B3:B4)"]],"filter":true,"total_rows":1,"number_formats":[{"column":"A","format":"yyyy-mm-dd"},{"column":"B","format":"#,##0.00"}],"charts":[{"type":"line","title":"Trend","categories":"A3:A4","series":[{"name":"Revenue","values":"B3:B4"}]}]}.',
   web_search: 'Search public web sources and return cited snippets.',
   delegation_report: 'Submit your task progress or final deliverable summary to your manager.',
   teammate_reply: 'Reply directly in-process to an incoming teammate orchestration message by message_id.'

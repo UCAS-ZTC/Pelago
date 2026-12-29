@@ -16,6 +16,7 @@ export type XlsxRefInspectSheet = {
   rowCount: number
   colCount: number
   hasHeader?: boolean
+  firstDataRow?: number
   getCell: (row0: number, col0: number) => XlsxRefCell | null
   getRowLabel: (row0: number) => string
 }
@@ -209,7 +210,8 @@ export function inspectFormulaReferences(args: {
 
     if (context === 'criteria') { continue }
     const isFullCol = range.bottom === LAST_ROW
-    const top = isFullCol && range.top === 0 && targetSheet.hasHeader !== false ? 1 : range.top
+    const skipRows = targetSheet.firstDataRow ?? (targetSheet.hasHeader !== false ? 1 : 0)
+    const top = isFullCol && range.top === 0 ? skipRows : range.top
     const bottom = isFullCol
       ? Math.min(range.bottom, targetSheet.rowCount - 1)
       : range.bottom

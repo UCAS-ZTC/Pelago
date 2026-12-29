@@ -7,6 +7,7 @@ import {
   formatDocxStatsLine,
   type DocxMetrics
 } from './pelago-docx-format'
+import { formatXlsxSheetExtrasLines, type XlsxExtractedChart } from './pelago-xlsx-sheet-extras'
 
 export type DocxHeadingEntry = {
   level: number
@@ -19,6 +20,12 @@ export type XlsxSheetSummary = {
   rows: number
   cols: number
   headers: string[]
+  merges?: readonly string[]
+  totalMerges?: number
+  autoFilter?: string
+  frozenRows?: number
+  frozenCols?: number
+  charts?: readonly XlsxExtractedChart[]
 }
 
 export type PptxSlideSummary = {
@@ -195,6 +202,7 @@ export function formatXlsxDocumentMap(args: {
     const s = args.sheets[i]!
     const colPreview = s.headers.length > 0 ? ` | Headers: ${s.headers.slice(0, 8).join(', ')}` : ''
     lines.push(`- Sheet ${i + 1}: "${s.name}" (${s.rows} row(s) × ${s.cols} col(s))${colPreview}`)
+    lines.push(...formatXlsxSheetExtrasLines(s))
   }
   if (args.sheets.length > 1 || args.sheets.some((s) => s.rows > 60)) {
     lines.push(

@@ -15,6 +15,7 @@ import { parseExcelWorkbookDateStyles } from './pelago-xlsx-dates'
 import { inspectFormulaReferences, type XlsxRefInspectSheet } from './pelago-xlsx-formula-refs'
 import { parseExcelWorkbookNumberFormats } from './pelago-xlsx-number-formats'
 import { evaluateParsedXlsxFormulas } from './pelago-xlsx-read-eval'
+import { extractWorksheetExtras, type XlsxWorksheetExtras } from './pelago-xlsx-sheet-extras'
 import { parseXlsxSharedStrings, resolveXlsxWorkbookSheets } from './pelago-xlsx-workbook-meta'
 
 export const XLSX_MEDIA_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -30,17 +31,37 @@ function formatFormulaCellDisplay(cell: ParsedWorksheetCell): string {
   return expr ? `${val} (${expr})` : val
 }
 
-function isLikelyHeaderRow(sheet: ParsedWorksheet): boolean {
-  if (sheet.rows.length < 2) {
+function isTextOnlyRow(cells: ReadonlyMap<number, ParsedWorksheetCell>): boolean {
+  let hasText = false
+  for (const cell of cells.values()) {
+    if (cell.kind === 'text') { hasText = true }
+    else if (cell.kind === 'number' || cell.kind === 'formula') { return false }
+  }
+  return hasText
+}
+
+function isMergedBannerRow(cells: ReadonlyMap<number, ParsedWorksheetCell>): boolean {
+  const first = cells.get(0)
+  if (!first || first.mergedFrom || cells.size < 2) {
     return false
   }
-  let hasText = false
-  let hasNumericOrFormula = false
-  for (const cell of sheet.rows[0]!.cells.values()) {
-    if (cell.kind === 'text') { hasText = true }
-    else if (cell.kind === 'number' || cell.kind === 'formula') { hasNumericOrFormula = true }
+  for (const [col, cell] of cells) {
+    if (col > 0 && cell.mergedFrom !== first) {
+      return false
+    }
   }
-  return hasText && !hasNumericOrFormula
+  return true
+}
+
+function detectHeaderRowIndex(sheet: ParsedWorksheet): number {
+  if (sheet.rows.length < 2) {
+    return -1
+  }
+  let idx = 0
+  while (idx < sheet.rows.length - 1 && isMergedBannerRow(sheet.rows[idx]!.cells)) {
+    idx += 1
+  }
+  return idx < sheet.rows.length - 1 && isTextOnlyRow(sheet.rows[idx]!.cells) ? idx : -1
 }
 
 function sanitizeSheetCellText(text: string): string {
@@ -98,7 +119,7 @@ export function extractXlsxGroundingSource(
   }
   const targetPaths = new Set(targetEntries.map((s) => s.path))
 
-  const parsedSheets: { path: string; sheet: ParsedWorksheet }[] = []
+  const parsedSheets: { path: string; sheet: ParsedWorksheet; extras: XlsxWorksheetExtras }[] = []
   let needsEval = false
   for (const entry of sheetEntries) {
     const xml = zip.readXmlEntry(entry.path)
@@ -110,7 +131,7 @@ export function extractXlsxGroundingSource(
       dateStyles,
       numberFormats
     })
-    parsedSheets.push({ path: entry.path, sheet })
+    parsedSheets.push({ path: entry.path, sheet, extras: extractWorksheetExtras(zip, entry.path, xml) })
     if (sheet.hasUncachedFormula && targetPaths.has(entry.path)) {
       needsEval = true
     }
@@ -138,22 +159,26 @@ export function extractXlsxGroundingSource(
     }
   }
 
-  const inspectSheets: XlsxRefInspectSheet[] = parsedSheets.map(({ sheet }) => ({
-    name: sheet.name,
-    rowCount: sheet.maxRowCount,
-    colCount: sheet.maxCol,
-    hasHeader: isLikelyHeaderRow(sheet),
-    getCell: (r, c) => {
-      const cell = sheet.rawCells.get(`${r}:${c}`)
-      if (!cell) { return null }
-      return {
-        kind: cell.kind,
-        displayText: cell.displayText,
-        isTextValue: typeof cell.value === 'string'
-      }
-    },
-    getRowLabel: (r) => sheet.rowLabels.get(r) ?? ''
-  }))
+  const inspectSheets: XlsxRefInspectSheet[] = parsedSheets.map(({ sheet }) => {
+    const headerIdx = detectHeaderRowIndex(sheet)
+    return {
+      name: sheet.name,
+      rowCount: sheet.maxRowCount,
+      colCount: sheet.maxCol,
+      hasHeader: headerIdx >= 0,
+      firstDataRow: headerIdx >= 0 ? sheet.rows[headerIdx]!.excelRowNum : 0,
+      getCell: (r, c) => {
+        const cell = sheet.rawCells.get(`${r}:${c}`)
+        if (!cell) { return null }
+        return {
+          kind: cell.kind,
+          displayText: cell.displayText,
+          isTextValue: typeof cell.value === 'string'
+        }
+      },
+      getRowLabel: (r) => sheet.rowLabels.get(r) ?? ''
+    }
+  })
 
   const sheetSummaries: XlsxSheetSummary[] = []
   const outLines: string[] = []
@@ -172,15 +197,16 @@ export function extractXlsxGroundingSource(
   }
 
   for (let sIdx = 0; sIdx < parsedSheets.length; sIdx += 1) {
-    const { path, sheet } = parsedSheets[sIdx]!
+    const { path, sheet, extras } = parsedSheets[sIdx]!
     const emitThisSheet = targetPaths.has(path)
     if (emitThisSheet && sheet.truncatedRows) { truncated = true }
 
+    const headerIdx = detectHeaderRowIndex(sheet)
+    const headerSampleRow = headerIdx >= 0 ? sheet.rows[headerIdx] : sheet.rows[0]
     const firstRowHeaders: string[] = []
-    if (sheet.rows.length > 0) {
-      const firstRow = sheet.rows[0]!
+    if (headerSampleRow) {
       for (let c = 0; c < sheet.maxCol && firstRowHeaders.length < 8; c += 1) {
-        const cell = firstRow.cells.get(c)
+        const cell = headerSampleRow.cells.get(c)
         if (cell) {
           const text = cell.kind === 'formula' ? formatFormulaCellDisplay(cell) : cell.displayText
           if (text) { firstRowHeaders.push(text.slice(0, 40)) }
@@ -191,7 +217,12 @@ export function extractXlsxGroundingSource(
       name: sheet.safeName,
       rows: sheet.rows.length,
       cols: sheet.maxCol,
-      headers: firstRowHeaders
+      headers: firstRowHeaders,
+      ...(extras.merges.length > 0 ? { merges: extras.merges, totalMerges: extras.totalMerges } : {}),
+      ...(extras.autoFilter ? { autoFilter: extras.autoFilter } : {}),
+      ...(extras.frozenRows ? { frozenRows: extras.frozenRows } : {}),
+      ...(extras.frozenCols ? { frozenCols: extras.frozenCols } : {}),
+      ...(extras.charts.length > 0 ? { charts: extras.charts } : {})
     })
 
     if (!emitThisSheet) { continue }
@@ -202,7 +233,7 @@ export function extractXlsxGroundingSource(
     const colHeader = `\t${Array.from({ length: sheet.maxCol }, (_, c) => columnLetters(c)).join('\t')}`
     if (!appendLine(colHeader)) { continue }
 
-    const hasHeader = isLikelyHeaderRow(sheet)
+    const hasHeader = headerIdx >= 0
     const colFormats = detectSheetColumnFormats({
       sheet,
       skipFirstRow: hasHeader,
@@ -257,7 +288,7 @@ export function extractXlsxGroundingSource(
         refNotes.length > 0 ? cellTexts : cellTexts.slice(0, lastNonEmptyCol + 1)
       const suffix = refNotes.length > 0 ? `\t[refs: ${refNotes.join('; ')}]` : ''
       if (!appendLine(`${row.excelRowNum}\t${emittedCols.join('\t')}${suffix}`)) { break }
-      if (i === 0 && formatLine && hasHeader && !appendLine(formatLine)) { break }
+      if (i === headerIdx && formatLine && hasHeader && !appendLine(formatLine)) { break }
     }
   }
 

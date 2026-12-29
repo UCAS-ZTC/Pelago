@@ -43,6 +43,8 @@ const FUNCTIONS = {
   NOT: { least: 1, most: 1, kind: () => 'one' },
   ROUND: { least: 2, most: 2, kind: () => 'one' },
   ABS: { least: 1, most: 1, kind: () => 'one' },
+  WEEKDAY: { least: 1, most: 2, kind: () => 'one' },
+  TEXT: { least: 2, most: 2, kind: () => 'one' },
   IF: { least: 2, most: 3, kind: () => 'one' },
   IFERROR: { least: 2, most: 2, kind: () => 'one' },
   SUMIF: { least: 2, most: 3, kind: (index) => (index === 1 ? 'one' : 'range') },

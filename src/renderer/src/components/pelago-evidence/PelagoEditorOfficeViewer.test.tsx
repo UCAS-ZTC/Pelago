@@ -62,4 +62,39 @@ describe('PelagoEditorOfficeViewer SSH connectionId forwarding (R1-32)', () => {
       )
     )
   })
+
+  it('opens an XLSX preview with merged title rows, formulas, and multiple sheets without crashing', async () => {
+    mockCallRuntimeRpc.mockResolvedValue({
+      label: 'revenue.xlsx',
+      mediaType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      text: [
+        '=== Sheet: 每日营业额 ===',
+        '\tA\tB',
+        '1\t2026年12月营业额\t2026年12月营业额',
+        '2\t日期\t营业额',
+        '[Format]\tdate(YYYY-MM-DD)\tcurrency(¥, #,###.##)',
+        '3\t2026-12-01\t¥1,200.00',
+        '4\t合计\t¥1,200.00 (=SUM(B3:B3))',
+        '=== Sheet: 空表 ==='
+      ].join('\n'),
+      pageCount: null
+    })
+    const { findByText } = render(
+      <PelagoEditorOfficeViewer
+        file={
+          {
+            id: 'xlsx-file-1',
+            filePath: '/work/revenue.xlsx',
+            relativePath: 'revenue.xlsx',
+            worktreeId: 'wt-1',
+            language: 'plaintext',
+            mode: 'edit',
+            isDirty: false
+          } as never
+        }
+      />
+    )
+    expect(await findByText('¥1,200.00 (=SUM(B3:B3))')).toBeTruthy()
+    expect(await findByText('每日营业额')).toBeTruthy()
+  })
 })
