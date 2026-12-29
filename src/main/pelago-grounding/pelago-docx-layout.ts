@@ -10,6 +10,9 @@ export type StyleProps = {
   lineRule?: string
   indLeft?: number
   indRight?: number
+  firstLine?: number
+  firstLineChars?: number
+  jc?: string
   mono?: boolean
 }
 
@@ -21,6 +24,9 @@ export type ResolvedStyle = {
   lineRule: string
   indLeft: number
   indRight: number
+  firstLine: number
+  firstLineChars: number
+  jc?: string
   mono: boolean
 }
 
@@ -29,7 +35,7 @@ export const DEFAULT_PAGE_H = 16_838
 export const DEFAULT_MARGIN = 1_440
 const DEFAULT_IMAGE_HEIGHT_TWIPS = 2_880
 
-const PPR_PROP_TAGS = new Set(['spacing', 'ind', 'rPr'])
+const PPR_PROP_TAGS = new Set(['spacing', 'ind', 'jc', 'rPr'])
 const SZ_TAGS = new Set(['sz'])
 const EXTENT_TAGS = new Set(['extent'])
 const APP_TAGS = new Set(['Application', 'Pages'])
@@ -96,6 +102,11 @@ export function parsePropsFromPPr(pPrXml: string): StyleProps {
     } else if (el.localName === 'ind') {
       props.indLeft = attrInt(el.attrs, 'left') ?? props.indLeft
       props.indRight = attrInt(el.attrs, 'right') ?? props.indRight
+      props.firstLine = attrInt(el.attrs, 'firstLine') ?? props.firstLine
+      props.firstLineChars = attrInt(el.attrs, 'firstLineChars') ?? props.firstLineChars
+    } else if (el.localName === 'jc') {
+      const val = attrStr(el.attrs, 'val')?.toLowerCase()
+      if (val) { props.jc = val === 'both' ? 'justify' : val }
     } else if (el.localName === 'rPr' && el.inner) {
       scanXmlElements(el.inner, SZ_TAGS, (sz) => {
         props.szHalfPt = attrInt(sz.attrs, 'val') ?? props.szHalfPt
@@ -111,7 +122,7 @@ export function parseDocxStyles(stylesXml: string | null | undefined): {
 } {
   const defaults: ResolvedStyle = {
     szHalfPt: 22, before: 0, after: 120, line: 276, lineRule: 'auto',
-    indLeft: 0, indRight: 0, mono: false
+    indLeft: 0, indRight: 0, firstLine: 0, firstLineChars: 0, mono: false
   }
   const styleMap = new Map<string, StyleProps>()
   if (stylesXml) {
@@ -126,6 +137,9 @@ export function parseDocxStyles(stylesXml: string | null | undefined): {
             if (p.after !== undefined) { defaults.after = p.after }
             if (p.line !== undefined) { defaults.line = p.line }
             if (p.lineRule !== undefined) { defaults.lineRule = p.lineRule }
+            if (p.firstLine !== undefined) { defaults.firstLine = p.firstLine }
+            if (p.firstLineChars !== undefined) { defaults.firstLineChars = p.firstLineChars }
+            if (p.jc !== undefined) { defaults.jc = p.jc }
           } else if (child.localName === 'rPr') {
             scanXmlElements(child.inner, SZ_TAGS, (sz) => {
               const v = attrInt(sz.attrs, 'val')
@@ -181,6 +195,9 @@ export function parseDocxStyles(stylesXml: string | null | undefined): {
       if (s.lineRule !== undefined) { merged.lineRule = s.lineRule }
       if (s.indLeft !== undefined) { merged.indLeft = s.indLeft }
       if (s.indRight !== undefined) { merged.indRight = s.indRight }
+      if (s.firstLine !== undefined) { merged.firstLine = s.firstLine }
+      if (s.firstLineChars !== undefined) { merged.firstLineChars = s.firstLineChars }
+      if (s.jc !== undefined) { merged.jc = s.jc }
       if (s.mono !== undefined) { merged.mono = s.mono }
     }
     cache.set(key, merged)
@@ -241,9 +258,11 @@ export function estimateTextHeight(args: {
   const latinCharW = szTwips * (args.style.mono ? 0.6 : 0.52)
   let lines = 0
   if (args.text.trim().length > 0) {
-    for (const sub of args.text.split('\n')) {
-      let w = 0
-      for (const ch of sub) {
+    const firstIndent = Math.max(0, args.style.firstLine)
+    const subs = args.text.split('\n')
+    for (let i = 0; i < subs.length; i += 1) {
+      let w = i === 0 ? firstIndent : 0
+      for (const ch of subs[i]!) {
         w += ch === '\t' ? 420 : ch.length > 1 || WIDE_CHAR_RE.test(ch) ? szTwips : latinCharW
       }
       lines += Math.max(1, Math.ceil(w / effectiveW))

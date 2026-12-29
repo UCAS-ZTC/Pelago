@@ -17,11 +17,17 @@ export function escapeOfficeXml(raw: string): string {
   return escapeXml(raw.replace(/[\uFFFE\uFFFF]/g, ''))
 }
 
-export function officeContentTypes(overrides: readonly (readonly [string, string])[]): string {
+export function officeContentTypes(
+  overrides: readonly (readonly [string, string])[],
+  defaults: readonly (readonly [string, string])[] = []
+): string {
   return [
     `${OFFICE_XML_HEADER}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">`,
     '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>',
     '<Default Extension="xml" ContentType="application/xml"/>',
+    defaults
+      .map(([ext, type]) => `<Default Extension="${ext}" ContentType="${type}"/>`)
+      .join(''),
     overrides
       .map(([part, type]) => `<Override PartName="${part}" ContentType="${type}"/>`)
       .join(''),
@@ -48,6 +54,7 @@ export function officeRelationships(relationships: readonly OfficeRelationship[]
 export function buildOfficePackage(args: {
   mainPart: string
   contentTypes: readonly (readonly [string, string])[]
+  defaultContentTypes?: readonly (readonly [string, string])[]
   parts: readonly OoxmlZipInputEntry[]
   title?: string
   now?: Date
@@ -62,10 +69,13 @@ export function buildOfficePackage(args: {
     [
       {
         path: '[Content_Types].xml',
-        data: officeContentTypes([
-          ...args.contentTypes,
-          ['/docProps/core.xml', 'application/vnd.openxmlformats-package.core-properties+xml']
-        ])
+        data: officeContentTypes(
+          [
+            ...args.contentTypes,
+            ['/docProps/core.xml', 'application/vnd.openxmlformats-package.core-properties+xml']
+          ],
+          args.defaultContentTypes
+        )
       },
       {
         path: '_rels/.rels',

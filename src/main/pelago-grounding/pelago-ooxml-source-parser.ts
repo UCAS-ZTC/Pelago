@@ -14,6 +14,7 @@ import {
 } from './pelago-ooxml-xml-scan'
 import { openOoxmlZipArchive } from './pelago-ooxml-zip'
 
+import { readDocxHeaderFooterXmls } from './pelago-docx-header-footer'
 import { analyzeDocxParts, type DocxMetrics } from './pelago-docx-metrics'
 import { isPptxFilePath } from './pelago-pptx-source-parser'
 
@@ -29,7 +30,6 @@ export const DOCX_MEDIA_TYPE =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 
 const MAX_DOCX_BLOCKS = 20_000
-const MAX_DOCX_HEADER_FOOTER_PARTS = 16
 const DOCX_BLOCK_TAGS = new Set(['tbl', 'p'])
 const DOCX_TR_TAGS = new Set(['tr'])
 const DOCX_TC_TAGS = new Set(['tc'])
@@ -126,11 +126,6 @@ function extractDocxParagraphText(innerXml: string | null): string {
     .replace(/\r\n?/g, '\n')
     .replace(/[^\S\n\t]+/g, ' ')
     .trim()
-}
-
-function partNumericSortKey(entryPath: string): number {
-  const m = /(\d+)\.xml$/i.exec(entryPath)
-  return m ? Number.parseInt(m[1]!, 10) : Number.MAX_SAFE_INTEGER
 }
 
 function extractDocxPartBlocks(
@@ -233,42 +228,29 @@ export function extractDocxGroundingSource(
   }
   const hasBudget = () => byteBudget > 0
 
-  const entries = zip.listEntries()
-  const headerPaths = entries
-    .filter((e) => /^word\/header\d+\.xml$/i.test(e))
-    .toSorted((a, b) => partNumericSortKey(a) - partNumericSortKey(b))
-    .slice(0, MAX_DOCX_HEADER_FOOTER_PARTS)
-  const footerPaths = entries
-    .filter((e) => /^word\/footer\d+\.xml$/i.test(e))
-    .toSorted((a, b) => partNumericSortKey(a) - partNumericSortKey(b))
-    .slice(0, MAX_DOCX_HEADER_FOOTER_PARTS)
-
-  for (const hp of headerPaths) {
+  const { headerXmls, footerXmls } = readDocxHeaderFooterXmls(zip)
+  for (const xml of headerXmls) {
     if (!hasBudget()) {
       break
     }
-    const xml = zip.readXmlEntry(hp)
-    if (xml) {
-      extractDocxPartBlocks(xml, pushLine, hasBudget)
-    }
+    extractDocxPartBlocks(xml, pushLine, hasBudget)
   }
   if (hasBudget()) {
     extractDocxPartBlocks(docXml, pushLine, hasBudget)
   }
-  for (const fp of footerPaths) {
+  for (const xml of footerXmls) {
     if (!hasBudget()) {
       break
     }
-    const xml = zip.readXmlEntry(fp)
-    if (xml) {
-      extractDocxPartBlocks(xml, pushLine, hasBudget)
-    }
+    extractDocxPartBlocks(xml, pushLine, hasBudget)
   }
 
   const docxMetrics = analyzeDocxParts({
     docXml,
     stylesXml: zip.readXmlEntry('word/styles.xml'),
-    appXml: zip.readXmlEntry('docProps/app.xml')
+    appXml: zip.readXmlEntry('docProps/app.xml'),
+    headerXmls,
+    footerXmls
   })
   const documentMap = formatDocxDocumentMap({
     label,

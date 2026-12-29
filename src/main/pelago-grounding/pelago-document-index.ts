@@ -3,6 +3,7 @@ import { clampUtf8TextPrefix } from '../../shared/text/utf8-byte-limits'
 import type { PelagoExtractionMethod } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { PdfOutlineItem, PdfPageLineRange } from '../google/google-pdf-text-worker-protocol'
 import {
+  formatDocxLayoutSummary,
   formatDocxPageSummary,
   formatDocxStatsLine,
   type DocxMetrics
@@ -219,8 +220,11 @@ export function formatDocxDocumentMap(args: {
   headings: readonly DocxHeadingEntry[]
   metrics?: DocxMetrics
 }): string {
+  const layoutPart = args.metrics
+    ? ` | Layout: ${formatDocxLayoutSummary(args.metrics.layout, args.metrics.images)}`
+    : ''
   const lines = [
-    `[Document Map · DOCX] ${args.label} — ${args.totalLines} extracted line(s)`
+    `[Document Map · DOCX] ${args.label} — ${args.totalLines} extracted line(s)${layoutPart}`
   ]
   if (args.metrics) {
     lines.push(

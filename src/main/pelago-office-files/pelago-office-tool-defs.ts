@@ -4,6 +4,9 @@ import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
 const PATH_DESCRIPTION =
   'path, relative to the workspace or absolute inside an authorized Shared Deliverable Workspace. Folders are created as needed; an existing file is replaced.'
 
+const DOCUMENT_EXAMPLE =
+  '---\\nfont_size: 12\\nline_spacing: 1.5\\nspace_after: 6\\nmargins: 2.5\\npage_numbers: true\\n---\\n# Title\\n\\nBody text.'
+
 const SPREADSHEET_EXAMPLE =
   '{"name":"Sales","title":"Dec Daily Sales","rows":[["Date","Revenue"],["2026-12-01",1200],["2026-12-02",1500],["Total","=SUM(B3:B4)"]],"filter":true,"total_rows":1,"number_formats":[{"column":"A","format":"yyyy-mm-dd"},{"column":"B","format":"#,##0.00"}],"charts":[{"type":"line","title":"Trend","categories":"A3:A4","series":[{"name":"Revenue","values":"B3:B4"}]}]}'
 
@@ -11,12 +14,16 @@ export const PELAGO_DIRECT_OFFICE_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'create_document',
     description:
-      'Create a Word document (.docx) from Markdown. This is the way to make a Word file: no Python, shell command or other program is needed. Supports headings, bold, italic, bullet and numbered lists, check boxes (- [ ] item), tables, links, quotes, code, and a page break (a line with <!-- pagebreak -->). Reports page and word counts; check existing files with read_file instead of a script.',
+      `Create a Word document (.docx) from Markdown—no Python, shell command or other program is needed. Supports headings, bold, italic, lists, check boxes (- [ ] item), tables, links, quotes, code, local PNG/JPG images (![caption](path)), page breaks (<!-- pagebreak -->), and optional layout settings in a leading --- block (font_size pt 8-36, line_spacing 1-3, space_after pt 0-72, first_line_indent chars 0-8, align left|center|right|justify, heading_align left|center, margins cm 0.5-6, page A4|Letter portrait|landscape, header, footer, page_numbers true|false). Example: ${DOCUMENT_EXAMPLE} To change only layout, add or update the top settings on the same Markdown and write again—the wording stays unchanged. Reports actual layout, page estimate, page fill ratio, and word counts; check existing files with read_file instead of a script.`,
     inputSchema: {
       type: 'object',
       properties: {
         path: { type: 'string', description: `.docx ${PATH_DESCRIPTION}` },
-        markdown: { type: 'string', description: 'The whole text of the document as Markdown.' },
+        markdown: {
+          type: 'string',
+          description:
+            'The whole text of the document as Markdown, optionally starting with a --- layout block. Local PNG/JPG images use ![caption](path).'
+        },
         title: {
           type: 'string',
           description:

@@ -14,6 +14,20 @@ export type DocxPageCountInfo =
       estimatedPagesFloat: number
     }
 
+export type DocxLayoutSummary = {
+  paperName: string
+  marginCm: number
+  fontSizePt: number
+  lineSpacingLabel: string
+  spaceAfterPt: number
+  firstLineIndentChars?: number
+  align?: string
+  headingAlign?: string
+  headerText?: string
+  footerText?: string
+  hasPageNumbers: boolean
+}
+
 export type DocxMetrics = {
   paragraphs: number
   bodyWords: number
@@ -23,6 +37,7 @@ export type DocxMetrics = {
   tableRows: number
   images: number
   explicitPageBreaks: number
+  layout: DocxLayoutSummary
   pages: DocxPageCountInfo
 }
 
@@ -67,4 +82,50 @@ export function formatDocxStatsLine(metrics: DocxMetrics): string {
     noun(metrics.images, 'image'),
     noun(metrics.explicitPageBreaks, 'explicit page break')
   ].join(' | ')
+}
+
+/** One-line summary of Word body typography, margins, headers/footers, and image count for quick inspection. */
+export function formatDocxLayoutSummary(layout: DocxLayoutSummary, images: number): string {
+  const parts = [
+    layout.paperName,
+    `margins ${layout.marginCm}cm`,
+    `body ${layout.fontSizePt}pt`,
+    layout.lineSpacingLabel,
+    `space after ${layout.spaceAfterPt}pt`
+  ]
+  if (layout.firstLineIndentChars && layout.firstLineIndentChars > 0) {
+    parts.push(`first-line indent ${layout.firstLineIndentChars} chars`)
+  }
+  if (layout.align && layout.align !== 'left') {
+    parts.push(`align ${layout.align}`)
+  }
+  if (layout.headingAlign === 'center') {
+    parts.push('headings center')
+  }
+  const hfParts: string[] = []
+  if (layout.headerText) {
+    hfParts.push(`header "${layout.headerText}"`)
+  }
+  if (layout.footerText) {
+    hfParts.push(`footer "${layout.footerText}"`)
+  }
+  if (layout.hasPageNumbers) {
+    hfParts.push('page numbers')
+  }
+  parts.push(hfParts.length > 0 ? hfParts.join(', ') : 'no header/footer')
+  parts.push(`${images} ${images === 1 ? 'image' : 'images'}`)
+  return parts.join(', ')
+}
+
+/** Concise page estimate and approximate fraction of a page occupied by the body. */
+export function formatDocxFillSummary(metrics: DocxMetrics): string {
+  const p = metrics.pages
+  if (p.kind === 'exact') {
+    return `${p.pages} ${p.pages === 1 ? 'page' : 'pages'}`
+  }
+  if (p.estimatedPagesFloat <= 1) {
+    return `estimated ~1 page (~${p.lastPageFillPct}% of 1 page)`
+  }
+  const range = p.minPages === p.maxPages ? `~${p.minPages} pages` : `~${p.minPages}-${p.maxPages} pages`
+  return `estimated ${range} (~${p.estimatedPagesFloat.toFixed(1)} pages, ~${p.lastPageFillPct}% of last page)`
 }
