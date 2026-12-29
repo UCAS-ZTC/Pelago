@@ -143,3 +143,59 @@ export const PelagoCompanyToolSaveParams = lazyZodSchema(() =>
 export const PelagoCompanyToolTryParams = lazyZodSchema(() =>
   z.strictObject({ id: line(64), kind: z.enum(PELAGO_COMPANY_TOOL_KINDS) })
 )
+
+/** Where a tool stands, for the owner's table. */
+export const PELAGO_COMPANY_TOOL_STATES = [
+  /** An employee handed it in and the owner has not answered. */
+  'waiting_for_owner',
+  'trying',
+  /** The last try or the last use went well. */
+  'works',
+  'fails',
+  'not_tried',
+  /** Switched off by the owner. */
+  'off'
+] as const
+export type PelagoCompanyToolState = (typeof PELAGO_COMPANY_TOOL_STATES)[number]
+
+/** Why it fails, each with words of its own in the owner's language. */
+export const PELAGO_COMPANY_TOOL_PROBLEMS = [
+  'unreachable',
+  'secret_refused',
+  'secret_missing',
+  'identity_changed',
+  'timed_out',
+  'does_not_start',
+  'other'
+] as const
+export type PelagoCompanyToolProblem = (typeof PELAGO_COMPANY_TOOL_PROBLEMS)[number]
+
+/** One line of the table: all kinds together, whichever way they came in. Holds no secret. */
+export type PelagoCompanyToolRow = {
+  /** Of the tool; of the request while it waits for the owner. */
+  id: string
+  kind: PelagoCompanyToolKind
+  name: string
+  /** The address, user@host, or the command. A code or a reference stands where a key belongs. */
+  where: string
+  state: PelagoCompanyToolState
+  problem: PelagoCompanyToolProblem | null
+  /** What the last try said, as it came: a machine's system and memory, the names of the tools, an error. */
+  detail: string | null
+  /** When the state was last found out, by a try or by a use. */
+  checkedAt: number | null
+  forWhom: { who: 'everyone' | 'nobody' } | { who: 'departments' | 'employees'; names: string[] }
+  /** The employee who registered it; null: the owner. */
+  addedBy: { botId: string; name: string } | null
+  addedAt: number | null
+  asksFirst: boolean
+  lastUse: { at: number; employee: string; ok: boolean } | null
+  /** Uses in the last seven days. */
+  recentUses: number
+  /** The open sheet, while it waits for the owner. */
+  proposalId: string | null
+}
+
+export const PELAGO_COMPANY_TOOL_LIST_METHOD = 'bots.companyTool.list'
+export const PelagoCompanyToolListParams = lazyZodSchema(() => z.strictObject({}))
+export type PelagoCompanyToolListResult = { tools: PelagoCompanyToolRow[] }
