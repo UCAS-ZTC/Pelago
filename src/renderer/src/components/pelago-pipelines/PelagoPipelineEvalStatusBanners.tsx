@@ -33,7 +33,7 @@ export function PelagoPipelineEvalPreflightBanner({
     notices.push(
       t(
         'pelago.pipelines.evalPreflightApproval',
-        '{{n}} human_approval gate(s): sandbox replay cannot auto-approve manual gates and may pause or fail.',
+        '{{n}} approval step(s): dry run cannot auto-approve manual checks and may pause or fail.',
         { n: summary.humanApprovalCount }
       )
     )

@@ -284,7 +284,7 @@ export function PelagoPipelineEvalDialog({
               <span>
                 {t(
                   'pelago.pipelines.evalSkipShellToggle',
-                  'Skip shell gates in sandbox (marked honestly as skipped, not counted as passed)'
+                  'Skip check commands during dry run (marked honestly as skipped, not counted as passed)'
                 )}
               </span>
             </label>

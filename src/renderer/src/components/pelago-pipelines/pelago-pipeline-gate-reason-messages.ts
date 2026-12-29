@@ -20,7 +20,7 @@ function formatByGateReasonCode(
     case 'shell_skipped_dry_run':
       return t(
         'pelago.pipelines.gateReason.shellSkippedDryRun',
-        'Dry-run eval mode: shell gate skipped (not executed).'
+        'Dry-run test: check command was skipped (not run).'
       )
     case 'shell_no_test_command':
       return t(
@@ -38,23 +38,24 @@ function formatByGateReasonCode(
         'Invalid custom test command: shell chaining, redirects, and variable expansions are blocked.'
       )
     case 'shell_passed':
-      return t('pelago.pipelines.gateReason.shellPassed', 'Shell gate exited {{code}}.', {
-        code: String(p.code ?? 0)
-      })
+      return t('pelago.pipelines.gateReason.shellPassed', 'Check command passed.')
     case 'shell_timed_out':
-      return t('pelago.pipelines.gateReason.shellTimedOut', 'Shell gate timed out after {{ms}}ms.', {
-        ms: String(p.ms ?? 0)
-      })
-    case 'shell_failed':
       return t(
-        'pelago.pipelines.gateReason.shellFailed',
-        'Shell gate exited {{code}} (expected {{expected}}): {{detail}}',
+        'pelago.pipelines.gateReason.shellTimedOut',
+        'Check command timed out after {{ms}}ms.',
         {
-          code: String(p.code ?? 'null'),
-          expected: String(p.expected ?? 0),
-          detail: String(p.detail ?? '')
+          ms: String(p.ms ?? 0)
         }
       )
+    case 'shell_failed': {
+      const detail = String(p.detail ?? '').trim()
+      if (!detail) {
+        return t('pelago.pipelines.gateReason.shellFailedPlain', 'Check command failed.')
+      }
+      return t('pelago.pipelines.gateReason.shellFailed', 'Check command failed: {{detail}}', {
+        detail
+      })
+    }
     case 'awaiting_approval':
       return t('pelago.pipelines.gateReason.awaitingApproval', 'Awaiting human approval: {{title}}', {
         title: String(p.title ?? '')
@@ -113,11 +114,11 @@ function inferLegacyGateReason(
   if (shellTimeout) {
     return { code: 'shell_timed_out', params: { ms: shellTimeout[1]! } }
   }
-  const shellFailed = /^Shell gate exited (\S+) \(expected (-?\d+)\): ([\s\S]*)$/.exec(reason)
+  const shellFailed = /^Shell gate exited (\S+) \(expected (-?\d+)\)(?::\s*([\s\S]*))?$/.exec(reason)
   if (shellFailed) {
     return {
       code: 'shell_failed',
-      params: { code: shellFailed[1]!, expected: shellFailed[2]!, detail: shellFailed[3]! }
+      params: { code: shellFailed[1]!, expected: shellFailed[2]!, detail: shellFailed[3] ?? '' }
     }
   }
   const shellPassed = /^Shell gate exited (-?\d+)$/.exec(reason)
@@ -167,7 +168,7 @@ export function formatLocalizedGateReason(
 ): string {
   // Older rows may still carry the original awaiting_approval code.
   if (gateResult.reason === 'Human approval gate timed out.') {
-    return t('pelago.pipelines.runError.approvalTimedOut', 'Human approval gate timed out.')
+    return t('pelago.pipelines.runError.approvalTimedOut', 'Approval timed out.')
   }
   if (gateResult.decision) {
     const label = gateResult.decision === 'approved'

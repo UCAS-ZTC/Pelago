@@ -125,6 +125,10 @@ export function PelagoRunWorkspaceChangesCard({
     )
   }
 
+  const displayBranch = activeDiff.branch
+    ? activeDiff.branch.replace(/^refs\/heads\//, '')
+    : ''
+
   return (
     <div
       data-pelago-git-worktree-card=""
@@ -135,7 +139,7 @@ export function PelagoRunWorkspaceChangesCard({
           <div className="flex min-w-0 items-center gap-1.5">
             <GitBranch className="size-3.5 shrink-0 text-primary" aria-hidden />
             <span className="truncate text-xs font-semibold text-foreground">
-              {t('pelago.pipelines.isolatedBranchTitle', 'Isolated Git Branch')}
+              {t('pelago.pipelines.isolatedBranchTitle', 'Code changes')}
             </span>
           </div>
           <Button
@@ -153,10 +157,10 @@ export function PelagoRunWorkspaceChangesCard({
             />
           </Button>
         </div>
-        {activeDiff.branch ? (
+        {displayBranch ? (
           <div className="flex flex-wrap items-center gap-1.5">
-            <Badge variant="secondary">
-              <span className="font-mono">{activeDiff.branch}</span>
+            <Badge variant="referenceLabel">
+              <span className="font-mono">{displayBranch}</span>
             </Badge>
           </div>
         ) : null}
@@ -169,7 +173,10 @@ export function PelagoRunWorkspaceChangesCard({
               repoId: activeDiff.repoId ?? undefined,
               branch: activeDiff.branch ?? undefined,
               mergedIntoBranch:
-                acceptedWorktreeId === activeDiff.worktreeId ? activeDiff.branch : undefined
+                // The branch goes with the copy, so its name is no longer known then.
+                acceptedWorktreeId === activeDiff.worktreeId
+                  ? (activeDiff.branch ?? 'main')
+                  : undefined
             }}
             isLocal
             isRunning={false}
@@ -180,7 +187,7 @@ export function PelagoRunWorkspaceChangesCard({
           <p className="text-3xs text-muted-foreground">
             {t(
               'pelago.pipelines.missingWorktreeNotice',
-              'The isolated Git worktree for this run has been archived or removed.'
+              'The temporary copy of the code from this run has been archived or removed.'
             )}
           </p>
         )

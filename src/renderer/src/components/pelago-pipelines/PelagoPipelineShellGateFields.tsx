@@ -214,7 +214,7 @@ export function PelagoPipelineShellGateFields({
       <p className="text-3xs text-muted-foreground">
         {t(
           'pelago.pipelines.shellGateGovernanceNote',
-          'Shell gates require Owner approval under Governance Mode A and stay disabled on snapshot import by default.'
+          'Workflows with check commands require Owner approval under Governance Mode A and stay disabled on snapshot import by default.'
         )}
       </p>
     </div>

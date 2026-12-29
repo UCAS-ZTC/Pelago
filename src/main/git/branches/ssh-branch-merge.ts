@@ -6,7 +6,11 @@ import type {
   LocalBranchMergePreviewResult,
   LocalBranchMergeStrategy
 } from '../../../shared/git/local-branch-merge-types'
-import { isValidLocalBranchName, type GitRawResult } from './local-branch-merge-helpers'
+import {
+  isValidLocalBranchName,
+  parsePorcelainDirtyEntries,
+  type GitRawResult
+} from './local-branch-merge-helpers'
 import {
   baseSshPreviewFail,
   parseSshConflictFiles,
@@ -92,7 +96,10 @@ export async function previewSshBranchMerge(input: {
   ])
 
   const sourceDirtyCount = countPorcelainLines(srcStatus)
-  const targetDirtyCount = countPorcelainLines(tgtStatus)
+  const targetDirtyInfo = tgtStatus.ok
+    ? parsePorcelainDirtyEntries(tgtStatus.stdout)
+    : { count: -1, files: [] }
+  const targetDirtyCount = targetDirtyInfo.count
   const countParts = countsRes.ok ? countsRes.stdout.trim().split(/\s+/) : []
   const behindCount = Number.parseInt(countParts[0] ?? '0', 10) || 0
   const aheadCount = Number.parseInt(countParts[1] ?? '0', 10) || 0
@@ -145,6 +152,8 @@ export async function previewSshBranchMerge(input: {
     sourceDirtyCount: Math.max(0, sourceDirtyCount),
     targetClean: targetDirtyCount === 0,
     targetDirtyCount: Math.max(0, targetDirtyCount),
+    ...(targetDirtyInfo.files.length > 0 ? { targetDirtyFiles: targetDirtyInfo.files } : {}),
+    hasIdentity,
     aheadCount,
     behindCount,
     changedFileCount,

@@ -18,11 +18,11 @@ function formatRunErrorInternal(t: Translate, errorMessage: string, depth: numbe
     })
   }
   if (trimmed === 'Gate rejected by owner.') {
-    return t('pelago.pipelines.runError.gateRejected', 'Gate rejected by owner.')
+    return t('pelago.pipelines.runError.gateRejected', 'Approval rejected by owner.')
   }
   const gateRejected = /^Gate rejected: ([\s\S]+)$/.exec(trimmed)
   if (gateRejected) {
-    return t('pelago.pipelines.runError.gateRejectedWithNote', 'Gate rejected: {{note}}', {
+    return t('pelago.pipelines.runError.gateRejectedWithNote', 'Approval rejected: {{note}}', {
       note: gateRejected[1]!
     })
   }
@@ -30,7 +30,7 @@ function formatRunErrorInternal(t: Translate, errorMessage: string, depth: numbe
     trimmed === 'Human approval gate timed out.' ||
     trimmed === 'Human approval gate timed out and the run has failed.'
   ) {
-    return t('pelago.pipelines.runError.approvalTimedOut', 'Human approval gate timed out.')
+    return t('pelago.pipelines.runError.approvalTimedOut', 'Approval timed out.')
   }
   const costCap = /^Pipeline cost \$([0-9.]+) reached maxTotalCostUsd \(\$([0-9.]+)\)\.$/.exec(
     trimmed

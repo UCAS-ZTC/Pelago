@@ -1,9 +1,10 @@
 // Plain-language Company Mode body & description helpers for PelagoLocalBranchMergeDialog.
-import { AlertTriangle, FileCode2, GitBranch } from 'lucide-react'
+import { FileCode2, GitBranch } from 'lucide-react'
 import { Checkbox } from '@/components/ui/checkbox'
 import type { useTranslate } from '@/i18n/use-translate'
 import type { LocalBranchMergePreviewResult } from '../../../shared/git/local-branch-merge-types'
 import type { GitStatusEntry } from '../../../shared/git/status/git-status-types'
+import { PelagoCompanyMergeBlockedCard } from './PelagoCompanyMergeBlockedCard'
 import { LocalMergeCheckRow } from './pelago-local-merge-dialog-parts'
 
 type DisplayFileItem = {
@@ -100,22 +101,32 @@ export function formatCompanyMergeDescription({
 
 export function PelagoCompanyMergeDialogBody({
   preview,
+  repoId,
   defaultTargetBranch,
   pendingDirtyEntries,
   autoCommitReady,
   blockedMessage,
   cleanupAfterMerge,
   merging,
+  fixing = false,
+  fixError = null,
+  onSaveMainProjectChanges,
+  onSetLocalIdentity,
   onCleanupChange,
   t
 }: {
   preview: LocalBranchMergePreviewResult
+  repoId?: string
   defaultTargetBranch?: string
   pendingDirtyEntries?: readonly GitStatusEntry[]
   autoCommitReady: boolean
   blockedMessage: string | null
   cleanupAfterMerge: boolean
   merging: boolean
+  fixing?: boolean
+  fixError?: string | null
+  onSaveMainProjectChanges?: () => Promise<void>
+  onSetLocalIdentity?: (name: string) => Promise<void>
   onCleanupChange: (checked: boolean) => void
   t: ReturnType<typeof useTranslate>
 }): React.JSX.Element {
@@ -168,25 +179,17 @@ export function PelagoCompanyMergeDialogBody({
       ) : null}
 
       {blockedMessage ? (
-        <div
-          role="alert"
-          data-pelago-local-merge-blocked=""
-          className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-        >
-          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          <div className="min-w-0 flex-1 space-y-1">
-            <div className="break-words">{blockedMessage}</div>
-            {preview.conflictFiles.length > 0 ? (
-              <ul className="list-disc space-y-0.5 pl-4 font-mono text-2xs">
-                {preview.conflictFiles.slice(0, 8).map((file) => (
-                  <li key={file} className="truncate">
-                    {file}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
-        </div>
+        <PelagoCompanyMergeBlockedCard
+          preview={preview}
+          repoId={repoId}
+          blockedMessage={blockedMessage}
+          busy={merging || fixing}
+          fixing={fixing}
+          fixError={fixError}
+          onSaveMainProjectChanges={onSaveMainProjectChanges}
+          onSetLocalIdentity={onSetLocalIdentity}
+          t={t}
+        />
       ) : null}
 
       {displayFiles.length > 0 ? (
@@ -221,7 +224,7 @@ export function PelagoCompanyMergeDialogBody({
       <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-border/80 bg-muted/20 px-3 py-2 text-xs">
         <Checkbox
           checked={cleanupAfterMerge}
-          disabled={merging}
+          disabled={merging || fixing}
           onCheckedChange={(v) => onCleanupChange(v === true)}
         />
         <span className="text-foreground">

@@ -1042,6 +1042,7 @@ import {
   GitRebaseFromBase,
   GitRemoteCommitUrl,
   GitRemoteFileUrl,
+  GitSetLocalIdentity,
   GitSwitchBranch,
   GitTargetedRemote
 } from './source-control/git-params'
@@ -2174,6 +2175,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'git.revert': GitCommitAction,
   'git.sequencerAbort': GitSequencer,
   'git.sequencerContinue': GitSequencer,
+  'git.setLocalIdentity': GitSetLocalIdentity,
   'git.stage': GitFilePath,
   'git.status': GitStatusParams,
   'git.submoduleStatus': GitSubmoduleStatus,

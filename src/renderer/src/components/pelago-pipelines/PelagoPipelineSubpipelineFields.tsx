@@ -183,7 +183,7 @@ export function PelagoPipelineSubpipelineFields({
           checked={node.inheritWorktree !== false}
           onCheckedChange={(checked) => onChange({ ...node, inheritWorktree: checked })}
         />
-        <span>{t('pelago.pipelines.subpipelineInheritWorktree', 'Inherit parent worktree')}</span>
+        <span>{t('pelago.pipelines.subpipelineInheritWorktree', 'Use parent workflow workspace')}</span>
       </label>
 
       <div className="flex flex-col gap-1.5 rounded-md border border-border/70 bg-muted/15 p-2 @md:col-span-2">

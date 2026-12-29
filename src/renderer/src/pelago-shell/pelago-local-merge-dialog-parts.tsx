@@ -177,7 +177,7 @@ function formatCompanyMergeBlockedReason(
     case 'merge_conflicts':
       return t(
         'pelago.acceptCode.blockedMergeConflicts',
-        'Some files were also changed in your main project and conflict with these changes. Resolve the conflicts first.'
+        'Both your main project and this copy changed the same files. Go back to the chat and ask the employee who wrote the code to merge the latest changes from the main project and submit again.'
       )
     case 'unsupported_host':
       return t(

@@ -183,7 +183,7 @@ export function createComposerTopLevelNode(
   return {
     id: nextPelagoNodeId('gate'),
     kind: 'gate_step',
-    title: t('pelago.pipelines.presetApproval', 'Founder Approval Gate'),
+    title: t('pelago.pipelines.presetApproval', 'Owner approval'),
     gate: {
       kind: 'human_approval',
       title: t('pelago.pipelines.approvalTitleDefault', 'Approve before continuing'),

@@ -27,6 +27,7 @@ import {
   resolveMergeProjectName
 } from './PelagoCompanyMergeDialogBody'
 import { PelagoEngineeringMergeDialogBody } from './PelagoEngineeringMergeDialogBody'
+import { useCompanyMergeFixActions } from './pelago-company-merge-fixes'
 import { stageAndCommitWorktreeChanges } from './pelago-ide-transaction-review-ops'
 import {
   fetchLocalBranchMergePreview,
@@ -81,12 +82,6 @@ export function PelagoLocalBranchMergeDialog({
   const previewSeqRef = useRef(0)
   const mountedRef = useRef(true)
 
-  if (prevDialogKey !== dialogKey) {
-    setPrevDialogKey(dialogKey)
-    setPreview(null)
-    setLoadError(null)
-  }
-
   useEffect(() => {
     mountedRef.current = true
     return () => {
@@ -117,6 +112,29 @@ export function PelagoLocalBranchMergeDialog({
     setLoading(false)
   }, [isCompanyMode, t, worktreeId])
 
+  const {
+    fixing,
+    fixError,
+    setFixError,
+    handleSaveMainProjectChanges,
+    handleSetLocalIdentity
+  } = useCompanyMergeFixActions({
+    worktreeId,
+    repoId,
+    preview,
+    merging,
+    mountedRef,
+    refreshPreview,
+    t
+  })
+
+  if (prevDialogKey !== dialogKey) {
+    setPrevDialogKey(dialogKey)
+    setPreview(null)
+    setLoadError(null)
+    setFixError(null)
+  }
+
   useEffect(() => {
     if (open) {
       void refreshPreview()
@@ -139,8 +157,10 @@ export function PelagoLocalBranchMergeDialog({
     preview && preview.worktreeId === worktreeId && (preview.canMerge || autoCommitReady)
   )
 
+  const busy = merging || fixing
+
   const handleConfirmMerge = async () => {
-    if (!preview || !canConfirmMerge || merging) {
+    if (!preview || !canConfirmMerge || busy) {
       return
     }
     setMerging(true)
@@ -233,7 +253,7 @@ export function PelagoLocalBranchMergeDialog({
     : Math.max(changedFileCountHint ?? 0, countUniquePendingDirtyFiles(pendingDirtyEntries))
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !merging && onOpenChange(next)}>
+    <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
       <DialogContent
         data-pelago-local-merge-dialog=""
         data-pelago-local-merge-audience={audience}
@@ -297,12 +317,17 @@ export function PelagoLocalBranchMergeDialog({
           isCompanyMode ? (
             <PelagoCompanyMergeDialogBody
               preview={preview}
+              repoId={repoId}
               defaultTargetBranch={defaultTargetBranch}
               pendingDirtyEntries={pendingDirtyEntries}
               autoCommitReady={autoCommitReady}
               blockedMessage={blockedMessage}
               cleanupAfterMerge={cleanupAfterMerge}
               merging={merging}
+              fixing={fixing}
+              fixError={fixError}
+              onSaveMainProjectChanges={handleSaveMainProjectChanges}
+              onSetLocalIdentity={handleSetLocalIdentity}
               onCleanupChange={setCleanupAfterMerge}
               t={t}
             />
@@ -326,8 +351,11 @@ export function PelagoLocalBranchMergeDialog({
               type="button"
               size="xs"
               variant="ghost"
-              disabled={loading || merging}
-              onClick={() => void refreshPreview()}
+              disabled={loading || busy}
+              onClick={() => {
+                setFixError(null)
+                void refreshPreview()
+              }}
             >
               <RefreshCw className="size-3.5" aria-hidden />
               <span>
@@ -341,7 +369,7 @@ export function PelagoLocalBranchMergeDialog({
                 type="button"
                 size="sm"
                 variant="outline"
-                disabled={merging}
+                disabled={busy}
                 onClick={() => onOpenChange(false)}
               >
                 {t('ztc.cards.cancel', 'Cancel')}
@@ -350,7 +378,7 @@ export function PelagoLocalBranchMergeDialog({
                 type="button"
                 size="sm"
                 variant="default"
-                disabled={loading || merging || !canConfirmMerge}
+                disabled={loading || busy || !canConfirmMerge}
                 data-pelago-local-merge-confirm=""
                 onClick={() => void handleConfirmMerge()}
               >

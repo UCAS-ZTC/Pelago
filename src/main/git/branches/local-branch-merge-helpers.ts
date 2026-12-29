@@ -189,15 +189,42 @@ export async function listPorcelainWorktrees(repoPath: string): Promise<Porcelai
   return entries
 }
 
-export async function countDirtyEntries(checkoutPath: string): Promise<number> {
-  const res = await runGitRaw(checkoutPath, ['status', '--porcelain', '--untracked-files=normal'])
-  if (!res.ok) {
-    return -1
-  }
-  return res.stdout
+const MAX_DIRTY_FILE_PREVIEW = 50
+
+export function parsePorcelainDirtyEntries(stdout: string): { count: number; files: string[] } {
+  const lines = stdout
     .split(/\r?\n/)
     .map((l) => l.trimEnd())
-    .filter((l) => l.length > 0).length
+    .filter((l) => l.length > 0)
+  const files: string[] = []
+  const seen = new Set<string>()
+  for (const line of lines) {
+    if (files.length >= MAX_DIRTY_FILE_PREVIEW) {
+      break
+    }
+    const rawPath = line.length > 3 ? line.slice(3) : ''
+    const resolved = rawPath.includes(' -> ') ? (rawPath.split(' -> ').at(-1) ?? '') : rawPath
+    const cleaned = resolved.replace(/^"|"$/g, '').trim()
+    if (cleaned && !seen.has(cleaned)) {
+      seen.add(cleaned)
+      files.push(cleaned)
+    }
+  }
+  return { count: lines.length, files }
+}
+
+export async function inspectDirtyEntries(
+  checkoutPath: string
+): Promise<{ count: number; files: string[] }> {
+  const res = await runGitRaw(checkoutPath, ['status', '--porcelain', '--untracked-files=normal'])
+  if (!res.ok) {
+    return { count: -1, files: [] }
+  }
+  return parsePorcelainDirtyEntries(res.stdout)
+}
+
+export async function countDirtyEntries(checkoutPath: string): Promise<number> {
+  return (await inspectDirtyEntries(checkoutPath)).count
 }
 
 export async function computeBranchDiffStats(

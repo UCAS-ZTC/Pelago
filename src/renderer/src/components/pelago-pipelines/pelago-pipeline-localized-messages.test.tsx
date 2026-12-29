@@ -40,14 +40,15 @@ function createZhTranslate(): Translate {
   const zhTemplates: Record<string, string> = {
     'pelago.pipelines.gateReason.jsonFailed': 'JSON 条件校验未通过。',
     'pelago.pipelines.gateReason.jsonMissingKeys': '缺少必填字段：{{keys}}',
-    'pelago.pipelines.gateReason.shellTimedOut': 'Shell 门执行超时（{{ms}}ms）。',
-    'pelago.pipelines.gateReason.shellFailed':
-      'Shell 门未通过（退出码 {{code}}，期望 {{expected}}）：{{detail}}',
+    'pelago.pipelines.gateReason.shellPassed': '检查命令通过了。',
+    'pelago.pipelines.gateReason.shellTimedOut': '检查命令超时了（{{ms}}ms）。',
+    'pelago.pipelines.gateReason.shellFailed': '检查命令没通过：{{detail}}',
+    'pelago.pipelines.gateReason.shellFailedPlain': '检查命令没通过。',
     'pelago.pipelines.gateReason.groundingFailed': '溯源校验未达标：{{detail}}',
     'pelago.pipelines.runError.gateFailed': '门控「{{title}}」未通过：{{reason}}',
-    'pelago.pipelines.runError.gateRejected': '审批门已被负责人驳回。',
-    'pelago.pipelines.runError.gateRejectedWithNote': '审批门已驳回：{{note}}',
-    'pelago.pipelines.runError.approvalTimedOut': '人工审批门已超时，本次运行失败。',
+    'pelago.pipelines.runError.gateRejected': '审批已被负责人驳回。',
+    'pelago.pipelines.runError.gateRejectedWithNote': '审批已驳回：{{note}}',
+    'pelago.pipelines.runError.approvalTimedOut': '审批已超时，本次运行失败。',
     'pelago.pipelines.runError.costCapExceeded': '产线累计成本 ${{cost}} 已达到成本上限（${{cap}}）。',
     'pelago.pipelines.runError.maxDurationExceeded': '产线运行超出最大时长限制（{{ms}}ms）。',
     'pelago.pipelines.runError.maxStepsExceeded': '产线运行超出最大步骤执行次数限制（{{max}}）。',
@@ -97,14 +98,25 @@ describe('V22-03: formatLocalizedPipelineRunError & Run Trajectory Error Banner'
         zhT,
         'Gate "Lint门" failed: Shell gate timed out after 30000ms'
       )
-    ).toBe('门控「Lint门」未通过：Shell 门执行超时（30000ms）。')
+    ).toBe('门控「Lint门」未通过：检查命令超时了（30000ms）。')
 
     expect(
       formatLocalizedPipelineRunError(
         zhT,
         'Gate "Lint门" failed: Shell gate exited 1 (expected 0): lint failed'
       )
-    ).toBe('门控「Lint门」未通过：Shell 门未通过（退出码 1，期望 0）：lint failed')
+    ).toBe('门控「Lint门」未通过：检查命令没通过：lint failed')
+
+    expect(
+      formatLocalizedPipelineRunError(
+        zhT,
+        'Gate "Lint门" failed: Shell gate exited 1 (expected 0): '
+      )
+    ).toBe('门控「Lint门」未通过：检查命令没通过。')
+
+    expect(
+      formatLocalizedPipelineRunError(zhT, 'Gate "Lint门" failed: Shell gate exited 0')
+    ).toBe('门控「Lint门」未通过：检查命令通过了。')
 
     expect(
       formatLocalizedPipelineRunError(
@@ -133,17 +145,17 @@ describe('V22-03: formatLocalizedPipelineRunError & Run Trajectory Error Banner'
     ).toBe('父产线已取消：已由负责人取消。')
 
     expect(formatLocalizedPipelineRunError(zhT, 'Gate rejected by owner.')).toBe(
-      '审批门已被负责人驳回。'
+      '审批已被负责人驳回。'
     )
     expect(formatLocalizedPipelineRunError(zhT, 'Gate rejected: needs edits')).toBe(
-      '审批门已驳回：needs edits'
+      '审批已驳回：needs edits'
     )
     expect(formatLocalizedPipelineRunError(zhT, 'Human approval gate timed out.')).toBe(
-      '人工审批门已超时，本次运行失败。'
+      '审批已超时，本次运行失败。'
     )
     expect(
       formatLocalizedPipelineRunError(zhT, 'Human approval gate timed out and the run has failed.')
-    ).toBe('人工审批门已超时，本次运行失败。')
+    ).toBe('审批已超时，本次运行失败。')
 
     expect(
       formatLocalizedPipelineRunError(

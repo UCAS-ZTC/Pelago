@@ -322,13 +322,13 @@ export function PelagoPipelineBlueprintImportDialog({
                       onCheckedChange={setAllowShellGates}
                       aria-label={t(
                         'pelago.pipelines.allowShellGatesImport',
-                        'I reviewed and allow these shell gate commands'
+                        'I reviewed and allow these check commands'
                       )}
                     />
                     <span>
                       {t(
                         'pelago.pipelines.allowShellGatesImport',
-                        'I reviewed and allow these shell gate commands'
+                        'I reviewed and allow these check commands'
                       )}
                     </span>
                   </label>

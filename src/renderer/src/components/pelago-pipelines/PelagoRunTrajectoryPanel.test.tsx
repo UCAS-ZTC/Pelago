@@ -43,12 +43,26 @@ vi.mock('./pelago-pipelines-client', () => ({
   cancelPelagoPipelineRun: (...args: unknown[]) => mocks.cancelRun(...args),
   decidePelagoPipelineGate: (...args: unknown[]) => mocks.decideGate(...args),
   resumePelagoPipelineRun: (...args: unknown[]) => mocks.resumeRun(...args),
-  startPelagoPipelineRun: (...args: unknown[]) => mocks.startRun(...args)
+  startPelagoPipelineRun: (...args: unknown[]) => mocks.startRun(...args),
+  getPelagoPipelineRunDiff: vi.fn(async () => ({
+    kind: 'git_worktree',
+    runId: 'run-code-1',
+    worktreeId: 'wt-1',
+    repoId: 'repo-1',
+    branch: 'refs/heads/feat/clean-branch',
+    missing: false,
+    changedFileCount: 1,
+    addedLines: 2,
+    removedLines: 0,
+    files: [{ path: 'src/a.ts', status: 'modified', addedLines: 2, removedLines: 0 }],
+    diffPreview: '+ok'
+  }))
 }))
 
 import { PelagoRunStepTimeline } from './PelagoRunStepTimeline'
 import { PelagoRunTrajectoryActions } from './PelagoRunTrajectoryActions'
 import { PelagoRunTrajectoryPanel } from './PelagoRunTrajectoryPanel'
+import { PelagoRunWorkspaceChangesCard } from './PelagoRunWorkspaceChangesCard'
 import { formatPipelineRunReportJson, formatPipelineRunReportMarkdown } from './pelago-pipeline-run-export'
 
 function makeRun(
@@ -305,5 +319,52 @@ describe('PelagoRunTrajectoryPanel & Actions (D-01, D-04, D-14)', () => {
     )
     expect(screen.getByText('Read 800 / wrote 200 tokens · 300 reused')).toBeTruthy()
     expect(screen.getByText('Read 100 / wrote 50 tokens')).toBeTruthy()
+  })
+
+  it('uses plain-language Code changes card heading without refs/heads/ prefix and hides shell exit code until details are expanded', async () => {
+    const codeRun = makeRun('run-code-1', 'completed', {
+      cursor: {
+        completedNodeIds: ['s1'],
+        loopIterations: {},
+        totalStepExecutions: 1,
+        isolatedWorktreeId: 'wt-1'
+      }
+    })
+    render(
+      <PelagoRunWorkspaceChangesCard
+        run={codeRun}
+        target={{ kind: 'local' }}
+        offline={false}
+        busy={false}
+        onRunAction={vi.fn(async () => undefined)}
+      />
+    )
+    expect(await screen.findByText('Code changes')).toBeTruthy()
+    expect(screen.queryByText('Isolated Git Branch')).toBeNull()
+    expect(screen.getByText('feat/clean-branch')).toBeTruthy()
+    expect(screen.queryByText(/refs\/heads\//)).toBeNull()
+    cleanup()
+
+    const shellStep = makeStep({
+      stepExecId: 's-shell',
+      nodeId: 'g-shell',
+      nodeKind: 'gate_step',
+      nodeTitle: 'Run tests',
+      renderedPrompt: 'pnpm test',
+      gateResult: {
+        gateKind: 'shell',
+        passed: true,
+        reason: 'Shell gate exited 0',
+        reasonCode: 'shell_passed',
+        reasonParams: { code: 0 },
+        exitCode: 0,
+        evaluatedAt: 2000
+      }
+    })
+    render(<PelagoRunStepTimeline steps={[shellStep]} bots={[]} onInspectEvidence={vi.fn()} />)
+    expect(screen.getByText('Check command passed.')).toBeTruthy()
+    expect(screen.queryByText(/Exit code: 0/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Check details/i }))
+    expect(screen.getByText('Exit code: 0')).toBeTruthy()
   })
 })

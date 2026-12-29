@@ -219,6 +219,20 @@ describe('PelagoRunWorkspaceChangesCard git_worktree accept code actions', () =>
           hasConflicts: false,
           conflictFiles: []
         }
+        // The copy and its branch are gone by the time the card looks again.
+        mocks.getPipelineRunDiff.mockResolvedValue({
+          kind: 'git_worktree',
+          runId: 'prun_git_1',
+          worktreeId: 'wt-pipe-1',
+          repoId: 'repo-1',
+          branch: null,
+          missing: true,
+          changedFileCount: 0,
+          addedLines: 0,
+          removedLines: 0,
+          files: [],
+          diffPreview: ''
+        })
         opts.onMergeSuccessToast(res)
         opts.onDialogClose()
         return { needsRefresh: false, cleanedUp: true, merged: true, result: res }
@@ -281,7 +295,9 @@ describe('PelagoRunWorkspaceChangesCard git_worktree accept code actions', () =>
 
     expect(mocks.toastSuccess).toHaveBeenCalledWith('The changes are now in your project.')
     expect(mocks.getPipelineRunDiff).toHaveBeenCalledTimes(2)
+    await waitFor(() => expect(screen.queryByText('src/cart.ts')).toBeNull())
     expect(screen.getByText('Applied')).toBeTruthy()
+    expect(screen.queryByText(/separate copy with these changes has been removed/)).toBeNull()
     expect(screen.queryByRole('button', { name: /Use these changes/i })).toBeNull()
   })
 

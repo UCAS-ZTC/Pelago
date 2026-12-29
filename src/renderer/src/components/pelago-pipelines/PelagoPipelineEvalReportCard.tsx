@@ -115,7 +115,7 @@ export function PelagoPipelineEvalReportCard({
         <div className="flex flex-wrap items-center gap-1.5 text-3xs">
           {(report.aggregate.skippedShellGatesTotal ?? 0) > 0 ? (
             <Badge variant="outline">
-              {t('pelago.pipelines.evalShellSkippedBadge', '{{n}} shell gate(s) skipped (not executed)', {
+              {t('pelago.pipelines.evalShellSkippedBadge', '{{n}} check command(s) skipped (not run)', {
                 n: report.aggregate.skippedShellGatesTotal ?? 0
               })}
             </Badge>

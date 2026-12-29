@@ -342,7 +342,7 @@ export function PelagoRunStepTimeline({
                 </div>
               ) : null}
 
-              <PelagoRunStepPromptBlock renderedPrompt={active.renderedPrompt} isGate={isGate} />
+              <PelagoRunStepPromptBlock renderedPrompt={active.renderedPrompt} isGate={isGate} exitCode={isGate && active.gateResult?.gateKind === 'shell' ? active.gateResult.exitCode : undefined} />
 
               {summaryText ? (
                 <div className="space-y-1">
