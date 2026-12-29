@@ -284,7 +284,7 @@ export function classifyExecutionGovernanceGate(input: {
     return { mode: 'pass' }
   }
   const redirect =
-    workflowCommandRedirect(rawCmd) ??
+    workflowCommandRedirect(rawCmd, input.sessionId) ??
     (isRewritableOwnCliRead(rawCmd, input) ? OWN_CLI_READ_REWRITE_REASON : null)
   if (redirect) {
     return { mode: 'deny', reason: redirect }

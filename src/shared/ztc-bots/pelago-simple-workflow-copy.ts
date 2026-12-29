@@ -63,6 +63,8 @@ export type WorkflowCopy = {
   defaultStepTitle: (n: number) => string
   ownerInputsHeading: string
   prevResultHeading: string
+  /** What a step answers goes to the next one or onto Home as it is. */
+  resultOnly: string
   reworkHeading: string
   prevDraftLabel: string
   reviewFeedbackLabel: string
@@ -86,6 +88,8 @@ export const SIMPLE_WORKFLOW_COPY: Readonly<Record<SimpleWorkflowLocale, Workflo
     defaultStepTitle: (n) => `步骤 ${n}`,
     ownerInputsHeading: '老板填写的内容：',
     prevResultHeading: '上一步的结果：',
+    resultOnly:
+      '你的回答会原样交给下一步或放到首页，所以只写成果本身。不要写开场白、核对过程、有没有改动文件之类的说明。',
     reworkHeading:
       '如果这是退回修改轮次，请结合上一稿和检查意见重写后直接给出新版结果（第一轮为空则忽略）：',
     prevDraftLabel: '上一稿',
@@ -110,6 +114,8 @@ export const SIMPLE_WORKFLOW_COPY: Readonly<Record<SimpleWorkflowLocale, Workflo
     defaultStepTitle: (n) => `步驟 ${n}`,
     ownerInputsHeading: '老闆填寫的內容：',
     prevResultHeading: '上一步的結果：',
+    resultOnly:
+      '你的回答會原樣交給下一步或放到首頁，所以只寫成果本身。不要寫開場白、核對過程、有沒有改動檔案之類的說明。',
     reworkHeading:
       '如果這是退回修改輪次，請結合上一稿和檢查意見重寫後直接給出新版結果（第一輪為空則忽略）：',
     prevDraftLabel: '上一稿',
@@ -134,6 +140,8 @@ export const SIMPLE_WORKFLOW_COPY: Readonly<Record<SimpleWorkflowLocale, Workflo
     defaultStepTitle: (n) => `Step ${n}`,
     ownerInputsHeading: 'Owner inputs:',
     prevResultHeading: 'Result from the previous step:',
+    resultOnly:
+      'Your answer goes to the next step or onto Home exactly as it is, so write the result itself only: no introduction, no account of how you checked it, and nothing about which files you did or did not change.',
     reworkHeading:
       'If this is a revision round, rewrite using your previous draft and the review feedback below (ignore if blank on round 1):',
     prevDraftLabel: 'Previous draft',

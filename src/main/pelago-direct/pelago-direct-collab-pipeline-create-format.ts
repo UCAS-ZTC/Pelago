@@ -194,6 +194,8 @@ export function formatWorkflowOutcomeText(args: {
     lines.push(
       `A trial run has started. Now call pipeline_run_status with run_id "${runId}" and wait_seconds 120, then tell the owner what came out. If it is still running after that, say so and where to see it.`
     )
+  } else if (!proposed && !runNowRequested) {
+    lines.push(`To run it: pipeline_run with pipeline_id "${built.pipelineId}".`)
   } else if (!proposed && runNowRequested && runError) {
     lines.push(
       locale === 'zh'

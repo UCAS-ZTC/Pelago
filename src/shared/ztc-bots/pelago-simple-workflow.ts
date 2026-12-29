@@ -228,7 +228,8 @@ export function buildSimpleWorkflowDefinition(input: SimpleWorkflowBuildInput): 
               `${copy.reviewFeedbackLabel}: {{loop.feedback}}`
             ].join('\n')
           ]
-        : [])
+        : []),
+      copy.resultOnly
     ]
 
     const attachSinkDirectly = isLastStep && showOnHome && !hasReview && !askOwnerAfter

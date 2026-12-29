@@ -83,7 +83,8 @@ export const PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS: readonly ModelFabricIrTool
         },
         show_on_home: {
           type: 'boolean',
-          description: 'Show the final result on a shared card on the Home page (default true).'
+          description:
+            'Put the result of the last step on a card on the Home page (default true). It happens by itself: add no step for it.'
         },
         schedule: {
           type: 'string',
@@ -91,7 +92,8 @@ export const PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS: readonly ModelFabricIrTool
         },
         run_now: {
           type: 'boolean',
-          description: 'Start a test run right after saving (default false).'
+          description:
+            'Start a trial run right after saving (default false). Set it when the owner wants to see it work; then wait for the result with pipeline_run_status.'
         }
       },
       required: ['name', 'steps']

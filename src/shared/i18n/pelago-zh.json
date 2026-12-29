@@ -556,7 +556,7 @@
           "c6c01ac209": "用手机查看和控制员工与终端"
         },
         "OrchestrationPane": {
-          "9bedd2a6e5": "使编码代理能够通过 Pelago 传递上下文并协调临时子任务"
+          "9bedd2a6e5": "使编码智能体能够通过 Pelago 传递上下文并协调临时子任务"
         },
         "TasksPane": {
           "connectCodeHostDescription": "在「扩展 → 工具与集成」中安装并验证 CLI，以便 Pelago 加载议题",
@@ -695,7 +695,7 @@
             "36a72f0d9e": "在 GitHub 上 Star Pelago",
             "ca529079bf": "注册或移除 Pelago CLI 命令。",
             "327e3fa70d": "Pelago CLI",
-            "244e3fb4c8": "安装 Pelago 技能，以便代理了解如何使用 Pelago CLI。",
+            "244e3fb4c8": "安装 Pelago 技能，以便智能体了解如何使用 Pelago CLI。",
             "79ff46776e": "检查应用更新并安装较新的 Pelago 版本。",
             "agent": "AI 程序",
             "baa263d6d8": "AI 程序",
@@ -1188,7 +1188,7 @@
         },
         "WorktreeCardMeta": {
           "cliCreated": "由 CLI 创建",
-          "cliCreatedFromAgent": "由代理通过 `pelago worktree create` 创建",
+          "cliCreatedFromAgent": "由智能体通过 `pelago worktree create` 创建",
           "cliCreatedFromShell": "通过 `pelago worktree create` 创建"
         },
         "RemoveFolderDialog": {
@@ -1831,7 +1831,7 @@
       "floating": {
         "terminal": {
           "FloatingTerminalPanel": {
-            "8cf80db43b": "设置 Pelago CLI 和代理技能，以便代理可以通过 Pelago 进行协调"
+            "8cf80db43b": "设置 Pelago CLI 和智能体技能，以便智能体可以通过 Pelago 进行协调"
           }
         }
       },
@@ -2107,7 +2107,7 @@
       "emulator": {
         "pane": {
           "MobileEmulatorAgentSetupGuideSteps": {
-            "64fb057667": "教授代理此工作区的 pelago 模拟器命令"
+            "64fb057667": "教授智能体此工作区的 pelago 模拟器命令"
           }
         }
       },
@@ -2165,7 +2165,7 @@
         "dashboard": {
           "popout": {
             "window": {
-              "title": "Pelago 代理看板"
+              "title": "Pelago 智能体看板"
             }
           }
         }
@@ -4494,12 +4494,12 @@
       "minimalTitle": "自定义卡片内容",
       "classicBody": "已在侧栏实时预览。可与经典样式对比，或按需勾选卡片展示字段。",
       "v1Body": "比 PR 聚焦样式更轻盈，已在侧栏实时预览，可随时切换或微调字段。",
-      "minimalBodyGit": "挑选工作区卡片上显示的细节，例如代理状态、PR 或分支名。",
-      "minimalBodyFolder": "挑选工作区卡片上显示的细节，例如代理状态、文件夹路径、端口或备注。",
-      "minimalBodyMixed": "挑选工作区卡片上显示的细节，例如代理状态、PR 或路径。",
+      "minimalBodyGit": "挑选工作区卡片上显示的细节，例如智能体状态、PR 或分支名。",
+      "minimalBodyFolder": "挑选工作区卡片上显示的细节，例如智能体状态、文件夹路径、端口或备注。",
+      "minimalBodyMixed": "挑选工作区卡片上显示的细节，例如智能体状态、PR 或路径。",
       "showOnCards": "卡片展示项",
       "elements": {
-        "agents": "代理状态",
+        "agents": "智能体状态",
         "pr": "PR / MR",
         "branch": "分支",
         "folderPath": "文件夹路径",
@@ -5786,7 +5786,7 @@
     "onboarding": {
       "flow": {
         "agentTerminal": {
-          "subtitle": "Pelago 支持多种主流 CLI 代理，请选择你的团队最常用的默认引擎。"
+          "subtitle": "Pelago 支持多种主流 CLI 智能体，请选择你的团队最常用的默认引擎。"
         },
         "stepTooltip": {
           "windowsTerminal": "Windows 终端"
@@ -6596,7 +6596,7 @@
       "agentComposerPlaceholder": "规划、编写代码，输入 / 调用技能或描述修改需求…",
       "agentModeAria": "Agent 交互模式",
       "agentPickerAria": "选择编码 Agent",
-      "modeAgent": "智能代理 (Agent)",
+      "modeAgent": "智能智能体 (Agent)",
       "modePlan": "规划方案 (Plan)",
       "modeAsk": "只读问答 (Ask)",
       "modeAgentShort": "Agent",
@@ -6609,7 +6609,7 @@
       "configureModelFabric": "前往配置模型路由中心",
       "configureModelFabricShort": "配置",
       "modelRoutingCenter": "模型路由中心",
-      "modelPickerAria": "模型路由中心与代理选择",
+      "modelPickerAria": "模型路由中心与智能体选择",
       "noModelFabricProviders": "暂未配置可用模型源，点击右上角前往配置。",
       "stopResponse": "停止生成",
       "targetLocal": "当前目录",
@@ -6643,15 +6643,15 @@
       "changedFilesCount_other": "{{count}} 个变更文件",
       "insertActiveFileAria": "插入 @{{file}}",
       "insertActiveFileTooltip": "将 @{{file}} 插入提示词",
-      "modeAgentTooltip": "代理模式 — 可编辑文件并运行工作区工具",
+      "modeAgentTooltip": "智能体模式 — 可编辑文件并运行工作区工具",
       "modeAskTooltip": "问答模式 — 只读问答与规划，不修改文件",
       "modePlanTooltip": "规划模式 — 修改前先输出实施方案",
-      "noCodingAgent": "未配置编程代理",
-      "openAgentSettings": "打开代理设置",
+      "noCodingAgent": "未配置编程智能体",
+      "openAgentSettings": "打开智能体设置",
       "promptFolderOverview": "总结此文件夹的文件与目录结构",
       "promptImproveWorkspace": "起草或优化此文件夹中的文档与代码",
       "promptReviewWorkspace": "排查此工作区中的关键问题、TODO 或可改进项",
-      "remoteNeedsExternalCli": "Pelago Direct 仅在本地原生工作区运行。对于远程 SSH 或 WSL 工作区，请在「设置 → 代理」中安装并启用外部编程 CLI（如 Claude Code 或 Codex）。",
+      "remoteNeedsExternalCli": "Pelago Direct 仅在本地原生工作区运行。对于远程 SSH 或 WSL 工作区，请在「设置 → 智能体」中安装并启用外部编程 CLI（如 Claude Code 或 Codex）。",
       "reviewChangesTooltip": "查看当前工作区全部变更的合并 Diff",
       "activeModeAgentHint": "编辑文件与执行工具",
       "activeModePlanHint": "先规划再编辑",
@@ -9907,7 +9907,7 @@
       "enableLabel": "启用本地 Computer Use（桌面操控）",
       "localControlTitle": "本地桌面操控",
       "macMasterDesc": "此 Mac 上本地桌面查看与自动化操控的总开关。",
-      "nonMacMasterDesc": "{{platform}} 没有系统级隐私弹窗；除非明确允许本地代理操作桌面窗口，否则请保持关闭。隔离的员工 CLI 会话始终禁止桌面操控。",
+      "nonMacMasterDesc": "{{platform}} 没有系统级隐私弹窗；除非明确允许本地智能体操作桌面窗口，否则请保持关闭。隔离的员工 CLI 会话始终禁止桌面操控。",
       "platformLinux": "Linux 桌面自动化",
       "platformMac": "macOS 本地桌面控制",
       "platformWindows": "Windows 桌面 UI 自动化",
@@ -9943,7 +9943,7 @@
     "runtime": {
       "projectHostSetupUnsupported": "所选 Pelago 服务器暂不支持项目主机配置，请更新服务器上的 Pelago 后重试。",
       "workspaceRunHostUnsupported": "所选 Pelago 服务器暂不支持指定工作区运行主机，请更新服务器上的 Pelago 后重试。",
-      "agentDetectionNeedsServerUpdate": "请更新此服务器上的 Pelago，以列出该工作区的代理。",
+      "agentDetectionNeedsServerUpdate": "请更新此服务器上的 Pelago，以列出该工作区的智能体。",
       "branchIntentNeedsHostUpdate": "请更新工作区主机上的 Pelago，以复用现有分支或显式创建独立分支。",
       "invalidRemoteQuickCommands": "远端 Pelago 服务器返回了无效的快捷命令。",
       "loadQuickCommandsFailed": "加载快捷命令失败。",

@@ -3,8 +3,13 @@ import { describe, expect, it } from 'vitest'
 import { classifyExecutionGovernanceGate } from './pelago-direct-governance-policy'
 import { isOwnCliRead } from './pelago-direct-own-cli-read'
 
-const decide = (command: string, governancePolicy: 'balanced' | 'approval' = 'balanced') =>
+const decide = (
+  command: string,
+  governancePolicy: 'balanced' | 'approval' = 'balanced',
+  sessionId?: string
+) =>
   classifyExecutionGovernanceGate({
+    ...(sessionId ? { sessionId } : {}),
     toolName: 'run_shell',
     args: { command },
     launchDirectory: 'C:/Users/owner/.orca/bots/chief',
@@ -67,5 +72,14 @@ describe('commands about workflows in a chat', () => {
     }
     expect(decide('pelago bot pipeline upsert --file x.json').mode).toBe('governance_proposal')
     expect(decide('echo pipeline run').mode).toBe('governance_proposal')
+  })
+
+  it('names the tool that makes a workflow once in a chat, then asks the owner about the command', () => {
+    const command = 'pelago bot pipeline upsert --file w.json --reason x'
+    const first = decide(command, 'balanced', 'chat-1')
+    expect(first.mode).toBe('deny')
+    expect(first).toHaveProperty('reason', expect.stringContaining('pipeline_create'))
+    expect(decide(command, 'balanced', 'chat-1').mode).toBe('governance_proposal')
+    expect(decide(command, 'balanced', 'chat-2').mode).toBe('deny')
   })
 })

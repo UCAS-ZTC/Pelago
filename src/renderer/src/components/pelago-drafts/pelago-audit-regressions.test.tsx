@@ -250,7 +250,7 @@ describe('Pillar 1 Track 1 Audit Regressions', () => {
     const memoryTab = screen.getByRole('tab', { name: /Department Memory/i })
     fireEvent.mouseDown(memoryTab, { button: 0 })
     fireEvent.click(memoryTab)
-    const memBox = (await screen.findByLabelText(/Discard Dept MEMORY\.md/i)) as HTMLTextAreaElement
+    const memBox = (await screen.findByLabelText(/Discard Dept department memory/i)) as HTMLTextAreaElement
     await waitFor(() => expect(memBox.value).toBe('initial'))
     fireEvent.change(memBox, { target: { value: 'dirty edit' } })
     expect(deptMemoryScopedDrafts.get(draftScopeKey(['local', dept.deptId]))?.text).toBe('dirty edit')
@@ -279,7 +279,7 @@ describe('Pillar 1 Track 1 Audit Regressions', () => {
         />
       </ConfirmationDialogContext.Provider>
     )
-    const hubBox = (await screen.findByLabelText(/Hub A MEMORY\.md/i)) as HTMLTextAreaElement
+    const hubBox = (await screen.findByLabelText(/Hub A department memory/i)) as HTMLTextAreaElement
     await waitFor(() => expect(hubBox.value).toBe('base'))
     fireEvent.change(hubBox, { target: { value: 'hub dirty' } })
     expect(deptMemoryScopedDrafts.get(draftScopeKey(['local', 'dept-hub-a']))?.text).toBe('hub dirty')
@@ -327,7 +327,7 @@ describe('Pillar 1 Track 1 Audit Regressions', () => {
     render(<ZtcSharedMemoryTab folder="/p15-del" memory={'- Remaining fact\n'} topics={[]} onReload={onReload} />)
     const orphanInput = (await screen.findByLabelText('Edit shared memory fact')) as HTMLInputElement
     expect(orphanInput.value).toBe('Recovered orphan draft')
-    expect(screen.getByRole('button', { name: /Save as new fact/i })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Save as new memory/i })).toBeTruthy()
     unregisterActiveFactEdit('local', '/p15-del', deletedFact)
     clearScopedDraft('fact-edit', delParts)
     cleanup()

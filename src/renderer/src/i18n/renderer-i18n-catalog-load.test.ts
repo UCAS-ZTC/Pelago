@@ -66,8 +66,8 @@ describe('renderer i18n base + Pelago overlay catalog loading', () => {
     )
 
     // Pelago overlay keys must also resolve in Simplified Chinese
-    expect(mod.translate('pelago.vault.title', 'Account & Credential Archive')).toBe(
-      '账号与凭据档案库'
+    expect(mod.translate('pelago.vault.title', 'Passwords & Keys Vault')).toBe(
+      '账号密码与密钥库'
     )
     expect(mod.translate('pelago.dept.newEmployeeBtn', 'New Employee')).toBe('新建员工')
     expect(mod.translate('pelago.meta.localeCode', 'en')).toBe('zh')
@@ -80,16 +80,16 @@ describe('renderer i18n base + Pelago overlay catalog loading', () => {
     expect(mod.translate('bots.templates.executive-secretary.name', 'Executive secretary')).toBe(
       '全能私人秘書'
     )
-    expect(mod.translate('pelago.vault.title', 'Account & Credential Archive')).toBe(
-      '帳號與憑證檔案庫'
+    expect(mod.translate('pelago.vault.title', 'Passwords & Keys Vault')).toBe(
+      '帳號密碼與金鑰庫'
     )
 
     await mod.setRendererUiLanguage('en')
     expect(mod.translate('auto.App.b7a714db1e', 'This page hit an error.')).toBe(
       'This page hit an error.'
     )
-    expect(mod.translate('pelago.vault.title', 'Account & Credential Archive')).toBe(
-      'Account & Credential Archive'
+    expect(mod.translate('pelago.vault.title', 'Passwords & Keys Vault')).toBe(
+      'Passwords & Keys Vault'
     )
 
     await mod.setRendererUiLanguage('zh')
@@ -102,8 +102,8 @@ describe('renderer i18n base + Pelago overlay catalog loading', () => {
     await mod.i18n.reloadResources('zh')
 
     expect(mod.translate('auto.App.b7a714db1e', 'This page hit an error.')).toBe('此页面出现错误')
-    expect(mod.translate('pelago.vault.title', 'Account & Credential Archive')).toBe(
-      '账号与凭据档案库'
+    expect(mod.translate('pelago.vault.title', 'Passwords & Keys Vault')).toBe(
+      '账号密码与密钥库'
     )
     expect(mod.translate('pelago.dept.newEmployeeBtn', 'New Employee')).toBe('新建员工')
   })
