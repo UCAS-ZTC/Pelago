@@ -19,6 +19,7 @@ import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import type { MatterScope } from './pelago-direct-matter-scope'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+import type { WorkflowTestsQuestion } from './pelago-direct-workflow-tests'
 
 const execFileAsync = promisify(execFile)
 
@@ -162,6 +163,9 @@ export type PelagoDirectExecutionGovernanceBridge = {
   }) => Promise<void>
 
   isBotActive?: (botId: string) => boolean
+
+  /** Whether this chat is a step of a workflow that runs the project's tests itself (see mayRunWorkflowTests). */
+  mayRunWorkflowTests?: (question: WorkflowTestsQuestion) => Promise<boolean>
 }
 
 export function resolveGovernanceActorInfo(

@@ -34,6 +34,7 @@ import {
   type VaultProxyPrecheckSuccess
 } from './pelago-direct-vault-precheck'
 import { isPelagoDirectVaultProxyToolName } from './pelago-direct-vault-tool-defs'
+import { isTestOfOwnWorkflow } from './pelago-direct-workflow-tests'
 
 export {
   capturePreExecutionAuditState,
@@ -134,6 +135,10 @@ export async function evaluateExecutionGovernanceGate(
       kind: 'deny',
       reason: 'Execution governance approval bridge is unavailable; refusing unapproved action.'
     }
+  }
+
+  if (governancePolicy !== 'approval' && (await isTestOfOwnWorkflow(call.name, parsedArgs, ctx))) {
+    return { kind: 'approved', governancePolicy }
   }
 
   if (call.name === 'run_shell') {

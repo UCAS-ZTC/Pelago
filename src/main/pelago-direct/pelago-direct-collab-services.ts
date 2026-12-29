@@ -50,6 +50,7 @@ import {
 } from './pelago-direct-collab-teammate-ops'
 import type { PelagoDirectCollabCaller } from './pelago-direct-collab-types'
 import { createPelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance'
+import { mayRunWorkflowTests, type WorkflowTestsQuestion } from './pelago-direct-workflow-tests'
 import { executeOwnerPipelineSlashCommand } from './pelago-direct-pipeline-command'
 
 async function requireVerifiedOwnerBot(
@@ -93,7 +94,10 @@ export function createPelagoDirectCollabServices(
   runtime: OrcaRuntimeService
 ): PelagoDirectCollabServicesWithReply {
   registerPelagoDirectRuntimeRecipientPredicate(runtime)
-  const executionGovernance = createPelagoDirectExecutionGovernanceBridge(runtime)
+  const executionGovernance = {
+    ...createPelagoDirectExecutionGovernanceBridge(runtime),
+    mayRunWorkflowTests: (question: WorkflowTestsQuestion) => mayRunWorkflowTests(runtime, question)
+  }
   return {
     readGovernancePolicy: async () =>
       (await readZtcSharedDefaults().catch(() => null))?.governancePolicy ?? 'approval',
