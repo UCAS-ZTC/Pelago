@@ -24,7 +24,9 @@ describe('commands about workflows in a chat', () => {
       'pelago help bot pipeline',
       'pelago skills list',
       'pelago skills get orca-cli --reference automations',
-      'pelago bot pipeline status prun_1 --json'
+      'pelago bot pipeline status prun_1 --json',
+      'sleep 20; pelago bot pipeline status prun_1 --json',
+      'Start-Sleep -Seconds 30; pelago automations runs --id a-1'
     ]) {
       expect([command, decide(command), decide(command, 'approval')]).toEqual([
         command,
@@ -41,7 +43,10 @@ describe('commands about workflows in a chat', () => {
       'pelago skills install x',
       'pelago skills share --skill x --bundle-name y',
       'pelago bot pipeline upsert --file x.json',
-      'pelago pipelines --help; whoami'
+      'pelago pipelines --help; whoami',
+      'sleep 20; whoami',
+      'sleep 20',
+      'sleep 9999; pelago skills list'
     ]) {
       expect([command, isOwnCliRead(command, { actsForOwner: true, platform: 'win32' })]).toEqual([
         command,
@@ -54,7 +59,7 @@ describe('commands about workflows in a chat', () => {
     for (const command of [
       'pelago bot pipeline run pipe_1 --json',
       'orca bot pipeline run pipe_1',
-      'sleep 20; pelago bot pipeline status prun_1 --json'
+      'sleep 20; pelago bot pipeline run pipe_1'
     ]) {
       const decision = decide(command)
       expect([command, decision.mode]).toEqual([command, 'deny'])

@@ -11,6 +11,8 @@ export function evaluatePipelineGovernanceAccess(params: {
   bots: readonly Bot[]
   departments?: readonly PelagoDepartmentRecord[]
   request: PelagoGovernanceRequest
+  /** The owner asked for it in this chat (see ownerIsAskingInChat). */
+  ownerIsAsking?: boolean
   authMeta: {
     actorKind: 'bot'
     actorBot: Bot
@@ -27,11 +29,21 @@ export function evaluatePipelineGovernanceAccess(params: {
   const hasSubpipeline = Boolean(request.pipelineContainsSubpipeline)
   const hasRemote = Boolean(request.pipelineContainsRemoteAgent)
   const hasUnresolvedSub = Boolean(request.pipelineHasUnresolvedSubpipeline)
-  const hasImOrShared =
-    Boolean(request.pipelineContainsImSink) || Boolean(request.pipelineContainsSharedSink)
+  const hasIm = Boolean(request.pipelineContainsImSink)
+  const hasShared = Boolean(request.pipelineContainsSharedSink)
+  // Employees passing work on, checks between them and a card on Home, by the clock or not: what the owner asked
+  // for in this chat needs no second yes. Commands, files, messages and other computers still do.
+  const isPlainRequest =
+    params.ownerIsAsking === true &&
+    !hasShell &&
+    !hasWriteFile &&
+    !hasIm &&
+    !hasRemote &&
+    !hasSubpipeline &&
+    !hasUnresolvedSub
 
   if (auth.manageEventRules) {
-    if (hasSchedule || hasUnresolvedSub) {
+    if ((hasSchedule || hasUnresolvedSub) && !isPlainRequest) {
       return { verdict: 'propose', ...authMeta, authorizedByBotId: null, delegationId: null }
     }
     return (hasShell || hasWriteFile || hasRemote) && auth.requiresOwnerApprovalForShellRules
@@ -43,8 +55,9 @@ export function evaluatePipelineGovernanceAccess(params: {
     auth.manageScopedEventRules &&
     !hasShell &&
     !hasWriteFile &&
-    !hasImOrShared &&
-    !hasSchedule &&
+    !hasIm &&
+    (!hasShared || (isPlainRequest && request.pipelineSharesOnlyCards === true)) &&
+    (!hasSchedule || isPlainRequest) &&
     !hasSubpipeline &&
     !hasRemote &&
     !hasUnresolvedSub

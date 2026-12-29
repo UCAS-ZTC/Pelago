@@ -450,4 +450,43 @@ describe('pelago-governance-gate security boundaries', () => {
     })
     expect(modeAResult.verdict).toBe('allow')
   })
+
+  it('asks for a second yes only when a workflow the owner asked for does more than pass work on', () => {
+    const verdictFor = (
+      callerBot: typeof LEAD,
+      request: Omit<Parameters<typeof evaluatePelagoGovernanceAccess>[0]['request'], 'action'>,
+      over: { ownerIsAsking?: boolean; policy?: 'balanced' | 'approval' } = {}
+    ) =>
+      evaluatePelagoGovernanceAccess({
+        isOwnerCaller: false,
+        callerBot,
+        turnActsForOwner: true,
+        ownerIsAsking: true,
+        bots: BOTS,
+        policy: 'balanced',
+        activeDelegation: null,
+        ...over,
+        request: { action: 'pipeline.upsert', pipelineOwnerBotId: callerBot.id, pipelineBotTargets: [callerBot.id], ...request }
+      }).verdict
+    const plain = { pipelineContainsSchedule: true, pipelineContainsSharedSink: true, pipelineSharesOnlyCards: true }
+    expect(verdictFor(CHIEF, plain)).toBe('allow')
+    expect(verdictFor(LEAD, plain)).toBe('allow')
+    expect(verdictFor(CHIEF, plain, { ownerIsAsking: false })).toBe('propose')
+    expect(verdictFor(LEAD, plain, { ownerIsAsking: false })).toBe('deny')
+    expect(verdictFor(CHIEF, plain, { policy: 'approval' })).toBe('propose')
+    // The company's memory, commands, files, messages and other computers are more than that.
+    expect(verdictFor(LEAD, { ...plain, pipelineSharesOnlyCards: false })).toBe('deny')
+    for (const more of [
+      { pipelineContainsShell: true },
+      { pipelineContainsWriteFile: true },
+      { pipelineContainsRemoteAgent: true },
+      { pipelineContainsImSink: true },
+      { pipelineHasUnresolvedSubpipeline: true }
+    ]) {
+      expect([more, verdictFor(CHIEF, { ...plain, ...more })]).toEqual([more, 'propose'])
+      expect([more, verdictFor(LEAD, { ...plain, ...more })]).toEqual([more, 'deny'])
+    }
+    expect(verdictFor(LEAD, { ...plain, pipelineBotTargets: ['someone-elsewhere'] })).toBe('deny')
+    expect(verdictFor(WORKER, plain)).toBe('deny')
+  })
 })

@@ -163,7 +163,8 @@ export async function executeDirectPipelineCollabTool(
       return services.getPipelineRunStatus(caller, {
         runId: optBoundedStr(args, 'run_id', 120),
         pipelineId: optBoundedStr(args, 'pipeline_id', 120),
-        limit: optBoundedInt(args, 'limit', 1, 25)
+        limit: optBoundedInt(args, 'limit', 1, 25),
+        waitSeconds: parseOptionalBoundedInt(args, 'wait_seconds', 0, 120)
       })
   }
 }

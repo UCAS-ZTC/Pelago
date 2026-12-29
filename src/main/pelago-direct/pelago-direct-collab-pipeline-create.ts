@@ -16,6 +16,7 @@ import {
   normalizeHostDigestLocale,
   resolveHostDigestLocale
 } from '../bots/pelago-org/pelago-operating-digest-labels'
+import { ownerIsAskingInChat } from '../bots/pelago-org/pelago-unattended-work'
 import { PELAGO_MAX_SCHEDULED_PIPELINES } from '../bots/pelago-pipelines/pelago-pipeline-scheduler'
 import {
   analyzePipelineSecurityScope,
@@ -180,6 +181,7 @@ export async function createCollabPipeline(
     isOwnerCaller: false,
     callerBot,
     turnActsForOwner: true,
+    ownerIsAsking: ownerIsAskingInChat(runtime, sessionId, activeDelegation),
     bots,
     departments,
     policy: defaults?.governancePolicy ?? 'approval',
@@ -190,6 +192,7 @@ export async function createCollabPipeline(
       pipelineContainsWriteFile: hasWriteFile,
       pipelineContainsImSink: hasIm,
       pipelineContainsSharedSink: hasSharedSink,
+      pipelineSharesOnlyCards: !JSON.stringify(existing?.rootNode ?? null).includes('append_memory'),
       pipelineContainsSchedule: hasSchedule,
       pipelineContainsSubpipeline: hasSubpipeline,
       pipelineContainsRemoteAgent: hasRemote,
@@ -216,7 +219,7 @@ export async function createCollabPipeline(
     requiresWorkspace: false,
     schedule: built.schedule,
     maxTotalCostUsd: existing?.maxTotalCostUsd ?? 2,
-    maxDurationMs: existing?.maxDurationMs ?? 10 * 60_000,
+    maxDurationMs: existing?.maxDurationMs ?? 30 * 60_000,
     maxConcurrentRuns: existing?.maxConcurrentRuns ?? 2,
     cooldownMs: existing?.cooldownMs ?? 0,
     ownerBotId: callerBot.id,

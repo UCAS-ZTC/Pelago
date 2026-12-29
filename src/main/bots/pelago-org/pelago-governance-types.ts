@@ -48,6 +48,8 @@ export type PelagoGovernanceRequest = {
   pipelineContainsImSink?: boolean
   /** True when a pipeline definition writes to shared cards or company/department memory. */
   pipelineContainsSharedSink?: boolean
+  /** What it shares are cards on Home only, never the company's memory. */
+  pipelineSharesOnlyCards?: boolean
   /** True when a pipeline definition has an enabled autonomous cron schedule. */
   pipelineContainsSchedule?: boolean
   /** True when a pipeline definition invokes another subpipeline. */

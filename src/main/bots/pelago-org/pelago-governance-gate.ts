@@ -302,6 +302,7 @@ export function evaluatePelagoGovernanceAccess(
       bots: input.bots,
       departments: input.departments,
       request: input.request,
+      ownerIsAsking: input.ownerIsAsking,
       authMeta,
       direct,
       deny

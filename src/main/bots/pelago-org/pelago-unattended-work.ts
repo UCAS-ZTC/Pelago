@@ -36,3 +36,13 @@ export function scheduledTaskOfChat(
   const task = run && sources.requireStore().listAutomations?.().find(({ id }) => id === run.automationId)
   return task?.name ?? null
 }
+
+/** Whether the owner is asking for this themselves in this chat: no scheduled task and no task from a manager is
+ *  what the chat is working on. Only for a turn already known to act for the owner. */
+export function ownerIsAskingInChat(
+  sources: Pick<Sources, 'listAutomationRuns'>,
+  sessionId: string,
+  activeDelegation: unknown
+): boolean {
+  return !activeDelegation && !isRunningScheduledTask(sources, sessionId)
+}

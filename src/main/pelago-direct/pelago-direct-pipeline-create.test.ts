@@ -58,6 +58,8 @@ function makeHarness(options: {
   bots: Bot[]
   uiLanguage?: string
   startRunResult?: { runId: string; pipelineId: string; status: string }
+  /** A chat a scheduled task is running in: nobody is asking there. */
+  scheduledIn?: string
 }) {
   const pipeStore = PelagoPipelinesStore.open(':memory:')
   const pipeRemote = inProcessPelagoPipelines(() => pipeStore)
@@ -80,6 +82,8 @@ function makeHarness(options: {
       getSettings: () => ({ uiLanguage: options.uiLanguage ?? 'zh' })
     },
     listFolderWorkspaces: () => [],
+    listAutomationRuns: () =>
+      options.scheduledIn ? [{ chatSessionId: options.scheduledIn, status: 'dispatched' }] : [],
     lookAround: {
       botOfLook: () => null,
       botOfTidyUp: () => null
@@ -367,16 +371,46 @@ describe('pipeline_create native tool', () => {
     }
   })
 
-  it('queues an owner approval proposal without saving directly when approval policy or schedule applies', async () => {
+  it('saves a scheduled workflow with a card on Home at once when the owner asked for it in the chat', async () => {
+    const chief = makeBot('chief', '总助', 'chief')
+    const lead = makeBot('lead', '组长', 'lead', { managerBotId: 'chief' })
+    const wang = makeBot('wang', '小王', 'member', { managerBotId: 'lead' })
+    const harness = makeHarness({ bots: [chief, lead, wang], uiLanguage: 'zh' })
+    const defaultsSpy = vi
+      .spyOn(ztcDefaultsMod, 'readZtcSharedDefaults')
+      .mockResolvedValue({ governancePolicy: 'balanced' } as never)
+    try {
+      for (const [bot, name] of [[chief, '每日晨报'], [lead, '组内晨报']] as const) {
+        const made = await createCollabPipeline(
+          harness.runtime,
+          bot,
+          `sess-${bot.id}`,
+          parseCreatePipelineArgs({
+            name,
+            steps: [{ employee: '小王', task: '写今日晨报' }],
+            schedule: '0 9 * * 1-5'
+          })
+        )
+        expect([name, made.proposed]).toEqual([name, false])
+      }
+      expect(await harness.orgRemote.listProposals()).toHaveLength(0)
+      expect(await harness.pipeRemote.listDefinitions(false)).toHaveLength(2)
+    } finally {
+      defaultsSpy.mockRestore()
+      harness.dispose()
+    }
+  })
+
+  it('queues an owner approval proposal without saving directly under the approval policy, or for a schedule nobody asked for', async () => {
     const chief = makeBot('chief', '总助', 'chief')
     const wang = makeBot('wang', '小王', 'member', { managerBotId: 'chief' })
-    const harness = makeHarness({ bots: [chief, wang], uiLanguage: 'zh' })
+    const harness = makeHarness({ bots: [chief, wang], uiLanguage: 'zh', scheduledIn: 'sess-chief' })
     const defaultsSpy = vi
       .spyOn(ztcDefaultsMod, 'readZtcSharedDefaults')
       .mockResolvedValue({ governancePolicy: 'balanced' } as never)
 
     try {
-      // Schedule forces owner approval even under balanced policy
+      // A scheduled task that makes another one: the owner agrees first, even under the balanced policy.
       const proposed = await createCollabPipeline(
         harness.runtime,
         chief,
@@ -436,7 +470,7 @@ describe('pipeline_create native tool', () => {
     const lead = makeBot('lead', '组长', 'lead', { managerBotId: 'chief' })
     const sub = makeBot('sub', '小王', 'member', { managerBotId: 'lead' })
     const outsider = makeBot('out', '小赵', 'member', { managerBotId: 'chief' })
-    const harness = makeHarness({ bots: [chief, lead, sub, outsider], uiLanguage: 'zh' })
+    const harness = makeHarness({ bots: [chief, lead, sub, outsider], uiLanguage: 'zh', scheduledIn: 'sess-lead' })
     const defaultsSpy = vi
       .spyOn(ztcDefaultsMod, 'readZtcSharedDefaults')
       .mockResolvedValue({ governancePolicy: 'balanced' } as never)
@@ -456,7 +490,7 @@ describe('pipeline_create native tool', () => {
       expect(leadOk.proposed).toBe(false)
       expect(await harness.pipeRemote.listDefinitions(false)).toHaveLength(1)
 
-      // Lead cannot publish shared Home card (requires Chief/manageEventRules) or target outside subtree
+      // Unasked, a lead puts nothing on Home; and never plans work for people of another team.
       await expect(
         createCollabPipeline(
           harness.runtime,

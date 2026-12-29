@@ -190,12 +190,9 @@ export function formatWorkflowOutcomeText(args: {
           : `Where to find it: ${where}`
   )
   if (!proposed && runId) {
+    // For the model, not the owner: it names a tool.
     lines.push(
-      locale === 'zh'
-        ? `已开始试跑，运行编号：${runId}。它正在后台运行，可在「${where}」或用状态查询工具查看进度。`
-        : locale === 'zh-Hant'
-          ? `已開始試跑，執行編號：${runId}。它正在背景執行，可在「${where}」或用狀態查詢工具查看進度。`
-          : `Test run started (run ID: ${runId}). It is running in the background; check progress under ${where} or with pipeline_run_status.`
+      `A trial run has started. Now call pipeline_run_status with run_id "${runId}" and wait_seconds 120, then tell the owner what came out. If it is still running after that, say so and where to see it.`
     )
   } else if (!proposed && runNowRequested && runError) {
     lines.push(

@@ -142,6 +142,7 @@ export type PelagoDirectCollabServices = {
       runId?: string
       pipelineId?: string
       limit?: number
+      waitSeconds?: number
     }
   ) => Promise<Record<string, unknown>>
   readSharedMemory: (

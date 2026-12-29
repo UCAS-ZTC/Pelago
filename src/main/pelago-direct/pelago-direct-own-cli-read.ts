@@ -14,9 +14,13 @@ type OwnCliReadScope = {
   readOnlyMode?: ReadOnlySessionMode | null
 }
 
+/** Waiting a little before a look, as in `sleep 30; pelago automations runs`. */
+const WAIT_FIRST_RE = /^\s*(?:sleep|start-sleep(?:\s+-s(?:econds)?)?)\s+\d{1,3}\s*(?:;|&&)\s*/i
+
 /** Whether every part of the command only views, in every shell it may run in. `gh` contacts GitHub
  *  as the owner, so it counts only in a look, which nobody watches and which may read nothing else. */
-export function isOwnCliRead(command: string, scope: OwnCliReadScope): boolean {
+export function isOwnCliRead(raw: string, scope: OwnCliReadScope): boolean {
+  const command = raw.replace(WAIT_FIRST_RE, '')
   const runsOnlyAllowedPrograms =
     scope.readOnlyMode === 'look-around' ? runsOnlyOwnCliOrGh : runsOnlyOwnCli
   return (
