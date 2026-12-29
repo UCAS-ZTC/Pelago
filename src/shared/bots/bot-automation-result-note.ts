@@ -23,6 +23,10 @@ export type AutomationResultNote = {
   at: number
   /** The person's message (client message id) the agent read this with; absent until then. */
   readWith?: string
+  /** True when the owner manually clicked "Run now". */
+  manual?: true
+  /** True when somebody stopped the run; the note stays quiet without alerting the owner. */
+  stopped?: true
 }
 
 /** Only a run's last message is kept; a longer one ends with "…". */
@@ -119,7 +123,9 @@ export function readAutomationResultNote(value: unknown): AutomationResultNote |
     (note.outcome !== 'finished' && note.outcome !== 'couldNotFinish') ||
     typeof note.at !== 'number' ||
     (note.sessionId !== undefined && typeof note.sessionId !== 'string') ||
-    (note.readWith !== undefined && typeof note.readWith !== 'string')
+    (note.readWith !== undefined && typeof note.readWith !== 'string') ||
+    (note.manual !== undefined && note.manual !== true) ||
+    (note.stopped !== undefined && note.stopped !== true)
   ) {
     return null
   }
@@ -133,7 +139,9 @@ export function readAutomationResultNote(value: unknown): AutomationResultNote |
     outcome: note.outcome,
     result: String(note.result),
     at: note.at,
-    ...(typeof note.readWith === 'string' ? { readWith: note.readWith } : {})
+    ...(typeof note.readWith === 'string' ? { readWith: note.readWith } : {}),
+    ...(note.manual === true ? { manual: true as const } : {}),
+    ...(note.stopped === true ? { stopped: true as const } : {})
   }
 }
 

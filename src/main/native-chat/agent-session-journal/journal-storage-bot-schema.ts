@@ -34,7 +34,9 @@ export const storedAutomationResultNote = lazyZodSchema(() =>
     outcome: z.string(),
     result: z.string(),
     at: z.number(),
-    readWith: text
+    readWith: text,
+    manual: z.literal(true).optional(),
+    stopped: z.literal(true).optional()
   })
 )
 

@@ -36,13 +36,14 @@ export async function leave(
   deps: BotRunNoteDependencies,
   result: BotRunResult,
   outcome: AutomationResultNote['outcome'],
-  text: string
+  text: string,
+  options?: { stopped?: true }
 ): Promise<{ error?: string }> {
   if (!takesNote(result.target)) {
     return {}
   }
   try {
-    await deps.noteToChat(result.bot, botRunResultNote(result, outcome, text))
+    await deps.noteToChat(result.bot, botRunResultNote(result, outcome, text, options))
     return {}
   } catch (error) {
     console.warn('[bots] could not add a run result note to the Chat', error)
@@ -56,14 +57,28 @@ export async function leaveStopped(
   result: BotRunResult
 ): Promise<{ status: 'dispatch_failed' } & AutomationRunFailure> {
   const stopped = automationRunFailure('stopped')
-  await leave(deps, result, 'couldNotFinish', stopped.error)
+  await leave(deps, result, 'couldNotFinish', stopped.error, { stopped: true })
   return { status: 'dispatch_failed', ...stopped }
+}
+
+/** Leaves a couldNotFinish note in Home Chat when the target takes a note; returns true when the note was written. */
+export async function leaveFailure(
+  deps: BotRunNoteDependencies,
+  result: BotRunResult,
+  text: string
+): Promise<boolean> {
+  if (!takesNote(result.target)) {
+    return false
+  }
+  const outcome = await leave(deps, result, 'couldNotFinish', text)
+  return !outcome.error
 }
 
 function botRunResultNote(
   { automation, bot, run, sessionId }: BotRunResult,
   outcome: AutomationResultNote['outcome'],
-  result: string
+  result: string,
+  options?: { stopped?: true }
 ): AutomationResultNote {
   return makeAutomationResultNote({
     automationId: automation.id,
@@ -74,7 +89,9 @@ function botRunResultNote(
     trigger: hasAutomationSchedule(automation) ? 'schedule' : 'event',
     outcome,
     result,
-    at: Date.now()
+    at: Date.now(),
+    ...(run.trigger === 'manual' ? { manual: true as const } : {}),
+    ...(options?.stopped ? { stopped: true as const } : {})
   })
 }
 
@@ -82,11 +99,17 @@ export function runtimeNoteToChat(
   runtime: OrcaRuntimeService,
   chats: ReturnType<typeof runtimeBotChats>
 ): BotRunNoteDependencies['noteToChat'] {
-  return async (bot, note) =>
-    writeStructuredAgentSessionOrcaNote(
+  return async (bot, note) => {
+    // A bot deleted while a run was in flight has no Home Chat left; skip without crashing.
+    const liveBot = runtime.bots.list().find((entry) => entry.id === bot.id)
+    if (!liveBot) {
+      return
+    }
+    await writeStructuredAgentSessionOrcaNote(
       await requireStructuredHost(runtime),
-      await chats.ensure(bot.id),
+      await chats.ensure(liveBot.id),
       automationResultNoteClientMessageId(note.runId),
       automationResultNoteBody(note)
     )
+  }
 }

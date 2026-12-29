@@ -247,9 +247,9 @@ export class StructuredAgentSessionClientDelivery {
     return journal ? this.currentWork(sessionId, journal, options?.signal) : null
   }
 
-  publishRestored = (sessionId: string): void => {
+  publishRestored = (sessionId: string): void | Promise<void> => {
     this.publications?.publish(sessionId, 'reset')
-    this.statusFeed.publish(sessionId, undefined, { replay: true }, (projection) =>
+    return this.statusFeed.publish(sessionId, undefined, { replay: true }, (projection) =>
       this.turnCompletionFeed.observeProjection(sessionId, projection, { historical: true })
     )
   }

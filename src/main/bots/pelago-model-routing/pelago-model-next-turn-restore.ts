@@ -135,7 +135,11 @@ export function scheduleNextTurnModelRestore(
           cleanup()
           return
         }
-        if (event.type !== 'completion' || event.completion.sessionId !== sessionId) {
+        if (
+          event.type !== 'completion' ||
+          event.completion.sessionId !== sessionId ||
+          event.completion.automationResult
+        ) {
           return
         }
         if (skipCallingTurn) {

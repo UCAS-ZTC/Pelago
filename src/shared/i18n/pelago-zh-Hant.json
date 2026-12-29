@@ -11508,6 +11508,15 @@
       "revokedToast": "已收回，以後這件事會再問你。",
       "revokeFailed": "沒能收回，請重試。",
       "employeeCountLink": "有 {{count}} 件事不用問你"
+    },
+    "notifications": {
+      "automationResult": {
+        "title": "{{bot}} · {{automation}}",
+        "fallbackTitle": "排程任務",
+        "finishedBody": "新結果已送達。",
+        "couldNotFinishWithReason": "未能完成：{{reason}}",
+        "couldNotFinish": "這項任務未能完成。"
+      }
     }
   },
   "crashReport": {

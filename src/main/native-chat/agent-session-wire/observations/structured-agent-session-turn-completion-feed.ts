@@ -257,7 +257,7 @@ export class StructuredAgentSessionTurnCompletionFeed {
       }
       baseline.held = { kind: request.kind, id: request.id, heard: new Set() }
       return {
-        completion: this.completionOf(sessionId, session, state, request.id, 'success'),
+        completion: this.completionOf(sessionId, session, state, request, 'success'),
         held: baseline.held.heard
       }
     }
@@ -267,7 +267,7 @@ export class StructuredAgentSessionTurnCompletionFeed {
       return null
     }
     return {
-      completion: this.completionOf(sessionId, session, state, request.id, request.outcome),
+      completion: this.completionOf(sessionId, session, state, request, request.outcome),
       ...(baseline.held && sameMark(baseline.held, request) ? { heard: baseline.held.heard } : {})
     }
   }
@@ -276,13 +276,13 @@ export class StructuredAgentSessionTurnCompletionFeed {
     sessionId: string,
     session: CompletionFeedSession,
     state: StructuredAgentSessionStatusState,
-    turnId: string,
+    request: StructuredAgentSessionLatestRequest,
     outcome: AgentSessionTurnCompletion['outcome']
   ): AgentSessionTurnCompletion {
     return {
       scope: session.params.location,
       sessionId,
-      turnId,
+      turnId: request.id,
       outcome,
       completedAt: this.deps.now(),
       reason: 'turn-end' as const,
@@ -296,7 +296,8 @@ export class StructuredAgentSessionTurnCompletionFeed {
           }
         : {}),
       ...(state.turnFailure ? { failure: state.turnFailure } : {}),
-      ...(state.quiet ? { quiet: true as const } : {})
+      ...(state.quiet ? { quiet: true as const } : {}),
+      ...(request.automationResult ? { automationResult: request.automationResult } : {})
     }
   }
 
