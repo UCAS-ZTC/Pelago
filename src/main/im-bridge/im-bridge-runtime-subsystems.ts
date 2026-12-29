@@ -125,7 +125,9 @@ export function createImBridgeSubsystems(args: {
     deliverNotice: async (input) => {
       await transports.deliverNotice(input)
     },
-    collectSecrets
+    collectSecrets,
+    getLocale: () => resolveRuntimeDigestLocale(args.runtime()),
+    botName: (botId) => args.runtime().bots.list().find((bot) => bot.id === botId)?.name ?? null
   })
 
   briefingScheduler = createRuntimeImBridgeBriefingScheduler({

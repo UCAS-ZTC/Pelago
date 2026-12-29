@@ -296,7 +296,7 @@ describe('Phase 3 Audit Regressions: Channel-Scoped Tokens, Non-Hijack Text Rout
     } as unknown as ZtcEventEnvelope)
 
     await vi.waitFor(() => expect(pushed).toHaveLength(1))
-    expect(pushed[0]?.title).toContain('pipeline.run.failed')
+    expect(pushed[0]?.title).toBe('Workflow did not finish · SOP-A')
     expect(pushed[0]?.body).toContain('Final delivery error')
     eventPush.dispose()
   })
