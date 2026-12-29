@@ -9,7 +9,6 @@ import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { startFakeUpstreamServer } from '../../e2e/pelago/pelago-cdp-harness.mjs'
 import {
-  getExeVersion,
   locateInstalledExe,
   resolveInstaller,
   silentInstall
@@ -151,13 +150,16 @@ async function update() {
   const older = silentInstall(
     resolveInstaller({ releaseTag: values['from-release'], assetPattern: '*windows-setup.exe' })
   )
+  const [olderName] = footprint().apps
   const before = await start(older.exePath)
   const company = await buildOlderCompany(before, model)
   await before.quit()
 
   const newer = silentInstall(setup, { updated: true })
   checkInstalled(newer)
-  expect(newer.version !== older.version, `updated from ${older.version} to ${getExeVersion(newer.exePath)}`)
+  // Right after a release a test build has the same file version, so the full name in "Installed apps" decides.
+  const [newerName] = footprint().apps
+  expect(newerName !== olderName, `updated from ${olderName} to ${newerName}`)
   const after = await start(newer.exePath)
   await checkCompanyAfterUpdate(after, model, company)
   expectNoErrors(after)
