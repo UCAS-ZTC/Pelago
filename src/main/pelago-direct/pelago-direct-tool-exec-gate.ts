@@ -22,6 +22,7 @@ import {
   readDirectArgStr,
   resolveFileTargetForAudit
 } from './pelago-direct-tool-exec-audit'
+import { serverGate, serverMatterKey } from './pelago-direct-server-governance'
 import { standingApprovalOf, vaultMatterKeyOf, withApprovalBasis } from './pelago-direct-standing-approval'
 import {
   buildExecutionApprovalRequest,
@@ -103,7 +104,8 @@ export async function evaluateExecutionGovernanceGate(
       isIsolatedGitWorktree = preGitCheck !== null
     }
   }
-  const decision = classifyExecutionGovernanceGate({
+  const { server, onServer } = await serverGate(call.name, parsedArgs, ctx, governancePolicy)
+  const decision = onServer ?? classifyExecutionGovernanceGate({
     toolName: call.name,
     args: parsedArgs,
     sessionId: ctx.sessionId,
@@ -236,18 +238,14 @@ export async function evaluateExecutionGovernanceGate(
     domain: extractWebAccessProposalFields(call.name, parsedArgs).domain,
     mcpMeta,
     vaultMatterKey: vaultMatterKeyOf(precheckedVault, governancePolicy),
+    serverMatterKey: serverMatterKey(server, governancePolicy),
     filePath,
     fileIrreversible: preApprovalSnap === null || preApprovalSnap.irreversible === true,
     scope: ctx
   })
   const standing = await standingApprovalOf({ bridge, sessionId: ctx.sessionId, matterScope, mcpMeta, governancePolicy, vault: precheckedVault })
   const diffPreview = resolvedFile
-    ? await buildPreApprovalFileDiffPreview(
-        call.name,
-        parsedArgs,
-        resolvedFile.absPath,
-        resolvedFile.displayPath
-      )
+    ? await buildPreApprovalFileDiffPreview(call.name, parsedArgs, resolvedFile.absPath, resolvedFile.displayPath)
     : undefined
 
   const browserFields = extractBrowserActionProposalFields(call.name, parsedArgs, ctx.sessionId)
@@ -263,6 +261,7 @@ export async function evaluateExecutionGovernanceGate(
     preApprovalSnap,
     preGitCheck,
     precheckedVault,
+    server,
     precheckedA2a,
     browserFields,
     diffPreview,
@@ -300,6 +299,7 @@ export async function evaluateExecutionGovernanceGate(
     isAuthorizedSharedDeliverableMutation,
     browserFields,
     precheckedVault,
+    server,
     precheckedA2a,
     resolvedFile,
     preApprovalSnap,

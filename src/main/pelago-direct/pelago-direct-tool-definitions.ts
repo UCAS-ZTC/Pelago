@@ -31,6 +31,8 @@ export const PELAGO_DIRECT_TOOL_NAMES = [
   'web_fetch',
   'vault_list_credentials',
   'vault_http_request',
+  'server_run',
+  'server_copy',
   'browser_open',
   'browser_snapshot',
   'browser_click',

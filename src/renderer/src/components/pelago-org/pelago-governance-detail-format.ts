@@ -97,9 +97,8 @@ export function extractGovernanceDetailHint(
   const target = meaningfulTarget(record.targetId)
 
   switch (record.action) {
-    case 'shared_soul.set': {
+    case 'shared_soul.set':
       return cleanSnippet(payload?.text) ?? cleanSnippet(after?.text) ?? 'SOUL.md'
-    }
     case 'shared_defaults.set': {
       const defaultsObj = readNestedObject(payload, 'defaults') ?? readNestedObject(after, 'defaults')
       const keys = defaultsObj ? Object.keys(defaultsObj).slice(0, 3) : []
@@ -184,9 +183,8 @@ export function extractGovernanceDetailHint(
     }
     case 'department.upsert':
     case 'department.delete':
-    case 'department.assign': {
+    case 'department.assign':
       return departmentName(payload, after, before) ?? extractQuotedName(strippedSummary) ?? target
-    }
     case 'group_meta.set': {
       const kind = cleanSnippet(payload?.kind) ?? cleanSnippet(after?.kind)
       return kind && target ? `${target} (${kind})` : (target ?? kind)
@@ -223,6 +221,8 @@ export function extractGovernanceDetailHint(
       const subj = cleanSnippet(after?.commitSubject, 48)
       return branch && subj ? `${branch} · ${subj}` : (branch ?? cleanSnippet(payload?.command, 56) ?? target)
     }
+    case 'exec.server':
+      return target
     case 'exec.shell':
       return cleanSnippet(payload?.command, 64) ?? cleanSnippet(after?.command, 64) ?? target
     case 'exec.mcp_tool': {

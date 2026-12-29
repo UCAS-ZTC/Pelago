@@ -129,7 +129,8 @@ export async function dispatchDirectCollabToolCall(args: {
       readonlyAllowedFiles: ctx.readonlyAllowedFiles,
       interactionMode: liveCtx.interactionMode,
       pinnedA2aAnchor,
-      signal: jobSignal
+      signal: jobSignal,
+      onNotice: ctx.emitApprovalWaitNotice
     })
   const collabUntrustedLabel =
     toolName === 'a2a_delegate' ? 'External A2A peer response' : undefined
@@ -215,6 +216,7 @@ export async function dispatchDirectSandboxedToolCall(args: {
     toolName === 'web_fetch' ||
     toolName === 'web_search' ||
     toolName === 'vault_http_request' ||
+    toolName.startsWith('server_') ||
     toolName.startsWith('browser_')
       ? `External ${toolName} output`
       : undefined

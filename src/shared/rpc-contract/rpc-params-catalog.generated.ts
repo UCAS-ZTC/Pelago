@@ -1317,6 +1317,13 @@ import {
 } from '../support/pelago-support-contract'
 import { NetworkPortForwardAttachParams } from '../workspace/ports/port-forward-loopback-host'
 import {
+  PelagoCompanyToolListParams,
+  PelagoCompanyToolSaveParams,
+  PelagoCompanyToolTryParams,
+  PelagoDropKeptSecretsParams,
+  PelagoKeepSecretsParams
+} from '../ztc-bots/pelago-company-tool'
+import {
   PelagoBrowserClearSessionParams,
   PelagoBrowserListProfilesParams,
   PelagoBrowserOpenLoginParams,
@@ -1685,6 +1692,9 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.chats.search': BotChatSearch,
   'bots.chats.seen': BotChatsSeen,
   'bots.chats.unseen': null,
+  'bots.companyTool.list': PelagoCompanyToolListParams,
+  'bots.companyTool.save': PelagoCompanyToolSaveParams,
+  'bots.companyTool.try': PelagoCompanyToolTryParams,
   'bots.composio.add': ComposioBot,
   'bots.composio.app': ComposioApp,
   'bots.composio.apps': ComposioApps,
@@ -1865,6 +1875,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.vault.audit': PelagoVaultAuditParams,
   'bots.vault.copySecret': PelagoVaultCopyParams,
   'bots.vault.delete': PelagoVaultDeleteParams,
+  'bots.vault.dropKeptSecrets': PelagoDropKeptSecretsParams,
+  'bots.vault.keepSecrets': PelagoKeepSecretsParams,
   'bots.vault.list': PelagoVaultListParams,
   'bots.vault.revealSecret': PelagoVaultRevealParams,
   'bots.vault.testConnectivity': PelagoVaultTestConnectivityParams,

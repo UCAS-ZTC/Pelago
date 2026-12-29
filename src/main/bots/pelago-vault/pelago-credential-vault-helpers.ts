@@ -37,6 +37,7 @@ export function projectBotVaultMeta(entry: StoredVaultEntry): PelagoCredentialVa
     serviceName: clean(entry.serviceName),
     loginIdentifier: clean(entry.loginIdentifier),
     url: safeUrl ? clean(safeUrl) : null,
+    ...(entry.toolServer ? { isToolServerKey: true as const } : {}),
     ...(entry.howToUse ? { howToUse: clean(entry.howToUse) } : {}),
     ...(entry.proxy
       ? {
@@ -56,7 +57,8 @@ export function projectBotVaultMeta(entry: StoredVaultEntry): PelagoCredentialVa
           }
         }
       : {}),
-    ...(entry.standingCalls ? { standingCalls: entry.standingCalls.map((call) => ({ ...call })) } : {})
+    ...(entry.standingCalls ? { standingCalls: entry.standingCalls.map((call) => ({ ...call })) } : {}),
+    ...(entry.computer ? { computer: { ...entry.computer } } : {})
   }
 }
 
@@ -68,6 +70,8 @@ export function toVaultSummary(entry: StoredVaultEntry): PelagoCredentialVaultSu
     authorizedDepartmentIds: [...entry.authorizedDepartmentIds],
     authorizedBotIds: [...entry.authorizedBotIds],
     ...(entry.standingCalls ? { standingCalls: entry.standingCalls.map((call) => ({ ...call })) } : {}),
+    ...(entry.toolServer ? { toolServer: { ...entry.toolServer } } : {}),
+    ...(entry.computer ? { computer: { ...entry.computer } } : {}),
     ...(entry.proxy
       ? {
           proxy: {
@@ -101,6 +105,24 @@ export function pushVaultAudit(
   if (payload.audits.length > VAULT_MAX_AUDITS) {
     payload.audits.length = VAULT_MAX_AUDITS
   }
+}
+
+/** False, and nothing changed, when the entry is no longer the one the service renewed its token for. */
+export function takeRotatedRefreshToken(
+  entry: StoredVaultEntry,
+  input: { expectedUpdatedAt: number; rotatedRefreshToken: string; expectedPreviousRefreshToken?: string | null }
+): boolean {
+  const { expectedPreviousRefreshToken: previous } = input
+  if (
+    entry.updatedAt !== input.expectedUpdatedAt ||
+    entry.proxy?.authScheme !== 'oauth2_refresh_token' ||
+    entry.secondarySecret === input.rotatedRefreshToken ||
+    (previous !== undefined && (entry.secondarySecret?.trim() ?? null) !== (previous?.trim() ?? null))
+  ) {
+    return false
+  }
+  entry.secondarySecret = input.rotatedRefreshToken
+  return true
 }
 
 export function pruneAclInVaultPayload(

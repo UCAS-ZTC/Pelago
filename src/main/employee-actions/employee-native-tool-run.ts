@@ -57,12 +57,18 @@ export function argsFromFile(tool: PelagoEmployeeTool, text: string): Record<str
       const value = parsed(text)
       return !Array.isArray(value) && 'spec' in value ? value : { spec: value }
     }
-    case 'vault_http_request': {
+    case 'vault_http_request':
+    case 'server_run':
+    case 'server_copy': {
       const value = parsed(text)
       if (Array.isArray(value)) {
         throw new Error('The file given with --from must hold one request as a JSON object.')
       }
       return value
+    }
+    case 'company_tool_add': {
+      const value = parsed(text)
+      return !Array.isArray(value) && 'draft' in value ? { draft: value.draft } : { draft: value }
     }
     default:
       throw new Error(`"${tool}" takes nothing from a file.`)

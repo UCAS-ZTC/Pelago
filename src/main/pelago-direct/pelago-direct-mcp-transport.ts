@@ -90,6 +90,7 @@ export function shouldAllowPrivateMcpNetwork(
 
 export type DirectMcpTransportContext = {
   server: BotToolServer
+  serverId?: string | null
   hostFolder: string
   credentialScope?: 'host' | 'bot'
   allowHostRelay?: boolean
@@ -179,6 +180,7 @@ export async function createDirectMcpTransport(
   }
   const vaultBindings = await resolveDirectMcpVaultBindings({
     server,
+    serverId: ctx.serverId,
     scope,
     hostFolder: ctx.hostFolder,
     botFolder: ctx.botFolder,
@@ -272,7 +274,7 @@ export async function createDirectMcpTransport(
     throw new Error('Vault permissions changed before spawning MCP stdio server.')
   }
   const child = spawnProcess({
-    program, args: [...server.args], cwd, env, stdio: 'pipe', detached: process.platform !== 'win32', timeoutMs: null
+    program, args: [...(vaultBindings.stdioArgs ?? server.args)], cwd, env, stdio: 'pipe', detached: process.platform !== 'win32', timeoutMs: null
   })
   const baseSecrets = [...(ctx.vaultSecrets ?? []), ...Object.values(effectiveStdioEnv ?? {}).filter((v) => v.length >= 6)]
   const scrubChildLine = (raw: string): string =>

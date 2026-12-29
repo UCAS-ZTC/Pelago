@@ -31,7 +31,9 @@ const DESKTOP_ONLY_PROPOSAL_ACTIONS: ReadonlySet<PelagoGovernanceAction> = new S
   'event_rule.upsert',
   'event_rule.toggle',
   'event_rule.delete',
-  'shared_defaults.set'
+  'shared_defaults.set',
+  // It spends the owner's key.
+  'company_tool.save'
 ])
 
 export function isDesktopOnlyGovernanceProposalAction(action: PelagoGovernanceAction): boolean {
@@ -176,11 +178,12 @@ async function decideAndApplyPelagoProposalLocked(
       existing.action === 'exec.mcp_tool' ||
       existing.action === 'exec.web_access' ||
       existing.action === 'exec.vault_proxy' ||
+      existing.action === 'exec.server' ||
       existing.action === 'exec.browser_action' ||
       existing.action === 'exec.a2a_invoke')
   ) {
     throw new InvalidArgumentError(
-      'Irreversible terminal, MCP, outbound web, controlled browser, cross-team A2A, or vault proxy execution requests must be approved on the desktop host or verified IM bridge.'
+      'Irreversible terminal, MCP, outbound web, controlled browser, cross-team A2A, vault proxy or server requests must be approved on the desktop host or verified IM bridge.'
     )
   }
 
@@ -277,7 +280,10 @@ async function decideAndApplyPelagoProposalLocked(
       throw error
     }
   }
-  if (input.decision === 'rejected' && isPelagoExecutionGovernanceAction(decided.action)) {
+  if (
+    input.decision === 'rejected' &&
+    (isPelagoExecutionGovernanceAction(decided.action) || decided.action === 'company_tool.save')
+  ) {
     resolveExecutionApprovalWaiter(decided.proposalId, {
       approved: false,
       note: input.note ?? null,

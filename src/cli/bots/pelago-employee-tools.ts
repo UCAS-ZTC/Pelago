@@ -142,6 +142,43 @@ export const PELAGO_EMPLOYEE_TOOL_HANDLERS: Record<string, CommandHandler> = {
       save_response_to: saveTo && resolve(context.cwd, saveTo)
     })
   },
+  'bot company-tool add': async (context) => {
+    required(context.flags, 'from')
+    await run(context, 'company_tool_add', {})
+  },
+  'bot server run': async (context) => {
+    const { flags } = context
+    if (!text(flags, 'from')) {
+      required(flags, 'server')
+      required(flags, 'command')
+    }
+    await run(context, 'server_run', {
+      server: text(flags, 'server'),
+      command: text(flags, 'command'),
+      folder: text(flags, 'folder'),
+      timeout_seconds: whole(flags, 'timeout')
+    })
+  },
+  'bot server copy': async (context) => {
+    const { cwd, flags } = context
+    const [upload, download] = [text(flags, 'upload'), text(flags, 'download')]
+    if (!text(flags, 'from')) {
+      required(flags, 'server')
+      required(flags, 'to')
+      if ((upload === undefined) === (download === undefined)) {
+        throw invalid('Give either --upload <your file> or --download <path on the server>.')
+      }
+    }
+    const to = text(flags, 'to')
+    await run(context, 'server_copy', {
+      server: text(flags, 'server'),
+      ...(upload ? { direction: 'to_server', from: resolve(cwd, upload), to } : {}),
+      // A slash at the end means "under its own name" and would be lost.
+      ...(download && to
+        ? { direction: 'from_server', from: download, to: `${resolve(cwd, to)}${/[\\/]$/.test(to) ? '/' : ''}` }
+        : {})
+    })
+  },
   'bot doc write': async (context) => {
     const { flags } = context
     const file = required(flags, 'file')

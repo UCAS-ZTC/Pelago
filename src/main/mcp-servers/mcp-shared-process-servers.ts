@@ -7,6 +7,7 @@ import {
   type IntegrationStateFileCache
 } from '../credentials/integration-state-file-cache'
 import type { BotToolEntry } from '../bots/bot-tool-entry-extras'
+import { hasToolServerVaultRefs } from '../../shared/ztc-bots/pelago-tool-server-refs'
 import { mcpHostListFolder } from './mcp-host-list-folder'
 
 /** A host list entry's id; also what names a shared server on the relay. */
@@ -23,7 +24,8 @@ export type McpLaunchServers = {
 
 const sharedId = ({ server, extras }: BotToolEntry): string | null =>
   !('url' in server) &&
-  extras.sharedProcess === true &&
+  // With a saved key it always is: only Orca puts the key in, so no agent starts it by itself.
+  (extras.sharedProcess === true || hasToolServerVaultRefs(server)) &&
   typeof extras.id === 'string' &&
   ID_PATTERN.test(extras.id)
     ? extras.id

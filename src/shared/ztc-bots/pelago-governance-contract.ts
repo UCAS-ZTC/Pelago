@@ -14,6 +14,7 @@ export const PELAGO_EXECUTION_GOVERNANCE_ACTIONS = [
   'exec.mcp_tool',
   'exec.web_access',
   'exec.vault_proxy',
+  'exec.server',
   'exec.browser_action',
   'exec.a2a_invoke'
 ] as const
@@ -43,6 +44,7 @@ export const PELAGO_GOVERNANCE_ACTIONS = [
   'pipeline.delete',
   'pipeline.gate_approval',
   'im.outbound_file_blocked',
+  'company_tool.save',
   ...PELAGO_EXECUTION_GOVERNANCE_ACTIONS
 ] as const
 export type PelagoGovernanceAction = (typeof PELAGO_GOVERNANCE_ACTIONS)[number]
@@ -53,6 +55,7 @@ export const PELAGO_IRREVERSIBLE_GOVERNANCE_ACTIONS: ReadonlySet<PelagoGovernanc
   'exec.mcp_tool',
   'exec.web_access',
   'exec.vault_proxy',
+  'exec.server',
   'exec.browser_action',
   'exec.a2a_invoke'
 ])
@@ -68,8 +71,9 @@ export function isPelagoIrreversibleGovernanceAction(action: PelagoGovernanceAct
 }
 
 /** What one approval may cover for the rest of a matter: its commands and file changes, one external tool,
- *  one website, web searches, commands that only read public web pages, or one address of one saved service. */
-export type PelagoMatterScopeKind = 'work' | 'tool' | 'site' | 'search' | 'pages' | 'service'
+ *  one website, web searches, commands that only read public web pages, one address of one saved service, or
+ *  one saved server. */
+export type PelagoMatterScopeKind = 'work' | 'tool' | 'site' | 'search' | 'pages' | 'service' | 'server'
 
 export type PelagoExecProposalPayload = {
   kind: 'exec_approval'

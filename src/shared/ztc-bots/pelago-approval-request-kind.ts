@@ -14,10 +14,13 @@ export const PELAGO_APPROVAL_REQUEST_KINDS = [
   'mcp_tool',
   'web_access',
   'vault_proxy',
+  'server_run',
+  'server_copy',
   'browser_action',
   'a2a_invoke',
   'pipeline_gate',
   'memory_notes',
+  'company_tool',
   'org_change'
 ] as const
 
@@ -40,9 +43,11 @@ const KIND_BY_ACTION: Partial<Record<PelagoGovernanceAction, PelagoApprovalReque
   'exec.mcp_tool': 'mcp_tool',
   'exec.web_access': 'web_access',
   'exec.vault_proxy': 'vault_proxy',
+  'exec.server': 'server_run',
   'exec.browser_action': 'browser_action',
   'exec.a2a_invoke': 'a2a_invoke',
-  'pipeline.gate_approval': 'pipeline_gate'
+  'pipeline.gate_approval': 'pipeline_gate',
+  'company_tool.save': 'company_tool'
 }
 
 /** One plain sentence per request; i18n key `ztc.org.approvalAsk.<kind>`. */
@@ -58,10 +63,13 @@ export const PELAGO_APPROVAL_ASK_COPY: Record<PelagoApprovalRequestKind, string>
   mcp_tool: '{{actor}} wants to use an external tool',
   web_access: '{{actor}} wants to access the web',
   vault_proxy: '{{actor}} wants to use a saved credential with an external service',
+  server_run: '{{actor}} wants to run a command on a server',
+  server_copy: '{{actor}} wants to copy a file from or to a server',
   browser_action: '{{actor}} wants to act on a web page',
   a2a_invoke: '{{actor}} wants to hand a task to an external team',
   pipeline_gate: '{{actor}} asks whether a workflow may continue',
   memory_notes: '{{actor}} suggests saving work experience to memory',
+  company_tool: '{{actor}} asks to add a tool that employees of the company can use',
   org_change: '{{actor}} asks to change company settings'
 }
 
@@ -95,6 +103,9 @@ export function pelagoApprovalRequestKind(
   }
   if (request.action === 'exec.mcp_tool' && toolName === 'im_send_file') {
     return 'im_send_file'
+  }
+  if (request.action === 'exec.server' && toolName === 'server_copy') {
+    return 'server_copy'
   }
   if (request.action === 'exec.shell' && toolName === 'code_task_start') {
     return 'code_task'

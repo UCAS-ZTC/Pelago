@@ -19,6 +19,7 @@ import type { ToolRelayKeep } from './bot-tool-relay-fronts'
 import { header, readBody, RelayRefusal } from './bot-tool-relay-requests'
 import * as answers from './bot-tool-relay-sign-in-answer'
 import { streamRelayUpstreamResponse } from './bot-tool-relay-tools-list-response'
+import * as savedKeys from './bot-tool-relay-saved-keys'
 import * as upstreamClient from './bot-tool-relay-upstream'
 
 /** Why a call was aborted: the agent hung up, or the tool, its sign-in or the bot went. */
@@ -230,7 +231,8 @@ export class BotToolRelay {
       }
       const body = method === 'POST' ? await readBody(req) : undefined
       const { process: serverId, normalizeArrayItems } = match
-      const opts = { folder, serverId, req, res, body, signal: abort.signal, normalizeArrayItems }
+      await savedKeys.assertMayUseSavedKeys(grant.owner, folder, serverId)
+      const opts = { folder, serverId, req, res, body, signal: abort.signal, normalizeArrayItems, owner: grant.owner }
       await processes.handle(opts)
     } catch (error) {
       this.fail(res, call?.abort.signal, error, label)
@@ -283,7 +285,7 @@ export class BotToolRelay {
         ...(rejected === undefined ? {} : { rejected })
       }).catch(() => ({ kind: 'unavailable' as const }))
       signal.throwIfAborted()
-      return next
+      return savedKeys.withSavedKeys(next, { owner, scope, folder, credentialId })
     }
     const sessionId = header(req, 'mcp-session-id')
     let answer = await ask()
@@ -303,7 +305,7 @@ export class BotToolRelay {
           throw new RelayRefusal(404, SESSION_ENDED)
         }
       }
-      upstream = await upstreamClient.sendUpstream(this.fetchUpstream, req, answer, body, signal)
+      upstream = await savedKeys.watchRelayed({ owner, scope, folder, credentialId, body, signal }, answer, (ready) => upstreamClient.sendUpstream(this.fetchUpstream, req, ready, body, signal))
       // Only Orca's own sign-in can renew a refused token; saved headers are passed on as refused.
       if (upstream.status !== 401 || answer.bearer === undefined) {
         break

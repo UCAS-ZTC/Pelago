@@ -12,6 +12,8 @@ import {
 export type BoundMcpVaultEntry = {
   entryId: string
   slot: 'secretValue' | 'secondarySecret' | 'loginIdentifier'
+  /** Set for a key saved for this one tool server. */
+  toolServerId?: string | null
 }
 
 const FORBIDDEN_VAULT_INJECTION_ENV_EXACT = new Set([
@@ -84,7 +86,7 @@ export function computeLiveBotVaultScope(input: {
       : selfDeptId
         ? [selfDeptId]
         : []
-  return { botId: input.bot.id, departmentIds, isLocalDesktopOwner: false }
+  return { botId: input.bot.id, botName: input.bot.name, departmentIds, isLocalDesktopOwner: false }
 }
 
 /** Creates a live per-call Vault ACL scope resolver that fails closed whenever a bound bot/persona/worker is missing or paused. */
@@ -155,7 +157,8 @@ export async function verifyLiveMcpVaultBindings(input: {
       entryRef: binding.entryId,
       scope: input.callerScope,
       slot: binding.slot,
-      requireProxyEnabled: true
+      requireProxyEnabled: true,
+      ...(binding.toolServerId ? { toolServerId: binding.toolServerId } : {})
     })
     if (!check.ok) {
       if (check.entryId && check.entryLabel) {

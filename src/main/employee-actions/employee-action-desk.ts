@@ -2,6 +2,7 @@
 // request becomes the same sheet Pelago Direct makes: one for a matter, first to the manager where one may
 // answer, in every place where sheets are shown. The engine waits meanwhile.
 import { randomUUID } from 'node:crypto'
+import { noteEngineToolUse } from '../bots/pelago-company-tools/pelago-company-tool-use'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import { extractBrowserActionProposalFields } from '../pelago-direct/pelago-direct-browser-governance'
 import {
@@ -20,10 +21,12 @@ import {
   refusalWords,
   requestExecutionApprovalWithNotices
 } from '../pelago-direct/pelago-direct-tool-exec-proposal'
-import type {
-  EmployeeActionAnswer,
-  EmployeeActionDesk,
-  EmployeeActionRequest
+import {
+  partsOf,
+  type EmployeeActionAnswer,
+  type EmployeeActionDesk,
+  type EmployeeActionRequest,
+  type EmployeeActionResult
 } from './employee-action'
 import { pathsStayInside } from './employee-action-places'
 import { createEmployeeActionRecord, type RecordedCall } from './employee-action-record'
@@ -93,6 +96,16 @@ function asItCame(
 export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): EmployeeActionDesk {
   const record = createEmployeeActionRecord(ports)
 
+  /** Another engine calls some of the owner's tool servers by itself. A failed call may be the tool's own answer. */
+  const noteToolUses = ({ sessionId, action, failed }: EmployeeActionResult): void => {
+    const employee = failed ? null : ports.employeeOf(sessionId)
+    for (const part of employee ? partsOf(action) : []) {
+      if (employee && part.kind === 'tool' && !part.isMaybeOther) {
+        void noteEngineToolUse(employee.bot.id, part.server)
+      }
+    }
+  }
+
   const askAsIs = async (
     verdict: Extract<EmployeeActionVerdict, { answer: 'ask-as-is' }>,
     request: EmployeeActionRequest,
@@ -128,6 +141,7 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
       preApprovalSnap: null,
       preGitCheck: null,
       precheckedVault: null,
+      server: null,
       precheckedA2a: null,
       browserFields: extractBrowserActionProposalFields('run_shell', {}, ctx.sessionId),
       diffPreview: undefined,
@@ -258,7 +272,10 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
   return {
     covers: (sessionId) => ports.employeeOf(sessionId) !== null,
     answer,
-    ended: record.ended
+    ended: (result) => {
+      noteToolUses(result)
+      record.ended(result)
+    }
   }
 }
 

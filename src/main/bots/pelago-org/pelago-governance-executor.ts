@@ -28,6 +28,7 @@ import {
   scrubAuditText
 } from './pelago-shared-hub-governance'
 import { applyApprovedSubordinateStagedWriteProposal } from './pelago-subordinate-staged-write'
+import { applyApprovedCompanyTool } from '../pelago-company-tools/pelago-company-tool-approved'
 import { applyApprovedPipelineProposal } from '../pelago-pipelines/pelago-pipeline-governance-apply'
 import { applyApprovedSharedMemoryProposal } from './pelago-shared-memory-governance'
 import { resumeApprovedExecutionProposal } from './pelago-governance-exec-resume'
@@ -249,6 +250,13 @@ export async function applyApprovedPelagoProposal(
         payload,
         proposal.decisionNote
       )
+      beforeJson = applied.beforeJson
+      afterJson = applied.afterJson
+      auditTargetId = applied.auditTargetId
+      break
+    }
+    case 'company_tool.save': {
+      const applied = await applyApprovedCompanyTool(runtime, proposal)
       beforeJson = applied.beforeJson
       afterJson = applied.afterJson
       auditTargetId = applied.auditTargetId
