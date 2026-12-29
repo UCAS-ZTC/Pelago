@@ -11400,7 +11400,8 @@
         "openRun": "打開執行",
         "openTeam": "打開團隊",
         "openEmployee": "打開員工",
-        "openSettings": "打開設定"
+        "openSettings": "打開設定",
+        "openApproval": "打開審批"
       },
       "subject": {
         "eventRule": "事件規則「{{name}}」",
@@ -11410,7 +11411,8 @@
         "workflowRun": "工作流程執行「{{name}}」",
         "department": "部門「{{name}}」",
         "employee": "員工「{{name}}」",
-        "delegation": "委派任務「{{name}}」"
+        "delegation": "委派任務「{{name}}」",
+        "approval": "審批單「{{name}}」"
       },
       "problem": {
         "eventRuleMissingEmployee": "指派的員工已不在，觸發時不會有人處理。",
@@ -11433,7 +11435,8 @@
         "stuckWorkflowRun": "仍顯示執行中，但重啟後沒有程式在推進它，需要手動處理。",
         "dbIntegrityFailed": "偵測到資料損壞，部分紀錄可能無法讀取或儲存，建議儘快備份。",
         "dbForeignKeyFailed": "部分關聯紀錄對不上，個別清單或操作可能會出錯。",
-        "dbSchemaNewer": "這份資料來自更新版本的 Pelago，目前版本可能無法正常讀寫，建議升級後再用。"
+        "dbSchemaNewer": "這份資料來自更新版本的 Pelago，目前版本可能無法正常讀寫，建議升級後再用。",
+        "staleWorkflowGateApproval": "這個流程已經結束，這張審批批了也沒用。"
       },
       "dbArea": {
         "company-org": "公司與團隊資料",

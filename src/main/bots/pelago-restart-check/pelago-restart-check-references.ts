@@ -1,4 +1,5 @@
 // Pure broken-reference checks across event rules, automations, scheduled tasks, workflows, departments, and org lines.
+// Every source is nullable: when a source failed to load (null), all checks that rely on it are skipped cleanly.
 import { createHash } from 'node:crypto'
 import type { Automation } from '../../../shared/automations/automation-definition'
 import { hasAutomationSchedule } from '../../../shared/automation-event-triggers'
@@ -16,11 +17,11 @@ import {
 } from './pelago-restart-check-workflow-refs'
 
 export type RestartCheckReferenceInput = {
-  bots: readonly Bot[]
-  departments: readonly PelagoDepartmentRecord[]
-  eventRules: readonly ZtcEventRule[]
-  automations: readonly Automation[]
-  pipelines: readonly PelagoPipelineDefinition[]
+  bots: readonly Bot[] | null
+  departments: readonly PelagoDepartmentRecord[] | null
+  eventRules: readonly ZtcEventRule[] | null
+  automations: readonly Automation[] | null
+  pipelines: readonly PelagoPipelineDefinition[] | null
   now: number
 }
 
@@ -48,11 +49,11 @@ export function collectBrokenReferenceFindings(
   input: RestartCheckReferenceInput
 ): PelagoRestartCheckFinding[] {
   const { bots, departments, eventRules, automations, pipelines, now } = input
-  const botIndex = makeBotIndex(bots)
-  const botIds = new Set(bots.map((b) => b.id))
-  const deptIds = new Set(departments.map((d) => d.deptId))
-  const pipelineIds = new Set(pipelines.map((p) => p.pipelineId))
-  const automationIds = new Set(automations.map((a) => a.id))
+  const botIndex = bots !== null ? makeBotIndex(bots) : null
+  const botIds = bots !== null ? new Set(bots.map((b) => b.id)) : null
+  const deptIds = departments !== null ? new Set(departments.map((d) => d.deptId)) : null
+  const pipelineIds = pipelines !== null ? new Set(pipelines.map((p) => p.pipelineId)) : null
+  const automationIds = automations !== null ? new Set(automations.map((a) => a.id)) : null
   const seenIds = new Set<string>()
   const findings: PelagoRestartCheckFinding[] = []
 
@@ -74,7 +75,7 @@ export function collectBrokenReferenceFindings(
     })
   }
 
-  for (const rule of eventRules) {
+  for (const rule of eventRules ?? []) {
     if (!rule.enabled) {
       continue
     }
@@ -95,7 +96,11 @@ export function collectBrokenReferenceFindings(
             fingerprintParts: [rule.id, route.id, action.botId]
           })
         }
-      } else if (action.kind === 'run_pipeline' && !pipelineIds.has(action.pipelineId)) {
+      } else if (
+        action.kind === 'run_pipeline' &&
+        pipelineIds !== null &&
+        !pipelineIds.has(action.pipelineId)
+      ) {
         addFinding({
           id: `ref:event_rule:${rule.id}:route:${route.id}:workflow`,
           kind: 'event_rule_missing_workflow',
@@ -104,7 +109,11 @@ export function collectBrokenReferenceFindings(
           technicalDetail: `rule=${rule.id} route=${route.id} pipeline=${action.pipelineId}`,
           fingerprintParts: [rule.id, route.id, action.pipelineId]
         })
-      } else if (action.kind === 'run_automation' && !automationIds.has(action.automationId)) {
+      } else if (
+        action.kind === 'run_automation' &&
+        automationIds !== null &&
+        !automationIds.has(action.automationId)
+      ) {
         addFinding({
           id: `ref:event_rule:${rule.id}:route:${route.id}:automation`,
           kind: 'event_rule_missing_automation',
@@ -118,6 +127,7 @@ export function collectBrokenReferenceFindings(
         !action.shared &&
         action.ownerBotId &&
         action.ownerBotId !== 'shared' &&
+        botIndex !== null &&
         !botIndex.hasConcreteBot(action.ownerBotId)
       ) {
         addFinding({
@@ -132,19 +142,21 @@ export function collectBrokenReferenceFindings(
     }
   }
 
-  for (const automation of automations) {
-    if (!automation.enabled || !automation.bot?.botId || botIds.has(automation.bot.botId)) {
-      continue
+  if (automations !== null && botIds !== null) {
+    for (const automation of automations) {
+      if (!automation.enabled || !automation.bot?.botId || botIds.has(automation.bot.botId)) {
+        continue
+      }
+      const scheduled = hasAutomationSchedule(automation)
+      addFinding({
+        id: `ref:automation:${automation.id}:bot`,
+        kind: scheduled ? 'scheduled_task_missing_employee' : 'automation_missing_employee',
+        subjectName: automation.name,
+        actionTarget: { kind: 'automation', automationId: automation.id },
+        technicalDetail: `automation=${automation.id} bot=${automation.bot.botId}`,
+        fingerprintParts: [automation.id, scheduled ? 'sched' : 'auto', automation.bot.botId]
+      })
     }
-    const scheduled = hasAutomationSchedule(automation)
-    addFinding({
-      id: `ref:automation:${automation.id}:bot`,
-      kind: scheduled ? 'scheduled_task_missing_employee' : 'automation_missing_employee',
-      subjectName: automation.name,
-      actionTarget: { kind: 'automation', automationId: automation.id },
-      technicalDetail: `automation=${automation.id} bot=${automation.bot.botId}`,
-      fingerprintParts: [automation.id, scheduled ? 'sched' : 'auto', automation.bot.botId]
-    })
   }
 
   collectWorkflowReferenceFindings({
@@ -156,51 +168,55 @@ export function collectBrokenReferenceFindings(
     addFinding
   })
 
-  for (const dept of departments) {
-    if (dept.headBotId && !botIds.has(dept.headBotId)) {
-      addFinding({
-        id: `ref:department:${dept.deptId}:head`,
-        kind: 'department_missing_head',
-        subjectName: dept.name,
-        actionTarget: { kind: 'org_department', deptId: dept.deptId },
-        technicalDetail: `department=${dept.deptId} head=${dept.headBotId}`,
-        fingerprintParts: [dept.deptId, 'head', dept.headBotId]
-      })
-    }
-    if (dept.parentDeptId && (dept.parentDeptId === dept.deptId || !deptIds.has(dept.parentDeptId))) {
-      addFinding({
-        id: `ref:department:${dept.deptId}:parent`,
-        kind: 'department_missing_parent',
-        subjectName: dept.name,
-        actionTarget: { kind: 'org_department', deptId: dept.deptId },
-        technicalDetail: `department=${dept.deptId} parent=${dept.parentDeptId}`,
-        fingerprintParts: [dept.deptId, 'parent', dept.parentDeptId]
-      })
+  if (departments !== null && deptIds !== null) {
+    for (const dept of departments) {
+      if (dept.headBotId && botIds !== null && !botIds.has(dept.headBotId)) {
+        addFinding({
+          id: `ref:department:${dept.deptId}:head`,
+          kind: 'department_missing_head',
+          subjectName: dept.name,
+          actionTarget: { kind: 'org_department', deptId: dept.deptId },
+          technicalDetail: `department=${dept.deptId} head=${dept.headBotId}`,
+          fingerprintParts: [dept.deptId, 'head', dept.headBotId]
+        })
+      }
+      if (dept.parentDeptId && (dept.parentDeptId === dept.deptId || !deptIds.has(dept.parentDeptId))) {
+        addFinding({
+          id: `ref:department:${dept.deptId}:parent`,
+          kind: 'department_missing_parent',
+          subjectName: dept.name,
+          actionTarget: { kind: 'org_department', deptId: dept.deptId },
+          technicalDetail: `department=${dept.deptId} parent=${dept.parentDeptId}`,
+          fingerprintParts: [dept.deptId, 'parent', dept.parentDeptId]
+        })
+      }
     }
   }
 
-  for (const bot of bots) {
-    const managerId = bot.org?.managerBotId?.trim() || null
-    if (managerId && (managerId === bot.id || !botIds.has(managerId))) {
-      addFinding({
-        id: `ref:reporting:${bot.id}:manager`,
-        kind: 'reporting_missing_manager',
-        subjectName: bot.name,
-        actionTarget: { kind: 'org_employee', botId: bot.id },
-        technicalDetail: `employee=${bot.id} manager=${managerId}`,
-        fingerprintParts: [bot.id, 'manager', managerId]
-      })
-    }
-    const deptId = bot.org?.departmentId?.trim() || null
-    if (deptId && !deptIds.has(deptId)) {
-      addFinding({
-        id: `ref:reporting:${bot.id}:department`,
-        kind: 'reporting_missing_department',
-        subjectName: bot.name,
-        actionTarget: { kind: 'org_employee', botId: bot.id },
-        technicalDetail: `employee=${bot.id} department=${deptId}`,
-        fingerprintParts: [bot.id, 'department', deptId]
-      })
+  if (bots !== null && botIds !== null) {
+    for (const bot of bots) {
+      const managerId = bot.org?.managerBotId?.trim() || null
+      if (managerId && (managerId === bot.id || !botIds.has(managerId))) {
+        addFinding({
+          id: `ref:reporting:${bot.id}:manager`,
+          kind: 'reporting_missing_manager',
+          subjectName: bot.name,
+          actionTarget: { kind: 'org_employee', botId: bot.id },
+          technicalDetail: `employee=${bot.id} manager=${managerId}`,
+          fingerprintParts: [bot.id, 'manager', managerId]
+        })
+      }
+      const deptId = bot.org?.departmentId?.trim() || null
+      if (deptId && deptIds !== null && !deptIds.has(deptId)) {
+        addFinding({
+          id: `ref:reporting:${bot.id}:department`,
+          kind: 'reporting_missing_department',
+          subjectName: bot.name,
+          actionTarget: { kind: 'org_employee', botId: bot.id },
+          technicalDetail: `employee=${bot.id} department=${deptId}`,
+          fingerprintParts: [bot.id, 'department', deptId]
+        })
+      }
     }
   }
 

@@ -1,4 +1,4 @@
-// Shared contracts for Pelago post-restart self-check findings, safe auto-actions, and RPC payloads.
+// Shared read-only contracts for Pelago post-restart self-check findings and RPC payloads.
 // Electron-free and ASCII-clean so desktop, headless orcad, CLI, and renderer share one source of truth.
 import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
@@ -30,6 +30,7 @@ export const PELAGO_RESTART_CHECK_KINDS = [
   'stuck_delegation_missing_employee',
   'stuck_delegation_paused_employee',
   'stuck_workflow_run',
+  'stale_workflow_gate_approval',
   'db_integrity_failed',
   'db_foreign_key_failed',
   'db_schema_newer'
@@ -41,6 +42,7 @@ export type PelagoRestartCheckActionTarget =
   | { kind: 'automation'; automationId: string }
   | { kind: 'workflow'; pipelineId: string; runId?: string | null }
   | { kind: 'delegation'; delegationId: string }
+  | { kind: 'approval'; proposalId: string }
   | { kind: 'org_department'; deptId: string }
   | { kind: 'org_employee'; botId: string }
   | { kind: 'storage_settings' }
@@ -68,14 +70,27 @@ export type PelagoRestartCheckFinding = {
   detectedAt: number
 }
 
-export type PelagoRestartCheckAutoAction = {
-  id: string
-  kind: 'orphaned_approval_closed'
-  targetId: string
-  summary: string
-  reason: string
-  auditId: string | null
-  appliedAt: number
+export type PelagoRestartCheckSourceName =
+  | 'bots'
+  | 'departments'
+  | 'event_rules'
+  | 'automations'
+  | 'workflows'
+  | 'delegations'
+  | 'workflow_runs'
+  | 'approvals'
+  | 'databases'
+
+export type PelagoRestartCheckUncheckedReason =
+  | 'disabled'
+  | 'read_failed'
+  | 'timeout'
+  | 'truncated'
+
+export type PelagoRestartCheckUncheckedPart = {
+  source: PelagoRestartCheckSourceName
+  reason: PelagoRestartCheckUncheckedReason
+  detail?: string
 }
 
 export type PelagoRestartCheckSkippedDb = {
@@ -90,19 +105,18 @@ export type PelagoRestartCheckCounts = {
   brokenReferences: number
   stuckWork: number
   database: number
-  autoFixed: number
   dismissed: number
 }
 
 export type PelagoRestartCheckReport = {
   checkedAt: number
-  status: 'pending' | 'clean' | 'issues'
+  status: 'pending' | 'clean' | 'issues' | 'incomplete'
   /** Active findings that need attention (dismissed items excluded). */
   findings: PelagoRestartCheckFinding[]
   /** Every finding from the check, including ones marked "Got it" (`dismissed: true`). */
   allFindings: PelagoRestartCheckFinding[]
-  /** Safe automatic cleanups performed and recorded in the governance audit log. */
-  autoActions: PelagoRestartCheckAutoAction[]
+  /** Parts of the self-check that could not be verified (for Chief / Morning Checkup; not shown on Home). */
+  uncheckedParts: PelagoRestartCheckUncheckedPart[]
   /** Databases skipped because the read-only integrity check timed out or hit a lock (not errors). */
   skippedDatabases: PelagoRestartCheckSkippedDb[]
   counts: PelagoRestartCheckCounts
@@ -111,7 +125,6 @@ export type PelagoRestartCheckReport = {
 export function summarizePelagoRestartCheckCounts(input: {
   findings: readonly PelagoRestartCheckFinding[]
   allFindings: readonly PelagoRestartCheckFinding[]
-  autoActions: readonly PelagoRestartCheckAutoAction[]
 }): PelagoRestartCheckCounts {
   let brokenReferences = 0
   let stuckWork = 0
@@ -131,13 +144,12 @@ export function summarizePelagoRestartCheckCounts(input: {
     brokenReferences,
     stuckWork,
     database,
-    autoFixed: input.autoActions.length,
     dismissed
   }
 }
 
 export function emptyPelagoRestartCheckReport(
-  status: 'pending' | 'clean' = 'pending',
+  status: 'pending' | 'clean' | 'incomplete' = 'pending',
   checkedAt = 0
 ): PelagoRestartCheckReport {
   return {
@@ -145,14 +157,13 @@ export function emptyPelagoRestartCheckReport(
     status,
     findings: [],
     allFindings: [],
-    autoActions: [],
+    uncheckedParts: [],
     skippedDatabases: [],
     counts: {
       total: 0,
       brokenReferences: 0,
       stuckWork: 0,
       database: 0,
-      autoFixed: 0,
       dismissed: 0
     }
   }

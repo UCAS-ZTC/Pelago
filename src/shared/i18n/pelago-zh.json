@@ -11400,7 +11400,8 @@
         "openRun": "打开运行",
         "openTeam": "打开团队",
         "openEmployee": "打开员工",
-        "openSettings": "打开设置"
+        "openSettings": "打开设置",
+        "openApproval": "打开审批"
       },
       "subject": {
         "eventRule": "事件规则「{{name}}」",
@@ -11410,7 +11411,8 @@
         "workflowRun": "工作流程运行「{{name}}」",
         "department": "部门「{{name}}」",
         "employee": "员工「{{name}}」",
-        "delegation": "委派任务「{{name}}」"
+        "delegation": "委派任务「{{name}}」",
+        "approval": "审批单「{{name}}」"
       },
       "problem": {
         "eventRuleMissingEmployee": "指派的员工已不在，触发时不会有人处理。",
@@ -11433,7 +11435,8 @@
         "stuckWorkflowRun": "仍显示运行中，但重启后没有程序在推进它，需要手动处理。",
         "dbIntegrityFailed": "检测到数据损坏，部分记录可能读不出来或存不进去，建议尽快备份。",
         "dbForeignKeyFailed": "部分关联记录对不上，个别列表或操作可能会出错。",
-        "dbSchemaNewer": "这份数据来自更新版本的 Pelago，当前版本可能没法正常读写，建议升级后再用。"
+        "dbSchemaNewer": "这份数据来自更新版本的 Pelago，当前版本可能没法正常读写，建议升级后再用。",
+        "staleWorkflowGateApproval": "这个流程已经结束，这张审批批了也没用。"
       },
       "dbArea": {
         "company-org": "公司与团队数据",

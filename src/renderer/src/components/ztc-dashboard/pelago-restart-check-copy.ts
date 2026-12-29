@@ -49,6 +49,8 @@ function actionLabelFor(target: PelagoRestartCheckActionTarget, t: Translate): s
     case 'automation':
     case 'delegation':
       return t('pelago.restartCheck.action.openTask', 'Open task')
+    case 'approval':
+      return t('pelago.restartCheck.action.openApproval', 'Open approval')
     case 'workflow':
       return target.runId
         ? t('pelago.restartCheck.action.openRun', 'Open run')
@@ -234,6 +236,15 @@ export function formatRestartCheckFindingCopy(
         problem: t(
           'pelago.restartCheck.problem.stuckWorkflowRun',
           'Still marked running, but nothing is driving it after this restart.'
+        ),
+        actionLabel
+      }
+    case 'stale_workflow_gate_approval':
+      return {
+        subject: t('pelago.restartCheck.subject.approval', 'Approval request “{{name}}”', { name }),
+        problem: t(
+          'pelago.restartCheck.problem.staleWorkflowGateApproval',
+          'This workflow has already ended, so approving this request will have no effect.'
         ),
         actionLabel
       }

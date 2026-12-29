@@ -6,8 +6,7 @@ import {
 } from '../../../../shared/ztc-bots/pelago-restart-check-contract'
 import {
   dismissPelagoRestartCheckFinding,
-  getCachedPelagoRestartCheckReport,
-  getPelagoRestartCheckReport
+  getCachedPelagoRestartCheckReport
 } from '../../../bots/pelago-restart-check/pelago-restart-check-host-api'
 import { defineMethod } from '../core'
 import { assertHumanOwner } from './bots-caller-gates'
@@ -17,11 +16,8 @@ export const PELAGO_RESTART_CHECK_METHODS = [
     name: 'pelago.restartCheck.get',
     permission: 'workspace',
     params: PelagoRestartCheckGetParams,
-    handler: async (params, context) => {
+    handler: async (_params, context) => {
       assertHumanOwner(context, 'Only the human owner can read restart check findings.')
-      if (params?.refresh) {
-        return getPelagoRestartCheckReport(context.runtime, { refresh: true })
-      }
       return (
         getCachedPelagoRestartCheckReport(context.runtime) ??
         emptyPelagoRestartCheckReport('pending', 0)

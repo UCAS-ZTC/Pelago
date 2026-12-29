@@ -7747,7 +7747,8 @@
         "openRun": "Open run",
         "openTeam": "Open team",
         "openEmployee": "Open employee",
-        "openSettings": "Open settings"
+        "openSettings": "Open settings",
+        "openApproval": "Open approval"
       },
       "subject": {
         "eventRule": "Event rule “{{name}}”",
@@ -7757,7 +7758,8 @@
         "workflowRun": "Workflow run “{{name}}”",
         "department": "Department “{{name}}”",
         "employee": "Employee “{{name}}”",
-        "delegation": "Delegated task “{{name}}”"
+        "delegation": "Delegated task “{{name}}”",
+        "approval": "Approval request “{{name}}”"
       },
       "problem": {
         "eventRuleMissingEmployee": "The assigned employee is gone, so nobody will handle it when triggered.",
@@ -7780,7 +7782,8 @@
         "stuckWorkflowRun": "Still marked running, but nothing is driving it after this restart.",
         "dbIntegrityFailed": "Some saved records appear damaged and may fail to open or save. Back up soon.",
         "dbForeignKeyFailed": "Some linked records no longer match up, so certain lists or actions may fail.",
-        "dbSchemaNewer": "This data was created by a newer version of Pelago and may not work properly until you update."
+        "dbSchemaNewer": "This data was created by a newer version of Pelago and may not work properly until you update.",
+        "staleWorkflowGateApproval": "This workflow has already ended, so approving this request will have no effect."
       },
       "dbArea": {
         "company-org": "Company and team records",

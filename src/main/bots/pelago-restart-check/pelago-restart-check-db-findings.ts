@@ -2,8 +2,10 @@
 import { createHash } from 'node:crypto'
 import type {
   PelagoRestartCheckFinding,
-  PelagoRestartCheckSkippedDb
+  PelagoRestartCheckSkippedDb,
+  PelagoRestartCheckUncheckedPart
 } from '../../../shared/ztc-bots/pelago-restart-check-contract'
+import type { PelagoDiscoveredDatabase } from '../../sqlite/pelago-storage-discovery'
 import type { SqliteDatabaseHealthOutcome } from '../../sqlite/pelago-sqlite-health-check'
 
 const CATEGORY_ORDER = { database: 0, stuck_work: 1, broken_reference: 2 } as const
@@ -76,6 +78,57 @@ export function mapDbHealthOutcomesToFindings(
     }
   }
   return { findings, skipped }
+}
+
+export async function runRestartCheckDatabases(args: {
+  discoverDatabases: () => Promise<readonly PelagoDiscoveredDatabase[] | null>
+  checkDatabase: (entry: PelagoDiscoveredDatabase) => Promise<SqliteDatabaseHealthOutcome>
+  isDisposed: () => boolean
+  now: () => number
+  checkedAt: number
+  logWarn: (message: string, detail?: unknown) => void
+}): Promise<{
+  findings: PelagoRestartCheckFinding[]
+  unchecked: PelagoRestartCheckUncheckedPart[]
+  skipped: PelagoRestartCheckSkippedDb[]
+}> {
+  let dbEntries: readonly PelagoDiscoveredDatabase[] | null
+  try {
+    dbEntries = await args.discoverDatabases()
+  } catch (error) {
+    args.logWarn('[restart-check] could not discover databases, skipping DB checks', error)
+    return { findings: [], unchecked: [{ source: 'databases', reason: 'read_failed' }], skipped: [] }
+  }
+  if (dbEntries === null) {
+    return { findings: [], unchecked: [{ source: 'databases', reason: 'read_failed' }], skipped: [] }
+  }
+  const outcomes: SqliteDatabaseHealthOutcome[] = []
+  const catchSkipped: PelagoRestartCheckSkippedDb[] = []
+  for (const entry of dbEntries) {
+    if (args.isDisposed()) {
+      break
+    }
+    const checkStart = args.now()
+    try {
+      outcomes.push(await args.checkDatabase(entry))
+    } catch (error) {
+      catchSkipped.push({
+        name: entry.name,
+        dbArea: entry.category,
+        reason: 'timeout',
+        elapsedMs: Math.max(0, args.now() - checkStart)
+      })
+      args.logWarn(`[restart-check] database check timed out or failed for ${entry.name}, skipping`, error)
+    }
+  }
+  const mapped = mapDbHealthOutcomesToFindings(outcomes, args.checkedAt, args.logWarn)
+  const skipped = [...catchSkipped, ...mapped.skipped]
+  const unchecked: PelagoRestartCheckUncheckedPart[] = skipped.map((entry) => ({
+    source: 'databases',
+    reason: entry.reason === 'unreadable' ? 'read_failed' : 'timeout',
+    detail: entry.name
+  }))
+  return { findings: mapped.findings, unchecked, skipped }
 }
 
 export function sortRestartCheckFindings(

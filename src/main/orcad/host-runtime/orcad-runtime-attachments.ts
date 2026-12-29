@@ -9,6 +9,7 @@ import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../shared/workspace-layout/layout-owner-switch'
 import {
   disposePelagoRestartCheck,
+  initPelagoRestartCheck,
   schedulePelagoRestartCheck
 } from '../../bots/pelago-restart-check/pelago-restart-check-host-api'
 import { installOrcadRelayAndAccount } from '../orcad-orca-account'
@@ -21,6 +22,8 @@ export async function attachOrcadRuntimeServices(args: {
   attachAccounts: () => void
 }): Promise<OrcadRelay> {
   const { runtime, store, registerCleanup } = args
+  // Stamp startupAt before async startup work so pre-restart incomplete delegations compare against true launch time.
+  initPelagoRestartCheck(runtime)
   // Agent detection answers RPC before release reclaim, and must count Orca's copies then too.
   const { provideManagedAgentDetection } =
     await import('../../runtime/rpc/methods/host-management/managed-copy-detection')

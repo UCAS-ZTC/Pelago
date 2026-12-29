@@ -11,6 +11,7 @@ import { worktreeRemovalLifetime } from '../workspaces/removal/worktree-removal-
 import { wslHostsServing } from '../wsl/host-lifecycle/wsl-host-gate'
 import {
   disposePelagoRestartCheck,
+  initPelagoRestartCheck,
   schedulePelagoRestartCheck
 } from '../bots/pelago-restart-check/pelago-restart-check-host-api'
 
@@ -138,8 +139,9 @@ export function scheduleDeferredMaintenance(
   const { paths, native } = deps
   const afterFirstWindow = (task: () => void): void =>
     native.afterFirstWindowShown(task, WORKTREE_TRASH_SWEEP_FALLBACK_MS)
+  // Stamp startupAt immediately during launch; defer the actual self-check ~15s past first window paint.
+  initPelagoRestartCheck(runtime)
   deps.registerCleanup?.(() => disposePelagoRestartCheck(runtime))
-  // Run one-time post-restart self-check ~15s after first window paint without blocking startup.
   afterFirstWindow(() => {
     schedulePelagoRestartCheck(runtime)
   })

@@ -1,4 +1,5 @@
 // Broken-reference checks for workflow definitions, AST steps, subpipelines, and step sinks.
+// Skips any check whose target catalog was not read (null) so read failures never become false "missing" reports.
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { resolveDepartmentBySelector } from '../../../shared/ztc-bots/pelago-department-tree'
 import type {
@@ -32,12 +33,12 @@ export type AddReferenceFindingFn = (input: {
 
 export function checkBotOrDepartmentSelector(
   rawTarget: string,
-  botIndex: RestartCheckBotIndex,
-  departments: readonly PelagoDepartmentRecord[]
+  botIndex: RestartCheckBotIndex | null,
+  departments: readonly PelagoDepartmentRecord[] | null
 ): SelectorCheckResult {
   const trimmed = rawTarget.trim()
   if (!trimmed) {
-    return { ok: false, missingKind: 'employee', detail: 'empty target' }
+    return botIndex ? { ok: false, missingKind: 'employee', detail: 'empty target' } : { ok: true }
   }
   const lower = trimmed.toLowerCase()
   // Relative selectors depend on the firing actor at runtime; never false-positive statically.
@@ -45,15 +46,24 @@ export function checkBotOrDepartmentSelector(
     return { ok: true }
   }
   if (lower === '$chief') {
+    if (!botIndex) {
+      return { ok: true }
+    }
     return botIndex.hasChief
       ? { ok: true }
       : { ok: false, missingKind: 'employee', detail: 'target=$chief (no chief assigned)' }
   }
   if (lower.startsWith('dept:')) {
+    if (departments === null) {
+      return { ok: true }
+    }
     const selector = trimmed.slice(5).trim()
     if (!selector || !resolveDepartmentBySelector(departments, selector)) {
       return { ok: false, missingKind: 'department', detail: `target=${trimmed}` }
     }
+    return { ok: true }
+  }
+  if (!botIndex) {
     return { ok: true }
   }
   if (!botIndex.hasConcreteBot(trimmed)) {
@@ -91,13 +101,18 @@ function checkSinks(
   stepTitle: string,
   stepId: string,
   sinks: readonly PelagoPipelineStepSink[] | undefined,
-  botIndex: RestartCheckBotIndex,
-  deptIds: ReadonlySet<string>,
+  botIndex: RestartCheckBotIndex | null,
+  deptIds: ReadonlySet<string> | null,
   addFinding: AddReferenceFindingFn
 ): void {
   for (const sink of sinks ?? []) {
     if (sink.kind === 'append_memory') {
-      if (sink.scope === 'department' && sink.departmentId && !deptIds.has(sink.departmentId)) {
+      if (
+        sink.scope === 'department' &&
+        sink.departmentId &&
+        deptIds !== null &&
+        !deptIds.has(sink.departmentId)
+      ) {
         addFinding({
           id: `ref:workflow:${pipeline.pipelineId}:step:${stepId}:dept`,
           kind: 'workflow_step_missing_department',
@@ -108,7 +123,12 @@ function checkSinks(
           fingerprintParts: [pipeline.pipelineId, stepId, 'dept', sink.departmentId]
         })
       }
-      if (sink.scope === 'bot' && sink.botId && !botIndex.hasConcreteBot(sink.botId)) {
+      if (
+        sink.scope === 'bot' &&
+        sink.botId &&
+        botIndex !== null &&
+        !botIndex.hasConcreteBot(sink.botId)
+      ) {
         addFinding({
           id: `ref:workflow:${pipeline.pipelineId}:step:${stepId}:sink_bot`,
           kind: 'workflow_step_missing_employee',
@@ -125,6 +145,7 @@ function checkSinks(
       !sink.shared &&
       sink.ownerBotId &&
       sink.ownerBotId !== 'shared' &&
+      botIndex !== null &&
       !botIndex.hasConcreteBot(sink.ownerBotId)
     ) {
       addFinding({
@@ -141,19 +162,22 @@ function checkSinks(
 }
 
 export function collectWorkflowReferenceFindings(input: {
-  pipelines: readonly PelagoPipelineDefinition[]
-  departments: readonly PelagoDepartmentRecord[]
-  botIndex: RestartCheckBotIndex
-  deptIds: ReadonlySet<string>
-  pipelineIds: ReadonlySet<string>
+  pipelines: readonly PelagoPipelineDefinition[] | null
+  departments: readonly PelagoDepartmentRecord[] | null
+  botIndex: RestartCheckBotIndex | null
+  deptIds: ReadonlySet<string> | null
+  pipelineIds: ReadonlySet<string> | null
   addFinding: AddReferenceFindingFn
 }): void {
   const { pipelines, departments, botIndex, deptIds, pipelineIds, addFinding } = input
+  if (pipelines === null) {
+    return
+  }
   for (const pipeline of pipelines) {
     if (!pipeline.enabled) {
       continue
     }
-    if (pipeline.ownerBotId && !botIndex.hasConcreteBot(pipeline.ownerBotId)) {
+    if (pipeline.ownerBotId && botIndex !== null && !botIndex.hasConcreteBot(pipeline.ownerBotId)) {
       addFinding({
         id: `ref:workflow:${pipeline.pipelineId}:owner`,
         kind: 'workflow_owner_missing_employee',
@@ -183,7 +207,7 @@ export function collectWorkflowReferenceFindings(input: {
         checkSinks(pipeline, node.title, node.id, node.sinks, botIndex, deptIds, addFinding)
       } else if (node.kind === 'remote_agent_step') {
         checkSinks(pipeline, node.title, node.id, node.sinks, botIndex, deptIds, addFinding)
-      } else if (node.kind === 'subpipeline' && !pipelineIds.has(node.pipelineId)) {
+      } else if (node.kind === 'subpipeline' && pipelineIds !== null && !pipelineIds.has(node.pipelineId)) {
         addFinding({
           id: `ref:workflow:${pipeline.pipelineId}:step:${node.id}:workflow`,
           kind: 'workflow_step_missing_workflow',

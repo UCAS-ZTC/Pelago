@@ -79,23 +79,27 @@ export async function writeRestartCheckDismissals(
  * Applies saved dismissals to the latest raw findings:
  * - Matching id + fingerprint -> marked `dismissed: true` and hidden from active `findings`.
  * - Matching id + changed fingerprint -> dismissal cleared so the changed issue alerts again.
- * - Absent id (issue resolved) -> pruned from the dismissal store.
+ * - Absent id (issue resolved) -> pruned ONLY when `pruneMissing` is true (every source was checked).
  */
 export function applyRestartCheckDismissals(
   rawFindings: readonly PelagoRestartCheckFinding[],
-  saved: RestartCheckDismissedFile
+  saved: RestartCheckDismissedFile,
+  options: { pruneMissing?: boolean } = {}
 ): {
   activeFindings: PelagoRestartCheckFinding[]
   allFindings: PelagoRestartCheckFinding[]
   nextSaved: RestartCheckDismissedFile
   changed: boolean
 } {
+  const pruneMissing = options.pruneMissing !== false
   const nextDismissed: Record<string, RestartCheckDismissedEntry> = {}
+  const seenFindingIds = new Set<string>()
   const activeFindings: PelagoRestartCheckFinding[] = []
   const allFindings: PelagoRestartCheckFinding[] = []
   let changed = false
 
   for (const finding of rawFindings) {
+    seenFindingIds.add(finding.id)
     const existing = saved.dismissed[finding.id]
     if (existing && existing.fingerprint === finding.fingerprint) {
       nextDismissed[finding.id] = existing
@@ -110,8 +114,13 @@ export function applyRestartCheckDismissals(
     }
   }
 
-  for (const id of Object.keys(saved.dismissed)) {
-    if (!Object.hasOwn(nextDismissed, id)) {
+  for (const [id, entry] of Object.entries(saved.dismissed)) {
+    if (Object.hasOwn(nextDismissed, id)) {
+      continue
+    }
+    if (!pruneMissing && !seenFindingIds.has(id)) {
+      nextDismissed[id] = entry
+    } else {
       changed = true
     }
   }

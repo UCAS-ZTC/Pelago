@@ -6,14 +6,18 @@ import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-path
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { discoverPelagoSqliteDatabases } from '../../sqlite/pelago-storage-discovery'
 import { botsRootFolder } from '../bot-home'
-import { hasPendingExecutionApprovalWaiter } from '../pelago-org/pelago-exec-approval-registry'
+import { pelagoOrgStoreFile } from '../pelago-org/pelago-org-ops'
 import { listActivePelagoPipelineRuns } from '../pelago-pipelines/pelago-pipeline-active-registry'
+import { pelagoPipelinesStoreFile } from '../pelago-pipelines/pelago-pipelines-ops'
 import { ztcEventsStoreFile } from '../ztc-events/ztc-events-ops'
 import { restartCheckDismissedFilePath } from './pelago-restart-check-dismissals'
 import {
   DEFAULT_RESTART_CHECK_DELAY_MS,
   PelagoRestartCheckService
 } from './pelago-restart-check-service'
+
+const DELEGATION_PAGE_LIMIT = 200
+const PIPELINE_RUN_PAGE_LIMIT = 200
 
 type RuntimeEntry = {
   service: PelagoRestartCheckService
@@ -22,12 +26,16 @@ type RuntimeEntry = {
 
 const servicesByRuntime = new WeakMap<OrcaRuntimeService, RuntimeEntry>()
 
-async function hasExistingFile(filePath: string): Promise<boolean> {
+/** Distinguishes a not-yet-created DB file (ENOENT -> truly empty) from permission/I/O errors (rethrows). */
+async function checkDbFilePresence(filePath: string): Promise<'present' | 'missing'> {
   try {
     await access(filePath)
-    return true
-  } catch {
-    return false
+    return 'present'
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      return 'missing'
+    }
+    throw error
   }
 }
 
@@ -52,37 +60,67 @@ function createRuntimeServiceEntry(runtime: OrcaRuntimeService): RuntimeEntry {
     return null
   }
 
+  const readOrgSource = async <T>(reader: () => Promise<T>): Promise<T> => {
+    await checkDbFilePresence(pelagoOrgStoreFile(getProfileUserDataPath()))
+    return reader()
+  }
+
+  const readPipelinesSource = async <T>(reader: () => Promise<T>): Promise<T> => {
+    await checkDbFilePresence(pelagoPipelinesStoreFile(getProfileUserDataPath()))
+    return reader()
+  }
+
   const service = new PelagoRestartCheckService({
     dismissedFilePath: () => restartCheckDismissedFilePath(getProfileUserDataPath()),
-    listBots: () => (runtime.bots?.enabled?.() === false ? [] : (runtime.bots?.list?.() ?? [])),
-    listDepartments: () => runtime.pelagoOrg.listDepartments(),
+    botsEnabled: () => runtime.bots?.enabled?.() !== false,
+    listBots: () => (typeof runtime.bots?.list === 'function' ? runtime.bots.list() : null),
+    listDepartments: () => readOrgSource(() => runtime.pelagoOrg.listDepartments()),
     listEventRules: async () => {
-      const eventsPath = ztcEventsStoreFile(getProfileUserDataPath())
-      if (!(await hasExistingFile(eventsPath))) {
-        return []
-      }
-      return runtime.ztcEvents.engine.listRules()
+      const presence = await checkDbFilePresence(ztcEventsStoreFile(getProfileUserDataPath()))
+      return presence === 'missing' ? [] : runtime.ztcEvents.engine.listRules()
     },
-    listAutomations: () => runtime.listAutomations?.() ?? [],
-    listPipelines: () => runtime.pelagoPipelines.listDefinitions(false),
-    listDelegations: () => runtime.pelagoOrg.listDelegations({ activeOnly: true, limit: 200 }),
-    listPipelineRuns: async () => {
-      const [working, submitted] = await Promise.all([
-        runtime.pelagoPipelines.listRuns({ status: 'working', limit: 100 }),
-        runtime.pelagoPipelines.listRuns({ status: 'submitted', limit: 100 })
-      ])
-      return [...working, ...submitted]
-    },
-    listPendingProposals: () => runtime.pelagoOrg.listProposals('pending', 200),
-    getPipelineRun: (runId) => runtime.pelagoPipelines.getRun(runId),
+    listAutomations: () =>
+      typeof runtime.listAutomations === 'function' ? runtime.listAutomations() : null,
+    listPipelines: () =>
+      readPipelinesSource(() => runtime.pelagoPipelines.listDefinitions(false)),
+    listDelegations: () =>
+      readOrgSource(async () => {
+        const items = await runtime.pelagoOrg.listDelegations({
+          activeOnly: true,
+          limit: DELEGATION_PAGE_LIMIT
+        })
+        return { items, truncated: items.length >= DELEGATION_PAGE_LIMIT }
+      }),
+    listPipelineRuns: () =>
+      readPipelinesSource(async () => {
+        if (typeof runtime.pelagoPipelines.listRunsPage === 'function') {
+          const [working, submitted] = await Promise.all([
+            runtime.pelagoPipelines.listRunsPage({ status: 'working', limit: PIPELINE_RUN_PAGE_LIMIT }),
+            runtime.pelagoPipelines.listRunsPage({ status: 'submitted', limit: PIPELINE_RUN_PAGE_LIMIT })
+          ])
+          return {
+            items: [...working.runs, ...submitted.runs],
+            truncated: working.runs.length < working.total || submitted.runs.length < submitted.total
+          }
+        }
+        const [working, submitted] = await Promise.all([
+          runtime.pelagoPipelines.listRuns({ status: 'working', limit: PIPELINE_RUN_PAGE_LIMIT }),
+          runtime.pelagoPipelines.listRuns({ status: 'submitted', limit: PIPELINE_RUN_PAGE_LIMIT })
+        ])
+        return {
+          items: [...working, ...submitted],
+          truncated:
+            working.length >= PIPELINE_RUN_PAGE_LIMIT || submitted.length >= PIPELINE_RUN_PAGE_LIMIT
+        }
+      }),
+    listPendingPipelineProposals: () =>
+      readOrgSource(() => runtime.pelagoOrg.listPendingPipelineProposals()),
+    getPipelineRun: (runId) =>
+      readPipelinesSource(() => runtime.pelagoPipelines.getRun(runId)),
     sessionExists,
     isPipelineRunActive: (runId) =>
       runtime.pelagoPipelines.engine.hasActiveRun(runId) ||
       listActivePelagoPipelineRuns().some((entry) => entry.runId === runId),
-    hasPendingExecutionWaiter: (proposalId) => hasPendingExecutionApprovalWaiter(proposalId),
-    closeNoEffectProposal: (proposalId, reason) =>
-      runtime.pelagoOrg.decideProposal(proposalId, 'rejected', reason),
-    recordAudit: (input) => runtime.pelagoOrg.recordAudit(input),
     discoverDatabases: () =>
       discoverPelagoSqliteDatabases({
         userDataPath: getProfileUserDataPath(),
@@ -139,6 +177,11 @@ export function getOrCreatePelagoRestartCheck(
   return entry.service
 }
 
+/** Creates the service eagerly during process startup so `startupAt` reflects true launch time. */
+export function initPelagoRestartCheck(runtime: OrcaRuntimeService): PelagoRestartCheckService {
+  return getOrCreatePelagoRestartCheck(runtime)
+}
+
 /** Schedules the one-time background restart self-check (~15s after the window is ready). */
 export function schedulePelagoRestartCheck(
   runtime: OrcaRuntimeService,
@@ -161,7 +204,7 @@ export function getCachedPelagoRestartCheckReport(
 export function getPelagoRestartCheckReport(
   runtime: OrcaRuntimeService,
   options: {
-    /** Run a fresh check immediately instead of returning the cached post-restart snapshot. */
+    /** Run a fresh read-only check immediately instead of returning the cached post-restart snapshot. */
     refresh?: boolean
     /** Run once if the delayed startup check has not finished yet (default true). */
     runIfMissing?: boolean

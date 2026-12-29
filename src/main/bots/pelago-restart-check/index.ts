@@ -1,25 +1,16 @@
-// Public host exports for Pelago post-restart self-check (used by startup, RPC, and Chief Morning Checkup).
+// Public host entry points for Pelago post-restart self-check (used by startup wiring, RPC, and Morning Checkup).
 export {
   dismissPelagoRestartCheckFinding,
   disposePelagoRestartCheck,
   getCachedPelagoRestartCheckReport,
   getOrCreatePelagoRestartCheck,
   getPelagoRestartCheckReport,
+  initPelagoRestartCheck,
   schedulePelagoRestartCheck
 } from './pelago-restart-check-host-api'
 export {
   DEFAULT_RESTART_CHECK_DELAY_MS,
   PelagoRestartCheckService,
-  type PelagoRestartCheckDeps
+  type PelagoRestartCheckDeps,
+  type PelagoRestartCheckPagedSource
 } from './pelago-restart-check-service'
-export { collectBrokenReferenceFindings } from './pelago-restart-check-references'
-export {
-  collectStuckWorkAndAutoClose,
-  findNoEffectApprovalReason
-} from './pelago-restart-check-stuck'
-export {
-  applyRestartCheckDismissals,
-  readRestartCheckDismissals,
-  restartCheckDismissedFilePath,
-  writeRestartCheckDismissals
-} from './pelago-restart-check-dismissals'

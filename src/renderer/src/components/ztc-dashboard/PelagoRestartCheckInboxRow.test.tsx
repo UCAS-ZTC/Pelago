@@ -2,15 +2,21 @@
 import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
+import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import {
   emptyPelagoRestartCheckReport,
   summarizePelagoRestartCheckCounts,
   type PelagoRestartCheckFinding,
   type PelagoRestartCheckReport
 } from '../../../../shared/ztc-bots/pelago-restart-check-contract'
+import { PelagoDelegationsCard } from '../pelago-org/PelagoDelegationsCard'
+import { PelagoProposalsAndAuditCard } from '../pelago-org/PelagoProposalsAndAuditCard'
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
 import {
+  consumePelagoOrgItemFocus,
   consumePelagoOrgRailNavigation,
+  usePendingPelagoOrgItemFocus,
   usePendingPelagoOrgRailNavigation
 } from '../pelago-org/pelago-org-rail-navigation'
 
@@ -87,9 +93,9 @@ function makeReport(findings: PelagoRestartCheckFinding[]): PelagoRestartCheckRe
     status: findings.length > 0 ? 'issues' : 'clean',
     findings,
     allFindings: findings,
-    autoActions: [],
+    uncheckedParts: [],
     skippedDatabases: [],
-    counts: summarizePelagoRestartCheckCounts({ findings, allFindings: findings, autoActions: [] })
+    counts: summarizePelagoRestartCheckCounts({ findings, allFindings: findings })
   }
 }
 
@@ -103,9 +109,13 @@ function makeOrgState(restartCheck?: PelagoRestartCheckReport | null): PelagoOrg
 
 beforeEach(() => {
   vi.clearAllMocks()
-  const { result } = renderHook(() => usePendingPelagoOrgRailNavigation())
-  if (result.current) {
-    consumePelagoOrgRailNavigation(result.current.nonce)
+  const nav = renderHook(() => usePendingPelagoOrgRailNavigation())
+  if (nav.result.current) {
+    consumePelagoOrgRailNavigation(nav.result.current.nonce)
+  }
+  const focus = renderHook(() => usePendingPelagoOrgItemFocus())
+  if (focus.result.current) {
+    consumePelagoOrgItemFocus(focus.result.current.nonce)
   }
 })
 
@@ -114,7 +124,7 @@ afterEach(() => {
 })
 
 describe('PelagoNeedsYouInbox post-restart self-check integration', () => {
-  it('shows nothing on the Home inbox when the restart check is clean or absent', () => {
+  it('shows nothing on the Home inbox when the restart check is clean, incomplete with 0 findings, or absent', () => {
     const { container, rerender } = render(
       <PelagoNeedsYouInbox
         hostId={LOCAL_EXECUTION_HOST_ID}
@@ -128,6 +138,22 @@ describe('PelagoNeedsYouInbox post-restart self-check integration', () => {
     )
     expect(container.querySelector('[data-pelago-restart-check-row]')).toBeNull()
     expect(screen.getByText(/All clear/)).toBeTruthy()
+
+    rerender(
+      <PelagoNeedsYouInbox
+        hostId={LOCAL_EXECUTION_HOST_ID}
+        bots={[]}
+        orgState={makeOrgState({
+          ...emptyPelagoRestartCheckReport('incomplete', 100),
+          uncheckedParts: [{ source: 'bots', reason: 'disabled' }]
+        })}
+        target={{ kind: 'local' }}
+        refreshSeq={0}
+        onNavigateSection={vi.fn()}
+        onRefreshOrg={vi.fn(async () => {})}
+      />
+    )
+    expect(container.querySelector('[data-pelago-restart-check-row]')).toBeNull()
 
     rerender(
       <PelagoNeedsYouInbox
@@ -192,23 +218,19 @@ describe('PelagoNeedsYouInbox post-restart self-check integration', () => {
       />
     )
 
-    // Merged into ONE item in Needs You.
     expect(screen.getByText('Found 3 item(s) to check after restart')).toBeTruthy()
     expect(screen.queryByText(/pelago-org\.sqlite/)).toBeNull()
     expect(screen.queryByText(/PRAGMA/i)).toBeNull()
 
-    // Expand to see each finding in plain language.
     fireEvent.click(screen.getByRole('button', { name: /Found 3 item\(s\) to check after restart/ }))
     const ruleRow = screen.getByText('Event rule “Failure Triage”').closest('li')!
     const runRow = screen.getByText('Workflow run “Nightly Release”').closest('li')!
     const dbRow = screen.getByText('Company and team records').closest('li')!
 
-    // Technical detail stays hidden until "Details" is clicked.
     expect(screen.queryByText('pelago-org.sqlite (version 9 > supported 3)')).toBeNull()
     fireEvent.click(within(dbRow).getByRole('button', { name: 'Details' }))
     expect(screen.getByText('pelago-org.sqlite (version 9 > supported 3)')).toBeTruthy()
 
-    // Direct action buttons open the exact rule, workflow run, or settings page.
     fireEvent.click(within(ruleRow).getByRole('button', { name: 'Open rule' }))
     expect(openEventRuleMock).toHaveBeenCalledWith('r1')
 
@@ -220,7 +242,6 @@ describe('PelagoNeedsYouInbox post-restart self-check integration', () => {
     expect(openSettingsTargetMock).toHaveBeenCalledWith({ pane: 'advanced', repoId: null })
     expect(openSettingsPageMock).toHaveBeenCalledTimes(1)
 
-    // Individual "Got it" dismisses only that finding via host RPC and refreshes org state.
     fireEvent.click(within(ruleRow).getByRole('button', { name: 'Got it' }))
     await waitFor(() =>
       expect(callRuntimeRpcMock).toHaveBeenCalledWith(
@@ -232,7 +253,7 @@ describe('PelagoNeedsYouInbox post-restart self-check integration', () => {
     await waitFor(() => expect(onRefreshOrg).toHaveBeenCalledTimes(1))
   })
 
-  it('routes automation, workflow, delegation, department, and employee findings straight to their target screens', () => {
+  it('routes automation, workflow, delegation, stale approval, department, and employee findings straight to their target screens and highlights target rows', async () => {
     const onNavigateSection = vi.fn()
     const navHook = renderHook(() => usePendingPelagoOrgRailNavigation())
     const findings: PelagoRestartCheckFinding[] = [
@@ -262,6 +283,15 @@ describe('PelagoNeedsYouInbox post-restart self-check integration', () => {
         kind: 'stuck_delegation_missing_session',
         subjectName: 'Audit logs',
         actionTarget: { kind: 'delegation', delegationId: 'D-7' },
+        detectedAt: 50_000
+      },
+      {
+        id: 'stuck:approval:P-stale-1',
+        fingerprint: 'fp-p1',
+        category: 'stuck_work',
+        kind: 'stale_workflow_gate_approval',
+        subjectName: 'Approve deploy',
+        actionTarget: { kind: 'approval', proposalId: 'P-stale-1' },
         detectedAt: 50_000
       },
       {
@@ -296,7 +326,7 @@ describe('PelagoNeedsYouInbox post-restart self-check integration', () => {
       />
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /Found 5 item\(s\) to check after restart/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Found 6 item\(s\) to check after restart/ }))
 
     fireEvent.click(
       within(screen.getByText('Scheduled task “Morning Digest”').closest('li')!).getByRole('button', {
@@ -312,6 +342,12 @@ describe('PelagoNeedsYouInbox post-restart self-check integration', () => {
     )
     expect(openWorkflowMock).toHaveBeenCalledWith('pipe-2')
 
+    // Click delegation finding -> switches to Org approvals/delegations AND scrolls + highlights exact delegation row.
+    const scrollIntoViewMock = vi.fn()
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: scrollIntoViewMock
+    })
     fireEvent.click(
       within(screen.getByText('Delegated task “Audit logs”').closest('li')!).getByRole('button', {
         name: 'Open task'
@@ -319,8 +355,95 @@ describe('PelagoNeedsYouInbox post-restart self-check integration', () => {
     )
     expect(onNavigateSection).toHaveBeenCalledWith('org')
     expect(navHook.result.current).toEqual(
-      expect.objectContaining({ tab: 'approvals', focus: 'delegations' })
+      expect.objectContaining({ tab: 'approvals', focus: 'delegations', delegationId: 'D-7' })
     )
+    const delRecord = {
+      delegationId: 'D-7',
+      batchId: null,
+      expectedCount: 1,
+      parentDelegationId: null,
+      issuerBotId: null,
+      issuerSessionId: null,
+      assigneeBotId: 'bot-1',
+      assigneeSessionId: null,
+      title: 'Audit logs',
+      body: 'Inspect logs',
+      acceptanceCriteria: null,
+      notifyPolicy: 'each',
+      grantScopes: [],
+      depth: 0,
+      status: 'in_progress',
+      autoCaptured: false,
+      revisionCount: 0,
+      maxRevisions: 2,
+      timeoutMs: 60_000,
+      stallNotifiedAt: null,
+      summary: null,
+      result: null,
+      lastError: null,
+      feedback: null,
+      routing: null,
+      revisionHistory: null,
+      lastActivityAt: 10_000,
+      createdAt: 10_000,
+      updatedAt: 10_000,
+      settledAt: null
+    } as unknown as PelagoDelegationRecord
+    const { container: delContainer } = render(
+      <PelagoDelegationsCard
+        target={{ kind: 'local' }}
+        delegations={[delRecord]}
+        botNameById={new Map([['bot-1', 'Alice']])}
+        onChanged={vi.fn(async () => {})}
+      />
+    )
+    await waitFor(() => {
+      const targetRow = delContainer.querySelector('[data-pelago-delegation-id="D-7"]')
+      expect(targetRow?.getAttribute('data-pelago-delegation-highlighted')).toBe('true')
+      expect(scrollIntoViewMock).toHaveBeenCalled()
+    })
+
+    // Click stale approval finding -> switches to Org approvals/proposals AND scrolls + highlights exact approval row.
+    scrollIntoViewMock.mockClear()
+    fireEvent.click(
+      within(screen.getByText('Approval request “Approve deploy”').closest('li')!).getByRole('button', {
+        name: 'Open approval'
+      })
+    )
+    expect(navHook.result.current).toEqual(
+      expect.objectContaining({ tab: 'approvals', focus: 'proposals', proposalId: 'P-stale-1' })
+    )
+    const propRecord = {
+      proposalId: 'P-stale-1',
+      actorBotId: 'bot-1',
+      actorBotName: 'Alice',
+      authorizedByBotId: null,
+      delegationId: null,
+      action: 'pipeline.gate_approval',
+      targetId: 'run-ended',
+      summary: 'Approve deploy',
+      reason: null,
+      payloadJson: JSON.stringify({ runId: 'run-ended', expectedStepExecId: 's1' }),
+      status: 'pending',
+      decisionNote: null,
+      createdAt: 10_000,
+      decidedAt: null,
+      approverBotId: null
+    } as PelagoGovernanceProposalRecord
+    const { container: propContainer } = render(
+      <PelagoProposalsAndAuditCard
+        target={{ kind: 'local' }}
+        proposals={[propRecord]}
+        audits={[]}
+        sections="proposals"
+        onChanged={vi.fn(async () => {})}
+      />
+    )
+    await waitFor(() => {
+      const targetProp = propContainer.querySelector('[data-pelago-proposal-id="P-stale-1"]')
+      expect(targetProp?.getAttribute('data-pelago-proposal-highlighted')).toBe('true')
+      expect(scrollIntoViewMock).toHaveBeenCalled()
+    })
 
     fireEvent.click(
       within(screen.getByText('Department “Finance”').closest('li')!).getByRole('button', {

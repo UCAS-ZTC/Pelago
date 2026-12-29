@@ -37,7 +37,19 @@ export function openRestartCheckFindingTarget(
       }
       return
     case 'delegation':
-      requestPelagoOrgRailNavigation({ tab: 'approvals', focus: 'delegations' })
+      requestPelagoOrgRailNavigation({
+        tab: 'approvals',
+        focus: 'delegations',
+        delegationId: actionTarget.delegationId
+      })
+      deps.onNavigateSection('org')
+      return
+    case 'approval':
+      requestPelagoOrgRailNavigation({
+        tab: 'approvals',
+        focus: 'proposals',
+        proposalId: actionTarget.proposalId
+      })
       deps.onNavigateSection('org')
       return
     case 'org_department':

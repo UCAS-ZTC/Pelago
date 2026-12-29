@@ -20,11 +20,15 @@ import {
   PelagoRestartCheckService,
   type PelagoRestartCheckDeps
 } from './pelago-restart-check-service'
-import { restartCheckDismissedFilePath } from './pelago-restart-check-dismissals'
+import {
+  readRestartCheckDismissals,
+  restartCheckDismissedFilePath
+} from './pelago-restart-check-dismissals'
 import {
   disposePelagoRestartCheck,
   getCachedPelagoRestartCheckReport,
-  getPelagoRestartCheckReport
+  getPelagoRestartCheckReport,
+  initPelagoRestartCheck
 } from './pelago-restart-check-host-api'
 
 const tempDirs: string[] = []
@@ -186,6 +190,7 @@ function makeRule(id: string, name: string, routes: ZtcEventRule['routes'], enab
 function createDeps(dir: string, overrides: Partial<PelagoRestartCheckDeps> = {}): PelagoRestartCheckDeps {
   return {
     dismissedFilePath: () => restartCheckDismissedFilePath(dir),
+    botsEnabled: () => true,
     listBots: () => [],
     listDepartments: async () => [],
     listEventRules: async () => [],
@@ -193,13 +198,10 @@ function createDeps(dir: string, overrides: Partial<PelagoRestartCheckDeps> = {}
     listPipelines: async () => [],
     listDelegations: async () => [],
     listPipelineRuns: async () => [],
-    listPendingProposals: async () => [],
+    listPendingPipelineProposals: async () => [],
     getPipelineRun: async () => null,
     sessionExists: async () => true,
     isPipelineRunActive: () => false,
-    hasPendingExecutionWaiter: () => false,
-    closeNoEffectProposal: async () => null,
-    recordAudit: async () => null,
     discoverDatabases: async () => [],
     checkDatabase: async (entry) => ({
       path: entry.path,
@@ -264,6 +266,7 @@ describe('PelagoRestartCheckService — broken references (each kind: broken rep
 
     const report = await svc.runCheck()
     expect(report.status).toBe('issues')
+    expect(report.uncheckedParts).toEqual([])
     const kinds = report.findings.map((f) => f.kind)
     expect(kinds).toContain('event_rule_missing_employee')
     expect(kinds).toContain('event_rule_missing_department')
@@ -335,11 +338,135 @@ describe('PelagoRestartCheckService — broken references (each kind: broken rep
     const report = await svc.runCheck()
     expect(report.status).toBe('clean')
     expect(report.findings).toEqual([])
+    expect(report.uncheckedParts).toEqual([])
   })
 })
 
-describe('PelagoRestartCheckService — stuck delegations, workflow runs & auto-closed approvals', () => {
-  it('reports stuck delegations (missing session, deleted employee, paused employee) and ignores healthy/settled ones', async () => {
+describe('PelagoRestartCheckService — read failures & disabled bots never false-report or prune dismissals', () => {
+  it('emits zero missing-employee findings when reading the bots list fails', async () => {
+    const dir = makeDir()
+    const svc = new PelagoRestartCheckService(
+      createDeps(dir, {
+        listBots: () => {
+          throw new Error('store unavailable')
+        },
+        listDepartments: async () => [makeDept('dept-1', 'Eng', { headBotId: 'bot-1' })],
+        listEventRules: async () => [
+          makeRule('r1', 'Triage', [
+            { id: 'rt1', name: 'w', action: { kind: 'wake_bot', botId: 'bot-1', promptTemplate: 'hi' } }
+          ])
+        ],
+        listAutomations: () => [makeAutomation('a1', 'Daily', 'bot-1', true)],
+        listPipelines: async () => [
+          makePipeline('p1', 'Flow', [{ id: 's1', kind: 'agent_step', title: 'S', botTarget: 'bot-1', promptTemplate: 'go' }], { ownerBotId: 'bot-1' })
+        ]
+      })
+    )
+
+    const report = await svc.runCheck()
+    expect(report.findings).toEqual([])
+    expect(report.status).toBe('incomplete')
+    expect(report.uncheckedParts).toContainEqual({ source: 'bots', reason: 'read_failed' })
+  })
+
+  it('emits zero findings when the employee feature is turned off', async () => {
+    const dir = makeDir()
+    const svc = new PelagoRestartCheckService(
+      createDeps(dir, {
+        botsEnabled: () => false,
+        listBots: () => [],
+        listDepartments: async () => [makeDept('dept-1', 'Eng', { headBotId: 'ghost', parentDeptId: 'ghost-parent' })],
+        listEventRules: async () => [
+          makeRule('r1', 'Triage', [
+            { id: 'rt1', name: 'w', action: { kind: 'wake_bot', botId: 'ghost', promptTemplate: 'hi' } },
+            { id: 'rt2', name: 'p', action: { kind: 'run_pipeline', pipelineId: 'ghost-pipe' } }
+          ])
+        ],
+        listAutomations: () => [makeAutomation('a1', 'Daily', 'ghost', true)]
+      })
+    )
+
+    const report = await svc.runCheck()
+    expect(report.findings).toEqual([])
+    expect(report.status).toBe('incomplete')
+    expect(report.uncheckedParts).toEqual([{ source: 'bots', reason: 'disabled' }])
+  })
+
+  it('skips only department-related checks when reading departments fails', async () => {
+    const dir = makeDir()
+    const bot = makeBot('bot-1', 'Alice', {
+      org: { role: 'member', managerBotId: 'ghost-mgr', departmentId: 'dept-1' }
+    })
+    const rule = makeRule('r1', 'Triage', [
+      { id: 'rt1', name: 'emp', action: { kind: 'wake_bot', botId: 'ghost-bot', promptTemplate: 'hi' } },
+      { id: 'rt2', name: 'dept', action: { kind: 'wake_bot', botId: 'dept:dept-1', promptTemplate: 'hi' } }
+    ])
+    const pipe = makePipeline('p1', 'Flow', [
+      { id: 's1', kind: 'agent_step', title: 'Dept step', botTarget: 'dept:dept-1', promptTemplate: 'go' }
+    ])
+
+    const svc = new PelagoRestartCheckService(
+      createDeps(dir, {
+        listBots: () => [bot],
+        listDepartments: async () => {
+          throw new Error('SQLITE_BUSY')
+        },
+        listEventRules: async () => [rule],
+        listPipelines: async () => [pipe]
+      })
+    )
+
+    const report = await svc.runCheck()
+    const kinds = report.findings.map((f) => f.kind).sort()
+    // Department-dependent checks are skipped; non-department broken references still report.
+    expect(kinds).toEqual(['event_rule_missing_employee', 'reporting_missing_manager'])
+    expect(report.uncheckedParts).toContainEqual({ source: 'departments', reason: 'read_failed' })
+  })
+
+  it('keeps saved "Got it" dismissals intact when a source cannot be read or a list is truncated', async () => {
+    const dir = makeDir()
+    let failRules = false
+    const makeSvc = () =>
+      new PelagoRestartCheckService(
+        createDeps(dir, {
+          listBots: () => [],
+          listEventRules: async () => {
+            if (failRules) {
+              throw new Error('temporary read error')
+            }
+            return [
+              makeRule('rule-1', 'Triage', [
+                { id: 'r1', name: 'wake', action: { kind: 'wake_bot', botId: 'ghost-1', promptTemplate: 'hi' } }
+              ])
+            ]
+          }
+        })
+      )
+
+    const svc1 = makeSvc()
+    const first = await svc1.runCheck()
+    const item = first.findings[0]!
+    await svc1.dismissFinding(item.id, item.fingerprint)
+
+    // Next check cannot read event rules -> incomplete, and saved dismissal MUST remain on disk.
+    failRules = true
+    const incomplete = await makeSvc().runCheck()
+    expect(incomplete.status).toBe('incomplete')
+    expect(incomplete.findings).toEqual([])
+    const saved = await readRestartCheckDismissals(restartCheckDismissedFilePath(dir))
+    expect(saved.dismissed[item.id]?.fingerprint).toBe(item.fingerprint)
+
+    // Once event rules are readable again, the exact same finding stays suppressed!
+    failRules = false
+    const recovered = await makeSvc().runCheck()
+    expect(recovered.status).toBe('clean')
+    expect(recovered.findings).toEqual([])
+    expect(recovered.counts.dismissed).toBe(1)
+  })
+})
+
+describe('PelagoRestartCheckService — stuck delegations, workflow runs & read-only stale gate approvals', () => {
+  it('reports stuck delegations (missing session, pre-startup no-session, deleted/paused employee) and ignores healthy/fresh ones', async () => {
     const dir = makeDir()
     const store = PelagoOrgStore.open(join(dir, 'pelago-org.sqlite'))
     try {
@@ -347,47 +474,32 @@ describe('PelagoRestartCheckService — stuck delegations, workflow runs & auto-
       const paused = makeBot('bot-paused', 'Bob', { paused: true })
 
       const dMissingSession = store.createDelegation({
-        assigneeBotId: 'bot-alive',
-        assigneeSessionId: 'sess-gone',
-        title: 'Task missing session',
-        body: 'work'
+        assigneeBotId: 'bot-alive', assigneeSessionId: 'sess-gone', title: 'Task missing session', body: 'work'
       }, 10_000)
       store.updateDelegation(dMissingSession.delegationId, { status: 'in_progress' }, 11_000)
 
+      // Pre-startup assigned without session -> stuck; post-startup assigned without session -> ignored.
+      store.createDelegation({ assigneeBotId: 'bot-alive', title: 'Interrupted before startup', body: 'work' }, 30_000)
+      store.createDelegation({ assigneeBotId: 'bot-alive', title: 'Brand new dispatch', body: 'work' }, 45_000)
+
       const dDeletedBot = store.createDelegation({
-        assigneeBotId: 'bot-deleted',
-        assigneeSessionId: 'sess-ok',
-        title: 'Task deleted bot',
-        body: 'work'
+        assigneeBotId: 'bot-deleted', assigneeSessionId: 'sess-ok', title: 'Task deleted bot', body: 'work'
       }, 10_000)
       store.updateDelegation(dDeletedBot.delegationId, { status: 'in_progress' }, 11_000)
 
       const dPausedBot = store.createDelegation({
-        assigneeBotId: 'bot-paused',
-        assigneeSessionId: 'sess-ok',
-        title: 'Task paused bot',
-        body: 'work'
+        assigneeBotId: 'bot-paused', assigneeSessionId: 'sess-ok', title: 'Task paused bot', body: 'work'
       }, 10_000)
       store.updateDelegation(dPausedBot.delegationId, { status: 'in_progress' }, 11_000)
 
       const dHealthy = store.createDelegation({
-        assigneeBotId: 'bot-alive',
-        assigneeSessionId: 'sess-ok',
-        title: 'Healthy running task',
-        body: 'work'
+        assigneeBotId: 'bot-alive', assigneeSessionId: 'sess-ok', title: 'Healthy running task', body: 'work'
       }, 10_000)
       store.updateDelegation(dHealthy.delegationId, { status: 'in_progress' }, 11_000)
 
-      const dStalledAlready = store.createDelegation({
-        assigneeBotId: 'bot-deleted',
-        assigneeSessionId: 'sess-gone',
-        title: 'Already stalled task',
-        body: 'work'
-      }, 10_000)
-      store.updateDelegation(dStalledAlready.delegationId, { status: 'stalled' }, 11_000)
-
       const svc = new PelagoRestartCheckService(
         createDeps(dir, {
+          startupAt: 40_000,
           listBots: () => [alive, paused],
           listDelegations: async () => store.listDelegations({ activeOnly: true, limit: 200 }),
           sessionExists: async (sid) => sid === 'sess-ok'
@@ -395,8 +507,9 @@ describe('PelagoRestartCheckService — stuck delegations, workflow runs & auto-
       )
 
       const report = await svc.runCheck()
-      expect(report.findings.map((f) => [f.kind, f.subjectName])).toEqual([
+      expect(report.findings.map((f) => [f.kind, f.subjectName]).sort()).toEqual([
         ['stuck_delegation_missing_employee', 'Task deleted bot'],
+        ['stuck_delegation_missing_session', 'Interrupted before startup'],
         ['stuck_delegation_missing_session', 'Task missing session'],
         ['stuck_delegation_paused_employee', 'Task paused bot']
       ])
@@ -407,16 +520,14 @@ describe('PelagoRestartCheckService — stuck delegations, workflow runs & auto-
 
   it('reports stuck workflow runs not actively driven, while ignoring actively running and already-recovered paused runs', async () => {
     const dir = makeDir()
-    const stuckRun = makePipelineRun('run-stuck', 'pipe-1', 'working')
-    const liveRun = makePipelineRun('run-live', 'pipe-1', 'working')
-    const recoveredPausedRun = makePipelineRun('run-paused', 'pipe-1', 'input-required', {
-      pausedReason: 'interrupted'
-    })
-    const completedRun = makePipelineRun('run-done', 'pipe-1', 'completed')
-
     const svc = new PelagoRestartCheckService(
       createDeps(dir, {
-        listPipelineRuns: async () => [stuckRun, liveRun, recoveredPausedRun, completedRun],
+        listPipelineRuns: async () => [
+          makePipelineRun('run-stuck', 'pipe-1', 'working'),
+          makePipelineRun('run-live', 'pipe-1', 'working'),
+          makePipelineRun('run-paused', 'pipe-1', 'input-required', { pausedReason: 'interrupted' }),
+          makePipelineRun('run-done', 'pipe-1', 'completed')
+        ],
         isPipelineRunActive: (runId) => runId === 'run-live'
       })
     )
@@ -429,94 +540,75 @@ describe('PelagoRestartCheckService — stuck delegations, workflow runs & auto-
     })
   })
 
-  it('auto-closes no-effect approvals with audit records while preserving company_tool.save, active pipeline gates, and declarative proposals', async () => {
+  it('reports ended workflow gate approvals read-only (never mutates), preserves valid/other approvals, and skips when getPipelineRun throws', async () => {
     const dir = makeDir()
     const store = PelagoOrgStore.open(join(dir, 'pelago-org.sqlite'))
     try {
-      const deadExec = store.createProposal({
-        actorBotId: 'bot-1',
-        actorBotName: 'Alice',
-        action: 'exec.shell',
-        targetId: 'rm -rf tmp',
-        summary: 'Run shell command',
-        payloadJson: JSON.stringify({ kind: 'exec_approval', command: 'echo hi' })
-      })
       const deadGate = store.createProposal({
-        actorBotId: 'bot-1',
-        actorBotName: 'Alice',
-        action: 'pipeline.gate_approval',
-        targetId: 'run-finished',
-        summary: 'Approve finished workflow gate',
+        actorBotId: 'bot-1', actorBotName: 'Alice', action: 'pipeline.gate_approval',
+        targetId: 'run-finished', summary: 'Approve finished workflow gate',
         payloadJson: JSON.stringify({ runId: 'run-finished', expectedStepExecId: 'step-1' })
       })
       const liveGate = store.createProposal({
-        actorBotId: 'bot-1',
-        actorBotName: 'Alice',
-        action: 'pipeline.gate_approval',
-        targetId: 'run-waiting',
-        summary: 'Approve waiting workflow gate',
+        actorBotId: 'bot-1', actorBotName: 'Alice', action: 'pipeline.gate_approval',
+        targetId: 'run-waiting', summary: 'Approve waiting workflow gate',
         payloadJson: JSON.stringify({ runId: 'run-waiting', expectedStepExecId: 'step-wait' })
       })
-      const companyTool = store.createProposal({
-        actorBotId: 'bot-1',
-        actorBotName: 'Alice',
-        action: 'company_tool.save',
-        targetId: 'tool-1',
-        summary: 'Add build tool for the company',
-        payloadJson: JSON.stringify({ draft: { kind: 'web_service', name: 'Docs' } })
+      const blockedIm = store.createProposal({
+        actorBotId: 'bot-1', actorBotName: 'Alice', action: 'im.outbound_file_blocked',
+        targetId: 'file.pdf', summary: 'Blocked IM file record', payloadJson: '{}'
       })
-      const sharedSoul = store.createProposal({
-        actorBotId: 'bot-1',
-        actorBotName: 'Alice',
-        action: 'shared_soul.set',
-        targetId: 'global',
-        summary: 'Update shared instructions',
-        payloadJson: JSON.stringify({ text: '# Rules' })
+      const companyTool = store.createProposal({
+        actorBotId: 'bot-1', actorBotName: 'Alice', action: 'company_tool.save',
+        targetId: 'tool-1', summary: 'Add company tool', payloadJson: '{}'
       })
 
       const waitingRun = makePipelineRun('run-waiting', 'pipe-1', 'input-required', {
         pausedReason: 'human_approval',
         cursor: {
-          completedNodeIds: [],
-          loopIterations: {},
-          totalStepExecutions: 1,
-          pendingGateStepExecId: 'step-wait',
-          pendingApprovalProposalId: liveGate.proposalId
+          completedNodeIds: [], loopIterations: {}, totalStepExecutions: 1,
+          pendingGateStepExecId: 'step-wait', pendingApprovalProposalId: liveGate.proposalId
         }
       })
       const finishedRun = makePipelineRun('run-finished', 'pipe-1', 'completed')
 
       const svc = new PelagoRestartCheckService(
         createDeps(dir, {
-          listPendingProposals: async () => store.listProposals('pending', 200),
+          listPendingPipelineProposals: async () => store.listPendingPipelineProposals(),
           getPipelineRun: async (id) =>
-            id === 'run-waiting' ? waitingRun : id === 'run-finished' ? finishedRun : null,
-          hasPendingExecutionWaiter: () => false,
-          closeNoEffectProposal: async (id, reason) => store.decideProposal(id, 'rejected', reason),
-          recordAudit: async (input) => store.appendAudit(input)
+            id === 'run-waiting' ? waitingRun : id === 'run-finished' ? finishedRun : null
         })
       )
-
       const report = await svc.runCheck()
-      // Auto-closed items are cleaned up safely and do NOT clutter active user findings.
-      expect(report.status).toBe('clean')
-      expect(report.findings).toEqual([])
-      expect(report.autoActions).toHaveLength(2)
-      expect(report.autoActions.map((a) => a.targetId).sort()).toEqual(
-        [deadExec.proposalId, deadGate.proposalId].sort()
-      )
-
-      // Dead proposals are closed with clear reasons, and every closure has a governance audit entry.
-      expect(store.getProposal(deadExec.proposalId)?.status).toBe('rejected')
-      expect(store.getProposal(deadGate.proposalId)?.status).toBe('rejected')
-      const audits = store.listAudits(20)
-      expect(audits).toHaveLength(2)
-      expect(audits.every((a) => a.summary.includes('Restart check auto-closed') && Boolean(a.reason))).toBe(true)
-
-      // Still-valid approvals after restart remain untouched as pending.
-      expect(store.getProposal(companyTool.proposalId)?.status).toBe('pending')
+      expect(report.status).toBe('issues')
+      expect(report.findings).toHaveLength(1)
+      expect(report.findings[0]).toMatchObject({
+        kind: 'stale_workflow_gate_approval',
+        actionTarget: { kind: 'approval', proposalId: deadGate.proposalId }
+      })
+      // Strictly read-only: every proposal stays pending and zero audit rows are written.
+      expect(store.getProposal(deadGate.proposalId)?.status).toBe('pending')
       expect(store.getProposal(liveGate.proposalId)?.status).toBe('pending')
-      expect(store.getProposal(sharedSoul.proposalId)?.status).toBe('pending')
+      expect(store.getProposal(blockedIm.proposalId)?.status).toBe('pending')
+      expect(store.getProposal(companyTool.proposalId)?.status).toBe('pending')
+      expect(store.listAudits(20)).toHaveLength(0)
+
+      // When getPipelineRun throws, report NOTHING for that gate and mark workflow_runs incomplete.
+      const svcErr = new PelagoRestartCheckService(
+        createDeps(dir, {
+          listPendingPipelineProposals: async () => store.listPendingPipelineProposals(),
+          getPipelineRun: async () => {
+            throw new Error('pipeline db locked')
+          }
+        })
+      )
+      const errReport = await svcErr.runCheck()
+      expect(errReport.findings).toEqual([])
+      expect(errReport.status).toBe('incomplete')
+      expect(errReport.uncheckedParts).toContainEqual(
+        expect.objectContaining({ source: 'workflow_runs', reason: 'read_failed' })
+      )
+      expect(store.getProposal(deadGate.proposalId)?.status).toBe('pending')
     } finally {
       store.dispose()
     }
@@ -576,6 +668,11 @@ describe('PelagoRestartCheckService — database issues, timeout handling, dismi
     expect(report.skippedDatabases).toEqual([
       { name: 'agent-session-domain.db', dbArea: 'session-journal', reason: 'timeout', elapsedMs: 2501 }
     ])
+    expect(report.uncheckedParts).toContainEqual({
+      source: 'databases',
+      reason: 'timeout',
+      detail: 'agent-session-domain.db'
+    })
     expect(logWarn).toHaveBeenCalledTimes(1)
   })
 
@@ -596,37 +693,29 @@ describe('PelagoRestartCheckService — database issues, timeout handling, dismi
         })
       )
 
-    // 1. First restart detects the issue.
     const svc1 = makeSvc()
     const r1 = await svc1.runCheck()
     expect(r1.findings).toHaveLength(1)
     const finding = r1.findings[0]!
 
-    // 2. Owner marks it "Got it".
     const afterDismiss = await svc1.dismissFinding(finding.id, finding.fingerprint)
     expect(afterDismiss.status).toBe('clean')
     expect(afterDismiss.findings).toEqual([])
     expect(afterDismiss.counts.dismissed).toBe(1)
 
-    // 3. Second restart with the exact same problem -> still suppressed!
-    const svc2 = makeSvc()
-    const r2 = await svc2.runCheck()
+    const r2 = await makeSvc().runCheck()
     expect(r2.status).toBe('clean')
     expect(r2.findings).toEqual([])
     expect(r2.counts.dismissed).toBe(1)
 
-    // 4. Situation changes (rule now points to a different missing employee) -> alerts again!
     missingBotId = 'ghost-2'
-    const svc3 = makeSvc()
-    const r3 = await svc3.runCheck()
+    const r3 = await makeSvc().runCheck()
     expect(r3.status).toBe('issues')
     expect(r3.findings).toHaveLength(1)
     expect(r3.findings[0]!.fingerprint).not.toBe(finding.fingerprint)
 
-    // 5. Problem is fixed -> disappears automatically!
     bots = [makeBot('ghost-2', 'Restored')]
-    const svc4 = makeSvc()
-    const r4 = await svc4.runCheck()
+    const r4 = await makeSvc().runCheck()
     expect(r4.status).toBe('clean')
     expect(r4.findings).toEqual([])
     expect(r4.allFindings).toEqual([])
@@ -653,25 +742,51 @@ describe('PelagoRestartCheckService — database issues, timeout handling, dismi
     svc.dispose()
   })
 
-  it('exposes the exact same report through getPelagoRestartCheckReport for Chief / Morning Checkup', async () => {
+  it('exposes the exact same report via getPelagoRestartCheckReport, stamps startupAt at init, and performs zero writes', async () => {
     const dir = makeDir()
     const userDataSpy = vi.spyOn(profilePaths, 'getProfileUserDataPath').mockReturnValue(dir)
     const botsRootSpy = vi.spyOn(botHome, 'botsRootFolder').mockReturnValue(join(dir, 'bots'))
+    const mustNotWrite = () => {
+      throw new Error('restart self-check must never mutate proposals, delegations, or runs')
+    }
     const fakeRuntime = {
       bots: { enabled: () => true, list: () => [makeBot('bot-1', 'Alice', { org: { managerBotId: 'ghost-mgr' } })] },
       listAutomations: () => [],
       pelagoOrg: {
         listDepartments: async () => [],
         listDelegations: async () => [],
-        listProposals: async () => [],
-        decideProposal: async () => null,
-        recordAudit: async () => null
+        listPendingPipelineProposals: async () => [
+          {
+            proposalId: 'P-ended-1',
+            actorBotId: 'bot-1',
+            actorBotName: 'Alice',
+            authorizedByBotId: null,
+            delegationId: null,
+            action: 'pipeline.gate_approval',
+            targetId: 'run-ended',
+            summary: 'Stale workflow gate',
+            reason: null,
+            payloadJson: JSON.stringify({ runId: 'run-ended', expectedStepExecId: 's1' }),
+            status: 'pending',
+            decisionNote: null,
+            createdAt: 1_000,
+            decidedAt: null,
+            approverBotId: null
+          }
+        ],
+        // Poison every mutating method to prove the self-check is 100% read-only.
+        decideProposal: mustNotWrite,
+        decideProposalWithScreenAskId: mustNotWrite,
+        createProposal: mustNotWrite,
+        recordAudit: mustNotWrite,
+        updateDelegation: mustNotWrite
       },
       ztcEvents: { engine: { listRules: async () => [] } },
       pelagoPipelines: {
         listDefinitions: async () => [],
-        listRuns: async () => [],
-        getRun: async () => null,
+        listRunsPage: async () => ({ runs: [], total: 0 }),
+        getRun: async () => makePipelineRun('run-ended', 'pipe-1', 'completed'),
+        cancelRun: mustNotWrite,
         engine: { hasActiveRun: () => false }
       },
       pelagoStorage: {
@@ -684,17 +799,25 @@ describe('PelagoRestartCheckService — database issues, timeout handling, dismi
       notifyBotsChanged: vi.fn()
     } as unknown as OrcaRuntimeService
 
-    // Also verify a clean runtime returns clean status identically.
     const cleanRuntime = {
       ...fakeRuntime,
-      bots: { enabled: () => true, list: () => [makeBot('bot-1', 'Alice')] }
+      bots: { enabled: () => true, list: () => [makeBot('bot-1', 'Alice')] },
+      pelagoOrg: { ...fakeRuntime.pelagoOrg, listPendingPipelineProposals: async () => [] }
     } as unknown as OrcaRuntimeService
 
     try {
-      const report = await getPelagoRestartCheckReport(fakeRuntime)
+      const beforeInit = Date.now()
+      const initialized = initPelagoRestartCheck(fakeRuntime)
+      const afterInit = Date.now()
+      expect(initialized.startupAt).toBeGreaterThanOrEqual(beforeInit)
+      expect(initialized.startupAt).toBeLessThanOrEqual(afterInit)
+
+      const report = await getPelagoRestartCheckReport(fakeRuntime, { refresh: true })
       expect(report.status).toBe('issues')
-      expect(report.findings.some((f) => f.kind === 'reporting_missing_manager')).toBe(true)
-      // Cached snapshot served to the Home inbox matches the Chief's report identically.
+      expect(report.findings.map((f) => f.kind).sort()).toEqual([
+        'reporting_missing_manager',
+        'stale_workflow_gate_approval'
+      ])
       expect(getCachedPelagoRestartCheckReport(fakeRuntime)).toEqual(report)
 
       const cleanReport = await getPelagoRestartCheckReport(cleanRuntime)
