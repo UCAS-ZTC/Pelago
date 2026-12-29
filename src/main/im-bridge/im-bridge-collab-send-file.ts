@@ -29,6 +29,11 @@ function checkSessionFileBurst(sessionId: string, now = Date.now()): boolean {
   return true
 }
 
+export async function isChatAppConnected(runtime: OrcaRuntimeService): Promise<boolean> {
+  const { config } = await runtime.imBridge.configStore.readConfig()
+  return IM_BRIDGE_CHANNELS.some((channel) => config[channel].enabled && Boolean(config[channel].pairedOwner))
+}
+
 export async function sendCollabImFile(
   runtime: OrcaRuntimeService,
   callerBot: Bot,

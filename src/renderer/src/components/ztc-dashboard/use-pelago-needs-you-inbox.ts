@@ -6,6 +6,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { readBotItemsNeedingOwner } from '@/lib/bot-catalog-snapshot'
 import { botTarget } from '@/lib/bot-hosts'
 import { onBotsChanged } from '@/lib/bots-changed-window-event'
+import { useNow } from '@/lib/window-activity/use-now'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { DashboardCard } from '../../../../shared/agent-status/presentation/dashboard-snapshot'
@@ -121,6 +122,7 @@ export function usePelagoNeedsYouInbox({
     return onBotsChanged(() => void refreshBotItems(), hostId, { kinds: ['items'] })
   }, [candidateBotsKey, hostId, refreshBotItems])
 
+  const minute = useNow(60_000)
   const items = useMemo<PelagoNeedsYouItem[]>(
     () =>
       buildPelagoNeedsYouItems({
@@ -131,9 +133,10 @@ export function usePelagoNeedsYouInbox({
         dashboardCards: dashboard.cards,
         liveBotById,
         botNameById,
-        t
+        t,
+        now: minute
       }),
-    [accessRequests, botNameById, botNeedsYou, dashboard.cards, hostId, liveBotById, orgState, t]
+    [accessRequests, botNameById, botNeedsYou, dashboard.cards, hostId, liveBotById, minute, orgState, t]
   )
 
   return { items, dashboardCards: dashboard.cards, botItemsLoading, refreshBotItems }

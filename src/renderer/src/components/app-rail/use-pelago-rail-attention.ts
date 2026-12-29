@@ -23,14 +23,8 @@ import {
 } from '../../../../shared/execution-host/execution-host'
 import { isQuietHeartbeatText } from '../../../../shared/ztc-bots/pelago-attention-triage'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import { delegationNeedsOwner } from '../../../../shared/ztc-bots/pelago-owner-attention'
 import { usePelagoChatWaitAlert } from './use-pelago-chat-wait-alert'
-
-const ATTENTION_DELEGATION_STATUSES = new Set<PelagoDelegationRecord['status']>([
-  'failed',
-  'escalated',
-  'stalled',
-  'submitted'
-])
 
 const ACTIVE_DELEGATION_STATUSES = new Set<PelagoDelegationRecord['status']>([
   'assigned',
@@ -173,7 +167,7 @@ export function usePelagoRailAttention(): PelagoRailAttentionCounts {
             snapshot.pendingProposals.length + (snapshot.pendingExternalCliAsks?.length ?? 0)
           const delegations = snapshot.delegations.filter(
             (d) =>
-              ATTENTION_DELEGATION_STATUSES.has(d.status) &&
+              delegationNeedsOwner(d, Date.now()) &&
               !(d.status === 'submitted' && isQuietHeartbeatText(d.summary ?? d.title))
           ).length
           const activeDelegations = snapshot.delegations.filter((d) =>

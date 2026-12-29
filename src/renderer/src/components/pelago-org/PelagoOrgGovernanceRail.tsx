@@ -1,9 +1,11 @@
 // Wide-viewport right governance & FinOps rail (Overview | Approvals | FinOps) for PelagoOrgPanel.
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
+import { useNow } from '@/lib/window-activity/use-now'
 import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import { delegationNeedsOwner } from '../../../../shared/ztc-bots/pelago-owner-attention'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoModelFinopsSummary } from '../../../../shared/ztc-bots/pelago-model-finops-types'
 import { PelagoDelegationsCard } from './PelagoDelegationsCard'
@@ -19,13 +21,6 @@ import type {
 } from './pelago-org-rail-navigation'
 
 const TAB_ORDER: readonly PelagoOrgRailTab[] = ['overview', 'approvals', 'finops']
-const ATTENTION_DELEGATION_STATUSES = new Set<PelagoDelegationRecord['status']>([
-  'failed',
-  'escalated',
-  'stalled',
-  'submitted'
-])
-
 export function PelagoOrgGovernanceRail({
   hostId,
   target,
@@ -121,13 +116,14 @@ export function PelagoOrgGovernanceRail({
     }
   }
 
+  const minute = useNow(60_000)
   const nonCanceledCount = useMemo(
     () => delegations.filter((d) => d.status !== 'canceled').length,
     [delegations]
   )
   const attentionDelegations = useMemo(
-    () => delegations.filter((d) => ATTENTION_DELEGATION_STATUSES.has(d.status)).length,
-    [delegations]
+    () => delegations.filter((d) => delegationNeedsOwner(d, minute)).length,
+    [delegations, minute]
   )
   const hasEfficiency = departments.length > 0 || nonCanceledCount > 0
   const approvalsBadgeCount = pendingProposals.length + attentionDelegations

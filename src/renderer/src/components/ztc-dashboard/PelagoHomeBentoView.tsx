@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { useLiveAccessRequests } from '@/components/activity/inbox/use-live-access-requests'
 import { useLiveDashboardSnapshot } from '@/components/dashboard/snapshot/useLiveDashboardSnapshot'
+import { useNow } from '@/lib/window-activity/use-now'
 import { usePelagoTopBarMounted } from '@/pelago-shell/pelago-topbar-context'
 import {
   PelagoBriefingEmptyState,
@@ -18,6 +19,7 @@ import type {
   PelagoPipelineRun
 } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import { isQuietHeartbeatText } from '../../../../shared/ztc-bots/pelago-attention-triage'
+import { delegationNeedsOwner } from '../../../../shared/ztc-bots/pelago-owner-attention'
 import type { ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
 import type { ZtcEventEnvelope, ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
 import { PelagoDepartmentEfficiencyCard } from '../pelago-org/PelagoDepartmentEfficiencyCard'
@@ -47,7 +49,6 @@ import { usePelagoStarterPipelinesRunner } from './use-pelago-starter-pipelines-
 import { useUnfinishedWorkNotice } from './use-unfinished-work-notice'
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
 
-const ATTENTION_DELEGATION_STATUSES = new Set(['failed', 'escalated', 'stalled', 'submitted'])
 const EMPTY_PIPELINES: readonly PelagoPipelineDefinition[] = []
 const EMPTY_PIPELINE_RUNS: readonly PelagoPipelineRun[] = []
 const NOOP_ASYNC = async (): Promise<void> => {}
@@ -81,6 +82,7 @@ export function PelagoHomeBentoView(props: {
     onRemoveDemoCards, onResetFilters, onSelectDrillDown
   } = props
   const isCompanyDesk = usePelagoTopBarMounted()
+  const minute = useNow(60_000)
   const [dismissedStarterHosts, setDismissedStarterHosts] = useState<Readonly<Record<string, boolean>>>(
     {}
   )
@@ -154,7 +156,7 @@ export function PelagoHomeBentoView(props: {
     ACTIVE_DELEGATION_STATUSES.has(d.status)
   ).length
   const attentionDelegationCount = delegations.filter(
-    (d) => ATTENTION_DELEGATION_STATUSES.has(d.status) && !(d.status === 'submitted' && isQuietHeartbeatText(d.summary ?? d.title))
+    (d) => delegationNeedsOwner(d, minute) && !(d.status === 'submitted' && isQuietHeartbeatText(d.summary ?? d.title))
   ).length
   const hostAccessRequestCount = accessRequests.filter((request) => request.hostId === hostId).length
   let botNeedsYouCount = 0

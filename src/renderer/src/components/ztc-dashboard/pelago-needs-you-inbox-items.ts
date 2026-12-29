@@ -13,6 +13,7 @@ import {
   tidyAttentionGist
 } from '../../../../shared/ztc-bots/pelago-attention-triage'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import { delegationNeedsOwner } from '../../../../shared/ztc-bots/pelago-owner-attention'
 import { proposalActorWords } from '@/lib/pelago-memory-source'
 import { memoryNotesOfProposal } from '../../../../shared/ztc-bots/pelago-memory-notes'
 import { computeScreenAskIdForProposal } from '../../../../shared/approvals/screen-ask-id'
@@ -32,13 +33,6 @@ export {
   type PelagoNeedsYouFilter,
   type PelagoNeedsYouItem
 } from './pelago-needs-you-inbox-filter'
-
-const ATTENTION_DELEGATION_STATUSES = new Set<PelagoDelegationRecord['status']>([
-  'failed',
-  'escalated',
-  'stalled',
-  'submitted'
-])
 
 function delegationPriority(status: PelagoDelegationRecord['status']): number {
   if (status === 'failed' || status === 'escalated') {
@@ -139,7 +133,7 @@ export function buildPelagoNeedsYouItems({
   }
 
   for (const del of orgState?.delegations ?? []) {
-    if (!ATTENTION_DELEGATION_STATUSES.has(del.status)) {
+    if (!delegationNeedsOwner(del, now)) {
       continue
     }
     const assignee = botNameById.get(del.assigneeBotId) ?? del.assigneeBotId

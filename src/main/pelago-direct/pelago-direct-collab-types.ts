@@ -158,6 +158,8 @@ export type PelagoDirectCollabServices = {
       artifactId?: string
     }
   ) => Promise<Record<string, unknown>>
+  /** Whether a chat app is connected that a file could go to. */
+  hasChatApp?: () => Promise<boolean>
   sendImFile?: (
     caller: PelagoDirectCollabCaller,
     input: {

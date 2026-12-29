@@ -5,7 +5,7 @@ import { botOfSession, botOfSessionOrPersona } from '../bots/bot-session-tabs'
 import { botTurnFor } from '../bots/bot-turn-for'
 import { ownerActsInTurn } from '../bots/bot-turn-recorded'
 import { readZtcSharedDefaults } from '../bots/ztc-shared/ztc-shared-defaults-and-skills'
-import { sendCollabImFile } from '../im-bridge/im-bridge-collab-send-file'
+import { isChatAppConnected, sendCollabImFile } from '../im-bridge/im-bridge-collab-send-file'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { PelagoDirectCollabServicesWithReply } from './pelago-direct-collab-executor'
 import {
@@ -177,6 +177,7 @@ export function createPelagoDirectCollabServices(
         caller.sessionId,
         input
       ),
+    hasChatApp: () => isChatAppConnected(runtime),
     sendImFile: async (caller, input) =>
       sendCollabImFile(
         runtime,

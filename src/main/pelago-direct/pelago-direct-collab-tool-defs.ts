@@ -267,6 +267,8 @@ export function selectDirectCollabToolsForSession(input: {
   policy?: PelagoGovernancePolicy
   readOnlyMode: ReadOnlySessionMode | null
   interactionMode: PelagoDirectInteractionMode
+  /** False: no file can go to a chat app, so the tool for it would only fail. */
+  hasChatApp?: boolean
 }): readonly ModelFabricIrTool[] {
   if (
     !input.hasCollabServices ||
@@ -299,6 +301,6 @@ export function selectDirectCollabToolsForSession(input: {
     if (MANAGER_ONLY_COLLAB_TOOLS.has(name) && !canManageSubs) {
       return false
     }
-    return true
+    return name !== 'im_send_file' || input.hasChatApp !== false
   })
 }
