@@ -24,6 +24,7 @@ import { CodexEmployeeActions } from '../codex/structured/prompts/codex-employee
 import type { CodexSession } from '../codex/structured/session-lifecycle/codex-structured-session-state'
 import { createPelagoDirectExecutionGovernanceBridge } from '../pelago-direct/pelago-direct-exec-governance'
 import { classifyExecutionGovernanceGate } from '../pelago-direct/pelago-direct-governance-policy'
+import { isOneRepeatTooMany } from '../pelago-direct/pelago-direct-repeat-guard'
 import type { PelagoDirectMcpToolMeta } from '../pelago-direct/pelago-direct-mcp-schema'
 import { dispatchDirectMcpToolCall } from '../pelago-direct/pelago-direct-tool-dispatch-executors'
 import type { DirectToolDispatchContext } from '../pelago-direct/pelago-direct-tool-dispatch-helpers'
@@ -313,14 +314,18 @@ async function createStandingBench() {
         })
     )
 
-  const askAllEnginesCommand = async (command: string): Promise<[Outcome, Outcome, Outcome]> => [
-    await askDirect('run_shell', { command }),
-    await askAcp({ kind: 'execute', title: command, rawInput: { CommandLine: command, WaitMsBeforeAsync: 5000 } }),
-    await askCodex(
-      { type: 'commandExecution', status: 'inProgress' },
-      { method: 'item/commandExecution/requestApproval', params: { command: `/bin/bash -lc '${command}'`, cwd: home } }
-    )
-  ]
+  const askAllEnginesCommand = async (command: string): Promise<[Outcome, Outcome, Outcome]> => {
+    // The same command many times over in one turn would count as going in circles; here each time stands for itself.
+    isOneRepeatTooMany('chat-1', 'write_file', {})
+    return [
+      await askDirect('run_shell', { command }),
+      await askAcp({ kind: 'execute', title: command, rawInput: { CommandLine: command, WaitMsBeforeAsync: 5000 } }),
+      await askCodex(
+        { type: 'commandExecution', status: 'inProgress' },
+        { method: 'item/commandExecution/requestApproval', params: { command: `/bin/bash -lc '${command}'`, cwd: home } }
+      )
+    ]
+  }
 
   const askAllEnginesTool = async (meta: PelagoDirectMcpToolMeta): Promise<[Outcome, Outcome, Outcome]> => {
     installed.set(`${meta.serverName}/${meta.rawToolName}`, meta)

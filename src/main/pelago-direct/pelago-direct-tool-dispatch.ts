@@ -1,4 +1,5 @@
 // Per-call policy gate, CAS approval/question prompts, journal revision, and diff emission.
+import { isOneRepeatTooMany, REPEAT_REFUSAL } from './pelago-direct-repeat-guard'
 import { randomUUID } from 'node:crypto'
 import type { AgentJournalToolCallItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { NativeChatWebSearchResult } from '../../shared/native-chat/tools/native-chat-tool-identity'
@@ -124,6 +125,11 @@ async function runDirectToolCall(
   if (ctx.steering?.hasPending() && call.name !== ENABLE_TOOLS_TOOL_NAME) {
     emitToolRow('completed', STEER_SKIPPED_TOOL_OUTPUT)
     return makeDirectToolResult(call, STEER_SKIPPED_TOOL_OUTPUT, false, ctx.secrets, undefined, ctx.maxToolResultBytes)
+  }
+
+  if (isOneRepeatTooMany(ctx.sessionId, call.name, parsed.value)) {
+    emitToolRow('failed', REPEAT_REFUSAL)
+    return makeDirectToolResult(call, REPEAT_REFUSAL, true, ctx.secrets, undefined, ctx.maxToolResultBytes)
   }
 
   if (call.name === ENABLE_TOOLS_TOOL_NAME) {

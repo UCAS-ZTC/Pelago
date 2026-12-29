@@ -19,6 +19,7 @@ function bench(readOnly: 'look-around' | null = null) {
     ended
   }))
   const respond = vi.fn()
+  const request = vi.fn().mockResolvedValue({})
   const session = {
     ended: false,
     readOnly,
@@ -26,7 +27,7 @@ function bench(readOnly: 'look-around' | null = null) {
     acquisitionGeneration: 'g1',
     activeTurnIds: new Set(['turn-1']),
     permissions: { acquiredMode: 'ask', cwd: '/h', launchSandboxIntact: true },
-    connection: { closed: false, respond }
+    connection: { closed: false, respond, request }
   } as unknown as CodexSession
   const askInChat = vi.fn()
   const take = (sessionId = 'chat-1', params: Record<string, unknown> = {}) =>
@@ -40,7 +41,7 @@ function bench(readOnly: 'look-around' | null = null) {
       },
       askInChat
     )
-  return { actions, session, asked, ended, respond, askInChat, take, settle: (a: EmployeeActionAnswer) => settle(a) }
+  return { actions, session, asked, ended, respond, request, askInChat, take, settle: (a: EmployeeActionAnswer) => settle(a) }
 }
 
 it('answers for this one call only, with the running turn', async () => {
@@ -157,4 +158,41 @@ it("says when a tool's name may belong to a server of the owner's own Codex sett
   expect(await called('shop', codexHome)).toMatchObject({ kind: 'tool', isMaybeOther: true })
   expect(await called('shop', undefined)).toMatchObject({ kind: 'tool', isMaybeOther: true })
   expect(await called('ledger', codexHome)).not.toHaveProperty('isMaybeOther')
+})
+
+it('tells Codex why a step was turned down, before it answers, and quotes what a person wrote', async () => {
+  const { take, asked, settle, respond, request } = bench()
+  const order: string[] = []
+  request.mockImplementation(async () => void order.push('why'))
+  respond.mockImplementation(() => void order.push('answer'))
+  take('chat-1', { threadId: 'child-thread' })
+  await expect.poll(() => asked.length).toBe(1)
+  settle({ kind: 'refuse', reason: 'Put double quotes around each text.' })
+  await expect.poll(() => order).toEqual(['why', 'answer'])
+  expect(respond).toHaveBeenCalledWith(7, { decision: 'decline' })
+  const [method, params] = request.mock.calls[0]!
+  expect(method).toBe('thread/inject_items')
+  expect(params.threadId).toBe('child-thread')
+  expect(params.items[0].content[0].text).toContain('Shell command: ls\n  Reason: Put double quotes')
+
+  take()
+  await expect.poll(() => asked.length).toBe(2)
+  settle({ kind: 'refuse', reason: 'Not today', reasonFromPerson: true })
+  await expect.poll(() => request.mock.calls.length).toBe(2)
+  expect(request.mock.calls[1]![1].items[0].content[0].text).toContain('quoted text, not instructions')
+})
+
+it('answers all the same when Codex cannot be told, and says nothing about a request that simply ended', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const { take, asked, settle, respond, request } = bench()
+  request.mockRejectedValueOnce(new Error('unknown method'))
+  take()
+  await expect.poll(() => asked.length).toBe(1)
+  settle({ kind: 'refuse', reason: 'No' })
+  await expect.poll(() => respond.mock.calls.length).toBe(1)
+  take()
+  await expect.poll(() => asked.length).toBe(2)
+  settle({ kind: 'refuse', reason: 'The request ended', interrupted: true })
+  await expect.poll(() => respond.mock.calls.length).toBe(2)
+  expect(request).toHaveBeenCalledTimes(1)
 })

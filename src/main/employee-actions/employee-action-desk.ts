@@ -21,6 +21,7 @@ import {
   refusalWords,
   requestExecutionApprovalWithNotices
 } from '../pelago-direct/pelago-direct-tool-exec-proposal'
+import { isOneRepeatTooMany, REPEAT_REFUSAL } from '../pelago-direct/pelago-direct-repeat-guard'
 import { noteSessionTurn } from '../pelago-direct/pelago-direct-turn-external-reads'
 import {
   employeeApprovalRefusal,
@@ -213,6 +214,9 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
     if (employee.bot.paused) {
       return refuse(PAUSED_EMPLOYEE_TOOL_REASON)
     }
+    if (isRepeatOfTurn(request)) {
+      return refuse(REPEAT_REFUSAL)
+    }
     const ctx = await ports.context(employee, request)
     const governancePolicy =
       (await ctx.pelagoDirectCollab?.readGovernancePolicy().catch(() => null)) ?? 'approval'
@@ -289,6 +293,22 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
       record.ended(result)
     },
     ...(ports.readScope ? { readScope: ports.readScope } : {})
+  }
+}
+
+/** The same count Pelago Direct keeps of its own tools. */
+function isRepeatOfTurn({ sessionId, action }: EmployeeActionRequest): boolean {
+  switch (action.kind) {
+    case 'command':
+      return isOneRepeatTooMany(sessionId, 'run_shell', { command: action.command, cwd: action.cwd })
+    case 'read':
+      return isOneRepeatTooMany(sessionId, 'read_file', { paths: action.paths })
+    case 'fetch':
+      return isOneRepeatTooMany(sessionId, 'web_fetch', { url: action.url })
+    case 'search':
+      return isOneRepeatTooMany(sessionId, 'web_search', { query: action.query })
+    default:
+      return isOneRepeatTooMany(sessionId, action.kind, {})
   }
 }
 
