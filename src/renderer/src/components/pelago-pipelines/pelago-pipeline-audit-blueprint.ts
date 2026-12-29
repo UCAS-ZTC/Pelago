@@ -56,7 +56,7 @@ export function buildExtractAuditAlertRoot(
             tier: 'balanced',
             outputMode: 'verified_artifact',
             outputKey: 'audit',
-            promptTemplate: t('pelago.pipelines.bp.audit.extractPrompt', 'Audit metrics in source document for {{input.topic}}. {{loop.feedback}}'),
+            promptTemplate: t('pelago.pipelines.bp.audit.extractPrompt', 'Find the key figures about "{{input.topic}}" in the source, and anything that looks wrong. Quote each one word for word. {{loop.feedback}}'),
             extractConfig: {
               textTemplate: '{{input.sourceText}}{{steps.analyst-gather.summary}}',
               filePathTemplate: '{{input.filePath}}',
@@ -101,7 +101,7 @@ export function buildExtractAuditAlertRoot(
         executionMode: 'direct_http',
         tier: 'economy',
         outputMode: 'json',
-        promptTemplate: t('pelago.pipelines.bp.audit.publishPrompt', 'Summarize the approved grounded numeric audit findings and any flagged anomalies concisely: {{prev.summary}}. Return strict JSON {"status": "warn" | "ok", "summary": "..."}.'),
+        promptTemplate: t('pelago.pipelines.bp.audit.publishPrompt', 'These figures were checked against the source and approved: {{prev.summary}}\nWrite the result for the owner of the company. Return strict JSON {"status": "warn" | "ok", "summary": "..."}: "warn" when anything looks wrong, else "ok". "summary" is plain Markdown for a reader without technical knowledge: first the conclusion in one sentence, then a table of the figures, then what looks wrong (or that nothing does). No code and no technical words in it.'),
         sinks: [
           {
             kind: 'upsert_card',

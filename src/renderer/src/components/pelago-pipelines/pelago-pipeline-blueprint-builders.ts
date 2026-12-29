@@ -147,7 +147,7 @@ export function buildMultiSourceBriefingRoot(
             specialty: 'speed',
             promptTemplate: t(
               'pelago.pipelines.bp.briefing.scoutAPrompt',
-              'Use your available web/workspace/memory tools to gather real, current updates for channel "{{input.channelA}}" on topic "{{input.topic}}". Cite concrete sources and facts.'
+              'Use your available web, workspace and memory tools to gather real, current updates for channel "{{input.channelA}}" on the topic "{{input.topic}}". Name the source and the facts of each one.'
             )
           },
           {
@@ -161,7 +161,7 @@ export function buildMultiSourceBriefingRoot(
             specialty: 'speed',
             promptTemplate: t(
               'pelago.pipelines.bp.briefing.scoutBPrompt',
-              'Use your available web/workspace/memory tools to gather real, current updates for channel "{{input.channelB}}" on topic "{{input.topic}}". Cite concrete sources and facts.'
+              'Use your available web, workspace and memory tools to gather real, current updates for channel "{{input.channelB}}" on the topic "{{input.topic}}". Name the source and the facts of each one.'
             )
           }
         ]

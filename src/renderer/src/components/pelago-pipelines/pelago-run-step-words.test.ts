@@ -21,7 +21,14 @@ describe('what a step came to', () => {
     ).toBe('Fine by me')
   })
 
+  it('says of quoted facts how many were found, without the marks other steps use', () => {
+    const summary = 'Pull out figures (5/6 grounded)\n- [kpi] 12000 (shop=East)\n- [risk] none'
+    expect(stepResultWords(step({ nodeKind: 'agent_step', output: { summary } }), t)).toBe(
+      'Pull out figures \u00b7 {{found}} of {{total}} found in the source\n- 12000 (shop=East)\n- none'
+    )
+  })
+
   it('stays the answer of an employee', () => {
-    expect(stepResultWords(step({ nodeKind: 'agent_step', output: { summary: 'Done' } }), t)).toBe('Done')
+    expect(stepResultWords(step({ nodeKind: 'agent_step', output: { summary: '- [x] Done' } }), t)).toBe('- [x] Done')
   })
 })

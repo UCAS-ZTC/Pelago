@@ -59,25 +59,25 @@
       }
     },
     "mode": {
-      "simpleDesc": "Full AI company OS with 256px employee roster, Briefing, Org Chart, Shared Brain & IM Bridge. Switching keeps all coding terminals running in background.",
+      "simpleDesc": "Hire AI employees, hand out tasks and read what they report. Coding work goes on in the background.",
       "groupTitle": "Experience mode",
-      "groupDesc": "Switch seamlessly between AI Company Mode and Coding IDE Mode — active tasks keep running uninterrupted in the background.",
+      "groupDesc": "Switch any time between your AI company and writing code. Whatever is running goes on in the background.",
       "recommended": "Default",
       "simpleTitle": "Company Mode",
       "proTitle": "Engineering Mode",
-      "proDesc": "4-pane coding IDE: Left File Explorer & Git, Center Code Editor, Bottom Integrated Terminal & Right AI Coding Agent.",
+      "proDesc": "For writing code: files, editor, terminal and an AI coding assistant in one window.",
       "zenTitle": "Zen Focus",
-      "zenDesc": "Viewport focus only: hides the sidebar and status bar without changing your Company or Engineering tier.",
+      "zenDesc": "Hides the sidebar and the status bar, so that only what you work on is shown.",
       "exitZenTooltip": "Exit Zen mode ({{shortcut}})"
     },
     "statusBar": {
       "modeSimpleItem": "Company · AI team OS & roster",
-      "modeProItem": "Engineering · 4-pane coding IDE",
+      "modeProItem": "Engineering · for writing code",
       "modeZenItem": "Zen Focus · hide sidebar & status bar",
       "moreAriaWithMode": "{{mode}} — experience mode and more status indicators"
     },
     "cmdJ": {
-      "modeSimpleDesc": "Full AI company OS with 256px employee roster & Briefing (coding terminals keep running in background).",
+      "modeSimpleDesc": "Go to your AI company: employees, tasks and the briefing. Terminals keep running in the background.",
       "openTeamOrgTitle": "Open Organization",
       "openPlaybooksTitle": "Open Playbooks",
       "openMobileTitle": "Open Mobile Companion",
@@ -89,7 +89,7 @@
       "openIntegrationsDesc": "Configure MCP servers, local tools, and outbound integrations.",
       "modeSimpleTitle": "Switch to Company Mode",
       "modeProTitle": "Switch to Engineering Mode",
-      "modeProDesc": "4-pane coding IDE with Left Explorer, Center Code Editor, Bottom Terminal & Right AI Agent (company tasks keep running)."
+      "modeProDesc": "Go to the window for writing code. Company tasks keep running in the background."
     },
     "onboarding": {
       "step3": {
@@ -668,7 +668,8 @@
       },
       "pyramid": {
         "dragDeptHandle": "Drag to move {{unit}}",
-        "updating": "Updating organization…"
+        "updating": "Updating organization…",
+        "tidyPrompt_one": "{{count}} employee reports directly to {{owner}}. Move them under {{chief}} or into a new {{unit}}, so that their results are collected for you."
       },
       "searchJumpAria": "Jump to employee or department",
       "searchJumpPlaceholder": "Jump to employee or {{unit}}…",
@@ -3091,7 +3092,7 @@
     },
     "settings": {
       "shellLayoutTitle": "Workspace shell layout",
-      "shellLayoutDesc": "Company Desk provides a unified 256px employee roster (collapsible to a 64px avatar rail) and single 44px top bar; Classic Rail restores the narrow icon rail.",
+      "shellLayoutDesc": "Company Desk shows all employees in one list on the left, which can be folded to their pictures. Classic Rail shows a narrow column of icons.",
       "shellCompanyDesk": "Company Desk",
       "shellClassicRail": "Classic Rail",
       "avatarStyleTitle": "Employee avatar style",
@@ -3258,7 +3259,7 @@
       "statusBarHiddenTitle": "Status Bar: Hide (Use Sidebar Quotas Pill)",
       "statusBarHiddenDesc": "Hide the bottom bar everywhere and keep a quiet Quotas pill at the bottom of the company sidebar.",
       "toggleShellTitle": "Toggle Shell Layout (Company Desk / Classic Rail)",
-      "toggleShellDesc": "Switch between the unified 256px Company Desk shell (collapsible to a 64px avatar rail) and the legacy 56px icon rail.",
+      "toggleShellDesc": "Switch between the list of employees on the left and a narrow column of icons.",
       "whatsNewTitle": "Open What's New (Release Highlights)",
       "whatsNewDesc": "View bundled bilingual Pelago release notes offline.",
       "quotaStyleDockTitle": "Quota Bar Style: Capsule Dock",
@@ -3462,7 +3463,7 @@
         "tabsAria": "Governance rail sections",
         "overview": "Overview",
         "approvals": "Needs you",
-        "finops": "FinOps",
+        "finops": "Cost",
         "finopsShortTitle": "7-day Model FinOps",
         "callsShort": "· {{calls}} calls",
         "manageLedger": "Open ledger →"
@@ -5292,7 +5293,7 @@
         "code": {
           "loopTitle": "Change, test, check",
           "builderTitle": "Change the code in a separate copy",
-          "builderPrompt": "Workspace: {{workspace.name}} (branch: {{workspace.branch}}, path: {{workspace.path}}).\nImplement task: {{input.task}}.\nPrevious test/review feedback (if any): {{loop.feedback}}\nEdit files directly in this isolated branch, run tests to confirm, and return JSON {\"summary\": \"...\", \"filesChanged\": [\"...\"]}.",
+          "builderPrompt": "Workspace: {{workspace.name}} (branch/mode: {{workspace.branch}}, path: {{workspace.path}}).\nImplement task: {{input.task}}.\nVerification test command preference: {{input.testCommand}} (auto detects workspace stack).\nPrevious test/review feedback (if any): {{loop.feedback}}\nEdit files directly in this isolated workspace, run verification checks to confirm, and return JSON {\"summary\": \"...\", \"filesChanged\": [\"...\"]}.",
           "testGateTitle": "Run the tests",
           "testGateFeedback": "Automated check command failed in the isolated branch. Inspect the error output and fix all failing tests before review.",
           "parallelTitle": "Check quality and safety",
@@ -5309,9 +5310,9 @@
         "briefing": {
           "parallelTitle": "Gather news separately",
           "scoutATitle": "Gather source 1",
-          "scoutAPrompt": "Summarize top updates for Channel A on {{input.topic}}.",
+          "scoutAPrompt": "Use your available web, workspace and memory tools to gather real, current updates for channel \"{{input.channelA}}\" on the topic \"{{input.topic}}\". Name the source and the facts of each one.",
           "scoutBTitle": "Gather source 2",
-          "scoutBPrompt": "Summarize top updates for Channel B on {{input.topic}}.",
+          "scoutBPrompt": "Use your available web, workspace and memory tools to gather real, current updates for channel \"{{input.channelB}}\" on the topic \"{{input.topic}}\". Name the source and the facts of each one.",
           "gateTitle": "Check both sources are done",
           "synthesisTitle": "Write one brief",
           "synthesisPrompt": "Synthesize these parallel reports into 3 crisp executive takeaways:\nA: {{steps.scout-a.summary}}\nB: {{steps.scout-b.summary}}",
@@ -5323,14 +5324,14 @@
           "gatherPrompt": "Use your available workspace/card/web tools to collect primary numeric metrics and anomalies for \"{{input.topic}}\". Include exact figures and labels verbatim.",
           "loopTitle": "Pull out figures and check the source",
           "extractTitle": "Pull out figures",
-          "extractPrompt": "Audit metrics in source document. {{loop.feedback}}",
+          "extractPrompt": "Find the key figures about \"{{input.topic}}\" in the source, and anything that looks wrong. Quote each one word for word. {{loop.feedback}}",
           "extractInstructions": "Extract exact numbers, rates, and anomalies verbatim without rounding. {{loop.feedback}}",
           "gateTitle": "Every figure must match the source",
           "signoffTitle": "Wait for your approval",
           "approvalTitle": "Publish this figure check?",
           "approvalPrompt": "Verified audit summary ready: {{prev.summary}}",
           "publishTitle": "Publish the result and notify",
-          "publishPrompt": "Summarize the approved grounded numeric audit findings and any flagged anomalies concisely: {{prev.summary}}",
+          "publishPrompt": "These figures were checked against the source and approved: {{prev.summary}}\nWrite the result for the owner of the company. Return strict JSON {\"status\": \"warn\" | \"ok\", \"summary\": \"...\"}: \"warn\" when anything looks wrong, else \"ok\". \"summary\" is plain Markdown for a reader without technical knowledge: first the conclusion in one sentence, then a table of the figures, then what looks wrong (or that nothing does). No code and no technical words in it.",
           "cardTitle": "Figure check result",
           "imTitle": "Figure check notice"
         },
@@ -5353,7 +5354,7 @@
           "gatherPrompt": "Use your available workspace/card/memory tools to compile a factual source excerpt for \"{{input.topic}}\" (context: {{input.context}}) so the remote partner A2A peer can audit and quote it verbatim.",
           "loopTitle": "Partner check, then source check",
           "remoteTitle": "Send to the partner team",
-          "remotePrompt": "Audit the submitted artifact for {{input.topic}} and quote verbatim evidence from the source.",
+          "remotePrompt": "Check the submitted material about \"{{input.topic}}\" (context: {{input.context}}), and quote the evidence word for word from the source excerpt. {{loop.feedback}}",
           "gateTitle": "Check sources on this computer",
           "briefTitle": "Chief of Staff writes the summary",
           "briefPrompt": "Summarize the locally verified cross-team partner audit findings into executive takeaways: {{prev.summary}}",
@@ -5487,7 +5488,8 @@
       "sinkFilePath": "Folder and file name",
       "sinkTokenHint": "{{prev.summary}} is the result of this step, {{pipeline.name}} is the name of this workflow.",
       "branchMatched": "The condition is met, so the steps under \"If yes\" run.",
-      "branchNotMatched": "The condition is not met, so the steps under \"If not\" run."
+      "branchNotMatched": "The condition is not met, so the steps under \"If not\" run.",
+      "factsFound": "{{found}} of {{total}} found in the source"
     },
     "a2a": {
       "loadFailed": "Failed to load Cross-Team A2A settings.",

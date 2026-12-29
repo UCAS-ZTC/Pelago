@@ -4,7 +4,7 @@ import type { Bot } from '../../../../../shared/bot-types'
 import type { Repo } from '../../../../../shared/repository/repo-types'
 
 export function botTargetLabel(name: string): string {
-  return translate('automations.botTarget.option', 'Bot · {{name}}', { name })
+  return translate('automations.botTarget.option', 'Employee · {{name}}', { name })
 }
 
 /** What an automation runs in: its bot, or its project. */

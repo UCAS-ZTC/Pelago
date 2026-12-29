@@ -28179,7 +28179,7 @@
       "channelLabel": "Channel",
       "prompt": "What should it do?",
       "when": "When",
-      "option": "Bot · {{name}}",
+      "option": "Employee · {{name}}",
       "channelMissing": "Enter the channel to send results to.",
       "hostUnavailable": "The bot's computer can't hold a new automation yet. Try again in a moment.",
       "hostNeedsUpdate": "Update the Orca server on {host} so its bots can have automations.",

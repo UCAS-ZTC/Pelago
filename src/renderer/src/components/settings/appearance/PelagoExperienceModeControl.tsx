@@ -23,7 +23,7 @@ export function getPelagoExperienceModeSearchEntry(t: Translate = translate) {
     title: t('ztc.mode.groupTitle', 'Experience mode'),
     description: t(
       'ztc.mode.groupDesc',
-      'Switch seamlessly between AI Company Mode and Coding IDE Mode — active tasks keep running uninterrupted in the background.'
+      'Switch any time between your AI company and writing code. Whatever is running goes on in the background.'
     ),
     keywords: [
       'company',
@@ -107,7 +107,7 @@ export function PelagoExperienceModeControl(): React.JSX.Element {
       badge: t('ztc.mode.recommended', 'Default'),
       desc: t(
         'ztc.mode.simpleDesc',
-        'Full AI company OS with 256px employee roster, Briefing, Org Chart, Shared Brain & IM Bridge. Switching keeps all coding terminals running in background.'
+        'Hire AI employees, hand out tasks and read what they report. Coding work goes on in the background.'
       ),
       icon: <Sparkles className="size-3.5 shrink-0" aria-hidden />
     },
@@ -115,7 +115,7 @@ export function PelagoExperienceModeControl(): React.JSX.Element {
       label: t('ztc.mode.proTitle', 'Engineering Mode'),
       desc: t(
         'ztc.mode.proDesc',
-        '4-pane coding IDE: Left File Explorer & Git, Center Code Editor, Bottom Integrated Terminal & Right AI Coding Agent.'
+        'For writing code: files, editor, terminal and an AI coding assistant in one window.'
       ),
       icon: <Layers className="size-3.5 shrink-0" aria-hidden />
     }
@@ -146,7 +146,7 @@ export function PelagoExperienceModeControl(): React.JSX.Element {
   const groupTitle = t('ztc.mode.groupTitle', 'Experience mode')
   const groupDesc = t(
     'ztc.mode.groupDesc',
-    'Switch seamlessly between AI Company Mode and Coding IDE Mode — active tasks keep running uninterrupted in the background.'
+    'Switch any time between your AI company and writing code. Whatever is running goes on in the background.'
   )
 
   return (
@@ -239,7 +239,7 @@ export function PelagoExperienceModeControl(): React.JSX.Element {
               >
                 {t(
                   'ztc.mode.zenDesc',
-                  'Viewport focus only: hides the sidebar and status bar without changing your Company or Engineering tier.'
+                  'Hides the sidebar and the status bar, so that only what you work on is shown.'
                 )}
               </p>
             </div>

@@ -1,4 +1,5 @@
 // Pure prompt rendering (preserving bounded multiline diffs/feedback safely fenced), model override lookup, and output scrubbing.
+import { readableAnswer } from './pelago-pipeline-data-words'
 import { fenceQuotedText } from '../../../shared/quoted-text-fence'
 import type { PelagoPipelineModelOverride } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import { extractZtcStructuredResult } from '../../../shared/ztc-events/ztc-event-matcher'
@@ -175,7 +176,7 @@ export function parseJsonOrTextOutput(
     summary:
       typeof obj.summary === 'string' && obj.summary.trim()
         ? obj.summary
-        : fallbackText.slice(0, 4_000)
+        : readableAnswer(fallbackText, obj).slice(0, 4_000)
   })
   const fenced = extractZtcStructuredResult(rawText)
   if (fenced && !hasForbiddenJsonKey(fenced)) {

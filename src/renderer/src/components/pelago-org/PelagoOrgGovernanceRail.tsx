@@ -135,7 +135,7 @@ export function PelagoOrgGovernanceRail({
       label: t('pelago.org.rail.approvals', 'Needs you'),
       count: approvalsBadgeCount > 0 ? approvalsBadgeCount : undefined
     },
-    { id: 'finops', label: t('pelago.org.rail.finops', 'FinOps') }
+    { id: 'finops', label: t('pelago.org.rail.finops', 'Cost') }
   ]
 
   const onTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, current: PelagoOrgRailTab) => {

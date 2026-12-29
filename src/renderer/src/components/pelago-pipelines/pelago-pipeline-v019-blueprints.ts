@@ -146,7 +146,7 @@ export function buildPartnerA2aAuditRoot(
             kind: 'remote_agent_step',
             title: t('pelago.pipelines.bp.partnerA2a.remoteTitle', 'Send to the partner team'),
             peerId: roles.a2aPeer?.trim() || 'a2apeer_partner',
-            promptTemplate: t('pelago.pipelines.bp.partnerA2a.remotePrompt', 'Audit the submitted artifact for "{{input.topic}}" (context: {{input.context}}) and quote verbatim evidence from the provided source excerpt. {{loop.feedback}}'),
+            promptTemplate: t('pelago.pipelines.bp.partnerA2a.remotePrompt', 'Check the submitted material about "{{input.topic}}" (context: {{input.context}}), and quote the evidence word for word from the source excerpt. {{loop.feedback}}'),
             inputTemplate: {
               topic: '{{input.topic}}',
               context: '{{input.context}}',
