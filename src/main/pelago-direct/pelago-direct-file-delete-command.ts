@@ -21,8 +21,17 @@ function isOwnPathOrWord(token: string, scope: DirectReadScope): boolean {
   return !/^(?:[a-z]:|[\\/])/i.test(token) || isPlainEmployeeFile(token, scope)
 }
 
+/** `python -c "import os; os.remove('draft.md')"`, which models write where they expect no `rm`. */
+const PYTHON_DELETE_RE =
+  /^\s*python3?(?:\.exe)?\s+-c\s+(["'])\s*import os\s*;\s*((?:os\.(?:remove|unlink)\((["'])[^"'()]+\3\)\s*;?\s*)+)(?:print\([^()]*\)\s*;?\s*)?\1\s*$/
+
 /** True when `delete_file` can do the deleting and nothing else in the command needs its own approval. */
 export function isOwnFileDeleteCommand(command: string, scope: DirectReadScope): boolean {
+  const python = PYTHON_DELETE_RE.exec(command)
+  if (python) {
+    const paths = [...python[2]!.matchAll(/\(["']([^"'()]+)["']\)/g)].map((match) => match[1]!)
+    return !BULK_RE.test(paths.join(' ')) && paths.every((path) => isOwnPathOrWord(path, scope))
+  }
   const rest = command.replace(DELETE_WORD_RE, '$1handle-file')
   return (
     rest !== command &&

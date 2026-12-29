@@ -36,6 +36,7 @@ export const AUTOMATION_RUN_FAILURE_COPY = {
   agentInterrupted: 'The agent was interrupted before it finished this run.',
   watchTimedOut: 'Orca stopped watching this run after 6h without a completion signal.',
   runCancelled: 'Cancelled before Orca saw it finish.',
+  stopped: 'It was stopped before it finished.',
   wslDistroStopped:
     'The WSL distro {{distro}} is stopped, so this scheduled run did not start it. Start the distro or use Run now; later runs go ahead while it runs.',
   botsOff: 'Bots are turned off in Settings, so Orca skipped this run.',

@@ -101,6 +101,8 @@ export type PelagoExecProposalPayload = {
   matterScope?: PelagoMatterScopeKind
   /** The larger task a matter approval covers, when it is not the one named on the request. */
   matterTaskTitle?: string
+  /** The scheduled task it was asked in, when nobody is in that chat; a manager may answer it. */
+  scheduledTask?: string
 }
 
 export type PelagoExecFileBeforeSnapshot = {

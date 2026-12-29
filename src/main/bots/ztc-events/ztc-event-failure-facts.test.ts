@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { AutomationRun } from '../../../shared/automations/history/automation-run'
-import { automationRunErrorText, failedTaskFacts, startOfReply, turnFailureOwner, turnFailureResult } from './ztc-event-failure-facts'
+import { automationRunErrorText, failedTaskFacts, runNeedsNoAttention, startOfReply, turnFailureOwner, turnFailureResult } from './ztc-event-failure-facts'
 import { emitLocalGitChangedToZtcEvents } from './ztc-event-producers'
 
 const runtimeWith = (...runs: Partial<AutomationRun>[]) => ({
@@ -48,6 +48,20 @@ describe('failure facts', () => {
       earlierRuns: [{ at: 50, ok: true }, { at: 40, ok: true }, { at: 20, ok: false }]
     })
     expect(failedTaskFacts(runtime, undefined, { id: 'y', automationId: 'a3' })).toEqual({ earlierRuns: [] })
+  })
+
+  it('calls nobody for a run that somebody stopped or that was skipped on purpose', () => {
+    const run = (status: AutomationRun['status'], errorCode?: string) => runNeedsNoAttention({ status, errorCode })
+    expect(run('dispatch_failed', 'stopped')).toBe(true)
+    expect(run('dispatch_failed', 'runCancelled')).toBe(true)
+    expect(run('skipped_precheck')).toBe(true)
+    expect(run('skipped_missed')).toBe(true)
+    expect(run('skipped_unavailable', 'botPaused')).toBe(true)
+    // Only the owner can sign in, so they have to hear of it.
+    expect(run('skipped_needs_interactive_auth')).toBe(false)
+    expect(run('dispatch_failed')).toBe(false)
+    expect(run('dispatch_failed', 'agentInterrupted')).toBe(false)
+    expect(run('completed')).toBe(false)
   })
 
   it('names the product in a stored run error', () => {

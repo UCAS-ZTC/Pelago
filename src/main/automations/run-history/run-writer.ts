@@ -38,7 +38,9 @@ export function createAutomationRunWriter(
     | 'automationChangeSelector'
     | 'flushPendingOrThrowAsync'
   >,
-  publish: PublishAutomationsChanged | null
+  publish: PublishAutomationsChanged | null,
+  /** Every run that has just been saved, however it got there. */
+  onSaved?: (run: AutomationRun) => void
 ): AutomationRunWriter {
   // Scope to the run’s host; missing records fall back to an authority-wide event.
   const announce = (automationId: string, reason: 'run' | 'usage'): void => {
@@ -71,6 +73,7 @@ export function createAutomationRunWriter(
     const committed = clearAutomationRunUnflushed(run)
     if (committed) {
       announce(run.automationId, result.usage ? 'usage' : 'run')
+      onSaved?.(run)
     }
     return { run, committed }
   }

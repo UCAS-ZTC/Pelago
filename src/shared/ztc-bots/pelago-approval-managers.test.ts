@@ -65,6 +65,17 @@ const askedFor = (request: ManagedRequest, bots = BOTS, taskIssuerBotId: string 
   }).map((manager) => manager.id)
 
 describe('what a manager may answer', () => {
+  it('covers a scheduled task, where the owner is not in the chat', () => {
+    const alone = { delegationId: null }
+    expect(managerMayAnswer(work({}, alone), 'balanced')).toBe(false)
+    const scheduled = work({ scheduledTask: 'Morning report' }, alone)
+    expect(managerMayAnswer(scheduled, 'balanced')).toBe(true)
+    expect(askedFor(scheduled)).toEqual(['lead', 'chief'])
+    // The usual limits stay: what always stands alone, and an owner who wants to approve everything.
+    expect(managerMayAnswer(work({ scheduledTask: 'x', matterScope: undefined }, alone), 'balanced')).toBe(false)
+    expect(managerMayAnswer(scheduled, 'approval')).toBe(false)
+  })
+
   it('covers notes for a department and ordinary work inside a task', () => {
     expect(managerMayAnswer(notes(), 'balanced')).toBe(true)
     expect(managerMayAnswer(work(), 'balanced')).toBe(true)

@@ -7,6 +7,7 @@ import {
   resolveApprovalMatter
 } from '../bots/pelago-org/pelago-matter-approval-grants'
 import { approveIfMatterIsApproved } from '../bots/pelago-org/pelago-matter-late-approval'
+import { scheduledTaskOfChat } from '../bots/pelago-org/pelago-unattended-work'
 import {
   capturePostGitCommitAnchor,
   capturePreGitCommitAnchor,
@@ -65,6 +66,7 @@ export function createPelagoDirectExecutionGovernanceBridge(
       if (input.signal?.aborted) {
         return { approved: false, interrupted: true, note: 'Session ended before approval.' }
       }
+      const scheduledTask = delegationId ? null : scheduledTaskOfChat(runtime, input.sessionId, actor.botId)
       const matter =
         input.matterScope && foundMatter
           ? {
@@ -111,6 +113,7 @@ export function createPelagoDirectExecutionGovernanceBridge(
         ...(input.priorSha256 !== undefined ? { priorSha256: input.priorSha256 } : {}),
         governancePolicy: input.governancePolicy,
         ...(input.matterScope && matter ? { matterScope: input.matterScope.kind } : {}),
+        ...(scheduledTask ? { scheduledTask: scrubLine(scheduledTask, 160) } : {}),
         ...(matter && foundMatter?.largerTaskTitle
           ? { matterTaskTitle: scrubLine(foundMatter.largerTaskTitle, 160) }
           : {})

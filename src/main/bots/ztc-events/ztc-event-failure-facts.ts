@@ -59,6 +59,19 @@ export function turnFailureOwner(
     : {}
 }
 
+const STOPPED_BY_SOMEBODY = new Set(['stopped', 'runCancelled'])
+const SKIPPED_ON_PURPOSE = new Set<AutomationRun['status']>([
+  'skipped_precheck',
+  'skipped_missed',
+  'skipped_unavailable'
+])
+
+/** A run somebody stopped, or one that was skipped because its check said so, the computer was off or the
+ *  employee is paused: nothing went wrong, so nobody is called to look into it. */
+export function runNeedsNoAttention(run: Pick<AutomationRun, 'status' | 'errorCode'>): boolean {
+  return SKIPPED_ON_PURPOSE.has(run.status) || STOPPED_BY_SOMEBODY.has(run.errorCode ?? '')
+}
+
 const EARLIER_RUNS_SHOWN = 3
 const TASK_CHARS_SHOWN = 400
 

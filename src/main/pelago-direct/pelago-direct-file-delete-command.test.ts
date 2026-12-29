@@ -9,7 +9,9 @@ describe('commands sent to delete_file', () => {
     'rm -f a.md b.md',
     'cd out && del old.txt',
     'cmd /c del old.txt',
-    'powershell -Command "Remove-Item old.txt"'
+    'powershell -Command "Remove-Item old.txt"',
+    `python -c "import os; os.remove('draft.md'); print('deleted')"`,
+    `python3 -c 'import os; os.unlink("a.md"); os.remove("b.md")'`
   ])('sends %s there', (command) => {
     expect(isOwnFileDeleteCommand(command, scope)).toBe(true)
   })
@@ -22,7 +24,12 @@ describe('commands sent to delete_file', () => {
     'rm *.log',
     'rm ../other/a.md',
     'rm C:/work/a.md',
-    'rm notes.md && git push'
+    'rm notes.md && git push',
+    `python -c "import os; os.remove('../other/a.md')"`,
+    `python -c "import os; os.remove('C:/work/a.md')"`,
+    `python -c "import os; os.remove('a.md'); os.system('git push')"`,
+    `python -c "import os; os.remove(open('x').read())"`,
+    `python -c "import os, shutil; shutil.rmtree('out')"`
   ])('leaves %s to the owner', (command) => {
     expect(isOwnFileDeleteCommand(command, scope)).toBe(false)
   })

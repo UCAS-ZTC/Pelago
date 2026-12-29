@@ -579,7 +579,10 @@
           "reworkRequested": "Please do it again.",
           "noOutput": "The work ended without a written result.",
           "noReason": "It failed, and no reason was recorded. Open the chat to see where it stopped.",
-          "workerFailed": "A background task failed."
+          "workerFailed": "A background task failed.",
+          "runNotStarted": "The employee did not start on it. Try to run it again.",
+          "runInterrupted": "It was interrupted before it finished, for example because Pelago was closed.",
+          "runTooLong": "It did not finish within 6 hours."
         },
         "inBatch": "Part of a batch · {{policy}}"
       },

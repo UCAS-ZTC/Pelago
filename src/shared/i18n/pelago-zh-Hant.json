@@ -3106,7 +3106,10 @@
           "reworkRequested": "請重新做一遍。",
           "noOutput": "工作結束了，但沒有留下文字結果。",
           "noReason": "失敗了，沒有記錄原因。開啟對話可以看到停在哪裡。",
-          "workerFailed": "一個背景任務失敗了。"
+          "workerFailed": "一個背景任務失敗了。",
+          "runNotStarted": "員工沒有開始做。可以再執行一次試試。",
+          "runInterrupted": "還沒做完就中斷了，例如 Pelago 被關閉。",
+          "runTooLong": "6 小時內沒有做完。"
         },
         "inBatch": "同一批任務 · {{policy}}"
       },

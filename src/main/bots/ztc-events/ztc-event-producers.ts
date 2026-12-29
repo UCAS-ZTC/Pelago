@@ -11,6 +11,7 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { requireStructuredHost } from '../bot-chat-session'
 import { botGroupRoomOfSession } from '../bot-group-runtime'
 import { botOfCaller } from '../bot-of-caller'
+import { runNeedsNoAttention } from './ztc-event-failure-facts'
 import type { ZtcEventsHost } from './ztc-event-runtime-wiring'
 
 const GIT_CHANGE_DEBOUNCE_MS = 2_000
@@ -39,21 +40,22 @@ export function resolveBotForZtcEventSession(
     : null
 }
 
-/** Wraps AutomationService.markDispatchResult so every finalized run emits once to ZtcEventEngine. */
+/** Tells the event engine once about every run that ended, also one that failed before its agent started. */
 export function attachZtcAutomationRunHook(
   service: AutomationService,
   store: Store,
   runtime: OrcaRuntimeService
 ): void {
-  const original = service.markDispatchResult.bind(service)
-  service.markDispatchResult = async (result) => {
-    const run = await original(result)
-    if (isFinalAutomationRunStatus(run.status) && !settledRuns.has(run.id)) {
-      settledRuns.set(run.id, run.status)
-      const automation = store.listAutomations().find((entry) => entry.id === run.automationId)
-      runtime.ztcEvents.onAutomationRunFinished(automation, run)
+  service.onRunSaved = (run) => {
+    if (!isFinalAutomationRunStatus(run.status) || settledRuns.has(run.id)) {
+      return
     }
-    return run
+    settledRuns.set(run.id, run.status)
+    if (runNeedsNoAttention(run)) {
+      return
+    }
+    const automation = store.listAutomations().find((entry) => entry.id === run.automationId)
+    runtime.ztcEvents.onAutomationRunFinished(automation, run)
   }
 }
 

@@ -42,7 +42,22 @@ export const PELAGO_SYSTEM_NOTE_WORDS = {
     '失败了，没有记录原因。打开对话可以看到停在哪里。',
     '失敗了，沒有記錄原因。開啟對話可以看到停在哪裡。'
   ],
-  workerFailed: ['A background task failed.', '一个后台任务失败了。', '一個背景任務失敗了。']
+  workerFailed: ['A background task failed.', '一个后台任务失败了。', '一個背景任務失敗了。'],
+  runNotStarted: [
+    'The employee did not start on it. Try to run it again.',
+    '员工没有开始做。可以再运行一次试试。',
+    '員工沒有開始做。可以再執行一次試試。'
+  ],
+  runInterrupted: [
+    'It was interrupted before it finished, for example because Pelago was closed.',
+    '还没做完就中断了，例如 Pelago 被关闭。',
+    '還沒做完就中斷了，例如 Pelago 被關閉。'
+  ],
+  runTooLong: [
+    'It did not finish within 6 hours.',
+    '6 小时内没有做完。',
+    '6 小時內沒有做完。'
+  ]
 } satisfies Record<string, NoteWords>
 
 export type PelagoSystemNoteId = keyof typeof PELAGO_SYSTEM_NOTE_WORDS
@@ -61,7 +76,15 @@ const READERS: readonly (readonly [PelagoSystemNoteId, RegExp, ...string[]])[] =
   ['noOutput', /^\(Subordinate finished its turn without producing text output\.\)$/],
   ['noReason', /^(?:Subordinate|Bot) turn ended with outcome "[^"]*"\.$/],
   ['noReason', /^The turn failed and no reason was recorded\. Open chat \S+ to see how it ended\.$/],
-  ['workerFailed', /^Background worker \S+ failed \([^)]*\)\.$/]
+  ['workerFailed', /^Background worker \S+ failed \([^)]*\)\.$/],
+  ['noReason', /^The bot's turn ended without finishing \([a-z]+\)\.$/],
+  ['noReason', /^.{1,60} did not complete this run\. Open the chat and try again\.$/],
+  ['runNotStarted', /^Automation agent never started after the prompt was submitted\.$/],
+  ['runNotStarted', /^(?:Orca|Pelago) stopped before this run (?:could launch|reported that its agent started)\.$/],
+  ['runInterrupted', /^The agent was interrupted before it finished this run\.$/],
+  ['runInterrupted', /^.{1,60} was Interrupted\. Open the chat or run the automation again\.$/],
+  ['runInterrupted', /^(?:Orca|Pelago) stopped watching this run before it reported completion\.$/],
+  ['runTooLong', /^(?:Orca|Pelago) stopped watching this run after 6h without a completion signal\.$/]
 ]
 
 /** Null for everything Pelago did not write itself: an employee's or a person's own words stay as they are. */

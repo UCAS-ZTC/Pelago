@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { selectWorktreeActivityStatus } from '@/components/sidebar/workspace-card/activity/use-worktree-activity-status'
 import { useAppStore } from '@/store/index'
+import type { AppState } from '@/store/types'
+import { chatPaneKeySessionId } from '../../../shared/agent-session/view/chat-pane-address'
 import type { Bot } from '../../../shared/bot-types'
 import { foldBotStatus } from '../../../shared/bots/bot-row-status'
 import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
@@ -26,6 +28,26 @@ export function useLiveWorkingBotIds(bots: readonly Bot[]): readonly string[] {
       return out
     })
   )
+}
+
+/** The chat an employee is busy in now: their main chat if that is one of them, else the one that started
+ *  last. Null when none is known here, such as for a terminal agent. */
+export function busyChatOf(
+  { agentStatusByPaneKey }: Pick<AppState, 'agentStatusByPaneKey'>,
+  bot: Pick<Bot, 'chatSessionId' | 'folderWorkspaceId'>
+): string | null {
+  const home = folderWorkspaceKey(bot.folderWorkspaceId)
+  let newest: { sessionId: string; at: number } | null = null
+  for (const [paneKey, { state, worktreeId, stateStartedAt }] of agentStatusByPaneKey) {
+    const sessionId = state === 'working' && worktreeId === home ? chatPaneKeySessionId(paneKey) : null
+    if (sessionId && sessionId === bot.chatSessionId) {
+      return sessionId
+    }
+    if (sessionId && stateStartedAt > (newest?.at ?? 0)) {
+      newest = { sessionId, at: stateStartedAt }
+    }
+  }
+  return newest?.sessionId ?? null
 }
 
 /**

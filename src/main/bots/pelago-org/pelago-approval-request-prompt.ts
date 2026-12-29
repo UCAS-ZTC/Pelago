@@ -33,7 +33,7 @@ export function buildApprovalRequestPrompt(
   const isNotes = notes.length > 0
   const about = isNotes
     ? `Department: ${inlineUntrusted(textOf(payload?.name) || proposal.targetId)}`
-    : `Task: ${inlineUntrusted(taskTitle ?? 'the task you know them to work on')}`
+    : `Task: ${inlineUntrusted(taskTitle ?? (textOf(payload?.scheduledTask) || 'the task you know them to work on'))}`
   const asked = isNotes
     ? notes
         .map((note, index) => {

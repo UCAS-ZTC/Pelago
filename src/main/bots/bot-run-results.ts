@@ -151,6 +151,7 @@ export async function deliverBotRunResult(
   if ('unavailable' in ended) {
     return { status: 'dispatch_failed', error: COPY.unavailable[ended.unavailable] }
   }
+  if (ended.outcome === 'cancellation') { return resultNote.leaveStopped(deps, result) }
   if (ended.outcome !== 'success') {
     notifyBotCouldNotFinish(
       deps,

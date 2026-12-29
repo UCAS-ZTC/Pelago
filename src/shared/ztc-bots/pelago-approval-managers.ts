@@ -20,8 +20,8 @@ export type ManagedRequest = Pick<
 
 /** What a manager may answer:
  *  - work experience for a department's own memory, which its head can write without asking;
- *  - ordinary commands and file changes inside a task the employee was given, a delete that can be undone
- *    among them.
+ *  - ordinary commands and file changes inside a task the employee was given or a scheduled task of theirs,
+ *    a delete that can be undone among them.
  *  Deletes that cannot be undone, publishing, network, secrets, external tools, websites, scripts that run
  *  later, company-wide settings and a chat the owner is having with the employee always go to the owner, and
  *  so does every request while the owner chose to approve everything. */
@@ -36,7 +36,7 @@ export function managerMayAnswer(request: ManagedRequest, policy: PelagoGovernan
   return (
     payload?.kind === 'exec_approval' &&
     payload.matterScope === 'work' &&
-    Boolean(request.delegationId) &&
+    (Boolean(request.delegationId) || typeof payload.scheduledTask === 'string') &&
     pelagoApprovalRequestKind(request) !== 'build_script'
   )
 }

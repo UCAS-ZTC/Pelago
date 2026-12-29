@@ -5,6 +5,7 @@ import {
   readAgentJournalTurn,
   readAgentJournalTurnOutcome
 } from '../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
+import { automationRunFailure } from '../../../shared/automations/history/automation-run-failure-copy'
 import { createAutomationOutputSnapshotBuffer } from '../launch/automation-launch'
 import type { AutomationRunCompletionObservation } from './run-completion-watcher'
 
@@ -89,13 +90,20 @@ function observationForResolvedRun(
     }
   }
   const outcome = readAgentJournalTurnOutcome(turn)
+  if (outcome === 'cancellation') {
+    return {
+      status: 'dispatch_failed',
+      outputSnapshot: buffer.snapshot(),
+      ...automationRunFailure('stopped')
+    }
+  }
   return {
     status: outcome === 'success' ? 'completed' : 'dispatch_failed',
     outputSnapshot: buffer.snapshot(),
     error:
       outcome === 'success'
         ? null
-        : outcome === 'cancellation' || turn.state === 'interrupted'
+        : turn.state === 'interrupted'
           ? `${agent} was Interrupted. Open the chat or run the automation again.`
           : `${agent} did not complete this run. Open the chat and try again.`
   }
