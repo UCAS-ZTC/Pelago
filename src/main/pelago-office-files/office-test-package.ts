@@ -37,14 +37,23 @@ function assertWellFormed(xml: string, name: string): void {
 
 export function readOfficeParts(bytes: Uint8Array): (path: string) => string {
   const zip = openOoxmlZipArchive(bytes, 'written file')
-  const parts = new Map(zip.listEntries().map((path) => [path, zip.readXmlEntry(path) ?? '']))
-  for (const [path, xml] of parts) {
-    assertWellFormed(xml, path)
+  const entries = zip.listEntries()
+  const parts = new Map<string, string>()
+  for (const path of entries) {
+    if (path.endsWith('.xml') || path.endsWith('.rels')) {
+      const xml = zip.readXmlEntry(path) ?? ''
+      assertWellFormed(xml, path)
+      parts.set(path, xml)
+    }
   }
   const types = parts.get('[Content_Types].xml') ?? ''
-  for (const path of parts.keys()) {
+  for (const path of entries) {
     if (path.endsWith('.xml') && path !== '[Content_Types].xml' && !types.includes(`"/${path}"`)) {
       throw new Error(`${path} has no content type`)
+    }
+    const mediaExt = /\.([a-z0-9]+)$/i.exec(path)?.[1]?.toLowerCase()
+    if (mediaExt && mediaExt !== 'xml' && mediaExt !== 'rels' && !types.includes(`Extension="${mediaExt}"`)) {
+      throw new Error(`${path} has no Default content type for .${mediaExt}`)
     }
   }
   return (path) => {

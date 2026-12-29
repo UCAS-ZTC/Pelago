@@ -1,11 +1,15 @@
 // Pure-TS Word (.docx) body analyzer returning exact/estimated page count and structure counts.
 import {
+  formatDocxFillSummary,
+  formatDocxLayoutSummary,
   formatDocxPageSummary,
   formatDocxStatsLine,
   formatDocxWordCount,
+  type DocxLayoutSummary,
   type DocxMetrics,
   type DocxPageCountInfo
 } from './pelago-docx-format'
+import { buildDocxLayoutSummary, readDocxHeaderFooterXmls } from './pelago-docx-header-footer'
 import {
   attrInt,
   attrStr,
@@ -13,7 +17,6 @@ import {
   DEFAULT_MARGIN,
   DEFAULT_PAGE_H,
   DEFAULT_PAGE_W,
-  detectPaperName,
   estimateTextHeight,
   extractExtentHeightTwips,
   isDrawingImage,
@@ -28,9 +31,12 @@ import { decodeXmlEntities, scanXmlElements, stripXmlElements } from './pelago-o
 import { openOoxmlZipArchive } from './pelago-ooxml-zip'
 
 export {
+  formatDocxFillSummary,
+  formatDocxLayoutSummary,
   formatDocxPageSummary,
   formatDocxStatsLine,
   formatDocxWordCount,
+  type DocxLayoutSummary,
   type DocxMetrics,
   type DocxPageCountInfo
 }
@@ -56,6 +62,8 @@ export function analyzeDocxParts(args: {
   docXml: string
   stylesXml?: string | null
   appXml?: string | null
+  headerXmls?: readonly string[]
+  footerXmls?: readonly string[]
 }): DocxMetrics {
   const cleanXml = stripXmlElements(args.docXml, FALLBACK_TAGS)
   let bodyXml = cleanXml
@@ -64,7 +72,8 @@ export function analyzeDocxParts(args: {
     return true
   }, 2)
 
-  const { defaults, resolve } = parseDocxStyles(args.stylesXml)
+  const { resolve } = parseDocxStyles(args.stylesXml)
+  const bodyStyle = resolve('Normal')
   let geo = {
     w: DEFAULT_PAGE_W, h: DEFAULT_PAGE_H,
     top: DEFAULT_MARGIN, bottom: DEFAULT_MARGIN, left: DEFAULT_MARGIN, right: DEFAULT_MARGIN
@@ -146,7 +155,7 @@ export function analyzeDocxParts(args: {
       }
     })
 
-    const base = resolve(styleId)
+    const base = styleId ? resolve(styleId) : bodyStyle
     const effective: ResolvedStyle = {
       szHalfPt: direct.szHalfPt ?? base.szHalfPt,
       before: direct.before ?? base.before,
@@ -155,6 +164,9 @@ export function analyzeDocxParts(args: {
       lineRule: direct.lineRule ?? base.lineRule,
       indLeft: direct.indLeft ?? (listLevel !== undefined ? (listLevel + 1) * 420 : base.indLeft),
       indRight: direct.indRight ?? base.indRight,
+      firstLine: direct.firstLine ?? (direct.indLeft !== undefined ? 0 : base.firstLine),
+      firstLineChars: direct.firstLineChars ?? (direct.indLeft !== undefined ? 0 : base.firstLineChars),
+      jc: direct.jc ?? base.jc,
       mono: base.mono
     }
     const paraAvailW = Math.max(1_440, availW - effective.indLeft - effective.indRight)
@@ -227,6 +239,14 @@ export function analyzeDocxParts(args: {
     return true
   }, MAX_METRICS_BLOCKS)
 
+  const layout = buildDocxLayoutSummary({
+    geo,
+    bodyStyle,
+    headingAlign: resolve('Heading1').jc,
+    headerXmls: args.headerXmls,
+    footerXmls: args.footerXmls
+  })
+
   const trustedPages = parseWordAppPages(args.appXml)
   let pages: DocxPageCountInfo
   if (trustedPages !== null) {
@@ -246,17 +266,14 @@ export function analyzeDocxParts(args: {
       : lastRatio <= 1
         ? Math.max(1, Math.min(100, Math.round(lastRatio * 100)))
         : Math.max(1, Math.min(100, Math.round((lastRatio - Math.floor(lastRatio - 1e-9)) * 100)))
-    const lineSpacingLabel = defaults.lineRule === 'exact'
-      ? `${(defaults.line / 20).toFixed(1)}pt line height`
-      : `${Number((defaults.line / 240).toFixed(2))}x line spacing`
     pages = {
       kind: 'estimated',
       minPages,
       maxPages,
-      paperName: detectPaperName(geo.w, geo.h),
-      marginCm: Number((((geo.left + geo.right + geo.top + geo.bottom) / 4 / 1_440) * 2.54).toFixed(1)),
-      fontSizePt: Number((defaults.szHalfPt / 2).toFixed(1)),
-      lineSpacingLabel,
+      paperName: layout.paperName,
+      marginCm: layout.marginCm,
+      fontSizePt: layout.fontSizePt,
+      lineSpacingLabel: layout.lineSpacingLabel,
       lastPageFillPct,
       estimatedPagesFloat
     }
@@ -270,6 +287,7 @@ export function analyzeDocxParts(args: {
     tableRows,
     images,
     explicitPageBreaks,
+    layout,
     pages
   }
 }
@@ -281,9 +299,12 @@ export function analyzeDocxBytes(data: Uint8Array, label = 'document.docx'): Doc
   if (!docXml) {
     throw new Error(`"${label}" is not a valid Word .docx document (missing word/document.xml).`)
   }
+  const { headerXmls, footerXmls } = readDocxHeaderFooterXmls(zip)
   return analyzeDocxParts({
     docXml,
     stylesXml: zip.readXmlEntry('word/styles.xml'),
-    appXml: zip.readXmlEntry('docProps/app.xml')
+    appXml: zip.readXmlEntry('docProps/app.xml'),
+    headerXmls,
+    footerXmls
   })
 }

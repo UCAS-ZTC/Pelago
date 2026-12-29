@@ -6,10 +6,13 @@ import type {
 import { describeTextLength } from '../pelago-direct/pelago-direct-text-length'
 import {
   analyzeDocxBytes,
+  formatDocxFillSummary,
+  formatDocxLayoutSummary,
   formatDocxPageSummary,
   formatDocxWordCount
 } from '../pelago-grounding/pelago-docx-metrics'
-import { buildDocxFromMarkdown } from './pelago-docx-writer'
+import { loadDocxMarkdownImages } from './pelago-docx-image-loader'
+import { buildDocxFromMarkdown, parseDocxMarkdown } from './pelago-docx-writer'
 import { readOfficePath, writeOfficeFile } from './pelago-office-file-output'
 import { OfficeInputError } from './pelago-office-xml'
 import {
@@ -57,19 +60,23 @@ export async function execDirectCreateDocument(
     throw new OfficeInputError('"markdown" must hold the text of the document.')
   }
   const title = typeof args.title === 'string' ? args.title : undefined
-  const document = buildDocxFromMarkdown(args.markdown, { title })
+  const parsed = parseDocxMarkdown(args.markdown)
+  const images = await loadDocxMarkdownImages(parsed.imageUrls, ctx)
+  const document = buildDocxFromMarkdown(args.markdown, { title, images, parsed })
   const saved = await writeOfficeFile(ctx, path, document.bytes)
   const metrics = analyzeDocxBytes(document.bytes, saved.displayPath)
   const parts = [
     ...(document.headings > 0 ? [count(document.headings, 'heading')] : []),
-    ...(document.tables > 0 ? [count(document.tables, 'table')] : [])
+    ...(document.tables > 0 ? [count(document.tables, 'table')] : []),
+    ...(document.images > 0 ? [count(document.images, 'image')] : [])
   ]
+  const layoutLine = `Layout: ${formatDocxLayoutSummary(metrics.layout, metrics.images)} | ${formatDocxFillSummary(metrics)}`
   const links =
     document.unusableLinks > 0
       ? `\n${count(document.unusableLinks, 'link')} became plain text: only http, https and mailto addresses work in the file.`
       : ''
   return {
-    text: `${saved.created ? 'Created' : 'Replaced'} the Word document ${saved.displayPath} (${document.bytes.byteLength} bytes${parts.length > 0 ? `, ${parts.join(', ')}` : ''}; Pages: ${formatDocxPageSummary(metrics)}; Body: ${formatDocxWordCount(metrics)}; ${describeTextLength(document.plainText)}).${links}`,
+    text: `${saved.created ? 'Created' : 'Replaced'} the Word document ${saved.displayPath} (${document.bytes.byteLength} bytes${parts.length > 0 ? `, ${parts.join(', ')}` : ''}; Pages: ${formatDocxPageSummary(metrics)}; Body: ${formatDocxWordCount(metrics)}; ${describeTextLength(document.plainText)}).\n${layoutLine}${links}`,
     isError: false
   }
 }

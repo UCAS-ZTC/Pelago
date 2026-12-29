@@ -6,7 +6,6 @@ import { isENOENT } from '../filesystem/local-file-io/filesystem-path-containmen
 import { assertLocalWriteTargetIsRegularFile } from '../filesystem/local-file-io/local-regular-file-read'
 import {
   buildDirectTmpWritePath,
-  MAX_DIRECT_WRITE_FILE_BYTES,
   verifyDirectTargetBeforeMutate
 } from '../pelago-direct/pelago-direct-file-io'
 import {
@@ -16,6 +15,7 @@ import {
 import type { DirectToolRunContext } from '../pelago-direct/pelago-direct-tool-runner'
 import { getSessionWorkspaceBridge } from '../pelago-direct/workspace-bridge/direct-workspace-bridge'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
+import { PELAGO_OOXML_MAX_COMPRESSED_BYTES } from '../pelago-grounding/pelago-ooxml-zip'
 import { OfficeInputError } from './pelago-office-xml'
 
 const LOCKED_FILE_CODES = new Set(['EBUSY', 'EPERM', 'EACCES'])
@@ -44,9 +44,9 @@ export async function writeOfficeFile(
       'Word and Excel files can only be made in a workspace on this computer; this one is on another machine.'
     )
   }
-  if (bytes.byteLength > MAX_DIRECT_WRITE_FILE_BYTES) {
+  if (bytes.byteLength > PELAGO_OOXML_MAX_COMPRESSED_BYTES) {
     throw new OfficeInputError(
-      `The file would have ${bytes.byteLength} bytes; the limit is ${MAX_DIRECT_WRITE_FILE_BYTES}. Split it into several files.`
+      `The file would have ${bytes.byteLength} bytes; the limit is ${PELAGO_OOXML_MAX_COMPRESSED_BYTES}. Split it into several files.`
     )
   }
   const { realRoot, targetPath, displayPath } = await resolveSandboxedWritePath(
