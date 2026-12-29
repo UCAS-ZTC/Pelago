@@ -1,16 +1,20 @@
-// Localized IM Markdown formatter for Pelago AI executive operating briefings.
+// The daily and weekly briefing as a chat-app message.
 import { sliceAtCodeUnitLimit } from '../../../shared/text/surrogate-safe-text-slice'
 import type { PelagoGovernanceProposalRecord } from '../../../shared/ztc-bots/pelago-governance-contract'
 import type {
   PelagoDigestPeriod,
+  PelagoDigestProblem,
   PelagoOperatingDigestStats
 } from '../../../shared/ztc-bots/pelago-operating-digest'
+import { digestProblemLines } from '../../../shared/ztc-bots/pelago-operating-digest-format'
+import { pelagoDigestLabels } from '../../../shared/ztc-bots/pelago-operating-digest-words'
 import { formatImBriefingReply, sanitizeImInlineText } from '../../im-bridge/im-bridge-command-format'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 
 export function formatOperatingDigestImMarkdown(args: {
   period: PelagoDigestPeriod
   stats: PelagoOperatingDigestStats
+  problems: readonly PelagoDigestProblem[]
   degraded: boolean
   aiNarrative: string | null
   authorName: string | null
@@ -20,46 +24,38 @@ export function formatOperatingDigestImMarkdown(args: {
   locale?: 'en' | 'zh' | 'zh-Hant'
 }): string {
   const locale = args.locale ?? 'en'
+  const labels = pelagoDigestLabels(locale)
   const parts: string[] = []
+  const list = (title: string, rows: readonly string[]): void => {
+    if (rows.length > 0) {
+      parts.push('', `**${title}**`, ...rows.map((row) => `- ${row}`))
+    }
+  }
   if (args.aiNarrative?.trim()) {
-    const baseTitle =
-      locale === 'zh'
-        ? args.period === 'weekly'
-          ? 'Pelago 7 天 AI 经营简报'
-          : 'Pelago 每日 AI 经营简报'
-        : locale === 'zh-Hant'
-          ? args.period === 'weekly'
-            ? 'Pelago 7 天 AI 經營簡報'
-            : 'Pelago 每日 AI 經營簡報'
-          : args.period === 'weekly'
-            ? 'Pelago 7-Day Executive Briefing'
-            : 'Pelago Morning Executive Briefing'
-    const header = args.authorName
-      ? `**${baseTitle}** · ${sanitizeImInlineText(args.authorName, 48)}`
-      : `**${baseTitle}**`
-    parts.push(header, '', sliceAtCodeUnitLimit(args.aiNarrative.trim(), 2_200), '', '---', '')
+    const title = args.period === 'weekly' ? labels.weeklyTitle : labels.dailyTitle
+    const author = args.authorName ? sanitizeImInlineText(args.authorName, 48) : null
+    parts.push(
+      `**${title}** \u00b7 ${labels.summaryBy(author)}`,
+      '',
+      sliceAtCodeUnitLimit(args.aiNarrative.trim(), 2_200),
+      '',
+      '---',
+      ''
+    )
   }
   parts.push(formatImBriefingReply(args.period, args.stats, args.degraded, locale))
-  if (args.stats.finopsCalls > 0) {
-    const finLine =
-      locale === 'zh'
-        ? `- **模型路由中心**：${args.stats.finopsCalls} 次调用（实测 $${args.stats.finopsMeasuredUsd.toFixed(4)} · 估算 $${args.stats.finopsEstimatedUsd.toFixed(4)}）`
-        : locale === 'zh-Hant'
-          ? `- **模型路由中心**：${args.stats.finopsCalls} 次調用（實測 $${args.stats.finopsMeasuredUsd.toFixed(4)} · 估算 $${args.stats.finopsEstimatedUsd.toFixed(4)}）`
-          : `- **Model Routing Center**: ${args.stats.finopsCalls} calls (measured $${args.stats.finopsMeasuredUsd.toFixed(4)} · est. $${args.stats.finopsEstimatedUsd.toFixed(4)})`
-    parts.push(finLine)
-  }
-  if (args.pendingProposals.length > 0 && !args.aiNarrative) {
-    const pendingHeader =
-      locale === 'zh'
-        ? '**待创始人拍板：**'
-        : locale === 'zh-Hant'
-          ? '**待創始人拍板：**'
-          : '**Pending Decisions:**'
-    parts.push('', pendingHeader)
-    for (const p of args.pendingProposals.slice(0, 3)) {
-      parts.push(`- ${sanitizeImInlineText(p.actorBotName, 40)}: ${sanitizeImInlineText(p.summary, 120)}`)
-    }
+  // The summary has told these already.
+  if (!args.aiNarrative?.trim()) {
+    list(
+      labels.decisions,
+      args.pendingProposals
+        .slice(0, 3)
+        .map((p) => `${sanitizeImInlineText(p.actorBotName, 40)}: ${sanitizeImInlineText(p.summary, 120)}`)
+    )
+    list(
+      labels.problemsTitle,
+      digestProblemLines(args.problems, labels).map((line) => sanitizeImInlineText(line, 200))
+    )
   }
   if (args.fallbackNote) {
     parts.push('', args.fallbackNote.replace(/^>\s*/, ''))

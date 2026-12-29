@@ -15,13 +15,11 @@ import type {
   PelagoDigestGenerateResponse,
   PelagoDigestLocale
 } from '../../../../shared/ztc-bots/pelago-operating-digest-rpc'
+import { pelagoDigestLabels } from '../../../../shared/ztc-bots/pelago-operating-digest-words'
 import type { PelagoOperatingDigestMode } from '../../../../shared/ztc-bots/ztc-shared-defaults-schema'
 import type { ZtcEventEnvelope, ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
-import { buildLocalizedDigestLabels } from './pelago-digest-labels'
 import { resolvePelagoBotLanguage } from './pelago-welcome-starter-options'
 import { upsertZtcCard, type ZtcCardsRuntimeTarget } from './ztc-cards-client'
-
-export { buildLocalizedDigestLabels } from './pelago-digest-labels'
 
 export const PELAGO_DIGEST_EVENT_FETCH_LIMIT = 200
 
@@ -81,7 +79,7 @@ export async function generatePelagoOperatingDigestCard({
   target: ZtcCardsRuntimeTarget
   t: Translate
 }): Promise<
-  PelagoOperatingDigestResult & {
+  Omit<PelagoOperatingDigestResult, 'problems'> & {
     modeUsed?: PelagoOperatingDigestMode
     fallbackReason?: PelagoDigestGenerateResponse['fallbackReason']
     authorName?: string | null
@@ -130,7 +128,7 @@ export async function generatePelagoOperatingDigestCard({
     rules,
     finops: telemetry.finops,
     modeTag: 'zero-token',
-    labels: buildLocalizedDigestLabels(t)
+    labels: pelagoDigestLabels(locale)
   })
   await upsertZtcCard(result.cardPayload, target)
   return { ...result, modeUsed: 'zero_token', fallbackReason: null, authorName: null }
@@ -168,6 +166,6 @@ export function buildPelagoDigestSummaryForChief({
     events,
     rules,
     finops,
-    labels: buildLocalizedDigestLabels(t)
+    labels: pelagoDigestLabels(resolvePelagoBotLanguage(t))
   }).summaryText
 }

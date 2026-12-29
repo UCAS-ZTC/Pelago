@@ -353,8 +353,8 @@ describe('ImBridgeCommandRouter & ImBridgeChatRouter', () => {
 
     // `/briefing` gracefully degrades when events DB throws and omits internal LLM prompt lead.
     const briefing = await router.tryHandleOwnerCommand(msg('/briefing daily'), { activeBotId })
-    expect(briefing?.replyText).toContain('24h Operating Briefing')
-    expect(briefing?.replyText).not.toContain('Please review this real operating digest')
+    expect(briefing?.replyText).toContain('The last 24 hours in numbers')
+    expect(briefing?.replyText).not.toContain('Please read this briefing and tell me')
 
     // `/approvals` scrubs vault secrets from tool approval titles.
     const approvals = await router.tryHandleOwnerCommand(msg('/approvals'), { activeBotId })

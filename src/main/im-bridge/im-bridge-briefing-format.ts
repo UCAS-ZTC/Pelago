@@ -14,6 +14,7 @@ import {
   buildPelagoOperatingDigest,
   PELAGO_DIGEST_WINDOW_MS
 } from '../../shared/ztc-bots/pelago-operating-digest'
+import { pelagoDigestLabels } from '../../shared/ztc-bots/pelago-operating-digest-words'
 import type { ZtcEventEnvelope, ZtcEventRule } from '../../shared/ztc-events/ztc-event-types'
 import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanitizer'
 import { formatImBriefingReply } from './im-bridge-command-format'
@@ -87,26 +88,14 @@ export function formatMorningBriefingTitle(
   todayKey: string,
   locale: 'en' | 'zh' | 'zh-Hant' = 'en'
 ): string {
-  if (locale === 'zh') {
-    return `Pelago 每日经营简报 · ${todayKey}`
-  }
-  if (locale === 'zh-Hant') {
-    return `Pelago 每日經營簡報 · ${todayKey}`
-  }
-  return `Pelago Morning Briefing · ${todayKey}`
+  return `Pelago ${pelagoDigestLabels(locale).dailyTitle} \u00b7 ${todayKey}`
 }
 
 export function formatWeeklyBriefingTitle(
   dateKey: string,
   locale: 'en' | 'zh' | 'zh-Hant' = 'en'
 ): string {
-  if (locale === 'zh') {
-    return `Pelago 每周经营复盘 · ${dateKey}`
-  }
-  if (locale === 'zh-Hant') {
-    return `Pelago 每週經營覆盤 · ${dateKey}`
-  }
-  return `Pelago Weekly Operating Review · ${dateKey}`
+  return `Pelago ${pelagoDigestLabels(locale).weeklyTitle} \u00b7 ${dateKey}`
 }
 
 /** Pushes a freshly generated Desktop scheduled briefing to subscribed IM channels with per-channel dedup & 0 extra LLM cost. */
