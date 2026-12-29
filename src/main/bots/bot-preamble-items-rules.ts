@@ -158,7 +158,7 @@ export function buildBotToolLines(
     ...cloud.messaging,
     "- Pass multiline text with the command's file flag (`--text-file`, `--body-file`, or another `-file` twin), not a heredoc: heredocs can hang the shell when macOS pipe memory is low.",
     ...cloud.delivery,
-    `- Do something later, on a schedule, or each time something happens (a mention, a new issue, a call to a webhook): \`${cli} automations trigger-options --bot <your name>\` first, every time, then \`${cli} automations create --bot <your name> ...\`.`,
+    `- Do something later, on a schedule, or each time something happens (a mention, a new issue, a call to a webhook): \`${cli} automations trigger-options --bot <your name>\` first, every time, then \`${cli} automations create --bot <your name> ...\`. A one-time reminder needs no trigger-options and no clock: \`${cli} automations create --bot <your name> --name <name> --once --in 10m --prompt <text>\`.`,
     `- A webhook's URL: no command prints it. Your owner copies it with Copy URL on its automation's card in Pelago; tell them that. \`${cli} webhooks list --bot <your name>\` lists your webhooks.`,
     mcpToolsLine(agent),
     ...cloud.googleComposio,

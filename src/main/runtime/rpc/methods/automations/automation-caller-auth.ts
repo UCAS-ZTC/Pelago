@@ -1,5 +1,6 @@
 // Transport-bound caller authorization for `automation.{create,update,delete,runNow,cancelRun}`.
 import type { AutomationOwnerPrecondition } from '../../../../../shared/automations/ownership/automation-owner-precondition'
+import { isRunningScheduledTask } from '../../../../bots/pelago-org/pelago-unattended-work'
 import { LOOK_AROUND_REFUSAL, REPLY_ONLY_REFUSAL } from '../../../../bots/bot-look-around-policy'
 import { getStructuredAgentSessionHost } from '../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { InvalidArgumentError, type RpcContext } from '../../core'
@@ -40,6 +41,8 @@ export function assertAutomationMutationCaller(
     automationId?: string
     expectedOwner?: AutomationOwnerPrecondition
     hasBotTarget?: boolean
+    /** A create that keeps running, not a one-time wait. */
+    repeats?: boolean
   }
 ): string | undefined {
   if (
@@ -76,6 +79,12 @@ export function assertAutomationMutationCaller(
       if (options.action === 'create') {
         if (!options.hasBotTarget || options.targetBotId !== callerBot.id) {
           throw new InvalidArgumentError('A bot CLI session can only create automations for itself.')
+        }
+        // "Remind me every day at nine", read again by each daily run, would add a schedule every day.
+        if (options.repeats && isRunningScheduledTask(context.runtime, botCliAuth.sessionId)) {
+          throw new InvalidArgumentError(
+            'This chat is running a scheduled task now, so it cannot add another repeating one. Do what the task asks; if a further schedule is needed, say so in your answer.'
+          )
         }
       } else if (options.automationId) {
         const existing = context.runtime.showAutomation(options.automationId, options.expectedOwner)

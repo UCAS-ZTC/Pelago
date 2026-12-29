@@ -141,7 +141,8 @@ export function buildDirectTurnSystemPrompts(args: {
   const runtimeEnvHint =
     `Runtime environment: OS=${osLabel}, current local date=${localDate} (${timeZone}). ` +
     'Built-in list_files, read_file, and grep already show EVERY file and directory you are authorized to access (including your workspace and all listed Shared Deliverable Workspaces). ' +
-    'NEVER call run_shell (ls, dir, find, cat, head, tail, date, pwd, tree) to check the time, re-list directories, or probe parent/sibling folders outside your listed workspaces—doing so pauses the team on a manual owner approval prompt. ' +
+    'NEVER call run_shell (ls, dir, find, cat, head, tail, pwd, tree) to re-list directories or probe parent/sibling folders outside your listed workspaces—doing so pauses the team on a manual owner approval prompt. ' +
+    'Only when the time of day matters, run `date` by itself; it needs no approval. ' +
     'If listed workspaces have no source data files yet, proceed directly with the available context using write_file/edit_file and clearly note any unverified items.'
   const hashlineHint =
     args.preferHashlineEditing === true && args.interactionMode !== 'plan' && args.interactionMode !== 'ask'

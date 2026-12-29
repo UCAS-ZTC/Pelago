@@ -9,6 +9,10 @@ import {
 export { READONLY_GIT_NEGATIVE_PATHSPECS }
 
 const ZERO_ARG_READONLY_CMDS = new Set(['pwd', 'whoami', 'hostname'])
+/** Looking at the clock. More than a format after `date` could set it, and the strict word splitter takes no
+ *  `%` in quotes, so the whole command is matched. */
+const CLOCK_READ_RE =
+  /^(?:date(?: -u)?(?: (?:(?:\+"|"\+)[\w%:./ +-]+"|(?:\+'|'\+)[\w%:./ +-]+'|\+[\w%:./+-]+))?|get-date(?: -format (?:"[\w:./ +-]+"|'[\w:./ +-]+'|[\w:./+-]+))?)$/i
 const SAFE_GIT_READONLY_SUBCMDS = new Set(['status', 'log', 'diff', 'show', 'rev-parse', 'branch'])
 const EXTERNAL_TRIGGER_SAFE_GIT_SUBCMDS = new Set(['status', 'rev-parse', 'branch', 'log'])
 
@@ -23,6 +27,9 @@ export function isStrictReadOnlyShellCommand(
   const trimmed = command.trim()
   if (!trimmed) {
     return false
+  }
+  if (CLOCK_READ_RE.test(trimmed)) {
+    return true
   }
   const tokens = tokenizeStrictSingleCommand(trimmed)
   if (!tokens || tokens.length === 0) {
