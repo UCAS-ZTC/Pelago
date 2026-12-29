@@ -102,11 +102,14 @@ export async function executeDirectCollabTool(
         break
       case 'delegation_action': {
         const action = optEnum(args, 'action', ['accept', 'reject', 'cancel'] as const)
-        if (!action) {
-          throw new Error('Argument "action" must be "accept", "reject", or "cancel".')
-        }
+        if (!action) { throw new Error('Argument "action" must be "accept", "reject", or "cancel".') }
+        const delegationId = optBoundedStr(args, 'delegation_id', 80)
+        const batchId = optBoundedStr(args, 'batch_id', 80)
+        if (Boolean(delegationId) === Boolean(batchId)) { throw new Error('Provide either "delegation_id" or "batch_id", not both.') }
+        if (batchId && action !== 'accept') { throw new Error('Argument "batch_id" is only supported when action is "accept".') }
         result = await ctx.services.actOnDelegation(caller, {
-          delegationId: reqBoundedStr(args, 'delegation_id', 80),
+          ...(delegationId ? { delegationId } : {}),
+          ...(batchId ? { batchId } : {}),
           action,
           feedback: optBoundedStr(args, 'feedback', 4_000)
         })

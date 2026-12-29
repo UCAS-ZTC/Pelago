@@ -48,6 +48,11 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
   'bot item comment': { text: "--text <text>          The comment's text" },
   'bot item link': { ref: '--ref <ref>            A worker, PR, URL or file to link' },
   'bot item list': { cursor: '--cursor <c>           Cursor printed with the previous page' },
+  'bot delegation accept': {
+    id: '--id <D-xxx>           Delegation ID to accept',
+    batch: '--batch <id>           Accept all reported delegations you issued in this batch',
+    feedback: '--feedback <text>      Optional acceptance note'
+  },
   'bot dispatch': {
     to: '--to <target>          Subordinate bot name/id or dept:<department> (requires active head or single active member)',
     title: '--title <text>         Concise title for the delegated task',

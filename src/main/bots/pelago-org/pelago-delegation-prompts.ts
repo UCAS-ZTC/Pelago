@@ -113,6 +113,57 @@ export function buildPelagoSuperiorWakePrompt(
   ].join('\n')
 }
 
+function buildBatchCompleteFooter(
+  batchId: string,
+  siblings: readonly PelagoDelegationRecord[],
+  useNativeCollabTools: boolean
+): string {
+  const safeBatchId = sanitizeInlineCodeRef(batchId, 64)
+  const awaitingReview = siblings.filter((item) => item.status === 'submitted')
+  const stopped = siblings.filter(
+    (item) =>
+      item.status === 'failed' ||
+      item.status === 'escalated' ||
+      item.status === 'stalled' ||
+      item.status === 'canceled'
+  )
+  const parts: string[] = []
+  if (awaitingReview.length >= 2) {
+    parts.push(
+      useNativeCollabTools
+        ? `Review the ${awaitingReview.length} reported deliverables above and settle them via native tool \`delegation_action\` (\`accept\` / \`reject\`, or accept all reported items you issued in this batch at once with \`action: "accept"\`, \`batch_id: "${safeBatchId}"\`).`
+        : `Review the ${awaitingReview.length} reported deliverables above and run \`${BOT_ORCA_CLI} bot delegation accept --batch ${safeBatchId}\` to accept all reported items you issued at once (or \`${BOT_ORCA_CLI} bot delegation accept|reject --id <D-xxx>\` individually).`
+    )
+  } else if (awaitingReview.length === 1) {
+    const id = awaitingReview[0]!.delegationId
+    parts.push(
+      useNativeCollabTools
+        ? `Review the reported deliverable above (${id}) and settle it via native tool \`delegation_action\` (\`delegation_id: "${id}"\`, \`action: "accept" | "reject"\`).`
+        : `Review the reported deliverable above (${id}) and run \`${BOT_ORCA_CLI} bot delegation accept --id ${id}\` or \`${BOT_ORCA_CLI} bot delegation reject --id ${id} --feedback "..."\`.`
+    )
+  }
+  if (stopped.length > 0) {
+    const stoppedList = stopped.map((item) => `${item.delegationId} (${item.status})`).join(', ')
+    const redispatchCmd = useNativeCollabTools
+      ? '`delegation_dispatch`'
+      : `\`${BOT_ORCA_CLI} bot dispatch\``
+    parts.push(
+      `Stopped: ${stoppedList} — these tasks have already stopped. To continue them, dispatch a new task via ${redispatchCmd} or assign another employee.`
+    )
+  }
+  if (parts.length === 0) {
+    parts.push('All tasks in this batch are already settled.')
+  }
+  if (awaitingReview.length > 0 || stopped.length === 0) {
+    parts.push(
+      useNativeCollabTools
+        ? 'Then synthesize your executive update (you may also publish/update a Home briefing card via `dashboard_card_upsert`).'
+        : 'Then synthesize your executive update.'
+    )
+  }
+  return parts.join(' ')
+}
+
 export function buildPelagoBatchCompletePrompt(
   batchId: string,
   siblings: readonly PelagoDelegationRecord[],
@@ -143,9 +194,7 @@ export function buildPelagoBatchCompletePrompt(
   const heading = failFastAborted
     ? `[Pelago Batch Fail-Fast Aborted · Batch ${inlineUntrusted(batchId)} · ${siblings.length}/${siblings.length} settled]`
     : `[Pelago Batch Complete · Batch ${inlineUntrusted(batchId)} · ${siblings.length}/${siblings.length} settled]`
-  const footer = options?.useNativeCollabTools
-    ? 'Review all deliverables above, settle each via native tool `delegation_action` (`accept` / `reject`), and synthesize your executive update (you may also publish/update a Home briefing card via `dashboard_card_upsert`).'
-    : `Review all deliverables above, run \`${BOT_ORCA_CLI} bot delegation accept|reject --id <D-xxx>\`, and synthesize your executive update.`
+  const footer = buildBatchCompleteFooter(batchId, siblings, Boolean(options?.useNativeCollabTools))
   return [heading, '', ...rows, '', footer].join('\n')
 }
 

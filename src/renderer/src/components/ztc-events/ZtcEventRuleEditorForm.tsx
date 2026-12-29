@@ -1,6 +1,7 @@
 // Inner form body for ZtcEventRuleEditorDialog with dirty-tracking & preset overwrite guard.
 import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, Loader2, Plus, RefreshCw } from 'lucide-react'
+import { toast } from 'sonner'
 import { usePelagoUnsavedConfirm } from '@/components/settings/bots/ztc-shared/use-pelago-unsaved-confirm'
 import { Button } from '@/components/ui/button'
 import { DialogFooter } from '@/components/ui/dialog'
@@ -17,6 +18,7 @@ import {
   type ZtcEventRoute,
   type ZtcEventRule
 } from '../../../../shared/ztc-events/ztc-event-types'
+import { validateEventRuleWakeTargets } from '../../../../shared/ztc-events/ztc-event-rule-targets'
 import { listPelagoPipelines } from '../pelago-pipelines/pelago-pipelines-client'
 import { ZtcEventGovernanceSection } from './ZtcEventGovernanceSection'
 import { ZtcEventRouteEditor } from './ZtcEventRouteEditor'
@@ -229,12 +231,17 @@ export function ZtcEventRuleEditorForm({
       setError(t('ztc.events.editor.containsRequired', 'Enter the text to look for in the result.'))
       return
     }
+    const targetCheck = validateEventRuleWakeTargets(draft.routes, bots, [], t)
+    if (!targetCheck.ok) {
+      setError(targetCheck.error)
+      return
+    }
     onSavingChange(true)
     setError(null)
     await runWithFinally(
       async () => {
         try {
-          await upsertZtcEventRule(
+          const saved = await upsertZtcEventRule(
             {
               ...(draft.id ? { id: draft.id } : {}),
               name: ruleName,
@@ -247,6 +254,10 @@ export function ZtcEventRuleEditorForm({
             },
             target
           )
+          const notices = saved?.warnings?.length ? saved.warnings : targetCheck.warnings
+          if (notices.length > 0) {
+            toast.warning(notices.join(' '))
+          }
           onDirtyChange(false)
           onSaved()
           onForceClose()

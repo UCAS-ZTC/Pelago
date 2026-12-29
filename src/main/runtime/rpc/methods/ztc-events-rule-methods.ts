@@ -5,7 +5,7 @@ import {
   authorizePelagoGovernance,
   resolveCallerBotFromRpc
 } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
-import { routesWithEmployeeIds } from '../../../bots/pelago-org/pelago-governance-route-scope'
+import { assertValidEventRuleWakeTargets, routesWithEmployeeIds } from '../../../bots/pelago-org/pelago-governance-route-scope'
 import { analyzePipelineSecurityScope } from '../../../bots/pelago-pipelines/pelago-pipeline-security-scope'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { assertHostDesktopOwner } from './bots-caller-gates'
@@ -177,29 +177,18 @@ export const ZTC_EVENT_RULE_METHODS = [
             (r) => r.id === ruleInput.id
           ) ?? null)
         : null
-      assertCallerCanMutateNotifyImRoutes(
-        context,
-        { callerSessionId, botToken },
-        ruleInput.routes,
-        prev?.routes
-      )
+      assertCallerCanMutateNotifyImRoutes(context, { callerSessionId, botToken }, ruleInput.routes, prev?.routes)
       assertCallerCanMutateRunCommandRoutes(context, ruleInput.routes, prev?.routes)
       assertCallerCanMutateTrustedToolRoutes(context, ruleInput.routes, prev?.routes)
-      const targetsShellPipeline = await routesTargetShellPipeline(
-        context,
-        ruleInput.routes,
-        prev?.routes
-      )
-      const gate = await authorizePelagoGovernance(
-        context,
-        { callerSessionId, botToken },
-        {
-          action: 'event_rule.upsert',
-          eventRoutes: ruleInput.routes,
-          ...(prev ? { existingEventRoutes: prev.routes } : {}),
-          ...(targetsShellPipeline ? { pipelineContainsShell: true } : {})
-        }
-      )
+      const targetsShellPipeline = await routesTargetShellPipeline(context, ruleInput.routes, prev?.routes)
+      const gate = await authorizePelagoGovernance(context, { callerSessionId, botToken }, {
+        action: 'event_rule.upsert',
+        eventRoutes: ruleInput.routes,
+        ...(prev ? { existingEventRoutes: prev.routes } : {}),
+        ...(targetsShellPipeline ? { pipelineContainsShell: true } : {})
+      })
+      const warnings = await assertValidEventRuleWakeTargets(context.runtime, ruleInput.routes)
+      const extra = warnings.length > 0 ? { warnings } : {}
       if (gate.verdict === 'propose') {
         const cooldownMs = ruleInput.cooldownMs ?? prev?.cooldownMs ?? ZTC_EVENT_DEFAULT_COOLDOWN_MS
         const proposal = await queueOrAuditRule(context, gate, 'event_rule.upsert', {
@@ -209,7 +198,7 @@ export const ZTC_EVENT_RULE_METHODS = [
           // A new rule's sheet names its wait; an edit that names none keeps the one saved by then.
           payload: prev ? ruleInput : { ...ruleInput, cooldownMs }
         })
-        return { rule: prev, pendingApproval: true, proposal, cooldownMs }
+        return { rule: prev, pendingApproval: true, proposal, cooldownMs, ...extra }
       }
       const rule = await context.runtime.ztcEvents.engine.upsertRule(ruleInput)
       if (gate.actorKind === 'bot') {
@@ -221,7 +210,7 @@ export const ZTC_EVENT_RULE_METHODS = [
           after: { rule }
         })
       }
-      return { rule }
+      return { rule, ...extra }
     }
   }),
   defineMethod({

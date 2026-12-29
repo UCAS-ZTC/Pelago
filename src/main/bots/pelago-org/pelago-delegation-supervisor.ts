@@ -23,6 +23,7 @@ import {
   handleUnavailableSubordinate,
   sweepStalledPelagoDelegations
 } from './pelago-delegation-actions'
+import { acceptPelagoDelegationBatch } from './pelago-delegation-batch-accept'
 import { buildPelagoDirectivePrompt } from './pelago-delegation-prompts'
 import { failDelegationDispatch } from './pelago-delegation-dispatch-failure'
 import { RECOVERABLE_DELEGATION_STATUSES } from './pelago-delegation-wake'
@@ -290,6 +291,13 @@ export class PelagoDelegationSupervisor {
   actOnDelegation = (input: Parameters<typeof actOnPelagoDelegation>[2]) =>
     this.withKeyLock(`del:${input.delegationId}`, () =>
       actOnPelagoDelegation(this.deps, this.now(), input)
+    )
+  acceptBatch = (input: { callerBot: Bot | null; batchId: string; feedback?: string }) =>
+    acceptPelagoDelegationBatch(
+      this.deps,
+      this.now,
+      (delegationId, fn) => this.withKeyLock(`del:${delegationId}`, fn),
+      input
     )
   sweepStalledDelegations = (now = this.now()) =>
     this.withKeyLock('sweep:stalled', () =>

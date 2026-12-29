@@ -1,3 +1,5 @@
+import { redactCjkSecretAssignments } from '../crash-reporting/cjk-secret-redaction'
+
 const CREDENTIAL_ASSIGNMENT = /(?<![\w-])(?:\\?["'])?([\w-]+)(?:\\?["'])?\s*[:=]\s*/g
 const CREDENTIAL_NAME =
   /(?:apikey|token|secret|password|bearer|authorization|privkey|privatekey|secretkey)$/i
@@ -64,8 +66,8 @@ export function redactCredentialAssignments(input: string): string {
     CREDENTIAL_ASSIGNMENT.lastIndex = span.end
   }
   if (parts.length === 0) {
-    return input
+    return redactCjkSecretAssignments(input, '[redacted:labeled-kv]')
   }
   parts.push(input.slice(copiedThrough))
-  return parts.join('')
+  return redactCjkSecretAssignments(parts.join(''), '[redacted:labeled-kv]')
 }

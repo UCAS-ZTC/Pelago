@@ -272,9 +272,9 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
   },
   {
     path: ['bot', 'delegation', 'accept'],
-    summary: 'Accept a subordinate deliverable and close the delegation',
-    usage: 'pelago bot delegation accept --id <D-xxx> [--feedback <str>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'id', 'feedback']
+    summary: 'Accept a subordinate deliverable (or all reported deliverables you issued in a batch) and close it',
+    usage: 'pelago bot delegation accept (--id <D-xxx> | --batch <id>) [--feedback <str>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'id', 'batch', 'feedback']
   },
   {
     path: ['bot', 'delegation', 'reject'],

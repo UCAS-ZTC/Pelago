@@ -1,3 +1,4 @@
+import { formatCardUpsertValidationError } from '../../../../shared/ztc-cards/ztc-card-validation-error'
 import { getCompiledSchema } from '../../../schema-validation/zod-schema-compilation'
 import {
   formatZodError,
@@ -16,10 +17,15 @@ export function parseRpcRequestParams(
   if (method.params === null) {
     return { value: undefined }
   }
-  const result = getCompiledSchema(method.params).safeParse(request.params ?? {})
+  const rawParams = request.params ?? {}
+  const result = getCompiledSchema(method.params).safeParse(rawParams)
   if (!result.success) {
+    const message =
+      request.method === 'bots.cards.upsert'
+        ? formatCardUpsertValidationError(result.error, rawParams)
+        : formatZodError(result.error)
     return {
-      error: invalidArgumentResponse(request, meta, formatZodError(result.error))
+      error: invalidArgumentResponse(request, meta, message)
     }
   }
   return { value: result.data }

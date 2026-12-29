@@ -99,11 +99,33 @@ export async function actOnCollabDelegation(
   input: Parameters<PelagoDirectCollabServices['actOnDelegation']>[1]
 ): ReturnType<PelagoDirectCollabServices['actOnDelegation']> {
   const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
+  const safeFeedback = input.feedback ? scrubDirectToolText(input.feedback, vaultSecrets) : undefined
+  if (input.batchId) {
+    if (input.action !== 'accept') {
+      throw new Error('Batch action is only supported for "accept".')
+    }
+    const batch = await runtime.pelagoOrg.supervisor.acceptBatch({
+      callerBot,
+      batchId: input.batchId,
+      feedback: safeFeedback
+    })
+    return {
+      ok: true,
+      batchId: batch.batchId,
+      acceptedCount: batch.acceptedCount,
+      skippedCount: batch.skippedCount,
+      accepted: batch.accepted.map((d) => ({ delegationId: d.delegationId, status: d.status })),
+      skipped: batch.skipped
+    }
+  }
+  if (!input.delegationId) {
+    throw new Error('Provide either delegationId or batchId.')
+  }
   const delegation = await runtime.pelagoOrg.supervisor.actOnDelegation({
     callerBot,
     delegationId: input.delegationId,
     action: input.action,
-    feedback: input.feedback ? scrubDirectToolText(input.feedback, vaultSecrets) : undefined
+    feedback: safeFeedback
   })
   if (input.action === 'reject' && delegation.status === 'in_progress') {
     runtime.pelagoOrg.armStallWatchdog()

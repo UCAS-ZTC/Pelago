@@ -64,12 +64,12 @@ export function buildPelagoHierarchyCommandHints(input: {
     if (useNativeCollab) {
       hints.push(
         `- **Dispatch directives downward (Native Tool)**: Call \`delegation_dispatch\` with \`to_bot\` (\`<subordinate>\` or \`dept:<Name>\`), \`title\`, \`body\`, and optional \`acceptance_criteria\`, \`batch_id\`, \`expected_count\`, \`notify_policy\` (\`each\`|\`batch_all\`|\`fail_fast_cancel\`). Pelago tracks every delegation and wakes you automatically upon completion, failure, or stall — never assemble shell \`bot dispatch\` strings, never poll subordinates, and never duplicate into \`bot item add\`.`,
-        `- **Supervise & accept/reject (Native Tools)**: Call \`delegation_list\` to inspect delegation status and \`delegation_action\` (\`delegation_id\`, \`action: "accept" | "reject" | "cancel"\`, optional \`feedback\`) to settle deliverables.`
+        `- **Supervise & accept/reject (Native Tools)**: Call \`delegation_list\` to inspect delegation status and \`delegation_action\` (\`delegation_id\`, or \`batch_id\` with \`action: "accept"\` to accept a reported batch, \`action: "accept" | "reject" | "cancel"\`, optional \`feedback\`) to settle deliverables.`
       )
     } else {
       hints.push(
         `- **Dispatch directives downward**: \`${BOT_ORCA_CLI} bot dispatch --to <subordinate|dept:Name> --title "<task>" --body "<details>" [--criteria "<done check>"] [--batch <batch-id> --expected-count <N> --notify each|batch_all|fail_fast_cancel] [--grant manage_own_rules,manage_own_soul]\` (pass \`--expected-count <N>\` for multi-task fan-out batches; use \`--notify fail_fast_cancel\` to abort active siblings and short-circuit wake immediately on any failure/escalation). Pelago's delegation ledger and event engine automatically track every \`bot dispatch\` and wake you upon completion, failure, or stall — never poll subordinates, never duplicate a \`bot dispatch\` into \`bot item add\` / \`bot item link\`, and invoke each \`${BOT_ORCA_CLI} bot ...\` command as ONE single standalone \`run_shell\` call (never chain commands with \`&&\`, \`;\`, or \`|\`).`,
-        `- **Supervise & accept/reject**: \`${BOT_ORCA_CLI} bot delegation list\`, \`${BOT_ORCA_CLI} bot delegation accept --id <D-xxx>\`, \`${BOT_ORCA_CLI} bot delegation reject --id <D-xxx> --feedback "<reason>"\`, \`${BOT_ORCA_CLI} bot delegation cancel --id <D-xxx>\`.`
+        `- **Supervise & accept/reject**: \`${BOT_ORCA_CLI} bot delegation list\`, \`${BOT_ORCA_CLI} bot delegation accept --id <D-xxx>\` (or \`--batch <batch-id>\` for reported batch items), \`${BOT_ORCA_CLI} bot delegation reject --id <D-xxx> --feedback "<reason>"\`, \`${BOT_ORCA_CLI} bot delegation cancel --id <D-xxx>\`.`
       )
     }
   }

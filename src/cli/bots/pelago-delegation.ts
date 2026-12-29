@@ -1,5 +1,6 @@
 // CLI commands for Pelago hierarchical delegations: dispatch, report, escalate, and delegation list/accept/reject/cancel.
 import type { PelagoDelegationRecord } from '../../shared/ztc-bots/pelago-delegation-contract'
+import { handleBotDelegationAccept } from './pelago-delegation-batch-format'
 import {
   PELAGO_DELEGATION_GRANT_SCOPES,
   PELAGO_MAX_DELEGATION_TIMEOUT_MINUTES,
@@ -261,19 +262,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
     )
   },
 
-  'bot delegation accept': async ({ flags, client, json }) => {
-    const delegationId = getOptionalStringFlag(flags, 'id')?.trim()
-    if (!delegationId) {
-      throw new RuntimeClientError('invalid_argument', 'Missing --id <D-xxx>')
-    }
-    const feedback = getOptionalStringFlag(flags, 'feedback')?.trim()
-    const res = await callBots<{ delegation: PelagoDelegationRecord }>(
-      client,
-      'bots.delegation.action',
-      { delegationId, action: 'accept', ...(feedback ? { feedback } : {}), ...pelagoCliBotCaller() }
-    )
-    printResult(res, json, ({ delegation }) => `Accepted delegation ${delegation.delegationId}.`)
-  },
+  'bot delegation accept': handleBotDelegationAccept,
 
   'bot delegation reject': async ({ flags, client, json }) => {
     const delegationId = getOptionalStringFlag(flags, 'id')?.trim()

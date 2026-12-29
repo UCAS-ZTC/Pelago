@@ -166,13 +166,48 @@ export const PelagoDelegationEscalateParams = lazyZodSchema(() => {
   })
 })
 
+export type PelagoDelegationBatchSkipReason =
+  | 'not_issued_by_caller'
+  | 'in_progress'
+  | 'already_accepted'
+  | 'failed'
+  | 'canceled'
+  | 'escalated'
+  | 'stalled'
+  | 'state_changed'
+
+export type PelagoDelegationBatchSkippedItem = {
+  delegationId: string
+  status: PelagoDelegationStatus
+  reasonCode: PelagoDelegationBatchSkipReason
+  reason: string
+}
+
+export type PelagoDelegationBatchAcceptResult = {
+  batchId: string
+  acceptedCount: number
+  skippedCount: number
+  accepted: PelagoDelegationRecord[]
+  skipped: PelagoDelegationBatchSkippedItem[]
+}
+
 export const PelagoDelegationActionParams = lazyZodSchema(() =>
-  z.strictObject({
-    delegationId: z.string().min(1),
-    action: z.enum(['accept', 'reject', 'cancel']),
-    feedback: z.string().trim().max(8_000).optional(),
-    ...pelagoBotCallerFields()
-  })
+  z
+    .strictObject({
+      delegationId: z.string().min(1).optional(),
+      batchId: z.string().trim().min(1).max(64).optional(),
+      action: z.enum(['accept', 'reject', 'cancel']),
+      feedback: z.string().trim().max(8_000).optional(),
+      ...pelagoBotCallerFields()
+    })
+    .refine(
+      (p) => Boolean(p.delegationId) !== Boolean(p.batchId),
+      'Provide either delegationId or batchId, not both.'
+    )
+    .refine(
+      (p) => !p.batchId || p.action === 'accept',
+      'Batch action is only supported for "accept".'
+    )
 )
 
 export const PelagoDelegationListParams = lazyZodSchema(() =>

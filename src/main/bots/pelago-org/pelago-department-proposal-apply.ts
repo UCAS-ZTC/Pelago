@@ -35,6 +35,7 @@ import {
 import { applyDepartmentDelete, applyDepartmentMemberAssign } from './pelago-department-mutations'
 import { departmentMemoryChangedText } from './pelago-governance-refusal-copy'
 import { serializeScrubbedAuditSnapshot } from './pelago-shared-hub-governance'
+import { assertNoSecretsInStagedWrite } from './pelago-subordinate-fs-safe'
 
 export const hasLiveDepartmentGroup = (runtime: OrcaRuntimeService, groupId: string): boolean =>
   !runtime.bots.enabled() ||
@@ -172,16 +173,18 @@ export async function applyApprovedDepartmentProposal(
     if (op === 'append') {
       const text = typeof payload.text === 'string' ? payload.text : ''
       const sourceLabel = typeof payload.sourceLabel === 'string' ? payload.sourceLabel : null
-      return appendToDepartmentMemory(
-        rawDeptId,
-        memoryNotesOf(payload).length > 0 ? keptMemoryNotes(payload) : [{ text, sourceLabel }]
-      )
+      const notes = memoryNotesOf(payload).length > 0 ? keptMemoryNotes(payload) : [{ text, sourceLabel }]
+      for (const note of notes) {
+        await assertNoSecretsInStagedWrite(`${note.text}\n${note.sourceLabel ?? ''}`, `_departments/${rawDeptId}/MEMORY.md`)
+      }
+      return appendToDepartmentMemory(rawDeptId, notes)
     }
     const parsed = parseOrThrow(
       PelagoDepartmentMemorySaveParams,
       { deptId: targetId, ...payload },
       'department.memory.set'
     )
+    await assertNoSecretsInStagedWrite(parsed.text, `_departments/${parsed.deptId}/MEMORY.md`)
     return withPelagoDepartmentMemoryLock(parsed.deptId, async () => {
       const prev = await readPelagoDepartmentMemory(parsed.deptId)
       // A request queued before signatures were kept has none and applies as it always did.

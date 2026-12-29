@@ -53,6 +53,7 @@ export async function actOnPelagoDelegation(
     delegationId: string
     action: 'accept' | 'reject' | 'cancel'
     feedback?: string
+    allowedStatuses?: readonly PelagoDelegationStatus[]
   }
 ): Promise<PelagoDelegationRecord> {
   const store = deps.store()
@@ -80,7 +81,9 @@ export async function actOnPelagoDelegation(
   }
 
   if (input.action === 'accept' || input.action === 'cancel') {
-    const allowed = input.action === 'accept' ? ACCEPTABLE_STATUSES : CANCELABLE_STATUSES
+    const allowed =
+      input.allowedStatuses ??
+      (input.action === 'accept' ? ACCEPTABLE_STATUSES : CANCELABLE_STATUSES)
     const status = input.action === 'accept' ? 'accepted' : 'canceled'
     const nextFeedback =
       input.feedback !== undefined
@@ -144,7 +147,11 @@ export async function actOnPelagoDelegation(
       source: input.callerBot ? `bot:${input.callerBot.id}` : 'owner',
       subject: settled.delegationId,
       actorBotId: input.callerBot?.id,
-      payload: { delegationId: settled.delegationId, assigneeBotId: settled.assigneeBotId },
+      payload: {
+        delegationId: settled.delegationId,
+        assigneeBotId: settled.assigneeBotId,
+        ...(settled.batchId ? { batchId: settled.batchId } : {})
+      },
       result: { ok: status === 'accepted', status }
     })
     if (status === 'canceled') {

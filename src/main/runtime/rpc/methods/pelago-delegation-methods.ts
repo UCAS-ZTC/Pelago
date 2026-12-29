@@ -205,9 +205,20 @@ export const PELAGO_DELEGATION_METHODS = [
         'bots.delegation.action'
       )
       try {
+        if (params.batchId) {
+          if (params.action !== 'accept') {
+            throw new InvalidArgumentError('Batch action is only supported for "accept".')
+          }
+          const batch = await context.runtime.pelagoOrg.supervisor.acceptBatch({
+            callerBot,
+            batchId: params.batchId,
+            feedback: params.feedback
+          })
+          return { batch }
+        }
         const delegation = await context.runtime.pelagoOrg.supervisor.actOnDelegation({
           callerBot,
-          delegationId: params.delegationId,
+          delegationId: params.delegationId!,
           action: params.action,
           feedback: params.feedback
         })

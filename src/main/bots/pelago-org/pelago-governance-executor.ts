@@ -18,6 +18,10 @@ import {
   applyApprovedBotOrgAssignProposal
 } from './pelago-governance-bot-apply'
 import {
+  assertValidEventRuleWakeTargets,
+  routesWithEmployeeIds
+} from './pelago-governance-route-scope'
+import {
   applyApprovedSharedDefaultsProposal,
   applyApprovedSharedSoulProposal,
   scrubAuditJson,
@@ -90,10 +94,12 @@ export async function applyApprovedPelagoProposal(
           'Event rules with allowTrustedTools can only be mutated directly by the desktop owner.'
         )
       }
+      const routes = routesWithEmployeeIds(parsed.data.routes, runtime.bots?.list?.() ?? [])
+      const warnings = await assertValidEventRuleWakeTargets(runtime, routes)
       beforeJson = JSON.stringify({ rule: prev ?? null })
-      const saved = await runtime.ztcEvents.engine.upsertRule(parsed.data)
+      const saved = await runtime.ztcEvents.engine.upsertRule({ ...parsed.data, routes })
       auditTargetId = saved.id
-      afterJson = JSON.stringify({ rule: saved })
+      afterJson = JSON.stringify({ rule: saved, ...(warnings.length > 0 ? { warnings } : {}) })
       break
     }
     case 'event_rule.toggle': {

@@ -2890,7 +2890,20 @@
         "workflowGone": "那个工作流程已经不在了。请在规则里换一个。",
         "noChart": "那张卡片上还没有图表。请让员工加一个图表，或在规则里换一张卡片。"
       },
-      "lastError": "上次没有成功：{{reason}}"
+      "lastError": "上次没有成功：{{reason}}",
+      "target": {
+        "missingWithAvailable": "找不到员工「{{target}}」（可能已被删除）。可选员工：{{available}}。",
+        "missingNoneAvailable": "找不到员工「{{target}}」，目前还没有创建员工。",
+        "required": "请选择要唤醒的员工。",
+        "ambiguous": "有多个员工叫「{{target}}」，请按编号指定：{{available}}。",
+        "pausedNotice": "员工「{{name}}」当前已暂停，暂停期间不会执行。",
+        "noChiefNotice": "当前还没有任命总裁助理，任命前暂时找不到人执行。",
+        "pausedChiefNotice": "总裁助理「{{name}}」当前已暂停，暂停期间不会执行。",
+        "noManagerNotice": "当前还没有设置直属上级，设置前暂时找不到人执行。",
+        "noDeptHeadNotice": "当前还没有可用的部门负责人，设置前暂时找不到人执行。",
+        "deptUnresolvedNotice": "部门目标「{{target}}」当前找不到可唤醒的员工，补齐前暂时不会执行。",
+        "deptPausedNotice": "部门目标「{{target}}」当前对应的员工「{{name}}」已暂停，暂停期间不会执行。"
+      }
     },
     "shared": {
       "hubTitle": "团队共享中心",
@@ -3686,6 +3699,9 @@
       "modelChange": {
         "noModel": "未指定模型",
         "notSet": "未设置"
+      },
+      "memory": {
+        "secretRefused": "这看起来是真的密码或密钥，不能写进记忆。请让老板在“共享大脑 → 密码和密钥”里保存。"
       }
     },
     "rail": {
