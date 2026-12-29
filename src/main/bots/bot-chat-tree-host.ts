@@ -34,6 +34,7 @@ import type { Bot } from '../../shared/bot-types'
 import { chatPaneKey } from '../../shared/agent-session/view/structured-agent-session-projection'
 import { hasPairedServerCards } from '../runtime/orchestration/db/federation/paired-server-asks-store'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { readBotFinishedTasksForTree, readRuntimeBotFinishedTaskInputs, type BotFinishedTaskInputs } from './bot-finished-task-state'
 
 export type BotChatTreeHost = BotActivityHost & {
   /** The chat records, which live in the chat host that opens lazily. */
@@ -51,6 +52,8 @@ export type BotChatTreeHost = BotActivityHost & {
   pairedServerCards?: (botId: string) => boolean
   /** Whether the user deleted the chat this session was part of. */
   chatDeleted?: (sessionId: string) => boolean
+  /** Batch delegation & open-question inputs for folding finished-task chats (one read per bot); null fails closed. */
+  finishedTaskInputs?: (botId: string) => Promise<BotFinishedTaskInputs | null>
 }
 
 function handedWorker(row: ReturnType<typeof handedAgentRows>[number]): BotChatTreeWorker {
@@ -144,7 +147,7 @@ export async function readBotChatTreeParts(
   if (!bot) {
     throw new Error('bot_not_found')
   }
-  const { inputs, build } = await readBotChatBase(host, bot)
+  const { store, inputs, build } = await readBotChatBase(host, bot)
   const { rootOf } = build
   const tabs = await host.chatTabs(inputs.workspaceId).catch(() => [])
   const handedWorkspaces =
@@ -155,6 +158,16 @@ export async function readBotChatTreeParts(
         )
   const statusRows = host.statusRows()
   const rowByPaneKey = botStatusRowsByPaneKey(host, statusRows, handedWorkspaces)
+  const finishedTasks = await readBotFinishedTasksForTree({
+    enabled: params.chatId === undefined,
+    botId: bot.id,
+    readInputs: host.finishedTaskInputs,
+    homeRoot: build.homeRoot,
+    store,
+    rootOf,
+    sessionOfChat: build.sessionOfChat,
+    rowByPaneKey
+  })
   // A thread the bot started on its own is new until first opened anywhere (opening marks its link);
   // the same rule as the bot row's count, so the count and what its click opens agree.
   const chats = overlayBotChats(orderedBaseChats(build.chats.values()), inputs, {
@@ -168,7 +181,8 @@ export async function readBotChatTreeParts(
       inputs.links.flatMap((link) =>
         link.bot?.kind === 'bot' && link.seenAt === null ? [rootOf(link.sessionId)] : []
       )
-    )
+    ),
+    ...(finishedTasks ? { finishedTasks } : {})
   })
   const everyPlaced = placeBotChatDispatches(chats, build.placement.dispatches())
   // A deleted chat's worker row could open nothing; the workspace it ran in stays where it was.
@@ -304,7 +318,8 @@ export function runtimeBotChatTreeHost(runtime: OrcaRuntimeService): BotChatTree
     workerCache: runtime.botChatTreeWorkers,
     pairedServerCards: (botId) => hasPairedServerCards(runtime.getOrchestrationDb(), botId),
     chatDeleted: (sessionId) =>
-      getStructuredAgentSessionHost()?.deps.store.deletedChats.hasSession(sessionId) ?? false
+      getStructuredAgentSessionHost()?.deps.store.deletedChats.hasSession(sessionId) ?? false,
+    finishedTaskInputs: (botId) => readRuntimeBotFinishedTaskInputs(runtime, botId)
   }
 }
 

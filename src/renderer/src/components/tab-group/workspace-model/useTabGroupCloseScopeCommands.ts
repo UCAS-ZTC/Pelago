@@ -4,6 +4,7 @@ import { captureWorkspaceEmptiedReaction } from '../../../lib/workspace/tabs/clo
 import { isEditorTabContentType } from '@/store/slices/editor/tabs/editor-tab-content-type'
 import { useBulkTabCloseConfirmation } from '../../terminal/tab-lifecycle/use-bulk-tab-close-confirmation'
 import { displayedTabOrder } from '../../bots/bot-home-tab-order'
+import { getFoldedFinishedTaskTabIds } from '../../tab-bar/model/folded-finished-task-tabs-registry'
 import { directionalCloseIds } from './directional-close-ids'
 import type { BulkTabCloseScope } from '../../../../../shared/workspace-layout/tab-groups/bulk-tab-close-confirmation'
 
@@ -29,9 +30,14 @@ export function useTabGroupCloseScopeCommands({
       if (!group) {
         return []
       }
-      const tabs = (state.unifiedTabsByWorktree[worktreeId] ?? []).filter(
+      const foldedIds = getFoldedFinishedTaskTabIds(worktreeId, groupId)
+      const allGroupTabs = (state.unifiedTabsByWorktree[worktreeId] ?? []).filter(
         (tab) => tab.groupId === groupId
       )
+      const tabs =
+        foldedIds.size === 0
+          ? allGroupTabs
+          : allGroupTabs.filter((tab) => !foldedIds.has(tab.id))
       if (scope === 'editors') {
         return tabs
           .filter((tab) => isEditorTabContentType(tab.contentType) && !tab.isPinned)
@@ -43,12 +49,17 @@ export function useTabGroupCloseScopeCommands({
       if (scope === 'others') {
         return tabs.filter((tab) => tab.id !== itemId && !tab.isPinned).map((tab) => tab.id)
       }
-      // Left and right of a tab as the bar draws them, with a bot's pinned Home first wherever it is stored.
+      // Left and right of a tab as the bar draws them, excluding folded finished-task tabs.
+      const visibleOrder =
+        foldedIds.size === 0
+          ? group.tabOrder
+          : group.tabOrder.filter((id) => !foldedIds.has(id))
       return directionalCloseIds(
-        displayedTabOrder(group.tabOrder, tabs, worktreeId),
+        displayedTabOrder(visibleOrder, tabs, worktreeId),
         tabs,
         itemId,
-        scope
+        scope,
+        foldedIds
       )
     },
     [groupId, worktreeId]

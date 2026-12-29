@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import type { Tab } from '../../../../shared/workspace-layout/tab-groups/tab-types'
+import {
+  clearAllFoldedFinishedTaskTabIdsForTests,
+  setFoldedFinishedTaskTabIdsForTests
+} from '@/components/tab-bar/model/folded-finished-task-tabs-registry'
 import { resolveTabNumberShortcutTarget } from './tab-number-shortcuts'
 
 const WORKTREE = 'folder:bot-home'
@@ -47,6 +51,10 @@ const state = {
   worktreesByRepo: {}
 }
 
+afterEach(() => {
+  clearAllFoldedFinishedTaskTabIdsForTests()
+})
+
 describe('resolveTabNumberShortcutTarget', () => {
   it("counts a bot's Home first, as its tab bar shows it", () => {
     const homeBot = (): { chatSessionId: string } => ({ chatSessionId: 'home-chat' })
@@ -57,5 +65,13 @@ describe('resolveTabNumberShortcutTarget', () => {
 
   it('keeps the stored order off a bot page', () => {
     expect(resolveTabNumberShortcutTarget(state, 0, () => null)?.id).toBe('side-a')
+  })
+
+  it('skips folded finished-task tabs published by the tab bar', () => {
+    const homeBot = (): { chatSessionId: string } => ({ chatSessionId: 'home-chat' })
+    setFoldedFinishedTaskTabIdsForTests(WORKTREE, 'group', ['side-a'])
+    expect(resolveTabNumberShortcutTarget(state, 0, homeBot)?.id).toBe('home')
+    expect(resolveTabNumberShortcutTarget(state, 1, homeBot)?.id).toBe('side-b')
+    expect(resolveTabNumberShortcutTarget(state, 2, homeBot)).toBeNull()
   })
 })

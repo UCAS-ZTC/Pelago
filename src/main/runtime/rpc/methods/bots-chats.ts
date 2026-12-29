@@ -37,6 +37,7 @@ import {
   isBotBackgroundRun,
   type BotBackgroundRuns
 } from '../../../bots/bot-background-run-records'
+import { annotateBotChatRowsWithFinishedTasks, type RuntimeFinishedTaskSources } from '../../../bots/bot-finished-task-state'
 
 const BOT_CHATS_METHOD = defineMethod({
   name: 'bots.chats',
@@ -142,21 +143,25 @@ export async function readBotChats(
   runtime: Pick<
     OrcaRuntimeService,
     'ensureStructuredAgentSessionHost' | 'getOrchestrationDb' | 'lookAround'
-  >,
-  bot: Pick<Bot, 'folderWorkspaceId' | 'chatSessionId'>,
+  > &
+    RuntimeFinishedTaskSources,
+  bot: Pick<Bot, 'folderWorkspaceId' | 'chatSessionId'> & { id?: string },
   callerSessionId: string | null,
-  all = false
+  all = false,
+  now = Date.now()
 ): Promise<BotChatRow[]> {
   // The records live in the chat host, which opens lazily.
   await runtime.ensureStructuredAgentSessionHost().catch(() => undefined)
+  const store = readAgentSessionRecordStore()
   const rows = listBotChats(
-    readAgentSessionRecordStore(),
+    store,
     runtime.getOrchestrationDb(),
     bot,
     callerSessionId,
     runtime.lookAround
   )
-  return all ? rows : rows.filter((row) => !row.closed)
+  const visible = all ? rows : rows.filter((row) => !row.closed)
+  return annotateBotChatRowsWithFinishedTasks(runtime, bot, store, visible, now)
 }
 
 /** One of a bot's chats that takes mail, by the id `orca bot chats` prints, with the session running

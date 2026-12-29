@@ -122,12 +122,13 @@ export const BOT_HANDLERS: Record<string, CommandHandler> = {
   'bot chats': async ({ flags, client, json }) => {
     const selector = getOptionalStringFlag(flags, 'bot')
     const botId = selector ? (await findBot(client, selector)).id : undefined
+    const showAll = flags.has('all')
     const result = await callBots<BotChatsResult>(client, 'bots.chats', {
       ...callerChat(),
       ...(botId ? { botId } : {}),
-      ...(flags.has('all') ? { all: true } : {})
+      ...(showAll ? { all: true } : {})
     })
-    printResult(result, json, (value) => formatBotChats(value))
+    printResult(result, json, (value) => formatBotChats(value, Date.now(), { showAll }))
   },
   'bot chats open': async ({ flags, client, json }) => {
     const chatId = getOptionalStringFlag(flags, 'chat')

@@ -1,6 +1,7 @@
 import type { TabGroup } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import type { TabSplitDirection } from '../../../store/slices/tabs/tabs-slice-contract'
+import { getFoldedFinishedTaskTabIds } from '../../tab-bar/model/folded-finished-task-tabs-registry'
 
 export type TabDropZone = 'center' | TabSplitDirection
 
@@ -45,7 +46,12 @@ export function canDropTabIntoPaneBody({
     return false
   }
 
-  return activeDrag.groupId !== overGroupId || overGroup.tabOrder.length > 1
+  const foldedIds = getFoldedFinishedTaskTabIds(worktreeId, overGroupId)
+  const visibleCount =
+    foldedIds.size === 0
+      ? overGroup.tabOrder.length
+      : overGroup.tabOrder.filter((id) => !foldedIds.has(id)).length
+  return activeDrag.groupId !== overGroupId || visibleCount > 1
 }
 
 export function isTabDragData(value: unknown): value is TabDragItemData {

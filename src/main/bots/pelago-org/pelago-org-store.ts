@@ -33,6 +33,10 @@ import {
   touchDelegationActivityRow,
   updateDelegationRow
 } from './pelago-delegation-queries'
+import {
+  readBotDelegationChatStatesRow,
+  type BotDelegationChatStates
+} from './pelago-delegation-chat-states'
 import type {
   PelagoDepartmentRecord,
   PelagoGroupMetaRecord
@@ -249,6 +253,7 @@ export class PelagoOrgStore {
     return updated
   }
   listDelegations = (filter: { botId?: string; batchId?: string; parentDelegationId?: string; activeOnly?: boolean; limit?: number } = {}) => listDelegationRows(this.db, filter)
+  readBotDelegationChatStates = (botId: string): BotDelegationChatStates => readBotDelegationChatStatesRow(this.db, botId)
   listBatchDelegations = (scope: { batchId: string; issuerBotId: string | null; parentDelegationId: string | null }) => listBatchDelegationsRow(this.db, scope)
   claimBatchNotification = (scope: { batchId: string; issuerBotId: string | null; parentDelegationId: string | null; now?: number }) => claimBatchNotificationRow(this.db, scope)
   hasOpenChildDelegations = (parentId: string) => hasOpenChildDelegationsRow(this.db, parentId)
