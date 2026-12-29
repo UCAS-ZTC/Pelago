@@ -16,7 +16,8 @@ import type {
 import type { BoundMcpVaultEntry } from './pelago-direct-mcp-vault-scope'
 import {
   formatMcpCallToolResult,
-  PELAGO_DIRECT_MAX_MCP_TOOLS_PER_SERVER
+  PELAGO_DIRECT_MAX_MCP_TOOLS_PER_SERVER,
+  type McpToolAnnotations
 } from './pelago-direct-mcp-schema'
 import {
   createDirectMcpTransport,
@@ -35,12 +36,7 @@ export type RawMcpListedTool = {
   name: string
   description?: string
   inputSchema?: unknown
-  annotations?: {
-    readOnlyHint?: boolean
-    destructiveHint?: boolean
-    idempotentHint?: boolean
-    openWorldHint?: boolean
-  }
+  annotations?: McpToolAnnotations
 }
 
 export type PelagoDirectMcpServerHandle = {
@@ -141,7 +137,12 @@ async function listServerToolsBounded(
         description: tool.description,
         inputSchema: tool.inputSchema,
         annotations: tool.annotations
-          ? { readOnlyHint: tool.annotations.readOnlyHint, destructiveHint: tool.annotations.destructiveHint, idempotentHint: tool.annotations.idempotentHint, openWorldHint: tool.annotations.openWorldHint }
+          ? {
+              readOnlyHint: tool.annotations.readOnlyHint,
+              destructiveHint: tool.annotations.destructiveHint,
+              idempotentHint: tool.annotations.idempotentHint,
+              openWorldHint: tool.annotations.openWorldHint
+            }
           : undefined
       })
     }

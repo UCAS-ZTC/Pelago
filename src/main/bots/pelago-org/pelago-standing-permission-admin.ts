@@ -5,6 +5,7 @@ import type {
 } from '../../../shared/ztc-bots/pelago-standing-permission'
 import { mcpHostListFolder } from '../../mcp-servers/mcp-host-list-folder'
 import { readHostServerDigests } from '../../mcp-servers/mcp-host-list-launch'
+import { isSecretReadingMcpTool } from '../../pelago-direct/pelago-direct-mcp-readonly'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
 import {
@@ -30,7 +31,9 @@ export async function listAllStandingPermissions(
   const vaultStore = deps.vaultStore ?? getHostPelagoCredentialVaultStore()
   const hostFolder = deps.hostListFolder ?? mcpHostListFolder()
   const [rows, hostServers, vault] = await Promise.all([
-    runtime.pelagoOrg.listStandingPermissions?.().catch(() => []) ?? Promise.resolve([]),
+    runtime.pelagoOrg.listStandingPermissions
+      ? runtime.pelagoOrg.listStandingPermissions()
+      : Promise.resolve([]),
     readHostServerDigests(hostFolder).catch(() => new Map()),
     vaultStore.listEntries().catch(() => ({ available: false, protection: null, entries: [] }))
   ])
@@ -122,6 +125,11 @@ export async function allowStandingPermission(
   const hostFolder = deps.hostListFolder ?? mcpHostListFolder()
   let saved: StoredStandingPermission
   if (input.what.kind === 'tool') {
+    if (input.what.tool && isSecretReadingMcpTool(input.what.tool)) {
+      throw new InvalidArgumentError(
+        'Tools that read passwords, tokens, or secrets always ask and cannot be allowed for good.'
+      )
+    }
     const live = (await readHostServerDigests(hostFolder).catch(() => new Map())).get(
       input.what.serverId
     )

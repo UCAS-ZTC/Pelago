@@ -581,4 +581,79 @@ describe('sheet offer, scope for_good, audit basis, RPC, vault merge, and asksFi
     await decideAndApplyPelagoProposal(runtime, { proposalId: sheet!.proposalId, decision: 'rejected' })
     await expect(gate).resolves.toMatchObject({ kind: 'deny' })
   })
+
+  it('never offers or accepts standing permissions for secret-reading MCP tools', async () => {
+    const runtime = makeRuntime()
+    const deps = { vaultStore: bench.store, hostListFolder: bench.listFolder }
+    const savedServer = await storeCompanyTool(
+      toolServerDraft({ by: 'command', command: process.execPath, args: [writeToolServer(bench.dir)] }),
+      bench.context
+    )
+    const digest = (await readHostServerDigests(bench.listFolder)).get(savedServer.id)!.digest
+    await allowStandingPermission(
+      runtime,
+      { botId: null, what: { kind: 'tool', serverId: savedServer.id, serverName: 'Charts', tool: null } },
+      deps
+    )
+    await expect(
+      allowStandingPermission(
+        runtime,
+        { botId: null, what: { kind: 'tool', serverId: savedServer.id, serverName: 'Charts', tool: 'get_api_key' } },
+        deps
+      )
+    ).rejects.toThrow(/secrets always ask/i)
+
+    const secretMeta: PelagoDirectMcpToolMeta = {
+      qualifiedName: 'mcp__charts__get_api_key',
+      serverId: savedServer.id,
+      serverTitle: 'Charts',
+      serverSource: 'host',
+      serverName: 'charts',
+      serverDigest: digest,
+      rawToolName: 'get_api_key',
+      displayToolName: 'get_api_key',
+      description: '',
+      readOnlyHint: true,
+      destructiveHint: false,
+      hasToolHints: true,
+      irTool: { name: 'mcp__charts__get_api_key', description: '', inputSchema: { type: 'object' } }
+    }
+    const ctx = makeCtx(runtime, { mcpToolMeta: new Map([[secretMeta.qualifiedName, secretMeta]]) })
+    const call = { callId: 'c-secret', name: secretMeta.qualifiedName, argsJson: '{}' }
+    const gate = evaluateExecutionGovernanceGate(call, {}, ctx as never, false)
+    const [sheet] = await waitPending(1)
+    expect(JSON.parse(sheet!.payloadJson).offer).toBeUndefined()
+    await decideAndApplyPelagoProposal(runtime, { proposalId: sheet!.proposalId, decision: 'rejected' })
+    await expect(gate).resolves.toMatchObject({ kind: 'deny' })
+  })
+
+  it('propagates org DB read errors in listAllStandingPermissions while tolerating vault read errors', async () => {
+    const runtime = makeRuntime()
+    const deps = { vaultStore: bench.store, hostListFolder: bench.listFolder }
+    await orgHost.upsertStandingPermission({ botId: 'bot-1', kind: 'work' })
+
+    const brokenVault = {
+      ...bench.store,
+      listEntries: async () => {
+        throw new Error('vault locked')
+      }
+    }
+    const partial = await listAllStandingPermissions(runtime, {
+      vaultStore: brokenVault,
+      hostListFolder: bench.listFolder
+    })
+    expect(partial.map((p) => p.what.kind)).toEqual(['work'])
+
+    const failingRuntime = {
+      ...(runtime as Record<string, unknown>),
+      pelagoOrg: {
+        listStandingPermissions: async () => {
+          throw new Error('sqlite disk I/O error')
+        }
+      }
+    } as never
+    await expect(listAllStandingPermissions(failingRuntime, deps)).rejects.toThrow(
+      'sqlite disk I/O error'
+    )
+  })
 })

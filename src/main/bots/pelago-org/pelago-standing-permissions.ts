@@ -3,6 +3,7 @@ import type { PelagoGovernancePolicy } from '../../../shared/ztc-bots/pelago-org
 import type { PelagoPipelineTriggerKind } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { PelagoStandingWhat } from '../../../shared/ztc-bots/pelago-standing-permission'
 import type { MatterScope } from '../../pelago-direct/pelago-direct-matter-scope'
+import { isSensitiveOrDestructiveMcpTool } from '../../pelago-direct/pelago-direct-mcp-readonly'
 import type { PelagoDirectMcpToolMeta } from '../../pelago-direct/pelago-direct-mcp-schema'
 import { hasTurnReadExternalContent } from '../../pelago-direct/pelago-direct-turn-external-reads'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -122,7 +123,7 @@ export async function matchStandingPermissionForCall(
   const { mcpMeta } = input
   if (
     !mcpMeta ||
-    mcpMeta.destructiveHint ||
+    isSensitiveOrDestructiveMcpTool(mcpMeta) ||
     mcpMeta.serverSource === 'bot' ||
     !mcpMeta.serverId ||
     !mcpMeta.serverDigest

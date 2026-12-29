@@ -1,9 +1,12 @@
-// In-memory per-session/per-turn taint tracker for external web pages and emails.
-// After an employee (or any of its sub-agents) reads untrusted web or email content in a turn,
+// In-memory per-session/per-turn taint tracker for external web pages, emails, and open-world/web/mail MCP tools.
+// After an employee (or any of its sub-agents) reads untrusted external content in a turn,
 // standing `kind: 'work'` permissions pause for the rest of that turn and fall back to per-matter asks.
 import { BoundedMap } from '../../shared/collections/bounded-map'
+import { isPelagoControlledBrowserToolName } from '../../shared/ztc-bots/pelago-controlled-browser-contract'
 import { mainSessionOf } from '../bots/pelago-model-routing/pelago-model-subrun-slots'
 import { parseGovernedTokens } from './pelago-direct-command-tokenizer'
+import { mcpToolReadsExternalContent } from './pelago-direct-mcp-readonly'
+import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import { isWebPageRead } from './pelago-direct-web-page-read'
 
 const MAX_TRACKED_SESSIONS = 512
@@ -16,6 +19,11 @@ const taintedTurnBySession = new BoundedMap<string, string>({ maxEntries: MAX_TR
 function turnKeyOf(sessionId: string, explicitTurnId?: string | null): string {
   const trimmed = explicitTurnId?.trim()
   return trimmed || activeTurnBySession.get(sessionId) || 'default'
+}
+
+/** Returns the active turn key currently recorded for `sessionId`. */
+export function activeTurnOfSession(sessionId: string): string {
+  return turnKeyOf(sessionId)
 }
 
 /** Records the live turn id of `sessionId`, clearing any taint remembered for an earlier turn. */
@@ -103,6 +111,35 @@ export function isExternalWebReadCommand(command: string): boolean {
     (action?.text === 'read' || action?.text === 'search') &&
     !action.wasQuoted
   )
+}
+
+/** Marks the turn tainted when a Pelago Direct sandboxed tool reads external web or browser content. */
+export function noteSandboxedExternalRead(
+  toolName: string,
+  parsedArgs: Record<string, unknown>,
+  ctx: { sessionId: string; turnId?: string }
+): void {
+  const readsExternalWeb =
+    toolName === 'web_fetch' ||
+    toolName === 'web_search' ||
+    isPelagoControlledBrowserToolName(toolName) ||
+    (toolName === 'run_shell' &&
+      typeof parsedArgs.command === 'string' &&
+      isExternalWebReadCommand(parsedArgs.command))
+  if (readsExternalWeb) {
+    markTurnReadExternalContent(ctx.sessionId, ctx.turnId)
+  }
+}
+
+/** Marks the turn tainted after a non-failed MCP tool call that reads external web/email/open-world content. */
+export function noteMcpExternalRead(
+  mcpMeta: Pick<PelagoDirectMcpToolMeta, 'rawToolName' | 'openWorldHint'>,
+  ctx: { sessionId: string; turnId?: string },
+  outcome: { isError: boolean; interrupted?: boolean }
+): void {
+  if (!outcome.isError && !outcome.interrupted && mcpToolReadsExternalContent(mcpMeta)) {
+    markTurnReadExternalContent(ctx.sessionId, ctx.turnId)
+  }
 }
 
 /** Test-only cleanup helper. */

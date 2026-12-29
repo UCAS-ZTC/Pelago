@@ -100,7 +100,12 @@ export class CodexEmployeeActions {
     }
     const item = readRecord(record.item)
     const id = readString(item, 'id')
-    if (method === 'item/completed' && String(item.type) === 'webSearch' && desk.covers(sessionId)) {
+    if (
+      method === 'item/completed' &&
+      String(item.type) === 'webSearch' &&
+      item.status !== 'failed' &&
+      desk.covers(sessionId)
+    ) {
       markTurnReadExternalContent(sessionId, [...(session.activeTurnIds ?? [])].at(-1) ?? null)
       return
     }
@@ -118,6 +123,7 @@ export class CodexEmployeeActions {
     if (wasSeen && action && desk.covers(sessionId)) {
       desk.ended({
         sessionId,
+        turnId: [...(session.activeTurnIds ?? [])].at(-1) ?? null,
         callId: id,
         folder: folderOf(session),
         action,

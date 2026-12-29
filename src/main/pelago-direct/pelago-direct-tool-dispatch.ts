@@ -180,7 +180,13 @@ async function runDirectToolCall(
 
   emitToolRow('running')
   try {
-    const execGate = await evaluateExecutionGovernanceGate(call, parsed.value, liveCtx, isAuthorizedSharedDeliverableMutation, { directPolicyDecision: verdict.decision })
+    const execGate = await evaluateExecutionGovernanceGate(
+      call,
+      parsed.value,
+      liveCtx,
+      isAuthorizedSharedDeliverableMutation,
+      { directPolicyDecision: verdict.decision }
+    )
     if (execGate.kind === 'interrupted') {
       emitToolRow('failed', execGate.message, 'interrupted')
       return { kind: 'interrupted' }
@@ -189,8 +195,6 @@ async function runDirectToolCall(
       emitToolRow('failed', execGate.reason)
       return makeDirectToolResult(call, execGate.reason, true, ctx.secrets)
     }
-    const approvedProposalId =
-      execGate.kind === 'approved' ? execGate.approvedProposalId : undefined
     let pinnedVaultApproval: PinnedVaultApprovalState | null =
       execGate.kind === 'approved' ? (execGate.pinnedVaultApproval ?? null) : null
     let pinnedBrowserTarget: ControlledBrowserPinnedTargetExpectation | null =
@@ -244,9 +248,11 @@ async function runDirectToolCall(
     }
 
     const preAudit = await capturePreExecutionAuditState(
-      call, parsed.value, ctx, isAuthorizedSharedDeliverableMutation, approvedProposalId,
-      execGate.kind === 'approved' ? execGate.workflowApproval : undefined,
-      execGate.kind === 'approved' ? execGate.standingPermission : undefined
+      call,
+      parsed.value,
+      ctx,
+      isAuthorizedSharedDeliverableMutation,
+      execGate.kind === 'approved' ? execGate : undefined
     )
 
     const mcpMeta = ctx.mcpToolMeta?.get(call.name)

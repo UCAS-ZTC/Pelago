@@ -19,7 +19,11 @@ import type { StandingPermissionApproval } from './pelago-direct-standing-approv
 import { isStrictReadOnlyShellCommand } from './pelago-direct-governance-policy'
 import { isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import { isOwnAgentRead, isOwnCliRead } from './pelago-direct-own-cli-read'
-import { sanitizeMcpSingleLineLabel } from './pelago-direct-mcp-schema'
+import {
+  normalizeExecutionAuditGrant,
+  recordMcpToolPostAudit,
+  type ExecutionAuditApprovalGrant
+} from './pelago-direct-mcp-meta'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import type { DirectToolDispatchContext } from './pelago-direct-tool-dispatch'
 import { resolveOwnAgentReadCheck } from './pelago-direct-tool-dispatch-helpers'
@@ -72,10 +76,15 @@ export async function capturePreExecutionAuditState(
   parsedArgs: Record<string, unknown>,
   ctx: DirectToolDispatchContext,
   isAuthorizedSharedDeliverableMutation: boolean,
-  approvedProposalId?: string,
-  workflowApproval?: WorkflowCallApproval,
-  standingPermission?: StandingPermissionApproval
+  approvedProposalIdOrGrant?: string | ExecutionAuditApprovalGrant,
+  workflowApprovalArg?: WorkflowCallApproval,
+  standingPermissionArg?: StandingPermissionApproval
 ): Promise<PreExecutionAuditState> {
+  const { approvedProposalId, workflowApproval, standingPermission } = normalizeExecutionAuditGrant(
+    approvedProposalIdOrGrant,
+    workflowApprovalArg,
+    standingPermissionArg
+  )
   const isCompanyBot = isCompanyBotContext(ctx)
   const bridge = ctx.pelagoDirectCollab?.executionGovernance
   const standing = standingPermission ? { standingPermission } : {}
@@ -83,24 +92,37 @@ export async function capturePreExecutionAuditState(
     return { approvedProposalId, ...standing }
   }
 
-  if (isDirectFileChangeTool(call.name)) {
+  if (
+    isDirectFileChangeTool(call.name)
+  ) {
     const resolvedFile = await resolveFileTargetForAudit(call.name, parsedArgs, ctx)
-    if (!resolvedFile.ok) { return { approvedProposalId, ...standing } }
+    if (!resolvedFile.ok) {
+      return { approvedProposalId, ...standing }
+    }
     const before = await bridge.capturePreFileSnapshot({
-      absPath: resolvedFile.absPath, displayPath: resolvedFile.displayPath,
+      absPath: resolvedFile.absPath,
+      displayPath: resolvedFile.displayPath,
       isExternalSharedMutation: isAuthorizedSharedDeliverableMutation,
-      isBotHomeSession: ctx.isBotHomeSession === true, worktreeId: ctx.worktreeId
+      isBotHomeSession: ctx.isBotHomeSession === true,
+      worktreeId: ctx.worktreeId
     })
     return { approvedProposalId, ...standing, fileTarget: { ...resolvedFile, before } }
   }
+
   if (call.name === 'run_shell') {
     const command = readDirectArgStr(parsedArgs, 'command')
     const cwd = readDirectArgStr(parsedArgs, 'cwd') || undefined
     const gitBefore = await bridge.capturePreGitCommit({ command, worktreeId: ctx.worktreeId, cwd })
-    const skipFingerprint = !command || isStrictReadOnlyShellCommand(command) || isOwnCliRead(command, ctx) ||
+    const skipFingerprint =
+      !command ||
+      isStrictReadOnlyShellCommand(command) ||
+      isOwnCliRead(command, ctx) ||
       isOwnAgentRead(command, { ...ctx, canReadOwnAgentSession: resolveOwnAgentReadCheck(ctx) }) ||
-      isGovernedBotCommand(command, ctx) || isSafeSingleStructuredWorkerCommand(command)
-    const workspaceBefore = skipFingerprint ? null : await captureWorkspaceFingerprint(ctx.launchDirectory).catch(() => null)
+      isGovernedBotCommand(command, ctx) ||
+      isSafeSingleStructuredWorkerCommand(command)
+    const workspaceBefore = skipFingerprint
+      ? null
+      : await captureWorkspaceFingerprint(ctx.launchDirectory).catch(() => null)
     return { approvedProposalId, ...standing, gitBefore, workspaceBefore }
   }
 
@@ -203,6 +225,7 @@ export async function recordPostExecutionAudit(
         ...(outcome.interrupted ? { interrupted: true } : {})
       },
       approvedProposalId: pre.approvedProposalId,
+      standingPermission: pre.standingPermission,
       extraSecrets: ctx.secrets
     })
     return
@@ -232,26 +255,11 @@ export async function recordPostExecutionAudit(
 
   const mcpMeta = ctx.mcpToolMeta?.get(call.name)
   if (mcpMeta) {
-    const safeServer = sanitizeMcpSingleLineLabel(mcpMeta.serverName, 64) || 'mcp'
-    const label = `${safeServer}/${mcpMeta.displayToolName}`
-    await bridge.recordIrreversibleAudit({
-      sessionId: ctx.sessionId,
-      botId,
-      action: 'exec.mcp_tool',
-      targetId: label,
-      summary: pre.workflowApproval
-        ? `Executed MCP tool ${label}, approved with the plan of workflow "${pre.workflowApproval.workflow}" v${pre.workflowApproval.version}${pre.workflowApproval.trial ? ' (trial)' : ''}`
-        : `Executed MCP tool ${label}`,
-      details: {
-        server: safeServer,
-        tool: mcpMeta.displayToolName,
-        ...(pre.workflowApproval ? { workflowApproval: pre.workflowApproval } : {}),
-        isError: outcome.isError,
-        ...(outcome.interrupted ? { interrupted: true } : {})
-      },
-      approvedProposalId: pre.approvedProposalId,
-      standingPermission: pre.standingPermission,
-      extraSecrets: ctx.secrets
+    await recordMcpToolPostAudit({
+      ...commonAudit,
+      mcpMeta,
+      workflowApproval: pre.workflowApproval,
+      standingPermission: pre.standingPermission
     })
     return
   }

@@ -4,12 +4,9 @@ import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-sc
 import type { PelagoStandingWhat } from '../../shared/ztc-bots/pelago-standing-permission'
 import type { WorkflowCallApproval } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
 import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance-helpers'
-import { isDirectFileChangeTool } from './pelago-direct-file-write-tools'
-import { matterScopeForRequest, type MatterScope } from './pelago-direct-matter-scope'
+import type { MatterScope } from './pelago-direct-matter-scope'
+import { isSensitiveOrDestructiveMcpTool } from './pelago-direct-mcp-readonly'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
-import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
-import type { DirectToolDispatchContext } from './pelago-direct-tool-dispatch-helpers'
-import { readDirectArgStr, resolveFileTargetForAudit } from './pelago-direct-tool-exec-audit'
 import type { PinnedVaultApprovalState, VaultProxyPrecheckSuccess } from './pelago-direct-vault-precheck'
 
 export type StandingPermissionApproval = {
@@ -122,7 +119,7 @@ export function standingOfferGrantForRequest(input: {
     const { mcpMeta } = input
     if (
       !mcpMeta ||
-      mcpMeta.destructiveHint ||
+      isSensitiveOrDestructiveMcpTool(mcpMeta) ||
       mcpMeta.serverSource === 'bot' ||
       !mcpMeta.serverId ||
       !mcpMeta.serverDigest
@@ -141,73 +138,6 @@ export function standingOfferGrantForRequest(input: {
     }
   }
   return undefined
-}
-
-/** In `autonomous` mode, when direct tool policy would prompt in chat, check whether a prior grant covers the call. */
-export async function autonomousStandingApprovalOf(input: {
-  call: PendingDirectToolCall
-  parsedArgs: Record<string, unknown>
-  ctx: DirectToolDispatchContext
-  actorBotId: string | undefined
-  bridge: PelagoDirectExecutionGovernanceBridge
-  mcpMeta: PelagoDirectMcpToolMeta | undefined
-  shellCwd: string | undefined
-  isAuthorizedSharedDeliverableMutation: boolean
-}): Promise<StandingApproval | null> {
-  const { call, parsedArgs, ctx, actorBotId, bridge, mcpMeta, shellCwd } = input
-  const action = mcpMeta
-    ? 'exec.mcp_tool'
-    : call.name === 'run_shell'
-      ? 'exec.shell'
-      : call.name === 'delete_file'
-        ? 'exec.file_delete'
-        : isDirectFileChangeTool(call.name)
-          ? 'exec.file_write'
-          : null
-  if (!action) {
-    return null
-  }
-  let filePath: string | null = null
-  let fileIrreversible = false
-  if (isDirectFileChangeTool(call.name)) {
-    const resolved = await resolveFileTargetForAudit(call.name, parsedArgs, ctx)
-    if (!resolved.ok) {
-      return null
-    }
-    const snap = await bridge.capturePreFileSnapshot({
-      absPath: resolved.absPath,
-      displayPath: resolved.displayPath,
-      isExternalSharedMutation: input.isAuthorizedSharedDeliverableMutation,
-      isBotHomeSession: ctx.isBotHomeSession === true,
-      worktreeId: ctx.worktreeId,
-      readOnlyHashOnly: call.name !== 'delete_file'
-    })
-    filePath =
-      input.isAuthorizedSharedDeliverableMutation && ctx.isBotHomeSession !== true
-        ? resolved.absPath
-        : resolved.displayPath
-    fileIrreversible = snap === null || snap.irreversible === true
-  }
-  const matterScope = matterScopeForRequest({
-    toolName: call.name,
-    action,
-    command: call.name === 'run_shell' ? readDirectArgStr(parsedArgs, 'command') : '',
-    cwd: shellCwd,
-    mcpMeta,
-    filePath,
-    fileIrreversible,
-    scope: ctx
-  })
-  return standingApprovalOf({
-    bridge,
-    sessionId: ctx.sessionId,
-    botId: actorBotId,
-    turnId: ctx.turnId,
-    actsForOwner: ctx.actsForOwner,
-    matterScope,
-    mcpMeta,
-    governancePolicy: 'autonomous'
-  })
 }
 
 /** The key of the matter a call of a saved service belongs to; none while the owner approves everything. */

@@ -8,6 +8,7 @@ import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-sc
 import { programNeedsAnswer } from './pelago-direct-command-programs'
 import { reachesProtectedPlace } from './pelago-direct-command-reach'
 import { commandReadings } from './pelago-direct-command-words'
+import { isSensitiveOrDestructiveMcpTool } from './pelago-direct-mcp-readonly'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import { isWebPageRead } from './pelago-direct-web-page-read'
 import {
@@ -125,7 +126,9 @@ export function matterScopeForRequest(input: {
     return null
   }
   if (input.mcpMeta) {
-    return input.mcpMeta.destructiveHint ? null : { kind: 'tool', key: mcpMatterKey(input.mcpMeta) }
+    return isSensitiveOrDestructiveMcpTool(input.mcpMeta)
+      ? null
+      : { kind: 'tool', key: mcpMatterKey(input.mcpMeta) }
   }
   switch (input.action) {
     case 'exec.shell':

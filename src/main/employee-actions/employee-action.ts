@@ -53,6 +53,8 @@ export type EmployeeActionResult = Pick<
   EmployeeActionRequest,
   'sessionId' | 'callId' | 'folder' | 'action'
 > & {
+  /** The running turn when known, so unasked external reads taint the right turn. */
+  turnId?: string | null
   failed: boolean
   /** The engine ran it where nothing can be written, unless it asked first. */
   isReadOnlyUnlessAsked?: boolean

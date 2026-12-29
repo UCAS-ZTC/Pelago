@@ -32,6 +32,16 @@ export async function removeToolServer(
   }
 }
 
+/** Removes a host tool server along with its standing permissions and saved credentials. */
+export function removeHostToolServer(
+  runtime: Pick<OrcaRuntimeService, 'pelagoOrg'>,
+  serverId: string
+): Promise<void> {
+  return removeToolServer(serverId, undefined, undefined, (id) =>
+    runtime.pelagoOrg.onToolServerDeleted(id)
+  )
+}
+
 export async function rollbackCompanyTool(
   runtime: OrcaRuntimeService,
   before: Record<string, unknown>,

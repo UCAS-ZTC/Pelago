@@ -13,9 +13,10 @@ import { botGroupRoomOfSession } from '../bot-group-runtime'
 import { botOfSessionOrPersona } from '../bot-session-tabs'
 import type { BotsDbWorkerClient } from '../db-worker/bots-db-worker-client'
 import { buildPelagoSupervisorDeps } from './pelago-delegation-session-cancel'
-import { closeOrphanedExecutionRequests, createRuntimeApprovalDesk } from './pelago-approval-desk-runtime'
+import { createRuntimeApprovalDesk } from './pelago-approval-desk-runtime'
 import { PelagoDelegationSupervisor } from './pelago-delegation-supervisor'
 import { bindPelagoGroupContextResolver, resolveSafeGroupFolderPath } from './pelago-group-context-registry'
+import { createPelagoOrgLifecycle, type PelagoOrgLifecycle } from './pelago-org-host-lifecycle'
 import { pelagoOrgStoreFile, type PelagoOrgRemote } from './pelago-org-ops'
 import type { PelagoDepartmentUpsertRowInput, PelagoGroupMetaUpsertRowInput } from './pelago-department-queries'
 import type { PelagoAuditAppendInput, PelagoProposalCreateInput } from './pelago-org-store'
@@ -25,8 +26,6 @@ import {
   createPelagoStandingHostOps,
   type PelagoStandingHostOps
 } from './pelago-standing-permission-use-buffer'
-
-const STALL_SWEEP_INTERVAL_MS = 30_000
 
 export type PelagoProposalLifecycleEvent =
   /** It waits for the owner from now on, new or passed on by a manager. */
@@ -39,33 +38,57 @@ export class PelagoOrgHost {
   private readonly departmentsGenByPath = new Map<string, number>()
   private readonly proposalListeners = new Set<(event: PelagoProposalLifecycleEvent) => void>()
   private readonly standing: PelagoStandingHostOps
+  private readonly lifecycle: PelagoOrgLifecycle
   private disposed = false
-  private stallTimer: ReturnType<typeof setTimeout> | null = null
   private readonly unregisterGroupContext: () => void
   readonly supervisor: PelagoDelegationSupervisor
   readonly approvals: PelagoApprovalDesk
 
   constructor(
     private readonly deps: {
-      db: Pick<BotsDbWorkerClient, 'org'>; runtime: () => OrcaRuntimeService; notify: () => void; readUiLanguage?: () => string | undefined
+      db: Pick<BotsDbWorkerClient, 'org'>
+      runtime: () => OrcaRuntimeService
+      notify: () => void
+      readUiLanguage?: () => string | undefined
     }
   ) {
     this.standing = createPelagoStandingHostOps({
-      hasActiveStore: () => this.hasActiveStore(), store: () => this.store(),
-      notifySaved: (op) => this.notifySaved(op), notifySettingsChanged: () => this.deps.runtime().notifyBotsChanged?.({ kinds: ['settings'] })
+      hasActiveStore: () => this.hasActiveStore(),
+      store: () => this.store(),
+      notifySaved: (op) => this.notifySaved(op),
+      notifySettingsChanged: () => this.deps.runtime().notifyBotsChanged?.({ kinds: ['settings'] })
     })
-    this.supervisor = new PelagoDelegationSupervisor(buildPelagoSupervisorDeps({
-      store: () => this.store(), listDepartments: () => this.listDepartments(),
-      runtime: deps.runtime, notify: deps.notify, readUiLanguage: deps.readUiLanguage
-    }))
+    this.supervisor = new PelagoDelegationSupervisor(
+      buildPelagoSupervisorDeps({
+        store: () => this.store(),
+        listDepartments: () => this.listDepartments(),
+        runtime: deps.runtime,
+        notify: deps.notify,
+        readUiLanguage: deps.readUiLanguage
+      })
+    )
     this.approvals = createRuntimeApprovalDesk({
-      store: () => this.store(), listDepartments: () => this.listDepartments(),
-      runtime: deps.runtime, changed: deps.notify, askOwner: (proposal, silent) => this.askOwner(proposal, silent)
+      store: () => this.store(),
+      listDepartments: () => this.listDepartments(),
+      runtime: deps.runtime,
+      changed: deps.notify,
+      askOwner: (proposal, silent) => this.askOwner(proposal, silent)
     })
     this.unregisterGroupContext = bindPelagoGroupContextResolver({
-      isDisposed: () => this.disposed, findRoom: (sessionId) => botGroupRoomOfSession(this.deps.runtime(), sessionId),
-      resolveGroupFolderPath: (group) => resolveSafeGroupFolderPath(this.deps.runtime().listFolderWorkspaces, group),
+      isDisposed: () => this.disposed,
+      findRoom: (sessionId) => botGroupRoomOfSession(this.deps.runtime(), sessionId),
+      resolveGroupFolderPath: (group) =>
+        resolveSafeGroupFolderPath(this.deps.runtime().listFolderWorkspaces, group),
       getGroupMeta: (groupId) => this.getGroupMeta(groupId)
+    })
+    this.lifecycle = createPelagoOrgLifecycle({
+      isDisposed: () => this.disposed,
+      hasActiveStore: () => this.hasActiveStore(),
+      listDepartments: () => this.listDepartments(),
+      store: () => this.store(),
+      notifyProposalDecided: (closed) => this.notifyProposalDecided(closed),
+      approvals: this.approvals,
+      supervisor: this.supervisor
     })
   }
 
@@ -100,45 +123,8 @@ export class PelagoOrgHost {
   }
 
   /** Startup reconciliation: close orphaned exec proposals, grant post-restart grace, and arm watchdog if sweepable tasks exist. */
-  async reconcileOnStartup(): Promise<void> {
-    if (this.disposed || !(await this.hasActiveStore())) {
-      return
-    }
-    await this.listDepartments().catch(() => [])
-    await closeOrphanedExecutionRequests(this.store(), (closed) => this.notifyProposalDecided(closed))
-    await this.approvals.resume().catch((error: unknown) => console.warn('[pelago-org] manager requests not resumed', error))
-    const hasSweepable = await this.store().applyStartupGrace().catch(() => false)
-    if (hasSweepable && !this.disposed) {
-      this.armStallWatchdog()
-    }
-  }
-
-  armStallWatchdog(): void {
-    if (this.disposed || this.stallTimer) {
-      return
-    }
-    this.stallTimer = setTimeout(() => {
-      this.stallTimer = null
-      void this.sweepStalledIfActive()
-    }, STALL_SWEEP_INTERVAL_MS)
-    this.stallTimer.unref?.()
-  }
-
-  private async sweepStalledIfActive(): Promise<void> {
-    if (this.disposed || !(await this.hasActiveStore())) {
-      return
-    }
-    await this.supervisor.sweepStalledDelegations().catch((error: unknown) => {
-      console.warn('[pelago-org] stall watchdog sweep failed', error)
-    })
-    // Self-stop strictly when zero sweepable (in-flight) delegations remain — true zero-overhead when idle.
-    const hasSweepable = await this.store()
-      .hasSweepableDelegations()
-      .catch(() => false)
-    if (hasSweepable && !this.disposed) {
-      this.armStallWatchdog()
-    }
-  }
+  reconcileOnStartup = (): Promise<void> => this.lifecycle.reconcileOnStartup()
+  armStallWatchdog = (): void => this.lifecycle.armStallWatchdog()
 
   async findActiveDelegationForSession(sessionId: string): Promise<PelagoDelegationRecord | null> {
     if (!(await this.hasActiveStore())) {
@@ -267,8 +253,14 @@ export class PelagoOrgHost {
     const store = this.storeAt(path)
     const res = await op(store)
     const rows = await store.listDepartments().catch(() => null)
-    if (rows && !this.disposed && this.departmentsGenByPath.get(path) === gen) { this.departmentsByPath.set(path, rows) }
-    void import('../../pelago-direct/pelago-direct-mcp-registry').then((m) => m.invalidatePelagoDirectMcpForVaultBindings()).catch(() => undefined)
+    if (rows && !this.disposed && this.departmentsGenByPath.get(path) === gen) {
+      this.departmentsByPath.set(path, rows)
+    }
+    void import('../../pelago-direct/pelago-direct-mcp-registry')
+      .then(({ invalidatePelagoDirectMcpForVaultBindings }) =>
+        invalidatePelagoDirectMcpForVaultBindings()
+      )
+      .catch(() => undefined)
     this.deps.notify()
     return res
   }
@@ -308,8 +300,8 @@ export class PelagoOrgHost {
     this.disposed = true
     this.standing.dispose()
     this.approvals.dispose()
+    this.lifecycle.dispose()
     this.unregisterGroupContext()
-    if (this.stallTimer) { clearTimeout(this.stallTimer); this.stallTimer = null }
     this.proposalListeners.clear()
     this.departmentsByPath.clear()
     this.departmentsGenByPath.clear()

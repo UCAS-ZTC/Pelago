@@ -53,7 +53,11 @@ const SYSTEM_INSTALL_VERBS = new Set([
 const LOCAL_NPX_TOOLS = new Set([
   'tsc', 'vitest', 'jest', 'mocha', 'eslint', 'oxlint', 'prettier', 'biome', 'vite', 'next', 'nuxt',
   'astro', 'webpack', 'esbuild', 'rollup', 'tsup', 'tsx', 'ts-node', 'turbo', 'svelte-check', 'vue-tsc',
-  'storybook', 'tailwindcss', 'stylelint', 'typedoc', 'prisma', 'drizzle-kit', 'playwright'
+  'storybook', 'tailwindcss', 'stylelint', 'typedoc', 'prisma', 'drizzle-kit', 'playwright',
+  'ng', 'nx', 'cypress', 'nodemon', 'concurrently', 'rimraf', 'tauri', 'knip', 'lint-staged', 'babel',
+  'swc', 'postcss', 'sass', 'c8', 'nyc', 'ava', 'karma', 'depcheck', 'madge', 'http-server', 'serve',
+  'graphql-codegen', 'openapi-typescript', 'changeset', 'markdownlint', 'cspell', 'size-limit',
+  'lerna', 'gulp', 'grunt', 'parcel', 'remotion', 'marp'
 ])
 /** A package file or folder that is already here. */
 const LOCAL_PACKAGE_RE = /^(?:\.|file:|link:)|^(?!\w+:\/\/).*\.(?:whl|tar\.gz|tgz)$/i

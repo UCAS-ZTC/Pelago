@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { isHostReadOnlyMcpQuery, isReadOnlyMcpToolOperation, splitToolNameWords } from './pelago-direct-mcp-readonly'
+import {
+  isHostReadOnlyMcpQuery,
+  isReadOnlyMcpToolOperation,
+  isSecretReadingMcpTool,
+  mcpToolReadsExternalContent,
+  splitToolNameWords
+} from './pelago-direct-mcp-readonly'
 import { matterScopeForRequest, needsSingleApproval } from './pelago-direct-matter-scope'
 import { classifyDirectToolPolicy } from './pelago-direct-tool-policy'
 
@@ -413,11 +419,51 @@ describe('hardened outbound, package install, and spending checks in needsSingle
   it.each([
     'npx --no-install cowsay',
     'npx playwright test',
+    'npx ng build',
+    'npx nx build',
+    'npx cypress run',
+    'npx nodemon app.js',
+    'npx concurrently a b',
+    'npx tauri dev',
+    'npx knip',
+    'npx lint-staged',
+    'npx babel src',
+    'npx swc src',
+    'npx postcss a.css',
+    'npx sass a.scss',
+    'npx c8 npm test',
+    'npx nyc mocha',
+    'npx ava',
+    'npx karma start',
+    'npx depcheck',
+    'npx madge src',
+    'npx http-server',
+    'npx serve dist',
+    'npx graphql-codegen',
+    'npx openapi-typescript spec.yaml',
+    'npx changeset status',
+    'npx markdownlint README.md',
+    'npx cspell .',
+    'npx size-limit',
+    'npx lerna list',
+    'npx gulp',
+    'npx grunt',
+    'npx parcel build',
+    'npx remotion render',
+    'npx marp slides.md',
     'uv run scripts/report.py',
     'brew --version',
     'docker ps'
   ])('does not over-block routine local command %s', (command) => {
     expect(needsSingleApproval(command, scope)).toBe(false)
+  })
+
+  it.each([
+    'npx rimraf dist',
+    'npx -y nx build',
+    'npx nx@latest build'
+  ])('still asks individually for risky npx invocation %s', (command) => {
+    expect(needsSingleApproval(command, scope)).toBe(true)
   })
 })
 
@@ -509,5 +555,82 @@ describe('host read-only MCP query classification', () => {
     // Bot-private or host-unregistered servers are never exempt from asking.
     expect(isHostReadOnlyMcpQuery(hostMeta('list_orders', { serverSource: 'bot' }))).toBe(false)
     expect(isHostReadOnlyMcpQuery(hostMeta('list_orders', { serverId: null }))).toBe(false)
+  })
+
+  it.each([
+    'get_secret',
+    'listSecrets',
+    'read_password',
+    'getPasswd',
+    'get_passphrase',
+    'list_credentials',
+    'getCredential',
+    'get_token',
+    'listTokens',
+    'get_otp',
+    'read_totp',
+    'check_mfa',
+    'get_cookie',
+    'listCookies',
+    'get_apikey',
+    'get_api_key',
+    'getAPIKeys',
+    'getAccessKey',
+    'read_private_key',
+    'get_secret_key',
+    'list_ssh_keys'
+  ])('never treats secret-reading tool %s as read-only or matter-scoped even with readOnlyHint', (name) => {
+    const meta = hostMeta(name, { readOnlyHint: true, hasToolHints: true })
+    expect(isSecretReadingMcpTool(name)).toBe(true)
+    expect(isReadOnlyMcpToolOperation(meta)).toBe(false)
+    expect(isHostReadOnlyMcpQuery(meta)).toBe(false)
+    expect(
+      request({ toolName: meta.qualifiedName, action: 'exec.mcp_tool', mcpMeta: meta as never })
+    ).toBeNull()
+  })
+
+  it.each([
+    'list_keywords',
+    'getKeyword',
+    'get_monkey',
+    'findMonkeys',
+    'get_primary_key',
+    'list_orders',
+    'get_inventory'
+  ])('does not falsely flag non-secret query %s', (name) => {
+    expect(isSecretReadingMcpTool(name)).toBe(false)
+    expect(isHostReadOnlyMcpQuery(hostMeta(name))).toBe(true)
+  })
+
+  it('classifies external-content MCP tools via openWorldHint or web/mail/comment words, excluding store lookups', () => {
+    expect(mcpToolReadsExternalContent({ rawToolName: 'custom_lookup', openWorldHint: true })).toBe(true)
+    for (const name of [
+      'web_search_exa',
+      'gmail_read_message',
+      'fetch_url',
+      'read_page',
+      'listPages',
+      'crawl_site',
+      'crawling_job',
+      'scrape_url',
+      'browse_site',
+      'browser_snapshot',
+      'get_news',
+      'fetch_rss',
+      'read_feed',
+      'list_tweets',
+      'read_mail',
+      'listEmails',
+      'check_inbox',
+      'get_messages',
+      'list_comments',
+      'getIssue',
+      'list_reviews'
+    ]) {
+      expect(mcpToolReadsExternalContent({ rawToolName: name }), name).toBe(true)
+    }
+    for (const name of ['list_orders', 'listOrders', 'get_inventory', 'check_stock', 'get_customer']) {
+      expect(mcpToolReadsExternalContent({ rawToolName: name }), name).toBe(false)
+    }
   })
 })

@@ -36,7 +36,7 @@ import { addMcpServers } from '../../../mcp-servers/mcp-host-list-add'
 import { mcpHostListFolder } from '../../../mcp-servers/mcp-host-list-folder'
 import { withMcpAgentProblems } from '../../../mcp-servers/mcp-agent-problems'
 import { mcpServerConnection } from '../../../mcp-servers/mcp-server-connection'
-import { removeToolServer } from '../../../bots/pelago-company-tools/pelago-company-tool-rollback'
+import { removeHostToolServer } from '../../../bots/pelago-company-tools/pelago-company-tool-rollback'
 import { defineMethod } from '../core'
 import { mcpServersOfPaste } from '../../../mcp-servers/mcp-server-paste'
 import {
@@ -130,9 +130,7 @@ export const MCP_SERVER_METHODS = [
       return onHost(
         context,
         async () => {
-          await removeToolServer(params.id, undefined, undefined, (serverId) =>
-            context.runtime.pelagoOrg.onToolServerDeleted(serverId)
-          )
+          await removeHostToolServer(context.runtime, params.id)
           return { removed: params.id }
         },
         'written'
@@ -281,7 +279,12 @@ export const MCP_SERVER_METHODS = [
     params: McpServerConnect,
     handler: async (params, context) => {
       const botCliAuth = assertHostMcpConnectCaller(context)
-      return onHost(context, () => mcpServerConnection(context.runtime, { ...params, botCliAuth }))
+      return onHost(context, () =>
+        mcpServerConnection(context.runtime, {
+          ...params,
+          botCliAuth
+        })
+      )
     }
   }),
   defineMethod({

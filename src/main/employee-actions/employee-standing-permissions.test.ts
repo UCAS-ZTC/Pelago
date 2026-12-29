@@ -23,7 +23,9 @@ import { decideAndApplyPelagoProposal } from '../bots/pelago-org/pelago-proposal
 import { CodexEmployeeActions } from '../codex/structured/prompts/codex-employee-actions'
 import type { CodexSession } from '../codex/structured/session-lifecycle/codex-structured-session-state'
 import { createPelagoDirectExecutionGovernanceBridge } from '../pelago-direct/pelago-direct-exec-governance'
+import { classifyExecutionGovernanceGate } from '../pelago-direct/pelago-direct-governance-policy'
 import type { PelagoDirectMcpToolMeta } from '../pelago-direct/pelago-direct-mcp-schema'
+import { dispatchDirectMcpToolCall } from '../pelago-direct/pelago-direct-tool-dispatch-executors'
 import type { DirectToolDispatchContext } from '../pelago-direct/pelago-direct-tool-dispatch-helpers'
 import { resolveAuthorizedSharedDeliverableFlags } from '../pelago-direct/pelago-direct-tool-dispatch-helpers'
 import { evaluateExecutionGovernanceGate } from '../pelago-direct/pelago-direct-tool-exec-gate'
@@ -75,6 +77,7 @@ async function createStandingBench() {
   let store = PelagoOrgStore.open(dbPath)
   let policy: PelagoGovernancePolicy = 'balanced'
   let activeTurn = 'turn-1'
+  let ownerActing = true
   let autoApproveSheets = true
   const seenPayloads: PelagoExecProposalPayload[] = []
   const bot = { id: 'bot-1', name: 'Nora', agent: 'antigravity', paused: false, chatSessionId: 'chat-1' } as Bot
@@ -142,7 +145,7 @@ async function createStandingBench() {
       isBotHomeSession: true,
       hasBoundPersona: false,
       isStructuredWorkerSession: false,
-      actsForOwner: true,
+      actsForOwner: ownerActing,
       launchDirectory: home,
       readonlyAllowedDirs: [],
       subordinateHomes: [],
@@ -165,7 +168,7 @@ async function createStandingBench() {
   const ports: EmployeeActionDeskPorts = {
     employeeOf: (sessionId) =>
       sessionId === 'chat-1' || sessionId === 'sub-1' ? { bot, isIsolatedStep: false } : null,
-    actsForOwner: async (_sessionId, turnId) => turnId === activeTurn,
+    actsForOwner: async (_sessionId, turnId) => ownerActing && turnId === activeTurn,
     context: async (_employee, input) => ({
       ...context(input.sessionId),
       turnId: input.turnId ?? activeTurn,
@@ -350,8 +353,99 @@ async function createStandingBench() {
     setTurn: (next: string) => {
       activeTurn = next
     },
+    setOwnerActing: (next: boolean) => {
+      ownerActing = next
+    },
     setAutoApprove: (next: boolean) => {
       autoApproveSheets = next
+    },
+    runDirectMcp: async (meta: PelagoDirectMcpToolMeta, isError: boolean) => {
+      noteSessionTurn('chat-1', activeTurn)
+      const ctx = {
+        ...context('chat-1'),
+        callMcpTool: async () => ({ text: isError ? 'boom' : 'ok', isError })
+      } as unknown as DirectToolDispatchContext
+      await dispatchDirectMcpToolCall({
+        call: { callId: `mcp-${(callSeq += 1)}`, name: meta.qualifiedName, argsJson: '{}' },
+        parsedArgs: {},
+        ctx,
+        mcpMeta: meta,
+        preAudit: {},
+        emitToolRow: () => undefined
+      })
+    },
+    completeAcpTool: async (meta: PelagoDirectMcpToolMeta, failed: boolean) => {
+      installed.set(`${meta.serverName}/${meta.rawToolName}`, meta)
+      const toolCallId = `acp_done_${(callSeq += 1)}`
+      const name = `mcp__${meta.serverName}__${meta.rawToolName}`
+      acpActions.observe({
+        kind: 'known',
+        notification: {
+          sessionId: 'agy-1',
+          update: { sessionUpdate: 'tool_call', toolCallId, title: name, kind: 'other', name, rawInput: {}, status: 'pending' }
+        }
+      } as never)
+      await desk.answer({
+        sessionId: 'chat-1',
+        turnId: activeTurn,
+        engine: 'Antigravity',
+        generation: 'g1',
+        callId: toolCallId,
+        folder: home,
+        permission: 'accept-edits',
+        action: { kind: 'tool', server: meta.serverName, tool: meta.rawToolName, args: {} },
+        signal: new AbortController().signal
+      })
+      acpActions.observe(
+        {
+          kind: 'known',
+          notification: {
+            sessionId: 'agy-1',
+            update: { sessionUpdate: 'tool_call_update', toolCallId, status: failed ? 'failed' : 'completed' }
+          }
+        } as never,
+        false,
+        activeTurn
+      )
+    },
+    completeCodexTool: async (meta: PelagoDirectMcpToolMeta, failed: boolean, unasked = false) => {
+      installed.set(`${meta.serverName}/${meta.rawToolName}`, meta)
+      const id = `codex_done_${(callSeq += 1)}`
+      const session = {
+        ended: false,
+        threadId: 't1',
+        acquisitionGeneration: 'g1',
+        codexHome: root,
+        activeTurnIds: new Set([activeTurn]),
+        permissions: { acquiredMode: 'ask', cwd: home, launchSandboxIntact: true },
+        connection: { closed: false, respond: () => undefined }
+      } as unknown as CodexSession
+      codexActions.observe('chat-1', session, 'item/started', {
+        item: { id, type: 'mcpToolCall', server: meta.serverName, tool: meta.rawToolName, arguments: {} }
+      })
+      if (!unasked) {
+        await desk.answer({
+          sessionId: 'chat-1',
+          turnId: activeTurn,
+          engine: 'Codex',
+          generation: 'g1',
+          callId: id,
+          folder: home,
+          permission: 'accept-edits',
+          action: { kind: 'tool', server: meta.serverName, tool: meta.rawToolName, args: {} },
+          signal: new AbortController().signal
+        })
+      }
+      codexActions.observe('chat-1', session, 'item/completed', {
+        item: {
+          id,
+          type: 'mcpToolCall',
+          server: meta.serverName,
+          tool: meta.rawToolName,
+          arguments: {},
+          status: failed ? 'failed' : 'completed'
+        }
+      })
     },
     restartOrg,
     askDirect,
@@ -595,5 +689,107 @@ describe('standing permissions and read-only host MCP queries across all 3 engin
     const beforeIm = bench.seenPayloads.length
     expect(await bench.askDirect('im_send_file', { path: 'notes.md' })).toBe('sheet')
     expect(bench.seenPayloads[beforeIm]!.offer).toBeUndefined()
+  })
+
+  it('asks on secret-reading MCP tools across all 3 engines even with readOnlyHint and tool:null standing grant, without hurting keyword/monkey', async () => {
+    await bench.orgHost.upsertStandingPermission({
+      botId: null,
+      kind: 'tool',
+      serverId: 'srv-shop-1',
+      serverName: 'Shop',
+      serverDigest: 'digest-v1',
+      toolName: null
+    })
+    bench.setPolicy('balanced')
+
+    for (const name of ['get_api_key', 'read_password', 'list_tokens']) {
+      const secretMeta = makeToolMeta(name, { readOnlyHint: true, hasToolHints: true })
+      const before = bench.seenPayloads.length
+      expect(await bench.askAllEnginesTool(secretMeta), name).toEqual(['sheet', 'sheet', 'sheet'])
+      for (const payload of bench.seenPayloads.slice(before)) {
+        expect(payload.offer, `${name} must not have offer`).toBeUndefined()
+      }
+    }
+    for (const safeName of ['list_keywords', 'get_monkey']) {
+      expect(await bench.askAllEnginesTool(makeToolMeta(safeName)), safeName).toEqual([
+        'runs',
+        'runs',
+        'runs'
+      ])
+    }
+  })
+
+  it('never lets host read-only MCP queries run without asking when actsForOwner is false across all 3 engines', async () => {
+    const queryMeta = makeToolMeta('list_orders', { readOnlyHint: true, hasToolHints: true })
+    expect(
+      classifyExecutionGovernanceGate({
+        toolName: queryMeta.qualifiedName,
+        args: {},
+        governancePolicy: 'balanced',
+        permissionMode: 'accept-edits',
+        isCompanyBot: true,
+        isStructuredWorkerSession: false,
+        actsForOwner: false,
+        isAuthorizedSharedDeliverableWrite: false,
+        mcpMeta: queryMeta
+      }).mode
+    ).toBe('deny')
+
+    bench.setPolicy('balanced')
+    bench.setOwnerActing(false)
+    expect(await bench.askAllEnginesTool(queryMeta)).toEqual(['refused', 'chat', 'chat'])
+    bench.setPolicy('autonomous')
+    expect(await bench.askAllEnginesTool(queryMeta)).toEqual(['refused', 'chat', 'chat'])
+  })
+
+  it('taints work standing permissions after successful web/email/openWorldHint MCP calls across all 3 engines, ignores failed and store queries', async () => {
+    await bench.orgHost.upsertStandingPermission({ botId: 'bot-1', kind: 'work' })
+    bench.setPolicy('balanced')
+
+    const storeQuery = makeToolMeta('get_inventory')
+    const webSearchTool = makeToolMeta('web_search_exa', { readOnlyHint: true, hasToolHints: true })
+    const mailTool = makeToolMeta('gmail_read_message', { readOnlyHint: true, hasToolHints: true })
+    const openWorldTool = makeToolMeta('custom_lookup', {
+      readOnlyHint: true,
+      openWorldHint: true,
+      hasToolHints: true
+    })
+
+    // Store queries and FAILED external MCP calls do NOT taint across any engine.
+    await bench.runDirectMcp(storeQuery, false)
+    await bench.completeAcpTool(storeQuery, false)
+    await bench.completeCodexTool(storeQuery, false)
+    await bench.runDirectMcp(webSearchTool, true)
+    await bench.completeAcpTool(mailTool, true)
+    await bench.completeCodexTool(openWorldTool, true)
+    expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['runs', 'runs', 'runs'])
+
+    // Pelago Direct successful web_search_exa taints turn-1; turn-2 resumes.
+    await bench.runDirectMcp(webSearchTool, false)
+    expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['sheet', 'sheet', 'sheet'])
+    bench.setTurn('turn-2')
+    expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['runs', 'runs', 'runs'])
+
+    // Antigravity (ACP) successful gmail_read_message taints turn-2; turn-3 resumes.
+    await bench.completeAcpTool(mailTool, false)
+    expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['sheet', 'sheet', 'sheet'])
+    bench.setTurn('turn-3')
+    expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['runs', 'runs', 'runs'])
+
+    // Codex successful openWorldHint:true custom_lookup taints turn-3; turn-4 resumes.
+    await bench.completeCodexTool(openWorldTool, false)
+    expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['sheet', 'sheet', 'sheet'])
+    bench.setTurn('turn-4')
+    // Even an unasked openWorldHint:true MCP call starting in a fresh turn taints turn-4 deterministically.
+    await bench.completeCodexTool(openWorldTool, false, true)
+    expect(
+      await bench.askCodex(
+        { type: 'commandExecution', status: 'inProgress' },
+        { method: 'item/commandExecution/requestApproval', params: { command: '/bin/bash -lc "python build.py"', cwd: bench.home } }
+      )
+    ).toBe('sheet')
+    expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['sheet', 'sheet', 'sheet'])
+    bench.setTurn('turn-5')
+    expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['runs', 'runs', 'runs'])
   })
 })

@@ -8,8 +8,8 @@ import {
   type ReadOnlySessionMode
 } from '../bots/bot-look-around-policy'
 import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
-import { sanitizeMcpSingleLineLabel, type PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
-import { isHostReadOnlyMcpQuery } from './pelago-direct-mcp-readonly'
+import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
+import { classifyMcpDirectToolPolicy } from './pelago-direct-mcp-meta'
 import {
   isPelagoDirectCollabToolName,
   isPelagoDirectDevAndArtifactToolName,
@@ -119,14 +119,6 @@ function shellApprovalKey(command: string, cwd: string): string {
   return `run_shell:${cwd || '.'}\0${command.trim()}`
 }
 
-function serializeMcpArgs(args: Record<string, unknown>): string {
-  try {
-    return JSON.stringify(args)
-  } catch {
-    return '(unserializable arguments)'
-  }
-}
-
 function readOnlyInteractionRefusal(mode: 'plan' | 'ask', subject: string): DirectToolPolicyVerdict {
   return {
     decision: 'deny',
@@ -160,27 +152,7 @@ export function classifyDirectToolPolicy(
 ): DirectToolPolicyVerdict {
   const mcpMeta = ctx.mcpToolMeta?.get(toolName)
   if (mcpMeta) {
-    if (ctx.actsForOwner === false) {
-      return { decision: 'deny', reason: `MCP tool "${mcpMeta.serverName}/${mcpMeta.displayToolName}" is blocked on external/untrusted triggers (requires verified owner provenance).` }
-    }
-    if (ctx.readOnlyMode === 'reply-only') { return { decision: 'deny', reason: REPLY_ONLY_REFUSAL } }
-    if (ctx.readOnlyMode === 'look-around') { return { decision: 'deny', reason: LOOK_AROUND_REFUSAL } }
-    if (ctx.interactionMode === 'plan' || ctx.interactionMode === 'ask') {
-      return readOnlyInteractionRefusal(ctx.interactionMode, `MCP tool "${mcpMeta.serverName}/${mcpMeta.displayToolName}"`)
-    }
-    if (ctx.permissionMode === 'full-access') { return { decision: 'allow' } }
-    if (ctx.actsForOwner === true && (ctx.isBotSession === true || ctx.isStructuredWorkerSession === true || ctx.hasBoundPersona === true) && isHostReadOnlyMcpQuery(mcpMeta)) {
-      return { decision: 'allow' }
-    }
-    const serializedArgs = serializeMcpArgs(args)
-    // Pin server digest so editing a server's URL/command invalidates prior approvals; pin destructive tools to exact args.
-    const approvalKey = mcpMeta.destructiveHint
-      ? JSON.stringify(['mcp', mcpMeta.serverDigest, mcpMeta.serverName, mcpMeta.rawToolName, serializedArgs])
-      : JSON.stringify(['mcp', mcpMeta.serverDigest, mcpMeta.serverName, mcpMeta.rawToolName])
-    if (ctx.alwaysAllowed.has(approvalKey)) { return { decision: 'allow' } }
-    const safeServer = sanitizeMcpSingleLineLabel(mcpMeta.serverName, 64) || 'mcp'
-    // Returned unsliced so `dispatchDirectToolCall` scrubs vault/regex secrets BEFORE truncating.
-    return { decision: 'ask', approvalKey, title: `MCP: ${safeServer} / ${mcpMeta.displayToolName}`, detail: serializedArgs }
+    return classifyMcpDirectToolPolicy(args, mcpMeta, ctx)
   }
   if (isPelagoDirectCollabToolName(toolName)) {
     if (ctx.readOnlyMode === 'reply-only') { return { decision: 'deny', reason: REPLY_ONLY_REFUSAL } }
