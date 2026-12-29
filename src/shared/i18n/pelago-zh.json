@@ -9917,6 +9917,13 @@
       "employeeAway": "这个聊天的员工已被暂停或已不在，所以每一步都会先问你。",
       "toolsAway": "这次连不上这些已接入的工具：{{names}}",
       "tooManyImages": "一次最多发 {{count}} 张图片，多出来的没有发送。"
+    },
+    "suggestions": {
+      "title": "员工的建议",
+      "desc": "员工巡视后觉得值得做的事。点“开始”会把要求写进对话框，你发送后才会执行。",
+      "less": "收起",
+      "more": "显示全部 {{total}} 条",
+      "settings": "巡视设置"
     }
   },
   "crashReport": {

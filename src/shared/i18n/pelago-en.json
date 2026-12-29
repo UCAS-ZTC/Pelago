@@ -6521,6 +6521,13 @@
       "employeeAway": "This chat’s employee is paused or gone, so Pelago asks you before every step.",
       "toolsAway": "These connected tools could not be reached this time: {{names}}",
       "tooManyImages": "Only {{count}} images can be sent at once, so the others were left out."
+    },
+    "suggestions": {
+      "title": "Suggestions from your employees",
+      "desc": "They looked around and found this worth doing. Start writes the request into the chat; nothing happens until you send it.",
+      "less": "Show fewer",
+      "more": "Show all {{total}}",
+      "settings": "When they look around"
     }
   },
   "crashReport": {

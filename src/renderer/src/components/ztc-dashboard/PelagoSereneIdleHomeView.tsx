@@ -6,6 +6,7 @@ import type { ExecutionHostId } from '../../../../shared/execution-host/executio
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
 import { PelagoAskChiefBar } from './PelagoAskChiefBar'
 import { PelagoConnectModelStep } from './PelagoConnectModelStep'
+import { PelagoEmployeeSuggestions } from './PelagoEmployeeSuggestions'
 import { PelagoHomeBentoSideStack } from './PelagoHomeBentoSideStack'
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
 
@@ -78,6 +79,7 @@ export function PelagoSereneIdleHomeView({
         onNavigateSection={onNavigateSection}
         onDispatched={onRefreshOrg}
       />
+      <PelagoEmployeeSuggestions hostId={hostId} bots={bots} offline={offline} />
       {starterPipelinesStrip}
       <PelagoHomeBentoSideStack
         hostId={hostId}

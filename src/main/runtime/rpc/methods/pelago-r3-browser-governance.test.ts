@@ -655,6 +655,7 @@ describe('R5-04: close all 7 remaining sibling permission:workspace RPC families
       'bots.tools.details',
       'bots.tools.list',
       'bots.tools.signInStatus',
+      'bots.upNext.list',
       'bots.upNext.unseen',
       'bots.work.list',
       'events.log.list',

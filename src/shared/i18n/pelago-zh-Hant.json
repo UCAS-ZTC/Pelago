@@ -9917,6 +9917,13 @@
       "employeeAway": "這個聊天的員工已被暫停或已不在，所以每一步都會先問你。",
       "toolsAway": "這次連不上這些已接入的工具：{{names}}",
       "tooManyImages": "一次最多傳 {{count}} 張圖片，多出來的沒有傳送。"
+    },
+    "suggestions": {
+      "title": "員工的建議",
+      "desc": "員工巡視後覺得值得做的事。點「開始」會把要求寫進對話框，你傳送後才會執行。",
+      "less": "收起",
+      "more": "顯示全部 {{total}} 條",
+      "settings": "巡視設定"
     }
   },
   "crashReport": {

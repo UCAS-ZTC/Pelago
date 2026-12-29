@@ -1845,6 +1845,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.tools.signIn.wait': BotToolSignInWait,
   'bots.tools.signInStatus': BotToolTarget,
   'bots.tools.update': BotToolUpdate,
+  'bots.upNext.list': null,
   'bots.upNext.seen': BotUpNextSeen,
   'bots.upNext.unseen': null,
   'bots.update': BotUpdate,

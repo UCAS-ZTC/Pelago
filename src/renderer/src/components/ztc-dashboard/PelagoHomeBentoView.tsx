@@ -30,6 +30,7 @@ import { PelagoBriefingScheduleDialog } from './PelagoBriefingScheduleDialog'
 import { PelagoCardsSection } from './PelagoCardsSection'
 import { PelagoConnectModelStep } from './PelagoConnectModelStep'
 import { PelagoBriefingDigestMenu } from './PelagoDigestControls'
+import { PelagoEmployeeSuggestions } from './PelagoEmployeeSuggestions'
 import { PelagoHomeBentoSideStack } from './PelagoHomeBentoSideStack'
 import { PelagoHomeTeamOpsQuickInitBanner } from './PelagoHomeTeamOpsQuickInitBanner'
 import { PelagoNeedsYouInbox } from './PelagoNeedsYouInbox'
@@ -313,19 +314,12 @@ export function PelagoHomeBentoView(props: {
       {unfinishedWork.notice}
 
       <div className="grid grid-cols-1 items-stretch gap-3.5 @[68rem]/rail-page:grid-cols-12">
-        <div
-          className={
-            hasAnyActivity ? 'min-w-0 @[68rem]/rail-page:col-span-8' : 'col-span-full min-w-0'
-          }
-        >
+        <div className={hasAnyActivity ? 'min-w-0 space-y-3.5 @[68rem]/rail-page:col-span-8' : 'col-span-full min-w-0'}>
           <PelagoAskChiefBar
-            key={`chief:${hostId}`}
-            hostId={hostId}
-            chiefBot={chiefBot}
-            target={target}
-            onNavigateSection={onNavigateSection}
-            onDispatched={onRefreshOrg}
+            key={`chief:${hostId}`} hostId={hostId} chiefBot={chiefBot} target={target}
+            onNavigateSection={onNavigateSection} onDispatched={onRefreshOrg}
           />
+          <PelagoEmployeeSuggestions hostId={hostId} bots={bots} offline={offline} />
         </div>
         {hasAnyActivity ? (
           <div className="flex min-w-0 flex-col gap-3 @[68rem]/rail-page:col-span-4">

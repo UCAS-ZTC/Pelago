@@ -1,5 +1,5 @@
 // Overview tab panel (identity, reporting line, model toolkit, real 7-day FinOps) for PelagoEmployeeContextDrawer.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Coins, Cpu, Crown, GitBranch } from 'lucide-react'
 import { BotAvatar } from '@/components/bots/BotAvatar'
 import type { PelagoOrgRpcTarget } from '@/components/pelago-org/pelago-org-client'
@@ -13,6 +13,7 @@ import {
 } from '@/components/pelago-org/use-pelago-finops-preview'
 import { usePelagoFounderLabel } from '@/components/pelago-org/use-pelago-founder-label'
 import { Badge } from '@/components/ui/badge'
+import { PelagoEmployeeSuggestions } from '@/components/ztc-dashboard/PelagoEmployeeSuggestions'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
@@ -51,6 +52,7 @@ export function PelagoEmployeeOverviewTab({
   const rawTerminology = useRawPelagoOrgTerminology(bot.hostId)
   const founder = usePelagoFounderLabel(bot.hostId, rawTerminology)
   const [finopsRefreshSeq, setFinopsRefreshSeq] = useState(0)
+  const onlyThisOne = useMemo(() => [bot], [bot])
   const isWorking = useAppStore((s) => {
     if (
       bot.chatSessionId &&
@@ -147,6 +149,8 @@ export function PelagoEmployeeOverviewTab({
           </div>
         </div>
       </section>
+
+      <PelagoEmployeeSuggestions hostId={bot.hostId} bots={onlyThisOne} offline={offline} />
 
       <section className="space-y-2">
         <div className="flex items-center gap-1.5 text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
