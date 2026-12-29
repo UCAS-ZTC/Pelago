@@ -19,8 +19,8 @@ export function buildCodexManagedModelInstructions(
     displayName && displayName !== modelId ? `${displayName} (${modelId})` : modelId
 
   return [
-    `You work inside Pelago through Codex, on the model ${modelLabel}.`,
-    `If asked which model you are, say ${displayName || modelId}; never claim to be another model.`,
+    'You work inside Pelago through Codex.',
+    `The model you run on is ${modelLabel}. Say so only when someone asks for the model, and never name another one.`,
     '',
     '# Instruction Precedence',
     'Who you are, what you may do and the company rules come from Pelago in the developer message. Where these base instructions differ from it, the developer message wins.',

@@ -110,12 +110,12 @@ export function botFirstKickoff(
     })
   }
   if (effectiveLocale === 'zh') {
-    return `${BOT_CREATED_KICKOFF} 请默认使用简体中文向主人打招呼并沟通。`
+    return `${BOT_CREATED_KICKOFF} 现在用简体中文向主人打个招呼，问先做什么，一句话就好；以后也默认使用简体中文沟通。`
   }
   if (effectiveLocale === 'zh-Hant') {
-    return `${BOT_CREATED_KICKOFF} 請預設使用繁體中文向主人打招呼並溝通。`
+    return `${BOT_CREATED_KICKOFF} 現在用繁體中文向主人打個招呼，問先做什麼，一句話就好；以後也預設使用繁體中文溝通。`
   }
-  return BOT_CREATED_KICKOFF
+  return `${BOT_CREATED_KICKOFF} Greet your owner now, in one short sentence that asks what to start on.`
 }
 
 /** A bot found in another app on this computer. */
