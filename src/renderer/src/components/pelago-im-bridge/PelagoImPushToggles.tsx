@@ -181,7 +181,7 @@ export function PelagoImPushToggles({
                 <p className="w-full text-3xs text-muted-foreground">
                   {t(
                     'pelago.imBridge.push.desktopSharedHint',
-                    'Automatically reuses your Desktop scheduled briefing when enabled—no duplicate AI synthesis cost.'
+                    'The same briefing as on Home, at no extra model cost. To set one time for both, open Briefings in Automations.'
                   )}
                 </p>
               </div>

@@ -118,7 +118,7 @@ export function PelagoBriefingDigestMenu({
           <>
             <DropdownMenuSeparator />
             <DropdownMenuLabel>
-              {t('pelago.digest.modeSectionLabel', 'Briefing Mode (Desktop & IM)')}
+              {t('pelago.digest.modeSectionLabel', 'How it is written')}
             </DropdownMenuLabel>
             <DropdownMenuRadioGroup
               value={digestMode}
@@ -136,7 +136,7 @@ export function PelagoBriefingDigestMenu({
               >
                 <span className="inline-flex items-center gap-1.5">
                   <Sparkles className="size-3 text-primary" aria-hidden />
-                  <span>{t('pelago.digest.modeAi', 'AI Executive Summary')}</span>
+                  <span>{t('pelago.digest.modeAi', 'Summary by AI')}</span>
                 </span>
               </DropdownMenuRadioItem>
               <DropdownMenuRadioItem
@@ -161,7 +161,7 @@ export function PelagoBriefingDigestMenu({
             setPinTouched(true)
           }}
         >
-          <span>{t('pelago.digest.pinGenerated', 'Pin generated digest')}</span>
+          <span>{t('pelago.digest.pinGenerated', 'Keep it at the top of Home')}</span>
         </DropdownMenuCheckboxItem>
         {onOpenSchedule ? (
           <>

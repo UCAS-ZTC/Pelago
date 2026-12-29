@@ -20129,7 +20129,7 @@
           "fullOutputUnavailable": "Couldn't load the full output.",
           "retryFullOutput": "Retry",
           "tableName": "Name",
-          "tableProject": "Project",
+          "tableProject": "Employee or project",
           "tableHost": "Host",
           "tableStatus": "Status",
           "tableActions": "Actions",
@@ -20537,8 +20537,8 @@
         },
         "listGroups": {
           "attention": "Needs attention",
-          "active": "Active",
-          "paused": "Paused"
+          "active": "Scheduled tasks",
+          "paused": "Paused tasks"
         }
       },
       "agent": {

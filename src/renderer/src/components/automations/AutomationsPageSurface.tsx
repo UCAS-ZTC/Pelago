@@ -28,6 +28,8 @@ import { useAutomationsListChrome } from './use-automations-list-chrome'
 import { useAutomationsPageRouting } from './use-automations-page-routing'
 import { formatAutomationRunLabel } from './runs/automation-run-identity-label'
 import { automationRowHostLabel } from './listing/automation-list-host'
+import { RunsScopeNote } from './overview/RunsScopeNote'
+import { automaticWorkCount, useAutomaticWork } from './overview/use-automatic-work'
 
 export function AutomationsPageSurface({
   controller
@@ -132,7 +134,8 @@ export function AutomationsPageSurface({
       items={items.filter((item): item is AutomationsCrumb => item !== null)}
     />
   )
-  const { label, count, tabs } = useAutomationsListChrome(controller)
+  const work = useAutomaticWork(relativeNow)
+  const { label, count, tabs } = useAutomationsListChrome(controller, automaticWorkCount(work))
   const header = (actions?: React.ReactNode): React.ReactNode => (
     <RailPageHeader title={label} count={count} actions={actions} />
   )
@@ -177,7 +180,12 @@ export function AutomationsPageSurface({
           )}
           <AutomationRunsDashboardSurface
             tabs={tabs('runs')}
-            notice={ownerNotice}
+            notice={
+              <>
+                {ownerNotice}
+                <RunsScopeNote />
+              </>
+            }
             rows={list.visibleRows}
             entries={runsDashboard.entries}
             failures={runsDashboard.failures}
@@ -363,6 +371,7 @@ export function AutomationsPageSurface({
         tabs={tabs('automations')}
         notice={ownerNotice}
         controller={controller}
+        work={work}
         onOpenDetail={() => setIsDetailOpen(true)}
       />
     )

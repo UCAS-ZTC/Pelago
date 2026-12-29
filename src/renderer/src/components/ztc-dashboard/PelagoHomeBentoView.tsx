@@ -41,9 +41,9 @@ import {
   readStarterStripDismissed,
   writeStarterStripDismissed
 } from './pelago-dashboard-session-storage'
-import { useFailedSchedulesNotice } from './use-failed-schedules-notice'
 import { usePelagoDigestRunner } from './use-pelago-digest-runner'
 import { usePelagoStarterPipelinesRunner } from './use-pelago-starter-pipelines-runner'
+import { useUnfinishedWorkNotice } from './use-unfinished-work-notice'
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
 
 const ATTENTION_DELEGATION_STATUSES = new Set(['failed', 'escalated', 'stalled', 'submitted'])
@@ -87,7 +87,7 @@ export function PelagoHomeBentoView(props: {
   const accessRequests = useLiveAccessRequests()
   const needsYouByBotId = useHostBotNeedsYouMap(bots)
   const waitingForModelCount = useBotsWaitingForModel(bots, hostId)
-  const failedSchedules = useFailedSchedulesNotice(hostId, recentEvents)
+  const unfinishedWork = useUnfinishedWorkNotice(hostId, { events: recentEvents, rules: eventRules, runs: pipelineRuns })
   const {
     featuredPipelines,
     startingIds,
@@ -235,7 +235,7 @@ export function PelagoHomeBentoView(props: {
     <PelagoSereneIdleHomeView
       hostId={hostId} target={target} offline={offline} bots={bots} chiefBot={chiefBot}
       orgState={orgState} showOverview={showOverview} refreshBusy={refreshBusy}
-      inboxRefreshSeq={inboxRefreshSeq} digestMenu={digestMenu} waitingForModelCount={waitingForModelCount} failedSchedules={failedSchedules}
+      inboxRefreshSeq={inboxRefreshSeq} digestMenu={digestMenu} waitingForModelCount={waitingForModelCount} unfinishedWork={unfinishedWork}
       starterPipelinesStrip={starterPipelinesStrip} onNavigateSection={onNavigateSection}
       onOpenModelRegistry={onOpenModelRegistry} onToggleOverview={onToggleOverview}
       onRefreshAll={onRefreshAll} onRefreshOrg={onRefreshOrg}
@@ -297,7 +297,7 @@ export function PelagoHomeBentoView(props: {
           rawTerminology={orgState?.orgTerminology}
           botCount={bots.length}
           waitingForModelCount={waitingForModelCount}
-          failedScheduleCount={failedSchedules.count}
+          unfinishedWorkCount={unfinishedWork.count}
           pendingApprovalCount={totalNeedsYouCount}
           activeDelegationCount={activeDelegations}
           showOverview={showOverview}
@@ -310,7 +310,7 @@ export function PelagoHomeBentoView(props: {
         <div className="flex justify-end">{digestMenu}</div>
       )}
       <PelagoConnectModelStep waitingCount={waitingForModelCount} onConnect={onOpenModelRegistry} />
-      {failedSchedules.notice}
+      {unfinishedWork.notice}
 
       <div className="grid grid-cols-1 items-stretch gap-3.5 @[68rem]/rail-page:grid-cols-12">
         <div

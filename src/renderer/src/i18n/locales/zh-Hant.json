@@ -19346,7 +19346,7 @@
           "73f630b49d": "取消",
           "1e2e41392f": "不要再問",
           "19a6e30eae": "重新整理定時任務",
-          "77c2778945": "定時任務",
+          "77c2778945": "自動化",
           "e1bf9b1512": "工作區不可用。",
           "126d726546": "外部定時任務操作失敗。",
           "37288942f0": "外部定時任務恢復。",
@@ -19382,11 +19382,11 @@
           "fullOutputUnavailable": "無法載入完整輸出。",
           "retryFullOutput": "重試",
           "tableName": "名稱",
-          "tableProject": "專案",
+          "tableProject": "員工或專案",
           "tableHost": "主機",
           "tableStatus": "狀態",
           "tableActions": "操作",
-          "newAutomation": "新增定時任務",
+          "newAutomation": "新增自動化",
           "rowActions": "定時任務操作",
           "tableLastRun": "最後一次執行",
           "ownerChanged": "此定時任務已切換主機。請重新整理後再試。",
@@ -19779,8 +19779,8 @@
         },
         "listGroups": {
           "attention": "需要處理",
-          "active": "已啟用",
-          "paused": "已暫停"
+          "active": "定時任務",
+          "paused": "已暫停的定時任務"
         }
       },
       "agent": {

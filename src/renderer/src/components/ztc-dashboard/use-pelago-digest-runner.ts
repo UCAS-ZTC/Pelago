@@ -21,8 +21,7 @@ import type { ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types
 import {
   buildPelagoDigestSummaryForChief,
   fetchDigestHostTelemetry,
-  generatePelagoOperatingDigestCard,
-  openPelagoDigestRoutineScheduler
+  generatePelagoOperatingDigestCard
 } from './pelago-digest-actions'
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
 
@@ -69,7 +68,6 @@ export function usePelagoDigestRunner({
     modeOverride?: PelagoOperatingDigestMode
   ) => void
   handleAskChiefDigest: (period: PelagoDigestPeriod) => void
-  handleScheduleDigestRoutine: (period: PelagoDigestPeriod) => void
 } {
   const t = useTranslate()
   const mountedRef = useRef(true)
@@ -293,10 +291,6 @@ export function usePelagoDigestRunner({
     )
   }
 
-  const handleScheduleDigestRoutine = (period: PelagoDigestPeriod) => {
-    openPelagoDigestRoutineScheduler(period, hostId, t)
-  }
-
   return {
     digestBusy: busyHostIds.includes(hostId),
     digestUnavailable,
@@ -304,7 +298,6 @@ export function usePelagoDigestRunner({
     savingDigestMode: savingModeHostIds.includes(hostId),
     handleSetDigestMode,
     handleGenerateDigest,
-    handleAskChiefDigest,
-    handleScheduleDigestRoutine
+    handleAskChiefDigest
   }
 }

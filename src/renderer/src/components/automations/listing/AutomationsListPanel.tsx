@@ -117,6 +117,8 @@ export type AutomationsListPanelProps = {
   ) => void
   openCreateDialog: (template?: AutomationTemplate) => void
   onOpenDetail: () => void
+  /** Work that runs by itself besides scheduled tasks, below them; null when a search finds none. */
+  moreWork: ((layout: { showHost: boolean; withHeader: boolean }) => React.ReactNode) | null
 }
 
 export function AutomationsListPanel(props: AutomationsListPanelProps): React.JSX.Element {
@@ -165,7 +167,8 @@ export function AutomationsListPanel(props: AutomationsListPanelProps): React.JS
     requestDeleteAutomation,
     requestExternalAction,
     openCreateDialog,
-    onOpenDetail
+    onOpenDetail,
+    moreWork
   } = props
   const listRef = useRef<HTMLDivElement>(null)
   // Use the Filters toolbar as focus fallback now that it owns host controls.
@@ -384,7 +387,7 @@ export function AutomationsListPanel(props: AutomationsListPanelProps): React.JS
                 />
               ))}
             </div>
-          ) : (
+          ) : listSearchQuery.trim() && moreWork && !listFilterActive ? null : (
             <AutomationListEmptyView
               {...emptyStateInput}
               onRecover={(action) => onRecoverHost(action)}
@@ -394,6 +397,7 @@ export function AutomationsListPanel(props: AutomationsListPanelProps): React.JS
           {offersAutomationTemplates(emptyState, hasListItems) ? (
             <AutomationTemplateEmptyState onOpenCreate={openCreateDialog} />
           ) : null}
+          {listFilterActive ? null : moreWork?.({ showHost, withHeader: !hasFilteredListItems })}
         </RailPageScroll>
       </RailPageBody>
     </>

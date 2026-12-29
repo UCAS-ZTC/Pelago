@@ -3,12 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getPelagoNavigationQuickActions } from '@/components/cmd-j/pelago-navigation-quick-actions'
 import { alignmentStatusLabel } from '@/components/pelago-evidence/PelagoEvidenceDrawer'
-import { consumePendingPipelineComposerDraft } from '@/components/pelago-pipelines/pelago-pipeline-run-focus'
 import { PelagoDigestCardFooter } from '@/components/ztc-dashboard/PelagoDigestControls'
-import {
-  consumePendingPelagoAutomationTemplate,
-  openPelagoDigestRoutineScheduler
-} from '@/components/ztc-dashboard/pelago-digest-actions'
 import { buildZtcDemoCardPayload } from '@/components/ztc-dashboard/ztc-sample-card'
 import { PelagoBriefingHeader } from '@/pelago-shell/PelagoBriefingEmptyAndHeader'
 import { resolvePelagoTopBarTitle } from '@/pelago-shell/use-pelago-topbar-tabs'
@@ -28,58 +23,10 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  consumePendingPipelineComposerDraft()
-  consumePendingPelagoAutomationTemplate()
   useAppStore.setState(initialStoreState, true)
 })
 
 describe('Domain C fixes (C-05, C-07, C-10, C-13, C-15, C-16)', () => {
-  it('[C-05] routes standalone digest routine scheduling to SOP Pipelines composer targeting $chief instead of hidden AutomationsPage', () => {
-    const openZtcDashboardPage = vi.fn()
-    const openAutomationsPage = vi.fn()
-    useAppStore.setState({
-      settings: {
-        ...initialStoreState.settings,
-        pelagoCloudCompatEnabled: false,
-        pelagoEnabledExternalAgents: []
-      } as never,
-      openZtcDashboardPage,
-      openAutomationsPage
-    })
-
-    openPelagoDigestRoutineScheduler('daily', 'local', fakeT)
-
-    expect(openAutomationsPage).not.toHaveBeenCalled()
-    expect(openZtcDashboardPage).toHaveBeenCalledWith('pipelines')
-    const draft = consumePendingPipelineComposerDraft('local')
-    expect(draft).not.toBeNull()
-    expect(draft?.schedule?.enabled).toBe(true)
-    expect(draft?.schedule?.cron).toBe('0 9 * * *')
-    expect(draft?.rootNode.steps[0]).toMatchObject({
-      kind: 'agent_step',
-      botTarget: '$chief'
-    })
-  })
-
-  it('[C-05] prefills pelago-direct when cloud compat is enabled with no external CLIs', () => {
-    const openAutomationsPage = vi.fn()
-    useAppStore.setState({
-      settings: {
-        ...initialStoreState.settings,
-        pelagoCloudCompatEnabled: true,
-        pelagoEnabledExternalAgents: []
-      } as never,
-      openAutomationsPage
-    })
-
-    openPelagoDigestRoutineScheduler('weekly', 'local', fakeT)
-
-    expect(openAutomationsPage).toHaveBeenCalledTimes(1)
-    const pending = consumePendingPelagoAutomationTemplate()
-    expect(pending?.template.agentId).toBe('pelago-direct')
-    expect(pending?.template.preset).toBe('weekly')
-  })
-
   it('[C-05] PelagoDigestCardFooter uses custom chiefLabel terminology and disables with explanation when Chief is paused', () => {
     render(
       <PelagoDigestCardFooter

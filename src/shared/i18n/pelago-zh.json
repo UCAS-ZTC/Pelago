@@ -3456,7 +3456,7 @@
       "integrationsTitle": "工具与外部集成",
       "tabs": {
         "events": "事件联动",
-        "schedules": "定时任务",
+        "schedules": "自动化总览",
         "skills": "技能",
         "plugins": "插件",
         "mcpLink": "工具与集成"
@@ -3533,8 +3533,8 @@
       "openPlaybooksDesc": "一键装配多员工协同场景与公司蓝图模板。",
       "openEventsTitle": "打开事件联动",
       "openEventsDesc": "设置一件事完成或失败后自动做什么，并接收其他程序的通知。",
-      "openSchedulesTitle": "打开定时任务",
-      "openSchedulesDesc": "让员工按设定的时间自动做事。",
+      "openSchedulesTitle": "打开自动化总览",
+      "openSchedulesDesc": "查看和设置所有自动进行的工作。",
       "openSkillsTitle": "打开技能库",
       "openSkillsDesc": "在编码智能体与 AI 员工之间管理可复用技能。",
       "openPluginsTitle": "打开插件管理",
@@ -5515,7 +5515,10 @@
       }
     },
     "playbooks": {
-      "sampleBadge": "示例"
+      "sampleBadge": "示例",
+      "on": "已开启",
+      "off": "已关闭",
+      "view": "查看或修改"
     },
     "nav": {
       "briefing": "简报",
@@ -5523,7 +5526,7 @@
       "projects": "项目工作区",
       "sharedBrain": "共享大脑",
       "automations": "自动化",
-      "schedules": "定时任务",
+      "schedules": "总览",
       "skills": "技能库",
       "plugins": "插件",
       "tasks": "任务",
@@ -6302,7 +6305,7 @@
       "needsYou": {
         "inspect": "查看详情"
       },
-      "summaryFailedSchedules": "{{bots}} 位员工就绪 · {{failed}} 个定时任务没有完成"
+      "summaryFailedSchedules": "{{bots}} 名员工就绪 · {{failed}} 项自动工作没有完成"
     },
     "warroom": {
       "rosterAria": "频道成员",
@@ -6896,7 +6899,7 @@
       "metricTeam": "在岗 AI 员工",
       "metricTeamPaused": "{{count}} 已暂停",
       "metricTeamReady": "全员就绪",
-      "pinGenerated": "生成后自动置顶",
+      "pinGenerated": "固定在首页最上面",
       "refreshSnapshot": "刷新数据",
       "routineCategory": "公司运营节律",
       "routineDailyDesc": "汇总过去 24 小时的委派交付、异常事件、待审批提案与模型用量。",
@@ -6913,8 +6916,8 @@
       "metricDelegationsFailed": "{{count}} 失败",
       "askChiefPaused": "{{name}} 已暂停 — 请先恢复{{label}}再请求解读",
       "menuHeadingAi": "AI 经营简报（总助研判）",
-      "modeSectionLabel": "简报生成模式（桌面端与 IM 早报同步）",
-      "modeAi": "总助 AI 经营研判",
+      "modeSectionLabel": "怎么写",
+      "modeAi": "由 AI 写总结",
       "modeZeroToken": "只统计数字（不用 AI）",
       "modeAiShort": "AI 研判",
       "modeZeroShort": "只看数字",
@@ -6931,15 +6934,15 @@
       "oneShotAiHint": "仅本次用总助 AI 研判重新生成此卡片",
       "oneShotZeroHint": "只有这一次用统计数字更新卡片，不用 AI",
       "schedule": {
-        "title": "桌面定时经营简报",
-        "desc": "按设定时间在首页自动生成每日晨报与每周复盘卡——纯桌面端独立运行，无需配置飞书或 Telegram。",
+        "title": "每日和每周简报",
+        "desc": "到了你设定的时间，Pelago 会总结员工们做了什么，放到首页。",
         "menuItem": "定时简报设置…",
         "weeklyShort": "每周",
-        "dailyLabel": "每日自动生成晨报",
-        "dailyHint": "每天在指定本地时间自动汇总过去 24 小时经营进展与阻塞。",
-        "weeklyLabel": "每周自动生成周报",
-        "weeklyHint": "每周定期生成过去 7 天里程碑、待拍板与模型开销复盘卡。",
-        "timeLabel": "本地生成时间",
+        "dailyLabel": "每日简报",
+        "dailyHint": "过去 24 小时做了什么、哪里卡住了、有什么要你决定。",
+        "weeklyLabel": "每周简报",
+        "weeklyHint": "过去 7 天完成了什么、有什么要你决定、模型花了多少钱。",
+        "timeLabel": "时间",
         "mon": "每周一",
         "tue": "每周二",
         "wed": "每周三",
@@ -6947,13 +6950,18 @@
         "fri": "每周五",
         "sat": "每周六",
         "sun": "每周日",
-        "catchupLabel": "错过时间开机自动补生成",
-        "catchupHint": "如果到点时电脑休眠或关机，下次打开 Pelago 时将自动补生成当天/本周简报。",
+        "catchupLabel": "错过了就补上",
+        "catchupHint": "到点时电脑关着或在睡眠，下次打开 Pelago 时会补做。",
         "imDedupNote": "若同时开启了飞书 / Telegram 定时简报推送，系统会自动复用同一份已生成的简报同步推送，零重复模型开销。",
-        "lastDaily": "最近每日自动简报：{{time}}",
-        "lastWeekly": "最近每周自动复盘：{{time}}",
-        "savedToast": "桌面定时简报设置已保存。",
-        "saveFailed": "保存定时简报设置失败。"
+        "lastDaily": "上一份每日简报：{{time}}",
+        "lastWeekly": "上一份每周简报：{{time}}",
+        "savedToast": "简报设置已保存。",
+        "saveFailed": "保存定时简报设置失败。",
+        "alsoTo": "同时发到",
+        "noChannels": "连接飞书或 Telegram 后，可以在手机上收到简报。",
+        "connectChannel": "去连接",
+        "channelWithHome": "首页的简报生成后一起发送。",
+        "channelAlone": "每天 {{time}} 发送。"
       }
     },
     "storage": {
@@ -7645,7 +7653,7 @@
         "briefingTimeLabel": "每日推送时间",
         "sendBriefingNow": "立即发送晨报",
         "briefingModeLabel": "早报生成模式（全通道共享）",
-        "desktopSharedHint": "开启桌面定时简报后会自动复用同一份简报推送，不会重复调用模型或双倍计费。"
+        "desktopSharedHint": "和首页的简报是同一份，不会多花模型额度。想让两边用同一个时间，请到「自动化」里设置简报。"
       },
       "toast": {
         "saved": "IM 通道配置已保存",
@@ -9683,6 +9691,62 @@
       "a2aListPeers": "查看外部团队",
       "a2aDelegate": "派任务给外部团队",
       "approvalDecide": "审批下属的请求"
+    },
+    "automatic": {
+      "tabAll": "全部",
+      "namesAndMore": "{{names}} 等，另有 {{count}} 名",
+      "customTimes": "按你设定的时间",
+      "byRule": "规则“{{name}}”触发时",
+      "byHand": "由你手动开始",
+      "employeeGone": "员工已经不在了",
+      "updatesCard": "更新首页卡片",
+      "runsTask": "运行定时任务",
+      "runsWorkflow": "启动工作流程",
+      "runsCommand": "在这台电脑上运行命令",
+      "messagesYou": "给你发消息",
+      "startsRule": "触发另一条规则",
+      "whenAnyOf": "{{event}}等 {{count}} 种情况发生时",
+      "whenEvent": "{{events}}时",
+      "ruleStopped": "连续失败 {{count}} 次，已自动停用",
+      "onHome": "首页",
+      "briefingFailed": "没有生成",
+      "briefingDone": "已生成",
+      "saveFailed": "没有改成功。",
+      "briefingOffEverywhere": "每日简报已关闭，飞书和 Telegram 也不再发送。",
+      "undo": "撤销",
+      "switchAria": "自动运行“{{name}}”",
+      "lookAround": "员工主动找事做（巡视）",
+      "tidyUp": "员工整理自己的记忆",
+      "everyNight": "每晚 3 点以后",
+      "everyWeek": "每周一次，在夜里",
+      "differentTimes": "每名员工的时间不同",
+      "allEmployees": "全部 {{count}} 名员工",
+      "someEmployees": "{{count}} 名员工中的 {{active}} 名",
+      "groupUpkeep": "Pelago 自动做的事",
+      "upkeepNote": "默认开启，会用掉少量模型额度。不需要的可以关掉。",
+      "memoryReview": "总结工作中学到的经验",
+      "memoryReviewWhen": "每天一次，留下哪些由你或主管决定",
+      "groupWorkflows": "工作流程",
+      "groupRules": "有事发生时",
+      "groupBriefings": "简报",
+      "newQuestion": "什么时候做？",
+      "newTask": "到了固定时间",
+      "newTaskHint": "让一名员工按时做一件事，例如每天早上",
+      "newRule": "有事发生时",
+      "newRuleHint": "例如任务失败，或其他程序发来通知",
+      "newWorkflow": "需要几个步骤",
+      "newWorkflowHint": "几名员工接力完成，中间可以检查，也可以等你确认",
+      "newBriefing": "每天或每周的简报",
+      "newBriefingHint": "员工们做了什么，放在首页，也可以发到飞书或 Telegram",
+      "runsScope": "这里是定时任务的记录。另外还有：",
+      "runsWorkflows": "工作流程的记录",
+      "runsEvents": "事件记录"
+    },
+    "unfinishedWork": {
+      "titleWorkflow": "工作流程“{{name}}”没有完成",
+      "titleRule": "规则“{{name}}”已自动停用",
+      "ruleDetail": "它连续失败了几次。请先看看原因，再重新打开。",
+      "titleMany": "{{total}} 项自动工作没有完成"
     }
   },
   "crashReport": {

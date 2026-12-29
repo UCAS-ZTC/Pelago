@@ -120,7 +120,7 @@ function buildDomainJumpEntries(
     },
     {
       id: 'jump-hub-schedules',
-      title: t('ztc.hub.tabs.schedules', 'Schedules'),
+      title: t('ztc.hub.tabs.schedules', 'Overview'),
       domainLabel: hubLabel,
       icon: CalendarClock,
       keywords: ['automation', 'automations', 'schedule', 'routine', 'cron', '定时', '定時', '排程', '例程', '自动化', '自動化'],

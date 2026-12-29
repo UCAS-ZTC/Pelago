@@ -2,7 +2,11 @@ import { RailPageNav } from '@/components/rail-page/RailPageToolbar'
 import { useTranslate } from '@/i18n/use-translate'
 import type { AutomationsPageController } from './use-automations-page-controller'
 
-export function useAutomationsListChrome(controller: AutomationsPageController) {
+export function useAutomationsListChrome(
+  controller: AutomationsPageController,
+  /** Listed work besides the scheduled tasks. */
+  otherCount: number
+) {
   const t = useTranslate()
   const { local, list, navigation } = controller
   const { hostCatalog } = list
@@ -24,7 +28,7 @@ export function useAutomationsListChrome(controller: AutomationsPageController) 
     list.scopedExternal.failures.length === 0 &&
     !list.externalManagersUnchecked
       ? // Every listed automation, before search and filters (waits are never listed).
-        list.searchCounts.hostRowCount
+        list.searchCounts.hostRowCount + otherCount
       : null
   const tabs = (current: 'automations' | 'runs'): React.ReactNode => (
     <RailPageNav
@@ -32,7 +36,7 @@ export function useAutomationsListChrome(controller: AutomationsPageController) 
       items={[
         {
           key: 'automations',
-          label,
+          label: t('pelago.automatic.tabAll', 'All'),
           current: current === 'automations',
           onSelect: navigation.showList
         },

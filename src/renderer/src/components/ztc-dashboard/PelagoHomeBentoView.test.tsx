@@ -38,8 +38,7 @@ vi.mock('./use-pelago-digest-runner', () => ({
     digestBusy: false,
     digestUnavailable: false,
     handleGenerateDigest: vi.fn(),
-    handleAskChiefDigest: vi.fn(),
-    handleScheduleDigestRoutine: vi.fn()
+    handleAskChiefDigest: vi.fn()
   })
 }))
 vi.mock('@/pelago-shell/PelagoBriefingEmptyAndHeader', () => ({

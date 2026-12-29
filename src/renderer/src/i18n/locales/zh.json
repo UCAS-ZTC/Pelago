@@ -18774,7 +18774,7 @@
           "73f630b49d": "取消",
           "1e2e41392f": "不要再问",
           "19a6e30eae": "刷新定时任务",
-          "77c2778945": "定时任务",
+          "77c2778945": "自动化",
           "e1bf9b1512": "工作区不可用",
           "126d726546": "外部定时任务操作失败",
           "37288942f0": "外部定时任务恢复",
@@ -18810,11 +18810,11 @@
           "fullOutputUnavailable": "无法加载完整输出",
           "retryFullOutput": "重试",
           "tableName": "名称",
-          "tableProject": "项目",
+          "tableProject": "员工或项目",
           "tableHost": "主机",
           "tableStatus": "状态",
           "tableActions": "操作",
-          "newAutomation": "新建定时任务",
+          "newAutomation": "新建自动化",
           "rowActions": "定时任务操作",
           "tableLastRun": "最后一次运行",
           "ownerChanged": "此定时任务已切换主机，请刷新后重试",
@@ -19183,8 +19183,8 @@
         },
         "listGroups": {
           "attention": "需要处理",
-          "active": "已启用",
-          "paused": "已暂停"
+          "active": "定时任务",
+          "paused": "已暂停的定时任务"
         }
       },
       "agent": {

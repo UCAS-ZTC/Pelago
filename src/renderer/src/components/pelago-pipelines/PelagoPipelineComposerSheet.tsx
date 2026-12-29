@@ -14,14 +14,12 @@ import { PelagoPipelineWorkspaceSelect } from './PelagoPipelineRunInputDialog'
 import { PelagoPipelineStepEditor } from './PelagoPipelineStepEditor'
 import { TOP_LEVEL_NODE_BUTTONS } from './pelago-pipeline-composer-helpers'
 import { collectAllPipelineNodeIds } from './pelago-pipeline-step-helpers'
-import type { PelagoPipelineComposerDraft } from './pelago-pipeline-run-focus'
 import type { PelagoPipelinesRpcTarget } from './pelago-pipelines-client'
 import { usePelagoPipelineComposerState } from './use-pelago-pipeline-composer-state'
 
 export function PelagoPipelineComposerSheet({
   open,
   editing,
-  initialDraft,
   bots,
   availablePipelines,
   a2aPeers,
@@ -33,7 +31,6 @@ export function PelagoPipelineComposerSheet({
 }: {
   open: boolean
   editing: PelagoPipelineDefinition | null
-  initialDraft?: PelagoPipelineComposerDraft | null
   bots: readonly Bot[]
   availablePipelines?: readonly PelagoPipelineDefinition[]
   a2aPeers?: readonly PelagoA2aPeerConfig[]
@@ -46,7 +43,6 @@ export function PelagoPipelineComposerSheet({
   const t = useTranslate()
   const state = usePelagoPipelineComposerState({
     editing,
-    initialDraft,
     target,
     onClose,
     onSaved,

@@ -2116,7 +2116,10 @@
       }
     },
     "playbooks": {
-      "sampleBadge": "Sample"
+      "sampleBadge": "Sample",
+      "on": "On",
+      "off": "Turned off",
+      "view": "View or change"
     },
     "nav": {
       "briefing": "Briefing",
@@ -2124,7 +2127,7 @@
       "projects": "Projects",
       "sharedBrain": "Shared Brain",
       "automations": "Automations",
-      "schedules": "Schedules",
+      "schedules": "Overview",
       "skills": "Skills",
       "plugins": "Plugins",
       "tasks": "Tasks",
@@ -2903,7 +2906,7 @@
       "needsYou": {
         "inspect": "Inspect"
       },
-      "summaryFailedSchedules": "{{bots}} ready · Scheduled tasks that did not finish: {{failed}}"
+      "summaryFailedSchedules": "{{bots}} ready · Automatic work that did not finish: {{failed}}"
     },
     "warroom": {
       "rosterAria": "Channel members",
@@ -3497,7 +3500,7 @@
       "metricTeam": "Active Employees",
       "metricTeamPaused": "{{count}} paused",
       "metricTeamReady": "All ready",
-      "pinGenerated": "Pin generated digest",
+      "pinGenerated": "Keep it at the top of Home",
       "refreshSnapshot": "Refresh data",
       "routineCategory": "Operating Rhythm",
       "routineDailyDesc": "Summarize the past 24 hours of delegations, event anomalies, pending approvals, and model usage.",
@@ -3514,8 +3517,8 @@
       "metricDelegationsFailed": "{{count}} failed",
       "askChiefPaused": "{{name}} is paused — resume {{label}} first to request a review",
       "menuHeadingAi": "AI Executive Briefing",
-      "modeSectionLabel": "Briefing Mode (Desktop & IM)",
-      "modeAi": "AI Executive Summary",
+      "modeSectionLabel": "How it is written",
+      "modeAi": "Summary by AI",
       "modeZeroToken": "Counts only (no AI)",
       "modeAiShort": "AI Summary",
       "modeZeroShort": "Counts only",
@@ -3532,15 +3535,15 @@
       "oneShotAiHint": "Regenerate this card once with AI summary",
       "oneShotZeroHint": "Update this card with counts only, just this once",
       "schedule": {
-        "title": "Scheduled Desktop Briefings",
-        "desc": "Automatically generate daily and weekly executive briefing cards on your Home screen—works standalone without configuring Feishu or Telegram.",
+        "title": "Daily and weekly briefing",
+        "desc": "At the time you choose, Pelago sums up what your employees did and puts it on Home.",
         "menuItem": "Scheduled briefings…",
         "weeklyShort": "Weekly",
-        "dailyLabel": "Daily Morning Briefing",
-        "dailyHint": "Generates a 24h operating summary card at your chosen local time.",
-        "weeklyLabel": "Weekly Operating Review",
-        "weeklyHint": "Generates a 7-day progress, blocker, and cost review card once a week.",
-        "timeLabel": "Local generation time",
+        "dailyLabel": "Daily briefing",
+        "dailyHint": "The past 24 hours: what was done, what is stuck and what needs you.",
+        "weeklyLabel": "Weekly briefing",
+        "weeklyHint": "The past 7 days: what was finished, what needs you and what the models cost.",
+        "timeLabel": "Time",
         "mon": "Monday",
         "tue": "Tuesday",
         "wed": "Wednesday",
@@ -3548,13 +3551,18 @@
         "fri": "Friday",
         "sat": "Saturday",
         "sun": "Sunday",
-        "catchupLabel": "Catch up on wake / startup",
-        "catchupHint": "If your computer was asleep at the scheduled time, generate the missed briefing automatically once you open Pelago.",
+        "catchupLabel": "Make up for a missed briefing",
+        "catchupHint": "If the computer was off or asleep at that time, the briefing is made the next time you open Pelago.",
         "imDedupNote": "If Feishu or Telegram briefing push is also enabled, it automatically reuses the same generated briefing with zero duplicate model cost.",
-        "lastDaily": "Last daily auto-briefing: {{time}}",
-        "lastWeekly": "Last weekly auto-review: {{time}}",
-        "savedToast": "Desktop scheduled briefing settings saved.",
-        "saveFailed": "Failed to save scheduled briefing settings."
+        "lastDaily": "Last daily briefing: {{time}}",
+        "lastWeekly": "Last weekly briefing: {{time}}",
+        "savedToast": "Briefing settings saved.",
+        "saveFailed": "Failed to save scheduled briefing settings.",
+        "alsoTo": "Also send to",
+        "noChannels": "Connect Feishu or Telegram to get the briefing on your phone.",
+        "connectChannel": "Connect",
+        "channelWithHome": "Sent when the one on Home is ready.",
+        "channelAlone": "Sent every day at {{time}}."
       }
     },
     "storage": {
@@ -4246,7 +4254,7 @@
         "briefingTimeLabel": "Daily send time",
         "sendBriefingNow": "Send briefing now",
         "briefingModeLabel": "Briefing style (shared across channels)",
-        "desktopSharedHint": "Automatically reuses your Desktop scheduled briefing when enabled—no duplicate AI synthesis cost."
+        "desktopSharedHint": "The same briefing as on Home, at no extra model cost. To set one time for both, open Briefings in Automations."
       },
       "toast": {
         "saved": "IM channel settings saved",
@@ -6284,6 +6292,62 @@
       "a2aListPeers": "Look at outside teams",
       "a2aDelegate": "Assign a task to an outside team",
       "approvalDecide": "Answer an approval request"
+    },
+    "automatic": {
+      "tabAll": "All",
+      "namesAndMore": "{{names}} and {{count}} more",
+      "customTimes": "At times you set",
+      "byRule": "When the rule “{{name}}” applies",
+      "byHand": "When you start it",
+      "employeeGone": "An employee who is no longer here",
+      "updatesCard": "Updates a card on Home",
+      "runsTask": "Runs a scheduled task",
+      "runsWorkflow": "Starts a workflow",
+      "runsCommand": "Runs a command on this computer",
+      "messagesYou": "Sends you a message",
+      "startsRule": "Starts another rule",
+      "whenAnyOf": "When one of {{count}} things happens, such as: {{event}}",
+      "whenEvent": "When: {{events}}",
+      "ruleStopped": "Stopped after failing {{count}} times in a row",
+      "onHome": "Home",
+      "briefingFailed": "Not made",
+      "briefingDone": "Made",
+      "saveFailed": "This could not be changed.",
+      "briefingOffEverywhere": "The daily briefing is off, also in your chat apps.",
+      "undo": "Undo",
+      "switchAria": "Run “{{name}}” automatically",
+      "lookAround": "Employees look for something to do",
+      "tidyUp": "Employees tidy their memory",
+      "everyNight": "Every night after 3 o’clock",
+      "everyWeek": "Once a week at night",
+      "differentTimes": "Different times for each employee",
+      "allEmployees": "All {{count}} employees",
+      "someEmployees": "{{active}} of {{count}} employees",
+      "groupUpkeep": "Done by Pelago on its own",
+      "upkeepNote": "These are on from the start and use a little model credit. Turn off what you do not need.",
+      "memoryReview": "Sum up what was learned at work",
+      "memoryReviewWhen": "Once a day. You or a manager decide what is kept",
+      "groupWorkflows": "Workflows",
+      "groupRules": "When something happens",
+      "groupBriefings": "Briefings",
+      "newQuestion": "When should it run?",
+      "newTask": "At set times",
+      "newTaskHint": "One employee does one thing, for example every morning",
+      "newRule": "When something happens",
+      "newRuleHint": "For example when a task fails or another program sends a notice",
+      "newWorkflow": "In several steps",
+      "newWorkflowHint": "Several employees take turns, with checks and your approval in between",
+      "newBriefing": "A daily or weekly briefing",
+      "newBriefingHint": "What your employees did, on Home or in your chat app",
+      "runsScope": "These are the runs of scheduled tasks. See also:",
+      "runsWorkflows": "Workflow runs",
+      "runsEvents": "Event history"
+    },
+    "unfinishedWork": {
+      "titleWorkflow": "Workflow “{{name}}” did not finish",
+      "titleRule": "Rule “{{name}}” has stopped by itself",
+      "ruleDetail": "It failed several times in a row. Have a look at the cause, then turn it on again.",
+      "titleMany": "{{total}} pieces of automatic work did not finish"
     }
   },
   "crashReport": {

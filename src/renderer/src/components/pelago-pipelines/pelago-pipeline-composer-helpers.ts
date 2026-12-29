@@ -6,7 +6,6 @@ import type {
   PelagoPipelineSequenceNode
 } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { PelagoDefaultStateEntry } from './PelagoPipelineDefaultStateEditor'
-import type { PelagoPipelineComposerDraft } from './pelago-pipeline-run-focus'
 import {
   createDefaultAgentStep,
   type ComposerTopLevelNodeKind
@@ -64,14 +63,10 @@ export const TOP_LEVEL_NODE_BUTTONS: readonly {
 
 export function buildInitialComposerRoot(
   editing: PelagoPipelineDefinition | null,
-  t: Translate,
-  initialDraft?: PelagoPipelineComposerDraft | null
+  t: Translate
 ): PelagoPipelineSequenceNode {
   if (editing) {
     return structuredClone(editing.rootNode)
-  }
-  if (initialDraft) {
-    return structuredClone(initialDraft.rootNode)
   }
   return { id: 'root', kind: 'sequence', steps: [createDefaultAgentStep(1, '$chief', t)] }
 }

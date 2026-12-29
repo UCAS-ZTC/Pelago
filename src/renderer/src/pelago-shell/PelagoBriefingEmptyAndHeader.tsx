@@ -23,7 +23,7 @@ export function PelagoBriefingHeader({
   rawTerminology,
   botCount,
   waitingForModelCount = 0,
-  failedScheduleCount = 0,
+  unfinishedWorkCount = 0,
   pendingApprovalCount,
   activeDelegationCount,
   showOverview,
@@ -39,7 +39,7 @@ export function PelagoBriefingHeader({
   /** Employees that cannot work until an AI model is connected. */
   waitingForModelCount?: number
   /** Scheduled tasks whose latest run failed and that the reader has not acknowledged. */
-  failedScheduleCount?: number
+  unfinishedWorkCount?: number
   pendingApprovalCount: number
   activeDelegationCount: number
   showOverview: boolean
@@ -86,11 +86,11 @@ export function PelagoBriefingHeader({
               '{{ready}} ready · {{waiting}} waiting for an AI model',
               { ready: botCount - waitingForModelCount, waiting: waitingForModelCount }
             )
-        : failedScheduleCount > 0
+        : unfinishedWorkCount > 0
           ? t(
               'pelago.briefing.summaryFailedSchedules',
-              '{{bots}} ready · Scheduled tasks that did not finish: {{failed}}',
-              { bots: botCount, failed: failedScheduleCount }
+              '{{bots}} ready · Automatic work that did not finish: {{failed}}',
+              { bots: botCount, failed: unfinishedWorkCount }
             )
           : botCount === 1
           ? t('pelago.briefing.summaryQuietOne', '{{bots}} employee ready · All clear', {

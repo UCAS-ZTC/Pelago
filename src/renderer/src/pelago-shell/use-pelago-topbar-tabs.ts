@@ -61,7 +61,7 @@ export function resolvePelagoTopBarTitle({
     return activeIdeWorkspaceLabel ?? t('pelago.nav.projects', 'Projects')
   }
   if (activeView === 'automations') {
-    return t('pelago.nav.schedules', 'Schedules')
+    return t('pelago.nav.automations', 'Automations')
   }
   if (activeView === 'skills') {
     return t('pelago.nav.skills', 'Skills')
@@ -192,7 +192,7 @@ export function buildPelagoTopBarSubNav({
     tabs: [
       {
         id: 'automations',
-        label: t('pelago.nav.schedules', 'Schedules'),
+        label: t('pelago.nav.schedules', 'Overview'),
         active: activeView === 'automations',
         onClick: () => runNav((s) => s.openAutomationsPage())
       },

@@ -2,6 +2,7 @@
 import { toast } from 'sonner'
 import type { Translate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../shared/bot-types'
+import { FAILURE_TRIAGE_RULE_ID } from '../../../../shared/ztc-events/pelago-failure-triage'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
 import { addZtcSharedMemory } from '../settings/bots/ztc-shared/ztc-shared-bot-client'
 import {
@@ -26,6 +27,14 @@ export type PelagoPlaybookId =
   | 'git-pr'
   | 'local-webhook'
   | 'hierarchy-escalation'
+
+/** The rule each setup adds. One that is there already may hold the user's own changes. */
+export const PLAYBOOK_RULE_IDS: Readonly<Partial<Record<PelagoPlaybookId, string>>> = {
+  'failure-triage': FAILURE_TRIAGE_RULE_ID,
+  'eval-router': 'pelago-playbook-eval-router',
+  'git-pr': 'pelago-playbook-pr-checks',
+  'hierarchy-escalation': 'pelago-playbook-hierarchy-escalation'
+}
 
 export type PelagoPlaybookContext = {
   target: ZtcCardsRuntimeTarget

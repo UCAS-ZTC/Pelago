@@ -12,7 +12,6 @@ import { PelagoPipelineBlueprintImportDialog } from './PelagoPipelineBlueprintIm
 import { PelagoPipelineComposerSheet } from './PelagoPipelineComposerSheet'
 import { PelagoPipelineEvalDialog } from './PelagoPipelineEvalDialog'
 import { PelagoPipelineRunInputDialog } from './PelagoPipelineRunInputDialog'
-import type { PelagoPipelineComposerDraft } from './pelago-pipeline-run-focus'
 import type { PelagoPipelinesRpcTarget } from './pelago-pipelines-client'
 
 export function PelagoPipelinesOverlays({
@@ -50,7 +49,6 @@ export function PelagoPipelinesOverlays({
   composerState: {
     open: boolean
     editing: PelagoPipelineDefinition | null
-    draft?: PelagoPipelineComposerDraft | null
     key: number
   }
   importOpen: boolean
@@ -82,7 +80,6 @@ export function PelagoPipelinesOverlays({
         key={composerState.key}
         open={composerState.open}
         editing={composerState.editing}
-        initialDraft={composerState.draft}
         bots={bots}
         availablePipelines={pipelines}
         a2aPeers={a2aPeers}
