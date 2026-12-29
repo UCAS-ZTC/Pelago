@@ -12,6 +12,42 @@ export const PELAGO_WORKFLOW_TOOLS = [
 ] as const
 export type PelagoWorkflowTool = (typeof PELAGO_WORKFLOW_TOOLS)[number]
 
+/** One thing a tool the owner added can do. */
+export type PelagoWorkflowOwnToolOperation = {
+  /** As the tool server names it. */
+  name: string
+  /** What it does, in the owner's language. */
+  does: string
+  /** It may change or send something outside Pelago, which nobody can take back. */
+  changesThings: boolean
+}
+
+/** A tool the owner added themselves: a tool server (MCP), a skill or a program on this computer. */
+export type PelagoWorkflowOwnTool = {
+  kind: 'mcp' | 'skill' | 'program'
+  /** As it is installed. */
+  name: string
+  /** What the step uses it for. */
+  purpose: string
+  /** For `mcp`: what the step may call. The owner's yes to the plan covers exactly these. */
+  operations: PelagoWorkflowOwnToolOperation[]
+  /** The step has not done its work unless it really used this tool. */
+  mustUse: boolean
+}
+
+/** What a step really called, counted by the host and not told by the employee. */
+export type PelagoWorkflowToolUse = {
+  kind: 'mcp' | 'skill' | 'program' | 'built_in'
+  /** The tool server, skill or program; the tool itself for a built-in one. */
+  name: string
+  operation: string | null
+  calls: number
+  failed: number
+  firstAt: number
+  lastAt: number
+  lastError: string | null
+}
+
 export type PelagoWorkflowPlanStep = {
   title: string
   employeeBotId: string
@@ -20,6 +56,7 @@ export type PelagoWorkflowPlanStep = {
   /** How it is to be done, in the owner's words where they gave any. */
   how?: string
   tools: PelagoWorkflowTool[]
+  ownTools: PelagoWorkflowOwnTool[]
   cautions: string[]
   review?: {
     employeeBotId: string
@@ -43,6 +80,8 @@ export type PelagoWorkflowPlan = {
   /** Null: only when somebody starts it. */
   schedule: { cron: string; timezone: string | null } | null
   showOnHome: boolean
+  /** After each run a short report goes into the chat the workflow was made in: result, files, tools used. */
+  reportInChat: boolean
   maxTotalCostUsd: number | null
 }
 
