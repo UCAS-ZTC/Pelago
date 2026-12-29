@@ -2532,6 +2532,14 @@
         "missing_secret": "No password or key is saved for this server.",
         "lost": "The connection to the server broke off."
       },
+      "refused": {
+        "address": "Check the address: it has to be complete, start with https:// and hold no password.",
+        "server": "Check the address, the port and the account of the server.",
+        "secret": "The password or key is missing or does not fit. Enter it again.",
+        "words": "Something that looks like a password stands in the name or under “How to use it”. Employees read that; take it out.",
+        "run": "Something in these settings looks like a password that was not recognized. Fill it in yourself, or leave it to an employee.",
+        "gone": "This tool was removed meanwhile. Add it again."
+      },
       "page": {
         "title": "Tools and keys",
         "desc": "Servers, web services and accounts that employees may use for their work. Passwords and keys are stored encrypted on this computer; employees and AI models never see them. Bank cards, payment PINs and wallet phrases are not accepted.",

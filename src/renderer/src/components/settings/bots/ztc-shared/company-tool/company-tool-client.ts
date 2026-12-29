@@ -14,13 +14,20 @@ import { secretsInDraft, withKeptCodes, type LocalSecrets } from './pasted-tool'
 // Starting a tool server or reaching a far machine for the first time can take a while.
 const TRY_TIMEOUT_MS = 120_000
 
-export function tryCompanyTool(tool: {
+export async function tryCompanyTool({
+  id,
+  kind
+}: {
   id: string
   kind: PelagoCompanyToolKind
 }): Promise<PelagoCompanyToolSaved['tried']> {
-  return callRuntimeRpc(ownBotHost().target, PELAGO_COMPANY_TOOL_TRY_METHOD, tool, {
-    timeoutMs: TRY_TIMEOUT_MS
-  })
+  const { tried } = await callRuntimeRpc<Pick<PelagoCompanyToolSaved, 'tried'>>(
+    ownBotHost().target,
+    PELAGO_COMPANY_TOOL_TRY_METHOD,
+    { id, kind },
+    { timeoutMs: TRY_TIMEOUT_MS }
+  )
+  return tried
 }
 
 /** Hands the secrets of the draft to the vault, then saves it with their codes. */
@@ -33,12 +40,13 @@ export async function saveCompanyTool(
   const refs = await keepSecrets([...used.values()], hosts)
   try {
     const kept: PelagoCompanyToolDraft = JSON.parse(withKeptCodes(JSON.stringify(draft), used, refs))
-    return await callRuntimeRpc<PelagoCompanyToolSaved>(
+    const { tool } = await callRuntimeRpc<{ tool: PelagoCompanyToolSaved }>(
       ownBotHost().target,
       PELAGO_COMPANY_TOOL_SAVE_METHOD,
       { draft: kept },
       { timeoutMs: TRY_TIMEOUT_MS }
     )
+    return tool
   } catch (error) {
     dropKeptSecrets([...refs.values()])
     throw error

@@ -2,6 +2,7 @@
 // "Add a tool" as an owner uses it: paste, look, save, try; or hand it to an employee.
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PELAGO_COMPUTER_PROBLEMS } from '../../../../../../../shared/ztc-bots/pelago-computer-words'
 import type { PelagoCredentialVaultSummary } from '../../../../../../../shared/ztc-bots/pelago-credential-vault-schema'
 import { AddCompanyToolDialog } from './AddCompanyToolDialog'
 
@@ -68,8 +69,8 @@ beforeEach(() => {
     return method === 'bots.vault.keepSecrets'
       ? { refs: secrets?.map(() => `k${next++}vault0`) }
       : method === 'bots.companyTool.save'
-        ? { id: 'v_1', kind: draft?.kind, name: draft?.name, tried: { ok: true, words: 'Signed in.' } }
-        : { ok: true, words: 'Signed in again.' }
+        ? { tool: { id: 'v_1', kind: draft?.kind, name: draft?.name, tried: { ok: true, words: 'Signed in.' } } }
+        : { tried: { ok: true, words: 'Signed in again.' } }
   })
 })
 afterEach(() => {
@@ -204,14 +205,14 @@ it('drops the kept secret when saving is refused, and saves on the second go', a
   const usual = mocks.rpc.getMockImplementation()!
   mocks.rpc.mockImplementation(async (target, method, params) => {
     if (method === 'bots.companyTool.save') {
-      throw new Error('There is a tool of this name already.')
+      throw new Error('"address": must start with https://: a key is not sent over an open connection.')
     }
     return usual(target, method, params)
   })
   open()
   paste(`agent:${WORD}@203.0.113.7:22022`)
   press('Save and try once')
-  await screen.findByText('There is a tool of this name already.')
+  await screen.findByText(/^Check the address: it has to be complete/)
   expect(sent('bots.vault.dropKeptSecrets')).toEqual([{ refs: ['k0vault0'] }])
   mocks.rpc.mockImplementation(usual)
   press('Save and try once')
@@ -223,13 +224,7 @@ it('says in the language of the app why a try failed, and changes the same tool 
   mocks.rpc.mockImplementation(async (target, method, params) => {
     const answer = await usual(target, method, params)
     return method === 'bots.companyTool.save'
-      ? {
-          ...answer,
-          tried: {
-            ok: false,
-            words: 'The server did not accept the account, the password or the key. Check them, then save them again.'
-          }
-        }
+      ? { tool: { ...answer.tool, tried: { ok: false, words: PELAGO_COMPUTER_PROBLEMS.refused } } }
       : answer
   })
   open()

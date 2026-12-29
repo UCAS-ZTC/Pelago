@@ -82,12 +82,14 @@ it('asks before it deletes, and opens the change', async () => {
 })
 
 it('explains another machine at the address, and trusts it only when told so', async () => {
-  mocks.rpc.mockResolvedValueOnce({ ok: false, words: PELAGO_COMPUTER_PROBLEMS.host_key_changed })
+  mocks.rpc.mockResolvedValueOnce({
+    tried: { ok: false, words: PELAGO_COMPUTER_PROBLEMS.host_key_changed }
+  })
   show()
   press('Try it once')
   expect((await screen.findByRole('alert')).textContent).toContain('Another machine answers')
   expect(mocks.rpc).toHaveBeenCalledTimes(1)
-  mocks.rpc.mockResolvedValue({ ok: true, words: 'Signed in.' })
+  mocks.rpc.mockResolvedValue({ tried: { ok: true, words: 'Signed in.' } })
   press('I reinstalled it, trust it again')
   await screen.findByText('Signed in.')
   expect(mocks.rpc.mock.calls[1]).toEqual([

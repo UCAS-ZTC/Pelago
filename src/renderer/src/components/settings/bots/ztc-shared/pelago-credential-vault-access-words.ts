@@ -13,7 +13,7 @@ export function vaultAccessWords(
   t: Translate
 ): { isShared: boolean; text: string } {
   const isUsable = Boolean(
-    entry.computer || (entry.proxy?.enabled && entry.proxy.allowedHosts.length > 0)
+    entry.computer || entry.toolServer || (entry.proxy?.enabled && entry.proxy.allowedHosts.length > 0)
   )
   if (entry.visibility === 'all_bots') {
     return {

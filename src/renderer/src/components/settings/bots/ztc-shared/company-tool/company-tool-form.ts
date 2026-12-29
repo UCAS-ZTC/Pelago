@@ -36,7 +36,8 @@ export function finishedTool(
     ...form.draft,
     name: form.draft.name.trim(),
     forWhom,
-    howToUse: howToUse || undefined
+    // On a saved tool nothing said keeps the old text, an empty one takes it away.
+    howToUse: howToUse || (form.draft.id ? '' : undefined)
   }
   if (!form.typedSecret.trim() || draft.kind === 'tool_server') {
     return { draft, secrets: read }

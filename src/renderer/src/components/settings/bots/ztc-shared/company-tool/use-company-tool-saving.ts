@@ -7,6 +7,7 @@ import type {
 } from '../../../../../../../shared/ztc-bots/pelago-company-tool'
 import { formatPelagoVaultError } from '../pelago-credential-vault-errors'
 import { saveCompanyTool, tryCompanyTool } from './company-tool-client'
+import { companyToolRefusal } from './company-tool-refusal'
 import type { LocalSecrets } from './pasted-tool'
 
 export type FinishedTool = { draft: PelagoCompanyToolDraft; secrets: LocalSecrets }
@@ -37,7 +38,12 @@ async function saveInTurn(
       const before = done.get(index)
       done.set(
         index,
-        await saveCompanyTool(before ? { ...draft, id: before.id } : draft, secrets, hosts)
+        await saveCompanyTool(
+          // An emptied text has to be sent, else the old one stays.
+          before ? { ...draft, id: before.id, howToUse: draft.howToUse ?? '' } : draft,
+          secrets,
+          hosts
+        )
       )
     }
     return { done }
@@ -71,14 +77,7 @@ export function useCompanyToolSaving(onSaved: () => void | Promise<void>): Compa
     setError(null)
     const { done, caught } = await saveInTurn(tools, hosts, saved)
     busyRef.current = false
-    const refusal =
-      caught === undefined
-        ? null
-        : formatPelagoVaultError(
-            caught,
-            t,
-            t('pelago.companyTool.saveFailed', 'It could not be saved.')
-          )
+    const refusal = caught === undefined ? null : companyToolRefusal(caught, t)
     if (done.size > saved.size || !refusal) {
       await Promise.resolve(onSaved()).catch(() => undefined)
     }
