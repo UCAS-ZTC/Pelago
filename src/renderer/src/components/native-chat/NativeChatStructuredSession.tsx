@@ -48,7 +48,7 @@ import { NativeChatDockTranscript } from './pane/dock/NativeChatDock'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
 import { useNativeChatStructuredComposerTransport } from '@/components/native-chat/composer/submit/use-native-chat-structured-composer-transport'
 import { useNativeChatHarnessSwitch } from '@/components/native-chat/session/options/structured/use-native-chat-harness-switch'
-import { effectiveChatModelFabric } from '@/components/native-chat/session/options/structured/effective-chat-model-fabric'
+import { chatModelFabricOf } from '@/components/native-chat/session/options/structured/effective-chat-model-fabric'
 import { NativeChatStructuredComposerTabStrips } from '@/components/native-chat/pane/actions/NativeChatStructuredComposerTabStrips'
 import { nativeChatPaneHeader } from '@/components/native-chat/pane/actions/NativeChatPaneHeader'
 import { NativeChatWorkerAutoCloseBanner } from '@/components/native-chat/worker-lifetime/NativeChatWorkerAutoCloseBanner'
@@ -162,12 +162,11 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     viewState.kind === 'empty' ? 'hero' : 'strip',
     sessionActive
   )
-  const { isVisible, isFocusedGroup } = props
   const surface = useNativeChatSurface({
     tabId: props.tabId,
     sessionId: props.sessionId,
-    isVisible,
-    isFocusedGroup,
+    isVisible: props.isVisible,
+    isFocusedGroup: props.isFocusedGroup,
     composerRef,
     questionAnswerInputRef,
     transcriptRef: submits.messageListRef,
@@ -236,12 +235,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     composerError,
     install,
     sessionActive,
-    modelFabric: effectiveChatModelFabric({
-      activeModelFabric: hostExecution.modelFabric,
-      activeAgent,
-      activeModel: hostExecution.model,
-      bot: chatBot ?? pageBot
-    }),
+    modelFabric: chatModelFabricOf(hostExecution, activeAgent, chatBot ?? pageBot),
     hostSendGate,
     hostNotice: botServerDown ? null : hostNotice,
     kickoffSignIn: bot.signInOwed

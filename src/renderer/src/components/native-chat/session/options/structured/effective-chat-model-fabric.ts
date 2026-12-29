@@ -23,3 +23,16 @@ export function effectiveChatModelFabric(chat: {
     (!model || model === bot.modelFabric.modelId || model === bot.launch?.model)
   return inherits ? (bot.modelFabric ?? null) : null
 }
+
+/** The same for a chat without a switch in progress, from what its host says of it. */
+export const chatModelFabricOf = (
+  execution: { modelFabric?: ModelFabricSelectionRef | null; model?: string | null },
+  activeAgent: string,
+  bot: Pick<Bot, 'agent' | 'launch' | 'modelFabric'> | null
+): ModelFabricSelectionRef | null =>
+  effectiveChatModelFabric({
+    activeModelFabric: execution.modelFabric,
+    activeAgent,
+    activeModel: execution.model,
+    bot
+  })
