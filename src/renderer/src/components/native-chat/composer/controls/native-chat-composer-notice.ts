@@ -23,12 +23,14 @@ export type NativeChatComposerNotice = NativeChatComposerNoticeContent & {
     /** Shown before the button, e.g. a failed run's chip. */
     status?: React.ReactNode
   }
+  /** The other way out, beside `action`. */
+  otherAction?: { label: string; onClick: () => void }
   onDismiss?: () => void
   /** A not-signed-in notice: one neutral line whose own button signs in. */
   signIn?: NativeChatSignInNoticeView
   /** The host's fuller words under a sign-in notice, collapsed so the notice stays one line. */
   signInDetails?: string
-} & ({ kind: 'error' | 'attachment' | 'device' } | { kind: 'host'; tone: 'warning' | 'muted' })
+} & ({ kind: 'error' | 'attachment' | 'device' | 'kept' } | { kind: 'host'; tone: 'warning' | 'muted' })
 
 /** Keep external errors apart from headline; localErrorIsOrcaWords identifies already-worded renderer errors. */
 export function nativeChatNoticeFromError(
