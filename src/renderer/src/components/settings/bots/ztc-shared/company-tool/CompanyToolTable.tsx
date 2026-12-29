@@ -104,10 +104,11 @@ export function CompanyToolTable({
           </span>
         </div>
         {rows.map((tool) => {
-          const entry = entryById.get(tool.id) ?? null
+          // A tool server has an id of its own list.
+          const entry = tool.kind === 'tool_server' ? null : (entryById.get(tool.id) ?? null)
           return (
             <CompanyToolTableRow
-              key={tool.id}
+              key={`${tool.kind}:${tool.id}`}
               tool={tool}
               entry={entry}
               readAt={readAt}
