@@ -18,6 +18,7 @@ export const PELAGO_APPROVAL_REQUEST_KINDS = [
   'a2a_invoke',
   'pipeline_gate',
   'memory_notes',
+  'company_tool',
   'org_change'
 ] as const
 
@@ -42,7 +43,8 @@ const KIND_BY_ACTION: Partial<Record<PelagoGovernanceAction, PelagoApprovalReque
   'exec.vault_proxy': 'vault_proxy',
   'exec.browser_action': 'browser_action',
   'exec.a2a_invoke': 'a2a_invoke',
-  'pipeline.gate_approval': 'pipeline_gate'
+  'pipeline.gate_approval': 'pipeline_gate',
+  'company_tool.save': 'company_tool'
 }
 
 /** One plain sentence per request; i18n key `ztc.org.approvalAsk.<kind>`. */
@@ -62,6 +64,7 @@ export const PELAGO_APPROVAL_ASK_COPY: Record<PelagoApprovalRequestKind, string>
   a2a_invoke: '{{actor}} wants to hand a task to an external team',
   pipeline_gate: '{{actor}} asks whether a workflow may continue',
   memory_notes: '{{actor}} suggests saving work experience to memory',
+  company_tool: '{{actor}} asks to add a tool that employees of the company can use',
   org_change: '{{actor}} asks to change company settings'
 }
 

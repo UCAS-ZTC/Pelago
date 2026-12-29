@@ -466,6 +466,7 @@
         "a2a_invoke": "{{actor}} wants to hand a task to an external team",
         "pipeline_gate": "{{actor}} asks whether a workflow may continue",
         "org_change": "{{actor}} asks to change company settings",
+        "company_tool": "{{actor}} asks to add a tool that employees of the company can use",
         "memory_notes": "{{actor}} suggests saving work experience to memory"
       },
       "approvalEffect": {
@@ -488,6 +489,7 @@
         "org_change": "The change takes effect right away.",
         "rejectExec": "Nothing runs. {{actor}} is told you rejected it, together with your note.",
         "rejectChange": "Nothing is changed.",
+        "company_tool": "It is saved and tried right away. The employees you allow can use it from then on; none of them sees the password or key.",
         "memory_notes": "The notes are added to the memory. You can undo it from the audit log.",
         "rejectNotes": "Nothing is saved, and the same notes are not suggested again for 30 days."
       },
@@ -577,6 +579,7 @@
         "pipeline.toggle": "Toggle Workflow",
         "pipeline.delete": "Delete Workflow",
         "pipeline.gate_approval": "Decide whether a workflow continues",
+        "company_tool.save": "Save a tool for the company",
         "im.outbound_file_blocked": "Blocked IM Outbound File",
         "exec.file_write": "Write Project / Shared File",
         "exec.file_delete": "Delete File",

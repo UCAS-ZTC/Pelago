@@ -3191,6 +3191,7 @@
         "pipeline.toggle": "启停工作流程",
         "pipeline.delete": "删除工作流程",
         "pipeline.gate_approval": "确认工作流程是否继续",
+        "company_tool.save": "保存公司工具",
         "im.outbound_file_blocked": "已拦截 IM 外发文件",
         "exec.file_write": "写入项目 / 共享文件",
         "exec.file_delete": "删除文件",
@@ -3227,6 +3228,7 @@
         "a2a_invoke": "{{actor}} 想把任务交给外部团队",
         "pipeline_gate": "{{actor}} 请你确认工作流程是否继续",
         "org_change": "{{actor}} 申请修改公司设置",
+        "company_tool": "{{actor}} 想添加一个公司工具，供员工使用",
         "memory_notes": "{{actor}} 建议把工作经验写进记忆"
       },
       "approvalEffect": {
@@ -3249,6 +3251,7 @@
         "org_change": "这项变更会立即生效。",
         "rejectExec": "不会执行。{{actor}}会收到驳回结果和你填写的备注。",
         "rejectChange": "不会做任何改动。",
+        "company_tool": "会立即保存并试用一次。之后你允许的员工都能使用，但没有人能看到密码或密钥。",
         "memory_notes": "这些内容会写进记忆，员工以后工作时会用上。可以在变更记录里撤销。",
         "rejectNotes": "什么都不保存，30 天内不再建议同样的内容。"
       },
