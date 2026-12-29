@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from '../../../../shared/bot-types'
 import type * as BotHomeModule from '../../../bots/bot-home'
+import type { PelagoModelChange } from '../../../../shared/ztc-bots/pelago-model-change'
 
 const mocks = vi.hoisted(() => ({
   authorizePelagoGovernance: vi.fn(),
@@ -21,6 +22,10 @@ vi.mock('../../../bots/pelago-org/pelago-governance-runtime-auth', () => ({
 }))
 vi.mock('../../../bots/pelago-org/pelago-department-mutations', () => ({
   applyDepartmentMemberAssign: (...args: unknown[]) => mocks.applyDepartmentMemberAssign(...args)
+}))
+vi.mock('../../../bots/pelago-model-routing/pelago-model-registry-store', async (original) => ({
+  ...(await original<object>()),
+  readModelCatalogOverrides: async () => []
 }))
 vi.mock('../../../bots/bot-paused-mail', () => ({
   releaseHeldBotMail: (...args: unknown[]) => mocks.releaseHeldBotMail(...args)
@@ -462,5 +467,56 @@ describe('bots.create governance wiring & pelago-org-configure-method lifecycle 
         forceRestart: true
       })
     )
+  })
+
+  it('shows the default model before and after in a dry run and in the request for approval', async () => {
+    const chief = makeBot('chief-1', 'Chief', { org: { role: 'chief', managerBotId: null } })
+    const worker = makeBot('bot-worker', 'Worker', {
+      agent: 'claude',
+      launch: { model: 'claude-haiku-4-5', options: { effort: 'high' } },
+      launchByAgent: { codex: { model: 'gpt-kept' } }
+    })
+    const proposals: { summary: string; payloadJson: string }[] = []
+    const runtime = {
+      bots: { list: () => [chief, worker], update: vi.fn() },
+      pelagoOrg: {
+        createProposal: async (input: { summary: string; payloadJson: string }) => {
+          proposals.push(input)
+          return { proposalId: 'P-1' }
+        }
+      }
+    }
+    mocks.authorizePelagoGovernance.mockResolvedValue({
+      verdict: 'propose',
+      actorKind: 'bot',
+      actorBot: chief,
+      authorizedByBotId: null,
+      delegationId: null
+    })
+    const configure = (change: Record<string, unknown>) =>
+      PELAGO_CONFIGURE_BOT_METHOD.handler(
+        { botId: 'bot-worker', ...change } as never,
+        { runtime } as never
+      ) as Promise<{ predictedEffect?: string; modelChange?: PelagoModelChange }>
+
+    const launch = { model: 'claude-opus-4-6' }
+    const dry = await configure({ launch, dryRun: true })
+    expect(dry.predictedEffect).toBe('approval')
+    expect(dry.modelChange?.before).toMatchObject({ agent: 'claude', model: 'claude-haiku-4-5', effort: 'high' })
+    expect(dry.modelChange?.after).toMatchObject({ agent: 'claude', model: 'claude-opus-4-6' })
+    // The change replaces the whole choice, so the effort goes too, and the reader sees it.
+    expect(dry.modelChange?.summary).toBe(
+      'Claude / claude-haiku-4-5 (economy, effort high) -> Claude / claude-opus-4-6 (frontier, effort not set)'
+    )
+    expect(proposals).toEqual([])
+
+    await configure({ launch })
+    expect(proposals[0]!.summary).toContain(dry.modelChange!.summary)
+    expect(JSON.parse(proposals[0]!.payloadJson)).toMatchObject({ launch, modelChange: dry.modelChange })
+
+    // Another agent brings back the model kept for it.
+    expect((await configure({ agent: 'codex', dryRun: true })).modelChange?.after.model).toBe('gpt-kept')
+    expect(await configure({ paused: true, dryRun: true })).not.toHaveProperty('modelChange')
+    expect(runtime.bots.update).not.toHaveBeenCalled()
   })
 })

@@ -2812,7 +2812,8 @@
         "doTitle": "2. 要做什么？",
         "containsRequired": "请填写要在结果里找的文字。",
         "cooldownSeconds": "再次运行前至少隔几秒",
-        "maxDepthHint": "防止规则互相触发停不下来。"
+        "maxDepthHint": "防止规则互相触发停不下来。",
+        "cooldownHint": "这段时间内同样的事再次发生，只记录，不再执行。填 0 表示不等待。"
       },
       "filterAlerts": "告警与失败",
       "filterNormal": "正常",
@@ -2858,7 +2859,7 @@
       "did": {
         "ownFailure": "出问题的就是这位员工自己，所以没有叫他来查。",
         "alreadyDone": "这条规则已经处理过这件事，没有重复执行。",
-        "justDone": "刚处理过同样的事，{{seconds}} 秒内不再重复。",
+        "justDone": "这条规则不到 {{seconds}} 秒前刚运行过，所以这次没有执行。如果仍要执行，请点“重新执行”。",
         "tooManySteps": "规则一条接一条触发得太多，Pelago 在这里停下了。",
         "sent": "已发到{{name}}的对话。",
         "newChat": "已和{{name}}新开一个对话。",
@@ -2873,7 +2874,8 @@
         "employeePaused": "{{name}}已被暂停，没有叫到。",
         "allRules": "全部规则",
         "taskGone": "那个定时任务已经不在了。请在规则里换一个。",
-        "workflowGone": "那个工作流程已经不在了。请在规则里换一个。"
+        "workflowGone": "那个工作流程已经不在了。请在规则里换一个。",
+        "noChart": "那张卡片上还没有图表。请让员工加一个图表，或在规则里换一张卡片。"
       },
       "lastError": "上次没有成功：{{reason}}"
     },
@@ -3234,7 +3236,8 @@
         "ifRejected": "驳回后",
         "matter": "整件事",
         "manager": "主管意见",
-        "purpose": "用途"
+        "purpose": "用途",
+        "model": "模型"
       },
       "matter": {
         "approve": "批准这件事",
@@ -3666,7 +3669,11 @@
         "pipeline": "流程：{{name}}",
         "group": "群聊 {{name}}"
       },
-      "founderIsYou": "你"
+      "founderIsYou": "你",
+      "modelChange": {
+        "noModel": "未指定模型",
+        "notSet": "未设置"
+      }
     },
     "rail": {
       "home": "总控",

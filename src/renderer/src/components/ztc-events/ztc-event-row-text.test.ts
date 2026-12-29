@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { translateZh as t } from '@/i18n/catalog-translate.test-fixture'
-import { dispatchErrorWords } from './ztc-event-dispatch-words'
+import { dispatchErrorWords, dispatchSummaryWords } from './ztc-event-dispatch-words'
+import { createInitialRuleDraft } from './ZtcEventRulePresets'
 import {
   eventResultPreview,
   eventSourceName,
@@ -119,5 +120,28 @@ describe('one line of the event history', () => {
     expect(preview({ step: 'ep-1', value: 94.2, runId: 'r1' })).toBe('step: ep-1 \u00b7 value: 94.2')
     expect(preview({ ok: false, checksCount: 3 }, 'local.pr.checks_finished')).toBe('有检查没通过。')
     expect(preview({ ok: true, total: 3 }, 'delegation.batch.completed')).toBe('这一批共 3 个任务')
+  })
+
+  it('says why a rule held back, for records with and without the longer reason', () => {
+    for (const summary of [
+      'cooldown_active (30000ms)',
+      'cooldown_active (30000ms): this rule already ran for the same subject less than 30 s ago, so it did nothing this time.'
+    ]) {
+      expect(dispatchSummaryWords(summary, t)).toBe(
+        '这条规则不到 30 秒前刚运行过，所以这次没有执行。如果仍要执行，请点“重新执行”。'
+      )
+    }
+  })
+
+  it('says in plain words that a card has no chart', () => {
+    expect(dispatchErrorWords('Card "brief" has no chart yet. `pelago bot card patch` adds one.', t)).toContain(
+      '还没有图表'
+    )
+  })
+
+  it('starts a new rule with a wait of 30 seconds and keeps the wait of a saved one', () => {
+    expect(createInitialRuleDraft(null, 'ada', t).cooldownMs).toBe(30_000)
+    const saved = { ...createInitialRuleDraft(null, 'ada', t), id: 'r', cooldownMs: 0 }
+    expect(createInitialRuleDraft(saved as never, 'ada', t).cooldownMs).toBe(0)
   })
 })

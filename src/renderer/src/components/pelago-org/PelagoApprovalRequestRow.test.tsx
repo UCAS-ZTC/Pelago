@@ -248,4 +248,32 @@ describe('PelagoApprovalRequestRow', () => {
       `Read Protected File · ${PROTECTED_PATH}`
     )
   })
+
+  it('shows the old and the new model of an employee whose default model would change', () => {
+    const request = (payload: Record<string, unknown>) =>
+      sensitiveReadProposal({
+        action: 'bot.configure',
+        targetId: 'bot-qa',
+        summary: 'Configure QA (default model: old -> new)',
+        reason: null,
+        payloadJson: JSON.stringify({ botId: 'bot-qa', ...payload })
+      })
+    renderRow(
+      request({
+        modelChange: {
+          before: { agent: 'pelago-direct', providerId: 'prov-1', model: 'deepseek-chat', effort: 'high' },
+          after: { agent: 'claude', model: 'claude-sonnet-4-6' }
+        }
+      })
+    )
+    expect(
+      screen.getByText(
+        'Pelago Direct / prov-1 / deepseek-chat (Effort: high) -> Claude / claude-sonnet-4-6 (Effort: not set)'
+      )
+    ).toBeTruthy()
+    cleanup()
+    // A request from before this was recorded, or one that keeps the model.
+    renderRow(request({ paused: true }))
+    expect(screen.queryByText('Model')).toBeNull()
+  })
 })

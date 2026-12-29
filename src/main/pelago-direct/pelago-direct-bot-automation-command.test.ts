@@ -57,6 +57,7 @@ describe('an employee sets a reminder in the owner\'s chat', () => {
   it('leaves an event rule to the host, which asks once if it must', () => {
     for (const command of [
       'pelago event rules upsert --name "\u5907\u4efd\u5b8c\u6210" --on backup.done --wake-bot \u6d4b\u8bd5\u603b\u52a9 --prompt "\u544a\u8bc9\u4e3b\u4eba\u3002" --reason "asked" --json',
+      'pelago event rules upsert --name Backup --on backup.done --wake-bot Ada --prompt Look --cooldown 60',
       'pelago event rules toggle rule-2052b2f4 --enabled false',
       'pelago event rules remove rule-2052b2f4'
     ]) {

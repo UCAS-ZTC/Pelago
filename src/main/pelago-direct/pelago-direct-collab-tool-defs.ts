@@ -200,7 +200,7 @@ export const PELAGO_DIRECT_COLLAB_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'dashboard_card_upsert',
     description:
-      'Create or update a live executive Briefing Dashboard card visible to the owner on the Company Mode Home page.',
+      'Create or update a live executive Briefing Dashboard card visible to the owner on the Company Mode Home page. It writes text and metrics; for a chart, add points to the saved card with the shell command `pelago bot card patch <card-id> --series <id> --x <label> --y <num> --create-chart`. Saving a card again replaces all of it, its charts too.',
     inputSchema: {
       type: 'object',
       properties: {

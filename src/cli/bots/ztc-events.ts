@@ -16,6 +16,13 @@ import { RuntimeClientError } from '../runtime/connection/types'
 import { callBots } from './bot'
 import { pelagoCliBotCaller } from './pelago-governance'
 import { buildInlineEventRuleSpec } from './pelago-inline-event-rule'
+import {
+  formatEmittedEvent,
+  formatEventRuleList,
+  formatSavedEventRule,
+  readCooldownFlag,
+  type SavedEventRuleAnswer
+} from './ztc-event-rule-text'
 import { formatLocalTime } from '../output/local-time'
 
 const READONLY_RULE_EXPORT_KEYS = new Set([
@@ -127,26 +134,12 @@ export const ZTC_EVENT_HANDLERS: Record<string, CommandHandler> = {
         ...(correlationId ? { correlationId } : {})
       }
     )
-    printResult(
-      res,
-      json,
-      ({ event, dispatches }) =>
-        `Emitted ${event.type} (${event.eventId}, correlation ${event.correlationId}) -> ${dispatches.length} dispatch(es).`
-    )
+    printResult(res, json, formatEmittedEvent)
   },
 
   'event rules list': async ({ client, json }) => {
     const res = await callBots<{ rules: ZtcEventRule[] }>(client, 'events.rules.list', {})
-    printResult(res, json, ({ rules }) =>
-      rules.length === 0
-        ? 'No event rules configured.'
-        : rules
-            .map(
-              (r) =>
-                `${r.enabled ? '[ON] ' : '[OFF]'}${r.circuitBroken ? ' [TRIPPED]' : ''} ${r.id} — ${r.name} (${r.eventTypes.join(', ')}) [${r.routes.length} routes]`
-            )
-            .join('\n')
-    )
+    printResult(res, json, formatEventRuleList)
   },
 
   'event rules upsert': async ({ flags, client, json }) => {
@@ -155,20 +148,14 @@ export const ZTC_EVENT_HANDLERS: Record<string, CommandHandler> = {
     const spec = file
       ? stripReadonlyRuleFields(parseJsonObj(await readTextOrStdin(file, '--file'), '--file'))
       : buildInlineEventRuleSpec(flags)
-    const res = await callBots<{
-      rule: ZtcEventRule | null
-      pendingApproval?: boolean
-      proposal?: { proposalId: string }
-    }>(client, 'events.rules.upsert', {
+    const cooldownMs = readCooldownFlag(flags)
+    const res = await callBots<SavedEventRuleAnswer>(client, 'events.rules.upsert', {
       ...spec,
+      ...(cooldownMs !== undefined ? { cooldownMs } : {}),
       ...pelagoCliBotCaller(),
       ...(reason ? { reason } : {})
     })
-    printResult(res, json, ({ rule, pendingApproval, proposal }) =>
-      pendingApproval
-        ? `Queued event rule change for owner approval (${proposal?.proposalId ?? 'pending'}).`
-        : `Saved event rule "${rule?.name ?? 'rule'}" (${rule?.id ?? ''}).`
-    )
+    printResult(res, json, formatSavedEventRule)
   },
 
   'event rules toggle': async ({ flags, client, json }) => {

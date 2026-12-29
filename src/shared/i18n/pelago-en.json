@@ -233,7 +233,8 @@
         "containsRequired": "Enter the text to look for in the result.",
         "cooldownSeconds": "Seconds to wait before it runs again",
         "maxDepth": "Max triggers in a row",
-        "maxDepthHint": "Stops rules from triggering each other endlessly."
+        "maxDepthHint": "Stops rules from triggering each other endlessly.",
+        "cooldownHint": "If the same thing happens again in this time, it is recorded and nothing else is done. 0 means no wait."
       },
       "webhook": {
         "hide": "Hide",
@@ -304,7 +305,7 @@
       "did": {
         "ownFailure": "This employee had the problem, so they were not asked to look into it.",
         "alreadyDone": "This rule already ran for the same event.",
-        "justDone": "The same thing was handled a moment ago, so nothing was done for {{seconds}} seconds.",
+        "justDone": "This rule ran less than {{seconds}} seconds ago, so it did nothing this time. To run it anyway, choose Run again.",
         "tooManySteps": "Too many rules started each other, so Pelago stopped here.",
         "sent": "Sent to the chat of {{name}}.",
         "newChat": "Started a new chat with {{name}}.",
@@ -319,7 +320,8 @@
         "employeePaused": "{{name}} is paused and was not asked.",
         "allRules": "All rules",
         "taskGone": "That scheduled task is no longer here. Choose another one in the rule.",
-        "workflowGone": "That workflow is no longer here. Choose another one in the rule."
+        "workflowGone": "That workflow is no longer here. Choose another one in the rule.",
+        "noChart": "That card has no chart yet. Ask an employee to add one, or choose another card in the rule."
       },
       "lastError": "Last time it failed: {{reason}}"
     },
@@ -486,7 +488,8 @@
         "ifRejected": "If rejected",
         "matter": "Whole matter",
         "manager": "Manager",
-        "purpose": "Purpose"
+        "purpose": "Purpose",
+        "model": "Model"
       },
       "matter": {
         "approve": "Approve this matter",
@@ -707,7 +710,11 @@
         "pipeline": "Workflow: {{name}}",
         "group": "Group chat {{name}}"
       },
-      "founderIsYou": "You"
+      "founderIsYou": "You",
+      "modelChange": {
+        "noModel": "no model chosen",
+        "notSet": "not set"
+      }
     },
     "modelRegistry": {
       "ownerOnlyFootnote": "Only you can edit model tiers and rules. Employees can view allowed models but cannot change them.",

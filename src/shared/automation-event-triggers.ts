@@ -231,6 +231,20 @@ export function hasAutomationSchedule(automation: Pick<Automation, 'dtstart'>): 
   return automation.dtstart < EVENT_ONLY_SCHEDULE.dtstart
 }
 
+/** When it runs next by time: a one-time reminder, or a wait with a deadline, at that time. Null when only an
+ *  event starts it or it is off. Never read `nextRunAt` itself for those: it is the placeholder's. */
+export function automationNextRunAt(
+  automation: Pick<Automation, 'enabled' | 'once' | 'dtstart' | 'nextRunAt'>
+): number | null {
+  if (!automation.enabled) {
+    return null
+  }
+  if (automation.once) {
+    return automation.once.by ?? null
+  }
+  return hasAutomationSchedule(automation) ? automation.nextRunAt : null
+}
+
 /** Nothing but its webhook starts it, so the automation can't outlive the webhook. */
 export function webhookIsOnlyStart(automation: Pick<Automation, 'on' | 'dtstart'>): boolean {
   return (

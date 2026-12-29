@@ -182,6 +182,7 @@ export const ZTC_BOTS_CARDS_METHODS = [
         status: params.status,
         subtitle: params.subtitle,
         maxPoints: params.maxPoints,
+        createChart: params.createChart,
         updatedByBotId: callerBotId
       })
       return { card }

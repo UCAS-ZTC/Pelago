@@ -260,4 +260,66 @@ describe('ZtcCardsStore', () => {
       )
     ).toThrow(/maximum of 8 series/i)
   })
+
+  it('says a card has no chart and how to add one, and adds it only when asked', () => {
+    const { store } = openTempStore()
+    const text = { type: 'markdown' as const, content: 'Only text' }
+    store.upsert({ cardId: 'brief', ownerBotId: 'bot-a', title: 'Brief', blocks: [text] })
+    const point = { cardId: 'brief', ownerBotId: 'bot-a', seriesId: 'sales', x: 'Mon', y: 4 }
+
+    expect(() => store.patchPoint(point)).toThrow(
+      /^Card "brief" has no chart yet\. `pelago bot card patch brief --series sales --x <label> --y <number> --create-chart` adds a line chart/
+    )
+    expect(() => store.patchPoint({ ...point, blockId: 'week' })).toThrow(/has no chart yet.*--block week --create-chart/)
+    expect(store.get('bot-a', 'brief')).toMatchObject({ version: 1, blocks: [text] })
+
+    const created = store.patchPoint({ ...point, seriesName: 'Sales', createChart: true })
+    expect(created.blocks).toEqual([
+      text,
+      {
+        type: 'chart',
+        id: 'chart',
+        chartType: 'line',
+        series: [{ id: 'sales', name: 'Sales', points: [{ x: 'Mon', y: 4 }] }]
+      }
+    ])
+    // Asking again uses the chart that is there now.
+    const next = store.patchPoint({ ...point, x: 'Tue', y: 5, createChart: true })
+    expect(next.blocks).toHaveLength(2)
+    expect(next.blocks[1]).toMatchObject({ series: [{ points: [{ x: 'Mon' }, { x: 'Tue' }] }] })
+  })
+
+  it('lists the chart blocks when the named one is wrong, and never takes another block for a chart', () => {
+    const { store } = openTempStore()
+    const chart = (id?: string) => ({
+      type: 'chart' as const,
+      ...(id ? { id } : {}),
+      chartType: 'bar' as const,
+      series: []
+    })
+    store.upsert({
+      cardId: 'kpi',
+      ownerBotId: 'bot-a',
+      title: 'KPI',
+      blocks: [chart('week'), chart(), { type: 'markdown', id: 'notes', content: 'n' }]
+    })
+    const point = { cardId: 'kpi', ownerBotId: 'bot-a', seriesId: 's', x: 'Mon', y: 1 }
+    expect(() => store.patchPoint({ ...point, blockId: 'month' })).toThrow(
+      'Card "kpi" has no chart block "month". Its chart blocks: "week", (one without an id).'
+    )
+    expect(() => store.patchPoint({ ...point, blockId: 'notes', createChart: true })).toThrow(
+      'Block "notes" on card "kpi" is not a chart.'
+    )
+    const added = store.patchPoint({ ...point, blockId: 'month', createChart: true })
+    expect(added.blocks[3]).toMatchObject({ type: 'chart', id: 'month', chartType: 'line' })
+  })
+
+  it('adds no chart to a card that is full', () => {
+    const { store } = openTempStore()
+    const blocks = Array.from({ length: 16 }, () => ({ type: 'markdown' as const, content: 'x' }))
+    store.upsert({ cardId: 'full', ownerBotId: 'bot-a', title: 'Full', blocks })
+    expect(() =>
+      store.patchPoint({ cardId: 'full', ownerBotId: 'bot-a', seriesId: 's', x: 'a', y: 1, createChart: true })
+    ).toThrow(/maximum of 16 blocks/)
+  })
 })

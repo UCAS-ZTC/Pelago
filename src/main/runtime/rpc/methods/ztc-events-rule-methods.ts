@@ -1,6 +1,6 @@
 // RPC methods for ZTC Event Engine rule CRUD (`events.rules.*`) with Pelago governance & audit hooks.
 import { ZtcEventRuleDeleteParams, ZtcEventRuleToggleParams, ZtcEventRuleUpsertParams } from '../../../../shared/ztc-events/ztc-event-schema'
-import type { ZtcEventRoute } from '../../../../shared/ztc-events/ztc-event-types'
+import { ZTC_EVENT_DEFAULT_COOLDOWN_MS, type ZtcEventRoute } from '../../../../shared/ztc-events/ztc-event-types'
 import {
   authorizePelagoGovernance,
   resolveCallerBotFromRpc
@@ -201,13 +201,15 @@ export const ZTC_EVENT_RULE_METHODS = [
         }
       )
       if (gate.verdict === 'propose') {
+        const cooldownMs = ruleInput.cooldownMs ?? prev?.cooldownMs ?? ZTC_EVENT_DEFAULT_COOLDOWN_MS
         const proposal = await queueOrAuditRule(context, gate, 'event_rule.upsert', {
           targetId: ruleInput.id ?? ruleInput.name,
           summary: `Upsert event rule "${ruleInput.name}"`,
           reason,
-          payload: ruleInput
+          // A new rule's sheet names its wait; an edit that names none keeps the one saved by then.
+          payload: prev ? ruleInput : { ...ruleInput, cooldownMs }
         })
-        return { rule: prev, pendingApproval: true, proposal }
+        return { rule: prev, pendingApproval: true, proposal, cooldownMs }
       }
       const rule = await context.runtime.ztcEvents.engine.upsertRule(ruleInput)
       if (gate.actorKind === 'bot') {

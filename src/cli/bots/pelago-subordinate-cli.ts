@@ -3,6 +3,7 @@ import {
   formatPelagoGovernanceMatrixText,
   type PelagoGovernanceMatrixResult
 } from '../../shared/ztc-bots/pelago-governance-matrix'
+import type { PelagoModelChange } from '../../shared/ztc-bots/pelago-model-change'
 import type { PelagoSubordinateInspectResult } from '../../shared/ztc-bots/pelago-subordinate-rw-contract'
 import { getOptionalStringFlag } from '../arguments/flags'
 import { readUtf8FlagFileSync } from '../arguments/read-flag-file'
@@ -24,27 +25,32 @@ export type StagedWriteCliResponse = {
   diffPreview?: string
   targetLabel?: string
   targetBotName?: string
+  /** The default model before and after; an older host sends none. */
+  modelChange?: Pick<PelagoModelChange, 'summary'>
 }
 
 export function formatStagedWriteCliOutput(
   val: StagedWriteCliResponse,
   fallbackApplied: string
 ): string {
+  const modelLine = val.modelChange ? `Default model: ${val.modelChange.summary}` : null
   if (val.dryRun) {
     const lines = [
       `[DRY-RUN] target=${val.targetBotName ?? val.bot?.name ?? 'bot'}${val.targetLabel ? ` (${val.targetLabel})` : ''} predictedEffect=${val.predictedEffect ?? 'unknown'}`,
+      ...(modelLine ? [modelLine] : []),
       ...(val.diffSummary ? [`Diff: ${val.diffSummary}`] : []),
       ...(val.diffPreview ? ['', val.diffPreview] : [])
     ]
     return lines.join('\n')
   }
   if (val.pendingApproval) {
-    return (
+    const queued =
       val.message ??
       `Staged version written and queued for founder approval (proposalId=${val.proposal?.proposalId ?? 'pending'}). It will take effect automatically upon approval.`
-    )
+    return modelLine ? `${queued}\n${modelLine}` : queued
   }
-  return val.diffSummary ? `${fallbackApplied} (${val.diffSummary})` : fallbackApplied
+  const applied = val.diffSummary ? `${fallbackApplied} (${val.diffSummary})` : fallbackApplied
+  return modelLine ? `${applied}\n${modelLine}` : applied
 }
 
 function formatEffectiveManager(org: PelagoSubordinateInspectResult['profile']['org']): string {

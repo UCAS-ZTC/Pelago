@@ -13,7 +13,7 @@ import {
   extractStagedWritePreview,
   PelagoStagedWriteDiffPreview
 } from './PelagoStagedWriteDiffPreview'
-import { describeApproval } from './pelago-approval-copy'
+import { approvalModelChange, describeApproval } from './pelago-approval-copy'
 import {
   extractExecutionProposalPreview,
   formatGovernanceDateTime,
@@ -73,6 +73,7 @@ export function PelagoApprovalRequestRow({
   const irreversible = isGovernanceProposalIrreversible(item)
   const display = formatGovernanceRecordDisplay(item, t)
   const about = describeApproval(item, irreversible, t)
+  const modelChange = approvalModelChange(item, t)
   const matterEffect = canApproveMatter ? about.matterEffect : null
   const sensitiveRead = about.kind === 'sensitive_read'
   const warn = irreversible || about.kind === 'build_script'
@@ -134,6 +135,9 @@ export function PelagoApprovalRequestRow({
           <Fact label={t('ztc.org.approvalField.subject', 'Request')}>
             <span>{subject}</span>
           </Fact>
+        ) : null}
+        {modelChange ? (
+          <Fact label={t('ztc.org.approvalField.model', 'Model')}>{modelChange}</Fact>
         ) : null}
         {about.cwd ? (
           <Fact label={t('ztc.org.approvalField.cwd', 'Folder')}>
