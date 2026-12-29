@@ -60,6 +60,7 @@ export async function execDirectVaultListCredentials(
       allowReadOnlyGraphql: item.proxy?.allowReadOnlyGraphql === true,
       ...(item.proxy?.mainCall ? { callMethod: item.proxy.mainCall.method, callAddress: item.proxy.mainCall.address } : {}),
       ...(item.standingCalls?.length ? { runsWithoutAsking: item.standingCalls.map((call) => `${call.method} ${call.address}`) } : {}),
+      ...(item.isToolServerKey ? { usedBy: 'the tools of this tool server (mcp__...); call those, not this entry' } : {}),
       ...(item.howToUse ? { howToUse: item.howToUse } : {}),
       oauth2Enabled: item.proxy ? isOAuth2VaultAuthScheme(item.proxy.authScheme) : false
     }

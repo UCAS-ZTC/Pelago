@@ -67,6 +67,11 @@ describe('a tool server started by a command', () => {
     expect(bench.listText()).not.toContain(key)
     expect(bench.listText()).toMatch(/\$\{vault:v_\w+\}/)
     await expect(bench.store.listEntries()).resolves.toMatchObject({ entries: [{ toolServer: { serverId: saved.id, host: null } }] })
+    // Employees see that the key belongs to the server's tools, and cannot send it anywhere themselves.
+    const [seen] = await bench.store.listAuthorizedMetadataForScope({ botId: 'bot-1', departmentIds: [] })
+    expect(seen).toMatchObject({ isToolServerKey: true })
+    const asked = await bench.store.resolveAuthorizedSecretForProxy({ entryRef: seen!.id, scope: { botId: 'bot-1', departmentIds: [] }, requireProxyEnabled: true })
+    expect(asked).toMatchObject({ ok: false, code: 'proxy_disabled' })
   })
 
   it('is one process of Pelago for the other engines, so no agent gets the key', async () => {

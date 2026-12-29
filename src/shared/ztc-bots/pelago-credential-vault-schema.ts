@@ -120,6 +120,8 @@ export type PelagoCredentialVaultBotMeta = {
   serviceName: string
   loginIdentifier: string
   url: string | null
+  /** The key of a tool server, which only that server's own tools use. */
+  isToolServerKey?: true
   howToUse?: string
   proxy?: PelagoVaultProxyConfig | null
   standingCalls?: PelagoVaultStandingCall[]

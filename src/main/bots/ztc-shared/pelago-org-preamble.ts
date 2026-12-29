@@ -113,7 +113,7 @@ export async function buildPelagoVaultMetadataSection(
     const proxyDesc =
       item.proxy?.enabled && item.proxy.allowedHosts.length > 0
         ? `, proxy=enabled(${item.proxy.authScheme}, hosts=${cleanInline(item.proxy.allowedHosts.join(','))}, ${modeLabel}${item.proxy.mainCall ? `, call=${item.proxy.mainCall.method} ${cleanInline(item.proxy.mainCall.address)}` : ''})`
-        : ', proxy=metadata-only'
+        : item.isToolServerKey ? ', used by the tools of this tool server' : ', proxy=metadata-only'
     return `- ${cleanInline(item.label)} [ref=${refId}] (${cleanInline(item.category)}, service=${cleanInline(item.serviceName)}${item.loginIdentifier ? `, account=${cleanInline(item.loginIdentifier)}` : ''}${safeUrl}${proxyDesc})`
   })
   const direct = agent === 'pelago-direct'

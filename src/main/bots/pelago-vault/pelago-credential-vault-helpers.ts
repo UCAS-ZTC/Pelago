@@ -37,6 +37,7 @@ export function projectBotVaultMeta(entry: StoredVaultEntry): PelagoCredentialVa
     serviceName: clean(entry.serviceName),
     loginIdentifier: clean(entry.loginIdentifier),
     url: safeUrl ? clean(safeUrl) : null,
+    ...(entry.toolServer ? { isToolServerKey: true as const } : {}),
     ...(entry.howToUse ? { howToUse: clean(entry.howToUse) } : {}),
     ...(entry.proxy
       ? {
