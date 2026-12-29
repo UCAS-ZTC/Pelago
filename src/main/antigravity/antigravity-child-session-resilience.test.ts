@@ -1,4 +1,13 @@
-import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  appendFileSync,
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -393,4 +402,112 @@ describe('antigravity child observer resilience and reattach invariants', () => 
       observer!.dispose()
     }
   )
+
+  it('detects same-size same-mtime members.json overwrites so stopped and replaced workers still drain and admit', async () => {
+    const brainDir = makeTempBrain()
+    const rootId = 'eeeeeeee-ffff-4aaa-8bbb-cccccccccccc'
+    const workerA = '11111111-aaaa-4bbb-8ccc-dddddddddddd'
+    const workerB = '22222222-aaaa-4bbb-8ccc-dddddddddddd'
+    const swarmDir = join(brainDir, rootId, '.system_generated', 'swarm')
+    const membersPath = join(swarmDir, 'members.json')
+    const logA = join(brainDir, workerA, '.system_generated', 'logs', 'transcript.jsonl')
+    mkdirSync(swarmDir, { recursive: true })
+    mkdirSync(join(brainDir, workerA, '.system_generated', 'logs'), { recursive: true })
+    mkdirSync(join(brainDir, workerB, '.system_generated', 'logs'), { recursive: true })
+
+    const fixedTime = new Date('2026-12-29T12:00:00.000Z')
+    const payloadRunningA = JSON.stringify({
+      members: {
+        a: { conversation_id: workerA, role: 'worker', phase: 'RUNNING', wake_mode: 'working' }
+      }
+    })
+    // "STOPPED" has the exact same byte length (7) as "RUNNING".
+    const payloadStoppedA = JSON.stringify({
+      members: {
+        a: { conversation_id: workerA, role: 'worker', phase: 'STOPPED', wake_mode: 'working' }
+      }
+    })
+    // Replacing worker "a" with worker "b" also preserves exact byte length.
+    const payloadRunningB = JSON.stringify({
+      members: {
+        b: { conversation_id: workerB, role: 'worker', phase: 'RUNNING', wake_mode: 'working' }
+      }
+    })
+    expect(Buffer.byteLength(payloadStoppedA)).toBe(Buffer.byteLength(payloadRunningA))
+    expect(Buffer.byteLength(payloadRunningB)).toBe(Buffer.byteLength(payloadRunningA))
+
+    writeFileSync(
+      logA,
+      `${JSON.stringify({ step_index: 0, type: 'PLANNER_RESPONSE', content: 'A initial' })}\n`
+    )
+    writeFileSync(membersPath, payloadRunningA)
+    utimesSync(membersPath, fixedTime, fixedTime)
+    const statBefore = statSync(membersPath)
+
+    const translator = new AcpTimelineTranslator({
+      sessionId: rootId,
+      dialect: ANTIGRAVITY_ACP_DIALECT,
+      agentName: 'Antigravity'
+    })
+    translator.openPrompt('turn-1', 1_000)
+    const events: ReturnType<AcpTimelineTranslator['notification']> = []
+    const evidence: ReturnType<AcpTimelineTranslator['subagents']['drainEvidence']> = []
+    const observer = createAntigravityChildSessionObserver(
+      {
+        launch: { args: ['acp'], env: {} },
+        providerSessionId: rootId,
+        emit: (method, params) => {
+          events.push(...translator.notification(method, params, 2_000))
+          evidence.push(...translator.subagents.drainEvidence())
+        },
+        now: () => 2_000
+      },
+      { brainDir, maxTrackedChildren: 1 }
+    )
+
+    try {
+      await observer!.flushForTest!()
+      expect(translator.subagents.has(workerA)).toBe(true)
+
+      // Same-size, same-mtime, same-inode transition RUNNING -> STOPPED must still drain A's final line.
+      appendFileSync(
+        logA,
+        `${JSON.stringify({ step_index: 1, type: 'PLANNER_RESPONSE', content: 'A final before stop' })}\n`
+      )
+      writeFileSync(membersPath, payloadStoppedA)
+      utimesSync(membersPath, fixedTime, fixedTime)
+      const statStopped = statSync(membersPath)
+      expect(statStopped.size).toBe(statBefore.size)
+      expect(statStopped.mtimeMs).toBe(statBefore.mtimeMs)
+      expect(statStopped.ino).toBe(statBefore.ino)
+
+      await observer!.flushForTest!()
+      expect(
+        events.some(
+          (ev) =>
+            ev.type === 'text.delta' &&
+            ev.producer?.agentId === workerA &&
+            ev.text.includes('A final before stop')
+        )
+      ).toBe(true)
+      expect(
+        evidence.some(
+          (ev) => ev.type === 'ended' && ev.handle.id === workerA && ev.outcome === 'cancelled'
+        )
+      ).toBe(true)
+
+      // Same-size, same-mtime, same-inode replacement A -> B must admit B by evicting stopped A.
+      writeFileSync(membersPath, payloadRunningB)
+      utimesSync(membersPath, fixedTime, fixedTime)
+      const statB = statSync(membersPath)
+      expect(statB.size).toBe(statBefore.size)
+      expect(statB.mtimeMs).toBe(statBefore.mtimeMs)
+      expect(statB.ino).toBe(statBefore.ino)
+
+      await observer!.flushForTest!()
+      expect(translator.subagents.has(workerB)).toBe(true)
+    } finally {
+      observer!.dispose()
+    }
+  })
 })

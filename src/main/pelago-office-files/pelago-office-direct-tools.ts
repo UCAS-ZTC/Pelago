@@ -61,8 +61,12 @@ export async function execDirectCreateDocument(
   }
   const title = typeof args.title === 'string' ? args.title : undefined
   const parsed = parseDocxMarkdown(args.markdown)
-  const images = await loadDocxMarkdownImages(parsed.imageUrls, ctx)
-  const document = buildDocxFromMarkdown(args.markdown, { title, images, parsed })
+  const loadedImages = await loadDocxMarkdownImages(parsed.imageUrls, ctx)
+  const document = buildDocxFromMarkdown(args.markdown, {
+    title,
+    images: loadedImages.assets,
+    parsed
+  })
   const saved = await writeOfficeFile(ctx, path, document.bytes)
   const metrics = analyzeDocxBytes(document.bytes, saved.displayPath)
   const parts = [
@@ -71,12 +75,16 @@ export async function execDirectCreateDocument(
     ...(document.images > 0 ? [count(document.images, 'image')] : [])
   ]
   const layoutLine = `Layout: ${formatDocxLayoutSummary(metrics.layout, metrics.images)} | ${formatDocxFillSummary(metrics)}`
+  const shrunkLine =
+    loadedImages.shrunkCount > 0
+      ? `\nShrunk ${count(loadedImages.shrunkCount, 'large image')} to fit the Word document (original files unchanged).`
+      : ''
   const links =
     document.unusableLinks > 0
       ? `\n${count(document.unusableLinks, 'link')} became plain text: only http, https and mailto addresses work in the file.`
       : ''
   return {
-    text: `${saved.created ? 'Created' : 'Replaced'} the Word document ${saved.displayPath} (${document.bytes.byteLength} bytes${parts.length > 0 ? `, ${parts.join(', ')}` : ''}; Pages: ${formatDocxPageSummary(metrics)}; Body: ${formatDocxWordCount(metrics)}; ${describeTextLength(document.plainText)}).\n${layoutLine}${links}`,
+    text: `${saved.created ? 'Created' : 'Replaced'} the Word document ${saved.displayPath} (${document.bytes.byteLength} bytes${parts.length > 0 ? `, ${parts.join(', ')}` : ''}; Pages: ${formatDocxPageSummary(metrics)}; Body: ${formatDocxWordCount(metrics)}; ${describeTextLength(document.plainText)}).\n${layoutLine}${shrunkLine}${links}`,
     isError: false
   }
 }
