@@ -123,7 +123,7 @@ describe('Mobile standalone surfaces (no dead orca://pair QR trap or fake App St
 
     expect(screen.getByText(/Control Pelago from your phone/i)).toBeTruthy()
     expect(
-      screen.getAllByRole('button', { name: /Configure Feishu \/ Telegram IM Channels/i }).length
+      screen.getAllByRole('button', { name: /Connect Feishu or Telegram/i }).length
     ).toBeGreaterThan(0)
     expect(screen.getByText('/briefing')).toBeTruthy()
     expect(screen.getByText('/approvals')).toBeTruthy()

@@ -6120,26 +6120,26 @@
     },
     "finops": {
       "basis": {
-        "quotaOnly": "订阅配额次数",
-        "mixed": "实测 + 估算",
-        "measured": "实测 API",
-        "measuredTitle": "实测费用",
-        "measuredShort": "实测",
-        "estimatedApi": "估算 API",
-        "estimatedTitle": "估算费用",
-        "estimatedShort": "估算",
-        "plusEstimated": "+ 约 {{usd}} 估算",
+        "quotaOnly": "订阅额度次数",
+        "mixed": "实际 + 大约",
+        "measured": "实际花费",
+        "measuredTitle": "实际花费",
+        "measuredShort": "实际",
+        "estimatedApi": "大约",
+        "estimatedTitle": "大约花费",
+        "estimatedShort": "大约",
+        "plusEstimated": "+ 大约 {{usd}}",
         "unmeteredTitle": "订阅账号",
-        "unmeteredSub": "原生订阅 · 无 API 账单",
-        "unmeteredHeadline": "用订阅账号 {{count}} 次",
+        "unmeteredSub": "订阅账号 · 不另计费",
+        "unmeteredHeadline": "订阅账号 {{count}} 次",
         "unmeteredShort": "订阅 {{count}} 次",
-        "unmeteredBadge": "订阅账号不计次费",
-        "unmeteredCount": "用订阅账号 {{count}} 次",
+        "unmeteredBadge": "订阅账号 · 不另计费",
+        "unmeteredCount": "订阅账号 {{count}} 次",
         "unmeteredCallsValue": "{{count}} 次",
         "unmeteredNoteShort": "订阅账号 · 仅记次数",
         "unmeteredDisclaimer": "用自己订阅账号登录的 Claude、Codex 等，不按次收费，算不出准确金额，所以这里只记次数，不算进花费。",
-        "free": "本地 / 免费",
-        "localFree": "本地 / 免费",
+        "free": "本机免费",
+        "localFree": "本机免费",
         "localFreeTitle": "本地 / 免费模型",
         "localFreeCount": "本机模型 {{count}} 次（免费）",
         "callsSub": "用了 {{count}} 次",
@@ -7274,6 +7274,14 @@
       "hotspot": {
         "authorBadge": "主写：{{model}}",
         "reviewerBadge": "复核：{{model}}"
+      },
+      "efficiency": {
+        "kpiAwaitingOwner": "等你验收",
+        "kpiAwaitingReview": "等验收",
+        "awaitingOwnerSub": "其中 {{count}} 个等你",
+        "awaitingOwnerShort": "{{count}} 个等你验收",
+        "awaitingReviewShort": "{{count}} 个等验收",
+        "barAriaWithReview": "{{name}}：已验收 {{accepted}}，等验收 {{submitted}}，进行中 {{active}}，太久没有进展 {{stalled}}，失败 {{failed}}"
       }
     },
     "shared": {
@@ -7446,31 +7454,31 @@
       "imBulletPairing": "本地一次性 6 位配对码与严格会话白名单校验。",
       "imBulletNotify": "任务完成、异常告警与治理/工具审批卡片实时推送。",
       "viewReleases": "查看 Pelago 发布页",
-      "standaloneEyebrow": "Pelago 移动端远程控制",
+      "standaloneEyebrow": "用手机指挥 Pelago",
       "standaloneTitle": "用手机随时指挥 Pelago。",
       "standaloneLead": "无需公网 IP，通过飞书或 Telegram 与 AI 员工对话并审批高风险操作；也可免账号直连局域网 / Tailscale 兼容客户端。",
       "supportedChannelsAria": "支持的移动端控制通道",
-      "chipImBridge": "飞书 / Telegram IM 桥接",
+      "chipImBridge": "直接用飞书或 Telegram",
       "chipLanPairing": "局域网 / Tailscale 直连配对",
       "pairLanDevice": "配对局域网 / Tailscale 设备",
       "settingsStandaloneCopy": "通过飞书或 Telegram IM 渠道远程控制 Pelago（无需公网 IP 或应用商店客户端），或在下方直接配对局域网 / Tailscale 兼容设备。",
       "sidebarShortcutHiddenToast": "已从侧边栏隐藏。你可随时从「设备」或命令面板重新打开移动伴侣。",
-      "standaloneLeadImOnly": "用飞书或 Telegram 与 AI 员工对话、查看状态，并处理需要你确认的事。不需要公网 IP，也不用装别的手机 App。",
-      "chipNoAppInstall": "无需安装额外手机 App",
+      "standaloneLeadImOnly": "用飞书或 Telegram 跟 AI 员工聊天、看进度，也能处理需要你决定的事。不用配公网地址，也不用另装手机 App。",
+      "chipNoAppInstall": "不用另装手机 App",
       "channelFeishu": "飞书",
       "channelTelegram": "Telegram",
       "imConnectedSummary": "已连接：{{channels}}",
-      "configureImChannelsCta": "配置飞书 / Telegram IM 通道",
-      "cloudCompatNoteTitle": "正在寻找原生手机 App 二维码配对？",
-      "cloudCompatNoteBody": "原生手机 App 二维码配对仅在「设置 → 高级」开启可选云端兼容模式时可用。独立版 Pelago 可直接通过飞书或 Telegram 遥控你的 AI 公司，无需安装额外手机应用。",
+      "configureImChannelsCta": "连接飞书或 Telegram",
+      "cloudCompatNoteTitle": "想用手机 App 扫码配对？",
+      "cloudCompatNoteBody": "需要先在「设置 → 高级」里打开云端兼容模式，才能用手机 App 扫码连接。平时直接用飞书或 Telegram 就能指挥你的 AI 团队，不用另装手机 App。",
       "openAdvancedSettings": "打开「设置 → 高级」",
       "quickCommandsTitle": "手机快捷指令（不消耗模型额度）",
       "cmdBriefing": "每日简报",
       "cmdApprovals": "待审批事项",
       "cmdTo": "私信指定员工",
       "cmdStatus": "实时团队状态",
-      "badgeZeroPublicIp": "零公网 IP · 主动出站长连接",
-      "badgeLocalAllowlist": "本地 6 位配对码与会话白名单",
+      "badgeZeroPublicIp": "不用公网地址，电脑联网就行",
+      "badgeLocalAllowlist": "用 6 位数字配对，没配对的聊天不能指挥",
       "settingsCloudCompatIntro": "Pelago 不提供独立移动端 APK。如需使用上游 {{client}} 移动端兼容功能，请前往此处安装上游客户端：",
       "settingsImBridgeDesc": "用飞书或 Telegram 与 AI 员工对话、查看状态，并处理需要你确认的事。不需要公网 IP，也不用装别的手机 App。",
       "settingsStandaloneSummary": "可通过飞书或 Telegram 即时通讯通道在手机上操控 Pelago（无需公网 IP 与额外 App），或通过局域网 / Tailscale 共享链接在手机浏览器打开完整 Pelago Web 端。",
@@ -7486,9 +7494,9 @@
       "statusError": "连接异常",
       "statusNotConfigured": "未配置",
       "commandCopied": "已复制 {{cmd}}",
-      "protocolFeishu": "WebSocket 长连接",
-      "protocolTelegram": "Bot API 长轮询",
-      "liveStatusTitle": "IM 通道实时连接状态",
+      "protocolFeishu": "无需公网地址",
+      "protocolTelegram": "无需公网地址",
+      "liveStatusTitle": "连接状态",
       "clickToCopyHint": "点击一键复制",
       "copyCommandTip": "复制 {{cmd}}"
     },
@@ -8071,8 +8079,9 @@
         "discardDesc": "没保存的地址和 API 密钥会被清空。",
         "discardTitle": "放弃新建 AI 服务？",
         "advanced": "高级设置：名称、地址和验证方式",
-        "keyRequired": "请先填写 API 密钥。登录 {{label}} 的网站，在账号里可以创建。",
-        "checking": "正在保存并检查连接…"
+        "keyRequired": "请先粘贴密钥。登录 {{label}} 的网站，在账号里可以创建。",
+        "checking": "正在保存并检查连接…",
+        "keyRequiredCustom": "请先粘贴密钥；如果不需要密钥，请在上方选择“不需要密钥”。"
       },
       "sheet": {
         "endpointTitle": "连接设置",
@@ -9377,7 +9386,8 @@
         "deployStarterRoles": "同时招好第一批员工和部门负责人",
         "starterRolesHint": "招 {{count}} 名员工，职责已经写好。",
         "deployStarterPipelines": "同时加入 {{count}} 条现成的工作流程",
-        "starterPipelinesHint": "在首页点一下就能运行。你不运行、也不设时间，它们就不会启动，也不花钱。"
+        "starterPipelinesHint": "在首页点一下就能运行。你不运行、也不设时间，它们就不会启动，也不花钱。",
+        "moreUnits": "还有 {{count}} 个"
       },
       "step3": {
         "briefingAndOrgNote": "从简报页向总裁助理下达任务，并可随时在组织页查看部门架构、审批与 FinOps 成本。",
@@ -9413,6 +9423,10 @@
         "off": "AI 程序运行命令前会先问你，有些改文件前也会问",
         "stillOn": "这些 AI 程序有自己的单独设置，仍然不会问你",
         "later": "以后可以在“设置”里更改，可以统一改，也可以只改某一个 AI 程序"
+      },
+      "stepNotDone": "还没做",
+      "step4": {
+        "missingModelSubtitle": "还差接入模型，员工暂时不能干活。"
       }
     },
     "meta": {
@@ -10496,7 +10510,8 @@
       "composer": {
         "modelNoImageInput": "现在用的模型看不了图片。可以换一个能看图的模型，或用文字描述。"
       },
-      "fileLinkAria": "{{name}}，文件，{{path}}"
+      "fileLinkAria": "{{name}}，文件，{{path}}",
+      "waitingForModel": "正在等模型回答…"
     },
     "schedules": {
       "forEmployees": "交给员工",

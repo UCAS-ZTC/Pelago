@@ -282,7 +282,7 @@ export function PelagoEmployeeOverviewTab({
                   {finopsHeadline?.primaryValue ?? '$0.00'}
                 </span>
                 <span className="text-3xs text-muted-foreground">
-                  {finopsHeadline?.primaryBasisLabel ?? t('pelago.finops.basis.measured', 'Measured API')}
+                  {finopsHeadline?.primaryBasisLabel ?? t('pelago.finops.basis.measured', 'Actual spend')}
                 </span>
               </div>
               {finopsHeadline && finopsHeadline.secondaryBadges.length > 0 ? (

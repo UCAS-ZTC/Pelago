@@ -339,7 +339,7 @@ export function PelagoStatsFinopsSection({
               label={
                 headline && headline.secondaryBadges.length > 0
                   ? `${headline.primaryBasisLabel} · ${headline.secondaryBadges.map((b) => b.text).join(' · ')}`
-                  : (headline?.primaryBasisLabel ?? t('pelago.finops.basis.measured', 'Measured API'))
+                  : (headline?.primaryBasisLabel ?? t('pelago.finops.basis.measured', 'Actual spend'))
               }
               value={headline?.primaryValue ?? '$0.00'}
               icon={<Coins className="size-4" />}

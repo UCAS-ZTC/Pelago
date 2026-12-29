@@ -29,10 +29,12 @@ function StackedEfficiencyBarSvg({
 }): React.JSX.Element {
   const denom = Math.max(scaleMax, 1)
   const wAccepted = (row.accepted / denom) * BAR_VIEW_WIDTH
+  const wSubmitted = (row.submitted / denom) * BAR_VIEW_WIDTH
   const wActive = (row.active / denom) * BAR_VIEW_WIDTH
   const wStalled = (row.stalled / denom) * BAR_VIEW_WIDTH
   const wFailed = (row.failed / denom) * BAR_VIEW_WIDTH
-  const xActive = wAccepted
+  const xSubmitted = wAccepted
+  const xActive = xSubmitted + wSubmitted
   const xStalled = xActive + wActive
   const xFailed = xStalled + wStalled
 
@@ -46,13 +48,38 @@ function StackedEfficiencyBarSvg({
     >
       <title>{ariaLabel}</title>
       {wAccepted > 0 ? (
-        <rect x={0} y={0} width={wAccepted} height={BAR_HEIGHT} fill="var(--status-success)" />
+        <rect
+          data-segment="accepted"
+          x={0}
+          y={0}
+          width={wAccepted}
+          height={BAR_HEIGHT}
+          fill="var(--status-success)"
+        />
+      ) : null}
+      {wSubmitted > 0 ? (
+        <rect
+          data-segment="submitted"
+          x={xSubmitted}
+          y={0}
+          width={wSubmitted}
+          height={BAR_HEIGHT}
+          fill="var(--ztc-chart-2)"
+        />
       ) : null}
       {wActive > 0 ? (
-        <rect x={xActive} y={0} width={wActive} height={BAR_HEIGHT} fill="var(--ztc-chart-1)" />
+        <rect
+          data-segment="active"
+          x={xActive}
+          y={0}
+          width={wActive}
+          height={BAR_HEIGHT}
+          fill="var(--ztc-chart-1)"
+        />
       ) : null}
       {wStalled > 0 ? (
         <rect
+          data-segment="stalled"
           x={xStalled}
           y={0}
           width={wStalled}
@@ -61,7 +88,14 @@ function StackedEfficiencyBarSvg({
         />
       ) : null}
       {wFailed > 0 ? (
-        <rect x={xFailed} y={0} width={wFailed} height={BAR_HEIGHT} fill="var(--destructive)" />
+        <rect
+          data-segment="failed"
+          x={xFailed}
+          y={0}
+          width={wFailed}
+          height={BAR_HEIGHT}
+          fill="var(--destructive)"
+        />
       ) : null}
     </svg>
   )
@@ -89,14 +123,28 @@ export function PelagoDepartmentEfficiencyCard({
     [bots, delegations, departments, unassignedLabel]
   )
 
-  const kpis = [
-    { label: t('ztc.org.efficiency.kpiTotal', 'All tasks'), value: String(summary.total) },
+  const hasManagerReview = summary.submitted > summary.submittedForOwner
+  const reviewLabel = hasManagerReview
+    ? t('pelago.org.efficiency.kpiAwaitingReview', 'Awaiting review')
+    : t('pelago.org.efficiency.kpiAwaitingOwner', 'Waiting for your review')
+  const reviewSub =
+    hasManagerReview && summary.submittedForOwner > 0
+      ? t('pelago.org.efficiency.awaitingOwnerSub', '{{count}} for you', {
+          count: summary.submittedForOwner
+        })
+      : null
+
+  const kpis: { id: string; label: string; value: string; sub?: string | null }[] = [
+    { id: 'total', label: t('ztc.org.efficiency.kpiTotal', 'All tasks'), value: String(summary.total) },
     {
+      id: 'accepted',
       label: t('ztc.org.efficiency.kpiAccepted', 'Finished and accepted'),
       value: String(summary.accepted)
     },
-    { label: t('ztc.org.efficiency.kpiActive', 'Active'), value: String(summary.active) },
+    { id: 'submitted', label: reviewLabel, value: String(summary.submitted), sub: reviewSub },
+    { id: 'active', label: t('ztc.org.efficiency.kpiActive', 'Active'), value: String(summary.active) },
     {
+      id: 'issues',
       label: t('ztc.org.efficiency.kpiIssues', 'No progress or failed'),
       value: String(summary.stalled + summary.failed)
     }
@@ -141,15 +189,21 @@ export function PelagoDepartmentEfficiencyCard({
 
       <CardContent>
         <div className="@container flex flex-col gap-3">
-          <div className="grid grid-cols-2 gap-2 @2xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 @xl:grid-cols-3 @2xl:grid-cols-5">
             {kpis.map((kpi) => (
               <div
-                key={kpi.label}
+                key={kpi.id}
+                data-efficiency-kpi={kpi.id}
                 className="rounded-md border border-border/70 bg-muted/20 px-2.5 py-1.5"
               >
                 <div className="text-3xs text-muted-foreground">{kpi.label}</div>
-                <div className="text-sm font-semibold text-foreground tabular-nums">
-                  {kpi.value}
+                <div className="flex flex-wrap items-baseline gap-1.5">
+                  <span className="text-sm font-semibold text-foreground tabular-nums">
+                    {kpi.value}
+                  </span>
+                  {kpi.sub ? (
+                    <span className="text-3xs text-muted-foreground tabular-nums">{kpi.sub}</span>
+                  ) : null}
                 </div>
               </div>
             ))}
@@ -167,12 +221,14 @@ export function PelagoDepartmentEfficiencyCard({
             <>
               <div className="flex flex-col gap-2">
                 {summary.rows.map((row) => {
+                  const submittedForManager = row.submitted - row.submittedForOwner
                   const barAria = t(
-                    'ztc.org.efficiency.barAria',
-                    '{{name}}: {{accepted}} accepted, {{active}} active, {{stalled}} stalled, {{failed}} failed',
+                    'pelago.org.efficiency.barAriaWithReview',
+                    '{{name}}: {{accepted}} accepted, {{submitted}} awaiting review, {{active}} active, {{stalled}} stalled, {{failed}} failed',
                     {
                       name: row.name,
                       accepted: row.accepted,
+                      submitted: row.submitted,
                       active: row.active,
                       stalled: row.stalled,
                       failed: row.failed
@@ -214,6 +270,24 @@ export function PelagoDepartmentEfficiencyCard({
                             total: row.total
                           })}
                         </span>
+                        {row.submittedForOwner > 0 ? (
+                          <span className="text-ztc-chart-2">
+                            {t(
+                              'pelago.org.efficiency.awaitingOwnerShort',
+                              '{{count}} awaiting your review',
+                              { count: row.submittedForOwner }
+                            )}
+                          </span>
+                        ) : null}
+                        {submittedForManager > 0 ? (
+                          <span className="text-ztc-chart-2">
+                            {t(
+                              'pelago.org.efficiency.awaitingReviewShort',
+                              '{{count}} awaiting review',
+                              { count: submittedForManager }
+                            )}
+                          </span>
+                        ) : null}
                         {row.stalled > 0 ? (
                           <span className="text-status-warning-text">
                             {t('ztc.org.efficiency.stalledShort', '{{count}} without progress', {
@@ -245,6 +319,10 @@ export function PelagoDepartmentEfficiencyCard({
                 <span className="flex items-center gap-1">
                   <span aria-hidden className="size-2 rounded-full bg-status-success" />
                   <span>{t('ztc.org.efficiency.kpiAccepted', 'Finished and accepted')}</span>
+                </span>
+                <span className="flex items-center gap-1">
+                  <span aria-hidden className="size-2 rounded-full bg-ztc-chart-2" />
+                  <span>{reviewLabel}</span>
                 </span>
                 <span className="flex items-center gap-1">
                   <span aria-hidden className="size-2 rounded-full bg-ztc-chart-1" />

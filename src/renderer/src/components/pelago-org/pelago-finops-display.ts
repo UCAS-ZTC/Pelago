@@ -33,17 +33,17 @@ export function formatTransparentFinopsHeadline(
   const secondaryBadges: TransparentFinopsBadge[] = []
 
   let primaryValue = formatFinopsUsd(0)
-  let primaryBasisLabel = t('pelago.finops.basis.measured', 'Measured API')
+  let primaryBasisLabel = t('pelago.finops.basis.measured', 'Actual spend')
   let primaryKind: TransparentFinopsHeadline['primaryKind'] = 'measured'
 
   if (measured > 0) {
     primaryValue = formatFinopsUsd(measured)
-    primaryBasisLabel = t('pelago.finops.basis.measured', 'Measured API')
+    primaryBasisLabel = t('pelago.finops.basis.measured', 'Actual spend')
     primaryKind = 'measured'
     if (estimated > 0) {
       secondaryBadges.push({
         kind: 'estimated',
-        text: t('pelago.finops.basis.plusEstimated', '+ ~{{usd}} Est.', {
+        text: t('pelago.finops.basis.plusEstimated', '+ about {{usd}} (est.)', {
           usd: formatFinopsUsd(estimated)
         })
       })
@@ -51,7 +51,7 @@ export function formatTransparentFinopsHeadline(
     if (unmeteredCalls > 0) {
       secondaryBadges.push({
         kind: 'unmetered',
-        text: t('pelago.finops.basis.unmeteredCount', '{{count}} native unmetered', {
+        text: t('pelago.finops.basis.unmeteredCount', '{{count}} subscription calls', {
           count: unmeteredCalls
         })
       })
@@ -59,19 +59,19 @@ export function formatTransparentFinopsHeadline(
     if (localFreeCalls > 0) {
       secondaryBadges.push({
         kind: 'free',
-        text: t('pelago.finops.basis.localFreeCount', '{{count}} local free', {
+        text: t('pelago.finops.basis.localFreeCount', '{{count}} free local calls', {
           count: localFreeCalls
         })
       })
     }
   } else if (estimated > 0) {
     primaryValue = `~${formatFinopsUsd(estimated)}`
-    primaryBasisLabel = t('pelago.finops.basis.estimatedApi', 'Estimated API')
+    primaryBasisLabel = t('pelago.finops.basis.estimatedApi', 'Estimated')
     primaryKind = 'estimated'
     if (unmeteredCalls > 0) {
       secondaryBadges.push({
         kind: 'unmetered',
-        text: t('pelago.finops.basis.unmeteredCount', '{{count}} native unmetered', {
+        text: t('pelago.finops.basis.unmeteredCount', '{{count}} subscription calls', {
           count: unmeteredCalls
         })
       })
@@ -79,21 +79,21 @@ export function formatTransparentFinopsHeadline(
     if (localFreeCalls > 0) {
       secondaryBadges.push({
         kind: 'free',
-        text: t('pelago.finops.basis.localFreeCount', '{{count}} local free', {
+        text: t('pelago.finops.basis.localFreeCount', '{{count}} free local calls', {
           count: localFreeCalls
         })
       })
     }
   } else if (unmeteredCalls > 0) {
-    primaryValue = t('pelago.finops.basis.unmeteredHeadline', '{{count}} native', {
+    primaryValue = t('pelago.finops.basis.unmeteredHeadline', '{{count}} subscription calls', {
       count: unmeteredCalls
     })
-    primaryBasisLabel = t('pelago.finops.basis.unmeteredSub', 'Native sub · $0 API')
+    primaryBasisLabel = t('pelago.finops.basis.unmeteredSub', 'Included in subscription · no extra fee')
     primaryKind = 'unmetered'
     if (localFreeCalls > 0) {
       secondaryBadges.push({
         kind: 'free',
-        text: t('pelago.finops.basis.localFreeCount', '{{count}} local free', {
+        text: t('pelago.finops.basis.localFreeCount', '{{count}} free local calls', {
           count: localFreeCalls
         })
       })
@@ -107,14 +107,14 @@ export function formatTransparentFinopsHeadline(
       finops.totalQuotaUnits < 0.05
         ? '<0.1×'
         : `${Number(finops.totalQuotaUnits.toFixed(1))}×`
-    primaryBasisLabel = t('pelago.finops.basis.quotaOnly', 'Subscription quota')
+    primaryBasisLabel = t('pelago.finops.basis.quotaOnly', 'Subscription usage')
     primaryKind = 'unmetered'
   }
 
   if (escalationCalls > 0) {
     secondaryBadges.push({
       kind: 'escalated',
-      text: t('pelago.finops.basis.escalatedCount', '{{count}} escalated', {
+      text: t('pelago.finops.basis.escalatedCount', '{{count}} switched to stronger model', {
         count: escalationCalls
       })
     })
@@ -123,17 +123,17 @@ export function formatTransparentFinopsHeadline(
   const compactParts: string[] = []
   if (measured > 0) {
     compactParts.push(
-      `${formatFinopsUsd(measured)} ${t('pelago.finops.basis.measuredShort', 'Measured')}`
+      `${formatFinopsUsd(measured)} ${t('pelago.finops.basis.measuredShort', 'actual')}`
     )
   }
   if (estimated > 0) {
     compactParts.push(
-      `~${formatFinopsUsd(estimated)} ${t('pelago.finops.basis.estimatedShort', 'Est.')}`
+      `~${formatFinopsUsd(estimated)} ${t('pelago.finops.basis.estimatedShort', 'est.')}`
     )
   }
   if (unmeteredCalls > 0) {
     compactParts.push(
-      t('pelago.finops.basis.unmeteredShort', '{{count}} native', { count: unmeteredCalls })
+      t('pelago.finops.basis.unmeteredShort', '{{count}} subscription', { count: unmeteredCalls })
     )
   }
   if (compactParts.length === 0) {

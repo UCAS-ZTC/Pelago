@@ -101,13 +101,72 @@ describe('adding the first model provider', () => {
     const { onCreated } = openDialog('openai')
     add()
 
-    expect(screen.getByRole('alert').textContent).toMatch(/Enter an API key first/)
-    expect(screen.getByLabelText(/API Key/).getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getByRole('alert').textContent).toMatch(/Paste an API key first/)
+    const keyInput = screen.getByLabelText(/API Key/)
+    expect(keyInput.getAttribute('aria-invalid')).toBe('true')
+    expect(document.activeElement).toBe(keyInput)
     expect(mocks.upsert).not.toHaveBeenCalled()
     expect(onCreated).not.toHaveBeenCalled()
 
     typeKey(KEY)
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('requires a key for Custom Endpoint unless No key needed is chosen, and focuses the key field', async () => {
+    const { onCreated } = openDialog('custom')
+    fireEvent.change(screen.getByLabelText('Address (Base URL)'), {
+      target: { value: 'https://api.example.com/v1' }
+    })
+    add()
+
+    expect(screen.getByRole('alert').textContent).toMatch(/Paste an API key first/)
+    const keyInput = screen.getByLabelText(/API Key/)
+    expect(keyInput.getAttribute('aria-invalid')).toBe('true')
+    expect(document.activeElement).toBe(keyInput)
+    expect(mocks.upsert).not.toHaveBeenCalled()
+    expect(onCreated).not.toHaveBeenCalled()
+
+    // Selecting "No key needed" clears the requirement and lets the provider connect without a key.
+    const noAuthProvider = provider({
+      id: 'custom',
+      label: 'Custom Endpoint',
+      presetId: 'custom',
+      baseUrl: 'https://api.example.com/v1',
+      authHeaderMode: 'none',
+      models: []
+    })
+    mocks.upsert.mockResolvedValue({ provider: noAuthProvider })
+    mocks.sync.mockResolvedValue({
+      probe: { ok: true, statusCode: 200, latencyMs: 5, discoveredModels: [{ id: 'm1', enabled: true }] },
+      provider: { ...noAuthProvider, models: [{ id: 'm1', enabled: true }] }
+    })
+    const authTrigger = screen.getByRole('combobox', { name: 'How the key is sent' })
+    fireEvent.click(authTrigger)
+    fireEvent.click(await screen.findByRole('option', { name: 'No key needed' }))
+    expect(screen.queryByRole('alert')).toBeNull()
+    add()
+
+    await waitFor(() => expect(onCreated).toHaveBeenCalled())
+  })
+
+  it('adds a local service on this computer without requiring a key', async () => {
+    const localSvc = provider({
+      id: 'magpie-local',
+      label: 'Other service on this computer',
+      presetId: 'magpie-local',
+      baseUrl: 'http://127.0.0.1:3425',
+      authHeaderMode: 'none',
+      models: []
+    })
+    mocks.upsert.mockResolvedValue({ provider: localSvc })
+    mocks.sync.mockResolvedValue({
+      probe: { ok: true, statusCode: 200, latencyMs: 5, discoveredModels: [{ id: 'local-1', enabled: true }] },
+      provider: { ...localSvc, models: [{ id: 'local-1', enabled: true }] }
+    })
+    const { onCreated } = openDialog('magpie-local')
+    add()
+
+    await waitFor(() => expect(onCreated).toHaveBeenCalled())
   })
 
   it('lists services on the web before those on this computer', () => {

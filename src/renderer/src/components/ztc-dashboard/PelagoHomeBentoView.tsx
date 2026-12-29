@@ -1,5 +1,6 @@
 // Three-state adaptive Briefing view for Pelago Home: empty (0 bots), serene idle (greeting + Ask Chief), and active Bento.
 import { useState } from 'react'
+import { openPelagoModelConnectDialog } from '@/components/settings/navigation/open-model-connect-dialog'
 import { useLiveAccessRequests } from '@/components/activity/inbox/use-live-access-requests'
 import { useLiveDashboardSnapshot } from '@/components/dashboard/snapshot/useLiveDashboardSnapshot'
 import { useNow } from '@/lib/window-activity/use-now'
@@ -188,6 +189,8 @@ export function PelagoHomeBentoView(props: {
     !hasOrgActivity &&
     !showOverview &&
     !error
+  const handleConnectModel = () => openPelagoModelConnectDialog(target)
+
   if (isZeroState) {
     return (
       <PelagoBriefingEmptyState
@@ -198,6 +201,7 @@ export function PelagoHomeBentoView(props: {
         onOpenSharedBrain={() => onNavigateSection('shared')}
         onOpenPipelines={() => onNavigateSection('pipelines')}
         onOpenModelRegistry={onOpenModelRegistry}
+        onConnectModel={handleConnectModel}
       />
     )
   }
@@ -240,7 +244,7 @@ export function PelagoHomeBentoView(props: {
       orgState={orgState} showOverview={showOverview} refreshBusy={refreshBusy}
       inboxRefreshSeq={inboxRefreshSeq} digestMenu={digestMenu} waitingForModelCount={waitingForModelCount} unfinishedWork={unfinishedWork}
       starterPipelinesStrip={starterPipelinesStrip} onNavigateSection={onNavigateSection}
-      onOpenModelRegistry={onOpenModelRegistry} onToggleOverview={onToggleOverview}
+      onOpenModelRegistry={onOpenModelRegistry} onConnectModel={handleConnectModel} onToggleOverview={onToggleOverview}
       onRefreshAll={onRefreshAll} onRefreshOrg={onRefreshOrg}
     />
   ) : null
@@ -287,6 +291,14 @@ export function PelagoHomeBentoView(props: {
     />
   )
 
+  const sideStackProps = {
+    hostId, target, offline, bots, chiefBot, orgState,
+    refreshSeq: inboxRefreshSeq, onOpenOrg: onNavigateSection, onOpenModelRegistry
+  }
+  const topLeftClass = hasAnyActivity
+    ? 'min-w-0 @[68rem]/rail-page:col-span-8 @[68rem]/rail-page:col-start-1'
+    : 'min-w-0'
+
   return (
     <>
       {mainBody ?? (
@@ -312,53 +324,49 @@ export function PelagoHomeBentoView(props: {
       ) : (
         <div className="flex justify-end">{digestMenu}</div>
       )}
-      <PelagoConnectModelStep waitingCount={waitingForModelCount} onConnect={onOpenModelRegistry} />
+      <PelagoConnectModelStep waitingCount={waitingForModelCount} onConnect={handleConnectModel} />
       {unfinishedWork.notice}
 
-      <div className="grid grid-cols-1 items-stretch gap-3.5 @[68rem]/rail-page:grid-cols-12">
-        <div className={hasAnyActivity ? 'min-w-0 space-y-3.5 @[68rem]/rail-page:col-span-8' : 'col-span-full min-w-0'}>
+      <div
+        data-pelago-home-top-grid=""
+        className={
+          hasAnyActivity
+            ? 'grid grid-cols-1 items-start gap-3.5 @[68rem]/rail-page:grid-cols-12 @[68rem]/rail-page:grid-rows-[auto_1fr]'
+            : 'grid grid-cols-1 gap-3.5'
+        }
+      >
+        <div className={hasAnyActivity ? `${topLeftClass} @[68rem]/rail-page:row-start-1` : topLeftClass}>
           <PelagoAskChiefBar
             key={`chief:${hostId}`} hostId={hostId} chiefBot={chiefBot} target={target}
             onNavigateSection={onNavigateSection} onDispatched={onRefreshOrg}
           />
-          <PelagoEmployeeSuggestions hostId={hostId} bots={bots} offline={offline} />
         </div>
         {hasAnyActivity ? (
-          <div className="flex min-w-0 flex-col gap-3 @[68rem]/rail-page:col-span-4">
+          <div
+            data-pelago-home-right-stack=""
+            className="flex min-w-0 flex-col gap-3 @[68rem]/rail-page:col-span-4 @[68rem]/rail-page:col-start-9 @[68rem]/rail-page:row-start-1 @[68rem]/rail-page:row-span-2 @[68rem]/rail-page:self-stretch"
+          >
             <PelagoNeedsYouInbox
-              key={`inbox:${hostId}`}
-              hostId={hostId}
-              bots={bots}
-              orgState={orgState}
-              target={target}
-              refreshSeq={inboxRefreshSeq}
-              bentoCompanion
-              onNavigateSection={onNavigateSection}
-              onRefreshOrg={onRefreshOrg}
+              key={`inbox:${hostId}`} hostId={hostId} bots={bots} orgState={orgState} target={target}
+              refreshSeq={inboxRefreshSeq} bentoCompanion onNavigateSection={onNavigateSection} onRefreshOrg={onRefreshOrg}
             />
             <PelagoSystemStatusStrip
-              key={`status:${hostId}`}
-              hostId={hostId}
-              target={target}
-              variant="tiles"
-              botCount={bots.length}
-              chiefName={chiefBot?.name ?? null}
-              pendingApprovalCount={pendingProposalCount}
-              activeRuleCount={activeRuleCount}
-              recentEventCount={recentEventCount}
-              onNavigateSection={onNavigateSection}
+              key={`status:${hostId}`} hostId={hostId} target={target} variant="tiles"
+              botCount={bots.length} chiefName={chiefBot?.name ?? null} pendingApprovalCount={pendingProposalCount}
+              activeRuleCount={activeRuleCount} recentEventCount={recentEventCount} onNavigateSection={onNavigateSection}
             />
           </div>
         ) : null}
+        <PelagoEmployeeSuggestions
+          hostId={hostId} bots={bots} offline={offline}
+          className={hasAnyActivity ? `${topLeftClass} @[68rem]/rail-page:row-start-2` : topLeftClass}
+        />
       </div>
 
       {showEfficiency && orgState ? (
         <PelagoDepartmentEfficiencyCard
-          hostId={hostId}
-          departments={orgState.departments ?? []}
-          bots={bots}
-          delegations={orgState.delegations}
-          onOpenOrgChart={() => onNavigateSection('org')}
+          hostId={hostId} departments={orgState.departments ?? []} bots={bots}
+          delegations={orgState.delegations} onOpenOrgChart={() => onNavigateSection('org')}
         />
       ) : null}
 
@@ -370,37 +378,13 @@ export function PelagoHomeBentoView(props: {
             {cardsSection}
           </div>
           <div className="min-w-0 @[68rem]/rail-page:col-span-4">
-            <PelagoHomeBentoSideStack
-              hostId={hostId}
-              target={target}
-              offline={offline}
-              bots={bots}
-              chiefBot={chiefBot}
-              orgState={orgState}
-              refreshSeq={inboxRefreshSeq}
-              layout="stack"
-              onOpenOrg={onNavigateSection}
-              onOpenModelRegistry={onOpenModelRegistry}
-            />
+            <PelagoHomeBentoSideStack {...sideStackProps} layout="stack" />
           </div>
         </div>
       ) : (
         <>
           {cardsSection}
-          {bots.length > 0 ? (
-            <PelagoHomeBentoSideStack
-              hostId={hostId}
-              target={target}
-              offline={offline}
-              bots={bots}
-              chiefBot={chiefBot}
-              orgState={orgState}
-              refreshSeq={inboxRefreshSeq}
-              layout="row"
-              onOpenOrg={onNavigateSection}
-              onOpenModelRegistry={onOpenModelRegistry}
-            />
-          ) : null}
+          {bots.length > 0 ? <PelagoHomeBentoSideStack {...sideStackProps} layout="row" /> : null}
         </>
       )}
         </div>

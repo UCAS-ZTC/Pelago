@@ -60,6 +60,10 @@ vi.mock('@/store/index', () => ({
 }))
 
 import { deployBlueprintStarterRoles } from './pelago-blueprint-role-deployer'
+import {
+  PelagoWelcomeBlueprintPreview,
+  selectBlueprintPreviewDepartments
+} from './PelagoWelcomeBlueprintPreview'
 import { PelagoWelcomeBlueprintStep } from './PelagoWelcomeBlueprintStep'
 import { PelagoWelcomeWizardFooter, usePelagoAutoWelcomeState } from './PelagoWelcomeChrome'
 import { PelagoWelcomeEnvironmentStep } from './PelagoWelcomeEnvironmentStep'
@@ -120,6 +124,56 @@ describe('Pelago Welcome Onboarding & Blueprint Starter Deployment', () => {
     fireEvent.click(toggle)
     expect(onToggle).toHaveBeenCalledWith(false)
     expect(getPelagoBlueprintStarterRoles()).toBe(false)
+  })
+
+  it('draws every department or an explicit overflow pill so diagram count always matches the badge across all 3 blueprints', () => {
+    render(
+      <PelagoWelcomeBlueprintStep
+        selectedBlueprintId={null}
+        onSelectBlueprint={vi.fn()}
+        terminologyPreset="pragmatic"
+        onSelectTerminology={vi.fn()}
+        busy={false}
+      />
+    )
+    const cards = screen.getAllByRole('radio').slice(0, PELAGO_COMPANY_BLUEPRINTS.length)
+    expect(cards).toHaveLength(3)
+    for (let i = 0; i < PELAGO_COMPANY_BLUEPRINTS.length; i += 1) {
+      const bp = PELAGO_COMPANY_BLUEPRINTS[i]!
+      const card = cards[i]!
+      const drawn = card.querySelectorAll('[data-pelago-blueprint-dept]').length
+      const moreText = card.querySelector('[data-pelago-blueprint-more]')?.textContent ?? ''
+      const overflow = moreText ? Number(moreText.match(/\d+/)?.[0] ?? 0) : 0
+      expect(drawn + overflow, bp.id).toBe(bp.departments.length)
+      expect(card.textContent, bp.id).toContain(`${bp.departments.length} Department`)
+    }
+    // Indie Software Studio has 2 root departments + 3 squads = 5 total; DevOps & Efficiency Dept must not be dropped.
+    expect(cards[1]!.querySelector('[data-pelago-blueprint-dept="bp-studio-ops"]')).not.toBeNull()
+
+    cleanup()
+    // When a template has more departments than the preview can show, the remainder appears as "N more".
+    const manyDepts = [
+      ...PELAGO_COMPANY_BLUEPRINTS[1]!.departments,
+      {
+        ...PELAGO_COMPANY_BLUEPRINTS[1]!.departments[1]!,
+        deptId: 'extra-1',
+        nameFallback: 'Mobile Squad'
+      },
+      {
+        ...PELAGO_COMPANY_BLUEPRINTS[1]!.departments[1]!,
+        deptId: 'extra-2',
+        nameFallback: 'Security Squad'
+      }
+    ]
+    const selected = selectBlueprintPreviewDepartments(manyDepts)
+    expect(selected.visibleRoots.length + selected.visibleChildren.length + selected.hiddenCount).toBe(7)
+    expect(selected.hiddenCount).toBe(2)
+
+    const { container } = render(
+      <PelagoWelcomeBlueprintPreview chiefShortLabel="Chief" departments={manyDepts} />
+    )
+    expect(container.querySelectorAll('[data-pelago-blueprint-dept]')).toHaveLength(5)
+    expect(container.querySelector('[data-pelago-blueprint-more]')?.textContent).toBe('2 more')
   })
 
   it('replaces obsolete 3-step quick-start bar copy in PelagoWelcomeReadyStep', () => {

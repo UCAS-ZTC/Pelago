@@ -177,7 +177,7 @@ export function MobileSettingsPane(): React.JSX.Element {
               <p className="min-w-0 leading-relaxed">
                 {t(
                   'pelago.mobile.cloudCompatNoteBody',
-                  'Native app QR pairing is only available when optional Cloud Compatibility mode is enabled in Settings → Advanced. Standalone Pelago controls your AI company directly from Feishu or Telegram without installing any extra phone app.'
+                  'Phone app QR pairing is only available after turning on Cloud Compatibility in Settings → Advanced. Normally you can just use Feishu or Telegram without installing another app.'
                 )}
               </p>
             </div>

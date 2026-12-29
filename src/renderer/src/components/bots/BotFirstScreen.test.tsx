@@ -5,19 +5,14 @@ import type { Bot } from '../../../../shared/bot-types'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 
 const mocks = vi.hoisted(() => ({
-  openZtcDashboardPage: vi.fn(),
+  openModelConnect: vi.fn(),
   callRuntimeRpc: vi.fn(),
   bot: null as Bot | null
 }))
 
-vi.mock('@/store/index', () => {
-  const state = {
-    openZtcDashboardPage: (...args: unknown[]) => mocks.openZtcDashboardPage(...args)
-  }
-  const useAppStore = (selector: (s: typeof state) => unknown) => selector(state)
-  useAppStore.getState = () => state
-  return { useAppStore }
-})
+vi.mock('@/components/settings/navigation/open-model-connect-dialog', () => ({
+  openPelagoModelConnectDialog: (...args: unknown[]) => mocks.openModelConnect(...args)
+}))
 vi.mock('@/runtime/rpc/calls/runtime-rpc-call', () => ({
   callRuntimeRpc: (...args: unknown[]) => mocks.callRuntimeRpc(...args)
 }))
@@ -82,7 +77,7 @@ afterEach(() => {
 })
 
 describe('[R1-35] BotFirstScreen Pelago Direct modelNotSelected recovery UX', () => {
-  it('shows localized Pelago Direct setup guidance without sign-in wording and navigates to Model Routing Center', () => {
+  it('shows localized Pelago Direct setup guidance without sign-in wording and opens the connect-model dialog', () => {
     render(
       <BotFirstScreen
         isVisible
@@ -103,7 +98,7 @@ describe('[R1-35] BotFirstScreen Pelago Direct modelNotSelected recovery UX', ()
     const cta = document.querySelector('[data-pelago-open-model-routing-cta]') as HTMLButtonElement
     expect(cta).not.toBeNull()
     fireEvent.click(cta)
-    expect(mocks.openZtcDashboardPage).toHaveBeenCalledWith('shared', { sharedTab: 'models' })
+    expect(mocks.openModelConnect).toHaveBeenCalledWith({ kind: 'local' })
   })
 
   it('falls back cleanly when a legacy English modelNotSelected string arrives without failureKind', () => {

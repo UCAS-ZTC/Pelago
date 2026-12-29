@@ -11,6 +11,7 @@ describe('[R2-21] PelagoBriefingEmptyState narrow viewport non-overlapping stack
     const onOpenBlueprints = vi.fn()
     const onOpenFolder = vi.fn()
     const onOpenModelRegistry = vi.fn()
+    const onConnectModel = vi.fn()
     const onOpenSharedBrain = vi.fn()
     const onOpenOrg = vi.fn()
     const onOpenPipelines = vi.fn()
@@ -24,6 +25,7 @@ describe('[R2-21] PelagoBriefingEmptyState narrow viewport non-overlapping stack
         onOpenSharedBrain={onOpenSharedBrain}
         onOpenPipelines={onOpenPipelines}
         onOpenModelRegistry={onOpenModelRegistry}
+        onConnectModel={onConnectModel}
       />
     )
 
@@ -44,6 +46,11 @@ describe('[R2-21] PelagoBriefingEmptyState narrow viewport non-overlapping stack
     expect(bottomGrid.className).toContain('@[54rem]:flex-1')
 
     // All 4 checklist steps and all 3 capability cards render cleanly and respond to clicks.
+    const step01Button = screen.getByRole('button', { name: /01.*Connect an AI model/i })
+    fireEvent.click(step01Button)
+    expect(onConnectModel).toHaveBeenCalledTimes(1)
+    expect(onOpenModelRegistry).not.toHaveBeenCalled()
+
     const step04Button = screen.getByRole('button', { name: /04.*Add a team or a code project/i })
     expect(step04Button).toBeTruthy()
     fireEvent.click(step04Button)
