@@ -7,6 +7,10 @@ import type { AiVaultSearchSettings } from '../../../shared/ai-vault/search/ai-v
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../shared/workspace-layout/layout-owner-switch'
+import {
+  disposePelagoRestartCheck,
+  schedulePelagoRestartCheck
+} from '../../bots/pelago-restart-check/pelago-restart-check-host-api'
 import { installOrcadRelayAndAccount } from '../orcad-orca-account'
 
 /** Wires store-backed runtime services that orcad owns once the runtime is constructed. */
@@ -59,6 +63,8 @@ export async function attachOrcadRuntimeServices(args: {
   runtime.ztcEvents.startWebhookIfEnabled()
   runtime.imBridge.startIfEnabled()
   runtime.pelagoDesktopBriefing.start()
+  schedulePelagoRestartCheck(runtime)
+  registerCleanup(() => disposePelagoRestartCheck(runtime))
   void runtime.pelagoA2a.startIfEnabled()
   void import('../../browser/mv3-extension/mv3-bridge-service')
     .then(({ ensurePelagoMv3BrowserBridgeStarted }) => ensurePelagoMv3BrowserBridgeStarted())

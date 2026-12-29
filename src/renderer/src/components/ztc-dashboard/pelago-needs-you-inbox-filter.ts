@@ -7,6 +7,7 @@ import type { PelagoAttentionTier } from '../../../../shared/ztc-bots/pelago-att
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoWorkflowDraft } from '../../../../shared/ztc-bots/pelago-workflow-plan'
+import type { PelagoRestartCheckFinding } from '../../../../shared/ztc-bots/pelago-restart-check-contract'
 import type { UnifiedApprovalAsk } from '../../../../shared/approvals/unified-approval-ask'
 
 type NeedsYouBase = {
@@ -46,6 +47,10 @@ export type PelagoNeedsYouItem =
   | (NeedsYouBase & {
       kind: 'workflow-draft'
       draft: PelagoWorkflowDraft
+    })
+  | (NeedsYouBase & {
+      kind: 'restart-check'
+      findings: readonly PelagoRestartCheckFinding[]
     })
   | (NeedsYouBase & {
       kind: 'agent-session'

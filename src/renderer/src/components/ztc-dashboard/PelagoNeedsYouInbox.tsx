@@ -32,6 +32,7 @@ import {
   PelagoNeedsYouQuietFold
 } from './PelagoNeedsYouQuietFold'
 import { PelagoNeedsYouRow } from './PelagoNeedsYouRow'
+import { PelagoRestartCheckInboxRow } from './PelagoRestartCheckInboxRow'
 import { activatePelagoNeedsYouItem } from './pelago-needs-you-inbox-actions'
 import { filterPelagoNeedsYouItems, type PelagoNeedsYouFilter } from './pelago-needs-you-inbox-items'
 import { usePelagoTriageLocalState } from './pelago-triage-snooze-store'
@@ -360,8 +361,15 @@ export function PelagoNeedsYouInbox({
             : 'flex flex-col divide-y divide-border/60 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring'
         }
       >
-        {filtered.map((item, idx) => (
-          <PelagoNeedsYouRow
+        {filtered.map((item, idx) =>
+          item.kind === 'restart-check' ? (
+            <PelagoRestartCheckInboxRow
+              key={item.id} findings={item.findings} hostId={hostId} target={target}
+              selected={idx === safeIdx} onFocusRow={() => setSelectedIdx(idx)}
+              onNavigateSection={onNavigateSection} onRefreshOrg={onRefreshOrg}
+            />
+          ) : (
+            <PelagoNeedsYouRow
             key={item.id}
             item={item}
             selected={idx === safeIdx}
@@ -394,7 +402,8 @@ export function PelagoNeedsYouInbox({
             onSnoozeItem={(targetItem) => void snoozeItem(targetItem)}
             onSettleItem={settleSingleItem}
           />
-        ))}
+          )
+        )}
       </ul>
       <PelagoNeedsYouQuietFold
         quietItems={partitioned.quiet}

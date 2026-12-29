@@ -57,6 +57,7 @@ import { PELAGO_STORAGE_METHODS } from './pelago-storage-methods'
 import { PELAGO_SUPPORT_METHODS } from './pelago-support-methods'
 import { PELAGO_WINDOWS_METHODS } from './pelago-windows-methods'
 import { PELAGO_REFERENCES_METHODS } from './pelago-references-methods'
+import { PELAGO_RESTART_CHECK_METHODS } from './pelago-restart-check-methods'
 
 export const BOT_RPC_METHODS = [
   ...BOT_METHODS,
@@ -117,5 +118,6 @@ export const BOT_RPC_METHODS = [
   ...PELAGO_STORAGE_METHODS,
   ...PELAGO_SUPPORT_METHODS,
   ...PELAGO_WINDOWS_METHODS,
-  ...PELAGO_REFERENCES_METHODS
+  ...PELAGO_REFERENCES_METHODS,
+  ...PELAGO_RESTART_CHECK_METHODS
 ] as const

@@ -13,7 +13,7 @@ export function withPipelineTransaction<T>(db: SyncDatabase, fn: () => T): T {
 
 /** Raise it with every change below, and add an upgrade test from the version before. 1: plans that wait
  *  for their owner; workflows nobody gave a time limit get the one that fits their steps. */
-const PIPELINES_SCHEMA_VERSION = 1
+export const PIPELINES_SCHEMA_VERSION = 1
 
 /** The limits earlier versions wrote without being asked: 10 minutes for a saved workflow, 30 for one an
  *  employee made. No screen ever set another, and steps with tools need longer. */

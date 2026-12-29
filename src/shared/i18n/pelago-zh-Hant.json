@@ -11383,6 +11383,71 @@
         "workdays": "每個工作日 {{times}}",
         "zone": "{{when}}（{{zone}} 時間）"
       }
+    },
+    "restartCheck": {
+      "inboxTitle": "重啟後發現 {{count}} 處需要看一下",
+      "inboxHint": "點開查看具體問題並逐條處理",
+      "expand": "展開",
+      "collapse": "收起",
+      "gotIt": "知道了",
+      "details": "詳情",
+      "hideDetails": "收起詳情",
+      "dismissFailed": "暫時無法標記這條，請稍後再試。",
+      "action": {
+        "openRule": "打開規則",
+        "openTask": "打開任務",
+        "openWorkflow": "打開流程",
+        "openRun": "打開執行",
+        "openTeam": "打開團隊",
+        "openEmployee": "打開員工",
+        "openSettings": "打開設定"
+      },
+      "subject": {
+        "eventRule": "事件規則「{{name}}」",
+        "automation": "自動化「{{name}}」",
+        "scheduledTask": "定時任務「{{name}}」",
+        "workflow": "工作流程「{{name}}」",
+        "workflowRun": "工作流程執行「{{name}}」",
+        "department": "部門「{{name}}」",
+        "employee": "員工「{{name}}」",
+        "delegation": "委派任務「{{name}}」"
+      },
+      "problem": {
+        "eventRuleMissingEmployee": "指派的員工已不在，觸發時不會有人處理。",
+        "eventRuleMissingDepartment": "指向的部門已不在，觸發時找不到人接手。",
+        "eventRuleMissingWorkflow": "要啟動的工作流程已不在，觸發時會失敗。",
+        "eventRuleMissingAutomation": "要啟動的定時任務已不在，觸發時會失敗。",
+        "automationMissingEmployee": "負責執行的員工已不在，觸發時不會執行。",
+        "scheduledTaskMissingEmployee": "負責執行的員工已不在，到點不會自動執行。",
+        "workflowStepMissingEmployee": "步驟「{{step}}」指派的員工已不在，執行到這一步會卡住。",
+        "workflowStepMissingDepartment": "步驟「{{step}}」指向的部門已不在，執行到這一步會卡住。",
+        "workflowStepMissingWorkflow": "步驟「{{step}}」引用的子流程已不在，執行到這一步會失敗。",
+        "workflowOwnerMissingEmployee": "指定的負責人已不在，自動執行時可能無法啟動。",
+        "departmentMissingHead": "部門負責人已不在，彙報和審批不會再轉給該負責人。",
+        "departmentMissingParent": "上級部門已不在，需要重新設定歸屬關係。",
+        "reportingMissingManager": "彙報的上級已不在，之後的彙報和審批會直接轉給你。",
+        "reportingMissingDepartment": "所屬部門已不在，需要重新分配部門。",
+        "stuckDelegationMissingSession": "仍顯示進行中，但原對話已不在，任務不會再自行推進。",
+        "stuckDelegationMissingEmployee": "仍顯示進行中，但負責的員工已刪除，需要關閉或改派。",
+        "stuckDelegationPausedEmployee": "仍顯示進行中，但員工「{{employee}}」已暫停，恢復前不會繼續。",
+        "stuckWorkflowRun": "仍顯示執行中，但重啟後沒有程式在推進它，需要手動處理。",
+        "dbIntegrityFailed": "偵測到資料損壞，部分紀錄可能無法讀取或儲存，建議儘快備份。",
+        "dbForeignKeyFailed": "部分關聯紀錄對不上，個別清單或操作可能會出錯。",
+        "dbSchemaNewer": "這份資料來自更新版本的 Pelago，目前版本可能無法正常讀寫，建議升級後再用。"
+      },
+      "dbArea": {
+        "company-org": "公司與團隊資料",
+        "pipelines": "工作流程資料",
+        "artifacts": "成果與證據資料",
+        "cards": "首頁卡片資料",
+        "model-routing": "模型使用紀錄",
+        "search-index": "歷史搜尋索引",
+        "session-journal": "對話紀錄",
+        "profile-state": "應用程式設定資料",
+        "orchestration": "任務協作紀錄",
+        "bot-runtime": "員工執行紀錄",
+        "other": "本機資料檔案"
+      }
     }
   },
   "crashReport": {

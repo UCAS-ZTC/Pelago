@@ -7730,6 +7730,71 @@
         "workdays": "Every workday at {{times}}",
         "zone": "{{when}} (time in {{zone}})"
       }
+    },
+    "restartCheck": {
+      "inboxTitle": "Found {{count}} item(s) to check after restart",
+      "inboxHint": "Click to expand details and handle each item",
+      "expand": "Expand",
+      "collapse": "Collapse",
+      "gotIt": "Got it",
+      "details": "Details",
+      "hideDetails": "Hide details",
+      "dismissFailed": "Could not mark this item right now.",
+      "action": {
+        "openRule": "Open rule",
+        "openTask": "Open task",
+        "openWorkflow": "Open workflow",
+        "openRun": "Open run",
+        "openTeam": "Open team",
+        "openEmployee": "Open employee",
+        "openSettings": "Open settings"
+      },
+      "subject": {
+        "eventRule": "Event rule “{{name}}”",
+        "automation": "Automation “{{name}}”",
+        "scheduledTask": "Scheduled task “{{name}}”",
+        "workflow": "Workflow “{{name}}”",
+        "workflowRun": "Workflow run “{{name}}”",
+        "department": "Department “{{name}}”",
+        "employee": "Employee “{{name}}”",
+        "delegation": "Delegated task “{{name}}”"
+      },
+      "problem": {
+        "eventRuleMissingEmployee": "The assigned employee is gone, so nobody will handle it when triggered.",
+        "eventRuleMissingDepartment": "The target department is gone, so it cannot route to anyone when triggered.",
+        "eventRuleMissingWorkflow": "The workflow it starts is gone, so triggering it will fail.",
+        "eventRuleMissingAutomation": "The task it starts is gone, so triggering it will fail.",
+        "automationMissingEmployee": "The employee assigned to run it is gone, so it will not run.",
+        "scheduledTaskMissingEmployee": "The employee assigned to run it is gone, so it will not run on schedule.",
+        "workflowStepMissingEmployee": "Step “{{step}}” points to an employee who is gone, so the workflow will stop there.",
+        "workflowStepMissingDepartment": "Step “{{step}}” points to a department that is gone, so the workflow will stop there.",
+        "workflowStepMissingWorkflow": "Step “{{step}}” calls a sub-workflow that is gone, so the workflow will fail there.",
+        "workflowOwnerMissingEmployee": "The workflow owner is gone, so automatic runs may fail to start.",
+        "departmentMissingHead": "Its department head is gone, so reports and approvals will no longer go to them.",
+        "departmentMissingParent": "Its parent department is gone, so the team structure needs to be updated.",
+        "reportingMissingManager": "Their manager is gone, so reports and approvals will come straight to you instead.",
+        "reportingMissingDepartment": "Their department is gone, so they need to be assigned to another department.",
+        "stuckDelegationMissingSession": "Still marked in progress, but its chat is gone, so it will not move forward on its own.",
+        "stuckDelegationMissingEmployee": "Still marked in progress, but the assigned employee was deleted.",
+        "stuckDelegationPausedEmployee": "Still marked in progress, but {{employee}} is paused and will not continue until resumed.",
+        "stuckWorkflowRun": "Still marked running, but nothing is driving it after this restart.",
+        "dbIntegrityFailed": "Some saved records appear damaged and may fail to open or save. Back up soon.",
+        "dbForeignKeyFailed": "Some linked records no longer match up, so certain lists or actions may fail.",
+        "dbSchemaNewer": "This data was created by a newer version of Pelago and may not work properly until you update."
+      },
+      "dbArea": {
+        "company-org": "Company and team records",
+        "pipelines": "Workflow records",
+        "artifacts": "Deliverable records",
+        "cards": "Home card records",
+        "model-routing": "Model usage records",
+        "search-index": "History search index",
+        "session-journal": "Chat history",
+        "profile-state": "App settings data",
+        "orchestration": "Task coordination records",
+        "bot-runtime": "Employee activity records",
+        "other": "Local data file"
+      }
     }
   },
   "crashReport": {

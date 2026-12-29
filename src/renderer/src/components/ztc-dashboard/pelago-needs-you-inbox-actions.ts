@@ -23,6 +23,9 @@ export async function activatePelagoNeedsYouItem(args: {
   t: Translate
 }): Promise<void> {
   const { item, hostId, bots, dashboardCards, onNavigateSection, t } = args
+  if (item.kind === 'restart-check') {
+    return
+  }
   if (item.kind === 'approval' || item.kind === 'delegation') {
     requestPelagoOrgRailNavigation({
       tab: 'approvals',

@@ -32,6 +32,10 @@ import type {
 } from '../../../shared/ztc-bots/pelago-storage-reclaim-contract'
 import type { PelagoDiscoveredDatabase } from '../../sqlite/pelago-storage-discovery'
 import type {
+  SqliteDatabaseHealthOutcome,
+  SqliteHealthCheckOptions
+} from '../../sqlite/pelago-sqlite-health-check'
+import type {
   BotsDbStoreName,
   BotsDbWorkerRequest,
   BotsDbWorkerResponse
@@ -204,6 +208,10 @@ export class BotsDbWorkerClient {
   storage(): {
     inspect: (entries: readonly PelagoDiscoveredDatabase[]) => Promise<PelagoStorageDiagnosticsSnapshot>
     reclaim: (entries: readonly PelagoDiscoveredDatabase[]) => Promise<PelagoStorageReclaimResult>
+    healthCheck: (
+      entry: PelagoDiscoveredDatabase,
+      options?: Pick<SqliteHealthCheckOptions, 'timeBudgetMs' | 'busyTimeoutMs' | 'chunkThresholdBytes'>
+    ) => Promise<SqliteDatabaseHealthOutcome>
   } {
     return {
       inspect: async (entries) =>
@@ -215,7 +223,17 @@ export class BotsDbWorkerClient {
           'reclaim',
           [entries],
           STORAGE_RECLAIM_TIMEOUT_MS
-        )) as PelagoStorageReclaimResult
+        )) as PelagoStorageReclaimResult,
+      healthCheck: async (entry, options) => {
+        const budget = Math.max(1_000, Math.min(8_000, (options?.timeBudgetMs ?? 2_500) + 2_500))
+        return (await this.call(
+          'storage',
+          '__storage__',
+          'healthCheck',
+          [entry, options ?? {}],
+          budget
+        )) as SqliteDatabaseHealthOutcome
+      }
     }
   }
 

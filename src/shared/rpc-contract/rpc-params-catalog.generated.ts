@@ -1413,6 +1413,10 @@ import {
   PelagoPipelineUpsertParams
 } from '../ztc-bots/pelago-pipeline-rpc-params'
 import {
+  PelagoRestartCheckDismissParams,
+  PelagoRestartCheckGetParams
+} from '../ztc-bots/pelago-restart-check-contract'
+import {
   PelagoStorageDiagnosticsParams,
   PelagoStorageReclaimParams
 } from '../ztc-bots/pelago-storage-reclaim-contract'
@@ -2680,6 +2684,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'pelago.references.scratchList': PelagoScratchListParams,
   'pelago.references.search': PelagoReferencesSearchParams,
   'pelago.references.temporalQuery': PelagoTemporalQueryParams,
+  'pelago.restartCheck.dismiss': PelagoRestartCheckDismissParams,
+  'pelago.restartCheck.get': PelagoRestartCheckGetParams,
   'pelago.storage.diagnostics': PelagoStorageDiagnosticsParams,
   'pelago.storage.reclaim': PelagoStorageReclaimParams,
   'pelago.support.buildBundle': PelagoSupportBuildBundleParams,

@@ -3,10 +3,12 @@ import { useSyncExternalStore } from 'react'
 
 export type PelagoOrgRailTab = 'overview' | 'approvals' | 'finops'
 export type PelagoOrgRailFocusSection = 'proposals' | 'delegations'
+export type PelagoOrgRailJumpTarget = { kind: 'bot' | 'dept'; id: string }
 
 export type PelagoOrgRailNavigationRequest = {
   tab: PelagoOrgRailTab
   focus?: PelagoOrgRailFocusSection
+  jump?: PelagoOrgRailJumpTarget
   nonce: number
 }
 
@@ -23,10 +25,12 @@ function emit(): void {
 export function requestPelagoOrgRailNavigation(input: {
   tab: PelagoOrgRailTab
   focus?: PelagoOrgRailFocusSection
+  jump?: PelagoOrgRailJumpTarget
 }): void {
   pendingRequest = {
     tab: input.tab,
     ...(input.focus ? { focus: input.focus } : {}),
+    ...(input.jump ? { jump: input.jump } : {}),
     nonce: nextNonce++
   }
   emit()
