@@ -43,12 +43,12 @@ export function describeStandingOfferConfirm(offer: PelagoStandingOffer, t: Tran
     return bot
       ? t(
           'pelago.standing.confirmWorkBot',
-          'From now on, {{name}} can run commands and scripts in their own folder without asking. Sending things out, installing software, reading passwords, and deletes that cannot be undone still ask you.',
+          'From now on, {{name}} can run commands and scripts in their own folder without asking. Sending things out, installing software, reading passwords, and deletes that cannot be undone still ask you, and so does work right after reading an outside web page or email.',
           { name: bot.name }
         )
       : t(
           'pelago.standing.confirmWorkAll',
-          'From now on, all employees can run commands and scripts in their own folders without asking. Sending things out, installing software, reading passwords, and deletes that cannot be undone still ask you.'
+          'From now on, all employees can run commands and scripts in their own folders without asking. Sending things out, installing software, reading passwords, and deletes that cannot be undone still ask you, and so does work right after reading an outside web page or email.'
         )
   }
   if (bot) {
@@ -60,7 +60,7 @@ export function describeStandingOfferConfirm(offer: PelagoStandingOffer, t: Tran
         )
       : t(
           'pelago.standing.confirmToolBotServer',
-          'From now on, {{name}} can use “{{server}}” without asking.',
+          'From now on, {{name}} can use “{{server}}” without asking. What the tool itself marks as deleting still asks you.',
           { name: bot.name, server: what.serverName }
         )
   }
@@ -72,7 +72,7 @@ export function describeStandingOfferConfirm(offer: PelagoStandingOffer, t: Tran
       )
     : t(
         'pelago.standing.confirmToolAllServer',
-        'From now on, all employees can use “{{server}}” without asking.',
+        'From now on, all employees can use “{{server}}” without asking. What the tool itself marks as deleting still asks you.',
         { server: what.serverName }
       )
 }

@@ -58,11 +58,8 @@ export function PelagoStandingPermissionsCard({
       await Promise.resolve(onChanged?.()).catch(() => undefined)
       return
     }
-    const fallback = t('pelago.standing.revokeFailed', 'Could not take this back. Please try again.')
-    const msg =
-      outcome.error instanceof Error && outcome.error.message.trim()
-        ? outcome.error.message
-        : fallback
+    const msg = t('pelago.standing.revokeFailed', 'Could not take this back. Please try again.')
+    console.warn('[standing] take back failed', outcome.error)
     setFeedback({ kind: 'error', message: msg })
     toast.error(msg)
   }
@@ -144,9 +141,7 @@ export function PelagoStandingPermissionsCard({
                   className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive"
                 >
                   <span className="min-w-0 break-words">
-                    {error instanceof Error && error.message.trim()
-                      ? error.message
-                      : t('pelago.standing.loadFailed', 'Could not load what you allowed.')}
+                    {t('pelago.standing.loadFailed', 'Could not load what you allowed.')}
                   </span>
                   <Button type="button" size="xs" variant="outline" onClick={() => void reload(false)}>
                     <RefreshCw className="size-3" aria-hidden />
