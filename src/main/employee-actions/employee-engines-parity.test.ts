@@ -157,18 +157,18 @@ describe('controlled browser & pelago:// reference parity across all three engin
       expect(bench.sheets).toHaveLength(2)
 
       // Screenshot saves inside workspace when --out is given, and blocks path traversal.
-      const shot = await runFor(agent, 'browser_screenshot', { out: 'captures/page.png' })
+      const shot = await runFor(agent, 'browser_screenshot', { save_as: 'captures/page.png' })
       expect(shot.isError).toBe(false)
       expect(shot.text).toContain('Saved screenshot to: captures/page.png')
       expect(await readFile(join(bench.home, 'captures', 'page.png'), 'utf8')).toBe('FAKEPNG')
 
       // It never takes the place of a file that is there, and is always a picture file.
-      const again = await runFor(agent, 'browser_screenshot', { out: 'captures/page.png' })
+      const again = await runFor(agent, 'browser_screenshot', { save_as: 'captures/page.png' })
       expect(again).toMatchObject({ isError: true, text: expect.stringContaining('already') })
-      const notes = await runFor(agent, 'browser_screenshot', { out: 'captures/notes.md' })
+      const notes = await runFor(agent, 'browser_screenshot', { save_as: 'captures/notes.md' })
       expect(notes).toMatchObject({ isError: true, text: expect.stringContaining('.png') })
 
-      const escaped = await runFor(agent, 'browser_screenshot', { out: '../../../escape.png' })
+      const escaped = await runFor(agent, 'browser_screenshot', { save_as: '../../../escape.png' })
       expect(escaped.isError).toBe(true)
 
       // SSRF & password/CAPTCHA blocks hold identically.

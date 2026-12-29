@@ -22,7 +22,8 @@ const SAFE_GIT_READONLY_SUBCMDS = new Set([
   'branch',
   'ls-files',
   'worktree',
-  'remote'
+  'remote',
+  'config'
 ])
 /** Subcommands that change something as soon as a word follows; only these forms list. */
 const GIT_LISTINGS: Readonly<Record<string, ReadonlySet<string>>> = {
@@ -30,6 +31,21 @@ const GIT_LISTINGS: Readonly<Record<string, ReadonlySet<string>>> = {
   // Not `-v`: an address may carry a password.
   remote: new Set([''])
 }
+const GIT_CONFIG_LOOK_FLAGS = new Set(['--get', '--show-origin', '--show-scope', '--local', '--global', '--system'])
+const GIT_CONFIG_PLAIN_KEY_RE =
+  /^(?:core|init|user|merge|pull|push|rebase|diff|branch|fetch|commit|tag|apply|status|log)\.[\w./-]+$/i
+
+/** One plain setting of git is looked up, never written; not where an address or a password may stand. */
+function isGitConfigLook(args: readonly string[]): boolean {
+  const key = args.at(-1) ?? ''
+  return (
+    args.slice(0, -1).every((arg) => GIT_CONFIG_LOOK_FLAGS.has(arg)) &&
+    args.includes('--get') &&
+    GIT_CONFIG_PLAIN_KEY_RE.test(key) &&
+    !/pass|token|secret|credential|header|url|key$/i.test(key)
+  )
+}
+
 const EXTERNAL_TRIGGER_SAFE_GIT_SUBCMDS = new Set(['status', 'rev-parse', 'branch', 'log'])
 
 /**
@@ -73,6 +89,9 @@ export function isStrictReadOnlyShellCommand(
   }
   if (Object.hasOwn(GIT_LISTINGS, sub)) {
     return GIT_LISTINGS[sub]!.has(rest.join(' '))
+  }
+  if (sub === 'config') {
+    return isGitConfigLook(rest)
   }
   if (sub === 'branch') {
     return rest.every(

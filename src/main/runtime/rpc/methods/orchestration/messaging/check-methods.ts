@@ -1,3 +1,4 @@
+import { assertBotCheckCallerAuthorized } from '../access/orchestration-bot-mailbox-auth'
 import { defineOrchestrationMethod } from '../access/orchestration-method-access'
 import { OrchestrationError } from '../../../../orchestration/orchestration-error'
 import { CheckParams } from '../../../../../../shared/rpc-contract/orchestration/orchestration-params'
@@ -43,9 +44,9 @@ export const ORCHESTRATION_CHECK_METHODS = [
     },
     permission: 'workspace',
     params: CheckParams,
-    handler: async (
-      params,
-      {
+    handler: async (params, ctx) => {
+      assertBotCheckCallerAuthorized(ctx, params)
+      const {
         orchestrationCompatibilityEvidence,
         orchestrationCaller,
         runtime,
@@ -53,8 +54,7 @@ export const ORCHESTRATION_CHECK_METHODS = [
         legacyCoordinatorRunId,
         revalidateLegacyCoordinator,
         recordMutationReceipt
-      }
-    ) => {
+      } = ctx
       const db = runtime.getOrchestrationDb()
       const handle = params.terminal ?? 'unknown'
       const typeFilter = parseMessageTypes(params.types)

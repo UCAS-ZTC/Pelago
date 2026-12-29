@@ -6,6 +6,7 @@ import { orchestrationReader } from '../../../../orchestration/db/reader-worker/
 import type { WorkerTerminalInventorySummary } from '../../../../orchestration/db/worker-terminal/worker-terminal-list-page-read'
 import { OrchestrationError } from '../../../../orchestration/orchestration-error'
 import type { OrcaRuntimeService } from '../../../../orca-runtime'
+import { withBotScopedWorkerList } from '../access/orchestration-bot-mailbox-auth'
 import { defineOrchestrationMethod } from '../access/orchestration-method-access'
 import {
   decodeWorkerListCursor,
@@ -37,7 +38,7 @@ export const ORCHESTRATION_WORKER_LIST_METHOD = defineOrchestrationMethod({
   access: { kind: 'reads', server: 'on', targets: { run: 'run' }, collection: true },
   permission: 'workspace',
   params: WorkerListParams,
-  handler: async (params, { runtime }) => {
+  handler: withBotScopedWorkerList(ORCHESTRATION_FLEET_PAGE_MAX, listLocalWorkerPage, async (params, { runtime }) => {
     const page = await listLocalWorkerPage(runtime, params)
     const paged =
       params.paginate === true || params.limit !== undefined || params.cursor !== undefined
@@ -46,7 +47,7 @@ export const ORCHESTRATION_WORKER_LIST_METHOD = defineOrchestrationMethod({
       ? (params.limit ?? ORCHESTRATION_FLEET_PAGE_MAX)
       : ORCHESTRATION_WORKER_LIST_SNAPSHOT_MAX_ROWS - page.workers.length
     return await withRemoteWorkerRows(runtime, params, page, remoteRows)
-  }
+  })
 })
 
 async function listLocalWorkerPage(

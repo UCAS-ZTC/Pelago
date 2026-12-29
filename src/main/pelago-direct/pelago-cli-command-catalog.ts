@@ -20,8 +20,9 @@ const READ_PROBE_ROOTS = new Set([
   'bot', 'automations', 'event', 'webhooks', 'skills', 'repo', 'worktree', 'project', 'reference'
 ])
 const READ_PROBE_LEAVES = new Set(['status', 'list', 'show', 'get'])
-const REMOTE_OR_MUTATING_VIEW_FLAG_RE = /^--(?:join|download|out|offer)(?:=|$)/
+const REMOTE_OR_MUTATING_VIEW_FLAG_RE = /^--(?:join|download|out|offer|include-remote)(?:=|$)/
 const ORCHESTRATION_REMOTE_FLAG_RE = /^--(?:on|on-client)(?:=|$)/
+const WORKER_START_UNSAFE_FLAG_RE = /^--(?:on|on-client|setup|setup-source|terminal)(?:=|$)/
 const PLAIN_CMD_WORD_RE = /^[a-z][a-z0-9-]*$/
 
 export type ResolvedPelagoCliCommand =
@@ -51,6 +52,27 @@ function cliPositionalWords(args: readonly string[]): string[] {
     }
   }
   return positional
+}
+
+function singleFlagValue(args: readonly string[], name: string): string | null {
+  const prefix = `--${name}=`
+  let found: string | null = null
+  for (let i = 0; i < args.length; i += 1) {
+    const word = args[i]!
+    if (word === `--${name}`) {
+      if (found !== null || i + 1 >= args.length) {
+        return null
+      }
+      found = args[i + 1]!
+      i += 1
+    } else if (word.startsWith(prefix)) {
+      if (found !== null) {
+        return null
+      }
+      found = word.slice(prefix.length)
+    }
+  }
+  return found
 }
 
 /** Classifies argv words following `pelago`/`orca`/`orca-dev`. Returns null when unrecognized or unsafe. */
@@ -95,10 +117,26 @@ export function resolvePelagoCliCommand(args: readonly string[]): ResolvedPelago
       tier = 'owner'
     }
     if (
-      (key === 'orchestration send' || key === 'orchestration reply') &&
+      (key === 'orchestration send' ||
+        key === 'orchestration reply' ||
+        key === 'orchestration worker-list') &&
       rest.some((word) => ORCHESTRATION_REMOTE_FLAG_RE.test(word))
     ) {
       tier = 'owner'
+    }
+    if (key === 'bot card upsert' && rest.some((word) => word === '--pin' || word.startsWith('--pin='))) {
+      tier = 'owner'
+    }
+    if (key === 'orchestration worker-start') {
+      const wt = singleFlagValue(rest, 'worktree')
+      const agent = singleFlagValue(rest, 'agent')
+      if (
+        rest.some((word) => WORKER_START_UNSAFE_FLAG_RE.test(word)) ||
+        (wt !== 'new-child' && wt !== 'new-top-level') ||
+        agent !== 'pelago-direct'
+      ) {
+        tier = 'owner'
+      }
     }
     return { kind: 'command', key, tier, matchedLength: len }
   }

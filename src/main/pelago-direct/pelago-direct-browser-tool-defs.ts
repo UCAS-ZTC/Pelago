@@ -135,6 +135,10 @@ export const PELAGO_DIRECT_BROWSER_TOOLS: readonly ModelFabricIrTool[] = [
         label: {
           type: 'string',
           description: 'Optional short caption describing what this screenshot is verifying.'
+        },
+        save_as: {
+          type: 'string',
+          description: 'Optional: also save the picture as this new .png file in your own folder.'
         }
       }
     }

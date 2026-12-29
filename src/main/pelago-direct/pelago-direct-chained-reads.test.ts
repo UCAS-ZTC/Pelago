@@ -65,11 +65,11 @@ describe('a row of plain looks in one command', () => {
   })
 
   it('lists worktrees, remotes and files by themselves without asking, and nothing that changes them', () => {
-    for (const command of ['git worktree list', 'git worktree list --porcelain', 'git remote', 'git ls-files', 'git ls-files src']) {
+    for (const command of ['git worktree list', 'git worktree list --porcelain', 'git remote', 'git ls-files', 'git ls-files src', 'git config --get core.autocrlf', 'git config --show-origin --get core.autocrlf']) {
       expect([command, isStrictReadOnlyShellCommand(command, { actsForOwner: true })]).toEqual([command, true])
       expect([command, isStrictReadOnlyShellCommand(command, { actsForOwner: false })]).toEqual([command, false])
     }
-    for (const command of ['git worktree add x', 'git worktree', 'git remote -v', 'git remote add x y', 'git remote remove origin']) {
+    for (const command of ['git worktree add x', 'git worktree', 'git remote -v', 'git remote add x y', 'git remote remove origin', 'git config core.autocrlf true', 'git config --get http.extraheader', 'git config --get remote.origin.url', 'git config --list', 'git config --global --unset core.autocrlf']) {
       expect([command, isStrictReadOnlyShellCommand(command, { actsForOwner: true })]).toEqual([command, false])
     }
   })

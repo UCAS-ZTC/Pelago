@@ -21,6 +21,10 @@ import { resolveAgentConversation } from '../../../agent-conversations/agent-con
 import { readAgentConversation } from '../../../agent-conversations/agent-conversation-read'
 import { sendToAgentConversation } from '../../../agent-conversations/agent-conversation-send'
 import { waitForAgentSend } from '../../../agent-conversations/agent-conversation-wait'
+import {
+  assertBotMayInspectAgentSession,
+  scopeAgentListForBot
+} from './agent-conversation-bot-auth'
 
 // Listing reads every workspace's open agents, so no workspace page may hide one.
 const AGENT_LIST_WORKTREE_LIMIT = 10_000
@@ -32,22 +36,26 @@ export const AGENT_CONVERSATION_METHODS = [
     name: 'agent.list',
     permission: 'workspace',
     params: AgentListParams,
-    handler: async (params, { runtime }): Promise<AgentListResult> =>
-      projectAgentConversationList(
-        await runtime.getWorktreePs(AGENT_LIST_WORKTREE_LIMIT, true, false, params.worktreeId),
-        params
+    handler: async (params, ctx): Promise<AgentListResult> =>
+      scopeAgentListForBot(
+        ctx,
+        projectAgentConversationList(
+          await ctx.runtime.getWorktreePs(AGENT_LIST_WORKTREE_LIMIT, true, false, params.worktreeId),
+          params
+        )
       )
   }),
   defineMethod({
     name: 'agent.show',
     permission: 'workspace',
     params: AgentShowParams,
-    handler: async (params, { runtime }): Promise<AgentShowResult> => {
-      const resolved = await resolveAgentConversation(runtime, params.id)
+    handler: async (params, ctx): Promise<AgentShowResult> => {
+      const resolved = await resolveAgentConversation(ctx.runtime, params.id)
+      await assertBotMayInspectAgentSession(ctx, resolved.orcaSessionId)
       return {
         orcaSessionId: resolved.orcaSessionId,
         kind: resolved.kind,
-        places: await agentConversationPlaces(runtime, resolved)
+        places: await agentConversationPlaces(ctx.runtime, resolved)
       }
     }
   }),
@@ -55,8 +63,11 @@ export const AGENT_CONVERSATION_METHODS = [
     name: 'agent.read',
     permission: 'workspace',
     params: AgentReadParams,
-    handler: async (params, ctx): Promise<AgentReadResult> =>
-      readAgentConversation(ctx, await resolveAgentConversation(ctx.runtime, params.id), params)
+    handler: async (params, ctx): Promise<AgentReadResult> => {
+      const resolved = await resolveAgentConversation(ctx.runtime, params.id)
+      await assertBotMayInspectAgentSession(ctx, resolved.orcaSessionId)
+      return readAgentConversation(ctx, resolved, params)
+    }
   }),
   defineMethod({
     name: 'agent.send',

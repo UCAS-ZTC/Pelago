@@ -80,7 +80,9 @@ export function botStructuredSessionWiring(
       localBotHomeFilesystem,
       {
         rules: (botId, sessionId, soul) =>
-          inFirstRun(botId, sessionId) ? resolveBotFirstRunRules(botById(botId), soul) : null,
+          inFirstRun(botId, sessionId)
+            ? resolveBotFirstRunRules(botById(botId), soul, readUiLanguage())
+            : null,
         ownerTurnEnded: (botId, sessionId) => {
           if (inFirstRun(botId, sessionId)) {
             void deps.bots.endFirstRun(botId).catch(() => {})
