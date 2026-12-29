@@ -42,7 +42,7 @@ describe('Domain C fixes (C-05, C-07, C-10, C-13, C-15, C-16)', () => {
         onScheduleRoutine={vi.fn()}
       />
     )
-    const askBtn = screen.getByRole('button', { name: 'Ask Commander to review' })
+    const askBtn = screen.getByRole('button', { name: 'Ask Commander what to do next' })
     expect((askBtn as HTMLButtonElement).disabled).toBe(true)
     expect(askBtn.getAttribute('title')).toContain('Jarvis is paused')
     expect(askBtn.getAttribute('title')).toContain('Commander')
