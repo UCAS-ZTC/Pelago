@@ -17,6 +17,9 @@ export const AUTOMATIC_CONTINUATION_LIMIT = 3
 export const AUTOMATIC_CONTINUATION_WINDOW_MS = 5 * 60_000
 /** Long enough to remember a cut across a crash loop; a day-old cut is no longer automatic anyway. */
 const TAKEN_RETENTION_MS = 24 * 60 * 60_000
+/** Remember handed-over work auto-resumes across multi-day restarts so each work item auto-resumes at most once. */
+const HANDED_WORK_RETENTION_MS = 7 * 24 * 60 * 60_000
+const HANDED_WORK_LIMIT = 500
 const DISMISSED_LIMIT = 500
 /** Bounds the file below its read limit; an unreadable ledger would stop every automatic continuation. */
 const PASSED_LIMIT = 1000
@@ -25,7 +28,10 @@ const ledgerSchema = lazyZodSchema(() =>
   z.object({
     taken: z.record(z.string(), z.array(z.object({ at: z.number(), work: z.string() }))),
     passed: z.array(z.string()),
-    dismissed: z.array(z.string()).default([])
+    dismissed: z.array(z.string()).default([]),
+    handedWork: z
+      .record(z.string(), z.object({ at: z.number(), sessionId: z.string() }))
+      .optional()
   })
 )
 
@@ -105,6 +111,8 @@ function fitLedgerToReadLimit(ledger: AutomaticRestartLedger): AutomaticRestartL
       fitted.dismissed = fitted.dismissed.slice(Math.ceil(fitted.dismissed.length / 10))
     } else if (fitted.passed.length > 0) {
       fitted.passed = fitted.passed.slice(Math.ceil(fitted.passed.length / 10))
+    } else if (fitted.handedWork && Object.keys(fitted.handedWork).length > 0) {
+      fitted.handedWork = dropOldestHandedWork(fitted.handedWork)
     } else if (exceeds(MAX_LEDGER_BYTES) && Object.keys(fitted.taken).length > 0) {
       fitted.taken = dropOldestTaken(fitted.taken, false)
     } else {
@@ -112,6 +120,24 @@ function fitLedgerToReadLimit(ledger: AutomaticRestartLedger): AutomaticRestartL
     }
   }
   return fitted
+}
+
+function dropOldestHandedWork(
+  handedWork: NonNullable<AutomaticRestartLedger['handedWork']>
+): NonNullable<AutomaticRestartLedger['handedWork']> {
+  const entries = Object.entries(handedWork).sort((a, b) => a[1].at - b[1].at)
+  const kept = entries.slice(Math.ceil(entries.length / 10))
+  return Object.fromEntries(kept)
+}
+
+function trimHandedWork(
+  handedWork: NonNullable<AutomaticRestartLedger['handedWork']>
+): NonNullable<AutomaticRestartLedger['handedWork']> {
+  const entries = Object.entries(handedWork)
+  if (entries.length <= HANDED_WORK_LIMIT) {
+    return handedWork
+  }
+  return Object.fromEntries(entries.sort((a, b) => a[1].at - b[1].at).slice(-HANDED_WORK_LIMIT))
 }
 
 export function writeAutomaticRestartLedger(
@@ -126,12 +152,17 @@ export function writeAutomaticRestartLedger(
 
 /** Orca continues on its own only a cut from the run that just ended, whose agent was proven to
  *  have exited, that is not only asking a person, that it has not continued before, and while it
- *  took fewer than three in five minutes. */
+ *  took fewer than three in five minutes. When `handedWorkKey` is named, each handed work item is
+ *  continued automatically at most once across restarts. */
 export function automaticallyContinuable(
   ledger: AutomaticRestartLedger,
   marker: AgentSessionResumeMarker,
-  now: number
+  now: number,
+  handedWorkKey?: string
 ): boolean {
+  if (handedWorkKey !== undefined && ledger.handedWork?.[handedWorkKey] !== undefined) {
+    return false
+  }
   const taken = ledger.taken[marker.sessionId] ?? []
   return (
     !ledger.passed.includes(offerKey(marker)) &&
@@ -146,7 +177,8 @@ export function automaticallyContinuable(
 export function recordAutomaticContinuations(
   ledger: AutomaticRestartLedger,
   markers: readonly AgentSessionResumeMarker[],
-  now: number
+  now: number,
+  handedWorkKeys?: ReadonlyMap<string, string>
 ): AutomaticRestartLedger {
   const taken: AutomaticRestartLedger['taken'] = {}
   for (const [sessionId, entries] of Object.entries(ledger.taken)) {
@@ -155,10 +187,25 @@ export function recordAutomaticContinuations(
       taken[sessionId] = kept
     }
   }
+  const handedWork: NonNullable<AutomaticRestartLedger['handedWork']> = {}
+  for (const [key, entry] of Object.entries(ledger.handedWork ?? {})) {
+    if (now - entry.at <= HANDED_WORK_RETENTION_MS) {
+      handedWork[key] = entry
+    }
+  }
   for (const marker of markers) {
     taken[marker.sessionId] = [...(taken[marker.sessionId] ?? []), { at: now, work: cutOf(marker) }]
+    const workKey = handedWorkKeys?.get(marker.sessionId)
+    if (workKey !== undefined) {
+      handedWork[workKey] = { at: now, sessionId: marker.sessionId }
+    }
   }
-  return { ...ledger, taken }
+  const trimmedHandedWork = trimHandedWork(handedWork)
+  return {
+    ...ledger,
+    taken,
+    ...(Object.keys(trimmedHandedWork).length > 0 ? { handedWork: trimmedHandedWork } : {})
+  }
 }
 
 /** A crash cut is read again while its chat stays held, giving the same offer; a dismissed one stays gone. */

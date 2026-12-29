@@ -15,6 +15,7 @@ import { callsOfStep, closeStepSession, openStepRecord, openStepSession } from '
 import { reportWorkflowRun } from './pelago-workflow-run-reporter'
 import { executePipelineAgentStep } from './pelago-pipeline-step-driver'
 import { resolvePipelineRunWorkspaceContext } from './pelago-pipeline-workspace-binding'
+import { aggregateEvalCases } from './pelago-pipeline-eval-metrics'
 import type { PelagoPipelinesRemote } from './pelago-pipelines-ops'
 
 export function buildPelagoPipelineEngineDeps(args: {
@@ -189,4 +190,42 @@ export function forwardBotTurnEventToPipelineEngine(
     structuredResult: extractStructuredTurnResult(envelope.result),
     error: errMsg
   })
+}
+
+/** Marks orphaned model-swap evaluation reports from a prior host run as failed. */
+export async function recoverStalePipelineEvalReports(args: {
+  store: PelagoPipelinesRemote
+  hasActiveEval: (evalId: string) => boolean
+  notify: () => void
+  now: number
+  reason: string
+}): Promise<number> {
+  const recent = await args.store.listEvalReports(undefined, 50)
+  let recovered = 0
+  for (const report of recent) {
+    if (
+      (report.status !== 'submitted' && report.status !== 'working') ||
+      args.hasActiveEval(report.evalId)
+    ) {
+      continue
+    }
+    const updatedCases = report.cases.map((c) =>
+      c.candidateStatus === 'submitted' || c.candidateStatus === 'working'
+        ? { ...c, candidateStatus: 'failed' as const, errorMessage: c.errorMessage ?? args.reason }
+        : c
+    )
+    await args.store.saveEvalReport({
+      ...report,
+      status: 'failed',
+      cases: updatedCases,
+      aggregate: aggregateEvalCases(updatedCases),
+      updatedAt: args.now,
+      settledAt: args.now
+    })
+    recovered += 1
+  }
+  if (recovered > 0) {
+    args.notify()
+  }
+  return recovered
 }

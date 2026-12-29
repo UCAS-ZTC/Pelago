@@ -1,6 +1,10 @@
 // Batch SQL read of one employee's delegation session states and pending approval targets.
-import type { PelagoDelegationStatus } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import type {
+  PelagoDelegationRecord,
+  PelagoDelegationStatus
+} from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type SyncDatabase from '../../sqlite/sync-database'
+import { delegationRowToRecord } from './pelago-org-rows'
 
 export type BotDelegationSessionRow = {
   delegationId: string
@@ -97,4 +101,19 @@ export function readBotDelegationChatStatesRow(
     pendingDelegationIds: [...pendingDelegationIds],
     pendingSessionIds: [...pendingSessionIds]
   }
+}
+
+/** Latest delegation bound to `sessionId` across all statuses so settled/canceled tasks are never mistaken for absent. */
+export function findLatestDelegationBySessionRow(
+  db: SyncDatabase,
+  sessionId: string
+): PelagoDelegationRecord | null {
+  const row = db
+    .prepare(
+      `SELECT * FROM pelago_delegations
+       WHERE assignee_session_id = ?
+       ORDER BY updated_at DESC LIMIT 1`
+    )
+    .get(sessionId)
+  return row ? delegationRowToRecord(row) : null
 }

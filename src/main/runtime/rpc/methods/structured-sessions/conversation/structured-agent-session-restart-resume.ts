@@ -31,6 +31,7 @@ export const STRUCTURED_AGENT_SESSION_RESTART_RESUME_METHODS = [
     permission: 'workspace',
     params: RestartResumableParams,
     handler: async (_params, ctx) => {
+      await ctx.runtime?.structuredAgentSessionLaunchContinuation?.waitForReservationIfStarted?.()
       await ensureStructuredHostInstalled(ctx)
       const host = requireStructuredHost(ctx)
       const audience = structuredAgentsReadBy(ctx, host.knownAgentIds())

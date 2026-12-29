@@ -25,6 +25,12 @@ export type StructuredAgentSessionRestartCut = {
 
 export type RestartContinuationOptions = {
   automatic?: boolean
+  /** Persisted per-work-item keys (sessionId -> workKey) capped to at most 1 automatic resume each. */
+  automaticWorkKeys?: ReadonlyMap<string, string>
+  /** Optional batch concurrency cap (still shares host-wide startup admission). */
+  maxConcurrency?: number
+  /** Optional custom success chat note (e.g. plain-language notice for automatic handed-work recovery). */
+  continuedNote?: string | ((sessionId: string) => string | undefined)
   /** The chats this action reserved, before any agent starts; called once, empty when it took none. */
   onReserved?: (rows: StructuredAgentSessionResumeCandidate[]) => void
   /** With `automatic`: only offers recorded since then, by the run that just ended. */

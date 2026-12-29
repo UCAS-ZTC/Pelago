@@ -1742,7 +1742,8 @@
         "useToolPath": "Use tool: {{path}}"
       },
       "notices": {
-        "harnessSwitched": "Switched from {{from}} to {{to}}"
+        "harnessSwitched": "Switched from {{from}} to {{to}}",
+        "restartAutoContinued": "Pelago reopened and automatically picked up this work."
       },
       "harnessSwitch": {
         "switchTo": "Switch to {{agent}}",

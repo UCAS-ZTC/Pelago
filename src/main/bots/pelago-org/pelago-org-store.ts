@@ -34,6 +34,7 @@ import {
   updateDelegationRow
 } from './pelago-delegation-queries'
 import {
+  findLatestDelegationBySessionRow,
   readBotDelegationChatStatesRow,
   type BotDelegationChatStates
 } from './pelago-delegation-chat-states'
@@ -259,6 +260,7 @@ export class PelagoOrgStore {
   createDelegation = (i: PelagoDelegationCreateInput, now = Date.now()) => { const created = createDelegationRow(this.db, i, now); this.maybePruneRetention(now); return created }
   getDelegation = (id: string) => getDelegationRow(this.db, id)
   findActiveDelegationBySession = (id: string) => findActiveDelegationBySessionRow(this.db, id)
+  findLatestDelegationBySession = (id: string) => findLatestDelegationBySessionRow(this.db, id)
   findDelegationsForArtifact = (artifactId: string, sessionId?: string | null) => findDelegationsForArtifactRow(this.db, artifactId, sessionId)
   updateDelegation = (id: string, patch: PelagoDelegationUpdatePatch, now = Date.now(), expected?: readonly PelagoDelegationStatus[]) => {
     const updated = updateDelegationRow(this.db, id, patch, now, expected)

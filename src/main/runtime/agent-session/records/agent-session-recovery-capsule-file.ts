@@ -13,7 +13,9 @@ import { storedAgentSessionResumeMarker } from '../../../../shared/agent-session
 import {
   normalizeState,
   parseState,
-  type RecoveryCapsuleState
+  type AgentSessionResumeFailureRecord,
+  type RecoveryCapsuleState,
+  type RecoveryEntry
 } from './agent-session-recovery-capsule-entries'
 
 const MAX_CAPSULE_BYTES = 4 * 1024 * 1024
@@ -78,4 +80,34 @@ export async function publishRecoveryCapsuleState(
     MAX_CAPSULE_BYTES
   )
   await writeRecoveryFileDurable(filePath, serialized)
+}
+
+/** Drops only the exact observed witness/failure entries superseded by a newer user send. */
+export function filterSupersededRecoveryRecords(
+  entries: readonly RecoveryEntry[],
+  failed: readonly AgentSessionResumeFailureRecord[],
+  superseded: readonly { sessionId: string; recordedAt: number; failedAt?: number }[]
+): { entries: RecoveryEntry[]; failed: AgentSessionResumeFailureRecord[]; changed: boolean } {
+  const keptEntries = entries.filter(
+    (entry) =>
+      entry.state !== 'pending' ||
+      !superseded.some(
+        (gone) =>
+          gone.failedAt === undefined &&
+          gone.sessionId === entry.marker.sessionId &&
+          gone.recordedAt === entry.marker.recordedAt
+      )
+  )
+  const keptFailures = failed.filter(
+    (failure) =>
+      !superseded.some(
+        (gone) =>
+          gone.sessionId === failure.marker.sessionId && gone.failedAt === failure.failedAt
+      )
+  )
+  return {
+    entries: keptEntries,
+    failed: keptFailures,
+    changed: keptEntries.length !== entries.length || keptFailures.length !== failed.length
+  }
 }

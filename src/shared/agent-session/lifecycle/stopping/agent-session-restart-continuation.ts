@@ -30,6 +30,19 @@ export function restartContinuationMessage(
 export const AGENT_SESSION_RESTART_CONTINUATION_NOTE =
   'Orca asked this agent to continue after a restart. Your own prompt was not re-sent.'
 
+/** Plain-language notice written when Pelago automatically picks up interrupted handed-over work after reopening. */
+export const AGENT_SESSION_RESTART_AUTO_CONTINUATION_NOTE =
+  'Pelago reopened and automatically picked up this work.'
+
+/** Whether a message's text is one of the host's own restart continuation prompts. */
+export function isRestartContinuationMessageText(text: string): boolean {
+  const trimmed = text.trim()
+  return (
+    trimmed.startsWith(AGENT_SESSION_RESTART_CONTINUATION_MESSAGE) ||
+    trimmed.startsWith(AGENT_SESSION_RESTART_WORK_CONTINUATION_MESSAGE)
+  )
+}
+
 /** Record what prevented continuation and the next step; the user's next message continues manually. */
 export const AGENT_SESSION_RESTART_CONTINUATION_REFUSED_NOTE =
   "Orca couldn't continue this chat after the restart. Send a message to continue it."

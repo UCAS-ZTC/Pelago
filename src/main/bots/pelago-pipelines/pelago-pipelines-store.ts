@@ -61,6 +61,7 @@ import {
   selectEvalReport,
   selectEvalReports,
   selectActiveStepOfSession,
+  selectLatestStepOfSession,
   selectTrajectoryEvents,
   upsertEvalReport
 } from './pelago-pipelines-trajectory-store'
@@ -271,6 +272,10 @@ export class PelagoPipelinesStore {
 
   findActiveStepExecutionBySession(sessionId: string): PelagoPipelineStepExecution | null {
     return selectActiveStepOfSession(this.db, sessionId)
+  }
+
+  findLatestStepExecutionBySession(sessionId: string): PelagoPipelineStepExecution | null {
+    return selectLatestStepOfSession(this.db, sessionId)
   }
 
   findActiveStepExecutionBySessionAndRun(
