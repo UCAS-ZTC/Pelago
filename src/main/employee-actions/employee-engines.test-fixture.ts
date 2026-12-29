@@ -31,8 +31,10 @@ export async function createEngineBench() {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'pelago-engines-')))
   const home = join(root, '.orca', 'bots', 'bot-1')
   const project = join(root, 'project')
+  const scratchDir = join(root, '.gemini', 'antigravity-cli', 'brain', 'agy-1', 'scratch')
   await mkdir(join(home, 'memory'), { recursive: true })
   await mkdir(project, { recursive: true })
+  await mkdir(scratchDir, { recursive: true })
   for (const name of ['notes.md', 'draft.md', 'SOUL.md', 'MEMORY.md', '.env', 'memory/a.md']) {
     await writeFile(join(home, name), `text of ${name}`)
   }
@@ -42,6 +44,7 @@ export async function createEngineBench() {
   const audits: { kind: string; target: string; before?: unknown; summary?: string }[] = []
   let policy: PelagoGovernancePolicy = 'balanced'
   let approve = true
+  let writableAllowedDirs: string[] = []
   const bot = { id: 'bot-1', name: 'Nora', agent: 'antigravity', paused: false } as Bot
 
   const planned = new Set<string>()
@@ -100,11 +103,11 @@ export async function createEngineBench() {
       isBotHomeSession: true,
       hasBoundPersona: false,
       isStructuredWorkerSession: false,
-      actsForOwner: true,
+      actsForOwner: owner,
       launchDirectory: home,
       readonlyAllowedDirs: [project],
       subordinateHomes: [],
-      writableAllowedDirs: [],
+      writableAllowedDirs,
       permissionMode: 'accept-edits',
       interactionMode: 'default',
       readOnlyMode: null,
@@ -129,6 +132,9 @@ export async function createEngineBench() {
     actsForOwner: async (_sessionId, turnId) => owner && turnId === 'turn-1',
     context: async (_employee, input) => ({
       ...context(),
+      ...(input.providerSessionId === 'agy-1'
+        ? { sessionTempDirs: [scratchDir], readonlyAllowedDirs: [project, scratchDir] }
+        : {}),
       onOtherEngine: true,
       signal: input.signal
     }),
@@ -276,6 +282,7 @@ export async function createEngineBench() {
     home,
     project,
     root,
+    scratchDir,
     bot,
     desk,
     sheets,
@@ -290,6 +297,7 @@ export async function createEngineBench() {
     setPolicy: (next: PelagoGovernancePolicy) => void (policy = next),
     setApprove: (next: boolean) => void (approve = next),
     setOwner: (next: boolean) => void (owner = next),
+    setWritableAllowedDirs: (dirs: string[]) => void (writableAllowedDirs = dirs),
     dispose: () => rm(root, { recursive: true, force: true })
   }
 }

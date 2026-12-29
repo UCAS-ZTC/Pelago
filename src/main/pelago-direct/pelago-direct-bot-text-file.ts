@@ -2,8 +2,10 @@
 // that file itself, so it runs freely only when the file is an ordinary one of the employee's own.
 import { matchGovernedTokens, isSafeSingleGovernedBotCommand } from './pelago-direct-bot-report-command'
 import { parseGovernedTokens } from './pelago-direct-command-tokenizer'
+import { employeeToolCommandFiles } from './pelago-direct-engine-commands'
 import { resolveSandboxedReadPath } from './pelago-direct-path-sandbox'
-import { type DirectReadScope, isPlainEmployeeFile } from './pelago-direct-plain-read'
+import { type DirectReadScope, isPlainCommandFilePath } from './pelago-direct-plain-read'
+import type { GovernedParsedToken } from './pelago-direct-worker-command'
 
 const TEXT_FILE_FLAG_RE = /^--([a-z][a-z-]*)-file$/
 
@@ -14,21 +16,34 @@ export function ownTextFilesOf(command: string, scope: DirectReadScope): string[
     return null
   }
   const files: string[] = []
-  const withText = tokens.map((token, index) => {
+  const withText: GovernedParsedToken[] = []
+  for (let i = 0; i < tokens.length; i += 1) {
+    const token = tokens[i]!
     const flag = token.wasQuoted ? null : TEXT_FILE_FLAG_RE.exec(token.text)
     if (flag) {
-      return { ...token, text: `--${flag[1]}` }
+      const next = tokens[i + 1]
+      if (!next) {
+        return null
+      }
+      files.push(next.text)
+      withText.push({ ...token, text: `--${flag[1]}` }, { ...next, text: 'text' })
+      i += 1
+      continue
     }
-    const before = tokens[index - 1]
-    if (before && !before.wasQuoted && TEXT_FILE_FLAG_RE.test(before.text)) {
-      files.push(token.text)
-      return { ...token, text: 'text' }
+    const eqIdx = token.text.indexOf('=')
+    if (eqIdx > 0 && (!token.wasQuoted || token.firstQuoteOffset > eqIdx)) {
+      const eqFlag = TEXT_FILE_FLAG_RE.exec(token.text.slice(0, eqIdx))
+      if (eqFlag) {
+        files.push(token.text.slice(eqIdx + 1))
+        withText.push({ text: `--${eqFlag[1]}=text`, wasQuoted: false, firstQuoteOffset: -1 })
+        continue
+      }
     }
-    return token
-  })
+    withText.push(token)
+  }
   // `-` is what is typed in, and a shell opens `~` as the home of the computer's user.
   return files.length > 0 &&
-    files.every((path) => !/^[-~]/.test(path) && isPlainEmployeeFile(path, scope)) &&
+    files.every((path) => path.length > 0 && !/^[-~]/.test(path) && isPlainCommandFilePath(path, scope, 'read')) &&
     matchGovernedTokens(withText, true)
     ? files
     : null
@@ -36,7 +51,14 @@ export function ownTextFilesOf(command: string, scope: DirectReadScope): string[
 
 /** One of Pelago's own commands that the host itself checks: nobody is asked about running it. */
 export function isGovernedBotCommand(command: string, scope: DirectReadScope): boolean {
-  return isSafeSingleGovernedBotCommand(command) || ownTextFilesOf(command, scope) !== null
+  if (ownTextFilesOf(command, scope) !== null) {
+    return true
+  }
+  const toolFiles = employeeToolCommandFiles(command, scope)
+  if (toolFiles !== undefined) {
+    return toolFiles !== null
+  }
+  return isSafeSingleGovernedBotCommand(command)
 }
 
 /** Why the command may not run after all: a file whose name is harmless leads elsewhere. */
@@ -44,7 +66,11 @@ export async function textFileRefusal(
   command: string,
   scope: DirectReadScope & { launchDirectory: string }
 ): Promise<string | null> {
-  for (const path of ownTextFilesOf(command, scope) ?? []) {
+  const paths = [
+    ...(ownTextFilesOf(command, scope) ?? []),
+    ...(employeeToolCommandFiles(command, scope)?.readPaths ?? [])
+  ]
+  for (const path of paths) {
     try {
       await resolveSandboxedReadPath(scope.launchDirectory, path, scope)
     } catch (error) {

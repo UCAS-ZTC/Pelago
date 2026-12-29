@@ -7,29 +7,40 @@ import {
   runsOnlyOwnCli,
   runsOnlyOwnCliOrGh
 } from '../bots/bot-look-around-policy'
+import { matchCatalogViewCommand, stripShortWaitPrefix } from './pelago-cli-command-check'
+import type { DirectReadScope } from './pelago-direct-plain-read'
 
 export { isOwnAgentRead } from './pelago-direct-own-agent-read'
 
-type OwnCliReadScope = {
-  actsForOwner?: boolean
+type OwnCliReadScope = DirectReadScope & {
   platform?: NodeJS.Platform
   readOnlyMode?: ReadOnlySessionMode | null
 }
 
-/** Waiting a little before a look, as in `sleep 30; pelago automations runs`. */
-const WAIT_FIRST_RE = /^\s*(?:sleep|start-sleep(?:\s+-s(?:econds)?)?)\s+\d{1,3}\s*(?:;|&&)\s*/i
+/** Files opened by a read-only Pelago CLI view command, or null when the command is not a pure view. */
+export function ownCliReadFiles(raw: string, scope: OwnCliReadScope): string[] | null {
+  if (scope.actsForOwner !== true) {
+    return null
+  }
+  const command = stripShortWaitPrefix(raw)
+  const runsOnlyAllowedPrograms =
+    scope.readOnlyMode === 'look-around' ? runsOnlyOwnCliOrGh : runsOnlyOwnCli
+  if (
+    runsOnlyAllowedPrograms(command) &&
+    lookAroundShellDecision(command, codexCommandShells(scope.platform)).decision === 'allow'
+  ) {
+    return []
+  }
+  if (scope.readOnlyMode === 'look-around') {
+    return null
+  }
+  return matchCatalogViewCommand(raw, scope)?.opens ?? null
+}
 
 /** Whether every part of the command only views, in every shell it may run in. `gh` contacts GitHub
  *  as the owner, so it counts only in a look, which nobody watches and which may read nothing else. */
 export function isOwnCliRead(raw: string, scope: OwnCliReadScope): boolean {
-  const command = raw.replace(WAIT_FIRST_RE, '')
-  const runsOnlyAllowedPrograms =
-    scope.readOnlyMode === 'look-around' ? runsOnlyOwnCliOrGh : runsOnlyOwnCli
-  return (
-    scope.actsForOwner === true &&
-    runsOnlyAllowedPrograms(command) &&
-    lookAroundShellDecision(command, codexCommandShells(scope.platform)).decision === 'allow'
-  )
+  return ownCliReadFiles(raw, scope) !== null
 }
 
 /** Programs that only cut, sort or lay out what a command printed. */

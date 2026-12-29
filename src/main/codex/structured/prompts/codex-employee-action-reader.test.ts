@@ -14,13 +14,31 @@ it('takes a command out of the shell Codex starts, or leaves it whole', () => {
       String.raw`"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -Command "pelago bot doc write --file \"D:\\bots\\a b\\x.docx\" --json"`
     )
   ).toBe(String.raw`pelago bot doc write --file "D:\bots\a b\x.docx" --json`)
+  expect(
+    innerCodexCommand(
+      String.raw`pwsh.exe -NoProfile -c "pelago bot doc write --file \"D:\\bots\\x.docx\" --from \"D:\\bots\\x.md\" --json"`
+    )
+  ).toBe(String.raw`pelago bot doc write --file "D:\bots\x.docx" --from "D:\bots\x.md" --json`)
+  expect(
+    innerCodexCommand(
+      String.raw`cmd /c "pelago bot doc write --file \"D:\\bots\\x.docx\" --from \"D:\\bots\\x.md\" --json"`
+    )
+  ).toBe(String.raw`pelago bot doc write --file "D:\bots\x.docx" --from "D:\bots\x.md" --json`)
+  expect(innerCodexCommand(`"C:\\Windows\\System32\\cmd.exe" /d /s /c "pelago bot list"`)).toBe(
+    'pelago bot list'
+  )
   expect(innerCodexCommand(`pwsh.exe -Command '$p='"'a'; b"`)).toBe("$p='a'; b")
   for (const whole of [
     'powershell.exe -Command "$x = 1; rm a"',
     'powershell.exe -Command "a" "b"',
     `powershell.exe -Command 'a' ; rm b`,
     'powershell.exe -EncodedCommand AAAA',
+    'cmd /c "pelago bot list" & del x',
+    'cmd /c "pelago bot item add --title %COMSPEC%"',
+    'cmd /c "pelago bot item add --title a^&b"',
+    'cmd /k "pelago bot list"',
     "bash -lc 'a' && rm b",
+    'bash -lc "$x; rm b"',
     'python x.py'
   ]) {
     expect(innerCodexCommand(whole)).toBe(whole)

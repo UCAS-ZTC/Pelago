@@ -2,11 +2,15 @@
 // model to a file tool instead; another engine has no such tool here, and its request can only be allowed or
 // refused. So the command itself is allowed to run, and is read far more strictly than a hint would need.
 import { posix } from 'node:path'
+import { isShortSleepCommand } from '../pelago-direct/pelago-cli-command-check'
 import { tokenizeStrictSingleCommand } from '../pelago-direct/pelago-direct-command-tokenizer'
 import { isSafeSingleGovernedBotCommand } from '../pelago-direct/pelago-direct-bot-report-command'
 import { ownTextFilesOf } from '../pelago-direct/pelago-direct-bot-text-file'
-import { matchGovernedMessageOrWorkflowCommand } from '../pelago-direct/pelago-direct-engine-commands'
-import { isOwnAgentRead, isOwnCliRead } from '../pelago-direct/pelago-direct-own-cli-read'
+import {
+  employeeToolCommandFiles,
+  matchGovernedReplyOrWorkflowFiles
+} from '../pelago-direct/pelago-direct-engine-commands'
+import { isOwnAgentRead, ownCliReadFiles } from '../pelago-direct/pelago-direct-own-cli-read'
 import {
   type DirectReadScope,
   isPlainEmployeeFile,
@@ -21,8 +25,6 @@ const LISTS = new Set(['ls', 'dir', 'gci', 'get-childitem', 'tree'])
 const SHOWS = new Set(['cat', 'type', 'gc', 'get-content', 'head', 'tail'])
 const SAYS = new Set(['echo', 'write-output', 'write-host'])
 const GOES = new Set(['cd', 'set-location'])
-/** Only lets time pass, as before looking at something again. */
-const WAITS_RE = /^(?:sleep|start-sleep(?:\s+-(?:s|seconds|m|milliseconds))?)\s+\d{1,6}(?:\.\d+)?s?$/i
 /** A switch that names nothing: no path, no program, no output file. */
 const PLAIN_SWITCH_RE = /^(?:-{1,2}[a-z][a-z-]*(?:=\d+)?|-\d+|\d+|\/[a-z])$/i
 
@@ -74,10 +76,11 @@ function lookPart(
   folder: string,
   scope: LookScope
 ): { folder: string; paths: string[] } | null {
-  if (isOwnCliRead(part, scope) || isStrictReadOnlyShellCommand(part, { actsForOwner: true })) {
-    return { folder, paths: [] }
+  const ownCliFiles = ownCliReadFiles(part, scope)
+  if (ownCliFiles !== null) {
+    return { folder, paths: ownCliFiles }
   }
-  if (WAITS_RE.test(part)) {
+  if (isStrictReadOnlyShellCommand(part, { actsForOwner: true }) || isShortSleepCommand(part)) {
     return { folder, paths: [] }
   }
   const [first, ...rest] = tokenizeStrictSingleCommand(part.replaceAll('\\', '/')) ?? []
@@ -115,13 +118,16 @@ export function shellLook(command: string, cwd: string | undefined, scope: LookS
   if (scope.actsForOwner !== true || !scope.launchDirectory) {
     return null
   }
+  const ownCliFiles = ownCliReadFiles(command, scope)
+  if (ownCliFiles !== null) {
+    return ownCliFiles
+  }
+  if (isOwnAgentRead(command, scope) || isShortSleepCommand(command)) {
+    return []
+  }
   const folder = pathInFolders(cwd ?? '.', scope.launchDirectory, lookFolders(scope))
   if (folder === null) {
-    // Pelago's own commands say the same in every folder.
-    return isOwnCliRead(command, scope) || isOwnAgentRead(command, scope) ? [] : null
-  }
-  if (isOwnCliRead(command, scope) || isOwnAgentRead(command, scope)) {
-    return []
+    return null
   }
   const parts = command.split(/;|&&|\r?\n/).map((part) => part.trim())
   const seen: string[] = []
@@ -138,19 +144,26 @@ export function shellLook(command: string, cwd: string | undefined, scope: LookS
   return seen
 }
 
+/** A view by Pelago's own commands, optionally followed by `2>&1` and/or pure output filters. */
+export function filteredOwnViewOpens(command: string, scope: LookScope): string[] | null {
+  const cleaned = withoutHarmlessRedirects(command)
+  const [view, ...filters] = cleaned.split('|')
+  if (filters.length === 0 && cleaned === command) {
+    return null
+  }
+  return filters.every((part) => PLAIN_FILTER_RE.test(part.trim()))
+    ? ownCliReadFiles((view ?? '').trim(), scope)
+    : null
+}
+
 /** A view by Pelago's own commands, cut to size by a filter that opens no file and writes none. */
 export function isFilteredOwnView(command: string, scope: LookScope): boolean {
-  const [view, ...filters] = withoutHarmlessRedirects(command).split('|')
-  return (
-    filters.length > 0 &&
-    filters.every((part) => PLAIN_FILTER_RE.test(part.trim())) &&
-    isOwnCliRead((view ?? '').trim(), scope)
-  )
+  return filteredOwnViewOpens(command, scope) !== null
 }
 
 /** Errors thrown away or shown with the rest. */
 const withoutHarmlessRedirects = (command: string): string =>
-  command.replace(/\s2>(?:&1|\/dev\/null|\$null)(?=\s|$)/g, '')
+  command.replace(/\s2>(?:&1|\/dev\/null|\$null)(?=\s|\||$)/g, '')
 
 /** One search word; a leading `-` or `/` would be another switch. */
 const WORD = String.raw`(?:"(?![-/])[^"$\x60\\]*"|'(?![-/])[^'\\]*'|[\w@][\w.@-]*)`
@@ -168,11 +181,18 @@ const PLAIN_FILTER_RE = new RegExp(
  *  name: a report, a message to a colleague, starting a workflow, sending a file. */
 export function hostGovernedCommand(command: string, scope: LookScope): { opens: string[] } | null {
   const files = ownTextFilesOf(command, scope)
-  return files
-    ? { opens: files }
-    : isSafeSingleGovernedBotCommand(command) || matchGovernedMessageOrWorkflowCommand(command)
-      ? { opens: [] }
-      : null
+  if (files) {
+    return { opens: files }
+  }
+  const toolFiles = employeeToolCommandFiles(command, scope)
+  if (toolFiles !== undefined) {
+    return toolFiles ? { opens: toolFiles.opens } : null
+  }
+  const replyOrWorkflow = matchGovernedReplyOrWorkflowFiles(command, scope)
+  if (replyOrWorkflow) {
+    return replyOrWorkflow
+  }
+  return isSafeSingleGovernedBotCommand(command) ? { opens: [] } : null
 }
 
 /** The files a command deletes when it does only that, to plain files of the employee's own; else null. */

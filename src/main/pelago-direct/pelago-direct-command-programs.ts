@@ -1,8 +1,12 @@
 // Programs that need an answer of their own although the matter is approved: they publish, drop work, install
 // packages by name, change the system, or run what they are sent.
+import { isCatalogFreePelagoInCompound } from './pelago-cli-command-check'
 import { installsNamedPackage, JS_OPTIONS } from './pelago-direct-command-installers'
 import { isCodeProgram, isShell, programName } from './pelago-direct-command-nesting'
 import { namedArguments, type ShellCommand } from './pelago-direct-command-words'
+import type { DirectReadScope } from './pelago-direct-plain-read'
+
+const PELAGO_CLI_PROGRAMS = new Set(['pelago', 'orca', 'orca-dev'])
 
 const ALWAYS_ASK = new Set([
   // Deleting
@@ -18,8 +22,8 @@ const ALWAYS_ASK = new Set([
   'xh', 'httpie', 'wscat', 'websocat', 'grpcurl', 'smtplib', 'ftplib', 'webbrowser',
   // Hidden commands and secrets
   'eval', 'security', 'vault', 'op', 'pass', 'gpg', 'env',
-  // Pelago's own command line, which has its own rules
-  'pelago', 'orca', 'orca-dev', 'orcad',
+  // Pelago daemon always stands alone; Pelago CLI commands are judged by their catalog tier below.
+  'orcad',
   // Running or installing a package straight from the network
   'bunx', 'uvx', 'pnpx', 'pipx', 'ensurepip', 'easy_install'
 ])
@@ -201,11 +205,12 @@ function runsPipedText({ before, program, args, receivesText }: ShellCommand): b
   )
 }
 
-export function programNeedsAnswer(command: ShellCommand): boolean {
+export function programNeedsAnswer(command: ShellCommand, scope: DirectReadScope = {}): boolean {
   let current: ShellCommand | null = command
   for (let depth = 0; current && depth < 4; depth += 1) {
     if (
       ALWAYS_ASK.has(current.program) ||
+      (PELAGO_CLI_PROGRAMS.has(current.program) && !isCatalogFreePelagoInCompound(current, scope)) ||
       (current.program === 'git' && gitNeedsAnswer(current.args)) ||
       installsNamedPackage(current) ||
       publishes(current) ||

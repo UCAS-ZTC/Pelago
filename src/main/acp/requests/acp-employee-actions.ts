@@ -110,6 +110,9 @@ export class AcpEmployeeActions {
       this.desk
         .answer({
           sessionId: this.sessionId,
+          ...(child.spec.agent === 'antigravity' && request.sessionId
+            ? { providerSessionId: request.sessionId }
+            : {}),
           turnId: child.lane?.openTurnId ?? null,
           engine: acpAgentName(child.spec.agent),
           generation: child.acquisitionGeneration,

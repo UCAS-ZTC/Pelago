@@ -7,7 +7,7 @@ import {
   BOT_COMMAND_REWRITE_REASON,
   isRewritableBotCommand
 } from '../pelago-direct/pelago-direct-bot-command-rewrite'
-import { isEmployeeToolCommand } from '../pelago-direct/pelago-direct-engine-commands'
+import { employeeToolCommandFiles } from '../pelago-direct/pelago-direct-engine-commands'
 import {
   classifyExecutionGovernanceGate,
   type ExecutionGovernanceDecision
@@ -23,7 +23,7 @@ import { classifyDirectToolPolicy } from '../pelago-direct/pelago-direct-tool-po
 import type { EmployeeAction } from './employee-action'
 import {
   deletedOwnFiles,
-  isFilteredOwnView,
+  filteredOwnViewOpens,
   hostGovernedCommand,
   pathInFolders,
   shellLook,
@@ -135,18 +135,20 @@ function judgeCommand(
   const asItIs = { answer: 'ask-as-is', label: command, detail: command, command } as const
   const showsFiles = !scope.isIsolatedStep && showsFilesOfGit(command)
   const look = showsFiles ? null : shellLook(command, action.cwd, scope)
-  if (look || isFilteredOwnView(command, scope)) {
-    return [{ answer: 'pass', opens: look ?? [] }]
+  const filteredView = look ? null : filteredOwnViewOpens(command, scope)
+  if (look || filteredView) {
+    return [{ answer: 'pass', opens: look ?? filteredView ?? [] }]
   }
   const governed = scope.governancePolicy === 'approval' ? null : hostGovernedCommand(command, scope)
-  if (governed || isEmployeeToolCommand(command)) {
-    return [{ answer: 'pass', opens: governed?.opens ?? [] }]
+  const toolFiles = governed ? undefined : employeeToolCommandFiles(command, scope)
+  if (governed || (toolFiles !== undefined && toolFiles !== null)) {
+    return [{ answer: 'pass', opens: governed?.opens ?? toolFiles?.opens ?? [] }]
   }
   // Nothing in it is for the owner to judge; the employee's rules say how to write it again.
   if (isRewritableOwnCliRead(command, scope)) {
     return [{ answer: 'refuse', reason: OWN_CLI_READ_REWRITE_REASON }]
   }
-  if (scope.governancePolicy !== 'approval' && isRewritableBotCommand(command)) {
+  if (scope.governancePolicy !== 'approval' && isRewritableBotCommand(command, scope)) {
     return [{ answer: 'refuse', reason: BOT_COMMAND_REWRITE_REASON }]
   }
   const deleted = deletedOwnFiles(command, action.cwd, scope)

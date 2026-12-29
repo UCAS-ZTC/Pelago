@@ -20,9 +20,21 @@ it('asks nobody about an item whose text comes from an own file, as the chief wr
   expect(isGovernedBotCommand('pelago bot item add --title x --secret-file a.md', scope)).toBe(false)
 })
 
-it('sends a text with doubled backslashes or line breaks back to be written again, never to the owner', () => {
-  for (const text of ['D:\\\\Desktop\\\\a.md', 'one\n\ntwo', '他说“好”', 'A & B']) {
-    expect(isRewritableBotCommand(`pelago bot item add --title "x" --description "${text}" --status planned`)).toBe(true)
+it('allows doubled backslashes and sends line breaks, curly quotes, or cmd metachars to rewrite instead of asking the owner', () => {
+  expect(
+    isGovernedBotCommand(
+      'pelago bot item add --title "x" --description "D:\\\\Desktop\\\\a.md" --status planned',
+      scope
+    )
+  ).toBe(true)
+  expect(
+    isRewritableBotCommand(
+      'pelago bot item add --title "x" --description "D:\\\\Desktop\\\\a.md" --status planned',
+      scope
+    )
+  ).toBe(false)
+  for (const text of ['one\n\ntwo', '他说“好”', 'A & B']) {
+    expect(isRewritableBotCommand(`pelago bot item add --title "x" --description "${text}" --status planned`, scope)).toBe(true)
   }
 })
 

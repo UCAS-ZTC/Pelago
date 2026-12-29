@@ -1,0 +1,222 @@
+// Single classification table for every Pelago CLI command in `src/cli/specs`:
+// - `view`: read-only inspection (never asks the owner; on Codex/Antigravity may pipe to pure filters).
+// - `routine`: an employee's own everyday work (items, docs in own folders, messaging colleagues, reporting, web).
+// - `owner`: hiring/firing/editing people, company rules/shared settings, tools/secrets, approvals, deletes,
+//   outbound actions, publishing, spending, installs, workflow confirmations, and anything uncertain.
+
+export type PelagoCliCommandTier = 'view' | 'routine' | 'owner'
+
+const tiers: Record<string, PelagoCliCommandTier> = {}
+
+function put(tier: PelagoCliCommandTier, prefix: string, leaves: string): void {
+  const base = prefix ? `${prefix} ` : ''
+  for (const leaf of leaves.trim().split(/\s+/).filter(Boolean)) {
+    const key = leaf === '.' ? prefix : `${base}${leaf}`
+    if (Object.hasOwn(tiers, key)) {
+      throw new Error(`Duplicate Pelago CLI command classification: ${key}`)
+    }
+    tiers[key] = tier
+  }
+}
+
+// Tier 1: view-only commands.
+put('view', '', 'status agent-context')
+put('view', 'host', 'list')
+put('view', 'project', 'list setups')
+put('view', 'repo', 'list show search-refs')
+put('view', 'worktree', 'list show ps current')
+put('view', 'reference', 'list find')
+put('view', 'skills', 'list get installed')
+put('view', 'plugin', 'list')
+put('view', 'mcp', 'list')
+put('view', 'agent', 'installed models')
+put('view', 'google', 'status')
+put('view', 'webhooks', 'list show check')
+put('view', 'automations', 'list show runs trigger-options')
+put('view', 'event', 'log trace')
+put('view', 'event rules', 'list')
+put('view', 'event webhook', 'status')
+put('view', 'bot', 'list overview chats connectors tools inspect')
+put('view', 'bot work', 'list')
+put('view', 'bot org', 'tree')
+put('view', 'bot governance', 'matrix')
+put('view', 'bot dept', 'list memory-get memory-search')
+put('view', 'bot delegation', 'list')
+put('view', 'bot item', 'list show')
+put('view', 'bot card', 'list show')
+put('view', 'bot artifact', 'list show')
+put('view', 'bot shared-memory', 'list search topic-read history')
+put('view', 'bot shared-soul', 'get')
+put('view', 'bot shared-defaults', 'get')
+put('view', 'bot model', 'catalog')
+put('view', 'bot pipeline', 'list show runs status')
+put('view', 'bot vault', 'list')
+put('view', 'bot a2a', 'list')
+put('view', 'bot doc', 'check')
+put('view', 'orchestration', 'worker-show')
+put('view', 'slack', 'find read check')
+put('view', 'linear', 'issue search list list-issues')
+put('view', 'linear project', 'list')
+put('view', 'linear team', 'list members states labels')
+
+// Tier 2: employee's own everyday actions (host RBAC and policies still enforce who may do what).
+put('routine', 'bot', 'report escalate dispatch suggest')
+put('routine', 'bot item', 'add set comment done cancel')
+put('routine', 'bot delegation', 'accept reject cancel')
+put('routine', 'bot doc', 'write')
+put('routine', 'bot web', 'search read')
+put('routine', 'orchestration', 'send reply task-update')
+
+// Tier 3: owner-governed, destructive, outbound, spending, installing, screen/other-agent, or uncertain commands.
+put('owner', '', 'open claude-teams open-url search ports')
+put('owner', 'account', 'add list select rm')
+put('owner', 'agent', 'list show read send wait launch')
+put('owner', 'agent hooks', 'prepare-codex status off on')
+put('owner', 'artifacts', 'share update unshare list delete')
+put('owner', 'auth', 'login status logout')
+put('owner', 'automations', 'create watch-pr edit remove run cancel-run')
+put('owner', 'bot', 'create new-chat reply configure memory-write skill-write return')
+put('owner', 'bot chats', 'open')
+put('owner', 'bot memory', 'forget')
+put('owner', 'bot work', 'forget')
+put('owner', 'bot look-around', 'set')
+put('owner', 'bot tools', 'add rm connect host-mcp')
+put('owner', 'bot import', 'sources read plan done')
+put('owner', 'bot item', 'link')
+put('owner', 'bot composio', 'setup events')
+put('owner', 'bot google-setup', 'show start step need-user set answer done fail')
+put('owner', 'bot shared-soul', 'set')
+put('owner', 'bot shared-defaults', 'set')
+put('owner', 'bot shared-memory', 'add forget undo topic-write topic-delete')
+put('owner', 'bot org', 'assign')
+put('owner', 'bot dept', 'create update delete assign sync-channel memory-set memory-add memory-forget')
+put('owner', 'bot model', 'run switch')
+put('owner', 'bot artifact', 'extract verify remove')
+put('owner', 'bot card', 'upsert patch remove')
+put('owner', 'bot pipeline', 'upsert create confirm try discard tools remove run pause resume cancel compare schedule eval-apply')
+put('owner', 'bot approval', 'decide')
+put('owner', 'bot im', 'send-file')
+put('owner', 'bot vault', 'request')
+put('owner', 'bot company-tool', 'add')
+put('owner', 'bot server', 'run copy')
+put('owner', 'bot email', 'draft')
+put('owner', 'bot a2a', 'delegate')
+put('owner', 'browser', 'status tabs open snapshot click type screenshot stop')
+put('owner', 'browser identity', 'get set')
+put('owner', '', 'snapshot screenshot click fill type select scroll goto back reload eval wait check uncheck focus clear select-all keypress pdf full-screenshot hover drag upload exec')
+put('owner', '', 'viewport geolocation console network dblclick forward scrollintoview get is inserttext find download highlight')
+put('owner', 'extension', 'list reload')
+put('owner', 'cookie', 'get set delete')
+put('owner', 'intercept', 'enable disable list')
+put('owner', 'capture', 'start stop')
+put('owner', 'set', 'device offline headers credentials media')
+put('owner', 'clipboard', 'read write')
+put('owner', 'dialog', 'accept dismiss')
+put('owner', 'storage local', 'get set clear')
+put('owner', 'storage session', 'get set clear')
+put('owner', 'tab', 'list show annotations current switch create close')
+put('owner', 'tab profile', 'list create delete set show use-default clone')
+put('owner', 'mouse', 'click move down up wheel')
+put('owner', 'chat', 'rename')
+put('owner', 'computer', 'capabilities list-apps permissions launch-app list-windows get-app-state wait click perform-secondary-action scroll drag type-text press-key hotkey paste-text set-value')
+put('owner', 'diagnostics', 'memory')
+put('owner', 'emulator', 'list devices attach tap type gesture button rotate exec kill shutdown install launch permissions ax logcat')
+put('owner', 'environment', 'add list show rm status update rollback recover stop forget cancel-stop')
+put('owner', 'host', 'name rm')
+put('owner', 'file', 'open diff open-changed')
+put('owner', 'drive', 'search list read upload mkdir move share')
+put('owner', 'docs', 'read create append replace comment')
+put('owner', 'sheets', 'create read write append upsert')
+put('owner', 'gmail', 'search read draft send archive label mark-read')
+put('owner', 'calendar', 'list get create update delete respond suggest-time')
+put('owner', 'contacts', 'find')
+put('owner', 'google', 'connect disconnect default bot')
+put('owner', 'google client', 'import export')
+put('owner', 'jira', 'connection issue list search create')
+put('owner', 'jira project', 'list types fields')
+put('owner', 'jira comment', 'list add')
+put('owner', 'jira status', 'list set')
+put('owner', 'jira assignee', 'list set clear')
+put('owner', 'jira priority', 'list set clear')
+put('owner', 'jira label', 'set add rm')
+put('owner', 'linear', 'save-issue connect attach create')
+put('owner', 'linear relation', 'add remove')
+put('owner', 'linear status', 'set')
+put('owner', 'linear assignee', 'set clear')
+put('owner', 'linear priority', 'set clear')
+put('owner', 'linear estimate', 'set clear')
+put('owner', 'linear due-date', 'set clear')
+put('owner', 'linear label', 'add remove set')
+put('owner', 'linear comment', 'add edit delete')
+put('owner', 'mcp', 'connect exec env')
+put('owner', 'orchestration', 'run-create run-use run-current run-list run-show check inbox task-create task-list dispatch request-show dispatch-show ask coordinator-start coordinator-stop reset')
+put('owner', 'orchestration', 'worker-start worker-read worker-stop approve deny worker-abandon worker-release worker-keep-open worker-retain worker-list')
+put('owner', 'orchestration', 'gate-create gate-resolve gate-list')
+put('owner', 'pair', '. devices revoke')
+put('owner', 'plugin', 'install update uninstall open shot create types test check validate inspect release-entry logs enable disable restart')
+put('owner', 'plugin catalog', 'list add rm')
+put('owner', 'plugin system', 'on off')
+put('owner', 'plugin dev', 'hook request watch load reload inspect emit unload')
+put('owner', 'profile state', 'exports rollback')
+put('owner', 'project', 'setup-existing-folder setup-clone setup-create setup-update setup-delete')
+put('owner', 'reference', 'add remove')
+put('owner', 'repo', 'add set hide unhide set-base-ref')
+put('owner', 'serve', '. reset-identity')
+put('owner', 'serve restore', 'resume')
+put('owner', 'serve service', 'install status uninstall')
+put('owner', 'skills', 'share install update')
+put('owner', 'slack', 'post attach react pin canvas list scheduled edit delete')
+put('owner', 'speech openai-key', 'status set clear')
+put('owner', 'terminal', 'list show read wait stop create switch rename split close send set-pane-title')
+put('owner', 'terminal-daemon', 'status restart')
+put('owner', 'vm env', 'doctor')
+put('owner', 'vm recipe', 'doctor')
+put('owner', 'webhooks', 'calls')
+put('owner', 'workspace cleanup', 'preview run report')
+put('owner', 'worktree', 'activate rm create set')
+put('owner', 'event', 'emit replay')
+put('owner', 'event rules', 'upsert toggle remove')
+put('owner', 'event webhook', 'enable disable')
+
+export const PELAGO_CLI_COMMAND_TIERS: Readonly<Record<string, PelagoCliCommandTier>> = tiers
+
+/** Every alias declared in `src/cli/specs`, mapped to its canonical command key. */
+export const PELAGO_CLI_COMMAND_ALIASES: Readonly<Record<string, string>> = {
+  'account remove': 'account rm',
+  'artifacts rm': 'artifacts delete',
+  'automations delete': 'automations remove',
+  'browser identity show': 'browser identity get',
+  'worktree remove': 'worktree rm',
+  'worktree delete': 'worktree rm',
+  'terminal focus': 'terminal switch',
+  'calendar show': 'calendar get',
+  'calendar rm': 'calendar delete',
+  'linear relation rm': 'linear relation remove',
+  'linear comment rm': 'linear comment delete',
+  'orchestration run': 'orchestration coordinator-start',
+  'orchestration run-stop': 'orchestration coordinator-stop',
+  'bot artifact rm': 'bot artifact remove',
+  'bot pipeline rm': 'bot pipeline remove',
+  'plugin catalog remove': 'plugin catalog rm',
+  'reference rm': 'reference remove',
+  'skills show': 'skills get',
+  'slack rm': 'slack delete'
+}
+
+function buildCommandGroups(): Set<string> {
+  const groups = new Set<string>()
+  const allKeys = [...Object.keys(tiers), ...Object.keys(PELAGO_CLI_COMMAND_ALIASES)]
+  for (const key of allKeys) {
+    const parts = key.split(' ')
+    for (let len = 1; len < parts.length; len += 1) {
+      const prefix = parts.slice(0, len).join(' ')
+      if (!Object.hasOwn(tiers, prefix) && !Object.hasOwn(PELAGO_CLI_COMMAND_ALIASES, prefix)) {
+        groups.add(prefix)
+      }
+    }
+  }
+  return groups
+}
+
+/** Pure non-leaf command groups (`pelago bot model`, `pelago bot look-around`, ...), which only print help. */
+export const PELAGO_CLI_COMMAND_GROUPS: ReadonlySet<string> = buildCommandGroups()

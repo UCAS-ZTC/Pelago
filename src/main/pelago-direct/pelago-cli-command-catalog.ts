@@ -1,0 +1,122 @@
+// Resolves Pelago CLI argv words against the single command tier catalog in `pelago-cli-command-tiers.ts`.
+import { CLI_BOOLEAN_FLAGS, CLI_GLOBAL_VALUE_FLAGS } from '../../shared/cli/cli-argument-boundary'
+import { asksForCliHelp } from '../bots/bot-look-around-read-commands'
+import {
+  PELAGO_CLI_COMMAND_ALIASES,
+  PELAGO_CLI_COMMAND_GROUPS,
+  PELAGO_CLI_COMMAND_TIERS,
+  type PelagoCliCommandTier
+} from './pelago-cli-command-tiers'
+
+export {
+  PELAGO_CLI_COMMAND_ALIASES,
+  PELAGO_CLI_COMMAND_GROUPS,
+  PELAGO_CLI_COMMAND_TIERS,
+  type PelagoCliCommandTier
+}
+
+const PASSTHROUGH_ROOTS = new Set(['claude-teams', 'agent-teams-tmux', 'open-url'])
+const READ_PROBE_ROOTS = new Set([
+  'bot', 'automations', 'event', 'webhooks', 'skills', 'repo', 'worktree', 'project', 'reference'
+])
+const READ_PROBE_LEAVES = new Set(['status', 'list', 'show', 'get'])
+const REMOTE_OR_MUTATING_VIEW_FLAG_RE = /^--(?:join|download|out|offer)(?:=|$)/
+const ORCHESTRATION_REMOTE_FLAG_RE = /^--(?:on|on-client)(?:=|$)/
+const PLAIN_CMD_WORD_RE = /^[a-z][a-z0-9-]*$/
+
+export type ResolvedPelagoCliCommand =
+  | { kind: 'command'; key: string; tier: PelagoCliCommandTier; matchedLength: number }
+  | { kind: 'group-help'; key: string }
+  | { kind: 'unknown-read-probe'; key: string }
+
+function hasGlobalRemoteFlag(args: readonly string[]): boolean {
+  return args.some((word) =>
+    CLI_GLOBAL_VALUE_FLAGS.some((flag) => word === `--${flag}` || word.startsWith(`--${flag}=`))
+  )
+}
+
+function cliPositionalWords(args: readonly string[]): string[] {
+  const positional: string[] = []
+  for (let i = 0; i < args.length; i += 1) {
+    const word = args[i]!
+    if (!word.startsWith('--')) {
+      positional.push(word)
+    } else if (
+      !word.includes('=') &&
+      !CLI_BOOLEAN_FLAGS.has(word.slice(2)) &&
+      i + 1 < args.length &&
+      !args[i + 1]!.startsWith('--')
+    ) {
+      i += 1
+    }
+  }
+  return positional
+}
+
+/** Classifies argv words following `pelago`/`orca`/`orca-dev`. Returns null when unrecognized or unsafe. */
+export function resolvePelagoCliCommand(args: readonly string[]): ResolvedPelagoCliCommand | null {
+  if (args.length === 0) {
+    return { kind: 'group-help', key: '' }
+  }
+  if (
+    hasGlobalRemoteFlag(args) ||
+    PASSTHROUGH_ROOTS.has(args[0]!) ||
+    (args[0] === 'mcp' && args[1] === 'stdio-bridge') ||
+    (args.length === 1 && /^https?:\/\//i.test(args[0]!))
+  ) {
+    return null
+  }
+  if (asksForCliHelp(args)) {
+    return { kind: 'group-help', key: 'help' }
+  }
+  const maxPrefix = Math.min(4, args.length)
+  for (let len = maxPrefix; len >= 1; len -= 1) {
+    const slice = args.slice(0, len)
+    if (!slice.every((word) => PLAIN_CMD_WORD_RE.test(word))) {
+      continue
+    }
+    const candidate = slice.join(' ')
+    const key = Object.hasOwn(PELAGO_CLI_COMMAND_TIERS, candidate)
+      ? candidate
+      : Object.hasOwn(PELAGO_CLI_COMMAND_ALIASES, candidate)
+        ? PELAGO_CLI_COMMAND_ALIASES[candidate]!
+        : null
+    if (!key) {
+      continue
+    }
+    let tier = PELAGO_CLI_COMMAND_TIERS[key]!
+    const rest = args.slice(len)
+    if (
+      tier === 'view' &&
+      (rest.some((word) => REMOTE_OR_MUTATING_VIEW_FLAG_RE.test(word)) ||
+        (key === 'bot tools' && cliPositionalWords(rest).length > 0) ||
+        (key === 'bot chats' && cliPositionalWords(rest).includes('open')))
+    ) {
+      tier = 'owner'
+    }
+    if (
+      (key === 'orchestration send' || key === 'orchestration reply') &&
+      rest.some((word) => ORCHESTRATION_REMOTE_FLAG_RE.test(word))
+    ) {
+      tier = 'owner'
+    }
+    return { kind: 'command', key, tier, matchedLength: len }
+  }
+  if (args.every((word) => PLAIN_CMD_WORD_RE.test(word))) {
+    const joined = args.join(' ')
+    if (PELAGO_CLI_COMMAND_GROUPS.has(joined)) {
+      return { kind: 'group-help', key: joined }
+    }
+  }
+  const withoutJson = args.filter((word) => word !== '--json')
+  if (
+    withoutJson.length >= 2 &&
+    withoutJson.every((word) => PLAIN_CMD_WORD_RE.test(word)) &&
+    READ_PROBE_ROOTS.has(withoutJson[0]!) &&
+    READ_PROBE_LEAVES.has(withoutJson.at(-1)!) &&
+    PELAGO_CLI_COMMAND_GROUPS.has(withoutJson.slice(0, -1).join(' '))
+  ) {
+    return { kind: 'unknown-read-probe', key: withoutJson.join(' ') }
+  }
+  return null
+}
