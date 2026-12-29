@@ -2,6 +2,7 @@
 // 100% ASCII-safe regexes (\uXXXX escapes) and zero Electron imports so headless runtime & orcad stay clean.
 
 import type { AgentJournalItemBody } from '../agent-session/journal/agent-session-journal-types'
+import type { StructuredAgentSessionLatestRequest as LatestRequest } from '../agent-session/requests/structured-agent-session-latest-request'
 import { quietBotResultText } from '../bot-quiet-result'
 import { sliceAtCodeUnitLimit } from '../text/surrogate-safe-text-slice'
 import { isQuietScheduledBriefing } from '../ztc-bots/pelago-attention-triage'
@@ -219,4 +220,17 @@ export function automationResultNotificationCooldownKey(
   executionHost?: string
 ): string {
   return JSON.stringify([executionHost ?? 'local', automationId])
+}
+
+/** A result stands behind the turn it arrived in, whose row is older: while that turn runs, and when it ended
+ *  after the result came, the turn is the news. Otherwise nobody would hear that it ended. */
+export function latestBesideResult(
+  result: LatestRequest | null,
+  request: LatestRequest | null
+): LatestRequest | null {
+  if (!result || !request) {
+    return result ?? request
+  }
+  const isNewer = request.turnState === 'running' || (request.settledAt ?? 0) >= (result.settledAt ?? 0)
+  return isNewer ? request : result
 }

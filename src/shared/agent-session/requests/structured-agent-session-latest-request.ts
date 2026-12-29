@@ -38,7 +38,8 @@ import type { AutomationResultNote } from '../../bots/bot-automation-result-note
 import {
   actionableAutomationResultNoteOf,
   automationResultRequestFromItem,
-  formatAutomationResultPreviewLine
+  formatAutomationResultPreviewLine,
+  latestBesideResult
 } from '../../bots/bot-automation-result-notification'
 
 export type StructuredAgentSessionLatestRequest = {
@@ -96,19 +97,6 @@ export function latestStructuredAgentSessionRequest(
     }
   }
   return result
-}
-
-/** A result stands behind the turn it arrived in, whose row is older: while that turn runs, and when it ended
- *  after the result came, the turn is the news. Otherwise nobody would hear that it ended. */
-export function latestBesideResult(
-  result: StructuredAgentSessionLatestRequest | null,
-  request: StructuredAgentSessionLatestRequest | null
-): StructuredAgentSessionLatestRequest | null {
-  if (!result || !request) {
-    return result ?? request
-  }
-  const isNewer = request.turnState === 'running' || (request.settledAt ?? 0) >= (result.settledAt ?? 0)
-  return isNewer ? request : result
 }
 
 /** Undefined skips a candidate; null is the unknown-user barrier that clears the verdict. */

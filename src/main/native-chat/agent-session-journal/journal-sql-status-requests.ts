@@ -1,5 +1,4 @@
 import {
-  latestBesideResult,
   hasStructuredAgentSessionRequest,
   latestStructuredAgentSessionAssistantMessage,
   latestStructuredAgentSessionPrompt,
@@ -18,7 +17,8 @@ import {
 import { isQuietBotResult, stripQuietBotMarker } from '../../../shared/bot-quiet-result'
 import {
   actionableAutomationResultNoteOf,
-  formatAutomationResultPreviewLine
+  formatAutomationResultPreviewLine,
+  latestBesideResult
 } from '../../../shared/bots/bot-automation-result-notification'
 import {
   readAgentSessionFailureFact,
