@@ -132,7 +132,7 @@ export async function employeeLookAroundReadScope(
   if (!employee) {
     return null
   }
-  const folders = await foldersOf(runtime, employee, sessionId, launchDirectory)
+  const folders = await foldersOf(runtime, employee, sessionId, launchDirectory, true)
   return { launchDirectory, actsForOwner: true as const, ...folders }
 }
 

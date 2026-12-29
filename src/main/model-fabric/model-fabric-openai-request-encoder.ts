@@ -6,6 +6,7 @@ import {
   formatCustomToolDescription,
   imagePartToUri,
   normalizeIrTurnPairs,
+  sendableToolArgs,
   thinkingBudgetToEffort,
   wrapCustomToolSchema
 } from './model-fabric-ir-normalization'
@@ -79,7 +80,7 @@ export function encodeIrToOpenAiChatRequest(
           toolCalls.push({
             id: part.id,
             type: 'function',
-            function: { name: part.name, arguments: part.argsJson || '{}' }
+            function: { name: part.name, arguments: sendableToolArgs(part.argsJson) }
           })
         }
       }

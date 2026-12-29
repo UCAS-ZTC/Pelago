@@ -5,6 +5,7 @@ import {
   filterToolChoiceForNames,
   imagePartToUri,
   normalizeIrTurnPairs,
+  sendableToolArgs,
   thinkingBudgetToEffort,
   unwrapCustomToolInput
 } from './model-fabric-ir-normalization'
@@ -184,7 +185,7 @@ export function encodeIrToOpenAiResponsesRequest(
               type: 'function_call',
               call_id: part.id,
               name: part.name,
-              arguments: part.argsJson || '{}'
+              arguments: sendableToolArgs(part.argsJson)
             })
           }
         }

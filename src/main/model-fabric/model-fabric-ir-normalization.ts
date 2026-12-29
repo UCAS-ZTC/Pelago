@@ -210,6 +210,19 @@ export function parseToolArgsObject(argsJson: string): Record<string, unknown> {
   }
 }
 
+/** The arguments of an earlier call as a provider accepts them. A model writes broken JSON now and then; sent back as it
+ *  is, the provider refuses the whole request and the turn ends. The call's result already tells the model what was wrong. */
+export function sendableToolArgs(argsJson: string): string {
+  try {
+    if (isJsonRecord(JSON.parse(argsJson))) {
+      return argsJson
+    }
+  } catch {
+    // Not JSON: made sendable below.
+  }
+  return JSON.stringify(parseToolArgsObject(argsJson))
+}
+
 export {
   formatCustomToolDescription,
   unwrapCustomToolInput,
