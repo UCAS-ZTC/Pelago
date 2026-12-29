@@ -22,6 +22,7 @@ import {
 } from '../../../bots/pelago-model-routing/pelago-model-router'
 import { resolveBotModelRouteRuntime } from '../../../bots/pelago-model-routing/pelago-model-router-runtime'
 import { executeBotModelSubrun } from '../../../bots/pelago-model-routing/pelago-model-subrun'
+import { describeBotModelChange } from '../../../bots/pelago-org/pelago-bot-model-change'
 import {
   authorizePelagoGovernance,
   isLocalHumanCliCaller,
@@ -192,6 +193,7 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
               agent: decision.agent,
               launch: launch ?? null,
               modelFabric: decisionFabric,
+              modelChange: await describeBotModelChange(bot, { agent: decision.agent, launch: launch ?? null, modelFabric: decisionFabric }),
               reason: params.reason
             })
           })

@@ -14,6 +14,7 @@ import type {
   PelagoMatterScopeKind
 } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import { memoryNotesOf } from '../../../../shared/ztc-bots/pelago-memory-notes'
+import { formatPelagoModelChange, readPelagoModelChange } from '../../../../shared/ztc-bots/pelago-model-change'
 
 export type ApprovalEffectKey = PelagoApprovalRequestKind | 'file_write_final' | 'file_delete_final'
 
@@ -126,6 +127,22 @@ export function approvalHeadline(
 export function approvalPurpose(proposal: Pick<PelagoApprovalRequestInput, 'payloadJson'>): string | null {
   const purpose = parsePelagoApprovalPayload(proposal.payloadJson)?.purpose
   return typeof purpose === 'string' && purpose.trim() ? purpose.trim() : null
+}
+
+/** "old model -> new model" when the request changes an employee's default model. */
+export function approvalModelChange(
+  proposal: Pick<PelagoApprovalRequestInput, 'payloadJson'>,
+  t: Translate
+): string | null {
+  const change = readPelagoModelChange(parsePelagoApprovalPayload(proposal.payloadJson)?.modelChange)
+  return change
+    ? formatPelagoModelChange(change, {
+        noModel: t('ztc.org.modelChange.noModel', 'no model chosen'),
+        notSet: t('ztc.org.modelChange.notSet', 'not set'),
+        tier: (tier) => t(`ztc.modelRegistry.tier.${tier}`, tier),
+        effort: (effort) => t('ztc.modelSwitch.effortDetail', 'Effort: {{effort}}', { effort })
+      })
+    : null
 }
 
 /** Null unless the host offers to approve the whole matter. */

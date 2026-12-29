@@ -7,7 +7,7 @@ import {
 import type { PelagoSubordinateInspectResult } from '../../shared/ztc-bots/pelago-subordinate-rw-contract'
 import { parseArgs, validateCommandAndFlags } from '../arguments/args'
 import { PELAGO_ORG_COMMAND_SPECS } from '../specs/pelago-org'
-import { formatInspectOutput, PELAGO_SUBORDINATE_CLI_HANDLERS } from './pelago-subordinate-cli'
+import { formatInspectOutput, formatStagedWriteCliOutput, PELAGO_SUBORDINATE_CLI_HANDLERS } from './pelago-subordinate-cli'
 
 let logLines: string[] = []
 
@@ -210,5 +210,21 @@ describe('pelago bot inspect CLI surface (Findings #6 & #10a)', () => {
     expect(spec!.usage).not.toMatch(/\borca\b|\bModel Fabric\b|\bMagpie\b/i)
     expect(spec!.allowedFlags).toContain('no-memory')
     expect(spec!.allowedFlags).toContain('no-skills')
+  })
+
+  it('shows the default model before and after, in a dry run and once the request is queued', () => {
+    const modelChange = { summary: 'Claude / a -> Codex / b' }
+    expect(
+      formatStagedWriteCliOutput(
+        { dryRun: true, predictedEffect: 'approval', targetBotName: 'QA', modelChange },
+        'Configured bot QA.'
+      )
+    ).toBe('[DRY-RUN] target=QA predictedEffect=approval\nDefault model: Claude / a -> Codex / b')
+    expect(
+      formatStagedWriteCliOutput(
+        { pendingApproval: true, proposal: { proposalId: 'P-1' }, modelChange },
+        'Configured bot QA.'
+      )
+    ).toMatch(/P-1[\s\S]*\nDefault model: Claude \/ a -> Codex \/ b$/)
   })
 })

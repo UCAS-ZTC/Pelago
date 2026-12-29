@@ -1,7 +1,11 @@
 // Starter presets and cross-platform webhook snippet helpers for the visual ZTC Event Rule Builder.
 import { getRendererAppPlatform } from '@/app-shell/platform/renderer-app-platform'
 import type { Translate } from '@/i18n/use-translate'
-import type { ZtcEventRoute, ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
+import {
+  ZTC_EVENT_DEFAULT_COOLDOWN_MS,
+  type ZtcEventRoute,
+  type ZtcEventRule
+} from '../../../../shared/ztc-events/ztc-event-types'
 
 export const ZTC_LOCAL_WEBHOOK_DEFAULT_PORT = 47831
 export const ZTC_LOCAL_WEBHOOK_DEFAULT_TOPIC = 'local.webhook'
@@ -117,7 +121,7 @@ export function createInitialRuleDraft(
     eventTypes: ['automation.failed'],
     matchMode: 'all',
     maxDepth: 6,
-    cooldownMs: 0,
+    cooldownMs: ZTC_EVENT_DEFAULT_COOLDOWN_MS,
     routes: [createEmptyRoute(defaultBotId, t)]
   }
 }

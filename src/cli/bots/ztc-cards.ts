@@ -238,7 +238,8 @@ export const ZTC_BOT_CARD_HANDLERS: Record<string, CommandHandler> = {
       ...(drillDown ? { drillDown } : {}),
       ...(status ? { status } : {}),
       ...(subtitle ? { subtitle } : {}),
-      ...(maxPoints !== undefined ? { maxPoints } : {})
+      ...(maxPoints !== undefined ? { maxPoints } : {}),
+      ...(getBooleanFlag(flags, 'create-chart') ? { createChart: true } : {})
     })
     printResult(
       result,

@@ -36,7 +36,7 @@ export const ZTC_EVENT_COMMAND_SPECS: CommandSpec[] = [
     path: ['event', 'rules', 'upsert'],
     summary: 'Create or update an event routing rule from a JSON file/stdin or inline flags',
     usage:
-      'orca event rules upsert (--file <path|-> | --name <str> --on <types> --wake-bot <bot|$manager|$chief> --prompt <tpl> [--when <path=val>] [--id <id>]) [--reason <why>] [--json]',
+      'orca event rules upsert (--file <path|-> | --name <str> --on <types> --wake-bot <bot|$manager|$chief> --prompt <tpl> [--when <path=val>] [--id <id>]) [--cooldown <seconds>] [--reason <why>] [--json]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'file',
@@ -47,7 +47,12 @@ export const ZTC_EVENT_COMMAND_SPECS: CommandSpec[] = [
       'wake-bot',
       'prompt',
       'when',
+      'cooldown',
       'reason'
+    ],
+    notes: [
+      'A new rule waits 30 seconds before it runs again for the same subject; events in between are recorded with the reason, but nothing is done. Events that name no subject share one wait per event type, so give each matter its own --subject when you emit it.',
+      '--cooldown <seconds> sets another wait (0 for none, 86400 at most); in a JSON file it is "cooldownMs", in milliseconds. Updating a rule without it keeps the wait the rule has.'
     ]
   },
   {

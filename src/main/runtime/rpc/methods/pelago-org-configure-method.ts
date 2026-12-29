@@ -8,6 +8,7 @@ import { releaseHeldBotMail } from '../../../bots/bot-paused-mail'
 import { syncBotActiveSessionsAfterModelUpdate } from '../../../bots/pelago-bot-provider-switch'
 import { assertBotConfiguredModelAllowed } from '../../../bots/pelago-org/pelago-department-policy-guard'
 import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
+import { describeBotModelChange } from '../../../bots/pelago-org/pelago-bot-model-change'
 import {
   readBotHomeRegularFileSafe,
   resolveEffectiveBotDescription
@@ -108,17 +109,21 @@ export const PELAGO_CONFIGURE_BOT_METHOD = defineMethod({
     const primaryDiff = stagedArtifacts[0]
 
     const changeParts: string[] = []
-    if (touchesDefaultModel) {
-      const nextAgent = params.agent ?? target.agent
+    const modelChange = touchesDefaultModel
+      ? await describeBotModelChange(target, {
+          agent: params.agent,
+          launch: params.launch,
+          modelFabric: null
+        })
+      : null
+    if (modelChange) {
       const keepsFull =
         params.agent !== undefined &&
         params.agent !== target.agent &&
         target.permissionMode === 'full-access'
           ? ' [keeps full-access]'
           : ''
-      changeParts.push(
-        `default model -> ${nextAgent}${params.launch?.model ? `/${params.launch.model}` : ''}${keepsFull}`
-      )
+      changeParts.push(`default model: ${modelChange.summary}${keepsFull}`)
     }
     if (nextSoul !== undefined) {
       changeParts.push('SOUL.md')
@@ -152,6 +157,7 @@ export const PELAGO_CONFIGURE_BOT_METHOD = defineMethod({
         targetBotId: target.id,
         targetBotName: target.name,
         changes: changeParts,
+        ...(modelChange ? { modelChange } : {}),
         ...(primaryDiff ? { ...primaryDiff } : {}),
         ...(stagedArtifacts.length > 0 ? { stagedArtifacts } : {})
       }
@@ -179,6 +185,7 @@ export const PELAGO_CONFIGURE_BOT_METHOD = defineMethod({
         payloadJson: JSON.stringify({
           ...stagedMeta,
           botId: target.id,
+          ...(modelChange ? { modelChange } : {}),
           ...(params.agent !== undefined ? { agent: params.agent } : {}),
           ...(params.launch !== undefined ? { launch: params.launch } : {}),
           ...(nextSoul !== undefined ? { soulText: nextSoul } : {}),
@@ -199,6 +206,7 @@ export const PELAGO_CONFIGURE_BOT_METHOD = defineMethod({
         pendingApproval: true,
         staged: stagedArtifacts.length > 0,
         proposal,
+        ...(modelChange ? { modelChange } : {}),
         ...(primaryDiff
           ? {
               diffSummary: primaryDiff.diffSummary,
@@ -292,6 +300,6 @@ export const PELAGO_CONFIGURE_BOT_METHOD = defineMethod({
       beforeJson: snap(target, soulFile.exists ? prevSoul : null),
       afterJson: snap(bot, nextSoul ?? (soulFile.exists ? prevSoul : null))
     })
-    return { bot, ...(modelSyncWarning ? { modelSyncWarning } : {}), soulUpdated: nextSoul !== undefined, descriptionUpdated: touchesDescription }
+    return { bot, ...(modelChange ? { modelChange } : {}), ...(modelSyncWarning ? { modelSyncWarning } : {}), soulUpdated: nextSoul !== undefined, descriptionUpdated: touchesDescription }
   }
 })

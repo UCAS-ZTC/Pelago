@@ -34,6 +34,8 @@ export type ZtcBuiltInEventType = (typeof ZTC_BUILT_IN_EVENT_TYPES)[number]
 
 export const ZTC_EVENT_HARD_MAX_DEPTH = 12
 export const ZTC_EVENT_DEFAULT_MAX_DEPTH = 6
+/** The wait of a new rule that names none, so a busy event does not start an employee again and again. */
+export const ZTC_EVENT_DEFAULT_COOLDOWN_MS = 30_000
 export const ZTC_EVENT_CIRCUIT_BREAKER_THRESHOLD = 3
 
 export const ZTC_EVENT_PREDICATE_OPS = [

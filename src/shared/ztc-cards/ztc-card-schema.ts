@@ -241,6 +241,7 @@ export const ZtcCardPatchPointParams = lazyZodSchema(() =>
     status: z.enum(ZTC_CARD_STATUSES).optional(),
     subtitle: z.string().max(240).optional(),
     maxPoints: z.number().int().min(2).max(300).optional(),
+    createChart: z.boolean().optional(),
     callerSessionId: OptionalString
   })
 )

@@ -54,6 +54,8 @@ export type ZtcCardPatchPointInput = {
   status?: ZtcCardStatus
   subtitle?: string
   maxPoints?: number
+  /** Adds a line chart for this point when the card has none, or none with `blockId`. */
+  createChart?: boolean
   updatedByBotId?: string | null
 }
 
@@ -173,22 +175,62 @@ export function cardRowToRecord(row: Record<string, unknown>): ZtcCardRecord {
   }
 }
 
+type ChartBlock = Extract<ZtcCardBlock, { type: 'chart' }>
+
+/** As many blocks as `bots.cards.upsert` takes. */
+const MAX_CARD_BLOCKS = 16
+
+function missingChartError(charts: readonly ChartBlock[], input: ZtcCardPatchPointInput): Error {
+  const create = `\`pelago bot card patch ${input.cardId} --series ${input.seriesId} --x <label> --y <number>${input.blockId ? ` --block ${input.blockId}` : ''} --create-chart\``
+  if (charts.length === 0) {
+    return new Error(
+      `Card "${input.cardId}" has no chart yet. ${create} adds a line chart with this first point (in RPC: createChart: true). To choose another chart type, save the card with a chart block: \`pelago bot card upsert\`.`
+    )
+  }
+  const ids = charts.map(({ id }) => (id ? `"${id}"` : '(one without an id)')).join(', ')
+  return new Error(
+    `Card "${input.cardId}" has no chart block "${input.blockId}". Its chart blocks: ${ids}. Name one of these, leave the block out to use the first, or add a new line chart: ${create}.`
+  )
+}
+
+function findOrAddChart(blocks: ZtcCardBlock[], input: ZtcCardPatchPointInput): ChartBlock {
+  const charts = blocks.filter((block): block is ChartBlock => block.type === 'chart')
+  const found = input.blockId ? charts.find(({ id }) => id === input.blockId) : charts[0]
+  if (found) {
+    return found
+  }
+  if (!input.createChart) {
+    throw missingChartError(charts, input)
+  }
+  const usedIds = new Set(blocks.map(({ id }) => id))
+  if (input.blockId && usedIds.has(input.blockId)) {
+    throw new Error(
+      `Block "${input.blockId}" on card "${input.cardId}" is not a chart. Choose another block id for the new chart.`
+    )
+  }
+  if (input.blockId && input.blockId.length > 64) {
+    throw new Error('A block id has at most 64 characters.')
+  }
+  if (blocks.length >= MAX_CARD_BLOCKS) {
+    throw new Error(
+      `Card "${input.cardId}" already has the maximum of ${MAX_CARD_BLOCKS} blocks, so no chart was added.`
+    )
+  }
+  let id = input.blockId ?? 'chart'
+  for (let n = 2; usedIds.has(id); n += 1) {
+    id = `chart-${n}`
+  }
+  const chart: ChartBlock = { type: 'chart', id, chartType: 'line', series: [] }
+  blocks.push(chart)
+  return chart
+}
+
 export function applyCardPointPatch(
   existingBlocks: readonly ZtcCardBlock[],
   input: ZtcCardPatchPointInput
 ): ZtcCardBlock[] {
   const blocks = structuredClone([...existingBlocks])
-  const chart = blocks.find(
-    (block): block is Extract<ZtcCardBlock, { type: 'chart' }> =>
-      block.type === 'chart' && (!input.blockId || block.id === input.blockId)
-  )
-  if (!chart) {
-    throw new Error(
-      input.blockId
-        ? `Chart block "${input.blockId}" not found on card "${input.cardId}"`
-        : `No chart block found on card "${input.cardId}"`
-    )
-  }
+  const chart = findOrAddChart(blocks, input)
   let series = chart.series.find((entry) => entry.id === input.seriesId)
   if (!series) {
     if (chart.series.length >= 8) {

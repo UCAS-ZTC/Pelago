@@ -57,6 +57,15 @@ export function buildZtcGuardDispatch(
   }
 }
 
+/** The code comes first for `ztc-event-dispatch-words.ts`; the rest is what a reader of the record needs. */
+function cooldownReason(event: ZtcEventEnvelope, cooldownMs: number, cause: string | null): string {
+  const about = cause ? 'the same problem' : event.subject ? 'the same subject' : 'this kind of event'
+  const reason = `cooldown_active (${cooldownMs}ms): this rule already ran for ${about} less than ${cooldownMs / 1000} s ago, so it did nothing this time.`
+  return cause || event.subject
+    ? reason
+    : `${reason} The event names no subject; events with different subjects do not hold each other back.`
+}
+
 export class ZtcEventGuardTracker {
   private readonly cooldowns = new BoundedMap<string, number>({ maxEntries: 2_000 })
   private readonly seenCorrelationKeys = new BoundedMap<string, number>({ maxEntries: 4_000 })
@@ -157,8 +166,9 @@ export class ZtcEventGuardTracker {
         ? `${rule.id}${sep}cause${sep}${cause}`
         : `${rule.id}${sep}${event.type}${sep}${subjectKey}`
       const last = this.cooldowns.get(cdKey)
-      if (last !== undefined && now - last < rule.cooldownMs) {
-        return `cooldown_active (${rule.cooldownMs}ms)`
+      // Someone who runs a recorded event again wants it now.
+      if (event.source !== 'replay' && last !== undefined && now - last < rule.cooldownMs) {
+        return cooldownReason(event, rule.cooldownMs, cause)
       }
       this.cooldowns.set(cdKey, now)
     }

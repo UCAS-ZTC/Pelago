@@ -42,7 +42,7 @@ const SPECS: Readonly<Record<string, GovernedFlagSpec>> = {
 const EVENT_RULE_SPECS: Readonly<Record<string, GovernedFlagSpec>> = {
   // Not `--file`: it reads a file no one has looked at.
   upsert: {
-    valueFlags: new Set(['--name', '--on', '--wake-bot', '--prompt', '--when', '--id', '--reason']),
+    valueFlags: new Set(['--name', '--on', '--wake-bot', '--prompt', '--when', '--cooldown', '--id', '--reason']),
     boolFlags: new Set(['--json'])
   },
   toggle: { valueFlags: new Set(['--id', '--enabled', '--reason']), boolFlags: new Set(['--json']) },

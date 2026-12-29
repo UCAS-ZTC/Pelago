@@ -4,6 +4,7 @@ import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import {
   ZTC_EVENT_CIRCUIT_BREAKER_THRESHOLD,
+  ZTC_EVENT_DEFAULT_COOLDOWN_MS,
   ZTC_EVENT_DEFAULT_MAX_DEPTH,
   ZTC_EVENT_HARD_MAX_DEPTH,
   type ZtcEventDispatchRecord,
@@ -129,7 +130,7 @@ export class ZtcEventsStore {
         JSON.stringify(input.eventTypes),
         input.matchMode ?? existing?.matchMode ?? 'all',
         maxDepth,
-        input.cooldownMs ?? existing?.cooldownMs ?? 0,
+        input.cooldownMs ?? existing?.cooldownMs ?? ZTC_EVENT_DEFAULT_COOLDOWN_MS,
         JSON.stringify(input.routes),
         existing?.createdAt ?? now,
         now
