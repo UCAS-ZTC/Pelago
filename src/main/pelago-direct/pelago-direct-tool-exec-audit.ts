@@ -19,6 +19,7 @@ import type { StandingPermissionApproval } from './pelago-direct-standing-approv
 import { isStrictReadOnlyShellCommand } from './pelago-direct-governance-policy'
 import { isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import { isShortSleepCommand } from './pelago-cli-command-check'
+import { isPureCalculation } from './pelago-direct-pure-calculation'
 import { isOwnAgentRead, isOwnCliRead } from './pelago-direct-own-cli-read'
 import {
   normalizeExecutionAuditGrant,
@@ -78,6 +79,7 @@ function isAuditSkippedShellCommand(command: string, ctx: DirectToolDispatchCont
     isOwnCliRead(command, ctx) ||
     isOwnAgentRead(command, { ...ctx, canReadOwnAgentSession: resolveOwnAgentReadCheck(ctx) }) ||
     isShortSleepCommand(command) ||
+    isPureCalculation(command) ||
     isGovernedBotCommand(command, ctx) ||
     isSafeSingleStructuredWorkerCommand(command)
   )

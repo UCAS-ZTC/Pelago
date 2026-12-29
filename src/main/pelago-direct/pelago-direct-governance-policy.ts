@@ -40,6 +40,7 @@ import {
 import type { PelagoDirectPermissionMode } from './pelago-direct-tool-definitions'
 import { hasDirectSessionFileWrites } from './pelago-direct-tool-registry'
 import { isShortSleepCommand } from './pelago-cli-command-check'
+import { isPureCalculation } from './pelago-direct-pure-calculation'
 import { isOwnAgentRead, isOwnCliRead, isRewritableOwnCliRead, OWN_CLI_READ_REWRITE_REASON } from './pelago-direct-own-cli-read'
 import { classifyVaultProxyGovernanceGate } from './pelago-direct-vault-governance'
 import { classifyWebAccessGovernanceGate } from './pelago-direct-web-governance'
@@ -285,7 +286,8 @@ export function classifyExecutionGovernanceGate(input: {
     isStrictReadOnlyShellCommand(rawCmd, { actsForOwner: input.actsForOwner }) ||
     isOwnCliRead(rawCmd, input) ||
     isOwnAgentRead(rawCmd, input) ||
-    isShortSleepCommand(rawCmd)
+    isShortSleepCommand(rawCmd) ||
+    isPureCalculation(rawCmd)
   ) {
     return { mode: 'pass' }
   }
