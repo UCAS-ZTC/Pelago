@@ -6113,7 +6113,7 @@
       "kind": {
         "computer": "伺服器",
         "webService": "網路服務",
-        "toolServer": "連接的工具"
+        "toolServer": "工具服務"
       },
       "signIn": {
         "key": "私鑰",
@@ -6168,11 +6168,7 @@
         "take": "用建議的寫法"
       },
       "server": {
-        "free": "操作不用問你",
-        "ask": "改動前問你一次",
-        "changed": "這個位址上現在是另一台機器。如果是你重裝了伺服器，這很正常。如果不是，可能有人冒充它；密碼沒有送出。",
-        "trust": "伺服器是我重裝的，重新信任",
-        "reallyDelete": "確定刪除"
+        "trust": "伺服器是我重裝的，重新信任"
       },
       "problem": {
         "unreachable": "連不上伺服器。請檢查位址和連接埠，以及伺服器是否開著。",
@@ -6196,8 +6192,73 @@
       "page": {
         "title": "工具和金鑰",
         "desc": "員工做事能用的伺服器、網路服務和帳號。密碼和金鑰加密存在這台電腦上，員工和 AI 模型都看不到。不接受銀行卡、支付密碼和錢包助記詞。",
-        "emptyTitle": "還沒有工具",
-        "emptyDesc": "把伺服器、網路服務或金鑰交一次，你允許的員工就都能用。有兩種辦法：在這裡貼進來，或者在聊天裡直接傳給員工。"
+        "emptyTitle": "還沒有工具"
+      },
+      "tell": "傳給{{name}}",
+      "tellHint": "把拿到的登入資訊或金鑰貼進來，再說一句：登記成公司的工具",
+      "addMyself": "自己新增",
+      "nobody": "還沒有人",
+      "state": {
+        "waiting": "等你確認",
+        "trying": "正在試",
+        "works": "可以用",
+        "fails": "用不了",
+        "notTried": "還沒試過",
+        "off": "已關閉"
+      },
+      "why": {
+        "unreachable": "連不上。",
+        "passwordRefused": "密碼或私鑰不對。",
+        "keyRefused": "金鑰不被接受。",
+        "missing": "還沒有密碼或金鑰。",
+        "identity": "伺服器換過了。",
+        "timedOut": "太久沒有回應。",
+        "noStart": "啟動不了。",
+        "other": "出錯了。"
+      },
+      "todo": {
+        "unreachableServer": "伺服器可能關機了，或者位址不對。",
+        "unreachable": "請檢查位址和網路。",
+        "passwordRefused": "換一個試試。",
+        "keyRefused": "可能過期了，換一個金鑰。",
+        "missing": "填一次就好。",
+        "identity": "如果是你重裝的，重新信任就行。如果不是，可能有人冒充它；密碼沒有送出。",
+        "timedOut": "過一會兒再試。",
+        "noStart": "看「詳情」裡的報錯，或者讓員工看看。",
+        "other": "請看「詳情」。"
+      },
+      "logins": {
+        "title": "只是存著的帳號密碼",
+        "desc": "員工用不了這些，只是替你存著。"
+      },
+      "table": {
+        "title": "公司工具",
+        "empty": "在聊天裡把伺服器登入資訊或服務的金鑰傳給{{name}}，它會幫大家弄好。例如：「這是我們的伺服器：ssh root@203.0.113.7，密碼 …。登記成公司的工具。」也可以自己新增。",
+        "emptyAlone": "把伺服器或服務的金鑰新增一次，你允許的員工就都能用。",
+        "failed": "沒能讀出工具表。",
+        "tool": "工具",
+        "state": "狀態",
+        "who": "誰能用",
+        "addedBy": "誰登記的",
+        "lastUse": "最近使用",
+        "actions": "操作",
+        "you": "你",
+        "uses": "7 天內用了 {{count}} 次",
+        "unused": "還沒人用過",
+        "asks": "改動前會問你",
+        "asksNot": "不用問你",
+        "review": "查看並確認",
+        "reviewDesc": "你同意之前什麼都不會儲存。",
+        "answered": "這件事已經處理過了。",
+        "newSecret": "重新填寫",
+        "try": "試一次：{{name}}",
+        "change": "修改：{{name}}",
+        "delete": "刪除：{{name}}",
+        "details": "詳情：{{name}}",
+        "detailsShort": "詳情",
+        "deleteAsk": "刪除「{{name}}」？員工以後就用不了，存著的密碼也會刪掉。",
+        "open": "在工具表裡看",
+        "openAll": "看全部公司工具和狀態"
       },
       "sheet": {
         "title": "讓公司用上「{{name}}」？",

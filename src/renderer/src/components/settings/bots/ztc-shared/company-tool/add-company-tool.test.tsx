@@ -141,7 +141,7 @@ describe('what is recognized', () => {
       })
     )
     const text = card('box').textContent ?? ''
-    expect(text).toContain('Connected tool')
+    expect(text).toContain('Tool server')
     expect(text).toContain('npx -y box-mcp')
     expect(text).not.toContain(KEY)
     expect(screen.queryByRole('switch')).toBeNull()

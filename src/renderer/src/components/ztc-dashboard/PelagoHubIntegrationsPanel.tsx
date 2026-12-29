@@ -184,6 +184,21 @@ export function PelagoHubIntegrationsPanel({
                       'ztc.hub.integrations.mcpDescSingleHost',
                       'Connected tools (MCP) let your employees work directly with outside apps on this computer—such as querying databases or operating design software.'
                     )}
+                {target.kind === 'local' ? (
+                  <>
+                    {' '}
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="link"
+                      onClick={() =>
+                        useAppStore.getState().openZtcDashboardPage('shared', { sharedTab: 'vault' })
+                      }
+                    >
+                      {t('pelago.companyTool.table.openAll', 'See all tools of the company and their state')}
+                    </Button>
+                  </>
+                ) : null}
               </p>
             )}
             <DashboardSectionBoundary

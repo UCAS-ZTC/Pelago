@@ -17,7 +17,7 @@ export function companyToolKindWords(kind: PelagoCompanyToolKind, t: Translate):
     case 'web_service':
       return t('pelago.companyTool.kind.webService', 'Web service')
     case 'tool_server':
-      return t('pelago.companyTool.kind.toolServer', 'Connected tool')
+      return t('pelago.companyTool.kind.toolServer', 'Tool server')
   }
 }
 

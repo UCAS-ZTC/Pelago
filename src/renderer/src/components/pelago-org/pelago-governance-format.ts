@@ -278,10 +278,10 @@ export function isAuditEntryIrreversible(entry: PelagoGovernanceAuditRecord): bo
     return true
   }
   const after = parseGovernanceJsonObject(entry.afterJson)
-  if (after?.irreversible === true && entry.beforeJson === null) {
-    return true
-  }
-  return isPelagoExecutionGovernanceAction(entry.action) && entry.beforeJson === null
+  return (
+    entry.beforeJson === null &&
+    (after?.irreversible === true || isPelagoExecutionGovernanceAction(entry.action))
+  )
 }
 
 export function formatGovernanceRecordDisplay(

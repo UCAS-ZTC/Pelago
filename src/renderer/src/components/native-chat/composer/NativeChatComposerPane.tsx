@@ -1,5 +1,6 @@
 import { useNativeChatComposerEditSession } from '../queue/editing/use-native-chat-composer-edit-session'
 import { useNativeChatComposerNotice } from './controls/use-native-chat-composer-notice'
+import { useNativeChatComposerHint } from './controls/native-chat-composer-hint'
 import { useNativeChatMobileHoldNotice } from '../host-access/use-native-chat-mobile-hold-notice'
 import { forwardRef, useCallback, useRef } from 'react'
 import { useNativeChatComposerCaret } from './editor/use-native-chat-composer-caret'
@@ -110,6 +111,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       draft,
       textareaRef
     })
+    const hint = useNativeChatComposerHint(draftScopeKey, draft)
     const recall = useNativeChatComposerRecall({
       draft,
       source: recallSource,
@@ -415,7 +417,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
             disabled={disabled}
             hasPty={hasPty}
             canSend={canSend}
-            placeholderHint={unavailableHint}
+            placeholderHint={unavailableHint ?? hint}
             idleHint={afterStop ? undefined : mentions.hint}
             autocomplete={mentions.autocomplete}
             mentionFiles={mentions.listed}

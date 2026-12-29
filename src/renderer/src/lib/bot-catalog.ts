@@ -21,7 +21,7 @@ import {
 import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 import { cancelPendingBotThreadOpen } from './agent-session/open/bot-thread-open-lifecycle'
 import { structuredAgentSessionTabId } from '../../../shared/agent-session/view/structured-agent-session-projection'
-import { appendNativeChatDraftCache } from '@/components/native-chat/drafts/native-chat-draft-views'
+import { prefillNativeChatBox } from '@/components/native-chat/composer/controls/native-chat-composer-hint'
 import {
   readBots,
   readBotThreadReplies,
@@ -318,11 +318,12 @@ export function openBotHome(bot: Bot): boolean {
 
 /**
  * The bot's page on its Home tab, whatever tab was last open there. False when its home can't open yet.
- * `send` submits the message directly into Home Chat and opens it; `draft` only pre-fills the composer.
+ * `send` submits the message directly into Home Chat and opens it; `draft` only pre-fills the composer,
+ * `hint` says in the empty one how to put it.
  */
 export async function openBotHomeTab(
   bot: Bot,
-  options?: { draft?: string; send?: string; onSent?: () => void; rpc?: BotRpcOptions }
+  options?: { draft?: string; hint?: string; send?: string; onSent?: () => void; rpc?: BotRpcOptions }
 ): Promise<boolean> {
   cancelPendingBotThreadOpen()
   const directSend = options?.send?.trim()
@@ -355,8 +356,8 @@ export async function openBotHomeTab(
     if (!activateStructuredAgentSessionById({ worktreeId, sessionId: chatSessionId })) {
       activateStructuredAgentSessionTabOnOwner(worktreeId, chatSessionId)
     }
-    if (!directSend && options?.draft) {
-      appendNativeChatDraftCache(structuredAgentSessionDraftScopeKey(chatSessionId), options.draft)
+    if (!directSend && (options?.draft || options?.hint)) {
+      prefillNativeChatBox(structuredAgentSessionDraftScopeKey(chatSessionId), options)
       // The draft lands once, here: the cache reaches a mounted composer and seeds one that mounts
       // later. The focus request after the activation only puts the caret after it, adding nothing.
       requestNativeChatComposerFocus(structuredAgentSessionTabId(chatSessionId), {

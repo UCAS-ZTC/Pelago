@@ -6113,7 +6113,7 @@
       "kind": {
         "computer": "服务器",
         "webService": "网络服务",
-        "toolServer": "连接的工具"
+        "toolServer": "工具服务"
       },
       "signIn": {
         "key": "私钥",
@@ -6168,11 +6168,7 @@
         "take": "用建议的写法"
       },
       "server": {
-        "free": "操作不用问你",
-        "ask": "改动前问你一次",
-        "changed": "这个地址上现在是另一台机器。如果是你重装了服务器，这很正常。如果不是，可能有人冒充它；密码没有发出去。",
-        "trust": "服务器是我重装的，重新信任",
-        "reallyDelete": "确定删除"
+        "trust": "服务器是我重装的，重新信任"
       },
       "problem": {
         "unreachable": "连不上服务器。请检查地址和端口，以及服务器是否开着。",
@@ -6196,8 +6192,73 @@
       "page": {
         "title": "工具和密钥",
         "desc": "员工干活能用的服务器、网络服务和账号。密码和密钥加密存在这台电脑上，员工和 AI 模型都看不到。不接受银行卡、支付密码和钱包助记词。",
-        "emptyTitle": "还没有工具",
-        "emptyDesc": "把服务器、网络服务或密钥交一次，你允许的员工就都能用。有两种办法：在这里贴进来，或者在聊天里直接发给员工。"
+        "emptyTitle": "还没有工具"
+      },
+      "tell": "发给{{name}}",
+      "tellHint": "把拿到的登录信息或密钥贴进来，再说一句：登记成公司的工具",
+      "addMyself": "自己添加",
+      "nobody": "还没有人",
+      "state": {
+        "waiting": "等你确认",
+        "trying": "正在试",
+        "works": "可以用",
+        "fails": "用不了",
+        "notTried": "还没试过",
+        "off": "已关闭"
+      },
+      "why": {
+        "unreachable": "连不上。",
+        "passwordRefused": "密码或私钥不对。",
+        "keyRefused": "密钥不被接受。",
+        "missing": "还没有密码或密钥。",
+        "identity": "服务器换过了。",
+        "timedOut": "太久没有回应。",
+        "noStart": "启动不了。",
+        "other": "出错了。"
+      },
+      "todo": {
+        "unreachableServer": "服务器可能关机了，或者地址不对。",
+        "unreachable": "请检查地址和网络。",
+        "passwordRefused": "换一个试试。",
+        "keyRefused": "可能过期了，换一个密钥。",
+        "missing": "填一次就好。",
+        "identity": "如果是你重装的，重新信任就行。如果不是，可能有人冒充它；密码没有发出去。",
+        "timedOut": "过一会儿再试。",
+        "noStart": "看「详情」里的报错，或者让员工看看。",
+        "other": "请看「详情」。"
+      },
+      "logins": {
+        "title": "只是存着的账号密码",
+        "desc": "员工用不了这些，只是替你存着。"
+      },
+      "table": {
+        "title": "公司工具",
+        "empty": "在聊天里把服务器登录信息或服务的密钥发给{{name}}，它会帮大家弄好。比如：「这是我们的服务器：ssh root@203.0.113.7，密码 …。登记成公司的工具。」也可以自己添加。",
+        "emptyAlone": "把服务器或服务的密钥添加一次，你允许的员工就都能用。",
+        "failed": "没能读出工具表。",
+        "tool": "工具",
+        "state": "状态",
+        "who": "谁能用",
+        "addedBy": "谁登记的",
+        "lastUse": "最近使用",
+        "actions": "操作",
+        "you": "你",
+        "uses": "7 天内用了 {{count}} 次",
+        "unused": "还没人用过",
+        "asks": "改动前会问你",
+        "asksNot": "不用问你",
+        "review": "查看并确认",
+        "reviewDesc": "你同意之前什么都不会保存。",
+        "answered": "这件事已经处理过了。",
+        "newSecret": "重新填写",
+        "try": "试一次：{{name}}",
+        "change": "修改：{{name}}",
+        "delete": "删除：{{name}}",
+        "details": "详情：{{name}}",
+        "detailsShort": "详情",
+        "deleteAsk": "删除「{{name}}」？员工以后就用不了，存着的密码也会删掉。",
+        "open": "在工具表里看",
+        "openAll": "看全部公司工具和状态"
       },
       "sheet": {
         "title": "让公司用上「{{name}}」？",

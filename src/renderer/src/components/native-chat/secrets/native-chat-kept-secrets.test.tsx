@@ -11,6 +11,7 @@ import {
 import { clearNativeChatComposerDraftsForTests } from '../drafts/native-chat-draft-reset'
 import { NativeChatComposer } from '../composer/NativeChatComposer'
 import type { NativeChatComposerHandle, NativeChatComposerProps } from '../composer/native-chat-composer-types'
+import { setNativeChatComposerHint } from '../composer/controls/native-chat-composer-hint'
 import type { NativeChatStructuredComposerTransport } from '../composer/submit/native-chat-structured-composer-transport'
 import { resetKeptSecretsForTests } from './native-chat-kept-secrets-state'
 
@@ -242,4 +243,12 @@ it('takes the password out of a queued message when its edit is saved', async ()
   expect(save).not.toHaveBeenCalled()
   await waitFor(() => expect(save).toHaveBeenCalledTimes(1))
   expect(draft()).toBe('password: \u3014Password k0abcdef\u3015')
+})
+
+it('shows in the empty box how to say it, until the first words', async () => {
+  open()
+  act(() => setNativeChatComposerHint(SCOPE, 'Paste the login'))
+  expect(screen.getByRole('textbox', { name: 'Paste the login' })).toBeTruthy()
+  type('Hello')
+  await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Paste the login' })).toBeNull())
 })

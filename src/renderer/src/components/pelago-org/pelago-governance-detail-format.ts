@@ -33,10 +33,9 @@ export function parseGovernanceJsonObject(
   }
   try {
     const parsed: unknown = JSON.parse(raw)
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return parsed as Record<string, unknown>
-    }
-    return null
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null
   } catch {
     return null
   }
@@ -47,10 +46,9 @@ function readNestedObject(
   key: string
 ): Record<string, unknown> | null {
   const value = obj?.[key]
-  if (value && typeof value === 'object' && !Array.isArray(value)) {
-    return value as Record<string, unknown>
-  }
-  return null
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null
 }
 
 function cleanSnippet(value: unknown, maxLen = 48): string | null {
@@ -204,14 +202,8 @@ export function extractGovernanceDetailHint(
         target
       )
     }
-    case 'company_tool.save': {
-      return (
-        cleanSnippet(readNestedObject(payload, 'draft')?.name) ??
-        cleanSnippet(after?.name) ??
-        extractQuotedName(strippedSummary) ??
-        target
-      )
-    }
+    case 'company_tool.save':
+      return cleanSnippet(readNestedObject(payload, 'draft')?.name) ?? target
     case 'im.outbound_file_blocked': {
       const fileName = cleanSnippet(after?.fileName, 64) ?? extractQuotedName(strippedSummary) ?? target
       const category = cleanSnippet(after?.category, 32)

@@ -1,5 +1,5 @@
-// Full-height empty, loading, and filter chrome for PelagoCredentialVaultTab.
-import { KeyRound, Loader2, Plus, Search } from 'lucide-react'
+// Loading, filter and nothing-found chrome for PelagoCredentialVaultTab.
+import { Loader2, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
@@ -83,50 +83,18 @@ export function PelagoCredentialVaultLoadingState(): React.JSX.Element {
   )
 }
 
-export function PelagoCredentialVaultEmptyState({
-  filtered,
-  canAdd,
-  onAdd,
+export function PelagoCredentialVaultNoMatch({
   onResetFilters
 }: {
-  filtered: boolean
-  canAdd: boolean
-  onAdd: () => void
-  onResetFilters?: () => void
+  onResetFilters: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   return (
-    <div className="flex min-h-[18rem] flex-1 flex-col items-center justify-center gap-3.5 rounded-xl border border-border/80 bg-card px-6 py-12 text-center pelago-surface-card pelago-empty-stage">
-      <div className="flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/15">
-        <KeyRound className="size-5" aria-hidden />
-      </div>
-      <p className="text-sm font-semibold text-foreground">
-        {filtered
-          ? t('pelago.vault.emptyFiltered', 'Nothing matches.')
-          : t('pelago.companyTool.page.emptyTitle', 'No tools yet')}
-      </p>
-      {filtered ? (
-        onResetFilters ? (
-          <Button type="button" size="xs" variant="outline" onClick={onResetFilters}>
-            {t('pelago.briefing.filterReset', 'Reset')}
-          </Button>
-        ) : null
-      ) : (
-        <>
-          <p className="max-w-[52ch] text-xs leading-relaxed text-muted-foreground">
-            {t(
-              'pelago.companyTool.page.emptyDesc',
-              'Hand over a server, a web service or a key once, and every employee you allow can work with it. There are two ways: paste what you were given here, or give it to an employee in the chat.'
-            )}
-          </p>
-          {canAdd ? (
-            <Button type="button" size="sm" className="mt-1" onClick={onAdd}>
-              <Plus className="size-3.5" aria-hidden />
-              <span>{t('pelago.companyTool.add', 'Add a tool')}</span>
-            </Button>
-          ) : null}
-        </>
-      )}
+    <div className="flex flex-col items-center gap-2.5 rounded-xl border border-border/80 bg-card px-6 py-8 text-center pelago-surface-card">
+      <p className="text-sm text-foreground">{t('pelago.vault.emptyFiltered', 'Nothing matches.')}</p>
+      <Button type="button" size="xs" variant="outline" onClick={onResetFilters}>
+        {t('pelago.briefing.filterReset', 'Reset')}
+      </Button>
     </div>
   )
 }
