@@ -76,7 +76,10 @@ export function activateStructuredAgentSessionTabOnOwner(
       // Why both: navigation scopes new hosts to this client; notifyClients:false protects old hosts.
       ...(options?.callerOnly ? { notifyClients: false, navigation: 'caller' as const } : {})
     }
-  )
+  ).catch((error: unknown) => {
+    // The chat is already open here. Right after a start its host may not list the tab yet.
+    console.warn('[agent-session] the host did not note the opened chat:', error)
+  })
 }
 
 export function activateStructuredAgentSessionById(args: {
