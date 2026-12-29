@@ -82,6 +82,8 @@ export class StructuredAgentSessionResumeAdmission {
 
 export type StructuredAgentSessionResumeRunnerDeps = {
   admission: StructuredAgentSessionResumeAdmission
+  /** Optional batch concurrency cap (e.g. 2 for background handed-work auto-resume); still shares host-wide admission. */
+  maxConcurrency?: number
   onPhase?: (sessionId: string, phase: 'queued' | 'starting') => void
   onRefused?: (sessionId: string) => void
   consumeMarker: (sessionId: string) => Promise<boolean>
@@ -96,13 +98,17 @@ export async function resumeStructuredAgentSessionsFromRestart(
 ): Promise<StructuredAgentSessionResumeOutcome[]> {
   const leadFinished = (candidate: StructuredAgentSessionResumeCandidate) =>
     candidate.activity?.state === 'done'
+  const batchLimit =
+    deps.maxConcurrency !== undefined && deps.maxConcurrency > 0
+      ? new PrioritySemaphore(deps.maxConcurrency)
+      : undefined
   const runs: Promise<StructuredAgentSessionResumeOutcome>[] = []
   // Chats cut mid-turn ask for start slots first; outcomes keep the candidates' order.
   const byStart = candidates
     .map((candidate, index) => ({ candidate, index }))
     .sort((a, b) => Number(leadFinished(a.candidate)) - Number(leadFinished(b.candidate)))
   for (const { candidate, index } of byStart) {
-    runs[index] = resumeOne(deps, candidate.sessionId, owner, leadFinished(candidate)).then(
+    runs[index] = resumeOne(deps, candidate.sessionId, owner, leadFinished(candidate), batchLimit).then(
       (outcome) => {
         if (outcome.outcome === 'refused') {
           deps.onRefused?.(candidate.sessionId)
@@ -118,27 +124,39 @@ async function resumeOne(
   deps: StructuredAgentSessionResumeRunnerDeps,
   sessionId: string,
   owner: string,
-  leadFinished: boolean
+  leadFinished: boolean,
+  batchLimit?: PrioritySemaphore
 ): Promise<StructuredAgentSessionResumeOutcome> {
   try {
-    return await deps.admission.run(
-      sessionId,
-      owner,
-      async () => {
-        // Validate reservation before acquisition; failed attempts may reopen only after action settlement.
-        if (!(await deps.consumeMarker(sessionId))) {
-          return {
-            sessionId,
-            outcome: 'refused' as const,
-            reason: STRUCTURED_AGENT_SESSION_RESUME_NOT_ELIGIBLE
+    const runAdmitted = () =>
+      deps.admission.run(
+        sessionId,
+        owner,
+        async () => {
+          // Validate reservation before acquisition; failed attempts may reopen only after action settlement.
+          if (!(await deps.consumeMarker(sessionId))) {
+            return {
+              sessionId,
+              outcome: 'refused' as const,
+              reason: STRUCTURED_AGENT_SESSION_RESUME_NOT_ELIGIBLE
+            }
           }
-        }
-        await deps.resume(sessionId)
-        return { sessionId, outcome: 'resumed' as const }
-      },
-      (phase) => deps.onPhase?.(sessionId, phase),
-      leadFinished
-    )
+          await deps.resume(sessionId)
+          return { sessionId, outcome: 'resumed' as const }
+        },
+        (phase) => deps.onPhase?.(sessionId, phase),
+        leadFinished
+      )
+    if (!batchLimit) {
+      return await runAdmitted()
+    }
+    deps.onPhase?.(sessionId, 'queued')
+    const release = await batchLimit.acquire(leadFinished ? 1 : 0)
+    try {
+      return await runAdmitted()
+    } finally {
+      release()
+    }
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error)
     const owner = resumeAdmissionOwner(error)

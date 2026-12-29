@@ -5544,6 +5544,7 @@
       "notices": {
         "harnessSwitched": "已從 {{from}} 切換至 {{to}}",
         "restartContinued": "重新啟動後 Pelago 已讓工作繼續，沒有重新傳送你的訊息",
+        "restartAutoContinued": "Pelago 重新開啟後，已自動接著做這件事",
         "restartContinueUnconfirmed": "重新啟動後 Pelago 已要求繼續，但不能確定是否真的繼續了。請先看最新回覆，再傳送下一則訊息",
         "restartNotConnected": "重新啟動後 Pelago 沒能重新連上這個聊天，所以工作沒有繼續",
         "antigravityOutdated": "你的 Antigravity 版本低於 1.5.15，聊天閒置時背景任務可能會停掉，已完成的命令結果也可能要等你傳下一則訊息才顯示。請執行 `agy update` 後新開對話。"

@@ -22,6 +22,7 @@ export const PELAGO_ORG_OPS = [
   'createDelegation',
   'getDelegation',
   'findActiveDelegationBySession',
+  'findLatestDelegationBySession',
   'findDelegationsForArtifact',
   'updateDelegation',
   'listDelegations',

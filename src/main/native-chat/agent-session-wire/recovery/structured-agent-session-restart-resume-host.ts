@@ -2,10 +2,6 @@
 
 import { randomUUID } from 'node:crypto'
 import { createRestartResumeProgress } from './structured-agent-session-restart-resume-progress'
-import {
-  AgentSessionRefusalError,
-  agentSessionRefusalFromReference
-} from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import type { AgentSessionResumeMarker } from '../../../../shared/agent-session/lifecycle/resume/agent-session-resume-marker'
 import {
   createNewerOrcaChats,
@@ -23,13 +19,15 @@ import {
   resumeStructuredAgentSessionsFromRestart,
   StructuredAgentSessionResumeAdmission
 } from './structured-agent-session-restart-resume-runner'
-import type { StructuredAgentSessionRestartResume } from './structured-agent-session-restart-resume-contract'
-import {
-  continuationDeps,
-  startStructuredAgentSessionContinuation,
-  type StructuredAgentSessionContinuationHost,
-  type StructuredAgentSessionContinuationOutcome
+import type {
+  RestartContinuationOptions,
+  StructuredAgentSessionRestartResume
+} from './structured-agent-session-restart-resume-contract'
+import type {
+  StructuredAgentSessionContinuationHost,
+  StructuredAgentSessionContinuationOutcome
 } from './structured-agent-session-restart-continuation'
+import { continueRestartMarker } from './structured-agent-session-restart-continuation-notes'
 import { restartContinuationId } from './structured-agent-session-restart-continuation-envelope'
 import { createInterruptedContinuation } from './structured-agent-session-interrupted-continuation'
 import {
@@ -142,9 +140,10 @@ export function createStructuredAgentSessionRestartResume(
     audience: StructuredAgentSessionRestartAudience | undefined,
     continueOne: (marker: AgentSessionResumeMarker, continuationId: string) => Promise<void>,
     progress: ReturnType<typeof createRestartResumeProgress>,
-    automatic = false,
-    recordedSince = Number.NEGATIVE_INFINITY
+    options?: RestartContinuationOptions
   ) => {
+    const automatic = options?.automatic === true
+    const recordedSince = options?.recordedSince ?? Number.NEGATIVE_INFINITY
     // Supersede captured witnesses; the mutation lane drains any publication already in flight.
     witnesses.clear(audience)
     const markers = await readActionMarkers(sessionIds)
@@ -168,8 +167,13 @@ export function createStructuredAgentSessionRestartResume(
     const reserved =
       (await enqueueRecoveryOperation(
         () =>
-          deps.recoveryCapsule?.beginResume(eligibleIds, operationId, actionAt, automatic) ??
-          Promise.resolve([])
+          deps.recoveryCapsule?.beginResume(
+            eligibleIds,
+            operationId,
+            actionAt,
+            automatic,
+            options?.automaticWorkKeys
+          ) ?? Promise.resolve([])
       )) ?? []
     const markersBySession = new Map(reserved.map((marker) => [marker.sessionId, marker]))
     const candidates = (await derive(reserved, 'may-be-held')).candidates
@@ -179,6 +183,7 @@ export function createStructuredAgentSessionRestartResume(
       const outcomes = await resumeStructuredAgentSessionsFromRestart(
         {
           admission,
+          ...(options?.maxConcurrency ? { maxConcurrency: options.maxConcurrency } : {}),
           onPhase: progress.set,
           onRefused: (sessionId) => progress.set(sessionId, 'refused'),
           consumeMarker: async (sessionId) => {
@@ -229,37 +234,18 @@ export function createStructuredAgentSessionRestartResume(
         sessionIds,
         owner,
         audience,
-        async (marker, continuationId) => {
-          const started = await startStructuredAgentSessionContinuation(
-            continuationDeps(continuationHost, () => continuationHost.stillResumable(marker)),
-            marker.sessionId,
+        (marker, continuationId) =>
+          continueRestartMarker({
+            host: continuationHost,
             marker,
-            continuationId
-          )
-          if ('done' in started) {
-            continued.push(started.done)
-            progress.verdict(started.done)
-            const { outcome, reason, refusal } = started.done
-            if (outcome === 'refused') {
-              // Preserve refusal details beside the filed code.
-              throw refusal
-                ? new AgentSessionRefusalError(
-                    agentSessionRefusalFromReference(refusal, refusal.code)
-                  )
-                : new Error(reason ?? 'agent_session_continuation_refused')
-            }
-            return
-          }
-          verdicts.push(
-            started.verdict().then((outcome) => {
-              continued.push(outcome)
-              progress.verdict(outcome)
-            })
-          )
-        },
+            continuationId,
+            continuedNote: options?.continuedNote,
+            continued,
+            verdicts,
+            onVerdict: progress.verdict
+          }),
         progress,
-        options?.automatic === true,
-        options?.recordedSince
+        options
       )
       await Promise.all(verdicts)
       const resumed = action?.outcomes ?? []

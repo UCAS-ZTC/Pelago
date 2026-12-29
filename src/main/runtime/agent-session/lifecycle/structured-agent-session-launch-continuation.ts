@@ -15,6 +15,12 @@ import {
 import { mapWithConcurrency } from '../../../../shared/concurrency/map-with-concurrency'
 import { isUnplannedAgentSessionOrcaStop } from '../../../../shared/agent-session/lifecycle/stopping/agent-session-orca-stop'
 import type { KeptAgentRebind } from '../../../native-chat/agent-session-wire/startup/structured-agent-session-kept-agent'
+import {
+  continueHandedWorkOnlyAtLaunch,
+  onReservedPruningUpdateSnapshot,
+  prepareGlobalAutoResumeWithHandedWork,
+  type HandedWorkLaunchContinuationDeps
+} from './structured-agent-session-launch-handed-work'
 
 export const STRUCTURED_AGENT_SESSION_LAUNCH_CONTINUATION_OWNER =
   'trusted-local:launch-continuation'
@@ -55,6 +61,8 @@ export type StructuredAgentSessionLaunchContinuationDeps = {
   /** Chats whose detached agent the terminal host idle-stopped after its work ended: not cut. */
   finishedWhileDetached?: () => ReadonlySet<string>
   rebindKeptAgent?: (sessionId: string) => Promise<KeptAgentRebind>
+  /** Handed-over employee work auto-resumes on restart even when global resume-on-restart is off. */
+  handedWork?: HandedWorkLaunchContinuationDeps
 }
 
 /** Reattaches are cheap (no agent starts), but a burst of them still shares the startup. */
@@ -154,17 +162,50 @@ async function continueColdChats(
       })
     return new Set([...heldByLastRun, ...recorded].filter((sessionId) => !continued.has(sessionId)))
   }
+  const recordedSince = since ?? deps.startedAt
   try {
     if (!deps.resumeWorkOnRestart()) {
-      return { continued: new Set(), automatic: false, cutByLastRun: await cutByLastRun() }
+      if (!deps.handedWork) {
+        return { continued: new Set(), automatic: false, cutByLastRun: await cutByLastRun() }
+      }
+      const handed = await continueHandedWorkOnlyAtLaunch({
+        restartResume: deps.restartResume,
+        handedWork: deps.handedWork,
+        owner: STRUCTURED_AGENT_SESSION_LAUNCH_CONTINUATION_OWNER,
+        recordedSince,
+        onReserved
+      })
+      return {
+        continued: handed.continued,
+        automatic: false,
+        cutByLastRun: await cutByLastRun(handed.handedOff)
+      }
+    }
+    const prepared = deps.handedWork
+      ? await prepareGlobalAutoResumeWithHandedWork({
+          restartResume: deps.restartResume,
+          handedWork: deps.handedWork,
+          recordedSince
+        })
+      : null
+    if (prepared && prepared.eligibleIds.length === 0) {
+      return { continued: new Set(), automatic: true, cutByLastRun: await cutByLastRun() }
     }
     const answer = await deps.restartResume.continueAfterRestart(
-      undefined,
+      prepared ? prepared.eligibleIds : undefined,
       STRUCTURED_AGENT_SESSION_LAUNCH_CONTINUATION_OWNER,
       undefined,
       // Only the run that just ended cut what this start may continue on its own; with that run
       // unknown, only what this start itself recorded from a crash.
-      { automatic: true, onReserved, recordedSince: since ?? deps.startedAt }
+      {
+        automatic: true,
+        ...(prepared ? { automaticWorkKeys: prepared.workKeys, continuedNote: prepared.continuedNote } : {}),
+        onReserved: onReservedPruningUpdateSnapshot(
+          deps.handedWork?.pruneUpdateSnapshot,
+          onReserved
+        ),
+        recordedSince
+      }
     )
     const continued = new Set(
       answer.continued.flatMap((outcome) =>
@@ -190,7 +231,8 @@ async function continueColdChats(
 /** What an installed host continues with; no host means nothing to continue this start. */
 export function structuredAgentSessionLaunchContinuationDeps(
   host: StructuredAgentSessionHost | null,
-  resumeWorkOnRestart: () => boolean
+  resumeWorkOnRestart: () => boolean,
+  handedWork?: HandedWorkLaunchContinuationDeps
 ): StructuredAgentSessionLaunchContinuationDeps | undefined {
   return host
     ? {
@@ -203,6 +245,7 @@ export function structuredAgentSessionLaunchContinuationDeps(
             agentSessionRuntimeIncarnation()
           ),
         resumeWorkOnRestart,
+        ...(handedWork ? { handedWork } : {}),
         keptRunning: async () => {
           await listProviderRelaysAtLaunch()
           // Held chats whose run may still be going; each relayed run asks only its daemon start.
@@ -246,6 +289,11 @@ export class StructuredAgentSessionLaunchContinuationOnce {
    *  Empty once a client was given the outcome: a reloaded or later window does not replay the run. */
   get taken(): Promise<StructuredAgentSessionResumeCandidate[]> {
     return this.answered ? Promise.resolve([]) : this.reserved.promise
+  }
+
+  /** Wait for reservation settlement only when launch continuation has started, so passive reads never flash auto-resumed items. */
+  waitForReservationIfStarted(): Promise<void> {
+    return this.started ? this.reserved.promise.then(() => undefined) : Promise.resolve()
   }
 
   /** A restoration retried after a failure settles waiters too late (they went on with nothing);

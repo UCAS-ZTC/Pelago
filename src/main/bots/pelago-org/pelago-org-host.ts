@@ -1,5 +1,4 @@
 // Runtime host for Pelago Org Governance (audit, proposals) and Zero-Token Event-Driven Delegations.
-import { access } from 'node:fs/promises'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoDepartmentRecord, PelagoGroupMetaRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoGovernanceProposalRecord, PelagoProposalStatus } from '../../../shared/ztc-bots/pelago-governance-contract'
@@ -85,7 +84,8 @@ export class PelagoOrgHost {
     })
     this.lifecycle = createPelagoOrgLifecycle({
       isDisposed: () => this.disposed,
-      hasActiveStore: () => this.hasActiveStore(),
+      storePath: () => pelagoOrgStoreFile(getProfileUserDataPath()),
+      hasOpenedStore: (path) => this.stores.has(path),
       listDepartments: () => this.listDepartments(),
       store: () => this.store(),
       notifyProposalDecided: (closed) => this.notifyProposalDecided(closed),
@@ -107,25 +107,15 @@ export class PelagoOrgHost {
     return this.storeAt(pelagoOrgStoreFile(getProfileUserDataPath()))
   }
 
-  private async hasActiveStore(
-    path: string = pelagoOrgStoreFile(getProfileUserDataPath())
-  ): Promise<boolean> {
-    if (this.disposed) {
-      return false
-    }
-    if (this.stores.has(path)) {
-      return true
-    }
-    try {
-      await access(path)
-      return true
-    } catch {
-      return false
-    }
+  private hasActiveStore(path?: string): Promise<boolean> {
+    return this.lifecycle.hasActiveStore(path)
   }
 
   /** Startup reconciliation: close orphaned exec proposals, grant post-restart grace, and arm watchdog if sweepable tasks exist. */
   reconcileOnStartup = (): Promise<void> => this.lifecycle.reconcileOnStartup()
+  whenStartupReconciled = (): Promise<void> => this.lifecycle.whenStartupReconciled()
+  findLatestDelegationForSession = (sessionId: string) =>
+    this.lifecycle.findLatestDelegationForSession(sessionId)
   armStallWatchdog = (): void => this.lifecycle.armStallWatchdog()
 
   async findActiveDelegationForSession(sessionId: string): Promise<PelagoDelegationRecord | null> {

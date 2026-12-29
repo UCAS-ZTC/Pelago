@@ -144,3 +144,19 @@ export function selectActiveStepOfSession(
     .get(sessionId, runId ?? null, runId ?? null)
   return row ? stepRowToRecord(row) : null
 }
+
+/** Latest pipeline step bound to `sessionId` across all statuses so recovered/failed step chats stay identified. */
+export function selectLatestStepOfSession(
+  db: SyncDatabase,
+  sessionId: string
+): PelagoPipelineStepExecution | null {
+  const row = db
+    .prepare(
+      `SELECT * FROM pipeline_step_executions
+        WHERE session_id = ?
+        ORDER BY COALESCE(updated_at, started_at, 0) DESC, rowid DESC
+        LIMIT 1`
+    )
+    .get(sessionId)
+  return row ? stepRowToRecord(row) : null
+}

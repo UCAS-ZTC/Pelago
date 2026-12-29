@@ -1,4 +1,5 @@
 // Startup reconciliation and delegation stall-watchdog lifecycle helper for `PelagoOrgHost`.
+import { access } from 'node:fs/promises'
 import { bindHandedDeliverableWorkResolver } from '../pelago-handed-deliverables'
 import { bindPelagoGroupContextResolver, resolveSafeGroupFolderPath } from './pelago-group-context-registry'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
@@ -12,15 +13,24 @@ import type { PelagoOrgRemote } from './pelago-org-ops'
 
 const STALL_SWEEP_INTERVAL_MS = 30_000
 
+export type PelagoDelegationSessionLookup =
+  | { kind: 'found'; record: PelagoDelegationRecord }
+  | { kind: 'none' }
+  | { kind: 'unreadable' }
+
 export type PelagoOrgLifecycle = {
+  hasActiveStore: (path?: string) => Promise<boolean>
   reconcileOnStartup: () => Promise<void>
+  whenStartupReconciled: () => Promise<void>
+  findLatestDelegationForSession: (sessionId: string) => Promise<PelagoDelegationSessionLookup>
   armStallWatchdog: () => void
   dispose: () => void
 }
 
 export function createPelagoOrgLifecycle(deps: {
   isDisposed: () => boolean
-  hasActiveStore: () => Promise<boolean>
+  storePath: () => string
+  hasOpenedStore: (path: string) => boolean
   listDepartments: () => Promise<unknown>
   store: () => PelagoOrgRemote
   notifyProposalDecided: (proposal: PelagoGovernanceProposalRecord) => void
@@ -28,9 +38,25 @@ export function createPelagoOrgLifecycle(deps: {
   supervisor: PelagoDelegationSupervisor
 }): PelagoOrgLifecycle {
   let stallTimer: ReturnType<typeof setTimeout> | null = null
+  let startupReconcilePromise: Promise<void> | null = null
+
+  const hasActiveStore = async (path: string = deps.storePath()): Promise<boolean> => {
+    if (deps.isDisposed()) {
+      return false
+    }
+    if (deps.hasOpenedStore(path)) {
+      return true
+    }
+    try {
+      await access(path)
+      return true
+    } catch {
+      return false
+    }
+  }
 
   const sweepStalledIfActive = async (): Promise<void> => {
-    if (deps.isDisposed() || !(await deps.hasActiveStore())) {
+    if (deps.isDisposed() || !(await hasActiveStore())) {
       return
     }
     await deps.supervisor.sweepStalledDelegations().catch((error: unknown) => {
@@ -57,8 +83,8 @@ export function createPelagoOrgLifecycle(deps: {
     stallTimer.unref?.()
   }
 
-  const reconcileOnStartup = async (): Promise<void> => {
-    if (deps.isDisposed() || !(await deps.hasActiveStore())) {
+  const runReconcileOnStartup = async (): Promise<void> => {
+    if (deps.isDisposed() || !(await hasActiveStore())) {
       return
     }
     await deps.listDepartments().catch(() => [])
@@ -74,6 +100,45 @@ export function createPelagoOrgLifecycle(deps: {
     }
   }
 
+  const reconcileOnStartup = (): Promise<void> => {
+    const run = runReconcileOnStartup().catch((error: unknown) => {
+      if (startupReconcilePromise === run) {
+        startupReconcilePromise = null
+      }
+      throw error
+    })
+    startupReconcilePromise = run
+    return run
+  }
+
+  const whenStartupReconciled = (): Promise<void> =>
+    startupReconcilePromise ?? reconcileOnStartup()
+
+  const findLatestDelegationForSession = async (
+    sessionId: string
+  ): Promise<PelagoDelegationSessionLookup> => {
+    if (deps.isDisposed()) {
+      return { kind: 'unreadable' }
+    }
+    const path = deps.storePath()
+    if (!deps.hasOpenedStore(path)) {
+      try {
+        await access(path)
+      } catch (error: unknown) {
+        // Distinguish a missing DB file from permission or I/O read failures.
+        return error instanceof Error && 'code' in error && error.code === 'ENOENT'
+          ? { kind: 'none' }
+          : { kind: 'unreadable' }
+      }
+    }
+    try {
+      const record = await deps.store().findLatestDelegationBySession(sessionId)
+      return record ? { kind: 'found', record } : { kind: 'none' }
+    } catch {
+      return { kind: 'unreadable' }
+    }
+  }
+
   const dispose = (): void => {
     if (stallTimer) {
       clearTimeout(stallTimer)
@@ -81,7 +146,14 @@ export function createPelagoOrgLifecycle(deps: {
     }
   }
 
-  return { reconcileOnStartup, armStallWatchdog, dispose }
+  return {
+    hasActiveStore,
+    reconcileOnStartup,
+    whenStartupReconciled,
+    findLatestDelegationForSession,
+    armStallWatchdog,
+    dispose
+  }
 }
 
 /** Binds both active-host group-context and handed-deliverable resolvers for `PelagoOrgHost`. */

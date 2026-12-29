@@ -14,22 +14,28 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { BotsDbWorkerClient } from '../db-worker/bots-db-worker-client'
 import { createCronStateFileStore } from './pelago-pipeline-cron-state-store'
 import { PelagoPipelineEngine } from './pelago-pipeline-engine'
-import { aggregateEvalCases } from './pelago-pipeline-eval-metrics'
 import { reconcilePipelineProposals } from './pelago-pipeline-history-repair'
 import { PelagoPipelineEvalRunner } from './pelago-pipeline-eval-runner'
 import {
   buildPelagoPipelineEngineDeps,
-  forwardBotTurnEventToPipelineEngine
+  forwardBotTurnEventToPipelineEngine,
+  recoverStalePipelineEvalReports
 } from './pelago-pipeline-host-engine-deps'
 import { PelagoPipelineScheduler } from './pelago-pipeline-scheduler'
 import { pelagoPipelinesStoreFile, type PelagoPipelinesRemote } from './pelago-pipelines-ops'
 import type { PelagoPipelineRunsListFilter } from './pelago-pipelines-schema'
+
+export type PelagoPipelineSessionStepLookup =
+  | { kind: 'found'; step: PelagoPipelineStepExecution }
+  | { kind: 'none' }
+  | { kind: 'unreadable' }
 
 export class PelagoPipelinesHost {
   private readonly stores = new Map<string, PelagoPipelinesRemote>()
   private disposed = false
   private recoveryPending = false
   private proposalRecoveryPending = false
+  private startPromise: Promise<void> | null = null
   private unsubscribeEvents: (() => void) | null = null
   private unsubscribePower: (() => void) | null = null
   readonly engine: PelagoPipelineEngine
@@ -129,9 +135,9 @@ export class PelagoPipelinesHost {
   }
 
   /** Subscribes to event bus for zero-polling step settlement and recovers interrupted runs lazily. */
-  async start(): Promise<void> {
+  start(): Promise<void> {
     if (this.disposed) {
-      return
+      return Promise.resolve()
     }
     const runtime = this.deps.runtime()
     if (!this.unsubscribeEvents) {
@@ -148,7 +154,21 @@ export class PelagoPipelinesHost {
         }
       })
     }
-    await this.scheduler.sync()
+    const started = this.scheduler.sync().catch((error: unknown) => {
+      if (this.startPromise === started) {
+        this.startPromise = null
+      }
+      throw error
+    })
+    this.startPromise = started
+    return started
+  }
+
+  /** Resolves once an in-flight startup sync/recovery pass has settled; returns immediately if `start()` was not called. */
+  async whenStarted(): Promise<void> {
+    if (this.startPromise) {
+      await this.startPromise
+    }
   }
 
   async syncSchedule(): Promise<void> {
@@ -175,6 +195,21 @@ export class PelagoPipelinesHost {
       return null
     }
     return this.store().findActiveStepExecutionBySession(sessionId)
+  }
+
+  async findLatestStepBySession(sessionId: string): Promise<PelagoPipelineSessionStepLookup> {
+    if (this.disposed) {
+      return { kind: 'unreadable' }
+    }
+    try {
+      if (!(await this.hasActiveStore())) {
+        return { kind: 'none' }
+      }
+      const step = await this.store().findLatestStepExecutionBySession(sessionId)
+      return step ? { kind: 'found', step } : { kind: 'none' }
+    } catch {
+      return { kind: 'unreadable' }
+    }
   }
 
   async isSessionActiveInPipelineRun(sessionId: string, runId: string): Promise<boolean> {
@@ -248,35 +283,13 @@ export class PelagoPipelinesHost {
     if (this.disposed || !(await this.hasActiveStore())) {
       return 0
     }
-    const store = this.store()
-    const recent = await store.listEvalReports(undefined, 50)
-    let recovered = 0
-    for (const report of recent) {
-      if (
-        (report.status !== 'submitted' && report.status !== 'working') ||
-        this.evalRunner.hasActiveEval(report.evalId)
-      ) {
-        continue
-      }
-      const updatedCases = report.cases.map((c) =>
-        c.candidateStatus === 'submitted' || c.candidateStatus === 'working'
-          ? { ...c, candidateStatus: 'failed' as const, errorMessage: c.errorMessage ?? reason }
-          : c
-      )
-      await store.saveEvalReport({
-        ...report,
-        status: 'failed',
-        cases: updatedCases,
-        aggregate: aggregateEvalCases(updatedCases),
-        updatedAt: now,
-        settledAt: now
-      })
-      recovered += 1
-    }
-    if (recovered > 0) {
-      this.deps.notify()
-    }
-    return recovered
+    return recoverStalePipelineEvalReports({
+      store: this.store(),
+      hasActiveEval: (evalId) => this.evalRunner.hasActiveEval(evalId),
+      notify: this.deps.notify,
+      now,
+      reason
+    })
   }
 
   onBotUnavailable(botId: string, reason: string): void {
