@@ -131,6 +131,15 @@ describe('a plain yes', () => {
       expect(isPlainAnswer({ text }, 'confirm')).toBe(false)
     }
   )
+  it.each(['可以，启用后马上跑一次。', '确认启用，然后试一下', 'yes, enable it and run it once'])(
+    'takes "%s" for a yes to the plan, not to a trial alone',
+    (text) => {
+      expect(isPlainAnswer({ text }, 'confirm')).toBe(true)
+    }
+  )
+  it.each(['先试一下再启用', '可以，先跑一次再确认', 'ok, run it first and then enable it'])('waits for more after: %s', (text) => {
+    expect(isPlainAnswer({ text }, 'confirm')).toBe(false)
+  })
   it('takes "try it" for a trial only', () => {
     expect(isPlainAnswer({ text: '先试跑一次' }, 'trial')).toBe(true)
     expect(isPlainAnswer({ text: 'try it first' }, 'trial')).toBe(true)

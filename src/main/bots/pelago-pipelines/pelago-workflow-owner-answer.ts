@@ -106,11 +106,21 @@ const NOT_YET_EN = /\b(?:not|no|don'?t|do not|never|wait|cancel|change|instead|w
 // try, run once
 const TRY_IT = /\u8bd5|\u8a66|\u8dd1\u4e00|\b(?:try|trial|test|run it)\b/i
 
+// switch on, confirm, start using
+const SWITCH_ON = /\u542f\u7528|\u555f\u7528|\u786e\u8ba4|\u78ba\u8a8d|\u5f00\u542f|\u958b\u555f|\b(?:enable|confirm|switch it on|turn it on)\b/i
+// first
+const FIRST = /\u5148|\bfirst\b/i
+
+function switchesOnBeforeTrying(text: string): boolean {
+  const on = text.search(SWITCH_ON)
+  return on !== -1 && on < text.search(TRY_IT) && !FIRST.test(text)
+}
+
 /** A plain yes, or a plain "try it": needed before an employee may pass one on for a plan that lets tools
  *  change things. Anything less clear goes to the button. */
 export function isPlainAnswer({ text }: OwnerAnswer, to: 'confirm' | 'trial'): boolean {
   const said = YES_ZH.test(text) || YES_EN.test(text) || (to === 'trial' && TRY_IT.test(text))
-  // "Try it first" is a yes to the trial only.
-  const onlyTrial = to === 'confirm' && TRY_IT.test(text)
+  // "Try it first" is a yes to the trial only; "switch it on and run it once" is a yes to the plan.
+  const onlyTrial = to === 'confirm' && TRY_IT.test(text) && !switchesOnBeforeTrying(text)
   return said && !onlyTrial && !NOT_YET_ZH.test(text) && !NOT_YET_EN.test(text)
 }
