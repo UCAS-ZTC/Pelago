@@ -36,7 +36,7 @@ export const PELAGO_DIRECT_OFFICE_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'create_spreadsheet',
     description:
-      `Create a finished Excel workbook (.xlsx) from rows of cells—with merged title, frozen header, auto-filter, total rows, number/date formats, column widths, text wrapping, print setup, and native charts. No Python, shell command or other program is needed. To turn a CSV into Excel, read it with read_file first. A cell starting with "=" is a formula; formulas and chart ranges ALWAYS use final Excel row numbers (e.g. with 1 title line, header is row 2 and first data row is row 3). Example sheet: ${SPREADSHEET_EXAMPLE}. Returns exact row numbers, filter/chart layout, calculated values, and ref warnings; check existing files with read_file instead of a script.`,
+      `Create a finished Excel workbook (.xlsx) from rows of cells—with merged title, frozen header, auto-filter, total rows, number/date formats, column widths, text wrapping, print setup, and native charts. No Python, shell command or other program is needed. To turn a CSV into Excel, read it with read_file first. A cell starting with "=" is a formula—common Excel functions work; formulas and chart ranges ALWAYS use final Excel row numbers (e.g. with 1 title line, header is row 2 and first data row is row 3). Example sheet: ${SPREADSHEET_EXAMPLE}. Returns exact row numbers, filter/chart layout, calculated values, and ref warnings; check existing files with read_file instead of a script.`,
     inputSchema: {
       type: 'object',
       properties: {

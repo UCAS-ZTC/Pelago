@@ -82,7 +82,7 @@ describe('formulas', () => {
   })
 
   it.each([
-    ['=HYPERLINK("https://example.com","x")', /HYPERLINK is not available.*SUM.*plain text/],
+    ['=HYPERLINK("https://example.com","x")', /HYPERLINK is not available.*plain text or Markdown/],
     ['=WEBSERVICE("https://example.com")', /WEBSERVICE is not available/],
     ['=INDIRECT("A1")', /INDIRECT is not available/],
     ['=_xlfn.WEBSERVICE("x")', /not available/],
