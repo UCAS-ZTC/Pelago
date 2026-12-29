@@ -178,7 +178,7 @@ describe('W0-01: Large-context Pelago Direct tool catalog ceiling', () => {
         generation: 'gen-1',
         launchDirectory: process.cwd(),
         sink: makeSink(),
-        reads: vi.fn() as never,
+        reads: () => ({ cursor: async () => null, contextFloor: async () => null, visitItems: async () => {} }),
         readRecord: () => null,
         readBot: () => null,
         readOnlyMode: null,

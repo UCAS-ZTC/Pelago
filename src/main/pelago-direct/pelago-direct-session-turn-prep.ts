@@ -12,6 +12,7 @@ import { resolveLiveDirectBotToolsToken } from './pelago-direct-bot-token'
 import { isHostControlledBrowserAvailable } from './pelago-direct-browser-port'
 import { selectDirectCollabToolsForSession } from './pelago-direct-collab-tool-defs'
 import { createCompactToolController } from './pelago-direct-compact-tools'
+import { restoreLoadedTools } from './pelago-direct-loaded-tools-restore'
 import {
   computeDirectContextBudget,
   resolveStandingInstructionsMaxBytes
@@ -235,6 +236,9 @@ export async function assembleTurnToolsAndBudget(input: {
       isModelToolsKnownUnsupported(selection.providerId, selection.modelId))
   const compactToolsActive =
     !toolsDisabled && shouldEnableCompactToolsMode(contextProfile, allAuthorizedTools.length)
+  if (compactToolsActive) {
+    await restoreLoadedTools(args.unlockedCompactTools, args.reads(), args.controller.signal)
+  }
   const compactToolController = compactToolsActive
     ? createCompactToolController(allAuthorizedTools, args.unlockedCompactTools)
     : undefined

@@ -18,6 +18,12 @@ const MAX_EXPAND_PER_CALL = 12
 const MAX_OWN_TOOLS_AT_START = 8
 const MAX_OWN_TOOLS_DESCRIBED = 20
 
+const LOADED_TOOLS_RE = /^Enabled \d+ tool\(s\) for subsequent steps: ([\w-]+(?:, [\w-]+)*)\./
+/** The tools that an earlier answer of `enable_tools` said are there from now on. */
+export function toolsNamedAsLoaded(answer: string): string[] {
+  return LOADED_TOOLS_RE.exec(answer)?.[1]?.split(', ') ?? []
+}
+
 const firstWords = (text: string | undefined): string =>
   (text ?? '').replace(/\s+/g, ' ').trim().slice(0, 80)
 
