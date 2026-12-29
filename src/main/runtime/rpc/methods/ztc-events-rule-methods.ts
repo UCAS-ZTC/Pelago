@@ -3,7 +3,6 @@ import {
   ZtcEventRuleDeleteParams,
   ZtcEventRuleToggleParams,
   ZtcEventRuleUpsertParams,
-  ZtcEventRulesListParams
 } from '../../../../shared/ztc-events/ztc-event-schema'
 import type { ZtcEventRoute } from '../../../../shared/ztc-events/ztc-event-types'
 import {
@@ -169,14 +168,6 @@ async function queueOrAuditRule(
 }
 
 export const ZTC_EVENT_RULE_METHODS = [
-  defineMethod({
-    name: 'events.rules.list',
-    permission: 'workspace',
-    params: ZtcEventRulesListParams,
-    handler: async (_params, context) => ({
-      rules: await context.runtime.ztcEvents.engine.listRules()
-    })
-  }),
   defineMethod({
     name: 'events.rules.upsert',
     permission: 'workspace',

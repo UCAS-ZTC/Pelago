@@ -68,7 +68,9 @@ export function buildInitialComposerRoot(
   if (editing) {
     return structuredClone(editing.rootNode)
   }
-  return { id: 'root', kind: 'sequence', steps: [createDefaultAgentStep(1, '$chief', t)] }
+  // Nothing comes before the first step, so its instruction starts empty.
+  const first = { ...createDefaultAgentStep(1, '$chief', t), promptTemplate: '' }
+  return { id: 'root', kind: 'sequence', steps: [first] }
 }
 
 export function serializeComposerSnapshot(state: {

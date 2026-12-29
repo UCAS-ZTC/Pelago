@@ -84,10 +84,10 @@ export function useAutomaticWork(now: number): AutomaticWork {
         { pipelines: pipelines.pipelines, runs: pipelines.runs, rules: events.rules, bots, now },
         words
       ),
-      rules: ruleRows({ rules: events.rules, bots }, words),
+      rules: ruleRows({ rules: events.rules, bots, lastRuns: events.lastRuns }, words),
       briefings: overview ? briefingRows(overview, now, words) : []
     }
-  }, [bots, events.rules, intlLocale, now, pipelines.pipelines, pipelines.runs, settings, t])
+  }, [bots, events.lastRuns, events.rules, intlLocale, now, pipelines.pipelines, pipelines.runs, settings, t])
 
   const refreshPipelines = pipelines.refresh
   const refreshEvents = events.refresh

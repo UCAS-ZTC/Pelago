@@ -28,6 +28,18 @@ describe('the message a rule sends an employee', () => {
     expect(count(message, '"status"')).toBe(1)
   })
 
+  it('tells what the failed task is and how it went before', () => {
+    const at = Date.UTC(2026, 11, 27, 2, 5)
+    const facts = { automationName: '早报', doneBy: '小李', task: '汇总\n昨天的销售', earlierRuns: [{ at, ok: true }, { at: at - 86_400_000, ok: false }] }
+    const lines = above(say('请查明原因。', { payload: facts })).split('\n')
+    expect(lines).toContain('- 由谁做：小李')
+    expect(lines).toContain('- 任务内容：汇总 昨天的销售')
+    expect(lines.at(-1)).toMatch(/^- 之前几次：2026年12月2\d日 \S+ 成功；2026年12月2\d日 \S+ 失败$/)
+    expect(above(say('看。', { payload: { ...facts, earlierRuns: [] } }))).toContain('- 之前几次：这是第一次运行')
+    // Another program's event can't pose as one of our tasks.
+    expect(above(say('看。', { type: 'local.webhook', payload: facts, result: { ok: false } }))).not.toContain('由谁做')
+  })
+
   it('puts words where a rule quotes the whole result, and does not repeat them', () => {
     const message = say('失败了：{{result}}。请处理。')
     expect(message.startsWith('失败了：HTTP 502 from model service。请处理。\n\n- 出错的事')).toBe(true)

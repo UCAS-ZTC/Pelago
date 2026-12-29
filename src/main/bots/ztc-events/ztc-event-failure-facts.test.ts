@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { AutomationRun } from '../../../shared/automations/history/automation-run'
-import { automationRunErrorText, turnFailureOwner, turnFailureResult } from './ztc-event-failure-facts'
+import { automationRunErrorText, failedTaskFacts, startOfReply, turnFailureOwner, turnFailureResult } from './ztc-event-failure-facts'
 import { emitLocalGitChangedToZtcEvents } from './ztc-event-producers'
 
 const runtimeWith = (...runs: Partial<AutomationRun>[]) => ({
@@ -24,6 +24,30 @@ describe('failure facts', () => {
     const liveRun = { chatSessionId: 's', status: 'dispatched' as const }
     expect(turnFailureOwner(runtimeWith(liveRun), { ...base, homeChatId: 's' })).toEqual({ automationHandled: true })
     expect(turnFailureOwner(runtimeWith(), base)).toEqual({})
+  })
+
+  it('passes on what was said, never the code for having nothing to say', () => {
+    expect(startOfReply('NO_REPLY')).toBe('')
+    expect(startOfReply('Checked the inbox.\nNO_REPLY')).toBe('Checked the inbox.')
+    expect(startOfReply('x'.repeat(900))).toHaveLength(500)
+  })
+
+  it('says who does a failed task, what it asks for and how it last went', () => {
+    const run = (id: string, scheduledFor: number, status: AutomationRun['status'], automationId = 'a1') => ({
+      id, automationId, scheduledFor, status
+    })
+    const runtime = {
+      ...runtimeWith(run('r1', 10, 'completed'), run('r2', 20, 'dispatch_failed'), run('r3', 30, 'skipped_missed'),
+        run('r4', 40, 'completed'), run('r5', 50, 'completed'), run('x', 60, 'completed', 'a2'), run('now', 70, 'dispatch_failed')),
+      bots: { list: () => [{ id: 'b1', name: 'Li' }] }
+    }
+    const automation = { prompt: 'Sum up sales', bot: { botId: 'b1', runsIn: 'new', resultsTo: 'chat' } } as const
+    expect(failedTaskFacts(runtime, automation, { id: 'now', automationId: 'a1' })).toEqual({
+      doneBy: 'Li',
+      task: 'Sum up sales',
+      earlierRuns: [{ at: 50, ok: true }, { at: 40, ok: true }, { at: 20, ok: false }]
+    })
+    expect(failedTaskFacts(runtime, undefined, { id: 'y', automationId: 'a3' })).toEqual({ earlierRuns: [] })
   })
 
   it('names the product in a stored run error', () => {

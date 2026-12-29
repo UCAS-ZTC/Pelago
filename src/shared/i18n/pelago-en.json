@@ -4877,7 +4877,7 @@
         "gateNotePlaceholder": "Add approval note or rejection reason..."
       },
       "defaultStepTitle": "Step {{n}}",
-      "defaultStepPrompt": "Complete step task using context: {{prev.summary}}",
+      "defaultStepPrompt": "Continue from the result of the step before: {{prev.summary}}",
       "defaultRemotePrompt": "Analyze and return structured claims for: {{prev.summary}}",
       "sinkKindCard": "Briefing Card",
       "sinkKindMemory": "Append Memory",
@@ -5140,7 +5140,8 @@
       "varPrevious": "result of the step before",
       "varTopic": "topic you enter at the start",
       "varFeedback": "what the check found",
-      "varFolder": "project folder"
+      "varFolder": "project folder",
+      "stepNeedsWords": "\"{{title}}\" does not say what to do yet."
     },
     "a2a": {
       "loadFailed": "Failed to load Cross-Team A2A settings.",
@@ -6485,7 +6486,9 @@
       "runsEvents": "Event history",
       "off": "Off",
       "moreSettings": "More settings",
-      "settingsChanged": "{{count}} changed"
+      "settingsChanged": "{{count}} changed",
+      "ruleDone": "Done",
+      "ruleFailed": "Failed"
     },
     "unfinishedWork": {
       "titleWorkflow": "Workflow “{{name}}” did not finish",

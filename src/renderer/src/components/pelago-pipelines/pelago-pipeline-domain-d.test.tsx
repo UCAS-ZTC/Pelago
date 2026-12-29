@@ -15,7 +15,8 @@ import { PelagoPipelineGateFields } from './PelagoPipelineGateFields'
 import { PelagoPipelineRunInputDialog } from './PelagoPipelineRunInputDialog'
 import { PelagoPipelineSinksEditor } from './PelagoPipelineSinksEditor'
 import { buildSwitchedGateNode } from './pelago-pipeline-gate-helpers'
-import { createDefaultAgentStep } from './pelago-pipeline-step-helpers'
+import { buildInitialComposerRoot } from './pelago-pipeline-composer-helpers'
+import { createDefaultAgentStep, stepWithoutWords } from './pelago-pipeline-step-helpers'
 import {
   SHARED_EXPORTS_WORKTREE_VALUE,
   usePelagoPipelineWorkspaceOptions
@@ -208,19 +209,36 @@ describe('Domain D SOP Pipeline fixes (D-05, D-09, D-12, D-13, D-14)', () => {
     expect(SHARED_EXPORTS_WORKTREE_VALUE).toBe('__shared_exports__')
   })
 
+  it('starts a new workflow with an empty instruction and names the step that still has none', () => {
+    const root = buildInitialComposerRoot(null, ((_key: string, fallback: string) => fallback) as never)
+    const [first] = root.steps
+    expect(first).toMatchObject({ kind: 'agent_step', promptTemplate: '' })
+    expect(stepWithoutWords(root)?.id).toBe(first?.id)
+    const written = createDefaultAgentStep(1)
+    const unwritten = { ...createDefaultAgentStep(2), promptTemplate: '  ' }
+    expect(stepWithoutWords({ id: 'r', kind: 'sequence', steps: [written] })).toBeNull()
+    expect(
+      stepWithoutWords({
+        id: 'r',
+        kind: 'sequence',
+        steps: [written, { id: 'p', kind: 'parallel', branches: [written, unwritten] } as never]
+      })?.id
+    ).toBe(unwritten.id)
+  })
+
   it('[P2 D-12/D-14] localizes default step title/prompt, sink kind badges, and stacks execution mode hint vertically', () => {
     const zhT = ((key: string, fallback: string, opts?: Record<string, unknown>) => {
       if (key === 'pelago.pipelines.defaultStepTitle') {
         return `步骤 ${String(opts?.n ?? '')}`
       }
       if (key === 'pelago.pipelines.defaultStepPrompt') {
-        return '基于以下上下文完成本步骤任务：{{prev.summary}}'
+        return '接着上一步的结果继续做。上一步的结果：{{prev.summary}}'
       }
       return fallback
     }) as never
     const step = createDefaultAgentStep(2, '$chief', zhT)
     expect(step.title).toBe('步骤 2')
-    expect(step.promptTemplate).toBe('基于以下上下文完成本步骤任务：{{prev.summary}}')
+    expect(step.promptTemplate).toBe('接着上一步的结果继续做。上一步的结果：{{prev.summary}}')
 
     const sinks: PelagoPipelineStepSink[] = [
       { kind: 'upsert_card', cardId: 'c1', titleTemplate: 'T', markdownTemplate: '{{prev.summary}}' },

@@ -46,9 +46,9 @@ export function createDefaultAgentStep(
     promptTemplate: t
       ? t(
           'pelago.pipelines.defaultStepPrompt',
-          'Complete step task using context: {{prev.summary}}'
+          'Continue from the result of the step before: {{prev.summary}}'
         )
-      : 'Complete step task using context: {{prev.summary}}'
+      : 'Continue from the result of the step before: {{prev.summary}}'
   }
 }
 
@@ -79,6 +79,30 @@ export function collectAllPipelineNodeIds(node: PelagoPipelineNode): Set<string>
   }
   walk(node)
   return ids
+}
+
+/** The first step, in running order, that doesn't say what to do. */
+export function stepWithoutWords(node: PelagoPipelineNode): PelagoPipelineNode | null {
+  if (node.kind === 'agent_step' || node.kind === 'remote_agent_step') {
+    return node.promptTemplate.trim() ? null : node
+  }
+  const inner =
+    node.kind === 'sequence'
+      ? node.steps
+      : node.kind === 'parallel'
+        ? node.branches
+        : node.kind === 'loop'
+          ? node.body
+          : node.kind === 'branch'
+            ? [...node.thenSteps, ...(node.elseSteps ?? [])]
+            : []
+  for (const step of inner) {
+    const found = stepWithoutWords(step)
+    if (found) {
+      return found
+    }
+  }
+  return null
 }
 
 export function createComposerTopLevelNode(

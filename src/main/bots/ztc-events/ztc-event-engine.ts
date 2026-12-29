@@ -9,6 +9,7 @@ import {
   type ZtcEventDispatchRecord,
   type ZtcEventEnvelope,
   type ZtcEventRule,
+  type ZtcEventRuleLastRuns,
   type ZtcEventTrace
 } from '../../../shared/ztc-events/ztc-event-types'
 import {
@@ -146,6 +147,10 @@ export class ZtcEventEngine {
 
   listRules(): Promise<ZtcEventRule[]> {
     return this.deps.store().listRules()
+  }
+
+  latestRuleRuns(): Promise<ZtcEventRuleLastRuns> {
+    return this.deps.store().latestRuleRuns()
   }
 
   async upsertRule(input: ZtcEventRuleUpsertInput): Promise<ZtcEventRule> {

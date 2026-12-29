@@ -4,6 +4,7 @@ import {
   ZtcEventEmitParams,
   ZtcEventLogListParams,
   ZtcEventReplayParams,
+  ZtcEventRulesListParams,
   ZtcEventTraceGetParams,
   ZtcEventWebhookSetParams,
   ZtcEventWebhookStatusParams
@@ -34,6 +35,16 @@ const RESERVED_INTERNAL_EVENT_PREFIXES = [
 ] as const
 
 export const ZTC_EVENTS_METHODS = [
+  defineMethod({
+    name: 'events.rules.list',
+    permission: 'workspace',
+    params: ZtcEventRulesListParams,
+    handler: async (_params, { runtime }) => {
+      const { engine } = runtime.ztcEvents
+      const [rules, lastRuns] = await Promise.all([engine.listRules(), engine.latestRuleRuns()])
+      return { rules, lastRuns }
+    }
+  }),
   ...ZTC_EVENT_RULE_METHODS,
   defineMethod({
     name: 'events.emit',

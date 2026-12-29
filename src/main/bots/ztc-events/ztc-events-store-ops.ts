@@ -1,6 +1,7 @@
 // SQLite migration, async dispatch outcome settlement, and pruning helpers for ZtcEventsStore.
 import type {
   ZtcEventEnvelope,
+  ZtcEventRuleLastRuns,
   ZtcEventTrace
 } from '../../../shared/ztc-events/ztc-event-types'
 import type SyncDatabase from '../../sqlite/sync-database'
@@ -226,6 +227,19 @@ export function listEventPageRows(
     )
     .all(...params, ...params, limit)
   return { events: rows.map(eventRowToEnvelope), total: Number(rows[0]?.matching_total ?? 0) }
+}
+
+/** Each rule's newest action that ran; an event it skipped is no run. */
+export function latestRuleRunRows(db: SyncDatabase): ZtcEventRuleLastRuns {
+  const rows = db
+    .prepare(
+      `SELECT rule_id, status, MAX(started_at) AS at FROM event_dispatches
+       WHERE action_kind != 'guard' AND status != 'skipped' GROUP BY rule_id`
+    )
+    .all()
+  return Object.fromEntries(
+    rows.map((row) => [String(row.rule_id), { at: Number(row.at), ok: row.status === 'ok' }])
+  )
 }
 
 export function getEventTraceRows(db: SyncDatabase, correlationId: string): ZtcEventTrace {

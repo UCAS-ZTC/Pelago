@@ -188,7 +188,7 @@ describe('P1-5: Pipeline Studio Editor & Run Trace UI', () => {
       scheduleInputEntries: [],
       defaultStateEntries: [],
       rootNode: { id: 'root', kind: 'sequence', steps: sampleSteps },
-      messages: { nameRequired: 'Required', invalidCostCap: 'Invalid' }
+      messages: { nameRequired: 'Required', invalidCostCap: 'Invalid', stepNeedsWords: (title) => `${title}?` }
     })
     expect(bound.ok).toBe(true)
     if (bound.ok) {
@@ -210,7 +210,7 @@ describe('P1-5: Pipeline Studio Editor & Run Trace UI', () => {
       scheduleInputEntries: [],
       defaultStateEntries: [],
       rootNode: { id: 'root', kind: 'sequence', steps: sampleSteps },
-      messages: { nameRequired: 'Required', invalidCostCap: 'Invalid' }
+      messages: { nameRequired: 'Required', invalidCostCap: 'Invalid', stepNeedsWords: (title) => `${title}?` }
     })
     expect(unbound.ok).toBe(true)
     if (unbound.ok) {

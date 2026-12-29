@@ -10,16 +10,19 @@ import type {
   ZtcEventDispatchRecord,
   ZtcEventEnvelope,
   ZtcEventRule,
+  ZtcEventRuleLastRuns,
   ZtcEventTrace,
   ZtcLocalWebhookStatus
 } from '../../../../shared/ztc-events/ztc-event-types'
 
 export type ZtcEventsRpcTarget = Parameters<typeof callRuntimeRpc>[0]
+/** `lastRuns` is missing from a host of an older version. */
+type ZtcEventRuleList = { rules: ZtcEventRule[]; lastRuns?: ZtcEventRuleLastRuns }
 const defaultTarget = (): ZtcEventsRpcTarget => ownBotHost().target
 
 export function listZtcEventRules(
   target: ZtcEventsRpcTarget = defaultTarget()
-): Promise<{ rules: ZtcEventRule[] }> {
+): Promise<ZtcEventRuleList> {
   return callRuntimeRpc(target, 'events.rules.list', {})
 }
 
@@ -97,6 +100,7 @@ export function useZtcEventsData(options?: {
   enabled?: boolean
 }): {
   rules: ZtcEventRule[]
+  lastRuns?: ZtcEventRuleLastRuns
   events: ZtcEventEnvelope[]
   totalEvents?: number
   webhook: ZtcLocalWebhookStatus | null
@@ -113,7 +117,7 @@ export function useZtcEventsData(options?: {
     () => (envId === null ? { kind: 'local' } : { kind: 'environment', environmentId: envId }),
     [envId]
   )
-  const [rules, setRules] = useState<ZtcEventRule[]>([])
+  const [{ rules, lastRuns }, setRules] = useState<ZtcEventRuleList>({ rules: [] })
   const [log, setLog] = useState<{ events: ZtcEventEnvelope[]; total?: number }>({ events: [] })
   const [webhook, setWebhook] = useState<ZtcLocalWebhookStatus | null>(null)
   const [loading, setLoading] = useState(enabled)
@@ -124,7 +128,7 @@ export function useZtcEventsData(options?: {
   const [previousStateKey, setPreviousStateKey] = useState(stateKey)
   if (previousStateKey !== stateKey) {
     setPreviousStateKey(stateKey)
-    setRules([])
+    setRules({ rules: [] })
     setLog({ events: [] })
     setWebhook(null)
     setError(null)
@@ -155,7 +159,7 @@ export function useZtcEventsData(options?: {
           if (seq !== seqRef.current || activeScope.current !== scope) {
             return
           }
-          setRules(rulesRes.rules)
+          setRules(rulesRes)
           setLog(logRes)
           setWebhook(webhookRes.webhook)
           setError(null)
@@ -187,5 +191,5 @@ export function useZtcEventsData(options?: {
     return onBotsChanged(() => void refresh(), hostId, { kinds: ['events'] })
   }, [enabled, hostId, refresh])
 
-  return { rules, events: log.events, totalEvents: log.total, webhook, loading, error, refresh }
+  return { rules, lastRuns, events: log.events, totalEvents: log.total, webhook, loading, error, refresh }
 }

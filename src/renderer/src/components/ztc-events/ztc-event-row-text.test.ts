@@ -86,6 +86,11 @@ describe('one line of the event history', () => {
     expect(preview({ outputPreview: 'x'.repeat(500) }).length).toBeLessThanOrEqual(201)
   })
 
+  it('never shows the code an employee stays silent with', () => {
+    expect(preview({ ok: true, outputPreview: 'NO_REPLY' }, 'bot.turn.completed')).toBe(t('bots.chat.nothingToReport', 'Nothing to report'))
+    expect(preview({ ok: true, outputPreview: '看过了。\nNO_REPLY' }, 'bot.turn.completed')).toBe('看过了。')
+  })
+
   it('explains Pelago notes and program errors in the reader language', () => {
     expect(preview({ reason: 'No progress for 30 minutes (timeout 30m).' }, 'delegation.stalled')).toBe(
       '已经 30 分钟没有进展（提醒时间为 30 分钟）。'

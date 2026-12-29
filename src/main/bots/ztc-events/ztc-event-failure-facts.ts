@@ -1,13 +1,23 @@
-// What a failure event tells the employee who looks into it.
+// What an event tells about a reply, and a failure event the employee who looks into it.
+import type { Automation } from '../../../shared/automations/automation-definition'
 import {
+  getAutomationRunListedAt,
   isFinalAutomationRunStatus,
   type AutomationRun
 } from '../../../shared/automations/history/automation-run'
+import { quietBotResultText } from '../../../shared/bot-quiet-result'
 import { sanitizePelagoUserText } from '../../../shared/i18n/pelago-brand-copy'
 import type { EventWordsLocale } from '../../../shared/ztc-events/ztc-event-result-words'
+import type { FailedTaskFacts } from '../../../shared/ztc-events/ztc-event-wake-message'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { resolveBriefingLocale } from '../pelago-org/pelago-delegation-briefing-copy'
 import { resolveActiveOrgPreambleLocale } from '../ztc-shared/ztc-shared-topics-preamble'
+
+/** The start of what was said; empty for an employee who had nothing to report, so that rules and
+ *  chat apps never pass on the code for staying silent. */
+export function startOfReply(text: string): string {
+  return quietBotResultText(text).slice(0, 500)
+}
 
 /** A failed turn always says why, or where to look when no reason was recorded. */
 export function turnFailureResult(
@@ -47,6 +57,38 @@ export function turnFailureOwner(
     )
     ? { automationHandled: true }
     : {}
+}
+
+const EARLIER_RUNS_SHOWN = 3
+const TASK_CHARS_SHOWN = 400
+
+/** Who does the task, what it asks for and how it went before. The employee called to look into the
+ *  failure may run no commands on an event, so the event itself has to say it. */
+export function failedTaskFacts(
+  runtime: {
+    listAutomationRuns(): readonly AutomationRun[]
+    bots: { list(): readonly { id: string; name: string }[] }
+  },
+  automation: Pick<Automation, 'prompt' | 'bot'> | undefined,
+  run: Pick<AutomationRun, 'id' | 'automationId'>
+): FailedTaskFacts {
+  const earlierRuns = runtime
+    .listAutomationRuns()
+    .filter(
+      ({ id, automationId, status }) =>
+        automationId === run.automationId &&
+        id !== run.id &&
+        (status === 'completed' || status === 'dispatch_failed')
+    )
+    .map((earlier) => ({ at: getAutomationRunListedAt(earlier), ok: earlier.status === 'completed' }))
+    .sort((left, right) => right.at - left.at)
+    .slice(0, EARLIER_RUNS_SHOWN)
+  const employee = runtime.bots.list().find((bot) => bot.id === automation?.bot?.botId)
+  return {
+    ...(employee ? { doneBy: employee.name } : {}),
+    ...(automation?.prompt ? { task: automation.prompt.slice(0, TASK_CHARS_SHOWN) } : {}),
+    earlierRuns
+  }
 }
 
 export function automationRunErrorText(run: Pick<AutomationRun, 'error'>): string | null {

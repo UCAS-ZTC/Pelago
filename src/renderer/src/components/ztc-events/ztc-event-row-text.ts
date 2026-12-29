@@ -1,6 +1,7 @@
 // What one line of the event history says: names, task titles and short sentences instead of ids and JSON.
 import type { Translate } from '@/i18n/use-translate'
 import { formatPelagoUiError } from '@/lib/pelago-user-error'
+import { isQuietBotResult, stripQuietBotMarker } from '../../../../shared/bot-quiet-result'
 import { botChatPreviewText } from '../../../../shared/bots/bot-chat-preview-text'
 import { ellipsizeCodeUnits } from '../../../../shared/text/surrogate-safe-text-slice'
 import type { ZtcEventEnvelope } from '../../../../shared/ztc-events/ztc-event-types'
@@ -163,7 +164,10 @@ export function eventResultPreview(event: EventRow, t: Translate): string {
     return clip(readableEventError(error, t))
   }
   for (const field of TEXT_FIELDS) {
-    const text = eventTextAt(result, field)
+    const text = stripQuietBotMarker(eventTextAt(result, field))
+    if (isQuietBotResult(text)) {
+      return t('bots.chat.nothingToReport', 'Nothing to report')
+    }
     if (text) {
       return clip(botChatPreviewText(formatLocalizedDelegationNote(t, text)) || text)
     }

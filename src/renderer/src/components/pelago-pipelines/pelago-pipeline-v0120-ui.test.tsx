@@ -390,7 +390,7 @@ describe('Pelago v0.1.20 SOP Pipeline UI Fixes', () => {
       scheduleInputEntries: [{ id: '1', key: 'topic', value: 'Morning Brief' }],
       defaultStateEntries: [],
       rootNode: deptPipe.rootNode,
-      messages: { nameRequired: 'Name required', invalidCostCap: 'Invalid cost' }
+      messages: { nameRequired: 'Name required', invalidCostCap: 'Invalid cost', stepNeedsWords: (title) => `${title}?` }
     })
     expect(built.ok).toBe(true)
     if (built.ok) {

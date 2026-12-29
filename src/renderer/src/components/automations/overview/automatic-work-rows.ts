@@ -17,7 +17,7 @@ import {
   expandPipelineCron
 } from '../../../../../shared/ztc-bots/pelago-pipeline-cron'
 import { resolveDynamicOrgBotTarget } from '../../../../../shared/ztc-bots/pelago-org-tree'
-import type { ZtcEventRoute, ZtcEventRule } from '../../../../../shared/ztc-events/ztc-event-types'
+import type { ZtcEventRoute, ZtcEventRule, ZtcEventRuleLastRuns } from '../../../../../shared/ztc-events/ztc-event-types'
 import {
   formatUiAutomationScheduleDescriptor,
   formatUiScheduleTime
@@ -189,8 +189,23 @@ function routeInWords(route: ZtcEventRoute, bots: readonly Bot[], t: Translate):
   }
 }
 
+/** Null when the host is too old to say, which is not the same as never. */
+function ruleLastRun(
+  ruleId: string,
+  lastRuns: ZtcEventRuleLastRuns | undefined,
+  t: Translate
+): AutomationLastRunSnapshot | null {
+  const last = lastRuns?.[ruleId]
+  if (!last) {
+    return lastRuns ? NEVER_RAN : null
+  }
+  return last.ok
+    ? { at: last.at, tone: 'succeeded', statusLabel: t('pelago.automatic.ruleDone', 'Done') }
+    : { at: last.at, tone: 'failed', statusLabel: t('pelago.automatic.ruleFailed', 'Failed') }
+}
+
 export function ruleRows(
-  input: { rules: readonly ZtcEventRule[]; bots: readonly Bot[] },
+  input: { rules: readonly ZtcEventRule[]; bots: readonly Bot[]; lastRuns?: ZtcEventRuleLastRuns },
   { t, intlLocale }: AutomaticWorkWords
 ): AutomaticWorkRow[] {
   return input.rules.map((rule) => {
@@ -212,7 +227,7 @@ export function ruleRows(
       who: actions.join(' · '),
       on: rule.enabled && !rule.circuitBroken,
       nextAt: null,
-      last: null,
+      last: ruleLastRun(rule.id, input.lastRuns, t),
       problem: rule.circuitBroken
         ? t('pelago.automatic.ruleStopped', 'Stopped after failing {{count}} times in a row', {
             count: rule.failureCount

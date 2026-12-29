@@ -8319,7 +8319,7 @@
         "gateNotePlaceholder": "填写审批备注或驳回原因..."
       },
       "defaultStepTitle": "步骤 {{n}}",
-      "defaultStepPrompt": "基于以下上下文完成本步骤任务：{{prev.summary}}",
+      "defaultStepPrompt": "接着上一步的结果继续做。上一步的结果：{{prev.summary}}",
       "defaultRemotePrompt": "分析以下内容并返回结构化结论：{{prev.summary}}",
       "sinkKindCard": "简报卡片",
       "sinkKindMemory": "写入记忆",
@@ -8536,7 +8536,8 @@
       "varPrevious": "上一步的结果",
       "varTopic": "开始时填写的主题",
       "varFeedback": "检查时提出的问题",
-      "varFolder": "项目文件夹"
+      "varFolder": "项目文件夹",
+      "stepNeedsWords": "“{{title}}”还没写要做什么。"
     },
     "a2a": {
       "loadFailed": "加载跨团队 A2A 配置失败。",
@@ -9881,7 +9882,9 @@
       "runsEvents": "事件记录",
       "off": "已关闭",
       "moreSettings": "更多设置",
-      "settingsChanged": "已改 {{count}} 项"
+      "settingsChanged": "已改 {{count}} 项",
+      "ruleDone": "已执行",
+      "ruleFailed": "没做成"
     },
     "unfinishedWork": {
       "titleWorkflow": "工作流程“{{name}}”没有完成",

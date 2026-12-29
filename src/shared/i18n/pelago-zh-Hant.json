@@ -8319,7 +8319,7 @@
         "gateNotePlaceholder": "填寫審批備註或駁回原因..."
       },
       "defaultStepTitle": "步驟 {{n}}",
-      "defaultStepPrompt": "根據以下上下文完成本步驟任務：{{prev.summary}}",
+      "defaultStepPrompt": "接著上一步的結果繼續做。上一步的結果：{{prev.summary}}",
       "defaultRemotePrompt": "分析以下內容並回傳結構化結論：{{prev.summary}}",
       "sinkKindCard": "簡報卡片",
       "sinkKindMemory": "寫入記憶",
@@ -8536,7 +8536,8 @@
       "varPrevious": "上一步的結果",
       "varTopic": "開始時填寫的主題",
       "varFeedback": "檢查時提出的問題",
-      "varFolder": "專案資料夾"
+      "varFolder": "專案資料夾",
+      "stepNeedsWords": "「{{title}}」還沒寫要做什麼。"
     },
     "a2a": {
       "loadFailed": "載入跨團隊 A2A 設定失敗。",
@@ -9881,7 +9882,9 @@
       "runsEvents": "事件記錄",
       "off": "已關閉",
       "moreSettings": "更多設定",
-      "settingsChanged": "已改 {{count}} 項"
+      "settingsChanged": "已改 {{count}} 項",
+      "ruleDone": "已執行",
+      "ruleFailed": "沒做成"
     },
     "unfinishedWork": {
       "titleWorkflow": "工作流程「{{name}}」沒有完成",

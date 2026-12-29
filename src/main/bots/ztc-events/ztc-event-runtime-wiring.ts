@@ -19,7 +19,7 @@ import { wakeBotFromZtcEvent } from './ztc-event-bot-wake'
 import { runEventPipelineRoute, runSandboxedEventCommand } from './ztc-event-command-runner'
 import { refreshShippedRulesOnStartup } from './ztc-event-default-triage'
 import { ZtcEventEngine } from './ztc-event-engine'
-import { automationRunErrorText, eventWordsLocale, turnFailureOwner, turnFailureResult } from './ztc-event-failure-facts'
+import { automationRunErrorText, eventWordsLocale, failedTaskFacts, startOfReply, turnFailureOwner, turnFailureResult } from './ztc-event-failure-facts'
 import { ztcEventsStoreFile, type ZtcEventsRemote } from './ztc-events-ops'
 import { ZtcLocalWebhookServer } from './ztc-local-webhook'
 
@@ -170,7 +170,7 @@ export class ZtcEventsHost {
       ok: !failed,
       durationMs,
       error: automationRunErrorText(run),
-      outputPreview: outputText.slice(0, 500),
+      outputPreview: startOfReply(outputText),
       ...fenced,
       ...explicit
     }
@@ -183,8 +183,8 @@ export class ZtcEventsHost {
         automationId: run.automationId,
         automationName: automation?.name ?? run.automationId,
         runId: run.id,
-        status: run.status,
-        chatSessionId: run.chatSessionId ?? null
+        status: run.status, chatSessionId: run.chatSessionId ?? null,
+        ...(failed ? failedTaskFacts(this.deps.runtime(), automation, run) : {})
       },
       result: mergedResult
     }))
@@ -204,7 +204,7 @@ export class ZtcEventsHost {
     const fenced = explicit ? null : extractZtcStructuredResult(input.assistantText)
     const mergedResult = {
       outcome: input.outcome, ok: !failed, ...turnFailureResult(failed, input),
-      outputPreview: (input.assistantText ?? '').slice(0, 500),
+      outputPreview: startOfReply(input.assistantText ?? ''),
       ...fenced,
       ...explicit
     }

@@ -179,7 +179,9 @@ export function usePelagoPipelineComposerState({
         invalidCostCap: t(
           'pelago.pipelines.invalidCostCap',
           'Cost cap must be empty (unlimited) or between $0.001 and $500.'
-        )
+        ),
+        stepNeedsWords: (title) =>
+          t('pelago.pipelines.stepNeedsWords', '"{{title}}" does not say what to do yet.', { title })
       }
     })
     if (!built.ok) {

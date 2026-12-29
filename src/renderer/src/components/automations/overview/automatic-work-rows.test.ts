@@ -134,6 +134,16 @@ describe('rules', () => {
     expect(row).toMatchObject({ on: false, problem: 'Stopped after failing 3 times in a row' })
   })
 
+  it('says when a rule last ran, and does not call an old host\'s silence "never"', () => {
+    const last = (lastRuns?: Parameters<typeof ruleRows>[0]['lastRuns']) =>
+      ruleRows({ rules: [rule()], bots, lastRuns }, words)[0]?.last
+    const { id } = rule()
+    expect(last({ [id]: { at: 5, ok: true } })).toEqual({ at: 5, tone: 'succeeded', statusLabel: 'Done' })
+    expect(last({ [id]: { at: 6, ok: false } })).toMatchObject({ at: 6, tone: 'failed' })
+    expect(last({})).toMatchObject({ at: null, tone: 'never' })
+    expect(last()).toBeNull()
+  })
+
   it('does not show the ID of an employee who left', () => {
     const [row] = ruleRows({ rules: [rule()], bots: [] }, words)
     expect(row?.who).toBe('An employee who is no longer here')

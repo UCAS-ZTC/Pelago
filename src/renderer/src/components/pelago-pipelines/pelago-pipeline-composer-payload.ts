@@ -11,6 +11,7 @@ import {
   validateDefaultStateEntries,
   type PelagoDefaultStateEntry
 } from './PelagoPipelineDefaultStateEditor'
+import { stepWithoutWords } from './pelago-pipeline-step-helpers'
 import { SHARED_EXPORTS_WORKTREE_VALUE } from './use-pelago-pipeline-actions'
 
 export function resolveInitialComposerWorktreeId(
@@ -63,11 +64,16 @@ export function buildComposerUpsertPayload(params: {
   messages: {
     nameRequired: string
     invalidCostCap: string
+    stepNeedsWords: (title: string) => string
   }
 }): ComposerPayloadValidationResult {
   const trimmedName = params.name.trim()
   if (!trimmedName) {
     return { ok: false, error: params.messages.nameRequired }
+  }
+  const unwritten = stepWithoutWords(params.rootNode)
+  if (unwritten) {
+    return { ok: false, error: params.messages.stepNeedsWords(unwritten.title || unwritten.id) }
   }
   const trimmedCost = params.maxTotalCostUsd.trim()
   let validatedCost: number | null = null

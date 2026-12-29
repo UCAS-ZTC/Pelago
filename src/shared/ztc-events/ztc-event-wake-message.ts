@@ -54,6 +54,45 @@ function whoFailed({ payload, subject, type }: ZtcEventEnvelope): string {
   )
 }
 
+/** What a failed scheduled task's event says about the task, for an employee who can't look it up. */
+export type FailedTaskFacts = {
+  doneBy?: string
+  task?: string
+  /** Newest first. */
+  earlierRuns: { at: number; ok: boolean }[]
+}
+
+const MAX_TASK_CHARS = 400
+
+function clock(at: number, locale: EventWordsLocale): string {
+  return new Date(at).toLocaleString(
+    locale === 'zh' ? 'zh-CN' : locale === 'zh-Hant' ? 'zh-TW' : 'en-US',
+    { dateStyle: 'medium', timeStyle: 'short' }
+  )
+}
+
+function earlierRunsText(payload: ZtcEventEnvelope['payload'], locale: EventWordsLocale): string {
+  const runs: unknown = payload.earlierRuns
+  if (!Array.isArray(runs)) {
+    return ''
+  }
+  if (runs.length === 0) {
+    return pick(['this was the first run', '这是第一次运行', '這是第一次執行'], locale)
+  }
+  return runs
+    .flatMap((run: { at?: unknown; ok?: unknown } | null) =>
+      typeof run?.at === 'number'
+        ? [
+            `${clock(run.at, locale)} ${pick(
+              run.ok === true ? ['worked', '成功', '成功'] : ['failed', '失败', '失敗'],
+              locale
+            )}`
+          ]
+        : []
+    )
+    .join(locale === 'en' ? '; ' : '\uff1b')
+}
+
 function failureLines(event: ZtcEventEnvelope, locale: EventWordsLocale, request: string): string[] {
   const { type, result } = event
   const failed = /\.(?:failed|stalled|escalated)$/.test(type) || result.ok === false
@@ -61,10 +100,6 @@ function failureLines(event: ZtcEventEnvelope, locale: EventWordsLocale, request
     return []
   }
   const who = inlineUntrusted(whoFailed(event))
-  const when = new Date(event.occurredAt).toLocaleString(
-    locale === 'zh' ? 'zh-CN' : locale === 'zh-Hant' ? 'zh-TW' : 'en-US',
-    { dateStyle: 'medium', timeStyle: 'short' }
-  )
   const reason = inlineUntrusted(
     eventReasonText(event, locale) || eventTextAt(result, 'summary'),
     MAX_REASON_CHARS
@@ -72,14 +107,20 @@ function failureLines(event: ZtcEventEnvelope, locale: EventWordsLocale, request
   const what = pick(Object.hasOwn(FAILURES, type) ? FAILURES[type]! : OTHER_FAILURE, locale)
   const line = (label: Words, value: string): string =>
     `- ${pick(label, locale)}${locale === 'en' ? ': ' : '\uff1a'}${value}`
+  const taskFacts: [Words, string][] = [
+    [['Done by', '由谁做', '由誰做'], inlineUntrusted(eventTextAt(event.payload, 'doneBy'))],
+    [['What it asks for', '任务内容', '任務內容'], inlineUntrusted(eventTextAt(event.payload, 'task'), MAX_TASK_CHARS)],
+    [['Before that', '之前几次', '之前幾次'], earlierRunsText(event.payload, locale)]
+  ]
   return [
     '',
     line(
       ['What failed', '出错的事', '出錯的事'],
       who ? (locale === 'en' ? `${what} (${who})` : `${what}（${who}）`) : what
     ),
-    line(['When', '时间', '時間'], when),
-    ...(reason && !request.includes(reason.slice(0, 120)) ? [line(['Error', '错误', '錯誤'], reason)] : [])
+    line(['When', '时间', '時間'], clock(event.occurredAt, locale)),
+    ...(reason && !request.includes(reason.slice(0, 120)) ? [line(['Error', '错误', '錯誤'], reason)] : []),
+    ...(type === 'automation.failed' ? taskFacts.flatMap(([label, value]) => (value ? [line(label, value)] : [])) : [])
   ]
 }
 
