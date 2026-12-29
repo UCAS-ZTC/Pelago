@@ -1,17 +1,16 @@
 // Live zero-token event-driven delegation feed showing auto-harvested reports, fail-fast crashes, stalls, rework, and batch status.
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Activity, Loader2 } from 'lucide-react'
-import { toast } from 'sonner'
 import { PelagoEvidenceDrawer } from '@/components/pelago-evidence/PelagoEvidenceDrawer'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useTranslate } from '@/i18n/use-translate'
-import { runWithFinally } from '@/lib/run-with-finally'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { PelagoDelegationRow } from './PelagoDelegationRow'
 import { openDelegationAssigneeSession } from './pelago-delegation-session-open'
-import { actOnPelagoDelegationRpc, type PelagoOrgRpcTarget } from './pelago-org-client'
+import type { PelagoOrgRpcTarget } from './pelago-org-client'
+import { usePelagoDelegationActions } from './use-pelago-delegation-actions'
 
 export function PelagoDelegationsCard({
   target,
@@ -25,72 +24,12 @@ export function PelagoDelegationsCard({
   onChanged: () => Promise<void>
 }): React.JSX.Element {
   const t = useTranslate()
-  const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set())
-  const busyIdsRef = useRef<Set<string>>(new Set())
-  const mountedRef = useRef(true)
-  useEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-    }
-  }, [])
+  const { busyIds, act } = usePelagoDelegationActions(target, onChanged)
   const [expandedId, setExpandedId] = useState<string | null>(null)
-  const [reworkOpenId, setReworkOpenId] = useState<string | null>(null)
-  const [reworkFeedback, setReworkFeedback] = useState('')
   const [selectedEvidence, setSelectedEvidence] = useState<{
     evidence: ZtcEvidenceRef
     title: string
   } | null>(null)
-
-  const handleAction = async (
-    item: PelagoDelegationRecord,
-    action: 'accept' | 'reject' | 'cancel',
-    feedback?: string
-  ) => {
-    if (busyIdsRef.current.has(item.delegationId)) {
-      return
-    }
-    busyIdsRef.current.add(item.delegationId)
-    setBusyIds(new Set(busyIdsRef.current))
-    await runWithFinally(
-      async () => {
-        try {
-          await actOnPelagoDelegationRpc(
-            { delegationId: item.delegationId, action, ...(feedback ? { feedback } : {}) },
-            target
-          )
-          if (action === 'accept') {
-            toast.success(t('ztc.org.delegation.acceptedToast', 'Delegation accepted.'))
-          } else if (action === 'reject') {
-            if (mountedRef.current) {
-              setReworkOpenId(null)
-              setReworkFeedback('')
-            }
-            toast.success(
-              t('ztc.org.delegation.reworkSent', 'Your feedback was sent to the employee.')
-            )
-          } else if (action === 'cancel') {
-            toast.success(
-              item.status === 'failed' || item.status === 'escalated'
-                ? t('ztc.org.delegation.dismissedToast', 'Delegation closed.')
-                : t('ztc.org.delegation.canceledToast', 'Delegation canceled.')
-            )
-          }
-          await onChanged()
-        } catch (err) {
-          toast.error(
-            err instanceof Error ? err.message : t('ztc.org.actionFailed', 'Action failed.')
-          )
-        }
-      },
-      () => {
-        busyIdsRef.current.delete(item.delegationId)
-        if (mountedRef.current) {
-          setBusyIds(new Set(busyIdsRef.current))
-        }
-      }
-    )
-  }
 
   const handleOpenSession = (item: PelagoDelegationRecord, assigneeName: string) =>
     openDelegationAssigneeSession({ delegation: item, assigneeName, target, t })
@@ -151,22 +90,13 @@ export function PelagoDelegationsCard({
                   canOpenLocalFile={target.kind === 'local'}
                   busy={busyIds.has(item.delegationId)}
                   expanded={expanded}
-                  reworkOpen={reworkOpenId === item.delegationId}
-                  reworkFeedback={reworkFeedback}
                   onToggleExpand={() => setExpandedId(expanded ? null : item.delegationId)}
                   onOpenSession={() => void handleOpenSession(item, assigneeName)}
-                  onAction={(action, feedback) => void handleAction(item, action, feedback)}
+                  onAction={(action, feedback) => act(item, action, feedback)}
                   onInspectArtifact={(evidence) =>
                     setSelectedEvidence({ evidence, title: item.title })
                   }
                   onCodeAccepted={() => void onChanged()}
-                  onReworkOpenChange={(open) => {
-                    setReworkOpenId(open ? item.delegationId : null)
-                    if (!open) {
-                      setReworkFeedback('')
-                    }
-                  }}
-                  onReworkFeedbackChange={setReworkFeedback}
                 />
               )
             })

@@ -1,0 +1,145 @@
+// What came out of a delegated task: the report, its files, what went wrong and, when expanded, the full record.
+import CommentMarkdown from '@/components/comment-markdown/CommentMarkdown'
+import { useTranslate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
+import { botChatPreviewText } from '../../../../shared/bots/bot-chat-preview-text'
+import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
+import { PelagoDelegationDeliverablesStrip } from './PelagoDelegationDeliverablesStrip'
+import { formatLocalizedDelegationNote } from './pelago-delegation-localized-messages'
+
+export function PelagoDelegationReport({
+  item,
+  expanded,
+  roomy = false,
+  canOpenLocalFile = false,
+  onInspectArtifact,
+  onCodeAccepted
+}: {
+  item: PelagoDelegationRecord
+  expanded: boolean
+  /** Larger report text, for a dialog that has the room. */
+  roomy?: boolean
+  canOpenLocalFile?: boolean
+  onInspectArtifact?: (evidence: ZtcEvidenceRef) => void
+  onCodeAccepted?: () => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  const summary = formatLocalizedDelegationNote(t, item.summary)
+  const routing = item.routing
+  const routingTierLabel = (tier: 'economy' | 'balanced' | 'frontier'): string =>
+    tier === 'economy'
+      ? t('ztc.modelRegistry.tier.economy', 'Economy')
+      : tier === 'frontier'
+        ? t('ztc.modelRegistry.tier.frontier', 'Frontier')
+        : t('ztc.modelRegistry.tier.balanced', 'Balanced')
+
+  return (
+    <>
+      {summary && expanded ? (
+        <CommentMarkdown
+          content={summary}
+          className={cn('min-w-0 break-words text-foreground/90', roomy ? 'text-sm' : 'text-xs')}
+        />
+      ) : summary ? (
+        <p className="line-clamp-2 min-w-0 break-words text-xs text-foreground/90">
+          {botChatPreviewText(summary) || summary}
+        </p>
+      ) : null}
+
+      <PelagoDelegationDeliverablesStrip
+        resultJson={item.resultJson}
+        assigneeBotId={item.assigneeBotId}
+        taskTitle={item.title}
+        delegationStatus={item.status}
+        expanded={expanded}
+        canOpenLocalFile={canOpenLocalFile}
+        onInspectArtifact={onInspectArtifact}
+        onCodeAccepted={onCodeAccepted}
+      />
+
+      {item.lastError ? (
+        <p
+          className={
+            expanded
+              ? 'min-w-0 break-words text-xs whitespace-pre-wrap text-destructive'
+              : 'line-clamp-2 min-w-0 break-words text-xs text-destructive'
+          }
+        >
+          {formatLocalizedDelegationNote(t, item.lastError)}
+        </p>
+      ) : null}
+
+      {expanded ? (
+        <div className="mt-1 flex min-w-0 flex-col gap-1.5 border-t border-border/60 pt-2 text-2xs">
+          <div className="min-w-0 break-words">
+            <span className="font-medium text-muted-foreground">
+              {t('ztc.org.delegation.bodyLabel', 'Directive: ')}
+            </span>
+            <span className="whitespace-pre-wrap text-foreground">{item.body}</span>
+          </div>
+          {item.acceptanceCriteria ? (
+            <div className="min-w-0 break-words">
+              <span className="font-medium text-muted-foreground">
+                {t('ztc.org.delegation.criteriaLabel', 'Criteria: ')}
+              </span>
+              <span className="text-foreground">{item.acceptanceCriteria}</span>
+            </div>
+          ) : null}
+          {item.feedback ? (
+            <div className="min-w-0 break-words">
+              <span className="font-medium text-muted-foreground">
+                {t('ztc.org.delegation.feedbackLabel', 'Feedback: ')}
+              </span>
+              <span className="text-foreground">
+                {formatLocalizedDelegationNote(t, item.feedback)}
+              </span>
+            </div>
+          ) : null}
+          {routing ? (
+            <div className="min-w-0 break-words" title={routing.routingReason || undefined}>
+              <span className="font-medium text-muted-foreground">
+                {t('pelago.org.delegation.modelUsedLabel', 'Model used: ')}
+              </span>
+              <span className="text-foreground">
+                {(() => {
+                  const tierText = routing.escalatedFromTier
+                    ? t(
+                        'pelago.org.delegation.modelTierUpgraded',
+                        'upgraded from {{from}} to {{to}}',
+                        {
+                          from: routingTierLabel(routing.escalatedFromTier),
+                          to: routingTierLabel(routing.tier)
+                        }
+                      )
+                    : routingTierLabel(routing.tier)
+                  return routing.model
+                    ? t('pelago.org.delegation.modelWithTier', '{{model}} ({{tier}})', {
+                        model: routing.model,
+                        tier: tierText
+                      })
+                    : tierText
+                })()}
+              </span>
+            </div>
+          ) : null}
+          <details className="min-w-0 text-muted-foreground">
+            <summary className="cursor-pointer select-none">
+              {t('ztc.org.proposals.rawRecord', 'Raw record (for troubleshooting)')}
+            </summary>
+            <div className="mt-1 flex min-w-0 flex-col gap-1 font-mono text-3xs">
+              <span className="break-all select-text">
+                {[item.delegationId, item.batchId].filter(Boolean).join(' \u00b7 ')}
+              </span>
+              {item.resultJson ? (
+                <pre className="scrollbar-sleek max-h-36 overflow-auto whitespace-pre-wrap break-all rounded-md bg-background/80 p-2 text-foreground">
+                  {item.resultJson}
+                </pre>
+              ) : null}
+            </div>
+          </details>
+        </div>
+      ) : null}
+    </>
+  )
+}

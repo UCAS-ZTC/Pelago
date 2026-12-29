@@ -487,7 +487,9 @@
   "updates": {
     "card": {
       "availableTitle": "Pelago v{{version}} 可以更新了",
-      "downloadingTitle": "正在下載 Pelago v{{version}}"
+      "downloadingTitle": "正在下載 Pelago v{{version}}",
+      "close": "收起更新內容",
+      "minimize": "收起"
     },
     "installOnQuit": {
       "quit": "結束 Pelago"
@@ -495,6 +497,17 @@
     "failure": {
       "rateLimitedInMinutes_one": "已達 GitHub 速率限制。請約 {{count}} 分鐘後再試。",
       "rateLimitedInMinutesSignedOut_one": "已達 GitHub 速率限制。請約 {{count}} 分鐘後再試，或執行 `gh auth login`，讓 Pelago 使用你帳戶的較高額度。"
+    },
+    "titleBar": {
+      "available": "v{{version}} 可以更新",
+      "availableShort": "可以更新",
+      "downloading": "正在下載 {{percent}}%",
+      "ready": "重新啟動就能更新",
+      "waiting": "更新在等待",
+      "failed": "更新沒有完成",
+      "openAvailable": "v{{version}} 可以更新，點開看新內容",
+      "open": "查看更新",
+      "dismiss": "這個版本不再提醒"
     }
   },
   "auto": {
@@ -6271,7 +6284,13 @@
         "modeToggleAria": "派任務還是聊天",
         "emptySubmitTip": "請先寫要做什麼",
         "disabledNoMessageTooltip": "請先寫要做什麼。",
-        "finishSentence": "請先把這句話補充完整，再傳送。"
+        "finishSentence": "請先把這句話補充完整，再傳送。",
+        "titleWriteDoc": "寫文件：",
+        "titleCollectInfo": "收集資料：",
+        "titlePlanWeek": "一週安排：",
+        "titleCodeTask": "改程式碼：",
+        "titleSummary": "今天的進展：",
+        "titleQuickChat": "大家在忙什麼："
       },
       "sampleCardBadge": "範例卡片",
       "bento": {
@@ -7250,7 +7269,8 @@
         "openEvidence": "查看這個結果的依據",
         "modelUsedLabel": "使用的模型：",
         "modelWithTier": "{{model}}（{{tier}}）",
-        "modelTierUpgraded": "從{{from}}升級到{{to}}"
+        "modelTierUpgraded": "從{{from}}升級到{{to}}",
+        "showDeliverableFileTitle": "在資料夾中顯示：{{path}}"
       },
       "role": {
         "chief": "總助",
@@ -10729,6 +10749,11 @@
       "identityUseNameBtn": "就用這個名字",
       "identitySavingBtn": "正在儲存…",
       "identitySaveFailed": "未能為這個專案儲存名字。"
+    },
+    "needsYou": {
+      "moreFiles": "還有 {{count}} 個檔案",
+      "openInOrganization": "在組織架構裡查看",
+      "resultRegion": "任務結果"
     }
   },
   "crashReport": {

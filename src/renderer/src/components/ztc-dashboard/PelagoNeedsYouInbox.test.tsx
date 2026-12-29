@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
@@ -143,11 +143,13 @@ describe('PelagoNeedsYouInbox approvals rail navigation & localized proposal dis
     expect(screen.queryByText(/shared_soul\.set/)).toBeNull()
     expect(screen.queryByText(/shared_defaults\.set/)).toBeNull()
 
-    // Clicking Inspect on escalated delegation targets Org `approvals` rail tab focused on `delegations`.
-    const delegationRow = screen.getByText('Deploy checkout hotfix').closest('[data-pelago-needs-you-row]')
-    const inspectBtns = screen.getAllByRole('button', { name: /Inspect/i })
-    const delegationInspectBtn = delegationRow?.querySelector('button') ?? inspectBtns.at(-1)
-    fireEvent.click(delegationInspectBtn!)
+    // A task opens its whole record here; the organization page is one press further.
+    fireEvent.click(screen.getByText('Deploy checkout hotfix'))
+    const dialog = screen.getByRole('dialog', { name: 'Deploy checkout hotfix' })
+    expect(dialog.textContent).toContain('Needs prod credential')
+    expect(onNavigateSection).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Show on the organization page' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(onNavigateSection).toHaveBeenCalledWith('org')
     expect(navHook.result.current).toEqual(
       expect.objectContaining({ tab: 'approvals', focus: 'delegations' })

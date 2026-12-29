@@ -122,6 +122,16 @@ export function parseDelegationUiDeliverables(
   }
 }
 
+/** Every file of a result, the employee's own files before the report Pelago saved. */
+export function deliverableFilesOf(parsed: ParsedDelegationUiDeliverables): string[] {
+  return [
+    ...new Set([
+      ...parsed.deliverablePaths,
+      ...(parsed.fullReportPath ? [parsed.fullReportPath] : [])
+    ])
+  ]
+}
+
 export function isServerPersistedFullReportPath(filePath: string): boolean {
   const normalized = filePath.replace(/\\/g, '/').toLowerCase()
   return normalized.includes('/deliverables/delegations/') && normalized.endsWith('-report.md')
