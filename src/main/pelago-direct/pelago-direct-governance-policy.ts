@@ -13,7 +13,8 @@ import {
 } from './pelago-direct-bot-report-command'
 import {
   BOT_COMMAND_REWRITE_REASON,
-  isRewritableBotCommand
+  isRewritableBotCommand,
+  workflowCommandRedirect
 } from './pelago-direct-bot-command-rewrite'
 import { classifyBrowserActionGovernanceGate } from './pelago-direct-browser-governance'
 import {
@@ -282,8 +283,11 @@ export function classifyExecutionGovernanceGate(input: {
   ) {
     return { mode: 'pass' }
   }
-  if (isRewritableOwnCliRead(rawCmd, input)) {
-    return { mode: 'deny', reason: OWN_CLI_READ_REWRITE_REASON }
+  const redirect =
+    workflowCommandRedirect(rawCmd) ??
+    (isRewritableOwnCliRead(rawCmd, input) ? OWN_CLI_READ_REWRITE_REASON : null)
+  if (redirect) {
+    return { mode: 'deny', reason: redirect }
   }
   const isIsolatedCommit =
     isGitCommitShellCommand(rawCmd) && Boolean(input.isIsolatedGitWorktree)

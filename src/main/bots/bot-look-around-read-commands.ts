@@ -46,6 +46,10 @@ export const READ_COMMANDS: Record<string, readonly (readonly string[])[]> = {
     ['automations', 'show'],
     ['automations', 'runs'],
     ['automations', 'trigger-options'],
+    // Guides that come with Pelago, printed from its own files.
+    ['skills', 'list'],
+    ['skills', 'get'],
+    ['skills', 'installed'],
     ['repo', 'list'],
     ['repo', 'show'],
     ['worktree', 'show'],
@@ -68,23 +72,16 @@ export const READ_COMMANDS: Record<string, readonly (readonly string[])[]> = {
 /** Commands that list when they stand alone, while a word after them names one that changes something. */
 export const READS_ONLY_ALONE: ReadonlySet<string> = new Set(['orca bot tools'])
 
-/** The CLI's groups that answer `--help` themselves; a few others hand their words to another program. */
-const GROUPS_WITH_HELP: ReadonlySet<string> = new Set([
-  'bot',
-  'automations',
-  'event',
-  'worktree',
-  'repo',
-  'slack',
-  'linear'
-])
+/** These hand every word after them to another program, `--help` too. Any other group prints its help or, when
+ *  there is no such group, says so. */
+const GROUPS_FOR_ANOTHER_PROGRAM: ReadonlySet<string> = new Set(['claude-teams', 'agent-teams-tmux'])
 
 /** `orca bot item --help` or `orca help bot item`: it prints how to use a command and runs nothing. */
 export function asksForCliHelp(words: readonly string[]): boolean {
   const path = words[0] === 'help' ? words.slice(1) : words.at(-1) === '--help' ? words.slice(0, -1) : null
   return (
     path !== null &&
-    (path.length === 0 || GROUPS_WITH_HELP.has(path[0]!)) &&
+    (path.length === 0 || !GROUPS_FOR_ANOTHER_PROGRAM.has(path[0]!)) &&
     path.every((word) => /^[a-z][a-z-]*$/.test(word))
   )
 }

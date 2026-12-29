@@ -1,0 +1,66 @@
+// "Make me a workflow and run it once" in a chat must not put commands before the owner that they cannot judge.
+import { describe, expect, it } from 'vitest'
+import { classifyExecutionGovernanceGate } from './pelago-direct-governance-policy'
+import { isOwnCliRead } from './pelago-direct-own-cli-read'
+
+const decide = (command: string, governancePolicy: 'balanced' | 'approval' = 'balanced') =>
+  classifyExecutionGovernanceGate({
+    toolName: 'run_shell',
+    args: { command },
+    launchDirectory: 'C:/Users/owner/.orca/bots/chief',
+    governancePolicy,
+    permissionMode: 'accept-edits',
+    isCompanyBot: true,
+    isStructuredWorkerSession: false,
+    actsForOwner: true,
+    isAuthorizedSharedDeliverableWrite: false
+  })
+
+describe('commands about workflows in a chat', () => {
+  it('reads help and the guides that come with Pelago without asking', () => {
+    for (const command of [
+      'pelago pipelines --help',
+      'pelago bot pipeline upsert --help',
+      'pelago help bot pipeline',
+      'pelago skills list',
+      'pelago skills get orca-cli --reference automations',
+      'pelago bot pipeline status prun_1 --json'
+    ]) {
+      expect([command, decide(command), decide(command, 'approval')]).toEqual([
+        command,
+        { mode: 'pass' },
+        { mode: 'pass' }
+      ])
+    }
+  })
+
+  it('does not take a command for another program, or one that changes something, for help', () => {
+    for (const command of [
+      'pelago claude-teams --help',
+      'pelago agent-teams-tmux --help',
+      'pelago skills install x',
+      'pelago skills share --skill x --bundle-name y',
+      'pelago bot pipeline upsert --file x.json',
+      'pelago pipelines --help; whoami'
+    ]) {
+      expect([command, isOwnCliRead(command, { actsForOwner: true, platform: 'win32' })]).toEqual([
+        command,
+        false
+      ])
+    }
+  })
+
+  it('names the right tools for starting a workflow and waiting for it', () => {
+    for (const command of [
+      'pelago bot pipeline run pipe_1 --json',
+      'orca bot pipeline run pipe_1',
+      'sleep 20; pelago bot pipeline status prun_1 --json'
+    ]) {
+      const decision = decide(command)
+      expect([command, decision.mode]).toEqual([command, 'deny'])
+      expect(decision).toHaveProperty('reason', expect.stringContaining('pipeline_run_status'))
+    }
+    expect(decide('pelago bot pipeline upsert --file x.json').mode).toBe('governance_proposal')
+    expect(decide('echo pipeline run').mode).toBe('governance_proposal')
+  })
+})
