@@ -50,6 +50,31 @@ export const READ_COMMANDS: Record<string, readonly (readonly string[])[]> = {
     ['skills', 'list'],
     ['skills', 'get'],
     ['skills', 'installed'],
+    ['bot', 'model', 'catalog'],
+    ['bot', 'shared-soul', 'get'],
+    ['bot', 'shared-defaults', 'get'],
+    ['bot', 'shared-memory', 'history'],
+    ['webhooks', 'list'],
+    ['webhooks', 'show'],
+    ['webhooks', 'check'],
+    ['google', 'status'],
+    ['plugin', 'list'],
+    ['linear', 'list'],
+    ['linear', 'project', 'list'],
+    ['linear', 'team', 'labels'],
+    ['linear', 'team', 'list'],
+    ['linear', 'team', 'members'],
+    ['linear', 'team', 'states'],
+    ['status'],
+    ['agent', 'installed'],
+    ['agent', 'models'],
+    ['host', 'list'],
+    ['project', 'list'],
+    ['project', 'setups'],
+    ['reference', 'find'],
+    ['reference', 'list'],
+    ['repo', 'search-refs'],
+    ['worktree', 'current'],
     ['repo', 'list'],
     ['repo', 'show'],
     ['worktree', 'show'],
@@ -72,9 +97,13 @@ export const READ_COMMANDS: Record<string, readonly (readonly string[])[]> = {
 /** Commands that list when they stand alone, while a word after them names one that changes something. */
 export const READS_ONLY_ALONE: ReadonlySet<string> = new Set(['orca bot tools'])
 
-/** These hand every word after them to another program, `--help` too. Any other group prints its help or, when
- *  there is no such group, says so. */
-const GROUPS_FOR_ANOTHER_PROGRAM: ReadonlySet<string> = new Set(['claude-teams', 'agent-teams-tmux'])
+/** These hand the words after them to another program or open what they name. Any other group prints its help or,
+ *  when there is no such group, says so. */
+const GROUPS_FOR_ANOTHER_PROGRAM: ReadonlySet<string> = new Set([
+  'claude-teams',
+  'agent-teams-tmux',
+  'open-url'
+])
 
 /** `orca bot item --help` or `orca help bot item`: it prints how to use a command and runs nothing. */
 export function asksForCliHelp(words: readonly string[]): boolean {
