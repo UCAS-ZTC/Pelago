@@ -60,6 +60,21 @@ describe('commands about workflows in a chat', () => {
     }
   })
 
+  it('tells the model to read the output itself instead of asking the owner about a script over it', () => {
+    for (const command of [
+      'pelago bot card list --json | python -c "import sys,json; print(len(json.load(sys.stdin)))"',
+      "pelago automations list | awk '{print $1}'",
+      'pelago skills list | head -5'
+    ]) {
+      const decision = decide(command)
+      expect([command, decision.mode]).toEqual([command, 'deny'])
+      expect(decision).toHaveProperty('reason', expect.stringContaining('without a pipe'))
+    }
+    // Not a view to begin with: the owner is asked as before.
+    expect(decide('pelago bot card remove c1 | python -c "x"').mode).toBe('governance_proposal')
+    expect(decide('type notes.txt | python -c "x"').mode).not.toBe('pass')
+  })
+
   it('names the right tools for starting a workflow and waiting for it', () => {
     for (const command of [
       'pelago bot pipeline run pipe_1 --json',

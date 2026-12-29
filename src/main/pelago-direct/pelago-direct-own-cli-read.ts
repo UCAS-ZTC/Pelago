@@ -39,12 +39,20 @@ const OUTPUT_FILTERS: ReadonlySet<string> = new Set(
   ).split(' ')
 )
 
+/** Code written in the command itself, never a script file, which may do anything else as well. */
+const SCRIPT_AFTER_PIPE_RE =
+  /^\|\s*(?:(?:python3?|py|node|perl|ruby)(?:\.exe)?\s+-(?:c|e|p|pe|ne)\b|(?:awk|sed|tr|cut)(?:\.exe)?\s)/i
+
 /** The command before its output is piped into plain filters or redirected; null when anything else
  *  follows, since that is more than a view. */
 function withoutOutputHandling(command: string): string | null {
   const start = command.search(/\d?>|\|/)
   if (start === -1) {
     return command
+  }
+  // A small script over the output, whatever it does: the model can read the output itself.
+  if (SCRIPT_AFTER_PIPE_RE.test(command.slice(start))) {
+    return command.slice(0, start)
   }
   const rest = command.slice(start).replace(/\d?>>?[ \t]*[^ \t|]*/g, '')
   const [before, ...filters] = rest.split('|').map((part) => part.trim())
