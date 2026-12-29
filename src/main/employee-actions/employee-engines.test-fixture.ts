@@ -49,6 +49,7 @@ export async function createEngineBench() {
     allowedDomains: [],
     blockedDomains: []
   }
+  let permission: 'ask' | 'accept-edits' = 'accept-edits'
   let approve = true
   let writableAllowedDirs: string[] = []
   const bot = { id: 'bot-1', name: 'Nora', agent: 'antigravity', paused: false } as Bot
@@ -114,7 +115,7 @@ export async function createEngineBench() {
       readonlyAllowedDirs: [project],
       subordinateHomes: [],
       writableAllowedDirs,
-      permissionMode: 'accept-edits',
+      permissionMode: permission,
       interactionMode: 'default',
       readOnlyMode: null,
       alwaysAllowed: new Set(),
@@ -141,6 +142,7 @@ export async function createEngineBench() {
       ...(input.providerSessionId === 'agy-1'
         ? { sessionTempDirs: [scratchDir], readonlyAllowedDirs: [project, scratchDir] }
         : {}),
+      permissionMode: input.permission === 'ask' ? 'ask' : permission,
       onOtherEngine: true,
       signal: input.signal
     }),
@@ -215,14 +217,14 @@ export async function createEngineBench() {
         spec: ANTIGRAVITY_LAUNCH_SPEC,
         cwd: home,
         prompts,
-        permission: 'accept-edits',
-        permissionModes: { 'accept-edits': 'accept-edits' },
+        permission,
+        permissionModes: { [permission]: permission },
         launchArgsGrantFullAccess: false,
         turns: { acceptsRequests: true },
         options: {
-          configOptions: [{ id: 'mode', currentValue: 'accept-edits' }],
+          configOptions: [{ id: 'mode', currentValue: permission }],
           modeConfigId: () => 'mode',
-          reportedPermissionMode: () => 'accept-edits'
+          reportedPermissionMode: () => permission
         }
       }
       const reply = await acpStructuredPermissionHandler(
@@ -249,7 +251,8 @@ export async function createEngineBench() {
   /** As Codex asks: the item starts, then a request names it. */
   const askCodex = (
     item: Record<string, unknown>,
-    request: { method: string; params?: Record<string, unknown> }
+    request: { method: string; params?: Record<string, unknown> },
+    options?: { complete?: boolean }
   ): Promise<Outcome> =>
     watched(
       () =>
@@ -260,11 +263,19 @@ export async function createEngineBench() {
             threadId: 't1',
             acquisitionGeneration: 'g1',
             activeTurnIds: new Set(['turn-1']),
-            permissions: { acquiredMode: 'ask', cwd: home, launchSandboxIntact: true },
+            permissions: { acquiredMode: permission, cwd: home, launchSandboxIntact: true },
             connection: {
               closed: false,
-              respond: (_id: unknown, reply: { decision?: string; action?: string }) =>
-                resolve(reply.decision === 'accept' || reply.action === 'accept' ? 'runs' : 'refused')
+              respond: (_id: unknown, reply: { decision?: string; action?: string }) => {
+                const outcome: Outcome =
+                  reply.decision === 'accept' || reply.action === 'accept' ? 'runs' : 'refused'
+                if (options?.complete && outcome === 'runs') {
+                  codex.observe('chat-1', session, 'item/completed', {
+                    item: { id, ...item, status: 'completed' }
+                  })
+                }
+                resolve(outcome)
+              }
             }
           } as unknown as CodexSession
           codex.observe('chat-1', session, 'item/started', { item: { id, ...item } })
@@ -302,6 +313,7 @@ export async function createEngineBench() {
     employeeActions,
     setPolicy: (next: PelagoGovernancePolicy) => void (policy = next),
     setWebAccessPolicy: (next: PelagoWebAccessPolicy) => void (webAccessPolicy = next),
+    setPermission: (next: 'ask' | 'accept-edits') => void (permission = next),
     setApprove: (next: boolean) => void (approve = next),
     setOwner: (next: boolean) => void (owner = next),
     setWritableAllowedDirs: (dirs: string[]) => void (writableAllowedDirs = dirs),

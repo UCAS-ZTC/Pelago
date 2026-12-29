@@ -21,6 +21,8 @@ const FILE_FROM_COMMANDS = new Set([
   'bot doc write',
   'bot web search',
   'bot web read',
+  'bot browser open',
+  'bot browser type',
   'bot vault request',
   'bot company-tool add',
   'bot server run',
@@ -116,10 +118,11 @@ export function extractPelagoCommandFilePaths(
     const isFileFlag = flag === '--file'
     const isFromFlag = flag === '--from' && FILE_FROM_COMMANDS.has(key)
     const isSaveToFlag = flag === '--save-to'
+    const isPictureFlag = flag === '--out' && key === 'bot browser screenshot'
     const isUploadFlag = flag === '--upload'
     const isDownloadToFlag = flag === '--to' && key === 'bot server copy' && hasDownloadFlag
 
-    if (!isTextFileFlag && !isFileFlag && !isFromFlag && !isSaveToFlag && !isUploadFlag && !isDownloadToFlag) {
+    if (!isTextFileFlag && !isFileFlag && !isFromFlag && !isSaveToFlag && !isPictureFlag && !isUploadFlag && !isDownloadToFlag) {
       continue
     }
     if (consumedNext) {
@@ -130,7 +133,7 @@ export function extractPelagoCommandFilePaths(
       continue
     }
     const pathValue = value ?? ''
-    if ((isFileFlag && key === 'bot doc write') || isSaveToFlag || isDownloadToFlag) {
+    if ((isFileFlag && key === 'bot doc write') || isSaveToFlag || isPictureFlag || isDownloadToFlag) {
       writePaths.push(pathValue)
     } else {
       readPaths.push(pathValue)

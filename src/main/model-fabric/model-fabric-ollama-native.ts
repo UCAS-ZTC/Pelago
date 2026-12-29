@@ -1,6 +1,10 @@
 // Native Ollama `/api/chat` encoder + NDJSON/JSON decoders so `options.num_ctx` is genuinely honored by Ollama.
 import { randomUUID } from 'node:crypto'
-import { normalizeIrTurnPairs, wrapCustomToolSchema } from './model-fabric-ir-normalization'
+import {
+  formatCustomToolDescription,
+  normalizeIrTurnPairs,
+  wrapCustomToolSchema
+} from './model-fabric-ir-normalization'
 import type {
   ModelFabricIrRequest,
   ModelFabricIrResponse,
@@ -99,10 +103,13 @@ export function encodeIrToOllamaNativeChat(
   }
   const fnTools = ir.tools.filter((t) => t.kind !== 'builtin')
   if (fnTools.length > 0) {
-    out.tools = fnTools.map((t) => ({
-      type: 'function',
-      function: { name: t.name, ...(t.description ? { description: t.description } : {}), parameters: wrapCustomToolSchema(t) }
-    }))
+    out.tools = fnTools.map((t) => {
+      const description = formatCustomToolDescription(t)
+      return {
+        type: 'function',
+        function: { name: t.name, ...(description ? { description } : {}), parameters: wrapCustomToolSchema(t) }
+      }
+    })
   }
   if (ir.responseFormat?.kind === 'json_object') { out.format = 'json' }
   else if (ir.responseFormat?.kind === 'json_schema') { out.format = ir.responseFormat.schema }

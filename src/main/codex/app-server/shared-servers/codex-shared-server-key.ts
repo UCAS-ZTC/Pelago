@@ -16,6 +16,7 @@ import type { CodexAppServerLaunch } from '../codex-app-server-connection'
 import { parseTomlKeyPath } from '../../configuration/toml/config-toml-key-path'
 
 const THREAD_UNLOAD_DELAY = 'thread_unload_delay_secs'
+const MODEL_CATALOG_JSON_KEY = 'model_catalog_json'
 
 /** Per-chat keys: each thread gets them through shell_environment_policy.set, never the shared env. */
 const PER_CHAT_ENV_KEYS = [
@@ -34,12 +35,18 @@ export type CodexSharedServerSpec = {
 }
 
 /** Drain generation: the version this launch's `codex --version` reported, plus the mtimes of the
- *  command and every absolute path it names, so an upgraded Codex gets new servers. */
+ *  command, any absolute path in args, and any absolute `model_catalog_json` file it names,
+ *  so an upgraded Codex or rewritten catalog gets new servers. */
 async function launchGeneration(
   launch: CodexAppServerLaunch,
-  codexVersion: string | null
+  codexVersion: string | null,
+  modelCatalogPath: string | null
 ): Promise<unknown[]> {
-  const paths = [launch.command, ...launch.args].filter((part) => isAbsolute(part))
+  const paths = [
+    launch.command,
+    ...launch.args,
+    ...(modelCatalogPath && isAbsolute(modelCatalogPath) ? [modelCatalogPath] : [])
+  ].filter((part) => isAbsolute(part))
   const mtimes = await Promise.all(
     paths.map(async (path) => {
       try {
@@ -60,8 +67,9 @@ export async function codexSharedServerSpec(
   skillRoots: readonly string[],
   codexVersion: string | null = null
 ): Promise<CodexSharedServerSpec> {
-  const generation = await launchGeneration(launch, codexVersion)
   const configs = configValues(launch.args)
+  const modelCatalogPath = effectiveModelCatalogPath(configs)
+  const generation = await launchGeneration(launch, codexVersion, modelCatalogPath)
   const version = parseCodexCliVersion(codexVersion)
   // Codex otherwise keeps an idle unsubscribed writer beyond the resume retry budget.
   const args =
@@ -72,7 +80,7 @@ export async function codexSharedServerSpec(
       ? [...launch.args.slice(0, -1), '-c', `${THREAD_UNLOAD_DELAY}=0`, 'app-server']
       : launch.args
   // A --config value may be a path Codex resolves from its folder, so such a launch keeps its own.
-  const cwd = configs.some((value) => !isOrcaHooksState(value))
+  const cwd = configs.some((value) => !isFolderIndependentConfig(value))
     ? launch.cwd
     : sharedServerFolder(launch)
   const env = { ...launch.env }
@@ -91,6 +99,7 @@ export async function codexSharedServerSpec(
         command: launch.command,
         generation,
         args,
+        modelCatalogPath,
         env: Object.entries(env).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
         envToDelete,
         skillRoots,
@@ -127,6 +136,52 @@ function configValues(args: readonly string[]): string[] {
 }
 
 const HOOK_STATE_OFF = /"((?:[^"\\]|\\.)*)"=\{enabled=false\}/g
+
+function parseModelCatalogConfigPath(value: string): string | null {
+  const parsedKey = parseTomlKeyPath(value)
+  if (!parsedKey || parsedKey.segments.length !== 1 || parsedKey.segments[0] !== MODEL_CATALOG_JSON_KEY) {
+    return null
+  }
+  const eq = value.indexOf('=')
+  if (eq === -1) {
+    return null
+  }
+  const raw = value.slice(eq + 1).trim()
+  if (!raw) {
+    return null
+  }
+  if (raw.startsWith('"') && raw.endsWith('"')) {
+    try {
+      const decoded: unknown = JSON.parse(raw)
+      return typeof decoded === 'string' && decoded.length > 0 ? decoded : null
+    } catch {
+      return null
+    }
+  }
+  if (raw.startsWith("'") && raw.endsWith("'") && raw.length >= 2) {
+    return raw.slice(1, -1)
+  }
+  return raw
+}
+
+function effectiveModelCatalogPath(configs: readonly string[]): string | null {
+  let found: string | null = null
+  for (const value of configs) {
+    const path = parseModelCatalogConfigPath(value)
+    if (path !== null) {
+      found = path
+    }
+  }
+  return found
+}
+
+function isFolderIndependentConfig(value: string): boolean {
+  if (isOrcaHooksState(value)) {
+    return true
+  }
+  const catalogPath = parseModelCatalogConfigPath(value)
+  return catalogPath !== null && isAbsolute(catalogPath)
+}
 
 /** Orca's own hooks-off override (`hooks.state={"<absolute hooks.json>:<event>:<g>:<h>"=
  *  {enabled=false},…}`): every entry names a hooks.json by absolute path, so nothing in it

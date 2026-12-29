@@ -189,7 +189,7 @@ export async function closeResponsesStreamBlock(
   }
   await openResponsesStreamBlock(ctx, block)
   if (block.isCustom) {
-    const rawInput = unwrapCustomToolInput(block.buf || stop?.argsJson || '')
+    const rawInput = unwrapCustomToolInput(block.buf || stop?.argsJson || '', block.name)
     if (rawInput.length > 0) {
       await ctx.emit('response.custom_tool_call_input.delta', {
         item_id: block.itemId,

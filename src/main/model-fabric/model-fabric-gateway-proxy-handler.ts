@@ -31,7 +31,7 @@ import {
   looksLikeHtmlDocument,
   UPSTREAM_HTML_RESPONSE_MESSAGE
 } from './model-fabric-inprocess-body'
-import { isJsonRecord, type ModelFabricIrUsage } from './model-fabric-ir-types'
+import { isJsonRecord } from './model-fabric-ir-types'
 import {
   createGatewayUsageFinisher,
   type ProxyUsageReport
@@ -47,11 +47,11 @@ import {
   streamCrossProtocolSse
 } from './model-fabric-protocol-bridge'
 import type { ModelFabricProviderStore } from './model-fabric-provider-store'
+import { extractJsonCacheSignal } from './model-fabric-sse-usage'
 import {
-  extractJsonBodyUsage,
-  extractJsonCacheSignal,
-  tapPassThroughSseUsage
-} from './model-fabric-sse-usage'
+  inspectSameProtocolJsonResponse,
+  tapSameProtocolSse
+} from './model-fabric-responses-custom-passthrough'
 
 const MAX_NON_STREAM_RESPONSE_BYTES = 32 * 1024 * 1024
 const SSE_RESPONSE_HEADERS = {
@@ -189,9 +189,10 @@ export async function proxyAuthenticatedGatewayRequest(params: {
       copySafeUpstreamHeaders(upRes, headers)
       res.writeHead(upRes.status, headers)
       try {
-        const usage = await tapPassThroughSseUsage(
+        const usage = await tapSameProtocolSse(
           upRes.body,
           provider.protocol,
+          built.customToolNames,
           (chunk) => {
             onStreamBytes(chunk.byteLength)
             return writeGatewayChunk(res, chunk)
@@ -218,17 +219,17 @@ export async function proxyAuthenticatedGatewayRequest(params: {
     }
     const headers: Record<string, string> = {}
     copySafeUpstreamHeaders(upRes, headers)
-    let usage: ModelFabricIrUsage | null = null
-    if (contentType.includes('json') && route.kind === 'infer') {
-      try {
-        const parsed: unknown = JSON.parse(buf.toString('utf8'))
-        usage = extractJsonBodyUsage(parsed, provider.protocol)
-        onCacheSignal(extractJsonCacheSignal(parsed, provider.protocol))
-      } catch {}
-    }
+    const { outBuf, usage } = inspectSameProtocolJsonResponse(
+      buf,
+      contentType,
+      route.kind,
+      provider.protocol,
+      built.customToolNames,
+      onCacheSignal
+    )
     finishSuccess(usage)
-    res.writeHead(upRes.status, { ...headers, 'content-length': String(buf.byteLength) })
-    res.end(buf)
+    res.writeHead(upRes.status, { ...headers, 'content-length': String(outBuf.byteLength) })
+    res.end(outBuf)
     return
   }
 

@@ -215,7 +215,7 @@ export function encodeIrToOpenAiResponsesResponse(
           status: 'completed',
           call_id: part.id,
           ...responsesToolCallName(part.name, toolGroups),
-          input: part.rawInput ?? unwrapCustomToolInput(part.argsJson)
+          input: unwrapCustomToolInput(part.rawInput ?? part.argsJson, part.name)
         })
       } else {
         output.push({

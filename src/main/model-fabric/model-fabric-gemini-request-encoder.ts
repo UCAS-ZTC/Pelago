@@ -4,6 +4,7 @@ import {
   assertStatelessCrossProtocol,
   effortToThinkingBudget,
   filterToolChoiceForNames,
+  formatCustomToolDescription,
   normalizeIrTurnPairs,
   parseToolArgsObject,
   wrapCustomToolSchema
@@ -192,9 +193,10 @@ export function encodeIrToGeminiRequest(
         extraTools.push({ urlContext: {} })
       }
     } else {
+      const description = formatCustomToolDescription(tool)
       fnDecls.push({
         name: tool.name,
-        ...(tool.description ? { description: tool.description } : {}),
+        ...(description ? { description } : {}),
         parametersJsonSchema: sanitizeGeminiJsonSchema(wrapCustomToolSchema(tool))
       })
     }
