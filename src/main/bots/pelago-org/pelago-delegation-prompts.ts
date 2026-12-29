@@ -80,7 +80,7 @@ export function buildPelagoDirectivePrompt(
         `If blocked, call the native \`delegation_escalate\` tool with \`delegation_id: "${record.delegationId}"\`, \`reason\`, and \`severity: "warn" | "blocker"\`.`
       ]
     : [
-        `When done, save any deliverable files into your Shared Deliverable Workspace and report upward as ONE single command (never chain with && or ; and never put double quotes inside single quotes; store detailed/structured outputs in shared deliverable files and attach them via --deliverables): \`${BOT_ORCA_CLI} bot report --delegation ${record.delegationId} --summary "<deliverable>" [--deliverables "<abs-path1,abs-path2>"] [--artifacts "<art_id1,art_id2>"]\``,
+        `When done, save any deliverable files into your Shared Deliverable Workspace and report upward as ONE single command (never chain with && or ; and never put double quotes inside single quotes; store detailed/structured outputs in shared deliverable files and attach them via --deliverables): \`${BOT_ORCA_CLI} bot report --delegation ${record.delegationId} (--summary "<deliverable>" | --summary-file <path>) [--deliverables "<abs-path1,abs-path2>"] [--artifacts "<art_id1,art_id2>"]\``,
         `If blocked, escalate upward: \`${BOT_ORCA_CLI} bot escalate --delegation ${record.delegationId} --reason "<blocker>"\``
       ]
   return [

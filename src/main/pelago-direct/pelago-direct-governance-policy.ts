@@ -13,8 +13,8 @@ import {
 import { isGovernedBotCommand } from './pelago-direct-bot-text-file'
 import { employeeToolCommandPathRefusal } from './pelago-direct-engine-commands'
 import {
-  BOT_COMMAND_REWRITE_REASON, companyToolCommandRedirect,
-  isRewritableBotCommand,
+  botCommandRewriteReason,
+  companyToolCommandRedirect,
   workflowCommandRedirect
 } from './pelago-direct-bot-command-rewrite'
 import { classifyBrowserActionGovernanceGate } from './pelago-direct-browser-governance'
@@ -317,8 +317,9 @@ export function classifyExecutionGovernanceGate(input: {
   ) {
     return { mode: 'pass' }
   }
-  if (!input.onOtherEngine && isRewritableBotCommand(rawCmd, input)) {
-    return { mode: 'deny', reason: BOT_COMMAND_REWRITE_REASON }
+  const rewrite = input.onOtherEngine ? null : botCommandRewriteReason(rawCmd, input)
+  if (rewrite) {
+    return { mode: 'deny', reason: rewrite }
   }
   return buildShellGovernanceProposal(rawCmd, isIsolatedCommit, input)
 }

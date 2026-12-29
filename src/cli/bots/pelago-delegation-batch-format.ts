@@ -4,6 +4,7 @@ import type {
   PelagoDelegationRecord
 } from '../../shared/ztc-bots/pelago-delegation-contract'
 import { getOptionalStringFlag } from '../arguments/flags'
+import { getTextOrFileFlag } from '../arguments/text-or-file-flag'
 import type { CommandHandler } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
@@ -33,7 +34,7 @@ export const handleBotDelegationAccept: CommandHandler = async ({ flags, client,
       'Provide either --id <D-xxx> or --batch <batch-id>, not both.'
     )
   }
-  const feedback = getOptionalStringFlag(flags, 'feedback')?.trim()
+  const feedback = getTextOrFileFlag(flags, 'feedback')
   if (batchId) {
     const res = await callBots<{ batch: PelagoDelegationBatchAcceptResult }>(
       client,

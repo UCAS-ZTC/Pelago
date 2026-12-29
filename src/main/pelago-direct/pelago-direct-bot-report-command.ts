@@ -62,6 +62,7 @@ const DISPATCH_SPEC: FlagSpec = {
     '--grant',
     '--tier',
     '--specialty',
+    '--timeout',
     '--timeout-minutes',
     '--max-revisions'
   ]),

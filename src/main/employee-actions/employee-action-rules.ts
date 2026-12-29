@@ -3,10 +3,7 @@
 // that has file tools ("use read_file instead") is answered here, since another engine has none.
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
-import {
-  BOT_COMMAND_REWRITE_REASON,
-  isRewritableBotCommand
-} from '../pelago-direct/pelago-direct-bot-command-rewrite'
+import { botCommandRewriteReason } from '../pelago-direct/pelago-direct-bot-command-rewrite'
 import { inspectEmployeeToolCommandFiles } from '../pelago-direct/pelago-direct-engine-commands'
 import {
   classifyExecutionGovernanceGate,
@@ -182,8 +179,10 @@ function judgeCommand(
   if (isRewritableOwnCliRead(command, scope)) {
     return [{ answer: 'refuse', reason: OWN_CLI_READ_REWRITE_REASON }]
   }
-  if (scope.governancePolicy !== 'approval' && isRewritableBotCommand(command, scope)) {
-    return [{ answer: 'refuse', reason: BOT_COMMAND_REWRITE_REASON }]
+  const rewrite =
+    scope.governancePolicy === 'approval' ? null : botCommandRewriteReason(command, scope)
+  if (rewrite) {
+    return [{ answer: 'refuse', reason: rewrite }]
   }
   const deleted = deletedOwnFiles(command, action.cwd, scope)
   if (deleted) {

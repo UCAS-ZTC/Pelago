@@ -87,8 +87,8 @@ export function buildPelagoHierarchyCommandHints(input: {
       )
     } else {
       hints.push(
-        `- **Dispatch directives downward**: \`${BOT_ORCA_CLI} bot dispatch --to <subordinate|dept:Name> --title "<task>" --body "<details>" [--criteria "<done check>"] [--batch <batch-id> --expected-count <N> --notify each|batch_all|fail_fast_cancel] [--grant manage_own_rules,manage_own_soul]\` (pass \`--expected-count <N>\` for multi-task fan-out batches; use \`--notify fail_fast_cancel\` to abort active siblings and short-circuit wake immediately on any failure/escalation). Pelago's delegation ledger and event engine automatically track every \`bot dispatch\` and wake you upon completion, failure, or stall — never poll subordinates, never duplicate a \`bot dispatch\` into \`bot item add\` / \`bot item link\`, and invoke each \`${BOT_ORCA_CLI} bot ...\` command as ONE single standalone \`run_shell\` call (never chain commands with \`&&\`, \`;\`, or \`|\`).`,
-        `- **Supervise & accept/reject**: \`${BOT_ORCA_CLI} bot delegation list\`, \`${BOT_ORCA_CLI} bot delegation accept --id <D-xxx>\` (or \`--batch <batch-id>\` for reported batch items), \`${BOT_ORCA_CLI} bot delegation reject --id <D-xxx> --feedback "<reason>"\`, \`${BOT_ORCA_CLI} bot delegation cancel --id <D-xxx>\`.`
+        `- **Dispatch directives downward**: \`${BOT_ORCA_CLI} bot dispatch --to <subordinate|dept:Name> --title "<task>" (--body "<details>" | --body-file <path>) [--criteria "<done check>"] [--batch <batch-id> --expected-count <N> --notify each|batch_all|fail_fast_cancel] [--grant manage_own_rules,manage_own_soul]\` (pass \`--expected-count <N>\` for multi-task fan-out batches; use \`--notify fail_fast_cancel\` to abort active siblings and short-circuit wake immediately on any failure/escalation). Pelago's delegation ledger and event engine automatically track every \`bot dispatch\` and wake you upon completion, failure, or stall — never poll subordinates, never duplicate a \`bot dispatch\` into \`bot item add\` / \`bot item link\`, and invoke each \`${BOT_ORCA_CLI} bot ...\` command as ONE single standalone \`run_shell\` call (never chain commands with \`&&\`, \`;\`, or \`|\`).`,
+        `- **Supervise & accept/reject**: \`${BOT_ORCA_CLI} bot delegation list\`, \`${BOT_ORCA_CLI} bot delegation accept --id <D-xxx>\` (or \`--batch <batch-id>\` for reported batch items), \`${BOT_ORCA_CLI} bot delegation reject --id <D-xxx> (--feedback "<reason>" | --feedback-file <path>)\`, \`${BOT_ORCA_CLI} bot delegation cancel --id <D-xxx>\`.`
       )
     }
   }
@@ -173,7 +173,7 @@ export function buildPelagoHierarchyCommandHints(input: {
       )
     } else {
       hints.push(
-        `- **Report upward when finishing a directive**: \`${BOT_ORCA_CLI} bot report --delegation <D-xxx> --summary "<deliverable>" [--deliverables "<abs-path1,abs-path2>"] [--artifacts "<art_id1,art_id2>"]\` (run as ONE standalone command without \`&&\`/\`;\` and without shell-quoted JSON; write detailed/structured data into shared deliverable files and attach them via \`--deliverables\`).`,
+        `- **Report upward when finishing a directive**: \`${BOT_ORCA_CLI} bot report --delegation <D-xxx> (--summary "<deliverable>" | --summary-file <path>) [--deliverables "<abs-path1,abs-path2>"] [--artifacts "<art_id1,art_id2>"]\` (run as ONE standalone command without \`&&\`/\`;\` and without shell-quoted JSON; write detailed/structured data into shared deliverable files and attach them via \`--deliverables\`).`,
         `- **Escalate blockers upward (do not spam ${inlineUntrusted(terms.ownerLabel)} directly)**: \`${BOT_ORCA_CLI} bot escalate --reason "<why blocked>" [--delegation <D-xxx>] [--severity warn|blocker]\`.`
       )
     }

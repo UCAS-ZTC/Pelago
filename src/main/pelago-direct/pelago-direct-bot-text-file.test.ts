@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, realpath, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import { isRewritableBotCommand } from './pelago-direct-bot-command-rewrite'
+import { botCommandRewriteReason } from './pelago-direct-bot-command-rewrite'
 import { isGovernedBotCommand, textFileRefusal } from './pelago-direct-bot-text-file'
 
 const scope = { actsForOwner: true, launchDirectory: 'D:/data/.orca/bots/bot-2' }
@@ -28,13 +28,13 @@ it('allows doubled backslashes and sends line breaks, curly quotes, or cmd metac
     )
   ).toBe(true)
   expect(
-    isRewritableBotCommand(
+    botCommandRewriteReason(
       'pelago bot item add --title "x" --description "D:\\\\Desktop\\\\a.md" --status planned',
       scope
     )
-  ).toBe(false)
+  ).toBeNull()
   for (const text of ['one\n\ntwo', '他说“好”', 'A & B']) {
-    expect(isRewritableBotCommand(`pelago bot item add --title "x" --description "${text}" --status planned`, scope)).toBe(true)
+    expect(botCommandRewriteReason(`pelago bot item add --title "x" --description "${text}" --status planned`, scope)).toContain('characters that are not allowed')
   }
 })
 

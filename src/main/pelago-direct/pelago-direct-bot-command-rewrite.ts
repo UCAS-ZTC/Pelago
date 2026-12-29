@@ -2,6 +2,7 @@
 // cannot judge that, so the model is told how to write it. The command is never run in its repaired form.
 import { isSafeSingleGovernedBotCommand } from './pelago-direct-bot-report-command'
 import { isGovernedBotCommand } from './pelago-direct-bot-text-file'
+import { parseGovernedTokens } from './pelago-direct-command-tokenizer'
 import { PELAGO_KEPT_SECRET_REFS_IN_TEXT } from '../../shared/ztc-bots/pelago-company-tool'
 import { isEmployeeToolCommand } from './pelago-direct-engine-commands'
 import type { DirectReadScope } from './pelago-direct-plain-read'
@@ -20,15 +21,49 @@ function withoutUnsafeText(command: string): string {
     .replace(/[&|<>^!$%\u2018-\u201f\u2032\u2033]/g, '')
 }
 
-export function isRewritableBotCommand(command: string, scope?: DirectReadScope): boolean {
-  return (
-    !NON_REWRITABLE_INJECTION_RE.test(command) &&
-    !isGoverned(command, scope) &&
-    isGoverned(withoutUnsafeText(command), scope)
-  )
+/** `--body Check the list` reads as the text `Check` and two stray words: the command with such texts in quotes,
+ *  or null when that is not what is wrong with it. */
+function withLooseTextsQuoted(command: string): string | null {
+  const tokens = parseGovernedTokens(command.replace(/[()[\]{}*?#~]/g, ''))
+  if (!tokens) {
+    return null
+  }
+  const parts: string[] = []
+  let hasLooseText = false
+  for (let i = 0; i < tokens.length; i += 1) {
+    const { text, wasQuoted } = tokens[i]!
+    parts.push(wasQuoted ? `"${text}"` : text)
+    if (wasQuoted || !text.startsWith('--') || text.includes('=')) {
+      continue
+    }
+    const words: string[] = []
+    while (i + 1 < tokens.length && !tokens[i + 1]!.wasQuoted && !tokens[i + 1]!.text.startsWith('--')) {
+      words.push(tokens[(i += 1)]!.text)
+    }
+    if (words.length > 0) {
+      hasLooseText ||= words.length > 1
+      parts.push(`"${words.join(' ')}"`)
+    }
+  }
+  return hasLooseText ? parts.join(' ') : null
 }
 
-export const BOT_COMMAND_REWRITE_REASON =
+/** How to write a command that nobody has to be asked about; null when that is not what stops it. */
+export function botCommandRewriteReason(command: string, scope?: DirectReadScope): string | null {
+  if (NON_REWRITABLE_INJECTION_RE.test(command) || isGoverned(command, scope)) {
+    return null
+  }
+  if (isGoverned(withoutUnsafeText(command), scope)) {
+    return BOT_COMMAND_REWRITE_REASON
+  }
+  const quoted = withLooseTextsQuoted(command)
+  return quoted !== null && isGoverned(quoted, scope) ? BOT_COMMAND_QUOTES_REASON : null
+}
+
+const BOT_COMMAND_QUOTES_REASON =
+  'Nothing was run. This command needs no owner approval, but a text in it has spaces and no quotes around it, so only its first word would arrive. Put double quotes around each text, or write the text to a file in your folder and pass it with --...-file or --from, then run it again.'
+
+const BOT_COMMAND_REWRITE_REASON =
   'Nothing was run. This command needs no owner approval, but its text has characters that are not allowed (& | < > ^ ! $ %, backticks, curly quotes, or line breaks). Write the text to a file in your folder and pass it with --...-file or --from, or rewrite the command on one line without those characters, then run it again.'
 
 const OWN_TOOL_COMMAND_RE =

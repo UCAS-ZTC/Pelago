@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { companyToolCommandRedirect, isRewritableBotCommand } from './pelago-direct-bot-command-rewrite'
+import { companyToolCommandRedirect, botCommandRewriteReason } from './pelago-direct-bot-command-rewrite'
 import { isEmployeeToolCommand } from './pelago-direct-engine-commands'
 
 const raw = String.raw
@@ -30,11 +30,11 @@ it('takes nothing for a path that a shell could read as more', () => {
 
 it('allows balanced escaped quotes in queries while still rewriting forbidden cmd metachars', () => {
   expect(isEmployeeToolCommand(raw`pelago bot web search --query "\"Yunnan coffee\" price" --max 8`)).toBe(true)
-  expect(isRewritableBotCommand(raw`pelago bot web search --query "\"Yunnan coffee\" price" --max 8`)).toBe(false)
-  expect(isRewritableBotCommand(raw`pelago bot web search --query "coffee & tea" --max 8`)).toBe(true)
+  expect(botCommandRewriteReason(raw`pelago bot web search --query "\"Yunnan coffee\" price" --max 8`)).toBeNull()
+  expect(botCommandRewriteReason(raw`pelago bot web search --query "coffee & tea" --max 8`)).toContain('characters that are not allowed')
   expect(isEmployeeToolCommand(raw`pelago bot web search --query "\" ; rm -rf x \"" --max 8`)).toBe(false)
-  expect(isRewritableBotCommand(raw`pelago bot web search --query "a" ; rm -rf x`)).toBe(false)
-  expect(isRewritableBotCommand('pelago bot web search --query "a"')).toBe(false)
+  expect(botCommandRewriteReason(raw`pelago bot web search --query "a" ; rm -rf x`)).toBeNull()
+  expect(botCommandRewriteReason('pelago bot web search --query "a"')).toBeNull()
 })
 
 describe('a tool of the company typed as a command', () => {

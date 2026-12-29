@@ -23,6 +23,7 @@ import {
   readableFolders
 } from '../pelago-direct/pelago-direct-plain-read'
 import { isStrictReadOnlyShellCommand } from '../pelago-direct/pelago-direct-readonly-shell'
+import { searchedPlaces } from './employee-shell-searches'
 
 type LookScope = DirectReadScope & {
   platform?: NodeJS.Platform
@@ -91,17 +92,32 @@ function lookPart(
   if (isStrictReadOnlyShellCommand(part, { actsForOwner: true }) || isShortSleepCommand(part)) {
     return { folder, paths: [] }
   }
-  const [first, ...rest] = tokenizeStrictSingleCommand(part.replaceAll('\\', '/')) ?? []
+  const tokens = tokenizeStrictSingleCommand(part.replaceAll('\\', '/')) ?? []
+  const [first, ...rest] = tokens
   if (!first || first.wasQuoted) {
     return null
+  }
+  const searched = searchedPlaces(tokens)
+  if (searched !== null) {
+    const folders = lookFolders(scope)
+    const places = searched.map((word) => pathInFolders(word, folder, folders))
+    // One of these folders as a whole holds nothing the search would show that may not be seen.
+    const mayBeSearched = (path: string): boolean =>
+      folders.some((entry) => within(entry.replaceAll('\\', '/'), path)) || !isProtectedDirectRead(path, scope)
+    return places.every((path) => path !== null && mayBeSearched(path))
+      ? { folder, paths: places.flatMap((path) => (path === null ? [] : [path])) }
+      : null
   }
   const program = first.text.toLowerCase().replace(/\.exe$/, '')
   if (SAYS.has(program)) {
     return { folder, paths: [] }
   }
-  const words = rest.map(({ text }) => text).filter((word) => !PLAIN_SWITCH_RE.test(word))
-  // PowerShell reads `a,b` as two files.
-  if (words.some((word) => word.startsWith('-') || word.includes(','))) {
+  // PowerShell reads `a,b` as two files: each of them has to be one that may be seen.
+  const words = rest
+    .map(({ text }) => text)
+    .filter((word) => !PLAIN_SWITCH_RE.test(word))
+    .flatMap((word) => word.split(','))
+  if (words.some((word) => word.startsWith('-'))) {
     return null
   }
   const paths = words.map((word) => pathInFolders(word, folder, lookFolders(scope)))

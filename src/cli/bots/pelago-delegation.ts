@@ -8,6 +8,7 @@ import {
   type PelagoDelegationGrantScope
 } from '../../shared/ztc-bots/pelago-org-schema'
 import { getBooleanFlag, getOptionalStringFlag } from '../arguments/flags'
+import { getTextOrFileFlag } from '../arguments/text-or-file-flag'
 import type { CommandHandler } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
@@ -62,14 +63,14 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
   'bot dispatch': async ({ flags, client, json }) => {
     const toBot = getOptionalStringFlag(flags, 'to')?.trim()
     const title = getOptionalStringFlag(flags, 'title')?.trim()
-    const body = getOptionalStringFlag(flags, 'body')?.trim()
+    const body = getTextOrFileFlag(flags, 'body')
     if (!toBot || !title || !body) {
       throw new RuntimeClientError(
         'invalid_argument',
-        'Required: --to <subordinate> --title <str> --body <str>'
+        'Required: --to <subordinate> --title <str> and --body <str> or --body-file <path>'
       )
     }
-    const criteria = getOptionalStringFlag(flags, 'criteria')?.trim()
+    const criteria = getTextOrFileFlag(flags, 'criteria')
     const batchId = getOptionalStringFlag(flags, 'batch')?.trim()
     const expectedCountRaw = getOptionalStringFlag(flags, 'expected-count')?.trim()
     let expectedCount: number | undefined
@@ -155,9 +156,9 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
   },
 
   'bot report': async ({ flags, client, json }) => {
-    const summary = getOptionalStringFlag(flags, 'summary')?.trim()
+    const summary = getTextOrFileFlag(flags, 'summary')
     if (!summary) {
-      throw new RuntimeClientError('invalid_argument', 'Missing --summary <deliverable>')
+      throw new RuntimeClientError('invalid_argument', 'Missing --summary <deliverable> or --summary-file <path>')
     }
     const delegationId = getOptionalStringFlag(flags, 'delegation')?.trim()
     const result = parseJsonObject(getOptionalStringFlag(flags, 'result-json'), '--result-json')
@@ -213,9 +214,9 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
   },
 
   'bot escalate': async ({ flags, client, json }) => {
-    const reason = getOptionalStringFlag(flags, 'reason')?.trim()
+    const reason = getTextOrFileFlag(flags, 'reason')
     if (!reason) {
-      throw new RuntimeClientError('invalid_argument', 'Missing --reason <blocker>')
+      throw new RuntimeClientError('invalid_argument', 'Missing --reason <blocker> or --reason-file <path>')
     }
     const delegationId = getOptionalStringFlag(flags, 'delegation')?.trim()
     const severity = getOptionalStringFlag(flags, 'severity')?.trim()
@@ -269,7 +270,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
     if (!delegationId) {
       throw new RuntimeClientError('invalid_argument', 'Missing --id <D-xxx>')
     }
-    const feedback = getOptionalStringFlag(flags, 'feedback')?.trim()
+    const feedback = getTextOrFileFlag(flags, 'feedback')
     const res = await callBots<{ delegation: PelagoDelegationRecord }>(
       client,
       'bots.delegation.action',
@@ -287,7 +288,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
     if (!delegationId) {
       throw new RuntimeClientError('invalid_argument', 'Missing --id <D-xxx>')
     }
-    const feedback = getOptionalStringFlag(flags, 'feedback')?.trim()
+    const feedback = getTextOrFileFlag(flags, 'feedback')
     const res = await callBots<{ delegation: PelagoDelegationRecord }>(
       client,
       'bots.delegation.action',

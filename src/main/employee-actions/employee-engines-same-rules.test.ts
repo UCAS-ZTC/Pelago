@@ -26,6 +26,8 @@ type Action = {
 
 const NO_FILE_TOOL = 'Pelago Direct sends its model to a file tool; here the look itself runs'
 const NO_REWRITE = 'nobody is asked about a look that is only written badly; the rules text says how to write it'
+const WIDE_SEARCH = 'Pelago Direct sends its model to its own search; here it could show what must stay hidden, so the owner is asked'
+const NO_QUOTES = 'nobody is asked about a command that is only written badly; the reason says how to write it'
 const DELETE_SAVED = 'Pelago Direct sends its model to delete_file; here the content is saved first and the command runs'
 const GIT_CONTENT = 'Pelago Direct leaves secret files out of what git shows; a command another engine runs cannot be changed'
 const OWN_WAY = 'the command is what the native tool is on Pelago Direct'
@@ -55,6 +57,15 @@ const ACTIONS: readonly Action[] = [
   command('pelago bot item add --title "Call Ben" --description-file notes.md --json', ['runs', 'runs', 'sheet']),
   command('pelago bot item add --title "Call Ben" --description-file .env', ASKS),
   command('pelago bot item add --title "A > B"', ['refused', 'chat', 'sheet'], [['refused', 'refused', 'sheet'], NO_REWRITE]),
+  // Handing out, reporting and sending back: a longer text comes from a file
+  command('pelago bot dispatch --to Ben --title "Price list" --body "Make it" --timeout 60', ['runs', 'runs', 'sheet'], [RUNS, OWN_WAY]),
+  command('pelago bot dispatch --to Ben --title "Price list" --body-file notes.md --criteria-file notes.md', ['runs', 'runs', 'sheet'], [RUNS, OWN_WAY]),
+  command('pelago bot dispatch --to Ben --title "Price list" --body-file .env', ASKS),
+  command('pelago bot report --delegation D-1 --summary-file notes.md', ['runs', 'runs', 'sheet'], [RUNS, OWN_WAY]),
+  command('pelago bot delegation reject --id D-1 --feedback-file notes.md', ['runs', 'runs', 'sheet'], [RUNS, OWN_WAY]),
+  command('pelago bot dispatch --to Ben --title Price list --body Use pelago bot doc read (twice) --notify each', ['refused', 'chat', 'sheet'], [['refused', 'refused', 'sheet'], NO_QUOTES]),
+  command('pelago bot report --summary Done; git push', ASKS),
+  command('pelago bot report --summary All done && git push', ASKS),
   command('pelago bot escalate --reason "No access"', ['runs', 'runs', 'sheet'], [RUNS, OWN_WAY]),
   command('pelago orchestration send --to bot:Ben --type question --subject Hi --body Hello', REFUSED, [
     RUNS,
@@ -94,6 +105,24 @@ const ACTIONS: readonly Action[] = [
     [RUNS, NO_FILE_TOOL]
   ),
   command('Start-Sleep -Seconds 20; Get-Content notes.md', ASKS, [RUNS, NO_FILE_TOOL]),
+  // Finding files and words in them
+  command('rg --files', REFUSED, [RUNS, NO_FILE_TOOL]),
+  command('rg --files memory', REFUSED, [RUNS, NO_FILE_TOOL]),
+  command('rg -l price .', REFUSED, [RUNS, NO_FILE_TOOL]),
+  command('rg -n -i "price list" -g "*.md" memory', REFUSED, [RUNS, NO_FILE_TOOL]),
+  command('rg -n price notes.md', REFUSED, [RUNS, NO_FILE_TOOL]),
+  command('Get-ChildItem -LiteralPath memory,plans -File | Select-Object FullName,Length', ASKS, [RUNS, NO_FILE_TOOL]),
+  command('rg -n price .', REFUSED, [ASKS, WIDE_SEARCH]),
+  command('rg -n price -g "*.json" .', REFUSED, [ASKS, WIDE_SEARCH]),
+  command('rg --files --hidden', REFUSED, [ASKS, WIDE_SEARCH]),
+  command('rg -uu price notes.md', REFUSED, [ASKS, WIDE_SEARCH]),
+  command('rg --pre cat price notes.md', ASKS),
+  command('rg -v price notes.md', REFUSED, [ASKS, WIDE_SEARCH]),
+  command('rg password notes.md', REFUSED, [ASKS, WIDE_SEARCH]),
+  command('rg -n price .env', REFUSED, [ASKS, WIDE_SEARCH]),
+  command('rg -n price ../../../outside.txt', ASKS),
+  command('grep -rn price .', REFUSED, [ASKS, WIDE_SEARCH]),
+  command('Get-Content notes.md,../../../outside.txt', ASKS),
   command('sleep 5; rm -rf memory', ASKS),
   command('cat notes.md | xargs rm', ASKS),
   command('Get-ChildItem | Select-Object { Remove-Item notes.md }', ASKS),
