@@ -1,6 +1,6 @@
 // How Excel treats values: conversions, comparison and the conditions of SUMIF and COUNTIF.
 
-export type ExcelErrorCode = '#DIV/0!' | '#VALUE!' | '#NUM!'
+export type ExcelErrorCode = '#DIV/0!' | '#VALUE!' | '#NUM!' | '#REF!' | '#NAME?' | '#N/A' | '#NULL!'
 export class ExcelError {
   constructor(readonly code: ExcelErrorCode) {}
 }

@@ -160,7 +160,6 @@ export async function execDirectReadFile(
   let documentMap: string | undefined
   let ocrNotice: string | undefined
   let truncationNotice: string | undefined
-  let isMultiSectionDoc = false
   let docTruncated = false
 
   if (isRichDoc) {
@@ -204,7 +203,6 @@ export async function execDirectReadFile(
     }
     content = parsedDoc.text
     documentMap = parsedDoc.documentMap
-    isMultiSectionDoc = (parsedDoc.pageCount ?? 1) > 1
     docTruncated = parsedDoc.truncated === true
     if (docTruncated) {
       truncationNotice =
@@ -293,11 +291,7 @@ export async function execDirectReadFile(
   if (start > total) {
     return withFence({ text: `${displayPath}: start_line ${start} is beyond EOF (${total} lines).`, isError: false })
   }
-  const showMap = Boolean(
-    documentMap && isRichDoc &&
-      (isMultiSectionDoc || docTruncated || Buffer.byteLength(content, 'utf8') > 8_000 ||
-        ocrNotice || sheetName || startPage !== undefined || endPage !== undefined || total > 60)
-  )
+  const showMap = Boolean(documentMap && isRichDoc)
   const combinedNotice = [ocrNotice, truncationNotice].filter(Boolean).join('\n') || undefined
   if (showMap || Buffer.byteLength(content, 'utf8') > SAFE_READ_OUTPUT_BUDGET_BYTES) {
     return withFence({

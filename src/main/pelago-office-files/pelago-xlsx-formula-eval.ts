@@ -2,7 +2,7 @@
 import { cellName, type SheetInput } from './pelago-xlsx-cells'
 import { conditionalTotal } from './pelago-xlsx-formula-conditions'
 import { applyOperator, totalOf } from './pelago-xlsx-operators'
-import { parseFormula, type FormulaNode } from './pelago-xlsx-formula-parser'
+import { parseFormulaOrSkip, type FormulaNode } from './pelago-xlsx-formula-parser'
 import type { FormulaRange } from './pelago-xlsx-formula-tokens'
 import { OfficeInputError } from './pelago-office-xml'
 import {
@@ -30,8 +30,9 @@ export type FormulaCell = {
   value: Exclude<CellValue, null> | undefined
 }
 
-type Entry = FormulaCell & { node: FormulaNode; state: 'new' | 'busy' | 'done' }
+type Entry = FormulaCell & { node: FormulaNode | null; state: 'new' | 'busy' | 'done' }
 type CallNode = Extract<FormulaNode, { kind: 'call' }>
+type EvalOptions = { tolerateErrors?: boolean; cachedValues?: ReadonlyMap<string, Exclude<CellValue, null>> }
 
 class ChainTooLong extends Error {}
 
@@ -42,22 +43,28 @@ class WorkbookCalculator {
   private visits = 0
   private depth = 0
 
-  constructor(private readonly sheets: readonly SheetInput[]) {
+  constructor(
+    private readonly sheets: readonly SheetInput[],
+    private readonly options: EvalOptions = {}
+  ) {
     const sheetNames = sheets.map((sheet) => sheet.name)
     sheets.forEach((sheet, sheetIndex) =>
       sheet.rows.forEach((cells, row) =>
         cells.forEach((cell, column) => {
-          if (cell.kind === 'formula') {
-            const place = { sheet: sheetIndex, sheetNames, cell: cellName(row, column) }
-            this.entries.set(`${sheetIndex}:${row}:${column}`, {
-              ...parseFormula(cell.source, place),
-              sheet: sheetIndex,
-              row,
-              column,
-              value: undefined,
-              state: 'new'
-            })
+          const key = `${sheetIndex}:${row}:${column}`
+          if (cell.kind !== 'formula' || options.cachedValues?.has(key)) {
+            return
           }
+          const place = { sheet: sheetIndex, sheetNames, cell: cellName(row, column) }
+          const parsed = parseFormulaOrSkip(cell.source, place, options.tolerateErrors === true)
+          this.entries.set(key, {
+            ...parsed,
+            sheet: sheetIndex,
+            row,
+            column,
+            value: undefined,
+            state: parsed.node ? 'new' : 'done'
+          })
         })
       )
     )
@@ -82,16 +89,13 @@ class WorkbookCalculator {
 
   private calculate(entry: Entry): void {
     if (entry.state === 'busy') {
+      if (this.options.tolerateErrors) { throw new CannotEvaluate() }
       throw new OfficeInputError(
         `Formula in sheet "${this.sheets[entry.sheet]!.name}" cell ${cellName(entry.row, entry.column)} (=${entry.text.slice(0, 80)}) refers to itself. Leave its own cell out of the range.`
       )
     }
-    if (entry.state === 'done') {
-      return
-    }
-    if (this.depth >= MAX_CALL_DEPTH) {
-      throw new ChainTooLong()
-    }
+    if (entry.state === 'done' || !entry.node) { return }
+    if (this.depth >= MAX_CALL_DEPTH) { throw new ChainTooLong() }
     entry.state = 'busy'
     this.depth += 1
     try {
@@ -99,9 +103,7 @@ class WorkbookCalculator {
       entry.state = 'done'
     } catch (error) {
       entry.state = error instanceof ChainTooLong ? 'new' : 'done'
-      if (!(error instanceof CannotEvaluate)) {
-        throw error
-      }
+      if (!(error instanceof CannotEvaluate)) { throw error }
     } finally {
       this.depth -= 1
     }
@@ -126,11 +128,14 @@ class WorkbookCalculator {
     if (input.kind !== 'formula') {
       return input.value
     }
-    const entry = this.entries.get(`${sheet}:${row}:${column}`)!
-    this.calculate(entry)
-    if (entry.value === undefined) {
-      throw new CannotEvaluate()
+    const key = `${sheet}:${row}:${column}`
+    if (this.options.cachedValues?.has(key)) {
+      return this.options.cachedValues.get(key)!
     }
+    const entry = this.entries.get(key)
+    if (!entry) { throw new CannotEvaluate() }
+    this.calculate(entry)
+    if (entry.value === undefined) { throw new CannotEvaluate() }
     return entry.value
   }
 
@@ -302,8 +307,11 @@ export type CalculatedWorkbook = {
   textNumbers: { sheet: string; cell: string }[]
 }
 
-export function calculateWorkbook(sheets: readonly SheetInput[]): CalculatedWorkbook {
-  const calculator = new WorkbookCalculator(sheets)
+export function calculateWorkbook(
+  sheets: readonly SheetInput[],
+  options?: EvalOptions
+): CalculatedWorkbook {
+  const calculator = new WorkbookCalculator(sheets, options)
   calculator.calculateAll()
   return {
     cells: calculator.entries,

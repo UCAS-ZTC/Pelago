@@ -1,5 +1,10 @@
 // Writes an Excel workbook (.xlsx) from rows of values, without any other program.
 import {
+  collectWrittenFormulaRefWarnings,
+  type XlsxFormulaRefWarning
+} from './pelago-xlsx-ref-warnings'
+export type { XlsxFormulaRefWarning }
+import {
   cellName,
   columnLetters,
   readSheets,
@@ -46,6 +51,7 @@ export type XlsxResult = {
   sheets: { name: string; rows: number; columns: number }[]
   formulas: XlsxFormulaReport[]
   textNumbers: { sheet: string; cell: string }[]
+  formulaRefWarnings: XlsxFormulaRefWarning[]
 }
 
 class SharedStrings {
@@ -210,6 +216,7 @@ export function buildXlsxFromSheets(rawSheets: unknown, options: { now?: Date } 
   const sheets = readSheets(rawSheets)
   const calculated = calculateWorkbook(sheets)
   const formulas = reportFormulas(sheets, calculated.cells.values())
+  const formulaRefWarnings = collectWrittenFormulaRefWarnings(sheets, calculated.cells)
   const styles = new XlsxStyleTable()
   const strings = new SharedStrings()
   const sheetParts = sheets.map((sheet, index) => ({
@@ -267,6 +274,7 @@ export function buildXlsxFromSheets(rawSheets: unknown, options: { now?: Date } 
       columns: columnCount
     })),
     formulas,
-    textNumbers: calculated.textNumbers
+    textNumbers: calculated.textNumbers,
+    formulaRefWarnings
   }
 }

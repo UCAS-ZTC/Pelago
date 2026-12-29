@@ -2,6 +2,11 @@
 import { clampUtf8TextPrefix } from '../../shared/text/utf8-byte-limits'
 import type { PelagoExtractionMethod } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { PdfOutlineItem, PdfPageLineRange } from '../google/google-pdf-text-worker-protocol'
+import {
+  formatDocxPageSummary,
+  formatDocxStatsLine,
+  type DocxMetrics
+} from './pelago-docx-format'
 
 export type DocxHeadingEntry = {
   level: number
@@ -199,15 +204,22 @@ export function formatXlsxDocumentMap(args: {
   return lines.join('\n')
 }
 
-/** Formats a lightweight DOCX Document Map listing detected headings and 1-based line numbers. */
+/** Formats a lightweight DOCX Document Map listing page count, structure counts, and 1-based headings. */
 export function formatDocxDocumentMap(args: {
   label: string
   totalLines: number
   headings: readonly DocxHeadingEntry[]
+  metrics?: DocxMetrics
 }): string {
   const lines = [
     `[Document Map · DOCX] ${args.label} — ${args.totalLines} extracted line(s)`
   ]
+  if (args.metrics) {
+    lines.push(
+      `Pages: ${formatDocxPageSummary(args.metrics)}`,
+      `Stats: ${formatDocxStatsLine(args.metrics)}`
+    )
+  }
   if (args.headings.length > 0) {
     lines.push('Headings:')
     for (const h of args.headings.slice(0, 40)) {

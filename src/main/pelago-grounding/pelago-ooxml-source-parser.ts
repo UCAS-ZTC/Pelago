@@ -14,6 +14,7 @@ import {
 } from './pelago-ooxml-xml-scan'
 import { openOoxmlZipArchive } from './pelago-ooxml-zip'
 
+import { analyzeDocxParts, type DocxMetrics } from './pelago-docx-metrics'
 import { isPptxFilePath } from './pelago-pptx-source-parser'
 
 export { decodeXmlEntities, extractXmlAttr } from './pelago-ooxml-xml-scan'
@@ -193,6 +194,7 @@ export function extractDocxGroundingSource(
   rawFileSha256: string
   truncated?: boolean
   documentMap?: string
+  docxMetrics?: DocxMetrics
 } {
   const zip = openOoxmlZipArchive(data, label)
   const docXml = zip.readXmlEntry('word/document.xml')
@@ -263,15 +265,23 @@ export function extractDocxGroundingSource(
     }
   }
 
-  const documentMap =
-    headings.length > 0 || lineCount > 80 || truncated
-      ? formatDocxDocumentMap({ label, totalLines: lineCount, headings })
-      : undefined
+  const docxMetrics = analyzeDocxParts({
+    docXml,
+    stylesXml: zip.readXmlEntry('word/styles.xml'),
+    appXml: zip.readXmlEntry('docProps/app.xml')
+  })
+  const documentMap = formatDocxDocumentMap({
+    label,
+    totalLines: lineCount,
+    headings,
+    metrics: docxMetrics
+  })
   return {
     text: lines.join('\n'),
     mediaType: DOCX_MEDIA_TYPE,
     rawFileSha256: sha256Buffer(data),
     ...(truncated ? { truncated: true } : {}),
-    ...(documentMap ? { documentMap } : {})
+    documentMap,
+    docxMetrics
   }
 }

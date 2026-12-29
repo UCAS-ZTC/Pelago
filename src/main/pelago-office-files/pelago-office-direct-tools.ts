@@ -4,6 +4,11 @@ import type {
   DirectToolRunContext
 } from '../pelago-direct/pelago-direct-tool-runner'
 import { describeTextLength } from '../pelago-direct/pelago-direct-text-length'
+import {
+  analyzeDocxBytes,
+  formatDocxPageSummary,
+  formatDocxWordCount
+} from '../pelago-grounding/pelago-docx-metrics'
 import { buildDocxFromMarkdown } from './pelago-docx-writer'
 import { readOfficePath, writeOfficeFile } from './pelago-office-file-output'
 import { OfficeInputError } from './pelago-office-xml'
@@ -27,6 +32,7 @@ export async function execDirectCreateDocument(
   const title = typeof args.title === 'string' ? args.title : undefined
   const document = buildDocxFromMarkdown(args.markdown, { title })
   const saved = await writeOfficeFile(ctx, path, document.bytes)
+  const metrics = analyzeDocxBytes(document.bytes, saved.displayPath)
   const parts = [
     ...(document.headings > 0 ? [count(document.headings, 'heading')] : []),
     ...(document.tables > 0 ? [count(document.tables, 'table')] : [])
@@ -36,7 +42,7 @@ export async function execDirectCreateDocument(
       ? `\n${count(document.unusableLinks, 'link')} became plain text: only http, https and mailto addresses work in the file.`
       : ''
   return {
-    text: `${saved.created ? 'Created' : 'Replaced'} the Word document ${saved.displayPath} (${document.bytes.byteLength} bytes${parts.length > 0 ? `, ${parts.join(', ')}` : ''}; ${describeTextLength(document.plainText)}).${links}`,
+    text: `${saved.created ? 'Created' : 'Replaced'} the Word document ${saved.displayPath} (${document.bytes.byteLength} bytes${parts.length > 0 ? `, ${parts.join(', ')}` : ''}; Pages: ${formatDocxPageSummary(metrics)}; Body: ${formatDocxWordCount(metrics)}; ${describeTextLength(document.plainText)}).${links}`,
     isError: false
   }
 }
@@ -47,7 +53,7 @@ function describeFormula(formula: XlsxFormulaReport, isOnlySheet: boolean): stri
 }
 
 function describeWorkbook(workbook: XlsxResult): string[] {
-  const { formulas, textNumbers } = workbook
+  const { formulas, textNumbers, formulaRefWarnings } = workbook
   const isOnlySheet = workbook.sheets.length === 1
   const lines: string[] = []
   if (formulas.length > 0) {
@@ -76,6 +82,22 @@ function describeWorkbook(workbook: XlsxResult): string[] {
         .slice(0, MAX_REPORTED_PROBLEMS)
         .map(({ sheet, cell }) => `${sheet}!${cell}`)
         .join(', ')}. If they are amounts, send them without quotes and create the file again.`
+    )
+  }
+  if (formulaRefWarnings.length > 0) {
+    const shown = formulaRefWarnings
+      .slice(0, MAX_REPORTED_PROBLEMS)
+      .map(
+        (w) =>
+          `${isOnlySheet ? w.cell : `${w.sheet}!${w.cell}`} (${w.formula.slice(0, 60)}) -> ${w.refs.join(', ')}`
+      )
+      .join('; ')
+    const extra =
+      formulaRefWarnings.length > MAX_REPORTED_PROBLEMS
+        ? ` (+${formulaRefWarnings.length - MAX_REPORTED_PROBLEMS} more)`
+        : ''
+    lines.push(
+      `Warning: ${count(formulaRefWarnings.length, 'formula')} references empty or text cells: ${shown}${extra}. Check whether the cell addresses are right.`
     )
   }
   return lines
