@@ -27,8 +27,8 @@ const QUOTED = '"((?:[^"\\\\\\r\\n]|\\\\.)+)"|\'([^\'\\r\\n]+)\'|`([^`\\r\\n]+)`
 /** ASCII without spaces, up to a sign that ends the sentence. */
 const BARE = '([\\x21-\\x7e]+)'
 
-/** DB_PASSWORD, but not compass; exaApiKey as well as EXA_API_KEY. */
-const labelled = (label: string, before = '(?:[A-Za-z0-9]+[-_.])*'): RegExp =>
+/** DB_PASSWORD, but not compass; exaApiKey as well as EXA_API_KEY. The limits keep a long text fast. */
+const labelled = (label: string, before = '(?:[A-Za-z0-9]{1,40}[-_.]){0,8}'): RegExp =>
   new RegExp(`(?<![A-Za-z])${before}${label}["'\`]?${SAYS}(?:${QUOTED}|${BARE})`, 'gi')
 const PASSWORD_SAID = labelled(PASSWORD_LABEL)
 const KEY_SAID = labelled(KEY_LABEL, '[\\w.-]{0,40}?')
@@ -41,7 +41,7 @@ const PRIVATE_KEY = new RegExp(
   `-----BEGIN ([A-Z0-9 ]*)PRIVATE ${'KEY'}-----[\\s\\S]*?-----END \\1PRIVATE ${'KEY'}-----`,
   'g'
 )
-const URL_LOGIN = /\b[a-z][a-z0-9+.-]*:\/\/[^\s:@/"'<>]*:([^\s@/"'<>]+)@/gi
+const URL_LOGIN = /\b[a-z][a-z0-9+.-]{0,30}:\/\/[^\s:@/"'<>]*:([^\s@/"'<>]+)@/gi
 const BARE_LOGIN = /(?<![\w./:@-])([a-z_][\w.-]{0,31}):([^\s:@/"'<>]{4,})@(?=[A-Za-z0-9.-]+)/g
 const NOT_A_USER = /^(?:e?-?mail|mailto|contact|from|to|cc|bcc|https?|ssh|git)$/i
 const SSHPASS = /\bsshpass\s+-p\s*(?:"([^"\r\n]+)"|'([^'\r\n]+)'|(\S+))/g
@@ -55,6 +55,12 @@ const KNOWN_KEYS =
 
 const IPV4 = '(?:\\d{1,3}\\.){3}\\d{1,3}'
 const COMMON_USER = /^(?:root|admin|administrator|ubuntu|debian|centos|fedora|opc|ec2-user|user|agent|deploy)$/i
+
+/** `1.2.3.4:22:zhang:Abc123!`, `1.2.3.4----root----Abc123!`, `vps.example.com|22|root|Abc123!`, also inside a sentence. */
+const LISTED_LOGIN = new RegExp(
+  `(?<![\\w.-])(?:${IPV4}|(?:[a-z0-9-]{1,63}\\.)+[a-z]{2,24})(:|\\uff1a|\\||-{2,})(?:\\d{1,5}\\1)?([\\w.@-]{1,32}?)\\1([\\x21-\\x7e]{4,})`,
+  'gi'
+)
 
 const trimEnd = (value: string): string => value.replace(/[,;.)\]}>"'`]+$/, '')
 const looksMixed = (value: string): boolean =>
@@ -95,6 +101,15 @@ function collect(text: string): Span[] {
   add(BARE_LOGIN, 'password', (value, match) => isSecretValue(value, 4) && !NOT_A_USER.test(match[1]!))
   add(PASSWORD_SAID, 'password', (value) => isSecretValue(value, 4) && !value.includes('://'), 4)
   add(PASSWORD_BESIDE, 'password', (value) => isSecretValue(value, 6) && looksMixed(value), 1)
+  add(
+    LISTED_LOGIN,
+    'password',
+    (value, match) =>
+      isSecretValue(value, 4) &&
+      !value.includes('://') &&
+      (looksMixed(value) || (COMMON_USER.test(match[2]!) && !/^\d{1,5}$/.test(value))),
+    3
+  )
   add(SSHPASS, 'password', (value) => isSecretValue(value, 1))
   add(CURL_LOGIN, 'password', (value) => isSecretValue(value, 1))
   add(KEY_SAID, 'key', isKey, 4)
@@ -117,10 +132,14 @@ function loginLines(text: string): Span[] {
     const words = [...line.replace(/-{2,}/g, (dashes) => ' '.repeat(dashes.length)).matchAll(/[^\s|,:;\uff1a\uff0c]+/g)]
     const host = words.findIndex((word) => new RegExp(`^${IPV4}$`).test(word[0]))
     const user = words.findIndex((word, index) => index > host && COMMON_USER.test(word[0]))
-    if (host !== -1 && user !== -1 && words.length <= user + 2 && words[user + 1]) {
+    if (host !== -1 && user !== -1 && words[user + 1]) {
       const start = offset + words[user + 1]!.index
-      const value = text.slice(start, offset + line.length).trimEnd()
-      if (!/\s/.test(value) && isSecretValue(value, 4) && !/^\d{1,5}$/.test(value)) {
+      const rest = text.slice(start, offset + line.length).trimEnd()
+      const word = /^[\x21-\x7e]*/.exec(rest)![0]
+      // Where the sentence goes on, only a value that cannot be a word.
+      const isAlone = word === rest
+      const value = isAlone ? word : trimEnd(word)
+      if (isSecretValue(value, 4) && !/^\d{1,5}$/.test(value) && (isAlone || looksMixed(value))) {
         spans.push({ start, end: start + value.length, kind: 'password' })
       }
     }
