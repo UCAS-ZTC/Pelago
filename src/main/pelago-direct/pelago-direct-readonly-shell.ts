@@ -13,7 +13,23 @@ const ZERO_ARG_READONLY_CMDS = new Set(['pwd', 'whoami', 'hostname'])
  *  `%` in quotes, so the whole command is matched. */
 const CLOCK_READ_RE =
   /^(?:date(?: -u)?(?: (?:(?:\+"|"\+)[\w%:./ +-]+"|(?:\+'|'\+)[\w%:./ +-]+'|\+[\w%:./+-]+))?|get-date(?: -format (?:"[\w:./ +-]+"|'[\w:./ +-]+'|[\w:./+-]+))?)$/i
-const SAFE_GIT_READONLY_SUBCMDS = new Set(['status', 'log', 'diff', 'show', 'rev-parse', 'branch'])
+const SAFE_GIT_READONLY_SUBCMDS = new Set([
+  'status',
+  'log',
+  'diff',
+  'show',
+  'rev-parse',
+  'branch',
+  'ls-files',
+  'worktree',
+  'remote'
+])
+/** Subcommands that change something as soon as a word follows; only these forms list. */
+const GIT_LISTINGS: Readonly<Record<string, ReadonlySet<string>>> = {
+  worktree: new Set(['list', 'list --porcelain']),
+  // Not `-v`: an address may carry a password.
+  remote: new Set([''])
+}
 const EXTERNAL_TRIGGER_SAFE_GIT_SUBCMDS = new Set(['status', 'rev-parse', 'branch', 'log'])
 
 /**
@@ -54,6 +70,9 @@ export function isStrictReadOnlyShellCommand(
     if (sub === 'log') {
       return isAllowedExternalGitLogArgs(rest)
     }
+  }
+  if (Object.hasOwn(GIT_LISTINGS, sub)) {
+    return GIT_LISTINGS[sub]!.has(rest.join(' '))
   }
   if (sub === 'branch') {
     return rest.every(

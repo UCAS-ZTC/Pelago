@@ -21,6 +21,7 @@ import {
   OWN_FILE_DELETE_REDIRECT_REASON
 } from './pelago-direct-file-delete-command'
 import {
+  chainedReadsRedirectReason,
   directFileToolForReadCommand,
   directFileToolRedirectReason
 } from './pelago-direct-file-read-command'
@@ -78,8 +79,11 @@ function buildShellGovernanceProposal(
     scope.launchDirectory,
     readableFolders(scope)
   )
-  if (fileTool) {
-    return { mode: 'deny', reason: directFileToolRedirectReason(fileTool) }
+  const redirect = fileTool
+    ? directFileToolRedirectReason(fileTool)
+    : chainedReadsRedirectReason(rawCmd, { ...scope, folders: readableFolders(scope) })
+  if (redirect) {
+    return { mode: 'deny', reason: redirect }
   }
   if (isEmployeeHome(scope.launchDirectory) && isOwnFileDeleteCommand(rawCmd, scope)) {
     return { mode: 'deny', reason: OWN_FILE_DELETE_REDIRECT_REASON }
