@@ -295,7 +295,8 @@
         "checksPassed": "All checks passed.",
         "checksFailed": "Some checks did not pass.",
         "batchTotal": "{{count}} tasks in this batch",
-        "score": "Score: {{score}}"
+        "score": "Score: {{score}}",
+        "cost": "It cost about {{amount}}"
       },
       "did": {
         "ownFailure": "This employee had the problem, so they were not asked to look into it.",
@@ -313,8 +314,11 @@
         "pipeline": "The workflow was started.",
         "employeeGone": "That employee is no longer here. Choose another one in the rule.",
         "employeePaused": "{{name}} is paused and was not asked.",
-        "allRules": "All rules"
-      }
+        "allRules": "All rules",
+        "taskGone": "That scheduled task is no longer here. Choose another one in the rule.",
+        "workflowGone": "That workflow is no longer here. Choose another one in the rule."
+      },
+      "lastError": "Last time it failed: {{reason}}"
     },
     "shared": {
       "defaults": {

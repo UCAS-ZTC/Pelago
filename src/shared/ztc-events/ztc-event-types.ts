@@ -212,7 +212,7 @@ export type ZtcEventDispatchRecord = {
 }
 
 /** When each rule last did something, by rule id; a rule missing here has not in the kept history. */
-export type ZtcEventRuleLastRuns = Record<string, { at: number; ok: boolean }>
+export type ZtcEventRuleLastRuns = Record<string, { at: number; ok: boolean; error?: string }>
 
 export type ZtcEventTrace = {
   correlationId: string

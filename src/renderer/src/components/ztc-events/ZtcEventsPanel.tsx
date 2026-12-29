@@ -49,7 +49,7 @@ export function ZtcEventsPanel({
   const confirm = useConfirmationDialog()
   const isCompanyDesk = usePelagoTopBarMounted()
   const inShell = usePelagoCompanyDeskMounted()
-  const { rules, events, totalEvents, webhook, loading, error, refresh } = useZtcEventsData({
+  const { rules, lastRuns, events, totalEvents, webhook, loading, error, refresh } = useZtcEventsData({
     hostId,
     target,
     enabled: !offline
@@ -318,6 +318,7 @@ export function ZtcEventsPanel({
                     <ZtcEventRuleFlowCard
                       rule={rule}
                       botById={botById}
+                      lastError={lastRuns?.[rule.id]?.error}
                       confirmDelete={confirmDeleteId === rule.id}
                       busy={controlsDisabled}
                       onToggle={(checked) => void handleToggleRule(rule, checked)}

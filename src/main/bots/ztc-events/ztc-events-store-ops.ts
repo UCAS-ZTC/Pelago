@@ -233,12 +233,19 @@ export function listEventPageRows(
 export function latestRuleRunRows(db: SyncDatabase): ZtcEventRuleLastRuns {
   const rows = db
     .prepare(
-      `SELECT rule_id, status, MAX(started_at) AS at FROM event_dispatches
+      `SELECT rule_id, status, error, MAX(started_at) AS at FROM event_dispatches
        WHERE action_kind != 'guard' AND status != 'skipped' GROUP BY rule_id`
     )
     .all()
   return Object.fromEntries(
-    rows.map((row) => [String(row.rule_id), { at: Number(row.at), ok: row.status === 'ok' }])
+    rows.map((row) => [
+      String(row.rule_id),
+      {
+        at: Number(row.at),
+        ok: row.status === 'ok',
+        ...(typeof row.error === 'string' && row.error ? { error: row.error } : {})
+      }
+    ])
   )
 }
 

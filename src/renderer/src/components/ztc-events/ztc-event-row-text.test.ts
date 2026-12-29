@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { translateZh as t } from '@/i18n/catalog-translate.test-fixture'
+import { dispatchErrorWords } from './ztc-event-dispatch-words'
 import {
   eventResultPreview,
   eventSourceName,
@@ -99,6 +100,18 @@ describe('one line of the event history', () => {
     expect(preview({ error: 'upstream_stream_reset: closed' })).not.toContain('upstream')
     // A person's own words that mention a timeout stay as written.
     expect(preview({ error: '等待审批 timeout 了' })).toBe('等待审批 timeout 了')
+  })
+
+  it('says which step a workflow finished and what it cost', () => {
+    expect(preview({ ok: true, nodeTitle: '写初稿', iteration: 1 }, 'pipeline.step.completed')).toBe('写初稿')
+    expect(preview({ ok: true, costUsd: 0.00872 }, 'pipeline.run.completed')).toBe('大约花了 $0.0087')
+    expect(preview({ ok: true, costUsd: 1.234 }, 'pipeline.run.completed')).toBe('大约花了 $1.23')
+    expect(preview({ ok: true, costUsd: 0 }, 'pipeline.run.completed')).toBe('')
+  })
+
+  it('says what to do when a rule runs something that was deleted', () => {
+    expect(dispatchErrorWords('Automation not found.', t)).toBe('那个定时任务已经不在了。请在规则里换一个。')
+    expect(dispatchErrorWords('Pipeline not found: pipe_1', t)).toBe('那个工作流程已经不在了。请在规则里换一个。')
   })
 
   it('shows results of other programs as short facts', () => {

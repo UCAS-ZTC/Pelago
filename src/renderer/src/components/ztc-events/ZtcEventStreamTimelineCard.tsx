@@ -356,11 +356,6 @@ export function ZtcEventStreamTimelineCard({
                             {subject}
                           </span>
                         ) : null}
-                        {ev.depth > 0 ? (
-                          <span className="rounded bg-muted px-1 py-0.5 tabular-nums">
-                            {t('ztc.events.depthBadge', 'chain level {{depth}}', { depth: ev.depth })}
-                          </span>
-                        ) : null}
                       </span>
                       {preview ? (
                         <span

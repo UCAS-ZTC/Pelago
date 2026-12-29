@@ -2542,7 +2542,8 @@
         "checksPassed": "检查全部通过。",
         "checksFailed": "有检查没通过。",
         "batchTotal": "这一批共 {{count}} 个任务",
-        "score": "得分 {{score}}"
+        "score": "得分 {{score}}",
+        "cost": "大约花了 {{amount}}"
       },
       "did": {
         "ownFailure": "出问题的就是这位员工自己，所以没有叫他来查。",
@@ -2560,8 +2561,11 @@
         "pipeline": "流程已开始运行。",
         "employeeGone": "要叫的员工已经不在了，请在规则里重新选一位。",
         "employeePaused": "{{name}}已被暂停，没有叫到。",
-        "allRules": "全部规则"
-      }
+        "allRules": "全部规则",
+        "taskGone": "那个定时任务已经不在了。请在规则里换一个。",
+        "workflowGone": "那个工作流程已经不在了。请在规则里换一个。"
+      },
+      "lastError": "上次没有成功：{{reason}}"
     },
     "shared": {
       "hubTitle": "团队共享中心",

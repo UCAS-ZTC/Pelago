@@ -49,6 +49,14 @@ const SUMMARIES: readonly (readonly [RegExp, Words])[] = [
 
 const ERRORS: readonly (readonly [RegExp, Words])[] = [
   [
+    /^Automation not found/,
+    (_match, t) => t('ztc.events.did.taskGone', 'That scheduled task is no longer here. Choose another one in the rule.')
+  ],
+  [
+    /^Pipeline not found/,
+    (_match, t) => t('ztc.events.did.workflowGone', 'That workflow is no longer here. Choose another one in the rule.')
+  ],
+  [
     /^Target bot not found: /,
     (_match, t) => t('ztc.events.did.employeeGone', 'That employee is no longer here. Choose another one in the rule.')
   ],

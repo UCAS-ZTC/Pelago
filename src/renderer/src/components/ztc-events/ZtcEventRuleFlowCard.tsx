@@ -11,12 +11,14 @@ import type { Bot } from '../../../../shared/bot-types'
 import type { ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
 import { withCurrentShippedWords } from '../../../../shared/ztc-events/pelago-shipped-rule-words'
 import { summarizeZtcEventCondition } from './ztc-event-condition-summary'
+import { dispatchErrorWords } from './ztc-event-dispatch-words'
 import { ZtcEventRouteActionPill } from './ZtcEventRouteActionPill'
 import { translateEventTriggerLabel } from './ZtcEventRulePresets'
 
 export function ZtcEventRuleFlowCard({
   rule: saved,
   botById,
+  lastError,
   confirmDelete,
   busy,
   onToggle,
@@ -27,6 +29,8 @@ export function ZtcEventRuleFlowCard({
 }: {
   rule: ZtcEventRule
   botById: ReadonlyMap<string, Bot>
+  /** Why its last action failed; missing when it did not. */
+  lastError?: string
   confirmDelete: boolean
   busy: boolean
   onToggle: (enabled: boolean) => void
@@ -127,6 +131,13 @@ export function ZtcEventRuleFlowCard({
           </div>
           {rule.description ? (
             <p className="text-2xs break-words text-muted-foreground">{rule.description}</p>
+          ) : null}
+          {lastError ? (
+            <p className="text-2xs break-words text-destructive">
+              {t('ztc.events.lastError', 'Last time it failed: {{reason}}', {
+                reason: dispatchErrorWords(lastError, t)
+              })}
+            </p>
           ) : null}
         </div>
 

@@ -177,7 +177,18 @@ export function eventResultPreview(event: EventRow, t: Translate): string {
       ? t('ztc.events.result.checksPassed', 'All checks passed.')
       : t('ztc.events.result.checksFailed', 'Some checks did not pass.')
   }
-  const { total, score } = result
+  const { total, score, costUsd } = result
+  const step = eventTextAt(result, 'nodeTitle')
+  if (step) {
+    return clip(step)
+  }
+  if (typeof costUsd === 'number') {
+    return costUsd > 0
+      ? t('ztc.events.result.cost', 'It cost about {{amount}}', {
+          amount: `$${costUsd.toFixed(costUsd < 0.01 ? 4 : 2)}`
+        })
+      : ''
+  }
   if (type === 'delegation.batch.completed' && typeof total === 'number') {
     return t('ztc.events.result.batchTotal', '{{count}} tasks in this batch', { count: total })
   }
