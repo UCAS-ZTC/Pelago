@@ -269,7 +269,11 @@ export function buildRestartCheckSection(input: {
     ? input.report.uncheckedParts
     : input.report.uncheckedParts.filter((part) => part.source !== 'databases')
   const scopedSkippedDbs = input.scope.isCompanyWide ? input.report.skippedDatabases : []
-  const uncheckedLabels = formatRestartCheckUncheckedLabelsHost(scopedUnchecked, scopedSkippedDbs)
+  const uncheckedLabels = formatRestartCheckUncheckedLabelsHost(
+    scopedUnchecked,
+    scopedSkippedDbs,
+    input.scope.locale
+  )
 
   if (activeScoped.length > 0) {
     const clean = (raw: string | null | undefined, max = 80): string =>
@@ -277,7 +281,7 @@ export function buildRestartCheckSection(input: {
     const items: OverviewRestartCheckItem[] = activeScoped
       .slice(0, OVERVIEW_RESTART_CHECK_MAX_ITEMS)
       .map((finding) => {
-        const copy = formatRestartCheckFindingHost(finding, clean)
+        const copy = formatRestartCheckFindingHost(finding, clean, input.scope.locale)
         return {
           id: finding.id,
           subject: copy.subject,

@@ -13,6 +13,12 @@ import type {
   PelagoPipelineRun
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { PelagoWorkflowDraft } from '../../../shared/ztc-bots/pelago-workflow-plan'
+import type { PelagoDigestLocale } from '../../../shared/ztc-bots/pelago-operating-digest-rpc'
+import {
+  COMPANY_OVERVIEW_COPY,
+  fillOverviewCopy,
+  formatOverviewDuration
+} from './pelago-company-overview-copy'
 import { cleanText } from './pelago-operating-digest-context'
 import type {
   OverviewApprovalItem,
@@ -35,10 +41,13 @@ export type OverviewScopeFilter = {
   secrets: readonly string[]
   now: number
   windowStart: number
+  locale: PelagoDigestLocale
 }
 
 export const overviewNameOf = (botId: string | null | undefined, scope: OverviewScopeFilter): string =>
-  (botId ? scope.botNameById.get(botId) : undefined) ?? botId ?? '系统'
+  (botId ? scope.botNameById.get(botId) : undefined) ??
+  botId ??
+  COMPANY_OVERVIEW_COPY[scope.locale].builder.systemName
 
 export const overviewSafeText = (
   raw: string | null | undefined,
@@ -46,15 +55,8 @@ export const overviewSafeText = (
   max = 100
 ): string => cleanText(raw, scope.secrets, max)
 
-export function formatShortWait(ms: number): string {
-  const mins = Math.max(1, Math.floor(ms / 60_000))
-  if (mins < 60) { return `${mins}分钟` }
-  const hours = Math.floor(mins / 60)
-  const remMins = mins % 60
-  if (hours < 24) { return remMins > 0 ? `${hours}小时${remMins}分钟` : `${hours}小时` }
-  const days = Math.floor(hours / 24)
-  const remHours = hours % 24
-  return remHours > 0 ? `${days}天${remHours}小时` : `${days}天`
+export function formatShortWait(ms: number, locale: PelagoDigestLocale = 'en'): string {
+  return formatOverviewDuration(ms, locale, { minimumOneMinute: true })
 }
 
 export function pipelineInOverviewScope(
@@ -111,7 +113,7 @@ export function buildApprovalsSection(input: {
       scope.subordinateIds.has(proposal.actorBotId) ||
       (isGate && pipelineInOverviewScope(gatePipelineId, gateInitiator, pipelinesById, scope))
     if (!inScope) { continue }
-    // Align labels with UI: exec.* and company settings are 审批; company_tool.save and workflow drafts are 确认单; gates are 工作流程关口.
+    // Align labels with UI: exec.* and company settings are approval; company_tool.save and workflow drafts are confirmation; gates are workflow_gate.
     const kind: OverviewApprovalKind = isGate
       ? 'workflow_gate'
       : proposal.action === 'company_tool.save'
@@ -151,11 +153,14 @@ export function buildApprovalsSection(input: {
 
   for (const draft of input.workflowDrafts) {
     if (!scope.isCompanyWide && !scope.subordinateIds.has(draft.createdByBotId)) { continue }
+    const what = fillOverviewCopy(COMPANY_OVERVIEW_COPY[scope.locale].builder.workflowPlanWhat, {
+      name: draft.name
+    })
     items.push({
       id: draft.pipelineId,
       kind: 'confirmation',
       who: overviewSafeText(overviewNameOf(draft.createdByBotId, scope), scope, 40),
-      what: overviewSafeText(`工作流程方案：${draft.name}`, scope, 100),
+      what: overviewSafeText(what, scope, 100),
       createdAt: draft.updatedAt,
       command: `pelago bot pipeline show ${draft.pipelineId}`
     })
@@ -217,7 +222,11 @@ export function buildDelegationsSection(
       title: overviewSafeText(d.title, scope, 90)
     }
     if (d.status === 'stalled' || (ACTIVE_STATUS_SET.has(d.status) && scope.now - d.lastActivityAt >= d.timeoutMs)) {
-      overdue.push({ ...base, detail: `静默${formatShortWait(Math.max(0, scope.now - d.lastActivityAt))}` })
+      const wait = formatShortWait(Math.max(0, scope.now - d.lastActivityAt), scope.locale)
+      overdue.push({
+        ...base,
+        detail: fillOverviewCopy(COMPANY_OVERVIEW_COPY[scope.locale].builder.silentPrefix, { wait })
+      })
     } else if (ACTIVE_STATUS_SET.has(d.status)) {
       inProgress.push(base)
     } else if (d.status === 'submitted') {

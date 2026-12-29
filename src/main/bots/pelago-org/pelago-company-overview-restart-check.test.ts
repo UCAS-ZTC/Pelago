@@ -129,6 +129,7 @@ function createHarness(opts: {
     }))
   }
   const runtime = {
+    store: { getSettings: () => ({ uiLanguage: 'zh' }) },
     bots: { enabled: () => true, list: () => bots, assertEnabled: () => undefined },
     pelagoOrg: {
       listDepartments: vi.fn(async () => opts.departments ?? []),

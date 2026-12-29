@@ -198,7 +198,7 @@ export function getCachedPelagoRestartCheckReport(
 }
 
 /**
- * Primary host function for the Chief of Staff / Morning Checkup ("晨会体检") to read the exact
+ * Primary host function for the Chief of Staff / Morning Checkup to read the exact
  * same restart self-check result shown in the Home "Needs You" inbox.
  */
 export function getPelagoRestartCheckReport(

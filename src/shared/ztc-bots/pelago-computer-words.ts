@@ -15,7 +15,8 @@ export const PELAGO_COMPUTER_PROBLEMS = {
   timed_out: 'The server did not answer in time.',
   changed: 'The server was changed or removed in Pelago meanwhile. Try again.',
   missing_secret: 'No password or key is saved for this server.',
-  lost: 'The connection to the server broke off.'
+  lost: 'The connection to the server broke off.',
+  no_command: 'Pelago signed in, but the server runs no command for this account.'
 } as const
 
 export type PelagoComputerProblem = keyof typeof PELAGO_COMPUTER_PROBLEMS
@@ -30,5 +31,6 @@ export const COMPANY_TOOL_PROBLEM_OF: Record<PelagoComputerProblem, PelagoCompan
   timed_out: 'timed_out',
   changed: null,
   missing_secret: 'secret_missing',
-  lost: 'unreachable'
+  lost: 'unreachable',
+  no_command: 'other'
 }

@@ -55,6 +55,7 @@ const MEMBER = makeBot('member-1', '小王', 'member', 'chief')
 
 function makeFakeRuntime(): OrcaRuntimeService {
   return {
+    store: { getSettings: () => ({ uiLanguage: 'zh' }) },
     bots: {
       enabled: () => true,
       list: () => [CHIEF, MEMBER],

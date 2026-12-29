@@ -205,6 +205,7 @@ function createHarness(data: FixtureData): {
   }
 
   const runtime = {
+    store: { getSettings: () => ({ uiLanguage: 'zh' }) },
     bots: {
       enabled: () => true,
       list: () => data.bots,

@@ -10,10 +10,8 @@ import { getToneForAutomationRunStatus } from '../../../shared/automation-last-r
 import type { Bot } from '../../../shared/bot-types'
 import { chatPaneKey } from '../../../shared/agent-session/view/structured-agent-session-projection'
 import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
-import type {
-  PelagoCompanyToolProblem,
-  PelagoCompanyToolRow
-} from '../../../shared/ztc-bots/pelago-company-tool'
+import type { PelagoCompanyToolRow } from '../../../shared/ztc-bots/pelago-company-tool'
+import type { PelagoDigestLocale } from '../../../shared/ztc-bots/pelago-operating-digest-rpc'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { isCatalogEntryHealthyForRouting } from '../../../shared/ztc-bots/pelago-model-policy-resolution'
 import type { PelagoModelCatalogEntry } from '../../../shared/ztc-bots/pelago-model-registry-schema'
@@ -28,6 +26,7 @@ import type {
   ZtcEventRule,
   ZtcEventRuleLastRuns
 } from '../../../shared/ztc-events/ztc-event-types'
+import { COMPANY_OVERVIEW_COPY, fillOverviewCopy } from './pelago-company-overview-copy'
 import { routesStayWithinBotIds } from './pelago-governance-route-scope'
 import {
   OVERVIEW_MAX_EXAMPLES,
@@ -46,16 +45,6 @@ import type {
   OverviewUnusableModelItem
 } from './pelago-company-overview-types'
 
-const TOOL_PROBLEM_ZH: Record<PelagoCompanyToolProblem, string> = {
-  unreachable: '连不上',
-  secret_refused: '密码或密钥被拒绝',
-  secret_missing: '缺少密码或密钥',
-  identity_changed: '服务器身份已变更',
-  timed_out: '连接超时',
-  does_not_start: '启动失败',
-  other: '出错了'
-}
-
 export function buildFailures24hSection(input: {
   automations: readonly Automation[]
   automationRunsById: ReadonlyMap<string, readonly AutomationRun[]>
@@ -68,6 +57,7 @@ export function buildFailures24hSection(input: {
   scope: OverviewScopeFilter
 }): OverviewFailures24hSection {
   const { scope } = input
+  const { builder } = COMPANY_OVERVIEW_COPY[scope.locale]
   const in24h = (ts: number | null | undefined): boolean =>
     typeof ts === 'number' && Number.isFinite(ts) && ts >= scope.windowStart && ts <= scope.now
 
@@ -86,7 +76,7 @@ export function buildFailures24hSection(input: {
         existing.item.times = (existing.item.times ?? 1) + 1
         if (at > existing.at) {
           existing.at = at
-          existing.item.reason = overviewSafeText(run.error || run.status, scope, 90) || '执行失败'
+          existing.item.reason = overviewSafeText(run.error || run.status, scope, 90) || builder.executionFailed
         }
       } else {
         autoMap.set(auto.id, {
@@ -94,7 +84,7 @@ export function buildFailures24hSection(input: {
           item: {
             id: auto.id,
             name: overviewSafeText(auto.name, scope, 60) || auto.id,
-            reason: overviewSafeText(run.error || run.status, scope, 90) || '执行失败',
+            reason: overviewSafeText(run.error || run.status, scope, 90) || builder.executionFailed,
             command: `pelago automations runs --id ${auto.id}`,
             times: 1
           }
@@ -113,7 +103,7 @@ export function buildFailures24hSection(input: {
       item: {
         id: autoId,
         name: overviewSafeText(eventTextAt(ev.payload, 'automationName') || autoId, scope, 60),
-        reason: overviewSafeText(eventReasonText(ev, 'zh'), scope, 90) || '执行失败',
+        reason: overviewSafeText(eventReasonText(ev, scope.locale), scope, 90) || builder.executionFailed,
         command: `pelago automations runs --id ${autoId}`,
         times: 1
       }
@@ -132,7 +122,7 @@ export function buildFailures24hSection(input: {
     if (!lastFailedIn24h && !trippedIn24h) { continue }
     const at = lastFailedIn24h ? last!.at : (rule.trippedAt ?? rule.updatedAt)
     const reason = overviewSafeText(
-      last?.error || (rule.circuitBroken ? '连续失败已暂停触发' : '规则触发失败'),
+      last?.error || (rule.circuitBroken ? builder.ruleCircuitBroken : builder.ruleTriggerFailed),
       scope,
       90
     )
@@ -141,7 +131,7 @@ export function buildFailures24hSection(input: {
       item: {
         id: rule.id,
         name: overviewSafeText(rule.name, scope, 60) || rule.id,
-        reason: reason || '规则触发失败',
+        reason: reason || builder.ruleTriggerFailed,
         command: 'pelago event rules list'
       }
     })
@@ -161,7 +151,7 @@ export function buildFailures24hSection(input: {
     .map((run): OverviewFailureItem => ({
       id: run.runId,
       name: overviewSafeText(run.pipelineName, scope, 60) || run.pipelineId,
-      reason: overviewSafeText(run.errorMessage, scope, 90) || '执行失败',
+      reason: overviewSafeText(run.errorMessage, scope, 90) || builder.executionFailed,
       command: `pelago bot pipeline status ${run.runId}`
     }))
 
@@ -176,6 +166,7 @@ export function buildCompanyToolsSection(
   rows: readonly PelagoCompanyToolRow[],
   scope: OverviewScopeFilter
 ): OverviewCompanyToolsSection {
+  const copy = COMPANY_OVERVIEW_COPY[scope.locale]
   const broken: OverviewBrokenToolItem[] = []
   for (const row of rows) {
     if (row.state !== 'fails') { continue }
@@ -185,27 +176,31 @@ export function buildCompanyToolsSection(
       (row.forWhom.who === 'employees' && row.forWhom.names.some((n) => scope.subordinateNames.has(n))) ||
       (row.forWhom.who === 'departments' && row.forWhom.names.some((n) => scope.subordinateDeptNames.has(n)))
     if (!visible) { continue }
-    const baseReason = row.problem ? TOOL_PROBLEM_ZH[row.problem] : '出错了'
+    const baseReason = row.problem ? copy.toolProblems[row.problem] : copy.toolProblems.other
     const detail = overviewSafeText(row.detail, scope, 70)
     broken.push({
       id: row.id,
       name: overviewSafeText(row.name, scope, 60) || row.id,
-      reason: detail && detail !== baseReason ? `${baseReason}（${detail}）` : baseReason
+      reason:
+        detail && detail !== baseReason
+          ? fillOverviewCopy(copy.builder.toolReasonWithDetail, { reason: baseReason, detail })
+          : baseReason
     })
   }
   return { total: broken.length, items: broken.slice(0, OVERVIEW_MAX_EXAMPLES) }
 }
 
-function modelUnusableReason(entry: PelagoModelCatalogEntry): string {
-  if (entry.health === 'unauthenticated') { return '未登录或缺少密钥' }
+function modelUnusableReason(entry: PelagoModelCatalogEntry, locale: PelagoDigestLocale): string {
+  const { builder } = COMPANY_OVERVIEW_COPY[locale]
+  if (entry.health === 'unauthenticated') { return builder.modelUnauthenticated }
   if (entry.health === 'rate_limited' || (typeof entry.usedPercent === 'number' && entry.usedPercent >= 95)) {
-    return '额度受限或限流'
+    return builder.modelRateLimited
   }
   if (entry.health === 'not_installed' || (!entry.installed && !(entry.agent === 'pelago-direct' && entry.providerId))) {
-    return '未安装'
+    return builder.modelNotInstalled
   }
-  if (entry.botToolsOff) { return '不支持工具调用' }
-  return '暂不可用'
+  if (entry.botToolsOff) { return builder.modelNoTools }
+  return builder.modelUnavailable
 }
 
 export function buildModelsSection(
@@ -240,7 +235,7 @@ export function buildModelsSection(
       key: overviewSafeText(entry.key, scope, 80),
       label: overviewSafeText(entry.displayName || entry.modelId, scope, 60),
       tier: entry.tier,
-      reason: modelUnusableReason(entry)
+      reason: modelUnusableReason(entry, scope.locale)
     })
   }
   return {
@@ -268,11 +263,15 @@ export function buildEmployeesSection(input: {
     if (bot.chatSessionId) { botByChatPane.set(chatPaneKey(bot.chatSessionId), bot.id) }
   }
   // Detect busy bots strictly from live working status / active delegation IDs — never read private chat text.
+  const { builder } = COMPANY_OVERVIEW_COPY[scope.locale]
   const busyTaskRefByBot = new Map<string, string>()
   for (const d of input.delegations) {
     if (d.status === 'in_progress' || (d.status === 'assigned' && Boolean(d.assigneeSessionId))) {
       if (!busyTaskRefByBot.has(d.assigneeBotId)) {
-        busyTaskRefByBot.set(d.assigneeBotId, `委派 ${d.delegationId}`)
+        busyTaskRefByBot.set(
+          d.assigneeBotId,
+          fillOverviewCopy(builder.busyDelegationRef, { id: d.delegationId })
+        )
       }
     }
   }
@@ -284,7 +283,7 @@ export function buildEmployeesSection(input: {
     const fromSession = sessionFromPane ? input.sessionBotIdOf(sessionFromPane) : null
     const botId = fromPane ?? fromWs ?? fromSession
     if (botId && !busyTaskRefByBot.has(botId)) {
-      busyTaskRefByBot.set(botId, '处理任务中')
+      busyTaskRefByBot.set(botId, builder.busyWorking)
     }
   }
   const paused: OverviewEmployeeItem[] = []

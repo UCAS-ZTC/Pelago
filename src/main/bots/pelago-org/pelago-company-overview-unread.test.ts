@@ -125,6 +125,7 @@ function createBaseHarness(opts: {
     }))
   }
   const runtime = {
+    store: { getSettings: () => ({ uiLanguage: 'zh' }) },
     bots: { enabled: () => true, list: () => bots, assertEnabled: () => undefined },
     pelagoOrg: {
       listDepartments: vi.fn(async () => opts.departments ?? []),
@@ -405,6 +406,7 @@ describe('company overview unread sources honesty', () => {
     const pelagoPipelines = createRuntimePelagoPipelines({} as OrcaRuntimeService, poisonedDb as never, () => {})
     const ztcEvents = createRuntimeZtcEvents({} as OrcaRuntimeService, poisonedDb as never, fakeCards as never, () => {})
     const runtime = {
+      store: { getSettings: () => ({ uiLanguage: 'zh' }) },
       bots: { enabled: () => true, list: () => [chief, sub], assertEnabled: () => undefined },
       pelagoOrg,
       pelagoPipelines,

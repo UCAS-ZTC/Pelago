@@ -4,6 +4,7 @@
 import type { Bot } from '../../../shared/bot-types'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoModelBudget } from '../../../shared/ztc-bots/pelago-model-registry-schema'
+import type { PelagoDigestLocale } from '../../../shared/ztc-bots/pelago-operating-digest-rpc'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { botsRootFolder } from '../bot-home'
 import { pelagoModelLedgerStoreFile } from '../db-worker/pelago-model-ledger-ops'
@@ -14,6 +15,7 @@ import {
 } from '../pelago-model-routing/pelago-model-ledger-schema'
 import { getHostModelLedgerRemote } from '../pelago-model-routing/pelago-model-ledger-store'
 import { readCompanyModelPolicyStrict } from '../pelago-model-routing/pelago-model-registry-store'
+import { COMPANY_OVERVIEW_COPY } from './pelago-company-overview-copy'
 import {
   readAsyncSource,
   readSyncSource,
@@ -71,9 +73,11 @@ export async function readSpendSection(input: {
   departments: readonly PelagoDepartmentRecord[]
   departmentsUnread: boolean
   now: number
+  locale: PelagoDigestLocale
   runtime: OrcaRuntimeService
   deps: CollectCompanyOverviewDeps
 }): Promise<OverviewSpendSection> {
+  const copy = COMPANY_OVERVIEW_COPY[input.locale]
   const anchor = startOfLocalDayMs(input.now) + DAY_MS
   const policyRead = input.isCompanyWide
     ? await readAsyncSource(() =>
@@ -143,30 +147,34 @@ export async function readSpendSection(input: {
 
   if (input.isCompanyWide) {
     if (!policyRead.ok) {
-      budgetUnreadLabel = '公司预算设置'
+      budgetUnreadLabel = copy.unreadLabels.companyBudgetSettings
     } else if (policyRead.value?.budget) {
       if (!ledgerRead.ok) {
-        budgetUnreadLabel = '预算已用额度'
+        budgetUnreadLabel = copy.unreadLabels.budgetSpentTotals
       } else if (ledgerRead.value === null) {
-        budgets.push(...collectBudgetItems('公司', policyRead.value.budget, ZERO_SPEND_TOTALS))
+        budgets.push(
+          ...collectBudgetItems(copy.builder.companyBudgetScope, policyRead.value.budget, ZERO_SPEND_TOTALS)
+        )
       } else {
         const totalsRead = await readAsyncSource(() => ledgerRead.value!.readCompanySpendTotals(input.now))
         if (totalsRead.ok) {
-          budgets.push(...collectBudgetItems('公司', policyRead.value.budget, totalsRead.value))
+          budgets.push(
+            ...collectBudgetItems(copy.builder.companyBudgetScope, policyRead.value.budget, totalsRead.value)
+          )
         } else {
-          budgetUnreadLabel = '预算已用额度'
+          budgetUnreadLabel = copy.unreadLabels.budgetSpentTotals
         }
       }
     }
   } else if (input.departmentsUnread) {
-    budgetUnreadLabel = '部门预算信息'
+    budgetUnreadLabel = copy.unreadLabels.departmentBudgetInfo
   } else {
     const headedDepts = input.departments.filter(
       (dept) => dept.headBotId === input.callerBot.id && Boolean(dept.modelPolicy?.budget)
     )
     if (headedDepts.length > 0) {
       if (!ledgerRead.ok) {
-        budgetUnreadLabel = '预算已用额度'
+        budgetUnreadLabel = copy.unreadLabels.budgetSpentTotals
       } else if (ledgerRead.value === null) {
         for (const dept of headedDepts) {
           budgets.push(...collectBudgetItems(dept.name, dept.modelPolicy?.budget, ZERO_SPEND_TOTALS))
@@ -184,7 +192,7 @@ export async function readSpendSection(input: {
             budgets.push(...collectBudgetItems(dept.name, dept.modelPolicy?.budget, totals))
           }
         } else {
-          budgetUnreadLabel = '预算已用额度'
+          budgetUnreadLabel = copy.unreadLabels.budgetSpentTotals
         }
       }
     }
