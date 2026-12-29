@@ -82,3 +82,11 @@ export function nativeChatAgySignedOutBeforeSend(
 ): AgentSessionUnavailable | null {
   return agySignedOut === true && (submissions?.length ?? 0) === 0 ? AGY_SIGNED_OUT : null
 }
+
+/** A chat on a key of the Model Routing Center needs no login of its program, so a missing one is no news. */
+export function nativeChatUnavailableForModel<U extends AgentSessionUnavailable | null | undefined>(
+  unavailable: U,
+  modelFabric: unknown
+): U | null {
+  return modelFabric && unavailable?.reason === 'notSignedIn' ? null : unavailable
+}

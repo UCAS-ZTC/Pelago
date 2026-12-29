@@ -235,6 +235,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     composerError,
     install,
     sessionActive,
+    modelFabric: hostExecution.modelFabric,
     hostSendGate,
     hostNotice: botServerDown ? null : hostNotice,
     kickoffSignIn: bot.signInOwed

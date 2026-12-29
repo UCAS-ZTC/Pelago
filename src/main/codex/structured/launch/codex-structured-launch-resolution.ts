@@ -37,6 +37,7 @@ import { codexStructuredPermissionPolicy } from '../../../../shared/agent-launch
 import { codexArgsMcpServerNames, codexStructuredLaunchArgs } from './codex-structured-launch-args'
 import { codexReadOnlyThreadConfig } from '../prompts/codex-structured-read-only'
 import { codexOrcaHooksOffArgs } from './codex-structured-orca-hooks-off'
+import { CODEX_QUESTIONS_ON_ARGS } from './codex-structured-questions-on'
 import { getSystemCodexHomePath } from '../../configuration/homes/codex-home-paths'
 import {
   LEGACY_NATIVE_CHAT_VISUALS_DIR_ENV,
@@ -230,6 +231,8 @@ export function codexStructuredLaunchPart(
         args: [
           ...prefixArgs,
           ...codexOrcaHooksOffArgs(codexHome),
+          // Nobody watches a read-only run, so a question would only hold it up.
+          ...(basis.readOnly ? [] : CODEX_QUESTIONS_ON_ARGS),
           ...args,
           'app-server'
         ],
