@@ -255,6 +255,8 @@ export function extractGovernanceDetailHint(
       }
       return host && label ? `${host} · ${label}` : (host ?? label ?? target)
     }
+    case 'exec.server':
+      return [target, cleanSnippet(payload?.command ?? after?.command ?? payload?.argsPreview, 64)].filter(Boolean).join(' · ')
     case 'exec.browser_action': {
       const host =
         cleanSnippet(payload?.domain, 48) ??

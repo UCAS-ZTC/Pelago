@@ -255,10 +255,11 @@ export async function rollbackPelagoAuditRecordWithDetail(
       case 'exec.mcp_tool':
       case 'exec.web_access':
       case 'exec.vault_proxy':
+      case 'exec.server':
       case 'exec.browser_action':
       case 'exec.a2a_invoke':
         throw new InvalidArgumentError(
-          'External terminal commands, MCP tools, outbound web requests, controlled browser interactions, cross-team A2A delegations, security block logs, and vault proxy calls are irreversible and cannot be automatically rolled back.'
+          'External terminal commands, MCP tools, outbound web requests, controlled browser interactions, cross-team A2A delegations, security block logs, vault proxy calls and work on servers are irreversible and cannot be automatically rolled back.'
         )
     }
 

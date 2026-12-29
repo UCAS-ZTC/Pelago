@@ -14,6 +14,8 @@ import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import type { DirectToolDispatchContext } from './pelago-direct-tool-dispatch-helpers'
 import { readDirectArgStr } from './pelago-direct-tool-exec-audit'
+import type { ServerCall } from './pelago-direct-server-check'
+import { serverAnchor, serverProposalFields } from './pelago-direct-server-governance'
 import { extractVaultProxyProposalFields } from './pelago-direct-vault-governance'
 import type { VaultProxyPrecheckSuccess } from './pelago-direct-vault-precheck'
 import { isPelagoDirectVaultProxyToolName } from './pelago-direct-vault-tool-defs'
@@ -33,6 +35,7 @@ export function buildExecutionApprovalRequest(args: {
   preApprovalSnap: Awaited<ReturnType<ExecutionGovernanceBridge['capturePreFileSnapshot']>> | null
   preGitCheck: Awaited<ReturnType<ExecutionGovernanceBridge['capturePreGitCommit']>>
   precheckedVault: VaultProxyPrecheckSuccess | null
+  server: ServerCall | null
   precheckedA2a: PelagoDirectA2aPrecheckSuccess | null
   browserFields: ReturnType<typeof extractBrowserActionProposalFields>
   diffPreview: string | undefined
@@ -53,6 +56,7 @@ export function buildExecutionApprovalRequest(args: {
     preApprovalSnap,
     preGitCheck,
     precheckedVault,
+    server,
     precheckedA2a,
     browserFields,
     diffPreview,
@@ -81,6 +85,7 @@ export function buildExecutionApprovalRequest(args: {
       preApprovalSnap?.sha256 ??
       gitPriorAnchor ??
       vaultPriorAnchor ??
+      (server && serverAnchor(server)) ??
       a2aPriorAnchor ??
       browserFields.priorAnchor ??
       null
@@ -171,6 +176,7 @@ export function buildExecutionApprovalRequest(args: {
       ...browserProposalFields,
       ...a2aProposalFields,
       ...vaultFields,
+      ...(server ? serverProposalFields(server) : {}),
       argsPreview: enrichedArgsPreview,
       ...(diffPreview ? { diffPreview } : {}),
       fingerprint,

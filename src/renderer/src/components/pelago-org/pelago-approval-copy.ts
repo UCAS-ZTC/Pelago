@@ -44,6 +44,10 @@ export const APPROVAL_EFFECT_COPY: Record<ApprovalEffectKey, string> = {
     'A request goes to an external site and cannot be taken back. Local and intranet addresses stay blocked.',
   vault_proxy:
     'Your saved credential is used to call this external service. The call cannot be taken back. The credential is not shown to the AI model.',
+  server_run:
+    'The command runs on the server right away, with your saved sign-in. Pelago cannot undo what it changes there. The password or key is not shown to the AI model.',
+  server_copy:
+    'The file is copied right away, with your saved sign-in. A file of the same name on the server is replaced.',
   browser_action:
     'It clicks or submits on the web page. This can change data on that site and cannot be undone automatically.',
   a2a_invoke: 'The task, with secrets removed, goes to the external team and cannot be taken back.',
@@ -61,6 +65,7 @@ export const MATTER_EFFECT_COPY: Record<PelagoMatterScopeKind, string> = {
   site: 'This website can be opened again without asking.',
   search: 'More web searches run without asking.',
   service: 'This address of the saved service can be called again without asking.',
+  server: 'More commands and file copies on this server run without asking.',
   pages: 'More commands that Pelago recognizes as only reading public web pages run without asking.'
 }
 

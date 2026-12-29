@@ -1,0 +1,95 @@
+// Commands that only look at a server. Only what is listed here counts; anything else is a change.
+import { isStrictReadOnlyShellCommand } from './pelago-direct-readonly-shell'
+import { tokenizeStrictSingleCommand } from './pelago-direct-command-tokenizer'
+import { isSensitiveWorkspaceSecretPath } from './pelago-direct-tool-registry'
+
+type Rule = (args: readonly string[]) => boolean
+
+const any: Rule = () => true
+const none: Rule = (args) => args.length === 0
+const only =
+  (pattern: RegExp): Rule =>
+  (args) =>
+    args.every((arg) => pattern.test(arg))
+const oneOf =
+  (...lines: string[]): Rule =>
+  (args) =>
+    lines.includes(args.join(' '))
+
+/** The first word says what is done, the others may be flags from the list or plain names. */
+const views =
+  (subcommands: string, flags: RegExp): Rule =>
+  ([sub = '', ...args]) =>
+    subcommands.split(' ').includes(sub) && args.every((arg) => !arg.startsWith('-') || flags.test(arg))
+
+const FIND_FLAGS =
+  /^-(?:name|iname|path|type|maxdepth|mindepth|size|mtime|mmin|newer|user|group|perm|empty|ls|print|not|a|o|\d+[a-zA-Z]?)$/
+const JOURNAL_FLAGS =
+  /^(?:-[unpbkrexo]|-n\d+|--(?:unit|lines|since|until|no-pager|priority|boot|dmesg|reverse|output)(?:=.*)?)$/
+const SYSTEMCTL_FLAGS = /^(?:-l|-a|-n|-n\d+|--(?:no-pager|all|full|failed|plain|lines=\d+|type=[\w,]+|state=[\w,]+))$/
+const DOCKER_FLAGS = /^(?:-[aqns]|-n\d+|--(?:all|quiet|size|no-trunc|tail|tail=\d+|since|since=\S+|no-stream|timestamps))$/
+
+const LOOKS: ReadonlyMap<string, Rule> = new Map<string, Rule>([
+  ...'cd ls cat head tail wc stat df du free uptime uname id who w last nproc lscpu lsblk groups arch readlink realpath md5sum sha256sum echo cut'
+    .split(' ')
+    .map((name) => [name, any] as const),
+  // Through a whole folder it would also open the files that hold passwords.
+  ['grep', (args) => !args.some((arg) => /^-[a-z]*[rRdf]|^--(?:recursive|dereference|directories|file)/.test(arg))],
+  ['nvidia-smi', none],
+  ['ps', oneOf('', 'aux', 'auxf', '-aux', '-ef', '-e', '-A', '-eF')],
+  ['top', oneOf('-bn1', '-b -n1', '-b -n 1', '-bn 1')],
+  ['ss', only(/^-[tulnpaes46r]+$/)],
+  ['netstat', only(/^-[tulnpaesr46i]+$/)],
+  ['ip', oneOf('a', 'addr', 'addr show', 'r', 'route', 'route show', 'link', 'link show', '-br a', '-br addr')],
+  ['sort', only(/^-[bdfgiMhnRrVuk\d,.]+$/)],
+  ['uniq', only(/^-[cdui]+$/)],
+  ['find', (args) => args.every((arg) => !arg.startsWith('-') || FIND_FLAGS.test(arg))],
+  ['systemctl', views('status is-active is-enabled is-failed list-units list-timers list-unit-files', SYSTEMCTL_FLAGS)],
+  ['journalctl', (args) => args.every((arg) => !arg.startsWith('-') || JOURNAL_FLAGS.test(arg))],
+  ['docker', views('ps images logs version info', DOCKER_FLAGS)]
+])
+
+const SECRET_PLACE_RE = /(?:^|\/)(?:shadow-?|gshadow-?|sudoers(?:\.d)?|environ|\.\w*_history|\.my\.cnf)(?:\/|$)/i
+
+/** Reading it would bring a password or a key into the chat. */
+export function isSecretServerPath(path: string): boolean {
+  return SECRET_PLACE_RE.test(path) || isSensitiveWorkspaceSecretPath(path)
+}
+
+/** `a | b && c` in its parts; null when a quote is left open. */
+function partsOf(command: string): string[] | null {
+  const parts: string[] = ['']
+  let quote = ''
+  for (let i = 0; i < command.length; i += 1) {
+    const ch = command[i]!
+    if (quote) {
+      quote = ch === quote ? '' : quote
+    } else if (ch === "'" || ch === '"') {
+      quote = ch
+    } else if (ch === ';' || ch === '|' || (ch === '&' && command[i + 1] === '&')) {
+      i += command[i + 1] === ch && ch !== ';' ? 1 : 0
+      parts.push('')
+      continue
+    }
+    parts[parts.length - 1] += ch
+  }
+  return quote ? null : parts
+}
+
+/** Errors thrown away or put with the output; a redirect into any other place is a change. */
+const HARMLESS_REDIRECT_RE = /(?:\s+2>\s?(?:\/dev\/null|&1))+\s*$/
+
+function isLook(part: string): boolean {
+  const plain = part.replace(HARMLESS_REDIRECT_RE, '').trim()
+  if (isStrictReadOnlyShellCommand(plain)) {
+    return true
+  }
+  const [program, ...rest] = tokenizeStrictSingleCommand(plain)?.map(({ text }) => text) ?? []
+  const rule = program === undefined ? undefined : LOOKS.get(program)
+  return rule?.(rest) === true && !rest.some(isSecretServerPath)
+}
+
+export function isServerLook(command: string): boolean {
+  const parts = command.length <= 2_000 ? partsOf(command.trim()) : null
+  return parts !== null && parts.every(isLook)
+}

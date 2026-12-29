@@ -10,6 +10,8 @@ import type { PelagoDirectCollabServices } from './pelago-direct-collab-types'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import type { DirectToolDispatchContext } from './pelago-direct-tool-dispatch-helpers'
 import { readDirectArgStr, resolveFileTargetForAudit } from './pelago-direct-tool-exec-audit'
+import { checkServerCall, type ServerCall } from './pelago-direct-server-check'
+import { pinnedServer, serverAnchor } from './pelago-direct-server-governance'
 import {
   hasVaultPrecheckDrifted,
   precheckAndAuditVaultProxy,
@@ -34,6 +36,7 @@ export async function verifyPostApprovalExecutionToctou(args: {
   isAuthorizedSharedDeliverableMutation: boolean
   browserFields: ReturnType<typeof extractBrowserActionProposalFields>
   precheckedVault: VaultProxyPrecheckSuccess | null
+  server: ServerCall | null
   precheckedA2a: PelagoDirectA2aPrecheckSuccess | null
   resolvedFile: { ok: true; absPath: string; displayPath: string } | null
   preApprovalSnap: Awaited<ReturnType<ExecutionGovernanceBridge['capturePreFileSnapshot']>> | null
@@ -58,6 +61,7 @@ export async function verifyPostApprovalExecutionToctou(args: {
     isAuthorizedSharedDeliverableMutation,
     browserFields,
     precheckedVault,
+    server,
     precheckedA2a,
     resolvedFile,
     preApprovalSnap,
@@ -121,6 +125,13 @@ export async function verifyPostApprovalExecutionToctou(args: {
       }
     }
     pinnedVaultApproval = toPinnedVaultApprovalState(postVault)
+  }
+  if (server) {
+    const now = await checkServerCall({ toolName: call.name, args: parsedArgs, ctx, baseSecrets: ctx.secrets })
+    if (!now.ok || serverAnchor(now) !== serverAnchor(server)) {
+      return { ok: false, reason: now.ok ? 'The server was changed while you waited for the answer. Try again.' : now.reason }
+    }
+    pinnedVaultApproval = pinnedServer(now)
   }
   let pinnedA2aAnchor: string | null = null
   if (call.name === 'a2a_delegate' && precheckedA2a) {

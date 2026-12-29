@@ -8,6 +8,7 @@ import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import type { DirectToolExecutionOutput, DirectToolRunContext } from './pelago-direct-tool-runner'
 import { saveVaultBinaryResponseToDeliverable } from './pelago-direct-vault-download'
 import { classifyReadOnlyGraphqlRequest } from './pelago-direct-vault-graphql'
+import { serverForList } from './pelago-direct-server-executor'
 import { normalizeVaultHttpMethod } from './pelago-direct-vault-governance'
 import { guardedVaultHttpRequest, type GuardedVaultHttpInput } from './pelago-direct-vault-http-client'
 import { collectInternalControlLoopbackPorts, resolveVaultCallerScope } from './pelago-direct-vault-precheck'
@@ -46,6 +47,10 @@ export async function execDirectVaultListCredentials(
     return { text: 'No local Credential Archive entries are currently authorized for this employee/department.', isError: false }
   }
   const payload = items.map((item) => {
+    const server = serverForList(item)
+    if (server) {
+      return server
+    }
     const proxyEnabled = item.proxy?.enabled === true
     const defaultSlot =
       item.proxy?.authScheme === 'oauth2_refresh_token' || item.proxy?.secretSlot === 'secondarySecret'
@@ -67,7 +72,7 @@ export async function execDirectVaultListCredentials(
   return {
     text: scrubDirectToolText(JSON.stringify({ credentials: payload }, null, 2), secrets),
     isError: false,
-    untrustedSourceLabel: 'Saved services you may use; "howToUse" is what your owner wrote about calling each'
+    untrustedSourceLabel: 'Saved services and servers you may use; "howToUse" is what your owner wrote about each'
   }
 }
 

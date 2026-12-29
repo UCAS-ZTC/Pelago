@@ -173,6 +173,7 @@ export type PelagoDirectExecutionGovernanceBridge = {
       | 'exec.mcp_tool'
       | 'exec.web_access'
       | 'exec.vault_proxy'
+      | 'exec.server'
       | 'exec.browser_action'
       | 'exec.a2a_invoke'
     targetId: string

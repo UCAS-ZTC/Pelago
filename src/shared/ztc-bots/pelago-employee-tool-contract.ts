@@ -9,6 +9,8 @@ export const PELAGO_EMPLOYEE_TOOLS = [
   'im_send_file',
   'vault_list_credentials',
   'vault_http_request',
+  'server_run',
+  'server_copy',
   'create_document',
   'create_spreadsheet',
   'generate_presentation',

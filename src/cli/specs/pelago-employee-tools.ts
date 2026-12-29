@@ -34,7 +34,7 @@ export const PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS: CommandSpec[] = [
   ),
   spec(
     'vault list',
-    'List the services your owner saved with a password or key and how to use each; keys are never shown',
+    'List the services and servers your owner saved with a password or key and how to use each; keys are never shown',
     '',
     ''
   ),
@@ -46,6 +46,27 @@ export const PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS: CommandSpec[] = [
     [],
     [
       'request.json: {"credential_ref":"crm","url":"https://...","method":"POST","headers":{...},"body":"..."}. Use it for an address or text with & | < > ^ ! $ % or quotes in it.'
+    ]
+  ),
+  spec(
+    'server run',
+    'Run a command on a server your owner saved; Pelago signs in itself',
+    '--server <name> --command <text> [--folder <path on the server>] [--timeout <seconds, 120, at most 600>] | --from <request.json> ',
+    'server command folder timeout from',
+    [],
+    [
+      'request.json: {"server":"build box","command":"df -h | tail -5","folder":"/srv","timeout_seconds":300,"input":"..."}. Use it for a command with & | < > ^ ! $ % or quotes in it, and for text the command reads as its input.',
+      'Longer than 600 seconds: start it in the background (nohup ... > job.log 2>&1 &) and look at the log later.'
+    ]
+  ),
+  spec(
+    'server copy',
+    'Copy one file (at most 100 MB) to or from a server your owner saved',
+    '--server <name> (--upload <your file> --to <path on the server> | --download <path on the server> --to <your new file>) | --from <request.json> ',
+    'server upload download to from',
+    [],
+    [
+      'request.json: {"server":"build box","direction":"to_server","from":"report.csv","to":"/srv/in/"}. Use it when your shell changes a path on the server.'
     ]
   ),
   spec(

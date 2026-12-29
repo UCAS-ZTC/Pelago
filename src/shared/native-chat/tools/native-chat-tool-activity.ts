@@ -78,6 +78,8 @@ const FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, string>> = {
   im_send_file: 'IM File Send',
   vault_http_request: 'Vault Proxy',
   vault_list_credentials: 'Credential Archive',
+  server_run: 'Server',
+  server_copy: 'Server File',
   web_search: 'Web Search',
   web_fetch: 'Web Fetch',
   workspace_list: 'Workspaces',

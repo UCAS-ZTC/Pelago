@@ -7,13 +7,16 @@ const KEPT_BYTES = 64 * 1024
 /** A program left in the background holds the output open after the command itself has ended. */
 const AFTER_EXIT_MS = 1_500
 const AFTER_TERM_MS = 1_500
+const AFTER_KILL_MS = 1_000
 
 export type ComputerOutput = { head: string; tail: string; dropped: number }
 
 export type ComputerRun = {
   ended: 'done' | 'timed_out' | 'stopped' | 'lost'
   exitCode: number | null
-  /** `KILL`, ... when a signal ended it. */
+  /** False when the server never said that the command has ended: it may still run. */
+  hasEnded: boolean
+  /** `SIGKILL`, ... when a signal ended it. */
   endedBy: string | null
   output: ComputerOutput
   errors: ComputerOutput
@@ -58,17 +61,20 @@ export function commandInFolder(command: string, folder?: string): string {
   return folder ? `cd ${quotedFolder(folder)} || exit 1\n${command}` : command
 }
 
-function openChannel(client: Client, command: string): Promise<ClientChannel> {
+type RunInput = { command: string; folder?: string; input?: string; timeoutMs: number; signal: AbortSignal }
+
+export function runOnComputer(client: Client, input: RunInput): Promise<ComputerRun> {
   return new Promise((resolve, reject) => {
     const lost = (): void => reject(new PelagoComputerError('lost'))
     client.once('close', lost)
     try {
-      client.exec(command, (error, channel) => {
+      client.exec(commandInFolder(input.command, input.folder), (error, channel) => {
         client.off('close', lost)
         if (error) {
           reject(error)
         } else {
-          resolve(channel)
+          // At once: a quick command has ended by the next turn of the loop, and `exit` is told only once.
+          resolve(attend(client, channel, input))
         }
       })
     } catch {
@@ -78,11 +84,22 @@ function openChannel(client: Client, command: string): Promise<ClientChannel> {
   })
 }
 
-export async function runOnComputer(
-  client: Client,
-  input: { command: string; folder?: string; input?: string; timeoutMs: number; signal: AbortSignal }
-): Promise<ComputerRun> {
-  const channel = await openChannel(client, commandInFolder(input.command, input.folder))
+/** `channel.signal` keeps silent once the input is ended, which it always is here; the server still listens. */
+function sendSignal(client: Client, channel: ClientChannel, name: 'TERM' | 'KILL'): void {
+  try {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: ssh2's own field; without it this throws below.
+    const { _protocol: protocol } = client as unknown as { _protocol: { signal: (id: number, name: string) => void } }
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: as above.
+    const { outgoing } = channel as unknown as { outgoing: { id: number; state: string } }
+    if (outgoing.state !== 'closed') {
+      protocol.signal(outgoing.id, name)
+    }
+  } catch {
+    // The channel is gone already, or ssh2 looks different inside: closing the channel is all that is left.
+  }
+}
+
+function attend(client: Client, channel: ClientChannel, input: RunInput): Promise<ComputerRun> {
   const output = new KeptOutput()
   const errors = new KeptOutput()
   return new Promise((resolve) => {
@@ -102,26 +119,20 @@ export async function runOnComputer(
         ended: cause ?? (hasExited ? 'done' : 'lost'),
         exitCode,
         endedBy,
+        hasEnded: hasExited,
         output: output.read(),
         errors: errors.read()
       })
-    }
-    const signalIt = (name: string): void => {
-      try {
-        channel.signal(name)
-      } catch {
-        // The channel is gone already.
-      }
     }
     const end = (why: 'timed_out' | 'stopped'): void => {
       if (cause !== null || hasExited) {
         return
       }
       cause = why
-      signalIt('TERM')
+      sendSignal(client, channel, 'TERM')
       later(AFTER_TERM_MS, () => {
-        signalIt('KILL')
-        settle()
+        sendSignal(client, channel, 'KILL')
+        later(AFTER_KILL_MS, settle)
       })
     }
     const onStop = (): void => end('stopped')

@@ -14,6 +14,8 @@ const TOOL_COMMANDS: ReadonlyMap<string, GovernedFlagSpec> = new Map([
   ['im send-file', spec('file caption channel')],
   ['vault list', spec('')],
   ['vault request', spec('credential url method body headers-json save-to from')],
+  ['server run', spec('server command folder timeout from')],
+  ['server copy', spec('server upload download to from')],
   ['doc write', spec('file from title')],
   ['doc check', spec('file')],
   ['email draft', spec('to cc subject body from')],

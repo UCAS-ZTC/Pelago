@@ -113,6 +113,7 @@ export function matterScopeForRequest(input: {
   mcpMeta?: PelagoDirectMcpToolMeta
   /** From the check of the saved key; absent for a call that always stands alone. */
   vaultMatterKey?: string
+  serverMatterKey?: string
   filePath: string | null
   fileIrreversible: boolean
   scope: DirectReadScope
@@ -152,6 +153,8 @@ export function matterScopeForRequest(input: {
       return input.domain ? { kind: 'site', key: `site:${input.domain.toLowerCase()}` } : null
     case 'exec.vault_proxy':
       return input.vaultMatterKey ? { kind: 'service', key: input.vaultMatterKey } : null
+    case 'exec.server':
+      return input.serverMatterKey ? { kind: 'server', key: input.serverMatterKey } : null
     default:
       return null
   }
