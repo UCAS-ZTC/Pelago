@@ -38,7 +38,7 @@ function builtInKind(name: string): PelagoWorkflowTool | null {
   if (name.startsWith('browser_')) {
     return 'browser'
   }
-  if (/^(?:office|docx?|xlsx?|pptx?|document)_/.test(name)) {
+  if (/^(?:office|docx?|xlsx?|pptx?|document)_|^(?:create_(?:document|spreadsheet)|(?:generate|verify)_presentation)$/.test(name)) {
     return 'documents'
   }
   if (/^(?:run_shell|code_)/.test(name)) {
@@ -79,8 +79,11 @@ export function toolUseLines(uses: readonly CountedTool[], t: Translate): ToolUs
       lastError: null
     }
     line.calls += use.calls
-    line.failed += use.failed
-    line.lastError = use.lastError ?? line.lastError
+    // A look that found nothing says nothing about the result; a failed call to the owner's tool does.
+    if (line.own) {
+      line.failed += use.failed
+      line.lastError = use.lastError ?? line.lastError
+    }
     if (line.own && use.operation) {
       const known = line.operations.find((entry) => entry.name === use.operation)
       if (known) {

@@ -4,6 +4,7 @@ import type {
   PelagoPipelineRun,
   PelagoPipelineStepExecution
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
+import { filePathsNamedIn } from '../../../shared/ztc-bots/pelago-workflow-file-paths'
 import {
   WORKFLOW_REPORT_MAX_FILES,
   WORKFLOW_REPORT_MAX_TOOLS,
@@ -17,9 +18,6 @@ import { appendWorkflowReportRow } from './pelago-workflow-chat-rows'
 
 const ENDED = ['completed', 'failed', 'canceled'] as const
 const PROBLEM_CHARS = 400
-/** A full path with an extension, as a step's answer names a file it made. */
-const FILE_PATH_RE =
-  /(?:[a-z]:[\\/][^\r\n"'\x60<>|?*]*?|(?<![\w:/.])\/(?:[^\s"'\x60<>|?*/]+\/)*[^\s"'\x60<>|?*/]*?)\.[a-z0-9]{1,8}(?![\w.])/gi
 
 const answerOf = (step: PelagoPipelineStepExecution): string => {
   const summary = step.output?.summary
@@ -27,7 +25,7 @@ const answerOf = (step: PelagoPipelineStepExecution): string => {
 }
 
 async function filesNamedIn(texts: readonly string[]): Promise<string[]> {
-  const named = [...new Set(texts.flatMap((text) => text.match(FILE_PATH_RE) ?? []))].slice(0, 40)
+  const named = [...new Set(texts.flatMap(filePathsNamedIn))].slice(0, 40)
   const there = await Promise.all(
     named.map((path) =>
       lstat(path).then(

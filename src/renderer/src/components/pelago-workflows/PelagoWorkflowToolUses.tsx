@@ -1,6 +1,6 @@
 // "Tools used": which ones a step or a whole run called, how often, and which calls failed and why.
 import { AlertTriangle } from 'lucide-react'
-import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import { useTranslate } from '@/i18n/use-translate'
 import type { MustUseTool } from './pelago-workflow-own-tools'
 import { toolUseLines, type CountedTool } from './pelago-workflow-tool-use'
 
@@ -15,7 +15,6 @@ export function PelagoWorkflowToolUses({
   notUsed?: readonly MustUseTool[]
 }): React.JSX.Element | null {
   const t = useTranslate()
-  const intlLocale = useIntlLocale()
   const lines = toolUseLines(uses, t)
   if (lines.length === 0 && notUsed.length === 0) {
     return null
@@ -37,9 +36,9 @@ export function PelagoWorkflowToolUses({
                   <span className="text-muted-foreground">
                     {' '}
                     (
-                    {new Intl.ListFormat(intlLocale, { type: 'unit', style: 'narrow' }).format(
-                      line.operations.map((entry) => `${entry.name} \u00d7 ${entry.calls}`)
-                    )}
+                    {line.operations
+                      .map((entry) => `${entry.name} \u00d7 ${entry.calls}`)
+                      .join(' \u00b7 ')}
                     )
                   </span>
                 ) : null}

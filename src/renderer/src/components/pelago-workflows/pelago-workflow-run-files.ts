@@ -1,11 +1,9 @@
 // The files a run made: those its steps list, and those their answers name with a full path.
 import type { PelagoPipelineStepExecution } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import { filePathsNamedIn } from '../../../../shared/ztc-bots/pelago-workflow-file-paths'
 
 const MAX_FILES = 8
 const ABSOLUTE_PATH_RE = /^(?:[A-Za-z]:[\\/]|\\\\|\/)/
-/** A full path with an extension, up to the first character no file name has. */
-const NAMED_PATH_RE =
-  /(?:[a-z]:[\\/][^\r\n"'\x60<>|?*]*?|(?<![\w:/.])\/(?:[^\s"'\x60<>|?*/]+\/)*[^\s"'\x60<>|?*/]*?)\.[a-z0-9]{1,8}(?![\w.])/gi
 
 function listed(value: unknown): string[] {
   return Array.isArray(value)
@@ -21,7 +19,7 @@ export function filesOfRun(steps: readonly PelagoPipelineStepExecution[]): strin
     .flatMap(({ output }) => [
       ...listed(output?.deliverablePaths),
       ...listed(output?.files),
-      ...(typeof output?.summary === 'string' ? (output.summary.match(NAMED_PATH_RE) ?? []) : [])
+      ...(typeof output?.summary === 'string' ? filePathsNamedIn(output.summary) : [])
     ])
   return [...new Set(files)].slice(0, MAX_FILES)
 }

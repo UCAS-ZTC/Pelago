@@ -69,7 +69,11 @@ export function PelagoWorkflowRunFacts({
         <PelagoFoldedText text={why} className="text-xs leading-relaxed text-foreground" />
       ) : null}
       {result ? (
-        <PelagoFoldedText text={result} className="text-xs leading-relaxed text-foreground" />
+        <PelagoFoldedText
+          formatted
+          text={result}
+          className="text-xs leading-relaxed text-foreground"
+        />
       ) : null}
       {files.length > 0 ? (
         <div className="flex min-w-0 flex-wrap gap-1.5">
