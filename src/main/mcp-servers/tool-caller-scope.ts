@@ -15,6 +15,9 @@ export function setToolCallerDirectory(next: Directory | null): void {
   directory = next
 }
 
+export const toolCallerName = (botId: string): string | null => directory?.botById(botId)?.name ?? null
+export const toolCaller = (botId: string): Bot | null => directory?.botById(botId) ?? null
+
 /** Nobody, when the employee is gone or paused. */
 export async function toolCallerScope(botId: string): Promise<VaultProxyCallerScope> {
   const bot = directory?.botById(botId) ?? null

@@ -13,10 +13,8 @@ import {
 import { stageCredentialFile } from '../../credentials/credential-file-io'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
-import {
-  collectAllPelagoCredentialVaultSecrets,
-  subscribePelagoVaultChanges
-} from '../pelago-vault/pelago-credential-vault-store'
+import { subscribePelagoVaultChanges } from '../pelago-vault/pelago-credential-vault-proxy-resolver'
+import { collectAllPelagoCredentialVaultSecrets } from '../pelago-vault/pelago-credential-vault-store'
 
 export type CompanyToolRef = { kind: PelagoCompanyToolKind; id: string }
 export type CompanyToolResult = {
@@ -228,7 +226,7 @@ function clean(detail: string | null, secrets: readonly string[]): string | null
 
 const states = new CompanyToolStates(
   () => join(getProfileUserDataPath(), 'pelago-company-tools.json'),
-  collectAllPelagoCredentialVaultSecrets
+  () => collectAllPelagoCredentialVaultSecrets()
 )
 subscribePelagoVaultChanges((reason, id) => {
   if (reason === 'deleted' && id) {
