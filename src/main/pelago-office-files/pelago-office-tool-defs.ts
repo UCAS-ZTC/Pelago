@@ -8,7 +8,7 @@ export const PELAGO_DIRECT_OFFICE_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'create_document',
     description:
-      'Create a Word document (.docx) from Markdown. This is the way to make a Word file: no Python, shell command or other program is needed. Supports headings, bold, italic, bullet and numbered lists, check boxes (- [ ] item), tables, links, quotes, code, and a page break (a line with <!-- pagebreak -->).',
+      'Create a Word document (.docx) from Markdown. This is the way to make a Word file: no Python, shell command or other program is needed. Supports headings, bold, italic, bullet and numbered lists, check boxes (- [ ] item), tables, links, quotes, code, and a page break (a line with <!-- pagebreak -->). Reports page and word counts; check existing files with read_file instead of a script.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -26,7 +26,7 @@ export const PELAGO_DIRECT_OFFICE_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'create_spreadsheet',
     description:
-      'Create an Excel workbook (.xlsx) from rows of cells. This is the way to make an Excel table or spreadsheet: no Python, shell command or other program is needed. To turn a CSV into Excel, read it with read_file first and pass its rows. A cell that starts with "=" is a formula, for example "=SUM(B2:B9)" or "=SUMIF(A:A,D2,B:B)"; the answer reports the calculated values.',
+      'Create an Excel workbook (.xlsx) from rows of cells. This is the way to make an Excel table or spreadsheet: no Python, shell command or other program is needed. To turn a CSV into Excel, read it with read_file first and pass its rows. A cell that starts with "=" is a formula, for example "=SUM(B2:B9)" or "=SUMIF(A:A,D2,B:B)"; the answer reports calculated values and warns on empty/text references, and read_file checks formulas without a script.',
     inputSchema: {
       type: 'object',
       properties: {

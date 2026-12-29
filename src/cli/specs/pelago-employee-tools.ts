@@ -91,7 +91,7 @@ export const PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS: CommandSpec[] = [
   ),
   spec(
     'doc read',
-    'Read a local PDF, Word, Excel, PowerPoint or text file (supports page/slide ranges, Excel sheets, line ranges, and document outline)',
+    'Read a local PDF, Word, Excel, PowerPoint or text file (shows Word page/word counts and Excel addresses, formulas and values—check them directly without a script; supports page/slide ranges, sheets, lines, and outline)',
     '--file <path> [--start-page <n>] [--end-page <n>] [--sheet-name <name>] [--start-line <n>] [--end-line <n>] [--outline-only] ',
     'file start-page end-page sheet-name start-line end-line',
     ['outline-only']
@@ -103,8 +103,8 @@ export const PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS: CommandSpec[] = [
     'file from title',
     [],
     [
-      'Word: --from is Markdown (headings, lists, tables, links, quotes; <!-- pagebreak --> starts a new page).',
-      'Excel: --from is JSON, [{"name":"Sales","rows":[["Shop","Sales"],["North",120.5],["Total","=SUM(B2:B2)"]]}]. Amounts are numbers without quotes; a cell that starts with = is a formula.',
+      'Word: --from is Markdown (headings, lists, tables, links, quotes; <!-- pagebreak --> starts a new page); returns page and word counts.',
+      'Excel: --from is JSON, [{"name":"Sales","rows":[["Shop","Sales"],["North",120.5],["Total","=SUM(B2:B2)"]]}]. Amounts are numbers without quotes; "=" starts a formula; returns calculated values and empty/text ref warnings (check files with bot doc read, no script needed).',
       'PowerPoint: --from is JSON, {"title":"...","themeId":"nebula-aura-light|nebula-aura-dark|corporate-clean","slides":[{"id":"s1","layout":"cover","title":"..."},{"id":"s2","layout":"two-column","title":"...","bullets":["..."]}]}. Layouts: cover, agenda, kpi-grid, two-column, chart, table, timeline, quote, summary.'
     ]
   ),

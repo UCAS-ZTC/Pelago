@@ -1,5 +1,6 @@
 // Hardened zero-dependency pure-TS OOXML ZIP reader using `node:zlib` (Zip-Bomb, traversal & XXE guarded).
 import { crc32, inflateRawSync } from 'node:zlib'
+import { isEncryptedOle2OfficeBuffer } from './pelago-document-source-constants'
 
 export const PELAGO_OOXML_MAX_COMPRESSED_BYTES = 10 * 1024 * 1024
 export const PELAGO_OOXML_MAX_ENTRIES = 2048
@@ -96,6 +97,9 @@ export function openOoxmlZipArchive(data: Uint8Array, label = 'document'): Ooxml
     ? data
     : Buffer.from(data.buffer, data.byteOffset, data.byteLength)
   if (buf.readUInt32LE(0) !== LOCAL_HEADER_SIGNATURE) {
+    if (isEncryptedOle2OfficeBuffer(buf)) {
+      throw new Error(`"${label}" is encrypted/password-protected and cannot be parsed.`)
+    }
     throw new Error(`"${label}" is not a valid ZIP/OOXML document (invalid PK header).`)
   }
   const eocdOffset = findEndOfCentralDirectory(buf)

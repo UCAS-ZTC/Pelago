@@ -53,7 +53,7 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'read_file',
     description:
-      'Read a text/document file (including PDF with automatic Vision OCR for scanned pages, DOCX, XLSX, PPTX, CSV/TSV) inside the workspace or an authorized project/attachment. Long documents automatically include a Document Map (TOC/pages/worksheets) and support targeted slicing via start_page/end_page, sheet_name, start_line/end_line, or outline_only.',
+      'Read a text/document file (including PDF with automatic Vision OCR for scanned pages, DOCX, XLSX, PPTX, CSV/TSV) inside the workspace or an authorized project/attachment. DOCX reports page/word/structure counts and XLSX reports cell addresses, formulas, values, and formats—read the file directly to check page counts or formulas, no script needed. Long documents automatically include a Document Map (TOC/pages/worksheets) and support targeted slicing via start_page/end_page, sheet_name, start_line/end_line, or outline_only.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -198,7 +198,7 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'run_shell',
     description:
-      'Run a shell command inside the workspace directory with a bounded timeout. In default Ask mode, arbitrary shell commands pause the whole turn waiting for manual owner approval—do NOT use run_shell for ls/dir/find/tree/cat/head/date/pwd or probing parent folders; always use list_files, read_file, and grep instead. Do NOT run a script to check, re-read, or count the characters of a text file: write_file and read_file report its length. When invoking governed `pelago bot ...` commands, run ONE single standalone command per call (never chain with `&&`, `;`, or `|`, and avoid double quotes inside single quotes—save rich/structured outputs into shared deliverable files instead).',
+      'Run a shell command inside the workspace directory with a bounded timeout. In default Ask mode, arbitrary shell commands pause the whole turn waiting for manual owner approval—do NOT use run_shell for ls/dir/find/tree/cat/head/date/pwd or probing parent folders; always use list_files, read_file, and grep instead. Do NOT run a script to check, re-read, or count pages, words, characters, or Excel formulas: read_file and Office write tools already report them. When invoking governed `pelago bot ...` commands, run ONE single standalone command per call (never chain with `&&`, `;`, or `|`, and avoid double quotes inside single quotes—save rich/structured outputs into shared deliverable files instead).',
     inputSchema: {
       type: 'object',
       properties: {

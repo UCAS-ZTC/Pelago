@@ -238,3 +238,19 @@ export function parseFormula(
   const node = new FormulaParser(tokens, source, place).parse()
   return { text: tokens.map((token) => token.text).join(''), node }
 }
+
+/** Parses a formula, returning `null` node instead of throwing when `tolerateErrors` is enabled. */
+export function parseFormulaOrSkip(
+  source: string,
+  place: FormulaPlace,
+  tolerateErrors: boolean
+): { text: string; node: FormulaNode | null } {
+  try {
+    return parseFormula(source, place)
+  } catch (error) {
+    if (!tolerateErrors) {
+      throw error
+    }
+    return { text: source.slice(1), node: null }
+  }
+}
