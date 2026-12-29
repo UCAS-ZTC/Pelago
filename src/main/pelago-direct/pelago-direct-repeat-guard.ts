@@ -36,3 +36,12 @@ export function isOneRepeatTooMany(
   recent.set(sessionId, { turn, keys })
   return keys.length === MAX_IN_A_ROW && new Set(keys).size <= 2
 }
+
+/** The same as the answer of the permission check, ahead of it; null when it is no such repeat. */
+export function repeatVerdict(
+  sessionId: string,
+  tool: string,
+  args: Record<string, unknown>
+): { decision: 'deny'; reason: string } | null {
+  return isOneRepeatTooMany(sessionId, tool, args) ? { decision: 'deny', reason: REPEAT_REFUSAL } : null
+}

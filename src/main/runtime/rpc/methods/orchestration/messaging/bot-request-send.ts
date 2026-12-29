@@ -5,11 +5,7 @@ import { runtimeBotGroups } from '../../../../../bots/bot-group-runtime'
 import { randomUUID } from 'node:crypto'
 import type { z } from 'zod'
 import { runtimeBotChats } from '../../../../../bots/bot-chat-session'
-import {
-  failureHeldChat,
-  heldChatSentNext,
-  type HeldChat
-} from '../../../../../bots/bot-held-chat-request'
+import { failureHeldChat, type HeldChat } from '../../../../../bots/bot-held-chat-request'
 import { admitInNewChat, sessionAddress } from './bot-request-conversation'
 import { ownerChatCard } from './bot-request-owner-card'
 import { botRequestPayload, type BotRequestRecord } from '../../../../../bots/bot-request-view'
@@ -49,7 +45,7 @@ import { sessionCallerOf } from '../../../../orchestration/addressing/orchestrat
 import { handoffMailbox } from '../../../../orchestration/dock/worker-dock-delegations'
 import { statusNoteInstead } from './bot-status-note'
 import { groupRequestChat } from './bot-group-request-chat'
-import { homeWaitsWords, receivingChat } from './bot-request-home-waits'
+import { receivingChat, sentNext } from './bot-request-home-waits'
 
 type SendParamsInput = Pick<
   z.infer<typeof SendParams>,
@@ -292,10 +288,7 @@ async function admitBotRequestMail(
     card.write({ messageId: message.id })
     const sent = recordReceiptForPostCommitNudge(
       args.recordMutationReceipt,
-      {
-        message: exposeMessage(message),
-        next: `${homeWaitsWords(receiving)}${heldChatSentNext(record, held)}`
-      },
+      { message: exposeMessage(message), next: sentNext(receiving, record, held) },
       () => runtime.notifyMessageArrived(message.to_handle, message.type)
     )
     if (args.held) {

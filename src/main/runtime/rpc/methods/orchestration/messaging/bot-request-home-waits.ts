@@ -2,6 +2,8 @@
 // one waits for a person.
 import { isBotGroupMemberSession } from '../../../../../../shared/bots/bot-group'
 import { chatWaitsForPerson } from '../../../../../bots/bot-chat-waits-for-person'
+import { heldChatSentNext, type HeldChat } from '../../../../../bots/bot-held-chat-request'
+import type { BotRequestRecord } from '../../../../../bots/bot-request-view'
 import type { OrcaRuntimeService } from '../../../../orca-runtime'
 import type { ReceivingBot } from './bot-recipient'
 
@@ -23,9 +25,14 @@ export async function receivingChat(
     : found
 }
 
-/** Told to the sender ahead of the usual next step. */
-export function homeWaitsWords({ homeWaits, bot }: ReceivingBot): string {
-  return homeWaits
+/** What the sender does next, after the word that its request waits for nobody. */
+export function sentNext(
+  { homeWaits, bot }: ReceivingBot,
+  record: BotRequestRecord,
+  held: HeldChat | null | undefined
+): string {
+  const opened = homeWaits
     ? `${bot.name}'s Home chat waits for a person's answer, so this opened a chat of its own there and starts now. `
     : ''
+  return `${opened}${heldChatSentNext(record, held)}`
 }

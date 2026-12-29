@@ -1,12 +1,11 @@
 // Host-enforced read-only guard for ACP look-around sessions (Layer 2 permission answering +
 // Layer 3 unasked tool-call watchdog). Never prompts the owner and never accepts `allow_always`.
-import { realpath } from 'node:fs/promises'
 import { BoundedMap } from '../../../shared/collections/bounded-map'
 import { LOOK_AROUND_REFUSAL } from '../../bots/bot-look-around-policy'
 import { recordLookAroundReadOnlyViolation } from '../../bots/bot-look-around-violation'
 import type { EmployeeAction } from '../../employee-actions/employee-action'
 import { pathsStayInside } from '../../employee-actions/employee-action-places'
-import { pathInFolders } from '../../employee-actions/employee-shell-looks'
+import { readsOwnOutput } from './acp-look-around-own-output'
 import type { DirectReadScope } from '../../pelago-direct/pelago-direct-plain-read'
 import type {
   RequestPermissionRequest,
@@ -156,26 +155,6 @@ export function createAcpLookAroundGuard(input: {
       .catch(() => triggerViolation(`unasked read could not be verified (${label})`))
   }
 
-  /** By name now, and by its real place as soon as that is known. */
-  const readsOwnOutput = (action: EmployeeAction, label: string): boolean => {
-    const own = input.spec.ownOutputDir
-    if (!own || action.kind !== 'read' || !action.paths.every((path) => pathInFolders(path, own, [own]))) {
-      return false
-    }
-    for (const path of action.paths) {
-      void realpath(path).then(
-        (real) => {
-          if (pathInFolders(real, own, [own]) === null) {
-            triggerViolation(`unasked read escaped allowed folders (${label})`)
-          }
-        },
-        // Nothing there, so nothing was read.
-        () => undefined
-      )
-    }
-    return true
-  }
-
   const handleUnaskedDisallowed = (
     toolCallId: string,
     update: ToolCallUpdate,
@@ -308,7 +287,7 @@ export function createAcpLookAroundGuard(input: {
         clearUnaskedTimer(update.toolCallId)
         return
       }
-      if (readsOwnOutput(action, label)) {
+      if (readsOwnOutput(action, input.spec.ownOutputDir, () => triggerViolation(`unasked read escaped allowed folders (${label})`))) {
         clearUnaskedTimer(update.toolCallId)
         return
       }

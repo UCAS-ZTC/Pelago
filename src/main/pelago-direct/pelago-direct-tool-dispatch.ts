@@ -1,5 +1,5 @@
 // Per-call policy gate, CAS approval/question prompts, journal revision, and diff emission.
-import { isOneRepeatTooMany, REPEAT_REFUSAL } from './pelago-direct-repeat-guard'
+import { repeatVerdict } from './pelago-direct-repeat-guard'
 import { randomUUID } from 'node:crypto'
 import type { AgentJournalToolCallItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { NativeChatWebSearchResult } from '../../shared/native-chat/tools/native-chat-tool-identity'
@@ -127,11 +127,6 @@ async function runDirectToolCall(
     return makeDirectToolResult(call, STEER_SKIPPED_TOOL_OUTPUT, false, ctx.secrets, undefined, ctx.maxToolResultBytes)
   }
 
-  if (isOneRepeatTooMany(ctx.sessionId, call.name, parsed.value)) {
-    emitToolRow('failed', REPEAT_REFUSAL)
-    return makeDirectToolResult(call, REPEAT_REFUSAL, true, ctx.secrets, undefined, ctx.maxToolResultBytes)
-  }
-
   if (call.name === ENABLE_TOOLS_TOOL_NAME) {
     if (ctx.readOnlyMode === 'reply-only') {
       emitToolRow('failed', REPLY_ONLY_REFUSAL)
@@ -160,7 +155,7 @@ async function runDirectToolCall(
   const { isAuthorizedSharedDeliverableWrite, isAuthorizedSharedDeliverableMutation } =
     await resolveAuthorizedSharedDeliverableFlags(call.name, parsed.value, liveCtx)
 
-  const verdict = classifyDirectToolPolicy(call.name, parsed.value, {
+  const verdict = repeatVerdict(ctx.sessionId, call.name, parsed.value) ?? classifyDirectToolPolicy(call.name, parsed.value, {
     permissionMode: liveCtx.permissionMode,
     interactionMode: liveCtx.interactionMode,
     readOnlyMode: liveCtx.readOnlyMode,

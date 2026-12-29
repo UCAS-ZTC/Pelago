@@ -265,8 +265,7 @@ export async function createEngineBench() {
             activeTurnIds: new Set(['turn-1']),
             permissions: { acquiredMode: permission, cwd: home, launchSandboxIntact: true },
             connection: {
-              closed: false,
-              request: async () => ({}),
+              closed: false, request: async () => ({}),
               respond: (_id: unknown, reply: { decision?: string; action?: string }) => {
                 const outcome: Outcome =
                   reply.decision === 'accept' || reply.action === 'accept' ? 'runs' : 'refused'
