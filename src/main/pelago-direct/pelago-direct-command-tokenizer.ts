@@ -117,8 +117,21 @@ export function tokenizeStrictSingleCommand(raw: string): ParsedToken[] | null {
   return tokens
 }
 
+/** An unquoted Windows path of plain names, a whole word by itself. PowerShell and cmd take it as it stands; a
+ *  POSIX shell drops the backslashes and still sees one harmless word. */
+const PLAIN_DRIVE_PATH_RE = /(?<=^| )[a-z]:(?:\\[\p{L}\p{N}._-]+)+(?= |$)/giu
+
+function withReadableDrivePaths(command: string): string {
+  // Inside quotes a path is read as it is; a command with both kinds of quotes keeps its own reading.
+  return command.replace(PLAIN_DRIVE_PATH_RE, (path, offset: number) =>
+    /["']/.test(command.slice(0, offset).replace(/"[^"]*"|'[^']*'/g, ''))
+      ? path
+      : path.replaceAll('\\', '/')
+  )
+}
+
 export function parseGovernedTokens(rawCommand: string): ParsedToken[] | null {
-  const trimmed = rawCommand.trim()
+  const trimmed = withReadableDrivePaths(rawCommand.trim())
   if (!trimmed || trimmed.length > MAX_BOT_COMMAND_CHARS) {
     return null
   }

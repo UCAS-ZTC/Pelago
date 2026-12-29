@@ -15,6 +15,8 @@ const POSIX_WRAPPER_RE = /^(?:\/[^\s'"\\]*\/)?(?:ba|z)?sh -l?c (?=')/
 const POWERSHELL_WRAPPER_RE =
   /^(?:"[^"]*[\\/](?:powershell|pwsh)\.exe"|'[^']*[\\/](?:powershell|pwsh)\.exe'|(?:[a-z]:)?[^\s'"]*?(?:powershell|pwsh)(?:\.exe)?)(?:\s+-(?:NoLogo|NoProfile|NonInteractive))*\s+-Command\s+/i
 
+const BARE_EXPANSION_RE = /(?<!\\)(?:\\\\)*[$\x60]/
+
 /** The command inside the shell Codex starts for it; the text as it is when the wrapping is not certain. */
 export function innerCodexCommand(command: string): string {
   const posix = POSIX_WRAPPER_RE.exec(command)
@@ -27,8 +29,13 @@ export function innerCodexCommand(command: string): string {
     return command
   }
   const rest = command.slice(powershell[0].length)
-  const quoted = /^'([^']*)'$/.exec(rest) ?? /^"([^"\\$\x60]*)"$/.exec(rest)
-  return quoted ? quoted[1]! : /^[\w./:-]+$/.test(rest) ? rest : command
+  // Codex joins the words it started the shell with as a POSIX shell would quote them, whatever the shell. A
+  // bare `$` or backtick in double quotes is not its writing.
+  if (BARE_EXPANSION_RE.test(rest.replace(/'[^']*'/g, ''))) {
+    return command
+  }
+  const words = posixShellWords(rest)
+  return words?.length === 1 ? words[0]! : command
 }
 
 const unclear = (label: string, detail: unknown): EmployeeAction => ({

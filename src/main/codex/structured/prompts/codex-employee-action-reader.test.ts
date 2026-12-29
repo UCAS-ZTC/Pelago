@@ -8,8 +8,16 @@ it('takes a command out of the shell Codex starts, or leaves it whole', () => {
     innerCodexCommand(`"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -NoProfile -Command 'pelago bot list'`)
   ).toBe('pelago bot list')
   expect(innerCodexCommand('powershell.exe -Command "git status"')).toBe('git status')
+  // As codex-cli 0.180 writes it on Windows once the command has quotes of its own.
+  expect(
+    innerCodexCommand(
+      String.raw`"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -Command "pelago bot doc write --file \"D:\\bots\\a b\\x.docx\" --json"`
+    )
+  ).toBe(String.raw`pelago bot doc write --file "D:\bots\a b\x.docx" --json`)
+  expect(innerCodexCommand(`pwsh.exe -Command '$p='"'a'; b"`)).toBe("$p='a'; b")
   for (const whole of [
     'powershell.exe -Command "$x = 1; rm a"',
+    'powershell.exe -Command "a" "b"',
     `powershell.exe -Command 'a' ; rm b`,
     'powershell.exe -EncodedCommand AAAA',
     "bash -lc 'a' && rm b",
