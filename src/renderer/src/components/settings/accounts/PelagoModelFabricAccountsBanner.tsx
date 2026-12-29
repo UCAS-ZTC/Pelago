@@ -38,7 +38,7 @@ export function PelagoModelFabricAccountsBanner({
             <p className="text-xs leading-relaxed text-muted-foreground">
               {t(
                 'pelago.accounts.modelFabricDesc',
-                'Configure API keys, custom endpoints, local Ollama models, and fallback route groups for DeepSeek, OpenAI, Anthropic, Gemini, MiniMax, and Qwen inside Shared Brain → Model Routing Center.'
+                'Manage API keys, custom addresses, local Ollama models, and backup model groups for DeepSeek, OpenAI, Anthropic, Gemini, MiniMax, and Qwen in Shared Brain → Model Routing Center.'
               )}
             </p>
           </div>
@@ -63,13 +63,13 @@ export function PelagoModelFabricAccountsBanner({
               <p className="text-xs font-medium text-foreground">
                 {t(
                   'pelago.accounts.externalHiddenTitle',
-                  'External CLI & IDE accounts are hidden'
+                  'External coding tool accounts are hidden'
                 )}
               </p>
               <p className="text-2xs leading-relaxed text-muted-foreground">
                 {t(
                   'pelago.accounts.externalHiddenDesc',
-                  'Pelago Direct runs directly through Model Routing Center without third-party CLI logins. If you opt in to external harnesses (Claude Code, Codex, Cursor, Copilot, OpenCode, etc.), their account panels appear here automatically.'
+                  "Pelago's built-in employees run directly through Model Routing Center with no third-party tool logins needed. If you turn on external tools (Claude Code, Codex, Cursor, etc.), their account panels appear here."
                 )}
               </p>
             </div>

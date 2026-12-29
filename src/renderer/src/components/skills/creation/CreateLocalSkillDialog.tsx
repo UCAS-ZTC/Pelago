@@ -116,7 +116,7 @@ export function CreateLocalSkillDialog({
     window.dispatchEvent(new Event(INSTALLED_AGENT_SKILLS_CHANGED_EVENT))
     onCreated?.(skillFilePath)
     toast.success(
-      t('pelago.skills.createLocalSuccess', 'Created local skill "{{slug}}".', {
+      t('pelago.skills.createLocalSuccess', 'Created skill "{{slug}}".', {
         slug: effectiveSlug
       }),
       {
@@ -184,7 +184,7 @@ export function CreateLocalSkillDialog({
       setError(
         err instanceof Error
           ? err.message
-          : t('pelago.skills.createLocalError', 'Could not create the local skill.')
+          : t('pelago.skills.createLocalError', 'Could not create this skill.')
       )
     } finally {
       setCreating(false)
@@ -195,11 +195,11 @@ export function CreateLocalSkillDialog({
     <Dialog open={open} onOpenChange={(next) => !creating && onOpenChange(next)}>
       <DialogContent className="sm:max-w-lg" data-pelago-create-local-skill-dialog="">
         <DialogHeader>
-          <DialogTitle>{t('pelago.skills.createLocalTitle', 'Create Local Skill')}</DialogTitle>
+          <DialogTitle>{t('pelago.skills.createLocalTitle', 'New Skill')}</DialogTitle>
           <DialogDescription>
             {t(
               'pelago.skills.createLocalDesc',
-              'Author a local SKILL.md playbook for your project or Pelago team shared skills pool.'
+              'Write a set of step-by-step instructions so employees know how to handle this kind of work.'
             )}
           </DialogDescription>
         </DialogHeader>
@@ -215,10 +215,11 @@ export function CreateLocalSkillDialog({
                   type="button"
                   size="xs"
                   variant={scope === 'project' ? 'default' : 'outline'}
+                  title=".agents/skills"
                   onClick={() => setScope('project')}
                   disabled={creating}
                 >
-                  {t('pelago.skills.destinationProject', 'Project (.agents/skills)')}
+                  {t('pelago.skills.destinationProject', 'Project')}
                 </Button>
               ) : null}
               {hasSharedSkillsDir ? (
@@ -226,10 +227,11 @@ export function CreateLocalSkillDialog({
                   type="button"
                   size="xs"
                   variant={scope === 'shared' ? 'default' : 'outline'}
+                  title={sharedSkillsDir ?? undefined}
                   onClick={() => setScope('shared')}
                   disabled={creating}
                 >
-                  {t('pelago.skills.destinationSharedPool', 'Shared Pool')}
+                  {t('pelago.skills.destinationSharedPool', 'Company Shared')}
                 </Button>
               ) : null}
               <Button
@@ -246,6 +248,7 @@ export function CreateLocalSkillDialog({
                   type="button"
                   size="xs"
                   variant="ghost"
+                  title={sharedSkillsDir}
                   onClick={() => void openLocalSkillsFolder(sharedSkillsDir)}
                   disabled={creating}
                 >
@@ -272,18 +275,20 @@ export function CreateLocalSkillDialog({
                 </SelectContent>
               </Select>
             ) : scope === 'shared' && sharedSkillsDir ? (
-              <p className="text-2xs text-muted-foreground">
+              <p
+                className="text-2xs text-muted-foreground"
+                title={`${sharedSkillsDir}/${effectiveSlug || 'my-skill'}/SKILL.md`}
+              >
                 {t(
                   'pelago.skills.sharedPoolDirectHint',
-                  'Saves directly to {{path}}/{{slug}}/SKILL.md and syncs to all employees immediately.',
-                  { path: sharedSkillsDir, slug: effectiveSlug || 'my-skill' }
+                  'Saved to the company shared folder and available to all employees right away.'
                 )}
               </p>
             ) : (
               <p className="text-2xs text-muted-foreground">
                 {t(
                   'pelago.skills.customFolderPickHint',
-                  'You will choose or create a local folder to save SKILL.md.'
+                  'Next, choose or create a folder to save this skill.'
                 )}
               </p>
             )}
@@ -304,7 +309,7 @@ export function CreateLocalSkillDialog({
             </div>
             <div className="space-y-1">
               <Label htmlFor={slugId} className="text-xs">
-                {t('pelago.skills.skillSlugLabel', 'Folder slug')}
+                {t('pelago.skills.skillSlugLabel', 'Folder name')}
               </Label>
               <Input
                 id={slugId}
@@ -318,7 +323,7 @@ export function CreateLocalSkillDialog({
                 <p className="text-2xs text-muted-foreground">
                   {t(
                     'pelago.skills.autoAsciiSlugHint',
-                    'Auto-generated ASCII folder slug "{{slug}}". You can customize it above.',
+                    'Auto-generated folder name "{{slug}}". You can change it above.',
                     { slug: effectiveSlug }
                   )}
                 </p>
@@ -326,7 +331,7 @@ export function CreateLocalSkillDialog({
                 <p className="text-2xs text-destructive">
                   {t(
                     'pelago.skills.invalidSlugHint',
-                    'Folder slug must use lowercase letters, numbers, or hyphens (e.g. release-check).'
+                    'Use lowercase letters, numbers, or hyphens (e.g. release-check).'
                   )}
                 </p>
               ) : null}
@@ -351,7 +356,7 @@ export function CreateLocalSkillDialog({
 
           <div className="space-y-1">
             <Label htmlFor={bodyId} className="text-xs">
-              {t('pelago.skills.skillInstructionsLabel', 'Instructions (SKILL.md)')}
+              {t('pelago.skills.skillInstructionsLabel', 'Instructions')}
             </Label>
             <Textarea
               id={bodyId}
@@ -398,7 +403,7 @@ export function CreateLocalSkillDialog({
             <span>
               {scope === 'custom'
                 ? t('pelago.skills.pickFolderAndCreate', 'Choose Folder & Create')
-                : t('pelago.skills.createSkillAction', 'Create SKILL.md')}
+                : t('pelago.skills.createSkillAction', 'Create Skill')}
             </span>
           </Button>
         </DialogFooter>

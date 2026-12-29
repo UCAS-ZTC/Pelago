@@ -258,10 +258,10 @@ export function vaultProtectionLabel(
   protection: SecretAtRestProtection | null
 ): string {
   if (protection === 'sealed') {
-    return t('pelago.modelFabric.vault.sealed', 'OS Keyring Encrypted')
+    return t('pelago.modelFabric.vault.sealed', 'OS Encrypted')
   }
   if (protection === 'plaintext') {
-    return t('pelago.modelFabric.vault.plaintext', 'Local File (Unsealed)')
+    return t('pelago.modelFabric.vault.plaintext', 'Local File (Not Encrypted)')
   }
   return t('pelago.modelFabric.vault.empty', 'Vault Empty')
 }

@@ -75,10 +75,10 @@ export function buildCapabilitySettingsSections(
       ? [
           {
             id: 'mcp-servers',
-            title: t('settings.mcpServers.title', 'MCP servers'),
+            title: t('settings.mcpServers.title', 'Connected tools (MCP)'),
             description: t(
               'settings.mcpServers.description',
-              'Servers your agents can use. Changes apply to new sessions.'
+              'External tools (MCP) your employees and AI apps can use. Changes apply to new chats.'
             ),
             icon: Plug,
             searchEntries: getMcpServersPaneSearchEntries(t),

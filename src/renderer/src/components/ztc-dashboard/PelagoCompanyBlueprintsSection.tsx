@@ -148,7 +148,7 @@ export function PelagoCompanyBlueprintsSection({
                 : createdPipelinesCount > 0 && createdCount > 0 && createdBotsCount > 0
                   ? t(
                       'pelago.blueprints.appliedFull',
-                      'Deployed {{depts}} {{unit}}(s), {{bots}} employee(s), and {{pipelines}} starter workflow(s). Try them from Briefing.',
+                      'Set up {{depts}} {{unit}}(s), {{bots}} employee(s), and {{pipelines}} starter workflow(s). Try them from Home.',
                       {
                         depts: createdCount,
                         bots: createdBotsCount,
@@ -176,7 +176,7 @@ export function PelagoCompanyBlueprintsSection({
                           )
                         : t(
                             'ztc.blueprints.appliedAll',
-                            'Deployed "{{name}}" ({{created}} {{unit}} created). Assign bots on the Org Chart.',
+                            'Set up "{{name}}" ({{created}} {{unit}} created). You can assign employees on the Org Chart.',
                             {
                               name: t(bp.titleKey, bp.titleFallback),
                               created: createdCount,
@@ -262,7 +262,7 @@ export function PelagoCompanyBlueprintsSection({
                       </Badge>
                     ) : (
                       <Badge variant="outline">
-                        {t('ztc.blueprints.unitCountBadge', '{{count}} units', { count: total })}
+                        {t('ztc.blueprints.unitCountBadge', '{{count}} departments & groups', { count: total })}
                       </Badge>
                     )}
                   </div>
@@ -314,7 +314,7 @@ export function PelagoCompanyBlueprintsSection({
                   </Button>
                   {deployed || partial ? (
                     <Button type="button" size="xs" variant="ghost" onClick={onOpenOrgChart}>
-                      {t('ztc.blueprints.assignBotsBtn', 'Assign Bots')}
+                      {t('ztc.blueprints.assignBotsBtn', 'Assign Employees')}
                     </Button>
                   ) : null}
                 </div>

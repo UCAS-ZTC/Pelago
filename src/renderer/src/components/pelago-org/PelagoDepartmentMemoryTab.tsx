@@ -91,7 +91,7 @@ export function PelagoDepartmentMemoryTab({
       ) : null}
 
       <Label htmlFor={textareaId} className="sr-only">
-        {t('ztc.org.dept.memoryAria', '{{name}} MEMORY.md', { name: deptName })}
+        {t('ztc.org.dept.memoryAria', '{{name}} department memory', { name: deptName })}
       </Label>
       <Textarea
         id={textareaId}

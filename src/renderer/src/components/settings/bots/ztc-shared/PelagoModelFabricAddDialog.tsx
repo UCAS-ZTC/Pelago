@@ -67,10 +67,10 @@ export function PelagoModelFabricAddDialog({
     await runWithFinally(
       async () => {
         const ok = await confirmDiscard({
-          title: t('pelago.modelFabric.add.discardTitle', 'Discard new provider draft?'),
+          title: t('pelago.modelFabric.add.discardTitle', 'Discard new AI service?'),
           description: t(
             'pelago.modelFabric.add.discardDesc',
-            'Your unsaved endpoint settings and API keys will be cleared.'
+            'Your unsaved address and API keys will be cleared.'
           )
         })
         if (ok) {

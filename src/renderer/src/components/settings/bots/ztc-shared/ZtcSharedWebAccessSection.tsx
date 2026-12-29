@@ -88,7 +88,7 @@ export function ZtcSharedWebAccessSection({
       <div className="flex items-center gap-2">
         <Globe className="size-3.5 shrink-0 text-primary" aria-hidden />
         <h3 className="text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
-          {t('pelago.webAccess.sectionTitle', 'Controlled Web Research (Built-in Employees)')}
+          {t('pelago.webAccess.sectionTitle', 'Web Search & Reading (Built-in Employees)')}
         </h3>
       </div>
 
@@ -96,11 +96,11 @@ export function ZtcSharedWebAccessSection({
         className="gap-x-8 py-1"
         label={t(
           'pelago.webAccess.companyDefaultLabel',
-          'Enable controlled web search & webpage reading by default'
+          'Let built-in employees search and read webpages by default'
         )}
         description={t(
           'pelago.webAccess.companyDefaultDesc',
-          'Built-in employees can search public info and read webpages with zero external plugins. Localhost/intranet/metadata IPs are always blocked, content is injection-fenced, and Strict Mode (C) gates outbound requests for Founder approval.'
+          'Built-in employees can search public web info and read pages with no plugins needed. Local, intranet, and cloud metadata addresses are always blocked, webpage content is isolated against prompt injection, and Strict Mode asks for your approval first.'
         )}
         checked={defaults.defaultWebAccessEnabled !== false}
         disabled={disabled}
@@ -112,7 +112,7 @@ export function ZtcSharedWebAccessSection({
       <div className="grid grid-cols-1 gap-3 @[52rem]/team-pane:grid-cols-2">
         <label className="min-w-0 space-y-1">
           <span className="block text-xs font-medium text-foreground">
-            {t('pelago.webAccess.allowedDomainsLabel', 'Allowed domains (optional allowlist)')}
+            {t('pelago.webAccess.allowedDomainsLabel', 'Allowed Websites (optional)')}
           </span>
           <Input
             value={currentAllowedText}
@@ -124,7 +124,7 @@ export function ZtcSharedWebAccessSection({
             )}
             aria-label={t(
               'pelago.webAccess.allowedDomainsLabel',
-              'Allowed domains (optional allowlist)'
+              'Allowed Websites (optional)'
             )}
             variant="code"
             className="h-8"
@@ -132,14 +132,14 @@ export function ZtcSharedWebAccessSection({
           <span className="block text-2xs text-muted-foreground">
             {t(
               'pelago.webAccess.allowedDomainsHint',
-              'Leave empty to allow all public domains; add suffixes to restrict research to trusted sites only.'
+              'Leave blank to allow all public websites, or add domains to limit research to trusted sites.'
             )}
           </span>
         </label>
 
         <label className="min-w-0 space-y-1">
           <span className="block text-xs font-medium text-foreground">
-            {t('pelago.webAccess.blockedDomainsLabel', 'Blocked domains (denylist)')}
+            {t('pelago.webAccess.blockedDomainsLabel', 'Blocked Websites')}
           </span>
           <Input
             value={currentBlockedText}
@@ -149,14 +149,14 @@ export function ZtcSharedWebAccessSection({
               'pelago.webAccess.blockedDomainsPlaceholder',
               'e.g. example-blocked.com, untrusted.site'
             )}
-            aria-label={t('pelago.webAccess.blockedDomainsLabel', 'Blocked domains (denylist)')}
+            aria-label={t('pelago.webAccess.blockedDomainsLabel', 'Blocked Websites')}
             variant="code"
             className="h-8"
           />
           <span className="block text-2xs text-muted-foreground">
             {t(
               'pelago.webAccess.blockedDomainsHint',
-              'Comma-separated domain suffixes blocked across web search and webpage reading (denylist always wins).'
+              'Comma-separated website domains to block across search and page reading (blocked sites always win).'
             )}
           </span>
         </label>

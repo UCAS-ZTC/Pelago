@@ -164,11 +164,9 @@ describe('PelagoCredentialVaultEntryCard copy fallback & recoveryNotes button (P
     expect(formatVaultAuditDetail('field=secretValue', fakeT as never)).toBe('Field: Primary Secret')
     expect(formatVaultAuditDetail('field=secondarySecret', fakeT as never)).toBe('Field: Token')
     expect(formatVaultAuditDetail('category=email', fakeT as never)).toBe('Category: Email & Mail')
-    expect(formatVaultAuditDetail('visibility=owner_only', fakeT as never)).toBe(
-      'Access: Private (Owner only)'
-    )
+    expect(formatVaultAuditDetail('visibility=owner_only', fakeT as never)).toBe('Access: Private')
     expect(formatVaultAuditDetail('host=open.feishu.cn oauth2_token_ok=true', fakeT as never)).toBe(
-      'open.feishu.cn · OAuth2 token exchange verified'
+      'open.feishu.cn · OAuth2 token check passed'
     )
     expect(
       formatVaultAuditDetail(

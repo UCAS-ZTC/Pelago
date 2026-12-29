@@ -79,7 +79,7 @@ export function PelagoTeamOpsQuickInitCard({
                 throw new Error(
                   t(
                     'ztc.shared.soulConflictPreserved',
-                    'SOUL.md changed on disk. Your draft was preserved — choose Overwrite or Reload.'
+                    'Company rules changed elsewhere. Your draft is safe — choose Overwrite or Reload.'
                   )
                 )
               }

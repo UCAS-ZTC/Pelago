@@ -114,8 +114,8 @@ export function McpServersCatalog({
       />
     )
   }
-  const customName = t('settings.mcpServers.custom.title', 'Custom server')
-  const customLine = t('settings.mcpServers.custom.line', 'A URL, a start command or a config')
+  const customName = t('settings.mcpServers.custom.title', 'Custom tool')
+  const customLine = t('settings.mcpServers.custom.line', 'Paste an address, command, or setup text')
   const customRow = (
     <BotAppRow
       key="custom"
@@ -176,7 +176,7 @@ export function McpServersCatalog({
   }
   return section(
     view === 'all'
-      ? t('settings.mcpServers.catalog.caption', 'Servers')
+      ? t('settings.mcpServers.catalog.caption', 'Available tools')
       : view === 'composio' || view === 'catalog'
         ? ''
         : mcpCategoryName(view, t),

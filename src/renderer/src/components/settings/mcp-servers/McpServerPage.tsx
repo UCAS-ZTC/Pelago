@@ -232,14 +232,14 @@ export function McpServerPage({
               </Button>
               <Button variant="ghost" size="sm" onClick={onBack}>
                 <ChevronLeft />
-                {t('settings.mcpServers.backToList', 'Back to MCP servers')}
+                {t('settings.mcpServers.backToList', 'Back to connected tools')}
               </Button>
             </div>
           </>
         ) : (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin" />
-            <span>{t('settings.mcpServers.loading', 'Reading MCP servers…')}</span>
+            <span>{t('settings.mcpServers.loading', 'Loading connected tools…')}</span>
           </div>
         )}
       </div>
@@ -257,7 +257,7 @@ export function McpServerPage({
       title: t('settings.mcpServers.remove.title', 'Remove {{name}}?', { name }),
       description: t(
         'settings.mcpServers.remove.line',
-        'New sessions on {{host}} won’t have it. Its saved values and sign-in are deleted.',
+        'New chats on {{host}} won’t have it. Its saved keys and sign-in will be deleted.',
         { host: hostName }
       ),
       confirmLabel: t('settings.mcpServers.remove.confirm', 'Remove'),
@@ -371,7 +371,7 @@ export function McpServerPage({
             <Trash2 />
             {removing
               ? t('settings.mcpServers.remove.removing', 'Removing…')
-              : t('settings.mcpServers.remove.button', 'Remove server')}
+              : t('settings.mcpServers.remove.button', 'Remove tool')}
           </Button>
         </div>
       )}

@@ -67,7 +67,7 @@ export function PelagoModelPolicyDefaultsBar({
           </div>
           <div className="flex items-center gap-1.5">
             <Label variant="dialog-muted" htmlFor={`${idPrefix}-ext`}>
-              {t('ztc.modelRegistry.externalCap', 'External turn cap')}
+              {t('ztc.modelRegistry.externalCap', 'External message cap')}
             </Label>
             <Select
               disabled={readOnly}
@@ -98,7 +98,7 @@ export function PelagoModelPolicyDefaultsBar({
               onCheckedChange={(checked) => onUpdate({ quotaFailover: checked })}
             />
             <Label variant="control" htmlFor={`${idPrefix}-failover`}>
-              {t('ztc.modelRegistry.quotaFailover', 'Quota failover')}
+              {t('ztc.modelRegistry.quotaFailover', 'Auto-switch when limited')}
             </Label>
           </div>
           <div className="flex items-center gap-1.5">
@@ -110,7 +110,7 @@ export function PelagoModelPolicyDefaultsBar({
               onCheckedChange={(checked) => onUpdate({ smartCheckpoint: checked })}
             />
             <Label variant="control" htmlFor={`${idPrefix}-ckpt`}>
-              {t('ztc.modelRegistry.smartCheckpoint', 'Smart handoff summary')}
+              {t('ztc.modelRegistry.smartCheckpoint', 'Carry summary on switch')}
             </Label>
           </div>
           <div className="flex items-center gap-1.5">
@@ -122,7 +122,7 @@ export function PelagoModelPolicyDefaultsBar({
               onCheckedChange={(checked) => onUpdate({ escalateOnFailure: checked })}
             />
             <Label variant="control" htmlFor={`${idPrefix}-esc`}>
-              {t('ztc.modelRegistry.autoEscalate', 'Auto-escalate on failure')}
+              {t('ztc.modelRegistry.autoEscalate', 'Upgrade model on failure')}
             </Label>
           </div>
         </div>
@@ -219,7 +219,7 @@ export function PelagoModelResetConfirmDialog({
           <DialogDescription>
             {t(
               'ztc.modelRegistry.resetDialog.desc',
-              'This clears every custom tier, specialty tag, billing override, wildcard rule, and configured tier/specialty chain, restoring built-in defaults.'
+              'This clears all custom tiers, specialty tags, pricing edits, batch rules, and backup chains, and restores built-in defaults.'
             )}
           </DialogDescription>
         </DialogHeader>

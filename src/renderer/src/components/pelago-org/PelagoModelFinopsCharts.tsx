@@ -202,7 +202,7 @@ export function PelagoModelFinopsBody({
                     {isHard
                       ? t(
                           'ztc.finops.hardLockedBanner',
-                          '{{bot}} reached hard budget cap (auto-routing locked to Economy).',
+                          '{{bot}} reached the spending limit and switched to Economy tier automatically.',
                           { bot: name }
                         )
                       : t(
@@ -310,14 +310,14 @@ export function PelagoModelFinopsBody({
         <p className="rounded-md border border-dashed border-border/80 px-3 py-5 text-center text-xs text-muted-foreground">
           {t(
             'ztc.finops.empty',
-            'No routed model usage recorded in this window yet. Metrics populate automatically as bots complete turns or model subtasks.'
+            'No model usage recorded in this period yet. Usage appears here automatically after employees complete chats or tasks.'
           )}
         </p>
       ) : (
         <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2">
           <div className="space-y-2">
             <h4 className="text-2xs font-medium text-foreground">
-              {t('ztc.finops.tierShare', 'Calls by Tier')}
+              {t('ztc.finops.tierShare', 'Usage by tier')}
             </h4>
             <svg
               role="img"
@@ -357,7 +357,7 @@ export function PelagoModelFinopsBody({
 
           <div className="space-y-2">
             <h4 className="text-2xs font-medium text-foreground">
-              {t('ztc.finops.providerShare', 'Calls by Provider')}
+              {t('ztc.finops.providerShare', 'Usage by AI service')}
             </h4>
             <div className="space-y-1.5">
               {data.byAgent.slice(0, 6).map((row) => {

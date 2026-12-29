@@ -97,7 +97,7 @@ export function SkillsHubToolbar({
     ? t('auto.components.skills.SkillsPage.searchLinks', 'Search links')
     : t('auto.components.skills.SkillsPage.a68dee6a32', 'Search skills')
   const installLabel = t('auto.components.skills.SkillsPage.aee7b99cc6', 'Install from link')
-  const createLocalLabel = t('pelago.skills.createLocalSkill', 'Create Local Skill')
+  const createLocalLabel = t('pelago.skills.createLocalSkill', 'New Skill')
   const shareLabel = t(
     'auto.components.skills.SkillShareSelectionControls.01c5a15e02',
     'Share skills'
@@ -196,14 +196,14 @@ export function SkillsHubToolbar({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuLabel>
-                  {t('auto.components.skills.SkillsPage.filterProvider', 'Filter by agent')}
+                  {t('auto.components.skills.SkillsPage.filterProvider', 'Filter by tool')}
                 </DropdownMenuLabel>
                 <DropdownMenuRadioGroup
                   value={filters.agent}
                   onValueChange={(agent) => onFiltersChange({ ...filters, agent })}
                 >
                   <DropdownMenuRadioItem value="all">
-                    {t('auto.components.skills.filter.allAgents', 'All agents')}
+                    {t('auto.components.skills.filter.allAgents', 'All')}
                   </DropdownMenuRadioItem>
                   {agentOptions.map((option) => (
                     <DropdownMenuRadioItem key={option.id} value={option.id}>

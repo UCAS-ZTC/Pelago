@@ -6,11 +6,11 @@ import type { Translate } from '@/i18n/use-translate'
 export function sourceKindLabel(kind: SkillSourceKind, t: Translate = translate): string {
   switch (kind) {
     case 'home':
-      return t('auto.components.skills.sourceKind.home', 'Home')
+      return t('auto.components.skills.sourceKind.home', 'Personal')
     case 'repo':
-      return t('auto.components.skills.sourceKind.workspace', 'Workspace')
+      return t('auto.components.skills.sourceKind.workspace', 'Project')
     case 'bundled':
-      return t('auto.components.skills.sourceKind.bundled', 'Bundled')
+      return t('auto.components.skills.sourceKind.bundled', 'Built-in')
     case 'plugin':
       return t('auto.components.skills.sourceKind.plugin', 'Plugin')
   }
@@ -24,9 +24,9 @@ export function skillCountLabel(count: number, t: Translate = translate): string
 }
 
 export function sourceCountLabel(count: number, t: Translate = translate): string {
-  return t('auto.components.skills.count.source', '{{count}} sources', {
+  return t('auto.components.skills.count.source', '{{count}} folders', {
     count,
-    defaultValue_one: '{{count}} source'
+    defaultValue_one: '{{count}} folder'
   })
 }
 

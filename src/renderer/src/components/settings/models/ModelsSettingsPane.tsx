@@ -67,7 +67,7 @@ export function ModelsSettingsPane({
               <p className="text-2xs text-muted-foreground">
                 {t(
                   'pelago.settings.models.tiersDesc',
-                  'Configure Economy / Balanced / Frontier tiers, budgets, and per-employee cost analytics.'
+                  'Choose which models go into Economy, Balanced, and Frontier tiers, set spending limits, and view per-employee costs.'
                 )}
               </p>
             </div>
@@ -90,18 +90,18 @@ export function ModelsSettingsPane({
               <Bot className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
               <div className="min-w-0 space-y-0.5">
                 <p className="text-xs font-medium text-foreground">
-                  {t('pelago.settings.models.externalEnginesTitle', 'External IDE / CLI Engines')}
+                  {t('pelago.settings.models.externalEnginesTitle', 'External Coding Tools')}
                 </p>
                 <p className="text-2xs text-muted-foreground">
                   {enabledExternalCount > 0
                     ? t(
                         'pelago.settings.models.externalEnginesCount',
-                        '{{count}} optional external IDE/CLI engine(s) currently enabled in pickers.',
+                        '{{count}} external coding tool(s) currently turned on.',
                         { count: enabledExternalCount }
                       )
                     : t(
                         'pelago.settings.models.externalEnginesNone',
-                        'All external IDEs are off by default. Turn on Claude Code, Codex, Cursor, etc. only if needed.'
+                        'External coding tools are off by default. Turn on Claude Code, Codex, Cursor, etc. only if you need them.'
                       )}
                 </p>
               </div>

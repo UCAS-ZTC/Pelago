@@ -175,7 +175,7 @@ export function PelagoMemorySuggestionsBar({
                   : res.skippedReason === 'no_model'
                     ? t(
                         'ztc.shared.memory.consolidateNoModel',
-                        'No eligible Model Routing Center model available for memory consolidation.'
+                        'Not summarized: no AI model is ready yet. Connect one in Model Routing Center.'
                       )
                     : t(
                         'ztc.shared.memory.consolidateFailed',
@@ -207,7 +207,7 @@ export function PelagoMemorySuggestionsBar({
             toast.info(
               t(
                 'ztc.shared.memory.consolidateUpToDate',
-                'Memory is already up to date (all extracted facts were deduplicated).'
+                'Everything worth remembering is already saved.'
               )
             )
           }
@@ -275,7 +275,7 @@ export function PelagoMemorySuggestionsBar({
             )}
             <span>
               {consolidating
-                ? t('ztc.shared.memory.consolidatingBtn', 'Distilling…')
+                ? t('ztc.shared.memory.consolidatingBtn', 'Summarizing…')
                 : t('ztc.shared.memory.consolidateBtn', 'Summarize now')}
             </span>
           </Button>

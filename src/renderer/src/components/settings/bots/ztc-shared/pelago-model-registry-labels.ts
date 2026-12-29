@@ -40,11 +40,11 @@ export function pelagoTierSlotTitle(
 ): string {
   switch (tier) {
     case 'economy':
-      return t('ztc.modelRegistry.slot.economyTitle', 'Economy / Light')
+      return t('ztc.modelRegistry.slot.economyTitle', 'Economy (Light & Low-Cost)')
     case 'balanced':
-      return t('ztc.modelRegistry.slot.balancedTitle', 'Balanced / Daily')
+      return t('ztc.modelRegistry.slot.balancedTitle', 'Balanced (Everyday Work)')
     case 'frontier':
-      return t('ztc.modelRegistry.slot.frontierTitle', 'Frontier / Flagship')
+      return t('ztc.modelRegistry.slot.frontierTitle', 'Frontier (Most Capable)')
   }
 }
 
@@ -54,11 +54,11 @@ export function pelagoTierSlotHint(
 ): string {
   switch (tier) {
     case 'economy':
-      return t('ztc.modelRegistry.slot.economyHint', 'Reports, triage, tidy-up & look around')
+      return t('ztc.modelRegistry.slot.economyHint', 'Summaries, routine checks, memory cleanup, and sorting')
     case 'balanced':
-      return t('ztc.modelRegistry.slot.balancedHint', 'Daily chats, writing & general delegation')
+      return t('ztc.modelRegistry.slot.balancedHint', 'Everyday chats, writing, and standard tasks')
     case 'frontier':
-      return t('ztc.modelRegistry.slot.frontierHint', 'Hard coding, debugging & deep reasoning')
+      return t('ztc.modelRegistry.slot.frontierHint', 'Hard coding, deep troubleshooting, and complex reasoning')
   }
 }
 
@@ -97,11 +97,11 @@ export function pelagoBillingLabel(t: Translate, kind: PelagoBillingKind): strin
 export function pelagoRoutingModeLabel(t: Translate, mode: PelagoRoutingMode): string {
   switch (mode) {
     case 'fixed':
-      return t('ztc.modelRegistry.routingMode.fixed', 'Fixed')
+      return t('ztc.modelRegistry.routingMode.fixed', 'Fixed model')
     case 'policy':
-      return t('ztc.modelRegistry.routingMode.policy', 'Policy Only')
+      return t('ztc.modelRegistry.routingMode.policy', 'Follow tier rules')
     case 'autonomous':
-      return t('ztc.modelRegistry.routingMode.autonomous', 'Autonomous')
+      return t('ztc.modelRegistry.routingMode.autonomous', 'Employee picks')
   }
 }
 

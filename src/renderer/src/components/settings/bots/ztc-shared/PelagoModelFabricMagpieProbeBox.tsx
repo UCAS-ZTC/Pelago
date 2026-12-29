@@ -111,7 +111,7 @@ export function PelagoModelFabricMagpieProbeBox({
           ) : (
             <Radar className="size-3.5" aria-hidden />
           )}
-          <span>{t('pelago.modelFabric.magpie.probeBtn', 'Detect & scan /v1/models')}</span>
+          <span>{t('pelago.modelFabric.magpie.probeBtn', 'Scan models')}</span>
         </Button>
       </div>
       {result ? (
@@ -128,7 +128,7 @@ export function PelagoModelFabricMagpieProbeBox({
               <span>
                 {t(
                   'pelago.modelFabric.magpie.found',
-                  'Connected ({{ms}} ms) · {{models}} models ({{groups}} route groups)',
+                  'Connected ({{ms}} ms) · {{models}} models ({{groups}} groups)',
                   {
                     ms: result.latencyMs,
                     models: result.models.length,
@@ -142,7 +142,7 @@ export function PelagoModelFabricMagpieProbeBox({
               {result.error ??
                 t(
                   'pelago.modelFabric.magpie.notFound',
-                  'No local compatible gateway response on this port. You can still save and sync later.'
+                  'No local model service responded on this port. You can still save and update later.'
                 )}
             </span>
           )}
@@ -151,7 +151,7 @@ export function PelagoModelFabricMagpieProbeBox({
         <p className="text-3xs text-muted-foreground">
           {t(
             'pelago.modelFabric.magpie.readOnlyHint',
-            'Read-only HTTP bridge: Pelago never modifies external gateway config or manages its process lifecycle.'
+            "Read-only connection: Pelago never changes that service's settings or stops it."
           )}
         </p>
       )}

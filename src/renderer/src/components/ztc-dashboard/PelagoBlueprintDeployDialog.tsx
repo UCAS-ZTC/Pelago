@@ -93,7 +93,7 @@ export function PelagoBlueprintDeployDialog({
         <DialogHeader className="shrink-0">
           <DialogTitle>
             {blueprint
-              ? t('pelago.blueprints.deployDialogTitle', 'Deploy “{{name}}”', {
+              ? t('pelago.blueprints.deployDialogTitle', 'Set up “{{name}}”', {
                   name: t(blueprint.titleKey, blueprint.titleFallback)
                 })
               : null}
@@ -101,7 +101,7 @@ export function PelagoBlueprintDeployDialog({
           <DialogDescription>
             {t(
               'pelago.blueprints.deployDialogDesc',
-              'Creates missing departments, charters, and starter MEMORY.md idempotently. Existing units are never overwritten.'
+              'Creates any missing departments, job descriptions, and starter department memories. Existing ones are kept and never overwritten.'
             )}
           </DialogDescription>
         </DialogHeader>
@@ -225,7 +225,7 @@ export function PelagoBlueprintDeployDialog({
                     <p className="text-2xs text-muted-foreground">
                       {t(
                         'pelago.blueprints.includePipelinesHint',
-                        'Pre-wired with sensible defaults so you can try them in one click from Briefing right away.'
+                        'Pre-filled with sample settings so you can try them in one click from Briefing. Nothing runs or spends money automatically in the background.'
                       )}
                     </p>
                   </div>

@@ -53,17 +53,17 @@ export function formatA2aErrorMessage(
   if (/\b401\b/.test(lower) || lower.includes('unauthorized') || lower.includes('invalid bearer')) {
     mapped = t(
       'pelago.a2a.error.unauthorized',
-      'Authentication failed (HTTP 401). Check the peer Bearer token.'
+      "Access key rejected (HTTP 401). Check the team's access key."
     )
   } else if (/\b403\b/.test(lower) || lower.includes('forbidden')) {
     mapped = t(
       'pelago.a2a.error.forbidden',
-      'Access denied (HTTP 403). Verify this token is allowed to invoke the requested skill.'
+      'Access denied (HTTP 403). Make sure this key is allowed to use that workflow.'
     )
   } else if (/\b404\b/.test(lower) || lower.includes('not found')) {
     mapped = t(
       'pelago.a2a.error.notFound',
-      'Agent Card or A2A endpoint not found (HTTP 404). Check the peer URL.'
+      'Team card or address not found (HTTP 404). Check the team URL.'
     )
   } else if (
     lower.includes('allow private network') ||
@@ -72,7 +72,7 @@ export function formatA2aErrorMessage(
   ) {
     mapped = t(
       'pelago.a2a.error.privateNetworkBlocked',
-      'Loopback or LAN host is blocked by default. Enable "Allow LAN / Loopback" on this peer.'
+      'Local or LAN addresses are blocked by default. Turn on "Allow local or LAN address" for this team.'
     )
   } else if (
     lower.includes('timed out') ||
@@ -80,7 +80,7 @@ export function formatA2aErrorMessage(
     lower.includes('etimedout') ||
     lower.includes('aborted')
   ) {
-    mapped = t('pelago.a2a.error.timeout', 'Request to the remote A2A peer timed out.')
+    mapped = t('pelago.a2a.error.timeout', 'Request to the remote team timed out.')
   } else if (lower.includes('eaddrinuse') || lower.includes('address already in use')) {
     mapped = t(
       'pelago.a2a.error.portInUse',
@@ -96,12 +96,12 @@ export function formatA2aErrorMessage(
   ) {
     mapped = t(
       'pelago.a2a.error.unreachable',
-      'Could not reach the remote A2A peer. Verify the server is running and reachable.'
+      'Could not reach the remote team. Check that its server is running and reachable.'
     )
   } else if (lower.includes('invalid json') || lower.includes('agent card')) {
     mapped = t(
       'pelago.a2a.error.invalidCard',
-      'The remote URL did not return a valid A2A Agent Card.'
+      'That address did not return a valid A2A team card.'
     )
   }
 

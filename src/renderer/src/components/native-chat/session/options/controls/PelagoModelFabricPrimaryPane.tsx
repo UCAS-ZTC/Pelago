@@ -239,7 +239,7 @@ export function PelagoModelFabricPrimaryPane({
       {loading && totalItems === 0 ? (
         <div className="flex items-center justify-center gap-2 px-3 py-6 text-xs text-muted-foreground">
           <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" />
-          <span>{t('pelago.modelFabric.loading', 'Loading custom providers…')}</span>
+          <span>{t('pelago.modelFabric.loading', 'Loading AI services…')}</span>
         </div>
       ) : isEmpty ? (
         <div className="space-y-3 p-3">

@@ -32,11 +32,11 @@ export function PelagoSharedBrainInlineTabs({
     : []
   const tabs: { id: ZtcSharedHubTab; label: string }[] = [
     { id: 'memory', label: t('ztc.shared.tabMemory', 'Shared Memory') },
-    { id: 'instructions', label: t('ztc.shared.tabInstructions', 'Shared Instructions') },
+    { id: 'instructions', label: t('ztc.shared.tabInstructions', 'Company Rules') },
     ...deptTabs,
     { id: 'vault', label: t('pelago.shared.tabVault', 'Passwords and keys') },
     { id: 'defaults', label: t('ztc.shared.tabDefaults', 'Skills & Defaults') },
-    { id: 'models', label: t('ztc.shared.tabModels', 'Model Tiers & Routing') }
+    { id: 'models', label: t('ztc.shared.tabModels', 'Model Routing') }
   ]
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number): void => {
     let next: number | null = null
@@ -95,7 +95,7 @@ export function PelagoSharedBrainInlineTabs({
           type="button"
           variant="ghost"
           size="icon-xs"
-          aria-label={t('ztc.shared.refreshAria', 'Refresh shared bot config')}
+          aria-label={t('ztc.shared.refreshAria', 'Refresh Shared Brain')}
           disabled={loading || offline}
           onClick={onRefresh}
         >
@@ -131,7 +131,7 @@ export function PelagoSharedBrainTopBarActions({
     return null
   }
 
-  const refreshLabel = t('ztc.shared.refreshAria', 'Refresh shared bot config')
+  const refreshLabel = t('ztc.shared.refreshAria', 'Refresh Shared Brain')
   const writeMemoryLabel = t('pelago.shared.writeMemoryBtn', 'Add memory')
   const canShowWrite = showAddMemory && (availableWidth === null || availableWidth >= 240)
   const canShowWriteText =

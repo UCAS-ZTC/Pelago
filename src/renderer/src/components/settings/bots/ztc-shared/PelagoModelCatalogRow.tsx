@@ -141,7 +141,7 @@ function PelagoModelCatalogRowBase({
                 <Badge variant="outline">
                   <span className="max-w-[10rem] truncate font-mono text-3xs">
                     {entry.providerId === PELAGO_ROUTE_GROUP_PROVIDER_ID
-                      ? t('pelago.modelFabric.groupBadge', 'Group')
+                      ? t('pelago.modelFabric.groupBadge', 'Model group')
                       : entry.providerId}
                   </span>
                 </Badge>

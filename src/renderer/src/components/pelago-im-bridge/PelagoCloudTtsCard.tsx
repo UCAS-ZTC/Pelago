@@ -111,10 +111,10 @@ export function PelagoCloudTtsCard({
           <div className="flex flex-wrap items-center gap-2">
             <Volume2 className="size-4 shrink-0 text-primary" aria-hidden />
             <h3 className="text-sm font-semibold text-foreground">
-              {t('pelago.tts.title', 'Cloud Read-Aloud & Voice Reply (TTS)')}
+              {t('pelago.tts.title', 'Cloud Read-Aloud & Voice Replies (TTS)')}
             </h3>
             {status?.configured ? (
-              <Badge variant="outline">{t('pelago.tts.readyBadge', 'Vault-secured')}</Badge>
+              <Badge variant="outline">{t('pelago.tts.readyBadge', 'Key encrypted')}</Badge>
             ) : (
               <Badge variant="secondary">{t('pelago.tts.unconfiguredBadge', 'Not configured')}</Badge>
             )}
@@ -122,7 +122,7 @@ export function PelagoCloudTtsCard({
           <p className="text-2xs text-muted-foreground">
             {t(
               'pelago.tts.subtitle',
-              'Zero-bloat cloud speech synthesis for Desktop Briefings, Chat read-aloud, and optional IM voice replies.'
+              'Use cloud text-to-speech (TTS) to read desktop briefings and replies aloud, or send voice replies in chat apps.'
             )}
           </p>
         </div>
@@ -162,7 +162,7 @@ export function PelagoCloudTtsCard({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="openai-compatible">
-                {t('pelago.tts.providerOpenAi', 'OpenAI-Compatible (/v1/audio/speech)')}
+                {t('pelago.tts.providerOpenAi', 'OpenAI-Compatible Speech API')}
               </SelectItem>
               <SelectItem value="doubao">
                 {t('pelago.tts.providerDoubao', 'Doubao / Volcano Engine')}

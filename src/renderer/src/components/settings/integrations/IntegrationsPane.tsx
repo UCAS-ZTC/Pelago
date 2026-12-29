@@ -39,10 +39,10 @@ export function IntegrationsPane(): React.JSX.Element {
     <IntegrationCardPresentationProvider value="setup-guide">
       <div className="space-y-8">
         <SettingsGroup
-          title={t('auto.components.settings.IntegrationsPane.298c65ecac', 'Review providers')}
+          title={t('auto.components.settings.IntegrationsPane.298c65ecac', 'Code & Review Services')}
           description={t(
             'auto.components.settings.IntegrationsPane.1683acbac4',
-            'Connect the source hosts Orca can use for pull requests, merge requests, checks, and review status.'
+            'Connect code hosting services (like GitHub or GitLab) so employees can read pull requests, checks, and review status.'
           )}
         >
           <ProviderRow id={INTEGRATION_SETTING_TARGET_IDS.github}>
@@ -63,10 +63,10 @@ export function IntegrationsPane(): React.JSX.Element {
         </SettingsGroup>
 
         <SettingsGroup
-          title={t('auto.components.settings.IntegrationsPane.70e885705b', 'Task providers')}
+          title={t('auto.components.settings.IntegrationsPane.70e885705b', 'Task & Issue Services')}
           description={t(
             'auto.components.settings.IntegrationsPane.3ba07f933b',
-            'Connect issue trackers Orca can use to browse tasks and start workspaces with linked context.'
+            'Connect task tools (like Linear or Jira) so employees can browse tasks and start work with context.'
           )}
         >
           <ProviderRow>

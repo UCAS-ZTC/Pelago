@@ -212,21 +212,21 @@ export function PelagoCredentialVaultEntryCard({
   const aclText =
     entry.visibility === 'departments' && entry.authorizedDepartmentIds.length > 0
       ? hasProxyEnabled
-        ? t('pelago.vault.aclDeptsProxy', 'Proxy · {{names}}', {
+        ? t('pelago.vault.aclDeptsProxy', 'Allowed · {{names}}', {
             names: formatAclNames(entry.authorizedDepartmentIds, deptNameById)
           })
-        : t('pelago.vault.aclDepts', 'Meta only · {{names}}', {
+        : t('pelago.vault.aclDepts', 'Name only · {{names}}', {
             names: formatAclNames(entry.authorizedDepartmentIds, deptNameById)
           })
       : entry.visibility === 'bots' && entry.authorizedBotIds.length > 0
         ? hasProxyEnabled
-          ? t('pelago.vault.aclBotsProxy', 'Proxy · {{names}}', {
+          ? t('pelago.vault.aclBotsProxy', 'Allowed · {{names}}', {
               names: formatAclNames(entry.authorizedBotIds, botNameById)
             })
-          : t('pelago.vault.aclBots', 'Meta only · {{names}}', {
+          : t('pelago.vault.aclBots', 'Name only · {{names}}', {
               names: formatAclNames(entry.authorizedBotIds, botNameById)
             })
-        : t('pelago.vault.aclOwnerOnly', 'Private (Owner only)')
+        : t('pelago.vault.aclOwnerOnly', 'Private')
 
   return (
     <div className="flex min-w-0 flex-col gap-2.5 rounded-xl border border-border bg-card p-3.5 shadow-2xs">

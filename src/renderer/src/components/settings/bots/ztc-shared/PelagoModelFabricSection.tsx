@@ -112,7 +112,7 @@ function ModelFabricSectionBody({
               setUnsupported(false); setLocalDesktopOnly(true); setError(null)
             } else {
               setUnsupported(false); setLocalDesktopOnly(false)
-              setError(err instanceof Error ? err.message : t('pelago.modelFabric.loadFailed', 'Failed to load custom providers.'))
+              setError(err instanceof Error ? err.message : t('pelago.modelFabric.loadFailed', 'Could not load AI services.'))
             }
           }
         },
@@ -180,7 +180,7 @@ function ModelFabricSectionBody({
       <section className="rounded-xl border border-border bg-card p-4 text-2xs leading-relaxed text-muted-foreground pelago-surface-card">
         {t(
           'pelago.modelFabric.upgradeRequired',
-          'This remote host needs Pelago v0.1.0 or newer to manage custom BYOK providers and local compatible gateways.'
+          'This remote computer needs Pelago v0.1.0 or newer to manage AI model services.'
         )}
       </section>
     )
@@ -194,7 +194,7 @@ function ModelFabricSectionBody({
       >
         {t(
           'pelago.remote.localDesktopOnlyNotice',
-          'This host is a full desktop instance. For security, manage its credentials, IM channels, A2A server, and Model Routing Center directly on that host desktop.'
+          'This host is a full desktop instance. For security, manage its passwords, chat apps, cross-team settings, and Model Routing Center directly on that host desktop.'
         )}
       </section>
     )
@@ -216,7 +216,7 @@ function ModelFabricSectionBody({
             {status?.listening ? (
               <Badge variant="secondary">
                 <span className="text-3xs">
-                  {t('pelago.modelFabric.gateway.active', 'Loopback active (127.0.0.1)')}
+                  {t('pelago.modelFabric.gateway.active', 'Local router running')}
                 </span>
               </Badge>
             ) : null}
@@ -237,7 +237,7 @@ function ModelFabricSectionBody({
             onClick={() => setAddDialog({ open: true, presetId: 'magpie-local', autoProbe: true })}
           >
             <Radar className="size-3.5" aria-hidden />
-            <span>{t('pelago.modelFabric.detectMagpieBtn', 'Detect local gateway')}</span>
+            <span>{t('pelago.modelFabric.detectMagpieBtn', 'Find local service')}</span>
           </Button>
           <Button
             type="button"
@@ -246,7 +246,7 @@ function ModelFabricSectionBody({
             onClick={() => setAddDialog({ open: true, presetId: 'deepseek', autoProbe: false })}
           >
             <Plus className="size-3.5" aria-hidden />
-            <span>{t('pelago.modelFabric.addProviderBtn', 'Add provider')}</span>
+            <span>{t('pelago.modelFabric.addProviderBtn', 'Add AI Service')}</span>
           </Button>
         </div>
       </div>
@@ -278,14 +278,14 @@ function ModelFabricSectionBody({
       {loading && providers.length === 0 ? (
         <div className="flex items-center gap-2 py-3 text-2xs text-muted-foreground">
           <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" />
-          <span>{t('pelago.modelFabric.loading', 'Loading custom providers…')}</span>
+          <span>{t('pelago.modelFabric.loading', 'Loading AI services…')}</span>
         </div>
       ) : providers.length === 0 ? (
         <div className="rounded-lg border border-border/75 bg-muted/20 px-3.5 py-3 text-2xs leading-relaxed text-muted-foreground pelago-empty-stage pelago-inset-well">
           <p className="max-w-[72ch]">
             {t(
               'pelago.modelFabric.empty',
-              'No custom providers configured. Connect a local compatible gateway (127.0.0.1:3425) or add your own API key.'
+              'No AI services added yet. Click "Add AI Service" to paste an API key, or find a local model service on this computer.'
             )}
           </p>
         </div>

@@ -147,12 +147,12 @@ export function PelagoModelFabricRouteGroupForm({
           onDirtyChange(false)
           onSaved(res.routeGroup)
           onForceClose()
-          toast.success(t('pelago.modelFabric.groups.saved', 'Route group saved.'))
+          toast.success(t('pelago.modelFabric.groups.saved', 'Model group saved.'))
         } catch (err: unknown) {
           toast.error(
             err instanceof Error
               ? err.message
-              : t('pelago.modelFabric.groups.saveFailed', 'Could not save route group.')
+              : t('pelago.modelFabric.groups.saveFailed', 'Could not save model group.')
           )
         }
       },
@@ -177,12 +177,12 @@ export function PelagoModelFabricRouteGroupForm({
           onDirtyChange(false)
           onDeleted(group.id)
           onForceClose()
-          toast.success(t('pelago.modelFabric.groups.deleted', 'Route group removed.'))
+          toast.success(t('pelago.modelFabric.groups.deleted', 'Model group removed.'))
         } catch (err: unknown) {
           toast.error(
             err instanceof Error
               ? err.message
-              : t('pelago.modelFabric.groups.deleteFailed', 'Could not delete route group.')
+              : t('pelago.modelFabric.groups.deleteFailed', 'Could not remove model group.')
           )
         }
       },
@@ -230,7 +230,7 @@ export function PelagoModelFabricRouteGroupForm({
         <section className="space-y-3 rounded-xl border border-border bg-card/50 p-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-foreground">
-              {t('pelago.modelFabric.groups.settingsTitle', 'Routing Policy')}
+              {t('pelago.modelFabric.groups.settingsTitle', 'How models are picked')}
             </span>
             <div className="flex items-center gap-2">
               <Label htmlFor="pmf-rg-enabled" variant="settings">
@@ -294,7 +294,7 @@ export function PelagoModelFabricRouteGroupForm({
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <div className="min-w-0 space-y-1">
               <Label htmlFor="pmf-rg-strategy" variant="settings">
-                {t('pelago.modelFabric.groups.strategyField', 'Selection Strategy')}
+                {t('pelago.modelFabric.groups.strategyField', 'Picking order')}
               </Label>
               <Select
                 value={strategy}
@@ -339,7 +339,7 @@ export function PelagoModelFabricRouteGroupForm({
         {isEditing ? (
           <section className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2.5">
             <div className="min-w-0 flex-1 text-2xs font-medium text-foreground">
-              {t('pelago.modelFabric.groups.deleteTitle', 'Remove route group')}
+              {t('pelago.modelFabric.groups.deleteTitle', 'Remove model group')}
             </div>
             {confirmDelete ? (
               <div className="flex items-center gap-1.5">

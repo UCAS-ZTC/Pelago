@@ -31,12 +31,12 @@ export function PelagoCredentialVaultAlerts({
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
           <div>
             <p className="font-medium text-foreground">
-              {t('pelago.vault.localOnlyTitle', 'Credential Archive is local desktop only')}
+              {t('pelago.vault.localOnlyTitle', 'Passwords and keys can only be managed on this computer')}
             </p>
             <p className="mt-0.5 text-2xs">
               {t(
                 'pelago.vault.localOnlyDesc',
-                'For maximum security, personal credentials cannot be queried or copied across paired remote hosts. Switch to this local computer to manage your vault.'
+                'For security, saved passwords and keys are never synced or read across remote computers. Switch back to this desktop computer to manage them.'
               )}
             </p>
           </div>

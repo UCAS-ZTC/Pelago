@@ -110,7 +110,7 @@ export function PelagoA2aServerCard({
   const handleMintToken = (req: PelagoA2aTokenMintRequest) => {
     const label = req.label.trim()
     if (!label) {
-      toast.error(t('pelago.a2a.tokenLabelRequired', 'Enter a label for the new Bearer token.'))
+      toast.error(t('pelago.a2a.tokenLabelRequired', 'Enter a team name for the new access key.'))
       return
     }
     void runServerOp(async () => {
@@ -137,7 +137,7 @@ export function PelagoA2aServerCard({
       toast.success(
         t(
           'pelago.a2a.tokenCreated',
-          'Bearer token created. Copy it now — it will not be shown again.'
+          'Access key created. Copy it now — it will not be shown again.'
         )
       )
     })
@@ -166,22 +166,22 @@ export function PelagoA2aServerCard({
           <div className="flex flex-wrap items-center gap-2">
             <Radio className="size-4 text-primary" aria-hidden />
             <h3 className="text-sm font-semibold text-foreground">
-              {t('pelago.a2a.serverTitle', 'Local A2A Server & Agent Card')}
+              {t('pelago.a2a.serverTitle', 'Let Other Teams Connect (A2A Server)')}
             </h3>
             <Badge variant={server.listening ? 'success' : 'secondary'}>
               <span>
                 {server.listening
-                  ? t('pelago.a2a.statusListening', 'Listening :{{port}}', {
+                  ? t('pelago.a2a.statusListening', 'Running (:{{port}})', {
                       port: server.listeningPort ?? server.port
                     })
-                  : t('pelago.a2a.statusOff', 'Off (Zero-Idle)')}
+                  : t('pelago.a2a.statusOff', 'Off')}
               </span>
             </Badge>
           </div>
           <p className="mt-0.5 text-2xs text-muted-foreground">
             {t(
               'pelago.a2a.serverDesc',
-              'Publish read-only direct_http workflows as standard A2A v0.2.5 skills. External callers run strictly sandboxed (actsForOwner=false).'
+              'Share read-only workflows as A2A skills. External callers run in a restricted sandbox and cannot act on your behalf.'
             )}
           </p>
         </div>
@@ -196,7 +196,7 @@ export function PelagoA2aServerCard({
               await configurePelagoA2aServer({ enabled }, target)
             })
           }
-          aria-label={t('pelago.a2a.enableServer', 'Enable Local A2A Server')}
+          aria-label={t('pelago.a2a.enableServer', 'Allow other teams to connect (A2A)')}
         />
       </div>
 
@@ -228,7 +228,7 @@ export function PelagoA2aServerCard({
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 px-3 py-2">
         <div className="flex items-center gap-2">
           <span className="text-2xs text-muted-foreground">
-            {t('pelago.a2a.bindHostLabel', 'Bind Interface')}
+            {t('pelago.a2a.bindHostLabel', 'Who can reach it')}
           </span>
           <Select
             value={server.bindHost}
@@ -246,10 +246,10 @@ export function PelagoA2aServerCard({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="127.0.0.1">
-                {t('pelago.a2a.bindHostLocal', '127.0.0.1 (Local)')}
+                {t('pelago.a2a.bindHostLocal', 'This computer only (127.0.0.1)')}
               </SelectItem>
               <SelectItem value="0.0.0.0">
-                {t('pelago.a2a.bindHostLan', '0.0.0.0 (LAN)')}
+                {t('pelago.a2a.bindHostLan', 'Local network (0.0.0.0)')}
               </SelectItem>
             </SelectContent>
           </Select>
@@ -264,7 +264,7 @@ export function PelagoA2aServerCard({
               })
             }
           />
-          <span>{t('pelago.a2a.publicCardLabel', 'Public Agent Card')}</span>
+          <span>{t('pelago.a2a.publicCardLabel', 'Public team card')}</span>
         </label>
       </div>
 
@@ -274,7 +274,7 @@ export function PelagoA2aServerCard({
           <span>
             {t(
               'pelago.a2a.lanWarning',
-              'Bound to 0.0.0.0 (LAN). Keep Public Agent Card off and share Bearer tokens only over trusted networks or Tailscale.'
+              'Open to your local network (0.0.0.0). Keep Public team card off and share access keys only over trusted networks or Tailscale.'
             )}
           </span>
         </div>
@@ -307,7 +307,7 @@ export function PelagoA2aServerCard({
       {/* Exposed Pipelines */}
       <div className="flex flex-col gap-1.5">
         <span className="text-2xs font-medium text-foreground">
-          {t('pelago.a2a.exposedPipelines', 'Exposed SOP Skills ({{n}} active on card)', {
+          {t('pelago.a2a.exposedPipelines', 'Shared Workflows ({{n}} active)', {
             n: agentCard.skills.length
           })}
         </span>
@@ -315,7 +315,7 @@ export function PelagoA2aServerCard({
           <p className="text-3xs text-muted-foreground">
             {t(
               'pelago.a2a.noPipelines',
-              'Create a direct_http workflow first to publish it as an A2A skill.'
+              'Create a read-only direct workflow first to share it with other teams.'
             )}
           </p>
         ) : (
@@ -328,11 +328,11 @@ export function PelagoA2aServerCard({
                   ? !p.enabled
                     ? t(
                         'pelago.a2a.skillDisabledReason',
-                        'Not published on Agent Card: this workflow is currently disabled.'
+                        'Not shared yet: this workflow is currently turned off.'
                       )
                     : t(
                         'pelago.a2a.skillUnsafeReason',
-                        'Not published on Agent Card: A2A skills must be enabled, read-only direct_http workflows with no shell gates, sinks, file extraction, tool sessions, or remote A2A hops.'
+                        'Not shared: only enabled, read-only direct workflows can be shared with other teams (no shell commands, data writes, file extraction, tool sessions, or forwarding to other teams).'
                       )
                   : null
               const buttonEl = (
@@ -389,7 +389,7 @@ export function PelagoA2aServerCard({
               setMintedToken(null)
             }
             await revokePelagoA2aToken(tokenId, target)
-            toast.success(t('pelago.a2a.tokenRevoked', 'Token revoked.'))
+            toast.success(t('pelago.a2a.tokenRevoked', 'Access key revoked.'))
           })
         }
       />

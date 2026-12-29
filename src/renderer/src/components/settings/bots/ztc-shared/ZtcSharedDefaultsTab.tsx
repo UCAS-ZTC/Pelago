@@ -153,10 +153,10 @@ export function ZtcSharedDefaultsTab({
                 ? 'gap-x-8 py-1.5'
                 : 'gap-x-8 @[72rem]/team-pane:border-b @[72rem]/team-pane:border-border'
             }
-            label={t('ztc.shared.defaults.defaultAgent', 'Default coding agent for new employees')}
+            label={t('ztc.shared.defaults.defaultAgent', 'Default engine for new employees')}
             description={t(
               'ztc.shared.defaults.defaultAgentDesc',
-              'Default agent selected when creating an employee via dialog, template, suggestion card, or CLI.'
+              'Used automatically when creating a new employee. You can change it for any employee later.'
             )}
             control={
               <Select
@@ -171,7 +171,7 @@ export function ZtcSharedDefaultsTab({
                 }}
               >
                 <SelectTrigger
-                  aria-label={t('ztc.shared.defaults.defaultAgent', 'Default coding agent for new employees')}
+                  aria-label={t('ztc.shared.defaults.defaultAgent', 'Default engine for new employees')}
                   size="sm"
                 >
                   <SelectValue />
@@ -279,7 +279,7 @@ export function ZtcSharedDefaultsTab({
             label={t('ztc.shared.defaults.hostMcp', 'Share Host MCP Servers by default')}
             description={t(
               'ztc.shared.defaults.hostMcpDesc',
-              'New employees can use every tool that is on under Automations → Integrations. You can turn tools off for a single employee.'
+              'New employees can use every connected tool that is on under Automations → Tools & Integrations. You can turn tools off for a single employee.'
             )}
             checked={defaults.defaultHostMcpEnabled !== false}
             disabled={controlsDisabled}
@@ -318,7 +318,7 @@ export function ZtcSharedDefaultsTab({
             )}
             description={t(
               'ztc.shared.defaults.linkAllProjectsDesc',
-              'Automatically link .agents/skills and .claude/skills from all local repositories for new employees.'
+              'New employees automatically use skills found in your local projects.'
             )}
             checked={defaults.linkAllLocalProjects === true}
             disabled={controlsDisabled}
@@ -333,11 +333,11 @@ export function ZtcSharedDefaultsTab({
                 className="gap-x-8 @[72rem]/team-pane:border-t @[72rem]/team-pane:border-border/70"
                 label={t(
                   'ztc.shared.defaults.inheritSoulMemory',
-                  'Inherit Shared Global Instructions & Memory by default'
+                  'New employees follow company rules and shared memory'
                 )}
                 description={t(
                   'ztc.shared.defaults.inheritSoulMemoryDesc',
-                  'New employees automatically load shared SOUL.md and MEMORY.md.'
+                  'New employees automatically follow company rules and read shared memories.'
                 )}
                 checked={
                   defaults.defaultInheritSharedSoul !== false &&
@@ -364,7 +364,7 @@ export function ZtcSharedDefaultsTab({
                 )}
                 description={t(
                   'ztc.shared.defaults.inheritSkillsDesc',
-                  'New employees automatically link all skills from the shared skills pool.'
+                  'New employees automatically use all skills in the company shared folder.'
                 )}
                 checked={defaults.defaultInheritSharedSkills !== false}
                 disabled={controlsDisabled}

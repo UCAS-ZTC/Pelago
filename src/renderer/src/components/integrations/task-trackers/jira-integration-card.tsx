@@ -54,11 +54,11 @@ export function JiraIntegrationCard(): React.JSX.Element {
   const credentialCopy = hasRemoteProviderRuntime(settings)
     ? t(
         'auto.components.settings.task.tracker.integration.cards.2d60ec7921',
-        'Connect a Jira Cloud site with an API token, or a self-hosted Jira with a personal access token or username and password. Credentials are sent to the selected remote runtime and stored there with runtime-supported encryption.'
+        'Connect Jira Cloud with an API key, or self-hosted Jira with an access token or username and password. Credentials are stored encrypted on the selected remote computer.'
       )
     : t(
         'auto.components.settings.task.tracker.integration.cards.977e360b71',
-        'Connect a Jira Cloud site with an API token, or a self-hosted Jira with a personal access token or username and password. Credentials are stored locally and encrypted when local runtime storage supports it.'
+        'Connect Jira Cloud with an API key, or self-hosted Jira with an access token or username and password. Saved encrypted on this computer.'
       )
   const subordinateRowClass = useIntegrationSubordinateRowClass('flex items-center gap-3')
   const accountScopeRowClass = useIntegrationSubordinateRowClass('text-xs')
@@ -226,7 +226,7 @@ export function JiraIntegrationCard(): React.JSX.Element {
             <p className="text-[11px] text-muted-foreground/70">
               {t(
                 'auto.components.settings.task.tracker.integration.cards.8c20e76308',
-                'Each connected Jira site has one token stored by the active runtime.'
+                'Each connected Jira site stores one encrypted access key.'
               )}
             </p>
           </div>
@@ -235,7 +235,7 @@ export function JiraIntegrationCard(): React.JSX.Element {
             <p className="text-xs text-muted-foreground">
               {t(
                 'auto.components.settings.task.tracker.integration.cards.8b2408a8e5',
-                'Jira is connected for this runtime. Re-check if the connected site list looks stale.'
+                'Jira is connected. Click Re-check if the site list looks out of date.'
               )}
             </p>
             <div className="flex items-center gap-2">

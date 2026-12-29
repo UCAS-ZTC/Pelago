@@ -119,7 +119,7 @@ export function DepartmentMemoryEditor({
             ) : null}
 
             <Label htmlFor={textareaId} className="sr-only">
-              {t('ztc.org.dept.memoryAria', '{{name}} MEMORY.md', { name: dept.name })}
+              {t('ztc.org.dept.memoryAria', '{{name}} department memory', { name: dept.name })}
             </Label>
             <Textarea
               id={textareaId}

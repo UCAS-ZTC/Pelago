@@ -201,7 +201,7 @@ export function PelagoBlueprintActivatedDialog({
               <Sparkles className="size-4 shrink-0 text-primary" aria-hidden />
               <span className="min-w-0 break-words">
                 {blueprint
-                  ? t('pelago.blueprints.activated.title', '“{{name}}” is ready — activate in 1 click', {
+                  ? t('pelago.blueprints.activated.title', '“{{name}}” is ready to use', {
                       name: t(blueprint.titleKey, blueprint.titleFallback)
                     })
                   : null}
@@ -212,11 +212,11 @@ export function PelagoBlueprintActivatedDialog({
             {firstPipelineId
               ? t(
                   'pelago.blueprints.activated.desc',
-                  'Departments, employees, and starter workflows are wired up. Kick off your first live run or turn on the daily briefing right now.'
+                  'Your departments, employees, and starter workflows are ready. Try your first workflow now or turn on the daily briefing.'
                 )
               : t(
                   'pelago.blueprints.activated.descNoPipelines',
-                  'Your departments and team are ready. Turn on the daily briefing or jump straight to Home Briefing.'
+                  'Your departments and employees are ready. Turn on the daily briefing or go straight to Home.'
                 )}
           </DialogDescription>
         </DialogHeader>
@@ -225,7 +225,7 @@ export function PelagoBlueprintActivatedDialog({
           <div className="space-y-3 py-1">
             <div className="flex flex-wrap gap-1.5">
               <Badge variant="secondary">
-                {t('pelago.blueprints.activated.deptsPill', '{{count}} unit(s) ready', {
+                {t('pelago.blueprints.activated.deptsPill', '{{count}} departments & groups ready', {
                   count: result.createdCount + result.skippedCount
                 })}
               </Badge>

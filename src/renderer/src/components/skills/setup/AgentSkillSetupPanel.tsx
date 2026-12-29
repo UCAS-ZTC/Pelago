@@ -231,7 +231,7 @@ function BundledAgentSkillSetupPanel({
     >
       {t(
         'pelago.skills.externalCliOnlyNote',
-        'This bundled skill installs for external coding CLIs (such as Claude Code or Codex). In default Pelago Direct mode without external CLIs enabled, enable an external CLI in Settings → Agents or add shared skills under Shared Brain → Skills.'
+        "This built-in skill is for external coding tools (such as Claude Code or Codex). If you only use Pelago's built-in employees, add shared skills under Shared Brain → Skills & Defaults."
       )}
     </p>
   ) : null

@@ -48,7 +48,7 @@ export function PelagoImExtendedChannelsSection({
     try {
       const next = await task()
       onSnapshotUpdated(next)
-      toast.success(t('pelago.imBridge.toast.saved', 'IM channel settings saved'))
+      toast.success(t('pelago.imBridge.toast.saved', 'Chat app settings saved'))
     } catch (err: unknown) {
       toast.error(formatPelagoUiError(err, t))
     } finally {

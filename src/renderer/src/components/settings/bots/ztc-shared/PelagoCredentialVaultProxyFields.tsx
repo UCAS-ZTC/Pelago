@@ -61,7 +61,7 @@ export function PelagoCredentialVaultProxyFields({
   const tokenUrlError = check.oauthTokenUrlInvalid
     ? t(
         'pelago.vault.oauthTokenUrlInvalidError',
-        'OAuth2 Token Endpoint must be a valid HTTPS URL whose host is included in Bound Allowed Hosts.'
+        'OAuth2 Token URL must be an HTTPS address whose domain is listed under Allowed Website Domains.'
       )
     : null
 
@@ -89,7 +89,7 @@ export function PelagoCredentialVaultProxyFields({
       <div className="flex flex-col gap-1">
         <div className="flex flex-wrap items-center justify-between gap-1.5">
           <Label htmlFor="vault-alias">
-            {t('pelago.vault.aliasLabel', 'Reference Alias (optional, for Proxy & MCP)')}
+            {t('pelago.vault.aliasLabel', 'Short Alias (optional)')}
           </Label>
           {trimmedAlias && !check.aliasInvalid ? (
             <Badge variant="outline" className="max-w-full">
@@ -117,7 +117,7 @@ export function PelagoCredentialVaultProxyFields({
           <p className="text-3xs text-muted-foreground">
             {t(
               'pelago.vault.aliasHint',
-              'Use {{ref}} in Host MCP env/headers or let authorized employees call bound APIs via the proxy alias — plaintext is injected locally and never shown to AI.',
+              'Use {{ref}} in Connected Tools (MCP) settings. This computer fills in the secret locally when sending requests—never shown to AI.',
               { ref: formatVaultRef(trimmedAlias && !check.aliasInvalid ? trimmedAlias : 'my_api') }
             )}
           </p>
@@ -127,12 +127,12 @@ export function PelagoCredentialVaultProxyFields({
       <div className="flex items-start justify-between gap-3 border-t border-border/60 pt-2.5">
         <div className="min-w-0">
           <Label htmlFor="vault-proxy-enabled">
-            {t('pelago.vault.proxyEnableLabel', 'Enable Controlled Execution Proxy (Zero-Plaintext HTTP & Host MCP)')}
+            {t('pelago.vault.proxyEnableLabel', 'Let authorized employees call this service (password hidden)')}
           </Label>
           <p className="mt-0.5 text-3xs text-muted-foreground">
             {t(
               'pelago.vault.proxyEnableDesc',
-              'Allows authorized employees to invoke bound external HTTP APIs and Host MCP servers with local host-side credential injection — plaintext secrets are never exposed to AI models or transcripts.'
+              'Authorized employees can call approved websites or tools through this computer while the secret stays hidden from AI models and chat logs.'
             )}
           </p>
         </div>
@@ -154,14 +154,14 @@ export function PelagoCredentialVaultProxyFields({
                   ? t('pelago.vault.proxyDualEmptyWarn', 'Dual-header mode requires both Primary and Secondary secret values above.')
                   : state.authScheme === 'oauth2_refresh_token'
                     ? t('pelago.vault.proxyRefreshEmptyWarn', 'OAuth2 refresh-token mode requires a Refresh Token in the Secondary Secret field above.')
-                    : t('pelago.vault.proxyEmptySlotWarn', 'The selected secret field is currently empty. Fill in the secret above or switch the Injected Secret Field.')}
+                    : t('pelago.vault.proxyEmptySlotWarn', 'The selected secret field is empty. Fill in the secret above or switch which field to send.')}
               </span>
             </p>
           ) : null}
 
           <div className="flex flex-col gap-1">
             <Label htmlFor="vault-allowed-hosts">
-              {t('pelago.vault.allowedHostsLabel', 'Bound Allowed Hosts (required)')}
+              {t('pelago.vault.allowedHostsLabel', 'Allowed Website Domains (required)')}
             </Label>
             <Input
               id="vault-allowed-hosts"
@@ -192,7 +192,7 @@ export function PelagoCredentialVaultProxyFields({
               <p className="text-3xs text-muted-foreground">
                 {t(
                   'pelago.vault.allowedHostsHint',
-                  'Comma-separated exact domains, *.suffix wildcards, or explicit host:port (required for local/loopback targets when private hosts are enabled). Safe redirects are followed only within this allowlist.'
+                  'Comma-separated domains (like api.github.com) or *.suffix. Local addresses require a port. Redirects outside this list are blocked.'
                 )}
               </p>
             )}
@@ -201,7 +201,7 @@ export function PelagoCredentialVaultProxyFields({
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div className="flex min-w-0 flex-col gap-1">
               <Label htmlFor="vault-auth-scheme">
-                {t('pelago.vault.authSchemeLabel', 'Injection Mode')}
+                {t('pelago.vault.authSchemeLabel', 'How the key is sent')}
               </Label>
               <Select
                 value={state.authScheme}
@@ -225,7 +225,7 @@ export function PelagoCredentialVaultProxyFields({
             {showSlotPicker ? (
               <div className="flex min-w-0 flex-col gap-1">
                 <Label htmlFor="vault-secret-slot">
-                  {t('pelago.vault.secretSlotLabel', 'Injected Secret Field')}
+                  {t('pelago.vault.secretSlotLabel', 'Secret Field to Send')}
                 </Label>
                 <Select
                   value={state.secretSlot}
@@ -368,7 +368,7 @@ export function PelagoCredentialVaultProxyFields({
           <div className="flex flex-col gap-2 pt-0.5">
             <div className="flex items-center justify-between gap-2">
               <Label htmlFor="vault-allow-writes">
-                {t('pelago.vault.allowWriteMethods', 'Allow write methods (POST / PUT / PATCH / DELETE)')}
+                {t('pelago.vault.allowWriteMethods', 'Allow changes and submissions (POST / PUT / PATCH / DELETE)')}
               </Label>
               <Switch
                 id="vault-allow-writes"
@@ -379,7 +379,7 @@ export function PelagoCredentialVaultProxyFields({
             </div>
             <div className="flex items-center justify-between gap-2">
               <Label htmlFor="vault-allow-graphql-ro">
-                {t('pelago.vault.allowReadOnlyGraphql', 'Allow read-only GraphQL queries (POST query)')}
+                {t('pelago.vault.allowReadOnlyGraphql', 'Allow read-only queries (GraphQL)')}
               </Label>
               <Switch
                 id="vault-allow-graphql-ro"
@@ -390,7 +390,7 @@ export function PelagoCredentialVaultProxyFields({
             </div>
             <div className="flex items-center justify-between gap-2">
               <Label htmlFor="vault-allow-private">
-                {t('pelago.vault.allowPrivateNetwork', 'Allow private / LAN / localhost hosts')}
+                {t('pelago.vault.allowPrivateNetwork', 'Allow local or LAN addresses')}
               </Label>
               <Switch
                 id="vault-allow-private"

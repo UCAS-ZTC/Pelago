@@ -221,7 +221,7 @@ export function LinearIntegrationCard(): React.JSX.Element {
             <p className="text-[11px] text-muted-foreground/70">
               {t(
                 'auto.components.settings.task.tracker.integration.cards.6224fe9d34',
-                'Each connected Linear workspace has one key stored by the active runtime. Full-access keys can cover all teams the key owner can access; restricted keys can be replaced any time.'
+                'Each connected Linear workspace stores one encrypted key on this computer. Full-access keys cover all teams you can see; you can replace a key anytime.'
               )}
             </p>
           </div>

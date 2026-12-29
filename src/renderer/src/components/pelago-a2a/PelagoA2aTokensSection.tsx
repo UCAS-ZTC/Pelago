@@ -100,7 +100,7 @@ export function PelagoA2aTokensSection({
     !busy && !offline && missingMintInputs
       ? t(
           'pelago.a2a.mintTokenDisabledReason',
-          'Enter a token label and select at least one allowed skill.'
+          'Enter a team name and select at least one shared workflow.'
         )
       : undefined
 
@@ -141,7 +141,7 @@ export function PelagoA2aTokensSection({
     // Fail closed: never escalate an empty scoped selection back to wildcard `*`.
     if (!allowAllSkills && activeScopedSkills.length === 0) {
       toast.error(
-        t('pelago.a2a.tokenSkillScopeRequired', 'Select at least one exposed skill or choose All Skills (*).')
+        t('pelago.a2a.tokenSkillScopeRequired', 'Select at least one shared workflow or choose All Workflows (*).')
       )
       return
     }
@@ -178,13 +178,13 @@ export function PelagoA2aTokensSection({
         <div className="flex items-center gap-1.5">
           <KeyRound className="size-3.5 text-muted-foreground" aria-hidden />
           <span className="text-2xs font-medium text-foreground">
-            {t('pelago.a2a.tokensTitle', 'Inbound Bearer Tokens ({{n}})', { n: tokens.length })}
+            {t('pelago.a2a.tokensTitle', 'Access Keys for Partner Teams ({{n}})', { n: tokens.length })}
           </span>
         </div>
         {canCopyPairing ? (
           <Button size="xs" variant="ghost" onClick={() => handleCopyPairing(false)}>
             <Share2 className="size-3" aria-hidden />
-            {t('pelago.a2a.copyPairingSummary', 'Copy Pairing Summary')}
+            {t('pelago.a2a.copyPairingSummary', 'Copy Pairing Info')}
           </Button>
         ) : null}
       </div>
@@ -193,7 +193,7 @@ export function PelagoA2aTokensSection({
         <div className="flex flex-col gap-1 rounded-lg border border-[var(--status-success-border)] bg-[var(--status-success-background)] p-2.5 text-3xs">
           <div className="flex items-center justify-between gap-2">
             <span className="font-medium text-foreground">
-              {t('pelago.a2a.copyOnceBanner', 'Copy token for "{{label}}" now (shown once):', {
+              {t('pelago.a2a.copyOnceBanner', 'Copy access key for "{{label}}" now (shown once):', {
                 label: visibleMintedToken.label
               })}
             </span>
@@ -221,7 +221,7 @@ export function PelagoA2aTokensSection({
             {canCopyPairing ? (
               <Button size="xs" variant="secondary" onClick={() => handleCopyPairing(true)}>
                 <Share2 className="size-3" aria-hidden />
-                {t('pelago.a2a.copyPairingWithToken', 'Pairing + Token')}
+                {t('pelago.a2a.copyPairingWithToken', 'Pairing + Key')}
               </Button>
             ) : null}
           </div>
@@ -240,7 +240,7 @@ export function PelagoA2aTokensSection({
           size="icon-xs"
           variant={showQuotas ? 'secondary' : 'outline'}
           aria-pressed={showQuotas}
-          aria-label={t('pelago.a2a.tokenQuotaToggle', 'Configure token scope and quotas')}
+          aria-label={t('pelago.a2a.tokenQuotaToggle', 'Configure key scope and limits')}
           onClick={() => setShowQuotas((prev) => !prev)}
         >
           <SlidersHorizontal className="size-3" aria-hidden />
@@ -249,7 +249,7 @@ export function PelagoA2aTokensSection({
           const mintButton = (
             <Button size="xs" disabled={busy || offline || missingMintInputs} onClick={handleMintSubmit}>
               <Plus className="size-3" aria-hidden />
-              {t('pelago.a2a.createToken', 'Mint Token')}
+              {t('pelago.a2a.createToken', 'Create Key')}
             </Button>
           )
           return mintDisabledReason ? (
@@ -306,7 +306,7 @@ export function PelagoA2aTokensSection({
           </div>
           <div className="flex flex-col gap-1">
             <span className="text-muted-foreground">
-              {t('pelago.a2a.tokenSkillScopeLabel', 'Allowed Exposed Skills')}
+              {t('pelago.a2a.tokenSkillScopeLabel', 'Allowed Shared Workflows')}
             </span>
             <div className="flex flex-wrap gap-1">
               <button
@@ -322,7 +322,7 @@ export function PelagoA2aTokensSection({
                     : 'rounded border border-border bg-background px-2 py-0.5 text-muted-foreground hover:text-foreground'
                 }
               >
-                {t('pelago.a2a.tokenScopeAll', 'All Skills (*)')}
+                {t('pelago.a2a.tokenScopeAll', 'All Workflows (*)')}
               </button>
               {exposedSkills.map((skill) => {
                 const selected = !allowAllSkills && activeScopedSkills.includes(skill.id)
@@ -376,7 +376,7 @@ export function PelagoA2aTokensSection({
                   size="icon-xs"
                   variant="ghost"
                   disabled={busy || offline}
-                  aria-label={t('pelago.a2a.revokeToken', 'Revoke token')}
+                  aria-label={t('pelago.a2a.revokeToken', 'Revoke key')}
                   onClick={() => onRevokeToken(tok.tokenId)}
                 >
                   <Trash2 className="size-3" aria-hidden />

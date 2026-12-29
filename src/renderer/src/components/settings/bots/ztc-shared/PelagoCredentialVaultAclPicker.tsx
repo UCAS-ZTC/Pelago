@@ -231,7 +231,7 @@ export function PelagoCredentialVaultAclPicker({
     <div className="flex flex-col gap-2 rounded-lg border border-border/80 bg-muted/15 p-3">
       <div className="flex flex-col gap-1">
         <Label htmlFor="vault-visibility">
-          {t('pelago.vault.visibilityLabel', 'AI Employee Index Visibility (Metadata Only)')}
+          {t('pelago.vault.visibilityLabel', 'Who Can Use This')}
         </Label>
         <Select
           value={visibility}
@@ -245,13 +245,13 @@ export function PelagoCredentialVaultAclPicker({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="owner_only">
-              {t('pelago.vault.visOwnerOnly', 'Founder Private Only (Hidden from all AI)')}
+              {t('pelago.vault.visOwnerOnly', 'Private (Hidden from all employees)')}
             </SelectItem>
             <SelectItem value="departments">
-              {t('pelago.vault.visDepartments', 'Specific Departments (Name & Account ID only)')}
+              {t('pelago.vault.visDepartments', 'Specific Departments (Password hidden)')}
             </SelectItem>
             <SelectItem value="bots">
-              {t('pelago.vault.visBots', 'Specific Employees (Name & Account ID only)')}
+              {t('pelago.vault.visBots', 'Specific Employees (Password hidden)')}
             </SelectItem>
           </SelectContent>
         </Select>

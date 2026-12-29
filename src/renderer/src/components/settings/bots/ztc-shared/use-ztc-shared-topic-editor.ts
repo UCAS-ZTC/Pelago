@@ -75,7 +75,7 @@ export function useZtcSharedTopicEditor({
       title: t('ztc.shared.memory.discardTopicTitle', 'Discard unsaved topic edits?'),
       description: t(
         'ztc.shared.memory.discardTopicDesc',
-        'You have unsaved edits in memory/{{topic}}. Discard them to continue?',
+        'You have unsaved edits in topic "{{topic}}". Discard them to continue?',
         { topic: activeTopic ?? '' }
       )
     })
@@ -173,7 +173,7 @@ export function useZtcSharedTopicEditor({
       }
       setCreating(false)
       setNewTopicInput('')
-      toast.info(t('ztc.shared.memory.topicAlreadyExists', 'memory/{{topic}} already exists — opened it.', { topic: existing }))
+      toast.info(t('ztc.shared.memory.topicAlreadyExists', 'Topic "{{topic}}" already exists — opened it.', { topic: existing }))
       if (existing !== activeTopic) {
         await loadTopicContent(existing)
       }
@@ -200,7 +200,7 @@ export function useZtcSharedTopicEditor({
             setSavedContent(res.content)
             setSavedSignature(res.signature)
             setConfirmDelete(false)
-            toast.info(t('ztc.shared.memory.topicAlreadyExists', 'memory/{{topic}} already exists — opened it.', { topic: filename }))
+            toast.info(t('ztc.shared.memory.topicAlreadyExists', 'Topic "{{topic}}" already exists — opened it.', { topic: filename }))
             await onSaved()
             return
           }
@@ -210,7 +210,7 @@ export function useZtcSharedTopicEditor({
           }
           const nextSig = res && 'signature' in res && res.signature ? res.signature : getDiskBaselineSignature(seed)
           setActiveTopic(filename); setSavedContent(seed); setSavedSignature(nextSig); setConfirmDelete(false)
-          toast.success(t('ztc.shared.memory.topicCreated', 'Created memory/{{topic}}', { topic: filename }))
+          toast.success(t('ztc.shared.memory.topicCreated', 'Created topic "{{topic}}"', { topic: filename }))
           await onSaved()
         } catch (error: unknown) {
           toast.error(error instanceof Error ? error.message : t('ztc.shared.memory.topicSaveFailed', 'Could not save this topic'))
@@ -248,7 +248,7 @@ export function useZtcSharedTopicEditor({
           setSavedContent(contentToSave)
           setSavedSignature(nextSig)
           topicDraft.clearOnSaved(contentToSave, nextSig)
-          toast.success(t('ztc.shared.memory.topicSaved', 'Saved memory/{{topic}}', { topic: topicName }))
+          toast.success(t('ztc.shared.memory.topicSaved', 'Saved topic "{{topic}}"', { topic: topicName }))
           await onSaved()
         } catch (error: unknown) {
           toast.error(error instanceof Error ? error.message : t('ztc.shared.memory.topicSaveFailed', 'Could not save this topic'))
@@ -287,7 +287,7 @@ export function useZtcSharedTopicEditor({
           }
           clearScopedDraft('topic', [targetKey, folder, targetName.toLowerCase()])
           setActiveTopic(null); setSavedContent(''); setSavedSignature(EMPTY_SIG); setConfirmDelete(false)
-          toast.success(t('ztc.shared.memory.topicDeleted', 'Deleted memory/{{topic}}', { topic: targetName }))
+          toast.success(t('ztc.shared.memory.topicDeleted', 'Deleted topic "{{topic}}"', { topic: targetName }))
           await onSaved()
         } catch (error: unknown) {
           toast.error(error instanceof Error ? error.message : t('ztc.shared.memory.topicDeleteFailed', 'Could not delete this topic'))

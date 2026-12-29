@@ -191,7 +191,7 @@ export function formatHonestFinopsSavings(
     (finops.activeTierCount ?? finops.byTier.filter((b) => b.calls > 0).length) <= 1
 
   if (basis === 'single_model_direct' || inferredSingleModel) {
-    const compact = t('pelago.finops.savings.singleModelBadge', 'Single-model direct')
+    const compact = t('pelago.finops.savings.singleModelBadge', 'Single tier only')
     return {
       kind: 'single_model',
       pct: 0,
@@ -234,7 +234,7 @@ export function formatHonestFinopsSavings(
       compactBadge: t('ztc.home.bento.savedBadge', '~{{pct}}% saved', { pct }),
       statCardValue: kpiValue,
       kpiHeaderLabel: baseline
-        ? t('pelago.finops.savings.kpiHeaderBaseline', 'vs Configured Baseline')
+        ? t('pelago.finops.savings.kpiHeaderBaseline', 'vs Baseline Model')
         : t('pelago.finops.savings.kpiHeaderRouting', 'Tier Savings'),
       kpiValue,
       kpiCaption: baseline
@@ -276,7 +276,7 @@ export function formatHonestFinopsSavings(
 export function formatFinopsTaskKindLabel(taskKind: string, t: FinopsTranslateFn): string {
   switch (taskKind) {
     case 'report_upward': return t('pelago.finops.taskKind.reportUpward', 'Upward Report')
-    case 'group_triage': return t('pelago.finops.taskKind.groupTriage', 'War Room Triage')
+    case 'group_triage': return t('pelago.finops.taskKind.groupTriage', 'Group Triage')
     case 'delegation_code': return t('pelago.finops.taskKind.delegationCode', 'Coding Delegation')
     case 'delegation_general': return t('pelago.finops.taskKind.delegationGeneral', 'General Delegation')
     case 'direct_chat': return t('pelago.finops.taskKind.directChat', 'Direct Chat')

@@ -109,7 +109,7 @@ export function McpServerWorkspacesGroup({
         }
       })
   }
-  const title = t('settings.mcpServers.workspaces.title', 'Workspaces')
+  const title = t('settings.mcpServers.workspaces.title', 'Projects')
   return (
     <SettingsGroup
       title={title}

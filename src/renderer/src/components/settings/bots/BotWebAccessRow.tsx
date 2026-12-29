@@ -70,7 +70,7 @@ export function BotWebAccessRow({ bot }: { bot: Bot }): React.JSX.Element {
             ? undefined
             : t(
                 'pelago.webAccess.remoteHostDisabled',
-                'Web-access policy can only be edited on the local host.'
+                'Web search settings can only be changed on this computer.'
               )
         }
       >

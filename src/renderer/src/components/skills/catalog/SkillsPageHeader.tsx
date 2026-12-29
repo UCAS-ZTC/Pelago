@@ -53,7 +53,7 @@ export function SkillsPageHeader({
   const storeCloudCompat = useAppStore((s) => s.settings?.pelagoCloudCompatEnabled === true)
   const sharingEnabled = cloudCompatEnabled ?? storeCloudCompat
   const installLabel = t('auto.components.skills.SkillsPage.aee7b99cc6', 'Install from link')
-  const createLocalLabel = t('pelago.skills.createLocalSkill', 'Create Local Skill')
+  const createLocalLabel = t('pelago.skills.createLocalSkill', 'New Skill')
   const shareLabel = t(
     'auto.components.skills.SkillShareSelectionControls.01c5a15e02',
     'Share skills'

@@ -141,7 +141,14 @@ export function PelagoModelFabricAdvancedFields({
                     url: norm.normalized
                   })}
                 </p>
-              ) : null}
+              ) : (
+                <p className="text-3xs text-muted-foreground">
+                  {t(
+                    'pelago.modelFabric.field.baseUrlHint',
+                    'The web address for the AI service. Usually keep the default unless you use a custom or proxy address.'
+                  )}
+                </p>
+              )}
             </div>
 
             {showPrivateToggle ? (

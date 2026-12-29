@@ -107,9 +107,9 @@ describe('SkillsPage & PelagoDomainSubBar dead cloud skill sharing gate', () => 
     expect(mocks.listOwnedShares).not.toHaveBeenCalled()
 
     // Pelago Direct team skills banner + actual shared skills from bots/_shared/skills are visible.
-    expect(screen.getByText(/Pelago Team & Employee Skills/i)).toBeTruthy()
+    expect(screen.getByText(/Company Shared Skills/i)).toBeTruthy()
     expect(screen.getByText('daily-briefing')).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Open Shared Brain/i })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Manage in Shared Brain/i })).toBeTruthy()
   })
 
   it('shows Share skills, Install from link, and Shared links when pelagoCloudCompatEnabled is true', async () => {
@@ -222,12 +222,12 @@ describe('SkillsPage & PelagoDomainSubBar dead cloud skill sharing gate', () => 
     })
     expect(await screen.findByText(/Initial instructions/)).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('button', { name: /Edit SKILL\.md/i }))
-    const editor = screen.getByRole('textbox', { name: /Edit SKILL\.md/i })
+    fireEvent.click(screen.getByRole('button', { name: /Edit instructions/i }))
+    const editor = screen.getByRole('textbox', { name: /Edit instructions/i })
     fireEvent.change(editor, {
       target: { value: '---\nname: "daily-briefing"\n---\n\nUpdated instructions\n' }
     })
-    fireEvent.click(screen.getByRole('button', { name: /Save SKILL\.md/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Save instructions/i }))
 
     await waitFor(() => {
       expect(writeFile).toHaveBeenCalledWith({

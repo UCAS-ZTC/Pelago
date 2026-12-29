@@ -73,7 +73,7 @@ export function localizeMcpProblemDetail(
   if (UNREADABLE_LOGIN_DETAIL_RE.test(formatted)) {
     return t(
       'pelago.mcp.unreadableLoginDetail',
-      'Pelago can’t open this server’s saved sign-in or key on this computer. Sign in again, or enter its key again, in Pelago’s MCP servers settings.'
+      'Pelago can’t open this tool’s saved sign-in or key on this computer. Sign in again, or enter its key again, in Connected Tools.'
     )
   }
   return formatted
@@ -160,26 +160,26 @@ export function mcpAgentsSummary(
   if (on === null || total === null) {
     // Until the host lists its agents, only the ones turned off are known.
     return server.agentsOff.length === 0
-      ? t('settings.mcpServers.agents.all', 'All agents')
+      ? t('settings.mcpServers.agents.all', 'All')
       : t('settings.mcpServers.agents.someOff', '{{count}} agents off', {
           count: server.agentsOff.length,
           defaultValue_one: '{{count}} agent off'
         })
   }
   if (on === total) {
-    return t('settings.mcpServers.agents.all', 'All agents')
+    return t('settings.mcpServers.agents.all', 'All')
   }
   return on === 0
-    ? t('settings.mcpServers.agents.none', 'No agents')
+    ? t('settings.mcpServers.agents.none', 'None')
     : t('settings.mcpServers.agents.some', '{{on}} of {{total}} agents', { on, total })
 }
 
 export function mcpWorkspacesSummaryText(summary: McpWorkspacesSummary, t: Translate): string {
   switch (summary.kind) {
     case 'all':
-      return t('settings.mcpServers.workspaces.all', 'All workspaces')
+      return t('settings.mcpServers.workspaces.all', 'All projects')
     case 'none':
-      return t('settings.mcpServers.workspaces.none', 'No workspaces')
+      return t('settings.mcpServers.workspaces.none', 'No projects')
     case 'all-but':
       return t('settings.mcpServers.workspaces.allBut', 'All but {{names}}', {
         names: summary.names.join(', ')

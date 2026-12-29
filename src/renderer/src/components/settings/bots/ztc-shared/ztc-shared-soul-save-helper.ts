@@ -87,10 +87,10 @@ export function promptHostSwitchSoulDiscard(params: {
   const unsavedDraft = soulDrafts.get(key)
   void params
     .confirm({
-      title: params.t('ztc.shared.hostSwitchDirtyTitle', 'Discard unsaved SOUL.md edits?'),
+      title: params.t('ztc.shared.hostSwitchDirtyTitle', 'Discard unsaved changes?'),
       description: params.t(
         'ztc.shared.hostSwitchDirtyDesc',
-        'You switched hosts with unsaved SOUL.md edits. Discard them, or keep editing to cache your draft until you return.'
+        'You switched computers with unsaved edits to company rules. Discard them, or keep your draft until you return.'
       )
     })
     .then((discard) => {
@@ -107,7 +107,7 @@ export function promptHostSwitchSoulDiscard(params: {
         toast.info(
           params.t(
             'ztc.shared.soulDraftKeptForHost',
-            'Unsaved SOUL.md draft kept for the previous host.'
+            'Your unsaved draft on the previous computer was kept.'
           )
         )
       }

@@ -51,7 +51,7 @@ export function PelagoA2aPeerRow(props: {
           <Switch
             checked={peer.enabled}
             disabled={disabled}
-            aria-label={t('pelago.a2a.togglePeerEnabled', 'Enable peer {{name}}', {
+            aria-label={t('pelago.a2a.togglePeerEnabled', 'Enable team {{name}}', {
               name: peer.name
             })}
             onCheckedChange={props.onToggleEnabled}
@@ -71,7 +71,7 @@ export function PelagoA2aPeerRow(props: {
             ) : (
               <RefreshCw className="size-3" aria-hidden />
             )}
-            {t('pelago.a2a.probe', 'Probe')}
+            {t('pelago.a2a.probe', 'Check Skills')}
           </Button>
           <Button
             size="xs"
@@ -88,7 +88,7 @@ export function PelagoA2aPeerRow(props: {
             ) : (
               <Activity className="size-3" aria-hidden />
             )}
-            {t('pelago.a2a.ping', 'Ping')}
+            {t('pelago.a2a.ping', 'Test')}
           </Button>
           <Button
             size="xs"
@@ -96,7 +96,7 @@ export function PelagoA2aPeerRow(props: {
             disabled={disabled || !peer.enabled}
             title={t(
               'pelago.a2a.testRunTooltip',
-              'Invoke a remote skill task (may incur remote LLM cost)'
+              "Run a remote workflow once (may use the other team's model credit)"
             )}
             onClick={props.onTestRun}
           >

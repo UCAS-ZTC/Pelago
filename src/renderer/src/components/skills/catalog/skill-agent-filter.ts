@@ -12,7 +12,7 @@ export type SkillAgentOption = { id: string; label: string; count: number }
 
 export function skillAgentLabel(agentId: string): string {
   if (agentId === SHARED_SKILL_AGENT) {
-    return translate('auto.components.skills.filter.sharedAgent', 'Shared (.agents)')
+    return translate('auto.components.skills.filter.sharedAgent', 'General')
   }
   return (AI_VAULT_AGENT_LABELS as Record<string, string>)[agentId] ?? agentId
 }

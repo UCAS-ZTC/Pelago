@@ -87,10 +87,10 @@ export function resolveVaultFormValidationError(input: {
     return t('pelago.vault.requiredFields', 'Fill in Entry Name, Service, and Account ID.')
   }
   if (input.missingAclTarget) {
-    return t('pelago.vault.selectAclTarget', 'Select at least one department or employee, or switch visibility to Founder Private Only.')
+    return t('pelago.vault.selectAclTarget', 'Select at least one department or employee, or switch back to Private.')
   }
   if (input.paymentBlocked) {
-    return t('pelago.vault.paymentBlocked', 'Payment cards, bank passwords, and crypto seed phrases are not permitted in Pelago Vault.')
+    return t('pelago.vault.paymentBlocked', 'Bank cards, payment PINs, and crypto seed phrases are not allowed here. Please use a dedicated password manager.')
   }
   if (input.urlInvalid) {
     return t('pelago.vault.invalidUrlError', 'Service URL must start with http:// or https:// without embedded credentials.')
@@ -99,7 +99,7 @@ export function resolveVaultFormValidationError(input: {
     return t('pelago.vault.aliasInvalid', 'Use lowercase letters, digits, underscores, or hyphens (start with a letter or digit).')
   }
   if (proxyCheck.missingProxyHosts || proxyCheck.hasInvalidHosts || proxyCheck.hostsOverflow) {
-    return t('pelago.vault.proxyHostsRequired', 'Enter at least one valid allowed host before enabling Controlled Execution Proxy.')
+    return t('pelago.vault.proxyHostsRequired', 'Enter at least one allowed website domain before enabling safe forwarding.')
   }
   if (
     proxyCheck.missingProxyHeader ||
@@ -113,7 +113,7 @@ export function resolveVaultFormValidationError(input: {
     return t('pelago.vault.invalidHeaderPrefixError', 'Header prefix must be at most 48 characters with no control characters.')
   }
   if (proxyCheck.oauthTokenUrlInvalid) {
-    return t('pelago.vault.oauthTokenUrlInvalidError', 'OAuth2 Token Endpoint must be a valid HTTPS URL whose host is included in Bound Allowed Hosts.')
+    return t('pelago.vault.oauthTokenUrlInvalidError', 'OAuth2 Token URL must be an HTTPS address whose domain is listed under Allowed Website Domains.')
   }
   if (proxyCheck.oauthFieldsInvalid) {
     return t('pelago.vault.oauthFieldsInvalidError', 'Use letters, digits, underscores, or dots (e.g. access_token or data.token).')
@@ -123,7 +123,7 @@ export function resolveVaultFormValidationError(input: {
       ? t('pelago.vault.proxyDualEmptyWarn', 'Dual-header mode requires both Primary and Secondary secret values above.')
       : proxyState.authScheme === 'oauth2_refresh_token'
         ? t('pelago.vault.proxyRefreshEmptyWarn', 'OAuth2 refresh-token mode requires a Refresh Token in the Secondary Secret field above.')
-        : t('pelago.vault.proxyEmptySlotWarn', 'The selected secret field is currently empty. Fill in the secret above or switch the Injected Secret Field.')
+        : t('pelago.vault.proxyEmptySlotWarn', 'The selected secret field is empty. Fill in the secret above or switch which field to send.')
   }
   return null
 }

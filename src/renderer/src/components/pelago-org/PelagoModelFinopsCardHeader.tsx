@@ -44,7 +44,7 @@ export function PelagoModelFinopsCardHeader({
             {data && data.failoverCalls > 0 ? (
               <Badge variant="outline">
                 <span className="tabular-nums text-3xs">
-                  {t('ztc.finops.failoversBadge', '{{count}} failovers', {
+                  {t('ztc.finops.failoversBadge', '{{count}} auto-switches', {
                     count: data.failoverCalls
                   })}
                 </span>
@@ -151,7 +151,7 @@ export function PelagoModelFinopsCardHeader({
                 onClick={() => onConfirmClearChange(true)}
               >
                 <Trash2 className="size-3" aria-hidden="true" />
-                <span>{t('pelago.finops.clearBtn', 'Clear ledger')}</span>
+                <span>{t('pelago.finops.clearBtn', 'Clear history')}</span>
               </Button>
             )
           ) : null}

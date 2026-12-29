@@ -25,10 +25,14 @@ import {
 } from './SkillRowActions'
 import { uiDateTimeFormat } from '@/i18n/ui-intl-formatters'
 
-const providerLabels: Record<SkillProvider, string> = {
-  codex: 'Codex',
-  claude: 'Claude',
-  'agent-skills': 'Agent Skills'
+function providerLabel(provider: SkillProvider, t: Translate): string {
+  if (provider === 'codex') {
+    return 'Codex'
+  }
+  if (provider === 'claude') {
+    return 'Claude'
+  }
+  return t('pelago.skills.providerUniversal', 'General')
 }
 
 const DATE_OPTIONS: Intl.DateTimeFormatOptions = {
@@ -226,13 +230,16 @@ export function SkillRow({
                 </Tooltip>
               ) : null}
             </div>
-            <span className="flex shrink-0 items-center gap-2 text-3xs text-muted-foreground">
+            <span
+              className="flex shrink-0 items-center gap-2 text-3xs text-muted-foreground"
+              title={skill.skillFilePath}
+            >
               <span>{sourceKindLabel(skill.sourceKind, t)}</span>
               <span className="hidden sm:inline" aria-hidden>
                 ·
               </span>
               <span className="hidden sm:inline">
-                {skill.providers.map((provider) => providerLabels[provider]).join(', ')}
+                {skill.providers.map((provider) => providerLabel(provider, t)).join(', ')}
               </span>
               <span aria-hidden>·</span>
               <span className="tabular-nums">

@@ -37,7 +37,7 @@ export function PelagoA2aPanel({
   const isRefreshing = loading || pipelinesLoading
   const isLocalDesktopOnly = Boolean(error && /local_desktop_only/i.test(error))
   const refreshDisabledReason = offline
-    ? t('pelago.a2a.offlineBanner', 'Host is offline. Reconnect to configure Cross-Team A2A.')
+    ? t('pelago.a2a.offlineBanner', 'This computer is offline. Reconnect to configure other teams.')
     : isRefreshing
       ? t('pelago.common.refreshing', 'Refreshing…')
       : undefined
@@ -64,7 +64,7 @@ export function PelagoA2aPanel({
         <p className="mx-auto max-w-[68ch] leading-relaxed">
           {t(
             'pelago.a2a.legacyHostUnsupported',
-            'This remote host is running an older version without Cross-Team A2A support.'
+            'This remote computer is running an older version without cross-team (A2A) support.'
           )}
         </p>
       </div>
@@ -78,7 +78,7 @@ export function PelagoA2aPanel({
           <div className="flex flex-wrap items-center gap-2">
             <ShieldCheck className="size-4 shrink-0 text-[var(--status-success)]" aria-hidden />
             <span className="text-xs font-semibold text-foreground">
-              {t('ztc.hub.integrations.a2aTab', 'Cross-Team A2A')}
+              {t('ztc.hub.integrations.a2aTab', 'Other Teams')}
             </span>
           </div>
           {refreshDisabledReason ? (
@@ -102,7 +102,7 @@ export function PelagoA2aPanel({
         <p className="max-w-[68ch] text-2xs leading-relaxed text-muted-foreground">
           {t(
             'pelago.a2a.panelDesc',
-            'Work with other Pelago installations and agents that support A2A v0.2.5. You can check what they return on this computer first, at no model cost.'
+            'Connect with other Pelago teams or AI teams using the A2A protocol. Results from other teams can be checked on this computer first, at no model cost.'
           )}
         </p>
 
@@ -111,7 +111,7 @@ export function PelagoA2aPanel({
           <span className="max-w-[68ch]">
             {t(
               'pelago.a2a.zeroTrustBanner',
-              'Zero-Idle & Zero-Trust: Server is off by default (0 open ports). All tokens live in your OS keyring, and outbound peers are DNS-pinned against SSRF.'
+              'Off by default for safety (no open ports). All access keys stay encrypted in your OS vault, and connections to outside teams block private/internal addresses automatically.'
             )}
           </span>
         </div>
@@ -123,7 +123,7 @@ export function PelagoA2aPanel({
           <span className="max-w-[68ch] leading-relaxed">
             {t(
               'pelago.a2a.offlineBanner',
-              'Host is offline. Reconnect to configure Cross-Team A2A.'
+              'This computer is offline. Reconnect to configure other teams.'
             )}
           </span>
         </div>
@@ -139,7 +139,7 @@ export function PelagoA2aPanel({
           <span className="min-w-0 max-w-[68ch] leading-relaxed">
             {t(
               'pelago.remote.localDesktopOnlyNotice',
-              'This host is a full desktop instance. For security, manage its credentials, IM channels, A2A server, and Model Routing Center directly on that host desktop.'
+              'This host is a full desktop instance. For security, manage its passwords, chat apps, cross-team settings, and Model Routing Center directly on that host desktop.'
             )}
           </span>
         </div>

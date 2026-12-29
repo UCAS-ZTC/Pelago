@@ -84,18 +84,18 @@ function Catalog({
   )
   const noMatch = (
     <div className="flex flex-col items-center gap-3.5 px-3 pt-12 pb-3 text-center text-sm text-muted-foreground">
-      {t('settings.mcpServers.catalog.noMatch', 'No server matches “{{query}}”.', {
+      {t('settings.mcpServers.catalog.noMatch', 'No tool matches “{{query}}”.', {
         query: query.trim()
       })}
       <Button variant="outline" size="sm" onClick={onCustom}>
         <Plus />
-        {t('settings.mcpServers.custom.title', 'Custom server')}
+        {t('settings.mcpServers.custom.title', 'Custom tool')}
       </Button>
     </div>
   )
   return (
     <AppsCatalogFrame
-      title={t('settings.mcpServers.add.title', 'Add an MCP server')}
+      title={t('settings.mcpServers.add.title', 'Add a tool (MCP)')}
       added={
         <AppsAddedButton
           faces={servers.map((server) => ({
@@ -109,12 +109,12 @@ function Catalog({
       onClose={onClose}
       query={query}
       onQuery={setQuery}
-      searchLabel={t('settings.mcpServers.catalog.search', 'Search servers')}
+      searchLabel={t('settings.mcpServers.catalog.search', 'Search tools')}
       searchRef={searchRef}
       custom={
         <Button variant="outline" className="h-9.5 max-w-1/2" onClick={onCustom}>
           <Plus />
-          <span className="truncate">{t('settings.mcpServers.custom.title', 'Custom server')}</span>
+          <span className="truncate">{t('settings.mcpServers.custom.title', 'Custom tool')}</span>
         </Button>
       }
       chips={
@@ -207,7 +207,7 @@ export function McpServersAddDialog({
       addEntry(entry, entry.url)
     }
   }
-  const title = t('settings.mcpServers.add.title', 'Add an MCP server')
+  const title = t('settings.mcpServers.add.title', 'Add a tool (MCP)')
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
       <DialogContent

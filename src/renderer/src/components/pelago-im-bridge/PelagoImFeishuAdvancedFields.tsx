@@ -18,11 +18,11 @@ export function PelagoImFeishuAdvancedFields(props: {
   const t = useTranslate()
   const allowPrivateLabel = t(
     'pelago.imBridge.common.allowPrivateNetLabel',
-    'Allow private LAN / localhost endpoint'
+    'Allow local or LAN address'
   )
   const useProxyLabel = t(
     'pelago.imBridge.common.useSystemProxyLabel',
-    'Use system / app HTTP proxy (for WebSocket and API)'
+    'Use system network proxy'
   )
 
   return (
@@ -38,7 +38,7 @@ export function PelagoImFeishuAdvancedFields(props: {
         ) : (
           <ChevronRight className="size-3.5" aria-hidden />
         )}
-        <span>{t('pelago.imBridge.common.advancedNetwork', 'Advanced endpoint options')}</span>
+        <span>{t('pelago.imBridge.common.advancedNetwork', 'Advanced network')}</span>
       </button>
 
       {props.showAdvanced ? (
@@ -48,7 +48,7 @@ export function PelagoImFeishuAdvancedFields(props: {
               className="text-2xs font-medium text-muted-foreground"
               htmlFor="im-feishu-baseurl"
             >
-              {t('pelago.imBridge.common.customBaseUrlLabel', 'Custom API Base URL (optional)')}
+              {t('pelago.imBridge.common.customBaseUrlLabel', 'Custom API URL (optional)')}
             </label>
             <Input
               id="im-feishu-baseurl"

@@ -23,7 +23,7 @@ export function PelagoCredentialVaultAuditCard({
     <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3.5">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-semibold text-foreground">
-          {t('pelago.vault.auditHeading', 'Recent Vault Activity (No Secrets Logged)')}
+          {t('pelago.vault.auditHeading', 'Recent Activity (No Secrets Logged)')}
         </span>
         {!error ? (
           <span className="text-2xs text-muted-foreground">
@@ -48,11 +48,11 @@ export function PelagoCredentialVaultAuditCard({
       ) : loading && audits.length === 0 ? (
         <div className="flex items-center gap-1.5 text-2xs text-muted-foreground">
           <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
-          <span>{t('pelago.vault.auditLoading', 'Loading vault activity…')}</span>
+          <span>{t('pelago.vault.auditLoading', 'Loading activity…')}</span>
         </div>
       ) : audits.length === 0 ? (
         <p className="text-2xs text-muted-foreground">
-          {t('pelago.vault.auditEmpty', 'No vault operations recorded yet.')}
+          {t('pelago.vault.auditEmpty', 'No activity recorded yet.')}
         </p>
       ) : (
         <div className="scrollbar-sleek max-h-44 space-y-1 overflow-y-auto text-2xs">

@@ -77,14 +77,14 @@ export function PelagoImEmailDraftCard({
           <div className="flex flex-wrap items-center gap-2">
             <Mail className="size-4 shrink-0 text-foreground" aria-hidden />
             <h3 className="text-sm font-semibold text-foreground">
-              {t('pelago.imBridge.emailDraft.title', 'Email Raw-Material Inbox (Draft-Only)')}
+              {t('pelago.imBridge.emailDraft.title', 'Email Inbox (Draft-Only)')}
             </h3>
             <PelagoImStatusBadge state={status.state} />
           </div>
           <p className="text-2xs text-muted-foreground">
             {t(
               'pelago.imBridge.emailDraft.subtitle',
-              'Ingests emails with EN/ZH quote stripping. AI employees can ONLY create reviewable drafts — autonomous sending is structurally blocked.'
+              'Reads incoming emails as reference material. Employees can ONLY write drafts for your review—automatic sending is blocked.'
             )}
           </p>
         </div>
@@ -101,7 +101,7 @@ export function PelagoImEmailDraftCard({
         <span>
           {t(
             'pelago.imBridge.emailDraft.hardGateNote',
-            'Hard send gate active: AI cannot send external emails. All drafts pass outbound DLP and wait for human review ({{drafts}} drafts, {{inbox}} ingested).',
+            'Auto-send protection is active: AI can never send external emails on its own. Every draft passes secret leak checks and waits for your review ({{drafts}} drafts, {{inbox}} emails read).',
             { drafts: status.pendingDraftCount ?? 0, inbox: status.inboxCount ?? 0 }
           )}
         </span>
@@ -173,11 +173,11 @@ export function PelagoImEmailDraftCard({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <Badge variant="outline">
-            {t('pelago.imBridge.emailDraft.draftOnlyBadge', 'Draft-Only Gate')}
+            {t('pelago.imBridge.emailDraft.draftOnlyBadge', 'Draft-Only')}
           </Badge>
           {config.hasSecret ? (
             <Badge variant="outline">
-              {t('pelago.imBridge.common.vaultStored', 'Secret in OS vault')}
+              {t('pelago.imBridge.common.vaultStored', 'Key saved encrypted')}
             </Badge>
           ) : null}
         </div>

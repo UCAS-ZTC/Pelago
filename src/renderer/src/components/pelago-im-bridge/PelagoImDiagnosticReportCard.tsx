@@ -128,7 +128,7 @@ export function PelagoImDiagnosticReportCard({
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <Activity className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
           <span className="text-xs font-medium text-foreground">
-            {t('pelago.imBridge.diagnostics.title', 'Protocol & permission diagnostics')}
+            {t('pelago.imBridge.diagnostics.title', 'Connection & permission check')}
           </span>
           {channel === 'telegram' && commandSync?.syncedCount ? (
             <Badge variant="outline">
@@ -238,11 +238,11 @@ export function PelagoImDiagnosticReportCard({
           {channel === 'feishu'
             ? t(
                 'pelago.imBridge.diagnostics.feishuIdleHint',
-                'Verifies App credentials, Bot capability, required IM scopes, and WebSocket long-connection readiness.'
+                'Checks app credentials, bot status, messaging permissions, and live connection readiness.'
               )
             : t(
                 'pelago.imBridge.diagnostics.telegramIdleHint',
-                'Verifies Bot token, active webhook conflicts, and slash command menu synchronization.'
+                'Checks Bot Token, connection conflicts, and chat command menu sync.'
               )}
         </p>
       )}

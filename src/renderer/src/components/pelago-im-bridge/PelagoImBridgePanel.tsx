@@ -233,9 +233,9 @@ function PelagoImBridgePanelContent({
     if (chStatus.state === 'error' && chStatus.lastError) {
       toast.error(formatPelagoUiError(chStatus.lastError, t))
     } else if (!chStatus.configured) {
-      toast.warning(t('pelago.imBridge.toast.savedMissingCredentials', 'Settings saved, but credentials are still missing — add credentials to enable this channel.'))
+      toast.warning(t('pelago.imBridge.toast.savedMissingCredentials', 'Settings saved, but credentials are still missing — add credentials to turn it on.'))
     } else {
-      toast.success(t('pelago.imBridge.toast.saved', 'IM channel settings saved'))
+      toast.success(t('pelago.imBridge.toast.saved', 'Chat app settings saved'))
       // Auto-run non-intrusive live protocol & scope diagnostics right after saving configured credentials.
       handleDiagnose(channel, { silent: true })
     }
@@ -270,14 +270,14 @@ function PelagoImBridgePanelContent({
       applySnapshot(next)
       clearDiagnosticReport(channel)
       setPairingCodes((prev) => ({ ...prev, [channel]: null }))
-      toast.success(t('pelago.imBridge.toast.unpaired', 'Owner DM unpaired'))
+      toast.success(t('pelago.imBridge.toast.unpaired', 'Direct chat unpaired'))
     })
   }
 
   const handleTestSend = (channel: ImBridgeChannelId) => {
     void runChannelAction(channel, async () => {
       await sendImTestMessage(channel, undefined, target)
-      if (mountedRef.current) { toast.success(t('pelago.imBridge.toast.testSent', 'Test message delivered to your DM')) }
+      if (mountedRef.current) { toast.success(t('pelago.imBridge.toast.testSent', 'Test message sent to your direct chat')) }
     })
   }
 
@@ -337,7 +337,7 @@ function PelagoImBridgePanelContent({
     return (
       <div className="flex items-center gap-2 py-8 text-xs text-muted-foreground">
         <LoadingSpinner className="size-4" />
-        <span>{t('pelago.imBridge.loading', 'Loading IM channel configuration…')}</span>
+        <span>{t('pelago.imBridge.loading', 'Loading chat app settings…')}</span>
       </div>
     )
   }
@@ -355,7 +355,7 @@ function PelagoImBridgePanelContent({
         <div className="flex items-start gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
           <WifiOff className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           <span className="min-w-0 max-w-[68ch] leading-relaxed break-words">
-            {t('pelago.imBridge.hostOffline', 'This host is currently offline. Reconnect the host to manage IM channel settings.')}
+            {t('pelago.imBridge.hostOffline', 'This computer is offline. Reconnect it to manage chat app settings.')}
           </span>
         </div>
       ) : null}
@@ -363,7 +363,7 @@ function PelagoImBridgePanelContent({
         <div role="status" data-pelago-local-desktop-only-banner="" className="flex items-start gap-2 rounded-lg border border-border bg-muted/35 px-3 py-2.5 text-xs text-muted-foreground">
           <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
           <span className="min-w-0 max-w-[68ch] leading-relaxed break-words">
-            {t('pelago.remote.localDesktopOnlyNotice', 'This host is a full desktop instance. For security, manage its credentials, IM channels, A2A server, and Model Routing Center directly on that host desktop.')}
+            {t('pelago.remote.localDesktopOnlyNotice', 'This host is a full desktop instance. For security, manage its passwords, chat apps, cross-team settings, and Model Routing Center directly on that host desktop.')}
           </span>
         </div>
       ) : error ? (

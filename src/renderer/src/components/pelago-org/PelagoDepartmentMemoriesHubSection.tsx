@@ -128,7 +128,7 @@ export function PelagoDepartmentMemoriesHubSection({
           <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-foreground">
             <Building2 className="size-3.5 shrink-0 text-primary" aria-hidden />
             <span>
-              {t('ztc.shared.deptMemoriesTitle', '{{unit}}-Scoped Memories (MEMORY.md)', {
+              {t('ztc.shared.deptMemoriesTitle', '{{unit}} Memories', {
                 unit: terms.departmentLabel
               })}
             </span>
@@ -137,7 +137,7 @@ export function PelagoDepartmentMemoriesHubSection({
           <p className="max-w-[72ch] text-2xs leading-relaxed text-muted-foreground">
             {t(
               'ztc.shared.deptMemoriesDesc',
-              'Each {{unit}} maintains an isolated MEMORY.md injected only into its members to save tokens and keep domain playbooks clean.',
+              'Each {{unit}} keeps its own memory. Only employees in that {{unit}} read it, so other {{unit}}s stay uncluttered.',
               { unit: terms.departmentLabel }
             )}
           </p>
@@ -176,7 +176,7 @@ export function PelagoDepartmentMemoriesHubSection({
           <p className="max-w-[48ch] text-xs leading-relaxed text-muted-foreground text-balance">
             {t(
               'ztc.shared.deptMemoriesEmpty',
-              'No {{unit}} created yet. Add one in Organization, or deploy a company blueprint in Playbooks to enable isolated memory.',
+              'No {{unit}} yet. Create one in Organization, or pick a ready-made company structure in Playbooks.',
               { unit: terms.departmentLabel }
             )}
           </p>
@@ -295,11 +295,11 @@ export function PelagoDepartmentMemoriesHubSection({
         >
           <SheetTitle className="sr-only">
             {activeDept
-              ? t('ztc.org.dept.memoryAria', '{{name}} MEMORY.md', { name: activeDept.name })
+              ? t('ztc.org.dept.memoryAria', '{{name}} department memory', { name: activeDept.name })
               : t('ztc.org.dept.tabMemory', 'Department Memory')}
           </SheetTitle>
           <SheetDescription className="sr-only">
-            {t('ztc.shared.deptMemoriesSheetDesc', 'Edit scoped {{unit}} MEMORY.md', {
+            {t('ztc.shared.deptMemoriesSheetDesc', 'Edit memory for this {{unit}}', {
               unit: terms.departmentLabel
             })}
           </SheetDescription>
@@ -315,7 +315,6 @@ export function PelagoDepartmentMemoriesHubSection({
                 <h3 className="truncate text-sm font-semibold text-foreground">
                   {activeDept.name}
                 </h3>
-                <Badge variant="secondary">MEMORY.md</Badge>
               </div>
               <div className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto px-4 pb-4">
                 <PelagoDepartmentMemoryTab

@@ -40,7 +40,7 @@ export function PelagoModelFabricStatusStrip({
           {vaultProtectionLabel(t, status.keyVaultProtection)}
         </span>
         <span>
-          {t('pelago.modelFabric.stats.enabled', '{{enabled}}/{{total}} providers enabled', {
+          {t('pelago.modelFabric.stats.enabled', '{{enabled}}/{{total}} AI services on', {
             enabled: status.enabledProviderCount,
             total: status.totalProviderCount
           })}
@@ -65,7 +65,7 @@ export function PelagoModelFabricStatusStrip({
           <span>
             {t(
               'pelago.modelFabric.backupRecovered',
-              'Provider configuration was automatically restored from its last-good backup after a torn write.'
+              'Settings were automatically restored from the last working backup after an interrupted save.'
             )}
           </span>
         </div>

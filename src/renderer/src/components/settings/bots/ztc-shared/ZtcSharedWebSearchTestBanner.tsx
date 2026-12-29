@@ -24,13 +24,13 @@ export function localizeSearxngError(code: SearxngUrlErrorCode | undefined, t: T
     case 'query_or_hash':
       return t('pelago.webAccess.searxngErrQuery', 'SearXNG base URL must not contain query parameters or fragments.')
     case 'blocked_host':
-      return t('pelago.webAccess.searxngErrBlocked', 'This host address is blocked for security (cloud metadata / wildcard IP).')
+      return t('pelago.webAccess.searxngErrBlocked', 'Blocked for security (cloud metadata or wildcard addresses are not allowed).')
   }
 }
 
 export function buildSearchProviderLabels(t: Translate): Record<PelagoWebSearchProviderId, string> {
   return {
-    auto: t('pelago.webAccess.providerAuto', 'Auto (Zero-Key Resilient Fallback)'),
+    auto: t('pelago.webAccess.providerAuto', 'Auto (No Key Needed)'),
     brave: t('pelago.webAccess.providerBrave', 'Brave Search API'),
     tavily: t('pelago.webAccess.providerTavily', 'Tavily Search API'),
     exa: t('pelago.webAccess.providerExa', 'Exa AI Search API'),

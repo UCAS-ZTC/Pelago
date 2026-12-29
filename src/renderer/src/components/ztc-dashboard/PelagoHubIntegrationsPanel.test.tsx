@@ -63,6 +63,11 @@ describe('PelagoHubIntegrationsPanel & Playbooks Copy (D-02, D-03, D-08)', () =>
       />
     )
 
+    expect(screen.getByRole('tab', { name: /Connected Tools/i })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: /Online Services/i })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: /Chat Apps/i })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: /Other Teams/i })).toBeTruthy()
+
     fireEvent.click(screen.getByRole('button', { name: /Linear setup/i }))
     expect(screen.getByTestId('linear-api-key-dialog')).toBeTruthy()
     expect(mocks.openSettingsTarget).not.toHaveBeenCalled()

@@ -130,7 +130,7 @@ export function PelagoModelFabricRouteGroupTargets({
         <div className="rounded-md border border-dashed border-border/80 px-3 py-2 text-2xs text-muted-foreground">
           {t(
             'pelago.modelFabric.groups.targetsEmpty',
-            'Add at least one provider model below. Cross-protocol targets are bridged automatically.'
+            'Add at least one model below. Models from different AI services can work together in one group.'
           )}
         </div>
       ) : (
@@ -266,7 +266,7 @@ export function PelagoModelFabricRouteGroupTargets({
             <p role="alert" className={`text-3xs ${DESTRUCTIVE_TEXT_CLASS}`}>
               {t(
                 'pelago.modelFabric.groups.duplicateTarget',
-                'This provider/model target is already in the group.'
+                'This model is already in the group.'
               )}
             </p>
           ) : null}

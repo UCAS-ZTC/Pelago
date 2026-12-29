@@ -228,7 +228,7 @@ export function PelagoBrowserOwnerLoginBanner({
         <span className="text-3xs text-muted-foreground">
           {t(
             'pelago.controlledBrowser.remoteHostDisabled',
-            'Owner login and isolated browser session controls are only available on the local desktop host.'
+            'Employee browser login and sign-out controls are only available on the local desktop computer.'
           )}
         </span>
       )}

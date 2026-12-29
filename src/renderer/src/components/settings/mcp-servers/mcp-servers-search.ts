@@ -7,10 +7,10 @@ export function getMcpServersPaneSearchEntries(t: Translate = translate): Settin
   const keyword = searchKeywordTranslator(t)
   return [
     {
-      title: t('settings.mcpServers.title', 'MCP servers'),
+      title: t('settings.mcpServers.title', 'Connected tools (MCP)'),
       description: t(
         'settings.mcpServers.description',
-        'Servers your agents can use. Changes apply to new sessions.'
+        'External tools (MCP) your employees and AI apps can use. Changes apply to new chats.'
       ),
       keywords: [
         ...keyword('settings.mcpServers.search.mcp', 'mcp'),

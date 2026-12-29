@@ -200,7 +200,7 @@ export function BotToolSecretRows({
                       {vaultLoading ? (
                         <div className="flex items-center gap-1.5 py-2 text-3xs text-muted-foreground">
                           <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
-                          <span>{t('pelago.vault.loading', 'Unlocking local vault…')}</span>
+                          <span>{t('pelago.vault.loading', 'Opening local vault…')}</span>
                         </div>
                       ) : !vaultEntries || vaultEntries.length === 0 ? (
                         <p className="py-1.5 text-3xs text-muted-foreground">

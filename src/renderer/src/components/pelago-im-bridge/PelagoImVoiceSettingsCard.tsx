@@ -94,7 +94,7 @@ export function PelagoImVoiceSettingsCard({
           <p className="max-w-[74ch] text-2xs leading-relaxed text-muted-foreground">
             {t(
               'pelago.imBridge.voice.desc',
-              'Send voice messages in Feishu or Telegram 1-on-1 DMs. Pelago transcribes them via your configured Desktop Speech Provider or Model Routing Center Whisper/ASR model, echoes the recognized text, and executes slash commands or employee tasks.'
+              'Send voice messages in Feishu or Telegram direct chat. Pelago transcribes them into text, shows you what it heard, and hands the request to your employees.'
             )}
           </p>
         </div>
@@ -162,7 +162,7 @@ export function PelagoImVoiceSettingsCard({
             <span className="min-w-0 break-words leading-relaxed">
               {t(
                 'pelago.imBridge.voice.setupHint',
-                'No speech transcription engine is configured yet. Add an OpenAI-compatible speech endpoint or local model in Settings → Voice, or enable a Whisper / SenseVoice / Fun-ASR provider in Model Routing Center.'
+                'No speech-to-text service is set up yet. Configure one in Settings → Voice, or enable a speech model in Model Routing Center.'
               )}
             </span>
           </div>

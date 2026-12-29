@@ -241,7 +241,7 @@ export async function writeSharedOrCustomLocalSkill(input: {
         throw new Error(
           translate(
             'pelago.skills.createSubdirOutsideRootsError',
-            'Could not create subfolder "{{slug}}" outside registered workspaces. Create the "{{slug}}" folder in the folder picker and select it, or choose the Pelago shared skills pool.',
+            'Could not create subfolder "{{slug}}" outside your projects. Create the "{{slug}}" folder in the picker first, or save to Company Shared.',
             { slug: input.slug }
           )
         )

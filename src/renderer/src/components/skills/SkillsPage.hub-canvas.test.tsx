@@ -55,7 +55,7 @@ beforeEach(() => {
         id: 'skill-1',
         name: 'deploy-checklist',
         description: 'Pre-release deploy verification steps.',
-        providers: ['codex'],
+        providers: ['agent-skills'],
         sourceKind: 'home',
         sourceLabel: '~/.codex/skills',
         rootPath: '/home/dev/.codex/skills',
@@ -136,9 +136,13 @@ describe('SkillsPage Company Desk hub canvas unification & MCP lost-login locali
     expect(screen.getByText('deploy-checklist')).toBeTruthy()
     expect(screen.queryByText('repo-lint-helper')).toBeNull()
 
-    // Create local skill & refresh buttons remain present.
+    // New skill & refresh buttons remain present; universal skill provider uses plain wording.
     expect(screen.getByRole('button', { name: /Refresh/i })).toBeTruthy()
-    expect(screen.getAllByRole('button', { name: /Create Local Skill/i }).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('button', { name: /New Skill/i }).length).toBeGreaterThan(0)
+    expect(screen.queryByText('Agent Skills')).toBeNull()
+    expect(screen.getAllByText('General').length).toBeGreaterThan(0)
+    const sharedDesc = screen.getByText(/A skill is a set of instructions/i)
+    expect(sharedDesc.getAttribute('title')).toContain('skills')
   })
 
   it('localizes lost-login and unreadable-login MCP errors without leaking legacy brand names', () => {

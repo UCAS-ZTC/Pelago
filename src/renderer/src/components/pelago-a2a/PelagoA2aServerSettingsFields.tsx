@@ -82,7 +82,7 @@ export function PelagoA2aServerSettingsFields({
       <div className="grid grid-cols-1 gap-2 @md:grid-cols-3">
         <label className="flex flex-col gap-1 @md:col-span-2">
           <span className="text-3xs text-muted-foreground">
-            {t('pelago.a2a.companyNameLabel', 'Agent Card Organization Name')}
+            {t('pelago.a2a.companyNameLabel', 'Team Name (Public Card)')}
           </span>
           <Input
             density="compact"
@@ -111,7 +111,7 @@ export function PelagoA2aServerSettingsFields({
           <span className="text-3xs text-muted-foreground">
             {t(
               'pelago.a2a.publicBaseUrlLabel',
-              'Public Base URL (optional reverse proxy / Tailscale)'
+              'Public Address (optional, proxy / Tailscale)'
             )}
           </span>
           <Input
@@ -124,7 +124,7 @@ export function PelagoA2aServerSettingsFields({
         </label>
         <label className="flex flex-col gap-1">
           <span className="text-3xs text-muted-foreground">
-            {t('pelago.a2a.companyDescLabel', 'Organization Description (optional)')}
+            {t('pelago.a2a.companyDescLabel', 'Team Description (optional)')}
           </span>
           <div className="flex items-center gap-1.5">
             <Input
@@ -133,7 +133,7 @@ export function PelagoA2aServerSettingsFields({
               value={companyDescription}
               placeholder={t(
                 'pelago.a2a.companyDescPlaceholder',
-                'Local-first verified AI team (A2A read-only skills)'
+                'AI team open for read-only cross-team tasks (A2A)'
               )}
               onChange={(e) => setCompanyDescDraft(e.target.value)}
             />

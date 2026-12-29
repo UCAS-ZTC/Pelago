@@ -43,15 +43,15 @@ export function ZtcBotSharedInheritanceGroup({
     <SettingsInsetGroup title={t('ztc.shared.perBot.groupTitle', 'Shared Layer')}>
       <SettingsInsetRow
         icon={<Sparkles />}
-        title={t('ztc.shared.perBot.soulTitle', 'Shared global instructions')}
-        detail={t('ztc.shared.perBot.soulDetail', 'Inherits the host’s shared SOUL.md')}
+        title={t('ztc.shared.perBot.soulTitle', 'Use company rules')}
+        detail={t('ztc.shared.perBot.soulDetail', 'Follows the shared company rules written for all employees')}
         end={
           <Switch
             size="compact"
             className="after:absolute after:-inset-2"
             checked={soulOn}
             disabled={savingKey !== null}
-            aria-label={t('ztc.shared.perBot.soulTitle', 'Shared global instructions')}
+            aria-label={t('ztc.shared.perBot.soulTitle', 'Use company rules')}
             onCheckedChange={(checked) => void toggle('inheritSharedSoul', checked)}
           />
         }
@@ -61,7 +61,7 @@ export function ZtcBotSharedInheritanceGroup({
         title={t('ztc.shared.perBot.memoryTitle', 'Shared global memory')}
         detail={t(
           'ztc.shared.perBot.memoryDetail',
-          'Uses the shared memory (MEMORY.md), including later updates'
+          'Remembers all shared memories, including later updates'
         )}
         end={
           <Switch

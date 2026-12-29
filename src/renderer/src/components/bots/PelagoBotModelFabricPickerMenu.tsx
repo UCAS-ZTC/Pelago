@@ -203,7 +203,7 @@ export function PelagoBotModelFabricPickerMenu({
               {groups.map((m) =>
                 renderItem(
                   encodeBotModelFabricSelection(provider.id, m.id),
-                  `${m.id} · ${t('pelago.modelFabric.models.routeGroupBadge', 'Route group')}`,
+                  `${m.id} · ${t('pelago.modelFabric.models.routeGroupBadge', 'Model group')}`,
                   `${provider.id}:g:${m.id}`
                 )
               )}

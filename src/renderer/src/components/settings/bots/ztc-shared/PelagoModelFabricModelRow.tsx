@@ -103,7 +103,7 @@ function PelagoModelFabricModelRowBase({
           {entry.isRouteGroup ? (
             <Badge variant="secondary">
               <span className="text-3xs">
-                {t('pelago.modelFabric.models.routeGroupBadge', 'Route group')}
+                {t('pelago.modelFabric.models.routeGroupBadge', 'Model group')}
               </span>
             </Badge>
           ) : null}

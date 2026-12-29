@@ -4,7 +4,6 @@ import React, { useEffect, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
-import { translateLocalExecutionHostLabel } from '@/runtime/hosts/display/execution-host-label'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { readMcpServerList } from '@/runtime/mcp-servers/mcp-servers-client'
 
@@ -28,7 +27,7 @@ export function McpEmptyHost({
   onCopyFromLocal: (localIds: readonly string[], localName: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const localName = translateLocalExecutionHostLabel(undefined, t)
+  const localName = t('auto.components.sidebar.hostSection.thisComputer', 'This computer')
   // Ids of this computer's own servers, when it has any and Settings shows another host.
   const [localIds, setLocalIds] = useState<string[]>([])
   const remote = target.kind === 'environment'
@@ -56,9 +55,19 @@ export function McpEmptyHost({
   return (
     <div className="space-y-2 rounded-xl border border-dashed border-border px-4 py-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <p className="min-w-0 flex-1 text-sm text-muted-foreground">
-          {t('settings.mcpServers.empty.title', 'No MCP servers on {{host}}', { host: hostName })}
-        </p>
+        <div className="min-w-0 flex-1 space-y-1">
+          <p className="text-sm font-medium text-foreground">
+            {t('settings.mcpServers.empty.title', 'No connected tools on {{host}} yet', {
+              host: hostName
+            })}
+          </p>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {t(
+              'pelago.mcp.emptyHint',
+              'Once you connect a tool (MCP), employees can use it directly—for example, querying databases or working with design software. Click "Add tool" to get started.'
+            )}
+          </p>
+        </div>
         <div className="flex shrink-0 items-center gap-2">
           <Button
             variant="ghost"
@@ -70,7 +79,7 @@ export function McpEmptyHost({
             <RefreshCw className={refreshing ? 'size-3.5 animate-spin' : 'size-3.5'} />
           </Button>
           <Button variant="outline" size="sm" disabled={copying} onClick={onAdd}>
-            {t('settings.mcpServers.addServer', 'Add a server')}
+            {t('settings.mcpServers.addServer', 'Add tool')}
           </Button>
           {canCopy ? (
             <Button
@@ -91,7 +100,7 @@ export function McpEmptyHost({
         <p className="text-xs text-muted-foreground">
           {t(
             'settings.mcpServers.empty.copyNote',
-            'Copies addresses and commands from {{host}}. Saved keys and sign-ins aren’t copied.',
+            'Copies addresses and commands from {{host}}. Saved keys and sign-ins are not copied.',
             { host: localName }
           )}
         </p>

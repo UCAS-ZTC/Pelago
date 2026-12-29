@@ -277,7 +277,7 @@ export function getAgentsPaneSearchEntries({
     )
   if (!hasExternalAgents) {
     filtered.push({
-      title: translate('pelago.settings.models.externalEnginesTitle', 'External IDE / CLI Engines'),
+      title: translate('pelago.settings.models.externalEnginesTitle', 'External Coding Tools'),
       description: translate(
         'pelago.settings.agents.externalOptInSearchDesc',
         'Enable external coding CLIs (Claude Code, Codex, OpenCode, etc.) on demand.'

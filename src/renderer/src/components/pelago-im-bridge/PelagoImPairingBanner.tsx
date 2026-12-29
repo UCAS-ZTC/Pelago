@@ -125,8 +125,8 @@ export function PelagoImPairingBanner({
           )}
           <span className="text-xs font-medium text-foreground">
             {owner
-              ? t('pelago.imBridge.pairing.pairedTitle', 'Owner DM paired')
-              : t('pelago.imBridge.pairing.unpairedTitle', 'Pair your 1-on-1 DM')}
+              ? t('pelago.imBridge.pairing.pairedTitle', 'Direct chat paired')
+              : t('pelago.imBridge.pairing.unpairedTitle', 'Pair your direct chat')}
           </span>
         </div>
 
@@ -261,7 +261,7 @@ export function PelagoImPairingBanner({
           <p className="text-2xs text-muted-foreground">
             {t(
               'pelago.imBridge.pairing.codeInstructions',
-              'Send {{cmd}} in a 1-on-1 direct message to your bot within 5 minutes. Group chats are silently ignored.',
+              'Send {{cmd}} in a 1-on-1 direct message to your bot within 5 minutes. Group chats are ignored.',
               { cmd: pairCommand }
             )}
           </p>
@@ -279,11 +279,11 @@ export function PelagoImPairingBanner({
           {canPair
             ? t(
                 'pelago.imBridge.pairing.readyHint',
-                'Generate a one-time 6-digit code and send /pair <code> directly to your bot to bind your owner DM.'
+                'Generate a one-time 6-digit code and send /pair <code> in a direct message to your bot.'
               )
             : t(
                 'pelago.imBridge.pairing.saveFirstHint',
-                'Save valid credentials and enable this channel before generating a pairing code.'
+                'Save valid credentials and turn this chat app on before generating a pairing code.'
               )}
         </p>
       )}

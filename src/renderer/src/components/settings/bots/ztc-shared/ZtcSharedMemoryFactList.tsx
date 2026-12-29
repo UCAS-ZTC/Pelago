@@ -212,7 +212,7 @@ export function ZtcSharedMemoryFactList({
         {pinnedEditCard}
         <div className="flex flex-1 flex-col items-center justify-center gap-2.5 rounded-xl border border-border/80 bg-card px-5 py-10 text-center text-xs text-muted-foreground pelago-surface-card pelago-empty-stage">
           <p className="max-w-[48ch] leading-relaxed">
-            {t('pelago.shared.memory.noMatches', 'No shared facts match your filter.')}
+            {t('pelago.shared.memory.noMatches', 'No shared memories match your filter.')}
           </p>
           <Button type="button" size="xs" variant="outline" onClick={onResetFilters}>
             {t('pelago.briefing.filterReset', 'Reset')}

@@ -15,7 +15,7 @@ const PAYMENT_BLOCKED_RE =
 function mockKeychainCopy(t: Translate): string {
   return t(
     'ztc.vault.mockKeychainUnavailable',
-    'OS encryption is running in mock keychain mode (--use-mock-keychain), so Pelago refuses to unlock the Credential Archive. Restart Pelago normally with your system keychain enabled.'
+    'OS encryption is running in mock mode (--use-mock-keychain), so Pelago refuses to unlock the vault. Restart Pelago normally with system encryption enabled.'
   )
 }
 
@@ -29,14 +29,14 @@ function keyringObfuscatedCopy(t: Translate): string {
 function hostKeyOnlyCopy(t: Translate): string {
   return t(
     'ztc.vault.hostKeyOnly',
-    'Only a host-local key is available instead of an OS keychain. Pelago keeps the Credential Archive locked unless real OS keychain / DPAPI encryption is active.'
+    'Only a local key is available instead of OS encryption. For safety, Pelago keeps passwords locked until real OS encryption (Keychain / DPAPI) is active.'
   )
 }
 
 function keychainUnavailableCopy(t: Translate): string {
   return t(
     'ztc.vault.keychainUnavailable',
-    'OS keychain / DPAPI encryption is unavailable on this device. Unlock your system keychain in a logged-in desktop session and restart Pelago to use the Credential Archive.'
+    'OS encryption (Keychain / DPAPI) is unavailable on this computer. Unlock your system keychain and restart Pelago to use the vault.'
   )
 }
 
@@ -110,13 +110,13 @@ export function formatPelagoVaultError(error: unknown, t: Translate, fallback: s
   if (LOCAL_OWNER_ONLY_RE.test(message)) {
     return t(
       'ztc.vault.localOwnerOnlyError',
-      'Only the local desktop owner can access or modify the Pelago Credential Archive.'
+      'Only the local desktop owner can view or edit saved passwords and keys.'
     )
   }
   if (PAYMENT_BLOCKED_RE.test(message)) {
     return t(
       'pelago.vault.paymentBlocked',
-      'Payment cards, bank passwords, and crypto seed phrases are not permitted in Pelago Vault.'
+      'Bank cards, payment PINs, and crypto seed phrases are not allowed here. Please use a dedicated password manager.'
     )
   }
   const dupMatch = DUPLICATE_ALIAS_RE.exec(message)
@@ -148,7 +148,7 @@ export function formatPelagoVaultError(error: unknown, t: Translate, fallback: s
   if (INVALID_OAUTH_URL_RE.test(message)) {
     return t(
       'pelago.vault.oauthTokenUrlInvalidError',
-      'OAuth2 Token Endpoint must be a valid HTTPS URL whose host is included in Bound Allowed Hosts.'
+      'OAuth2 Token URL must be an HTTPS address whose domain is listed under Allowed Website Domains.'
     )
   }
   if (INVALID_OAUTH_FIELD_RE.test(message)) {
@@ -178,7 +178,7 @@ export function formatPelagoVaultError(error: unknown, t: Translate, fallback: s
   if (PROXY_HOSTS_REQUIRED_RE.test(message)) {
     return t(
       'pelago.vault.proxyHostsRequired',
-      'Enter at least one valid allowed host before enabling Controlled Execution Proxy.'
+      'Enter at least one allowed website domain before enabling safe forwarding.'
     )
   }
   if (VAULT_LIMIT_RE.test(message)) {
@@ -187,7 +187,7 @@ export function formatPelagoVaultError(error: unknown, t: Translate, fallback: s
   if (VAULT_CORRUPT_RE.test(message)) {
     return t(
       'pelago.vault.corruptVaultError',
-      'Could not decrypt or parse the local credential vault.'
+      'Could not decrypt or read the local password vault.'
     )
   }
   if (GENERIC_VAULT_OP_FAILED_RE.test(message)) {

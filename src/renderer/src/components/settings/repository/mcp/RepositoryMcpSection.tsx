@@ -30,21 +30,21 @@ export function RepositoryMcpSection({ repo }: { repo: Repo }): React.JSX.Elemen
 
   if (target && support === 'checking') {
     return (
-      <SettingsGroup title={t('settings.mcpServers.title', 'MCP servers')}>
+      <SettingsGroup title={t('settings.mcpServers.title', 'Connected tools (MCP)')}>
         <div
           data-settings-row=""
           className="flex items-center gap-2 py-3 text-sm text-muted-foreground"
           role="status"
         >
           <Loader2 className="size-4 animate-spin" />
-          <span>{t('settings.mcpServers.loading', 'Reading MCP servers…')}</span>
+          <span>{t('settings.mcpServers.loading', 'Loading connected tools…')}</span>
         </div>
       </SettingsGroup>
     )
   }
   if (target && support === 'unreachable') {
     return (
-      <SettingsGroup title={t('settings.mcpServers.title', 'MCP servers')}>
+      <SettingsGroup title={t('settings.mcpServers.title', 'Connected tools (MCP)')}>
         <div
           data-settings-row=""
           className="flex flex-wrap items-center justify-between gap-3 py-3"

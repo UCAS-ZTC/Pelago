@@ -130,7 +130,7 @@ export function PelagoImFeishuCard({
     if (!credentialsReady) {
       setMissingCredsNotice(true)
       if (!isDirty) {
-        toast.warning(t('pelago.imBridge.feishu.missingCredentials', 'Enter Feishu App ID and App Secret before enabling this channel.'))
+        toast.warning(t('pelago.imBridge.feishu.missingCredentials', 'Enter Feishu App ID and App Secret before turning this on.'))
         return
       }
     } else {
@@ -187,7 +187,7 @@ export function PelagoImFeishuCard({
           <p className="text-2xs text-muted-foreground">
             {t(
               'pelago.imBridge.feishu.subtitle',
-              'Official WebSocket Long Connection (zero public IP or domain required).'
+              'Connects directly to Feishu (no public IP or domain needed; supports approval cards).'
             )}
           </p>
         </div>
@@ -277,7 +277,7 @@ export function PelagoImFeishuCard({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={AUTO_BOT_VALUE}>
-                {t('pelago.imBridge.common.defaultBotAuto', '$chief / First active employee')}
+                {t('pelago.imBridge.common.defaultBotAuto', 'Chief / First active employee')}
               </SelectItem>
               {bots.map((bot) => (
                 <SelectItem key={bot.id} value={bot.id}>
@@ -327,7 +327,7 @@ export function PelagoImFeishuCard({
           <span className="min-w-0 break-words">
             {t(
               'pelago.imBridge.feishu.missingCredentials',
-              'Enter Feishu App ID and App Secret before enabling this channel.'
+              'Enter Feishu App ID and App Secret before turning this on.'
             )}
           </span>
         </div>
@@ -337,7 +337,7 @@ export function PelagoImFeishuCard({
         <div className="flex flex-wrap items-center gap-1.5">
           {cfg.hasSecret ? (
             <Badge variant="outline">
-              {t('pelago.imBridge.common.vaultStored', 'Secret in OS vault')}
+              {t('pelago.imBridge.common.vaultStored', 'Key saved encrypted')}
             </Badge>
           ) : null}
         </div>

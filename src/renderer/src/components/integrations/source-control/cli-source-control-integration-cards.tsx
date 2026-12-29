@@ -40,7 +40,7 @@ function integrationStatusLabel(
     case 'not-authenticated':
       return t(
         'auto.components.settings.cli.source.control.integration.cards.statusNotAuthenticated',
-        'Not authenticated'
+        'Not signed in'
       )
     case 'checking':
       return ''
