@@ -52,7 +52,7 @@ const PUSH_ITEMS: readonly PushToggleItem[] = [
   {
     key: 'briefingDigests',
     labelKey: 'pelago.imBridge.push.briefingTitle',
-    labelFallback: 'Daily morning briefing & routine digests',
+    labelFallback: 'Daily briefing and scheduled tasks',
     descKey: 'pelago.imBridge.push.briefingDesc',
     descFallback:
       'Sends the daily briefing and a summary of scheduled tasks to your direct chat at your set time. The briefing can be an AI summary or counts only'

@@ -83,7 +83,7 @@ export function useImBridgeDigestMode(target: RuntimeClientTarget, offline: bool
           if (mountedRef.current && activeKeyRef.current === reqKey) {
             toast.success(
               mode === 'ai'
-                ? t('pelago.digest.modeSwitchedAi', 'Switched operating briefings to AI Executive Briefing (Desktop & IM).')
+                ? t('pelago.digest.modeSwitchedAi', 'Briefings on the desktop, Feishu and Telegram now have a summary by AI.')
                 : t('pelago.digest.modeSwitchedZero', 'Briefings on the desktop, Feishu and Telegram now show counts only, without AI.')
             )
           }
@@ -91,7 +91,7 @@ export function useImBridgeDigestMode(target: RuntimeClientTarget, offline: bool
           if (mountedRef.current) {
             setModeByTarget((prev) => ({ ...prev, [reqKey]: prevMode }))
             if (activeKeyRef.current === reqKey) {
-              toast.error(err instanceof Error ? err.message : t('pelago.digest.modeSaveFailed', 'Failed to save briefing mode.'))
+              toast.error(err instanceof Error ? err.message : t('pelago.digest.modeSaveFailed', 'Could not save how briefings are written.'))
             }
           }
         }

@@ -127,7 +127,7 @@ export function usePelagoDigestRunner({
             clearOptimisticHost(startedHost)
             toast.success(
               mode === 'ai'
-                ? t('pelago.digest.modeSwitchedAi', 'Switched operating briefings to AI Executive Briefing (Desktop & IM).')
+                ? t('pelago.digest.modeSwitchedAi', 'Briefings on the desktop, Feishu and Telegram now have a summary by AI.')
                 : t('pelago.digest.modeSwitchedZero', 'Briefings on the desktop, Feishu and Telegram now show counts only, without AI.')
             )
           } else {
@@ -136,7 +136,7 @@ export function usePelagoDigestRunner({
         } catch (err) {
           clearOptimisticHost(startedHost)
           if (isStillActive(startedHost)) {
-            toast.error(err instanceof Error ? err.message : t('pelago.digest.modeSaveFailed', 'Failed to save briefing mode.'))
+            toast.error(err instanceof Error ? err.message : t('pelago.digest.modeSaveFailed', 'Could not save how briefings are written.'))
           }
         }
       },
@@ -189,8 +189,8 @@ export function usePelagoDigestRunner({
               if (res.modeUsed === 'ai') {
                 toast.success(
                   period === 'daily'
-                    ? t('pelago.digest.generatedDailyAiToast', 'AI morning operating briefing updated.')
-                    : t('pelago.digest.generatedWeeklyAiToast', 'AI weekly operating review updated.')
+                    ? t('pelago.digest.generatedDailyAiToast', 'Daily briefing updated, with a summary by AI.')
+                    : t('pelago.digest.generatedWeeklyAiToast', 'Weekly briefing updated, with a summary by AI.')
                 )
               } else if (requestedMode === 'ai' && res.fallbackReason) {
                 toast.info(
@@ -202,8 +202,8 @@ export function usePelagoDigestRunner({
               } else {
                 toast.success(
                   period === 'daily'
-                    ? t('pelago.digest.generatedDailyToast', 'Morning operating digest updated.')
-                    : t('pelago.digest.generatedWeeklyToast', 'Weekly operating review updated.')
+                    ? t('pelago.digest.generatedDailyToast', 'Daily briefing updated.')
+                    : t('pelago.digest.generatedWeeklyToast', 'Weekly briefing updated.')
                 )
               }
             }
@@ -213,7 +213,7 @@ export function usePelagoDigestRunner({
             toast.error(
               err instanceof Error
                 ? err.message
-                : t('pelago.digest.generateFailed', 'Failed to generate operating digest.')
+                : t('pelago.digest.generateFailed', 'Could not make the briefing.')
             )
           }
         }
@@ -277,7 +277,7 @@ export function usePelagoDigestRunner({
             toast.error(
               err instanceof Error
                 ? err.message
-                : t('pelago.digest.askChiefFailed', 'Failed to prepare Chief digest review.')
+                : t('pelago.digest.askChiefFailed', 'Could not open a chat with this briefing.')
             )
           }
         }
