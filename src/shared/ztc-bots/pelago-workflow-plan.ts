@@ -1,0 +1,85 @@
+// A workflow as an employee proposes it and its owner reads it: plain facts, confirmed before it runs by itself.
+import type { PelagoPipelineDefinition } from './pelago-pipeline-contract'
+
+/** What a step's employee needs. `none`: writing or judging text that is already there. */
+export const PELAGO_WORKFLOW_TOOLS = [
+  'web',
+  'browser',
+  'files',
+  'documents',
+  'programs',
+  'none'
+] as const
+export type PelagoWorkflowTool = (typeof PELAGO_WORKFLOW_TOOLS)[number]
+
+export type PelagoWorkflowPlanStep = {
+  title: string
+  employeeBotId: string
+  employeeName: string
+  task: string
+  /** How it is to be done, in the owner's words where they gave any. */
+  how?: string
+  tools: PelagoWorkflowTool[]
+  cautions: string[]
+  review?: {
+    employeeBotId: string
+    employeeName: string
+    criteria: string
+    maxRounds: number
+    ifStillFailing: 'ask_owner' | 'use_last'
+  }
+  askOwnerAfter: boolean
+}
+
+export type PelagoWorkflowPlan = {
+  goal: string
+  steps: PelagoWorkflowPlanStep[]
+  /** Hold for every step. */
+  cautions: string[]
+  /** What the owner did not say and the employee decided, so that they can correct it. */
+  assumptions: string[]
+  /** Filled in by the owner before each run. */
+  questions: string[]
+  /** Null: only when somebody starts it. */
+  schedule: { cron: string; timezone: string | null } | null
+  showOnHome: boolean
+  maxTotalCostUsd: number | null
+}
+
+/** Waits for its owner. An active version of the same workflow goes on unchanged until then. */
+export type PelagoWorkflowDraft = {
+  pipelineId: string
+  /** Goes up with every change; an answer names the one it was given for. */
+  revision: number
+  name: string
+  plan: PelagoWorkflowPlan
+  definition: PelagoPipelineDefinition
+  /** The active version this replaces; null for a new workflow. */
+  replacesVersion: number | null
+  createdByBotId: string
+  /** The chat it was asked for in, where changes are asked for too. */
+  sessionId: string | null
+  /** The newest trial run of this revision. */
+  trialRunId: string | null
+  createdAt: number
+  updatedAt: number
+}
+
+export const PELAGO_WORKFLOW_DRAFT_METHODS = {
+  list: 'pelago.pipelines.drafts.list',
+  get: 'pelago.pipelines.drafts.get',
+  /** Runs this revision once; nothing is switched on and no schedule starts. */
+  trial: 'pelago.pipelines.drafts.trial',
+  confirm: 'pelago.pipelines.drafts.confirm',
+  discard: 'pelago.pipelines.drafts.discard'
+} as const
+
+export type PelagoWorkflowDraftListResult = { drafts: PelagoWorkflowDraft[] }
+/** `draft: null`: it was confirmed or discarded meanwhile. */
+export type PelagoWorkflowDraftGetResult = { draft: PelagoWorkflowDraft | null }
+export type PelagoWorkflowDraftAnswerParams = { pipelineId: string; revision: number }
+export type PelagoWorkflowDraftTrialResult = { runId: string }
+export type PelagoWorkflowDraftConfirmResult = { pipeline: PelagoPipelineDefinition }
+
+/** On the chat row that shows a draft in the conversation it was made in. */
+export type PelagoWorkflowDraftNotice = { pipelineId: string; revision: number; name: string }
