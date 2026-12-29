@@ -32,6 +32,7 @@ import {
   startCollabCodeTask
 } from './pelago-direct-collab-dev-ops'
 import { readCollabSharedMemory, writeCollabSharedMemory } from './pelago-direct-collab-memory-ops'
+import { createCollabPipeline } from './pelago-direct-collab-pipeline-create'
 import {
   getCollabPipelineRunStatus,
   listCollabPipelines,
@@ -154,6 +155,13 @@ export function createPelagoDirectCollabServices(
 
     listPipelines: async (caller, input) =>
       listCollabPipelines(runtime, await requireVerifiedOwnerBot(runtime, caller), input),
+    createPipeline: async (caller, input) =>
+      createCollabPipeline(
+        runtime,
+        await requireVerifiedOwnerBot(runtime, caller),
+        caller.sessionId,
+        input
+      ),
     runPipeline: async (caller, input) =>
       runCollabPipeline(
         runtime,

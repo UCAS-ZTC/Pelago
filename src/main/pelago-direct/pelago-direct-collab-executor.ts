@@ -19,6 +19,7 @@ import {
   reqBoundedStr
 } from './pelago-direct-collab-executor-dev'
 import { parseManagerAnswer } from './pelago-direct-collab-approval-args'
+import { executeDirectPipelineCollabTool } from './pelago-direct-collab-pipeline-create-args'
 import {
   isPelagoDirectA2aToolName,
   type PelagoDirectCollabToolName
@@ -175,21 +176,10 @@ export async function executeDirectCollabTool(
         break
       }
       case 'pipeline_list':
-        result = await ctx.services.listPipelines(caller, { enabledOnly: args.enabled_only !== false })
-        break
+      case 'pipeline_create':
       case 'pipeline_run':
-        result = await ctx.services.runPipeline(caller, {
-          pipelineId: reqBoundedStr(args, 'pipeline_id', 120),
-          input: parseOptionalJsonObject(args.input_json, 'input_json'),
-          worktreeId: optBoundedStr(args, 'worktree_id', 160)
-        })
-        break
       case 'pipeline_run_status':
-        result = await ctx.services.getPipelineRunStatus(caller, {
-          runId: optBoundedStr(args, 'run_id', 120),
-          pipelineId: optBoundedStr(args, 'pipeline_id', 120),
-          limit: optBoundedInt(args, 'limit', 1, 25)
-        })
+        result = await executeDirectPipelineCollabTool(name, args, caller, ctx.services)
         break
       case 'shared_memory_read': {
         const scope = optEnum(args, 'scope', ['company', 'department'] as const)
@@ -283,6 +273,9 @@ export async function executeDirectCollabTool(
         untrustedSourceLabel = out.untrustedSourceLabel
         break
       }
+    }
+    if (name === 'pipeline_create' && typeof result.text === 'string') {
+      return { text: scrub(result.text), isError: false }
     }
     return {
       text: scrub(JSON.stringify(result, null, 2)),

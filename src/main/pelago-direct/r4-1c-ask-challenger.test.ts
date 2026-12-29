@@ -279,6 +279,7 @@ describe('R4-1C Ask Mode Bypass Challenger', () => {
       delegation_escalate: { reason: 'blocked' },
       delegation_action: { delegation_id: 'D-1', action: 'accept' },
       dashboard_card_upsert: { card_id: 'c1', title: 'Card' },
+      pipeline_create: { name: 'W', steps: [{ employee: 'Alice', task: 'Do work' }] },
       pipeline_run: { pipeline_id: 'p1' },
       shared_memory_write: { scope: 'company', text: 'secret' },
       im_send_file: { path: 'existing.txt' },

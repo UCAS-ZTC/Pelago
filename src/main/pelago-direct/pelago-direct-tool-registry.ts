@@ -57,6 +57,7 @@ const BUILTIN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[] = [
   { name: 'teammate_reply', accessKind: 'collab', compactCategory: 'core', untrustedOutput: false },
   { name: 'dashboard_card_upsert', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
   { name: 'pipeline_list', accessKind: 'collab', compactCategory: 'pipelines', untrustedOutput: false, readOnlyCollab: true },
+  { name: 'pipeline_create', accessKind: 'collab', compactCategory: 'pipelines', untrustedOutput: false },
   { name: 'pipeline_run', accessKind: 'collab', compactCategory: 'pipelines', untrustedOutput: false },
   { name: 'pipeline_run_status', accessKind: 'collab', compactCategory: 'pipelines', untrustedOutput: false, readOnlyCollab: true },
   { name: 'shared_memory_read', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false, readOnlyCollab: true },

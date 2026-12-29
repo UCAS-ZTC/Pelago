@@ -11,6 +11,7 @@ import type { ZtcCardStatus } from '../../shared/ztc-cards/ztc-card-types'
 import type { ManagerAnswer } from '../bots/pelago-org/pelago-approval-manager-answer'
 import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance'
 import type { PelagoDirectA2aPrecheckResult } from './pelago-direct-collab-a2a-ops'
+import type { CreateCollabPipelineInput } from './pelago-direct-collab-pipeline-create-args'
 
 export type PelagoDirectCollabCaller = {
   sessionId: string
@@ -122,6 +123,10 @@ export type PelagoDirectCollabServices = {
   listPipelines: (
     caller: PelagoDirectCollabCaller,
     input: { enabledOnly?: boolean }
+  ) => Promise<Record<string, unknown>>
+  createPipeline?: (
+    caller: PelagoDirectCollabCaller,
+    input: CreateCollabPipelineInput
   ) => Promise<Record<string, unknown>>
   runPipeline: (
     caller: PelagoDirectCollabCaller,

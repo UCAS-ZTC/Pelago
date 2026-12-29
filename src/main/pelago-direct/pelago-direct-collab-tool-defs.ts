@@ -34,7 +34,7 @@ export {
 export const PELAGO_DIRECT_COLLAB_TOOL_NAMES = [
   'delegation_dispatch', 'delegation_report', 'delegation_escalate', 'delegation_action',
   'delegation_list', 'approval_decide', 'teammate_send', 'teammate_reply', 'dashboard_card_upsert',
-  'pipeline_list', 'pipeline_run', 'pipeline_run_status',
+  'pipeline_list', 'pipeline_create', 'pipeline_run', 'pipeline_run_status',
   'shared_memory_read', 'shared_memory_write', 'im_send_file', 'draft_email',
   ...PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES,
   ...PELAGO_DIRECT_A2A_TOOL_NAMES,
@@ -299,6 +299,9 @@ export function selectDirectCollabToolsForSession(input: {
       return false
     }
     if (MANAGER_ONLY_COLLAB_TOOLS.has(name) && !canManageSubs) {
+      return false
+    }
+    if (name === 'pipeline_create' && !auth.manageScopedEventRules) {
       return false
     }
     return name !== 'im_send_file' || input.hasChatApp !== false
