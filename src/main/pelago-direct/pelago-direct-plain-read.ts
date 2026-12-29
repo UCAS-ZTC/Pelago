@@ -1,6 +1,8 @@
 // Which files are an employee's ordinary working files, and which reads need the owner's approval. Employee homes and the company's shared folders all sit under
 // `.orca/bots`, so by path alone every file in them looks like a protected `.orca` file.
-import { posix } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { dirname, posix, resolve } from 'node:path'
+import { isStarterSoul } from '../../shared/bot-soul'
 import { isSensitiveWorkspaceSecretPath } from './pelago-direct-tool-registry'
 
 const BOT_HOME_ROOT_RE = /(?:^|\/)\.orca\/bots\/[^/]+$/i
@@ -208,13 +210,33 @@ export function isOwnWorkingFile(
 
 const OWN_RULES_FILE_RE = /(?:^|[\\/])(?:bot\.json|(?:soul|agents|claude)\.md)$/i
 
+/** Whether the path is a new employee's SOUL.md with nothing but Pelago's starter line in it. The rules of the first
+ *  day tell them to fill it in, so the first text is no change to who they are. */
+function isUnwrittenSoul(rawPath: string, { launchDirectory }: DirectReadScope): boolean {
+  if (!launchDirectory || !/(?:^|[\\/])soul\.md$/i.test(rawPath.trim())) {
+    return false
+  }
+  const path = resolve(launchDirectory, rawPath.trim())
+  if (dirname(path) !== resolve(launchDirectory)) {
+    return false
+  }
+  try {
+    return isStarterSoul(readFileSync(path, 'utf8'))
+  } catch {
+    return false
+  }
+}
+
 /** What an employee may write without asking whatever their permission is: their notes, their memory and
  *  their work, but not the files that say who they are and what they may do. */
 export function isOwnFreeWrite(
   rawPath: string,
   scope: DirectReadScope & { isBotSession?: boolean; isStructuredWorkerSession?: boolean }
 ): boolean {
-  return isOwnWorkingFile(rawPath, scope) && !OWN_RULES_FILE_RE.test(rawPath.trim())
+  return (
+    isOwnWorkingFile(rawPath, scope) &&
+    (!OWN_RULES_FILE_RE.test(rawPath.trim()) || isUnwrittenSoul(rawPath, scope))
+  )
 }
 
 /** Without a scope this is the plain path rule. */
