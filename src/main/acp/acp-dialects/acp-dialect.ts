@@ -237,6 +237,8 @@ export type AcpDialect = {
   wakesOnBackgroundExit?: true
   /** Older releases than `version` run, but the chat warns with `notice`. */
   outdatedBelow?: { version: string; notice: AgentSessionHostStatusPresentation }
+  /** What a permission card says about a call, when the agent's own title says too little. */
+  approvalWords?: (input: unknown) => { title: string; detail: string } | undefined
   /** Normalize before reading tools: rawOutput.stdout and rawOutput.exitCode. */
   normalizeToolUpdate?(update: ToolCallUpdate): ToolCallUpdate
   toolName?(update: ToolCallUpdate): string | undefined

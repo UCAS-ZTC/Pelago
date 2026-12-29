@@ -33,6 +33,7 @@ import * as requestEndWait from '../turns/codex-request-end-wait'
 import { changeCodexThreadGoalWithSettings } from '../threads/codex-structured-thread-goal'
 import { startCodexTerminalStopProbe } from '../background-work/codex-background-terminals'
 import * as backgroundStops from '../background-work/codex-background-task-stops'
+import { CodexEmployeeActions } from '../prompts/codex-employee-actions'
 import * as prompts from '../prompts/codex-structured-prompt-ownership'
 import { renameCodexProviderSession } from './codex-provider-session-rename'
 import { approveCodexAutoReviewDenial } from './codex-auto-review-approval'
@@ -49,9 +50,14 @@ export class CodexStructuredSessionAdapter implements SessionAdapter {
   private readonly acquisitions = new CodexAcquisitionRegistry()
   private readonly notificationRetries: ReturnType<typeof createCodexStructuredNotificationRetry>
   private readonly teardown: CodexStructuredSessionTeardown
+  private readonly employees = new CodexEmployeeActions(() => this.deps.employeeActions)
   private readonly predictions = new CodexComposerPredictions(this.sessions, () => this.deps)
 
-  constructor(private readonly deps: CodexStructuredSessionAdapterDeps) {
+  private readonly deps: CodexStructuredSessionAdapterDeps
+
+  constructor(given: CodexStructuredSessionAdapterDeps) {
+    const deps = this.employees.withEndings(given)
+    this.deps = deps
     this.atRestCommands = deps.atRestCommands
     this.notificationRetries = createCodexStructuredNotificationRetry({
       sessionFor: (sessionId) => this.sessions.get(sessionId),
@@ -115,7 +121,9 @@ export class CodexStructuredSessionAdapter implements SessionAdapter {
       deliver: (acquisition, sessionId, event, retainedBytes) =>
         this.deliver(acquisition, sessionId, event, retainedBytes),
       handleServerRequest: (id, req) =>
-        ev.deliverCodexServerRequest(id, this.sessions.get(id), req, (s, e) => this.emit(s, e)),
+        this.employees.deliver(id, this.sessions.get(id), req, (session) =>
+          ev.deliverCodexServerRequest(id, session, req, (s, e) => this.emit(s, e))
+        ),
       handleUnhandledFrame: (id, kind, payload) =>
         ev.deliverCodexUnhandledFrame(id, this.sessions.get(id), kind, payload, (s, e) =>
           this.emit(s, e)
@@ -166,6 +174,7 @@ export class CodexStructuredSessionAdapter implements SessionAdapter {
       return admission
     }
     if (event.type === 'notification') {
+      this.employees.observe(event.sessionId, session, event.method, event.params)
       turnEnd.publishCodexTurnOpened(session, event, this.sessions)
       // Only an admitted turn end settles; a refused one settles on the retry that lands.
       turnEnd.settleCodexSendsInEndedTurn(session, event)

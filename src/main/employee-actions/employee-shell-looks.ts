@@ -1,0 +1,190 @@
+// Shell commands that only look, or that only run one of Pelago's own governed commands. Pelago Direct sends its
+// model to a file tool instead; another engine has no such tool here, and its request can only be allowed or
+// refused. So the command itself is allowed to run, and is read far more strictly than a hint would need.
+import { posix } from 'node:path'
+import { tokenizeStrictSingleCommand } from '../pelago-direct/pelago-direct-command-tokenizer'
+import { isSafeSingleGovernedBotCommand } from '../pelago-direct/pelago-direct-bot-report-command'
+import { ownTextFilesOf } from '../pelago-direct/pelago-direct-bot-text-file'
+import { matchGovernedMessageOrWorkflowCommand } from '../pelago-direct/pelago-direct-engine-commands'
+import { isOwnCliRead } from '../pelago-direct/pelago-direct-own-cli-read'
+import {
+  type DirectReadScope,
+  isPlainEmployeeFile,
+  isProtectedDirectRead,
+  readableFolders
+} from '../pelago-direct/pelago-direct-plain-read'
+import { isStrictReadOnlyShellCommand } from '../pelago-direct/pelago-direct-readonly-shell'
+
+type LookScope = DirectReadScope & { platform?: NodeJS.Platform }
+
+const LISTS = new Set(['ls', 'dir', 'gci', 'get-childitem', 'tree'])
+const SHOWS = new Set(['cat', 'type', 'gc', 'get-content', 'head', 'tail'])
+const SAYS = new Set(['echo', 'write-output', 'write-host'])
+const GOES = new Set(['cd', 'set-location'])
+/** A switch that names nothing: no path, no program, no output file. */
+const PLAIN_SWITCH_RE = /^(?:-{1,2}[a-z][a-z-]*(?:=\d+)?|-\d+|\d+|\/[a-z])$/i
+
+function isAbsolute(path: string): boolean {
+  return path.startsWith('/') || /^[a-z]:\//i.test(path)
+}
+
+function within(path: string, folder: string): boolean {
+  const root = posix.normalize(folder.trim().replaceAll('\\', '/')).replace(/\/+$/, '')
+  const [a, b] = [path.toLowerCase(), root.toLowerCase()]
+  return b !== '' && (a === b || a.startsWith(`${b}/`))
+}
+
+/** The full path a word names from `folder`, when it lies in a folder the employee may use; else null. */
+export function pathInFolders(
+  word: string,
+  folder: string,
+  folders: readonly string[]
+): string | null {
+  // `env:TOKEN`, `~/x`, `\\server\share` and short names are more than a file here.
+  if (
+    /^~|^\\\\|~\d/.test(word) ||
+    word.replace(/^[a-z]:(?=[\\/])/i, '').includes(':') ||
+    /(?:^|[\\/])\.\.(?:$|[\\/])/.test(word)
+  ) {
+    return null
+  }
+  const slashed = word.replaceAll('\\', '/')
+  const path = posix.normalize(isAbsolute(slashed) ? slashed : `${folder.replaceAll('\\', '/')}/${slashed}`)
+  return folders.some((entry) => within(path, entry)) ? path : null
+}
+
+/** Folders a look may name: the employee's own, the shared ones, and those below a manager. */
+function lookFolders(scope: LookScope): string[] {
+  return [scope.launchDirectory ?? '', ...readableFolders(scope)]
+}
+
+/** Git shows what stood in a file, also in one that holds a secret. Pelago Direct leaves those files out when it
+ *  runs the command; a command another engine runs cannot be changed. */
+const GIT_CONTENT_RE = /^git(?:\.exe)?\s+(?:(?:diff|show)\b(?!.*\s--(?:stat|shortstat|name-only|name-status)\b)|log\b.*\s-(?:p|u|-patch)\b)/i
+
+export function showsFilesOfGit(command: string): boolean {
+  return command.split(/;|&&|\r?\n/).some((part) => GIT_CONTENT_RE.test(part.trim()))
+}
+
+/** One part of a look: the folder afterwards and the paths it opened. */
+function lookPart(
+  part: string,
+  folder: string,
+  scope: LookScope
+): { folder: string; paths: string[] } | null {
+  if (isOwnCliRead(part, scope) || isStrictReadOnlyShellCommand(part, { actsForOwner: true })) {
+    return { folder, paths: [] }
+  }
+  const [first, ...rest] = tokenizeStrictSingleCommand(part.replaceAll('\\', '/')) ?? []
+  if (!first || first.wasQuoted) {
+    return null
+  }
+  const program = first.text.toLowerCase().replace(/\.exe$/, '')
+  if (SAYS.has(program)) {
+    return { folder, paths: [] }
+  }
+  const words = rest.map(({ text }) => text).filter((word) => !PLAIN_SWITCH_RE.test(word))
+  // PowerShell reads `a,b` as two files.
+  if (words.some((word) => word.startsWith('-') || word.includes(','))) {
+    return null
+  }
+  const paths = words.map((word) => pathInFolders(word, folder, lookFolders(scope)))
+  if (paths.some((path) => path === null)) {
+    return null
+  }
+  const named = paths.flatMap((path) => (path === null ? [] : [path]))
+  if (GOES.has(program)) {
+    return named.length === 1 ? { folder: named[0]!, paths: named } : null
+  }
+  if (LISTS.has(program)) {
+    return { folder, paths: named }
+  }
+  return SHOWS.has(program) && named.length > 0 && !named.some((path) => isProtectedDirectRead(path, scope))
+    ? { folder, paths: named }
+    : null
+}
+
+/** The files a command shows when it does nothing but look; null when any part of it may do more. A split
+ *  inside quotes leaves a broken part, which is no look. */
+export function shellLook(command: string, cwd: string | undefined, scope: LookScope): string[] | null {
+  if (scope.actsForOwner !== true || !scope.launchDirectory) {
+    return null
+  }
+  let folder = pathInFolders(cwd ?? '.', scope.launchDirectory, lookFolders(scope))
+  if (folder === null) {
+    // Pelago's own commands say the same in every folder.
+    return isOwnCliRead(command, scope) ? [] : null
+  }
+  if (isOwnCliRead(command, scope)) {
+    return []
+  }
+  const parts = command.split(/;|&&|\r?\n/).map((part) => part.trim())
+  const seen: string[] = []
+  for (const part of parts.filter((entry, index) => entry !== '' || index < parts.length - 1)) {
+    const look = lookPart(part, folder, scope)
+    if (!look) {
+      return null
+    }
+    folder = look.folder
+    seen.push(...look.paths)
+  }
+  return seen
+}
+
+/** A view by Pelago's own commands, cut to size by a filter that opens no file and writes none. */
+export function isFilteredOwnView(command: string, scope: LookScope): boolean {
+  const [view, ...filters] = command.replace(/\s2>(?:&1|\/dev\/null|\$null)(?=\s|$)/g, '').split('|')
+  return (
+    filters.length > 0 &&
+    filters.every((part) => PLAIN_FILTER_RE.test(part.trim())) &&
+    isOwnCliRead((view ?? '').trim(), scope)
+  )
+}
+
+/** One search word; a leading `-` or `/` would be another switch. */
+const WORD = String.raw`(?:"(?![-/])[^"$\x60\\]*"|'(?![-/])[^'\\]*'|[\w@][\w.@-]*)`
+const PLAIN_FILTER_RE = new RegExp(
+  String.raw`^(?:(?:head|tail)(?:\s+-(?:n\s*)?\d+)?|wc(?:\s+-[lwc])?|sort|uniq|` +
+    String.raw`grep(?:\s+-[ivnwEFc]+)?\s+${WORD}|findstr(?:\s+/[ivn])*\s+${WORD}|` +
+    String.raw`select-string(?:\s+-pattern)?\s+${WORD}|select-object\s+-(?:first|last|skip)\s+\d+|` +
+    String.raw`out-string|sort-object|measure-object)$`,
+  'i'
+)
+
+/** One of Pelago's own commands that the host checks itself when it arrives, as it does for the tool of the same
+ *  name: a report, a message to a colleague, starting a workflow, sending a file. */
+export function hostGovernedCommand(command: string, scope: LookScope): { opens: string[] } | null {
+  const files = ownTextFilesOf(command, scope)
+  return files
+    ? { opens: files }
+    : isSafeSingleGovernedBotCommand(command) || matchGovernedMessageOrWorkflowCommand(command)
+      ? { opens: [] }
+      : null
+}
+
+/** The files a command deletes when it does only that, to plain files of the employee's own; else null. */
+export function deletedOwnFiles(
+  command: string,
+  cwd: string | undefined,
+  scope: LookScope
+): string[] | null {
+  const tokens = tokenizeStrictSingleCommand(command.trim().replaceAll('\\', '/'))
+  const program = tokens?.[0]?.text.toLowerCase().replace(/\.exe$/, '')
+  if (!tokens || !program || !/^(?:rm|del|erase|unlink|remove-item)$/.test(program)) {
+    return null
+  }
+  const words = tokens
+    .slice(1)
+    .map(({ text }) => text)
+    .filter((word) => !/^(?:-[fv]+|--force|-force|-(?:literal)?path|\/[fq])$/i.test(word))
+  if (words.some((word) => word.startsWith('-') || word.includes(','))) {
+    return null
+  }
+  const folder = pathInFolders(cwd ?? '.', scope.launchDirectory ?? '', lookFolders(scope))
+  const paths = folder === null ? [] : words.map((word) => pathInFolders(word, folder, lookFolders(scope)))
+  return words.length > 0 &&
+    paths.length === words.length &&
+    paths.every((path) => path !== null && isPlainEmployeeFile(path, scope))
+    ? paths.flatMap((path) => (path === null ? [] : [path]))
+    : null
+}

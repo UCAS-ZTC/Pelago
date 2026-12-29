@@ -3276,7 +3276,8 @@
         "search": "可以继续搜索网页，不再询问。",
         "untilTaskEnds": "对参与这项任务的所有员工有效，任务结束即失效，最长 24 小时。",
         "untilLargerTaskEnds": "对参与上级任务「{{task}}」的所有员工有效，本任务是它的一部分。上级任务结束即失效，最长 24 小时。",
-        "untilChatExpires": "只对这个对话有效，4 小时后失效。"
+        "untilChatExpires": "只对这个对话有效，4 小时后失效。",
+        "pages": "后续的命令只要识别为只读取公开网页，就不再逐个询问。"
       },
       "approvalLabel": {
         "sensitive_read": "读取受保护的文件",
@@ -3323,7 +3324,8 @@
         "artifactSoul": "工作说明",
         "artifactDescription": "一句话简介",
         "artifactPrivateMemory": "私有记忆",
-        "artifactPrivateSkill": "私有技能"
+        "artifactPrivateSkill": "私有技能",
+        "impactUnclear": "Pelago 无法确定这个操作会做什么，所以也无法撤销它。"
       },
       "externalCli": {
         "allowedToast": "已放行该外部 CLI 工具调用。",
@@ -3392,7 +3394,8 @@
         },
         "reasonBackupRollback": "撤销时覆盖了后来的修改（已先备份）。",
         "reasonBackupRollbackOf": "这次撤销覆盖了后来的修改（{{auditId}}），已先备份。",
-        "approvedBy": "由 {{name}} 批准"
+        "approvedBy": "由 {{name}} 批准",
+        "reasonNotSeenBefore": "员工改这个文件之前没有先询问，所以没有保存原来的内容，无法自动撤销。"
       },
       "delegation": {
         "title": "派出的任务",
@@ -5510,7 +5513,10 @@
           "hint": "读取、修改或运行这个文件夹里的文件前，会先征求你的同意"
         },
         "readProtectedFile": "读取受保护的文件",
-        "readProtectedFilePath": "读取受保护的文件：{{path}}"
+        "readProtectedFilePath": "读取受保护的文件：{{path}}",
+        "changeFiles": "修改文件",
+        "useTool": "使用工具",
+        "useToolPath": "使用工具：{{path}}"
       },
       "notices": {
         "harnessSwitched": "已从 {{from}} 切换至 {{to}}",

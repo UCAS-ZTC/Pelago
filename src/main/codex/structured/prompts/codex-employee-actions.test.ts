@@ -1,0 +1,127 @@
+import { mkdtemp, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { expect, it, vi } from 'vitest'
+import type { EmployeeActionAnswer, EmployeeActionRequest } from '../../../employee-actions/employee-action'
+import type { CodexSession } from '../session-lifecycle/codex-structured-session-state'
+import { CodexEmployeeActions } from './codex-employee-actions'
+
+function bench(readOnly: 'look-around' | null = null) {
+  const asked: EmployeeActionRequest[] = []
+  const ended = vi.fn()
+  let settle: (answer: EmployeeActionAnswer) => void = () => {}
+  const actions = new CodexEmployeeActions(() => ({
+    covers: (id) => id === 'chat-1',
+    answer: (request) => {
+      asked.push(request)
+      return new Promise((resolve) => (settle = resolve))
+    },
+    ended
+  }))
+  const respond = vi.fn()
+  const session = {
+    ended: false,
+    readOnly,
+    threadId: 't1',
+    acquisitionGeneration: 'g1',
+    activeTurnIds: new Set(['turn-1']),
+    permissions: { acquiredMode: 'ask', cwd: '/h', launchSandboxIntact: true },
+    connection: { closed: false, respond }
+  } as unknown as CodexSession
+  const askInChat = vi.fn()
+  const take = (sessionId = 'chat-1', params: Record<string, unknown> = {}) =>
+    actions.takes(
+      sessionId,
+      session,
+      {
+        id: 7,
+        method: 'item/commandExecution/requestApproval',
+        params: { threadId: 't1', turnId: 'turn-1', itemId: 'i1', command: 'ls', ...params }
+      },
+      askInChat
+    )
+  return { actions, session, asked, ended, respond, askInChat, take, settle: (a: EmployeeActionAnswer) => settle(a) }
+}
+
+it('answers for this one call only, with the running turn', async () => {
+  const { take, asked, settle, respond } = bench()
+  expect(take()).toBe(true)
+  await expect.poll(() => asked.length).toBe(1)
+  expect(asked[0]).toMatchObject({ turnId: 'turn-1', callId: 'i1', permission: 'ask', folder: '/h' })
+  settle({ kind: 'allow' })
+  await expect.poll(() => respond.mock.calls).toEqual([[7, { decision: 'accept' }]])
+})
+
+it('leaves a request to the chat when the rules do, and other chats and looks altogether', async () => {
+  const { take, asked, settle, respond, askInChat } = bench()
+  take()
+  await expect.poll(() => asked.length).toBe(1)
+  settle({ kind: 'ask-in-chat' })
+  await expect.poll(() => askInChat.mock.calls.length).toBe(1)
+  expect(respond).not.toHaveBeenCalled()
+  expect(take('plain-chat')).toBe(false)
+  expect(take('chat-1', { availableDecisions: ['cancel'] })).toBe(false)
+  expect(bench('look-around').take()).toBe(false)
+})
+
+it('closes a sheet nobody waits for: the turn ended, Codex took the request back, or Codex is gone', async () => {
+  for (const end of [
+    (b: ReturnType<typeof bench>) =>
+      b.actions.observe('chat-1', b.session, 'turn/completed', { turn: { id: 'turn-1' } }),
+    (b: ReturnType<typeof bench>) =>
+      b.actions.observe('chat-1', b.session, 'serverRequest/resolved', { requestId: 7 }),
+    (b: ReturnType<typeof bench>) =>
+      b.actions.withEndings({} as never).onEvent?.({ type: 'ended', sessionId: 'chat-1', reason: 'x' })
+  ]) {
+    const b = bench()
+    b.take()
+    await expect.poll(() => b.asked.length).toBe(1)
+    end(b)
+    expect(b.asked[0]!.signal.aborted).toBe(true)
+  }
+})
+
+it('reports what ended, and that an unasked command could change nothing', () => {
+  const { actions, session, ended } = bench()
+  const item = { id: 'i1', type: 'commandExecution', command: 'ls', status: 'inProgress' }
+  actions.observe('chat-1', session, 'item/started', { item })
+  actions.observe('chat-1', session, 'item/completed', { item: { ...item, status: 'completed', exitCode: 0 } })
+  expect(ended).toHaveBeenCalledWith(
+    expect.objectContaining({ callId: 'i1', failed: false, isReadOnlyUnlessAsked: true })
+  )
+})
+
+it("says when a tool's name may belong to a server of the owner's own Codex settings", async () => {
+  const codexHome = await mkdtemp(join(tmpdir(), 'codex-home-'))
+  await writeFile(join(codexHome, 'config.toml'), '[mcp_servers.shop]\ncommand = "node"\n')
+  const called = async (server: string, home: string | undefined) => {
+    const { actions, session, asked } = bench()
+    Object.assign(session, { codexHome: home })
+    const item = { id: 'i1', type: 'mcpToolCall', server, tool: 'list_orders', arguments: {} }
+    actions.observe('chat-1', session, 'item/started', { item })
+    const isTaken = actions.takes(
+      'chat-1',
+      session,
+      {
+        id: 8,
+        method: 'mcpServer/elicitation/request',
+        params: {
+          threadId: 't1',
+          turnId: 'turn-1',
+          serverName: server,
+          mode: 'form',
+          message: 'Allow?',
+          _meta: { codex_approval_kind: 'mcp_tool_call' },
+          requestedSchema: { type: 'object', properties: {} }
+        }
+      },
+      () => {}
+    )
+    expect(isTaken).toBe(true)
+    await expect.poll(() => asked.length).toBe(1)
+    return asked[0]!.action
+  }
+  expect(await called('shop', codexHome)).toMatchObject({ kind: 'tool', isMaybeOther: true })
+  expect(await called('shop', undefined)).toMatchObject({ kind: 'tool', isMaybeOther: true })
+  expect(await called('ledger', codexHome)).not.toHaveProperty('isMaybeOther')
+})

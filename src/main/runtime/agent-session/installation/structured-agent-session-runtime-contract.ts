@@ -3,6 +3,7 @@ import type { ModelFabricSelectionRef } from '../../../../shared/model-fabric/mo
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoRoutableTier } from '../../../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoVerifiedArtifact } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
+import type { EmployeeActionDesk } from '../../../employee-actions/employee-action'
 import type { PelagoDirectCollabServices } from '../../../pelago-direct/pelago-direct-collab-types'
 import type { ReadOnlySessionMode } from '../../../bots/bot-look-around-policy'
 import type { RegisteredReadableWorkspace } from '../../../bots/pelago-registered-workspaces'
@@ -131,6 +132,8 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
   ) => Promise<PelagoVerifiedArtifact | null>
   /** In-process server-governed collaboration tools for Pelago Direct bot-home sessions. */
   pelagoDirectCollab?: PelagoDirectCollabServices
+  /** Answers what an employee on another engine asks before it acts, by Pelago Direct's own rules. */
+  employeeActions?: EmployeeActionDesk
   /** See `StructuredAgentLaunchSources.resolveToolServers`. */
   resolveSessionToolServers?: (
     record: AgentSessionRecord,

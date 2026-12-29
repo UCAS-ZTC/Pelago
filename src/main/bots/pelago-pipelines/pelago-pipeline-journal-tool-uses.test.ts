@@ -47,8 +47,27 @@ describe('what an employee on another program called', () => {
     expect(unusedTools(mustUse, [])).toHaveLength(1)
   })
 
-  it('is unknown for the others, and nobody is sent back on a guess', async () => {
+  it('is read for Antigravity from what the calls name, failures included', async () => {
+    const call = (tool: string) => ({ input: { ServerName: 'my.shop', ToolName: tool, Arguments: {} } })
+    chat.rows = [
+      row('execute', 'completed', call('list_orders')),
+      row('execute', 'failed', { ...call('add_record'), output: { head: 'closed' } }),
+      row('execute', 'completed', { input: { command: 'python x.py' } }),
+      row('search_web', 'completed')
+    ]
     const uses = await count('antigravity')
+    expect(uses).toEqual([
+      expect.objectContaining({ kind: 'mcp', name: 'my.shop', operation: 'list_orders', calls: 1, failed: 0 }),
+      expect.objectContaining({ kind: 'mcp', name: 'my.shop', operation: 'add_record', failed: 1, lastError: 'closed' }),
+      expect.objectContaining({ kind: 'built_in', name: 'execute', calls: 1 }),
+      expect.objectContaining({ kind: 'built_in', name: 'search_web', calls: 1 })
+    ])
+    expect(unusedTools(mustUse, uses)).toEqual([])
+    expect(unusedTools({ mustUseTools: [{ ...mustUse.mustUseTools[0]!, operations: ['add_record'] }] }, uses)).toHaveLength(1)
+  })
+
+  it('is unknown for the others, and nobody is sent back on a guess', async () => {
+    const uses = await count('grok')
     expect(uses).toBeNull()
     expect(unusedTools(mustUse, uses)).toEqual([])
   })

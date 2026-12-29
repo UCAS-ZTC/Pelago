@@ -15,7 +15,8 @@ import { isAgentJournalPromptIntent } from '../../../shared/agent-session/journa
 
 export function acpPermissionPresentation(
   params: unknown,
-  description?: string
+  description?: string,
+  words?: { title: string; detail: string }
 ): AcpRequestPresentation {
   // Runtime parsing already reported dropped fields.
   const request = readAcpPermissionRequest(params, () => {})
@@ -26,9 +27,9 @@ export function acpPermissionPresentation(
   return {
     body: {
       kind: 'approval',
-      title: toolCall.title ?? 'Permission requested',
+      title: words?.title ?? toolCall.title ?? 'Permission requested',
       ...(description ? { description } : {}),
-      detail: null,
+      detail: words?.detail ?? null,
       options: options.map((option) => ({
         id: option.optionId,
         label: option.name,
@@ -110,7 +111,15 @@ export function translateAcpRequest(
   }
   const presentation =
     options.dialect.request?.(method, params) ??
-    (method === 'session/request_permission' ? acpPermissionPresentation(params) : undefined) ??
+    (method === 'session/request_permission'
+      ? acpPermissionPresentation(
+          params,
+          undefined,
+          callId === undefined
+            ? undefined
+            : options.dialect.approvalWords?.(options.tools.announcedInput(callId))
+        )
+      : undefined) ??
     (method === ACP_FORM_ELICITATION_METHOD
       ? isAcpUrlElicitation(params)
         ? acpUrlElicitationPresentation(params)

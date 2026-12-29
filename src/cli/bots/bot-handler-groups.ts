@@ -1,3 +1,4 @@
+import { PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS } from '../specs/pelago-employee-tools'
 import type { HandlerGroup } from '../dispatch/handler-group-manifest'
 
 export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
@@ -77,6 +78,11 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
     name: 'pelago-subordinate',
     keys: ['bot inspect', 'bot memory-write', 'bot skill-write', 'bot governance matrix'],
     load: async () => (await import('./pelago-subordinate-cli.js')).PELAGO_SUBORDINATE_CLI_HANDLERS
+  },
+  {
+    name: 'pelago-employee-tools',
+    keys: PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS.map(({ path }) => path.join(' ')),
+    load: async () => (await import('./pelago-employee-tools.js')).PELAGO_EMPLOYEE_TOOL_HANDLERS
   },
   {
     name: 'pelago-departments',

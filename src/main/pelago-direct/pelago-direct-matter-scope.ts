@@ -9,6 +9,7 @@ import { programNeedsAnswer } from './pelago-direct-command-programs'
 import { reachesProtectedPlace } from './pelago-direct-command-reach'
 import { commandReadings } from './pelago-direct-command-words'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
+import { isWebPageRead } from './pelago-direct-web-page-read'
 import {
   type DirectReadScope,
   isPlainEmployeeFile,
@@ -126,10 +127,14 @@ export function matterScopeForRequest(input: {
       if (input.toolName === 'code_task_start') {
         return { kind: 'work', key: 'work' }
       }
-      return input.toolName === 'run_shell' &&
-        !needsSingleApproval(input.command, input.scope, input.cwd)
+      if (input.toolName !== 'run_shell') {
+        return null
+      }
+      return !needsSingleApproval(input.command, input.scope, input.cwd)
         ? { kind: 'work', key: 'work' }
-        : null
+        : isWebPageRead(input.command)
+          ? { kind: 'pages', key: 'pages' }
+          : null
     case 'exec.file_write':
     case 'exec.file_delete':
       return input.filePath === null ||

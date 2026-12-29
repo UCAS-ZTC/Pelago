@@ -1,5 +1,6 @@
 import type { RpcRequest } from '../core'
 import '../../../../shared/agent-session/identity/orca-session-address'
+import { PELAGO_EMPLOYEE_TOOL_RUN_METHOD } from '../../../../shared/ztc-bots/pelago-employee-tool-contract'
 import { ORCA_SESSION_ADDRESS_PREFIX } from '../../../../shared/agent-session/identity/orca-session-address-prefix'
 
 export const KEEPALIVE_INTERVAL_MS = 10_000
@@ -34,6 +35,10 @@ export function classifyRuntimeLongPoll(request: RpcRequest): RuntimeLongPollCla
   }
   // Worker readiness plus prompt verification can take 90–110s; keep Unix and Windows pipe connections alive.
   if (request.method === 'orchestration.workerStart') {
+    return 'wait'
+  }
+  // It may wait for the owner's answer to a sheet; when the command is stopped, so is the request.
+  if (request.method === PELAGO_EMPLOYEE_TOOL_RUN_METHOD) {
     return 'wait'
   }
   // Prompts wait for readiness; workspace creates can also wait a minute for setup without a prompt.

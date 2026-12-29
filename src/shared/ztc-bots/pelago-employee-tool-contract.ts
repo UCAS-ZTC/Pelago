@@ -1,0 +1,36 @@
+// The tools Pelago Direct has built in, as commands for employees on another engine (Antigravity, Codex). The host
+// runs the same function for both, with the same checks and the same record.
+import * as z from 'zod'
+import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { pelagoBotCallerFields } from './pelago-governance-contract'
+
+export const PELAGO_EMPLOYEE_TOOLS = [
+  'approval_decide',
+  'im_send_file',
+  'vault_list_credentials',
+  'vault_http_request',
+  'create_document',
+  'create_spreadsheet',
+  'generate_presentation',
+  'verify_presentation',
+  'draft_email',
+  'a2a_list_peers',
+  'a2a_delegate',
+  'web_search',
+  'web_fetch'
+] as const
+export type PelagoEmployeeTool = (typeof PELAGO_EMPLOYEE_TOOLS)[number]
+
+export const PELAGO_EMPLOYEE_TOOL_RUN_METHOD = 'bots.employeeTool.run'
+
+export const PelagoEmployeeToolRunParams = lazyZodSchema(() =>
+  z.strictObject({
+    tool: z.enum(PELAGO_EMPLOYEE_TOOLS),
+    args: z.record(z.string(), z.unknown()),
+    /** A file the host reads the longer part of the request from: the text, the rows, the address. */
+    from: z.string().min(1).max(2_000).optional(),
+    ...pelagoBotCallerFields()
+  })
+)
+
+export type PelagoEmployeeToolRunResult = { text: string; isError: boolean }

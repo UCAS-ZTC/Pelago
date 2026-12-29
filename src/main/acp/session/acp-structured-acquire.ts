@@ -25,6 +25,7 @@ import type { AcpStructuredLaunch } from '../launch/acp-structured-launch-resolu
 import { AcpStructuredOptions } from '../options/acp-structured-options'
 import { disposeAcpPermissionMode } from '../options/acp-deferred-permission-mode'
 import { AcpStructuredPrompts } from '../requests/acp-structured-prompts'
+import { AcpEmployeeActions } from '../requests/acp-employee-actions'
 import { acpToolFreeRun, stopAtToolWork } from './acp-tool-free-run'
 import {
   reportAcpReadySessionUpdate,
@@ -86,7 +87,8 @@ export async function acquireAcpStructuredSession(input: {
   const options = new AcpStructuredOptions(spec.dialect)
   const prompts = new AcpStructuredPrompts(
     () => slot.lane,
-    () => childState.isAcpReadySession(session) && session.turns?.acceptsRequests === true
+    () => childState.isAcpReadySession(session) && session.turns?.acceptsRequests === true,
+    deps.employeeActions && new AcpEmployeeActions(deps.employeeActions, sessionId, launch.cwd)
   )
   const whenLane = (deliver: () => void): void => slot.whenReady(deliver)
   const { connection, relayed, sharedTools, launchPermission, releaseSpawnWindow } =
@@ -114,6 +116,7 @@ export async function acquireAcpStructuredSession(input: {
     whenLane(() => {
       const update = event.kind === 'known' ? event.notification : event.raw
       relayed?.turns.observeSessionUpdate(update)
+      prompts.employeeActions?.observe(event, slot.reattaching)
       if (slot.lane) {
         if (slot.reattaching) {
           slot.history?.keep('session/update', update)

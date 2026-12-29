@@ -1,0 +1,90 @@
+// Commands for what Pelago's own engine has as built-in tools. They work in an employee's chat only.
+import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
+import type { CommandSpec } from '../discovery/command-spec'
+
+const spec = (
+  path: string,
+  summary: string,
+  usage: string,
+  flags: string,
+  switches: string[] = [],
+  notes: string[] = []
+): CommandSpec => ({
+  path: ['bot', ...path.split(' ')],
+  summary,
+  usage: `pelago bot ${path} ${usage}[--json]`,
+  allowedFlags: [...GLOBAL_FLAGS, ...flags.split(' ').filter(Boolean), ...switches],
+  ...(switches.length > 0 ? { booleanFlags: switches } : {}),
+  ...(notes.length > 0 ? { notes } : {})
+})
+
+export const PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS: CommandSpec[] = [
+  spec(
+    'approval decide',
+    'Answer an approval request of an employee below you that Pelago sent you',
+    '--id <P-xxx> --decision approve|reject|pass-up [--keep <1,3>] [--whole-task] [--note <why>] ',
+    'id decision keep note',
+    ['whole-task']
+  ),
+  spec(
+    'im send-file',
+    'Send a file to the owner in the connected chat app',
+    '--file <path> [--caption <str>] [--channel feishu|telegram] ',
+    'file caption channel'
+  ),
+  spec(
+    'vault list',
+    'List the saved passwords and keys you may use, without showing them',
+    '',
+    ''
+  ),
+  spec(
+    'vault request',
+    'Call a web service with a saved password or key; Pelago adds it and never shows it',
+    '--credential <alias> --url <url> [--method GET|HEAD|POST|PUT|PATCH|DELETE] [--body <text>] [--headers-json <json>] [--save-to <path>] | --from <request.json> ',
+    'credential url method body headers-json save-to from',
+    [],
+    [
+      'request.json: {"credential_ref":"crm","url":"https://...","method":"POST","headers":{...},"body":"..."}. Use it for an address or text with & | < > ^ ! $ % or quotes in it.'
+    ]
+  ),
+  spec(
+    'doc write',
+    'Write a real Word, Excel or PowerPoint file; the ending of --file decides which',
+    '--file <x.docx|x.xlsx|x.pptx> --from <text.md|sheets.json|slides.json> [--title <str>] ',
+    'file from title',
+    [],
+    [
+      'Word: --from is Markdown (headings, lists, tables, links, quotes; <!-- pagebreak --> starts a new page).',
+      'Excel: --from is JSON, [{"name":"Sales","rows":[["Shop","Sales"],["North",120.5],["Total","=SUM(B2:B2)"]]}]. Amounts are numbers without quotes; a cell that starts with = is a formula.',
+      'PowerPoint: --from is JSON, {"title":"...","themeId":"nebula-aura-light|nebula-aura-dark|corporate-clean","slides":[{"id":"s1","layout":"cover","title":"..."},{"id":"s2","layout":"two-column","title":"...","bullets":["..."]}]}. Layouts: cover, agenda, kpi-grid, two-column, chart, table, timeline, quote, summary.'
+    ]
+  ),
+  spec('doc check', 'Check a PowerPoint file: is it whole, what stands on each slide', '--file <x.pptx> ', 'file'),
+  spec(
+    'email draft',
+    'Put an email draft before the owner, who sends it themself',
+    '--to <a@b.c,...> [--cc <...>] --subject <str> (--body <text> | --from <body.txt>) ',
+    'to cc subject body from'
+  ),
+  spec('a2a list', "List the owner's partner teams outside this company", '[--refresh <peer id>] ', 'refresh'),
+  spec(
+    'a2a delegate',
+    'Hand a request to a partner team outside this company',
+    '--peer <id> (--prompt <text> | --from <file>) [--skill <id>] ',
+    'peer prompt from skill'
+  ),
+  spec(
+    'web search',
+    "Search the public web, held to the owner's web rules",
+    '(--query <words> | --from <file>) [--domain <a.com,b.com>] [--max <1..8>] ',
+    'query domain max from'
+  ),
+  spec(
+    'web read',
+    "Read a public web page or document, held to the owner's web rules",
+    '(--url <url> | --from <file with the address>) [--max-chars <500..24000>] [--start-page <n>] [--end-page <n>] [--render] ',
+    'url from max-chars start-page end-page',
+    ['render']
+  )
+]

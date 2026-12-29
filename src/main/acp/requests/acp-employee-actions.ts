@@ -1,0 +1,139 @@
+// An employee's requests from an ACP agent, answered by the company's rules instead of a card in the chat, and
+// the calls it made, for the employee's record.
+import type { AgentChatPermissionChoice } from '../../../shared/agent-launch/permissions/agent-chat-permission-mode'
+import { BoundedMap } from '../../../shared/collections/bounded-map'
+import type { EmployeeActionDesk } from '../../employee-actions/employee-action'
+import type {
+  RequestPermissionRequest,
+  RequestPermissionResponse,
+  SessionUpdate
+} from '../generated/acp-protocol.generated'
+import type { AcpSessionEvent } from '../protocol/acp-session-events'
+import { acpAgentName } from '../session/acp-structured-agent-definitions'
+import type { AcpStructuredChild } from '../session/children/acp-structured-child'
+import type { AcpRequestContext } from '../transport/acp-json-rpc-peer'
+import { type AcpCallFacts, mergeAcpCall, readAcpEmployeeAction } from './acp-employee-action-reader'
+import type { AcpStructuredPrompts } from './acp-structured-prompts'
+
+type AskingChild = Pick<
+  AcpStructuredChild,
+  'sessionId' | 'acquisitionGeneration' | 'spec' | 'cwd' | 'permission' | 'lane' | 'prompts'
+>
+
+/** The narrower of what the person chose and what the agent runs under. */
+function narrower(
+  chosen: AgentChatPermissionChoice,
+  running: AgentChatPermissionChoice
+): AgentChatPermissionChoice {
+  return chosen === 'ask' || chosen === 'own' ? chosen : running
+}
+
+function optionFor(
+  request: RequestPermissionRequest,
+  kind: 'allow_once' | 'reject_once'
+): RequestPermissionResponse | null {
+  const option = request.options.find((entry) => entry.kind === kind)
+  return option ? { outcome: { outcome: 'selected', optionId: option.optionId } } : null
+}
+
+export class AcpEmployeeActions {
+  /** Calls that have not ended, by their id: a permission request names little more than the id. */
+  private readonly calls = new BoundedMap<string, AcpCallFacts>({ maxEntries: 256 })
+
+  constructor(
+    private readonly desk: EmployeeActionDesk,
+    private readonly sessionId: string,
+    private readonly folder: string
+  ) {}
+
+  /** `isHistory`: told again when a chat reopens. An open call is worth knowing then, an ended one is recorded. */
+  observe(event: AcpSessionEvent, isHistory = false): void {
+    if (event.kind !== 'known') {
+      return
+    }
+    const { update } = event.notification
+    if (update.sessionUpdate === 'tool_call' || update.sessionUpdate === 'tool_call_update') {
+      this.observeCall(update, isHistory || event.notification._meta?.isReplay === true)
+    }
+  }
+
+  private observeCall(
+    update: Extract<SessionUpdate, { sessionUpdate: 'tool_call' | 'tool_call_update' }>,
+    isHistory: boolean
+  ): void {
+    const known = this.calls.get(update.toolCallId)
+    const facts = mergeAcpCall(known, update)
+    if (update.status !== 'completed' && update.status !== 'failed') {
+      this.calls.set(update.toolCallId, facts)
+      return
+    }
+    this.calls.delete(update.toolCallId)
+    // A call whose start was never seen may be an older one, told again.
+    if (known && !isHistory && this.desk.covers(this.sessionId)) {
+      this.desk.ended({
+        sessionId: this.sessionId,
+        callId: update.toolCallId,
+        folder: this.folder,
+        action: readAcpEmployeeAction(facts),
+        failed: update.status === 'failed'
+      })
+    }
+  }
+
+  /** The answer of the rules; null leaves the request to the chat's own card. */
+  answer(
+    request: RequestPermissionRequest,
+    context: AcpRequestContext,
+    child: AskingChild,
+    running: AgentChatPermissionChoice
+  ): Promise<RequestPermissionResponse | null> | null {
+    const allow = optionFor(request, 'allow_once')
+    if (!allow || !this.desk.covers(this.sessionId)) {
+      return null
+    }
+    return this.decide(request, context, child, running, allow)
+  }
+
+  private async decide(
+    request: RequestPermissionRequest,
+    context: AcpRequestContext,
+    child: AskingChild,
+    running: AgentChatPermissionChoice,
+    allow: RequestPermissionResponse
+  ): Promise<RequestPermissionResponse | null> {
+    const cancelled: RequestPermissionResponse = { outcome: { outcome: 'cancelled' } }
+    const prompts: AcpStructuredPrompts = child.prompts
+    const { toolCallId } = request.toolCall
+    const review = await prompts.underReview(context.signal, (signal) =>
+      this.desk
+        .answer({
+          sessionId: this.sessionId,
+          turnId: child.lane?.openTurnId ?? null,
+          engine: acpAgentName(child.spec.agent),
+          generation: child.acquisitionGeneration,
+          callId: toolCallId,
+          folder: this.folder,
+          permission: narrower(child.permission, running),
+          action: readAcpEmployeeAction(
+            mergeAcpCall(this.calls.get(toolCallId), request.toolCall)
+          ),
+          signal
+        })
+        .catch((error: unknown) => {
+          console.warn('[employee-actions] a request could not be judged; the chat asks', error)
+          return { kind: 'ask-in-chat' as const }
+        })
+    )
+    if (review === null) {
+      return cancelled
+    }
+    switch (review.decided.kind) {
+      case 'allow':
+        return allow
+      case 'refuse':
+        return optionFor(request, 'reject_once') ?? cancelled
+      case 'ask-in-chat':
+        return null
+    }
+  }
+}

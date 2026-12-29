@@ -42,6 +42,17 @@ export function mergeGovernanceSecrets(
   return [...new Set([...vaultSecrets, ...extraSecrets])]
 }
 
+/** Why a file change in the record has no undo; null when it has one. */
+export function noUndoReason(before: PelagoExecFileBeforeSnapshot | null): string | null {
+  if (before?.snapshotOmittedReason === 'main_worktree') {
+    return 'Main worktree change (irreversible)'
+  }
+  if (before?.snapshotOmittedReason === 'not_seen_before') {
+    return 'Changed without asking first (irreversible)'
+  }
+  return before?.irreversible ? 'Snapshot exceeded 2 MB limit (irreversible)' : null
+}
+
 export function employeeNameOf(
   runtime: OrcaRuntimeService,
   botId: string | null | undefined

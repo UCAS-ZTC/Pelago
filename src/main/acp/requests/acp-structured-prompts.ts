@@ -18,6 +18,7 @@ import { ACP_FORM_ELICITATION_METHOD } from './acp-form-elicitation'
 import { acpUrlElicitationPresentation, isAcpUrlElicitation } from './acp-url-elicitation'
 import type { AcpRequestContext } from '../transport/acp-json-rpc-peer'
 import type { AcpStructuredLane } from '../journal/acp-structured-lane'
+import type { AcpEmployeeActions } from './acp-employee-actions'
 
 type OpenRequest = {
   key: string
@@ -36,15 +37,41 @@ type OpenRequest = {
 export class AcpStructuredPrompts {
   private readonly open = new Map<string, OpenRequest>()
   readonly sessionAllowlist = new AcpSessionPermissionAllowlist()
+  /** Requests the host answers itself; the agent waits as it does for a card. */
+  private readonly reviews = new Set<AbortController>()
 
   constructor(
     private readonly lane: () => AcpStructuredLane | null,
     /** Allows interactive requests and content from requests that settled immediately. */
-    private readonly admits: () => boolean
+    private readonly admits: () => boolean,
+    /** Present for an employee's chat, whose requests the company's rules answer. */
+    readonly employeeActions?: AcpEmployeeActions
   ) {}
 
   get size(): number {
-    return this.open.size
+    return this.open.size + this.reviews.size
+  }
+
+  /** Holds the agent while the host decides; Stop and teardown end it as they end a card. */
+  async underReview<T>(
+    agentSignal: AbortSignal,
+    decide: (signal: AbortSignal) => Promise<T>
+  ): Promise<{ decided: T } | null> {
+    const review = new AbortController()
+    const signal = AbortSignal.any([agentSignal, review.signal])
+    this.reviews.add(review)
+    this.lane()?.agentTurn.awaitRequests(true)
+    const withdrawn = new Promise<null>((resolve) =>
+      signal.aborted
+        ? resolve(null)
+        : signal.addEventListener('abort', () => resolve(null), { once: true })
+    )
+    try {
+      return await Promise.race([decide(signal).then((decided) => ({ decided })), withdrawn])
+    } finally {
+      this.reviews.delete(review)
+      this.lane()?.agentTurn.awaitRequests(this.size > 0)
+    }
   }
 
   handle(method: string, params: unknown, context: AcpRequestContext): Promise<unknown> {
@@ -101,7 +128,7 @@ export class AcpStructuredPrompts {
         settle: (reply) => {
           if (this.open.get(key) === entry) {
             this.open.delete(key)
-            this.lane()?.agentTurn.awaitRequests(this.open.size > 0)
+            this.lane()?.agentTurn.awaitRequests(this.size > 0)
           }
           resolve(reply)
         }
@@ -173,6 +200,7 @@ export class AcpStructuredPrompts {
 
   /** Cancel unclaimed requests; let claimed answers finish saving. */
   withdrawAll(): void {
+    this.endReviews()
     for (const entry of this.open.values()) {
       if (entry.claimed) {
         entry.withdrawing = true
@@ -192,7 +220,14 @@ export class AcpStructuredPrompts {
     return this.sessionAllowlist.revokeAll()
   }
 
+  private endReviews(): void {
+    for (const review of this.reviews) {
+      review.abort()
+    }
+  }
+
   clear(): void {
+    this.endReviews()
     this.open.clear()
     this.sessionAllowlist.revokeAll()
     this.lane()?.agentTurn.awaitRequests(false)

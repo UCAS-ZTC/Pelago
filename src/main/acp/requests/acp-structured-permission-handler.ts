@@ -40,8 +40,17 @@ export function acpStructuredPermissionHandler(
         return { outcome: { outcome: 'selected', optionId: allow.optionId } }
       }
     }
-    return prompts
-      .handle('session/request_permission', request, context)
-      .then((reply) => RequestPermissionResponseSchema.parse(reply))
+    const ask = () =>
+      prompts
+        .handle('session/request_permission', request, context)
+        .then((reply) => RequestPermissionResponseSchema.parse(reply))
+    // Plan mode, an unknown mode and the agent's own questions stay between the agent and the person.
+    const byRules =
+      modeValue === 'plan' ||
+      running === null ||
+      child.spec.dialect.request?.('session/request_permission', request)?.body.kind === 'question'
+        ? null
+        : (prompts.employeeActions?.answer(request, context, child, running) ?? null)
+    return byRules === null ? ask() : byRules.then((reply) => reply ?? ask())
   }
 }

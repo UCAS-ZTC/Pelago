@@ -8,10 +8,8 @@ import {
   recordA2aDelegatePostAudit,
   type PelagoA2aAuditMeta
 } from './pelago-direct-a2a-governance'
-import {
-  isSafeSingleGovernedBotCommand,
-  isSafeSingleStructuredWorkerCommand
-} from './pelago-direct-bot-report-command'
+import { isSafeSingleStructuredWorkerCommand } from './pelago-direct-bot-report-command'
+import { isGovernedBotCommand } from './pelago-direct-bot-text-file'
 import {
   recordBrowserActionPostAudit,
   type PelagoBrowserAuditMeta
@@ -103,7 +101,7 @@ export async function capturePreExecutionAuditState(
       !command ||
       isStrictReadOnlyShellCommand(command) ||
       isOwnCliRead(command, ctx) ||
-      isSafeSingleGovernedBotCommand(command) ||
+      isGovernedBotCommand(command, ctx) ||
       isSafeSingleStructuredWorkerCommand(command)
     const workspaceBefore = skipFingerprint
       ? null
@@ -280,7 +278,7 @@ export async function recordPostExecutionAudit(
       !command ||
       isStrictReadOnlyShellCommand(command) ||
       isOwnCliRead(command, ctx) ||
-      isSafeSingleGovernedBotCommand(command) ||
+      isGovernedBotCommand(command, ctx) ||
       isSafeSingleStructuredWorkerCommand(command)
     ) {
       return

@@ -1348,6 +1348,7 @@ import {
   PelagoDepartmentUpsertParams,
   PelagoGroupMetaSetParams
 } from '../ztc-bots/pelago-department-schema'
+import { PelagoEmployeeToolRunParams } from '../ztc-bots/pelago-employee-tool-contract'
 import {
   PelagoAuditRollbackParams,
   PelagoAuditRollbackPreviewParams,
@@ -1718,6 +1719,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.delegation.list': PelagoDelegationListParams,
   'bots.delegation.report': PelagoDelegationReportParams,
   'bots.delete': BotDelete,
+  'bots.employeeTool.run': PelagoEmployeeToolRunParams,
   'bots.files.recent': BotRecentFilesParams,
   'bots.github.setDefaultBot': BotGitHubDefaultBot,
   'bots.github.state': null,

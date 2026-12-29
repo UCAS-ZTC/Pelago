@@ -1,0 +1,18 @@
+// Words for what an employee on another engine (Antigravity, Codex) asked for or changed.
+type Translate = (key: string, fallback: string) => string
+
+export function otherEngineReason(reason: string, t: Translate): string | null {
+  if (/^Changed without asking first \(irreversible\)$/i.test(reason)) {
+    return t(
+      'ztc.org.audit.reasonNotSeenBefore',
+      'The employee changed this file without asking first, so its earlier content was not saved and it cannot be undone automatically.'
+    )
+  }
+  if (/^Pelago cannot tell for certain what this request does/i.test(reason)) {
+    return t(
+      'ztc.org.proposals.impactUnclear',
+      'Pelago cannot tell for certain what this does, so it cannot undo it either.'
+    )
+  }
+  return null
+}

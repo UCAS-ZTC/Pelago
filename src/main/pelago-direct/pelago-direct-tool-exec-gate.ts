@@ -123,7 +123,8 @@ export async function evaluateExecutionGovernanceGate(
     mcpMeta,
     webAccessPolicy: ctx.webAccessPolicy,
     vaultSecrets: ctx.secrets,
-    readOnlyMode: ctx.readOnlyMode
+    readOnlyMode: ctx.readOnlyMode,
+    onOtherEngine: ctx.onOtherEngine
   })
 
   if (decision.mode === 'pass') {

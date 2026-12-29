@@ -11,6 +11,7 @@ import type { AgentJournalDispatchRejection } from '../../../../shared/agent-ses
 import type { CodexAppServerConnection } from '../../app-server/codex-app-server-connection-types'
 import type { openCodexAppServerConnection } from '../../app-server/codex-app-server-connection'
 import { CodexAcquisitionWindow } from '../acquisition/codex-structured-acquisition-window'
+import type { EmployeeActionDesk } from '../../../employee-actions/employee-action'
 import type { CodexBotLaunchOptions } from '../launch/codex-bot-launch-options'
 import { AgentSessionStartEndings } from '../../../native-chat/agent-session-wire/startup/structured-agent-session-start-failure'
 import {
@@ -104,6 +105,8 @@ export type CodexStructuredSessionAdapterDeps = {
   atRestCommands?: StructuredAgentSessionAtRestCommands
   resolveLaunch: (input: StructuredLaunchRequest) => Promise<CodexStructuredLaunch>
   onEvent?: (event: CodexStructuredSessionEvent) => void
+  /** Answers what an employee asks before it acts; absent where no employees run. */
+  employeeActions?: EmployeeActionDesk
   logger?: StructuredAgentSessionLogger
   /** Delivered after journal admission; producer is the reporting child's sink. */
   onChildWorkEvidence?: (

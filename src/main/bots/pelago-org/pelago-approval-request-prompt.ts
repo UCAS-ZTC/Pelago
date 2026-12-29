@@ -1,7 +1,9 @@
 // What a manager reads when an employee's request is theirs to answer.
+import type { BotAgent } from '../../../shared/bot-types'
 import { fenceQuotedText, inlineUntrusted } from '../../../shared/quoted-text-fence'
 import { parsePelagoApprovalPayload } from '../../../shared/ztc-bots/pelago-approval-request-kind'
 import type { PelagoGovernanceProposalRecord } from '../../../shared/ztc-bots/pelago-governance-contract'
+import { BOT_ORCA_CLI } from '../bot-cli-command'
 import { memoryNotesOf } from '../../../shared/ztc-bots/pelago-memory-notes'
 
 const MAX_ASKED_CHARS = 6_000
@@ -24,10 +26,11 @@ function askedWork(payload: Record<string, unknown> | null, summary: string): st
     : asked
 }
 
-/** `approval_decide` is the one tool that answers it; `pelago-approval-notice-text.ts` reads the header. */
+/** `approval_decide`, or its command on another engine, is the one thing that answers it; `pelago-approval-notice-text.ts` reads the header. */
 export function buildApprovalRequestPrompt(
   proposal: PelagoGovernanceProposalRecord,
-  taskTitle: string | null
+  taskTitle: string | null,
+  managerAgent: BotAgent = 'pelago-direct'
 ): string {
   const payload = parsePelagoApprovalPayload(proposal.payloadJson)
   const notes = memoryNotesOf(payload)
@@ -45,7 +48,13 @@ export function buildApprovalRequestPrompt(
         .join('\n')
     : askedWork(payload, proposal.summary)
   const comment = proposal.decisionNote?.trim()
-  const call = `call native tool \`approval_decide\` once with \`proposal_id: "${proposal.proposalId}"\` and \`decision\``
+  const byTool = managerAgent === 'pelago-direct'
+  const passUp = byTool ? 'pass_up' : 'pass-up'
+  const note = byTool ? '`note`' : '`--note "..."`'
+  const say = (tool: string, flag: string): string => (byTool ? tool : flag)
+  const call = !byTool
+    ? `run \`${BOT_ORCA_CLI} bot approval decide --id ${proposal.proposalId} --decision <decision>\` once; it needs no approval itself`
+    : `call native tool \`approval_decide\` once with \`proposal_id: "${proposal.proposalId}"\` and \`decision\``
   return [
     `[Pelago Approval Request \u00b7 ${isNotes ? 'notes' : 'work'} \u00b7 ${proposal.proposalId} \u00b7 From: ${inlineUntrusted(proposal.actorBotName)}]`,
     about,
@@ -56,7 +65,7 @@ export function buildApprovalRequestPrompt(
       ? [
           'It was passed up to you with this comment:',
           fenceQuotedText(comment),
-          'Take the comment into account. If it says that the owner wants to decide this, choose "pass_up".',
+          `Take the comment into account. If it says that the owner wants to decide this, choose "${passUp}".`,
           ''
         ]
       : []),
@@ -67,14 +76,14 @@ export function buildApprovalRequestPrompt(
     `Now ${call}:`,
     ...(isNotes
       ? [
-          '- "approve": the notes are right and will help later. To leave some out, give the numbers to keep in `keep`, for example [1, 3].',
-          '- "reject": none of them belongs there; say why in `note`.'
+          `- "approve": the notes are right and will help later. To leave some out, give the numbers to keep${say(' in `keep`, for example [1, 3].', ', for example `--keep 1,3`.')}`,
+          `- "reject": none of them belongs there; say why in ${note}.`
         ]
       : [
-          '- "approve": it fits the task. Set `whole_task: true` when similar ordinary steps of this task are fine too, so the employee need not ask again.',
-          '- "reject": it does not fit; say in `note` what to do instead.'
+          `- "approve": it fits the task. ${say('Set `whole_task: true`', 'Add `--whole-task`')} when similar ordinary steps of this task are fine too, so the employee need not ask again.`,
+          `- "reject": it does not fit; say in ${note} what to do instead.`
         ]),
-    '- "pass_up": you cannot judge it, or it needs the owner; say why in `note`.',
+    `- "${passUp}": you cannot judge it, or it needs the owner; say why in ${note}.`,
     'Then end your turn with one short sentence. Start no other work for this.'
   ].join('\n')
 }

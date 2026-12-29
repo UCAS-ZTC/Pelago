@@ -10,6 +10,7 @@ import {
 } from '../../shared/ztc-bots/pelago-org-tree'
 import { botBackgroundCompletionStartsTurn } from './bot-background-completion-wakeup'
 import { BOT_ORCA_CLI } from './bot-cli-command'
+import { engineToolLines } from './bot-preamble-engine-tools'
 import { BOT_ITEMS_UI_READY } from '../../shared/bot-items-ui'
 import { windowsSandboxCliEscalationRule } from '../../shared/cli/windows-sandbox-cli-escalation'
 import { ztcSharedBotToolLines } from './ztc-shared/ztc-shared-topics-preamble'
@@ -184,6 +185,7 @@ export function buildBotToolLines(
         ]
       : []),
     ...ztcSharedBotToolLines(agent, orgTier),
+    ...engineToolLines(agent, cli),
     `- More on each: \`${cli} skills get orca-cli --reference bots\`.`
   ]
 }
