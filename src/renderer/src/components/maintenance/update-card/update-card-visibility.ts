@@ -5,16 +5,12 @@ import type { UpdateStatus } from '../../../../../shared/updater/update-status-t
 
 export function isUpdateCardVisible({
   status,
-  dismissedVersion,
-  cachedVersion,
-  updateUserInitiatedCycle,
+  detailsOpen,
   autoDismissed = false,
   collapsed = false
 }: {
   status: UpdateStatus
-  dismissedVersion: string | null
-  cachedVersion: string | null
-  updateUserInitiatedCycle: boolean
+  detailsOpen: boolean
   autoDismissed?: boolean
   collapsed?: boolean
 }): boolean {
@@ -32,17 +28,24 @@ export function isUpdateCardVisible({
   if (status.state === 'not-available' && (!isUserInitiated || autoDismissed)) {
     return false
   }
-  if (status.state === 'idle' || (status.state === 'available' && status.automaticDownload)) {
+  if (status.state === 'idle') {
     return false
   }
-  if (cachedVersion && dismissedVersion === cachedVersion && !updateUserInitiatedCycle) {
-    if (status.state === 'available') {
-      return false
-    }
+  if (status.state === 'available') {
+    return detailsOpen && !status.automaticDownload
   }
   return !(
     collapsed &&
     (status.state === 'downloading' || status.state === 'downloaded' || status.state === 'error')
+  )
+}
+
+/** Details and problems need room to read; everything else stays small so it covers little. */
+export function isUpdateCardWide(status: UpdateStatus): boolean {
+  return (
+    status.state === 'available' ||
+    status.state === 'error' ||
+    (status.state === 'downloaded' && status.teamRestart !== undefined)
   )
 }
 

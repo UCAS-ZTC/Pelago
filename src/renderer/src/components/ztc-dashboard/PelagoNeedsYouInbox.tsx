@@ -16,13 +16,14 @@ import {
 import type { PelagoCodeDeliverySummary } from '../../../../shared/ztc-bots/pelago-code-delivery-contract'
 import { partitionAttentionTriage } from '../../../../shared/ztc-bots/pelago-attention-triage'
 import {
-  actOnPelagoDelegationRpc,
   decidePelagoProposal,
   resolveExternalCliAskRpc,
   type PelagoApprovalScope,
   type PelagoOrgRpcTarget,
   type PelagoOrgStateSnapshot
 } from '../pelago-org/pelago-org-client'
+import { PelagoDelegationResultDialog } from '../pelago-org/PelagoDelegationResultDialog'
+import { usePelagoDelegationActions } from '../pelago-org/use-pelago-delegation-actions'
 import {
   PelagoNeedsYouFilterBar,
   PelagoNeedsYouQuietFold
@@ -84,6 +85,8 @@ export function PelagoNeedsYouInbox({
   const [filter, setFilter] = useState<PelagoNeedsYouFilter>('all')
   const [quietExpanded, setQuietExpanded] = useState(false)
   const [selectedIdx, setSelectedIdx] = useState(0)
+  const [detailsId, setDetailsId] = useState<string | null>(null)
+  const delegationActions = usePelagoDelegationActions(target, onRefreshOrg)
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set())
   const busyIdsRef = useRef<Set<string>>(new Set())
   const mountedRef = useRef(true)
@@ -207,30 +210,36 @@ export function PelagoNeedsYouInbox({
     )
   }
 
-  const acceptDelegation = async (delegationId: string) => {
-    const key = `delegation:${delegationId}`
-    if (busyIdsRef.current.has(key)) {
+  const openItemPlace = (item: PelagoNeedsYouItem) =>
+    activatePelagoNeedsYouItem({ item, hostId, bots, dashboardCards, onNavigateSection, t })
+  const activateItem = async (item: PelagoNeedsYouItem) => {
+    if (item.kind === 'delegation') {
+      setDetailsId(item.id)
       return
     }
-    markBusy(key, true)
-    await runWithFinally(
-      async () => {
-        try {
-          await actOnPelagoDelegationRpc({ delegationId, action: 'accept' }, target)
-          await onRefreshOrg()
-          toast.success(t('ztc.org.delegation.acceptedToast', 'Delegation accepted.'))
-        } catch (err) {
-          toast.error(
-            err instanceof Error ? err.message : t('ztc.org.actionFailed', 'Action failed.')
-          )
-        }
-      },
-      () => markBusy(key, false)
-    )
+    await openItemPlace(item)
   }
-
-  const activateItem = (item: PelagoNeedsYouItem) =>
-    activatePelagoNeedsYouItem({ item, hostId, bots, dashboardCards, onNavigateSection, t })
+  const shown = detailsId ? items.find((item) => item.id === detailsId) : undefined
+  const detailsDialog =
+    shown?.kind === 'delegation' ? (
+      <PelagoDelegationResultDialog
+        key={shown.id}
+        item={shown.delegation}
+        assigneeName={
+          bots.find((bot) => bot.id === shown.delegation.assigneeBotId)?.name ??
+          shown.delegation.assigneeBotId
+        }
+        target={target}
+        busy={delegationActions.busyIds.has(shown.delegation.delegationId)}
+        onAction={(action, feedback) => delegationActions.act(shown.delegation, action, feedback)}
+        onCodeAccepted={() => void onRefreshOrg()}
+        onOpenOrganization={() => {
+          setDetailsId(null)
+          void openItemPlace(shown)
+        }}
+        onClose={() => setDetailsId(null)}
+      />
+    ) : null
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLUListElement>) => {
     if (
@@ -284,6 +293,7 @@ export function PelagoNeedsYouInbox({
           onToggle={() => setQuietExpanded((prev) => !prev)}
           onActivateItem={(item) => void activateItem(item)}
         />
+        {detailsDialog}
       </div>
     )
   }
@@ -328,7 +338,7 @@ export function PelagoNeedsYouInbox({
         onKeyDown={handleKeyDown}
         className={
           bentoCompanion
-            ? 'scrollbar-sleek flex max-h-64 flex-col divide-y divide-border/60 overflow-y-auto rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring'
+            ? 'scrollbar-sleek flex max-h-96 flex-col divide-y divide-border/60 overflow-y-auto rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring'
             : 'flex flex-col divide-y divide-border/60 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring'
         }
       >
@@ -337,7 +347,12 @@ export function PelagoNeedsYouInbox({
             key={item.id}
             item={item}
             selected={idx === safeIdx}
-            busy={busyIds.has(item.id)}
+            busy={
+              busyIds.has(item.id) ||
+              (item.kind === 'delegation' &&
+                delegationActions.busyIds.has(item.delegation.delegationId))
+            }
+            canOpenLocalFile={target.kind === 'local'}
             canOpenEngineeringReview={hostId === LOCAL_EXECUTION_HOST_ID}
             canApproveMatter={hostId === LOCAL_EXECUTION_HOST_ID}
             onFocusRow={() => setSelectedIdx(idx)}
@@ -351,7 +366,10 @@ export function PelagoNeedsYouInbox({
             onResolveExternalCliAsk={(askId, decision, expectedScreenAskId) =>
               void resolveCliAsk(askId, decision, expectedScreenAskId)
             }
-            onAcceptDelegation={(id) => void acceptDelegation(id)}
+            onAcceptDelegation={(delegation) => void delegationActions.act(delegation, 'accept')}
+            onSendBackDelegation={(delegation, feedback) =>
+              delegationActions.act(delegation, 'reject', feedback)
+            }
             onReviewCodeDelivery={(delivery, botId) =>
               void reviewCodeDelivery(item.id, delivery, botId)
             }
@@ -366,6 +384,7 @@ export function PelagoNeedsYouInbox({
         onToggle={() => setQuietExpanded((prev) => !prev)}
         onActivateItem={(item) => void activateItem(item)}
       />
+      {detailsDialog}
     </section>
   )
 }

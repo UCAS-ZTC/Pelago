@@ -14,6 +14,12 @@ import type {
   PelagoGroupMetaRecord
 } from '../../../shared/ztc-bots/pelago-department-schema'
 import { useElementInnerWidth } from './pelago-stage-geometry'
+import {
+  PELAGO_UPDATE_ITEM_RESERVE,
+  type PelagoUpdateItemSize,
+  pelagoUpdateItemSize,
+  usePelagoUpdateItemKind
+} from './pelago-update-item-model'
 
 export type PelagoHostOrgContextValue = {
   departmentsByHost: ReadonlyMap<string, readonly PelagoDepartmentRecord[]>
@@ -34,6 +40,8 @@ export type PelagoTopBarBudget = {
   showFullSearch: boolean
   showWideHost: boolean
   showEngineeringLabel: boolean
+  /** Null while there is no update to tell about. */
+  updateItemSize: PelagoUpdateItemSize | null
   extraRightReserve: number
   showInlineSubNav: boolean
 }
@@ -76,6 +84,7 @@ export function computePelagoTopBarBudget({
   ztcSection,
   multiHost,
   showWhatsNewPill,
+  showUpdateItem = false,
   isEngineeringMode = false
 }: {
   headerInnerWidth: number | null
@@ -83,6 +92,7 @@ export function computePelagoTopBarBudget({
   ztcSection: ZtcDashboardSection
   multiHost: boolean
   showWhatsNewPill: boolean
+  showUpdateItem?: boolean
   isEngineeringMode?: boolean
 }): PelagoTopBarBudget {
   const isSharedBrain = activeView === 'ztc-dashboard' && ztcSection === 'shared'
@@ -94,9 +104,18 @@ export function computePelagoTopBarBudget({
   const showFullWhatsNew = postStripWidth !== null && postStripWidth >= 700
   const showFullSearch = postStripWidth !== null && postStripWidth >= 560
   const showWideHost = postStripWidth !== null && postStripWidth >= 620
+  const updateItemSize = showUpdateItem ? pelagoUpdateItemSize(postStripWidth) : null
+  // One version item at a time: a waiting update takes the place of "What's new".
+  const versionItemReserve = updateItemSize
+    ? PELAGO_UPDATE_ITEM_RESERVE[updateItemSize]
+    : showWhatsNewPill
+      ? showFullWhatsNew
+        ? 162
+        : 82
+      : 0
   const extraRightReserve =
     (multiHost ? (showWideHost ? 150 : 104) : 0) +
-    (showWhatsNewPill ? (showFullWhatsNew ? 162 : 82) : 0) +
+    versionItemReserve +
     engineeringStripReserve
   const availableWidth =
     headerInnerWidth === null ? null : Math.max(0, headerInnerWidth - extraRightReserve)
@@ -122,6 +141,7 @@ export function computePelagoTopBarBudget({
     showFullSearch,
     showWideHost,
     showEngineeringLabel,
+    updateItemSize,
     extraRightReserve,
     showInlineSubNav
   }
@@ -147,6 +167,7 @@ export function usePelagoTopBarSlotState({
   onEndSlotRef: (el: HTMLDivElement | null) => void
 } {
   const ztcSection = useAppStore((s) => s.ztcDashboardSection)
+  const showUpdateItem = usePelagoUpdateItemKind() !== null
   const [headerEl, setHeaderEl] = useState<HTMLElement | null>(null)
   const [startEl, setStartEl] = useState<HTMLDivElement | null>(null)
   const [endEl, setEndEl] = useState<HTMLDivElement | null>(null)
@@ -159,9 +180,18 @@ export function usePelagoTopBarSlotState({
         ztcSection,
         multiHost,
         showWhatsNewPill,
+        showUpdateItem,
         isEngineeringMode
       }),
-    [activeView, headerInnerWidth, isEngineeringMode, multiHost, showWhatsNewPill, ztcSection]
+    [
+      activeView,
+      headerInnerWidth,
+      isEngineeringMode,
+      multiHost,
+      showUpdateItem,
+      showWhatsNewPill,
+      ztcSection
+    ]
   )
   const slots = useMemo<PelagoTopBarSlots>(
     () =>

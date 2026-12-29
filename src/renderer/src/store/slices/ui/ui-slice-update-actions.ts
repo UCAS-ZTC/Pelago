@@ -23,6 +23,7 @@ export function createUiUpdateActions(set: UISliceSet, get: UISliceGet): Partial
           | 'retainedUpdateTarget'
           | 'updateChangelog'
           | 'updateCardCollapsed'
+          | 'updateDetailsOpen'
           | 'updateUserInitiatedCycle'
         >
       > = {
@@ -33,6 +34,16 @@ export function createUiUpdateActions(set: UISliceSet, get: UISliceGet): Partial
         update.updateUserInitiatedCycle = status.userInitiated === true
       } else if (status.state === 'idle') {
         update.updateUserInitiatedCycle = false
+      }
+      if (status.state !== 'available' && status.state !== 'checking') {
+        update.updateDetailsOpen = false
+      } else if (
+        status.state === 'available' &&
+        previousStatus.state !== 'available' &&
+        updateUserInitiatedCycle
+      ) {
+        // The person asked for this check, so its answer opens. Pelago's own checks stay in the title bar.
+        update.updateDetailsOpen = true
       }
       if (status.state === 'available') {
         // Why: always overwrite (even with null) so a prior version's changelog can't leak into a later simple-mode update.
@@ -111,15 +122,16 @@ export function createUiUpdateActions(set: UISliceSet, get: UISliceGet): Partial
         if (activeNudgeId) {
           void window.api.updater.dismissNudge().catch(console.error)
         }
-        return { dismissedUpdateVersion, updateUserInitiatedCycle: false }
+        return {
+          dismissedUpdateVersion,
+          updateUserInitiatedCycle: false,
+          updateDetailsOpen: false
+        }
       }),
     updateCardCollapsed: false,
     setUpdateCardCollapsed: (collapsed) => set({ updateCardCollapsed: collapsed }),
-    updateReassuranceSeen: false,
-    markUpdateReassuranceSeen: () => {
-      void window.api.ui.set({ updateReassuranceSeen: true }).catch(console.error)
-      set({ updateReassuranceSeen: true })
-    },
+    updateDetailsOpen: false,
+    setUpdateDetailsOpen: (open) => set({ updateDetailsOpen: open }),
     seenMacosUpdateRequirement: null,
     markMacosUpdateRequirementSeen: (minimumMacosVersion) => {
       void window.api.ui

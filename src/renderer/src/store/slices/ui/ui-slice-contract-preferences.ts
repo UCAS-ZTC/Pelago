@@ -248,8 +248,9 @@ export type UISlicePersistence = {
   // Ephemeral disclosure state; setUpdateStatus initializes it when the phase or error actionability changes.
   updateCardCollapsed: boolean
   setUpdateCardCollapsed: (collapsed: boolean) => void
-  updateReassuranceSeen: boolean
-  markUpdateReassuranceSeen: () => void
+  /** An available update waits in the title bar; its card shows only while this is true. */
+  updateDetailsOpen: boolean
+  setUpdateDetailsOpen: (open: boolean) => void
   seenMacosUpdateRequirement: string | null
   markMacosUpdateRequirementSeen: (minimumMacosVersion: string) => void
   /** True on the launch where the OSC 52 default-on migration overrode a persisted `false`. */

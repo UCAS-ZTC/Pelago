@@ -198,8 +198,7 @@
       "UpdateCard": {
         "05ad78a6d1": "Orca v{{value0}} is ready.",
         "6714206e5a": "Orca v{{value0}} is downloaded. Restart when you're ready.",
-        "7f1a4c9e02": "Your system package manager installed Orca, so update it from there — Orca cannot install this release itself.",
-        "93794ea932": "Orca v{{value0}} is downloading."
+        "7f1a4c9e02": "Your system package manager installed Orca, so update it from there — Orca cannot install this release itself."
       },
       "WorktreeJumpPalette": {
         "itemsAvailable_one": "{{count}} item available.",

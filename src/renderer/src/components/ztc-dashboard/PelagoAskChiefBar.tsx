@@ -17,8 +17,9 @@ import type { Bot } from '../../../../shared/bot-types'
 import { stopSendWithoutModel, toastBotSendFailure } from '../bots/bot-send-failure'
 import { dispatchPelagoDelegation, type PelagoOrgRpcTarget } from '../pelago-org/pelago-org-client'
 import { usePelagoOrgTerminology } from '../pelago-org/pelago-org-display'
+import { askChiefStartersInEveryLanguage } from './pelago-ask-chief-starters'
+import { deriveAskChiefDirectiveTitle } from './pelago-ask-chief-title'
 import {
-  deriveAskChiefDirectiveTitle,
   getAskChiefDraftSnapshot,
   getServerAskChiefDraftSnapshot,
   readAskChiefDraft,
@@ -152,7 +153,10 @@ export function PelagoAskChiefBar({
             return
           }
           if (submittedMode === 'dispatch') {
-            const title = deriveAskChiefDirectiveTitle(submittedText)
+            const title = deriveAskChiefDirectiveTitle(
+              submittedText,
+              askChiefStartersInEveryLanguage(t)
+            )
             await dispatchPelagoDelegation(
               {
                 toBot: chiefBot.id,

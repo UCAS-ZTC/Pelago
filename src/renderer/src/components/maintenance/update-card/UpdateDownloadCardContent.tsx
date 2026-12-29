@@ -1,117 +1,69 @@
 import { Minus } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
 import type { ChangelogData } from '../../../../../shared/updater/update-status-types'
 import { getReleaseNotesUrlForVersion } from '../../../../../shared/updater/release-channel'
 import { Button } from '../../ui/button'
 import { Progress } from '../../ui/progress'
 import { useTranslate } from '@/i18n/use-translate'
-import { localizedRelease } from '@/lib/release-note-language'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
-import { ReleaseSummary } from './ReleaseSummary'
 
-function isAnimatedGif(url: string | undefined): boolean {
-  return typeof url === 'string' && url.toLowerCase().endsWith('.gif')
-}
-
+/** Small on purpose: the news was read before the download began, and this card stays for minutes. */
 export function UpdateDownloadingContent({
   version,
   percent,
   changelog,
-  prefersReducedMotion,
-  mediaFailed,
-  mediaLoaded,
-  onMediaError,
-  onMediaLoad,
   onCollapse,
   showReleaseNotes
 }: {
   version: string
   percent: number
   changelog: ChangelogData | null
-  prefersReducedMotion: boolean
-  mediaFailed: boolean
-  mediaLoaded: boolean
-  onMediaError: () => void
-  onMediaLoad: () => void
   onCollapse: () => void
   showReleaseNotes: boolean
 }): React.JSX.Element {
   const t = useTranslate()
-  const { i18n } = useTranslation()
-  const release = changelog?.release
-  const words = release && localizedRelease(release, i18n.resolvedLanguage ?? i18n.language)
-  const releaseNotesUrl = release ? release.releaseNotesUrl : getReleaseNotesUrlForVersion(version)
-  const showMedia =
-    release?.mediaUrl && !mediaFailed && !(prefersReducedMotion && isAnimatedGif(release.mediaUrl))
+  const releaseNotesUrl =
+    changelog?.release.releaseNotesUrl ?? getReleaseNotesUrlForVersion(version)
   return (
-    <div className="flex flex-col gap-3 p-4">
+    <div className="flex flex-col gap-2 p-3">
       <div className="flex items-start justify-between gap-2">
-        {words ? (
-          <h3 className="text-sm font-semibold">
-            {t('updates.card.downloadingTitle', 'Downloading Pelago v{{version}}', { version })}
-          </h3>
-        ) : (
-          <h3 className="text-sm font-semibold">
-            {t('auto.components.UpdateCard.558842597d', 'Downloading Update')}
-          </h3>
-        )}
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-7 shrink-0 min-w-[44px] min-h-[44px] -m-2"
-          onClick={onCollapse}
-          aria-label={t('auto.components.UpdateCard.8acbdd3961', 'Minimize to status bar')}
-        >
-          <Minus className="size-3.5" />
-        </Button>
+        <h3 className="min-w-0 text-sm font-semibold break-words">
+          {t('updates.card.downloadingTitle', 'Downloading Pelago v{{version}}', { version })}
+        </h3>
+        <MinimizeButton onClick={onCollapse} />
       </div>
-      {showMedia && release?.mediaUrl && (
-        <div className="relative overflow-hidden rounded-md">
-          {!mediaLoaded && (
-            <div
-              className="w-full bg-muted/50 animate-pulse rounded-md"
-              style={{ aspectRatio: '16/9' }}
-            />
-          )}
-          <img
-            src={release.mediaUrl}
-            alt=""
-            className={`w-full rounded-md ${mediaLoaded ? '' : 'absolute inset-0'}`}
-            style={!mediaLoaded ? { visibility: 'hidden' } : undefined}
-            onError={onMediaError}
-            onLoad={onMediaLoad}
-          />
-        </div>
-      )}
-      {words ? (
-        <ReleaseSummary version={version} title={words.title} description={words.description} />
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          {t('auto.components.UpdateCard.93794ea932', 'Pelago v{{value0}} is downloading.', {
-            value0: version
-          })}
-        </p>
-      )}
-      {showReleaseNotes && releaseNotesUrl && (
-        <button
-          type="button"
-          className="text-xs text-muted-foreground underline hover:text-foreground self-start"
-          onClick={(event) => openAppHttpLink(releaseNotesUrl, { event })}
-        >
-          {release
-            ? t('auto.components.UpdateCard.aad383aecc', 'Release notes')
-            : t('auto.components.UpdateCard.44324ef542', 'Release notes')}
-        </button>
-      )}
-      <div className="flex flex-col gap-2 mt-1">
-        <Progress value={percent} className="h-1.5" />
-        <p className="text-xs text-muted-foreground">
+      <Progress value={percent} className="h-1.5" />
+      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+        <p className="tabular-nums">
           {t('auto.components.UpdateCard.downloadingPercent', 'Downloading... {{percent}}%', {
             percent
           })}
         </p>
+        {showReleaseNotes && releaseNotesUrl && (
+          <button
+            type="button"
+            className="underline hover:text-foreground"
+            onClick={(event) => openAppHttpLink(releaseNotesUrl, { event })}
+          >
+            {t('auto.components.UpdateCard.aad383aecc', 'Release notes')}
+          </button>
+        )}
       </div>
     </div>
+  )
+}
+
+function MinimizeButton({ onClick }: { onClick: () => void }): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      className="-m-2 size-7 min-h-[44px] min-w-[44px] shrink-0"
+      onClick={onClick}
+      aria-label={t('updates.card.minimize', 'Minimize')}
+    >
+      <Minus className="size-3.5" />
+    </Button>
   )
 }
 
@@ -130,22 +82,12 @@ export function UpdateReadyToInstallContent({
 }): React.JSX.Element {
   const t = useTranslate()
   return (
-    <div className="flex flex-col gap-3 p-4">
+    <div className="flex flex-col gap-2 p-3">
       <div className="flex items-start justify-between gap-2">
         <h3 className="text-sm font-semibold">
           {t('auto.components.UpdateCard.17412483da', 'Ready to Install')}
         </h3>
-        {!requiredByTeam && (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-7 shrink-0 min-w-[44px] min-h-[44px] -m-2"
-            onClick={onClose}
-            aria-label={t('auto.components.UpdateCard.8acbdd3961', 'Minimize to status bar')}
-          >
-            <Minus className="size-3.5" />
-          </Button>
-        )}
+        {!requiredByTeam && <MinimizeButton onClick={onClose} />}
       </div>
       <p className="text-sm text-muted-foreground">
         {requiredByOrca

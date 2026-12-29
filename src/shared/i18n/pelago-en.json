@@ -2340,10 +2340,23 @@
   "updates": {
     "card": {
       "availableTitle": "Pelago v{{version}} is available",
-      "downloadingTitle": "Downloading Pelago v{{version}}"
+      "downloadingTitle": "Downloading Pelago v{{version}}",
+      "close": "Close update details",
+      "minimize": "Minimize"
     },
     "installOnQuit": {
       "quit": "Quit Pelago"
+    },
+    "titleBar": {
+      "available": "v{{version}} available",
+      "availableShort": "Update",
+      "downloading": "Downloading {{percent}}%",
+      "ready": "Restart to update",
+      "waiting": "Update waiting",
+      "failed": "Update failed",
+      "openAvailable": "v{{version}} is available. See what is new and update",
+      "open": "Show update",
+      "dismiss": "Do not show this version again"
     }
   },
   "pelago": {
@@ -2626,7 +2639,13 @@
         "modeToggleAria": "Command delivery mode",
         "emptySubmitTip": "Enter a directive above to dispatch",
         "disabledNoMessageTooltip": "Enter a task instruction before dispatching.",
-        "finishSentence": "Finish the sentence first, then send it."
+        "finishSentence": "Finish the sentence first, then send it.",
+        "titleWriteDoc": "Document: ",
+        "titleCollectInfo": "Find out: ",
+        "titlePlanWeek": "Week plan: ",
+        "titleCodeTask": "Code change: ",
+        "titleSummary": "Done today: ",
+        "titleQuickChat": "Who does what: "
       },
       "sampleCardBadge": "Sample card",
       "bento": {
@@ -3605,7 +3624,8 @@
         "openEvidence": "See what this result is based on",
         "modelUsedLabel": "Model used: ",
         "modelWithTier": "{{model}} ({{tier}})",
-        "modelTierUpgraded": "upgraded from {{from}} to {{to}}"
+        "modelTierUpgraded": "upgraded from {{from}} to {{to}}",
+        "showDeliverableFileTitle": "Show in folder: {{path}}"
       },
       "role": {
         "chief": "Chief",
@@ -7084,6 +7104,11 @@
       "identityUseNameBtn": "Use this name",
       "identitySavingBtn": "Saving…",
       "identitySaveFailed": "Could not save this name for this project."
+    },
+    "needsYou": {
+      "moreFiles": "{{count}} more",
+      "openInOrganization": "Show on the organization page",
+      "resultRegion": "Result"
     }
   },
   "crashReport": {

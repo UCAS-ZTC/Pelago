@@ -487,7 +487,9 @@
   "updates": {
     "card": {
       "availableTitle": "Pelago v{{version}} 可以更新了",
-      "downloadingTitle": "正在下载 Pelago v{{version}}"
+      "downloadingTitle": "正在下载 Pelago v{{version}}",
+      "close": "收起更新内容",
+      "minimize": "收起"
     },
     "installOnQuit": {
       "quit": "退出 Pelago"
@@ -495,6 +497,17 @@
     "failure": {
       "rateLimitedInMinutes_one": "已达到 GitHub 速率限制。请约 {{count}} 分钟后重试",
       "rateLimitedInMinutesSignedOut_one": "已达到 GitHub 速率限制。请约 {{count}} 分钟后重试，或运行 `gh auth login`，以便 Pelago 使用你账户的更高限额。"
+    },
+    "titleBar": {
+      "available": "v{{version}} 可以更新",
+      "availableShort": "可以更新",
+      "downloading": "正在下载 {{percent}}%",
+      "ready": "重启就能更新",
+      "waiting": "更新在等待",
+      "failed": "更新没有完成",
+      "openAvailable": "v{{version}} 可以更新，点开看新内容",
+      "open": "查看更新",
+      "dismiss": "这个版本不再提醒"
     }
   },
   "auto": {
@@ -6278,7 +6291,13 @@
         "modeToggleAria": "派任务还是聊天",
         "emptySubmitTip": "请先写要做什么",
         "disabledNoMessageTooltip": "请先写要做什么。",
-        "finishSentence": "请先把这句话补充完整，再发送。"
+        "finishSentence": "请先把这句话补充完整，再发送。",
+        "titleWriteDoc": "写文档：",
+        "titleCollectInfo": "收集资料：",
+        "titlePlanWeek": "一周安排：",
+        "titleCodeTask": "改代码：",
+        "titleSummary": "今天的进展：",
+        "titleQuickChat": "大家在忙什么："
       },
       "sampleCardBadge": "示例卡片",
       "bento": {
@@ -7257,7 +7276,8 @@
         "openEvidence": "查看这个结果的依据",
         "modelUsedLabel": "使用的模型：",
         "modelWithTier": "{{model}}（{{tier}}）",
-        "modelTierUpgraded": "从{{from}}升级到{{to}}"
+        "modelTierUpgraded": "从{{from}}升级到{{to}}",
+        "showDeliverableFileTitle": "在文件夹里显示：{{path}}"
       },
       "role": {
         "chief": "总助",
@@ -10736,6 +10756,11 @@
       "identityUseNameBtn": "就用这个名字",
       "identitySavingBtn": "正在保存…",
       "identitySaveFailed": "未能为这个项目保存名字。"
+    },
+    "needsYou": {
+      "moreFiles": "还有 {{count}} 个文件",
+      "openInOrganization": "在组织架构里查看",
+      "resultRegion": "任务结果"
     }
   },
   "crashReport": {
