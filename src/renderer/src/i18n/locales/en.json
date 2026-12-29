@@ -28592,7 +28592,7 @@
   "bots": {
     "row": {
       "deleteTitle": "Delete {{name}}?",
-      "deleteDescription": "Its folder stays at {{path}}, with its soul and memory.",
+      "deleteDescription": "Their chats are closed and their scheduled tasks are deleted. Their files, role description and memory stay in {{path}}.",
       "deleteConfirm": "Delete bot",
       "rename": "Rename",
       "resume": "Resume bot",
@@ -29049,7 +29049,7 @@
       "tab": "Files"
     },
     "paused": {
-      "banner": "Paused. Nothing runs for you until you turn it back on.",
+      "banner": "Paused: no automatic work and no new tasks. You can still ask questions here; turn it back on to have work done.",
       "resume": "Resume"
     },
     "chat": {

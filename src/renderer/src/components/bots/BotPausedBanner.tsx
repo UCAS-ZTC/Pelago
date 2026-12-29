@@ -24,7 +24,7 @@ export function BotPausedBanner({ bot }: { bot: Bot }): React.JSX.Element {
     >
       <Pause className="size-4 shrink-0 text-status-warning" aria-hidden="true" />
       <p className="min-w-0 flex-1 font-medium text-foreground">
-        {t('bots.paused.banner', 'Paused. Nothing runs for you until you turn it back on.')}
+        {t('bots.paused.banner', 'Paused: no automatic work and no new tasks. You can still ask questions here; turn it back on to have work done.')}
       </p>
       <Button type="button" variant="outline" size="xs" disabled={resuming} onClick={resume}>
         {t('bots.paused.resume', 'Resume')}

@@ -1,11 +1,10 @@
-import { useTranslate } from '@/i18n/use-translate'
+import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { ChevronRight } from 'lucide-react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { openBotSettings } from '@/components/bots/bot-settings-open'
 import {
   BOT_MEMORY_UPDATED_COPY as COPY,
   botMemoryUpdatedRows,
-  botMemoryUpdatedSummary,
   type BotMemoryUpdatedNote,
   type BotMemoryUpdatedRow
 } from '../../../../shared/bots/bot-memory-updated-note'
@@ -44,6 +43,27 @@ function rowLabel(row: BotMemoryUpdatedRow, t: ReturnType<typeof useTranslate>):
   }
 }
 
+/** "Memory updated · 1 added", in the reader's language; the phone reads the English of the shared file. */
+export function memoryUpdatedWords(note: BotMemoryUpdatedNote, t: Translate): string {
+  const { added, removed, topics, otherChanges } = note
+  const parts = [
+    ...(added.length > 0
+      ? [t('components.native-chat.memoryUpdated.addedCount', '{{count}} added', { count: added.length })]
+      : []),
+    ...(removed.length > 0
+      ? [t('components.native-chat.memoryUpdated.removedCount', '{{count}} removed', { count: removed.length })]
+      : []),
+    ...(topics.length + otherChanges > 0
+      ? [
+          t('components.native-chat.memoryUpdated.changedCount', '{{count}} changed', {
+            count: topics.length + otherChanges
+          })
+        ]
+      : [])
+  ]
+  return [t('components.native-chat.memoryUpdated.title', 'Memory updated'), ...parts].join(' \u00b7 ')
+}
+
 export function NativeChatMemoryUpdatedRow({
   note
 }: {
@@ -53,7 +73,7 @@ export function NativeChatMemoryUpdatedRow({
   return (
     <Collapsible className="min-w-0 max-w-full">
       <CollapsibleTrigger variant="chat">
-        <span className="min-w-0">{botMemoryUpdatedSummary(note)}</span>
+        <span className="min-w-0">{memoryUpdatedWords(note, t)}</span>
         <ChevronRight
           aria-hidden
           className="mt-1 size-3.5 shrink-0 transition-transform duration-150 group-data-[state=open]:rotate-90 motion-reduce:transition-none"

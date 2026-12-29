@@ -23,7 +23,7 @@ export function useDeleteBot(bot: Bot): () => Promise<boolean> {
       title: t('bots.row.deleteTitle', 'Delete {{name}}?', { name: bot.name }),
       description: t(
         'bots.row.deleteDescription',
-        'Its folder stays at {{path}}, with its soul and memory.',
+        'Their chats are closed and their scheduled tasks are deleted. Their files, role description and memory stay in {{path}}.',
         { path: home?.folderPath ?? botFolderDisplay(bot.folder) }
       ),
       confirmLabel: t('bots.row.deleteConfirm', 'Delete bot'),

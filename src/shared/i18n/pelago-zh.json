@@ -5567,6 +5567,12 @@
       "automationRun": {
         "waitOver": "已结束",
         "reminded": "已提醒"
+      },
+      "memoryUpdated": {
+        "title": "记忆已更新",
+        "addedCount": "新增 {{count}} 条",
+        "removedCount": "删掉 {{count}} 条",
+        "changedCount": "改动 {{count}} 处"
       }
     },
     "onboarding": {

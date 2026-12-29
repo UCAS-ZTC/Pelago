@@ -1639,6 +1639,12 @@
       "automationRun": {
         "waitOver": "Ended",
         "reminded": "Reminded"
+      },
+      "memoryUpdated": {
+        "title": "Memory updated",
+        "addedCount": "{{count}} added",
+        "removedCount": "{{count}} removed",
+        "changedCount": "{{count}} changed"
       }
     },
     "terminalPane": {

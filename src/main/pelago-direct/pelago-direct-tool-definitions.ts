@@ -201,11 +201,7 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
       type: 'object',
       properties: {
         command: { type: 'string', description: 'Shell command string to execute.' },
-        purpose: {
-          type: 'string',
-          description:
-            'One short sentence in the language of the user: what this command does for them and why it is needed, without technical words. Whoever is asked to approve the command reads it first.'
-        },
+        purpose: { type: 'string', description: 'One short sentence in the language of the user: what this command does for them and why it is needed, without technical words. Whoever is asked to approve the command reads it first.' },
         cwd: { type: 'string', description: 'Optional relative working subdirectory.' },
         timeout_ms: { type: 'integer', description: 'Timeout in ms (default 30000, max 300000).' }
       },
