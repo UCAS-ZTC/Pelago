@@ -115,7 +115,7 @@ describe('Governed `bot model` & `bot configure` single-command allowlist', () =
           `tool policy allow (${permissionMode}): ${command}`
         ).toBe('allow')
 
-        // Non-owner or non-bot sessions must still ask!
+        // Non-owner or non-bot sessions must still ask, except to look at the list of models.
         expect(
           classifyDirectToolPolicy(
             'run_shell',
@@ -129,7 +129,7 @@ describe('Governed `bot model` & `bot configure` single-command allowlist', () =
             { command },
             { ...BASE_POLICY_CTX, permissionMode, isBotSession: false, actsForOwner: true }
           ).decision
-        ).toBe('ask')
+        ).toBe(command.includes('catalog') ? 'allow' : 'ask')
       }
 
       // Execution governance passes in Mode A (`balanced`) and Mode B (`autonomous`) so backend RPC governance runs.

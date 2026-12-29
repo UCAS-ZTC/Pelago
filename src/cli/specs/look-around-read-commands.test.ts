@@ -10,15 +10,17 @@ const commands = COMMAND_SPECS.map((spec) => spec.path.join(' '))
 const SHOWS = /^(?:list|show|print|display|read|get|inspect|search|find|describe|view)\b/i
 
 /** Whole groups the owner is asked about: what they show is private, or belongs to a program on the screen. */
-const PRIVATE_OR_ON_SCREEN = new Set([
-  ...['gmail', 'calendar', 'drive', 'docs', 'sheets', 'clipboard', 'account', 'auth', 'artifacts'],
-  ...['browser', 'tab', 'cookie', 'storage', 'network', 'console', 'intercept', 'extension', 'get', 'find'],
-  ...['computer', 'emulator', 'terminal', 'pair', 'speech', 'environment', 'profile', 'serve', 'vm'],
-  // Sessions and messages of other agents; employees have their own tools for these.
-  ...['agent', 'orchestration', 'search'],
-  // For people who set Pelago up or write plugins, not for work an employee does.
-  ...['agent-context', 'jira', 'mcp', 'plugin', 'ports', 'workspace', 'google', 'host']
-])
+const PRIVATE_OR_ON_SCREEN = new Set(
+  [
+    'gmail calendar drive docs sheets clipboard account auth artifacts',
+    'browser tab cookie storage network console intercept extension get find',
+    'computer emulator terminal pair speech environment profile serve vm',
+    // Sessions and messages of other agents; employees have their own tools for these.
+    'agent orchestration search',
+    // For people who set Pelago up or write plugins, not for work an employee does.
+    'agent-context jira mcp plugin ports workspace google host'
+  ].flatMap((groups) => groups.split(' '))
+)
 /** Single commands that sound like a view but do something, or show what came from outside. */
 const ASKS = new Set([
   'bot google-setup show',
