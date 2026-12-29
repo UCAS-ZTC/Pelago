@@ -225,23 +225,11 @@ export function codexStructuredLaunchPart(
         // A token this app's tool relay issued for this run ends with it, so the agent does too.
         ...(tools.appBound ? { appBoundGrants: true as const } : {}),
         // Before the user's args: a later -c table replaces this one, so their hooks.state wins.
-        // Model Fabric appends provider/login overrides last so CODEX_HOME/config.toml cannot hijack OPENAI_BASE_URL.
+        // `withManagedCodexProvider` adds the gateway's provider once its address is known.
         args: [
           ...prefixArgs,
           ...codexOrcaHooksOffArgs(codexHome),
           ...args,
-          ...(basis.modelFabricManaged
-            ? [
-                '-c',
-                'model_provider=openai',
-                '-c',
-                'forced_login_method=api',
-                '--disable',
-                'responses_websockets',
-                '--disable',
-                'responses_websockets_v2'
-              ]
-            : []),
           'app-server'
         ],
         codexHome: accountHome.path,

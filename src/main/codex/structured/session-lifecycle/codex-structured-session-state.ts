@@ -39,6 +39,8 @@ export type CodexStructuredLaunch = CodexBotLaunchOptions & {
   args: string[]
   cwd: string
   codexHome: string | null
+  /** See `withManagedCodexProvider`. */
+  modelProvider?: string
   resumeThreadId: string | null
   /** Replace an unsaved thread created by this session; never supersede a proven resume. */
   supersedeIfUnsaved?: boolean

@@ -94,6 +94,8 @@ export async function openCodexThread(
     permissionPolicy?: CodexStructuredPermissionPolicy
     /** Avoid a duplicate base prompt caused by switching models on the first turn. */
     model?: string
+    /** Set for a model of the Model Routing Center; a thread saved with another provider moves to it. */
+    modelProvider?: string
     threadConfig?: Record<string, unknown>
     commandEnv?: Record<string, string>
     developerInstructions?: string
@@ -134,7 +136,10 @@ export async function openCodexThread(
     // Omitting model preserves the resumed thread's model, provider and effort.
     const resumeParams = {
       threadId: resumeThreadId,
-      ...threadSettings
+      ...threadSettings,
+      ...(launch.modelProvider && launch.model
+        ? { model: launch.model, modelProvider: launch.modelProvider }
+        : {})
     }
     const requestResume = (): Promise<unknown> => {
       throwIfSignalAborted(signal)
