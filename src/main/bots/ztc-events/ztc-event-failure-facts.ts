@@ -9,6 +9,7 @@ import { quietBotResultText } from '../../../shared/bot-quiet-result'
 import { sanitizePelagoUserText } from '../../../shared/i18n/pelago-brand-copy'
 import type { EventWordsLocale } from '../../../shared/ztc-events/ztc-event-result-words'
 import type { FailedTaskFacts } from '../../../shared/ztc-events/ztc-event-wake-message'
+import { withoutResultBlock } from '../../../shared/ztc-events/ztc-result-block'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { resolveBriefingLocale } from '../pelago-org/pelago-delegation-briefing-copy'
 import { resolveActiveOrgPreambleLocale } from '../ztc-shared/ztc-shared-topics-preamble'
@@ -16,7 +17,7 @@ import { resolveActiveOrgPreambleLocale } from '../ztc-shared/ztc-shared-topics-
 /** The start of what was said; empty for an employee who had nothing to report, so that rules and
  *  chat apps never pass on the code for staying silent. */
 export function startOfReply(text: string): string {
-  return quietBotResultText(text).slice(0, 500)
+  return withoutResultBlock(quietBotResultText(text)).slice(0, 500)
 }
 
 /** A failed turn always says why, or where to look when no reason was recorded. */

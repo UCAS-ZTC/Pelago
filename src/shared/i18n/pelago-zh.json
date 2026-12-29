@@ -1784,7 +1784,11 @@
         "failedSome_one": "无法恢复：{{total}} 个中的 {{count}} 个",
         "resumedMany_one": "已恢复 {{count}} 个智能体",
         "needYou_one": "{{count}} 个需要你",
-        "resumedCount_one": "已恢复 {{count}} 个"
+        "resumedCount_one": "已恢复 {{count}} 个",
+        "stoppedOn_other": "{{machine}} 上有 {{count}} 项工作中断了",
+        "stoppedUpdate_other": "Pelago 更新时有 {{count}} 项工作中断了",
+        "stoppedRestart_other": "Pelago 关闭时有 {{count}} 项工作中断了",
+        "promptsNotResent": "点“恢复”会接着做，不会重新发送你的消息"
       },
       "ManagedSignInGate": {
         "invalidTitle": "组织策略错误",
@@ -4164,7 +4168,7 @@
   "queueBatch": {
     "changed": "排队消息已变化，请确认最新消息后重试。",
     "stopping": "请等待代理停止后再发送排队消息。",
-    "working": "请等待代理完成当前回复后再发送队列。",
+    "working": "等当前回复完成后，会按顺序发送。",
     "unavailable": "请等待会话就绪后再发送队列。",
     "prompt": "请先回复当前待处理请求后再发送队列。",
     "editing": "请先完成排队消息的编辑后再发送。",
@@ -4947,7 +4951,10 @@
         "deny": "拒绝"
       },
       "notices": {
-        "harnessSwitched": "已从 {{from}} 切换至 {{to}}"
+        "harnessSwitched": "已从 {{from}} 切换至 {{to}}",
+        "restartContinued": "重启后 Pelago 已让工作继续，没有重新发送你的消息",
+        "restartContinueUnconfirmed": "重启后 Pelago 已要求继续，但不能确定是否真的继续了。请先看最新回复，再发送下一条消息",
+        "restartNotConnected": "重启后 Pelago 没能重新连上这个聊天，所以工作没有继续"
       },
       "harnessSwitch": {
         "switchTo": "切换至 {{agent}}",
@@ -4958,10 +4965,31 @@
         "claudeBackgroundSessionOwned": "Claude 已在后台会话中运行此对话；如需在此继续，请使用 `claude agents` 找到并停止该会话（这会中断其当前工作）。",
         "autoPermissionUnavailable": "{{agent}} 在此电脑或账户上不支持“替我批准”。请选择其他权限模式，然后重试你的消息。",
         "sessionBackendChanged": "Antigravity 当前的登录状态已变更，因此本次聊天将在包含先前消息的新对话中继续。",
-        "sessionRestoredWithHistory": "{{agent}} 无法重新打开先前的会话，因此本次聊天将在包含先前消息的新对话中继续。"
+        "sessionRestoredWithHistory": "{{agent}} 无法重新打开先前的会话，因此本次聊天将在包含先前消息的新对话中继续。",
+        "attachmentInvalid": "这条消息里的附件发送不了",
+        "queueFull": "排队的消息太多，这条没有发送",
+        "writeFailed": "Pelago 没能把这条消息送到，所以没有发送",
+        "cancelled": "这条消息在开始处理前已撤回",
+        "couldNotStopTheAgent": "没能停下来",
+        "answerUnconfirmed": "你的回答已记录，但还没确认收到",
+        "commandAfterAnswer": "请先回答上面的问题或审批，再运行 /{{command}}"
       },
       "writeNotice": {
-        "goalsDisabled": "此智能体的配置中已关闭“目标”功能，因此未更改目标。"
+        "goalsDisabled": "此智能体的配置中已关闭“目标”功能，因此未更改目标。",
+        "notDoneStop": "没能停下来",
+        "restartFailed": "没能重新启动",
+        "sendOutcomeLost": "不能确定消息是否送到。请看一下聊天，需要时重新发送",
+        "unreachable": "暂时连接不上",
+        "agentStarting": "还在启动",
+        "waitForStart": "请等启动完成",
+        "turnActive": "还在回复",
+        "waitForTurn": "请等回复完成，或先停止",
+        "promptPending": "正在等你回答问题或审批",
+        "optionRejected": "这项设置没有被接受",
+        "agentRefused": "这个请求被拒绝了",
+        "agentStillWorking": "还在工作",
+        "clearAfterAnswer": "请先回答上面的问题或审批，再运行 /clear",
+        "compactAfterAnswer": "请先回答上面的问题或审批，再运行 /compact"
       },
       "taskList": {
         "progress_one": "已完成 {{completed}}/{{count}} 项任务"
@@ -4973,7 +5001,8 @@
       },
       "composer": {
         "botCount_one": "{{count}} 位员工",
-        "fileCount_one": "{{count}} 个文件"
+        "fileCount_one": "{{count}} 个文件",
+        "sentNotConfirmed": "已发送，还没确认收到"
       },
       "tool": {
         "runRead_one": "已读取 {{count}} 个文件",
@@ -5005,7 +5034,8 @@
         "byteCount_one": "{{count}} 字节"
       },
       "status": {
-        "waitingFor": "正在等待 {{agent}}…"
+        "waitingFor": "正在等待 {{agent}}…",
+        "responding": "正在回复"
       },
       "backgroundTasks": {
         "countAgents_one": "{{count}} 个智能体",
@@ -5059,7 +5089,12 @@
       },
       "queuedMessages": {
         "sendAll": "全部发送",
-        "queuedCount_one": "{{count}} 条排队中"
+        "queuedCount_one": "{{count}} 条排队中",
+        "steerHint": "现在就发，不等当前回复完成",
+        "interruptHint": "停止当前回复，马上发送这条",
+        "pausedSendFailedWaiting": "没能发送。等当前回复完成后，点“发送”重试",
+        "editChangedPrompt": "你编辑时这条消息已更改。回答上面的问题后，你编辑的内容会出现在输入框里",
+        "editGonePrompt": "这条消息已发送或移除。回答上面的问题后，你编辑的内容会出现在输入框里"
       },
       "workers": {
         "stopHelperUnconfirmed": "Pelago 无法确认 {{agent}} 的助手进程是否已停止。"
@@ -5115,7 +5150,23 @@
       "revokeToolPermissionsSuccess_one": "已撤回本会话的 {{count}} 项工具授权。",
       "revokeToolPermissionsSuccess_other": "已撤回本会话的 {{count}} 项工具授权。",
       "revokeToolPermissionsEmpty": "当前会话没有可撤回的工具授权。",
-      "revokeToolPermissionsFailed": "无法撤回工具授权。"
+      "revokeToolPermissionsFailed": "无法撤回工具授权。",
+      "stop": "停止",
+      "context": {
+        "unavailable": "暂时不知道上下文用量，下次回复后会显示"
+      },
+      "interruptedContinue": {
+        "explanation": "继续后，会先检查上一步是否已经完成",
+        "usageLimitExplanation": "从中断的地方继续。请在额度重置后使用"
+      },
+      "drop": {
+        "subtitle": "文件会附在消息里"
+      },
+      "state": {
+        "loading": {
+          "subtitle": "正在读取聊天记录"
+        }
+      }
     },
     "onboarding": {
       "flow": {

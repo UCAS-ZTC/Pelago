@@ -30,6 +30,7 @@ describe('failure facts', () => {
     expect(startOfReply('NO_REPLY')).toBe('')
     expect(startOfReply('Checked the inbox.\nNO_REPLY')).toBe('Checked the inbox.')
     expect(startOfReply('x'.repeat(900))).toHaveLength(500)
+    expect(startOfReply('Done.\n```orca-result\n{"ok":true}\n```')).toBe('Done.')
   })
 
   it('says who does a failed task, what it asks for and how it last went', () => {

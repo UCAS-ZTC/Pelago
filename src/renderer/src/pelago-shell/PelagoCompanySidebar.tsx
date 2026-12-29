@@ -176,7 +176,8 @@ export function PelagoCompanySidebar({
   } = usePelagoWorkingSidebarStability({
     items: flatSortedBots,
     liveWorkingIds: liveWorkingBotIds,
-    activeItemId: activeView === 'terminal' ? activeBotId : null
+    // An employee who is only open is not at work, so the open row is not kept in the list.
+    activeItemId: null
   })
 
   const navAndClose = (action: () => void) => {

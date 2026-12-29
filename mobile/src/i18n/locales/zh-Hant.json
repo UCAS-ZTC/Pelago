@@ -5838,7 +5838,8 @@
       "newWorkspaceDidNotStart": "新工作區及其代理未在 {{seconds}} 秒內啟動。",
       "chatDidNotTakeRun": "代理的聊天未在 {{seconds}} 秒內接收此執行。",
       "terminalDidNotStart": "代理的終端機未在 {{seconds}} 秒內啟動。",
-      "runCancelled": "在 Orca 確認其完成之前已取消。"
+      "runCancelled": "在 Orca 確認其完成之前已取消。",
+      "stopped": "還沒做完就被停止了。"
     },
     "botTarget": {
       "fieldLabel": "機器人或專案",
