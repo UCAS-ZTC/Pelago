@@ -22,7 +22,7 @@ import {
   isProtectedDirectRead,
   readableFolders
 } from '../pelago-direct/pelago-direct-plain-read'
-import { isStrictReadOnlyShellCommand } from '../pelago-direct/pelago-direct-readonly-shell'
+import { isStrictReadOnlyShellCommand, PRINTING_CMDS } from '../pelago-direct/pelago-direct-readonly-shell'
 import { isPlainFilter } from './employee-shell-filters'
 import { searchedPlaces } from './employee-shell-searches'
 
@@ -33,7 +33,6 @@ type LookScope = DirectReadScope & {
 
 const LISTS = new Set(['ls', 'dir', 'gci', 'get-childitem', 'tree'])
 const SHOWS = new Set(['cat', 'type', 'gc', 'get-content', 'head', 'tail'])
-const SAYS = new Set(['echo', 'write-output', 'write-host'])
 const GOES = new Set(['cd', 'set-location'])
 /** A switch that names nothing: no path, no program, no output file. */
 const PLAIN_SWITCH_RE = /^(?:-{1,2}[a-z][a-z-]*(?:=\d+)?|-\d+|\d+|\/[a-z])$/i
@@ -110,7 +109,7 @@ function lookPart(
       : null
   }
   const program = first.text.toLowerCase().replace(/\.exe$/, '')
-  if (SAYS.has(program)) {
+  if (PRINTING_CMDS.has(program)) {
     return { folder, paths: [] }
   }
   // PowerShell reads `a,b` as two files: each of them has to be one that may be seen.

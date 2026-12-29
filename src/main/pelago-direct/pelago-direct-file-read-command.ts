@@ -2,7 +2,7 @@
 // sandbox, and asking the owner about a plain read is noise, so the model is sent to the matching file tool.
 import { posix } from 'node:path'
 import { tokenizeStrictSingleCommand } from './pelago-direct-command-tokenizer'
-import { isStrictReadOnlyShellCommand } from './pelago-direct-readonly-shell'
+import { isStrictReadOnlyShellCommand, PRINTING_CMDS } from './pelago-direct-readonly-shell'
 
 export type DirectFileReadTool = 'list_files' | 'read_file' | 'grep'
 
@@ -69,7 +69,7 @@ export function directFileToolRedirectReason(tool: DirectFileReadTool): string {
 }
 
 /** Changes nothing and tells nothing: the way people start or label a row of commands. */
-const FILLER_COMMANDS: ReadonlySet<string> = new Set(['cd', 'set-location', 'echo', 'write-output', 'write-host'])
+const FILLER_COMMANDS: ReadonlySet<string> = new Set(['cd', 'set-location', ...PRINTING_CMDS])
 
 /** For `git status; type src\price.js; type package.json`: how to look at each thing without asking anybody.
  *  Null when one part is more than a look. Nothing of it is run, so a split inside quotes only means null. */
@@ -93,11 +93,13 @@ export function chainedReadsRedirectReason(
     } else if (/^git remote (?:-v|--verbose)$/i.test(part)) {
       // Its addresses may carry a password; the names are enough to go on with.
       alone.push('`git remote`')
+    } else if (
+      FILLER_COMMANDS.has(tokenizeStrictSingleCommand(part)?.[0]?.text.toLowerCase() ?? '')
+    ) {
+      continue
     } else if (isStrictReadOnlyShellCommand(part, { actsForOwner: scope.actsForOwner })) {
       alone.push(`\`${part}\``)
-    } else if (
-      !FILLER_COMMANDS.has(tokenizeStrictSingleCommand(part)?.[0]?.text.toLowerCase() ?? '')
-    ) {
+    } else {
       return null
     }
   }

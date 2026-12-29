@@ -9,6 +9,8 @@ import {
 export { READONLY_GIT_NEGATIVE_PATHSPECS }
 
 const ZERO_ARG_READONLY_CMDS = new Set(['pwd', 'whoami', 'hostname'])
+/** Only print the words behind them; the splitter takes no variable, no redirect and no second command. */
+export const PRINTING_CMDS: ReadonlySet<string> = new Set(['echo', 'write-output', 'write-host'])
 /** Looking at the clock. More than a format after `date` could set it, and the strict word splitter takes no
  *  `%` in quotes, so the whole command is matched. */
 const CLOCK_READ_RE =
@@ -70,6 +72,9 @@ export function isStrictReadOnlyShellCommand(
   const cmd = tokens[0]?.text.toLowerCase() ?? ''
   if (ZERO_ARG_READONLY_CMDS.has(cmd)) {
     return tokens.length === 1
+  }
+  if (PRINTING_CMDS.has(cmd)) {
+    return options?.actsForOwner !== false
   }
   if (cmd !== 'git' && cmd !== 'git.exe') {
     return false
