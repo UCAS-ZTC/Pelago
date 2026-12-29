@@ -57,6 +57,8 @@ export type DirectToolDispatchContext = DirectReadSandboxOptions &
     isBotHomeSession?: boolean
     hasBoundPersona?: boolean
     isStructuredWorkerSession?: boolean
+    /** Judged for an employee on another engine, which runs the action itself. */
+    onOtherEngine?: boolean
     actsForOwner?: boolean
     allowAutonomousA2a?: boolean
     emitApprovalWaitNotice?: (message: string, approvalNotice?: PelagoApprovalNotice) => void

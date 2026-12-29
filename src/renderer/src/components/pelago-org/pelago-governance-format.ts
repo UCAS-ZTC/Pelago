@@ -7,7 +7,7 @@ import {
   type PelagoGovernanceAuditRecord,
   type PelagoGovernanceProposalRecord
 } from '../../../../shared/ztc-bots/pelago-governance-contract'
-import { approvalRequestLabel, approvalRequestTarget } from './pelago-approval-copy'
+import { approvalRequestLabel, approvalRequestTarget, otherEngineReason } from './pelago-approval-copy'
 import {
   extractGovernanceDetailHint,
   parseGovernanceJsonObject,
@@ -265,7 +265,7 @@ export function formatGovernanceReason(
           'Undone over a later change (that version was backed up first).'
         )
   }
-  return trimmed
+  return otherEngineReason(trimmed, t) ?? trimmed
 }
 
 export function isAuditEntryIrreversible(entry: PelagoGovernanceAuditRecord): boolean {

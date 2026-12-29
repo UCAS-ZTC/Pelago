@@ -8,9 +8,9 @@ import { isGitCommitShellCommand } from '../bots/pelago-org/pelago-exec-git-roll
 import { classifyA2aDelegateGovernanceGate } from './pelago-direct-a2a-governance'
 import {
   isSafeIsolatedWorkerCheckCommand,
-  isSafeSingleGovernedBotCommand,
   isSafeSingleStructuredWorkerCommand
 } from './pelago-direct-bot-report-command'
+import { isGovernedBotCommand } from './pelago-direct-bot-text-file'
 import {
   BOT_COMMAND_REWRITE_REASON,
   isRewritableBotCommand,
@@ -66,16 +66,18 @@ export type ExecutionGovernanceDecision =
       preview: string
     }
 
-function buildShellGovernanceProposal(
+export function buildShellGovernanceProposal(
   rawCmd: string,
   isIsolatedCommit: boolean,
-  scope: DirectReadScope
+  scope: DirectReadScope & { onOtherEngine?: boolean }
 ): ExecutionGovernanceDecision {
-  const redirect = plainLookRedirectReason(rawCmd, { ...scope, folders: readableFolders(scope) })
+  const redirect = scope.onOtherEngine
+    ? null
+    : plainLookRedirectReason(rawCmd, { ...scope, folders: readableFolders(scope) })
   if (redirect) {
     return { mode: 'deny', reason: redirect }
   }
-  if (isEmployeeHome(scope.launchDirectory) && isOwnFileDeleteCommand(rawCmd, scope)) {
+  if (!scope.onOtherEngine && isEmployeeHome(scope.launchDirectory) && isOwnFileDeleteCommand(rawCmd, scope)) {
     return { mode: 'deny', reason: OWN_FILE_DELETE_REDIRECT_REASON }
   }
   if (isIsolatedCommit) {
@@ -149,6 +151,8 @@ export function classifyExecutionGovernanceGate(input: {
   vaultSecrets?: readonly string[]
   platform?: NodeJS.Platform
   readOnlyMode?: ReadOnlySessionMode | null
+  /** The employee runs on Antigravity or Codex: it has no native tools a refusal could send it to. */
+  onOtherEngine?: boolean
 }): ExecutionGovernanceDecision {
   // Engineering Mode personal IDE chats are governed by standard user IDE controls, not Company bot governance.
   if (!input.isCompanyBot) {
@@ -283,9 +287,10 @@ export function classifyExecutionGovernanceGate(input: {
   ) {
     return { mode: 'pass' }
   }
-  const redirect =
-    workflowCommandRedirect(rawCmd, input.sessionId) ??
-    (isRewritableOwnCliRead(rawCmd, input) ? OWN_CLI_READ_REWRITE_REASON : null)
+  const redirect = input.onOtherEngine
+    ? null
+    : (workflowCommandRedirect(rawCmd, input.sessionId) ??
+      (isRewritableOwnCliRead(rawCmd, input) ? OWN_CLI_READ_REWRITE_REASON : null))
   if (redirect) {
     return { mode: 'deny', reason: redirect }
   }
@@ -303,14 +308,14 @@ export function classifyExecutionGovernanceGate(input: {
     (!isIsolatedWorkerTestExecutionCommand(rawCmd) ||
       (input.permissionMode !== 'ask' && !sessionHasFileWrites))
   if (
-    isSafeSingleGovernedBotCommand(rawCmd) ||
+    isGovernedBotCommand(rawCmd, input) ||
     (input.isStructuredWorkerSession && isSafeSingleStructuredWorkerCommand(rawCmd)) ||
     allowWorkerCheck ||
     input.permissionMode === 'full-access'
   ) {
     return { mode: 'pass' }
   }
-  if (isRewritableBotCommand(rawCmd)) {
+  if (!input.onOtherEngine && isRewritableBotCommand(rawCmd)) {
     return { mode: 'deny', reason: BOT_COMMAND_REWRITE_REASON }
   }
   return buildShellGovernanceProposal(rawCmd, isIsolatedCommit, input)

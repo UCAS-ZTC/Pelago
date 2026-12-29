@@ -10,11 +10,13 @@ import {
   matchGovernedOwnAutomationCommand
 } from './pelago-direct-bot-automation-command'
 import { matchGovernedBotModelOrConfigureCommand } from './pelago-direct-bot-model-command'
+import { matchGovernedToolCommand } from './pelago-direct-engine-commands'
 import { isSafeLocalGitCommitCommand } from './pelago-direct-git-commit-command'
 import {
   matchGovernedWorkspaceOrOrchestrationCommand,
   matchIsolatedWorkerCheckTokens,
-  type GovernedFlagSpec as FlagSpec
+  type GovernedFlagSpec as FlagSpec,
+  type GovernedParsedToken
 } from './pelago-direct-worker-command'
 
 const REPORT_SPEC: FlagSpec = {
@@ -168,9 +170,13 @@ function matchGovernedCommand(
   allowDelegationOps: boolean
 ): boolean {
   const tokens = parseGovernedTokens(rawCommand)
-  if (!tokens || tokens.length < 3) {
-    return false
-  }
+  return tokens !== null && matchGovernedTokens(tokens, allowDelegationOps)
+}
+
+export function matchGovernedTokens(
+  tokens: readonly GovernedParsedToken[],
+  allowDelegationOps: boolean
+): boolean {
   const [bin, group, sub] = tokens
   if (!bin || !group || !sub || bin.wasQuoted || group.wasQuoted || sub.wasQuoted) {
     return false
@@ -198,6 +204,9 @@ function matchGovernedCommand(
   }
   if (!allowDelegationOps) {
     return false
+  }
+  if (matchGovernedToolCommand(tokens)) {
+    return true
   }
   if (sub.text === 'dispatch') {
     return validateFlags(tokens, 3, DISPATCH_SPEC, true)

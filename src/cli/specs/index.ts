@@ -27,6 +27,7 @@ import { BOT_COMMAND_SPECS } from './bot'
 import { ZTC_BOT_CARDS_COMMAND_SPECS } from './ztc-bot-cards'
 import { ZTC_BOT_SHARED_COMMAND_SPECS } from './ztc-bot-shared'
 import { ZTC_EVENT_COMMAND_SPECS } from './ztc-events'
+import { PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS } from './pelago-employee-tools'
 import { PELAGO_ORG_COMMAND_SPECS } from './pelago-org'
 import { PELAGO_MODEL_COMMAND_SPECS } from './pelago-model'
 import { PELAGO_ARTIFACT_COMMAND_SPECS } from './pelago-artifacts'
@@ -89,6 +90,7 @@ export const COMMAND_SPECS: CommandSpec[] = [
   ...ZTC_BOT_CARDS_COMMAND_SPECS,
   ...ZTC_BOT_SHARED_COMMAND_SPECS,
   ...ZTC_EVENT_COMMAND_SPECS,
+  ...PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS,
   ...PELAGO_ORG_COMMAND_SPECS,
   ...PELAGO_MODEL_COMMAND_SPECS,
   ...PELAGO_ARTIFACT_COMMAND_SPECS,

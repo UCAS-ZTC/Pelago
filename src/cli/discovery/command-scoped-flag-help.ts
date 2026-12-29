@@ -14,6 +14,7 @@ const TITLE_FLAG_HELP: Record<string, string> = {
   'terminal create': TERMINAL_TAB_TITLE_HELP,
   'terminal rename': TERMINAL_TAB_TITLE_HELP,
   'bot card upsert': '--title <text>         Title of the card',
+  'bot doc write': '--title <text>         Title above the text of a Word document',
   'bot artifact extract': '--title <text>         Title of the result (default: the source name)',
   'bot artifact verify': '--title <text>         Title of the result',
   'bot create': "--title <text>         The bot's job title",

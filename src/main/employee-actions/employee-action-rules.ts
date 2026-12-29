@@ -1,0 +1,229 @@
+// The one answer to what an employee on another engine wants to do. The rules are Pelago Direct's own: the same
+// permission check and the same company rules are asked about the same action. Only what they say to a model
+// that has file tools ("use read_file instead") is answered here, since another engine has none.
+import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
+import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
+import {
+  BOT_COMMAND_REWRITE_REASON,
+  isRewritableBotCommand
+} from '../pelago-direct/pelago-direct-bot-command-rewrite'
+import { isEmployeeToolCommand } from '../pelago-direct/pelago-direct-engine-commands'
+import {
+  classifyExecutionGovernanceGate,
+  type ExecutionGovernanceDecision
+} from '../pelago-direct/pelago-direct-governance-policy'
+import type { PelagoDirectMcpToolMeta } from '../pelago-direct/pelago-direct-mcp-schema'
+import {
+  isRewritableOwnCliRead,
+  OWN_CLI_READ_REWRITE_REASON
+} from '../pelago-direct/pelago-direct-own-cli-read'
+import type { DirectReadScope } from '../pelago-direct/pelago-direct-plain-read'
+import type { PelagoDirectPermissionMode } from '../pelago-direct/pelago-direct-tool-definitions'
+import { classifyDirectToolPolicy } from '../pelago-direct/pelago-direct-tool-policy'
+import type { EmployeeAction } from './employee-action'
+import {
+  deletedOwnFiles,
+  isFilteredOwnView,
+  hostGovernedCommand,
+  pathInFolders,
+  shellLook,
+  showsFilesOfGit
+} from './employee-shell-looks'
+
+export type EmployeeActionScope = DirectReadScope & {
+  governancePolicy: PelagoGovernancePolicy
+  permissionMode: PelagoDirectPermissionMode
+  /** A step of a workflow in a separate copy of the project, which Pelago Direct treats as a worker's. */
+  isIsolatedStep: boolean
+  isIsolatedGitWorktree?: boolean
+  webAccessPolicy?: PelagoWebAccessPolicy
+  secrets?: readonly string[]
+  platform?: NodeJS.Platform
+  /** The engine and its start, so that an approval of a tool ends when the engine starts again. */
+  engine: string
+  generation: string
+}
+
+/** One step for the rules: the native tool it amounts to. */
+export type EmployeeToolCall = {
+  tool: string
+  args: Record<string, unknown>
+  mcpMeta?: PelagoDirectMcpToolMeta
+}
+
+export type EmployeeActionVerdict =
+  /** `opens`: files whose real place must still be looked up before it runs. `call` when a tool does it. */
+  | { answer: 'pass'; opens: readonly string[]; call?: EmployeeToolCall }
+  | { answer: 'refuse'; reason: string }
+  | { answer: 'ask'; call: EmployeeToolCall }
+  /** The company's rules leave it to the chat's own permission setting. */
+  | { answer: 'ask-in-chat'; call?: EmployeeToolCall }
+  /** Nothing the rules can judge; the owner sees the request as it came. */
+  | { answer: 'ask-as-is'; label: string; detail: string; command?: string }
+
+/** Names that take something away: such a tool is asked about each time. */
+const DESTRUCTIVE_TOOL_RE = /(?:^|[_.\-\s])(?:delete|remove|drop|purge|wipe|destroy|erase|cancel|revoke|truncate)/i
+
+function mcpMetaOf(
+  action: Extract<EmployeeAction, { kind: 'tool' }>,
+  scope: EmployeeActionScope
+): PelagoDirectMcpToolMeta {
+  const name = `mcp__${action.server}__${action.tool}`
+  if (action.installed) {
+    return { ...action.installed, qualifiedName: name }
+  }
+  return {
+    qualifiedName: name,
+    serverName: action.server,
+    serverDigest: `${scope.engine}:${scope.generation}`,
+    rawToolName: action.tool,
+    displayToolName: action.tool.slice(0, 120),
+    description: '',
+    readOnlyHint: false,
+    destructiveHint: DESTRUCTIVE_TOOL_RE.test(action.tool),
+    irTool: { name, description: '', inputSchema: { type: 'object' } }
+  }
+}
+
+function judgeCall(
+  call: EmployeeToolCall,
+  scope: EmployeeActionScope,
+  opens: readonly string[]
+): EmployeeActionVerdict {
+  const gate: ExecutionGovernanceDecision = classifyExecutionGovernanceGate({
+    ...scope,
+    toolName: call.tool,
+    args: call.args,
+    isCompanyBot: true,
+    isStructuredWorkerSession: scope.isIsolatedStep,
+    // Its writes are not all seen here, so a check that runs project code counts as run after a write.
+    hasSessionFileWrites: true,
+    actsForOwner: true,
+    isAuthorizedSharedDeliverableWrite: false,
+    vaultSecrets: scope.secrets,
+    onOtherEngine: true,
+    ...(call.mcpMeta ? { mcpMeta: call.mcpMeta } : {})
+  })
+  if (gate.mode === 'deny') {
+    return { answer: 'refuse', reason: gate.reason }
+  }
+  if (gate.mode === 'governance_proposal') {
+    return { answer: 'ask', call }
+  }
+  const policy = classifyDirectToolPolicy(call.tool, call.args, {
+    ...scope,
+    interactionMode: 'default',
+    readOnlyMode: null,
+    alwaysAllowed: new Set(),
+    isBotSession: !scope.isIsolatedStep,
+    isStructuredWorkerSession: scope.isIsolatedStep,
+    hasSessionFileWrites: true,
+    actsForOwner: true,
+    ...(call.mcpMeta ? { mcpToolMeta: new Map([[call.tool, call.mcpMeta]]) } : {})
+  })
+  return policy.decision === 'allow'
+    ? { answer: 'pass', opens, call }
+    : { answer: 'ask-in-chat', call }
+}
+
+/** One action comes to one answer, except when it names several files. */
+function judgeCommand(
+  action: Extract<EmployeeAction, { kind: 'command' }>,
+  scope: EmployeeActionScope
+): readonly EmployeeActionVerdict[] {
+  const command = action.command.trim()
+  const asItIs = { answer: 'ask-as-is', label: command, detail: command, command } as const
+  const showsFiles = !scope.isIsolatedStep && showsFilesOfGit(command)
+  const look = showsFiles ? null : shellLook(command, action.cwd, scope)
+  if (look || isFilteredOwnView(command, scope)) {
+    return [{ answer: 'pass', opens: look ?? [] }]
+  }
+  const governed = scope.governancePolicy === 'approval' ? null : hostGovernedCommand(command, scope)
+  if (governed || isEmployeeToolCommand(command)) {
+    return [{ answer: 'pass', opens: governed?.opens ?? [] }]
+  }
+  // Nothing in it is for the owner to judge; the employee's rules say how to write it again.
+  if (isRewritableOwnCliRead(command, scope)) {
+    return [{ answer: 'refuse', reason: OWN_CLI_READ_REWRITE_REASON }]
+  }
+  if (scope.governancePolicy !== 'approval' && isRewritableBotCommand(command)) {
+    return [{ answer: 'refuse', reason: BOT_COMMAND_REWRITE_REASON }]
+  }
+  const deleted = deletedOwnFiles(command, action.cwd, scope)
+  if (deleted) {
+    return judgePaths(deleted, 'delete_file', scope)
+  }
+  const isElsewhere =
+    action.cwd !== undefined &&
+    pathInFolders(action.cwd, scope.launchDirectory ?? '', writableFolders(scope)) === null
+  // The rules let git show files because Pelago Direct leaves the secret ones out; here nobody does.
+  return command === '' || isElsewhere || showsFiles
+    ? [asItIs]
+    : [
+        judgeCall(
+          { tool: 'run_shell', args: { command, ...(action.cwd ? { cwd: action.cwd } : {}) } },
+          scope,
+          []
+        )
+      ]
+}
+
+function writableFolders(scope: EmployeeActionScope): string[] {
+  return [scope.launchDirectory ?? '', ...(scope.writableAllowedDirs ?? [])]
+}
+
+const LABEL: Readonly<Record<string, string>> = {
+  read_file: 'Read',
+  write_file: 'Write',
+  delete_file: 'Delete'
+}
+
+function judgePaths(
+  paths: readonly string[],
+  tool: 'read_file' | 'write_file' | 'delete_file',
+  scope: EmployeeActionScope
+): readonly EmployeeActionVerdict[] {
+  const folders =
+    tool === 'read_file'
+      ? [...writableFolders(scope), ...(scope.readonlyAllowedDirs ?? [])]
+      : writableFolders(scope)
+  return paths.map((path) =>
+    pathInFolders(path, scope.launchDirectory ?? '', folders) === null
+      ? { answer: 'ask-as-is', label: `${LABEL[tool]} ${path}`, detail: path }
+      : judgeCall({ tool, args: { path } }, scope, [path])
+  )
+}
+
+/** Pass, ask or refuse, by the rules of Pelago Direct: one answer for each thing the request does. The turn is
+ *  known to act for the owner. */
+export function judgeEmployeeAction(
+  action: EmployeeAction,
+  scope: EmployeeActionScope
+): readonly EmployeeActionVerdict[] {
+  const verdicts = ((): readonly EmployeeActionVerdict[] => {
+    switch (action.kind) {
+      case 'command':
+        return judgeCommand(action, scope)
+      case 'read':
+        return judgePaths(action.paths, 'read_file', scope)
+      case 'write':
+        return judgePaths(action.paths, 'write_file', scope)
+      case 'delete':
+        return judgePaths(action.paths, 'delete_file', scope)
+      case 'fetch':
+        return [judgeCall({ tool: 'web_fetch', args: { url: action.url } }, scope, [])]
+      case 'search':
+        return [judgeCall({ tool: 'web_search', args: { query: action.query } }, scope, [])]
+      case 'tool': {
+        const mcpMeta = mcpMetaOf(action, scope)
+        return [judgeCall({ tool: mcpMeta.qualifiedName, args: action.args, mcpMeta }, scope, [])]
+      }
+      case 'several':
+        return action.actions.flatMap((part) => judgeEmployeeAction(part, scope))
+      case 'unclear':
+        return [{ answer: 'ask-as-is', label: action.label, detail: action.detail }]
+    }
+  })()
+  // A request that names nothing says nothing for certain.
+  return verdicts.length > 0 ? verdicts : [{ answer: 'ask-as-is', label: action.kind, detail: '' }]
+}

@@ -515,7 +515,8 @@
         "search": "More web searches run without asking.",
         "untilTaskEnds": "Covers everyone working on this task. Ends when the task ends, after 24 hours at most.",
         "untilLargerTaskEnds": "Covers everyone working on the larger task \"{{task}}\", which this task is part of. Ends when that task ends, after 24 hours at most.",
-        "untilChatExpires": "Covers this chat only. Ends after 4 hours."
+        "untilChatExpires": "Covers this chat only. Ends after 4 hours.",
+        "pages": "More commands that Pelago recognizes as only reading public web pages run without asking."
       },
       "approvalLabel": {
         "sensitive_read": "Read Protected File",
@@ -556,7 +557,8 @@
         "artifactSoul": "SOUL.md",
         "artifactDescription": "Description",
         "artifactPrivateMemory": "Private Memory",
-        "artifactPrivateSkill": "Private Skill"
+        "artifactPrivateSkill": "Private Skill",
+        "impactUnclear": "Pelago cannot tell for certain what this does, so it cannot undo it either."
       },
       "externalCli": {
         "allowedToast": "CLI tool call allowed.",
@@ -684,7 +686,8 @@
         },
         "reasonBackupRollback": "Undone over a later change (that version was backed up first).",
         "reasonBackupRollbackOf": "Undid {{auditId}} over a later change (that version was backed up first).",
-        "approvedBy": "Approved by {{name}}"
+        "approvedBy": "Approved by {{name}}",
+        "reasonNotSeenBefore": "The employee changed this file without asking first, so its earlier content was not saved and it cannot be undone automatically."
       },
       "pyramid": {
         "dragDeptHandle": "Drag to move {{unit}}",
@@ -1713,7 +1716,10 @@
         "allowForSession": "Allow for session",
         "deny": "Deny",
         "readProtectedFile": "Read protected file",
-        "readProtectedFilePath": "Read protected file: {{path}}"
+        "readProtectedFilePath": "Read protected file: {{path}}",
+        "changeFiles": "Change files",
+        "useTool": "Use tool",
+        "useToolPath": "Use tool: {{path}}"
       },
       "notices": {
         "harnessSwitched": "Switched from {{from}} to {{to}}"

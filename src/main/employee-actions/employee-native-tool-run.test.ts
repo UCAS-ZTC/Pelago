@@ -1,0 +1,92 @@
+import { readFile, stat, symlink, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { PelagoEmployeeTool } from '../../shared/ztc-bots/pelago-employee-tool-contract'
+import { createEngineBench, type EngineBench } from './employee-engines.test-fixture'
+import { argsFromFile, runEmployeeTool } from './employee-native-tool-run'
+
+let bench: EngineBench
+vi.mock('./employee-tool-context', () => ({
+  employeeOfSession: (_runtime: unknown, sessionId: string) =>
+    sessionId === 'chat-1' ? { bot: bench.bot, isIsolatedStep: false } : null,
+  employeeToolContext: async () => bench.context()
+}))
+beforeEach(async () => {
+  bench = await createEngineBench()
+})
+afterEach(() => bench.dispose())
+
+const run = (tool: PelagoEmployeeTool, args: Record<string, unknown>, from?: string) =>
+  runEmployeeTool(
+    { runtime: {}, collab: {}, folderOf: async () => bench.home, readSessionActsForOwner: () => true } as never,
+    {
+      bot: bench.bot,
+      sessionId: 'chat-1',
+      permission: 'accept-edits',
+      tool,
+      args,
+      ...(from ? { from } : {}),
+      signal: new AbortController().signal
+    }
+  )
+
+it('writes a real Word and Excel file, with an undo, and asks for it only in strict mode', async () => {
+  await writeFile(join(bench.home, 'draft.md'), '# Plan\n\nText')
+  await writeFile(join(bench.home, 'rows.json'), '[{"name":"A","rows":[["a",1],["b","=SUM(B1:B1)"]]}]')
+  expect(await run('create_document', { path: 'plan.docx' }, 'draft.md')).toMatchObject({
+    isError: false
+  })
+  expect(await run('create_spreadsheet', { path: 'sales.xlsx' }, 'rows.json')).toMatchObject({
+    isError: false,
+    text: expect.stringContaining('B2')
+  })
+  for (const name of ['plan.docx', 'sales.xlsx']) {
+    expect((await readFile(join(bench.home, name))).subarray(0, 2).toString()).toBe('PK')
+  }
+  expect(bench.sheets).toEqual([])
+  expect(bench.audits).toHaveLength(2)
+
+  bench.setPolicy('approval')
+  bench.setApprove(false)
+  expect(await run('create_document', { path: 'second.docx' }, 'draft.md')).toMatchObject({
+    isError: true
+  })
+  expect(bench.sheets).toHaveLength(1)
+  await expect(stat(join(bench.home, 'second.docx'))).rejects.toThrow()
+})
+
+it('reads the file as the employee may, never a secret or one outside', async () => {
+  await symlink(join(bench.root, 'outside.txt'), join(bench.home, 'link.md'))
+  for (const from of ['.env', '../../../outside.txt', join(bench.root, 'outside.txt'), 'link.md']) {
+    await expect(run('create_document', { path: 'x.docx' }, from), from).rejects.toThrow()
+  }
+})
+
+it('keeps the web rules of the owner', async () => {
+  expect(await run('web_fetch', { url: 'http://127.0.0.1:6768/' })).toMatchObject({ isError: true })
+  expect(bench.sheets).toEqual([])
+})
+
+it('works in an employee chat only', async () => {
+  const other = { ...bench.bot, id: 'bot-2' }
+  await expect(
+    runEmployeeTool({} as never, {
+      bot: other,
+      sessionId: 'chat-1',
+      permission: 'ask',
+      tool: 'vault_list_credentials',
+      args: {},
+      signal: new AbortController().signal
+    })
+  ).rejects.toThrow('active employee')
+})
+
+it('says what the content of a file means for each tool', () => {
+  expect(argsFromFile('web_fetch', ' https://example.com/?a=1&b=2 \nmore')).toEqual({
+    url: 'https://example.com/?a=1&b=2'
+  })
+  expect(argsFromFile('generate_presentation', '{"title":"x"}')).toEqual({ spec: { title: 'x' } })
+  expect(argsFromFile('vault_http_request', '{"url":"u"}')).toEqual({ url: 'u' })
+  expect(() => argsFromFile('create_spreadsheet', 'a,b')).toThrow('JSON')
+  expect(() => argsFromFile('approval_decide', 'x')).toThrow()
+})

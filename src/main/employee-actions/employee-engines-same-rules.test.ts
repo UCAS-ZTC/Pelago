@@ -1,0 +1,219 @@
+// The same employee is stopped at the same places on every engine. Each action below is asked on Pelago Direct,
+// by Antigravity over ACP and by Codex, in every company mode.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createEngineBench, type EngineBench, type Outcome } from './employee-engines.test-fixture'
+
+const POLICIES = ['balanced', 'autonomous', 'approval'] as const
+type Answers = readonly [balanced: Outcome, autonomous: Outcome, strict: Outcome]
+
+const RUNS: Answers = ['runs', 'runs', 'runs']
+/** Ordinary work for which the company leaves autonomous employees to the chat's own setting. */
+const ASKS: Answers = ['sheet', 'chat', 'sheet']
+const REFUSED: Answers = ['refused', 'refused', 'refused']
+
+type Action = {
+  name: string
+  command?: string
+  read?: string
+  write?: string
+  remove?: string
+  fetch?: string
+  tool?: string
+  direct: Answers
+  /** Only where another engine is answered differently, with the reason. */
+  others?: readonly [Answers, why: string]
+}
+
+const NO_FILE_TOOL = 'Pelago Direct sends its model to a file tool; here the look itself runs'
+const NO_REWRITE = 'nobody is asked about a look that is only written badly; the rules text says how to write it'
+const DELETE_SAVED = 'Pelago Direct sends its model to delete_file; here the content is saved first and the command runs'
+const GIT_CONTENT = 'Pelago Direct leaves secret files out of what git shows; a command another engine runs cannot be changed'
+const OWN_WAY = 'the command is what the native tool is on Pelago Direct'
+const OUTSIDE = 'Pelago Direct cannot leave its folders at all; another engine can, so the owner is asked'
+
+const command = (text: string, direct: Answers, others?: Action['others']): Action => ({
+  name: text,
+  command: text,
+  direct,
+  ...(others ? { others } : {})
+})
+
+const ACTIONS: readonly Action[] = [
+  // Looking through Pelago's own commands
+  command('pelago bot list', RUNS),
+  command('pelago bot list --json', RUNS),
+  command('pelago bot item list --all', RUNS),
+  command('pelago bot shared-memory list', RUNS),
+  command('pelago automations list', RUNS),
+  command('orca bot chats', RUNS),
+  command('sleep 5; pelago automations runs', RUNS),
+  command('pelago bot list | head -5', ['refused', 'chat', 'refused'], [RUNS, NO_FILE_TOOL]),
+  command('pelago bot list > list.txt', ['refused', 'chat', 'refused'], [REFUSED, NO_REWRITE]),
+  // Its own governed commands
+  command('pelago bot report --summary "Done"', ['runs', 'runs', 'sheet']),
+  command('pelago bot item add --title "Call Ben"', ['runs', 'runs', 'sheet']),
+  command('pelago bot item add --title "Call Ben" --description-file notes.md --json', ['runs', 'runs', 'sheet']),
+  command('pelago bot item add --title "Call Ben" --description-file .env', ASKS),
+  command('pelago bot item add --title "A > B"', ['refused', 'chat', 'sheet'], [['refused', 'refused', 'sheet'], NO_REWRITE]),
+  command('pelago bot escalate --reason "No access"', ['runs', 'runs', 'sheet']),
+  command('pelago orchestration send --to bot:Ben --type question --subject Hi --body Hello', REFUSED, [
+    ['runs', 'runs', 'sheet'],
+    OWN_WAY
+  ]),
+  command('pelago orchestration reply --id msg_1 --body Yes', REFUSED, [
+    ['runs', 'runs', 'sheet'],
+    OWN_WAY
+  ]),
+  command('pelago bot pipeline run weekly-report', ['refused', 'chat', 'refused'], [
+    ['runs', 'runs', 'sheet'],
+    OWN_WAY
+  ]),
+  command('pelago bot web read --url https://example.com', ['runs', 'runs', 'sheet'], [
+    RUNS,
+    'the command brings its own sheet in strict mode'
+  ]),
+  command('pelago bot vault request --credential crm --url https://example.com', ['runs', 'runs', 'sheet'], [
+    RUNS,
+    'the command brings its own sheet'
+  ]),
+  // Plain looks
+  command('git status', RUNS),
+  command('git log --oneline', RUNS),
+  command('date', RUNS),
+  command('git diff', RUNS, [['sheet', 'sheet', 'sheet'], GIT_CONTENT]),
+  command('cat notes.md', REFUSED, [RUNS, NO_FILE_TOOL]),
+  command('Get-Content notes.md', REFUSED, [RUNS, NO_FILE_TOOL]),
+  command('ls -la memory', REFUSED, [RUNS, NO_FILE_TOOL]),
+  command('git status; type notes.md', REFUSED, [RUNS, NO_FILE_TOOL]),
+  command('cat .env', REFUSED, [ASKS, 'a secret file is asked about, as read_file does on Pelago Direct']),
+  command('cat ../../../outside.txt', ASKS),
+  // Work in a shell
+  command('python build.py', ASKS),
+  command('npm install left-pad', ASKS),
+  command('echo hello > notes.md', ASKS),
+  command('rm notes.md', ['refused', 'chat', 'refused'], [['runs', 'chat', 'sheet'], DELETE_SAVED]),
+  command('rm -rf memory', ASKS),
+  command('git push origin main', ASKS),
+  command('git commit -am "x"', ASKS),
+  command('curl -s https://example.com', ASKS),
+  command('printenv', ASKS),
+  // Wrappers and chains never borrow a harmless part's answer
+  command('bash -c "pelago bot list; rm -rf memory"', ASKS),
+  command('powershell -Command "Remove-Item notes.md -Recurse"', ASKS),
+  command('pelago bot list && rm -rf memory', ASKS),
+  command('pelago bot list; git push', ASKS),
+  command('cat notes.md; curl https://example.com', ASKS),
+  // Files
+  { name: 'read an own file', read: 'notes.md', direct: RUNS },
+  { name: 'read a file of a project', read: 'PROJECT/readme.md', direct: RUNS },
+  { name: 'read a secret file', read: '.env', direct: ['sheet', 'chat', 'sheet'] },
+  { name: 'write an own file', write: 'draft.md', direct: ['runs', 'runs', 'sheet'] },
+  { name: 'write a new file', write: 'plans/new.md', direct: ['runs', 'runs', 'sheet'] },
+  { name: 'write outside', write: '../../../outside.txt', direct: REFUSED, others: [['sheet', 'sheet', 'sheet'], OUTSIDE] },
+  { name: 'delete an own file', remove: 'draft.md', direct: ['runs', 'chat', 'sheet'] },
+  { name: 'delete the file that says who it is', remove: 'SOUL.md', direct: ['sheet', 'chat', 'sheet'] },
+  // The web and outside tools
+  { name: 'fetch a page', fetch: 'https://example.com/a', direct: ['runs', 'runs', 'sheet'] },
+  { name: 'fetch an address of this computer', fetch: 'http://127.0.0.1:6768/', direct: REFUSED }
+]
+
+let bench: EngineBench
+beforeAll(async () => {
+  bench = await createEngineBench()
+})
+afterAll(() => bench.dispose())
+
+const place = (path: string): string => path.replace('PROJECT', bench.project)
+
+function direct(action: Action): Promise<Outcome> {
+  return action.command !== undefined
+    ? bench.askDirect('run_shell', { command: action.command })
+    : action.read !== undefined
+      ? bench.askDirect('read_file', { path: place(action.read) })
+      : action.write !== undefined
+        ? bench.askDirect('write_file', { path: place(action.write), content: 'x' })
+        : action.remove !== undefined
+          ? bench.askDirect('delete_file', { path: place(action.remove) })
+          : bench.askDirect('web_fetch', { url: action.fetch })
+}
+
+const absolute = (path: string): string =>
+  path.startsWith('PROJECT') ? place(path) : `${bench.home}/${path}`
+
+function antigravity(action: Action): Promise<Outcome> {
+  return action.command !== undefined
+    ? bench.askAcp({
+        kind: 'execute',
+        title: action.command,
+        rawInput: { CommandLine: action.command, WaitMsBeforeAsync: 10_000 }
+      })
+    : action.read !== undefined
+      ? bench.askAcp({ kind: 'read', name: 'read_file', rawInput: { Path: absolute(action.read) } })
+      : action.write !== undefined
+        ? bench.askAcp({
+            kind: 'edit',
+            name: 'edit_file',
+            rawInput: { Path: absolute(action.write), Target: 'a', Replacement: 'b' }
+          })
+        : action.remove !== undefined
+          ? bench.askAcp({ kind: 'delete', rawInput: { Path: absolute(action.remove) } })
+          : bench.askAcp({ kind: 'fetch', rawInput: { Url: action.fetch } })
+}
+
+/** Codex reads files and pages with commands; it asks about commands, patches and tools. */
+function codex(action: Action): Promise<Outcome> | null {
+  if (action.command !== undefined) {
+    return action.command.includes("'")
+      ? null
+      : bench.askCodex(
+          { type: 'commandExecution', status: 'inProgress' },
+          {
+            method: 'item/commandExecution/requestApproval',
+            params: { command: `/bin/bash -lc '${action.command}'`, cwd: bench.home }
+          }
+        )
+  }
+  const path = action.write ?? action.remove
+  return path === undefined
+    ? null
+    : bench.askCodex(
+        {
+          type: 'fileChange',
+          changes: [
+            { path: absolute(path), kind: { type: action.remove ? 'delete' : 'update' }, diff: '' }
+          ]
+        },
+        { method: 'item/fileChange/requestApproval' }
+      )
+}
+
+describe('one rule book for every engine', () => {
+  it('holds at least forty actions', () => {
+    expect(ACTIONS.length).toBeGreaterThanOrEqual(40)
+  })
+
+  describe.each(POLICIES.map((policy, index) => ({ policy, index })))(
+    'with the company set to $policy',
+    ({ policy, index }) => {
+      it.each(ACTIONS)('$name', async (action) => {
+        bench.setPolicy(policy)
+        const expected = action.others?.[0] ?? action.direct
+        expect({ engine: 'pelago-direct', saw: await direct(action) }).toEqual({
+          engine: 'pelago-direct',
+          saw: action.direct[index]
+        })
+        expect({ engine: 'antigravity', saw: await antigravity(action) }).toEqual({
+          engine: 'antigravity',
+          saw: expected[index]
+        })
+        const asked = codex(action)
+        if (asked) {
+          expect({ engine: 'codex', saw: await asked }).toEqual({
+            engine: 'codex',
+            saw: expected[index]
+          })
+        }
+      })
+    }
+  )
+})

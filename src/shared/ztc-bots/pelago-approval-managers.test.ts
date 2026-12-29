@@ -132,7 +132,11 @@ describe('which manager is asked', () => {
     const swap = (over: Record<string, unknown>) =>
       BOTS.map((entry) => (entry.id === 'lead' ? { ...entry, ...over } : entry)) as TestBot[]
     expect(askedFor(work(), swap({ paused: true }))).toEqual(['chief'])
-    expect(askedFor(work(), swap({ agent: 'codex' }))).toEqual(['chief'])
+    expect(askedFor(work(), swap({ agent: 'claude' }))).toEqual(['chief'])
+    // These answer with `pelago bot approval decide`.
+    for (const agent of ['antigravity', 'codex'] as const) {
+      expect(askedFor(work(), swap({ agent }))).toEqual(['lead', 'chief'])
+    }
     const lead = BOTS[1]!
     expect(
       askedFor(work(), swap({ org: { ...lead.org, authority: { manageSubordinates: false } } }))

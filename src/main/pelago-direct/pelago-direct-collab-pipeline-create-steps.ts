@@ -73,7 +73,8 @@ function notesOnTools(
   words: Notes
 ): string[] {
   const called = tools.some((tool) => tool.kind === 'mcp')
-  const outside = bot.agent !== 'pelago-direct'
+  // On these the host answers for the tools, and a yes to the plan holds; other programs ask in their chat.
+  const outside = !/^(?:pelago-direct|antigravity|codex)$/.test(bot.agent)
   return [
     ...(called && !outside && policy === 'approval' ? [words.asksEachTime] : []),
     ...(called && outside && bot.permissionMode !== 'full-access' ? [words.mayStop(bot.name)] : []),

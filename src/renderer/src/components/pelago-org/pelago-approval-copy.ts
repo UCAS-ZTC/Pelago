@@ -51,12 +51,15 @@ export const APPROVAL_EFFECT_COPY: Record<ApprovalEffectKey, string> = {
   org_change: 'The change takes effect right away.'
 }
 
+export { otherEngineReason } from './pelago-other-engine-copy'
+
 /** What stays approved after "approve this matter"; i18n key `ztc.org.matter.<kind>`. */
 export const MATTER_EFFECT_COPY: Record<PelagoMatterScopeKind, string> = {
   work: 'More commands and file changes run without asking. Commands Pelago recognizes as deleting, publishing, installing packages, using the network or reading secrets still ask each time; a script that does this may not be recognized.',
   tool: 'This external tool can be used again without asking.',
   site: 'This website can be opened again without asking.',
-  search: 'More web searches run without asking.'
+  search: 'More web searches run without asking.',
+  pages: 'More commands that Pelago recognizes as only reading public web pages run without asking.'
 }
 
 const LABEL_COPY: Partial<Record<PelagoApprovalRequestKind, string>> = {

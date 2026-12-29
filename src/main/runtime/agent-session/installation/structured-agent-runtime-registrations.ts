@@ -115,6 +115,7 @@ function createCodexAdapter(context: StructuredAgentAdapterContext): StructuredA
     // After the frame being read: what the child holds is re-derived, never published mid-frame.
     onHeldSendsChanged: ({ sessionId }) =>
       queueMicrotask(() => host()?.publishWorkChanged(sessionId)),
+    ...(deps.employeeActions ? { employeeActions: deps.employeeActions } : {}),
     logger: deps.logger,
     onEvent: (event) => {
       // Every exit, expected or not: the host ends that child's record.
@@ -253,6 +254,7 @@ function createAcpAdapter(
           args: { fence, handle, now: Date.now() }
         })
       },
+      ...(deps.employeeActions ? { employeeActions: deps.employeeActions } : {}),
       logger: deps.logger,
       onEvent: context.deliverLifecycle
     })

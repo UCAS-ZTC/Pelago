@@ -9,6 +9,7 @@ import type { StructuredAgentSessionLogger } from '../../native-chat/agent-sessi
 import type { AgentSessionJournalIdentity } from '../../../shared/agent-session/journal/agent-session-journal-identity'
 import type { AgentSessionProviderHandle } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type { AcpDispatchSettlement } from '../turns/acp-turn-dispatch-contract'
+import type { EmployeeActionDesk } from '../../employee-actions/employee-action'
 import type { AcpLaunchSpec } from '../launch/acp-launch-contract'
 import type { ConnectAcpAgent } from '../process/acp-structured-connection'
 import type { AcpSharedServerPool } from '../shared-server/acp-shared-server-pool'
@@ -58,6 +59,8 @@ export type AcpStructuredSessionAdapterDeps = {
     fence: number
     handle: AgentSessionProviderHandle
   }) => Promise<void>
+  /** Answers what an employee asks before it acts; absent where no employees run. */
+  employeeActions?: EmployeeActionDesk
   logger?: StructuredAgentSessionLogger
   now?: () => number
   mintGeneration?: () => string

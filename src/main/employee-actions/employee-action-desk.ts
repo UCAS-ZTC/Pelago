@@ -1,0 +1,281 @@
+// Answers what an employee on another engine asks before it acts. The rules decide; where they say "ask", the
+// request becomes the same sheet Pelago Direct makes: one for a matter, first to the manager where one may
+// answer, in every place where sheets are shown. The engine waits meanwhile.
+import { randomUUID } from 'node:crypto'
+import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
+import { extractBrowserActionProposalFields } from '../pelago-direct/pelago-direct-browser-governance'
+import {
+  buildShellGovernanceProposal,
+  type ExecutionGovernanceDecision
+} from '../pelago-direct/pelago-direct-governance-policy'
+import type { PelagoDirectMcpToolMeta } from '../pelago-direct/pelago-direct-mcp-schema'
+import { PAUSED_EMPLOYEE_TOOL_REASON } from '../pelago-direct/pelago-direct-paused-employee'
+import {
+  resolveAuthorizedSharedDeliverableFlags,
+  type DirectToolDispatchContext
+} from '../pelago-direct/pelago-direct-tool-dispatch-helpers'
+import { evaluateExecutionGovernanceGate } from '../pelago-direct/pelago-direct-tool-exec-gate'
+import {
+  buildExecutionApprovalRequest,
+  refusalWords,
+  requestExecutionApprovalWithNotices
+} from '../pelago-direct/pelago-direct-tool-exec-proposal'
+import type {
+  EmployeeActionAnswer,
+  EmployeeActionDesk,
+  EmployeeActionRequest
+} from './employee-action'
+import { pathsStayInside } from './employee-action-places'
+import { createEmployeeActionRecord, type RecordedCall } from './employee-action-record'
+import {
+  type EmployeeActionVerdict,
+  type EmployeeToolCall,
+  judgeEmployeeAction
+} from './employee-action-rules'
+import { wasGivenBefore, withInstalledTools } from './employee-standing-yes'
+import type { EmployeeSession } from './employee-tool-context'
+
+export type EmployeeActionDeskPorts = {
+  employeeOf: (sessionId: string) => EmployeeSession | null
+  actsForOwner: (sessionId: string, turnId: string | null) => Promise<boolean>
+  context: (
+    employee: EmployeeSession,
+    input: Pick<EmployeeActionRequest, 'sessionId' | 'folder' | 'permission' | 'signal'>
+  ) => Promise<DirectToolDispatchContext>
+  /** The tool as it is installed for the employee right now; null when it is not found or does not answer. */
+  installedTool: (
+    employee: EmployeeSession,
+    name: { server: string; tool: string }
+  ) => Promise<PelagoDirectMcpToolMeta | null>
+}
+
+const IN_CHAT: EmployeeActionAnswer = { kind: 'ask-in-chat' }
+const ALLOW: EmployeeActionAnswer = { kind: 'allow' }
+const refuse = (reason: string): EmployeeActionAnswer => ({ kind: 'refuse', reason })
+
+type Proposal = Extract<ExecutionGovernanceDecision, { mode: 'governance_proposal' }>
+
+const pending = (call: EmployeeToolCall) => ({
+  callId: `employee-action:${randomUUID()}`,
+  name: call.tool,
+  argsJson: JSON.stringify(call.args)
+})
+
+/** A request the rules cannot judge, put to the owner in the words it came in. */
+function asItCame(
+  verdict: Extract<EmployeeActionVerdict, { answer: 'ask-as-is' }>,
+  engine: string
+): { call: EmployeeToolCall; decision: Proposal; server?: string } {
+  if (verdict.command !== undefined && verdict.command !== '') {
+    const call = { tool: 'run_shell', args: { command: verdict.command } }
+    const decision = buildShellGovernanceProposal(verdict.command, false, { onOtherEngine: true })
+    if (decision.mode === 'governance_proposal') {
+      return { call, decision }
+    }
+  }
+  const label = verdict.label.replace(/\s+/g, ' ').trim().slice(0, 160) || 'an action'
+  return {
+    call: { tool: label, args: verdict.detail ? { request: verdict.detail } : {} },
+    server: engine,
+    decision: {
+      mode: 'governance_proposal',
+      action: 'exec.mcp_tool',
+      targetId: `${engine}: ${label}`.slice(0, 120),
+      summary: `${engine}: ${label}`,
+      irreversible: true,
+      impactSummary:
+        'Pelago cannot tell for certain what this request does, so it cannot undo it either.',
+      preview: verdict.detail || label
+    }
+  }
+}
+
+export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): EmployeeActionDesk {
+  const record = createEmployeeActionRecord(ports)
+
+  const askAsIs = async (
+    verdict: Extract<EmployeeActionVerdict, { answer: 'ask-as-is' }>,
+    request: EmployeeActionRequest,
+    ctx: DirectToolDispatchContext,
+    governancePolicy: PelagoGovernancePolicy
+  ): Promise<EmployeeActionAnswer> => {
+    const bridge = ctx.pelagoDirectCollab?.executionGovernance
+    if (!bridge) {
+      return IN_CHAT
+    }
+    const { call, decision, server } = asItCame(verdict, request.engine)
+    const { waitNotice, request: sheet } = buildExecutionApprovalRequest({
+      call: pending(call),
+      parsedArgs: call.args,
+      ctx,
+      actorBotId: ctx.botId,
+      decision,
+      governancePolicy,
+      mcpMeta: server
+        ? {
+            qualifiedName: call.tool,
+            serverName: server,
+            serverDigest: '',
+            rawToolName: call.tool,
+            displayToolName: call.tool,
+            description: '',
+            readOnlyHint: false,
+            destructiveHint: true,
+            irTool: { name: call.tool, description: '', inputSchema: { type: 'object' } }
+          }
+        : undefined,
+      resolvedFile: null,
+      preApprovalSnap: null,
+      preGitCheck: null,
+      precheckedVault: null,
+      precheckedA2a: null,
+      browserFields: extractBrowserActionProposalFields('run_shell', {}, ctx.sessionId),
+      diffPreview: undefined,
+      matterScope: null
+    })
+    const approval = await requestExecutionApprovalWithNotices({
+      bridge,
+      ctx,
+      decision,
+      waitNotice,
+      request: sheet,
+      precheckedA2a: null
+    })
+    if (!approval.approved) {
+      return refuse(refusalWords(approval))
+    }
+    await record.expect(request, ctx, [{ ...call, approvedProposalId: approval.proposalId }])
+    return ALLOW
+  }
+
+  const askEach = async (
+    calls: readonly EmployeeToolCall[],
+    ctx: DirectToolDispatchContext
+  ): Promise<RecordedCall[] | EmployeeActionAnswer> => {
+    const done: RecordedCall[] = []
+    for (const call of calls) {
+      const withTool = call.mcpMeta
+        ? { ...ctx, mcpToolMeta: new Map([[call.tool, call.mcpMeta]]) }
+        : ctx
+      const shared = await resolveAuthorizedSharedDeliverableFlags(call.tool, call.args, withTool)
+      const gate = await evaluateExecutionGovernanceGate(
+        pending(call),
+        call.args,
+        withTool,
+        shared.isAuthorizedSharedDeliverableMutation
+      )
+      if (gate.kind === 'deny' || gate.kind === 'interrupted') {
+        return refuse(gate.kind === 'deny' ? gate.reason : gate.message)
+      }
+      done.push({
+        ...call,
+        ...(gate.kind === 'approved' && gate.approvedProposalId
+          ? { approvedProposalId: gate.approvedProposalId }
+          : {})
+      })
+    }
+    return done
+  }
+
+  const answer = async (request: EmployeeActionRequest): Promise<EmployeeActionAnswer> => {
+    const employee = ports.employeeOf(request.sessionId)
+    // Full access never asks, and a turn for somebody else keeps the question it has today.
+    if (
+      !employee ||
+      request.permission === 'full-access' ||
+      !(await ports.actsForOwner(request.sessionId, request.turnId))
+    ) {
+      return IN_CHAT
+    }
+    if (employee.bot.paused) {
+      return refuse(PAUSED_EMPLOYEE_TOOL_REASON)
+    }
+    const ctx = await ports.context(employee, request)
+    const governancePolicy =
+      (await ctx.pelagoDirectCollab?.readGovernancePolicy().catch(() => null)) ?? 'approval'
+    if (request.signal.aborted) {
+      return refuse('The request ended before it was answered.')
+    }
+    const action = await withInstalledTools(request.action, (name) =>
+      ports.installedTool(employee, name).catch(() => null)
+    )
+    const verdicts = judgeEmployeeAction(action, {
+      ...ctx,
+      governancePolicy,
+      isIsolatedStep: employee.isIsolatedStep,
+      engine: request.engine,
+      generation: request.generation
+    })
+    const refused = verdicts.find((verdict) => verdict.answer === 'refuse')
+    if (refused?.answer === 'refuse') {
+      return refuse(refused.reason)
+    }
+    const answers = new Set(verdicts.map((verdict) => verdict.answer))
+    const asIs = verdicts.find((verdict) => verdict.answer === 'ask-as-is')
+    const places = await Promise.all(
+      verdicts.map((verdict) =>
+        verdict.answer === 'pass'
+          ? pathsStayInside(
+              verdict.opens,
+              verdict.call?.tool === 'write_file' ? 'write' : 'read',
+              ctx
+            )
+          : true
+      )
+    )
+    const isMixed = answers.has('ask') && answers.has('ask-in-chat')
+    if (asIs?.answer === 'ask-as-is' || places.includes(false) || isMixed) {
+      return askAsIs(
+        asIs?.answer === 'ask-as-is' ? asIs : describe(request.action),
+        request,
+        ctx,
+        governancePolicy
+      )
+    }
+    const calls = verdicts.flatMap((verdict) =>
+      'call' in verdict && verdict.call ? [verdict.call] : []
+    )
+    if (answers.has('ask-in-chat')) {
+      const isGivenBefore =
+        calls.length === 1 && (await wasGivenBefore(calls[0]!, ctx, governancePolicy))
+      await record.expect(request, ctx, calls, { askedInChat: !isGivenBefore })
+      return isGivenBefore ? ALLOW : IN_CHAT
+    }
+    const asked = verdicts.flatMap((verdict) => (verdict.answer === 'ask' ? [verdict.call] : []))
+    if (asked.length === 0) {
+      await record.expect(request, ctx, calls)
+      return ALLOW
+    }
+    const approved = await askEach(asked, ctx)
+    if (!Array.isArray(approved)) {
+      return approved as EmployeeActionAnswer
+    }
+    const others = calls.filter((call) => !asked.includes(call))
+    await record.expect(request, ctx, [...approved, ...others])
+    return ALLOW
+  }
+
+  return {
+    covers: (sessionId) => ports.employeeOf(sessionId) !== null,
+    answer,
+    ended: record.ended
+  }
+}
+
+/** A request the rules would allow, but whose file is not where its name says. */
+function describe(
+  action: EmployeeActionRequest['action']
+): Extract<EmployeeActionVerdict, { answer: 'ask-as-is' }> {
+  const detail =
+    action.kind === 'command'
+      ? action.command
+      : 'paths' in action
+        ? action.paths.join('\n')
+        : JSON.stringify(action)
+  return {
+    answer: 'ask-as-is',
+    label: action.kind === 'command' ? action.command : `${action.kind} ${detail}`,
+    detail,
+    ...(action.kind === 'command' ? { command: action.command } : {})
+  }
+}

@@ -1,4 +1,5 @@
 // Sandboxed executors for Pelago Direct file, search & shell tools (zero Electron / raw child_process).
+import { textFileRefusal } from './pelago-direct-bot-text-file'
 import { describeTextLength } from './pelago-direct-text-length'
 import type { DirectToolDiff } from './pelago-direct-file-io'
 import { execDirectReadFile } from './pelago-direct-read-doc'
@@ -216,6 +217,8 @@ async function execRunShell(
   liveBotToolsToken: string | undefined
 ): Promise<DirectToolExecutionOutput> {
   const command = requiredString(args, 'command')
+  const refusal = await textFileRefusal(command, ctx)
+  if (refusal) { return { text: refusal, isError: true } }
   // Strip ambient Pelago RPC/CLI auth from non-orchestration shell commands inside isolated workers
   // so repo test/build scripts cannot read or abuse `orca_botcli_*` credentials.
   const stripAmbientOrcaAuth =

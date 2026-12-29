@@ -1,0 +1,179 @@
+// Reads what an ACP tool call does. An agent may write a path, a command or an address under many names; when two
+// places disagree, or none says it, the call is "unclear" and is never allowed on a guess.
+import { fileURLToPath } from 'node:url'
+import type { EmployeeAction } from '../../employee-actions/employee-action'
+import type { ToolCallUpdate } from '../generated/acp-protocol.generated'
+
+export type AcpCallFacts = Pick<
+  ToolCallUpdate,
+  'kind' | 'title' | 'name' | 'locations' | 'content'
+> & {
+  /** Every input the call was told with; two that differ make it unclear. */
+  inputs: readonly unknown[]
+}
+
+export function mergeAcpCall(
+  known: AcpCallFacts | undefined,
+  update: Partial<ToolCallUpdate>
+): AcpCallFacts {
+  return {
+    kind: update.kind ?? known?.kind,
+    title: update.title ?? known?.title,
+    name: update.name ?? known?.name,
+    locations: update.locations ?? known?.locations,
+    content: update.content ?? known?.content,
+    inputs:
+      update.rawInput === undefined || update.rawInput === null
+        ? (known?.inputs ?? [])
+        : [...(known?.inputs ?? []), update.rawInput].slice(-4)
+  }
+}
+
+type Fields = Record<string, unknown>
+
+const isFields = (value: unknown): value is Fields =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const keyOf = (name: string): string => name.toLowerCase().replace(/[^a-z]/g, '')
+const COMMAND_KEYS = new Set(['command', 'commandline', 'cmd', 'script'])
+const CWD_KEYS = new Set(['cwd', 'workingdirectory', 'workingdir', 'workdir'])
+const PATH_KEYS = new Set(
+  ('path paths file files filepath filename targetfile absolutepath directory directorypath dir ' +
+    'searchpath searchdirectory source src destination dest oldpath newpath from to uri').split(' ')
+)
+const QUERY_KEYS = new Set(['query', 'q', 'searchquery'])
+const WEB_TOOL_RE = /web/i
+const LOCAL_SEARCH_RE = /grep|glob|find|search_?files|list/i
+const ABSOLUTE_RE = /^(?:[a-z]:[\\/]|\/|~|\\\\|file:)/i
+
+function values(input: Fields, keys: ReadonlySet<string>): string[] {
+  return Object.entries(input).flatMap(([name, value]) => {
+    if (!keys.has(keyOf(name))) {
+      return []
+    }
+    const listed = Array.isArray(value) ? value : [value]
+    return listed.filter((entry): entry is string => typeof entry === 'string' && entry !== '')
+  })
+}
+
+/** Paths under any name at all: what is not known as a path still counts when it looks like one. */
+function pathsOf(facts: AcpCallFacts, inputs: readonly Fields[]): string[] | null {
+  const named = inputs.flatMap((input) => values(input, PATH_KEYS))
+  const others = inputs.flatMap((input) =>
+    Object.entries(input).flatMap(([name, value]) =>
+      !PATH_KEYS.has(keyOf(name)) &&
+      !CWD_KEYS.has(keyOf(name)) &&
+      typeof value === 'string' &&
+      value.length < 400 &&
+      !/[\r\n]/.test(value) &&
+      ABSOLUTE_RE.test(value)
+        ? [value]
+        : []
+    )
+  )
+  const shown = [
+    ...(facts.locations ?? []).map(({ path }) => path),
+    ...(facts.content ?? []).flatMap((entry) => (entry.type === 'diff' ? [entry.path] : []))
+  ]
+  const paths: string[] = []
+  for (const raw of [...named, ...others, ...shown]) {
+    if (/^file:/i.test(raw)) {
+      try {
+        paths.push(fileURLToPath(raw))
+      } catch {
+        return null
+      }
+    } else if (/^[a-z][a-z0-9+.-]+:\/\//i.test(raw)) {
+      return null
+    } else {
+      paths.push(raw)
+    }
+  }
+  return [...new Set(paths)]
+}
+
+function commandOf(
+  inputs: readonly Fields[]
+): { command: string; cwd?: string } | 'none' | 'unclear' {
+  const commands = new Set(inputs.flatMap((input) => values(input, COMMAND_KEYS)))
+  const folders = new Set(inputs.flatMap((input) => values(input, CWD_KEYS)))
+  const isList = inputs.some((input) =>
+    Object.entries(input).some(([name, value]) => COMMAND_KEYS.has(keyOf(name)) && Array.isArray(value))
+  )
+  if (isList || commands.size > 1 || folders.size > 1) {
+    return 'unclear'
+  }
+  const [command] = commands
+  const [cwd] = folders
+  return command === undefined ? 'none' : { command, ...(cwd === undefined ? {} : { cwd }) }
+}
+
+function mcpOf(facts: AcpCallFacts, inputs: readonly Fields[]): EmployeeAction | null {
+  for (const input of inputs) {
+    const read = (key: string): unknown =>
+      Object.entries(input).find(([name]) => keyOf(name) === key)?.[1]
+    const [server, tool, args] = [read('servername'), read('toolname'), read('arguments')]
+    if (typeof server === 'string' && typeof tool === 'string') {
+      return { kind: 'tool', server, tool, args: isFields(args) ? args : { arguments: args } }
+    }
+  }
+  const named = /^mcp__(.+?)__(.+)$/.exec(facts.name ?? '')
+  return named
+    ? { kind: 'tool', server: named[1]!, tool: named[2]!, args: inputs.at(-1) ?? {} }
+    : null
+}
+
+export function readAcpEmployeeAction(facts: AcpCallFacts): EmployeeAction {
+  const inputs = facts.inputs.filter(isFields)
+  const unclear: EmployeeAction = {
+    kind: 'unclear',
+    label: facts.title ?? facts.name ?? facts.kind ?? 'an action',
+    detail: inputs.length > 0 ? JSON.stringify(inputs.at(-1), null, 2) : (facts.title ?? '')
+  }
+  if (inputs.length !== facts.inputs.length) {
+    return unclear
+  }
+  const mcp = mcpOf(facts, inputs)
+  if (mcp) {
+    return mcp
+  }
+  const command = commandOf(inputs)
+  if (command === 'unclear') {
+    return unclear
+  }
+  if (command !== 'none') {
+    // A call that is said to be a file edit and carries a command does more than it says.
+    return facts.kind === 'execute' || facts.kind === undefined || facts.kind === null
+      ? { kind: 'command', ...command }
+      : unclear
+  }
+  const name = facts.name ?? ''
+  const queries = [...new Set(inputs.flatMap((input) => values(input, QUERY_KEYS)))]
+  const urls = [...new Set(inputs.flatMap((input) => values(input, new Set(['url']))))]
+  if (facts.kind === 'fetch' && urls.length === 1) {
+    return { kind: 'fetch', url: urls[0]! }
+  }
+  if (queries.length === 1 && WEB_TOOL_RE.test(name || (facts.title ?? ''))) {
+    return { kind: 'search', query: queries[0]! }
+  }
+  const paths = pathsOf(facts, inputs)
+  if (paths === null) {
+    return unclear
+  }
+  switch (facts.kind) {
+    case 'read':
+      return paths.length > 0 ? { kind: 'read', paths } : unclear
+    case 'search':
+      return paths.length > 0
+        ? { kind: 'read', paths }
+        : LOCAL_SEARCH_RE.test(name)
+          ? { kind: 'read', paths: ['.'] }
+          : unclear
+    case 'edit':
+      return paths.length > 0 ? { kind: 'write', paths } : unclear
+    case 'delete':
+      return paths.length > 0 ? { kind: 'delete', paths } : unclear
+    default:
+      return unclear
+  }
+}

@@ -39,13 +39,17 @@ export function localizeNativeChatApprovalTitle(
   rawTitle: string,
   t: (key: string, fallback: string, vars?: Record<string, string>) => string
 ): string {
-  if (rawTitle === 'Run shell command') {
+  if (rawTitle === 'Run shell command' || rawTitle === 'Run a command?') {
     return t('components.native-chat.approval.runShellCommand', 'Run shell command')
+  }
+  if (rawTitle === 'Apply file changes?') {
+    return t('components.native-chat.approval.changeFiles', 'Change files')
   }
   const prefixes: readonly [string, string, string][] = [
     ['Write file', 'components.native-chat.approval.writeFile', 'Write file'],
     ['Edit file', 'components.native-chat.approval.editFile', 'Edit file'],
     ['Delete file', 'components.native-chat.approval.deleteFile', 'Delete file'],
+    ['Use tool', 'components.native-chat.approval.useTool', 'Use tool'],
     [
       'Read sensitive credential file',
       'components.native-chat.approval.readProtectedFile',
@@ -68,16 +72,21 @@ export function localizeNativeChatApprovalOptionLabel(
   option: { label: string; send: string },
   t: (key: string, fallback: string) => string
 ): string {
-  if (option.send === 'allow_once' && option.label === 'Allow once') {
-    return t('components.native-chat.approval.allowOnce', 'Allow once')
+  // The plain words engines use; anything an engine says in its own words stays as it is.
+  switch (option.label) {
+    case 'Allow':
+      return t('components.native-chat.approval.allow', 'Allow')
+    case 'Allow once':
+      return t('components.native-chat.approval.allowOnce', 'Allow once')
+    case 'Allow for session':
+    case 'Allow for this session':
+      return t('components.native-chat.approval.allowForSession', 'Allow for session')
+    case 'Deny':
+    case 'Reject':
+      return t('components.native-chat.approval.deny', 'Deny')
+    default:
+      return option.label
   }
-  if (option.send === 'allow_always' && option.label === 'Allow for session') {
-    return t('components.native-chat.approval.allowForSession', 'Allow for session')
-  }
-  if (option.send === 'reject_once' && option.label === 'Deny') {
-    return t('components.native-chat.approval.deny', 'Deny')
-  }
-  return option.label
 }
 
 export function decorateIdeModeOutgoingText(

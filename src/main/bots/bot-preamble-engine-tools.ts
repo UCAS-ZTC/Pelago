@@ -1,0 +1,16 @@
+// What an employee on another engine is told about Pelago's own tools: Pelago Direct has them built in, the
+// others run them as commands. Kept short, since every chat carries it.
+import type { BotAgent } from '../../shared/bot-types'
+
+export function engineToolLines(agent: BotAgent, cli: string): string[] {
+  if (agent === 'pelago-direct') {
+    return []
+  }
+  return [
+    `- Real Word, Excel and PowerPoint files: \`${cli} bot doc write --file <x.docx|x.xlsx|x.pptx> --from <text.md|sheets.json|slides.json>\` (\`--help\` shows the formats); never build one with a script.`,
+    `- The web: your own search, or \`${cli} bot web search --query "<words>"\`; to read a page or document, also to find its true address or date, \`${cli} bot web read --url <address>\`. Never use curl or a script for it: that asks your owner.`,
+    `- A service that needs a saved password or key: \`${cli} bot vault list\`, then \`${cli} bot vault request --credential <alias> --url <address>\`; Pelago adds the secret and you never see it. Never ask for one in the chat.`,
+    `- A file to your owner's chat app: \`${cli} bot im send-file --file <path>\`. An email for your owner to send: \`${cli} bot email draft --to <address> --subject "..." --from <body.txt>\`. An approval request Pelago sent you as a manager: \`${cli} bot approval decide --id <P-...> --decision approve|reject|pass-up\`.`,
+    `- To ask your owner as little as possible: read, search and change files with your own file tools, not from a shell; run \`${cli}\` commands one at a time, on one line, without a pipe or a redirect. A text that has quotes, line breaks or & | < > ^ ! $ % in it goes into a file of yours, named with \`--from\` or the command's own \`-file\` flag. If one of these commands is turned down at once, nobody refused you: write it that way and run it again.`
+  ]
+}

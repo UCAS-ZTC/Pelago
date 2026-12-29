@@ -12,6 +12,10 @@ import { effectiveBotAuthority } from './pelago-org-authority'
 import type { PelagoGovernancePolicy } from './pelago-org-schema'
 import { ancestorBotsOf, findChiefBot } from './pelago-org-tree'
 
+/** Engines whose employees can answer: with the built-in tool, or with `pelago bot approval decide`, which their
+ *  own permission rules let through. */
+const ANSWERING_AGENTS: ReadonlySet<Bot['agent']> = new Set(['pelago-direct', 'antigravity', 'codex'])
+
 type Manager = Pick<Bot, 'id' | 'name' | 'agent' | 'paused' | 'org'>
 export type ManagedRequest = Pick<
   PelagoGovernanceProposalRecord,
@@ -93,7 +97,7 @@ export function managersForRequest<T extends Manager>(input: {
     seen.add(bot.id)
     return (
       !bot.paused &&
-      bot.agent === 'pelago-direct' &&
+      ANSWERING_AGENTS.has(bot.agent) &&
       effectiveBotAuthority(bot, policy).manageSubordinates
     )
   })

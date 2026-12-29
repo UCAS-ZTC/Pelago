@@ -67,8 +67,8 @@ export function isPelagoIrreversibleGovernanceAction(action: PelagoGovernanceAct
 }
 
 /** What one approval may cover for the rest of a matter: its commands and file changes, one external tool,
- *  one website, or web searches. */
-export type PelagoMatterScopeKind = 'work' | 'tool' | 'site' | 'search'
+ *  one website, web searches, or commands that only read public web pages. */
+export type PelagoMatterScopeKind = 'work' | 'tool' | 'site' | 'search' | 'pages'
 
 export type PelagoExecProposalPayload = {
   kind: 'exec_approval'

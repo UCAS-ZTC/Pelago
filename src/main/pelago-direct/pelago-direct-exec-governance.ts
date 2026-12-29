@@ -25,6 +25,7 @@ import {
   classifyExecutionFileZoneKind,
   employeeNameOf,
   mergeGovernanceSecrets,
+  noUndoReason,
   resolveActiveGovernanceDelegationId,
   resolveGovernanceActorInfo,
   scrubGovernanceAuditValue,
@@ -219,12 +220,7 @@ export function createPelagoDirectExecutionGovernanceBridge(
           action: input.action,
           targetId: safePath,
           summary: `${prefix}${verb} ${safePath}`,
-          reason:
-            input.before?.snapshotOmittedReason === 'main_worktree'
-              ? 'Main worktree change (irreversible)'
-              : input.before?.irreversible
-                ? 'Snapshot exceeded 2 MB limit (irreversible)'
-                : null,
+          reason: noUndoReason(input.before),
           beforeJson: input.before ? JSON.stringify(input.before) : null,
           afterJson: JSON.stringify(after)
         })

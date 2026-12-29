@@ -1,6 +1,7 @@
 import { lookAroundOrchestrationAllowed } from '../../bots/bot-look-around-orchestration'
 import { LOOK_AROUND_REFUSAL, REPLY_ONLY_REFUSAL } from '../../bots/bot-look-around-policy'
 import type { BotLookAroundStore } from '../../bots/bot-look-around-store'
+import { PELAGO_EMPLOYEE_TOOL_RUN_METHOD } from '../../../shared/ztc-bots/pelago-employee-tool-contract'
 import { InvalidArgumentError } from './core'
 import { getContextBotCliAuth } from './server/bot-cli-auth-tokens'
 
@@ -32,6 +33,7 @@ const LOOK_AROUND_BLOCKED_PELAGO_METHODS = new Set([
   'events.rules.toggle',
   'events.rules.delete',
   'events.replay',
+  PELAGO_EMPLOYEE_TOOL_RUN_METHOD,
   'bots.org.assign',
   'bots.org.configureBot',
   'bots.org.subordinate.memoryWrite',

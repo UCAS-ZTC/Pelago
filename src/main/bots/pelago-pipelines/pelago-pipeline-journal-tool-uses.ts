@@ -11,17 +11,34 @@ import {
   type StepToolCall
 } from './pelago-pipeline-tool-record'
 
-/** Claude names a server's tool `mcp__server__tool`, Codex gives both names on the row. */
-const PROGRAMS_WITH_A_ROW_PER_CALL: ReadonlySet<BotAgent> = new Set<BotAgent>(['claude', 'codex'])
+/** Claude names a server's tool `mcp__server__tool`, Codex gives both names on the row, and Antigravity calls
+ *  every one with the same tool, whose input names them. */
+const PROGRAMS_WITH_A_ROW_PER_CALL: ReadonlySet<BotAgent> = new Set<BotAgent>([
+  'claude',
+  'codex',
+  'antigravity'
+])
 
 export function canCountToolCalls(agent: BotAgent): boolean {
   return agent === 'pelago-direct' || PROGRAMS_WITH_A_ROW_PER_CALL.has(agent)
 }
 
+function namedInInput(input: unknown): { server: string; tool: string } | null {
+  return typeof input === 'object' &&
+    input !== null &&
+    'ServerName' in input &&
+    'ToolName' in input &&
+    typeof input.ServerName === 'string' &&
+    typeof input.ToolName === 'string'
+    ? { server: input.ServerName, tool: input.ToolName }
+    : null
+}
+
 function calledBy(item: AgentJournalToolCallItem): Pick<StepToolCall, 'kind' | 'name' | 'operation'> {
   const named = /^mcp__(.+?)__(.+)$/.exec(item.name)
-  const server = item.mcpIdentity?.server ?? named?.[1]
-  const tool = item.mcpIdentity?.tool ?? named?.[2]
+  const identity = item.mcpIdentity ?? namedInInput(item.input)
+  const server = identity?.server ?? named?.[1]
+  const tool = identity?.tool ?? named?.[2]
   return server && tool
     ? { kind: 'mcp', name: server, operation: tool }
     : { kind: 'built_in', name: item.name, operation: null }

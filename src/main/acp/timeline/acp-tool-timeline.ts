@@ -116,6 +116,11 @@ export class AcpToolTimeline {
     return input === undefined ? body : { ...body, input }
   }
 
+  /** What a call that has not ended was announced with. */
+  announcedInput(toolCallId: string): unknown {
+    return this.whole.get(toolCallId)?.input
+  }
+
   /** Orca inferred this task from a call that continued past its foreground wait. */
   backgrounds(toolCallId: string): boolean {
     return this.backgrounded.has(toolCallId)
