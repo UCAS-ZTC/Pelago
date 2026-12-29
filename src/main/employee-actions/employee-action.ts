@@ -58,6 +58,21 @@ export type EmployeeActionAnswer =
   /** The host does not answer: the engine's own question goes to the chat, as in any other session. */
   | { kind: 'ask-in-chat' }
 
+export type EmployeeFileChangeEvidence =
+  | {
+      kind: 'acp_diff'
+      path: string
+      oldText: string | null | undefined
+      newText: string
+    }
+  | {
+      kind: 'codex_change'
+      path: string
+      changeKind: 'add' | 'update' | 'delete'
+      diff: string
+      movePath?: string | null
+    }
+
 export type EmployeeActionResult = Pick<
   EmployeeActionRequest,
   'sessionId' | 'callId' | 'folder' | 'action'
@@ -67,6 +82,8 @@ export type EmployeeActionResult = Pick<
   failed: boolean
   /** The engine ran it where nothing can be written, unless it asked first. */
   isReadOnlyUnlessAsked?: boolean
+  /** Per-file diffs reported by the engine for this completed call, used to recover before-content. */
+  fileChanges?: readonly EmployeeFileChangeEvidence[]
 }
 
 export type EmployeeActionDesk = {

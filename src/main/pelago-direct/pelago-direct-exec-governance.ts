@@ -9,6 +9,7 @@ import {
   capturePreGitCommitAnchor,
   isGitCommitShellCommand
 } from '../bots/pelago-org/pelago-exec-git-rollback'
+import { buildRecoveredPreMutationFileSnapshot } from '../bots/pelago-org/pelago-exec-snapshot-blobs'
 import {
   capturePostMutationFileState,
   capturePreMutationFileSnapshot
@@ -69,6 +70,22 @@ export function createPelagoDirectExecutionGovernanceBridge(
           worktreeId: zone.worktreeId,
           isMainWorktree: zone.isMainWorktree,
           readOnlyHashOnly: input.readOnlyHashOnly
+        })
+      } catch {
+        return null
+      }
+    },
+
+    captureRecoveredFileSnapshot: async (input) => {
+      try {
+        const zone = await classifyExecutionFileZoneKind(runtime, input)
+        return await buildRecoveredPreMutationFileSnapshot({
+          absPath: input.absPath,
+          displayPath: input.displayPath,
+          zoneKind: zone.zoneKind,
+          worktreeId: zone.worktreeId,
+          isMainWorktree: zone.isMainWorktree,
+          recovered: input.recovered
         })
       } catch {
         return null

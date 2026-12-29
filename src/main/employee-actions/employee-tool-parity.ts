@@ -21,7 +21,10 @@ const MAPPED_COMMANDS: Record<string, ToolCounterpart> = Object.fromEntries(
 )
 
 export const TOOL_COUNTERPARTS: Readonly<Record<string, ToolCounterpart>> = {
-  read_file: engine,
+  read_file: command(
+    'bot doc read',
+    'engine reads plain text itself; bot doc read reads PDF, Word, Excel and PowerPoint'
+  ),
   list_files: engine,
   grep: engine,
   write_file: engine,

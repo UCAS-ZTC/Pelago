@@ -1,6 +1,9 @@
 // Reads what Codex asks to do. Codex names the item it asks about; the item itself was announced just before.
 import { posixShellWords } from '../../../../shared/native-chat/tools/native-chat-tool-preview-prefix'
-import type { EmployeeAction } from '../../../employee-actions/employee-action'
+import type {
+  EmployeeAction,
+  EmployeeFileChangeEvidence
+} from '../../../employee-actions/employee-action'
 import { readRecord, readString } from '../../app-server/codex-item-field-readers'
 import {
   CODEX_COMMAND_APPROVAL_METHOD,
@@ -88,7 +91,7 @@ export function codexFileChangeAction(changes: unknown): EmployeeAction {
     const path = readString(change, 'path')
     const kind = readRecord(change.kind)
     const type = readString(kind, 'type')
-    const moved = readString(kind, 'move_path')
+    const moved = readString(kind, 'move_path') ?? readString(kind, 'movePath')
     if (!path || !type) {
       return null
     }
@@ -111,6 +114,33 @@ export function codexFileChangeAction(changes: unknown): EmployeeAction {
   return actions.some((action) => action === null)
     ? unclear('Change files', changes)
     : { kind: 'several', actions: actions.flatMap((action) => (action ? [action] : [])) }
+}
+
+/** Per-file diffs carried by a Codex `fileChange` item, used to recover pre-mutation content safely. */
+export function codexFileChanges(changes: unknown): EmployeeFileChangeEvidence[] {
+  if (!Array.isArray(changes)) {
+    return []
+  }
+  const out: EmployeeFileChangeEvidence[] = []
+  for (const value of changes) {
+    const change = readRecord(value)
+    const path = readString(change, 'path')
+    const kind = readRecord(change.kind)
+    const type = readString(kind, 'type')
+    const diff = typeof change.diff === 'string' ? change.diff : ''
+    const movePath = readString(kind, 'move_path') ?? readString(kind, 'movePath') ?? null
+    if (!path || (type !== 'add' && type !== 'update' && type !== 'delete')) {
+      continue
+    }
+    out.push({
+      kind: 'codex_change',
+      path,
+      changeKind: type,
+      diff,
+      ...(movePath ? { movePath } : {})
+    })
+  }
+  return out
 }
 
 /** What an item that ended has done; null when it changes nothing the record is about. */

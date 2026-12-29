@@ -127,6 +127,43 @@ export function isPlainCommandFilePath(
   return isPlainFileIn(rawPath, scope, folders)
 }
 
+/** Ordinary file path allowed for `pelago bot doc read --file`: own home, worktree, shared company
+ *  folders, subordinate homes, conversation scratch, and registered read-only projects. */
+export function isPlainReadOnlyCommandPath(rawPath: string, scope: DirectReadScope): boolean {
+  if (scope.actsForOwner !== true) {
+    return false
+  }
+  if (isPlainReadableFile(rawPath, scope)) {
+    return true
+  }
+  if (isProtectedDirectRead(rawPath, scope)) {
+    return false
+  }
+  const path = posixPath(rawPath)
+  const home = scope.launchDirectory ? posixPath(scope.launchDirectory) : ''
+  let rel: string | null = null
+  if (home && isAbsolutePath(home) && !isEmployeeHome(home)) {
+    rel = isAbsolutePath(path) ? relativeInside(path, home) : path
+  }
+  if (rel === null) {
+    for (const folder of (scope.readonlyAllowedDirs ?? []).map(posixPath)) {
+      const candidate = relativeInside(path, folder)
+      if (candidate !== null) {
+        rel = candidate
+        break
+      }
+    }
+  }
+  return (
+    rel !== null &&
+    rel !== '' &&
+    !rel.split('/').some((segment) => segment === '..' || segment.trim().startsWith('.')) &&
+    !hasShortNameSegment(rel) &&
+    !rel.includes(':') &&
+    !isSensitiveWorkspaceSecretPath(rel)
+  )
+}
+
 function isPlainFileIn(
   rawPath: string,
   scope: DirectReadScope,

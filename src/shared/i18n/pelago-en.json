@@ -701,7 +701,11 @@
         "reasonBackupRollback": "Undone over a later change (that version was backed up first).",
         "reasonBackupRollbackOf": "Undid {{auditId}} over a later change (that version was backed up first).",
         "approvedBy": "Approved by {{name}}",
-        "reasonNotSeenBefore": "The employee changed this file without asking first, so its earlier content was not saved and it cannot be undone automatically."
+        "reasonNotSeenBefore": "The employee changed this file without asking first, so its earlier content was not saved and it cannot be undone automatically.",
+        "reasonOutsideWorkspace": "This file is outside the employee folder, so it cannot be undone automatically.",
+        "reasonDiffMismatch": "The recorded change does not match the current file, so it cannot be undone automatically.",
+        "reasonNotText": "This is not a plain text file and was changed without asking first, so it cannot be undone automatically.",
+        "reasonBlobWriteFailed": "The earlier version could not be saved safely, so it cannot be undone automatically."
       },
       "pyramid": {
         "dragDeptHandle": "Drag to move {{unit}}",

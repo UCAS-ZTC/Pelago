@@ -25,7 +25,11 @@ export function ownCliReadFiles(raw: string, scope: OwnCliReadScope): string[] |
   const command = stripShortWaitPrefix(raw)
   const runsOnlyAllowedPrograms =
     scope.readOnlyMode === 'look-around' ? runsOnlyOwnCliOrGh : runsOnlyOwnCli
+  // `bot doc read` carries a local `--file` path that must stay under catalog path checks outside look-around.
+  const needsCatalogPathCheck =
+    scope.readOnlyMode !== 'look-around' && /\bbot\s+doc\s+read\b/i.test(command)
   if (
+    !needsCatalogPathCheck &&
     runsOnlyAllowedPrograms(command) &&
     lookAroundShellDecision(command, codexCommandShells(scope.platform)).decision === 'allow'
   ) {

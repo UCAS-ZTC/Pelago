@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { mergeAcpCall, readAcpEmployeeAction } from './acp-employee-action-reader'
+import { acpCallFileChanges, mergeAcpCall, readAcpEmployeeAction } from './acp-employee-action-reader'
 
 const read = (...updates: Parameters<typeof mergeAcpCall>[1][]) =>
   readAcpEmployeeAction(updates.reduce(mergeAcpCall, undefined as never) as never)
@@ -82,4 +82,20 @@ it('counts every path of a call, wherever it stands', () => {
       content: [{ type: 'diff', path: '/h/c.md', newText: '' }]
     })
   ).toEqual({ kind: 'write', paths: ['a.md', '/etc/x', '/h/b.md', '/h/c.md'] })
+})
+
+it('preserves earlier diff content across text-only closing updates and extracts file changes', () => {
+  const merged = [
+    {
+      kind: 'edit' as const,
+      rawInput: { path: '/h/a.md' },
+      content: [{ type: 'diff' as const, path: '/h/a.md', oldText: 'old', newText: 'new' }]
+    },
+    {
+      content: [{ type: 'content' as const, content: { type: 'text' as const, text: 'done' } }]
+    }
+  ].reduce(mergeAcpCall, undefined as never)
+  expect(acpCallFileChanges(merged)).toEqual([
+    { kind: 'acp_diff', path: '/h/a.md', oldText: 'old', newText: 'new' }
+  ])
 })

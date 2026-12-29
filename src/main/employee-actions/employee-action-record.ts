@@ -1,12 +1,9 @@
 // Puts what an employee on another engine did into the same record as Pelago Direct's work, with an undo where
-// the earlier content was saved before the engine went on. What the engine changed without asking is recorded
-// too, without an undo: its earlier content was never seen, and a guess could damage work.
+// the earlier content was saved before the engine went on or verified from the engine's diff against the live file.
+import { BoundedMap } from '../../shared/collections/bounded-map'
 import type { WorkflowCallApproval } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
 import type { StandingPermissionApproval } from '../pelago-direct/pelago-direct-standing-approval'
-import {
-  resolveFileTargetForAudit,
-  type PreExecutionAuditState
-} from '../pelago-direct/pelago-direct-tool-exec-audit'
+import type { PreExecutionAuditState } from '../pelago-direct/pelago-direct-tool-exec-audit'
 import {
   capturePreExecutionAuditState,
   recordPostExecutionAudit
@@ -20,6 +17,10 @@ import { type EmployeeAction, partsOf } from './employee-action'
 import type { EmployeeActionRequest, EmployeeActionResult } from './employee-action'
 import type { EmployeeActionDeskPorts } from './employee-action-desk'
 import type { EmployeeToolCall } from './employee-action-rules'
+import {
+  hasFileMutationParts,
+  recordRecoveredFileChanges
+} from './employee-file-change-recovery'
 import { shellLook } from './employee-shell-looks'
 
 export type RecordedCall = EmployeeToolCall & {
@@ -37,26 +38,15 @@ type Expected = {
 }
 
 const MAX_EXPECTED = 400
+const MAX_RECORDED = 1024
 
-/** Calls an engine makes without asking: only what changes something is of interest. */
-function unaskedCalls(action: EmployeeAction): EmployeeToolCall[] {
-  return partsOf(action).flatMap((part): EmployeeToolCall[] => {
-    switch (part.kind) {
-      case 'write':
-        return part.paths.map((path) => ({ tool: 'write_file', args: { path } }))
-      case 'delete':
-        return part.paths.map((path) => ({ tool: 'delete_file', args: { path } }))
-      case 'command':
-        return [
-          {
-            tool: 'run_shell',
-            args: { command: part.command, ...(part.cwd ? { cwd: part.cwd } : {}) }
-          }
-        ]
-      default:
-        return []
-    }
-  })
+/** Non-file commands an engine makes without asking. */
+function unaskedCommands(action: EmployeeAction): EmployeeToolCall[] {
+  return partsOf(action).flatMap((part): EmployeeToolCall[] =>
+    part.kind === 'command'
+      ? [{ tool: 'run_shell', args: { command: part.command, ...(part.cwd ? { cwd: part.cwd } : {}) } }]
+      : []
+  )
 }
 
 const textOf = (value: unknown): string | undefined =>
@@ -81,13 +71,15 @@ export function createEmployeeActionRecord(ports: EmployeeActionDeskPorts): {
   ended: (result: EmployeeActionResult) => void
 } {
   const expected = new Map<string, Expected>()
+  const recorded = new BoundedMap<string, true>({ maxEntries: MAX_RECORDED })
   const keyOf = (sessionId: string, callId: string): string => JSON.stringify([sessionId, callId])
 
   const recordUnasked = async (result: EmployeeActionResult): Promise<void> => {
     const employee = ports.employeeOf(result.sessionId)
-    const changes =
-      result.failed || result.isReadOnlyUnlessAsked ? [] : unaskedCalls(result.action)
-    if (!employee || changes.length === 0) {
+    const hasFiles = !result.failed && !result.isReadOnlyUnlessAsked && hasFileMutationParts(result)
+    const commands =
+      result.failed || result.isReadOnlyUnlessAsked ? [] : unaskedCommands(result.action)
+    if (!employee || (!hasFiles && commands.length === 0)) {
       return
     }
     const ctx = await ports.context(employee, {
@@ -96,39 +88,14 @@ export function createEmployeeActionRecord(ports: EmployeeActionDeskPorts): {
       permission: 'ask',
       signal: new AbortController().signal
     })
-    const calls = changes.filter(
-      ({ tool, args }) =>
-        tool !== 'run_shell' || shellLook(String(args.command), textOf(args.cwd), ctx) === null
+    if (hasFiles) {
+      await recordRecoveredFileChanges(result, ctx, employee)
+    }
+    const auditedCommands = commands.filter(
+      ({ args }) => shellLook(String(args.command), textOf(args.cwd), ctx) === null
     )
-    for (const call of calls) {
-      const file = isDirectFileChangeTool(call.tool)
-        ? await resolveFileTargetForAudit(call.tool, call.args, ctx)
-        : null
-      await recordPostExecutionAudit(
-        pendingCall(call, result.callId),
-        call.args,
-        ctx,
-        file?.ok
-          ? {
-              fileTarget: {
-                absPath: file.absPath,
-                displayPath: file.displayPath,
-                before: {
-                  kind: 'exec_file_before',
-                  existed: true,
-                  path: file.absPath,
-                  displayPath: file.displayPath,
-                  zoneKind: employee.isIsolatedStep ? 'worktree' : 'bot_workspace',
-                  sha256: null,
-                  byteLength: 0,
-                  irreversible: true,
-                  snapshotOmittedReason: 'not_seen_before'
-                }
-              }
-            }
-          : {},
-        { isError: false }
-      )
+    for (const call of auditedCommands) {
+      await recordPostExecutionAudit(pendingCall(call, result.callId), call.args, ctx, {}, { isError: false })
     }
   }
 
@@ -136,7 +103,17 @@ export function createEmployeeActionRecord(ports: EmployeeActionDeskPorts): {
     if (result.failed && entry.askedInChat) {
       return
     }
+    const recordedPaths = new Set<string>()
+    let approvedProposalId: string | undefined
     for (const { call, pre } of entry.calls) {
+      approvedProposalId ??= pre.approvedProposalId
+      if (!result.failed && isDirectFileChangeTool(call.tool) && pre.fileTarget) {
+        const key =
+          process.platform === 'win32'
+            ? pre.fileTarget.absPath.toLowerCase()
+            : pre.fileTarget.absPath
+        recordedPaths.add(key)
+      }
       await recordPostExecutionAudit(
         pendingCall(call, result.callId),
         call.args,
@@ -144,6 +121,15 @@ export function createEmployeeActionRecord(ports: EmployeeActionDeskPorts): {
         pre,
         { isError: result.failed }
       )
+    }
+    if (!result.failed && hasFileMutationParts(result)) {
+      const employee = ports.employeeOf(result.sessionId)
+      if (employee) {
+        await recordRecoveredFileChanges(result, entry.ctx, employee, {
+          approvedProposalId,
+          skipAbsPaths: recordedPaths
+        })
+      }
     }
   }
 
@@ -164,7 +150,9 @@ export function createEmployeeActionRecord(ports: EmployeeActionDeskPorts): {
         ).catch(() => ({}))
         prepared.push({ call, pre })
       }
-      expected.set(keyOf(request.sessionId, request.callId), {
+      const key = keyOf(request.sessionId, request.callId)
+      recorded.delete(key)
+      expected.set(key, {
         ctx,
         calls: prepared,
         askedInChat: options.askedInChat
@@ -176,6 +164,10 @@ export function createEmployeeActionRecord(ports: EmployeeActionDeskPorts): {
     },
     ended: (result) => {
       const key = keyOf(result.sessionId, result.callId)
+      if (recorded.get(key)) {
+        return
+      }
+      recorded.set(key, true)
       const entry = expected.get(key)
       expected.delete(key)
       void (entry ? recordExpected(entry, result) : recordUnasked(result)).catch((error: unknown) =>

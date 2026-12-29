@@ -3409,7 +3409,11 @@
         "reasonBackupRollback": "撤銷時覆蓋了後來的修改（已先備份）。",
         "reasonBackupRollbackOf": "這次復原覆蓋了後來的修改（{{auditId}}），已先備份。",
         "approvedBy": "由 {{name}} 批准",
-        "reasonNotSeenBefore": "員工改這個檔案之前沒有先詢問，所以沒有保存原來的內容，無法自動復原。"
+        "reasonNotSeenBefore": "員工改這個檔案之前沒有先詢問，所以沒有保存原來的內容，無法自動復原。",
+        "reasonOutsideWorkspace": "這個檔案在員工資料夾之外，無法自動復原。",
+        "reasonDiffMismatch": "記錄到的改動和目前檔案內容對不上，為避免改壞檔案，無法自動復原。",
+        "reasonNotText": "這不是純文字檔案，且修改前沒有先詢問，無法自動復原。",
+        "reasonBlobWriteFailed": "未能安全保存修改前的內容，無法自動復原。"
       },
       "delegation": {
         "title": "派出的任務",

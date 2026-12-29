@@ -3,11 +3,13 @@ import { createHash, randomUUID } from 'node:crypto'
 import { constants as fsConstants } from 'node:fs'
 import { lstat, mkdir, open, readdir, rename, unlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { basename, dirname, join } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { hasAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { parseWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
+import type { PelagoExecFileBeforeSnapshot } from '../../../shared/ztc-bots/pelago-governance-contract'
 import { isENOENT } from '../../filesystem/local-file-io/filesystem-path-containment'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
+import { canonicalAcrossWsl } from '../../pelago-direct/pelago-direct-path-primitives'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
 import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
 
@@ -175,4 +177,95 @@ export async function readContentAddressedBlob(
     throw new InvalidArgumentError('Rollback snapshot blob failed SHA-256 integrity verification.')
   }
   return read.bytes
+}
+
+export type RecoveredPreFileState =
+  | { kind: 'missing' }
+  | { kind: 'bytes'; bytes: Buffer }
+  | { kind: 'irreversible'; existed: boolean; byteLength: number; reason: string }
+
+/** Persists a pre-mutation snapshot reconstructed after an unasked edit, preserving all rollback safety limits. */
+export async function buildRecoveredPreMutationFileSnapshot(input: {
+  absPath: string
+  displayPath: string
+  zoneKind: PelagoExecFileBeforeSnapshot['zoneKind']
+  worktreeId?: string | null
+  isMainWorktree?: boolean
+  recovered: RecoveredPreFileState
+}): Promise<PelagoExecFileBeforeSnapshot> {
+  const canonicalPath = await canonicalAcrossWsl(input.absPath).catch(() =>
+    resolve(windowsFsPath(input.absPath))
+  )
+  const normWorktreeId =
+    input.zoneKind === 'worktree' ? normalizeSnapshotWorktreeId(input.worktreeId) : null
+  const base = {
+    kind: 'exec_file_before' as const,
+    path: canonicalPath,
+    displayPath: input.displayPath,
+    zoneKind: input.zoneKind,
+    ...(normWorktreeId ? { worktreeId: normWorktreeId } : {})
+  }
+  const { recovered } = input
+  if (input.isMainWorktree === true) {
+    const existed =
+      recovered.kind === 'bytes'
+        ? true
+        : recovered.kind === 'irreversible'
+          ? recovered.existed
+          : false
+    const byteLength =
+      recovered.kind === 'bytes'
+        ? recovered.bytes.byteLength
+        : recovered.kind === 'irreversible'
+          ? recovered.byteLength
+          : 0
+    return {
+      ...base,
+      existed,
+      sha256:
+        recovered.kind === 'bytes' && byteLength <= BLOB_SNAPSHOT_MAX_BYTES
+          ? sha256Hex(recovered.bytes)
+          : null,
+      byteLength,
+      irreversible: true,
+      snapshotOmittedReason: 'main_worktree'
+    }
+  }
+  if (recovered.kind === 'irreversible') {
+    return {
+      ...base,
+      existed: recovered.existed,
+      sha256: null,
+      byteLength: recovered.byteLength,
+      irreversible: true,
+      snapshotOmittedReason: recovered.reason
+    }
+  }
+  if (recovered.kind === 'missing') {
+    return { ...base, existed: false, sha256: null, byteLength: 0 }
+  }
+  const byteLength = recovered.bytes.byteLength
+  if (byteLength > BLOB_SNAPSHOT_MAX_BYTES) {
+    return {
+      ...base,
+      existed: true,
+      sha256: null,
+      byteLength,
+      irreversible: true,
+      snapshotOmittedReason: 'exceeds_max_bytes'
+    }
+  }
+  const sha256 = sha256Hex(recovered.bytes)
+  const blobId = await writeContentAddressedBlob(sha256, recovered.bytes).catch(() => null)
+  if (!blobId) {
+    return {
+      ...base,
+      existed: true,
+      sha256: null,
+      byteLength,
+      irreversible: true,
+      snapshotOmittedReason: 'blob_write_failed'
+    }
+  }
+  return { ...base, existed: true, sha256, byteLength, blobId }
 }

@@ -16,13 +16,19 @@ import type {
   CodexStructuredSessionAdapterDeps
 } from '../session-lifecycle/codex-structured-session-state'
 import { markTurnReadExternalContent } from '../../../pelago-direct/pelago-direct-turn-external-reads'
-import { codexItemAction, readCodexEmployeeAction } from './codex-employee-action-reader'
+import {
+  codexFileChanges,
+  codexItemAction,
+  readCodexEmployeeAction
+} from './codex-employee-action-reader'
 import { CODEX_MCP_ELICITATION_METHOD } from './codex-prompt-registry'
 
 type Review = { sessionId: string; requestId: number | string; turnId: string | null; controller: AbortController }
 type SessionWork = {
   /** Announced items that have not ended. */
   running: BoundedMap<string, Record<string, unknown>>
+  /** Completed item ids already reported to the desk, so duplicate completions record once. */
+  finished: BoundedMap<string, true>
 }
 
 export class CodexEmployeeActions {
@@ -34,7 +40,10 @@ export class CodexEmployeeActions {
   private workOf(session: CodexSession): SessionWork {
     let work = this.bySession.get(session)
     if (!work) {
-      work = { running: new BoundedMap({ maxEntries: 128 }) }
+      work = {
+        running: new BoundedMap({ maxEntries: 128 }),
+        finished: new BoundedMap({ maxEntries: 512 })
+      }
       this.bySession.set(session, work)
     }
     return work
@@ -112,24 +121,40 @@ export class CodexEmployeeActions {
     if (!id || !/^(?:commandExecution|fileChange|mcpToolCall)$/.test(String(item.type))) {
       return
     }
-    const { running } = this.workOf(session)
+    const { running, finished } = this.workOf(session)
     if (method === 'item/started') {
       running.set(id, item)
       return
     }
-    const wasSeen = running.get(id) !== undefined
+    if (finished.get(id)) {
+      return
+    }
+    const known = running.get(id)
     running.delete(id)
-    const action = codexItemAction(item)
-    if (wasSeen && action && desk.covers(sessionId)) {
+    const mergedItem =
+      item.type === 'fileChange' &&
+      (!Array.isArray(item.changes) || item.changes.length === 0) &&
+      Array.isArray(known?.changes)
+        ? { ...item, changes: known.changes }
+        : item
+    const action = codexItemAction(mergedItem)
+    if (known !== undefined && action && desk.covers(sessionId)) {
+      finished.set(id, true)
+      const fileChanges =
+        mergedItem.type === 'fileChange' ? codexFileChanges(mergedItem.changes) : []
       desk.ended({
         sessionId,
         turnId: [...(session.activeTurnIds ?? [])].at(-1) ?? null,
         callId: id,
         folder: folderOf(session),
         action,
-        // Without full access or "auto", Codex runs what it did not ask about in a read-only sandbox.
-        isReadOnlyUnlessAsked: /^(?:ask|accept-edits)$/.test(permissionOf(session)),
-        failed: item.status !== 'completed' || (typeof item.exitCode === 'number' && item.exitCode !== 0)
+        // Without full access, Codex runs unasked commands in a read-only sandbox; fileChange items mutate files even in accept-edits.
+        isReadOnlyUnlessAsked:
+          mergedItem.type !== 'fileChange' && /^(?:ask|accept-edits)$/.test(permissionOf(session)),
+        failed:
+          mergedItem.status !== 'completed' ||
+          (typeof mergedItem.exitCode === 'number' && mergedItem.exitCode !== 0),
+        ...(fileChanges.length > 0 ? { fileChanges } : {})
       })
     }
   }

@@ -114,6 +114,18 @@ export const PELAGO_EMPLOYEE_TOOL_HANDLERS: Record<string, CommandHandler> = {
         : {})
     })
   },
+  'bot doc read': async (context) => {
+    const { cwd, flags } = context
+    await run(context, 'read_file', {
+      path: resolve(cwd, required(flags, 'file')),
+      start_page: whole(flags, 'start-page'),
+      end_page: whole(flags, 'end-page'),
+      sheet_name: text(flags, 'sheet-name'),
+      start_line: whole(flags, 'start-line'),
+      end_line: whole(flags, 'end-line'),
+      outline_only: getBooleanFlag(flags, 'outline-only') ? true : undefined
+    })
+  },
   'bot doc write': async (context) => {
     const { flags } = context
     const file = required(flags, 'file')

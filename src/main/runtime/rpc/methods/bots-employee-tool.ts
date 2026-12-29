@@ -25,16 +25,23 @@ export const BOT_EMPLOYEE_TOOL_METHOD = defineMethod({
     if (!callerBot || callerBot.paused || !verifiedSessionId || context.pairedDeviceId) {
       throw new InvalidArgumentError('This command works only in a chat of an active employee.')
     }
-    const isLookAroundOverview =
-      params.tool === 'company_overview' && runtime.lookAround.botOfLook(verifiedSessionId) !== null
-    if (
-      !isLookAroundOverview &&
-      (await botTurnFor(runtime, verifiedSessionId, { verifiedSessionId })) !== 'owner'
-    ) {
+    const isLookAround = runtime.lookAround.botOfLook(verifiedSessionId) !== null
+    const isLookAroundAllowedTool =
+      isLookAround && (params.tool === 'company_overview' || params.tool === 'read_file')
+    const turnFor = isLookAroundAllowedTool
+      ? 'owner'
+      : await botTurnFor(runtime, verifiedSessionId, { verifiedSessionId })
+    if (turnFor === 'none') {
+      throw new InvalidArgumentError('This command works only in a chat of an active employee.')
+    }
+    if (turnFor !== 'owner' && params.tool !== 'read_file') {
       throw new InvalidArgumentError(
         'This command works only while the employee answers the owner, not somebody else.'
       )
     }
+    const actsForOwner =
+      isLookAroundAllowedTool ||
+      (turnFor === 'owner' && conversationActsForOwner(runtime, verifiedSessionId))
     const { deps } = await requireStructuredHost(runtime)
     const record = deps.store.getRecord(verifiedSessionId)
     if (!record) {
@@ -60,6 +67,8 @@ export const BOT_EMPLOYEE_TOOL_METHOD = defineMethod({
           permission: isAgentChatPermissionChoice(record.permissionMode)
             ? record.permissionMode
             : undefined,
+          actsForOwner,
+          readOnlyMode: isLookAround ? 'look-around' : null,
           tool: params.tool,
           args: params.args,
           ...(params.from ? { from: params.from } : {}),

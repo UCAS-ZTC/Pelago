@@ -8,6 +8,30 @@ export function otherEngineReason(reason: string, t: Translate): string | null {
       'The employee changed this file without asking first, so its earlier content was not saved and it cannot be undone automatically.'
     )
   }
+  if (/^Changed outside the employee folder \(irreversible\)$/i.test(reason)) {
+    return t(
+      'ztc.org.audit.reasonOutsideWorkspace',
+      'This file is outside the employee folder, so it cannot be undone automatically.'
+    )
+  }
+  if (/^Diff did not match the live file \(irreversible\)$/i.test(reason)) {
+    return t(
+      'ztc.org.audit.reasonDiffMismatch',
+      'The recorded change does not match the current file, so it cannot be undone automatically.'
+    )
+  }
+  if (/^Non-text file changed without asking first \(irreversible\)$/i.test(reason)) {
+    return t(
+      'ztc.org.audit.reasonNotText',
+      'This is not a plain text file and was changed without asking first, so it cannot be undone automatically.'
+    )
+  }
+  if (/^Backup snapshot could not be saved \(irreversible\)$/i.test(reason)) {
+    return t(
+      'ztc.org.audit.reasonBlobWriteFailed',
+      'The earlier version could not be saved safely, so it cannot be undone automatically.'
+    )
+  }
   if (/^Pelago cannot tell for certain what this request does/i.test(reason)) {
     return t(
       'ztc.org.proposals.impactUnclear',
