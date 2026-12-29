@@ -2,6 +2,25 @@ import { describe, expect, it } from 'vitest'
 import { PelagoOrgStore } from './pelago-org-store'
 
 describe('PelagoOrgStore persistence', () => {
+  it('lists the file changes of one employee, newest first', () => {
+    const store = PelagoOrgStore.open(':memory:')
+    try {
+      const change = (actorBotId: string, summary: string, after: object, at: number) =>
+        store.appendAudit(
+          { actorKind: 'bot', actorBotId, actorBotName: actorBotId, action: 'exec.file_write', targetId: summary, summary, afterJson: JSON.stringify(after) },
+          at
+        )
+      change('ada', 'first', { kind: 'exec_file_after', op: 'create' }, 1)
+      change('ada', 'second', { kind: 'exec_file_after', op: 'edit' }, 2)
+      change('ada', 'a command', { kind: 'exec_shell_after' }, 3)
+      change('bob', 'of another', { kind: 'exec_file_after', op: 'create' }, 4)
+      expect(store.listFileAuditsBy('ada').map(({ summary }) => summary)).toEqual(['second', 'first'])
+      expect(store.listFileAuditsBy('ada', 1)).toHaveLength(1)
+    } finally {
+      store.dispose()
+    }
+  })
+
   it('stores audits, pending proposals, and delegations with stall and child tracking', () => {
     const store = PelagoOrgStore.open(':memory:')
     try {

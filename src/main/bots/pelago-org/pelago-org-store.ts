@@ -189,6 +189,11 @@ export class PelagoOrgStore {
     return this.db.prepare('SELECT * FROM pelago_governance_audit ORDER BY created_at DESC LIMIT ?').all(Math.max(1, Math.min(200, limit))).map(auditRowToRecord)
   }
 
+  /** The latest file changes one employee made, newest first. */
+  listFileAuditsBy(botId: string, limit = 50): PelagoGovernanceAuditRecord[] {
+    return this.db.prepare("SELECT * FROM pelago_governance_audit WHERE actor_bot_id = ? AND after_json LIKE '{\"kind\":\"exec_file_after\"%' ORDER BY created_at DESC LIMIT ?").all(botId, Math.max(1, Math.min(200, limit))).map(auditRowToRecord)
+  }
+
   markAuditRolledBack(auditId: string, now = Date.now()): PelagoGovernanceAuditRecord | null {
     const changed = this.db.prepare('UPDATE pelago_governance_audit SET rolled_back_at = ? WHERE audit_id = ? AND rolled_back_at IS NULL').run(now, auditId)
     return changed.changes > 0 ? this.getAudit(auditId) : null

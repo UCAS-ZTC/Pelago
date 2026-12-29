@@ -6,9 +6,9 @@ import { listBotRecentFiles } from './bot-recent-files'
 
 describe('listBotRecentFiles', () => {
   let home: string
-  const bot = { folder: 'bot-4', folderWorkspaceId: 'fw-4' }
+  const bot = { id: 'b4', folder: 'bot-4', folderWorkspaceId: 'fw-4' }
   const runtime = () =>
-    ({ listFolderWorkspaces: () => [{ id: 'fw-4', folderPath: home }] }) as never
+    ({ listFolderWorkspaces: () => [{ id: 'fw-4', folderPath: home }] })
 
   async function put(path: string, minute: number): Promise<void> {
     const full = join(home, path)
@@ -32,7 +32,7 @@ describe('listBotRecentFiles', () => {
     await put('reports/memory.md', 10)
     await put('.env', 40)
 
-    const { files, truncated, folderExists } = await listBotRecentFiles(runtime(), bot, {
+    const { files, truncated, folderExists } = await listBotRecentFiles(runtime() as never, bot, {
       includeFullPath: true
     })
 
@@ -45,10 +45,47 @@ describe('listBotRecentFiles', () => {
     expect({ truncated, folderExists }).toEqual({ truncated: false, folderExists: true })
   })
 
+  it('has what the employee put into a shared folder too, by who wrote it', async () => {
+    const shared = await realpath(await mkdtemp(join(tmpdir(), 'pelago-shared-files-')))
+    await put('own.md', 1)
+    const change = async (name: string, over: object = {}, write = true) => {
+      const path = join(shared, name)
+      if (write) {
+        await writeFile(path, name)
+      }
+      const after = { kind: 'exec_file_after', op: 'create', path, zoneKind: 'shared_deliverable' }
+      return { afterJson: JSON.stringify({ ...after, ...over }) }
+    }
+    const changes = [
+      await change('offer.docx'),
+      await change('offer.docx', { op: 'edit' }),
+      await change('deleted.md', {}, false),
+      await change('code.ts', { zoneKind: 'worktree' }),
+      { afterJson: 'not json' }
+    ]
+    const asked: unknown[] = []
+    const pelagoOrg = {
+      listFileAuditsBy: async (...args: unknown[]) => {
+        asked.push(args[0])
+        return changes
+      },
+      listDepartments: async () => []
+    }
+    const { files } = await listBotRecentFiles({ ...runtime(), pelagoOrg } as never, bot, {
+      includeFullPath: true
+    })
+    expect(asked).toEqual(['b4'])
+    expect(files.map(({ name, fullPath }) => [name, fullPath])).toEqual([
+      ['offer.docx', join(shared, 'offer.docx')],
+      ['own.md', join(home, 'own.md')]
+    ])
+    await rm(shared, { recursive: true, force: true })
+  })
+
   it('says there is more than it shows, and gives no full path to another computer', async () => {
     await put('a.txt', 1)
     await put('b.txt', 2)
-    const { files, truncated } = await listBotRecentFiles(runtime(), bot, {
+    const { files, truncated } = await listBotRecentFiles(runtime() as never, bot, {
       limit: 1,
       includeFullPath: false
     })

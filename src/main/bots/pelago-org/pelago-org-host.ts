@@ -190,6 +190,7 @@ export class PelagoOrgHost {
   }
   recordAudit = (input: PelagoAuditAppendInput) => this.notifySaved(() => this.store().appendAudit(input))
   listAudits = async (limit = 50) => ((await this.hasActiveStore()) ? this.store().listAudits(limit) : [])
+  listFileAuditsBy = async (botId: string, limit = 50) => ((await this.hasActiveStore()) ? this.store().listFileAuditsBy(botId, limit) : [])
   getAudit = async (id: string) => ((await this.hasActiveStore()) ? this.store().getAudit(id) : null)
   markAuditRolledBack = (id: string) => this.notifySaved(() => this.store().markAuditRolledBack(id))
   onProposalEvent(listener: (event: PelagoProposalLifecycleEvent) => void): () => void {
