@@ -4,6 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Bot, BotAgent } from '../../shared/bot-types'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 import { PELAGO_EMPLOYEE_TOOL_RUN_METHOD } from '../../shared/ztc-bots/pelago-employee-tool-contract'
+import {
+  emptyPelagoRestartCheckReport,
+  type PelagoRestartCheckReport
+} from '../../shared/ztc-bots/pelago-restart-check-contract'
 import { lookAroundCommandAllowed } from '../bots/bot-look-around-policy'
 import * as convOwnerMod from '../bots/bot-conversation-owner'
 import { botRulesBlock } from '../bots/bot-preamble'
@@ -130,6 +134,8 @@ let activeBot: Bot = CHIEF
 let over: Partial<DirectToolDispatchContext> = {}
 
 const hostRuntime = makeFakeRuntime()
+let activeRestartReport: PelagoRestartCheckReport = emptyPelagoRestartCheckReport('clean', NOW)
+let failAutomationsRunRead = false
 const hostDeps = {
   listCompanyTools: async () => [],
   buildModelCatalog: async () => ({ entries: [] }),
@@ -150,13 +156,22 @@ const hostDeps = {
       })
     }) as never,
   readVaultSecrets: async () => [],
-  readGovernancePolicy: async () => 'balanced' as const
+  readGovernancePolicy: async () => 'balanced' as const,
+  readRestartCheckReport: async () => activeRestartReport
 }
 
 const realCollectCompanyOverview = overviewMod.collectCompanyOverview
 const getCompanyOverview = vi.fn(async (caller: { initialBotId: string }) => {
+  const runtime = failAutomationsRunRead
+    ? ({
+        ...hostRuntime,
+        listAutomationRunsByAutomation: () => {
+          throw new Error('RAW_AUTOMATION_RUNS_SQLITE_FAIL_999')
+        }
+      } as unknown as OrcaRuntimeService)
+    : hostRuntime
   const res = await realCollectCompanyOverview(
-    hostRuntime,
+    runtime,
     { callerBotId: caller.initialBotId, actsForOwner: true, now: NOW },
     hostDeps
   )
@@ -185,6 +200,8 @@ beforeEach(async () => {
   bench = await createEngineBench()
   activeBot = CHIEF
   over = {}
+  activeRestartReport = emptyPelagoRestartCheckReport('clean', NOW)
+  failAutomationsRunRead = false
   getCompanyOverview.mockClear()
 })
 afterEach(() => bench.dispose())
@@ -229,6 +246,59 @@ describe('company_overview parity across Pelago Direct, Antigravity, and Codex',
       expect(bench.sheets).toEqual([])
     }
   )
+
+  it('returns identical unread-source notices and restart self-check findings across all three engines', async () => {
+    failAutomationsRunRead = true
+    activeRestartReport = {
+      checkedAt: NOW,
+      status: 'issues',
+      findings: [
+        {
+          id: 'ref:reporting:member-1:manager',
+          fingerprint: 'fp-1',
+          category: 'broken_reference',
+          kind: 'reporting_missing_manager',
+          subjectName: '小王',
+          actionTarget: { kind: 'org_employee', botId: 'member-1' },
+          detectedAt: NOW
+        }
+      ],
+      allFindings: [
+        {
+          id: 'ref:reporting:member-1:manager',
+          fingerprint: 'fp-1',
+          category: 'broken_reference',
+          kind: 'reporting_missing_manager',
+          subjectName: '小王',
+          actionTarget: { kind: 'org_employee', botId: 'member-1' },
+          detectedAt: NOW,
+          dismissed: false
+        },
+        {
+          id: 'ref:department:d-1:head',
+          fingerprint: 'fp-2',
+          category: 'broken_reference',
+          kind: 'department_missing_head',
+          subjectName: '已忽略部门',
+          actionTarget: { kind: 'org_department', deptId: 'd-1' },
+          detectedAt: NOW,
+          dismissed: true
+        }
+      ],
+      uncheckedParts: [],
+      skippedDatabases: [],
+      counts: { total: 1, brokenReferences: 1, stuckWork: 0, database: 0, dismissed: 1 }
+    }
+    const outputs = await Promise.all(ENGINES.map((agent) => invokeOverview(agent)))
+    expect(outputs.every((out) => !out.isError)).toBe(true)
+    expect(outputs[0]!.text).toBe(outputs[1]!.text)
+    expect(outputs[0]!.text).toBe(outputs[2]!.text)
+    expect(outputs[0]!.text).toContain('自动化的运行记录没读到')
+    expect(outputs[0]!.text).not.toContain('RAW_AUTOMATION_RUNS_SQLITE_FAIL_999')
+    expect(outputs[0]!.text).toContain('8. 重启后发现的问题：共 1 项')
+    expect(outputs[0]!.text).toContain('员工「小王」')
+    expect(outputs[0]!.text).not.toContain('已忽略部门')
+  })
 
   it('rejects external triggers (actsForOwner: false) across all three engines with zero company content in the error', async () => {
     over = { actsForOwner: false }

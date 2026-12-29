@@ -14,7 +14,12 @@ export type OverviewApprovalItem = {
   command?: string
 }
 
-export type OverviewApprovalsSection = {
+export type OverviewSectionUnread = {
+  unreadLabels?: readonly string[]
+  allUnread?: boolean
+}
+
+export type OverviewApprovalsSection = OverviewSectionUnread & {
   total: number
   counts: Record<OverviewApprovalKind, number>
   oldestWaitMs: number | null
@@ -33,7 +38,7 @@ export type OverviewDelegationBucket = {
   items: OverviewDelegationItem[]
 }
 
-export type OverviewDelegationsSection = {
+export type OverviewDelegationsSection = OverviewSectionUnread & {
   inProgress: OverviewDelegationBucket
   overdue: OverviewDelegationBucket
   awaitingAcceptance: OverviewDelegationBucket
@@ -54,7 +59,7 @@ export type OverviewFailureList = {
   items: OverviewFailureItem[]
 }
 
-export type OverviewFailures24hSection = {
+export type OverviewFailures24hSection = OverviewSectionUnread & {
   automations: OverviewFailureList
   eventRules: OverviewFailureList
   workflows: OverviewFailureList
@@ -66,7 +71,7 @@ export type OverviewBrokenToolItem = {
   reason: string
 }
 
-export type OverviewCompanyToolsSection = {
+export type OverviewCompanyToolsSection = OverviewSectionUnread & {
   total: number
   items: OverviewBrokenToolItem[]
 }
@@ -85,7 +90,7 @@ export type OverviewUnusableModelItem = {
   reason: string
 }
 
-export type OverviewModelsSection = {
+export type OverviewModelsSection = OverviewSectionUnread & {
   tiers: Record<PelagoRoutableTier, OverviewModelTierCount>
   totalHealthy: number
   totalUnhealthy: number
@@ -106,6 +111,10 @@ export type OverviewSpendSection = {
   todayUsd: number
   yesterdayUsd: number
   budgets: OverviewBudgetRemaining[]
+  todayUnread?: boolean
+  yesterdayUnread?: boolean
+  budgetUnreadLabel?: string
+  allUnread?: boolean
 }
 
 export type OverviewEmployeeItem = {
@@ -114,11 +123,25 @@ export type OverviewEmployeeItem = {
   taskRef?: string
 }
 
-export type OverviewEmployeesSection = {
+export type OverviewEmployeesSection = OverviewSectionUnread & {
   pausedTotal: number
   paused: OverviewEmployeeItem[]
   busyTotal: number
   busy: OverviewEmployeeItem[]
+}
+
+export type OverviewRestartCheckItem = {
+  id: string
+  subject: string
+  problem: string
+  whereToFix: string
+}
+
+export type OverviewRestartCheckSection = {
+  status: 'clean' | 'pending' | 'incomplete' | 'issues' | 'unread'
+  total: number
+  items: OverviewRestartCheckItem[]
+  uncheckedLabels: readonly string[]
 }
 
 export type CompanyOverviewSnapshot = {
@@ -134,6 +157,7 @@ export type CompanyOverviewSnapshot = {
   models: OverviewModelsSection
   spend: OverviewSpendSection
   employees: OverviewEmployeesSection
+  restartCheck?: OverviewRestartCheckSection
 }
 
 export type CompanyOverviewResult = {

@@ -12,6 +12,10 @@ import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-dep
 import type { PelagoGovernanceProposalRecord } from '../../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoModelCatalogEntry, PelagoModelPolicy } from '../../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoPipelineDefinition, PelagoPipelineRun } from '../../../shared/ztc-bots/pelago-pipeline-contract'
+import {
+  emptyPelagoRestartCheckReport,
+  type PelagoRestartCheckReport
+} from '../../../shared/ztc-bots/pelago-restart-check-contract'
 import type { PelagoWorkflowDraft } from '../../../shared/ztc-bots/pelago-workflow-plan'
 import type { ZtcEventEnvelope, ZtcEventRule, ZtcEventRuleLastRuns } from '../../../shared/ztc-events/ztc-event-types'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -150,6 +154,7 @@ type FixtureData = {
   deptTotalsByBot?: Record<string, { dailyUsd: number; weeklyUsd: number; monthlyUsd: number }>
   statusRows?: AgentStatusIpcPayload[]
   vaultSecrets?: string[]
+  restartCheckReport?: PelagoRestartCheckReport
 }
 
 function createHarness(data: FixtureData): {
@@ -239,7 +244,9 @@ function createHarness(data: FixtureData): {
     readCompanyPolicy: async () => data.companyPolicy ?? null,
     readLedger: () => ledger as unknown as ReturnType<NonNullable<CollectCompanyOverviewDeps['readLedger']>>,
     readVaultSecrets: async () => data.vaultSecrets ?? [],
-    readGovernancePolicy: async () => 'balanced'
+    readGovernancePolicy: async () => 'balanced',
+    readRestartCheckReport: async () =>
+      data.restartCheckReport ?? emptyPelagoRestartCheckReport('clean', NOW)
   }
   return { runtime, deps }
 }
