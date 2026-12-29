@@ -113,8 +113,8 @@ describe('v0.1.19 IM Bridge Fixes', () => {
     expect(rejectReply.replyText).toContain('Rejected prun_esc_1')
 
     const helpReply = await handleImPipelineCommand(deps, parseImSlashCommand('/pipeline unknown')!)
-    expect(helpReply.replyText).toContain('approve <run-id>')
-    expect(helpReply.replyText).toContain('reject <run-id>')
+    expect(helpReply.replyText).toContain('approve <run>')
+    expect(helpReply.replyText).toContain('reject <run>')
   })
 
   it('enables useSystemProxy by default for Feishu transport upstream fetch', () => {

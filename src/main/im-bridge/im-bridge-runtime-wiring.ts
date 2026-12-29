@@ -205,8 +205,8 @@ export function createRuntimeImBridgeCommandRouter(args: {
       await args.configStore.setActiveBotId(channel, botId)
       args.notifyChanged()
     },
-    stopBotSession: (bot) => cancelImBotActiveTurn(bot),
-    switchBotModel: (bot, spec) => switchImBotModel(args.runtime(), bot, spec),
+    stopBotSession: (bot, words) => cancelImBotActiveTurn(bot, words),
+    switchBotModel: (bot, spec, words) => switchImBotModel(args.runtime(), bot, spec, words),
     repushPendingApprovals: (ch) => args.approvalSync.repushPendingForChannel(ch),
     generateBriefing: async ({ period, mode }) => {
       const rt = args.runtime()
