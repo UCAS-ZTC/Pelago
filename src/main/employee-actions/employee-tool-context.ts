@@ -23,6 +23,8 @@ import {
 import { resolveAntigravityConversationScratchDir } from '../antigravity/antigravity-conversation-scratch'
 import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { nativeChatScratchFolderFor } from '../native-chat/conversation-files/native-chat-scratch-folder'
+import { getProfileUserDataPath } from '../orca-profiles/profile-storage-paths'
 import type { PelagoDirectCollabServices } from '../pelago-direct/pelago-direct-collab-types'
 import { createDirectTurnVaultScopeResolver } from '../pelago-direct/pelago-direct-mcp-vault-scope'
 import { collectActiveModelFabricVaultSecrets } from '../pelago-direct/pelago-direct-model-catalog'
@@ -154,6 +156,15 @@ export async function turnActsForOwner(
   )
 }
 
+/** Null where no profile is open yet: then the chat has no such folder either. */
+function chatScratchDir(sessionId: string): string | null {
+  try {
+    return nativeChatScratchFolderFor(getProfileUserDataPath(), sessionId)
+  } catch {
+    return null
+  }
+}
+
 /** The rules' view of the turn. Call it only for a turn that acts for the owner. */
 export async function employeeToolContext(
   deps: EmployeeToolContextDeps,
@@ -177,10 +188,14 @@ export async function employeeToolContext(
   const readOnlyMode = input.readOnlyMode ?? null
   const readBot = (): Bot | null => runtime.bots.list().find((entry) => entry.id === bot.id) ?? null
   const sessionRecord = getStructuredAgentSessionHost()?.deps.store.getRecord(input.sessionId)
-  const scratchDir =
+  // Folders of this one chat: the engine's own scratch, and the one Pelago names to every chat for its pictures.
+  const scratchDirs =
     isIsolatedStep || !actsForOwner
-      ? null
-      : resolveAntigravityConversationScratchDir(sessionRecord, input.providerSessionId)
+      ? []
+      : [
+          resolveAntigravityConversationScratchDir(sessionRecord, input.providerSessionId),
+          chatScratchDir(input.sessionId)
+        ].filter((dir) => dir !== null)
   const needsVisionOcr = input.attachVisionOcr === true && actsForOwner && readOnlyMode === null
   const [folders, secrets, webAccessPolicy, governancePolicy, ocrGuard] = await Promise.all([
     foldersOf(runtime, employee, input.sessionId, input.folder, actsForOwner),
@@ -254,10 +269,10 @@ export async function employeeToolContext(
         targetSessionId
       }),
     ...folders,
-    ...(scratchDir
+    ...(scratchDirs.length > 0
       ? {
-          sessionTempDirs: [scratchDir],
-          readonlyAllowedDirs: [...mergeUniqueAllowedDirs(folders.readonlyAllowedDirs, [scratchDir])]
+          sessionTempDirs: scratchDirs,
+          readonlyAllowedDirs: [...mergeUniqueAllowedDirs(folders.readonlyAllowedDirs, scratchDirs)]
         }
       : {})
   }
