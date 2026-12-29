@@ -5,7 +5,27 @@ import {
 } from '../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
 import { BOT_NEW_AGENT_PRIORITY, type BotAgent } from '../../../../shared/bot-types'
+import {
+  getRepoExecutionHostId,
+  type ExecutionHostId
+} from '../../../../shared/execution-host/execution-host'
+import { isRepoHidden } from '../../../../shared/project/catalog/hidden-projects'
+import type { Repo } from '../../../../shared/repository/repo-types'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
+
+/** Counts repos on `hostId` the user actually added, excluding the startup `~` home folder and hidden/retained rows. */
+export function countUserAddedHostRepos(
+  repos: readonly Repo[],
+  hostId: ExecutionHostId
+): number {
+  return repos.filter(
+    (repo) =>
+      getRepoExecutionHostId(repo) === hostId &&
+      !isRepoHidden(repo) &&
+      !repo.orcadRetained &&
+      repo.displayName !== '~'
+  ).length
+}
 
 type WelcomeAgentPolicySettings = Partial<
   Pick<GlobalSettings, 'defaultTuiAgent' | 'disabledTuiAgents' | 'pelagoEnabledExternalAgents'>

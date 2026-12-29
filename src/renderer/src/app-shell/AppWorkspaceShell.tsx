@@ -47,6 +47,11 @@ const PelagoAutoWelcomeMount = lazy(() =>
     default: module.PelagoAutoWelcomeMount
   }))
 )
+const PelagoModelConnectMount = lazy(() =>
+  import('../components/ztc-dashboard/PelagoModelConnectMount').then((module) => ({
+    default: module.PelagoModelConnectMount
+  }))
+)
 const HandToBotFlow = lazy(() =>
   import('../components/bots/hand-to-bot/HandToBotFlow').then((module) => ({
     default: module.HandToBotFlow
@@ -358,6 +363,15 @@ export function AppWorkspaceShell(props: {
       >
         <Suspense fallback={null}>
           <PelagoAutoWelcomeMount />
+        </Suspense>
+      </RecoverableRenderErrorBoundary>
+      <RecoverableRenderErrorBoundary
+        boundaryId="modal.pelago-model-connect"
+        surface="modal"
+        fallback={() => null}
+      >
+        <Suspense fallback={null}>
+          <PelagoModelConnectMount />
         </Suspense>
       </RecoverableRenderErrorBoundary>
     </>

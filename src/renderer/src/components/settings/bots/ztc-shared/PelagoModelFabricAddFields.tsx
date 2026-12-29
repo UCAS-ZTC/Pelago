@@ -37,8 +37,9 @@ export function PelagoModelFabricAddFields({
 }): React.JSX.Element {
   const t = useTranslate()
   const [revealBatchKeys, setRevealBatchKeys] = useState(false)
-  const { preset, disabled } = advancedProps
+  const { preset, authMode, disabled } = advancedProps
   const isCustom = preset.id === 'custom'
+  const keyRequired = preset.requiresApiKey && authMode !== 'none'
   const { keyPageUrl } = preset
   const advanced = <PelagoModelFabricAdvancedFields key={preset.id} {...advancedProps} />
   return (
@@ -47,7 +48,7 @@ export function PelagoModelFabricAddFields({
       <div className="min-w-0 space-y-1">
         <div className="flex items-center justify-between gap-2">
           <Label htmlFor="pmf-add-key" variant="settings">
-            {preset.requiresApiKey
+            {keyRequired
               ? t('pelago.modelFabric.field.apiKeyOptionalNow', 'API Key (encrypted)')
               : t('pelago.modelFabric.field.apiKeyOptional', 'Token (optional)')}
           </Label>
@@ -162,7 +163,7 @@ export function PelagoModelFabricAddFields({
           <p id="pmf-add-key-error" role="alert" className={cn('text-3xs', DESTRUCTIVE_TEXT_CLASS)}>
             {keyErr}
           </p>
-        ) : preset.requiresApiKey ? (
+        ) : keyRequired ? (
           <p className="text-3xs text-muted-foreground">
             {t(
               'pelago.modelFabric.field.apiKeyHint',

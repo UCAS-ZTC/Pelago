@@ -29,6 +29,7 @@ import {
 } from './pelago-model-fabric-client'
 import {
   formatBatchKeyValidationError,
+  resolveMissingAddKeyMessage,
   saveNewModelFabricProvider
 } from './pelago-model-fabric-add-submit'
 import {
@@ -239,15 +240,12 @@ export function PelagoModelFabricAddFormBody({
       return
     }
     const keysToSave = parsedBatch.keys
-    const needsKey = preset.requiresApiKey && presetId !== 'custom' && authMode !== 'none'
-    if (needsKey && keysToSave.length === 0 && savedKeysCount === 0) {
-      setKeyProblem(
-        t(
-          'pelago.modelFabric.add.keyRequired',
-          'Enter an API key first. You get it on the {{label}} website, in your account.',
-          { label: modelFabricPresetLabel(t, preset) }
-        )
-      )
+    const missingKeyMessage =
+      keysToSave.length === 0 && savedKeysCount === 0
+        ? resolveMissingAddKeyMessage(preset, authMode, t)
+        : null
+    if (missingKeyMessage) {
+      setKeyProblem(missingKeyMessage)
       document.getElementById('pmf-add-key')?.focus()
       return
     }
@@ -371,6 +369,9 @@ export function PelagoModelFabricAddFormBody({
           onAuthModeChange={(next) => {
             authTouchedRef.current = true
             setAuthMode(next)
+            if (next === 'none') {
+              setKeyProblem(null)
+            }
           }}
           onAllowPrivateNetworkChange={setAllowPrivateNetwork}
           onApiKeyChange={(next) => {

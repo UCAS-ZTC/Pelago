@@ -1,14 +1,15 @@
 // Header step-progress pills, footer navigation controls, and child-modal suspend/resume state for Pelago's 4-step onboarding wizard.
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Check, Loader2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, KeyRound, Loader2, Sparkles } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { navigateFromRail, returnToTerminalView } from '@/components/app-rail/app-rail-navigation'
 import {
   isBotOrGroupHomeWorkspace,
   openCodeWorkspaceFromRail
 } from '@/components/app-rail/pelago-code-workspace-switch'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { DialogFooter } from '@/components/ui/dialog'
+import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
@@ -38,7 +39,8 @@ export function normalizeWizardStep(raw: unknown): PelagoWizardStep {
 
 export function resolvePelagoWelcomeSubtitle(
   step: PelagoWizardStep,
-  t: (key: string, fallback: string) => string
+  t: (key: string, fallback: string) => string,
+  modelReady = true
 ): string {
   if (step === 1) {
     return t(
@@ -56,6 +58,12 @@ export function resolvePelagoWelcomeSubtitle(
     return t(
       'ztc.onboarding.blueprint.subtitle',
       'Choose a ready-made team, or start with one Chief of Staff and add people later.'
+    )
+  }
+  if (!modelReady) {
+    return t(
+      'pelago.onboarding.step4.missingModelSubtitle',
+      'One step left: connect a model, or employees cannot work yet.'
     )
   }
   return t(
@@ -89,13 +97,57 @@ export function navigateAfterPelagoWizard(selected: PelagoPrimaryFocus): void {
   })
 }
 
+export function PelagoWelcomeWizardHeader({
+  step,
+  busy,
+  modelReady,
+  onSelectStep,
+  onConnectModel
+}: {
+  step: PelagoWizardStep
+  busy: boolean
+  modelReady: boolean
+  onSelectStep: (next: PelagoWizardStep) => void
+  onConnectModel: () => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <DialogHeader className="shrink-0 text-left">
+      <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
+        <Badge variant="secondary">
+          <Sparkles className="size-3" />
+          <span>{t('ztc.onboarding.badge4', 'Quick Start · 4 Steps')}</span>
+        </Badge>
+        <PelagoWelcomeStepPills
+          step={step}
+          busy={busy}
+          modelReady={modelReady}
+          onSelectStep={onSelectStep}
+        />
+      </div>
+      <DialogTitle>{t('ztc.commandCenter.onboarding.title', 'Welcome to Pelago')}</DialogTitle>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <DialogDescription>{resolvePelagoWelcomeSubtitle(step, t, modelReady)}</DialogDescription>
+        {step === 4 && !modelReady ? (
+          <Button type="button" size="xs" disabled={busy} onClick={onConnectModel}>
+            <KeyRound className="size-3" aria-hidden />
+            <span>{t('pelago.onboarding.connectApiKeyOrOllama', 'Connect a model')}</span>
+          </Button>
+        ) : null}
+      </div>
+    </DialogHeader>
+  )
+}
+
 export function PelagoWelcomeStepPills({
   step,
   busy,
+  modelReady = true,
   onSelectStep
 }: {
   step: PelagoWizardStep
   busy: boolean
+  modelReady?: boolean
   onSelectStep: (next: PelagoWizardStep) => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -111,14 +163,19 @@ export function PelagoWelcomeStepPills({
       aria-label={t('ztc.onboarding.progressAria', 'Setup progress')}
     >
       {labels.map((item) => {
-        const done = item.id < step
         const active = item.id === step
+        const modelIncomplete = item.id === 2 && !modelReady
+        const done = item.id < step && !modelIncomplete
+        const notDone = item.id < step && modelIncomplete
+        const stepState = active ? 'active' : done ? 'done' : notDone ? 'not-done' : 'upcoming'
         return (
           <button
             key={item.id}
             type="button"
             disabled={busy}
             aria-current={active ? 'step' : undefined}
+            data-pelago-welcome-step={item.id}
+            data-pelago-welcome-step-state={stepState}
             onClick={() => onSelectStep(item.id)}
             className={cn(
               'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-3xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none',
@@ -126,7 +183,9 @@ export function PelagoWelcomeStepPills({
                 ? 'border-primary bg-primary/10 text-foreground ring-1 ring-primary/25'
                 : done
                   ? 'border-border bg-muted/40 text-foreground'
-                  : 'border-border bg-background text-muted-foreground hover:text-foreground'
+                  : notDone
+                    ? 'border-dashed border-status-warning-text/60 bg-background text-muted-foreground hover:text-foreground'
+                    : 'border-border bg-background text-muted-foreground hover:text-foreground'
             )}
           >
             {done ? (
@@ -140,6 +199,11 @@ export function PelagoWelcomeStepPills({
               <span aria-hidden>{item.id}</span>
             )}
             <span>{item.label}</span>
+            {notDone ? (
+              <span className="text-status-warning-text">
+                {`· ${t('pelago.onboarding.stepNotDone', 'Not done')}`}
+              </span>
+            ) : null}
           </button>
         )
       })}

@@ -49,7 +49,8 @@ export function PelagoWelcomeEnvironmentStep({
   hasReadyFabric = false,
   fabricProviderIds,
   fabricTarget,
-  onFabricProviderAdded
+  onFabricProviderAdded,
+  onConnectModel
 }: {
   detectedAgents: readonly TuiAgent[]
   detectingAgents: boolean
@@ -64,6 +65,7 @@ export function PelagoWelcomeEnvironmentStep({
   fabricProviderIds?: ReadonlySet<string>
   fabricTarget?: ZtcSharedRuntimeTarget
   onFabricProviderAdded?: () => void
+  onConnectModel?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const radioRefs = useRef<(HTMLButtonElement | null)[]>([])
@@ -150,7 +152,7 @@ export function PelagoWelcomeEnvironmentStep({
             type="button"
             size="xs"
             variant={hasReadyFabric ? 'outline' : 'default'}
-            onClick={() => setAddFabricOpen(true)}
+            onClick={() => (onConnectModel ? onConnectModel() : setAddFabricOpen(true))}
           >
             <KeyRound className="size-3" aria-hidden />
             <span>
@@ -252,13 +254,15 @@ export function PelagoWelcomeEnvironmentStep({
         </details>
       </div>
 
-      <PelagoWelcomeModelConnect
-        open={addFabricOpen}
-        onOpenChange={setAddFabricOpen}
-        existingIds={fabricProviderIds}
-        target={fabricTarget}
-        onChanged={onFabricProviderAdded}
-      />
+      {!onConnectModel ? (
+        <PelagoWelcomeModelConnect
+          open={addFabricOpen}
+          onOpenChange={setAddFabricOpen}
+          existingIds={fabricProviderIds}
+          target={fabricTarget}
+          onChanged={onFabricProviderAdded}
+        />
+      ) : null}
 
       {!hideLanguageBar ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/20 px-3 py-2">

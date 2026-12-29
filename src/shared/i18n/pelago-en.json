@@ -2488,30 +2488,30 @@
     },
     "finops": {
       "basis": {
-        "quotaOnly": "Subscription quota",
-        "mixed": "Measured + Estimated",
-        "measured": "Measured API",
-        "measuredTitle": "Measured API",
-        "measuredShort": "Measured",
-        "estimatedApi": "Estimated API",
-        "estimatedTitle": "Estimated API",
-        "estimatedShort": "Est.",
-        "plusEstimated": "+ ~{{usd}} Est.",
-        "unmeteredTitle": "Native Account",
-        "unmeteredSub": "Native sub · $0 API",
-        "unmeteredHeadline": "{{count}} native",
-        "unmeteredShort": "{{count}} native",
-        "unmeteredBadge": "Subscription · unbilled",
-        "unmeteredCount": "{{count}} native unmetered",
+        "quotaOnly": "Subscription usage",
+        "mixed": "Actual + Estimated",
+        "measured": "Actual spend",
+        "measuredTitle": "Actual spend",
+        "measuredShort": "actual",
+        "estimatedApi": "Estimated",
+        "estimatedTitle": "Estimated spend",
+        "estimatedShort": "est.",
+        "plusEstimated": "+ about {{usd}} (est.)",
+        "unmeteredTitle": "Subscription account",
+        "unmeteredSub": "Included in subscription · no extra fee",
+        "unmeteredHeadline": "{{count}} subscription calls",
+        "unmeteredShort": "{{count}} subscription",
+        "unmeteredBadge": "Subscription · no extra fee",
+        "unmeteredCount": "{{count}} subscription calls",
         "unmeteredCallsValue": "{{count}} calls",
         "unmeteredNoteShort": "Subscription · count only",
-        "unmeteredDisclaimer": "External CLIs signed in with a native subscription account run outside Model Routing Center and cannot be billed precisely in USD — tracked separately as unmetered calls.",
+        "unmeteredDisclaimer": "Tools signed in with your own subscription (such as Claude or Codex) are not billed per call, so only call counts are shown here.",
         "free": "Local / Free",
         "localFree": "Local / Free",
         "localFreeTitle": "Local / Free",
-        "localFreeCount": "{{count}} local free",
+        "localFreeCount": "{{count}} free local calls",
         "callsSub": "{{count}} calls",
-        "escalatedCount": "{{count}} escalated"
+        "escalatedCount": "{{count}} switched to stronger model"
       },
       "savings": {
         "singleModelBadge": "Single tier only",
@@ -3649,6 +3649,14 @@
       "hotspot": {
         "authorBadge": "Author: {{model}}",
         "reviewerBadge": "Reviewer: {{model}}"
+      },
+      "efficiency": {
+        "kpiAwaitingOwner": "Waiting for your review",
+        "kpiAwaitingReview": "Awaiting review",
+        "awaitingOwnerSub": "{{count}} for you",
+        "awaitingOwnerShort": "{{count}} awaiting your review",
+        "awaitingReviewShort": "{{count}} awaiting review",
+        "barAriaWithReview": "{{name}}: {{accepted}} accepted, {{submitted}} awaiting review, {{active}} active, {{stalled}} stalled, {{failed}} failed"
       }
     },
     "shared": {
@@ -3821,39 +3829,39 @@
       "imBulletPairing": "One-time 6-digit pairing code and strict chat allowlist stored locally.",
       "imBulletNotify": "Push alerts for task completions, errors, and approval cards.",
       "viewReleases": "View Pelago Releases",
-      "standaloneEyebrow": "Pelago Mobile Control",
+      "standaloneEyebrow": "Control from your phone",
       "standaloneTitle": "Control Pelago from your phone.",
       "standaloneLead": "Chat with AI employees and approve actions from Feishu or Telegram with zero public IP, or pair a compatible LAN / Tailscale client directly without an account.",
       "supportedChannelsAria": "Supported mobile control channels",
-      "chipImBridge": "Feishu / Telegram IM Bridge",
+      "chipImBridge": "Use Feishu or Telegram",
       "chipLanPairing": "LAN / Tailscale Direct Pairing",
       "pairLanDevice": "Pair LAN / Tailscale device",
       "settingsStandaloneCopy": "Control Pelago remotely through Feishu or Telegram IM Channels (no public IP or store app required), or pair a compatible client over local LAN / Tailscale below.",
       "sidebarShortcutHiddenToast": "Hidden from sidebar. You can reopen Mobile Companion from Devices or the command palette.",
-      "standaloneLeadImOnly": "Use Feishu or Telegram to chat with AI employees, check their status and approve requests. You need no public IP and no extra phone app.",
-      "chipNoAppInstall": "No Extra Phone App Needed",
+      "standaloneLeadImOnly": "Chat with AI employees, check progress, and approve requests from Feishu or Telegram. No public address or extra phone app needed.",
+      "chipNoAppInstall": "No extra phone app needed",
       "channelFeishu": "Feishu",
       "channelTelegram": "Telegram",
       "imConnectedSummary": "Connected: {{channels}}",
-      "configureImChannelsCta": "Configure Feishu / Telegram IM Channels",
-      "cloudCompatNoteTitle": "Looking for native mobile app QR pairing?",
-      "cloudCompatNoteBody": "Native app QR pairing is only available when optional Cloud Compatibility mode is enabled in Settings → Advanced. Standalone Pelago controls your AI company directly from Feishu or Telegram without installing any extra phone app.",
+      "configureImChannelsCta": "Connect Feishu or Telegram",
+      "cloudCompatNoteTitle": "Want to pair a phone app by QR code?",
+      "cloudCompatNoteBody": "Phone app QR pairing is only available after turning on Cloud Compatibility in Settings → Advanced. Normally you can just use Feishu or Telegram without installing another app.",
       "openAdvancedSettings": "Open Settings → Advanced",
       "quickCommandsTitle": "Phone commands (no model credit used)",
       "cmdBriefing": "Daily briefing",
       "cmdApprovals": "Pending approvals",
       "cmdTo": "Message employee",
       "cmdStatus": "Live team status",
-      "badgeZeroPublicIp": "Zero public IP · Outbound long connection",
-      "badgeLocalAllowlist": "Local 6-digit pairing & chat allowlist",
+      "badgeZeroPublicIp": "No public IP needed · works over normal internet",
+      "badgeLocalAllowlist": "6-digit pairing code · only paired chats can give orders",
       "statusConnected": "Connected",
       "statusConnecting": "Connecting…",
       "statusError": "Needs attention",
       "statusNotConfigured": "Not configured",
       "commandCopied": "Copied {{cmd}}",
-      "protocolFeishu": "WebSocket Long Connection",
-      "protocolTelegram": "Bot API Long Polling",
-      "liveStatusTitle": "Live IM Channel Status",
+      "protocolFeishu": "No public address needed",
+      "protocolTelegram": "No public address needed",
+      "liveStatusTitle": "Connection status",
       "clickToCopyHint": "Click to copy",
       "copyCommandTip": "Copy {{cmd}}",
       "settingsCloudCompatIntro": "Pelago does not ship a standalone mobile APK. For upstream {{client}} Mobile compatibility, install the upstream client from",
@@ -4446,8 +4454,9 @@
         "discardDesc": "Your unsaved address and API keys will be cleared.",
         "discardTitle": "Discard new AI service?",
         "advanced": "Advanced: name, address and sign-in method",
-        "keyRequired": "Enter an API key first. You get it on the {{label}} website, in your account.",
-        "checking": "Saving and checking the connection…"
+        "keyRequired": "Paste an API key first. You get it on the {{label}} website, in your account.",
+        "checking": "Saving and checking the connection…",
+        "keyRequiredCustom": "Paste an API key first, or choose \"No key needed\" above."
       },
       "sheet": {
         "endpointTitle": "Connection",
@@ -5752,7 +5761,8 @@
         "deployStarterRoles": "Also hire the first employees and team leads",
         "starterRolesHint": "Hires {{count}} employees whose roles are already written.",
         "deployStarterPipelines": "Also add {{count}} ready-made workflows",
-        "starterPipelinesHint": "Run them from the home page with one click. They never start, and cost nothing, unless you run or schedule them."
+        "starterPipelinesHint": "Run them from the home page with one click. They never start, and cost nothing, unless you run or schedule them.",
+        "moreUnits": "{{count}} more"
       },
       "step3": {
         "briefingAndOrgNote": "Start from Briefing to give orders to your Chief of Staff, and open Organization anytime to inspect departments, approvals, and FinOps.",
@@ -5788,6 +5798,10 @@
         "off": "Agents ask you before they run a command. Some also ask before they change a file.",
         "stillOn": "These agents still work without asking, because they have their own setting.",
         "later": "You can change this later in Settings, for all agents or for one agent."
+      },
+      "stepNotDone": "Not done",
+      "step4": {
+        "missingModelSubtitle": "One step left: connect a model, or employees cannot work yet."
       }
     },
     "meta": {
@@ -6871,7 +6885,8 @@
       "composer": {
         "modelNoImageInput": "The current model can't read images. Switch to a model that supports images, or describe it in text."
       },
-      "fileLinkAria": "{{name}}, file, {{path}}"
+      "fileLinkAria": "{{name}}, file, {{path}}",
+      "waitingForModel": "Waiting for the model to answer…"
     },
     "schedules": {
       "forEmployees": "For an employee",

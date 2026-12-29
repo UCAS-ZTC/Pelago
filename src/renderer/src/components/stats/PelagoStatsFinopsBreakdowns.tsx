@@ -39,13 +39,13 @@ function formatRowSpendBasis(
 ): string {
   const parts: string[] = []
   if (row.measuredCostUsd > 0) {
-    parts.push(`${formatStatsUsd(row.measuredCostUsd)} ${t('pelago.finops.basis.measuredShort', 'Measured')}`)
+    parts.push(`${formatStatsUsd(row.measuredCostUsd)} ${t('pelago.finops.basis.measuredShort', 'actual')}`)
   }
   if (row.estimatedCostUsd > 0) {
-    parts.push(`~${formatStatsUsd(row.estimatedCostUsd)} ${t('pelago.finops.basis.estimatedShort', 'Est.')}`)
+    parts.push(`~${formatStatsUsd(row.estimatedCostUsd)} ${t('pelago.finops.basis.estimatedShort', 'est.')}`)
   }
   if ((row.unmeteredCalls ?? 0) > 0) {
-    parts.push(t('pelago.finops.basis.unmeteredShort', '{{count}} native', { count: row.unmeteredCalls ?? 0 }))
+    parts.push(t('pelago.finops.basis.unmeteredShort', '{{count}} subscription', { count: row.unmeteredCalls ?? 0 }))
   }
   if ((row.localFreeCalls ?? 0) > 0) {
     parts.push(t('pelago.finops.basis.localFree', 'Local / Free'))

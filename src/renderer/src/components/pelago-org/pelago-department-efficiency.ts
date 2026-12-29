@@ -14,6 +14,10 @@ export type DepartmentEfficiencyRow = {
   memberCount: number
   total: number
   accepted: number
+  /** Finished tasks waiting for review (owner + manager combined). */
+  submitted: number
+  /** Subset of `submitted` waiting for the owner directly (issuerBotId === null). */
+  submittedForOwner: number
   active: number
   stalled: number
   failed: number
@@ -28,6 +32,8 @@ export type DepartmentEfficiencySummary = {
   maxRowTotal: number
   total: number
   accepted: number
+  submitted: number
+  submittedForOwner: number
   active: number
   stalled: number
   failed: number
@@ -78,6 +84,8 @@ export function computeDepartmentEfficiency(
     memberCount: memberCountByKey.get(id) ?? 0,
     total: 0,
     accepted: 0,
+    submitted: 0,
+    submittedForOwner: 0,
     active: 0,
     stalled: 0,
     failed: 0,
@@ -99,6 +107,8 @@ export function computeDepartmentEfficiency(
 
   let total = 0
   let accepted = 0
+  let submitted = 0
+  let submittedForOwner = 0
   let active = 0
   let stalled = 0
   let failed = 0
@@ -135,6 +145,19 @@ export function computeDepartmentEfficiency(
         bucket.cycleSumMs += del.settledAt - del.createdAt
         bucket.cycleCount += 1
       }
+    } else if (del.status === 'submitted') {
+      bucket.submitted += 1
+      submitted += 1
+      if (!del.issuerBotId) {
+        bucket.submittedForOwner += 1
+        submittedForOwner += 1
+      }
+      bucket.settledForAutoCount += 1
+      settledForAutoCount += 1
+      if (del.autoCaptured) {
+        bucket.autoCapturedCount += 1
+        autoCapturedCount += 1
+      }
     } else if (del.status === 'stalled') {
       bucket.stalled += 1
       stalled += 1
@@ -144,14 +167,6 @@ export function computeDepartmentEfficiency(
     } else {
       bucket.active += 1
       active += 1
-      if (del.status === 'submitted') {
-        bucket.settledForAutoCount += 1
-        settledForAutoCount += 1
-        if (del.autoCaptured) {
-          bucket.autoCapturedCount += 1
-          autoCapturedCount += 1
-        }
-      }
     }
   }
 
@@ -178,6 +193,8 @@ export function computeDepartmentEfficiency(
     maxRowTotal,
     total,
     accepted,
+    submitted,
+    submittedForOwner,
     active,
     stalled,
     failed,

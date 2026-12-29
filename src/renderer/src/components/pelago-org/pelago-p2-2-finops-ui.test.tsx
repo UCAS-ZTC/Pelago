@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { PelagoModelFinopsSummary } from '../../../../shared/ztc-bots/pelago-model-finops-types'
@@ -69,7 +71,7 @@ describe('P2-2 transparent FinOps headline & routing trace panel', () => {
     expect(headline.compactLine).not.toContain('$0.65')
   })
 
-  it('shows unmetered native subscription calls distinctly instead of misleading $0.00 API', () => {
+  it('shows unmetered subscription calls distinctly with plain wording instead of misleading $0.00 API', () => {
     const headline = formatTransparentFinopsHeadline(
       baseSummary({
         totalCalls: 5,
@@ -79,8 +81,37 @@ describe('P2-2 transparent FinOps headline & routing trace panel', () => {
       fallbackT
     )
     expect(headline.primaryKind).toBe('unmetered')
-    expect(headline.primaryValue).toBe('5 native')
-    expect(headline.primaryBasisLabel).toContain('$0 API')
+    expect(headline.primaryValue).toBe('5 subscription calls')
+    expect(headline.primaryBasisLabel).toBe('Included in subscription · no extra fee')
+
+    const estOnly = formatTransparentFinopsHeadline(
+      baseSummary({ totalCalls: 2, estimatedCostUsd: 0.86, estimatedCalls: 2 }),
+      fallbackT
+    )
+    expect(estOnly.primaryValue).toBe('~$0.86')
+    expect(estOnly.primaryBasisLabel).toBe('Estimated')
+    expect(estOnly.primaryBasisLabel).not.toContain('API')
+  })
+
+  it('uses plain actual/estimated/subscription wording across en, zh, and zh-Hant catalogs', () => {
+    const readBasis = (file: string) =>
+      (JSON.parse(readFileSync(resolve(process.cwd(), file), 'utf8')) as {
+        pelago: { finops: { basis: Record<string, string> } }
+      }).pelago.finops.basis
+    const en = readBasis('src/shared/i18n/pelago-en.json')
+    const zh = readBasis('src/shared/i18n/pelago-zh.json')
+    const zhHant = readBasis('src/shared/i18n/pelago-zh-Hant.json')
+
+    expect(en.measured).toBe('Actual spend')
+    expect(en.estimatedApi).toBe('Estimated')
+    expect(en.unmeteredCount).not.toContain('unmetered')
+    expect(zh.measured).toBe('实际花费')
+    expect(zh.estimatedApi).toBe('大约')
+    expect(zh.estimatedTitle).toContain('大约')
+    expect(zh.measured).not.toContain('API')
+    expect(zh.estimatedApi).not.toContain('API')
+    expect(zhHant.measured).toBe('實際花費')
+    expect(zhHant.estimatedApi).toBe('大約')
   })
 
   it('renders 4-way cost basis strip, per-taskKind routing distribution, and escalation trace rows', () => {

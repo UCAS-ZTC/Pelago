@@ -7,8 +7,8 @@ import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { botAgentLabel } from '@/components/bots/bot-presentation'
+import { openPelagoModelConnectDialog } from '@/components/settings/navigation/open-model-connect-dialog'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
-import { useAppStore } from '@/store/index'
 import { firstLookRows, type FirstLookRow } from '../../../../shared/bots/bot-first-look'
 import { firstLookRowText } from '../../../../shared/bots/bot-first-look-words'
 import type { Bot } from '../../../../shared/bot-types'
@@ -98,9 +98,7 @@ function TryAgain({
         <Button
           size="xs"
           data-pelago-open-model-routing-cta=""
-          onClick={() => {
-            useAppStore.getState().openZtcDashboardPage('shared', { sharedTab: 'models' })
-          }}
+          onClick={() => openPelagoModelConnectDialog(botTarget(bot))}
         >
           <KeyRound className="size-3" aria-hidden />
           <span>

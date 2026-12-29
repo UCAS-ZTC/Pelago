@@ -26,6 +26,7 @@ export function PelagoSereneIdleHomeView({
   starterPipelinesStrip,
   onNavigateSection,
   onOpenModelRegistry,
+  onConnectModel,
   onToggleOverview,
   onRefreshAll,
   onRefreshOrg
@@ -45,6 +46,7 @@ export function PelagoSereneIdleHomeView({
   starterPipelinesStrip: React.JSX.Element | null
   onNavigateSection: (section: ZtcDashboardSection) => void
   onOpenModelRegistry: () => void
+  onConnectModel?: () => void
   onToggleOverview: () => void
   onRefreshAll: () => void
   onRefreshOrg: () => Promise<void>
@@ -69,7 +71,10 @@ export function PelagoSereneIdleHomeView({
         onToggleOverview={onToggleOverview}
         onRefresh={onRefreshAll}
       />
-      <PelagoConnectModelStep waitingCount={waitingForModelCount} onConnect={onOpenModelRegistry} />
+      <PelagoConnectModelStep
+        waitingCount={waitingForModelCount}
+        onConnect={onConnectModel ?? onOpenModelRegistry}
+      />
       {unfinishedWork.notice}
       <PelagoAskChiefBar
         key={`chief:${hostId}`}

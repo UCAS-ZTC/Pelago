@@ -4,7 +4,10 @@ import {
   scrubSubmittedSecrets,
   type BatchApiKeysParseResult
 } from '../../../../../../shared/model-fabric/model-fabric-batch-keys'
-import { getModelFabricPreset } from '../../../../../../shared/model-fabric/model-fabric-presets'
+import {
+  getModelFabricPreset,
+  type ModelFabricPreset
+} from '../../../../../../shared/model-fabric/model-fabric-presets'
 import {
   MODEL_FABRIC_MAX_KEYS_PER_PROVIDER,
   type ModelFabricAuthMode,
@@ -25,7 +28,7 @@ import {
   syncModelFabricModels,
   upsertModelFabricProvider
 } from './pelago-model-fabric-client'
-import { localizeKeyValidationError } from './pelago-model-fabric-labels'
+import { localizeKeyValidationError, modelFabricPresetLabel } from './pelago-model-fabric-labels'
 import type { ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
 
 const PRIVATE_LAN_HOST_SUFFIX_RE = /\.(?:local|lan|internal|home|corp|localdomain|ts\.net)$/i
@@ -58,6 +61,28 @@ export function isPrivateLanBaseUrl(baseUrl: string): boolean {
   } catch {
     return false
   }
+}
+
+/** Returns a plain-language alert when the chosen preset and sign-in mode require an API key. */
+export function resolveMissingAddKeyMessage(
+  preset: ModelFabricPreset,
+  authMode: ModelFabricAuthMode,
+  t: Translate
+): string | null {
+  if (!preset.requiresApiKey || authMode === 'none') {
+    return null
+  }
+  if (!preset.keyPageUrl) {
+    return t(
+      'pelago.modelFabric.add.keyRequiredCustom',
+      'Paste an API key first, or choose "No key needed" above.'
+    )
+  }
+  return t(
+    'pelago.modelFabric.add.keyRequired',
+    'Paste an API key first. You get it on the {{label}} website, in your account.',
+    { label: modelFabricPresetLabel(t, preset) }
+  )
 }
 
 export function formatBatchKeyValidationError(

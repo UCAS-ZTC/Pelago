@@ -5,7 +5,6 @@ import {
   Building2,
   Check,
   Code2,
-  Crown,
   FlaskConical,
   Megaphone,
   Sparkles,
@@ -21,7 +20,6 @@ import {
   getPresetOrgTerminology,
   type PelagoOrgTerminologyPreset
 } from '../../../../shared/ztc-bots/pelago-org-terminology'
-import { departmentAccentBarClass } from '../pelago-org/pelago-org-display'
 import { BLUEPRINT_STARTER_PIPELINES } from './pelago-blueprint-starter-pipelines'
 import { BLUEPRINT_STARTER_ROLES } from './pelago-blueprint-starter-roles'
 import {
@@ -29,6 +27,7 @@ import {
   type PelagoCompanyBlueprint,
   type PelagoCompanyBlueprintId
 } from './pelago-company-blueprints'
+import { PelagoWelcomeBlueprintPreview } from './PelagoWelcomeBlueprintPreview'
 import {
   setPelagoBlueprintStarterPipelines,
   setPelagoBlueprintStarterRoles,
@@ -137,8 +136,6 @@ export function PelagoWelcomeBlueprintStep({
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
           {PELAGO_COMPANY_BLUEPRINTS.map((bp, index) => {
             const selected = selectedBlueprintId === bp.id
-            const rootDept = bp.departments.find((d) => d.parentDeptId === null)
-            const childDepts = bp.departments.filter((d) => d.parentDeptId !== null).slice(0, 3)
             return (
               <button
                 key={bp.id}
@@ -178,51 +175,10 @@ export function PelagoWelcomeBlueprintStep({
                   </span>
                 </span>
 
-                <span
-                  className="flex w-full flex-col items-center gap-1 rounded-lg border border-border/70 bg-muted/25 p-2 text-3xs"
-                  aria-hidden
-                >
-                  <span
-                    title={resolvedTerms.chiefShortLabel}
-                    className="inline-flex max-w-full items-center gap-1 rounded border border-primary/35 bg-card px-2 py-0.5 font-medium text-foreground"
-                  >
-                    <Crown className="size-2.5 shrink-0 text-ztc-chart-3" />
-                    <span className="max-w-48 truncate">{resolvedTerms.chiefShortLabel}</span>
-                  </span>
-                  {rootDept ? (
-                    <>
-                      <span className="h-1.5 w-px bg-border" />
-                      <span
-                        title={t(rootDept.nameKey, rootDept.nameFallback)}
-                        className="max-w-full truncate rounded border border-border bg-card px-1.5 py-0.5 text-foreground"
-                      >
-                        {t(rootDept.nameKey, rootDept.nameFallback)}
-                      </span>
-                    </>
-                  ) : null}
-                  {childDepts.length > 0 ? (
-                    <span className="mt-0.5 flex flex-wrap justify-center gap-1">
-                      {childDepts.map((child) => {
-                        const childName = t(child.nameKey, child.nameFallback)
-                        return (
-                          <span
-                            key={child.deptId}
-                            title={childName}
-                            className="inline-flex max-w-44 items-center gap-1 rounded border border-border/80 bg-background px-1.5 py-0.5 text-muted-foreground"
-                          >
-                            <span
-                              className={cn(
-                                'size-1.5 shrink-0 rounded-full',
-                                departmentAccentBarClass(child.accentToken)
-                              )}
-                            />
-                            <span className="truncate">{childName}</span>
-                          </span>
-                        )
-                      })}
-                    </span>
-                  ) : null}
-                </span>
+                <PelagoWelcomeBlueprintPreview
+                  chiefShortLabel={resolvedTerms.chiefShortLabel}
+                  departments={bp.departments}
+                />
 
                 <Badge variant="secondary" className="w-fit">
                   {t('ztc.onboarding.blueprint.unitCount', '{{count}} {{unit}}', {

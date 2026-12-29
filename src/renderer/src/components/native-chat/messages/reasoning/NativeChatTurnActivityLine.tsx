@@ -48,16 +48,20 @@ export function NativeChatTurnActivityLine({
 }): React.JSX.Element {
   const t = useTranslate()
   const resolved = describeNativeChatActiveTurnLabel(line)
+  const isPelagoDirectWaiting =
+    resolved.source === 'waiting' &&
+    (resolved.agentName === 'Pelago Direct' ||
+      resolved.agentName === t('pelago.ide.directAgentLabel', 'Pelago Direct') ||
+      resolved.agentName === t('pelago.direct.agentName', 'Pelago Direct'))
   const label =
     resolved.source === 'activity'
       ? resolved.text
       : resolved.source === 'waiting'
-        ? t('components.native-chat.status.waitingFor', 'Waiting for {{agent}}…', {
-            agent:
-              resolved.agentName === 'Pelago Direct'
-                ? t('pelago.ide.directAgentLabel', 'Pelago Direct')
-                : resolved.agentName
-          })
+        ? isPelagoDirectWaiting
+          ? t('pelago.chat.waitingForModel', 'Waiting for the model to answer…')
+          : t('components.native-chat.status.waitingFor', 'Waiting for {{agent}}…', {
+              agent: resolved.agentName
+            })
         : statusLabel(resolved.key, t)
   const { reasoning } = line
   // The finished row reads this key too, so a block opened here lands open once it ends.

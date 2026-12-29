@@ -5,7 +5,7 @@ import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
 import { usePelagoPublishedAttention } from '@/components/app-rail/use-pelago-rail-attention'
 import { StatusBarAttentionPill } from '@/components/status-bar/attention/StatusBarAttentionPill'
 import { StatusBarVisibilityMenu } from '@/components/status-bar/composition/StatusBarVisibilityMenu'
-import { openModelRoutingCenter } from '@/components/settings/navigation/open-model-routing-center'
+import { openPelagoModelConnectDialog } from '@/components/settings/navigation/open-model-connect-dialog'
 import { PelagoStatusBarModeMenu } from '@/components/status-bar/PelagoStatusBarModeMenu'
 import { WorkspaceCleanupStatusChip } from '@/components/workspace-cleanup/removal/run/WorkspaceCleanupStatusChip'
 import { useTranslate } from '@/i18n/use-translate'
@@ -74,7 +74,7 @@ export function PelagoSidebarDockCard({
         <div className="flex min-w-0 items-center gap-1">
           <button
             type="button"
-            onClick={needsModel ? openModelRoutingCenter : () => openDashboardSection('org')}
+            onClick={needsModel ? () => openPelagoModelConnectDialog() : () => openDashboardSection('org')}
             title={
               needsModel
                 ? t('pelago.connectModel.action', 'Connect a model')

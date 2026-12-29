@@ -6140,26 +6140,26 @@
     },
     "finops": {
       "basis": {
-        "quotaOnly": "訂閱配額次數",
-        "mixed": "實測 + 估算",
-        "measured": "實測 API",
-        "measuredTitle": "實測費用",
-        "measuredShort": "實測",
-        "estimatedApi": "估算 API",
-        "estimatedTitle": "估算費用",
-        "estimatedShort": "估算",
-        "plusEstimated": "+ 約 {{usd}} 估算",
+        "quotaOnly": "訂閱額度次數",
+        "mixed": "實際 + 大約",
+        "measured": "實際花費",
+        "measuredTitle": "實際花費",
+        "measuredShort": "實際",
+        "estimatedApi": "大約",
+        "estimatedTitle": "大約花費",
+        "estimatedShort": "大約",
+        "plusEstimated": "+ 大約 {{usd}}",
         "unmeteredTitle": "訂閱帳號",
-        "unmeteredSub": "原生訂閱 · 無 API 帳單",
-        "unmeteredHeadline": "用訂閱帳號 {{count}} 次",
+        "unmeteredSub": "訂閱帳號 · 不另計費",
+        "unmeteredHeadline": "訂閱帳號 {{count}} 次",
         "unmeteredShort": "訂閱 {{count}} 次",
-        "unmeteredBadge": "訂閱帳號不計次費",
-        "unmeteredCount": "用訂閱帳號 {{count}} 次",
+        "unmeteredBadge": "訂閱帳號 · 不另計費",
+        "unmeteredCount": "訂閱帳號 {{count}} 次",
         "unmeteredCallsValue": "{{count}} 次",
         "unmeteredNoteShort": "訂閱帳號 · 僅記次數",
         "unmeteredDisclaimer": "用自己訂閱帳號登入的 Claude、Codex 等，不按次收費，算不出準確金額，所以這裡只記次數，不算進花費。",
-        "free": "本機 / 免費",
-        "localFree": "本機 / 免費",
+        "free": "本機免費",
+        "localFree": "本機免費",
         "localFreeTitle": "本機 / 免費模型",
         "localFreeCount": "本機模型 {{count}} 次（免費）",
         "callsSub": "用了 {{count}} 次",
@@ -7301,6 +7301,14 @@
       "hotspot": {
         "authorBadge": "主寫：{{model}}",
         "reviewerBadge": "覆核：{{model}}"
+      },
+      "efficiency": {
+        "kpiAwaitingOwner": "等你驗收",
+        "kpiAwaitingReview": "等驗收",
+        "awaitingOwnerSub": "其中 {{count}} 個等你",
+        "awaitingOwnerShort": "{{count}} 個等你驗收",
+        "awaitingReviewShort": "{{count}} 個等驗收",
+        "barAriaWithReview": "{{name}}：已驗收 {{accepted}}，等驗收 {{submitted}}，進行中 {{active}}，太久沒有進展 {{stalled}}，失敗 {{failed}}"
       }
     },
     "shared": {
@@ -7473,31 +7481,31 @@
       "imBulletPairing": "本機一次性 6 位配對碼與嚴格對話白名單驗證。",
       "imBulletNotify": "任務完成、異常告警與治理/工具核准卡片即時推播。",
       "viewReleases": "檢視 Pelago 發行頁面",
-      "standaloneEyebrow": "Pelago 行動端遠端控制",
+      "standaloneEyebrow": "用手機指揮 Pelago",
       "standaloneTitle": "用手機隨時指揮 Pelago。",
       "standaloneLead": "無需公網 IP，透過飛書或 Telegram 與 AI 員工對話並核准高風險操作；亦可免帳號直連區網 / Tailscale 相容用戶端。",
       "supportedChannelsAria": "支援的行動端控制通道",
-      "chipImBridge": "飛書 / Telegram IM 橋接",
+      "chipImBridge": "直接用飛書或 Telegram",
       "chipLanPairing": "區網 / Tailscale 直連配對",
       "pairLanDevice": "配對區網 / Tailscale 裝置",
       "settingsStandaloneCopy": "透過飛書或 Telegram IM 通道遠端控制 Pelago（無需公網 IP 或應用商店用戶端），或在下方直接配對區網 / Tailscale 相容裝置。",
       "sidebarShortcutHiddenToast": "已從側邊欄隱藏。你可隨時從「裝置」或命令面板重新開啟行動伴侶。",
-      "standaloneLeadImOnly": "用飛書或 Telegram 與 AI 員工對話、查看狀態，並處理需要你確認的事。不需要公網 IP，也不用裝別的手機 App。",
-      "chipNoAppInstall": "無需安裝額外手機 App",
+      "standaloneLeadImOnly": "用飛書或 Telegram 跟 AI 員工聊天、看進度，也能處理需要你決定的事。不用配公網位址，也不用另裝手機 App。",
+      "chipNoAppInstall": "不用另裝手機 App",
       "channelFeishu": "飛書",
       "channelTelegram": "Telegram",
       "imConnectedSummary": "已連線：{{channels}}",
-      "configureImChannelsCta": "設定飛書 / Telegram IM 通道",
-      "cloudCompatNoteTitle": "正在尋找原生手機 App QR Code 配對？",
-      "cloudCompatNoteBody": "原生手機 App QR Code 配對僅在「設定 → 進階」開啟可選雲端相容模式時可用。獨立版 Pelago 可直接透過飛書或 Telegram 遙控你的 AI 公司，無需安裝額外手機應用程式。",
+      "configureImChannelsCta": "連接飛書或 Telegram",
+      "cloudCompatNoteTitle": "想用手機 App 掃碼配對？",
+      "cloudCompatNoteBody": "需要先在「設定 → 進階」裡開啟雲端相容模式，才能用手機 App 掃碼連線。平時直接用飛書或 Telegram 就能指揮你的 AI 團隊，不用另裝手機 App。",
       "openAdvancedSettings": "開啟「設定 → 進階」",
       "quickCommandsTitle": "手機快捷指令（不消耗模型額度）",
       "cmdBriefing": "每日簡報",
       "cmdApprovals": "待審批事項",
       "cmdTo": "私訊指定員工",
       "cmdStatus": "即時團隊狀態",
-      "badgeZeroPublicIp": "零公網 IP · 主動出站長連線",
-      "badgeLocalAllowlist": "本機 6 位配對碼與會話白名單",
+      "badgeZeroPublicIp": "不用公網位址，電腦連網就行",
+      "badgeLocalAllowlist": "用 6 位數字配對，沒配對的聊天不能指揮",
       "settingsCloudCompatIntro": "Pelago 不提供獨立行動端 APK。如需使用上游 {{client}} 行動端相容功能，請前往此處安裝上游用戶端：",
       "settingsImBridgeDesc": "用飛書或 Telegram 與 AI 員工對話、查看狀態，並處理需要你確認的事。不需要公網 IP，也不用裝別的手機 App。",
       "settingsStandaloneSummary": "可透過飛書或 Telegram 即時通訊管道在手機上操控 Pelago（無需公網 IP 與額外 App），或透過區域網路 / Tailscale 分享連結在手機瀏覽器開啟完整 Pelago Web 端。",
@@ -7513,9 +7521,9 @@
       "statusError": "連線異常",
       "statusNotConfigured": "未設定",
       "commandCopied": "已複製 {{cmd}}",
-      "protocolFeishu": "WebSocket 長連線",
-      "protocolTelegram": "Bot API 長輪詢",
-      "liveStatusTitle": "IM 通道即時連線狀態",
+      "protocolFeishu": "無需公網位址",
+      "protocolTelegram": "無需公網位址",
+      "liveStatusTitle": "連線狀態",
       "clickToCopyHint": "點擊一鍵複製",
       "copyCommandTip": "複製 {{cmd}}"
     },
@@ -8098,8 +8106,9 @@
         "discardDesc": "沒儲存的位址和 API 金鑰會被清空。",
         "discardTitle": "放棄新建 AI 服務？",
         "advanced": "進階設定：名稱、位址和驗證方式",
-        "keyRequired": "請先填寫 API 金鑰。登入 {{label}} 的網站，在帳號裡可以建立。",
-        "checking": "正在儲存並檢查連線…"
+        "keyRequired": "請先貼上金鑰。登入 {{label}} 的網站，在帳號裡可以建立。",
+        "checking": "正在儲存並檢查連線…",
+        "keyRequiredCustom": "請先貼上金鑰；如果不需要金鑰，請在上方選擇「不需要金鑰」。"
       },
       "sheet": {
         "endpointTitle": "連線設定",
@@ -9404,7 +9413,8 @@
         "deployStarterRoles": "同時招好第一批員工和部門負責人",
         "starterRolesHint": "招 {{count}} 名員工，職責已經寫好。",
         "deployStarterPipelines": "同時加入 {{count}} 條現成的工作流程",
-        "starterPipelinesHint": "在首頁點一下就能執行。你不執行、也不設時間，它們就不會啟動，也不花錢。"
+        "starterPipelinesHint": "在首頁點一下就能執行。你不執行、也不設時間，它們就不會啟動，也不花錢。",
+        "moreUnits": "還有 {{count}} 個"
       },
       "step3": {
         "briefingAndOrgNote": "從簡報頁向總裁助理下達任務，並可隨時在組織頁檢視部門架構、審批與 FinOps 成本。",
@@ -9440,6 +9450,10 @@
         "off": "AI 程式執行命令前會先問你，有些改檔案前也會問",
         "stillOn": "這些 AI 程式有自己的單獨設定，仍然不會問你",
         "later": "以後可以在「設定」裡更改，可以統一改，也可以只改某一個 AI 程式"
+      },
+      "stepNotDone": "還沒做",
+      "step4": {
+        "missingModelSubtitle": "還差接入模型，員工暫時不能工作。"
       }
     },
     "meta": {
@@ -10523,7 +10537,8 @@
       "composer": {
         "modelNoImageInput": "目前使用的模型看不到圖片。可以換一個能看圖的模型，或用文字描述。"
       },
-      "fileLinkAria": "{{name}}，檔案，{{path}}"
+      "fileLinkAria": "{{name}}，檔案，{{path}}",
+      "waitingForModel": "正在等模型回答…"
     },
     "schedules": {
       "forEmployees": "交給員工",

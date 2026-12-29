@@ -257,6 +257,8 @@ describe('Domain A renderer fixes (A-04..A-12)', () => {
     })
     const toggle = screen.getByRole('switch', { name: /Allow addresses on the local network/i })
     fireEvent.click(toggle)
+    fireEvent.click(screen.getByRole('combobox', { name: 'How the key is sent' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'No key needed' }))
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
 
     await waitFor(() =>

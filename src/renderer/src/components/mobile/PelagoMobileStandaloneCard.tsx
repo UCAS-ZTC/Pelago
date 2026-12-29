@@ -48,7 +48,7 @@ export function StandaloneMobileIntro({
     <div className="mp-intro-shell" data-pelago-standalone-mobile-intro="">
       <div className="mp-eyebrow-row">
         <span className="mp-eyebrow">
-          {t('pelago.mobile.standaloneEyebrow', 'Pelago Mobile Control')}
+          {t('pelago.mobile.standaloneEyebrow', 'Control from your phone')}
         </span>
       </div>
       <h1 className="mp-h1">
@@ -57,7 +57,7 @@ export function StandaloneMobileIntro({
       <p className="mp-lead">
         {t(
           'pelago.mobile.standaloneLeadImOnly',
-          'Use Feishu or Telegram to chat with AI employees, check their status and approve requests. You need no public IP and no extra phone app.'
+          'Chat with AI employees, check progress, and approve requests from Feishu or Telegram. No public address or extra phone app needed.'
         )}
       </p>
       <div
@@ -66,11 +66,11 @@ export function StandaloneMobileIntro({
       >
         <span className="mp-platform-badge">
           <MessageSquare className="size-3.5" aria-hidden />
-          {t('pelago.mobile.chipImBridge', 'Feishu / Telegram IM Bridge')}
+          {t('pelago.mobile.chipImBridge', 'Use Feishu or Telegram')}
         </span>
         <span className="mp-platform-badge">
           <ShieldCheck className="size-3.5" aria-hidden />
-          {t('pelago.mobile.chipNoAppInstall', 'No Extra Phone App Needed')}
+          {t('pelago.mobile.chipNoAppInstall', 'No extra phone app needed')}
         </span>
         {connectedLabels.length > 0 ? (
           <span className="mp-platform-badge" data-pelago-im-connected-badge="">
@@ -83,7 +83,7 @@ export function StandaloneMobileIntro({
       </div>
       <div className="mp-cta-row flex flex-wrap items-center gap-2.5">
         <Button type="button" size="default" onClick={onOpenImChannels}>
-          <span>{t('pelago.mobile.configureImChannelsCta', 'Configure Feishu / Telegram IM Channels')}</span>
+          <span>{t('pelago.mobile.configureImChannelsCta', 'Connect Feishu or Telegram')}</span>
           <ArrowRight className="size-3.5" aria-hidden />
         </Button>
       </div>
@@ -96,12 +96,12 @@ export function StandaloneMobileIntro({
           <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
           <div className="min-w-0 space-y-2">
             <p className="text-xs font-medium text-foreground">
-              {t('pelago.mobile.cloudCompatNoteTitle', 'Looking for native mobile app QR pairing?')}
+              {t('pelago.mobile.cloudCompatNoteTitle', 'Want to pair a phone app by QR code?')}
             </p>
             <p className="text-2xs leading-relaxed text-muted-foreground">
               {t(
                 'pelago.mobile.cloudCompatNoteBody',
-                'Native app QR pairing is only available when optional Cloud Compatibility mode is enabled in Settings → Advanced. Standalone Pelago controls your AI company directly from Feishu or Telegram without installing any extra phone app.'
+                'Phone app QR pairing is only available after turning on Cloud Compatibility in Settings → Advanced. Normally you can just use Feishu or Telegram without installing another app.'
               )}
             </p>
             <Button type="button" variant="outline" size="xs" onClick={onOpenAdvancedSettings}>
@@ -154,13 +154,13 @@ export function PelagoMobileImBridgeAside({
     {
       id: 'feishu',
       name: t('pelago.mobile.channelFeishu', 'Feishu'),
-      protocol: t('pelago.mobile.protocolFeishu', 'WebSocket Long Connection'),
+      protocol: t('pelago.mobile.protocolFeishu', 'No public address needed'),
       state: feishuState
     },
     {
       id: 'telegram',
       name: t('pelago.mobile.channelTelegram', 'Telegram'),
-      protocol: t('pelago.mobile.protocolTelegram', 'Bot API Long Polling'),
+      protocol: t('pelago.mobile.protocolTelegram', 'No public address needed'),
       state: telegramState
     }
   ] as const
@@ -173,7 +173,7 @@ export function PelagoMobileImBridgeAside({
       <div className="space-y-2.5">
         <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
           <Radio className="size-4 shrink-0 text-primary" aria-hidden />
-          <span>{t('pelago.mobile.liveStatusTitle', 'Live IM Channel Status')}</span>
+          <span>{t('pelago.mobile.liveStatusTitle', 'Connection status')}</span>
         </div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {channels.map((ch) => (

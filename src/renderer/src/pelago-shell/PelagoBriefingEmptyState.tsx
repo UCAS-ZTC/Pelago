@@ -21,7 +21,8 @@ export function PelagoBriefingEmptyState({
   onOpenOrg,
   onOpenSharedBrain,
   onOpenPipelines,
-  onOpenModelRegistry
+  onOpenModelRegistry,
+  onConnectModel
 }: {
   onHireEmployee: () => void
   onOpenBlueprints: () => void
@@ -30,6 +31,7 @@ export function PelagoBriefingEmptyState({
   onOpenSharedBrain?: () => void
   onOpenPipelines?: () => void
   onOpenModelRegistry?: () => void
+  onConnectModel?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
 
@@ -42,7 +44,7 @@ export function PelagoBriefingEmptyState({
         'pelago.briefing.stepModelsDesc',
         'Paste the key of an AI service, or use Ollama on this computer.'
       ),
-      onClick: onOpenModelRegistry ?? onOpenSharedBrain ?? onHireEmployee
+      onClick: onConnectModel ?? onOpenModelRegistry ?? onOpenSharedBrain ?? onHireEmployee
     },
     {
       num: '02',
