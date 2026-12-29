@@ -67,7 +67,8 @@ describe('tools that a chat had loaded before Pelago was restarted', () => {
 
   it('are looked up once for a chat, and again only when the record could not be read', async () => {
     const loaded = new Set<string>()
-    const broken = { cursor: async () => null, contextFloor: async () => null, visitItems: async () => Promise.reject(new Error('locked')) }
+    const visit = vi.fn().mockRejectedValue(new Error('locked'))
+    const broken = { cursor: async () => null, contextFloor: async () => null, visitItems: visit }
     await expect(restoreLoadedTools(loaded, broken as never)).rejects.toThrow('locked')
     const { reads, visitItems } = chat([{ sequence: 3, name: ENABLE_TOOLS_TOOL_NAME, answer }])
     await restoreLoadedTools(loaded, reads)
