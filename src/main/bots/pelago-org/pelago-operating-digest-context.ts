@@ -52,13 +52,31 @@ export function cleanText(raw: string | null | undefined, secrets: readonly stri
   )
 }
 
+export type CollectOperatingDigestOptions = {
+  proposalLimit?: number
+  includeProposals?: boolean
+  delegationLimit?: number
+  activeDelegationsOnly?: boolean
+  pipelineRunLimit?: number
+  includeCards?: boolean
+  includeFinops?: boolean
+}
+
 export async function collectOperatingDigestSnapshot(
   runtime: OrcaRuntimeService,
   period: PelagoDigestPeriod,
-  now: number
+  now: number,
+  options: CollectOperatingDigestOptions = {}
 ): Promise<HostOperatingDigestSnapshot> {
   const windowStart = now - PELAGO_DIGEST_WINDOW_MS[period]
   const windowDays = period === 'daily' ? 1 : 7
+  const proposalLimit = options.proposalLimit ?? 20
+  const includeProposals = options.includeProposals !== false
+  const delegationLimit = options.delegationLimit ?? 100
+  const activeDelegationsOnly = options.activeDelegationsOnly ?? false
+  const pipelineRunLimit = options.pipelineRunLimit ?? 15
+  const includeCards = options.includeCards !== false
+  const includeFinops = options.includeFinops !== false
   let degraded = false
   const safe = async <T>(fn: () => Promise<T>, fallback: T): Promise<T> => {
     try {
@@ -83,11 +101,20 @@ export async function collectOperatingDigestSnapshot(
     webhookStatus
   ] = await Promise.all([
     safe(() => runtime.pelagoOrg.listDepartments(), []),
-    safe(() => runtime.pelagoOrg.listDelegations({ activeOnly: false, limit: 100 }), []),
-    safe(() => runtime.pelagoOrg.listOwnerProposals(20), []),
-    safe(() => runtime.botCards.list(), []),
+    safe(
+      () =>
+        runtime.pelagoOrg.listDelegations({
+          activeOnly: activeDelegationsOnly,
+          limit: delegationLimit
+        }),
+      []
+    ),
+    includeProposals
+      ? safe(() => runtime.pelagoOrg.listOwnerProposals(proposalLimit), [])
+      : Promise.resolve([]),
+    includeCards ? safe(() => runtime.botCards.list(), []) : Promise.resolve([]),
     safe(() => runtime.pelagoPipelines.listDefinitions(true), []),
-    safe(() => runtime.pelagoPipelines.listRuns({ limit: 15 }), []),
+    safe(() => runtime.pelagoPipelines.listRuns({ limit: pipelineRunLimit }), []),
     safe(() => runtime.ztcEvents.engine.listEvents({ limit: HOST_DIGEST_EVENT_LIMIT }), []),
     safe(() => runtime.ztcEvents.engine.listRules(), []),
     collectActiveModelFabricVaultSecrets().catch(() => []),
@@ -97,14 +124,16 @@ export async function collectOperatingDigestSnapshot(
   const webhookToken = webhookStatus?.token
   const secrets = [...new Set([...fabricSecrets, ...imSecrets, ...(webhookToken ? [webhookToken] : [])])]
   let finops: PelagoModelFinopsSummary | null = null
-  try {
-    finops = {
-      ...(await getHostModelLedgerRemote().summarizeUsage({ windowDays, scope: 'company', now })),
-      budgetAlerts: []
+  if (includeFinops) {
+    try {
+      finops = {
+        ...(await getHostModelLedgerRemote().summarizeUsage({ windowDays, scope: 'company', now })),
+        budgetAlerts: []
+      }
+    } catch {
+      degraded = true
+      finops = null
     }
-  } catch {
-    degraded = true
-    finops = null
   }
   // Only include shared cards updated within the digest window (never leak private cross-bot cards onto shared digest).
   const liveCards = allCards

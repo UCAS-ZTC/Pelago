@@ -42,6 +42,7 @@ export const TOOL_COUNTERPARTS: Readonly<Record<string, ToolCounterpart>> = {
   vault_list_credentials: command('bot vault list'),
   vault_http_request: command('bot vault request'),
   company_tool_add: command('bot company-tool add'),
+  company_overview: command('bot overview'),
   server_run: command('bot server run'),
   server_copy: command('bot server copy'),
   browser_open: command('goto', OPEN_BROWSER),

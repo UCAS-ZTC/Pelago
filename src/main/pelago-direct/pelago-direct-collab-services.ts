@@ -15,6 +15,7 @@ import {
   precheckCollabA2aDelegate
 } from './pelago-direct-collab-a2a-ops'
 import { decideCollabApproval } from './pelago-direct-collab-approval-tool'
+import { getCollabCompanyOverview } from './pelago-direct-collab-company-tool'
 import { inspectCollabArtifacts } from './pelago-direct-collab-artifact-ops'
 import {
   notifyCollabWorkspaceFileChanged,
@@ -189,6 +190,7 @@ export function createPelagoDirectCollabServices(
       const bot = await requireVerifiedOwnerBot(runtime, caller)
       return { text: await addCompanyToolForEmployee(runtime, { bot, sessionId: caller.sessionId, ...how }, draft) }
     },
+    getCompanyOverview: (caller, input) => getCollabCompanyOverview(runtime, caller, input),
     runPipeline: async (caller, input) =>
       runCollabPipeline(
         runtime,

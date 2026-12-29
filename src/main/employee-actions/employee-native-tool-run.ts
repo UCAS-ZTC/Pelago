@@ -112,13 +112,16 @@ export async function runEmployeeTool(
     bot: Bot
     sessionId: string
     permission: AgentChatPermissionChoice | undefined
+    actsForOwner?: boolean
     tool: PelagoEmployeeTool
     args: Record<string, unknown>
     from?: string
     signal: AbortSignal
   }
 ): Promise<PelagoEmployeeToolRunResult> {
-  const employee = employeeOfSession(deps.runtime, input.sessionId)
+  const employee = employeeOfSession(deps.runtime, input.sessionId, {
+    allowLookAround: input.tool === 'company_overview'
+  })
   if (!employee || employee.bot.id !== input.bot.id) {
     throw new Error('This command works only in a chat of an active employee.')
   }
@@ -126,6 +129,7 @@ export async function runEmployeeTool(
     sessionId: input.sessionId,
     folder: await deps.folderOf(input.sessionId),
     permission: input.permission ?? 'ask',
+    actsForOwner: input.actsForOwner ?? true,
     signal: input.signal,
     onNotice: approvalNoticeWriter(input.sessionId)
   })

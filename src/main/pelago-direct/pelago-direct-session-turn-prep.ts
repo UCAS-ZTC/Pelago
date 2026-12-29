@@ -1,6 +1,7 @@
 // Pure turn/tool-assembly and live-accessor helpers extracted from `pelago-direct-session-turn.ts`.
 import type { Bot } from '../../shared/bot-types'
 import { effectiveBotAuthority } from '../../shared/ztc-bots/pelago-org-authority'
+import { listSubtreeBotIds } from '../../shared/ztc-bots/pelago-org-tree'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import { resolveEffectiveWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
@@ -199,6 +200,11 @@ export async function assembleTurnToolsAndBudget(input: {
   const hasVaultProxy =
     args.readOnlyMode === null && input.actsForOwner && !input.personaUnavailable
   const hasControlledBrowser = hasWebAccess && isHostControlledBrowserAvailable()
+  let hasSubordinates: boolean | undefined
+  if (input.liveBot && input.isBotHomeSession && args.listBots) {
+    const depts = await args.listDepartments?.().catch(() => [])
+    hasSubordinates = listSubtreeBotIds(args.listBots(), input.liveBot.id, depts).length > 0
+  }
   const collabTools = selectDirectCollabToolsForSession({
     bot: input.liveBot,
     isBotHomeSession: input.isBotHomeSession,
@@ -209,7 +215,8 @@ export async function assembleTurnToolsAndBudget(input: {
     readOnlyMode: args.readOnlyMode,
     interactionMode: args.interactionMode,
     // A record that can't be read must not take the tool away.
-    hasChatApp: (await args.pelagoDirectCollab?.hasChatApp?.().catch(() => true)) ?? true
+    hasChatApp: (await args.pelagoDirectCollab?.hasChatApp?.().catch(() => true)) ?? true,
+    ...(hasSubordinates !== undefined ? { hasSubordinates } : {})
   })
   const allAuthorizedTools = toolsForDirectMode(
     args.readOnlyMode,

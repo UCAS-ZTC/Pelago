@@ -64,6 +64,18 @@ export function buildPelagoHierarchyCommandHints(input: {
   const useNativeCollab = (sessionAgent ?? self.agent) === 'pelago-direct'
   const hints: string[] = []
 
+  if (
+    selfOrg.authority.manageSubordinates !== false &&
+    ((selfOrg.role === 'chief' && auth.manageSubordinates) || directReports.length > 0)
+  ) {
+    const scopeLabel = selfOrg.role === 'chief' ? 'the company' : 'your team'
+    hints.push(
+      useNativeCollab
+        ? `- **Status overview (Native Tool)**: When ${inlineUntrusted(terms.ownerLabel)} asks how ${scopeLabel} is doing or wants a morning checkup or briefing, call \`company_overview\` first in one call instead of splitting into multiple queries.`
+        : `- **Status overview**: When ${inlineUntrusted(terms.ownerLabel)} asks how ${scopeLabel} is doing or wants a morning checkup or briefing, run \`${BOT_ORCA_CLI} bot overview\` first in one call instead of splitting into multiple queries.`
+    )
+  }
+
   if (auth.manageSubordinates && directReports.length > 0) {
     if (useNativeCollab) {
       hints.push(
