@@ -5,6 +5,7 @@ import {
   PELAGO_ARTIFACT_MAX_SNAPSHOT_BYTES,
   PELAGO_ARTIFACT_MAX_SPANS,
   PELAGO_ARTIFACT_SCHEMA_VERSION,
+  describeNumberDifference,
   type PelagoArtifactModelUsage,
   type PelagoArtifactPart,
   type PelagoArtifactProducerKind,
@@ -23,6 +24,7 @@ import {
 } from './pelago-extraction-resolver'
 
 import {
+  scrubNumberDifference,
   scrubRecordDeep,
   scrubSourcePreservingLineNumbers,
   scrubSpanAttributes
@@ -135,6 +137,9 @@ export function scrubGroundingSpans(
       extractionText: scrubDirectToolText(span.extractionText, vaultSecrets),
       matchedText: span.matchedText ? scrubDirectToolText(span.matchedText, vaultSecrets) : null,
       ...(cleanAttrs ? { attributes: cleanAttrs } : {}),
+      ...(span.numberDifference
+        ? { numberDifference: scrubNumberDifference(span.numberDifference, vaultSecrets) }
+        : {}),
       ...(span.contextBefore
         ? { contextBefore: scrubDirectToolText(span.contextBefore, vaultSecrets) }
         : {}),
@@ -180,7 +185,8 @@ export function buildVerifiedArtifactRecord(args: {
                     .map(([k, v]) => `${k}=${Array.isArray(v) ? v.join(',') : String(v)}`)
                     .join(', ')})`
                 : ''
-            const tag = s.alignmentStatus === 'ungrounded' ? ' [ungrounded]' : ''
+            const why = s.numberDifference ? `: ${describeNumberDifference(s.numberDifference)}` : ''
+            const tag = s.alignmentStatus === 'ungrounded' ? ` [ungrounded${why}]` : ''
             return `- [${s.extractionClass}]${tag} ${s.extractionText}${attrs}`
           })
         ].join('\n')
@@ -208,6 +214,7 @@ export function buildVerifiedArtifactRecord(args: {
         extractionText: span.extractionText,
         alignmentStatus: span.alignmentStatus,
         confidence: span.confidence,
+        ...(span.numberDifference ? { numberDifference: span.numberDifference } : {}),
         charStart: span.charStart,
         charEnd: span.charEnd,
         lineStart: span.lineStart,

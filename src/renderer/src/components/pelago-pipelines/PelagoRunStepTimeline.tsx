@@ -32,6 +32,7 @@ import type {
   ZtcEvidenceRef
 } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { PelagoVerificationBadge } from '../pelago-evidence/PelagoEvidenceDrawer'
+import { PelagoUngroundedClaimList } from '../pelago-evidence/PelagoNumberDifferenceNote'
 import { PelagoRunStepPromptBlock } from './PelagoRunStepPromptBlock'
 import {
   formatLocalizedGateReason,
@@ -298,16 +299,10 @@ export function PelagoRunStepTimeline({
                       {formatLocalizedGateReason(t, active.gateResult)}
                     </span>
                   </div>
-                  {active.gateResult.ungroundedTexts &&
-                  active.gateResult.ungroundedTexts.length > 0 ? (
-                    <ul className="list-disc pl-5 text-3xs text-muted-foreground">
-                      {active.gateResult.ungroundedTexts.slice(0, 4).map((txt, idx) => (
-                        <li key={`${idx}-${txt}`} className="line-clamp-1">
-                          {txt}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
+                  <PelagoUngroundedClaimList
+                    texts={active.gateResult.ungroundedTexts}
+                    mismatches={active.gateResult.numberMismatches}
+                  />
                 </div>
                 )
               })() : null}

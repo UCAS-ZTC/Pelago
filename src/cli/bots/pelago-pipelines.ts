@@ -17,9 +17,13 @@ import { PELAGO_PIPELINE_V018_HANDLERS } from './pelago-pipelines-v018'
 
 async function readJsonFromPathOrStdin(
   filePath: string,
-  label: string
+  label: string,
+  otherFlags: string
 ): Promise<Record<string, unknown>> {
-  const raw = filePath === '-' ? await readStdin(label) : await readUtf8FlagFile(filePath, label)
+  const raw =
+    filePath === '-'
+      ? await readStdin(label, `Pipe the ${label} JSON into this command, or use ${otherFlags}.`)
+      : await readUtf8FlagFile(filePath, label)
   let parsed: unknown
   try {
     parsed = JSON.parse(raw)
@@ -86,7 +90,7 @@ export const PELAGO_PIPELINE_HANDLERS: Record<string, CommandHandler> = {
     if (!filePath) {
       throw new RuntimeClientError('invalid_argument', 'Missing --file <path|->.')
     }
-    const body = await readJsonFromPathOrStdin(filePath, 'pipeline')
+    const body = await readJsonFromPathOrStdin(filePath, 'pipeline', '--file <path>')
     const reason = getOptionalStringFlag(flags, 'reason')?.trim()
     const res = await callBots<{ pipeline: PelagoPipelineDefinition | null; proposed: boolean }>(
       client,
@@ -132,7 +136,11 @@ export const PELAGO_PIPELINE_HANDLERS: Record<string, CommandHandler> = {
     const inputRaw = getOptionalStringFlag(flags, 'input')?.trim()
     let input: Record<string, unknown> | undefined
     if (inputFile) {
-      input = await readJsonFromPathOrStdin(inputFile, 'input')
+      input = await readJsonFromPathOrStdin(
+        inputFile,
+        'input',
+        '--input-file <path> or --input <json>'
+      )
     } else if (inputRaw) {
       let parsed: unknown
       try {

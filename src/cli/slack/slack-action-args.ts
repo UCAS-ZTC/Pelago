@@ -18,19 +18,22 @@ import { refuseForwardedShell } from './slack-action-files'
 export function readMessageText(
   flags: HandlerContext['flags'],
   cwd: string,
-  required: true
+  required: true,
+  options?: { limitStdinWait?: boolean }
 ): Promise<string>
 export function readMessageText(
   flags: HandlerContext['flags'],
   cwd: string,
-  required: boolean
+  required: boolean,
+  options?: { limitStdinWait?: boolean }
 ): Promise<string | undefined>
 export async function readMessageText(
   flags: HandlerContext['flags'],
   cwd: string,
-  required: boolean
+  required: boolean,
+  options?: { limitStdinWait?: boolean }
 ): Promise<string | undefined> {
-  const text = await readTextOrFileFlag(flags, cwd, 'text', required)
+  const text = await readTextOrFileFlag(flags, cwd, 'text', required, options)
   if (text !== undefined && !text.trim()) {
     throw new RuntimeClientError('invalid_argument', 'The text is empty.')
   }

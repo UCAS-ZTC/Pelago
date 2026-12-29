@@ -5,6 +5,7 @@ import {
   type PelagoAlignmentStatus,
   type PelagoClaimInput,
   type PelagoGroundingSpan,
+  type PelagoNumberMismatch,
   type PelagoSpanAttributeValue,
   type PelagoVerificationSummary,
   type PelagoVerificationVerdict
@@ -50,14 +51,17 @@ export function resolveAndDeduplicateSpans(
 ): PelagoGroundingSpan[] {
   const grounded: PelagoGroundingSpan[] = []
   const ungrounded: PelagoGroundingSpan[] = []
-  const seenUngrounded = new Set<string>()
+  const seenUngrounded = new Map<string, number>()
 
   for (const span of spans) {
     if (span.alignmentStatus === 'ungrounded' || span.charStart === null || span.charEnd === null) {
       const key = `${span.extractionClass.toLowerCase()}::${span.extractionText.trim().toLowerCase()}`
-      if (!seenUngrounded.has(key)) {
-        seenUngrounded.add(key)
+      const seenAt = seenUngrounded.get(key)
+      if (seenAt === undefined) {
+        seenUngrounded.set(key, ungrounded.length)
         ungrounded.push(span)
+      } else if (span.numberDifference && !ungrounded[seenAt]!.numberDifference) {
+        ungrounded[seenAt] = span
       }
       continue
     }
@@ -198,6 +202,7 @@ export function alignClaimsAgainstText(args: {
         matchedText: null,
         alignmentStatus: 'ungrounded',
         confidence: 0,
+        ...(res.numberDifference ? { numberDifference: res.numberDifference } : {}),
         ...(claim.attributes ? { attributes: claim.attributes } : {})
       })
       continue
@@ -238,12 +243,19 @@ export function buildVerificationSummary(
   let groundedCount = 0
   let ungroundedCount = 0
   const ungroundedTexts: string[] = []
+  const numberMismatches: PelagoNumberMismatch[] = []
 
   for (const span of spans) {
     if (span.alignmentStatus === 'ungrounded') {
       ungroundedCount += 1
       if (ungroundedTexts.length < 15) {
         ungroundedTexts.push(span.extractionText.slice(0, 200))
+      }
+      if (span.numberDifference && numberMismatches.length < 15) {
+        numberMismatches.push({
+          claimText: span.extractionText.slice(0, 200),
+          ...span.numberDifference
+        })
       }
     } else {
       groundedCount += 1
@@ -276,6 +288,7 @@ export function buildVerificationSummary(
     groundingRate,
     schemaValid,
     verdict,
-    ungroundedTexts
+    ungroundedTexts,
+    ...(numberMismatches.length > 0 ? { numberMismatches } : {})
   }
 }

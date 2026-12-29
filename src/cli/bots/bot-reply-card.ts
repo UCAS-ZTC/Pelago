@@ -4,7 +4,9 @@ import { isAbsolute } from 'node:path'
 import { parse as parseJsonc, type ParseError } from 'jsonc-parser'
 import { validateSlackCard, type SlackCard } from '../../shared/connector-slack-card'
 import { resolveCallerFilePath } from '../arguments/caller-file-path'
+import { stdinFirstByteLimit } from '../arguments/flag-or-stdin-payload'
 import { getOptionalStringFlag, getRequiredStringFlag } from '../arguments/flags'
+import { readStdinChunks } from '../arguments/stdin-first-byte-limit'
 import type { HandlerContext } from '../dispatch/dispatch'
 import { getWslCallerDistro } from '../hosts/wsl-caller-distro'
 import { RuntimeClientError } from '../runtime/connection/types'
@@ -74,8 +76,8 @@ export async function readBoundedStdin(
   }
   const chunks: Buffer[] = []
   let total = 0
-  for await (const chunk of stream) {
-    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk))
+  const limit = stdinFirstByteLimit('Pipe the card JSON into this command, or use --card-file <path>.')
+  for await (const buf of readStdinChunks(stream, limit)) {
     total += buf.length
     if (total > maxBytes) {
       stream.destroy?.()

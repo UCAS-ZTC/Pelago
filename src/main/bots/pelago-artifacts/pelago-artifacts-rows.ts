@@ -10,6 +10,7 @@ import {
   type PelagoArtifactSource,
   type PelagoGroundingSpan,
   type PelagoMemoryProvenanceRecord,
+  type PelagoNumberMismatch,
   type PelagoVerificationSummary,
   type PelagoVerificationVerdict,
   type PelagoVerifiedArtifact,
@@ -142,11 +143,24 @@ function parseProducerKind(value: unknown): PelagoArtifactProducerKind {
   return PELAGO_ARTIFACT_PRODUCER_KINDS.find((candidate) => candidate === str) ?? 'user_manual'
 }
 
+function isNumberMismatch(value: unknown): value is PelagoNumberMismatch {
+  const isNumberText = (text: unknown): boolean => text === null || typeof text === 'string'
+  return (
+    isPlainObj(value) &&
+    typeof value.claimText === 'string' &&
+    isNumberText(value.claimNumber) &&
+    isNumberText(value.sourceNumber)
+  )
+}
+
 function parseVerificationSummary(raw: unknown): PelagoVerificationSummary {
   const parsed = parseJsonRaw(raw)
   if (!isPlainObj(parsed)) {
     return DEFAULT_VERIFICATION
   }
+  const numberMismatches = Array.isArray(parsed.numberMismatches)
+    ? parsed.numberMismatches.filter(isNumberMismatch)
+    : []
   return {
     totalClaims: typeof parsed.totalClaims === 'number' ? parsed.totalClaims : 0,
     groundedCount: typeof parsed.groundedCount === 'number' ? parsed.groundedCount : 0,
@@ -158,7 +172,8 @@ function parseVerificationSummary(raw: unknown): PelagoVerificationSummary {
     verdict: isVerdict(parsed.verdict) ? parsed.verdict : 'unverified',
     ungroundedTexts: Array.isArray(parsed.ungroundedTexts)
       ? parsed.ungroundedTexts.filter((v): v is string => typeof v === 'string')
-      : []
+      : [],
+    ...(numberMismatches.length > 0 ? { numberMismatches } : {})
   }
 }
 

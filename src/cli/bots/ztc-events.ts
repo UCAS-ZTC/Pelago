@@ -25,8 +25,14 @@ const READONLY_RULE_EXPORT_KEYS = new Set([
   'circuitBroken'
 ])
 
-async function readTextOrStdin(filePath: string, label: string): Promise<string> {
-  return filePath === '-' ? readStdin(label) : readUtf8FlagFile(filePath, label)
+async function readTextOrStdin(
+  filePath: string,
+  label: string,
+  otherFlags = '--file <path>'
+): Promise<string> {
+  return filePath === '-'
+    ? readStdin(label, `Pipe the JSON into this command, or use ${otherFlags}.`)
+    : readUtf8FlagFile(filePath, label)
 }
 
 function parseJsonObj(raw: string, label: string): Record<string, unknown> {
@@ -81,7 +87,7 @@ export const ZTC_EVENT_HANDLERS: Record<string, CommandHandler> = {
   'bot return': async ({ flags, client, json }) => {
     const file = getOptionalStringFlag(flags, 'file')
     const raw = file
-      ? await readTextOrStdin(file, 'return JSON')
+      ? await readTextOrStdin(file, 'return JSON', '--file <path> or --data <json>')
       : (getOptionalStringFlag(flags, 'json-payload') ?? getOptionalStringFlag(flags, 'data'))
     if (!raw) {
       throw new RuntimeClientError('invalid_argument', 'Missing --data <json> or --file <path|->')
@@ -107,7 +113,7 @@ export const ZTC_EVENT_HANDLERS: Record<string, CommandHandler> = {
     }
     const file = getOptionalStringFlag(flags, 'file')
     const payloadRaw = file
-      ? await readTextOrStdin(file, '--file')
+      ? await readTextOrStdin(file, '--file', '--file <path> or --payload <json>')
       : getOptionalStringFlag(flags, 'payload')
     const resultRaw = getOptionalStringFlag(flags, 'result')
     const subject = getOptionalStringFlag(flags, 'subject')

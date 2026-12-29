@@ -1,16 +1,15 @@
 // CLI handlers for `bot artifact extract|verify|list|show|remove`.
-import { readFile } from 'node:fs/promises'
-import type {
-  PelagoClaimInput,
-  PelagoVerifiedArtifact,
-  PelagoVerifiedArtifactSummary
+import {
+  describeNumberDifference,
+  type PelagoVerifiedArtifact,
+  type PelagoVerifiedArtifactSummary
 } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
-import { readStdin } from '../arguments/flag-or-stdin-payload'
 import { getBooleanFlag, getOptionalStringFlag } from '../arguments/flags'
 import type { CommandHandler } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { callBots, findBot } from './bot'
+import { readClaimsFlags } from './pelago-artifact-claims'
 import { pelagoCliBotCaller } from './pelago-governance'
 
 function parseCsvList(raw: string | undefined): string[] | undefined {
@@ -24,72 +23,27 @@ function parseCsvList(raw: string | undefined): string[] | undefined {
   return items.length > 0 ? items : undefined
 }
 
-async function parseClaimsPayload(
-  flags: Map<string, string | boolean>
-): Promise<PelagoClaimInput[]> {
-  const claimsFile = getOptionalStringFlag(flags, 'claims-file')?.trim()
-  const claimsJson = getOptionalStringFlag(flags, 'claims-json')?.trim()
-  if (claimsFile && claimsJson) {
-    throw new RuntimeClientError('invalid_argument', 'Pass either --claims-file or --claims-json.')
-  }
-  if (!claimsFile && !claimsJson) {
-    throw new RuntimeClientError(
-      'invalid_argument',
-      'Missing --claims-file <path|-> or --claims-json <json>.'
-    )
-  }
-  let raw: string
-  if (claimsFile) {
-    if (claimsFile === '-') {
-      raw = await readStdin('claims')
-    } else {
-      try {
-        raw = await readFile(claimsFile, 'utf8')
-      } catch (error) {
-        throw new RuntimeClientError(
-          'invalid_argument',
-          `Could not read --claims-file "${claimsFile}": ${error instanceof Error ? error.message : String(error)}`
-        )
-      }
-    }
-  } else {
-    raw = claimsJson!
-  }
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(raw)
-  } catch (error) {
-    throw new RuntimeClientError(
-      'invalid_argument',
-      `Invalid claims JSON: ${error instanceof Error ? error.message : String(error)}`
-    )
-  }
-  const arr = Array.isArray(parsed)
-    ? parsed
-    : parsed && typeof parsed === 'object' && 'claims' in parsed && Array.isArray(parsed.claims)
-      ? parsed.claims
-      : parsed &&
-          typeof parsed === 'object' &&
-          'extractions' in parsed &&
-          Array.isArray(parsed.extractions)
-        ? parsed.extractions
-        : null
-  if (!arr || arr.length === 0) {
-    throw new RuntimeClientError(
-      'invalid_argument',
-      'Claims JSON must be a non-empty array of claims.'
-    )
-  }
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: RPC schema validates every claim field strictly.
-  return arr as PelagoClaimInput[]
-}
-
 function formatArtifactLine(
   artifact: PelagoVerifiedArtifact | PelagoVerifiedArtifactSummary
 ): string {
   const v = artifact.verification
   const pct = Math.round(v.groundingRate * 100)
   return `${artifact.artifactId} [${v.verdict}] ${v.groundedCount}/${v.totalClaims} grounded (${pct}%) — ${artifact.title}`
+}
+
+/** The result line, then each claim that was refused and, when a number is the reason, both numbers. */
+function formatCheckedArtifact(artifact: PelagoVerifiedArtifact): string {
+  const { ungroundedTexts, ungroundedCount, numberMismatches = [] } = artifact.verification
+  const lines = ungroundedTexts.map((text) => {
+    const mismatch = numberMismatches.find((entry) => entry.claimText === text)
+    return `  Not grounded: ${text}${mismatch ? ` (${describeNumberDifference(mismatch)})` : ' (not found in the source)'}`
+  })
+  const unlisted = ungroundedCount - ungroundedTexts.length
+  return [
+    formatArtifactLine(artifact),
+    ...lines,
+    ...(unlisted > 0 ? [`  ${unlisted} more not grounded.`] : [])
+  ].join('\n')
 }
 
 export const PELAGO_ARTIFACT_HANDLERS: Record<string, CommandHandler> = {
@@ -147,7 +101,7 @@ export const PELAGO_ARTIFACT_HANDLERS: Record<string, CommandHandler> = {
         ...pelagoCliBotCaller()
       }
     )
-    printResult(res, json, ({ artifact }) => formatArtifactLine(artifact))
+    printResult(res, json, ({ artifact }) => formatCheckedArtifact(artifact))
   },
 
   'bot artifact verify': async ({ flags, client, json }) => {
@@ -163,7 +117,7 @@ export const PELAGO_ARTIFACT_HANDLERS: Record<string, CommandHandler> = {
     if (!filePath && !text) {
       throw new RuntimeClientError('invalid_argument', 'Pass either --file <path> or --text <str>.')
     }
-    const claims = await parseClaimsPayload(flags)
+    const claims = await readClaimsFlags(flags)
     const res = await callBots<{ artifact: PelagoVerifiedArtifact }>(
       client,
       'pelago.artifacts.verify',
@@ -188,7 +142,7 @@ export const PELAGO_ARTIFACT_HANDLERS: Record<string, CommandHandler> = {
         ...pelagoCliBotCaller()
       }
     )
-    printResult(res, json, ({ artifact }) => formatArtifactLine(artifact))
+    printResult(res, json, ({ artifact }) => formatCheckedArtifact(artifact))
   },
 
   'bot artifact list': async ({ flags, client, json }) => {
@@ -258,8 +212,11 @@ export const PELAGO_ARTIFACT_HANDLERS: Record<string, CommandHandler> = {
       }
       for (const span of artifact.spans) {
         const loc = span.lineStart !== null ? `L${span.lineStart}` : 'ungrounded'
+        const why = span.numberDifference
+          ? ` (${describeNumberDifference(span.numberDifference)})`
+          : ''
         lines.push(
-          `  [${span.spanId}] (${span.alignmentStatus}, ${loc}) ${span.extractionClass}: ${span.extractionText}`
+          `  [${span.spanId}] (${span.alignmentStatus}, ${loc}) ${span.extractionClass}: ${span.extractionText}${why}`
         )
       }
       return lines.join('\n')

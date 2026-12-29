@@ -166,6 +166,7 @@ export function formatDirectExtractResult(
       extractionText: span.extractionText,
       alignmentStatus: span.alignmentStatus,
       confidence: span.confidence,
+      ...(span.numberDifference ? { numberDifference: span.numberDifference } : {}),
       charStart: span.charStart,
       charEnd: span.charEnd,
       lineStart: span.lineStart,
