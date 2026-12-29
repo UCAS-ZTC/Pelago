@@ -1,9 +1,11 @@
 // Company tools for the owner's own window: keeping passwords out of a pasted text, saving a tool, trying it again.
 import {
+  PELAGO_COMPANY_TOOL_LIST_METHOD,
   PELAGO_COMPANY_TOOL_SAVE_METHOD,
   PELAGO_COMPANY_TOOL_TRY_METHOD,
   PELAGO_DROP_KEPT_SECRETS_METHOD,
   PELAGO_KEEP_SECRETS_METHOD,
+  PelagoCompanyToolListParams,
   PelagoCompanyToolSaveParams,
   PelagoCompanyToolTryParams,
   PelagoDropKeptSecretsParams,
@@ -11,6 +13,7 @@ import {
 } from '../../../../shared/ztc-bots/pelago-company-tool'
 import { companyToolContext } from '../../../bots/pelago-company-tools/pelago-company-tool-context'
 import { PelagoCompanyToolError } from '../../../bots/pelago-company-tools/pelago-company-tool-error'
+import { listCompanyTools } from '../../../bots/pelago-company-tools/pelago-company-tool-list'
 import { saveCompanyTool } from '../../../bots/pelago-company-tools/pelago-company-tool-save'
 import { tryCompanyTool } from '../../../bots/pelago-company-tools/pelago-company-tool-try'
 import {
@@ -31,11 +34,20 @@ async function told<T>(work: () => Promise<T>): Promise<T> {
       error instanceof PelagoCompanyToolError ||
       error instanceof PelagoCredentialVaultError ||
       error instanceof InvalidArgumentError
-    throw new InvalidArgumentError(isOurs ? error.message : 'The tool could not be saved.')
+    throw new InvalidArgumentError(isOurs ? error.message : 'That could not be done.')
   }
 }
 
 export const PELAGO_COMPANY_TOOL_METHODS = [
+  defineMethod({
+    name: PELAGO_COMPANY_TOOL_LIST_METHOD,
+    permission: 'workspace',
+    params: PelagoCompanyToolListParams,
+    handler: async (_params, context) => {
+      localDesktopOwnerOnly(context, REFUSAL)
+      return { tools: await told(() => listCompanyTools(context.runtime)) }
+    }
+  }),
   defineMethod({
     name: PELAGO_KEEP_SECRETS_METHOD,
     permission: 'workspace',

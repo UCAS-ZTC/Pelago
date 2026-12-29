@@ -15,6 +15,11 @@ import {
 import { overlayEnvironmentVariables } from '../../../shared/shell/launch/environment-overlay'
 import { RelayRefusal } from '../../bots/tool-relay/bot-tool-relay-requests'
 import { answerUnavailable } from '../../bots/tool-relay/bot-tool-relay-sign-in-answer'
+import {
+  callerOf,
+  noteServerAnswer,
+  noteServerError
+} from '../../bots/pelago-company-tools/pelago-company-tool-use'
 import { commandWithSavedKeys, savedKeysStamp } from '../../bots/tool-relay/bot-tool-relay-saved-keys'
 import { sharedMcpProcessServers, type McpCommandServer } from '../mcp-shared-process-servers'
 import { answerNoSession, answerParseError, answerSessionGone } from './shared-mcp-http-answers'
@@ -65,6 +70,8 @@ export type SharedMcpProcessRequest = {
   signal?: AbortSignal
   /** Normalize `tools/list` array schemas without `items` (Antigravity / Gemini compatibility). */
   normalizeArrayItems?: boolean
+  /** Whose token it came with. */
+  owner?: string
 }
 
 /** Where the server comes from and how its launch is built: the host list and the login shell. */
@@ -155,7 +162,7 @@ export class SharedMcpProcesses {
 
   /** False when the child stopped before it could answer an initialize. */
   private async handleOnce(
-    { folder, serverId, req, res, body, normalizeArrayItems }: SharedMcpProcessRequest,
+    { folder, serverId, req, res, body, normalizeArrayItems, owner }: SharedMcpProcessRequest,
     parsed: unknown
   ): Promise<boolean> {
     const key = `${folder}\0${serverId}`
@@ -191,7 +198,11 @@ export class SharedMcpProcesses {
       process = this.start(key, serverId, server, fingerprint, SharedMcpProcess)
     }
     try {
-      return await process.handle(req, res, parsed, normalizeArrayItems)
+      const isServed = await process.handle(req, res, parsed, normalizeArrayItems)
+      if (isServed) {
+        noteServerAnswer(serverId, { usedBy: owner ? callerOf(owner, body) : null })
+      }
+      return isServed
     } catch (error) {
       if (error instanceof SharedMcpStartFailed) {
         // Every agent waiting on that start lands here; the first records it. One a newer start
@@ -200,6 +211,7 @@ export class SharedMcpProcesses {
         if (!this.failed.has(key) && (latest === undefined || latest === process)) {
           console.warn(`[mcp-servers] ${server.name}'s shared process couldn’t start`, wordsOf(error.reason))
           this.recordFailedStart(key, fingerprint)
+          noteServerError(serverId, server, error.reason, wordsOf(error.reason))
         }
       }
       if (res.headersSent) {

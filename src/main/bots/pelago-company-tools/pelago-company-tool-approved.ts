@@ -15,6 +15,7 @@ import { InvalidArgumentError } from '../../runtime/rpc/core'
 import { resolveExecutionApprovalWaiter } from '../pelago-org/pelago-exec-approval-registry'
 import { companyToolContext } from './pelago-company-tool-context'
 import { storeCompanyTool } from './pelago-company-tool-save'
+import { companyToolStates } from './pelago-company-tool-state'
 import { tryCompanyTool } from './pelago-company-tool-try'
 
 /** What came of a yes, for the call that waits for it. */
@@ -50,6 +51,9 @@ export async function applyApprovedCompanyTool(
   const saved = await storeCompanyTool(request.draft, context).catch((error: unknown) => {
     throw new InvalidArgumentError(error instanceof Error ? error.message : 'The tool could not be saved.')
   })
+  if (!request.changes) {
+    companyToolStates().added(saved, { botId: proposal.actorBotId, name: proposal.actorBotName })
+  }
   const result = tryCompanyTool(saved, context)
     .catch(() => ({ ok: false, words: '' }))
     .then((tried) => ({ ...saved, tried }))

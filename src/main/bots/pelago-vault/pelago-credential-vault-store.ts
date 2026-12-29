@@ -201,7 +201,8 @@ export function createPelagoCredentialVaultStore(
         const deptList = Array.isArray(departmentIds)
           ? departmentIds.filter((id): id is string => typeof id === 'string' && id.length > 0)
           : typeof departmentIds === 'string' && departmentIds.length > 0 ? [departmentIds] : []
-        const matched = payload.entries.filter((entry) => isCallerAuthorizedForVaultEntry(entry, { botId, departmentIds: deptList }))
+        // The key of a tool server is nothing an employee uses by itself.
+        const matched = payload.entries.filter((entry) => !entry.toolServer && isCallerAuthorizedForVaultEntry(entry, { botId, departmentIds: deptList }))
         const limit = options?.maxItems ?? 20
         return (limit > 0 ? matched.slice(0, limit) : matched).map(projectBotVaultMeta)
       }),

@@ -49,6 +49,20 @@ export const PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS: CommandSpec[] = [
     ]
   ),
   spec(
+    'company-tool add',
+    'Save a server, web service or tool server your owner gave you, so that the company can use it; the owner is asked once, then it is saved and tried',
+    '--from <draft.json> ',
+    'from',
+    [],
+    [
+      'draft.json is one of the following. "k3f9a2b7" is the code that stands in the owner\'s text in place of a password or key; pass it, never the password.',
+      'A server over SSH: {"kind":"computer","name":"Build server","forWhom":{"who":"everyone"},"host":"203.0.113.7","port":22,"user":"root","signIn":"password","use":"free","secretRef":"k3f9a2b7","howToUse":"For builds and long jobs."}. signIn is password or key; use is free (nobody is asked) or ask (changes ask the owner).',
+      'A web address with a key: {"kind":"web_service","name":"Example search","forWhom":{"who":"departments","departmentIds":["Research"]},"method":"POST","address":"https://api.example.com/search","keyGoes":{"as":"header","name":"x-api-key"},"secretRef":"k3f9a2b7","withoutAsking":true,"howToUse":"Body: {\\"query\\":\\"...\\"}"}. keyGoes is also {"as":"bearer"}, {"as":"query","name":"api_key"} or {"as":"basic","account":"..."}.',
+      'A tool server (MCP): {"kind":"tool_server","name":"Example tools","forWhom":{"who":"everyone"},"run":{"by":"command","command":"npx","args":["-y","@example/mcp"],"env":{"API_KEY":"k3f9a2b7"}}}; or "run":{"by":"url","url":"https://mcp.example.com/mcp","headers":{"Authorization":"Bearer k3f9a2b7"}}.',
+      'To change a tool, add its "id". Departments and employees may be given by name.'
+    ]
+  ),
+  spec(
     'server run',
     'Run a command on a server your owner saved; Pelago signs in itself',
     '--server <name> --command <text> [--folder <path on the server>] [--timeout <seconds, 120, at most 600>] | --from <request.json> ',
@@ -67,20 +81,6 @@ export const PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS: CommandSpec[] = [
     [],
     [
       'request.json: {"server":"build box","direction":"to_server","from":"report.csv","to":"/srv/in/"}. Use it when your shell changes a path on the server.'
-    ]
-  ),
-  spec(
-    'company-tool add',
-    'Save a server, web service or tool server your owner gave you, so that the company can use it; the owner is asked once, then it is saved and tried',
-    '--from <draft.json> ',
-    'from',
-    [],
-    [
-      'draft.json is one of the following. "k3f9a2b7" is the code that stands in the owner\'s text in place of a password or key; pass it, never the password.',
-      'A server over SSH: {"kind":"computer","name":"Build server","forWhom":{"who":"everyone"},"host":"203.0.113.7","port":22,"user":"root","signIn":"password","use":"free","secretRef":"k3f9a2b7","howToUse":"For builds and long jobs."}. signIn is password or key; use is free (nobody is asked) or ask (changes ask the owner).',
-      'A web address with a key: {"kind":"web_service","name":"Example search","forWhom":{"who":"departments","departmentIds":["Research"]},"method":"POST","address":"https://api.example.com/search","keyGoes":{"as":"header","name":"x-api-key"},"secretRef":"k3f9a2b7","withoutAsking":true,"howToUse":"Body: {\\"query\\":\\"...\\"}"}. keyGoes is also {"as":"bearer"}, {"as":"query","name":"api_key"} or {"as":"basic","account":"..."}.',
-      'A tool server (MCP): {"kind":"tool_server","name":"Example tools","forWhom":{"who":"everyone"},"run":{"by":"command","command":"npx","args":["-y","@example/mcp"],"env":{"API_KEY":"k3f9a2b7"}}}; or "run":{"by":"url","url":"https://mcp.example.com/mcp","headers":{"Authorization":"Bearer k3f9a2b7"}}.',
-      'To change a tool, add its "id". Departments and employees may be given by name.'
     ]
   ),
   spec(

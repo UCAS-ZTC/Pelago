@@ -142,6 +142,10 @@ export const PELAGO_EMPLOYEE_TOOL_HANDLERS: Record<string, CommandHandler> = {
       save_response_to: saveTo && resolve(context.cwd, saveTo)
     })
   },
+  'bot company-tool add': async (context) => {
+    required(context.flags, 'from')
+    await run(context, 'company_tool_add', {})
+  },
   'bot server run': async (context) => {
     const { flags } = context
     if (!text(flags, 'from')) {
@@ -174,10 +178,6 @@ export const PELAGO_EMPLOYEE_TOOL_HANDLERS: Record<string, CommandHandler> = {
         ? { direction: 'from_server', from: download, to: `${resolve(cwd, to)}${/[\\/]$/.test(to) ? '/' : ''}` }
         : {})
     })
-  },
-  'bot company-tool add': async (context) => {
-    required(context.flags, 'from')
-    await run(context, 'company_tool_add', {})
   },
   'bot doc write': async (context) => {
     const { flags } = context

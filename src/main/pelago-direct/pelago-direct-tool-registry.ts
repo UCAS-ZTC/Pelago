@@ -37,10 +37,9 @@ const BUILTIN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[] = [
   { name: 'web_search', accessKind: 'web', compactCategory: 'core', untrustedOutput: true },
   { name: 'web_fetch', accessKind: 'web', compactCategory: 'web_research', untrustedOutput: true },
   // Credential vault proxy tools
-  { name: 'vault_list_credentials', accessKind: 'vault', compactCategory: 'vault', untrustedOutput: true },
-  { name: 'vault_http_request', accessKind: 'vault', compactCategory: 'vault', untrustedOutput: true },
-  { name: 'server_run', accessKind: 'vault', compactCategory: 'vault', untrustedOutput: true },
-  { name: 'server_copy', accessKind: 'vault', compactCategory: 'vault', untrustedOutput: true },
+  ...['vault_list_credentials', 'vault_http_request', 'server_run', 'server_copy'].map(
+    (name) => ({ name, accessKind: 'vault', compactCategory: 'vault', untrustedOutput: true }) as const
+  ),
   { name: 'company_tool_add', accessKind: 'collab', compactCategory: 'vault', untrustedOutput: false },
   // Built-in controlled browser tools
   { name: 'browser_open', accessKind: 'browser', compactCategory: 'browser', untrustedOutput: true },
@@ -100,7 +99,9 @@ export class DirectToolRegistry {
     return this.byName.has(name)
   }
 
-  list = (): DirectToolDescriptor[] => [...this.byName.values()]
+  list(): DirectToolDescriptor[] {
+    return [...this.byName.values()]
+  }
 
   namesByPredicate(pred: (d: DirectToolDescriptor) => boolean): ReadonlySet<string> {
     const out = new Set<string>()

@@ -188,6 +188,9 @@ function installWillQuitHandler(): void {
               import('../../browser/extensions/profile-storage/browser-extension-profile-state-store')
             ])
             await Promise.all([
+              import('../../bots/pelago-company-tools/pelago-company-tool-state').then(
+                ({ companyToolStates }) => companyToolStates().flush()
+              ).catch(() => {}),
               closeBrowserExtensionProfileDocumentStores(),
               closeBrowserExtensionProfileStateStore()
             ])

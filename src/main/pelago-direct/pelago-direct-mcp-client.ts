@@ -2,6 +2,13 @@
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js'
 import type { BotToolServer } from '../../shared/bot-tools'
+import type { PelagoCompanyToolProblem } from '../../shared/ztc-bots/pelago-company-tool'
+import {
+  connectionProblem,
+  noteServerAnswer,
+  noteServerError,
+  toolServerProblem
+} from '../bots/pelago-company-tools/pelago-company-tool-use'
 import type {
   PelagoCredentialVaultStore,
   VaultProxyCallerScope
@@ -48,6 +55,16 @@ export type PelagoDirectMcpServerHandle = {
     signal?: AbortSignal
   ) => Promise<{ text: string; isError: boolean }>
   close: () => Promise<void>
+}
+
+/** `problem`: what it says about the server; null when it says nothing. */
+export class DirectMcpConnectError extends Error {
+  constructor(
+    message: string,
+    readonly problem: PelagoCompanyToolProblem | null
+  ) {
+    super(message)
+  }
 }
 
 export type PelagoDirectMcpConnectContext = {
@@ -139,7 +156,10 @@ export async function connectPelagoDirectMcpServer(
   if (ctx.signal?.aborted) {
     throw new Error('Aborted before connecting MCP server.')
   }
-  const { Client } = await import('@modelcontextprotocol/sdk/client/index.js')
+  const [{ Client }, { McpError }] = await Promise.all([
+    import('@modelcontextprotocol/sdk/client/index.js'),
+    import('@modelcontextprotocol/sdk/types.js')
+  ])
   let alive = true
   const source = ctx.source ?? 'host'
   const {
@@ -158,7 +178,14 @@ export async function connectPelagoDirectMcpServer(
     onProcessError: () => {
       alive = false
     }
+  }).catch((error: unknown) => {
+    // Before anything was sent: the program is missing, or its key.
+    const words = error instanceof Error ? error.message : String(error)
+    noteServerError(source === 'host' ? ctx.serverId : null, ctx.server, error, words)
+    throw new DirectMcpConnectError(words, toolServerProblem(ctx.server, error))
   })
+  // Through the relay every request is seen there, whichever engine sends it.
+  const seenId = relayToken || source !== 'host' ? null : ctx.serverId
   const expandedInjected = expandSecretScrubVariants(injectedVaultSecrets, basicLogins)
   const extraSecrets = [
     ...new Set([
@@ -219,6 +246,7 @@ export async function connectPelagoDirectMcpServer(
   try {
     await client.connect(transport, { signal: connectGuard.signal, timeout: connectTimeout })
     const tools = await listServerToolsBounded(client, connectGuard.signal)
+    noteServerAnswer(seenId)
     return {
       serverId: ctx.serverId ?? null,
       serverName: ctx.server.name,
@@ -240,6 +268,7 @@ export async function connectPelagoDirectMcpServer(
             signal: callGuard.signal,
             timeout: CALL_TIMEOUT_MS
           })
+          noteServerAnswer(seenId, { usedBy: ctx.relayOwner })
           const formatted = formatMcpCallToolResult(result)
           return {
             ...formatted,
@@ -255,6 +284,12 @@ export async function connectPelagoDirectMcpServer(
             basicLogins,
             allSecrets
           )
+          if (error instanceof McpError && !connectionProblem(error) && alive) {
+            // It answered, though with a refusal of its own.
+            noteServerAnswer(seenId, { usedBy: ctx.relayOwner })
+          } else {
+            noteServerError(seenId, ctx.server, error, msg, { usedBy: ctx.relayOwner })
+          }
           return {
             text: `MCP tool "${ctx.server.name}/${rawToolName}" failed: ${msg}`,
             isError: true
@@ -268,7 +303,11 @@ export async function connectPelagoDirectMcpServer(
   } catch (error) {
     await close()
     const rawMsg = error instanceof Error ? error.message : String(error)
-    throw new Error(scrubVaultProxyText(rawMsg, injectedVaultSecrets, basicLogins, allSecrets))
+    const words = scrubVaultProxyText(rawMsg, injectedVaultSecrets, basicLogins, allSecrets)
+    if (!ctx.signal?.aborted) {
+      noteServerError(seenId, ctx.server, error, words)
+    }
+    throw new DirectMcpConnectError(words, toolServerProblem(ctx.server, error))
   } finally {
     connectGuard.cleanup()
   }

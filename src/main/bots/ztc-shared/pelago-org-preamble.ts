@@ -107,14 +107,12 @@ export async function buildPelagoVaultMetadataSection(
     const safeUrl = item.url ? `, url=${cleanInline(item.url)}` : ''
     const modeLabel = item.proxy?.allowWriteMethods
       ? 'read/write'
-      : item.proxy?.allowReadOnlyGraphql
-        ? 'read-only, graphql-ro'
-        : 'read-only'
+      : item.proxy?.allowReadOnlyGraphql ? 'read-only, graphql-ro' : 'read-only'
     const proxyDesc = item.computer
       ? `, server=${cleanInline(`${item.computer.host}:${item.computer.port}`)}`
       : item.proxy?.enabled && item.proxy.allowedHosts.length > 0
         ? `, proxy=enabled(${item.proxy.authScheme}, hosts=${cleanInline(item.proxy.allowedHosts.join(','))}, ${modeLabel}${item.proxy.mainCall ? `, call=${item.proxy.mainCall.method} ${cleanInline(item.proxy.mainCall.address)}` : ''})`
-        : item.isToolServerKey ? ', used by the tools of this tool server' : ', proxy=metadata-only'
+        : ', proxy=metadata-only'
     return `- ${cleanInline(item.label)} [ref=${refId}] (${cleanInline(item.category)}, service=${cleanInline(item.serviceName)}${item.loginIdentifier ? `, account=${cleanInline(item.loginIdentifier)}` : ''}${safeUrl}${proxyDesc})`
   })
   const direct = agent === 'pelago-direct'

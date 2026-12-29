@@ -4,6 +4,7 @@ import type { OrcaRuntimeService } from './orca-runtime'
 import { sessionRepliesInSlack } from '../external-conversations/external-conversation-links'
 import { createBotLookupIndex } from '../../shared/bots/bot-lookup-index'
 import { botLinkedSkillsFolder } from '../bots/bot-skill-projects'
+import { companyToolStates } from '../bots/pelago-company-tools/pelago-company-tool-state'
 import { botStructuredSessionWiring, type WiredBot } from '../bots/bot-structured-session-wiring'
 import { botChatJournal } from '../bots/bot-chat-reads'
 import type { RuntimeStore } from './construction/runtime-store-contract'
@@ -49,6 +50,7 @@ export abstract class OrcaRuntimeWithBotSessionHost extends OrcaRuntimeWithBots 
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: concrete runtime subclass is OrcaRuntimeService.
     const runtime = this as unknown as OrcaRuntimeService
     const collab = createPelagoDirectCollabServices(runtime)
+    companyToolStates().onChange(() => runtime.notifyBotsChanged?.({ kinds: ['settings'] }))
     return {
       owedItemAttachmentUploads: (stateDirectory: string, root: string) =>
         this.botItems.owedCommentAttachmentUploads(stateDirectory, root),

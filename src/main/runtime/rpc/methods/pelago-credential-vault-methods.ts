@@ -12,6 +12,7 @@ import {
   getHostPelagoCredentialVaultStore,
   PelagoCredentialVaultError
 } from '../../../bots/pelago-vault/pelago-credential-vault-store'
+import { noteServiceAnswer } from '../../../bots/pelago-company-tools/pelago-company-tool-use'
 import { runVaultConnectivityTest } from '../../../pelago-direct/pelago-direct-vault-connectivity'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { localDesktopOwnerOnly } from './bots-caller-gates'
@@ -153,7 +154,12 @@ export const PELAGO_CREDENTIAL_VAULT_METHODS = [
         'Only the local desktop owner can test Pelago Credential Vault connectivity.'
       )
       try {
-        return await runVaultConnectivityTest(params)
+        const result = await runVaultConnectivityTest(params)
+        // With the key as it is saved, the answer also says how the saved service is doing.
+        if (params.entryId && params.secretValue === undefined && params.secondarySecret === undefined && result.status !== null) {
+          noteServiceAnswer(params.entryId, result.status)
+        }
+        return result
       } catch (err) {
         mapVaultError(err)
       }

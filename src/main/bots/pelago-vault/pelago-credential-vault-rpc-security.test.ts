@@ -69,6 +69,7 @@ describe('Pelago localDesktopOwnerOnly fail-closed gate (Security C1)', () => {
     const params = {
       'bots.vault.keepSecrets': { secrets: [{ kind: 'password', value: 'x' }], hosts: [] },
       'bots.vault.dropKeptSecrets': { refs: ['k3f9a2b7'] },
+      'bots.companyTool.list': {},
       'bots.companyTool.save': { draft: {} },
       'bots.companyTool.try': { id: 'v_1', kind: 'computer' }
     }

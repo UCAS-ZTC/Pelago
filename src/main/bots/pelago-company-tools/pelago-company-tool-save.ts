@@ -24,6 +24,7 @@ import type { CompanyToolContext } from './pelago-company-tool-context'
 import { PelagoCompanyToolError } from './pelago-company-tool-error'
 import { assertNoSecretInDraft, checkCodes } from './pelago-company-tool-secrets'
 import { checkToolServer, saveToolServer } from './pelago-company-tool-server'
+import { companyToolStates } from './pelago-company-tool-state'
 import { tryCompanyTool } from './pelago-company-tool-try'
 import { vaultVisibility } from './pelago-company-tool-visibility'
 
@@ -177,5 +178,8 @@ export async function saveCompanyTool(
   context: CompanyToolContext
 ): Promise<PelagoCompanyToolSaved> {
   const saved = await storeCompanyTool(draft, context)
+  if (!draft.id) {
+    companyToolStates().added(saved, null)
+  }
   return { ...saved, tried: await tryCompanyTool(saved, context) }
 }

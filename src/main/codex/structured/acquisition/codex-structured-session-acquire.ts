@@ -128,8 +128,9 @@ export async function acquireCodexStructuredSession(input: {
         throw launchPreparationFailure(error)
       })
     const { model: _savedNextModel, ...launchSettings } = resolvedLaunch
+    // The model of a chat on the Model Routing Center is its employee's, no choice of the chat's own options.
     const launch =
-      acquireInput.options === undefined
+      acquireInput.options === undefined || resolvedLaunch.modelProvider
         ? resolvedLaunch
         : {
             ...launchSettings,
