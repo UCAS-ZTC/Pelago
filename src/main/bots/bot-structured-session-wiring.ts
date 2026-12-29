@@ -12,6 +12,7 @@ import {
   sessionMcpLaunchTools,
   type SessionLaunchedTools
 } from '../mcp-servers/session-mcp-launch'
+import { setToolCallerDirectory } from '../mcp-servers/tool-caller-scope'
 import { sessionHostMcpDelivered } from '../mcp-servers/session-host-mcp-delivery'
 import { createBotTurnContext } from './bot-turn-context'
 import { withZtcSharedTurnContext } from './ztc-shared/ztc-shared-turn-context'
@@ -52,6 +53,10 @@ export function botStructuredSessionWiring(
 ): BotStructuredSessionWiringResult {
   const lookup = createBotLookupIndex(() => deps.store().getBots?.() ?? [])
   const botById = (botId: string): Bot | undefined => lookup.byId(botId)
+  setToolCallerDirectory({
+    botById,
+    ...(deps.listDepartments ? { listDepartments: deps.listDepartments } : {})
+  })
   /** Only a new bot's Chat runs first run; its automations and threads run in the same home without. */
   const inFirstRun = (botId: string, sessionId: string): boolean =>
     botById(botId)?.firstRun === true && botById(botId)?.chatSessionId === sessionId

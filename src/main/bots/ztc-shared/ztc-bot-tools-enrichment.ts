@@ -84,13 +84,14 @@ export async function readZtcBotHostSharedTools(
   agent: BotAgent,
   hostMcpEnabled: boolean,
   disabledHostMcpIds?: readonly string[],
-  folder = mcpHostListFolder()
+  folder = mcpHostListFolder(),
+  botId?: string
 ): Promise<BotHostSharedTool[]> {
   if (!hostMcpEnabled) {
     return []
   }
   try {
-    const { entries } = await mcpServerEntriesForLaunch(agent, 'any', folder)
+    const { entries } = await mcpServerEntriesForLaunch(agent, botId ? { botId } : 'any', folder)
     return entries.map(({ id, server }) => ({
       id,
       name: server.name,
@@ -105,14 +106,16 @@ export async function readZtcBotHostSharedTools(
 }
 
 export async function enrichZtcBotToolsList(
-  bot: Pick<Bot, 'agent' | 'hostMcpServers' | 'disabledHostMcpIds'>,
+  bot: Pick<Bot, 'id' | 'agent' | 'hostMcpServers' | 'disabledHostMcpIds'>,
   tools: BotTools
 ): Promise<BotTools> {
   const hostMcpServers = ztcBotHostMcpEnabled(bot.hostMcpServers)
   const hostShared = await readZtcBotHostSharedTools(
     bot.agent,
     hostMcpServers,
-    bot.disabledHostMcpIds
+    bot.disabledHostMcpIds,
+    undefined,
+    bot.id
   )
   return {
     ...tools,

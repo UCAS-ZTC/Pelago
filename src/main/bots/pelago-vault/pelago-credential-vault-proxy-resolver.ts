@@ -102,6 +102,8 @@ export function resolveVaultEntrySecretForScope(input: {
   scope: VaultProxyCallerScope
   slot?: 'secretValue' | 'secondarySecret' | 'loginIdentifier'
   requireProxyEnabled?: boolean
+  /** The tool server that asks; an entry saved for a tool server answers to no other. */
+  toolServerId?: string | null
   collectSecrets: (entry: StoredVaultEntry) => string[]
 }): VaultProxySecretResolution {
   const entry = findVaultEntryByRef(input.entries, input.entryRef)
@@ -118,7 +120,18 @@ export function resolveVaultEntrySecretForScope(input: {
       entryLabel: entry.label
     }
   }
-  if (input.requireProxyEnabled && !entry.proxy?.enabled) {
+  const isForThisServer =
+    entry.toolServer !== undefined && entry.toolServer.serverId === input.toolServerId
+  if (entry.toolServer && !isForThisServer) {
+    return {
+      ok: false,
+      code: 'proxy_disabled',
+      reason: `The key "${entry.label}" was saved for one tool server only. Use the tools of that server.`,
+      entryId: entry.id,
+      entryLabel: entry.label
+    }
+  }
+  if (input.requireProxyEnabled && !isForThisServer && !entry.proxy?.enabled) {
     return {
       ok: false,
       code: 'proxy_disabled',
@@ -177,7 +190,8 @@ export function resolveVaultEntrySecretForScope(input: {
       : effectiveSlot === 'secondarySecret'
         ? entry.secondarySecret
         : entry.secretValue
-  const value = rawVal?.trim() ?? ''
+  // A server compares a password letter by letter, blanks at the ends too.
+  const value = (entry.computer ? rawVal : rawVal?.trim()) ?? ''
   if (!value) {
     return {
       ok: false,
@@ -191,7 +205,7 @@ export function resolveVaultEntrySecretForScope(input: {
     ok: true,
     entry: toVaultSummary(entry),
     secretValue: value,
-    secondarySecret: secondaryTrimmed || null,
+    secondarySecret: (entry.computer ? entry.secondarySecret : secondaryTrimmed) || null,
     loginIdentifier: entry.loginIdentifier,
     allEntrySecrets: input.collectSecrets(entry)
   }

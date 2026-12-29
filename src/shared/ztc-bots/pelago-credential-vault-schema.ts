@@ -1,6 +1,7 @@
 // Schemas & RPC contracts for Pelago Shared Brain Local Encrypted Credential Vault (metadata-only to bots).
 import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { PelagoComputerSchema, type PelagoComputer } from './pelago-company-tool'
 import { PelagoDepartmentIdSchema } from './pelago-department-schema'
 import {
   PELAGO_VAULT_CATEGORIES,
@@ -30,6 +31,8 @@ export * from './pelago-credential-vault-proxy'
 const CONTROL_CHAR_INLINE = /[\p{Cc}]/u
 const CONTROL_CHAR_IN_TEXT = /[^\P{Cc}\n\r\t]/u
 export const PELAGO_VAULT_MAX_HOW_TO_USE = 1000
+/** A private key is longer than any password. */
+export const PELAGO_VAULT_MAX_SECRET = 16_384
 const VAULT_ENTRY_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/
 
 export const PelagoVaultEntryIdSchema = lazyZodSchema(() =>
@@ -67,6 +70,14 @@ const SafeUrlSchema = lazyZodSchema(() =>
     }, 'URL must start with http:// or https:// without embedded credentials.')
 )
 
+/** A key saved for one tool server (MCP): it goes to that server's host or into its process, and nowhere else. */
+export type PelagoVaultToolServer = {
+  /** The server's id in this computer's list. */
+  serverId: string
+  /** Host and port of its address; null for a server started by a command. */
+  host: string | null
+}
+
 export type PelagoCredentialVaultSummary = {
   id: string
   alias?: string | null
@@ -85,6 +96,9 @@ export type PelagoCredentialVaultSummary = {
   proxy?: PelagoVaultProxyConfig | null
   /** Calls the owner allowed for good; they run without a question. */
   standingCalls?: PelagoVaultStandingCall[]
+  toolServer?: PelagoVaultToolServer
+  /** A server employees work on over SSH; the secret is its password or private key, the second the key's passphrase. */
+  computer?: PelagoComputer | null
   hasSecret: boolean
   hasSecondarySecret: boolean
   hasRecoveryNotes: boolean
@@ -109,6 +123,7 @@ export type PelagoCredentialVaultBotMeta = {
   howToUse?: string
   proxy?: PelagoVaultProxyConfig | null
   standingCalls?: PelagoVaultStandingCall[]
+  computer?: PelagoComputer | null
 }
 
 export type PelagoCredentialVaultAuditAction =
@@ -158,8 +173,11 @@ export const PelagoVaultUpsertParams = lazyZodSchema(() =>
     authorizedBotIds: z.array(z.string().trim().min(1).max(64)).max(100).optional(),
     proxy: PelagoVaultProxyConfigSchema.nullable().optional(),
     standingCalls: z.array(PelagoVaultStandingCallSchema).max(PELAGO_VAULT_MAX_STANDING_CALLS).optional(),
+    /** Another address, account or way to sign in needs `secretValue` again. `hostKey` is only taken at a sign-in:
+     *  null here forgets the known one, so the next server that answers is trusted; any other value changes nothing. */
+    computer: PelagoComputerSchema.nullable().optional(),
     /** When undefined on edit, existing encrypted secret is preserved; null clears it; string replaces it. */
-    secretValue: z.string().max(4096).nullable().optional(),
+    secretValue: z.string().max(PELAGO_VAULT_MAX_SECRET).nullable().optional(),
     secondarySecret: z.string().max(4096).nullable().optional(),
     recoveryNotes: z.string().max(4096).nullable().optional()
   })

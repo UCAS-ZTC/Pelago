@@ -12,6 +12,8 @@ import {
 export type BoundMcpVaultEntry = {
   entryId: string
   slot: 'secretValue' | 'secondarySecret' | 'loginIdentifier'
+  /** Set for a key saved for this one tool server. */
+  toolServerId?: string | null
 }
 
 const FORBIDDEN_VAULT_INJECTION_ENV_EXACT = new Set([
@@ -155,7 +157,8 @@ export async function verifyLiveMcpVaultBindings(input: {
       entryRef: binding.entryId,
       scope: input.callerScope,
       slot: binding.slot,
-      requireProxyEnabled: true
+      requireProxyEnabled: true,
+      ...(binding.toolServerId ? { toolServerId: binding.toolServerId } : {})
     })
     if (!check.ok) {
       if (check.entryId && check.entryLabel) {
