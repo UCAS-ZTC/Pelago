@@ -5,7 +5,12 @@ import {
   type CheckedPelagoCommandPaths
 } from './pelago-cli-command-check'
 import { parseGovernedTokens, validateGovernedFlags } from './pelago-direct-command-tokenizer'
+import {
+  evaluateEmployeeToolCommandFiles,
+  type EmployeeToolCommandFileCheck
+} from './pelago-direct-path-refusal'
 import { type DirectReadScope, isPlainCommandFilePath } from './pelago-direct-plain-read'
+export type { EmployeeToolCommandFileCheck }
 import type { GovernedFlagSpec, GovernedParsedToken } from './pelago-direct-worker-command'
 
 const spec = (values: string, switches = ''): GovernedFlagSpec => ({
@@ -80,6 +85,38 @@ export function matchGovernedToolCommand(tokens: readonly GovernedParsedToken[])
 export function isEmployeeToolCommand(command: string): boolean {
   const tokens = parseGovernedTokens(command)
   return tokens !== null && isOwnCli(tokens[0]) && matchGovernedToolCommand(tokens)
+}
+
+/**
+ * Inspects an employee-tool CLI command's file-path flags:
+ * - `undefined`: not an employee-tool command (or non-owner turn)
+ * - `null`: in-folder sensitive file on `bot doc read` (still asks owner) or disallowed flag
+ * - `{ ok: true, ... }`: all paths are inside allowed folders
+ * - `{ ok: false, reason }`: path cannot work even if owner approves; refuse directly with allowed folders.
+ */
+export function inspectEmployeeToolCommandFiles(
+  command: string,
+  scope: DirectReadScope
+): EmployeeToolCommandFileCheck | null | undefined {
+  const tokens = parseGovernedTokens(command)
+  if (!tokens || !isOwnCli(tokens[0])) {
+    return undefined
+  }
+  const matched = matchedToolCommandKey(tokens)
+  if (!matched || scope.actsForOwner !== true) {
+    return undefined
+  }
+  const argWords = tokens.slice(matched.startIdx).map((tok) => tok.text)
+  return evaluateEmployeeToolCommandFiles(matched.key, argWords, scope, tokens, matched.startIdx)
+}
+
+/** Direct refusal reason when an employee-tool command targets a path it can never read or write; null otherwise. */
+export function employeeToolCommandPathRefusal(
+  command: string,
+  scope: DirectReadScope
+): string | null {
+  const checked = inspectEmployeeToolCommandFiles(command, scope)
+  return checked && !checked.ok ? checked.reason : null
 }
 
 /**

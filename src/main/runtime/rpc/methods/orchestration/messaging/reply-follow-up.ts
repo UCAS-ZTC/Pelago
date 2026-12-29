@@ -22,6 +22,10 @@ import { creatorSession } from './bot-recipient'
 import { partyReadsRoleMailbox } from '../../../../orchestration/addressing/role-mailbox-reader'
 import type { OrcaRuntimeService } from '../../../../orca-runtime'
 import type { StructuredMailFollowUp } from '../../../../orchestration/mailbox/structured-pointer/structured-mailbox-pointer-host-contract'
+import {
+  findLatestColleagueReplyId,
+  formatCliSelfReplyRefusal
+} from './reply-self-sent-hint'
 
 /** What a view prints in place of `[Reply:]` for this reader, in reply's own order: a finished task's
  *  report offers its follow-up, mail reply would refuse the reader names the send that works, and
@@ -133,11 +137,53 @@ export function resolveCheckedReplyRecipient(
     session: replying.caller,
     paneKey: replying.from ? runtime.getTerminalPaneKey(replying.from) : null
   })
+  const replierSessionId = replying.caller?.sessionId ?? null
   const followUp = refusedReplyFollowUp(runtime, db, original, {
     identity,
-    sessionId: replying.caller?.sessionId ?? null
+    sessionId: replierSessionId
   })
   if (followUp) {
+    const replierBot = replierSessionId ? botOfSession(runtime.bots, replierSessionId) : null
+    const isCallerHandle = (handle: string): boolean => {
+      if (handle === identity.address) {
+        return true
+      }
+      if (replierSessionId && handle === `orca_session_id:${replierSessionId}`) {
+        return true
+      }
+      if (replierBot) {
+        if (replierBot.chatSessionId && handle === `orca_session_id:${replierBot.chatSessionId}`) {
+          return true
+        }
+        const sid = parseOrcaSessionAddress(handle)
+        if (sid && botOfSession(runtime.bots, sid)?.id === replierBot.id) {
+          return true
+        }
+      }
+      return false
+    }
+    const request = db.getBotRequest(original.id)
+    const sentByCaller =
+      isCallerHandle(original.from_handle) ||
+      (replierBot !== null && request?.from_bot_id === replierBot.id)
+    if (sentByCaller) {
+      const replyId = findLatestColleagueReplyId(db, original, {
+        isAddressedToCaller: isCallerHandle,
+        isSentByCaller: isCallerHandle
+      })
+      const targetBot = request
+        ? (runtime.bots.list().find((entry) => entry.id === request.to_bot_id) ?? null)
+        : (() => {
+            const toSid = parseOrcaSessionAddress(original.to_handle)
+            return toSid ? botOfSession(runtime.bots, toSid) : null
+          })()
+      const sendTarget = targetBot ? `bot:${targetBot.name}` : original.to_handle
+      throw new OrchestrationError(
+        'bot_reply_not_yours',
+        formatCliSelfReplyRefusal(original.id, replyId, sendTarget),
+        { effectsApplied: false, followUp }
+      )
+    }
     throw new OrchestrationError('bot_reply_not_yours', formatNotYoursReplyRefusal(followUp), {
       effectsApplied: false,
       followUp

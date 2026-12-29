@@ -25,6 +25,7 @@ import { directFileToolPath, directFileToolVerb } from './pelago-direct-file-wri
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import { isSafeIsolatedWorkerCheckCommand, isSafeSingleStructuredWorkerCommand } from './pelago-direct-bot-report-command'
 import { isGovernedBotCommand } from './pelago-direct-bot-text-file'
+import { employeeToolCommandPathRefusal } from './pelago-direct-engine-commands'
 import { isShortSleepCommand } from './pelago-cli-command-check'
 import { isOwnAgentRead, isOwnCliRead } from './pelago-direct-own-cli-read'
 import { plainLookRedirectReason } from './pelago-direct-file-read-command'
@@ -251,6 +252,12 @@ export function classifyDirectToolPolicy(
     return {
       decision: 'deny',
       reason: 'Do not run "orchestration send" or "orchestration reply" via run_shell in Pelago Direct. Use the native teammate_send tool (for peers/colleagues), teammate_reply({ message_id, body }) (to reply to incoming teammate messages), or delegation_dispatch tool (for subordinates) instead.'
+    }
+  }
+  if (toolName === 'run_shell' && ctx.isBotSession === true && ctx.actsForOwner === true) {
+    const toolPathRefusal = employeeToolCommandPathRefusal(rawCmd, ctx)
+    if (toolPathRefusal) {
+      return { decision: 'deny', reason: toolPathRefusal }
     }
   }
   if (ctx.permissionMode === 'full-access') { return { decision: 'allow' } }

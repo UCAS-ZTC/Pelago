@@ -46,13 +46,18 @@ import { ensureDepartmentAndGroupMetaMigrations } from './pelago-group-meta-quer
 import {
   PELAGO_ORG_SCHEMA,
   auditRowToRecord,
+  delegationRowToRecord,
   prunePelagoOrgRetentionRows,
   type PelagoOrgPruneResult
 } from './pelago-org-rows'
+import {
+  listSubmittedReviewCandidateRows,
+  silenceOldSubmittedReviews
+} from './pelago-delegation-review-queries'
 import * as proposalQ from './pelago-proposal-queries'
 import * as standingQ from './pelago-standing-permission-queries'
 
-export const PELAGO_ORG_SCHEMA_VERSION = 4
+export const PELAGO_ORG_SCHEMA_VERSION = 5
 
 const ORG_PRUNE_EVERY_WRITES = 100
 const ORG_PRUNE_INTERVAL_MS = 6 * 60 * 60 * 1_000
@@ -117,6 +122,7 @@ export type PelagoDelegationUpdatePatch = Partial<{
   feedback: string | null
   routingJson: string | null
   revisionHistoryJson: string | null
+  reviewWatchJson: string | null
   lastActivityAt: number
   settledAt: number | null
   revisionStartedAt: number | null
@@ -141,12 +147,17 @@ export class PelagoOrgStore {
           ['revision_started_at', 'ALTER TABLE pelago_delegations ADD COLUMN revision_started_at INTEGER'],
           ['expected_count', 'ALTER TABLE pelago_delegations ADD COLUMN expected_count INTEGER'],
           ['routing_json', 'ALTER TABLE pelago_delegations ADD COLUMN routing_json TEXT'],
-          ['revision_history_json', 'ALTER TABLE pelago_delegations ADD COLUMN revision_history_json TEXT']
+          ['revision_history_json', 'ALTER TABLE pelago_delegations ADD COLUMN revision_history_json TEXT'],
+          ['review_watch_json', 'ALTER TABLE pelago_delegations ADD COLUMN review_watch_json TEXT']
         ]
+        const knewReviewReminders = hasTableColumn(conn, 'pelago_delegations', 'review_watch_json')
         for (const [col, sql] of migrations) {
           if (!hasTableColumn(conn, 'pelago_delegations', col)) {
             conn.exec(sql)
           }
+        }
+        if (!knewReviewReminders) {
+          silenceOldSubmittedReviews(conn)
         }
         proposalQ.ensureProposalMigrations(conn)
         ensureDepartmentAndGroupMetaMigrations(conn)
@@ -263,6 +274,7 @@ export class PelagoOrgStore {
   touchDelegationActivity = (id: string, now = Date.now()) => touchDelegationActivityRow(this.db, id, now)
   applyStartupGrace = (now = Date.now()) => applyStartupGraceRow(this.db, now)
   listStallCandidates = (now = Date.now()) => listStallCandidateRows(this.db, now)
+  listSubmittedReviewCandidates = () => listSubmittedReviewCandidateRows(this.db, delegationRowToRecord)
   listDepartments = (): PelagoDepartmentRecord[] => deptQ.listDepartmentRows(this.db)
   getDepartment = (id: string): PelagoDepartmentRecord | null => deptQ.getDepartmentRow(this.db, id)
   upsertDepartment = (input: deptQ.PelagoDepartmentUpsertRowInput, now = Date.now()) => deptQ.upsertDepartmentRow(this.db, input, now)

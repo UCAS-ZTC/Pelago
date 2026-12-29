@@ -3744,7 +3744,9 @@
         "tryAgain": "再试一次",
         "tryAgainEffect": "员工把这一步再做一次。前面已经做完的会保留。",
         "tryAgainToast": "正在重做这一步。"
-      }
+      },
+      "reviewOverdueOwnerNote": "{{assignee}}已经交上了“{{title}}”，但{{superior}}一直没验收。你可以去看看或直接处理。",
+      "reviewOverdueOwnerNoteUnavailable": "{{assignee}}已经交上了“{{title}}”，但{{superior}}已暂停或离开，没法验收。你可以去看看或直接处理。"
     },
     "rail": {
       "home": "总控",

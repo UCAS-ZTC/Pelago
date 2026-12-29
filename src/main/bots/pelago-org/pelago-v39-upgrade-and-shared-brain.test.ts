@@ -40,7 +40,7 @@ afterEach(async () => {
 })
 
 describe('Pelago SQLite upgrades, notification suppression & Shared Brain hardening', () => {
-  it('P0 fence: upgrades a legacy user_version=1 pelago-org.sqlite lacking revision_history_json cleanly to v4', async () => {
+  it('P0 fence: upgrades a legacy user_version=1 pelago-org.sqlite lacking revision_history_json cleanly to v5', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'pelago-org-v1-upgrade-'))
     tempDirs.push(dir)
     const dbPath = join(dir, 'pelago-org.sqlite')
@@ -100,12 +100,59 @@ describe('Pelago SQLite upgrades, notification suppression & Shared Brain harden
     expect(updated?.revisionHistory).toHaveLength(1)
     expect(updated?.revisionHistory?.[0]?.summary).toBe('v0')
 
-    // Verify PRAGMA user_version reached 4.
+    // Verify PRAGMA user_version reached 5.
     store.dispose()
     const verifyDb = new SyncDatabase(dbPath)
     const version = verifyDb.pragma('user_version', { simple: true })
     verifyDb.close()
-    expect(version).toBe(4)
+    expect(version).toBe(5)
+  })
+
+  it('P0 fence: a user_version=4 database gains review_watch_json cleanly on upgrade to v5', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'pelago-org-v4-upgrade-'))
+    tempDirs.push(dir)
+    const dbPath = join(dir, 'pelago-org.sqlite')
+    const before = PelagoOrgStore.open(dbPath)
+    const del = before.createDelegation(
+      { issuerBotId: 'chief', assigneeBotId: 'lead', title: 'Review me', body: 'Check' },
+      1000
+    )
+    before.updateDelegation(del.delegationId, { status: 'submitted', settledAt: 2000 }, 2000)
+    before.dispose()
+
+    const legacyDb = new SyncDatabase(dbPath)
+    legacyDb.exec('ALTER TABLE pelago_delegations DROP COLUMN review_watch_json; PRAGMA user_version = 4;')
+    legacyDb.close()
+
+    const store = PelagoOrgStore.open(dbPath)
+    openStores.push(store)
+    // Work handed in before the update reminds nobody; what is handed in after it does.
+    expect(store.listSubmittedReviewCandidates()).toEqual([])
+    const later = store.createDelegation(
+      { issuerBotId: 'chief', assigneeBotId: 'lead', title: 'New work', body: 'Check' },
+      2500
+    )
+    store.updateDelegation(later.delegationId, { status: 'submitted', settledAt: 2600 }, 2600)
+    expect(store.listSubmittedReviewCandidates().map((c) => c.delegationId)).toEqual([
+      later.delegationId
+    ])
+    const updated = store.updateDelegation(
+      del.delegationId,
+      {
+        reviewWatchJson: JSON.stringify({
+          currentTarget: 'chief',
+          lastNotifiedAt: 3000,
+          stage: 'reminded',
+          notifiedTargets: ['chief']
+        })
+      },
+      3000
+    )
+    expect(updated?.reviewWatch).toMatchObject({ currentTarget: 'chief', stage: 'reminded' })
+    store.dispose()
+    const verifyDb = new SyncDatabase(dbPath)
+    expect(verifyDb.pragma('user_version', { simple: true })).toBe(5)
+    verifyDb.close()
   })
 
   it('P0 fence: a v0.1.39 database (user_version=2) gains approver_bot_id and keeps its waiting requests', async () => {

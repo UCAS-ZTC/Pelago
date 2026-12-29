@@ -1,7 +1,9 @@
 // Runtime supervisor dependencies & live turn cancellation for PelagoOrgHost.
+import { AGENT_SESSION_TURN_NOTICE_PRESENTATION } from '../../../shared/agent-session/journal/agent-session-turn-notice'
 import { structuredAgentSessionPayloadFingerprint } from '../../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { writeStructuredAgentSessionOrcaNote } from '../../native-chat/agent-session-wire/structured-agent-session-orca-note'
 import { isOrcaSessionId } from '../../../shared/agent-session/identity/orca-session-address'
 import { ORCA_SESSION_ADDRESS_PREFIX } from '../../../shared/agent-session/identity/orca-session-address-prefix'
 import { canonicalOrcaSessionId } from '../../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
@@ -121,7 +123,37 @@ export function buildPelagoSupervisorDeps(input: {
   runtime: () => OrcaRuntimeService
   notify: () => void
   readUiLanguage?: () => string | undefined
+  armWatchdog?: () => void
 }): PelagoSupervisorDeps {
+  const hasActiveWorkersForSession = (sessionId: string): boolean => {
+    try {
+      const sessionIds = expandSessionLineageIds(sessionId)
+      if (
+        hasPendingExecutionApprovalForSession(sessionIds.length > 0 ? sessionIds : sessionId) ||
+        hasPendingExecutionApprovalForDelegation(sessionId)
+      ) {
+        return true
+      }
+      if (input.runtime().pelagoPipelines.hasActivePipelinesForSession(sessionId)) {
+        return true
+      }
+      const db = input.runtime().getExistingOrchestrationDb?.()
+      if (!db) {
+        return false
+      }
+      return (
+        sessionIds.length > 0 &&
+        (db.listDispatchesCreatedByAny({ orcaSessionIds: sessionIds, paneKeys: [] }, 0).length > 0 ||
+          // Work handed to a colleague comes back by mail and wakes this chat again: until then nothing is done.
+          db.hasOpenBotRequestFrom(
+            sessionIds.map((id) => `${ORCA_SESSION_ADDRESS_PREFIX}${id}`),
+            COLLEAGUE_ANSWER_HOURS
+          ))
+      )
+    } catch {
+      return false
+    }
+  }
   return {
     store: input.store,
     listBots: () => input.runtime().bots.list(),
@@ -145,34 +177,41 @@ export function buildPelagoSupervisorDeps(input: {
       (await sendWorkMessageToBot(input.runtime(), bot, sessionId, prompt, routing)).sessionId,
     cancelSessionTurn: (sessionId: string, delegationId?: string) =>
       cancelPelagoDelegationSessionTurn(input.runtime(), sessionId, delegationId),
-    hasActiveWorkersForSession: (sessionId: string) => {
-      try {
-        const sessionIds = expandSessionLineageIds(sessionId)
-        if (
-          hasPendingExecutionApprovalForSession(sessionIds.length > 0 ? sessionIds : sessionId) ||
-          hasPendingExecutionApprovalForDelegation(sessionId)
-        ) {
-          return true
-        }
-        if (input.runtime().pelagoPipelines.hasActivePipelinesForSession(sessionId)) {
-          return true
-        }
-        const db = input.runtime().getExistingOrchestrationDb?.()
-        if (!db) {
-          return false
-        }
-        return (
-          sessionIds.length > 0 &&
-          (db.listDispatchesCreatedByAny({ orcaSessionIds: sessionIds, paneKeys: [] }, 0).length > 0 ||
-            // Work handed to a colleague comes back by mail and wakes this chat again: until then nothing is done.
-            db.hasOpenBotRequestFrom(
-              sessionIds.map((id) => `${ORCA_SESSION_ADDRESS_PREFIX}${id}`),
-              COLLEAGUE_ANSWER_HOURS
-            ))
-        )
-      } catch {
+    hasActiveWorkersForSession,
+    armWatchdog: input.armWatchdog,
+    isSuperiorBusyWithDelegation: async (superiorBot, sessionId) => {
+      const targetSid = sessionId ?? superiorBot.chatSessionId ?? null
+      if (!targetSid) {
         return false
       }
+      const host = getStructuredAgentSessionHost()
+      const work = await host?.currentWork(targetSid).catch(() => null)
+      if (work?.working()) {
+        return true
+      }
+      return hasActiveWorkersForSession(targetSid)
+    },
+    notifyOwnerChat: async ({ sessionId, delegation, text }) => {
+      if (!sessionId) {
+        return
+      }
+      const host = getStructuredAgentSessionHost()
+      if (!host || !host.hasSession(sessionId)) {
+        return
+      }
+      await writeStructuredAgentSessionOrcaNote(
+        host,
+        sessionId,
+        `delegation-review-owner:${delegation.delegationId}:r${delegation.revisionCount}`,
+        {
+          kind: 'status',
+          tone: 'notice',
+          presentation: AGENT_SESSION_TURN_NOTICE_PRESENTATION,
+          text
+        }
+      ).catch((error: unknown) =>
+        console.warn('[pelago-org] could not write overdue review notice to owner chat', error)
+      )
     },
     emitEvent: async (ev) =>
       input

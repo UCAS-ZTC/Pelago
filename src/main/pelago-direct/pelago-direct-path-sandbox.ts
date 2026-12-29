@@ -16,6 +16,10 @@ import {
   toDisplayRelPath
 } from './pelago-direct-path-primitives'
 import {
+  combinedExternalReadOptions,
+  rethrowSandboxAccessError
+} from './pelago-direct-path-refusal'
+import {
   resolveAllowedExternalReadDirPath,
   resolveAllowedExternalReadPath,
   type DirectReadSandboxOptions
@@ -49,21 +53,6 @@ export {
   isApprovedSensitiveReadPath,
   isSensitiveWorkspaceSecretPath,
   withApprovedSensitiveReadPath
-}
-
-function combinedExternalReadOptions(
-  options?: DirectReadSandboxOptions & DirectWriteSandboxOptions
-): DirectReadSandboxOptions | undefined {
-  if (!options) {
-    return undefined
-  }
-  const dirs = [...(options.readonlyAllowedDirs ?? []), ...(options.writableAllowedDirs ?? [])]
-  return {
-    ...(dirs.length > 0 ? { readonlyAllowedDirs: dirs } : {}),
-    ...(options.readonlyAllowedFiles?.length
-      ? { readonlyAllowedFiles: options.readonlyAllowedFiles }
-      : {})
-  }
 }
 
 async function resolveRootAndCandidate(
@@ -133,7 +122,7 @@ export async function resolveSandboxedReadPath(
         return { ...allowed, isExternalReadonly: true }
       }
     }
-    throw error
+    rethrowSandboxAccessError(error, rawPath, 'read', launchDirectory, options)
   }
   const { realRoot, resolved, realTarget } = rootResult
   if (realTarget === realRoot) {
@@ -213,7 +202,7 @@ export async function resolveSandboxedWritePath(
         return allowed
       }
     }
-    throw error
+    rethrowSandboxAccessError(error, rawPath, 'write', launchDirectory, options)
   }
   const { realRoot, resolved, realTarget } = rootResult
   if (realTarget === realRoot) {
@@ -302,7 +291,7 @@ export async function resolveSandboxedDeletePath(
       const allowed = await resolveAllowedExternalDeletePath(rawPath, options)
       if (allowed) { return allowed }
     }
-    throw error
+    rethrowSandboxAccessError(error, rawPath, 'write', launchDirectory, options)
   }
   const { realRoot, resolved, realTarget } = rootResult
   if (realTarget === realRoot) { throw new PathSandboxError('Cannot delete the workspace root directory.') }

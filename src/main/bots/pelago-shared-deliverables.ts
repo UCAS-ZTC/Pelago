@@ -3,7 +3,6 @@ import { lstat, mkdir, stat } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import { hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import type { Bot } from '../../shared/bot-types'
-import { inlineUntrusted } from '../../shared/quoted-text-fence'
 import {
   isValidPelagoDepartmentId,
   type PelagoDepartmentRecord
@@ -14,6 +13,19 @@ import { isDescendantOrEqual } from '../filesystem/local-file-io/filesystem-path
 import { assertNoSymlinkBetween } from '../pelago-direct/pelago-direct-path-primitives'
 import { realpathAcrossWslDriveMount, windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { botsRootFolder } from './bot-home'
+import {
+  resolveHandedDeliverableGrantsForBot,
+  type HandedDeliverableWorkItem,
+  type HandedDeliverableWorkResolver
+} from './pelago-handed-deliverables'
+export {
+  appendSharedDeliverablesSection,
+  formatSharedDeliverablesSection,
+  mergeUniqueAllowedDirs,
+  splitSharedDeliverableDirs,
+  type HandedDeliverableWorkItem,
+  type HandedDeliverableWorkResolver
+} from './pelago-handed-deliverables'
 import { PELAGO_DEPARTMENTS_FOLDER } from './pelago-org/pelago-department-memory'
 import { resolveActivePelagoGroupContext } from './pelago-org/pelago-group-context-registry'
 
@@ -31,6 +43,7 @@ export type SharedDeliverableZone = {
   writable: boolean
   departmentId?: string
   groupId?: string
+  forTask?: string
 }
 
 function dedupePathKey(absPath: string): string {
@@ -158,6 +171,8 @@ export async function resolveSharedDeliverableZonesForBot(args: {
   departments?: readonly PelagoDepartmentRecord[]
   botsRoot?: string | null
   ensureDirs?: boolean
+  handedWork?: readonly HandedDeliverableWorkItem[]
+  resolveHandedWork?: HandedDeliverableWorkResolver
 }): Promise<SharedDeliverableZone[]> {
   if (!args.bot || !args.actsForOwner) {
     return []
@@ -219,10 +234,8 @@ export async function resolveSharedDeliverableZonesForBot(args: {
 
   if (resolvedBotsRoot && realBotsRoot) {
     // 2. Authorized department shared deliverables folders.
-    const authDepts = collectAuthorizedDepartmentsForDeliverables(
-      args.bot,
-      args.departments ?? []
-    )
+    const departments = args.departments ?? []
+    const authDepts = collectAuthorizedDepartmentsForDeliverables(args.bot, departments)
     for (const dept of authDepts) {
       try {
         const dir = pelagoDepartmentDeliverablesDir(dept.deptId, realBotsRoot)
@@ -233,6 +246,37 @@ export async function resolveSharedDeliverableZonesForBot(args: {
             label: `Department Deliverables (${dept.name})`,
             writable: true,
             departmentId: dept.deptId
+          },
+          ensureDirs,
+          realBotsRoot
+        )
+      } catch {
+        // Ignore invalid department id defensively.
+      }
+    }
+
+    // 2b. Cross-department deliverables granted temporarily by active delegations or open peer requests.
+    const handedDepts = await resolveHandedDeliverableGrantsForBot({
+      botId: args.bot.id,
+      departments,
+      realBotsRoot,
+      rawBotsRoot: resolvedBotsRoot,
+      handedWork: args.handedWork,
+      resolveHandedWork: args.resolveHandedWork,
+      authorizedDepartmentsOf: collectAuthorizedDepartmentsForDeliverables,
+      departmentDeliverablesDir: pelagoDepartmentDeliverablesDir
+    })
+    for (const { department, taskLabel } of handedDepts) {
+      try {
+        const dir = pelagoDepartmentDeliverablesDir(department.deptId, realBotsRoot)
+        await pushZone(
+          dir,
+          {
+            kind: 'department',
+            label: `Department Deliverables (${department.name})`,
+            writable: true,
+            departmentId: department.deptId,
+            forTask: taskLabel
           },
           ensureDirs,
           realBotsRoot
@@ -260,72 +304,4 @@ export async function resolveSharedDeliverableZonesForBot(args: {
   }
 
   return zones
-}
-
-export function splitSharedDeliverableDirs(zones: readonly SharedDeliverableZone[]): {
-  writableDirs: string[]
-  readonlyDirs: string[]
-} {
-  const writableDirs: string[] = []
-  const readonlyDirs: string[] = []
-  for (const zone of zones) {
-    if (zone.writable) {
-      writableDirs.push(zone.rootPath)
-    } else {
-      readonlyDirs.push(zone.rootPath)
-    }
-  }
-  return { writableDirs, readonlyDirs }
-}
-
-export function mergeUniqueAllowedDirs(
-  ...lists: readonly (readonly string[] | undefined)[]
-): string[] {
-  const seen = new Set<string>()
-  const out: string[] = []
-  for (const list of lists) {
-    for (const dir of list ?? []) {
-      const trimmed = dir.trim()
-      if (!trimmed) {
-        continue
-      }
-      const key = dedupePathKey(trimmed)
-      if (!seen.has(key)) {
-        seen.add(key)
-        out.push(trimmed)
-      }
-    }
-  }
-  return out
-}
-
-export function formatSharedDeliverablesSection(zones: readonly SharedDeliverableZone[]): string {
-  if (zones.length === 0) {
-    return ''
-  }
-  const writable = zones.filter((z) => z.writable)
-  const readonly = zones.filter((z) => !z.writable)
-  const lines: string[] = [
-    '### Shared Deliverable Workspaces (Cross-Employee Handoff)',
-    'Write reports, drafts, tables, and handoff files into these authorized shared folders (by absolute path via `write_file` / `edit_file`) so teammates and superiors can read them directly via `read_file` / `list_files` / `grep` / `extract_grounded`:'
-  ]
-  for (const zone of writable) {
-    lines.push(`- **${inlineUntrusted(zone.label)}** [read/write]: \`${inlineUntrusted(zone.rootPath)}\``)
-  }
-  for (const zone of readonly) {
-    lines.push(`- **${inlineUntrusted(zone.label)}** [read-only]: \`${inlineUntrusted(zone.rootPath)}\``)
-  }
-  return lines.join('\n')
-}
-
-export function appendSharedDeliverablesSection(
-  base: string | null,
-  zones: readonly SharedDeliverableZone[]
-): string | null {
-  const section = formatSharedDeliverablesSection(zones)
-  if (!section) {
-    return base
-  }
-  const trimmed = base?.trim()
-  return trimmed ? `${trimmed}\n\n${section}` : section
 }

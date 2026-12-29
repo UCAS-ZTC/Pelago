@@ -33,6 +33,7 @@ export const PELAGO_ORG_OPS = [
   'touchDelegationActivity',
   'applyStartupGrace',
   'listStallCandidates',
+  'listSubmittedReviewCandidates',
   'listDepartments',
   'getDepartment',
   'upsertDepartment',

@@ -75,6 +75,17 @@ export type PelagoDelegationRevisionEntry = {
   rejectedAt: number
 }
 
+export type PelagoDelegationReviewWatchState = {
+  /** Bot id currently responsible for reviewing, or `'owner'` once escalated to the human owner. */
+  currentTarget: string
+  /** Timestamp when the current target was reminded or escalated to. */
+  lastNotifiedAt: number
+  /** Current stage of submitted-review nudging. */
+  stage: 'reminded' | 'escalated' | 'owner_notified'
+  /** Every target already notified (`botId` or `'owner'`) so each level is notified at most once. */
+  notifiedTargets: string[]
+}
+
 export type PelagoDelegationRecord = {
   delegationId: string
   batchId: string | null
@@ -106,7 +117,9 @@ export type PelagoDelegationRecord = {
   createdAt: number
   updatedAt: number
   settledAt: number | null
+  batchNotifiedAt?: number | null
   revisionStartedAt?: number | null
+  reviewWatch?: PelagoDelegationReviewWatchState | null
 }
 
 export const PelagoDelegationDispatchParams = lazyZodSchema(() =>

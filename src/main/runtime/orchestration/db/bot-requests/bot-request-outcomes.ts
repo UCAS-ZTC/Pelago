@@ -113,11 +113,36 @@ export function listUnreadBotRequests(
   })
 }
 
+/** Open handoff or question requests sent to a bot that have no recorded outcome yet. */
+export function listOpenIncomingBotRequests(
+  this: OrchestrationDb,
+  toBotId: string
+): { request: BotRequestRow; message: MessageRow }[] {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the join selects bot_requests columns, as BotRequestRow names them.
+  const rows = this.db
+    .prepare(
+      `SELECT r.* FROM bot_requests r
+       JOIN messages m ON m.id = r.message_id
+       LEFT JOIN bot_request_outcomes o ON o.message_id = r.message_id
+       WHERE r.to_bot_id = ?
+         AND r.purpose IN ('handoff', 'question')
+         AND o.message_id IS NULL
+       ORDER BY r.created_at DESC
+       LIMIT 50`
+    )
+    .all(toBotId) as BotRequestRow[]
+  return rows.flatMap((request) => {
+    const message = this.getMessageById(request.message_id)
+    return message ? [{ request, message }] : []
+  })
+}
+
 export type BotRequestOutcomeMethods = {
   recordBotRequestOutcome: typeof recordBotRequestOutcome
   recordBotAnswer: typeof recordBotAnswer
   getBotRequestOutcome: typeof getBotRequestOutcome
   listUnreadBotRequests: typeof listUnreadBotRequests
+  listOpenIncomingBotRequests: typeof listOpenIncomingBotRequests
   hasOpenBotRequestFrom: typeof hasOpenBotRequestFrom
 }
 
@@ -127,6 +152,7 @@ export function attachBotRequestOutcomes(ctor: { prototype: object }): void {
     recordBotAnswer,
     getBotRequestOutcome,
     listUnreadBotRequests,
+    listOpenIncomingBotRequests,
     hasOpenBotRequestFrom
   })
 }

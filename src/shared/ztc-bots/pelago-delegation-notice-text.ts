@@ -19,7 +19,9 @@ const WAKE_KINDS: Readonly<Record<string, PelagoWorkNoticeKind>> = {
   'Delegation AUTO_CAPTURED': 'result',
   'Delegation FAILED': 'unfinished',
   'Delegation STALLED': 'unfinished',
-  'Delegation ESCALATED': 'question'
+  'Delegation ESCALATED': 'question',
+  'Review Reminder': 'question',
+  'Review Escalation': 'question'
 }
 
 /** Drops the title after a name: "Ada (Engineer)" is Ada. */
