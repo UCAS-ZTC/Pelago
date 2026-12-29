@@ -8,6 +8,7 @@ import {
   syncPelagoApprovalAlert
 } from '@/components/pelago-org/pelago-approval-alert'
 import { fetchPelagoOrgState } from '@/components/pelago-org/pelago-org-client'
+import { useWorkflowDrafts } from '@/components/pelago-workflows/pelago-workflow-drafts-store'
 import { useSelectedPelagoHostId } from '@/components/ztc-dashboard/use-pelago-host-selection'
 import {
   readBotHostState,
@@ -119,6 +120,13 @@ export function usePelagoRailAttention(): PelagoRailAttentionCounts {
   useLayoutEffect(() => {
     activeHostRef.current = activeHost
   }, [activeHost])
+
+  const { drafts: workflowDrafts } = useWorkflowDrafts({
+    hostId: activeHostId,
+    target: activeHost.target,
+    enabled: activeHostIsLive
+  })
+  const workflowsToCheck = workflowDrafts.length
 
   const [orgCounts, setOrgCounts] = useState<{
     hostId: ExecutionHostId
@@ -236,6 +244,7 @@ export function usePelagoRailAttention(): PelagoRailAttentionCounts {
         scopedOrg.delegations +
         botNeedsYouCount +
         hostAccessRequestCount +
+        workflowsToCheck +
         attentionAgents,
       teamPendingApprovals: scopedOrg.approvals,
       activeDelegations: scopedOrg.activeDelegations,
@@ -248,6 +257,7 @@ export function usePelagoRailAttention(): PelagoRailAttentionCounts {
       scopedOrg.activeDelegations,
       scopedOrg.approvals,
       scopedOrg.delegations,
+      workflowsToCheck,
       workingAgents
     ]
   )

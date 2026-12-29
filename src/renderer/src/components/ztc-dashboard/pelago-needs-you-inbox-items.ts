@@ -1,4 +1,5 @@
 // Pure Needs-You inbox item builders & priority sorting across approvals, delegations, access, bot items & live agents.
+import { getIntlLocale } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import type { HostAccessRequest } from '@/lib/bot-access-requests'
 import type { DashboardCard } from '../../../../shared/agent-status/presentation/dashboard-snapshot'
@@ -17,6 +18,9 @@ import { delegationNeedsOwner } from '../../../../shared/ztc-bots/pelago-owner-a
 import { proposalActorWords } from '@/lib/pelago-memory-source'
 import { memoryNotesOfProposal } from '../../../../shared/ztc-bots/pelago-memory-notes'
 import { computeScreenAskIdForProposal } from '../../../../shared/approvals/screen-ask-id'
+import type { PelagoWorkflowDraft } from '../../../../shared/ztc-bots/pelago-workflow-plan'
+import { workflowWhenWords } from '../pelago-workflows/pelago-workflow-plan-words'
+import { workflowGateAsk } from '../pelago-org/pelago-workflow-gate-ask'
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
 import { labelDelegationStatus } from '../pelago-org/PelagoDelegationRow'
 import { approvalHeadline, approvalPurpose } from '../pelago-org/pelago-approval-copy'
@@ -47,9 +51,11 @@ export function buildPelagoNeedsYouItems({
   accessRequests,
   botNeedsYou,
   dashboardCards,
+  workflowDrafts = [],
   liveBotById,
   botNameById,
   t,
+  intlLocale = getIntlLocale(),
   now = Date.now()
 }: {
   hostId: ExecutionHostId
@@ -57,9 +63,11 @@ export function buildPelagoNeedsYouItems({
   accessRequests: readonly HostAccessRequest[]
   botNeedsYou: readonly BotNeedsYouEntry[]
   dashboardCards: readonly DashboardCard[]
+  workflowDrafts?: readonly PelagoWorkflowDraft[]
   liveBotById: ReadonlyMap<string, Bot>
   botNameById: ReadonlyMap<string, string>
   t: Translate
+  intlLocale?: string
   now?: number
 }): PelagoNeedsYouItem[] {
   const out: PelagoNeedsYouItem[] = []
@@ -71,7 +79,8 @@ export function buildPelagoNeedsYouItems({
     const isA2aApproval = proposal.action === 'exec.a2a_invoke'
     const rawPreview = isA2aApproval ? extractExecutionProposalPreview(proposal) : null
     const notes = memoryNotesOfProposal(proposal)
-    let briefTitle = notes.length > 0 ? approvalHeadline(proposal, t) : formatted.title
+    const gate = workflowGateAsk(proposal, t)
+    let briefTitle = notes.length > 0 || gate ? approvalHeadline(proposal, t) : formatted.title
     if (isA2aApproval) {
       try {
         const parsed = JSON.parse(proposal.payloadJson || '{}') as {
@@ -86,8 +95,9 @@ export function buildPelagoNeedsYouItems({
         briefTitle = formatted.title
       }
     }
-    let briefSubtitle =
-      notes.length > 0
+    let briefSubtitle = gate
+      ? gate.reason
+      : notes.length > 0
         ? notes
             .map((note) => note.text)
             .join(' · ')
@@ -113,6 +123,30 @@ export function buildPelagoNeedsYouItems({
       subtitle: briefSubtitle,
       screenAskId: computeScreenAskIdForProposal(proposal),
       proposal
+    })
+  }
+
+  for (const draft of workflowDrafts) {
+    const maker = botNameById.get(draft.createdByBotId)
+    const steps = t('pelago.workflows.home.steps', '{{count}} steps', {
+      count: draft.plan.steps.length
+    })
+    out.push({
+      id: `workflow-draft:${draft.pipelineId}`,
+      kind: 'workflow-draft',
+      tier: 'attention',
+      priority: 0,
+      createdAt: draft.updatedAt,
+      title:
+        draft.replacesVersion === null
+          ? t('pelago.workflows.home.newTitle', 'New workflow to check: {{name}}', { name: draft.name })
+          : t('pelago.workflows.home.changeTitle', 'Changed workflow to check: {{name}}', {
+              name: draft.name
+            }),
+      subtitle: [maker, workflowWhenWords(draft.plan.schedule, { t, intlLocale }), steps]
+        .filter(Boolean)
+        .join(' · '),
+      draft
     })
   }
 

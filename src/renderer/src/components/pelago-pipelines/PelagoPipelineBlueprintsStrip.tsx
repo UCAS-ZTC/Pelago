@@ -287,13 +287,13 @@ export function PelagoPipelineBlueprintsStrip({
                     <Plus className="size-4" aria-hidden />
                   </span>
                   <h3 className="text-xs font-semibold tracking-tight text-foreground">
-                    {t('pelago.pipelines.composeCustomTitle', 'Start from scratch')}
+                    {t('pelago.pipelines.composeCustomTitle', 'Something of your own')}
                   </h3>
                 </div>
                 <p className="text-2xs leading-relaxed text-muted-foreground">
                   {t(
                     'pelago.pipelines.composeCustomDesc',
-                    'Set the steps yourself: who goes first, who works at the same time, what gets checked and where you approve. You can also import a workflow file someone shared.'
+                    'Say in your own words what you want done, and an employee makes a plan for you to check. You can also import a workflow file someone shared.'
                   )}
                 </p>
               </div>

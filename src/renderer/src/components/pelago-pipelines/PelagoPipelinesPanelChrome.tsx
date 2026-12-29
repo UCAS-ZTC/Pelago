@@ -103,7 +103,7 @@ export function PelagoPipelinesEmptyCard({
         <p className="mx-auto max-w-[46ch] text-xs leading-relaxed text-muted-foreground">
           {t(
             'pelago.pipelines.emptyDesc',
-            'A workflow splits a job into steps for your employees to follow. Use a template or build your own.'
+            'Say what you want done regularly, and an employee makes a plan for you to check. You can also start from a template.'
           )}
         </p>
       </div>

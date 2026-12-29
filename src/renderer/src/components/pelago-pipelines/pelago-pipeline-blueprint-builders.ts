@@ -53,7 +53,7 @@ export function buildResearchVerifyCardRoot(
             kind: 'agent_step',
             title: t('pelago.pipelines.bp.research.extractTitle', 'Write conclusions with sources'),
             botTarget: roles.scout ?? '$chief',
-            executionMode: 'auto',
+            executionMode: 'direct_http',
             tier: 'balanced',
             specialty: 'long_context',
             outputMode: 'verified_artifact',

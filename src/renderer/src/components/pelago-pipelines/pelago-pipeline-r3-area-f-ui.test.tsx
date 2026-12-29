@@ -20,7 +20,8 @@ const toastMocks = vi.hoisted(() => ({
 vi.mock('sonner', () => ({ toast: toastMocks }))
 
 import { PelagoOfficeSnapshotView } from '../pelago-evidence/PelagoOfficeSnapshotView'
-import { PelagoPipelineCard, formatPipelineCostCapUsd } from './PelagoPipelineCard'
+import { PelagoPipelineCard } from './PelagoPipelineCard'
+import { formatPipelineCostCapUsd } from './pelago-pipeline-status-styles'
 import { PelagoPipelineEvalReportCard } from './PelagoPipelineEvalReportCard'
 import { PelagoRunTrajectoryActions } from './PelagoRunTrajectoryActions'
 import {

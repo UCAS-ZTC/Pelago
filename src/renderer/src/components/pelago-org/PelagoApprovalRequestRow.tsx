@@ -85,13 +85,15 @@ export function PelagoApprovalRequestRow({
   // Exec requests store a fixed impact text as their reason; the approve line already says it.
   const statedReason = isExec || notes.length > 0 ? null : item.reason?.trim() || null
   const subject =
-    about.filePath === null && notes.length === 0
+    about.filePath === null && notes.length === 0 && !about.gate
       ? isExec
         ? display.detailHint
         : display.summary
       : null
   // A long command is its own subject, cut short; the full text stands right below.
-  const repeatsPreview = Boolean(subject && preview?.startsWith(subject.replace(/(?:\u2026|\.{3})$/, '')))
+  const repeatsPreview = Boolean(
+    subject && preview?.startsWith(subject.replace(/(?:\u2026|\.{3})$/, ''))
+  )
   const fullRequest = expanded ? a2aFullRequest(item) : null
   const noteLabel = t('ztc.org.proposals.notePlaceholder', 'Optional decision note…')
 
@@ -121,6 +123,11 @@ export function PelagoApprovalRequestRow({
       </div>
 
       <dl className="flex min-w-0 flex-col gap-1">
+        {about.gate ? (
+          <Fact label={t('ztc.org.approvalField.why', 'Why')}>
+            <span className="whitespace-pre-wrap">{about.gate.reason}</span>
+          </Fact>
+        ) : null}
         {about.purpose ? (
           <Fact label={t('ztc.org.approvalField.purpose', 'Purpose')}>
             <span className="break-words text-foreground">{about.purpose}</span>
@@ -170,7 +177,7 @@ export function PelagoApprovalRequestRow({
       {hasStagedDiff ? <PelagoStagedWriteDiffPreview proposal={item} /> : null}
 
       <dl className="flex min-w-0 flex-col gap-1">
-        <Fact label={t('ztc.org.approvalField.ifApproved', 'If approved')}>
+        <Fact label={about.gate?.approve ?? t('ztc.org.approvalField.ifApproved', 'If approved')}>
           <span
             className={
               warn ? 'inline-flex items-start gap-1 text-[var(--status-warning-text)]' : undefined
@@ -181,7 +188,7 @@ export function PelagoApprovalRequestRow({
           </span>
         </Fact>
         {about.rejectEffect ? (
-          <Fact label={t('ztc.org.approvalField.ifRejected', 'If rejected')}>
+          <Fact label={about.gate?.reject ?? t('ztc.org.approvalField.ifRejected', 'If rejected')}>
             {about.rejectEffect}
           </Fact>
         ) : null}
@@ -211,13 +218,15 @@ export function PelagoApprovalRequestRow({
             <Check className="size-3" aria-hidden />
           )}
           <span>
-            {matterEffect
-              ? t('ztc.org.matter.approve', 'Approve this matter')
-              : notes.length > 1
-                ? t('ztc.org.memoryNotes.save', 'Save {{count}} selected', { count: keep.length })
-                : hasStagedDiff
-                  ? t('ztc.org.proposals.approveAndActivate', 'Approve & Activate')
-                  : t('ztc.org.proposals.approve', 'Approve')}
+            {about.gate
+              ? about.gate.approve
+              : matterEffect
+                ? t('ztc.org.matter.approve', 'Approve this matter')
+                : notes.length > 1
+                  ? t('ztc.org.memoryNotes.save', 'Save {{count}} selected', { count: keep.length })
+                  : hasStagedDiff
+                    ? t('ztc.org.proposals.approveAndActivate', 'Approve & Activate')
+                    : t('ztc.org.proposals.approve', 'Approve')}
           </span>
         </Button>
         {matterEffect ? (
@@ -243,7 +252,7 @@ export function PelagoApprovalRequestRow({
           ) : (
             <X className="size-3" aria-hidden />
           )}
-          <span>{t('ztc.org.proposals.reject', 'Reject')}</span>
+          <span>{about.gate?.reject ?? t('ztc.org.proposals.reject', 'Reject')}</span>
         </Button>
         <Button
           type="button"

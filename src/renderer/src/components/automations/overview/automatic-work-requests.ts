@@ -2,7 +2,7 @@
 import { createPendingRequest } from '@/lib/pending-request'
 import { useAppStore } from '@/store/index'
 
-/** `null` opens the form for a new one. */
+/** `null` asks for a new one: a workflow in the reader's own words, a rule in its form. */
 export type ShowOneRequest = { id: string | null }
 
 export const showWorkflowRequest = createPendingRequest<ShowOneRequest>()

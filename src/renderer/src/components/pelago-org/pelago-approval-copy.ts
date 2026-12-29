@@ -14,6 +14,11 @@ import type {
   PelagoMatterScopeKind
 } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import { memoryNotesOf } from '../../../../shared/ztc-bots/pelago-memory-notes'
+import {
+  workflowGateAsk,
+  workflowGateHeadline,
+  type WorkflowGateAsk
+} from './pelago-workflow-gate-ask'
 import { formatPelagoModelChange, readPelagoModelChange } from '../../../../shared/ztc-bots/pelago-model-change'
 
 export type ApprovalEffectKey = PelagoApprovalRequestKind | 'file_write_final' | 'file_delete_final'
@@ -75,6 +80,8 @@ export type ApprovalDescription = {
   cwd: string | null
   /** Why, in the employee's own words. */
   purpose: string | null
+  /** Set for a workflow that stopped for its owner; its answers carry their own names. */
+  gate: WorkflowGateAsk | null
   approveEffect: string
   /** Null when rejecting does more than cancel the request. */
   rejectEffect: string | null
@@ -92,7 +99,13 @@ export function approvalRequestLabel(
   return fallback ? t(`ztc.org.approvalLabel.${kind}`, fallback) : null
 }
 
-export function approvalRequestTarget(record: PelagoApprovalRequestInput): string | null {
+export function approvalRequestTarget(
+  record: PelagoApprovalRequestInput & { actorBotName?: string | null }
+): string | null {
+  // A stopped workflow is known by its name; its stored target is the number of the run.
+  if (record.action === 'pipeline.gate_approval') {
+    return record.actorBotName?.trim() ?? ''
+  }
   return pelagoApprovalRequestKind(record) === 'sensitive_read'
     ? pelagoSensitiveReadPath(record)
     : null
@@ -104,6 +117,9 @@ export function approvalHeadline(
 ): string {
   const kind = pelagoApprovalRequestKind(proposal)
   const actor = proposalActorWords(proposal.actorBotName)
+  if (kind === 'pipeline_gate') {
+    return workflowGateHeadline(proposal.actorBotName, t)
+  }
   if (kind === 'memory_notes') {
     const payload = parsePelagoApprovalPayload(proposal.payloadJson)
     const count = memoryNotesOf(payload).length
@@ -188,6 +204,7 @@ export function describeApproval(
   const effect: ApprovalEffectKey =
     irreversible && (kind === 'file_write' || kind === 'file_delete') ? `${kind}_final` : kind
   const isExec = proposal.action.startsWith('exec.')
+  const gate = workflowGateAsk(proposal, t)
   return {
     kind,
     headline: approvalHeadline(proposal, t),
@@ -198,8 +215,9 @@ export function describeApproval(
         : (read('displayPath') ?? proposal.targetId),
     cwd: read('cwd'),
     purpose: approvalPurpose(proposal),
-    approveEffect: t(`ztc.org.approvalEffect.${effect}`, APPROVAL_EFFECT_COPY[effect], { actor }),
-    rejectEffect: isExec
+    gate,
+    approveEffect: gate?.approveEffect ?? t(`ztc.org.approvalEffect.${effect}`, APPROVAL_EFFECT_COPY[effect], { actor }),
+    rejectEffect: gate ? gate.rejectEffect : isExec
       ? t(
           'ztc.org.approvalEffect.rejectExec',
           'Nothing runs. {{actor}} is told you rejected it, together with your note.',

@@ -54,7 +54,7 @@ const APPROVED_PREFIX_RE = /^\[Approved\s+([^\]]+)\]\s*/i
 const BACKEND_ENGLISH_TEMPLATE_RE =
   /^(?:Update|Updated|Create|Created|Set|Edit|Edited|Undo|Undid|Upsert|Upserted|Enable|Enabled|Disable|Disabled|Delete|Deleted|Configure|Configured|Assign|Assigned|Approve|Approved|Toggle|Toggled|Remove|Removed|Save|Saved|Modify|Modified|Write|Written|Run|Ran|Call|Called|Execute|Executed|Commit|Committed|Fetch|Fetched|Search|Searched|Web\s+search|Proxy|Proxied|Click|Clicked|Fill|Filled|Open|Opened|Delegate|Delegated)\b/i
 
-export type GovernanceDisplayInput = GovernanceDetailInput
+export type GovernanceDisplayInput = GovernanceDetailInput & { actorBotName?: string | null }
 
 export function labelGovernanceAction(action: PelagoGovernanceAction, t: Translate): string {
   return t(`ztc.org.actions.${action}`, ACTION_FALLBACKS[action] ?? action)

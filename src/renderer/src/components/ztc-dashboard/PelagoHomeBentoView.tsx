@@ -27,6 +27,7 @@ import { PelagoDepartmentEfficiencyCard } from '../pelago-org/PelagoDepartmentEf
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
 import { ACTIVE_DELEGATION_STATUSES } from '../pelago-org/pelago-org-pyramid-metrics'
 import { useBotsWaitingForModel } from '../bots/use-bots-waiting-for-model'
+import { useWorkflowDrafts } from '../pelago-workflows/pelago-workflow-drafts-store'
 import { useHostBotNeedsYouMap } from '../pelago-org/pelago-team-sidebar-sorting'
 import { PelagoAskChiefBar } from './PelagoAskChiefBar'
 import { PelagoBriefingScheduleDialog } from './PelagoBriefingScheduleDialog'
@@ -89,6 +90,7 @@ export function PelagoHomeBentoView(props: {
   )
   const dashboard = useLiveDashboardSnapshot()
   const accessRequests = useLiveAccessRequests()
+  const { drafts: workflowDrafts } = useWorkflowDrafts({ hostId, target, enabled: !offline })
   const needsYouByBotId = useHostBotNeedsYouMap(bots)
   const waitingForModelCount = useBotsWaitingForModel(bots, hostId)
   const unfinishedWork = useUnfinishedWorkNotice(hostId, { events: recentEvents, rules: eventRules, runs: pipelineRuns })
@@ -174,7 +176,8 @@ export function PelagoHomeBentoView(props: {
     attentionDelegationCount +
     hostAccessRequestCount +
     botNeedsYouCount +
-    blockedCodingAgentCount
+    blockedCodingAgentCount +
+    workflowDrafts.length
   const hasNeedsYouInboxItems = totalNeedsYouCount > 0
   const hasOrgActivity = pendingApprovalCount > 0 || activeDelegations > 0 || hasNeedsYouInboxItems
 

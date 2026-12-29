@@ -52,7 +52,7 @@ export function buildExtractAuditAlertRoot(
             kind: 'agent_step',
             title: t('pelago.pipelines.bp.audit.extractTitle', 'Pull out figures'),
             botTarget: roles.analyst ?? '$chief',
-            executionMode: 'auto',
+            executionMode: 'direct_http',
             tier: 'balanced',
             outputMode: 'verified_artifact',
             outputKey: 'audit',
