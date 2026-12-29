@@ -5,6 +5,7 @@ import type { Bot } from '../../shared/bot-types'
 import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
 import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
 import { resolvePelagoDirectSelection } from './pelago-direct-model-catalog'
+import { withPausedNote } from './pelago-direct-paused-employee'
 import type { DirectStandingInstructionsSnapshot } from './pelago-direct-standing-instructions'
 import { resolveStandingInstructionsSnapshot } from './pelago-direct-standing-instructions'
 import type { RegisteredReadableWorkspace } from '../bots/pelago-registered-workspaces'
@@ -193,7 +194,12 @@ export function resolveDirectTurnAccessSnapshot(args: {
     ownerHomeActive && !args.hasRefreshStandingInstructions ? args.writableAllowedDirs : []
   )
   return {
-    liveStandingInstructions: args.personaUnavailable ? null : snap.standingInstructions,
+    liveStandingInstructions: args.personaUnavailable
+      ? null
+      : withPausedNote(
+          snap.standingInstructions,
+          args.isBotHomeSession && args.liveBot?.paused === true
+        ),
     liveReadonlyAllowedDirs: botActiveForReadonly ? (snap.readonlyAllowedDirs ?? []) : [],
     liveSubordinateHomes:
       ownerHomeActive && args.refreshedStanding && typeof args.refreshedStanding === 'object'

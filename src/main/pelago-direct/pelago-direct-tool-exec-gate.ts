@@ -8,6 +8,7 @@ import { isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import { classifyExecutionGovernanceGate } from './pelago-direct-governance-policy'
 import { resolveSandboxedDirPath } from './pelago-direct-path-sandbox'
 import { isRestorablePlainDelete, matterScopeForRequest } from './pelago-direct-matter-scope'
+import { PAUSED_EMPLOYEE_TOOL_REASON } from './pelago-direct-paused-employee'
 import { readFailureReason } from './pelago-direct-read-precheck'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import {
@@ -70,6 +71,15 @@ export async function evaluateExecutionGovernanceGate(
     return { kind: 'pass', governancePolicy: 'balanced' }
   }
 
+  const actorBotId = ctx.botId ?? ctx.initialBotId ?? undefined
+  const isActorPaused = (): boolean => {
+    const governance = ctx.pelagoDirectCollab?.executionGovernance
+    return Boolean(actorBotId && governance?.isBotActive && !governance.isBotActive(actorBotId))
+  }
+  if (isActorPaused()) {
+    return { kind: 'deny', reason: PAUSED_EMPLOYEE_TOOL_REASON }
+  }
+
   const governancePolicy: PelagoGovernancePolicy = await ctx.pelagoDirectCollab
     .readGovernancePolicy()
     .catch(() => 'approval')
@@ -112,14 +122,9 @@ export async function evaluateExecutionGovernanceGate(
   })
 
   if (decision.mode === 'pass') {
-    const actorBotId = ctx.botId ?? ctx.initialBotId ?? undefined
-    if (actorBotId && bridge?.isBotActive && !bridge.isBotActive(actorBotId)) {
-      return {
-        kind: 'deny',
-        reason: 'Employee is currently paused or unavailable; refusing to execute.'
-      }
-    }
-    return { kind: 'pass', governancePolicy }
+    return isActorPaused()
+      ? { kind: 'deny', reason: PAUSED_EMPLOYEE_TOOL_REASON }
+      : { kind: 'pass', governancePolicy }
   }
   if (decision.mode === 'deny') {
     return { kind: 'deny', reason: decision.reason }
@@ -194,7 +199,6 @@ export async function evaluateExecutionGovernanceGate(
         readOnlyHashOnly: call.name !== 'delete_file'
       })
     : null
-  const actorBotId = ctx.botId ?? ctx.initialBotId ?? undefined
   // Relative to the folder, so an employee home behind a link still counts as their own. In a coding session only
   // the full path shows that a file lies in a shared folder.
   const filePath =
@@ -210,8 +214,8 @@ export async function evaluateExecutionGovernanceGate(
       scope: ctx
     })
   ) {
-    return actorBotId && bridge.isBotActive && !bridge.isBotActive(actorBotId)
-      ? { kind: 'deny', reason: 'Employee is currently paused or unavailable; refusing to execute.' }
+    return isActorPaused()
+      ? { kind: 'deny', reason: PAUSED_EMPLOYEE_TOOL_REASON }
       : { kind: 'approved', governancePolicy }
   }
   const matterScope = matterScopeForRequest({
