@@ -158,10 +158,11 @@ export async function createStructuredWorkerSession(args: {
       let routed: Awaited<ReturnType<typeof resolveTaskRouteForBot>> = null
       try {
         routed = await resolveTaskRouteForBot(args.runtime, personaBot, {
+          // A worker is a helper the employee started, not the employee.
+          role: 'sub-agent',
           taskKind: 'delegation_code',
           actsForOwner: true,
           requiresTools: true,
-          sameAgentOnly: true,
           activeAgent: args.agent
         })
       } catch (err) {

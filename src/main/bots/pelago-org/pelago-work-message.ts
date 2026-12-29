@@ -13,10 +13,7 @@ import { homeChatWakeMessageId, isDeliveredTurnAccepted } from './pelago-delegat
 
 export type WorkMessageRouting = {
   taskKind?: 'report_upward' | 'delegation_code' | 'delegation_general'
-  tier?: 'economy' | 'balanced' | 'frontier'
   messageId?: string
-  turnModelId?: string
-  routingHint?: TurnRoutingHint
   /** What the chat reads to know Pelago wrote it; must be one `pelago-work-notice.ts` knows. */
   source?: string
 }
@@ -28,21 +25,13 @@ async function turnRouteFor(
   bot: Bot,
   routing: WorkMessageRouting | undefined
 ): Promise<TurnRoute | undefined> {
-  if (routing?.turnModelId || routing?.routingHint) {
-    return {
-      ...(routing.turnModelId ? { executionOptions: { model: routing.turnModelId } } : {}),
-      ...(routing.routingHint ? { routingHint: routing.routingHint } : {})
-    }
-  }
   let reportRoute: Awaited<ReturnType<typeof resolveTaskRouteForBot>> = null
   try {
-    // Never pass untrusted subordinate summary/rework text as `textHint` to prevent `/tier` injection.
     reportRoute = await resolveTaskRouteForBot(runtime, bot, {
+      role: 'main',
       taskKind: routing?.taskKind ?? 'report_upward',
-      ...(routing?.tier ? { tier: routing.tier } : {}),
       actsForOwner: true,
-      requiresTools: true,
-      sameAgentOnly: true
+      requiresTools: true
     })
   } catch (err) {
     if (err instanceof PelagoPolicyRouteBlockedError) {

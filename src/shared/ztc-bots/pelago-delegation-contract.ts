@@ -44,11 +44,16 @@ export const PELAGO_TERMINAL_DELEGATION_STATUSES: readonly PelagoDelegationStatu
 export const PELAGO_DELEGATION_NOTIFY_POLICIES = ['each', 'batch_all', 'fail_fast_cancel'] as const
 export type PelagoDelegationNotifyPolicy = (typeof PELAGO_DELEGATION_NOTIFY_POLICIES)[number]
 
+/** The task ran on the employee's own program and model; nothing chose another one. */
+export const MAIN_AGENT_ROUTING_SOURCE = 'main-agent'
+
 export type PelagoDelegationRoutingMeta = {
   taskKind: 'delegation_code' | 'delegation_general'
+  /** What the issuer suggested for the assignee's sub-agents. */
   requestedTier?: PelagoRoutableTier
   requestedSpecialty?: PelagoModelSpecialty
-  tier: PelagoRoutableTier
+  /** Known only when a limit or an older version chose the model. */
+  tier?: PelagoRoutableTier
   agent: BotAgent | string
   providerId?: string
   model?: string

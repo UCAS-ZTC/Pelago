@@ -30,7 +30,7 @@ const BUILT_IN_EVENT_TRIGGER_FALLBACKS: Readonly<Record<string, string>> = {
   'delegation.rejected': 'Sent back by manager',
   'delegation.stalled': 'Delegated task without progress',
   'delegation.accepted': 'Accepted by manager',
-  'delegation.escalated_tier': 'Tried again with a stronger model',
+  'delegation.escalated_tier': 'Tried again after a failure',
   'delegation.canceled': 'Delegated task canceled',
   'delegation.batch.completed': 'Whole batch finished',
   'pipeline.run.started': 'Pipeline Started',

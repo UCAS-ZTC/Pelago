@@ -35,13 +35,18 @@ function formatLocalIsoDate(date: Date): string {
   return `${yyyy}-${mm}-${dd}`
 }
 
+/** Named, because a model that has to work out the day of the week gets "this Friday" wrong. */
+function weekdayOf(date: Date): string {
+  return date.toLocaleDateString('en-US', { weekday: 'long' })
+}
+
 /**
  * Formats an exact per-turn clock block intended strictly for non-cached dynamic tail placement
  * (never inside the cacheable static system prompt prefix).
  */
 export function buildDirectTurnDynamicClockTail(now: Date = new Date()): string {
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'local'
-  return `Turn clock context (dynamic tail): local time=${now.toLocaleString('sv-SE', { hour12: false })} (${timeZone}).`
+  return `Turn clock context (dynamic tail): local time=${weekdayOf(now)} ${now.toLocaleString('sv-SE', { hour12: false })} (${timeZone}).`
 }
 
 export function buildDirectTurnSystemPrompts(args: {
@@ -61,7 +66,7 @@ export function buildDirectTurnSystemPrompts(args: {
   includeExactClockTail?: boolean
 }): string[] {
   const now = args.now ?? new Date()
-  const localDate = formatLocalIsoDate(now)
+  const localDate = `${formatLocalIsoDate(now)} ${weekdayOf(now)}`
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'local'
   const dynamicClockTail = args.includeExactClockTail ? [buildDirectTurnDynamicClockTail(now)] : []
   const osLabel =

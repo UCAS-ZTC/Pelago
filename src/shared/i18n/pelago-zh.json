@@ -2667,7 +2667,7 @@
           "pipeline.step.completed": "流程步骤完成",
           "pipeline.gate.failed": "流程检查未通过",
           "pipeline.run.canceled": "流程已取消",
-          "delegation.escalated_tier": "换更强的模型重做"
+          "delegation.escalated_tier": "失败后又试了一次"
         },
         "route": {
           "namePlaceholder": "给这个动作起个名字，例如：叫员工来查",
@@ -4214,9 +4214,9 @@
       },
       "slot": {
         "economyTitle": "经济档（省钱轻量）",
-        "economyHint": "汇报总结、日常巡检、记忆整理和消息分流",
+        "economyHint": "草稿、摘要、大量阅读和记忆整理",
         "balancedTitle": "均衡档（日常主力）",
-        "balancedHint": "日常对话、写文案和常规任务",
+        "balancedHint": "写文案、查资料和常规任务",
         "frontierTitle": "旗舰档（最聪明）",
         "frontierHint": "高难度编程、深度排障和复杂推理",
         "empty": "自动选择该档位下健康的可用模型",
@@ -4259,7 +4259,7 @@
         "invalidPrice": "请同时填写有效的输入与输出单价（0–10000）。"
       },
       "routingMode": {
-        "fixed": "固定单一模型",
+        "fixed": "不派子代理",
         "policy": "严格按档位规则",
         "autonomous": "由员工按难度选"
       },
@@ -4279,7 +4279,7 @@
         "chatOnly": "仅对话"
       },
       "slotsHeading": "每一档先用哪个模型，不能用时换哪个",
-      "slotsSubheading": "员工按任务难度选用对应档位；如果首选模型限流或不可用，Pelago 会自动顺延换到下一个备用模型。",
+      "slotsSubheading": "员工自己用你给它选的模型回答，这里只管它派出去的子代理：按难度选档位；首选模型限流或用不了时，自动换下一个。",
       "autoRecommend": "一键自动推荐",
       "import": "导入",
       "export": "导出",
@@ -4290,11 +4290,11 @@
       "noteAria": "{{model}} 的选型提示",
       "deleteCustom": "删除自定义模型",
       "resetRow": "恢复默认分级",
-      "defaultMode": "默认选模型方式",
-      "externalCap": "外部消息最高档位",
+      "defaultMode": "子代理用哪个模型",
+      "externalCap": "外人的消息最高用到",
       "quotaFailover": "额度用完自动换备用",
       "smartCheckpoint": "切换模型时自动带摘要",
-      "autoEscalate": "失败时自动换更强模型",
+      "autoEscalate": "失败时自动再试一次",
       "globRules": "批量归类规则：",
       "deleteRule": "删除规则 {{pattern}}",
       "searchPlaceholder": "搜索模型、来源或备注…",
@@ -4374,7 +4374,8 @@
       "dailyHardQuota": "每日次数上限 (u)",
       "dailyHardQuotaHint": "按权重统计所有员工和外部工具每天调用模型的次数，免费本机模型不算在内。",
       "showingCount": "已显示 {{shown}} / {{total}} 个模型",
-      "showMore": "显示更多（剩余 {{remaining}} 个）"
+      "showMore": "显示更多（剩余 {{remaining}} 个）",
+      "externalCapDefault": "不限（子代理最高均衡档）"
     },
     "finops": {
       "title": "模型用量与花费",
@@ -4424,14 +4425,14 @@
       "inheritOpt": "跟随上级",
       "custom": "已自定义",
       "agentCount": "{{count}} 个来源",
-      "mode": "选模型方式",
-      "maxTier": "最高档位",
-      "externalCap": "外部消息上限",
+      "mode": "子代理用哪个模型",
+      "maxTier": "子代理最高档位",
+      "externalCap": "外人的消息最高用到",
       "dailySoftUsd": "日提醒 ($)",
       "dailyHardUsd": "每日最高花费 ($)",
       "weeklyHardUsd": "每周最高花费 ($)",
       "dailyHardQuota": "每日次数上限 (x)",
-      "restrictAgents": "限制可用模型来源",
+      "restrictAgents": "限制子代理可用的模型来源",
       "reset": "恢复跟随上级",
       "apply": "应用策略",
       "saved": "模型和花费上限已保存。",
@@ -7297,7 +7298,8 @@
         "modelUsedLabel": "使用的模型：",
         "modelWithTier": "{{model}}（{{tier}}）",
         "modelTierUpgraded": "从{{from}}升级到{{to}}",
-        "showDeliverableFileTitle": "在文件夹里显示：{{path}}"
+        "showDeliverableFileTitle": "在文件夹里显示：{{path}}",
+        "mainModelLabel": "主模型："
       },
       "role": {
         "chief": "总助",

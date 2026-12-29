@@ -101,19 +101,11 @@ describe('a dispatch whose started session could not be recorded', () => {
 })
 
 describe('who a rework turn says asked for it', () => {
-  const escalation = (agent: Bot['agent']): PelagoSupervisorDeps['resolveDelegationEscalation'] =>
-    async (target) =>
-      ({
-        bot: { ...target, agent },
-        meta: { tier: 'frontier', taskKind: 'delegation_general', escalationCount: 1 }
-      }) as never
-
   async function rework(
     issuerBot: Bot | null,
-    callerBot: Bot | null,
-    resolveDelegationEscalation?: PelagoSupervisorDeps['resolveDelegationEscalation']
+    callerBot: Bot | null
   ): Promise<string> {
-    const h = createHarness({ resolveDelegationEscalation })
+    const h = createHarness({})
     const del = await h.supervisor.dispatch({
       issuerBot,
       toBot: 'Frontend',
@@ -133,19 +125,13 @@ describe('who a rework turn says asked for it', () => {
     return (prompt ?? '').replace(/\s+/g, ' ').slice(0, 200)
   }
 
-  const paths = [
-    ['the same session', undefined],
-    ['the same session on a stronger model', escalation('codex')],
-    ['a new session on a stronger model', escalation('claude')]
-  ] as const
-
-  it.each(paths)('keeps the end of a superior bot\u2019s rework in %s its own news', async (_n, up) => {
-    expect(isSuperiorDelegationPrompt(await rework(chief, chief, up))).toBe(true)
+  it('keeps the end of a superior bot\u2019s rework its own news', async () => {
+    expect(isSuperiorDelegationPrompt(await rework(chief, chief))).toBe(true)
   })
 
-  it.each(paths)('alerts the owner for the rework they asked for in %s', async (_name, up) => {
-    expect(isSuperiorDelegationPrompt(await rework(chief, null, up))).toBe(false)
-    expect(isSuperiorDelegationPrompt(await rework(null, null, up))).toBe(false)
+  it('alerts the owner for the rework they asked for', async () => {
+    expect(isSuperiorDelegationPrompt(await rework(chief, null))).toBe(false)
+    expect(isSuperiorDelegationPrompt(await rework(null, null))).toBe(false)
   })
 
   it('alerts the owner when no bot issued the task, whoever rejected it', async () => {

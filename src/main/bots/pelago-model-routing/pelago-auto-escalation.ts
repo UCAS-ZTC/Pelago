@@ -33,6 +33,31 @@ export function isNonEscalatableErrorText(errorText: string | null | undefined):
   )
 }
 
+/** Whether an employee may try a failed task once more; it does so on its own model. */
+export async function mayRetryOnMainAgent(
+  runtime: OrcaRuntimeService,
+  bot: Bot,
+  input: { tried: number; errorText: string }
+): Promise<boolean> {
+  if (input.tried >= 1 || bot.paused || isNonEscalatableErrorText(input.errorText)) {
+    return false
+  }
+  const loaded = await loadEffectiveModelPolicyForBot(runtime, bot).catch(() => null)
+  if (!loaded || !loaded.effective.escalateOnFailure || isFailClosedLocked(loaded.effective)) {
+    return false
+  }
+  const { effective, company, departments, departmentsUnavailable } = loaded
+  const budget = await evaluateLayeredBotBudgetStatus({
+    bot,
+    companyPolicy: company,
+    departments,
+    departmentsUnavailable,
+    allBots: runtime.bots.list(),
+    effectiveBudget: effective.budget
+  })
+  return !budget.hardLocked
+}
+
 /**
  * Shared fail-closed auto-escalation resolver for delegations and SOP pipelines.
  * Enforces: routingMode != fixed, escalateOnFailure == true, !failClosed, !budgetHardLocked,

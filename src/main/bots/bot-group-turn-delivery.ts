@@ -153,12 +153,11 @@ export async function deliverTurn(
       let routed: Awaited<ReturnType<typeof resolveTaskRouteForBot>> = null
       try {
         routed = await resolveTaskRouteForBot(groups.runtime, turnBot, {
+          role: 'main',
           taskKind: isGroupTriageTurn ? 'group_triage' : 'direct_chat',
           actsForOwner,
           allowSlashTier: actsForOwner && isGroupTriageTurn,
-          stickyDefault: !isGroupTriageTurn,
           requiresTools: true,
-          sameAgentOnly: true,
           activeAgent: writableRec.provider as typeof turnBot.agent,
           activeProviderId:
             writableRec.modelFabric === null

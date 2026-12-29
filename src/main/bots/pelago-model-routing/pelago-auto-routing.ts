@@ -1,22 +1,26 @@
-// Unified runtime auto-routing & failure auto-escalation resolver shared by delegations,
-// group triage, direct chat, upward reports, worktree coding workers, and SOP pipelines.
+// Which model a turn of an employee runs on. The employee is its main agent and stays on the program and
+// model its owner chose; helpers it starts are picked by task and tier.
 import type { Bot, BotAgent } from '../../../shared/bot-types'
 import type { ModelFabricSelection } from '../../../shared/model-fabric/model-fabric-schemas'
 import { inferLocalTaskHint } from '../../../shared/ztc-bots/pelago-model-policy-hints'
 import {
   clampTier,
+  compareRoutableTiers,
   isFailClosedLocked,
   type EffectivePelagoModelPolicy
 } from '../../../shared/ztc-bots/pelago-model-policy-resolution'
 import type {
-  PelagoModelSpecialty,
-  PelagoRoutableTier,
+  PelagoModelCatalogEntry,
   PelagoTaskKind
 } from '../../../shared/ztc-bots/pelago-model-registry-schema'
 import type { TurnRoutingHint } from '../../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
+import { getHostModelFabricService } from '../../model-fabric/model-fabric-runtime-service'
+import { resolveDirectModelSupportsVision } from '../../pelago-direct/pelago-direct-vision-gate'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { evaluateLayeredBotBudgetStatus } from './pelago-layered-budget'
+import { outsiderCapWasSet } from './pelago-model-policy-chain'
 import type { ModelRouteResolution } from './pelago-model-router'
+import { readModelTier } from './pelago-model-tier-lookup'
 import {
   loadEffectiveModelPolicyForBot,
   resolveBotModelRouteRuntime
@@ -32,29 +36,27 @@ export class PelagoPolicyRouteBlockedError extends Error {
 }
 
 export type PelagoTaskRouteRequest = {
+  /**
+   * Whose model is asked for. `main` is the employee itself: the program and model its owner chose answer,
+   * take the task and report, whatever the work is. `sub-agent` is a helper it starts; only a helper's model
+   * is picked by task kind and tier.
+   */
+  role: 'main' | 'sub-agent'
   taskKind: PelagoTaskKind
-  tier?: PelagoRoutableTier
-  /** Optional heuristic complexity tier (respects `routingMode === 'fixed'` and explicit rules). */
-  inferredTier?: PelagoRoutableTier
-  specialty?: PelagoModelSpecialty
   actsForOwner: boolean
   /** True ONLY for direct human owner-authored messages where `/tier <tier>` is trusted. */
   allowSlashTier?: boolean
   requiresTools?: boolean
-  allowHttpDirect?: boolean
-  /** Optional message/body text for zero-latency L2 hint detection (`/tier`, coding/debugging). */
+  /** Message text, read for `/tier` alone. */
   textHint?: string
+  /** A picture came with the message: one turn may go to a model that sees when the main model does not. */
   hasImages?: boolean
-  hasPdf?: boolean
-  /** When true, only switch if explicit tier/specialty, L2 hint, taskRule, or ceiling/budget demands it. */
-  stickyDefault?: boolean
-  /** When true, constrain resolved model to the session's active agent harness (in-place per-turn override). */
-  sameAgentOnly?: boolean
   /** Active session agent override when session switched providers away from `bot.agent`. */
   activeAgent?: BotAgent
   /** Active session Model Fabric provider scope (`null` = native CLI) to avoid cross-provider model mismatches. */
   activeProviderId?: string | null
-  excludeKeys?: ReadonlySet<string>
+  /** The model the session is on, when it is known to differ from the employee's own. */
+  activeModel?: string
 }
 
 export type ResolvedTaskRoute = {
@@ -112,7 +114,41 @@ export function buildRoutedBotClone(
   return { routedBot, modelFabric, turnModelId }
 }
 
-/** Resolves a policy-gated three-tier route for any Pelago daily task scenario (fail-closed on hard caps & external ceilings). */
+type MainModel = { agent: BotAgent; providerId?: string; model?: string }
+
+function mainModelOf(bot: Bot, req: PelagoTaskRouteRequest): MainModel {
+  const agent = req.activeAgent ?? bot.agent
+  const own = agent === bot.agent
+  const providerId =
+    req.activeProviderId === undefined
+      ? own
+        ? bot.modelFabric?.providerId
+        : undefined
+      : (req.activeProviderId ?? undefined)
+  const ownModel =
+    own && providerId === bot.modelFabric?.providerId
+      ? (bot.modelFabric?.modelId ?? bot.launch?.model)
+      : undefined
+  const model = req.activeModel ?? ownModel
+  return { agent, ...(providerId ? { providerId } : {}), ...(model ? { model } : {}) }
+}
+
+/** Whether pictures would be taken out before the main model reads the message. */
+async function mainModelMissesPictures(main: MainModel): Promise<boolean> {
+  if (main.agent !== 'pelago-direct' || !main.providerId || !main.model) {
+    return false
+  }
+  return !(await resolveDirectModelSupportsVision(
+    { providerId: main.providerId, modelId: main.model },
+    getHostModelFabricService().store
+  ).catch(() => true))
+}
+
+/**
+ * Says whether a turn runs on another model than the employee's own. `null` is the usual answer for `main`:
+ * the employee stays who it is. It moves only for the owner's `/tier`, a picture its model cannot see, or a
+ * limit the owner set (hard budget cap, a cap for outside people), and never to another program.
+ */
 export async function resolveTaskRouteForBot(
   runtime: OrcaRuntimeService,
   bot: Bot,
@@ -136,62 +172,58 @@ export async function resolveTaskRouteForBot(
   })
   const budgetHardLocked = budgetStatus.hardLocked || failClosed
 
-  const localHint =
-    req.actsForOwner && (req.textHint || req.hasImages || req.hasPdf)
-      ? inferLocalTaskHint({
-          text: req.textHint ?? '',
-          hasImages: req.hasImages,
-          hasPdf: req.hasPdf
-        })
+  const isMain = req.role === 'main'
+  const slash =
+    req.actsForOwner && req.allowSlashTier === true && req.textHint
+      ? inferLocalTaskHint({ text: req.textHint })
       : null
-  const trustedSlashTier =
-    req.actsForOwner && req.allowSlashTier === true && localHint?.tierSource === 'slash'
-      ? localHint.tier
-      : undefined
-  const heuristicTier = req.actsForOwner
-    ? (req.inferredTier ?? (localHint?.tierSource === 'heuristic' ? localHint.inferredTier : undefined))
-    : undefined
-  const taskRule = effective.taskRules[req.taskKind]
-  const explicitTier = req.tier ?? trustedSlashTier
-  const routedTier =
-    explicitTier ?? (!taskRule || req.taskKind === 'delegation_general' ? heuristicTier : undefined)
-  const explicitSpecialty = req.specialty ?? localHint?.specialty
+  const slashTier = slash?.tierSource === 'slash' ? slash.tier : undefined
   const ceiling = req.actsForOwner
     ? effective.maxTier
     : clampTier(effective.externalMaxTier, effective.maxTier)
-  const needsExternalClamp = !req.actsForOwner && ceiling !== 'frontier'
+  // The cap for outside people that nobody set guards what helpers cost; it does not replace the employee.
+  const outsiderCapHolds =
+    !isMain || outsiderCapWasSet({ company, departments, departmentsUnavailable }, bot)
+  const needsExternalClamp = !req.actsForOwner && ceiling !== 'frontier' && outsiderCapHolds
   const mustEnforceClamp = budgetHardLocked || needsExternalClamp
-  const targetAgent = req.activeAgent ?? bot.agent
+  const main = mainModelOf(bot, req)
+  const targetAgent = main.agent
 
-  // Fixed routing mode only moves when budget hard-lock, external ceiling, or explicit tier demands it.
-  if (effective.routingMode === 'fixed' && !mustEnforceClamp && !explicitTier) {
+  let needsEyes = false
+  if (isMain && !slashTier) {
+    needsEyes =
+      !mustEnforceClamp &&
+      req.actsForOwner &&
+      req.hasImages === true &&
+      effective.routingMode !== 'fixed' &&
+      (await mainModelMissesPictures(main))
+    if (!mustEnforceClamp && !needsEyes) {
+      return null
+    }
+    if (mustEnforceClamp) {
+      const limit = budgetHardLocked ? 'economy' : ceiling
+      const tier = await readModelTier(runtime, main).catch(() => undefined)
+      if (tier && tier !== 'excluded' && compareRoutableTiers(tier, limit) <= 0) {
+        return null
+      }
+    }
+  } else if (effective.routingMode === 'fixed' && !mustEnforceClamp && !slashTier) {
     return null
   }
-  // Sticky default chats (e.g. normal direct_chat) stay on current session model unless a rule/hint/clamp fires.
-  if (
-    req.stickyDefault &&
-    !mustEnforceClamp &&
-    !routedTier &&
-    !explicitSpecialty &&
-    !taskRule
-  ) {
-    return null
-  }
 
+  const specialty = needsEyes ? ('vision' as const) : undefined
   let route: Awaited<ReturnType<typeof resolveBotModelRouteRuntime>> | null = null
   let routeError: unknown = null
   try {
     route = await resolveBotModelRouteRuntime(runtime, bot, {
-      taskKind: req.taskKind,
-      ...(routedTier ? { tier: routedTier } : {}),
-      ...(explicitSpecialty ? { specialty: explicitSpecialty } : {}),
-      ...(req.sameAgentOnly ? { agent: targetAgent } : {}),
+      ...(isMain ? {} : { taskKind: req.taskKind }),
+      ...(slashTier ? { tier: slashTier } : {}),
+      ...(specialty ? { specialty } : {}),
+      agent: targetAgent,
       requiresTools: req.requiresTools !== false,
-      allowHttpDirect:
-        req.allowHttpDirect ?? (targetAgent === 'pelago-direct' || Boolean(bot.modelFabric)),
+      allowHttpDirect: targetAgent === 'pelago-direct' || Boolean(bot.modelFabric),
       actsForOwner: req.actsForOwner,
-      budgetHardLocked,
-      ...(req.excludeKeys ? { excludeKeys: req.excludeKeys } : {})
+      budgetHardLocked
     })
   } catch (err) {
     routeError = err
@@ -210,7 +242,7 @@ export async function resolveTaskRouteForBot(
     return null
   }
   const { decision } = route
-  if (req.sameAgentOnly && decision.agent !== targetAgent) {
+  if (decision.agent !== targetAgent) {
     if (mustEnforceClamp) {
       throw new PelagoPolicyRouteBlockedError(
         `No compliant ${budgetHardLocked ? 'economy' : ceiling}-tier model is available on harness "${targetAgent}".`
@@ -218,8 +250,10 @@ export async function resolveTaskRouteForBot(
     }
     return null
   }
+  if (needsEyes && !route.catalog.entries.some((entry) => seesPictures(entry, decision))) {
+    return null
+  }
   if (
-    req.sameAgentOnly &&
     targetAgent !== 'pelago-direct' &&
     req.activeProviderId !== undefined &&
     (decision.providerId ?? null) !== req.activeProviderId
@@ -236,26 +270,23 @@ export async function resolveTaskRouteForBot(
     decision,
     budgetHardLocked
   )
-  const routingSource = trustedSlashTier
+  const routingSource = slashTier
     ? 'user'
-    : budgetHardLocked || decision.cappedByBudget || decision.cappedByExternal
+    : budgetHardLocked || decision.cappedByBudget || needsExternalClamp
       ? 'policy'
       : 'auto-route'
   const tierFallbackNote =
-    routedTier &&
-    decision.tier !== routedTier &&
-    !budgetHardLocked &&
-    !decision.cappedByExternal
-      ? `fallback=${routedTier}->${decision.tier} (no healthy ${routedTier} model)`
+    slashTier && decision.tier !== slashTier && !budgetHardLocked && !decision.cappedByExternal
+      ? `fallback=${slashTier}->${decision.tier} (no healthy ${slashTier} model)`
       : undefined
   const reasonParts = [
     `task=${req.taskKind}`,
     `tier=${decision.tier}`,
     ...(tierFallbackNote ? [tierFallbackNote] : []),
-    ...(explicitSpecialty ? [`specialty=${explicitSpecialty}`] : []),
-    ...((trustedSlashTier || heuristicTier) && localHint?.reason ? [localHint.reason] : []),
+    ...(specialty ? ['picture the main model cannot see'] : []),
+    ...(slashTier && slash?.reason ? [slash.reason] : []),
     ...(budgetHardLocked ? ['budget-hard-cap'] : []),
-    ...(decision.cappedByExternal ? ['external-ceiling'] : [])
+    ...(needsExternalClamp ? ['external-ceiling'] : [])
   ]
   return {
     applied: Boolean(decision.model || decision.providerId || decision.agent !== bot.agent),
@@ -270,7 +301,15 @@ export async function resolveTaskRouteForBot(
       tier: decision.tier,
       routingSource,
       taskKind: req.taskKind,
-      routingReason: reasonParts.join(' · ')
+      routingReason: reasonParts.join(' \u00b7 ')
     }
   }
+}
+
+function seesPictures(entry: PelagoModelCatalogEntry, chosen: ModelRouteResolution): boolean {
+  return (
+    entry.modelId === chosen.model &&
+    (entry.providerId ?? undefined) === (chosen.providerId ?? undefined) &&
+    entry.specialties.includes('vision')
+  )
 }

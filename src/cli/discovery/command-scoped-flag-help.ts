@@ -63,8 +63,8 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
     parent: '--parent <D-xxx>       Parent delegation ID when decomposing a directive',
     notify: '--notify <policy>      Superior wake policy: each (default), batch_all, or fail_fast_cancel',
     grant: '--grant <scopes>       Temporary comma-separated config grants (e.g. manage_own_rules,manage_own_soul)',
-    tier: '--tier <tier>          Requested model tier: economy, balanced, or frontier',
-    specialty: '--specialty <tag>      Preferred model specialty (coding, debugging, reasoning, writing, etc.)',
+    tier: '--tier <tier>          Tier that suits the sub-agents of the assignee: economy, balanced, or frontier',
+    specialty: '--specialty <tag>      Specialty that suits those sub-agents (coding, debugging, reasoning, writing, etc.)',
     timeout: '--timeout <5..240>     Stall timeout in minutes before escalating to superior',
     'max-revisions': '--max-revisions <1..10> Maximum rework rejection rounds before auto-escalation'
   },

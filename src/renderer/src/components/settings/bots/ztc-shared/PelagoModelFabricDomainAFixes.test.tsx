@@ -352,7 +352,7 @@ describe('Domain A renderer fixes (A-04..A-12)', () => {
     expect(cliCopy.option).toMatch(/native CLI/i)
   })
 
-  it('[P2 A-11 & A-12] uses group slug for pure-Chinese route groups and widens Default routing trigger', () => {
+  it('[P2 A-11 & A-12] uses group slug for pure-Chinese route groups and widens the trigger of the models for sub-agents', () => {
     expect(buildUniqueRouteGroupId('便宜路由组', new Set())).toBe('group')
     expect(buildUniqueRouteGroupId('主备路由组', new Set(['group']))).toBe('group-2')
     expect(buildUniqueRouteGroupId('Fast Pool', new Set())).toBe('fast-pool')
@@ -364,7 +364,7 @@ describe('Domain A renderer fixes (A-04..A-12)', () => {
         onUpdate={vi.fn()}
       />
     )
-    const trigger = screen.getByLabelText(/Default routing/i)
+    const trigger = screen.getByLabelText(/Models for sub-agents/i)
     expect(trigger.className).toContain('min-w-36')
     expect(trigger.className).not.toContain('w-32')
   })

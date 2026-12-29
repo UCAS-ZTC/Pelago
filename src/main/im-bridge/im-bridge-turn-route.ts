@@ -15,7 +15,6 @@ export async function resolveRuntimeImDirectTurnRoute(
     sessionId: string
     textHint: string
     hasImages: boolean
-    hasPdf: boolean
     runtimeFence: number
   }
 ): Promise<{ turnModelId?: string } | null> {
@@ -29,17 +28,16 @@ export async function resolveRuntimeImDirectTurnRoute(
   let routed: Awaited<ReturnType<typeof resolveTaskRouteForBot>> = null
   try {
     routed = await resolveTaskRouteForBot(rt, input.bot, {
+      role: 'main',
       taskKind: 'direct_chat',
       actsForOwner: true,
       allowSlashTier: true,
       requiresTools: true,
-      stickyDefault: true,
-      sameAgentOnly: true,
       activeAgent,
       activeProviderId,
+      ...(record?.modelFabric ? { activeModel: record.modelFabric.modelId } : {}),
       textHint: input.textHint,
-      hasImages: input.hasImages,
-      hasPdf: input.hasPdf
+      hasImages: input.hasImages
     })
   } catch (err) {
     if (err instanceof PelagoPolicyRouteBlockedError) {

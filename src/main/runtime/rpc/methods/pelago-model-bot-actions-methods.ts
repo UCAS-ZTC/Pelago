@@ -224,6 +224,11 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
         return { ok: true as const, scope, applied: 'immediate' as const, decision }
       }
 
+      if (!isOwner && !actsForOwner) {
+        throw new InvalidArgumentError(
+          'Your own model is the owner\u2019s choice. Use `pelago bot model run` to give a part of the work to a sub-agent on another model.'
+        )
+      }
       if (!isOwner && effective.routingMode === 'fixed') {
         throw new InvalidArgumentError(
           'Autonomous model switching is disabled for this bot (routingMode is "fixed").'

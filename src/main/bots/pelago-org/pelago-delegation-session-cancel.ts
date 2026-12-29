@@ -20,7 +20,7 @@ import {
 } from './pelago-exec-approval-registry'
 import { syncOwnerDelegationBriefingCard } from './pelago-delegation-briefing-card'
 import {
-  resolvePelagoDelegationEscalation,
+  resolvePelagoDelegationRetry,
   resolvePelagoDelegationRoute,
   startRoutedSubordinateSession
 } from './pelago-delegation-routing'
@@ -133,8 +133,8 @@ export function buildPelagoSupervisorDeps(input: {
       startRoutedSubordinateSession(input.runtime(), bot, prompt, route),
     resolveDelegationRoute: (target, req) =>
       resolvePelagoDelegationRoute(input.runtime(), target, req),
-    resolveDelegationEscalation: (target, record, errorText, trigger) =>
-      resolvePelagoDelegationEscalation(input.runtime(), target, record, errorText, trigger),
+    resolveDelegationRetry: (target, record, errorText) =>
+      resolvePelagoDelegationRetry(input.runtime(), target, record, errorText),
     withdrawQueuedDelegationWakes: (bot, sessionId, delegationId, options) =>
       withdrawQueuedDelegationWakesForBot(bot, sessionId, delegationId, options).then(() => undefined),
     sendToBotSession: async (bot, sessionId, prompt, routing) =>

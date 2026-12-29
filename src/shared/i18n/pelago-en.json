@@ -198,7 +198,7 @@
           "pipeline.step.completed": "Workflow Step Completed",
           "pipeline.gate.failed": "Workflow Gate Missed",
           "pipeline.run.canceled": "Workflow Canceled",
-          "delegation.escalated_tier": "Tried again with a stronger model"
+          "delegation.escalated_tier": "Tried again after a failure"
         },
         "applyPresetConfirm": "Use template",
         "applyPresetDesc": "It replaces what you entered.",
@@ -3645,7 +3645,8 @@
         "modelUsedLabel": "Model used: ",
         "modelWithTier": "{{model}} ({{tier}})",
         "modelTierUpgraded": "upgraded from {{from}} to {{to}}",
-        "showDeliverableFileTitle": "Show in folder: {{path}}"
+        "showDeliverableFileTitle": "Show in folder: {{path}}",
+        "mainModelLabel": "Main model: "
       },
       "role": {
         "chief": "Chief",

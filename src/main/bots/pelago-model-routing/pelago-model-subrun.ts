@@ -8,6 +8,7 @@ import {
   stepUpTier,
   type EffectivePelagoModelPolicy
 } from '../../../shared/ztc-bots/pelago-model-policy-resolution'
+import { inferLocalTaskHint } from '../../../shared/ztc-bots/pelago-model-policy-hints'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
 import { isNonEscalatableErrorText } from './pelago-auto-routing'
@@ -46,6 +47,13 @@ export {
   type BotModelSubrunInput,
   type BotModelSubrunResult
 } from './pelago-model-subrun-slots'
+
+function inferSubAgentTaskKind(prompt: string): 'delegation_code' | 'delegation_general' {
+  const specialty = inferLocalTaskHint({ text: prompt })?.specialty
+  return specialty === 'coding' || specialty === 'debugging'
+    ? 'delegation_code'
+    : 'delegation_general'
+}
 
 const SYNC_WAIT_TIMEOUT_MS = 180_000
 const ASYNC_WAIT_TIMEOUT_MS = 10 * 60 * 1_000
@@ -200,7 +208,11 @@ export async function executeBotModelSubrun(
   input: BotModelSubrunInput
 ): Promise<BotModelSubrunResult> {
   const startedAt = Date.now()
+  // An employee that names no model leaves it to the rules of its department and company for this kind of work.
+  const named =
+    input.tier ?? input.specialty ?? input.agent ?? input.providerId ?? input.model ?? undefined
   const { decision, effective } = await resolveBotModelRouteRuntime(runtime, input.bot, {
+    ...(named === undefined ? { taskKind: inferSubAgentTaskKind(input.prompt) } : {}),
     tier: input.tier,
     specialty: input.specialty,
     agent: input.agent,

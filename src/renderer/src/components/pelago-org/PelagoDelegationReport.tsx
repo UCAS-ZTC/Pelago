@@ -3,8 +3,13 @@ import CommentMarkdown from '@/components/comment-markdown/CommentMarkdown'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { botChatPreviewText } from '../../../../shared/bots/bot-chat-preview-text'
-import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import {
+  MAIN_AGENT_ROUTING_SOURCE,
+  type PelagoDelegationRecord
+} from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
+import { isBotAgent } from '../../../../shared/bot-types'
+import { botAgentLabel } from '../bots/bot-presentation'
 import { PelagoDelegationDeliverablesStrip } from './PelagoDelegationDeliverablesStrip'
 import { formatLocalizedDelegationNote } from './pelago-delegation-localized-messages'
 
@@ -33,6 +38,21 @@ export function PelagoDelegationReport({
       : tier === 'frontier'
         ? t('ztc.modelRegistry.tier.frontier', 'Frontier')
         : t('ztc.modelRegistry.tier.balanced', 'Balanced')
+  const modelText = (used: NonNullable<PelagoDelegationRecord['routing']>): string => {
+    const program = isBotAgent(used.agent) ? botAgentLabel(used.agent) : used.agent
+    if (used.routingSource === MAIN_AGENT_ROUTING_SOURCE || !used.tier) {
+      return used.model ? `${program} \u00b7 ${used.model}` : program
+    }
+    const tier = used.escalatedFromTier
+      ? t('pelago.org.delegation.modelTierUpgraded', 'upgraded from {{from}} to {{to}}', {
+          from: routingTierLabel(used.escalatedFromTier),
+          to: routingTierLabel(used.tier)
+        })
+      : routingTierLabel(used.tier)
+    return used.model
+      ? t('pelago.org.delegation.modelWithTier', '{{model}} ({{tier}})', { model: used.model, tier })
+      : tier
+  }
 
   return (
     <>
@@ -99,28 +119,11 @@ export function PelagoDelegationReport({
           {routing ? (
             <div className="min-w-0 break-words" title={routing.routingReason || undefined}>
               <span className="font-medium text-muted-foreground">
-                {t('pelago.org.delegation.modelUsedLabel', 'Model used: ')}
+                {routing.routingSource === MAIN_AGENT_ROUTING_SOURCE
+                  ? t('pelago.org.delegation.mainModelLabel', 'Main model: ')
+                  : t('pelago.org.delegation.modelUsedLabel', 'Model used: ')}
               </span>
-              <span className="text-foreground">
-                {(() => {
-                  const tierText = routing.escalatedFromTier
-                    ? t(
-                        'pelago.org.delegation.modelTierUpgraded',
-                        'upgraded from {{from}} to {{to}}',
-                        {
-                          from: routingTierLabel(routing.escalatedFromTier),
-                          to: routingTierLabel(routing.tier)
-                        }
-                      )
-                    : routingTierLabel(routing.tier)
-                  return routing.model
-                    ? t('pelago.org.delegation.modelWithTier', '{{model}} ({{tier}})', {
-                        model: routing.model,
-                        tier: tierText
-                      })
-                    : tierText
-                })()}
-              </span>
+              <span className="text-foreground">{modelText(routing)}</span>
             </div>
           ) : null}
           <details className="min-w-0 text-muted-foreground">

@@ -14,7 +14,7 @@ import { applySubtreeDeliverableRollupToResult } from './pelago-delegation-rollu
 import {
   collectAndTrackDelegationCodeDeliveries,
   maybePersistFullDelegationReport,
-  tryEscalateFailedSubordinateTurn
+  retryFailedSubordinateTurn
 } from './pelago-delegation-turn-helpers'
 import {
   RECOVERABLE_DELEGATION_STATUSES,
@@ -173,9 +173,9 @@ export async function handleSubordinateTurnFinished(
     const errorText =
       scrubDirectToolText(input.assistantText?.trim() ?? '', vaultSecrets).slice(0, 600) ||
       `Subordinate turn ended with outcome "${input.outcome}".`
-    const escalated = await tryEscalateFailedSubordinateTurn(deps, record, errorText, now)
-    if (escalated.handled) {
-      return escalated.record
+    const retried = await retryFailedSubordinateTurn(deps, record, errorText, now)
+    if (retried.handled) {
+      return retried.record
     }
     const failed = await store.updateDelegation(
       record.delegationId,

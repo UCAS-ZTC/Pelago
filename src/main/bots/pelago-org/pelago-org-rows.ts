@@ -179,7 +179,6 @@ function parseRouting(raw: unknown): PelagoDelegationRecord['routing'] {
     const obj = parsed as Record<string, unknown>
     if (
       (obj.taskKind !== 'delegation_code' && obj.taskKind !== 'delegation_general') ||
-      !isRoutableTierVal(obj.tier) ||
       typeof obj.agent !== 'string' ||
       !obj.agent.trim() ||
       typeof obj.routingSource !== 'string' ||
@@ -199,7 +198,7 @@ function parseRouting(raw: unknown): PelagoDelegationRecord['routing'] {
       ...(typeof obj.requestedSpecialty === 'string' && VALID_SPECIALTIES.has(obj.requestedSpecialty)
         ? { requestedSpecialty: obj.requestedSpecialty as never }
         : {}),
-      tier: obj.tier,
+      ...(isRoutableTierVal(obj.tier) ? { tier: obj.tier } : {}),
       agent: obj.agent.slice(0, 64),
       ...(typeof obj.providerId === 'string' && obj.providerId.trim()
         ? { providerId: obj.providerId.slice(0, 128) }

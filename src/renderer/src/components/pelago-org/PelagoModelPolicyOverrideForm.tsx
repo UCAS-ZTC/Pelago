@@ -248,7 +248,7 @@ export function PelagoModelPolicyOverrideForm({
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <div className="space-y-1">
           <Label variant="dialog-muted" htmlFor={`${idPrefix}-mode`}>
-            {t('ztc.modelOverride.mode', 'Model selection')}
+            {t('ztc.modelOverride.mode', 'Models for sub-agents')}
           </Label>
           <Select disabled={busy} value={routingMode} onValueChange={setRoutingMode}>
             <SelectTrigger id={`${idPrefix}-mode`} size="sm" density="compact" className="w-full">
@@ -269,7 +269,7 @@ export function PelagoModelPolicyOverrideForm({
 
         <div className="space-y-1">
           <Label variant="dialog-muted" htmlFor={`${idPrefix}-max`}>
-            {t('ztc.modelOverride.maxTier', 'Highest tier')}
+            {t('ztc.modelOverride.maxTier', 'Highest tier for sub-agents')}
           </Label>
           <Select disabled={busy} value={maxTier} onValueChange={setMaxTier}>
             <SelectTrigger id={`${idPrefix}-max`} size="sm" density="compact" className="w-full">
@@ -290,7 +290,7 @@ export function PelagoModelPolicyOverrideForm({
 
         <div className="space-y-1">
           <Label variant="dialog-muted" htmlFor={`${idPrefix}-ext`}>
-            {t('ztc.modelOverride.externalCap', 'External cap')}
+            {t('ztc.modelOverride.externalCap', 'Cap for messages from others')}
           </Label>
           <Select disabled={busy} value={externalMaxTier} onValueChange={setExternalMaxTier}>
             <SelectTrigger id={`${idPrefix}-ext`} size="sm" density="compact" className="w-full">
@@ -348,7 +348,7 @@ export function PelagoModelPolicyOverrideForm({
             }}
           />
           <Label variant="control" htmlFor={`${idPrefix}-restrict`}>
-            {t('ztc.modelOverride.restrictAgents', 'Restrict allowed providers')}
+            {t('ztc.modelOverride.restrictAgents', 'Restrict sources for sub-agents')}
           </Label>
         </div>
         {restrictAgents ? (

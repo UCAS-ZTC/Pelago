@@ -9,7 +9,6 @@ import type {
 } from '../../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoGovernancePolicy } from '../../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoVerifiedArtifactSummary } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
-import type { TurnRoutingHint } from '../../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
 import type { DelegationSessionRouteBinding } from './pelago-delegation-routing'
 import type { PelagoOrgRemote } from './pelago-org-ops'
 
@@ -33,11 +32,10 @@ export type PelagoSupervisorDeps = {
       body: string
     }
   ) => Promise<DelegationSessionRouteBinding | null>
-  resolveDelegationEscalation?: (
+  resolveDelegationRetry?: (
     target: Bot,
     record: PelagoDelegationRecord,
-    errorText: string,
-    trigger?: 'failure' | 'rework_rejected'
+    errorText: string
   ) => Promise<DelegationSessionRouteBinding | null>
   withdrawQueuedDelegationWakes?: (
     bot: Bot,
@@ -51,10 +49,7 @@ export type PelagoSupervisorDeps = {
     prompt: string,
     routing?: {
       taskKind?: 'report_upward' | 'delegation_code' | 'delegation_general'
-      tier?: PelagoRoutableTier
       messageId?: string
-      turnModelId?: string
-      routingHint?: TurnRoutingHint
     }
   ) => Promise<string | void>
   cancelSessionTurn?: (sessionId: string, delegationId?: string) => Promise<void>

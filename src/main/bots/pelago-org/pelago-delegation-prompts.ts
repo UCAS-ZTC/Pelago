@@ -45,6 +45,30 @@ export function delegationOriginTag(origin: Bot | null): string {
   return `From: ${label}`
 }
 
+/** The issuer's word on the work, for the helpers of the one who takes it on. */
+function subAgentHintLines(record: PelagoDelegationRecord): string[] {
+  const { requestedTier, requestedSpecialty } = record.routing ?? {}
+  if (!requestedTier && !requestedSpecialty) {
+    return []
+  }
+  const flags = [
+    ...(requestedTier ? [`--tier ${requestedTier}`] : []),
+    ...(requestedSpecialty ? [`--specialty ${requestedSpecialty}`] : [])
+  ].join(' ')
+  return [
+    `Suggested Sub-agents: ${flags} (you do this task on your own model; for parts you hand out: \`${BOT_ORCA_CLI} bot model run ${flags} --prompt "..."\`)`
+  ]
+}
+
+/** What an employee reads when a task that failed or stalled comes to it once more. */
+export function buildPelagoRetryNote(what: string): string {
+  return [
+    '[Pelago: second and last try of this task]',
+    what,
+    `Find out what went wrong before you repeat it. A part that needs a stronger model can go to a sub-agent: \`${BOT_ORCA_CLI} bot model run --tier frontier --prompt "..."\`. Then report as usual.`
+  ].join('\n')
+}
+
 export function buildPelagoDirectivePrompt(
   record: PelagoDelegationRecord,
   issuer: Bot | null,
@@ -68,6 +92,7 @@ export function buildPelagoDirectivePrompt(
     ...(record.grantScopes.length > 0
       ? [`Temporary Config Grants (scoped to this delegation): ${record.grantScopes.join(', ')}`]
       : []),
+    ...subAgentHintLines(record),
     '',
     fenceQuotedText(record.body),
     '',

@@ -14,7 +14,7 @@ export const PELAGO_MODEL_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['bot', 'model', 'run'],
     summary:
-      'Run a parallel isolated subtask on another model tier, specialty, or harness (preserves KV prompt cache)',
+      'Hand a part of the work to a sub-agent on another model; without --tier the department rules pick it',
     usage:
       'orca bot model run (--prompt <text> | --prompt-file <path>) [--tier economy|balanced|frontier] [--specialty coding|debugging|reasoning|writing|long_context|vision|speed|tool_use] [--agent <agent>] [--provider <id>] [--model <id>] [--effort <level>] [--cwd <path>] [--async] [--context none|summary] [--no-tools] [--escalate] [--reason <why>] [--bot <name|id>] [--json]',
     allowedFlags: [

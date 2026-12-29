@@ -1,7 +1,7 @@
 // Stall watchdog sweep and unavailable-subordinate fail-fast escalation handlers.
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
-import { buildPelagoDirectivePrompt } from './pelago-delegation-prompts'
+import { buildPelagoDirectivePrompt, buildPelagoRetryNote } from './pelago-delegation-prompts'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import {
   ACTIVE_DELEGATION_STATUS_SET,
@@ -43,16 +43,16 @@ export async function sweepStalledPelagoDelegations(
       const elapsedMin = Math.max(1, Math.round((now - candidate.lastActivityAt) / 60_000))
       const stallErr = `No progress for ${elapsedMin} minutes (timeout ${Math.round(candidate.timeoutMs / 60_000)}m).`
       const assignee = deps.listBots().find((b) => b.id === candidate.assigneeBotId) ?? null
-      if (assignee && !assignee.paused && deps.resolveDelegationEscalation) {
-        const escalatedRoute = await deps
-          .resolveDelegationEscalation(assignee, candidate, stallErr)
+      if (assignee && !assignee.paused && deps.resolveDelegationRetry) {
+        const retryRoute = await deps
+          .resolveDelegationRetry(assignee, candidate, stallErr)
           .catch(() => null)
-        if (escalatedRoute) {
+        if (retryRoute) {
           // Atomically claim escalationCount in SQLite BEFORE launching or canceling so concurrent turn hooks cannot duplicate escalation.
           const claimed = await store.updateDelegation(
             candidate.delegationId,
             {
-              routingJson: JSON.stringify(escalatedRoute.meta),
+              routingJson: JSON.stringify(retryRoute.meta),
               lastActivityAt: now
             },
             now,
@@ -66,13 +66,13 @@ export async function sweepStalledPelagoDelegations(
             ? (deps.listBots().find((b) => b.id === candidate.issuerBotId) ?? null)
             : null
           const retryPrompt = `${buildPelagoDirectivePrompt(candidate, issuer, {
-            useNativeCollabTools: escalatedRoute.bot.agent === 'pelago-direct'
-          })}\n\n[Pelago auto-escalation retry (${escalatedRoute.meta.escalatedFromTier ?? 'previous'} -> ${escalatedRoute.meta.tier})]\nPrevious attempt stalled: ${stallErr}\nPlease complete this task directly and report back.`
+            useNativeCollabTools: retryRoute.bot.agent === 'pelago-direct'
+          })}\n\n${buildPelagoRetryNote(`Previous attempt stalled: ${stallErr}`)}`
           try {
             const retrySessionId = await deps.startSubordinateSession(
               assignee,
               retryPrompt,
-              escalatedRoute
+              retryRoute
             )
             const retried = await store.updateDelegation(
               candidate.delegationId,
@@ -81,7 +81,7 @@ export async function sweepStalledPelagoDelegations(
                 status: 'in_progress',
                 stallNotifiedAt: null,
                 lastError: null,
-                routingJson: JSON.stringify(escalatedRoute.meta),
+                routingJson: JSON.stringify(retryRoute.meta),
                 lastActivityAt: now
               },
               now,
@@ -101,11 +101,10 @@ export async function sweepStalledPelagoDelegations(
                 actorBotId: candidate.assigneeBotId,
                 payload: {
                   delegationId: candidate.delegationId,
-                  fromTier: escalatedRoute.meta.escalatedFromTier,
-                  toTier: escalatedRoute.meta.tier,
-                  reason: stallErr
+                  reason: stallErr,
+                  model: retryRoute.meta.model ?? null
                 },
-                result: { ok: true, status: 'in_progress', tier: escalatedRoute.meta.tier }
+                result: { ok: true, status: 'in_progress' }
               })
               return
             }

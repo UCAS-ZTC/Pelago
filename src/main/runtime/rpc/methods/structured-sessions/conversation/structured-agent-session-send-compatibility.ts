@@ -85,21 +85,19 @@ export async function sendStructuredAgentSessionForClient(
         .join('\n')
       const hasSlashTierCmd = actsForOwner && /^\s*\/tier\b/i.test(textHint)
       const hasImages = blocks.some((b) => b.type === 'image-ref')
-      const hasPdf = /\.pdf(?:\b|\s|$)/i.test(textHint)
       let routed: Awaited<ReturnType<typeof resolveTaskRouteForBot>> = null
       try {
         routed = await resolveTaskRouteForBot(context.runtime, bot, {
+          role: 'main',
           taskKind: 'direct_chat',
           actsForOwner,
           allowSlashTier: actsForOwner,
           requiresTools: true,
-          stickyDefault: true,
-          sameAgentOnly: true,
           activeAgent,
           activeProviderId,
-          textHint: actsForOwner && (!hasExplicitModelOverride || hasSlashTierCmd) ? textHint : undefined,
-          hasImages: actsForOwner && !hasExplicitModelOverride ? hasImages : false,
-          hasPdf: actsForOwner && !hasExplicitModelOverride ? hasPdf : false
+          ...(record?.modelFabric ? { activeModel: record.modelFabric.modelId } : {}),
+          textHint: hasSlashTierCmd ? textHint : undefined,
+          hasImages: actsForOwner && !hasExplicitModelOverride ? hasImages : false
         })
       } catch (err) {
         if (err instanceof PelagoPolicyRouteBlockedError) {

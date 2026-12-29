@@ -101,14 +101,14 @@ export const PELAGO_DIRECT_COLLAB_TOOLS: readonly ModelFabricIrTool[] = [
         tier: {
           type: 'string',
           enum: [...PELAGO_ROUTABLE_TIERS],
-          description: 'Optional preferred model tier hint for the subordinate.'
+          description: 'Optional: the tier that suits the sub-agents of the subordinate. The subordinate itself works on its own model.'
         },
         task_kind: {
           type: 'string',
           enum: ['delegation_code', 'delegation_general'],
           description: 'Optional routing task kind (`delegation_code` for coding/debugging, `delegation_general` for non-code tasks).'
         },
-        specialty: { type: 'string', description: 'Optional task specialty hint.' },
+        specialty: { type: 'string', description: 'Optional: the specialty that suits the sub-agents of the subordinate.' },
         timeout_minutes: { type: 'integer', description: 'Optional stall timeout in minutes.' }
       },
       required: ['to_bot', 'title', 'body']
