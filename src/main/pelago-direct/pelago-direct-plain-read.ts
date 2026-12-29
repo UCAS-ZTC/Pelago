@@ -20,6 +20,8 @@ export type DirectReadScope = {
   subordinateHomes?: readonly string[]
   /** Shared deliverable folders, where the session already writes without asking. */
   writableAllowedDirs?: readonly string[]
+  /** Per-conversation scratch folders granted only to this engine turn (e.g. Antigravity's scratch dir). */
+  sessionTempDirs?: readonly string[]
   /** True when host records prove `targetSessionId` is this employee's own session or same-matter sub-agent. */
   canReadOwnAgentSession?: (targetSessionId: string) => boolean
 }
@@ -62,7 +64,11 @@ export function sharedReadFolders(scope: DirectReadScope): string[] {
 export function readableFolders(scope: DirectReadScope): string[] {
   return scope.actsForOwner === false
     ? []
-    : [...sharedReadFolders(scope), ...(scope.subordinateHomes ?? []).map(posixPath)]
+    : [
+        ...sharedReadFolders(scope),
+        ...(scope.subordinateHomes ?? []).map(posixPath),
+        ...(scope.sessionTempDirs ?? []).map(posixPath)
+      ]
 }
 
 /** The path relative to the employee's own home, or to one of `folders`; null when elsewhere. */
@@ -102,6 +108,23 @@ export function isPlainEmployeeFile(rawPath: string, scope: DirectReadScope): bo
 /** The same for reading, where a manager's look into the homes below them counts too. */
 export function isPlainReadableFile(rawPath: string, scope: DirectReadScope): boolean {
   return isPlainFileIn(rawPath, scope, readableFolders(scope))
+}
+
+/** Ordinary file path allowed in Pelago CLI file flags: own home, writable shared folders, and (for reading)
+ *  this conversation's own temporary scratch folder. */
+export function isPlainCommandFilePath(
+  rawPath: string,
+  scope: DirectReadScope,
+  mode: 'read' | 'write' = 'read'
+): boolean {
+  const folders =
+    scope.actsForOwner === false
+      ? []
+      : [
+          ...(scope.writableAllowedDirs ?? []).map(posixPath),
+          ...(mode === 'read' ? (scope.sessionTempDirs ?? []).map(posixPath) : [])
+        ]
+  return isPlainFileIn(rawPath, scope, folders)
 }
 
 function isPlainFileIn(

@@ -92,7 +92,7 @@ export function needsSingleApproval(
       const plain = text.replace(/["'\x60^\\]/g, '')
       return (
         SINGLE_APPROVAL_WORDS.some((pattern) => pattern.test(text) || pattern.test(plain)) ||
-        commands.some(programNeedsAnswer) ||
+        commands.some((cmd) => programNeedsAnswer(cmd, scope)) ||
         reachesProtectedPlace(commands, scope, cwd, folderExists)
       )
     })

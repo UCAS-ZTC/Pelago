@@ -58,6 +58,7 @@ const ORCHESTRATION_SEND_SPEC: GovernedFlagSpec = {
   valueFlags: new Set([
     '--from',
     '--to',
+    '--chat',
     '--type',
     '--subject',
     '--body',
@@ -73,11 +74,21 @@ const ORCHESTRATION_SEND_SPEC: GovernedFlagSpec = {
     '--phase',
     '--retry-request'
   ]),
-  boolFlags: new Set(['--json'])
+  boolFlags: new Set(['--json', '--interrupt'])
 }
 
 const ORCHESTRATION_TASK_UPDATE_SPEC: GovernedFlagSpec = {
-  valueFlags: new Set(['--from', '--task', '--dispatch', '--note', '--status', '--run']),
+  valueFlags: new Set([
+    '--id',
+    '--from',
+    '--task',
+    '--dispatch',
+    '--note',
+    '--status',
+    '--result',
+    '--run',
+    '--retry-request'
+  ]),
   boolFlags: new Set(['--json'])
 }
 

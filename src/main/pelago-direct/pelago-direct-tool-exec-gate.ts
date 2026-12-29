@@ -117,6 +117,7 @@ export async function evaluateExecutionGovernanceGate(
     readonlyAllowedDirs: ctx.readonlyAllowedDirs,
     subordinateHomes: ctx.subordinateHomes,
     writableAllowedDirs: ctx.writableAllowedDirs,
+    sessionTempDirs: ctx.sessionTempDirs,
     canReadOwnAgentSession: resolveOwnAgentReadCheck(ctx),
     governancePolicy,
     permissionMode: ctx.permissionMode,

@@ -11,18 +11,38 @@ import { isCodexMcpToolApproval } from './codex-mcp-tool-approval'
 
 type Fields = Record<string, unknown>
 
-const POSIX_WRAPPER_RE = /^(?:\/[^\s'"\\]*\/)?(?:ba|z)?sh -l?c (?=')/
+const POSIX_WRAPPER_RE = /^(?:\/[^\s'"\\]*\/)?(?:ba|z)?sh -l?c (?=['"])/
 const POWERSHELL_WRAPPER_RE =
-  /^(?:"[^"]*[\\/](?:powershell|pwsh)\.exe"|'[^']*[\\/](?:powershell|pwsh)\.exe'|(?:[a-z]:)?[^\s'"]*?(?:powershell|pwsh)(?:\.exe)?)(?:\s+-(?:NoLogo|NoProfile|NonInteractive))*\s+-Command\s+/i
+  /^(?:"[^"]*[\\/](?:powershell|pwsh)\.exe"|'[^']*[\\/](?:powershell|pwsh)\.exe'|(?:[a-z]:)?[^\s'"]*?(?:powershell|pwsh)(?:\.exe)?)(?:\s+-(?:NoLogo|NoProfile|NonInteractive))*\s+-(?:Command|c)\s+/i
+const CMD_WRAPPER_RE =
+  /^(?:"[^"]*[\\/]cmd\.exe"|'[^']*[\\/]cmd\.exe'|(?:[a-z]:)?[^\s'"]*?cmd(?:\.exe)?)(?:\s+\/[dsq])*\s+\/c\s+/i
 
 const BARE_EXPANSION_RE = /(?<!\\)(?:\\\\)*[$\x60]/
+// cmd.exe expands `%VAR%`, `!VAR!`, and `^` even inside double quotes; never unwrap when present.
+const CMD_UNSAFE_WRAPPER_RE = /[%^!$\x60]/
+
+function unwrapSingleQuotedWord(rest: string, command: string, rejectPattern?: RegExp): string {
+  if (rejectPattern?.test(rest)) {
+    return command
+  }
+  const words = posixShellWords(rest)
+  return words?.length === 1 ? words[0]! : command
+}
 
 /** The command inside the shell Codex starts for it; the text as it is when the wrapping is not certain. */
 export function innerCodexCommand(command: string): string {
   const posix = POSIX_WRAPPER_RE.exec(command)
   if (posix) {
-    const words = posixShellWords(command.slice(posix[0].length))
-    return words?.length === 1 ? words[0]! : command
+    const rest = command.slice(posix[0].length)
+    return unwrapSingleQuotedWord(
+      rest,
+      command,
+      rest.startsWith("'") ? undefined : new RegExp(BARE_EXPANSION_RE.source)
+    )
+  }
+  const cmd = CMD_WRAPPER_RE.exec(command)
+  if (cmd) {
+    return unwrapSingleQuotedWord(command.slice(cmd[0].length), command, CMD_UNSAFE_WRAPPER_RE)
   }
   const powershell = POWERSHELL_WRAPPER_RE.exec(command)
   if (!powershell) {
@@ -34,8 +54,7 @@ export function innerCodexCommand(command: string): string {
   if (BARE_EXPANSION_RE.test(rest.replace(/'[^']*'/g, ''))) {
     return command
   }
-  const words = posixShellWords(rest)
-  return words?.length === 1 ? words[0]! : command
+  return unwrapSingleQuotedWord(rest, command)
 }
 
 const unclear = (label: string, detail: unknown): EmployeeAction => ({

@@ -18,6 +18,7 @@ import type { WorkflowCallApproval } from '../bots/pelago-pipelines/pelago-workf
 import type { StandingPermissionApproval } from './pelago-direct-standing-approval'
 import { isStrictReadOnlyShellCommand } from './pelago-direct-governance-policy'
 import { isDirectFileChangeTool } from './pelago-direct-file-write-tools'
+import { isShortSleepCommand } from './pelago-cli-command-check'
 import { isOwnAgentRead, isOwnCliRead } from './pelago-direct-own-cli-read'
 import {
   normalizeExecutionAuditGrant,
@@ -70,6 +71,18 @@ export type PreExecutionAuditState = {
   standingPermission?: StandingPermissionApproval
 }
 
+function isAuditSkippedShellCommand(command: string, ctx: DirectToolDispatchContext): boolean {
+  return (
+    !command ||
+    isStrictReadOnlyShellCommand(command) ||
+    isOwnCliRead(command, ctx) ||
+    isOwnAgentRead(command, { ...ctx, canReadOwnAgentSession: resolveOwnAgentReadCheck(ctx) }) ||
+    isShortSleepCommand(command) ||
+    isGovernedBotCommand(command, ctx) ||
+    isSafeSingleStructuredWorkerCommand(command)
+  )
+}
+
 /** Captures pre-mutation file snapshot or git HEAD anchor right before running a company bot tool call. */
 export async function capturePreExecutionAuditState(
   call: PendingDirectToolCall,
@@ -113,14 +126,7 @@ export async function capturePreExecutionAuditState(
     const command = readDirectArgStr(parsedArgs, 'command')
     const cwd = readDirectArgStr(parsedArgs, 'cwd') || undefined
     const gitBefore = await bridge.capturePreGitCommit({ command, worktreeId: ctx.worktreeId, cwd })
-    const skipFingerprint =
-      !command ||
-      isStrictReadOnlyShellCommand(command) ||
-      isOwnCliRead(command, ctx) ||
-      isOwnAgentRead(command, { ...ctx, canReadOwnAgentSession: resolveOwnAgentReadCheck(ctx) }) ||
-      isGovernedBotCommand(command, ctx) ||
-      isSafeSingleStructuredWorkerCommand(command)
-    const workspaceBefore = skipFingerprint
+    const workspaceBefore = isAuditSkippedShellCommand(command, ctx)
       ? null
       : await captureWorkspaceFingerprint(ctx.launchDirectory).catch(() => null)
     return { approvedProposalId, ...standing, gitBefore, workspaceBefore }
@@ -280,14 +286,7 @@ export async function recordPostExecutionAudit(
         return
       }
     }
-    if (
-      !command ||
-      isStrictReadOnlyShellCommand(command) ||
-      isOwnCliRead(command, ctx) ||
-      isOwnAgentRead(command, { ...ctx, canReadOwnAgentSession: resolveOwnAgentReadCheck(ctx) }) ||
-      isGovernedBotCommand(command, ctx) ||
-      isSafeSingleStructuredWorkerCommand(command)
-    ) {
+    if (isAuditSkippedShellCommand(command, ctx)) {
       return
     }
     const workspaceAfter = pre.workspaceBefore

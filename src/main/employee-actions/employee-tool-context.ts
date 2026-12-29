@@ -17,6 +17,7 @@ import {
   resolveSharedDeliverableZonesForBot,
   splitSharedDeliverableDirs
 } from '../bots/pelago-shared-deliverables'
+import { resolveAntigravityConversationScratchDir } from '../antigravity/antigravity-conversation-scratch'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { PelagoDirectCollabServices } from '../pelago-direct/pelago-direct-collab-types'
 import { createDirectTurnVaultScopeResolver } from '../pelago-direct/pelago-direct-mcp-vault-scope'
@@ -136,6 +137,7 @@ export async function employeeToolContext(
   employee: EmployeeSession,
   input: {
     sessionId: string
+    providerSessionId?: string | null
     turnId?: string | null
     folder: string
     permission: AgentChatPermissionChoice
@@ -146,6 +148,10 @@ export async function employeeToolContext(
   const { runtime, collab } = deps
   const { bot, isIsolatedStep } = employee
   const readBot = (): Bot | null => runtime.bots.list().find((entry) => entry.id === bot.id) ?? null
+  const sessionRecord = getStructuredAgentSessionHost()?.deps.store.getRecord(input.sessionId)
+  const scratchDir = isIsolatedStep
+    ? null
+    : resolveAntigravityConversationScratchDir(sessionRecord, input.providerSessionId)
   const [folders, secrets, webAccessPolicy, governancePolicy] = await Promise.all([
     foldersOf(runtime, employee, input.sessionId, input.folder),
     collectActiveModelFabricVaultSecrets().catch(() => []),
@@ -167,9 +173,7 @@ export async function employeeToolContext(
     allowAutonomousA2a: authority.manageSubordinates || authority.manageSharedHub,
     emitApprovalWaitNotice: input.onNotice,
     pelagoDirectCollab: collab,
-    worktreeId:
-      getStructuredAgentSessionHost()?.deps.store.getRecord(input.sessionId)?.location.workspaceId ??
-      null,
+    worktreeId: sessionRecord?.location.workspaceId ?? null,
     launchDirectory: input.folder,
     turnScope: AGENT_JOURNAL_THREAD_SCOPE,
     permissionMode: normalizeDirectPermissionMode(input.permission),
@@ -205,6 +209,12 @@ export async function employeeToolContext(
         callerBotId: bot.id,
         targetSessionId
       }),
-    ...folders
+    ...folders,
+    ...(scratchDir
+      ? {
+          sessionTempDirs: [scratchDir],
+          readonlyAllowedDirs: [...mergeUniqueAllowedDirs(folders.readonlyAllowedDirs, [scratchDir])]
+        }
+      : {})
   }
 }

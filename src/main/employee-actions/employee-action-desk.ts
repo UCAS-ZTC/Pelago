@@ -25,6 +25,7 @@ import { noteSessionTurn } from '../pelago-direct/pelago-direct-turn-external-re
 import {
   partsOf,
   type EmployeeActionAnswer,
+  type EmployeeActionContextInput,
   type EmployeeActionDesk,
   type EmployeeActionRequest,
   type EmployeeActionResult
@@ -43,12 +44,7 @@ import type { EmployeeSession } from './employee-tool-context'
 export type EmployeeActionDeskPorts = {
   employeeOf: (sessionId: string) => EmployeeSession | null
   actsForOwner: (sessionId: string, turnId: string | null) => Promise<boolean>
-  context: (
-    employee: EmployeeSession,
-    input: Pick<EmployeeActionRequest, 'sessionId' | 'folder' | 'permission' | 'signal'> & {
-      turnId?: string | null
-    }
-  ) => Promise<DirectToolDispatchContext>
+  context: (employee: EmployeeSession, input: EmployeeActionContextInput) => Promise<DirectToolDispatchContext>
   /** The tool as it is installed for the employee right now; null when it is not found or does not answer. */
   installedTool: (
     employee: EmployeeSession,

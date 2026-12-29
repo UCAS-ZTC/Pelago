@@ -61,6 +61,7 @@ export type DirectToolDispatchContext = DirectReadSandboxOptions &
     onOtherEngine?: boolean
     actsForOwner?: boolean
     allowAutonomousA2a?: boolean
+    sessionTempDirs?: readonly string[]
     canReadOwnAgentSession?: (targetSessionId: string) => boolean
     emitApprovalWaitNotice?: (message: string, approvalNotice?: PelagoApprovalNotice) => void
     pelagoDirectCollab?: PelagoDirectCollabServices

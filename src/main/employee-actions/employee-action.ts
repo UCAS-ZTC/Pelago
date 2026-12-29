@@ -28,6 +28,8 @@ export type EmployeeAction =
 
 export type EmployeeActionRequest = {
   sessionId: string
+  /** The provider's own conversation/session id when known (e.g. Antigravity's conversation id). */
+  providerSessionId?: string
   /** The running turn, as the chat saves it; null when none runs. */
   turnId: string | null
   /** The engine as people know it, such as "Antigravity". */
@@ -41,6 +43,13 @@ export type EmployeeActionRequest = {
   permission: AgentChatPermissionChoice
   action: EmployeeAction
   signal: AbortSignal
+}
+
+export type EmployeeActionContextInput = Pick<
+  EmployeeActionRequest,
+  'sessionId' | 'providerSessionId' | 'folder' | 'permission' | 'signal'
+> & {
+  turnId?: string | null
 }
 
 export type EmployeeActionAnswer =

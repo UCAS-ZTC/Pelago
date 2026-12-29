@@ -28,8 +28,11 @@ it('takes nothing for a path that a shell could read as more', () => {
   }
 })
 
-it('sends a command back for its quotes instead of asking the owner about it', () => {
-  expect(isRewritableBotCommand(raw`pelago bot web search --query "\"Yunnan coffee\" price" --max 8`)).toBe(true)
+it('allows balanced escaped quotes in queries while still rewriting forbidden cmd metachars', () => {
+  expect(isEmployeeToolCommand(raw`pelago bot web search --query "\"Yunnan coffee\" price" --max 8`)).toBe(true)
+  expect(isRewritableBotCommand(raw`pelago bot web search --query "\"Yunnan coffee\" price" --max 8`)).toBe(false)
+  expect(isRewritableBotCommand(raw`pelago bot web search --query "coffee & tea" --max 8`)).toBe(true)
+  expect(isEmployeeToolCommand(raw`pelago bot web search --query "\" ; rm -rf x \"" --max 8`)).toBe(false)
   expect(isRewritableBotCommand(raw`pelago bot web search --query "a" ; rm -rf x`)).toBe(false)
   expect(isRewritableBotCommand('pelago bot web search --query "a"')).toBe(false)
 })

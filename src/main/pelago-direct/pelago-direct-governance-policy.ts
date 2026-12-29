@@ -38,6 +38,7 @@ import {
 } from './pelago-direct-file-write-tools'
 import type { PelagoDirectPermissionMode } from './pelago-direct-tool-definitions'
 import { hasDirectSessionFileWrites } from './pelago-direct-tool-registry'
+import { isShortSleepCommand } from './pelago-cli-command-check'
 import { isOwnAgentRead, isOwnCliRead, isRewritableOwnCliRead, OWN_CLI_READ_REWRITE_REASON } from './pelago-direct-own-cli-read'
 import { classifyVaultProxyGovernanceGate } from './pelago-direct-vault-governance'
 import { classifyWebAccessGovernanceGate } from './pelago-direct-web-governance'
@@ -137,6 +138,7 @@ export function classifyExecutionGovernanceGate(input: {
   readonlyAllowedDirs?: readonly string[]
   subordinateHomes?: readonly string[]
   writableAllowedDirs?: readonly string[]
+  sessionTempDirs?: readonly string[]
   canReadOwnAgentSession?: (targetSessionId: string) => boolean
   governancePolicy: PelagoGovernancePolicy
   permissionMode: PelagoDirectPermissionMode
@@ -277,7 +279,8 @@ export function classifyExecutionGovernanceGate(input: {
     !rawCmd ||
     isStrictReadOnlyShellCommand(rawCmd, { actsForOwner: input.actsForOwner }) ||
     isOwnCliRead(rawCmd, input) ||
-    isOwnAgentRead(rawCmd, input)
+    isOwnAgentRead(rawCmd, input) ||
+    isShortSleepCommand(rawCmd)
   ) {
     return { mode: 'pass' }
   }
@@ -309,7 +312,7 @@ export function classifyExecutionGovernanceGate(input: {
   ) {
     return { mode: 'pass' }
   }
-  if (!input.onOtherEngine && isRewritableBotCommand(rawCmd)) {
+  if (!input.onOtherEngine && isRewritableBotCommand(rawCmd, input)) {
     return { mode: 'deny', reason: BOT_COMMAND_REWRITE_REASON }
   }
   return buildShellGovernanceProposal(rawCmd, isIsolatedCommit, input)

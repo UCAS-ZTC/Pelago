@@ -76,8 +76,15 @@ describe('plain file reads through the shell', () => {
     expect(gate(command, { launchDirectory: 'C:\\repo' }).mode).toBe('governance_proposal')
   })
 
+  it('allows doubled backslashes and colons inside item descriptions without asking', () => {
+    expect(
+      gate(
+        'pelago bot item add --title "Pair a channel" --description "File: D:\\\\work\\\\a.md" --status in-progress --json'
+      ).mode
+    ).toBe('pass')
+  })
+
   it.each([
-    'pelago bot item add --title "Pair a channel" --description "File: D:\\\\work\\\\a.md" --status in-progress --json',
     'pelago bot item comment 12 --text "cost < $5 & done!"',
     'pelago bot item add --title "a"\n--description "b"'
   ])('has the employee rewrite its own command instead of asking the owner: %s', (command) => {

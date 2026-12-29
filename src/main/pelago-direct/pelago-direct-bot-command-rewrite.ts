@@ -1,30 +1,35 @@
 // A `pelago bot ...` command an employee may run freely, refused only for how its text is written. The owner
 // cannot judge that, so the model is told how to write it. The command is never run in its repaired form.
 import { isSafeSingleGovernedBotCommand } from './pelago-direct-bot-report-command'
+import { isGovernedBotCommand } from './pelago-direct-bot-text-file'
 import { PELAGO_KEPT_SECRET_REFS_IN_TEXT } from '../../shared/ztc-bots/pelago-company-tool'
 import { isEmployeeToolCommand } from './pelago-direct-engine-commands'
+import type { DirectReadScope } from './pelago-direct-plain-read'
 
-const isGoverned = (command: string): boolean =>
-  isSafeSingleGovernedBotCommand(command) || isEmployeeToolCommand(command)
+const isGoverned = (command: string, scope?: DirectReadScope): boolean =>
+  scope
+    ? isGovernedBotCommand(command, scope)
+    : isSafeSingleGovernedBotCommand(command) || isEmployeeToolCommand(command)
+
+const NON_REWRITABLE_INJECTION_RE = /\$\(|\$\{|\x60|\\["']/
 
 function withoutUnsafeText(command: string): string {
   return command
     .replace(/\\{2,}/g, '/')
-    .replace(/\\(?=["'])/g, '')
     .replace(/[\r\n\t\u00a0]+/g, ' ')
-    .replace(/[&|<>^!$%\x60\u2018-\u201f\u2032\u2033]/g, '')
+    .replace(/[&|<>^!$%\u2018-\u201f\u2032\u2033]/g, '')
 }
 
-export function isRewritableBotCommand(command: string): boolean {
+export function isRewritableBotCommand(command: string, scope?: DirectReadScope): boolean {
   return (
-    !isGoverned(command) &&
-    // Escaped quotes inside a quoted text leave two quotes side by side once they are plain.
-    (isGoverned(withoutUnsafeText(command)) || isGoverned(withoutUnsafeText(command.replace(/\\["']/g, ''))))
+    !NON_REWRITABLE_INJECTION_RE.test(command) &&
+    !isGoverned(command, scope) &&
+    isGoverned(withoutUnsafeText(command), scope)
   )
 }
 
 export const BOT_COMMAND_REWRITE_REASON =
-  'Nothing was run. This command needs no owner approval, but its text has characters that are not allowed. Write it on one line, use / in file paths, and leave out & | < > ^ ! $ %, backticks, curly quotes and escaped quotes. Then run it again.'
+  'Nothing was run. This command needs no owner approval, but its text has characters that are not allowed (& | < > ^ ! $ %, backticks, curly quotes, or line breaks). Write the text to a file in your folder and pass it with --...-file or --from, or rewrite the command on one line without those characters, then run it again.'
 
 const OWN_TOOL_COMMAND_RE =
   /(?:^|[;&|]\s*)(?:pelago|orca)(?:\.exe|\.cmd)?\s+bot\s+tools\s+(?:add|host-mcp)\b/i

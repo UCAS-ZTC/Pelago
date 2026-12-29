@@ -1,5 +1,9 @@
 // Strict UTF-8 single-command tokenizer & flag validator shared by Pelago Direct command guards.
 import { ORCA_CLI_SHELL_LAUNCHER } from '../../shared/cli/orca-cli-display-command'
+import {
+  isSafeUnderPowerShellRawQuotes,
+  withReadableDrivePaths
+} from './pelago-direct-command-quotes'
 import type {
   GovernedFlagSpec as FlagSpec,
   GovernedParsedToken as ParsedToken
@@ -22,7 +26,10 @@ const FORBIDDEN_UNQUOTED_CHARS_RE =
 const FORBIDDEN_QUOTED_CMD_METACHARS_RE = /[&|<>^!]/
 const CMD_PERCENT_FOLLOW_RE = /[A-Za-z0-9_~*:%]/
 
-export function tokenizeStrictSingleCommand(raw: string): ParsedToken[] | null {
+export function tokenizeStrictSingleCommand(
+  raw: string,
+  options?: { allowDoubleQuoteEscapes?: boolean }
+): ParsedToken[] | null {
   if (!raw || raw.length > MAX_BOT_COMMAND_CHARS || FORBIDDEN_UNIVERSAL_CHARS_RE.test(raw)) {
     return null
   }
@@ -37,6 +44,8 @@ export function tokenizeStrictSingleCommand(raw: string): ParsedToken[] | null {
   let firstQuoteOffset = -1
   let closedQuoteInToken = false
   let quote: "'" | '"' | null = null
+  let sawEscapedQuote = false
+  const allowDqEscapes = options?.allowDoubleQuoteEscapes === true
 
   for (let i = 0; i < raw.length; i += 1) {
     const ch = raw[i]!
@@ -68,9 +77,16 @@ export function tokenizeStrictSingleCommand(raw: string): ParsedToken[] | null {
         if (ch === '$') {
           return null
         }
-        // Prevent POSIX vs PowerShell backslash-quote escape desync (`\"` or `\\`).
         if (ch === '\\' && (raw[i + 1] === '"' || raw[i + 1] === '\\')) {
-          return null
+          if (!allowDqEscapes) {
+            return null
+          }
+          if (raw[i + 1] === '"') {
+            sawEscapedQuote = true
+          }
+          current += raw[i + 1]!
+          i += 1
+          continue
         }
       }
       current += ch
@@ -111,23 +127,13 @@ export function tokenizeStrictSingleCommand(raw: string): ParsedToken[] | null {
   if (quote !== null) {
     return null
   }
+  if (sawEscapedQuote && !isSafeUnderPowerShellRawQuotes(raw)) {
+    return null
+  }
   if (inToken) {
     tokens.push({ text: current, wasQuoted: tokenQuoted, firstQuoteOffset })
   }
   return tokens
-}
-
-/** An unquoted Windows path of plain names, a whole word by itself. PowerShell and cmd take it as it stands; a
- *  POSIX shell drops the backslashes and still sees one harmless word. */
-const PLAIN_DRIVE_PATH_RE = /(?<=^| )[a-z]:(?:\\[\p{L}\p{N}._-]+)+(?= |$)/giu
-
-function withReadableDrivePaths(command: string): string {
-  // Inside quotes a path is read as it is; a command with both kinds of quotes keeps its own reading.
-  return command.replace(PLAIN_DRIVE_PATH_RE, (path, offset: number) =>
-    /["']/.test(command.slice(0, offset).replace(/"[^"]*"|'[^']*'/g, ''))
-      ? path
-      : path.replaceAll('\\', '/')
-  )
 }
 
 export function parseGovernedTokens(rawCommand: string): ParsedToken[] | null {
@@ -135,15 +141,16 @@ export function parseGovernedTokens(rawCommand: string): ParsedToken[] | null {
   if (!trimmed || trimmed.length > MAX_BOT_COMMAND_CHARS) {
     return null
   }
+  const opts = { allowDoubleQuoteEscapes: true }
   if (process.platform !== 'win32' && trimmed.startsWith(`${ORCA_CLI_SHELL_LAUNCHER} `)) {
     const rest = trimmed.slice(ORCA_CLI_SHELL_LAUNCHER.length + 1).trimStart()
-    const restTokens = tokenizeStrictSingleCommand(rest)
+    const restTokens = tokenizeStrictSingleCommand(rest, opts)
     if (!restTokens) {
       return null
     }
     return [{ text: 'orca', wasQuoted: false, firstQuoteOffset: -1 }, ...restTokens]
   }
-  return tokenizeStrictSingleCommand(trimmed)
+  return tokenizeStrictSingleCommand(trimmed, opts)
 }
 
 export function validateGovernedFlags(
