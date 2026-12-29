@@ -29,7 +29,7 @@ function SuggestionRow({
         <div className="min-w-0 space-y-0.5">
           <p className="break-words text-xs font-medium text-foreground">{item.title}</p>
           <p className="break-words text-2xs leading-relaxed text-muted-foreground">
-            {named ? <span className="font-medium">{bot.name} \u00b7 </span> : null}
+            {named ? <span className="font-medium">{`${bot.name} \u00b7 `}</span> : null}
             {item.why}
           </p>
         </div>

@@ -187,7 +187,7 @@ export function buildOperatingDigestPromptPacket(args: {
     '- Output plain Markdown headings and bullet points ONLY — NEVER include URLs, hyperlinks, markdown images, or HTML tags.',
     '- Keep it under 240 words across 3 compact sections with exactly these headings:',
     `  1. **${done}** (what was finished or moved forward; say so plainly if nothing was)`,
-    `  2. **${decide}** (what waits for the reader, and tasks that failed or are stuck; "${none}" if there is nothing)`,
+    `  2. **${decide}** (what waits for the reader, and tasks that failed or are stuck; only if there is nothing at all, write just "${none}")`,
     `  3. **${next}** (2–3 concrete steps about the things named above, or a workflow they can start)`,
     '',
     untrustedContent('untrusted_operating_snapshot', snapshotLines(locale, snapshot, digest).join('\n'))

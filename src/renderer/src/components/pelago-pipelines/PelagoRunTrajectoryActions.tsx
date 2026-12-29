@@ -270,7 +270,7 @@ export function PelagoRunTrajectoryActions({
               onClick={() => onOpenEval(run.pipelineId, run.pipelineName, run.runId)}
             >
               <FlaskConical className="size-3" aria-hidden />
-              {t('pelago.pipelines.compareModel', 'Compare Model')}
+              {t('pelago.pipelines.compareModel', 'Try other models')}
             </Button>
           ) : null}
           {steps.length > 0 ? (

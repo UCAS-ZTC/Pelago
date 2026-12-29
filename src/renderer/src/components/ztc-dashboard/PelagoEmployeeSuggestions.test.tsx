@@ -67,7 +67,7 @@ describe('suggestions of employees', () => {
       'Do three',
       'Do one'
     ])
-    expect(screen.getAllByText(/Ada/).length).toBe(2)
+    expect(screen.getAllByText(/Ada/).map((name) => name.textContent)).toEqual(['Ada \u00b7 ', 'Ada \u00b7 '])
     fireEvent.click(screen.getByRole('button', { name: 'Show all 4' }))
     expect(screen.getByText('Do four')).toBeTruthy()
     fireEvent.click(screen.getAllByRole('button', { name: 'Start' })[1]!)

@@ -38,7 +38,7 @@ export function PelagoRunStepPromptBlock({
                 : t('pelago.pipelines.showGatePrompt', 'Rendered Command / Prompt')
               : open
                 ? t('pelago.pipelines.hideRenderedPrompt', 'Hide Rendered Prompt')
-                : t('pelago.pipelines.showRenderedPrompt', 'Rendered Prompt')}
+                : t('pelago.pipelines.showRenderedPrompt', 'What the employee was asked')}
           </span>
           {open ? (
             <ChevronUp className="size-3 shrink-0" aria-hidden />

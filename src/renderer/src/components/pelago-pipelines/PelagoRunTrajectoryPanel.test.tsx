@@ -303,7 +303,7 @@ describe('PelagoRunTrajectoryPanel & Actions (D-01, D-04, D-14)', () => {
         onInspectEvidence={vi.fn()}
       />
     )
-    expect(screen.getByText('800 in / 200 out · 300 cached')).toBeTruthy()
-    expect(screen.getByText('100 in / 50 out')).toBeTruthy()
+    expect(screen.getByText('Read 800 / wrote 200 tokens · 300 reused')).toBeTruthy()
+    expect(screen.getByText('Read 100 / wrote 50 tokens')).toBeTruthy()
   })
 })

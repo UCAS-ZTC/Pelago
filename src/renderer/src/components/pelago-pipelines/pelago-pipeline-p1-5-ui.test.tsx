@@ -138,7 +138,7 @@ describe('P1-5: Pipeline Studio Editor & Run Trace UI', () => {
   it('collapses Rendered Prompt by default and expands to display full prompt text', () => {
     render(<PelagoRunStepPromptBlock renderedPrompt="Real rendered prompt with [MARKER-P15]" />)
     expect(screen.queryByText(/MARKER-P15/)).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: /Rendered Prompt/i }))
+    fireEvent.click(screen.getByRole('button', { name: /What the employee was asked/i }))
     expect(screen.getByText(/MARKER-P15/)).toBeTruthy()
   })
 

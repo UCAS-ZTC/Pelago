@@ -183,14 +183,14 @@ export function PelagoRunStepTimeline({
                         {active.usage.cachedTokens
                           ? t(
                               'pelago.pipelines.usageSummaryCached',
-                              '{{in}} in / {{out}} out · {{cached}} cached',
+                              'Read {{in}} / wrote {{out}} tokens · {{cached}} reused',
                               {
                                 in: active.usage.inputTokens,
                                 out: active.usage.outputTokens,
                                 cached: active.usage.cachedTokens
                               }
                             )
-                          : t('pelago.pipelines.usageSummary', '{{in}} in / {{out}} out', {
+                          : t('pelago.pipelines.usageSummary', 'Read {{in}} / wrote {{out}} tokens', {
                               in: active.usage.inputTokens,
                               out: active.usage.outputTokens
                             })}
