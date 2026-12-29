@@ -79,7 +79,7 @@ export function eventSourceName(
     case 'automation':
       return eventTextAt(payload, 'automationName') || t('ztc.events.source.automation', 'Scheduled task')
     case 'pipeline':
-      return eventTextAt(payload, 'pipelineName') || t('ztc.events.source.pipeline', 'Pipeline')
+      return eventTextAt(payload, 'pipelineName') || t('ztc.events.source.pipeline', 'Workflow')
     case 'worker':
       return actor || t('ztc.events.source.worker', 'Background task')
     case 'batch':

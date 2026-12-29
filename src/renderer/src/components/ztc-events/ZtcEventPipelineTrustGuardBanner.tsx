@@ -80,7 +80,7 @@ export function ZtcEventPipelineTrustGuardBanner({
             <p className="leading-snug">
               {t(
                 'ztc.events.editor.trustGuard.unknownPipelineId',
-                'Pipeline "{{id}}" was not found on this host — tool permission requirements cannot be verified until it is deployed.',
+                'Workflow "{{id}}" was not found on this host — tool permission requirements cannot be verified until it is deployed.',
                 { id: rawPipelineId.trim() }
               )}
             </p>
@@ -116,7 +116,7 @@ export function ZtcEventPipelineTrustGuardBanner({
   }
   if (scope.unresolvedChildIds.length > 0) {
     capLabels.push(
-      t('ztc.events.editor.trustGuard.capUnresolvedChild', 'unresolved sub-pipeline ({{ids}})', {
+      t('ztc.events.editor.trustGuard.capUnresolvedChild', 'unresolved sub-workflow ({{ids}})', {
         ids: scope.unresolvedChildIds.join(', ')
       })
     )
@@ -142,7 +142,7 @@ export function ZtcEventPipelineTrustGuardBanner({
             <p className="leading-snug">
               {t(
                 'ztc.events.editor.trustGuard.missingOptIn',
-                'This pipeline uses {{capabilities}}, which will be blocked at runtime unless you enable "Allow trusted local owner events to run tool-enabled steps".',
+                'This workflow uses {{capabilities}}, which will be blocked at runtime unless you enable "Allow trusted local owner events to run tool-enabled steps".',
                 { capabilities: capabilitiesText }
               )}
             </p>

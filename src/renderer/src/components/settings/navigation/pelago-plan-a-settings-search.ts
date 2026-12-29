@@ -111,7 +111,7 @@ export function buildPelagoWorkspaceSearchEntries(t: Translate = translate): Set
     },
     {
       targetSectionId: PELAGO_WORKSPACE_SEARCH_TARGET_IDS.pipelines,
-      title: t('pelago.settings.search.pipelinesTitle', 'SOP Pipelines'),
+      title: t('pelago.settings.search.pipelinesTitle', 'Workflows'),
       description: t(
         'pelago.settings.search.pipelinesDesc',
         'Have several employees do a job in fixed steps, with checks and a redo when a check fails.'

@@ -72,7 +72,7 @@ function triggerKindTag(
     case 'a2a':
       return t('pelago.pipelines.triggerA2a', 'partner')
     case 'subpipeline':
-      return t('pelago.pipelines.triggerSubpipeline', 'pipeline')
+      return t('pelago.pipelines.triggerSubpipeline', 'workflow')
     case 'im':
       return t('pelago.pipelines.triggerIm', 'chat app')
     default:
@@ -274,7 +274,7 @@ export function PelagoRecentRunsList({
             <p className="mx-auto max-w-[32ch] text-2xs leading-relaxed text-muted-foreground">
               {t(
                 'pelago.pipelines.noRunsYet',
-                'Create a pipeline from a template and run it. The progress of each step appears here.'
+                'Create a workflow from a template and run it. The progress of each step appears here.'
               )}
             </p>
           </div>

@@ -33,7 +33,7 @@ const ROUTE_ACTION_LABEL_SPECS: Readonly<
   run_command: ['ztc.events.editor.route.actionRunCommand', 'Run a command on this computer'],
   emit_event: ['ztc.events.editor.route.actionEmitEvent', 'Start other rules'],
   notify_im: ['ztc.events.editor.route.actionNotifyIm', 'Message you on Feishu or Telegram'],
-  run_pipeline: ['ztc.events.editor.route.actionRunPipeline', 'Run SOP Pipeline']
+  run_pipeline: ['ztc.events.editor.route.actionRunPipeline', 'Run Workflow']
 }
 
 function resolveRouteNameOnActionSwitch(
@@ -133,7 +133,7 @@ function defaultActionForKind(
         titleTemplate: t('ztc.events.editor.route.defaultNotifyImTitle', 'Something happened in Pelago'),
         messageTemplate: t(
           'ztc.events.editor.route.defaultNotifyImMessage',
-          '{{payload.automationName}}{{payload.pipelineName}}{{payload.title}}\n{{result.outputPreview}}{{result.error}}'
+          'From: {{payload.automationName}}{{payload.pipelineName}}{{payload.title}}\n{{result.outputPreview}}{{result.error}}'
         ),
         severity: 'info'
       }
@@ -236,7 +236,7 @@ export function ZtcEventRouteEditor({
                 {t('ztc.events.editor.route.actionRunAutomation', 'Run a scheduled task')}
               </SelectItem>
               <SelectItem value="run_pipeline">
-                {t('ztc.events.editor.route.actionRunPipeline', 'Run SOP Pipeline')}
+                {t('ztc.events.editor.route.actionRunPipeline', 'Run Workflow')}
               </SelectItem>
               <SelectItem value="patch_card">
                 {t('ztc.events.editor.route.actionPatchCard', 'Add a point to a chart card')}

@@ -178,7 +178,7 @@ export function formatSnapshotImportedToast(
       [botsApplied, 'pelago.snapshot.count.bots', '{{count}} employees'],
       [topicsApplied, 'pelago.snapshot.count.topics', '{{count}} topics'],
       [skillsApplied, 'pelago.snapshot.count.skills', '{{count}} skill files'],
-      [pipelinesApplied, 'pelago.snapshot.count.pipelines', '{{count}} pipelines']
+      [pipelinesApplied, 'pelago.snapshot.count.pipelines', '{{count}} workflows']
     ]
     const parts: string[] = [
       t('pelago.snapshot.count.departments', '{{count}} departments', {

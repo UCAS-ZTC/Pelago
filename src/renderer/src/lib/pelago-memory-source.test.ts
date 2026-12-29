@@ -8,7 +8,7 @@ it.each([
   ['Feishu Owner DM', '你在飞书上的私聊'],
   ['Telegram Owner DM', '你在 Telegram 上的私聊'],
   ['Accepted task: 写周报', '验收通过的任务：写周报'],
-  ['SOP Pipeline "周报"', '产线：周报'],
+  ['SOP Pipeline "周报"', '流程：周报'],
   ['War Room #发布 (工程部)', '群聊 #发布 (工程部)'],
   ['小李', '小李'],
   ['客户会议纪要', '客户会议纪要']

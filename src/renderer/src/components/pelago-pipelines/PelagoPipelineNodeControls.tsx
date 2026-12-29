@@ -97,7 +97,7 @@ export function PelagoPipelineNodeIdEditor({
       return
     }
     if (allNodeIds?.has(trimmed)) {
-      const msg = t('pelago.pipelines.nodeIdDuplicate', 'Duplicate step ID in this pipeline.')
+      const msg = t('pelago.pipelines.nodeIdDuplicate', 'Duplicate step ID in this workflow.')
       setError(msg)
       if (revertOnInvalid) {
         setDraft(nodeId)

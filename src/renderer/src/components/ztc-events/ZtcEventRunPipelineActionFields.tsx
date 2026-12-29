@@ -158,8 +158,8 @@ export function ZtcEventRunPipelineActionFields({
     }
   }, [providedPipelines, providedPipelinesLoaded, target])
 
-  const selectPh = t('ztc.events.editor.route.selectPipeline', 'Select SOP pipeline…')
-  const idPh = t('pelago.pipelines.pipelineIdPlaceholder', 'SOP Pipeline ID')
+  const selectPh = t('ztc.events.editor.route.selectPipeline', 'Select workflow…')
+  const idPh = t('pelago.pipelines.pipelineIdPlaceholder', 'Workflow ID')
   const trimmedPipelineId = action.pipelineId.trim()
   const selectedPipeline = pipelines.find((p) => p.pipelineId === trimmedPipelineId) ?? null
   const suggestedKeys = useMemo(() => {
@@ -204,7 +204,7 @@ export function ZtcEventRunPipelineActionFields({
         <p className="text-3xs text-muted-foreground">
           {t(
             'ztc.events.editor.route.noPipelinesHint',
-            'There are no SOP pipelines yet. Create one from a template in SOP Pipelines, or type a pipeline ID.'
+            'There are no workflows yet. Create one from a template in Workflows, or type a workflow ID.'
           )}
         </p>
       )}
@@ -225,7 +225,7 @@ export function ZtcEventRunPipelineActionFields({
           options={workspaceOptions}
           defaultOptionLabel={t(
             'ztc.events.editor.route.pipelineWorkspaceDefault',
-            'Use the project set in the pipeline (without one, files go to _shared/exports)'
+            'Use the project set in the workflow (without one, files go to _shared/exports)'
           )}
           onChange={(val) =>
             onChange({

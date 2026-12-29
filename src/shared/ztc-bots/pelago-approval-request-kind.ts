@@ -60,7 +60,7 @@ export const PELAGO_APPROVAL_ASK_COPY: Record<PelagoApprovalRequestKind, string>
   vault_proxy: '{{actor}} wants to use a saved credential with an external service',
   browser_action: '{{actor}} wants to act on a web page',
   a2a_invoke: '{{actor}} wants to hand a task to an external team',
-  pipeline_gate: '{{actor}} asks whether an SOP pipeline may continue',
+  pipeline_gate: '{{actor}} asks whether a workflow may continue',
   memory_notes: '{{actor}} suggests saving work experience to memory',
   org_change: '{{actor}} asks to change company settings'
 }

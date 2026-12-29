@@ -38,7 +38,7 @@ function formatRunErrorInternal(t: Translate, errorMessage: string, depth: numbe
   if (costCap) {
     return t(
       'pelago.pipelines.runError.costCapExceeded',
-      'Pipeline cost ${{cost}} reached cost cap (${{cap}}).',
+      'Workflow cost ${{cost}} reached cost cap (${{cap}}).',
       { cost: costCap[1]!, cap: costCap[2]! }
     )
   }
@@ -46,7 +46,7 @@ function formatRunErrorInternal(t: Translate, errorMessage: string, depth: numbe
   if (maxDuration) {
     return t(
       'pelago.pipelines.runError.maxDurationExceeded',
-      'Pipeline run exceeded max duration ({{ms}}ms).',
+      'Workflow run exceeded max duration ({{ms}}ms).',
       { ms: maxDuration[1]! }
     )
   }
@@ -54,7 +54,7 @@ function formatRunErrorInternal(t: Translate, errorMessage: string, depth: numbe
   if (maxSteps) {
     return t(
       'pelago.pipelines.runError.maxStepsExceeded',
-      'Pipeline run exceeded max step executions ({{max}}).',
+      'Workflow run exceeded max step executions ({{max}}).',
       { max: maxSteps[1]! }
     )
   }
@@ -62,13 +62,13 @@ function formatRunErrorInternal(t: Translate, errorMessage: string, depth: numbe
     return t('pelago.pipelines.runError.canceledByOwner', 'Canceled by owner.')
   }
   if (trimmed === 'Pipeline run canceled.') {
-    return t('pelago.pipelines.runError.runCanceled', 'Pipeline run canceled.')
+    return t('pelago.pipelines.runError.runCanceled', 'Workflow run canceled.')
   }
   const parentCanceled = /^Parent pipeline canceled: ([\s\S]+)$/.exec(trimmed)
   if (parentCanceled) {
     const innerReason =
       depth < 3 ? formatRunErrorInternal(t, parentCanceled[1]!, depth + 1) : parentCanceled[1]!
-    return t('pelago.pipelines.runError.parentCanceled', 'Parent pipeline canceled: {{reason}}', {
+    return t('pelago.pipelines.runError.parentCanceled', 'Parent workflow canceled: {{reason}}', {
       reason: innerReason
     })
   }
@@ -175,22 +175,22 @@ export function formatLocalizedBlueprintError(
     case 'invalid_json':
       return t(
         'pelago.pipelines.importErrorInvalidJson',
-        'Invalid JSON syntax in pipeline blueprint.'
+        'Invalid JSON syntax in workflow blueprint.'
       )
     case 'not_object':
       return t(
         'pelago.pipelines.importErrorNotObject',
-        'Pipeline blueprint root must be a JSON object.'
+        'Workflow blueprint root must be a JSON object.'
       )
     case 'forbidden_keys':
       return t(
         'pelago.pipelines.importErrorForbiddenKeys',
-        'Pipeline blueprint contains forbidden prototype keys or exceeds max nesting depth.'
+        'Workflow blueprint contains forbidden prototype keys or exceeds max nesting depth.'
       )
     case 'schema_invalid':
       return t(
         'pelago.pipelines.importErrorSchemaInvalid',
-        'Invalid pipeline blueprint format: {{detail}}',
+        'Invalid workflow blueprint format: {{detail}}',
         { detail }
       )
     case 'redaction_invalid':
@@ -200,7 +200,7 @@ export function formatLocalizedBlueprintError(
         { detail }
       )
     case 'ast_invalid':
-      return t('pelago.pipelines.importErrorAstInvalid', 'Invalid pipeline structure: {{detail}}', {
+      return t('pelago.pipelines.importErrorAstInvalid', 'Invalid workflow structure: {{detail}}', {
         detail
       })
     default:

@@ -44,7 +44,7 @@ export function resolvePelagoTopBarTitle({
       return t('pelago.nav.sharedBrain', 'Shared Brain')
     }
     if (ztcSection === 'pipelines') {
-      return t('pelago.nav.pipelines', 'Pipelines')
+      return t('pelago.nav.pipelines', 'Workflows')
     }
     if (ztcSection === 'events') {
       return t('pelago.nav.events', 'Events')
@@ -198,7 +198,7 @@ export function buildPelagoTopBarSubNav({
       },
       {
         id: 'pipelines',
-        label: t('pelago.nav.pipelines', 'Pipelines'),
+        label: t('pelago.nav.pipelines', 'Workflows'),
         active: activeView === 'ztc-dashboard' && ztcSection === 'pipelines',
         onClick: () => runNav((s) => s.openZtcDashboardPage('pipelines'))
       },

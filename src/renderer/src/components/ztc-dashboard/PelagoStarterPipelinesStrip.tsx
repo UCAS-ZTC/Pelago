@@ -76,7 +76,7 @@ export function PelagoStarterPipelinesStrip({
   return (
     <section
       data-pelago-starter-pipelines=""
-      aria-label={t('pelago.home.starterPipelines.title', 'Ready-made pipelines to try')}
+      aria-label={t('pelago.home.starterPipelines.title', 'Ready-made workflows to try')}
       className="pelago-surface-card flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-xs"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -84,7 +84,7 @@ export function PelagoStarterPipelinesStrip({
           <Sparkles className="size-3.5 shrink-0 text-primary" aria-hidden />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-foreground">
-              <span>{t('pelago.home.starterPipelines.title', 'Ready-made pipelines to try')}</span>
+              <span>{t('pelago.home.starterPipelines.title', 'Ready-made workflows to try')}</span>
               <Badge variant="secondary">{pipelines.length}</Badge>
             </div>
             {!compact ? (
@@ -99,7 +99,7 @@ export function PelagoStarterPipelinesStrip({
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <Button type="button" size="xs" variant="ghost" onClick={onOpenPipelines}>
-            <span>{t('pelago.home.starterPipelines.openStudio', 'All pipelines')}</span>
+            <span>{t('pelago.home.starterPipelines.openStudio', 'All workflows')}</span>
             <ArrowRight className="size-3" aria-hidden />
           </Button>
           {onDismiss ? (

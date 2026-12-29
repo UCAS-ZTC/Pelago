@@ -102,7 +102,7 @@ export function createComposerTopLevelNode(
     return {
       id: nextPelagoNodeId('sub'),
       kind: 'subpipeline',
-      title: t('pelago.pipelines.newSubpipelineTitle', 'Run Subpipeline'),
+      title: t('pelago.pipelines.newSubpipelineTitle', 'Run Sub-workflow'),
       pipelineId: '',
       inheritWorktree: true
     }

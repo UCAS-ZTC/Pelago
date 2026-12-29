@@ -114,7 +114,7 @@ export function usePelagoPipelineComposerState({
     closingConfirmRef.current = true
     try {
       const ok = await confirmDiscard({
-        title: t('pelago.pipelines.discardComposerTitle', 'Discard unsaved SOP pipeline changes?'),
+        title: t('pelago.pipelines.discardComposerTitle', 'Discard unsaved workflow changes?'),
         description: t(
           'pelago.pipelines.discardComposerDesc',
           'Steps and settings you have not saved will be lost.'
@@ -175,7 +175,7 @@ export function usePelagoPipelineComposerState({
       defaultStateEntries,
       rootNode,
       messages: {
-        nameRequired: t('pelago.pipelines.nameRequired', 'Please enter a pipeline name.'),
+        nameRequired: t('pelago.pipelines.nameRequired', 'Please enter a workflow name.'),
         invalidCostCap: t(
           'pelago.pipelines.invalidCostCap',
           'Cost cap must be empty (unlimited) or between $0.001 and $500.'
@@ -215,7 +215,7 @@ export function usePelagoPipelineComposerState({
                 .length > 0 ||
                 (savedPipeline.requiresWorkspace && !chosenIsLive))
             ) {
-              toast.success(t('pelago.pipelines.saved', 'Pipeline saved.'))
+              toast.success(t('pelago.pipelines.saved', 'Workflow saved.'))
               onSaved(pid)
               onClose()
               onRunPipeline(savedPipeline, chosenWorktreeId)
@@ -230,7 +230,7 @@ export function usePelagoPipelineComposerState({
                 },
                 target
               )
-              toast.success(t('pelago.pipelines.savedAndStarted', 'Pipeline saved and started.'))
+              toast.success(t('pelago.pipelines.savedAndStarted', 'Workflow saved and started.'))
               onSaved(pid, started.run.runId)
             } catch (runErr) {
               toast.error(
@@ -241,7 +241,7 @@ export function usePelagoPipelineComposerState({
               onSaved(pid)
             }
           } else {
-            toast.success(t('pelago.pipelines.saved', 'Pipeline saved.'))
+            toast.success(t('pelago.pipelines.saved', 'Workflow saved.'))
             onSaved(pid)
           }
           onClose()
@@ -249,7 +249,7 @@ export function usePelagoPipelineComposerState({
           toast.error(
             err instanceof Error
               ? err.message
-              : t('pelago.pipelines.saveFailed', 'Failed to save pipeline.')
+              : t('pelago.pipelines.saveFailed', 'Failed to save workflow.')
           )
         }
       },

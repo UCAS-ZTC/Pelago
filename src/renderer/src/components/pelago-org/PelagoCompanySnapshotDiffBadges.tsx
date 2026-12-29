@@ -100,7 +100,7 @@ export function PelagoSnapshotDiffBadges({
       {diff.remoteAgentPipelineCount > 0 ? (
         <Badge variant="outline">
           <span className="tabular-nums">
-            {t('pelago.snapshot.diffRemoteSteps', '{{count}} remote A2A pipeline(s)', {
+            {t('pelago.snapshot.diffRemoteSteps', '{{count}} remote A2A workflow(s)', {
               count: diff.remoteAgentPipelineCount
             })}
           </span>

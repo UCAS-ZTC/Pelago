@@ -17,7 +17,7 @@ export function formatImHelpText(locale: 'en' | 'zh' | 'zh-Hant' = 'en'): string
       '- `/to <员工>` — 切换默认对话员工（如 `/to $chief`）',
       '- `/stop [员工]` — 中止指定员工正在进行的回复',
       '- `/model [员工] [模型]` — 查看或切换员工模型',
-      '- `/pipeline [list|run <id>|status|pause|resume|approve <id>|reject <id>|cancel]` — 远程操控 SOP 流水线',
+      '- `/pipeline [list|run <id>|status|pause|resume|approve <id>|reject <id>|cancel]` — 查看和控制工作流程',
       '- `@<员工> <消息>` — 单次指定员工发言（不改变 `/to` 默认目标）',
       '- `/help` — 显示本指令帮助'
     ].join('\n')
@@ -32,7 +32,7 @@ export function formatImHelpText(locale: 'en' | 'zh' | 'zh-Hant' = 'en'): string
       '- `/to <員工>` — 切換預設對話員工（如 `/to $chief`）',
       '- `/stop [員工]` — 中止指定員工正在進行的回覆',
       '- `/model [員工] [模型]` — 查看或切換員工模型',
-      '- `/pipeline [list|run <id>|status|pause|resume|approve <id>|reject <id>|cancel]` — 遠端操控 SOP 產線',
+      '- `/pipeline [list|run <id>|status|pause|resume|approve <id>|reject <id>|cancel]` — 檢視和控制工作流程',
       '- `@<員工> <訊息>` — 單次指定員工發言（不改變 `/to` 預設目標）',
       '- `/help` — 顯示本指令說明'
     ].join('\n')
@@ -46,7 +46,7 @@ export function formatImHelpText(locale: 'en' | 'zh' | 'zh-Hant' = 'en'): string
     '- `/to <bot>` — Switch default target employee (e.g. `/to $chief`)',
     '- `/stop [bot]` — Cancel the active turn on a target employee',
     '- `/model [bot] [spec]` — Inspect or switch employee model (e.g. `claude`, `pelago-direct`, `deepseek/deepseek-chat`)',
-    '- `/pipeline [list|run <id> [key=value ...]|status|pause|resume|approve <id>|reject <id>|cancel]` — Zero-token SOP pipeline remote control',
+    '- `/pipeline [list|run <id> [key=value ...]|status|pause|resume|approve <id>|reject <id>|cancel]` — See and control workflows',
     '- `@<bot> <message>` — Send one message directly to an employee without changing `/to`',
     '- `/help` — Show this command reference'
   ].join('\n')

@@ -109,18 +109,18 @@ export function ZtcEventRuleTrustAlertBar({
           {showCombined
             ? t(
                 'ztc.events.editor.trustGuard.formCombinedAlert',
-                '{{count}} pipeline action(s) require both a trusted local.webhook.* trigger and trusted local tools opt-in or they will be blocked when triggered.',
+                '{{count}} workflow action(s) require both a trusted local.webhook.* trigger and trusted local tools opt-in or they will be blocked when triggered.',
                 { count: summary.missingOptInCount }
               )
             : showMigrateOnly
               ? t(
                   'ztc.events.editor.trustGuard.formMigrateAlert',
-                  '{{count}} tool-enabled pipeline action(s) are paired with untrusted bare topics; switch to local.webhook.* so local scripts can run them.',
+                  '{{count}} tool-enabled workflow action(s) are paired with untrusted bare topics; switch to local.webhook.* so local scripts can run them.',
                   { count: summary.toolCapableRouteCount }
                 )
               : t(
                   'ztc.events.editor.trustGuard.formSummaryAlert',
-                  '{{count}} pipeline action(s) require trusted local tools opt-in or they will fail when triggered.',
+                  '{{count}} workflow action(s) require trusted local tools opt-in or they will fail when triggered.',
                   { count: summary.missingOptInCount }
                 )}
         </span>

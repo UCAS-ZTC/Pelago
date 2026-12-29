@@ -150,7 +150,7 @@ export function PelagoPipelineBlueprintsStrip({
           toast.error(
             err instanceof Error
               ? err.message
-              : t('pelago.pipelines.saveFailed', 'Failed to save pipeline.')
+              : t('pelago.pipelines.saveFailed', 'Failed to save workflow.')
           )
           return
         }
@@ -293,7 +293,7 @@ export function PelagoPipelineBlueprintsStrip({
                 <p className="text-2xs leading-relaxed text-muted-foreground">
                   {t(
                     'pelago.pipelines.composeCustomDesc',
-                    'Set the steps yourself: who goes first, who works at the same time, what gets checked and where you approve. You can also import a pipeline file someone shared.'
+                    'Set the steps yourself: who goes first, who works at the same time, what gets checked and where you approve. You can also import a workflow file someone shared.'
                   )}
                 </p>
               </div>
@@ -312,7 +312,7 @@ export function PelagoPipelineBlueprintsStrip({
                 ) : null}
                 <Button type="button" size="xs" disabled={offline} onClick={onNewPipeline}>
                   <Plus className="size-3" aria-hidden />
-                  <span>{t('pelago.pipelines.newPipeline', 'New Pipeline')}</span>
+                  <span>{t('pelago.pipelines.newPipeline', 'New Workflow')}</span>
                 </Button>
               </div>
             </article>

@@ -201,7 +201,7 @@ export function PelagoPipelineCard({
               checked={pipeline.enabled}
               disabled={disabled}
               onCheckedChange={onToggle}
-              aria-label={t('pelago.pipelines.toggleEnabled', 'Toggle pipeline enabled')}
+              aria-label={t('pelago.pipelines.toggleEnabled', 'Toggle workflow enabled')}
             />
           </div>
         </div>

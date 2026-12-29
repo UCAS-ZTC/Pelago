@@ -20,7 +20,7 @@ const FAILURES: Readonly<Record<string, Words>> = {
   'delegation.failed': ['A delegated task failed', '下级任务失败', '下級任務失敗'],
   'delegation.stalled': ['A delegated task makes no progress', '下级任务没有进展', '下級任務沒有進展'],
   'delegation.escalated': ['An employee asks for help', '下级请求协助', '下級請求協助'],
-  'pipeline.run.failed': ['A pipeline failed', '产线运行失败', '產線執行失敗'],
+  'pipeline.run.failed': ['A workflow failed', '工作流程运行失败', '工作流程執行失敗'],
   'local.pr.checks_finished': [
     'Pull request checks did not pass',
     '代码合并请求的检查没有通过',

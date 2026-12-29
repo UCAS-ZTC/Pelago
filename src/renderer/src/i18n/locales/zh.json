@@ -21370,7 +21370,7 @@
         "clearTerminal": "清空终端并开始新聊天",
         "clearKeepSession": "清除上下文但保留会话",
         "help": "显示可用命令",
-        "pipeline": "查看、启动或控制 SOP 流水线",
+        "pipeline": "查看、启动或控制工作流程",
         "compactSummarize": "总结并压缩对话",
         "compactConversation": "压缩对话",
         "compactContext": "压缩对话上下文",

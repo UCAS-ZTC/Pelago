@@ -97,7 +97,7 @@ export function PelagoUpdateRecoveryToast({
             <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
               {t(
                 'pelago.updateRecovery.subtitle',
-                'Resume interrupted Pelago Direct chats and SOP pipelines where they left off.'
+                'Resume interrupted Pelago Direct chats and workflows where they left off.'
               )}
             </p>
             {errorMessage ? (
@@ -176,7 +176,7 @@ export function PelagoUpdateRecoveryToast({
               >
                 <span className="min-w-0 truncate">
                   <span className="mr-1.5 rounded bg-muted px-1 py-0.5 text-[10px] font-medium text-muted-foreground">
-                    {t('pelago.updateRecovery.pipelineTag', 'Pipeline')}
+                    {t('pelago.updateRecovery.pipelineTag', 'Workflow')}
                   </span>
                   {run.pipelineName || run.pipelineId}
                 </span>

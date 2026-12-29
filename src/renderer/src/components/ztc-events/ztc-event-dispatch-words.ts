@@ -44,7 +44,7 @@ const SUMMARIES: readonly (readonly [RegExp, Words])[] = [
         : t('ztc.events.did.command', 'The command finished.')
   ],
   // The warning, if any, has its own line.
-  [/^Started pipeline "/, (_match, t) => t('ztc.events.did.pipeline', 'The pipeline was started.')]
+  [/^Started pipeline "/, (_match, t) => t('ztc.events.did.pipeline', 'The workflow was started.')]
 ]
 
 const ERRORS: readonly (readonly [RegExp, Words])[] = [

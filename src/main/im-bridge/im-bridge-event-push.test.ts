@@ -57,6 +57,19 @@ describe('messages to the owner’s chat app', () => {
     expect(classifyBuiltInImPush(event('bot.turn.failed', { delegationHandled: true }))).toBeNull()
   })
 
+  it('says Pelago’s own notes in the owner’s language too', () => {
+    const push = classifyBuiltInImPush(
+      event(
+        'delegation.stalled',
+        { title: '写周报' },
+        { error: 'No progress for 30 minutes (timeout 30m).' }
+      ),
+      [],
+      { locale: 'zh' }
+    )
+    expect(push?.body).toBe('**原因**: 已经 30 分钟没有进展（提醒时间为 30 分钟）。')
+  })
+
   it('keeps the commands to answer a waiting workflow', () => {
     const push = classifyBuiltInImPush(
       event('pipeline.run.paused', {

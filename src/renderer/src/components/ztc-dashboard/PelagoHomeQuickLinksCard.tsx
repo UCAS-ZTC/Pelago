@@ -33,7 +33,7 @@ export function PelagoHomeQuickLinksCard({
       id: 'pipelines',
       icon: Workflow,
       wellClass: 'bg-ztc-chart-3/12 text-ztc-chart-3',
-      title: t('pelago.home.bento.quickPipelinesTitle', 'SOP Pipelines'),
+      title: t('pelago.home.bento.quickPipelinesTitle', 'Workflows'),
       desc: t('pelago.home.bento.quickPipelinesDesc', 'Save work you repeat as fixed steps'),
       onClick: () => onOpenOrg('pipelines')
     }

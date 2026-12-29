@@ -98,8 +98,8 @@ export function PelagoPipelineComposerSheet({
         <div className="shrink-0 border-b border-border px-4 py-3 pr-10">
           <SheetTitle>
             {editing
-              ? t('pelago.pipelines.editTitle', 'Edit SOP Pipeline')
-              : t('pelago.pipelines.newTitle', 'New SOP Pipeline')}
+              ? t('pelago.pipelines.editTitle', 'Edit Workflow')
+              : t('pelago.pipelines.newTitle', 'New Workflow')}
           </SheetTitle>
           <SheetDescription>
             {t(

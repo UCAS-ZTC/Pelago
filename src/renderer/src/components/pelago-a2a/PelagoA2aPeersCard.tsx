@@ -182,7 +182,7 @@ export function PelagoA2aPeersCard({
       <p className="text-2xs text-muted-foreground">
         {t(
           'pelago.a2a.peersDesc',
-          'Add other Pelago installations or A2A agents. The cross-team step of an SOP pipeline can then give them work and check the result on this computer.'
+          'Add other Pelago installations or A2A agents. The cross-team step of a workflow can then give them work and check the result on this computer.'
         )}
       </p>
 

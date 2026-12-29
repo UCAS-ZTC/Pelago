@@ -29,7 +29,7 @@ export function CombinedDiffSkippedConflictsEmptyState({
           <div className="text-xs text-muted-foreground">
             {t(
               'auto.components.editor.CombinedDiffViewer.eb5f40e49c',
-              'This diff view excludes unresolved conflicts because the normal two-way diff pipeline is not conflict-safe.'
+              'This diff view excludes unresolved conflicts because the normal two-way diff workflow is not conflict-safe.'
             )}
           </div>
           <div className="text-xs text-muted-foreground">

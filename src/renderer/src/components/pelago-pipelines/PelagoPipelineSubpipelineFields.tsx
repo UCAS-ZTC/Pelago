@@ -120,7 +120,7 @@ export function PelagoPipelineSubpipelineFields({
     <div className="grid grid-cols-1 gap-2 @md:grid-cols-2">
       <div className="flex flex-col gap-1">
         <span className="text-3xs text-muted-foreground">
-          {t('pelago.pipelines.subpipelineIdLabel', 'Target Pipeline ID')}
+          {t('pelago.pipelines.subpipelineIdLabel', 'Target Workflow ID')}
         </span>
         {candidates.length > 0 ? (
           <Select

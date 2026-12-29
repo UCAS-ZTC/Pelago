@@ -19,34 +19,34 @@ type GateRetryCopy = {
 
 const GATE_COPY: Record<ImBridgeLocale, GateRetryCopy> = {
   en: {
-    expired: 'This pipeline gate approval has already been handled or expired.',
-    notWaiting: (r) => `Pipeline \`${r}\` is not currently waiting at a gate.`,
-    staleCard: 'This approval card is outdated; the pipeline has already moved on.',
-    approved: (r) => `✅ Approved gate with your note and resumed pipeline \`${r}\`.`,
-    submitFailed: (d) => `Gate submission failed: ${d}`,
-    retried: (r) => `✅ Resumed and retried pipeline \`${r}\` with your revision note.`,
-    notResumable: (r) => `Pipeline \`${r}\` cannot be resumed from this gate card.`,
-    resumeFailed: (d) => `Failed to resume pipeline: ${d}`
+    expired: 'This approval has already been handled or has expired.',
+    notWaiting: (r) => `Workflow run \`${r}\` is not waiting for a decision now.`,
+    staleCard: 'This card is out of date; the workflow has already moved on.',
+    approved: (r) => `✅ Approved with your note. The workflow continues (\`${r}\`).`,
+    submitFailed: (d) => `Your decision could not be sent: ${d}`,
+    retried: (r) => `✅ The workflow does the step again with your note (\`${r}\`).`,
+    notResumable: (r) => `Workflow run \`${r}\` cannot be continued from this card.`,
+    resumeFailed: (d) => `The workflow could not continue: ${d}`
   },
   zh: {
-    expired: '该流水线门禁审批已处理或已过期。',
-    notWaiting: (r) => `流水线 \`${r}\` 当前未处于等待门禁状态。`,
-    staleCard: '该审批卡片已过时，流水线已进入后续阶段。',
-    approved: (r) => `✅ 已附带你的意见通过门禁并继续流水线 \`${r}\`。`,
-    submitFailed: (d) => `门禁提交失败：${d}`,
-    retried: (r) => `✅ 已按你的意见恢复并重跑流水线 \`${r}\`。`,
-    notResumable: (r) => `流水线 \`${r}\` 当前不可通过门禁卡片恢复。`,
-    resumeFailed: (d) => `流水线恢复失败：${d}`
+    expired: '这项审批已经处理过，或已过期。',
+    notWaiting: (r) => `工作流程 \`${r}\` 现在没有在等你决定。`,
+    staleCard: '这张卡片已过时，工作流程已经往下走了。',
+    approved: (r) => `✅ 已带着你的意见批准，工作流程继续进行（\`${r}\`）。`,
+    submitFailed: (d) => `你的决定没有提交成功：${d}`,
+    retried: (r) => `✅ 工作流程会按你的意见重做这一步（\`${r}\`）。`,
+    notResumable: (r) => `工作流程 \`${r}\` 不能从这张卡片继续。`,
+    resumeFailed: (d) => `工作流程没能继续：${d}`
   },
   'zh-Hant': {
-    expired: '該產線門禁審批已處理或已過期。',
-    notWaiting: (r) => `產線 \`${r}\` 目前未處於等待門禁狀態。`,
-    staleCard: '該審批卡片已過時，產線已進入後續階段。',
-    approved: (r) => `✅ 已附帶你的意見通過門禁並繼續產線 \`${r}\`。`,
-    submitFailed: (d) => `門禁提交失敗：${d}`,
-    retried: (r) => `✅ 已依你的意見恢復並重跑產線 \`${r}\`。`,
-    notResumable: (r) => `產線 \`${r}\` 目前無法透過門禁卡片恢復。`,
-    resumeFailed: (d) => `產線恢復失敗：${d}`
+    expired: '這項審批已經處理過，或已過期。',
+    notWaiting: (r) => `工作流程 \`${r}\` 現在沒有在等你決定。`,
+    staleCard: '這張卡片已過時，工作流程已經往下走了。',
+    approved: (r) => `✅ 已帶著你的意見批准，工作流程繼續進行（\`${r}\`）。`,
+    submitFailed: (d) => `你的決定沒有提交成功：${d}`,
+    retried: (r) => `✅ 工作流程會依你的意見重做這一步（\`${r}\`）。`,
+    notResumable: (r) => `工作流程 \`${r}\` 不能從這張卡片繼續。`,
+    resumeFailed: (d) => `工作流程沒能繼續：${d}`
   }
 }
 

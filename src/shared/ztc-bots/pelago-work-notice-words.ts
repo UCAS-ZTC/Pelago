@@ -16,7 +16,7 @@ export function pelagoWorkHeadingWord(heading: PelagoWorkHeading, t: Say): strin
     case 'work-assigned':
       return t('pelago.workNotice.assigned', 'New task')
     case 'work-step':
-      return t('pelago.workNotice.step', 'Pipeline step')
+      return t('pelago.workNotice.step', 'Workflow step')
     case 'work-check':
       return t('pelago.workNotice.check', 'Checks failed')
     case 'work-event':

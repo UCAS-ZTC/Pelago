@@ -65,7 +65,7 @@ function labelDispatchActionKind(
     case 'notify_im':
       return t('ztc.events.trace.actionKind.notify_im', 'Message you')
     case 'run_pipeline':
-      return t('ztc.events.trace.actionKind.run_pipeline', 'Run SOP Pipeline')
+      return t('ztc.events.trace.actionKind.run_pipeline', 'Run Workflow')
     case 'guard':
       return t('ztc.events.trace.actionKind.guard', 'Automatic stop')
   }
@@ -373,7 +373,7 @@ export function ZtcEventTraceSheet({
                                 >
                                   <ExternalLink className="size-3" aria-hidden />
                                   <span>
-                                    {t('ztc.events.trace.openPipelineRun', 'Open Pipeline Run')}
+                                    {t('ztc.events.trace.openPipelineRun', 'Open Workflow Run')}
                                   </span>
                                 </Button>
                               </div>

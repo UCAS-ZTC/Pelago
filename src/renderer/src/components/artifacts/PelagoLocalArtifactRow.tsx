@@ -33,7 +33,7 @@ function producerKindLabel(kind: PelagoArtifactProducerKind, t: Translate): stri
     case 'bot_cli':
       return t('pelago.artifacts.producerBot', 'Employee')
     case 'pipeline_step':
-      return t('pelago.artifacts.producerPipeline', 'Pipeline')
+      return t('pelago.artifacts.producerPipeline', 'Workflow')
     case 'a2a_remote':
       return t('pelago.artifacts.producerRemote', 'Remote A2A')
     case 'user_manual':

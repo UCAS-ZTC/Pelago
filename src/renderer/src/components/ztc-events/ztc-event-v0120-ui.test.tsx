@@ -228,7 +228,7 @@ describe('Pelago v0.1.20 Event Rules & Local Webhook UI Fixes', () => {
       <ZtcEventTraceSheet correlationId="corr-1" onClose={() => {}} />
     )
     await waitFor(() => expect(screen.getByText(/Untrusted event source/i)).toBeTruthy())
-    fireEvent.click(screen.getByRole('button', { name: /Open Pipeline Run/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Open Workflow Run/i }))
     expect(consumeFocusedPipelineRun()).toBe('run-abc-123')
     r1.unmount()
 

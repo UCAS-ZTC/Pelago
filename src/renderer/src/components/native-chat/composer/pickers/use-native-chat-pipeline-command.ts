@@ -135,7 +135,7 @@ export function useNativeChatPipelineCommand(args: {
         setNotice(
           translate(
             'pelago.pipelines.slashTextOnly',
-            'Pipeline commands take text only. Remove attachments and try again.'
+            'Workflow commands take text only. Remove attachments and try again.'
           )
         )
         return true
@@ -172,10 +172,10 @@ export function useNativeChatPipelineCommand(args: {
               pipelines.length > 0
                 ? translate(
                     'pelago.pipelines.slashListSummary',
-                    '{{pipelines}} SOP pipeline(s) · {{runs}} recent run(s)',
+                    '{{pipelines}} workflow(s) · {{runs}} recent run(s)',
                     { pipelines: pipelines.length, runs: runs.length }
                   )
-                : translate('pelago.pipelines.empty', 'No SOP pipelines configured yet.')
+                : translate('pelago.pipelines.empty', 'No workflows configured yet.')
             )
             return
           }
@@ -190,16 +190,16 @@ export function useNativeChatPipelineCommand(args: {
               ? [exact]
               : pipelines.filter((p) => p.name.trim().toLowerCase() === selector.toLowerCase())
             if (byName.length === 0) {
-              reportError(translate('pelago.pipelines.slashNotFound', 'Pipeline not found: {{id}}', { id: sanitizePipelineInlineText(selector, 64) }))
+              reportError(translate('pelago.pipelines.slashNotFound', 'Workflow not found: {{id}}', { id: sanitizePipelineInlineText(selector, 64) }))
               return
             }
             if (byName.length > 1) {
-              reportError(translate('pelago.pipelines.slashAmbiguous', 'Multiple pipelines match "{{id}}". Use exact pipeline ID.', { id: sanitizePipelineInlineText(selector, 64) }))
+              reportError(translate('pelago.pipelines.slashAmbiguous', 'Multiple workflows match "{{id}}". Use exact workflow ID.', { id: sanitizePipelineInlineText(selector, 64) }))
               return
             }
             const targetDef = byName[0]!
             if (!targetDef.enabled) {
-              reportError(translate('pelago.pipelines.slashDisabled', 'Pipeline "{{name}}" is disabled.', { name: sanitizePipelineInlineText(targetDef.name, 64) }))
+              reportError(translate('pelago.pipelines.slashDisabled', 'Workflow "{{name}}" is disabled.', { name: sanitizePipelineInlineText(targetDef.name, 64) }))
               return
             }
             const { run } = await startPelagoPipelineRun({
@@ -219,7 +219,7 @@ export function useNativeChatPipelineCommand(args: {
             const { run } = await getPelagoPipelineRun(parsed.runId)
             if (!run) {
               reportError(
-                translate('pelago.pipelines.slashRunNotFound', 'Pipeline run not found: {{id}}', {
+                translate('pelago.pipelines.slashRunNotFound', 'Workflow run not found: {{id}}', {
                   id: sanitizePipelineInlineText(parsed.runId, 48)
                 })
               )
@@ -236,7 +236,7 @@ export function useNativeChatPipelineCommand(args: {
           if (parsed.action === 'pause') {
             const { run } = await pausePelagoPipelineRun(parsed.runId)
             if (!run) {
-              reportError(translate('pelago.pipelines.slashRunNotFound', 'Pipeline run not found: {{id}}', { id: safeId }))
+              reportError(translate('pelago.pipelines.slashRunNotFound', 'Workflow run not found: {{id}}', { id: safeId }))
             } else {
               toast.info(translate('pelago.pipelines.slashPaused', 'Paused {{id}}', { id: sanitizePipelineInlineText(run.runId, 48) }))
             }
@@ -245,7 +245,7 @@ export function useNativeChatPipelineCommand(args: {
           if (parsed.action === 'resume') {
             const { run } = await resumePelagoPipelineRun(parsed.runId, parsed.note)
             if (!run) {
-              reportError(translate('pelago.pipelines.slashRunNotFound', 'Pipeline run not found: {{id}}', { id: safeId }))
+              reportError(translate('pelago.pipelines.slashRunNotFound', 'Workflow run not found: {{id}}', { id: safeId }))
             } else {
               toast.success(translate('pelago.pipelines.slashResumed', 'Resumed {{id}}', { id: sanitizePipelineInlineText(run.runId, 48) }))
             }
@@ -255,7 +255,7 @@ export function useNativeChatPipelineCommand(args: {
             const decision = parsed.action === 'approve' ? 'approved' : 'rejected'
             const { run } = await decidePelagoPipelineGate(parsed.runId, decision, parsed.note)
             if (!run) {
-              reportError(translate('pelago.pipelines.slashRunNotFound', 'Pipeline run not found: {{id}}', { id: safeId }))
+              reportError(translate('pelago.pipelines.slashRunNotFound', 'Workflow run not found: {{id}}', { id: safeId }))
             } else {
               const id = sanitizePipelineInlineText(run.runId, 48)
               toast.success(
@@ -269,14 +269,14 @@ export function useNativeChatPipelineCommand(args: {
           if (parsed.action === 'cancel') {
             const { run } = await cancelPelagoPipelineRun(parsed.runId)
             if (!run) {
-              reportError(translate('pelago.pipelines.slashRunNotFound', 'Pipeline run not found: {{id}}', { id: safeId }))
+              reportError(translate('pelago.pipelines.slashRunNotFound', 'Workflow run not found: {{id}}', { id: safeId }))
             } else {
               toast.info(translate('pelago.pipelines.slashCanceled', 'Canceled {{id}}', { id: sanitizePipelineInlineText(run.runId, 48) }))
             }
           }
         } catch (err) {
           const msg = sanitizePipelineInlineText(err instanceof Error ? err.message : String(err), 180)
-          reportError(translate('pelago.pipelines.slashFailed', 'Pipeline command failed: {{error}}', { error: msg }))
+          reportError(translate('pelago.pipelines.slashFailed', 'Workflow command failed: {{error}}', { error: msg }))
         }
       })()
       return true

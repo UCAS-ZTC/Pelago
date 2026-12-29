@@ -188,7 +188,7 @@ export function PelagoPipelineEvalDialog({
             toast.error(
               t(
                 'pelago.pipelines.evalApplyNoMatches',
-                'No matching agent steps were updated. Check governance approvals or pipeline steps.'
+                'No matching agent steps were updated. Check governance approvals or workflow steps.'
               )
             )
             return
@@ -210,7 +210,7 @@ export function PelagoPipelineEvalDialog({
                 )
               : t(
                   'pelago.pipelines.evalAppliedMulti',
-                  'Applied candidate model to {{n}} step(s) across {{p}} pipeline(s): {{nodes}}',
+                  'Applied candidate model to {{n}} step(s) across {{p}} workflow(s): {{nodes}}',
                   {
                     n: updatedLabels.length,
                     p: updatedPipelinesCount,
@@ -364,7 +364,7 @@ export function PelagoPipelineEvalDialog({
               onClick={() => void handleApplyEval()}
             >
               <CheckCircle2 className="size-3.5 text-[var(--status-success)]" aria-hidden />
-              {t('pelago.pipelines.evalApplyBtn', 'Apply Model to Pipeline')}
+              {t('pelago.pipelines.evalApplyBtn', 'Apply Model to Workflow')}
             </Button>
           ) : null}
           <Button

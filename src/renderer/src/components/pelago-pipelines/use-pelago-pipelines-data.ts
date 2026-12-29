@@ -51,7 +51,7 @@ export function usePelagoPipelinesData(options?: {
     activeHostIdRef.current = hostId
   }, [hostId])
 
-  const loadFailedLabel = t('pelago.pipelines.loadFailed', 'Failed to load SOP pipelines.')
+  const loadFailedLabel = t('pelago.pipelines.loadFailed', 'Failed to load workflows.')
 
   const refresh = useCallback(async () => {
     if (!enabled) {

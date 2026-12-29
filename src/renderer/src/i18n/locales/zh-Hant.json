@@ -22089,7 +22089,7 @@
         "clearTerminal": "清空終端機並開始新聊天",
         "clearKeepSession": "清除上下文並保留工作階段",
         "help": "顯示可用指令",
-        "pipeline": "檢視、啟動或控制 SOP 流水線",
+        "pipeline": "檢視、啟動或控制工作流程",
         "compactSummarize": "產生摘要並壓縮對話",
         "compactConversation": "壓縮對話",
         "compactContext": "壓縮對話上下文",

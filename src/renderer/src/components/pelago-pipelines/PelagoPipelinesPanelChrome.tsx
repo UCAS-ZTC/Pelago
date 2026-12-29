@@ -28,7 +28,7 @@ export function PelagoPipelinesToolbar({
   return (
     <div
       role="toolbar"
-      aria-label={t('pelago.pipelines.title', 'SOP Pipelines')}
+      aria-label={t('pelago.pipelines.title', 'Workflows')}
       className="flex flex-wrap items-center justify-between gap-2"
     >
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -74,7 +74,7 @@ export function PelagoPipelinesToolbar({
         </Button>
         <Button type="button" size="xs" disabled={offline} onClick={onNewPipeline}>
           <Plus className="size-3" aria-hidden />
-          {t('pelago.pipelines.newPipeline', 'New Pipeline')}
+          {t('pelago.pipelines.newPipeline', 'New Workflow')}
         </Button>
       </div>
     </div>
@@ -98,12 +98,12 @@ export function PelagoPipelinesEmptyCard({
       </div>
       <div className="space-y-1">
         <div className="text-sm font-semibold tracking-tight text-foreground">
-          {t('pelago.pipelines.emptyTitle', 'No SOP pipelines yet')}
+          {t('pelago.pipelines.emptyTitle', 'No workflows yet')}
         </div>
         <p className="mx-auto max-w-[46ch] text-xs leading-relaxed text-muted-foreground">
           {t(
             'pelago.pipelines.emptyDesc',
-            'An SOP pipeline splits a job into steps for your employees to follow. Use a template or build your own.'
+            'A workflow splits a job into steps for your employees to follow. Use a template or build your own.'
           )}
         </p>
       </div>
@@ -114,7 +114,7 @@ export function PelagoPipelinesEmptyCard({
         </Button>
         <Button type="button" size="xs" disabled={offline} onClick={onNewPipeline}>
           <Plus className="size-3" aria-hidden />
-          {t('pelago.pipelines.newPipeline', 'New Pipeline')}
+          {t('pelago.pipelines.newPipeline', 'New Workflow')}
         </Button>
       </div>
     </div>

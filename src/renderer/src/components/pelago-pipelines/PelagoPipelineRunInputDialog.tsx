@@ -259,7 +259,7 @@ export function PelagoPipelineRunInputDialog({
                   <span>
                     {t(
                       'pelago.pipelines.runWorkspaceRequiredHint',
-                      'This pipeline needs a code repository or a folder. Employees change a separate copy, not your original files.'
+                      'This workflow needs a code repository or a folder. Employees change a separate copy, not your original files.'
                     )}
                   </span>
                 </div>
@@ -272,7 +272,7 @@ export function PelagoPipelineRunInputDialog({
                       )
                     : t(
                         'pelago.pipelines.runWorkspaceHint',
-                        'Used when the pipeline saves files or runs check commands. If you choose none, files go to the shared exports folder (_shared/exports/).'
+                        'Used when the workflow saves files or runs check commands. If you choose none, files go to the shared exports folder (_shared/exports/).'
                       )}
                 </p>
               )}

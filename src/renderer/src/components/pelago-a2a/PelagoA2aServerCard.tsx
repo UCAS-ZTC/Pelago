@@ -181,7 +181,7 @@ export function PelagoA2aServerCard({
           <p className="mt-0.5 text-2xs text-muted-foreground">
             {t(
               'pelago.a2a.serverDesc',
-              'Publish read-only direct_http SOP pipelines as standard A2A v0.2.5 skills. External callers run strictly sandboxed (actsForOwner=false).'
+              'Publish read-only direct_http workflows as standard A2A v0.2.5 skills. External callers run strictly sandboxed (actsForOwner=false).'
             )}
           </p>
         </div>
@@ -315,7 +315,7 @@ export function PelagoA2aServerCard({
           <p className="text-3xs text-muted-foreground">
             {t(
               'pelago.a2a.noPipelines',
-              'Create a direct_http SOP pipeline first to publish it as an A2A skill.'
+              'Create a direct_http workflow first to publish it as an A2A skill.'
             )}
           </p>
         ) : (
@@ -328,11 +328,11 @@ export function PelagoA2aServerCard({
                   ? !p.enabled
                     ? t(
                         'pelago.a2a.skillDisabledReason',
-                        'Not published on Agent Card: this pipeline is currently disabled.'
+                        'Not published on Agent Card: this workflow is currently disabled.'
                       )
                     : t(
                         'pelago.a2a.skillUnsafeReason',
-                        'Not published on Agent Card: A2A skills must be enabled, read-only direct_http pipelines with no shell gates, sinks, file extraction, tool sessions, or remote A2A hops.'
+                        'Not published on Agent Card: A2A skills must be enabled, read-only direct_http workflows with no shell gates, sinks, file extraction, tool sessions, or remote A2A hops.'
                       )
                   : null
               const buttonEl = (

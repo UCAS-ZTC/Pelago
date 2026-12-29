@@ -50,7 +50,7 @@ export function PelagoDashboardPageHeader({
             : isIntegrations
               ? t('ztc.hub.integrationsTitle', 'Tools & Integrations')
               : isPipelines
-                ? t('pelago.pipelines.title', 'SOP Pipelines')
+                ? t('pelago.pipelines.title', 'Workflows')
                 : t('ztc.hub.eventsTitle', 'Events & Local Webhook')
       }
       count={isHome && cardCount > 0 ? filteredCardCount : undefined}

@@ -209,7 +209,7 @@ function PelagoPipelinesWorkspace({
         <p className="mx-auto max-w-[68ch] leading-relaxed">
           {t(
             'pelago.pipelines.legacyHostUnsupported',
-            'This remote host is running an older version without SOP Pipelines support. Upgrade the host to enable Pipelines.'
+            'This remote host is running an older version without Workflows support. Upgrade the host to enable Workflows.'
           )}
         </p>
       </div>
@@ -268,7 +268,7 @@ function PelagoPipelinesWorkspace({
               <span>
                 {t(
                   'pelago.pipelines.offlineBanner',
-                  'Host is currently offline. Reconnect to start, edit, or approve SOP pipeline runs.'
+                  'Host is currently offline. Reconnect to start, edit, or approve workflow runs.'
                 )}
               </span>
             </div>

@@ -253,7 +253,7 @@ export function PelagoMemorySuggestionsBar({
             <p className="text-2xs text-muted-foreground">
               {t(
                 'ztc.shared.memory.suggestionsDesc',
-                'Pelago looks for things worth remembering in your Feishu or Telegram instructions, accepted tasks, finished pipelines and war-room conclusions. Nothing is saved until you approve it; notes for one department can also be approved by its manager.'
+                'Pelago looks for things worth remembering in your Feishu or Telegram instructions, accepted tasks, finished workflows and war-room conclusions. Nothing is saved until you approve it; notes for one department can also be approved by its manager.'
               )}
             </p>
           </div>

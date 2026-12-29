@@ -75,7 +75,7 @@ export function PelagoPipelineBlueprintDeployDialog({
           <DialogDescription>
             {t(
               'pelago.pipelines.bpDialogDesc',
-              'Pelago has picked an employee for each role. Change them if you like, then create or run the pipeline.'
+              'Pelago has picked an employee for each role. Change them if you like, then create or run the workflow.'
             )}
           </DialogDescription>
         </DialogHeader>

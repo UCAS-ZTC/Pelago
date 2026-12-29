@@ -200,7 +200,7 @@ export function usePelagoStarterPipelinesRunner({
             toast.error(
               err instanceof Error
                 ? err.message
-                : t('pelago.home.starterPipelines.startFailed', 'Could not start the pipeline.')
+                : t('pelago.home.starterPipelines.startFailed', 'Could not start the workflow.')
             )
           }
         }

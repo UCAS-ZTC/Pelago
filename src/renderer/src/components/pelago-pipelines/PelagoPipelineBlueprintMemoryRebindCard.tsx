@@ -34,7 +34,7 @@ export function PelagoPipelineBlueprintCapabilityCard({
   }
   if (parsed.hasSubpipeline) {
     notices.push(
-      t('pelago.pipelines.importCapabilitySubpipeline', 'Invokes local subpipeline(s): {{ids}}', {
+      t('pelago.pipelines.importCapabilitySubpipeline', 'Invokes local sub-workflow(s): {{ids}}', {
         ids: parsed.subpipelineIds.join(', ')
       })
     )

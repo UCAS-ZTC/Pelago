@@ -184,7 +184,7 @@ export function PelagoPipelineComposerMeta({
     <div className="grid grid-cols-1 gap-2 rounded-xl border bg-muted/20 p-3 @md:grid-cols-2">
       <label className="flex flex-col gap-1 @md:col-span-2">
         <span className="text-3xs font-medium text-muted-foreground">
-          {t('pelago.pipelines.nameLabel', 'Pipeline Name')}
+          {t('pelago.pipelines.nameLabel', 'Workflow Name')}
         </span>
         <Input
           density="compact"

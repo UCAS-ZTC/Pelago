@@ -131,7 +131,7 @@ export function ZtcEventRouteActionPill({
     )
   }
   if (action.kind === 'run_pipeline') {
-    const label = t('pelago.events.flow.startPipeline', 'Run an SOP pipeline')
+    const label = t('pelago.events.flow.startPipeline', 'Run a workflow')
     return (
       <span className={baseClass} title={action.pipelineId}>
         <Workflow className="size-3 shrink-0 text-primary" aria-hidden />

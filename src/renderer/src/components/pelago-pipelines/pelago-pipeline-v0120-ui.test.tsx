@@ -161,10 +161,10 @@ describe('Pelago v0.1.20 SOP Pipeline UI Fixes', () => {
 
     // Wait for reports; newest failed report is shown initially, so Apply button is absent until selecting older passing report.
     await waitFor(() => expect(screen.getByText(/eval-failed-new/)).toBeTruthy())
-    expect(screen.queryByRole('button', { name: /Apply Model to Pipeline/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Apply Model to Workflow/i })).toBeNull()
 
     fireEvent.click(screen.getByRole('tab', { name: /eval-pass-ol/i }))
-    expect(screen.getByRole('button', { name: /Apply Model to Pipeline/i })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Apply Model to Workflow/i })).toBeTruthy()
     expect(screen.getByText(/Lexical · Numeric · Polarity/i)).toBeTruthy()
   })
 

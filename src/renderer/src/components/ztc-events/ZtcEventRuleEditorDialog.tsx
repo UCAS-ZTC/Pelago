@@ -80,7 +80,7 @@ export function ZtcEventRuleEditorDialog({
       } else {
         setPipelines([])
         setPipelinesLoaded(false)
-        failures.push(t('ztc.events.editor.pipelinesLoadFailed', 'SOP pipelines'))
+        failures.push(t('ztc.events.editor.pipelinesLoadFailed', 'workflows'))
       }
       if (failures.length > 0) {
         setDepsError(

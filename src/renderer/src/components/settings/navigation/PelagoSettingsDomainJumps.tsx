@@ -96,7 +96,7 @@ function buildDomainJumpEntries(
     },
     {
       id: 'jump-hub-pipelines',
-      title: t('pelago.settings.search.pipelinesTitle', 'SOP Pipelines'),
+      title: t('pelago.settings.search.pipelinesTitle', 'Workflows'),
       domainLabel: hubLabel,
       icon: Workflow,
       keywords: ['sop', 'pipeline', 'pipelines', 'workflow', '产线', '流水线', '自动化', '產線', '流水線', '自動化'],

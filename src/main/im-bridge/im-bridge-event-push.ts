@@ -7,6 +7,7 @@ import {
 } from '../../shared/im-bridge/im-bridge-schemas'
 import { sliceAtCodeUnitLimit } from '../../shared/text/surrogate-safe-text-slice'
 import type { PelagoDigestLocale } from '../../shared/ztc-bots/pelago-operating-digest-rpc'
+import { pelagoSystemNoteText } from '../../shared/ztc-bots/pelago-system-note'
 import type { ZtcEventEnvelope } from '../../shared/ztc-events/ztc-event-types'
 import { collectActiveModelFabricVaultSecrets } from '../pelago-direct/pelago-direct-model-catalog'
 import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanitizer'
@@ -124,7 +125,7 @@ export function classifyBuiltInImPush(
       toggle: 'failFastAlerts',
       severity: problem === 'delegation.stalled' ? 'warning' : 'critical',
       title: named(words.problems[problem], name),
-      body: line(words.reason, longText(reason, 600))
+      body: line(words.reason, longText(pelagoSystemNoteText(reason, locale), 600))
     }
   }
   if (event.type === 'pipeline.run.completed') {

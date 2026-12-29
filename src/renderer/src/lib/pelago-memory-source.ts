@@ -24,7 +24,7 @@ export function memorySourceWords(source: string, t: Translate): string {
   }
   const pipeline = PIPELINE_RE.exec(label)?.[1]
   if (pipeline) {
-    return t('ztc.org.memorySource.pipeline', 'Pipeline: {{name}}', { name: pipeline })
+    return t('ztc.org.memorySource.pipeline', 'Workflow: {{name}}', { name: pipeline })
   }
   const group = GROUP_RE.exec(label)?.[1]
   return group ? t('ztc.org.memorySource.group', 'Group chat {{name}}', { name: group }) : source

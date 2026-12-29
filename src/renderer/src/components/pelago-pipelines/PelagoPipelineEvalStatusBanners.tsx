@@ -157,7 +157,7 @@ export function PelagoPipelineEvalRunPicker({
           <p className="text-2xs text-muted-foreground">
             {t(
               'pelago.pipelines.evalNoCompletedRuns',
-              'Complete at least one production run of this pipeline first.'
+              'Complete at least one production run of this workflow first.'
             )}
           </p>
         ) : (

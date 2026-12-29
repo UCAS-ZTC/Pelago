@@ -74,7 +74,7 @@ export function PelagoImBridgeOverviewCard({
       <p className="max-w-[74ch] text-2xs leading-relaxed text-muted-foreground">
         {t(
           'pelago.imBridge.overview.desc',
-          'Control your Pelago company directly from Feishu or Telegram 1-on-1 DMs using official outbound connections — supporting bidirectional image/PDF/Office attachments, restart-safe long-task replies, interactive multi-select & free-text Q&A, pipeline gate approvals, and AI executive morning briefings.'
+          'Control your Pelago company directly from Feishu or Telegram 1-on-1 DMs using official outbound connections — supporting bidirectional image/PDF/Office attachments, restart-safe long-task replies, interactive multi-select & free-text Q&A, workflow gate approvals, and AI executive morning briefings.'
         )}
       </p>
 
@@ -94,7 +94,7 @@ export function PelagoImBridgeOverviewCard({
         <Badge variant="outline">
           <ListChecks className="size-3 shrink-0 text-primary" aria-hidden />
           <span>
-            {t('pelago.imBridge.overview.capInteractive', 'Multi-Select, Free-Text & Pipeline Gates')}
+            {t('pelago.imBridge.overview.capInteractive', 'Multi-Select, Free-Text & Workflow Gates')}
           </span>
         </Badge>
         <Badge variant="outline">
