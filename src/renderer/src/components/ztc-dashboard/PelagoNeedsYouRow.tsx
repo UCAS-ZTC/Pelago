@@ -26,6 +26,7 @@ import { PelagoAllowAddressButton } from '@/components/pelago-org/PelagoAllowAdd
 import { approvalAddressEffect, approvalMatterEffect } from '@/components/pelago-org/pelago-approval-copy'
 import { isGovernanceProposalIrreversible } from '@/components/pelago-org/pelago-governance-format'
 import { workflowGateAsk } from '@/components/pelago-org/pelago-workflow-gate-ask'
+import { companyToolAsk } from '@/components/pelago-org/pelago-company-tool-ask'
 import type { PelagoApprovalScope } from '@/components/pelago-org/pelago-org-client'
 import {
   extractStagedWritePreview,
@@ -104,6 +105,9 @@ export function PelagoNeedsYouRow({
   // Its notes do not fit in this row; they are approved where all of them can be read.
   const hasUnseenNotes =
     item.kind === 'approval' && memoryNotesOfProposal(item.proposal).length > 1
+  // Where its password goes has to be read first, too.
+  const tool = item.kind === 'approval' ? companyToolAsk(item.proposal, t) : null
+  const isReadFirst = hasUnseenNotes || tool !== null
   const hasStagedDiffApproval =
     item.kind === 'approval' && extractStagedWritePreview(item.proposal).length > 0
 
@@ -246,17 +250,19 @@ export function PelagoNeedsYouRow({
             <Button
               type="button"
               size="xs"
-              variant={hasUnseenNotes ? 'default' : 'secondary'}
+              variant={isReadFirst ? 'default' : 'secondary'}
               disabled={busy}
               onClick={() => onActivate()}
             >
               <span>
                 {hasUnseenNotes
                   ? t('ztc.org.memoryNotes.choose', 'Read and choose')
-                  : t('pelago.briefing.needsYou.inspect', 'Inspect')}
+                  : tool
+                    ? t('pelago.companyTool.sheet.look', 'Look and decide')
+                    : t('pelago.briefing.needsYou.inspect', 'Inspect')}
               </span>
             </Button>
-            {hasUnseenNotes ? null : (
+            {isReadFirst ? null : (
               <Button
                 type="button"
                 size="xs"
@@ -307,7 +313,7 @@ export function PelagoNeedsYouRow({
               onClick={() => onDecideProposal(item.proposal.proposalId, 'rejected', item.screenAskId)}
             >
               <X className="size-3" aria-hidden />
-              <span>{gate?.reject ?? t('ztc.org.proposals.reject', 'Reject')}</span>
+              <span>{gate?.reject ?? tool?.reject ?? t('ztc.org.proposals.reject', 'Reject')}</span>
             </Button>
           </>
         ) : item.kind === 'external-cli-ask' && onResolveExternalCliAsk ? (

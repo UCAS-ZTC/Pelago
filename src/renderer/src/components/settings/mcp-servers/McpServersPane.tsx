@@ -38,6 +38,7 @@ import {
 } from './mcp-server-words'
 import { McpAddServerRow, McpDiscoveredRow, McpServerListRow } from './McpServerRows'
 import { McpServerSignInDialog, type McpSignInServer } from './McpServerSignInDialog'
+import { AddCompanyToolDialog } from '../bots/ztc-shared/company-tool/AddCompanyToolDialog'
 import { McpServersAddDialog } from './McpServersAddDialog'
 import { McpEmptyHost } from './McpEmptyHost'
 import { showMcpServerChangeToast } from './mcp-server-change-toast'

@@ -7,6 +7,7 @@ import { isScreenAskConflictRpcError } from '@/runtime/rpc/calls/runtime-rpc-res
 import { computeScreenAskIdForProposal } from '../../../../shared/approvals/screen-ask-id'
 import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import { memoryNotesOfProposal } from '../../../../shared/ztc-bots/pelago-memory-notes'
+import { companyToolAsk } from './pelago-company-tool-ask'
 import { workflowGateAsk } from './pelago-workflow-gate-ask'
 import {
   decidePelagoProposal,
@@ -76,7 +77,7 @@ export function usePelagoProposalDecisions(
             })
           }
           const notes = memoryNotesOfProposal(proposal)
-          const gate = workflowGateAsk(proposal, t)
+          const gate = workflowGateAsk(proposal, t) ?? companyToolAsk(proposal, t)
           toast.success(
             gate
               ? decision === 'rejected'

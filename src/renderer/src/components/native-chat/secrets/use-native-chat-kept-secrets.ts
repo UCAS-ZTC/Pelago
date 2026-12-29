@@ -11,7 +11,7 @@ import {
   type FoundSecret
 } from '@/lib/kept-secrets/kept-secret-mark'
 import { useLatestHandler } from '@/lib/use-latest-handler'
-import { findSecrets } from '../../../../../shared/ztc-bots/pelago-secret-find'
+import { findSecretsInAnyLength as findSecrets } from '@/lib/kept-secrets/find-secrets-in-any-length'
 import type { NativeChatComposerNotice } from '../composer/controls/native-chat-composer-notice'
 import type { NativeChatComposerInput } from '../composer/editor/native-chat-composer-input'
 import type { NativeChatComposerSendIntent } from '../composer/submit/native-chat-composer-send-intent'

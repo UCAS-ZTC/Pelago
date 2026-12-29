@@ -1,6 +1,6 @@
 // Changes the text of the message box through its editor, so the chips and pictures around a secret stay.
 import { secretsOf } from '@/lib/kept-secrets/kept-secret-mark'
-import { findSecrets } from '../../../../../shared/ztc-bots/pelago-secret-find'
+import { findSecretsInAnyLength as findSecrets } from '@/lib/kept-secrets/find-secrets-in-any-length'
 import type { NativeChatComposerInput } from '../composer/editor/native-chat-composer-input'
 import { NATIVE_CHAT_PASTED_TEXT_TOKEN } from '../paste/native-chat-pasted-text-reference'
 import type { KeptInDraft, KeptSecretsState } from './native-chat-kept-secrets-state'

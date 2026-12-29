@@ -9,12 +9,14 @@ import { parsePelagoApprovalPayload } from '../../../../shared/ztc-bots/pelago-a
 import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import { memoryNotesOfProposal } from '../../../../shared/ztc-bots/pelago-memory-notes'
 import { PelagoAllowAddressButton } from './PelagoAllowAddressButton'
+import { PelagoCompanyToolSheet } from './PelagoCompanyToolSheet'
 import { PelagoMemoryNotesChoice } from './PelagoMemoryNotesChoice'
 import {
   extractStagedWritePreview,
   PelagoStagedWriteDiffPreview
 } from './PelagoStagedWriteDiffPreview'
 import { approvalModelChange, describeApproval } from './pelago-approval-copy'
+import { companyToolAsk } from './pelago-company-tool-ask'
 import {
   extractExecutionProposalPreview,
   formatGovernanceDateTime,
@@ -71,6 +73,18 @@ export function PelagoApprovalRequestRow({
   const [leftOut, setLeftOut] = useState<ReadonlySet<number>>(() => new Set())
   const rootRef = useMarkApprovalSeen(item.proposalId)
   const busy = busyDecision !== null
+  const tool = companyToolAsk(item, t)
+  if (tool) {
+    return (
+      <PelagoCompanyToolSheet
+        item={item}
+        ask={tool}
+        rootRef={rootRef}
+        busyDecision={busyDecision}
+        onDecide={onDecide}
+      />
+    )
+  }
   const irreversible = isGovernanceProposalIrreversible(item)
   const display = formatGovernanceRecordDisplay(item, t)
   const about = describeApproval(item, irreversible, t)

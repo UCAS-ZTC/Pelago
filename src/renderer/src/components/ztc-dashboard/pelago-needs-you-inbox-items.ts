@@ -24,6 +24,7 @@ import { workflowGateAsk } from '../pelago-org/pelago-workflow-gate-ask'
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
 import { labelDelegationStatus } from '../pelago-org/PelagoDelegationRow'
 import { approvalHeadline, approvalPurpose } from '../pelago-org/pelago-approval-copy'
+import { companyToolAsk } from '../pelago-org/pelago-company-tool-ask'
 import { formatLocalizedDelegationNote } from '../pelago-org/pelago-delegation-localized-messages'
 import {
   extractExecutionProposalPreview,
@@ -80,7 +81,8 @@ export function buildPelagoNeedsYouItems({
     const rawPreview = isA2aApproval ? extractExecutionProposalPreview(proposal) : null
     const notes = memoryNotesOfProposal(proposal)
     const gate = workflowGateAsk(proposal, t)
-    let briefTitle = notes.length > 0 || gate ? approvalHeadline(proposal, t) : formatted.title
+    const tool = companyToolAsk(proposal, t)
+    let briefTitle = notes.length > 0 || gate || tool ? approvalHeadline(proposal, t) : formatted.title
     if (isA2aApproval) {
       try {
         const parsed = JSON.parse(proposal.payloadJson || '{}') as {
@@ -102,7 +104,9 @@ export function buildPelagoNeedsYouItems({
             .map((note) => note.text)
             .join(' · ')
             .slice(0, 140)
-        : `${actor} · ${approvalPurpose(proposal) ?? formatted.actionLabel}`
+        : tool
+          ? `${actor} · ${tool.brief}`
+          : `${actor} · ${approvalPurpose(proposal) ?? formatted.actionLabel}`
     if (isA2aApproval && rawPreview) {
       const promptIdx = rawPreview.indexOf('\nprompt:')
       const promptPart =

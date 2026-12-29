@@ -1,6 +1,5 @@
 // Full-height empty, loading, and filter chrome for PelagoCredentialVaultTab.
 import { KeyRound, Loader2, Plus, Search } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
@@ -103,8 +102,8 @@ export function PelagoCredentialVaultEmptyState({
       </div>
       <p className="text-sm font-semibold text-foreground">
         {filtered
-          ? t('pelago.vault.emptyFiltered', 'No matching credentials found.')
-          : t('pelago.vault.emptyTitle', 'No saved accounts or keys yet')}
+          ? t('pelago.vault.emptyFiltered', 'Nothing matches.')
+          : t('pelago.companyTool.page.emptyTitle', 'No tools yet')}
       </p>
       {filtered ? (
         onResetFilters ? (
@@ -114,27 +113,16 @@ export function PelagoCredentialVaultEmptyState({
         ) : null
       ) : (
         <>
-          <p className="max-w-[48ch] text-xs leading-relaxed text-muted-foreground">
+          <p className="max-w-[52ch] text-xs leading-relaxed text-muted-foreground">
             {t(
-              'pelago.vault.emptyDesc',
-              'Store API keys and service logins encrypted on this computer. Authorize specific departments or employees so they can call services safely without ever seeing your password.'
+              'pelago.companyTool.page.emptyDesc',
+              'Hand over a server, a web service or a key once, and every employee you allow can work with it. There are two ways: paste what you were given here, or give it to an employee in the chat.'
             )}
           </p>
-          <div className="flex flex-wrap justify-center gap-1.5 pt-1">
-            <Badge variant="secondary">
-              {t('pelago.shared.vault.guardKeychain', 'OS Keychain sealed')}
-            </Badge>
-            <Badge variant="secondary">
-              {t('pelago.shared.vault.guardMetadata', 'Metadata-only bot ACL')}
-            </Badge>
-            <Badge variant="secondary">
-              {t('pelago.shared.vault.guardNoPayment', 'Payment data blocked')}
-            </Badge>
-          </div>
           {canAdd ? (
             <Button type="button" size="sm" className="mt-1" onClick={onAdd}>
               <Plus className="size-3.5" aria-hidden />
-              <span>{t('pelago.vault.addBtn', 'Add Account')}</span>
+              <span>{t('pelago.companyTool.add', 'Add a tool')}</span>
             </Button>
           ) : null}
         </>

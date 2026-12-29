@@ -26,6 +26,7 @@ import { PelagoDelegationResultDialog } from '../pelago-org/PelagoDelegationResu
 import { usePelagoDelegationActions } from '../pelago-org/use-pelago-delegation-actions'
 import { PelagoWorkflowDraftDialog } from '../pelago-workflows/PelagoWorkflowDraftDialog'
 import { workflowGateAsk } from '../pelago-org/pelago-workflow-gate-ask'
+import { companyToolAsk } from '../pelago-org/pelago-company-tool-ask'
 import {
   PelagoNeedsYouFilterBar,
   PelagoNeedsYouQuietFold
@@ -165,7 +166,7 @@ export function PelagoNeedsYouInbox({
     scope?: PelagoApprovalScope
   ) => {
     const proposal = orgState?.pendingProposals.find((entry) => entry.proposalId === proposalId)
-    const gate = proposal ? workflowGateAsk(proposal, t) : null
+    const gate = proposal ? (workflowGateAsk(proposal, t) ?? companyToolAsk(proposal, t)) : null
     return runDecision(
       `approval:${proposalId}`,
       gate

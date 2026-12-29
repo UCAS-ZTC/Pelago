@@ -1,0 +1,112 @@
+// "Save and try once": each tool is saved, tried by the host, and stands with what came of it.
+import { useEffect, useRef, useState } from 'react'
+import { useTranslate } from '@/i18n/use-translate'
+import type {
+  PelagoCompanyToolDraft,
+  PelagoCompanyToolSaved
+} from '../../../../../../../shared/ztc-bots/pelago-company-tool'
+import { formatPelagoVaultError } from '../pelago-credential-vault-errors'
+import { saveCompanyTool, tryCompanyTool } from './company-tool-client'
+import type { LocalSecrets } from './pasted-tool'
+
+export type FinishedTool = { draft: PelagoCompanyToolDraft; secrets: LocalSecrets }
+
+export type CompanyToolSaving = {
+  busy: boolean
+  /** What was saved, by the tool's place in the dialog. */
+  saved: ReadonlyMap<number, PelagoCompanyToolSaved>
+  error: string | null
+  /** The result is in view instead of the form. */
+  isShown: boolean
+  trying: number | null
+  save: (tools: readonly FinishedTool[], hosts: readonly string[]) => Promise<void>
+  tryAgain: (index: number) => Promise<void>
+  change: () => void
+  clearError: () => void
+}
+
+export function useCompanyToolSaving(onSaved: () => void | Promise<void>): CompanyToolSaving {
+  const t = useTranslate()
+  const [busy, setBusy] = useState(false)
+  const [saved, setSaved] = useState<ReadonlyMap<number, PelagoCompanyToolSaved>>(new Map())
+  const [error, setError] = useState<string | null>(null)
+  const [isShown, setIsShown] = useState(false)
+  const [trying, setTrying] = useState<number | null>(null)
+  const busyRef = useRef(false)
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+
+  const save: CompanyToolSaving['save'] = async (tools, hosts) => {
+    if (busyRef.current) {
+      return
+    }
+    busyRef.current = true
+    setBusy(true)
+    setError(null)
+    const done = new Map(saved)
+    let refusal: string | null = null
+    try {
+      for (const [index, { draft, secrets }] of tools.entries()) {
+        const before = done.get(index)
+        done.set(
+          index,
+          await saveCompanyTool(before ? { ...draft, id: before.id } : draft, secrets, hosts)
+        )
+      }
+    } catch (caught) {
+      refusal = formatPelagoVaultError(
+        caught,
+        t,
+        t('pelago.companyTool.saveFailed', 'It could not be saved.')
+      )
+    } finally {
+      busyRef.current = false
+    }
+    if (done.size > saved.size || !refusal) {
+      await Promise.resolve(onSaved()).catch(() => undefined)
+    }
+    if (mounted.current) {
+      setSaved(done)
+      setError(refusal)
+      setIsShown(!refusal)
+      setBusy(false)
+    }
+  }
+
+  const tryAgain = async (index: number): Promise<void> => {
+    const tool = saved.get(index)
+    if (!tool || trying !== null) {
+      return
+    }
+    setTrying(index)
+    const tried = await tryCompanyTool({ id: tool.id, kind: tool.kind }).catch((caught: unknown) => ({
+      ok: false,
+      words: formatPelagoVaultError(
+        caught,
+        t,
+        t('pelago.companyTool.tryFailed', 'It could not be tried just now.')
+      )
+    }))
+    if (mounted.current) {
+      setSaved((now) => new Map(now).set(index, { ...tool, tried }))
+      setTrying(null)
+    }
+  }
+
+  return {
+    busy,
+    saved,
+    error,
+    isShown,
+    trying,
+    save,
+    tryAgain,
+    change: () => setIsShown(false),
+    clearError: () => setError(null)
+  }
+}
