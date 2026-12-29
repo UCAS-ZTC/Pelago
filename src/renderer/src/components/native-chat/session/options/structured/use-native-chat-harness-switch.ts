@@ -15,6 +15,7 @@ import {
 import { newChatPermissionMode } from '../../../../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { isBotAgent, type Bot } from '../../../../../../../shared/bot-types'
 import { updateBot } from '@/lib/bot-catalog'
+import { effectiveChatModelFabric } from './effective-chat-model-fabric'
 import type { PelagoHarnessSwitchScope } from '../controls/PelagoBotHarnessSwitchExtras'
 import type { AgentSessionPendingProviderSwitchSummary } from '../../../../../../../shared/agent-session/agent-session-wire'
 import type { RuntimeClientTarget } from '../../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
@@ -116,21 +117,13 @@ export function useNativeChatHarnessSwitch(args: {
   const supportsModelFabric = target.kind === 'local' || remoteModelFabricSupported
   const effectiveBot = bot ?? workspaceBot
   const canSetBotDefault = bot !== null && bot.chatSessionId === sessionId
-  const trimmedModel = activeModel?.trim() ?? ''
-  const inheritsBotFabric =
-    effectiveBot?.modelFabric !== undefined &&
-    activeAgent === effectiveBot.agent &&
-    (!trimmedModel ||
-      trimmedModel === effectiveBot.modelFabric.modelId ||
-      trimmedModel === effectiveBot.launch?.model)
-  const effectiveModelFabric: ModelFabricSelectionRef | null =
-    pendingSwitch?.modelFabric !== undefined
-      ? pendingSwitch.modelFabric
-      : activeModelFabric !== undefined
-        ? activeModelFabric
-        : inheritsBotFabric
-          ? (effectiveBot?.modelFabric ?? null)
-          : null
+  const effectiveModelFabric = effectiveChatModelFabric({
+    pendingModelFabric: pendingSwitch?.modelFabric,
+    activeModelFabric,
+    activeAgent,
+    activeModel,
+    bot: effectiveBot
+  })
   const canRestoreBotFabricDefault = Boolean(
     effectiveBot?.modelFabric && activeModelFabric === null && !pendingSwitch
   )
