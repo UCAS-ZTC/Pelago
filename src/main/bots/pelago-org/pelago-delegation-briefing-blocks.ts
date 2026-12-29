@@ -50,7 +50,7 @@ export function buildBriefingCardBlocks(args: {
       id: 'subtasks-progress',
       items: [
         {
-          label: t('Subtask Progress', '子任务协同进度', '子任務協同進度'),
+          label: t('Smaller tasks', '小任务进度', '小任務進度'),
           value: settledCount,
           max: descendants.length,
           detail: `${settledCount}/${descendants.length}`
@@ -62,14 +62,14 @@ export function buildBriefingCardBlocks(args: {
   const metrics: ZtcMetricItem[] = []
   if (descendants.length > 0) {
     metrics.push({
-      label: t('Subtasks', '协同子任务', '協同子任務'),
+      label: t('Smaller tasks', '小任务', '小任務'),
       value: `${settledCount}/${descendants.length}`
     })
   }
   const deliverableCount = files.length + deliverables.artifactIds.length
   if (deliverableCount > 0) {
     metrics.push({
-      label: t('Deliverables', '交付产物', '交付產物'),
+      label: t('Results', '交付的成果', '交付的成果'),
       value: String(deliverableCount)
     })
   }
@@ -121,7 +121,7 @@ export function buildBriefingCardBlocks(args: {
   }
   if (deliverables.verification) {
     metrics.push({
-      label: t('Verification', '证据核验', '證據核驗'),
+      label: t('Facts checked', '核对过的说法', '核對過的說法'),
       value: `${deliverables.verification.groundedCount}/${deliverables.verification.totalClaims}`
     })
   }
@@ -132,11 +132,11 @@ export function buildBriefingCardBlocks(args: {
   const mdParts: string[] = []
   if (reworking && root.feedback?.trim()) {
     mdParts.push(
-      `${t('**Rework Feedback**: ', '**返工意见**：', '**返工意見**：')}${clampBriefingText(note(root.feedback), 600)}`
+      `${t('**What to change**: ', '**修改意见**：', '**修改意見**：')}${clampBriefingText(note(root.feedback), 600)}`
     )
   } else if (root.status === 'canceled' && root.feedback?.trim()) {
     mdParts.push(
-      `${t('**Cancellation Note**: ', '**取消原因**：', '**取消原因**：')}${clampBriefingText(note(root.feedback), 600)}`
+      `${t('**Why it was canceled**: ', '**取消原因**：', '**取消原因**：')}${clampBriefingText(note(root.feedback), 600)}`
     )
   } else if ((root.status === 'submitted' || root.status === 'accepted') && root.summary?.trim()) {
     mdParts.push(clampBriefingText(note(root.summary), 1_800))
@@ -145,7 +145,7 @@ export function buildBriefingCardBlocks(args: {
     root.lastError?.trim()
   ) {
     mdParts.push(
-      `${t('**Blocker / Error**: ', '**异常说明**：', '**異常說明**：')}${clampBriefingText(note(root.lastError), 600)}`
+      `${t('**What went wrong**: ', '**出了什么问题**：', '**出了什麼問題**：')}${clampBriefingText(note(root.lastError), 600)}`
     )
   } else if (root.body.trim()) {
     mdParts.push(clampBriefingText(scrub(root.body), 420))
@@ -166,13 +166,13 @@ export function buildBriefingCardBlocks(args: {
     if (descendants.length > 8) {
       childLines.push(
         t(
-          `- …and ${descendants.length - 8} more subtasks`,
-          `- ……及其他 ${descendants.length - 8} 项子任务`,
-          `- ……及其他 ${descendants.length - 8} 項子任務`
+          `- …and ${descendants.length - 8} more`,
+          `- ……及其他 ${descendants.length - 8} 个小任务`,
+          `- ……及其他 ${descendants.length - 8} 個小任務`
         )
       )
     }
-    mdParts.push(`${t('**Team Progress**', '**协同进展**', '**協同進展**')}\n${childLines.join('\n')}`)
+    mdParts.push(`${t('**Who does what**', '**分工和进展**', '**分工和進展**')}\n${childLines.join('\n')}`)
   }
 
   if (files.length > 0) {
@@ -180,7 +180,7 @@ export function buildBriefingCardBlocks(args: {
       .slice(0, 4)
       .map((p) => `\`${scrub(basename(p)).replaceAll('`', "'")}\``)
       .join(' · ')
-    mdParts.push(t(`**Deliverables**: ${names}`, `**关联交付文件**：${names}`, `**關聯交付檔案**：${names}`))
+    mdParts.push(t(`**Files**: ${names}`, `**交付的文件**：${names}`, `**交付的檔案**：${names}`))
   }
   if (mdParts.length > 0) {
     blocks.push({ type: 'markdown', id: 'directive-body', content: mdParts.join('\n\n') })

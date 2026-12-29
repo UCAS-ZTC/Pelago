@@ -117,6 +117,7 @@ export function PelagoDelegationRow({
         ? t('ztc.org.delegation.notifyPolicies.batch_all', 'Report when all are done')
         : t('ztc.org.delegation.notifyPolicies.each', 'Report each one')
 
+  const summary = formatLocalizedDelegationNote(t, item.summary)
   const routing = item.routing
   const routingTierLabel = (tier: 'economy' | 'balanced' | 'frontier'): string =>
     tier === 'economy'
@@ -129,9 +130,6 @@ export function PelagoDelegationRow({
     <div className="flex shrink-0 min-w-0 flex-col gap-1.5 overflow-hidden rounded-lg border border-border/70 bg-muted/15 p-2.5">
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-1.5">
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
-          <span className="max-w-full break-all font-mono text-2xs text-muted-foreground">
-            {item.delegationId}
-          </span>
           <Badge variant={statusVariant(item.status)} className="max-w-full">
             <span className="truncate">{labelDelegationStatus(item.status, t)}</span>
           </Badge>
@@ -155,8 +153,7 @@ export function PelagoDelegationRow({
           {item.batchId ? (
             <Badge variant="outline" className="max-w-full">
               <span className="truncate">
-                {t('ztc.org.delegation.batchBadge', 'Batch {{id}} · {{policy}}', {
-                  id: item.batchId,
+                {t('ztc.org.delegation.inBatch', 'Part of a batch · {{policy}}', {
                   policy: notifyLabel
                 })}
               </span>
@@ -287,14 +284,14 @@ export function PelagoDelegationRow({
           : ''}
       </div>
 
-      {item.summary && expanded ? (
+      {summary && expanded ? (
         <CommentMarkdown
-          content={item.summary}
+          content={summary}
           className="min-w-0 break-words text-xs text-foreground/90"
         />
-      ) : item.summary ? (
+      ) : summary ? (
         <p className="line-clamp-2 min-w-0 break-words text-xs text-foreground/90">
-          {botChatPreviewText(item.summary) || item.summary}
+          {botChatPreviewText(summary) || summary}
         </p>
       ) : null}
 
@@ -344,11 +341,21 @@ export function PelagoDelegationRow({
               </span>
             </div>
           ) : null}
-          {item.resultJson ? (
-            <pre className="scrollbar-sleek max-h-36 overflow-auto whitespace-pre-wrap break-all rounded-md bg-background/80 p-2 font-mono text-3xs text-foreground">
-              {item.resultJson}
-            </pre>
-          ) : null}
+          <details className="min-w-0 text-muted-foreground">
+            <summary className="cursor-pointer select-none">
+              {t('ztc.org.proposals.rawRecord', 'Raw record (for troubleshooting)')}
+            </summary>
+            <div className="mt-1 flex min-w-0 flex-col gap-1 font-mono text-3xs">
+              <span className="break-all select-text">
+                {[item.delegationId, item.batchId].filter(Boolean).join(' \u00b7 ')}
+              </span>
+              {item.resultJson ? (
+                <pre className="scrollbar-sleek max-h-36 overflow-auto whitespace-pre-wrap break-all rounded-md bg-background/80 p-2 text-foreground">
+                  {item.resultJson}
+                </pre>
+              ) : null}
+            </div>
+          </details>
         </div>
       ) : null}
     </div>

@@ -178,7 +178,6 @@ export function PelagoEmployeeContextDrawer({
         {activeTab === 'overview' ? (
           <PelagoEmployeeOverviewTab
             bot={bot}
-            org={org}
             meta={meta}
             departmentName={departmentName}
             managerBot={managerBot}

@@ -105,6 +105,32 @@ describe('PelagoDelegationsCard list', () => {
   })
 })
 
+describe('PelagoDelegationsCard words', () => {
+  it('shows task and batch numbers and raw data only among the details for troubleshooting', () => {
+    render(
+      <PelagoDelegationsCard
+        target={{ kind: 'local' }}
+        delegations={[
+          makeDelegation({
+            delegationId: 'D-b09f856e306c4816',
+            batchId: 'batch-77',
+            status: 'stalled',
+            resultJson: '{"ok":false}',
+            lastError: 'No progress for 30 minutes (timeout 30m).'
+          })
+        ]}
+        botNameById={new Map([['bot-qa', 'QA Bot']])}
+        onChanged={vi.fn(async () => {})}
+      />
+    )
+    const list = document.querySelector('.max-h-96')!
+    expect(list.textContent).not.toMatch(/D-b09f|batch-77|"ok"/)
+    expect(list.textContent).toContain('No progress for 30 min (alert after 30 min).')
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }))
+    expect(document.querySelector('details')!.textContent).toMatch(/D-b09f856e306c4816 \u00b7 batch-77.*"ok"/)
+  })
+})
+
 describe('PelagoDelegationsCard session jump', () => {
   it('opens the assignee structured session when clicking Open Session or the delegation title', async () => {
     render(
@@ -248,7 +274,7 @@ describe('PelagoDelegationsCard session jump', () => {
       })
       expect(openFilePath).toHaveBeenCalledTimes(1)
 
-      const artifactBtn = screen.getByRole('button', { name: /art_beef1234/i })
+      const artifactBtn = screen.getByRole('button', { name: 'Evidence 1' })
       fireEvent.click(artifactBtn)
       expect(screen.getByTestId('mock-evidence-drawer').textContent).toBe('art_beef1234')
     } finally {

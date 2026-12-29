@@ -329,7 +329,7 @@ describe('P1-4 Native Pelago Direct Collaboration Tools', () => {
     expect(upserts[0]?.cardId).toBe(delegationBriefingCardId(root.delegationId))
     expect(upserts[0]?.ownerBotId).toBe(chief.id)
     expect(upserts[0]?.status).toBe('running')
-    expect(upserts[0]?.subtitle).toContain('执行中')
+    expect(upserts[0]?.subtitle).toContain('进行中')
 
     // 2. Chief dispatches child delegation to Researcher -> parent card refreshes with subtask progress 0/1
     const child = await supervisor.dispatch({
@@ -363,7 +363,7 @@ describe('P1-4 Native Pelago Direct Collaboration Tools', () => {
     })
     expect(upserts).toHaveLength(4)
     expect(upserts[3]?.status).toBe('ok')
-    expect(upserts[3]?.subtitle).toContain('待验收')
+    expect(upserts[3]?.subtitle).toContain('等你验收')
     expect(JSON.stringify(upserts[3]?.blocks)).toContain('主推 Pro 套餐')
 
     // 5. Owner accepts -> briefing card updates to Accepted
@@ -373,7 +373,7 @@ describe('P1-4 Native Pelago Direct Collaboration Tools', () => {
       action: 'accept'
     })
     expect(upserts).toHaveLength(5)
-    expect(upserts[4]?.subtitle).toContain('已验收结单')
+    expect(upserts[4]?.subtitle).toContain('已验收')
 
     rawStore.dispose()
   })
@@ -563,7 +563,7 @@ describe('P1-4 Native Pelago Direct Collaboration Tools', () => {
     expect(upserted).toHaveLength(1)
     expect(upserted[0]?.title).not.toContain('sk-secret-token-12345')
     expect(JSON.stringify(upserted[0]?.blocks)).not.toContain('sk-secret-token-12345')
-    expect(upserted[0]?.subtitle).toContain('返工修订中')
+    expect(upserted[0]?.subtitle).toContain('退回修改中')
     expect(upserted[0]?.evidence).toBeNull()
 
     // Deleting the bot removes the card instead of resurrecting an orphan card

@@ -5,11 +5,11 @@ import { toast } from 'sonner'
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
 import { BotAvatar } from '@/components/bots/BotAvatar'
 import { LazyBotGroupMembersDialog } from '@/components/bots/lazy-bot-dialogs'
+import { usePelagoOrgTerminology } from '@/components/pelago-org/pelago-org-display'
 import { setSharedPelagoHostId } from '@/components/ztc-dashboard/use-pelago-host-selection'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
-import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { openBotHomeTab } from '@/lib/bot-catalog'
 import { useBotHostOffline } from '@/lib/bot-host-views'
 import { cn } from '@/lib/class-names'
@@ -26,6 +26,7 @@ import {
   PelagoDepartmentMemoryTab,
   PelagoDepartmentWorkspaceTab
 } from './PelagoDepartmentSecondaryTabs'
+import { buildPelagoSidebarRoleSubtitle } from './pelago-sidebar-roster-grouping'
 
 type DrawerTabId = 'dept' | 'memory' | 'workspace'
 const TAB_ORDER: readonly DrawerTabId[] = ['dept', 'memory', 'workspace']
@@ -60,6 +61,7 @@ export function PelagoDepartmentContextDrawer({
   const [activeTab, setActiveTab] = useState<DrawerTabId>('dept')
   const [managing, setManaging] = useState(false)
   const offline = useBotHostOffline(group.hostId)
+  const terms = usePelagoOrgTerminology(undefined, group.hostId)
 
   const linkedDept = useMemo(
     () => departments.find((entry) => entry.linkedGroupId === group.id) ?? null,
@@ -292,7 +294,7 @@ export function PelagoDepartmentContextDrawer({
                                 {bot.name}
                               </span>
                               <span className="block truncate text-3xs text-muted-foreground">
-                                {getAgentLabel(bot.agent)}
+                                {buildPelagoSidebarRoleSubtitle(bot, terms)}
                               </span>
                             </span>
                             {invited ? (
