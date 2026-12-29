@@ -395,7 +395,16 @@
       "draftStorageFailed": "Draft recovery storage is unavailable. Save your edits before closing.",
       "soulConflictPreserved": "SOUL.md changed on disk. Your draft was preserved — choose Overwrite or Reload.",
       "soulConflictReload": "Reload disk version",
-      "soulConflictTitle": "SOUL.md changed on disk — your draft was preserved"
+      "soulConflictTitle": "SOUL.md changed on disk — your draft was preserved",
+      "newBotBanner": {
+        "prefix": "Automatically gets: ",
+        "soulMemory": "Company guidelines & memory",
+        "hostMcp": "{{count}} connected tools",
+        "hostMcpAny": "Connected tools on this computer",
+        "google": "Google account",
+        "skills": "{{count}} shared skills",
+        "customize": "Edit company defaults"
+      }
     },
     "org": {
       "loadFailed": "Could not load the organisation.",
@@ -4132,18 +4141,18 @@
         "nativeOption": "Use native CLI model (default)",
         "customModelId": "Enter custom model ID…",
         "saved": "Employee model source updated.",
-        "warnMissing": "Selected provider was deleted. Pick another model or revert to Native CLI.",
+        "warnMissing": "This model provider was removed. Pick another model or switch back to the program’s own model.",
         "warnDisabled": "Selected provider is disabled in Model Routing Center.",
         "warnNoKey": "Selected provider has no active API keys. Add a key in Shared Brain → Model Routing Center.",
-        "harnessTitle": "Execution Harness",
+        "harnessTitle": "Run with",
         "incompatibleShort": "incompatible",
-        "nativeOnly": "Native only",
-        "nativeOnlyNote": "This harness runs native CLI only and cannot route through Model Routing Center. Choose Pelago Direct, Claude, Codex, or Antigravity below.",
+        "nativeOnly": "Built-in models only",
+        "nativeOnlyNote": "This program can only use its own built-in models and cannot use Model Routing Center. Choose Pelago Direct, Claude, Codex, or Antigravity below.",
         "applyCustomModelBtn": "Apply",
         "manualModelAria": "Custom model ID",
         "directDefaultBadge": "Pelago Direct",
         "directDefaultOption": "The default model",
-        "warnMissingDirect": "Selected provider was deleted. Pick another model or revert to the global default.",
+        "warnMissingDirect": "This model provider was removed. Pick another model or use the default model.",
         "searchPlaceholder": "Search provider or model…",
         "showMoreModels": "Show {{count}} more models…"
       },
@@ -5291,7 +5300,7 @@
       "newEmployeeBtn": "New Employee",
       "newEmployeeTooltip": "Create employee in {{dept}}",
       "newEmployeeOrigin": "Will be added directly to department “{{dept}}”.",
-      "newEmployeeBanner": "Creating directly inside department “{{dept}}” — auto-assigns reporting line and channel.",
+      "newEmployeeBanner": "Hiring into “{{dept}}” — joins this department and its group chat.",
       "clearTargetDept": "Detach from department",
       "employeeAssigned": "“{{bot}}” joined {{dept}}.",
       "employeeAssignFailed": "Created employee, but could not assign to {{dept}}.",
@@ -5571,6 +5580,11 @@
       },
       "connectors": {
         "standaloneEmpty": "Connect local MCP servers, Google Workspace (BYO OAuth), or Composio tools for this employee."
+      },
+      "new": {
+        "moreSettings": "More settings",
+        "moreSettingsDefaultSummary": "Uses company default model and permissions",
+        "moreSettingsCustomSummary": "Custom settings"
       }
     },
     "skills": {
@@ -6749,24 +6763,24 @@
   },
   "w35": {
     "toolPreset": {
-      "heading": "Default Tool Preset (Least Privilege)",
-      "inheritAll": "Inherit all",
+      "heading": "Tools this employee can use",
+      "inheritAll": "Same as company default",
       "recommended": "Recommended",
-      "previewPrefix": "Enabled: ",
-      "previewNone": "Core workspace tools only",
-      "customizeTools": "Customize tools",
-      "capWebBrowser": "Web & Browser",
+      "previewPrefix": "Can use: ",
+      "previewNone": "Basic file and folder tools only",
+      "customizeTools": "Choose one by one",
+      "capWebBrowser": "Web & browser",
       "capGoogle": "Google",
-      "capMcpCount": "Host MCP {{enabled}}/{{total}}",
-      "capMcpAny": "Host MCP",
+      "capMcpCount": "Connected tools on this computer ({{enabled}}/{{total}})",
+      "capMcpAny": "Connected tools on this computer",
       "notConnected": "not connected",
-      "hostMcpListLabel": "Host MCP Servers",
+      "hostMcpListLabel": "Tools connected on this computer",
       "roleChief": "Chief of Staff",
       "roleEngineering": "Engineering",
       "roleContentOps": "Content & Social Ops",
       "roleResearch": "Research & Papers",
       "roleOperations": "Operations",
-      "roleCustomAll": "Inherit All"
+      "roleCustomAll": "Same as company default"
     },
     "modelHealth": {
       "poolBadge": "{{healthy}}/{{total}} healthy",

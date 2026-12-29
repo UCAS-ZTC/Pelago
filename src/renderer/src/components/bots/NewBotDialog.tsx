@@ -23,7 +23,6 @@ import { useHostBots } from '@/lib/bot-catalog'
 import { handleScreenFormSubmitKey } from '@/lib/keyboard/screen-submit-shortcut'
 import { BOT_NAME_MAX_LENGTH, type Bot } from '../../../../shared/bot-types'
 import { botCreateErrorMessage } from './bot-presentation'
-import { BotRunsOnPicker } from './BotRunsOnPicker'
 import { NewBotDialogFooter } from './NewBotDialogFooter'
 import { BotImportNudge } from './BotImportNudge'
 import { openCreatedBot } from './bot-create-open'
@@ -46,7 +45,12 @@ import { NewBotProposalFields, NewBotTakesOver } from './NewBotProposalFields'
 import { NewBotPurposeField } from './NewBotPurposeField'
 import { BARE_HEADING_CLASS, FIELD_ERROR, keyboardNavMarkerHandlers } from './new-bot-bare-fields'
 import { openBotTemplates } from './templates/bot-templates-open'
-import { isTargetDepartmentHostAllowed } from './PelagoNewBotDepartmentBanner'
+import {
+  formatNewBotDepartmentOrigin,
+  isTargetDepartmentHostAllowed,
+  targetDepartmentTemplateOptions
+} from './PelagoNewBotDepartmentBanner'
+import { NewBotMoreSettings } from './NewBotMoreSettings'
 import type { NewBotDialogProps } from './new-bot-dialog-props'
 import { pictureTintFor } from './avatar-picture-tint'
 import * as newBotDraft from './new-bot-draft'
@@ -123,7 +127,7 @@ export function NewBotDialog({
   const template = botTemplate(proposal?.templateId)
   const templatePackages = useBotHostHas(hostId, BOTS_TEMPLATES_RUNTIME_CAPABILITY)
   const [kept, setKept] = useState<ReadonlySet<BotTemplateSkill>>(() => new Set(template?.skills ?? []))
-  const targetDeptName = (targetDepartment as (typeof targetDepartment & { name?: string }) | undefined)?.name
+  const targetDeptName = targetDepartment?.name?.trim()
   const toolPreset = useNewBotToolPreset({ hostId, enabled: open && !fromShare, templateId: template?.id, templateCategory: template?.category, departmentName: targetDeptName, name: trimmedName, purpose: draft.purpose })
 
   const hasUnsavedDraft = newBotDraft.hasUnsavedNewBotDraft(
@@ -234,7 +238,8 @@ export function NewBotDialog({
     })
   }
 
-  const shownOrigin = useShareOrigin(fromShare) ?? origin
+  const shownOrigin =
+    useShareOrigin(fromShare) ?? origin ?? (targetDeptName ? formatNewBotDepartmentOrigin(targetDeptName, t) : undefined)
   const pictureButton = { picture, intake, submitted, generate: face, disabled: creating }
   const showTemplateLink = !proposal && !fromShare && !fromTemplates && !name && !draft.purpose
   // A mascot's band is its tile color; a picture's is its background's, read when it was taken in.
@@ -350,14 +355,14 @@ export function NewBotDialog({
                 />
               )}
             </div>
-            <BotRunsOnPicker
+            <NewBotMoreSettings
+              alwaysVisible={Boolean(fromShare)}
+              dialogOpen={open}
+              defaultHostId={offerAcceptance?.initial.hostId ?? offerHostId}
+              targetDepartment={targetDepartment}
               hostChoice={hostChoice}
-              setup={agentSetup.setup}
-              model={menu.model}
-              choices={menu.choices}
-              onSetupChange={agentSetup.setSetup}
-              keptPermission={agentSetup.intent}
-              chatDefault={agentSetup.chatDefault}
+              menu={menu}
+              agentSetup={agentSetup}
               onAddHost={hosts || offerAcceptance ? undefined : setAddHostMode}
               onManageHosts={handleManageHosts}
               onDismissDialog={close}
@@ -395,9 +400,8 @@ export function NewBotDialog({
             onTemplate={
               showTemplateLink
                 ? () => {
-                    const dept = targetDepartment as (typeof targetDepartment & { name?: string }) | undefined
                     close()
-                    openBotTemplates(undefined, dept ? { departmentId: dept.deptId, departmentName: dept.name?.trim() || dept.deptId, hostId: dept.hostId } : undefined)
+                    openBotTemplates(undefined, targetDepartmentTemplateOptions(targetDepartment))
                   }
                 : undefined
             }

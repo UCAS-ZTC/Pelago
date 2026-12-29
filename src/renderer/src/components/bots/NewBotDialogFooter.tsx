@@ -27,7 +27,7 @@ export function NewBotDialogFooter({
       {onTemplate ? (
         <Button type="button" variant="ghost" size="sm" onClick={onTemplate}>
           <LayoutTemplate aria-hidden />
-          {t('bots.new.fromTemplate', 'Template')}
+          {t('bots.new.fromTemplate', 'Use a template')}
         </Button>
       ) : null}
       {shareSource ? <NewBotShareBack source={shareSource} disabled={creating} /> : null}

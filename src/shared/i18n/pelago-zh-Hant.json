@@ -2697,12 +2697,12 @@
       },
       "newBotBanner": {
         "prefix": "新員工會自動用上：",
-        "soulMemory": "共享指令和記憶",
-        "hostMcp": "{{count}} 個已接入的工具",
-        "hostMcpAny": "已接入的工具",
+        "soulMemory": "公司共享規則與記憶",
+        "hostMcp": "{{count}} 個已連接的工具",
+        "hostMcpAny": "這台電腦上已連接的工具",
         "google": "Google 帳號",
         "skills": "{{count}} 個共享技能",
-        "customize": "調整預設設定"
+        "customize": "前往修改公司預設設定"
       },
       "deptMemoriesTitle": "每個{{unit}}自己的記憶",
       "deptMemoriesDesc": "每個{{unit}}有自己的記憶，只有該{{unit}}的員工會讀到，不會干擾其他{{unit}}。",
@@ -4801,7 +4801,7 @@
       "agentAsked": "{{bot}} 要求使用 {{agent}}。",
       "agentAskedUnavailable": "{{bot}} 想用 {{agent}}，但這台電腦上不能執行它。",
       "offerUnavailable": "無法在 {{host}} 上接受此提議。請在該主機上檢查其名稱、代理程式與帳戶。",
-      "staysBehind": "留在發起提議的主機上",
+      "staysBehind": "留在發起提議的電腦上",
       "title": "新建 AI 員工"
     },
     "slack": {
@@ -7573,22 +7573,22 @@
       },
       "picker": {
         "title": "使用哪個模型",
-        "nativeBadge": "原生 CLI",
-        "nativeOption": "使用原生 CLI 模型（預設）",
+        "nativeBadge": "程式內建",
+        "nativeOption": "使用程式內建的預設模型",
         "customModelId": "手動輸入自訂模型 ID…",
         "saved": "已更新員工模型來源。",
-        "warnMissing": "所選供應商已被刪除，請改選其他模型或切回原生 CLI。",
+        "warnMissing": "所選模型服務已被刪除，請換一個模型，或改回使用程式內建模型。",
         "warnDisabled": "所選供應商已在模型路由中心停用。",
         "warnNoKey": "所選供應商缺少可用 API 金鑰，請前往共享大腦 → 模型路由中心新增。",
-        "harnessTitle": "執行底座（Harness）",
+        "harnessTitle": "由哪個程式執行",
         "incompatibleShort": "不相容",
-        "nativeOnly": "僅原生",
-        "nativeOnlyNote": "該底座僅支援原生 CLI，無法透過模型路由中心路由。請在下方選擇 Pelago Direct、Claude、Codex 或 Antigravity。",
+        "nativeOnly": "僅支援內建模型",
+        "nativeOnlyNote": "這個程式只能使用自身內建模型，無法走模型路由中心。請在下方改選 Pelago Direct、Claude、Codex 或 Antigravity。",
         "applyCustomModelBtn": "套用",
         "manualModelAria": "自訂模型 ID",
         "directDefaultBadge": "Pelago 內建",
         "directDefaultOption": "使用預設模型",
-        "warnMissingDirect": "所選供應商已被刪除，請改選其他模型或恢復為全域預設模型。",
+        "warnMissingDirect": "所選模型服務已被刪除，請換一個模型，或改回使用預設模型。",
         "searchPlaceholder": "搜尋供應商或模型…",
         "showMoreModels": "再顯示 {{count}} 個模型…"
       },
@@ -8736,7 +8736,7 @@
       "newEmployeeBtn": "新增員工",
       "newEmployeeTooltip": "於「{{dept}}」中新增員工",
       "newEmployeeOrigin": "建立後將直接加入部門「{{dept}}」。",
-      "newEmployeeBanner": "正在部門「{{dept}}」內直接新增員工 — 建立後自動掛接彙報線並同步部門頻道。",
+      "newEmployeeBanner": "正在為「{{dept}}」招聘 — 建立後自動加入該部門和部門群聊。",
       "clearTargetDept": "取消關聯部門",
       "employeeAssigned": "「{{bot}}」已加入部門「{{dept}}」。",
       "employeeAssignFailed": "員工已建立，但未能自動加入部門「{{dept}}」。",
@@ -9016,6 +9016,11 @@
       },
       "connectors": {
         "standaloneEmpty": "可為該員工接入本機 MCP 伺服器、自建 Google OAuth 或 Composio 工具。"
+      },
+      "new": {
+        "moreSettings": "更多設定",
+        "moreSettingsDefaultSummary": "使用公司預設的模型與權限",
+        "moreSettingsCustomSummary": "已調整部分設定"
       }
     },
     "skills": {
@@ -10385,24 +10390,24 @@
   },
   "w35": {
     "toolPreset": {
-      "heading": "預設工具授權範本（最小權限）",
-      "inheritAll": "全部繼承",
+      "heading": "這位員工能用哪些工具",
+      "inheritAll": "和公司預設一樣",
       "recommended": "推薦",
-      "previewPrefix": "已開啟：",
-      "previewNone": "僅基礎工作區工具",
-      "customizeTools": "自訂單項權限",
-      "capWebBrowser": "聯網與受控瀏覽器",
+      "previewPrefix": "可用：",
+      "previewNone": "僅讀寫檔案等基礎能力",
+      "customizeTools": "逐項選擇",
+      "capWebBrowser": "聯網和開啟網頁",
       "capGoogle": "Google 帳號",
-      "capMcpCount": "宿主機 MCP {{enabled}}/{{total}}",
-      "capMcpAny": "宿主機 MCP",
+      "capMcpCount": "這台電腦上已連接的工具（{{enabled}}/{{total}}）",
+      "capMcpAny": "這台電腦上已連接的工具",
       "notConnected": "未連線",
-      "hostMcpListLabel": "宿主機共享 MCP 服務",
+      "hostMcpListLabel": "這台電腦上已連接的工具",
       "roleChief": "幕僚長 / 總裁助理",
       "roleEngineering": "工程研發",
       "roleContentOps": "內容社群營運",
       "roleResearch": "科研論文調研",
       "roleOperations": "通用營運支援",
-      "roleCustomAll": "全部繼承"
+      "roleCustomAll": "和公司預設一樣"
     },
     "modelHealth": {
       "poolBadge": "{{healthy}}/{{total}} 健康",

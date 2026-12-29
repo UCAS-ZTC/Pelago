@@ -114,7 +114,7 @@ export function resolveModelFabricDefaultCopy(
       ),
       warnMissing: t(
         'pelago.modelFabric.picker.warnMissingDirect',
-        'Selected provider was deleted. Pick another model or revert to the global default.'
+        'This model provider was removed. Pick another model or use the default model.'
       )
     }
   }
@@ -123,7 +123,7 @@ export function resolveModelFabricDefaultCopy(
     option: t('pelago.modelFabric.picker.nativeOption', 'Use native CLI model (default)'),
     warnMissing: t(
       'pelago.modelFabric.picker.warnMissing',
-      'Selected provider was deleted. Pick another model or revert to Native CLI.'
+      'This model provider was removed. Pick another model or switch back to the program’s own model.'
     )
   }
 }

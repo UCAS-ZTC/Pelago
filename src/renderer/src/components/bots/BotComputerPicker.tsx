@@ -149,7 +149,7 @@ export function BotComputerPicker({
   return (
     <RunTargetCombobox
       selectedHostId={selectedId}
-      fieldName={t('bots.new.computer', 'Host')}
+      fieldName={t('bots.new.computer', 'Computer')}
       errorId={errorId}
       emptyMessage={noHostsMatchLabel(t)}
       onOpenChange={(open) =>

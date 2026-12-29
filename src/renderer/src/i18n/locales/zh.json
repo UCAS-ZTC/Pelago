@@ -28528,7 +28528,7 @@
       }
     },
     "new": {
-      "fromTemplate": "模板",
+      "fromTemplate": "用模板招聘",
       "agentClaude": "Claude Code",
       "hostUnreachable": "无法连接到 {{host}}",
       "hostUpdate": "更新 {{host}} 上的 Orca",
@@ -28560,12 +28560,12 @@
       "colorSlate": "岩灰",
       "colorGraphite": "石墨灰",
       "colorInk": "墨黑",
-      "computer": "电脑",
+      "computer": "运行电脑",
       "computerAccountHint": "员工运行的位置，以 {{account}} 身份登录 Orca",
-      "useChatDefaults": "使用聊天默认设置",
-      "chatDefault": "聊天默认",
-      "usingChatDefault": "正在使用你的聊天默认设置。后台运行使用你的“智能体”设置",
-      "agent": "智能体",
+      "useChatDefaults": "恢复默认",
+      "chatDefault": "使用默认",
+      "usingChatDefault": "使用默认程序和模型，后台任务也会按此运行。",
+      "agent": "AI 程序",
       "cancel": "取消",
       "create": "创建",
       "openFailed": "{{name}} 已创建，但暂时无法打开",
@@ -28584,10 +28584,10 @@
         "addName": "添加名称",
         "botsUnavailable": "无法运行员工",
         "computerOffline": "离线",
-        "findingAgents": "正在查找代理…",
+        "findingAgents": "正在检查可用程序…",
         "identityTooLong": "内容过长",
-        "noAgents": "无代理",
-        "noAgentsAvailable": "没有可用的代理",
+        "noAgents": "没有安装 AI 程序",
+        "noAgentsAvailable": "这台电脑上还没有可用的 AI 程序",
         "pictureLoading": "正在加载图片…",
         "updateOrca": "更新 Orca"
       },
@@ -28645,7 +28645,7 @@
       "wslWaking": "正在唤醒 {{distro}}…",
       "hostWaking": "正在唤醒…",
       "offerUnavailable": "无法在 {{host}} 上接受该提议。请在该主机上检查其名称、智能体和账户",
-      "staysBehind": "留在发起提议的主机上"
+      "staysBehind": "留在发起提议的电脑上"
     },
     "googleSetup": {
       "otherAccount": "切换账号",
