@@ -17,6 +17,8 @@ export type AgentSessionAcceptedInputSources = Partial<
   >
 >
 
+export type AgentSessionImageInputSupport = 'supported' | 'unsupported' | 'unknown'
+
 /** Provider-reported choices and effective next-turn values. Additive read-only
  *  surface so older hosts can reject it without changing structured v1 writes. */
 export type AgentSessionOptionsResult = {
@@ -44,6 +46,8 @@ export type AgentSessionOptionsResult = {
   contextUsage?: { current: AgentSessionContextUsage; contextFloor?: AgentJournalCursor }
   /** This session takes image attachments. Absent = unknown (an older host). */
   acceptsImages?: boolean
+  /** Whether the current model accepts image input; absent or 'unknown' means unknown. */
+  imageInput?: AgentSessionImageInputSupport
   /** Under `queue`, a mid-turn send cancels the running turn first. Absent = unknown (an older host). */
   steering?: AgentSessionCapabilities['steering']
   models: AgentSessionModelOption[]

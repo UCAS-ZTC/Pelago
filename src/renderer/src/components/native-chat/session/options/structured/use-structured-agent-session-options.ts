@@ -21,6 +21,7 @@ import { structuredAgentSessionShownSnapshot } from '../../../../../../../shared
 import { useHostModelCatalogUpgrade } from '../catalog/use-host-model-catalog-upgrade'
 import { useNativeChatCliUpdate } from '../../../host-access/native-chat-cli-update'
 import { useStructuredAgentSessionOptionState } from './use-structured-agent-session-option-state'
+import { resolveStructuredSessionImageInput } from './structured-session-image-input'
 import { agentSessionWriteFailureText } from '../../../messages/notices/agent-session-write-notice-text'
 import {
   flushStructuredSessionSelectionOptions,
@@ -213,13 +214,32 @@ export function useStructuredAgentSessionOptions(args: StructuredAgentSessionOpt
     ]
   )
 
+  const overlayModel = controller.overlay().model
+  const imageInputOverlayModelId = typeof overlayModel === 'string' ? overlayModel : undefined
+  const imageInputCatalogModels = renderedView.catalog?.models
+  const imageInput =
+    agent === 'pelago-direct'
+      ? resolveStructuredSessionImageInput({
+          catalogModels: imageInputCatalogModels,
+          overlayModelId: imageInputOverlayModelId,
+          modelOption,
+          reportedImageInput: support?.imageInput
+        })
+      : support?.imageInput
   const steerInterrupts =
     transportEnabled &&
     structuredAgentSteerInterrupts(
       hostAgent,
       support?.fence === fence ? support.steering : undefined
     )
-  const fullSessionSupport = { ...sessionSupport, steerInterrupts }
+  const fullSessionSupport = {
+    ...sessionSupport,
+    imageInput,
+    reportedImageInput: support?.imageInput,
+    imageInputCatalogModels,
+    imageInputOverlayModelId,
+    steerInterrupts
+  }
   return {
     conversationCommands: support?.commands ?? [],
     compactInstructions: support?.compactInstructions === true,

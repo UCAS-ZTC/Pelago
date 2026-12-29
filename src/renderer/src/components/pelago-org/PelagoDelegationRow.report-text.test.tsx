@@ -36,11 +36,15 @@ const ITEM: PelagoDelegationRecord = {
   settledAt: 1
 }
 
-function draw(expanded: boolean, summary = ITEM.summary) {
+function draw(
+  expanded: boolean,
+  summary = ITEM.summary,
+  overrides: Partial<PelagoDelegationRecord> = {}
+) {
   const nothing = (): void => {}
   return render(
     <PelagoDelegationRow
-      item={{ ...ITEM, summary }}
+      item={{ ...ITEM, summary, ...overrides }}
       issuerName="幕僚长"
       assigneeName="系统控制专员"
       busy={false}
@@ -74,4 +78,60 @@ it('lays the report out when the card is open', () => {
 it('still shows a report that holds only a table', () => {
   const { container } = draw(false, '| 项目 | 结果 |')
   expect(container.textContent).toContain('| 项目 | 结果 |')
+})
+
+it('hides routing model info while collapsed and explains it when expanded', () => {
+  const routing = {
+    taskKind: 'delegation_general' as const,
+    tier: 'economy' as const,
+    agent: 'pelago-direct',
+    model: 'group/gm',
+    routingSource: 'tier_chain'
+  }
+  const closed = draw(false, null, { routing })
+  expect(closed.container.textContent).not.toContain('group/gm')
+  expect(closed.container.textContent).not.toContain('Economy')
+
+  cleanup()
+  const opened = draw(true, null, { routing })
+  expect(opened.container.textContent).toContain('Model used: group/gm (Economy)')
+})
+
+it('shows tier escalation only inside expanded delegation details', () => {
+  const routing = {
+    taskKind: 'delegation_code' as const,
+    tier: 'balanced' as const,
+    escalatedFromTier: 'economy' as const,
+    agent: 'pelago-direct',
+    model: 'openai/gpt-5',
+    routingSource: 'escalation'
+  }
+  const closed = draw(false, null, { routing })
+  expect(closed.container.textContent).not.toContain('openai/gpt-5')
+  expect(closed.container.textContent).not.toContain('Economy')
+  expect(closed.container.textContent).not.toContain('Balanced')
+
+  cleanup()
+  const opened = draw(true, null, { routing })
+  expect(opened.container.textContent).toContain(
+    'Model used: openai/gpt-5 (upgraded from Economy to Balanced)'
+  )
+})
+
+it('shows tier details cleanly when routing omits a model id', () => {
+  const routing = {
+    taskKind: 'delegation_general' as const,
+    tier: 'frontier' as const,
+    escalatedFromTier: 'economy' as const,
+    agent: 'pelago-direct',
+    routingSource: 'escalation'
+  }
+  const closed = draw(false, null, { routing })
+  expect(closed.container.textContent).not.toContain('Frontier')
+
+  cleanup()
+  const opened = draw(true, null, { routing })
+  expect(opened.container.textContent).toContain(
+    'Model used: upgraded from Economy to Frontier'
+  )
 })

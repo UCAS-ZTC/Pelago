@@ -12,10 +12,10 @@ import type {
 } from '../model-fabric/model-fabric-ir-types'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
 
-const KNOWN_TEXT_ONLY_MODEL_RE =
+export const KNOWN_TEXT_ONLY_MODEL_RE =
   /(?:^|[/:-])(?:deepseek-(?:chat|reasoner|r1|v3)|.*coder|.*codex|o3-mini)(?:$|[/:-])/i
 
-const EXPLICIT_VL_NAME_RE =
+export const EXPLICIT_VL_NAME_RE =
   /(?:\b(?:vision|llava|bakllava|pixtral|moondream|minicpm-v|internvl)\b|(?:qwen|glm|yi|llama\d*)[-_ .a-z0-9]*vl\b)/i
 
 /**

@@ -79,6 +79,9 @@ export function mergedAgentModelCatalogModels(
       ...(model.defaultFastMode === undefined && olderModel?.defaultFastMode !== undefined
         ? { defaultFastMode: olderModel.defaultFastMode }
         : {}),
+      ...(model.supportsVision === undefined && olderModel?.supportsVision !== undefined
+        ? { supportsVision: olderModel.supportsVision }
+        : {}),
       ...(observation !== undefined
         ? {
             declaredDefaultEffort:

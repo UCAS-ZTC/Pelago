@@ -59,6 +59,8 @@ export type CatalogModel = {
   contextWindowTokens?: number
   /** The listing says the model runs Approve for me; absent is unknown, which offers it nowhere. */
   supportsAutoMode?: boolean
+  /** The listing states whether this model accepts image input; absent means unknown. */
+  supportsVision?: boolean
   options: CatalogOption[]
 }
 

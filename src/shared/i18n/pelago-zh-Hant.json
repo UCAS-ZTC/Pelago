@@ -7009,7 +7009,10 @@
         "reworkPlaceholder": "寫清楚哪裡要改，或還要核對什麼…",
         "confirmRework": "退回修改",
         "evidenceNumbered": "依據 {{number}}",
-        "openEvidence": "查看這個結果的依據"
+        "openEvidence": "查看這個結果的依據",
+        "modelUsedLabel": "使用的模型：",
+        "modelWithTier": "{{model}}（{{tier}}）",
+        "modelTierUpgraded": "從{{from}}升級到{{to}}"
       },
       "role": {
         "chief": "總助",
@@ -10227,7 +10230,10 @@
       "permissionAskDesc": "改檔案或執行命令前先問你",
       "permissionAcceptEditsDesc": "改檔案不用問；執行命令或使用外部工具前會先問，同一件事只問一次",
       "permissionFullAccessDesc": "不再詢問，只有讀取金鑰和無法復原的刪除會先問你",
-      "foldedFailedTools": "{{count}} 項沒有完成"
+      "foldedFailedTools": "{{count}} 項沒有完成",
+      "composer": {
+        "modelNoImageInput": "目前使用的模型看不到圖片。可以換一個能看圖的模型，或用文字描述。"
+      }
     },
     "schedules": {
       "forEmployees": "交給員工",

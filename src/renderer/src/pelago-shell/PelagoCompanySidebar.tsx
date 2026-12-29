@@ -215,6 +215,7 @@ export function PelagoCompanySidebar({
     shortcutsEnabled: mode === 'expanded' || inDrawer,
     runNav,
     openBotNav,
+    openWorkingBotNav: openBusyChat,
     onAfterNavigate
   })
 

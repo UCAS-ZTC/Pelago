@@ -80,6 +80,7 @@ export function structuredAgentSessionOptionStamp(
     | Pick<
         AgentSessionStatusSummary,
         | 'model'
+        | 'modelFabric'
         | 'fallbackModel'
         | 'permissionMode'
         | 'effort'
@@ -89,8 +90,14 @@ export function structuredAgentSessionOptionStamp(
       >
     | undefined
 ): string {
+  const fabric = summary?.modelFabric
+    ? `${summary.modelFabric.providerId}/${summary.modelFabric.modelId}`
+    : summary?.modelFabric === null
+      ? 'none'
+      : ''
   return [
     summary?.model,
+    fabric,
     summary?.fallbackModel,
     summary?.permissionMode,
     summary?.effort,

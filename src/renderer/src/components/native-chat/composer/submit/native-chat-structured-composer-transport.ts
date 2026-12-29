@@ -21,6 +21,7 @@ import type { AgentJournalRenderItem } from '../../../../../../shared/agent-sess
 import type { NativeChatComposerErrorDetail } from '../controls/native-chat-composer-error-detail'
 import type { StructuredAgentSessionTransitionReason } from '../../../../../../shared/agent-session/view/live-read/structured-agent-session-transition-reason'
 import type { NativeChatSideChat } from '../../messages/actions/use-native-chat-side-chat'
+import type { AgentSessionImageInputSupport } from '../../../../../../shared/agent-session/options/protocol/agent-session-options-result'
 
 export type NativeChatStructuredComposerTransport = {
   capturePresentation: CaptureStructuredAgentSessionPresentation
@@ -57,6 +58,8 @@ export type NativeChatStructuredComposerTransport = {
   commandsChecking?: boolean
   /** False when the agent takes no image input, as its host registered it. */
   acceptsImages?: boolean
+  /** Tri-state image input capability of the active model; only `'unsupported'` shows a pre-send hint. */
+  imageInput?: AgentSessionImageInputSupport
   /** The session's context usage; null until the journal can state it. */
   contextUsage?: StructuredAgentContextUsage | null
   /** Live journal tail rows for observing settled manual compaction outcomes across harnesses. */

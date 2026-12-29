@@ -3205,7 +3205,10 @@
         "reworkPlaceholder": "Describe what needs to be revised or verified…",
         "confirmRework": "Send rework",
         "evidenceNumbered": "Evidence {{number}}",
-        "openEvidence": "See what this result is based on"
+        "openEvidence": "See what this result is based on",
+        "modelUsedLabel": "Model used: ",
+        "modelWithTier": "{{model}} ({{tier}})",
+        "modelTierUpgraded": "upgraded from {{from}} to {{to}}"
       },
       "role": {
         "chief": "Chief",
@@ -6423,7 +6426,10 @@
       "permissionAskDesc": "Asks before it changes a file or runs a command",
       "permissionAcceptEditsDesc": "Changes files without asking. Asks once per matter before it runs commands or uses external tools",
       "permissionFullAccessDesc": "Does not ask, except before it reads secrets or deletes something that cannot be restored",
-      "foldedFailedTools": "{{count}} not completed"
+      "foldedFailedTools": "{{count}} not completed",
+      "composer": {
+        "modelNoImageInput": "The current model can't read images. Switch to a model that supports images, or describe it in text."
+      }
     },
     "schedules": {
       "forEmployees": "For an employee",

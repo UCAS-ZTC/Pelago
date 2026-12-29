@@ -1,4 +1,5 @@
 import type { NativeChatFollowUpBehavior } from '../../../../../../shared/native-chat/input/composer/native-chat-follow-up-behavior'
+import type { AgentSessionImageInputSupport } from '../../../../../../shared/agent-session/options/protocol/agent-session-options-result'
 import type { NativeChatComposerImageAttachment } from '../../attachments/chips/native-chat-image-attachment'
 import type { NativeChatStructuredComposerTransport } from './native-chat-structured-composer-transport'
 import type { AgentType } from '../../../../../../shared/agent-status/contracts/agent-status-types'
@@ -25,6 +26,8 @@ export type NativeChatComposerSendState = {
   steerInterrupts: boolean
   /** The agent's guess at the next prompt, shown in place of the placeholder of an empty, idle composer. */
   promptSuggestion: string | undefined
+  /** Tri-state image input capability of the active model for pre-send attachment hints. */
+  imageInput?: AgentSessionImageInputSupport
 }
 
 /** What the composer's Send/Stop button offers now, and whether it can be pressed. */
@@ -47,6 +50,7 @@ export function nativeChatComposerSendState(
           | 'optionSnapshot'
           | 'mcpPanel'
           | 'promptSuggestion'
+          | 'imageInput'
         >
       | undefined
     editSession: { canSave: boolean } | undefined
@@ -118,6 +122,7 @@ export function nativeChatComposerSendState(
       !input.editSession &&
       (alternateSend === 'steer' || !input.isWorking),
     steerInterrupts: transport?.steerInterrupts === true,
+    ...(transport?.imageInput !== undefined ? { imageInput: transport.imageInput } : {}),
     promptSuggestion:
       input.draft === '' &&
       input.imageAttachments.length === 0 &&

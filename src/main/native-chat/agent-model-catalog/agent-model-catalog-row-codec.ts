@@ -107,6 +107,7 @@ function parseModel(value: unknown): AgentSessionModelOption | null {
     ...(typeof row.supportsAutoMode === 'boolean'
       ? { supportsAutoMode: row.supportsAutoMode }
       : {}),
+    ...(typeof row.supportsVision === 'boolean' ? { supportsVision: row.supportsVision } : {}),
     ...(serviceTiers ? { serviceTiers } : {}),
     ...(Array.isArray(row.chatEfforts)
       ? {

@@ -99,7 +99,7 @@ export class PelagoDirectSession {
   waitForBackgroundJob = (jobId: string, timeoutMs?: number) => this.backgroundJobs.waitForJob(jobId, timeoutMs)
   cancelBackgroundJob = (jobId: string, reason?: string) => this.backgroundJobs.cancelJob(jobId, reason)
 
-  private modelChoice = (record: ReturnType<PelagoDirectSessionDeps['readRecord']>) =>
+  modelChoice = (record: ReturnType<PelagoDirectSessionDeps['readRecord']>) =>
     resolvePelagoDirectSessionModelChoice({
       userPickedModel: this.userPickedModel, userPickedAtRecordModel: this.userPickedAtRecordModel,
       selectedModel: this.selected.get('model'), record

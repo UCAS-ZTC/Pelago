@@ -159,20 +159,6 @@ export function PelagoDelegationRow({
               </span>
             </Badge>
           ) : null}
-          {routing ? (
-            <Badge
-              variant={routing.escalatedFromTier ? 'default' : 'outline'}
-              className="max-w-full"
-              title={[routing.model, routing.routingReason].filter(Boolean).join(' · ')}
-            >
-              <span className="truncate">
-                {routing.escalatedFromTier
-                  ? `${routingTierLabel(routing.escalatedFromTier)} → ${routingTierLabel(routing.tier)}`
-                  : routingTierLabel(routing.tier)}
-                {routing.model ? ` · ${routing.model}` : ''}
-              </span>
-            </Badge>
-          ) : null}
         </div>
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
           {item.assigneeSessionId || item.assigneeBotId ? (
@@ -338,6 +324,33 @@ export function PelagoDelegationRow({
               </span>
               <span className="text-foreground">
                 {formatLocalizedDelegationNote(t, item.feedback)}
+              </span>
+            </div>
+          ) : null}
+          {routing ? (
+            <div className="min-w-0 break-words" title={routing.routingReason || undefined}>
+              <span className="font-medium text-muted-foreground">
+                {t('pelago.org.delegation.modelUsedLabel', 'Model used: ')}
+              </span>
+              <span className="text-foreground">
+                {(() => {
+                  const tierText = routing.escalatedFromTier
+                    ? t(
+                        'pelago.org.delegation.modelTierUpgraded',
+                        'upgraded from {{from}} to {{to}}',
+                        {
+                          from: routingTierLabel(routing.escalatedFromTier),
+                          to: routingTierLabel(routing.tier)
+                        }
+                      )
+                    : routingTierLabel(routing.tier)
+                  return routing.model
+                    ? t('pelago.org.delegation.modelWithTier', '{{model}} ({{tier}})', {
+                        model: routing.model,
+                        tier: tierText
+                      })
+                    : tierText
+                })()}
               </span>
             </div>
           ) : null}

@@ -66,6 +66,7 @@ import type { StructuredAgentSessionStartupLimits } from '../startup/structured-
 import type { AgentChatPermissionChoice } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import type { AgentSessionSwitchResult } from '../../../../shared/agent-session/requests/agent-session-switch-execution'
 import type { StructuredAgentSessionTurnContext } from '../structured-agent-session-turn-context'
+import type { ModelFabricSelectionRef } from '../../../../shared/model-fabric/model-fabric-identifiers'
 
 export type StructuredAgentSessionCaller = {
   callerKey: string
@@ -245,6 +246,8 @@ export type StructuredAgentSessionHostDeps = {
   hasOwedSwitchWork?: (record: AgentSessionRecord) => boolean
   /** True when the session routes through Model Fabric (explicit `record.modelFabric` or inherited `bot.modelFabric`). */
   isSessionModelFabricEnabled?: (record: AgentSessionRecord) => boolean
+  /** Bot's default Model Routing Center selection for resting Pelago Direct option reads. */
+  resolveSessionBotModelFabric?: (sessionId: string) => ModelFabricSelectionRef | null | undefined
   /** Read-only custody for an agent's queued mail; absent: always owed. */
   queuedAgentMessageOwed?: (sessionId: string, from: AgentMessageSource) => QueuedMessageOwed
   /** A message the session took: one that opens its turn or joins its running one; must not throw. */

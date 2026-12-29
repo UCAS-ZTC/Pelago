@@ -9,6 +9,7 @@ import { NativeChatComposerActions } from '../controls/NativeChatComposerActions
 import { NativeChatComposerNotices } from '../controls/NativeChatComposerNotices'
 import { NativeChatPromptStashPill } from '../controls/NativeChatPromptStashPill'
 import { NativeChatImageAttachmentPreview } from '../../attachments/chips/NativeChatImageAttachmentPreview'
+import { NativeChatImageInputWarning } from '../../attachments/chips/NativeChatImageInputWarning'
 import { markComposerTextEdited } from '../../attachments/chips/native-chat-attachment-undo-stack'
 
 import { useNativeChatComposerDraftUnsaved } from '../../drafts/use-native-chat-draft-unsaved'
@@ -47,6 +48,7 @@ export function NativeChatComposerField({
   activeSuggestion,
   notices,
   imageAttachments,
+  imageInput,
   numberImages = false,
   attachmentEnvironmentId,
   sendButtonDisabled,
@@ -292,6 +294,10 @@ export function NativeChatComposerField({
                 ))}
               </div>
             ) : null}
+            <NativeChatImageInputWarning
+              imageAttachments={imageAttachments}
+              imageInput={imageInput}
+            />
             <div className="group/suggestion relative">
               <NativeChatPromptEditor
                 scopeKey={draftScopeKey}
