@@ -7,6 +7,8 @@ import {
   type CompactToolCategory
 } from './pelago-direct-compact-tool-catalog'
 
+import { matchesDirectToolKeyword } from './pelago-direct-compact-tool-keywords'
+
 export { buildCompactIrTool, classifyCompactToolCategory, type CompactToolCategory }
 
 export const ENABLE_TOOLS_TOOL_NAME = 'enable_tools'
@@ -205,7 +207,8 @@ export function createCompactToolController(
           queryTokens.length > 0 &&
           (queryTokens.every((tok) => haystack.includes(tok)) ||
             (queryTokens.length === 1 &&
-              synonyms.split(/\s+/).some((kw) => kw.length >= 2 && query.includes(kw))))
+              synonyms.split(/\s+/).some((kw) => kw.length >= 2 && query.includes(kw))) ||
+            matchesDirectToolKeyword(tool.name, query))
         if (!matchesName && !matchesCat && !matchesQuery) {
           continue
         }
@@ -232,9 +235,10 @@ export function createCompactToolController(
         lines.push(
           `Enabled ${activated.length} tool(s) for subsequent steps: ${activated.join(', ')}.${omittedNote}`
         )
-      } else if (alreadyActive.length > 0) {
+      }
+      if (alreadyActive.length > 0) {
         lines.push(`Requested tool(s) are already active: ${alreadyActive.join(', ')}.`)
-      } else {
+      } else if (activated.length === 0) {
         const available = [...computeRemainingByCategory().entries()]
           .map(([cat, list]) => {
             const sample = list

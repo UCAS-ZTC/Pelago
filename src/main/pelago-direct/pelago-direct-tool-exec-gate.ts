@@ -4,6 +4,7 @@ import { runA2aDelegatePrecheck } from './pelago-direct-a2a-governance'
 import { extractBrowserActionProposalFields } from './pelago-direct-browser-governance'
 import type { ControlledBrowserPinnedTargetExpectation } from './pelago-direct-browser-port'
 import type { PelagoDirectA2aPrecheckSuccess } from './pelago-direct-collab-a2a-ops'
+import { isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import { classifyExecutionGovernanceGate } from './pelago-direct-governance-policy'
 import { resolveSandboxedDirPath } from './pelago-direct-path-sandbox'
 import { isRestorablePlainDelete, matterScopeForRequest } from './pelago-direct-matter-scope'
@@ -174,12 +175,7 @@ export async function evaluateExecutionGovernanceGate(
     precheckedA2a = pre.pre
   }
 
-  const isFsMutation =
-    call.name === 'write_file' ||
-    call.name === 'edit_file' ||
-    call.name === 'delete_file' ||
-    call.name === 'generate_presentation'
-  const resolvedResult = isFsMutation
+  const resolvedResult = isDirectFileChangeTool(call.name)
     ? await resolveFileTargetForAudit(call.name, parsedArgs, ctx)
     : null
   if (resolvedResult && !resolvedResult.ok && resolvedResult.sandboxError) {

@@ -29,6 +29,11 @@ import {
   execDirectGeneratePresentation,
   execDirectVerifyPresentation
 } from '../pelago-presentations/pelago-presentation-direct-tools'
+import {
+  execDirectCreateDocument,
+  execDirectCreateSpreadsheet
+} from '../pelago-office-files/pelago-office-direct-tools'
+import { officeToolInsteadOfText } from './pelago-direct-file-write-tools'
 import { execDirectGrep, execDirectListFiles } from './pelago-direct-search-tools'
 import type { PelagoDirectToolName } from './pelago-direct-tool-definitions'
 import { execDirectWebFetch, execDirectWebSearch } from './pelago-direct-web-executor'
@@ -126,6 +131,8 @@ async function execWriteFile(
 ): Promise<DirectToolExecutionOutput> {
   const rawPath = requiredString(args, 'path')
   const content = requiredString(args, 'content')
+  const refusal = officeToolInsteadOfText(rawPath)
+  if (refusal) { return { text: refusal, isError: true } }
   const res = await resolveSessionBridge(ctx).writeTextFile(rawPath, content, {
     signal: ctx.signal,
     writableAllowedDirs: ctx.writableAllowedDirs
@@ -237,6 +244,8 @@ const DIRECT_SANDBOXED_TOOL_EXECUTORS = {
   resolve_reference: (args, ctx, secrets) => execDirectResolveReference(args, ctx, secrets),
   generate_presentation: (args, ctx) => execDirectGeneratePresentation(args, ctx),
   verify_presentation: (args, ctx) => execDirectVerifyPresentation(args, ctx),
+  create_document: (args, ctx) => execDirectCreateDocument(args, ctx),
+  create_spreadsheet: (args, ctx) => execDirectCreateSpreadsheet(args, ctx),
   web_search: (args, ctx, secrets) => execDirectWebSearch(args, ctx, secrets),
   web_fetch: (args, ctx, secrets) => execDirectWebFetch(args, ctx, secrets),
   vault_list_credentials: (_args, ctx, secrets) => execDirectVaultListCredentials(ctx, secrets),

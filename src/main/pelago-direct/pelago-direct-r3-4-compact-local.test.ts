@@ -267,7 +267,7 @@ describe('R3-4 compact tiered tool loading & on-demand expansion', () => {
     const compactTokens = estimatePromptAndToolsTokens(compactPrompts, compactTools)
 
     expect(fullTools.length).toBeGreaterThanOrEqual(30)
-    expect(compactTools.length).toBeLessThanOrEqual(10)
+    expect(compactTools.length).toBeLessThanOrEqual(12)
     expect(compactTools.some((t) => t.name === ENABLE_TOOLS_TOOL_NAME)).toBe(true)
     const reductionRatio = 1 - compactTokens / fullTokens
     expect(reductionRatio).toBeGreaterThan(0.65)

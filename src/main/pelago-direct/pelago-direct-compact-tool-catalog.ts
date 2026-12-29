@@ -21,6 +21,8 @@ const COMPACT_CORE_TOOL_NAMES = new Set([
   'write_file',
   'edit_file',
   'run_shell',
+  'create_document',
+  'create_spreadsheet',
   'web_search',
   'delegation_report',
   'teammate_reply'
@@ -35,6 +37,10 @@ const COMPACT_CORE_DESCRIPTIONS: Readonly<Record<string, string>> = {
   edit_file:
     'Edit an existing file via exact old_text/new_text OR content-anchored hashline_edits (replace/insert_after/delete using LINE#HASH from read_file).',
   run_shell: 'Run a shell command inside the workspace directory.',
+  create_document:
+    'Create a Word document (.docx) from Markdown; no Python or shell needed. Page break: a line with <!-- pagebreak -->.',
+  create_spreadsheet:
+    'Create an Excel workbook (.xlsx) from rows of cells; no Python or shell needed. Amounts as numbers, IDs as text, formulas like "=SUM(B2:B9)"; reports the calculated values. For a CSV, read_file it first.',
   web_search: 'Search public web sources and return cited snippets.',
   delegation_report: 'Submit your task progress or final deliverable summary to your manager.',
   teammate_reply: 'Reply directly in-process to an incoming teammate orchestration message by message_id.'

@@ -8,6 +8,7 @@ import {
   isPelagoDirectDevAndArtifactToolName,
   type PelagoDirectCollabToolName
 } from './pelago-direct-collab-tool-defs'
+import { directFileToolPath, isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import type { PelagoDirectToolName } from './pelago-direct-tool-definitions'
@@ -241,18 +242,10 @@ export async function dispatchDirectSandboxedToolCall(args: {
   const executed = sandboxStep.result
   if (
     !executed.isError &&
-    (toolName === 'write_file' ||
-      toolName === 'edit_file' ||
-      toolName === 'delete_file' ||
-      toolName === 'generate_presentation')
+    isDirectFileChangeTool(toolName)
   ) {
     markDirectSessionFileWritten(liveCtx.sessionId)
-    const changedPath =
-      typeof parsedArgs.path === 'string'
-        ? parsedArgs.path
-        : toolName === 'generate_presentation' && typeof parsedArgs.output_path === 'string'
-          ? parsedArgs.output_path
-          : null
+    const changedPath = directFileToolPath(toolName, parsedArgs)
     if (changedPath) {
       liveCtx.pelagoDirectCollab?.notifyWorkspaceFileChanged?.({
         sessionId: liveCtx.sessionId,

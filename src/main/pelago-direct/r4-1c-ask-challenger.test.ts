@@ -212,6 +212,8 @@ describe('R4-1C Ask Mode Bypass Challenger', () => {
       'edit_file',
       'delete_file',
       'generate_presentation',
+      'create_document',
+      'create_spreadsheet',
       'run_shell',
       'ask_user_question',
       'vault_list_credentials',

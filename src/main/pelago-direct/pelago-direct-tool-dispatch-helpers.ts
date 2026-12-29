@@ -18,6 +18,7 @@ import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-run
 import type { PelagoDirectBackgroundJobRegistry } from './pelago-direct-background-promotion'
 import type { PelagoDirectCollabServices } from './pelago-direct-collab-types'
 import type { PelagoDirectCompactToolController } from './pelago-direct-compact-tools'
+import { directFileToolPath, isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import {
   boundUtf8HeadTail,
@@ -129,19 +130,9 @@ export async function resolveAuthorizedSharedDeliverableFlags(
   isAuthorizedSharedDeliverableWrite: boolean
   isAuthorizedSharedDeliverableMutation: boolean
 }> {
-  const targetPath =
-    typeof args.path === 'string' && args.path.trim().length > 0
-      ? args.path.trim()
-      : toolName === 'generate_presentation' &&
-          typeof args.output_path === 'string' &&
-          args.output_path.trim().length > 0
-        ? args.output_path.trim()
-        : ''
+  const targetPath = directFileToolPath(toolName, args)
   if (
-    (toolName !== 'write_file' &&
-      toolName !== 'edit_file' &&
-      toolName !== 'delete_file' &&
-      toolName !== 'generate_presentation') ||
+    !isDirectFileChangeTool(toolName) ||
     ctx.isBotHomeSession !== true ||
     ctx.actsForOwner !== true ||
     !ctx.writableAllowedDirs?.length ||

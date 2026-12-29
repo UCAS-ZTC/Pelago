@@ -33,6 +33,11 @@ import {
   classifySecretReadGovernanceGate
 } from './pelago-direct-governance-rules'
 import { isStrictReadOnlyShellCommand } from './pelago-direct-readonly-shell'
+import {
+  directFileToolPath,
+  directFileToolVerb,
+  isDirectFileChangeTool
+} from './pelago-direct-file-write-tools'
 import type { PelagoDirectPermissionMode } from './pelago-direct-tool-definitions'
 import { hasDirectSessionFileWrites } from './pelago-direct-tool-registry'
 import { isOwnCliRead, isRewritableOwnCliRead, OWN_CLI_READ_REWRITE_REASON } from './pelago-direct-own-cli-read'
@@ -44,8 +49,6 @@ import {
 } from './pelago-direct-worker-checks'
 
 export { isStrictReadOnlyShellCommand }
-
-const MUTATING_FS_TOOLS = new Set(['write_file', 'edit_file', 'delete_file', 'generate_presentation'])
 
 function readStr(args: Record<string, unknown>, key: string): string {
   const v = args[key]
@@ -180,7 +183,7 @@ export function classifyExecutionGovernanceGate(input: {
   }
 
   const isMcp = Boolean(input.mcpMeta)
-  const isMutatingFs = MUTATING_FS_TOOLS.has(input.toolName)
+  const isMutatingFs = isDirectFileChangeTool(input.toolName)
   const isShell = input.toolName === 'run_shell'
   const isImSendFile = input.toolName === 'im_send_file'
   const isCodeTaskStart = input.toolName === 'code_task_start'
@@ -245,10 +248,7 @@ export function classifyExecutionGovernanceGate(input: {
 
   // File writes, edits & deletes
   if (isMutatingFs) {
-    const rawPath =
-      readStr(input.args, 'path') ||
-      (input.toolName === 'generate_presentation' ? readStr(input.args, 'output_path') : '') ||
-      '(workspace file)'
+    const rawPath = directFileToolPath(input.toolName, input.args) || '(workspace file)'
     if (input.toolName === 'delete_file') {
       return {
         mode: 'governance_proposal',
@@ -266,12 +266,11 @@ export function classifyExecutionGovernanceGate(input: {
       input.governancePolicy === 'approval' ||
       (input.isStructuredWorkerSession && isSensitiveWorkerBuildScriptPath(rawPath))
     ) {
-      const verb = input.toolName === 'write_file' || input.toolName === 'generate_presentation' ? 'Write' : 'Edit'
       return {
         mode: 'governance_proposal',
         action: 'exec.file_write',
         targetId: rawPath,
-        summary: `${verb} file ${rawPath}`,
+        summary: `${directFileToolVerb(input.toolName)} file ${rawPath}`,
         irreversible: false,
         impactSummary:
           'A pre-write snapshot will be captured so this file change can be rolled back in 1 click.',
