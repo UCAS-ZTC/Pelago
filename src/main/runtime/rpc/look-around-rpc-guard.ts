@@ -1,8 +1,5 @@
-import {
-  LOOK_AROUND_REFUSAL,
-  lookAroundOrchestrationAllowed,
-  REPLY_ONLY_REFUSAL
-} from '../../bots/bot-look-around-policy'
+import { lookAroundOrchestrationAllowed } from '../../bots/bot-look-around-orchestration'
+import { LOOK_AROUND_REFUSAL, REPLY_ONLY_REFUSAL } from '../../bots/bot-look-around-policy'
 import type { BotLookAroundStore } from '../../bots/bot-look-around-store'
 import { InvalidArgumentError } from './core'
 import { getContextBotCliAuth } from './server/bot-cli-auth-tokens'
