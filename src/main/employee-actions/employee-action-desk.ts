@@ -23,6 +23,8 @@ import {
 } from '../pelago-direct/pelago-direct-tool-exec-proposal'
 import { noteSessionTurn } from '../pelago-direct/pelago-direct-turn-external-reads'
 import {
+  employeeApprovalRefusal,
+  employeeGateRefusal,
   partsOf,
   type EmployeeActionAnswer,
   type EmployeeActionContextInput,
@@ -50,6 +52,7 @@ export type EmployeeActionDeskPorts = {
     employee: EmployeeSession,
     name: { server: string; tool: string }
   ) => Promise<PelagoDirectMcpToolMeta | null>
+  readScope?: EmployeeActionDesk['readScope']
 }
 
 const IN_CHAT: EmployeeActionAnswer = { kind: 'ask-in-chat' }
@@ -156,8 +159,8 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
       request: sheet,
       precheckedA2a: null
     })
-    if (!approval.approved) {
-      return refuse(refusalWords(approval))
+    if (approval.interrupted || !approval.approved) {
+      return employeeApprovalRefusal(refusalWords(approval), approval, request.signal.aborted)
     }
     await record.expect(request, ctx, [{ ...call, approvedProposalId: approval.proposalId }])
     externalReads.onAllowed(request)
@@ -181,7 +184,7 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
         shared.isAuthorizedSharedDeliverableMutation
       )
       if (gate.kind === 'deny' || gate.kind === 'interrupted') {
-        return refuse(gate.kind === 'deny' ? gate.reason : gate.message)
+        return employeeGateRefusal(gate)
       }
       done.push(
         gate.kind === 'approved'
@@ -215,7 +218,7 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
       (await ctx.pelagoDirectCollab?.readGovernancePolicy().catch(() => null)) ?? 'approval'
     await externalReads.waitPending(request.sessionId, request.signal)
     if (request.signal.aborted) {
-      return refuse('The request ended before it was answered.')
+      return { kind: 'refuse', reason: 'The request ended before it was answered.', interrupted: true }
     }
     const action = await withInstalledTools(request.action, (name) =>
       ports.installedTool(employee, name).catch(() => null)
@@ -291,7 +294,8 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
       externalReads.onEnded(result)
       noteToolUses(result)
       record.ended(result)
-    }
+    },
+    ...(ports.readScope ? { readScope: ports.readScope } : {})
   }
 }
 

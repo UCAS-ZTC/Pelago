@@ -16,6 +16,8 @@ import {
 } from '../../../../shared/bots/bot-look-around'
 import type { Bot } from '../../../../shared/bot-types'
 import { resolve, suggest } from '../../../bots/bot-look-around-state'
+import { LOOK_AROUND_REFUSAL } from '../../../bots/bot-look-around-policy'
+import { hasLookAroundReadOnlyViolation } from '../../../bots/bot-look-around-violation'
 import { markUpNextSeen, upNextByBot, upNextUnseenByBot } from '../../../bots/bot-look-around-seen'
 import { botOfSession } from '../../../bots/bot-session-tabs'
 import { runtimeLookAroundRunner } from '../../../bots/bot-look-around-runtime'
@@ -104,7 +106,7 @@ async function setLookAround(params: BotLookAroundSetParams, context: RpcContext
   }
   if (!lookAroundSupported(bot.agent)) {
     throw new InvalidArgumentError(
-      'Look around needs a Claude Code, Codex, or Pelago Direct bot.'
+      'Look around needs an Antigravity, Claude Code, Codex, or Pelago Direct bot.'
     )
   }
   const { on, every, weekdaysOnly, focus } = params
@@ -127,12 +129,19 @@ export const BOT_LOOK_AROUND_METHODS = [
     handler: (params, context) => {
       assertNonBrowserNonPluginCaller(context, 'Only a look-around run can suggest next steps.')
       const { runtime } = context
-      const caller = callerOf(params.callerSessionId, context)
+      const botCliAuth = getContextBotCliAuth(context)
+      const caller = callerOf(
+        params.callerSessionId ?? (botCliAuth?.kind === 'session' ? botCliAuth.sessionId : undefined),
+        context
+      )
       const botId = caller ? runtime.lookAround.botOfLook(caller) : null
       if (!caller || !botId) {
         throw new InvalidArgumentError('Only a look-around run can suggest next steps.')
       }
       assertBotCliSelfTarget(botId, context, 'A bot can only suggest next steps for itself.')
+      if (hasLookAroundReadOnlyViolation(caller)) {
+        throw new InvalidArgumentError(LOOK_AROUND_REFUSAL)
+      }
       const { callerSessionId: _caller, ...input } = params
       const outcome = runtime.lookAround.update(botId, (state) => {
         const next = suggest(state, caller, input, Date.now())

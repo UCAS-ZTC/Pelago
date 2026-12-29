@@ -24,6 +24,7 @@ import type { AcpStructuredPrompts } from '../../requests/acp-structured-prompts
 import { withAcpUrlElicitation } from '../../requests/acp-url-elicitation'
 import { acpSharedToolLaunch } from '../acp-shared-tool-launch'
 import type { AcpStructuredSessionAdapterDeps } from '../acp-structured-session-adapter-deps'
+import { isAcpLookAround, type AcpLookAroundGuard } from '../acp-look-around-guard'
 import { acpRunRequests } from '../acp-tool-free-run'
 import type { AcpStructuredChild } from '../children/acp-structured-child'
 import type { AcpSharedServerPool } from '../../shared-server/acp-shared-server-pool'
@@ -69,6 +70,7 @@ export async function spawnAcpStructuredConnection(input: {
     release?: () => void
   ) => void
   sharedServers?: AcpSharedServerPool
+  lookAroundGuard?: AcpLookAroundGuard | null
 }): Promise<{
   connection: AcpStructuredConnection
   relayed: AcpRelayedProcess | null
@@ -95,15 +97,19 @@ export async function spawnAcpStructuredConnection(input: {
         })
       // Relay candidates need their cwd for routing. Direct-only launches can wait for admission.
       const processCwd = admit && !acpSpecRelays(deps.spec) ? undefined : await resolveProcessCwd()
+      const isolatedLookAround = isAcpLookAround(launch)
+      const useSharedServers = Boolean(
+        input.sharedServers && !isolatedLookAround && !launch.appBoundGrants
+      )
       const preflighted =
-        admit || input.sharedServers
+        admit || useSharedServers
           ? undefined
           : await acpLaunchConnect(deps, launch, closedBeforeSpawn)
       const { command, args } = launch
       // A spec using sharedToolProcess solely for Orca's shared server needs disk tokens only when
       // a shared server pool is active; dedicated single-process launches keep their sealed env.
       const toolLaunch =
-        spec.sharedServer && !input.sharedServers
+        spec.sharedServer && !useSharedServers
           ? { ...launch, spec: { ...spec, sharedToolProcess: undefined } }
           : launch
       const processLaunch = {
@@ -135,7 +141,7 @@ export async function spawnAcpStructuredConnection(input: {
           retryBusyPrompts: spec.agent === 'omp',
           concurrentPrompts: spec.dialect.promptSteers === true,
           ...(spec.signIn ? { signIn: spec.signIn } : {}),
-          ...acpRunRequests(launch, input.getSession, input.prompts),
+          ...acpRunRequests(launch, input.getSession, input.prompts, input.lookAroundGuard),
           onExtensionNotification: (method: string, params: unknown) =>
             whenLane(() => {
               relayed?.turns.observeSessionUpdate(params)
@@ -174,7 +180,7 @@ export async function spawnAcpStructuredConnection(input: {
             // The last wait before the spawn.
             const spawning = await currentAcpLaunchAccount(launch, closedBeforeSpawn)
             let opened: AcpStructuredConnection
-            if (input.sharedServers && !relayed && !launch.appBoundGrants) {
+            if (useSharedServers && input.sharedServers && !relayed) {
               const accountKey = sharedLaunchAccountKey(spawning)
               const readDirectLoginRevision =
                 accountKey === '' ? spawning.spec.launchAccount?.directLoginRevision : undefined

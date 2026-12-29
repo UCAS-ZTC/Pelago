@@ -1,14 +1,19 @@
 // Starts each bot's looks: on its Look around hours, and on Look now (Settings, or a bot's onboarding).
 // A look is a new conversation in the bot's home whose session the store records before it starts,
 // which is how its launch, its tool calls and Orca's own commands know it may only read.
-import { botFailure, botFailureEnglishTable } from '../../shared/bots/bot-failure-copy'
 import { OWNER_ACTS_FOR } from '../../shared/bots/bot-acts-for'
 import { randomUUID } from 'node:crypto'
 import type { Bot } from '../../shared/bot-types'
 import { botLookAround, lookAroundSupported } from '../../shared/bots/bot-look-around'
-import type { BotTurnEnd } from './bot-run-turn-watch'
 import type { LookUsageLimit } from './bot-background-run-history'
 import type { BotLookAroundRunnerDeps } from './bot-look-around-runner-deps'
+import {
+  hasLookAroundReadOnlyViolation,
+  LOOK_FAILURE_CODES,
+  LOOK_FAILURES,
+  LOOK_RUN_LIMIT_MS,
+  lookFailureOf
+} from './bot-look-around-violation'
 import {
   beginRun,
   endRun,
@@ -37,30 +42,12 @@ import {
 } from './bot-background-run'
 import { UnsettledBotSessions } from './bot-unsettled-sessions'
 
-/** A look still going after this long awake is stopped on its host and recorded as stopped. */
-export const LOOK_RUN_LIMIT_MS = 10 * 60 * 1000
+export { LOOK_FAILURE_CODES, LOOK_FAILURES, LOOK_RUN_LIMIT_MS }
 /** How long a stopped look's turn gets to end before its Stop is asked again. */
 export const LOOK_STOP_GRACE_MS = BACKGROUND_RUN_STOP_GRACE_MS
 
-export const LOOK_FAILURE_CODES = {
-  unfinished: botFailure('lookUnfinished'),
-  timedOut: botFailure('lookTimedOut', { minutes: LOOK_RUN_LIMIT_MS / 60_000 }),
-  interrupted: botFailure('lookInterrupted'),
-  couldNotStart: botFailure('lookCouldNotStart'),
-  asleep: botFailure('lookAsleep')
-}
-
-export const LOOK_FAILURES = botFailureEnglishTable(LOOK_FAILURE_CODES)
-
 export type LookNowRefusal = 'not_found' | 'unsupported' | 'off' | 'paused' | 'running'
 export type LookNowOutcome = { started: true } | { refused: LookNowRefusal }
-
-function failureOf(ended: BotTurnEnd | 'timed_out'): string | undefined {
-  if (ended === 'timed_out') {
-    return LOOK_FAILURES.timedOut
-  }
-  return 'outcome' in ended && ended.outcome === 'success' ? undefined : LOOK_FAILURES.unfinished
-}
 
 export class BotLookAroundRunner {
   /** Bots with a look running in this process. */
@@ -293,7 +280,7 @@ export class BotLookAroundRunner {
       )
       gate.attach(start)
       const ended = await awaitRunEnd(watch, this.deps, sessionId, start)
-      failure = failureOf(ended)
+      failure = lookFailureOf(ended)
       notifies = turnFailed(ended)
       if (notifies) {
         usageLimited = (await this.deps.usageLimitOf(sessionId).catch(() => null)) ?? undefined
@@ -307,11 +294,17 @@ export class BotLookAroundRunner {
     } finally {
       gate.finish()
       start?.dispose()
+      const violated =
+        this.deps.readOnlyViolationOf?.(sessionId) ?? hasLookAroundReadOnlyViolation(sessionId)
       // Sleep is tracked through the stop at the limit, up to here.
-      const asleep = failure !== undefined && watch.slept()
+      const asleep = !violated && failure !== undefined && watch.slept()
       const deferred = gate.deferred()
       watch.end()
-      if (asleep) {
+      if (violated) {
+        failure = LOOK_FAILURES.stoppedNotReadOnly
+        notifies = true
+        usageLimited = undefined
+      } else if (asleep) {
         failure = LOOK_FAILURES.asleep
         notifies = false
       }
@@ -327,7 +320,8 @@ export class BotLookAroundRunner {
                 !lookFailureIsQuiet(state, sessionId) &&
                 !(usageLimited && usageLimitAlreadyNoted(state.runs)),
               asleep,
-              usageLimited
+              usageLimited,
+              violated ? { beforeSuggestions: before?.suggestions } : undefined
             )
       )
     }

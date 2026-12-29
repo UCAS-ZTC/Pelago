@@ -250,18 +250,36 @@ describe('Antigravity CLI settings and ACP user launch args', () => {
       '/extra'
     ])
 
-    // Read-only and tool-free runs withhold both own full-access and user launch args.
-    for (const guarded of [
-      { readOnly: 'look-around' as const, permissionMode: 'ask' as const },
-      { toolFree: true, permissionMode: 'own' as const }
+    // Look-around withholds full-access and user launch args and isolates --gemini-dir on a dedicated process.
+    const lookAround = await resolveLaunch(antigravityHostAccountHome(home), ['--add-dir', '/extra'], {
+      readOnly: 'look-around',
+      permissionMode: 'ask'
+    })
+    expect(lookAround.fullAccess).toBe(false)
+    expect(lookAround.args).not.toContain('--dangerously-skip-permissions')
+    expect(lookAround.args).not.toContain('--add-dir')
+    expect(lookAround.args[0]).toBe('acp')
+    expect(lookAround.args).toContain('--gemini-dir')
+    expect(lookAround.args).toContain('--app-data-dir')
+    expect(lookAround.args[lookAround.args.indexOf('--app-data-dir') + 1]).toBe('antigravity-acp')
+    expect(lookAround.spec.sharedServer).toBeUndefined()
+    expect(lookAround.spec.sharedToolProcess).toBeUndefined()
+    await lookAround.release?.()
+
+    // Memory tidy-up (`reply-only` / `toolFree`) keeps its original launch args and shared server config.
+    for (const tidyUp of [
+      { toolFree: true, permissionMode: 'own' as const },
+      { readOnly: 'reply-only' as const, toolFree: true, permissionMode: 'own' as const }
     ]) {
       const res = await resolveLaunch(
         antigravityHostAccountHome(home),
         ['--add-dir', '/extra'],
-        guarded
+        tidyUp
       )
       expect(res.fullAccess).toBe(false)
       expect(res.args).toEqual(['acp'])
+      expect(res.spec.sharedServer).toEqual(ANTIGRAVITY_LAUNCH_SPEC.sharedServer)
+      await res.release?.()
     }
   })
 })

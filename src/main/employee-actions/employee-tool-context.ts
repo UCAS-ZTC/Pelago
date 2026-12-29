@@ -122,6 +122,20 @@ async function foldersOf(
   }
 }
 
+/** The folders an employee's read-only look-around run may read from. */
+export async function employeeLookAroundReadScope(
+  runtime: OrcaRuntimeService,
+  sessionId: string,
+  launchDirectory: string
+) {
+  const employee = employeeOfSession(runtime, sessionId, { allowLookAround: true })
+  if (!employee) {
+    return null
+  }
+  const folders = await foldersOf(runtime, employee, sessionId, launchDirectory)
+  return { launchDirectory, actsForOwner: true as const, ...folders }
+}
+
 /** Whether this very turn acts for the owner, asked by its id: "the newest turn" may still be the one before. */
 export async function turnActsForOwner(
   deps: EmployeeToolContextDeps,

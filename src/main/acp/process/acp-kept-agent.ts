@@ -57,6 +57,7 @@ export async function launchRelayedAcpAgent(
     | 'release'
     | 'appBoundGrants'
     | 'fullAccess'
+    | 'readOnly'
     | 'toolFree'
     | 'toolsKey'
     | 'spec'
@@ -67,7 +68,12 @@ export async function launchRelayedAcpAgent(
 ): Promise<AcpRelayedProcess | null> {
   const { spec } = input.deps
   const versionSkipped = takeAcpKeptVersionSkip(input.acquire.identity.sessionId)
-  if (!acpSpecRelays(spec) || isModelFabricLaunchEnv(processLaunch.env)) {
+  // A read-only look-around run never shares or reattaches a kept agent carrying ordinary-chat settings.
+  if (
+    launch.readOnly === 'look-around' ||
+    !acpSpecRelays(spec) ||
+    isModelFabricLaunchEnv(processLaunch.env)
+  ) {
     return null
   }
   // Grants no daemon start holds end with this app and a tool-free run's folder goes with its launch,

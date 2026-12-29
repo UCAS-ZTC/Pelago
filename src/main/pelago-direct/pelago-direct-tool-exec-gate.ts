@@ -60,7 +60,7 @@ export type ExecutionGateResult =
       pinnedBrowserTarget?: ControlledBrowserPinnedTargetExpectation | null
       pinnedA2aAnchor?: string | null
     }
-  | { kind: 'deny'; reason: string }
+  | { kind: 'deny'; reason: string; reasonFromPerson?: boolean }
   | { kind: 'interrupted'; message: string }
 
 /** Evaluates Company Mode A/B/C execution governance and pauses for Founder Inbox / IM approval when required. */
@@ -273,7 +273,11 @@ export async function evaluateExecutionGovernanceGate(
     }
   }
   if (!approval.approved) {
-    return { kind: 'deny', reason: refusalWords(approval) }
+    return {
+      kind: 'deny',
+      reason: refusalWords(approval),
+      ...(approval.note?.trim() ? { reasonFromPerson: true } : {})
+    }
   }
 
   const toctou = await verifyPostApprovalExecutionToctou({

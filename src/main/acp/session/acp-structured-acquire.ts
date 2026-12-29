@@ -24,8 +24,7 @@ import { AcpSessionLaneSlot } from './acp-session-lane-slot'
 import type { AcpStructuredLaunch } from '../launch/acp-structured-launch-resolution'
 import { AcpStructuredOptions } from '../options/acp-structured-options'
 import { disposeAcpPermissionMode } from '../options/acp-deferred-permission-mode'
-import { AcpStructuredPrompts } from '../requests/acp-structured-prompts'
-import { AcpEmployeeActions } from '../requests/acp-employee-actions'
+import { createAcpSessionGuards } from './acp-session-guards'
 import { acpToolFreeRun, stopAtToolWork } from './acp-tool-free-run'
 import {
   reportAcpReadySessionUpdate,
@@ -85,11 +84,16 @@ export async function acquireAcpStructuredSession(input: {
   // Use a slot so closure writes do not conflict with control-flow narrowing.
   const slot = new AcpSessionLaneSlot()
   const options = new AcpStructuredOptions(spec.dialect)
-  const prompts = new AcpStructuredPrompts(
-    () => slot.lane,
-    () => childState.isAcpReadySession(session) && session.turns?.acceptsRequests === true,
-    deps.employeeActions && new AcpEmployeeActions(deps.employeeActions, sessionId, launch.cwd)
-  )
+  const guards = await createAcpSessionGuards({
+    sessionId,
+    launch,
+    deps,
+    signal: acquire.signal,
+    slot,
+    getSession: () => session,
+    interrupt: input.interrupt
+  })
+  const { lookAroundGuard, prompts } = guards
   const whenLane = (deliver: () => void): void => slot.whenReady(deliver)
   const { connection, relayed, sharedTools, launchPermission, releaseSpawnWindow } =
     await spawnAcpStructuredConnection({
@@ -106,12 +110,20 @@ export async function acquireAcpStructuredSession(input: {
       options,
       prompts,
       getSession: () => session,
-      onConnectionLost: input.onConnectionLost,
-      onExit: input.onExit,
+      onConnectionLost: (closed, error) => {
+        guards.dispose()
+        input.onConnectionLost(closed, error)
+      },
+      onExit: (closed) => {
+        guards.dispose()
+        input.onExit(closed)
+      },
       track: input.track,
-      ...(input.sharedServers ? { sharedServers: input.sharedServers } : {})
+      ...(input.sharedServers ? { sharedServers: input.sharedServers } : {}),
+      ...(lookAroundGuard ? { lookAroundGuard } : {})
     })
   stopAtToolWork(launch, connection, (reason) => input.interrupt(sessionId, reason))
+  guards.attach(connection)
   connection.subscribe((event: AcpSessionEvent) =>
     whenLane(() => {
       const update = event.kind === 'known' ? event.notification : event.raw
@@ -249,6 +261,7 @@ export async function acquireAcpStructuredSession(input: {
         .then((opened) => sharedTools?.publishFor(opened) ?? opened)
         .then((opened) => carryOnKeptAcpAgent(opened, child, deps, signal)),
     dispose: () => {
+      guards.dispose()
       disposeAcpPermissionMode(child)
       child.historyCatchUp?.abort()
       slot.dispose()

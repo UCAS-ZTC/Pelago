@@ -21,6 +21,7 @@ import { closeSupersededLooks } from './bot-superseded-look-close'
 
 const LOOK_TURNED_OFF = `Look around turned off: the last ${LOOK_FAILURES_TO_TURN_OFF} looks failed. Turn it back on in Settings.`
 import { lookAroundSupported } from '../../shared/bots/bot-look-around'
+import { hasLookAroundReadOnlyViolation } from './bot-look-around-violation'
 import { resolveBackgroundTaskBot } from './pelago-model-routing/pelago-model-router-runtime'
 import { watchBotTurnEnds } from './bot-run-turn-watch'
 
@@ -54,7 +55,15 @@ export function runtimeLookAroundRunner(runtime: OrcaRuntimeService): BotLookAro
         ...base,
         startConversation: async (bot, args) =>
           base.startConversation(
-            await resolveBackgroundTaskBot(runtime, bot, 'look_around', lookAroundSupported),
+            // Antigravity employees look around on their own program and model; never swap them.
+            bot.agent === 'antigravity'
+              ? bot
+              : await resolveBackgroundTaskBot(
+                  runtime,
+                  bot,
+                  'look_around',
+                  (agent) => agent !== 'antigravity' && lookAroundSupported(agent)
+                ),
             args
           )
       }
@@ -97,6 +106,7 @@ export function runtimeLookAroundRunner(runtime: OrcaRuntimeService): BotLookAro
       await runtime.bots.update(bot.id, { lookAround: { on: false } })
       noteInChat(bot.chatSessionId ?? undefined, LOOK_TURNED_OFF)
     },
+    readOnlyViolationOf: hasLookAroundReadOnlyViolation,
     power: systemBackgroundRunPower(),
     now: Date.now
   })

@@ -2030,7 +2030,8 @@
     },
     "failures": {
       "toolSignInManaged": "Pelago manages sign-in for this tool. Sign it in or out instead.",
-      "toolSourceManaged": "Pelago manages this tool. Change it where you set it up."
+      "toolSourceManaged": "Pelago manages this tool. Change it where you set it up.",
+      "lookStoppedNotReadOnly": "The last look was stopped because it tried to do more than read."
     },
     "palette": {
       "section": "Employees",

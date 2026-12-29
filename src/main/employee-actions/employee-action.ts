@@ -2,6 +2,7 @@
 // own request is read into one of these; everything after that is the same rule book Pelago Direct uses.
 import type { AgentChatPermissionChoice } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import type { PelagoDirectMcpToolMeta } from '../pelago-direct/pelago-direct-mcp-schema'
+import type { DirectReadScope } from '../pelago-direct/pelago-direct-plain-read'
 
 export type EmployeeAction =
   | { kind: 'command'; command: string; cwd?: string }
@@ -54,7 +55,7 @@ export type EmployeeActionContextInput = Pick<
 
 export type EmployeeActionAnswer =
   | { kind: 'allow' }
-  | { kind: 'refuse'; reason: string }
+  | { kind: 'refuse'; reason: string; reasonFromPerson?: boolean; interrupted?: boolean }
   /** The host does not answer: the engine's own question goes to the chat, as in any other session. */
   | { kind: 'ask-in-chat' }
 
@@ -72,6 +73,38 @@ export type EmployeeFileChangeEvidence =
       diff: string
       movePath?: string | null
     }
+
+/** Converts an approval-sheet outcome into a refusal answer while marking human-written notes. */
+export function employeeApprovalRefusal(
+  reason: string,
+  approval: { interrupted?: boolean; note?: string | null },
+  aborted: boolean
+): EmployeeActionAnswer {
+  if (approval.interrupted || aborted) {
+    return { kind: 'refuse', reason, interrupted: true }
+  }
+  return {
+    kind: 'refuse',
+    reason,
+    ...(approval.note?.trim() ? { reasonFromPerson: true } : {})
+  }
+}
+
+/** Converts an execution governance gate denial or interruption into an `EmployeeActionAnswer`. */
+export function employeeGateRefusal(
+  gate:
+    | { kind: 'deny'; reason: string; reasonFromPerson?: boolean }
+    | { kind: 'interrupted'; message: string }
+): EmployeeActionAnswer {
+  if (gate.kind === 'interrupted') {
+    return { kind: 'refuse', reason: gate.message, interrupted: true }
+  }
+  return {
+    kind: 'refuse',
+    reason: gate.reason,
+    ...(gate.reasonFromPerson ? { reasonFromPerson: true } : {})
+  }
+}
 
 export type EmployeeActionResult = Pick<
   EmployeeActionRequest,
@@ -94,6 +127,12 @@ export type EmployeeActionDesk = {
   ended: (result: EmployeeActionResult) => void
   /** The engine could not start a tool server it was given. */
   toolServerFailed?: (server: string) => void
+  /** The folders a look-around run of `sessionId` may read; null falls back to its own folder. */
+  readScope?: (input: {
+    sessionId: string
+    folder: string
+    signal: AbortSignal
+  }) => Promise<DirectReadScope | null>
 }
 
 /** The parts a request is made of. */

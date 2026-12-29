@@ -9,6 +9,7 @@ export const BOT_FAILURE_COPY = {
   lookInterrupted: 'Orca stopped during the last look.',
   lookCouldNotStart: "The last look couldn't start.",
   lookAsleep: 'The last look was missed because this computer was asleep.',
+  lookStoppedNotReadOnly: 'The last look was stopped because it tried to do more than read.',
   tidyUpUnfinished: "The last tidy-up didn't finish.",
   tidyUpTimedOut: 'The last tidy-up was stopped after {{minutes}} min.',
   tidyUpCouldNotStart: "The last tidy-up couldn't start.",

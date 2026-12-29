@@ -51,7 +51,8 @@ import {
   visualsByInstructions,
   type AcpInstructionsLaunchFields
 } from './acp-visuals-instructions'
-import { withAcpToolFreeFolder } from '../session/acp-tool-free-run'
+import type { ReadOnlySessionMode } from '../../bots/bot-look-around-policy'
+import { withAcpReadOnlyLaunch } from '../session/acp-tool-free-run'
 import { withoutCallerIdentity } from '../../runtime/agent-session/environment/structured-session-child-env'
 
 /** The environment a launch's process gets; see `AcpLaunchSpec.sharedToolProcess`. */
@@ -73,6 +74,8 @@ export type AcpStructuredLaunch = StructuredAgentCommand &
     env: Record<string, string>
     envToDelete: string[]
     fullAccess: boolean
+    /** A read-only run (`look-around` or `reply-only`); absent for ordinary chats. */
+    readOnly?: ReadOnlySessionMode
     /** A tool-free run (`StructuredAgentLaunchBasis.toolFree`) and the empty folder it starts in. */
     toolFree?: { cwd: string }
     /** The bot's own tools and `spec.ownMcpServers`, opened with each session; absent: none. */
@@ -194,7 +197,7 @@ export function acpStructuredLaunchPart(
   agentSpec: AcpLaunchSpec,
   deps: AcpStructuredLaunchPartDeps
 ): StructuredAgentLaunchPartResolver<AcpStructuredLaunch> {
-  return withAcpToolFreeFolder(deps, async (basis, identity) => {
+  return withAcpReadOnlyLaunch(deps, agentSpec, async (basis, identity) => {
     const { record } = basis
     const byok = resolveModelFabricAcpLaunchSpec(agentSpec, basis)
     const movedHome = byok.isolated
@@ -305,6 +308,7 @@ export function acpStructuredLaunchPart(
         prefixArgs,
         args: [...prefixArgs, ...args],
         fullAccess,
+        ...(basis.readOnly ? { readOnly: basis.readOnly } : {}),
         ...acpInstructionsLaunchFields(instructions),
         ...(mcpServers.length > 0 ? { mcpServers } : {}),
         ...(toolsKey ? { toolsKey } : {}),

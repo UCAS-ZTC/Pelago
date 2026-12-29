@@ -1,8 +1,9 @@
 import type { AcpPromptCancel } from '../acp-dialects/acp-dialect'
-import type { PromptResponse } from '../generated/acp-protocol.generated'
+import type { ContentBlock, PromptResponse } from '../generated/acp-protocol.generated'
 import { adoptSavedAcpPromptTurn } from '../journal/acp-saved-prompt-turn'
 import { acpPromptTurnId, type AcpPromptOpening } from '../timeline/acp-prompt-turns'
 import { AcpAgentError, AcpConnectionClosedError } from '../transport/acp-errors'
+import { takeAcpRefusalContinuation } from './acp-refusal-continuation'
 import type { AcpSteerCancel } from './acp-steer-cancel'
 import {
   openAcpPromptTurn,
@@ -62,6 +63,7 @@ export class AcpTurnFlight {
   start(send: AcpTurnSend): void {
     this.ctx.clearStop()
     this.cancelPromoted = null
+    this.ctx.deps.refusalContinuation?.beginTurn(send.clientMessageId)
     const entry: AcpInFlightTurn = { send, sent: false }
     this.active = entry
     const opened = openAcpPromptTurn(this.ctx.deps.lane, send)
@@ -72,7 +74,8 @@ export class AcpTurnFlight {
   startCompact(send: AcpTurnSend, promptId: string): void {
     this.ctx.clearStop()
     this.cancelPromoted = null
-    const entry: AcpInFlightTurn = { send, sent: false }
+    this.ctx.deps.refusalContinuation?.clearTurn()
+    const entry: AcpInFlightTurn = { send, sent: false, compact: true }
     this.active = entry
     this.send(entry, promptId)
     this.advanceActive(entry)
@@ -83,6 +86,7 @@ export class AcpTurnFlight {
     answered: () => Promise<PromptResponse>,
     ...opening: AcpPromptOpening
   ): void {
+    this.ctx.deps.refusalContinuation?.clearTurn()
     const at = this.ctx.deps.now()
     const opened = this.ctx.deps.lane.translator.openPrompt(id, at, ...opening)
     this.ctx.deps.lane.apply(opened.events)
@@ -122,7 +126,12 @@ export class AcpTurnFlight {
     )
   }
 
-  private send(entry: AcpInFlightTurn, promptId: string, earlier?: Promise<PromptResponse>): void {
+  private send(
+    entry: AcpInFlightTurn,
+    promptId: string,
+    earlier?: Promise<PromptResponse>,
+    promptOverride?: ContentBlock[]
+  ): void {
     sendAcpTurnPrompt(
       this.ctx.deps,
       entry,
@@ -131,7 +140,8 @@ export class AcpTurnFlight {
         onResult: (result) => this.onResult(entry, result),
         onError: (error) => this.onError(entry, error)
       },
-      earlier
+      earlier,
+      promptOverride
     )
   }
 
@@ -148,6 +158,7 @@ export class AcpTurnFlight {
 
   private promote(entry: AcpInFlightTurn): void {
     this.active = entry
+    this.ctx.deps.refusalContinuation?.beginTurn(entry.send.clientMessageId)
     openAcpPromptTurn(this.ctx.deps.lane, entry.send)
     const interrupted = this.cancelPromoted
     this.cancelPromoted = null
@@ -199,6 +210,29 @@ export class AcpTurnFlight {
           : 'steer'
         : this.ctx.steerCancel.cause(entry.send, stopped)
     const { clientMessageId } = entry.send
+    const turnId = acpPromptTurnId(clientMessageId)
+    const continuation = takeAcpRefusalContinuation({
+      dialect: this.ctx.deps.dialect,
+      controller: this.ctx.deps.refusalContinuation,
+      clientMessageId,
+      result,
+      hasFailure: lane.translator.failures.has(turnId),
+      ineligible:
+        Boolean(lost) ||
+        stopped ||
+        cancel !== undefined ||
+        forcedCancel !== undefined ||
+        entry.send.adopted === true ||
+        entry.compact === true ||
+        this.steering !== null ||
+        this.ctx.holdsSteers() ||
+        this.ctx.isPreparingSteers() ||
+        this.ctx.isEnded()
+    })
+    if (continuation !== null) {
+      this.send(entry, turnId, undefined, [{ type: 'text', text: continuation }])
+      return
+    }
     lane.apply(lane.translator.promptResult(clientMessageId, result, now(), cancel))
     this.ctx.sink.accept(clientMessageId)
     this.finish(entry, lost)
@@ -257,6 +291,7 @@ export class AcpTurnFlight {
     }
     if (this.active === entry) {
       this.active = null
+      this.ctx.deps.refusalContinuation?.clearTurn()
     }
     this.ctx.steerCancel.clear(entry.send)
     if (this.ctx.isEnded()) {

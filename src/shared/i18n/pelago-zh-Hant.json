@@ -4715,7 +4715,8 @@
     "failures": {
       "toolSignInManaged": "該工具的登入由 Pelago 管理，請在此重新登入或登出。",
       "toolSourceManaged": "該工具由 Pelago 管理，請前往對應設定處修改。",
-      "itemsReadOnly": "目前的 Pelago 版本低於上次修改這些項目時的版本。請更新 Pelago 後再編輯。"
+      "itemsReadOnly": "目前的 Pelago 版本低於上次修改這些項目時的版本。請更新 Pelago 後再編輯。",
+      "lookStoppedNotReadOnly": "上次巡視試圖做讀取以外的操作，已被停止。"
     },
     "palette": {
       "section": "AI 員工",
