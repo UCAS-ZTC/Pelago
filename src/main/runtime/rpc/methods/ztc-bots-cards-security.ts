@@ -5,7 +5,9 @@ import { normalizeBotOrg } from '../../../../shared/ztc-bots/pelago-org-tree'
 import { isPelagoDigestCardId } from '../../../../shared/ztc-bots/pelago-operating-digest'
 import { ZTC_CARD_SHARED_OWNER_ID, type ZtcCardBlock } from '../../../../shared/ztc-cards/ztc-card-schema'
 import { botOfCaller } from '../../../bots/bot-of-caller'
+import { botTurnFor } from '../../../bots/bot-turn-for'
 import { readZtcSharedDefaults } from '../../../bots/ztc-shared/ztc-shared-defaults-and-skills'
+import { scrubDirectToolText } from '../../../pelago-direct/pelago-direct-output-sanitizer'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
 import { InvalidArgumentError, type RpcContext } from '../core'
@@ -164,8 +166,27 @@ export async function resolveCardOwner(
   }
 
   if (options.write && isAgent) {
-    if (!callerBot) {
+    if (!callerBot || !botCliAuth || botCliAuth.kind !== 'session') {
       throw new InvalidArgumentError('Agent card writes require an authenticated company bot caller.')
+    }
+    if (callerBot.paused) {
+      throw new InvalidArgumentError('Paused company employees cannot modify dashboard cards.')
+    }
+    if (
+      runtime.lookAround?.botOfLook?.(botCliAuth.sessionId) ||
+      runtime.lookAround?.botOfTidyUp?.(botCliAuth.sessionId)
+    ) {
+      throw new InvalidArgumentError(
+        'Dashboard card writes are unavailable during read-only look-around or reply-only runs.'
+      )
+    }
+    const turnFor = await botTurnFor(runtime, botCliAuth.sessionId, {
+      verifiedSessionId: botCliAuth.sessionId
+    })
+    if (turnFor !== 'owner') {
+      throw new InvalidArgumentError(
+        'Dashboard card writes require an active employee turn acting for the owner.'
+      )
     }
     if (ownerBotId !== ZTC_CARD_SHARED_OWNER_ID && ownerBotId !== callerBot.id) {
       throw new InvalidArgumentError(
@@ -197,4 +218,27 @@ export async function resolveCardOwner(
     }
   }
   return { ownerBotId, callerBotId: callerBot?.id ?? null }
+}
+
+export function scrubCardStrings<T>(value: T, secrets: readonly string[]): T {
+  if (secrets.length === 0) {
+    return value
+  }
+  if (typeof value === 'string') {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: value is string, so scrubbed string matches T.
+    return scrubDirectToolText(value, secrets) as T
+  }
+  if (Array.isArray(value)) {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: preserves array shape while scrubbing nested text.
+    return value.map((entry) => scrubCardStrings(entry, secrets)) as T
+  }
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(value)) {
+      out[k] = scrubCardStrings(v, secrets)
+    }
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: preserves object shape while scrubbing nested text.
+    return out as T
+  }
+  return value
 }

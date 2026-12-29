@@ -52,6 +52,9 @@ vi.mock('../../../bots/ztc-shared/ztc-shared-defaults-and-skills', async (actual
 })
 vi.mock('../../../native-chat/agent-session-wire/host/structured-agent-session-registry', () => ({
   getStructuredAgentSessionHost: () => ({
+    journalReads: async () => ({
+      operationWindow: async () => ({ snapshot: { items: [], submissions: [] }, complete: true })
+    }),
     deps: {
       store: {
         getConversation: (sessionId: string) =>
@@ -142,6 +145,12 @@ function makeRuntime() {
       list: () => [chiefBot, workerBot]
     },
     lookAround: { botOfLook: () => null },
+    getOrchestrationDb: () => ({
+      getBotConversationActsFor: () => ({ actsFor: [{ kind: 'owner' }] }),
+      getBotRequest: () => undefined
+    }),
+    getExternalConversationSeam: () => ({ replyTarget: () => null }),
+    ensureStructuredAgentSessionHost: async () => {},
     getSessionTabBySessionId: () => undefined,
     getSession: () => undefined,
     readMachineName: () => 'host-local',

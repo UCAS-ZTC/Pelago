@@ -202,6 +202,18 @@ export function classifyDirectToolPolicy(
   const browserVerdict = classifyBrowserDirectToolPolicy(toolName, args, ctx)
   if (browserVerdict) { return browserVerdict }
   if (READ_ONLY_TOOLS.has(toolName)) {
+    if (
+      ctx.isBotSession === true &&
+      ctx.actsForOwner === false &&
+      (toolName === 'extract_grounded' ||
+        toolName === 'verify_presentation' ||
+        toolName === 'resolve_reference')
+    ) {
+      return {
+        decision: 'deny',
+        reason: `Tool "${toolName}" requires an employee turn acting for the owner.`
+      }
+    }
     const readPath =
       toolName === 'read_file' || toolName === 'verify_presentation'
         ? readStr(args, 'path')

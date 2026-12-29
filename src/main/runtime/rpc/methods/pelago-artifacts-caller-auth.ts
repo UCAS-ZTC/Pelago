@@ -110,6 +110,11 @@ export async function resolveArtifactSourceForCaller(args: {
           verifiedSessionId: resolved.verifiedSessionId
         }).catch(() => 'none')) === 'owner'
       : false
+  if (resolved.isAgentCaller && (!actsForOwner || resolved.callerBot?.paused === true)) {
+    throw new InvalidArgumentError(
+      'Verified artifact extraction and verification require an active employee turn acting for the owner.'
+    )
+  }
   // For inline-text agent calls that pass `worktreeId`, validate workspace authorization before stamping it.
   if (confinedCaller && !params.filePath && params.worktreeId) {
     const validatedRoot = await resolveWorktreeRootPath(

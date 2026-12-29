@@ -12,6 +12,7 @@ import {
   type ZtcCardRecord
 } from '../../../../shared/ztc-cards/ztc-card-schema'
 import { runtimeBotChats } from '../../../bots/bot-chat-session'
+import { collectActiveModelFabricVaultSecrets } from '../../../pelago-direct/pelago-direct-model-catalog'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { assertBotManagementOwner, assertNonBrowserNonPluginCaller } from './bots-caller-gates'
 import {
@@ -19,7 +20,8 @@ import {
   assertBotMayMutateCardId,
   isBotCardAgentCaller,
   resolveBotBySelector,
-  resolveCardOwner
+  resolveCardOwner,
+  scrubCardStrings
 } from './ztc-bots-cards-security'
 
 function findCardAction(card: ZtcCardRecord, actionId: string): ZtcCardAction | null {
@@ -122,6 +124,9 @@ export const ZTC_BOTS_CARDS_METHODS = [
         'Only the owner or a verified bot session can modify dashboard cards.'
       )
       const isAgent = isBotCardAgentCaller(context)
+      if (isAgent && params.pinned !== undefined) {
+        throw new InvalidArgumentError('Only the owner can pin or unpin dashboard cards.')
+      }
       assertBotMayMutateCardId(params.cardId, isAgent)
       assertBotCardActionsSafe(isAgent, params.actions, params.blocks)
       const { ownerBotId, callerBotId } = await resolveCardOwner(
@@ -130,18 +135,19 @@ export const ZTC_BOTS_CARDS_METHODS = [
         context,
         { write: true }
       )
+      const secrets = isAgent ? await collectActiveModelFabricVaultSecrets().catch(() => []) : []
       const card = await context.runtime.botCards.upsert({
         cardId: params.cardId,
         ownerBotId,
-        title: params.title,
-        subtitle: params.subtitle,
+        title: scrubCardStrings(params.title, secrets),
+        subtitle: scrubCardStrings(params.subtitle, secrets),
         status: params.status,
         span: params.span,
-        tags: params.tags,
+        tags: scrubCardStrings(params.tags, secrets),
         pinned: params.pinned,
         sortOrder: params.sortOrder,
-        blocks: params.blocks,
-        actions: params.actions,
+        blocks: scrubCardStrings(params.blocks, secrets),
+        actions: scrubCardStrings(params.actions, secrets),
         evidence: params.evidence,
         expiresAt: params.expiresAt,
         expectedVersion: params.expectedVersion,
@@ -168,19 +174,20 @@ export const ZTC_BOTS_CARDS_METHODS = [
         context,
         { write: true }
       )
+      const secrets = isAgent ? await collectActiveModelFabricVaultSecrets().catch(() => []) : []
       const card = await context.runtime.botCards.patchPoint({
         cardId: params.cardId,
         ownerBotId,
         blockId: params.blockId,
         seriesId: params.seriesId,
-        seriesName: params.seriesName,
+        seriesName: scrubCardStrings(params.seriesName, secrets),
         colorToken: params.colorToken,
-        x: params.x,
+        x: scrubCardStrings(params.x, secrets),
         y: params.y,
-        label: params.label,
-        drillDown: params.drillDown,
+        label: scrubCardStrings(params.label, secrets),
+        drillDown: scrubCardStrings(params.drillDown, secrets),
         status: params.status,
-        subtitle: params.subtitle,
+        subtitle: scrubCardStrings(params.subtitle, secrets),
         maxPoints: params.maxPoints,
         createChart: params.createChart,
         updatedByBotId: callerBotId

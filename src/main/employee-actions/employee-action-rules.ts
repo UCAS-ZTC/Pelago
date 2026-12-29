@@ -21,6 +21,7 @@ import type { DirectReadScope } from '../pelago-direct/pelago-direct-plain-read'
 import type { PelagoDirectPermissionMode } from '../pelago-direct/pelago-direct-tool-definitions'
 import { classifyDirectToolPolicy } from '../pelago-direct/pelago-direct-tool-policy'
 import type { EmployeeAction } from './employee-action'
+import { resolveOwnShellFileWrite } from './employee-shell-file-write'
 import {
   deletedOwnFiles,
   filteredOwnViewOpens,
@@ -129,20 +130,37 @@ function judgeCall(
 /** One action comes to one answer, except when it names several files. */
 function judgeCommand(
   action: Extract<EmployeeAction, { kind: 'command' }>,
-  scope: EmployeeActionScope
+  scope: EmployeeActionScope,
+  allowShellFileWrite = true
 ): readonly EmployeeActionVerdict[] {
   const command = action.command.trim()
   const asItIs = { answer: 'ask-as-is', label: command, detail: command, command } as const
+  const shellWrite = allowShellFileWrite
+    ? resolveOwnShellFileWrite(command, action.cwd, scope)
+    : null
+  if (shellWrite) {
+    const writeVerdicts = judgePaths([shellWrite.path], 'write_file', scope)
+    if (!shellWrite.restCommand) {
+      return writeVerdicts
+    }
+    return [
+      ...writeVerdicts,
+      ...judgeCommand({ kind: 'command', command: shellWrite.restCommand, cwd: action.cwd }, scope, false)
+    ]
+  }
   const showsFiles = !scope.isIsolatedStep && showsFilesOfGit(command)
   const look = showsFiles ? null : shellLook(command, action.cwd, scope)
   const filteredView = look ? null : filteredOwnViewOpens(command, scope)
   if (look || filteredView) {
     return [{ answer: 'pass', opens: look ?? filteredView ?? [] }]
   }
-  const governed = scope.governancePolicy === 'approval' ? null : hostGovernedCommand(command, scope)
+  const governed = hostGovernedCommand(command, scope)
+  if (governed && (scope.governancePolicy !== 'approval' || governed.strictModeAllowed)) {
+    return [{ answer: 'pass', opens: governed.opens }]
+  }
   const toolFiles = governed ? undefined : employeeToolCommandFiles(command, scope)
-  if (governed || (toolFiles !== undefined && toolFiles !== null)) {
-    return [{ answer: 'pass', opens: governed?.opens ?? toolFiles?.opens ?? [] }]
+  if (toolFiles !== undefined && toolFiles !== null) {
+    return [{ answer: 'pass', opens: toolFiles.opens }]
   }
   // Nothing in it is for the owner to judge; the employee's rules say how to write it again.
   if (isRewritableOwnCliRead(command, scope)) {

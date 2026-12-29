@@ -36,7 +36,7 @@ const SINGLE_WORD_TOOL_COMMANDS: ReadonlyMap<string, GovernedFlagSpec> = new Map
 ])
 
 const REPLY = spec('id body run from retry-request')
-const WORKFLOW_RUN = spec('input worktree', 'dry-run-sinks wait')
+const WORKFLOW_RUN = spec('input input-file worktree', 'dry-run-sinks wait')
 const WORKFLOW_ID_RE = /^[\p{L}\p{N}][\p{L}\p{N}_-]{0,99}$/u
 
 function isOwnCli(token: GovernedParsedToken | undefined): boolean {
@@ -121,11 +121,12 @@ export function matchGovernedMessageOrWorkflowCommand(command: string): boolean 
     action?.text === 'run' &&
     id !== undefined &&
     WORKFLOW_ID_RE.test(id.text) &&
-    validateGovernedFlags(tokens, 5, WORKFLOW_RUN, true)
+    validateGovernedFlags(tokens, 5, WORKFLOW_RUN, true) &&
+    !tokens.slice(5).some((tok) => !tok.wasQuoted && (tok.text === '--input-file' || tok.text.startsWith('--input-file=')))
   )
 }
 
-/** Same as `matchGovernedMessageOrWorkflowCommand`, plus `--body-file` on `orchestration reply` inside allowed folders. */
+/** Same as `matchGovernedMessageOrWorkflowCommand`, plus `--body-file` on `orchestration reply` and `--input-file` on `bot pipeline run` inside allowed folders. */
 export function matchGovernedReplyOrWorkflowFiles(
   command: string,
   scope: DirectReadScope
@@ -136,6 +137,22 @@ export function matchGovernedReplyOrWorkflowFiles(
   const tokens = parseGovernedTokens(command)
   if (!tokens || !isOwnCli(tokens[0]) || scope.actsForOwner !== true) {
     return null
+  }
+  const [, group, sub, action, id] = tokens
+  if (
+    !group?.wasQuoted &&
+    !sub?.wasQuoted &&
+    !action?.wasQuoted &&
+    group?.text === 'bot' &&
+    sub?.text === 'pipeline' &&
+    action?.text === 'run' &&
+    id !== undefined &&
+    WORKFLOW_ID_RE.test(id.text) &&
+    validateGovernedFlags(tokens, 5, WORKFLOW_RUN, true)
+  ) {
+    const argWords = tokens.slice(5).map((tok) => tok.text)
+    const checked = checkPelagoCommandFilePaths('bot pipeline run', argWords, scope, tokens, 5)
+    return checked ? { opens: checked.opens } : null
   }
   const files: string[] = []
   const rewritten: GovernedParsedToken[] = []

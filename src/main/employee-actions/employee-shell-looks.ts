@@ -3,6 +3,10 @@
 // refused. So the command itself is allowed to run, and is read far more strictly than a hint would need.
 import { posix } from 'node:path'
 import { isShortSleepCommand } from '../pelago-direct/pelago-cli-command-check'
+import {
+  isStrictModeNativeEquivalentCommand,
+  matchGovernedCollabCommand
+} from '../pelago-direct/pelago-direct-bot-collab-commands'
 import { tokenizeStrictSingleCommand } from '../pelago-direct/pelago-direct-command-tokenizer'
 import { isSafeSingleGovernedBotCommand } from '../pelago-direct/pelago-direct-bot-report-command'
 import { ownTextFilesOf } from '../pelago-direct/pelago-direct-bot-text-file'
@@ -179,20 +183,29 @@ const PLAIN_FILTER_RE = new RegExp(
 
 /** One of Pelago's own commands that the host checks itself when it arrives, as it does for the tool of the same
  *  name: a report, a message to a colleague, starting a workflow, sending a file. */
-export function hostGovernedCommand(command: string, scope: LookScope): { opens: string[] } | null {
+export function hostGovernedCommand(
+  command: string,
+  scope: LookScope
+): { opens: string[]; strictModeAllowed: boolean } | null {
+  const collab = matchGovernedCollabCommand(command, scope, { includeOtherEngineOnly: true })
+  if (collab) {
+    return collab
+  }
   const files = ownTextFilesOf(command, scope)
   if (files) {
-    return { opens: files }
+    return { opens: files, strictModeAllowed: isStrictModeNativeEquivalentCommand(command) }
   }
   const toolFiles = employeeToolCommandFiles(command, scope)
   if (toolFiles !== undefined) {
-    return toolFiles ? { opens: toolFiles.opens } : null
+    return toolFiles ? { opens: toolFiles.opens, strictModeAllowed: true } : null
   }
   const replyOrWorkflow = matchGovernedReplyOrWorkflowFiles(command, scope)
   if (replyOrWorkflow) {
-    return replyOrWorkflow
+    return { opens: replyOrWorkflow.opens, strictModeAllowed: true }
   }
-  return isSafeSingleGovernedBotCommand(command) ? { opens: [] } : null
+  return isSafeSingleGovernedBotCommand(command)
+    ? { opens: [], strictModeAllowed: isStrictModeNativeEquivalentCommand(command) }
+    : null
 }
 
 /** The files a command deletes when it does only that, to plain files of the employee's own; else null. */

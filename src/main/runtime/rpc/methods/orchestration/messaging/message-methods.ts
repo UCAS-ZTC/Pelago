@@ -1,4 +1,5 @@
 import { ORCHESTRATION_REPLY_METHOD } from './reply-method'
+import { scopeBotInboxParams } from '../access/orchestration-bot-mailbox-auth'
 import { defineOrchestrationMethod } from '../access/orchestration-method-access'
 import { inspectedRunAccess, taskCreateAccess, taskUpdateAccess } from '../access/run-access-rules'
 import type { TaskStatus } from '../../../../orchestration/db/orchestration-records'
@@ -21,7 +22,9 @@ export const ORCHESTRATION_MESSAGE_METHODS = [
     permission: 'workspace',
     params: InboxParams,
     access: { kind: 'reads', targets: { terminal: 'party', run: 'run' }, collection: true },
-    handler: (params, { runtime }) => {
+    handler: (rawParams, ctx) => {
+      const params = scopeBotInboxParams(ctx, rawParams)
+      const { runtime } = ctx
       const db = runtime.getOrchestrationDb()
       // Why: an empty list for a mistyped Run (or a `run:` mailbox address) reads as "no mail".
       if (params.run && !db.getRun(params.run)) {

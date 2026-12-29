@@ -403,7 +403,11 @@ describe('pelago agent read for own sessions and same-matter sub-agents', () => 
         `pelago agent read ${SUBRUN_CHILD}`,
         `orca agent read orca_session_id:${SUBRUN_CHILD} --limit=10`,
         `pelago agent read --id ${SUBRUN_GRANDCHILD} --json`,
-        `pelago agent read ${WORKER_CHILD}`
+        `pelago agent read ${WORKER_CHILD}`,
+        `pelago agent show ${MAIN_CHAT} --json`,
+        `pelago agent show ${WORKER_CHILD}`,
+        `pelago agent list --json`,
+        `pelago agent list --state working`
       ]
       for (const cmd of allowedCommands) {
         expect([cmd, 'direct', await f.directFree(cmd)]).toEqual([cmd, 'direct', true])
@@ -423,6 +427,9 @@ describe('pelago agent read for own sessions and same-matter sub-agents', () => 
       `pelago agent read ${USER_PROJECT_CHAT}`,
       `pelago agent read ${OTHER_MATTER_SUBRUN}`,
       `pelago agent read ${OTHER_MATTER_WORKER}`,
+      `pelago agent show ${OTHER_BOT_CHAT}`,
+      `pelago agent show ${USER_PROJECT_CHAT}`,
+      `pelago agent list --environment remote-host`,
       // Cannot trick by putting own bot name or fake id in the command.
       `pelago agent read bot-a-Alice-fake-subagent`,
       `pelago agent read ${OTHER_BOT_CHAT} --bot Alice`

@@ -22,12 +22,16 @@ const BARE_EXPANSION_RE = /(?<!\\)(?:\\\\)*[$\x60]/
 const CMD_UNSAFE_WRAPPER_RE = /[%^!$\x60]/
 
 function unwrapSingleQuotedWord(rest: string, command: string, rejectPattern?: RegExp): string {
-  if (rejectPattern?.test(rest)) {
+  const trimmed = rest.trimEnd()
+  if (rejectPattern?.test(trimmed)) {
     return command
   }
-  const words = posixShellWords(rest)
+  const words = posixShellWords(trimmed)
   return words?.length === 1 ? words[0]! : command
 }
+
+// Top-level single-quoted PowerShell here-strings (`@'\n...\n'@`) never expand `$` or backticks inside their body.
+const PWSH_LEADING_SINGLE_HERESTRING_RE = /^"@'[ \t]*\r?\n(?:[\s\S]*?\r?\n)?'@/
 
 /** The command inside the shell Codex starts for it; the text as it is when the wrapping is not certain. */
 export function innerCodexCommand(command: string): string {
@@ -50,8 +54,11 @@ export function innerCodexCommand(command: string): string {
   }
   const rest = command.slice(powershell[0].length)
   // Codex joins the words it started the shell with as a POSIX shell would quote them, whatever the shell. A
-  // bare `$` or backtick in double quotes is not its writing.
-  if (BARE_EXPANSION_RE.test(rest.replace(/'[^']*'/g, ''))) {
+  // bare `$` or backtick outside single-quoted literals / leading single-quoted here-strings is not its writing.
+  const withoutLiterals = rest
+    .replace(PWSH_LEADING_SINGLE_HERESTRING_RE, '"')
+    .replace(/'[^']*'/g, '')
+  if (BARE_EXPANSION_RE.test(withoutLiterals)) {
     return command
   }
   return unwrapSingleQuotedWord(rest, command)
