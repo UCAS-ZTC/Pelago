@@ -188,7 +188,7 @@ export function PelagoPipelineEvalDialog({
             toast.error(
               t(
                 'pelago.pipelines.evalApplyNoMatches',
-                'No matching agent steps were updated. Check governance approvals or workflow steps.'
+                'No matching employee steps were updated. Check governance approvals or workflow steps.'
               )
             )
             return

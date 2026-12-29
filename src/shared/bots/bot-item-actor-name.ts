@@ -15,6 +15,6 @@ export function botItemActorName(event: BotItemEvent, item: BotItem, t: Translat
       }
       return event.actor.botId === item.madeBy?.botId
         ? (item.madeBy.name ?? '')
-        : t('bots.items.activity.anotherAgent', 'Another agent')
+        : t('bots.items.activity.anotherAgent', 'Another employee')
   }
 }

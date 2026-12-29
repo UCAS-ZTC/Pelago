@@ -54,7 +54,7 @@ export default function AutomationProjectCombobox({
   recordedProject,
   value,
   onValueChange,
-  placeholder = 'Select project',
+  placeholder,
   triggerClassName,
   getRepoHostLabel,
   allowAddProject = true,
@@ -260,7 +260,7 @@ export default function AutomationProjectCombobox({
               />
             </span>
           ) : (
-            <span className="text-muted-foreground">{placeholder}</span>
+            <span className="text-muted-foreground">{placeholder ?? t('auto.components.automations.AutomationEditorDialog.0d17f4ca8f', 'Select project')}</span>
           )}
           <ChevronsUpDown className="size-3.5 opacity-50" />
         </Button>

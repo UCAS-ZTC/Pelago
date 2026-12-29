@@ -177,7 +177,7 @@ export function renderAutomationsSettingsSection(
       title={t('auto.components.settings.automations.title', 'Automations')}
       description={t(
         'pelago.settings.automations.description',
-        'Schedule recurring agent work and configure automation behavior.'
+        'Schedule recurring employee work and configure automation behavior.'
       )}
       searchEntries={navigation.getSectionSearchEntries('automations')}
     >

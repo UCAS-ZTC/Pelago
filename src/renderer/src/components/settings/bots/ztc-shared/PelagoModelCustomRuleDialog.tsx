@@ -192,7 +192,7 @@ function CustomRuleForm({
             disabled={busy}
             value={modelPattern}
             aria-invalid={validationHint !== null}
-            placeholder={matchKind === 'glob' ? 'ollama/* or *flash*' : 'deepseek/deepseek-v3'}
+            placeholder={matchKind === 'glob' ? t('pelago.modelRegistry.customDialog.globPlaceholder', 'ollama/* or *flash*') : 'deepseek/deepseek-v3'}
             onChange={(event) => setModelPattern(event.target.value)}
           />
           {validationHint ? (

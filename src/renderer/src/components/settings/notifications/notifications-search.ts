@@ -36,11 +36,11 @@ const getNotificationsCatalog = createLocalizedCatalog(() => [
   {
     title: translate(
       'auto.components.settings.notifications.search.db32fed5aa',
-      'Agent task complete'
+      'Employee task complete'
     ),
     description: translate(
       'auto.components.settings.notifications.search.10d83ef8dc',
-      'Notify when a coding agent transitions from working to idle.'
+      'Notify when an employee finishes working and becomes idle.'
     ),
     keywords: [
       ...translateSearchKeyword(
@@ -62,11 +62,11 @@ const getNotificationsCatalog = createLocalizedCatalog(() => [
   {
     title: translate(
       'auto.components.settings.notifications.search.32f70cca40',
-      'Agent needs input'
+      'Employee needs input'
     ),
     description: translate(
       'auto.components.settings.notifications.search.c9b2b656e0',
-      'Notify when a coding agent asks for permission or has a question.'
+      'Notify when an employee asks for approval or has a question.'
     ),
     keywords: [
       ...translateSearchKeyword(

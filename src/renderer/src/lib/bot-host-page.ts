@@ -70,7 +70,7 @@ export function openBotHostPageOrSay(
       options.bot && !hostBot(hostId, options.bot)
         ? translate(
             'bots.host.botWorkspaceUnavailable',
-            'This agent’s workspace isn’t available here now, so the page can’t open in it.'
+            'This employee’s workspace isn’t available here now, so the page can’t open in it.'
           )
         : botHostUnroutedMessage(hostId)
     )

@@ -24,7 +24,7 @@ export function PelagoPipelineEvalPreflightBanner({
     notices.push(
       t(
         'pelago.pipelines.evalPreflightDelegation',
-        '{{n}} delegation/headless agent step(s): full tool-session side effects are not isolated like direct LLM turns.',
+        '{{n}} delegated employee step(s): full tool-session side effects are not isolated like direct LLM turns.',
         { n: summary.delegationStepCount }
       )
     )

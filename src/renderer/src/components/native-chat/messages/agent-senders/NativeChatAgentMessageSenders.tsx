@@ -156,7 +156,7 @@ function SenderName({
       title={
         queued || compact
           ? label
-          : t('components.native-chat.agentMessage.goToAgent', 'Go to agent')
+          : t('components.native-chat.agentMessage.goToAgent', 'Go to employee')
       }
       onClick={() =>
         void openAgentMessageSender(from, sender, chatWorktreeId, target, dispatchId, name)

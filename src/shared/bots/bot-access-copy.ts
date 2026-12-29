@@ -28,7 +28,7 @@ export const BOT_ACCESS_COPY = {
   yourComputer: 'your computer',
   here: 'here',
   thisServer: 'this server',
-  executionComputer: 'the computer this agent runs on',
+  executionComputer: 'the computer this employee runs on',
   there: 'there',
   confirm: 'Give access',
   // The confirm's dismiss button when it answers a request: it declines, unlike Escape.

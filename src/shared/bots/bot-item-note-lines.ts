@@ -188,7 +188,7 @@ function chatSentence(act: BotAct, chat: string, t: Translate): string {
 /** How a line names another chat: Home Chat, its title, or "Another chat". */
 function chatName(chat: BotItemNoteChat | 'other-agent' | null, t: Translate): string {
   if (chat === 'other-agent') {
-    return t('bots.items.chat.anotherAgent', 'Another agent')
+    return t('bots.items.chat.anotherAgent', 'Another employee')
   }
   return chat?.home
     ? t('bots.items.homeChat', 'Home Chat')

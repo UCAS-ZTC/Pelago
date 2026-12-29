@@ -40,7 +40,7 @@ export function buildWorkflowSettingsSections(
       title: t('auto.hooks.useSettingsNavigationMetadata.automationsTitle', 'Automations'),
       description: t(
         'pelago.settings.automations.description',
-        'Schedule recurring agent work and configure automation behavior.'
+        'Schedule recurring employee work and configure automation behavior.'
       ),
       icon: CalendarClock,
       searchEntries: getAutomationsSettingsSearchEntries(),

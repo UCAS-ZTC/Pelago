@@ -777,6 +777,9 @@
         },
         "AgentStep": {
           "agentNotOnPath": "<agent>{{agent}}</agent> isn't on your PATH yet. Pelago will set it as your default and you can install it any time."
+        },
+        "NotificationStep": {
+          "4f7bce5644": "macOS will alert you when employees finish or need your attention."
         }
       },
       "sidebar": {
@@ -882,7 +885,8 @@
           "7686cb5c36": "Connect to a saved Pelago server.",
           "8acf3f22e0": "Pelago stats plus Claude, Codex, OpenCode, Muse token analytics and Grok subscription usage.",
           "linearDescription": "How Linear works in Pelago, setup checklist, agent skill, and example prompts.",
-          "remoteServersDescription": "Run Pelago server on another machine and work from here."
+          "remoteServersDescription": "Run Pelago server on another machine and work from here.",
+          "7210ac09c4": "Native desktop notifications for employee activity and terminal events."
         },
         "TasksPane": {
           "connectCodeHostDescription": "Install and authenticate the CLI under Integrations so Pelago can load issues.",
@@ -1101,7 +1105,11 @@
         "NotificationsPane": {
           "2a2033c388": "Choose the alert Pelago plays when a desktop notification is delivered.",
           "4676a95bc3": "Check your desktop notification settings for Pelago.",
-          "115437bc35": "If no macOS banner appeared, enable Allow notifications for Pelago."
+          "115437bc35": "If no macOS banner appeared, enable Allow notifications for Pelago.",
+          "05f5c5ab50": "Employee needs input",
+          "0acae1066d": "Employee task complete",
+          "55f901a59b": "An employee finishes working and becomes idle.",
+          "e1b1724793": "An employee asks for approval or has a question."
         },
         "ShortcutsPane": {
           "2a0e8aeccf": "Pelago first"
@@ -1128,7 +1136,11 @@
           "search": {
             "c718793e95": "Choose the built-in, system, or local audio file Pelago plays for desktop notifications.",
             "7247b97a31": "Avoid notifying when Pelago is focused on the active worktree.",
-            "0534c76311": "Master switch for Pelago desktop notifications."
+            "0534c76311": "Master switch for Pelago desktop notifications.",
+            "10d83ef8dc": "Notify when an employee finishes working and becomes idle.",
+            "32f70cca40": "Employee needs input",
+            "c9b2b656e0": "Notify when an employee asks for approval or has a question.",
+            "db32fed5aa": "Employee task complete"
           }
         },
         "terminal": {
@@ -1375,7 +1387,7 @@
       "status": {
         "bar": {
           "CaffeinateStatusSegment": {
-            "autoDescription": "Stay awake while an agent is working",
+            "autoDescription": "Stay awake while an employee is working",
             "tooltipOn": "Keep computer awake: On",
             "tooltipAutoActive": "Keep computer awake: Active",
             "tooltipAutoIdle": "Keep computer awake: Idle",
@@ -1499,6 +1511,9 @@
       "automations": {
         "automationPageParts": {
           "runStatusStopped": "Stopped"
+        },
+        "AutomationDetail": {
+          "221916d93c": "Create an automation to start scheduling employee work."
         }
       }
     },
@@ -1515,7 +1530,9 @@
         "58a868e8e4": "Orchestration",
         "1cd25673df": "Mobile",
         "1e761cff2b": "Mobile Emulator",
-        "automationsTitle": "Automations"
+        "automationsTitle": "Automations",
+        "7682607591": "Native desktop notifications for employee activity and terminal events.",
+        "automationsDescription": "Schedule employee work and choose whether Automations appears in the sidebar."
       }
     },
     "main": {
@@ -1569,7 +1586,9 @@
       },
       "notifications": {
         "server": {
-          "unsupported": "Update Pelago on {{host}} to change its notifications here."
+          "unsupported": "Update Pelago on {{host}} to change its notifications here.",
+          "sectionDescription": "Alerts {{host}} sends for its employees and terminals.",
+          "enabledDescription": "Alerts {{host}} sends for its employees and terminals, including pushes to your phones."
         }
       }
     },
@@ -1608,7 +1627,13 @@
       "revokeToolPermissionsSuccess_one": "Revoked {{count}} tool permission for this session.",
       "revokeToolPermissionsSuccess_other": "Revoked {{count}} tool permissions for this session.",
       "revokeToolPermissionsEmpty": "No session tool permissions to revoke.",
-      "revokeToolPermissionsFailed": "Could not revoke tool permissions."
+      "revokeToolPermissionsFailed": "Could not revoke tool permissions.",
+      "agentMessage": {
+        "goToAgent": "Go to employee",
+        "unnamedRecipient": "another employee",
+        "unnamedSender": "another employee",
+        "unnamedSenderSubject": "Another employee"
+      }
     },
     "terminalPane": {
       "TerminalContextMenu": {
@@ -1634,6 +1659,9 @@
         "skillTitle": "Pelago CLI skill for agents",
         "description": "Pelago’s own terminals already have it.",
         "otherTerminals": "{{command}} in other terminals"
+      },
+      "confirmations": {
+        "runningHelp": "Ask before stopping an employee or command that’s still running."
       }
     },
     "appearance": {
@@ -1872,6 +1900,29 @@
     "firstScreen": {
       "stepCreate": "Create employee",
       "subtitle": "Your new AI employee · powered by {{agent}}"
+    },
+    "items": {
+      "ask": {
+        "replaced": "The employee asked a new question. Read it, then reply."
+      },
+      "link": {
+        "automationOn": "Will notify the employee for this item"
+      },
+      "activity": {
+        "anotherAgent": "Another employee"
+      },
+      "chat": {
+        "anotherAgent": "Another employee"
+      }
+    },
+    "access": {
+      "executionComputer": "the computer this employee runs on"
+    },
+    "deepLink": {
+      "itemNotOwner": "This work is tracked in its owner's Pelago. Only the employee's owner can open it."
+    },
+    "host": {
+      "botWorkspaceUnavailable": "This employee’s workspace isn’t available here now, so the page can’t open in it."
     }
   },
   "browser": {
@@ -2845,7 +2896,8 @@
       },
       "agents": {
         "externalSurfaceCollapsed": "External CLI launch mode (applies only after enabling external IDE / CLI engines)",
-        "externalOptInSearchDesc": "Enable external coding CLIs (Claude Code, Codex, OpenCode, etc.) on demand."
+        "externalOptInSearchDesc": "Enable external coding CLIs (Claude Code, Codex, OpenCode, etc.) on demand.",
+        "thisDevice": "This device"
       },
       "search": {
         "imChannelsTitle": "Feishu / Telegram IM Channels",
@@ -2892,7 +2944,7 @@
         }
       },
       "automations": {
-        "description": "Schedule recurring agent work and configure automation behavior."
+        "description": "Schedule recurring employee work and configure automation behavior."
       },
       "wslCliRegistration": {
         "registerDesc": "Register `{{value0}}` in ~/.local/bin inside WSL."
@@ -2909,7 +2961,7 @@
         "foregroundContextDesc": "Disabled by default for privacy. When enabled, captures only the active app name and window title as a removable chip — never screen recording."
       },
       "pip": {
-        "enableTitle": "Non-stealing PiP agent monitor",
+        "enableTitle": "Non-stealing PiP employee monitor",
         "enableDesc": "Show compact bottom-right live previews with Emergency Stop and Take Over controls while an AI employee automates a browser or desktop task."
       }
     },
@@ -3012,7 +3064,7 @@
       "rosterAria": "Channel members",
       "addMember": "Members",
       "memberCount": "{{count}} members",
-      "emptyMembersHint": "Add AI employees to this channel to start multi-agent collaboration.",
+      "emptyMembersHint": "Add AI employees to this channel to work together.",
       "toggleDrawer": "Toggle channel context drawer",
       "drawerAria": "Channel context",
       "closeDrawer": "Close channel context",
@@ -3173,6 +3225,10 @@
         "originResetWarningDesc": "The following providers changed endpoint origin or protocol compared to your live setup: {{providers}}.",
         "originResetConsentLabel": "Clear saved API keys for these providers and overwrite their endpoints (unchecked skips overwriting them)",
         "originResetSkippedSummary": "Skipped {{count}} origin-protected provider(s) to keep saved API keys safe."
+      },
+      "hotspot": {
+        "authorBadge": "Author: {{model}}",
+        "reviewerBadge": "Reviewer: {{model}}"
       }
     },
     "shared": {
@@ -5066,14 +5122,14 @@
       "addInputEntry": "Add Input",
       "addScheduleInput": "Add Schedule Input",
       "evalAppliedMulti": "Applied candidate model to {{n}} step(s) across {{p}} workflow(s): {{nodes}}",
-      "evalApplyNoMatches": "No matching agent steps were updated. Check governance approvals or workflow steps.",
+      "evalApplyNoMatches": "No matching employee steps were updated. Check governance approvals or workflow steps.",
       "evalHistoryTitle": "Eval History ({{n}})",
       "evalNoCompletedRuns": "Complete at least one production run of this workflow first.",
       "evalOutputSimilarity": "Output Match",
       "evalOutputSimilarityDims": "Lexical · Numeric · Polarity",
       "evalOutputSimilarityTooltip": "Compares the wording, numbers and conclusions of both results. Calculated on this computer at no model cost.",
       "evalPreflightApproval": "{{n}} human_approval gate(s): sandbox replay cannot auto-approve manual gates and may pause or fail.",
-      "evalPreflightDelegation": "{{n}} delegation/headless agent step(s): full tool-session side effects are not isolated like direct LLM turns.",
+      "evalPreflightDelegation": "{{n}} delegated employee step(s): full tool-session side effects are not isolated like direct LLM turns.",
       "evalPreflightRemote": "{{n}} remote A2A step(s): remote calls are simulated in dry-run sandbox and excluded from cost savings.",
       "evalPreflightTitle": "Sandbox replay compatibility notice",
       "evalRemoteSimBadge": "{{n}} remote A2A step(s) simulated (excluded from savings)",
@@ -5630,9 +5686,9 @@
       "selectProject": "Project",
       "sharedFolderAutoSlugHint": "Pick {{path}} (Pelago automatically creates a \"{{slug}}\" subfolder for SKILL.md), or choose another local folder.",
       "skillDescLabel": "Short description",
-      "skillDescPlaceholder": "When should agents invoke this skill?",
+      "skillDescPlaceholder": "When should employees use this skill?",
       "skillInstructionsLabel": "Instructions (SKILL.md)",
-      "skillInstructionsPlaceholder": "Step-by-step instructions, commands, or checklists for agents...",
+      "skillInstructionsPlaceholder": "Step-by-step instructions, commands, or checklists for employees...",
       "skillNameLabel": "Skill name",
       "skillNamePlaceholder": "Release Checklist",
       "skillSlugLabel": "Folder slug"
@@ -6068,7 +6124,10 @@
       "onProjectOnly": "On (project rules only)"
     },
     "modelRegistry": {
-      "resetAllDisabledTooltip": "All model tiers are already using default routing policies."
+      "resetAllDisabledTooltip": "All model tiers are already using default routing policies.",
+      "customDialog": {
+        "globPlaceholder": "ollama/* or *flash*"
+      }
     },
     "editor": {
       "csv": {
@@ -6121,7 +6180,7 @@
     },
     "uxGuards": {
       "approvalTypingGuardCue": "Approval waiting — keep typing; pressing Enter sends your message without approving.",
-      "approvalRedirectCue": "Approval waiting — press Enter to redirect the agent, or choose an option below.",
+      "approvalRedirectCue": "Approval waiting — press Enter to send new instructions, or choose an option below.",
       "approvalReviewAction": "Review approval",
       "questionDraftRestoredNotice": "Question ended — your typed answer was restored to the composer.",
       "attachmentFailedShort": "Upload failed",
@@ -6661,11 +6720,14 @@
       "body": "This is a test notification from Pelago."
     },
     "permissionProbe": {
-      "body": "Pelago will alert you when agents finish or terminals need attention."
+      "body": "Pelago will alert you when employees finish or need your attention."
     },
     "startupRegistration": {
       "title": "Pelago is ready to notify you",
-      "body": "Allow notifications so Pelago can alert you when agents finish or terminals need attention."
+      "body": "Allow notifications so Pelago can alert you when employees finish or need your attention."
+    },
+    "taskComplete": {
+      "body": "An employee finished working."
     }
   },
   "sessionHistory": {
@@ -6797,5 +6859,8 @@
       "appliedToast": "Team rules are saved and the daily report is on.",
       "failedToast": "Could not set up the team rules."
     }
+  },
+  "activityInbox": {
+    "caughtUpDetail": "Employees waiting on you, tasks that need you, and finished work show up here. Work in progress stays on its cards."
   }
 }

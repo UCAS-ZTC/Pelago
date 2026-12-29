@@ -176,10 +176,14 @@ export function PelagoHotspotTeamDialog({
                     <p className="mt-1 text-muted-foreground">{role.rationale}</p>
                     <div className="mt-2 flex flex-wrap items-center gap-2 text-3xs">
                       <Badge variant="secondary">
-                        Author: {role.authorModel.family}/{role.authorModel.tier}
+                        {t('pelago.org.hotspot.authorBadge', 'Author: {{model}}', {
+                          model: `${role.authorModel.family}/${role.authorModel.tier}`
+                        })}
                       </Badge>
                       <Badge variant="secondary">
-                        Reviewer: {role.reviewerModel.family}/{role.reviewerModel.tier}
+                        {t('pelago.org.hotspot.reviewerBadge', 'Reviewer: {{model}}', {
+                          model: `${role.reviewerModel.family}/${role.reviewerModel.tier}`
+                        })}
                       </Badge>
                     </div>
                   </div>

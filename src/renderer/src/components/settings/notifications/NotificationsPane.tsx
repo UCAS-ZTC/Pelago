@@ -139,10 +139,10 @@ export function NotificationsPane({
 
         <NotificationSettingToggle
           icon={<Bot className="size-4" />}
-          label={t('auto.components.settings.NotificationsPane.0acae1066d', 'Agent task complete')}
+          label={t('auto.components.settings.NotificationsPane.0acae1066d', 'Employee task complete')}
           description={t(
             'auto.components.settings.NotificationsPane.55f901a59b',
-            'A coding agent finishes and becomes idle.'
+            'An employee finishes working and becomes idle.'
           )}
           checked={notificationSettings.agentTaskComplete}
           disabled={!notificationSettings.enabled}
@@ -155,10 +155,10 @@ export function NotificationsPane({
 
         <NotificationSettingToggle
           icon={<MessageCircleQuestion className="size-4" />}
-          label={t('auto.components.settings.NotificationsPane.05f5c5ab50', 'Agent needs input')}
+          label={t('auto.components.settings.NotificationsPane.05f5c5ab50', 'Employee needs input')}
           description={t(
             'auto.components.settings.NotificationsPane.e1b1724793',
-            'A coding agent asks for permission or has a question.'
+            'An employee asks for approval or has a question.'
           )}
           checked={notificationSettings.agentNeedsInput}
           disabled={!notificationSettings.enabled}

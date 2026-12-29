@@ -22,11 +22,11 @@ export function agentMessageRowFallback(
   t: Translate = translate
 ): string {
   if (agentMessageHeadingNamesRecipient(heading)) {
-    return t('components.native-chat.agentMessage.unnamedRecipient', 'an agent')
+    return t('components.native-chat.agentMessage.unnamedRecipient', 'another employee')
   }
   return (
     pelagoWorkHeadingUnnamed(heading, t) ??
-    t('components.native-chat.agentMessage.unnamedSender', 'an agent')
+    t('components.native-chat.agentMessage.unnamedSender', 'another employee')
   )
 }
 

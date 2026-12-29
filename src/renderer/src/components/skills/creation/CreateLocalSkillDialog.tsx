@@ -344,7 +344,7 @@ export function CreateLocalSkillDialog({
               onChange={(event) => setDescription(event.target.value)}
               placeholder={t(
                 'pelago.skills.skillDescPlaceholder',
-                'When should agents invoke this skill?'
+                'When should employees use this skill?'
               )}
             />
           </div>
@@ -361,7 +361,7 @@ export function CreateLocalSkillDialog({
               onChange={(event) => setInstructions(event.target.value)}
               placeholder={t(
                 'pelago.skills.skillInstructionsPlaceholder',
-                'Step-by-step instructions, commands, or checklists for agents...'
+                'Step-by-step instructions, commands, or checklists for employees...'
               )}
               className="font-mono text-xs"
             />

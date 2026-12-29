@@ -41,7 +41,7 @@ export function probeNotificationDelivery(): Promise<NotificationDeliveryProbeRe
     title: translateMain('notifications.test.title', 'Orca notifications are on'),
     body: translateMain(
       'notifications.permissionProbe.body',
-      'Orca will alert you when agents finish or terminals need attention.'
+      'Pelago will alert you when employees finish or need your attention.'
     ),
     silent: true
   })

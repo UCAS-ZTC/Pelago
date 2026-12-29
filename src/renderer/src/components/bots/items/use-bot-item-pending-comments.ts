@@ -49,7 +49,7 @@ export function useBotItemPendingComments(
     failed: (error, replaced) =>
       toast.error(
         replaced
-          ? t('bots.items.ask.replaced', 'The agent asked a new question. Read it, then reply.')
+          ? t('bots.items.ask.replaced', 'The employee asked a new question. Read it, then reply.')
           : botErrorMessage(error)
       ),
     // An ask of several keeps its picks held for its card's recovery row; only the words they don't

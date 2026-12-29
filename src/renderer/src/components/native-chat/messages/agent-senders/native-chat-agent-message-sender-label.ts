@@ -33,7 +33,7 @@ import { useBotForWorkspace } from '@/components/bots/bot-workspace'
 import type { Bot } from '../../../../../../shared/bot-types'
 
 export function unnamedSenderLabel(t: Translate = translate): string {
-  return t('components.native-chat.agentMessage.unnamedSender', 'an agent')
+  return t('components.native-chat.agentMessage.unnamedSender', 'another employee')
 }
 
 const qualifiedTabs = new WeakMap<

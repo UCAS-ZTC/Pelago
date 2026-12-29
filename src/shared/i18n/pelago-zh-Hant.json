@@ -11,7 +11,10 @@
         "otherTerminals": "在其他終端機中使用 {{command}}"
       },
       "diffEncodingKeywordGbk": "GBK",
-      "diffEncodingKeywordGb18030": "GB18030"
+      "diffEncodingKeywordGb18030": "GB18030",
+      "confirmations": {
+        "runningHelp": "停止仍在工作的員工或命令前先問我"
+      }
     },
     "mcpServers": {
       "refresh": "重新整理",
@@ -122,7 +125,8 @@
       "connection": {
         "allowPrivateNetwork": "允許內網 / 區域網路存取",
         "allowPrivateNetworkHint": "當內網網域解析至私有 IP（例如 10.x / 192.168.x / Tailscale）時啟用此項。雲端中繼資料端點仍會維持攔截。"
-      }
+      },
+      "description": "員工和 AI 程式可以使用的工具服務，變更會在新對話裡生效"
     },
     "appearance": {
       "worktreeCardStyle": {
@@ -139,6 +143,11 @@
         "sshToggleDescription": "當有可用的 SSH 和遠端 Pelago 主機時顯示它們。",
         "deepseekToggleDescription": "顯示 DeepSeek API 預付餘額。",
         "copilotToggleDescription": "顯示你的 GitHub Copilot CLI 帳戶剩餘的 AI 額度。"
+      },
+      "reduceVisualEffects": {
+        "keywords": {
+          "gpu": "顯示卡"
+        }
       }
     },
     "browser": {
@@ -163,7 +172,7 @@
         "keywordCheck": "檢查",
         "keywordVersion": "版本"
       },
-      "defaultAgentTitle": "預設代理",
+      "defaultAgentTitle": "預設 AI 程式",
       "defaultAgentAuto": "自動",
       "codexTerminalServerIsolation": {
         "description": "確保 Pelago 的狀態顯示與關閉分頁正常運作；關閉後將使用 Codex 共用伺服器及其代理程式概覽（僅對新終端機生效）。"
@@ -174,7 +183,39 @@
       "codexHistorySharing": {
         "unsupported": "請更新 {{host}} 上的 Pelago 以變更此設定。"
       },
-      "modelListFallback": "內建清單。Pelago 無法從此主機取得模型清單。"
+      "modelListFallback": "內建清單。Pelago 無法從此主機取得模型清單。",
+      "chatChoiceDescription": "選擇每個 AI 程式預設在聊天視窗還是終端機裡開啟",
+      "defaultSurfaceDescription": "這台電腦上 AI 程式的預設開啟方式",
+      "defaultSurfaceNowChat": "現在預設以聊天視窗開啟",
+      "defaultSurfaceNowTerminal": "現在預設在終端機裡開啟",
+      "defaultSurfacePerAgent": "依 AI 程式分別設定",
+      "defaultSurfaceServerDescription": "{{host}} 自行啟動 AI 程式時的預設開啟方式；你從這台電腦開啟的對話會依本機設定",
+      "defaultSurfaceTerminalDescription": "使用各 AI 程式自己的命令列介面",
+      "defaultSurfaceTitle": "AI 程式開啟方式",
+      "hostDefaults": "所選電腦上新開對話時的預設設定",
+      "localSaveFailed": "AI 程式設定儲存失敗，請重試",
+      "newAgentsTitle": "新開對話預設設定",
+      "otherAgentsPermissions": "其他 AI 程式",
+      "otherAgentsPermissionsLabel": "其他 AI 程式的權限",
+      "permissionEachOwn": "各 AI 程式自己的設定",
+      "permissionOwnAll": "各 AI 程式自己的設定",
+      "permissionOwnDescription": "終端機和聊天都遵循各 AI 程式自己的權限設定",
+      "permissionSameAsAll": "與全部 AI 程式相同",
+      "permissionSurfaceDifference": "終端機使用 AI 程式自己的設定，新聊天使用 {{mode}}",
+      "permissionOverridesFollow_one": "{{count}} 個 AI 程式現已改用 {{mode}}",
+      "permissionOverridesFollow_other": "{{count}} 個 AI 程式現已改用 {{mode}}",
+      "permissionOverridesKept_one": "{{count}} 個 AI 程式仍使用各自的權限設定：",
+      "permissionOverridesKept_other": "{{count}} 個 AI 程式仍使用各自的權限設定：",
+      "permissionWithoutAuto": "不支援「替我核准」的 AI 程式",
+      "permissionsAutoDescription": "<agents>支援的 AI 程式</agents>會自動核准安全操作",
+      "permissionsChoiceExplanation": "決定所有 AI 程式不問你就能做哪些事；也可以在下方為某一個單獨設定",
+      "permissionsDescription": "決定 AI 程式不問你就能做多少事；已填自訂啟動參數的會保留原參數",
+      "permissionsMixed": "大多數 AI 程式用的是 {{mode}}。重新選擇後會覆蓋已標記的例外項（自訂參數除外）",
+      "permissionsMixedNoMajority": "不同 AI 程式目前權限不一致，選擇一種模式後會統一套用",
+      "permissionsSearchDescription": "選擇「替我核准」、「完整存取權」或各 AI 程式自己的權限設定",
+      "readFailed": "無法讀取 AI 程式設定，請檢查主機連線後重試",
+      "saveFailed": "無法儲存 AI 程式設定，請檢查主機連線後重試",
+      "updateHost": "請先更新這台伺服器，才能編輯它的 AI 程式啟動設定"
     },
     "shortcuts": {
       "dashboardOff": "看板已關閉"
@@ -203,7 +244,8 @@
         "hostMcpManage": "管理"
       },
       "skills": {
-        "count_one": "{{count}} 個技能"
+        "count_one": "{{count}} 個技能",
+        "notLoaded": "目前沒有 AI 程式載入它"
       },
       "tidyUp": {
         "readChats_one": "讀取了 {{count}} 則聊天",
@@ -214,7 +256,8 @@
       },
       "group": {
         "noAccount": "上游相容雲帳號"
-      }
+      },
+      "agent": "AI 程式"
     },
     "integrations": {
       "gitea": {
@@ -377,6 +420,33 @@
     },
     "mobile": {
       "teamDisabledRelay": "你的團隊已關閉雲端中繼（可選），請使用區域網路"
+    },
+    "chat": {
+      "launch": {
+        "chatDescription": "新開的 AI 程式預設以聊天視窗啟動",
+        "cliDescription": "新開的 AI 程式預設在命令列裡啟動",
+        "agents": "各 AI 程式的預設開啟方式",
+        "agentsDescription": "選擇每個 AI 程式預設在聊天介面還是命令列裡開啟"
+      },
+      "providers": {
+        "searchAgents": "AI 程式"
+      },
+      "names": {
+        "clearCliArguments": "清空命令參數後，會改用目前聊天自己的 AI 程式來起標題",
+        "cliArgumentsPlaceholder": "供起標題的 AI 程式使用的額外參數（選填）",
+        "configuredCliAgent": "使用指定的 AI 程式（{{agent}}）",
+        "configuredCliAgentUnknown": "使用指定的 AI 程式",
+        "description": "用目前聊天的 AI 程式根據第一則訊息自動起標題，也可以在進階設定裡換一個。標題產生前先顯示第一則訊息",
+        "searchAgent": "AI 程式",
+        "useChatAgent": "使用目前聊天的 AI 程式"
+      },
+      "permissionsAgentList": "新聊天的權限（依 AI 程式）",
+      "permissionsAgentsLink": "設定 → AI 程式",
+      "permissionsDescription": "只影響新聊天；各 AI 程式的預設權限在「設定 → AI 程式」裡改",
+      "permissionsDescriptionOwnAgents": "新聊天會採用「設定 → AI 程式」裡各 AI 程式的權限"
+    },
+    "sharedLinks": {
+      "keywordBots": "員工"
     }
   },
   "updates": {
@@ -436,12 +506,17 @@
           "7686cb5c36": "將此瀏覽器連線到已儲存的 Pelago 伺服器",
           "8acf3f22e0": "Pelago 統計、Claude／Codex／OpenCode／Muse Token 分析及 Grok 訂閱用量",
           "01f9d36292": "為 Pelago 與編碼 Agent 設定行動裝置模擬器",
-          "6855b0f77d": "完成 Pelago 並行代理工作流程所需的核心步驟",
-          "475980f53d": "透過 Pelago 協調多個臨時編碼代理（團隊層級治理請前往「組織架構」與「共享大腦」）",
-          "21f09426ea": "預設透過「模型路由中心」管理自有 API 金鑰；僅在「設定 → 代理」啟用外部 CLI 時需要在此管理第三方登入帳號。",
+          "6855b0f77d": "完成讓多位員工並行工作的核心準備步驟",
+          "475980f53d": "透過 Pelago 協調多個 AI 程式同時工作（部門和彙報關係請前往「組織架構」與「共享大腦」）",
+          "21f09426ea": "預設透過「模型路由中心」管理自己的 API 金鑰；僅在「設定 → AI 程式」啟用外部工具時，才需要在這裡管理第三方登入帳號。",
           "linearDescription": "Linear 在 Pelago 中的用法、設定清單、技能與提示範例",
           "remoteServersDescription": "在另一台電腦上執行 Pelago 服務，並在這裡直接操作",
-          "022effa46f": "遠端伺服器"
+          "022effa46f": "遠端伺服器",
+          "8afa676615": "AI 程式",
+          "ec1ba547f7": "管理可用的 AI 程式、預設項與啟動命令",
+          "7210ac09c4": "員工工作動態與終端機事件的桌面提醒",
+          "7118953f14": "允許員工和 AI 程式操作電腦上的應用程式",
+          "c6c01ac209": "用手機查看和控制員工與終端機"
         },
         "OrchestrationPane": {
           "9bedd2a6e5": "使編碼代理能夠透過 Pelago 傳遞上下文並協調臨時子任務"
@@ -584,7 +659,11 @@
             "ca529079bf": "註冊或移除 Pelago CLI 命令。",
             "327e3fa70d": "Pelago CLI",
             "244e3fb4c8": "安裝 Pelago 技能，讓代理程式了解如何使用 Pelago CLI。",
-            "79ff46776e": "檢查應用程式更新並安裝較新的 Pelago 版本。"
+            "79ff46776e": "檢查應用程式更新並安裝較新的 Pelago 版本。",
+            "agent": "AI 程式",
+            "baa263d6d8": "AI 程式",
+            "2d9f7b42df": "AI 程式技能",
+            "40c9585e43": "顯示提示詞快取到期倒數計時（Claude）"
           }
         },
         "GeneralWorkspaceSettingsSection": {
@@ -710,13 +789,23 @@
           "gitClaim": "發布者由 Pelago 依存放庫 URL 推斷，作者身分未經驗證。"
         },
         "agent-awake-copy": {
-          "modeDescriptionMac": "選擇「開啟」、「代理程式」或「關閉」。代理程式模式會在執行期間防止閒置睡眠，開蓋即可完成長時間任務；合蓋仍會使此 Mac 進入睡眠。"
+          "modeDescriptionMac": "可選「開啟」、「有工作時」或「關閉」。「有工作時」會在執行期間防止閒置休眠，開蓋即可完成長時間任務；合蓋仍會讓 Mac 休眠。",
+          "modeDescriptionDefault": "可選「開啟」、「有工作時」或「關閉」。「有工作時」會在員工工作期間防止電腦休眠；合蓋行為由系統電源原則決定",
+          "modeDescriptionWindows": "可選「開啟」、「有工作時」或「關閉」。「有工作時」會在員工工作期間防止電腦休眠；合蓋行為遵循系統電源設定"
         },
         "QuickCommandsPane": {
           "9b3e338d62": "Enter 鍵"
         },
         "AgentsPane": {
-          "codexSessionSourceTooltip": "在帳戶之間共用歷史記錄時，Pelago 會將此 Codex 目錄中的對話複製到 ~/.codex，以便 /resume 列出；複製後新增的輪次不會同步到副本。"
+          "codexSessionSourceTooltip": "在帳戶之間共用歷史記錄時，Pelago 會將此 Codex 目錄中的對話複製到 ~/.codex，以便 /resume 列出；複製後新增的輪次不會同步到副本。",
+          "024bd95089": "AI 程式",
+          "13647f9f80": "重新檢查已安裝的 AI 程式",
+          "25a41a9aad": "重新檢查這台伺服器上已安裝的 AI 程式",
+          "9f30095d49": "AI 程式權限",
+          "d83834f5e6": "正在檢查已安裝的 AI 程式…",
+          "f9f127d664": "修改這個 AI 程式的程式路徑、預設啟動參數或環境變數",
+          "noAgentsDetected": "沒有偵測到已安裝的 AI 程式；如果確實已安裝，可能是偵測逾時了",
+          "remoteDetectionFailed": "沒能查到已安裝的 AI 程式，請檢查主機連線後重試"
         },
         "KeybindingsFileActions": {
           "dd532a01ce": "無法在 Pelago 中開啟鍵繫結。",
@@ -725,7 +814,11 @@
         "NotificationsPane": {
           "2a2033c388": "選擇傳送桌面通知時 Pelago 播放的警報。",
           "4676a95bc3": "檢查 Pelago 的桌面通知設定。",
-          "115437bc35": "如果沒有出現 macOS 橫幅，請啟用 Pelago 的允許通知。"
+          "115437bc35": "如果沒有出現 macOS 橫幅，請啟用 Pelago 的允許通知。",
+          "05f5c5ab50": "員工需要你回覆",
+          "0acae1066d": "員工完成任務",
+          "55f901a59b": "員工完成工作並進入閒置時提醒",
+          "e1b1724793": "員工請求審批或向你提問時提醒"
         },
         "ShortcutsPane": {
           "2a0e8aeccf": "Pelago 優先"
@@ -752,7 +845,13 @@
           "search": {
             "c718793e95": "選擇 Pelago 為桌面通知播放的內建、系統或本機音訊檔案。",
             "7247b97a31": "當 Pelago 聚焦於作用中的工作樹時，避免發出通知。",
-            "0534c76311": "Pelago 桌面通知的主開關。"
+            "0534c76311": "Pelago 桌面通知的主開關。",
+            "10d83ef8dc": "員工完成工作並進入閒置時發出通知",
+            "32f70cca40": "員工需要你回覆",
+            "7fa07e9600": "員工",
+            "c9b2b656e0": "員工請求審批或向你提問時通知",
+            "db32fed5aa": "員工完成任務",
+            "dd9d3e5f0f": "閒置"
           }
         },
         "terminal": {
@@ -925,6 +1024,11 @@
                 "aic": "aic",
                 "credits": "AI 額度"
               }
+            },
+            "zcodePlan": {
+              "kw": {
+                "rateLimit": "速率限制"
+              }
             }
           }
         },
@@ -973,6 +1077,40 @@
         },
         "shareSkills": {
           "signInDescription": "登入上游相容雲帳號（可選）以發布線上技能套件並管理連結，接收者無需帳號"
+        },
+        "settingOwnership": {
+          "agentLaunchDefaults": "預設 AI 程式、啟動命令、參數與環境變數儲存在所選電腦上"
+        },
+        "AgentAwakeSetting": {
+          "auto": "有工作時"
+        },
+        "AgentCacheTimerSection": {
+          "487b176240": "Claude 閒置後，在側邊欄顯示快取倒數計時",
+          "9c20253679": "Claude 閒置後顯示快取倒數計時"
+        },
+        "AgentRuntimeSetting": {
+          "label": "AI 程式執行環境",
+          "windowsDescription": "對於沒有單獨設定環境的專案，預設在 Windows 上偵測並啟動 AI 程式",
+          "wslDescription": "對於沒有單獨設定環境的專案，預設透過 WSL 在 {{value0}} 中偵測並啟動 AI 程式"
+        },
+        "ZcodeCliSetupSection": {
+          "description": "登入後即可將 GLM 用作 AI 程式工具；上方的配額 API 金鑰僅用於檢視用量，ZCode 自行管理登入和模型選擇"
+        },
+        "agent-workspace-trust-copy": {
+          "description": "Pelago 啟動 AI 程式時可以略過「是否信任此資料夾」的詢問，直接載入專案的設定與規則。你也可以在某個專案的設定裡單獨關閉。如果關閉，背景任務或手機發來的任務遇到詢問時會停下來等你回答。已經信任過的資料夾會繼續保持信任",
+          "title": "啟動 AI 程式時自動信任資料夾"
+        },
+        "agents": {
+          "search": {
+            "01926b9d8c": "設定 AI 程式、預設項與啟動命令",
+            "1523c4190f": "AI 程式執行環境",
+            "788559d398": "AI 程式權限",
+            "96ba2373b6": "AI 程式",
+            "agentLocation": "AI 程式位置",
+            "agentRuntimeDescription": "選擇預設在 Windows 還是 WSL 中偵測並啟動 AI 程式",
+            "bb9ad95777": "AI 程式",
+            "installedAgentsWsl": "WSL 中已安裝的 AI 程式"
+          }
         }
       },
       "sidebar": {
@@ -1134,7 +1272,7 @@
             "tooltipAutoActive": "防止電腦休眠：執行中（自動）",
             "tooltipAutoIdle": "防止電腦休眠：待機（自動）",
             "tooltipOff": "防止電腦休眠：已關閉",
-            "autoDescription": "代理程式工作時防止電腦進入睡眠狀態"
+            "autoDescription": "員工工作時防止電腦休眠"
           },
           "SshStatusSegment": {
             "runtime_unavailable_transport_up": "Pelago 不可用"
@@ -1157,7 +1295,8 @@
           "WorkspaceSpaceManagerPanel": {
             "removedFromSpace_one": "已從空間中移除 {{count}} 個工作區。",
             "topLevelItems_one": "{{formattedCount}} 個頂層項目",
-            "selectedCount_one": "已選取 {{count}} 項"
+            "selectedCount_one": "已選取 {{count}} 項",
+            "a8d9e0de79": "執行中的任務"
           },
           "tooltip": {
             "rateLimitResetsAvailable_one": "可重設速率限制 {{count}} 次",
@@ -1172,19 +1311,26 @@
             "updatedCount_one": "已更新 {{count}} 個伺服器"
           },
           "NativeChatResumeStatusSegment": {
-            "chatsFailedLabel_one": "{{count}} 個代理程式恢復失敗",
-            "resumedLabelCount_one": "已恢復 {{count}} 個代理程式",
-            "checkLabelCount_one": "{{count}} 個代理程式待檢查",
-            "labelCount_one": "{{count}} 個代理程式待恢復"
+            "chatsFailedLabel_one": "{{count}} 項工作恢復失敗",
+            "resumedLabelCount_one": "已恢復 {{count}} 項工作",
+            "checkLabelCount_one": "{{count}} 項工作待確認",
+            "labelCount_one": "{{count}} 項工作待恢復",
+            "chatsFailedLabel_other": "{{count}} 項工作恢復失敗",
+            "checkLabelCount_other": "{{count}} 項工作待確認",
+            "labelCount_other": "{{count}} 項工作待恢復",
+            "resumedLabelCount_other": "已恢復 {{count}} 項工作",
+            "resumingProgressLabel": "正在恢復 {{value0}}/{{value1}}"
           },
           "workspaceSpaceDecision": {
-            "activeAgents_one": "{{count}} 個作用中的代理程式",
+            "activeAgents_one": "{{count}} 項正在工作",
             "liveTerminalTabs_one": "{{count}} 個終端機分頁中有 {{live}} 個執行中",
             "changedFiles_one": "{{count}} 個已變更的檔案",
             "editorFilesOpen_one": "編輯器中開啟了 {{count}} 個檔案",
             "dirtyEditorBuffers_one": "{{count}} 個未儲存的編輯器緩衝區",
             "openFiles_one": "{{count}} 個開啟的檔案",
-            "browserTabsOpen_one": "開啟了 {{count}} 個瀏覽器分頁"
+            "browserTabsOpen_one": "開啟了 {{count}} 個瀏覽器分頁",
+            "activeAgents_other": "{{count}} 項正在工作",
+            "noTrackedAgents": "目前沒有正在執行的工作"
           },
           "workspaceSpaceFormat": {
             "scanningRepos_one": "正在掃描 {{scanned}} / {{count}} 個存放庫 · {{current}}"
@@ -1198,6 +1344,18 @@
             "granted": "贈金餘額 {{amount}}",
             "splitShort": "（儲值 {{toppedUp}} · 贈金 {{granted}}）",
             "insufficientShort": "餘額不足"
+          },
+          "StatusBarUsageEmptyCta": {
+            "84c3b15dca": "AI 程式額度限制"
+          },
+          "UsageRosterPanel": {
+            "allAgents": "所有 AI 程式"
+          },
+          "RuntimeHostStatusRow": {
+            "repair": "重新配對…"
+          },
+          "WorkspaceSpaceCompactPanel": {
+            "c361440dc0": "測試版"
           }
         }
       },
@@ -1236,6 +1394,9 @@
         "AgentStep": {
           "agentNotOnPath": "<agent>{{agent}}</agent> 尚未安裝到 PATH 中。Pelago 將先將其設為預設引擎，您隨時可以安裝。",
           "showMoreAgents_one": "再顯示 {{count}} 個代理程式 →"
+        },
+        "NotificationStep": {
+          "4f7bce5644": "員工完成工作或需要你處理時，macOS 會提醒你"
         }
       },
       "mobile": {
@@ -1631,7 +1792,9 @@
       },
       "NativeChatResumeOnRestartModal": {
         "activityMonitorCount_one": "正在監控 {{count}} 個背景工作",
-        "activitySubagentCount_one": "{{count}} 個子代理程式正在執行"
+        "activitySubagentCount_one": "有 {{count}} 個子任務正在執行",
+        "activitySubagentCount_other": "有 {{count}} 個子任務正在執行",
+        "activitySubagentOne": "子任務執行中：{{value0}}"
       },
       "TaskPage": {
         "projectsFailedToLoad_one": "{{count}} 個專案中有 {{failed}} 個載入失敗",
@@ -1693,10 +1856,12 @@
         "AutomationDetail": {
           "graceMinutes_one": "{{count}} 分鐘",
           "graceHours_one": "{{count}} 小時",
-          "usageDetail_one": "{{tokens}} token · 已回報 {{known}}/{{count}} 次執行"
+          "usageDetail_one": "{{tokens}} token · 已回報 {{known}}/{{count}} 次執行",
+          "221916d93c": "建立一個定時任務，讓員工按時工作"
         },
         "AutomationsPage": {
-          "runUsageSummaryTokens_one": "預估 {{cost}} · {{tokens}} token"
+          "runUsageSummaryTokens_one": "預估 {{cost}} · {{tokens}} token",
+          "2360ffc956": "儲存前請先選一個已啟用的 AI 程式"
         },
         "ExternalAutomationManagers": {
           "automationCount_one": "{{count}} 個自動化"
@@ -1724,6 +1889,21 @@
         },
         "automationPageParts": {
           "runStatusStopped": "已停止"
+        },
+        "AutomationEditorDialog": {
+          "57b722cbba": "AI 程式"
+        },
+        "AutomationListFilterMenu": {
+          "491043ee45": "沒有找到符合的 AI 程式",
+          "926e785e4d": "搜尋 AI 程式…",
+          "agent": "AI 程式"
+        },
+        "extraAgentArgs": {
+          "label": "額外啟動參數",
+          "unsupported": "這個 AI 程式暫不支援額外參數"
+        },
+        "launchSettings": {
+          "needsFreshSession": "目前的啟動設定要求每次執行都開新對話"
         }
       },
       "activity": {
@@ -1780,18 +1960,22 @@
         "checksPassingOfTotal_one": "{{count}} 項檢查中有 {{passing}} 項通過"
       },
       "NativeChatResumeToast": {
-        "resuming_one": "正在恢復 {{count}} 個代理程式…",
-        "stoppedOn_one": "{{machine}} 上有 {{count}} 個代理程式已停止。",
-        "stoppedUpdate_one": "Pelago 更新時有 {{count}} 個代理程式已停止。",
-        "stoppedRestart_one": "Pelago 關閉時有 {{count}} 個代理程式已停止。",
+        "resuming_one": "正在恢復 {{count}} 項工作…",
+        "stoppedOn_one": "{{machine}} 上有 {{count}} 項工作中斷了",
+        "stoppedUpdate_one": "Pelago 更新時有 {{count}} 項工作中斷了",
+        "stoppedRestart_one": "Pelago 關閉時有 {{count}} 項工作中斷了",
         "failedSome_one": "無法恢復：{{total}} 個中的 {{count}} 個",
-        "resumedMany_one": "已恢復 {{count}} 個代理程式",
+        "resumedMany_one": "已恢復 {{count}} 項工作",
         "needYou_one": "{{count}} 個需要你",
         "resumedCount_one": "已恢復 {{count}} 個",
         "stoppedOn_other": "{{machine}} 上有 {{count}} 項工作中斷了",
         "stoppedUpdate_other": "Pelago 更新時有 {{count}} 項工作中斷了",
         "stoppedRestart_other": "Pelago 關閉時有 {{count}} 項工作中斷了",
-        "promptsNotResent": "點「恢復」會接著做，不會重新傳送你的訊息"
+        "promptsNotResent": "點「恢復」會接著做，不會重新傳送你的訊息",
+        "listLabel": "待恢復的工作",
+        "resumedMany_other": "已恢復 {{count}} 項工作",
+        "resuming_other": "正在恢復 {{count}} 項工作…",
+        "untitled": "未命名對話"
       },
       "ManagedSignInGate": {
         "invalidTitle": "組織原則錯誤",
@@ -1841,6 +2025,20 @@
             "64fb057667": "教導代理程式使用此工作樹的 pelago emulator 命令。"
           }
         }
+      },
+      "NativeChatResumeFailureGuidance": {
+        "commandNotRunnableShort": "設定裡的啟動命令沒能把 AI 程式啟動起來。",
+        "dispatchRejectedShort": "沒能接著繼續",
+        "mayStillRunShort": "之前的任務可能還在執行。",
+        "notInstalledShort": "對應的 AI 程式還沒有安裝。",
+        "startFailedShort": "沒能啟動。",
+        "unsupportedShort": "Pelago 暫不支援自動恢復這個對話"
+      },
+      "agent-workspace-trust-decision": {
+        "let-agents-ask": "每次先詢問我",
+        "setting-description": "Pelago 在此專案中啟動 AI 程式時，是否略過「是否信任此資料夾」的詢問，直接載入專案設定與規則",
+        "setting-global-off": "已在「AI 程式」設定中關閉自動信任，因此每次都會先詢問",
+        "setting-title": "資料夾自動信任"
       }
     },
     "App": {
@@ -1859,7 +2057,22 @@
         "0505d0df29": "開始使用 Pelago",
         "5f32ac08f3": "完成 Pelago 核心工作流程的入門清單",
         "linearDescription": "Linear 在 Pelago 中的用法、設定清單、技能與提示範例",
-        "pluginsDescription": "安裝和管理 Pelago 外掛"
+        "pluginsDescription": "安裝和管理 Pelago 外掛",
+        "b49abbd2f7": "AI 程式",
+        "4121f7a0a2": "管理可用的 AI 程式、預設項與啟動命令",
+        "7682607591": "員工工作動態與終端機事件的桌面提醒",
+        "automationsDescription": "安排員工定時任務，並控制側邊欄是否顯示自動化",
+        "0059bd17f3": "允許員工和 AI 程式操作電腦上的應用程式",
+        "95a1886d94": "用手機查看和控制員工與終端機",
+        "40d80bad8a": "測試版",
+        "devBadge": "開發",
+        "devSearchKeywordError": "錯誤",
+        "devSearchKeywordNotification": "通知",
+        "devSearchKeywordToast": "提示列"
+      },
+      "useMacosTccPromptNotice": {
+        "titleMany": "macOS 彈出了 {{count}} 次檔案存取提示",
+        "titleOne": "macOS 剛剛彈出了一個檔案存取提示"
       }
     },
     "main": {
@@ -1944,6 +2157,10 @@
       },
       "duplicatePairedServers": {
         "ambiguousSameServer": "{{value0}} 與 {{value1}} 是同一台伺服器被配對了兩次，請在「設定 → 遠端伺服器」中移除其中一個"
+      },
+      "dropTempCopyFailure": {
+        "storageFull": "Pelago 存放拖入檔案的空間已滿，檔案沒能傳送出去",
+        "tooLarge": "檔案太大無法複製，沒能傳送出去"
       }
     },
     "runtime": {
@@ -3622,7 +3839,7 @@
       "openSchedulesTitle": "開啟自動化總覽",
       "openSchedulesDesc": "檢視和設定所有自動進行的工作。",
       "openSkillsTitle": "開啟技能庫",
-      "openSkillsDesc": "在程式代理程式與 AI 員工之間管理可重複使用的技能。",
+      "openSkillsDesc": "管理可供員工與 AI 程式重複使用的技能。",
       "openPluginsTitle": "開啟外掛管理",
       "openPluginsDesc": "管理已安裝的外掛與宣告式擴充能力。",
       "openTasksTitle": "開啟外部任務（Issues & PRs）",
@@ -3675,10 +3892,10 @@
         "cliTitle": "這台電腦上的程式工具",
         "cliScanning": "掃描中…",
         "cliCount": "{{count}} 個就緒",
-        "cliEmpty": "沒有找到 Claude Code、Codex 這類程式工具。不裝也能用 Pelago；以後裝了，可以到「設定 → 代理」裡開啟。",
+        "cliEmpty": "沒有找到 Claude Code、Codex 這類程式工具。不裝也能用 Pelago；以後裝了，可以到「設定 → AI 程式」裡開啟。",
         "langLabel": "介面語言",
         "focusHeading": "你最常使用 Pelago 做什麼？",
-        "cliScanFailed": "暫時查不到這台電腦上的程式工具。請重試，或到「設定 → 代理」查看。"
+        "cliScanFailed": "暫時查不到這台電腦上的程式工具。請重試，或到「設定 → AI 程式」查看。"
       },
       "focus": {
         "bothTitle": "兩者都要",
@@ -4171,8 +4388,8 @@
   },
   "queueBatch": {
     "changed": "排隊訊息已變更，請確認最新訊息後重試。",
-    "stopping": "請等待代理停止後再傳送排隊訊息。",
-    "working": "請等待代理完成目前回覆後再傳送佇列。",
+    "stopping": "等停下來後，再傳送排隊訊息。",
+    "working": "等目前回覆完成後，會依序傳送。",
     "unavailable": "請等待工作階段就緒後再傳送佇列。",
     "prompt": "請先回覆目前待處理請求後再傳送佇列。",
     "editing": "請先完成排隊訊息的編輯後再傳送。",
@@ -4298,8 +4515,9 @@
     },
     "agentSwitch": {
       "losslessDescription": "{{name}} 的主聊天將原地切換至 {{agent}}，完整保留對話紀錄與上下文。",
-      "losslessKept": "保留內容：對話歷史、各代理已儲存的模型設定、靈魂、記憶、自動化與連接器",
-      "threads": "已有 Pelago 聊天的 Slack 話題將保留原有代理"
+      "losslessKept": "保留內容：對話歷史、各 AI 程式已儲存的模型設定、人設、記憶、自動化與連接器",
+      "threads": "已有 Pelago 聊天的 Slack 話題會繼續使用原來的 AI 程式",
+      "description": "{{name}} 的主聊天將在 {{agent}} 上重新開始，目前的對話會保留在歷史紀錄中"
     },
     "chat": {
       "mentionPlaceholder": "下達指令，@ 提及同事或檔案，/ 使用命令"
@@ -4376,7 +4594,7 @@
       "bug-investigation": {
         "name": "Bug 調查",
         "line": "重現回報的 Bug，並找出問題源頭",
-        "firstChat": "交給它一份 Bug 回報或議題連結。它會在新工作區中啟動代理程式，寫下重現步驟，然後回報原因。只有在你同意後，它才會撰寫修復。",
+        "firstChat": "把故障回報或問題連結發給它，它會在新工作區裡先查出怎麼重現與出錯原因，經過你同意後再動手修復",
         "watches": "你交給它的 Bug 回報，以及指派給你的 Linear 議題",
         "does": "在新工作區中重現 Bug，找出問題源頭，並提出修復方案",
         "reports": "在這裡，當重現成功並找到原因時",
@@ -4392,7 +4610,7 @@
       "dependency-updates": {
         "name": "相依套件更新",
         "line": "檢查過時與存在漏洞的套件，並提議升級",
-        "firstChat": "列出你所選儲存庫中過時與存在漏洞的套件，最緊急的排在最前。在你同意後，代理程式會為每組各開一個 PR。",
+        "firstChat": "列出你選定專案裡過時或有漏洞的套件，最緊急的排在前面。你同意後，再依組別分別提交更新",
         "watches": "你所選儲存庫中的相依套件",
         "does": "列出安全公告與過時的套件，最緊急的排在最前；經同意後，每組以一個 PR 升級",
         "reports": "在這裡，每週一上午 9 點",
@@ -4406,11 +4624,11 @@
         }
       },
       "unreviewed-work": {
-        "name": "未審閱的代理程式工作",
-        "line": "每天列出還沒有人檢視過的已完成代理程式工作",
-        "firstChat": "列出代理程式已完成、但其變更你尚未審閱或尚未建立 PR 的工作區。代理程式等待你時 Pelago 已經會通知你；這裡聚焦在已完成的工作。",
+        "name": "待檢查的已完成工作",
+        "line": "每天彙總還沒人看過的已完成工作",
+        "firstChat": "列出已經做完、但你還沒檢查或提交變更的工作區。需要你處理時 Pelago 會直接提醒你；這裡專門彙總已完成的工作",
         "watches": "你的 Pelago 工作區",
-        "does": "列出代理程式已完成、但其變更無人審閱或尚未建立 PR 的工作區",
+        "does": "列出已經做完、但還沒人檢查或提交變更的工作區",
         "reports": "在這裡，工作日上午 9 點",
         "example1": "mobile-pairing 昨天完成，差異共 340 行，尚未建立 PR",
         "example2": "本週另有 2 個已完成",
@@ -4698,12 +4916,12 @@
       },
       "standup": {
         "name": "每日站會筆記",
-        "line": "整理你與代理程式昨天完成的工作，以及接下來要做什麼",
+        "line": "整理你和員工昨天做了什麼、接下來做什麼",
         "firstChat": "根據你的工作區、已合併的 PR 與狀態更新的議題撰寫昨日筆記，方便你複製到團隊查看的頻道。",
         "watches": "你的工作區、PR 與議題",
         "does": "撰寫昨日筆記與今日計畫",
         "reports": "在這裡，工作日上午 9 點",
-        "example1": "昨天：合併了 #4121（中繼重試）。代理程式完成 2 個工作區",
+        "example1": "昨天：合併了 #4121（中繼重試），完成了 2 個工作區的任務",
         "example2": "今天：ORC-702、審閱 #4130",
         "schedules": {
           "daily-notes": {
@@ -4801,9 +5019,25 @@
       },
       "agentAsked": "{{bot}} 要求使用 {{agent}}。",
       "agentAskedUnavailable": "{{bot}} 想用 {{agent}}，但這台電腦上不能執行它。",
-      "offerUnavailable": "無法在 {{host}} 上接受此提議。請在該主機上檢查其名稱、代理程式與帳戶。",
+      "offerUnavailable": "無法在 {{host}} 上啟用這位員工，請檢查那台電腦上的名稱、AI 程式與帳號",
       "staysBehind": "留在發起提議的電腦上",
-      "title": "新建 AI 員工"
+      "title": "新建 AI 員工",
+      "agent": "AI 程式",
+      "agentsKeepRunning": "裡面執行的 AI 程式會繼續工作",
+      "usingChatDefault": "目前使用聊天預設值；背景執行會使用「AI 程式」裡的設定",
+      "validation": {
+        "findingAgents": "正在尋找可用的 AI 程式…",
+        "noAgents": "沒有 AI 程式",
+        "noAgentsAvailable": "沒有可用的 AI 程式"
+      },
+      "wslNoAgent": {
+        "body": "裝在 Windows 上的 AI 程式無法在 WSL 裡執行。請在 WSL 中安裝並登入一個 AI 程式，它就會出現在這裡",
+        "field": "{{distro}} 裡沒有 AI 程式",
+        "title": "在 {{distro}} 裡安裝 AI 程式"
+      },
+      "wslSetup": {
+        "findingAgents": "正在 {{distro}} 裡尋找 AI 程式"
+      }
     },
     "slack": {
       "setup": {
@@ -4828,14 +5062,19 @@
       "approve": {
         "noteUntil": "僅可使用一次，有效期至 {{time}}。請在那裡以你自己的身分登入 Slack；雲端中繼（可選）會將核准結果傳回 {{host}}",
         "note": "僅可使用一次。請在那裡以你自己的身分登入 Slack；雲端中繼（可選）會將核准結果傳回 {{host}}"
+      },
+      "postAs": {
+        "app": "應用"
       }
     },
     "deepLink": {
       "itemMissing": "該項目不在此電腦上。",
-      "itemNotOwner": "此工作由其擁有者的 Pelago 追蹤，僅該代理程式的擁有者可以開啟。"
+      "itemNotOwner": "這項工作記錄在主人的 Pelago 裡，只有這位員工的主人才能開啟。"
     },
     "workspaces": {
-      "moreAgents_one": "另有 {{count}} 個代理程式"
+      "moreAgents_one": "還有 {{count}} 項正在執行",
+      "moreAgents": "還有 {{count}} 項正在執行",
+      "moreAgents_other": "還有 {{count}} 項正在執行"
     },
     "connectors": {
       "needYou_one": "{{count}} 個需要你"
@@ -4866,19 +5105,22 @@
       "activeFilters_one": "員工選項（已啟用 {{count}} 個篩選條件）",
       "hideSleepingBots": "隱藏休眠中的員工",
       "hideSleepingBotsAria": "隱藏沒有執行中任務、沒有待你處理事項，也沒有未讀內容的員工",
-      "noneMatch": "沒有符合這些篩選條件的員工。"
+      "noneMatch": "沒有符合這些篩選條件的員工。",
+      "sortSmart": "最近活躍"
     },
     "panel": {
       "showNeedYou_one": "顯示面板 · {{count}} 項需要你"
     },
     "chats": {
       "moreMatches_one": "還有 {{count}} 個符合項目。請輸入更多名稱內容來縮小搜尋範圍。",
-      "showMoreWorkers_one": "再顯示 {{count}} 個工作者"
+      "showMoreWorkers_one": "再顯示 {{count}} 個工作者",
+      "home": "主聊天"
     },
     "settingsView": {
       "memoryFiles_one": "{{count}} 個檔案",
       "youAndOthers_one": "你和另外 {{count}} 人",
-      "orcaAccount": "上游相容雲帳號"
+      "orcaAccount": "上游相容雲帳號",
+      "agent": "AI 程式與模型"
     },
     "items": {
       "pill": {
@@ -4898,9 +5140,21 @@
         "sendOther": "傳送回答",
         "answered": "已回答",
         "answeredCount": "已回答 {{count}} / {{total}}",
-        "change": "變更"
+        "change": "變更",
+        "replaced": "員工又提了一個新問題，請先看一下再回覆"
       },
-      "chatDeletedFallback": "原始聊天已刪除，將開啟 Home Chat。"
+      "chatDeletedFallback": "原始聊天已刪除，將開啟 Home Chat。",
+      "link": {
+        "automationOn": "有變動時會通知員工處理這個項目"
+      },
+      "activity": {
+        "anotherAgent": "另一位員工"
+      },
+      "chat": {
+        "anotherAgent": "另一位員工"
+      },
+      "homeChat": "主聊天",
+      "tab": "主頁"
     },
     "search": {
       "pausedMatches_one": "{{count}} 位已暫停的員工符合搜尋條件",
@@ -4921,7 +5175,8 @@
       "notice": {
         "unreachable": "{{host}} 無法連線至雲端中繼（可選）",
         "linksBelongElsewhere": "{{name}} 的連接器屬於另一個上游相容雲帳號"
-      }
+      },
+      "botWorkspaceUnavailable": "這位員工的工作區目前在這裡無法使用，暫時打不開這個頁面"
     },
     "linear": {
       "account": {
@@ -4937,7 +5192,40 @@
     },
     "firstScreen": {
       "stepCreate": "建立員工",
-      "subtitle": "你的新 AI 員工 · 引擎：{{agent}}"
+      "subtitle": "你的新 AI 員工 · 引擎：{{agent}}",
+      "workspacesMany": "工作區：有 {{count}} 個正在工作",
+      "workspacesNone": "目前沒有正在工作的工作區",
+      "workspacesOne": "工作區：有 1 個正在工作",
+      "workspacesReading": "工作區：正在檢視工作進度…"
+    },
+    "activity": {
+      "agent": "AI 程式"
+    },
+    "avatar": {
+      "generate": {
+        "unavailable": "目前沒有已安裝的 AI 程式能產生圖片"
+      }
+    },
+    "handToBot": {
+      "agents": "裡面的 {{n}} 個 AI 程式會繼續執行，轉為替這位員工工作",
+      "moveNote": "這個工作區目前由 {{owner}} 負責。移交後，工作區和裡面執行的 AI 程式都會轉給 {{bot}}",
+      "noAgents": "裡面沒有正在執行的 AI 程式",
+      "oneAgent": "裡面的 AI 程式會繼續執行，轉為替這位員工工作"
+    },
+    "import": {
+      "agent": "AI 程式"
+    },
+    "pairedServers": {
+      "tooltip": "這些伺服器上的員工和 AI 程式可以直接向 {{name}} 提問，不必每次都先問你"
+    },
+    "access": {
+      "executionComputer": "這位員工所在的電腦"
+    },
+    "tabs": {
+      "homeTitle": "主聊天"
+    },
+    "google": {
+      "account": "Google 帳戶 · {{email}}"
     }
   },
   "components": {
@@ -4952,18 +5240,22 @@
         "deleteFilePath": "刪除檔案：{{path}}",
         "allowOnce": "允許一次",
         "allowForSession": "本工作階段一律允許",
-        "deny": "拒絕"
+        "deny": "拒絕",
+        "folderTrust": {
+          "hint": "讀取、修改或執行這個資料夾裡的檔案前，會先徵求你的同意"
+        }
       },
       "notices": {
         "harnessSwitched": "已從 {{from}} 切換至 {{to}}",
         "restartContinued": "重新啟動後 Pelago 已讓工作繼續，沒有重新傳送你的訊息",
         "restartContinueUnconfirmed": "重新啟動後 Pelago 已要求繼續，但不能確定是否真的繼續了。請先看最新回覆，再傳送下一則訊息",
-        "restartNotConnected": "重新啟動後 Pelago 沒能重新連上這個聊天，所以工作沒有繼續"
+        "restartNotConnected": "重新啟動後 Pelago 沒能重新連上這個聊天，所以工作沒有繼續",
+        "antigravityOutdated": "你的 Antigravity 版本低於 1.5.15，聊天閒置時背景任務可能會停掉，已完成的命令結果也可能要等你傳下一則訊息才顯示。請執行 `agy update` 後新開對話。"
       },
       "harnessSwitch": {
         "switchTo": "切換至 {{agent}}",
         "pendingNextTurn": "下一則訊息將切換至 {{agent}}",
-        "failed": "無法切換模型代理"
+        "failed": "切換 AI 程式失敗"
       },
       "failureWords": {
         "claudeBackgroundSessionOwned": "Claude 已在背景工作階段中執行此對話；若要在此繼續，請使用 `claude agents` 找到並停止該工作階段（這會中斷其目前的工作）。",
@@ -4976,10 +5268,18 @@
         "cancelled": "這則訊息在開始處理前已撤回",
         "couldNotStopTheAgent": "沒能停下來",
         "answerUnconfirmed": "你的回答已記錄，但還沒確認收到",
-        "commandAfterAnswer": "請先回答上面的問題或審批，再執行 /{{command}}"
+        "commandAfterAnswer": "請先回答上面的問題或審批，再執行 /{{command}}",
+        "agentCommandFailed": "「設定 → AI 程式」裡 {{agent}} 的啟動命令沒能啟動 {{agent}}：{{detail}}。請修改或重設命令",
+        "agentCommandNotRunnable": "「設定 → AI 程式」裡 {{agent}} 的命令必須以 Pelago 找得到的程式開頭，不支援環境變數或管線寫法（環境變數請在「環境」裡填）。請修改或重設命令",
+        "botToolsNeedStatusHooks": "使用 {{agent}} 的員工需要開啟狀態監聽，工具才能正常生效。請到「設定 → AI 程式」為 {{agent}} 開啟後，再新開一個聊天",
+        "cliMissing": "這台電腦上找不到 {{agent}}，請先安裝它，或去「設定 → AI 程式」檢查命令",
+        "cliMissingInWslDistro": "WSL 發行版 {{distro}} 裡還沒裝 {{agent}}。請在 {{distro}} 裡安裝，或去「設定 → AI 程式」檢查命令",
+        "editSavedArguments": "請在「設定 → AI 程式 → 參數」中編輯",
+        "fullAccessAsRoot": "{{agent}} 以 root 身分執行時不能開啟「完整存取權」。請去「設定 → AI 程式」為 {{agent}} 改選其他權限，再新開一個聊天",
+        "theAgent": "對方"
       },
       "writeNotice": {
-        "goalsDisabled": "此代理程式的設定中已關閉「目標」功能，因此未變更目標。",
+        "goalsDisabled": "這個 AI 程式的設定裡已關閉「目標」功能，所以沒有修改目標。",
         "notDoneStop": "沒能停下來",
         "restartFailed": "沒能重新啟動",
         "sendOutcomeLost": "不能確定訊息是否送到。請看一下聊天，需要時重新傳送",
@@ -4993,7 +5293,12 @@
         "agentRefused": "這個請求被拒絕了",
         "agentStillWorking": "還在工作",
         "clearAfterAnswer": "請先回答上面的問題或審批，再執行 /clear",
-        "compactAfterAnswer": "請先回答上面的問題或審批，再執行 /compact"
+        "compactAfterAnswer": "請先回答上面的問題或審批，再執行 /compact",
+        "cannotRunHere": "Pelago 無法在這裡以聊天方式執行這個 AI 程式",
+        "goalsUnsupported": "這個 AI 程式不支援「目標」功能",
+        "ownerUnproven": "這個聊天裡之前的工作階段可能還在執行",
+        "quitTerminalAgent": "請先結束終端機裡的工作階段，再在這裡繼續聊天",
+        "terminalAgentHoldsChat": "這段對話目前還在終端機裡開著"
       },
       "taskList": {
         "progress_one": "已完成 {{completed}}/{{count}} 項任務"
@@ -5006,7 +5311,19 @@
       "composer": {
         "botCount_one": "{{count}} 位員工",
         "fileCount_one": "{{count}} 個檔案",
-        "sentNotConfirmed": "已傳送，還沒確認收到"
+        "sentNotConfirmed": "已傳送，還沒確認收到",
+        "agentPillLabel": "AI 程式：{{name}}",
+        "agents": "AI 程式",
+        "chooseInAgentPicker": "在 AI 程式選擇器中切換…",
+        "skillCommandCollision": "同時也是技能名，由 AI 自行判斷",
+        "skillMultipleSources": "有 {{sourceCount}} 個來源，由 AI 自動決定",
+        "optionValue": {
+          "xhigh": "極高"
+        },
+        "optionValueShort": {
+          "medium": "中",
+          "minimal": "最小"
+        }
       },
       "tool": {
         "runRead_one": "已讀取 {{count}} 個檔案",
@@ -5016,7 +5333,7 @@
         "runFileChange_one": "已編輯 {{count}} 個檔案",
         "runWebSearch_one": "已搜尋網路 {{count}} 次",
         "runIntegration_one": "已使用 {{count}} 個整合服務",
-        "runAgent_one": "已執行 {{count}} 個代理程式",
+        "runAgent_one": "已執行 {{count}} 個子任務",
         "runTool_one": "已使用 {{count}} 個工具",
         "runLiveRead_one": "正在讀取 {{count}} 個檔案",
         "runLiveSearch_one": "正在進行 {{count}} 次搜尋",
@@ -5025,14 +5342,19 @@
         "runLiveFileChange_one": "正在編輯 {{count}} 個檔案",
         "runLiveWebSearch_one": "正在進行 {{count}} 次網路搜尋",
         "runLiveIntegration_one": "正在使用 {{count}} 個整合服務",
-        "runLiveAgent_one": "正在執行 {{count}} 個代理程式",
+        "runLiveAgent_one": "正在執行 {{count}} 個子任務",
         "runLiveTool_one": "正在使用 {{count}} 個工具",
         "callCount_one": "{{count}} 次工具呼叫",
         "runBrowser_one": "已使用瀏覽器 {{count}} 次",
         "runPlan_one": "已更新計畫 {{count}} 次",
         "runLiveBrowser_one": "正在使用瀏覽器（{{count}} 次）",
         "runLivePlan_one": "正在進行 {{count}} 次計畫更新",
-        "openCurrentFile": "{{action}}（目前版本）"
+        "openCurrentFile": "{{action}}（目前版本）",
+        "row": {
+          "subagent": "子任務"
+        },
+        "runAgent_other": "已執行 {{count}} 個子任務",
+        "runLiveAgent_other": "正在執行 {{count}} 個子任務"
       },
       "providerFrame": {
         "byteCount_one": "{{count}} 位元組"
@@ -5042,7 +5364,7 @@
         "responding": "正在回覆"
       },
       "backgroundTasks": {
-        "countAgents_one": "{{count}} 個代理程式",
+        "countAgents_one": "{{count}} 個子任務",
         "countShell_one": "{{count}} 個 Shell",
         "countMonitors_one": "{{count}} 個監控項目",
         "countWorkflows_one": "{{count}} 個工作流程",
@@ -5054,7 +5376,10 @@
         "stateBlockedCount_one": "受阻：{{value0}}",
         "stateDoneCount_one": "已完成：{{value0}}",
         "stateIdleCount_one": "已停止：{{value0}}",
-        "stateUnverifiableCount_one": "狀態不可用：{{value0}}"
+        "stateUnverifiableCount_one": "狀態不可用：{{value0}}",
+        "agent": "背景任務",
+        "countAgents_other": "{{count}} 個子任務",
+        "groupAgents": "子任務"
       },
       "find": {
         "incomplete": "聊天搜尋不完整"
@@ -5070,14 +5395,27 @@
           "stoppedCount_one": "{{count}} 個已停止",
           "unverifiableCount_one": "{{count}} 個狀態不可用"
         },
-        "started_one": "已啟動 {{count}} 個子代理程式",
-        "ran_one": "已執行 {{count}} 個子代理程式"
+        "started_one": "已啟動 {{count}} 個子任務",
+        "ran_one": "已執行 {{count}} 個子任務",
+        "beforeClear": "這個子任務是在清空聊天前執行的",
+        "mainAgent": "主對話",
+        "mainNeedsYou": "主對話需要你處理",
+        "path": "子任務路徑",
+        "ran_other": "已執行 {{count}} 個子任務",
+        "started_other": "已啟動 {{count}} 個子任務",
+        "unnamed": "子任務"
       },
       "agentMessage": {
         "foldedCount": "{{count}} 則訊息",
         "foldedCount_one": "{{count}} 則訊息",
         "foldedCount_other": "{{count}} 則訊息",
-        "foldedSinglePreview": "{{subject}}，以及另外 {{more}} 項"
+        "foldedSinglePreview": "{{subject}}，以及另外 {{more}} 項",
+        "goToAgent": "去看對方聊天",
+        "senderNotRunning": "{{name}} 已停止執行，可以在側邊欄重新開啟再繼續",
+        "senderReplaced": "{{name}} 已經不在那個終端機裡了，現在執行的是另一個工作階段。需要的話可以從側邊欄開啟查看",
+        "unnamedRecipient": "另一位員工",
+        "unnamedSender": "另一位員工",
+        "unnamedSenderSubject": "另一位員工"
       },
       "goal": {
         "checks_one": "{{count}} 次檢查"
@@ -5104,14 +5442,15 @@
         "stopHelperUnconfirmed": "Pelago 無法確認 {{agent}} 的輔助行程是否已停止。"
       },
       "connectorAsker": {
-        "earlierMessages_one": "討論串中有 {{count}} 則較早的訊息"
+        "earlierMessages_one": "討論串中有 {{count}} 則較早的訊息",
+        "directMessage": "{{source}} 私訊"
       },
       "botCreateOffer": {
         "runsOn": "執行於 {{agent}}",
         "runsOnLike": "與 {{bot}} 相同，執行於 {{agent}}",
         "asksFor": "要求使用 {{agent}}",
-        "agentUnavailable": "要求使用 {{agent}} · {{reason}}。編輯以選擇其他代理程式。",
-        "agentOff": "已在代理程式設定中關閉",
+        "agentUnavailable": "希望使用 {{agent}} · {{reason}}。點編輯改選其他 AI 程式。",
+        "agentOff": "已在「AI 程式」設定中關閉",
         "pairedComputer": "已配對的電腦",
         "recover": "檢查建立結果"
       },
@@ -5135,20 +5474,22 @@
       "workerDock": {
         "copyCommand": "複製命令",
         "clearAllLabel_one": "清除失敗的工作者",
-        "subagentResultUnavailable": "無法取得子代理程式結果",
-        "subagentsRegion": "子代理程式",
-        "workersAndSubagentsRegion": "工作者與子代理程式",
+        "subagentResultUnavailable": "暫時看不了這個子任務的結果",
+        "subagentsRegion": "子任務",
+        "workersAndSubagentsRegion": "協助人員與子任務",
         "workerCount_one": "{{count}} 個工作者",
-        "subagentCount_one": "{{count}} 個子代理程式",
-        "subagentCount_other": "{{count}} 個子代理程式",
+        "subagentCount_one": "{{count}} 個子任務",
+        "subagentCount_other": "{{count}} 個子任務",
         "newQuestions_one": "{{count}} 個新的工作者問題等待你回覆",
         "backgroundCommandCount_one": "{{count}} 個背景命令",
         "commandCount_one": "{{count}} 個命令",
-        "subagentsAndCommandsRegion": "子代理程式與背景命令",
-        "allMixedRegion": "工作者、子代理程式與背景命令",
+        "subagentsAndCommandsRegion": "子任務與背景命令",
+        "allMixedRegion": "協助人員、子任務與背景命令",
         "elsewhereRow_one": "{{chat}}，{{count}} 個工作者正在執行，開啟聊天",
         "elsewhereRowStatic_one": "{{chat}}，{{count}} 個工作者正在執行",
-        "elsewhereSpoken_one": "其他聊天中有 {{count}} 個工作者正在執行"
+        "elsewhereSpoken_one": "其他聊天中有 {{count}} 個工作者正在執行",
+        "agent": "子任務",
+        "stopSubagentsAndCommands": "停止子任務與命令"
       },
       "revokeToolPermissions": "撤回工具授權",
       "revokeToolPermissionsSuccess_one": "已撤回本工作階段的 {{count}} 項工具授權。",
@@ -5169,14 +5510,70 @@
       "state": {
         "loading": {
           "subtitle": "正在讀取聊天紀錄"
-        }
+        },
+        "notAgent": {
+          "subtitle": "這個終端機裡沒有執行可辨識的 AI 程式"
+        },
+        "pairHost": "配對主機後即可檢視聊天紀錄"
+      },
+      "usageLimitActions": {
+        "accountUnavailable": "這個聊天無法切換到其他帳號，請改用其他 AI 程式繼續",
+        "handOff": "換其他 AI 程式繼續"
+      },
+      "automationSaved": {
+        "agent": "AI 程式"
+      },
+      "contextMenu": {
+        "orcaSessionIdTooltip": "Pelago 為這段聊天分配的編號，用來在內部區分不同對話"
+      },
+      "install": {
+        "cliRecheckFailed": "沒能檢查這台電腦上安裝了哪些 AI 程式，請重試"
+      },
+      "resumeCommand": {
+        "description": "開啟歷史對話紀錄"
+      },
+      "rewind": {
+        "proofMismatch": "歷史紀錄和目前對話對不上，繼續前請先核對一下聊天內容",
+        "providerRefused": "無法回到這則訊息"
+      },
+      "runtime": {
+        "readError": "暫時讀不到遠端電腦上的聊天紀錄",
+        "tooOld": "這台遠端電腦上的 Pelago 版本太舊，看不了聊天紀錄，請先更新"
+      },
+      "sessionOptionErrors": {
+        "agentPickerOnly": "這一項需要在 AI 程式選擇器裡修改"
+      },
+      "slashCommandDescriptions": {
+        "agent": "切換目前的對話執行緒",
+        "agentsTerminal": "在終端機裡選擇 AI 程式",
+        "subagents": "切換目前的子任務執行緒",
+        "tools": "檢視目前可用的工具"
+      },
+      "explicitChatSsh": "SSH 環境下暫不支援聊天介面，請在終端機裡開啟這個 AI 程式",
+      "explicitChatUnavailable": "這個工作區暫時無法開啟聊天，請檢查 AI 程式是否已安裝，或在終端機裡開啟",
+      "explicitChatWindows": "這個 AI 程式的聊天介面暫不支援 Windows，請在終端機裡開啟",
+      "explicitChatWsl": "WSL 下暫不支援聊天介面，請在終端機裡開啟這個 AI 程式",
+      "explicitChatWslAddHost": "從 Windows 開啟的 WSL 資料夾暫不支援聊天。請把該發行版新增為 WSL 主機（新增專案 → 新增遠端主機 → 新增 WSL 發行版）後再聊天，或在終端機裡開啟",
+      "explicitChatWslMoveToHost": "從 Windows 開啟的 WSL 資料夾暫不支援聊天。請在 WSL 主機上執行這個專案後再聊天，或在終端機裡開啟",
+      "slackMirror": {
+        "headingDm": "Slack 私訊",
+        "shortDm": "Slack 私訊"
+      },
+      "sideChat": {
+        "argumentHint": "<問題>"
       }
     },
     "onboarding": {
       "flow": {
         "agentTerminal": {
           "subtitle": "Pelago 支援多種主流 CLI 代理，請選擇你的團隊最常用的預設引擎。"
+        },
+        "stepTooltip": {
+          "windowsTerminal": "Windows 終端機"
         }
+      },
+      "yoloPermissions": {
+        "useOwnSettings": "使用各自的設定"
       }
     },
     "settings": {
@@ -5201,12 +5598,16 @@
           "orcaTitle": "刪除工作區時一併刪除 Pelago 聊天",
           "orcaDescription": "已刪除工作區中的 Pelago 聊天會自動移除，以釋放磁碟空間。移除後無法復原。",
           "legacyDescription": "已刪除工作區中的 Pelago、Claude Code 和 Codex 聊天會自動移除，以釋放磁碟空間。移除後無法復原。",
-          "legacyConfirmDescription": "Pelago 會刪除已不存在的工作區中的 Pelago、Claude Code 和 Codex 聊天，今天以前刪除的工作區也包括在內。現有工作區中的聊天會保留。刪除的聊天無法復原。"
+          "legacyConfirmDescription": "Pelago 會刪除已不存在的工作區中的 Pelago、Claude Code 和 Codex 聊天，今天以前刪除的工作區也包括在內。現有工作區中的聊天會保留。刪除的聊天無法復原。",
+          "legacyConfirmTitle": "要一起刪除已刪工作區的對話紀錄嗎？",
+          "legacyTitle": "刪除工作區時一併刪除對話紀錄"
         }
       },
       "notifications": {
         "server": {
-          "unsupported": "請更新 {{host}} 上的 Pelago，才能在這裡變更其通知。"
+          "unsupported": "請更新 {{host}} 上的 Pelago，才能在這裡變更其通知。",
+          "sectionDescription": "{{host}} 為員工和終端機發出的提醒",
+          "enabledDescription": "{{host}} 為員工和終端機發出的提醒，包括推播到你手機的通知"
         }
       },
       "nativeChat": {
@@ -5214,7 +5615,13 @@
         "composerDetailsSearchComposer": "輸入框",
         "composerDetailsSearchRow": "底列",
         "composerDetailsSearchBranch": "分支",
-        "composerDetailsSearchFolder": "資料夾"
+        "composerDetailsSearchFolder": "資料夾",
+        "ciResultLinesCopy": "提交或更新的 PR 跑完檢查後，在聊天裡顯示一行結果",
+        "followUpBehaviorCopy": "正在回覆時你傳的新訊息會先排成卡片，等這一輪說完再傳，不會打斷目前回覆。按 Cmd/Ctrl+Enter 可單次反向操作；輸入框為空時按它會把第一張排隊卡片立刻插進去。帶圖片的訊息也會先排隊",
+        "idleStopCopy": "聊天閒置超過這段時間後，自動停掉背景 AI 程式來省記憶體。聊天紀錄都在，你再傳訊息時會自動重新啟動。如果希望背景一直掛著做事，請選「永不」",
+        "idleStopTitle": "閒置多久後自動休眠",
+        "inlineVisualsCopy": "允許在回覆裡直接畫圖表、流程圖和介面草圖，對新開始的聊天生效",
+        "promptSuggestionsCopy": "Claude 或 Codex 回覆完後，會在空輸入框裡猜你下一句想傳什麼，按 Tab 就能直接用。每次猜測都會額外發起一次請求並計入用量"
       },
       "workspaceCleanup": {
         "rules": {
@@ -5271,7 +5678,8 @@
       }
     },
     "managed-runtime": {
-      "installedByOrca": "由 Pelago 安裝 · {{version}}"
+      "installedByOrca": "由 Pelago 安裝 · {{version}}",
+      "settingsHint": "也可在「設定 → AI 程式」中安裝"
     },
     "terminalPane": {
       "TerminalContextMenu": {
@@ -5333,6 +5741,17 @@
         "sendNotes_one": "傳送 {{count}} 則備註",
         "sendComments_one": "傳送 {{count}} 則留言"
       }
+    },
+    "agentSessionContinuation": {
+      "agent": "AI 程式",
+      "agentDisabled": "{{agent}} 已在「AI 程式」設定中停用",
+      "detectingAgents": "正在這台電腦上尋找可用的 AI 程式…",
+      "detectionFailed": "沒能查到這台電腦上有哪些 AI 程式",
+      "dialogTitleSentence": "交接給其他 AI 程式",
+      "handOffToAnotherAgent": "交接給其他 AI 程式",
+      "noAgents": "這台電腦上還沒有已啟用的 AI 程式。",
+      "onlySourceFamilyDetected": "這台電腦上可用的 AI 程式都和 {{agent}} 共用同一個額度，請啟用或安裝其他 AI 程式",
+      "selectAgent": "選擇 AI 程式"
     }
   },
   "tray": {
@@ -5804,7 +6223,7 @@
       "projectsOnly": "僅專案視圖",
       "hidden": "隱藏",
       "descriptionEnabled": "設定 {{count}} 家已啟用 AI 模型廠商剩餘額度的顯示方式：永遠顯示、僅於專案檢視顯示，或收納於側邊欄額度膠囊中。",
-      "descriptionStandalone": "設定底部狀態列的顯示方式：永遠顯示、僅在專案檢視顯示，或隱藏。在「設定 → 代理」中啟用外部 CLI 後，將顯示外部廠商額度與側邊欄額度膠囊。"
+      "descriptionStandalone": "設定底部狀態列的顯示方式：永遠顯示、僅在專案檢視顯示，或隱藏。在「設定 → AI 程式」中啟用外部工具後，會顯示外部額度與側邊欄額度按鈕。"
     },
     "shell": {
       "switchClassic": "切換回經典窄圖示軌",
@@ -6269,7 +6688,7 @@
         }
       },
       "automations": {
-        "description": "排程週期性代理任務並設定自動化行為。"
+        "description": "排程週期性員工任務並設定自動化行為。"
       },
       "navigation": {
         "accounts": {
@@ -6303,11 +6722,12 @@
       },
       "chat": {
         "zeroCliActiveTitle": "內建富文字聊天介面已啟用",
-        "zeroCliActiveDesc": "Pelago Direct 員工與工程 AI 助手預設使用內建富文字聊天介面；下方外觀設定會即時生效（如需為外部編碼 CLI 切換終端機/聊天模式，請先在「設定 → 代理」按需啟用）。"
+        "zeroCliActiveDesc": "Pelago Direct 員工與工程助手預設使用內建富文字聊天介面，下方外觀設定會即時生效（如需為外部工具切換終端機/聊天模式，請先在「設定 → AI 程式」按需啟用）。"
       },
       "agents": {
         "externalSurfaceCollapsed": "外部 CLI 啟動方式（啟用外部 IDE / CLI 引擎後生效）",
-        "externalOptInSearchDesc": "按需開啟外部編碼 CLI 引擎（Claude Code、Codex、OpenCode 等）。"
+        "externalOptInSearchDesc": "按需開啟外部編碼 CLI 引擎（Claude Code、Codex、OpenCode 等）。",
+        "thisDevice": "這台裝置"
       },
       "search": {
         "imChannelsTitle": "飛書 / Telegram IM 通道",
@@ -6374,7 +6794,7 @@
       "companyStatusBarCompactTitle": "公司模式狀態列：緊湊底列",
       "quotaStyleCompactStandaloneDesc": "使用經典高密度 24px 全寬底部狀態列。",
       "quotaStyleDockCountDesc": "將 {{count}} 家已啟用廠商的模型額度以懸浮圓角膠囊呈現於底部托盤。",
-      "quotaStyleDockStandaloneDesc": "將公司模式狀態列以懸浮圓角膠囊呈現於底部托盤（在「設定 → 代理」中啟用外部 CLI 後將自動顯示對應額度）。",
+      "quotaStyleDockStandaloneDesc": "將公司模式狀態列以懸浮圓角膠囊顯示在底部（在「設定 → AI 程式」中啟用外部工具後，會自動顯示對應額度）。",
       "quotaStyleFloatingStandaloneDesc": "在左下角以精巧霧面懸浮膠囊顯示狀態，不佔用底部列高度。"
     },
     "founder": {
@@ -6537,7 +6957,7 @@
       "inactiveHint": "選擇任一形態將切換至公司模式，變更立即生效。",
       "modelFabric": "模型路由中心",
       "styleDescEnabled": "選擇 {{count}} 家已啟用模型廠商的額度列在公司工作台中的顯示樣式（底部托盤、懸浮膠囊或緊湊列）。",
-      "styleDescStandalone": "選擇公司工作台底部狀態列的顯示樣式（底部托盤、懸浮膠囊或緊湊列）。在「設定 → 代理」中啟用外部 CLI 後將顯示對應廠商額度。",
+      "styleDescStandalone": "選擇公司工作台底部狀態列的顯示樣式（底部托盤、懸浮膠囊或緊湊列）。在「設定 → AI 程式」中啟用外部工具後，這裡會顯示對應額度。",
       "activeBots": "{{count}} 員工就緒",
       "workingBots": "{{working}} 執行中 · {{total}} 線上",
       "delegationsActive": "{{count}} 協作中",
@@ -6609,6 +7029,10 @@
         "originResetWarningDesc": "這些模型供應商的地址或連線方式和這台電腦上的不一樣：{{providers}}。",
         "originResetConsentLabel": "清除上述供應商已儲存的 API 金鑰並覆寫其介面設定（未勾選則保留現有金鑰並略過覆寫）",
         "originResetSkippedSummary": "跳過了 {{count}} 個地址不同的供應商，這樣原來的 API 金鑰不會丟。"
+      },
+      "hotspot": {
+        "authorBadge": "主寫：{{model}}",
+        "reviewerBadge": "覆核：{{model}}"
       }
     },
     "shared": {
@@ -6850,7 +7274,7 @@
       "deployDialogDesc": "冪等補齊缺失的部門、職責章程與起步 MEMORY.md，絕不覆蓋現有架構與編輯內容。",
       "deployDialogTitle": "部署「{{name}}」",
       "includeRolesHint": "可選。會按職務寫好每位員工的職責說明，不會自動開始對話，也不消耗模型額度。已有的同名或同職員工會略過。",
-      "includeRolesLabel": "同時建立起步員工職務（使用預設代理程式）",
+      "includeRolesLabel": "同時建立起步員工職務（使用預設 AI 程式）",
       "roleExists": "已存在",
       "roles": {
         "labExp": {
@@ -7612,7 +8036,7 @@
         "magpie-local": "本機相容閘道",
         "dashscope": "阿里雲通義千問（DashScope）",
         "zhipu": "智譜 GLM",
-        "moonshot": "Moonshot Kimi",
+        "moonshot": "月之暗面 Kimi",
         "volcengine": "火山方舟",
         "custom": "自訂端點"
       },
@@ -8296,14 +8720,14 @@
       "escalateTargetDefault": "擁有者 / 預設上報目標",
       "escalateTargetLabel": "上報對象：",
       "evalAppliedMulti": "已將候選模型套用至 {{p}} 條流程的 {{n}} 個步驟：{{nodes}}",
-      "evalApplyNoMatches": "未更新任何符合的代理步驟。請檢查治理審批或流程步驟設定。",
+      "evalApplyNoMatches": "沒有更新到對應的員工步驟，請檢查審批或流程步驟設定。",
       "evalHistoryTitle": "評測歷史 ({{n}})",
       "evalNoCompletedRuns": "請先至少完成一次此流程的正式執行。",
       "evalOutputSimilarity": "輸出一致性",
       "evalOutputSimilarityDims": "詞彙 · 數值 · 語意極性",
       "evalOutputSimilarityTooltip": "比較兩次結果的用詞、數字和結論是否一致。在本機計算，不消耗模型額度。",
       "evalPreflightApproval": "包含 {{n}} 個人工審批閘門：沙盒重播無法自動核准人工閘門，可能會暫停或失敗。",
-      "evalPreflightDelegation": "包含 {{n}} 個委派/無頭代理步驟：完整工具工作階段的副作用無法像純模型對話般完全隔離。",
+      "evalPreflightDelegation": "包含 {{n}} 個員工執行步驟：它們會直接呼叫工具，無法像純對話步驟那樣完全隔離。",
       "evalPreflightRemote": "包含 {{n}} 個遠端 A2A 步驟：遠端呼叫在沙盒試執行中將以模擬處理，且不計入成本節省。",
       "evalPreflightTitle": "沙盒重播相容性提示",
       "evalRemoteSimBadge": "{{n}} 個遠端 A2A 步驟已模擬（不計入節省）",
@@ -8723,11 +9147,11 @@
       "directReadySummary": "AI 模型已經接入。可以再加一個備用。",
       "externalCliOptional": "可以不裝",
       "fullAccess": {
-        "label": "讓代理程式直接做事，不用每次問我",
-        "on": "代理程式改檔案、執行命令都不會問你，只在你信任的專案裡開啟",
-        "off": "代理程式執行命令前會先問你，有些代理程式改檔案前也會問",
-        "stillOn": "這些代理程式有自己的設定，仍然不會問你",
-        "later": "以後可以在「設定」裡更改，可以統一改，也可以只改某一個代理程式"
+        "label": "讓 AI 程式直接做事，不用每次問我",
+        "on": "AI 程式改檔案、執行命令都不會問你，只在你信任的專案裡開啟",
+        "off": "AI 程式執行命令前會先問你，有些改檔案前也會問",
+        "stillOn": "這些 AI 程式有自己的單獨設定，仍然不會問你",
+        "later": "以後可以在「設定」裡更改，可以統一改，也可以只改某一個 AI 程式"
       }
     },
     "meta": {
@@ -9047,7 +9471,7 @@
       "destinationShared": "共享技能池 / 自訂目錄",
       "editMarkdownAction": "編輯 SKILL.md",
       "editMarkdownLabel": "編輯 SKILL.md",
-      "externalCliOnlyNote": "此內建技能適用於外部程式設計 CLI（如 Claude Code 或 Codex）。在預設未開啟外部 CLI 的 Pelago Direct 模式下，請前往「設定 → 代理」啟用外部 CLI，或在「共享大腦 → 技能」中新增共享技能。",
+      "externalCliOnlyNote": "這個內建技能供外部程式工具（如 Claude Code、Codex）使用。如果你只用內建的 Pelago Direct，可以到「設定 → AI 程式」開啟外部工具，或在「共享大腦 → 技能」裡新增共享技能。",
       "loadingMarkdown": "正在載入 SKILL.md…",
       "openFolder": "開啟資料夾",
       "openFolderFailed": "無法在此裝置上開啟技能資料夾。",
@@ -9061,9 +9485,9 @@
       "selectProject": "專案",
       "sharedFolderAutoSlugHint": "選擇 {{path}}（Pelago 會自動建立「{{slug}}」子資料夾儲存 SKILL.md），或選擇其他本地資料夾。",
       "skillDescLabel": "簡要說明",
-      "skillDescPlaceholder": "代理應在什麼情境下呼叫此技能？",
+      "skillDescPlaceholder": "員工在什麼情境下應該使用這項技能？",
       "skillInstructionsLabel": "技能說明 (SKILL.md)",
-      "skillInstructionsPlaceholder": "填寫供代理遵循的操作步驟、指令或檢查清單…",
+      "skillInstructionsPlaceholder": "填寫供員工遵循的操作步驟、指令或檢查清單…",
       "skillNameLabel": "技能名稱",
       "skillNamePlaceholder": "發佈檢查清單",
       "skillSlugLabel": "目錄識別碼 (slug)",
@@ -9183,7 +9607,7 @@
       "openModelFabric": "開啟模型路由中心",
       "externalHiddenTitle": "已隱藏外部 CLI 與 IDE 帳號",
       "externalHiddenDesc": "Pelago Direct 直接透過模型路由中心執行，無需第三方 CLI 登入。若你啟用了外部工具（Claude Code、Codex、Cursor、Copilot、OpenCode 等），對應帳戶面板會自動顯示於此處。",
-      "openAgentsSettings": "設定 → 代理"
+      "openAgentsSettings": "設定 → AI 程式"
     },
     "stats": {
       "tabPelagoFabric": "Pelago Direct 與模型路由中心",
@@ -9200,11 +9624,11 @@
       "directUnassigned": "直接 IDE / 未指派",
       "engineeringMode": "工程模式（IDE）",
       "hardLockedBanner": "{{bot}} 已達硬預算上限 —— 在消費週期重設或調高預算上限前，新請求將被攔截。",
-      "zeroCliSubtitle": "追蹤內建 Pelago Direct 與模型路由中心的用量與 FinOps 成本（若在「設定 → 代理」啟用外部 CLI，對應統計分頁將自動出現）。"
+      "zeroCliSubtitle": "追蹤內建 Pelago Direct 與模型路由中心的用量與花費（在「設定 → AI 程式」啟用外部工具後，對應統計頁會自動出現）。"
     },
     "sessionHistory": {
       "directNoticeTitle": "工作階段歷史同時索引 Pelago Direct 與外部 CLI 工作階段",
-      "directNoticeBody": "開箱即可檢索 Pelago Direct AI 員工對話與工作區聊天紀錄；如需將外部 CLI 工作階段一併納入索引，請在「設定 → 代理」中啟用對應工具。",
+      "directNoticeBody": "開箱就能搜尋 Pelago Direct 員工對話和工作區聊天紀錄；如果還想搜尋外部程式工具的紀錄，請到「設定 → AI 程式」啟用對應工具。",
       "noCodeWorktreeTooltip": "請先發起一次 Pelago Direct 對話或新增一個專案，再於右側邊欄瀏覽工作階段歷史。"
     },
     "hub": {
@@ -9530,7 +9954,10 @@
       "onProjectOnly": "已開啟（僅專案自訂規則）"
     },
     "modelRegistry": {
-      "resetAllDisabledTooltip": "目前所有檔位皆為預設策略，無需恢復。"
+      "resetAllDisabledTooltip": "目前所有檔位皆為預設策略，無需恢復。",
+      "customDialog": {
+        "globPlaceholder": "ollama/* 或 *flash*"
+      }
     },
     "editor": {
       "csv": {
@@ -9983,6 +10410,24 @@
         "linearTeam_one": "一個 Linear 團隊",
         "people_one": "{{count}} 個人"
       }
+    },
+    "runFailures": {
+      "agentInterrupted": "還沒做完就被中斷了",
+      "agentNeverStarted": "送出任務後沒能啟動",
+      "agentNoCompletion": "這次執行沒有回報完成",
+      "blocked": {
+        "approval": "正在等你核准一項操作",
+        "folder": "正在問要在哪個資料夾裡工作",
+        "model": "正在請你選擇模型",
+        "prompt": "停在了一個需要你回答的問題上",
+        "signIn": "正在等你登入",
+        "trustWorkspace": "正在等你確認信任這個資料夾",
+        "update": "正在等你處理更新提示"
+      },
+      "chatDidNotTakeRun": "聊天視窗在 {{seconds}} 秒內沒有接下這次任務。",
+      "hooksReviewBlocked": "正在等你確認新增或修改的規則（「Hooks need review」）。請開啟這次紀錄，選擇信任或移除，確認後定時任務就會繼續。",
+      "newWorkspaceDidNotStart": "新工作區在 {{seconds}} 秒內沒能啟動。",
+      "terminalDidNotStart": "終端機在 {{seconds}} 秒內沒能啟動。"
     }
   },
   "taskProviders": {
@@ -10040,6 +10485,10 @@
       "matchCount": "{{value0}} / {{value1}}",
       "clear": "清除搜尋",
       "clearButton": "清除"
+    },
+    "managedData": {
+      "description": "在 Pelago 所在電腦的終端機裡執行這條命令來新增帳號；選擇後會對這台電腦上新啟動的 AI 程式生效，直接 SSH 連線和 WSL 會使用各自的登入資訊",
+      "removeDescription": "請先停掉正在使用這個設定檔的 AI 程式。移除後會刪除它儲存的登入資訊和對話資料，不影響你的系統登入"
     }
   },
   "terminal": {
@@ -10081,16 +10530,21 @@
       "body": "這是來自 Pelago 的測試通知。"
     },
     "permissionProbe": {
-      "body": "代理程式完成工作或終端機有待處理的狀況時，Pelago 會發出提醒。"
+      "body": "員工完成工作或需要你處理時，Pelago 會提醒你"
     },
     "startupRegistration": {
       "title": "Pelago 已準備好傳送通知",
-      "body": "允許通知後，Pelago 就能在代理程式完成工作或終端機有待處理的狀況時發出提醒。"
+      "body": "允許通知後，員工完成工作或需要你處理時，Pelago 會及時提醒你"
+    },
+    "taskComplete": {
+      "body": "一位員工已完成工作"
     }
   },
   "sessionHistory": {
     "settings": {
-      "remoteServers": "Pelago 遠端伺服器"
+      "remoteServers": "Pelago 遠端伺服器",
+      "description": "搜尋本機和已配對伺服器上所有對話紀錄和做過的事",
+      "title": "對話紀錄搜尋"
     },
     "status": {
       "unreadable_one": "無法讀取 {{count}} 個工作階段，稍後會重試。",
@@ -10181,7 +10635,7 @@
   },
   "resourceManager": {
     "pty": {
-      "agentRunning": "代理程式執行中",
+      "agentRunning": "AI 程式執行中",
       "workStarted": "偵測到有工作開始執行，請再次點選「全部結束」以覆核。",
       "project": "專案",
       "process": "上次偵測到的行程",
@@ -10191,8 +10645,8 @@
       "endAllNamed": "結束 {{group}} 中的所有 PTY",
       "endAll": "全部結束",
       "endAllConfirmTitle": "要結束所有終端機嗎？",
-      "endAllRunningCount_one": "{{count}} 個工作階段正在執行代理程式或其他程式。",
-      "endAllRunningCount_other": "{{count}} 個工作階段正在執行代理程式或其他程式。",
+      "endAllRunningCount_one": "{{count}} 個工作階段正在執行 AI 程式或其他程式。",
+      "endAllRunningCount_other": "{{count}} 個工作階段正在執行 AI 程式或其他程式。",
       "endAllUnverifiableCount_one": "無法檢查 {{count}} 個終端機中是否有正在執行的工作。",
       "endAllUnverifiableCount_other": "無法檢查 {{count}} 個終端機中是否有正在執行的工作。",
       "checkingProcesses": "正在檢查行程…",
@@ -10204,18 +10658,25 @@
       "endCount": "結束 {{count}} 個",
       "notEnded": "未結束",
       "endRefusedCount_one": "無法結束 {{count}} 個終端機。",
-      "endRefusedCount_other": "無法結束 {{count}} 個終端機。"
+      "endRefusedCount_other": "無法結束 {{count}} 個終端機。",
+      "agentOwnership": "AI 程式歸屬資訊",
+      "claimed": "這個終端機現在正由 AI 程式使用，請重新整理後再試"
     },
     "moreActions": "更多操作",
     "homeFolder": "主資料夾",
     "stale": "已過時",
     "restartLocalMenu": "重新啟動本機常駐程式…",
-    "noWorkspacesRunning": "目前沒有執行中的工作區或代理程式",
+    "noWorkspacesRunning": "目前沒有正在執行的工作區或 AI 程式",
     "terminalsWithNoTab_one": "{{count}} 個無分頁終端機",
     "terminalsWithNoTab_other": "{{count}} 個無分頁終端機",
     "endTerminalsWithNoTab_one": "結束 {{count}} 個無分頁終端機",
     "endTerminalsWithNoTab_other": "結束 {{count}} 個無分頁終端機",
-    "killAllSessionsMenu": "終止所有工作階段…"
+    "killAllSessionsMenu": "終止所有工作階段…",
+    "owner": {
+      "agents": "AI 程式",
+      "privateBytes": "Pelago、瀏覽器、AI 程式與終端機佔用的記憶體"
+    },
+    "sharedAgentProcesses": "共用 AI 程式行程"
   },
   "browserExtensions": {
     "permission": {
@@ -10273,11 +10734,12 @@
     "search": "搜尋活動",
     "searchPlaceholder": "篩選活動…",
     "clearSearch": "清除搜尋",
-    "filterByStatusActive": "篩選：{{status}}"
+    "filterByStatusActive": "篩選：{{status}}",
+    "caughtUpDetail": "等你的回覆、有待辦任務的員工，以及已完成的工作都會出現在這裡；還在進行中的工作留在各自的卡片上。"
   },
   "statusBar": {
     "attention": {
-      "agents": "代理程式",
+      "agents": "中斷的工作",
       "updates": "更新",
       "resume": "繼續",
       "resumeAll": "全部繼續",
@@ -10290,7 +10752,7 @@
       "updatesCount_one": "{{count}} 個更新",
       "updatesCount_other": "{{count}} 個更新",
       "ariaWithMore": "{{headline}}，還有更多待處理項目",
-      "popoverLabel": "代理程式與更新",
+      "popoverLabel": "工作恢復與更新",
       "actionFor": "{{action}}，{{name}}",
       "toCheck_one": "{{count}} 項待檢查",
       "toCheck_other": "{{count}} 項待檢查",
@@ -10298,7 +10760,7 @@
       "failed_other": "{{count}} 項失敗",
       "resumed_one": "已繼續 {{count}} 項",
       "resumed_other": "已繼續 {{count}} 項",
-      "showAgents": "顯示代理程式",
+      "showAgents": "檢視詳情",
       "updatesNeedAttention_one": "{{count}} 個更新需要處理",
       "updatesNeedAttention_other": "{{count}} 個更新需要處理",
       "updatesWithAttention": "{{updates}}，{{attention}}",
