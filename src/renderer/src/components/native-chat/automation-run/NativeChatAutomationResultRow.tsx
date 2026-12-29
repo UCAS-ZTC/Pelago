@@ -36,7 +36,11 @@ function useResultMark(note: AutomationResultNote): AutomationRowMark {
   return note.trigger === 'schedule' ? 'schedule' : 'event'
 }
 
-/** An automation run's result in its bot's Chat, as its row; opens into the result. */
+/** A result up to about a screen stands there whole; a longer one starts cut, with Show more. */
+const isLong = (result: string): boolean => result.length > 2_500 || result.split('\n').length > 40
+
+/** An automation run's result in its bot's Chat. The person asked for it, so it is open from the start: a row
+ *  that only says "finished" delivers nothing. */
 export function NativeChatAutomationResultRow({
   note,
   cleared = false
@@ -49,7 +53,10 @@ export function NativeChatAutomationResultRow({
   useTranslation()
   const owner = useNativeChatVisualOwner()
   const { say } = useAutomationRunWording(NO_RULES)
-  const { open, setOpen } = useNativeChatDisclosure(`automation-result:${note.runId}`, false)
+  const { open, setOpen } = useNativeChatDisclosure(
+    `automation-result:${note.runId}`,
+    note.result.trim() !== ''
+  )
   const finished = note.outcome === 'finished'
   const label = note.trigger === 'schedule' ? say('scheduled') : say('event')
   const status = finished ? say('finished') : say('couldNotFinish')
@@ -63,6 +70,7 @@ export function NativeChatAutomationResultRow({
       timestamp={note.at}
       open={open}
       onToggle={() => setOpen(!open)}
+      clampDetails={isLong(note.result)}
     >
       <>
         <NativeChatMarkdown
