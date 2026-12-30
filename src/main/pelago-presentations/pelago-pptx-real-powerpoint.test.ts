@@ -152,6 +152,32 @@ describe('decks that are changed', () => {
     expect(zip.readXmlEntry('ppt/slides/slide1.xml')).toMatch(/type="slidenum".*<a:t>2<\/a:t>/)
   })
 
+  it('leaves the lines of a list that stay as they are, with the red word in them', () => {
+    const { zip } = deck([{ layout: 'summary', title: 'Year', bullets: ['Sold 1348 cups', 'Busy weekends'] }])
+    const red = '<a:r><a:rPr b="1"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></a:rPr><a:t>Sold</a:t></a:r>'
+    const path = 'ppt/slides/slide1.xml'
+    const xml = zip.readXmlEntry(path)!
+    const [, open, look] = /(<a:p>(?:(?!<\/a:p>).)*?)<a:r>(<a:rPr(?:(?!<a:t>).)*)<a:t>Sold 1348 cups/.exec(xml)!
+    const line = `${open}${red}<a:r>${look}<a:t> 1348 cups</a:t></a:r></a:p>`
+    const owner = buildOoxmlZipBuffer(
+      zip.listEntries().map((name) => ({
+        path: name,
+        data:
+          name === path
+            ? xml.replace(`${open}<a:r>${look}<a:t>Sold 1348 cups</a:t></a:r></a:p>`, line)
+            : zip.readEntryBytes(name)!
+      }))
+    )
+    const after = (bullets: string[]) =>
+      openOoxmlZipArchive(editPptxBytes(owner, [{ kind: 'bullets', slide: 1, bullets }]).bytes, 'x').readXmlEntry(path)!
+    const longer = after(['Sold 1348 cups', 'Busy weekends', '213 more members'])
+    expect(longer).toContain(line)
+    expect(longer).toContain(`${look}<a:t>213 more members</a:t>`)
+    const changed = after(['Sold 1400 cups', 'Busy weekends'])
+    expect(changed).toContain(`${look}<a:t>Sold 1400 cups</a:t>`)
+    expect(changed).not.toContain('FF0000')
+  })
+
   it('reads the notes of a slide only from its own notes page', () => {
     const { zip } = deck()
     const entries = zip.listEntries().map((path) => ({

@@ -33,7 +33,7 @@ const COMPACT_CORE_TOOL_NAMES = new Set([
 
 const COMPACT_CORE_DESCRIPTIONS: Readonly<Record<string, string>> = {
   read_file:
-    'Read a file, document, or image (PNG/JPG/GIF/WebP with size; supports start_line/end_line, hashline: true for LINE#HASH anchors, start_page/end_page, sheet_name, outline_only, and exact_pages: true for local Word .docx page count).',
+    'Read a file, a document (Word, Excel, PowerPoint, PDF) or an image (PNG/JPG/GIF/WebP with size; supports start_line/end_line, hashline: true for LINE#HASH anchors, start_page/end_page, sheet_name, outline_only, and exact_pages: true for local Word .docx page count).',
   list_files: 'List workspace files (optional path, query, max_results).',
   grep: 'Search text or regex in workspace files.',
   write_file: 'Create or overwrite a UTF-8 file in workspace or shared deliverables.',
@@ -98,7 +98,7 @@ export const COMPACT_CATEGORY_SYNONYMS: Readonly<Record<CompactToolCategory, str
   browser: 'browser web page click screenshot form 浏览器 网页 点击 填表 截图',
   vault: 'vault credential secret api proxy http server ssh vps 凭据 密钥 代理 接口 服务器',
   web_research: 'web fetch research grounded extract 联网 网页 抓取 检索 核验 原文',
-  files_extra: 'delete question 删除 提问 澄清',
+  files_extra: 'delete question slides ppt pptx 删除 提问 澄清 幻灯片',
   pipelines: 'pipeline sop workflow 流水线 产线 蓝图 流程 工作流程',
   a2a: 'a2a peer partner external team cross-team delegate 跨团队 外部团队 外部伙伴 伙伴团队 协作团队 外部协作',
   dev_code: 'workspace repo git branch code diff artifact 代码 仓库 分支 工作区 改动 证据',

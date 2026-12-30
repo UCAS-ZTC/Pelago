@@ -63,16 +63,13 @@ function buildEnableToolsDefinition(
         const more = list.length > MAX_OWN_TOOLS_DESCRIBED ? ` | +${list.length - MAX_OWN_TOOLS_DESCRIBED} more` : ''
         return `mcp, your owner's own tools and data, to look at before you say that something is missing (${named}${more})`
       }
-      const sample = list
-        .slice(0, 4)
-        .map((t) => t.name)
-        .join(',')
-      return list.length > 4 ? `${cat}(${sample},+${list.length - 4})` : `${cat}(${sample})`
+      return `${cat}(${list.map((t) => t.name).join(',')})`
     })
     .join('; ')
   return {
     name: ENABLE_TOOLS_TOOL_NAME,
-    description: `Load additional authorized tools on demand. Available categories: ${summary}.`,
+    // Every name stands here: an employee who saw "generate_presentation,+2" told the owner that a deck cannot be changed.
+    description: `Load more of your tools; look here before you say that you cannot do something. Categories: ${summary}.`,
     inputSchema: {
       type: 'object',
       properties: {
