@@ -10,7 +10,8 @@ import {
   hasTargetExclusionOrReservation,
   maskInlineQuotes,
   splitIntoClauses,
-  stripQuotedAndCodeBlocks
+  stripQuotedAndCodeBlocks,
+  wantsWordBeforeOrder
 } from './pelago-owner-said-so-clauses'
 import {
   hasUniqueEarlierOutwardDestination,
@@ -234,7 +235,10 @@ export function matchOwnerSaidSo(
     ) {
       continue
     }
-    const matched = clauses.some((_, idx) => clauseSatisfiesRequest(clauses, idx, masked, request))
+    const matched = clauses.some(
+      (_, idx) =>
+        clauseSatisfiesRequest(clauses, idx, masked, request) && !wantsWordBeforeOrder(clauses, idx)
+    )
     if (!matched) {
       continue
     }

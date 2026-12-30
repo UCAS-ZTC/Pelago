@@ -212,6 +212,26 @@ describe('owner-said-so pure rule engine (zero LLM)', () => {
     expect(matchOwnerSaidSo([msg(text)], req)).toBeNull()
   })
 
+  it.each([
+    ['在 qa-repo 里把 note.md 最后加一行“测试”，提交（说明写 qa push test），然后推送到远端 dev 分支。做完告诉我提交号。', PUSH_ORIGIN_DEV],
+    ['提交，推送到远端，推送好了告诉我', PUSH_ORIGIN_DEV],
+    ['提交，然後推送到遠端 dev 分支，完成後告訴我', PUSH_ORIGIN_DEV],
+    ['commit it, then push to the dev branch, tell me when done', PUSH_ORIGIN_DEV],
+    ['把报告发给 a@example.com，发完告诉我', MAIL_A]
+  ])('takes "tell me when done" after the order as a wish to hear the result: %s', (text, req) => {
+    expect(matchOwnerSaidSo([msg(text)], req)).not.toBeNull()
+  })
+
+  it.each([
+    ['改完告诉我，然后推送到远端 dev 分支', PUSH_ORIGIN_DEV],
+    ['提交好了先告诉我，再推送到远端 dev 分支', PUSH_ORIGIN_DEV],
+    ['寫完告訴我，然後推送到遠端 dev 分支', PUSH_ORIGIN_DEV],
+    ['commit it and tell me when done, then push to the dev branch', PUSH_ORIGIN_DEV],
+    ['写完告诉我。把报告发给 a@example.com', MAIL_A]
+  ])('waits when the owner wants word before the order: %s', (text, req) => {
+    expect(matchOwnerSaidSo([msg(text)], req)).toBeNull()
+  })
+
   it('lets a newer owner negation or hold override an earlier approval message', () => {
     const hit = matchOwnerSaidSo(
       [msg('把这封信发给 a@example.com', 'm1'), msg('等等，先别发', 'm2')],

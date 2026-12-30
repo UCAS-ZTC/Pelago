@@ -65,7 +65,7 @@ export const ACTION_VERB_RES: Partial<Record<PelagoBoundaryActionKind, RegExp>> 
   system_change: /^(?:\u91cd\u542f|\u91cd\u555f|\u505c\u6b62|\u6740\u6389|\u6bba\u6389|\u5173\u95ed|\u95dc\u9589|\b(?:restart|stop|kill)\b)\s*/i
 }
 
-export const DEST_PREP_RE = /^(?:\u5230|\u7ed9|\u7d66|\u81f3|\u5f80|\u5411|\u4e0a(?!\u53bb)|\b(?:to|onto|on|into|in|at|for)\b)\s*/i
+export const DEST_PREP_RE = /^(?:\u5230|\u7ed9|\u7d66|\u81f3|\u5f80|\u5411|\u4e0a(?!\u53bb)|\b(?:to|onto|on|into|in|at|for)\b(?:\s+the\b)?)\s*/i
 export const PRE_DEST_PREP_RE = /^(?:\u7ed9|\u7d66|\u5411|\u5f80|\u5728|\u5bf9|\u5c0d)\s*/
 export const BA_RE = /^(?:\u628a|\u5c07|\u5c06)\s*/
 
