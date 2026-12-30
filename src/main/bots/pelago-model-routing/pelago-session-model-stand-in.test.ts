@@ -9,8 +9,13 @@ import { _resetSecretStoreForTests, setSecretStore } from '../../../shared/secur
 import * as providerStore from '../../model-fabric/model-fabric-provider-store'
 import { closeHostModelFabricService } from '../../model-fabric/model-fabric-host-singleton'
 import { PELAGO_MODEL_FABRIC_MODEL_ENV } from '../../model-fabric/model-fabric-harness-env'
+import * as sessionHosts from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { setHostGlobalDefaultModelFabricReader } from '../../pelago-direct/pelago-direct-model-catalog'
-import { resolveSessionEnvWithStandIn } from './pelago-session-model-stand-in'
+import {
+  changeModelAfterTurn,
+  followModelChanges,
+  resolveSessionEnvWithStandIn
+} from './pelago-session-model-stand-in'
 
 let dir: string
 let store: providerStore.ModelFabricProviderStore
@@ -95,5 +100,62 @@ describe('the model of a Codex employee is switched off', () => {
     expect(told).toEqual([
       'The chosen model mine/big is switched off or has no key, and no other model can take over.'
     ])
+  })
+})
+
+describe('models change while a chat is open', () => {
+  /** A host whose chats run until they are let go, or stay while they are at work. */
+  function openChats(...sessionIds: string[]) {
+    const running = new Set(sessionIds)
+    const atWork = new Set<string>()
+    const host = {
+      agentRunning: (id: string) => running.has(id),
+      releaseIdleSession: async (id: string) => {
+        if (!atWork.has(id)) {
+          running.delete(id)
+        }
+      },
+      deps: {
+        store: {
+          getRecord: (id: string) =>
+            ({ sessionId: id, provider: 'codex', modelFabric: { providerId: 'mine', modelId: 'big' } }) as unknown as AgentSessionRecord
+        }
+      }
+    }
+    vi.spyOn(sessionHosts, 'getStructuredAgentSessionHost').mockReturnValue(host as never)
+    followModelChanges(() => null)
+    return { running, atWork }
+  }
+
+  it('an idle chat goes back to the chosen model with its next message, and leaves it when it is switched off', async () => {
+    const { sessionId } = await start('big')
+    const { running } = openChats(sessionId)
+    await provider([{ id: 'big' }, { id: 'small' }])
+    await expect.poll(() => running.has(sessionId)).toBe(false)
+    expect((await start('big', sessionId)).model).toBe('big')
+    running.add(sessionId)
+    await provider([{ id: 'big', enabled: false }, { id: 'small' }])
+    await expect.poll(() => running.has(sessionId)).toBe(false)
+    expect((await start('big', sessionId)).model).toBe('small')
+  })
+
+  it('a chat at work finishes its turn first', async () => {
+    const { sessionId } = await start('big')
+    const { running, atWork } = openChats(sessionId)
+    atWork.add(sessionId)
+    await provider([{ id: 'big' }, { id: 'small' }])
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    expect(running.has(sessionId)).toBe(true)
+    atWork.delete(sessionId)
+    changeModelAfterTurn(sessionId)
+    await expect.poll(() => running.has(sessionId), { timeout: 3_000 }).toBe(false)
+  })
+
+  it('leaves a chat alone that is on its model, or when nothing else works', async () => {
+    const { sessionId } = await start('small')
+    const { running } = openChats(sessionId)
+    await provider([{ id: 'big', enabled: false }, { id: 'small' }, { id: 'third' }])
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    expect(running.has(sessionId)).toBe(true)
   })
 })

@@ -70,6 +70,7 @@ export class ModelFabricRuntimeService {
     this.budgetLockChecker ? this.budgetLockChecker(botId) : null
 
   isSessionManaged = (sessionId: string): boolean => this.grants.has(sessionId)
+  runningSelections = () => this.grants.selections()
 
   /** Grants a fresh ephemeral token for `sessionId` and returns per-child loopback env variables. */
   async prepareSessionLaunchEnv(params: {

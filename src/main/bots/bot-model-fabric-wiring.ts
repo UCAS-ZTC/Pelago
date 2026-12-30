@@ -22,7 +22,7 @@ import {
 } from '../../shared/ztc-bots/pelago-model-policy-resolution'
 import { PELAGO_ROUTABLE_TIERS } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import { readCompanyModelPolicy } from './pelago-model-routing/pelago-model-registry-store'
-import { resolveSessionEnvWithStandIn } from './pelago-model-routing/pelago-session-model-stand-in'
+import { followModelChanges, resolveSessionEnvWithStandIn } from './pelago-model-routing/pelago-session-model-stand-in'
 import { resolveEffectiveModelPolicyFromLoaded } from './pelago-model-routing/pelago-model-router-runtime'
 
 export function createBotModelFabricSessionWiring(deps: {
@@ -55,6 +55,7 @@ export function createBotModelFabricSessionWiring(deps: {
     normalizePelagoDefaultModelFabric(deps.readSettings?.()?.pelagoDefaultModelFabric ?? null)
   setHostGlobalDefaultModelFabricReader(readGlobalDefaultModelFabric)
   setHostModelFabricBotResolver(deps.botById)
+  followModelChanges(deps.botOfRecord)
   setHostModelFabricBudgetLockChecker(async (botId) =>
     checkBotLayeredBudgetLockReason({
       bot: botId ? (deps.botById(botId) ?? null) : null,

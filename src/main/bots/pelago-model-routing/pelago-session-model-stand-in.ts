@@ -5,10 +5,12 @@ import { AGENT_SESSION_TURN_NOTICE_PRESENTATION } from '../../../shared/agent-se
 import type { Bot } from '../../../shared/bot-types'
 import type { ModelFabricSelectionRef } from '../../../shared/model-fabric/model-fabric-identifiers'
 import {
+  getHostModelFabricService,
   resolveBotSessionModelFabricEnv,
   resolveEffectiveRecordModelFabric,
   type SessionModelFabricLaunchEnv
 } from '../../model-fabric/model-fabric-runtime-service'
+import { onModelFabricProvidersChanged } from '../../model-fabric/model-fabric-change-events'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { writeStructuredAgentSessionOrcaNote } from '../../native-chat/agent-session-wire/structured-agent-session-orca-note'
 import { resolvePelagoDirectSelection } from '../../pelago-direct/pelago-direct-model-catalog'
@@ -65,5 +67,75 @@ export async function resolveSessionEnvWithStandIn(
       )
     }
     throw error
+  }
+}
+
+type BotOfRecord = (record: AgentSessionRecord) => Bot | null
+
+type RunningChats = {
+  agentRunning: (sessionId: string) => boolean
+  releaseIdleSession: (sessionId: string, anyway?: boolean) => Promise<void>
+  deps: { store: { getRecord: (sessionId: string) => AgentSessionRecord | null | undefined } }
+}
+
+/** Chats at work on a model that is not theirs any more; they change when the turn is over. */
+const changeAfterTurn = new Set<string>()
+let botOfRecord: BotOfRecord = () => null
+let stopWatching: (() => void) | undefined
+
+/** Pelago Direct picks the model at every turn; a program of its own keeps the one it was started with. So when models
+ *  or keys change, an idle chat lets its program go, and the next message starts it on the right model. */
+export async function moveChatsToTheirModel(
+  of: BotOfRecord,
+  only?: string,
+  host: RunningChats | null = getStructuredAgentSessionHost()
+): Promise<void> {
+  if (!host) {
+    return
+  }
+  for (const { sessionId, providerId, modelId } of getHostModelFabricService().runningSelections()) {
+    if ((only !== undefined && sessionId !== only) || !host.agentRunning(sessionId)) {
+      continue
+    }
+    changeAfterTurn.delete(sessionId)
+    const record = host.deps.store.getRecord(sessionId)
+    const chosen = record ? resolveEffectiveRecordModelFabric(of(record), record)?.selection : undefined
+    const wanted = chosen
+      ? (await resolvePelagoDirectSelection({ recordModelFabric: chosen }))?.selection
+      : undefined
+    // With no model that works the program stays: its next answer says what is wrong.
+    if (!wanted || (wanted.providerId === providerId && wanted.modelId === modelId)) {
+      continue
+    }
+    await host.releaseIdleSession(sessionId, true).catch((error: unknown) => {
+      console.warn('[model-stand-in] an idle chat kept its model:', error)
+    })
+    if (host.agentRunning(sessionId)) {
+      changeAfterTurn.add(sessionId)
+    }
+  }
+}
+
+/** A turn ended: a chat that was at work when its model changed can change now. */
+export function changeModelAfterTurn(sessionId: string): void {
+  if (changeAfterTurn.has(sessionId)) {
+    // The end of a turn is told before its last pieces are settled.
+    setTimeout(() => void moveChatsToTheirModel(botOfRecord, sessionId), 1_000).unref()
+  }
+}
+
+/** Follows every change of models, keys and groups, whoever makes it. */
+export function followModelChanges(of: BotOfRecord): void {
+  botOfRecord = of
+  stopWatching?.()
+  let timer: NodeJS.Timeout | undefined
+  const unsubscribe = onModelFabricProvidersChanged(() => {
+    clearTimeout(timer)
+    timer = setTimeout(() => void moveChatsToTheirModel(of), 300)
+    timer.unref()
+  })
+  stopWatching = () => {
+    clearTimeout(timer)
+    unsubscribe()
   }
 }

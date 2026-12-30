@@ -30,6 +30,11 @@ export class SessionGrantRegistry {
     return this.grants.has(sessionId)
   }
 
+  /** The model each running program was started with. */
+  selections(): { sessionId: string; providerId: string; modelId: string }[] {
+    return [...this.grants].map(([sessionId, { providerId, modelId }]) => ({ sessionId, providerId, modelId }))
+  }
+
   set(sessionId: string, entry: ActiveSessionGrant): void {
     this.grants.set(sessionId, entry)
   }
