@@ -145,6 +145,7 @@ export const SAFE_ARG_KEY_ALIASES: Readonly<Record<string, readonly string[]>> =
   sheetname: ['sheet_name'],
   sheet: ['sheet_name'],
   outlineonly: ['outline_only'],
+  exactpages: ['exact_pages'],
   maxresults: ['max_results'],
   maxcount: ['max_results'],
   limit: ['max_results'],

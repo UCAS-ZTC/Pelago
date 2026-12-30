@@ -30,7 +30,7 @@ const COMPACT_CORE_TOOL_NAMES = new Set([
 
 const COMPACT_CORE_DESCRIPTIONS: Readonly<Record<string, string>> = {
   read_file:
-    'Read a file, document, or image (PNG/JPG/GIF/WebP with size; supports start_line/end_line, hashline: true for LINE#HASH anchors, start_page/end_page, sheet_name, outline_only).',
+    'Read a file, document, or image (PNG/JPG/GIF/WebP with size; supports start_line/end_line, hashline: true for LINE#HASH anchors, start_page/end_page, sheet_name, outline_only, and exact_pages: true for local Word .docx page count).',
   list_files: 'List workspace files (optional path, query, max_results).',
   grep: 'Search text or regex in workspace files.',
   write_file: 'Create or overwrite a UTF-8 file in workspace or shared deliverables.',

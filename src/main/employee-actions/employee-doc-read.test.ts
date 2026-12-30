@@ -11,7 +11,12 @@ import { PELAGO_CLI_COMMAND_TIERS } from '../pelago-direct/pelago-cli-command-ti
 import { isEmployeeToolCommand } from '../pelago-direct/pelago-direct-engine-commands'
 import { isOwnCliRead } from '../pelago-direct/pelago-direct-own-cli-read'
 import { dispatchDirectToolCall } from '../pelago-direct/pelago-direct-tool-dispatch'
+import { classifyDirectToolPolicy } from '../pelago-direct/pelago-direct-tool-policy'
 import { assertLookAroundMayCall } from '../runtime/rpc/look-around-rpc-guard'
+import {
+  resetWordPageCounterForTests,
+  setWordPageCounterForTests
+} from '../pelago-office-files/pelago-docx-word-pages'
 import { createEngineBench, type EngineBench } from './employee-engines.test-fixture'
 import { runEmployeeTool } from './employee-native-tool-run'
 
@@ -95,7 +100,10 @@ beforeEach(async () => {
   currentReadOnlyMode = null
 })
 
-afterEach(() => bench.dispose())
+afterEach(() => {
+  resetWordPageCounterForTests()
+  return bench.dispose()
+})
 
 const runTool = (
   tool: Parameters<typeof runEmployeeTool>[1]['tool'],
@@ -350,7 +358,8 @@ describe('bot doc read CLI wiring, permissions, external turns, and look-around'
             ['sheet-name', 'Summary'],
             ['start-line', '10'],
             ['end-line', '20'],
-            ['outline-only', true]
+            ['outline-only', true],
+            ['exact-pages', true]
           ]),
           json: false
         } as never
@@ -370,7 +379,8 @@ describe('bot doc read CLI wiring, permissions, external turns, and look-around'
             sheet_name: 'Summary',
             start_line: 10,
             end_line: 20,
-            outline_only: true
+            outline_only: true,
+            exact_pages: true
           }
         })
       }
@@ -488,6 +498,97 @@ describe('bot doc read CLI wiring, permissions, external turns, and look-around'
       readOnlyMode: 'look-around'
     })
     expect(readSecret.isError).toBe(true)
+    expect(bench.sheets).toEqual([])
+  })
+
+  it('never asks for approval on exact_pages across all 3 engines and 3 policies, blocks Word in look-around, and shows CLI hint on borderline create_document', async () => {
+    const nearOneMd = Array.from(
+      { length: 28 },
+      (_, i) => `第${i + 1}条：请核对本周各门店排班记录、原料库存台账与冷链温度巡检结果并签字确认。`
+    ).join('\n\n')
+    await writeFile(join(bench.home, 'border.md'), nearOneMd)
+    const created = await runTool('create_document', { path: 'border.docx' }, { from: 'border.md' })
+    expect(created.isError).toBe(false)
+    expect(created.text).toContain('pelago bot doc read --file border.docx --exact-pages for the real number')
+
+    const countSpy = vi.fn(async () => ({
+      status: 'counted' as const,
+      pages: 1,
+      lastPageFillPct: 93,
+      cached: false
+    }))
+    setWordPageCounterForTests({ count: countSpy, clearCache: () => {} })
+
+    const cliCmd = 'pelago bot doc read --file border.docx --exact-pages'
+    expect(isEmployeeToolCommand(cliCmd)).toBe(true)
+    expect(lookAroundToolDecision('Bash', { command: cliCmd }).decision).toBe('allow')
+
+    for (const permissionMode of ['ask', 'accept-edits', 'full-access'] as const) {
+      expect(
+        classifyDirectToolPolicy('read_file', { path: 'border.docx', exact_pages: true }, {
+          permissionMode,
+          interactionMode: 'default',
+          readOnlyMode: null,
+          alwaysAllowed: new Set(),
+          launchDirectory: bench.home,
+          isBotSession: true,
+          actsForOwner: true
+        }).decision,
+        `policy ${permissionMode}`
+      ).toBe('allow')
+      expect(
+        classifyDirectToolPolicy('run_shell', { command: cliCmd }, {
+          permissionMode,
+          interactionMode: 'default',
+          readOnlyMode: null,
+          alwaysAllowed: new Set(),
+          launchDirectory: bench.home,
+          isBotSession: true,
+          actsForOwner: true
+        }).decision,
+        `cli ${permissionMode}`
+      ).toBe('allow')
+    }
+
+    for (const policy of ['balanced', 'autonomous', 'approval'] as const) {
+      bench.setPolicy(policy)
+      expect(await bench.askDirect('read_file', { path: 'border.docx', exact_pages: true }), `direct ${policy}`).toBe(
+        'runs'
+      )
+      expect(
+        await bench.askAcp({
+          kind: 'execute',
+          title: cliCmd,
+          rawInput: { CommandLine: cliCmd, WaitMsBeforeAsync: 10_000 }
+        }),
+        `agy ${policy}`
+      ).toBe('runs')
+      expect(
+        await bench.askCodex(
+          { type: 'commandExecution', status: 'inProgress' },
+          {
+            method: 'item/commandExecution/requestApproval',
+            params: { command: `/bin/bash -lc '${cliCmd}'`, cwd: bench.home }
+          }
+        ),
+        `codex ${policy}`
+      ).toBe('runs')
+    }
+
+    const ownerRead = await runTool('read_file', { path: 'border.docx', exact_pages: true })
+    expect(ownerRead.isError).toBe(false)
+    expect(ownerRead.text).toContain('Pages: 1 (counted by Word on this computer), ~93% of page used')
+    expect(countSpy).toHaveBeenCalledTimes(1)
+
+    const lookRead = await runTool(
+      'read_file',
+      { path: 'border.docx', exact_pages: true },
+      { sessionId: 'look-1', readOnlyMode: 'look-around' }
+    )
+    expect(lookRead.isError).toBe(false)
+    expect(lookRead.text).toContain('estimated from')
+    expect(lookRead.text).toContain('disabled in look-around mode')
+    expect(countSpy).toHaveBeenCalledTimes(1)
     expect(bench.sheets).toEqual([])
   })
 })

@@ -86,6 +86,7 @@ export type DirectToolDispatchContext = DirectReadSandboxOptions &
     activeSelection?: ModelFabricSelectionRef
     supportsVision?: boolean
     imageOutputMode?: 'inline' | 'text-only-cli'
+    invokedViaEmployeeCli?: boolean
     overflowBaseDir?: string
     webAccessPolicy?: PelagoWebAccessPolicy
     getWebAccessPolicy?: () => Promise<PelagoWebAccessPolicy>

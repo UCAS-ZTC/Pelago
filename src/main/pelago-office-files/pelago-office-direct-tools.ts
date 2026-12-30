@@ -13,6 +13,7 @@ import {
   formatDocxWordCount
 } from '../pelago-grounding/pelago-docx-metrics'
 import { loadDocxMarkdownImages } from './pelago-docx-image-loader'
+import { formatCreateDocumentExactPagesHint } from './pelago-docx-exact-pages-read'
 import { buildDocxFromMarkdown, parseDocxMarkdown } from './pelago-docx-writer'
 import { readOfficePath, writeOfficeFile } from './pelago-office-file-output'
 import { OfficeInputError } from './pelago-office-xml'
@@ -89,8 +90,13 @@ export async function execDirectCreateDocument(
     document.unusableLinks > 0
       ? `\n${count(document.unusableLinks, 'link')} became plain text: only http, https and mailto addresses work in the file.`
       : ''
+  const exactPagesHint = formatCreateDocumentExactPagesHint(
+    metrics,
+    saved.displayPath,
+    ctx.invokedViaEmployeeCli
+  )
   return {
-    text: `${saved.created ? 'Created' : 'Replaced'} the Word document ${saved.displayPath} (${document.bytes.byteLength} bytes${parts.length > 0 ? `, ${parts.join(', ')}` : ''}; Pages: ${formatDocxPageSummary(metrics)}; Body: ${formatDocxWordCount(metrics)}; ${describeTextLength(document.plainText)}).\n${layoutLine}${sizeLine}${shrunkLine}${links}`,
+    text: `${saved.created ? 'Created' : 'Replaced'} the Word document ${saved.displayPath} (${document.bytes.byteLength} bytes${parts.length > 0 ? `, ${parts.join(', ')}` : ''}; Pages: ${formatDocxPageSummary(metrics)}${exactPagesHint}; Body: ${formatDocxWordCount(metrics)}; ${describeTextLength(document.plainText)}).\n${layoutLine}${sizeLine}${shrunkLine}${links}`,
     isError: false
   }
 }
