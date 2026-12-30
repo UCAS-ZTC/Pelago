@@ -210,7 +210,12 @@ it('opens the same sheet as the chat for a tool that waits', async () => {
   fireEvent.click(within(line('P-1')).getByRole('button', { name: 'Look and confirm' }))
   const dialog = screen.getByRole('dialog')
   expect(dialog.textContent).toContain('Is sent to 203.0.113.7 only')
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Agree and try it once' }))
+  const agree = within(dialog).getByRole('button', { name: 'Agree and try it once' })
+  // A click in the first moment is taken for an accident, here as in the chat.
+  fireEvent.click(agree)
+  expect(mocks.decide).not.toHaveBeenCalled()
+  await waitFor(() => expect(agree.getAttribute('aria-disabled')).toBeNull(), { timeout: 3000 })
+  fireEvent.click(agree)
   await waitFor(() =>
     expect(mocks.decide.mock.calls[0]?.[0]).toMatchObject({ proposalId: 'P-1', decision: 'approved' })
   )
