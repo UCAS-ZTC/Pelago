@@ -200,7 +200,7 @@ describe('pipeline_create native tool', () => {
 
     expect(selectNames({ bot: chief })).toContain('pipeline_create')
     expect(selectNames({ bot: lead })).toContain('pipeline_create')
-    expect(selectNames({ bot: member })).not.toContain('pipeline_create')
+    expect(selectNames({ bot: member })).toContain('pipeline_create')
     expect(selectNames({ actsForOwner: false })).not.toContain('pipeline_create')
     expect(selectNames({ bot: { ...chief, paused: true } })).not.toContain('pipeline_create')
     expect(selectNames({ readOnlyMode: 'look-around' })).not.toContain('pipeline_create')
@@ -396,7 +396,7 @@ describe('pipeline_create native tool', () => {
     }
   )
 
-  it('enforces Team Lead subtree scope and blocks ordinary members via governance', async () => {
+  it('enforces Team Lead subtree scope and lets ordinary members plan only their own work', async () => {
     const chief = makeBot('chief', '总助', 'chief')
     const lead = makeBot('lead', '组长', 'lead', { managerBotId: 'chief' })
     const sub = makeBot('sub', '小王', 'member', { managerBotId: 'lead' })
@@ -454,21 +454,23 @@ describe('pipeline_create native tool', () => {
         )
       ).rejects.toThrow(/not authorized/i)
 
-      // Ordinary member is always denied by governance
-      await expect(
+      // An ordinary member hands in a plan of their own, which waits for the owner; never one for somebody else.
+      const planOfMember = (name: string, employee: string) =>
         createCollabPipeline(
           harness.runtime,
           sub,
           'sess-sub',
           parseCreatePipelineArgs({
-            name: '员工自建流程',
-        goal: '给老板的成果',
-        assumptions: [], schedule: 'manual',
-            steps: [{ employee: '小王', task: '写周报' }],
+            name,
+            goal: '给老板的成果',
+            assumptions: [], schedule: 'manual',
+            steps: [{ employee, task: '写周报' }],
             show_on_home: false
           })
         )
-      ).rejects.toThrow(/not authorized/i)
+      expect((await planOfMember('成员流程', '小王')).waitsForOwner).toBe(true)
+      await expect(planOfMember('替别人排活', '小赵')).rejects.toThrow(/not authorized/i)
+      expect(await harness.pipeRemote.listDefinitions(false)).toHaveLength(0)
     } finally {
       defaultsSpy.mockRestore()
       harness.dispose()
