@@ -16,6 +16,7 @@ import {
 } from '../pelago-direct/pelago-direct-own-cli-read'
 import { ownFileMove } from '../pelago-direct/pelago-direct-own-file-moves'
 import { ownFilesOfPatternDelete } from '../pelago-direct/pelago-direct-own-pattern-delete'
+import { nodeSumRedirectReason } from '../pelago-direct/pelago-direct-pure-calculation'
 import { formatAllowedFoldersRefusal } from '../pelago-direct/pelago-direct-path-refusal'
 import type { DirectReadScope } from '../pelago-direct/pelago-direct-plain-read'
 import type { PelagoDirectPermissionMode } from '../pelago-direct/pelago-direct-tool-definitions'
@@ -218,6 +219,10 @@ function judgeCommand(
     scope.governancePolicy === 'approval' ? null : botCommandRewriteReason(command, scope)
   if (rewrite) {
     return [{ answer: 'refuse', reason: rewrite }]
+  }
+  const sum = nodeSumRedirectReason(command)
+  if (sum) {
+    return [{ answer: 'refuse', reason: sum }]
   }
   const deleted =
     ownFilesOfPatternDelete(command, action.cwd, scope) ?? deletedOwnFiles(command, action.cwd, scope)

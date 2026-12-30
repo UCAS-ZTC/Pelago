@@ -32,8 +32,9 @@ type LookScope = DirectReadScope & {
   readOnlyMode?: ReadOnlySessionMode | null
 }
 
-const LISTS = new Set(['ls', 'dir', 'gci', 'get-childitem', 'tree'])
-const SHOWS = new Set(['cat', 'type', 'gc', 'get-content', 'head', 'tail'])
+/** Names, sizes and dates of files, never what stands in them. */
+const LISTS = new Set(['ls', 'dir', 'gci', 'get-childitem', 'tree', 'gi', 'get-item', 'test-path', 'resolve-path', 'stat'])
+const SHOWS = new Set(['cat', 'type', 'gc', 'get-content', 'head', 'tail', 'get-filehash', 'wc'])
 const GOES = new Set(['cd', 'set-location'])
 /** A switch that names nothing: no path, no program, no output file. */
 const PLAIN_SWITCH_RE = /^(?:-{1,2}[a-z][a-z-]*(?:=\d+)?|-\d+|\d+|\/[a-z])$/i

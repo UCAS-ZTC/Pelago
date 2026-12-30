@@ -187,3 +187,14 @@ export function isPureCalculation(command: string, home?: string, cwd?: string):
   }
   return checkPs(trimmed, new Set(), 0)
 }
+
+const NODE_CODE_RE = /^\s*node(?:\.exe)?\s+(?:-e|-p|-pe|--eval|--print)[\s=]/i
+/** Code that wants more than numbers is not told to go elsewhere; the owner is asked about it. */
+const NODE_WANTS_MORE_RE = /\b(?:require|import|process|fetch|global\w*|child_process|fs|Function|eval|constructor|Bun|Deno)\b/
+
+/** A sum worked out with `node -e`: nothing is run, and the model is told of the ways that nobody is asked about. */
+export function nodeSumRedirectReason(command: string): string | null {
+  return NODE_CODE_RE.test(command) && /\d/.test(command) && !NODE_WANTS_MORE_RE.test(command)
+    ? 'Nothing was run. A sum needs no owner approval in PowerShell, as in `[math]::Ceiling(12*1.3) + 7`, or as `python -c "import math; print(math.ceil(12*1.3))"`. Write it in one of these, as one command by itself. A node script asks the owner.'
+    : null
+}

@@ -5,13 +5,15 @@ import { isShortSleepCommand } from './pelago-cli-command-check'
 import { tokenizeStrictSingleCommand } from './pelago-direct-command-tokenizer'
 import { ownFileDeleteRedirect } from './pelago-direct-file-delete-command'
 import { isEmployeeHome } from './pelago-direct-plain-read'
-import { isPureCalculation } from './pelago-direct-pure-calculation'
+import { isPureCalculation, nodeSumRedirectReason } from './pelago-direct-pure-calculation'
 import { isStrictReadOnlyShellCommand, PRINTING_CMDS } from './pelago-direct-readonly-shell'
 
 export type DirectFileReadTool = 'list_files' | 'read_file' | 'grep'
 
 const TOOL_BY_COMMAND: ReadonlyMap<string, DirectFileReadTool> = new Map([
-  ...['ls', 'dir', 'gci', 'get-childitem', 'tree'].map((name) => [name, 'list_files'] as const),
+  ...['ls', 'dir', 'gci', 'get-childitem', 'tree', 'gi', 'get-item', 'test-path'].map(
+    (name) => [name, 'list_files'] as const
+  ),
   ...['cat', 'type', 'gc', 'get-content', 'head', 'tail'].map(
     (name) => [name, 'read_file'] as const
   ),
@@ -29,7 +31,8 @@ function isInsideFolders(arg: string, folders: readonly string[]): boolean {
     return false
   }
   if (!path.startsWith('/') && !/^[a-z]:/i.test(path)) {
-    return true
+    // `env:TOKEN` is no file.
+    return !path.includes(':')
   }
   const folded = path.toLowerCase()
   return folders.some((folder) => {
@@ -129,5 +132,7 @@ export function plainLookRedirectReason(
   scope: { launchDirectory?: string; folders: readonly string[]; actsForOwner?: boolean }
 ): string | null {
   const tool = directFileToolForReadCommand(command, scope.launchDirectory, scope.folders)
-  return tool ? directFileToolRedirectReason(tool) : chainedReadsRedirectReason(command, scope)
+  return tool
+    ? directFileToolRedirectReason(tool)
+    : (nodeSumRedirectReason(command) ?? chainedReadsRedirectReason(command, scope))
 }
