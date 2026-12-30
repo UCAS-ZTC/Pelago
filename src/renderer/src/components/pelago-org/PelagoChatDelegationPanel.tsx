@@ -1,8 +1,9 @@
-// Inline chat dock panel showing pending owner delegation questions and active task progress cards issued from this chat.
+// Inline chat dock panel: owner questions stay expanded, active tasks collapse to 1 summary line (expandable, paginated at 5) with deduplication.
 import { useEffect, useState } from 'react'
-import { Clock, ListChecks, MessageCircleQuestion } from 'lucide-react'
+import { ChevronDown, ChevronRight, Clock, ListChecks, MessageCircleQuestion } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { PELAGO_ACTIVE_DELEGATION_STATUSES } from '../../../../shared/ztc-bots/pelago-delegation-contract'
@@ -15,10 +16,14 @@ import {
 import {
   formatDelegationElapsed,
   formatDelegationNowDoing,
-  formatDelegationWaitingLabel
+  formatDelegationQuestionReason,
+  formatDelegationWaitingLabel,
+  formatQuestionAskedAgo,
+  showDelegationQuestionAnswerToast
 } from './pelago-delegation-progress-format'
 
 const ACTIVE_STATUS_SET = new Set<string>(PELAGO_ACTIVE_DELEGATION_STATUSES)
+const INITIAL_VISIBLE_TASKS = 5
 
 export function PelagoChatDelegationPanel({
   sessionId,
@@ -31,6 +36,8 @@ export function PelagoChatDelegationPanel({
   const [now, setNow] = useState(() => Date.now())
   const { state, refresh } = usePelagoOrgState({ target })
   const [busyQuestionId, setBusyQuestionId] = useState<string | null>(null)
+  const [tasksExpanded, setTasksExpanded] = useState(false)
+  const [showAllTasks, setShowAllTasks] = useState(false)
   const botNameById = orgBotNames(state?.tree)
 
   const questions = (state?.pendingDelegationQuestions ?? []).filter(
@@ -43,15 +50,28 @@ export function PelagoChatDelegationPanel({
     (d) => d.issuerSessionId === sessionId && ACTIVE_STATUS_SET.has(d.status)
   )
 
+  // Avoid showing the same task twice: exclude delegations already shown in an expanded question or approval card.
+  const shownInQuestionIds = new Set(
+    questions.map((q) => q.delegationId).filter((id): id is string => Boolean(id))
+  )
+  const shownInApprovalIds = new Set(
+    (state?.pendingProposals ?? [])
+      .filter((p) => p.status === 'pending' && Boolean(p.delegationId))
+      .map((p) => p.delegationId as string)
+  )
+  const expandableTasks = issuedTasks.filter(
+    (d) => !shownInQuestionIds.has(d.delegationId) && !shownInApprovalIds.has(d.delegationId)
+  )
+
   useEffect(() => {
-    if (issuedTasks.length === 0) {
+    if (issuedTasks.length === 0 && questions.length === 0) {
       return
     }
     const timer = setInterval(() => setNow(Date.now()), 60_000)
     return () => clearInterval(timer)
-  }, [issuedTasks.length])
+  }, [issuedTasks.length, questions.length])
 
-  if (questions.length === 0 && issuedTasks.length === 0) {
+  if (questions.length === 0 && expandableTasks.length === 0) {
     return null
   }
 
@@ -60,22 +80,8 @@ export function PelagoChatDelegationPanel({
     try {
       const res = await answerPelagoDelegationQuestionRpc({ questionId, text }, target)
       await refresh()
-      if (res.taskEnded) {
-        toast.info(
-          t(
-            'pelago.org.delegation.question.taskEndedToast',
-            'This task has already ended, so the answer was not sent.'
-          )
-        )
-      } else {
-        toast.success(
-          t(
-            'pelago.org.delegation.question.answeredToast',
-            'Answer sent. The employee will continue the task.'
-          )
-        )
-      }
-      return true
+      showDelegationQuestionAnswerToast(res, t)
+      return !res.deliveryFailed
     } catch (err) {
       toast.error(
         err instanceof Error
@@ -88,6 +94,35 @@ export function PelagoChatDelegationPanel({
     }
   }
 
+  const waitingForAnswerCount = issuedTasks.filter(
+    (d) =>
+      shownInQuestionIds.has(d.delegationId) || d.liveProgress?.waitingOnKind === 'owner_answer'
+  ).length
+  const workingCount = Math.max(0, issuedTasks.length - waitingForAnswerCount)
+  const summaryParts = [
+    waitingForAnswerCount > 0
+      ? t('pelago.org.delegation.chatSummaryWaiting', '{{count}} waiting for your answer', {
+          count: waitingForAnswerCount
+        })
+      : null,
+    workingCount > 0
+      ? t('pelago.org.delegation.chatSummaryWorking', '{{count}} in progress', {
+          count: workingCount
+        })
+      : null
+  ].filter(Boolean)
+  const summaryLine = t(
+    'pelago.org.delegation.chatSummaryLine',
+    'Handed out {{total}} tasks: {{parts}}',
+    {
+      total: issuedTasks.length,
+      parts: summaryParts.join(', ')
+    }
+  )
+  const visibleTasks = showAllTasks
+    ? expandableTasks
+    : expandableTasks.slice(0, INITIAL_VISIBLE_TASKS)
+
   return (
     <div
       data-pelago-chat-delegations=""
@@ -98,6 +133,8 @@ export function PelagoChatDelegationPanel({
           (q.askerBotId ? botNameById.get(q.askerBotId) : null) ??
           q.askerBotId ??
           t('pelago.org.delegation.question.employeeFallback', 'Employee')
+        const askedAgo = formatQuestionAskedAgo(q.createdAt, now, t)
+        const reason = formatDelegationQuestionReason(q, botNameById, t)
         return (
           <section
             key={q.questionId}
@@ -121,6 +158,9 @@ export function PelagoChatDelegationPanel({
                 {t('pelago.org.delegation.waiting.ownerAnswer', 'Waiting for your answer')}
               </Badge>
             </div>
+            <p className="min-w-0 text-3xs text-muted-foreground">
+              {[askedAgo, reason].filter(Boolean).join(' · ')}
+            </p>
             <p className="min-w-0 whitespace-pre-wrap break-words text-xs text-foreground">
               {q.questionText}
             </p>
@@ -134,67 +174,98 @@ export function PelagoChatDelegationPanel({
         )
       })}
 
-      {issuedTasks.length > 0 ? (
+      {expandableTasks.length > 0 ? (
         <section
           aria-label={t('pelago.org.delegation.chatCardsTitle', 'Tasks handed out from this chat')}
           data-pelago-chat-task-cards=""
-          className="flex flex-col gap-1.5 rounded-lg border border-border/70 bg-muted/20 p-2.5"
+          className="flex flex-col gap-1.5 rounded-lg border border-border/70 bg-muted/20 px-2.5 py-2"
         >
-          <div className="flex items-center gap-1.5 text-2xs font-medium text-muted-foreground">
-            <ListChecks className="size-3.5 shrink-0 text-primary" aria-hidden />
-            <span>
-              {t('pelago.org.delegation.chatCardsHeading', 'In progress from this chat ({{count}})', {
-                count: issuedTasks.length
-              })}
+          <button
+            type="button"
+            data-pelago-chat-tasks-toggle=""
+            aria-expanded={tasksExpanded}
+            onClick={() => setTasksExpanded((prev) => !prev)}
+            className="flex w-full items-center justify-between gap-2 rounded-sm text-left text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span className="flex min-w-0 items-center gap-1.5">
+              <ListChecks className="size-3.5 shrink-0 text-primary" aria-hidden />
+              <span className="truncate">{summaryLine}</span>
             </span>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            {issuedTasks.map((task) => {
-              const assignee = botNameById.get(task.assigneeBotId) ?? task.assigneeBotId
-              const waitingLabel = formatDelegationWaitingLabel(task.liveProgress, t)
-              const nowDoing = formatDelegationNowDoing(task, t)
-              const elapsed = formatDelegationElapsed(Math.max(0, now - task.createdAt), t)
-              return (
-                <div
-                  key={task.delegationId}
-                  data-pelago-chat-task-card={task.delegationId}
-                  className="flex flex-col gap-1 rounded-md border border-border/60 bg-card px-2.5 py-2"
-                >
-                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-1.5">
-                    <span className="min-w-0 truncate text-xs font-medium text-foreground">
-                      {assignee} · {task.title}
-                    </span>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      {waitingLabel ? (
-                        <Badge variant="warning">{waitingLabel}</Badge>
-                      ) : (
-                        <Badge variant="default">
-                          {t('ztc.org.delegation.status.inProgress', 'In Progress')}
-                        </Badge>
-                      )}
-                      {elapsed ? (
-                        <span className="inline-flex items-center gap-0.5 text-3xs text-muted-foreground tabular-nums">
-                          <Clock className="size-3" aria-hidden />
-                          <span>{elapsed}</span>
-                        </span>
-                      ) : null}
+            {tasksExpanded ? (
+              <ChevronDown className="size-3.5 shrink-0" aria-hidden />
+            ) : (
+              <ChevronRight className="size-3.5 shrink-0" aria-hidden />
+            )}
+          </button>
+
+          {tasksExpanded ? (
+            <div className="flex flex-col gap-1.5 pt-1">
+              {visibleTasks.map((task) => {
+                const assignee = botNameById.get(task.assigneeBotId) ?? task.assigneeBotId
+                const waitingLabel = formatDelegationWaitingLabel(task.liveProgress, t)
+                const nowDoing = formatDelegationNowDoing(task, t)
+                const elapsed = formatDelegationElapsed(Math.max(0, now - task.createdAt), t)
+                return (
+                  <div
+                    key={task.delegationId}
+                    data-pelago-chat-task-card={task.delegationId}
+                    className="flex flex-col gap-1 rounded-md border border-border/60 bg-card px-2.5 py-2"
+                  >
+                    <div className="flex min-w-0 flex-wrap items-center justify-between gap-1.5">
+                      <span className="min-w-0 truncate text-xs font-medium text-foreground">
+                        {assignee} · {task.title}
+                      </span>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {waitingLabel ? (
+                          <Badge variant="warning">{waitingLabel}</Badge>
+                        ) : (
+                          <Badge variant="default">
+                            {t('ztc.org.delegation.status.inProgress', 'In Progress')}
+                          </Badge>
+                        )}
+                        {elapsed ? (
+                          <span className="inline-flex items-center gap-0.5 text-3xs text-muted-foreground tabular-nums">
+                            <Clock className="size-3" aria-hidden />
+                            <span>{elapsed}</span>
+                          </span>
+                        ) : null}
+                      </div>
                     </div>
+                    {nowDoing ? (
+                      <p className="min-w-0 truncate text-2xs text-muted-foreground" title={nowDoing}>
+                        {nowDoing}
+                      </p>
+                    ) : null}
+                    <details className="min-w-0 text-3xs text-muted-foreground">
+                      <summary className="cursor-pointer select-none">
+                        {t('ztc.org.proposals.rawRecord', 'Raw record (for troubleshooting)')}
+                      </summary>
+                      <span className="mt-0.5 block font-mono break-all select-text">
+                        {task.delegationId}
+                      </span>
+                    </details>
                   </div>
-                  <p className="min-w-0 truncate text-2xs text-muted-foreground" title={nowDoing}>
-                    {nowDoing}
-                  </p>
-                  <details className="min-w-0 text-3xs text-muted-foreground">
-                    <summary className="cursor-pointer select-none">
-                      {t('ztc.org.proposals.rawRecord', 'Raw record (for troubleshooting)')}
-                    </summary>
-                    <span className="mt-0.5 block font-mono break-all select-text">
-                      {task.delegationId}
-                    </span>
-                  </details>
+                )
+              })}
+
+              {expandableTasks.length > INITIAL_VISIBLE_TASKS ? (
+                <div className="flex justify-start pt-0.5">
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="ghost"
+                    onClick={() => setShowAllTasks((prev) => !prev)}
+                  >
+                    {showAllTasks
+                      ? t('pelago.org.delegation.showFewerTasks', 'Show fewer')
+                      : t('pelago.org.delegation.showAllTasks', 'Show all ({{count}})', {
+                          count: expandableTasks.length
+                        })}
+                  </Button>
                 </div>
-              )
-            })}
-          </div>
+              ) : null}
+            </div>
+          ) : null}
         </section>
       ) : null}
     </div>

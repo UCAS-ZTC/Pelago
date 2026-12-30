@@ -1,7 +1,12 @@
-// Plain-language formatting helpers for delegation live progress, elapsed duration, and waiting state.
+// Plain-language formatting helpers for delegation live progress, elapsed duration, waiting state, and question context.
+import { toast } from 'sonner'
 import type { Translate } from '@/i18n/use-translate'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
-import type { PelagoDelegationLiveProgress } from '../../../../shared/ztc-bots/pelago-delegation-question-contract'
+import type {
+  PelagoDelegationLiveProgress,
+  PelagoDelegationQuestionRecord
+} from '../../../../shared/ztc-bots/pelago-delegation-question-contract'
+import type { AnswerPelagoDelegationQuestionRpcResult } from './pelago-org-question-client'
 
 const INTERNAL_ID_TOKEN_RE = /\b(?:D|Q)-[0-9a-zA-Z]{6,32}\b|\bdlg_[0-9a-zA-Z_-]+\b/g
 
@@ -66,6 +71,7 @@ export function formatDelegationWaitingLabel(
     : null
 }
 
+/** Formats the active task's current step. Returns empty string when no real activity exists so UI omits filler. */
 export function formatDelegationNowDoing(
   item: Pick<PelagoDelegationRecord, 'status' | 'progressNote' | 'liveProgress'>,
   t: Translate
@@ -79,17 +85,11 @@ export function formatDelegationNowDoing(
     }
     return wait ?? stripDelegationInternalIds(lp.note)
   }
-  if (lp?.source === 'waiting_approval') {
-    return formatDelegationWaitingLabel(lp, t) ?? stripDelegationInternalIds(lp.note)
-  }
-  if (lp?.source === 'waiting_subordinate') {
+  if (lp?.source === 'waiting_approval' || lp?.source === 'waiting_subordinate') {
     return formatDelegationWaitingLabel(lp, t) ?? stripDelegationInternalIds(lp.note)
   }
   if (lp?.source === 'explicit' && lp.note.trim()) {
     return stripDelegationInternalIds(lp.note)
-  }
-  if (item.progressNote?.trim()) {
-    return stripDelegationInternalIds(item.progressNote)
   }
   if (lp?.source === 'tool_activity' && lp.note.trim()) {
     const raw = stripDelegationInternalIds(lp.note)
@@ -120,11 +120,140 @@ export function formatDelegationNowDoing(
     }
     return raw
   }
+  if (item.progressNote?.trim()) {
+    return stripDelegationInternalIds(item.progressNote)
+  }
   if (item.status === 'submitted') {
     return t('pelago.org.delegation.activity.reported', 'Reported, waiting for review')
   }
   if (item.status === 'accepted') {
     return t('pelago.org.delegation.activity.accepted', 'Completed and accepted')
   }
-  return t('pelago.org.delegation.activity.working', 'Working on task')
+  return ''
+}
+
+export function formatQuestionAskedAgo(
+  createdAt: number,
+  now: number,
+  t: Translate
+): string {
+  const elapsed = formatDelegationElapsed(Math.max(0, now - createdAt), t)
+  if (!elapsed) {
+    return ''
+  }
+  return t('pelago.org.delegation.question.askedAgo', '{{elapsed}} ago', { elapsed })
+}
+
+/** Explains in plain language why an open question reached the owner (timeout, paused manager, forwarded, direct, etc.). */
+export function formatDelegationQuestionReason(
+  question: Pick<PelagoDelegationQuestionRecord, 'hopChain' | 'sourceKind'>,
+  botNameById: ReadonlyMap<string, string> | undefined,
+  t: Translate
+): string {
+  const hops = question.hopChain ?? []
+  const lastHop = hops.at(-1)
+  const prevHop = hops.length >= 2 ? hops.at(-2) : undefined
+  const prevName = prevHop?.botId
+    ? (botNameById?.get(prevHop.botId) ?? prevHop.botId)
+    : t('pelago.org.delegation.question.managerFallback', 'Their manager')
+  const reason = lastHop?.escalatedReason ?? ''
+
+  if (reason === 'timeout_10m') {
+    return t(
+      'pelago.org.delegation.question.reason.timeout10m',
+      '{{name}} did not reply within 10 minutes',
+      { name: prevName }
+    )
+  }
+  if (reason === 'target_paused') {
+    return t('pelago.org.delegation.question.reason.paused', '{{name}} is paused', {
+      name: prevName
+    })
+  }
+  if (reason === 'target_deleted') {
+    return t(
+      'pelago.org.delegation.question.reason.deleted',
+      '{{name}} is no longer available',
+      { name: prevName }
+    )
+  }
+  if (reason === 'chat_missing' || reason === 'session_missing' || reason === 'delivery_failed') {
+    return t(
+      'pelago.org.delegation.question.reason.chatMissing',
+      'Could not reach {{name}}',
+      { name: prevName }
+    )
+  }
+  if (reason === 'manager_forwarded') {
+    return t('pelago.org.delegation.question.reason.forwarded', 'Passed on by {{name}}', {
+      name: prevName
+    })
+  }
+  if (reason === 'cycle_detected') {
+    return t(
+      'pelago.org.delegation.question.reason.cycle',
+      'Sent to you to avoid waiting in a loop'
+    )
+  }
+  if (question.sourceKind === 'pipeline_step') {
+    return t('pelago.org.delegation.question.reason.workflow', 'From a workflow step')
+  }
+  return t('pelago.org.delegation.question.reason.direct', 'Asked you directly')
+}
+
+/** Shows the truthful toast matching `answerPelagoDelegationQuestionRpc`'s exact outcome. */
+export function showDelegationQuestionAnswerToast(
+  res: AnswerPelagoDelegationQuestionRpcResult,
+  t: Translate
+): void {
+  if (res.taskEnded) {
+    toast.info(
+      t(
+        'pelago.org.delegation.question.taskEndedToast',
+        'This task has already ended, so the answer was not sent.'
+      )
+    )
+    return
+  }
+  if (res.alreadyAnswered) {
+    const existing = res.existingAnswerText?.trim()
+    toast.info(
+      existing
+        ? t(
+            'pelago.org.delegation.question.alreadyAnsweredToast',
+            'Someone already answered this: {{answer}}',
+            { answer: existing.slice(0, 140) }
+          )
+        : t(
+            'pelago.org.delegation.question.alreadyAnsweredFallbackToast',
+            'Someone already answered this.'
+          )
+    )
+    return
+  }
+  if (res.deliveryFailed || !res.ok) {
+    toast.error(
+      res.message ||
+        t(
+          'pelago.org.delegation.question.deliveryFailedToast',
+          'Could not deliver the answer. The question stays open so you can try again.'
+        )
+    )
+    return
+  }
+  if (res.deferredUntilResumed) {
+    toast.info(
+      t(
+        'pelago.org.delegation.question.deferredToast',
+        'Answer saved. It will be sent when the employee resumes.'
+      )
+    )
+    return
+  }
+  toast.success(
+    t(
+      'pelago.org.delegation.question.answeredToast',
+      'Answer sent. The employee will continue the task.'
+    )
+  )
 }

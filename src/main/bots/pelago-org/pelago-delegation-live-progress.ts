@@ -1,74 +1,42 @@
-// Honest live-progress derivation for delegations from real questions, approvals, notes, children, and session tools.
-import { basename } from 'node:path'
+// Honest, localized live-progress derivation for delegations with O(1) cursor-cached journal tool reads.
 import type { Bot } from '../../../shared/bot-types'
+import { BoundedMap } from '../../../shared/collections/bounded-map'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type {
   PelagoDelegationLiveProgress,
   PelagoDelegationQuestionRecord
 } from '../../../shared/ztc-bots/pelago-delegation-question-contract'
 import type { PelagoGovernanceProposalRecord } from '../../../shared/ztc-bots/pelago-governance-contract'
+import type { PelagoDigestLocale } from '../../../shared/ztc-bots/pelago-operating-digest-rpc'
+import type { JournalLatestToolActivity } from '../../native-chat/agent-session-journal/journal-domain-latest-tool-activity'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
-import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
-import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import { collectActiveModelFabricVaultSecrets } from '../../pelago-direct/pelago-direct-model-catalog'
+import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
+import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { fillOverviewCopy } from './pelago-company-overview-copy'
+import {
+  DELEGATION_PROGRESS_COPY,
+  formatProgressNoteWithAge
+} from './pelago-delegation-progress-copy'
+import { describeJournalToolActivity } from './pelago-delegation-tool-activity'
+import { resolveHostDigestLocale } from './pelago-operating-digest-labels'
 
-const FILE_WRITE_TOOLS = new Set([
-  'write_file',
-  'edit_file',
-  'apply_patch',
-  'Write',
-  'Edit',
-  'str_replace_editor',
-  'create_document',
-  'edit_document',
-  'generate_presentation',
-  'edit_presentation',
-  'create_spreadsheet',
-  'edit_spreadsheet'
-])
-const FILE_READ_TOOLS = new Set(['read_file', 'Read', 'list_files', 'grep', 'Grep', 'Glob'])
-const SHELL_TOOLS = new Set(['run_shell', 'Bash'])
-const WEB_TOOLS = new Set(['web_search', 'web_fetch', 'browser_open', 'browser_snapshot'])
-
-function extractPathBasename(input: unknown): string | null {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) {
-    return null
-  }
-  const obj = input as Record<string, unknown>
-  for (const key of ['path', 'file_path', 'filePath', 'target_file', 'filename']) {
-    const val = obj[key]
-    if (typeof val === 'string' && val.trim()) {
-      const base = basename(val.trim().replaceAll('\\', '/'))
-      if (base && base !== '.' && base !== '..') {
-        return base.slice(0, 64)
-      }
-    }
-  }
-  return null
+type CachedToolActivity = {
+  epoch: string
+  sequence: number
+  activity: JournalLatestToolActivity | null
 }
 
-function summarizeToolActivity(name: string, input: unknown): string {
-  const file = extractPathBasename(input)
-  if (FILE_WRITE_TOOLS.has(name)) {
-    return file ? `Writing ${file}` : 'Editing files'
-  }
-  if (FILE_READ_TOOLS.has(name)) {
-    return file ? `Reading ${file}` : 'Inspecting files'
-  }
-  if (SHELL_TOOLS.has(name)) {
-    return 'Running commands or checks'
-  }
-  if (WEB_TOOLS.has(name)) {
-    return 'Checking web sources'
-  }
-  if (name === 'delegation_dispatch') {
-    return 'Assigning subtasks'
-  }
-  return 'Working on task'
+const toolActivityCache = new BoundedMap<string, CachedToolActivity>({ maxEntries: 256 })
+
+export function clearToolActivityCacheForTests(): void {
+  toolActivityCache.clear()
 }
 
+/** O(1) cached read of the newest running or recent tool-call / diff item for a session. */
 export async function readRecentSessionToolActivity(
-  sessionId: string | null | undefined
+  sessionId: string | null | undefined,
+  locale: PelagoDigestLocale = 'en'
 ): Promise<{ note: string; updatedAt: number } | null> {
   if (!sessionId?.trim()) {
     return null
@@ -79,33 +47,31 @@ export async function readRecentSessionToolActivity(
   }
   try {
     const { journal } = await host.conversation(sessionId)
-    type ToolSnap = { name: string; input: unknown; at: number }
-    const best: { running: ToolSnap | null; any: ToolSnap | null } = { running: null, any: null }
-    await journal.reads.visitItems(
-      { kinds: ['tool-call'], outputs: 'preview' },
-      (_itemId, _sequence, body, _attribution, item) => {
-        if (body.kind !== 'tool-call') {
-          return
-        }
-        const snap: ToolSnap = {
-          name: body.name,
-          input: body.input,
-          at: item.observedAt
-        }
-        if (body.state === 'running') {
-          best.running = snap
-        }
-        best.any = snap
+    const cursor = typeof journal.cursor === 'function' ? journal.cursor() : null
+    const cached = toolActivityCache.get(sessionId)
+    let activity: JournalLatestToolActivity | null
+    if (cursor && cached && cached.epoch === cursor.epoch && cached.sequence === cursor.sequence) {
+      activity = cached.activity
+    } else if (typeof journal.reads?.latestToolActivity === 'function') {
+      activity = await journal.reads.latestToolActivity()
+      if (cursor) {
+        toolActivityCache.set(sessionId, {
+          epoch: cursor.epoch,
+          sequence: cursor.sequence,
+          activity
+        })
       }
-    )
-    const chosen = best.running ?? best.any
-    if (!chosen) {
+    } else {
       return null
     }
-    return {
-      note: summarizeToolActivity(chosen.name, chosen.input),
-      updatedAt: chosen.at
+    if (!activity) {
+      return null
     }
+    const note = describeJournalToolActivity(activity, locale)
+    if (!note) {
+      return null
+    }
+    return { note, updatedAt: activity.observedAt }
   } catch {
     return null
   }
@@ -126,6 +92,7 @@ export function computeDelegationLiveProgress(args: {
   openChildren?: readonly PelagoDelegationRecord[]
   toolActivity?: { note: string; updatedAt: number } | null
   scrub?: (s: string) => string
+  locale?: PelagoDigestLocale
   now: number
 }): PelagoDelegationLiveProgress {
   const {
@@ -137,6 +104,8 @@ export function computeDelegationLiveProgress(args: {
     toolActivity,
     now
   } = args
+  const locale = args.locale ?? 'en'
+  const copy = DELEGATION_PROGRESS_COPY[locale]
   const scrub = args.scrub ?? ((s: string) => s)
   const elapsedMs = Math.max(0, now - delegation.createdAt)
 
@@ -145,8 +114,8 @@ export function computeDelegationLiveProgress(args: {
     const waitingOnKind = openUpwardQuestion.currentTargetBotId ? 'answer' : 'owner_answer'
     const shortQ = scrub(openUpwardQuestion.questionText).replace(/\s+/g, ' ').trim().slice(0, 100)
     const note = targetName
-      ? `Waiting for ${targetName} to answer: ${shortQ}`
-      : `Waiting for your answer: ${shortQ}`
+      ? fillOverviewCopy(copy.waitingAnswerEmployee, { name: targetName, question: shortQ })
+      : fillOverviewCopy(copy.waitingAnswerOwner, { question: shortQ })
     return {
       note,
       updatedAt: openUpwardQuestion.updatedAt,
@@ -164,7 +133,9 @@ export function computeDelegationLiveProgress(args: {
   if (pendingProposal && pendingProposal.status === 'pending') {
     const approverName = botLabel(pendingProposal.approverBotId ?? null, botNameById)
     return {
-      note: approverName ? `Waiting for ${approverName} to approve` : 'Waiting for your approval',
+      note: approverName
+        ? fillOverviewCopy(copy.waitingApprovalManager, { name: approverName })
+        : copy.waitingApprovalOwner,
       updatedAt: pendingProposal.createdAt,
       source: 'waiting_approval',
       waitingOnKind: 'approval',
@@ -182,61 +153,74 @@ export function computeDelegationLiveProgress(args: {
     .map((c) => botLabel(c.assigneeBotId, botNameById) ?? c.assigneeBotId)
     .filter((v, idx, arr) => arr.indexOf(v) === idx)
     .slice(0, 3)
+  const childWaitMeta =
+    childWaitNames.length > 0
+      ? {
+          waitingOnKind: 'subordinate' as const,
+          waitingOnBotId: activeChildren[0]!.assigneeBotId,
+          waitingOnName: childWaitNames.join(', '),
+          waitingSinceAt: activeChildren[0]!.createdAt
+        }
+      : {}
 
-  if (delegation.progressNote?.trim()) {
+  const rawExplicit = delegation.progressNote?.trim() ?? ''
+  const explicitAt = delegation.progressUpdatedAt ?? delegation.lastActivityAt
+  const toolAt = toolActivity?.updatedAt ?? 0
+
+  // Compare freshness: if a tool call ran more recently than the employee's last explicit progress note, prefer it.
+  const toolBeatsExplicit = Boolean(toolActivity && (!rawExplicit || toolAt > explicitAt))
+  if (rawExplicit && !toolBeatsExplicit) {
+    const baseNote = scrub(rawExplicit).slice(0, 200)
     return {
-      note: scrub(delegation.progressNote.trim()).slice(0, 200),
-      updatedAt: delegation.progressUpdatedAt ?? delegation.lastActivityAt,
+      note: formatProgressNoteWithAge(baseNote, explicitAt, now, locale),
+      updatedAt: explicitAt,
       source: 'explicit',
-      ...(childWaitNames.length > 0
-        ? {
-            waitingOnKind: 'subordinate' as const,
-            waitingOnBotId: activeChildren[0]!.assigneeBotId,
-            waitingOnName: childWaitNames.join(', '),
-            waitingSinceAt: activeChildren[0]!.createdAt
-          }
-        : {}),
+      ...childWaitMeta,
       elapsedMs
     }
   }
 
-  if (activeChildren.length > 0) {
+  const latestChildCreatedAt = activeChildren.reduce(
+    (max, child) => Math.max(max, child.createdAt),
+    0
+  )
+  if (activeChildren.length > 0 && (!toolActivity || latestChildCreatedAt >= toolAt)) {
     const names = childWaitNames.join(', ')
     return {
-      note: `Waiting on ${names}`,
+      note: fillOverviewCopy(copy.waitingSubordinate, { names }),
       updatedAt: activeChildren[0]!.lastActivityAt,
       source: 'waiting_subordinate',
-      waitingOnKind: 'subordinate',
-      waitingOnBotId: activeChildren[0]!.assigneeBotId,
-      waitingOnName: names,
-      waitingSinceAt: activeChildren[0]!.createdAt,
+      ...childWaitMeta,
       elapsedMs
     }
   }
 
   if (toolActivity) {
+    const baseNote = scrub(toolActivity.note)
     return {
-      note: scrub(toolActivity.note),
+      note: formatProgressNoteWithAge(baseNote, toolActivity.updatedAt, now, locale),
       updatedAt: toolActivity.updatedAt,
       source: 'tool_activity',
+      ...childWaitMeta,
       elapsedMs
     }
   }
 
+  // Active tasks with no real progress leave note empty so cards/overviews omit filler copy.
   const fallbackNote =
     delegation.status === 'submitted'
-      ? 'Reported, waiting for review'
+      ? copy.statusSubmitted
       : delegation.status === 'accepted'
-        ? 'Completed and accepted'
+        ? copy.statusAccepted
         : delegation.status === 'canceled'
-          ? 'Canceled'
+          ? copy.statusCanceled
           : delegation.status === 'failed'
-            ? 'Stopped with an error'
+            ? copy.statusFailed
             : delegation.status === 'escalated'
-              ? 'Asked manager for help'
+              ? copy.statusEscalated
               : delegation.status === 'stalled'
-                ? 'No recent progress'
-                : 'Working on task'
+                ? copy.statusStalled
+                : ''
   return {
     note: fallbackNote,
     updatedAt: delegation.lastActivityAt,
@@ -248,15 +232,19 @@ export function computeDelegationLiveProgress(args: {
 export async function enrichDelegationsWithLiveProgress(
   runtime: OrcaRuntimeService,
   delegations: readonly PelagoDelegationRecord[],
-  now = Date.now()
+  now = Date.now(),
+  localeOverride?: PelagoDigestLocale
 ): Promise<PelagoDelegationRecord[]> {
   if (delegations.length === 0) {
     return []
   }
+  const locale = localeOverride ?? resolveHostDigestLocale(runtime)
   const bots: readonly Bot[] = runtime.bots?.list?.() ?? []
   const botNameById = new Map(bots.map((b) => [b.id, b.name]))
   const [openQuestions, pendingProposals, vaultSecrets] = await Promise.all([
-    runtime.pelagoOrg.listDelegationQuestions?.({ openOnly: true, direction: 'upward', limit: 200 }).catch(() => []) ?? Promise.resolve([]),
+    runtime.pelagoOrg
+      .listDelegationQuestions?.({ openOnly: true, direction: 'upward', limit: 200 })
+      .catch(() => []) ?? Promise.resolve([]),
     runtime.pelagoOrg.listProposals?.('pending', 100).catch(() => []) ?? Promise.resolve([]),
     collectActiveModelFabricVaultSecrets().catch(() => [])
   ])
@@ -287,16 +275,15 @@ export async function enrichDelegationsWithLiveProgress(
       const openQ = questionByDel.get(delegation.delegationId) ?? null
       const pendingP = proposalByDel.get(delegation.delegationId) ?? null
       const children = childrenByParent.get(delegation.delegationId) ?? []
-      const needsToolRead =
-        !openQ &&
-        !pendingP &&
-        !delegation.progressNote &&
-        (delegation.status === 'assigned' ||
-          delegation.status === 'in_progress' ||
-          delegation.status === 'rejected')
-      const toolActivity = needsToolRead
-        ? await readRecentSessionToolActivity(delegation.assigneeSessionId)
-        : null
+      const isActive =
+        delegation.status === 'assigned' ||
+        delegation.status === 'in_progress' ||
+        delegation.status === 'rejected'
+      // Always check O(1) cursor-cached tool activity for active tasks so fresher tool calls beat stale progressNote.
+      const toolActivity =
+        !openQ && !pendingP && isActive
+          ? await readRecentSessionToolActivity(delegation.assigneeSessionId, locale)
+          : null
       const liveProgress = computeDelegationLiveProgress({
         delegation,
         botNameById,
@@ -305,6 +292,7 @@ export async function enrichDelegationsWithLiveProgress(
         openChildren: children,
         toolActivity,
         scrub,
+        locale,
         now
       })
       return { ...delegation, liveProgress }

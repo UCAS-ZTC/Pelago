@@ -15,7 +15,8 @@ const DELEGATION_PROGRESS_COLUMNS: readonly [string, string][] = [
   [
     'waiting_paused_ms',
     'ALTER TABLE pelago_delegations ADD COLUMN waiting_paused_ms INTEGER NOT NULL DEFAULT 0'
-  ]
+  ],
+  ['waiting_started_at', 'ALTER TABLE pelago_delegations ADD COLUMN waiting_started_at INTEGER']
 ]
 
 export const PELAGO_DELEGATION_QUESTIONS_SCHEMA = `
@@ -44,6 +45,7 @@ CREATE TABLE IF NOT EXISTS pelago_delegation_questions (
   answer_text TEXT,
   answered_by_bot_id TEXT,
   answered_at INTEGER,
+  answer_delivered_at INTEGER,
   answer_read_external_content INTEGER NOT NULL DEFAULT 0,
   close_reason TEXT,
   created_at INTEGER NOT NULL,
@@ -62,6 +64,13 @@ export function ensureDelegationQuestionMigrations(conn: SyncDatabase): void {
     }
   }
   conn.exec(PELAGO_DELEGATION_QUESTIONS_SCHEMA)
+  if (!hasTableColumn(conn, 'pelago_delegation_questions', 'answer_delivered_at')) {
+    conn.exec('ALTER TABLE pelago_delegation_questions ADD COLUMN answer_delivered_at INTEGER')
+    // Treat answers persisted prior to v10 as already delivered so upgrading never replays old replies.
+    conn.exec(
+      "UPDATE pelago_delegation_questions SET answer_delivered_at = COALESCE(answered_at, updated_at) WHERE status = 'answered' AND answer_delivered_at IS NULL"
+    )
+  }
 }
 
 export type PelagoDelegationQuestionCreateInput = {
@@ -88,6 +97,7 @@ export type PelagoDelegationQuestionCreateInput = {
 }
 
 export type PelagoDelegationQuestionUpdatePatch = Partial<{
+  askerSessionId: string | null
   currentTargetBotId: string | null
   currentTargetSessionId: string | null
   currentDelegationId: string | null
@@ -100,6 +110,7 @@ export type PelagoDelegationQuestionUpdatePatch = Partial<{
   answerText: string | null
   answeredByBotId: string | null
   answeredAt: number | null
+  answerDeliveredAt: number | null
   answerReadExternalContent: boolean
   closeReason: string | null
 }>
@@ -188,6 +199,7 @@ export function questionRowToRecord(row: Record<string, unknown>): PelagoDelegat
     answerText: optStr(row.answer_text),
     answeredByBotId: optStr(row.answered_by_bot_id),
     answeredAt: optNum(row.answered_at),
+    answerDeliveredAt: optNum(row.answer_delivered_at),
     answerReadExternalContent: Number(row.answer_read_external_content) === 1,
     closeReason: optStr(row.close_reason),
     createdAt: Number(row.created_at),

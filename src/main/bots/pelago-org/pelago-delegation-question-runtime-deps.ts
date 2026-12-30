@@ -1,10 +1,22 @@
-// Runtime bridge helpers wiring delegation questions to structured sessions, pipelines, schedules, and owner notices.
+// Runtime bridge helpers wiring delegation questions to structured sessions, pipelines, schedules, approval verification, and localized owner notices.
+import { englishTranslate } from '../../../shared/i18n/english-translate'
 import type { PelagoDelegationQuestionRecord } from '../../../shared/ztc-bots/pelago-delegation-question-contract'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { getRuntimeDesktopSurface } from '../../runtime/construction/runtime-desktop-surface'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
-import { isRunningScheduledTask } from './pelago-unattended-work'
+import { checkBlockedApprovalForQuestion } from './pelago-delegation-question-approval-match'
 import type { ActivePipelineStepContext } from './pelago-delegation-supervisor-types'
+import { isRunningScheduledTask } from './pelago-unattended-work'
 import { sendWorkMessageToBot } from './pelago-work-message'
+
+function sayOwnerNotice(
+  key: string,
+  english: string,
+  values?: Record<string, string | number>
+): string {
+  const translate = getRuntimeDesktopSurface().translateNotification ?? englishTranslate
+  return translate(key, english, values)
+}
 
 export function hasPersistedOrOpenSession(sessionId: string): boolean {
   if (!sessionId.trim()) {
@@ -65,18 +77,33 @@ export function buildQuestionRuntimeDeps(runtime: () => OrcaRuntimeService) {
     isPipelineRunActive: (runId: string) => isPipelineRunStillActive(runtime(), runId),
     isScheduledAutomationSession: (sessionId: string) =>
       isRunningScheduledTask(runtime(), sessionId),
+    checkBlockedApprovalForQuestion: (input: Parameters<typeof checkBlockedApprovalForQuestion>[1]) =>
+      checkBlockedApprovalForQuestion(runtime(), input),
     notifyOwnerQuestion: async (question: PelagoDelegationQuestionRecord) => {
       const rt = runtime()
+      const fallbackName = sayOwnerNotice(
+        'pelago.org.delegation.question.employeeFallback',
+        'Employee'
+      )
       const askerName =
         (question.askerBotId
           ? rt.bots.list().find((b) => b.id === question.askerBotId)?.name
-          : null) ?? 'Employee'
+          : null) ?? fallbackName
       const settings = rt.requireStore?.().getSettings?.().notifications
       rt.dispatchOwnerNotice?.(
         {
           id: `pelago-question:${question.questionId}`,
-          title: `${askerName} has a question`,
-          body: question.taskTitle || 'Needs your answer to continue',
+          title: sayOwnerNotice(
+            'pelago.org.delegation.question.noticeTitle',
+            '{{name}} has a question',
+            { name: askerName }
+          ),
+          body:
+            question.taskTitle ||
+            sayOwnerNotice(
+              'pelago.org.delegation.question.noticeBodyFallback',
+              'Needs your answer to continue'
+            ),
           revealOnClick: true
         },
         settings

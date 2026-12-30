@@ -3,13 +3,19 @@ import { MessageCircleQuestion } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
+import { useNow } from '@/lib/window-activity/use-now'
 import { PelagoDelegationQuestionForm } from '@/components/pelago-org/PelagoDelegationQuestionForm'
+import {
+  formatDelegationQuestionReason,
+  formatQuestionAskedAgo
+} from '@/components/pelago-org/pelago-delegation-progress-format'
 import type { PelagoDelegationQuestionRecord } from '../../../../shared/ztc-bots/pelago-delegation-question-contract'
 
 export function PelagoNeedsYouQuestionRow({
   question,
   title,
   subtitle,
+  botNameById,
   selected,
   busy,
   onFocusRow,
@@ -19,6 +25,7 @@ export function PelagoNeedsYouQuestionRow({
   question: PelagoDelegationQuestionRecord
   title: string
   subtitle: string
+  botNameById?: ReadonlyMap<string, string>
   selected: boolean
   busy: boolean
   onFocusRow: () => void
@@ -26,6 +33,10 @@ export function PelagoNeedsYouQuestionRow({
   onAnswer: (questionId: string, text: string) => Promise<boolean>
 }): React.JSX.Element {
   const t = useTranslate()
+  const now = useNow(60_000)
+  const askedAgo = formatQuestionAskedAgo(question.createdAt, now, t)
+  const reason = formatDelegationQuestionReason(question, botNameById, t)
+  const contextMeta = [askedAgo, reason].filter(Boolean).join(' · ')
 
   return (
     <li
@@ -51,6 +62,15 @@ export function PelagoNeedsYouQuestionRow({
             <span className="block truncate text-xs font-medium text-foreground" title={title}>
               {title}
             </span>
+            {contextMeta ? (
+              <span
+                data-pelago-question-context=""
+                className="mt-0.5 block truncate text-3xs text-muted-foreground"
+                title={contextMeta}
+              >
+                {contextMeta}
+              </span>
+            ) : null}
             <span
               className="mt-0.5 block whitespace-pre-wrap break-words text-xs text-foreground/90"
               title={subtitle}

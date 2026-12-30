@@ -87,10 +87,21 @@ export async function askDelegationQuestion(
   const safeOptions = cleanQuestionOptions(input.options, scrub)
   const callerAgent = input.callerBot?.agent ?? 'pelago-direct'
 
-  const approvalRedirect = detectApprovalRequestInQuestion(safeQuestion, callerAgent)
-  if (approvalRedirect) {
-    return { ok: false, redirectedToApproval: true, message: approvalRedirect.message }
+  const approvalHint = detectApprovalRequestInQuestion(safeQuestion, callerAgent)
+  if (input.callerBot && input.callerSessionId && deps.checkBlockedApprovalForQuestion) {
+    const blocked = await deps
+      .checkBlockedApprovalForQuestion({
+        bot: input.callerBot,
+        sessionId: input.callerSessionId,
+        question: safeQuestion
+      })
+      .catch(() => null)
+    if (blocked?.blocked) {
+      return { ok: false, redirectedToApproval: true, message: blocked.message }
+    }
   }
+  const withHint = (msg: string): string =>
+    approvalHint ? `${msg}\n${approvalHint.reminder}` : msg
   const callerTainted = Boolean(
     input.callerSessionId && hasTurnReadExternalContent(input.callerSessionId)
   )
@@ -163,7 +174,7 @@ export async function askDelegationQuestion(
       ? await deps.findActivePipelineStepBySession?.(input.callerSessionId).catch(() => null)
       : null
     if (pipeStep) {
-      return askUpwardForPipelineStep(deps, now, {
+      const pipeRes = await askUpwardForPipelineStep(deps, now, {
         callerBot: input.callerBot,
         callerSessionId: input.callerSessionId!,
         step: pipeStep,
@@ -173,6 +184,7 @@ export async function askDelegationQuestion(
         bots,
         departments
       })
+      return { ...pipeRes, message: withHint(pipeRes.message) }
     }
     const isScheduled = Boolean(
       input.callerSessionId && deps.isScheduledAutomationSession?.(input.callerSessionId)
@@ -261,10 +273,16 @@ export async function askDelegationQuestion(
     now
   )
 
+  // Preserve lastActivityAt and start waitingStartedAt only on the first open question (never double-count).
   const updatedDel =
     (await store.updateDelegation(
       targetDelegation.delegationId,
-      { status: 'in_progress', stallNotifiedAt: null, lastActivityAt: now },
+      {
+        status: 'in_progress',
+        stallNotifiedAt: null,
+        lastActivityAt: targetDelegation.lastActivityAt,
+        waitingStartedAt: targetDelegation.waitingStartedAt ?? now
+      },
       now,
       RECOVERABLE_DELEGATION_STATUSES
     )) ?? targetDelegation
@@ -281,6 +299,8 @@ export async function askDelegationQuestion(
     direction: 'upward',
     question: delivered,
     waitingOn,
-    message: `Question sent to ${waitingOn}. Task stays in progress while waiting - finish any unaffected parts, then pause for the answer.`
+    message: withHint(
+      `Question sent to ${waitingOn}. Task stays in progress while waiting - finish any unaffected parts, then pause for the answer.`
+    )
   }
 }

@@ -240,7 +240,8 @@ export function buildDelegationsSection(
     if (
       !waitingAnswer &&
       (d.status === 'stalled' ||
-        (ACTIVE_STATUS_SET.has(d.status) && scope.now - d.lastActivityAt >= d.timeoutMs))
+        (ACTIVE_STATUS_SET.has(d.status) &&
+          scope.now - d.lastActivityAt - (d.waitingPausedMs ?? 0) >= d.timeoutMs))
     ) {
       const wait = formatShortWait(Math.max(0, scope.now - d.lastActivityAt), scope.locale)
       overdue.push({
@@ -249,11 +250,12 @@ export function buildDelegationsSection(
       })
     } else if (ACTIVE_STATUS_SET.has(d.status)) {
       const elapsed = formatOverviewDuration(Math.max(0, scope.now - d.createdAt), scope.locale)
-      const note = d.liveProgress?.note
-        ? overviewSafeText(d.liveProgress.note, scope, 60)
-        : d.progressNote
-          ? overviewSafeText(d.progressNote, scope, 60)
-          : ''
+      const note =
+        d.liveProgress?.note && d.liveProgress.source !== 'status'
+          ? overviewSafeText(d.liveProgress.note, scope, 60)
+          : d.progressNote
+            ? overviewSafeText(d.progressNote, scope, 60)
+            : ''
       const builderCopy = COMPANY_OVERVIEW_COPY[scope.locale].builder
       const waitName =
         d.liveProgress?.waitingOnName ??

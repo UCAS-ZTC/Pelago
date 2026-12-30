@@ -25,6 +25,7 @@ import type {
   AgentJournalSubmission
 } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import type { JournalLatestStop } from './context-epochs/journal-stop-turn-end'
+import type { JournalLatestToolActivity } from './journal-domain-latest-tool-activity'
 import type { JournalSqlQueueRead, JournalSqlQueueReadResult } from './journal-sql-queued-messages'
 import type {
   JournalOperationWindow,
@@ -100,6 +101,8 @@ export type JournalSqlReads = AgentSessionJournalReads & {
   work(input: JournalSqlWorkRead, options?: { signal?: AbortSignal }): Promise<JournalSqlWorkResult>
   /** The saved latest Stop, without the host's settlement overlay. */
   latestStop(): Promise<JournalLatestStop | null>
+  /** O(1) indexed point-read for the newest running or recent tool-call / diff item. */
+  latestToolActivity(): Promise<JournalLatestToolActivity | null>
   latestAcceptedSendUnopened(): Promise<boolean>
   turnWasRemoved(turnId: string): Promise<boolean>
   queue(

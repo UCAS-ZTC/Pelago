@@ -8,6 +8,7 @@ import { cn } from '@/lib/class-names'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
 import type { Bot } from '../../../../shared/bot-types'
 import { buildDepartmentTreeNodes } from '../../../../shared/ztc-bots/pelago-department-tree'
+import { delegationBriefingCardId } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoRoutableTier } from '../../../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoOrgRpcTarget, PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
 import { departmentAccentBarClass, usePelagoOrgTerminology } from '../pelago-org/pelago-org-display'
@@ -38,6 +39,7 @@ export function PelagoHomeBentoSideStack({
   bots,
   chiefBot,
   orgState,
+  briefingCardIds,
   refreshSeq,
   layout,
   onOpenOrg,
@@ -49,6 +51,7 @@ export function PelagoHomeBentoSideStack({
   bots: readonly Bot[]
   chiefBot: Bot | null
   orgState: PelagoOrgStateSnapshot | null
+  briefingCardIds?: ReadonlySet<string>
   refreshSeq: number
   layout: 'stack' | 'row'
   onOpenOrg: (section: ZtcDashboardSection) => void
@@ -62,6 +65,14 @@ export function PelagoHomeBentoSideStack({
     () =>
       (orgState?.delegations ?? []).filter((d) => ACTIVE_DELEGATION_STATUSES.has(d.status)),
     [orgState?.delegations]
+  )
+  // Avoid duplicating tasks already rendered as Executive Briefing Cards in PelagoCardsSection.
+  const nonDuplicatedTasks = useMemo(
+    () =>
+      runningDelegations.filter(
+        (d) => !briefingCardIds?.has(delegationBriefingCardId(d.delegationId))
+      ),
+    [runningDelegations, briefingCardIds]
   )
   const activeDelegations = runningDelegations.length
   const botNameById = useMemo(() => new Map(bots.map((b) => [b.id, b.name])), [bots])
@@ -203,12 +214,12 @@ export function PelagoHomeBentoSideStack({
           )}
         </div>
 
-        {runningDelegations.length > 0 ? (
+        {nonDuplicatedTasks.length > 0 ? (
           <ul
             data-pelago-home-active-tasks=""
             className="flex flex-col gap-1.5"
           >
-            {runningDelegations.slice(0, 3).map((task) => {
+            {nonDuplicatedTasks.slice(0, 3).map((task) => {
               const assignee = botNameById.get(task.assigneeBotId) ?? task.assigneeBotId
               const waitingLabel = formatDelegationWaitingLabel(task.liveProgress, t)
               const nowDoing = formatDelegationNowDoing(task, t)
@@ -216,6 +227,7 @@ export function PelagoHomeBentoSideStack({
               return (
                 <li
                   key={task.delegationId}
+                  data-pelago-home-active-task={task.delegationId}
                   className="flex flex-col gap-0.5 rounded-md border border-border/70 bg-muted/20 px-2.5 py-1.5"
                 >
                   <div className="flex min-w-0 items-center justify-between gap-1.5">
@@ -235,9 +247,11 @@ export function PelagoHomeBentoSideStack({
                       ) : null}
                     </div>
                   </div>
-                  <span className="truncate text-3xs text-muted-foreground" title={nowDoing}>
-                    {nowDoing}
-                  </span>
+                  {nowDoing ? (
+                    <span className="truncate text-3xs text-muted-foreground" title={nowDoing}>
+                      {nowDoing}
+                    </span>
+                  ) : null}
                 </li>
               )
             })}

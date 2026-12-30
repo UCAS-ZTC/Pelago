@@ -92,6 +92,7 @@ export function parseDelegationExtraRowFields(
   | 'progressNote'
   | 'progressUpdatedAt'
   | 'waitingPausedMs'
+  | 'waitingStartedAt'
 > {
   const sharedFiles = parseDelegationSharedFiles(row.shared_files_json)
   const rawProgress = typeof row.progress_note === 'string' && row.progress_note.length > 0 ? row.progress_note : null
@@ -99,13 +100,15 @@ export function parseDelegationExtraRowFields(
     typeof row.waiting_paused_ms === 'number' && Number.isFinite(row.waiting_paused_ms) && row.waiting_paused_ms > 0
       ? row.waiting_paused_ms
       : 0
+  const waitingStartedAt = optNum(row.waiting_started_at)
   return {
     ...(sharedFiles ? { sharedFiles } : {}),
     sharedFilesCleanedAt: optNum(row.shared_files_cleaned_at),
     interimNotifiedRevision: optNum(row.interim_notified_revision),
     ...(rawProgress !== null ? { progressNote: rawProgress } : {}),
     ...(optNum(row.progress_updated_at) !== null ? { progressUpdatedAt: optNum(row.progress_updated_at) } : {}),
-    ...(waitingPausedMs > 0 ? { waitingPausedMs } : {})
+    ...(waitingPausedMs > 0 ? { waitingPausedMs } : {}),
+    ...(waitingStartedAt !== null ? { waitingStartedAt } : {})
   }
 }
 

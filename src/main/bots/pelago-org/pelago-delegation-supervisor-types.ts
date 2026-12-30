@@ -119,6 +119,11 @@ export type PelagoSupervisorDeps = {
   ) => Promise<ActivePipelineStepContext | null>
   isPipelineRunActive?: (runId: string) => Promise<boolean>
   isScheduledAutomationSession?: (sessionId: string) => boolean
+  checkBlockedApprovalForQuestion?: (input: {
+    bot: Bot
+    sessionId: string
+    question: string
+  }) => Promise<{ blocked: true; kind: 'skip-step' | 'use-tool'; what: string; message: string } | null>
   notifyOwnerQuestion?: (question: PelagoDelegationQuestionRecord) => Promise<void>
   cancelSessionTurn?: (sessionId: string, delegationId?: string) => Promise<void>
   hasActiveWorkersForSession: (sessionId: string) => boolean

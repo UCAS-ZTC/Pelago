@@ -1,9 +1,10 @@
 // Deterministic Home Dashboard Executive Briefing Card projection for owner-dispatched directives.
 import type { Bot } from '../../../shared/bot-types'
 import { runKeyedSerializedOperation } from '../../../shared/concurrency/keyed-serialized-operations'
-import type {
-  PelagoDelegationRecord,
-  PelagoDelegationStatus
+import {
+  delegationBriefingCardId,
+  type PelagoDelegationRecord,
+  type PelagoDelegationStatus
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { PELAGO_MAX_DELEGATION_DEPTH } from '../../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoVerifiedArtifactSummary } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
@@ -31,7 +32,10 @@ import {
   rollupSubtreeDeliverables,
   summarizeArtifactVerifications
 } from './pelago-delegation-rollup'
-import { computeDelegationLiveProgress } from './pelago-delegation-live-progress'
+import {
+  computeDelegationLiveProgress,
+  readRecentSessionToolActivity
+} from './pelago-delegation-live-progress'
 import type { PelagoOrgRemote } from './pelago-org-ops'
 
 const briefingCardLocks = new Map<string, Promise<void>>()
@@ -45,14 +49,7 @@ const SETTLED_CHILD_STATUSES = new Set<PelagoDelegationStatus>([
   'canceled'
 ])
 
-export function delegationBriefingCardId(delegationId: string): string {
-  const slug = delegationId
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9._:-]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-  return `directive-${slug || 'task'}`.slice(0, 80)
-}
+export { delegationBriefingCardId }
 
 const isReworkingRoot = (root: PelagoDelegationRecord): boolean =>
   root.status === 'rejected' || (root.status === 'in_progress' && root.revisionCount > 0)
@@ -221,24 +218,37 @@ export async function syncOwnerDelegationBriefingCard(
     const qByDel = new Map(
       openQuestions.filter((q) => Boolean(q.delegationId)).map((q) => [q.delegationId!, q])
     )
-    const now = Date.now()
-    const scrub = (s: string) => scrubDirectToolText(s, vaultSecrets)
-    const withProgress = (entry: PelagoDelegationRecord): PelagoDelegationRecord => ({
-      ...entry,
-      liveProgress: computeDelegationLiveProgress({
-        delegation: entry,
-        botNameById,
-        openUpwardQuestion: qByDel.get(entry.delegationId) ?? null,
-        openChildren: descendants.filter((c) => c.parentDelegationId === entry.delegationId),
-        scrub,
-        now
-      })
-    })
-    const enrichedRoot = withProgress(freshRoot)
-    const enrichedDescendants = descendants.map(withProgress)
     const resolvedLocale = resolveBriefingLocale(
       resolveActiveOrgPreambleLocale(deps.readUiLanguage?.() ?? deps.uiLanguage ?? undefined)
     )
+    const now = Date.now()
+    const scrub = (s: string) => scrubDirectToolText(s, vaultSecrets)
+    const withProgress = async (entry: PelagoDelegationRecord): Promise<PelagoDelegationRecord> => {
+      const openQ = qByDel.get(entry.delegationId) ?? null
+      const isActive =
+        entry.status === 'assigned' || entry.status === 'in_progress' || entry.status === 'rejected'
+      const toolActivity =
+        !openQ && isActive
+          ? await readRecentSessionToolActivity(entry.assigneeSessionId, resolvedLocale)
+          : null
+      return {
+        ...entry,
+        liveProgress: computeDelegationLiveProgress({
+          delegation: entry,
+          botNameById,
+          openUpwardQuestion: openQ,
+          openChildren: descendants.filter((c) => c.parentDelegationId === entry.delegationId),
+          toolActivity,
+          scrub,
+          locale: resolvedLocale,
+          now
+        })
+      }
+    }
+    const [enrichedRoot, enrichedDescendants] = await Promise.all([
+      withProgress(freshRoot),
+      Promise.all(descendants.map(withProgress))
+    ])
     const payload = await buildBriefingCardInput(
       enrichedRoot,
       enrichedDescendants,

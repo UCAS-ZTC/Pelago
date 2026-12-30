@@ -1,4 +1,9 @@
-// Question lifecycle handlers: 10-minute escalation sweep, unavailable bots, cancellation, and restart recovery.
+// Question lifecycle handlers: 10-minute escalation sweep, unavailable bots, resume delivery, cancellation, and restart recovery.
+import {
+  deliverPendingAnswersForBot,
+  finalizeDelegationWaitWindowIfIdle
+} from './pelago-delegation-question-answer-delivery'
+export { deliverPendingAnswersForBot }
 import {
   advanceQuestionOneHop,
   deliverQuestionToCurrentTargetOrEscalate,
@@ -6,11 +11,16 @@ import {
   QUESTION_ESCALATE_MS,
   withdrawQuestionWakesForHops
 } from './pelago-delegation-question-routing'
-import { untrackOpenPipelineQuestionForSession } from './pelago-delegation-question-session-state'
+import {
+  trackOpenPipelineQuestionForSession,
+  untrackOpenPipelineQuestionForSession
+} from './pelago-delegation-question-session-state'
+import { resolveDelegationQuestionWaiter } from './pelago-delegation-question-waiters'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
-import { ACTIVE_DELEGATION_STATUS_SET } from './pelago-delegation-wake'
+import { ACTIVE_DELEGATION_STATUS_SET, RECOVERABLE_DELEGATION_STATUSES } from './pelago-delegation-wake'
 
 const ACTIVE_OR_STALLED_STATUSES = new Set([...ACTIVE_DELEGATION_STATUS_SET, 'stalled'])
+const RECOVERABLE_SET = new Set<string>(RECOVERABLE_DELEGATION_STATUSES)
 
 export async function closeAndWithdrawDelegationQuestions(
   deps: PelagoSupervisorDeps,
@@ -29,7 +39,12 @@ export async function closeAndWithdrawDelegationQuestions(
   const bots = deps.listBots()
   for (const q of closed) {
     untrackOpenPipelineQuestionForSession(q.askerSessionId, q.questionId)
+    resolveDelegationQuestionWaiter(q.questionId, { kind: 'closed', reason })
     await withdrawQuestionWakesForHops(deps, q, bots)
+  }
+  const del = await deps.store().getDelegation(delegationId).catch(() => null)
+  if (del && RECOVERABLE_SET.has(del.status) && del.waitingStartedAt != null) {
+    await finalizeDelegationWaitWindowIfIdle(deps, del, now)
   }
   deps.notifyChanged()
   return closed.length
@@ -52,6 +67,33 @@ export async function closeAndWithdrawPipelineQuestions(
   const bots = deps.listBots()
   for (const q of closed) {
     untrackOpenPipelineQuestionForSession(q.askerSessionId, q.questionId)
+    resolveDelegationQuestionWaiter(q.questionId, { kind: 'closed', reason })
+    await withdrawQuestionWakesForHops(deps, q, bots)
+  }
+  deps.notifyChanged()
+  return closed.length
+}
+
+/** Closes open questions for ONLY one workflow step without canceling sibling parallel branches. */
+export async function closeAndWithdrawPipelineStepQuestions(
+  deps: PelagoSupervisorDeps,
+  pipelineRunId: string,
+  pipelineStepId: string,
+  status: 'canceled' | 'closed',
+  reason: string,
+  now: number
+): Promise<number> {
+  const closed =
+    (await deps
+      .store()
+      .closeOpenQuestionsForPipelineStep?.(pipelineRunId, pipelineStepId, status, reason, now)) ?? []
+  if (closed.length === 0) {
+    return 0
+  }
+  const bots = deps.listBots()
+  for (const q of closed) {
+    untrackOpenPipelineQuestionForSession(q.askerSessionId, q.questionId)
+    resolveDelegationQuestionWaiter(q.questionId, { kind: 'closed', reason })
     await withdrawQuestionWakesForHops(deps, q, bots)
   }
   deps.notifyChanged()
@@ -97,13 +139,16 @@ export async function sweepOverdueDelegationQuestions(
         )
         if (canceled) {
           untrackOpenPipelineQuestionForSession(canceled.askerSessionId, canceled.questionId)
+          resolveDelegationQuestionWaiter(canceled.questionId, {
+            kind: 'closed',
+            reason: 'asker_unavailable'
+          })
           await withdrawQuestionWakesForHops(deps, canceled, bots)
           touched += 1
         }
         continue
       }
     }
-    // Owner-targeted questions remain in Needs-You without repeating notifications.
     if (!q.currentTargetBotId) {
       continue
     }
@@ -162,6 +207,10 @@ export async function handleBotUnavailableForQuestions(
       )
       if (canceled) {
         untrackOpenPipelineQuestionForSession(canceled.askerSessionId, canceled.questionId)
+        resolveDelegationQuestionWaiter(canceled.questionId, {
+          kind: 'closed',
+          reason: 'asker_unavailable'
+        })
         await withdrawQuestionWakesForHops(deps, canceled, bots)
       }
       continue
@@ -185,8 +234,15 @@ export async function reconcileQuestionsOnStartup(
   now: number
 ): Promise<boolean> {
   await sweepOverdueDelegationQuestions(deps, now)
+  await deliverPendingAnswersForBot(deps, undefined, now)
   const remaining = await deps
     .store()
     .listDelegationQuestions({ openOnly: true, direction: 'upward', limit: 200 })
+  // Restore in-memory workflow-step waiting markers from SQLite so restarted steps do not time out.
+  for (const q of remaining) {
+    if (q.sourceKind === 'pipeline_step' && q.askerSessionId) {
+      trackOpenPipelineQuestionForSession(q.askerSessionId, q.questionId)
+    }
+  }
   return remaining.some((q) => q.currentTargetBotId !== null)
 }

@@ -7761,10 +7761,33 @@
           "answeredToast": "已发送回答，员工会接着做。",
           "employeeFallback": "员工",
           "chatTitle": "有员工在等你回答",
-          "askedBy": "{{name}} 提问"
+          "askedBy": "{{name}} 提问",
+          "noticeTitle": "{{name}} 有问题想问你",
+          "noticeBodyFallback": "等你回答后继续干活",
+          "alreadyAnsweredToast": "已经有人回答过了：{{answer}}",
+          "alreadyAnsweredFallbackToast": "已经有人回答过了。",
+          "deferredToast": "回答已保存，员工恢复后会自动送达。",
+          "deliveryFailedToast": "回答暂时没送达，问题还留着，你可以再试一次。",
+          "askedAgo": "{{elapsed}}前",
+          "managerFallback": "上级",
+          "reason": {
+            "timeout10m": "{{name}} 10 分钟没回",
+            "paused": "{{name}} 已暂停",
+            "deleted": "{{name}} 已不可用",
+            "chatMissing": "联系不上 {{name}}",
+            "forwarded": "由 {{name}} 转交给你",
+            "cycle": "为避免互相等待，已转给你",
+            "workflow": "来自工作流步骤",
+            "direct": "直接问你的"
+          }
         },
         "chatCardsTitle": "从这里派出去的任务",
-        "chatCardsHeading": "这里派出去、正在进行的任务（{{count}}）"
+        "chatCardsHeading": "这里派出去、正在进行的任务（{{count}}）",
+        "chatSummaryLine": "派了 {{total}} 个活：{{parts}}",
+        "chatSummaryWaiting": "{{count}} 个等你回",
+        "chatSummaryWorking": "{{count}} 个在做",
+        "showAllTasks": "显示全部（{{count}}）",
+        "showFewerTasks": "收起部分"
       },
       "role": {
         "chief": "总助",

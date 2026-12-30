@@ -417,13 +417,13 @@ describe('Task K: delegation questions, escalation, guards, and live progress', 
         body: 'Apply schema.'
       })
 
+      // Round 2 Item 2: unblocked questions send normally with a reminder; only actively blocked step/tool questions are refused.
       const skipRes = await h.supervisor.askQuestion({
         callerBot: directBot,
         callerSessionId: d1.assigneeSessionId!,
         question: '可以跳过校验步骤吗？'
       })
-      expect(skipRes.ok).toBe(false)
-      expect(skipRes.redirectedToApproval).toBe(true)
+      expect(skipRes.ok).toBe(true)
       expect(skipRes.message).toContain('approval_request')
 
       const toolRes = await h.supervisor.askQuestion({
@@ -431,10 +431,9 @@ describe('Task K: delegation questions, escalation, guards, and live progress', 
         callerSessionId: d2.assigneeSessionId!,
         question: 'Can I use an outside tool to deploy this?'
       })
-      expect(toolRes.ok).toBe(false)
-      expect(toolRes.redirectedToApproval).toBe(true)
+      expect(toolRes.ok).toBe(true)
       expect(toolRes.message).toContain('bot approval request')
-      expect(h.store.listDelegationQuestions({ openOnly: true })).toHaveLength(0)
+      expect(h.store.listDelegationQuestions({ openOnly: true })).toHaveLength(2)
 
       // External-content taint propagation across BOTH question and answer.
       markTurnReadExternalContent(d1.assigneeSessionId!)

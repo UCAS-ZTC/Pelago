@@ -81,7 +81,9 @@ export const PELAGO_ORG_OPS = [
   'hasOpenQuestionForDelegation',
   'hasOpenQuestionForSession',
   'closeOpenQuestionsForDelegation',
-  'closeOpenQuestionsForPipelineRun'
+  'closeOpenQuestionsForPipelineRun',
+  'closeOpenQuestionsForPipelineStep',
+  'listUndeliveredAnsweredQuestions'
 ] as const satisfies readonly (keyof PelagoOrgStore)[]
 
 export type PelagoOrgOp = (typeof PELAGO_ORG_OPS)[number]

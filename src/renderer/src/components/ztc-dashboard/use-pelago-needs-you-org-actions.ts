@@ -20,6 +20,7 @@ import {
   resolveAutomationNeedsOwnerRpc
 } from '../pelago-org/pelago-automation-guard-client'
 import { approvalDecidedWords } from '../pelago-org/pelago-approval-decided-words'
+import { showDelegationQuestionAnswerToast } from '../pelago-org/pelago-delegation-progress-format'
 import { companyToolAsk } from '../pelago-org/pelago-company-tool-ask'
 import { workflowGateAsk } from '../pelago-org/pelago-workflow-gate-ask'
 
@@ -156,22 +157,8 @@ export function usePelagoNeedsYouOrgActions({
         try {
           const res = await answerPelagoDelegationQuestionRpc({ questionId, text }, target)
           await onRefreshOrg()
-          ok = true
-          if (res.taskEnded) {
-            toast.info(
-              t(
-                'pelago.org.delegation.question.taskEndedToast',
-                'This task has already ended, so the answer was not sent.'
-              )
-            )
-          } else {
-            toast.success(
-              t(
-                'pelago.org.delegation.question.answeredToast',
-                'Answer sent. The employee will continue the task.'
-              )
-            )
-          }
+          ok = !res.deliveryFailed
+          showDelegationQuestionAnswerToast(res, t)
         } catch (err) {
           await reportApprovalError(err)
         }

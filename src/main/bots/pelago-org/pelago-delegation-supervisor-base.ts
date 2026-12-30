@@ -6,6 +6,8 @@ import {
 } from './pelago-delegation-questions'
 import {
   closeAndWithdrawPipelineQuestions,
+  closeAndWithdrawPipelineStepQuestions,
+  deliverPendingAnswersForBot,
   reconcileQuestionsOnStartup
 } from './pelago-delegation-question-lifecycle'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
@@ -59,4 +61,23 @@ export class PelagoDelegationSupervisorBase {
     reason: string,
     now = this.now()
   ) => closeAndWithdrawPipelineQuestions(this.deps, pipelineRunId, status, reason, now)
+
+  closePipelineStepQuestions = (
+    pipelineRunId: string,
+    pipelineStepId: string,
+    status: 'canceled' | 'closed',
+    reason: string,
+    now = this.now()
+  ) =>
+    closeAndWithdrawPipelineStepQuestions(
+      this.deps,
+      pipelineRunId,
+      pipelineStepId,
+      status,
+      reason,
+      now
+    )
+
+  deliverPendingAnswersForBot = (botId: string, now = this.now()) =>
+    this.withKeyLock(`resume:${botId}`, () => deliverPendingAnswersForBot(this.deps, botId, now))
 }

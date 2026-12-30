@@ -7,6 +7,10 @@ import {
 } from '../bots/pelago-model-routing/pelago-model-subrun-registry'
 import { deliverOrWakeSettledSubrunBatch } from '../bots/pelago-model-routing/pelago-model-subrun-wake'
 import {
+  routeBuiltInEmployeeQuestion,
+  type BuiltInEmployeeQuestionOutcome
+} from '../bots/pelago-org/pelago-delegation-native-ask'
+import {
   requestMatterApprovalForEmployee,
   type MatterRequestAsker
 } from '../bots/pelago-org/pelago-matter-request-ask'
@@ -31,6 +35,10 @@ export type PelagoDirectExtraCollabServices = {
     caller: PelagoDirectCollabCaller,
     input: { delegationId?: string; note: string }
   ) => Promise<Record<string, unknown>>
+  askDelegatorInTurn?: (
+    caller: PelagoDirectCollabCaller,
+    input: { question: string; options?: readonly string[]; signal?: AbortSignal }
+  ) => Promise<BuiltInEmployeeQuestionOutcome>
   requestMatterApproval?: (
     caller: PelagoDirectCollabCaller,
     input: Pick<MatterRequestAsker, 'signal' | 'onNotice'> & {
@@ -66,6 +74,13 @@ export function createPelagoDirectExtraCollabServices(
       answerCollabDelegationQuestion(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input),
     recordDelegationProgress: async (caller, input) =>
       recordCollabDelegationProgress(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input),
+    askDelegatorInTurn: async (caller, input) =>
+      routeBuiltInEmployeeQuestion(runtime, {
+        sessionId: caller.sessionId,
+        question: input.question,
+        ...(input.options ? { options: input.options } : {}),
+        ...(input.signal ? { signal: input.signal } : {})
+      }),
     requestMatterApproval: async (caller, { kind, what, why, signal, onNotice }) => {
       const bot = await requireVerifiedOwnerBot(runtime, caller, { allowPersonaDevTools: true })
       const text = await requestMatterApprovalForEmployee(

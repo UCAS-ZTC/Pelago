@@ -181,7 +181,7 @@ export async function collectCompanyOverview(
   const botNameById = new Map(allBots.map((b) => [b.id, b.name]))
   const pipelinesById = new Map(digestSnap.pipelines.map((p) => [p.pipelineId, p]))
   const [enrichedDelegations, ownerQuestions] = await Promise.all([
-    enrichDelegationsWithLiveProgress(runtime, digestSnap.delegations, now).catch(
+    enrichDelegationsWithLiveProgress(runtime, digestSnap.delegations, now, locale).catch(
       () => digestSnap.delegations
     ),
     runtime.pelagoOrg

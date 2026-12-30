@@ -95,6 +95,14 @@ export async function escalateCollabDelegation(
     reason: input.reason,
     severity: input.severity
   })
+  if (outcome.redirectedToNeedsOwner) {
+    return {
+      ok: false,
+      redirectedToNeedsOwner: true,
+      delegationId: null,
+      message: outcome.message ?? 'Use run_result with result "needs-owner" for scheduled tasks.'
+    }
+  }
   return {
     ok: true,
     delegationId: outcome.delegation?.delegationId ?? null,
@@ -214,7 +222,7 @@ export async function listCollabDelegations(
         assigneeName: botNameById.get(d.assigneeBotId) ?? d.assigneeBotId,
         issuerBotId: d.issuerBotId,
         batchId: d.batchId,
-        nowDoing: lp ? scrub(lp.note) : null,
+        nowDoing: lp && lp.source !== 'status' && lp.note ? scrub(lp.note) : null,
         elapsed: formatElapsed(elapsedMs),
         elapsedMs,
         waitingOn,

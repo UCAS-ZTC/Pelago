@@ -57,6 +57,7 @@ export type PelagoDelegationQuestionRecord = {
   answerText: string | null
   answeredByBotId: string | null
   answeredAt: number | null
+  answerDeliveredAt?: number | null
   answerReadExternalContent: boolean
   closeReason: string | null
   createdAt: number

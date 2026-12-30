@@ -26,7 +26,8 @@ import {
   codexItemAction,
   readCodexEmployeeAction
 } from './codex-employee-action-reader'
-import { CODEX_MCP_ELICITATION_METHOD } from './codex-prompt-registry'
+import { routeCodexEmployeeUserInput } from './codex-employee-question-bridge'
+import { CODEX_MCP_ELICITATION_METHOD, CODEX_USER_INPUT_METHOD } from './codex-prompt-registry'
 
 type Review = { sessionId: string; requestId: number | string; turnId: string | null; controller: AbortController }
 type SessionWork = {
@@ -192,6 +193,17 @@ export class CodexEmployeeActions {
       !desk.covers(sessionId)
     ) {
       return false
+    }
+    if (request.method === CODEX_USER_INPUT_METHOD && desk.askDelegator) {
+      const turnId = [...(session.activeTurnIds ?? [])].at(-1) ?? null
+      const review: Review = { sessionId, requestId: request.id, turnId, controller: new AbortController() }
+      this.reviews.add(review)
+      const taken = routeCodexEmployeeUserInput({
+        sessionId, session, request, askDelegator: desk.askDelegator,
+        signal: review.controller.signal, askInChat, onDone: () => this.reviews.delete(review)
+      })
+      if (!taken) { this.reviews.delete(review) }
+      return taken
     }
     const read = readCodexEmployeeAction(request, asMap(this.workOf(session).running))
     if (!read) {

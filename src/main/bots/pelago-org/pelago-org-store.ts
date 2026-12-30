@@ -66,7 +66,7 @@ import * as deferredEventsQ from './pelago-automation-deferred-events-queries'
 import * as questionQ from './pelago-delegation-question-queries'
 import { runPelagoOrgMigrations } from './pelago-org-migrations'
 
-export const PELAGO_ORG_SCHEMA_VERSION = 9
+export const PELAGO_ORG_SCHEMA_VERSION = 10
 export const PELAGO_ORG_WRITE_FLOOR = 5
 
 const ORG_PRUNE_EVERY_WRITES = 100
@@ -294,4 +294,8 @@ export class PelagoOrgStore {
     this.write(() => questionQ.closeOpenQuestionsForDelegationRow(this.db, delegationId, status, closeReason, now))
   closeOpenQuestionsForPipelineRun = (pipelineRunId: string, status: 'canceled' | 'closed', closeReason: string, now = Date.now()) =>
     this.write(() => questionQ.closeOpenQuestionsForPipelineRunRow(this.db, pipelineRunId, status, closeReason, now))
+  closeOpenQuestionsForPipelineStep = (pipelineRunId: string, pipelineStepId: string, status: 'canceled' | 'closed', closeReason: string, now = Date.now()) =>
+    this.write(() => questionQ.closeOpenQuestionsForPipelineStepRow(this.db, pipelineRunId, pipelineStepId, status, closeReason, now))
+  listUndeliveredAnsweredQuestions = (botId?: string) =>
+    questionQ.listUndeliveredAnsweredQuestionsRow(this.db, botId)
 }

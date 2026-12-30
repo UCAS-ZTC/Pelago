@@ -149,6 +149,7 @@ export type PelagoDelegationRecord = {
   progressNote?: string | null
   progressUpdatedAt?: number | null
   waitingPausedMs?: number
+  waitingStartedAt?: number | null
   liveProgress?: PelagoDelegationLiveProgress | null
 }
 
@@ -280,3 +281,13 @@ export const PelagoDelegationListParams = lazyZodSchema(() =>
     ...pelagoBotCallerFields()
   })
 )
+
+/** Canonical Home Dashboard Executive Briefing card ID for an owner-dispatched delegation. */
+export function delegationBriefingCardId(delegationId: string): string {
+  const slug = delegationId
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9._:-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  return `directive-${slug || 'task'}`.slice(0, 80)
+}

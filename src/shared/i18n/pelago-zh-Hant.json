@@ -7761,10 +7761,33 @@
           "answeredToast": "已送出回答，員工會接著做。",
           "employeeFallback": "員工",
           "chatTitle": "有員工在等你回答",
-          "askedBy": "{{name}} 提問"
+          "askedBy": "{{name}} 提問",
+          "noticeTitle": "{{name}} 有問題想問你",
+          "noticeBodyFallback": "等你回答後繼續處理",
+          "alreadyAnsweredToast": "已經有人回答過了：{{answer}}",
+          "alreadyAnsweredFallbackToast": "已經有人回答過了。",
+          "deferredToast": "回答已儲存，員工恢復後會自動送達。",
+          "deliveryFailedToast": "回答暫時沒送達，問題還留著，你可以再試一次。",
+          "askedAgo": "{{elapsed}}前",
+          "managerFallback": "上級",
+          "reason": {
+            "timeout10m": "{{name}} 10 分鐘沒回",
+            "paused": "{{name}} 已暫停",
+            "deleted": "{{name}} 已無法使用",
+            "chatMissing": "聯絡不上 {{name}}",
+            "forwarded": "由 {{name}} 轉交給你",
+            "cycle": "為避免互相等待，已轉給你",
+            "workflow": "來自工作流步驟",
+            "direct": "直接問你的"
+          }
         },
         "chatCardsTitle": "從這裡派出去的任務",
-        "chatCardsHeading": "這裡派出去、正在進行的任務（{{count}}）"
+        "chatCardsHeading": "這裡派出去、正在進行的任務（{{count}}）",
+        "chatSummaryLine": "派了 {{total}} 個任務：{{parts}}",
+        "chatSummaryWaiting": "{{count}} 個等你回",
+        "chatSummaryWorking": "{{count}} 個在進行",
+        "showAllTasks": "顯示全部（{{count}}）",
+        "showFewerTasks": "收合部分"
       },
       "role": {
         "chief": "總助",

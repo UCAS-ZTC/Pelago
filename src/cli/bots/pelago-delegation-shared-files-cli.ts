@@ -48,7 +48,7 @@ export function formatCliDelegationListRow(item: PelagoDelegationRecord): string
     `assignee=${item.assigneeBotId}`,
     `elapsed=${elapsed}`
   ]
-  if (lp?.note) {
+  if (lp?.note && lp.source !== 'status') {
     parts.push(`now="${lp.note}"`)
   }
   if (lp?.waitingOnName || lp?.waitingOnKind === 'owner_answer') {

@@ -98,12 +98,19 @@ export function updateDelegationRow(
     expectedStatuses && expectedStatuses.length > 0
       ? ` AND status IN (${expectedStatuses.map(() => '?').join(', ')})`
       : ''
+  const nextLastActivityAt = patch.lastActivityAt ?? now
+  const nextWaitingPausedMs =
+    patch.waitingPausedMs !== undefined
+      ? patch.waitingPausedMs
+      : nextLastActivityAt > current.lastActivityAt
+        ? 0
+        : (current.waitingPausedMs ?? 0)
   const result = db
     .prepare(
       `UPDATE pelago_delegations SET
          assignee_session_id = ?, status = ?, auto_captured = ?, revision_count = ?,
          stall_notified_at = ?, summary = ?, result_json = ?, last_error = ?, feedback = ?,
-         routing_json = ?, revision_history_json = ?, review_watch_json = ?, shared_files_json = ?, shared_files_cleaned_at = ?, interim_notified_revision = ?, last_activity_at = ?, updated_at = ?, settled_at = ?, revision_started_at = ?, progress_note = ?, progress_updated_at = ?, waiting_paused_ms = ?
+         routing_json = ?, revision_history_json = ?, review_watch_json = ?, shared_files_json = ?, shared_files_cleaned_at = ?, interim_notified_revision = ?, last_activity_at = ?, updated_at = ?, settled_at = ?, revision_started_at = ?, progress_note = ?, progress_updated_at = ?, waiting_paused_ms = ?, waiting_started_at = ?
        WHERE delegation_id = ?${casClause}`
     )
     .run(
@@ -122,7 +129,7 @@ export function updateDelegationRow(
       patch.sharedFilesJson !== undefined ? patch.sharedFilesJson : current.sharedFiles ? JSON.stringify(current.sharedFiles) : null,
       patch.sharedFilesCleanedAt !== undefined ? patch.sharedFilesCleanedAt : (current.sharedFilesCleanedAt ?? null),
       patch.interimNotifiedRevision !== undefined ? patch.interimNotifiedRevision : (current.interimNotifiedRevision ?? null),
-      patch.lastActivityAt ?? now,
+      nextLastActivityAt,
       now,
       patch.settledAt !== undefined ? patch.settledAt : current.settledAt,
       patch.revisionStartedAt !== undefined
@@ -132,7 +139,8 @@ export function updateDelegationRow(
       patch.progressUpdatedAt !== undefined
         ? patch.progressUpdatedAt
         : (current.progressUpdatedAt ?? null),
-      patch.waitingPausedMs !== undefined ? patch.waitingPausedMs : (current.waitingPausedMs ?? 0),
+      nextWaitingPausedMs,
+      patch.waitingStartedAt !== undefined ? patch.waitingStartedAt : (current.waitingStartedAt ?? null),
       delegationId,
       ...(expectedStatuses ?? [])
     )
@@ -152,28 +160,18 @@ export function listDelegationRows(
   const clauses: string[] = []
   const params: (string | number)[] = []
   if (filter.botId) {
-    clauses.push('(assignee_bot_id = ? OR issuer_bot_id = ?)')
-    params.push(filter.botId, filter.botId)
+    clauses.push('(assignee_bot_id = ? OR issuer_bot_id = ?)'); params.push(filter.botId, filter.botId)
   }
-  if (filter.batchId) {
-    clauses.push('batch_id = ?')
-    params.push(filter.batchId)
-  }
+  if (filter.batchId) { clauses.push('batch_id = ?'); params.push(filter.batchId) }
   if (filter.parentDelegationId) {
-    clauses.push('parent_delegation_id = ?')
-    params.push(filter.parentDelegationId)
+    clauses.push('parent_delegation_id = ?'); params.push(filter.parentDelegationId)
   }
   if (filter.activeOnly) {
-    clauses.push(
-      "status IN ('assigned', 'in_progress', 'rejected', 'submitted', 'escalated', 'stalled', 'failed')"
-    )
+    clauses.push("status IN ('assigned', 'in_progress', 'rejected', 'submitted', 'escalated', 'stalled', 'failed')")
   }
   const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : ''
   const cap = Math.max(1, Math.min(200, filter.limit ?? 80))
-  return db
-    .prepare(`SELECT * FROM pelago_delegations ${where} ORDER BY updated_at DESC LIMIT ?`)
-    .all(...params, cap)
-    .map(delegationRowToRecord)
+  return db.prepare(`SELECT * FROM pelago_delegations ${where} ORDER BY updated_at DESC LIMIT ?`).all(...params, cap).map(delegationRowToRecord)
 }
 
 /** Uncapped batch query scoped strictly to one issuer + parent delegation so large batches never truncate. */
@@ -194,13 +192,7 @@ export function listBatchDelegationsRow(
 /** Atomically claims a batch barrier wake so concurrent sibling settlements fire `batch.completed` at most once. */
 export function claimBatchNotificationRow(
   db: SyncDatabase,
-  scope: {
-    batchId: string
-    issuerBotId: string | null
-    parentDelegationId: string | null
-    now?: number
-    delegationIds?: readonly string[]
-  }
+  scope: { batchId: string; issuerBotId: string | null; parentDelegationId: string | null; now?: number; delegationIds?: readonly string[] }
 ): boolean {
   return claimBatchNotificationForIdsRow(db, scope)
 }
@@ -240,7 +232,7 @@ export function touchDelegationActivityRow(
 ): void {
   db.prepare(
     `UPDATE pelago_delegations
-     SET last_activity_at = ?
+     SET last_activity_at = ?, waiting_paused_ms = CASE WHEN waiting_started_at IS NULL THEN 0 ELSE waiting_paused_ms END
      WHERE delegation_id = ? AND status IN ('assigned', 'in_progress', 'rejected', 'stalled')`
   ).run(now, delegationId)
 }
@@ -270,7 +262,8 @@ export function listStallCandidateRows(
       `SELECT * FROM pelago_delegations
        WHERE status IN ('assigned', 'in_progress', 'rejected')
          AND stall_notified_at IS NULL
-         AND (? - last_activity_at) >= timeout_ms
+         AND waiting_started_at IS NULL
+         AND (? - last_activity_at - waiting_paused_ms) >= timeout_ms
        ORDER BY last_activity_at ASC LIMIT 30`
     )
     .all(now)

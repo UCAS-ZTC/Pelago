@@ -300,8 +300,9 @@ export function PelagoHomeBentoView(props: {
     />
   )
 
+  const briefingCardIds = new Set(cards.map((c) => c.cardId))
   const sideStackProps = {
-    hostId, target, offline, bots, chiefBot, orgState,
+    hostId, target, offline, bots, chiefBot, orgState, briefingCardIds,
     refreshSeq: inboxRefreshSeq, onOpenOrg: onNavigateSection, onOpenModelRegistry
   }
   const topLeftClass = hasAnyActivity

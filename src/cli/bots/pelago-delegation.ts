@@ -234,16 +234,20 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
     const res = await callBots<{
       targetBotName: string | null
       delegation: PelagoDelegationRecord | null
+      redirectedToNeedsOwner?: boolean
+      message?: string
     }>(client, 'bots.delegation.escalate', {
       ...(delegationId ? { delegationId } : {}),
       reason,
       ...(severity ? { severity } : {}),
       ...pelagoCliBotCaller()
     })
-    printResult(res, json, ({ targetBotName, delegation }) =>
-      targetBotName
-        ? `Escalated${delegation ? ` ${delegation.delegationId}` : ''} upward to ${targetBotName}.`
-        : 'Escalated to your human owner (no active superior bot above you).'
+    printResult(res, json, ({ targetBotName, delegation, redirectedToNeedsOwner, message }) =>
+      redirectedToNeedsOwner && message
+        ? message
+        : targetBotName
+          ? `Escalated${delegation ? ` ${delegation.delegationId}` : ''} upward to ${targetBotName}.`
+          : 'Escalated to your human owner (no active superior bot above you).'
     )
   },
 

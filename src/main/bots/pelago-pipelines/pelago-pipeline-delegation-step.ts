@@ -153,7 +153,7 @@ export async function executeDelegationPipelineStep(args: {
     onAbort = () => {
       clearPipelineQuestionsForSession(sessionId)
       void runtime.pelagoOrg?.supervisor
-        ?.closePipelineQuestions(run.runId, 'canceled', 'pipeline_aborted')
+        ?.closePipelineStepQuestions(run.runId, stepExecId, 'canceled', 'pipeline_step_aborted')
         .catch(() => undefined)
       runtime.pelagoPrCi?.untrackForSession(sessionId)
       void requireStructuredHost(runtime)

@@ -132,7 +132,7 @@ export function buildBriefingCardBlocks(args: {
   const mdParts: string[] = []
   const isActiveRoot =
     root.status === 'assigned' || root.status === 'in_progress' || root.status === 'rejected'
-  if (isActiveRoot && root.liveProgress?.note) {
+  if (isActiveRoot && root.liveProgress?.note && root.liveProgress.source !== 'status') {
     mdParts.push(
       `${t('**Now**: ', '**当前进展**：', '**目前進展**：')}${clampBriefingText(scrub(root.liveProgress.note), 240)}`
     )

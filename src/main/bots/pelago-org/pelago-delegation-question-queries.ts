@@ -14,6 +14,10 @@ import {
 } from './pelago-delegation-question-schema'
 
 export {
+  closeOpenQuestionsForPipelineStepRow,
+  listUndeliveredAnsweredQuestionsRow
+} from './pelago-delegation-question-queries-extra'
+export {
   ensureDelegationQuestionMigrations,
   type PelagoDelegationQuestionCreateInput,
   type PelagoDelegationQuestionUpdatePatch
@@ -101,14 +105,15 @@ export function updateDelegationQuestionRow(
   const res = db
     .prepare(
       `UPDATE pelago_delegation_questions SET
-         current_target_bot_id = ?, current_target_session_id = ?, current_delegation_id = ?,
+         asker_session_id = ?, current_target_bot_id = ?, current_target_session_id = ?, current_delegation_id = ?,
          origin_owner_session_id = ?, hop_chain_json = ?, target_assigned_at = ?,
          owner_notified_at = ?, read_external_content = ?, status = ?, answer_text = ?,
-         answered_by_bot_id = ?, answered_at = ?, answer_read_external_content = ?,
+         answered_by_bot_id = ?, answered_at = ?, answer_delivered_at = ?, answer_read_external_content = ?,
          close_reason = ?, updated_at = ?
        WHERE question_id = ?${casClause}`
     )
     .run(
+      patch.askerSessionId !== undefined ? patch.askerSessionId : current.askerSessionId,
       patch.currentTargetBotId !== undefined ? patch.currentTargetBotId : current.currentTargetBotId,
       patch.currentTargetSessionId !== undefined
         ? patch.currentTargetSessionId
@@ -131,6 +136,9 @@ export function updateDelegationQuestionRow(
       patch.answerText !== undefined ? patch.answerText : current.answerText,
       patch.answeredByBotId !== undefined ? patch.answeredByBotId : current.answeredByBotId,
       patch.answeredAt !== undefined ? patch.answeredAt : current.answeredAt,
+      patch.answerDeliveredAt !== undefined
+        ? patch.answerDeliveredAt
+        : (current.answerDeliveredAt ?? null),
       (patch.answerReadExternalContent !== undefined
         ? patch.answerReadExternalContent
         : current.answerReadExternalContent)

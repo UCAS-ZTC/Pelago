@@ -1,4 +1,4 @@
-// Answering delegation questions (upward answers and downward check-in replies) with late-answer & taint guards.
+// Answering delegation questions with deliver-before-answered, fresh-chat replacement, pause deferral, and overlap-safe wait accounting.
 import type { Bot } from '../../../shared/bot-types'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoDelegationQuestionRecord } from '../../../shared/ztc-bots/pelago-delegation-question-contract'
@@ -8,18 +8,17 @@ import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sa
 import {
   hasTurnReadExternalContent,
   markDelegationReadExternalContent,
-  markNextTurnReadExternalContent
+  markTurnReadExternalContent
 } from '../../pelago-direct/pelago-direct-turn-external-reads'
 import {
-  buildAssigneeReplyPrompt,
-  buildDelegationAnswerPrompt,
-  buildQuestionAnswerMessageId
-} from './pelago-delegation-question-prompts'
-import {
-  sendQuestionMessage,
-  withdrawQuestionWakesForHops
-} from './pelago-delegation-question-routing'
+  deliverDownwardReplyToIssuer,
+  deliverUpwardAnswerToAsker,
+  finalizeDelegationWaitWindowIfIdle,
+  resolveQuestionAnswererName
+} from './pelago-delegation-question-answer-delivery'
+import { withdrawQuestionWakesForHops } from './pelago-delegation-question-routing'
 import { untrackOpenPipelineQuestionForSession } from './pelago-delegation-question-session-state'
+import { resolveDelegationQuestionWaiter } from './pelago-delegation-question-waiters'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 import { RECOVERABLE_DELEGATION_STATUSES } from './pelago-delegation-wake'
 
@@ -28,6 +27,11 @@ const RECOVERABLE_SET = new Set<string>(RECOVERABLE_DELEGATION_STATUSES)
 export type AnswerDelegationQuestionResult = {
   ok: boolean
   taskEnded?: boolean
+  alreadyAnswered?: boolean
+  existingAnswerText?: string | null
+  answeredByName?: string | null
+  deliveryFailed?: boolean
+  deferredUntilResumed?: boolean
   question: PelagoDelegationQuestionRecord
   message: string
 }
@@ -58,7 +62,17 @@ export async function answerDelegationQuestion(
     }
   }
   if (question.status === 'answered') {
-    return { ok: false, question, message: 'This question has already been answered.' }
+    const answeredByName = resolveQuestionAnswererName(bots, question.answeredByBotId)
+    return {
+      ok: false,
+      alreadyAnswered: true,
+      existingAnswerText: question.answerText,
+      answeredByName,
+      question,
+      message: question.answerText
+        ? `Someone already answered this (${answeredByName}): ${question.answerText}`
+        : `Someone already answered this (${answeredByName}).`
+    }
   }
 
   let delegation: PelagoDelegationRecord | null = null
@@ -137,13 +151,103 @@ export async function answerDelegationQuestion(
       (input.callerSessionId && hasTurnReadExternalContent(input.callerSessionId))
   )
 
+  // Step 1: Deliver BEFORE marking `answered` so a failed delivery never strands the waiting employee.
+  let answerDeliveredAt: number | null = now
+  let deferredUntilResumed = false
+  let updatedAskerSessionId: string | null = null
+
+  if (question.direction === 'upward') {
+    const askerBot = question.askerBotId
+      ? (bots.find((entry) => entry.id === question.askerBotId) ?? null)
+      : null
+    if (!askerBot) {
+      return {
+        ok: false,
+        deliveryFailed: true,
+        question,
+        message: 'Could not deliver the answer because the asking employee is no longer available.'
+      }
+    }
+    if (askerBot.paused) {
+      // Save the answer with answerDeliveredAt = null so onBotResumed delivers it automatically.
+      answerDeliveredAt = null
+      deferredUntilResumed = true
+    } else {
+      const consumedInTurn = resolveDelegationQuestionWaiter(question.questionId, {
+        kind: 'answered',
+        answerText: safeAnswer,
+        readExternalContent: answerTainted
+      })
+      if (consumedInTurn) {
+        if (answerTainted && question.askerSessionId) {
+          markTurnReadExternalContent(question.askerSessionId)
+        }
+      } else {
+        const answererLabel = input.callerBot?.name ?? PELAGO_OWNER_ORIGIN_LABEL
+        const outcome = await deliverUpwardAnswerToAsker({
+          deps,
+          now,
+          question,
+          delegation,
+          askerBot,
+          answererLabel,
+          answerText: safeAnswer,
+          tainted: answerTainted
+        })
+        if (!outcome.delivered) {
+          return {
+            ok: false,
+            deliveryFailed: true,
+            question,
+            message: `${outcome.error} The question remains open so you can try again.`
+          }
+        }
+        if (outcome.replacedSession && outcome.sessionId) {
+          updatedAskerSessionId = outcome.sessionId
+        }
+      }
+    }
+  } else {
+    const issuerBot = question.askerBotId
+      ? (bots.find((entry) => entry.id === question.askerBotId) ?? null)
+      : null
+    if (issuerBot) {
+      if (issuerBot.paused) {
+        answerDeliveredAt = null
+        deferredUntilResumed = true
+      } else {
+        const assigneeName = input.callerBot?.name ?? question.currentTargetBotId ?? 'Employee'
+        const outcome = await deliverDownwardReplyToIssuer({
+          deps,
+          now,
+          question,
+          issuerBot,
+          assigneeName,
+          replyText: safeAnswer,
+          tainted: answerTainted
+        })
+        if (!outcome.delivered) {
+          return {
+            ok: false,
+            deliveryFailed: true,
+            question,
+            message: `${outcome.error} The question remains open so you can try again.`
+          }
+        }
+      }
+    }
+  }
+
+  // Step 2: Commit `answered` after delivery (or pause deferral) succeeded.
   const answered = await store.updateDelegationQuestion(
     question.questionId,
     {
+      ...(updatedAskerSessionId ? { askerSessionId: updatedAskerSessionId } : {}),
       status: 'answered',
       answerText: safeAnswer,
       answeredByBotId: input.callerBot?.id ?? null,
       answeredAt: now,
+      answerDeliveredAt,
       answerReadExternalContent: answerTainted
     },
     now,
@@ -151,77 +255,38 @@ export async function answerDelegationQuestion(
   )
   if (!answered) {
     const latest = (await store.getDelegationQuestion(question.questionId)) ?? question
+    const alreadyAnswered = latest.status === 'answered'
+    const answeredByName = alreadyAnswered
+      ? resolveQuestionAnswererName(bots, latest.answeredByBotId)
+      : null
     return {
       ok: false,
       taskEnded: latest.status === 'canceled' || latest.status === 'closed',
+      alreadyAnswered,
+      existingAnswerText: alreadyAnswered ? latest.answerText : null,
+      answeredByName,
       question: latest,
-      message:
-        latest.status === 'answered'
-          ? 'This question has already been answered.'
-          : 'This task has already ended; your answer was not sent.'
+      message: alreadyAnswered
+        ? latest.answerText
+          ? `Someone already answered this (${answeredByName}): ${latest.answerText}`
+          : 'Someone already answered this.'
+        : 'This task has already ended; your answer was not sent.'
     }
   }
 
   untrackOpenPipelineQuestionForSession(answered.askerSessionId, answered.questionId)
   await withdrawQuestionWakesForHops(deps, question, bots)
 
-  if (answered.direction === 'upward') {
-    if (delegation) {
-      const waitedMs = Math.max(0, now - answered.createdAt)
-      const nextPausedMs = (delegation.waitingPausedMs ?? 0) + waitedMs
-      const resumed =
-        (await store.updateDelegation(
-          delegation.delegationId,
-          { lastActivityAt: now, stallNotifiedAt: null, waitingPausedMs: nextPausedMs },
-          now,
-          RECOVERABLE_DELEGATION_STATUSES
-        )) ?? delegation
-      await deps.syncDelegationBriefingCard?.(resumed).catch(() => undefined)
-      if (answerTainted) {
-        markDelegationReadExternalContent(delegation.delegationId)
-      }
-    }
-    const askerBot = answered.askerBotId
-      ? bots.find((entry) => entry.id === answered.askerBotId) ?? null
-      : null
-    if (askerBot && !askerBot.paused) {
-      const answererLabel = input.callerBot?.name ?? PELAGO_OWNER_ORIGIN_LABEL
-      const prompt = buildDelegationAnswerPrompt({
-        question: answered,
-        answererLabel,
-        answerText: safeAnswer,
-        tainted: answerTainted
-      })
-      const messageId = buildQuestionAnswerMessageId(answered.questionId, now)
-      const sent = await sendQuestionMessage(deps, askerBot, answered.askerSessionId, prompt, {
-        taskKind: delegation?.routing?.taskKind ?? 'delegation_general',
-        messageId,
-        delivery: 'queue',
-        ...(answerTainted ? { readExternalContent: true } : {})
-      })
-      if (answerTainted && sent.sessionId) {
-        markNextTurnReadExternalContent(sent.sessionId)
-      }
-    }
-  } else {
-    const issuerBot = answered.askerBotId
-      ? bots.find((entry) => entry.id === answered.askerBotId) ?? null
-      : null
-    if (issuerBot && !issuerBot.paused) {
-      const assigneeName = input.callerBot?.name ?? answered.currentTargetBotId ?? 'Employee'
-      const prompt = buildAssigneeReplyPrompt({
-        question: answered,
-        assigneeName,
-        replyText: safeAnswer,
-        tainted: answerTainted
-      })
-      const messageId = buildQuestionAnswerMessageId(answered.questionId, now)
-      await sendQuestionMessage(deps, issuerBot, answered.askerSessionId, prompt, {
-        taskKind: 'report_upward',
-        messageId,
-        delivery: 'queue',
-        ...(answerTainted ? { readExternalContent: true } : {})
-      })
+  if (answered.direction === 'upward' && delegation) {
+    const resumed = await finalizeDelegationWaitWindowIfIdle(
+      deps,
+      delegation,
+      now,
+      updatedAskerSessionId ? { assigneeSessionId: updatedAskerSessionId } : undefined
+    )
+    await deps.syncDelegationBriefingCard?.(resumed).catch(() => undefined)
+    if (answerTainted) {
+      markDelegationReadExternalContent(delegation.delegationId)
     }
   }
 
@@ -237,11 +302,14 @@ export async function answerDelegationQuestion(
       pipelineRunId: answered.pipelineRunId,
       direction: answered.direction
     },
-    result: { ok: true, status: 'answered' }
+    result: { ok: true, status: 'answered', deferredUntilResumed }
   })
   return {
     ok: true,
+    ...(deferredUntilResumed ? { deferredUntilResumed: true } : {}),
     question: answered,
-    message: 'Answer delivered. The employee will continue from where they paused.'
+    message: deferredUntilResumed
+      ? 'Answer saved. The employee is currently paused and will receive it automatically when resumed.'
+      : 'Answer delivered. The employee will continue from where they paused.'
   }
 }

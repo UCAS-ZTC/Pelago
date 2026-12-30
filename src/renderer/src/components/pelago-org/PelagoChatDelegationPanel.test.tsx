@@ -132,9 +132,10 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('PelagoChatDelegationPanel & PelagoNeedsYouQuestionRow', () => {
-  it('renders owner questions with clickable options, external-content badge, and task progress card without leaking raw IDs in main text', async () => {
+  it('renders owner questions with clickable options, external-content badge, and expandable task progress card without leaking raw IDs in main text', async () => {
     mocks.questions = [sampleQuestion({ readExternalContent: true })]
-    mocks.delegations = [sampleDelegation()]
+    // Distinct delegationId so the active task card is not deduplicated with the expanded question card.
+    mocks.delegations = [sampleDelegation({ delegationId: 'D-2233445566778899' })]
 
     const { container } = render(
       <PelagoChatDelegationPanel sessionId="chat-owner-1" target={{ kind: 'local' }} />
@@ -143,6 +144,12 @@ describe('PelagoChatDelegationPanel & PelagoNeedsYouQuestionRow', () => {
     expect(container.textContent).toContain('Analyst asks')
     expect(container.textContent).toContain('Should the sheet show USD or RMB?')
     expect(container.textContent).toContain('Includes external content')
+
+    // Expand the collapsed tasks summary row to verify active task progress details.
+    const toggle = container.querySelector('[data-pelago-chat-tasks-toggle]')
+    expect(toggle).toBeTruthy()
+    fireEvent.click(toggle!)
+
     expect(container.textContent).toContain('Writing pricing-summary.xlsx')
     expect(container.textContent).not.toContain('escalated')
     expect(container.textContent).not.toContain('stalled')
@@ -152,7 +159,7 @@ describe('PelagoChatDelegationPanel & PelagoNeedsYouQuestionRow', () => {
     const clone = container.cloneNode(true) as HTMLElement
     clone.querySelectorAll('details').forEach((el) => el.remove())
     expect(clone.textContent).not.toContain('Q-1122334455667788')
-    expect(clone.textContent).not.toContain('D-aabbccdd11223344')
+    expect(clone.textContent).not.toContain('D-2233445566778899')
 
     // Clicking an option button submits the answer immediately.
     fireEvent.click(screen.getByRole('button', { name: 'RMB' }))

@@ -73,7 +73,10 @@ export async function sweepStalledPelagoDelegations(
         await store.touchDelegationActivity(candidate.delegationId, now)
         return
       }
-      const elapsedMin = Math.max(1, Math.round((now - candidate.lastActivityAt) / 60_000))
+      const elapsedMin = Math.max(
+        1,
+        Math.round((now - candidate.lastActivityAt - (candidate.waitingPausedMs ?? 0)) / 60_000)
+      )
       const stallErr = `No progress for ${elapsedMin} minutes (timeout ${Math.round(candidate.timeoutMs / 60_000)}m).`
       const assignee = deps.listBots().find((b) => b.id === candidate.assigneeBotId) ?? null
       if (assignee && !assignee.paused && deps.resolveDelegationRetry) {

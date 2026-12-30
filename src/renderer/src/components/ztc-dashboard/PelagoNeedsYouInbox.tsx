@@ -60,6 +60,7 @@ export function PelagoNeedsYouInbox({
   onRefreshOrg: () => Promise<void>
 }): React.JSX.Element {
   const t = useTranslate()
+  const botNameById = useMemo(() => new Map(bots.map((b) => [b.id, b.name])), [bots])
   const { items, dashboardCards, refreshBotItems } = usePelagoNeedsYouInbox({ hostId, target, bots, orgState })
   const triageLocal = usePelagoTriageLocalState()
   const partitioned = useMemo(
@@ -263,6 +264,7 @@ export function PelagoNeedsYouInbox({
               question={item.question}
               title={item.title}
               subtitle={item.subtitle}
+              botNameById={botNameById}
               selected={idx === safeIdx}
               busy={busyIds.has(item.id)}
               onFocusRow={() => setSelectedIdx(idx)}

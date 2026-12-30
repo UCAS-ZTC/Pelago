@@ -187,7 +187,9 @@ export const PELAGO_DELEGATION_METHODS = [
         return {
           targetBotId: outcome.targetBot?.id ?? null,
           targetBotName: outcome.targetBot?.name ?? null,
-          delegation: outcome.delegation
+          delegation: outcome.delegation,
+          ...(outcome.redirectedToNeedsOwner ? { redirectedToNeedsOwner: true } : {}),
+          ...(outcome.message ? { message: outcome.message } : {})
         }
       } catch (error) {
         throw new InvalidArgumentError(error instanceof Error ? error.message : String(error))
