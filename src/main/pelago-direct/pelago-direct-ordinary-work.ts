@@ -4,6 +4,7 @@ import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-sc
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { commandReadings, type CommandReading } from './pelago-direct-command-words'
+import { onlyLooksWhereItIs } from './pelago-direct-where-am-i'
 import { needsSingleApprovalForReadings } from './pelago-direct-matter-scope'
 import { pathInFolders } from './pelago-direct-path-in-folders'
 import type { DirectReadScope } from './pelago-direct-plain-read'
@@ -108,7 +109,9 @@ export function assessOrdinaryWorkShellCommand(
   }
   const readings = commandReadings(trimmed)
   let assessment: OrdinaryWorkShellAssessment
-  if (needsSingleApprovalForReadings(readings, scope, scope.cwd)) {
+  if (onlyLooksWhereItIs(trimmed)) {
+    assessment = { status: 'ordinary', pins: [] }
+  } else if (needsSingleApprovalForReadings(readings, scope, scope.cwd)) {
     assessment = { status: 'sensitive', reason: 'single_approval' }
   } else if (invokesPelagoCli(readings)) {
     assessment = { status: 'not_eligible' }
