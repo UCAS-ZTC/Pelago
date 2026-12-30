@@ -398,7 +398,10 @@ it('wakes on a proven exit when the journal detail read fails and leaves an expl
     { turnOutcome: 'interruption', dispatchId: worker.dispatch.id }
   ])
   await worker.resume()
-  await worker.lifetime.stopAgent(SESSION, { recorded: 'user-stop' })
+  // In the chat's lane, as the app's own Stop is: outside it, a message still being handed over starts the agent again.
+  await worker.current.host.serialize(SESSION, () =>
+    worker.lifetime.stopAgent(SESSION, { recorded: 'user-stop' })
+  )
   expect(worker.project()).toMatchObject({
     liveness: { verdict: 'exited' },
     attention: { requiresAction: false },
