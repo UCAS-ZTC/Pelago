@@ -125,6 +125,7 @@ export class PelagoDelegationSupervisor {
             departments,
             resolveReadScope: this.deps.resolveIssuerReadScope,
             explicitValidated: validatedShared,
+            passesOnOwnerNamed: true,
             readonlyAllowedFiles: input.readonlyAllowedFiles
           })
         : null

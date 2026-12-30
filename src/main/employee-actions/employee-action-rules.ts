@@ -16,8 +16,6 @@ import {
 } from '../pelago-direct/pelago-direct-own-cli-read'
 import { countingReason } from '../pelago-direct/pelago-direct-count-command'
 import { ownFileMove } from '../pelago-direct/pelago-direct-own-file-moves'
-import { ownFilesOfPatternDelete } from '../pelago-direct/pelago-direct-own-pattern-delete'
-import { ownFilesOfScriptDelete } from '../pelago-direct/pelago-direct-script-delete'
 import { isPureCalculation, nodeSumRedirectReason } from '../pelago-direct/pelago-direct-pure-calculation'
 import { readOnlyPythonCommandOpens } from '../pelago-direct/pelago-direct-python-fs-check'
 import { formatAllowedFoldersRefusal } from '../pelago-direct/pelago-direct-path-refusal'
@@ -26,10 +24,10 @@ import { publicWebShellRedirectReason } from '../pelago-direct/pelago-direct-pub
 import type { PelagoDirectPermissionMode } from '../pelago-direct/pelago-direct-tool-definitions'
 import { classifyDirectToolPolicy } from '../pelago-direct/pelago-direct-tool-policy'
 import type { EmployeeAction } from './employee-action'
+import { ownDeletesOf } from './employee-own-deletes'
 import { mcpMetaForEmployeeTool } from './employee-action-mcp-meta'
 import { resolveOwnShellFileWrite } from './employee-shell-file-write'
 import {
-  deletedOwnFiles,
   filteredOwnViewOpens,
   hostGovernedCommand,
   lookAtCompanyData,
@@ -214,27 +212,14 @@ function judgeCommand(
   if (hint) {
     return [{ answer: 'refuse', reason: hint }]
   }
-  const scriptDelete = ownFilesOfScriptDelete(command, action.cwd, scope)
-  const deleted =
-    ownFilesOfPatternDelete(command, action.cwd, scope) ??
-    deletedOwnFiles(command, action.cwd, scope) ??
-    scriptDelete?.files ??
-    null
+  const deleted = ownDeletesOf(command, action.cwd, scope)
   if (deleted) {
-    if (deleted.length === 0) {
-      const folder = pathInFolders(action.cwd ?? '.', scope.launchDirectory ?? '', [scope.launchDirectory ?? ''])
-      const opens = scriptDelete
-        ? [...new Set([...(folder ? [folder] : []), ...scriptDelete.opens])]
-        : folder
-          ? [folder]
-          : []
-      return folder ? [{ answer: 'pass', opens }] : [asItIs]
+    const looksToo: EmployeeActionVerdict[] = deleted.opens.length > 0 ? [{ answer: 'pass', opens: deleted.opens }] : []
+    if (deleted.files.length > 0) {
+      return [...judgePaths(deleted.files, 'delete_file', scope), ...looksToo]
     }
-    const deleteVerdicts = judgePaths(deleted, 'delete_file', scope)
-    const extraReads = scriptDelete?.opens.filter((p) => !deleted.includes(p)) ?? []
-    return extraReads.length > 0
-      ? [...deleteVerdicts, { answer: 'pass', opens: extraReads }]
-      : deleteVerdicts
+    const folder = pathInFolders(action.cwd ?? '.', scope.launchDirectory ?? '', [scope.launchDirectory ?? ''])
+    return folder ? [{ answer: 'pass', opens: [folder] }, ...looksToo] : [asItIs]
   }
   const isElsewhere =
     action.cwd !== undefined &&

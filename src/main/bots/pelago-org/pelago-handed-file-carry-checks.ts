@@ -142,6 +142,41 @@ export async function probePathKind(candidate: string): Promise<'file' | 'dir' |
   }
 }
 
+const MAX_PATH_PROBES = 400
+
+/** A long text full of numbers (`3.5`) looks like many file names: each is looked up once, and only so many. */
+export function createPathKindProbe(): typeof probePathKind {
+  const seen = new Map<string, ReturnType<typeof probePathKind>>()
+  return (candidate) => {
+    const known = seen.get(candidate)
+    if (known) {
+      return known
+    }
+    if (seen.size >= MAX_PATH_PROBES) {
+      return Promise.resolve('missing')
+    }
+    const found = probePathKind(candidate)
+    seen.set(candidate, found)
+    return found
+  }
+}
+
+/** The owner's own file stays where it is: whoever gets the task works on that file, not on a copy beside it. */
+export function isOwnerNamedForIssuer(
+  issuerScope: IssuerSharedFileReadScope,
+  absPath: string
+): boolean {
+  const target = resolve(windowsFsPath(absPath))
+  const named = issuerScope.ownerNamedPlaces
+  return Boolean(
+    named?.dirs.some((dir) => isDescendantOrEqual(target, resolve(windowsFsPath(dir)))) ||
+      named?.files.some(
+        (file) =>
+          dedupePathKeyForCarry(resolve(windowsFsPath(file))) === dedupePathKeyForCarry(target)
+      )
+  )
+}
+
 export async function canAssigneeReadPath(
   assigneeScope: IssuerSharedFileReadScope | null,
   absPath: string

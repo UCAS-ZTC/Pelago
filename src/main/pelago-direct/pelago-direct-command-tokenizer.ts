@@ -25,7 +25,7 @@ const FORBIDDEN_UNQUOTED_CHARS_RE =
 // Windows cmd.exe metacharacters dangerous even inside quotes during `.cmd` `%*` reparsing.
 const FORBIDDEN_QUOTED_CMD_METACHARS_RE = /[&|<>^!]/
 const CMD_PERCENT_FOLLOW_RE = /[A-Za-z0-9_~*:%]/
-const GIT_FORMAT_QUOTE_PREFIX_RE = /^--(?:format=|pretty=t?format:)$/
+const GIT_FORMAT_QUOTE_PREFIX_RE = /^--(?:format=|pretty=t?format:|date=format(?:-local)?:)$/
 const CMD_ENV_PAIR_RE = /%[A-Za-z0-9_]+%/
 
 export function tokenizeStrictSingleCommand(
@@ -55,6 +55,7 @@ export function tokenizeStrictSingleCommand(
       current.startsWith('--format=') ||
       current.startsWith('--pretty=format:') ||
       current.startsWith('--pretty=tformat:') ||
+      current.startsWith('--date=format') ||
       tokens.at(-1)?.text === '--format' ||
       tokens.at(-1)?.text === '--pretty')
 

@@ -291,6 +291,12 @@ describe('End-to-end acceptance: owner-named places, approve-once persistence, d
     for (const cmd of script3) {
       const before = bench.sheets.length
       const out = await bench.askDirect('run_shell', { command: cmd })
+      if (cmd.startsWith('curl ')) {
+        // Only the page is wanted, and Pelago's own reader brings it.
+        expect(out).toBe('refused')
+        expect(bench.sheets.length).toBe(before)
+        continue
+      }
       expect(out, `script must ask: ${cmd}`).toBe('sheet')
       expect(bench.sheets.length).toBe(before + 1)
       expect(bench.sheetDetails.at(-1)?.impactSummary).toContain('web_fetch')

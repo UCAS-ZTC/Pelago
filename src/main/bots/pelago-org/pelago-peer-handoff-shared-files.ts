@@ -194,6 +194,8 @@ export async function prepareAndStageReworkCarriedFiles(args: {
   const plan = await prepareHandedWorkAutoCarry({
     fields: { feedback: args.feedback },
     issuerBot: args.callerBot,
+    issuerSessionId: args.record.issuerSessionId,
+    passesOnOwnerNamed: true,
     assigneeBot: args.assignee,
     botsRoot: args.deps.botsRoot,
     bots: args.deps.listBots(),

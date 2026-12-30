@@ -22,9 +22,10 @@ import {
   formatSkippedSharedFilesNote,
   isBotIdentityOrMemoryPath,
   isInsideAssigneeKnownFolders,
+  isOwnerNamedForIssuer,
   isSensitiveCarryTargetPath,
   normalizeForPlatformFs,
-  probePathKind,
+  createPathKindProbe,
   resolveFallbackBotReadScope,
   resolveOwnerAbsoluteSource
 } from './pelago-handed-file-carry-checks'
@@ -98,6 +99,8 @@ export async function prepareHandedWorkAutoCarry<K extends string>(args: {
   explicitValidated?: readonly ValidatedSharedFileSource[]
   existingStaged?: readonly PelagoDelegationSharedFile[]
   readonlyAllowedFiles?: readonly string[]
+  /** A task passes on what the owner named; a message between colleagues does not. */
+  passesOnOwnerNamed?: boolean
 }): Promise<HandedAutoCarryPlan<K>> {
   const resolvedRoot = resolveOptionalBotsRoot(args.botsRoot)
   const bots = args.bots ?? []
@@ -229,6 +232,7 @@ export async function prepareHandedWorkAutoCarry<K extends string>(args: {
       spanCanonical.set(span, canKey)
       return
     }
+    if (args.passesOnOwnerNamed && isOwnerNamedForIssuer(issuerScope, canonical)) { return }
     if (await canAssigneeReadPath(assigneeScope, targetPath)) { return }
     let sizeBytes: number
     try {
@@ -258,12 +262,13 @@ export async function prepareHandedWorkAutoCarry<K extends string>(args: {
     })
   }
 
+  const pathKind = createPathKindProbe()
   for (const key of keys) {
     const text = args.fields[key]
     if (!text) { spansByField.set(key, []); continue }
     const spans = await extractFileRefSpansFromText(text, {
       issuerHome,
-      pathKind: probePathKind,
+      pathKind,
       issuerHomeFileNames
     })
     spansByField.set(key, spans)

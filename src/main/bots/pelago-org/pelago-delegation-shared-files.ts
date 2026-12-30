@@ -44,6 +44,8 @@ const WINDOWS_RESERVED_BASENAME_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\
 export type IssuerSharedFileReadScope = DirectReadScope & {
   launchDirectory: string
   readonlyAllowedFiles?: readonly string[]
+  /** What the owner named in the issuer's chat: a task that names it too opens it for whoever does the task. */
+  ownerNamedPlaces?: { dirs: readonly string[]; files: readonly string[] }
 }
 
 export type ValidatedSharedFileSource = {
