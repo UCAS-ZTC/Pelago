@@ -143,7 +143,6 @@ export async function streamDirectIteration(params: {
     }
   }
 
-  let streamInterruptedByThrow = false
   try {
     for await (const ev of iterateStreamEventsWithWatchdog({
       events: stream.events,
@@ -268,9 +267,6 @@ export async function streamDirectIteration(params: {
         streamErrorCode = ev.code?.trim() || undefined
       }
     }
-  } catch (err) {
-    streamInterruptedByThrow = true
-    throw err
   } finally {
     if (trailingTimer !== null) {
       clearTimeout(trailingTimer)
@@ -281,11 +277,8 @@ export async function streamDirectIteration(params: {
       sink.appendItem(thinkIdentity, makeThinkBody(thinking, 'completed', now), { turnScope })
     }
     if (msgSeeded || (text.length > 0 && !streamError)) {
-      const finalText =
-        streamError || streamInterruptedByThrow
-          ? `${text.trimEnd()}\n\n[Stream interrupted before completion]`
-          : text
-      sink.appendItem(msgIdentity, makeMsgBody(finalText, 'completed', now), { turnScope })
+      // A cut answer goes on in the next row, or an error row says that it ended here.
+      sink.appendItem(msgIdentity, makeMsgBody(text, 'completed', now), { turnScope })
     }
     liveRows.dispose()
     if (thinkSeeded || msgSeeded || text.length > 0) {

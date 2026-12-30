@@ -205,7 +205,7 @@ export async function runPelagoDirectTurnLoop(
           messageCount: dispatchedMessageCount, estimatedTotalTokens: dispatchedHeuristicTokens
         })
         if (params.signal.aborted) { return interrupted(iteration) }
-        if (await resetRetry.retryAfter(error, iteration < effectiveMaxIterations)) { continue }
+        if (await resetRetry.retryAfter(error, iteration < effectiveMaxIterations, messages)) { continue }
         return failed(iteration, scrubDirectToolText(error instanceof Error ? error.message : 'Upstream stream interrupted.', secrets))
       }
       const iterUsage = stream.getUsage()
@@ -220,7 +220,7 @@ export async function runPelagoDirectTurnLoop(
       return interrupted(iteration)
     }
     if (iterOut.streamError) {
-      if (await resetRetry.retryAfter(`${iterOut.streamErrorCode ?? ''} ${iterOut.streamError}`, iteration < effectiveMaxIterations)) { continue }
+      if (await resetRetry.retryAfter(`${iterOut.streamErrorCode ?? ''} ${iterOut.streamError}`, iteration < effectiveMaxIterations, messages)) { continue }
       const errOutcome = await handleDirectSseStreamError({
         params,
         iterOut,

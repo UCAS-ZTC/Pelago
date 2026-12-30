@@ -373,6 +373,17 @@ describe('busy model service retry notice', () => {
   })
 })
 
+describe('cut answer notice', () => {
+  it('says in the chat language that the answer goes on', () => {
+    expect(
+      localizePelagoDirectTurnNotice(
+        'Model connection dropped in the middle of the reply; trying again (1/2).',
+        makeTranslator(zhOverlay) as never
+      )
+    ).toBe('模型连接在回复中途断开，正在接着往下说（1/2）。')
+  })
+})
+
 describe('model stand-in notice', () => {
   it('names both models in the chat language', () => {
     expect(

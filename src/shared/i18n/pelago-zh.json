@@ -8320,7 +8320,8 @@
       "visionProbeChecking": "正在确认这个模型能不能看图…",
       "visionProbeUnsupported": "这个模型看不了图片，已用文字说明代替。可以换一个能看图的模型。",
       "showApprovalCommand": "查看命令",
-      "hideApprovalCommand": "收起命令"
+      "hideApprovalCommand": "收起命令",
+      "streamCutRetry": "模型连接在回复中途断开，正在接着往下说（{{attempt}}/{{total}}）。"
     },
     "modelFabric": {
       "title": "模型路由中心：已接入的 AI 模型",

@@ -19,6 +19,8 @@ const APPROVAL_WAIT_A2A_RE =
   /^Waiting for Founder approval before delegating to external A2A peer "(.+?)"(?: \((.+?)\))?\. Check Home Briefing, Org Governance, or IM\.$/
 const STREAM_RESET_RETRY_RE =
   /^Model connection dropped before a reply arrived; trying again \((\d+)\/(\d+)\)\.$/
+const STREAM_CUT_RETRY_RE =
+  /^Model connection dropped in the middle of the reply; trying again \((\d+)\/(\d+)\)\.$/
 const SERVICE_BUSY_RETRY_RE =
   /^The model service is busy \(HTTP (\d+)\); trying again \((\d+)\/(\d+)\)\.$/
 const MODEL_FALLBACK_RE =
@@ -204,6 +206,14 @@ export function localizePelagoDirectTurnNotice(
       'pelago.direct.streamResetRetry',
       'Model connection dropped before a reply arrived; trying again ({{attempt}}/{{total}}).',
       { attempt: resetRetry[1], total: resetRetry[2] }
+    )
+  }
+  const cutRetry = STREAM_CUT_RETRY_RE.exec(trimmed)
+  if (cutRetry?.[1] && cutRetry[2]) {
+    return t(
+      'pelago.direct.streamCutRetry',
+      'The model connection dropped in the middle of the reply; going on from there ({{attempt}}/{{total}}).',
+      { attempt: cutRetry[1], total: cutRetry[2] }
     )
   }
   const busyRetry = SERVICE_BUSY_RETRY_RE.exec(trimmed)

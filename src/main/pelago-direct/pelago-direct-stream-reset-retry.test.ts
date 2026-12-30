@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ModelFabricInProcessError } from '../model-fabric/model-fabric-inprocess-body'
 import { UpstreamStreamResetError } from '../model-fabric/model-fabric-sse-stall-watch'
+import type { ModelFabricIrMessage } from '../model-fabric/model-fabric-ir-types'
 import type { ModelFabricStreamEvent } from '../model-fabric/model-fabric-stream-ir-types'
 import { createDirectStreamResetRetry } from './pelago-direct-stream-reset-retry'
 
@@ -43,7 +44,7 @@ describe('retry after a dropped model connection', () => {
     const results: boolean[] = []
     for (let i = 0; i < 3; i += 1) {
       await play(retry, [START])
-      results.push(await retry.retryAfter(reset, true))
+      results.push(await retry.retryAfter(reset, true, []))
     }
     expect(results).toEqual([true, true, false])
     expect(emitNotice.mock.calls.map(([text]) => text)).toEqual([
@@ -55,15 +56,40 @@ describe('retry after a dropped model connection', () => {
   it('asks again when it broke off in a tool call, which never ran', async () => {
     const { retry } = setup()
     await play(retry, HALF_A_TOOL_CALL)
-    expect(await retry.retryAfter(reset, true)).toBe(true)
+    expect(await retry.retryAfter(reset, true, [])).toBe(true)
   })
 
-  it('never repeats a call whose answer was being shown, but may retry the next call', async () => {
+  it('goes on behind the words that were shown, and repeats the question when there were none', async () => {
+    const { retry, emitNotice } = setup()
+    const messages: ModelFabricIrMessage[] = []
+    await play(retry, [START, TEXT])
+    expect(await retry.retryAfter(reset, true, messages)).toBe(true)
+    expect(messages.map(({ role }) => role)).toEqual(['assistant', 'user'])
+    expect(messages[0]!.parts).toEqual([{ kind: 'text', text: (TEXT as { text: string }).text }])
+    expect(JSON.stringify(messages[1])).toContain('Go on exactly where it stopped')
+    expect(emitNotice).toHaveBeenCalledWith('Model connection dropped in the middle of the reply; trying again (1/2).')
+    await play(retry, [])
+    expect(await retry.retryAfter(reset, true, messages)).toBe(true)
+    expect(messages).toHaveLength(2)
+    await play(retry, [START, TEXT])
+    expect(await retry.retryAfter(reset, true, messages)).toBe(false)
+  })
+
+  it.each([
+    'Qoder: connection lost mid-reply (the plugin host quit: signal: terminated)',
+    'overloaded_error Overloaded',
+    'The connection was reset by the server.',
+    'Upstream stream idle timeout: no content/thinking/tool deltas for 180000ms.'
+  ])('knows a lost connection in the words of the service: %s', async (text) => {
     const { retry } = setup()
     await play(retry, [START, TEXT])
-    expect(await retry.retryAfter(reset, true)).toBe(false)
-    await play(retry, [])
-    expect(await retry.retryAfter(reset, true)).toBe(true)
+    expect(await retry.retryAfter(text, true, [])).toBe(true)
+  })
+
+  it.each(['content policy violation', 'context_length_exceeded', 'invalid api key'])('leaves %s alone', async (text) => {
+    const { retry } = setup()
+    await play(retry, [START, TEXT])
+    expect(await retry.retryAfter(text, true, [])).toBe(false)
   })
 
   it('asks again when a gateway in front of the model fails, sharing the two tries of the turn', async () => {
@@ -78,7 +104,7 @@ describe('retry after a dropped model connection', () => {
     expect(await busy(502)).toBe(true)
     expect(emitNotice).toHaveBeenCalledWith(expect.stringContaining('HTTP 502'))
     await play(retry, [])
-    expect(await retry.retryAfter(reset, true)).toBe(true)
+    expect(await retry.retryAfter(reset, true, [])).toBe(true)
     expect(await busy(504)).toBe(false)
   })
 
@@ -105,10 +131,10 @@ describe('retry after a dropped model connection', () => {
   })
 
   it('leaves other errors, the last iteration, and stopped turns alone', async () => {
-    expect(await setup().retry.retryAfter(new Error('401 bad key'), true)).toBe(false)
-    expect(await setup().retry.retryAfter(reset, false)).toBe(false)
+    expect(await setup().retry.retryAfter(new Error('401 bad key'), true, [])).toBe(false)
+    expect(await setup().retry.retryAfter(reset, false, [])).toBe(false)
     const stopped = new AbortController()
     stopped.abort()
-    expect(await setup(stopped.signal).retry.retryAfter(reset, true)).toBe(false)
+    expect(await setup(stopped.signal).retry.retryAfter(reset, true, [])).toBe(false)
   })
 })

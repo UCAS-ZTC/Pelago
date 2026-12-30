@@ -4669,7 +4669,8 @@
       "visionProbeChecking": "Checking if this model can read images…",
       "visionProbeUnsupported": "This model can't read images, so a text description was used instead. You can switch to a model that supports images.",
       "showApprovalCommand": "View command",
-      "hideApprovalCommand": "Hide command"
+      "hideApprovalCommand": "Hide command",
+      "streamCutRetry": "The model connection dropped in the middle of the reply; going on from there ({{attempt}}/{{total}})."
     },
     "modelFabric": {
       "title": "Model Routing Center: your AI models",
