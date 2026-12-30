@@ -89,6 +89,14 @@ const ACTIONS: readonly Action[] = [
     RUNS,
     'the command brings its own sheet'
   ]),
+  command('pelago bot doc edit --file draft.docx --changes notes.md', ['runs', 'runs', 'sheet'], [
+    RUNS,
+    'the command brings its own sheet in strict mode'
+  ]),
+  command('pelago bot doc edit --file draft.docx --changes .env', REFUSED, [
+    REFUSED,
+    'a secret changes file is refused directly'
+  ]),
   // Plain looks
   command('git status', RUNS),
   command('git log --oneline', RUNS),

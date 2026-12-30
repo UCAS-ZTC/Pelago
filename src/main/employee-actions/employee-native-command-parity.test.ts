@@ -61,6 +61,11 @@ const SAMPLES: Readonly<Record<string, ParitySample>> = {
     cliCommand: (home) =>
       `pelago bot doc write --file "${join(home, 'doc.docx')}" --from "${join(home, 'notes.md')}"`
   },
+  edit_document: {
+    nativeArgs: { path: 'doc.docx', changes: [{ replace: 'Hi', with: 'Hello' }] },
+    cliCommand: (home) =>
+      `pelago bot doc edit --file "${join(home, 'doc.docx')}" --changes "${join(home, 'plan.json')}"`
+  },
   create_spreadsheet: {
     nativeArgs: { path: 'sheet.xlsx', sheets: [] },
     cliCommand: (home) =>

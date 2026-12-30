@@ -5,6 +5,7 @@ import type { PdfOutlineItem, PdfPageLineRange } from '../google/google-pdf-text
 import {
   formatDocxLayoutSummary,
   formatDocxPageSummary,
+  formatDocxPicturesLine,
   formatDocxStatsLine,
   type DocxMetrics
 } from './pelago-docx-format'
@@ -227,6 +228,12 @@ export function formatDocxDocumentMap(args: {
     `[Document Map · DOCX] ${args.label} — ${args.totalLines} extracted line(s)${layoutPart}`
   ]
   if (args.metrics) {
+    const picturesLine = args.metrics.pictures?.length
+      ? formatDocxPicturesLine(args.metrics.pictures)
+      : ''
+    if (picturesLine) {
+      lines.push(picturesLine)
+    }
     lines.push(
       `Pages: ${formatDocxPageSummary(args.metrics)}`,
       `Stats: ${formatDocxStatsLine(args.metrics)}`

@@ -1,4 +1,7 @@
 // Types and human-readable formatters for Word (.docx) page count and document structure stats.
+import { formatDocxPicturesLine, type DocxPictureSummary } from './pelago-docx-picture-scan'
+
+export { formatDocxPicturesLine, type DocxPictureSummary }
 
 export type DocxPageCountInfo =
   | { kind: 'exact'; pages: number; source: 'word_app_xml' }
@@ -36,6 +39,7 @@ export type DocxMetrics = {
   tables: number
   tableRows: number
   images: number
+  pictures?: readonly DocxPictureSummary[]
   explicitPageBreaks: number
   layout: DocxLayoutSummary
   pages: DocxPageCountInfo

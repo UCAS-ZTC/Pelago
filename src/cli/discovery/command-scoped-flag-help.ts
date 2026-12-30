@@ -37,6 +37,11 @@ const SKILLS_FORCE_FLAG_HELP =
   '--force                Replace skipped copies where possible, moving each to ~/.agents/.orca-skill-backups first.'
 
 const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
+  'bot doc edit': {
+    file: '--file <path>          Existing .docx or .xlsx file to edit',
+    changes: '--changes <path>       JSON file containing the ordered list of changes',
+    'save-as': '--save-as <path>       Optional output path (omit to edit --file in place)'
+  },
   'bot item add': {
     title: BOT_ITEM_TITLE_HELP,
     for: '--for bot:<name>       Make the item for another bot'

@@ -32,7 +32,8 @@ import {
 } from '../pelago-presentations/pelago-presentation-direct-tools'
 import {
   execDirectCreateDocument,
-  execDirectCreateSpreadsheet
+  execDirectCreateSpreadsheet,
+  execDirectEditDocument
 } from '../pelago-office-files/pelago-office-direct-tools'
 import { officeToolInsteadOfText } from './pelago-direct-file-write-tools'
 import { memoryRewriteRefusal } from './pelago-direct-own-memory-guard'
@@ -254,6 +255,7 @@ const DIRECT_SANDBOXED_TOOL_EXECUTORS = {
   generate_presentation: (args, ctx) => execDirectGeneratePresentation(args, ctx),
   verify_presentation: (args, ctx) => execDirectVerifyPresentation(args, ctx),
   create_document: (args, ctx) => execDirectCreateDocument(args, ctx),
+  edit_document: (args, ctx) => execDirectEditDocument(args, ctx),
   create_spreadsheet: (args, ctx) => execDirectCreateSpreadsheet(args, ctx),
   web_search: (args, ctx, secrets) => execDirectWebSearch(args, ctx, secrets),
   web_fetch: (args, ctx, secrets) => execDirectWebFetch(args, ctx, secrets),

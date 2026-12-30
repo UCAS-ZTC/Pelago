@@ -29,6 +29,7 @@ const TOOL_COMMANDS: ReadonlyMap<string, GovernedFlagSpec> = new Map([
   ['server copy', spec('server upload download to from')],
   ['doc read', spec('file start-page end-page sheet-name start-line end-line', 'outline-only')],
   ['doc write', spec('file from title')],
+  ['doc edit', spec('file changes save-as')],
   ['doc check', spec('file artifacts sources', 'visual-qa')],
   ['email draft', spec('to cc subject body from in-reply-to source-email-id')],
   ['a2a list', spec('refresh')],

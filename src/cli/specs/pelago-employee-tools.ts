@@ -109,6 +109,16 @@ export const PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS: CommandSpec[] = [
     ]
   ),
   spec(
+    'doc edit',
+    'Edit an existing Word (.docx) or Excel (.xlsx) file in place, or save to a new path with --save-as; the ending of --file decides which',
+    '--file <x.docx|x.xlsx> --changes <changes.json> [--save-as <out.docx|out.xlsx>] ',
+    'file changes save-as',
+    [],
+    [
+      'Word (.docx): --changes is a JSON array applied in order (all validated before writing once; untouched parts stay byte-identical): {"replace":"old","with":"new","all":true?} (cross-run, preserves style, **bold** allowed), {"delete":"unique text"} (paragraph or table row), {"insert_after":"unique text"|"start"|"end","markdown":"..."}, {"picture":1|"name/alt","width":"7cm"|"height":"5cm"|"replace_with":"img.jpg"|"delete":true}, {"layout":{font_size,line_spacing,space_after,first_line_indent,align,heading_align,margins,page,header,footer,page_numbers}}. Check picture numbers and sizes with bot doc read first.'
+    ]
+  ),
+  spec(
     'doc check',
     'Check a PowerPoint file: is it whole, what stands on each slide, and verify numbers against sources',
     '--file <x.pptx> [--artifacts <id1,id2>] [--sources <file1,file2>] [--visual-qa] ',

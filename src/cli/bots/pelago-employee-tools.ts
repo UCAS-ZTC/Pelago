@@ -21,6 +21,11 @@ const OFFICE_TOOLS: ReadonlyMap<string, readonly [PelagoEmployeeTool, 'path' | '
     ['.pptx', ['generate_presentation', 'output_path']]
   ])
 
+/** Extension -> native tool dispatch table for `pelago bot doc edit`; `.xlsx` hooks in here. */
+export const OFFICE_EDIT_TOOLS = new Map<string, PelagoEmployeeTool>([
+  ['.docx', 'edit_document']
+])
+
 const DECISIONS: ReadonlyMap<string, string> = new Map([
   ['approve', 'approve'],
   ['reject', 'reject'],
@@ -139,6 +144,35 @@ export const PELAGO_EMPLOYEE_TOOL_HANDLERS: Record<string, CommandHandler> = {
       [pathArgument]: resolve(context.cwd, file),
       ...(tool === 'create_document' ? { title: text(flags, 'title') } : {})
     })
+  },
+  'bot doc edit': async (context) => {
+    const { cwd, flags } = context
+    const file = required(flags, 'file')
+    const ext = /\.[a-z]+$/i.exec(file)?.[0].toLowerCase() ?? ''
+    if (ext === '.docm' || ext === '.xlsm') {
+      throw invalid(
+        `Macro-enabled files (${ext}) cannot be edited safely. Save as ${ext === '.docm' ? '.docx' : '.xlsx'} first.`
+      )
+    }
+    const tool = OFFICE_EDIT_TOOLS.get(ext)
+    if (!tool) {
+      throw invalid(
+        ext === '.xlsx'
+          ? 'Editing .xlsx files via bot doc edit is not wired yet.'
+          : '--file must end in .docx or .xlsx.'
+      )
+    }
+    required(flags, 'changes')
+    const saveAs = text(flags, 'save-as')
+    await run(
+      context,
+      tool,
+      {
+        path: resolve(cwd, file),
+        ...(saveAs ? { save_as: resolve(cwd, saveAs) } : {})
+      },
+      { fromFlag: 'changes' }
+    )
   },
   'bot doc check': async (context) => {
     const { cwd, flags } = context

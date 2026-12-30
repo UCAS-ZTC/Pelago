@@ -228,7 +228,7 @@ export function extractDocxGroundingSource(
   }
   const hasBudget = () => byteBudget > 0
 
-  const { headerXmls, footerXmls } = readDocxHeaderFooterXmls(zip)
+  const { headerXmls, footerXmls, headerParts, footerParts } = readDocxHeaderFooterXmls(zip)
   for (const xml of headerXmls) {
     if (!hasBudget()) {
       break
@@ -247,10 +247,13 @@ export function extractDocxGroundingSource(
 
   const docxMetrics = analyzeDocxParts({
     docXml,
+    docRelsXml: zip.readXmlEntry('word/_rels/document.xml.rels'),
     stylesXml: zip.readXmlEntry('word/styles.xml'),
     appXml: zip.readXmlEntry('docProps/app.xml'),
     headerXmls,
-    footerXmls
+    footerXmls,
+    headerParts,
+    footerParts
   })
   const documentMap = formatDocxDocumentMap({
     label,

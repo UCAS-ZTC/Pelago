@@ -15,6 +15,7 @@ export const PELAGO_EMPLOYEE_TOOLS = [
   'server_copy',
   'read_file',
   'create_document',
+  'edit_document',
   'create_spreadsheet',
   'generate_presentation',
   'verify_presentation',
