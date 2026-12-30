@@ -21,6 +21,10 @@ import {
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import { recordInitialFallbackReviewWatch } from './pelago-delegation-review-watchdog'
 import { buildDelegationWakeMessageId } from './pelago-delegation-wake-guard'
+import {
+  resolveLiveHashesForBatchWake,
+  resolveLiveHashesForDelegationWake
+} from './pelago-deliverable-checks-flow'
 
 export const ACTIVE_DELEGATION_STATUS_SET = new Set<PelagoDelegationStatus>([
   'assigned',
@@ -101,12 +105,13 @@ export async function wakeDelegationSuperior(
     })
     .catch(() => undefined)
   const assignee = bots.find((entry) => entry.id === effectiveDelegation.assigneeBotId)
+  const liveHashes = await resolveLiveHashesForDelegationWake(effectiveDelegation)
   const prompt = buildPelagoSuperiorWakePrompt(
     effectiveDelegation,
     assignee?.name ?? effectiveDelegation.assigneeBotId,
     kind,
     detail,
-    { useNativeCollabTools: target.bot.agent === 'pelago-direct' }
+    { useNativeCollabTools: target.bot.agent === 'pelago-direct', liveHashes }
   )
   await deps.sendToBotSession(target.bot, target.sessionId, prompt, { messageId })
   if (isSubmittedWake && target.bot.id !== effectiveDelegation.issuerBotId) {
@@ -273,11 +278,13 @@ export async function notifyBatchBarrierIfComplete(
       return { ...item, resultJson: nextResultJson }
     })
   )
+  const liveHashesByDelegationId = await resolveLiveHashesForBatchWake(enrichedSiblings)
   await deps.sendToBotSession(
     target.bot,
     target.sessionId,
     buildPelagoBatchCompletePrompt(delegation.batchId, enrichedSiblings, botsById, {
-      useNativeCollabTools: target.bot.agent === 'pelago-direct'
+      useNativeCollabTools: target.bot.agent === 'pelago-direct',
+      liveHashesByDelegationId
     })
   )
   return 'fired'

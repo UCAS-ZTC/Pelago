@@ -135,6 +135,11 @@ export const PELAGO_DIRECT_COLLAB_TOOLS: readonly ModelFabricIrTool[] = [
           description: 'Optional absolute paths of deliverable files written into your workspace or Shared Deliverable Workspaces.',
           items: { type: 'string' }
         },
+        checks: {
+          type: 'array',
+          description: 'Optional list of checks you ran and their outcomes (one sentence each, max 12).',
+          items: { type: 'string' }
+        },
         artifact_ids: {
           type: 'array',
           description: 'Optional VerifiedArtifact IDs (`art_...`) produced by `extract_grounded` or received from subordinates.',
@@ -173,6 +178,7 @@ export const PELAGO_DIRECT_COLLAB_TOOLS: readonly ModelFabricIrTool[] = [
         delegation_id: { type: 'string', description: 'Target delegation ID (`D-...`). Pass either `delegation_id` or `batch_id`.' },
         batch_id: { type: 'string', description: 'Batch ID to accept all reported delegations you issued (only with `action: "accept"`).' },
         action: { type: 'string', enum: ['accept', 'reject', 'cancel'], description: 'Settlement action to take.' },
+        note: { type: 'string', description: 'Optional short note on what you checked when accepting.' },
         feedback: { type: 'string', description: 'Rework feedback (required when rejecting) or cancellation reason.' }
       },
       required: ['action']

@@ -13,25 +13,15 @@ import { matchGovernedBotModelOrConfigureCommand } from './pelago-direct-bot-mod
 import { matchGovernedToolCommand } from './pelago-direct-engine-commands'
 import { isSafeLocalGitCommitCommand } from './pelago-direct-git-commit-command'
 import {
+  DELEGATION_ACCEPT_SPEC,
+  REPORT_SPEC
+} from './pelago-direct-delegation-report-specs'
+import {
   matchGovernedWorkspaceOrOrchestrationCommand,
   matchIsolatedWorkerCheckTokens,
   type GovernedFlagSpec as FlagSpec,
   type GovernedParsedToken
 } from './pelago-direct-worker-command'
-
-const REPORT_SPEC: FlagSpec = {
-  valueFlags: new Set([
-    '--delegation',
-    '--id',
-    '--task',
-    '--summary',
-    '--result-json',
-    '--artifacts',
-    '--deliverables',
-    '--deliverable'
-  ]),
-  boolFlags: new Set(['--json'])
-}
 
 const ARTIFACT_SHOW_SPEC: FlagSpec = {
   valueFlags: new Set(['--artifact-id']),
@@ -76,11 +66,6 @@ const DELEGATION_LIST_SPEC: FlagSpec = {
 
 const DELEGATION_SHOW_SPEC: FlagSpec = {
   valueFlags: new Set(['--id', '--delegation']),
-  boolFlags: new Set(['--json'])
-}
-
-const DELEGATION_ACCEPT_SPEC: FlagSpec = {
-  valueFlags: new Set(['--id', '--delegation', '--batch', '--feedback']),
   boolFlags: new Set(['--json'])
 }
 

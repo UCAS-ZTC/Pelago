@@ -46,7 +46,10 @@ const RESERVED_DELEGATION_RESULT_KEYS = new Set([
   'files',
   'fullReportPath',
   'codeDelivery',
-  'codeDeliveries'
+  'codeDeliveries',
+  'deliverableChecks',
+  'fileFacts',
+  'reportChecks'
 ])
 
 export type ParsedDelegationDeliverables = {

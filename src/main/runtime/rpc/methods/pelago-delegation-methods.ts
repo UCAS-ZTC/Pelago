@@ -132,7 +132,8 @@ export const PELAGO_DELEGATION_METHODS = [
           delegationId: params.delegationId,
           result: params.result,
           artifactIds: params.artifactIds,
-          deliverablePaths: params.deliverablePaths
+          deliverablePaths: params.deliverablePaths,
+          checks: params.checks
         })
         const delegation = await context.runtime.pelagoOrg.supervisor.report({
           callerBot,
@@ -212,7 +213,8 @@ export const PELAGO_DELEGATION_METHODS = [
           const batch = await context.runtime.pelagoOrg.supervisor.acceptBatch({
             callerBot,
             batchId: params.batchId,
-            feedback: params.feedback
+            feedback: params.feedback,
+            note: params.note
           })
           return { batch }
         }
@@ -220,7 +222,8 @@ export const PELAGO_DELEGATION_METHODS = [
           callerBot,
           delegationId: params.delegationId!,
           action: params.action,
-          feedback: params.feedback
+          feedback: params.feedback,
+          note: params.note
         })
         if (params.action === 'reject' && delegation.status === 'in_progress') {
           context.runtime.pelagoOrg.armStallWatchdog()

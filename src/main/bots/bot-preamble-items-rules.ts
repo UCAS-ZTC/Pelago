@@ -74,8 +74,8 @@ export function buildBotOrgCoordinationRule(
   const direct = agent === 'pelago-direct'
   if (orgTier === 'chief') {
     return direct
-      ? `- Organization coordination: break multi-step initiatives into directives via \`delegation_dispatch\` to direct reports or \`dept:<Name>\`, inspect live status via \`delegation_list\`, and settle deliverables with \`delegation_action\` — never duplicate hierarchical delegations into legacy \`bot item add\` or \`bot item link\`. Use \`teammate_send\` for horizontal consultations. ${AGENT_STATUS_RULE}`
-      : `- Organization coordination: break multi-step initiatives into directives via \`${cli} bot dispatch\` to direct reports or \`dept:<Name>\`, inspect live status via \`${cli} bot delegation list\`, and settle deliverables with \`${cli} bot delegation accept|reject|cancel\` — never duplicate hierarchical delegations into legacy \`bot item add\` or \`bot item link\`. Check \`${cli} bot org tree\` and \`${cli} bot list\` before routing work. ${AGENT_STATUS_RULE}`
+      ? `- Organization coordination: dispatch via \`delegation_dispatch\` to subordinates or \`dept:<Name>\` (directly to the doer for one small task needing no middle synthesis), track via \`delegation_list\`, and settle with \`delegation_action\` — never duplicate into \`bot item add\`. Use \`teammate_send\` for peers. ${AGENT_STATUS_RULE}`
+      : `- Organization coordination: dispatch via \`${cli} bot dispatch\` to subordinates or \`dept:<Name>\` (directly to the doer for one small task needing no middle synthesis), track via \`${cli} bot delegation list\`, and settle with \`${cli} bot delegation accept|reject|cancel\` — never duplicate into \`bot item add\`. Check \`${cli} bot org tree\` and \`${cli} bot list\` first. ${AGENT_STATUS_RULE}`
   }
   if (orgTier === 'lead') {
     return direct

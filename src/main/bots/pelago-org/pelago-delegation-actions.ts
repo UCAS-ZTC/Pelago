@@ -9,6 +9,7 @@ import { effectiveBotAuthority } from '../../../shared/ztc-bots/pelago-org-autho
 import { isOrgAncestor } from '../../../shared/ztc-bots/pelago-org-tree'
 import { parseDelegationResultObject } from './pelago-delegation-deliverables'
 import { applySubtreeDeliverableRollupToResult } from './pelago-delegation-rollup'
+import { applyAcceptanceToResultJson } from './pelago-deliverable-checks-flow'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import { deliverPelagoReworkTurn } from './pelago-delegation-turn-helpers'
 import {
@@ -53,6 +54,7 @@ export async function actOnPelagoDelegation(
     delegationId: string
     action: 'accept' | 'reject' | 'cancel'
     feedback?: string
+    note?: string
     allowedStatuses?: readonly PelagoDelegationStatus[]
   }
 ): Promise<PelagoDelegationRecord> {
@@ -91,9 +93,16 @@ export async function actOnPelagoDelegation(
         : input.action === 'accept'
           ? record.feedback
           : null
+    const nextResultJson =
+      input.action === 'accept'
+        ? await applyAcceptanceToResultJson({
+            deps, record, callerBot: input.callerBot, acceptedAt: now, note: input.note ?? input.feedback
+          })
+        : undefined
+    const acceptPatch = nextResultJson !== undefined ? { resultJson: nextResultJson } : {}
     const settled = await store.updateDelegation(
       record.delegationId,
-      { status, feedback: nextFeedback, settledAt: now, lastActivityAt: now },
+      { status, feedback: nextFeedback, ...acceptPatch, settledAt: now, lastActivityAt: now },
       now,
       allowed
     )

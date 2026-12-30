@@ -254,7 +254,7 @@ export class PelagoDelegationSupervisor {
   }
 
   /** Explicit subordinate completion report (`orca bot report`). */
-  async report(input: { callerBot: Bot | null; callerSessionId?: string; delegationId?: string; summary: string; result?: Record<string, unknown> }): Promise<PelagoDelegationRecord> {
+  async report(input: { callerBot: Bot | null; callerSessionId?: string; delegationId?: string; summary: string; result?: Record<string, unknown>; deliverablePaths?: readonly string[]; checks?: readonly string[] }): Promise<PelagoDelegationRecord> {
     const store = this.deps.store()
     const lookup = input.delegationId
       ? await store.getDelegation(input.delegationId)
@@ -292,7 +292,7 @@ export class PelagoDelegationSupervisor {
     this.withKeyLock(`del:${input.delegationId}`, () =>
       actOnPelagoDelegation(this.deps, this.now(), input)
     )
-  acceptBatch = (input: { callerBot: Bot | null; batchId: string; feedback?: string }) =>
+  acceptBatch = (input: { callerBot: Bot | null; batchId: string; feedback?: string; note?: string }) =>
     acceptPelagoDelegationBatch(
       this.deps,
       this.now,

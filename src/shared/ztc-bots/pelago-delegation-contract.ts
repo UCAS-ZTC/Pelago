@@ -169,6 +169,7 @@ export const PelagoDelegationReportParams = lazyZodSchema(() =>
       )
       .max(20)
       .optional(),
+    checks: z.array(z.string().max(4_000)).max(50).optional(),
     ...pelagoBotCallerFields()
   })
 )
@@ -216,6 +217,7 @@ export const PelagoDelegationActionParams = lazyZodSchema(() =>
       batchId: z.string().trim().min(1).max(64).optional(),
       action: z.enum(['accept', 'reject', 'cancel']),
       feedback: z.string().trim().max(8_000).optional(),
+      note: z.string().trim().max(1_000).optional(),
       ...pelagoBotCallerFields()
     })
     .refine(

@@ -41,6 +41,7 @@ export async function acceptPelagoDelegationBatch(
     callerBot: Bot | null
     batchId: string
     feedback?: string
+    note?: string
   }
 ): Promise<PelagoDelegationBatchAcceptResult> {
   const batchId = input.batchId.trim()
@@ -88,6 +89,7 @@ export async function acceptPelagoDelegationBatch(
           delegationId: row.delegationId,
           action: 'accept',
           feedback: input.feedback,
+          note: input.note,
           allowedStatuses: ['submitted']
         })
       )
