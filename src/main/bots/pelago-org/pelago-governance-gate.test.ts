@@ -517,6 +517,8 @@ describe('pelago-governance-gate security boundaries', () => {
       expect([more, verdictFor(LEAD, { ...plain, ...more })]).toEqual([more, 'deny'])
     }
     expect(verdictFor(LEAD, { ...plain, pipelineBotTargets: ['someone-elsewhere'] })).toBe('deny')
-    expect(verdictFor(WORKER, plain)).toBe('deny')
+    // An employee without staff hands in a plan of their own, and it waits for the owner's yes.
+    expect(verdictFor(WORKER, plain)).toBe('propose')
+    expect(verdictFor(WORKER, plain, { ownerIsAsking: false })).toBe('deny')
   })
 })
