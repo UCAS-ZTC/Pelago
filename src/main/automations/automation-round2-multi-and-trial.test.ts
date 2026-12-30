@@ -73,6 +73,9 @@ function baseTask(overrides: Partial<Automation> = {}): Automation {
   }
 }
 
+import { classifyTrialRunSettlement } from './automation-trial-lifecycle'
+import { automationRunFailure } from '../../shared/automations/history/automation-run-failure-copy'
+
 describe('Task I round 2: merge persistence, compatibility, auth, trials, cost, and >4/hr', () => {
   beforeEach(() => {
     testState.dir = mkdtempSync(join(tmpdir(), 'pelago-r2-'))
@@ -259,12 +262,12 @@ describe('Task I round 2: merge persistence, compatibility, auth, trials, cost, 
     let nextCompletion: {
       status: 'completed' | 'dispatch_failed'
       error?: string
-      errorCode?: 'durationCapExceeded' | 'runCostCapExceeded' | 'stopped'
+      errorCode?: 'runDurationCapExceeded' | 'runCostCapExceeded' | 'stopped'
       outputSnapshot?: null
     } = {
       status: 'dispatch_failed',
       error: 'Timed out after 10 minutes.',
-      errorCode: 'durationCapExceeded'
+      errorCode: 'runDurationCapExceeded'
     }
     const service = new AutomationService(store, {
       botDispatcher: async () => ({
@@ -322,6 +325,14 @@ describe('Task I round 2: merge persistence, compatibility, auth, trials, cost, 
       expect(a?.trial?.failureKind).toBe('empty_reply')
     })
     service.stop()
+  })
+
+  it('says that a trial ran out of time when it hit its own duration limit', () => {
+    const { errorCode, error } = automationRunFailure('runDurationCapExceeded', { minutes: '5' })
+    expect(classifyTrialRunSettlement({ status: 'dispatch_failed', errorCode, error } as never)).toMatchObject({
+      status: 'failed',
+      failureKind: 'timeout'
+    })
   })
 
   it('Item 6: pausing an employee or restarting the app settles running trial state instead of hanging forever', async () => {

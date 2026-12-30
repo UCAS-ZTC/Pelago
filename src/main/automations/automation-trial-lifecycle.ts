@@ -126,7 +126,7 @@ export function classifyTrialRunSettlement(
       failureReason: rawError || 'The trial reached its cost limit.'
     }
   }
-  if (run.errorCode === 'durationCapExceeded' || /\btimed?\s*out\b/i.test(rawError)) {
+  if (run.errorCode === 'runDurationCapExceeded' || /\btimed?\s*out\b/i.test(rawError)) {
     return {
       status: 'failed',
       failureKind: 'timeout',
