@@ -147,11 +147,16 @@ async function resolveSessionPipelineContext(
   return { runs, sessionNodeIdsByRun }
 }
 
+/** A step or check that blocks this session right now, with the name an employee can ask for it by. */
+export type BlockingSkipCandidate = { requestName: string; target: VerifiedMatterRequestTarget }
+
+/** `blocking` collects everything that blocks this session now, whether or not it was the one named. */
 export async function verifyBlockingPipelineSkipTarget(
   runtime: OrcaRuntimeService,
   mainSessionId: string,
   lower: string,
-  delegationId: string | null
+  delegationId: string | null,
+  blocking: BlockingSkipCandidate[] = []
 ): Promise<VerifiedMatterRequestTarget | UnverifiedMatterRequestTarget | null> {
   const { runs: sessionRuns, sessionNodeIdsByRun } = await resolveSessionPipelineContext(
     runtime,
@@ -192,9 +197,6 @@ export async function verifyBlockingPipelineSkipTarget(
           node.gate.kind.toLowerCase() === lower ||
           (node.gate.kind === 'grounding' && GROUNDING_SYNONYMS.has(lower)) ||
           (node.gate.kind === 'human_approval' && HUMAN_APPROVAL_SYNONYMS.has(lower))
-        if (!matchesGate) {
-          continue
-        }
         const canonical = `${run.runId}:${node.id}`
         const latestExec = latestExecByNode.get(node.id)
         const isBlockingNow =
@@ -204,13 +206,13 @@ export async function verifyBlockingPipelineSkipTarget(
           latestExec?.status === 'input-required' ||
           latestExec?.status === 'failed'
         if (!isBlockingNow) {
-          futureStepTitle = futureStepTitle ?? node.title
+          futureStepTitle = futureStepTitle ?? (matchesGate ? node.title : null)
           continue
         }
         // Owner-configured workflow review gates (human_approval, grounding fact-check) are owner-only.
         const ownerOnlyApproval =
           node.gate.kind === 'human_approval' || node.gate.kind === 'grounding'
-        return {
+        const target: VerifiedMatterRequestTarget = {
           ok: true,
           boundary: 'skip_step',
           targetKind: 'pipeline_gate',
@@ -222,25 +224,27 @@ export async function verifyBlockingPipelineSkipTarget(
           missedCheck: missedCheckTextForGate(node.gate.kind),
           ownerOnlyApproval
         }
+        if (matchesGate) {
+          return target
+        }
+        blocking.push({ requestName: node.title, target })
       }
       if (node.kind === 'agent_step' && (node.mustUseTools?.length ?? 0) > 0) {
         const matchesMustUse =
           MUST_USE_SYNONYMS.has(lower) ||
           node.id.toLowerCase() === lower ||
+          node.title.toLowerCase() === lower ||
           node.mustUseTools!.some((tool) => tool.name.toLowerCase() === lower)
-        if (!matchesMustUse) {
-          continue
-        }
         const canonical = `${run.runId}:${node.id}`
         const isBlockingNow =
           activeNodesForSession.has(node.id) ||
           run.cursor.activeNodeId === node.id ||
           recentMustUseBlock?.canonicalTarget === canonical
         if (!isBlockingNow) {
-          futureStepTitle = futureStepTitle ?? node.title
+          futureStepTitle = futureStepTitle ?? (matchesMustUse ? node.title : null)
           continue
         }
-        return {
+        const target: VerifiedMatterRequestTarget = {
           ok: true,
           boundary: 'skip_step',
           targetKind: 'pipeline_must_use_tools',
@@ -251,6 +255,10 @@ export async function verifyBlockingPipelineSkipTarget(
           missedCheck:
             'Skips verifying that the required tool was actually called before finishing this step.'
         }
+        if (matchesMustUse) {
+          return target
+        }
+        blocking.push({ requestName: node.mustUseTools![0]!.name, target })
       }
     }
   }

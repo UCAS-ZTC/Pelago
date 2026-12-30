@@ -88,12 +88,20 @@ export function matchUseToolCandidates(
 }
 
 /** Formats a copy-pasteable request command tailored to the employee's engine. */
-export function formatUseToolRequestCommand(botAgent: Bot['agent'], requestName: string): string {
+export function formatMatterRequestCommand(
+  botAgent: Bot['agent'],
+  kind: 'use-tool' | 'skip-step',
+  requestName: string
+): string {
   const safeName = requestName.replace(/["\r\n]/g, ' ').trim()
   if (botAgent === 'pelago-direct') {
-    return `approval_request({ kind: "use-tool", what: "${safeName}", why: "<brief reason>" })`
+    return `approval_request({ kind: "${kind}", what: "${safeName}", why: "<brief reason>" })`
   }
-  return `pelago bot approval request --kind use-tool --what "${safeName}" --why "<brief reason>"`
+  return `pelago bot approval request --kind ${kind} --what "${safeName}" --why "<brief reason>"`
+}
+
+export function formatUseToolRequestCommand(botAgent: Bot['agent'], requestName: string): string {
+  return formatMatterRequestCommand(botAgent, 'use-tool', requestName)
 }
 
 /** Formats a disambiguation refusal listing all matched tools without guessing. */

@@ -246,6 +246,83 @@ describe('D1 Round 2: session-bound & currently-blocking skip-step verification'
   })
 })
 
+describe('skip-step asked for in the employee\'s own words', () => {
+  const toolStep = (id: string, title: string, tool: string) => ({
+    id,
+    kind: 'agent_step' as const,
+    title,
+    botTarget: ALICE.id,
+    promptTemplate: 'Register the takings',
+    mustUseTools: [{ kind: 'mcp' as const, name: tool, operations: [] }]
+  })
+
+  const ask = async (steps: ReturnType<typeof toolStep>[], activeIds: string[], what: string) => {
+    const created: { proposalId: string; payloadJson: string }[] = []
+    const runs = activeIds.map((id) =>
+      makeRun(`prun_${id}`, 'wf_tools', {
+        status: 'working',
+        initiatedByBotId: ALICE.id,
+        cursor: { completedNodeIds: [], loopIterations: {}, totalStepExecutions: 1, activeNodeId: id }
+      })
+    )
+    runs.forEach((run) => recordPipelineRunOriginSession(run.runId, 'sess-words'))
+    const def = makePipelineDef('wf_tools', { id: 'root', kind: 'sequence', steps } as never)
+    const runtime = {
+      bots: { list: () => [CHIEF, ALICE] },
+      pelagoOrg: {
+        findActiveDelegationForSession: async () => null,
+        listDepartments: async () => [],
+        createProposal: async (p: { proposalId: string; payloadJson: string }) => {
+          created.push(p)
+          queueMicrotask(() => {
+            resolveExecutionApprovalWaiter(p.proposalId, { approved: false, note: 'Not today' })
+          })
+        }
+      },
+      pelagoPipelines: {
+        findActiveStepBySession: async () => null,
+        findLatestStepBySession: async () => null,
+        getRun: async (id: string) => runs.find((run) => run.runId === id) ?? null,
+        getDefinitionForRun: async () => def,
+        listStepExecutions: async () => []
+      }
+    } as never
+    const answer = await requestMatterApprovalForEmployee(
+      runtime,
+      { bot: ALICE, sessionId: 'sess-words', actsForOwner: true },
+      { kind: 'skip-step', what, why: 'power cut in the shop' }
+    ).catch((error: Error) => error.message)
+    return { answer, created }
+  }
+
+  it.each(['必须用门店订单工具', 'shop-orders', '登记今天的营业额', 'the order tool'])(
+    'takes %s for the only thing in the way',
+    async (what) => {
+      const { created } = await ask([toolStep('s1', '登记今天的营业额', 'shop-orders')], ['s1'], what)
+      expect(created).toHaveLength(1)
+      const payload = JSON.parse(created[0]!.payloadJson) as PelagoMatterRequestPayload
+      expect(payload.canonicalTarget).toBe('prun_s1:s1')
+    }
+  )
+
+  it('never guesses between two: it lists both with the call to copy', async () => {
+    const { answer, created } = await ask(
+      [toolStep('s1', 'Register', 'shop-orders'), toolStep('s2', 'Report', 'shop-mail')],
+      ['s1', 's2'],
+      'that tool'
+    )
+    expect(created).toHaveLength(0)
+    expect(answer).toContain('what: "shop-orders"')
+    expect(answer).toContain('what: "shop-mail"')
+  })
+
+  it('does not offer a step that has not been reached', async () => {
+    const { answer, created } = await ask([toolStep('s1', 'Register', 'shop-orders')], ['other'], 'the tool')
+    expect(created).toHaveLength(0)
+    expect(answer).toMatch(/no blocking step/i)
+  })
+})
+
 describe('D1 Round 2: fail-closed governance policy, owner-only workflow review gates & missed-check copy', () => {
   it('defaults governancePolicy to approval (owner-only) when reading shared defaults fails', async () => {
     defaultsMock.readZtcSharedDefaults.mockRejectedValue(new Error('EIO disk error'))

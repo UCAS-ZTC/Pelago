@@ -11,8 +11,10 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { getSessionGateBlock } from './pelago-matter-request-grants'
 import {
   GROUNDING_SYNONYMS,
-  verifyBlockingPipelineSkipTarget
+  verifyBlockingPipelineSkipTarget,
+  type BlockingSkipCandidate
 } from './pelago-matter-request-verify-pipeline'
+import { formatMatterRequestCommand } from './pelago-matter-request-tool-match'
 import { verifyUseToolTarget } from './pelago-matter-request-verify-tools'
 
 export type VerifiedMatterRequestTarget = {
@@ -61,11 +63,13 @@ async function verifySkipStepTarget(
     activeDelegation && activeDelegation.assigneeBotId === bot.id ? activeDelegation : null
 
   // 1. Only inspect the pipeline run bound to THIS session and only gates blocking right now.
+  const blocking: BlockingSkipCandidate[] = []
   const pipelineMatch = await verifyBlockingPipelineSkipTarget(
     runtime,
     mainSessionId,
     lower,
-    ownDelegation?.delegationId ?? null
+    ownDelegation?.delegationId ?? null,
+    blocking
   )
   if (pipelineMatch) {
     return pipelineMatch
@@ -119,6 +123,23 @@ async function verifySkipStepTarget(
     }
   }
 
+  // 4. Employees describe a check in their own words. With one thing in the way there is nothing to mix
+  // up, and the sheet names it to whoever decides; with several the employee picks.
+  if (blocking.length === 1) {
+    return blocking[0]!.target
+  }
+  if (blocking.length > 1) {
+    return {
+      ok: false,
+      message: [
+        `"${what}" could mean several steps, so no approval sheet was created. Pick one and ask again:`,
+        ...blocking.map(
+          ({ requestName, target }) =>
+            `- ${target.displayTarget}: ${formatMatterRequestCommand(bot.agent, 'skip-step', requestName)}`
+        )
+      ].join('\n')
+    }
+  }
   return {
     ok: false,
     message: `No blocking step or gate matching "${what}" was found on your current task, so no approval sheet was created.`
