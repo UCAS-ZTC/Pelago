@@ -1,4 +1,5 @@
 // Flat 4-dialect JSON Schema definitions for Pelago Direct presentation tools (`generate_presentation`, `verify_presentation`).
+import { PRESENTATION_SPEC_GUIDE } from '../../shared/pelago-presentations/pelago-presentation-spec-guide'
 import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
 
 export const PELAGO_DIRECT_PRESENTATION_TOOLS: readonly ModelFabricIrTool[] = [
@@ -17,7 +18,7 @@ export const PELAGO_DIRECT_PRESENTATION_TOOLS: readonly ModelFabricIrTool[] = [
         spec: {
           type: 'object',
           description:
-            'Structured Layer 1 presentation deck specification: { title, subtitle?, themeId ("nebula-aura-light"|"nebula-aura-dark"|"corporate-clean"), aspectRatio?, design?, slides: [{ id, layout ("cover"|"agenda"|"kpi-grid"|"two-column"|"chart"|"table"|"timeline"|"quote"|"summary"), title, subtitle?, bullets?, leftColumn?, rightColumn?, kpis?, chart?, table?, timeline?, quote?, media? (a picture, on layouts "summary" and "two-column" without rightColumn: { kind ("png" for a PNG or JPG file | "svg"), path or svg, altText, caption? }), speakerNotes?, citations: [{ claimText, sourceLabel, artifactId?, spanId?, lineStart?, lineEnd? }] }] }.'
+            `The deck: ${PRESENTATION_SPEC_GUIDE}`
         },
         artifact_ids: {
           type: 'array',

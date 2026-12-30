@@ -1,4 +1,5 @@
 // Commands for what Pelago's own engine has as built-in tools. They work in an employee's chat only.
+import { PRESENTATION_SPEC_GUIDE } from '../../shared/pelago-presentations/pelago-presentation-spec-guide'
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import type { CommandSpec } from '../discovery/command-spec'
 
@@ -103,9 +104,9 @@ export const PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS: CommandSpec[] = [
     'file from title',
     [],
     [
-      'Word: --from is Markdown (headings, lists, tables, links, quotes, local PNG/JPG images ![caption](path) or ![caption](path){width=8cm} (at most half a page high by themselves), <!-- pagebreak -->). Optional top --- block for layout: font_size (pt, 8-36), line_spacing (1-3), space_after (pt, 0-72), first_line_indent (chars, 0-8), align (left|center|right|justify), heading_align (left|center), margins (cm, 0.5-6), page (A4|Letter portrait|landscape), header, footer, page_numbers (true|false). Example: ---\\nfont_size: 12\\nline_spacing: 1.5\\nspace_after: 6\\npage_numbers: true\\n---\\n# Title. To change only layout, add or edit the top settings on the same Markdown and rewrite—the wording stays unchanged. Returns layout, page estimate, page fill ratio, and word counts.',
+      'Word: --from is Markdown (headings, lists, tables, links, quotes, local PNG/JPG images ![caption](path) or ![caption](path){width=8cm} (at most half a page high by themselves; a phone photo is turned upright and made smaller for you), <!-- pagebreak -->). Optional top --- block for layout: font_size (pt, 8-36), line_spacing (1-3), space_after (pt, 0-72), first_line_indent (chars, 0-8), align (left|center|right|justify), heading_align (left|center), margins (cm, 0.5-6), page (A4|Letter portrait|landscape), header, footer, page_numbers (true|false). Example: ---\\nfont_size: 12\\nline_spacing: 1.5\\nspace_after: 6\\npage_numbers: true\\n---\\n# Title. To change only layout, add or edit the top settings on the same Markdown and rewrite—the wording stays unchanged. Returns layout, page estimate, page fill ratio, and word counts.',
       'Excel: --from is a JSON list of sheets (options: name, title, rows, header, filter, total_rows, number_formats, column_widths, wrap_columns, charts). Amounts are numbers without quotes; date strings in a date-formatted column (yyyy-mm-dd, yyyy\u5e74m\u6708d\u65e5, m/d) become real Excel dates; "=" starts a formula (common Excel functions work); formulas and chart ranges use final Excel row numbers (1 title line -> header row 2, first data row 3). Example: [{"name":"Sales","title":"Dec Daily Sales","rows":[["Date","Revenue"],["2026-12-01",1200],["2026-12-02",1500],["Total","=SUM(B3:B4)"]],"filter":true,"total_rows":1,"number_formats":[{"column":"A","format":"yyyy-mm-dd"},{"column":"B","format":"#,##0.00"}],"charts":[{"type":"line","title":"Trend","categories":"A3:A4","series":[{"name":"Revenue","values":"B3:B4"}]}]}]. Returns row layout, filter/chart summary, calculated values, and ref warnings (check files with bot doc read, no script needed).',
-      'PowerPoint: --from is JSON, {"title":"...","themeId":"nebula-aura-light|nebula-aura-dark|corporate-clean","slides":[{"id":"s1","layout":"cover","title":"..."},{"id":"s2","layout":"two-column","title":"...","bullets":["..."]}]}. Layouts: cover, agenda, kpi-grid, two-column, chart, table, timeline, quote, summary.'
+      `PowerPoint: --from is JSON: ${PRESENTATION_SPEC_GUIDE}`
     ]
   ),
   spec(

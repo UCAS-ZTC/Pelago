@@ -212,6 +212,25 @@ describe('pictures on slides', () => {
     expect(xml).toContain('Our shop')
   })
 
+  it('takes a photo from the phone by its full path, and no path that leaves its folder', () => {
+    const codes = (path: string) =>
+      lintPresentationSpec(
+        PelagoPresentationSpecSchema.parse({
+          title: 'Deck',
+          themeId: 'corporate-clean',
+          design: { requireCitations: false },
+          slides: [{ id: 's1', layout: 'summary', title: 'A', bullets: ['x'], citations: [], media: { kind: 'jpg', path, altText: 'x' } }]
+        })
+      ).errors.map((issue) => issue.code)
+    for (const path of ['shop.jpg', 'photos/Shop.JPEG', 'D:\\Company\\shop.jpg', '/home/me/shop.png']) {
+      expect(codes(path), path).toEqual([])
+    }
+    for (const path of ['../shop.jpg', 'a/../../b.png', '\\\\server\\share\\a.jpg', '//server/share/a.jpg']) {
+      expect(codes(path), path).toContain('unsafe_media_path')
+    }
+    expect(codes('notes.txt')).toContain('unsupported_media_ext')
+  })
+
   it('fits wide and tall pictures into their place, in the middle', () => {
     const place = { x: 1, y: 2, w: 4, h: 4 }
     expect(fitPictureInRect(place, { width: 200, height: 100 })).toEqual({ x: 1, y: 3, w: 4, h: 2 })
