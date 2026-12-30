@@ -4,7 +4,9 @@ import { matchGovernedCollabCommand } from './pelago-direct-bot-collab-commands'
 import { matchGovernedTokens, isSafeSingleGovernedBotCommand } from './pelago-direct-bot-report-command'
 import { parseGovernedTokens } from './pelago-direct-command-tokenizer'
 import { employeeToolCommandFiles } from './pelago-direct-engine-commands'
+import { ownFileMove } from './pelago-direct-own-file-moves'
 import {
+  resolveSandboxedDirPath,
   resolveSandboxedReadPath,
   resolveSandboxedWritePath
 } from './pelago-direct-path-sandbox'
@@ -71,26 +73,60 @@ export function isGovernedBotCommand(command: string, scope: DirectReadScope): b
 /** Why the command may not run after all: a file whose name is harmless leads elsewhere. */
 export async function textFileRefusal(
   command: string,
-  scope: DirectReadScope & { launchDirectory: string }
+  scope: DirectReadScope & {
+    launchDirectory: string
+    isBotHomeSession?: boolean
+    isBotSession?: boolean
+    isStructuredWorkerSession?: boolean
+  },
+  cwd?: string
 ): Promise<string | null> {
   const toolFiles = employeeToolCommandFiles(command, scope)
+  const fileMove = ownFileMove(command, cwd, {
+    ...scope,
+    isBotSession: scope.isBotSession ?? scope.isBotHomeSession === true
+  })
   const readPaths = [
     ...(ownTextFilesOf(command, scope) ?? []),
     ...(matchGovernedCollabCommand(command, scope, { includeOtherEngineOnly: false })?.opens ?? []),
-    ...(toolFiles?.readPaths ?? [])
+    ...(toolFiles?.readPaths ?? []),
+    ...(fileMove?.kind === 'copy' && fileMove.from ? [fileMove.from] : [])
   ]
+  const readScope =
+    fileMove?.kind === 'copy'
+      ? {
+          ...scope,
+          readonlyAllowedDirs: [
+            ...(scope.readonlyAllowedDirs ?? []),
+            ...(scope.subordinateHomes ?? []),
+            ...(scope.sessionTempDirs ?? [])
+          ]
+        }
+      : scope
   for (const path of readPaths) {
     try {
-      await resolveSandboxedReadPath(scope.launchDirectory, path, scope)
+      await resolveSandboxedReadPath(scope.launchDirectory, path, readScope)
     } catch (error) {
       return `Nothing was run. ${error instanceof Error ? error.message : 'The text file could not be read.'}`
     }
   }
-  for (const path of toolFiles?.writePaths ?? []) {
+  const writePaths = [
+    ...(toolFiles?.writePaths ?? []),
+    ...(fileMove?.kind === 'move' && fileMove.from ? [fileMove.from] : []),
+    ...(fileMove && !(fileMove.kind === 'mkdir' && fileMove.toIsExistingDir) ? [fileMove.to] : [])
+  ]
+  for (const path of writePaths) {
     try {
       await resolveSandboxedWritePath(scope.launchDirectory, path, scope)
     } catch (error) {
       return `Nothing was run. ${error instanceof Error ? error.message : 'The output file cannot be written here.'}`
+    }
+  }
+  if (fileMove?.kind === 'mkdir' && fileMove.toIsExistingDir) {
+    try {
+      await resolveSandboxedDirPath(scope.launchDirectory, fileMove.to, scope)
+    } catch (error) {
+      return `Nothing was run. ${error instanceof Error ? error.message : 'The target folder cannot be used here.'}`
     }
   }
   return null

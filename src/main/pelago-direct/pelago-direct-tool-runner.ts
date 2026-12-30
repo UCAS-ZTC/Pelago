@@ -218,7 +218,7 @@ async function execRunShell(
   liveBotToolsToken: string | undefined
 ): Promise<DirectToolExecutionOutput> {
   const command = requiredString(args, 'command')
-  const refusal = await textFileRefusal(command, ctx)
+  const refusal = await textFileRefusal(command, ctx, optionalString(args, 'cwd'))
   if (refusal) { return { text: refusal, isError: true } }
   // Strip ambient Pelago RPC/CLI auth from non-orchestration shell commands inside isolated workers
   // so repo test/build scripts cannot read or abuse `orca_botcli_*` credentials.

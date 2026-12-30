@@ -11,6 +11,7 @@ import {
   isSafeSingleStructuredWorkerCommand
 } from './pelago-direct-bot-report-command'
 import { isGovernedBotCommand } from './pelago-direct-bot-text-file'
+import { ownFileMove } from './pelago-direct-own-file-moves'
 import { employeeToolCommandPathRefusal } from './pelago-direct-engine-commands'
 import {
   botCommandRewriteReason,
@@ -313,6 +314,7 @@ export function classifyExecutionGovernanceGate(input: {
       (input.permissionMode !== 'ask' && !sessionHasFileWrites))
   if (
     isGovernedBotCommand(rawCmd, input) ||
+    ownFileMove(rawCmd, readStr(input.args, 'cwd') || undefined, { ...input, isBotSession: input.isCompanyBot && !input.isStructuredWorkerSession }) !== null ||
     (input.isStructuredWorkerSession && isSafeSingleStructuredWorkerCommand(rawCmd)) ||
     allowWorkerCheck ||
     input.permissionMode === 'full-access'
