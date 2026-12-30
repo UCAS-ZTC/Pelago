@@ -19,6 +19,8 @@ export async function execGitNoShell(
       windowsHide: true,
       env: {
         ...process.env,
+        // Only a look: it must not hold the repository's lock while the employee commits.
+        GIT_OPTIONAL_LOCKS: '0',
         GIT_TERMINAL_PROMPT: '0',
         GIT_PAGER: 'cat',
         GIT_EXTERNAL_DIFF: ''
