@@ -194,6 +194,17 @@ export async function executeDirectIterationTools(input: {
             .approvedExternalWritePlaces(params.sessionId)
             .catch(() => ({ dirs: [], files: [] }))
         : null
+    const liveRegisteredProjectDirs: readonly string[] =
+      liveActsForOwner === true && params.readOnlyMode === null && !liveStructuredWorker
+        ? params.listRegisteredWorkspaces
+          ? await params.listRegisteredWorkspaces().then(
+              (ws) => ws.map((w) => w.rootPath),
+              () => []
+            )
+          : (params.registeredProjectDirs ??
+              params.readonlyAllowedWorkspaces?.map((w) => w.rootPath) ??
+              [])
+        : []
     const mergedExternalWriteScope =
       liveApprovedWrite && (liveApprovedWrite.dirs.length > 0 || liveApprovedWrite.files.length > 0)
         ? mergeExternalWriteScopes(params.externalWriteScope, {
@@ -214,6 +225,7 @@ export async function executeDirectIterationTools(input: {
       ...(mergedReadonlyDirs ? { readonlyAllowedDirs: mergedReadonlyDirs } : {}),
       ...(mergedReadonlyFiles ? { readonlyAllowedFiles: mergedReadonlyFiles } : {}),
       ...(mergedExternalWriteScope ? { externalWriteScope: mergedExternalWriteScope } : {}),
+      registeredProjectDirs: liveRegisteredProjectDirs,
       activeSelection: activeSelection ?? params.selection,
       supportsVision,
       isStructuredWorkerSession: liveStructuredWorker,

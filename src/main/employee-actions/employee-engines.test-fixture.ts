@@ -69,6 +69,7 @@ export async function createEngineBench() {
   let approve = true
   let writableAllowedDirs: string[] = []
   let readonlyAllowedDirs: string[] = [project]
+  let registeredProjectDirs: string[] = []
   let readonlyAllowedFiles: string[] = []
   let externalWriteScope: ExternalWriteScope | undefined
   let platform: NodeJS.Platform | undefined
@@ -165,6 +166,7 @@ export async function createEngineBench() {
       actsForOwner: owner,
       launchDirectory: home,
       readonlyAllowedDirs: [...readonlyAllowedDirs],
+      registeredProjectDirs: [...registeredProjectDirs],
       readonlyAllowedFiles: [...readonlyAllowedFiles],
       subordinateHomes: [],
       writableAllowedDirs,
@@ -238,7 +240,12 @@ export async function createEngineBench() {
       const isKeptInside =
         typeof args.path !== 'string' ||
         tool === 'delete_file' ||
-        (await pathsStayInside([args.path], tool === 'read_file' ? 'read' : 'write', postCtx)) ||
+        (await pathsStayInside(
+          [args.path],
+          tool === 'read_file' || tool === 'list_files' || tool === 'grep' ? 'read' : 'write',
+          { ...postCtx, governancePolicy: policy },
+          { allowRegisteredProjects: tool === 'list_files' || tool === 'grep' }
+        )) ||
         (tool === 'read_file' && (gate.kind === 'approved' || verdict.decision === 'ask'))
       return gate.kind === 'deny' || gate.kind === 'interrupted' || !isKeptInside
         ? 'refused'
@@ -278,6 +285,7 @@ export async function createEngineBench() {
     setOwner: (next: boolean) => void (owner = next),
     setWritableAllowedDirs: (dirs: string[]) => void (writableAllowedDirs = dirs),
     setReadonlyAllowedDirs: (dirs: string[]) => void (readonlyAllowedDirs = dirs),
+    setRegisteredProjectDirs: (dirs: string[]) => void (registeredProjectDirs = dirs),
     setReadonlyAllowedFiles: (files: string[]) => void (readonlyAllowedFiles = files),
     setExternalWriteScope: (next: ExternalWriteScope | undefined) => void (externalWriteScope = next),
     setCaptureSnapshotOverride: (fn: typeof captureSnapshotOverride) => void (captureSnapshotOverride = fn),

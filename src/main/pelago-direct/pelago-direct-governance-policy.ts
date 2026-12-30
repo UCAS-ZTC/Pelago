@@ -23,6 +23,8 @@ import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import { classifyMcpToolGovernanceGate } from './pelago-direct-mcp-readonly'
 import { classifyAutonomousWorkerBuildGate, classifyDirectCollabGovernanceGate, classifySecretReadGovernanceGate } from './pelago-direct-governance-rules'
 import { isStrictReadOnlyShellCommand } from './pelago-direct-readonly-shell'
+import { isRegisteredProjectReadOnlyGitCommand } from './pelago-direct-registered-git'
+import type { DirectReadScope } from './pelago-direct-plain-read'
 import { directFileToolPath, directFileToolVerb, isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import type { PelagoDirectPermissionMode } from './pelago-direct-tool-definitions'
 import { hasDirectSessionFileWrites } from './pelago-direct-tool-registry'
@@ -30,7 +32,13 @@ import { isShortSleepCommand } from './pelago-cli-command-check'
 import { isPelagoBotRunResultShellCommand } from './pelago-cli-host-command'
 import { classifyPelagoBrowserCliWebGate } from './pelago-cli-browser-web-gate'
 import { isFreeCalcOrReadOnlyPython } from './pelago-direct-python-fs-check'
-import { isOwnAgentRead, isOwnCliRead, isRewritableOwnCliRead, OWN_CLI_READ_REWRITE_REASON } from './pelago-direct-own-cli-read'
+import {
+  isOwnAgentRead,
+  isOwnCliRead,
+  isRewritableOwnCliRead,
+  OWN_CLI_READ_REWRITE_REASON,
+  ownCliJsonRedirectToNewFile
+} from './pelago-direct-own-cli-read'
 import { classifyVaultProxyGovernanceGate } from './pelago-direct-vault-governance'
 import { classifyWebAccessGovernanceGate } from './pelago-direct-web-governance'
 import {
@@ -70,18 +78,12 @@ export function computeExecutionApprovalFingerprint(input: {
  * Evaluates Company Governance Mode (A=balanced, B=autonomous, C=approval/strict) for execution-layer tools.
  * Non-bot Engineering Mode sessions (`isCompanyBot === false`) always return `{ mode: 'pass' }`.
  */
-export function classifyExecutionGovernanceGate(input: {
+export function classifyExecutionGovernanceGate(input: DirectReadScope & {
   toolName: string
   args: Record<string, unknown>
   sessionId?: string; actorBotId?: string
   turnId?: string
-  launchDirectory?: string
-  readonlyAllowedDirs?: readonly string[]
-  readonlyAllowedFiles?: readonly string[]
-  subordinateHomes?: readonly string[]
-  writableAllowedDirs?: readonly string[]
   externalWriteScope?: ExternalWriteScope
-  sessionTempDirs?: readonly string[]
   canReadOwnAgentSession?: (targetSessionId: string) => boolean
   governancePolicy: PelagoGovernancePolicy
   permissionMode: PelagoDirectPermissionMode
@@ -234,11 +236,14 @@ export function classifyExecutionGovernanceGate(input: {
   // Shell commands (`run_shell`)
   const rawCmd = readStr(input.args, 'command')
   const rawCwd = readStr(input.args, 'cwd') || undefined
+  const cliScope = { ...input, secrets: input.vaultSecrets }
   if (
     !rawCmd ||
     isStrictReadOnlyShellCommand(rawCmd, { ...input, cwd: rawCwd }) ||
+    isRegisteredProjectReadOnlyGitCommand(rawCmd, { ...input, cwd: rawCwd }) ||
     isPelagoBotRunResultShellCommand(rawCmd) ||
-    isOwnCliRead(rawCmd, { ...input, secrets: input.vaultSecrets }) ||
+    isOwnCliRead(rawCmd, cliScope) ||
+    ownCliJsonRedirectToNewFile(rawCmd, rawCwd, cliScope) !== null ||
     isOwnAgentRead(rawCmd, input) ||
     isShortSleepCommand(rawCmd) ||
     isFreeCalcOrReadOnlyPython(rawCmd, { ...input, cwd: rawCwd })

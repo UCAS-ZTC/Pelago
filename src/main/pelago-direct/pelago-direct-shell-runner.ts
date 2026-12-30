@@ -3,15 +3,19 @@ import { access } from 'node:fs/promises'
 import { join } from 'node:path'
 import { runProcess } from '@orca/process-host'
 import { getAppEnvironment, hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
+import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
+import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import { decodeWindowsShellOutput } from '../windows/windows-shell-output-decoding'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { parseSafeGovernedCliCommandArgv } from './pelago-direct-bot-report-command'
 import { commandInvokesGh } from './pelago-direct-gh-read'
 import { parseSafeLocalGitCommitCommandSteps } from './pelago-direct-git-commit-command'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
-import { resolveSandboxedDirPath } from './pelago-direct-path-sandbox'
 import { readOnlyPythonCommandOpens, stripUntrustedPythonEnv } from './pelago-direct-python-fs-check'
-import { resolveSafeDirectReadOnlyGitArgs } from './pelago-direct-readonly-git-inspect'
+import {
+  prepareOrRunDirectReadOnlyGit,
+  resolveDirectShellWorkingDir
+} from './pelago-direct-registered-git-exec'
 import {
   compressPostScrubShellOutput,
   recordRtkCompressionToFinopsLedger,
@@ -126,9 +130,13 @@ export async function runDirectSandboxedShell(args: {
   baseEnv?: Readonly<Record<string, string | undefined>>
   vaultSecrets?: readonly string[]
   readonlyAllowedDirs?: readonly string[]
+  registeredProjectDirs?: readonly string[]
   writableAllowedDirs?: readonly string[]
   subordinateHomes?: readonly string[]
   actsForOwner?: boolean
+  governancePolicy?: PelagoGovernancePolicy
+  readOnlyMode?: ReadOnlySessionMode | null
+  isStructuredWorkerSession?: boolean
   rtkOutputCompression?: boolean
   rtkFinopsLedger?: RtkFinopsRecorderTarget | null
   botId?: string
@@ -138,7 +146,19 @@ export async function runDirectSandboxedShell(args: {
   if (!command) {
     throw new Error('Shell command must be non-empty.')
   }
-  const { dirPath } = await resolveSandboxedDirPath(args.launchDirectory, args.cwd)
+  const gitScope = {
+    launchDirectory: args.launchDirectory,
+    readonlyAllowedDirs: args.readonlyAllowedDirs,
+    registeredProjectDirs: args.registeredProjectDirs,
+    writableAllowedDirs: args.writableAllowedDirs,
+    subordinateHomes: args.subordinateHomes,
+    actsForOwner: args.actsForOwner,
+    governancePolicy: args.governancePolicy,
+    readOnlyMode: args.readOnlyMode,
+    isStructuredWorkerSession: args.isStructuredWorkerSession,
+    cwd: args.cwd
+  }
+  const dirPath = await resolveDirectShellWorkingDir(command, gitScope)
   const rawTimeout = args.timeoutMs ?? DIRECT_SHELL_DEFAULT_TIMEOUT_MS
   const timeoutMs = Math.max(
     500,
@@ -183,43 +203,39 @@ export async function runDirectSandboxedShell(args: {
     env.PAGER = 'cat'
     env.GH_PROMPT_DISABLED = '1'
   }
-  const gitScope = {
-    launchDirectory: args.launchDirectory,
-    readonlyAllowedDirs: args.readonlyAllowedDirs,
-    writableAllowedDirs: args.writableAllowedDirs,
-    subordinateHomes: args.subordinateHomes,
-    actsForOwner: args.actsForOwner,
-    cwd: args.cwd
-  }
   if (readOnlyPythonCommandOpens(command, { ...gitScope, env }) !== null) {
     stripUntrustedPythonEnv(env)
   }
-  const readOnlyGit = directCli
+  const gitAction = directCli
     ? null
-    : await resolveSafeDirectReadOnlyGitArgs(command, dirPath, gitScope)
-  if (readOnlyGit?.kind === 'refused') {
-    return {
-      exitCode: 1,
-      signal: null,
-      timedOut: false,
-      outputTruncated: false,
-      stdout: '',
-      stderr: readOnlyGit.reason,
-      combinedText: `${readOnlyGit.reason}\nexit_code=1`,
-      isError: true
-    }
+    : await prepareOrRunDirectReadOnlyGit({
+        command,
+        dirPath,
+        gitScope,
+        env,
+        timeoutMs,
+        maxCaptureBytes: DIRECT_SHELL_MAX_CAPTURE_BYTES,
+        secrets,
+        signal: args.signal
+      })
+  if (gitAction?.kind === 'done') {
+    return gitAction.result
+  }
+  const singleGit = gitAction?.step
+  if (singleGit) {
+    env.GIT_OPTIONAL_LOCKS = '0'
   }
   const invocation = directCli
     ? directCli
-    : readOnlyGit
-      ? { program: await resolveTrustedSystemGitProgram(env), args: readOnlyGit.args, env }
+    : singleGit
+      ? { program: await resolveTrustedSystemGitProgram(env), args: singleGit.args, env }
       : { ...(await resolveShellInvocation(command)), env }
 
   const res = await runProcess(
     {
       program: invocation.program,
       args: invocation.args,
-      cwd: windowsFsPath(dirPath),
+      cwd: windowsFsPath(singleGit ? singleGit.stepCwd : dirPath),
       env: invocation.env,
       timeoutMs,
       maxOutputBytes: DIRECT_SHELL_MAX_CAPTURE_BYTES,

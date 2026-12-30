@@ -9,6 +9,7 @@ import {
 import { isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import { classifyExecutionGovernanceGate } from './pelago-direct-governance-policy'
 import { resolveSandboxedDirPath } from './pelago-direct-path-sandbox'
+import { pickDirectReadScope } from './pelago-direct-plain-read'
 import { isRestorablePlainDelete } from './pelago-direct-matter-scope'
 import {
   collectCommandScriptPins,
@@ -107,16 +108,11 @@ export async function evaluateExecutionGovernanceGate(
   const ordinaryWorkCache = options?.ordinaryWorkCache ?? new Map<string, OrdinaryWorkShellAssessment>()
   const { server, onServer } = await serverGate(call.name, parsedArgs, ctx, governancePolicy)
   const decision = onServer ?? classifyExecutionGovernanceGate({
+    ...pickDirectReadScope(ctx),
     toolName: call.name,
     args: parsedArgs,
     sessionId: ctx.sessionId, turnId: ctx.turnId, actorBotId,
-    launchDirectory: ctx.launchDirectory,
-    readonlyAllowedDirs: ctx.readonlyAllowedDirs,
-    readonlyAllowedFiles: ctx.readonlyAllowedFiles,
-    subordinateHomes: ctx.subordinateHomes,
-    writableAllowedDirs: ctx.writableAllowedDirs,
     externalWriteScope: ctx.externalWriteScope,
-    sessionTempDirs: ctx.sessionTempDirs,
     canReadOwnAgentSession: resolveOwnAgentReadCheck(ctx),
     governancePolicy,
     permissionMode: ctx.permissionMode,
@@ -130,6 +126,7 @@ export async function evaluateExecutionGovernanceGate(
     mcpMeta,
     webAccessPolicy: ctx.webAccessPolicy,
     vaultSecrets: ctx.secrets,
+    platform: ctx.platform,
     readOnlyMode: ctx.readOnlyMode,
     onOtherEngine: ctx.onOtherEngine,
     ordinaryWorkCache

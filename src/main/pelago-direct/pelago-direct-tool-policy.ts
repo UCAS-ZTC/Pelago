@@ -34,11 +34,12 @@ import { isShortSleepCommand } from './pelago-cli-command-check'
 import { isPelagoBotRunResultShellCommand } from './pelago-cli-host-command'
 import { classifyPelagoBrowserCliWebGate } from './pelago-cli-browser-web-gate'
 import { isFreeCalcOrReadOnlyPython } from './pelago-direct-python-fs-check'
-import { isOwnAgentRead, isOwnCliRead } from './pelago-direct-own-cli-read'
+import { isOwnAgentRead, isOwnCliRead, ownCliJsonRedirectToNewFile } from './pelago-direct-own-cli-read'
 import { plainLookRedirectReason } from './pelago-direct-file-read-command'
-import { isOwnFreeWrite, isOwnWorkingFile, isProtectedDirectRead, readableFolders } from './pelago-direct-plain-read'
+import { type DirectReadScope, isOwnFreeWrite, isOwnWorkingFile, isProtectedDirectRead, readableFolders } from './pelago-direct-plain-read'
 import { publicWebShellRedirectReason } from './pelago-direct-public-web-shell'
 import { isStrictReadOnlyShellCommand } from './pelago-direct-readonly-shell'
+import { isRegisteredProjectReadOnlyGitCommand } from './pelago-direct-registered-git'
 import {
   defaultDirectToolRegistry,
   hasDirectSessionFileWrites,
@@ -141,12 +142,12 @@ function readOnlyInteractionRefusal(mode: 'plan' | 'ask', subject: string): Dire
 export function classifyDirectToolPolicy(
   toolName: string,
   args: Record<string, unknown>,
-  ctx: {
+  ctx: DirectReadScope & {
     permissionMode: PelagoDirectPermissionMode
     interactionMode: PelagoDirectInteractionMode
     readOnlyMode: ReadOnlySessionMode | null
     alwaysAllowed: ReadonlySet<string>
-    sessionId?: string; botId?: string; turnId?: string; launchDirectory?: string; readonlyAllowedDirs?: readonly string[]; readonlyAllowedFiles?: readonly string[]; subordinateHomes?: readonly string[]; writableAllowedDirs?: readonly string[]; externalWriteScope?: ExternalWriteScope; sessionTempDirs?: readonly string[]; canReadOwnAgentSession?: (targetSessionId: string) => boolean
+    sessionId?: string; botId?: string; turnId?: string; externalWriteScope?: ExternalWriteScope; canReadOwnAgentSession?: (targetSessionId: string) => boolean
     governancePolicy?: PelagoGovernancePolicy
     onOtherEngine?: boolean
     ordinaryWorkCache?: Map<string, OrdinaryWorkShellAssessment>
@@ -157,7 +158,6 @@ export function classifyDirectToolPolicy(
     hasBoundPersona?: boolean
     isStructuredWorkerSession?: boolean
     hasSessionFileWrites?: boolean
-    actsForOwner?: boolean
     vaultProxyEnabled?: boolean
     hasCollabServices?: boolean
     isAuthorizedSharedDeliverableWrite?: boolean
@@ -293,7 +293,7 @@ export function classifyDirectToolPolicy(
     return { decision: 'allow' }
   }
   // Company rules let these through too: the clock, short waits, pure calculations, read-only python scripts, and git's own views of the project.
-  if (toolName === 'run_shell' && ctx.actsForOwner === true && (isOwnCliRead(rawCmd, ctx) || isOwnAgentRead(rawCmd, ctx) || isShortSleepCommand(rawCmd) || isFreeCalcOrReadOnlyPython(rawCmd, { ...ctx, cwd: rawCwd || undefined }) || isStrictReadOnlyShellCommand(rawCmd, { ...ctx, cwd: rawCwd || undefined }))) { return { decision: 'allow' } }
+  if (toolName === 'run_shell' && ctx.actsForOwner === true && (isOwnCliRead(rawCmd, ctx) || ownCliJsonRedirectToNewFile(rawCmd, rawCwd || undefined, ctx) !== null || isOwnAgentRead(rawCmd, ctx) || isShortSleepCommand(rawCmd) || isFreeCalcOrReadOnlyPython(rawCmd, { ...ctx, cwd: rawCwd || undefined }) || isStrictReadOnlyShellCommand(rawCmd, { ...ctx, cwd: rawCwd || undefined }) || isRegisteredProjectReadOnlyGitCommand(rawCmd, { ...ctx, cwd: rawCwd || undefined }))) { return { decision: 'allow' } }
   const sessionHasFileWrites =
     ctx.hasSessionFileWrites === true ||
     (ctx.hasSessionFileWrites !== false && Boolean(ctx.sessionId) && hasDirectSessionFileWrites(ctx.sessionId!))

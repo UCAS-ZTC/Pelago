@@ -53,6 +53,7 @@ export type PelagoDirectSessionDeps = {
   resolveBotAllowedTiers?: (bot: Bot, actsForOwner?: boolean) => Promise<readonly PelagoRoutableTier[]>
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   listBots?: () => readonly Bot[]
+  listRegisteredWorkspaces?: () => Promise<readonly RegisteredReadableWorkspace[]>
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
   loadVerifiedArtifact?: (
     artifactId: string,
@@ -164,6 +165,7 @@ export type RunPelagoDirectSessionTurnParams = {
   resolveBotAllowedTiers?: (bot: Bot, actsForOwner?: boolean) => Promise<readonly PelagoRoutableTier[]>
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   listBots?: () => readonly Bot[]
+  listRegisteredWorkspaces?: () => Promise<readonly RegisteredReadableWorkspace[]>
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
   loadVerifiedArtifact?: (
     artifactId: string,

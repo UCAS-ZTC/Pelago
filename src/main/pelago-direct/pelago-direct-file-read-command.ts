@@ -2,7 +2,10 @@
 // sandbox, and asking the owner about a plain read is noise, so the model is sent to the matching file tool.
 import { posix } from 'node:path'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
-import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
+import {
+  isPathWithinFolderCaseAware,
+  type RegisteredProjectScope
+} from '../bots/pelago-registered-project-filter'
 import { runsOnlyOwnCli } from '../bots/bot-look-around-policy'
 import { isShortSleepCommand, stripShortWaitPrefix } from './pelago-cli-command-check'
 import { withReadableDrivePaths } from './pelago-direct-command-quotes'
@@ -36,14 +39,13 @@ import {
 
 export type DirectFileReadTool = 'list_files' | 'read_file' | 'grep'
 
-export type PlainLookScope = DirectReadScope & {
+export type PlainLookScope = RegisteredProjectScope & {
   folders: readonly string[]
-  platform?: NodeJS.Platform
-  readOnlyMode?: ReadOnlySessionMode | null
   webAccessPolicy?: PelagoWebAccessPolicy
   secrets?: readonly string[]
 }
 
+const DIR_LIST_CMDS = new Set(['ls', 'dir', 'gci', 'get-childitem', 'tree'])
 const TOOL_BY_COMMAND: ReadonlyMap<string, DirectFileReadTool> = new Map([
   ...['ls', 'dir', 'gci', 'get-childitem', 'tree', 'gi', 'get-item', 'test-path', 'resolve-path'].map(
     (name) => [name, 'list_files'] as const
@@ -65,9 +67,16 @@ export function directFileToolForReadCommand(
   command: string,
   launchDirectory?: string,
   sharedFolders: readonly string[] = [],
-  options?: { readonlyAllowedFiles?: readonly string[]; externalOnlySet?: ReadonlySet<string>; scope?: DirectReadScope }
+  options?: {
+    readonlyAllowedFiles?: readonly string[]
+    externalOnlySet?: ReadonlySet<string>
+    listSearchDirs?: readonly string[]
+    listSearchExternalOnlySet?: ReadonlySet<string>
+    scope?: RegisteredProjectScope
+  }
 ): DirectFileReadTool | null {
-  const folders = launchDirectory ? [launchDirectory, ...sharedFolders] : sharedFolders
+  const platform = options?.scope?.platform
+  const baseFolders = launchDirectory ? [launchDirectory, ...sharedFolders] : sharedFolders
   const exist = parseStrictExistenceCommand(command)
   if (exist) {
     const slashed = exist.targetPath.replaceAll('\\', '/')
@@ -75,15 +84,12 @@ export function directFileToolForReadCommand(
     const resolved = posix.normalize(
       isAbs ? slashed : launchDirectory ? `${launchDirectory.replaceAll('\\', '/')}/${slashed}` : slashed
     )
-    const inDir = isInsideLookFolders(resolved, folders, options?.externalOnlySet)
+    const inDir = isInsideLookFolders(resolved, baseFolders, options?.externalOnlySet, { platform })
     const matchedFile = !inDir && options?.scope ? pathMatchesAllowedFile(exist.targetPath, options.scope) : null
     if (inDir || matchedFile) {
       const target = matchedFile ?? resolved
       const matchedRoot = inDir
-        ? (folders.find((f) => {
-            const r = posix.normalize(f.trim().replaceAll('\\', '/')).replace(/\/+$/, '').toLowerCase()
-            return target.toLowerCase() === r || target.toLowerCase().startsWith(`${r}/`)
-          }) ?? null)
+        ? (baseFolders.find((f) => isPathWithinFolderCaseAware(target, f, platform)) ?? null)
         : null
       return checkExistenceTargetInScope(exist, target, matchedRoot, options?.scope ?? {}) ? 'list_files' : null
     }
@@ -94,9 +100,24 @@ export function directFileToolForReadCommand(
   )
   const name = tokens?.[0]?.text.toLowerCase().replace(/\.exe$/, '')
   const tool = name ? TOOL_BY_COMMAND.get(name) : undefined
-  if (!tokens || !tool) {
+  if (!tokens || !tool || !name) {
     return null
   }
+  const isRegisteredListOrSearch = (DIR_LIST_CMDS.has(name) || tool === 'grep') && Boolean(options?.listSearchDirs)
+  const folders = isRegisteredListOrSearch ? options!.listSearchDirs! : (sharedFolders.length > 0 ? sharedFolders : baseFolders)
+  const extSet = isRegisteredListOrSearch ? options!.listSearchExternalOnlySet : options?.externalOnlySet
+  if (launchDirectory && !isInsideLookFolders(launchDirectory.replaceAll('\\', '/'), folders, extSet, { platform })) {
+    return null
+  }
+  const cwdInExternal = Boolean(
+    launchDirectory &&
+      extSet &&
+      folders.some((f) => {
+        const clean = posix.normalize(f.trim().replaceAll('\\', '/')).replace(/\/+$/, '')
+        const key = (platform ?? process.platform) === 'win32' || /^[a-z]:\//i.test(clean) ? clean.toLowerCase() : clean
+        return extSet.has(key) && isPathWithinFolderCaseAware(launchDirectory.replaceAll('\\', '/'), clean, platform)
+      })
+  )
   const allowFiles =
     tool === 'read_file' || name === 'test-path' || name === 'resolve-path' || name === 'gi' || name === 'get-item'
   const fileScope: DirectReadScope | null =
@@ -106,14 +127,21 @@ export function directFileToolForReadCommand(
           readonlyAllowedFiles: options?.readonlyAllowedFiles ?? options?.scope?.readonlyAllowedFiles
         }
       : null
-  const plain = tokens.slice(1).every(({ text }) => {
+  const plain = tokens.slice(1).every(({ text, wasQuoted }) => {
     if (PROGRAM_FLAG_RE.test(text)) {
       return false
     }
     if (CMD_SWITCH_RE.test(text)) {
       return true
     }
-    if (isInsideLookFolders(text, folders, options?.externalOnlySet)) {
+    const checkRelativeAsPath = cwdInExternal && (wasQuoted || !text.startsWith('-'))
+    if (
+      isInsideLookFolders(text, folders, extSet, {
+        platform,
+        currentCwd: launchDirectory,
+        checkRelativeAsPath
+      })
+    ) {
       return true
     }
     return Boolean(fileScope && pathMatchesAllowedFile(text, fileScope) !== null && !isProtectedDirectRead(text, fileScope))
@@ -171,7 +199,7 @@ export function chainedReadsRedirectReason(command: string, scope: PlainLookScop
   if (!parts || parts.length < 2) {
     return null
   }
-  const { dirs, externalOnlySet } = resolveScopeLookDirs(scope)
+  const { dirs, externalOnlySet, listSearchDirs, listSearchExternalOnlySet } = resolveScopeLookDirs(scope)
   let currentCwd = scope.launchDirectory
   const alone: string[] = []
   const withTool: string[] = []
@@ -181,7 +209,13 @@ export function chainedReadsRedirectReason(command: string, scope: PlainLookScop
       return null
     }
     const { view, filters, hadPipe } = split
-    const cdTarget = resolveReadableCdTarget(view, currentCwd, dirs, externalOnlySet)
+    const cdTarget = resolveReadableCdTarget(
+      view,
+      currentCwd,
+      listSearchDirs,
+      listSearchExternalOnlySet,
+      scope.platform
+    )
     if (cdTarget !== null) {
       currentCwd = cdTarget
       continue
@@ -190,6 +224,8 @@ export function chainedReadsRedirectReason(command: string, scope: PlainLookScop
     const tool = directFileToolForReadCommand(view, currentCwd, dirs, {
       readonlyAllowedFiles: scope.readonlyAllowedFiles,
       externalOnlySet,
+      listSearchDirs,
+      listSearchExternalOnlySet,
       scope
     })
     if (tool) {
@@ -251,12 +287,14 @@ function filteredSingleReadRedirectReason(command: string, scope: PlainLookScope
 
 /** How to look without a shell and without asking, for one plain look or a row of them; null for anything else. */
 export function plainLookRedirectReason(command: string, scope: PlainLookScope): string | null {
-  const { dirs, externalOnlySet } = resolveScopeLookDirs(scope)
+  const { dirs, externalOnlySet, listSearchDirs, listSearchExternalOnlySet } = resolveScopeLookDirs(scope)
   const single = splitTrailingPlainFilters(command.trim(), { allowWindowsNul: true })
   const tool = single
     ? directFileToolForReadCommand(single.view, scope.launchDirectory, dirs, {
         readonlyAllowedFiles: scope.readonlyAllowedFiles,
         externalOnlySet,
+        listSearchDirs,
+        listSearchExternalOnlySet,
         scope
       })
     : null

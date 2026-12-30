@@ -2,11 +2,12 @@
 // Uses direct no-shell `--name-status -z` inspection + commit-only object verification so clean commands
 // pass, secret/renamed-secret ones are refused with pathspec guidance, and uncertain ones ask the owner.
 import { resolve } from 'node:path'
-import type { DirectReadScope } from '../pelago-direct/pelago-direct-plain-read'
+import type { RegisteredProjectScope } from '../bots/pelago-registered-project-filter'
 import { splitReadOnlyChain, splitTrailingPlainFilters } from '../pelago-direct/pelago-direct-readonly-chain'
 import { inspectReadOnlyGitContentFiles } from '../pelago-direct/pelago-direct-readonly-git-inspect'
 import { inspectReadOnlyGitRepoSync, resolveReadOnlyGitTargetDir } from '../pelago-direct/pelago-direct-readonly-git-repo'
-import { isUnsafeGitArg } from '../pelago-direct/pelago-direct-readonly-git-rules'
+import { isUnsafeGitArg, isUnsafeGitPathspec } from '../pelago-direct/pelago-direct-readonly-git-rules'
+import { isDirSafeOnDisk, parseSafeCdStep } from '../pelago-direct/pelago-direct-registered-git'
 import type { EmployeeActionVerdict } from './employee-action-rules'
 import {
   buildExcludeGuidance,
@@ -23,15 +24,13 @@ export type GitContentPreflightResult =
   | { kind: 'refuse'; reason: string }
   | { kind: 'ask' }
 
-type PreflightScope = DirectReadScope & {
-  platform?: NodeJS.Platform
-}
+type PreflightScope = RegisteredProjectScope
 
 /** Fast pure check used by `judgeCommand` to decide whether a command is eligible for async git content preflight. */
 export function canPreflightReadOnlyGitContent(
   command: string,
   cwd: string | undefined,
-  scope: DirectReadScope
+  scope: PreflightScope
 ): boolean {
   if (scope.actsForOwner !== true || !scope.launchDirectory) {
     return false
@@ -40,11 +39,23 @@ export function canPreflightReadOnlyGitContent(
   if (!parts || parts.length === 0) {
     return false
   }
+  let currentCwd = cwd
   let hasContentGit = false
   for (const part of parts) {
     const split = splitTrailingPlainFilters(part)
     if (!split) {
       return false
+    }
+    if (!split.hadPipe) {
+      const cd = parseSafeCdStep(split.view)
+      if (cd) {
+        const resolved = resolveReadOnlyGitTargetDir(cd.dir, scope, currentCwd)
+        if (!resolved || !isDirSafeOnDisk(resolved.targetDir, resolved.matchedRoot)) {
+          return false
+        }
+        currentCwd = resolved.targetDir
+        continue
+      }
     }
     if (showsGitFileContents(split.view)) {
       const parsed = tokenizeGitContentView(split.view)
@@ -52,7 +63,7 @@ export function canPreflightReadOnlyGitContent(
         return false
       }
       hasContentGit = true
-    } else if (!shellLook(part, cwd, scope)) {
+    } else if (!shellLook(part, currentCwd, scope)) {
       return false
     }
   }
@@ -102,7 +113,7 @@ async function preflightSingleGitView(
     return { kind: 'ask' }
   }
   for (const tok of tokenized.afterDd) {
-    if (!isSafeGitExcludePathspec(tok.text) && isUnsafeGitArg(tok.text, tok.wasQuoted)) {
+    if (isUnsafeGitPathspec(tok.text) || (!isSafeGitExcludePathspec(tok.text) && isUnsafeGitArg(tok.text, tok.wasQuoted))) {
       return { kind: 'ask' }
     }
   }
@@ -143,19 +154,32 @@ export async function preflightReadOnlyGitContent(
     return { kind: 'ask' }
   }
   const opens: string[] = []
+  let currentCwd = cwd
   for (const part of parts) {
     const split = splitTrailingPlainFilters(part)
     if (!split) {
       return { kind: 'ask' }
     }
+    if (!split.hadPipe) {
+      const cd = parseSafeCdStep(split.view)
+      if (cd) {
+        const resolved = resolveReadOnlyGitTargetDir(cd.dir, scope, currentCwd)
+        if (!resolved || !isDirSafeOnDisk(resolved.targetDir, resolved.matchedRoot)) {
+          return { kind: 'ask' }
+        }
+        currentCwd = resolved.targetDir
+        opens.push(resolved.targetDir)
+        continue
+      }
+    }
     if (showsGitFileContents(split.view)) {
-      const res = await preflightSingleGitView(split.view, cwd, scope)
+      const res = await preflightSingleGitView(split.view, currentCwd, scope)
       if (res.kind !== 'pass') {
         return res
       }
       opens.push(...res.opens)
     } else {
-      const looked = shellLook(part, cwd, scope)
+      const looked = shellLook(part, currentCwd, scope)
       if (!looked) {
         return { kind: 'ask' }
       }

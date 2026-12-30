@@ -186,6 +186,7 @@ export class LocalWorkspaceBridge implements DirectWorkspaceBridge {
       {
         launchDirectory: this.rootPath,
         readonlyAllowedDirs: opts?.readonlyAllowedDirs,
+        registeredProjectDirs: opts?.registeredProjectDirs,
         writableAllowedDirs: opts?.writableAllowedDirs,
         externalWriteScope: opts?.externalWriteScope,
         signal: opts?.signal,
@@ -207,6 +208,7 @@ export class LocalWorkspaceBridge implements DirectWorkspaceBridge {
       {
         launchDirectory: this.rootPath,
         readonlyAllowedDirs: opts?.readonlyAllowedDirs,
+        registeredProjectDirs: opts?.registeredProjectDirs,
         writableAllowedDirs: opts?.writableAllowedDirs,
         externalWriteScope: opts?.externalWriteScope,
         signal: opts?.signal,
@@ -233,9 +235,13 @@ export class LocalWorkspaceBridge implements DirectWorkspaceBridge {
       baseEnv: args.baseEnv,
       vaultSecrets: args.vaultSecrets,
       readonlyAllowedDirs: args.readonlyAllowedDirs,
+      registeredProjectDirs: args.registeredProjectDirs,
       writableAllowedDirs: args.writableAllowedDirs,
       subordinateHomes: args.subordinateHomes,
       actsForOwner: args.actsForOwner,
+      governancePolicy: args.governancePolicy,
+      readOnlyMode: args.readOnlyMode,
+      isStructuredWorkerSession: args.isStructuredWorkerSession,
       rtkOutputCompression: args.rtkOutputCompression,
       rtkFinopsLedger: args.rtkFinopsLedger,
       botId: args.botId

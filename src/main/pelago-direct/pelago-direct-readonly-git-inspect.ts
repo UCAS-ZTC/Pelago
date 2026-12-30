@@ -4,12 +4,19 @@
 // are checked identically with zero shell invocation.
 import { resolve } from 'node:path'
 import {
+  registeredProjectFolders,
+  type RegisteredProjectScope
+} from '../bots/pelago-registered-project-filter'
+import {
   isSensitiveWorkspaceSecretPath,
   resolveSandboxedDirPath
 } from './pelago-direct-path-sandbox'
 import { type DirectReadScope, isProtectedDirectRead } from './pelago-direct-plain-read'
 import { safeReadOnlyGitConfigPrefix } from './pelago-direct-readonly-git-argv'
-import { inspectReadOnlyGitRepoSync } from './pelago-direct-readonly-git-repo'
+import {
+  inspectReadOnlyGitRepoSync,
+  resolveReadOnlyGitTargetDir
+} from './pelago-direct-readonly-git-repo'
 import {
   buildSafeReadOnlyGitArgv,
   parseStrictReadOnlyGitCommand
@@ -251,18 +258,26 @@ export type SafeDirectReadOnlyGitResolution =
 export async function resolveSafeDirectReadOnlyGitArgs(
   command: string,
   dirPath: string,
-  gitScope: DirectReadScope & { launchDirectory: string; cwd?: string }
+  gitScope: RegisteredProjectScope & { launchDirectory: string; cwd?: string }
 ): Promise<SafeDirectReadOnlyGitResolution | null> {
   const parsed = parseStrictReadOnlyGitCommand(command, { ...gitScope, skipRepoConfigCheck: true })
   if (!parsed) {
     return null
   }
+  const regDirs = registeredProjectFolders(gitScope)
+  const dirSandboxOpts =
+    regDirs.length > 0
+      ? { ...gitScope, readonlyAllowedDirs: [...(gitScope.readonlyAllowedDirs ?? []), ...regDirs] }
+      : gitScope
   const resolvedTargetDir = parsed.targetDir
-    ? (await resolveSandboxedDirPath(gitScope.launchDirectory, parsed.targetDir, gitScope)).dirPath
+    ? (await resolveSandboxedDirPath(gitScope.launchDirectory, parsed.targetDir, dirSandboxOpts)).dirPath
     : undefined
   const inspectDir = resolvedTargetDir ?? dirPath
-  const inspectRoot = parsed.matchedRoot ?? gitScope.launchDirectory
-  const inspectRoots = parsed.allowedRoots ?? [gitScope.launchDirectory]
+  const implicitDir = parsed.matchedRoot
+    ? null
+    : resolveReadOnlyGitTargetDir(undefined, gitScope, gitScope.cwd ?? dirPath)
+  const inspectRoot = parsed.matchedRoot ?? implicitDir?.matchedRoot ?? gitScope.launchDirectory
+  const inspectRoots = parsed.allowedRoots ?? implicitDir?.allowedRoots ?? [gitScope.launchDirectory]
   const repoInfo = inspectReadOnlyGitRepoSync(inspectDir, inspectRoot, inspectRoots, {
     isExplicitC: Boolean(resolvedTargetDir)
   })
