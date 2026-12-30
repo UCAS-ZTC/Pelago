@@ -21,6 +21,7 @@ const READ_PROBE_ROOTS = new Set([
 ])
 const READ_PROBE_LEAVES = new Set(['status', 'list', 'show', 'get'])
 const REMOTE_OR_MUTATING_VIEW_FLAG_RE = /^--(?:join|download|out|offer|include-remote)(?:=|$)/
+const BOT_CREATE_OWNER_FLAG_RE = /^--(?:offer|on|template|worktree)(?:=|$)/
 const ORCHESTRATION_REMOTE_FLAG_RE = /^--(?:on|on-client)(?:=|$)/
 const WORKER_START_UNSAFE_FLAG_RE = /^--(?:on|on-client|setup|setup-source|terminal)(?:=|$)/
 const AUTOMATION_OWNER_FLAG_RE =
@@ -168,6 +169,9 @@ export function resolvePelagoCliCommand(args: readonly string[]): ResolvedPelago
       tier = 'owner'
     }
     if (key === 'bot card upsert' && rest.some((word) => word === '--pin' || word.startsWith('--pin='))) {
+      tier = 'owner'
+    }
+    if (key === 'bot create' && rest.some((word) => BOT_CREATE_OWNER_FLAG_RE.test(word))) {
       tier = 'owner'
     }
     if (key === 'event rules upsert' && rest.some((word) => word === '--file' || word.startsWith('--file='))) {

@@ -236,7 +236,8 @@ export class CodexStructuredSessionAdapter implements SessionAdapter {
         await messageOptions.prepareCodexMessageDispatch(
           session,
           input,
-          () => this.sessions.get(input.sessionId) === session
+          () => this.sessions.get(input.sessionId) === session,
+          this.deps.now?.()
         ),
         this.deps.requestTimeoutMs
       )

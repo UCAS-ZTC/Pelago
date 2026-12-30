@@ -11,10 +11,7 @@ import { addDirectIrUsage } from './pelago-direct-journal-input'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import { scheduleDirectTurnThreadBriefUpdate } from './pelago-direct-reference-tool'
 import { MAX_STEERING_EXTRA_ITERATIONS } from './pelago-direct-steering'
-import {
-  markDirectSessionTurnActive,
-  markDirectSessionTurnInactive
-} from './pelago-direct-subrun-inbox'
+import { markDirectSessionTurnActive, markDirectSessionTurnInactive } from './pelago-direct-subrun-inbox'
 import {
   streamDirectIteration,
   type DirectStreamIterationResult
@@ -114,6 +111,7 @@ export async function runPelagoDirectTurnLoop(
   let activeWindowTokens = contextProfile.contextWindowTokens
   let sseOverflowRetries = 0
   let reasoningOnlyRetries = 0
+  let lastToolStepHadNonTextResult = false
   const resetRetry = createDirectStreamResetRetry(params)
   const goesInCircles = createCirclesWatch(messages)
   let effectiveMaxIterations = maxIterations
@@ -259,11 +257,13 @@ export async function runPelagoDirectTurnLoop(
     }
     if (iterOut.toolCalls.length === 0) {
       const zeroDecision = await resolveZeroToolStepWithSteering({
-        params, iterOut, messages, reasoningOnlyRetries, iteration, maxIterations: effectiveMaxIterations
+        params, iterOut, messages, reasoningOnlyRetries, iteration, maxIterations: effectiveMaxIterations,
+        endedWithNonTextResult: lastToolStepHadNonTextResult
       })
       if (params.signal.aborted) { return interrupted(iteration) }
       if (zeroDecision.action === 'steer_continue') {
         reasoningOnlyRetries = 0
+        lastToolStepHadNonTextResult = false
         effectiveMaxIterations = Math.min(steeringMaxCap, Math.max(effectiveMaxIterations, iteration + 1))
         continue
       }
@@ -287,7 +287,10 @@ export async function runPelagoDirectTurnLoop(
       secrets,
       mcpToolMeta,
       compactToolController,
-      maxToolResultBytes: params.maxToolResultBytes ?? iterBudget.perToolResultBytes
+      maxToolResultBytes: params.maxToolResultBytes ?? iterBudget.perToolResultBytes,
+      onBatchNonTextResult: (nonText) => {
+        lastToolStepHadNonTextResult = nonText
+      }
     })
     if (batchOutcome === 'interrupted') { return interrupted(iteration) }
     const circles = goesInCircles()

@@ -17,6 +17,7 @@ import {
   collectCodeDeliveriesForSession,
   collectCodeDeliveryForSession
 } from './pelago-code-delivery-summary'
+import { collectDelegationSessionWrittenFiles } from './pelago-delegation-turn-failure'
 import {
   cancelExecutionApprovalsForDelegation,
   hasPendingExecutionApprovalForDelegation,
@@ -264,6 +265,7 @@ export function buildPelagoSupervisorDeps(input: {
       collectCodeDeliveriesForSession(input.runtime(), sessionId, vaultSecrets, options).catch(
         () => []
       ),
+    collectSessionWrittenFiles: (sessionId) => collectDelegationSessionWrittenFiles(sessionId),
     trackDeliveryPullRequests: async ({ text, deliveries, botId, sessionId }) => {
       const prCi = input.runtime().pelagoPrCi
       if (!prCi) {

@@ -9,8 +9,8 @@ import { fenceQuotedText, inlineUntrusted } from '../../../shared/quoted-text-fe
 import { sliceAtCodeUnitLimit } from '../../../shared/text/surrogate-safe-text-slice'
 import { chatIsIdle, stopChat } from '../../external-conversations/external-conversation-chat'
 import { rememberSessionTurnRouting } from '../../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
-import { collectHandoffModifiedFiles } from '../../native-chat/agent-session-wire/operations/pelago-provider-handoff-enrichment'
 import { buildStructuredAgentSessionProviderHandoffPayload } from '../../native-chat/agent-session-wire/operations/structured-agent-session-provider-handoff'
+import { resolveSubrunTurnSnapshotOutcome } from './pelago-model-subrun-outcome'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { BotConversationActsFor } from '../../runtime/orchestration/db/bot-requests/bot-conversation-acts-for-store'
 import { startBotSession } from '../bot-chat-session'
@@ -165,30 +165,12 @@ export async function waitForSubrunCompletion(
     if (!snap) {
       continue
     }
-    const assistantRows = snap.items.filter(
-      (item) => item.body.kind === 'message' && item.body.role === 'assistant'
-    )
-    const failedTurn = newestTurn?.outcome === 'failure' || newestTurn?.outcome === 'cancellation'
-    const lastText = assistantRows
-      .slice(-2)
-      .flatMap((row) =>
-        row.body.kind === 'message'
-          ? row.body.blocks.filter((b) => b.type === 'text').map((b) => b.text)
-          : []
-      )
-      .join('\n')
-    const safe = sanitizeUntrustedSubrunText(lastText)
-    const summary =
-      safe.length <= MAX_SUMMARY_CHARS
-        ? safe
-        : `${sliceAtCodeUnitLimit(safe, MAX_SUMMARY_CHARS).trim()}…`
-    const modifiedFiles = collectHandoffModifiedFiles(snap.items)
-    // Always preserve failure status even when partial assistant text was streamed before aborting.
-    return {
-      status: failedTurn ? 'failed' : 'completed',
-      summary,
-      modifiedFiles
-    }
+    return resolveSubrunTurnSnapshotOutcome({
+      items: snap.items,
+      newestTurn,
+      sanitize: sanitizeUntrustedSubrunText,
+      maxSummaryChars: MAX_SUMMARY_CHARS
+    })
   }
   return { status: 'timeout', summary: '', modifiedFiles: [] }
 }

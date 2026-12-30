@@ -74,7 +74,10 @@ export class CodexComposerPredictions {
   }
 
   observe(session: CodexSession, event: NotificationEvent): void {
-    if (event.threadId !== session.threadId) {
+    if (
+      event.threadId !== session.threadId ||
+      session.translator?.isHoldingEmptyAnswerContinuation?.()
+    ) {
       return
     }
     const state = this.stateFor(session)

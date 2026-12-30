@@ -6,6 +6,10 @@ import type { PelagoStagedArtifactDiff } from '../../shared/ztc-bots/pelago-subo
 import { botHomeFolder } from '../bots/bot-home'
 import { evaluatePelagoGovernanceAccess } from '../bots/pelago-org/pelago-governance-gate'
 import {
+  isLookAroundOrTidyUpSession,
+  resolveGovernanceTurnContext
+} from '../bots/pelago-org/pelago-governance-turn-context'
+import {
   assertCanReadSubordinate,
   inspectSubordinateBot,
   readBotHomeRegularFileSafe,
@@ -89,6 +93,9 @@ export async function writeCollabSubordinate(
     expectedBaseSha256?: string
   }
 ): Promise<Record<string, unknown>> {
+  if (isLookAroundOrTidyUpSession(runtime, sessionId)) {
+    throw new Error('Look-around sessions are read-only and cannot change company settings.')
+  }
   const [departments, defaults, rawDelegation] = await Promise.all([
     runtime.pelagoOrg.listDepartments(),
     readZtcSharedDefaults(),
@@ -107,6 +114,7 @@ export async function writeCollabSubordinate(
     isOwnerCaller: false,
     callerBot,
     turnActsForOwner: true,
+    ...resolveGovernanceTurnContext(runtime, sessionId, activeDelegation),
     bots: runtime.bots.list(),
     departments,
     policy: defaults.governancePolicy,
@@ -186,21 +194,26 @@ export async function writeCollabSubordinate(
     }
   }
 
-  if (gate.verdict === 'allow' && isSoul) {
-    await writeBotHomeRegularFileSafe(home, ['SOUL.md'], afterContent)
-    const snapBot = (soulText: string | null) =>
+  if (gate.verdict === 'allow') {
+    const nextDesc = afterContent || null
+    await (isSoul
+      ? writeBotHomeRegularFileSafe(home, ['SOUL.md'], afterContent)
+      : runtime.bots.update(targetBot.id, { description: nextDesc }))
+    const snapBot = (soulText: string | null, description: string | null) =>
       JSON.stringify({
         agent: targetBot.agent,
         launch: targetBot.launch ?? null,
         launchByAgent: targetBot.launchByAgent ?? null,
         modelFabric: targetBot.modelFabric ?? null,
         soulText,
-        description: targetBot.description ?? null,
+        description,
         paused: targetBot.paused ?? false,
         inheritSharedSoul: targetBot.inheritSharedSoul ?? true,
         inheritSharedMemory: targetBot.inheritSharedMemory ?? true,
         inheritSharedSkills: targetBot.inheritSharedSkills ?? true
       })
+    const baseSoul = liveSoul.exists ? liveSoul.text : null
+    const baseDesc = targetBot.description ?? null
     await runtime.pelagoOrg.recordAudit({
       actorKind: gate.actorKind,
       actorBotId: gate.actorBot?.id ?? null,
@@ -211,8 +224,8 @@ export async function writeCollabSubordinate(
       targetId: targetBot.id,
       summary: `Configured ${targetBot.name} (${targetLabel})`,
       reason: input.reason ?? null,
-      beforeJson: snapBot(liveSoul!.exists ? liveSoul!.text : null),
-      afterJson: snapBot(afterContent)
+      beforeJson: snapBot(baseSoul, baseDesc),
+      afterJson: snapBot(isSoul ? afterContent : baseSoul, isSoul ? baseDesc : nextDesc)
     })
     return {
       applied: true,

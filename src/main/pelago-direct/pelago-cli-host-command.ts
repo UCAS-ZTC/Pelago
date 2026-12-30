@@ -3,6 +3,10 @@
 // return, and custom event emission). Passes only in balanced mode (never strict/approval).
 import { PELAGO_ARTIFACT_ID_PATTERN } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { checkPelagoCommandFilePaths } from './pelago-cli-command-check'
+import {
+  BOT_COMPANY_SETTINGS_THREE_WORD_SPECS,
+  BOT_COMPANY_SETTINGS_TWO_WORD_SPECS
+} from './pelago-cli-company-settings-specs'
 import { parseGovernedTokens, validateGovernedFlags } from './pelago-direct-command-tokenizer'
 import type { DirectReadScope } from './pelago-direct-plain-read'
 import type { GovernedFlagSpec, GovernedParsedToken } from './pelago-direct-worker-command'
@@ -12,7 +16,7 @@ const spec = (values: string, switches = ''): GovernedFlagSpec => ({
   boolFlags: new Set(`json ${switches}`.trim().split(' ').map((name) => `--${name}`))
 })
 
-type HostPositionalKind = 'card-id' | 'artifact-id' | 'workflow-id' | 'event-type'
+type HostPositionalKind = 'card-id' | 'artifact-id' | 'workflow-id' | 'event-type' | 'topic-name'
 
 type HostCommandSpec = {
   key: string
@@ -21,10 +25,15 @@ type HostCommandSpec = {
 }
 
 const CARD_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$/
+const TOPIC_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/
 const WORKFLOW_ID_RE = /^[\p{L}\p{N}][\p{L}\p{N}_-]{0,99}$/u
 const EVENT_TYPE_RE = /^[A-Za-z][A-Za-z0-9._-]{0,127}$/
 
-const BOT_TWO_WORD_HOST_SPECS: ReadonlyMap<string, HostCommandSpec> = new Map([
+const BOT_TWO_WORD_HOST_SPECS: ReadonlyMap<string, HostCommandSpec> = new Map<
+  string,
+  HostCommandSpec
+>([
+  ...BOT_COMPANY_SETTINGS_TWO_WORD_SPECS,
   [
     'return',
     {
@@ -34,7 +43,11 @@ const BOT_TWO_WORD_HOST_SPECS: ReadonlyMap<string, HostCommandSpec> = new Map([
   ]
 ])
 
-const BOT_THREE_WORD_HOST_SPECS: ReadonlyMap<string, HostCommandSpec> = new Map([
+const BOT_THREE_WORD_HOST_SPECS: ReadonlyMap<string, HostCommandSpec> = new Map<
+  string,
+  HostCommandSpec
+>([
+  ...BOT_COMPANY_SETTINGS_THREE_WORD_SPECS,
   [
     'card remove',
     {
@@ -134,6 +147,8 @@ function isValidPositional(kind: HostPositionalKind, token: GovernedParsedToken)
       return WORKFLOW_ID_RE.test(token.text)
     case 'event-type':
       return EVENT_TYPE_RE.test(token.text) && !token.text.includes('..')
+    case 'topic-name':
+      return TOPIC_NAME_RE.test(token.text) && !token.text.includes('..')
   }
 }
 

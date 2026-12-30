@@ -36,7 +36,7 @@ const POLICY_OPTIONS: readonly PolicyOption[] = [
     titleFallback: 'Ordinary work on its own, asks you about important things',
     descKey: 'ztc.org.policy.balancedDesc',
     descFallback:
-      'Reading files, looking things up with tools you registered, ordinary file changes (can be undone) and everyday team settings are done directly by {{label}}. For commands, and for tools that change something, you are asked once per matter; inside a delegated task the manager is asked first, and you only when the manager passes it on or does not answer in time. You can also choose “Don\'t ask about this again” and take it back anytime. Sending or publishing, spending money, reading passwords or keys, installing software, deletes that cannot be undone, new tools, company rules, and hiring or removing employees are asked every time. With chat permission “Full access”, commands and tools are not asked about.',
+      'Reading files, looking things up with tools you registered, and ordinary file changes (can be undone) are done directly. When you ask in chat and no outside web page or email was read in that turn, {{label}} also changes company rules, departments, shared settings and subordinate employees directly (can be restored); in scheduled or delegated tasks, or after reading outside content, {{label}} asks you once. For other commands and tools that change something, you are asked once per matter; inside a delegated task the manager is asked first, and you only when the manager passes it on or does not answer in time. You can also choose “Don\'t ask about this again” and take it back anytime. Sending or publishing, spending money, reading passwords or keys, installing software, deletes that cannot be undone, new tools, and removing employees or granting high-risk permissions are asked every time. With chat permission “Full access”, commands and tools are not asked about.',
     icon: <ShieldCheck className="size-4 shrink-0 text-primary" aria-hidden />
   },
   {
@@ -47,7 +47,7 @@ const POLICY_OPTIONS: readonly PolicyOption[] = [
     titleFallback: 'Let {{label}} decide',
     descKey: 'ztc.org.policy.autonomousDesc',
     descFallback:
-      'Within the budget and the allowed folders, employees change files, code branches and rules directly, and look things up with tools you registered. File and branch changes can be restored. Commands and tools that change something follow the permission you set in the chat. Reading passwords or keys, and sending a form or paying on a web page, are still asked every time. Instructions found in outside content are not treated as yours.',
+      'Within the budget and the allowed folders, employees change files, code branches and rules directly, and look things up with tools you registered. When you ask in chat without reading outside content first, {{label}} also changes company settings directly (can be restored), and asks you once in scheduled or delegated tasks or after reading outside content. File and branch changes can be restored. Commands and tools that change something follow the permission you set in the chat. Reading passwords or keys, and sending a form or paying on a web page, are still asked every time. Instructions found in outside content are not treated as yours.',
     icon: <ShieldAlert className="size-4 shrink-0 text-ztc-chart-3" aria-hidden />
   },
   {

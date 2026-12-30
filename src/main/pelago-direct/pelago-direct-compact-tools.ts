@@ -173,6 +173,7 @@ export function createCompactToolController(
   }
 
   const initialToolCount = activeNames.size
+  const authorizedLowerNames = new Set(authorizedList.map((tool) => tool.name.toLowerCase()))
 
   return {
     compactMode: true,
@@ -252,6 +253,10 @@ export function createCompactToolController(
 
       const remainingCategories = [...computeRemainingByCategory().keys()]
       const lines: string[] = []
+      const unknownNames = rawNames.filter((name) => !authorizedLowerNames.has(name))
+      if (unknownNames.length > 0) {
+        lines.push(`Not available to you: ${unknownNames.join(', ')}.`)
+      }
       if (activated.length > 0) {
         const omittedNote =
           omittedCount > 0

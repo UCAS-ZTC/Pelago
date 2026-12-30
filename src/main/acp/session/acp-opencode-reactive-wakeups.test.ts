@@ -203,6 +203,7 @@ describe('OpenCode reactive wakeups', () => {
     }
 
     const prompt2 = await sendPrompt('Follow-up after reopen.', 1)
+    chunk('agent', 'msg_u2_reply', 'Followed up.')
     agent().reply(prompt2, { stopReason: 'end_turn' })
     const messageTexts = async () =>
       (await items()).flatMap((i) =>
@@ -245,13 +246,15 @@ describe('OpenCode reactive wakeups', () => {
         ['agent', 'msg_auto_reply_2', 'Offline scheduled follow-up 2.'],
         ['user', 'msg_auto_2', 'Missed scheduled prompt'],
         ['agent', 'msg_auto_2_reply', 'Missed scheduled reply'],
-        ['user', 'msg_u2', 'Follow-up after reopen.']
+        ['user', 'msg_u2', 'Follow-up after reopen.'],
+        ['agent', 'msg_u2_reply', 'Followed up.']
       ] as const) {
         chunk(kind, id, text)
       }
     }
 
     const prompt3 = await sendPrompt('Third turn after second reopen.', 2)
+    chunk('agent', 'msg_u3_reply', 'Third reply.')
     agent().reply(prompt3, { stopReason: 'end_turn' })
     await eventually(async () => {
       const settled = await turns()

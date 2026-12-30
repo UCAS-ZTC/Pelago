@@ -469,9 +469,13 @@ describe('Hierarchical Subordinate Read + Staged Write + Governance Matrix', () 
 
     const chiefMatrix = buildPelagoGovernanceMatrix(chief, 'balanced')
     expect(chiefMatrix.entries.find((e) => e.action === 'subordinate.inspect')?.effect).toBe('direct')
-    expect(chiefMatrix.entries.find((e) => e.action === 'subordinate.soul.write')?.effect).toBe('staged_approval')
+    expect(chiefMatrix.entries.find((e) => e.action === 'subordinate.soul.write')?.effect).toBe('direct')
+    expect(chiefMatrix.entries.find((e) => e.action === 'subordinate.description.write')?.effect).toBe('direct')
     expect(chiefMatrix.entries.find((e) => e.action === 'subordinate.private_memory.write')?.effect).toBe('staged_approval')
     expect(chiefMatrix.entries.find((e) => e.action === 'subordinate.private_skill.write')?.effect).toBe('staged_approval')
+
+    const chiefStrictMatrix = buildPelagoGovernanceMatrix(chief, 'approval')
+    expect(chiefStrictMatrix.entries.find((e) => e.action === 'subordinate.soul.write')?.effect).toBe('staged_approval')
 
     const leadMatrix = await getCollabGovernanceMatrix(runtime as never, leadEng, {})
     expect((leadMatrix as ReturnType<typeof buildPelagoGovernanceMatrix>).entries.find(

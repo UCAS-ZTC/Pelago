@@ -138,7 +138,7 @@ export function localizePelagoDirectTurnNotice(
   if (REASONING_ONLY_EMPTY_RE.test(trimmed)) {
     return t(
       'pelago.direct.reasoningOnlyEmptyResponse',
-      'The model thought about it but gave no answer. Try again.'
+      'Only thought about it this time, without writing an answer.'
     )
   }
   if (RUNAWAY_TOOL_ARGS_RE.test(trimmed)) {

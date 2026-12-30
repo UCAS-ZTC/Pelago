@@ -23,6 +23,7 @@ import {
   type PelagoPipelineSinkWarningRecord
 } from './pelago-pipeline-sink-safety'
 import { executeSubpipelineNode } from './pelago-pipeline-subpipeline-node'
+import { settleFailedPipelineStepRecord } from './pelago-pipeline-step-failure'
 import {
   PipelineLoopBounceSignal,
   PipelinePauseSignal,
@@ -286,25 +287,15 @@ async function executeAgentStepNode(
       ...(sinkWarnings.length > 0 ? { sinkWarnings } : {})
     })
   } catch (error) {
-    const finishedAt = now()
-    const pauseSignal =
-      error instanceof PipelinePauseSignal
-        ? error
-        : ctx.signal.aborted && ctx.signal.reason instanceof PipelinePauseSignal
-          ? ctx.signal.reason
-          : null
-    stepRecord.status = pauseSignal ? 'canceled' : 'failed'
-    stepRecord.errorMessage = pauseSignal
-      ? pauseSignal.reason === 'owner_paused'
-        ? 'Paused by owner'
-        : (pauseSignal.approvalPrompt ?? pauseSignal.message)
-      : error instanceof Error
-        ? error.message
-        : String(error)
-    Object.assign(stepRecord, deps.callsOfStep?.(stepExecId))
-    stepRecord.finishedAt = finishedAt
-    stepRecord.updatedAt = finishedAt
-    await deps.saveStep(stepRecord)
-    throw pauseSignal ?? error
+    throw await settleFailedPipelineStepRecord({
+      error,
+      stepRecord,
+      ctx,
+      nodeId: node.id,
+      stepExecId,
+      finishedAt: now(),
+      callsOfStep: deps.callsOfStep,
+      saveStep: deps.saveStep
+    })
   }
 }

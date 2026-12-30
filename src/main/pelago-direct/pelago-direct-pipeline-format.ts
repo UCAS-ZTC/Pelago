@@ -10,6 +10,7 @@ import type {
 } from '../../shared/ztc-bots/pelago-pipeline-contract'
 import { sanitizePipelineInlineText } from '../../shared/ztc-bots/pelago-pipeline-slash-parser'
 import { botsRootFolder } from '../bots/bot-home'
+import { extractPipelineStepWrittenFiles } from '../bots/pelago-pipelines/pelago-pipeline-step-failure'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 
@@ -132,11 +133,15 @@ export function formatPipelineRunStatusReply(
     const dur = durMs != null ? ` (${(durMs / 1000).toFixed(1)}s)` : ''
     return `  - \`${sanitizePipelineInlineText(s.nodeId, 40)}\` [${sanitizePipelineInlineText(s.status, 20)}] ${sanitizePipelineInlineText(s.nodeTitle, 48)}${dur}`
   })
+  const writtenFiles = extractPipelineStepWrittenFiles(steps)
   return [
     `**${sanitizePipelineInlineText(run.pipelineName, 64)}** (\`${sanitizePipelineInlineText(run.runId, 48)}\`)`,
     `- Status: \`${sanitizePipelineInlineText(run.status, 24)}\`${run.pausedReason ? ` (${sanitizePipelineInlineText(run.pausedReason, 32)})` : ''}`,
     `- Cost: $${run.totalCostUsd.toFixed(4)}`,
     ...(run.errorMessage ? [`- Error: ${sanitizePipelineInlineText(run.errorMessage, 240)}`] : []),
+    ...(writtenFiles.length > 0
+      ? [`- Files: ${writtenFiles.slice(0, 10).map((f) => sanitizePipelineInlineText(f, 120)).join(', ')}`]
+      : []),
     ...(stepLines.length > 0 ? ['', '**Steps**:', ...stepLines] : [])
   ].join('\n')
 }

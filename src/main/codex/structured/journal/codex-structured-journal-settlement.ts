@@ -76,7 +76,7 @@ export function settleCodexJournalSession(input: {
       if (turnLifecycle) {
         mutations.push({
           kind: 'item',
-          identity: codexTurnLifecycleIdentity(input.event.sessionId, turnId),
+          identity: codexTurnLifecycleIdentity(input.event.sessionId, turnLifecycle.turnId),
           body: codexTurnLifecycleBody(turnLifecycle),
           turnScope: AGENT_JOURNAL_THREAD_SCOPE
         })
@@ -153,7 +153,7 @@ export function settleCodexJournalTurn(input: {
   if (input.turnLifecycle) {
     mutations.push({
       kind: 'item',
-      identity: codexTurnLifecycleIdentity(input.sessionId, input.turnId),
+      identity: codexTurnLifecycleIdentity(input.sessionId, input.turnLifecycle.turnId),
       body: codexTurnLifecycleBody(input.turnLifecycle),
       turnScope: AGENT_JOURNAL_THREAD_SCOPE
     })

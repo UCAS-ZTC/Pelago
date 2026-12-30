@@ -317,6 +317,8 @@ export const ANTIGRAVITY_ACP_DIALECT: AcpDialect = {
   promptSteers: true,
   // agy acp returns end_turn silently right after a permission rejection instead of letting the model continue.
   continueAfterRefusal: true,
+  // agy acp can end_turn after reasoning only with a bare newline; nudge once before failing.
+  continueAfterEmptyAnswer: true,
   // agy's compaction usage_update carries the summarization call's pre-compaction total.
   compactionUsageIsStale: true,
   familyEfforts: antigravityFamilyEfforts,

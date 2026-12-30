@@ -6,7 +6,17 @@ import type {
   AgentJournalTurnLifecycle
 } from '../../shared/agent-session/journal/agent-session-journal-types'
 import { structuredAgentSessionTurnReply } from '../../shared/agent-session/requests/structured-agent-session-turn-reply'
-import { structuredAgentSessionTurnErrorLine } from '../../shared/agent-session/requests/structured-agent-session-turn-failure'
+import {
+  buildEmptyAnswerErrorText,
+  hasVisibleAnswerText,
+  inspectJournalTurnEmptyAnswer
+} from '../../shared/agent-session/lifecycle/empty-answer-guard'
+import { isQuietBotResult } from '../../shared/bot-quiet-result'
+import {
+  structuredAgentSessionRefusalLine,
+  structuredAgentSessionTurnErrorLine
+} from '../../shared/agent-session/requests/structured-agent-session-turn-failure'
+import { tuiAgentDisplayName } from '../../shared/agent-launch/catalog/tui-agent-display-names'
 import { structuredAgentSessionSendTurn } from '../../shared/structured-agent-session-send-turn'
 import { readAgentJournalTurnOutcome } from '../../shared/agent-session/lifecycle/records/agent-session-turn-record'
 import type { StructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-host'
@@ -31,6 +41,8 @@ export type BotTurnEnd =
       outcome: AgentJournalTurnOutcome
       message: string
       error?: string
+      /** True when the turn ended with a non-text deliverable (card, file, image, question, approval). */
+      hasNonTextResult?: boolean
       /** Why the agent refused the prompt before any turn, such as a failed start. */
       refusal?: AgentJournalSubmission['rejection']
     }
@@ -55,6 +67,39 @@ type BotTurnHost = Pick<
 const JOURNAL_WAKE = { flushMs: 300, maxWaitMs: 2_000 }
 
 const unavailable = (reason: BotRunUnavailable): BotTurnEnd => ({ unavailable: reason })
+
+/** Defense-in-depth: flags empty non-quiet bot automation runs with no non-text deliverable. */
+export function emptyBotRunFailureReason(
+  ended: Extract<BotTurnEnd, { outcome: AgentJournalTurnOutcome }>
+): string | undefined {
+  if (
+    ended.outcome !== 'success' ||
+    isQuietBotResult(ended.message) ||
+    hasVisibleAnswerText(ended.message) ||
+    ended.hasNonTextResult === true
+  ) {
+    return undefined
+  }
+  return buildEmptyAnswerErrorText(false)
+}
+
+/** Resolves failure error & human reason when a bot run failed or finished empty. */
+export function resolveBotRunFailure(
+  ended: Extract<BotTurnEnd, { outcome: AgentJournalTurnOutcome }>,
+  agent: string,
+  fallbackError: (outcome: string) => string
+): { error: string; why: string | undefined } | null {
+  const emptyAnswerFailure = emptyBotRunFailureReason(ended)
+  if (ended.outcome === 'success' && emptyAnswerFailure === undefined) {
+    return null
+  }
+  const error = emptyAnswerFailure ?? fallbackError(ended.outcome)
+  const why =
+    emptyAnswerFailure ??
+    ended.error ??
+    structuredAgentSessionRefusalLine(ended.refusal, tuiAgentDisplayName(agent) ?? undefined)
+  return { error, why }
+}
 
 /** How the turn this send started ended. Null while it hasn't. */
 async function readRunTurn(host: BotTurnHost, send: BotRunSend): Promise<BotTurnEnd | null> {
@@ -105,9 +150,12 @@ async function readRunTurn(host: BotTurnHost, send: BotRunSend): Promise<BotTurn
     return unavailable('unread')
   }
   const reply = shared ? undefined : structuredAgentSessionTurnReply(items, sent.itemId)
+  const inspected =
+    !shared && outcome === 'success' ? inspectJournalTurnEmptyAnswer(items, sent.itemId) : null
   return {
     outcome,
     message: (outcome === 'success' ? reply?.botProse : undefined) || reply?.prose || '',
+    ...(inspected?.endedWithNonTextResult ? { hasNonTextResult: true } : {}),
     ...(outcome === 'failure'
       ? { error: structuredAgentSessionTurnErrorLine(items, sent.itemId) }
       : {})
