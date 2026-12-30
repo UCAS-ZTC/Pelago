@@ -80,7 +80,7 @@ describe('P1-4 Native Pelago Direct Collaboration Tools', () => {
       'shared_memory_write', 'im_send_file', 'draft_email', 'workspace_list',
       'code_task_start', 'code_branch_inspect', 'artifact_inspect', 'a2a_list_peers',
       'a2a_delegate', 'subordinate_inspect', 'subordinate_write', 'governance_matrix',
-      'run_result'
+      'run_result', 'run_history', 'automation_emergency_stop'
     ])
     for (const def of PELAGO_DIRECT_COLLAB_TOOLS) {
       expect((def.description ?? '').trim().length).toBeGreaterThan(10)
@@ -138,7 +138,8 @@ describe('P1-4 Native Pelago Direct Collaboration Tools', () => {
       'artifact_inspect',
       'a2a_list_peers',
       'subordinate_inspect',
-      'governance_matrix'
+      'governance_matrix',
+      'run_history'
     ])
 
     expect(

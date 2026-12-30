@@ -63,6 +63,10 @@ import {
   isCollabAutomationRunSession,
   recordCollabAutomationRunResult
 } from './pelago-direct-collab-automation-ops'
+import {
+  getCollabRunHistory,
+  setCollabEmergencyStop
+} from './pelago-direct-collab-runs-ops'
 import { draftCollabEmail } from './pelago-direct-collab-email-ops'
 import { executeOwnerPipelineSlashCommand } from './pelago-direct-pipeline-command'
 
@@ -126,6 +130,8 @@ export function createPelagoDirectCollabServices(
     isAutomationRunSession: (sessionId) => isCollabAutomationRunSession(runtime, sessionId),
     recordAutomationRunResult: (caller, input) =>
       recordCollabAutomationRunResult(runtime, caller, input),
+    getRunHistory: (caller, input) => getCollabRunHistory(runtime, caller, input),
+    setAutomationEmergencyStop: (caller, input) => setCollabEmergencyStop(runtime, caller, input),
     executeOwnerPipelineSlashCommand: (input) =>
       executeOwnerPipelineSlashCommand({ runtime, ...input }),
 

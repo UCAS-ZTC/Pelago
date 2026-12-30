@@ -20,6 +20,8 @@ export type PelagoDelegationSessionLookup =
 
 export type PelagoOrgLifecycle = {
   hasActiveStore: (path?: string) => Promise<boolean>
+  /** Throws on any non-ENOENT access error so fail-closed callers distinguish missing DB from unreadable DB. */
+  hasActiveStoreStrict: (path?: string) => Promise<boolean>
   reconcileOnStartup: () => Promise<void>
   whenStartupReconciled: () => Promise<void>
   findLatestDelegationForSession: (sessionId: string) => Promise<PelagoDelegationSessionLookup>
@@ -39,6 +41,24 @@ export function createPelagoOrgLifecycle(deps: {
 }): PelagoOrgLifecycle {
   let stallTimer: ReturnType<typeof setTimeout> | null = null
   let startupReconcilePromise: Promise<void> | null = null
+
+  const hasActiveStoreStrict = async (path: string = deps.storePath()): Promise<boolean> => {
+    if (deps.isDisposed()) {
+      throw new Error('Pelago org store is disposed.')
+    }
+    if (deps.hasOpenedStore(path)) {
+      return true
+    }
+    try {
+      await access(path)
+      return true
+    } catch (error: unknown) {
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+        return false
+      }
+      throw error
+    }
+  }
 
   const hasActiveStore = async (path: string = deps.storePath()): Promise<boolean> => {
     if (deps.isDisposed()) {
@@ -149,6 +169,7 @@ export function createPelagoOrgLifecycle(deps: {
 
   return {
     hasActiveStore,
+    hasActiveStoreStrict,
     reconcileOnStartup,
     whenStartupReconciled,
     findLatestDelegationForSession,

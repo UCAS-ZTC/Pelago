@@ -55,5 +55,7 @@ export const PELAGO_NATIVE_TOOL_COMMANDS: Readonly<Record<string, string>> = {
   subordinate_inspect: 'bot inspect',
   subordinate_write: 'bot memory-write',
   governance_matrix: 'bot governance matrix',
-  run_result: 'bot run-result'
+  run_result: 'bot run-result',
+  run_history: 'bot runs',
+  automation_emergency_stop: 'bot emergency-stop'
 }

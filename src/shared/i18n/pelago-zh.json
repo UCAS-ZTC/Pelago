@@ -3204,7 +3204,9 @@
         "exec.vault_proxy": "受控凭据代理调用",
         "exec.browser_action": "受控内置浏览器操作",
         "exec.a2a_invoke": "把工作交给外部团队",
-        "automation.limits.update": "放宽定时任务限制"
+        "automation.limits.update": "放宽定时任务限制",
+        "automation.emergency_stop": "停止全部自动运行",
+        "automation.emergency_resume": "恢复自动运行"
       },
       "approvalAlert": {
         "chatTitleOne": "有员工在聊天里等你确认",
@@ -5545,7 +5547,9 @@
       "showMoreWorkers_one": "再显示 {{count}} 个工作者",
       "home": "主聊天",
       "finishedTasksGroup": "已完成的任务（{{count}}）",
-      "finishedTasksListAria": "已完成的任务聊天"
+      "finishedTasksListAria": "已完成的任务聊天",
+      "routineTaskGroup": "{{task}}（{{count}}）",
+      "routineTaskGroupAria": "{{task}} 的运行对话"
     },
     "settingsView": {
       "memoryFiles_one": "{{count}} 个文件",
@@ -11214,7 +11218,9 @@
       "a2aDelegate": "派任务给外部团队",
       "approvalDecide": "审批下属的请求",
       "undoFileChange": "恢复文件到之前版本",
-      "runResult": "汇报定时任务结果"
+      "runResult": "汇报定时任务结果",
+      "runHistory": "查看自动运行记录",
+      "automationEmergencyStop": "停下或恢复自动运行"
     },
     "automatic": {
       "tabAll": "全部",
@@ -11747,7 +11753,9 @@
       "runCostCapExceeded": "因为本次费用达到上限（已花 {{spent}} / 上限 {{limit}}），已立即停止。",
       "runDurationCapExceeded": "因为本次运行超过 {{minutes}} 分钟时长上限，已停止。",
       "guardStateUnavailable": "暂时无法读取这项任务的暂停状态，已跳过这次运行，稍后会重试。",
-      "costLedgerUnavailable": "暂时无法读取今天的费用账本，为避免超支已跳过这次运行，稍后会重试。"
+      "costLedgerUnavailable": "暂时无法读取今天的费用账本，为避免超支已跳过这次运行，稍后会重试。",
+      "emergencyStop": "因为已停下全部自动运行，这次运行已暂停。",
+      "emergencyStopUnreadable": "暂时无法读取停机状态，为安全起见 Pelago 已暂停这次自动运行。"
     },
     "outcome": {
       "achieved": "员工称已办成",
@@ -11802,6 +11810,100 @@
       "dialogDescription": "“{{name}}”还有一次运行正在进行中。现在再起一个可能会重复做事或增加开销。",
       "cancel": "取消",
       "runAnyway": "仍然再跑一个"
+    },
+    "emergencyStop": {
+      "stopAllButton": "全部停下",
+      "resumeAction": "恢复运行",
+      "retryRead": "重试读取",
+      "stopDialogTitle": "要停下全部自动运行吗？",
+      "stopDialogBody": "这会停下所有非你当面发起的自动任务：定时任务、事件触发、自动工作流、定时简报和后台自动巡检。你自己的聊天和当面交办的任务不受影响，每个任务原本的开/关状态也不会被改动。",
+      "alsoStopRunningLabel": "同时停掉正在运行的自动任务",
+      "stopConfirmAction": "确认全部停下",
+      "resumeDialogTitle": "要恢复自动运行吗？",
+      "resumeDialogBody": "每个任务都会恢复到停机前各自的开/关状态。重复定时任务会等下一次正常时间再跑，不会补跑停机期间错过的次数。",
+      "heldCountSummary": "停机期间暂存了 {{count}} 条待处理项（{{events}} 条事件，{{once}} 条一次性提醒）。",
+      "heldCountSummary_one": "停机期间暂存了 {{count}} 条待处理项（{{events}} 条事件，{{once}} 条一次性提醒）。",
+      "heldChoiceHint": "请选择是逐条补跑，还是全部跳过。",
+      "heldMoreCount": "还有 {{count}} 条",
+      "resumeSkipHeld": "跳过这些",
+      "resumeCatchUp": "逐条补跑",
+      "replayingBanner": "正在逐条补跑停机期间暂存的事件和提醒（还剩 {{count}} 条）…",
+      "unreadableBannerTitle": "停机状态读取失败，已按已停机处理",
+      "unreadableBannerFallback": "为安全起见，在状态恢复可读之前 Pelago 不会启动任何自动任务。",
+      "stoppedBannerTitleWithTime": "已于 {{time}} 停止全部自动运行",
+      "stoppedBannerTitle": "已停止全部自动运行",
+      "stoppedBannerHeldNote": "停机期间已暂存 {{count}} 条事件或提醒，恢复运行时由你决定逐条补跑还是跳过。",
+      "stoppedBannerHeldNote_one": "停机期间已暂存 {{count}} 条事件或提醒，恢复运行时由你决定逐条补跑还是跳过。",
+      "stoppedBannerBy": "由 {{name}} 触发停机。",
+      "stoppedBannerNote": "你自己的聊天和当面交办的任务不受影响。",
+      "stoppedReasonLine": "原因：{{reason}}",
+      "stoppedToast": "已停止全部自动运行。",
+      "stopFailed": "无法停止自动运行。",
+      "resumedCatchUpToast": "已恢复自动运行，正在逐条补跑 {{count}} 条暂存项。",
+      "resumedCatchUpToast_one": "已恢复自动运行，正在逐条补跑 {{count}} 条暂存项。",
+      "resumedToast": "已恢复自动运行。",
+      "resumeFailed": "无法恢复自动运行。"
+    },
+    "unifiedRuns": {
+      "kind": {
+        "scheduled": "定时任务",
+        "event": "事件触发",
+        "workflow": "工作流",
+        "delegation": "交办任务"
+      },
+      "outcome": {
+        "done": "办成",
+        "nothingToDo": "没活可干",
+        "needsOwner": "需要你处理",
+        "failed": "失败",
+        "running": "正在做",
+        "unspecified": "没说明",
+        "trial": "试跑"
+      },
+      "durationUnknown": "—",
+      "costUnknown": "未知",
+      "moreDeliverables": "+{{count}}",
+      "col": {
+        "what": "干了什么",
+        "who": "谁干的",
+        "when": "什么时候",
+        "duration": "跑了多久",
+        "outcome": "结果",
+        "cost": "花了多少钱",
+        "deliverables": "交了什么文件"
+      },
+      "someSourcesFailedTitle": "部分运行记录来源读取失败",
+      "someSourcesFailedBody": "请查看上方提示以了解具体哪个来源没读出来。",
+      "noMatchingRuns": "没有符合条件的运行记录",
+      "noMatchingRunsHint": "试试清除筛选条件或放宽时间范围。",
+      "emptyDescription": "定时任务、事件触发、工作流和交办任务运行后都会按时间汇聚在这里。",
+      "loadMore": "加载更多",
+      "time": {
+        "all": "全部时间",
+        "today": "今天",
+        "24h": "最近 24 小时",
+        "7d": "最近 7 天",
+        "30d": "最近 30 天"
+      },
+      "quickNeedsYou": "需要你处理",
+      "quickFailed": "失败",
+      "filter": {
+        "kind": "类型",
+        "allKinds": "全部类型",
+        "employee": "员工",
+        "allEmployees": "全部员工",
+        "outcome": "结果",
+        "allOutcomes": "全部结果",
+        "time": "时间"
+      },
+      "clearFilters": "清空筛选",
+      "todayLabel": "今日汇总",
+      "summaryTotal": "共 {{count}} 次",
+      "summaryDone": "办成 {{count}}",
+      "summaryNeedsYou": "需要你处理 {{count}}",
+      "summaryFailed": "失败 {{count}}",
+      "summaryRunning": "正在做 {{count}}",
+      "partialFailureHeading": "部分来源未能读取（其余记录仍正常显示）："
     }
   },
   "taskProviders": {

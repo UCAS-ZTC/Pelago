@@ -19,6 +19,8 @@ import {
   matchesOneTimeReminderSearch
 } from './overview/one-time-reminders'
 import { automaticWorkCount, type AutomaticWork } from './overview/use-automatic-work'
+import { AutomationEmergencyStopHeaderButton } from './emergency-stop/AutomationEmergencyStopHeaderButton'
+import type { UseAutomationEmergencyStopResult } from './emergency-stop/use-automation-emergency-stop'
 
 export function AutomationsPageListPanel({
   loadingList,
@@ -28,6 +30,7 @@ export function AutomationsPageListPanel({
   notice,
   controller,
   work,
+  emergencyStop,
   onOpenDetail
 }: {
   loadingList: boolean
@@ -37,6 +40,7 @@ export function AutomationsPageListPanel({
   notice: React.ReactNode
   controller: AutomationsPageController
   work: AutomaticWork
+  emergencyStop?: UseAutomationEmergencyStopResult
   onOpenDetail: () => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -115,6 +119,9 @@ export function AutomationsPageListPanel({
         actions={
           loadingList ? undefined : (
             <>
+              {emergencyStop ? (
+                <AutomationEmergencyStopHeaderButton controller={emergencyStop} />
+              ) : null}
               <RailPageRefreshButton
                 label={t(
                   'auto.components.automations.AutomationsPage.19a6e30eae',
@@ -125,6 +132,7 @@ export function AutomationsPageListPanel({
                   hostCatalog.refreshHosts()
                   void pageRefresh.refresh()
                   work.refresh()
+                  void emergencyStop?.refresh()
                 }}
               />
               <AutomationsCreateMenu

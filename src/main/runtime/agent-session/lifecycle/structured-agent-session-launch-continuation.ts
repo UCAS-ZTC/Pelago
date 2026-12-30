@@ -63,6 +63,8 @@ export type StructuredAgentSessionLaunchContinuationDeps = {
   rebindKeptAgent?: (sessionId: string) => Promise<KeptAgentRebind>
   /** Handed-over employee work auto-resumes on restart even when global resume-on-restart is off. */
   handedWork?: HandedWorkLaunchContinuationDeps
+  /** Fail-closed global emergency stop check: suppresses automatic session resume after restart. */
+  isEmergencyStopped?: () => Promise<boolean>
 }
 
 /** Reattaches are cheap (no agent starts), but a burst of them still shares the startup. */
@@ -164,6 +166,9 @@ async function continueColdChats(
   }
   const recordedSince = since ?? deps.startedAt
   try {
+    if (deps.isEmergencyStopped && (await deps.isEmergencyStopped().catch(() => true))) {
+      return { continued: new Set(), automatic: false, cutByLastRun: await cutByLastRun() }
+    }
     if (!deps.resumeWorkOnRestart()) {
       if (!deps.handedWork) {
         return { continued: new Set(), automatic: false, cutByLastRun: await cutByLastRun() }
@@ -232,12 +237,14 @@ async function continueColdChats(
 export function structuredAgentSessionLaunchContinuationDeps(
   host: StructuredAgentSessionHost | null,
   resumeWorkOnRestart: () => boolean,
-  handedWork?: HandedWorkLaunchContinuationDeps
+  handedWork?: HandedWorkLaunchContinuationDeps,
+  isEmergencyStopped?: () => Promise<boolean>
 ): StructuredAgentSessionLaunchContinuationDeps | undefined {
   return host
     ? {
         restartResume: host.restartResume,
         store: host.deps.store,
+        ...(isEmergencyStopped ? { isEmergencyStopped } : {}),
         startedAt: Math.trunc(performance.timeOrigin),
         previousRunStartedAt: () =>
           previousAgentSessionRuntimeStartedAt(

@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto'
 import { botMemoryDate } from '../../shared/bot-memory-lines'
 import { tidyUpSupported, type Bot } from '../../shared/bot-types'
-import { botTidyUp, type TidyNowRefusal } from '../../shared/bots/bot-tidy-up'
+import type { TidyNowRefusal } from '../../shared/bots/bot-tidy-up'
 import {
   type BackgroundRunWatch,
   stopIfKept,
@@ -17,7 +17,6 @@ import type { BotMemoryHistoryRow } from '../../shared/bots/bot-memory-history'
 import {
   beginTidyUp,
   type BotTidyUpState,
-  endTidyUp,
   TIDY_UP_FAILURES,
   TIDY_UP_FIRST_LOOKBACK_MS,
   TIDY_UP_RUN_LIMIT_MS,
@@ -33,17 +32,20 @@ import type { BotTidyUpRunnerDeps } from './bot-memory-tidy-up-runner-deps'
 import { salvageCandidateTest } from './bot-memory-salvage'
 import { BotTidyUpSlots, TidyUpReads } from './bot-tidy-up-slots'
 import { readTidyUpHome } from './bot-memory-tidy-up-home-reads'
-import { abandonedTidyUps } from './bot-memory-tidy-up-abandoned'
 import { isHostShuttingDown } from '../startup/quit/host-shutdown-state'
 import { UnsettledBotSessions } from './bot-unsettled-sessions'
+import {
+  closeAbandonedTidyUpRuns,
+  finalizeTidyUpRunState,
+  resolveDueTidyUpTick,
+  stopActiveBackgroundSessions
+} from './bot-background-stop-helpers'
 import {
   type Applying,
   type Ended,
   TIDY_UP_ASLEEP,
   applyOutcome,
   applyTidyUpReply,
-  recordTidyUpEnd,
-  settleLateTidyUpApply,
   turnOffFailedTidyUp
 } from './bot-memory-tidy-up-completion'
 
@@ -81,24 +83,17 @@ export class BotTidyUpRunner {
     return this.unsettled.has(bot.id, this.deps.turnRunning) || this.deps.busy(bot)
   }
 
-  /** Settings' and the phone's Tidy now: a run now, on whatever chats are new, even none. */
   tidyNow(botId: string): { started: true } | { refused: TidyNowRefusal } {
     const bot = this.deps.bots().find((entry) => entry.id === botId)
     const waiting = bot !== undefined && this.slots.waiting(bot.id)
-    const refusal = tidyNowRefusal(bot, {
-      running: bot ? this.slots.holds(bot.id) && !waiting : false,
-      busy: bot ? this.busy(bot) : false
-    })
-    if (!bot || refusal) {
-      return { refused: refusal ?? 'not_found' }
-    }
-    // A run waiting for a slot becomes this Tidy now, and goes next.
-    if (waiting) {
-      this.slots.promote(bot.id)
-    } else {
-      void this.run(bot, 'now')
-    }
+    const refusal = tidyNowRefusal(bot, { running: bot ? this.slots.holds(bot.id) && !waiting : false, busy: bot ? this.busy(bot) : false })
+    if (!bot || refusal) { return { refused: refusal ?? 'not_found' } }
+    if (waiting) { this.slots.promote(bot.id) } else { void this.run(bot, 'now') }
     return { started: true }
+  }
+
+  stopActive(): number {
+    return stopActiveBackgroundSessions(this.ownSessions, this.deps.turnRunning, this.deps.stopTurn)
   }
 
   /** Called on the automation scheduler's tick. */
@@ -108,6 +103,9 @@ export class BotTidyUpRunner {
     }
     this.ticking = true
     try {
+      if (this.deps.isEmergencyStopped && (await this.deps.isEmergencyStopped().catch(() => true))) {
+        return
+      }
       const now = this.deps.now()
       const bots = this.deps.bots()
       this.closeAbandoned(bots, now)
@@ -116,20 +114,18 @@ export class BotTidyUpRunner {
         .forEach((bot) => this.change(bot.id, (state) => tidyUpOfferedNow(bot, state, now)))
       // Never in a dark wake, where the host sleeps again within seconds. Read every tick while
       // a bot tidies, so the awake clock keeps sampling and sees a sleep without power events.
-      const powerSettled = this.deps.power.settled()
-      const settled = bots.some((bot) => botTidyUp(bot).on) && powerSettled
-      const due = () => bots.filter((bot) => this.scheduledMayStart(bot, now))
-      const botDue = settled && due().length > 0
-      const nightlyDue = Boolean(
-        this.deps.onNightlyTick &&
-          bots.length > 0 &&
-          powerSettled &&
-          (!this.deps.isNightlyTickDue || this.deps.isNightlyTickDue(now))
-      )
+      const { botDue, nightlyDue, dueBots } = resolveDueTidyUpTick({
+        bots,
+        now,
+        powerSettled: this.deps.power.settled(),
+        isDueBot: (bot) => this.scheduledMayStart(bot, now),
+        hasNightlyTick: Boolean(this.deps.onNightlyTick),
+        isNightlyTickDue: this.deps.isNightlyTickDue
+      })
       // Read only when a run is due: on a Mac it asks the system whether this is a full wake (at most once per tick).
       if ((botDue || nightlyDue) && (await this.deps.power.checkFullWake())) {
         if (botDue) {
-          due().forEach((bot) => void this.run(bot, 'scheduled'))
+          dueBots.forEach((bot) => void this.run(bot, 'scheduled'))
         }
         if (nightlyDue) {
           this.deps.onNightlyTick?.()
@@ -151,16 +147,10 @@ export class BotTidyUpRunner {
     )
   }
 
-  /** A run recorded without an end that this process never started was cut off by a restart. */
   private closeAbandoned(bots: readonly Bot[], now: number): void {
-    if (this.checkedAbandoned) {
-      return
-    }
+    if (this.checkedAbandoned) { return }
     this.checkedAbandoned = true
-    const cutOff = { error: TIDY_UP_FAILURES.unfinished, alerted: false }
-    for (const { botId, sessionId } of abandonedTidyUps(bots, this.deps.store, this.ownSessions)) {
-      this.change(botId, (state) => endTidyUp(state, sessionId, now, cutOff))
-    }
+    closeAbandonedTidyUpRuns(bots, this.deps.store, this.ownSessions, now, (id, next) => this.change(id, next))
   }
 
   /** One run of the bot's at a time: the bot is held from here, before anything is awaited, until
@@ -206,8 +196,6 @@ export class BotTidyUpRunner {
     try {
       const at = tidyUpState(this.deps.store.get(bot.id))
       const readFrom = at.through ?? at.firstFrom ?? startedAt - TIDY_UP_FIRST_LOOKBACK_MS
-      // Before any run applied, where reading starts is kept first, so a run that fails, can't
-      // read its chats, or is cut off by a restart never moves the next one's start later.
       if (at.through === undefined && at.firstFrom === undefined) {
         this.change(bot.id, (state) => ({ ...state, firstFrom: readFrom }))
       }
@@ -217,12 +205,8 @@ export class BotTidyUpRunner {
           return null
         })
       let chats = await readChats()
-      // Unread chats are never skipped: the watermark stays, and a scheduled run tries again on a
-      // later tick. Tidy now says why it stopped.
       if (chats === null) {
-        if (by === 'now') {
-          stop(TIDY_UP_FAILURES.unreadChats)
-        }
+        if (by === 'now') { stop(TIDY_UP_FAILURES.unreadChats) }
         return
       }
       if (chats.length === 0 && by === 'scheduled') {
@@ -230,20 +214,13 @@ export class BotTidyUpRunner {
         return
       }
       chatCount = chats.length
-      // Tidy now goes ahead of scheduled runs still waiting; only the run itself holds a slot.
       releaseSlot = await this.slots.take(bot.id, waiting)
-      // Every read with the slot held is cut off at the run's limit: one that never settles ends
-      // the run, and only its end frees the slot, so no cut-off run can start late beside others.
       reads = new TidyUpReads(this.deps.power, TIDY_UP_RUN_LIMIT_MS)
-      // Memory is read with the slot held, so a long wait never works from an old copy.
       const { memory, files, pilot, names } = await readTidyUpHome(reads, this.deps, folder)
-      // A Tidy now that waited reads again, so chats spoken while it waited are in it.
       if (waiting.now && this.deps.now() > readAt) {
         readAt = this.deps.now()
         chats = await reads.read(readChats())
-        if (chats === null) {
-          return stop(TIDY_UP_FAILURES.unreadChats)
-        }
+        if (chats === null) { return stop(TIDY_UP_FAILURES.unreadChats) }
         chatCount = chats.length
       }
       const isCurrent = (): Bot | null => {
@@ -325,32 +302,25 @@ export class BotTidyUpRunner {
       // Slept during a run that then failed, however it failed: missed, its chats kept to retry.
       ended = !deferred && 'error' in ended && watch?.slept() ? TIDY_UP_ASLEEP : ended
       watch?.end()
-      const run = { bot, sessionId, startedAt, chatCount }
-      if (deferred) {
-        this.change(bot.id, (state) => withoutBackgroundRun(state, sessionId, before))
-        void this.deps.sessions.release(sessionId)
-      } else if (begun) {
-        const { sessions, turnRunning } = this.deps
-        if (recordTidyUpEnd(this.deps, run, ended, applied, historyRows)) {
-          this.unsettled.finish(bot.id, sessionId, turnRunning, sessions.release)
-        } else {
-          void sessions.release(sessionId)
-        }
-      }
-      if (applying && 'error' in ended) {
-        void settleLateTidyUpApply(this.deps, {
-          run,
-          applying,
-          readAt,
-          failure: ended.error,
-          history: this.history,
-          drop: () => this.slots.drop(bot.id)
-        }).catch((error: unknown) =>
-          console.warn('[bots] could not reconcile a late Tidy-up', error)
-        )
-      } else {
-        this.slots.drop(bot.id)
-      }
+      finalizeTidyUpRunState({
+        deps: this.deps,
+        bot,
+        sessionId,
+        startedAt,
+        chatCount,
+        deferred,
+        begun,
+        before,
+        ended,
+        applied,
+        applying,
+        readAt,
+        historyRows,
+        history: this.history,
+        unsettled: this.unsettled,
+        change: (botId, next) => this.change(botId, next),
+        dropSlot: (botId) => this.slots.drop(botId)
+      })
       this.ownSessions.delete(sessionId)
     }
     if (!applying && !gate.deferred() && 'error' in ended) {

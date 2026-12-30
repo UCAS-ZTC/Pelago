@@ -7,6 +7,7 @@ import { listSubtreeBotIds } from '../../../shared/ztc-bots/pelago-org-tree'
 import {
   evaluateBotCreateCompanyConfig,
   evaluateDepartmentCompanyConfig,
+  evaluateEmergencyStopCompanyConfig,
   evaluateSharedHubCompanyConfig,
   evaluateSubordinateCompanyConfig
 } from './pelago-chief-company-config-gate'
@@ -203,6 +204,9 @@ export function evaluatePelagoGovernanceAccess(
   }
   if (action === 'automation.limits.update') {
     return { verdict: 'propose', ...authMeta, authorizedByBotId: null, delegationId: null }
+  }
+  if (action === 'automation.emergency_stop' || action === 'automation.emergency_resume') {
+    return evaluateEmergencyStopCompanyConfig(companyCtx)
   }
   return deny(`Unsupported governance action: ${action}`)
 }

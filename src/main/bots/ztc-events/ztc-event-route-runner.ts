@@ -36,7 +36,10 @@ export type ZtcEventActionExecutorDeps = {
     prompt: string
     target: 'chat' | 'new_chat'
     event: ZtcEventEnvelope
-  }) => Promise<string>
+  }) => Promise<
+    | string
+    | { summary: string; botId?: string; sessionId?: string; target?: 'chat' | 'new_chat' }
+  >
   runAutomation: (automationId: string) => Promise<string>
   runCommand: (input: {
     command: string
@@ -101,12 +104,23 @@ export async function executeZtcEventRoute(
     let metadata: Record<string, unknown> | undefined
     if (action.kind === 'wake_bot') {
       const prompt = buildEventWakeMessage(rule, action.promptTemplate, event, locale)
-      summary = await deps.wakeBot({
+      const wakeTarget = action.target ?? 'chat'
+      const outcome = await deps.wakeBot({
         botId: action.botId,
         prompt,
-        target: action.target ?? 'chat',
+        target: wakeTarget,
         event
       })
+      if (typeof outcome === 'string') {
+        summary = outcome
+      } else {
+        summary = outcome.summary
+        metadata = {
+          ...(outcome.botId ? { botId: outcome.botId } : {}),
+          ...(outcome.sessionId ? { sessionId: outcome.sessionId } : {}),
+          target: outcome.target ?? wakeTarget
+        }
+      }
     } else if (action.kind === 'patch_card') {
       const rawY = readZtcEventPath(event, action.yPath)
       const y = parseStrictFiniteNumber(rawY)

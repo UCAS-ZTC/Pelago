@@ -11,6 +11,11 @@ import {
   shouldFoldFinishedTaskChat,
   type FinishedTaskFoldContext
 } from '../../../../shared/bots/bot-finished-task-chats'
+import {
+  partitionRoutineRunChats,
+  shouldFoldRoutineRunChat,
+  type RoutineRunTaskGroup
+} from '../../../../shared/bots/bot-routine-run-chats'
 import type { BotSidebarChatView } from '../../../../shared/bots/bot-sidebar-tree'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import type { Worktree } from '../../../../shared/worktree/types'
@@ -63,6 +68,42 @@ export function splitBotSidebarFinishedTasks(
     foldCtx
   ).finishedTasks
   return { active: split.active, finishedTasks: merged }
+}
+
+/** Splits sidebar chat views into active vs folded per-task routine run groups, including untabbed clean runs. */
+export function splitBotSidebarRoutineRuns(
+  views: readonly BotSidebarChatView<Worktree>[],
+  allChats: readonly BotChatTreeChat[],
+  foldCtx: FinishedTaskFoldContext
+): {
+  active: BotSidebarChatView<Worktree>[]
+  routineGroups: RoutineRunTaskGroup<BotSidebarChatView<Worktree>>[]
+} {
+  const split = partitionRoutineRunChats(views, (chatView) => chatView.chat, foldCtx)
+  const listedIds = new Set(views.map((chatView) => chatView.chat.chatId))
+  const extraRoutine: BotSidebarChatView<Worktree>[] = []
+  for (const chat of allChats) {
+    if (!listedIds.has(chat.chatId) && !chat.closed && shouldFoldRoutineRunChat(chat, foldCtx)) {
+      extraRoutine.push({
+        chat,
+        foldable: false,
+        open: false,
+        trailing: chat.lastActiveAt > 0 ? { kind: 'time', at: chat.lastActiveAt } : null,
+        lines: [],
+        paging: null,
+        steps: 0
+      })
+    }
+  }
+  if (extraRoutine.length === 0) {
+    return split
+  }
+  const merged = partitionRoutineRunChats(
+    [...split.routineGroups.flatMap((g) => g.items), ...extraRoutine],
+    (chatView) => chatView.chat,
+    foldCtx
+  ).routineGroups
+  return { active: split.active, routineGroups: merged }
 }
 
 /**

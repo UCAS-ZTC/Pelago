@@ -1,5 +1,9 @@
 // Persisted deferred-event helpers and FIFO replay coordinator for paused / cost-capped event automations.
 import type { AutomationRunEvent } from '../../shared/automation-event-triggers'
+import {
+  EMERGENCY_STOP_ONCE_REASON,
+  isEmergencyStopDeferredReason
+} from '../../shared/automations/automation-emergency-stop'
 import type { Automation } from '../../shared/automations/automation-definition'
 import type { AutomationRun } from '../../shared/automations/history/automation-run'
 import type { AutomationRunFailure } from '../../shared/automations/history/automation-run-failure-copy'
@@ -83,6 +87,8 @@ export function buildServiceTriggerRunContext(input: {
       input.limits.checkScheduledGuards(automation, now, scheduledFor, trigger),
     enqueueDeferredEvent: (automation, event, reason) =>
       input.limits.enqueueDeferredEvent(automation, event, reason),
+    enqueueDeferredOnce: (automation, dueAt) =>
+      input.limits.enqueueDeferredOnce(automation, dueAt),
     postponeOnce: async (automation, nextBy) => {
       await input.limits.postponeOnce(automation, nextBy)
       input.onDefinitionChanged()
@@ -99,7 +105,9 @@ export const DEFERRED_EVENT_SKIP_ERROR_CODES: ReadonlySet<string> = new Set([
   'botPausedToday',
   'dailyCostCapReached',
   'guardStateUnavailable',
-  'costLedgerUnavailable'
+  'costLedgerUnavailable',
+  'emergencyStop',
+  'emergencyStopUnreadable'
 ])
 
 export function isDeferredEventSkipRun(
@@ -141,6 +149,34 @@ export async function enqueueDeferredAutomationEvent(
     })
 }
 
+/** Persists an overdue one-shot reminder held during global emergency stop without deleting it. */
+export async function enqueueDeferredOnceReminder(
+  pelagoOrg: Pick<PelagoOrgHost, 'automationGuards'> | undefined,
+  automation: Pick<Automation, 'id' | 'name'>,
+  dueAt: number
+): Promise<boolean> {
+  if (!pelagoOrg?.automationGuards?.enqueueDeferredEvent) {
+    return false
+  }
+  return await pelagoOrg.automationGuards
+    .enqueueDeferredEvent({
+      automationId: automation.id,
+      eventKey: `once:${automation.id}:${dueAt}`,
+      eventJson: JSON.stringify({
+        kind: 'once',
+        automationId: automation.id,
+        automationName: automation.name,
+        dueAt
+      }),
+      reason: EMERGENCY_STOP_ONCE_REASON
+    })
+    .then(() => true)
+    .catch((error: unknown) => {
+      console.warn('[automations] failed to persist deferred one-shot reminder:', error)
+      return false
+    })
+}
+
 /**
  * Replays pending deferred events in arrival order, once each, skipping automations whose
  * pause/cost guard is still active (preserving order for later replay).
@@ -168,6 +204,10 @@ export async function replayPendingDeferredEvents(input: {
   let replayed = 0
 
   for (const row of pending) {
+    // Emergency-stop held items are replayed or discarded ONLY by explicit owner choice on resume.
+    if (isEmergencyStopDeferredReason(row.reason)) {
+      continue
+    }
     if (blockedAutomations.has(row.automationId)) {
       continue
     }

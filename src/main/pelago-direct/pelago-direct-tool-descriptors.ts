@@ -64,6 +64,8 @@ export const BUILTIN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[] = 
   { name: 'delegation_dispatch', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false, managerOnly: true },
   { name: 'delegation_report', accessKind: 'collab', compactCategory: 'core', untrustedOutput: false },
   { name: 'run_result', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
+  { name: 'run_history', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false, readOnlyCollab: true },
+  { name: 'automation_emergency_stop', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
   { name: 'delegation_escalate', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
   { name: 'delegation_action', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false, managerOnly: true },
   { name: 'approval_decide', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false, managerOnly: true },

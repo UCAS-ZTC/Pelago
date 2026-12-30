@@ -1,18 +1,14 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { AttachedWorktreeCards } from '@/components/sidebar/AttachedWorktreeCards'
-import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { useTranslate } from '@/i18n/use-translate'
 import { openBotHomeTab } from '@/lib/bot-catalog'
-import { formatUiShortTimeAgo } from '@/i18n/short-time-ago'
+import { chatTitle, olderRowView, trailingText } from './bot-sidebar-chat-helpers'
 import { cn } from '@/lib/class-names'
 import { usePendingDeletedChatKeys } from '@/lib/agent-session/chat-deletion/use-delayed-undo-chat-delete'
 import { useAppStore } from '@/store'
 import type { Bot } from '../../../../shared/bot-types'
-import {
-  botChatFoldKey,
-  chatFoldSummary,
-  type BotChatTreeChat
-} from '../../../../shared/bots/bot-chat-tree'
+import { botChatFoldKey } from '../../../../shared/bots/bot-chat-tree'
 import {
   botLiveWorkspaceIds,
   botSidebarListedChats
@@ -20,7 +16,6 @@ import {
 import {
   botSidebarWorkerPagingLabel,
   buildBotSidebarTree,
-  type BotSidebarChatTrailing,
   type BotSidebarChatView
 } from '../../../../shared/bots/bot-sidebar-tree'
 import type { Worktree } from '../../../../shared/worktree/types'
@@ -33,7 +28,12 @@ import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
 import { useBotsRevealRequest } from './bots-sidebar-reveal-context'
 import { BotSidebarOlderToggle } from './BotSidebarOlderChats'
 import { FinishedTaskChatsSection } from './FinishedTaskChatsToggle'
-import { splitBotSidebarFinishedTasks, useFinishedTaskFoldContext } from './use-finished-task-chats'
+import { RoutineRunChatsSection } from './RoutineRunChatsSection'
+import {
+  splitBotSidebarFinishedTasks,
+  splitBotSidebarRoutineRuns,
+  useFinishedTaskFoldContext
+} from './use-finished-task-chats'
 import {
   useBotHomeFrontTab,
   useBotSidebarOlderChats,
@@ -150,9 +150,13 @@ export function BotSidebarChats({
     [reveal, revealWorker]
   )
   const foldCtx = useFinishedTaskFoldContext(bot, chats)
-  const { active: activeViews, finishedTasks: finishedViews } = useMemo(
+  const { active: nonFinishedViews, finishedTasks: finishedViews } = useMemo(
     () => splitBotSidebarFinishedTasks(view.chats, chats, foldCtx),
     [view.chats, chats, foldCtx]
+  )
+  const { active: activeViews, routineGroups } = useMemo(
+    () => splitBotSidebarRoutineRuns(nonFinishedViews, chats, foldCtx),
+    [nonFinishedViews, chats, foldCtx]
   )
   const { recent, older } = useBotSidebarOlderChats({
     bot,
@@ -270,6 +274,12 @@ export function BotSidebarChats({
       >
         {finishedViews.map((chatView) => chatRow(chatView, true))}
       </FinishedTaskChatsSection>
+      <RoutineRunChatsSection
+        groups={routineGroups}
+        variant="sidebar"
+        listClassName="gap-1"
+        renderItem={(chatView) => chatRow(chatView, true)}
+      />
       {view.stray.length > 0 ? (
         <AttachedWorktreeCards
           roots={view.stray}
@@ -282,32 +292,6 @@ export function BotSidebarChats({
       ) : null}
     </div>
   )
-}
-
-/** An older chat's row with nothing under it: no fold, no workspace lines, its time at the edge. */
-function olderRowView(chatView: BotSidebarChatView<Worktree>): BotSidebarChatView<Worktree> {
-  const at = chatView.chat.lastActiveAt
-  return {
-    ...chatView,
-    foldable: false,
-    open: false,
-    lines: [],
-    paging: null,
-    trailing: at > 0 ? { kind: 'time', at } : null
-  }
-}
-
-function chatTitle(t: ReturnType<typeof useTranslate>, chat: BotChatTreeChat): string {
-  return chat.origin === 'home' ? t('bots.chats.home', 'Home Chat') : chat.title
-}
-
-function trailingText(t: Translate, trailing: BotSidebarChatTrailing | null): string | null {
-  if (!trailing) {
-    return null
-  }
-  return trailing.kind === 'summary'
-    ? chatFoldSummary(t, trailing.counts)
-    : formatUiShortTimeAgo(trailing.at, undefined, t)
 }
 
 function BotSidebarChat({

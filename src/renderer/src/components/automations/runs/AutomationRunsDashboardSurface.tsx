@@ -1,27 +1,31 @@
-import React from 'react'
-import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
-import type { Worktree } from '../../../../../shared/worktree/types'
+// Runs tab surface on the Automations page: renders the unified cross-source run history and opens existing detail pages/chats on click.
+import React, { useState } from 'react'
+import type { Bot } from '../../../../../shared/bot-types'
 import type { AutomationListRow } from '../listing/automation-list-row-identity'
-import type {
-  AutomationRunsDashboardEntry,
-  AutomationRunsDashboardFailure
-} from './automation-runs-dashboard-model'
-import { AutomationRunsDashboard } from './AutomationRunsDashboard'
 import type { AutomationsPageView } from '../automation-page-state'
 import type { PendingAutomationRunNavigation } from '../../../store/slices/ui/ui-slice-contract-core'
-import { automationRowHostId } from '../automations-page-navigation'
+import { openUnifiedRunItem } from './unified-runs-open'
+import { UnifiedRunsDashboard } from './UnifiedRunsDashboard'
+import {
+  useUnifiedRunsDashboard,
+  type UnifiedRunsFilterState
+} from './use-unified-runs-dashboard'
+
+const INITIAL_FILTERS: UnifiedRunsFilterState = {
+  kind: 'all',
+  botId: 'all',
+  outcome: 'all',
+  timeRange: 'all',
+  query: ''
+}
 
 export function AutomationRunsDashboardSurface({
   tabs,
   notice,
+  bots,
   rows,
-  entries,
-  failures,
-  loading,
-  hasMore,
-  onLoadMore,
-  now,
-  worktreeForRun,
+  hostLabelById,
+  reloadToken,
   setPageView,
   selectAutomationRow,
   setPendingAutomationRunNavigation,
@@ -29,43 +33,47 @@ export function AutomationRunsDashboardSurface({
 }: {
   tabs: React.ReactNode
   notice: React.ReactNode
+  bots: readonly Bot[]
   rows: readonly AutomationListRow[]
-  entries: readonly AutomationRunsDashboardEntry[]
-  failures: readonly AutomationRunsDashboardFailure[]
-  loading: boolean
-  hasMore: boolean
-  onLoadMore: () => void
-  now: number
-  worktreeForRun: (entry: AutomationRunsDashboardEntry) => Worktree | null
+  hostLabelById: ReadonlyMap<string, string>
+  reloadToken: number
   setPageView: (view: AutomationsPageView) => void
   selectAutomationRow: (rowKey: string | null) => void
   setPendingAutomationRunNavigation: (navigation: PendingAutomationRunNavigation) => void
   setIsDetailOpen: (open: boolean) => void
 }): React.JSX.Element {
+  const [filters, setFilters] = useState<UnifiedRunsFilterState>(INITIAL_FILTERS)
+  const unified = useUnifiedRunsDashboard({
+    enabled: true,
+    filters,
+    hostLabelById,
+    reloadToken
+  })
+
   return (
-    <AutomationRunsDashboard
+    <UnifiedRunsDashboard
       tabs={tabs}
       notice={notice}
-      rows={rows}
-      entries={entries}
-      failures={failures}
-      loading={loading}
-      hasMore={hasMore}
-      onLoadMore={onLoadMore}
-      now={now}
-      worktreeForRun={worktreeForRun}
-      onOpenRun={(entry) => {
-        const hostId: ExecutionHostId | undefined = automationRowHostId(entry.row)
-        setPageView('run')
-        selectAutomationRow(entry.row.key)
-        setPendingAutomationRunNavigation({
-          automationId: entry.row.automation.id,
-          runId: entry.run.id,
-          hostId,
-          origin: 'runs'
+      bots={bots}
+      items={unified.items}
+      todaySummary={unified.todaySummary}
+      sourceErrors={unified.sourceErrors}
+      loading={unified.loading}
+      loadingMore={unified.loadingMore}
+      hasMore={unified.hasMore}
+      filters={filters}
+      onFiltersChange={setFilters}
+      onLoadMore={unified.loadMore}
+      onOpenRun={(item) =>
+        openUnifiedRunItem(item, {
+          bots,
+          rows,
+          setPageView,
+          selectAutomationRow,
+          setPendingAutomationRunNavigation,
+          setIsDetailOpen
         })
-        setIsDetailOpen(true)
-      }}
+      }
     />
   )
 }

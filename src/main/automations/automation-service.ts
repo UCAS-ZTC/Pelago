@@ -164,15 +164,22 @@ export class AutomationService {
     return run
   }
 
+  async runOnceNow(automationId: string): Promise<AutomationRun | null> {
+    const listed = this.store.listAutomations().find((entry) => entry.id === automationId)
+    if (!listed?.enabled) { return null }
+    const automation = captureLegacyRunTarget(this.store, listed, this.allowRemoteHostScheduling)
+    const target = this.resolveTarget(automation)
+    const run = await this.runs.createRun(automation, Date.now(), 'scheduled')
+    this.launchInLane(automation, run, target, this.dispatchGeneration)
+    return run
+  }
+
   releaseActiveRunsForBot(botId: string, reason: string): Promise<number> {
     return this.limits.releaseActiveRunsForBot(botId, reason)
   }
 
   replayDeferredEvents(automationId?: string): Promise<number> {
-    return this.limits.replayDeferredEvents(
-      (id, event, gate) => this.runForEvent(id, event, gate),
-      automationId
-    )
+    return this.limits.replayDeferredEvents((id, event, gate) => this.runForEvent(id, event, gate), automationId)
   }
 
   /** Detached so due runs start together; every failure after createRun settles the row. */
@@ -200,12 +207,7 @@ export class AutomationService {
   }
 
   recordRefusedRun(automationId: string): Promise<void> {
-    return recordRefusedAutomationById({
-      store: this.store,
-      runs: this.runs,
-      automationId,
-      allowRemoteHostScheduling: this.allowRemoteHostScheduling
-    })
+    return recordRefusedAutomationById({ store: this.store, runs: this.runs, automationId, allowRemoteHostScheduling: this.allowRemoteHostScheduling })
   }
 
   async runPrecheck(automationId: string, runId: string): Promise<AutomationPrecheckResult | null> {
@@ -238,8 +240,11 @@ export class AutomationService {
       if (this.availableLauncher()) {
         this.completionWatcher?.markTerminalSurfaceReady()
       }
-      const catchUp = this.restartCatchUp
-      this.restartCatchUp = null
+      const emergencyStopped = await this.limits.isEmergencyStopped()
+      const catchUp = emergencyStopped ? null : this.restartCatchUp
+      if (!emergencyStopped) {
+        this.restartCatchUp = null
+      }
       await executeAutomationDuePass({
         store: this.store,
         allowRemoteHostScheduling: this.allowRemoteHostScheduling,
@@ -249,7 +254,7 @@ export class AutomationService {
         isActive: () => !this.stopped && generation === this.dispatchGeneration,
         alert: (automation) => this.onRunNotLaunched?.(automation)
       })
-      if (!this.stopped && generation === this.dispatchGeneration) {
+      if (!emergencyStopped && !this.stopped && generation === this.dispatchGeneration) {
         await this.replayDeferredEvents().catch(() => 0)
       }
     }).catch((error: unknown) => console.error('[automations] scheduler pass failed', error))

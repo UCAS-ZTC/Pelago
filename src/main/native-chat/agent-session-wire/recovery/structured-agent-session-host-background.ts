@@ -1,3 +1,4 @@
+import { isActiveHostEmergencyStopped } from '../../../automations/emergency-stop/automation-emergency-stop-gate'
 import type { StructuredAgentSessionMutationContext } from '../operations/structured-agent-session-mutation-context'
 import type { StructuredAgentSessionClientDelivery } from '../publication/subscribers/structured-agent-session-client-delivery'
 import type { StructuredAgentSessionHost } from '../host/structured-agent-session-host'
@@ -34,7 +35,8 @@ export function start(
     },
     send: (params) => host.send({ callerKey: 'trusted-local:usage-limit-continue' }, params),
     publish: delivery.publishStatus,
-    now: context.now
+    now: context.now,
+    isEmergencyStopped: isActiveHostEmergencyStopped
   })
   limit.start()
   return limit

@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto'
 import { runKeyedSerializedOperation } from '../../../shared/concurrency/keyed-serialized-operations'
 import { fenceQuotedText, inlineUntrusted } from '../../../shared/quoted-text-fence'
+import { isRuntimeEmergencyStopped } from '../../automations/emergency-stop/automation-emergency-stop-gate'
 import type { PelagoModelSubrunRecord } from '../../../shared/ztc-bots/pelago-model-subrun-types'
 import { MODEL_SUBRUN_UPDATE_SOURCE } from '../../../shared/ztc-bots/pelago-subrun-notice-text'
 import { chatIsIdle } from '../../external-conversations/external-conversation-chat'
@@ -258,6 +259,9 @@ export async function reconcileModelSubrunsOnStartup(
     .catch(() => [])
   if (interrupted.length === 0) {
     return []
+  }
+  if (await isRuntimeEmergencyStopped(runtime)) {
+    return interrupted
   }
   const batches = new Map<string, { callerSessionId: string; batchKey: string }>()
   for (const row of interrupted) {

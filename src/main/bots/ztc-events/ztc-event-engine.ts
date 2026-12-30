@@ -24,7 +24,17 @@ import {
   executeMatchedRuleRoutes,
   filterBotCustomEmitRoutes
 } from './ztc-event-bot-emit-guard'
+import {
+  replayDeferredZtcRuleEvent,
+  replayStoredZtcEventById,
+  takeExplicitReturnFromCache
+} from './ztc-event-deferred-replay'
 import type { ZtcEventActionExecutorDeps } from './ztc-event-route-runner'
+import type {
+  ZtcEventDispatchesKeysetFilter,
+  ZtcEventDispatchWithContext,
+  ZtcWakeBotSessionDispatch
+} from './ztc-events-dispatch-keyset'
 import type { ZtcEventsRemote } from './ztc-events-ops'
 import type { ZtcEventRuleUpsertInput } from './ztc-events-store'
 
@@ -49,6 +59,12 @@ export type ZtcEventEngineDeps = Omit<ZtcEventActionExecutorDeps, 'emitChained'>
   notifyChanged: () => void
   /** Checks whether a target pipeline carries privileged actions (shell/write_file/IM/remote). */
   isPipelinePrivileged?: (pipelineId: string) => Promise<boolean>
+  /** Fail-closed global emergency stop gate; matching rule routes are deferred instead of running. */
+  isEmergencyStopped?: () => Promise<boolean>
+  deferEmergencyStopRuleEvent?: (input: {
+    rule: ZtcEventRule
+    envelope: ZtcEventEnvelope
+  }) => Promise<void>
 }
 
 export class ZtcEventEngine {
@@ -128,30 +144,7 @@ export class ZtcEventEngine {
     keys: string | null | undefined | readonly (string | null | undefined)[],
     consumer: 'turn' | 'automation' | 'default' = 'default'
   ): Record<string, unknown> | null {
-    const candidates = Array.isArray(keys) ? keys : [keys]
-    const now = Date.now()
-    for (const key of candidates) {
-      if (!key) {
-        continue
-      }
-      const entry = this.explicitReturns.get(key)
-      if (!entry) {
-        continue
-      }
-      if (now - entry.recordedAt > 10 * 60_000) {
-        this.explicitReturns.delete(key)
-        continue
-      }
-      if (entry.consumedBy.has(consumer)) {
-        continue
-      }
-      entry.consumedBy.add(consumer)
-      if (consumer === 'default' || entry.consumedBy.size >= 2) {
-        this.explicitReturns.delete(key)
-      }
-      return entry.result
-    }
-    return null
+    return takeExplicitReturnFromCache(this.explicitReturns, keys, consumer)
   }
 
   listRules(): Promise<ZtcEventRule[]> {
@@ -201,29 +194,31 @@ export class ZtcEventEngine {
     return this.deps.store().getTrace(correlationId)
   }
 
-  listEventPage(filter?: {
-    type?: string
-    correlationId?: string
-    limit?: number
-  }): Promise<{ events: ZtcEventEnvelope[]; total: number }> {
+  listDispatchesKeyset(filter?: ZtcEventDispatchesKeysetFilter): Promise<ZtcEventDispatchWithContext[]> {
+    return this.deps.store().listDispatchesKeyset(filter)
+  }
+  listWakeBotNewChatDispatches(botId: string, limit?: number): Promise<ZtcWakeBotSessionDispatch[]> {
+    return this.deps.store().listWakeBotNewChatDispatches(botId, limit)
+  }
+  listEventPage(filter?: { type?: string; correlationId?: string; limit?: number }): Promise<{ events: ZtcEventEnvelope[]; total: number }> {
     return this.deps.store().listEventPage(filter)
   }
 
-  async replay(
-    eventId: string
-  ): Promise<{ event: ZtcEventEnvelope; dispatches: ZtcEventDispatchRecord[] }> {
-    const original = await this.deps.store().getEvent(eventId)
-    if (!original) {
-      throw new Error(`Event not found: ${eventId}`)
-    }
-    return this.emit({
-      type: original.type,
-      source: 'replay',
-      subject: original.subject,
-      actorBotId: original.actorBotId,
-      payload: original.payload,
-      result: original.result,
-      depth: 0
+  replay(eventId: string): Promise<{ event: ZtcEventEnvelope; dispatches: ZtcEventDispatchRecord[] }> {
+    return replayStoredZtcEventById(this.deps, eventId, (input) => this.emit(input))
+  }
+
+  replayDeferredRuleEvent(
+    ruleId: string,
+    envelope: ZtcEventEnvelope
+  ): Promise<ZtcEventDispatchRecord[]> {
+    return replayDeferredZtcRuleEvent({
+      deps: this.deps,
+      ruleId,
+      envelope,
+      emitChained: (chained) => this.emit(chained),
+      pendingEarlyAsyncOutcomes: this.pendingEarlyAsyncOutcomes,
+      recordAsyncRuleOutcome: (params) => this.recordAsyncRuleOutcome(params)
     })
   }
 
@@ -259,6 +254,9 @@ export class ZtcEventEngine {
       dispatches.push(skipped)
     }
 
+    const emergencyStopped = this.deps.isEmergencyStopped
+      ? await this.deps.isEmergencyStopped().catch(() => true)
+      : false
     const rules = await store.listRules()
     for (const rule of rules) {
       if (
@@ -272,6 +270,11 @@ export class ZtcEventEngine {
         evaluateZtcCondition(route.when, envelope)
       )
       if (matchedRoutes.length === 0) {
+        continue
+      }
+      if (emergencyStopped) {
+        await this.deps.deferEmergencyStopRuleEvent?.({ rule, envelope }).catch(() => {})
+        await appendGuard(rule.id, rule.name, 'emergency_stop')
         continue
       }
       const rawToRun = rule.matchMode === 'first' ? matchedRoutes.slice(0, 1) : matchedRoutes

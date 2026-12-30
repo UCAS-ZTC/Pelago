@@ -79,6 +79,20 @@ export function buildPelagoHierarchyCommandHints(input: {
     )
   }
 
+  hints.push(
+    useNativeCollab
+      ? `- **Run history (Native Tool)**: Call \`run_history\` (read-only, no approval needed) to see scheduled tasks, event triggers, workflows, and delegated tasks in one timeline scoped to your role.`
+      : `- **Run history**: Run \`${BOT_ORCA_CLI} bot runs\` (read-only, no approval needed) to see scheduled tasks, event triggers, workflows, and delegated tasks in one timeline scoped to your role.`
+  )
+
+  if (selfOrg.role === 'chief') {
+    hints.push(
+      useNativeCollab
+        ? `- **Emergency stop all automatic runs (Native Tool)**: Call \`automation_emergency_stop\` (\`action: "status" | "stop" | "resume"\`) to stop all scheduled tasks, event triggers, scheduled/event workflows, and scheduled briefings. You may stop anytime when needed; you may resume only when ${inlineUntrusted(terms.ownerLabel)} asks you directly in chat.`
+        : `- **Emergency stop all automatic runs**: Run \`${BOT_ORCA_CLI} bot emergency-stop --action status|stop|resume [--keep-running] [--held sequential|discard] [--reason "<why>"]\`. You may stop anytime when needed; you may resume only when ${inlineUntrusted(terms.ownerLabel)} asks you directly in chat.`
+    )
+  }
+
   if (auth.manageSubordinates && directReports.length > 0) {
     if (useNativeCollab) {
       hints.push(

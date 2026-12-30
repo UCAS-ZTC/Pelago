@@ -7,6 +7,7 @@ import { tidyUpSupported, type Bot } from '../../shared/bot-types'
 import { resolveBackgroundTaskBot } from './pelago-model-routing/pelago-model-router-runtime'
 import { isNativeLocalLocation } from '../../shared/execution-host/execution-host'
 import { botOfHomeWorkspace } from '../../shared/bots/bot-homes'
+import { isRuntimeEmergencyStopped } from '../automations/emergency-stop/automation-emergency-stop-gate'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { readAgentSessionRecordStore } from '../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
 import { botTurns, runtimeBotAutomationSessions } from './bot-automation-sessions'
@@ -39,6 +40,10 @@ import {
 } from './pelago-org/pelago-combat-memory-consolidator'
 
 const runners = new WeakMap<object, BotTidyUpRunner>()
+
+export function stopActiveTidyUpRuns(runtime: OrcaRuntimeService): number {
+  return runners.get(runtime)?.stopActive() ?? 0
+}
 
 function botSessions(runtime: OrcaRuntimeService, bot: Bot) {
   const allBots = runtime.bots.enabled() ? runtime.bots.list() : [bot]
@@ -208,7 +213,8 @@ export function runtimeTidyUpRunner(runtime: OrcaRuntimeService): BotTidyUpRunne
     changed: (botId) => runtime.notifyBotsChanged({ botIds: [botId], kinds: ['lookAround'] }),
     now: Date.now,
     isNightlyTickDue: (now) => isNightlyCombatMemoryConsolidationDue(runtime, now),
-    onNightlyTick: () => void maybeRunNightlyCombatMemoryConsolidation(runtime)
+    onNightlyTick: () => void maybeRunNightlyCombatMemoryConsolidation(runtime),
+    isEmergencyStopped: () => isRuntimeEmergencyStopped(runtime)
   })
   runners.set(runtime, runner)
   return runner

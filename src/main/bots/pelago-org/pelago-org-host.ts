@@ -31,6 +31,7 @@ import {
   createPelagoStandingHostOps,
   type PelagoStandingHostOps
 } from './pelago-standing-permission-use-buffer'
+import type { PelagoDelegationsKeysetFilter } from './pelago-delegation-keyset-queries'
 import { createPelagoAutomationGuardHostOps, type PelagoAutomationGuardHostOps } from './pelago-automation-guard-host-ops'
 
 export type PelagoProposalLifecycleEvent =
@@ -98,7 +99,13 @@ export class PelagoOrgHost {
       approvals: this.approvals,
       supervisor: this.supervisor
     })
-    this.automationGuards = createPelagoAutomationGuardHostOps({ hasActiveStore: () => this.hasActiveStore(), store: () => this.store(), runtime: deps.runtime, notify: deps.notify })
+    this.automationGuards = createPelagoAutomationGuardHostOps({
+      hasActiveStore: () => this.hasActiveStore(),
+      hasActiveStoreStrict: () => this.lifecycle.hasActiveStoreStrict(),
+      store: () => this.store(),
+      runtime: deps.runtime,
+      notify: deps.notify
+    })
   }
 
   private storeAt(path: string): PelagoOrgRemote {
@@ -227,6 +234,8 @@ export class PelagoOrgHost {
   listDelegations = async (
     filter: { botId?: string; batchId?: string; activeOnly?: boolean; limit?: number } = {}
   ) => ((await this.hasActiveStore()) ? this.store().listDelegations(filter) : [])
+  listDelegationsKeyset = async (filter: PelagoDelegationsKeysetFilter = {}) =>
+    (await this.lifecycle.hasActiveStoreStrict()) ? this.store().listDelegationsKeyset(filter) : []
   listDepartmentsCached(): readonly PelagoDepartmentRecord[] {
     return this.departmentsByPath.get(pelagoOrgStoreFile(getProfileUserDataPath())) ?? []
   }

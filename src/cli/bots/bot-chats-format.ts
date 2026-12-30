@@ -24,6 +24,7 @@ function formatChat(chat: BotChatRow, address: string, now: number): string {
       name,
       ...(active ? [`active ${active}`] : []),
       ...(chat.finishedTask ? ['(finished task)'] : []),
+      ...(chat.routineRun ? [`(routine: ${chat.routineRun.taskName})`] : []),
       ...(chat.self ? ['(this chat)'] : []),
       ...(chat.home && !chat.closed ? [`<- where --to ${address} lands`] : [])
     ].join('  '),
@@ -41,16 +42,27 @@ export function formatBotChats(
   const hiddenFinishedCount = showAll
     ? 0
     : result.chats.filter((chat) => chat.finishedTask?.folded === true).length
+  const hiddenRoutineCount = showAll
+    ? 0
+    : result.chats.filter(
+        (chat) => chat.finishedTask?.folded !== true && chat.routineRun?.folded === true
+      ).length
   const shown = showAll
     ? result.chats
-    : result.chats.filter((chat) => chat.finishedTask?.folded !== true)
-  const hiddenNote =
+    : result.chats.filter(
+        (chat) => chat.finishedTask?.folded !== true && chat.routineRun?.folded !== true
+      )
+  const hiddenNotes = [
     hiddenFinishedCount > 0
       ? `${hiddenFinishedCount} more finished task ${hiddenFinishedCount === 1 ? 'chat' : 'chats'}; add --all to see ${hiddenFinishedCount === 1 ? 'it' : 'them'}.`
+      : null,
+    hiddenRoutineCount > 0
+      ? `${hiddenRoutineCount} routine run ${hiddenRoutineCount === 1 ? 'chat' : 'chats'} folded; add --all to see ${hiddenRoutineCount === 1 ? 'it' : 'them'}.`
       : null
+  ].filter((line): line is string => line !== null)
   if (shown.length === 0) {
-    return hiddenNote
-      ? [`${result.bot} has no active chats.`, hiddenNote].join('\n')
+    return hiddenNotes.length > 0
+      ? [`${result.bot} has no active chats.`, ...hiddenNotes].join('\n')
       : `${result.bot} has no chat that takes mail.`
   }
   const address = botAddressArgument(result.bot)
@@ -59,7 +71,7 @@ export function formatBotChats(
     [
       "Titles only help match your owner's words; if more than one chat fits, ask them which.",
       `Ask one: pelago orchestration send --to ${address} --chat <id> --type question|handoff --subject "<text>"`,
-      ...(hiddenNote ? [hiddenNote] : [])
+      ...hiddenNotes
     ].join('\n')
   ].join('\n\n')
 }

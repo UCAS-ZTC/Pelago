@@ -80,6 +80,18 @@ const finishedTaskSchema = lazyZodSchema(() =>
   })
 )
 
+const routineRunSchema = lazyZodSchema(() =>
+  z.looseObject({
+    taskKey: z.string(),
+    taskName: z.string(),
+    source: z.enum(['scheduled', 'event']),
+    runId: z.string(),
+    finishedAt: z.number(),
+    ownerSpoke: salvagedOptional('ownerSpoke', z.boolean()),
+    needsAttention: salvagedOptional('needsAttention', z.boolean())
+  })
+)
+
 const chatSchema = lazyZodSchema(() =>
   z.looseObject({
     chatId: z.string(),
@@ -111,7 +123,8 @@ const chatSchema = lazyZodSchema(() =>
     finished: salvagingArray(workerSchema),
     finishedTotal: z.number(),
     failedTotal: z.number(),
-    finishedTask: salvagedOptional('finishedTask', finishedTaskSchema)
+    finishedTask: salvagedOptional('finishedTask', finishedTaskSchema),
+    routineRun: salvagedOptional('routineRun', routineRunSchema)
   })
 )
 

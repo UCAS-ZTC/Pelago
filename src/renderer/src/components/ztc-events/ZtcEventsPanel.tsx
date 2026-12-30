@@ -2,7 +2,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Play, Plus, X, Zap } from 'lucide-react'
 import { toast } from 'sonner'
-import { showEventRuleRequest } from '@/components/automations/overview/automatic-work-requests'
+import {
+  showEventRuleRequest,
+  showEventTraceRequest
+} from '@/components/automations/overview/automatic-work-requests'
 import { ShownCard } from '@/components/automations/overview/ShownCard'
 import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirmation-dialog-context'
 import { Badge } from '@/components/ui/badge'
@@ -129,19 +132,26 @@ export function ZtcEventsPanel({
     setEditorOpen(true)
   }
 
-  useEffect(
-    () =>
-      showEventRuleRequest.listen(({ id }) => {
-        if (id) {
-          setShownRuleId(id)
-        } else {
-          setEditingRule(null)
-          setPresetDraft(null)
-          setEditorOpen(true)
-        }
-      }),
-    []
-  )
+  useEffect(() => {
+    const offRule = showEventRuleRequest.listen(({ id }) => {
+      if (id) {
+        setShownRuleId(id)
+      } else {
+        setEditingRule(null)
+        setPresetDraft(null)
+        setEditorOpen(true)
+      }
+    })
+    const offTrace = showEventTraceRequest.listen(({ correlationId }) => {
+      if (correlationId) {
+        setTraceCorrelationId(correlationId)
+      }
+    })
+    return () => {
+      offRule()
+      offTrace()
+    }
+  }, [])
 
   const handleToggleRule = (rule: ZtcEventRule, enabled: boolean) =>
     runExclusive(async (callScope) => {

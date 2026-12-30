@@ -91,6 +91,8 @@ const FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, string>> = {
   delegation_dispatch: 'Dispatch Delegation',
   delegation_report: 'Delegation Report',
   run_result: 'Run Result',
+  run_history: 'Run History',
+  automation_emergency_stop: 'Emergency Stop',
   delegation_action: 'Delegation Review',
   delegation_list: 'Delegations',
   approval_decide: 'Approval',

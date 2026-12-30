@@ -126,6 +126,9 @@ export class ImBridgeRuntimeService {
     }
   }
 
+  skipMissedBriefingsOnResume = (now = Date.now()): Promise<void> =>
+    this.disposed ? Promise.resolve() : this.briefingScheduler.skipMissedBriefingsOnResume(now)
+
   flushPersistence = (): Promise<void> => this.approvalSync.flushPersistence()
 
   dispose(): void {

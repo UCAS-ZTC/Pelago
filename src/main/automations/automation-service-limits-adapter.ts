@@ -12,11 +12,6 @@ import type { AutomationRunFailure } from '../../shared/automations/history/auto
 import type { Store } from '../persistence/loading-store/store'
 import { runDueAutomations } from './automation-due-runs'
 import type { AutomationTriggerRunContext } from './automation-trigger-runs'
-import {
-  canDispatchTo,
-  describeScheduledTickRefusal,
-  recordRefusedAutomationRun
-} from './dispatch/dispatch-refusal'
 import { settleRestartCatchUp, type RestartCatchUp } from './dispatch/automation-restart-catch-up'
 import type * as Launch from './launch/automation-launch'
 import type { AutomationRunCompletionWatcher } from './observation/run-completion-watcher'
@@ -36,6 +31,7 @@ import {
 } from './run-history/automation-run-limits-guard'
 import {
   enqueueDeferredAutomationEvent,
+  enqueueDeferredOnceReminder,
   replayPendingDeferredEvents,
   type EventReplayGate
 } from './automation-deferred-events'
@@ -111,6 +107,22 @@ export class AutomationServiceLimitsAdapter {
     reason: string
   ): Promise<boolean> {
     return enqueueDeferredAutomationEvent(this.ports?.pelagoOrg, automation.id, event, reason)
+  }
+
+  enqueueDeferredOnce(automation: Automation, dueAt: number): Promise<boolean> {
+    return enqueueDeferredOnceReminder(this.ports?.pelagoOrg, automation, dueAt)
+  }
+
+  async isEmergencyStopped(): Promise<boolean> {
+    const reader = this.ports?.pelagoOrg?.automationGuards?.readEmergencyStop
+    if (!reader) {
+      return false
+    }
+    try {
+      return (await reader()).stopped
+    } catch {
+      return true
+    }
   }
 
   replayDeferredEvents(
@@ -287,32 +299,7 @@ export async function commitAutomationDispatchResult(input: {
   })
 }
 
-export async function recordRefusedAutomationById(input: {
-  store: Store
-  runs: AutomationRunWriter
-  automationId: string
-  allowRemoteHostScheduling: boolean
-}): Promise<void> {
-  const automation = input.store.listAutomations().find((entry) => entry.id === input.automationId)
-  if (automation) {
-    await recordRefusedAutomationRun({
-      store: input.store,
-      runs: input.runs,
-      automation,
-      allowRemoteHostScheduling: input.allowRemoteHostScheduling
-    })
-  }
-}
-
-export function describeServiceScheduledRefusal(input: {
-  store: Store
-  hasRepoLauncher: boolean
-  hasBotDispatcher: boolean
-  target: AutomationRunTargetResult
-}) {
-  const canDispatch = canDispatchTo(
-    { repo: input.hasRepoLauncher, bot: input.hasBotDispatcher },
-    input.target
-  )
-  return describeScheduledTickRefusal(input.store, { target: input.target, canDispatch })
-}
+export {
+  describeServiceScheduledRefusal,
+  recordRefusedAutomationById
+} from './automation-service-refusals'

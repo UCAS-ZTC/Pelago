@@ -21,6 +21,7 @@ import {
   updateAutomationWithLimitGovernance
 } from './automation-limit-mutation-split'
 import { AUTOMATION_OUTCOME_METHODS } from './automation-outcome-methods'
+import { AUTOMATION_UNIFIED_RUNS_METHODS } from './automation-unified-runs-methods'
 import { deleteAutomationRecordingCancelledWait } from '../../../../bots/bot-wait-cancel'
 import { automationForClient, readsGoogleRules } from '../../google-rules-for-client'
 import { targetInCallerChat } from './runs-in-caller-chat'
@@ -270,5 +271,6 @@ export const AUTOMATION_METHODS = [
       }
     }
   }),
-  ...AUTOMATION_OUTCOME_METHODS
+  ...AUTOMATION_OUTCOME_METHODS,
+  ...AUTOMATION_UNIFIED_RUNS_METHODS
 ]

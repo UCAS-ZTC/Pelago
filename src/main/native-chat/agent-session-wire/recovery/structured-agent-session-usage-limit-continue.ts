@@ -220,6 +220,9 @@ export class StructuredAgentSessionUsageLimitContinue {
     // Off, nothing is sent, but an account switch still moves when Continue applies.
     this.running = true
     try {
+      if (this.deps.isEmergencyStopped && (await this.deps.isEmergencyStopped().catch(() => true))) {
+        return
+      }
       const visible = openUsageLimitChats(this.deps.host.store)
       this.retainShown(visible)
       await this.cold.readUnread(visible)

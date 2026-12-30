@@ -52,6 +52,19 @@ export const PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS: CommandSpec[] = [
     ''
   ),
   spec(
+    'runs',
+    'Show the unified read-only history of automatic runs (scheduled tasks, event triggers, workflows, and delegated tasks) visible to your role',
+    '[--kind <scheduled,event,workflow,delegation>] [--bot <botId>] [--outcome <done,nothing_to_do,needs_owner,failed,running,unspecified,trial>] [--range <all|today|24h|7d|30d>] [--query <text>] [--limit <1..100>] [--cursor <token>] ',
+    'kind bot outcome range query limit cursor'
+  ),
+  spec(
+    'emergency-stop',
+    'Check, stop, or resume all automatic runs (Chief of Staff may stop; resume requires the owner asking directly in chat; other employees must ask the Chief of Staff)',
+    '--action status|stop|resume [--keep-running] [--held sequential|discard] [--reason <text>] ',
+    'action held reason',
+    ['keep-running']
+  ),
+  spec(
     'vault request',
     'Call a web service with a saved password or key; Pelago adds it and never shows it',
     '--credential <alias> --url <url> [--method GET|HEAD|POST|PUT|PATCH|DELETE] [--body <text>] [--headers-json <json>] [--save-to <path>] | --from <request.json> ',

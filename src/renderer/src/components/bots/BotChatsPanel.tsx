@@ -22,8 +22,10 @@ import {
 } from '../../../../shared/bots/use-bot-chat-search'
 import type { BotChatSearchResult } from '../../../../shared/bots/bot-chat-search'
 import { partitionFinishedTaskChats } from '../../../../shared/bots/bot-finished-task-chats'
+import { partitionRoutineRunChats } from '../../../../shared/bots/bot-routine-run-chats'
 import { BotChatTreeGroup } from './BotChatTreeGroup'
 import { FinishedTaskChatsSection } from './FinishedTaskChatsToggle'
+import { RoutineRunChatsSection } from './RoutineRunChatsSection'
 import { useFinishedTaskFoldContext } from './use-finished-task-chats'
 import {
   BotUsageLimitStopsContext,
@@ -103,9 +105,13 @@ function BotChatsTab({ bot }: { bot: Bot }): React.JSX.Element {
   const [query, setQuery] = useState('')
   const [showFinishedTasks, setShowFinishedTasks] = useState(false)
   const foldCtx = useFinishedTaskFoldContext(bot, chats)
-  const { active: activeChats, finishedTasks } = useMemo(
+  const { active: nonFinishedChats, finishedTasks } = useMemo(
     () => partitionFinishedTaskChats(chats, (chat) => chat, foldCtx),
     [chats, foldCtx]
+  )
+  const { active: activeChats, routineGroups } = useMemo(
+    () => partitionRoutineRunChats(nonFinishedChats, (chat) => chat, foldCtx),
+    [nonFinishedChats, foldCtx]
   )
   // The panel's own folds, apart from the sidebar's: every chat starts folded here.
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set())
@@ -239,7 +245,7 @@ function BotChatsTab({ bot }: { bot: Bot }): React.JSX.Element {
           {moreMatches > 0 ? (
             <p className={NOTE}>{botChatMoreMatchesNote(t, moreMatches)}</p>
           ) : null}
-          {onlyHome && finishedTasks.length === 0 ? (
+          {onlyHome && finishedTasks.length === 0 && routineGroups.length === 0 ? (
             <p className={NOTE}>
               {t(
                 'bots.chats.empty',
@@ -266,22 +272,37 @@ function BotChatsTab({ bot }: { bot: Bot }): React.JSX.Element {
             className="px-2 py-1 text-xs"
           />
           {!searching ? (
-            <FinishedTaskChatsSection
-              count={finishedTasks.length}
-              open={showFinishedTasks}
-              onToggle={() => setShowFinishedTasks((open) => !open)}
-            >
-              {finishedTasks.map((chat) => (
-                <BotChatTreeGroup
-                  key={chat.chatId}
-                  bot={bot}
-                  chat={chat}
-                  unfolded={unfolded.has(chat.chatId)}
-                  onFold={(open) => fold(chat.chatId, open)}
-                  loadMore={tree.loadMore}
-                />
-              ))}
-            </FinishedTaskChatsSection>
+            <>
+              <FinishedTaskChatsSection
+                count={finishedTasks.length}
+                open={showFinishedTasks}
+                onToggle={() => setShowFinishedTasks((open) => !open)}
+              >
+                {finishedTasks.map((chat) => (
+                  <BotChatTreeGroup
+                    key={chat.chatId}
+                    bot={bot}
+                    chat={chat}
+                    unfolded={unfolded.has(chat.chatId)}
+                    onFold={(open) => fold(chat.chatId, open)}
+                    loadMore={tree.loadMore}
+                  />
+                ))}
+              </FinishedTaskChatsSection>
+              <RoutineRunChatsSection
+                groups={routineGroups}
+                renderItem={(chat) => (
+                  <BotChatTreeGroup
+                    key={chat.chatId}
+                    bot={bot}
+                    chat={chat}
+                    unfolded={unfolded.has(chat.chatId)}
+                    onFold={(open) => fold(chat.chatId, open)}
+                    loadMore={tree.loadMore}
+                  />
+                )}
+              />
+            </>
           ) : null}
         </fieldset>
       </div>

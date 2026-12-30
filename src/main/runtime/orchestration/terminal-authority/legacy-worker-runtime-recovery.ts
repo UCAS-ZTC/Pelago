@@ -7,6 +7,10 @@ import { RuntimeWorkspaceSessionFlush } from '../../workspaces/session-hosts/run
 import { StartupWorkerAuthorityRestore } from './startup-worker-authority-restore'
 import type { OrcaRuntimeWithGetStructuredAgentSessionCreateSupport as StructuredSessionStartup } from '../../session-tabs/chat/structured-session-create-support'
 import {
+  isRuntimeEmergencyStopped,
+  registerActiveEmergencyStopCheck
+} from '../../../automations/emergency-stop/automation-emergency-stop-gate'
+import {
   StructuredAgentSessionLaunchContinuationOnce,
   structuredAgentSessionLaunchContinuationDeps
 } from '../../agent-session/lifecycle/structured-agent-session-launch-continuation'
@@ -73,11 +77,15 @@ export abstract class LegacyWorkerRuntimeRecovery extends RuntimeWorkspaceSessio
               host
             )
           : undefined
+        const checkEmergencyStopped = () =>
+          isRuntimeEmergencyStopped({ pelagoOrg: this.pelagoOrg })
+        registerActiveEmergencyStopCheck(checkEmergencyStopped)
         launch.start(
           structuredAgentSessionLaunchContinuationDeps(
             host,
             () => this.store?.getSettings?.()?.nativeChatResumeWorkOnRestart === true,
-            handedWork
+            handedWork,
+            checkEmergencyStopped
           )
         )
       },

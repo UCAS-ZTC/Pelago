@@ -33,4 +33,6 @@ export type BotLookAroundRunnerDeps = {
   power: BackgroundRunPower
   now: () => number
   unsettled?: UnsettledBotSessions
+  /** Fail-closed global emergency stop check: skips scheduled look-around ticks while stopped. */
+  isEmergencyStopped?: () => Promise<boolean>
 }

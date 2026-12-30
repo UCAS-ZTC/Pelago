@@ -58,6 +58,8 @@ export type AutomationTriggerRunContext = {
     event: AutomationRunEvent,
     reason: string
   ): Promise<boolean>
+  /** Persists an overdue one-shot reminder held during global emergency stop without deleting it. */
+  enqueueDeferredOnce?(automation: Automation, dueAt: number): Promise<boolean>
   /** Postpones a one-shot (`once.by`) deadline to the next calendar day without recording a skip row. */
   postponeOnce?(automation: Automation, nextBy: number): Promise<void>
   resolveTarget(automation: Automation): AutomationRunTargetResult
@@ -124,6 +126,13 @@ export async function runScheduledOccurrence(
   if (!refusal && ctx.checkScheduledGuards) {
     const guardFailure = await ctx.checkScheduledGuards(automation, now, scheduledFor, 'scheduled')
     if (guardFailure) {
+      if (
+        guardFailure.errorCode === 'emergencyStop' ||
+        guardFailure.errorCode === 'emergencyStopUnreadable'
+      ) {
+        // Global stop holds repeating schedules silently without writing spam skip rows; resume advances nextRunAt.
+        return
+      }
       await recordGuardSkip(ctx.runs, automation, scheduledFor, guardFailure)
       await ctx.runs.advanceNextRun(automation.id, now)
       return

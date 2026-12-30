@@ -205,6 +205,9 @@ export function extractGovernanceDetailHint(
       const detail = payload ? formatAutomationLimitsChangesList(payload, t) : null
       return name && detail ? `${name} · ${detail}` : (name ?? detail)
     }
+    case 'automation.emergency_stop':
+    case 'automation.emergency_resume':
+      return cleanSnippet(payload?.reason, 72) ?? target
     case 'approval.matter_request':
       return cleanSnippet(payload?.displayTarget, 72) ?? cleanSnippet(payload?.what, 72) ?? target
     case 'im.outbound_file_blocked': {

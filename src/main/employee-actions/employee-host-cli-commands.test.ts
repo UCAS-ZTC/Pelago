@@ -333,6 +333,7 @@ const REPRESENTATIVE_COMMANDS: Readonly<Record<string, { cmd: string; directRedi
   'bot create': { cmd: 'pelago bot create --name "小王" --purpose "负责日常运营" --role member --json' },
   'bot return': { cmd: `pelago bot return --data '{"ok":true}' --json` },
   'bot run-result': { cmd: 'pelago bot run-result --result done --summary "日报已发" --json' },
+  'bot emergency-stop': { cmd: 'pelago bot emergency-stop --action status --json' },
   'bot memory forget': { cmd: 'pelago bot memory forget --fact "过期记忆" --json' },
   'bot org assign': { cmd: 'pelago bot org assign --bot worker-1 --title "运营专员" --json' },
   'bot dept create': { cmd: 'pelago bot dept create --name "运营部" --charter "负责日常运营" --json' },
@@ -381,7 +382,7 @@ describe('full traversal: zero approval sheets across every routine and host com
     )
     expect(missing, `Missing routine/host traversal cases: ${missing.join(', ')}`).toEqual([])
     expect(extra, `Stale traversal cases: ${extra.join(', ')}`).toEqual([])
-    expect(routineAndHostKeys.length).toBe(88)
+    expect(routineAndHostKeys.length).toBe(89)
   })
 
   it('never pops an approval sheet for any routine or host command on Direct, Antigravity, or Codex', async () => {

@@ -1,0 +1,218 @@
+// Shared contracts and deterministic (timestamp, id) cursor helpers for the unified automatic run history.
+
+export const UNIFIED_RUN_KINDS = ['scheduled', 'event', 'workflow', 'delegation'] as const
+export type UnifiedRunKind = (typeof UNIFIED_RUN_KINDS)[number]
+
+export const UNIFIED_RUN_OUTCOMES = [
+  'done',
+  'nothing_to_do',
+  'needs_owner',
+  'failed',
+  'running',
+  'unspecified',
+  'trial'
+] as const
+export type UnifiedRunOutcome = (typeof UNIFIED_RUN_OUTCOMES)[number]
+
+export const UNIFIED_RUN_TIME_RANGES = ['all', 'today', '24h', '7d', '30d'] as const
+export type UnifiedRunTimeRange = (typeof UNIFIED_RUN_TIME_RANGES)[number]
+
+export type UnifiedRunCost =
+  | {
+      status: 'known'
+      usd: number
+      inputTokens?: number
+      outputTokens?: number
+    }
+  | {
+      status: 'unknown'
+      reason?: string
+    }
+
+export type UnifiedRunDeliverable = {
+  name: string
+  path?: string
+  artifactId?: string
+}
+
+export type UnifiedRunOpenTarget =
+  | {
+      kind: 'automation_run'
+      automationId: string
+      runId: string
+      chatSessionId?: string
+      workspaceId?: string
+    }
+  | {
+      kind: 'pipeline_run'
+      pipelineId: string
+      runId: string
+    }
+  | {
+      kind: 'delegation'
+      delegationId: string
+      botId: string
+      sessionId?: string | null
+    }
+  | {
+      kind: 'event_dispatch'
+      correlationId: string
+      ruleId: string
+      eventId: string
+      dispatchId: string
+      botId?: string
+      sessionId?: string
+    }
+
+export type UnifiedRunItem = {
+  /** Globally unique stable sort key (`auto:<id>`, `evt:<id>`, `pipe:<id>`, `del:<id>`). */
+  id: string
+  kind: UnifiedRunKind
+  title: string
+  /** Optional secondary subtitle (task/rule/workflow name when different from title). */
+  sourceName?: string
+  botId: string | null
+  botName: string | null
+  /** Primary ordering timestamp in epoch ms. */
+  occurredAt: number
+  /** Duration in ms when measurable, null otherwise. */
+  durationMs: number | null
+  outcome: UnifiedRunOutcome
+  /** Short plain-language summary, needs note, or error (scrubbed for non-owners). */
+  summary?: string | null
+  needsText?: string | null
+  errorText?: string | null
+  isTrial?: boolean
+  cost: UnifiedRunCost
+  deliverables: UnifiedRunDeliverable[]
+  openTarget: UnifiedRunOpenTarget
+  /** Optional host tag attached by multi-host renderer aggregation. */
+  hostId?: string
+  hostLabel?: string
+}
+
+export type UnifiedRunSourceError = {
+  source: UnifiedRunKind
+  message: string
+}
+
+export type UnifiedRunTodaySummary = {
+  total: number
+  done: number
+  needsOwner: number
+  failed: number
+  running: number
+}
+
+export type UnifiedRunsCursor = {
+  beforeTime: number
+  beforeId: string
+}
+
+export type UnifiedRunsPageResponse = {
+  items: UnifiedRunItem[]
+  nextCursor: string | null
+  todaySummary: UnifiedRunTodaySummary
+  sourceErrors: UnifiedRunSourceError[]
+  generatedAt: number
+}
+
+export function encodeUnifiedRunsCursor(cursor: UnifiedRunsCursor): string {
+  return `${cursor.beforeTime}:${cursor.beforeId}`
+}
+
+export function decodeUnifiedRunsCursor(raw: string | undefined | null): UnifiedRunsCursor | null {
+  if (!raw || typeof raw !== 'string') {
+    return null
+  }
+  const sep = raw.indexOf(':')
+  if (sep <= 0 || sep >= raw.length - 1) {
+    return null
+  }
+  const beforeTime = Number(raw.slice(0, sep))
+  const beforeId = raw.slice(sep + 1)
+  if (!Number.isFinite(beforeTime) || beforeTime < 0 || !beforeId) {
+    return null
+  }
+  return { beforeTime, beforeId }
+}
+
+/** Strict descending total order on (occurredAt DESC, id DESC) so pages never skip or repeat rows. */
+export function compareUnifiedRunsDesc(
+  a: Pick<UnifiedRunItem, 'occurredAt' | 'id'>,
+  b: Pick<UnifiedRunItem, 'occurredAt' | 'id'>
+): number {
+  if (a.occurredAt !== b.occurredAt) {
+    return b.occurredAt - a.occurredAt
+  }
+  return a.id < b.id ? 1 : a.id > b.id ? -1 : 0
+}
+
+/** True when `item` sorts strictly after `cursor` in descending (occurredAt, id) order. */
+export function isAfterUnifiedRunsCursor(
+  item: Pick<UnifiedRunItem, 'occurredAt' | 'id'>,
+  cursor: UnifiedRunsCursor
+): boolean {
+  if (item.occurredAt < cursor.beforeTime) {
+    return true
+  }
+  return item.occurredAt === cursor.beforeTime && item.id < cursor.beforeId
+}
+
+export function emptyUnifiedRunTodaySummary(): UnifiedRunTodaySummary {
+  return { total: 0, done: 0, needsOwner: 0, failed: 0, running: 0 }
+}
+
+export function addItemToUnifiedTodaySummary(
+  summary: UnifiedRunTodaySummary,
+  outcome: UnifiedRunOutcome
+): void {
+  summary.total += 1
+  if (outcome === 'done') {
+    summary.done += 1
+  } else if (outcome === 'needs_owner') {
+    summary.needsOwner += 1
+  } else if (outcome === 'failed') {
+    summary.failed += 1
+  } else if (outcome === 'running') {
+    summary.running += 1
+  }
+}
+
+export function mergeUnifiedTodaySummaries(
+  summaries: readonly UnifiedRunTodaySummary[]
+): UnifiedRunTodaySummary {
+  const merged = emptyUnifiedRunTodaySummary()
+  for (const part of summaries) {
+    merged.total += part.total
+    merged.done += part.done
+    merged.needsOwner += part.needsOwner
+    merged.failed += part.failed
+    merged.running += part.running
+  }
+  return merged
+}
+
+export function startOfLocalDayMs(now: number): number {
+  const d = new Date(now)
+  d.setHours(0, 0, 0, 0)
+  return d.getTime()
+}
+
+export function resolveUnifiedRunTimeRangeSinceMs(
+  range: UnifiedRunTimeRange | undefined,
+  now: number
+): number | undefined {
+  switch (range) {
+    case 'today':
+      return startOfLocalDayMs(now)
+    case '24h':
+      return now - 24 * 60 * 60 * 1_000
+    case '7d':
+      return now - 7 * 24 * 60 * 60 * 1_000
+    case '30d':
+      return now - 30 * 24 * 60 * 60 * 1_000
+    default:
+      return undefined
+  }
+}

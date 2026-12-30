@@ -241,3 +241,46 @@ export function evaluateBotCreateCompanyConfig(ctx: CompanyConfigEvalContext): P
     ? direct()
     : { verdict: 'propose', ...chiefOwnMeta(authMeta) }
 }
+
+const CHIEF_ONLY_EMERGENCY_STOP_HINT =
+  'Only the owner or Chief of Staff can stop or resume all automatic runs. Ask the Chief of Staff.'
+
+/**
+ * Global automation emergency stop / resume policy:
+ * - Owner: always allowed (handled upstream before this function).
+ * - Chief of Staff:
+ *   - Stop: allowed directly in balanced/autonomous mode during owner-acting turns (including
+ *     scheduled or delegated tasks), unless external untrusted content was read or strict
+ *     `approval` mode is active (in which case it stages an owner approval proposal).
+ *   - Resume: ONLY allowed when the owner is asking directly in chat (`ownerIsAsking === true`);
+ *     explicitly DENIED during scheduled or delegated tasks. Stages approval in strict mode or
+ *     after reading external untrusted content.
+ * - All other employees (Team Leads & members): DENIED and told to ask the Chief of Staff.
+ */
+export function evaluateEmergencyStopCompanyConfig(
+  ctx: CompanyConfigEvalContext
+): PelagoGovernanceDecision {
+  const { input, bot, auth, authMeta, deny } = ctx
+  if (auth.role !== 'chief') {
+    return deny(`${bot.name} cannot change the global automation stop switch. ${CHIEF_ONLY_EMERGENCY_STOP_HINT}`)
+  }
+  if (input.request.action === 'automation.emergency_resume') {
+    if (input.ownerIsAsking !== true) {
+      return deny(
+        'Chief of Staff can only resume all automatic runs when the owner asks directly in chat, not during a scheduled or delegated task.'
+      )
+    }
+    return {
+      verdict: isChiefDirectCompanyConfig(input, auth) ? 'allow' : 'propose',
+      ...chiefOwnMeta(authMeta)
+    }
+  }
+  // `automation.emergency_stop`: Chief may stop even during scheduled or delegated tasks,
+  // while still honoring strict (`approval`) mode and external-content taint checks.
+  const canStopDirect =
+    input.policy !== 'approval' && input.turnReadExternalContent !== true
+  return {
+    verdict: canStopDirect ? 'allow' : 'propose',
+    ...chiefOwnMeta(authMeta)
+  }
+}

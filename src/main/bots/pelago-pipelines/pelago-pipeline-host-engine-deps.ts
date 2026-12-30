@@ -1,6 +1,7 @@
 // Engine dependency builder and event-bus turn adapter for PelagoPipelinesHost.
 import { effectiveBotAuthority } from '../../../shared/ztc-bots/pelago-org-authority'
 import { resolveDynamicOrgBotTarget } from '../../../shared/ztc-bots/pelago-org-tree'
+import { isRuntimeEmergencyStopped } from '../../automations/emergency-stop/automation-emergency-stop-gate'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { runtimeBotChats } from '../bot-chat-session'
 import { readZtcSharedDefaults } from '../ztc-shared/ztc-shared-defaults-and-skills'
@@ -140,6 +141,7 @@ export function buildPelagoPipelineEngineDeps(args: {
       return `Escalated to ${bot.name} (${delivered.sessionId})`
     },
     onApprovalTimeoutScheduled: args.onApprovalTimeoutScheduled,
+    isEmergencyStopped: () => isRuntimeEmergencyStopped(args.runtime()),
     notifyChanged: args.notifyChanged
   }
 }

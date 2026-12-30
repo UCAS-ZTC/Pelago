@@ -1,5 +1,5 @@
 // Active chats and default-collapsed "Finished tasks (N)" group inside PelagoDeskSessionPill's dropdown.
-import { useId, useMemo } from 'react'
+import { useId, useMemo, useState } from 'react'
 import {
   Check,
   CheckCircle2,
@@ -35,6 +35,10 @@ import {
   shouldFoldFinishedTaskChat,
   type FinishedTaskFoldContext
 } from '../../../shared/bots/bot-finished-task-chats'
+import {
+  partitionRoutineRunChats,
+  shouldFoldRoutineRunChat
+} from '../../../shared/bots/bot-routine-run-chats'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import type { Tab } from '../../../shared/workspace-layout/tab-groups/tab-types'
 
@@ -56,7 +60,11 @@ export function countPelagoDeskVisibleTabs(
       continue
     }
     const chat = chatBySessionId.get(tab.entityId)
-    if (!chat || !shouldFoldFinishedTaskChat({ ...chat, isPinned: tab.isPinned }, foldCtx)) {
+    if (
+      !chat ||
+      (!shouldFoldFinishedTaskChat({ ...chat, isPinned: tab.isPinned }, foldCtx) &&
+        !shouldFoldRoutineRunChat({ ...chat, isPinned: tab.isPinned }, foldCtx))
+    ) {
       visible += 1
     }
   }
@@ -160,14 +168,31 @@ export function PelagoDeskBotChatsMenuSection({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const finishedListId = useId()
+  const [openRoutineKeys, setOpenRoutineKeys] = useState<ReadonlySet<string>>(() => new Set())
   const openChats = useMemo(() => chats.filter((chat) => !chat.closed), [chats])
-  const { active: activeChats, finishedTasks } = useMemo(
+  const { active: nonFinishedChats, finishedTasks } = useMemo(
     () => partitionFinishedTaskChats(openChats, (chat) => chat, foldCtx),
     [openChats, foldCtx]
   )
+  const { active: activeChats, routineGroups } = useMemo(
+    () => partitionRoutineRunChats(nonFinishedChats, (chat) => chat, foldCtx),
+    [nonFinishedChats, foldCtx]
+  )
 
-  if (activeChats.length <= 1 && finishedTasks.length === 0) {
+  if (activeChats.length <= 1 && finishedTasks.length === 0 && routineGroups.length === 0) {
     return null
+  }
+
+  const toggleRoutineGroup = (taskKey: string): void => {
+    setOpenRoutineKeys((prev) => {
+      const next = new Set(prev)
+      if (next.has(taskKey)) {
+        next.delete(taskKey)
+      } else {
+        next.add(taskKey)
+      }
+      return next
+    })
   }
 
   const finishedLabel = t('bots.chats.finishedTasksGroup', 'Finished tasks ({{count}})', {
@@ -286,6 +311,64 @@ export function PelagoDeskBotChatsMenuSection({
           ) : null}
         </>
       ) : null}
+      {routineGroups.map((group) => {
+        const isOpen = openRoutineKeys.has(group.taskKey)
+        return (
+          <div key={group.taskKey}>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              data-pelago-desk-routine-group-toggle={group.taskKey}
+              aria-expanded={isOpen}
+              onSelect={(event) => {
+                event.preventDefault()
+                toggleRoutineGroup(group.taskKey)
+              }}
+            >
+              <ChevronRight
+                className={cn(
+                  'size-3.5 shrink-0 text-muted-foreground transition-transform duration-150',
+                  isOpen && 'rotate-90'
+                )}
+                aria-hidden
+              />
+              <span className="min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground">
+                {t('bots.chats.routineTaskGroup', '{{task}} ({{count}})', {
+                  task: group.taskName,
+                  count: group.items.length
+                })}
+              </span>
+            </DropdownMenuItem>
+            {isOpen ? (
+              <div className="scrollbar-sleek max-h-48 overflow-y-auto pl-2">
+                {group.items.map((chat) => {
+                  const title = chat.title || t('bots.chats.untitled', 'New chat')
+                  const finishedAt = chat.routineRun?.finishedAt ?? chat.lastActiveAt
+                  const when =
+                    finishedAt > 0 ? formatUiShortTimeAgo(finishedAt, undefined, t) : null
+                  return (
+                    <DropdownMenuItem
+                      key={chat.chatId}
+                      data-pelago-desk-routine-item={chat.chatId}
+                      onSelect={() => openChat(chat)}
+                    >
+                      <CheckCircle2
+                        className="size-3.5 shrink-0 text-muted-foreground"
+                        aria-hidden
+                      />
+                      <span className="min-w-0 flex-1 truncate">{title}</span>
+                      {when ? (
+                        <span className="shrink-0 text-3xs text-muted-foreground tabular-nums">
+                          {when}
+                        </span>
+                      ) : null}
+                    </DropdownMenuItem>
+                  )
+                })}
+              </div>
+            ) : null}
+          </div>
+        )
+      })}
       <DropdownMenuSeparator />
     </>
   )

@@ -243,6 +243,14 @@ const SAMPLES: Readonly<Record<string, ParitySample>> = {
   run_result: {
     nativeArgs: { result: 'done', summary: 'Daily check completed' },
     cliCommand: () => 'pelago bot run-result --result done --summary "Daily check completed" --json'
+  },
+  run_history: {
+    nativeArgs: { time_range: 'today', limit: 20 },
+    cliCommand: () => 'pelago bot runs --range today --limit 20 --json'
+  },
+  automation_emergency_stop: {
+    nativeArgs: { action: 'status' },
+    cliCommand: () => 'pelago bot emergency-stop --action status --json'
   }
 }
 

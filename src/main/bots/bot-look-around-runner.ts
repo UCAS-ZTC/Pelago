@@ -8,6 +8,10 @@ import { botLookAround, lookAroundSupported } from '../../shared/bots/bot-look-a
 import type { LookUsageLimit } from './bot-background-run-history'
 import type { BotLookAroundRunnerDeps } from './bot-look-around-runner-deps'
 import {
+  resolveLookNowRefusal,
+  stopActiveBackgroundSessions
+} from './bot-background-stop-helpers'
+import {
   hasLookAroundReadOnlyViolation,
   LOOK_FAILURE_CODES,
   LOOK_FAILURES,
@@ -81,6 +85,15 @@ export class BotLookAroundRunner {
     this.deps.store.update(botId, (state) => ({ state: next(state), result: null }))
   }
 
+  /** Stops any look-around sessions started by this process (used when Emergency Stop stops running work). */
+  stopActive(): number {
+    return stopActiveBackgroundSessions(
+      this.ownSessions.keys(),
+      this.deps.turnRunning,
+      this.deps.stopTurn
+    )
+  }
+
   /** Called on the automation scheduler's tick. */
   async tick(): Promise<void> {
     if (this.ticking) {
@@ -88,6 +101,9 @@ export class BotLookAroundRunner {
     }
     this.ticking = true
     try {
+      if (this.deps.isEmergencyStopped && (await this.deps.isEmergencyStopped().catch(() => true))) {
+        return
+      }
       const now = this.deps.now()
       const bots = this.deps.bots()
       this.unsettled.prune(this.deps.turnRunning)
@@ -150,17 +166,7 @@ export class BotLookAroundRunner {
   /** Starts a look now, as Settings' Look now and a new bot's onboarding do. */
   lookNow(botId: string): LookNowOutcome {
     const bot = this.deps.bots().find((entry) => entry.id === botId)
-    const refusal: LookNowRefusal | null = !bot
-      ? 'not_found'
-      : !lookAroundSupported(bot.agent)
-        ? 'unsupported'
-        : !botLookAround(bot).on
-          ? 'off'
-          : bot.paused
-            ? 'paused'
-            : this.isRunning(bot.id)
-              ? 'running'
-              : null
+    const refusal = resolveLookNowRefusal(bot, bot ? this.isRunning(bot.id) : false)
     if (!bot || refusal) {
       return { refused: refusal ?? 'not_found' }
     }
@@ -316,9 +322,7 @@ export class BotLookAroundRunner {
               sessionId,
               this.deps.now(),
               failure,
-              notifies &&
-                !lookFailureIsQuiet(state, sessionId) &&
-                !(usageLimited && usageLimitAlreadyNoted(state.runs)),
+              notifies && !lookFailureIsQuiet(state, sessionId) && !(usageLimited && usageLimitAlreadyNoted(state.runs)),
               asleep,
               usageLimited,
               violated ? { beforeSuggestions: before?.suggestions } : undefined

@@ -61,10 +61,10 @@ describe('pelago-org.sqlite v6 -> v7 migration & legacy record compatibility', (
     ).toBeUndefined()
     checkV6.close()
 
-    // 2. Open with PelagoOrgStore (v8) -> transactional upgrade.
+    // 2. Open with PelagoOrgStore (latest schema) -> transactional upgrade.
     const store = PelagoOrgStore.open(dbPath)
     try {
-      expect(PELAGO_ORG_SCHEMA_VERSION).toBe(8)
+      expect(PELAGO_ORG_SCHEMA_VERSION).toBe(9)
       expect(store.isReadOnly).toBe(false)
 
       // All v6 rows survived intact.
@@ -115,9 +115,9 @@ describe('pelago-org.sqlite v6 -> v7 migration & legacy record compatibility', (
       store.dispose()
     }
 
-    // 3. Verify PRAGMA user_version = 8 and zero foreign key violations.
+    // 3. Verify PRAGMA user_version = 9 and zero foreign key violations.
     const verify = new SyncDatabase(dbPath)
-    expect(verify.pragma('user_version', { simple: true })).toBe(8)
+    expect(verify.pragma('user_version', { simple: true })).toBe(9)
     expect(verify.pragma('foreign_key_check')).toEqual([])
     verify.close()
   })
@@ -186,7 +186,83 @@ describe('pelago-org.sqlite v6 -> v7 migration & legacy record compatibility', (
       store.dispose()
     }
     const verify = new SyncDatabase(dbPath)
-    expect(verify.pragma('user_version', { simple: true })).toBe(8)
+    expect(verify.pragma('user_version', { simple: true })).toBe(9)
+    expect(verify.pragma('foreign_key_check')).toEqual([])
+    verify.close()
+  })
+
+  it('migrates an authentic v8 pelago-org.sqlite to v9 adding pelago_automation_emergency_stop and keyset delegation index', () => {
+    const dbPath = join(dir, 'pelago-org-v8.sqlite')
+    const v8 = openWalDatabase({
+      path: dbPath,
+      schemaVersion: 8,
+      migrate: (conn) => {
+        conn.exec(PELAGO_ORG_SCHEMA)
+        conn.exec(PELAGO_DEPARTMENTS_SCHEMA)
+        ensurePelagoDelegationColumnMigrations(conn, 5)
+        ensureProposalMigrations(conn)
+        ensureDepartmentAndGroupMetaMigrations(conn)
+        ensureStandingPermissionMigrations(conn)
+        conn.exec(`
+          CREATE TABLE IF NOT EXISTS pelago_automation_guards (
+            automation_id TEXT NOT NULL,
+            day_key TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            bot_id TEXT,
+            run_id TEXT,
+            session_id TEXT,
+            summary TEXT,
+            needs TEXT,
+            from_external_trigger INTEGER NOT NULL DEFAULT 0,
+            notified_at INTEGER,
+            resolved_at INTEGER,
+            resolved_by TEXT,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL,
+            PRIMARY KEY (automation_id, day_key, kind)
+          );
+          CREATE TABLE IF NOT EXISTS pelago_bot_daily_schedule_pauses (
+            bot_id TEXT NOT NULL,
+            day_key TEXT NOT NULL,
+            source_automation_id TEXT,
+            created_at INTEGER NOT NULL,
+            PRIMARY KEY (bot_id, day_key)
+          );
+          CREATE TABLE IF NOT EXISTS pelago_automation_deferred_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            automation_id TEXT NOT NULL,
+            event_key TEXT NOT NULL,
+            event_json TEXT NOT NULL,
+            reason TEXT NOT NULL,
+            enqueued_at INTEGER NOT NULL,
+            replayed_at INTEGER
+          );
+        `)
+      }
+    })
+    v8.prepare(
+      `INSERT INTO pelago_delegations (delegation_id, assignee_bot_id, assignee_session_id, title, body, status, last_activity_at, created_at, updated_at)
+       VALUES ('D-v8-1', 'bot-1', 'sess-v8', 'V8 delegation', 'body', 'accepted', 1700000001000, 1700000000000, 1700000001000)`
+    ).run()
+    v8.close()
+
+    const store = PelagoOrgStore.open(dbPath)
+    try {
+      expect(store.readAutomationEmergencyStop().stopped).toBe(false)
+      const saved = store.writeAutomationEmergencyStop({
+        stopped: true,
+        actorKind: 'owner',
+        reason: 'Upgrade smoke'
+      })
+      expect(saved.stopped).toBe(true)
+      const rows = store.listDelegationsKeyset({ limit: 10 })
+      expect(rows.map((r) => r.delegationId)).toContain('D-v8-1')
+    } finally {
+      store.dispose()
+    }
+
+    const verify = new SyncDatabase(dbPath)
+    expect(verify.pragma('user_version', { simple: true })).toBe(9)
     expect(verify.pragma('foreign_key_check')).toEqual([])
     verify.close()
   })
