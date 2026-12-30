@@ -1,10 +1,12 @@
 // Single classification table for every Pelago CLI command in `src/cli/specs`:
 // - `view`: read-only inspection (never asks the owner; on Codex/Antigravity may pipe to pure filters).
 // - `routine`: an employee's own everyday work (items, docs in own folders, messaging colleagues, reporting, web).
-// - `owner`: hiring/firing/editing people, company rules/shared settings, tools/secrets, approvals, deletes,
-//   outbound actions, publishing, spending, installs, workflow confirmations, and anything uncertain.
+// - `host`: host-governed commands whose RPC enforces employee authority directly (pass / matter-specific
+//   approval sheet / plain refusal). Passes the shell gate in balanced mode across all three engines.
+// - `owner`: hiring/firing/editing people, company rules/shared settings, tools/secrets, approvals,
+//   outbound actions, publishing, spending, installs, terminal/desktop/Chrome/emulator control, and anything uncertain.
 
-export type PelagoCliCommandTier = 'view' | 'routine' | 'owner'
+export type PelagoCliCommandTier = 'view' | 'routine' | 'host' | 'owner'
 
 const tiers: Record<string, PelagoCliCommandTier> = {}
 
@@ -76,17 +78,35 @@ put('routine', 'bot web', 'search read')
 put('routine', 'bot browser', 'open scroll screenshot')
 put('routine', 'orchestration', 'send reply task-update worker-start check')
 
-// Tier 3: owner-governed, destructive, outbound, spending, installing, screen/other-agent, or uncertain commands.
+// Tier 3: host-governed employee commands (the host RPC enforces self-ownership, org scope, or matter approval).
+put('host', 'automations', 'create edit remove run cancel-run')
+put('host', 'bot', 'configure return')
+put('host', 'bot memory', 'forget')
+put('host', 'bot shared-memory', 'forget undo')
+put('host', 'bot model', 'run switch')
+put('host', 'bot artifact', 'remove')
+put('host', 'bot card', 'remove')
+put('host', 'bot pipeline', 'remove schedule')
+put('host', 'bot im', 'send-file')
+put('host', 'bot vault', 'request')
+put('host', 'bot company-tool', 'add')
+put('host', 'bot server', 'run copy')
+put('host', 'bot email', 'draft')
+put('host', 'bot a2a', 'delegate')
+put('host', 'bot browser', 'click type')
+put('host', 'event', 'emit')
+put('host', 'event rules', 'upsert toggle remove')
+
+// Tier 4: owner-governed, destructive, outbound, spending, installing, screen/other-agent, or uncertain commands.
 put('owner', '', 'open claude-teams open-url search ports')
 put('owner', 'account', 'add list select rm')
 put('owner', 'agent', 'list show read send wait launch')
 put('owner', 'agent hooks', 'prepare-codex status off on')
 put('owner', 'artifacts', 'share update unshare list delete')
 put('owner', 'auth', 'login status logout')
-put('owner', 'automations', 'create watch-pr edit remove run cancel-run')
-put('owner', 'bot', 'create new-chat reply configure return')
+put('owner', 'automations', 'watch-pr')
+put('owner', 'bot', 'create new-chat reply')
 put('owner', 'bot chats', 'open')
-put('owner', 'bot memory', 'forget')
 put('owner', 'bot work', 'forget')
 put('owner', 'bot look-around', 'set')
 put('owner', 'bot tools', 'add rm connect host-mcp')
@@ -96,20 +116,10 @@ put('owner', 'bot composio', 'setup events')
 put('owner', 'bot google-setup', 'show start step need-user set answer done fail')
 put('owner', 'bot shared-soul', 'set')
 put('owner', 'bot shared-defaults', 'set')
-put('owner', 'bot shared-memory', 'forget undo topic-delete')
+put('owner', 'bot shared-memory', 'topic-delete')
 put('owner', 'bot org', 'assign')
 put('owner', 'bot dept', 'create update delete assign sync-channel memory-forget')
-put('owner', 'bot model', 'run switch')
-put('owner', 'bot artifact', 'remove')
-put('owner', 'bot card', 'remove')
-put('owner', 'bot pipeline', 'remove compare schedule eval-apply')
-put('owner', 'bot im', 'send-file')
-put('owner', 'bot vault', 'request')
-put('owner', 'bot company-tool', 'add')
-put('owner', 'bot server', 'run copy')
-put('owner', 'bot email', 'draft')
-put('owner', 'bot a2a', 'delegate')
-put('owner', 'bot browser', 'click type')
+put('owner', 'bot pipeline', 'compare eval-apply')
 put('owner', 'browser', 'status tabs open snapshot click type scroll screenshot stop')
 put('owner', 'browser identity', 'get set')
 put('owner', '', 'snapshot screenshot click fill type select scroll goto back reload eval wait check uncheck focus clear select-all keypress pdf full-screenshot hover drag upload exec')
@@ -183,8 +193,7 @@ put('owner', 'vm recipe', 'doctor')
 put('owner', 'webhooks', 'calls')
 put('owner', 'workspace cleanup', 'preview run report')
 put('owner', 'worktree', 'activate rm create set')
-put('owner', 'event', 'emit replay')
-put('owner', 'event rules', 'upsert toggle remove')
+put('owner', 'event', 'replay')
 put('owner', 'event webhook', 'enable disable')
 
 export const PELAGO_CLI_COMMAND_TIERS: Readonly<Record<string, PelagoCliCommandTier>> = tiers

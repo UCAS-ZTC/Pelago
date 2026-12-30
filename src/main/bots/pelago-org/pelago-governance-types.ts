@@ -19,6 +19,8 @@ export type PelagoGovernanceRequest = {
   eventRoutes?: readonly ZtcEventRoute[]
   /** Existing routes on a rule being mutated via upsert, preventing subordinate overwrites of privileged routes. */
   existingEventRoutes?: readonly ZtcEventRoute[]
+  /** Bot ID that originally created an existing event rule (null = owner-created; undefined = new rule). */
+  existingEventRuleCreatorBotId?: string | null
   /** True when the request tries to modify `governancePolicy` or elevate high-risk authority. */
   touchesPrivilegePolicy?: boolean
   /** True when `bot.org.assign` alters a bot's department assignment. */
@@ -64,6 +66,8 @@ export type PelagoGovernanceRequest = {
   pipelineExistingOwnerBotId?: string | null
   /** Distinct bot targets referenced by a pipeline AST for scoped Lead authorization. */
   pipelineBotTargets?: readonly string[]
+  /** True when a workflow being deleted is used by other employees, rules, schedules, A2A, or active/other runs. */
+  pipelineUsedByOthers?: boolean
 }
 
 export type PelagoGovernanceDecision =

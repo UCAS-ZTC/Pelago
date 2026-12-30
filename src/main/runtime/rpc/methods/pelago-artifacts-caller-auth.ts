@@ -67,6 +67,38 @@ export async function resolveArtifactCallerActsForOwner(
   )
 }
 
+/** Verifies an agent caller is active, not in look-around/tidy-up, and acting for the owner. */
+export async function assertAgentCanMutateArtifact(
+  context: RpcContext,
+  resolved: ReturnType<typeof requireArtifactCaller>,
+  operation: string
+): Promise<void> {
+  if (!resolved.isAgentCaller) {
+    return
+  }
+  if (!resolved.callerBot || !resolved.verifiedSessionId) {
+    throw new InvalidArgumentError(
+      `${operation} requires an authenticated active employee session.`
+    )
+  }
+  if (resolved.callerBot.paused) {
+    throw new InvalidArgumentError('Paused company employees cannot modify verified artifacts.')
+  }
+  if (
+    context.runtime.lookAround?.botOfLook?.(resolved.verifiedSessionId) ||
+    context.runtime.lookAround?.botOfTidyUp?.(resolved.verifiedSessionId)
+  ) {
+    throw new InvalidArgumentError(
+      'Verified artifact changes are unavailable during read-only look-around or reply-only runs.'
+    )
+  }
+  if (!(await resolveArtifactCallerActsForOwner(context, resolved))) {
+    throw new InvalidArgumentError(
+      `${operation} requires an active employee turn acting for the owner.`
+    )
+  }
+}
+
 export function assertAuthorizedArtifactFilePath(args: {
   filePath?: string
   worktreeId?: string

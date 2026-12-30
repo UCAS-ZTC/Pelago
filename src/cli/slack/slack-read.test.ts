@@ -80,8 +80,8 @@ describe('Slack reads', () => {
         ]
       }
     )
-    expect(printed).toContain('[Orca: file F1: crash.log, 2 KB;')
-    expect(printed).toContain('[Orca: file F2: trace.zip, 26.0 MB;')
+    expect(printed).toContain('[Pelago: file F1: crash.log, 2 KB;')
+    expect(printed).toContain('[Pelago: file F2: trace.zip, 26.0 MB;')
   })
 
   it('streams a downloaded attachment to disk with its ticket', async () => {

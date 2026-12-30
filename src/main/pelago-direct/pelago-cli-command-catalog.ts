@@ -23,7 +23,19 @@ const READ_PROBE_LEAVES = new Set(['status', 'list', 'show', 'get'])
 const REMOTE_OR_MUTATING_VIEW_FLAG_RE = /^--(?:join|download|out|offer|include-remote)(?:=|$)/
 const ORCHESTRATION_REMOTE_FLAG_RE = /^--(?:on|on-client)(?:=|$)/
 const WORKER_START_UNSAFE_FLAG_RE = /^--(?:on|on-client|setup|setup-source|terminal)(?:=|$)/
+const AUTOMATION_OWNER_FLAG_RE =
+  /^--(?:precheck|on|provider|agent|model|effort|extra-agent-args|setup|repo|workspace|project|project-host-setup)(?:=|$)/
 const PLAIN_CMD_WORD_RE = /^[a-z][a-z0-9-]*$/
+
+function isHighFrequencyCron(trigger: string): boolean {
+  const fields = trigger.trim().split(/\s+/)
+  if (fields.length !== 5) {
+    return false
+  }
+  const minute = fields[0]!
+  const step = /^\*\/(\d{1,2})$/.exec(minute)
+  return step ? Number(step[1]) < 15 : !/^\d{1,2}(?:,\d{1,2}){0,3}$/.test(minute)
+}
 
 export type ResolvedPelagoCliCommand =
   | { kind: 'command'; key: string; tier: PelagoCliCommandTier; matchedLength: number }
@@ -126,6 +138,20 @@ export function resolvePelagoCliCommand(args: readonly string[]): ResolvedPelago
     }
     if (key === 'bot card upsert' && rest.some((word) => word === '--pin' || word.startsWith('--pin='))) {
       tier = 'owner'
+    }
+    if (key === 'event rules upsert' && rest.some((word) => word === '--file' || word.startsWith('--file='))) {
+      tier = 'owner'
+    }
+    if (key === 'automations create' || key === 'automations edit') {
+      const resultsTo = singleFlagValue(rest, 'results-to')
+      const trigger = singleFlagValue(rest, 'trigger') ?? singleFlagValue(rest, 'schedule')
+      if (
+        rest.some((word) => AUTOMATION_OWNER_FLAG_RE.test(word)) ||
+        (resultsTo !== null && resultsTo !== 'chat' && resultsTo !== 'none') ||
+        (trigger !== null && isHighFrequencyCron(trigger))
+      ) {
+        tier = 'owner'
+      }
     }
     if (key === 'orchestration worker-start') {
       const wt = singleFlagValue(rest, 'worktree')
