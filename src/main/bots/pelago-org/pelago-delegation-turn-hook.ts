@@ -1,6 +1,10 @@
 // Anti-Silent-Stop subordinate turn completion & explicit report handlers for PelagoDelegationSupervisor.
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
+import {
+  hasTurnReadExternalContent,
+  markDelegationReadExternalContent
+} from '../../pelago-direct/pelago-direct-turn-external-reads'
 import { scrubRecordDeep } from '../../pelago-grounding/pelago-grounding-scrub'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import {
@@ -68,6 +72,12 @@ export async function reportPelagoDelegationLocked(
     input.result ? scrubRecordDeep(input.result, vaultSecrets) : undefined
   )
   const deliverySessionId = record.assigneeSessionId ?? input.callerSessionId ?? null
+  if (
+    (deliverySessionId && hasTurnReadExternalContent(deliverySessionId)) ||
+    (input.callerSessionId && hasTurnReadExternalContent(input.callerSessionId))
+  ) {
+    markDelegationReadExternalContent(record.delegationId)
+  }
   const revisionEpoch =
     record.revisionCount > 0 ? (record.revisionStartedAt ?? record.updatedAt) : null
   const deliverySinceAt = revisionEpoch ?? record.createdAt
@@ -191,6 +201,9 @@ export async function handleSubordinateTurnFinished(
   if (await hasPendingDelegationWork(deps, record.delegationId, input.sessionId)) {
     await store.touchDelegationActivity(record.delegationId, now)
     return record
+  }
+  if (hasTurnReadExternalContent(input.sessionId)) {
+    markDelegationReadExternalContent(record.delegationId)
   }
 
   const rawAssistantText = scrubDirectToolText(input.assistantText?.trim() ?? '', vaultSecrets)

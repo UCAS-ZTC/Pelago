@@ -25,7 +25,6 @@ import { recordStepSubAgent } from '../../../bots/pelago-pipelines/pelago-pipeli
 import { describeBotModelChange } from '../../../bots/pelago-org/pelago-bot-model-change'
 import {
   authorizePelagoGovernance,
-  isLocalHumanCliCaller,
   resolveCallerBotFromRpc
 } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
@@ -51,7 +50,7 @@ async function resolveBotActionCaller(
 ): Promise<{ isOwner: boolean; bot: Bot; verifiedSessionId: string | undefined }> {
   assertNonBrowserNonPluginCaller(context, `Unauthorized caller for ${command}.`)
   const resolved = resolveCallerBotFromRpc(context, params)
-  const isOwner = !resolved.isAgent || isLocalHumanCliCaller(context, params, resolved)
+  const isOwner = !resolved.isAgent
   const sealed = Boolean(resolved.callerBot && resolved.verifiedSessionId)
   // The transport pins a sealed shell to its chat, as `bot artifact` relies on. Pelago Direct
   // withholds the token on turns its owner did not start, so without one the turn must be the owner's.

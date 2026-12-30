@@ -15,9 +15,11 @@ function askedWork(payload: Record<string, unknown> | null, summary: string): st
   if (payload?.kind === 'matter_request') {
     const what = textOf(payload.displayTarget) || textOf(payload.what) || summary
     const why = textOf(payload.why)
+    const missedCheck = textOf(payload.missedCheck)
     const boundary = payload.boundary === 'outside_tool' ? 'use an outside tool' : 'skip a step'
     return [
       `Request to ${boundary}: ${what}`,
+      ...(missedCheck ? [`What check will be skipped: ${missedCheck}`] : []),
       ...(why ? [`Reason: ${why}`] : []),
       'Scope: valid only for this single step/tool on this current task; expires when the task ends.'
     ].join('\n')

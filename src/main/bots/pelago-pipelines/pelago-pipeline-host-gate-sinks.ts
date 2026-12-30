@@ -25,14 +25,16 @@ export async function evaluateHostPipelineGate(
 ): ReturnType<PelagoPipelineEngineDeps['evaluateGate']> {
   const dryRunSkipShell = ctx.run.dryRunSinks && ctx.skipShellGates
   const isUntrustedEvent = isUntrustedEventPipelineRun(ctx.run)
-  if (node.gate.kind !== 'human_approval' && ctx.run.actsForOwner && !isUntrustedEvent) {
+  if (ctx.run.actsForOwner && !isUntrustedEvent) {
     const skipGrant = findMatterRequestGrant({
       pipelineRunId: ctx.run.runId,
       boundary: 'skip_step',
       targetKind: 'pipeline_gate',
       canonicalTarget: `${ctx.run.runId}:${node.id}`
     })
-    if (skipGrant) {
+    // Owner-configured human_approval and grounding gates only accept owner-approved skip grants.
+    const requiresOwnerGrant = node.gate.kind === 'human_approval' || node.gate.kind === 'grounding'
+    if (skipGrant && (!requiresOwnerGrant || skipGrant.approvedByBotId === null)) {
       return {
         gateKind: node.gate.kind,
         passed: true,

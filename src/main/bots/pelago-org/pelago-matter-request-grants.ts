@@ -32,8 +32,38 @@ type SessionGateBlock = {
 }
 
 const SESSION_BLOCK_TTL_MS = 30 * 60 * 1_000
+const MAX_ORIGIN_SESSIONS = 512
 const grants = new Map<string, MatterRequestGrant>()
 const sessionGateBlocks = new Map<string, SessionGateBlock[]>()
+const pipelineOriginSessions = new Map<string, string>()
+
+export function recordPipelineRunOriginSession(runId: string, sessionId: string | undefined): void {
+  if (!runId || !sessionId) {
+    return
+  }
+  const mainSid = mainSessionOf(sessionId)
+  if (pipelineOriginSessions.size >= MAX_ORIGIN_SESSIONS) {
+    const oldest = pipelineOriginSessions.keys().next().value
+    if (oldest !== undefined) {
+      pipelineOriginSessions.delete(oldest)
+    }
+  }
+  pipelineOriginSessions.set(runId, mainSid)
+}
+
+export function listPipelineRunIdsForOriginSession(sessionId: string | undefined): string[] {
+  if (!sessionId) {
+    return []
+  }
+  const mainSid = mainSessionOf(sessionId)
+  const out: string[] = []
+  for (const [runId, originSid] of pipelineOriginSessions) {
+    if (originSid === mainSid) {
+      out.push(runId)
+    }
+  }
+  return out
+}
 
 function grantKey(input: {
   actorBotId: string
@@ -171,6 +201,7 @@ export function revokeMatterRequestGrantsForDelegation(delegationId: string): nu
 }
 
 export function revokeMatterRequestGrantsForPipelineRun(pipelineRunId: string): number {
+  pipelineOriginSessions.delete(pipelineRunId)
   let removed = 0
   for (const [k, grant] of grants) {
     if (grant.pipelineRunId === pipelineRunId) {
@@ -262,4 +293,5 @@ export function listMatterOutsideToolGrants(
 export function clearMatterRequestGrantsForTests(): void {
   grants.clear()
   sessionGateBlocks.clear()
+  pipelineOriginSessions.clear()
 }

@@ -11,12 +11,18 @@ import {
   enqueueDirectInTurnSubruns,
   isDirectSessionTurnActive
 } from '../../pelago-direct/pelago-direct-subrun-inbox'
+import {
+  currentRecordedTurnOfSession,
+  markNextTurnReadExternalContent,
+  markTurnReadExternalContent
+} from '../../pelago-direct/pelago-direct-turn-external-reads'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { requireStructuredHost } from '../bot-structured-host'
 import { sendWorkMessageToBot } from '../pelago-org/pelago-work-message'
 import { getHostModelLedgerRemote } from './pelago-model-ledger-singleton'
 import { appendCallerSubrunNotice } from './pelago-model-subrun-io'
 import {
+  didSubrunReadExternalContent,
   listLiveSubrunIds,
   listSubrunRecords,
   markSubrunsDelivered
@@ -142,11 +148,18 @@ async function deliverBatchLocked(
     return
   }
 
+  const batchReadExternal = pending.some((row) =>
+    didSubrunReadExternalContent(row.runId, row.childSessionId)
+  )
+
   if (options.allowInTurn && isDirectSessionTurnActive(callerSessionId)) {
     // Pelago Direct active turn: inject via non-interrupting mid-turn inbox; keep deliveryState
     // 'pending' until the loop actually drains it (turn-end flush catches any race).
     const queued = enqueueDirectInTurnSubruns(callerSessionId, pending)
     if (queued) {
+      if (batchReadExternal) {
+        markTurnReadExternalContent(callerSessionId)
+      }
       for (const row of pending) {
         await appendCallerSubrunNotice(
           runtime,
@@ -161,16 +174,26 @@ async function deliverBatchLocked(
 
   const host = await requireStructuredHost(runtime).catch(() => null)
   const callerBusy = Boolean(host && !chatIsIdle(host, callerSessionId))
-  const deliverInTurn = options.allowInTurn && callerBusy && !options.restarted
+  if (options.allowInTurn && callerBusy && !options.restarted) {
+    // Antigravity/Codex do not have a non-interrupting mid-turn inbox: `delivery: 'now'` maps to
+    // user-channel `steer` (`turn/steer` or concurrent `session/prompt` / turn cancel). Keep
+    // `deliveryState: 'pending'` and let turn-end flush wake cleanly once the active turn settles.
+    return
+  }
+  const priorTurnId = batchReadExternal ? currentRecordedTurnOfSession(callerSessionId) : null
   const prompt = buildModelSubrunWakePrompt(pending, { restarted: options.restarted })
   const messageId = buildSubrunWakeMessageId(batchKey, Date.now(), runIds)
   const sent = await sendWorkMessageToBot(runtime, bot, callerSessionId, prompt, {
     source: MODEL_SUBRUN_UPDATE_SOURCE,
     messageId,
-    delivery: deliverInTurn ? 'now' : 'queue'
+    delivery: 'queue',
+    ...(batchReadExternal ? { readExternalContent: true } : {})
   })
   if (sent.delivered) {
-    await markSubrunsDelivered(runIds, deliverInTurn ? 'delivered_in_turn' : 'woken')
+    if (batchReadExternal) {
+      markNextTurnReadExternalContent(sent.sessionId || callerSessionId, { priorTurnId })
+    }
+    await markSubrunsDelivered(runIds, 'woken')
   }
 }
 

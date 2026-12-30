@@ -505,7 +505,13 @@
         "external_write": "Edit files in {{path}}. Every change can be undone, and won't ask again in this chat.",
         "external_write_file": "Edit file {{path}}. Every change can be undone, and won't ask again in this chat.",
         "skip_step": "This single step may be skipped on this task only. The exception ends as soon as the task ends.",
-        "outside_tool": "{{actor}} may use this tool for this task only. The access ends as soon as the task ends; secrets remain protected."
+        "outside_tool": "{{actor}} may use this tool for this task only. The access ends as soon as the task ends; secrets remain protected.",
+        "skip_step_human_approval": "Approving skips the manual review checkpoint in this workflow before continuing. Valid for this run only.",
+        "skip_step_pipeline_grounding": "Approving skips the fact and source verification check in this workflow; unverified numbers or claims will not be blocked. Valid for this run only.",
+        "skip_step_pipeline_gate": "Approving skips this automatic quality check in the workflow; output moves forward without passing it. Valid for this run only.",
+        "skip_step_pipeline_must_use_tools": "Approving skips checking that the required tool was actually called in this step. Valid for this run only.",
+        "skip_step_presentation_grounding": "Approving skips the fact and citation check before generating the presentation; numbers and claims will not be verified against source files. Valid for this task only.",
+        "skip_step_delegation_review": "Approving skips superior review; the submitted result will be marked accepted directly without an extra check. Valid for this task only."
       },
       "approvalField": {
         "file": "File",

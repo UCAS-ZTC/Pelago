@@ -175,7 +175,13 @@ export async function authorizePelagoGovernance(
   }
   const resolved = resolveCallerBotFromRpc(context, callerFields)
 
-  if (!resolved.isAgent || isLocalHumanCliCaller(context, callerFields, resolved)) {
+  if (isLocalHumanCliCaller(context, callerFields, resolved)) {
+    throw new InvalidArgumentError(
+      'Company governance changes must be made in Pelago on the desktop host (or from an authenticated employee session), not from the command line.'
+    )
+  }
+
+  if (!resolved.isAgent) {
     return {
       verdict: 'allow',
       actorKind: 'owner',

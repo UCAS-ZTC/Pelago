@@ -148,6 +148,12 @@ export const PELAGO_WORKFLOW_DRAFT_METHODS_RPC = [
     params: PelagoWorkflowDraftTrialParams,
     handler: async (params, context): Promise<PelagoWorkflowDraftTrialResult> => {
       const caller = await resolveRunCallerProvenance(context, params)
+      if (caller.isOwner) {
+        assertHostDesktopOwner(
+          context,
+          'Workflow plans must be tried in Pelago on the desktop host, not from the command line.'
+        )
+      }
       const by = await answererOf(context, caller, params)
       const { pipelineId, revision, input } = params
       return asArgumentError(async () => ({

@@ -2,6 +2,10 @@
 import type { Bot } from '../../../shared/bot-types'
 import { DELEGATION_UPDATE_SOURCE } from '../../../shared/ztc-bots/pelago-work-notice'
 import type { TurnRoutingHint } from '../../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
+import {
+  currentRecordedTurnOfSession,
+  markNextTurnReadExternalContent
+} from '../../pelago-direct/pelago-direct-turn-external-reads'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { runtimeBotChats } from '../bot-chat-session'
 import { botGroupRoomOfSession } from '../bot-group-runtime'
@@ -18,6 +22,8 @@ export type WorkMessageRouting = {
   source?: string
   /** `'now'` steers an active turn; defaults to `'queue'`. */
   delivery?: 'queue' | 'now'
+  /** Propagates external-content taint onto the woken turn when the source work read web/email content. */
+  readExternalContent?: boolean
 }
 
 type TurnRoute = { executionOptions?: Record<string, string>; routingHint?: TurnRoutingHint }
@@ -65,6 +71,9 @@ export async function sendWorkMessageToBot(
   }
   // Deliver directly to the bound session unless it is a group room (which rejects person-origin injects).
   if (sessionId && !botGroupRoomOfSession(runtime, sessionId)) {
+    const priorSessionTurnId = routing?.readExternalContent
+      ? currentRecordedTurnOfSession(sessionId)
+      : null
     try {
       const sent = await chats.sendToSession(
         bot.id,
@@ -75,12 +84,19 @@ export async function sendWorkMessageToBot(
         turnRoute
       )
       if (isDeliveredTurnAccepted(sent.outcome)) {
+        if (routing?.readExternalContent) {
+          markNextTurnReadExternalContent(sent.sessionId, { priorTurnId: priorSessionTurnId })
+        }
         return { sessionId: sent.sessionId, delivered: true }
       }
     } catch {
       // Fall back to Home Chat if original session was closed or unavailable.
     }
   }
+  const priorHomeTurnId =
+    routing?.readExternalContent && bot.chatSessionId
+      ? currentRecordedTurnOfSession(bot.chatSessionId)
+      : null
   const fallback = await chats.sendToChat(
     bot.id,
     prompt,
@@ -91,6 +107,9 @@ export async function sendWorkMessageToBot(
     turnRoute
   )
   const delivered = isDeliveredTurnAccepted(fallback.outcome)
+  if (delivered && routing?.readExternalContent) {
+    markNextTurnReadExternalContent(fallback.sessionId, { priorTurnId: priorHomeTurnId })
+  }
   if (!delivered) {
     console.warn(
       `[pelago-org] message to ${bot.id} was not delivered: ${fallback.outcome.kind === 'refused' ? fallback.outcome.refusal.message : 'rejected'}`

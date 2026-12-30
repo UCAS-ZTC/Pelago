@@ -36,6 +36,18 @@ export function requireArtifactCaller(
   return { ...resolved, isHumanCli, isAgentCaller }
 }
 
+export function assertOwnerArtifactMutationNotLocalCli(
+  context: RpcContext,
+  resolved: ReturnType<typeof requireArtifactCaller>,
+  operation: string
+): void {
+  if (resolved.isHumanCli || (!resolved.isAgentCaller && context.caller?.kind === 'local-cli')) {
+    throw new InvalidArgumentError(
+      `${operation} must be run in Pelago on the desktop host (or from a verified employee session), not from the command line.`
+    )
+  }
+}
+
 export function isUnconfinedLocalOwnerCaller(
   context: RpcContext,
   isAgentCaller: boolean
@@ -44,6 +56,7 @@ export function isUnconfinedLocalOwnerCaller(
     !isAgentCaller &&
     !context.plugin &&
     context.pairedDeviceId === undefined &&
+    context.caller?.kind !== 'local-cli' &&
     context.caller?.kind !== 'paired-device' &&
     !isPairedBrowserCaller(context) &&
     (!context.callerScope || context.callerScope.kind === 'owner')

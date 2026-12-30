@@ -27,6 +27,7 @@ import {
   type WorkflowGateAsk
 } from './pelago-workflow-gate-ask'
 import { formatPelagoModelChange, readPelagoModelChange } from '../../../../shared/ztc-bots/pelago-model-change'
+import { describeSkipStepEffect } from './pelago-skip-step-copy'
 
 export type ApprovalEffectKey =
   | PelagoApprovalRequestKind
@@ -291,6 +292,7 @@ export function describeApproval(
     gate,
     approveEffect:
       gate?.approveEffect ??
+      describeSkipStepEffect(payload, t) ??
       t(`ztc.org.approvalEffect.${effect}`, APPROVAL_EFFECT_COPY[effect], {
         actor,
         ...(externalGrant ? { path: externalGrant.path } : {})

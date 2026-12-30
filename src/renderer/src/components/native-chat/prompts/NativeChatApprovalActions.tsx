@@ -74,6 +74,7 @@ export function NativeChatApprovalActions({
             quiet={quiet}
             disabled={newerSubject || isSubmitting || (opensUrl && readApprovalUrl(url) === null)}
             guarded={settleGuard.guarded}
+            blocked={settleGuard.blockedFeedback}
             sending={isSubmitting && opt.send === submittingOption}
             onKeyDown={settleGuard.guardKeyDown}
             onClick={settleGuard.guardClick(() => {

@@ -161,6 +161,7 @@ export function botSessionHooks(runtime: OrcaRuntimeService): BotSessionHooks {
     turnReplied: (sessionId, turnId) => botTurnReplied(runtime, sessionId, turnId),
     requestFailed: (failure) => {
       const settleFailedDownstream = (): void => {
+        void flushPendingModelSubrunWakesForSession(runtime, failure.sessionId).catch(() => undefined)
         void runtime.pelagoOrg.onBotRequestFailed(failure)
         void resolveRequestFailureErrorText(failure)
           .catch(() =>

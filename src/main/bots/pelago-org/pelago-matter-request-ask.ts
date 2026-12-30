@@ -88,7 +88,8 @@ export async function requestMatterApprovalForEmployee(
   }
 
   const defaults = await readZtcSharedDefaults().catch(() => null)
-  const governancePolicy = defaults?.governancePolicy ?? 'balanced'
+  // Fail closed when company settings cannot be read: never silently relax into `balanced`.
+  const governancePolicy = defaults?.governancePolicy ?? 'approval'
   const matter = (await resolveApprovalMatter(runtime, mainSessionId)) ?? {
     matterKey: `chat:${mainSessionId}`
   }
@@ -127,6 +128,8 @@ export async function requestMatterApprovalForEmployee(
     ...(matter.taskKey ? { taskKey: matter.taskKey } : {}),
     delegationId: verified.delegationId,
     pipelineRunId: verified.pipelineRunId,
+    ...(verified.gateKind ? { gateKind: verified.gateKind } : {}),
+    ...(verified.missedCheck ? { missedCheck: verified.missedCheck } : {}),
     governancePolicy,
     ...(verified.ownerOnlyApproval ? { ownerOnlyApproval: true } : {})
   }

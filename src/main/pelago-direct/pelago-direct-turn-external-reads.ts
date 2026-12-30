@@ -17,6 +17,12 @@ const UNBOUND_TAINT = '__pending_turn__'
 
 const activeTurnBySession = new BoundedMap<string, string>({ maxEntries: MAX_TRACKED_SESSIONS })
 const taintedTurnBySession = new BoundedMap<string, string>({ maxEntries: MAX_TRACKED_SESSIONS })
+const pendingNextTurnTaintBySession = new BoundedMap<string, boolean>({
+  maxEntries: MAX_TRACKED_SESSIONS
+})
+const delegationExternalReads = new BoundedMap<string, boolean>({
+  maxEntries: MAX_TRACKED_SESSIONS
+})
 
 function turnKeyOf(sessionId: string, explicitTurnId?: string | null): string {
   const trimmed = explicitTurnId?.trim()
@@ -28,7 +34,15 @@ export function activeTurnOfSession(sessionId: string): string {
   return turnKeyOf(sessionId)
 }
 
-/** Records the live turn id of `sessionId`, clearing any taint remembered for an earlier turn. */
+/** Returns the exact recorded turn id for `sessionId`, or `null` if none has been noted yet. */
+export function currentRecordedTurnOfSession(sessionId: string): string | null {
+  if (!sessionId) {
+    return null
+  }
+  return activeTurnBySession.get(sessionId) ?? null
+}
+
+/** Records the live turn id of `sessionId`, binding any pending wake taint or clearing an earlier turn's taint. */
 export function noteSessionTurn(sessionId: string, turnId: string | null | undefined): void {
   const trimmed = turnId?.trim()
   if (!sessionId || !trimmed) {
@@ -36,6 +50,10 @@ export function noteSessionTurn(sessionId: string, turnId: string | null | undef
   }
   const previous = activeTurnBySession.get(sessionId)
   activeTurnBySession.set(sessionId, trimmed)
+  if (previous !== trimmed && pendingNextTurnTaintBySession.delete(sessionId)) {
+    taintedTurnBySession.set(sessionId, trimmed)
+    return
+  }
   const tainted = taintedTurnBySession.get(sessionId)
   if (previous === undefined && tainted === UNBOUND_TAINT) {
     taintedTurnBySession.set(sessionId, trimmed)
@@ -44,6 +62,39 @@ export function noteSessionTurn(sessionId: string, turnId: string | null | undef
   if (previous !== trimmed && tainted !== trimmed) {
     taintedTurnBySession.delete(sessionId)
   }
+}
+
+/**
+ * Carries external-content taint into the turn woken on `sessionId`.
+ * When `priorTurnId` is passed and `sessionId` already advanced to a newer turn synchronously
+ * during wake dispatch, taints that new turn directly; otherwise binds taint onto the next turn.
+ */
+export function markNextTurnReadExternalContent(
+  sessionId: string,
+  options?: { priorTurnId?: string | null }
+): void {
+  const trimmed = sessionId?.trim()
+  if (!trimmed) {
+    return
+  }
+  const current = activeTurnBySession.get(trimmed)
+  if (options && 'priorTurnId' in options && current !== undefined && current !== options.priorTurnId) {
+    taintedTurnBySession.set(trimmed, current)
+    return
+  }
+  pendingNextTurnTaintBySession.set(trimmed, true)
+}
+
+/** Remembers that a delegation's subordinate turn read external web or email content. */
+export function markDelegationReadExternalContent(delegationId: string): void {
+  if (delegationId) {
+    delegationExternalReads.set(delegationId, true)
+  }
+}
+
+/** True when `delegationId` was recorded as having read external web or email content. */
+export function didDelegationReadExternalContent(delegationId: string): boolean {
+  return Boolean(delegationId && delegationExternalReads.get(delegationId) === true)
 }
 
 /** Marks the current turn of `sessionId` (and its main agent's current turn, if it is a sub-agent)
@@ -74,6 +125,9 @@ export function hasTurnReadExternalContent(
   if (!sessionId) {
     return false
   }
+  if (pendingNextTurnTaintBySession.get(sessionId) === true) {
+    return true
+  }
   const turn = turnKeyOf(sessionId, explicitTurnId)
   const own = taintedTurnBySession.get(sessionId)
   if (own === turn || own === UNBOUND_TAINT) {
@@ -81,6 +135,9 @@ export function hasTurnReadExternalContent(
   }
   const main = mainSessionOf(sessionId)
   if (main !== sessionId) {
+    if (pendingNextTurnTaintBySession.get(main) === true) {
+      return true
+    }
     const mainTurn = turnKeyOf(main)
     const mainTaint = taintedTurnBySession.get(main)
     if (mainTaint === mainTurn || mainTaint === UNBOUND_TAINT) {
@@ -148,4 +205,6 @@ export function noteMcpExternalRead(
 export function clearTurnExternalReadsForTests(): void {
   activeTurnBySession.clear()
   taintedTurnBySession.clear()
+  pendingNextTurnTaintBySession.clear()
+  delegationExternalReads.clear()
 }

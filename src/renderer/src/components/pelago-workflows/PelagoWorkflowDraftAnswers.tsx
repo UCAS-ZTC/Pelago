@@ -141,6 +141,7 @@ export function PelagoWorkflowDraftAnswers({
           disabled={off}
           aria-disabled={settleGuard.guarded || undefined}
           data-action-guarded={settleGuard.guarded ? 'true' : undefined}
+          data-action-blocked={settleGuard.blockedFeedback ? 'true' : undefined}
           onKeyDown={settleGuard.guardKeyDown}
           onClick={settleGuard.guardClick(() => void card.confirm())}
         >

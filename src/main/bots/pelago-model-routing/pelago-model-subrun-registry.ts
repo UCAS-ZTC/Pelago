@@ -6,6 +6,7 @@ import type {
   PelagoModelSubrunStatus
 } from '../../../shared/ztc-bots/pelago-model-subrun-types'
 import { stopChat } from '../../external-conversations/external-conversation-chat'
+import { hasTurnReadExternalContent } from '../../pelago-direct/pelago-direct-turn-external-reads'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { requireStructuredHost } from '../bot-structured-host'
 import { getHostModelLedgerRemote } from './pelago-model-ledger-singleton'
@@ -21,6 +22,14 @@ type LiveSubrunHandle = {
 const MAX_MEM_SUBRUNS = 512
 const liveHandles = new Map<string, LiveSubrunHandle>()
 const memRecords = new BoundedMap<string, PelagoModelSubrunRecord>({ maxEntries: MAX_MEM_SUBRUNS })
+const taintedSubrunIds = new BoundedMap<string, boolean>({ maxEntries: MAX_MEM_SUBRUNS })
+
+export function didSubrunReadExternalContent(runId: string, childSessionId?: string | null): boolean {
+  return (
+    taintedSubrunIds.get(runId) === true ||
+    Boolean(childSessionId && hasTurnReadExternalContent(childSessionId))
+  )
+}
 
 function tryLedgerRemote() {
   try {
@@ -65,6 +74,9 @@ export async function updateSubrunChildSession(
   if (!existing) {
     return
   }
+  if (hasTurnReadExternalContent(existing.childSessionId)) {
+    taintedSubrunIds.set(runId, true)
+  }
   const updated: PelagoModelSubrunRecord = {
     ...existing,
     ...patch,
@@ -101,6 +113,12 @@ export async function settleSubrunRecord(
   const existing = live?.record ?? memRecords.get(runId)
   if (!existing) {
     return null
+  }
+  if (
+    hasTurnReadExternalContent(existing.childSessionId) ||
+    Boolean(patch.childSessionId && hasTurnReadExternalContent(patch.childSessionId))
+  ) {
+    taintedSubrunIds.set(runId, true)
   }
   const now = Date.now()
   const finalStatus: PelagoModelSubrunStatus =
@@ -288,4 +306,5 @@ export function clearModelSubrunRegistryForTests(): void {
   }
   liveHandles.clear()
   memRecords.clear()
+  taintedSubrunIds.clear()
 }

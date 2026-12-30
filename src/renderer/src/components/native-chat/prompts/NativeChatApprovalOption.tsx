@@ -12,6 +12,7 @@ type NativeChatApprovalOptionProps = {
   quiet: boolean
   disabled: boolean
   guarded?: boolean
+  blocked?: boolean
   sending: boolean
   onKeyDown?: React.KeyboardEventHandler<HTMLButtonElement>
   onClick: React.MouseEventHandler<HTMLButtonElement>
@@ -25,6 +26,7 @@ export function NativeChatApprovalOption({
   quiet,
   disabled,
   guarded = false,
+  blocked = false,
   sending,
   onKeyDown,
   onClick
@@ -34,6 +36,7 @@ export function NativeChatApprovalOption({
       type="button"
       data-native-chat-prompt-card-focus-target={primary || undefined}
       data-action-guarded={guarded ? 'true' : undefined}
+      data-action-blocked={blocked ? 'true' : undefined}
       aria-describedby={primary ? describedBy : undefined}
       aria-disabled={guarded || undefined}
       disabled={disabled}

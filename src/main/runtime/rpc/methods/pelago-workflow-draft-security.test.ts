@@ -7,7 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getDefaultUserDataPath } from '../../../../cli/runtime/profile/metadata'
 import type { Bot } from '../../../../shared/bot-types'
 import { acpSharedServerSpec } from '../../../acp/shared-server/acp-shared-server-key'
-import { isLocalHumanCliCaller } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
+import {
+  authorizePelagoGovernance,
+  isLocalHumanCliCaller
+} from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { buildAllowlistedShellEnv } from '../../../bots/pelago-pipelines/pelago-pipeline-gates'
 import { inProcessPelagoPipelines } from '../../../bots/pelago-pipelines/pelago-pipelines-ops'
 import { PelagoPipelinesStore } from '../../../bots/pelago-pipelines/pelago-pipelines-store'
@@ -15,7 +18,16 @@ import { handInWorkflowPlan } from '../../../bots/pelago-pipelines/pelago-workfl
 import { clearDraftConfirmUndoForTests } from '../../../bots/pelago-pipelines/pelago-workflow-draft-undo'
 import { DIRECT_SHELL_DENIED_USER_DATA_PATH } from '../../../pelago-direct/pelago-direct-shell-env'
 import type { RpcContext } from '../core'
+import { assertOwnerOrSelfBotForComposio, setupBot } from './bots-composio-auth'
+import { isUnconfinedLocalOwnerCaller } from './pelago-artifacts-caller-auth'
+import { PELAGO_ARTIFACTS_METHODS } from './pelago-artifacts-methods'
+import { PELAGO_DELEGATION_METHODS } from './pelago-delegation-methods'
+import { PELAGO_MODEL_BOT_ACTION_METHODS } from './pelago-model-bot-actions-methods'
+import { PELAGO_MODEL_SUBRUN_RPC_METHODS } from './pelago-model-subrun-rpc-methods'
+import { PELAGO_PIPELINE_RUN_METHODS } from './pelago-pipeline-run-methods'
 import { PELAGO_WORKFLOW_DRAFT_METHODS_RPC } from './pelago-workflow-draft-methods'
+import { ZTC_BOTS_SHARED_MEMORY_METHODS } from './ztc-bots-shared-memory'
+import { ZTC_EVENTS_METHODS } from './ztc-events'
 
 const fake = vi.hoisted(() => ({
   readOwnerAnswer: vi.fn(async () => null as { text: string } | null)
@@ -127,7 +139,8 @@ beforeEach(() => {
     makeBot('bot-codex', 'CodexChief', 'codex')
   ]
   runtime = {
-    bots: { list: () => bots, assertEnabled: () => undefined },
+    bots: { list: () => bots, assertEnabled: () => undefined, enabled: () => true },
+    lookAround: { botOfLook: () => null, botOfTidyUp: () => null },
     store: { getSettings: () => ({ uiLanguage: 'en' }) },
     listAutomationRuns: () => [],
     pelagoOrg: {
@@ -176,6 +189,11 @@ describe('D3 attack tests: employee subprocess cannot impersonate owner to confi
       // Attack 2: call discard via local-cli with NO botToken.
       await expect(
         methodHandler('pelago.pipelines.drafts.discard')({ pipelineId, revision }, localCliCtx)
+      ).rejects.toThrow(/desktop host|command line/i)
+
+      // Attack 3 (Round 2 Item 7): call trial via local-cli with NO botToken.
+      await expect(
+        methodHandler('pelago.pipelines.drafts.trial')({ pipelineId, revision }, localCliCtx)
       ).rejects.toThrow(/desktop host|command line/i)
 
       // Draft MUST still be waiting unconfirmed!
@@ -309,5 +327,130 @@ describe('D3 confirmSource audit logging & 10-second undo', () => {
         }
       })
     ).toBe(true)
+  })
+})
+
+describe('D3 Round 2 Item 8: anonymous local-cli cannot invoke mutating or approving RPCs as owner while read-only RPCs remain usable', () => {
+  it('blocks env-stripped local-cli across every hardened mutating/approving boundary while allowing read-only queries', async () => {
+    const extRuntime = {
+      ...runtime,
+      pelagoOrg: {
+        ...(runtime.pelagoOrg as object),
+        listDelegations: async () => []
+      },
+      pelagoPipelines: {
+        ...(runtime.pelagoPipelines as object),
+        listRunsPage: async () => ({ runs: [], total: 0 })
+      },
+      pelagoArtifacts: {
+        list: async () => [],
+        get: async () => null
+      },
+      ztcEvents: {
+        engine: {
+          listRules: async () => [],
+          emit: vi.fn(),
+          setExplicitReturn: vi.fn()
+        }
+      }
+    }
+    const localCliCtx = {
+      runtime: extRuntime,
+      caller: { kind: 'local-cli' },
+      callerScope: { kind: 'owner' }
+    } as unknown as RpcContext
+
+    const find = <T extends readonly { name: string; handler: (...args: never[]) => unknown }[]>(
+      list: T,
+      name: string
+    ) => list.find((m) => m.name === name)!.handler as (p: Record<string, unknown>, c: RpcContext) => Promise<unknown>
+
+    // 1. Governance mutations (covers bots.create, org, departments, shared brain, event rules, pipelines)
+    await expect(
+      authorizePelagoGovernance(localCliCtx, {}, { action: 'bot.create' })
+    ).rejects.toThrow(/desktop host|command line/i)
+    await expect(
+      authorizePelagoGovernance(localCliCtx, {}, { action: 'shared_memory.edit' })
+    ).rejects.toThrow(/desktop host|command line/i)
+
+    // 2. Composio mutations & setup cards
+    expect(() => assertOwnerOrSelfBotForComposio(localCliCtx, 'bot-direct')).toThrow(/owner or the bot/i)
+    expect(() => setupBot({ botId: 'bot-direct' }, localCliCtx)).toThrow(/owner in Pelago|bot itself/i)
+
+    // 3. Delegation mutations & approvals blocked; list (read-only) still allowed
+    for (const op of ['bots.delegation.dispatch', 'bots.delegation.report', 'bots.delegation.action']) {
+      await expect(
+        find(PELAGO_DELEGATION_METHODS, op)({ delegationId: 'd1', action: 'accept', toBot: 'bot-direct', title: 't', body: 'b', summary: 's' }, localCliCtx)
+      ).rejects.toThrow(/desktop host|command line/i)
+    }
+    await expect(find(PELAGO_DELEGATION_METHODS, 'bots.delegation.list')({}, localCliCtx)).resolves.toEqual({ delegations: [] })
+
+    // 4. Model actions & subrun stop blocked; botRuns (read-only) still allowed
+    await expect(
+      find(PELAGO_MODEL_BOT_ACTION_METHODS, 'pelago.models.botRun')({ botId: 'bot-direct', prompt: 'hi' }, localCliCtx)
+    ).rejects.toThrow(/active bot session/i)
+    await expect(
+      find(PELAGO_MODEL_BOT_ACTION_METHODS, 'pelago.models.botSwitch')({ botId: 'bot-direct', tier: 'economy' }, localCliCtx)
+    ).rejects.toThrow(/active bot session/i)
+    await expect(
+      find(PELAGO_MODEL_SUBRUN_RPC_METHODS, 'pelago.models.botStop')({ id: 'msub_1' }, localCliCtx)
+    ).rejects.toThrow(/active bot session/i)
+    await expect(
+      find(PELAGO_MODEL_SUBRUN_RPC_METHODS, 'pelago.models.botRuns')({}, localCliCtx)
+    ).resolves.toEqual({ runs: [], run: null })
+
+    // 5. Pipeline run mutations & human gate approvals blocked; runs.list (read-only) still allowed
+    for (const op of [
+      'pelago.pipelines.run',
+      'pelago.pipelines.runs.pause',
+      'pelago.pipelines.runs.resume',
+      'pelago.pipelines.runs.cancel',
+      'pelago.pipelines.runs.decideGate'
+    ]) {
+      await expect(
+        find(PELAGO_PIPELINE_RUN_METHODS, op)(
+          { pipelineId: 'wf_1', runId: 'prun_1', decision: 'approved' },
+          localCliCtx
+        )
+      ).rejects.toThrow(/desktop host|command line/i)
+    }
+    await expect(
+      find(PELAGO_PIPELINE_RUN_METHODS, 'pelago.pipelines.runs.list')({}, localCliCtx)
+    ).resolves.toEqual({ runs: [], total: 0 })
+
+    // 6. Artifact mutations & unconfined host file reads blocked; artifacts.list (read-only) still allowed
+    expect(isUnconfinedLocalOwnerCaller(localCliCtx, false)).toBe(false)
+    for (const op of [
+      'pelago.artifacts.extract',
+      'pelago.artifacts.verify',
+      'pelago.artifacts.remove',
+      'pelago.artifacts.linkMemory'
+    ]) {
+      await expect(
+        find(PELAGO_ARTIFACTS_METHODS, op)(
+          { artifactId: 'a1', text: 'x', title: 't', claims: [], scopeKey: 'shared', factText: 'f' },
+          localCliCtx
+        )
+      ).rejects.toThrow(/desktop host|desktop owner|command line/i)
+    }
+    await expect(
+      find(PELAGO_ARTIFACTS_METHODS, 'pelago.artifacts.list')({}, localCliCtx)
+    ).resolves.toEqual({ artifacts: [] })
+
+    // 7. Shared memory add blocked
+    await expect(
+      find(ZTC_BOTS_SHARED_MEMORY_METHODS, 'bots.shared.memory.add')({ text: 'secret fact' }, localCliCtx)
+    ).rejects.toThrow(/desktop owner|verified Pelago bot/i)
+
+    // 8. Event emit (both reserved and custom) and return.set blocked
+    await expect(
+      find(ZTC_EVENTS_METHODS, 'events.emit')({ type: 'delegation.accepted', payload: {} }, localCliCtx)
+    ).rejects.toThrow(/reserved internal event/i)
+    await expect(
+      find(ZTC_EVENTS_METHODS, 'events.emit')({ type: 'bot.custom', payload: {} }, localCliCtx)
+    ).rejects.toThrow(/desktop owner|authenticated active employee/i)
+    await expect(
+      find(ZTC_EVENTS_METHODS, 'events.return.set')({ callerSessionId: 'sess-other', result: { ok: true } }, localCliCtx)
+    ).rejects.toThrow(/own active bot session/i)
   })
 })

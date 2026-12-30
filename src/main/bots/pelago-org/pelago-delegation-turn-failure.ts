@@ -1,6 +1,10 @@
 // Handles failed subordinate turn settlement, fail-fast sibling cancellation, and superior wake.
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
+import {
+  hasTurnReadExternalContent,
+  markDelegationReadExternalContent
+} from '../../pelago-direct/pelago-direct-turn-external-reads'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import { retryFailedSubordinateTurn } from './pelago-delegation-turn-helpers'
 import {
@@ -24,6 +28,9 @@ export async function settleFailedSubordinateTurn(args: {
   const errorText =
     scrubDirectToolText(assistantText?.trim() ?? '', vaultSecrets).slice(0, 600) ||
     `Subordinate turn ended with outcome "${outcome}".`
+  if (record.assigneeSessionId && hasTurnReadExternalContent(record.assigneeSessionId)) {
+    markDelegationReadExternalContent(record.delegationId)
+  }
   const retried = await retryFailedSubordinateTurn(deps, record, errorText, now)
   if (retried.handled) {
     return retried.record

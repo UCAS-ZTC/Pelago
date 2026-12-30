@@ -3269,7 +3269,13 @@
         "external_write": "改 {{path}} 里的文件，每次改动都能撤销，本次对话内不再问。",
         "external_write_file": "改文件 {{path}}，每次改动都能撤销，本次对话内不再问。",
         "skip_step": "仅允许在当前任务中跳过这一个环节，任务结束后自动失效。",
-        "outside_tool": "仅允许 {{actor}} 在当前任务中使用这个工具，任务结束后自动失效，密钥仍受保护。"
+        "outside_tool": "仅允许 {{actor}} 在当前任务中使用这个工具，任务结束后自动失效，密钥仍受保护。",
+        "skip_step_human_approval": "批准后，这次流程会跳过人工审核关卡直接继续，少了这里的人工把关。仅对这一次任务有效。",
+        "skip_step_pipeline_grounding": "批准后，这次流程会跳过事实与来源核对，未经核实的数字或结论不会被拦下。仅对这一次任务有效。",
+        "skip_step_pipeline_gate": "批准后，这次流程会跳过这项自动质量检查，结果不经该检查直接进入下一步。仅对这一次任务有效。",
+        "skip_step_pipeline_must_use_tools": "批准后，这一步会跳过“必须调用指定工具”的核查，即使没调用也能继续。仅对这一次任务有效。",
+        "skip_step_presentation_grounding": "批准后，生成演示文稿前会跳过事实与引用核对，页面里的数字和结论不会与原始文件逐条比对。仅对这一次任务有效。",
+        "skip_step_delegation_review": "批准后，这项委派交付会跳过上级主管复核，提交后直接记为通过。仅对这一次任务有效。"
       },
       "approvalField": {
         "file": "文件",

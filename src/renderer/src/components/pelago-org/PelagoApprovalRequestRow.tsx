@@ -232,6 +232,7 @@ export function PelagoApprovalRequestRow({
           disabled={busy || (notes.length > 0 && keep.length === 0)}
           aria-disabled={settleGuard.guarded || undefined}
           data-action-guarded={settleGuard.guarded ? 'true' : undefined}
+          data-action-blocked={settleGuard.blockedFeedback ? 'true' : undefined}
           onKeyDown={settleGuard.guardKeyDown}
           onClick={settleGuard.guardClick(() => {
             if (keep.length < notes.length) {
@@ -268,6 +269,7 @@ export function PelagoApprovalRequestRow({
             disabled={busy}
             aria-disabled={settleGuard.guarded || undefined}
             data-action-guarded={settleGuard.guarded ? 'true' : undefined}
+            data-action-blocked={settleGuard.blockedFeedback ? 'true' : undefined}
             onKeyDown={settleGuard.guardKeyDown}
             onClick={settleGuard.guardClick(() => onDecide('approved'))}
           >
@@ -281,6 +283,7 @@ export function PelagoApprovalRequestRow({
           disabled={busy}
           aria-disabled={settleGuard.guarded || undefined}
           data-action-guarded={settleGuard.guarded ? 'true' : undefined}
+          data-action-blocked={settleGuard.blockedFeedback ? 'true' : undefined}
           onKeyDown={settleGuard.guardKeyDown}
           onClick={settleGuard.guardClick(() => onDecide('rejected'))}
         >

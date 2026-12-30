@@ -18,7 +18,18 @@ import {
   markDirectSessionTurnActive,
   markDirectSessionTurnInactive
 } from '../../pelago-direct/pelago-direct-subrun-inbox'
+import {
+  clearTurnExternalReadsForTests,
+  hasTurnReadExternalContent,
+  markTurnReadExternalContent,
+  noteSessionTurn
+} from '../../pelago-direct/pelago-direct-turn-external-reads'
 import { inProcessModelLedger } from '../db-worker/pelago-model-ledger-ops'
+import {
+  notifyBatchBarrierIfComplete,
+  wakeDelegationSuperior
+} from '../pelago-org/pelago-delegation-wake'
+import { notifyOrQueueBatchInterimReview } from '../pelago-org/pelago-delegation-batch-interim'
 import { PelagoModelLedgerStore } from './pelago-model-ledger-store'
 
 const mocks = vi.hoisted(() => ({
@@ -117,6 +128,7 @@ function makeSubrun(over: Partial<PelagoModelSubrunRecord>): PelagoModelSubrunRe
 beforeEach(() => {
   clearModelSubrunRegistryForTests()
   clearDirectInTurnSubrunsForTests()
+  clearTurnExternalReadsForTests()
   mocks.busySessions.clear()
   mocks.sentWork = []
   mocks.notices = []
@@ -127,6 +139,7 @@ beforeEach(() => {
 afterEach(() => {
   clearModelSubrunRegistryForTests()
   clearDirectInTurnSubrunsForTests()
+  clearTurnExternalReadsForTests()
   mocks.ledger?.close()
   mocks.ledger = null
   rmSync(tmpDir, { recursive: true, force: true })
@@ -220,15 +233,19 @@ describe.each<BotAgent>(['pelago-direct', 'antigravity', 'codex'])(
         expect(drained[0]!.summary).toBe('Chart peak is 42')
         markDirectSessionTurnInactive('sess-bot-1')
       } else {
+        // Antigravity & Codex must NOT use delivery:'now' while busy (would steer/interrupt active turn).
         mocks.busySessions.add('sess-bot-1')
         await deliverOrWakeSettledSubrunBatch(runtime, 'sess-bot-1', 'sess-bot-1:t1')
+        expect(mocks.sentWork).toHaveLength(0)
+        // Once the active turn finishes, flush delivers cleanly via queued work notice.
+        mocks.busySessions.delete('sess-bot-1')
+        await flushPendingModelSubrunWakesForSession(runtime, 'sess-bot-1')
         expect(mocks.sentWork).toHaveLength(1)
         expect(mocks.sentWork[0]!.options).toMatchObject({
           source: MODEL_SUBRUN_UPDATE_SOURCE,
-          delivery: 'now'
+          delivery: 'queue'
         })
         expect(mocks.sentWork[0]!.text).toContain('Chart peak is 42')
-        mocks.busySessions.delete('sess-bot-1')
       }
 
       // After turn ended (`idle`), fires queued wake with work-notice source and untrusted fence.
@@ -384,5 +401,208 @@ describe('D2 batch coalescing, runs/stop self-only isolation, and restart recove
     await flushPendingModelSubrunWakesForSession(runtime, 'sess-bot-f')
     expect(mocks.sentWork).toHaveLength(1)
     expect(mocks.sentWork[0]!.text).toContain('Arrived right at turn end')
+  })
+})
+
+describe('D2 Round 2: external-content taint propagates across woken turns (subruns & delegations)', () => {
+  it.each<BotAgent>(['pelago-direct', 'antigravity', 'codex'])(
+    'propagates external-read taint from a model subrun into the woken next turn on %s and clears on the following clean turn',
+    async (agent) => {
+      const bot = makeBot('bot-taint', 'Researcher', agent)
+      const runtime = { bots: { list: () => [bot] } } as never
+      const callerSessionId = `sess-taint-${agent}`
+      const childSessionId = `child-web-${agent}`
+
+      // Previous turn finished cleanly without external reads.
+      noteSessionTurn(callerSessionId, 'turn-1')
+      expect(hasTurnReadExternalContent(callerSessionId, 'turn-1')).toBe(false)
+
+      const sub = makeSubrun({
+        runId: `msub_web_${agent}`,
+        botId: bot.id,
+        callerSessionId,
+        batchKey: `${callerSessionId}:web`,
+        childSessionId,
+        agent
+      })
+      await registerSubrunRecord(sub, new AbortController())
+      // Child subtask reads an untrusted web page or email.
+      markTurnReadExternalContent(childSessionId, 'child-turn-1')
+      await settleSubrunRecord(sub.runId, { status: 'completed', summary: 'Fetched external page' })
+
+      await deliverOrWakeSettledSubrunBatch(runtime, callerSessionId, `${callerSessionId}:web`)
+      expect(mocks.sentWork).toHaveLength(1)
+      expect(mocks.sentWork[0]!.options).toMatchObject({
+        delivery: 'queue',
+        readExternalContent: true
+      })
+
+      // Woken turn starts with a brand new turnId -> MUST retain external-read taint!
+      noteSessionTurn(callerSessionId, 'turn-2')
+      expect(hasTurnReadExternalContent(callerSessionId, 'turn-2')).toBe(true)
+
+      // Subsequent unrelated turn clears taint cleanly.
+      noteSessionTurn(callerSessionId, 'turn-3')
+      expect(hasTurnReadExternalContent(callerSessionId, 'turn-3')).toBe(false)
+    }
+  )
+
+  it('propagates external-read taint into Direct active turn when subrun enters mid-turn inbox', async () => {
+    const bot = makeBot('bot-dir-taint', 'DirectBot', 'pelago-direct')
+    const runtime = { bots: { list: () => [bot] } } as never
+    noteSessionTurn('sess-dir-taint', 'turn-live')
+    markDirectSessionTurnActive('sess-dir-taint')
+
+    const sub = makeSubrun({
+      runId: 'msub_dir_web',
+      botId: bot.id,
+      callerSessionId: 'sess-dir-taint',
+      batchKey: 'sess-dir-taint:live',
+      childSessionId: 'child-dir-web',
+      agent: 'pelago-direct'
+    })
+    await registerSubrunRecord(sub, new AbortController())
+    markTurnReadExternalContent('child-dir-web', 'child-t1')
+    await settleSubrunRecord(sub.runId, { status: 'completed', summary: 'External email read' })
+
+    await deliverOrWakeSettledSubrunBatch(runtime, 'sess-dir-taint', 'sess-dir-taint:live')
+    expect(hasTurnReadExternalContent('sess-dir-taint', 'turn-live')).toBe(true)
+    markDirectSessionTurnInactive('sess-dir-taint')
+  })
+
+  it('propagates external-read taint on delegation single wake, batch barrier, and batch interim review', async () => {
+    const chief = makeBot('chief', 'Chief', 'pelago-direct')
+    const worker = makeBot('worker', 'Worker', 'codex')
+    const sent: { sessionId: string | null; routing?: Record<string, unknown> }[] = []
+
+    // 1. Single delegation wake
+    noteSessionTurn('sess-chief-single', 'mgr-turn-1')
+    markTurnReadExternalContent('sess-worker-web', 'sub-turn-1')
+    const singleDel = {
+      delegationId: 'del-single-1',
+      issuerBotId: chief.id,
+      issuerSessionId: 'sess-chief-single',
+      assigneeBotId: worker.id,
+      assigneeSessionId: 'sess-worker-web',
+      title: 'Check vendor site',
+      body: 'Read pricing page',
+      status: 'submitted' as const,
+      notifyPolicy: 'each' as const,
+      batchId: null,
+      parentDelegationId: null,
+      revisionCount: 0,
+      maxRevisions: 2,
+      summary: 'Pricing summary',
+      resultJson: null,
+      createdAt: 100,
+      updatedAt: 200,
+      settledAt: 200,
+      lastActivityAt: 200,
+      batchNotifiedAt: null,
+      interimNotifiedRevision: null
+    } as never
+    const singleDeps = {
+      store: () => ({ getDelegation: async () => singleDel }),
+      listBots: () => [chief, worker],
+      sendToBotSession: async (_b: Bot, sid: string | null, _p: string, routing?: Record<string, unknown>) => {
+        sent.push({ sessionId: sid, routing })
+        return sid ?? 'sess-chief-single'
+      },
+      now: () => 500
+    } as never
+    await wakeDelegationSuperior(singleDeps, singleDel, 'reported', 'Pricing summary')
+    expect(sent[0]!.routing).toMatchObject({ readExternalContent: true })
+    noteSessionTurn('sess-chief-single', 'mgr-turn-2')
+    expect(hasTurnReadExternalContent('sess-chief-single', 'mgr-turn-2')).toBe(true)
+    noteSessionTurn('sess-chief-single', 'mgr-turn-3')
+    expect(hasTurnReadExternalContent('sess-chief-single', 'mgr-turn-3')).toBe(false)
+
+    // 2. Batch interim review wake
+    noteSessionTurn('sess-chief-interim', 'mgr-i1')
+    markTurnReadExternalContent('sess-sub-i1', 'sub-i1')
+    const interimSibs = [
+      {
+        ...(singleDel as object),
+        delegationId: 'del-i1',
+        issuerSessionId: 'sess-chief-interim',
+        assigneeSessionId: 'sess-sub-i1',
+        notifyPolicy: 'batch_all',
+        batchId: 'batch-i',
+        expectedCount: 2,
+        status: 'submitted'
+      },
+      {
+        ...(singleDel as object),
+        delegationId: 'del-i2',
+        issuerSessionId: 'sess-chief-interim',
+        assigneeSessionId: 'sess-sub-i2',
+        notifyPolicy: 'batch_all',
+        batchId: 'batch-i',
+        expectedCount: 2,
+        status: 'in_progress'
+      }
+    ]
+    const interimDeps = {
+      store: () => ({
+        listBatchDelegations: async () => interimSibs,
+        claimBatchInterimNotifications: async () => ['del-i1'],
+        unclaimBatchInterimNotifications: async () => 1
+      }),
+      listBots: () => [chief, worker],
+      sendToBotSession: async (_b: Bot, sid: string | null, _p: string, routing?: Record<string, unknown>) => {
+        sent.push({ sessionId: sid, routing })
+        return sid ?? 'sess-chief-interim'
+      },
+      emitEvent: async () => undefined,
+      now: () => 600
+    } as never
+    await notifyOrQueueBatchInterimReview(interimDeps, interimSibs[0] as never, 600)
+    expect(sent.at(-1)!.routing).toMatchObject({ readExternalContent: true })
+    noteSessionTurn('sess-chief-interim', 'mgr-i2')
+    expect(hasTurnReadExternalContent('sess-chief-interim', 'mgr-i2')).toBe(true)
+
+    // 3. Batch barrier complete wake
+    noteSessionTurn('sess-chief-batch', 'mgr-b1')
+    markTurnReadExternalContent('sess-sub-b2', 'sub-b2')
+    const batchSibs = [
+      {
+        ...(singleDel as object),
+        delegationId: 'del-b1',
+        issuerSessionId: 'sess-chief-batch',
+        assigneeSessionId: 'sess-sub-b1',
+        notifyPolicy: 'batch_all',
+        batchId: 'batch-b',
+        expectedCount: 2,
+        status: 'submitted'
+      },
+      {
+        ...(singleDel as object),
+        delegationId: 'del-b2',
+        issuerSessionId: 'sess-chief-batch',
+        assigneeSessionId: 'sess-sub-b2',
+        notifyPolicy: 'batch_all',
+        batchId: 'batch-b',
+        expectedCount: 2,
+        status: 'submitted'
+      }
+    ]
+    const batchDeps = {
+      store: () => ({
+        listBatchDelegations: async () => batchSibs,
+        claimBatchNotification: async () => true,
+        unclaimBatchNotification: async () => 1
+      }),
+      listBots: () => [chief, worker],
+      sendToBotSession: async (_b: Bot, sid: string | null, _p: string, routing?: Record<string, unknown>) => {
+        sent.push({ sessionId: sid, routing })
+        return sid ?? 'sess-chief-batch'
+      },
+      emitEvent: async () => undefined,
+      now: () => 700
+    } as never
+    await notifyBatchBarrierIfComplete(batchDeps, batchSibs[1] as never, 700)
+    expect(sent.at(-1)!.routing).toMatchObject({ readExternalContent: true })
+    noteSessionTurn('sess-chief-batch', 'mgr-b2')
+    expect(hasTurnReadExternalContent('sess-chief-batch', 'mgr-b2')).toBe(true)
   })
 })

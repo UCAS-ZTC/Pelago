@@ -10,6 +10,7 @@ import { buildPelagoBatchCompletePrompt } from './pelago-delegation-prompts'
 import { recordInitialFallbackReviewWatch } from './pelago-delegation-review-watchdog'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 import { resolveLiveHashesForBatchWake } from './pelago-deliverable-checks-flow'
+import { sendDelegationWakeWithExternalTaint } from './pelago-delegation-wake-guard'
 import {
   ACTIVE_DELEGATION_STATUS_SET,
   isBatchDelegationPolicy,
@@ -165,7 +166,8 @@ export async function notifyBatchBarrierIfCompleteUnlocked(
     const liveHashesByDelegationId = await resolveLiveHashesForBatchWake(enrichedSiblings)
     const messageId = buildBatchCompleteWakeMessageId(scope, enrichedSiblings, now)
     try {
-      await deps.sendToBotSession(
+      await sendDelegationWakeWithExternalTaint(
+        deps,
         target.bot,
         target.sessionId,
         buildPelagoBatchCompletePrompt(delegation.batchId, enrichedSiblings, botsById, {
@@ -176,7 +178,8 @@ export async function notifyBatchBarrierIfCompleteUnlocked(
             ? { missingExpectedCount }
             : {})
         }),
-        { messageId }
+        { messageId },
+        enrichedSiblings
       )
     } catch (error) {
       await Promise.resolve(store.unclaimBatchNotification({ ...scope, claimedAt: now })).catch(

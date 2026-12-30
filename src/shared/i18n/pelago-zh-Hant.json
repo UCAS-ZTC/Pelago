@@ -3269,7 +3269,13 @@
         "external_write": "修改 {{path}} 裡的檔案，每次改動都能撤銷，本次對話內不再問。",
         "external_write_file": "修改檔案 {{path}}，每次改動都能撤銷，本次對話內不再問。",
         "skip_step": "僅允許在目前任務中跳過這一個環節，任務結束後自動失效。",
-        "outside_tool": "僅允許 {{actor}} 在目前任務中使用這個工具，任務結束後自動失效，金鑰仍受保護。"
+        "outside_tool": "僅允許 {{actor}} 在目前任務中使用這個工具，任務結束後自動失效，金鑰仍受保護。",
+        "skip_step_human_approval": "核准後，這次流程會跳過人工審核關卡直接繼續，少了這裡的人工把關。僅對這一次任務有效。",
+        "skip_step_pipeline_grounding": "核准後，這次流程會跳過事實與來源核對，未經核實的數字或結論不會被攔下。僅對這一次任務有效。",
+        "skip_step_pipeline_gate": "核准後，這次流程會跳過這項自動品質檢查，結果不經該檢查直接進入下一步。僅對這一次任務有效。",
+        "skip_step_pipeline_must_use_tools": "核准後，這一步會跳過「必須呼叫指定工具」的核查，即使沒呼叫也能繼續。僅對這一次任務有效。",
+        "skip_step_presentation_grounding": "核准後，產生簡報前會跳過事實與引用核對，頁面裡的數字和結論不會與原始檔案逐條比對。僅對這一次任務有效。",
+        "skip_step_delegation_review": "核准後，這項委派交付會跳過上級主管複核，提交後直接記為通過。僅對這一次任務有效。"
       },
       "approvalField": {
         "file": "檔案",

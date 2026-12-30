@@ -20,7 +20,8 @@ import { findPelagoBotBySelector } from './pelago-model-bot-actions-methods'
 async function resolveSubrunCaller(
   context: RpcContext,
   params: { botId?: string; botToken?: string; callerSessionId?: string },
-  command: string
+  command: string,
+  allowLocalHumanCli = false
 ): Promise<{
   isOwner: boolean
   botId: string | undefined
@@ -29,7 +30,8 @@ async function resolveSubrunCaller(
 }> {
   assertNonBrowserNonPluginCaller(context, `Unauthorized caller for ${command}.`)
   const resolved = resolveCallerBotFromRpc(context, params)
-  const isOwner = !resolved.isAgent || isLocalHumanCliCaller(context, params, resolved)
+  const isOwner =
+    !resolved.isAgent || (allowLocalHumanCli && isLocalHumanCliCaller(context, params, resolved))
   if (isOwner) {
     const bot = params.botId ? findPelagoBotBySelector(context, params.botId) : null
     return { isOwner: true, botId: bot?.id, verifiedSessionId: undefined, actsForOwner: true }
@@ -69,7 +71,7 @@ export const PELAGO_MODEL_SUBRUN_RPC_METHODS = [
     params: PelagoModelBotRunsParams,
     handler: async (params, context) => {
       assertNonBrowserNonPluginCaller(context, 'Unauthorized caller for pelago bot model runs.')
-      const caller = await resolveSubrunCaller(context, params, 'pelago bot model runs')
+      const caller = await resolveSubrunCaller(context, params, 'pelago bot model runs', true)
       const res = await listSubrunsForCaller({
         isOwner: caller.isOwner,
         botId: caller.botId,

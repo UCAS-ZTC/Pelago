@@ -37,6 +37,10 @@ export type PelagoMatterRequestPayload = {
   taskKey?: string
   delegationId?: string | null
   pipelineRunId?: string | null
+  /** Gate kind when `targetKind === 'pipeline_gate'`, used for owner-only routing and skip-impact copy. */
+  gateKind?: 'grounding' | 'json_path' | 'shell' | 'human_approval'
+  /** Plain-language summary of what verification or check will be skipped if approved. */
+  missedCheck?: string
   governancePolicy: PelagoGovernancePolicy
   ownerOnlyApproval?: boolean
 }

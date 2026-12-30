@@ -13,7 +13,10 @@ import {
 } from './pelago-delegation-prompts'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import { recordInitialFallbackReviewWatch } from './pelago-delegation-review-watchdog'
-import { buildDelegationWakeMessageId } from './pelago-delegation-wake-guard'
+import {
+  buildDelegationWakeMessageId,
+  sendDelegationWakeWithExternalTaint
+} from './pelago-delegation-wake-guard'
 import { resolveLiveHashesForDelegationWake } from './pelago-deliverable-checks-flow'
 import {
   notifyOrQueueBatchInterimReview,
@@ -134,7 +137,14 @@ export async function wakeDelegationSuperior(
     detail,
     { useNativeCollabTools: target.bot.agent === 'pelago-direct', liveHashes, hasSuperior }
   )
-  await deps.sendToBotSession(target.bot, target.sessionId, prompt, { messageId })
+  await sendDelegationWakeWithExternalTaint(
+    deps,
+    target.bot,
+    target.sessionId,
+    prompt,
+    { messageId },
+    [effectiveDelegation]
+  )
   if (isSubmittedWake && target.bot.id !== effectiveDelegation.issuerBotId) {
     await recordInitialFallbackReviewWatch(deps, effectiveDelegation, target.bot, bots, wakeNow)
   }

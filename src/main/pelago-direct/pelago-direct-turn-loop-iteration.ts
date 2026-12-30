@@ -19,7 +19,11 @@ import {
   formatDirectInTurnSubrunsForModelContext,
   hasPendingDirectInTurnSubruns
 } from './pelago-direct-subrun-inbox'
-import { markSubrunsDelivered } from '../bots/pelago-model-routing/pelago-model-subrun-registry'
+import {
+  didSubrunReadExternalContent,
+  markSubrunsDelivered
+} from '../bots/pelago-model-routing/pelago-model-subrun-registry'
+import { markTurnReadExternalContent } from './pelago-direct-turn-external-reads'
 import type { DirectStreamIterationResult } from './pelago-direct-stream-iteration'
 import { evaluateZeroBodyCompletion } from './pelago-direct-turn-loop-completion'
 import type { PelagoDirectTurnParams } from './pelago-direct-turn-loop-helpers'
@@ -153,6 +157,9 @@ export async function injectSafeBoundarySteersAndBackgroundResults(args: {
   }
   const completedSubruns = drainDirectInTurnSubruns(params.sessionId)
   if (completedSubruns.length > 0) {
+    if (completedSubruns.some((entry) => didSubrunReadExternalContent(entry.runId, entry.childSessionId))) {
+      markTurnReadExternalContent(params.sessionId, params.turnId)
+    }
     const formatted = formatDirectInTurnSubrunsForModelContext(completedSubruns)
     if (formatted) {
       appendUserPartsToIrMessages(messages, [{ kind: 'text', text: formatted }])

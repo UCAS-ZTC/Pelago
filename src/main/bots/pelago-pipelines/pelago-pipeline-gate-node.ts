@@ -39,8 +39,8 @@ export async function executeGateStepNode(
     gateResult.simulated === true &&
     ctx.run.dryRunSinks === true &&
     ctx.run.triggerKind === 'eval_replay'
-  const needsHumanPause = isHumanApproval && !isSimulatedHumanApproval
   const isApprovedSkip = gateResult.skipped === true && gateResult.simulated !== true
+  const needsHumanPause = isHumanApproval && !isSimulatedHumanApproval && !isApprovedSkip
   const isSimulatedSkip =
     !isApprovedSkip && (gateResult.skipped === true || (gateResult.simulated === true && !isHumanApproval))
   const isSkipped = isApprovedSkip || isSimulatedSkip
