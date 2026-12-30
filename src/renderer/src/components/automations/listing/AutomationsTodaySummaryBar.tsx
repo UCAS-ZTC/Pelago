@@ -52,7 +52,7 @@ export function AutomationsTodaySummaryBar({
   className?: string
 }): React.JSX.Element | null {
   const t = useTranslate()
-  if (!summary) {
+  if (!summary || summary.total === 0) {
     return null
   }
   return (

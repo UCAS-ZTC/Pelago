@@ -14,6 +14,11 @@ import {
   BOUNDARY_HEADLINE_WORDS,
   BOUNDARY_SHEET_WORDS
 } from './pelago-approval-boundary-words'
+import {
+  AUTOMATION_LIMITS_APPROVAL_WORDS,
+  formatAutomationLimitsApprovalFourLines,
+  isAutomationLimitsPayload
+} from './pelago-automation-limits-approval-copy'
 
 export type ApprovalCopyLocale = 'en' | 'zh' | 'zh-Hant'
 
@@ -71,7 +76,7 @@ export function makeApprovalLocaleTranslate(locale: ApprovalCopyLocale = 'en'): 
       const entry = BOUNDARY_HEADLINE_WORDS[boundary]
       return interpolate(entry ? entry[index] : defaultValue, vars)
     }
-    const entry = BOUNDARY_SHEET_WORDS[key]
+    const entry = BOUNDARY_SHEET_WORDS[key] ?? AUTOMATION_LIMITS_APPROVAL_WORDS[key]
     return interpolate(entry ? entry[index] : defaultValue, vars)
   }
 }
@@ -180,6 +185,12 @@ export function formatApprovalFourLines(
   },
   t: ApprovalTranslateFn
 ): PelagoApprovalSheetLines | null {
+  if (input.payload && isAutomationLimitsPayload(input.payload)) {
+    return formatAutomationLimitsApprovalFourLines(
+      { actorName: input.actorName, payload: input.payload, taskTitle: input.taskTitle },
+      t
+    )
+  }
   const boundary = readPelagoApprovalBoundary(input.payload)
   const detail = readPelagoApprovalBoundaryDetail(input.payload)
   if (!boundary && !detail) {

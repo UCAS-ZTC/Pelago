@@ -170,7 +170,11 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
       ...(writer === client ? callerChat() : {})
     })
     if (result.result.pendingApproval && result.result.proposal) {
-      printResult(result, json, (value) => `Owner approval required (${value.proposal?.proposalId}): ${value.proposal?.summary}`)
+      printResult(result, json, (value) =>
+        value.automation
+          ? `Saved other changes. Owner approval required for limit change (${value.proposal?.proposalId}): ${value.proposal?.summary}`
+          : `Owner approval required (${value.proposal?.proposalId}): ${value.proposal?.summary}`
+      )
       return
     }
     printAutomationResult(result as { result: AutomationShowPayload; ok: true; meta?: unknown } as never, json, formatAutomationShow)
@@ -257,7 +261,11 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
       ...callerChat()
     })
     if (result.result.pendingApproval && result.result.proposal) {
-      printResult(result, json, (value) => `Owner approval required (${value.proposal?.proposalId}): ${value.proposal?.summary}`)
+      printResult(result, json, (value) =>
+        value.automation
+          ? `Saved other changes. Owner approval required for limit change (${value.proposal?.proposalId}): ${value.proposal?.summary}`
+          : `Owner approval required (${value.proposal?.proposalId}): ${value.proposal?.summary}`
+      )
       return
     }
     printSavedAutomation(result as { result: { automation: Automation }; ok: true; meta?: unknown } as never, json, on, current)

@@ -170,7 +170,7 @@ describe('needs_owner daily pause, cost/duration caps, overlap locks, and failur
     expect(guardBDefault).toBeNull()
 
     // Owner clicks secondary button "pause this employee's other scheduled tasks today".
-    await facade.pelagoOrg.automationGuards.setBotPausedForDay(bot.id, day1Key, true, taskA.id)
+    await facade.pelagoOrg.automationGuards.setBotPausedForDay(bot.id, day1Key, true, taskA.id, day1)
     const guardBPaused = await evaluateScheduledAutomationGuards({
       store,
       runs,

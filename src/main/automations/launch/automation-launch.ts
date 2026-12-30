@@ -48,6 +48,7 @@ export type AutomationLaunch = {
       outcomeNeeds?: string | null
       deliverables?: AutomationRunDeliverable[] | null
       outcomeFollowupSent?: true
+      outcomeFromExternalTrigger?: boolean
     } & AutomationRunFailureCodeFields
   >
 }

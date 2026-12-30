@@ -44,6 +44,8 @@ export type PelagoAutomationNeedsOwnerRecord = {
   needs: string
   createdAt: number
   otherTasksPausedToday: boolean
+  /** True when the employee reported needs_owner during an external-trigger (non-owner) run. */
+  fromExternalTrigger?: boolean
 }
 
 export function isAutomationRunOutcome(value: unknown): value is AutomationRunOutcome {

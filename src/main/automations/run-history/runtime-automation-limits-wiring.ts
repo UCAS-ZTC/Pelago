@@ -4,14 +4,58 @@ import type { Automation } from '../../../shared/automations/automation-definiti
 import type { AutomationRun } from '../../../shared/automations/history/automation-run'
 import { computeAgentSessionPayloadFingerprint } from '../../../shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
 import { chatPaneKey } from '../../../shared/agent-session/view/structured-agent-session-projection'
+import { structuredAgentSessionSendTurn } from '../../../shared/structured-agent-session-send-turn'
 import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 import { runtimeBotOwnerNotice } from '../../bots/bot-could-not-finish'
+import { observeStructuredSend } from '../../native-chat/agent-session-wire/delivery/structured-agent-session-send-observation'
+import type { StructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-host'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { Store } from '../../persistence/loading-store/store'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { AutomationService } from '../automation-service'
 import type { AutomationRunLivenessPorts } from './automation-run-limits-guard'
+import {
+  getActiveAutomationRunHandle,
+  type ActiveAutomationRunHandle
+} from './automation-run-result-registry'
 import type { AutomationRunWatchdogDeps } from './automation-run-watchdog'
+
+type TurnInspectHost = Pick<
+  StructuredAgentSessionHost,
+  'journalReads' | 'currentWork'
+>
+
+/**
+ * Verifies it is safe to cancel `sessionId` for an automation run.
+ * Dedicated run conversations and child subruns can always be cancelled; on a shared employee
+ * Home Chat we MUST confirm the currently running turn belongs to this automation run's own send
+ * so we never interrupt an owner-typed conversation turn.
+ */
+export async function shouldCancelSessionForAutomationRun(
+  host: TurnInspectHost,
+  sessionId: string,
+  isSharedHomeChat: boolean,
+  handle: Pick<ActiveAutomationRunHandle, 'clientMessageId' | 'fingerprint'> | null
+): Promise<boolean> {
+  if (!isSharedHomeChat) {
+    return true
+  }
+  if (!handle?.clientMessageId || !handle.fingerprint) {
+    return false
+  }
+  try {
+    const send = {
+      sessionId,
+      clientMessageId: handle.clientMessageId,
+      fingerprint: handle.fingerprint
+    }
+    const observed = await observeStructuredSend(host, send, { withoutToolOutput: true })
+    const placed = structuredAgentSessionSendTurn(observed.journal, send)
+    return placed.kind === 'turn' && placed.turn.state === 'running'
+  } catch {
+    return false
+  }
+}
 
 export function createRuntimeAutomationLimitsWiring(input: {
   runtime: OrcaRuntimeService
@@ -56,7 +100,7 @@ export function createRuntimeAutomationLimitsWiring(input: {
   }
 
   const watchdog: AutomationRunWatchdogDeps = {
-    cancelSession: async (sessionId) => {
+    cancelSession: async (sessionId, options) => {
       const host = getStructuredAgentSessionHost()
       if (!host) {
         return
@@ -64,6 +108,21 @@ export function createRuntimeAutomationLimitsWiring(input: {
       const record = host.deps.store.getRecord(sessionId)
       if (!record) {
         return
+      }
+      const isSharedHomeChat = runtime.bots
+        .list()
+        .some((entry) => entry.chatSessionId === sessionId)
+      if (isSharedHomeChat) {
+        const handle = options?.runId ? getActiveAutomationRunHandle(options.runId) : null
+        const safeToCancel = await shouldCancelSessionForAutomationRun(
+          host,
+          sessionId,
+          true,
+          handle
+        )
+        if (!safeToCancel) {
+          return
+        }
       }
       const envelope = {
         sessionId,
@@ -106,7 +165,9 @@ export function createRuntimeAutomationLimitsWiring(input: {
  * where the scheduled task ran (or in that employee's Home Chat when the task ran there).
  */
 export async function resolveAutomationNeedsOwnerOnOwnerReply(
-  runtime: Pick<OrcaRuntimeService, 'pelagoOrg' | 'bots'>,
+  runtime: Pick<OrcaRuntimeService, 'pelagoOrg' | 'bots'> & {
+    replayDeferredAutomationEvents?: (automationId?: string) => Promise<number>
+  },
   sessionId: string
 ): Promise<number> {
   if (!sessionId || !runtime.pelagoOrg?.automationGuards) {
@@ -130,6 +191,9 @@ export async function resolveAutomationNeedsOwnerOnOwnerReply(
           .catch(() => 0)
       }
     }
+  }
+  if (resolved > 0) {
+    void runtime.replayDeferredAutomationEvents?.().catch(() => {})
   }
   return resolved
 }

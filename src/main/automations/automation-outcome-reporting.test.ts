@@ -101,6 +101,7 @@ describe('scheduled run outcome reporting across all 3 engines', () => {
     })
     expect(scheduledRunTools.some((tool) => tool.name === 'run_result')).toBe(true)
 
+    // External-trigger automation runs still expose ONLY `run_result` so the employee can report its outcome.
     const externalTriggerTools = selectDirectCollabTools(PELAGO_DIRECT_COLLAB_TOOLS, {
       bot: directBot,
       isBotHomeSession: true,
@@ -110,7 +111,18 @@ describe('scheduled run outcome reporting across all 3 engines', () => {
       interactionMode: 'default',
       isAutomationRunSession: true
     })
-    expect(externalTriggerTools).toHaveLength(0)
+    expect(externalTriggerTools.map((tool) => tool.name)).toEqual(['run_result'])
+
+    const externalNormalChatTools = selectDirectCollabTools(PELAGO_DIRECT_COLLAB_TOOLS, {
+      bot: directBot,
+      isBotHomeSession: true,
+      actsForOwner: false,
+      hasCollabServices: true,
+      readOnlyMode: null,
+      interactionMode: 'default',
+      isAutomationRunSession: false
+    })
+    expect(externalNormalChatTools).toHaveLength(0)
   })
 
   it.each(ENGINES)(

@@ -27,6 +27,7 @@ import { directFileToolPath, directFileToolVerb, isDirectFileChangeTool } from '
 import type { PelagoDirectPermissionMode } from './pelago-direct-tool-definitions'
 import { hasDirectSessionFileWrites } from './pelago-direct-tool-registry'
 import { isShortSleepCommand } from './pelago-cli-command-check'
+import { isPelagoBotRunResultShellCommand } from './pelago-cli-host-command'
 import { isFreeCalcOrReadOnlyPython } from './pelago-direct-python-fs-check'
 import { isOwnAgentRead, isOwnCliRead, isRewritableOwnCliRead, OWN_CLI_READ_REWRITE_REASON } from './pelago-direct-own-cli-read'
 import { classifyVaultProxyGovernanceGate } from './pelago-direct-vault-governance'
@@ -135,16 +136,18 @@ export function classifyExecutionGovernanceGate(input: {
   const isShell = input.toolName === 'run_shell'
   const isImSendFile = input.toolName === 'im_send_file'
   const isCodeTaskStart = input.toolName === 'code_task_start'
-  const isRunResult = input.toolName === 'run_result'
-  if (!isMcp && !isMutatingFs && !isShell && !isImSendFile && !isCodeTaskStart && !isRunResult) {
+  // Reporting `run_result` is never a governed action: pass directly in every mode & trigger.
+  if (!isMcp && !isMutatingFs && !isShell && !isImSendFile && !isCodeTaskStart) {
     return { mode: 'pass' }
   }
 
   // Gate 0: Fail closed on external untrusted triggers (`!actsForOwner`) for all mutating execution tools.
   if (!input.actsForOwner) {
+    const extCmd = isShell ? readStr(input.args, 'command') : ''
     if (
       isShell &&
-      isStrictReadOnlyShellCommand(readStr(input.args, 'command'), { actsForOwner: false })
+      (isStrictReadOnlyShellCommand(extCmd, { actsForOwner: false }) ||
+        isPelagoBotRunResultShellCommand(extCmd))
     ) {
       return { mode: 'pass' }
     }
@@ -231,6 +234,7 @@ export function classifyExecutionGovernanceGate(input: {
   if (
     !rawCmd ||
     isStrictReadOnlyShellCommand(rawCmd, { ...input, cwd: rawCwd }) ||
+    isPelagoBotRunResultShellCommand(rawCmd) ||
     isOwnCliRead(rawCmd, { ...input, secrets: input.vaultSecrets }) ||
     isOwnAgentRead(rawCmd, input) ||
     isShortSleepCommand(rawCmd) ||

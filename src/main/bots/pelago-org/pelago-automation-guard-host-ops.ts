@@ -8,6 +8,7 @@ import type {
   AutomationGuardUpsertInput,
   PelagoAutomationGuardRecord
 } from './pelago-automation-guard-queries'
+import type { PelagoDeferredAutomationEventRecord } from './pelago-automation-deferred-events-queries'
 import type { PelagoOrgRemote } from './pelago-org-ops'
 
 export type PelagoAutomationGuardHostOps = {
@@ -26,12 +27,26 @@ export type PelagoAutomationGuardHostOps = {
     botId: string,
     dayKey: string,
     paused: boolean,
-    sourceAutomationId?: string | null
+    sourceAutomationId?: string | null,
+    now?: number
   ): Promise<{ botId: string; dayKey: string; paused: boolean }>
-  isBotPausedForDay(botId: string, dayKey: string): Promise<{
+  isBotPausedForDay(
+    botId: string,
+    dayKey: string,
+    options?: { timezone?: string; now?: number }
+  ): Promise<{
     paused: boolean
     sourceAutomationId: string | null
+    createdAt?: number | null
   }>
+  enqueueDeferredEvent(input: {
+    automationId: string
+    eventKey: string
+    eventJson: string
+    reason: string
+  }): Promise<{ enqueued: boolean }>
+  listPendingDeferredEvents(automationId?: string): Promise<PelagoDeferredAutomationEventRecord[]>
+  markDeferredEventReplayed(id: number): Promise<boolean>
   releaseUnavailableBotRuns(botId: string, reason: string): Promise<void>
 }
 
@@ -99,6 +114,15 @@ export function createPelagoAutomationGuardHostOps(deps: {
         }
         const botId = row.botId ?? automation.bot?.botId ?? null
         const bot = botId ? byBotId.get(botId) : null
+        const botPause = botId
+          ? await deps
+              .store()
+              .isBotSchedulePausedForDay(botId, row.dayKey, {
+                timezone: automation.timezone,
+                now
+              })
+              .catch(() => ({ paused: Boolean(row.otherTasksPausedToday) }))
+          : { paused: false }
         active.push({
           automationId: row.automationId,
           automationName: automation.name,
@@ -110,22 +134,30 @@ export function createPelagoAutomationGuardHostOps(deps: {
           summary: row.summary ?? '',
           needs: row.needs ?? row.summary ?? '',
           createdAt: row.createdAt,
-          otherTasksPausedToday: Boolean(row.otherTasksPausedToday)
+          otherTasksPausedToday: Boolean(botPause.paused),
+          ...(row.fromExternalTrigger ? { fromExternalTrigger: true } : {})
         })
       }
       return active
     },
-    setBotPausedForDay: async (botId, dayKey, paused, sourceAutomationId = null) => {
+    setBotPausedForDay: async (botId, dayKey, paused, sourceAutomationId = null, now) => {
       const res = await deps
         .store()
-        .setBotDailySchedulePause(botId, dayKey, paused, sourceAutomationId)
+        .setBotDailySchedulePause(botId, dayKey, paused, sourceAutomationId, now)
       deps.notify()
       return res
     },
-    isBotPausedForDay: async (botId, dayKey) =>
+    isBotPausedForDay: async (botId, dayKey, options) =>
       (await deps.hasActiveStore())
-        ? deps.store().isBotSchedulePausedForDay(botId, dayKey)
+        ? deps.store().isBotSchedulePausedForDay(botId, dayKey, options)
         : { paused: false, sourceAutomationId: null },
+    enqueueDeferredEvent: async (input) => deps.store().enqueueDeferredAutomationEvent(input),
+    listPendingDeferredEvents: async (automationId) =>
+      (await deps.hasActiveStore())
+        ? deps.store().listPendingDeferredAutomationEvents(automationId)
+        : [],
+    markDeferredEventReplayed: async (id) =>
+      (await deps.hasActiveStore()) ? deps.store().markDeferredAutomationEventReplayed(id) : false,
     releaseUnavailableBotRuns: async (botId, reason) => {
       await deps
         .runtime()

@@ -124,8 +124,8 @@ export function createPelagoDirectCollabServices(
     hasActivePipelineSession: (sessionId) =>
       runtime.pelagoPipelines?.hasActivePipelinesForSession?.(sessionId) === true,
     isAutomationRunSession: (sessionId) => isCollabAutomationRunSession(runtime, sessionId),
-    recordAutomationRunResult: async (caller, input) =>
-      recordCollabAutomationRunResult(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input),
+    recordAutomationRunResult: (caller, input) =>
+      recordCollabAutomationRunResult(runtime, caller, input),
     executeOwnerPipelineSlashCommand: (input) =>
       executeOwnerPipelineSlashCommand({ runtime, ...input }),
 

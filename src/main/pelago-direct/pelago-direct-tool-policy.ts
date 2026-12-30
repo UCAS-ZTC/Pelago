@@ -31,6 +31,7 @@ import { isGovernedBotCommand } from './pelago-direct-bot-text-file'
 import { ownFileMove } from './pelago-direct-own-file-moves'
 import { employeeToolCommandPathRefusal } from './pelago-direct-engine-commands'
 import { isShortSleepCommand } from './pelago-cli-command-check'
+import { isPelagoBotRunResultShellCommand } from './pelago-cli-host-command'
 import { isFreeCalcOrReadOnlyPython } from './pelago-direct-python-fs-check'
 import { isOwnAgentRead, isOwnCliRead } from './pelago-direct-own-cli-read'
 import { plainLookRedirectReason } from './pelago-direct-file-read-command'
@@ -173,7 +174,7 @@ export function classifyDirectToolPolicy(
     const canUseInSession =
       ctx.isBotSession === true ||
       (ctx.hasBoundPersona === true && (isPelagoDirectDevAndArtifactToolName(toolName) || toolName === 'a2a_list_peers' || toolName === 'a2a_delegate' || toolName === 'approval_request' || toolName === 'model_runs' || toolName === 'model_stop'))
-    if (!ctx.hasCollabServices || !canUseInSession || ctx.actsForOwner !== true) {
+    if (!ctx.hasCollabServices || !canUseInSession || (toolName !== 'run_result' && ctx.actsForOwner !== true)) {
       return { decision: 'deny', reason: `Native collaboration tool "${toolName}" requires an owner-acting company employee home session.` }
     }
     if ((ctx.interactionMode === 'plan' || ctx.interactionMode === 'ask') && !isReadOnlyDirectCollabToolName(toolName)) {
@@ -250,6 +251,7 @@ export function classifyDirectToolPolicy(
   const rawCmd = readStr(args, 'command')
   const rawCwd = readStr(args, 'cwd')
   if (toolName === 'run_shell' && !rawCmd) { return { decision: 'deny', reason: 'Shell command cannot be empty.' } }
+  if (toolName === 'run_shell' && isPelagoBotRunResultShellCommand(rawCmd)) { return { decision: 'allow' } }
   // R1-08 / R2-04: Never let Pelago Direct company employees shell out to `orchestration send|reply` (causes exec.shell approval deadlock).
   if (toolName === 'run_shell' && ctx.isBotSession === true && !ctx.isStructuredWorkerSession && ORCHESTRATION_MSG_SHELL_RE.test(rawCmd)) {
     return {

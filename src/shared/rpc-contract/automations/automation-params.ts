@@ -237,6 +237,7 @@ export const AutomationNeedsOwnerPauseBotToday = lazyZodSchema(() =>
   z.object({
     botId: requiredString('Missing bot id'),
     dayKey: OptionalString,
-    sourceAutomationId: OptionalString
+    sourceAutomationId: OptionalString,
+    paused: OptionalBoolean
   })
 )

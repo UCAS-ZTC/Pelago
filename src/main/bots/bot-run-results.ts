@@ -94,6 +94,7 @@ export type BotRunResult = {
     outcomeNeeds?: string
     deliverables?: AutomationRunDeliverable[]
     outcomeFollowupSent?: true
+    outcomeFromExternalTrigger?: boolean
   }
 }
 

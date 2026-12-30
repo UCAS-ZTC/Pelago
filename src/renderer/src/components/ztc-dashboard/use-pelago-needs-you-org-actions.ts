@@ -128,9 +128,19 @@ export function usePelagoNeedsYouOrgActions({
       `automation-pause-bot:${botId}`,
       t(
         'automations.needsOwner.botPausedTodayToast',
-        'Paused this employee\u2019s other scheduled tasks for today.'
+        'Paused this employee’s other scheduled tasks for today. One-shot reminders due today will move to the same time tomorrow.'
       ),
-      () => pauseBotSchedulesTodayRpc({ botId, dayKey, sourceAutomationId }, target)
+      () => pauseBotSchedulesTodayRpc({ botId, dayKey, sourceAutomationId, paused: true }, target)
+    )
+
+  const resumeBotSchedulesToday = (botId: string, dayKey: string) =>
+    runDecision(
+      `automation-pause-bot:${botId}`,
+      t(
+        'automations.needsOwner.botResumedTodayToast',
+        'Resumed this employee\u2019s other scheduled tasks.'
+      ),
+      () => pauseBotSchedulesTodayRpc({ botId, dayKey, paused: false }, target)
     )
 
   const reviewCodeDelivery = async (
@@ -168,6 +178,7 @@ export function usePelagoNeedsYouOrgActions({
     resolveCliAsk,
     resolveAutomationNeedsOwner,
     pauseBotSchedulesToday,
+    resumeBotSchedulesToday,
     reviewCodeDelivery
   }
 }

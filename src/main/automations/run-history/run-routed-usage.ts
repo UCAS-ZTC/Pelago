@@ -78,7 +78,10 @@ export async function collectRoutedRunUsage(
   const untilMs = turn.completedAt === null ? collectedAt : turn.completedAt + GATEWAY_USAGE_WAIT_MS
   const ledger = getHostModelLedgerRemote()
   const used = await ledger.readSessionUsage(run.chatSessionId, sinceMs, untilMs, turn.turnId).catch(() => null)
-  const childSessions = descendantSessionsOf(run.chatSessionId).filter((id) => id !== run.chatSessionId)
+  const childSessions = descendantSessionsOf(run.chatSessionId, {
+    sinceMs: sinceMs - 1_000,
+    untilMs
+  }).filter((id) => id !== run.chatSessionId)
   const childUsed =
     childSessions.length > 0 && typeof ledger.readSessionsUsage === 'function'
       ? await ledger.readSessionsUsage(childSessions, sinceMs, untilMs).catch(() => null)

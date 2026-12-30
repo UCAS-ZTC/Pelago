@@ -16,9 +16,11 @@ import {
   AutomationUpdate
 } from '../../../../../shared/rpc-contract/automations/automation-params'
 import { summarizeTodayAutomationRuns } from '../../../../../shared/automations/history/automation-run-outcome'
-import { maybeProposeAutomationLimitLoosening } from './automation-limit-governance'
+import {
+  createAutomationWithLimitGovernance,
+  updateAutomationWithLimitGovernance
+} from './automation-limit-mutation-split'
 import { AUTOMATION_OUTCOME_METHODS } from './automation-outcome-methods'
-import { recordAutomationSavedCard } from '../../../automation-saved-card'
 import { deleteAutomationRecordingCancelledWait } from '../../../../bots/bot-wait-cancel'
 import { automationForClient, readsGoogleRules } from '../../google-rules-for-client'
 import { targetInCallerChat } from './runs-in-caller-chat'
@@ -140,37 +142,12 @@ export const AUTOMATION_METHODS = [
           (params.once && (waitInCallerChat || (params.bot.runsIn === 'chat' && !params.bot.chat))))
           ? await targetInCallerChat(context.runtime, caller, params.bot, Boolean(params.once))
           : params.bot
-      const { plugin } = context
-      const input = { ...params, bot }
-      if (!plugin) {
-        const pending = await maybeProposeAutomationLimitLoosening(context, {
-          kind: 'create',
-          callerSessionId: caller,
-          automationName: input.name,
-          limits: {
-            maxRunCostUsd: input.maxRunCostUsd,
-            maxDailyCostUsd: input.maxDailyCostUsd,
-            maxRunDurationMinutes: input.maxRunDurationMinutes,
-            preventOverlap: input.preventOverlap
-          },
-          createInput: input,
-          reason
-        })
-        if (pending) {
-          return pending
-        }
-      }
-      const automation = plugin
-        ? await context.runtime.createAutomation(
-            // Provenance comes from the in-process caller only; params cannot claim it.
-            { ...input, createdBy: { kind: 'plugin', pluginKey: plugin.key, name: plugin.name } },
-            undefined,
-            // A plugin disabled while the target resolved must not leave an automation it owns.
-            plugin.assertActive
-          )
-        : await context.runtime.createAutomation(input)
-      recordAutomationSavedCard(caller, 'created', automation)
-      return { automation: automationForClient(automation, context) }
+      return createAutomationWithLimitGovernance({
+        context,
+        caller,
+        createInput: { ...params, bot },
+        reason
+      })
     }
   }),
   defineMethod({
@@ -187,26 +164,16 @@ export const AUTOMATION_METHODS = [
         hasBotTarget: params.updates.bot !== undefined,
         targetBotId: params.updates.bot?.botId ?? null
       })
-      if (!context.plugin) {
-        const current = context.runtime.showAutomation(params.id, expectedOwner)
-        const pending = await maybeProposeAutomationLimitLoosening(context, {
-          kind: 'update',
-          callerSessionId: caller,
-          current,
-          updates: params.updates,
-          reason: params.reason
-        })
-        if (pending) {
-          return pending
-        }
-      }
-      const automation = await context.runtime.updateAutomation(params.id, params.updates, {
+      return updateAutomationWithLimitGovernance({
+        context,
+        caller,
+        id: params.id,
+        updates: params.updates,
         expectedOwner,
         destination: params.destination,
-        expectedWorkspaceMode: params.expectedWorkspaceMode
+        expectedWorkspaceMode: params.expectedWorkspaceMode,
+        reason: params.reason
       })
-      recordAutomationSavedCard(caller, 'updated', automation)
-      return { automation: automationForClient(automation, context) }
     }
   }),
   defineMethod({

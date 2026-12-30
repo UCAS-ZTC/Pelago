@@ -1,6 +1,6 @@
 import type { Automation } from '../../shared/automations/automation-definition'
 import type { AutomationRun } from '../../shared/automations/history/automation-run'
-import { runHasEvent, type AutomationRunEvent } from '../../shared/automation-event-triggers'
+import type { AutomationRunEvent } from '../../shared/automation-event-triggers'
 import type { Store } from '../persistence/loading-store/store'
 import type { AutomationRunWriter } from './run-history/run-writer'
 import type { AutomationRunTargetResult } from './ownership/run-target-resolution'
@@ -10,6 +10,17 @@ import {
   type AutomationRunFailure
 } from '../../shared/automations/history/automation-run-failure-copy'
 import { onceClaimed } from '../../shared/automation-once'
+import type { EventReplayGate } from './automation-deferred-events'
+import {
+  eventRun,
+  latestAutomationEvent,
+  recordRunInTurn,
+  takingAutomation,
+  type EventInTurn
+} from './automation-event-run-helpers'
+import type { AutomationGuardTriggerKind } from './run-history/automation-run-limits-guard'
+
+export { eventRun, latestAutomationEvent, takingAutomation, type EventInTurn }
 
 /** What a wait does beyond a run, whose run row is how its chat shows it ended: its expiry with no
  *  run, and its deletion after the run. */
@@ -34,12 +45,21 @@ export type AutomationTriggerRunContext = {
   /** The automation's dispatch lane; the operation must not dispatch itself. */
   inLane<T>(automationId: string, operation: () => Promise<T>): Promise<T>
   describeRefusal(target: AutomationRunTargetResult): Promise<AutomationRunFailure | null>
-  /** Overlap, needs_owner daily pause, bot daily pause, and daily cost cap checks. */
+  /** Overlap (scheduled only), needs_owner pause, bot daily pause, and daily cost cap checks. */
   checkScheduledGuards?(
     automation: Automation,
     now: number,
-    scheduledFor?: number
+    scheduledFor?: number,
+    trigger?: AutomationGuardTriggerKind
   ): Promise<AutomationRunFailure | null>
+  /** Persists an event deferred by a pause or daily cost cap for ordered replay; false when it could not. */
+  enqueueDeferredEvent?(
+    automation: Automation,
+    event: AutomationRunEvent,
+    reason: string
+  ): Promise<boolean>
+  /** Postpones a one-shot (`once.by`) deadline to the next calendar day without recording a skip row. */
+  postponeOnce?(automation: Automation, nextBy: number): Promise<void>
   resolveTarget(automation: Automation): AutomationRunTargetResult
   dispatch(
     automation: Automation,
@@ -102,7 +122,7 @@ export async function runScheduledOccurrence(
 
   // Overlap prevention (default ON), needs_owner pause, bot daily pause, and daily cost cap.
   if (!refusal && ctx.checkScheduledGuards) {
-    const guardFailure = await ctx.checkScheduledGuards(automation, now, scheduledFor)
+    const guardFailure = await ctx.checkScheduledGuards(automation, now, scheduledFor, 'scheduled')
     if (guardFailure) {
       await recordGuardSkip(ctx.runs, automation, scheduledFor, guardFailure)
       await ctx.runs.advanceNextRun(automation.id, now)
@@ -181,10 +201,7 @@ export type EventStartGate = {
   created(run: AutomationRun): void
 }
 
-/** The event was a message the bot answered: its turn, in this chat, ran it instead of a run of its own. */
-export type EventInTurn = { inTurn: { worktreeId: string; sessionId: string } | null }
-
-export type EventRunOptions = EventStartGate | EventInTurn
+export type EventRunOptions = EventStartGate | EventInTurn | EventReplayGate
 
 type EventAdmission = {
   run: AutomationRun
@@ -201,8 +218,12 @@ export async function runForEvent(
   if (gate && 'inTurn' in gate) {
     return await recordRunInTurn(ctx, automationId, event, gate.inTurn)
   }
+  const replay = gate && 'replayDeferred' in gate ? gate : undefined
+  const startGate = gate && 'reserve' in gate ? gate : undefined
   // Admit one event at a time, so two on one subject cannot both miss the run to fold into.
-  const admitted = await ctx.inLane(automationId, () => admitEvent(ctx, automationId, event, gate))
+  const admitted = await ctx.inLane(automationId, () =>
+    admitEvent(ctx, automationId, event, startGate, replay)
+  )
   if (!admitted?.launch) {
     return admitted?.run ?? null
   }
@@ -213,21 +234,25 @@ async function admitEvent(
   ctx: AutomationTriggerRunContext,
   automationId: string,
   event: AutomationRunEvent,
-  gate: EventStartGate | undefined
+  gate: EventStartGate | undefined,
+  replay: EventReplayGate | undefined
 ): Promise<EventAdmission | null> {
   const automation = takingAutomation(ctx.store, automationId, event)
   // A wait whose run started, on an event or its deadline, takes nothing more.
   if (!automation || (automation.once && onceClaimed(ctx.store.listAutomationRuns(automationId)))) {
     return null
   }
-  const seen = eventRun(ctx.store, automationId, event)
-  const folded = seen ?? (await ctx.runs.foldEvent(automationId, event))
+  const seen = eventRun(ctx.store, automationId, event, { ignoreDeferredSkips: Boolean(replay) })
+  const folded = seen ?? (replay ? null : await ctx.runs.foldEvent(automationId, event))
   if (folded) {
+    if (replay) {
+      await replay.claimReplay()
+    }
     return { run: folded }
   }
   const scheduledFor = event.occurredAt
-  // Events are never wake-gated, so no settle wait is credited.
-  if (missedBeyondGrace({ automation, scheduledFor, now: Date.now(), wakeGateDelayMs: 0 })) {
+  // Events are never wake-gated; replayed deferred events were already admitted before the pause.
+  if (!replay && missedBeyondGrace({ automation, scheduledFor, now: Date.now(), wakeGateDelayMs: 0 })) {
     return { run: await recordMissedRun({ runs: ctx.runs, automation, scheduledFor, event }) }
   }
   const target = ctx.resolveTarget(automation)
@@ -239,10 +264,30 @@ async function admitEvent(
     return { run: repeated }
   }
   if (!refusal && ctx.checkScheduledGuards) {
-    const guardFailure = await ctx.checkScheduledGuards(automation, Date.now())
+    // Event triggers NEVER skip for overlap; pauses and daily cost caps defer & replay later.
+    const guardFailure = await ctx.checkScheduledGuards(automation, Date.now(), undefined, 'event')
     if (guardFailure) {
-      return { run: await recordGuardSkip(ctx.runs, automation, scheduledFor, guardFailure, event) }
+      if (replay) {
+        return null
+      }
+      const kept = await ctx.enqueueDeferredEvent?.(
+        automation,
+        event,
+        guardFailure.errorCode ?? 'guard'
+      )
+      // Nobody said to hold it, Pelago only cannot read whether somebody did: with no place to keep it, it runs.
+      const onlyUnreadable =
+        guardFailure.errorCode === 'guardStateUnavailable' ||
+        guardFailure.errorCode === 'costLedgerUnavailable'
+      if (kept !== false || !onlyUnreadable) {
+        return {
+          run: await recordGuardSkip(ctx.runs, automation, scheduledFor, guardFailure, event)
+        }
+      }
     }
+  }
+  if (replay && !(await replay.claimReplay())) {
+    return null
   }
   const reserved = refusal || !gate ? null : await gate.reserve(automation)
   if (reserved && !('event' in reserved)) {
@@ -259,76 +304,4 @@ async function admitEvent(
     gate?.created(run)
   }
   return { run, launch: { automation, target } }
-}
-
-/** The automation, while it takes the event; one from before it existed (a source's late resend) starts nothing. */
-export function takingAutomation(
-  store: Pick<Store, 'listAutomations'>,
-  automationId: string,
-  event: AutomationRunEvent
-): Automation | null {
-  const automation = store.listAutomations().find((entry) => entry.id === automationId)
-  return automation?.enabled &&
-    event.occurredAt >= automation.createdAt &&
-    automation.on?.some((trigger) => trigger.id === event.triggerId)
-    ? automation
-    : null
-}
-
-/** The run the source event already reached, if any. */
-export function eventRun(
-  store: Pick<Store, 'listAutomationRuns'>,
-  automationId: string,
-  event: Pick<AutomationRunEvent, 'key'>
-): AutomationRun | undefined {
-  return store
-    .listAutomationRuns(automationId)
-    .find((run) => run.trigger === 'event' && runHasEvent(run, event.key))
-}
-
-/**
- * An event a bot's conversation turn ran instead of a run of its own: recorded in the automation's
- * history as handled there, so a resend of it starts nothing. Null once the automation no longer
- * takes it, or another run already has it.
- */
-async function recordRunInTurn(
-  ctx: Pick<AutomationTriggerRunContext, 'store' | 'runs' | 'inLane'>,
-  automationId: string,
-  event: AutomationRunEvent,
-  chat: EventInTurn['inTurn']
-): Promise<AutomationRun | null> {
-  return await ctx.inLane(automationId, async () => {
-    const automation = takingAutomation(ctx.store, automationId, event)
-    if (!automation || eventRun(ctx.store, automationId, event)) {
-      return null
-    }
-    const run = await ctx.runs.createRun(automation, event.occurredAt, 'event', event)
-    return await ctx.runs.updateRun({
-      runId: run.id,
-      status: 'completed',
-      handledInTurn: true,
-      ...(chat
-        ? { sessionKind: 'chat', chatSessionId: chat.sessionId, workspaceId: chat.worktreeId }
-        : {})
-    })
-  })
-}
-
-/** Run now on an event automation replays its latest event, so it does what the next event would. */
-export function latestAutomationEvent(
-  store: Pick<Store, 'listAutomationRuns'>,
-  automation: Automation
-): AutomationRunEvent | undefined {
-  if (!automation.on) {
-    return undefined
-  }
-  // A run's event is the latest one folded into it, so pick by when events happened.
-  return store
-    .listAutomationRuns(automation.id)
-    .map((run) => run.event)
-    .reduce<AutomationRunEvent | undefined>(
-      (latest, event) =>
-        event && (!latest || event.occurredAt > latest.occurredAt) ? event : latest,
-      undefined
-    )
 }

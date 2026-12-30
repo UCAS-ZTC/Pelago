@@ -4,9 +4,9 @@
 import { randomUUID } from 'node:crypto'
 import { noteEngineToolCall, noteServerNotStarted } from '../bots/pelago-company-tools/pelago-company-tool-watch'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
-import { extractBrowserActionProposalFields } from '../pelago-direct/pelago-direct-browser-governance'
 import type { PelagoDirectMcpToolMeta } from '../pelago-direct/pelago-direct-mcp-schema'
 import { PAUSED_EMPLOYEE_TOOL_REASON } from '../pelago-direct/pelago-direct-paused-employee'
+import { isPelagoBotRunResultShellCommand } from '../pelago-direct/pelago-cli-host-command'
 import { verifyOrdinaryWorkScriptPins } from '../pelago-direct/pelago-direct-ordinary-work'
 import {
   resolveAuthorizedSharedDeliverableFlags,
@@ -14,7 +14,6 @@ import {
 } from '../pelago-direct/pelago-direct-tool-dispatch-helpers'
 import { evaluateExecutionGovernanceGate } from '../pelago-direct/pelago-direct-tool-exec-gate'
 import {
-  buildExecutionApprovalRequest,
   refusalWords,
   requestExecutionApprovalWithNotices
 } from '../pelago-direct/pelago-direct-tool-exec-proposal'
@@ -31,9 +30,8 @@ import {
   type EmployeeActionResult
 } from './employee-action'
 import {
-  buildAskAsIsProposal,
-  describeAskAsIsAction,
-  resolveAskAsIsExternalReadGrant
+  buildAskAsIsApprovalSheet,
+  describeAskAsIsAction
 } from './employee-action-desk-ask-as-is'
 import { createEmployeeExternalReadTracker } from './employee-action-external-reads'
 import {
@@ -97,43 +95,12 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
     if (!bridge) {
       return IN_CHAT
     }
-    const { call, decision, server } = buildAskAsIsProposal(verdict, request.engine)
-    const externalReadGrant = await resolveAskAsIsExternalReadGrant(verdict, request, ctx)
-    const { waitNotice, request: sheet } = buildExecutionApprovalRequest({
-      call: pending(call),
-      parsedArgs: call.args,
+    const { call, decision, waitNotice, sheet } = await buildAskAsIsApprovalSheet({
+      verdict,
+      request,
       ctx,
-      actorBotId: ctx.botId,
-      decision,
       governancePolicy,
-      mcpMeta: server
-        ? {
-            qualifiedName: call.tool,
-            serverName: server,
-            serverDigest: '',
-            rawToolName: call.tool,
-            displayToolName: call.tool,
-            description: '',
-            readOnlyHint: false,
-            destructiveHint: true,
-            irTool: { name: call.tool, description: '', inputSchema: { type: 'object' } }
-          }
-        : undefined,
-      resolvedFile: null,
-      preApprovalSnap: null,
-      preGitCheck: null,
-      precheckedVault: null,
-      server: null,
-      precheckedA2a: null,
-      browserFields: extractBrowserActionProposalFields('run_shell', {}, ctx.sessionId),
-      diffPreview: undefined,
-      matterScope: null,
-      externalReadGrant,
-      boundary: externalReadGrant ? 'outside_folder' : 'unclear',
-      ...(externalReadGrant ? { boundaryTarget: externalReadGrant.path } : {}),
-      boundaryDetail: externalReadGrant
-        ? { actionKind: 'outside_folder_read', target: externalReadGrant.path }
-        : { actionKind: 'unclear' }
+      pendingCall: pending
     })
     const approval = await requestExecutionApprovalWithNotices({
       bridge,
@@ -187,12 +154,17 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
   const answer = async (request: EmployeeActionRequest): Promise<EmployeeActionAnswer> => {
     noteSessionTurn(request.sessionId, request.turnId)
     const employee = ports.employeeOf(request.sessionId)
-    // Full access never asks, and a turn for somebody else keeps the question it has today.
+    // Full access never asks; `bot run-result` reporting passes even on external-trigger turns.
+    if (!employee || request.permission === 'full-access') {
+      return IN_CHAT
+    }
     if (
-      !employee ||
-      request.permission === 'full-access' ||
-      !(await ports.actsForOwner(request.sessionId, request.turnId))
+      request.action.kind === 'command' &&
+      isPelagoBotRunResultShellCommand(request.action.command.trim())
     ) {
+      return employee.bot.paused ? refuse(PAUSED_EMPLOYEE_TOOL_REASON) : ALLOW
+    }
+    if (!(await ports.actsForOwner(request.sessionId, request.turnId))) {
       return IN_CHAT
     }
     if (employee.bot.paused) {

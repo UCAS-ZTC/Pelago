@@ -191,6 +191,13 @@ export function buildPelagoNeedsYouItems({
   for (const record of orgState?.automationNeedsOwner ?? []) {
     const botName =
       record.botName || (record.botId ? botNameById.get(record.botId) : null) || null
+    const needsText = record.fromExternalTrigger
+      ? t(
+          'automations.outcome.externalRelayedNeeds',
+          'Employee relayed from external content: {{needs}}',
+          { needs: record.needs }
+        )
+      : record.needs
     out.push({
       id: `automation-needs-owner:${record.automationId}:${record.dayKey}`,
       kind: 'automation-needs-owner',
@@ -198,7 +205,7 @@ export function buildPelagoNeedsYouItems({
       priority: 1,
       createdAt: record.createdAt,
       title: record.automationName,
-      subtitle: botName ? `${botName} · ${record.needs}` : record.needs,
+      subtitle: botName ? `${botName} · ${needsText}` : needsText,
       record
     })
   }

@@ -128,12 +128,15 @@ export function selectDirectCollabTools(
 ): readonly ModelFabricIrTool[] {
   if (
     !input.hasCollabServices ||
-    !input.actsForOwner ||
     !input.bot ||
     input.bot.paused ||
     input.readOnlyMode !== null
   ) {
     return []
+  }
+  // External-trigger automation runs still need `run_result` to report their own outcome.
+  if (!input.actsForOwner) {
+    return input.isAutomationRunSession === true ? PELAGO_DIRECT_AUTOMATION_TOOLS : []
   }
   const readOnlyOnly = input.interactionMode === 'plan' || input.interactionMode === 'ask'
   if (!input.isBotHomeSession) {

@@ -166,7 +166,11 @@ const COPY: Record<
           minutes
         })
       : null
-  }
+  },
+  guardStateUnavailable: () =>
+    translate('automations.runFailures.guardStateUnavailable', EN.guardStateUnavailable),
+  costLedgerUnavailable: () =>
+    translate('automations.runFailures.costLedgerUnavailable', EN.costLedgerUnavailable)
 }
 
 function withSeconds(

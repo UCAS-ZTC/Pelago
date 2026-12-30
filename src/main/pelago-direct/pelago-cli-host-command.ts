@@ -172,22 +172,39 @@ function resolveHostSpec(
 }
 
 /**
+ * True when `command` is a single strict `pelago|orca|orca-dev bot run-result` reporting command.
+ * Reporting an active run's outcome is never a governed action and passes in all modes and triggers.
+ */
+export function isPelagoBotRunResultShellCommand(command: string): boolean {
+  const tokens = parseGovernedTokens(command)
+  if (!tokens) {
+    return false
+  }
+  const resolved = resolveHostSpec(tokens)
+  if (!resolved || resolved.entry.key !== 'bot run-result') {
+    return false
+  }
+  return validateGovernedFlags(tokens, resolved.flagStartIdx, resolved.entry.flags, true)
+}
+
+/**
  * Matches a single `host`-tier Pelago CLI command with strict flag and path validation.
- * Always returns `strictModeAllowed: false` so Mode C (`approval`) behavior stays unchanged.
+ * `bot run-result` is pure reporting and passes even in strict/approval mode and external triggers.
  */
 export function matchCatalogHostCommand(
   command: string,
   scope: DirectReadScope
-): { opens: string[]; strictModeAllowed: false } | null {
-  if (scope.actsForOwner !== true) {
-    return null
-  }
+): { opens: string[]; strictModeAllowed: boolean } | null {
   const tokens = parseGovernedTokens(command)
   if (!tokens) {
     return null
   }
   const resolved = resolveHostSpec(tokens)
   if (!resolved) {
+    return null
+  }
+  const isRunResult = resolved.entry.key === 'bot run-result'
+  if (!isRunResult && scope.actsForOwner !== true) {
     return null
   }
   const { entry, flagStartIdx } = resolved
@@ -207,5 +224,5 @@ export function matchCatalogHostCommand(
   if (!checked) {
     return null
   }
-  return { opens: checked.opens, strictModeAllowed: false }
+  return { opens: checked.opens, strictModeAllowed: isRunResult }
 }

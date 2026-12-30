@@ -30,7 +30,31 @@ export {
   type AutomationRunLivenessPorts
 }
 
-/** Computes cumulative USD spent today (automation timezone) across all runs of `automation`, subtasks included. */
+export type AutomationGuardTriggerKind = 'scheduled' | 'event' | 'once'
+
+type SessionTimeWindow = { sinceMs: number; untilMs: number }
+
+function mergeWindows(windows: readonly SessionTimeWindow[]): SessionTimeWindow[] {
+  if (windows.length <= 1) {
+    return [...windows]
+  }
+  const sorted = [...windows].sort((a, b) => a.sinceMs - b.sinceMs)
+  const merged: SessionTimeWindow[] = [sorted[0]!]
+  for (let i = 1; i < sorted.length; i += 1) {
+    const next = sorted[i]!
+    const prev = merged.at(-1)!
+    if (next.sinceMs <= prev.untilMs) {
+      prev.untilMs = Math.max(prev.untilMs, next.untilMs)
+    } else {
+      merged.push({ ...next })
+    }
+  }
+  return merged
+}
+
+/** Computes cumulative USD spent today (automation timezone) across all runs of `automation`,
+ *  scoping uncollected runs strictly to each run's own `[runStart, runEnd]` window.
+ *  Throws on ledger read failure so callers fail closed instead of treating errors as $0. */
 export async function computeAutomationTodaySpendUsd(input: {
   store: Pick<Store, 'listAutomationRuns'>
   automation: Automation
@@ -41,7 +65,7 @@ export async function computeAutomationTodaySpendUsd(input: {
   const { startMs, endMs } = automationDayBounds(input.automation.timezone, now)
   const runs = input.store.listAutomationRuns(input.automation.id)
   let knownFromRuns = 0
-  const uncollectedSessionIds = new Set<string>()
+  const sessionWindows = new Map<string, SessionTimeWindow[]>()
   for (const run of runs) {
     const at = run.startedAt ?? run.dispatchedAt ?? run.createdAt
     if (at < startMs || at >= endMs) {
@@ -50,29 +74,52 @@ export async function computeAutomationTodaySpendUsd(input: {
     if (run.usage?.status === 'known' && typeof run.usage.estimatedCostUsd === 'number') {
       knownFromRuns += run.usage.estimatedCostUsd
     } else if (run.sessionKind === 'chat' && run.chatSessionId) {
+      const sinceMs = Math.max(startMs, at - 1_000)
+      const untilMs = Math.min(endMs, Math.max(now, sinceMs))
       const related = await collectAutomationRunRelatedSessions(
         run.chatSessionId,
-        input.ports?.pelagoOrg
+        input.ports?.pelagoOrg,
+        { sinceMs, untilMs }
       )
       for (const sid of related) {
-        uncollectedSessionIds.add(sid)
+        const list = sessionWindows.get(sid) ?? []
+        list.push({ sinceMs, untilMs })
+        sessionWindows.set(sid, list)
       }
     }
   }
   let liveSpend = 0
-  if (uncollectedSessionIds.size > 0) {
+  if (sessionWindows.size > 0) {
     const readSpend =
       input.ports?.readSessionsSpendUsd ??
       ((ids: readonly string[], sinceMs: number, untilMs?: number) =>
         getHostModelLedgerRemote().readSessionsSpendUsd(ids, sinceMs, untilMs))
-    liveSpend = await readSpend([...uncollectedSessionIds], startMs, endMs).catch(() => 0)
+    // Group sessions that share an identical merged [sinceMs, untilMs] window into one ledger query.
+    const grouped = new Map<string, { sinceMs: number; untilMs: number; ids: string[] }>()
+    for (const [sid, rawWindows] of sessionWindows) {
+      for (const win of mergeWindows(rawWindows)) {
+        const key = `${win.sinceMs}:${win.untilMs}`
+        const bucket = grouped.get(key)
+        if (bucket) {
+          bucket.ids.push(sid)
+        } else {
+          grouped.set(key, { sinceMs: win.sinceMs, untilMs: win.untilMs, ids: [sid] })
+        }
+      }
+    }
+    for (const bucket of grouped.values()) {
+      liveSpend += await readSpend(bucket.ids, bucket.sinceMs, bucket.untilMs)
+    }
   }
   return roundAutomationUsd(knownFromRuns + liveSpend)
 }
 
 /**
- * Evaluates all pre-launch guards for a scheduled or event-triggered automation occurrence:
- * overlap lock (default ON), needs_owner daily pause, per-bot daily pause, and daily cost cap.
+ * Evaluates pre-launch guards for an automation occurrence:
+ * - Overlap lock applies ONLY to `scheduled` triggers (never `event` or `once`).
+ * - `needs_owner` daily pause applies to `scheduled` and `event` triggers (never `once`).
+ * - Per-bot daily pause (evaluated in each automation's own timezone) and daily cost cap apply to all triggers.
+ * - Ledger or guard-store read failures fail closed (`costLedgerUnavailable` / `guardStateUnavailable`).
  */
 export async function evaluateScheduledAutomationGuards(input: {
   store: Pick<Store, 'listAutomationRuns'>
@@ -81,16 +128,18 @@ export async function evaluateScheduledAutomationGuards(input: {
   ports?: AutomationRunLivenessPorts
   now?: number
   scheduledFor?: number
+  trigger?: AutomationGuardTriggerKind
   isRunLaunching?: (runId: string) => boolean
   hasTerminalObserver?: boolean
 }): Promise<AutomationRunFailure | null> {
   const { store, runs, automation, ports } = input
+  const trigger: AutomationGuardTriggerKind = input.trigger ?? 'scheduled'
   const now = input.now ?? Date.now()
   const dayKey = automationDayKey(automation.timezone, now)
   const bot = automation.bot ? ports?.findBot?.(automation.bot.botId) ?? null : null
 
-  // 1. Overlap prevention (default ON for both old and new automations).
-  if (isAutomationOverlapPrevented(automation)) {
+  // 1. Overlap prevention (default ON) applies ONLY to scheduled triggers (never event or one-shot).
+  if (trigger === 'scheduled' && isAutomationOverlapPrevented(automation)) {
     const live = await findLiveActiveAutomationRun({
       store,
       runs,
@@ -106,22 +155,33 @@ export async function evaluateScheduledAutomationGuards(input: {
     }
   }
 
-  // 2. needs_owner pause for the remainder of today (auto-resumes next calendar day).
+  // 2. needs_owner pause (scheduled & event; not one-shot) & per-bot daily pause (timezone-aware).
   if (ports?.pelagoOrg) {
-    const needsGuard = await ports.pelagoOrg.automationGuards
-      .get(automation.id, dayKey, 'needs_owner')
-      .catch(() => null)
-    if (needsGuard && needsGuard.resolvedAt === null) {
-      return automationRunFailure('needsOwnerPausedToday', {
-        needs: needsGuard.needs || needsGuard.summary || automation.name
-      })
+    if (trigger !== 'once') {
+      let needsGuard
+      try {
+        needsGuard = await ports.pelagoOrg.automationGuards.get(automation.id, dayKey, 'needs_owner')
+      } catch {
+        return automationRunFailure('guardStateUnavailable')
+      }
+      if (needsGuard && needsGuard.resolvedAt === null) {
+        return automationRunFailure('needsOwnerPausedToday', {
+          needs: needsGuard.needs || needsGuard.summary || automation.name
+        })
+      }
     }
 
-    // 3. Secondary owner action: pause this employee's other scheduled tasks for today (default OFF).
     if (automation.bot) {
-      const botPause = await ports.pelagoOrg.automationGuards
-        .isBotPausedForDay(automation.bot.botId, dayKey)
-        .catch(() => ({ paused: false, sourceAutomationId: null }))
+      let botPause
+      try {
+        botPause = await ports.pelagoOrg.automationGuards.isBotPausedForDay(
+          automation.bot.botId,
+          dayKey,
+          { timezone: automation.timezone, now }
+        )
+      } catch {
+        return automationRunFailure('guardStateUnavailable')
+      }
       if (botPause.paused && botPause.sourceAutomationId !== automation.id) {
         return automationRunFailure('botPausedToday', {
           bot: bot?.name ?? automation.bot.botId
@@ -130,13 +190,18 @@ export async function evaluateScheduledAutomationGuards(input: {
     }
   }
 
-  // 4. Optional daily cost cap (enforced when cost is measurable; notifies owner once per day).
+  // 3. Optional daily cost cap (fail-closed if ledger spend cannot be read).
   if (
     typeof automation.maxDailyCostUsd === 'number' &&
     automation.maxDailyCostUsd > 0 &&
     automationCostMeasurability({ agentId: automation.agentId, bot }).measurable
   ) {
-    const spent = await computeAutomationTodaySpendUsd({ store, automation, ports, now })
+    let spent: number
+    try {
+      spent = await computeAutomationTodaySpendUsd({ store, automation, ports, now })
+    } catch {
+      return automationRunFailure('costLedgerUnavailable')
+    }
     if (spent >= automation.maxDailyCostUsd) {
       const failure = automationRunFailure('dailyCostCapReached', {
         spent: formatAutomationUsd(spent),

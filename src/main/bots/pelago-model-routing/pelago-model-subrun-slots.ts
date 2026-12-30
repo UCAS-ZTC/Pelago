@@ -13,6 +13,7 @@ const MAX_DEPTH_TRACKED = 1024
 
 const sessionRunDepth = new Map<string, number>()
 const callerOfRun = new Map<string, string>()
+const childCreatedAt = new Map<string, number>()
 const botActiveRuns = new Map<string, Set<string>>()
 
 export function getModelRunDepth(sessionId: string | undefined): number {
@@ -23,15 +24,22 @@ export function getActiveModelRunCount(botId: string): number {
   return botActiveRuns.get(botId)?.size ?? 0
 }
 
-export function recordChildDepth(sessionId: string, depth: number, callerSessionId?: string): void {
+export function recordChildDepth(
+  sessionId: string,
+  depth: number,
+  callerSessionId?: string,
+  createdAt = Date.now()
+): void {
   if (sessionRunDepth.size >= MAX_DEPTH_TRACKED) {
     const oldest = sessionRunDepth.keys().next().value
     if (oldest !== undefined) {
       sessionRunDepth.delete(oldest)
       callerOfRun.delete(oldest)
+      childCreatedAt.delete(oldest)
     }
   }
   sessionRunDepth.set(sessionId, depth)
+  childCreatedAt.set(sessionId, createdAt)
   if (callerSessionId) {
     callerOfRun.set(sessionId, callerSessionId)
   }
@@ -55,20 +63,37 @@ export function mainSessionOf(sessionId: string): string {
   return current
 }
 
-/** Returns `rootSessionId` plus every descendant child model subrun session spawned under it. */
-export function descendantSessionsOf(rootSessionId: string): string[] {
+/** Returns `rootSessionId` plus descendant child model subruns created within the optional time window. */
+export function descendantSessionsOf(
+  rootSessionId: string,
+  options?: { sinceMs?: number; untilMs?: number }
+): string[] {
   if (!rootSessionId) {
     return []
   }
+  const hasWindow = options?.sinceMs !== undefined || options?.untilMs !== undefined
   const visited = new Set<string>([rootSessionId])
   let added = true
   while (added) {
     added = false
     for (const [child, caller] of callerOfRun) {
-      if (visited.has(caller) && !visited.has(child)) {
-        visited.add(child)
-        added = true
+      if (!visited.has(caller) || visited.has(child)) {
+        continue
       }
+      if (hasWindow) {
+        const at = childCreatedAt.get(child)
+        if (at === undefined) {
+          continue
+        }
+        if (options?.sinceMs !== undefined && at < options.sinceMs) {
+          continue
+        }
+        if (options?.untilMs !== undefined && at > options.untilMs) {
+          continue
+        }
+      }
+      visited.add(child)
+      added = true
     }
   }
   return [...visited]

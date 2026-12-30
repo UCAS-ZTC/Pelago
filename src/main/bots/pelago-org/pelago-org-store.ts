@@ -62,9 +62,10 @@ import * as sharedFilesQ from './pelago-delegation-shared-files-queries'
 import * as proposalQ from './pelago-proposal-queries'
 import * as standingQ from './pelago-standing-permission-queries'
 import * as autoGuardQ from './pelago-automation-guard-queries'
+import * as deferredEventsQ from './pelago-automation-deferred-events-queries'
 import { runPelagoOrgMigrations } from './pelago-org-migrations'
 
-export const PELAGO_ORG_SCHEMA_VERSION = 7
+export const PELAGO_ORG_SCHEMA_VERSION = 8
 export const PELAGO_ORG_WRITE_FLOOR = 5
 
 const ORG_PRUNE_EVERY_WRITES = 100
@@ -263,6 +264,12 @@ export class PelagoOrgStore {
     autoGuardQ.listActiveAutomationGuardRows(this.db, kind, dayKey)
   setBotDailySchedulePause = (botId: string, dayKey: string, paused: boolean, sourceAutomationId?: string | null, now = Date.now()) =>
     this.write(() => autoGuardQ.setBotDailySchedulePauseRow(this.db, botId, dayKey, paused, sourceAutomationId ?? null, now))
-  isBotSchedulePausedForDay = (botId: string, dayKey: string) =>
-    autoGuardQ.isBotSchedulePausedForDayRow(this.db, botId, dayKey)
+  isBotSchedulePausedForDay = (botId: string, dayKey: string, options?: { timezone?: string; now?: number }) =>
+    autoGuardQ.isBotSchedulePausedForDayRow(this.db, botId, dayKey, options)
+  enqueueDeferredAutomationEvent = (input: { automationId: string; eventKey: string; eventJson: string; reason: string }, now = Date.now()) =>
+    this.write(() => deferredEventsQ.enqueueDeferredAutomationEventRow(this.db, input, now))
+  listPendingDeferredAutomationEvents = (automationId?: string) =>
+    deferredEventsQ.listPendingDeferredAutomationEventRows(this.db, automationId)
+  markDeferredAutomationEventReplayed = (id: number, now = Date.now()) =>
+    this.write(() => deferredEventsQ.markDeferredAutomationEventReplayedRow(this.db, id, now))
 }

@@ -60,7 +60,11 @@ export const AUTOMATION_RUN_FAILURE_COPY = {
   runCostCapExceeded:
     'Stopped because this run spent {{spent}}, over its per-run limit of {{limit}}.',
   runDurationCapExceeded:
-    'Stopped because this run reached its {{minutes}}-minute duration limit.'
+    'Stopped because this run reached its {{minutes}}-minute duration limit.',
+  guardStateUnavailable:
+    'Skipped because Pelago could not check this task\u2019s pause status right now.',
+  costLedgerUnavailable:
+    'Skipped because Pelago could not check today\u2019s spending right now.'
 } as const
 
 export type AutomationRunFailureCode = keyof typeof AUTOMATION_RUN_FAILURE_COPY

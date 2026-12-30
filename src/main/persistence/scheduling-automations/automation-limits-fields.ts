@@ -5,6 +5,7 @@ import type {
   AutomationUpdateInput
 } from '../../../shared/automations/automation-definition'
 import {
+  assertValidAutomationLimits,
   normalizeOptionalPositiveMinutes,
   normalizeOptionalPositiveUsd
 } from '../../../shared/automations/automation-limits'
@@ -15,6 +16,7 @@ type StoredLimitFields = Pick<
 >
 
 export function storedAutomationLimitsForCreate(input: AutomationCreateInput): StoredLimitFields {
+  assertValidAutomationLimits(input as unknown as Record<string, unknown>)
   const maxRunCostUsd = normalizeOptionalPositiveUsd(input.maxRunCostUsd)
   const maxDailyCostUsd = normalizeOptionalPositiveUsd(input.maxDailyCostUsd)
   const maxRunDurationMinutes = normalizeOptionalPositiveMinutes(input.maxRunDurationMinutes)
@@ -30,6 +32,7 @@ export function applyAutomationLimitsPatch(
   target: Automation,
   updates: Partial<AutomationUpdateInput>
 ): void {
+  assertValidAutomationLimits(updates as unknown as Record<string, unknown>)
   if (Object.hasOwn(updates, 'maxRunCostUsd')) {
     const normalized = normalizeOptionalPositiveUsd(updates.maxRunCostUsd)
     if (normalized === null) {

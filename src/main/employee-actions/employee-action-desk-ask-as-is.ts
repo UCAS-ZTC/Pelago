@@ -1,14 +1,17 @@
 // Fallback "ask as is" proposal builders and external-read grant inference for non-Direct engines.
 import type { PelagoExternalReadGrant } from '../../shared/ztc-bots/pelago-governance-contract'
+import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import {
   inferExternalReadGrantForReadPaths,
   inferExternalReadGrantForShellCommand
 } from '../bots/owner-named-places/external-read-grant-infer'
+import { extractBrowserActionProposalFields } from '../pelago-direct/pelago-direct-browser-governance'
 import {
   buildShellGovernanceProposal,
   type ExecutionGovernanceDecision
 } from '../pelago-direct/pelago-direct-governance-policy'
 import type { DirectToolDispatchContext } from '../pelago-direct/pelago-direct-tool-dispatch-helpers'
+import { buildExecutionApprovalRequest } from '../pelago-direct/pelago-direct-tool-exec-proposal'
 import type { EmployeeActionRequest } from './employee-action'
 import type { EmployeeActionVerdict, EmployeeToolCall } from './employee-action-rules'
 
@@ -77,4 +80,53 @@ export async function resolveAskAsIsExternalReadGrant(
     ).catch(() => null)
   }
   return null
+}
+
+export async function buildAskAsIsApprovalSheet(input: {
+  verdict: AskAsIsVerdict
+  request: EmployeeActionRequest
+  ctx: DirectToolDispatchContext
+  governancePolicy: PelagoGovernancePolicy
+  pendingCall: (call: EmployeeToolCall) => { callId: string; name: string; argsJson: string }
+}) {
+  const { verdict, request, ctx, governancePolicy, pendingCall } = input
+  const { call, decision, server } = buildAskAsIsProposal(verdict, request.engine)
+  const externalReadGrant = await resolveAskAsIsExternalReadGrant(verdict, request, ctx)
+  const built = buildExecutionApprovalRequest({
+    call: pendingCall(call),
+    parsedArgs: call.args,
+    ctx,
+    actorBotId: ctx.botId,
+    decision,
+    governancePolicy,
+    mcpMeta: server
+      ? {
+          qualifiedName: call.tool,
+          serverName: server,
+          serverDigest: '',
+          rawToolName: call.tool,
+          displayToolName: call.tool,
+          description: '',
+          readOnlyHint: false,
+          destructiveHint: true,
+          irTool: { name: call.tool, description: '', inputSchema: { type: 'object' } }
+        }
+      : undefined,
+    resolvedFile: null,
+    preApprovalSnap: null,
+    preGitCheck: null,
+    precheckedVault: null,
+    server: null,
+    precheckedA2a: null,
+    browserFields: extractBrowserActionProposalFields('run_shell', {}, ctx.sessionId),
+    diffPreview: undefined,
+    matterScope: null,
+    externalReadGrant,
+    boundary: externalReadGrant ? 'outside_folder' : 'unclear',
+    ...(externalReadGrant ? { boundaryTarget: externalReadGrant.path } : {}),
+    boundaryDetail: externalReadGrant
+      ? { actionKind: 'outside_folder_read', target: externalReadGrant.path }
+      : { actionKind: 'unclear' }
+  })
+  return { call, decision, waitNotice: built.waitNotice, sheet: built.request }
 }

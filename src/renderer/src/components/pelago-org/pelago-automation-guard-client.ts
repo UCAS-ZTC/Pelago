@@ -13,7 +13,7 @@ export function resolveAutomationNeedsOwnerRpc(
 }
 
 export function pauseBotSchedulesTodayRpc(
-  params: { botId: string; dayKey?: string; sourceAutomationId?: string },
+  params: { botId: string; dayKey?: string; sourceAutomationId?: string; paused?: boolean },
   target: PelagoOrgRpcTarget = defaultTarget()
 ): Promise<{ botId: string; dayKey: string; paused: boolean }> {
   return callRuntimeRpc(target, 'automation.needsOwner.pauseBotToday', params)

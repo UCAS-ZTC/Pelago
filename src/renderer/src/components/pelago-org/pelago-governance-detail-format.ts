@@ -1,5 +1,6 @@
 // Pure detail-hint & shell workspace-change extractors for pelago-governance-format.ts.
 import type { Translate } from '@/i18n/use-translate'
+import { formatAutomationLimitsChangesList } from '../../../../shared/ztc-bots/pelago-automation-limits-approval-copy'
 import type { PelagoGovernanceAction } from '../../../../shared/ztc-bots/pelago-governance-contract'
 
 const QUOTED_TOKEN_RE = /"([^"\n]{1,64})"/
@@ -199,8 +200,11 @@ export function extractGovernanceDetailHint(
     }
     case 'company_tool.save':
       return cleanSnippet(readNestedObject(payload, 'draft')?.name) ?? target
-    case 'automation.limits.update':
-      return cleanSnippet(payload?.automationName) ?? extractQuotedName(strippedSummary) ?? target
+    case 'automation.limits.update': {
+      const name = cleanSnippet(payload?.automationName) ?? extractQuotedName(strippedSummary) ?? target
+      const detail = payload ? formatAutomationLimitsChangesList(payload, t) : null
+      return name && detail ? `${name} · ${detail}` : (name ?? detail)
+    }
     case 'approval.matter_request':
       return cleanSnippet(payload?.displayTarget, 72) ?? cleanSnippet(payload?.what, 72) ?? target
     case 'im.outbound_file_blocked': {

@@ -31,8 +31,15 @@ import {
   evaluateScheduledAutomationGuards,
   findLiveActiveAutomationRun,
   releaseActiveAutomationRunsForBot,
+  type AutomationGuardTriggerKind,
   type AutomationRunLivenessPorts
 } from './run-history/automation-run-limits-guard'
+import {
+  enqueueDeferredAutomationEvent,
+  replayPendingDeferredEvents,
+  type EventReplayGate
+} from './automation-deferred-events'
+import type { AutomationRunEvent } from '../../shared/automation-event-triggers'
 import {
   getActiveAutomationRunWatchdog,
   startAutomationRunWatchdog,
@@ -82,7 +89,8 @@ export class AutomationServiceLimitsAdapter {
   checkScheduledGuards(
     automation: Automation,
     now: number,
-    scheduledFor?: number
+    scheduledFor?: number,
+    trigger: AutomationGuardTriggerKind = 'scheduled'
   ): Promise<AutomationRunFailure | null> {
     return evaluateScheduledAutomationGuards({
       store: this.store,
@@ -91,9 +99,44 @@ export class AutomationServiceLimitsAdapter {
       ports: this.ports,
       now,
       scheduledFor,
+      trigger,
       isRunLaunching: (runId) => this.launchingRunIds.has(runId),
       hasTerminalObserver: this.hasTerminalObserver
     })
+  }
+
+  enqueueDeferredEvent(
+    automation: Automation,
+    event: AutomationRunEvent,
+    reason: string
+  ): Promise<boolean> {
+    return enqueueDeferredAutomationEvent(this.ports?.pelagoOrg, automation.id, event, reason)
+  }
+
+  replayDeferredEvents(
+    runForEvent: (
+      automationId: string,
+      event: AutomationRunEvent,
+      gate: EventReplayGate
+    ) => Promise<AutomationRun | null>,
+    automationId?: string
+  ): Promise<number> {
+    return replayPendingDeferredEvents({
+      store: this.store,
+      pelagoOrg: this.ports?.pelagoOrg,
+      checkEventGuards: (automation, now) =>
+        this.checkScheduledGuards(automation, now, undefined, 'event'),
+      runForEvent,
+      automationId
+    })
+  }
+
+  async postponeOnce(automation: Automation, nextBy: number): Promise<void> {
+    if (!automation.once) {
+      return
+    }
+    this.store.updateAutomation(automation.id, { once: { ...automation.once, by: nextBy } })
+    await this.store.flushPendingOrThrowAsync({ drainToStableGeneration: false, trackedOnly: true })
   }
 
   onRunDispatched(run: AutomationRun): void {
@@ -119,7 +162,9 @@ export class AutomationServiceLimitsAdapter {
       store: this.store,
       runs: this.runs,
       botId,
-      reason
+      reason,
+      cancelSession: this.watchdogDeps?.cancelSession,
+      pelagoOrg: this.ports?.pelagoOrg ?? this.watchdogDeps?.pelagoOrg
     })
   }
 }

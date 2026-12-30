@@ -1,10 +1,13 @@
-// Runtime adapter for Pelago Direct's native `run_result` tool (verifies active scheduled/event run).
-import type { Bot } from '../../shared/bot-types'
+// Runtime adapter for Pelago Direct's native `run_result` tool (verifies active scheduled/event run,
+// including external-trigger non-owner runs, and flags external-origin reports).
+import { botOfSession } from '../bots/bot-session-tabs'
+import { botTurnFor } from '../bots/bot-turn-for'
 import {
   findActiveAutomationRunBySession,
   recordVerifiedAutomationRunResult
 } from '../automations/run-history/automation-run-result-registry'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import type { PelagoDirectCollabCaller } from './pelago-direct-collab-types'
 import type { RecordCollabAutomationRunResultInput } from './pelago-direct-collab-tool-defs-automation'
 
 export function isCollabAutomationRunSession(
@@ -28,19 +31,40 @@ export function isCollabAutomationRunSession(
   return findActiveAutomationRunBySession(sessionId, runs, automations) !== null
 }
 
-export function recordCollabAutomationRunResult(
+export async function recordCollabAutomationRunResult(
   runtime: OrcaRuntimeService,
-  bot: Bot,
-  sessionId: string,
+  caller: PelagoDirectCollabCaller,
   input: RecordCollabAutomationRunResultInput
-): Record<string, unknown> {
+): Promise<Record<string, unknown>> {
+  runtime.bots.assertEnabled()
+  if (
+    runtime.lookAround.botOfLook(caller.sessionId) !== null ||
+    runtime.lookAround.botOfTidyUp(caller.sessionId) !== null
+  ) {
+    throw new Error('run_result is disabled in background look-around/tidy-up runs.')
+  }
+  const bot = runtime.bots.list().find((entry) => entry.id === caller.initialBotId) ?? null
+  if (!bot) {
+    throw new Error('Active company employee no longer exists.')
+  }
+  if (bot.paused) {
+    throw new Error('Paused company employees cannot report scheduled run outcomes.')
+  }
+  const sessionBot = botOfSession(runtime.bots, caller.sessionId)
+  if (!sessionBot || sessionBot.id !== bot.id) {
+    throw new Error('run_result can only run from the employee home session.')
+  }
+  const turnFor = await botTurnFor(runtime, caller.sessionId, {
+    verifiedSessionId: caller.sessionId
+  })
   return recordVerifiedAutomationRunResult(runtime, {
-    callerSessionId: sessionId,
+    callerSessionId: caller.sessionId,
     callerBotId: bot.id,
     result: input.result,
     summary: input.summary,
     needs: input.needs,
     deliverables: input.deliverables,
-    runId: input.runId
+    runId: input.runId,
+    fromExternalTrigger: turnFor !== 'owner'
   })
 }

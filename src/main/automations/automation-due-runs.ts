@@ -1,11 +1,11 @@
 // One scheduler tick: each automation whose time came, a wait at its deadline or expiry included.
 import type { Automation } from '../../shared/automations/automation-definition'
+import { deferOnceByOneDay } from '../../shared/automations/automation-limits'
 import { onceClaimed, onceDueAt, onceRunFinished } from '../../shared/automation-once'
 import { AutomationDispatchCancelledError } from './dispatch/automation-dispatch-cancelled-error'
 import { holdsForCatchUpSpacing } from './dispatch/catch-up-spacing'
 import { recordUnevaluableAutomation } from './dispatch/dispatch-refusal'
 import {
-  recordGuardSkip,
   runScheduledOccurrence,
   type AutomationTriggerRunContext
 } from './automation-trigger-runs'
@@ -122,9 +122,18 @@ export async function runOnceDue(
       return null
     }
     if (!refusal && ctx.checkScheduledGuards) {
-      const guardFailure = await ctx.checkScheduledGuards(automation, now)
+      // Overlap & needs_owner do not apply to one-shot tasks; bot pause / daily cap postpone by +1 day
+      // instead of writing a final skipped_unavailable row that would delete the reminder.
+      const guardFailure = await ctx.checkScheduledGuards(automation, now, undefined, 'once')
       if (guardFailure) {
-        await recordGuardSkip(ctx.runs, automation, dueAt, guardFailure)
+        if (
+          (guardFailure.errorCode === 'botPausedToday' ||
+            guardFailure.errorCode === 'dailyCostCapReached') &&
+          automation.once?.by !== undefined
+        ) {
+          const nextBy = deferOnceByOneDay(automation.once.by, automation.timezone)
+          await ctx.postponeOnce?.(automation, nextBy)
+        }
         return null
       }
     }

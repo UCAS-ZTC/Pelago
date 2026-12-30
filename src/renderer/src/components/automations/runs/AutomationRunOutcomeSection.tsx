@@ -1,4 +1,4 @@
-// Displays employee-reported outcome summary, owner action needed, deliverable chips, and own-login cost notice on Run Details.
+// Displays employee-reported outcome summary, active-today owner action banner, deliverable chips, and own-login cost notice on Run Details.
 import React, { useState } from 'react'
 import { AlertCircle, CheckCircle2, Info } from 'lucide-react'
 import { toast } from 'sonner'
@@ -6,21 +6,42 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { PelagoDeliverableFileChip } from '@/components/pelago-org/PelagoDeliverableFileChip'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { AutomationRun } from '../../../../../shared/automations/history/automation-run'
 import { formatOwnLoginCostNotice } from './automation-usage-model'
 
+const LOCAL_TARGET: RuntimeClientTarget = { kind: 'local' }
+
 export function AutomationRunOutcomeSection({
   run,
-  canOpenLocalFile = true
+  canOpenLocalFile = true,
+  hostTarget = LOCAL_TARGET,
+  isNeedsOwnerActiveToday = false
 }: {
   run: AutomationRun
   canOpenLocalFile?: boolean
+  /** Host that owns this automation run; defaults to local desktop runtime. */
+  hostTarget?: RuntimeClientTarget
+  /** True ONLY when this run's `needs_owner` pause is still active today (never for old/resolved runs). */
+  isNeedsOwnerActiveToday?: boolean
 }): React.JSX.Element | null {
   const t = useTranslate()
   const [resolving, setResolving] = useState(false)
   const [resolved, setResolved] = useState(false)
 
-  const hasNeeds = run.outcome === 'needs_owner' && Boolean(run.outcomeNeeds?.trim())
+  const rawNeeds = run.outcomeNeeds?.trim() ?? ''
+  const hasNeeds = run.outcome === 'needs_owner' && Boolean(rawNeeds)
+  const needsDisplay = hasNeeds
+    ? run.outcomeFromExternalTrigger
+      ? t(
+          'automations.outcome.externalRelayedNeeds',
+          'Employee relayed from external content: {{needs}}',
+          { needs: rawNeeds }
+        )
+      : rawNeeds
+    : ''
+  const showActiveBanner = hasNeeds && isNeedsOwnerActiveToday
+  const showHistoricalNeeds = hasNeeds && !isNeedsOwnerActiveToday
   const hasSummary = Boolean(run.outcomeSummary?.trim())
   const hasDeliverables = Boolean(run.deliverables && run.deliverables.length > 0)
   const isOwnLoginCost = run.usage?.unavailableReason === 'engine_own_login'
@@ -32,7 +53,7 @@ export function AutomationRunOutcomeSection({
   const handleResume = async (): Promise<void> => {
     setResolving(true)
     try {
-      await callRuntimeRpc({ kind: 'local' }, 'automation.needsOwner.resolve', {
+      await callRuntimeRpc(hostTarget, 'automation.needsOwner.resolve', {
         automationId: run.automationId
       })
       setResolved(true)
@@ -52,7 +73,7 @@ export function AutomationRunOutcomeSection({
 
   return (
     <div className="flex flex-col gap-2.5">
-      {hasNeeds ? (
+      {showActiveBanner ? (
         <div
           role="alert"
           data-automation-run-needs-owner=""
@@ -67,7 +88,7 @@ export function AutomationRunOutcomeSection({
               <div className="font-medium text-foreground">
                 {t('automations.outcome.needsOwnerBannerTitle', 'Waiting on you today')}
               </div>
-              <p className="mt-0.5 text-xs text-muted-foreground">{run.outcomeNeeds}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">{needsDisplay}</p>
             </div>
           </div>
           {!resolved ? (
@@ -89,11 +110,19 @@ export function AutomationRunOutcomeSection({
         </div>
       ) : null}
 
-      {hasSummary || hasDeliverables ? (
+      {hasSummary || showHistoricalNeeds || hasDeliverables ? (
         <div className="rounded-lg border border-border/60 bg-card/50 px-3.5 py-2.5 text-sm">
           {hasSummary ? (
             <p className="text-foreground" data-automation-run-outcome-summary="">
               {run.outcomeSummary}
+            </p>
+          ) : null}
+          {showHistoricalNeeds ? (
+            <p
+              className={hasSummary ? 'mt-1 text-xs text-muted-foreground' : 'text-xs text-muted-foreground'}
+              data-automation-run-needs-history=""
+            >
+              {needsDisplay}
             </p>
           ) : null}
           {hasDeliverables ? (

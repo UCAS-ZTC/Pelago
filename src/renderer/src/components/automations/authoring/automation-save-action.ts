@@ -16,6 +16,7 @@ import {
 } from './automation-draft-model'
 import { saveOrcaAutomation } from './automation-orca-save'
 import { botTargetError, saveBotAutomation } from './automation-bot-save'
+import { validateAutomationLimitsDraft } from './automation-limits-draft'
 import type { AutomationSaveContext } from './automation-save-context'
 
 /** Validates editor input then runs the Orca save transaction. */
@@ -42,6 +43,13 @@ export function createAutomationSaveAction(context: AutomationSaveContext) {
       draft.reuseSession !== draftAtOpen.reuseSession ||
       draft.workspaceMode !== draftAtOpen.workspaceMode
     const { hour, minute } = parseDraftTime(draft.time)
+    const limitErrors = validateAutomationLimitsDraft(draft, translate)
+    const firstLimitError =
+      limitErrors.maxRunCostUsd ?? limitErrors.maxDailyCostUsd ?? limitErrors.maxRunDurationMinutes
+    if (firstLimitError) {
+      toast.error(firstLimitError)
+      return
+    }
     const botTarget = draft.bot
     if (botTarget && !draft.prompt.trim()) {
       toast.error(translate('automations.botTarget.promptMissing', 'Enter what it should do.'))

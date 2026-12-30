@@ -18,7 +18,10 @@ import type { PelagoOrgHost } from '../../bots/pelago-org/pelago-org-host'
 
 export type AutomationRunWatchdogDeps = {
   /** Cancels a running chat session (main + descendant subrun sessions). */
-  cancelSession: (sessionId: string) => Promise<void>
+  cancelSession: (
+    sessionId: string,
+    options?: { runId?: string; isMainSession?: boolean }
+  ) => Promise<void>
   /** Persists the run failure with its cost/duration failure code & message. */
   markDispatchResult: (result: AutomationDispatchResult) => Promise<unknown>
   /** Optional owner notice when a run is stopped for exceeding its cap. */
@@ -41,12 +44,13 @@ export function getActiveAutomationRunWatchdog(runId: string): ActiveAutomationR
   return activeWatchdogs.get(runId) ?? null
 }
 
-/** Collects the run's chat session plus all child model subruns and delegated child sessions. */
+/** Collects the run's chat session plus child model subruns and delegations created within the run window. */
 export async function collectAutomationRunRelatedSessions(
   rootSessionId: string,
-  pelagoOrg?: Pick<PelagoOrgHost, 'listDelegations'>
+  pelagoOrg?: Pick<PelagoOrgHost, 'listDelegations'>,
+  options?: { sinceMs?: number; untilMs?: number }
 ): Promise<string[]> {
-  const sessions = new Set<string>(descendantSessionsOf(rootSessionId))
+  const sessions = new Set<string>(descendantSessionsOf(rootSessionId, options))
   if (!pelagoOrg) {
     return [...sessions]
   }
@@ -56,8 +60,14 @@ export async function collectAutomationRunRelatedSessions(
     while (added) {
       added = false
       for (const del of delegations) {
+        if (options?.sinceMs !== undefined && del.createdAt < options.sinceMs) {
+          continue
+        }
+        if (options?.untilMs !== undefined && del.createdAt > options.untilMs) {
+          continue
+        }
         if (del.issuerSessionId && sessions.has(del.issuerSessionId) && del.assigneeSessionId) {
-          for (const child of descendantSessionsOf(del.assigneeSessionId)) {
+          for (const child of descendantSessionsOf(del.assigneeSessionId, options)) {
             if (!sessions.has(child)) {
               sessions.add(child)
               added = true
@@ -122,9 +132,13 @@ export function startAutomationRunWatchdog(input: {
       console.warn('[automations] watchdog failed to mark limit breach', error)
     }
     if (sessionId) {
-      const related = await collectAutomationRunRelatedSessions(sessionId, deps.pelagoOrg)
+      const related = await collectAutomationRunRelatedSessions(sessionId, deps.pelagoOrg, {
+        sinceMs: startedAt - 1_000
+      })
       for (const sid of related) {
-        await deps.cancelSession(sid).catch(() => {})
+        await deps
+          .cancelSession(sid, { runId: run.id, isMainSession: sid === sessionId })
+          .catch(() => {})
       }
     }
     deps.notifyOwner?.({ bot, automation, failure, sessionId })
@@ -140,7 +154,9 @@ export function startAutomationRunWatchdog(input: {
     }
     checkingCost = true
     try {
-      const related = await collectAutomationRunRelatedSessions(sessionId, deps.pelagoOrg)
+      const related = await collectAutomationRunRelatedSessions(sessionId, deps.pelagoOrg, {
+        sinceMs: startedAt - 1_000
+      })
       const readSpend =
         deps.readSessionsSpendUsd ??
         ((ids: readonly string[], sinceMs: number) =>
@@ -169,7 +185,10 @@ export function startAutomationRunWatchdog(input: {
       if (disposed || tripped) {
         return
       }
-      if (event.sessionId === sessionId || descendantSessionsOf(sessionId).includes(event.sessionId)) {
+      if (
+        event.sessionId === sessionId ||
+        descendantSessionsOf(sessionId, { sinceMs: startedAt - 1_000 }).includes(event.sessionId)
+      ) {
         void checkCostCap()
         return
       }

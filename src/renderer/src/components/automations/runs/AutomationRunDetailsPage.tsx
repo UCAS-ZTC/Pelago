@@ -29,6 +29,7 @@ import {
 import { AutomationRunStatusLabel } from './AutomationRunStatusDot'
 import { AutomationOutcomeBadge } from './AutomationOutcomeBadge'
 import { AutomationRunOutcomeSection } from './AutomationRunOutcomeSection'
+import { useAutomationNeedsOwnerActiveToday } from './use-automation-needs-owner-active'
 import { AutomationRunRerunButton } from './AutomationRunRerunButton'
 import {
   formatAutomationCost,
@@ -88,6 +89,12 @@ export function AutomationRunDetailsPage({
   const intlLocale = useIntlLocale()
   const full = useFullAutomationRun(listedRun, history)
   const run = full.run
+  const { hostTarget, isNeedsOwnerActiveToday } = useAutomationNeedsOwnerActiveToday(
+    run,
+    automation?.timezone,
+    history.authority,
+    relativeNow
+  )
   const stopped = wasRunStopped(run)
   const failed = run.status === 'dispatch_failed' && !stopped
   // Why: the detail's Last run shows when a run started; when that differs from its slot, say both.
@@ -324,7 +331,12 @@ export function AutomationRunDetailsPage({
             onReview={reviewContent ? () => onReviewSetup(reviewContent) : undefined}
           />
         ) : null}
-        <AutomationRunOutcomeSection run={run} />
+        <AutomationRunOutcomeSection
+          run={run}
+          canOpenLocalFile={hostTarget.kind === 'local'}
+          hostTarget={hostTarget}
+          isNeedsOwnerActiveToday={isNeedsOwnerActiveToday}
+        />
         {needsCredentials ? (
           <div
             role="alert"

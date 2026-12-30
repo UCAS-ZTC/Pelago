@@ -61,17 +61,17 @@ describe('pelago-org.sqlite v6 -> v7 migration & legacy record compatibility', (
     ).toBeUndefined()
     checkV6.close()
 
-    // 2. Open with PelagoOrgStore (v7) -> transactional upgrade.
+    // 2. Open with PelagoOrgStore (v8) -> transactional upgrade.
     const store = PelagoOrgStore.open(dbPath)
     try {
-      expect(PELAGO_ORG_SCHEMA_VERSION).toBe(7)
+      expect(PELAGO_ORG_SCHEMA_VERSION).toBe(8)
       expect(store.isReadOnly).toBe(false)
 
       // All v6 rows survived intact.
       expect(store.getAudit('A-v6-1')?.summary).toBe('Legacy v6 audit')
       expect(store.getProposal('P-v6-1')?.summary).toBe('Legacy v6 proposal')
 
-      // New v7 tables work end-to-end.
+      // New v7/v8 tables and columns work end-to-end.
       const inserted = store.upsertAutomationGuard({
         automationId: 'auto-1',
         dayKey: '2026-12-30',
@@ -81,12 +81,25 @@ describe('pelago-org.sqlite v6 -> v7 migration & legacy record compatibility', (
         sessionId: 'sess-1',
         summary: 'Needs approval',
         needs: 'Confirm refund',
+        fromExternalTrigger: true,
         claimNotification: true
       })
       expect(inserted.shouldNotify).toBe(true)
-      expect(store.getAutomationGuard('auto-1', '2026-12-30', 'needs_owner')?.needs).toBe(
-        'Confirm refund'
-      )
+      const fetchedGuard = store.getAutomationGuard('auto-1', '2026-12-30', 'needs_owner')
+      expect(fetchedGuard?.needs).toBe('Confirm refund')
+      expect(fetchedGuard?.fromExternalTrigger).toBe(true)
+
+      const enq = store.enqueueDeferredAutomationEvent({
+        automationId: 'auto-1',
+        eventKey: 'evt-1',
+        eventJson: JSON.stringify({ key: 'evt-1' }),
+        reason: 'needsOwnerPausedToday'
+      })
+      expect(enq.enqueued).toBe(true)
+      const pending = store.listPendingDeferredAutomationEvents('auto-1')
+      expect(pending).toHaveLength(1)
+      expect(store.markDeferredAutomationEventReplayed(pending[0]!.id)).toBe(true)
+      expect(store.listPendingDeferredAutomationEvents('auto-1')).toHaveLength(0)
 
       const botPause = store.setBotDailySchedulePause('bot-1', '2026-12-30', true, 'auto-1')
       expect(botPause.paused).toBe(true)
@@ -102,9 +115,78 @@ describe('pelago-org.sqlite v6 -> v7 migration & legacy record compatibility', (
       store.dispose()
     }
 
-    // 3. Verify PRAGMA user_version = 7 and zero foreign key violations.
+    // 3. Verify PRAGMA user_version = 8 and zero foreign key violations.
     const verify = new SyncDatabase(dbPath)
-    expect(verify.pragma('user_version', { simple: true })).toBe(7)
+    expect(verify.pragma('user_version', { simple: true })).toBe(8)
+    expect(verify.pragma('foreign_key_check')).toEqual([])
+    verify.close()
+  })
+
+  it('migrates an authentic v7 pelago-org.sqlite to v8 adding from_external_trigger and deferred events table', () => {
+    const dbPath = join(dir, 'pelago-org-v7.sqlite')
+    const v7 = openWalDatabase({
+      path: dbPath,
+      schemaVersion: 7,
+      migrate: (conn) => {
+        conn.exec(PELAGO_ORG_SCHEMA)
+        conn.exec(PELAGO_DEPARTMENTS_SCHEMA)
+        ensurePelagoDelegationColumnMigrations(conn, 5)
+        ensureProposalMigrations(conn)
+        ensureDepartmentAndGroupMetaMigrations(conn)
+        ensureStandingPermissionMigrations(conn)
+        conn.exec(`
+          CREATE TABLE IF NOT EXISTS pelago_automation_guards (
+            automation_id TEXT NOT NULL,
+            day_key TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            bot_id TEXT,
+            run_id TEXT,
+            session_id TEXT,
+            summary TEXT,
+            needs TEXT,
+            notified_at INTEGER,
+            resolved_at INTEGER,
+            resolved_by TEXT,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL,
+            PRIMARY KEY (automation_id, day_key, kind)
+          );
+          CREATE TABLE IF NOT EXISTS pelago_bot_daily_schedule_pauses (
+            bot_id TEXT NOT NULL,
+            day_key TEXT NOT NULL,
+            source_automation_id TEXT,
+            created_at INTEGER NOT NULL,
+            PRIMARY KEY (bot_id, day_key)
+          );
+        `)
+      }
+    })
+    v7.prepare(
+      `INSERT INTO pelago_automation_guards
+       (automation_id, day_key, kind, bot_id, run_id, session_id, summary, needs, notified_at, resolved_at, resolved_by, created_at, updated_at)
+       VALUES ('auto-v7', '2026-12-30', 'needs_owner', 'bot-1', 'run-1', 'sess-1', 'V7 summary', 'V7 needs', 1000, NULL, NULL, 1000, 1000)`
+    ).run()
+    v7.close()
+
+    const store = PelagoOrgStore.open(dbPath)
+    try {
+      const legacy = store.getAutomationGuard('auto-v7', '2026-12-30', 'needs_owner')
+      expect(legacy?.needs).toBe('V7 needs')
+      expect(legacy?.fromExternalTrigger).toBeUndefined()
+      expect(
+        store.enqueueDeferredAutomationEvent({
+          automationId: 'auto-v7',
+          eventKey: 'evt-v7-1',
+          eventJson: '{"key":"evt-v7-1"}',
+          reason: 'needsOwnerPausedToday'
+        }).enqueued
+      ).toBe(true)
+      expect(store.listPendingDeferredAutomationEvents('auto-v7')).toHaveLength(1)
+    } finally {
+      store.dispose()
+    }
+    const verify = new SyncDatabase(dbPath)
+    expect(verify.pragma('user_version', { simple: true })).toBe(8)
     expect(verify.pragma('foreign_key_check')).toEqual([])
     verify.close()
   })

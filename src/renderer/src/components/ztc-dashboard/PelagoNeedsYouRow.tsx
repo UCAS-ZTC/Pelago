@@ -63,6 +63,7 @@ export function PelagoNeedsYouRow({
   onReviewCodeDelivery,
   onResolveAutomationNeedsOwner,
   onPauseBotSchedulesToday,
+  onResumeBotSchedulesToday,
   onSnoozeItem,
   onSettleItem
 }: {
@@ -92,6 +93,7 @@ export function PelagoNeedsYouRow({
   onReviewCodeDelivery?: (codeDelivery: PelagoCodeDeliverySummary, assigneeBotId: string) => void
   onResolveAutomationNeedsOwner?: (automationId: string) => void
   onPauseBotSchedulesToday?: (botId: string, dayKey: string, sourceAutomationId: string) => void
+  onResumeBotSchedulesToday?: (botId: string, dayKey: string) => void
   onSnoozeItem?: (item: PelagoNeedsYouItem) => void
   onSettleItem?: (item: PelagoNeedsYouItem) => void
 }): React.JSX.Element {
@@ -351,6 +353,7 @@ export function PelagoNeedsYouRow({
             busy={busy}
             onResolve={onResolveAutomationNeedsOwner}
             onPauseBotToday={onPauseBotSchedulesToday}
+            onResumeBotToday={onResumeBotSchedulesToday}
           />
         ) : (
           <Button type="button" size="xs" variant="outline" onClick={onActivate}>

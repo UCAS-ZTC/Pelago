@@ -36,7 +36,12 @@ function normalizeDeliverables(
 
 type OutcomeFields = Pick<
   AutomationRun,
-  'outcome' | 'outcomeSummary' | 'outcomeNeeds' | 'deliverables' | 'outcomeFollowupSent'
+  | 'outcome'
+  | 'outcomeSummary'
+  | 'outcomeNeeds'
+  | 'deliverables'
+  | 'outcomeFollowupSent'
+  | 'outcomeFromExternalTrigger'
 >
 
 /** Preserves already-recorded outcome fields across follow-up writes such as usage attribution. */
@@ -63,12 +68,15 @@ export function mergeAutomationRunOutcomeFields(
     ? normalizeDeliverables(result.deliverables)
     : current.deliverables
   const outcomeFollowupSent = result.outcomeFollowupSent ?? current.outcomeFollowupSent
+  const outcomeFromExternalTrigger =
+    result.outcomeFromExternalTrigger ?? current.outcomeFromExternalTrigger
 
   return {
     ...(outcome !== undefined ? { outcome } : {}),
     ...(outcomeSummary !== undefined && outcomeSummary !== null ? { outcomeSummary } : {}),
     ...(outcomeNeeds !== undefined && outcomeNeeds !== null ? { outcomeNeeds } : {}),
     ...(deliverables && deliverables.length > 0 ? { deliverables } : {}),
-    ...(outcomeFollowupSent ? { outcomeFollowupSent: true as const } : {})
+    ...(outcomeFollowupSent ? { outcomeFollowupSent: true as const } : {}),
+    ...(outcomeFromExternalTrigger ? { outcomeFromExternalTrigger: true as const } : {})
   }
 }

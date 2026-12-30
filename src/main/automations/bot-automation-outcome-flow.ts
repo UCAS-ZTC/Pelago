@@ -41,6 +41,7 @@ export type BotAutomationOutcomeHooks = {
     sessionId: string
     summary: string
     needs: string
+    fromExternalTrigger?: boolean
   }) => Promise<void>
 }
 
@@ -81,6 +82,7 @@ export async function settleBotAutomationOutcome(input: {
     outcomeNeeds?: string
     deliverables?: { name: string; path: string }[]
     outcomeFollowupSent?: true
+    outcomeFromExternalTrigger?: boolean
   }) => Promise<BotRunCompletion>
 }): Promise<BotRunCompletion> {
   const { hooks, automation, run, bot, sessionId, startedAt, ended } = input
@@ -126,6 +128,7 @@ export async function settleBotAutomationOutcome(input: {
   const outcome: AutomationRunOutcome = finalRecorded?.outcome ?? 'not_said'
   const outcomeSummary = finalRecorded?.summary
   const outcomeNeeds = finalRecorded?.needs
+  const fromExternalTrigger = Boolean(finalRecorded?.fromExternalTrigger)
   const deliverables = hooks.collectDeliverables
     ? await hooks.collectDeliverables({
         botId: bot.id,
@@ -140,7 +143,8 @@ export async function settleBotAutomationOutcome(input: {
     ...(outcomeSummary ? { outcomeSummary } : {}),
     ...(outcomeNeeds ? { outcomeNeeds } : {}),
     ...(deliverables.length > 0 ? { deliverables } : {}),
-    ...(followupSent ? { outcomeFollowupSent: true } : {})
+    ...(followupSent ? { outcomeFollowupSent: true } : {}),
+    ...(fromExternalTrigger ? { outcomeFromExternalTrigger: true } : {})
   })
 
   if (delivered.status === 'completed' && outcome === 'needs_owner' && hooks.onNeedsOwner) {
@@ -151,7 +155,8 @@ export async function settleBotAutomationOutcome(input: {
         bot,
         sessionId,
         summary: outcomeSummary ?? ended.message.trim().slice(0, 300),
-        needs: outcomeNeeds ?? outcomeSummary ?? ended.message.trim().slice(0, 300)
+        needs: outcomeNeeds ?? outcomeSummary ?? ended.message.trim().slice(0, 300),
+        fromExternalTrigger
       })
       .catch((error: unknown) =>
         console.warn('[automations] failed to persist needs_owner guard:', error)
@@ -166,7 +171,8 @@ export async function settleBotAutomationOutcome(input: {
           ...(outcomeSummary ? { outcomeSummary } : {}),
           ...(outcomeNeeds ? { outcomeNeeds } : {}),
           ...(deliverables.length > 0 ? { deliverables } : {}),
-          ...(followupSent ? { outcomeFollowupSent: true as const } : {})
+          ...(followupSent ? { outcomeFollowupSent: true as const } : {}),
+          ...(fromExternalTrigger ? { outcomeFromExternalTrigger: true as const } : {})
         }
       : {})
   }
@@ -179,7 +185,7 @@ export function createRuntimeAutomationOutcomeHooks(
   return {
     enabled: true,
     collectDeliverables: (input) => collectAutomationRunDeliverables(runtime, input),
-    onNeedsOwner: async ({ automation, run, bot, sessionId, summary, needs }) => {
+    onNeedsOwner: async ({ automation, run, bot, sessionId, summary, needs, fromExternalTrigger }) => {
       const dayKey = automationDayKey(automation.timezone, Date.now())
       const res = await runtime.pelagoOrg.automationGuards.upsert({
         automationId: automation.id,
@@ -190,13 +196,17 @@ export function createRuntimeAutomationOutcomeHooks(
         sessionId,
         summary,
         needs,
+        ...(fromExternalTrigger ? { fromExternalTrigger: true } : {}),
         claimNotification: true
       })
       if (res.shouldNotify) {
+        const body = fromExternalTrigger
+          ? `Relayed by ${bot.name} from external content: ${needs}`
+          : needs
         notice.notify({
           id: `automation-needs-owner:${automation.id}:${dayKey}`,
           title: `${bot.name} · ${automation.name}`,
-          body: needs,
+          body,
           worktreeId: folderWorkspaceKey(bot.folderWorkspaceId),
           ...(sessionId ? { paneKey: chatPaneKey(sessionId) } : {})
         })
@@ -228,6 +238,7 @@ export function runBotAutomationWatch(input: {
       outcomeNeeds?: string
       deliverables?: { name: string; path: string }[]
       outcomeFollowupSent?: true
+      outcomeFromExternalTrigger?: boolean
     }
   ) => Promise<BotRunCompletion>
   withdrawnError: () => string
@@ -238,7 +249,9 @@ export function runBotAutomationWatch(input: {
     automationName: input.automation.name,
     botId: input.bot.id,
     sessionId: input.send.sessionId,
-    startedAt: input.now
+    startedAt: input.now,
+    clientMessageId: input.send.clientMessageId,
+    fingerprint: input.send.fingerprint
   })
   return input.turns
     .next(input.send)

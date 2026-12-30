@@ -11,6 +11,7 @@ import {
   formatApprovalFourLines,
   type PelagoApprovalSheetLines
 } from '../../../../shared/ztc-bots/pelago-approval-boundary-copy'
+import { isAutomationLimitsPayload } from '../../../../shared/ztc-bots/pelago-automation-limits-approval-copy'
 import {
   parsePelagoApprovalPayload,
   type PelagoApprovalRequestInput
@@ -64,6 +65,16 @@ export function approvalBoundaryHeadline(
   t: Translate
 ): string | null {
   const payload = parsePelagoApprovalPayload(proposal.payloadJson)
+  if (payload && isAutomationLimitsPayload(payload)) {
+    const task = typeof payload.automationName === 'string' ? payload.automationName.trim() : ''
+    if (task) {
+      return t(
+        'ztc.org.approvalLimits.headline',
+        '{{actor}} asks to relax limits on "{{task}}"',
+        { actor, task }
+      )
+    }
+  }
   const boundary = readPelagoApprovalBoundary(payload)
   if (boundary) {
     return t(`ztc.org.boundaryAsk.${boundary}`, PELAGO_BOUNDARY_HEADLINE_COPY[boundary], { actor })

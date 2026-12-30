@@ -1,10 +1,14 @@
-// Pure draft <-> persistence conversion helpers for automation cost/duration/overlap limits.
+// Pure draft <-> persistence conversion and strict validation helpers for automation limits.
 import type {
   Automation,
   AutomationCreateInput,
   AutomationUpdateInput
 } from '../../../../../shared/automations/automation-definition'
-import { isAutomationOverlapPrevented } from '../../../../../shared/automations/automation-limits'
+import {
+  isAutomationOverlapPrevented,
+  MAX_AUTOMATION_COST_CAP_USD,
+  MAX_AUTOMATION_RUN_DURATION_MINUTES
+} from '../../../../../shared/automations/automation-limits'
 
 export type AutomationLimitsDraftFields = {
   maxRunCostUsd: string
@@ -12,6 +16,14 @@ export type AutomationLimitsDraftFields = {
   maxRunDurationMinutes: string
   preventOverlap: boolean
 }
+
+export type AutomationLimitsValidationErrors = {
+  maxRunCostUsd?: string
+  maxDailyCostUsd?: string
+  maxRunDurationMinutes?: string
+}
+
+type LimitTranslateFn = (key: string, defaultValue: string) => string
 
 export const DEFAULT_AUTOMATION_LIMITS_DRAFT: AutomationLimitsDraftFields = {
   maxRunCostUsd: '',
@@ -34,22 +46,79 @@ export function buildAutomationLimitsDraft(automation: Automation): AutomationLi
   }
 }
 
+function isValidOptionalUsdString(raw: string): boolean {
+  const trimmed = raw.trim()
+  if (!trimmed) {
+    return true
+  }
+  const n = Number(trimmed)
+  return Number.isFinite(n) && n > 0 && n <= MAX_AUTOMATION_COST_CAP_USD
+}
+
+function isValidOptionalDurationString(raw: string): boolean {
+  const trimmed = raw.trim()
+  if (!trimmed) {
+    return true
+  }
+  if (!/^\d+$/.test(trimmed)) {
+    return false
+  }
+  const n = Number(trimmed)
+  return Number.isInteger(n) && n >= 1 && n <= MAX_AUTOMATION_RUN_DURATION_MINUTES
+}
+
+const fallbackTranslate: LimitTranslateFn = (_key, defaultValue) => defaultValue
+
+export function validateAutomationLimitsDraft(
+  draft: Partial<AutomationLimitsDraftFields>,
+  t: LimitTranslateFn = fallbackTranslate
+): AutomationLimitsValidationErrors {
+  const errors: AutomationLimitsValidationErrors = {}
+  const invalidCost = t(
+    'automations.limits.invalidCost',
+    'Enter an amount greater than 0 and up to $10,000.'
+  )
+  const invalidDuration = t(
+    'automations.limits.invalidDuration',
+    'Enter a whole number of minutes between 1 and 1,440.'
+  )
+  if (!isValidOptionalUsdString(draft.maxRunCostUsd ?? '')) {
+    errors.maxRunCostUsd = invalidCost
+  }
+  if (!isValidOptionalUsdString(draft.maxDailyCostUsd ?? '')) {
+    errors.maxDailyCostUsd = invalidCost
+  }
+  if (!isValidOptionalDurationString(draft.maxRunDurationMinutes ?? '')) {
+    errors.maxRunDurationMinutes = invalidDuration
+  }
+  return errors
+}
+
+export function hasInvalidAutomationLimitsDraft(
+  draft: Partial<AutomationLimitsDraftFields>
+): boolean {
+  const errors = validateAutomationLimitsDraft(draft)
+  return Boolean(errors.maxRunCostUsd || errors.maxDailyCostUsd || errors.maxRunDurationMinutes)
+}
+
 function parsePositiveFloat(raw: string): number | null {
   const trimmed = raw.trim()
   if (!trimmed) {
     return null
   }
   const n = Number(trimmed)
-  return Number.isFinite(n) && n > 0 ? Math.round(n * 10_000) / 10_000 : null
+  return Number.isFinite(n) && n > 0 && n <= MAX_AUTOMATION_COST_CAP_USD
+    ? Math.round(n * 10_000) / 10_000
+    : null
 }
 
 function parsePositiveInt(raw: string): number | null {
   const trimmed = raw.trim()
-  if (!trimmed) {
+  if (!trimmed || !/^\d+$/.test(trimmed)) {
     return null
   }
   const n = Number(trimmed)
-  return Number.isFinite(n) && n > 0 ? Math.max(1, Math.round(n)) : null
+  return Number.isInteger(n) && n >= 1 && n <= MAX_AUTOMATION_RUN_DURATION_MINUTES ? n : null
 }
 
 export function buildAutomationLimitsCreateFields(

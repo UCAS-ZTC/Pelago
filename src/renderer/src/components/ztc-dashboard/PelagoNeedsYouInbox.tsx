@@ -88,6 +88,7 @@ export function PelagoNeedsYouInbox({
     resolveCliAsk,
     resolveAutomationNeedsOwner,
     pauseBotSchedulesToday,
+    resumeBotSchedulesToday,
     reviewCodeDelivery
   } = usePelagoNeedsYouOrgActions({ hostId, orgState, target, onRefreshOrg })
 
@@ -290,6 +291,9 @@ export function PelagoNeedsYouInbox({
             }
             onPauseBotSchedulesToday={(botId, dayKey, sourceAutomationId) =>
               void pauseBotSchedulesToday(botId, dayKey, sourceAutomationId)
+            }
+            onResumeBotSchedulesToday={(botId, dayKey) =>
+              void resumeBotSchedulesToday(botId, dayKey)
             }
             onSnoozeItem={(targetItem) => void snoozeItem(targetItem)}
             onSettleItem={settleSingleItem}

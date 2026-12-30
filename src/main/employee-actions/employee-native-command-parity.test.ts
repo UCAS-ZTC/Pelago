@@ -329,12 +329,20 @@ describe('shared PELAGO_NATIVE_TOOL_COMMANDS table parity', () => {
     )
   })
 
-  it('refuses or never auto-allows every pair during externally triggered turns (actsForOwner=false)', async () => {
+  it('refuses or never auto-allows every pair during externally triggered turns (actsForOwner=false), except run_result reporting', async () => {
     bench.setOwner(false)
     for (const policy of POLICIES) {
       bench.setPolicy(policy)
       for (const [nativeTool, sample] of Object.entries(SAMPLES)) {
         const command = sample.cliCommand(bench.home)
+        if (nativeTool === 'run_result') {
+          expect(await bench.askDirect(nativeTool, sample.nativeArgs), `direct ext ${policy} ${nativeTool}`).toBe(
+            'runs'
+          )
+          expect(await runAgy(command), `agy ext ${policy} ${nativeTool}`).toBe('runs')
+          expect(await runCodex(command), `codex ext ${policy} ${nativeTool}`).toBe('runs')
+          continue
+        }
         expect(await bench.askDirect(nativeTool, sample.nativeArgs), `direct ext ${policy} ${nativeTool}`).toBe(
           'refused'
         )

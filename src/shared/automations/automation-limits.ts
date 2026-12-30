@@ -259,3 +259,11 @@ export function evaluateAutomationLimitChange(
   }
   return { kind: 'none', loosenedFields: [], tightenedFields: [], summary: '' }
 }
+
+export {
+  assertValidAutomationLimits,
+  deferOnceByOneDay,
+  isAutomationLimitField,
+  splitAutomationLimitUpdates,
+  type AutomationLimitFieldChange
+} from './automation-limits-policy'

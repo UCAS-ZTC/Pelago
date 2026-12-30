@@ -205,7 +205,10 @@ export async function runAutomationLaunch<Target extends RunTarget>(
             ...(completion.deliverables !== undefined
               ? { deliverables: completion.deliverables }
               : {}),
-            ...(completion.outcomeFollowupSent ? { outcomeFollowupSent: true as const } : {})
+            ...(completion.outcomeFollowupSent ? { outcomeFollowupSent: true as const } : {}),
+            ...(completion.outcomeFromExternalTrigger
+              ? { outcomeFromExternalTrigger: true as const }
+              : {})
           }),
         (error) =>
           ctx.markDispatchResult({

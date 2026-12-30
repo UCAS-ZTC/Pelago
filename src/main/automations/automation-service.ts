@@ -1,5 +1,4 @@
 import type { AutomationUsageClient } from '../../shared/backend/backend-service-contract'
-import { AutomationDispatchCancelledError } from './dispatch/automation-dispatch-cancelled-error'
 import type { Store } from '../persistence/loading-store/store'
 import type {
   AutomationDispatchResult,
@@ -38,12 +37,14 @@ import type { AutomationServiceOptions } from './automation-service-options'
 import {
   AutomationServiceLimitsAdapter,
   commitAutomationDispatchResult,
-  describeServiceScheduledRefusal,
   dispatchAutomationRequest,
   executeAutomationDuePass,
-  recordFailedAutomationLaunch,
   recordRefusedAutomationById
 } from './automation-service-limits-adapter'
+import {
+  buildServiceTriggerRunContext,
+  launchAutomationRunInLane
+} from './automation-deferred-events'
 
 const DEFAULT_TICK_MS = 60 * 1000
 
@@ -167,6 +168,13 @@ export class AutomationService {
     return this.limits.releaseActiveRunsForBot(botId, reason)
   }
 
+  replayDeferredEvents(automationId?: string): Promise<number> {
+    return this.limits.replayDeferredEvents(
+      (id, event, gate) => this.runForEvent(id, event, gate),
+      automationId
+    )
+  }
+
   /** Detached so due runs start together; every failure after createRun settles the row. */
   private launchInLane(
     automation: Automation,
@@ -175,29 +183,15 @@ export class AutomationService {
     generation: number,
     afterCreate?: () => Promise<unknown>
   ): void {
-    this.limits.markRunLaunching(run.id)
-    void (async () => {
-      try {
-        // A blocked lane must not defer the schedule advance.
-        await afterCreate?.()
-        await this.requestDispatch(automation, run, target, generation)
-      } finally {
-        this.limits.unmarkRunLaunching(run.id)
-      }
-    })()
-      .catch((error: unknown) =>
-        recordFailedAutomationLaunch({
-          store: this.store,
-          run,
-          active: !this.stopped && generation === this.dispatchGeneration,
-          error,
-          isCancelledError: (err) => err instanceof AutomationDispatchCancelledError,
-          markDispatchResult: (result) => this.markDispatchResult(result)
-        })
-      )
-      .catch((writeError: unknown) =>
-        console.error('[automations] could not record a failed launch', writeError)
-      )
+    launchAutomationRunInLane({
+      store: this.store,
+      limits: this.limits,
+      run,
+      isActive: () => !this.stopped && generation === this.dispatchGeneration,
+      afterCreate,
+      dispatch: () => this.requestDispatch(automation, run, target, generation),
+      markDispatchResult: (result) => this.markDispatchResult(result)
+    })
   }
 
   /** One run per source event; null when the automation no longer takes it (removed, paused, trigger gone). */
@@ -255,33 +249,31 @@ export class AutomationService {
         isActive: () => !this.stopped && generation === this.dispatchGeneration,
         alert: (automation) => this.onRunNotLaunched?.(automation)
       })
+      if (!this.stopped && generation === this.dispatchGeneration) {
+        await this.replayDeferredEvents().catch(() => 0)
+      }
     }).catch((error: unknown) => console.error('[automations] scheduler pass failed', error))
   }
 
   /** Captures the dispatch generation, so a stop() while it waits cancels the launch. */
   private triggerRunContext(wakeGateDelayMs = 0): AutomationTriggerRunContext {
     const generation = this.dispatchGeneration
-    return {
+    return buildServiceTriggerRunContext({
       store: this.store,
       runs: this.runs,
+      limits: this.limits,
       wakeGateDelayMs,
+      hasRepoLauncher: Boolean(this.availableLauncher()),
+      hasBotDispatcher: Boolean(this.botDispatcher),
+      once: this.once,
       inLane: (automationId, operation) => this.runInAutomationLane(automationId, operation),
-      describeRefusal: (target) =>
-        describeServiceScheduledRefusal({
-          store: this.store,
-          hasRepoLauncher: Boolean(this.availableLauncher()),
-          hasBotDispatcher: Boolean(this.botDispatcher),
-          target
-        }),
-      checkScheduledGuards: (automation, now, scheduledFor) =>
-        this.limits.checkScheduledGuards(automation, now, scheduledFor),
       resolveTarget: (automation) => this.resolveTarget(automation),
       dispatch: (automation, run, target) =>
         this.requestDispatch(automation, run, target, generation),
       launch: (automation, run, target, afterCreate) =>
         this.launchInLane(automation, run, target, generation, afterCreate),
-      once: this.once
-    }
+      onDefinitionChanged: () => this.publishAutomationsChanged({ reason: 'definition' })
+    })
   }
 
   private resolveTarget(automation: Automation): AutomationRunTargetResult {

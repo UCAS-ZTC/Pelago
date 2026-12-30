@@ -96,6 +96,14 @@ export function listAutomationRunsPage(
   return paginateAutomationRuns(listAutomationRuns(state, automationId), limit, cursor)
 }
 
+const DEFERRED_GUARD_SKIP_CODES = new Set([
+  'needsOwnerPausedToday',
+  'botPausedToday',
+  'dailyCostCapReached',
+  'guardStateUnavailable',
+  'costLedgerUnavailable'
+])
+
 export function createAutomationRun(
   operations: AutomationRunOperations,
   automation: Automation,
@@ -106,11 +114,19 @@ export function createAutomationRun(
   id: string = randomUUID()
 ): AutomationRun {
   // An event run is keyed by its source event; others by their occurrence.
+  // Deferred-guard skip rows must not block a subsequent replay run for the same event key.
   const existing = (operations.state.automationRuns ?? []).find(
     (run) =>
       run.automationId === automation.id &&
       (trigger === 'event'
-        ? run.trigger === 'event' && event !== undefined && runHasEvent(run, event.key)
+        ? run.trigger === 'event' &&
+          event !== undefined &&
+          runHasEvent(run, event.key) &&
+          !(
+            run.status === 'skipped_unavailable' &&
+            typeof run.errorCode === 'string' &&
+            DEFERRED_GUARD_SKIP_CODES.has(run.errorCode)
+          )
         : run.trigger !== 'event' && run.scheduledFor === scheduledFor)
   )
   if (existing) {

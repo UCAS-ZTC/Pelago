@@ -34,11 +34,7 @@ export const AUTOMATION_OUTCOME_METHODS = [
       const turnFor = await botTurnFor(context.runtime, resolved.verifiedSessionId, {
         verifiedSessionId: resolved.verifiedSessionId
       })
-      if (turnFor !== 'owner') {
-        throw new InvalidArgumentError(
-          'run-result requires an owner-acting turn and is blocked on external triggers.'
-        )
-      }
+      const fromExternalTrigger = turnFor !== 'owner'
       try {
         return recordVerifiedAutomationRunResult(context.runtime, {
           callerSessionId: resolved.verifiedSessionId,
@@ -47,7 +43,8 @@ export const AUTOMATION_OUTCOME_METHODS = [
           summary: params.summary,
           needs: params.needs,
           deliverables: params.deliverables,
-          runId: params.runId
+          runId: params.runId,
+          fromExternalTrigger
         })
       } catch (error) {
         throw new InvalidArgumentError(error instanceof Error ? error.message : String(error))
@@ -66,6 +63,7 @@ export const AUTOMATION_OUTCOME_METHODS = [
         resolvedBy: 'owner_button'
       })
       context.runtime.notifyAutomationsChanged({ reason: 'run' })
+      void context.runtime.replayDeferredAutomationEvents?.(params.automationId).catch(() => {})
       return { automationId: params.automationId, resolved: resolvedCount > 0, count: resolvedCount }
     }
   }),
@@ -80,16 +78,20 @@ export const AUTOMATION_OUTCOME_METHODS = [
       if (!bot) {
         throw new InvalidArgumentError(`Employee not found: ${params.botId}`)
       }
+      const paused = params.paused !== false
       const dayKey =
         params.dayKey?.trim() ||
         automationDayKey(Intl.DateTimeFormat().resolvedOptions().timeZone, Date.now())
       const result = await context.runtime.pelagoOrg.automationGuards.setBotPausedForDay(
         bot.id,
         dayKey,
-        true,
-        params.sourceAutomationId ?? null
+        paused,
+        paused ? (params.sourceAutomationId ?? null) : null
       )
       context.runtime.notifyAutomationsChanged({ reason: 'run' })
+      if (!paused) {
+        void context.runtime.replayDeferredAutomationEvents?.().catch(() => {})
+      }
       return result
     }
   })

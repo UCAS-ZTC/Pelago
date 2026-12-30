@@ -3862,6 +3862,25 @@
         "workspaceWork": "继续执行这一步",
         "serverChangeTarget": "在服务器 {{target}} 上做改动",
         "serverChange": "在已保存的服务器上做改动"
+      },
+      "approvalLimits": {
+        "headline": "{{actor}} 请求放宽「{{task}}」的限制",
+        "crossingLabel": "请求修改",
+        "field": {
+          "maxRunCostUsd": "单次费用上限",
+          "maxDailyCostUsd": "每日费用上限",
+          "maxRunDurationMinutes": "单次最长运行时间",
+          "preventOverlap": "同时只跑一个"
+        },
+        "value": {
+          "none": "不设上限",
+          "on": "开启",
+          "off": "关闭",
+          "minutes": "{{minutes}} 分钟"
+        },
+        "changeItem": "{{field}}：{{from}} -> {{to}}",
+        "separator": "；",
+        "scope": "仅修改「{{task}}」的以上上限设置。"
       }
     },
     "rail": {
@@ -11698,14 +11717,17 @@
       "botPausedToday": "{{bot}} 今天的其余定时任务已暂停。",
       "dailyCostCapReached": "这个定时任务已达到今天的费用上限（已花 {{spent}} / 上限 {{limit}}），今天后续不再跑。",
       "runCostCapExceeded": "因为本次费用达到上限（已花 {{spent}} / 上限 {{limit}}），已立即停止。",
-      "runDurationCapExceeded": "因为本次运行超过 {{minutes}} 分钟时长上限，已停止。"
+      "runDurationCapExceeded": "因为本次运行超过 {{minutes}} 分钟时长上限，已停止。",
+      "guardStateUnavailable": "暂时无法读取这项任务的暂停状态，已跳过这次运行，稍后会重试。",
+      "costLedgerUnavailable": "暂时无法读取今天的费用账本，为避免超支已跳过这次运行，稍后会重试。"
     },
     "outcome": {
       "achieved": "员工称已办成",
       "nothingToDo": "没活可干",
       "needsOwner": "需要你处理",
       "notSaid": "未说明",
-      "needsOwnerBannerTitle": "今天正在等你处理"
+      "needsOwnerBannerTitle": "今天正在等你处理",
+      "externalRelayedNeeds": "员工转述外部消息：{{needs}}"
     },
     "needsOwner": {
       "resumeAction": "已处理，继续",
@@ -11714,7 +11736,9 @@
       "resumeFailed": "暂时无法恢复这个定时任务。",
       "pauseOtherTasksToday": "今天先停这位员工的其他定时任务",
       "otherTasksPausedToday": "今日其他定时任务已暂停",
-      "botPausedTodayToast": "已暂停这位员工今天的其他定时任务，明天会自动恢复。"
+      "botPausedTodayToast": "已暂停这位员工今天的其他定时任务；今天到期的一次性提醒将顺延到明天同一时刻。",
+      "resumeOtherTasksToday": "恢复",
+      "botResumedTodayToast": "已恢复这位员工的其他定时任务。"
     },
     "todaySummary": {
       "heading": "今天",
@@ -11740,7 +11764,10 @@
       "maxDurationLabel": "单次最长运行时间（分钟）",
       "maxDurationHint": "可选。留空表示不限制运行时间。",
       "preventOverlap": "同时只跑一个",
-      "preventOverlapHint": "上一次还没跑完时，跳过本次定时触发。"
+      "preventOverlapHint": "仅对定时触发有效：上一次还没跑完时跳过下一次定时运行。事件触发的任务仍会照常处理。",
+      "invalidCost": "请输入大于 0 且不超过 10,000 美元的金额。",
+      "invalidDuration": "请输入 1 到 1,440 之间的整数分钟。",
+      "checkValue": "请检查"
     },
     "overlap": {
       "dialogTitle": "这个定时任务已经在跑了",

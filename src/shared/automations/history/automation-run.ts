@@ -183,6 +183,8 @@ export type AutomationRun = {
   deliverables?: readonly AutomationRunDeliverable[]
   /** True when Pelago sent one internal follow-up because the run ended without reporting an outcome. */
   outcomeFollowupSent?: true
+  /** True when the reported outcome came from an external-trigger (non-owner) turn. */
+  outcomeFromExternalTrigger?: boolean
 }
 
 export type AutomationRunSetupSkippedReason = 'setup-changed'
@@ -233,4 +235,5 @@ export type AutomationDispatchResult = Pick<AutomationRun, 'handledInTurn'> & {
   outcomeNeeds?: string | null
   deliverables?: readonly AutomationRunDeliverable[] | null
   outcomeFollowupSent?: true
+  outcomeFromExternalTrigger?: boolean
 }

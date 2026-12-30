@@ -7,7 +7,15 @@ import {
 import type { Bot } from '../../../shared/bot-types'
 import type { PelagoOrgHost } from '../../bots/pelago-org/pelago-org-host'
 import type { Store } from '../../persistence/loading-store/store'
-import { isActiveAutomationRunLive } from './automation-run-result-registry'
+import {
+  isActiveAutomationRunLive,
+  unregisterActiveAutomationRun
+} from './automation-run-result-registry'
+import {
+  collectAutomationRunRelatedSessions,
+  getActiveAutomationRunWatchdog,
+  type AutomationRunWatchdogDeps
+} from './automation-run-watchdog'
 import type { AutomationRunWriter } from './run-writer'
 
 /** Grace window for a freshly created pending/dispatching run before liveness considers it stale. */
@@ -135,12 +143,19 @@ export async function findLiveActiveAutomationRun(input: {
       if (
         input.isRunLaunching?.(candidate.id) ||
         isActiveAutomationRunLive(candidate.id) ||
-        ageMs <= FRESH_START_GRACE_MS ||
         ageMs < 60_000
       ) {
         return candidate
       }
-      return candidate
+      await input.runs
+        .updateRun({
+          runId: candidate.id,
+          expectedAutomationId: input.automation.id,
+          status: 'dispatch_failed',
+          error: 'Previous run did not finish starting.'
+        })
+        .catch(() => {})
+      continue
     }
 
     // Dispatched run: verify live watcher OR active chat session / terminal so locks never outlive the run.
@@ -193,12 +208,14 @@ export async function findLiveActiveAutomationRun(input: {
   return null
 }
 
-/** Releases active automation run locks when an employee is paused or removed. */
+/** Stops active running turns and releases run locks when an employee is paused or removed. */
 export async function releaseActiveAutomationRunsForBot(input: {
   store: Pick<Store, 'listAutomations' | 'listAutomationRuns'>
   runs: Pick<AutomationRunWriter, 'updateRun'>
   botId: string
   reason: string
+  cancelSession?: AutomationRunWatchdogDeps['cancelSession']
+  pelagoOrg?: Pick<PelagoOrgHost, 'listDelegations'>
 }): Promise<number> {
   const automations = input.store
     .listAutomations()
@@ -209,6 +226,21 @@ export async function releaseActiveAutomationRunsForBot(input: {
       .listAutomationRuns(automation.id)
       .filter((run) => !isFinalAutomationRunStatus(run.status))
     for (const run of active) {
+      getActiveAutomationRunWatchdog(run.id)?.dispose()
+      if (run.sessionKind === 'chat' && run.chatSessionId && input.cancelSession) {
+        const startedAt = run.startedAt ?? run.dispatchedAt ?? run.createdAt
+        const related = await collectAutomationRunRelatedSessions(
+          run.chatSessionId,
+          input.pelagoOrg,
+          { sinceMs: startedAt - 1_000 }
+        )
+        for (const sid of related) {
+          await input
+            .cancelSession(sid, { runId: run.id, isMainSession: sid === run.chatSessionId })
+            .catch(() => {})
+        }
+      }
+      unregisterActiveAutomationRun(run.id)
       await input.runs
         .updateRun({
           runId: run.id,

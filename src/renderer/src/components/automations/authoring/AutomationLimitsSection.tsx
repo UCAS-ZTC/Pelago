@@ -9,7 +9,10 @@ import { useTranslate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../../shared/bot-types'
 import { automationCostMeasurability } from '../../../../../shared/automations/automation-limits'
 import type { AutomationDraft } from './AutomationEditorDialog'
-import { hasCustomAutomationLimits } from './automation-limits-draft'
+import {
+  hasCustomAutomationLimits,
+  validateAutomationLimitsDraft
+} from './automation-limits-draft'
 import { formatOwnLoginCostNotice } from '../runs/automation-usage-model'
 
 export function AutomationLimitsSection({
@@ -33,10 +36,15 @@ export function AutomationLimitsSection({
     bot: targetBot
   })
   const hasCustom = hasCustomAutomationLimits(draft)
+  const errors = validateAutomationLimitsDraft(draft, t)
+  const hasInvalid = Boolean(
+    errors.maxRunCostUsd || errors.maxDailyCostUsd || errors.maxRunDurationMinutes
+  )
+  const isOpen = open || hasInvalid
 
   return (
     <div className="mt-4 border-t border-border/50 pt-3" data-automation-limits-section="">
-      <Collapsible open={open} onOpenChange={setOpen}>
+      <Collapsible open={isOpen} onOpenChange={setOpen}>
         <CollapsibleTrigger
           type="button"
           variant="row"
@@ -45,7 +53,11 @@ export function AutomationLimitsSection({
           <span className="inline-flex min-w-0 items-center gap-1.5 text-xs">
             <Shield className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
             <span className="truncate">{t('automations.limits.sectionTitle', 'Limits')}</span>
-            {hasCustom ? (
+            {hasInvalid ? (
+              <span className="rounded-full bg-destructive/15 px-1.5 py-0.5 text-3xs font-normal text-destructive">
+                {t('automations.limits.checkValue', 'Check')}
+              </span>
+            ) : hasCustom ? (
               <span className="rounded-full bg-muted px-1.5 py-0.5 text-3xs font-normal text-muted-foreground">
                 {t('automations.limits.configured', 'Set')}
               </span>
@@ -54,7 +66,7 @@ export function AutomationLimitsSection({
           <ChevronRight
             className={cn(
               'size-3.5 shrink-0 text-muted-foreground transition-transform',
-              open && 'rotate-90'
+              isOpen && 'rotate-90'
             )}
             aria-hidden="true"
           />
@@ -75,6 +87,7 @@ export function AutomationLimitsSection({
                     step="0.01"
                     inputMode="decimal"
                     density="compact"
+                    aria-invalid={Boolean(errors.maxRunCostUsd) || undefined}
                     value={draft.maxRunCostUsd ?? ''}
                     placeholder={t('automations.limits.noLimit', 'No limit')}
                     onChange={(event) =>
@@ -84,6 +97,15 @@ export function AutomationLimitsSection({
                       }))
                     }
                   />
+                  {errors.maxRunCostUsd ? (
+                    <p
+                      role="alert"
+                      data-automation-limit-error="maxRunCostUsd"
+                      className="text-2xs text-destructive"
+                    >
+                      {errors.maxRunCostUsd}
+                    </p>
+                  ) : null}
                   <p className="text-2xs text-muted-foreground">
                     {t(
                       'automations.limits.maxRunCostHint',
@@ -103,6 +125,7 @@ export function AutomationLimitsSection({
                     step="0.01"
                     inputMode="decimal"
                     density="compact"
+                    aria-invalid={Boolean(errors.maxDailyCostUsd) || undefined}
                     value={draft.maxDailyCostUsd ?? ''}
                     placeholder={t('automations.limits.noLimit', 'No limit')}
                     onChange={(event) =>
@@ -112,6 +135,15 @@ export function AutomationLimitsSection({
                       }))
                     }
                   />
+                  {errors.maxDailyCostUsd ? (
+                    <p
+                      role="alert"
+                      data-automation-limit-error="maxDailyCostUsd"
+                      className="text-2xs text-destructive"
+                    >
+                      {errors.maxDailyCostUsd}
+                    </p>
+                  ) : null}
                   <p className="text-2xs text-muted-foreground">
                     {t(
                       'automations.limits.maxDailyCostHint',
@@ -141,6 +173,7 @@ export function AutomationLimitsSection({
                 step="1"
                 inputMode="numeric"
                 density="compact"
+                aria-invalid={Boolean(errors.maxRunDurationMinutes) || undefined}
                 value={draft.maxRunDurationMinutes ?? ''}
                 placeholder={t('automations.limits.noLimit', 'No limit')}
                 onChange={(event) =>
@@ -150,6 +183,15 @@ export function AutomationLimitsSection({
                   }))
                 }
               />
+              {errors.maxRunDurationMinutes ? (
+                <p
+                  role="alert"
+                  data-automation-limit-error="maxRunDurationMinutes"
+                  className="text-2xs text-destructive"
+                >
+                  {errors.maxRunDurationMinutes}
+                </p>
+              ) : null}
               <p className="text-2xs text-muted-foreground">
                 {t(
                   'automations.limits.maxDurationHint',
@@ -166,7 +208,7 @@ export function AutomationLimitsSection({
                 <p className="mt-0.5 text-2xs text-muted-foreground">
                   {t(
                     'automations.limits.preventOverlapHint',
-                    'Skip a scheduled run if the previous one is still running.'
+                    'Applies to scheduled runs only: skips the next scheduled run if the previous one is still running. Event-triggered runs still run.'
                   )}
                 </p>
               </div>
