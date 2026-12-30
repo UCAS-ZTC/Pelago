@@ -17,6 +17,14 @@ import type {
 } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import { memoryNotesOf } from '../../../../shared/ztc-bots/pelago-memory-notes'
 import {
+  approvalBoundaryHeadline,
+  approvalModelChange,
+  BOUNDARY_MATTER_EFFECT_COPY,
+  formatBoundaryMatterEffect,
+  isBoundaryMatterScopeKind
+} from './pelago-approval-boundary-ui'
+export { approvalModelChange }
+import {
   approvalStandingChoice,
   type ApprovalStandingChoice
 } from './pelago-standing-offer'
@@ -26,7 +34,6 @@ import {
   workflowGateHeadline,
   type WorkflowGateAsk
 } from './pelago-workflow-gate-ask'
-import { formatPelagoModelChange, readPelagoModelChange } from '../../../../shared/ztc-bots/pelago-model-change'
 
 export type ApprovalEffectKey =
   | PelagoApprovalRequestKind
@@ -83,7 +90,8 @@ export const MATTER_EFFECT_COPY: Record<PelagoMatterScopeKind, string> = {
   search: 'More web searches run without asking.',
   service: 'This address of the saved service can be called again without asking.',
   server: 'More commands and file copies on this server run without asking.',
-  pages: 'More commands that Pelago recognizes as only reading public web pages run without asking.'
+  pages: 'More commands that Pelago recognizes as only reading public web pages run without asking.',
+  ...BOUNDARY_MATTER_EFFECT_COPY
 }
 
 const LABEL_COPY: Partial<Record<PelagoApprovalRequestKind, string>> = {
@@ -153,6 +161,10 @@ export function approvalHeadline(
 ): string {
   const kind = pelagoApprovalRequestKind(proposal)
   const actor = proposalActorWords(proposal.actorBotName)
+  const boundaryHeadline = approvalBoundaryHeadline(proposal, actor, t)
+  if (boundaryHeadline) {
+    return boundaryHeadline
+  }
   if (kind === 'company_tool') {
     const tool = companyToolAsk(proposal, t)
     if (tool) {
@@ -198,22 +210,6 @@ export function approvalPurpose(proposal: Pick<PelagoApprovalRequestInput, 'payl
   return typeof purpose === 'string' && purpose.trim() ? purpose.trim() : null
 }
 
-/** "old model -> new model" when the request changes an employee's default model. */
-export function approvalModelChange(
-  proposal: Pick<PelagoApprovalRequestInput, 'payloadJson'>,
-  t: Translate
-): string | null {
-  const change = readPelagoModelChange(parsePelagoApprovalPayload(proposal.payloadJson)?.modelChange)
-  return change
-    ? formatPelagoModelChange(change, {
-        noModel: t('ztc.org.modelChange.noModel', 'no model chosen'),
-        notSet: t('ztc.org.modelChange.notSet', 'not set'),
-        tier: (tier) => t(`ztc.modelRegistry.tier.${tier}`, tier),
-        effort: (effort) => t('ztc.modelSwitch.effortDetail', 'Effort: {{effort}}', { effort })
-      })
-    : null
-}
-
 /** Null unless the host offers to approve the whole matter. */
 export function approvalMatterEffect(
   proposal: PelagoApprovalRequestInput & { delegationId: string | null },
@@ -239,7 +235,10 @@ export function approvalMatterEffect(
           'Covers everyone working on this task. Ends when the task ends, after 24 hours at most.'
         )
     : t('ztc.org.matter.untilChatExpires', 'Covers this chat only. Ends after 4 hours.')
-  return `${t(`ztc.org.matter.${kind}`, MATTER_EFFECT_COPY[kind])} ${until}`
+  const scopeCopy = isBoundaryMatterScopeKind(kind)
+    ? formatBoundaryMatterEffect(kind, payload, t)
+    : t(`ztc.org.matter.${kind}`, MATTER_EFFECT_COPY[kind])
+  return `${scopeCopy} ${until}`
 }
 
 export { approvalStandingChoice } from './pelago-standing-offer'

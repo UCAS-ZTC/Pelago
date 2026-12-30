@@ -122,7 +122,7 @@ describe('PelagoApprovalRequestRow', () => {
         irreversible: true
       })
     )
-    expect(screen.getByText('Ops Lead wants to run a command')).toBeTruthy()
+    expect(screen.getByText('Ops Lead asks to go ahead with a step')).toBeTruthy()
     expect(container.querySelector('pre')?.textContent).toBe('npm run deploy')
     expect(screen.getByText('/srv/app')).toBeTruthy()
     expect(container.querySelector('[data-pelago-irreversible-badge]')).not.toBeNull()

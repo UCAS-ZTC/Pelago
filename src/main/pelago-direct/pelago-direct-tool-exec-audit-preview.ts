@@ -12,7 +12,17 @@ import {
   resolveSandboxedDeletePath,
   resolveSandboxedWritePath
 } from './pelago-direct-path-sandbox'
-import type { DirectToolDispatchContext } from './pelago-direct-tool-dispatch-helpers'
+import { isShortSleepCommand } from './pelago-cli-command-check'
+import { isSafeSingleStructuredWorkerCommand } from './pelago-direct-bot-report-command'
+import { isGovernedBotCommand } from './pelago-direct-bot-text-file'
+import { isStrictReadOnlyShellCommand } from './pelago-direct-governance-policy'
+import { isOwnAgentRead, isOwnCliRead } from './pelago-direct-own-cli-read'
+import { isPureCalculation } from './pelago-direct-pure-calculation'
+import { readOnlyPythonCommandOpens } from './pelago-direct-python-fs-check'
+import {
+  resolveOwnAgentReadCheck,
+  type DirectToolDispatchContext
+} from './pelago-direct-tool-dispatch-helpers'
 
 export function readDirectArgStr(args: Record<string, unknown>, key: string): string {
   const v = args[key]
@@ -124,6 +134,25 @@ export async function buildPreApprovalFileDiffPreview(
     return undefined
   }
   return undefined
+}
+
+/** True when a shell command is read-only/governed and skips workspace fingerprint diffing. */
+export function isAuditSkippedShellCommand(
+  command: string,
+  ctx: DirectToolDispatchContext,
+  cwd?: string
+): boolean {
+  return (
+    !command ||
+    isStrictReadOnlyShellCommand(command, ctx) ||
+    isOwnCliRead(command, ctx) ||
+    isOwnAgentRead(command, { ...ctx, canReadOwnAgentSession: resolveOwnAgentReadCheck(ctx) }) ||
+    isShortSleepCommand(command) ||
+    isPureCalculation(command) ||
+    readOnlyPythonCommandOpens(command, { ...ctx, cwd }) !== null ||
+    isGovernedBotCommand(command, ctx) ||
+    isSafeSingleStructuredWorkerCommand(command)
+  )
 }
 
 /** Emits a pre-edit notice when an auto-allowed file edit targets a file too large to snapshot for undo. */

@@ -6,7 +6,7 @@ import {
   standingApprovalOf,
   type StandingApproval
 } from '../pelago-direct/pelago-direct-standing-approval'
-import { resolveStandingCallMatterScope } from '../pelago-direct/pelago-direct-standing-call-scope'
+import { resolveStandingCallScope } from '../pelago-direct/pelago-direct-standing-call-scope'
 import type { DirectToolDispatchContext } from '../pelago-direct/pelago-direct-tool-dispatch-helpers'
 import { isTestOfOwnWorkflow } from '../pelago-direct/pelago-direct-workflow-tests'
 import type { EmployeeAction } from './employee-action'
@@ -15,13 +15,14 @@ import type { EmployeeToolCall } from './employee-action-rules'
 
 export function withApprovalMeta(
   call: EmployeeToolCall,
-  meta: Pick<StandingApproval, 'proposalId' | 'workflowApproval' | 'standingPermission'>
+  meta: Pick<StandingApproval, 'proposalId' | 'workflowApproval' | 'standingPermission' | 'ownerSaidSo'>
 ): RecordedCall {
   return {
     ...call,
     ...(meta.proposalId ? { approvedProposalId: meta.proposalId } : {}),
     ...(meta.workflowApproval ? { workflowApproval: meta.workflowApproval } : {}),
-    ...(meta.standingPermission ? { standingPermission: meta.standingPermission } : {})
+    ...(meta.standingPermission ? { standingPermission: meta.standingPermission } : {}),
+    ...(meta.ownerSaidSo ? { ownerSaidSo: meta.ownerSaidSo } : {})
   }
 }
 
@@ -57,11 +58,12 @@ export async function wasGivenBefore(
   if (!bridge) {
     return null
   }
-  const matterScope = await resolveStandingCallMatterScope({
+  const { matterScope, ownerSaidSoRequest } = await resolveStandingCallScope({
     toolName: call.tool,
     args: call.args,
     ctx,
     bridge,
+    governancePolicy,
     mcpMeta: call.mcpMeta
   })
   return standingApprovalOf({
@@ -70,7 +72,9 @@ export async function wasGivenBefore(
     botId: ctx.botId ?? ctx.initialBotId ?? undefined,
     turnId: ctx.turnId,
     actsForOwner: ctx.actsForOwner,
+    readOnlyMode: ctx.readOnlyMode,
     matterScope,
+    ownerSaidSoRequest,
     mcpMeta: call.mcpMeta,
     governancePolicy
   })

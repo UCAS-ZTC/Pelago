@@ -67,7 +67,7 @@ export const PELAGO_APPROVAL_ASK_COPY: Record<PelagoApprovalRequestKind, string>
   file_write: '{{actor}} wants to change a file',
   file_delete: '{{actor}} wants to delete a file',
   git_commit: '{{actor}} wants to commit code on an isolated branch',
-  shell: '{{actor}} wants to run a command',
+  shell: '{{actor}} asks to go ahead with a step',
   mcp_tool: '{{actor}} wants to use an external tool',
   web_access: '{{actor}} wants to access the web',
   vault_proxy: '{{actor}} wants to use a saved credential with an external service',

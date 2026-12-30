@@ -127,7 +127,12 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
       browserFields: extractBrowserActionProposalFields('run_shell', {}, ctx.sessionId),
       diffPreview: undefined,
       matterScope: null,
-      externalReadGrant
+      externalReadGrant,
+      boundary: externalReadGrant ? 'outside_folder' : 'unclear',
+      ...(externalReadGrant ? { boundaryTarget: externalReadGrant.path } : {}),
+      boundaryDetail: externalReadGrant
+        ? { actionKind: 'outside_folder_read', target: externalReadGrant.path }
+        : { actionKind: 'unclear' }
     })
     const approval = await requestExecutionApprovalWithNotices({
       bridge,
@@ -169,7 +174,8 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
           ? withApprovalMeta(call, {
               proposalId: gate.approvedProposalId,
               workflowApproval: gate.workflowApproval,
-              standingPermission: gate.standingPermission
+              standingPermission: gate.standingPermission,
+              ownerSaidSo: gate.ownerSaidSo
             })
           : call
       )

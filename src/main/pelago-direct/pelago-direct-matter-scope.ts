@@ -40,7 +40,7 @@ const anywhere = (names: string): RegExp =>
  * Together with the programs in `pelago-direct-command-programs` this recognizes known forms only; a script can
  * still do any of these without being recognized.
  */
-const SINGLE_APPROVAL_WORDS: readonly RegExp[] = [
+export const SINGLE_APPROVAL_WORDS: readonly RegExp[] = [
   // Deleting
   anywhere('rm|rmdir|del|remove-item|rimraf|shred|unlink|clear-content'),
   /\brmtree\b|\brmsync\b|\brmdirsync\b|\bunlinksync\b|\bos\.(?:remove|unlink|rmdir)|\bfs\.(?:promises\.)?rm|\.unlink\s*\(|\.delete\s*\(\s*\)|::delete\s*\(|\s-delete\b/i,

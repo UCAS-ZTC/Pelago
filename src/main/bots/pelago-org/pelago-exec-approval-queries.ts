@@ -1,5 +1,9 @@
 // Types and matching/query helpers for live execution approval waiters.
 import { isSameVaultCall } from '../../../shared/ztc-bots/pelago-credential-vault-calls'
+import {
+  PELAGO_SINGLE_ASK_BOUNDARIES,
+  type PelagoApprovalBoundary
+} from '../../../shared/ztc-bots/pelago-approval-boundary'
 import type { PelagoGovernanceAction } from '../../../shared/ztc-bots/pelago-governance-contract'
 import type { StandingOfferGrant } from '../../pelago-direct/pelago-direct-standing-approval'
 import { hasTurnReadExternalContent } from '../../pelago-direct/pelago-direct-turn-external-reads'
@@ -50,6 +54,8 @@ export type PendingExecutionProposal = {
   createdAt: number
   /** Set when one approval may cover the whole matter this request belongs to. */
   matter?: ApprovalMatter
+  /** Host-inferred boundary kind; enables coalescing same-matter same-boundary waits in balanced mode. */
+  boundary?: PelagoApprovalBoundary
   /** Set when the owner may allow this call of a saved service for good. */
   vaultCall?: VaultStandingCallRequest
   /** Set when the owner may allow this work or host tool operation for good. */
@@ -64,17 +70,31 @@ export function matchesJoinableProposal(
     botId: string
     action: PelagoGovernanceAction
     matter: ApprovalMatter
-    callKey: string
+    callKey?: string
+    boundary?: PelagoApprovalBoundary
   }
 ): boolean {
+  if (
+    proposal.subscribers.size === 0 ||
+    proposal.botId !== input.botId ||
+    proposal.matter === undefined ||
+    !isSameApprovalMatter(proposal.matter, input.matter) ||
+    (proposal.matter.taskKey ?? '') !== (input.matter.taskKey ?? '')
+  ) {
+    return false
+  }
+  const mergeByBoundary =
+    input.matter.governancePolicy === 'balanced' &&
+    input.boundary !== undefined &&
+    proposal.boundary === input.boundary &&
+    !PELAGO_SINGLE_ASK_BOUNDARIES.has(input.boundary)
+  if (mergeByBoundary) {
+    return true
+  }
   return (
-    proposal.subscribers.size > 0 &&
-    proposal.botId === input.botId &&
+    input.callKey !== undefined &&
     proposal.action === input.action &&
-    proposal.callKey === input.callKey &&
-    proposal.matter !== undefined &&
-    isSameApprovalMatter(proposal.matter, input.matter) &&
-    (proposal.matter.taskKey ?? '') === (input.matter.taskKey ?? '')
+    proposal.callKey === input.callKey
   )
 }
 
@@ -149,4 +169,34 @@ export function cancelProposalSubscribersWhere(
     }
   }
   return [...canceled]
+}
+
+export function hasPendingSubscriberForSessions(
+  proposals: Iterable<PendingExecutionProposal>,
+  sessionIdOrIds: string | readonly string[]
+): boolean {
+  const set = typeof sessionIdOrIds === 'string' ? new Set([sessionIdOrIds]) : new Set(sessionIdOrIds)
+  for (const proposal of proposals) {
+    for (const sub of proposal.subscribers.values()) {
+      if (set.has(sub.sessionId)) {
+        return true
+      }
+    }
+  }
+  return false
+}
+
+export function hasPendingSubscriberForDelegation(
+  proposals: Iterable<PendingExecutionProposal>,
+  delegationId: string
+): boolean {
+  for (const proposal of proposals) {
+    if (
+      proposal.delegationId === delegationId ||
+      Array.from(proposal.subscribers.values()).some((s) => s.delegationId === delegationId)
+    ) {
+      return true
+    }
+  }
+  return false
 }

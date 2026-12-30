@@ -250,35 +250,24 @@ async function runDirectToolCall(
     const execCtx = execGate.kind === 'approved' ? applyGrantedExternalAccess(liveCtx, execGate) : liveCtx
     const preAudit =
       execGate.kind === 'approved' && execGate.preCapturedFileTarget
-        ? { approvedProposalId: execGate.approvedProposalId, standingPermission: execGate.standingPermission, fileTarget: execGate.preCapturedFileTarget }
+        ? {
+            approvedProposalId: execGate.approvedProposalId,
+            standingPermission: execGate.standingPermission,
+            ownerSaidSo: execGate.ownerSaidSo,
+            fileTarget: execGate.preCapturedFileTarget
+          }
         : await capturePreExecutionAuditState(call, parsed.value, execCtx, isAuthorizedSharedDeliverableMutation, execGate.kind === 'approved' ? execGate : undefined)
     emitOversizedNoUndoNoticeIfNeeded(execGate.kind, preAudit.fileTarget?.before?.snapshotOmittedReason, ctx.emitApprovalWaitNotice)
 
     const mcpMeta = ctx.mcpToolMeta?.get(call.name)
     if (mcpMeta) {
-      return await dispatchDirectMcpToolCall({
-        call,
-        parsedArgs: parsed.value,
-        ctx,
-        mcpMeta,
-        preAudit,
-        emitToolRow
-      })
+      return await dispatchDirectMcpToolCall({ call, parsedArgs: parsed.value, ctx, mcpMeta, preAudit, emitToolRow })
     }
-
     if (isPelagoDirectCollabToolName(call.name)) {
       return await dispatchDirectCollabToolCall({
-        call,
-        toolName: call.name,
-        parsedArgs: parsed.value,
-        ctx,
-        liveCtx,
-        pinnedA2aAnchor,
-        preAudit,
-        emitToolRow
+        call, toolName: call.name, parsedArgs: parsed.value, ctx, liveCtx, pinnedA2aAnchor, preAudit, emitToolRow
       })
     }
-
     if (call.name === PTC_TOOL_NAME) {
       return await dispatchDirectPtcBatchToolCall({ call, parsedArgs: parsed.value, liveCtx, emitToolRow, dispatchSubCall: dispatchDirectToolCall })
     }
@@ -287,18 +276,9 @@ async function runDirectToolCall(
       emitToolRow('failed', unknownMsg)
       return makeDirectToolResult(call, unknownMsg, true, ctx.secrets)
     }
-
     return await dispatchDirectSandboxedToolCall({
-      call,
-      toolName: call.name,
-      parsedArgs: parsed.value,
-      liveCtx: execCtx,
-      needsLiveWebPolicy,
-      governancePolicy: execGate.governancePolicy,
-      pinnedVaultApproval,
-      pinnedBrowserTarget,
-      preAudit,
-      emitToolRow
+      call, toolName: call.name, parsedArgs: parsed.value, liveCtx: execCtx, needsLiveWebPolicy,
+      governancePolicy: execGate.governancePolicy, pinnedVaultApproval, pinnedBrowserTarget, preAudit, emitToolRow
     })
   } catch (error) {
     const errMsg = ctx.signal.aborted

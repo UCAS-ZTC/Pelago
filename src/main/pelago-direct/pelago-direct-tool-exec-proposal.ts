@@ -1,5 +1,6 @@
 // Approval proposal payload builder for Pelago Direct execution governance gates.
 import { normalizePelagoApprovalNoticePurpose } from '../../shared/agent-session/journal/pelago-approval-notice'
+import type { PelagoApprovalBoundary, PelagoApprovalBoundaryDetail } from '../../shared/ztc-bots/pelago-approval-boundary'
 import type {
   PelagoExternalReadGrant,
   PelagoExternalWriteGrant
@@ -57,30 +58,18 @@ export function buildExecutionApprovalRequest(args: {
   standingOffer?: StandingOfferGrant
   externalReadGrant?: PelagoExternalReadGrant | null
   externalWriteGrant?: PelagoExternalWriteGrant | null
+  boundary?: PelagoApprovalBoundary
+  boundaryTarget?: string
+  boundaryDetail?: PelagoApprovalBoundaryDetail
 }): {
   waitNotice: string
   request: Parameters<ExecutionGovernanceBridge['requestApproval']>[0]
 } {
   const {
-    call,
-    parsedArgs,
-    ctx,
-    actorBotId,
-    decision,
-    governancePolicy,
-    mcpMeta,
-    resolvedFile,
-    preApprovalSnap,
-    preGitCheck,
-    precheckedVault,
-    server,
-    precheckedA2a,
-    browserFields,
-    diffPreview,
-    matterScope,
-    standingOffer,
-    externalReadGrant,
-    externalWriteGrant
+    call, parsedArgs, ctx, actorBotId, decision, governancePolicy, mcpMeta,
+    resolvedFile, preApprovalSnap, preGitCheck, precheckedVault, server,
+    precheckedA2a, browserFields, diffPreview, matterScope, standingOffer,
+    externalReadGrant, externalWriteGrant
   } = args
 
   const gitPriorAnchor =
@@ -238,6 +227,9 @@ export function buildExecutionApprovalRequest(args: {
       ...(standingOffer && !hasExtGrant ? { standingOffer } : {}),
       ...(extGrant ? { externalReadGrant: extGrant } : {}),
       ...(extWriteGrant ? { externalWriteGrant: extWriteGrant } : {}),
+      ...(args.boundary ? { boundary: args.boundary } : {}),
+      ...(args.boundaryTarget ? { boundaryTarget: args.boundaryTarget } : {}),
+      ...(args.boundaryDetail ? { boundaryDetail: args.boundaryDetail } : {}),
       ...(ctx.turnId ? { turnId: ctx.turnId } : {}),
       extraSecrets: ctx.secrets,
       signal: ctx.signal

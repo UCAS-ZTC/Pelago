@@ -13,12 +13,17 @@ import {
   PelagoStandingOfferConfirmBox,
   usePelagoStandingOfferConfirm
 } from './PelagoStandingOfferConfirm'
+import {
+  PelagoApprovalCollapsedDetails,
+  PelagoApprovalFourLines
+} from './PelagoApprovalFourLines'
 import { PelagoCompanyToolSheet } from './PelagoCompanyToolSheet'
 import { PelagoMemoryNotesChoice } from './PelagoMemoryNotesChoice'
 import {
   extractStagedWritePreview,
   PelagoStagedWriteDiffPreview
 } from './PelagoStagedWriteDiffPreview'
+import { approvalFourLines } from './pelago-approval-boundary-ui'
 import { approvalModelChange, describeApproval } from './pelago-approval-copy'
 import { companyToolAsk } from './pelago-company-tool-ask'
 import {
@@ -102,6 +107,7 @@ export function PelagoApprovalRequestRow({
   const notes = memoryNotesOfProposal(item)
   const keep = notes.flatMap((_note, index) => (leftOut.has(index) ? [] : [index]))
   const preview = notes.length > 0 ? null : extractExecutionProposalPreview(item)
+  const fourLines = notes.length === 0 && !about.gate ? approvalFourLines(item, taskTitle, t) : null
   const isExec = item.action.startsWith('exec.')
   // Exec requests store a fixed impact text as their reason; the approve line already says it.
   const statedReason = isExec || notes.length > 0 ? null : item.reason?.trim() || null
@@ -143,58 +149,67 @@ export function PelagoApprovalRequestRow({
         </div>
       </div>
 
-      <dl className="flex min-w-0 flex-col gap-1">
-        {about.gate ? (
-          <Fact label={t('ztc.org.approvalField.why', 'Why')}>
-            <span className="whitespace-pre-wrap">{about.gate.reason}</span>
-          </Fact>
-        ) : null}
-        {about.purpose ? (
-          <Fact label={t('ztc.org.approvalField.purpose', 'Purpose')}>
-            <span className="break-words text-foreground">{about.purpose}</span>
-          </Fact>
-        ) : null}
-        {about.filePath ? (
-          <Fact label={t('ztc.org.approvalField.file', 'File')}>
-            <span className="break-all font-mono text-2xs">{about.filePath}</span>
-          </Fact>
-        ) : null}
-        {subject && !repeatsPreview ? (
-          <Fact label={t('ztc.org.approvalField.subject', 'Request')}>
-            <span>{subject}</span>
-          </Fact>
-        ) : null}
-        {modelChange ? (
-          <Fact label={t('ztc.org.approvalField.model', 'Model')}>{modelChange}</Fact>
-        ) : null}
-        {about.cwd ? (
-          <Fact label={t('ztc.org.approvalField.cwd', 'Folder')}>
-            <span className="break-all font-mono text-2xs">{about.cwd}</span>
-          </Fact>
-        ) : null}
-        {taskTitle ? (
-          <Fact label={t('ztc.org.approvalField.task', 'For task')}>{taskTitle}</Fact>
-        ) : null}
-        {statedReason ? (
-          <Fact label={t('ztc.org.approvalField.reason', 'Reason')}>{statedReason}</Fact>
-        ) : null}
-        {item.status === 'pending' && item.decisionNote ? (
-          <Fact label={t('ztc.org.approvalField.manager', 'Manager')}>{item.decisionNote}</Fact>
-        ) : null}
-      </dl>
-
-      {notes.length > 0 ? (
-        <PelagoMemoryNotesChoice
-          notes={notes}
-          leftOut={leftOut}
-          disabled={busy}
-          onChange={setLeftOut}
+      {fourLines ? (
+        <PelagoApprovalFourLines
+          lines={fourLines}
+          managerNote={item.status === 'pending' ? item.decisionNote : null}
         />
-      ) : null}
+      ) : (
+        <>
+          <dl className="flex min-w-0 flex-col gap-1">
+            {about.gate ? (
+              <Fact label={t('ztc.org.approvalField.why', 'Why')}>
+                <span className="whitespace-pre-wrap">{about.gate.reason}</span>
+              </Fact>
+            ) : null}
+            {about.purpose ? (
+              <Fact label={t('ztc.org.approvalField.purpose', 'Purpose')}>
+                <span className="break-words text-foreground">{about.purpose}</span>
+              </Fact>
+            ) : null}
+            {about.filePath ? (
+              <Fact label={t('ztc.org.approvalField.file', 'File')}>
+                <span className="break-all font-mono text-2xs">{about.filePath}</span>
+              </Fact>
+            ) : null}
+            {subject && !repeatsPreview ? (
+              <Fact label={t('ztc.org.approvalField.subject', 'Request')}>
+                <span>{subject}</span>
+              </Fact>
+            ) : null}
+            {modelChange ? (
+              <Fact label={t('ztc.org.approvalField.model', 'Model')}>{modelChange}</Fact>
+            ) : null}
+            {about.cwd ? (
+              <Fact label={t('ztc.org.approvalField.cwd', 'Folder')}>
+                <span className="break-all font-mono text-2xs">{about.cwd}</span>
+              </Fact>
+            ) : null}
+            {taskTitle ? (
+              <Fact label={t('ztc.org.approvalField.task', 'For task')}>{taskTitle}</Fact>
+            ) : null}
+            {statedReason ? (
+              <Fact label={t('ztc.org.approvalField.reason', 'Reason')}>{statedReason}</Fact>
+            ) : null}
+            {item.status === 'pending' && item.decisionNote ? (
+              <Fact label={t('ztc.org.approvalField.manager', 'Manager')}>{item.decisionNote}</Fact>
+            ) : null}
+          </dl>
 
-      {preview && preview !== about.filePath ? (
-        <pre className={`${PRE_CLASS} max-h-32 px-2 py-1 text-2xs`}>{preview}</pre>
-      ) : null}
+          {notes.length > 0 ? (
+            <PelagoMemoryNotesChoice
+              notes={notes}
+              leftOut={leftOut}
+              disabled={busy}
+              onChange={setLeftOut}
+            />
+          ) : null}
+
+          {preview && preview !== about.filePath ? (
+            <pre className={`${PRE_CLASS} max-h-32 px-2 py-1 text-2xs`}>{preview}</pre>
+          ) : null}
+        </>
+      )}
       {hasStagedDiff ? <PelagoStagedWriteDiffPreview proposal={item} /> : null}
 
       <dl className="flex min-w-0 flex-col gap-1">
@@ -215,6 +230,10 @@ export function PelagoApprovalRequestRow({
         ) : null}
         {matterEffect ? (
           <Fact label={t('ztc.org.approvalField.matter', 'Whole matter')}>{matterEffect}</Fact>
+        ) : fourLines ? (
+          <Fact label={t('ztc.org.approvalSheet.scope', 'Approval covers')}>
+            {t('ztc.org.approvalSheet.onceOnly', 'This time only.')}
+          </Fact>
         ) : null}
       </dl>
 
@@ -316,6 +335,13 @@ export function PelagoApprovalRequestRow({
 
       {expanded ? (
         <div className="flex min-w-0 flex-col gap-2 border-t border-border/60 pt-2">
+          {fourLines ? (
+            <PelagoApprovalCollapsedDetails
+              preview={preview}
+              cwd={about.cwd}
+              filePath={about.filePath}
+            />
+          ) : null}
           <Input
             density="compact"
             value={note}

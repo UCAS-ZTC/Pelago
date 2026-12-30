@@ -1,7 +1,10 @@
 // Execution approval sheet creation & twin-request coalescing for `createPelagoDirectExecutionGovernanceBridge`.
 import { randomUUID } from 'node:crypto'
 import type {
-  PelagoExecProposalPayload,
+  PelagoApprovalBoundary,
+  PelagoApprovalBoundaryDetail
+} from '../../shared/ztc-bots/pelago-approval-boundary'
+import type {
   PelagoExecutionGovernanceAction,
   PelagoExternalReadGrant,
   PelagoExternalWriteGrant
@@ -19,6 +22,7 @@ import {
 } from '../bots/pelago-org/pelago-exec-approval-registry'
 import { resolveApprovalMatter } from '../bots/pelago-org/pelago-matter-approval-grants'
 import { approveIfMatterIsApproved } from '../bots/pelago-org/pelago-matter-late-approval'
+import { readRuntimeOwnerMatterTitle } from '../bots/pelago-org/pelago-owner-said-so'
 import {
   isExternalEventWorkflowSession,
   resolveStandingActorBot
@@ -27,12 +31,12 @@ import { scheduledTaskOfChat } from '../bots/pelago-org/pelago-unattended-work'
 import type { VaultStandingCallRequest } from '../bots/pelago-vault/pelago-credential-vault-owner-words'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import {
-  boundWithTruncationMarker,
   employeeNameOf,
   mergeGovernanceSecrets,
   resolveActiveGovernanceDelegationId,
   resolveGovernanceActorInfo
 } from './pelago-direct-exec-governance-helpers'
+import { buildScrubbedExecProposalPayload } from './pelago-direct-exec-approval-payload'
 import type { MatterScope } from './pelago-direct-matter-scope'
 import { collectActiveModelFabricVaultSecrets } from './pelago-direct-model-catalog'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
@@ -77,6 +81,12 @@ export type ExecutionApprovalRequestInput = {
   standingOffer?: StandingOfferGrant
   externalReadGrant?: PelagoExternalReadGrant
   externalWriteGrant?: PelagoExternalWriteGrant
+  /** Host-inferred boundary kind; never filled by the employee. */
+  boundary?: PelagoApprovalBoundary
+  /** Host-inferred destination/object for this boundary. */
+  boundaryTarget?: string
+  /** Structured host-inferred boundary action descriptor. */
+  boundaryDetail?: PelagoApprovalBoundaryDetail
   turnId?: string
   extraSecrets?: readonly string[]
   signal?: AbortSignal
@@ -115,7 +125,7 @@ export async function requestExecutionApprovalOnHost(
   const [delegationId, vaultSecrets, foundMatter, isEventWorkflow] = await Promise.all([
     resolveActiveGovernanceDelegationId(runtime, mainSessionId),
     collectActiveModelFabricVaultSecrets().catch(() => []),
-    input.matterScope ? resolveApprovalMatter(runtime, input.sessionId) : null,
+    resolveApprovalMatter(runtime, input.sessionId),
     input.standingOffer ? isExternalEventWorkflowSession(runtime, input.sessionId) : false
   ])
   if (input.signal?.aborted) {
@@ -138,6 +148,7 @@ export async function requestExecutionApprovalOnHost(
     delegationId,
     action: input.action,
     ...(matter ? { matter } : {}),
+    ...(input.boundary ? { boundary: input.boundary } : {}),
     ...(input.callKey ? { callKey: input.callKey } : {}),
     signal: input.signal
   })
@@ -206,54 +217,23 @@ export async function requestExecutionApprovalOnHost(
   }
 
   const scheduledTask = delegationId ? null : scheduledTaskOfChat(runtime, mainSessionId, actor.botId)
+  const matterTitle =
+    foundMatter?.ownTaskTitle ??
+    scheduledTask ??
+    (await readRuntimeOwnerMatterTitle(runtime, mainSessionId).catch(() => null))
   const secrets = mergeGovernanceSecrets(vaultSecrets, input.extraSecrets)
   const scrubLine = (s: string, maxLen: number) => scrubDirectToolText(s, secrets).slice(0, maxLen)
-  const scrubBounded = (s: string, maxLen: number) =>
-    boundWithTruncationMarker(scrubDirectToolText(s, secrets), maxLen)
   const proposalId = `P-${randomUUID().slice(0, 8)}`
-  const payload: PelagoExecProposalPayload = {
-    kind: 'exec_approval',
-    action: input.action,
-    toolName: input.toolName,
-    sessionId: input.sessionId,
-    ...(mainSessionId === input.sessionId ? {} : { mainSessionId }),
-    ...(input.targetPath ? { targetPath: scrubLine(input.targetPath, 500) } : {}),
-    ...(input.displayPath ? { displayPath: scrubLine(input.displayPath, 260) } : {}),
-    ...(input.command ? { command: scrubBounded(input.command, 16_000) } : {}),
-    ...(input.cwd ? { cwd: scrubLine(input.cwd, 260) } : {}),
-    ...(input.purpose ? { purpose: scrubLine(input.purpose.replace(/\s+/g, ' ').trim(), 240) } : {}),
-    ...(input.mcpServer ? { mcpServer: scrubLine(input.mcpServer, 80) } : {}),
-    ...(input.mcpTool ? { mcpTool: scrubLine(input.mcpTool, 120) } : {}),
-    ...(input.url ? { url: scrubLine(input.url, 500) } : {}),
-    ...(input.query ? { query: scrubLine(input.query, 300) } : {}),
-    ...(input.domain ? { domain: scrubLine(input.domain, 160) } : {}),
-    ...(input.vaultEntryId ? { vaultEntryId: scrubLine(input.vaultEntryId, 80) } : {}),
-    ...(input.vaultEntryLabel ? { vaultEntryLabel: scrubLine(input.vaultEntryLabel, 120) } : {}),
-    ...(input.httpMethod ? { httpMethod: scrubLine(input.httpMethod, 16) } : {}),
-    ...(input.vaultCall ? { standingCall: input.vaultCall.call } : {}),
-    ...(input.peerId ? { peerId: scrubLine(input.peerId, 120) } : {}),
-    ...(input.peerName ? { peerName: scrubLine(input.peerName, 120) } : {}),
-    ...(input.skillId ? { skillId: scrubLine(input.skillId, 120) } : {}),
-    argsPreview: scrubBounded(input.argsPreview, 1200),
-    ...(input.diffPreview
-      ? { diffPreview: scrubBounded(input.diffPreview, input.action === 'exec.a2a_invoke' ? 16_000 : 2400) }
-      : input.action === 'exec.a2a_invoke' && input.argsPreview.length > 1200
-        ? { diffPreview: scrubBounded(input.argsPreview, 16_000) }
-        : {}),
-    irreversible: input.irreversible,
-    impactSummary: scrubLine(input.impactSummary, 400),
-    fingerprint: input.fingerprint,
-    ...(input.priorSha256 !== undefined ? { priorSha256: input.priorSha256 } : {}),
-    governancePolicy: input.governancePolicy,
-    ...(input.matterScope && matter ? { matterScope: input.matterScope.kind } : {}),
-    ...(offer ? { offer } : {}),
-    ...(scheduledTask ? { scheduledTask: scrubLine(scheduledTask, 160) } : {}),
-    ...(matter && foundMatter?.largerTaskTitle
-      ? { matterTaskTitle: scrubLine(foundMatter.largerTaskTitle, 160) }
-      : {}),
-    ...(input.externalReadGrant ? { externalReadGrant: input.externalReadGrant } : {}),
-    ...(input.externalWriteGrant ? { externalWriteGrant: input.externalWriteGrant } : {})
-  }
+  const payload = buildScrubbedExecProposalPayload({
+    input,
+    mainSessionId,
+    secrets,
+    hasMatter: Boolean(matter),
+    offer,
+    scheduledTask,
+    largerTaskTitle: foundMatter?.largerTaskTitle,
+    matterTitle
+  })
 
   let resolveReady!: (state: PendingExecutionReady) => void
   const ready = new Promise<PendingExecutionReady>((resolve) => {
@@ -270,6 +250,7 @@ export async function requestExecutionApprovalOnHost(
     fingerprint: input.fingerprint,
     ...(input.callKey ? { callKey: input.callKey } : {}),
     ...(matter ? { matter } : {}),
+    ...(input.boundary ? { boundary: input.boundary } : {}),
     vaultCall: input.vaultCall,
     ...(resolvedStandingOffer ? { standingOffer: resolvedStandingOffer } : {}),
     ready,

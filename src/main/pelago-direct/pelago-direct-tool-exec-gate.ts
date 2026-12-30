@@ -297,6 +297,7 @@ export async function evaluateExecutionGovernanceGate(
     approvedProposalId: approval.proposalId,
     ...(standing?.workflowApproval ? { workflowApproval: standing.workflowApproval } : {}),
     ...(standing?.standingPermission ? { standingPermission: standing.standingPermission } : {}),
+    ...(standing?.ownerSaidSo ? { ownerSaidSo: standing.ownerSaidSo } : {}),
     governancePolicy,
     ...(toctou.pinnedVaultApproval ? { pinnedVaultApproval: withApprovalBasis(toctou.pinnedVaultApproval, standing, approval.proposalId) } : {}),
     ...(browserFields.pinnedTarget ? { pinnedBrowserTarget: browserFields.pinnedTarget } : {}),
