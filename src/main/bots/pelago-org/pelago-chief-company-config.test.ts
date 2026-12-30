@@ -95,7 +95,6 @@ import { attachBotCliAuthToContext } from '../../runtime/rpc/server/bot-cli-auth
 import { writeCollabSharedMemory } from '../../pelago-direct/pelago-direct-collab-memory-ops'
 import { writeCollabSubordinate } from '../../pelago-direct/pelago-direct-collab-subordinate-ops'
 import { answerApprovalAsManager } from './pelago-approval-manager-answer'
-import { writePelagoDepartmentMemory } from './pelago-department-memory'
 import { rollbackPelagoAuditRecord } from './pelago-governance-executor'
 import { authorizePelagoGovernance } from './pelago-governance-runtime-auth'
 import { inProcessPelagoOrg } from './pelago-org-ops'

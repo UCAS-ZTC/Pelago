@@ -50,12 +50,12 @@ const COMPANY_SETTINGS_COMMANDS = [
   { key: 'bot dept delete', action: 'department.delete' as const, cmd: 'pelago bot dept delete --dept ops --reason "部门合并" --json' },
   { key: 'bot dept assign', action: 'department.assign' as const, cmd: 'pelago bot dept assign --dept ops --bots ops-1 --follow-line true --json' },
   { key: 'bot dept sync-channel', action: 'department.upsert' as const, cmd: 'pelago bot dept sync-channel --dept ops --json' },
-  { key: 'bot dept memory-forget', action: 'department.memory.set' as const, targetDepartmentId: 'dept-ops', cmd: 'pelago bot dept memory-forget --dept ops --fact "旧排班规则" --reason "已更新" --json' },
+  { key: 'bot dept memory-forget', action: 'department.memory.set' as const, targetDepartmentId: 'dept-ops', isDailyNote: true, cmd: 'pelago bot dept memory-forget --dept ops --fact "旧排班规则" --reason "已更新" --json' },
   { key: 'bot shared-soul set', action: 'shared_soul.set' as const, cmd: 'pelago bot shared-soul set --text "回复前先核对数字" --reason "统一规范" --json' },
   { key: 'bot shared-soul set (--text-file)', action: 'shared_soul.set' as const, cmd: 'pelago bot shared-soul set --text-file notes.md --reason "同步公司守则" --json' },
   { key: 'bot shared-defaults set', action: 'shared_defaults.set' as const, cmd: 'pelago bot shared-defaults set --agent codex --chief-group-triage true --reason "统一设置" --json' },
-  { key: 'bot shared-memory topic-delete', action: 'shared_memory.edit' as const, cmd: 'pelago bot shared-memory topic-delete ops-notes.md --reason "已归档" --json' },
-  { key: 'bot shared-memory forget', action: 'shared_memory.edit' as const, cmd: 'pelago bot shared-memory forget --fact "别人写的旧共享记忆" --json' },
+  { key: 'bot shared-memory topic-delete', action: 'shared_memory.edit' as const, removesSharedMemory: true, cmd: 'pelago bot shared-memory topic-delete ops-notes.md --reason "已归档" --json' },
+  { key: 'bot shared-memory forget', action: 'shared_memory.edit' as const, removesSharedMemory: true, cmd: 'pelago bot shared-memory forget --fact "别人写的旧共享记忆" --json' },
   { key: 'bot shared-memory undo', action: 'shared_memory.undo' as const, cmd: 'pelago bot shared-memory undo --id hist-1 --reason "撤回变更" --json' },
   { key: 'bot configure', action: 'bot.configure' as const, targetBotId: 'ops-1', touchesSoul: true, touchesDescription: true, touchesDefaultModel: true, cmd: 'pelago bot configure ops-1 --soul "新职责" --description "运营专员" --model gpt-5 --reason "调整配置" --json' },
   { key: 'bot configure (--soul-file)', action: 'bot.configure' as const, targetBotId: 'ops-1', touchesSoul: true, cmd: 'pelago bot configure ops-1 --soul-file notes.md --reason "更新人设" --json' }
@@ -243,6 +243,7 @@ describe('Company-settings CLI commands across all 3 engines (Direct, Antigravit
               action: entry.action,
               ...('targetBotId' in entry ? { targetBotId: entry.targetBotId } : {}),
               ...('targetDepartmentId' in entry ? { targetDepartmentId: entry.targetDepartmentId } : {}),
+              ...('removesSharedMemory' in entry ? { removesSharedMemory: entry.removesSharedMemory } : {}),
               ...('touchesSoul' in entry ? { touchesSoul: entry.touchesSoul } : {}),
               ...('touchesDescription' in entry ? { touchesDescription: entry.touchesDescription } : {}),
               ...('touchesDefaultModel' in entry ? { touchesDefaultModel: entry.touchesDefaultModel } : {})
@@ -265,7 +266,9 @@ describe('Company-settings CLI commands across all 3 engines (Direct, Antigravit
             // Chief
             const gate = await authorizePelagoGovernance(rpcCtx, {}, req)
             const expectedVerdict =
-              policy !== 'approval' && turnCtx === 'owner_in_chat' ? 'allow' : 'propose'
+              policy !== 'approval' && (turnCtx === 'owner_in_chat' || 'isDailyNote' in entry)
+                ? 'allow'
+                : 'propose'
             expect(gate.verdict, label).toBe(expectedVerdict)
             if (policy !== 'approval') {
               // Shell gate produced 0 sheets, RPC produced 0 (allow) or 1 (propose) -> NEVER 2!

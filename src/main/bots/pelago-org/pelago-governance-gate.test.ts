@@ -129,7 +129,7 @@ describe('pelago-governance-gate security boundaries', () => {
           bots: BOTS,
           policy: 'balanced',
           activeDelegation: null,
-          request: { action }
+          request: { action, removesSharedMemory: true }
         }).verdict
       ).toBe('allow')
 
@@ -142,7 +142,7 @@ describe('pelago-governance-gate security boundaries', () => {
           bots: BOTS,
           policy: 'balanced',
           activeDelegation: null,
-          request: { action }
+          request: { action, removesSharedMemory: true }
         }).verdict
       ).toBe('propose')
 
@@ -156,9 +156,25 @@ describe('pelago-governance-gate security boundaries', () => {
           bots: BOTS,
           policy: 'balanced',
           activeDelegation: null,
-          request: { action }
+          request: { action, removesSharedMemory: true }
         }).verdict
       ).toBe('propose')
+    }
+
+    // Notes for everybody are daily work: by the clock and after a web page too.
+    for (const over of [{ ownerIsAsking: false }, { ownerIsAsking: true, turnReadExternalContent: true }]) {
+      expect(
+        evaluatePelagoGovernanceAccess({
+          isOwnerCaller: false,
+          callerBot: CHIEF,
+          turnActsForOwner: true,
+          bots: BOTS,
+          policy: 'balanced',
+          activeDelegation: null,
+          request: { action: 'shared_memory.edit' },
+          ...over
+        }).verdict
+      ).toBe('allow')
     }
 
     // Delegated manage_shared_hub in Mode A still stages shared_soul.set / shared_defaults.set with delegation metadata.
