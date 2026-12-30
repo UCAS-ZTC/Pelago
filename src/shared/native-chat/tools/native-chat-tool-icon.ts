@@ -76,6 +76,7 @@ const CATEGORY_BY_ROW_WORD = new Map<string, NativeChatToolCategory>([
   ['generate_presentation', 'fileChange'],
   ['verify_presentation', 'search'],
   ['create_document', 'fileChange'],
+  ['edit_document', 'fileChange'],
   ['create_spreadsheet', 'fileChange'],
   ['vault_list_credentials', 'mcpToolCall'],
   ['vault_http_request', 'mcpToolCall'],

@@ -71,6 +71,7 @@ it('tells the other engines about them, and Pelago Direct not', () => {
     for (const words of [
       'bot doc read',
       'bot doc write',
+      'bot doc edit',
       'bot doc check',
       'bot web read',
       'bot browser open',
@@ -88,5 +89,6 @@ it('tells the other engines about them, and Pelago Direct not', () => {
   const directRules = botRulesBlock('pelago-direct', false, 'chief')
   expect(directRules).not.toContain('bot doc read')
   expect(directRules).not.toContain('bot doc write')
+  expect(directRules).not.toContain('bot doc edit')
   expect(directRules).not.toContain('bot browser open')
 })

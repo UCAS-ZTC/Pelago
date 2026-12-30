@@ -69,9 +69,10 @@ export function flagJsonObject(
 export async function runEmployeeToolCli(
   { client, cwd, flags, json }: HandlerContext,
   tool: PelagoEmployeeTool,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  options?: { fromFlag?: string }
 ): Promise<void> {
-  const from = flagText(flags, 'from')
+  const from = flagText(flags, options?.fromFlag ?? 'from')
   const response = await client.call<PelagoEmployeeToolRunResult>(
     PELAGO_EMPLOYEE_TOOL_RUN_METHOD,
     {

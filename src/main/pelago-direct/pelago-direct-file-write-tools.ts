@@ -15,7 +15,10 @@ export function isDirectWholeFileWriteTool(toolName: string): boolean {
 
 export function isDirectFileChangeTool(toolName: string): boolean {
   return (
-    toolName === 'edit_file' || toolName === 'delete_file' || isDirectWholeFileWriteTool(toolName)
+    toolName === 'edit_file' ||
+    toolName === 'edit_document' ||
+    toolName === 'delete_file' ||
+    isDirectWholeFileWriteTool(toolName)
   )
 }
 
@@ -27,10 +30,14 @@ export function directFileToolVerb(toolName: string): 'Write' | 'Edit' | 'Delete
       : 'Edit'
 }
 
-/** The path a file tool was asked for, trimmed; empty when there is none. */
+/** The path a file tool writes or changes, trimmed; empty when there is none. */
 export function directFileToolPath(toolName: string, args: Record<string, unknown>): string {
   const own = WHOLE_FILE_PATH_ARGUMENTS.get(toolName)
-  for (const key of ['path', ...(own && own !== 'path' ? [own] : [])]) {
+  const keys =
+    toolName === 'edit_document'
+      ? ['save_as', 'path']
+      : ['path', ...(own && own !== 'path' ? [own] : [])]
+  for (const key of keys) {
     const value = args[key]
     if (typeof value === 'string' && value.trim()) {
       return value.trim()

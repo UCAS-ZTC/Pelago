@@ -173,7 +173,7 @@ export function evaluateEmployeeToolCommandFiles(
   if (extracted.hasDisallowedFileFlag) {
     return null
   }
-  const { readPaths, writePaths } = extracted
+  const { readPaths, readOnlySourcePaths = [], writePaths } = extracted
   const home = scope.launchDirectory ?? ''
   for (const path of writePaths) {
     if (!path || /^[-~]/.test(path) || !isPlainCommandFilePath(path, scope, 'write')) {
@@ -194,14 +194,17 @@ export function evaluateEmployeeToolCommandFiles(
       }
     }
   }
-  for (const path of readPaths) {
-    const isDocRead = key === 'bot doc read'
+  const readEntries: { path: string; allowReadOnly: boolean }[] = [
+    ...readPaths.map((path) => ({ path, allowReadOnly: key === 'bot doc read' })),
+    ...readOnlySourcePaths.map((path) => ({ path, allowReadOnly: true }))
+  ]
+  for (const { path, allowReadOnly } of readEntries) {
     const ok =
       path.length > 0 &&
       !/^[-~]/.test(path) &&
-      (isDocRead ? isPlainReadOnlyCommandPath(path, scope) : isPlainCommandFilePath(path, scope, 'read'))
+      (allowReadOnly ? isPlainReadOnlyCommandPath(path, scope) : isPlainCommandFilePath(path, scope, 'read'))
     if (!ok) {
-      const readDirs = isDocRead
+      const readDirs = allowReadOnly
         ? [
             ...(scope.writableAllowedDirs ?? []),
             ...(scope.readonlyAllowedDirs ?? []),
@@ -210,7 +213,7 @@ export function evaluateEmployeeToolCommandFiles(
           ]
         : [...(scope.writableAllowedDirs ?? []), ...(scope.sessionTempDirs ?? [])]
       const inside = isInsideFoldersByPath(path, home, readDirs)
-      if (isDocRead && inside && isProtectedDirectRead(path, scope)) {
+      if (allowReadOnly && inside && isProtectedDirectRead(path, scope)) {
         return null
       }
       return {
@@ -225,7 +228,7 @@ export function evaluateEmployeeToolCommandFiles(
               access: 'read',
               launchDirectory: home,
               writableAllowedDirs: scope.writableAllowedDirs,
-              ...(isDocRead
+              ...(allowReadOnly
                 ? {
                     readonlyAllowedDirs: scope.readonlyAllowedDirs,
                     subordinateHomes: scope.subordinateHomes
@@ -236,5 +239,6 @@ export function evaluateEmployeeToolCommandFiles(
       }
     }
   }
-  return { ok: true, key, opens: [...readPaths, ...writePaths], readPaths, writePaths }
+  const allRead = [...readPaths, ...readOnlySourcePaths]
+  return { ok: true, key, opens: [...allRead, ...writePaths], readPaths: allRead, writePaths }
 }

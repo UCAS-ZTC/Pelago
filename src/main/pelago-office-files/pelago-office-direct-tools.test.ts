@@ -49,6 +49,11 @@ const TOOLS = [
   ['create_document', 'a.docx', { markdown: '# Hi' }],
   ['create_spreadsheet', 'a.xlsx', { sheets: SHEETS }]
 ] as const
+const APPROVAL_TOOLS = [
+  ['create_document', 'a.docx', { markdown: '# Hi' }, 'Write'],
+  ['edit_document', 'a.docx', { changes: [{ replace: 'Hi', with: 'Hello' }] }, 'Edit'],
+  ['create_spreadsheet', 'a.xlsx', { sheets: SHEETS }, 'Write']
+] as const
 
 describe('create_document and create_spreadsheet', () => {
   it('write files that read_file can read, in new folders, and replace them', async () => {
@@ -168,7 +173,7 @@ describe('approval', () => {
     })
   }
 
-  it.each(TOOLS)('%s asks exactly when write_file asks', (tool, name, args) => {
+  it.each(APPROVAL_TOOLS)('%s asks exactly when write_file asks', (tool, name, args, verb) => {
     const paths = [
       name,
       `drafts/${name}`,
@@ -201,14 +206,14 @@ describe('approval', () => {
     expect(verdict(tool, { ...args, path: name }).decision).toBe('allow')
     expect(verdict(tool, { ...args, path: `C:/work/${name}` })).toMatchObject({
       decision: 'ask',
-      title: `Write file: C:/work/${name}`
+      title: `${verb} file: C:/work/${name}`
     })
     expect(verdict(tool, { ...args, path: name }, { interactionMode: 'plan' }).decision).toBe(
       'deny'
     )
   })
 
-  it.each(TOOLS)('%s passes the company rules like write_file', (tool, name, args) => {
+  it.each(APPROVAL_TOOLS)('%s passes the company rules like write_file', (tool, name, args, verb) => {
     const gate = (toolName: string, over: object) =>
       classifyExecutionGovernanceGate({
         toolName,
@@ -222,20 +227,28 @@ describe('approval', () => {
         ...over
       })
     expect(gate(tool, {})).toEqual({ mode: 'pass' })
-    expect(gate(tool, { governancePolicy: 'approval' })).toEqual(
-      gate('write_file', { governancePolicy: 'approval' })
-    )
-    expect(gate(tool, { governancePolicy: 'approval' }).mode).toBe('governance_proposal')
+    expect(gate(tool, { governancePolicy: 'approval' })).toMatchObject({
+      mode: 'governance_proposal',
+      action: 'exec.file_write',
+      summary: `${verb} file ${name}`
+    })
     expect(gate(tool, { actsForOwner: false }).mode).toBe('deny')
   })
 
   it('shows the content to whoever has to approve', async () => {
-    const [document, workbook] = await Promise.all(
-      TOOLS.map(([tool, name, args]) =>
-        buildPreApprovalFileDiffPreview(tool, args, `/x/${name}`, name)
-      )
-    )
+    const [document, editedDoc, workbook] = await Promise.all([
+      buildPreApprovalFileDiffPreview('create_document', { markdown: '# Hi' }, '/x/a.docx', 'a.docx'),
+      buildPreApprovalFileDiffPreview(
+        'edit_document',
+        { path: 'a.docx', changes: [{ replace: 'Hi', with: 'Hello' }, { picture: 1, width: '7cm' }] },
+        '/x/a.docx',
+        'a.docx'
+      ),
+      buildPreApprovalFileDiffPreview('create_spreadsheet', { sheets: SHEETS }, '/x/a.xlsx', 'a.xlsx')
+    ])
     expect(document).toContain('+# Hi')
+    expect(editedDoc).toContain('+1. Replace "Hi" -> "Hello"')
+    expect(editedDoc).toContain('+2. Picture 1: width=7cm')
     expect(workbook).toContain('+North\t120')
   })
 

@@ -10,6 +10,12 @@ const DOCUMENT_EXAMPLE =
 const SPREADSHEET_EXAMPLE =
   '{"name":"Sales","title":"Dec Daily Sales","rows":[["Date","Revenue"],["2026-12-01",1200],["2026-12-02",1500],["Total","=SUM(B3:B4)"]],"filter":true,"total_rows":1,"number_formats":[{"column":"A","format":"yyyy-mm-dd"},{"column":"B","format":"#,##0.00"}],"charts":[{"type":"line","title":"Trend","categories":"A3:A4","series":[{"name":"Revenue","values":"B3:B4"}]}]}'
 
+export const PELAGO_DIRECT_OFFICE_TOOL_NAMES = [
+  'create_document',
+  'edit_document',
+  'create_spreadsheet'
+] as const
+
 export const PELAGO_DIRECT_OFFICE_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'create_document',
@@ -31,6 +37,58 @@ export const PELAGO_DIRECT_OFFICE_TOOLS: readonly ModelFabricIrTool[] = [
         }
       },
       required: ['path', 'markdown']
+    }
+  },
+  {
+    name: 'edit_document',
+    description:
+      'Edit an existing Word document (.docx) in place or save to save_as while preserving untouched styles, headers, images, comments, and formatting byte-for-byte—no Python or shell command is needed. Validates all changes before writing once. Supports an ordered array of changes: 1) {"replace":"old","with":"new","all":true?} (cross-run matching in body/tables/headers/footers; inherits first-char style; **bold** allowed in "with"); 2) {"delete":"unique text"} (deletes the containing paragraph or table row); 3) {"insert_after":"unique text"|"start"|"end","markdown":"..."} (paragraphs, headings, lists, tables, images); 4) {"picture":1|"name/alt","width":"7cm"|"height":"5cm"} (proportional resize), {"picture":1,"replace_with":"local.jpg"}, or {"picture":1,"delete":true}; 5) {"layout":{font_size,line_spacing,space_after,first_line_indent,align,heading_align,margins,page,header,footer,page_numbers}} (applies to direct-formatted body paragraphs without shrinking headings). Read the file with read_file first to see picture numbers, sizes, and exact wording.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path: {
+          type: 'string',
+          description: 'Existing .docx file path (workspace-relative or authorized folder).'
+        },
+        changes: {
+          type: 'array',
+          description: 'Ordered list of edit objects applied atomically.',
+          items: {
+            type: 'object',
+            properties: {
+              replace: { type: 'string', description: 'Exact text to find across runs.' },
+              with: { type: 'string', description: 'Replacement text (**bold** supported).' },
+              all: { type: 'boolean', description: 'Replace every match when true.' },
+              delete: {
+                anyOf: [{ type: 'string' }, { type: 'boolean' }],
+                description: 'Unique text identifying paragraph/table row to delete, or true when paired with "picture".'
+              },
+              insert_after: {
+                type: 'string',
+                description: 'Unique paragraph text, "start", or "end".'
+              },
+              markdown: { type: 'string', description: 'Markdown content to insert.' },
+              picture: {
+                anyOf: [{ type: 'integer' }, { type: 'string' }],
+                description: '1-based picture number from read_file, or filename/alt text.'
+              },
+              width: { type: 'string', description: 'New picture width with unit, e.g. "7cm".' },
+              height: { type: 'string', description: 'New picture height with unit, e.g. "5cm".' },
+              replace_with: { type: 'string', description: 'Local PNG/JPG path to replace the picture.' },
+              layout: {
+                type: 'object',
+                description:
+                  'Layout settings (same names as create_document --- block: font_size, line_spacing, space_after, first_line_indent, align, heading_align, margins, page, header, footer, page_numbers).'
+              }
+            }
+          }
+        },
+        save_as: {
+          type: 'string',
+          description: 'Optional output .docx path; omit to update "path" in place.'
+        }
+      },
+      required: ['path', 'changes']
     }
   },
   {

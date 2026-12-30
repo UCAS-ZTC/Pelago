@@ -270,7 +270,7 @@ describe('R3-4 compact tiered tool loading & on-demand expansion', () => {
     expect(compactPrompts.join('\n')).toContain('Category "vault" holds the services your owner saved with a key')
 
     expect(fullTools.length).toBeGreaterThanOrEqual(30)
-    expect(compactTools.length).toBeLessThanOrEqual(12)
+    expect(compactTools.length).toBeLessThanOrEqual(14)
     expect(compactTools.some((t) => t.name === ENABLE_TOOLS_TOOL_NAME)).toBe(true)
     const reductionRatio = 1 - compactTokens / fullTokens
     expect(reductionRatio).toBeGreaterThan(0.65)

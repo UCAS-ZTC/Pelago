@@ -72,6 +72,7 @@ export function stripShortWaitPrefix(raw: string): string {
 
 export type PelagoCommandFilePaths = {
   readPaths: string[]
+  readOnlySourcePaths?: string[]
   writePaths: string[]
   hasDisallowedFileFlag: boolean
 }
@@ -108,9 +109,12 @@ export function extractPelagoCommandFilePaths(
   tokenOffset = 0
 ): PelagoCommandFilePaths {
   const readPaths: string[] = []
+  const readOnlySourcePaths: string[] = []
   const writePaths: string[] = []
   let hasDisallowedFileFlag = false
   const hasDownloadFlag = args.some((word) => word === '--download' || word.startsWith('--download='))
+  const hasSaveAsFlag =
+    key === 'bot doc edit' && args.some((word) => word === '--save-as' || word.startsWith('--save-as='))
 
   for (let i = 0; i < args.length; i += 1) {
     const parsed = splitFlagAndValue(args, i, tokens, tokenOffset)
@@ -121,12 +125,22 @@ export function extractPelagoCommandFilePaths(
     const isTextFileFlag = TEXT_FILE_FLAG_RE.test(flag)
     const isFileFlag = flag === '--file'
     const isFromFlag = flag === '--from' && FILE_FROM_COMMANDS.has(key)
-    const isSaveToFlag = flag === '--save-to'
+    const isChangesFlag = flag === '--changes' && key === 'bot doc edit'
+    const isSaveToFlag = flag === '--save-to' || (flag === '--save-as' && key === 'bot doc edit')
     const isPictureFlag = flag === '--out' && key === 'bot browser screenshot'
     const isUploadFlag = flag === '--upload'
     const isDownloadToFlag = flag === '--to' && key === 'bot server copy' && hasDownloadFlag
 
-    if (!isTextFileFlag && !isFileFlag && !isFromFlag && !isSaveToFlag && !isPictureFlag && !isUploadFlag && !isDownloadToFlag) {
+    if (
+      !isTextFileFlag &&
+      !isFileFlag &&
+      !isFromFlag &&
+      !isChangesFlag &&
+      !isSaveToFlag &&
+      !isPictureFlag &&
+      !isUploadFlag &&
+      !isDownloadToFlag
+    ) {
       continue
     }
     if (consumedNext) {
@@ -137,13 +151,25 @@ export function extractPelagoCommandFilePaths(
       continue
     }
     const pathValue = value ?? ''
-    if ((isFileFlag && key === 'bot doc write') || isSaveToFlag || isPictureFlag || isDownloadToFlag) {
+    if (
+      (isFileFlag && (key === 'bot doc write' || (key === 'bot doc edit' && !hasSaveAsFlag))) ||
+      isSaveToFlag ||
+      isPictureFlag ||
+      isDownloadToFlag
+    ) {
       writePaths.push(pathValue)
+    } else if (isFileFlag && key === 'bot doc edit' && hasSaveAsFlag) {
+      readOnlySourcePaths.push(pathValue)
     } else {
       readPaths.push(pathValue)
     }
   }
-  return { readPaths, writePaths, hasDisallowedFileFlag }
+  return {
+    readPaths,
+    ...(readOnlySourcePaths.length > 0 ? { readOnlySourcePaths } : {}),
+    writePaths,
+    hasDisallowedFileFlag
+  }
 }
 
 export type CheckedPelagoCommandPaths = {
@@ -164,8 +190,8 @@ export function checkPelagoCommandFilePaths(
   if (extracted.hasDisallowedFileFlag) {
     return null
   }
-  const { readPaths, writePaths } = extracted
-  if (readPaths.length > 0 || writePaths.length > 0) {
+  const { readPaths, readOnlySourcePaths = [], writePaths } = extracted
+  if (readPaths.length > 0 || readOnlySourcePaths.length > 0 || writePaths.length > 0) {
     if (scope.actsForOwner !== true) {
       return null
     }
@@ -175,12 +201,17 @@ export function checkPelagoCommandFilePaths(
         : isPlainCommandFilePath(path, scope, 'read')
     if (
       !readPaths.every((path) => path.length > 0 && !/^[-~]/.test(path) && canRead(path)) ||
+      !readOnlySourcePaths.every((path) => path.length > 0 && !/^[-~]/.test(path) && isPlainReadOnlyCommandPath(path, scope)) ||
       !writePaths.every((path) => path.length > 0 && !/^[-~]/.test(path) && isPlainCommandFilePath(path, scope, 'write'))
     ) {
       return null
     }
   }
-  return { opens: [...readPaths, ...writePaths], readPaths, writePaths }
+  return {
+    opens: [...readPaths, ...readOnlySourcePaths, ...writePaths],
+    readPaths: [...readPaths, ...readOnlySourcePaths],
+    writePaths
+  }
 }
 
 /** Matches any single Tier 1 (`view`), bare command-group help, or read-only probe Pelago CLI command. */

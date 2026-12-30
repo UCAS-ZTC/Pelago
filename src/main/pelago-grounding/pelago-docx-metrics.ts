@@ -3,12 +3,15 @@ import {
   formatDocxFillSummary,
   formatDocxLayoutSummary,
   formatDocxPageSummary,
+  formatDocxPicturesLine,
   formatDocxStatsLine,
   formatDocxWordCount,
   type DocxLayoutSummary,
   type DocxMetrics,
-  type DocxPageCountInfo
+  type DocxPageCountInfo,
+  type DocxPictureSummary
 } from './pelago-docx-format'
+import { scanDocxPictureSummaries, type DocxPicturePartInput } from './pelago-docx-picture-scan'
 import { buildDocxLayoutSummary, readDocxHeaderFooterXmls } from './pelago-docx-header-footer'
 import {
   attrInt,
@@ -31,14 +34,9 @@ import { decodeXmlEntities, scanXmlElements, stripXmlElements } from './pelago-o
 import { openOoxmlZipArchive } from './pelago-ooxml-zip'
 
 export {
-  formatDocxFillSummary,
-  formatDocxLayoutSummary,
-  formatDocxPageSummary,
-  formatDocxStatsLine,
-  formatDocxWordCount,
-  type DocxLayoutSummary,
-  type DocxMetrics,
-  type DocxPageCountInfo
+  formatDocxFillSummary, formatDocxLayoutSummary, formatDocxPageSummary, formatDocxPicturesLine,
+  formatDocxStatsLine, formatDocxWordCount,
+  type DocxLayoutSummary, type DocxMetrics, type DocxPageCountInfo, type DocxPictureSummary
 }
 
 const MAX_METRICS_BLOCKS = 20_000
@@ -60,10 +58,13 @@ const ILVL_TAGS = new Set(['ilvl'])
 /** Computes Word document structure counts and exact (Word metadata) or estimated page count. */
 export function analyzeDocxParts(args: {
   docXml: string
+  docRelsXml?: string | null
   stylesXml?: string | null
   appXml?: string | null
   headerXmls?: readonly string[]
   footerXmls?: readonly string[]
+  headerParts?: readonly DocxPicturePartInput[]
+  footerParts?: readonly DocxPicturePartInput[]
 }): DocxMetrics {
   const cleanXml = stripXmlElements(args.docXml, FALLBACK_TAGS)
   let bodyXml = cleanXml
@@ -278,17 +279,12 @@ export function analyzeDocxParts(args: {
       estimatedPagesFloat
     }
   }
+  const pictures = scanDocxPictureSummaries({
+    docXml: args.docXml, docRelsXml: args.docRelsXml, headers: args.headerParts, footers: args.footerParts
+  })
   return {
-    paragraphs,
-    bodyWords: cjkChars + latinWords,
-    cjkChars,
-    latinWords,
-    tables,
-    tableRows,
-    images,
-    explicitPageBreaks,
-    layout,
-    pages
+    paragraphs, bodyWords: cjkChars + latinWords, cjkChars, latinWords,
+    tables, tableRows, images, pictures, explicitPageBreaks, layout, pages
   }
 }
 
@@ -299,12 +295,10 @@ export function analyzeDocxBytes(data: Uint8Array, label = 'document.docx'): Doc
   if (!docXml) {
     throw new Error(`"${label}" is not a valid Word .docx document (missing word/document.xml).`)
   }
-  const { headerXmls, footerXmls } = readDocxHeaderFooterXmls(zip)
+  const { headerXmls, footerXmls, headerParts, footerParts } = readDocxHeaderFooterXmls(zip)
   return analyzeDocxParts({
-    docXml,
-    stylesXml: zip.readXmlEntry('word/styles.xml'),
-    appXml: zip.readXmlEntry('docProps/app.xml'),
-    headerXmls,
-    footerXmls
+    docXml, docRelsXml: zip.readXmlEntry('word/_rels/document.xml.rels'),
+    stylesXml: zip.readXmlEntry('word/styles.xml'), appXml: zip.readXmlEntry('docProps/app.xml'),
+    headerXmls, footerXmls, headerParts, footerParts
   })
 }

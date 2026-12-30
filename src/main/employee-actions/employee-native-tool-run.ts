@@ -42,6 +42,10 @@ export function argsFromFile(tool: PelagoEmployeeTool, text: string): Record<str
   switch (tool) {
     case 'create_document':
       return { markdown: text }
+    case 'edit_document': {
+      const value = parsed(text)
+      return Array.isArray(value) ? { changes: value } : { changes: value.changes }
+    }
     case 'web_fetch':
     case 'browser_open':
       return { url: (text.trim().split(/\r?\n/, 1)[0] ?? '').trim() }

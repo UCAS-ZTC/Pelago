@@ -162,7 +162,7 @@ describe('W0-01: Large-context Pelago Direct tool catalog ceiling', () => {
       expect(prepared.state.compactToolController).toBeDefined()
       expect(prepared.state.compactToolController!.totalAuthorizedToolCount).toBeGreaterThanOrEqual(35)
       const activeTools = prepared.state.getActiveTools(false)
-      expect(activeTools.length).toBeLessThanOrEqual(12)
+      expect(activeTools.length).toBeLessThanOrEqual(14)
       expect(activeTools.some((t) => t.name === ENABLE_TOOLS_TOOL_NAME)).toBe(true)
       expect(activeTools.some((t) => t.name === 'mcp__ext__tool_0')).toBe(false)
     }
@@ -268,7 +268,7 @@ describe('W0-01: Large-context Pelago Direct tool catalog ceiling', () => {
 
     expect(res.outcome).toBe('completed')
     expect(wireToolCounts).toHaveLength(1)
-    expect(wireToolCounts[0]).toBeLessThanOrEqual(12)
+    expect(wireToolCounts[0]).toBeLessThanOrEqual(14)
   })
 })
 

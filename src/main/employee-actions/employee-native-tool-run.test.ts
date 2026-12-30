@@ -86,6 +86,13 @@ it('says what the content of a file means for each tool', () => {
     url: 'https://example.com/?a=1&b=2'
   })
   expect(argsFromFile('generate_presentation', '{"title":"x"}')).toEqual({ spec: { title: 'x' } })
+  expect(argsFromFile('edit_document', '[{"replace":"a","with":"b"}]')).toEqual({
+    changes: [{ replace: 'a', with: 'b' }]
+  })
+  expect(argsFromFile('edit_document', '{"changes":[{"delete":"x"}]}')).toEqual({
+    changes: [{ delete: 'x' }]
+  })
+  expect(() => argsFromFile('edit_document', 'not-json')).toThrow('JSON')
   expect(argsFromFile('vault_http_request', '{"url":"u"}')).toEqual({ url: 'u' })
   expect(() => argsFromFile('create_spreadsheet', 'a,b')).toThrow('JSON')
   expect(() => argsFromFile('approval_decide', 'x')).toThrow()

@@ -15,7 +15,10 @@ import {
 import { loadDocxMarkdownImages } from './pelago-docx-image-loader'
 import { formatCreateDocumentExactPagesHint } from './pelago-docx-exact-pages-read'
 import { buildDocxFromMarkdown, parseDocxMarkdown } from './pelago-docx-writer'
+import { editDocumentPreviewText, execDirectEditDocument } from './pelago-docx-direct-tool'
 import { readOfficePath, writeOfficeFile } from './pelago-office-file-output'
+
+export { execDirectEditDocument }
 import { OfficeInputError } from './pelago-office-xml'
 import {
   buildXlsxFromSheets,
@@ -204,6 +207,9 @@ export function officeFilePreviewText(
 ): string | null {
   if (toolName === 'create_document') {
     return typeof args.markdown === 'string' ? args.markdown : null
+  }
+  if (toolName === 'edit_document') {
+    return editDocumentPreviewText(args)
   }
   if (toolName !== 'create_spreadsheet' || !Array.isArray(args.sheets)) {
     return null

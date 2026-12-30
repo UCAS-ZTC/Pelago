@@ -1,5 +1,6 @@
 // Header, footer, PAGE field inspection, and layout summary assembly for Word (.docx) files.
 import type { DocxLayoutSummary } from './pelago-docx-format'
+import type { DocxPicturePartInput } from './pelago-docx-picture-scan'
 import { detectPaperName, type ResolvedStyle } from './pelago-docx-layout'
 import { decodeXmlEntities, extractXmlAttr, scanXmlElements, stripXmlElements } from './pelago-ooxml-xml-scan'
 import type { OoxmlZipReader } from './pelago-ooxml-zip'
@@ -16,22 +17,34 @@ function partNumericSortKey(entryPath: string): number {
   return m ? Number.parseInt(m[1]!, 10) : Number.MAX_SAFE_INTEGER
 }
 
-/** Reads sorted `word/header*.xml` and `word/footer*.xml` entries from an open OOXML ZIP archive. */
+/** Reads sorted `word/header*.xml` and `word/footer*.xml` entries (and their `.rels`) from an open OOXML ZIP archive. */
 export function readDocxHeaderFooterXmls(zip: OoxmlZipReader): {
   headerXmls: string[]
   footerXmls: string[]
+  headerParts: DocxPicturePartInput[]
+  footerParts: DocxPicturePartInput[]
 } {
   const entries = zip.listEntries()
-  const readMatching = (pattern: RegExp): string[] =>
+  const readMatching = (pattern: RegExp): DocxPicturePartInput[] =>
     entries
       .filter((e) => pattern.test(e))
       .toSorted((a, b) => partNumericSortKey(a) - partNumericSortKey(b))
       .slice(0, MAX_HEADER_FOOTER_PARTS)
-      .map((path) => zip.readXmlEntry(path))
-      .filter((xml): xml is string => Boolean(xml))
+      .flatMap((partPath) => {
+        const xml = zip.readXmlEntry(partPath)
+        if (!xml) {
+          return []
+        }
+        const relsPath = partPath.replace(/^word\/([^/]+)$/i, 'word/_rels/$1.rels')
+        return [{ partPath, xml, relsXml: zip.readXmlEntry(relsPath) }]
+      })
+  const headerParts = readMatching(/^word\/header\d+\.xml$/i)
+  const footerParts = readMatching(/^word\/footer\d+\.xml$/i)
   return {
-    headerXmls: readMatching(/^word\/header\d+\.xml$/i),
-    footerXmls: readMatching(/^word\/footer\d+\.xml$/i)
+    headerXmls: headerParts.map((p) => p.xml),
+    footerXmls: footerParts.map((p) => p.xml),
+    headerParts,
+    footerParts
   }
 }
 

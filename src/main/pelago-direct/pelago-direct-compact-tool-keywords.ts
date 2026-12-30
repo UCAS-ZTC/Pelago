@@ -2,6 +2,18 @@
 // "spreadsheet xlsx excel create table" holds words no description has, so one of these is enough.
 const KEYWORDS_BY_TOOL: Readonly<Record<string, readonly string[]>> = {
   create_document: ['word', 'docx', '\u6587\u6863', '\u6587\u6a94', '\u6587\u4ef6\u6a94'],
+  edit_document: [
+    'word',
+    'docx',
+    'edit',
+    'modify',
+    'resize',
+    '\u4fee\u6539\u6587\u6863',
+    '\u6539\u6587\u6863',
+    '\u6539\u56fe\u7247',
+    '\u6587\u6863',
+    '\u6587\u6a94'
+  ],
   create_spreadsheet: [
     'excel',
     'xlsx',

@@ -22,6 +22,8 @@ const COMPACT_CORE_TOOL_NAMES = new Set([
   'edit_file',
   'run_shell',
   'create_document',
+  // Owners ask for a change more often than for something new; who does not see it takes the file apart by script.
+  'edit_document',
   'create_spreadsheet',
   'web_search',
   'delegation_report',
@@ -39,6 +41,8 @@ const COMPACT_CORE_DESCRIPTIONS: Readonly<Record<string, string>> = {
   run_shell: 'Run a shell command inside the workspace directory.',
   create_document:
     'Create a Word document (.docx) from Markdown; no Python or shell needed. Supports local PNG/JPG images (![caption](path) or ![caption](path){width=8cm}), <!-- pagebreak -->, and a top --- layout block (font_size pt, line_spacing, space_after pt, first_line_indent chars, align, heading_align, margins cm, page A4|Letter portrait|landscape, header, footer, page_numbers). Example: ---\\nfont_size: 12\\nline_spacing: 1.5\\nspace_after: 6\\n---\\n# Title. To change only layout, rewrite the same Markdown with updated settings—the wording stays unchanged.',
+  edit_document:
+    'Edit an existing Word document (.docx) in place or save to save_as while preserving untouched parts byte-for-byte; no Python or shell needed. Pass path and an ordered changes array: {"replace":"old","with":"new","all":true?} (cross-run, **bold** allowed), {"delete":"unique text"} (paragraph/table row), {"insert_after":"unique text"|"start"|"end","markdown":"..."}, {"picture":1|"name/alt","width":"7cm"|"height":"5cm"|"replace_with":"img.jpg"|"delete":true}, {"layout":{font_size,line_spacing,space_after,first_line_indent,align,heading_align,margins,page,header,footer,page_numbers}}. Check picture numbers with read_file first.',
   create_spreadsheet:
     'Create a finished Excel workbook (.xlsx); no Python or shell needed. Supports common Excel formulas, title (string/list), header, filter, total_rows, number_formats (numbers & dates like yyyy-mm-dd), column_widths, wrap_columns, and charts (column/bar/line/pie). Formulas & chart ranges use final Excel row numbers (1 title line -> header row 2, data starts row 3). Example: {"name":"Sales","title":"Dec Daily Sales","rows":[["Date","Revenue"],["2026-12-01",1200],["2026-12-02",1500],["Total","=SUM(B3:B4)"]],"filter":true,"total_rows":1,"number_formats":[{"column":"A","format":"yyyy-mm-dd"},{"column":"B","format":"#,##0.00"}],"charts":[{"type":"line","title":"Trend","categories":"A3:A4","series":[{"name":"Revenue","values":"B3:B4"}]}]}.',
   web_search: 'Search public web sources and return cited snippets.',
