@@ -1,5 +1,4 @@
 // Anti-Silent-Stop subordinate turn completion & explicit report handlers for PelagoDelegationSupervisor.
-import type { Bot } from '../../../shared/bot-types'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import { scrubRecordDeep } from '../../pelago-grounding/pelago-grounding-scrub'
@@ -11,6 +10,10 @@ import {
   stripReservedDelegationResultFields
 } from './pelago-delegation-deliverables'
 import { applySubtreeDeliverableRollupToResult } from './pelago-delegation-rollup'
+import {
+  prepareReportDeliverableChecks,
+  type ReportPelagoDelegationInput
+} from './pelago-deliverable-checks-flow'
 import {
   collectAndTrackDelegationCodeDeliveries,
   maybePersistFullDelegationReport,
@@ -38,12 +41,7 @@ export async function reportPelagoDelegationLocked(
   now: number,
   reportedMidTurnSessions: Set<string>,
   delegationId: string,
-  input: {
-    callerBot: Bot | null
-    callerSessionId?: string
-    summary: string
-    result?: Record<string, unknown>
-  }
+  input: ReportPelagoDelegationInput
 ): Promise<PelagoDelegationRecord> {
   const store = deps.store()
   const record = await store.getDelegation(delegationId)
@@ -98,6 +96,10 @@ export async function reportPelagoDelegationLocked(
     ownResult: resultPayload,
     revisionStartedAt: revisionEpoch,
     getArtifactSummaries: deps.getArtifactSummaries
+  })
+  resultPayload = await prepareReportDeliverableChecks({
+    deps, record, callerBot: input.callerBot, now, vaultSecrets, resultPayload,
+    explicitDeliverablePaths: input.deliverablePaths, explicitChecks: input.checks, revisionEpoch
   })
   const persistedPath = await maybePersistFullDelegationReport(deps, record, safeSummary, vaultSecrets)
   if (persistedPath) {
