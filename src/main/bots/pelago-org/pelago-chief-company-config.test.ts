@@ -394,128 +394,124 @@ describe('Chief-of-Staff direct company-settings matrix across RPCs and native D
     }
   ] as const
 
-  it('enforces the full Chief / Lead / Member / local-cli x balanced / autonomous / approval x 4-context table for company-level RPCs', async () => {
-    for (const policy of POLICIES) {
-      for (const actor of ACTORS) {
-        for (const turnCtx of CONTEXTS) {
-          for (const entry of COMPANY_LEVEL_RPCS) {
-            const h = createHarness()
-            try {
-              await writeZtcSharedDefaults({ governancePolicy: policy, chiefGroupTriage: true })
-              await writeZtcSharedSoul('# Initial Company Rule\n')
-              const ctx = h.setupContext(actor, turnCtx)
-              const label = `${entry.name} | ${actor} | ${policy} | ${turnCtx}`
+  it.each(POLICIES)('enforces the full Chief / Lead / Member / local-cli x balanced / autonomous / approval x 4-context table for company-level RPCs in %s mode', async (policy) => {
+    for (const actor of ACTORS) {
+      for (const turnCtx of CONTEXTS) {
+        for (const entry of COMPANY_LEVEL_RPCS) {
+          const h = createHarness()
+          try {
+            await writeZtcSharedDefaults({ governancePolicy: policy, chiefGroupTriage: true })
+            await writeZtcSharedSoul('# Initial Company Rule\n')
+            const ctx = h.setupContext(actor, turnCtx)
+            const label = `${entry.name} | ${actor} | ${policy} | ${turnCtx}`
 
-              if (actor === 'local-cli') {
-                await expect(entry.run(h, ctx), label).rejects.toThrow(/desktop host|authenticated employee/i)
-                expect(h.store.listProposals('pending'), label).toHaveLength(0)
-                continue
-              }
-              if (actor === 'lead' || actor === 'member') {
-                await expect(entry.run(h, ctx), label).rejects.toThrow(/Chief of Staff/i)
-                expect(h.store.listProposals('pending'), label).toHaveLength(0)
-                continue
-              }
-
-              const res = await entry.run(h, ctx)
-              const chiefDirect = policy !== 'approval' && turnCtx === 'owner_in_chat'
-              if (chiefDirect) {
-                expect(res.pendingApproval, label).toBeFalsy()
-                expect(h.store.listProposals('pending'), label).toHaveLength(0)
-                expect(h.store.listAudits(5).length, label).toBeGreaterThan(0)
-              } else {
-                expect(res.pendingApproval, label).toBe(true)
-                const pending = h.store.listProposals('pending')
-                expect(pending, label).toHaveLength(1)
-                expect(pending[0]!.action.startsWith('exec.'), label).toBe(false)
-              }
-            } finally {
-              h.store.dispose()
+            if (actor === 'local-cli') {
+              await expect(entry.run(h, ctx), label).rejects.toThrow(/desktop host|authenticated employee/i)
+              expect(h.store.listProposals('pending'), label).toHaveLength(0)
+              continue
             }
+            if (actor === 'lead' || actor === 'member') {
+              await expect(entry.run(h, ctx), label).rejects.toThrow(/Chief of Staff/i)
+              expect(h.store.listProposals('pending'), label).toHaveLength(0)
+              continue
+            }
+
+            const res = await entry.run(h, ctx)
+            const chiefDirect = policy !== 'approval' && turnCtx === 'owner_in_chat'
+            if (chiefDirect) {
+              expect(res.pendingApproval, label).toBeFalsy()
+              expect(h.store.listProposals('pending'), label).toHaveLength(0)
+              expect(h.store.listAudits(5).length, label).toBeGreaterThan(0)
+            } else {
+              expect(res.pendingApproval, label).toBe(true)
+              const pending = h.store.listProposals('pending')
+              expect(pending, label).toHaveLength(1)
+              expect(pending[0]!.action.startsWith('exec.'), label).toBe(false)
+            }
+          } finally {
+            h.store.dispose()
           }
         }
       }
     }
   })
 
-  it('enforces the full matrix for bot.create, bot.configure (SOUL/description/model), and Pelago Direct native tools', async () => {
+  it.each(POLICIES)('enforces the full matrix for bot.create, bot.configure (SOUL/description/model), and Pelago Direct native tools in %s mode', async (policy) => {
     const configureMethod = findMethod(PELAGO_ORG_METHODS, 'bots.org.configureBot')
 
-    for (const policy of POLICIES) {
-      for (const turnCtx of CONTEXTS) {
-        const h = createHarness()
-        try {
-          await writeZtcSharedDefaults({ governancePolicy: policy })
-          const chiefCtx = h.setupContext('chief', turnCtx)
-          const chiefDirect = policy !== 'approval' && turnCtx === 'owner_in_chat'
-          const label = `chief | ${policy} | ${turnCtx}`
+    for (const turnCtx of CONTEXTS) {
+      const h = createHarness()
+      try {
+        await writeZtcSharedDefaults({ governancePolicy: policy })
+        const chiefCtx = h.setupContext('chief', turnCtx)
+        const chiefDirect = policy !== 'approval' && turnCtx === 'owner_in_chat'
+        const label = `chief | ${policy} | ${turnCtx}`
 
-          // 1. bot.create
-          const created = (await BOT_CREATE_METHOD.handler(
-            { name: 'XiaoWang', agent: 'pelago-direct', skipFirstRun: true, departmentId: 'dept-ops' } as never,
-            chiefCtx
-          )) as { bot?: Bot; pendingApproval?: boolean; proposal?: { action: string } }
-          if (chiefDirect) {
-            expect(created.pendingApproval, `bot.create ${label}`).toBeFalsy()
-            expect(created.bot?.name).toBe('XiaoWang')
-          } else {
-            expect(created.pendingApproval, `bot.create ${label}`).toBe(true)
-            expect(created.proposal?.action).toBe('bot.create')
-          }
-
-          // 2. bot.configure (SOUL + description + default model)
-          const cfg = (await configureMethod.handler(
-            {
-              botId: 'ops',
-              soulText: '# Ops\nUpdated by chief.\n',
-              description: 'Owns daily operations',
-              launch: { model: 'gpt-5' }
-            } as never,
-            chiefCtx
-          )) as { pendingApproval?: boolean; soulUpdated?: boolean; descriptionUpdated?: boolean }
-          if (chiefDirect) {
-            expect(cfg.pendingApproval, `bot.configure ${label}`).toBeFalsy()
-            expect(cfg.soulUpdated).toBe(true)
-            expect(cfg.descriptionUpdated).toBe(true)
-            expect(readFileSync(join(h.root, 'ops', 'SOUL.md'), 'utf8')).toContain('Updated by chief.')
-            expect(h.botsMap.get('ops')?.description).toBe('Owns daily operations')
-          } else {
-            expect(cfg.pendingApproval, `bot.configure ${label}`).toBe(true)
-          }
-
-          // 3. Pelago Direct native tools: subordinate_write (soul & description) + shared_memory_write (company)
-          const chiefBot = h.botsMap.get('chief')!
-          const directSoul = await writeCollabSubordinate(h.runtime as never, chiefBot, 'sess-chief', {
-            bot: 'Frontend',
-            target: 'soul',
-            content: '# Frontend\nDirect chief soul update.\n'
-          })
-          const directDesc = await writeCollabSubordinate(h.runtime as never, chiefBot, 'sess-chief', {
-            bot: 'Frontend',
-            target: 'description',
-            content: 'Owns UI system'
-          })
-          const directMem = await writeCollabSharedMemory(h.runtime as never, chiefBot, 'sess-chief', {
-            scope: 'company',
-            mode: 'append',
-            text: `Chief company note ${policy}-${turnCtx}`
-          })
-          if (chiefDirect) {
-            expect(directSoul.pendingApproval, `subordinate_write soul ${label}`).toBeFalsy()
-            expect(directSoul.applied).toBe(true)
-            expect(directDesc.pendingApproval, `subordinate_write desc ${label}`).toBeFalsy()
-            expect(directDesc.applied).toBe(true)
-            expect(h.botsMap.get('fe')?.description).toBe('Owns UI system')
-            expect(directMem.pendingApproval, `shared_memory_write ${label}`).toBe(false)
-          } else {
-            expect(directSoul.pendingApproval, `subordinate_write soul ${label}`).toBe(true)
-            expect(directDesc.pendingApproval, `subordinate_write desc ${label}`).toBe(true)
-            // Notes for everybody are daily work, by the clock too.
-            expect(directMem.pendingApproval, `shared_memory_write ${label}`).toBe(policy === 'approval')
-          }
-        } finally {
-          h.store.dispose()
+        // 1. bot.create
+        const created = (await BOT_CREATE_METHOD.handler(
+          { name: 'XiaoWang', agent: 'pelago-direct', skipFirstRun: true, departmentId: 'dept-ops' } as never,
+          chiefCtx
+        )) as { bot?: Bot; pendingApproval?: boolean; proposal?: { action: string } }
+        if (chiefDirect) {
+          expect(created.pendingApproval, `bot.create ${label}`).toBeFalsy()
+          expect(created.bot?.name).toBe('XiaoWang')
+        } else {
+          expect(created.pendingApproval, `bot.create ${label}`).toBe(true)
+          expect(created.proposal?.action).toBe('bot.create')
         }
+
+        // 2. bot.configure (SOUL + description + default model)
+        const cfg = (await configureMethod.handler(
+          {
+            botId: 'ops',
+            soulText: '# Ops\nUpdated by chief.\n',
+            description: 'Owns daily operations',
+            launch: { model: 'gpt-5' }
+          } as never,
+          chiefCtx
+        )) as { pendingApproval?: boolean; soulUpdated?: boolean; descriptionUpdated?: boolean }
+        if (chiefDirect) {
+          expect(cfg.pendingApproval, `bot.configure ${label}`).toBeFalsy()
+          expect(cfg.soulUpdated).toBe(true)
+          expect(cfg.descriptionUpdated).toBe(true)
+          expect(readFileSync(join(h.root, 'ops', 'SOUL.md'), 'utf8')).toContain('Updated by chief.')
+          expect(h.botsMap.get('ops')?.description).toBe('Owns daily operations')
+        } else {
+          expect(cfg.pendingApproval, `bot.configure ${label}`).toBe(true)
+        }
+
+        // 3. Pelago Direct native tools: subordinate_write (soul & description) + shared_memory_write (company)
+        const chiefBot = h.botsMap.get('chief')!
+        const directSoul = await writeCollabSubordinate(h.runtime as never, chiefBot, 'sess-chief', {
+          bot: 'Frontend',
+          target: 'soul',
+          content: '# Frontend\nDirect chief soul update.\n'
+        })
+        const directDesc = await writeCollabSubordinate(h.runtime as never, chiefBot, 'sess-chief', {
+          bot: 'Frontend',
+          target: 'description',
+          content: 'Owns UI system'
+        })
+        const directMem = await writeCollabSharedMemory(h.runtime as never, chiefBot, 'sess-chief', {
+          scope: 'company',
+          mode: 'append',
+          text: `Chief company note ${policy}-${turnCtx}`
+        })
+        if (chiefDirect) {
+          expect(directSoul.pendingApproval, `subordinate_write soul ${label}`).toBeFalsy()
+          expect(directSoul.applied).toBe(true)
+          expect(directDesc.pendingApproval, `subordinate_write desc ${label}`).toBeFalsy()
+          expect(directDesc.applied).toBe(true)
+          expect(h.botsMap.get('fe')?.description).toBe('Owns UI system')
+          expect(directMem.pendingApproval, `shared_memory_write ${label}`).toBe(false)
+        } else {
+          expect(directSoul.pendingApproval, `subordinate_write soul ${label}`).toBe(true)
+          expect(directDesc.pendingApproval, `subordinate_write desc ${label}`).toBe(true)
+          // Notes for everybody are daily work, by the clock too.
+          expect(directMem.pendingApproval, `shared_memory_write ${label}`).toBe(policy === 'approval')
+        }
+      } finally {
+        h.store.dispose()
       }
     }
   })

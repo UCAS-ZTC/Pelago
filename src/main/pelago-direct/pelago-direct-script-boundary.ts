@@ -1,5 +1,6 @@
 // Outside-folder, identity-file, and shell/PowerShell script boundary rules for ordinary work.
 import { posix } from 'node:path'
+import { isPathWithinFolderCaseAware } from '../bots/pelago-registered-project-filter'
 import { isShortSleepCommand } from './pelago-cli-command-check'
 import { fileArguments } from './pelago-direct-command-data'
 import { programNeedsAnswer } from './pelago-direct-command-programs'
@@ -105,18 +106,12 @@ export function normPosixPath(raw: string): string {
 }
 
 export function isInsideAnyFolder(candidate: string, folders: readonly string[]): boolean {
-  const low = candidate.toLowerCase()
-  return folders.some((folder) => {
-    const root = normPosixPath(folder).toLowerCase()
-    return root !== '' && (low === root || low.startsWith(`${root}/`))
-  })
+  return folders.some((folder) => isPathWithinFolderCaseAware(candidate, folder))
 }
 
 export function findMatchedRootFolder(resolvedPosix: string, folders: readonly string[]): string | null {
-  const low = resolvedPosix.toLowerCase()
   for (const folder of folders) {
-    const norm = normPosixPath(folder).toLowerCase()
-    if (norm && (low === norm || low.startsWith(`${norm}/`))) { return folder }
+    if (isPathWithinFolderCaseAware(resolvedPosix, folder)) { return folder }
   }
   return null
 }
@@ -145,7 +140,12 @@ export function isSensitiveOrOutsidePathText(
   const isWinAbs = /^[a-z]:\//i.test(slashed)
   const homeRoot = scope.launchDirectory ? normPosixPath(scope.launchDirectory) : ''
   const homeParent = homeRoot ? posix.dirname(homeRoot) : ''
-  const isPosixAbs = slashed.startsWith('/') && (OS_ROOT_PREFIX_RE.test(slashed) || (homeParent.length > 1 && slashed.toLowerCase().startsWith(`${homeParent.toLowerCase()}/`)))
+  // On Windows `/api/orders` is a web address or plain text, never a folder.
+  const isPosixAbs =
+    slashed.startsWith('/') &&
+    (OS_ROOT_PREFIX_RE.test(slashed) ||
+      (homeParent.length > 1 && slashed.toLowerCase().startsWith(`${homeParent.toLowerCase()}/`)) ||
+      (process.platform !== 'win32' && /^\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+/.test(slashed)))
   const hasParentTraversal = /(?:^|\/)\.\.(?:$|\/)/.test(slashed)
 
   if (isWinAbs || isPosixAbs) {

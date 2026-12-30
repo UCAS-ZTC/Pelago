@@ -77,7 +77,7 @@ export function PelagoWorkflowDraftAnswers({
   const scheduled = draft.plan.schedule !== null
   const canAsk = inChat || contact !== null
   const buttons = useRef<HTMLDivElement>(null)
-  const settleGuard = useActionSettleGuard({
+  const { containerRef, guarded, blockedFeedback, guardKeyDown, guardClick } = useActionSettleGuard({
     resetKey: `${draft.pipelineId}:${draft.revision}`,
     enabled: !off
   })
@@ -107,7 +107,7 @@ export function PelagoWorkflowDraftAnswers({
     )
   }
   return (
-    <div ref={settleGuard.containerRef} className="flex w-full min-w-0 flex-col gap-2">
+    <div ref={containerRef} className="flex w-full min-w-0 flex-col gap-2">
       {usesOwnTools(draft.plan) ? (
         <p data-workflow-tool-consent="" className="text-xs leading-relaxed text-foreground">
           {asksEveryCall === null
@@ -139,11 +139,11 @@ export function PelagoWorkflowDraftAnswers({
           type="button"
           size="sm"
           disabled={off}
-          aria-disabled={settleGuard.guarded || undefined}
-          data-action-guarded={settleGuard.guarded ? 'true' : undefined}
-          data-action-blocked={settleGuard.blockedFeedback ? 'true' : undefined}
-          onKeyDown={settleGuard.guardKeyDown}
-          onClick={settleGuard.guardClick(() => void card.confirm())}
+          aria-disabled={guarded || undefined}
+          data-action-guarded={guarded ? 'true' : undefined}
+          data-action-blocked={blockedFeedback ? 'true' : undefined}
+          onKeyDown={guardKeyDown}
+          onClick={guardClick(() => void card.confirm())}
         >
           {busy === 'confirm' ? (
             <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />

@@ -7944,7 +7944,8 @@
         "matches": "{{field}}符合 {{value}}",
         "and": "，並且",
         "or": "，或者",
-        "when": "條件：{{conditions}}"
+        "when": "條件：{{conditions}}",
+        "realFailure": "是真的出錯（不是沒活可幹或在等你處理）"
       }
     },
     "mobile": {

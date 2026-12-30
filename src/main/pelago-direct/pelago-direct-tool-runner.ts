@@ -80,6 +80,7 @@ export type DirectToolRunContext = {
   scriptPins?: readonly OrdinaryWorkScriptPin[]
   resolveCallerVaultScope?: () => Promise<VaultProxyCallerScope>
   readonlyAllowedDirs?: readonly string[]
+  registeredProjectDirs?: readonly string[]
   subordinateHomes?: readonly string[]
   readonlyAllowedFiles?: readonly string[]
   writableAllowedDirs?: readonly string[]
@@ -227,7 +228,8 @@ async function execRunShell(
     signal: ctx.signal,
     baseEnv: ctx.baseEnv,
     vaultSecrets: secrets,
-    readonlyAllowedDirs: ctx.readonlyAllowedDirs, writableAllowedDirs: ctx.writableAllowedDirs, subordinateHomes: ctx.subordinateHomes, actsForOwner: ctx.actsForOwner,
+    readonlyAllowedDirs: ctx.readonlyAllowedDirs, registeredProjectDirs: ctx.registeredProjectDirs, writableAllowedDirs: ctx.writableAllowedDirs, subordinateHomes: ctx.subordinateHomes, actsForOwner: ctx.actsForOwner,
+    governancePolicy: ctx.governancePolicy, readOnlyMode: ctx.readOnlyMode, isStructuredWorkerSession: ctx.isStructuredWorkerSession,
     rtkOutputCompression: ctx.rtkOutputCompression,
     rtkFinopsLedger: ctx.rtkFinopsLedger,
     botId: ctx.botId

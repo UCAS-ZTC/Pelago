@@ -14,7 +14,9 @@ const ENV_ASSIGNMENT_PREFIX_RE = /^[A-Za-z_][A-Za-z0-9_]*=/
 const DESTRUCTIVE_OR_WRAPPER_SHELL_COMMANDS = new Set<string>([
   'rm', 'rmdir', 'del', 'erase', 'rd', 'shred', 'unlink', 'mkfs', 'dd', 'format', 'diskpart',
   'fdisk', 'remove-item', 'ri', 'clear-content', 'sudo', 'su', 'doas', 'chmod', 'chown', 'icacls',
-  'takeown', 'kill', 'pkill', 'killall', 'taskkill', 'shutdown', 'reboot', 'halt', 'poweroff',
+  // ast-grep-ignore: no-bare-taskkill -- a name to recognise in a command, never started here
+  'taskkill',
+  'takeown', 'kill', 'pkill', 'killall', 'shutdown', 'reboot', 'halt', 'poweroff',
   'eval', 'exec', 'xargs', 'env', 'sh', 'bash', 'zsh', 'dash', 'fish', 'ksh', 'cmd', 'cmd.exe',
   'powershell', 'powershell.exe', 'pwsh', 'pwsh.exe', 'curl', 'wget', 'nc', 'ncat', 'netcat',
   'ssh', 'scp', 'sftp', 'rsync', 'invoke-webrequest', 'iwr', 'irm', 'invoke-restmethod'

@@ -34,7 +34,9 @@ const SYSTEM_UNSCOPED_PROGS = new Set([
   'netsh', 'dd', 'msiexec', 'at', 'install-module', 'install-package', 'install-script'
 ])
 const SYSTEM_PROC_PROGS = new Set([
-  'taskkill', 'pkill', 'killall', 'kill', 'stop-process', 'systemctl', 'launchctl', 'service',
+  // ast-grep-ignore: no-bare-taskkill -- a name to recognise in an employee's command, never started here
+  'taskkill',
+  'pkill', 'killall', 'kill', 'stop-process', 'systemctl', 'launchctl', 'service',
   'sc', 'start-service', 'stop-service', 'restart-service', 'set-service'
 ])
 const SYSTEM_INSTALLER_VERBS = new Set([

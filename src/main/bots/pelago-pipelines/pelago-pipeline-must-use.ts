@@ -116,7 +116,8 @@ export async function runAgentStepWithItsTools(
       promptTemplate: `${node.promptTemplate}\n\n${[
         'Your answer was not accepted.',
         reason.replaceAll('{{', '{ {'),
-        'Pelago counts the calls itself. Do the work again and really call the tool. If it cannot be called, say so and why; never write as if you had used it.'
+        'Pelago counts the calls itself. Do the work again and really call the tool. If it cannot be called, say so and why; never write as if you had used it.',
+        `If this work should go on without the tool this once, ask first with an approval request (kind skip-step, what "${missing[0]!.name.replaceAll('{{', '{ {')}") and wait for the answer.`
       ].join(' ')}`
     }
   })

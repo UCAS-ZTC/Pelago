@@ -23,11 +23,13 @@ function askedWork(
     const what = textOf(payload.displayTarget) || textOf(payload.what) || summary
     const why = textOf(payload.why)
     const missedCheck = textOf(payload.missedCheck)
+    const told = textOf(payload.stepInstructions)
     const boundary = payload.boundary === 'outside_tool' ? 'use an outside tool' : 'skip a step'
     return [
       `Request to ${boundary}: ${what}`,
       ...(missedCheck ? [`What check will be skipped: ${missedCheck}`] : []),
       ...(why ? [`Reason: ${why}`] : []),
+      ...(told ? ['What the workflow told the employee to do in this step:', told] : []),
       'Scope: valid only for this single step/tool on this current task; expires when the task ends.'
     ].join('\n')
   }
@@ -74,9 +76,10 @@ export function buildApprovalRequestPrompt(
   const payload = parsePelagoApprovalPayload(proposal.payloadJson)
   const notes = memoryNotesOf(payload)
   const isNotes = notes.length > 0
+  const workflow = textOf(payload?.workflowName)
   const about = isNotes
     ? `Department: ${inlineUntrusted(textOf(payload?.name) || proposal.targetId)}`
-    : `Task: ${inlineUntrusted(taskTitle ?? (textOf(payload?.scheduledTask) || textOf(payload?.matterTitle) || UNNAMED_TASK))}`
+    : `Task: ${inlineUntrusted(taskTitle ?? ((workflow && `workflow "${workflow}"`) || textOf(payload?.scheduledTask) || textOf(payload?.matterTitle) || UNNAMED_TASK))}`
   const asked = isNotes
     ? notes
         .map((note, index) => {
