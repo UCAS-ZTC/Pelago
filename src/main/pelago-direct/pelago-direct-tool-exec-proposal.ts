@@ -1,5 +1,6 @@
 // Approval proposal payload builder for Pelago Direct execution governance gates.
 import { normalizePelagoApprovalNoticePurpose } from '../../shared/agent-session/journal/pelago-approval-notice'
+import type { PelagoExternalReadGrant } from '../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { extractBrowserActionProposalFields } from './pelago-direct-browser-governance'
 import type { PelagoDirectA2aPrecheckSuccess } from './pelago-direct-collab-a2a-ops'
@@ -21,7 +22,14 @@ import { serverAnchor, serverProposalFields } from './pelago-direct-server-gover
 import { extractVaultProxyProposalFields } from './pelago-direct-vault-governance'
 import type { VaultProxyPrecheckSuccess } from './pelago-direct-vault-precheck'
 import { isPelagoDirectVaultProxyToolName } from './pelago-direct-vault-tool-defs'
+import {
+  approvalDecisionNotice,
+  managerWaitNotice,
+  refusalWords
+} from './pelago-direct-exec-approval-notices'
 import { extractWebAccessProposalFields } from './pelago-direct-web-governance'
+
+export { approvalDecisionNotice, managerWaitNotice, refusalWords }
 
 type ExecutionGovernanceBridge = NonNullable<PelagoDirectCollabServices['executionGovernance']>
 
@@ -43,6 +51,7 @@ export function buildExecutionApprovalRequest(args: {
   diffPreview: string | undefined
   matterScope: MatterScope | null
   standingOffer?: StandingOfferGrant
+  externalReadGrant?: PelagoExternalReadGrant | null
 }): {
   waitNotice: string
   request: Parameters<ExecutionGovernanceBridge['requestApproval']>[0]
@@ -64,7 +73,8 @@ export function buildExecutionApprovalRequest(args: {
     browserFields,
     diffPreview,
     matterScope,
-    standingOffer
+    standingOffer,
+    externalReadGrant
   } = args
 
   const gitPriorAnchor =
@@ -155,6 +165,17 @@ export function buildExecutionApprovalRequest(args: {
     ? `Waiting for Founder approval before delegating to external A2A peer "${precheckedA2a.peerName}"${precheckedA2a.skillId ? ` (${precheckedA2a.skillId})` : ''}. Check Home Briefing, Org Governance, or IM.`
     : `Waiting for Founder approval (${decision.action}): ${decision.summary}.`
 
+  const extGrant = externalReadGrant ?? undefined
+  const extSummary = extGrant
+    ? extGrant.kind === 'file'
+      ? `View file ${extGrant.path} (read-only)`
+      : `View folder ${extGrant.path} (read-only)`
+    : null
+  const extImpact = extGrant
+    ? extGrant.kind === 'file'
+      ? `View file ${extGrant.path} (read-only), and won't ask again in this chat.`
+      : `View contents of ${extGrant.path} (read-only), and won't ask again in this chat.`
+    : null
   return {
     waitNotice,
     request: {
@@ -163,22 +184,26 @@ export function buildExecutionApprovalRequest(args: {
       action: decision.action,
       toolName: call.name,
       targetId:
+        extGrant?.path ??
         resolvedFile?.displayPath ??
         (precheckedVault
           ? `${precheckedVault.entryLabel}@${precheckedVault.host}`
           : precheckedA2a
             ? `${precheckedA2a.peerName}${precheckedA2a.skillId ? `/${precheckedA2a.skillId}` : ''}`
             : decision.targetId),
-      summary: precheckedVault
-        ? `Proxy ${precheckedVault.method} ${precheckedVault.host} via ${precheckedVault.entryLabel}`
-        : precheckedA2a
-          ? `Delegate cross-team A2A task to ${precheckedA2a.peerName}${precheckedA2a.skillId ? ` (${precheckedA2a.skillId})` : ''}`
-          : decision.summary,
+      summary:
+        extSummary ??
+        (precheckedVault
+          ? `Proxy ${precheckedVault.method} ${precheckedVault.host} via ${precheckedVault.entryLabel}`
+          : precheckedA2a
+            ? `Delegate cross-team A2A task to ${precheckedA2a.peerName}${precheckedA2a.skillId ? ` (${precheckedA2a.skillId})` : ''}`
+            : decision.summary),
       impactSummary:
-        preApprovalSnap?.snapshotOmittedReason === 'exceeds_max_bytes'
+        extImpact ??
+        (preApprovalSnap?.snapshotOmittedReason === 'exceeds_max_bytes'
           ? 'This file is too large to back up; changing it cannot be undone.'
-          : decision.impactSummary,
-      irreversible: decision.irreversible || preApprovalSnap?.irreversible === true,
+          : decision.impactSummary),
+      irreversible: extGrant ? false : decision.irreversible || preApprovalSnap?.irreversible === true,
       ...(resolvedFile
         ? { targetPath: resolvedFile.absPath, displayPath: resolvedFile.displayPath }
         : {}),
@@ -206,40 +231,14 @@ export function buildExecutionApprovalRequest(args: {
       callKey,
       priorSha256: preApprovalSnap?.sha256 ?? null,
       governancePolicy,
-      matterScope,
-      ...(standingOffer ? { standingOffer } : {}),
+      matterScope: extGrant ? null : matterScope,
+      ...(standingOffer && !extGrant ? { standingOffer } : {}),
+      ...(extGrant ? { externalReadGrant: extGrant } : {}),
       ...(ctx.turnId ? { turnId: ctx.turnId } : {}),
       extraSecrets: ctx.secrets,
       signal: ctx.signal
     }
   }
-}
-
-/** The chat's line while a manager is asked; the app reads it back in the user's language. */
-export function managerWaitNotice(
-  managerName: string,
-  decision: { action: string; summary: string }
-): string {
-  const name = managerName.replace(/["\r\n]+/g, ' ').trim()
-  return `Waiting for manager "${name}" to approve (${decision.action}): ${decision.summary}.`
-}
-
-/** Appended outcome line paired with an earlier wait notice by proposalId (older clients read it directly). */
-export function approvalDecisionNotice(input: {
-  approved: boolean
-  managerName?: string | null
-  action: string
-  summary: string
-  a2aPeer?: { peerName: string; skillId?: string | null } | null
-}): string {
-  const verb = input.approved ? 'Approved' : 'Rejected'
-  const cleanName = input.managerName?.replace(/["\r\n]+/g, ' ').trim()
-  const by = cleanName ? ` by "${cleanName}"` : ''
-  if (input.a2aPeer) {
-    const skill = input.a2aPeer.skillId ? ` (${input.a2aPeer.skillId})` : ''
-    return `${verb}${by} delegating to external A2A peer "${input.a2aPeer.peerName}"${skill}.`
-  }
-  return `${verb}${by} (${input.action}): ${input.summary}.`
 }
 
 /** Requests approval and appends linked waiting/outcome chat notices when not aborted. */
@@ -292,15 +291,4 @@ export async function requestExecutionApprovalWithNotices(input: {
     )
   }
   return approval
-}
-
-/** What the employee reads when a request was rejected. */
-export function refusalWords(answer: {
-  proposalId?: string
-  managerName?: string | null
-  note?: string | null
-}): string {
-  const who = answer.managerName ? `Your manager ${answer.managerName}` : 'The owner'
-  const id = answer.proposalId ? ` (${answer.proposalId})` : ''
-  return `${who} rejected this request${id}${answer.note ? `: ${answer.note}` : ''}.`
 }

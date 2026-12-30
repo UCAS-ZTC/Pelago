@@ -93,6 +93,7 @@ export type PelagoDirectAdapterDeps = {
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   listBots?: () => readonly Bot[]
   listRegisteredWorkspaces?: () => Promise<readonly RegisteredReadableWorkspace[]>
+  resolveSessionExtraReadPlaces?: (sessionId: string) => Promise<{ dirs: string[]; files: string[] }>
   readUiLanguage?: () => string | undefined
   attachmentStoreRoot?: string | null
   isAttachmentUploadClaimed?: AttachmentUploadClaimChecker

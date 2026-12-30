@@ -1,11 +1,8 @@
 // Pure localized formatters for governance proposal/audit actions, human-readable summaries, and JSON snapshots.
 import type { Translate } from '@/i18n/use-translate'
-import {
-  isPelagoExecutionGovernanceAction,
-  isPelagoIrreversibleGovernanceAction,
-  type PelagoGovernanceAction,
-  type PelagoGovernanceAuditRecord,
-  type PelagoGovernanceProposalRecord
+import type {
+  PelagoGovernanceAction,
+  PelagoGovernanceProposalRecord
 } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import { approvalRequestLabel, approvalRequestTarget, otherEngineReason } from './pelago-approval-copy'
 import {
@@ -13,8 +10,15 @@ import {
   parseGovernanceJsonObject,
   type GovernanceDetailInput
 } from './pelago-governance-detail-format'
+import {
+  isAuditEntryIrreversible,
+  isGovernanceProposalIrreversible
+} from './pelago-governance-irreversible'
 
-export { extractShellWorkspaceChanges } from './pelago-governance-detail-format'
+export {
+  extractShellWorkspaceChanges
+} from './pelago-governance-detail-format'
+export { isAuditEntryIrreversible, isGovernanceProposalIrreversible }
 
 const ACTION_FALLBACKS: Record<PelagoGovernanceAction, string> = {
   'shared_soul.set': 'Update Shared SOUL',
@@ -85,19 +89,6 @@ export function formatPrettyJson(raw: string | null): string {
   } catch {
     return raw
   }
-}
-
-export function isGovernanceProposalIrreversible(
-  proposal: Pick<PelagoGovernanceProposalRecord, 'action' | 'payloadJson'>
-): boolean {
-  if (!isPelagoExecutionGovernanceAction(proposal.action)) {
-    return false
-  }
-  if (isPelagoIrreversibleGovernanceAction(proposal.action)) {
-    return true
-  }
-  const payload = parseGovernanceJsonObject(proposal.payloadJson)
-  return payload?.irreversible === true
 }
 
 export function extractExecutionProposalPreview(
@@ -265,21 +256,6 @@ export function formatGovernanceReason(
         )
   }
   return otherEngineReason(trimmed, t) ?? trimmed
-}
-
-export function isAuditEntryIrreversible(entry: PelagoGovernanceAuditRecord): boolean {
-  if (isPelagoIrreversibleGovernanceAction(entry.action)) {
-    return true
-  }
-  const before = parseGovernanceJsonObject(entry.beforeJson)
-  if (before?.irreversible === true) {
-    return true
-  }
-  const after = parseGovernanceJsonObject(entry.afterJson)
-  return (
-    entry.beforeJson === null &&
-    (after?.irreversible === true || isPelagoExecutionGovernanceAction(entry.action))
-  )
 }
 
 export function formatGovernanceRecordDisplay(

@@ -6,6 +6,7 @@ import { isPelagoControlledBrowserToolName } from '../../shared/ztc-bots/pelago-
 import { mainSessionOf } from '../bots/pelago-model-routing/pelago-model-subrun-slots'
 import { parseGovernedTokens } from './pelago-direct-command-tokenizer'
 import { commandInvokesGh } from './pelago-direct-gh-read'
+import { commandInvokesPublicWebClient } from './pelago-direct-public-web-shell'
 import { mcpToolReadsExternalContent } from './pelago-direct-mcp-readonly'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import { isWebPageRead } from './pelago-direct-web-page-read'
@@ -95,7 +96,7 @@ export function isExternalWebReadCommand(command: string): boolean {
   if (!trimmed) {
     return false
   }
-  if (isWebPageRead(trimmed) || commandInvokesGh(trimmed)) {
+  if (isWebPageRead(trimmed) || commandInvokesGh(trimmed) || commandInvokesPublicWebClient(trimmed)) {
     return true
   }
   const tokens = parseGovernedTokens(trimmed)

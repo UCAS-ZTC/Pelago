@@ -469,7 +469,8 @@
         "pipeline_gate": "{{actor}} asks whether a workflow may continue",
         "org_change": "{{actor}} asks to change company settings",
         "company_tool": "{{actor}} asks to add a tool that employees of the company can use",
-        "memory_notes": "{{actor}} suggests saving work experience to memory"
+        "memory_notes": "{{actor}} suggests saving work experience to memory",
+        "external_read": "{{actor}} wants to view {{path}} (read-only)"
       },
       "approvalEffect": {
         "sensitive_read": "The file content goes to the AI model {{actor}} uses. Any password or key in the file may go with it and cannot be taken back.",
@@ -495,7 +496,9 @@
         "rejectChange": "Nothing is changed.",
         "company_tool": "It is saved and tried right away. The employees you allow can use it from then on; none of them sees the password or key.",
         "memory_notes": "The notes are added to the memory. You can undo it from the audit log.",
-        "rejectNotes": "Nothing is saved, and the same notes are not suggested again for 30 days."
+        "rejectNotes": "Nothing is saved, and the same notes are not suggested again for 30 days.",
+        "external_read": "View contents of {{path}} (read-only), and won't ask again in this chat.",
+        "external_read_file": "View file {{path}} (read-only), and won't ask again in this chat."
       },
       "approvalField": {
         "file": "File",
@@ -533,7 +536,8 @@
       "approvalLabel": {
         "sensitive_read": "Read Protected File",
         "im_send_file": "Send File to IM",
-        "code_task": "Start Coding Task"
+        "code_task": "Start Coding Task",
+        "external_read": "View Folder (Read-Only)"
       },
       "proposals": {
         "departmentMemoryChanged": "The department memory changed after this request was made, so approving it would undo the newer changes. Reject the request and have the employee send it again.",

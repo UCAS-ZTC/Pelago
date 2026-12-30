@@ -4,7 +4,6 @@ import { agentSessionFailureFact } from '../../shared/agent-session/failures/age
 import { agentSessionFailureWords } from '../../shared/agent-session/failures/agent-session-failure-words'
 import type { AgentJournalMessageItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
-import { readInjectedBotToken } from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
 import type { AgentSessionProviderHandleLink } from '../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type { Bot } from '../../shared/bot-types'
 import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
@@ -26,33 +25,21 @@ import {
   splitSharedDeliverableDirs
 } from '../bots/pelago-shared-deliverables'
 import { evaluateLayeredBotBudgetStatus } from '../bots/pelago-model-routing/pelago-layered-budget'
-import type {
-  AgentSessionDispatchOutcome,
-  StructuredAgentSessionLifecycleEvent
-} from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
+import type { AgentSessionDispatchOutcome } from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import type { StructuredAgentLaunchSources } from '../runtime/agent-session/launch/structured-agent-launch-composition'
 import {
   formatPelagoDirectModelOptionId,
   listPelagoDirectModelOptions,
   resolvePelagoDirectSelection
 } from './pelago-direct-model-catalog'
+import {
+  buildDirectEndedLifecycleEvent,
+  mergeSessionExtraReadPlaces,
+  resolveLaunchBotToolsToken
+} from './pelago-direct-session-extra-reads'
 import { discoverPelagoDirectSkills } from './pelago-direct-skills'
+export { buildDirectEndedLifecycleEvent }
 export { generateDirectShortText } from './pelago-direct-turn-prompts'
-
-export function buildDirectEndedLifecycleEvent(args: {
-  sessionId: string
-  fence: number
-  generation: string
-  requested: boolean
-  reason: string
-}): StructuredAgentSessionLifecycleEvent {
-  return {
-    type: 'ended', sessionId: args.sessionId, reason: args.reason,
-    cause: args.requested ? 'requested-close' : 'unexpected-exit',
-    processExit: { root: 'exited', workload: 'exited' },
-    fence: args.fence, acquisitionGeneration: args.generation, observedAt: Date.now()
-  }
-}
 
 export async function raceWithUnrefTimeout(
   promise: Promise<void>,
@@ -219,12 +206,14 @@ export async function prepareDirectSessionLaunchContext(args: {
   sources: StructuredAgentLaunchSources
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   listRegisteredWorkspaces?: () => Promise<readonly RegisteredReadableWorkspace[]>
+  resolveSessionExtraReadPlaces?: (sessionId: string) => Promise<{ dirs: string[]; files: string[] }>
   botsRoot?: string
 }): Promise<{
   readOnlyMode: ReadOnlySessionMode | null
   standingInstructions: string | null
   botToolsToken: string | undefined
   readonlyAllowedDirs: string[]
+  readonlyAllowedFiles: string[]
   writableAllowedDirs: string[]
   readonlyAllowedWorkspaces: readonly RegisteredReadableWorkspace[]
 }> {
@@ -232,6 +221,7 @@ export async function prepareDirectSessionLaunchContext(args: {
   const readOnlyMode = args.sources.readOnlySession?.(args.sessionId) ?? null
   let skillsPrompt: string | null = null
   let readonlyAllowedDirs: string[] = []
+  let readonlyAllowedFiles: string[] = []
   let writableAllowedDirs: string[] = []
   let readonlyAllowedWorkspaces: readonly RegisteredReadableWorkspace[] = []
   let sharedZones: Awaited<ReturnType<typeof resolveSharedDeliverableZonesForBot>> = []
@@ -275,6 +265,14 @@ export async function prepareDirectSessionLaunchContext(args: {
       const split = splitSharedDeliverableDirs(sharedZones)
       writableAllowedDirs = split.writableDirs
       readonlyAllowedDirs = mergeUniqueAllowedDirs(readonlyAllowedDirs, split.readonlyDirs)
+      const mergedExtra = await mergeSessionExtraReadPlaces({
+        sessionId: args.sessionId,
+        readOnlyMode,
+        readonlyAllowedDirs,
+        resolveSessionExtraReadPlaces: args.resolveSessionExtraReadPlaces
+      })
+      readonlyAllowedDirs = mergedExtra.readonlyAllowedDirs
+      readonlyAllowedFiles = mergedExtra.readonlyAllowedFiles
     }
   }
   const baseInstructions =
@@ -287,19 +285,14 @@ export async function prepareDirectSessionLaunchContext(args: {
   const standingInstructions = baseInstructions?.includes('### Shared Deliverable Workspaces')
     ? baseInstructions
     : appendSharedDeliverablesSection(baseInstructions, sharedZones)
-  let botToolsToken: string | undefined
-  if (
-    !args.signal?.aborted && isBotHomeSession && args.initialBot !== null && !args.initialBot.paused &&
-    args.actsForOwner === true && readOnlyMode === null && args.sources.resolveToolServers
-  ) {
-    try {
-      const tools = await args.sources.resolveToolServers(args.record, args.launchDirectory, false, args.spawnToken)
-      botToolsToken =
-        (tools?.env ? readInjectedBotToken(tools.env) : undefined) ??
-        (tools?.commandEnv ? readInjectedBotToken(tools.commandEnv) : undefined)
-    } catch (error) {
-      console.warn('[pelago-direct] bot tools token could not be resolved; continuing without bot CLI token', error)
-    }
-  }
-  return { readOnlyMode, standingInstructions, botToolsToken, readonlyAllowedDirs, writableAllowedDirs, readonlyAllowedWorkspaces }
+  const botToolsToken =
+    !args.signal?.aborted &&
+    isBotHomeSession &&
+    args.initialBot !== null &&
+    !args.initialBot.paused &&
+    args.actsForOwner === true &&
+    readOnlyMode === null
+      ? await resolveLaunchBotToolsToken(args)
+      : undefined
+  return { readOnlyMode, standingInstructions, botToolsToken, readonlyAllowedDirs, readonlyAllowedFiles, writableAllowedDirs, readonlyAllowedWorkspaces }
 }

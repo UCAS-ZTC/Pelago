@@ -55,14 +55,14 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'list_files',
     description:
-      'List files inside the workspace (or an authorized read-only project workspace directory) respecting ignore rules.',
+      'List files inside the workspace, an authorized read-only project workspace, or any folder the owner named in this chat, respecting ignore rules.',
     inputSchema: {
       type: 'object',
       properties: {
         path: {
           type: 'string',
           description:
-            'Optional relative subdirectory (default "."), or absolute path inside an authorized read-only project workspace.'
+            'Optional relative subdirectory (default "."), or absolute path inside an authorized read-only project or owner-named folder.'
         },
         query: { type: 'string', description: 'Optional case-insensitive path substring filter.' },
         max_results: { type: 'integer', description: 'Maximum files to return (default 200).' }
@@ -72,7 +72,7 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'grep',
     description:
-      'Search text or regex matches across files inside the workspace (or an authorized read-only project workspace directory).',
+      'Search text or regex matches across files inside the workspace, an authorized read-only project workspace, or any folder the owner named in this chat.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -80,7 +80,7 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
         path: {
           type: 'string',
           description:
-            'Optional relative subdirectory (default "."), or absolute path inside an authorized read-only project workspace.'
+            'Optional relative subdirectory (default "."), or absolute path inside an authorized read-only project or owner-named folder.'
         },
         glob: { type: 'string', description: 'Optional file glob filter (e.g. "*.ts").' },
         case_sensitive: { type: 'boolean', description: 'Match case strictly (default false).' },

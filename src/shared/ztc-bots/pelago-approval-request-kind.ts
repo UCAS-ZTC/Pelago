@@ -1,9 +1,13 @@
 // What a pending approval really asks for. The stored governance action is a policy bucket, so several
 // different requests share one (a protected-file read is filed under `exec.vault_proxy`).
-import type { PelagoGovernanceAction } from './pelago-governance-contract'
+import type {
+  PelagoExternalReadGrant,
+  PelagoGovernanceAction
+} from './pelago-governance-contract'
 
 export const PELAGO_APPROVAL_REQUEST_KINDS = [
   'sensitive_read',
+  'external_read',
   'im_send_file',
   'code_task',
   'build_script',
@@ -53,6 +57,7 @@ const KIND_BY_ACTION: Partial<Record<PelagoGovernanceAction, PelagoApprovalReque
 /** One plain sentence per request; i18n key `ztc.org.approvalAsk.<kind>`. */
 export const PELAGO_APPROVAL_ASK_COPY: Record<PelagoApprovalRequestKind, string> = {
   sensitive_read: '{{actor}} wants to read a protected file',
+  external_read: '{{actor}} wants to view {{path}} (read-only)',
   im_send_file: '{{actor}} wants to send a file to an IM chat',
   code_task: '{{actor}} wants to start a coding task',
   build_script: '{{actor}} wants to change a build, test, or hook script',
@@ -89,6 +94,21 @@ export function parsePelagoApprovalPayload(
   }
 }
 
+/** Returns the external read-only grant attached to a pure-read proposal, or null. */
+export function pelagoExternalReadGrant(
+  request: Pick<PelagoApprovalRequestInput, 'payloadJson'>
+): PelagoExternalReadGrant | null {
+  const raw = parsePelagoApprovalPayload(request.payloadJson)?.externalReadGrant
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return null
+  }
+  const rec = raw as Record<string, unknown>
+  if ((rec.kind !== 'dir' && rec.kind !== 'file') || typeof rec.path !== 'string' || !rec.path.trim()) {
+    return null
+  }
+  return { kind: rec.kind, path: rec.path.trim() }
+}
+
 export function pelagoApprovalRequestKind(
   request: PelagoApprovalRequestInput
 ): PelagoApprovalRequestKind {
@@ -100,6 +120,9 @@ export function pelagoApprovalRequestKind(
     (SECRET_READ_TOOLS.has(toolName) || targetId.startsWith(SECRET_READ_TARGET_PREFIX))
   ) {
     return 'sensitive_read'
+  }
+  if (pelagoExternalReadGrant(request) !== null) {
+    return 'external_read'
   }
   if (request.action === 'exec.mcp_tool' && toolName === 'im_send_file') {
     return 'im_send_file'

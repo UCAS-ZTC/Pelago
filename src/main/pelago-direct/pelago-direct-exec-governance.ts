@@ -3,6 +3,7 @@ import {
   findMatterGrant,
   resolveApprovalMatter
 } from '../bots/pelago-org/pelago-matter-approval-grants'
+import { loadRuntimeApprovedExternalReadPlaces } from '../bots/owner-named-places/approved-external-read-places'
 import { matchStandingPermissionForCall } from '../bots/pelago-org/pelago-standing-permissions'
 import {
   capturePostGitCommitAnchor,
@@ -57,6 +58,9 @@ export function createPelagoDirectExecutionGovernanceBridge(
     standingPermissionOf: (input) => matchStandingPermissionForCall(runtime, input),
 
     canReadOwnAgentSession: (input) => canEmployeeReadAgentSession(runtime, input),
+
+    approvedExternalReadPlaces: (sessionId) =>
+      loadRuntimeApprovedExternalReadPlaces(runtime, sessionId),
 
     requestApproval: (input) => requestExecutionApprovalOnHost(runtime, input),
 

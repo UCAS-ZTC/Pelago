@@ -2,11 +2,18 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { translate } from '@/i18n/i18n'
+import pelagoEn from '../../../../shared/i18n/pelago-en.json'
+import pelagoZhHant from '../../../../shared/i18n/pelago-zh-Hant.json'
+import pelagoZh from '../../../../shared/i18n/pelago-zh.json'
 import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import { memoryNotesFields } from '../../../../shared/ztc-bots/pelago-memory-notes'
 import { PelagoApprovalRequestRow } from './PelagoApprovalRequestRow'
+import { describeApproval } from './pelago-approval-copy'
 import { PROTECTED_PATH, sensitiveReadProposal } from './pelago-approval-fixture'
-import { formatGovernanceRecordDisplay } from './pelago-governance-format'
+import {
+  formatGovernanceRecordDisplay,
+  isGovernanceProposalIrreversible
+} from './pelago-governance-format'
 
 function renderRow(
   item: PelagoGovernanceProposalRecord,
@@ -310,5 +317,40 @@ describe('PelagoApprovalRequestRow', () => {
     }
     renderRow(request(call), null, false)
     expect(screen.queryByRole('button', { name: triggerName })).toBeNull()
+  })
+
+  it('shows read-only chat-scoped copy and no irreversible badge for external_read approvals across en/zh/zh-Hant', () => {
+    const targetFolder = 'D:\\Desktop\\pelago\\sample-project'
+    const proposal = execProposal('exec.shell', {
+      toolName: 'run_shell',
+      command: `git -C "${targetFolder}" status`,
+      irreversible: false,
+      externalReadGrant: { kind: 'dir', path: targetFolder }
+    })
+    expect(isGovernanceProposalIrreversible(proposal)).toBe(false)
+    const { container } = renderRow(proposal)
+    expect(container.querySelector('[data-pelago-irreversible-badge]')).toBeNull()
+    expect(container.textContent).toContain(
+      `View contents of ${targetFolder} (read-only), and won't ask again in this chat.`
+    )
+    const makeT =
+      (catalog: Record<string, unknown>) =>
+      (key: string, fallback: string, vars?: Record<string, unknown>): string => {
+        let cur: unknown = catalog
+        for (const part of key.split('.')) {
+          cur = cur && typeof cur === 'object' ? (cur as Record<string, unknown>)[part] : undefined
+        }
+        const tpl = typeof cur === 'string' ? cur : fallback
+        return tpl.replace(/\{\{(\w+)\}\}/g, (_, k: string) => String(vars?.[k] ?? ''))
+      }
+    expect(describeApproval(proposal, false, makeT(pelagoEn)).approveEffect).toBe(
+      `View contents of ${targetFolder} (read-only), and won't ask again in this chat.`
+    )
+    expect(describeApproval(proposal, false, makeT(pelagoZh)).approveEffect).toBe(
+      `看 ${targetFolder} 里的内容（只看不改），本次对话内不再问。`
+    )
+    expect(describeApproval(proposal, false, makeT(pelagoZhHant)).approveEffect).toBe(
+      `查看 ${targetFolder} 裡的內容（只看不改），本次對話內不再問。`
+    )
   })
 })
