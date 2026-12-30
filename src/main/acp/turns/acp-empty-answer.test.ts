@@ -302,7 +302,7 @@ describe('ACP / Antigravity empty-answer guard', () => {
     expect(used?.kind === 'estimate' ? used.usage.inputTokens : undefined).toBe(1_850)
   })
 
-  it('does not nudge or fail on Stop, denied approval (no double continuation), running background work, or question card', async () => {
+  it('nudges once on denied approval via refusal continuation without stacking and fails if still empty, while leaving Stop, open approval, running background work, and question cards alone', async () => {
     // Interrupted / stopped
     const stopChat = await openAcpRig()
     const sStop = stopChat.rig.send('Long task.')
@@ -314,7 +314,8 @@ describe('ACP / Antigravity empty-answer guard', () => {
     expect(rStop.turn?.outcome).not.toBe('failure')
     expect(stopChat.promptFrames()).toHaveLength(1)
 
-    // Denied approval on Antigravity: refusal continuation runs ONCE, never stacked with empty-answer nudge.
+    // Denied approval on Antigravity: refusal continuation counts as the 1 nudge (never stacked);
+    // if the model STILL says nothing after it, the turn MUST fail visibly with Retry pointing to the owner's prompt.
     const denyChat = await openAcpRig()
     const sDeny = denyChat.rig.send('Edit secret.txt.')
     expect(await sDeny.result).toMatchObject({ ok: true })
@@ -334,8 +335,37 @@ describe('ACP / Antigravity empty-answer guard', () => {
     expect(PromptParams.parse(pDeny2.params).prompt[0]!.text).toContain('permission request below was refused')
     denyChat.agent.reply(pDeny2, { stopReason: 'end_turn' })
     const rDeny = await denyChat.waitSettledTurn(sDeny.id)
-    expect(rDeny.turn?.outcome).toBe('success')
+    expect(rDeny.turn?.outcome).toBe('failure')
     expect(denyChat.promptFrames()).toHaveLength(2)
+    const denyErr = rDeny.items.find((i) => i.body.kind === 'status' && i.body.tone === 'error')
+    expect(denyErr?.body.kind === 'status' ? denyErr.body.text : '').toMatch(/^reasoning_only_empty_response:/)
+    const denyRetry = latestNativeChatFailedTurnRetry(rDeny.items, rDeny.submissions)
+    expect(denyRetry?.promptText).toBe('Edit secret.txt.')
+
+    // Open/pending approval card still waiting for boss: NOT an empty answer.
+    const openApprovalChat = await openAcpRig()
+    const sOpen = openApprovalChat.rig.send('Run deploy.')
+    expect(await sOpen.result).toMatchObject({ ok: true })
+    const pOpen = await openApprovalChat.waitPrompt(0)
+    void openApprovalChat.agent.request(3, 'session/request_permission', {
+      sessionId: 'agy-empty-1',
+      toolCall: { toolCallId: 'exec-open', kind: 'execute', title: 'deploy.sh', status: 'pending' },
+      options: [
+        { optionId: 'once', kind: 'allow_once', name: 'Allow' },
+        { optionId: 'deny', kind: 'reject_once', name: 'Deny' }
+      ]
+    })
+    await eventually(async () => {
+      const history = await openApprovalChat.rig.host.history({ sessionId: HOST_TEST_SESSION, direction: 'tail' })
+      expect(
+        history.ok &&
+          history.page.items.some((i) => i.body.kind === 'approval' && i.body.resolution.state === 'pending')
+      ).toBe(true)
+    })
+    openApprovalChat.agent.reply(pOpen, { stopReason: 'end_turn' })
+    const rOpen = await openApprovalChat.waitSettledTurn(sOpen.id)
+    expect(rOpen.turn?.outcome).toBe('success')
+    expect(openApprovalChat.promptFrames()).toHaveLength(1)
 
     // Background command still running (reactiveWakeups tool in_progress)
     const bgChat = await openAcpRig()

@@ -67,14 +67,12 @@ export function bindCodexEmptyAnswerTranslatorHooks(
   settleHeld: (sessionId: string, threadId: string, mode: 'fail' | 'abort', at: number) => void
 ): Pick<
   CodexJournalTranslator,
-  | 'noteApprovalDenied'
   | 'bindEmptyAnswerContinuationTurn'
   | 'failPendingEmptyAnswerContinuation'
   | 'abortPendingEmptyAnswerContinuation'
   | 'isHoldingEmptyAnswerContinuation'
 > {
   return {
-    noteApprovalDenied: () => emptyAnswer.noteApprovalDenied(),
     bindEmptyAnswerContinuationTurn: (providerTurnId) =>
       emptyAnswer.bindContinuationTurn(providerTurnId),
     failPendingEmptyAnswerContinuation: (sessionId, threadId, at) =>

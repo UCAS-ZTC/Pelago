@@ -237,7 +237,7 @@ describe('Pelago Direct empty-answer guard', () => {
     expect(r2Mock.seenRequests).toHaveLength(2)
   })
 
-  it('does not nudge or fail when interrupted, after denied approval, with running background job, after question card, or on silent wake', async () => {
+  it('nudges once and fails visibly on denied approval when still empty, while leaving interrupted, pending approval, running background job, question card, and silent wake alone', async () => {
     const svc = await seedMockProvider()
     const ws = makeTempDir('pelago-pd-excl-ws-')
 
@@ -266,10 +266,11 @@ describe('Pelago Direct empty-answer guard', () => {
     expect(rInt.outcome).toBe('interrupted')
     expect(intMock.seenRequests).toHaveLength(1)
 
-    // Denied approval
+    // Denied approval followed by silence -> nudges ONCE; if still empty -> fails visibly!
     const denyPrompts = new PelagoDirectPromptRegistry()
     const denyMock = mockSteps(svc, [
       { toolCalls: [{ id: 'c-deny', name: 'run_shell', argsJson: JSON.stringify({ command: 'echo hi' }) }] },
+      { text: '' },
       { text: '' }
     ])
     const rDeny = await runPelagoDirectTurnLoop({
@@ -307,8 +308,69 @@ describe('Pelago Direct empty-answer guard', () => {
       modelFabricService: svc,
       signal: new AbortController().signal
     })
-    expect(rDeny.outcome).toBe('completed')
-    expect(denyMock.seenRequests).toHaveLength(2)
+    expect(rDeny.outcome).toBe('failed')
+    expect(rDeny.errorMessage).toMatch(/^reasoning_only_empty_response:/)
+    expect(denyMock.seenRequests).toHaveLength(3)
+
+    // Execution governance denial (execGate.kind === 'deny') followed by silence -> nudges ONCE and fails if still empty.
+    const execDenyMock = mockSteps(svc, [
+      { toolCalls: [{ id: 'c-exec-deny', name: 'run_shell', argsJson: JSON.stringify({ command: 'echo hi' }) }] },
+      { text: '' },
+      { text: '' }
+    ])
+    const rExecDeny = await runPelagoDirectTurnLoop({
+      sessionId: 'sess-pd-exec-deny',
+      botId: 'bot-paused',
+      agent: 'pelago-direct',
+      launchDirectory: ws,
+      turnScope: { kind: 'turn', turnItemId: 't-exec-deny' },
+      selection: { providerId: 'mock-openai', modelId: 'gpt-4.1' },
+      explicitSelection: true,
+      systemPrompts: ['system'],
+      history: [],
+      userParts: [{ kind: 'text', text: 'Run echo under governance' }],
+      permissionMode: 'full-access',
+      interactionMode: 'default',
+      readOnlyMode: null,
+      alwaysAllowed: new Set(),
+      prompts: new PelagoDirectPromptRegistry(),
+      pelagoDirectCollab: {
+        readGovernancePolicy: async () => 'approval',
+        executionGovernance: { isBotActive: () => false }
+      } as never,
+      sink: makeSink(),
+      modelFabricService: svc,
+      signal: new AbortController().signal
+    })
+    expect(rExecDeny.outcome).toBe('failed')
+    expect(rExecDeny.errorMessage).toMatch(/^reasoning_only_empty_response:/)
+    expect(execDenyMock.seenRequests).toHaveLength(3)
+
+    // Still-open/pending approval card -> NOT an empty answer.
+    const openPrompts = new PelagoDirectPromptRegistry()
+    vi.spyOn(openPrompts, 'hasPending').mockReturnValue(true)
+    const openMock = mockSteps(svc, [{ text: '' }])
+    const rOpen = await runPelagoDirectTurnLoop({
+      sessionId: 'sess-pd-open-approval',
+      agent: 'pelago-direct',
+      launchDirectory: ws,
+      turnScope: { kind: 'turn', turnItemId: 't-open' },
+      selection: { providerId: 'mock-openai', modelId: 'gpt-4.1' },
+      explicitSelection: true,
+      systemPrompts: ['system'],
+      history: [],
+      userParts: [{ kind: 'text', text: 'Wait for approval' }],
+      permissionMode: 'full-access',
+      interactionMode: 'default',
+      readOnlyMode: null,
+      alwaysAllowed: new Set(),
+      prompts: openPrompts,
+      sink: makeSink(),
+      modelFabricService: svc,
+      signal: new AbortController().signal
+    })
+    expect(rOpen.outcome).toBe('completed')
+    expect(openMock.seenRequests).toHaveLength(1)
 
     // Background command running
     const bgJobs = new PelagoDirectBackgroundJobRegistry('sess-pd-bg')

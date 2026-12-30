@@ -65,7 +65,6 @@ export type AcpEmptyAnswerController = {
 export type AcpEmptyAnswerGuard = AcpEmptyAnswerController & {
   observeEvent: (event: AcpSessionEvent, isHistory?: boolean) => void
   noteQuestionPrompt: () => void
-  noteApprovalDenied: () => void
 }
 
 export function createAcpEmptyAnswerGuard(input: {
@@ -117,12 +116,6 @@ export function createAcpEmptyAnswerGuard(input: {
     },
 
     noteQuestionPrompt: () => {
-      if (activeClientMessageId !== null) {
-        endedWithNonTextResult = true
-      }
-    },
-
-    noteApprovalDenied: () => {
       if (activeClientMessageId !== null) {
         endedWithNonTextResult = true
       }

@@ -1,7 +1,8 @@
 // Tool-capable background bot session step execution for SOP Pipelines.
 import {
   buildEmptyAnswerErrorText,
-  hasVisibleAnswerText
+  hasVisibleAnswerText,
+  humanizeEmptyAnswerError
 } from '../../../shared/agent-session/lifecycle/empty-answer-guard'
 import { randomUUID } from 'node:crypto'
 import type { Bot } from '../../../shared/bot-types'
@@ -32,6 +33,7 @@ import {
   syncLiveSessionTurnRouting
 } from './pelago-pipeline-session-routing'
 import { PIPELINE_SESSION_TIMED_OUT_RE } from './pelago-pipeline-session-waiters'
+import { buildFailedPipelineStepError } from './pelago-pipeline-step-failure'
 import type { StepDriverOutcome, StepSessionWaiter } from './pelago-pipeline-step-driver'
 import { scrubStructuredValue } from './pelago-pipeline-step-prompt'
 import {
@@ -166,7 +168,14 @@ export async function executeDelegationPipelineStep(args: {
         onAbort()
         throw new Error(pipelineStepTimedOutText(node.title, timeoutMs))
       }
-      throw new Error(settled.error || `Bot "${bot.name}" step failed.`)
+      throw await buildFailedPipelineStepError({
+        runtime,
+        workspace: args.workspace,
+        hasWorkspaceOverride: Boolean(workspaceOverride),
+        sessionId,
+        vaultSecrets,
+        rawError: settled.error || `Bot "${bot.name}" step failed.`
+      })
     }
     const cleanText = scrubDirectToolText(settled.text, vaultSecrets)
     const baseOutput = outputOfChatAnswer(
@@ -208,7 +217,7 @@ export async function executeDelegationPipelineStep(args: {
       !codeDelivery &&
       sessionArtifacts.length === 0
     ) {
-      throw new Error(`${buildEmptyAnswerErrorText(false)} Step "${node.title}" produced no visible answer.`)
+      throw new Error(humanizeEmptyAnswerError(buildEmptyAnswerErrorText(false)))
     }
     let sessionCostUsd = 0
     try {

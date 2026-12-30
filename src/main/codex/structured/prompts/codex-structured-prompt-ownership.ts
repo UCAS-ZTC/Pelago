@@ -254,12 +254,6 @@ export async function answerCodexStructuredPrompt(input: {
       throw new AgentSessionPromptUnavailableError(request.itemId)
     }
     session.translator?.resolvePrompt(request.itemId)
-    if (
-      prepared.kind === 'decision' &&
-      (prepared.decision === 'decline' || prepared.decision === 'cancel')
-    ) {
-      session.translator?.noteApprovalDenied?.()
-    }
     answerCodexPrompt(session.prompts, session.connection, claim, prepared)
   } catch (error) {
     session.prompts.releaseClaim(claim)

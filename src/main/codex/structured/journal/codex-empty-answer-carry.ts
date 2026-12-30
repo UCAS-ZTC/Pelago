@@ -157,12 +157,6 @@ export class CodexEmptyAnswerCarry {
     return this.current.activeProviderTurnId ?? undefined
   }
 
-  noteApprovalDenied(): void {
-    if (this.current) {
-      this.current.endedWithNonTextResult = true
-    }
-  }
-
   noteCompacted(threadId: string): void {
     if (this.current && this.current.threadId === threadId) {
       this.current.sawCompaction = true

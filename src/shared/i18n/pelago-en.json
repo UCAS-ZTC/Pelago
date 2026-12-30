@@ -666,7 +666,8 @@
           "workerFailed": "A background task failed.",
           "runNotStarted": "The employee did not start on it. Try to run it again.",
           "runInterrupted": "It was interrupted before it finished, for example because Pelago was closed.",
-          "runTooLong": "It did not finish within 6 hours."
+          "runTooLong": "It did not finish within 6 hours.",
+          "emptyAnswer": "Only thought about it this time, without writing an answer."
         },
         "inBatch": "Part of a batch · {{policy}}"
       },

@@ -257,9 +257,7 @@ export async function executeDirectIterationTools(input: {
     if (dispatched.kind === 'interrupted') {
       return 'interrupted'
     }
-    if (dispatched.nonTextResult) {
-      nonTextResult = true
-    } else if (dispatched.part.kind === 'tool_result' && !dispatched.part.isError) {
+    if (dispatched.part.kind === 'tool_result' && !dispatched.part.isError) {
       let cmdText: string | undefined
       try {
         const parsedArgs = JSON.parse(call.argsJson) as Record<string, unknown>

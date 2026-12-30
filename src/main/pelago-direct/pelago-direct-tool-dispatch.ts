@@ -198,7 +198,7 @@ async function runDirectToolCall(
     }
     if (execGate.kind === 'deny') {
       emitToolRow('failed', execGate.reason)
-      return { ...makeDirectToolResult(call, execGate.reason, true, ctx.secrets), nonTextResult: true }
+      return makeDirectToolResult(call, execGate.reason, true, ctx.secrets)
     }
     let pinnedVaultApproval: PinnedVaultApprovalState | null =
       execGate.kind === 'approved' ? (execGate.pinnedVaultApproval ?? null) : null
@@ -228,7 +228,7 @@ async function runDirectToolCall(
       }
       if (approval.kind === 'denied') {
         emitToolRow('failed', approval.message)
-        return { ...makeDirectToolResult(call, approval.message, true, ctx.secrets), nonTextResult: true }
+        return makeDirectToolResult(call, approval.message, true, ctx.secrets)
       }
       pinnedVaultApproval =
         'pinned' in approval ? (approval.pinned as PinnedVaultApprovalState) : null

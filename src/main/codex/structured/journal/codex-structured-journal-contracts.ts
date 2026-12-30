@@ -75,8 +75,6 @@ export type CodexJournalTranslator = {
   forgetCommand: (turnId: string) => void
   /** The provider turn a Stop naming `turnId` interrupts; undefined while a command has none. */
   commandProviderTurnId: (turnId: string) => string | undefined
-  /** Records a denied approval in the current turn so empty-answer guard does not disturb it. */
-  noteApprovalDenied?: () => void
   /** Binds the provider turn id returned by an internal empty-answer continuation `turn/start`. */
   bindEmptyAnswerContinuationTurn?: (providerTurnId: string) => void
   /** Settles a held turn as failed when its internal empty-answer continuation could not start. */

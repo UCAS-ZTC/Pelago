@@ -134,7 +134,7 @@ export type DirectToolDispatchContext = DirectReadSandboxOptions &
   }
 
 export type DirectToolDispatchOutcome =
-  | { kind: 'result'; part: ModelFabricIrPart; nonTextResult?: true }
+  | { kind: 'result'; part: ModelFabricIrPart }
   | { kind: 'interrupted' }
 
 /** Resolves the host-backed predicate authorizing read-only `pelago agent read <id>` for this session. */

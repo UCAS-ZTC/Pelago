@@ -4,6 +4,7 @@
 
 export const EMPTY_ANSWER_ERROR_PREFIX = 'reasoning_only_empty_response:'
 export const MAX_EMPTY_ANSWER_RETRIES = 1
+export const EMPTY_ANSWER_HUMAN_EN = 'Only thought about it this time, without writing an answer.'
 
 export const EMPTY_ANSWER_CONTINUATION_PROMPT =
   'Your previous turn finished without writing any visible reply to the user. If the requested work is already done, write only the final answer or conclusion directly without redoing completed steps or re-running completed tool calls. Otherwise, finish and reply clearly.'
@@ -30,10 +31,16 @@ export function isEmptyAnswerErrorText(text: string | null | undefined): boolean
   return typeof text === 'string' && /^reasoning_only_empty_response:/i.test(text.trim())
 }
 
+/** Strips the internal empty-answer prefix into plain human copy for downstream records and notices. */
+export function humanizeEmptyAnswerError(text: string): string {
+  return isEmptyAnswerErrorText(text) ? EMPTY_ANSWER_HUMAN_EN : text
+}
+
 const NON_TEXT_RESULT_TOOL_NAMES: ReadonlySet<string> = new Set([
   'ask_user_question',
   'ask_question',
   'request_user_input',
+  'request_user_input_async',
   'dashboard_card_upsert',
   'dashboard_card_patch',
   'bot_card_upsert',
@@ -123,7 +130,6 @@ export function evaluateEmptyAnswer(input: EmptyAnswerCheckInput): EmptyAnswerDe
     !input.normalCompletion ||
     input.hasVisibleTextAfterLastTool ||
     input.stoppedOrInterrupted ||
-    input.refusalContinuationHandled ||
     input.hasLiveBackgroundWork ||
     input.endedWithNonTextResult ||
     input.hasExistingFailure ||
@@ -133,13 +139,38 @@ export function evaluateEmptyAnswer(input: EmptyAnswerCheckInput): EmptyAnswerDe
   ) {
     return { action: 'ok' }
   }
-  if (input.allowAutoNudge && input.retriesUsed < MAX_EMPTY_ANSWER_RETRIES) {
+  // A refusal continuation already spent this turn's single in-turn nudge; never stack a second one.
+  if (
+    input.allowAutoNudge &&
+    !input.refusalContinuationHandled &&
+    input.retriesUsed < MAX_EMPTY_ANSWER_RETRIES
+  ) {
     return { action: 'nudge', prompt: EMPTY_ANSWER_CONTINUATION_PROMPT }
   }
   return {
     action: 'fail',
     errorText: buildEmptyAnswerErrorText(input.hasReasoning === true)
   }
+}
+
+function readToolCallCommandText(input: unknown): string | undefined {
+  if (!input || typeof input !== 'object') {
+    return undefined
+  }
+  const rec = input as Record<string, unknown>
+  for (const key of ['command', 'CommandLine', 'command_line', 'commandLine']) {
+    const val = rec[key]
+    if (typeof val === 'string' && val.trim().length > 0) {
+      return val
+    }
+    if (Array.isArray(val)) {
+      const joined = val.filter((part): part is string => typeof part === 'string').join(' ').trim()
+      if (joined.length > 0) {
+        return joined
+      }
+    }
+  }
+  return undefined
 }
 
 type JournalTurnInspectItem = {
@@ -150,7 +181,8 @@ type JournalTurnInspectItem = {
     role?: string
     name?: string
     input?: unknown
-    blocks?: readonly { type: string; text?: string }[]
+    resolution?: { state?: string; selectedOptionId?: string | null }
+    blocks?: readonly { type: string; text?: string; name?: string; input?: unknown }[]
   }
 }
 
@@ -175,19 +207,19 @@ export function inspectJournalTurnEmptyAnswer(
       continue
     }
     const { body } = item
-    if (body.kind === 'question' || body.kind === 'approval') {
+    if (body.kind === 'question') {
       endedWithNonTextResult = true
       continue
     }
+    if (body.kind === 'approval') {
+      // Only an approval card still waiting for a decision counts as a non-text outcome.
+      if (body.resolution === undefined || body.resolution.state === 'pending') {
+        endedWithNonTextResult = true
+      }
+      continue
+    }
     if (body.kind === 'tool-call') {
-      const cmd =
-        body.input && typeof body.input === 'object'
-          ? (body.input as Record<string, unknown>).command
-          : undefined
-      const isNonText = isNonTextResultToolCall(
-        body.name,
-        typeof cmd === 'string' ? cmd : undefined
-      )
+      const isNonText = isNonTextResultToolCall(body.name, readToolCallCommandText(body.input))
       hasVisibleTextAfterLastTool = false
       endedWithNonTextResult = isNonText
       continue
@@ -203,7 +235,13 @@ export function inspectJournalTurnEmptyAnswer(
     }
     if (body.role === 'assistant') {
       for (const block of body.blocks) {
-        if (block.type === 'image-ref' || block.type === 'tool-call') {
+        if (block.type === 'tool-call') {
+          hasVisibleTextAfterLastTool = false
+          endedWithNonTextResult = isNonTextResultToolCall(
+            block.name,
+            readToolCallCommandText(block.input)
+          )
+        } else if (block.type === 'image-ref') {
           endedWithNonTextResult = true
         } else if (block.type === 'text' && hasVisibleAnswerText(block.text)) {
           hasVisibleTextAfterLastTool = true

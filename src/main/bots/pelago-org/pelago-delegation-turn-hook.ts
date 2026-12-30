@@ -29,7 +29,10 @@ import {
   stripServerOnlyReportResultKeys
 } from './pelago-delegation-turn-helpers'
 import { maybeAcceptDelegationWithReviewSkipGrant } from './pelago-delegation-review-skip'
-import { settleFailedSubordinateTurn } from './pelago-delegation-turn-failure'
+import {
+  collectDelegationDeliverablesSnapshot,
+  settleFailedSubordinateTurn
+} from './pelago-delegation-turn-failure'
 import {
   RECOVERABLE_DELEGATION_STATUSES,
   REPORTABLE_DELEGATION_STATUSES,
@@ -214,39 +217,22 @@ export async function handleSubordinateTurnFinished(
   const safeStructured = stripReservedDelegationResultFields(
     input.structuredResult ? scrubRecordDeep(input.structuredResult, vaultSecrets) : undefined
   )
-  let nextResultJson = safeStructured ? JSON.stringify(safeStructured) : null
-  const revisionEpoch =
-    record.revisionCount > 0 ? (record.revisionStartedAt ?? record.updatedAt) : null
-  const deliverySinceAt = revisionEpoch ?? record.createdAt
-  const collected = await collectAndTrackDelegationCodeDeliveries(deps, {
+  const deliv = await collectDelegationDeliverablesSnapshot({
+    deps,
+    record,
     sessionId: input.sessionId,
-    vaultSecrets,
-    sinceAt: deliverySinceAt,
+    initialResultJson: safeStructured ? JSON.stringify(safeStructured) : null,
     deliveryText: rawAssistantText,
-    botId: record.assigneeBotId
+    vaultSecrets
   })
-  if (collected.length > 0) {
-    nextResultJson = mergeDelegationResultJson(nextResultJson, {
-      codeDelivery: collected[0],
-      codeDeliveries: collected
-    })
-  }
-  const rolledAuto = await applySubtreeDeliverableRollupToResult({
-    store,
-    delegationId: record.delegationId,
-    ownResult: nextResultJson ? parseDelegationResultObject(nextResultJson) : undefined,
-    revisionStartedAt: revisionEpoch,
-    getArtifactSummaries: deps.getArtifactSummaries
-  })
-  if (rolledAuto) {
-    nextResultJson = JSON.stringify(rolledAuto)
-  }
+  let nextResultJson = deliv.resultJson
   // Defense-in-depth: never auto-submit an empty subordinate turn with no deliverables.
   if (
     !hasVisibleAnswerText(rawAssistantText) &&
     !safeStructured &&
-    collected.length === 0 &&
-    !rolledAuto
+    !deliv.hasCodeDeliveries &&
+    !deliv.hasWrittenFiles &&
+    !deliv.hasRolledDeliverables
   ) {
     return settleFailedSubordinateTurn({
       deps,

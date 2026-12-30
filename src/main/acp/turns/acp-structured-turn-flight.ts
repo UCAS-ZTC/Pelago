@@ -285,7 +285,7 @@ export class AcpTurnFlight {
     if (this.active === entry) {
       this.active = null
       this.ctx.deps.refusalContinuation?.clearTurn()
-    this.ctx.deps.emptyAnswer?.clearTurn()
+      this.ctx.deps.emptyAnswer?.clearTurn()
     }
     this.ctx.steerCancel.clear(entry.send)
     if (this.ctx.isEnded()) {

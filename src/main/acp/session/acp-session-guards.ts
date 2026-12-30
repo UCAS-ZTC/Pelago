@@ -88,7 +88,6 @@ export async function createAcpSessionGuards(input: {
             launch.cwd,
             (refusal) => {
               refusalContinuation?.noteRefusal(refusal)
-              emptyAnswerGuard.noteApprovalDenied()
             }
           ),
     refusalContinuation,

@@ -29,7 +29,6 @@ import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import { resolveDirectLoopPolicySelection } from './pelago-direct-model-policy'
 import { sanitizePelagoDirectEffortForModel } from './pelago-direct-session-options'
 import { toolsForDirectMode } from './pelago-direct-tool-policy'
-import { prependDirectReferencePointerCards } from './pelago-direct-reference-tool'
 import type { PelagoDirectTurnParams } from './pelago-direct-turn-loop-helpers'
 
 const CHAT_ONLY_FALLBACK_SYSTEM_HINT =

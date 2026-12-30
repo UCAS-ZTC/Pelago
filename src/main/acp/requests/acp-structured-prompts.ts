@@ -207,7 +207,6 @@ export class AcpStructuredPrompts {
     entry.settle(reply)
     if (refusedApproval && entry.permissionRequest && !entry.signal.aborted) {
       this.refusalContinuation?.notePermissionRefusal(entry.permissionRequest)
-      this.emptyAnswerGuard?.noteApprovalDenied()
     }
     // Release the timeline's hold; withdrawal keeps the committed answer.
     const lane = this.lane()

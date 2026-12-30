@@ -252,6 +252,7 @@ describe('Codex empty-answer guard', () => {
     expect(errRow?.body.kind === 'status' ? errRow.body.text : '').toMatch(/^reasoning_only_empty_response:/)
     const retry = latestNativeChatFailedTurnRetry(settled.items, settled.submissions)
     expect(retry?.errorItemId).toBe(errRow?.itemId)
+    expect(retry?.promptText).toBe('Summarize today.')
   })
 
   it('catches empty body after a tool call and accepts visible body after a tool call', async () => {
@@ -322,7 +323,7 @@ describe('Codex empty-answer guard', () => {
     expect(used?.kind === 'report' ? used.usedTokens : undefined).toBe(18_500)
   })
 
-  it('does not nudge or fail on interrupt, denied approval, running background command, question card, or silent wake', async () => {
+  it('nudges once and fails visibly on denied approval when still empty, while leaving interrupt, open approval, running background command, question card, and silent wake alone', async () => {
     // Interrupted
     const intChat = await openCodexRig()
     const sInt = intChat.rig.send('Stop me.')
@@ -334,20 +335,54 @@ describe('Codex empty-answer guard', () => {
     expect(rInt.turn?.outcome).toBe('cancellation')
     expect(intChat.turnStarts).toHaveLength(1)
 
-    // Denied approval
+    // Denied approval followed by silence: nudges ONCE; if still empty, fails visibly with Retry pointing to boss's original prompt.
     const denyChat = await openCodexRig()
     const sDeny = denyChat.rig.send('Run rm.')
     expect(await sDeny.result).toMatchObject({ ok: true })
     const tDeny = await denyChat.waitTurnStart(0)
     denyChat.emit('turn/started', { turn: { id: tDeny.turnId } })
+    denyChat.emit('item/completed', {
+      turnId: tDeny.turnId,
+      item: { id: 'u-deny', type: 'userMessage', content: [{ type: 'text', text: 'Run rm.' }] }
+    })
     denyChat.emit('item/started', { turnId: tDeny.turnId, item: { id: 'c-deny', type: 'commandExecution', command: 'rm a', status: 'inProgress' } })
     denyChat.serverRequest(1, CODEX_COMMAND_APPROVAL_METHOD, { turnId: tDeny.turnId, itemId: 'c-deny', command: 'rm a' })
     await denyChat.declineOpenApproval()
     denyChat.emit('item/completed', { turnId: tDeny.turnId, item: { id: 'c-deny', type: 'commandExecution', command: 'rm a', status: 'declined' } })
     denyChat.emit('turn/completed', { turn: { id: tDeny.turnId, status: 'completed' } })
+    const tDeny2 = await denyChat.waitTurnStart(1)
+    denyChat.emit('turn/started', { turn: { id: tDeny2.turnId } })
+    denyChat.emit('item/completed', {
+      turnId: tDeny2.turnId,
+      item: { id: 'u-nudge-echo', type: 'userMessage', content: [{ type: 'text', text: (tDeny2.params.input as { text: string }[])[0]!.text }] }
+    })
+    denyChat.emit('turn/completed', { turn: { id: tDeny2.turnId, status: 'completed' } })
     const rDeny = await denyChat.waitSettledTurn(sDeny.id)
-    expect(rDeny.turn?.outcome).toBe('success')
-    expect(denyChat.turnStarts).toHaveLength(1)
+    expect(rDeny.turn?.outcome).toBe('failure')
+    expect(denyChat.turnStarts).toHaveLength(2)
+    const denyErr = rDeny.items.find((i) => i.body.kind === 'status' && i.body.tone === 'error')
+    expect(denyErr?.body.kind === 'status' ? denyErr.body.text : '').toMatch(/^reasoning_only_empty_response:/)
+    const denyRetry = latestNativeChatFailedTurnRetry(rDeny.items, rDeny.submissions)
+    expect(denyRetry?.promptText).toBe('Run rm.')
+
+    // Open/pending approval card still waiting for boss: NOT an empty answer.
+    const openChat = await openCodexRig()
+    const sOpen = openChat.rig.send('Run deploy.')
+    expect(await sOpen.result).toMatchObject({ ok: true })
+    const tOpen = await openChat.waitTurnStart(0)
+    openChat.emit('turn/started', { turn: { id: tOpen.turnId } })
+    openChat.serverRequest(10, CODEX_COMMAND_APPROVAL_METHOD, { turnId: tOpen.turnId, itemId: 'c-open', command: 'deploy.sh' })
+    await eventually(async () => {
+      const history = await openChat.rig.host.history({ sessionId: HOST_TEST_SESSION, direction: 'tail' })
+      expect(
+        history.ok &&
+          history.page.items.some((i) => i.body.kind === 'approval' && i.body.resolution.state === 'pending')
+      ).toBe(true)
+    })
+    openChat.emit('turn/completed', { turn: { id: tOpen.turnId, status: 'completed' } })
+    const rOpen = await openChat.waitSettledTurn(sOpen.id)
+    expect(rOpen.turn?.outcome).toBe('success')
+    expect(openChat.turnStarts).toHaveLength(1)
 
     // Background command running (processId marks command outliving the turn)
     const bgChat = await openCodexRig()

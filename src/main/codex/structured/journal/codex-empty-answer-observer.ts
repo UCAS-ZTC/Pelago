@@ -146,8 +146,7 @@ export function observeCodexEmptyAnswerNotification(
   const toolName =
     item.type === 'commandExecution' ? 'shell' : (readString(item, 'tool') ?? item.type)
   const commandText = item.type === 'commandExecution' ? readCommandText(item) : undefined
-  const declined = readString(item, 'status') === 'declined'
-  const isNonText = declined || isNonTextResultToolCall(toolName, commandText)
+  const isNonText = isNonTextResultToolCall(toolName, commandText)
   if (!state.seenItems.has(item.id)) {
     state.seenItems.add(item.id)
     state.hasVisibleTextAfterLastTool = false

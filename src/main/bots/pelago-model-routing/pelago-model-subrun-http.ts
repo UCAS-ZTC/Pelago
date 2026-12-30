@@ -140,7 +140,7 @@ export async function runDirectHttpSubrun(args: {
             ]
       const result = await svc.completeIrText(
         {
-          sessionId: attempt === 1 ? sessionId : `${sessionId}:retry`,
+          sessionId,
           botId: input.bot.id,
           agent: decision.agent,
           selection,
