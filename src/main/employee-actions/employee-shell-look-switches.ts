@@ -1,5 +1,7 @@
 // Strict per-program switch allowlists for shell look commands and Git content-emission detection.
+import { withReadableDrivePaths } from '../pelago-direct/pelago-direct-command-quotes'
 import { tokenizeStrictSingleCommand } from '../pelago-direct/pelago-direct-command-tokenizer'
+import { splitReadOnlyChain } from '../pelago-direct/pelago-direct-readonly-chain'
 import type { GovernedParsedToken } from '../pelago-direct/pelago-direct-worker-command'
 
 const ERROR_ACTIONS = new Set(['silentlycontinue', 'ignore', 'stop', 'continue'])
@@ -174,17 +176,47 @@ const GIT_CONTENT_FLAG_RE =
 const GIT_LOG_EXTRA_CONTENT_RE = /^-[a-z0-9]*[cm][a-z0-9]*$/
 const HEX_SHA_RE = /^[0-9a-f]{4,64}$/i
 
+const GIT_GLOBAL_VALUE_FLAGS = new Set([
+  '-C', '-c', '--git-dir', '--work-tree', '--namespace', '--config-env', '--attr-source', '--super-prefix'
+])
+const GIT_GLOBAL_BOOL_FLAGS = new Set([
+  '--no-pager', '-p', '--paginate', '--bare', '--no-replace-objects', '--literal-pathspecs', '--glob-pathspecs', '--noglob-pathspecs', '--icase-pathspecs'
+])
+
+function gitSubcommandAndRest(args: readonly string[]): { sub: string; rest: string[] } {
+  let i = 0
+  while (i < args.length) {
+    const arg = args[i]!
+    if (GIT_GLOBAL_VALUE_FLAGS.has(arg)) {
+      i += 2
+      continue
+    }
+    if (
+      GIT_GLOBAL_BOOL_FLAGS.has(arg) ||
+      arg.startsWith('-C') ||
+      arg.startsWith('-c') ||
+      /^--(?:git-dir|work-tree|namespace|config-env|attr-source|super-prefix|exec-path)=/.test(arg)
+    ) {
+      i += 1
+      continue
+    }
+    break
+  }
+  return { sub: (args[i] ?? '').toLowerCase(), rest: args.slice(i + 1) }
+}
+
 /** True when a shell command invokes `git diff`, `git show`, or `git log` in any mode that can emit file content. */
 export function showsGitFileContents(command: string): boolean {
-  for (const rawPart of command.split(/;|&&|\r?\n/)) {
-    const part = rawPart.trim()
+  const chain = splitReadOnlyChain(command) ?? command.split(/;|&&|\|\||\r?\n/)
+  const segments = chain.flatMap((part) => part.split('|'))
+  for (const rawPart of segments) {
+    const part = rawPart.trim().replace(/[ \t]+2>\s?(?:&1|\/dev\/null|\$null|nul)$/i, '').trim()
     if (!/^git(?:\.exe)?\s/i.test(part)) {
       continue
     }
-    const tokens = tokenizeStrictSingleCommand(part)
+    const tokens = tokenizeStrictSingleCommand(withReadableDrivePaths(part))
     const args = tokens ? tokens.slice(1).map((t) => t.text) : part.split(/\s+/).slice(1)
-    const sub = (args[0] ?? '').toLowerCase()
-    const rest = args.slice(1)
+    const { sub, rest } = gitSubcommandAndRest(args)
     if (sub === 'diff' || sub === 'show') {
       const ddIdx = rest.indexOf('--')
       const beforeDd = ddIdx === -1 ? rest : rest.slice(0, ddIdx)

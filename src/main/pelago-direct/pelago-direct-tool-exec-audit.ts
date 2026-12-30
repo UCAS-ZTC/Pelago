@@ -75,7 +75,7 @@ export type PreExecutionAuditState = {
 function isAuditSkippedShellCommand(command: string, ctx: DirectToolDispatchContext): boolean {
   return (
     !command ||
-    isStrictReadOnlyShellCommand(command) ||
+    isStrictReadOnlyShellCommand(command, ctx) ||
     isOwnCliRead(command, ctx) ||
     isOwnAgentRead(command, { ...ctx, canReadOwnAgentSession: resolveOwnAgentReadCheck(ctx) }) ||
     isShortSleepCommand(command) ||

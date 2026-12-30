@@ -5,6 +5,7 @@ import { BoundedMap } from '../../shared/collections/bounded-map'
 import { isPelagoControlledBrowserToolName } from '../../shared/ztc-bots/pelago-controlled-browser-contract'
 import { mainSessionOf } from '../bots/pelago-model-routing/pelago-model-subrun-slots'
 import { parseGovernedTokens } from './pelago-direct-command-tokenizer'
+import { commandInvokesGh } from './pelago-direct-gh-read'
 import { mcpToolReadsExternalContent } from './pelago-direct-mcp-readonly'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import { isWebPageRead } from './pelago-direct-web-page-read'
@@ -94,7 +95,7 @@ export function isExternalWebReadCommand(command: string): boolean {
   if (!trimmed) {
     return false
   }
-  if (isWebPageRead(trimmed)) {
+  if (isWebPageRead(trimmed) || commandInvokesGh(trimmed)) {
     return true
   }
   const tokens = parseGovernedTokens(trimmed)

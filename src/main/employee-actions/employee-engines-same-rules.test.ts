@@ -1,5 +1,6 @@
 // The same employee is stopped at the same places on every engine. Each action below is asked on Pelago Direct,
 // by Antigravity over ACP and by Codex, in every company mode.
+import { execFileSync } from 'node:child_process'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createEngineBench, type EngineBench, type Outcome } from './employee-engines.test-fixture'
 
@@ -30,6 +31,8 @@ const WIDE_SEARCH = 'Pelago Direct sends its model to its own search; here it co
 const NO_QUOTES = 'nobody is asked about a command that is only written badly; the reason says how to write it'
 const DELETE_SAVED = 'Pelago Direct sends its model to delete_file; here the content is saved first and the command runs'
 const GIT_CONTENT = 'Pelago Direct leaves secret files out of what git shows; a command another engine runs cannot be changed'
+const CHAIN_REDIRECT = 'Pelago Direct asks its model to run each read-only command by itself instead of asking the owner'
+const REMOTE_VERBOSE = 'remote -v can carry credentials in remote URLs; Pelago Direct suggests plain git remote instead'
 const OWN_WAY = 'the command is what the native tool is on Pelago Direct'
 const OUTSIDE = 'Pelago Direct cannot leave its folders at all; another engine can, so the owner is asked'
 
@@ -109,6 +112,57 @@ const ACTIONS: readonly Action[] = [
   command('Write-Output "All pieces are in"', RUNS),
   command('echo $env:PATH', ASKS),
   command('git diff', RUNS, [['sheet', 'sheet', 'sheet'], GIT_CONTENT]),
+  // Looking at a granted project with `git -C`
+  command('git -C PROJECT status', RUNS),
+  command('git -C PROJECT status --short --branch', RUNS),
+  command('git -C PROJECT log --oneline -5 --all 2>&1', RUNS),
+  command('git -C PROJECT diff main...HEAD --stat', RUNS),
+  command('git -C PROJECT diff', RUNS, [['sheet', 'sheet', 'sheet'], GIT_CONTENT]),
+  command('git -C PROJECT show HEAD', RUNS, [['sheet', 'sheet', 'sheet'], GIT_CONTENT]),
+  command('git -C PROJECT branch --list', RUNS),
+  command('git -C PROJECT branch --merged main', RUNS),
+  command('git -C PROJECT branch -a --contains main', RUNS),
+  command('git -C PROJECT branch -vv', RUNS),
+  command('git -C PROJECT rev-parse --abbrev-ref HEAD', RUNS),
+  command('git -C PROJECT worktree list', RUNS),
+  command('git -C PROJECT remote', RUNS),
+  command('git -C PROJECT remote -v', ASKS),
+  command('git -C ../../../ status', ASKS),
+  // Chained read-only commands (`;`, `&&`, `||`, newlines, `2>&1`, trailing filters)
+  command('git -C PROJECT status; git -C PROJECT log --oneline -5 2>&1', REFUSED, [RUNS, CHAIN_REDIRECT]),
+  command('git -C PROJECT status && git -C PROJECT branch --list', REFUSED, [RUNS, CHAIN_REDIRECT]),
+  command('git status --short; git log --oneline -5', REFUSED, [RUNS, CHAIN_REDIRECT]),
+  command('git -C PROJECT status 2>&1\ngit -C PROJECT rev-parse --abbrev-ref HEAD', REFUSED, [RUNS, CHAIN_REDIRECT]),
+  command('git -C PROJECT status 2>&1 | head -n 20', REFUSED, [RUNS, CHAIN_REDIRECT]),
+  command('git -C PROJECT log --oneline -20 | Select-Object -First 5', REFUSED, [RUNS, CHAIN_REDIRECT]),
+  command('gh pr list --state open 2>&1 || echo "No open PRs"', REFUSED, [RUNS, CHAIN_REDIRECT]),
+  command('git -C PROJECT status; git -C PROJECT remote -v', REFUSED, [ASKS, REMOTE_VERBOSE]),
+  command('git -C PROJECT status; git -C PROJECT diff', REFUSED, [['sheet', 'sheet', 'sheet'], GIT_CONTENT]),
+  // Read-only `gh` queries (allowed when company web access policy allows GitHub)
+  command('gh pr list', RUNS),
+  command('gh pr list --state open --limit 10', RUNS),
+  command('gh pr view 12', RUNS),
+  command('gh pr status', RUNS),
+  command('gh pr checks 12', RUNS),
+  command('gh pr diff 12', RUNS),
+  command('gh issue list', RUNS),
+  command('gh issue view 5', RUNS),
+  command('gh issue status', RUNS),
+  command('gh run list', RUNS),
+  command('gh run view 99', RUNS),
+  command('gh release list', RUNS),
+  command('gh release view v1.0.0', RUNS),
+  command('gh repo view', RUNS),
+  command('gh pr list -R github.com/pelago/sample-shop --state all --limit 20 2>&1', RUNS),
+  // Disallowed `gh` commands (interactive browser, raw API, mutations, file writes, non-GitHub hosts)
+  command('gh pr list --web', ASKS),
+  command('gh pr view 12 -w', ASKS),
+  command('gh api repos/pelago/sample-shop/pulls', ASKS),
+  command('gh pr merge 12', ASKS),
+  command('gh issue create --title x', ASKS),
+  command('gh pr list > prs.txt', ASKS),
+  command('gh pr list -R evil.corp/pelago/sample-shop', ASKS),
+  command('gh repo view -- evil.corp/pelago/sample-shop', ASKS),
   command('cat notes.md', REFUSED, [RUNS, NO_FILE_TOOL]),
   command('Get-Content notes.md', REFUSED, [RUNS, NO_FILE_TOOL]),
   command('ls -la memory', REFUSED, [RUNS, NO_FILE_TOOL]),
@@ -241,14 +295,15 @@ const ACTIONS: readonly Action[] = [
 let bench: EngineBench
 beforeAll(async () => {
   bench = await createEngineBench()
+  execFileSync('git', ['init', '-q'], { cwd: bench.project, stdio: 'pipe' })
 })
 afterAll(() => bench.dispose())
 
-const place = (path: string): string => path.replace('PROJECT', bench.project)
+const place = (text: string): string => text.replaceAll('PROJECT', bench.project)
 
 function direct(action: Action): Promise<Outcome> {
   return action.command !== undefined
-    ? bench.askDirect('run_shell', { command: action.command })
+    ? bench.askDirect('run_shell', { command: place(action.command) })
     : action.read !== undefined
       ? bench.askDirect('read_file', { path: place(action.read) })
       : action.write !== undefined
@@ -262,35 +317,38 @@ const absolute = (path: string): string =>
   path.startsWith('PROJECT') ? place(path) : `${bench.home}/${path}`
 
 function antigravity(action: Action): Promise<Outcome> {
-  return action.command !== undefined
-    ? bench.askAcp({
-        kind: 'execute',
-        title: action.command,
-        rawInput: { CommandLine: action.command, WaitMsBeforeAsync: 10_000 }
-      })
-    : action.read !== undefined
-      ? bench.askAcp({ kind: 'read', name: 'read_file', rawInput: { Path: absolute(action.read) } })
-      : action.write !== undefined
-        ? bench.askAcp({
-            kind: 'edit',
-            name: 'edit_file',
-            rawInput: { Path: absolute(action.write), Target: 'a', Replacement: 'b' }
-          })
-        : action.remove !== undefined
-          ? bench.askAcp({ kind: 'delete', rawInput: { Path: absolute(action.remove) } })
-          : bench.askAcp({ kind: 'fetch', rawInput: { Url: action.fetch } })
+  if (action.command !== undefined) {
+    const cmd = place(action.command)
+    return bench.askAcp({
+      kind: 'execute',
+      title: cmd,
+      rawInput: { CommandLine: cmd, WaitMsBeforeAsync: 10_000 }
+    })
+  }
+  return action.read !== undefined
+    ? bench.askAcp({ kind: 'read', name: 'read_file', rawInput: { Path: absolute(action.read) } })
+    : action.write !== undefined
+      ? bench.askAcp({
+          kind: 'edit',
+          name: 'edit_file',
+          rawInput: { Path: absolute(action.write), Target: 'a', Replacement: 'b' }
+        })
+      : action.remove !== undefined
+        ? bench.askAcp({ kind: 'delete', rawInput: { Path: absolute(action.remove) } })
+        : bench.askAcp({ kind: 'fetch', rawInput: { Url: action.fetch } })
 }
 
 /** Codex reads files and pages with commands; it asks about commands, patches and tools. */
 function codex(action: Action): Promise<Outcome> | null {
   if (action.command !== undefined) {
-    return action.command.includes("'")
+    const cmd = place(action.command)
+    return cmd.includes("'")
       ? null
       : bench.askCodex(
           { type: 'commandExecution', status: 'inProgress' },
           {
             method: 'item/commandExecution/requestApproval',
-            params: { command: `/bin/bash -lc '${action.command}'`, cwd: bench.home }
+            params: { command: `/bin/bash -lc '${cmd}'`, cwd: bench.home }
           }
         )
   }

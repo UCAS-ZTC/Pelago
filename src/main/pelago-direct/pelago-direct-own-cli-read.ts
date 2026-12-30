@@ -1,5 +1,6 @@
 // Viewing through Pelago's own commands (`pelago bot chats`, `pelago automations list`, ...) needs nobody's
 // approval, in any chat. What counts as viewing is the list a look-around run is held to.
+import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import {
   codexCommandShells,
   lookAroundShellDecision,
@@ -8,6 +9,7 @@ import {
   runsOnlyOwnCliOrGh
 } from '../bots/bot-look-around-policy'
 import { matchCatalogViewCommand, stripShortWaitPrefix } from './pelago-cli-command-check'
+import { canUseReadOnlyGh } from './pelago-direct-gh-read'
 import type { DirectReadScope } from './pelago-direct-plain-read'
 
 export { isOwnAgentRead } from './pelago-direct-own-agent-read'
@@ -15,16 +17,19 @@ export { isOwnAgentRead } from './pelago-direct-own-agent-read'
 type OwnCliReadScope = DirectReadScope & {
   platform?: NodeJS.Platform
   readOnlyMode?: ReadOnlySessionMode | null
+  webAccessPolicy?: PelagoWebAccessPolicy
+  secrets?: readonly string[]
 }
 
-/** Files opened by a read-only Pelago CLI view command, or null when the command is not a pure view. */
+/** Files opened by a read-only Pelago CLI or authorized `gh` view command, or null when not a pure view. */
 export function ownCliReadFiles(raw: string, scope: OwnCliReadScope): string[] | null {
   if (scope.actsForOwner !== true) {
     return null
   }
   const command = stripShortWaitPrefix(raw)
-  const runsOnlyAllowedPrograms =
-    scope.readOnlyMode === 'look-around' ? runsOnlyOwnCliOrGh : runsOnlyOwnCli
+  const runsOnlyAllowedPrograms = canUseReadOnlyGh(scope, command)
+    ? runsOnlyOwnCliOrGh
+    : runsOnlyOwnCli
   // `bot doc read` carries a local `--file` path that must stay under catalog path checks outside look-around.
   const needsCatalogPathCheck =
     scope.readOnlyMode !== 'look-around' && /\bbot\s+doc\s+read\b/i.test(command.replace(/["']/g, ''))
@@ -82,10 +87,15 @@ function withoutOutputHandling(command: string): string | null {
 }
 
 /** A view whose output is filtered or saved. The model can write it so that nobody has to be asked; it
- *  is never run in the repaired form. */
+ *  is never run in the repaired form. Only Pelago's own CLI uses this rewrite message (`gh` file redirects still ask). */
 export function isRewritableOwnCliRead(command: string, scope: OwnCliReadScope): boolean {
   const viewed = withoutOutputHandling(command)
-  return viewed !== null && !isOwnCliRead(command, scope) && isOwnCliRead(viewed, scope)
+  return (
+    viewed !== null &&
+    runsOnlyOwnCli(stripShortWaitPrefix(viewed)) &&
+    !isOwnCliRead(command, scope) &&
+    isOwnCliRead(viewed, scope)
+  )
 }
 
 export const OWN_CLI_READ_REWRITE_REASON =

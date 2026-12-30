@@ -7,7 +7,8 @@ import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import {
   buildSafeReadOnlyGitArgv,
   isStrictReadOnlyShellCommand,
-  READONLY_GIT_NEGATIVE_PATHSPECS
+  READONLY_GIT_NEGATIVE_PATHSPECS,
+  safeReadOnlyGitConfigPrefix
 } from './pelago-direct-readonly-shell'
 import { runDirectSandboxedShell } from './pelago-direct-shell-runner'
 
@@ -77,32 +78,53 @@ describe('[R1-03] Read-only shell Git object bypass guard, negative pathspecs & 
     expect(isStrictReadOnlyShellCommand('git branch --show-current', { actsForOwner: false })).toBe(true)
   })
 
-  it('builds safe direct git argv with negative exclusion pathspecs for git diff and git log', () => {
+  it('builds safe direct git argv with hardened config overrides and negative exclusion pathspecs', () => {
+    const prefix = safeReadOnlyGitConfigPrefix()
+    expect(prefix).toContain('core.fsmonitor=false')
+    expect(prefix).toContain('core.pager=cat')
+    expect(prefix).toContain('diff.external=')
+    expect(prefix).toContain('submodule.recurse=false')
+    expect(prefix).toContain('--no-optional-locks')
+
     const diffArgv = buildSafeReadOnlyGitArgv('git diff', { actsForOwner: true })
     expect(diffArgv).not.toBeNull()
-    expect(diffArgv?.slice(0, 3)).toEqual(['diff', '--', '.'])
+    expect(diffArgv?.slice(0, prefix.length)).toEqual(prefix)
+    expect(diffArgv?.slice(prefix.length, prefix.length + 5)).toEqual([
+      'diff', '--no-ext-diff', '--no-textconv', '--', '.'
+    ])
     for (const spec of READONLY_GIT_NEGATIVE_PATHSPECS) {
       expect(diffArgv).toContain(spec)
     }
 
     const scopedDiff = buildSafeReadOnlyGitArgv('git diff -- src/index.ts', { actsForOwner: true })
-    expect(scopedDiff?.slice(0, 3)).toEqual(['diff', '--', 'src/index.ts'])
+    expect(scopedDiff?.slice(prefix.length, prefix.length + 5)).toEqual([
+      'diff', '--no-ext-diff', '--no-textconv', '--', 'src/index.ts'
+    ])
     expect(scopedDiff).toContain(':(exclude,glob,icase)**/.env')
     expect(scopedDiff).toContain(':(exclude,glob,icase)**/.orca/**')
 
     const logArgv = buildSafeReadOnlyGitArgv('git log -p -n 1', { actsForOwner: true })
-    expect(logArgv?.slice(0, 6)).toEqual(['log', '-p', '-n', '1', '--', '.'])
+    expect(logArgv?.slice(prefix.length, prefix.length + 8)).toEqual([
+      'log', '--no-ext-diff', '--no-textconv', '-p', '-n', '1', '--', '.'
+    ])
     expect(logArgv).toContain(':(exclude,glob,icase)**/.env')
 
     const showHeadArgv = buildSafeReadOnlyGitArgv('git show HEAD', { actsForOwner: true })
-    expect(showHeadArgv?.slice(0, 4)).toEqual(['show', 'HEAD', '--', '.'])
+    expect(showHeadArgv?.slice(prefix.length, prefix.length + 6)).toEqual([
+      'show', '--no-ext-diff', '--no-textconv', 'HEAD', '--', '.'
+    ])
     expect(showHeadArgv).toContain(':(exclude,glob,icase)**/.env')
 
     const showBlobArgv = buildSafeReadOnlyGitArgv('git show HEAD:README.md', { actsForOwner: true })
-    expect(showBlobArgv).toEqual(['show', 'HEAD:README.md'])
+    expect(showBlobArgv?.slice(prefix.length)).toEqual([
+      'show', '--no-ext-diff', '--no-textconv', 'HEAD:README.md'
+    ])
 
-    // Non-diff/log/show or blocked commands return null
-    expect(buildSafeReadOnlyGitArgv('git status', { actsForOwner: true })).toBeNull()
+    // Read-only metadata subcommands (like `git status`) also use hardened direct git argv.
+    const statusArgv = buildSafeReadOnlyGitArgv('git status', { actsForOwner: true })
+    expect(statusArgv).toEqual([...prefix, 'status'])
+
+    // Blocked commands still return null.
     expect(buildSafeReadOnlyGitArgv('git show HEAD:.env', { actsForOwner: true })).toBeNull()
     expect(buildSafeReadOnlyGitArgv('git show HEAD:.git/refs/../config', { actsForOwner: true })).toBeNull()
     expect(buildSafeReadOnlyGitArgv('git show HEAD:.git/FETCH_HEAD', { actsForOwner: true })).toBeNull()
