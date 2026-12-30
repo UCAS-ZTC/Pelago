@@ -15,6 +15,7 @@ import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-path
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { BotsDbWorkerClient } from '../db-worker/bots-db-worker-client'
 import type { ZtcCardsHost } from '../ztc-cards/ztc-cards-host'
+import { isPipelinePrivilegedForEvent } from './ztc-event-bot-emit-guard'
 import { wakeBotFromZtcEvent } from './ztc-event-bot-wake'
 import { runEventPipelineRoute, runSandboxedEventCommand } from './ztc-event-command-runner'
 import { refreshShippedRulesOnStartup } from './ztc-event-default-triage'
@@ -57,6 +58,8 @@ export class ZtcEventsHost {
       runCommand: (input) => runSandboxedEventCommand(deps.runtime(), input),
       notifyIm: async (input) => deps.runtime().imBridge.notifyOwnerIm(input),
       runPipeline: (input) => runEventPipelineRoute(deps.runtime(), input),
+      isPipelinePrivileged: (id) =>
+        isPipelinePrivilegedForEvent(() => deps.runtime().pelagoPipelines.listDefinitions(false), id),
       notifyChanged: deps.notify
     })
 

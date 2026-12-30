@@ -70,9 +70,10 @@ describe('commands about workflows in a chat', () => {
       expect([command, decision.mode]).toEqual([command, 'deny'])
       expect(decision).toHaveProperty('reason', expect.stringContaining('without a pipe'))
     }
-    // Not a view to begin with: the owner is asked as before.
+    // Not a view to begin with: Pelago mutations still ask; local ordinary pipe passes in balanced and asks in strict.
     expect(decide('pelago bot card remove c1 | python -c "x"').mode).toBe('governance_proposal')
-    expect(decide('type notes.txt | python -c "x"').mode).not.toBe('pass')
+    expect(decide('type notes.txt | python -c "x"').mode).toBe('pass')
+    expect(decide('type notes.txt | python -c "x"', 'approval').mode).toBe('governance_proposal')
   })
 
   it('names the right tools for starting a workflow and waiting for it', () => {

@@ -4,6 +4,7 @@
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import { isShortSleepCommand } from '../pelago-direct/pelago-cli-command-check'
+import { matchCatalogHostCommand } from '../pelago-direct/pelago-cli-host-command'
 import { isPureCalculation } from '../pelago-direct/pelago-direct-pure-calculation'
 import { readOnlyPythonCommandOpens } from '../pelago-direct/pelago-direct-python-fs-check'
 import {
@@ -258,6 +259,10 @@ export function hostGovernedCommand(
   const collab = matchGovernedCollabCommand(command, scope, { includeOtherEngineOnly: true })
   if (collab) {
     return collab
+  }
+  const hostCmd = matchCatalogHostCommand(command, scope)
+  if (hostCmd) {
+    return hostCmd
   }
   const files = ownTextFilesOf(command, scope)
   if (files) {

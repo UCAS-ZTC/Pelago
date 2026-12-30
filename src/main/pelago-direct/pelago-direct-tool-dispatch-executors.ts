@@ -11,6 +11,7 @@ import {
 import { shellDefaultUntrustedLabel } from './pelago-direct-python-fs-check'
 import { finalizeSandboxedToolOutcome } from './pelago-direct-sandbox-outcome'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
+import type { OrdinaryWorkScriptPin } from './pelago-direct-ordinary-work'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import type { PelagoDirectToolName } from './pelago-direct-tool-definitions'
 import {
@@ -183,6 +184,7 @@ export async function dispatchDirectSandboxedToolCall(args: {
   governancePolicy: PelagoGovernancePolicy
   pinnedVaultApproval: PinnedVaultApprovalState | null
   pinnedBrowserTarget: ControlledBrowserPinnedTargetExpectation | null
+  scriptPins?: readonly OrdinaryWorkScriptPin[]
   preAudit: PreExecutionAuditState
   emitToolRow: EmitDirectToolRowFn
 }): Promise<DirectToolDispatchOutcome> {
@@ -195,6 +197,7 @@ export async function dispatchDirectSandboxedToolCall(args: {
     governancePolicy,
     pinnedVaultApproval,
     pinnedBrowserTarget,
+    scriptPins,
     preAudit,
     emitToolRow
   } = args
@@ -213,7 +216,8 @@ export async function dispatchDirectSandboxedToolCall(args: {
       vaultSecrets: liveCtx.secrets,
       undoFileChange: liveCtx.pelagoDirectCollab?.executionGovernance?.undoFileChange,
       ...(pinnedVaultApproval ? { pinnedVaultApproval } : {}),
-      ...(pinnedBrowserTarget ? { pinnedBrowserTarget } : {})
+      ...(pinnedBrowserTarget ? { pinnedBrowserTarget } : {}),
+      ...(scriptPins?.length ? { scriptPins } : {})
     })
   const approvedSensitivePaths = collectApprovedSensitiveReadPaths(toolName, parsedArgs, liveCtx)
   const invokeSandboxed = (jobSignal: AbortSignal) => {

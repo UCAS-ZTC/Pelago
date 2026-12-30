@@ -99,7 +99,11 @@ export async function applyApprovedPelagoProposal(
       const routes = routesWithEmployeeIds(parsed.data.routes, runtime.bots?.list?.() ?? [])
       const warnings = await assertValidEventRuleWakeTargets(runtime, routes)
       beforeJson = JSON.stringify({ rule: prev ?? null })
-      const saved = await runtime.ztcEvents.engine.upsertRule({ ...parsed.data, routes })
+      const saved = await runtime.ztcEvents.engine.upsertRule({
+        ...parsed.data,
+        routes,
+        ...(!prev ? { createdByBotId: proposal.actorBotId } : {})
+      })
       auditTargetId = saved.id
       afterJson = JSON.stringify({ rule: saved, ...(warnings.length > 0 ? { warnings } : {}) })
       break

@@ -1,17 +1,33 @@
 // A `pelago bot ...` command an employee may run freely, refused only for how its text is written. The owner
 // cannot judge that, so the model is told how to write it. The command is never run in its repaired form.
+import { meantPelagoCommands } from './pelago-cli-command-catalog'
+import { matchGovernedCollabCommand } from './pelago-direct-bot-collab-commands'
 import { isSafeSingleGovernedBotCommand } from './pelago-direct-bot-report-command'
 import { isGovernedBotCommand } from './pelago-direct-bot-text-file'
 import { parseGovernedTokens } from './pelago-direct-command-tokenizer'
 import { PELAGO_KEPT_SECRET_REFS_IN_TEXT } from '../../shared/ztc-bots/pelago-company-tool'
-import { isEmployeeToolCommand } from './pelago-direct-engine-commands'
+import {
+  isEmployeeToolCommand,
+  matchGovernedReplyOrWorkflowFiles
+} from './pelago-direct-engine-commands'
 import type { DirectReadScope } from './pelago-direct-plain-read'
 
-const isGoverned = (command: string, scope?: DirectReadScope): boolean =>
+const isGoverned = (
+  command: string,
+  scope?: DirectReadScope,
+  onOtherEngine = false
+): boolean =>
   scope
-    ? isGovernedBotCommand(command, scope)
+    ? isGovernedBotCommand(command, scope) ||
+      (onOtherEngine &&
+        (matchGovernedCollabCommand(command, scope, { includeOtherEngineOnly: true }) !== null ||
+          matchGovernedReplyOrWorkflowFiles(command, scope) !== null))
     : isSafeSingleGovernedBotCommand(command) || isEmployeeToolCommand(command)
 
+/** JSON written straight into the command, in single quotes. */
+const INLINE_JSON_RE = /'\s*[[{][^']*[\]}]\s*'/g
+export const BOT_COMMAND_JSON_REASON =
+  'Nothing was run. The JSON in this command holds signs a shell may read as its own. Write the JSON into a file in your workspace and pass that file instead (`--claims-file <path>` or `--file <path>`; `--help` shows which one).'
 const NON_REWRITABLE_INJECTION_RE = /\$\(|\$\{|\x60|\\["']/
 
 function withoutUnsafeText(command: string): string {
@@ -52,7 +68,11 @@ function withLooseTextsQuoted(command: string): string | null {
 export const OWNER_SWITCHES: ReadonlySet<string> = new Set(['--file', '--pin', '--offer', '--pipeline-id'])
 
 /** Switches the command does not have, when they are all that is wrong with it. */
-function unknownSwitches(command: string, scope?: DirectReadScope): string[] {
+function unknownSwitches(
+  command: string,
+  scope?: DirectReadScope,
+  onOtherEngine = false
+): string[] {
   const tokens = parseGovernedTokens(command)
   if (!tokens || tokens[1]?.text !== 'bot') {
     return []
@@ -71,7 +91,9 @@ function unknownSwitches(command: string, scope?: DirectReadScope): string[] {
       end += 1
     }
     const [name = ''] = tokens[i]!.text.split('=')
-    const isKnown = ['', ' 3', ' a.md'].some((value) => isGoverned(`${base} ${name}${value}`, scope))
+    const isKnown = ['', ' 3', ' a.md'].some((value) =>
+      isGoverned(`${base} ${name}${value}`, scope, onOtherEngine)
+    )
     if (isKnown || OWNER_SWITCHES.has(name)) {
       known.push(quoted.slice(i, end).join(' '))
     } else {
@@ -79,12 +101,18 @@ function unknownSwitches(command: string, scope?: DirectReadScope): string[] {
     }
     i = end
   }
-  return unknown.length > 0 && isGoverned([base, ...known].join(' '), scope) ? unknown : []
+  return unknown.length > 0 && isGoverned([base, ...known].join(' '), scope, onOtherEngine)
+    ? unknown
+    : []
 }
 
 /** A value without its switch (`bot doc read a.docx`), when that is all that is wrong. Run like this the program finds
  *  no such command, and an employee then tells everybody that this computer does not have it. */
-function valueWithoutSwitch(command: string, scope?: DirectReadScope): string | null {
+function valueWithoutSwitch(
+  command: string,
+  scope?: DirectReadScope,
+  onOtherEngine = false
+): string | null {
   const tokens = parseGovernedTokens(command)
   const quoted = tokens?.map(({ text, wasQuoted }) => (wasQuoted ? `"${text}"` : text)) ?? []
   for (const length of [4, 3]) {
@@ -94,33 +122,63 @@ function valueWithoutSwitch(command: string, scope?: DirectReadScope): string | 
     const base = quoted.slice(0, length).join(' ')
     const others = quoted.slice(length + stray)
     // Some commands do take a name by itself; what is wrong with one of those is something else.
-    const takesName = isGoverned([base, 'name', ...others].join(' '), scope)
-    if (stray > 0 && !takesName && isGoverned([base, ...others].join(' '), scope)) {
+    const takesName = isGoverned([base, 'name', ...others].join(' '), scope, onOtherEngine)
+    if (stray > 0 && !takesName && isGoverned([base, ...others].join(' '), scope, onOtherEngine)) {
       return base
     }
   }
   return null
 }
 
-/** How to write a command that nobody has to be asked about; null when that is not what stops it. */
-export function botCommandRewriteReason(command: string, scope?: DirectReadScope): string | null {
-  if (NON_REWRITABLE_INJECTION_RE.test(command) || isGoverned(command, scope)) {
+/** `pelago delegation list` instead of `pelago bot delegation list`: the program would only say it has no such command. */
+function noSuchCommandReason(command: string): string | null {
+  const tokens = parseGovernedTokens(command)
+  if (!tokens || tokens[0]!.wasQuoted || !/^(?:pelago|orca|orca-dev)$/.test(tokens[0]!.text)) {
     return null
   }
-  if (isGoverned(withoutUnsafeText(command), scope)) {
+  const meant = meantPelagoCommands(tokens.slice(1).map(({ text }) => text))
+  if (meant === null) {
+    return null
+  }
+  const hint =
+    meant.length > 0
+      ? `Did you mean ${meant.map((key) => `\`pelago ${key}\``).join(' or ')}?`
+      : 'Run `pelago bot --help` to see what there is.'
+  return `Nothing was run. Pelago has no such command. ${hint}`
+}
+
+/** How to write a command that nobody has to be asked about; null when that is not what stops it. */
+export function botCommandRewriteReason(
+  command: string,
+  scope?: DirectReadScope,
+  options?: { onOtherEngine?: boolean }
+): string | null {
+  const onOtherEngine = options?.onOtherEngine === true
+  if (isGoverned(command, scope, onOtherEngine)) {
+    return null
+  }
+  // Refusing runs nothing, so this holds whatever stands in the JSON.
+  const withPlainJson = command.replace(INLINE_JSON_RE, "'{}'")
+  if (withPlainJson !== command && isGoverned(withPlainJson, scope, onOtherEngine)) {
+    return BOT_COMMAND_JSON_REASON
+  }
+  if (NON_REWRITABLE_INJECTION_RE.test(command)) {
+    return null
+  }
+  if (isGoverned(withoutUnsafeText(command), scope, onOtherEngine)) {
     return BOT_COMMAND_REWRITE_REASON
   }
   const quoted = withLooseTextsQuoted(command)
-  if (quoted !== null && isGoverned(quoted, scope)) {
+  if (quoted !== null && isGoverned(quoted, scope, onOtherEngine)) {
     return BOT_COMMAND_QUOTES_REASON
   }
-  const unknown = unknownSwitches(command, scope)
+  const unknown = unknownSwitches(command, scope, onOtherEngine)
   if (unknown.length > 0) {
     return `Nothing was run. This command has no ${unknown.join(', ')}. Leave that out, or run the command with --help to see what it takes.`
   }
-  const base = valueWithoutSwitch(command, scope)
+  const base = valueWithoutSwitch(command, scope, onOtherEngine)
   return base === null
-    ? null
+    ? noSuchCommandReason(command)
     : `Nothing was run. The command exists, but every value needs its switch in front, such as --file <path> or --id <id>. Run \`${base} --help\` to see its switches.`
 }
 

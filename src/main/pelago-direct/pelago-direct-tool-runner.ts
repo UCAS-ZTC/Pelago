@@ -28,6 +28,7 @@ import { execDirectGeneratePresentation, execDirectVerifyPresentation } from '..
 import { execDirectEditPresentation } from '../pelago-presentations/pelago-pptx-edit-direct-tool'
 import { OFFICE_TOOL_EXECUTORS } from '../pelago-office-files/pelago-office-direct-tools'
 import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance-helpers'
+import type { OrdinaryWorkScriptPin } from './pelago-direct-ordinary-work'
 import { execDirectUndoFileChange } from './pelago-direct-undo-tool-def'
 import { officeToolInsteadOfText } from './pelago-direct-file-write-tools'
 import { memoryRewriteRefusal } from './pelago-direct-own-memory-guard'
@@ -76,6 +77,7 @@ export type DirectToolRunContext = {
   vaultSecrets?: readonly string[]
   pinnedVaultApproval?: PinnedVaultApprovalState | null
   pinnedBrowserTarget?: ControlledBrowserPinnedTargetExpectation | null
+  scriptPins?: readonly OrdinaryWorkScriptPin[]
   resolveCallerVaultScope?: () => Promise<VaultProxyCallerScope>
   readonlyAllowedDirs?: readonly string[]
   subordinateHomes?: readonly string[]

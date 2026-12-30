@@ -1,6 +1,7 @@
 // Strict UTF-8 single-command tokenizer & flag validator shared by Pelago Direct command guards.
 import { ORCA_CLI_SHELL_LAUNCHER } from '../../shared/cli/orca-cli-display-command'
 import {
+  isSafeSingleQuotedJsonPayload,
   isSafeUnderPowerShellRawQuotes,
   withReadableDrivePaths
 } from './pelago-direct-command-quotes'
@@ -30,7 +31,11 @@ const CMD_ENV_PAIR_RE = /%[A-Za-z0-9_]+%/
 
 export function tokenizeStrictSingleCommand(
   raw: string,
-  options?: { allowDoubleQuoteEscapes?: boolean; allowGitFormatQuotes?: boolean }
+  options?: {
+    allowDoubleQuoteEscapes?: boolean
+    allowGitFormatQuotes?: boolean
+    allowSingleQuotedJson?: boolean
+  }
 ): ParsedToken[] | null {
   if (!raw || raw.length > MAX_BOT_COMMAND_CHARS || FORBIDDEN_UNIVERSAL_CHARS_RE.test(raw)) {
     return null
@@ -46,9 +51,12 @@ export function tokenizeStrictSingleCommand(
   let firstQuoteOffset = -1
   let closedQuoteInToken = false
   let quote: "'" | '"' | null = null
+  let singleQuoteStartOffset = -1
+  let singleQuoteNeedsJsonCheck = false
   let sawEscapedQuote = false
   const allowDqEscapes = options?.allowDoubleQuoteEscapes === true
   const allowGitFormat = options?.allowGitFormatQuotes === true
+  const allowSingleQuotedJson = options?.allowSingleQuotedJson === true
   const isGitFormatToken = (): boolean =>
     allowGitFormat &&
     (GIT_FORMAT_QUOTE_PREFIX_RE.test(current) ||
@@ -63,6 +71,13 @@ export function tokenizeStrictSingleCommand(
     const ch = raw[i]!
     if (quote !== null) {
       if (ch === quote) {
+        if (quote === "'" && singleQuoteNeedsJsonCheck) {
+          if (!isSafeSingleQuotedJsonPayload(current.slice(singleQuoteStartOffset))) {
+            return null
+          }
+          singleQuoteNeedsJsonCheck = false
+        }
+        singleQuoteStartOffset = -1
         quote = null
         closedQuoteInToken = true
         continue
@@ -87,8 +102,19 @@ export function tokenizeStrictSingleCommand(
         // cmd.exe ignores single quotes (`"` flips quoting state), and Windows PowerShell 5.1
         // wraps single-quoted arguments with spaces in `"..."` without escaping a trailing `\`
         // (`'a \'` -> `"a \"`), letting CommandLineToArgvW merge adjacent arguments and smuggle flags.
-        if (ch === '"' || (ch === '\\' && (raw[i + 1] === "'" || raw[i + 1] === '\\'))) {
+        // For governed Pelago CLI commands only, allow strictly balanced single-quoted JSON payloads.
+        if (ch === '"') {
+          if (!allowSingleQuotedJson) {
+            return null
+          }
+          singleQuoteNeedsJsonCheck = true
+        } else if (ch === '\\' && raw[i + 1] === "'") {
           return null
+        } else if (ch === '\\' && raw[i + 1] === '\\') {
+          if (!allowSingleQuotedJson || raw[i + 2] === '"' || raw[i + 2] === "'") {
+            return null
+          }
+          singleQuoteNeedsJsonCheck = true
         }
       } else {
         // Inside double quotes, `$` triggers expansion in both POSIX sh and PowerShell.
@@ -133,6 +159,10 @@ export function tokenizeStrictSingleCommand(
         return null
       }
       quote = ch
+      if (ch === "'") {
+        singleQuoteStartOffset = current.length
+        singleQuoteNeedsJsonCheck = false
+      }
       inToken = true
       if (!tokenQuoted) {
         tokenQuoted = true
@@ -163,7 +193,7 @@ export function parseGovernedTokens(rawCommand: string): ParsedToken[] | null {
   if (!trimmed || trimmed.length > MAX_BOT_COMMAND_CHARS) {
     return null
   }
-  const opts = { allowDoubleQuoteEscapes: true }
+  const opts = { allowDoubleQuoteEscapes: true, allowSingleQuotedJson: true }
   if (process.platform !== 'win32' && trimmed.startsWith(`${ORCA_CLI_SHELL_LAUNCHER} `)) {
     const rest = trimmed.slice(ORCA_CLI_SHELL_LAUNCHER.length + 1).trimStart()
     const restTokens = tokenizeStrictSingleCommand(rest, opts)

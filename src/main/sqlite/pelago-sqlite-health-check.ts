@@ -5,6 +5,7 @@ import { BOT_ITEMS_MIGRATIONS } from '../bots/bot-items-schema'
 import { PELAGO_MODEL_LEDGER_SCHEMA_VERSION } from '../bots/pelago-model-routing/pelago-model-ledger-store'
 import { PELAGO_ORG_SCHEMA_VERSION } from '../bots/pelago-org/pelago-org-store'
 import { PIPELINES_SCHEMA_VERSION } from '../bots/pelago-pipelines/pelago-pipelines-database'
+import { ZTC_EVENTS_SCHEMA_VERSION } from '../bots/ztc-events/ztc-events-store-ops'
 import { JOURNAL_DB_SCHEMA_VERSION } from '../native-chat/agent-session-journal/database/journal-database-schema'
 import { JOURNAL_DOMAIN_SCHEMA_VERSION } from '../native-chat/agent-session-journal/database/journal-domain-migrations'
 import { PROFILE_STATE_DATABASE_SCHEMA_VERSION } from '../persistence/profile-state/database/profile-state-database-schema'
@@ -37,7 +38,7 @@ const KNOWN_PELAGO_DB_SCHEMA_VERSIONS: readonly [RegExp, number][] = [
   [/^pelago-thread-briefs\.db$/i, 1],
   [/^pelago-derived-memory\.sqlite$/i, 1],
   [/^agent-identities\.db$/i, 1],
-  [/^ztc-events\.sqlite$/i, 0],
+  [/^ztc-events\.sqlite$/i, ZTC_EVENTS_SCHEMA_VERSION],
   [/^bot-work\.sqlite$/i, 0],
   [/^pelago-im-bridge\.sqlite$/i, 0]
 ]

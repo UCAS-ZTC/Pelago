@@ -11,6 +11,7 @@ import {
 } from '../bots/owner-named-places/external-write-evaluate'
 import type { ControlledBrowserPinnedTargetExpectation } from './pelago-direct-browser-port'
 import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance-helpers'
+import type { OrdinaryWorkScriptPin } from './pelago-direct-ordinary-work'
 import { directFileToolPath, isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import {
   askExternalReadSheet,
@@ -29,7 +30,11 @@ import {
 import type { PinnedVaultApprovalState } from './pelago-direct-vault-precheck'
 
 export type ExecutionGateResult =
-  | { kind: 'pass'; governancePolicy: PelagoGovernancePolicy }
+  | {
+      kind: 'pass'
+      governancePolicy: PelagoGovernancePolicy
+      scriptPins?: readonly OrdinaryWorkScriptPin[]
+    }
   | {
       kind: 'approved'
       approvedProposalId?: string
@@ -46,6 +51,7 @@ export type ExecutionGateResult =
       grantedOneShotWritePath?: string
       grantedOneShotDeletePath?: string
       preCapturedFileTarget?: PreExecutionAuditState['fileTarget']
+      scriptPins?: readonly OrdinaryWorkScriptPin[]
     }
   | { kind: 'deny'; reason: string; reasonFromPerson?: boolean }
   | { kind: 'interrupted'; message: string }

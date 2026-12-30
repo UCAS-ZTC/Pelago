@@ -23,7 +23,19 @@ const READ_PROBE_LEAVES = new Set(['status', 'list', 'show', 'get'])
 const REMOTE_OR_MUTATING_VIEW_FLAG_RE = /^--(?:join|download|out|offer|include-remote)(?:=|$)/
 const ORCHESTRATION_REMOTE_FLAG_RE = /^--(?:on|on-client)(?:=|$)/
 const WORKER_START_UNSAFE_FLAG_RE = /^--(?:on|on-client|setup|setup-source|terminal)(?:=|$)/
+const AUTOMATION_OWNER_FLAG_RE =
+  /^--(?:precheck|on|provider|agent|model|effort|extra-agent-args|setup|repo|workspace|project|project-host-setup)(?:=|$)/
 const PLAIN_CMD_WORD_RE = /^[a-z][a-z0-9-]*$/
+
+function isHighFrequencyCron(trigger: string): boolean {
+  const fields = trigger.trim().split(/\s+/)
+  if (fields.length !== 5) {
+    return false
+  }
+  const minute = fields[0]!
+  const step = /^\*\/(\d{1,2})$/.exec(minute)
+  return step ? Number(step[1]) < 15 : !/^\d{1,2}(?:,\d{1,2}){0,3}$/.test(minute)
+}
 
 export type ResolvedPelagoCliCommand =
   | { kind: 'command'; key: string; tier: PelagoCliCommandTier; matchedLength: number }
@@ -73,6 +85,37 @@ function singleFlagValue(args: readonly string[], name: string): string | null {
     }
   }
   return found
+}
+
+/** Words that name no command at all: running them does nothing, and nobody has to be asked about it. Returns the
+ *  commands that were probably meant; null when the words do name one, or lead somewhere this table does not know. */
+export function meantPelagoCommands(args: readonly string[]): string[] | null {
+  const words: string[] = []
+  for (const word of args) {
+    if (!PLAIN_CMD_WORD_RE.test(word) || words.length === 4) {
+      break
+    }
+    words.push(word)
+  }
+  if (words.length === 0 || hasGlobalRemoteFlag(args) || PASSTHROUGH_ROOTS.has(words[0]!)) {
+    return null
+  }
+  const isKnown = words.some((_, i) => {
+    const start = words.slice(0, i + 1).join(' ')
+    return Object.hasOwn(PELAGO_CLI_COMMAND_TIERS, start) || Object.hasOwn(PELAGO_CLI_COMMAND_ALIASES, start)
+  })
+  if (isKnown) {
+    return null
+  }
+  const keys = Object.keys(PELAGO_CLI_COMMAND_TIERS)
+  const asked = words.join(' ')
+  const exact = keys.filter((key) => key.endsWith(` ${asked}`))
+  const near = keys.filter((key) => {
+    const parts = key.split(' ')
+    return words.length > 1 && parts.includes(words[0]!) && parts.at(-1) === words.at(-1)
+  })
+  const sameGroup = keys.filter((key) => key.split(' ').at(-2) === words.at(-2))
+  return [...new Set([...exact, ...near, ...sameGroup])].slice(0, 4)
 }
 
 /** Classifies argv words following `pelago`/`orca`/`orca-dev`. Returns null when unrecognized or unsafe. */
@@ -126,6 +169,20 @@ export function resolvePelagoCliCommand(args: readonly string[]): ResolvedPelago
     }
     if (key === 'bot card upsert' && rest.some((word) => word === '--pin' || word.startsWith('--pin='))) {
       tier = 'owner'
+    }
+    if (key === 'event rules upsert' && rest.some((word) => word === '--file' || word.startsWith('--file='))) {
+      tier = 'owner'
+    }
+    if (key === 'automations create' || key === 'automations edit') {
+      const resultsTo = singleFlagValue(rest, 'results-to')
+      const trigger = singleFlagValue(rest, 'trigger') ?? singleFlagValue(rest, 'schedule')
+      if (
+        rest.some((word) => AUTOMATION_OWNER_FLAG_RE.test(word)) ||
+        (resultsTo !== null && resultsTo !== 'chat' && resultsTo !== 'none') ||
+        (trigger !== null && isHighFrequencyCron(trigger))
+      ) {
+        tier = 'owner'
+      }
     }
     if (key === 'orchestration worker-start') {
       const wt = singleFlagValue(rest, 'worktree')

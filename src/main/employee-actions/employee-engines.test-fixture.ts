@@ -218,6 +218,7 @@ export async function createEngineBench() {
       const flags = await resolveAuthorizedSharedDeliverableFlags(tool, args, ctx)
       const verdict = classifyDirectToolPolicy(tool, args, {
         ...ctx,
+        governancePolicy: policy,
         isBotSession: true,
         hasCollabServices: true,
         isAuthorizedSharedDeliverableWrite: flags.isAuthorizedSharedDeliverableWrite,

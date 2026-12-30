@@ -10,6 +10,10 @@ import type { PelagoDirectCollabServices } from './pelago-direct-collab-types'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import type { DirectToolDispatchContext } from './pelago-direct-tool-dispatch-helpers'
 import { readDirectArgStr, resolveFileTargetForAudit } from './pelago-direct-tool-exec-audit'
+import {
+  verifyOrdinaryWorkScriptPins,
+  type OrdinaryWorkScriptPin
+} from './pelago-direct-ordinary-work'
 import { checkServerCall, type ServerCall } from './pelago-direct-server-check'
 import { pinnedServer, serverAnchor } from './pelago-direct-server-governance'
 import {
@@ -42,6 +46,7 @@ export async function verifyPostApprovalExecutionToctou(args: {
   preApprovalSnap: Awaited<ReturnType<ExecutionGovernanceBridge['capturePreFileSnapshot']>> | null
   preGitCheck: Awaited<ReturnType<ExecutionGovernanceBridge['capturePreGitCommit']>>
   shellCwd: string | undefined
+  preApprovalScriptPins?: readonly OrdinaryWorkScriptPin[]
 }): Promise<
   | { ok: false; reason: string }
   | {
@@ -66,7 +71,8 @@ export async function verifyPostApprovalExecutionToctou(args: {
     resolvedFile,
     preApprovalSnap,
     preGitCheck,
-    shellCwd
+    shellCwd,
+    preApprovalScriptPins
   } = args
 
   // Re-verify live bot active status & live web access policy after approval wait (TOCTOU guard).
@@ -204,6 +210,13 @@ export async function verifyPostApprovalExecutionToctou(args: {
         reason:
           'Isolated git branch or HEAD commit changed while awaiting Founder approval; refusing stale commit.'
       }
+    }
+  }
+
+  if (preApprovalScriptPins && preApprovalScriptPins.length > 0) {
+    const scriptErr = await verifyOrdinaryWorkScriptPins(preApprovalScriptPins, ctx)
+    if (scriptErr) {
+      return { ok: false, reason: scriptErr }
     }
   }
 

@@ -57,6 +57,29 @@ describe('Pelago CLI command classification catalog', () => {
     expect(resolvePelagoCliCommand(['automations', 'delete', '7'])).toMatchObject({
       kind: 'command',
       key: 'automations remove',
+      tier: 'host'
+    })
+    expect(
+      resolvePelagoCliCommand(['event', 'rules', 'upsert', '--file', 'rule.json'])
+    ).toMatchObject({
+      kind: 'command',
+      key: 'event rules upsert',
+      tier: 'owner'
+    })
+    expect(
+      resolvePelagoCliCommand([
+        'automations',
+        'create',
+        '--name',
+        'x',
+        '--trigger',
+        'daily',
+        '--precheck',
+        'node x.js'
+      ])
+    ).toMatchObject({
+      kind: 'command',
+      key: 'automations create',
       tier: 'owner'
     })
     expect(resolvePelagoCliCommand(['bot', 'tools', '--bot', 'ada', 'rm', 'x'])).toMatchObject({

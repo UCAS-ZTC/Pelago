@@ -5,15 +5,10 @@ import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-sc
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import { botCommandRewriteReason } from '../pelago-direct/pelago-direct-bot-command-rewrite'
 import { inspectEmployeeToolCommandFiles } from '../pelago-direct/pelago-direct-engine-commands'
-import {
-  classifyExecutionGovernanceGate,
-  type ExecutionGovernanceDecision
-} from '../pelago-direct/pelago-direct-governance-policy'
+import { classifyExecutionGovernanceGate, type ExecutionGovernanceDecision } from '../pelago-direct/pelago-direct-governance-policy'
 import type { PelagoDirectMcpToolMeta } from '../pelago-direct/pelago-direct-mcp-schema'
-import {
-  isRewritableOwnCliRead,
-  OWN_CLI_READ_REWRITE_REASON
-} from '../pelago-direct/pelago-direct-own-cli-read'
+import { hasSensitiveCommandScriptContent, isWritableShellWorkingDir, ordinaryWorkScriptPinsForCommand, type OrdinaryWorkScriptPin, type OrdinaryWorkShellAssessment } from '../pelago-direct/pelago-direct-ordinary-work'
+import { isRewritableOwnCliRead, OWN_CLI_READ_REWRITE_REASON } from '../pelago-direct/pelago-direct-own-cli-read'
 import { countingReason } from '../pelago-direct/pelago-direct-count-command'
 import { ownFileMove } from '../pelago-direct/pelago-direct-own-file-moves'
 import { isPureCalculation, nodeSumRedirectReason } from '../pelago-direct/pelago-direct-pure-calculation'
@@ -24,23 +19,15 @@ import { publicWebShellRedirectReason } from '../pelago-direct/pelago-direct-pub
 import type { PelagoDirectPermissionMode } from '../pelago-direct/pelago-direct-tool-definitions'
 import { classifyDirectToolPolicy } from '../pelago-direct/pelago-direct-tool-policy'
 import type { EmployeeAction } from './employee-action'
-import {
-  verdictsForExternalToolCheck,
-  type ExternalEmployeeVerdict
-} from './employee-action-external-writes'
+import { verdictsForExternalToolCheck, type ExternalEmployeeVerdict } from './employee-action-external-writes'
 import { ownDeletesOf } from './employee-own-deletes'
 import { mcpMetaForEmployeeTool } from './employee-action-mcp-meta'
 import { resolveOwnShellFileWrite } from './employee-shell-file-write'
-import {
-  filteredOwnViewOpens,
-  hostGovernedCommand,
-  lookAtCompanyData,
-  pathInFolders,
-  shellLook,
-  showsFilesOfGit
-} from './employee-shell-looks'
+import { filteredOwnViewOpens, hostGovernedCommand, lookAtCompanyData, pathInFolders, shellLook, showsFilesOfGit } from './employee-shell-looks'
 
 export type EmployeeActionScope = DirectReadScope & {
+  sessionId?: string
+  turnId?: string
   governancePolicy: PelagoGovernancePolicy
   permissionMode: PelagoDirectPermissionMode
   /** A step of a workflow in a separate copy of the project, which Pelago Direct treats as a worker's. */
@@ -70,6 +57,7 @@ export type EmployeeActionVerdict =
       writes?: readonly string[]
       isEmployeeToolCommand?: boolean
       call?: EmployeeToolCall
+      scriptPins?: readonly OrdinaryWorkScriptPin[]
     }
   | { answer: 'refuse'; reason: string }
   | { answer: 'ask'; call: EmployeeToolCall }
@@ -85,6 +73,7 @@ function judgeCall(
   scope: EmployeeActionScope,
   opens: readonly string[]
 ): EmployeeActionVerdict {
+  const ordinaryWorkCache = new Map<string, OrdinaryWorkShellAssessment>()
   const gate: ExecutionGovernanceDecision = classifyExecutionGovernanceGate({
     ...scope,
     toolName: call.tool,
@@ -97,28 +86,29 @@ function judgeCall(
     isAuthorizedSharedDeliverableWrite: false,
     vaultSecrets: scope.secrets,
     onOtherEngine: true,
+    ordinaryWorkCache,
     ...(call.mcpMeta ? { mcpMeta: call.mcpMeta } : {})
   })
-  if (gate.mode === 'deny') {
-    return { answer: 'refuse', reason: gate.reason }
-  }
-  if (gate.mode === 'governance_proposal') {
-    return { answer: 'ask', call }
-  }
+  if (gate.mode === 'deny') { return { answer: 'refuse', reason: gate.reason } }
+  if (gate.mode === 'governance_proposal') { return { answer: 'ask', call } }
   const policy = classifyDirectToolPolicy(call.tool, call.args, {
     ...scope,
-    interactionMode: 'default',
-    readOnlyMode: null,
-    alwaysAllowed: new Set(),
-    isBotSession: !scope.isIsolatedStep,
-    isStructuredWorkerSession: scope.isIsolatedStep,
-    hasSessionFileWrites: true,
-    actsForOwner: true,
+    interactionMode: 'default', readOnlyMode: null, alwaysAllowed: new Set(),
+    isBotSession: !scope.isIsolatedStep, isStructuredWorkerSession: scope.isIsolatedStep,
+    hasSessionFileWrites: true, actsForOwner: true, onOtherEngine: true, ordinaryWorkCache,
     ...(call.mcpMeta ? { mcpToolMeta: new Map([[call.tool, call.mcpMeta]]) } : {})
   })
-  return policy.decision === 'allow'
-    ? { answer: 'pass', opens, call }
-    : { answer: 'ask-in-chat', call }
+  if (policy.decision !== 'allow') { return { answer: 'ask-in-chat', call } }
+  const scriptPins =
+    call.tool === 'run_shell' && typeof call.args.command === 'string'
+      ? ordinaryWorkScriptPinsForCommand(call.args.command, {
+          ...scope, cwd: typeof call.args.cwd === 'string' ? call.args.cwd : undefined,
+          isCompanyEmployee: !scope.isIsolatedStep, isStructuredWorkerSession: scope.isIsolatedStep,
+          ordinaryWorkCache
+        })
+      : []
+  const mergedOpens = scriptPins.length > 0 ? [...new Set([...opens, ...scriptPins.map((pin) => pin.absPath)])] : opens
+  return { answer: 'pass', opens: mergedOpens, call, ...(scriptPins.length > 0 ? { scriptPins } : {}) }
 }
 
 /** One action comes to one answer, except when it names several files. */
@@ -129,22 +119,13 @@ function judgeCommand(
 ): readonly EmployeeActionVerdict[] {
   const command = action.command.trim()
   const asItIs = { answer: 'ask-as-is', label: command, detail: command, command } as const
-  const shellWrite = allowShellFileWrite
-    ? resolveOwnShellFileWrite(command, action.cwd, scope)
-    : null
-  if (shellWrite) {
+  const shellWrite = allowShellFileWrite ? resolveOwnShellFileWrite(command, action.cwd, scope) : null
+  if (shellWrite && (!shellWrite.restCommand || !hasSensitiveCommandScriptContent(command, scope, action.cwd))) {
     const writeVerdicts = judgePaths([shellWrite.path], 'write_file', scope)
-    if (!shellWrite.restCommand) {
-      return writeVerdicts
-    }
+    if (!shellWrite.restCommand) { return writeVerdicts }
     const writtenName = shellWrite.path.replaceAll('\\', '/').split('/').at(-1) ?? ''
-    const restScope = writtenName
-      ? { ...scope, extraShadowNames: [...(scope.extraShadowNames ?? []), writtenName] }
-      : scope
-    return [
-      ...writeVerdicts,
-      ...judgeCommand({ kind: 'command', command: shellWrite.restCommand, cwd: action.cwd }, restScope, false)
-    ]
+    const restScope = writtenName ? { ...scope, extraShadowNames: [...(scope.extraShadowNames ?? []), writtenName] } : scope
+    return [...writeVerdicts, ...judgeCommand({ kind: 'command', command: shellWrite.restCommand, cwd: action.cwd }, restScope, false)]
   }
   const fileMove = ownFileMove(command, action.cwd, {
     ...scope,
@@ -212,7 +193,9 @@ function judgeCommand(
     return [{ answer: 'refuse', reason: OWN_CLI_READ_REWRITE_REASON }]
   }
   const rewrite =
-    scope.governancePolicy === 'approval' ? null : botCommandRewriteReason(command, scope)
+    scope.governancePolicy === 'approval'
+      ? null
+      : botCommandRewriteReason(command, scope, { onOtherEngine: true })
   if (rewrite) {
     return [{ answer: 'refuse', reason: rewrite }]
   }
@@ -230,8 +213,7 @@ function judgeCommand(
     return folder ? [{ answer: 'pass', opens: [folder] }, ...looksToo] : [asItIs]
   }
   const isElsewhere =
-    action.cwd !== undefined &&
-    pathInFolders(action.cwd, scope.launchDirectory ?? '', writableFolders(scope)) === null
+    action.cwd !== undefined && !isWritableShellWorkingDir(action.cwd, scope)
   const shadowedCalc =
     Boolean(scope.extraShadowNames?.length) &&
     ((isPureCalculation(command, scope.launchDirectory, action.cwd) &&
@@ -245,7 +227,7 @@ function judgeCommand(
         judgeCall(
           { tool: 'run_shell', args: { command, ...(action.cwd ? { cwd: action.cwd } : {}) } },
           scope,
-          []
+          action.cwd ? [action.cwd] : []
         )
       ]
 }

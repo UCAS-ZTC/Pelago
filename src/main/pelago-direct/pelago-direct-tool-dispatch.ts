@@ -152,13 +152,18 @@ async function runDirectToolCall(
       : ctx
   const { isAuthorizedSharedDeliverableWrite, isAuthorizedSharedDeliverableMutation, isAuthorizedExternalWrite } =
     await resolveAuthorizedSharedDeliverableFlags(call.name, parsed.value, liveCtx)
+  const liveGovernancePolicy = liveCtx.pelagoDirectCollab
+    ? await liveCtx.pelagoDirectCollab.readGovernancePolicy().catch(() => 'approval' as const)
+    : undefined
 
+  const ordinaryWorkCache = new Map()
   const verdict = repeatVerdict(ctx.sessionId, call.name, parsed.value) ?? classifyDirectToolPolicy(call.name, parsed.value, {
     permissionMode: liveCtx.permissionMode,
     interactionMode: liveCtx.interactionMode,
     readOnlyMode: liveCtx.readOnlyMode,
     alwaysAllowed: liveCtx.alwaysAllowed,
-    sessionId: liveCtx.sessionId, botId: liveCtx.botId, launchDirectory: liveCtx.launchDirectory, readonlyAllowedDirs: liveCtx.readonlyAllowedDirs, readonlyAllowedFiles: liveCtx.readonlyAllowedFiles, subordinateHomes: liveCtx.subordinateHomes, writableAllowedDirs: liveCtx.writableAllowedDirs, externalWriteScope: liveCtx.externalWriteScope, canReadOwnAgentSession: resolveOwnAgentReadCheck(liveCtx),
+    sessionId: liveCtx.sessionId, botId: liveCtx.botId, turnId: liveCtx.turnId, launchDirectory: liveCtx.launchDirectory, readonlyAllowedDirs: liveCtx.readonlyAllowedDirs, readonlyAllowedFiles: liveCtx.readonlyAllowedFiles, subordinateHomes: liveCtx.subordinateHomes, writableAllowedDirs: liveCtx.writableAllowedDirs, externalWriteScope: liveCtx.externalWriteScope, canReadOwnAgentSession: resolveOwnAgentReadCheck(liveCtx),
+    governancePolicy: liveGovernancePolicy, ordinaryWorkCache,
     secrets: liveCtx.secrets,
     mcpToolMeta: liveCtx.mcpToolMeta,
     isBotSession,
@@ -185,7 +190,7 @@ async function runDirectToolCall(
       parsed.value,
       liveCtx,
       isAuthorizedSharedDeliverableMutation,
-      { directPolicyDecision: verdict.decision }
+      { directPolicyDecision: verdict.decision, ordinaryWorkCache }
     )
     if (execGate.kind === 'interrupted') {
       emitToolRow('failed', execGate.message, 'interrupted')
@@ -289,16 +294,9 @@ async function runDirectToolCall(
     }
 
     return await dispatchDirectSandboxedToolCall({
-      call,
-      toolName: call.name,
-      parsedArgs: parsed.value,
-      liveCtx: execCtx,
-      needsLiveWebPolicy,
-      governancePolicy: execGate.governancePolicy,
-      pinnedVaultApproval,
-      pinnedBrowserTarget,
-      preAudit,
-      emitToolRow
+      call, toolName: call.name, parsedArgs: parsed.value, liveCtx: execCtx,
+      needsLiveWebPolicy, governancePolicy: execGate.governancePolicy,
+      pinnedVaultApproval, pinnedBrowserTarget, scriptPins: execGate.scriptPins, preAudit, emitToolRow
     })
   } catch (error) {
     const errMsg = ctx.signal.aborted
