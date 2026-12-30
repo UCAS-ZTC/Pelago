@@ -14,6 +14,7 @@ import {
   isRewritableOwnCliRead,
   OWN_CLI_READ_REWRITE_REASON
 } from '../pelago-direct/pelago-direct-own-cli-read'
+import { ownFileMove } from '../pelago-direct/pelago-direct-own-file-moves'
 import { formatAllowedFoldersRefusal } from '../pelago-direct/pelago-direct-path-refusal'
 import type { DirectReadScope } from '../pelago-direct/pelago-direct-plain-read'
 import type { PelagoDirectPermissionMode } from '../pelago-direct/pelago-direct-tool-definitions'
@@ -152,6 +153,27 @@ function judgeCommand(
       ...writeVerdicts,
       ...judgeCommand({ kind: 'command', command: shellWrite.restCommand, cwd: action.cwd }, scope, false)
     ]
+  }
+  const fileMove = ownFileMove(command, action.cwd, {
+    ...scope,
+    isBotSession: !scope.isIsolatedStep,
+    isStructuredWorkerSession: scope.isIsolatedStep
+  })
+  if (fileMove) {
+    const call: EmployeeToolCall = {
+      tool: 'run_shell',
+      args: { command, ...(action.cwd ? { cwd: action.cwd } : {}) }
+    }
+    const opens = [
+      ...(fileMove.kind === 'copy' && fileMove.from ? [fileMove.from] : []),
+      ...(fileMove.kind === 'mkdir' && fileMove.toIsExistingDir ? [fileMove.to] : [])
+    ]
+    const writes = [
+      ...(fileMove.kind === 'move' && fileMove.from ? [fileMove.from] : []),
+      ...(fileMove.kind === 'mkdir' && fileMove.toIsExistingDir ? [] : [fileMove.to])
+    ]
+    const verdict = judgeCall(call, scope, opens)
+    return [verdict.answer === 'pass' ? { ...verdict, writes } : verdict]
   }
   const showsFiles = !scope.isIsolatedStep && showsFilesOfGit(command)
   const look = showsFiles ? null : shellLook(command, action.cwd, scope)

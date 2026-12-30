@@ -25,6 +25,7 @@ import { directFileToolPath, directFileToolVerb } from './pelago-direct-file-wri
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import { isSafeIsolatedWorkerCheckCommand, isSafeSingleStructuredWorkerCommand } from './pelago-direct-bot-report-command'
 import { isGovernedBotCommand } from './pelago-direct-bot-text-file'
+import { ownFileMove } from './pelago-direct-own-file-moves'
 import { employeeToolCommandPathRefusal } from './pelago-direct-engine-commands'
 import { isShortSleepCommand } from './pelago-cli-command-check'
 import { isPureCalculation } from './pelago-direct-pure-calculation'
@@ -283,7 +284,7 @@ export function classifyDirectToolPolicy(
   if (
     toolName === 'run_shell' && ctx.isBotSession === true && ctx.actsForOwner === true &&
     (ctx.permissionMode === 'accept-edits' || ctx.permissionMode === 'ask') &&
-    isGovernedBotCommand(rawCmd, ctx)
+    (isGovernedBotCommand(rawCmd, ctx) || ownFileMove(rawCmd, rawCwd || undefined, ctx) !== null)
   ) {
     return { decision: 'allow' }
   }
