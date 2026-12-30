@@ -48,14 +48,13 @@ export type PreparedDirectTurnLoopState = {
 }
 
 export async function prepareDirectTurnLoopState(
-  params: PelagoDirectTurnParams,
-  defaultMaxIterations: number
+  params: PelagoDirectTurnParams
 ): Promise<{ ok: true; state: PreparedDirectTurnLoopState } | { ok: false; errorMessage: string }> {
   const rawMax = params.maxIterations
   const maxIterations =
     rawMax !== undefined && Number.isFinite(rawMax)
       ? Math.max(1, Math.floor(rawMax))
-      : defaultMaxIterations
+      : Number.POSITIVE_INFINITY
   const secrets = withDirectBotTokenSecret(
     params.vaultSecrets,
     params.botToolsToken,

@@ -4671,8 +4671,7 @@
       "showApprovalCommand": "View command",
       "hideApprovalCommand": "Hide command",
       "streamCutRetry": "The model connection dropped in the middle of the reply; going on from there ({{attempt}}/{{total}}).",
-      "wentInCircles": "Stopped: the same thing was asked for again and again, and nothing new came of it.",
-      "tooManySteps": "Stopped after {{steps}} steps in one go. Send “continue” to let it go on from here."
+      "wentInCircles": "Stopped: the same thing was asked for again and again, and nothing new came of it."
     },
     "modelFabric": {
       "title": "Model Routing Center: your AI models",

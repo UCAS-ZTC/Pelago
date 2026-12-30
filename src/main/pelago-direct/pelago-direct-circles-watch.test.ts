@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { ModelFabricIrMessage, ModelFabricIrRequest } from '../model-fabric/model-fabric-ir-types'
+import type { ModelFabricIrRequest } from '../model-fabric/model-fabric-ir-types'
 import { PelagoDirectPromptRegistry } from './pelago-direct-prompt-registry'
 import { runPelagoDirectTurnLoop } from './pelago-direct-turn-loop'
-import { createTurnLimit, PELAGO_DIRECT_MAX_ITERATIONS } from './pelago-direct-turn-limit'
 
 const sink = () =>
   ({
@@ -59,10 +58,10 @@ async function run(path: (step: number) => string, answerAt = Infinity) {
 }
 
 describe('how long one turn may go on', () => {
-  it('lets long work go far beyond thirty steps', async () => {
-    const { result } = await run((step) => `missing-${step}.txt`, 60)
+  it('has no limit: long work goes on until it is done', async () => {
+    const { result } = await run((step) => `missing-${step}.txt`, 300)
     expect(result.outcome).toBe('completed')
-    expect(result.iterations).toBe(60)
+    expect(result.iterations).toBe(300)
   }, 60_000)
 
   it('stops one that asks for the same thing over and over, soon and in plain words', async () => {
@@ -71,16 +70,4 @@ describe('how long one turn may go on', () => {
     expect(result.iterations).toBeLessThanOrEqual(12)
     expect(result.errorMessage).toContain('again and again')
   }, 60_000)
-
-  it('tells the model once, a few steps ahead, to hand in what it has', () => {
-    const messages: ModelFabricIrMessage[] = [{ role: 'user', parts: [{ kind: 'text', text: 'Go' }] }]
-    const limit = createTurnLimit(messages)
-    for (let step = 1; step <= PELAGO_DIRECT_MAX_ITERATIONS; step += 1) {
-      limit.warnNearEnd(step, PELAGO_DIRECT_MAX_ITERATIONS)
-      expect(messages[0]!.parts.length).toBe(step < PELAGO_DIRECT_MAX_ITERATIONS - 3 ? 1 : 2)
-    }
-    const short: ModelFabricIrMessage[] = [{ role: 'user', parts: [{ kind: 'text', text: 'Go' }] }]
-    createTurnLimit(short).warnNearEnd(1, 4)
-    expect(short[0]!.parts).toHaveLength(1)
-  })
 })

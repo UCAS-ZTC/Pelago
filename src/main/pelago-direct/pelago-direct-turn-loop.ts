@@ -38,7 +38,7 @@ import {
   buildDirectIterationStreamMeta,
   checkDirectTurnBudgetHardLock
 } from './pelago-direct-turn-loop-completion'
-import { createTurnLimit, PELAGO_DIRECT_MAX_ITERATIONS } from './pelago-direct-turn-limit'
+import { createCirclesWatch } from './pelago-direct-circles-watch'
 import { prepareDirectTurnLoopState } from './pelago-direct-turn-loop-setup'
 import { createDirectStreamResetRetry } from './pelago-direct-stream-reset-retry'
 import { streamDirectWithRecovery } from './pelago-direct-turn-recovery'
@@ -48,7 +48,7 @@ export type {
   PelagoDirectTurnResult
 } from './pelago-direct-turn-loop-helpers'
 
-/** Runs one complete Pelago Direct user turn (up to `maxIterations` streaming tool cycles). */
+/** Runs one complete Pelago Direct user turn: as many streaming tool cycles as the work takes. */
 export async function runPelagoDirectTurnLoop(
   params: PelagoDirectTurnParams
 ): Promise<PelagoDirectTurnResult> {
@@ -95,7 +95,7 @@ export async function runPelagoDirectTurnLoop(
   ): PelagoDirectTurnResult => buildOutcome('failed', iterations, { errorMessage, failure })
 
   try {
-    const prepared = await prepareDirectTurnLoopState(params, PELAGO_DIRECT_MAX_ITERATIONS)
+    const prepared = await prepareDirectTurnLoopState(params)
     if (!prepared.ok) {
       return failed(0, prepared.errorMessage)
     }
@@ -119,7 +119,7 @@ export async function runPelagoDirectTurnLoop(
   let sseOverflowRetries = 0
   let reasoningOnlyRetries = 0
   const resetRetry = createDirectStreamResetRetry(params)
-  const turnLimit = createTurnLimit(messages)
+  const goesInCircles = createCirclesWatch(messages)
   let effectiveMaxIterations = maxIterations
   const steeringMaxCap = maxIterations + MAX_STEERING_EXTRA_ITERATIONS
   for (let iteration = 1; iteration <= effectiveMaxIterations; iteration += 1) {
@@ -131,7 +131,6 @@ export async function runPelagoDirectTurnLoop(
     if (boundary.injectedSteers > 0 && iteration >= effectiveMaxIterations) {
       effectiveMaxIterations = Math.min(steeringMaxCap, iteration + 1)
     }
-    turnLimit.warnNearEnd(iteration, effectiveMaxIterations)
     const budgetCheck = await checkDirectTurnBudgetHardLock(params, secrets)
     if (budgetCheck.status === 'interrupted') { return interrupted(iteration - 1) }
     if (budgetCheck.status === 'failed') { return failed(iteration - 1, budgetCheck.errorMessage) }
@@ -295,14 +294,14 @@ export async function runPelagoDirectTurnLoop(
       maxToolResultBytes: params.maxToolResultBytes ?? iterBudget.perToolResultBytes
     })
     if (batchOutcome === 'interrupted') { return interrupted(iteration) }
-    const circles = turnLimit.goesInCircles()
+    const circles = goesInCircles()
     if (circles) { return failed(iteration, circles) }
     if (params.steering?.hasPending() && iteration >= effectiveMaxIterations) {
       effectiveMaxIterations = Math.min(steeringMaxCap, iteration + 1)
     }
   }
 
-    return failed(effectiveMaxIterations, turnLimit.tooManySteps(effectiveMaxIterations))
+    return failed(effectiveMaxIterations, `Stopped after the ${effectiveMaxIterations} steps that were asked for.`)
   } finally {
     params.steering?.seal()
     params.sink.setActivity?.(null)

@@ -373,12 +373,14 @@ describe('busy model service retry notice', () => {
   })
 })
 
-describe('a turn that was stopped', () => {
-  it.each([
-    ['Stopped: the same thing was asked for again and again, and nothing new came of it.', '已停下：一直在重复查同一样东西，没有得到新内容。'],
-    ['Stopped after 150 steps in one go. Send "continue" to let it go on from here.', '一口气做了 150 步，先停在这里。发“继续”就会接着做。']
-  ])('says why in the chat language: %s', (text, expected) => {
-    expect(localizePelagoDirectTurnNotice(text, makeTranslator(zhOverlay) as never)).toBe(expected)
+describe('a turn that went in circles', () => {
+  it('says why it was stopped in the chat language', () => {
+    expect(
+      localizePelagoDirectTurnNotice(
+        'Stopped: the same thing was asked for again and again, and nothing new came of it.',
+        makeTranslator(zhOverlay) as never
+      )
+    ).toBe('已停下：一直在重复查同一样东西，没有得到新内容。')
   })
 })
 
