@@ -20,6 +20,7 @@ import {
   reverifyOwnerNamedPlace,
   type ResolvedOwnerNamedPlace
 } from './owner-named-path-extract'
+import { newFilesOfTask } from './owner-named-new-files'
 import {
   normalizeComparablePath,
   type OwnerNamedPathPolicyOptions
@@ -299,7 +300,10 @@ export async function resolveEffectiveOwnerNamedPlaces(
       combined.set(key, entry)
     }
   }
-  return filterLivePlaces([...combined.values()], deps.policyOptions)
+  return [
+    ...(await filterLivePlaces([...combined.values()], deps.policyOptions)),
+    ...(await newFilesOfTask(taskTexts, parentPlaces, deps.policyOptions))
+  ]
 }
 
 export function splitPlacesByKind(places: readonly Pick<ResolvedOwnerNamedPlace, 'kind' | 'path'>[]): SessionReadPlaces {
