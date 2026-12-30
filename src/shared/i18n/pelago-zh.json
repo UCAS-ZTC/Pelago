@@ -7910,7 +7910,8 @@
         "matches": "{{field}}符合 {{value}}",
         "and": "，并且",
         "or": "，或者",
-        "when": "条件：{{conditions}}"
+        "when": "条件：{{conditions}}",
+        "realFailure": "是真的出错（不是没活可干或在等你处理）"
       }
     },
     "mobile": {

@@ -16,6 +16,7 @@ import {
   scrubAndBoundDirectInput
 } from './pelago-direct-journal-input'
 import { buildDirectJournalPayload, scrubDirectToolText } from './pelago-direct-output-sanitizer'
+import { pickDirectReadScope } from './pelago-direct-plain-read'
 import { STEER_SKIPPED_TOOL_OUTPUT } from './pelago-direct-steering'
 import { countingStepToolCall } from './pelago-direct-step-tool-record'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
@@ -158,19 +159,20 @@ async function runDirectToolCall(
 
   const ordinaryWorkCache = new Map()
   const verdict = repeatVerdict(ctx.sessionId, call.name, parsed.value) ?? classifyDirectToolPolicy(call.name, parsed.value, {
+    ...pickDirectReadScope(liveCtx),
     permissionMode: liveCtx.permissionMode,
     interactionMode: liveCtx.interactionMode,
     readOnlyMode: liveCtx.readOnlyMode,
     alwaysAllowed: liveCtx.alwaysAllowed,
-    sessionId: liveCtx.sessionId, botId: liveCtx.botId, turnId: liveCtx.turnId, launchDirectory: liveCtx.launchDirectory, readonlyAllowedDirs: liveCtx.readonlyAllowedDirs, readonlyAllowedFiles: liveCtx.readonlyAllowedFiles, subordinateHomes: liveCtx.subordinateHomes, writableAllowedDirs: liveCtx.writableAllowedDirs, externalWriteScope: liveCtx.externalWriteScope, canReadOwnAgentSession: resolveOwnAgentReadCheck(liveCtx),
+    sessionId: liveCtx.sessionId, botId: liveCtx.botId, turnId: liveCtx.turnId, externalWriteScope: liveCtx.externalWriteScope, canReadOwnAgentSession: resolveOwnAgentReadCheck(liveCtx),
     governancePolicy: liveGovernancePolicy, ordinaryWorkCache,
     secrets: liveCtx.secrets,
+    platform: liveCtx.platform,
     mcpToolMeta: liveCtx.mcpToolMeta,
     isBotSession,
     hasBoundPersona: liveCtx.hasBoundPersona === true,
     isStructuredWorkerSession: liveCtx.isStructuredWorkerSession === true,
     hasSessionFileWrites: hasDirectSessionFileWrites(liveCtx.sessionId),
-    actsForOwner: liveCtx.actsForOwner,
     vaultProxyEnabled: liveCtx.vaultProxyEnabled,
     hasCollabServices: Boolean(liveCtx.pelagoDirectCollab),
     isAuthorizedSharedDeliverableWrite,

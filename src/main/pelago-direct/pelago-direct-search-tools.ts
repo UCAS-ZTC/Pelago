@@ -4,7 +4,10 @@ import { bundledRipgrepCommand } from '../ripgrep/bundled-ripgrep-path'
 import { spawnBundledRipgrep } from '../ripgrep/bundled-ripgrep-spawn'
 import { runBundledRipgrepTextSearch } from '../ripgrep/bundled-ripgrep-text-search'
 import { resolveBundledRipgrepWslRouting } from '../ripgrep/bundled-ripgrep-wsl-routing'
-import type { ExternalWriteScope } from '../bots/owner-named-places/owner-named-write-policy'
+import {
+  registeredSearchDirSandboxOpts,
+  type RegisteredProjectScope
+} from '../bots/pelago-registered-project-filter'
 import {
   isSensitiveWorkspaceSecretPath,
   resolveSandboxedDirPath,
@@ -33,14 +36,10 @@ export type DirectSearchToolOutput = {
   isError: boolean
 }
 
-export type DirectSearchToolContext = {
+export type DirectSearchToolContext = RegisteredProjectScope & {
   launchDirectory: string
   sessionId?: string
-  actsForOwner?: boolean
   forceLocal?: boolean
-  readonlyAllowedDirs?: readonly string[]
-  writableAllowedDirs?: readonly string[]
-  externalWriteScope?: ExternalWriteScope
   signal?: AbortSignal
 }
 
@@ -129,13 +128,7 @@ export async function execDirectListFiles(
   const { realRoot, dirPath, displayPath, isExternalReadonly } = await resolveSandboxedDirPath(
     ctx.launchDirectory,
     optionalString(args, 'path'),
-    ctx.readonlyAllowedDirs?.length || ctx.writableAllowedDirs?.length || ctx.externalWriteScope
-      ? {
-          readonlyAllowedDirs: ctx.readonlyAllowedDirs,
-          writableAllowedDirs: ctx.writableAllowedDirs,
-          externalWriteScope: ctx.externalWriteScope
-        }
-      : undefined
+    registeredSearchDirSandboxOpts(ctx)
   )
   const query = optionalString(args, 'query')?.trim().toLowerCase()
   const limit = Math.min(
@@ -244,13 +237,7 @@ export async function execDirectGrep(
   const { dirPath, displayPath, isExternalReadonly } = await resolveSandboxedDirPath(
     ctx.launchDirectory,
     optionalString(args, 'path'),
-    ctx.readonlyAllowedDirs?.length || ctx.writableAllowedDirs?.length || ctx.externalWriteScope
-      ? {
-          readonlyAllowedDirs: ctx.readonlyAllowedDirs,
-          writableAllowedDirs: ctx.writableAllowedDirs,
-          externalWriteScope: ctx.externalWriteScope
-        }
-      : undefined
+    registeredSearchDirSandboxOpts(ctx)
   )
   const maxResults = Math.min(
     MAX_GREP_RESULTS,

@@ -66,9 +66,8 @@ export function AutomationRunOutcomeSection({
           ? err.message
           : t('automations.needsOwner.resumeFailed', 'Could not resume this scheduled task.')
       )
-    } finally {
-      setResolving(false)
     }
+    setResolving(false)
   }
 
   return (

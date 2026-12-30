@@ -60,7 +60,8 @@ const PS_ERROR_FLAGS = new Set(['-erroraction', '-ea'])
 
 const PS_PROGRAMS = new Set([
   'dir', 'gci', 'get-childitem', 'gi', 'get-item', 'test-path', 'resolve-path',
-  'gc', 'get-content', 'get-filehash', 'format-hex', 'cd', 'set-location'
+  'gc', 'get-content', 'get-filehash', 'format-hex',
+  'cd', 'chdir', 'set-location', 'sl', 'pushd', 'push-location'
 ])
 
 function isSafeSwitch(
@@ -170,7 +171,12 @@ function isSafeSwitch(
     case 'wc':
       return WC_SHORT_RE.test(raw) || WC_LONG.has(low) ? { matched: true, consumeNext: false } : null
     case 'cd':
+    case 'chdir':
+      return low === '/d' ? { matched: true, consumeNext: false } : null
     case 'set-location':
+    case 'sl':
+    case 'pushd':
+    case 'push-location':
       return null
     default:
       return null

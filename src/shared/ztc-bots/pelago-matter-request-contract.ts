@@ -41,6 +41,9 @@ export type PelagoMatterRequestPayload = {
   scheduledTask?: string
   /** Gate kind when `targetKind === 'pipeline_gate'`, used for owner-only routing and skip-impact copy. */
   gateKind?: 'grounding' | 'json_path' | 'shell' | 'human_approval'
+  /** The workflow this belongs to and what its step was told to do: the manager may not know either. */
+  workflowName?: string
+  stepInstructions?: string
   /** Plain-language summary of what verification or check will be skipped if approved. */
   missedCheck?: string
   governancePolicy: PelagoGovernancePolicy

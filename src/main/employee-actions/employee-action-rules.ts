@@ -8,7 +8,7 @@ import { inspectEmployeeToolCommandFiles } from '../pelago-direct/pelago-direct-
 import { classifyExecutionGovernanceGate, type ExecutionGovernanceDecision } from '../pelago-direct/pelago-direct-governance-policy'
 import type { PelagoDirectMcpToolMeta } from '../pelago-direct/pelago-direct-mcp-schema'
 import { hasSensitiveCommandScriptContent, isWritableShellWorkingDir, ordinaryWorkScriptPinsForCommand, type OrdinaryWorkScriptPin, type OrdinaryWorkShellAssessment } from '../pelago-direct/pelago-direct-ordinary-work'
-import { isRewritableOwnCliRead, OWN_CLI_READ_REWRITE_REASON } from '../pelago-direct/pelago-direct-own-cli-read'
+import { isRewritableOwnCliRead, OWN_CLI_READ_REWRITE_REASON, ownCliJsonRedirectToNewFile } from '../pelago-direct/pelago-direct-own-cli-read'
 import { countingReason } from '../pelago-direct/pelago-direct-count-command'
 import { ownFileMove } from '../pelago-direct/pelago-direct-own-file-moves'
 import { isPureCalculation, nodeSumRedirectReason } from '../pelago-direct/pelago-direct-pure-calculation'
@@ -193,6 +193,10 @@ function judgeCommand(
     return toolCheck.askExternal
       ? verdictsForExternalToolCheck(toolCheck, command)
       : [{ answer: 'refuse', reason: toolCheck.reason }]
+  }
+  const jsonRedirect = ownCliJsonRedirectToNewFile(command, action.cwd, scope)
+  if (jsonRedirect) {
+    return [{ answer: 'pass', opens: jsonRedirect.opens, writes: [jsonRedirect.writePath] }]
   }
   const governed = hostGovernedCommand(command, scope)
   if (governed && (scope.governancePolicy !== 'approval' || governed.strictModeAllowed)) {

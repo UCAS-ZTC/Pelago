@@ -1,4 +1,5 @@
 // Recursive case-insensitive Git negative pathspecs & strict external-trigger `git log` metadata allowlist (R2-02).
+import { hasShortNameSegment, hasUnsafeWindowsSegment } from './pelago-direct-plain-read'
 import { isSensitiveWorkspaceSecretPath } from './pelago-direct-path-sandbox'
 
 const EXTERNAL_LOG_BOOL_FLAGS = new Set([
@@ -177,11 +178,17 @@ export function isUnsafeGitArg(arg: string, wasQuoted = false): boolean {
   }
   for (let idx = arg.indexOf(':'); idx !== -1; idx = arg.indexOf(':', idx + 1)) {
     const afterColon = arg.slice(idx + 1)
-    if (hasUnsafePathCandidate(afterColon)) {
+    if (hasUnsafePathCandidate(afterColon) || hasShortNameSegment(afterColon.replaceAll('\\', '/'))) {
       return true
     }
   }
   return false
+}
+
+/** Rejects Windows 8.3 short names, trailing dots/spaces, and reserved device names on Git pathspecs after `--`. */
+export function isUnsafeGitPathspec(arg: string): boolean {
+  const slashed = arg.replaceAll('\\', '/')
+  return hasShortNameSegment(slashed) || hasUnsafeWindowsSegment(slashed.replace(/\/+$/, ''))
 }
 
 /** Strict metadata-only allowlist for `git log` on external/untrusted triggers (`actsForOwner === false`). */

@@ -10,6 +10,7 @@ import {
   evaluateExternalReadAccess,
   evaluateExternalWriteAccess
 } from '../bots/owner-named-places/external-write-evaluate'
+import { registeredProjectFolders } from '../bots/pelago-registered-project-filter'
 import type { ControlledBrowserPinnedTargetExpectation } from './pelago-direct-browser-port'
 import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance-helpers'
 import type { OrdinaryWorkScriptPin } from './pelago-direct-ordinary-work'
@@ -91,11 +92,18 @@ export async function evaluateExternalAccessGovernanceGate(args: {
     if (!rawReadPath || rawReadPath === '.') {
       return null
     }
+    const extraListSearchDirs =
+      call.name === 'list_files' || call.name === 'grep'
+        ? registeredProjectFolders({ ...ctx, governancePolicy })
+        : []
     const readEval = await evaluateExternalReadAccess({
       rawPath: rawReadPath,
       launchDirectory: ctx.launchDirectory,
       writableAllowedDirs: ctx.writableAllowedDirs,
-      readonlyAllowedDirs: ctx.readonlyAllowedDirs,
+      readonlyAllowedDirs:
+        extraListSearchDirs.length > 0
+          ? [...new Set([...(ctx.readonlyAllowedDirs ?? []), ...extraListSearchDirs])]
+          : ctx.readonlyAllowedDirs,
       readonlyAllowedFiles: ctx.readonlyAllowedFiles,
       subordinateHomes: ctx.subordinateHomes,
       sessionTempDirs: ctx.sessionTempDirs,

@@ -1,5 +1,6 @@
 // Shared checks built on `pelago-cli-command-catalog`: short waits, CLI file-flag boundary checks,
 // catalog-driven view matching, and Tier 1/2 Pelago command verification inside compound commands.
+import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import { resolvePelagoCliCommand } from './pelago-cli-command-catalog'
 import { parseGovernedTokens } from './pelago-direct-command-tokenizer'
 import type { ShellCommand } from './pelago-direct-command-words'
@@ -242,7 +243,7 @@ export function checkPelagoCommandFilePaths(
 /** Matches any single Tier 1 (`view`), bare command-group help, or read-only probe Pelago CLI command. */
 export function matchCatalogViewCommand(
   rawCommand: string,
-  scope: DirectReadScope
+  scope: DirectReadScope & { governancePolicy?: PelagoGovernancePolicy }
 ): { opens: string[] } | null {
   if (scope.actsForOwner !== true) {
     return null
@@ -257,6 +258,9 @@ export function matchCatalogViewCommand(
     return null
   }
   const argWords = tokens.slice(1).map((tok) => tok.text)
+  if (scope.governancePolicy === 'approval' && argWords[0] === 'pipeline') {
+    return null
+  }
   const resolved = resolvePelagoCliCommand(argWords)
   if (!resolved) {
     return null

@@ -215,6 +215,8 @@ export const PELAGO_CLI_COMMAND_ALIASES: Readonly<Record<string, string>> = {
   'orchestration run-stop': 'orchestration coordinator-stop',
   'bot artifact rm': 'bot artifact remove',
   'bot pipeline rm': 'bot pipeline remove',
+  'pipeline list': 'bot pipeline list',
+  'pipeline show': 'bot pipeline show',
   'plugin catalog remove': 'plugin catalog rm',
   'reference rm': 'reference remove',
   'skills show': 'skills get',
