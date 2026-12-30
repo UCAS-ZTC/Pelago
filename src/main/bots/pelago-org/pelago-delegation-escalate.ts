@@ -1,16 +1,20 @@
 // Delegation escalation action (warning vs blocker transitions, fail-fast batch abort, superior wake).
 import type { Bot } from '../../../shared/bot-types'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { resolveEscalationTargetBot } from '../../../shared/ztc-bots/pelago-org-tree'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import { buildPelagoEscalationPrompt } from './pelago-delegation-prompts'
 import { targetReportsToSuperiorBot } from './pelago-delegation-batch-interim-prompt'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
+import { buildDelegationWakeMessageId } from './pelago-delegation-wake-guard'
 import {
   RECOVERABLE_DELEGATION_STATUSES,
   abortBatchSiblingsOnFailFast,
   notifyBatchBarrierIfComplete,
-  resolveSuperiorTargetForDelegation
+  resolveSuperiorTargetForDelegation,
+  wakeDelegationSuperior,
+  type PelagoBatchBarrierStatus
 } from './pelago-delegation-wake'
 
 export async function escalatePelagoDelegation(
@@ -100,6 +104,7 @@ export async function escalatePelagoDelegation(
     const barrierStatus = await notifyBatchBarrierIfComplete(deps, updated, now)
     suppressDirectWake =
       barrierStatus === 'fired' ||
+      barrierStatus === 'deferred' ||
       (barrierStatus === 'already_notified' && updated.revisionCount === 0)
   }
   if (target.bot && !suppressDirectWake) {
@@ -116,4 +121,54 @@ export async function escalatePelagoDelegation(
     await deps.sendToBotSession(target.bot, target.sessionId, prompt)
   }
   return { targetBot: target.bot, delegation: updated }
+}
+
+/**
+ * Notifies the next active superior upward when a reject hits `maxRevisions`.
+ * Never self-wakes the rejecting bot (`callerBot`); routes upward to `callerBot`'s superior instead.
+ */
+export async function notifyMaxRevisionsEscalation(args: {
+  deps: PelagoSupervisorDeps
+  escalated: PelagoDelegationRecord
+  callerBot: Bot | null
+  bots: readonly Bot[]
+  departments: readonly PelagoDepartmentRecord[] | undefined
+  reason: string
+  feedback?: string
+  barrierStatus: PelagoBatchBarrierStatus
+  now: number
+}): Promise<void> {
+  const { deps, escalated, callerBot, bots, departments, reason, feedback, barrierStatus, now } = args
+  if (callerBot) {
+    // Rejecting manager already knows it hit max revisions; escalate to ITS superior instead of self-waking.
+    const upward = resolveEscalationTargetBot(bots, callerBot.id, departments)
+    if (!upward || upward.id === callerBot.id) {
+      return
+    }
+    const assigneeName =
+      bots.find((entry) => entry.id === escalated.assigneeBotId)?.name ?? escalated.assigneeBotId
+    const detail = `${assigneeName}'s task "${escalated.title}" (${escalated.delegationId}) ${reason.toLowerCase()}${feedback ? `\nLatest feedback: ${feedback}` : ''}`
+    const parentDel = escalated.parentDelegationId
+      ? await Promise.resolve(deps.store().getDelegation(escalated.parentDelegationId)).catch(
+          () => null
+        )
+      : null
+    const prompt = buildPelagoEscalationPrompt(
+      callerBot.name,
+      'blocker',
+      detail,
+      escalated.delegationId,
+      { hasSuperior: targetReportsToSuperiorBot(bots, upward, departments, parentDel) }
+    )
+    const messageId = buildDelegationWakeMessageId(escalated, 'escalated', now, upward.id)
+    await deps.sendToBotSession(upward, null, prompt, { messageId })
+    return
+  }
+  if (
+    barrierStatus !== 'fired' &&
+    barrierStatus !== 'deferred' &&
+    !(barrierStatus === 'already_notified' && escalated.revisionCount === 0)
+  ) {
+    await wakeDelegationSuperior(deps, escalated, 'escalated', reason)
+  }
 }

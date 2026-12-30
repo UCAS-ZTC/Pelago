@@ -18,7 +18,8 @@ import {
   collectAndTrackDelegationCodeDeliveries,
   hasPendingDelegationWork,
   maybePersistFullDelegationReport,
-  retryFailedSubordinateTurn
+  retryFailedSubordinateTurn,
+  stripServerOnlyReportResultKeys
 } from './pelago-delegation-turn-helpers'
 import {
   RECOVERABLE_DELEGATION_STATUSES,
@@ -52,31 +53,22 @@ export async function reportPelagoDelegationLocked(
   if (input.callerBot && record.assigneeBotId !== input.callerBot.id) {
     throw new Error(`Delegation ${record.delegationId} is assigned to another bot.`)
   }
+  const replacedAutoCaptured = record.status === 'submitted' && record.autoCaptured
+  const allowedStatuses = replacedAutoCaptured
+    ? [...REPORTABLE_DELEGATION_STATUSES, 'submitted' as const]
+    : REPORTABLE_DELEGATION_STATUSES
+  if (!allowedStatuses.includes(record.status)) {
+    throw new Error(
+      `Delegation ${record.delegationId} is already in status "${record.status}" and cannot accept a new report.`
+    )
+  }
   const vaultSecrets = deps.collectVaultSecrets
     ? await deps.collectVaultSecrets().catch(() => [])
     : []
   const safeSummary = scrubDirectToolText(input.summary, vaultSecrets)
-  let resultPayload = input.result
-    ? scrubRecordDeep(input.result, vaultSecrets)
-    : undefined
-  if (
-    resultPayload &&
-    ('fullReportPath' in resultPayload ||
-      'codeDelivery' in resultPayload ||
-      'codeDeliveries' in resultPayload)
-  ) {
-    // Only the server may set `fullReportPath`, `codeDelivery`, and `codeDeliveries`.
-    const {
-      fullReportPath: _dropReport,
-      codeDelivery: _dropCode,
-      codeDeliveries: _dropCodes,
-      ...rest
-    } = resultPayload
-    void _dropReport
-    void _dropCode
-    void _dropCodes
-    resultPayload = Object.keys(rest).length > 0 ? rest : undefined
-  }
+  let resultPayload = stripServerOnlyReportResultKeys(
+    input.result ? scrubRecordDeep(input.result, vaultSecrets) : undefined
+  )
   const deliverySessionId = record.assigneeSessionId ?? input.callerSessionId ?? null
   const revisionEpoch =
     record.revisionCount > 0 ? (record.revisionStartedAt ?? record.updatedAt) : null
@@ -106,7 +98,8 @@ export async function reportPelagoDelegationLocked(
   if (persistedPath) {
     resultPayload = { ...resultPayload, fullReportPath: persistedPath }
   }
-  const replacedAutoCaptured = record.status === 'submitted' && record.autoCaptured
+  const resetInterim =
+    replacedAutoCaptured && record.notifyPolicy === 'batch_all' && record.batchNotifiedAt === null
   const updated = await store.updateDelegation(
     record.delegationId,
     {
@@ -115,6 +108,7 @@ export async function reportPelagoDelegationLocked(
       summary: safeSummary,
       resultJson: resultPayload ? JSON.stringify(resultPayload) : null,
       ...(record.status === 'failed' ? { lastError: null } : {}),
+      ...(resetInterim ? { interimNotifiedRevision: null } : {}),
       settledAt: now,
       lastActivityAt: now,
       reviewWatchJson: null
@@ -122,7 +116,7 @@ export async function reportPelagoDelegationLocked(
     now,
     // What the host wrote down when a turn ended is a note, not the employee's report: the report takes its place
     // until the superior has answered.
-    replacedAutoCaptured ? [...REPORTABLE_DELEGATION_STATUSES, 'submitted'] : REPORTABLE_DELEGATION_STATUSES
+    allowedStatuses
   )
   if (!updated) {
     throw new Error(
@@ -150,7 +144,11 @@ export async function reportPelagoDelegationLocked(
     },
     result: { ...resultPayload, status: 'submitted', summary: safeSummary }
   })
-  await notifySuperiorOnDelegationSettlement(deps, updated, now, { previousStatus: record.status, replacedAutoCaptured })
+  await notifySuperiorOnDelegationSettlement(deps, updated, now, {
+    previousStatus: record.status,
+    replacedAutoCaptured,
+    wasBatchNotifiedBefore: record.batchNotifiedAt !== null
+  })
   return updated
 }
 
@@ -215,6 +213,7 @@ export async function handleSubordinateTurnFinished(
     const barrierStatus = await notifyBatchBarrierIfComplete(deps, failed, now)
     if (
       barrierStatus !== 'fired' &&
+      barrierStatus !== 'deferred' &&
       !(barrierStatus === 'already_notified' && failed.revisionCount === 0)
     ) {
       await wakeDelegationSuperior(deps, failed, 'failed', errorText)
@@ -306,6 +305,9 @@ export async function handleSubordinateTurnFinished(
       summary: harvestedSummary
     }
   })
-  await notifySuperiorOnDelegationSettlement(deps, captured, now, { previousStatus: record.status })
+  await notifySuperiorOnDelegationSettlement(deps, captured, now, {
+    previousStatus: record.status,
+    wasBatchNotifiedBefore: record.batchNotifiedAt !== null
+  })
   return captured
 }

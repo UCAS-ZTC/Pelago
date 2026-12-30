@@ -101,7 +101,10 @@ export function listExpiredSharedFilesCandidateRows(
   return db
     .prepare(
       `SELECT * FROM pelago_delegations
-       WHERE status IN ('accepted', 'canceled')
+       WHERE (
+           status IN ('accepted', 'canceled')
+           OR (status IN ('failed', 'escalated') AND settled_at IS NOT NULL)
+         )
          AND shared_files_json IS NOT NULL
          AND shared_files_cleaned_at IS NULL
          AND COALESCE(settled_at, updated_at) <= ?
@@ -230,7 +233,7 @@ export function unclaimBatchInterimNotificationsRow(
   })
 }
 
-/** True when a parent delegation owns an incomplete `batch_all` child batch still awaiting more expected dispatches. */
+/** True when a parent delegation owns an incomplete child batch still awaiting more expected dispatches. */
 export function hasPendingExpectedBatchChildrenRow(
   db: SyncDatabase,
   parentDelegationId: string
@@ -241,7 +244,7 @@ export function hasPendingExpectedBatchChildrenRow(
        FROM pelago_delegations
        WHERE parent_delegation_id = ?
          AND batch_id IS NOT NULL
-         AND notify_policy = 'batch_all'
+         AND notify_policy IN ('batch_all', 'fail_fast_cancel')
          AND batch_notified_at IS NULL
          AND expected_count IS NOT NULL
        GROUP BY batch_id, issuer_bot_id

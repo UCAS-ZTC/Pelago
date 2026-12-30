@@ -94,7 +94,7 @@ function readBatch(lines: readonly string[]): Omit<PelagoNoticeText, 'kind'> {
       paragraphs(
         boldLine(`${who}${DOT}${title}`),
         wordsOf(fence?.text ?? ''),
-        fence ? filesAfter(own, fence.next) : ''
+        filesAfter(own, fence ? fence.next : index + 1)
       )
     )
     index = fence?.next ?? index + 1
@@ -156,6 +156,12 @@ export function readDelegationNotice(text: string): PelagoNoticeText | null {
       kind: head === 'Batch Fail-Fast Aborted' ? 'unfinished' : 'result',
       ...readBatch(lines)
     }
+  }
+  if (head === 'Batch Incomplete') {
+    // Only the batch and its count: the sentence below is for the agent, in English.
+    const count = rest.find((part) => part.endsWith(' dispatched'))?.replace(/ dispatched$/, '')
+    const batch = rest.find((part) => part.startsWith('Batch '))?.slice('Batch '.length)
+    return { kind: 'question', names: [], text: [batch, count].filter(Boolean).join(DOT) }
   }
   const who = rest.slice(rest.findIndex((part) => ID_RE.test(part)) + 1).join(DOT)
   if (head === 'Auto-Captured Report') {

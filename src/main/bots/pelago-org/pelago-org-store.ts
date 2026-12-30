@@ -52,6 +52,7 @@ import {
   type PelagoOrgPruneResult
 } from './pelago-org-rows'
 import { listSubmittedReviewCandidateRows } from './pelago-delegation-review-queries'
+import * as batchQ from './pelago-delegation-batch-queries'
 import * as sharedFilesQ from './pelago-delegation-shared-files-queries'
 import * as proposalQ from './pelago-proposal-queries'
 import * as standingQ from './pelago-standing-permission-queries'
@@ -275,10 +276,13 @@ export class PelagoOrgStore {
   listDelegations = (filter: { botId?: string; batchId?: string; parentDelegationId?: string; activeOnly?: boolean; limit?: number } = {}) => listDelegationRows(this.db, filter)
   readBotDelegationChatStates = (botId: string): BotDelegationChatStates => readBotDelegationChatStatesRow(this.db, botId)
   listBatchDelegations = (scope: { batchId: string; issuerBotId: string | null; parentDelegationId: string | null }) => listBatchDelegationsRow(this.db, scope)
-  claimBatchNotification = (scope: { batchId: string; issuerBotId: string | null; parentDelegationId: string | null; now?: number }) => this.write(() => claimBatchNotificationRow(this.db, scope))
+  claimBatchNotification = (scope: { batchId: string; issuerBotId: string | null; parentDelegationId: string | null; now?: number; delegationIds?: readonly string[] }) => this.write(() => claimBatchNotificationRow(this.db, scope))
+  unclaimBatchNotification = (scope: { batchId: string; issuerBotId: string | null; parentDelegationId: string | null; claimedAt: number }) => this.write(() => batchQ.unclaimBatchNotificationRow(this.db, scope))
+  listPendingBatchScopes = (now?: number) => batchQ.listPendingBatchScopesRows(this.db, now)
+  listIncompleteExpectedBatches = (issuerBotId?: string, now?: number) => batchQ.listIncompleteExpectedBatchesRows(this.db, issuerBotId, now)
   hasOpenChildDelegations = (parentId: string) => hasOpenChildDelegationsRow(this.db, parentId)
   hasPendingExpectedBatchChildren = (parentId: string) => sharedFilesQ.hasPendingExpectedBatchChildrenRow(this.db, parentId)
-  hasSweepableDelegations = () => hasSweepableDelegationsRow(this.db)
+  hasSweepableDelegations = (now?: number) => hasSweepableDelegationsRow(this.db, now)
   touchDelegationActivity = (id: string, now = Date.now()) => this.write(() => touchDelegationActivityRow(this.db, id, now))
   applyStartupGrace = (now = Date.now()) => this.write(() => applyStartupGraceRow(this.db, now))
   listStallCandidates = (now = Date.now()) => listStallCandidateRows(this.db, now)

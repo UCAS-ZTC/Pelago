@@ -89,6 +89,7 @@ export function isQueuedWakeForDelegation(row: QueuedMessageRow, delegationId: s
     text.includes(`[Pelago Late Batch Recovery \u00b7 `) ||
     text.includes(`[Pelago Review Reminder \u00b7 `) ||
     text.includes(`[Pelago Review Escalation \u00b7 `) ||
+    text.includes(`[Pelago Batch Incomplete \u00b7 `) ||
     text.includes(`[Pelago Escalation (`)
   )
 }

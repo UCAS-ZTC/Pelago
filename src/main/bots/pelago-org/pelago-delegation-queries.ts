@@ -7,6 +7,10 @@ import type {
 import type SyncDatabase from '../../sqlite/sync-database'
 import { delegationRowToRecord } from './pelago-org-rows'
 import { hasSubmittedReviewCandidatesRow } from './pelago-delegation-review-queries'
+import {
+  claimBatchNotificationForIdsRow,
+  hasPendingBatchSettlementRow
+} from './pelago-delegation-batch-queries'
 import { hasPendingBatchInterimCandidatesRow } from './pelago-delegation-shared-files-queries'
 import type { PelagoDelegationCreateInput, PelagoDelegationUpdatePatch } from './pelago-org-store'
 
@@ -189,28 +193,10 @@ export function claimBatchNotificationRow(
     issuerBotId: string | null
     parentDelegationId: string | null
     now?: number
+    delegationIds?: readonly string[]
   }
 ): boolean {
-  const changed = db
-    .prepare(
-      `UPDATE pelago_delegations
-       SET batch_notified_at = ?
-       WHERE batch_id = ? AND issuer_bot_id IS ? AND parent_delegation_id IS ? AND batch_notified_at IS NULL
-         AND NOT EXISTS (
-           SELECT 1 FROM pelago_delegations
-           WHERE batch_id = ? AND issuer_bot_id IS ? AND parent_delegation_id IS ? AND batch_notified_at IS NOT NULL
-         )`
-    )
-    .run(
-      scope.now ?? Date.now(),
-      scope.batchId,
-      scope.issuerBotId,
-      scope.parentDelegationId,
-      scope.batchId,
-      scope.issuerBotId,
-      scope.parentDelegationId
-    )
-  return changed.changes > 0
+  return claimBatchNotificationForIdsRow(db, scope)
 }
 
 export function hasOpenChildDelegationsRow(db: SyncDatabase, parentDelegationId: string): boolean {
@@ -224,7 +210,7 @@ export function hasOpenChildDelegationsRow(db: SyncDatabase, parentDelegationId:
   return Boolean(row)
 }
 
-export function hasSweepableDelegationsRow(db: SyncDatabase): boolean {
+export function hasSweepableDelegationsRow(db: SyncDatabase, now?: number): boolean {
   const row = db
     .prepare(
       `SELECT 1 AS hit FROM pelago_delegations
@@ -232,7 +218,12 @@ export function hasSweepableDelegationsRow(db: SyncDatabase): boolean {
        LIMIT 1`
     )
     .get()
-  return Boolean(row) || hasSubmittedReviewCandidatesRow(db) || hasPendingBatchInterimCandidatesRow(db)
+  return (
+    Boolean(row) ||
+    hasSubmittedReviewCandidatesRow(db) ||
+    hasPendingBatchInterimCandidatesRow(db) ||
+    hasPendingBatchSettlementRow(db, now)
+  )
 }
 
 export function touchDelegationActivityRow(

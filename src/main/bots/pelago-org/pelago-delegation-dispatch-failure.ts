@@ -1,8 +1,121 @@
-// Settles a delegation whose dispatch failed, so no row is left open with nobody working on it.
+// Dispatch input validation and rollback settlement for failed delegation dispatches.
+import type { Bot } from '../../../shared/bot-types'
+import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
+import {
+  canIssuerDelegateGrant,
+  effectiveBotAuthority
+} from '../../../shared/ztc-bots/pelago-org-authority'
+import {
+  PELAGO_MAX_DELEGATION_DEPTH,
+  PELAGO_MAX_DELEGATION_TIMEOUT_MINUTES,
+  PELAGO_MIN_DELEGATION_TIMEOUT_MINUTES,
+  type PelagoDelegationGrantScope,
+  type PelagoGovernancePolicy
+} from '../../../shared/ztc-bots/pelago-org-schema'
+import { isOrgAncestor } from '../../../shared/ztc-bots/pelago-org-tree'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
+import { BOT_ORCA_CLI } from '../bot-preamble'
 import { cleanupStagedDelegationSharedFiles } from './pelago-delegation-shared-files-cleanup'
-import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
-import { abortBatchSiblingsOnFailFast, notifyBatchBarrierIfComplete } from './pelago-delegation-wake'
+import type {
+  PelagoDelegationDispatchInput,
+  PelagoSupervisorDeps
+} from './pelago-delegation-supervisor-types'
+import {
+  abortBatchSiblingsOnFailFast,
+  notifyBatchBarrierIfComplete,
+  RECOVERABLE_DELEGATION_STATUSES
+} from './pelago-delegation-wake'
+
+/** Validates issuer/target hierarchy, authority, grants, parent linkage, depth, batch, and timeout. */
+export async function validateDelegationDispatchInputs(args: {
+  deps: PelagoSupervisorDeps
+  input: PelagoDelegationDispatchInput
+  bots: readonly Bot[]
+  departments: readonly PelagoDepartmentRecord[] | undefined
+  target: Bot
+  policy: PelagoGovernancePolicy
+}): Promise<{
+  parent: PelagoDelegationRecord | null
+  depth: number
+  grantScopes: PelagoDelegationGrantScope[]
+  expectedCount: number | null
+}> {
+  const { deps, input, bots, departments, target, policy } = args
+  if (input.issuerBot?.paused) {
+    throw new Error(`Paused bot "${input.issuerBot.name}" cannot dispatch tasks.`)
+  }
+  if (target.paused) {
+    throw new Error(`Cannot dispatch to paused bot "${target.name}". Unpause it first.`)
+  }
+  if (input.issuerBot?.id === target.id) {
+    throw new Error('A bot cannot dispatch a directive to itself.')
+  }
+  if (input.issuerBot && !isOrgAncestor(bots, input.issuerBot.id, target.id, departments)) {
+    throw new Error(
+      `${input.issuerBot.name} is not a superior of ${target.name}. Use peer question (\`${BOT_ORCA_CLI} orchestration send --type question\`) or \`${BOT_ORCA_CLI} bot escalate\` instead.`
+    )
+  }
+  if (input.issuerBot && !effectiveBotAuthority(input.issuerBot, policy).manageSubordinates) {
+    throw new Error(`${input.issuerBot.name} is not authorized to dispatch subordinate directives.`)
+  }
+  const grantScopes = [...new Set(input.grantScopes ?? [])]
+  if (input.issuerBot) {
+    for (const scope of grantScopes) {
+      if (!canIssuerDelegateGrant(input.issuerBot, scope, policy)) {
+        throw new Error(
+          `${input.issuerBot.name} cannot delegate grant "${scope}" because it does not hold that authority.`
+        )
+      }
+    }
+  }
+  const store = deps.store()
+  let parent: PelagoDelegationRecord | null = null
+  if (input.parentDelegationId) {
+    parent = await store.getDelegation(input.parentDelegationId)
+    if (!parent) {
+      throw new Error(`Parent delegation not found: ${input.parentDelegationId}`)
+    }
+    if (!RECOVERABLE_DELEGATION_STATUSES.includes(parent.status)) {
+      throw new Error(`Parent delegation ${parent.delegationId} is not active (${parent.status}).`)
+    }
+    if (input.issuerBot && parent.assigneeBotId !== input.issuerBot.id) {
+      throw new Error(
+        `Parent delegation ${parent.delegationId} is not assigned to ${input.issuerBot.name}.`
+      )
+    }
+  } else if (input.issuerSessionId) {
+    const candidate = await store.findActiveDelegationBySession(input.issuerSessionId)
+    if (candidate && (!input.issuerBot || candidate.assigneeBotId === input.issuerBot.id)) {
+      parent = candidate
+    }
+  }
+  const depth = (parent?.depth ?? 0) + 1
+  if (depth > PELAGO_MAX_DELEGATION_DEPTH) {
+    throw new Error(`Delegation depth ${depth} exceeds maximum (${PELAGO_MAX_DELEGATION_DEPTH}).`)
+  }
+  const notifyPolicy = input.notifyPolicy ?? 'each'
+  if (notifyPolicy !== 'each' && !input.batchId?.trim()) {
+    throw new Error(`batchId is required when notifyPolicy is "${notifyPolicy}".`)
+  }
+  const expectedCount =
+    typeof input.expectedCount === 'number' &&
+    Number.isInteger(input.expectedCount) &&
+    input.expectedCount > 0
+      ? input.expectedCount
+      : null
+  if (
+    input.timeoutMinutes !== undefined &&
+    (!Number.isInteger(input.timeoutMinutes) ||
+      input.timeoutMinutes < PELAGO_MIN_DELEGATION_TIMEOUT_MINUTES ||
+      input.timeoutMinutes > PELAGO_MAX_DELEGATION_TIMEOUT_MINUTES)
+  ) {
+    throw new Error(
+      `timeoutMinutes must be an integer between ${PELAGO_MIN_DELEGATION_TIMEOUT_MINUTES} and ${PELAGO_MAX_DELEGATION_TIMEOUT_MINUTES}.`
+    )
+  }
+  return { parent, depth, grantScopes, expectedCount }
+}
 
 /**
  * Marks it failed and settles its batch. The dispatch error is what the caller must report, so a
@@ -33,11 +146,16 @@ export async function failDelegationDispatch(
       ])
     if (failed) {
       if (failed.sharedFiles?.length) {
-        await cleanupStagedDelegationSharedFiles({
+        const cleaned = await cleanupStagedDelegationSharedFiles({
           files: failed.sharedFiles,
           delegationId: failed.delegationId,
           botsRoot: deps.botsRoot
-        }).catch(() => undefined)
+        }).catch(() => ({ cleanedAll: false, removedCount: 0 }))
+        if (cleaned.cleanedAll) {
+          await Promise.resolve(
+            deps.store().markSharedFilesCleaned(failed.delegationId, now)
+          ).catch(() => false)
+        }
       }
       await deps.syncDelegationBriefingCard?.(failed).catch(() => undefined)
       await abortBatchSiblingsOnFailFast(deps, failed, lastError, now)

@@ -68,7 +68,7 @@ export function parseDelegationReviewWatch(
 const SUBMITTED_REVIEW_WHERE = `
   status = 'submitted'
   AND issuer_bot_id IS NOT NULL
-  AND (notify_policy = 'each' OR batch_notified_at IS NOT NULL)
+  AND (notify_policy = 'each' OR batch_notified_at IS NOT NULL OR interim_notified_revision IS NOT NULL)
   AND (review_watch_json IS NULL OR review_watch_json NOT LIKE '%"stage":"owner_notified"%')
 `
 
