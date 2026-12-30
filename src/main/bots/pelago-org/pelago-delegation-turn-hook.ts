@@ -17,6 +17,7 @@ import {
   parseDelegationResultObject,
   stripReservedDelegationResultFields
 } from './pelago-delegation-deliverables'
+import { takeAnswerBehindTurn } from './pelago-delegation-answer-behind-turn'
 import { applySubtreeDeliverableRollupToResult } from './pelago-delegation-rollup'
 import {
   prepareReportDeliverableChecks,
@@ -182,6 +183,7 @@ export async function handleSubordinateTurnFinished(
   reportedMidTurnSessions: Set<string>,
   input: SubordinateTurnFinishedInput
 ): Promise<PelagoDelegationRecord | null> {
+  const answerIsNext = takeAnswerBehindTurn(deps, input.sessionId)
   // If this turn already submitted via `report()` and was immediately rejected before ending,
   // skip auto-harvesting this finishing turn so the queued rework turn runs cleanly.
   if (reportedMidTurnSessions.delete(input.sessionId)) {
@@ -208,7 +210,7 @@ export async function handleSubordinateTurnFinished(
     })
   }
 
-  if (await hasPendingDelegationWork(deps, record.delegationId, input.sessionId)) {
+  if (answerIsNext || (await hasPendingDelegationWork(deps, record.delegationId, input.sessionId))) {
     await store.touchDelegationActivity(record.delegationId, now)
     return record
   }

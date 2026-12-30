@@ -84,6 +84,24 @@ function botLabel(botId: string | null, botNameById: ReadonlyMap<string, string>
   return botNameById.get(botId) ?? botId
 }
 
+function settledStatusNote(
+  status: PelagoDelegationRecord['status'],
+  copy: (typeof DELEGATION_PROGRESS_COPY)[PelagoDigestLocale]
+): string | null {
+  switch (status) {
+    case 'submitted':
+      return copy.statusSubmitted
+    case 'accepted':
+      return copy.statusAccepted
+    case 'canceled':
+      return copy.statusCanceled
+    case 'failed':
+      return copy.statusFailed
+    default:
+      return null
+  }
+}
+
 export function computeDelegationLiveProgress(args: {
   delegation: PelagoDelegationRecord
   botNameById: ReadonlyMap<string, string>
@@ -144,6 +162,12 @@ export function computeDelegationLiveProgress(args: {
       waitingSinceAt: pendingProposal.createdAt,
       elapsedMs
     }
+  }
+
+  // Handed in or over: what the employee last noted while working no longer says where the task stands.
+  const statusNote = settledStatusNote(delegation.status, copy)
+  if (statusNote) {
+    return { note: statusNote, updatedAt: delegation.lastActivityAt, source: 'status', elapsedMs }
   }
 
   const activeChildren = openChildren.filter(
@@ -208,25 +232,12 @@ export function computeDelegationLiveProgress(args: {
 
   // Active tasks with no real progress leave note empty so cards/overviews omit filler copy.
   const fallbackNote =
-    delegation.status === 'submitted'
-      ? copy.statusSubmitted
-      : delegation.status === 'accepted'
-        ? copy.statusAccepted
-        : delegation.status === 'canceled'
-          ? copy.statusCanceled
-          : delegation.status === 'failed'
-            ? copy.statusFailed
-            : delegation.status === 'escalated'
-              ? copy.statusEscalated
-              : delegation.status === 'stalled'
-                ? copy.statusStalled
-                : ''
-  return {
-    note: fallbackNote,
-    updatedAt: delegation.lastActivityAt,
-    source: 'status',
-    elapsedMs
-  }
+    delegation.status === 'escalated'
+      ? copy.statusEscalated
+      : delegation.status === 'stalled'
+        ? copy.statusStalled
+        : ''
+  return { note: fallbackNote, updatedAt: delegation.lastActivityAt, source: 'status', elapsedMs }
 }
 
 export async function enrichDelegationsWithLiveProgress(

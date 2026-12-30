@@ -114,6 +114,7 @@ export type PelagoSupervisorDeps = {
     }
   ) => Promise<{ sessionId: string; delivered: boolean }>
   hasSession?: (sessionId: string) => boolean
+  isTurnRunning?: (sessionId: string) => boolean
   findActivePipelineStepBySession?: (
     sessionId: string
   ) => Promise<ActivePipelineStepContext | null>

@@ -4,6 +4,7 @@ import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-del
 import type { PelagoDelegationQuestionRecord } from '../../../shared/ztc-bots/pelago-delegation-question-contract'
 import { botHomeFolder } from '../bot-home'
 import { markNextTurnReadExternalContent } from '../../pelago-direct/pelago-direct-turn-external-reads'
+import { markAnswerBehindTurn } from './pelago-delegation-answer-behind-turn'
 import { buildPelagoDirectivePrompt } from './pelago-delegation-prompts'
 import {
   buildAssigneeReplyPrompt,
@@ -126,6 +127,7 @@ export async function deliverUpwardAnswerToAsker(args: {
 
   if (origReachable && origSessionId) {
     try {
+      const behindTurn = deps.isTurnRunning?.(origSessionId) ?? false
       const sent = await sendQuestionMessage(deps, askerBot, origSessionId, prompt, {
         taskKind: delegation?.routing?.taskKind ?? 'delegation_general',
         messageId,
@@ -133,6 +135,9 @@ export async function deliverUpwardAnswerToAsker(args: {
         ...(tainted ? { readExternalContent: true } : {})
       })
       if (sent.delivered) {
+        if (behindTurn) {
+          markAnswerBehindTurn(deps, origSessionId)
+        }
         if (tainted && sent.sessionId) {
           markNextTurnReadExternalContent(sent.sessionId)
         }
