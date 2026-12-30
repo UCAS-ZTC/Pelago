@@ -91,6 +91,7 @@ export type DirectToolRunContext = {
   allowedTiers?: readonly PelagoRoutableTier[]
   activeSelection?: ModelFabricSelectionRef
   supportsVision?: boolean
+  imageOutputMode?: 'inline' | 'text-only-cli'
   overflowBaseDir?: string
   webAccessPolicy?: PelagoWebAccessPolicy
   modelFabricService?: Pick<ModelFabricRuntimeService, 'streamIr' | 'completeIrText' | 'store'>

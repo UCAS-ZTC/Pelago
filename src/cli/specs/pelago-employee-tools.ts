@@ -91,7 +91,7 @@ export const PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS: CommandSpec[] = [
   ),
   spec(
     'doc read',
-    'Read a local PDF, Word, Excel, PowerPoint or text file (shows Word page/word counts and Excel addresses, formulas and values—check them directly without a script; supports page/slide ranges, sheets, lines, and outline)',
+    'Read a local PDF, Word, Excel, PowerPoint, image (PNG/JPG/GIF/WebP size & orientation) or text file (shows Word page/word counts and Excel addresses, formulas and values—check them directly without a script; supports page/slide ranges, sheets, lines, and outline)',
     '--file <path> [--start-page <n>] [--end-page <n>] [--sheet-name <name>] [--start-line <n>] [--end-line <n>] [--outline-only] ',
     'file start-page end-page sheet-name start-line end-line',
     ['outline-only']
