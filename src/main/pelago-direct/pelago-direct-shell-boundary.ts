@@ -1,10 +1,12 @@
 // Host-only shell command boundary classifier (fail-closed on secret access, piped execution, or mixed/risky segments).
+import { resolve } from 'node:path'
 import type {
   PelagoApprovalBoundary,
   PelagoApprovalBoundaryDetail
 } from '../../shared/ztc-bots/pelago-approval-boundary'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { OwnerSaidSoActionRequest } from '../bots/pelago-org/pelago-owner-said-so-rules'
+import type { GitPushParseOptions } from './pelago-direct-boundary-git-delete'
 import {
   parseDeleteCommandTarget,
   parseOutwardCommandTarget,
@@ -14,6 +16,7 @@ import {
 import { reachesProtectedPlace } from './pelago-direct-command-reach'
 import { commandReadings, type ShellCommand } from './pelago-direct-command-words'
 import type { GitPushRepoContext } from './pelago-direct-git-push-context'
+import { extractCdTargetDir, isCdCommand } from './pelago-direct-git-push-dir'
 import { needsSingleApproval, type MatterScope } from './pelago-direct-matter-scope'
 import type { DirectReadScope } from './pelago-direct-plain-read'
 import {
@@ -56,7 +59,8 @@ function classifySingleShellCommand(
   rawCmd: ShellCommand,
   gitContext: GitPushRepoContext | null | undefined,
   launchDirectory: string | undefined,
-  cwd: string | undefined
+  cwd: string | undefined,
+  gitOptions?: GitPushParseOptions
 ): ShellFinding | null {
   const candidates = [rawCmd, unwrapPythonModule(rawCmd)].filter((c): c is ShellCommand => c !== null)
   for (const cmd of candidates) {
@@ -99,7 +103,7 @@ function classifySingleShellCommand(
             : null
       }
     }
-    const outward = parseOutwardCommandTarget(cmd, gitContext, launchDirectory, cwd)
+    const outward = parseOutwardCommandTarget(cmd, gitContext, launchDirectory, cwd, gitOptions)
     if (outward) {
       const boundary = outward.boundaryOverride ?? 'outward'
       const allowed = outward.ownerSaidSoAllowed !== false && boundary !== 'secret' && boundary !== 'unclear'
@@ -230,11 +234,33 @@ export function classifyShellBoundary(input: {
   const findings: ShellFinding[] = []
   let hasUnclassifiedRiskySegment = false
   for (const reading of readings) {
-    for (const cmd of reading.commands) {
-      const found = classifySingleShellCommand(cmd, gitContext, scope.launchDirectory, cwd)
+    let effectiveCwd = cwd
+    let cdUsed = false
+    let cdAmbiguous = false
+    for (let i = 0; i < reading.commands.length; i += 1) {
+      const cmd = reading.commands[i]!
+      if (isCdCommand(cmd)) {
+        const nextBefore = reading.commands[i + 1]?.before ?? ''
+        const cdTarget = extractCdTargetDir(cmd)
+        if (cdTarget && nextBefore.endsWith('&&')) {
+          const base = effectiveCwd?.trim()
+            ? (scope.launchDirectory ? resolve(scope.launchDirectory, effectiveCwd.trim()) : effectiveCwd.trim())
+            : (scope.launchDirectory ?? '.')
+          effectiveCwd = resolve(base, cdTarget)
+          cdUsed = true
+        } else {
+          cdAmbiguous = true
+        }
+        continue
+      }
+      const found = classifySingleShellCommand(cmd, gitContext, scope.launchDirectory, effectiveCwd, {
+        scope,
+        cdUsed,
+        cdAmbiguous
+      })
       if (found) {
         findings.push(found)
-      } else if (isUnclassifiedSegmentRisky(cmd, scope, cwd)) {
+      } else if (isUnclassifiedSegmentRisky(cmd, scope, effectiveCwd)) {
         hasUnclassifiedRiskySegment = true
       }
     }

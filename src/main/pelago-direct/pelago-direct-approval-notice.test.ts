@@ -63,10 +63,11 @@ describe('evaluateExecutionGovernanceGate append-only approval notices', () => {
       text: expect.stringContaining('Waiting for Founder approval (exec.shell):'),
       approvalNotice: { proposalId: 'P-owner123', state: 'waiting' }
     })
-    expect(notices[1]).toEqual({
+    expect(notices[1]).toMatchObject({
       text: 'Approved (exec.shell): Run terminal command: npm test.',
       approvalNotice: { proposalId: 'P-owner123', state: 'approved' }
     })
+    expect(notices[1]?.approvalNotice?.boundaryDetail).toBeDefined()
   })
 
   it('records the approving manager name and appends a rejected outcome on manager rejection', async () => {
@@ -82,10 +83,11 @@ describe('evaluateExecutionGovernanceGate append-only approval notices', () => {
       text: expect.stringContaining('Waiting for manager "测试主管" to approve (exec.shell):'),
       approvalNotice: { proposalId: 'P-mgr456', state: 'waiting' }
     })
-    expect(notices[1]).toEqual({
+    expect(notices[1]).toMatchObject({
       text: 'Rejected by "测试主管" (exec.shell): Run terminal command: npm test.',
       approvalNotice: { proposalId: 'P-mgr456', state: 'rejected', deciderName: '测试主管' }
     })
+    expect(notices[1]?.approvalNotice?.boundaryDetail).toBeDefined()
   })
 
   it('does not append an approved/rejected outcome when waiting was interrupted', async () => {
@@ -97,7 +99,8 @@ describe('evaluateExecutionGovernanceGate append-only approval notices', () => {
     const result = await evaluateExecutionGovernanceGate(call, args, ctx as never, false)
     expect(result.kind).toBe('interrupted')
     expect(notices).toHaveLength(1)
-    expect(notices[0]?.approvalNotice).toEqual({ proposalId: 'P-int789', state: 'waiting' })
+    expect(notices[0]?.approvalNotice).toMatchObject({ proposalId: 'P-int789', state: 'waiting' })
+    expect(notices[0]?.approvalNotice?.boundaryDetail).toBeDefined()
   })
 
   it('carries scrubbed, length-bounded purpose onto both waiting and decided approvalNotice records', async () => {

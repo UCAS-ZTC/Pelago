@@ -32,7 +32,7 @@ function askedWork(
       `${four.whoLabel}: ${four.who}`,
       `${four.matterLabel}: ${four.matter}`,
       `${four.crossingLabel}: ${four.crossing}`,
-      `${four.reasonLabel}: ${four.reason}`,
+      ...(four.hasEmployeeReason ? [`${four.reasonLabel}: ${four.reason}`] : []),
       `${four.scopeLabel}: ${four.scope}`,
       ...(details.length > 0 ? ['', 'Details:', ...details] : [])
     ].join('\n')

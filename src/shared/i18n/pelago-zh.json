@@ -3211,7 +3211,8 @@
         "openChat": "打开聊天",
         "titleOne": "有一项审批等你处理",
         "titleMany": "有 {{total}} 项审批等你处理",
-        "review": "去处理"
+        "review": "去处理",
+        "boundaryLine": "{{actor}}：{{crossing}}"
       },
       "approvalAsk": {
         "sensitive_read": "{{actor}} 想读取一个受保护的文件",
@@ -8430,7 +8431,13 @@
       "showApprovalCommand": "查看命令",
       "hideApprovalCommand": "收起命令",
       "streamCutRetry": "模型连接在回复中途断开，正在接着往下说（{{attempt}}/{{total}}）。",
-      "wentInCircles": "已停下：一直在重复查同一样东西，没有得到新内容。"
+      "wentInCircles": "已停下：一直在重复查同一样东西，没有得到新内容。",
+      "waitingBoundaryNotice": "等你批准：{{summary}}",
+      "waitingManagerBoundaryNotice": "等 {{name}} 批准：{{summary}}",
+      "approvedBoundaryNotice": "已批准：{{summary}}",
+      "rejectedBoundaryNotice": "已驳回：{{summary}}",
+      "managerApprovedBoundaryNotice": "{{name}} 已批准：{{summary}}",
+      "managerRejectedBoundaryNotice": "{{name}} 已驳回：{{summary}}"
     },
     "modelFabric": {
       "title": "模型路由中心：已接入的 AI 模型",

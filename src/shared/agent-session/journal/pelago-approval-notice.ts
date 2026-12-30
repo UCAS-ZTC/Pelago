@@ -1,6 +1,12 @@
 import * as z from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { sliceAtCodeUnitLimit } from '../../text/surrogate-safe-text-slice'
+import {
+  PELAGO_APPROVAL_BOUNDARIES,
+  PELAGO_BOUNDARY_ACTION_KINDS,
+  type PelagoApprovalBoundary,
+  type PelagoApprovalBoundaryDetail
+} from '../../ztc-bots/pelago-approval-boundary'
 
 export const PELAGO_APPROVAL_NOTICE_PURPOSE_MAX_CHARS = 240
 
@@ -13,14 +19,33 @@ export type PelagoApprovalNotice = {
   deciderName?: string
   /** Plain-language explanation of why the command is needed, written by the employee. */
   purpose?: string
+  /** Host-inferred boundary crossed by the request (shared with approval sheet). */
+  boundary?: PelagoApprovalBoundary
+  /** Short human-readable boundary target (repo, folder, domain, package). */
+  boundaryTarget?: string
+  /** Structured crossing detail used to render the exact same plain-language copy as the approval sheet. */
+  boundaryDetail?: PelagoApprovalBoundaryDetail
 }
+
+export const PelagoApprovalNoticeBoundaryDetailSchema = lazyZodSchema(() =>
+  z.object({
+    actionKind: z.enum(PELAGO_BOUNDARY_ACTION_KINDS),
+    target: z.string().min(1).max(PELAGO_APPROVAL_NOTICE_PURPOSE_MAX_CHARS).optional(),
+    branch: z.string().min(1).max(120).optional(),
+    fileCount: z.number().int().positive().optional(),
+    detail: z.string().min(1).max(PELAGO_APPROVAL_NOTICE_PURPOSE_MAX_CHARS).optional()
+  })
+)
 
 export const PelagoApprovalNoticeSchema = lazyZodSchema(() =>
   z.object({
     proposalId: z.string().min(1),
     state: z.enum(['waiting', 'approved', 'rejected']),
     deciderName: z.string().min(1).optional(),
-    purpose: z.string().min(1).max(PELAGO_APPROVAL_NOTICE_PURPOSE_MAX_CHARS).optional()
+    purpose: z.string().min(1).max(PELAGO_APPROVAL_NOTICE_PURPOSE_MAX_CHARS).optional(),
+    boundary: z.enum(PELAGO_APPROVAL_BOUNDARIES).optional(),
+    boundaryTarget: z.string().min(1).max(PELAGO_APPROVAL_NOTICE_PURPOSE_MAX_CHARS).optional(),
+    boundaryDetail: PelagoApprovalNoticeBoundaryDetailSchema.optional()
   })
 )
 

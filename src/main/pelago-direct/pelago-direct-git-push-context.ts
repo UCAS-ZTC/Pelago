@@ -3,6 +3,12 @@ import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
+import {
+  extractShellGitPushTargetDir,
+  isRealPathInsideWritableFoldersSync
+} from './pelago-direct-git-push-dir'
+import type { DirectReadScope } from './pelago-direct-plain-read'
+import { safeReadOnlyGitConfigPrefix } from './pelago-direct-readonly-git-argv'
 
 const execFileAsync = promisify(execFile)
 const MAX_GIT_PARENT_WALK = 8
@@ -149,11 +155,15 @@ async function readHeadBranch(gitDir: string): Promise<string | undefined> {
 }
 
 async function countUnpushedFiles(repoRoot: string): Promise<number | undefined> {
-  const out = await execFileAsync('git', ['diff', '--name-only', '@{u}..HEAD'], {
-    cwd: repoRoot,
-    timeout: GIT_DIFF_TIMEOUT_MS,
-    windowsHide: true
-  }).catch(() => null)
+  const out = await execFileAsync(
+    'git',
+    [...safeReadOnlyGitConfigPrefix(), 'diff', '--no-ext-diff', '--no-textconv', '--name-only', '@{u}..HEAD'],
+    {
+      cwd: repoRoot,
+      timeout: GIT_DIFF_TIMEOUT_MS,
+      windowsHide: true
+    }
+  ).catch(() => null)
   if (!out?.stdout) {
     return undefined
   }
@@ -167,14 +177,34 @@ async function countUnpushedFiles(repoRoot: string): Promise<number | undefined>
 /** Resolves local git remote URLs, config redirects, active branch + upstream, and unpushed file count. */
 export async function resolveGitPushRepoContext(
   launchDirectory: string | undefined,
-  cwd?: string
+  cwd?: string,
+  options?: { command?: string; scope?: DirectReadScope }
 ): Promise<GitPushRepoContext | null> {
   if (!launchDirectory) {
     return null
   }
-  const startDir = cwd?.trim() ? resolve(launchDirectory, cwd.trim()) : launchDirectory
+  const effectiveScope: DirectReadScope = options?.scope ?? { launchDirectory }
+  let startDir = cwd?.trim() ? resolve(launchDirectory, cwd.trim()) : launchDirectory
+  let requiresWritableCheck = false
+  if (options?.command) {
+    const extracted = extractShellGitPushTargetDir(options.command, launchDirectory, cwd)
+    if (extracted?.explicit) {
+      if (extracted.ambiguous) {
+        return null
+      }
+      const checked = isRealPathInsideWritableFoldersSync(extracted.targetDir, effectiveScope)
+      if (!checked.ok) {
+        return null
+      }
+      startDir = checked.realDir
+      requiresWritableCheck = true
+    }
+  }
   const found = await resolveGitDir(startDir).catch(() => null)
   if (!found) {
+    return null
+  }
+  if (requiresWritableCheck && !isRealPathInsideWritableFoldersSync(found.repoRoot, effectiveScope).ok) {
     return null
   }
   const [configText, currentBranch, unpushedFileCount] = await Promise.all([

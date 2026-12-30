@@ -45,7 +45,7 @@ export type PlainLookScope = DirectReadScope & {
 }
 
 const TOOL_BY_COMMAND: ReadonlyMap<string, DirectFileReadTool> = new Map([
-  ...['ls', 'dir', 'gci', 'get-childitem', 'tree', 'gi', 'get-item', 'test-path'].map(
+  ...['ls', 'dir', 'gci', 'get-childitem', 'tree', 'gi', 'get-item', 'test-path', 'resolve-path'].map(
     (name) => [name, 'list_files'] as const
   ),
   ...['cat', 'type', 'gc', 'get-content', 'format-hex', 'head', 'tail'].map(
@@ -97,7 +97,8 @@ export function directFileToolForReadCommand(
   if (!tokens || !tool) {
     return null
   }
-  const allowFiles = tool === 'read_file' || name === 'test-path' || name === 'gi' || name === 'get-item'
+  const allowFiles =
+    tool === 'read_file' || name === 'test-path' || name === 'resolve-path' || name === 'gi' || name === 'get-item'
   const fileScope: DirectReadScope | null =
     allowFiles && (options?.readonlyAllowedFiles?.length || options?.scope?.readonlyAllowedFiles?.length)
       ? {

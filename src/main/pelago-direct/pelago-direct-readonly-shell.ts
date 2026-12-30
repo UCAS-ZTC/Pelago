@@ -28,6 +28,7 @@ import {
   buildSafeReadOnlyGitArgvFromParsed,
   safeReadOnlyGitConfigPrefix
 } from './pelago-direct-readonly-git-argv'
+import { isSafeReadOnlyGetCommand } from './pelago-direct-readonly-ps'
 
 export { READONLY_GIT_NEGATIVE_PATHSPECS, safeReadOnlyGitConfigPrefix }
 
@@ -290,6 +291,9 @@ export function isStrictReadOnlyShellCommand(
         tokens.slice(1).every((t) => t.wasQuoted || (!/^@[A-Za-z_]/.test(t.text) && t.text !== '--%'))
       )
     }
+  }
+  if (isSafeReadOnlyGetCommand(trimmed, options?.actsForOwner !== false)) {
+    return true
   }
   return parseStrictReadOnlyGitCommand(trimmed, options) !== null
 }

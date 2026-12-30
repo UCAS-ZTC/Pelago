@@ -31,6 +31,7 @@ import {
   type EmployeeActionResult
 } from './employee-action'
 import {
+  askAsIsFallbackMcpMeta,
   buildAskAsIsProposal,
   describeAskAsIsAction,
   resolveAskAsIsExternalReadGrant
@@ -42,6 +43,7 @@ import {
 } from './employee-action-external-writes'
 import { checkVerdictPlaces } from './employee-action-places'
 import { createEmployeeActionRecord, type RecordedCall } from './employee-action-record'
+import { resolveGitContentVerdicts } from './employee-git-readonly-preflight'
 import {
   type EmployeeActionVerdict,
   type EmployeeToolCall,
@@ -106,19 +108,7 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
       actorBotId: ctx.botId,
       decision,
       governancePolicy,
-      mcpMeta: server
-        ? {
-            qualifiedName: call.tool,
-            serverName: server,
-            serverDigest: '',
-            rawToolName: call.tool,
-            displayToolName: call.tool,
-            description: '',
-            readOnlyHint: false,
-            destructiveHint: true,
-            irTool: { name: call.tool, description: '', inputSchema: { type: 'object' } }
-          }
-        : undefined,
+      mcpMeta: askAsIsFallbackMcpMeta(server, call.tool),
       resolvedFile: null,
       preApprovalSnap: null,
       preGitCheck: null,
@@ -212,13 +202,16 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
       ports.installedTool(employee, name).catch(() => null)
     )
     externalReads.rememberResolved(request, action)
-    const verdicts = judgeEmployeeAction(action, {
-      ...ctx,
-      governancePolicy,
-      isIsolatedStep: employee.isIsolatedStep,
-      engine: request.engine,
-      generation: request.generation
-    })
+    const verdicts = await resolveGitContentVerdicts(
+      judgeEmployeeAction(action, {
+        ...ctx,
+        governancePolicy,
+        isIsolatedStep: employee.isIsolatedStep,
+        engine: request.engine,
+        generation: request.generation
+      }),
+      ctx
+    )
     const refused = verdicts.find((verdict) => verdict.answer === 'refuse')
     if (refused?.answer === 'refuse') {
       return refuse(refused.reason)

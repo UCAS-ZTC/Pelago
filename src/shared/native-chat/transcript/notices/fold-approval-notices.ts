@@ -4,7 +4,10 @@
 import type { PelagoApprovalNotice } from '../../../agent-session/journal/pelago-approval-notice'
 import type { NativeChatMessage, NativeChatTextBlock } from '../../native-chat-types'
 
-type ApprovalOutcome = Pick<PelagoApprovalNotice, 'state' | 'deciderName' | 'purpose'>
+type ApprovalOutcome = Pick<
+  PelagoApprovalNotice,
+  'state' | 'deciderName' | 'purpose' | 'boundary' | 'boundaryTarget' | 'boundaryDetail'
+>
 
 function approvalNoticeBlock(message: NativeChatMessage): NativeChatTextBlock | undefined {
   if (message.role !== 'system') {
@@ -28,8 +31,11 @@ function applyOutcome(
   proposalId: string,
   outcome: ApprovalOutcome
 ): NativeChatMessage {
-  const existingPurpose = approvalNoticeBlock(message)?.approvalNotice?.purpose
-  const purpose = outcome.purpose ?? existingPurpose
+  const existing = approvalNoticeBlock(message)?.approvalNotice
+  const purpose = outcome.purpose ?? existing?.purpose
+  const boundary = outcome.boundary ?? existing?.boundary
+  const boundaryTarget = outcome.boundaryTarget ?? existing?.boundaryTarget
+  const boundaryDetail = outcome.boundaryDetail ?? existing?.boundaryDetail
   const cached = resolvedWaitingRows.get(message)
   const cachedNotice = cached ? approvalNoticeBlock(cached)?.approvalNotice : undefined
   if (
@@ -37,7 +43,10 @@ function applyOutcome(
     cachedNotice?.proposalId === proposalId &&
     cachedNotice.state === outcome.state &&
     cachedNotice.deciderName === outcome.deciderName &&
-    cachedNotice.purpose === purpose
+    cachedNotice.purpose === purpose &&
+    cachedNotice.boundary === boundary &&
+    cachedNotice.boundaryTarget === boundaryTarget &&
+    cachedNotice.boundaryDetail === boundaryDetail
   ) {
     return cached
   }
@@ -45,7 +54,10 @@ function applyOutcome(
     proposalId,
     state: outcome.state,
     ...(outcome.deciderName ? { deciderName: outcome.deciderName } : {}),
-    ...(purpose ? { purpose } : {})
+    ...(purpose ? { purpose } : {}),
+    ...(boundary ? { boundary } : {}),
+    ...(boundaryTarget ? { boundaryTarget } : {}),
+    ...(boundaryDetail ? { boundaryDetail } : {})
   }
   const next: NativeChatMessage = {
     ...message,
@@ -74,7 +86,10 @@ export function foldApprovalNotices(messages: NativeChatMessage[]): NativeChatMe
       outcomes.set(notice.proposalId, {
         state: notice.state,
         ...(notice.deciderName ? { deciderName: notice.deciderName } : {}),
-        ...(notice.purpose ? { purpose: notice.purpose } : {})
+        ...(notice.purpose ? { purpose: notice.purpose } : {}),
+        ...(notice.boundary ? { boundary: notice.boundary } : {}),
+        ...(notice.boundaryTarget ? { boundaryTarget: notice.boundaryTarget } : {}),
+        ...(notice.boundaryDetail ? { boundaryDetail: notice.boundaryDetail } : {})
       })
     }
   }

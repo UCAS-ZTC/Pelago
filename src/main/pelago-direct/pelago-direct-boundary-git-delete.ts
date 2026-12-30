@@ -1,5 +1,5 @@
 // Pure git-push and destructive-delete destination parsers for host boundary classification.
-import { posix } from 'node:path'
+import { basename, posix, resolve } from 'node:path'
 import type {
   PelagoApprovalBoundary,
   PelagoBoundaryActionKind
@@ -7,6 +7,16 @@ import type {
 import type { OwnerSaidSoDestinationTarget } from '../bots/pelago-org/pelago-owner-said-so-rules'
 import type { ShellCommand } from './pelago-direct-command-words'
 import type { GitPushRepoContext } from './pelago-direct-git-push-context'
+import {
+  applyChainedDirs,
+  extractGitDashCDirs,
+  isRealPathInsideWritableFoldersSync,
+  parseLocalRemoteInfo,
+  parseRepoUrlInfo
+} from './pelago-direct-git-push-dir'
+import type { DirectReadScope } from './pelago-direct-plain-read'
+
+export { parseRepoUrlInfo }
 
 export type ParsedGitPushInfo = {
   remote: string
@@ -44,10 +54,6 @@ export type ParsedCommandTarget = {
 }
 
 const DYNAMIC_TOKEN_RE = /[$%`*?[\]{}()<>]/
-const GIT_GLOBAL_OPTS_WITH_VAL = new Set([
-  '-c', '-C', '--git-dir', '--work-tree', '--namespace', '--config-env', '--attr-source', '--super-prefix'
-])
-const GIT_CONTEXT_OVERRIDE_RE = /^(?:-[cC](?:.*)?|--(?:git-dir|work-tree|config-env)(?:=.*)?)$/
 const GIT_PUSH_OPTS_WITH_VAL = new Set(['--repo', '--receive-pack', '--exec', '-o', '--push-option'])
 
 export function hasDynamicShellToken(value: string): boolean {
@@ -82,25 +88,10 @@ export function isPathInsideWorkspace(normPath: string, launchDirectory?: string
   return normPath === base || normPath.startsWith(`${base}/`)
 }
 
-export function parseRepoUrlInfo(rawUrl: string): { host: string; slug: string; display: string } | null {
-  const trimmed = rawUrl.trim().replace(/\.git$/i, '')
-  const ssh = /^(?:git@|ssh:\/\/git@)([^:/]+)[:/](.+)$/i.exec(trimmed)
-  if (ssh?.[1] && ssh[2]) {
-    const host = ssh[1].toLowerCase()
-    const slug = ssh[2].replace(/^\/+|\/+$/g, '')
-    return { host, slug, display: host === 'github.com' ? `GitHub ${slug}` : `${host}/${slug}` }
-  }
-  try {
-    const u = new URL(trimmed)
-    const host = u.hostname.toLowerCase()
-    const slug = u.pathname.replace(/^\/+|\/+$/g, '')
-    if (!host || !slug) {
-      return null
-    }
-    return { host, slug, display: host === 'github.com' ? `GitHub ${slug}` : `${host}/${slug}` }
-  } catch {
-    return null
-  }
+export type GitPushParseOptions = {
+  scope?: DirectReadScope
+  cdUsed?: boolean
+  cdAmbiguous?: boolean
 }
 
 /** Parses `git push ...` with strict branch-scoped keys, context-override isolation, and single-default verification. */
@@ -108,23 +99,30 @@ export function parseGitPushCommand(
   cmd: ShellCommand,
   gitContext?: GitPushRepoContext | null,
   launchDirectory?: string,
-  cwd?: string
+  cwd?: string,
+  options?: GitPushParseOptions
 ): ParsedGitPushInfo | null {
   if (cmd.program !== 'git') {
     return null
   }
-  let idx = 0
+  const globalFlags = extractGitDashCDirs(cmd.args)
+  const idx = globalFlags.subIndex
   let repoDir = cwd
-  let hasContextOverride = false
-  while (idx < cmd.args.length && cmd.args[idx]!.startsWith('-')) {
-    const flag = cmd.args[idx]!
-    if (GIT_CONTEXT_OVERRIDE_RE.test(flag)) {
+  let hasContextOverride = globalFlags.hasDisallowedOverride || globalFlags.hasDynamicDashC || Boolean(options?.cdAmbiguous)
+  if (globalFlags.dirs.length > 0 || options?.cdUsed) {
+    const baseDir = launchDirectory
+      ? (cwd?.trim() ? resolve(launchDirectory, cwd.trim()) : resolve(launchDirectory))
+      : (cwd?.trim() ? resolve(cwd.trim()) : '')
+    const resolvedTarget = baseDir ? applyChainedDirs(baseDir, globalFlags.dirs) : ''
+    const scope = options?.scope ?? (launchDirectory ? { launchDirectory } : undefined)
+    const dirCheck = resolvedTarget ? isRealPathInsideWritableFoldersSync(resolvedTarget, scope) : { ok: false as const }
+    const rootOk = !gitContext?.repoRoot || isRealPathInsideWritableFoldersSync(gitContext.repoRoot, scope).ok
+    if (dirCheck.ok && rootOk) {
+      repoDir = dirCheck.realDir
+    } else {
       hasContextOverride = true
+      repoDir = resolvedTarget || globalFlags.dirs.at(-1) || cwd
     }
-    if (flag === '-C' && cmd.args[idx + 1]) {
-      repoDir = cmd.args[idx + 1]
-    }
-    idx += GIT_GLOBAL_OPTS_WITH_VAL.has(flag) ? 2 : 1
   }
   const sub = (cmd.args[idx] ?? '').toLowerCase()
   let rest = cmd.args.slice(idx + 1)
@@ -231,13 +229,17 @@ export function parseGitPushCommand(
   const configuredUrl = !directUrlInfo ? gitContext?.remotes.get(remote) : undefined
   const configuredUrlInfo = configuredUrl ? parseRepoUrlInfo(configuredUrl) : null
   const urlInfo = directUrlInfo ?? configuredUrlInfo
-  const displayTarget = urlInfo ? urlInfo.display : remote
+  const localRemoteInfo = !urlInfo ? parseLocalRemoteInfo(configuredUrl ?? remote, gitContext?.repoRoot) : null
+  const displayTarget = urlInfo ? urlInfo.display : localRemoteInfo ? localRemoteInfo.display : remote
   const repoKey = gitContext?.repoRoot
     ? normalizeBoundaryPathKey(gitContext.repoRoot)
     : normalizeBoundaryPathKey(repoDir ?? '.', launchDirectory)
   const canonicalRepo = urlInfo
     ? `git:${urlInfo.host}/${urlInfo.slug.toLowerCase()}`
-    : `git:${repoKey}:${remote.toLowerCase()}`
+    : localRemoteInfo
+      ? `git:${localRemoteInfo.canonicalKey}`
+      : `git:${repoKey}:${remote.toLowerCase()}`
+  const localRepoName = gitContext?.repoRoot ? basename(gitContext.repoRoot) : ''
   // Direct URLs require full owner/repo or URL; short repo names and host aliases apply only to configured remotes.
   const hostShort =
     configuredUrlInfo?.host === 'github.com'
@@ -257,7 +259,11 @@ export function parseGitPushCommand(
               hostShort,
               configuredUrlInfo.display
             ]
-          : [])
+          : localRemoteInfo
+            ? [localRemoteInfo.folderName, localRepoName]
+            : localRepoName
+              ? [localRepoName]
+              : [])
       ].filter(Boolean)
   const requiredDestinations: readonly OwnerSaidSoDestinationTarget[] | undefined = directUrlInfo
     ? [{ primary: directUrlInfo.slug, aliases: [remote, `${directUrlInfo.host}/${directUrlInfo.slug}`] }]

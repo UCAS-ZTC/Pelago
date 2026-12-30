@@ -126,7 +126,7 @@ const ACTIONS: readonly Action[] = [
   command('git -C PROJECT status --short --branch', RUNS),
   command('git -C PROJECT log --oneline -5 --all 2>&1', RUNS),
   command('git -C PROJECT diff main...HEAD --stat', RUNS),
-  command('git -C PROJECT diff', RUNS, [['sheet', 'sheet', 'sheet'], GIT_CONTENT]),
+  command('git -C PROJECT diff', RUNS),
   command('git -C PROJECT show HEAD', RUNS, [['sheet', 'sheet', 'sheet'], GIT_CONTENT]),
   command('git -C PROJECT branch --list', RUNS),
   command('git -C PROJECT branch --merged main', RUNS),
@@ -146,7 +146,7 @@ const ACTIONS: readonly Action[] = [
   command('git -C PROJECT log --oneline -20 | Select-Object -First 5', REFUSED, [RUNS, CHAIN_REDIRECT]),
   command('gh pr list --state open 2>&1 || echo "No open PRs"', REFUSED, [RUNS, CHAIN_REDIRECT]),
   command('git -C PROJECT status; git -C PROJECT remote -v', REFUSED, [RUNS, CHAIN_REDIRECT]),
-  command('git -C PROJECT status; git -C PROJECT diff', REFUSED, [['sheet', 'sheet', 'sheet'], GIT_CONTENT]),
+  command('git -C PROJECT status; git -C PROJECT diff', REFUSED, [RUNS, CHAIN_REDIRECT]),
   // Read-only `gh` queries (allowed when company web access policy allows GitHub)
   command('gh pr list', RUNS),
   command('gh pr list --state open --limit 10', RUNS),

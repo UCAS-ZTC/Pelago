@@ -11,6 +11,7 @@ import {
   hasShortNameSegment,
   hasUnsafeWindowsSegment,
   isEmployeeHome,
+  isProtectedDirectRead,
   isProtectedPlace,
   pathMatchesAllowedFile
 } from './pelago-direct-plain-read'
@@ -149,14 +150,28 @@ export function isSensitiveOrOutsidePathText(
 
   if (isWinAbs || isPosixAbs) {
     const resolved = normPosixPath(slashed)
+    const matchedRoot = findMatchedRootFolder(resolved, allowed)
+    if (matchedRoot) {
+      const rel = resolved.slice(normPosixPath(matchedRoot).length).replace(/^\/+/, '')
+      if (!rel) { return false }
+      return options.writeOnly ? isProtectedPlace(resolved, scope) : isProtectedDirectRead(resolved, scope)
+    }
     if (isProtectedPlace(resolved, scope)) { return true }
     if (!options.writeOnly && pathMatchesAllowedFile(trimmed, scope) !== null) { return false }
-    return !isInsideAnyFolder(resolved, allowed)
+    return true
   }
   if (hasParentTraversal) {
     const resolved = normPosixPath(posix.join(normPosixPath(cwd || homeRoot || '.'), slashed))
-    if (isProtectedPlace(resolved, scope)) { return true }
-    if (isEmployeeHome(scope.launchDirectory) && !isInsideAnyFolder(resolved, allowed)) { return true }
+    const matchedRoot = findMatchedRootFolder(resolved, allowed)
+    if (matchedRoot) {
+      const rel = resolved.slice(normPosixPath(matchedRoot).length).replace(/^\/+/, '')
+      if (rel && (options.writeOnly ? isProtectedPlace(resolved, scope) : isProtectedDirectRead(resolved, scope))) {
+        return true
+      }
+    } else {
+      if (isProtectedPlace(resolved, scope)) { return true }
+      if (isEmployeeHome(scope.launchDirectory)) { return true }
+    }
   }
   if (options.strictPathArg && hasUnsafeWindowsSegment(slashed.replace(/^[a-z]:/i, ''))) { return true }
   if (isSensitiveWorkspaceSecretPath(slashed)) {

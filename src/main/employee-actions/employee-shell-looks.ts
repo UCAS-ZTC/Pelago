@@ -43,7 +43,11 @@ import {
   pathInFolders,
   resolveLookTarget
 } from './employee-shell-look-paths'
-import { extractLookPathWords, showsGitFileContents } from './employee-shell-look-switches'
+import {
+  extractLookPathWords,
+  showsGitFileContents,
+  withSafePsFilterPatterns
+} from './employee-shell-look-switches'
 import { searchedPlaces } from './employee-shell-searches'
 
 export { pathInFolders }
@@ -114,7 +118,7 @@ function lookPart(
       return { folder, paths: pyOpens }
     }
   }
-  const tokens = tokenizeStrictSingleCommand(withReadableDrivePaths(part)) ?? []
+  const tokens = tokenizeStrictSingleCommand(withReadableDrivePaths(withSafePsFilterPatterns(part))) ?? []
   const [first, ...rest] = tokens
   if (!first || first.wasQuoted) {
     return null

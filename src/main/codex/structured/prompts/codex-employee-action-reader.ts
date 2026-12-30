@@ -87,7 +87,16 @@ function commandAction(source: Fields, label: string): EmployeeAction {
     return unclear(label, command ?? source.reason)
   }
   const cwd = readString(source, 'cwd')
-  return { kind: 'command', command: innerCodexCommand(command), ...(cwd ? { cwd } : {}) }
+  const cleanedCommand = innerCodexCommand(command)
+  const rawPurpose =
+    readString(source, 'reason') ?? readString(source, 'description') ?? readString(source, 'purpose')
+  const purpose = rawPurpose && rawPurpose.trim() !== cleanedCommand.trim() ? rawPurpose.trim() : undefined
+  return {
+    kind: 'command',
+    command: cleanedCommand,
+    ...(cwd ? { cwd } : {}),
+    ...(purpose ? { purpose } : {})
+  }
 }
 
 function diffEmptiesExistingFile(diff: unknown): boolean {

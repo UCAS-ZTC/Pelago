@@ -448,7 +448,8 @@
         "openChat": "Open chat",
         "titleOne": "An approval is waiting for you",
         "titleMany": "{{total}} approvals are waiting for you",
-        "review": "Review"
+        "review": "Review",
+        "boundaryLine": "{{actor}}: {{crossing}}"
       },
       "approvalAsk": {
         "sensitive_read": "{{actor}} wants to read a protected file",
@@ -4781,7 +4782,13 @@
       "showApprovalCommand": "View command",
       "hideApprovalCommand": "Hide command",
       "streamCutRetry": "The model connection dropped in the middle of the reply; going on from there ({{attempt}}/{{total}}).",
-      "wentInCircles": "Stopped: the same thing was asked for again and again, and nothing new came of it."
+      "wentInCircles": "Stopped: the same thing was asked for again and again, and nothing new came of it.",
+      "waitingBoundaryNotice": "Waiting for your approval: {{summary}}",
+      "waitingManagerBoundaryNotice": "Waiting for {{name}} to approve: {{summary}}",
+      "approvedBoundaryNotice": "Approved: {{summary}}",
+      "rejectedBoundaryNotice": "Rejected: {{summary}}",
+      "managerApprovedBoundaryNotice": "{{name}} approved: {{summary}}",
+      "managerRejectedBoundaryNotice": "{{name}} rejected: {{summary}}"
     },
     "modelFabric": {
       "title": "Model Routing Center: your AI models",

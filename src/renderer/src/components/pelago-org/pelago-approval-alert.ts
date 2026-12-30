@@ -2,9 +2,16 @@
 // decided, seen on their own cards, or closed, or after a while, and comes back only when a new approval arrives.
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
+import { proposalActorWords } from '@/lib/pelago-memory-source'
 import { useAppStore } from '@/store'
 import type { UnifiedApprovalAsk } from '../../../../shared/approvals/unified-approval-ask'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import {
+  readPelagoApprovalBoundary,
+  readPelagoApprovalBoundaryDetail,
+  readPelagoApprovalBoundaryTarget
+} from '../../../../shared/ztc-bots/pelago-approval-boundary'
+import { formatBoundaryCrossing } from '../../../../shared/ztc-bots/pelago-approval-boundary-copy'
 import { parsePelagoApprovalPayload } from '../../../../shared/ztc-bots/pelago-approval-request-kind'
 import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import { approvalHeadline } from './pelago-approval-copy'
@@ -119,6 +126,26 @@ export function syncPelagoChatWaitAlert(
   )
 }
 
+function proposalAlertLine(proposal: PelagoGovernanceProposalRecord): string {
+  const payload = parsePelagoApprovalPayload(proposal.payloadJson)
+  const boundary = readPelagoApprovalBoundary(payload)
+  const detail = readPelagoApprovalBoundaryDetail(payload)
+  if (boundary || (detail && detail.actionKind !== 'workspace_work')) {
+    const crossing = formatBoundaryCrossing(
+      detail,
+      boundary,
+      readPelagoApprovalBoundaryTarget(payload),
+      translate
+    )
+    const actor = proposalActorWords(proposal.actorBotName)
+    return translate('ztc.org.approvalAlert.boundaryLine', '{{actor}}: {{crossing}}', {
+      actor,
+      crossing
+    })
+  }
+  return approvalHeadline(proposal, translate)
+}
+
 export function syncPelagoApprovalAlert(
   hostId: ExecutionHostId,
   proposals: readonly PelagoGovernanceProposalRecord[],
@@ -130,7 +157,7 @@ export function syncPelagoApprovalAlert(
       .map((proposal) => ({
         id: proposal.proposalId,
         createdAt: proposal.createdAt,
-        line: approvalHeadline(proposal, translate)
+        line: proposalAlertLine(proposal)
       }))
       .sort((a, b) => b.createdAt - a.createdAt),
     ...cliAsks.map((ask) => ({ id: ask.askId, line: ask.title }))

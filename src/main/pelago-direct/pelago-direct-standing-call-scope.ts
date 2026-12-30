@@ -63,7 +63,10 @@ export async function resolveOrRequestExecutionApproval(input: {
   const webFields = extractWebAccessProposalFields(call.name, parsedArgs)
   const gitContext =
     call.name === 'run_shell' && /\b(?:git|gh|glab)\b/i.test(shellCmd)
-      ? await resolveGitPushRepoContext(ctx.launchDirectory, input.shellCwd).catch(() => null)
+      ? await resolveGitPushRepoContext(ctx.launchDirectory, input.shellCwd, {
+          command: shellCmd,
+          scope: ctx
+        }).catch(() => null)
       : null
   const classified = classifyApprovalBoundary({
     inspectCommandScripts: inspectScriptsForSheet,

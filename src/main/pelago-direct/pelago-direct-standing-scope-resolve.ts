@@ -72,7 +72,10 @@ export async function resolveStandingCallScope(input: {
     input.cwd ?? (toolName === 'run_shell' ? readDirectArgStr(args, 'cwd') || undefined : undefined)
   const gitContext =
     toolName === 'run_shell' && /\b(?:git|gh|glab)\b/i.test(command)
-      ? await resolveGitPushRepoContext(ctx.launchDirectory, cwd).catch(() => null)
+      ? await resolveGitPushRepoContext(ctx.launchDirectory, cwd, {
+          command,
+          scope: ctx
+        }).catch(() => null)
       : null
   const classified = classifyApprovalBoundary({
     inspectCommandScripts: inspectScriptsForSheet,

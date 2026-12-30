@@ -1,4 +1,44 @@
 // Human-readable chat wait/outcome notice formatters for Pelago Direct execution approvals.
+import {
+  normalizePelagoApprovalNoticePurpose,
+  type PelagoApprovalNotice
+} from '../../shared/agent-session/journal/pelago-approval-notice'
+import type {
+  PelagoApprovalBoundary,
+  PelagoApprovalBoundaryDetail
+} from '../../shared/ztc-bots/pelago-approval-boundary'
+import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+
+/** Scrubs and normalizes optional purpose + boundary metadata carried on in-chat approval notices. */
+export function buildApprovalNoticeMetadata(input: {
+  purpose?: string
+  boundary?: PelagoApprovalBoundary
+  boundaryTarget?: string
+  boundaryDetail?: PelagoApprovalBoundaryDetail
+  extraSecrets?: readonly string[]
+}): Pick<PelagoApprovalNotice, 'purpose' | 'boundary' | 'boundaryTarget' | 'boundaryDetail'> {
+  const secrets = input.extraSecrets ?? []
+  const scrubShort = (raw: string | undefined): string | undefined =>
+    raw !== undefined ? normalizePelagoApprovalNoticePurpose(scrubDirectToolText(raw, secrets)) : undefined
+  const purpose = scrubShort(input.purpose)
+  const boundaryTarget = scrubShort(input.boundaryTarget)
+  const rawDetail = input.boundaryDetail
+  const boundaryDetail: PelagoApprovalBoundaryDetail | undefined = rawDetail
+    ? {
+        actionKind: rawDetail.actionKind,
+        ...(scrubShort(rawDetail.target) ? { target: scrubShort(rawDetail.target) } : {}),
+        ...(rawDetail.branch ? { branch: rawDetail.branch.slice(0, 120) } : {}),
+        ...(rawDetail.fileCount ? { fileCount: rawDetail.fileCount } : {}),
+        ...(scrubShort(rawDetail.detail) ? { detail: scrubShort(rawDetail.detail) } : {})
+      }
+    : undefined
+  return {
+    ...(purpose ? { purpose } : {}),
+    ...(input.boundary ? { boundary: input.boundary } : {}),
+    ...(boundaryTarget ? { boundaryTarget } : {}),
+    ...(boundaryDetail ? { boundaryDetail } : {})
+  }
+}
 
 /** The chat's line while a manager is asked; the app reads it back in the user's language. */
 export function managerWaitNotice(

@@ -29,11 +29,11 @@ export function PelagoApprovalFourLines({
       <SheetLine label={lines.crossingLabel}>
         <span className="font-medium text-foreground">{lines.crossing}</span>
       </SheetLine>
-      <SheetLine label={lines.reasonLabel}>
-        <span className={lines.hasEmployeeReason ? 'text-foreground' : 'text-muted-foreground'}>
-          {lines.reason}
-        </span>
-      </SheetLine>
+      {lines.hasEmployeeReason ? (
+        <SheetLine label={lines.reasonLabel}>
+          <span className="text-foreground">{lines.reason}</span>
+        </SheetLine>
+      ) : null}
       {managerNote ? (
         <SheetLine label={t('ztc.org.approvalField.manager', 'Manager')}>{managerNote}</SheetLine>
       ) : null}

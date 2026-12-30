@@ -64,7 +64,10 @@ function jobLabel(label: string): string {
 export function localizePelagoDirectTurnNotice(
   text: string,
   t: Translate,
-  approvalNotice?: Pick<PelagoApprovalNotice, 'state' | 'deciderName' | 'purpose'>
+  approvalNotice?: Pick<
+    PelagoApprovalNotice,
+    'state' | 'deciderName' | 'purpose' | 'boundary' | 'boundaryTarget' | 'boundaryDetail'
+  >
 ): string {
   const trimmed = text.trim()
   if (trimmed === 'Checking if this model can read images...') {
