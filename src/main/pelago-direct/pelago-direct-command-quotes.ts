@@ -4,6 +4,55 @@ import { isSensitiveWorkspaceSecretPath } from './pelago-direct-tool-registry'
 const PS_FORBIDDEN_UNQUOTED_RE =
   /[;|&$\x60><(){}[\]~*?!^%'\u1680\u2000-\u200a\u2013-\u2015\u202f\u205f\u3000]/
 
+/** Characters permitted outside JSON string literals inside single-quoted JSON arguments. */
+const SAFE_JSON_OUTSIDE_STRINGS_RE = /^[\s{}[\]:,0-9.eE+\-truefalsn]$/
+
+/**
+ * True when the inner text of a single-quoted CLI argument is valid JSON (object or array) that
+ * stays quote-balanced and free of flag smuggling even if `cmd.exe` reparses `%*` (where `'` is
+ * literal and `"` toggles quoting) or Windows PowerShell 5.1 passes it on without its quotes. Rejects `\"` and `'` so quoting states can never desync.
+ */
+export function isSafeSingleQuotedJsonPayload(inner: string): boolean {
+  const trimmed = inner.trim()
+  if (
+    trimmed.length < 2 ||
+    !(
+      (trimmed.startsWith('[') && trimmed.endsWith(']')) ||
+      (trimmed.startsWith('{') && trimmed.endsWith('}'))
+    )
+  ) {
+    return false
+  }
+  if (/\\"|'/.test(inner)) {
+    return false
+  }
+  let inString = false
+  for (let i = 0; i < inner.length; i += 1) {
+    const ch = inner[i]!
+    if (ch === '"') {
+      inString = !inString
+      continue
+    }
+    if (!inString && !SAFE_JSON_OUTSIDE_STRINGS_RE.test(ch)) {
+      return false
+    }
+  }
+  if (inString) {
+    return false
+  }
+  // Windows PowerShell 5.1 drops the inner `"`: with any space outside the strings, every word of their text
+  // becomes an argument of its own (`{"a": "x --file y"}` arrives as `{a: x`, `--file`, `y}`).
+  if (inner.replace(/"/g, ' ').split(/\s+/).some((word) => /^(?:--|-[a-z]|@)/i.test(word))) {
+    return false
+  }
+  try {
+    const parsed: unknown = JSON.parse(trimmed)
+    return typeof parsed === 'object' && parsed !== null
+  } catch {
+    return false
+  }
+}
+
 /** An unquoted Windows drive or relative path of plain names, whole word or right after `=`. */
 const PLAIN_WINDOWS_PATH_RE =
   /^(?:[a-z]:(?:\\[\p{L}\p{N}._-]+)+|[\p{L}\p{N}_-]+(?:\\[\p{L}\p{N}._-]+)+)$/iu

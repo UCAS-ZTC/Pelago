@@ -1,5 +1,6 @@
 // `pelago bot item add --title X --description-file notes/x.md`: a longer text comes from a file. The command reads
 // that file itself, so it runs freely only when the file is an ordinary one of the employee's own.
+import { matchCatalogHostCommand } from './pelago-cli-host-command'
 import { matchGovernedCollabCommand } from './pelago-direct-bot-collab-commands'
 import { matchGovernedTokens, isSafeSingleGovernedBotCommand } from './pelago-direct-bot-report-command'
 import { parseGovernedTokens } from './pelago-direct-command-tokenizer'
@@ -63,6 +64,9 @@ export function isGovernedBotCommand(command: string, scope: DirectReadScope): b
   if (matchGovernedCollabCommand(command, scope, { includeOtherEngineOnly: false }) !== null) {
     return true
   }
+  if (matchCatalogHostCommand(command, scope) !== null) {
+    return true
+  }
   const toolFiles = employeeToolCommandFiles(command, scope)
   if (toolFiles !== undefined) {
     return toolFiles !== null
@@ -86,8 +90,10 @@ export async function textFileRefusal(
     ...scope,
     isBotSession: scope.isBotSession ?? scope.isBotHomeSession === true
   })
-  const collabOpens =
-    matchGovernedCollabCommand(command, scope, { includeOtherEngineOnly: false })?.opens ?? []
+  const collabOpens = [
+    ...(matchGovernedCollabCommand(command, scope, { includeOtherEngineOnly: false })?.opens ?? []),
+    ...(matchCatalogHostCommand(command, scope)?.opens ?? [])
+  ]
   const readPaths = [
     ...(ownTextFilesOf(command, scope) ?? []),
     ...collabOpens,

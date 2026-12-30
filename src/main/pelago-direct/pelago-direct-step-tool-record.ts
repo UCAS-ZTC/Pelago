@@ -63,7 +63,7 @@ function plainWords(text: string): string {
     .split('\n')
     .filter((line) => !/^\s*[<>]{3,}|untrusted/i.test(line))
     .join(' ')
-    .replace(/\[Orca: [^\]]*\]/g, ' ')
+    .replace(/\[(?:Orca|Pelago): [^\]]*\]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
 }

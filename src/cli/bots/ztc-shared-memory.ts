@@ -73,18 +73,26 @@ export const ZTC_BOT_SHARED_MEMORY_HANDLERS: Record<string, CommandHandler> = {
     }
     const selector = getOptionalStringFlag(flags, 'bot')
     const botId = selector ? (await findBot(client, selector)).id : undefined
-    const result = await callBots<{ forgot: boolean }>(client, 'bots.shared.memory.forget', {
+    const result = await callBots<{
+      forgot: boolean
+      pendingApproval?: boolean
+      proposal?: { proposalId: string }
+    }>(client, 'bots.shared.memory.forget', {
       ...pelagoCliBotCaller(),
       ...(botId ? { botId } : {}),
       fact
     })
-    if (!result.result.forgot) {
+    if (!result.result.pendingApproval && !result.result.forgot) {
       throw new RuntimeClientError(
         'invalid_argument',
         'No line in shared MEMORY.md states that fact.'
       )
     }
-    printResult(result, json, () => 'Forgot from shared memory.')
+    printResult(result, json, (value) =>
+      value.pendingApproval
+        ? `Queued shared memory removal for owner approval (${value.proposal?.proposalId ?? 'pending'}).`
+        : 'Forgot from shared memory.'
+    )
   },
   'bot shared-memory search': async ({ flags, client, json }) => {
     const query = getOptionalStringFlag(flags, 'query')?.trim()

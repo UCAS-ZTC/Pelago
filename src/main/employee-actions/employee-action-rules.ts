@@ -212,7 +212,9 @@ function judgeCommand(
     return [{ answer: 'refuse', reason: OWN_CLI_READ_REWRITE_REASON }]
   }
   const rewrite =
-    scope.governancePolicy === 'approval' ? null : botCommandRewriteReason(command, scope)
+    scope.governancePolicy === 'approval'
+      ? null
+      : botCommandRewriteReason(command, scope, { onOtherEngine: true })
   if (rewrite) {
     return [{ answer: 'refuse', reason: rewrite }]
   }
