@@ -20,6 +20,7 @@ import {
   hasPolicyInDepartmentLineage
 } from '../../../bots/pelago-org/pelago-department-policy-guard'
 import { decideAndApplyPelagoProposal } from '../../../bots/pelago-org/pelago-proposal-decision'
+import { enrichDelegationsWithLiveProgress } from '../../../bots/pelago-org/pelago-delegation-live-progress'
 import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import {
   sanitizeOrgStateAuditsForRestrictedCaller,
@@ -63,19 +64,38 @@ export const PELAGO_ORG_METHODS = [
     params: PelagoOrgStateParams,
     handler: async (params, context) => {
       const bots = context.runtime.bots.list()
-      const [defaults, pendingProposals, managerApprovals, recentAudits, delegations, departments, groupMeta] =
-        await Promise.all([
-          readZtcSharedDefaults(),
-          context.runtime.pelagoOrg.listOwnerProposals(50),
-          context.runtime.pelagoOrg.listManagerProposals(),
-          context.runtime.pelagoOrg.listAudits(params.auditLimit ?? 40),
-          context.runtime.pelagoOrg.listDelegations({
-            activeOnly: params.includeSettledDelegations ? false : undefined,
-            limit: params.delegationLimit ?? 60
-          }),
-          context.runtime.pelagoOrg.listDepartments(),
-          context.runtime.pelagoOrg.listGroupMeta()
-        ])
+      const [
+        defaults,
+        pendingProposals,
+        managerApprovals,
+        recentAudits,
+        delegations,
+        departments,
+        groupMeta,
+        automationNeedsOwner,
+        pendingDelegationQuestions
+      ] = await Promise.all([
+        readZtcSharedDefaults(),
+        context.runtime.pelagoOrg.listOwnerProposals(50),
+        context.runtime.pelagoOrg.listManagerProposals(),
+        context.runtime.pelagoOrg.listAudits(params.auditLimit ?? 40),
+        context.runtime.pelagoOrg.listDelegations({
+          activeOnly: params.includeSettledDelegations ? false : undefined,
+          limit: params.delegationLimit ?? 60
+        }),
+        context.runtime.pelagoOrg.listDepartments(),
+        context.runtime.pelagoOrg.listGroupMeta(),
+        context.runtime.pelagoOrg.automationGuards?.listActiveNeedsOwner() ?? Promise.resolve([]),
+        context.runtime.pelagoOrg.listDelegationQuestions?.({
+          openOnly: true,
+          ownerOnly: true,
+          limit: 50
+        }) ?? Promise.resolve([])
+      ])
+      const enrichedDelegations = await enrichDelegationsWithLiveProgress(
+        context.runtime,
+        delegations
+      ).catch(() => delegations)
       const isUntrustedCaller = !context.caller || Boolean(context.plugin)
       const isRestrictedCaller =
         isUntrustedCaller ||
@@ -114,8 +134,10 @@ export const PELAGO_ORG_METHODS = [
         /** Requests a manager is asked about; the owner may still answer them first. */
         managerApprovals: isRestrictedCaller ? [] : managerApprovals,
         pendingExternalCliAsks,
+        automationNeedsOwner: isRestrictedCaller ? [] : automationNeedsOwner,
+        pendingDelegationQuestions: isRestrictedCaller ? [] : pendingDelegationQuestions,
         recentAudits: sanitizedAudits,
-        delegations,
+        delegations: enrichedDelegations,
         restartCheck: isRestrictedCaller ? null : getCachedPelagoRestartCheckReport(context.runtime)
       }
     }

@@ -4,6 +4,7 @@ import { useBots, useBotsEnabled } from '@/lib/bot-catalog'
 import { useAppStore } from '@/store/index'
 import { buildAutomationEditDraft } from './automation-edit-draft'
 import { AUTOMATION_DEFAULT_TIME, getDefaultWorktree } from './automation-draft-model'
+import { DEFAULT_AUTOMATION_LIMITS_DRAFT } from './automation-limits-draft'
 import { defaultTaskEmployee, employeeTarget } from './automation-employee-target'
 import type { AutomationTemplate } from './automation-templates'
 import { dispatchAutomationReread } from '../hosts/automation-row-action-dispatch'
@@ -76,7 +77,8 @@ export function useAutomationEditorActions({
       customSchedule: '',
       missedRunGraceMinutes: '720',
       savedSchedule: null,
-      scheduleWarning: null
+      scheduleWarning: null,
+      ...DEFAULT_AUTOMATION_LIMITS_DRAFT
     }
     // Most tasks are for an employee; a template about code still starts with a project.
     const employee = botsEnabled && (!template || template.forEmployee) ? defaultTaskEmployee(bots) : null

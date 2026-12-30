@@ -184,7 +184,7 @@ export const ZTC_EVENT_RULE_METHODS = [
       const gate = await authorizePelagoGovernance(context, { callerSessionId, botToken }, {
         action: 'event_rule.upsert',
         eventRoutes: ruleInput.routes,
-        ...(prev ? { existingEventRoutes: prev.routes } : {}),
+        ...(prev ? { existingEventRoutes: prev.routes, existingEventRuleCreatorBotId: prev.createdByBotId ?? null } : {}),
         ...(targetsShellPipeline ? { pipelineContainsShell: true } : {})
       })
       const warnings = await assertValidEventRuleWakeTargets(context.runtime, ruleInput.routes)
@@ -200,7 +200,10 @@ export const ZTC_EVENT_RULE_METHODS = [
         })
         return { rule: prev, pendingApproval: true, proposal, cooldownMs, ...extra }
       }
-      const rule = await context.runtime.ztcEvents.engine.upsertRule(ruleInput)
+      const rule = await context.runtime.ztcEvents.engine.upsertRule({
+        ...ruleInput,
+        ...(!prev && gate.actorKind === 'bot' ? { createdByBotId: gate.actorBot.id } : {})
+      })
       if (gate.actorKind === 'bot') {
         await queueOrAuditRule(context, gate, 'event_rule.upsert', {
           targetId: rule.id,
@@ -227,6 +230,7 @@ export const ZTC_EVENT_RULE_METHODS = [
       const gate = await authorizePelagoGovernance(context, params, {
         action: 'event_rule.toggle',
         eventRoutes: prev?.routes,
+        ...(prev ? { existingEventRuleCreatorBotId: prev.createdByBotId ?? null } : {}),
         ...(targetsShellPipeline ? { pipelineContainsShell: true } : {})
       })
       if (gate.verdict === 'propose') {
@@ -276,6 +280,7 @@ export const ZTC_EVENT_RULE_METHODS = [
       const gate = await authorizePelagoGovernance(context, params, {
         action: 'event_rule.delete',
         eventRoutes: prev?.routes,
+        ...(prev ? { existingEventRuleCreatorBotId: prev.createdByBotId ?? null } : {}),
         ...(targetsShellPipeline ? { pipelineContainsShell: true } : {})
       })
       if (gate.verdict === 'propose') {

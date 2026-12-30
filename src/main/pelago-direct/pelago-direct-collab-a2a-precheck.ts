@@ -2,6 +2,7 @@
 import type { PelagoA2aPeerConfig } from '../../shared/pelago-a2a/pelago-a2a-contract'
 import { hasForbiddenJsonKey } from '../../shared/ztc-events/ztc-json-path-evaluator'
 import { scrubA2aOutboundText } from '../pelago-a2a/pelago-a2a-card-projector'
+import { hasMatterOutsideToolGrant } from '../bots/pelago-org/pelago-matter-request-grants'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { collectActiveModelFabricVaultSecrets } from './pelago-direct-model-catalog'
 import { containsOutboundSecret } from './pelago-direct-web-fetch-client'
@@ -236,7 +237,14 @@ export async function precheckCollabA2aDelegate(args: {
       reason: `Unknown A2A peer "${peerId}". Call a2a_list_peers to inspect owner-registered peers.`
     }
   }
-  if (!peer.enabled) {
+  if (
+    !peer.enabled &&
+    !hasMatterOutsideToolGrant({
+      sessionId: args.sessionId,
+      targetKind: 'tool_a2a',
+      canonicalTarget: peer.peerId
+    })
+  ) {
     return { ok: false, reason: `A2A peer "${peer.name}" (${peer.peerId}) is currently disabled.` }
   }
   const cachedSkills = peer.cachedCard?.skills ?? []

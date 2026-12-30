@@ -1,6 +1,7 @@
 // Engine dependency builder and event-bus turn adapter for PelagoPipelinesHost.
 import { effectiveBotAuthority } from '../../../shared/ztc-bots/pelago-org-authority'
 import { resolveDynamicOrgBotTarget } from '../../../shared/ztc-bots/pelago-org-tree'
+import { isRuntimeEmergencyStopped } from '../../automations/emergency-stop/automation-emergency-stop-gate'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { runtimeBotChats } from '../bot-chat-session'
 import { readZtcSharedDefaults } from '../ztc-shared/ztc-shared-defaults-and-skills'
@@ -73,7 +74,17 @@ export function buildPelagoPipelineEngineDeps(args: {
     applySinks: (ctx, node, evalRoot, stepArtifactIds, stepVerification) =>
       applyHostPipelineSinks(args.runtime(), ctx, node, evalRoot, stepArtifactIds, stepVerification),
     emitEvent: (ev) => args.runtime().ztcEvents.engine.emit(ev),
-    onRunSettled: (run) => args.runtime().ztcEvents.onPipelineRunSettled(run),
+    onRunSettled: (run) => {
+      void args
+        .runtime()
+        .pelagoOrg?.supervisor?.closePipelineQuestions(
+          run.runId,
+          run.status === 'canceled' ? 'canceled' : 'closed',
+          'pipeline_settled'
+        )
+        .catch(() => undefined)
+      return args.runtime().ztcEvents.onPipelineRunSettled(run)
+    },
     onRunEnded: (run) => reportWorkflowRun(args.runtime(), run),
     callsOfStep,
     canBotInvokePrivilegedPipeline: async (botId, scope) => {
@@ -140,6 +151,7 @@ export function buildPelagoPipelineEngineDeps(args: {
       return `Escalated to ${bot.name} (${delivered.sessionId})`
     },
     onApprovalTimeoutScheduled: args.onApprovalTimeoutScheduled,
+    isEmergencyStopped: () => isRuntimeEmergencyStopped(args.runtime()),
     notifyChanged: args.notifyChanged
   }
 }
@@ -185,6 +197,7 @@ export function forwardBotTurnEventToPipelineEngine(
           : undefined
   engine.onSessionTurnSettled({
     sessionId,
+    ...(typeof envelope.payload.turnId === 'string' ? { turnId: envelope.payload.turnId } : {}),
     ok,
     text,
     structuredResult: extractStructuredTurnResult(envelope.result),

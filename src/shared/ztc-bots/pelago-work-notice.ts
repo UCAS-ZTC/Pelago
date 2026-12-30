@@ -15,12 +15,19 @@ import {
 import { readApprovalNotice } from './pelago-approval-notice-text'
 import { readDelegationNotice } from './pelago-delegation-notice-text'
 import { nextFence, type PelagoNoticeText, quotedCode, readFence } from './pelago-notice-text'
+import {
+  MODEL_SUBRUN_UPDATE_SOURCE,
+  readModelSubrunNotice
+} from './pelago-subrun-notice-text'
+
+export { MODEL_SUBRUN_UPDATE_SOURCE }
 
 /** What the host writes as `memorySource` on these messages; no client can send one. */
 export const DELEGATION_UPDATE_SOURCE = 'Delegation update'
 export const DELEGATION_DISPATCH_SOURCE = 'Delegation dispatch'
 export const PR_CHECK_FIX_SOURCE = 'PR CI auto-fix'
 export const APPROVAL_REQUEST_SOURCE = 'Approval request'
+export const AUTOMATION_OUTCOME_FOLLOWUP_SOURCE = 'Automation outcome check'
 const PIPELINE_SOURCE_RE = /^SOP Pipeline "(.*)"$/
 
 export const pipelineStepSource = (pipelineName: string): string =>
@@ -45,7 +52,14 @@ export type PelagoWorkNoticeKind =
 /** The heading a row of that kind takes. */
 export type PelagoWorkHeading = `work-${PelagoWorkNoticeKind}`
 
-export type PelagoWorkNoticeOrigin = 'delegation' | 'pipeline' | 'check' | 'event' | 'approval'
+export type PelagoWorkNoticeOrigin =
+  | 'delegation'
+  | 'pipeline'
+  | 'check'
+  | 'event'
+  | 'approval'
+  | 'outcome'
+  | 'subrun'
 
 /** What the view keeps on a message's source; its words are read from the message's own text. */
 export type PelagoWorkNoticeMark = Readonly<{
@@ -82,6 +96,12 @@ function originOf(body: NoticeBody): PelagoWorkNoticeOrigin | null {
   }
   if (memorySource === APPROVAL_REQUEST_SOURCE) {
     return 'approval'
+  }
+  if (memorySource === AUTOMATION_OUTCOME_FOLLOWUP_SOURCE) {
+    return 'outcome'
+  }
+  if (memorySource === MODEL_SUBRUN_UPDATE_SOURCE) {
+    return 'subrun'
   }
   return PIPELINE_SOURCE_RE.test(memorySource) ? 'pipeline' : null
 }
@@ -158,6 +178,10 @@ function readNotice(text: string, origin: PelagoWorkNoticeOrigin): PelagoNoticeT
       return readCheckNotice(text)
     case 'approval':
       return readApprovalNotice(text)
+    case 'outcome':
+      return { kind: 'update', names: [], text }
+    case 'subrun':
+      return readModelSubrunNotice(text)
     case 'pipeline':
       return null
   }
@@ -215,7 +239,13 @@ export function pelagoWorkNotice(
   if (!notice) {
     return origin === 'event'
       ? undefined
-      : { mark: { kind: origin === 'delegation' ? 'update' : origin, origin }, senders: [] }
+      : {
+          mark: {
+            kind: origin === 'delegation' || origin === 'subrun' || origin === 'outcome' ? 'update' : origin,
+            origin
+          },
+          senders: []
+        }
   }
   return {
     mark: { kind: notice.kind, origin },
@@ -241,7 +271,7 @@ const NO_REPORT_KINDS: ReadonlySet<PelagoWorkNoticeKind> = new Set(['assigned', 
  *  Null for a task, a rework or a request between employees, and for everyone else's messages. */
 export function pelagoWorkReportLine(body: NoticeBody): string | null {
   const work = pelagoWorkNotice(body)
-  if (!work || NO_REPORT_KINDS.has(work.mark.kind)) {
+  if (!work || NO_REPORT_KINDS.has(work.mark.kind) || work.mark.origin === 'outcome') {
     return null
   }
   const raw = textOf(body.blocks)

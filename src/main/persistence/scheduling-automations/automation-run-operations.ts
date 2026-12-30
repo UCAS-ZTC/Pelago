@@ -9,7 +9,12 @@ import {
   type ReadonlyAutomationRun
 } from '../../../shared/automations/history/automation-run'
 import { markAutomationRunResultIgnored } from './automation-run-ignored-results'
-import { guardAutomationRunUpdate, resultErrorCodeFields } from './automation-run-update-guard'
+import { mergeAutomationRunOutcomeFields } from './automation-run-outcome-fields'
+import {
+  guardAutomationRunUpdate,
+  isProtectedLimitFailure,
+  resultErrorCodeFields
+} from './automation-run-update-guard'
 import { normalizeSetupSkippedContent } from './automation-setup-skipped-content'
 import { invalidateLocalWorktreeMetadataPruneInputsForOwners } from '../../workspaces/catalog/local-worktree-metadata-prune-gate'
 import type { Automation } from '../../../shared/automations/automation-definition'
@@ -23,8 +28,6 @@ import {
   compareAutomationRunsNewestFirst,
   paginateAutomationRuns
 } from '../../../shared/automations/history/automation-run-cursor'
-import type { HostWorktreeTarget } from '../../../shared/worktree/host-qualified-identity'
-import { parseWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 import { foldOccurrence, touchAutomation } from './automation-run-occurrence-folding'
 import {
   normalizeAutomationPrecheckResult,
@@ -36,7 +39,6 @@ import {
 
 import {
   computeCreatedAutomationRunDelta,
-  computeUpdatedRunsDelta,
   replaceAutomationRunById,
   type AutomationRunsDelta
 } from '../loading-store/automation-state/automation-runs-change-tracker'
@@ -94,6 +96,22 @@ export function listAutomationRunsPage(
   return paginateAutomationRuns(listAutomationRuns(state, automationId), limit, cursor)
 }
 
+const DEFERRED_GUARD_SKIP_CODES = new Set([
+  'needsOwnerPausedToday',
+  'botPausedToday',
+  'dailyCostCapReached',
+  'guardStateUnavailable',
+  'costLedgerUnavailable',
+  'emergencyStop',
+  'emergencyStopUnreadable'
+])
+
+export type CreateAutomationRunMeta = {
+  trial?: true
+  trialKind?: 'new' | 'edit'
+  earlierMissedCount?: number
+}
+
 export function createAutomationRun(
   operations: AutomationRunOperations,
   automation: Automation,
@@ -101,14 +119,24 @@ export function createAutomationRun(
   trigger: AutomationRunTrigger = 'scheduled',
   event?: AutomationRunEvent,
   // Chosen ahead when something must name the run before it exists.
-  id: string = randomUUID()
+  id: string = randomUUID(),
+  meta?: CreateAutomationRunMeta
 ): AutomationRun {
-  // An event run is keyed by its source event; others by their occurrence.
+  // An event run is keyed by its source event; others by their occurrence (trials never collide with scheduled slots).
+  // Deferred-guard skip rows must not block a subsequent replay run for the same event key.
   const existing = (operations.state.automationRuns ?? []).find(
     (run) =>
       run.automationId === automation.id &&
+      Boolean(run.trial) === Boolean(meta?.trial) &&
       (trigger === 'event'
-        ? run.trigger === 'event' && event !== undefined && runHasEvent(run, event.key)
+        ? run.trigger === 'event' &&
+          event !== undefined &&
+          runHasEvent(run, event.key) &&
+          !(
+            run.status === 'skipped_unavailable' &&
+            typeof run.errorCode === 'string' &&
+            DEFERRED_GUARD_SKIP_CODES.has(run.errorCode)
+          )
         : run.trigger !== 'event' && run.scheduledFor === scheduledFor)
   )
   if (existing) {
@@ -143,6 +171,11 @@ export function createAutomationRun(
     startedAt: null,
     dispatchedAt: null,
     createdAt: now,
+    ...(meta?.trial ? { trial: true as const } : {}),
+    ...(meta?.trialKind ? { trialKind: meta.trialKind } : {}),
+    ...(meta?.earlierMissedCount && meta.earlierMissedCount > 0
+      ? { earlierMissedCount: meta.earlierMissedCount }
+      : {}),
     ...(event ? { event } : {}),
     // Every event run names its source, even with no actor: a bot request it sends is marked as started by it.
     ...(event
@@ -243,9 +276,11 @@ export function updateAutomationRun(
       ? normalizeAutomationPrecheckResult(result.precheckResult)
       : normalizeAutomationPrecheckResult(current.precheckResult),
     usage: Object.hasOwn(result, 'usage') ? (result.usage ?? null) : (current.usage ?? null),
-    // Its other fields (terminal references, usage) still update; its outcome is the cancel.
+    // Its other fields (terminal references, usage) still update; its outcome stays locked on cancel/limit-stop.
     error:
-      previous.error === AUTOMATION_RUN_CANCELLED_ERROR ? previous.error : (result.error ?? null),
+      previous.error === AUTOMATION_RUN_CANCELLED_ERROR || isProtectedLimitFailure(previous)
+        ? previous.error
+        : (result.error ?? null),
     ...resultErrorCodeFields(result, previous),
     startedAt: current.startedAt ?? now,
     dispatchedAt:
@@ -261,7 +296,8 @@ export function updateAutomationRun(
           setupSkippedReason: result.setupSkippedReason,
           ...normalizeSetupSkippedContent(result.setupSkippedContent)
         }
-      : {})
+      : {}),
+    ...mergeAutomationRunOutcomeFields(current, result)
   }
   // A late same-status result (e.g. dispatch_failed after cancel) that changes no effective field must
   // not replace history, touch the automation, flush, or re-announce.
@@ -284,36 +320,4 @@ export function updateAutomationRun(
   return updated
 }
 
-export function snapshotAutomationRunWorkspaceDisplayName(
-  operations: AutomationRunOperations,
-  target: HostWorktreeTarget,
-  displayName: string
-): number {
-  const normalizedDisplayName = normalizeAutomationRunWorkspaceDisplayName(displayName)
-  if (!normalizedDisplayName) {
-    return 0
-  }
-  // Folder UUIDs are globally unique even when the run's project host differs.
-  const hostScoped = parseWorkspaceKey(target.id)?.type !== 'folder'
-  const prev = operations.state.automationRuns
-  const updatedRuns: AutomationRun[] = []
-  const next = (prev ?? []).map((run) => {
-    if (
-      run.workspaceId !== target.id ||
-      // Match same-ID runs by host when their context provides proof.
-      (hostScoped && run.runContext && run.runContext.hostId !== target.hostId) ||
-      run.workspaceDisplayName === normalizedDisplayName
-    ) {
-      return run
-    }
-    const nextRun = { ...run, workspaceDisplayName: normalizedDisplayName }
-    updatedRuns.push(nextRun)
-    return nextRun
-  })
-  operations.state.automationRuns = next
-  operations.recordAutomationRunsDelta?.(computeUpdatedRunsDelta(updatedRuns), prev, next)
-  if (updatedRuns.length > 0) {
-    operations.flush()
-  }
-  return updatedRuns.length
-}
+export { snapshotAutomationRunWorkspaceDisplayName } from './automation-run-workspace-display'

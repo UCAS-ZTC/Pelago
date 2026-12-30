@@ -2,7 +2,12 @@
 // is in the background. Carries who asks for what, never the path, command, or payload.
 import { englishTranslate } from '../../../shared/i18n/english-translate'
 import {
+  PELAGO_BOUNDARY_HEADLINE_COPY,
+  readPelagoApprovalBoundary
+} from '../../../shared/ztc-bots/pelago-approval-boundary'
+import {
   PELAGO_APPROVAL_ASK_COPY,
+  parsePelagoApprovalPayload,
   pelagoApprovalRequestKind
 } from '../../../shared/ztc-bots/pelago-approval-request-kind'
 import { getRuntimeDesktopSurface } from '../../runtime/construction/runtime-desktop-surface'
@@ -23,13 +28,18 @@ export function pelagoApprovalOwnerNotice(event: PelagoProposalLifecycleEvent): 
   }
   const { proposal } = event
   const kind = pelagoApprovalRequestKind(proposal)
+  const boundary = readPelagoApprovalBoundary(parsePelagoApprovalPayload(proposal.payloadJson))
+  const actor = proposal.actorBotName.replace(/\s+/g, ' ').trim().slice(0, MAX_ACTOR_LENGTH)
+  const body = boundary
+    ? noticeText(`ztc.org.boundaryAsk.${boundary}`, PELAGO_BOUNDARY_HEADLINE_COPY[boundary], {
+        actor
+      })
+    : noticeText(`ztc.org.approvalAsk.${kind}`, PELAGO_APPROVAL_ASK_COPY[kind], { actor })
   return {
     // Per employee, so a burst from one shares the notice cooldown.
     id: `pelago-approval:${proposal.actorBotId}`,
     title: noticeText('ztc.org.approvalAlert.titleOne', 'An approval is waiting for you', {}),
-    body: noticeText(`ztc.org.approvalAsk.${kind}`, PELAGO_APPROVAL_ASK_COPY[kind], {
-      actor: proposal.actorBotName.replace(/\s+/g, ' ').trim().slice(0, MAX_ACTOR_LENGTH)
-    }),
+    body,
     revealOnClick: true
   }
 }

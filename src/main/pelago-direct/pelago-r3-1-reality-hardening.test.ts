@@ -287,9 +287,12 @@ describe('R3-1 Hardening #12: keepTargetCheckedOut merge switch & SOP pipeline p
     expect(tools.map((t) => t.name).sort()).toEqual([
       'a2a_delegate',
       'a2a_list_peers',
+      'approval_request',
       'artifact_inspect',
       'code_branch_inspect',
       'code_task_start',
+      'model_runs',
+      'model_stop',
       'workspace_list'
     ])
 

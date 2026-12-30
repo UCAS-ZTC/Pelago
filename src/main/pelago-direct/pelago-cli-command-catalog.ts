@@ -1,5 +1,6 @@
 // Resolves Pelago CLI argv words against the single command tier catalog in `pelago-cli-command-tiers.ts`.
 import { CLI_BOOLEAN_FLAGS, CLI_GLOBAL_VALUE_FLAGS } from '../../shared/cli/cli-argument-boundary'
+import { exceedsMaxRunsPerHourFromInputs } from '../../shared/automations/scheduling/automation-schedule-frequency'
 import { asksForCliHelp } from '../bots/bot-look-around-read-commands'
 import {
   PELAGO_CLI_COMMAND_ALIASES,
@@ -21,9 +22,27 @@ const READ_PROBE_ROOTS = new Set([
 ])
 const READ_PROBE_LEAVES = new Set(['status', 'list', 'show', 'get'])
 const REMOTE_OR_MUTATING_VIEW_FLAG_RE = /^--(?:join|download|out|offer|include-remote)(?:=|$)/
+const BOT_CREATE_OWNER_FLAG_RE = /^--(?:offer|on|template|worktree)(?:=|$)/
 const ORCHESTRATION_REMOTE_FLAG_RE = /^--(?:on|on-client)(?:=|$)/
 const WORKER_START_UNSAFE_FLAG_RE = /^--(?:on|on-client|setup|setup-source|terminal)(?:=|$)/
+const AUTOMATION_OWNER_FLAG_RE =
+  /^--(?:precheck|on|provider|agent|model|effort|extra-agent-args|setup|repo|workspace|project|project-host-setup)(?:=|$)/
 const PLAIN_CMD_WORD_RE = /^[a-z][a-z0-9-]*$/
+
+function allFlagValues(args: readonly string[], name: string): string[] {
+  const prefix = `--${name}=`
+  const found: string[] = []
+  for (let i = 0; i < args.length; i += 1) {
+    const word = args[i]!
+    if (word === `--${name}` && i + 1 < args.length) {
+      found.push(args[i + 1]!)
+      i += 1
+    } else if (word.startsWith(prefix)) {
+      found.push(word.slice(prefix.length))
+    }
+  }
+  return found
+}
 
 export type ResolvedPelagoCliCommand =
   | { kind: 'command'; key: string; tier: PelagoCliCommandTier; matchedLength: number }
@@ -73,6 +92,37 @@ function singleFlagValue(args: readonly string[], name: string): string | null {
     }
   }
   return found
+}
+
+/** Words that name no command at all: running them does nothing, and nobody has to be asked about it. Returns the
+ *  commands that were probably meant; null when the words do name one, or lead somewhere this table does not know. */
+export function meantPelagoCommands(args: readonly string[]): string[] | null {
+  const words: string[] = []
+  for (const word of args) {
+    if (!PLAIN_CMD_WORD_RE.test(word) || words.length === 4) {
+      break
+    }
+    words.push(word)
+  }
+  if (words.length === 0 || hasGlobalRemoteFlag(args) || PASSTHROUGH_ROOTS.has(words[0]!)) {
+    return null
+  }
+  const isKnown = words.some((_, i) => {
+    const start = words.slice(0, i + 1).join(' ')
+    return Object.hasOwn(PELAGO_CLI_COMMAND_TIERS, start) || Object.hasOwn(PELAGO_CLI_COMMAND_ALIASES, start)
+  })
+  if (isKnown) {
+    return null
+  }
+  const keys = Object.keys(PELAGO_CLI_COMMAND_TIERS)
+  const asked = words.join(' ')
+  const exact = keys.filter((key) => key.endsWith(` ${asked}`))
+  const near = keys.filter((key) => {
+    const parts = key.split(' ')
+    return words.length > 1 && parts.includes(words[0]!) && parts.at(-1) === words.at(-1)
+  })
+  const sameGroup = keys.filter((key) => key.split(' ').at(-2) === words.at(-2))
+  return [...new Set([...exact, ...near, ...sameGroup])].slice(0, 4)
 }
 
 /** Classifies argv words following `pelago`/`orca`/`orca-dev`. Returns null when unrecognized or unsafe. */
@@ -126,6 +176,24 @@ export function resolvePelagoCliCommand(args: readonly string[]): ResolvedPelago
     }
     if (key === 'bot card upsert' && rest.some((word) => word === '--pin' || word.startsWith('--pin='))) {
       tier = 'owner'
+    }
+    if (key === 'bot create' && rest.some((word) => BOT_CREATE_OWNER_FLAG_RE.test(word))) {
+      tier = 'owner'
+    }
+    if (key === 'event rules upsert' && rest.some((word) => word === '--file' || word.startsWith('--file='))) {
+      tier = 'owner'
+    }
+    if (key === 'automations create' || key === 'automations edit') {
+      const resultsTo = allFlagValues(rest, 'results-to')
+      const triggers = [...allFlagValues(rest, 'trigger'), ...allFlagValues(rest, 'schedule')]
+      const times = allFlagValues(rest, 'time')
+      if (
+        rest.some((word) => AUTOMATION_OWNER_FLAG_RE.test(word)) ||
+        resultsTo.some((place) => place !== 'chat' && place !== 'none') ||
+        exceedsMaxRunsPerHourFromInputs({ triggers, times, day: singleFlagValue(rest, 'day') })
+      ) {
+        tier = 'owner'
+      }
     }
     if (key === 'orchestration worker-start') {
       const wt = singleFlagValue(rest, 'worktree')

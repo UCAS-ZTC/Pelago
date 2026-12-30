@@ -11,10 +11,18 @@ import {
   AutomationId,
   AutomationList,
   AutomationRunCancel,
+  AutomationRunNow,
   AutomationRuns,
   AutomationUpdate
 } from '../../../../../shared/rpc-contract/automations/automation-params'
-import { recordAutomationSavedCard } from '../../../automation-saved-card'
+import { summarizeTodayAutomationRuns } from '../../../../../shared/automations/history/automation-run-outcome'
+import {
+  createAutomationWithLimitGovernance,
+  updateAutomationWithLimitGovernance
+} from './automation-limit-mutation-split'
+import { AUTOMATION_OUTCOME_METHODS } from './automation-outcome-methods'
+import { AUTOMATION_TRIAL_AND_MERGE_METHODS } from './automation-trial-and-merge-methods'
+import { AUTOMATION_UNIFIED_RUNS_METHODS } from './automation-unified-runs-methods'
 import { deleteAutomationRecordingCancelledWait } from '../../../../bots/bot-wait-cancel'
 import { automationForClient, readsGoogleRules } from '../../google-rules-for-client'
 import { targetInCallerChat } from './runs-in-caller-chat'
@@ -74,6 +82,17 @@ export const AUTOMATION_METHODS = [
       )
       const scoped = await filterAndEnrichAutomationList(listed, params, context)
       const fired = firedWaits(context.runtime, scoped.automations)
+      const scopedIds = new Set(scoped.automations.map((entry) => entry.id))
+      const todaySummary = (() => {
+        try {
+          const allRuns = context.runtime
+            .listAutomationRuns()
+            .filter((run) => scopedIds.has(run.automationId))
+          return summarizeTodayAutomationRuns(allRuns)
+        } catch {
+          return undefined
+        }
+      })()
       return {
         ...scoped,
         ...(readsGoogleRules(context)
@@ -84,7 +103,8 @@ export const AUTOMATION_METHODS = [
                 botName: entry.botName ?? null
               }))
             }),
-        ...(fired.length > 0 ? { firedWaits: fired } : {})
+        ...(fired.length > 0 ? { firedWaits: fired } : {}),
+        ...(todaySummary ? { todaySummary } : {})
       }
     }
   }),
@@ -107,7 +127,10 @@ export const AUTOMATION_METHODS = [
     name: 'automation.create',
     permission: 'workspace',
     params: AutomationCreate,
-    handler: async ({ callerSessionId, runsInDefault, waitInCallerChat, ...params }, context) => {
+    handler: async (
+      { callerSessionId, runsInDefault, waitInCallerChat, trial, reason, ...params },
+      context
+    ) => {
       const caller = assertAutomationMutationCaller(context, {
         action: 'create',
         callerSessionId,
@@ -121,19 +144,13 @@ export const AUTOMATION_METHODS = [
           (params.once && (waitInCallerChat || (params.bot.runsIn === 'chat' && !params.bot.chat))))
           ? await targetInCallerChat(context.runtime, caller, params.bot, Boolean(params.once))
           : params.bot
-      const { plugin } = context
-      const input = { ...params, bot }
-      const automation = plugin
-        ? await context.runtime.createAutomation(
-            // Provenance comes from the in-process caller only; params cannot claim it.
-            { ...input, createdBy: { kind: 'plugin', pluginKey: plugin.key, name: plugin.name } },
-            undefined,
-            // A plugin disabled while the target resolved must not leave an automation it owns.
-            plugin.assertActive
-          )
-        : await context.runtime.createAutomation(input)
-      recordAutomationSavedCard(caller, 'created', automation)
-      return { automation: automationForClient(automation, context) }
+      return createAutomationWithLimitGovernance({
+        context,
+        caller,
+        createInput: { ...params, bot },
+        trial,
+        reason
+      })
     }
   }),
   defineMethod({
@@ -150,13 +167,17 @@ export const AUTOMATION_METHODS = [
         hasBotTarget: params.updates.bot !== undefined,
         targetBotId: params.updates.bot?.botId ?? null
       })
-      const automation = await context.runtime.updateAutomation(params.id, params.updates, {
+      return updateAutomationWithLimitGovernance({
+        context,
+        caller,
+        id: params.id,
+        updates: params.updates,
         expectedOwner,
         destination: params.destination,
-        expectedWorkspaceMode: params.expectedWorkspaceMode
+        expectedWorkspaceMode: params.expectedWorkspaceMode,
+        trial: params.trial,
+        reason: params.reason
       })
-      recordAutomationSavedCard(caller, 'updated', automation)
-      return { automation: automationForClient(automation, context) }
     }
   }),
   defineMethod({
@@ -176,7 +197,7 @@ export const AUTOMATION_METHODS = [
   defineMethod({
     name: 'automation.runNow',
     permission: 'workspace',
-    params: AutomationId,
+    params: AutomationRunNow,
     handler: async (params, context) => {
       const expectedOwner = mutationOwner(params.id, params.expectedOwner, context)
       assertAutomationMutationCaller(context, {
@@ -184,7 +205,13 @@ export const AUTOMATION_METHODS = [
         automationId: params.id,
         expectedOwner
       })
-      return { run: await context.runtime.runAutomationNow(params.id, expectedOwner) }
+      return {
+        run: await context.runtime.runAutomationNow(
+          params.id,
+          expectedOwner,
+          params.allowOverlap ? { allowOverlap: true } : undefined
+        )
+      }
     }
   }),
   defineMethod({
@@ -246,5 +273,8 @@ export const AUTOMATION_METHODS = [
           .map(withProductName)
       }
     }
-  })
+  }),
+  ...AUTOMATION_OUTCOME_METHODS,
+  ...AUTOMATION_TRIAL_AND_MERGE_METHODS,
+  ...AUTOMATION_UNIFIED_RUNS_METHODS
 ]

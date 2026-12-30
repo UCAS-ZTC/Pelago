@@ -4,6 +4,7 @@ import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-sc
 import { effectiveBotAuthority } from '../../shared/ztc-bots/pelago-org-authority'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import { isPipelineAuthorizedForBot } from '../bots/pelago-pipelines/pelago-pipeline-bot-auth'
+import { recordPipelineRunOriginSession } from '../bots/pelago-org/pelago-matter-request-grants'
 import { analyzePipelineSecurityScope } from '../bots/pelago-pipelines/pelago-pipeline-security-scope'
 import { readZtcSharedDefaults } from '../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -165,6 +166,7 @@ export async function runCollabPipeline(
     dryRunSinks: false,
     modelOverrides: []
   })
+  recordPipelineRunOriginSession(run.runId, sessionId)
   return {
     ok: true,
     runId: run.runId,

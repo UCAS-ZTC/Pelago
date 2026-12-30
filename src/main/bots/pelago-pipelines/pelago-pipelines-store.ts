@@ -40,6 +40,11 @@ import {
   type WorkflowToolGrant
 } from './pelago-pipeline-draft-store'
 import {
+  undoConfirmPipelineDraft,
+  type UndoConfirmPipelineDraftInput,
+  type UndoConfirmPipelineDraftOutcome
+} from './pelago-pipeline-draft-undo-store'
+import {
   casUpdatePipelineRun,
   casUpdateStepExecution,
   insertPipelineRun,
@@ -48,13 +53,17 @@ import {
   selectPipelineRunsPage,
   upsertStepExecution
 } from './pelago-pipelines-run-store'
+import { selectPipelineRunsKeyset, type PelagoPipelineRunsKeysetFilter } from './pelago-pipelines-run-keyset'
 import {
-  runRowToRecord,
   stepRowToRecord,
   type PelagoPipelineRunPatch,
   type PelagoPipelineRunsListFilter,
   type PelagoPipelineStepPatch
 } from './pelago-pipelines-schema'
+import {
+  selectRecoverablePipelineRuns,
+  settleActivePipelineStepsForRun
+} from './pelago-pipelines-store-helpers'
 import {
   failStaleEvals,
   insertTrajectoryEvent,
@@ -115,6 +124,9 @@ export class PelagoPipelinesStore {
   confirmDraft(pipelineId: string, revision: number, now = Date.now()): ConfirmPipelineDraftOutcome {
     return withPipelineTransaction(this.db, () => confirmPipelineDraft(this.db, pipelineId, revision, now))
   }
+  undoConfirmDraft(input: UndoConfirmPipelineDraftInput, now = Date.now()): UndoConfirmPipelineDraftOutcome {
+    return withPipelineTransaction(this.db, () => undoConfirmPipelineDraft(this.db, input, now))
+  }
   discardDraft(pipelineId: string, revision: number): PipelineDraftOutcome {
     return withPipelineTransaction(this.db, () => discardPipelineDraft(this.db, pipelineId, revision))
   }
@@ -173,6 +185,10 @@ export class PelagoPipelinesStore {
     return selectPipelineRunsPage(this.db, filter)
   }
 
+  listRunsKeyset(filter?: PelagoPipelineRunsKeysetFilter): PelagoPipelineRun[] {
+    return selectPipelineRunsKeyset(this.db, filter)
+  }
+
   readApprovalDeadlines(nowMs: number): { dueRunIds: string[]; nextTimeoutAt: number | null } {
     return selectApprovalDeadlines(this.db, nowMs)
   }
@@ -189,12 +205,7 @@ export class PelagoPipelinesStore {
   }
 
   listRecoverableRuns(): PelagoPipelineRun[] {
-    return this.db
-      .prepare(
-        `SELECT * FROM pipeline_runs WHERE status IN ('submitted', 'working') ORDER BY created_at ASC`
-      )
-      .all()
-      .map(runRowToRecord)
+    return selectRecoverablePipelineRuns(this.db)
   }
 
   hasActiveRunForSession(sessionId: string): boolean {
@@ -292,14 +303,7 @@ export class PelagoPipelinesStore {
     now = Date.now(),
     includeWaiting = false
   ): number {
-    const res = this.db
-      .prepare(
-        `UPDATE pipeline_step_executions
-            SET status = ?, error_message = COALESCE(error_message, ?), finished_at = ?, updated_at = ?
-          WHERE run_id = ? AND (status IN ('submitted', 'working') OR (? = 1 AND status = 'input-required'))`
-      )
-      .run(status, errorMessage, now, now, runId, includeWaiting ? 1 : 0)
-    return Number(res.changes)
+    return settleActivePipelineStepsForRun(this.db, runId, status, errorMessage, now, includeWaiting)
   }
 
   appendTrajectory(event: Omit<PelagoPipelineTrajectoryEvent, 'seq'>): PelagoPipelineTrajectoryEvent {

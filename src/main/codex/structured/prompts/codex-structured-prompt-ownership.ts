@@ -77,6 +77,14 @@ async function cancelCodexConversation(
   const journalTurnId = 'opening' in target ? target.opening : target.turnId
   const turnId = liveTurnId === null ? journalTurnId : providerTurnId(session, liveTurnId)
   if (!turnId) {
+    if (session.translator?.isHoldingEmptyAnswerContinuation?.()) {
+      session.translator.abortPendingEmptyAnswerContinuation?.(
+        request.sessionId,
+        session.threadId,
+        stoppedAt
+      )
+      return { cancelled: true, turnId: journalTurnId }
+    }
     return { cancelled: false }
   }
   const interrupt = () =>
@@ -149,6 +157,14 @@ export async function cancelCodexStructuredTurn(input: {
   }
   const turnId = providerTurnId(session, requestedTurnId)
   if (!turnId) {
+    if (!prompt && session.translator?.isHoldingEmptyAnswerContinuation?.()) {
+      session.translator.abortPendingEmptyAnswerContinuation?.(
+        request.sessionId,
+        session.threadId,
+        request.stoppedAt ?? Date.now()
+      )
+      return { cancelled: true, turnId: requestedTurnId }
+    }
     return { cancelled: false }
   }
   if (!prompt) {

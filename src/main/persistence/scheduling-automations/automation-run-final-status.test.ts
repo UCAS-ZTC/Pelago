@@ -67,3 +67,33 @@ it('keeps a cancelled run cancelled when its launch, watcher or agent answers la
   expect(run.errorCode).toBe('runCancelled')
   expect(run.terminalPaneKey).toBeNull()
 })
+
+it.each(['stopped', 'runDurationCapExceeded', 'runCostCapExceeded'] as const)(
+  'keeps a run ended by %s that way when its employee still finishes the work',
+  (code) => {
+    const operations: AutomationRunOperations = {
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a run update reads and writes only these two fields of the state.
+      state: {
+        automations: [],
+        automationRuns: [terminalRunMidTurn()]
+      } as unknown as PersistedState,
+      flush: () => {},
+      recordManualRun: () => {},
+      getWorkspaceDisplayName: () => null
+    }
+    updateAutomationRun(operations, {
+      runId: 'run-1',
+      status: 'dispatch_failed',
+      error: 'Ended early.',
+      errorCode: code
+    })
+    const late = updateAutomationRun(operations, {
+      runId: 'run-1',
+      status: 'completed',
+      outcome: 'achieved',
+      outcomeSummary: 'Done after all'
+    })
+    expect(late).toMatchObject({ status: 'dispatch_failed', errorCode: code })
+    expect(late.outcome).toBeUndefined()
+  }
+)

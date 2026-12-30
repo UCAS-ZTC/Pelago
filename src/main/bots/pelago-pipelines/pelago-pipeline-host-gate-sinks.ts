@@ -15,6 +15,7 @@ import {
 } from './pelago-pipeline-host-wiring'
 import { isUntrustedEventPipelineRun } from './pelago-pipeline-signals'
 import { applyPipelineStepSinks } from './pelago-pipeline-sinks'
+import { findMatterRequestGrant } from '../pelago-org/pelago-matter-request-grants'
 
 export async function evaluateHostPipelineGate(
   runtime: OrcaRuntimeService,
@@ -24,6 +25,25 @@ export async function evaluateHostPipelineGate(
 ): ReturnType<PelagoPipelineEngineDeps['evaluateGate']> {
   const dryRunSkipShell = ctx.run.dryRunSinks && ctx.skipShellGates
   const isUntrustedEvent = isUntrustedEventPipelineRun(ctx.run)
+  if (ctx.run.actsForOwner && !isUntrustedEvent) {
+    const skipGrant = findMatterRequestGrant({
+      pipelineRunId: ctx.run.runId,
+      boundary: 'skip_step',
+      targetKind: 'pipeline_gate',
+      canonicalTarget: `${ctx.run.runId}:${node.id}`
+    })
+    // Owner-configured human_approval and grounding gates only accept owner-approved skip grants.
+    const requiresOwnerGrant = node.gate.kind === 'human_approval' || node.gate.kind === 'grounding'
+    if (skipGrant && (!requiresOwnerGrant || skipGrant.approvedByBotId === null)) {
+      return {
+        gateKind: node.gate.kind,
+        passed: true,
+        skipped: true,
+        reason: `Skipped under approved exception (${skipGrant.proposalId}).`,
+        evaluatedAt: Date.now()
+      }
+    }
+  }
   if (node.gate.kind === 'shell' && (!ctx.run.actsForOwner || isUntrustedEvent) && !dryRunSkipShell) {
     return {
       gateKind: 'shell',

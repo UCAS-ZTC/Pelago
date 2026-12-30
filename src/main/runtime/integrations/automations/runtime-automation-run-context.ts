@@ -54,3 +54,15 @@ export type RuntimeAutomationTargetInput = Pick<
   RuntimeAutomationCreateInput,
   'repo' | 'workspace' | 'workspaceMode' | 'runContext'
 >
+
+/** Extracts optional limit fields from runtime create input so `RuntimeAutomationController` stays compact. */
+export function runtimeAutomationLimitFields(input: RuntimeAutomationCreateInput) {
+  return {
+    ...(input.maxRunCostUsd !== undefined ? { maxRunCostUsd: input.maxRunCostUsd } : {}),
+    ...(input.maxDailyCostUsd !== undefined ? { maxDailyCostUsd: input.maxDailyCostUsd } : {}),
+    ...(input.maxRunDurationMinutes !== undefined
+      ? { maxRunDurationMinutes: input.maxRunDurationMinutes }
+      : {}),
+    ...(input.preventOverlap !== undefined ? { preventOverlap: input.preventOverlap } : {})
+  }
+}

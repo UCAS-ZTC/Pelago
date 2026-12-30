@@ -61,6 +61,7 @@ export async function collectPelagoDirectTurnPrepInputs(input: {
     args.mcpBridge
       ? (input.onMcpPrepared(),
         args.mcpBridge.prepareForTurn({
+          sessionId: args.sessionId,
           bot: isBotHomeSession ? liveBot : null,
           readBot: isBotHomeSession ? args.readBot : undefined,
           readActsForOwner: input.readEffectiveActsForOwner,
@@ -104,7 +105,7 @@ export function buildPelagoDirectTurnSecurityCallbacks(input: {
     resolveCallerVaultScope: createDirectTurnVaultScopeResolver({
       readBot: args.readBot,
       fallbackBot: args.bot,
-      initialBotId: args.initialBotId ?? null,
+      initialBotId: args.initialBotId ?? null, sessionId: args.sessionId,
       isBotHomeSession: input.isBotHomeSession,
       hasBoundPersona: input.hasBoundPersona,
       isStructuredWorkerSession: input.isStructuredWorkerSession,
@@ -284,7 +285,7 @@ export function buildPelagoDirectTurnLoopParams(input: {
     ...(input.liveSubordinateHomes?.length ? { subordinateHomes: input.liveSubordinateHomes } : {}),
     ...(input.liveWritableAllowedDirs?.length ? { writableAllowedDirs: input.liveWritableAllowedDirs } : {}),
     ...(input.liveExternalWriteScope ? { externalWriteScope: input.liveExternalWriteScope } : {}),
-    ...(input.liveReadonlyAllowedWorkspaces?.length ? { readonlyAllowedWorkspaces: input.liveReadonlyAllowedWorkspaces } : {}),
+    ...(input.liveReadonlyAllowedWorkspaces?.length ? { readonlyAllowedWorkspaces: input.liveReadonlyAllowedWorkspaces } : {}), ...(args.listRegisteredWorkspaces ? { listRegisteredWorkspaces: args.listRegisteredWorkspaces } : {}),
     ...(liveReadonlyFiles.length > 0 || (args.steering && input.actsForOwner) ? { readonlyAllowedFiles: liveReadonlyFiles } : {}),
     ...(accessors.getBotToolsToken ? { getBotToolsToken: accessors.getBotToolsToken } : {}),
     ...(input.allowedTiers ? { allowedTiers: input.allowedTiers } : {}),

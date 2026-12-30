@@ -28,6 +28,14 @@ import {
   updateEventDispatchAsyncOutcomeRow,
   upsertEventGuardRow
 } from './ztc-events-store-ops'
+import {
+  insertEventDispatchRow,
+  listEventDispatchesKeysetRows,
+  listWakeBotNewChatDispatchesRows,
+  type ZtcEventDispatchesKeysetFilter,
+  type ZtcEventDispatchWithContext,
+  type ZtcWakeBotSessionDispatch
+} from './ztc-events-dispatch-keyset'
 
 export type ZtcEventRuleUpsertInput = {
   id?: string
@@ -39,6 +47,7 @@ export type ZtcEventRuleUpsertInput = {
   maxDepth?: number
   cooldownMs?: number
   routes: ZtcEventRoute[]
+  createdByBotId?: string | null
 }
 
 export class ZtcEventsStore {
@@ -106,8 +115,8 @@ export class ZtcEventsStore {
       .prepare(
         `INSERT INTO event_rules (
            id, name, description, enabled, event_types_json, match_mode, max_depth, cooldown_ms,
-           routes_json, failure_count, circuit_broken, tripped_at, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, NULL, ?, ?)
+           routes_json, failure_count, circuit_broken, tripped_at, created_by_bot_id, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, NULL, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            name = excluded.name,
            description = excluded.description,
@@ -132,6 +141,7 @@ export class ZtcEventsStore {
         maxDepth,
         input.cooldownMs ?? existing?.cooldownMs ?? ZTC_EVENT_DEFAULT_COOLDOWN_MS,
         JSON.stringify(input.routes),
+        existing ? (existing.createdByBotId ?? null) : (input.createdByBotId ?? null),
         existing?.createdAt ?? now,
         now
       )
@@ -279,29 +289,7 @@ export class ZtcEventsStore {
   }
 
   appendDispatch(record: ZtcEventDispatchRecord): void {
-    this.db
-      .prepare(
-        `INSERT INTO event_dispatches (
-           dispatch_id, event_id, correlation_id, rule_id, rule_name, route_id, route_name,
-           action_kind, status, summary, error, metadata_json, started_at, finished_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(
-        record.dispatchId,
-        record.eventId,
-        record.correlationId,
-        record.ruleId,
-        record.ruleName,
-        record.routeId,
-        record.routeName,
-        record.actionKind,
-        record.status,
-        record.summary ?? null,
-        record.error ?? null,
-        record.metadata ? JSON.stringify(record.metadata) : null,
-        record.startedAt,
-        record.finishedAt
-      )
+    insertEventDispatchRow(this.db, record)
   }
 
   latestRuleRuns(): ZtcEventRuleLastRuns {
@@ -310,6 +298,14 @@ export class ZtcEventsStore {
 
   getTrace(correlationId: string): ZtcEventTrace {
     return getEventTraceRows(this.db, correlationId)
+  }
+
+  listDispatchesKeyset(filter?: ZtcEventDispatchesKeysetFilter): ZtcEventDispatchWithContext[] {
+    return listEventDispatchesKeysetRows(this.db, filter)
+  }
+
+  listWakeBotNewChatDispatches(botId: string, limit?: number): ZtcWakeBotSessionDispatch[] {
+    return listWakeBotNewChatDispatchesRows(this.db, botId, limit)
   }
 
   pruneOld(now = Date.now(), maxAgeMs = 30 * 24 * 60 * 60_000, maxRows = 10_000): number {

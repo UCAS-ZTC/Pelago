@@ -230,10 +230,11 @@ export async function createAutomationOnDestination(
   authority: AutomationAuthorityRef,
   input: AutomationCreateInput,
   target: AutomationCreateDestination,
-  invalidateWrittenHost: AutomationMoveOperationContext['invalidateWrittenHost']
+  invalidateWrittenHost: AutomationMoveOperationContext['invalidateWrittenHost'],
+  options?: { trial?: boolean }
 ): Promise<AutomationDispatchResult<Automation>> {
   const result = toDispatchResult(
-    await createAutomationAtDestination(authority, input, target.destination)
+    await createAutomationAtDestination(authority, input, target.destination, options)
   )
   if (result.ok) {
     invalidateWrittenHost(target.entry.stableRef, 'definition')
@@ -248,7 +249,8 @@ export async function saveExistingAutomation(
   updates: AutomationUpdateInput,
   destination: AutomationDestination | undefined,
   fallbackTarget: AutomationHostTarget | null,
-  rowKey: string | null
+  rowKey: string | null,
+  options?: { trial?: boolean }
 ): Promise<AutomationDispatchResult<Automation>> {
   return await dispatchAutomationUpdate(
     context.destination.automationDispatchContext,
@@ -263,17 +265,37 @@ export async function saveExistingAutomation(
           )
         )
       }
-      return updateAutomationForTarget(currentAutomation, updates, fallbackTarget)
+      return updateAutomationForTarget(currentAutomation, updates, fallbackTarget, options)
     },
     'save',
-    destination
+    destination,
+    options
   )
 }
 
 export function showAutomationSavedToast(
   moveTarget: AutomationCreateDestination | null,
-  editingAutomationId: string | null
+  editingAutomationId: string | null,
+  trialKind?: 'new' | 'edit'
 ): void {
+  if (trialKind === 'edit') {
+    toast.success(
+      translate(
+        'automations.trial.startedEditToast',
+        'Started a trial with your edits. The current task keeps running as before.'
+      )
+    )
+    return
+  }
+  if (trialKind === 'new') {
+    toast.success(
+      translate(
+        'automations.trial.startedNewToast',
+        'Saved, running a trial once now; it won\'t run on schedule until you enable it.'
+      )
+    )
+    return
+  }
   toast.success(
     moveTarget
       ? translate(

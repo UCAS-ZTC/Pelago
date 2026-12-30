@@ -1,0 +1,73 @@
+// Shared contracts for the global automation emergency stop switch and held-work resume flow.
+
+export const EMERGENCY_STOP_DEFERRED_REASON_PREFIX = 'emergencyStop'
+export const EMERGENCY_STOP_EVENT_REASON = 'emergencyStop'
+export const EMERGENCY_STOP_ZTC_EVENT_REASON = 'emergencyStop:ztc_event'
+export const EMERGENCY_STOP_ONCE_REASON = 'emergencyStop:once'
+
+export const EMERGENCY_STOP_RESUME_MODES = ['sequential', 'discard'] as const
+export type EmergencyStopResumeMode = (typeof EMERGENCY_STOP_RESUME_MODES)[number]
+
+export type EmergencyStopActorKind = 'owner' | 'bot'
+
+export type EmergencyStopHeldItemSummary = {
+  id: string
+  kind: 'event' | 'ztc_event' | 'once'
+  title: string
+  occurredAt: number
+}
+
+export type AutomationEmergencyStopState = {
+  /** True when global automatic runs are stopped OR when persisted state could not be read (fail-closed). */
+  stopped: boolean
+  /** True only when the persisted stop state could not be read; callers must treat as stopped and explain why. */
+  unreadable: boolean
+  unreadableReason?: string | null
+  stoppedAt: number | null
+  stoppedByKind: EmergencyStopActorKind | null
+  stoppedByBotId: string | null
+  stoppedByName: string | null
+  reason: string | null
+  resumedAt: number | null
+  /** Persisted flag indicating sequential catch-up replay after resume is still draining held items. */
+  replayingHeld: boolean
+  updatedAt: number
+}
+
+export type AutomationEmergencyStopStatusResponse = AutomationEmergencyStopState & {
+  /** Count of events + one-shot reminders held while stopped (awaiting catch-up or discard on resume). */
+  heldCount: number
+  heldEventsCount: number
+  heldOnceCount: number
+  heldItems: EmergencyStopHeldItemSummary[]
+}
+
+export type AutomationEmergencyStopSetResult =
+  | {
+      ok: true
+      proposalCreated?: boolean
+      proposalId?: string
+      state: AutomationEmergencyStopStatusResponse
+      stoppedRunningCounts?: {
+        automations: number
+        pipelines: number
+        lookAround: number
+        tidyUp: number
+      }
+      resumeSummary?: {
+        mode: EmergencyStopResumeMode
+        heldCount: number
+        discardedCount: number
+        queuedForSequentialReplay: number
+      }
+    }
+  | {
+      ok: false
+      needsHeldChoice: true
+      state: AutomationEmergencyStopStatusResponse
+      message: string
+    }
+
+export function isEmergencyStopDeferredReason(reason: string): boolean {
+  return reason === EMERGENCY_STOP_DEFERRED_REASON_PREFIX || reason.startsWith(`${EMERGENCY_STOP_DEFERRED_REASON_PREFIX}:`)
+}

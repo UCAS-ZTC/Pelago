@@ -174,7 +174,49 @@ const COPY: Record<
   terminalDidNotStart: (params, t) =>
     withSeconds(params, (seconds) =>
       t('automations.runFailures.terminalDidNotStart', EN.terminalDidNotStart, { seconds })
-    )
+    ),
+  overlapRunning: (_params, t) =>
+    t('automations.runFailures.overlapRunning', EN.overlapRunning),
+  needsOwnerPausedToday: (params, t) => {
+    const needs = params?.needs
+    return typeof needs === 'string'
+      ? t('automations.runFailures.needsOwnerPausedToday', EN.needsOwnerPausedToday, { needs })
+      : null
+  },
+  botPausedToday: (params, t) => {
+    const bot = params?.bot
+    return typeof bot === 'string'
+      ? t('automations.runFailures.botPausedToday', EN.botPausedToday, { bot })
+      : null
+  },
+  dailyCostCapReached: (params, t) => {
+    const spent = params?.spent
+    const limit = params?.limit
+    return typeof spent === 'string' && typeof limit === 'string'
+      ? t('automations.runFailures.dailyCostCapReached', EN.dailyCostCapReached, { spent, limit })
+      : null
+  },
+  runCostCapExceeded: (params, t) => {
+    const spent = params?.spent
+    const limit = params?.limit
+    return typeof spent === 'string' && typeof limit === 'string'
+      ? t('automations.runFailures.runCostCapExceeded', EN.runCostCapExceeded, { spent, limit })
+      : null
+  },
+  runDurationCapExceeded: (params, t) => {
+    const minutes = params?.minutes
+    return typeof minutes === 'string'
+      ? t('automations.runFailures.runDurationCapExceeded', EN.runDurationCapExceeded, { minutes })
+      : null
+  },
+  guardStateUnavailable: (_params, t) =>
+    t('automations.runFailures.guardStateUnavailable', EN.guardStateUnavailable),
+  costLedgerUnavailable: (_params, t) =>
+    t('automations.runFailures.costLedgerUnavailable', EN.costLedgerUnavailable),
+  emergencyStop: (_params, t) =>
+    t('automations.runFailures.emergencyStop', EN.emergencyStop),
+  emergencyStopUnreadable: (_params, t) =>
+    t('automations.runFailures.emergencyStopUnreadable', EN.emergencyStopUnreadable)
 }
 
 /** A launch step's limit; without it the caller shows the stored English `error`. */

@@ -2,6 +2,7 @@
 // named by its localized label and only its target (a path, a command, a site) is kept from the summary.
 import type { Translate } from '@/i18n/use-translate'
 import type { PelagoApprovalNotice } from '../../../../../../shared/agent-session/journal/pelago-approval-notice'
+import { formatBoundaryCrossing } from '../../../../../../shared/ztc-bots/pelago-approval-boundary-copy'
 import {
   PELAGO_GOVERNANCE_ACTIONS,
   type PelagoGovernanceAction
@@ -9,7 +10,7 @@ import {
 import { approvalRequestLabel } from '../../../pelago-org/pelago-approval-copy'
 import { labelGovernanceAction } from '../../../pelago-org/pelago-governance-format'
 
-const APPROVAL_WAIT_RE = /^Waiting for Founder approval \(([^)]+)\): ([\s\S]+?)\.$/
+const APPROVAL_WAIT_RE = /^Waiting for (?:Founder )?approval \(([^)]+)\): ([\s\S]+?)\.$/
 const MANAGER_WAIT_RE = /^Waiting for manager "([^"\n]+)" to approve \(([^)]+)\): ([\s\S]+?)\.$/
 const APPROVAL_WAIT_A2A_RE =
   /^Waiting for Founder approval before delegating to external A2A peer "(.+?)"(?: \((.+?)\))?\. Check Home Briefing, Org Governance, or IM\.$/
@@ -19,7 +20,10 @@ const APPROVAL_DECIDED_A2A_RE =
   /^(Approved|Rejected)(?: by "([^"\n]+)")? delegating to external A2A peer "(.+?)"(?: \((.+?)\))?\.$/
 const SHELL_COMMAND_SUMMARY_RE = /^Run terminal command: ([\s\S]+)$/
 
-type ApprovalNoticeOutcome = Pick<PelagoApprovalNotice, 'state' | 'deciderName' | 'purpose'>
+type ApprovalNoticeOutcome = Pick<
+  PelagoApprovalNotice,
+  'state' | 'deciderName' | 'purpose' | 'boundary' | 'boundaryTarget' | 'boundaryDetail'
+>
 
 export type LocalizedApprovalWaitNotice = {
   text: string
@@ -78,19 +82,62 @@ function extractShellCommand(summary: string): string | undefined {
   return command || undefined
 }
 
+function hasBoundaryCrossing(outcome: ApprovalNoticeOutcome | undefined): boolean {
+  if (!outcome) {
+    return false
+  }
+  return (
+    outcome.boundary !== undefined ||
+    (outcome.boundaryDetail !== undefined && outcome.boundaryDetail.actionKind !== 'workspace_work')
+  )
+}
+
 function resolveApprovalSummary(
   action: string,
   rawSummary: string,
-  purpose: string | undefined,
+  outcome: ApprovalNoticeOutcome | undefined,
   t: Translate
-): { summary: string; command?: string } {
-  const cleanedPurpose = cleanPurposeSummary(purpose)
+): { summary: string; command?: string; isBoundary: boolean } {
+  const command = extractShellCommand(rawSummary)
+  if (hasBoundaryCrossing(outcome)) {
+    const crossing = formatBoundaryCrossing(
+      outcome?.boundaryDetail ?? null,
+      outcome?.boundary ?? null,
+      outcome?.boundaryTarget ?? null,
+      t
+    )
+    return { summary: crossing, ...(command ? { command } : {}), isBoundary: true }
+  }
+  if (action === 'approval.matter_request') {
+    const skipMatch = /^Skip\s+([\s\S]+)$/i.exec(rawSummary)
+    if (skipMatch?.[1]) {
+      const target = /"([^"]+)"/.exec(skipMatch[1])?.[1]?.trim() || skipMatch[1].trim()
+      return {
+        summary: formatBoundaryCrossing({ actionKind: 'skip_step', target }, 'skip_step', target, t),
+        isBoundary: true
+      }
+    }
+    const useMatch = /^Use\s+([\s\S]+?)(?:\s+for this task)?$/i.exec(rawSummary)
+    if (useMatch?.[1]) {
+      const target = /"([^"]+)"/.exec(useMatch[1])?.[1]?.trim() || useMatch[1].trim()
+      return {
+        summary: formatBoundaryCrossing(
+          { actionKind: 'outside_tool', target },
+          'outside_tool',
+          target,
+          t
+        ),
+        isBoundary: true
+      }
+    }
+  }
+  const cleanedPurpose = cleanPurposeSummary(outcome?.purpose)
   if (cleanedPurpose) {
-    const command = extractShellCommand(rawSummary)
-    return command ? { summary: cleanedPurpose, command } : { summary: cleanedPurpose }
+    return command ? { summary: cleanedPurpose, command, isBoundary: false } : { summary: cleanedPurpose, isBoundary: false }
   }
   return {
-    summary: isGovernanceAction(action) ? describeWait(action, rawSummary, t) : rawSummary
+    summary: isGovernanceAction(action) ? describeWait(action, rawSummary, t) : rawSummary,
+    isBoundary: false
   }
 }
 
@@ -98,9 +145,26 @@ function formatDecidedNotice(
   state: 'approved' | 'rejected',
   deciderName: string | undefined,
   summary: string,
+  isBoundary: boolean,
   t: Translate
 ): string {
   const name = deciderName?.trim()
+  if (isBoundary) {
+    if (state === 'approved') {
+      return name
+        ? t('pelago.direct.managerApprovedBoundaryNotice', '{{name}} approved: {{summary}}', {
+            name,
+            summary
+          })
+        : t('pelago.direct.approvedBoundaryNotice', 'Approved: {{summary}}', { summary })
+    }
+    return name
+      ? t('pelago.direct.managerRejectedBoundaryNotice', '{{name}} rejected: {{summary}}', {
+          name,
+          summary
+        })
+      : t('pelago.direct.rejectedBoundaryNotice', 'Rejected: {{summary}}', { summary })
+  }
   if (state === 'approved') {
     return name
       ? t('pelago.direct.managerApprovedNotice', '{{name}} approved: {{summary}}.', {
@@ -127,39 +191,46 @@ export function describeApprovalWaitNotice(
     outcome?.state === 'approved' || outcome?.state === 'rejected' ? outcome.state : null
   const manager = MANAGER_WAIT_RE.exec(text)
   if (manager?.[1] && manager[2] && manager[3]) {
-    const { summary, command } = resolveApprovalSummary(manager[2], manager[3], outcome?.purpose, t)
+    const { summary, command, isBoundary } = resolveApprovalSummary(manager[2], manager[3], outcome, t)
     const rendered = decidedState
-      ? formatDecidedNotice(decidedState, outcome?.deciderName, summary, t)
-      : t(
-          'pelago.direct.waitingManagerNotice',
-          'Asked {{name}} to approve this step: {{summary}}.',
-          { name: manager[1], summary }
-        )
+      ? formatDecidedNotice(decidedState, outcome?.deciderName, summary, isBoundary, t)
+      : isBoundary
+        ? t('pelago.direct.waitingManagerBoundaryNotice', 'Waiting for {{name}} to approve: {{summary}}', {
+            name: manager[1],
+            summary
+          })
+        : t(
+            'pelago.direct.waitingManagerNotice',
+            'Asked {{name}} to approve this step: {{summary}}.',
+            { name: manager[1], summary }
+          )
     return command ? { text: rendered, command } : { text: rendered }
   }
   const match = APPROVAL_WAIT_RE.exec(text)
   if (match?.[1] && match[2]) {
-    const { summary, command } = resolveApprovalSummary(match[1], match[2], outcome?.purpose, t)
+    const { summary, command, isBoundary } = resolveApprovalSummary(match[1], match[2], outcome, t)
     const rendered = decidedState
-      ? formatDecidedNotice(decidedState, outcome?.deciderName, summary, t)
-      : t(
-          'pelago.direct.waitingApprovalNotice',
-          'This step needs your approval: {{summary}}.',
-          { summary }
-        )
+      ? formatDecidedNotice(decidedState, outcome?.deciderName, summary, isBoundary, t)
+      : isBoundary
+        ? t('pelago.direct.waitingBoundaryNotice', 'Waiting for your approval: {{summary}}', { summary })
+        : t(
+            'pelago.direct.waitingApprovalNotice',
+            'This step needs your approval: {{summary}}.',
+            { summary }
+          )
     return command ? { text: rendered, command } : { text: rendered }
   }
   const a2aWait = APPROVAL_WAIT_A2A_RE.exec(text)
   if (a2aWait?.[1] && decidedState) {
     const peerLabel = a2aWait[2] ? `${a2aWait[1]} (${a2aWait[2]})` : a2aWait[1]
     const summary = `${labelGovernanceAction('exec.a2a_invoke', t)} · ${peerLabel}`
-    return { text: formatDecidedNotice(decidedState, outcome?.deciderName, summary, t) }
+    return { text: formatDecidedNotice(decidedState, outcome?.deciderName, summary, false, t) }
   }
   const decided = APPROVAL_DECIDED_RE.exec(text)
   if (decided?.[1] && decided[3] && decided[4]) {
     const state = decidedState ?? (decided[1] === 'Approved' ? 'approved' : 'rejected')
-    const { summary, command } = resolveApprovalSummary(decided[3], decided[4], outcome?.purpose, t)
-    const rendered = formatDecidedNotice(state, outcome?.deciderName ?? decided[2], summary, t)
+    const { summary, command, isBoundary } = resolveApprovalSummary(decided[3], decided[4], outcome, t)
+    const rendered = formatDecidedNotice(state, outcome?.deciderName ?? decided[2], summary, isBoundary, t)
     return command ? { text: rendered, command } : { text: rendered }
   }
   const a2aDecided = APPROVAL_DECIDED_A2A_RE.exec(text)
@@ -168,7 +239,7 @@ export function describeApprovalWaitNotice(
     const peerLabel = a2aDecided[4] ? `${a2aDecided[3]} (${a2aDecided[4]})` : a2aDecided[3]
     const summary = `${labelGovernanceAction('exec.a2a_invoke', t)} · ${peerLabel}`
     return {
-      text: formatDecidedNotice(state, outcome?.deciderName ?? a2aDecided[2], summary, t)
+      text: formatDecidedNotice(state, outcome?.deciderName ?? a2aDecided[2], summary, false, t)
     }
   }
   return null

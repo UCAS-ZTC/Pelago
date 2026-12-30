@@ -2,6 +2,7 @@
 import {
   AlertTriangle,
   Bot as BotIcon,
+  CalendarClock,
   Check,
   CheckCircle2,
   Code2,
@@ -39,6 +40,7 @@ import type { PelagoCodeDeliverySummary } from '../../../../shared/ztc-bots/pela
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import { memoryNotesOfProposal } from '../../../../shared/ztc-bots/pelago-memory-notes'
 import { PelagoNeedsYouApprovalButtons } from './PelagoNeedsYouApprovalButtons'
+import { PelagoNeedsYouAutomationActions } from './PelagoNeedsYouAutomationActions'
 import { PelagoNeedsYouTriageButtons } from './PelagoNeedsYouTriageButtons'
 import type { PelagoNeedsYouItem } from './use-pelago-needs-you-inbox'
 
@@ -59,6 +61,9 @@ export function PelagoNeedsYouRow({
   onAcceptDelegation,
   onSendBackDelegation,
   onReviewCodeDelivery,
+  onResolveAutomationNeedsOwner,
+  onPauseBotSchedulesToday,
+  onResumeBotSchedulesToday,
   onSnoozeItem,
   onSettleItem
 }: {
@@ -86,6 +91,9 @@ export function PelagoNeedsYouRow({
   /** True once the feedback was taken. */
   onSendBackDelegation: (delegation: PelagoDelegationRecord, feedback: string) => Promise<boolean>
   onReviewCodeDelivery?: (codeDelivery: PelagoCodeDeliverySummary, assigneeBotId: string) => void
+  onResolveAutomationNeedsOwner?: (automationId: string) => void
+  onPauseBotSchedulesToday?: (botId: string, dayKey: string, sourceAutomationId: string) => void
+  onResumeBotSchedulesToday?: (botId: string, dayKey: string) => void
   onSnoozeItem?: (item: PelagoNeedsYouItem) => void
   onSettleItem?: (item: PelagoNeedsYouItem) => void
 }): React.JSX.Element {
@@ -155,6 +163,8 @@ export function PelagoNeedsYouRow({
           )
         ) : item.kind === 'access-request' ? (
           <KeyRound className="size-4 shrink-0 text-status-warning-text" aria-hidden />
+        ) : item.kind === 'automation-needs-owner' ? (
+          <CalendarClock className="size-4 shrink-0 text-status-warning-text" aria-hidden />
         ) : item.kind === 'workflow-draft' ? (
           <Workflow className="size-4 shrink-0 text-primary" aria-hidden />
         ) : item.kind === 'bot-item' ? (
@@ -337,6 +347,14 @@ export function PelagoNeedsYouRow({
               <span>{t('ztc.home.inbox.inspect', 'Inspect')}</span>
             </Button>
           </>
+        ) : item.kind === 'automation-needs-owner' ? (
+          <PelagoNeedsYouAutomationActions
+            record={item.record}
+            busy={busy}
+            onResolve={onResolveAutomationNeedsOwner}
+            onPauseBotToday={onPauseBotSchedulesToday}
+            onResumeBotToday={onResumeBotSchedulesToday}
+          />
         ) : (
           <Button type="button" size="xs" variant="outline" onClick={onActivate}>
             <ExternalLink className="size-3" aria-hidden />

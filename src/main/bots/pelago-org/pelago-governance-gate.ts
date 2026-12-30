@@ -2,8 +2,15 @@
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { effectiveBotAuthority } from '../../../shared/ztc-bots/pelago-org-authority'
 import type { PelagoDelegationGrantScope } from '../../../shared/ztc-bots/pelago-org-schema'
-import { isOrgAncestor, listSubtreeBotIds } from '../../../shared/ztc-bots/pelago-org-tree'
+import { listSubtreeBotIds } from '../../../shared/ztc-bots/pelago-org-tree'
 
+import {
+  evaluateBotCreateCompanyConfig,
+  evaluateDepartmentCompanyConfig,
+  evaluateEmergencyStopCompanyConfig,
+  evaluateSharedHubCompanyConfig,
+  evaluateSubordinateCompanyConfig
+} from './pelago-chief-company-config-gate'
 import { evaluatePipelineGovernanceAccess } from './pelago-governance-pipeline-scope'
 import { routesContainShellCommand, routesStayWithinBotIds } from './pelago-governance-route-scope'
 import type {
@@ -43,6 +50,12 @@ export function evaluatePelagoGovernanceAccess(
       message: 'Only the owner or an authorized Pelago bot can modify governance configuration.'
     }
   }
+  if (bot.paused) {
+    return {
+      verdict: 'deny',
+      message: `${bot.name} is paused and cannot modify governance configuration.`
+    }
+  }
   // Gate 1: Owner Provenance — never let external untrusted messages mutate system governance.
   if (!input.turnActsForOwner) {
     return {
@@ -60,7 +73,7 @@ export function evaluatePelagoGovernanceAccess(
     }
   }
 
-  const { action, targetBotId, eventRoutes } = input.request
+  const { action, eventRoutes } = input.request
   const deny = (message: string): PelagoGovernanceDecision => ({ verdict: 'deny', message })
   const auth = effectiveBotAuthority(bot, input.policy)
   const delegation = input.activeDelegation
@@ -76,6 +89,7 @@ export function evaluatePelagoGovernanceAccess(
     authorizedByBotId: null,
     delegationId: null
   })
+  const companyCtx = { input, bot, auth, delegation, authMeta, direct, deny }
 
   // Shared Hub actions
   if (
@@ -84,22 +98,7 @@ export function evaluatePelagoGovernanceAccess(
     action === 'shared_memory.edit' ||
     action === 'shared_memory.undo'
   ) {
-    const allowedByRole = auth.manageSharedHub
-    const allowedByGrant = hasDelegationGrant(delegation, 'manage_shared_hub')
-    if (!allowedByRole && !allowedByGrant) {
-      return deny(
-        `${bot.name} does not have Shared Hub governance permission. Escalate to your manager or Chief of Staff.`
-      )
-    }
-    const requiresApproval =
-      auth.requiresOwnerApprovalForGlobalConfig ||
-      ((action === 'shared_soul.set' || action === 'shared_defaults.set') &&
-        input.policy !== 'autonomous')
-    return {
-      verdict: requiresApproval ? 'propose' : 'allow',
-      ...authMeta,
-      ...(allowedByRole ? { authorizedByBotId: null, delegationId: null } : {})
-    }
+    return evaluateSharedHubCompanyConfig(companyCtx)
   }
 
   // Event Engine rule actions
@@ -143,10 +142,15 @@ export function evaluatePelagoGovernanceAccess(
             'Your delegated `manage_own_rules` grant only permits non-shell rules targeting yourself or `$manager`.'
           )
     }
-    // "Tell me when the backup is done": a rule that wakes only the one who writes it. Asked for in this chat it
-    // is like their own schedule, and a second yes would only repeat the request; otherwise the owner agrees first.
+    // "Tell me when the backup is done": a rule that wakes only the one who writes it. Editing or removing
+    // one they created themselves needs no second yes in balanced mode; touching an owner-created or another
+    // employee's rule asks the owner first.
     if (onlyThemselves && !hasShell && (eventRoutes?.length || existingRoutes?.length)) {
-      const settled = input.ownerIsAsking === true && !auth.requiresOwnerApprovalForGlobalConfig
+      const isExistingRule = input.request.existingEventRuleCreatorBotId !== undefined
+      const createdBySelf = input.request.existingEventRuleCreatorBotId === bot.id
+      const settled = isExistingRule
+        ? createdBySelf && !auth.requiresOwnerApprovalForGlobalConfig
+        : input.ownerIsAsking === true && !auth.requiresOwnerApprovalForGlobalConfig
       return { verdict: settled ? 'allow' : 'propose', ...authMeta }
     }
     return deny(
@@ -159,33 +163,10 @@ export function evaluatePelagoGovernanceAccess(
     action === 'department.upsert' ||
     action === 'department.delete' ||
     action === 'department.assign' ||
-    action === 'group_meta.set'
+    action === 'group_meta.set' ||
+    action === 'department.memory.set'
   ) {
-    if (!auth.manageSharedHub) {
-      return deny(
-        `${bot.name} does not have permission to restructure departments or channel metadata.`
-      )
-    }
-    if (
-      (input.request.promotesHeadBotId || input.request.mutatesDepartmentMembers) &&
-      auth.role !== 'chief' &&
-      !auth.manageSubordinates
-    ) {
-      return deny(
-        `${bot.name} requires subordinate-management authority to appoint heads or move members.`
-      )
-    }
-    return input.request.promotesHeadBotId === bot.id && auth.role === 'member'
-      ? deny(`${bot.name} cannot self-promote to department lead.`)
-      : direct()
-  }
-  if (action === 'department.memory.set') {
-    const targetDept = input.request.targetDepartmentId
-      ? input.departments?.find((dept) => dept.deptId === input.request.targetDepartmentId)
-      : undefined
-    return auth.manageSharedHub || targetDept?.headBotId === bot.id
-      ? direct()
-      : deny(`${bot.name} can only edit MEMORY.md for a department it leads.`)
+    return evaluateDepartmentCompanyConfig(companyCtx)
   }
 
   // Subordinate configuration, org updates, and staged private memory / skill writes
@@ -195,99 +176,12 @@ export function evaluatePelagoGovernanceAccess(
     action === 'bot.private_memory.write' ||
     action === 'bot.private_skill.write'
   ) {
-    const isSelf = Boolean(targetBotId && targetBotId === bot.id)
-    const isSubordinate = Boolean(
-      targetBotId && isOrgAncestor(input.bots, bot.id, targetBotId, input.departments)
-    )
-    if (action === 'bot.configure' && isSelf) {
-      if (
-        input.request.touchesPaused ||
-        input.request.touchesSharedInheritance ||
-        input.request.touchesDescription
-      ) {
-        return deny(`${bot.name} cannot change its own pause state, description, or shared inheritance flags.`)
-      }
-      const ownSoul = hasDelegationGrant(delegation, 'manage_own_soul')
-      if (input.request.touchesSoul && !ownSoul) {
-        return deny(`${bot.name} lacks manage_own_soul to edit its own SOUL.md.`)
-      }
-      if (input.request.touchesDefaultModel) {
-        return { verdict: 'propose', ...authMeta, authorizedByBotId: null, delegationId: null }
-      }
-      if (ownSoul) {
-        return {
-          verdict: auth.requiresOwnerApprovalForGlobalConfig ? 'propose' : 'allow',
-          ...authMeta
-        }
-      }
-    }
-    const canManage =
-      auth.manageSubordinates &&
-      (isSubordinate || (auth.role === 'chief' && targetBotId && !isSelf))
-    if (!canManage) {
-      return deny(`${bot.name} can only configure bots inside its subordinate reporting tree.`)
-    }
-    if (action === 'bot.private_memory.write' || action === 'bot.private_skill.write') {
-      // Hierarchical subordinate writes ALWAYS stage the written version for founder approval to activate.
-      return {
-        verdict: 'propose',
-        ...authMeta,
-        authorizedByBotId: null,
-        delegationId: null
-      }
-    }
-    if (action === 'bot.org.assign' && auth.role !== 'chief') {
-      if (input.request.touchesDepartment && !auth.manageSharedHub) {
-        return deny(`${bot.name} cannot move bots across departments without org authority.`)
-      }
-      if (input.request.proposedRole && input.request.proposedRole !== 'member') {
-        return deny(`${bot.name} cannot promote subordinates to "${input.request.proposedRole}".`)
-      }
-      if (input.request.targetIsLeadOrDeptHead && input.request.proposedRole === 'member') {
-        return deny(`${bot.name} cannot demote a Team Lead or department head.`)
-      }
-      if (input.request.proposedManagerBotId !== undefined) {
-        const ownSubtree = new Set([
-          bot.id,
-          ...listSubtreeBotIds(input.bots, bot.id, input.departments)
-        ])
-        if (
-          !input.request.proposedManagerBotId ||
-          !ownSubtree.has(input.request.proposedManagerBotId)
-        ) {
-          return deny(
-            `${bot.name} may only assign reporting lines inside its own subordinate subtree.`
-          )
-        }
-      }
-    }
-    const requiresStagedApproval =
-      action === 'bot.configure' &&
-      Boolean(input.request.touchesSoul || input.request.touchesDescription)
-    const requiresApproval =
-      requiresStagedApproval ||
-      auth.requiresOwnerApprovalForGlobalConfig ||
-      (action === 'bot.configure' &&
-        Boolean(input.request.touchesDefaultModel) &&
-        input.policy !== 'autonomous')
-    return {
-      verdict: requiresApproval ? 'propose' : 'allow',
-      ...authMeta,
-      authorizedByBotId: null,
-      delegationId: null
-    }
+    return evaluateSubordinateCompanyConfig(companyCtx)
   }
 
   // Creating subordinate bots
   if (action === 'bot.create') {
-    if (!auth.manageSubordinates) {
-      return deny(
-        `${bot.name} cannot create subordinate bots. Propose one with \`pelago bot create --offer\`.`
-      )
-    }
-    return auth.allowAutoCreateSubordinates && !auth.requiresOwnerApprovalForGlobalConfig
-      ? direct()
-      : { verdict: 'propose', ...authMeta, authorizedByBotId: null, delegationId: null }
+    return evaluateBotCreateCompanyConfig(companyCtx)
   }
 
   // SOP Pipeline definitions (Mode A requires owner approval for shell/remote/schedule pipelines)
@@ -307,6 +201,12 @@ export function evaluatePelagoGovernanceAccess(
       direct,
       deny
     })
+  }
+  if (action === 'automation.limits.update') {
+    return { verdict: 'propose', ...authMeta, authorizedByBotId: null, delegationId: null }
+  }
+  if (action === 'automation.emergency_stop' || action === 'automation.emergency_resume') {
+    return evaluateEmergencyStopCompanyConfig(companyCtx)
   }
   return deny(`Unsupported governance action: ${action}`)
 }

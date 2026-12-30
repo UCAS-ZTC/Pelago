@@ -1,11 +1,12 @@
 // What an employee on another engine (Antigravity, Codex) wants to do, in words every engine shares. The engine's
 // own request is read into one of these; everything after that is the same rule book Pelago Direct uses.
 import type { AgentChatPermissionChoice } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
+import type { BuiltInEmployeeQuestionOutcome } from '../bots/pelago-org/pelago-delegation-native-ask'
 import type { PelagoDirectMcpToolMeta } from '../pelago-direct/pelago-direct-mcp-schema'
 import type { DirectReadScope } from '../pelago-direct/pelago-direct-plain-read'
 
 export type EmployeeAction =
-  | { kind: 'command'; command: string; cwd?: string }
+  | { kind: 'command'; command: string; cwd?: string; purpose?: string }
   | { kind: 'read'; paths: readonly string[] }
   | { kind: 'write'; paths: readonly string[]; emptiesFile?: boolean }
   | { kind: 'delete'; paths: readonly string[] }
@@ -133,6 +134,13 @@ export type EmployeeActionDesk = {
     folder: string
     signal: AbortSignal
   }) => Promise<DirectReadScope | null>
+  /** Routes a built-in engine ask-user prompt to the delegator/owner during an active delegation or workflow step. */
+  askDelegator?: (input: {
+    sessionId: string
+    question: string
+    options?: readonly string[]
+    signal: AbortSignal
+  }) => Promise<BuiltInEmployeeQuestionOutcome>
 }
 
 /** The parts a request is made of. */

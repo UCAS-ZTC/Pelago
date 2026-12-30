@@ -42,12 +42,17 @@ export function buildSafeReadOnlyGitArgvFromParsed(
     platform?: NodeJS.Platform
     resolvedTargetDir?: string
     disableFilters?: readonly string[]
+    extraNegativePathspecs?: readonly string[]
   }
 ): string[] {
   const prefix = safeReadOnlyGitConfigPrefix(options?.platform ?? process.platform, options?.disableFilters)
   const targetDir = parsed.targetDir ? (options?.resolvedTargetDir ?? parsed.targetDir) : undefined
   const dirArgs = targetDir ? ['-C', targetDir] : []
   const { sub, rest } = parsed
+  const negSpecs =
+    options?.extraNegativePathspecs && options.extraNegativePathspecs.length > 0
+      ? [...READONLY_GIT_NEGATIVE_PATHSPECS, ...options.extraNegativePathspecs]
+      : READONLY_GIT_NEGATIVE_PATHSPECS
 
   if (sub !== 'diff' && sub !== 'log' && sub !== 'show') {
     return [...prefix, ...dirArgs, sub, ...rest]
@@ -67,19 +72,19 @@ export function buildSafeReadOnlyGitArgvFromParsed(
     )
     const showBase = [...prefix, ...dirArgs, sub, '--no-ext-diff', '--no-textconv', ...peeled]
     if (ddIdx !== -1) {
-      return [...showBase, ...READONLY_GIT_NEGATIVE_PATHSPECS]
+      return [...showBase, ...negSpecs]
     }
-    return [...showBase, '--', '.', ...READONLY_GIT_NEGATIVE_PATHSPECS]
+    return [...showBase, '--', '.', ...negSpecs]
   }
   if (rest.includes('--')) {
-    return [...prefix, ...dirArgs, ...safeSubArgs, ...READONLY_GIT_NEGATIVE_PATHSPECS]
+    return [...prefix, ...dirArgs, ...safeSubArgs, ...negSpecs]
   }
   if (sub === 'log') {
-    return [...prefix, ...dirArgs, ...safeSubArgs, '--', '.', ...READONLY_GIT_NEGATIVE_PATHSPECS]
+    return [...prefix, ...dirArgs, ...safeSubArgs, '--', '.', ...negSpecs]
   }
   const hasExplicitPathArg = rest.some((a) => !a.startsWith('-'))
   if (hasExplicitPathArg) {
-    return [...prefix, ...dirArgs, ...safeSubArgs, '--', ...READONLY_GIT_NEGATIVE_PATHSPECS]
+    return [...prefix, ...dirArgs, ...safeSubArgs, '--', ...negSpecs]
   }
-  return [...prefix, ...dirArgs, ...safeSubArgs, '--', '.', ...READONLY_GIT_NEGATIVE_PATHSPECS]
+  return [...prefix, ...dirArgs, ...safeSubArgs, '--', '.', ...negSpecs]
 }

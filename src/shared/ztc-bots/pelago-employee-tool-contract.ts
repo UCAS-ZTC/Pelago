@@ -6,11 +6,14 @@ import { pelagoBotCallerFields } from './pelago-governance-contract'
 
 export const PELAGO_EMPLOYEE_TOOLS = [
   'approval_decide',
+  'approval_request',
   'im_send_file',
   'vault_list_credentials',
   'vault_http_request',
   'company_tool_add',
   'company_overview',
+  'run_history',
+  'automation_emergency_stop',
   'server_run',
   'server_copy',
   'read_file',

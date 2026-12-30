@@ -1,6 +1,8 @@
 // IDE/session-layer permission classification for Pelago Direct web & Controlled Vault Proxy tools (P3-2 & R2-1).
 import { createHash } from 'node:crypto'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
+import { hasMatterOutsideToolGrant } from '../bots/pelago-org/pelago-matter-request-grants'
+import { webAccessDisabledReason } from './pelago-cli-browser-web-gate'
 import type {
   PelagoDirectInteractionMode,
   PelagoDirectPermissionMode
@@ -28,25 +30,32 @@ export function classifyWebAndVaultDirectToolPolicy(
     permissionMode: PelagoDirectPermissionMode
     interactionMode: PelagoDirectInteractionMode
     alwaysAllowed: ReadonlySet<string>
+    sessionId?: string
+    botId?: string
     isBotSession?: boolean
     hasBoundPersona?: boolean
     isStructuredWorkerSession?: boolean
     actsForOwner?: boolean
     vaultProxyEnabled?: boolean
     webAccessPolicy?: PelagoWebAccessPolicy
+    onOtherEngine?: boolean
   }
 ): DirectToolPolicyVerdict | null {
   if (isPelagoDirectWebToolName(toolName)) {
-    if (ctx.webAccessPolicy && !ctx.webAccessPolicy.enabled) {
-      return {
-        decision: 'deny',
-        reason: 'Controlled web access is disabled for this employee by company/employee policy.'
-      }
-    }
     if (ctx.actsForOwner === false) {
       return {
         decision: 'deny',
         reason: `Web tool "${toolName}" is blocked on external/untrusted triggers (requires verified owner provenance).`
+      }
+    }
+    if (
+      ctx.webAccessPolicy &&
+      !ctx.webAccessPolicy.enabled &&
+      !hasMatterOutsideToolGrant({ actorBotId: ctx.botId, sessionId: ctx.sessionId, targetKind: 'tool_web' })
+    ) {
+      return {
+        decision: 'deny',
+        reason: webAccessDisabledReason({ subject: 'web', useCliCommand: ctx.onOtherEngine === true })
       }
     }
     return { decision: 'allow' }

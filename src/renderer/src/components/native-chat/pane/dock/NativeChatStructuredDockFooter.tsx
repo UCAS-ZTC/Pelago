@@ -1,6 +1,7 @@
 import type { RefObject } from 'react'
 import { BotServerOutageCard } from '@/components/bots/BotServerOutageCard'
 import { PelagoChatApprovals } from '@/components/pelago-org/PelagoChatApprovals'
+import { PelagoChatDelegationPanel } from '@/components/pelago-org/PelagoChatDelegationPanel'
 import { structuredAgentSessionDraftScopeKey } from '@/components/native-chat/drafts/native-chat-draft-scope'
 import { NativeChatComposer } from '../../composer/NativeChatComposer'
 import type { NativeChatComposerHandle } from '../../composer/native-chat-composer-types'
@@ -56,6 +57,9 @@ export function NativeChatStructuredDockFooter({
       ) : null}
       {asksBySheet(pane.agent) && !botServerDown ? (
         <PelagoChatApprovals sessionId={pane.sessionId} target={pane.target} />
+      ) : null}
+      {!botServerDown ? (
+        <PelagoChatDelegationPanel sessionId={pane.sessionId} target={pane.target} />
       ) : null}
       {composerShown && (
         <NativeChatInstallSlot

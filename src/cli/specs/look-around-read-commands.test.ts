@@ -35,6 +35,7 @@ const ASKS = new Set([
   // Tools as commands: free where the built-in tool is, but never in a look, which has no such tools.
   'bot a2a list',
   'bot browser snapshot',
+  'bot model runs',
   'bot vault list',
   'bot web read',
   'bot web search'

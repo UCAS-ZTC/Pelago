@@ -20,6 +20,8 @@ export type PelagoDelegationSessionLookup =
 
 export type PelagoOrgLifecycle = {
   hasActiveStore: (path?: string) => Promise<boolean>
+  /** Throws on any non-ENOENT access error so fail-closed callers distinguish missing DB from unreadable DB. */
+  hasActiveStoreStrict: (path?: string) => Promise<boolean>
   reconcileOnStartup: () => Promise<void>
   whenStartupReconciled: () => Promise<void>
   findLatestDelegationForSession: (sessionId: string) => Promise<PelagoDelegationSessionLookup>
@@ -39,6 +41,24 @@ export function createPelagoOrgLifecycle(deps: {
 }): PelagoOrgLifecycle {
   let stallTimer: ReturnType<typeof setTimeout> | null = null
   let startupReconcilePromise: Promise<void> | null = null
+
+  const hasActiveStoreStrict = async (path: string = deps.storePath()): Promise<boolean> => {
+    if (deps.isDisposed()) {
+      throw new Error('Pelago org store is disposed.')
+    }
+    if (deps.hasOpenedStore(path)) {
+      return true
+    }
+    try {
+      await access(path)
+      return true
+    } catch (error: unknown) {
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+        return false
+      }
+      throw error
+    }
+  }
 
   const hasActiveStore = async (path: string = deps.storePath()): Promise<boolean> => {
     if (deps.isDisposed()) {
@@ -95,7 +115,10 @@ export function createPelagoOrgLifecycle(deps: {
       .resume()
       .catch((error: unknown) => console.warn('[pelago-org] manager requests not resumed', error))
     const hasSweepable = await deps.store().applyStartupGrace().catch(() => false)
-    if (hasSweepable && !deps.isDisposed()) {
+    const hasOpenQuestions = await deps.supervisor
+      .reconcileQuestionsOnStartup()
+      .catch(() => false)
+    if ((hasSweepable || hasOpenQuestions) && !deps.isDisposed()) {
       armStallWatchdog()
     }
     void deps.supervisor.sweepExpiredSharedFiles().catch(() => 0)
@@ -149,6 +172,7 @@ export function createPelagoOrgLifecycle(deps: {
 
   return {
     hasActiveStore,
+    hasActiveStoreStrict,
     reconcileOnStartup,
     whenStartupReconciled,
     findLatestDelegationForSession,
@@ -186,4 +210,13 @@ export function bindPelagoOrgHostResolvers(deps: {
     unGroup()
     unHanded()
   }
+}
+
+/** Which company tools an employee may use depends on their department, so the tool servers look again. */
+export function refreshToolServersAfterDepartmentChange(): void {
+  void import('../../pelago-direct/pelago-direct-mcp-registry')
+    .then(({ invalidatePelagoDirectMcpForVaultBindings }) =>
+      invalidatePelagoDirectMcpForVaultBindings()
+    )
+    .catch(() => undefined)
 }

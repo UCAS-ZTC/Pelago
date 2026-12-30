@@ -28,6 +28,12 @@ export const PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS: CommandSpec[] = [
     ['whole-task']
   ),
   spec(
+    'approval request',
+    'Ask your manager (or the owner) to skip a blocking step or use a blocked tool for this task only',
+    '--kind skip-step|use-tool --what <step-or-tool> --why <reason> ',
+    'kind what why'
+  ),
+  spec(
     'im send-file',
     'Send a file to the owner in the connected chat app',
     '--file <path> [--caption <str>] [--channel feishu|telegram] ',
@@ -44,6 +50,19 @@ export const PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS: CommandSpec[] = [
     'Show a single concise status overview of the company or your team (for Chief of Staff and managers with subordinates)',
     '',
     ''
+  ),
+  spec(
+    'runs',
+    'Show the unified read-only history of automatic runs (scheduled tasks, event triggers, workflows, and delegated tasks) visible to your role',
+    '[--kind <scheduled,event,workflow,delegation>] [--bot <botId>] [--outcome <done,nothing_to_do,needs_owner,failed,running,unspecified,trial>] [--range <all|today|24h|7d|30d>] [--query <text>] [--limit <1..100>] [--cursor <token>] ',
+    'kind bot outcome range query limit cursor'
+  ),
+  spec(
+    'emergency-stop',
+    'Check, stop, or resume all automatic runs (Chief of Staff may stop; resume requires the owner asking directly in chat; other employees must ask the Chief of Staff)',
+    '--action status|stop|resume [--keep-running] [--held sequential|discard] [--reason <text>] ',
+    'action held reason',
+    ['keep-running']
   ),
   spec(
     'vault request',

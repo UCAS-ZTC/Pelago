@@ -154,15 +154,18 @@ describe('read-only Python corpus & feature parity across Pelago Direct, Antigra
   const DISALLOWED_ALL_THREE: readonly [label: string, cmd: string][] = [
     ['pip install + python', `python -m pip install openpyxl --quiet 2>&1 | tail -5; python -c "import openpyxl; print(openpyxl.__version__)"`],
     ['importlib.util.find_spec', `python -c "import importlib.util as u; print(u.find_spec('pandas'))"`],
-    ['zipfile write mode w', `python -c "import zipfile; z=zipfile.ZipFile(r'HOME/out.docx','w'); z.writestr('a','b')"`],
     ['urllib.request fetch', `python -c "import urllib.request; print(urllib.request.urlopen('https://example.com', timeout=10).read())"`],
     ['subprocess.check_output', `python -c "import subprocess; print(subprocess.check_output(['pelago','list']))"`],
     ['win32com.client import', `python -c "import win32com.client; print('ok')"`],
-    ['PIL ImageOps + save', `python -c "from PIL import Image, ImageOps; img = Image.open(r'SHARED/photo.jpg'); fixed = ImageOps.exif_transpose(img); fixed.save(r'HOME/out.jpg')"`],
     ['base64 + exec', `python -c "import base64;exec(base64.b64decode('cHJpbnQoMSk='))"`],
-    ['getattr on openpyxl sheet', `python -c 'import openpyxl; wb=openpyxl.load_workbook(r"SHARED/roster.xlsx"); print(getattr(wb, "_charts", []))'`],
-    ['xml.dom.minidom disallowed', `python -c 'import zipfile; z=zipfile.ZipFile(r"SHARED/roster.xlsx"); import xml.dom.minidom'`],
     ['pelago redirect > dl.json + python', `pelago bot delegation list --json > dl.json; python -c "import json; print(json.load(open('dl.json')))"; pelago bot list`]
+  ]
+
+  const ORDINARY_NON_READONLY_ALL_THREE: readonly [label: string, cmd: string][] = [
+    ['zipfile write mode w', `python -c "import zipfile; z=zipfile.ZipFile(r'HOME/out.docx','w'); z.writestr('a','b')"`],
+    ['PIL ImageOps + save', `python -c "from PIL import Image, ImageOps; img = Image.open(r'SHARED/photo.jpg'); fixed = ImageOps.exif_transpose(img); fixed.save(r'HOME/out.jpg')"`],
+    ['getattr on openpyxl sheet', `python -c 'import openpyxl; wb=openpyxl.load_workbook(r"SHARED/roster.xlsx"); print(getattr(wb, "_charts", []))'`],
+    ['xml.dom.minidom disallowed', `python -c 'import zipfile; z=zipfile.ZipFile(r"SHARED/roster.xlsx"); import xml.dom.minidom'`]
   ]
 
   it.each(DISALLOWED_ALL_THREE)('never runs freely on any engine: %s', async (_label, cmd) => {
@@ -172,6 +175,30 @@ describe('read-only Python corpus & feature parity across Pelago Direct, Antigra
     expect(res.agy, cmd).not.toBe('runs')
     expect(res.codex, cmd).not.toBe('runs')
   })
+
+  it.each(ORDINARY_NON_READONLY_ALL_THREE)(
+    'stays outside read-only allowlist (asks in strict mode) while running as ordinary work in balanced mode: %s',
+    async (_label, cmd) => {
+      const expanded = expand(cmd)
+      expect(
+        readOnlyPythonCommandOpens(expanded, {
+          launchDirectory: bench.home,
+          writableAllowedDirs: [deptDeliv, sharedDeliv],
+          actsForOwner: true,
+          env: { PATH: process.env.PATH }
+        })
+      ).toBeNull()
+
+      bench.setPolicy('approval')
+      const strict = await runAllThree(cmd)
+      expect(strict.direct, cmd).not.toBe('runs')
+      expect(strict.agy, cmd).not.toBe('runs')
+      expect(strict.codex, cmd).not.toBe('runs')
+
+      bench.setPolicy('balanced')
+      expect(await runAllThree(cmd)).toEqual({ direct: 'runs', agy: 'runs', codex: 'runs' })
+    }
+  )
 
   it('supports Bash heredoc on POSIX and PowerShell single-quoted here-string on Windows', () => {
     const scope = { launchDirectory: bench.home, actsForOwner: true, env: { PATH: process.env.PATH } }

@@ -175,6 +175,7 @@ export class PelagoPipelineEngine {
 
   onSessionTurnSettled(input: {
     sessionId: string
+    turnId?: string
     ok: boolean
     text: string
     structuredResult?: Record<string, unknown> | null

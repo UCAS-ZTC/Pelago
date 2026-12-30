@@ -4,8 +4,8 @@ import type { Automation } from '../../../shared/automations/automation-definiti
 import type { AutomationRun } from '../../../shared/automations/history/automation-run'
 import type { BotChangeScope } from '../../../shared/bots/bot-change-scope'
 import type { PelagoPipelineRun } from '../../../shared/ztc-bots/pelago-pipeline-contract'
-import { extractZtcStructuredResult } from '../../../shared/ztc-events/ztc-event-matcher'
 import { resolveDynamicOrgBotTarget } from '../../../shared/ztc-bots/pelago-org-tree'
+import { extractZtcStructuredResult } from '../../../shared/ztc-events/ztc-event-matcher'
 import {
   enrichPelagoEventActor,
   notifyPelagoWorkerFailure,
@@ -15,11 +15,31 @@ import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-path
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { BotsDbWorkerClient } from '../db-worker/bots-db-worker-client'
 import type { ZtcCardsHost } from '../ztc-cards/ztc-cards-host'
+import { resolvePipelineSessionTurnError } from '../pelago-pipelines/pelago-pipeline-session-waiters'
+import { isPipelinePrivilegedForEvent } from './ztc-event-bot-emit-guard'
 import { wakeBotFromZtcEvent } from './ztc-event-bot-wake'
 import { runEventPipelineRoute, runSandboxedEventCommand } from './ztc-event-command-runner'
-import { refreshShippedRulesOnStartup } from './ztc-event-default-triage'
 import { ZtcEventEngine } from './ztc-event-engine'
-import { automationRunErrorText, eventWordsLocale, failedTaskFacts, startOfReply, TransientChatFailureTracker, turnFailureOwner, turnFailureResult } from './ztc-event-failure-facts'
+import {
+  buildAutomationFinishedEvent,
+  eventWordsLocale,
+  startOfReply,
+  TransientChatFailureTracker,
+  turnFailureOwner,
+  turnFailureResult
+} from './ztc-event-failure-facts'
+import type {
+  ZtcEventDispatchesKeysetFilter,
+  ZtcEventDispatchWithContext,
+  ZtcWakeBotSessionDispatch
+} from './ztc-events-dispatch-keyset'
+import {
+  buildWorkerFinishedEventInput,
+  checkZtcEventsStoreExistsStrict,
+  deferEmergencyStopZtcRuleEvent,
+  startZtcEventsBackgroundServices
+} from './ztc-event-deferred-replay'
+import { isRuntimeEmergencyStopped } from '../../automations/emergency-stop/automation-emergency-stop-gate'
 import { ztcEventsStoreFile, type ZtcEventsRemote } from './ztc-events-ops'
 import { ZtcLocalWebhookServer } from './ztc-local-webhook'
 
@@ -56,6 +76,11 @@ export class ZtcEventsHost {
       runCommand: (input) => runSandboxedEventCommand(deps.runtime(), input),
       notifyIm: async (input) => deps.runtime().imBridge.notifyOwnerIm(input),
       runPipeline: (input) => runEventPipelineRoute(deps.runtime(), input),
+      isPipelinePrivileged: (id) =>
+        isPipelinePrivilegedForEvent(() => deps.runtime().pelagoPipelines.listDefinitions(false), id),
+      isEmergencyStopped: () => isRuntimeEmergencyStopped(deps.runtime()),
+      deferEmergencyStopRuleEvent: ({ rule, envelope }) =>
+        deferEmergencyStopZtcRuleEvent(deps.runtime(), rule, envelope),
       notifyChanged: deps.notify
     })
 
@@ -95,6 +120,19 @@ export class ZtcEventsHost {
       this.stores.set(path, store)
     }
     return store
+  }
+
+  private hasActiveStoreStrict(): Promise<boolean> {
+    const path = ztcEventsStoreFile(getProfileUserDataPath())
+    return checkZtcEventsStoreExistsStrict(this.disposed, this.stores.has(path), path)
+  }
+
+  async listDispatchesKeyset(filter?: ZtcEventDispatchesKeysetFilter): Promise<ZtcEventDispatchWithContext[]> {
+    return (await this.hasActiveStoreStrict()) ? this.store().listDispatchesKeyset(filter) : []
+  }
+
+  async listWakeBotNewChatDispatches(botId: string, limit?: number): Promise<ZtcWakeBotSessionDispatch[]> {
+    return (await this.hasActiveStoreStrict()) ? this.store().listWakeBotNewChatDispatches(botId, limit) : []
   }
 
   /**
@@ -139,12 +177,12 @@ export class ZtcEventsHost {
   }
 
   startWebhookIfEnabled(): void {
-    if (this.disposed) { return }
-    void refreshShippedRulesOnStartup(this.engine, () => this.hasActiveStore(), () => this.deps.runtime().bots.list())
-    void this.deps.runtime().pelagoOrg.reconcileOnStartup()
-    void this.deps.runtime().pelagoPipelines.start()
-    void this.webhook.startIfEnabled().catch((error: unknown) => {
-      console.warn('[ztc-events] failed to auto-start local webhook listener', error)
+    startZtcEventsBackgroundServices({
+      runtime: this.deps.runtime(),
+      engine: this.engine,
+      hasActiveStore: () => this.hasActiveStore(),
+      webhook: this.webhook,
+      isDisposed: () => this.disposed
     })
   }
 
@@ -162,34 +200,18 @@ export class ZtcEventsHost {
 
   /** Emits `automation.completed` or `automation.failed` with 3-tier structured return extraction. */
   onAutomationRunFinished(automation: Automation | undefined, run: AutomationRun): void {
-    const failed = run.status !== 'completed'
     const outputText = run.outputSnapshot?.content ?? ''
     const explicit = this.engine.takeExplicitReturn([run.chatSessionId, run.id], 'automation')
     const fenced = explicit ? null : extractZtcStructuredResult(outputText)
-    const durationMs = run.startedAt ? Math.max(0, Date.now() - run.startedAt) : null
-    const mergedResult = {
-      status: run.status,
-      ok: !failed,
-      durationMs,
-      error: automationRunErrorText(run),
-      outputPreview: startOfReply(outputText),
-      ...fenced,
-      ...explicit
-    }
-    this.emitPassiveEvent('automation', () => ({
-      type: failed ? 'automation.failed' : 'automation.completed',
-      source: `automation:${run.automationId}`,
-      subject: run.automationId,
-      actorBotId: automation?.bot?.botId,
-      payload: {
-        automationId: run.automationId,
-        automationName: automation?.name ?? run.automationId,
-        runId: run.id,
-        status: run.status, chatSessionId: run.chatSessionId ?? null,
-        ...(failed ? failedTaskFacts(this.deps.runtime(), automation, run) : {})
-      },
-      result: mergedResult
-    }))
+    this.emitPassiveEvent('automation', () =>
+      buildAutomationFinishedEvent({
+        runtime: this.deps.runtime(),
+        automation,
+        run,
+        explicit,
+        fenced
+      })
+    )
   }
 
   /** Emits `bot.turn.completed` or `bot.turn.failed` with 3-tier structured return extraction. */
@@ -209,10 +231,11 @@ export class ZtcEventsHost {
     const turnOk = !failed && (input.outcome === '' || input.outcome === 'success')
     runtime.pelagoPipelines?.engine?.onSessionTurnSettled?.({
       sessionId: input.sessionId,
+      turnId: input.turnId,
       ok: turnOk,
       text: fullAssistantText,
       structuredResult: explicit ?? fenced,
-      error: !turnOk && input.outcome ? `Bot turn ended with outcome "${input.outcome}".` : undefined
+      error: resolvePipelineSessionTurnError(turnOk, fullAssistantText, input.outcome)
     })
     void runtime.pelagoOrg
       .findActiveDelegationForSession(input.sessionId)
@@ -249,26 +272,7 @@ export class ZtcEventsHost {
   }): void {
     notifyPelagoWorkerFailure(this.deps.runtime(), input)
     const actorBotId = resolveWorkerCreatorActorBotId(this.deps.runtime(), input.dispatchId)
-    const fenced = extractZtcStructuredResult(input.body)
-    this.emitPassiveEvent('worker', () => ({
-      type: input.status === 'failed' ? 'worker.failed' : 'worker.done',
-      source: `worker:${input.fromHandle}`,
-      subject: input.dispatchId ?? input.fromHandle,
-      actorBotId,
-      payload: {
-        dispatchId: input.dispatchId ?? null,
-        fromHandle: input.fromHandle,
-        subject: input.subject ?? null,
-        ...(input.reason ? { reason: input.reason } : {})
-      },
-      result: {
-        status: input.status,
-        ok: input.status === 'completed',
-        ...(input.reason ? { reason: input.reason } : {}),
-        summary: (input.body ?? '').slice(0, 500),
-        ...fenced
-      }
-    }))
+    this.emitPassiveEvent('worker', () => buildWorkerFinishedEventInput(input, actorBotId))
   }
 
   /** Emits `bot.item.changed` when one or more Bot Items are created or updated. */

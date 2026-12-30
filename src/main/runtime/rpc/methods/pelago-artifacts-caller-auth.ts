@@ -36,6 +36,18 @@ export function requireArtifactCaller(
   return { ...resolved, isHumanCli, isAgentCaller }
 }
 
+export function assertOwnerArtifactMutationNotLocalCli(
+  context: RpcContext,
+  resolved: ReturnType<typeof requireArtifactCaller>,
+  operation: string
+): void {
+  if (resolved.isHumanCli || (!resolved.isAgentCaller && context.caller?.kind === 'local-cli')) {
+    throw new InvalidArgumentError(
+      `${operation} must be run in Pelago on the desktop host (or from a verified employee session), not from the command line.`
+    )
+  }
+}
+
 export function isUnconfinedLocalOwnerCaller(
   context: RpcContext,
   isAgentCaller: boolean
@@ -44,6 +56,7 @@ export function isUnconfinedLocalOwnerCaller(
     !isAgentCaller &&
     !context.plugin &&
     context.pairedDeviceId === undefined &&
+    context.caller?.kind !== 'local-cli' &&
     context.caller?.kind !== 'paired-device' &&
     !isPairedBrowserCaller(context) &&
     (!context.callerScope || context.callerScope.kind === 'owner')
@@ -65,6 +78,38 @@ export async function resolveArtifactCallerActsForOwner(
       verifiedSessionId: resolved.verifiedSessionId
     }).catch(() => 'none')) === 'owner'
   )
+}
+
+/** Verifies an agent caller is active, not in look-around/tidy-up, and acting for the owner. */
+export async function assertAgentCanMutateArtifact(
+  context: RpcContext,
+  resolved: ReturnType<typeof requireArtifactCaller>,
+  operation: string
+): Promise<void> {
+  if (!resolved.isAgentCaller) {
+    return
+  }
+  if (!resolved.callerBot || !resolved.verifiedSessionId) {
+    throw new InvalidArgumentError(
+      `${operation} requires an authenticated active employee session.`
+    )
+  }
+  if (resolved.callerBot.paused) {
+    throw new InvalidArgumentError('Paused company employees cannot modify verified artifacts.')
+  }
+  if (
+    context.runtime.lookAround?.botOfLook?.(resolved.verifiedSessionId) ||
+    context.runtime.lookAround?.botOfTidyUp?.(resolved.verifiedSessionId)
+  ) {
+    throw new InvalidArgumentError(
+      'Verified artifact changes are unavailable during read-only look-around or reply-only runs.'
+    )
+  }
+  if (!(await resolveArtifactCallerActsForOwner(context, resolved))) {
+    throw new InvalidArgumentError(
+      `${operation} requires an active employee turn acting for the owner.`
+    )
+  }
 }
 
 export function assertAuthorizedArtifactFilePath(args: {

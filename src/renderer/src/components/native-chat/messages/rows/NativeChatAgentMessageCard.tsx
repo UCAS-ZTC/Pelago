@@ -52,6 +52,7 @@ import {
   agentMessageRowRecipientName
 } from './agent-message-row-lead'
 import { pelagoWorkHeadingWord } from '../../../../../../shared/ztc-bots/pelago-work-notice-words'
+import { formatModelSubrunNoticeView } from './pelago-subrun-notice-ui'
 import { NativeChatWaitingAgentMailActions } from '../../queue/NativeChatWaitingAgentMailActions'
 
 /** The one word drawn before the name for a start, a hand-off or a task; a plain message draws none. */
@@ -130,16 +131,25 @@ function SingleAgentMessageCard({
     const words = agentMessageTranscriptText(message.blocks, from, message.shortened)
     return from.workNotice ? localizeDelegationNotesIn(t, words) : words
   }, [message.blocks, from, message.shortened, t])
+  const subrunView = useMemo(() => {
+    if (from.workNotice?.origin !== 'subrun') {
+      return null
+    }
+    const raw = message.blocks
+      .flatMap((block) => (block.type === 'text' ? [block.text] : []))
+      .join('\n')
+    return formatModelSubrunNoticeView(raw, t)
+  }, [from.workNotice?.origin, message.blocks, t])
   const worker = agentMessageSessionWorker(message, useNativeChatWorkers())
   const sender = agentMessagePrimarySender(from)
   const dispatchId = message.agentStartDispatchId ?? worker?.dispatchId
   const { shown, more } = agentMessageSendersShown(from)
   // Mail from several senders resolves each by its own address, as the sender names do.
   const senderDispatchId = shown.length > 1 ? undefined : dispatchId
-  const canCopy = agentMessageCanCopy(text)
+  const canCopy = agentMessageCanCopy(subrunView ? subrunView.detailsMarkdown : text)
   const merged = message.mergedEvents ?? []
   const hasImages = message.blocks.some((block) => block.type === 'image-ref')
-  const expandable = canCopy || merged.length > 0 || hasImages
+  const expandable = canCopy || Boolean(subrunView?.hasDetails) || merged.length > 0 || hasImages
   const heading = agentMessageHeading(from, message)
   const words = agentMessageRowLead(heading, t)
   const items = message.agentStartItems ?? []
@@ -183,24 +193,35 @@ function SingleAgentMessageCard({
           />
         )
       }
-      badge={isItemMail || (waiting && badge !== 'failed') ? null : badge}
-      kind={isItemMail ? null : kindWord(heading, t)}
+      badge={isItemMail || subrunView !== null || (waiting && badge !== 'failed') ? null : badge}
+      kind={isItemMail || subrunView !== null ? null : kindWord(heading, t)}
       lead={
-        isItemMail
-          ? itemOwnerName
-            ? t('bots.items.chat.itemUpdateForBot', 'Item update, for {{name}}', {
-                name: itemOwnerName
-              })
-            : itemUpdateLabel
-          : words
+        subrunView
+          ? subrunView.headline
+          : isItemMail
+            ? itemOwnerName
+              ? t('bots.items.chat.itemUpdateForBot', 'Item update, for {{name}}', {
+                  name: itemOwnerName
+                })
+              : itemUpdateLabel
+            : words
       }
       spokenNames={
-        isItemMail
+        isItemMail || subrunView !== null
           ? ''
           : `${label}${shown.length + more > 1 ? ` +${shown.length + more - 1}` : ''}${items.length > 0 ? ` ${forItems} ${items.map((item) => item.title).join(', ')}` : ''}`
       }
+      wideNames={subrunView !== null}
       names={(spoken) =>
-        isItemMail ? (
+        subrunView ? (
+          <span
+            aria-hidden="true"
+            className={NATIVE_CHAT_READABLE_SHARE}
+            title={subrunView.headline}
+          >
+            {subrunView.headline}
+          </span>
+        ) : isItemMail ? (
           itemOwnerName ? (
             <>
               <span aria-hidden="true" className="shrink-0 font-normal text-chat-foreground-faint">
@@ -254,9 +275,9 @@ function SingleAgentMessageCard({
           </>
         )
       }
-      preview={preview.line}
+      preview={subrunView ? '' : preview.line}
       more={
-        preview.more ||
+        (subrunView ? subrunView.hasDetails : preview.more) ||
         merged.length > 0 ||
         hasImages ||
         textAttachmentContent !== undefined ||
@@ -286,14 +307,14 @@ function SingleAgentMessageCard({
               enablePreview={runtimeContext !== undefined}
             />
             <NativeChatTextAttachments
-              content={textAttachmentContent ?? text}
+              content={textAttachmentContent ?? (subrunView ? subrunView.detailsMarkdown : text)}
               structured={textAttachmentContent !== undefined}
               runtimeContext={runtimeContext}
               renderText={() => (
                 <NativeChatMarkdown
                   rowKey={message.id}
                   data-native-chat-find-entry={message.id}
-                  content={text}
+                  content={subrunView ? subrunView.detailsMarkdown : text}
                   variant="document"
                   className="text-sm"
                   renderCodeBlock={NativeChatCodeBlock}

@@ -224,7 +224,8 @@ async function updateFenced(
   id: string,
   updates: AutomationUpdateInput,
   expectedOwner: AutomationOwnerPrecondition,
-  destination?: AutomationDestination
+  destination?: AutomationDestination,
+  options?: { trial?: boolean }
 ): Promise<Automation> {
   await assertOwnerFencingSupported(authority)
   const prepared = await prepareAutomationLaunchSetup(authority, updates)
@@ -232,7 +233,8 @@ async function updateFenced(
     id,
     updates: toRuntimeAutomationUpdateInput(prepared),
     expectedOwner,
-    destination
+    destination,
+    ...(options?.trial ? { trial: true } : {})
   })
   return result.automation
 }
@@ -250,9 +252,10 @@ export async function updateAutomationForOwner(
   owner: AutomationOwnerRef,
   id: string,
   updates: AutomationUpdateInput,
-  destination?: AutomationDestination
+  destination?: AutomationDestination,
+  options?: { trial?: boolean }
 ): Promise<Automation> {
-  return await updateFenced(owner.authority, id, updates, ownerPrecondition(owner), destination)
+  return await updateFenced(owner.authority, id, updates, ownerPrecondition(owner), destination, options)
 }
 
 export async function deleteAutomationForOwner(
@@ -267,9 +270,10 @@ export async function updateOrphanAutomation(
   authority: AutomationAuthorityRef,
   id: string,
   updates: AutomationUpdateInput,
-  destination?: AutomationDestination
+  destination?: AutomationDestination,
+  options?: { trial?: boolean }
 ): Promise<Automation> {
-  return await updateFenced(authority, id, updates, ORPHAN_OWNER_PRECONDITION, destination)
+  return await updateFenced(authority, id, updates, ORPHAN_OWNER_PRECONDITION, destination, options)
 }
 
 export async function deleteOrphanAutomation(
@@ -297,13 +301,15 @@ export async function listOrphanAutomationRunsPage(
 
 export async function runAutomationNowForOwner(
   owner: AutomationOwnerRef,
-  id: string
+  id: string,
+  options?: { allowOverlap?: boolean }
 ): Promise<AutomationRun> {
   await assertOwnerFencingSupported(owner.authority)
   const expectedOwner = ownerPrecondition(owner)
   const result = await callAuthority<{ run: AutomationRun }>(owner.authority, 'automation.runNow', {
     id,
-    expectedOwner
+    expectedOwner,
+    ...(options?.allowOverlap ? { allowOverlap: true } : {})
   })
   return result.run
 }
@@ -311,7 +317,8 @@ export async function runAutomationNowForOwner(
 export async function createAutomationForDestination(
   authority: AutomationAuthorityRef,
   input: AutomationCreateInput,
-  destination: AutomationDestination
+  destination: AutomationDestination,
+  options?: { trial?: boolean }
 ): Promise<Automation> {
   if (input.creationKey) {
     await assertAutomationCreateIdempotencySupported(authority)
@@ -321,7 +328,8 @@ export async function createAutomationForDestination(
   const prepared = await prepareAutomationLaunchSetup(authority, input)
   const result = await callAuthority<{ automation: Automation }>(authority, 'automation.create', {
     ...toRuntimeAutomationCreateInput(prepared),
-    destination
+    destination,
+    ...(options?.trial ? { trial: true } : {})
   })
   return result.automation
 }

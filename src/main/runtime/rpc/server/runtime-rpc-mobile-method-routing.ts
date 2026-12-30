@@ -10,6 +10,8 @@ import { DEFAULT_SCOPE_HOST_METHODS } from './runtime-rpc-mobile-tracker-methods
 
 // Execution-host routes follow the configured target; paired-desktop routes stay with the relaying Mac;
 // default-scope-host routes follow the target, else the Mac's default host. This table also defines mobile allowlisting.
+import { AUTOMATION_MOBILE_EXECUTION_HOST_METHODS } from './runtime-rpc-automation-methods'
+
 export type MobileRpcMethodRoute = 'execution-host' | 'paired-desktop' | 'default-scope-host'
 
 export const EXECUTION_HOST_METHODS = [
@@ -50,13 +52,7 @@ export const EXECUTION_HOST_METHODS = [
   'aiVault.resolveSessionTitles',
   'aiVault.searchSessions',
   'aiVault.searchStatus',
-  'automation.list',
-  'automation.show',
-  'automation.create',
-  'automation.update',
-  'automation.delete',
-  'automation.runNow',
-  'automation.runs',
+  ...AUTOMATION_MOBILE_EXECUTION_HOST_METHODS,
   'browser.back',
   // Gated on browser.certificate-trust.v1; older hosts refuse it here, which the phone treats as unavailable.
   'browser.certificate.proceed',

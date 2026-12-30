@@ -10,12 +10,14 @@ import { canonicalOrcaSessionId } from '../../runtime/orchestration/addressing/s
 import { mintAgentSessionOperationId } from '../../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { botGroupRoomOfSession } from '../bot-group-runtime'
+import { hasActiveAsyncSubrunsForSession } from '../pelago-model-routing/pelago-model-subrun-registry'
 import { collectActiveModelFabricVaultSecrets } from '../../pelago-direct/pelago-direct-model-catalog'
 import { readZtcSharedDefaults } from '../ztc-shared/ztc-shared-defaults-and-skills'
 import {
   collectCodeDeliveriesForSession,
   collectCodeDeliveryForSession
 } from './pelago-code-delivery-summary'
+import { collectDelegationSessionWrittenFiles } from './pelago-delegation-turn-failure'
 import {
   cancelExecutionApprovalsForDelegation,
   hasPendingExecutionApprovalForDelegation,
@@ -34,6 +36,7 @@ import { resolveRuntimeIssuerSharedFileReadScope } from './pelago-delegation-sha
 import { withdrawQueuedDelegationWakesForBot } from './pelago-delegation-wake-guard'
 import { sweepExpiredPeerHandoffSharedFiles } from './pelago-peer-handoff-shared-files'
 import { sendWorkMessageToBot } from './pelago-work-message'
+import { buildQuestionRuntimeDeps } from './pelago-delegation-question-runtime-deps'
 import type { PelagoOrgRemote } from './pelago-org-ops'
 
 /** A colleague who has not answered after this long no longer keeps a hand-over open; it then counts as stuck. */
@@ -140,6 +143,9 @@ export function buildPelagoSupervisorDeps(input: {
       if (input.runtime().pelagoPipelines.hasActivePipelinesForSession(sessionId)) {
         return true
       }
+      if (hasActiveAsyncSubrunsForSession(sessionId)) {
+        return true
+      }
       const db = input.runtime().getExistingOrchestrationDb?.()
       if (!db) {
         return false
@@ -199,6 +205,7 @@ export function buildPelagoSupervisorDeps(input: {
       ),
     sendToBotSession: async (bot, sessionId, prompt, routing) =>
       (await sendWorkMessageToBot(input.runtime(), bot, sessionId, prompt, routing)).sessionId,
+    ...buildQuestionRuntimeDeps(input.runtime),
     cancelSessionTurn: (sessionId: string, delegationId?: string) =>
       cancelPelagoDelegationSessionTurn(input.runtime(), sessionId, delegationId),
     hasActiveWorkersForSession,
@@ -260,6 +267,7 @@ export function buildPelagoSupervisorDeps(input: {
       collectCodeDeliveriesForSession(input.runtime(), sessionId, vaultSecrets, options).catch(
         () => []
       ),
+    collectSessionWrittenFiles: (sessionId) => collectDelegationSessionWrittenFiles(sessionId),
     trackDeliveryPullRequests: async ({ text, deliveries, botId, sessionId }) => {
       const prCi = input.runtime().pelagoPrCi
       if (!prCi) {

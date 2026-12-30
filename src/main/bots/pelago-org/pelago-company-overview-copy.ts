@@ -50,6 +50,8 @@ export type CompanyOverviewCopy = {
     busyDelegationRef: string
     busyWorking: string
     companyBudgetScope: string
+    ownerWaitTarget: string
+    waitingOnName: string
   }
   toolProblems: Readonly<Record<PelagoCompanyToolProblem, string>>
   duration: {

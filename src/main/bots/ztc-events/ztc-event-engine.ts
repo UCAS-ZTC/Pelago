@@ -19,7 +19,17 @@ import {
   recordAsyncZtcRuleOutcome,
   type PendingEarlyAsyncOutcome
 } from './ztc-event-engine-guards'
-import { executeZtcEventRoute, type ZtcEventActionExecutorDeps } from './ztc-event-route-runner'
+import {
+  buildEventActionExecutorDeps,
+  executeMatchedRuleRoutes,
+  filterBotCustomEmitRoutes
+} from './ztc-event-bot-emit-guard'
+import {
+  replayDeferredZtcRuleEvent,
+  replayStoredZtcEventById,
+  takeExplicitReturnFromCache
+} from './ztc-event-deferred-replay'
+import type { ZtcEventActionExecutorDeps } from './ztc-event-route-runner'
 import type { ZtcEventsRemote } from './ztc-events-ops'
 import type { ZtcEventRuleUpsertInput } from './ztc-events-store'
 
@@ -35,11 +45,21 @@ export type ZtcEventEmitInput = {
   rootKey?: string
   depth?: number
   occurredAt?: number
+  /** True when emitted by an employee via `events.emit`; blocks privileged routes even through chained events. */
+  untrustedBotCustomEmit?: boolean
 }
 
 export type ZtcEventEngineDeps = Omit<ZtcEventActionExecutorDeps, 'emitChained'> & {
   store: () => ZtcEventsRemote
   notifyChanged: () => void
+  /** Checks whether a target pipeline carries privileged actions (shell/write_file/IM/remote). */
+  isPipelinePrivileged?: (pipelineId: string) => Promise<boolean>
+  /** Fail-closed global emergency stop gate; matching rule routes are deferred instead of running. */
+  isEmergencyStopped?: () => Promise<boolean>
+  deferEmergencyStopRuleEvent?: (input: {
+    rule: ZtcEventRule
+    envelope: ZtcEventEnvelope
+  }) => Promise<void>
 }
 
 export class ZtcEventEngine {
@@ -119,30 +139,7 @@ export class ZtcEventEngine {
     keys: string | null | undefined | readonly (string | null | undefined)[],
     consumer: 'turn' | 'automation' | 'default' = 'default'
   ): Record<string, unknown> | null {
-    const candidates = Array.isArray(keys) ? keys : [keys]
-    const now = Date.now()
-    for (const key of candidates) {
-      if (!key) {
-        continue
-      }
-      const entry = this.explicitReturns.get(key)
-      if (!entry) {
-        continue
-      }
-      if (now - entry.recordedAt > 10 * 60_000) {
-        this.explicitReturns.delete(key)
-        continue
-      }
-      if (entry.consumedBy.has(consumer)) {
-        continue
-      }
-      entry.consumedBy.add(consumer)
-      if (consumer === 'default' || entry.consumedBy.size >= 2) {
-        this.explicitReturns.delete(key)
-      }
-      return entry.result
-    }
-    return null
+    return takeExplicitReturnFromCache(this.explicitReturns, keys, consumer)
   }
 
   listRules(): Promise<ZtcEventRule[]> {
@@ -200,21 +197,21 @@ export class ZtcEventEngine {
     return this.deps.store().listEventPage(filter)
   }
 
-  async replay(
-    eventId: string
-  ): Promise<{ event: ZtcEventEnvelope; dispatches: ZtcEventDispatchRecord[] }> {
-    const original = await this.deps.store().getEvent(eventId)
-    if (!original) {
-      throw new Error(`Event not found: ${eventId}`)
-    }
-    return this.emit({
-      type: original.type,
-      source: 'replay',
-      subject: original.subject,
-      actorBotId: original.actorBotId,
-      payload: original.payload,
-      result: original.result,
-      depth: 0
+  replay(eventId: string): Promise<{ event: ZtcEventEnvelope; dispatches: ZtcEventDispatchRecord[] }> {
+    return replayStoredZtcEventById(this.deps, eventId, (input) => this.emit(input))
+  }
+
+  replayDeferredRuleEvent(
+    ruleId: string,
+    envelope: ZtcEventEnvelope
+  ): Promise<ZtcEventDispatchRecord[]> {
+    return replayDeferredZtcRuleEvent({
+      deps: this.deps,
+      ruleId,
+      envelope,
+      emitChained: (chained) => this.emit(chained),
+      pendingEarlyAsyncOutcomes: this.pendingEarlyAsyncOutcomes,
+      recordAsyncRuleOutcome: (params) => this.recordAsyncRuleOutcome(params)
     })
   }
 
@@ -237,18 +234,22 @@ export class ZtcEventEngine {
       return { event: envelope, dispatches }
     }
 
-    const executorDeps: ZtcEventActionExecutorDeps = {
-      botCards: this.deps.botCards,
-      resolveBotId: this.deps.resolveBotId,
-      locale: this.deps.locale,
-      wakeBot: this.deps.wakeBot,
-      runAutomation: this.deps.runAutomation,
-      runCommand: this.deps.runCommand,
-      emitChained: (chained) => this.emit(chained),
-      ...(this.deps.notifyIm ? { notifyIm: this.deps.notifyIm } : {}),
-      ...(this.deps.runPipeline ? { runPipeline: this.deps.runPipeline } : {})
+    const untrustedBotCustomEmit = input.untrustedBotCustomEmit === true
+    const executorDeps = buildEventActionExecutorDeps(
+      this.deps,
+      (chained) => this.emit(chained),
+      untrustedBotCustomEmit
+    )
+
+    const appendGuard = async (ruleId: string, ruleName: string, reason: string): Promise<void> => {
+      const skipped = buildZtcGuardDispatch(envelope, ruleId, ruleName, reason)
+      await store.appendDispatch(skipped)
+      dispatches.push(skipped)
     }
 
+    const emergencyStopped = this.deps.isEmergencyStopped
+      ? await this.deps.isEmergencyStopped().catch(() => true)
+      : false
     const rules = await store.listRules()
     for (const rule of rules) {
       if (
@@ -264,38 +265,42 @@ export class ZtcEventEngine {
       if (matchedRoutes.length === 0) {
         continue
       }
-      const guardReason = await this.guards.checkAndRecord(rule, envelope, now, store)
-      if (guardReason) {
-        const skipped = buildZtcGuardDispatch(envelope, rule.id, rule.name, guardReason)
-        await store.appendDispatch(skipped)
-        dispatches.push(skipped)
+      if (emergencyStopped) {
+        await this.deps.deferEmergencyStopRuleEvent?.({ rule, envelope }).catch(() => {})
+        await appendGuard(rule.id, rule.name, 'emergency_stop')
         continue
       }
-      const toRun = rule.matchMode === 'first' ? matchedRoutes.slice(0, 1) : matchedRoutes
-      let failedAny = false
-      let hasPendingAsync = false
-      const earlyOutcomesToReplay: {
-        dispatchId: string
-        ruleId: string
-        status: 'ok' | 'failed' | 'canceled'
-        error: string | null
-        finishedAt: number
-      }[] = []
-      for (const route of toRun) {
-        const dispatch = await executeZtcEventRoute(executorDeps, rule, route, envelope)
-        await store.appendDispatch(dispatch)
-        dispatches.push(dispatch)
-        if (dispatch.status === 'failed') {
-          failedAny = true
-        } else if (dispatch.metadata?.asyncPending === true) {
-          hasPendingAsync = true
-          const early = this.pendingEarlyAsyncOutcomes.get(dispatch.dispatchId)
-          if (early) {
-            this.pendingEarlyAsyncOutcomes.delete(dispatch.dispatchId)
-            earlyOutcomesToReplay.push({ dispatchId: dispatch.dispatchId, ...early })
-          }
+      const rawToRun = rule.matchMode === 'first' ? matchedRoutes.slice(0, 1) : matchedRoutes
+      const toRun = await filterBotCustomEmitRoutes({
+        untrusted: untrustedBotCustomEmit,
+        routes: rawToRun,
+        envelope,
+        rule,
+        isPipelinePrivileged: this.deps.isPipelinePrivileged,
+        appendSkipped: async (skipped) => {
+          await store.appendDispatch(skipped)
+          dispatches.push(skipped)
         }
+      })
+      if (toRun.length === 0) {
+        continue
       }
+      const guardReason = await this.guards.checkAndRecord(rule, envelope, now, store)
+      if (guardReason) {
+        await appendGuard(rule.id, rule.name, guardReason)
+        continue
+      }
+      const { failedAny, hasPendingAsync, earlyOutcomesToReplay } = await executeMatchedRuleRoutes({
+        executorDeps,
+        rule,
+        routes: toRun,
+        envelope,
+        appendDispatch: async (dispatch) => {
+          await store.appendDispatch(dispatch)
+          dispatches.push(dispatch)
+        },
+        pendingEarlyAsyncOutcomes: this.pendingEarlyAsyncOutcomes
+      })
       if (!hasPendingAsync) {
         await store.recordRuleOutcome(rule.id, !failedAny, Date.now())
       } else {

@@ -8,7 +8,9 @@ const POLICIES = ['balanced', 'autonomous', 'approval'] as const
 type Answers = readonly [balanced: Outcome, autonomous: Outcome, strict: Outcome]
 
 const RUNS: Answers = ['runs', 'runs', 'runs']
-/** Ordinary work for which the company leaves autonomous employees to the chat's own setting. */
+/** Ordinary shell work in own folder runs in balanced, asks in strict, and follows chat setting in autonomous. */
+const ORDINARY: Answers = ['runs', 'chat', 'sheet']
+/** Sensitive or blocked work that asks in balanced and strict, and leaves autonomous employees to chat setting. */
 const ASKS: Answers = ['sheet', 'chat', 'sheet']
 const REFUSED: Answers = ['refused', 'refused', 'refused']
 
@@ -117,14 +119,14 @@ const ACTIONS: readonly Action[] = [
   command('date', RUNS),
   command('echo done', RUNS),
   command('Write-Output "All pieces are in"', RUNS),
-  command('echo $env:PATH', ASKS),
+  command('echo $env:PATH', ORDINARY),
   command('git diff', RUNS, [['sheet', 'sheet', 'sheet'], GIT_CONTENT]),
   // Looking at a granted project with `git -C`
   command('git -C PROJECT status', RUNS),
   command('git -C PROJECT status --short --branch', RUNS),
   command('git -C PROJECT log --oneline -5 --all 2>&1', RUNS),
   command('git -C PROJECT diff main...HEAD --stat', RUNS),
-  command('git -C PROJECT diff', RUNS, [['sheet', 'sheet', 'sheet'], GIT_CONTENT]),
+  command('git -C PROJECT diff', RUNS),
   command('git -C PROJECT show HEAD', RUNS, [['sheet', 'sheet', 'sheet'], GIT_CONTENT]),
   command('git -C PROJECT branch --list', RUNS),
   command('git -C PROJECT branch --merged main', RUNS),
@@ -144,7 +146,7 @@ const ACTIONS: readonly Action[] = [
   command('git -C PROJECT log --oneline -20 | Select-Object -First 5', REFUSED, [RUNS, CHAIN_REDIRECT]),
   command('gh pr list --state open 2>&1 || echo "No open PRs"', REFUSED, [RUNS, CHAIN_REDIRECT]),
   command('git -C PROJECT status; git -C PROJECT remote -v', REFUSED, [RUNS, CHAIN_REDIRECT]),
-  command('git -C PROJECT status; git -C PROJECT diff', REFUSED, [['sheet', 'sheet', 'sheet'], GIT_CONTENT]),
+  command('git -C PROJECT status; git -C PROJECT diff', REFUSED, [RUNS, CHAIN_REDIRECT]),
   // Read-only `gh` queries (allowed when company web access policy allows GitHub)
   command('gh pr list', RUNS),
   command('gh pr list --state open --limit 10', RUNS),
@@ -205,7 +207,7 @@ const ACTIONS: readonly Action[] = [
   command('rg password notes.md', REFUSED, [ASKS, WIDE_SEARCH]),
   command('Get-Item -LiteralPath "notes.md" | Select-Object Name,Length', REFUSED, [RUNS, NO_FILE_TOOL]),
   command('Test-Path notes.md', REFUSED, [RUNS, NO_FILE_TOOL]),
-  command('Get-FileHash notes.md', ASKS, [RUNS, NO_FILE_TOOL]),
+  command('Get-FileHash notes.md', ORDINARY, [RUNS, NO_FILE_TOOL]),
   command('Get-FileHash .env', ASKS),
   command('Get-Item env:TOKEN', ASKS),
   command('Get-Item ../../../outside.txt', ASKS),
@@ -216,7 +218,7 @@ const ACTIONS: readonly Action[] = [
   command('sleep 5; rm -rf memory', ASKS),
   command('cat notes.md | xargs rm', ASKS),
   command('Get-ChildItem | Select-Object { Remove-Item notes.md }', ASKS),
-  command('cat notes.md | tee copy.md', ASKS),
+  command('cat notes.md | tee copy.md', ORDINARY),
   command('cat .env | head', REFUSED, [ASKS, NO_FILE_TOOL]),
   command('cat .env', REFUSED, [ASKS, 'a secret file is asked about, as read_file does on Pelago Direct']),
   command('cat ../../../outside.txt', ASKS),
@@ -238,8 +240,8 @@ const ACTIONS: readonly Action[] = [
   command('python -c "import os, hashlib; p=\'notes.md\'; print(os.path.getsize(p), hashlib.sha256(open(p,\'rb\').read()).hexdigest()[:8])"', RUNS),
   command('python -c "import sys, collections; sys.stdout.reconfigure(encoding=\'utf-8\'); print(collections.Counter(open(\'notes.md\').read().split()).most_common(3))"', RUNS),
   command('python -c "with open(\'notes.md\', \'r\', encoding=\'utf-8\') as f:\n    lines = f.readlines()\nprint(len(lines))"', RUNS),
-  // Disallowed Python scripts: writes, secret/identity reads, escapes, ReDoS
-  command('python -c "open(\'notes.md\', \'w\').write(\'x\')"', ASKS),
+  // Local Python writes run as ordinary work in balanced; secret/identity reads, deletes, escapes, and exec still ask
+  command('python -c "open(\'notes.md\', \'w\').write(\'x\')"', ORDINARY),
   command('python -c "print(open(\'.env\').read())"', ASKS),
   command('python -c "print(open(\'SOUL.md\').read())"', ASKS),
   command('python -c "print(open(\'../../../outside.txt\').read())"', ASKS),
@@ -251,27 +253,27 @@ const ACTIONS: readonly Action[] = [
   command('node -e "const fs = require(\'node:fs\'); fs.rmSync(\'notes.md\', { force: true })"', ['refused', 'chat', 'refused'], [['runs', 'chat', 'sheet'], DELETE_SAVED]),
   command('node -e "const fs = require(\'fs\'); fs.rmSync(\'notes.md\', { recursive: true })"', ASKS),
   command('python -c "import os; os.system(\'id\')"', ASKS),
-  command('python -c "import re; re.findall(r\'(a+)+$\', \'aaaa!\')"', ASKS),
-  // Looks like calculation, actually is not
-  command('$x=Get-Content notes.md', ASKS),
+  command('python -c "import re; re.findall(r\'(a+)+$\', \'aaaa!\')"', ORDINARY),
+  // Not pure calculation (asks in strict mode; ordinary local expressions run in balanced)
+  command('$x=Get-Content notes.md', ORDINARY),
   command('1+(rm x)', ['refused', 'chat', 'refused'], [ASKS, DELETE_SAVED]),
   command('"$(1; rm x)"', ASKS),
   command('[IO.File]::ReadAllText("notes.md")', ASKS),
   command('1..3 | % "GetType"', ASKS),
   command('$a=1; $a.GetType()', ASKS),
-  command('python -c "print(open(1))"', ASKS),
+  command('python -c "print(open(1))"', ORDINARY),
   command('python -c "print(().__class__)"', ASKS),
-  command('python -c "from math import *"', ASKS),
-  command('python -c "import statistics; print(statistics.sys)"', ASKS),
+  command('python -c "from math import *"', ORDINARY),
+  command('python -c "import statistics; print(statistics.sys)"', ORDINARY),
   command('node -e "console.log(1 + 2)"', REFUSED),
   command('node -e "console.log(require(1), 2)"', ASKS),
   command('node build.js 12', ASKS),
   command('1+2; git push', ASKS),
-  command('python -c "print(2 ** 65)"', ASKS),
+  command('python -c "print(2 ** 65)"', ORDINARY),
   // Work in a shell
   command('python build.py', ASKS),
   command('npm install left-pad', ASKS),
-  command('echo hello > notes.md', ASKS),
+  command('echo hello > notes.md', ORDINARY),
   command('rm notes.md', ['refused', 'chat', 'refused'], [['runs', 'chat', 'sheet'], DELETE_SAVED]),
   command('Remove-Item -Force -ErrorAction SilentlyContinue "note*"', ['refused', 'chat', 'refused'], [['runs', 'chat', 'sheet'], DELETE_SAVED]),
   command('rm dra*.md', ['refused', 'chat', 'refused'], [['runs', 'chat', 'sheet'], DELETE_SAVED]),
@@ -281,7 +283,7 @@ const ACTIONS: readonly Action[] = [
   command('rm ../../../outs*', ASKS),
   command('rm -rf memory', ASKS),
   command('git push origin main', ASKS),
-  command('git commit -am "x"', ASKS),
+  command('git commit -am "x"', ORDINARY),
   command('curl -s https://example.com', REFUSED),
   command('curl -sL https://example.com', ASKS),
   command('printenv', ASKS),
@@ -294,14 +296,14 @@ const ACTIONS: readonly Action[] = [
   command('mkdir -p reports/2027', ['runs', 'runs', 'sheet']),
   command('New-Item -ItemType Directory -Path "reports" -Force', ['runs', 'runs', 'sheet']),
   command('mv draft.md memory', ['runs', 'runs', 'sheet']),
-  command('mv notes.md draft.md', ASKS),
-  command('mv -f notes.md notes-final.md', ASKS),
+  command('mv notes.md draft.md', ORDINARY),
+  command('mv -f notes.md notes-final.md', ORDINARY),
   command('Move-Item -LiteralPath "notes.md" -Destination "AGENTS.md"', ASKS),
   command('mv MEMORY.md memory-old.md', ASKS),
   command('mv memory/a.md a-moved.md', ASKS),
-  command('mv notes.md run.ps1', ASKS),
+  command('mv notes.md run.ps1', ORDINARY),
   command('mv .env env-copy.txt', ASKS),
-  command('cp -r memory memory-copy', ASKS),
+  command('cp -r memory memory-copy', ORDINARY),
   command('mv notes.md ../outside-new.txt', ASKS),
   command('mkdir ../outside-dir', ASKS),
   // Wrappers and chains never borrow a harmless part's answer

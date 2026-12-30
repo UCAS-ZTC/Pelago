@@ -142,9 +142,35 @@ const SAMPLES: Readonly<Record<string, ParitySample>> = {
     nativeArgs: {},
     cliCommand: () => 'pelago bot delegation list --json'
   },
+  delegation_ask: {
+    nativeArgs: { question: 'Include tax in the total?', options: ['Yes', 'No'] },
+    cliCommand: () =>
+      'pelago bot delegation ask --question "Include tax in the total?" --option Yes --option No'
+  },
+  delegation_answer: {
+    nativeArgs: { question_id: 'Q-1', text: 'Yes, include tax.' },
+    cliCommand: () => 'pelago bot delegation answer Q-1 --text "Yes, include tax."'
+  },
+  delegation_progress: {
+    nativeArgs: { note: 'Drafting section 2 of the report' },
+    cliCommand: () => 'pelago bot delegation progress --note "Drafting section 2 of the report"'
+  },
   approval_decide: {
     nativeArgs: { id: 'P-1', decision: 'approve' },
     cliCommand: () => 'pelago bot approval decide --id P-1 --decision approve'
+  },
+  approval_request: {
+    nativeArgs: { kind: 'skip_step', what: 'verify', why: 'User asked to skip verification' },
+    cliCommand: () =>
+      'pelago bot approval request --kind skip-step --what verify --why "User asked to skip verification"'
+  },
+  model_runs: {
+    nativeArgs: {},
+    cliCommand: () => 'pelago bot model runs --json'
+  },
+  model_stop: {
+    nativeArgs: { id: 'msub_1' },
+    cliCommand: () => 'pelago bot model stop --id msub_1 --json'
   },
   teammate_send: {
     nativeArgs: { to: 'bot:Ben', subject: 'Hi', body: 'Hello' },
@@ -226,6 +252,44 @@ const SAMPLES: Readonly<Record<string, ParitySample>> = {
   governance_matrix: {
     nativeArgs: {},
     cliCommand: () => 'pelago bot governance matrix --json'
+  },
+  run_result: {
+    nativeArgs: { result: 'done', summary: 'Daily check completed' },
+    cliCommand: () => 'pelago bot run-result --result done --summary "Daily check completed" --json'
+  },
+  automation_create: {
+    nativeArgs: {
+      name: 'Market check',
+      prompt: 'Check updates',
+      trigger: 'daily',
+      times: ['09:30', '18:45'],
+      trial: true
+    },
+    cliCommand: () =>
+      'pelago automations create --bot bot-1 --name "Market check" --prompt "Check updates" --trigger daily --time 09:30 --time 18:45 --trial --json'
+  },
+  automation_edit: {
+    nativeArgs: {
+      id: '591ad773-d174-49d6-834b-23b3e5df396b',
+      trigger: 'daily',
+      times: ['09:30', '12:00'],
+      trial: true
+    },
+    cliCommand: () =>
+      'pelago automations edit 591ad773-d174-49d6-834b-23b3e5df396b --trigger daily --time 09:30 --time 12:00 --trial --json'
+  },
+  automation_trial_accept: {
+    nativeArgs: { id: '591ad773-d174-49d6-834b-23b3e5df396b' },
+    cliCommand: () =>
+      'pelago automations trial-accept 591ad773-d174-49d6-834b-23b3e5df396b --json'
+  },
+  run_history: {
+    nativeArgs: { time_range: 'today', limit: 20 },
+    cliCommand: () => 'pelago bot runs --range today --limit 20 --json'
+  },
+  automation_emergency_stop: {
+    nativeArgs: { action: 'status' },
+    cliCommand: () => 'pelago bot emergency-stop --action status --json'
   }
 }
 
@@ -312,12 +376,20 @@ describe('shared PELAGO_NATIVE_TOOL_COMMANDS table parity', () => {
     )
   })
 
-  it('refuses or never auto-allows every pair during externally triggered turns (actsForOwner=false)', async () => {
+  it('refuses or never auto-allows every pair during externally triggered turns (actsForOwner=false), except run_result reporting', async () => {
     bench.setOwner(false)
     for (const policy of POLICIES) {
       bench.setPolicy(policy)
       for (const [nativeTool, sample] of Object.entries(SAMPLES)) {
         const command = sample.cliCommand(bench.home)
+        if (nativeTool === 'run_result') {
+          expect(await bench.askDirect(nativeTool, sample.nativeArgs), `direct ext ${policy} ${nativeTool}`).toBe(
+            'runs'
+          )
+          expect(await runAgy(command), `agy ext ${policy} ${nativeTool}`).toBe('runs')
+          expect(await runCodex(command), `codex ext ${policy} ${nativeTool}`).toBe('runs')
+          continue
+        }
         expect(await bench.askDirect(nativeTool, sample.nativeArgs), `direct ext ${policy} ${nativeTool}`).toBe(
           'refused'
         )

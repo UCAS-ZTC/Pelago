@@ -33,6 +33,7 @@ export async function resolveRunCallerProvenance(
   const actsForOwner = isOwner || turnActsForOwner
   return {
     isOwner,
+    isHumanCli,
     actsForOwner,
     provenance: actsForOwner ? ('owner' as const) : ('external' as const),
     callerBot: resolved.callerBot,

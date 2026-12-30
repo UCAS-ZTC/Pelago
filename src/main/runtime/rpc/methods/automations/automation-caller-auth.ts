@@ -5,7 +5,11 @@ import { LOOK_AROUND_REFUSAL, REPLY_ONLY_REFUSAL } from '../../../../bots/bot-lo
 import { getStructuredAgentSessionHost } from '../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { InvalidArgumentError, type RpcContext } from '../../core'
 import { getContextBotCliAuth } from '../../server/bot-cli-auth-tokens'
-import { isPairedBrowserCaller, resolveBotForBotCliSession } from '../bots-caller-gates'
+import {
+  assertHumanOwner,
+  isPairedBrowserCaller,
+  resolveBotForBotCliSession
+} from '../bots-caller-gates'
 
 const AUTOMATION_MUTATION_REFUSAL =
   'Only the owner, an authorized bot session, or the owning plugin can modify automations.'
@@ -114,18 +118,24 @@ export function assertAutomationMutationCaller(
     return effectiveSessionId
   }
 
-  checkReadOnlySession(context.runtime, effectiveSessionId)
-
-  if (context.plugin && options.action !== 'create' && options.automationId) {
-    const existing = context.runtime.showAutomation(options.automationId, options.expectedOwner)
-    if (
-      existing.createdBy?.kind !== 'plugin' ||
-      existing.createdBy.pluginKey !== context.plugin.key
-    ) {
-      throw new InvalidArgumentError(
-        'A plugin can only modify, run, or delete automations it created.'
-      )
+  if (context.plugin) {
+    if (options.action !== 'create' && options.automationId) {
+      const existing = context.runtime.showAutomation(options.automationId, options.expectedOwner)
+      if (
+        existing.createdBy?.kind !== 'plugin' ||
+        existing.createdBy.pluginKey !== context.plugin.key
+      ) {
+        throw new InvalidArgumentError(
+          'A plugin can only modify, run, or delete automations it created.'
+        )
+      }
     }
+    return effectiveSessionId
   }
+
+  // Non-bot, non-plugin mutations require the desktop owner or an authenticated paired human device
+  // (blocks anonymous local-cli callers without transport-bound botCliAuth).
+  assertHumanOwner(context, AUTOMATION_MUTATION_REFUSAL)
+  checkReadOnlySession(context.runtime, effectiveSessionId)
   return effectiveSessionId
 }

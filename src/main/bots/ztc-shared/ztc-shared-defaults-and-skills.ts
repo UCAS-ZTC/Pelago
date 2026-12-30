@@ -142,10 +142,9 @@ export function defaultsPatchTouchesPrivilegePolicy(
     (patch.defaultPermissionMode !== undefined &&
       patch.defaultPermissionMode !== before.defaultPermissionMode) ||
     patch.orgTerminology !== undefined ||
-    (patch.defaultHostMcpEnabled !== undefined &&
-      patch.defaultHostMcpEnabled !== before.defaultHostMcpEnabled) ||
-    (patch.defaultWebAccessEnabled !== undefined &&
-      patch.defaultWebAccessEnabled !== before.defaultWebAccessEnabled) ||
+    (patch.defaultGoogleEnabled !== undefined && patch.defaultGoogleEnabled !== before.defaultGoogleEnabled) ||
+    (patch.defaultHostMcpEnabled !== undefined && patch.defaultHostMcpEnabled !== before.defaultHostMcpEnabled) ||
+    (patch.defaultWebAccessEnabled !== undefined && patch.defaultWebAccessEnabled !== before.defaultWebAccessEnabled) ||
     (patch.webAccessAllowedDomains !== undefined &&
       !sameNormalizedWebDomains(patch.webAccessAllowedDomains, before.webAccessAllowedDomains)) ||
     (patch.webAccessBlockedDomains !== undefined &&

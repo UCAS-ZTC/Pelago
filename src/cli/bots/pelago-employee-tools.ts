@@ -4,6 +4,7 @@ import type { PelagoEmployeeTool } from '../../shared/ztc-bots/pelago-employee-t
 import { getBooleanFlag } from '../arguments/flags'
 import type { CommandHandler } from '../dispatch/dispatch'
 import { PELAGO_EMPLOYEE_BROWSER_TOOL_HANDLERS } from './pelago-employee-browser-tools'
+import { PELAGO_EMPLOYEE_RUNS_TOOL_HANDLERS } from './pelago-employee-runs-tools'
 import {
   flagCsvList as listed,
   flagJsonObject as jsonObject,
@@ -37,6 +38,7 @@ const DECISIONS: ReadonlyMap<string, string> = new Map([
 
 export const PELAGO_EMPLOYEE_TOOL_HANDLERS: Record<string, CommandHandler> = {
   ...PELAGO_EMPLOYEE_BROWSER_TOOL_HANDLERS,
+  ...PELAGO_EMPLOYEE_RUNS_TOOL_HANDLERS,
   'bot approval decide': async (context) => {
     const { flags } = context
     const decision = DECISIONS.get(required(flags, 'decision'))
@@ -53,6 +55,18 @@ export const PELAGO_EMPLOYEE_TOOL_HANDLERS: Record<string, CommandHandler> = {
       keep: keep?.split(',').map(Number),
       whole_task: getBooleanFlag(flags, 'whole-task') ? true : undefined,
       note: text(flags, 'note')
+    })
+  },
+  'bot approval request': async (context) => {
+    const { flags } = context
+    const kind = required(flags, 'kind').toLowerCase().replace(/_/g, '-')
+    if (kind !== 'skip-step' && kind !== 'use-tool') {
+      throw invalid('--kind must be skip-step or use-tool.')
+    }
+    await run(context, 'approval_request', {
+      kind,
+      what: required(flags, 'what'),
+      why: required(flags, 'why')
     })
   },
   'bot im send-file': async (context) => {

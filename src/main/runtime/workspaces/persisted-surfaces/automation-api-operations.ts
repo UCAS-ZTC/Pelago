@@ -181,11 +181,52 @@ export abstract class OrcaRuntimeWithAutomationApiOperations extends OrcaRuntime
 
   runAutomationNow(
     id: string,
-    expectedOwner?: AutomationOwnerPrecondition
+    expectedOwner?: AutomationOwnerPrecondition,
+    options?: { allowOverlap?: boolean }
   ): Promise<AutomationRun> {
     return this.automation.withExternalProbePriority(() =>
-      this.automation.runNow(id, expectedOwner)
+      this.automation.runNow(id, expectedOwner, options)
     )
+  }
+
+  runAutomationTrial(
+    id: string,
+    expectedOwner?: AutomationOwnerPrecondition,
+    options?: { trialKind?: 'new' | 'edit' }
+  ): Promise<AutomationRun> {
+    return this.automation.withExternalProbePriority(() =>
+      this.automation.runTrial(id, expectedOwner, options)
+    )
+  }
+
+  cancelActiveAutomationTrials(id: string): Promise<number> {
+    return this.automation.service?.cancelActiveTrials(id) ?? Promise.resolve(0)
+  }
+
+  mergeAutomations(input: {
+    primaryId: string
+    duplicateIds: readonly string[]
+    combinedRrule?: string
+  }) {
+    return this.automation.withExternalProbePriority(async () => {
+      const result = await this.automation.merge(input)
+      this.notifyAutomationsChanged({ reason: 'definition' })
+      this.notifyAutomationsChanged({ reason: 'run' })
+      return result
+    })
+  }
+
+  undoMergeAutomations(
+    input:
+      | string
+      | { mergeId?: string; automationId?: string; confirmDiscardEdits?: boolean }
+  ) {
+    return this.automation.withExternalProbePriority(async () => {
+      const result = await this.automation.undoMerge(input)
+      this.notifyAutomationsChanged({ reason: 'definition' })
+      this.notifyAutomationsChanged({ reason: 'run' })
+      return result
+    })
   }
 
   cancelAutomationRun(
@@ -217,6 +258,24 @@ export abstract class OrcaRuntimeWithAutomationApiOperations extends OrcaRuntime
 
   setAutomationService(service: AutomationService): void {
     this.automation.setService(service)
+  }
+
+  releaseActiveAutomationRunsForBot(botId: string, reason: string): Promise<number> {
+    return this.automation.service?.releaseActiveRunsForBot(botId, reason) ?? Promise.resolve(0)
+  }
+
+  replayDeferredAutomationEvents(automationId?: string): Promise<number> {
+    return this.automation.service?.replayDeferredEvents(automationId) ?? Promise.resolve(0)
+  }
+
+  runOnceAutomationNow(automationId: string): Promise<AutomationRun | null> {
+    return this.automation.service?.runOnceNow(automationId) ?? Promise.resolve(null)
+  }
+
+  markAutomationDispatchResult(
+    result: Parameters<AutomationService['markDispatchResult']>[0]
+  ): Promise<AutomationRun | null> {
+    return this.automation.service?.markDispatchResult(result) ?? Promise.resolve(null)
   }
 
   releaseFinishedAutomationRunTerminals(): Promise<number> {

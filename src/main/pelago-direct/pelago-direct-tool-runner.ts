@@ -28,6 +28,7 @@ import { execDirectGeneratePresentation, execDirectVerifyPresentation } from '..
 import { execDirectEditPresentation } from '../pelago-presentations/pelago-pptx-edit-direct-tool'
 import { OFFICE_TOOL_EXECUTORS } from '../pelago-office-files/pelago-office-direct-tools'
 import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance-helpers'
+import type { OrdinaryWorkScriptPin } from './pelago-direct-ordinary-work'
 import { execDirectUndoFileChange } from './pelago-direct-undo-tool-def'
 import { officeToolInsteadOfText } from './pelago-direct-file-write-tools'
 import { memoryRewriteRefusal } from './pelago-direct-own-memory-guard'
@@ -76,8 +77,10 @@ export type DirectToolRunContext = {
   vaultSecrets?: readonly string[]
   pinnedVaultApproval?: PinnedVaultApprovalState | null
   pinnedBrowserTarget?: ControlledBrowserPinnedTargetExpectation | null
+  scriptPins?: readonly OrdinaryWorkScriptPin[]
   resolveCallerVaultScope?: () => Promise<VaultProxyCallerScope>
   readonlyAllowedDirs?: readonly string[]
+  registeredProjectDirs?: readonly string[]
   subordinateHomes?: readonly string[]
   readonlyAllowedFiles?: readonly string[]
   writableAllowedDirs?: readonly string[]
@@ -225,7 +228,8 @@ async function execRunShell(
     signal: ctx.signal,
     baseEnv: ctx.baseEnv,
     vaultSecrets: secrets,
-    readonlyAllowedDirs: ctx.readonlyAllowedDirs, writableAllowedDirs: ctx.writableAllowedDirs, subordinateHomes: ctx.subordinateHomes, actsForOwner: ctx.actsForOwner,
+    readonlyAllowedDirs: ctx.readonlyAllowedDirs, registeredProjectDirs: ctx.registeredProjectDirs, writableAllowedDirs: ctx.writableAllowedDirs, subordinateHomes: ctx.subordinateHomes, actsForOwner: ctx.actsForOwner,
+    governancePolicy: ctx.governancePolicy, readOnlyMode: ctx.readOnlyMode, isStructuredWorkerSession: ctx.isStructuredWorkerSession,
     rtkOutputCompression: ctx.rtkOutputCompression,
     rtkFinopsLedger: ctx.rtkFinopsLedger,
     botId: ctx.botId

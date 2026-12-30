@@ -27,6 +27,9 @@ export const PELAGO_APPROVAL_REQUEST_KINDS = [
   'pipeline_gate',
   'memory_notes',
   'company_tool',
+  'automation_limits',
+  'skip_step',
+  'outside_tool',
   'org_change'
 ] as const
 
@@ -53,7 +56,8 @@ const KIND_BY_ACTION: Partial<Record<PelagoGovernanceAction, PelagoApprovalReque
   'exec.browser_action': 'browser_action',
   'exec.a2a_invoke': 'a2a_invoke',
   'pipeline.gate_approval': 'pipeline_gate',
-  'company_tool.save': 'company_tool'
+  'company_tool.save': 'company_tool',
+  'automation.limits.update': 'automation_limits'
 }
 
 /** One plain sentence per request; i18n key `ztc.org.approvalAsk.<kind>`. */
@@ -67,7 +71,7 @@ export const PELAGO_APPROVAL_ASK_COPY: Record<PelagoApprovalRequestKind, string>
   file_write: '{{actor}} wants to change a file',
   file_delete: '{{actor}} wants to delete a file',
   git_commit: '{{actor}} wants to commit code on an isolated branch',
-  shell: '{{actor}} wants to run a command',
+  shell: '{{actor}} asks to go ahead with a step',
   mcp_tool: '{{actor}} wants to use an external tool',
   web_access: '{{actor}} wants to access the web',
   vault_proxy: '{{actor}} wants to use a saved credential with an external service',
@@ -78,6 +82,9 @@ export const PELAGO_APPROVAL_ASK_COPY: Record<PelagoApprovalRequestKind, string>
   pipeline_gate: '{{actor}} asks whether a workflow may continue',
   memory_notes: '{{actor}} suggests saving work experience to memory',
   company_tool: '{{actor}} asks to add a tool that employees of the company can use',
+  automation_limits: '{{actor}} asks to relax limits on a scheduled task',
+  skip_step: '{{actor}} asks to skip a step for this task',
+  outside_tool: '{{actor}} asks to use an outside tool for this task',
   org_change: '{{actor}} asks to change company settings'
 }
 
@@ -159,6 +166,9 @@ export function pelagoApprovalRequestKind(
     payload.impactSummary.startsWith('Modifying build, test, or hook scripts')
   ) {
     return 'build_script'
+  }
+  if (request.action === 'approval.matter_request') {
+    return payload?.boundary === 'outside_tool' ? 'outside_tool' : 'skip_step'
   }
   if (payload?.source === 'combat_memory_consolidation') {
     return 'memory_notes'

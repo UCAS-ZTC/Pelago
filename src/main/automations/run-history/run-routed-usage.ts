@@ -6,6 +6,7 @@ import type {
 } from '../../../shared/automations/history/automation-run'
 import { ANSWERED_TOGETHER_NOTICE } from '../../../shared/automations/history/automation-run-answered-together'
 import { getHostModelLedgerRemote } from '../../bots/pelago-model-routing/pelago-model-ledger-store'
+import { descendantSessionsOf } from '../../bots/pelago-model-routing/pelago-model-subrun-slots'
 import { GATEWAY_USAGE_WAIT_MS } from '../../bots/pelago-model-routing/pelago-model-usage-recorder'
 import { readAutomationRunOwnTurn } from './run-own-turn'
 
@@ -73,18 +74,28 @@ export async function collectRoutedRunUsage(
       ANSWERED_TOGETHER_NOTICE
     )
   }
-  const used = await getHostModelLedgerRemote()
-    .readSessionUsage(
-      run.chatSessionId,
-      turn.startedAt ?? run.startedAt ?? run.createdAt,
-      turn.completedAt === null ? collectedAt : turn.completedAt + GATEWAY_USAGE_WAIT_MS,
-      turn.turnId
-    )
-    .catch(() => null)
-  if (!used?.countedCalls) {
+  const sinceMs = turn.startedAt ?? run.startedAt ?? run.createdAt
+  const untilMs = turn.completedAt === null ? collectedAt : turn.completedAt + GATEWAY_USAGE_WAIT_MS
+  const ledger = getHostModelLedgerRemote()
+  const used = await ledger.readSessionUsage(run.chatSessionId, sinceMs, untilMs, turn.turnId).catch(() => null)
+  const childSessions = descendantSessionsOf(run.chatSessionId, {
+    sinceMs: sinceMs - 1_000,
+    untilMs
+  }).filter((id) => id !== run.chatSessionId)
+  const childUsed =
+    childSessions.length > 0 && typeof ledger.readSessionsUsage === 'function'
+      ? await ledger.readSessionsUsage(childSessions, sinceMs, untilMs).catch(() => null)
+      : null
+  const countedCalls = (used?.countedCalls ?? 0) + (childUsed?.countedCalls ?? 0)
+  if (!countedCalls) {
     return null
   }
-  const { model, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, costUsd } = used
+  const inputTokens = (used?.inputTokens ?? 0) + (childUsed?.inputTokens ?? 0)
+  const outputTokens = (used?.outputTokens ?? 0) + (childUsed?.outputTokens ?? 0)
+  const cacheReadTokens = (used?.cacheReadTokens ?? 0) + (childUsed?.cacheReadTokens ?? 0)
+  const cacheWriteTokens = (used?.cacheWriteTokens ?? 0) + (childUsed?.cacheWriteTokens ?? 0)
+  const costUsd = Math.round(((used?.costUsd ?? 0) + (childUsed?.costUsd ?? 0)) * 10_000) / 10_000
+  const model = used?.model ?? childUsed?.model ?? null
   return {
     status: 'known',
     provider: provider ?? 'pelago-direct',

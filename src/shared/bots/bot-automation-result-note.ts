@@ -5,6 +5,12 @@ import type {
   AgentJournalItemBody,
   AgentJournalPlainStatusItem
 } from '../agent-session/journal/agent-session-journal-types'
+import {
+  isAutomationRunOutcome,
+  type AutomationRunDeliverable,
+  type AutomationRunOutcome
+} from '../automations/history/automation-run-outcome'
+import type { AutomationRunUsageUnavailableReason } from '../automations/history/automation-run'
 
 export const AUTOMATION_RESULT_NOTE_PRESENTATION = 'automation-result'
 
@@ -27,6 +33,24 @@ export type AutomationResultNote = {
   manual?: true
   /** True when somebody stopped the run; the note stays quiet without alerting the owner. */
   stopped?: true
+  /** Structured outcome reported by the employee (absent on older notes). */
+  runOutcome?: AutomationRunOutcome
+  /** What the employee says the owner needs to do when `runOutcome === 'needs_owner'`. */
+  outcomeNeeds?: string
+  /** Deliverable files attached to the run. */
+  deliverables?: AutomationRunDeliverable[]
+  /** Measured USD cost of the run when known. */
+  costUsd?: number
+  /** Reason cost could not be measured (e.g. `engine_own_login`). */
+  costUnavailableReason?: AutomationRunUsageUnavailableReason
+  /** True when this note is for a pre-launch trial run (shows accept/edit buttons). */
+  trial?: true
+  /** Whether the trial tested a new task or staged edits on an active task. */
+  trialKind?: 'new' | 'edit'
+  /** Earlier scheduled times missed while the app was closed before this catch-up run. */
+  earlierMissedCount?: number
+  /** Why a run was ended early, as its history words it; `result` stays the plain English text. */
+  endedBy?: { code: string; params?: Record<string, string | number> }
 }
 
 /** Only a run's last message is kept; a longer one ends with "…". */
@@ -129,6 +153,15 @@ export function readAutomationResultNote(value: unknown): AutomationResultNote |
   ) {
     return null
   }
+  const deliverables = Array.isArray(note.deliverables)
+    ? note.deliverables.filter(
+        (item): item is AutomationRunDeliverable =>
+          typeof item === 'object' &&
+          item !== null &&
+          typeof (item as Record<string, unknown>).name === 'string' &&
+          typeof (item as Record<string, unknown>).path === 'string'
+      )
+    : undefined
   return {
     automationId: String(note.automationId),
     automationName: String(note.automationName),
@@ -141,7 +174,44 @@ export function readAutomationResultNote(value: unknown): AutomationResultNote |
     at: note.at,
     ...(typeof note.readWith === 'string' ? { readWith: note.readWith } : {}),
     ...(note.manual === true ? { manual: true as const } : {}),
-    ...(note.stopped === true ? { stopped: true as const } : {})
+    ...(note.stopped === true ? { stopped: true as const } : {}),
+    ...(isAutomationRunOutcome(note.runOutcome) ? { runOutcome: note.runOutcome } : {}),
+    ...(typeof note.outcomeNeeds === 'string' && note.outcomeNeeds.trim()
+      ? { outcomeNeeds: note.outcomeNeeds }
+      : {}),
+    ...(deliverables && deliverables.length > 0 ? { deliverables } : {}),
+    ...(typeof note.costUsd === 'number' && Number.isFinite(note.costUsd)
+      ? { costUsd: note.costUsd }
+      : {}),
+    ...(typeof note.costUnavailableReason === 'string'
+      ? {
+          costUnavailableReason: note.costUnavailableReason as AutomationRunUsageUnavailableReason
+        }
+      : {}),
+    ...(note.trial === true ? { trial: true as const } : {}),
+    ...(note.trialKind === 'new' || note.trialKind === 'edit' ? { trialKind: note.trialKind } : {}),
+    ...(typeof note.earlierMissedCount === 'number' &&
+    Number.isInteger(note.earlierMissedCount) &&
+    note.earlierMissedCount > 0
+      ? { earlierMissedCount: note.earlierMissedCount }
+      : {}),
+    ...readEndedBy(note.endedBy)
+  }
+}
+
+function readEndedBy(value: unknown): Pick<AutomationResultNote, 'endedBy'> {
+  if (typeof value !== 'object' || value === null || !('code' in value) || typeof value.code !== 'string') {
+    return {}
+  }
+  const given = 'params' in value && typeof value.params === 'object' ? (value.params ?? {}) : {}
+  const params = Object.fromEntries(
+    Object.entries(given).filter(
+      (entry): entry is [string, string | number] =>
+        typeof entry[1] === 'string' || typeof entry[1] === 'number'
+    )
+  )
+  return {
+    endedBy: { code: value.code, ...(Object.keys(params).length > 0 ? { params } : {}) }
   }
 }
 

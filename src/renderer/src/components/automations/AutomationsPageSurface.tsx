@@ -1,24 +1,23 @@
 import { useBots } from '@/lib/bot-catalog'
-import { automationTargetLabel } from './authoring/automation-bot-target-label'
 import React, { useMemo, useRef } from 'react'
 import { RailPage } from '@/components/rail-page/RailPage'
 import { RailPageHeader, RailPageRefreshButton } from '@/components/rail-page/RailPageHeader'
-import { useAppStore } from '@/store/index'
-import { resolveAutomationRunTarget } from './runs/automation-run-open-target'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { AutomationsPageEditorDialog } from './AutomationsPageEditorDialog'
 import { AutomationsDetailPane } from './details/AutomationsDetailPane'
 import { AutomationsPageSkeleton } from './AutomationsPageSkeleton'
 import { isAutomationsFirstLoadPending } from './automations-first-load'
+import type { AutomationListRow } from './listing/automation-list-row-identity'
 import {
-  automationProjectName,
-  type AutomationListRow
-} from './listing/automation-list-row-identity'
+  resolveSelectedAutomationRepoLabel,
+  resolveSelectedAutomationWorkspaceLabel
+} from './automations-page-surface-labels'
 import { AutomationOwnerConflictNotice } from './hosts/AutomationOwnerConflictNotice'
 import type { AutomationsPageController } from './use-automations-page-controller'
 import { AutomationRunsDashboardSurface } from './runs/AutomationRunsDashboardSurface'
 import { AutomationRunDetailsPage } from './runs/AutomationRunDetailsPage'
+import { useAutomationTrialActions } from './runs/use-automation-trial-actions'
 import { AutomationRunNotFound } from './runs/AutomationRunNotFound'
 import { AutomationsPageDeleteDialogs } from './AutomationsPageDeleteDialogs'
 import { AutomationsPageListPanel } from './AutomationsPageListPanel'
@@ -28,8 +27,10 @@ import { useAutomationsListChrome } from './use-automations-list-chrome'
 import { useAutomationsPageRouting } from './use-automations-page-routing'
 import { formatAutomationRunLabel } from './runs/automation-run-identity-label'
 import { automationRowHostLabel } from './listing/automation-list-host'
-import { RunsScopeNote } from './overview/RunsScopeNote'
 import { automaticWorkCount, useAutomaticWork } from './overview/use-automatic-work'
+import { AutomationEmergencyStopBanner } from './emergency-stop/AutomationEmergencyStopBanner'
+import { AutomationEmergencyStopHeaderButton } from './emergency-stop/AutomationEmergencyStopHeaderButton'
+import { useAutomationEmergencyStop } from './emergency-stop/use-automation-emergency-stop'
 
 export function AutomationsPageSurface({
   controller
@@ -45,7 +46,6 @@ export function AutomationsPageSurface({
     local,
     list,
     destination,
-    runsDashboard,
     setup,
     runPage,
     presentation,
@@ -61,9 +61,11 @@ export function AutomationsPageSurface({
   const { repoMap, setPendingAutomationRunNavigation } = store
   const {
     deleteTarget,
+    overlapConfirmTarget,
     dontAskDeleteAgain,
     deleteConfirmButtonRef,
     setDeleteTarget,
+    setOverlapConfirmTarget,
     setDontAskDeleteAgain,
     externalDeleteTarget,
     externalDeleteConfirmButtonRef,
@@ -97,6 +99,10 @@ export function AutomationsPageSurface({
     }
   }
   const { isRunNowPending } = useAutomationsPageRouting(controller, mainRef)
+  const trialActions = useAutomationTrialActions({
+    hostTargetFor: destination.automationHostTargetFor,
+    refresh: () => pageRefresh.refresh()
+  })
   const ownerNotice = useMemo(
     () =>
       ownerAction?.notice ? (
@@ -135,6 +141,13 @@ export function AutomationsPageSurface({
     />
   )
   const work = useAutomaticWork(relativeNow)
+  const emergencyStop = useAutomationEmergencyStop()
+  const pageNotice = (
+    <>
+      <AutomationEmergencyStopBanner controller={emergencyStop} className="mt-3" />
+      {ownerNotice}
+    </>
+  )
   const { label, count, tabs } = useAutomationsListChrome(controller, automaticWorkCount(work))
   const header = (actions?: React.ReactNode): React.ReactNode => (
     <RailPageHeader title={label} count={count} actions={actions} />
@@ -169,37 +182,28 @@ export function AutomationsPageSurface({
       return (
         <>
           {header(
-            <RailPageRefreshButton
-              label={t(
-                'auto.components.automations.AutomationRunsDashboard.refresh',
-                'Refresh runs'
-              )}
-              busy={runsDashboard.loading}
-              onRefresh={() => setRunHistoryReloadToken((token) => token + 1)}
-            />
+            <>
+              <AutomationEmergencyStopHeaderButton controller={emergencyStop} />
+              <RailPageRefreshButton
+                label={t(
+                  'auto.components.automations.AutomationRunsDashboard.refresh',
+                  'Refresh runs'
+                )}
+                busy={false}
+                onRefresh={() => {
+                  setRunHistoryReloadToken((token) => token + 1)
+                  void emergencyStop.refresh()
+                }}
+              />
+            </>
           )}
           <AutomationRunsDashboardSurface
             tabs={tabs('runs')}
-            notice={
-              <>
-                {ownerNotice}
-                <RunsScopeNote />
-              </>
-            }
+            notice={pageNotice}
+            bots={bots}
             rows={list.listedRows}
-            entries={runsDashboard.entries}
-            failures={runsDashboard.failures}
-            loading={runsDashboard.loading}
-            hasMore={runsDashboard.hasMore}
-            onLoadMore={runsDashboard.loadMore}
-            now={relativeNow}
-            worktreeForRun={(entry) =>
-              resolveAutomationRunTarget(
-                useAppStore.getState(),
-                entry.run,
-                destination.automationAuthorityForRow(entry.row)
-              ).worktree
-            }
+            hostLabelById={presentation.hostLabelById}
+            reloadToken={local.runHistoryReloadToken}
             setPageView={setPageView}
             selectAutomationRow={list.selectAutomationRow}
             setPendingAutomationRunNavigation={setPendingAutomationRunNavigation}
@@ -272,6 +276,8 @@ export function AutomationsPageSurface({
             runSelectedRowAction((row) => managementActions.reviewSkippedSetup(row, content))
           }
           onSelectRun={(run) => setSelectedAutomationRunPageId(run.id)}
+          onEditTrial={() => runSelectedRowAction(editorActions.openEditDialog)}
+          trialControls={trialActions.controlsFor(selectedRow)}
         />
       )
     }
@@ -320,31 +326,20 @@ export function AutomationsPageSurface({
           activePaneTab={activePaneTab}
           relativeNow={relativeNow}
           externalActionKey={externalActionKey}
-          selectedRepoDisplayName={
-            selected?.bot
-              ? automationTargetLabel(selected, presentation.selectedRepo, bots)
-              : ((selected &&
-                  automationProjectName(
-                    selected,
-                    presentation.selectedRepo,
-                    repoMap,
-                    !!selectedRecoveryHost?.servedBy
-                  )) ??
-                t('auto.components.automations.AutomationsPage.13118faadf', 'Unknown project'))
-          }
+          selectedRepoDisplayName={resolveSelectedAutomationRepoLabel({
+            selected,
+            selectedRepo: presentation.selectedRepo,
+            bots,
+            repoMap,
+            servedByRecoveryHost: !!selectedRecoveryHost?.servedBy,
+            t
+          })}
           selectedRepoDefaultBaseRef={presentation.selectedRepo?.worktreeBaseRef ?? null}
-          selectedWorkspaceName={
-            selected?.workspaceMode === 'new_per_run'
-              ? t(
-                  'auto.components.automations.AutomationsPage.cd8397cc32',
-                  'New workspace each run'
-                )
-              : (presentation.selectedWorktree?.displayName ??
-                t(
-                  'auto.components.automations.AutomationsPage.missingWorkspace',
-                  'Missing workspace'
-                ))
-          }
+          selectedWorkspaceName={resolveSelectedAutomationWorkspaceLabel({
+            selected,
+            selectedWorktree: presentation.selectedWorktree,
+            t
+          })}
           hostLabelById={presentation.hostLabelById}
           selectedRunNowAvailability={presentation.selectedRunNowAvailability}
           isRunNowPending={isRunNowPending}
@@ -360,6 +355,7 @@ export function AutomationsPageSurface({
           }
           openAutomationRunPage={navigation.openSelectedAutomationRun}
           showAllRuns={() => navigation.showSelectedAutomation('runs')}
+          trialControls={trialActions.controlsFor(selectedRow)}
         />
       )
     }
@@ -369,9 +365,10 @@ export function AutomationsPageSurface({
         title={label}
         count={count}
         tabs={tabs('automations')}
-        notice={ownerNotice}
+        notice={pageNotice}
         controller={controller}
         work={work}
+        emergencyStop={emergencyStop}
         onOpenDetail={() => setIsDetailOpen(true)}
       />
     )
@@ -393,6 +390,9 @@ export function AutomationsPageSurface({
         confirmDeleteExternalAutomation={() =>
           void externalActions.confirmDeleteExternalAutomation()
         }
+        overlapTarget={overlapConfirmTarget}
+        setOverlapTarget={setOverlapConfirmTarget}
+        runNowAllowOverlap={(row) => void runActions.runNow(row, { allowOverlap: true })}
       />
       <AutomationsPageNoticeContext.Provider value={ownerNotice}>
         <RailPage>{renderPage()}</RailPage>

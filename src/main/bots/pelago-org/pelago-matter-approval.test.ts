@@ -130,7 +130,8 @@ function contextFor(sessionId: string, botId = 'writer') {
 
 function run(sessionId: string, command: string, botId = 'writer') {
   const args = { command }
-  const ctx = contextFor(sessionId, botId)
+  // Isolated workflow workers in ask mode keep strict work-sheet gating in balanced mode, exercising matter grants.
+  const ctx = { ...contextFor(sessionId, botId), isStructuredWorkerSession: true, permissionMode: 'ask' as const }
   const call = { callId: 'c', name: 'run_shell', argsJson: JSON.stringify(args) }
   return { ctx, gate: evaluateExecutionGovernanceGate(call, args, ctx as never, false) }
 }
@@ -203,7 +204,10 @@ describe('approving a whole matter', () => {
     await nextPending(1)
     void run('writer', 'git push origin main').gate
     await nextPending(2)
-    expect(JSON.parse(pending()[1]!.payloadJson).matterScope).toBeUndefined()
+    expect(JSON.parse(pending()[1]!.payloadJson).matterScope).toBe('outward')
+    void run('writer', 'git push --force origin main').gate
+    await nextPending(3)
+    expect(JSON.parse(pending()[2]!.payloadJson).matterScope).toBeUndefined()
   })
 
   it('covers a sub-agent of the one who asked, and nobody else\u2019s', async () => {
@@ -384,7 +388,7 @@ describe('approving a whole matter', () => {
   })
 
   it('refuses a whole-matter answer from a phone or for a request that stands alone', async () => {
-    void run('writer', 'git push').gate
+    void run('writer', 'git push --force').gate
     const alone = await nextPending()
     await expect(approve(alone.proposalId, 'matter')).rejects.toThrow(/only be approved on its own/)
     await expect(

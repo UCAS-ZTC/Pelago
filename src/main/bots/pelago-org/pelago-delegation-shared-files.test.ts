@@ -476,8 +476,11 @@ describe('delegation shared reference files (共用底稿)', () => {
       .get() as { value?: number } | undefined
     expect(floorRow?.value).toBe(5)
 
-    // Future compatible DB (v7 with write_floor=6) -> stays writable without altering user_version.
-    checkDb.exec("UPDATE schema_meta SET value = 6 WHERE key = 'write_floor'; PRAGMA user_version = 7;")
+    const nextVersion = PELAGO_ORG_SCHEMA_VERSION + 1
+    // Future compatible DB (nextVersion with write_floor=current) -> stays writable without altering user_version.
+    checkDb.exec(
+      `UPDATE schema_meta SET value = ${PELAGO_ORG_SCHEMA_VERSION} WHERE key = 'write_floor'; PRAGMA user_version = ${nextVersion};`
+    )
     checkDb.close()
     const compat = PelagoOrgStore.open(dbPath)
     openStores.push(compat)
@@ -485,9 +488,11 @@ describe('delegation shared reference files (共用底稿)', () => {
     expect(compat.getDelegation(existing.delegationId)?.title).toBe('Legacy v5 row')
     compat.dispose()
 
-    // Future incompatible DB (v7 with write_floor=7) -> opens read-only, reads work, writes fail closed.
+    // Future incompatible DB (nextVersion with write_floor=nextVersion) -> opens read-only, reads work, writes fail closed.
     const futureDb = new SyncDatabase(dbPath)
-    futureDb.exec("UPDATE schema_meta SET value = 7 WHERE key = 'write_floor'; PRAGMA user_version = 7;")
+    futureDb.exec(
+      `UPDATE schema_meta SET value = ${nextVersion} WHERE key = 'write_floor'; PRAGMA user_version = ${nextVersion};`
+    )
     futureDb.close()
     const guarded = PelagoOrgStore.open(dbPath)
     openStores.push(guarded)

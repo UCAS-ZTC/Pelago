@@ -9,7 +9,13 @@ import {
 import { isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import { classifyExecutionGovernanceGate } from './pelago-direct-governance-policy'
 import { resolveSandboxedDirPath } from './pelago-direct-path-sandbox'
+import { pickDirectReadScope } from './pelago-direct-plain-read'
 import { isRestorablePlainDelete } from './pelago-direct-matter-scope'
+import {
+  collectCommandScriptPins,
+  ordinaryWorkScriptPinsForCommand,
+  type OrdinaryWorkShellAssessment
+} from './pelago-direct-ordinary-work'
 import { PAUSED_EMPLOYEE_TOOL_REASON } from './pelago-direct-paused-employee'
 import { readFailureReason } from './pelago-direct-read-precheck'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
@@ -51,7 +57,10 @@ export async function evaluateExecutionGovernanceGate(
   parsedArgs: Record<string, unknown>,
   ctx: DirectToolDispatchContext,
   isAuthorizedSharedDeliverableMutation: boolean,
-  options?: { directPolicyDecision?: 'allow' | 'ask' }
+  options?: {
+    directPolicyDecision?: 'allow' | 'ask'
+    ordinaryWorkCache?: Map<string, OrdinaryWorkShellAssessment>
+  }
 ): Promise<ExecutionGateResult> {
   const isCompanyBot = isCompanyBotContext(ctx)
   if (!isCompanyBot) {
@@ -96,18 +105,14 @@ export async function evaluateExecutionGovernanceGate(
       isIsolatedGitWorktree = preGitCheck !== null
     }
   }
+  const ordinaryWorkCache = options?.ordinaryWorkCache ?? new Map<string, OrdinaryWorkShellAssessment>()
   const { server, onServer } = await serverGate(call.name, parsedArgs, ctx, governancePolicy)
   const decision = onServer ?? classifyExecutionGovernanceGate({
+    ...pickDirectReadScope(ctx),
     toolName: call.name,
     args: parsedArgs,
-    sessionId: ctx.sessionId,
-    launchDirectory: ctx.launchDirectory,
-    readonlyAllowedDirs: ctx.readonlyAllowedDirs,
-    readonlyAllowedFiles: ctx.readonlyAllowedFiles,
-    subordinateHomes: ctx.subordinateHomes,
-    writableAllowedDirs: ctx.writableAllowedDirs,
+    sessionId: ctx.sessionId, turnId: ctx.turnId, actorBotId,
     externalWriteScope: ctx.externalWriteScope,
-    sessionTempDirs: ctx.sessionTempDirs,
     canReadOwnAgentSession: resolveOwnAgentReadCheck(ctx),
     governancePolicy,
     permissionMode: ctx.permissionMode,
@@ -121,25 +126,39 @@ export async function evaluateExecutionGovernanceGate(
     mcpMeta,
     webAccessPolicy: ctx.webAccessPolicy,
     vaultSecrets: ctx.secrets,
+    platform: ctx.platform,
     readOnlyMode: ctx.readOnlyMode,
-    onOtherEngine: ctx.onOtherEngine
+    onOtherEngine: ctx.onOtherEngine,
+    ordinaryWorkCache
   })
 
   if (decision.mode === 'pass') {
-    return isActorPaused()
-      ? { kind: 'deny', reason: PAUSED_EMPLOYEE_TOOL_REASON }
-      : resolveAutonomousPassGate({
-          call,
-          parsedArgs,
-          ctx,
-          actorBotId,
-          bridge,
-          mcpMeta,
-          shellCwd,
-          isAuthorizedSharedDeliverableMutation,
-          governancePolicy,
-          directPolicyDecision: options?.directPolicyDecision
-        })
+    if (isActorPaused()) {
+      return { kind: 'deny', reason: PAUSED_EMPLOYEE_TOOL_REASON }
+    }
+    const passGate = await resolveAutonomousPassGate({
+      call,
+      parsedArgs,
+      ctx,
+      actorBotId,
+      bridge,
+      mcpMeta,
+      shellCwd,
+      isAuthorizedSharedDeliverableMutation,
+      governancePolicy,
+      directPolicyDecision: options?.directPolicyDecision
+    })
+    const scriptPins =
+      call.name === 'run_shell'
+        ? ordinaryWorkScriptPinsForCommand(readDirectArgStr(parsedArgs, 'command'), {
+            ...ctx,
+            cwd: shellCwd,
+            governancePolicy,
+            isCompanyEmployee: isCompanyBot && ctx.isStructuredWorkerSession !== true,
+            ordinaryWorkCache
+          })
+        : []
+    return scriptPins.length > 0 ? { ...passGate, scriptPins } : passGate
   }
   if (decision.mode === 'deny') {
     return { kind: 'deny', reason: decision.reason }
@@ -224,19 +243,11 @@ export async function evaluateExecutionGovernanceGate(
     (isAuthorizedSharedDeliverableMutation && ctx.isBotHomeSession !== true
       ? resolvedFile?.absPath
       : resolvedFile?.displayPath) ?? null
-  if (
-    isRestorablePlainDelete({
-      toolName: call.name,
-      governancePolicy,
-      filePath,
-      snapshot: preApprovalSnap,
-      scope: ctx
-    })
-  ) {
-    return isActorPaused()
-      ? { kind: 'deny', reason: PAUSED_EMPLOYEE_TOOL_REASON }
-      : { kind: 'approved', governancePolicy }
+  if (isRestorablePlainDelete({ toolName: call.name, governancePolicy, filePath, snapshot: preApprovalSnap, scope: ctx })) {
+    return isActorPaused() ? { kind: 'deny', reason: PAUSED_EMPLOYEE_TOOL_REASON } : { kind: 'approved', governancePolicy }
   }
+  const preApprovalScriptPins =
+    call.name === 'run_shell' ? collectCommandScriptPins(readDirectArgStr(parsedArgs, 'command'), ctx, shellCwd) : []
   const { standing, approval, browserFields } = await resolveOrRequestExecutionApproval({
     call,
     parsedArgs,
@@ -286,7 +297,7 @@ export async function evaluateExecutionGovernanceGate(
     resolvedFile,
     preApprovalSnap,
     preGitCheck,
-    shellCwd
+    shellCwd, preApprovalScriptPins
   })
   if (!toctou.ok) {
     return { kind: 'deny', reason: toctou.reason }
@@ -297,7 +308,9 @@ export async function evaluateExecutionGovernanceGate(
     approvedProposalId: approval.proposalId,
     ...(standing?.workflowApproval ? { workflowApproval: standing.workflowApproval } : {}),
     ...(standing?.standingPermission ? { standingPermission: standing.standingPermission } : {}),
+    ...(standing?.ownerSaidSo ? { ownerSaidSo: standing.ownerSaidSo } : {}),
     governancePolicy,
+    ...(preApprovalScriptPins.length > 0 ? { scriptPins: preApprovalScriptPins } : {}),
     ...(toctou.pinnedVaultApproval ? { pinnedVaultApproval: withApprovalBasis(toctou.pinnedVaultApproval, standing, approval.proposalId) } : {}),
     ...(browserFields.pinnedTarget ? { pinnedBrowserTarget: browserFields.pinnedTarget } : {}),
     ...(toctou.pinnedA2aAnchor ? { pinnedA2aAnchor: toctou.pinnedA2aAnchor } : {})

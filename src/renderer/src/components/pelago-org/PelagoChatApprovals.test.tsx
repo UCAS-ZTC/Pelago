@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import { sensitiveReadProposal } from './pelago-approval-fixture'
@@ -57,9 +57,18 @@ afterEach(cleanup)
 
 describe('PelagoChatApprovals', () => {
   it('shows only what this chat waits for, and sends the answer from here', async () => {
-    const { container } = render(
-      <PelagoChatApprovals sessionId="chat-1" target={{ kind: 'local' }} />
-    )
+    vi.useFakeTimers()
+    let container: HTMLElement
+    try {
+      ;({ container } = render(
+        <PelagoChatApprovals sessionId="chat-1" target={{ kind: 'local' }} />
+      ))
+      await act(async () => {
+        vi.advanceTimersByTime(1_050)
+      })
+    } finally {
+      vi.useRealTimers()
+    }
     expect(screen.getByRole('group', { name: 'Waiting for your approval' })).toBeTruthy()
     expect(container.textContent).toContain('npm install dayjs')
     expect(container.textContent).toContain('Weekly plan')
@@ -99,14 +108,23 @@ describe('PelagoChatApprovals', () => {
       { ...waiting('p-lead', 'chat-1', 'npm run build'), approverBotId: 'lead' },
       { ...waiting('p-far', 'chat-2', 'npm run far'), approverBotId: 'lead' }
     ]
-    const { container } = render(
-      <PelagoChatApprovals sessionId="chat-1" target={{ kind: 'local' }} />
-    )
-    expect(container.textContent).toContain('Waiting for Site Lead')
-    expect(container.querySelectorAll('[data-pelago-manager-approval-id]')).toHaveLength(1)
-    expect(screen.queryByRole('button', { name: 'Approve this matter' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Answer it myself' }))
-    expect(container.textContent).toContain('npm run build')
+    vi.useFakeTimers()
+    let container: HTMLElement
+    try {
+      ;({ container } = render(
+        <PelagoChatApprovals sessionId="chat-1" target={{ kind: 'local' }} />
+      ))
+      expect(container.textContent).toContain('Waiting for Site Lead')
+      expect(container.querySelectorAll('[data-pelago-manager-approval-id]')).toHaveLength(1)
+      expect(screen.queryByRole('button', { name: 'Approve this matter' })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Answer it myself' }))
+      expect(container.textContent).toContain('npm run build')
+      await act(async () => {
+        vi.advanceTimersByTime(1_050)
+      })
+    } finally {
+      vi.useRealTimers()
+    }
     fireEvent.click(screen.getByRole('button', { name: 'Just this once' }))
     await waitFor(() =>
       expect(mocks.decide).toHaveBeenCalledWith(

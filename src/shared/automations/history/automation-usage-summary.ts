@@ -2,7 +2,9 @@ import {
   getAutomationRunLastRunAt,
   getAutomationRunListedAt,
   type AutomationRun,
-  type AutomationRunStatus
+  type AutomationRunOutcome,
+  type AutomationRunStatus,
+  type AutomationRunUsageUnavailableReason
 } from './automation-run'
 import { wasRunStopped } from './automation-run-stopped'
 import type { SetupTrustMismatch } from '../../worktree/create-types'
@@ -27,6 +29,13 @@ export type AutomationUsageSummary = {
   lastRunSetupSkipped?: true
   /** That skipped content, when the host recorded it. */
   lastRunSetupSkippedContent?: SetupTrustMismatch
+  /** Employee-reported outcome of the newest retained run (absent on legacy runs). */
+  lastRunOutcome?: AutomationRunOutcome | null
+  lastRunOutcomeSummary?: string | null
+  lastRunOutcomeNeeds?: string | null
+  /** Cost of the newest retained run when measured, or null when unavailable. */
+  lastRunCostUsd?: number | null
+  lastRunCostUnavailableReason?: AutomationRunUsageUnavailableReason | null
 }
 
 /** Bounded aggregate over an authority's retained runs; never fetches history. */
@@ -85,6 +94,14 @@ export function summarizeAutomationRunUsage(
             ? { lastRunSetupSkippedContent: latest.setupSkippedContent }
             : {})
         }
-      : {})
+      : {}),
+    ...(latest?.outcome ? { lastRunOutcome: latest.outcome } : {}),
+    ...(latest?.outcomeSummary ? { lastRunOutcomeSummary: latest.outcomeSummary } : {}),
+    ...(latest?.outcomeNeeds ? { lastRunOutcomeNeeds: latest.outcomeNeeds } : {}),
+    ...(latest?.usage?.status === 'known' && latest.usage.estimatedCostUsd !== null
+      ? { lastRunCostUsd: latest.usage.estimatedCostUsd }
+      : latest?.usage?.unavailableReason
+        ? { lastRunCostUnavailableReason: latest.usage.unavailableReason }
+        : {})
   }
 }

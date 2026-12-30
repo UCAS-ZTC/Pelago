@@ -22,7 +22,8 @@ export type ManagedRequest = Pick<
 /** What a manager may answer:
  *  - work experience for a department's own memory, which its head can write without asking;
  *  - ordinary commands and file changes inside a task the employee was given or a scheduled task of theirs,
- *    a delete that can be undone among them.
+ *    a delete that can be undone among them;
+ *  - a step to skip or a tool to borrow, inside such a task or a workflow.
  *  Deletes that cannot be undone, publishing, network, secrets, external tools, websites, scripts that run
  *  later, company-wide settings and a chat the owner is having with the employee always go to the owner, and
  *  so does every request while the owner chose to approve everything. */
@@ -34,9 +35,16 @@ export function managerMayAnswer(request: ManagedRequest, policy: PelagoGovernan
   if (request.action === 'department.memory.set') {
     return payload?.op === 'append' && memoryNotesOf(payload).length > 0
   }
-  const kind = pelagoApprovalRequestKind(request)
   const inDelegatedOrScheduledWork =
     Boolean(request.delegationId) || typeof payload?.scheduledTask === 'string'
+  if (request.action === 'approval.matter_request' && payload?.kind === 'matter_request') {
+    // What the owner asks for in the employee's own chat is nothing a manager knows about.
+    return (
+      payload.ownerOnlyApproval !== true &&
+      (inDelegatedOrScheduledWork || typeof payload.pipelineRunId === 'string')
+    )
+  }
+  const kind = pelagoApprovalRequestKind(request)
   return (
     payload?.kind === 'exec_approval' &&
     inDelegatedOrScheduledWork &&

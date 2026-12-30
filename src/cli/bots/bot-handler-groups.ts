@@ -1,5 +1,6 @@
 import { PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS } from '../specs/pelago-employee-tools'
 import type { HandlerGroup } from '../dispatch/handler-group-manifest'
+import { BOT_CONNECTOR_HANDLER_GROUPS } from './bot-connector-handler-groups'
 
 export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
   {
@@ -110,13 +111,16 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
       'bot delegation list',
       'bot delegation accept',
       'bot delegation reject',
-      'bot delegation cancel'
+      'bot delegation cancel',
+      'bot delegation ask',
+      'bot delegation answer',
+      'bot delegation progress'
     ],
     load: async () => (await import('./pelago-delegation.js')).PELAGO_DELEGATION_HANDLERS
   },
   {
     name: 'pelago-model',
-    keys: ['bot model catalog', 'bot model run', 'bot model switch'],
+    keys: ['bot model catalog', 'bot model run', 'bot model runs', 'bot model stop', 'bot model switch'],
     load: async () => (await import('./pelago-model.js')).PELAGO_MODEL_HANDLERS
   },
   {
@@ -184,6 +188,11 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
     load: async () => (await import('./ztc-events.js')).ZTC_EVENT_HANDLERS
   },
   {
+    name: 'bot-run-result',
+    keys: ['bot run-result'],
+    load: async () => (await import('./bot-run-result.js')).BOT_RUN_RESULT_HANDLERS
+  },
+  {
     name: 'webhooks',
     keys: ['webhooks list', 'webhooks show', 'webhooks calls', 'webhooks check'],
     load: async () => (await import('../webhooks/webhooks.js')).WEBHOOK_HANDLERS
@@ -229,71 +238,5 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
     ],
     load: async () => (await import('../google/google.js')).GOOGLE_HANDLERS
   },
-  {
-    name: 'google-default',
-    keys: ['google default'],
-    load: async () => (await import('../google/google-default-account.js')).GOOGLE_DEFAULT_HANDLERS
-  },
-  {
-    name: 'google-read',
-    keys: ['gmail search', 'gmail read', 'calendar list', 'calendar get', 'contacts find'],
-    load: async () => (await import('../google/google-read.js')).GOOGLE_READ_HANDLERS
-  },
-  {
-    name: 'google-files',
-    keys: [
-      'drive search',
-      'drive list',
-      'drive read',
-      'drive upload',
-      'drive mkdir',
-      'drive move',
-      'drive share',
-      'docs read',
-      'docs create',
-      'docs append',
-      'docs replace',
-      'docs comment',
-      'sheets create',
-      'sheets read',
-      'sheets write',
-      'sheets append',
-      'sheets upsert'
-    ],
-    load: async () => (await import('../google/google-files.js')).GOOGLE_FILES_HANDLERS
-  },
-  {
-    name: 'google-write',
-    keys: [
-      'gmail draft',
-      'gmail send',
-      'gmail archive',
-      'gmail label',
-      'gmail mark-read',
-      'calendar create',
-      'calendar update',
-      'calendar delete',
-      'calendar respond',
-      'calendar suggest-time'
-    ],
-    load: async () => (await import('../google/google-write.js')).GOOGLE_WRITE_HANDLERS
-  },
-  {
-    name: 'slack',
-    keys: [
-      'slack find',
-      'slack check',
-      'slack read',
-      'slack post',
-      'slack react',
-      'slack edit',
-      'slack delete',
-      'slack pin',
-      'slack canvas',
-      'slack list',
-      'slack scheduled',
-      'slack attach'
-    ],
-    load: async () => (await import('../slack/slack.js')).SLACK_HANDLERS
-  }
+  ...BOT_CONNECTOR_HANDLER_GROUPS
 ]

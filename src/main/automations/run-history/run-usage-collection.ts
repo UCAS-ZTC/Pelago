@@ -105,7 +105,7 @@ export async function collectAutomationRunUsage({
   if (automation.agentId === 'antigravity') {
     return unavailable(
       'antigravity',
-      'no_matching_session',
+      'engine_own_login',
       'Antigravity runs on its own login and does not say what a run used.'
     )
   }

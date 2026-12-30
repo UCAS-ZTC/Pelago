@@ -3,6 +3,9 @@ import type { TaskSourceContext, WorkspaceRunContext } from '../../work-items/ta
 import type { AutomationRunEvent } from '../../automation-event-triggers'
 import type { AutomationTriggeredBy } from '../../bots/bot-acts-for'
 import { AUTOMATION_RUN_FAILURE_COPY } from './automation-run-failure-copy'
+import type { AutomationRunDeliverable, AutomationRunOutcome } from './automation-run-outcome'
+
+export type { AutomationRunDeliverable, AutomationRunOutcome } from './automation-run-outcome'
 
 export type AutomationRunStatus =
   | 'pending'
@@ -73,6 +76,7 @@ export type AutomationRunUsageUnavailableReason =
   | 'scan_failed'
   | 'no_matching_session'
   | 'ambiguous_session'
+  | 'engine_own_login'
 
 export type AutomationRunUsage = {
   status: AutomationRunUsageStatus
@@ -169,6 +173,24 @@ export type AutomationRun = {
   setupSkippedReason?: AutomationRunSetupSkippedReason
   /** The skipped setup content, so it can be reviewed and approved for later runs. Older hosts omit it. */
   setupSkippedContent?: SetupTrustMismatch
+  /** What the employee reported achieving (absent on older records). */
+  outcome?: AutomationRunOutcome
+  /** One-line summary reported by the employee via `run_result` / `bot run-result`. */
+  outcomeSummary?: string | null
+  /** What the employee says the owner needs to do when `outcome === 'needs_owner'`. */
+  outcomeNeeds?: string | null
+  /** Deliverable files created or reported during this run. */
+  deliverables?: readonly AutomationRunDeliverable[]
+  /** True when Pelago sent one internal follow-up because the run ended without reporting an outcome. */
+  outcomeFollowupSent?: true
+  /** True when the reported outcome came from an external-trigger (non-owner) turn. */
+  outcomeFromExternalTrigger?: boolean
+  /** True when this run is a pre-launch trial (marked as Trial and excluded from today's achieved count). */
+  trial?: true
+  /** Whether this trial tested a new automation or staged edits on a live automation. */
+  trialKind?: 'new' | 'edit'
+  /** Number of earlier scheduled times missed while the app was closed before this catch-up/missed row. */
+  earlierMissedCount?: number
 }
 
 export type AutomationRunSetupSkippedReason = 'setup-changed'
@@ -214,4 +236,10 @@ export type AutomationDispatchResult = Pick<AutomationRun, 'handledInTurn'> & {
   launchedAt?: number
   setupSkippedReason?: AutomationRunSetupSkippedReason
   setupSkippedContent?: SetupTrustMismatch
+  outcome?: AutomationRunOutcome | null
+  outcomeSummary?: string | null
+  outcomeNeeds?: string | null
+  deliverables?: readonly AutomationRunDeliverable[] | null
+  outcomeFollowupSent?: true
+  outcomeFromExternalTrigger?: boolean
 }

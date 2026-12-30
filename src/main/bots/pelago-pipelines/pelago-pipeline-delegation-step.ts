@@ -1,4 +1,9 @@
 // Tool-capable background bot session step execution for SOP Pipelines.
+import {
+  buildEmptyAnswerErrorText,
+  hasVisibleAnswerText,
+  humanizeEmptyAnswerError
+} from '../../../shared/agent-session/lifecycle/empty-answer-guard'
 import { randomUUID } from 'node:crypto'
 import type { Bot } from '../../../shared/bot-types'
 import { OWNER_ACTS_FOR } from '../../../shared/bots/bot-acts-for'
@@ -14,6 +19,7 @@ import { pipelineStepTimedOutText } from '../../../shared/ztc-bots/pelago-pipeli
 import { pipelineStepSource } from '../../../shared/ztc-bots/pelago-work-notice'
 import { hasForbiddenJsonKey } from '../../../shared/ztc-events/ztc-json-path-evaluator'
 import { stopChat } from '../../external-conversations/external-conversation-chat'
+import { clearPipelineQuestionsForSession } from '../pelago-org/pelago-delegation-question-session-state'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { startBotSession } from '../bot-chat-session'
@@ -28,8 +34,9 @@ import {
   syncLiveSessionTurnRouting
 } from './pelago-pipeline-session-routing'
 import { PIPELINE_SESSION_TIMED_OUT_RE } from './pelago-pipeline-session-waiters'
+import { buildFailedPipelineStepError } from './pelago-pipeline-step-failure'
 import type { StepDriverOutcome, StepSessionWaiter } from './pelago-pipeline-step-driver'
-import { scrubStructuredValue } from './pelago-pipeline-step-prompt'
+import { askInsteadOfGuessingNote, scrubStructuredValue } from './pelago-pipeline-step-prompt'
 import {
   collectPipelineStepCodeDelivery,
   type PelagoPipelineWorkspaceContext
@@ -133,7 +140,7 @@ export async function executeDelegationPipelineStep(args: {
       ...(workspaceOverride ? { workspaceOverride } : {}),
       ...(sessionRoute.modelFabric !== undefined ? { modelFabric: sessionRoute.modelFabric } : {}),
       message: {
-        text: prompt,
+        text: `${prompt}\n\n${askInsteadOfGuessingNote(sessionRoute.bot.agent)}`,
         clientMessageId: `pelago-pipe-${stepExecId}-${randomUUID().slice(0, 8)}`,
         run: { memorySource: pipelineStepSource(run.pipelineName) }
       }
@@ -144,6 +151,10 @@ export async function executeDelegationPipelineStep(args: {
     await syncLiveSessionTurnRouting(runtime, sessionId, sessionRoute)
 
     onAbort = () => {
+      clearPipelineQuestionsForSession(sessionId)
+      void runtime.pelagoOrg?.supervisor
+        ?.closePipelineStepQuestions(run.runId, stepExecId, 'canceled', 'pipeline_step_aborted')
+        .catch(() => undefined)
       runtime.pelagoPrCi?.untrackForSession(sessionId)
       void requireStructuredHost(runtime)
         .then((host) => stopChat(host, { sessionId }))
@@ -162,7 +173,14 @@ export async function executeDelegationPipelineStep(args: {
         onAbort()
         throw new Error(pipelineStepTimedOutText(node.title, timeoutMs))
       }
-      throw new Error(settled.error || `Bot "${bot.name}" step failed.`)
+      throw await buildFailedPipelineStepError({
+        runtime,
+        workspace: args.workspace,
+        hasWorkspaceOverride: Boolean(workspaceOverride),
+        sessionId,
+        vaultSecrets,
+        rawError: settled.error || `Bot "${bot.name}" step failed.`
+      })
     }
     const cleanText = scrubDirectToolText(settled.text, vaultSecrets)
     const baseOutput = outputOfChatAnswer(
@@ -198,6 +216,14 @@ export async function executeDelegationPipelineStep(args: {
     const sessionArtifacts = await runtime.pelagoArtifacts
       .list({ sessionId, limit: 20 })
       .catch(() => [])
+    if (
+      !hasVisibleAnswerText(cleanText) &&
+      !settled.structuredResult &&
+      !codeDelivery &&
+      sessionArtifacts.length === 0
+    ) {
+      throw new Error(humanizeEmptyAnswerError(buildEmptyAnswerErrorText(false)))
+    }
     let sessionCostUsd = 0
     try {
       sessionCostUsd = await getHostModelLedgerRemote().readSessionSpendUsd(
@@ -250,6 +276,10 @@ export async function executeDelegationPipelineStep(args: {
       stepExecId,
       vaultSecrets
     })
+    clearPipelineQuestionsForSession(boundSessionId)
+    if (sessionId !== boundSessionId) {
+      clearPipelineQuestionsForSession(sessionId)
+    }
     args.unregisterSession?.(boundSessionId)
     if (sessionId !== boundSessionId) {
       args.unregisterSession?.(sessionId)

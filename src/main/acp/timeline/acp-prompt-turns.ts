@@ -9,7 +9,7 @@ import type { AcpDialect, AcpPromptCancel, AcpTurnEnding } from '../acp-dialects
 import { acpPromptFailureEnding } from '../turns/acp-prompt-failure'
 import type { AcpTurnFailures } from './acp-turn-failures'
 import { hookOutcomeRowBody } from '../../../shared/agent-session/journal/agent-session-hook-outcome'
-import type { SessionUpdate } from '../generated/acp-protocol.generated'
+import type { PromptResponse, SessionUpdate } from '../generated/acp-protocol.generated'
 
 export type AcpPromptTurn = {
   clientMessageId: string
@@ -83,6 +83,22 @@ export class AcpPromptTurns {
     this.current = { clientMessageId, turn, requestedAt: at, opened: adopted }
     const injected = this.dialect.injectedPromptIdentity === true
     return { promptId: turn, events: injected || adopted ? [] : this.start(turn, at) }
+  }
+
+  /** Builds the turn ending for a `session/prompt` reply. */
+  resultEnding(
+    result: PromptResponse,
+    at: number,
+    cancel?: AcpPromptCancel,
+    failureDetail?: string
+  ): AcpTurnEnding {
+    return {
+      stopReason: result.stopReason,
+      at,
+      hookBlock: this.dialect.hookBlock?.(result._meta),
+      cancel,
+      ...(failureDetail ? { failureDetail } : {})
+    }
   }
 
   /** Hook refusal ends immediately; normal completion waits for the prompt reply. */

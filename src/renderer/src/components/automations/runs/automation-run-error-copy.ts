@@ -1,4 +1,5 @@
 import { classifyProviderError } from '@/components/native-chat/messages/diagnostics/provider-error-classification'
+import { formatLocalizedDelegationNote } from '@/components/pelago-org/pelago-delegation-localized-messages'
 import { translate } from '@/i18n/i18n'
 import {
   AUTOMATION_RUN_FAILURE_COPY as EN,
@@ -128,7 +129,53 @@ const COPY: Record<
   terminalDidNotStart: (params) =>
     withSeconds(params, (seconds) =>
       translate('automations.runFailures.terminalDidNotStart', EN.terminalDidNotStart, { seconds })
-    )
+    ),
+  overlapRunning: () =>
+    translate('automations.runFailures.overlapRunning', EN.overlapRunning),
+  needsOwnerPausedToday: () =>
+    translate('automations.runFailures.needsOwnerPausedToday', EN.needsOwnerPausedToday),
+  botPausedToday: (params) => {
+    const bot = params?.bot
+    return typeof bot === 'string'
+      ? translate('automations.runFailures.botPausedToday', EN.botPausedToday, { bot })
+      : null
+  },
+  dailyCostCapReached: (params) => {
+    const spent = params?.spent
+    const limit = params?.limit
+    return typeof spent === 'string' && typeof limit === 'string'
+      ? translate('automations.runFailures.dailyCostCapReached', EN.dailyCostCapReached, {
+          spent,
+          limit
+        })
+      : null
+  },
+  runCostCapExceeded: (params) => {
+    const spent = params?.spent
+    const limit = params?.limit
+    return typeof spent === 'string' && typeof limit === 'string'
+      ? translate('automations.runFailures.runCostCapExceeded', EN.runCostCapExceeded, {
+          spent,
+          limit
+        })
+      : null
+  },
+  runDurationCapExceeded: (params) => {
+    const minutes = params?.minutes
+    return typeof minutes === 'string'
+      ? translate('automations.runFailures.runDurationCapExceeded', EN.runDurationCapExceeded, {
+          minutes
+        })
+      : null
+  },
+  guardStateUnavailable: () =>
+    translate('automations.runFailures.guardStateUnavailable', EN.guardStateUnavailable),
+  costLedgerUnavailable: () =>
+    translate('automations.runFailures.costLedgerUnavailable', EN.costLedgerUnavailable),
+  emergencyStop: () =>
+    translate('automations.runFailures.emergencyStop', EN.emergencyStop),
+  emergencyStopUnreadable: () =>
+    translate('automations.runFailures.emergencyStopUnreadable', EN.emergencyStopUnreadable)
 }
 
 function withSeconds(
@@ -139,7 +186,7 @@ function withSeconds(
   return typeof seconds === 'string' ? copy(seconds) : null
 }
 
-function isAutomationRunFailureCode(code: unknown): code is AutomationRunFailureCode {
+export function isAutomationRunFailureCode(code: unknown): code is AutomationRunFailureCode {
   return typeof code === 'string' && Object.hasOwn(COPY, code)
 }
 
@@ -201,7 +248,7 @@ function blockedAgentText(reason: string, agentLabel: string | undefined): strin
 function modelServiceErrorText(error: string): string {
   const status = MODEL_SERVICE_ERROR.exec(error)
   const headline = status ? classifyProviderError(error, translate)?.headline : null
-  return headline ? `${headline} (HTTP ${status?.[1]})` : error
+  return headline ? `${headline} (HTTP ${status?.[1]})` : formatLocalizedDelegationNote(translate, error)
 }
 
 /** Old records and older hosts omit the code; newer hosts may send unknown codes. Both show `error`. */

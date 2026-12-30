@@ -18,6 +18,7 @@ import {
   pelagoSensitiveReadPath
 } from '../../shared/ztc-bots/pelago-approval-request-kind'
 import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanitizer'
+import { buildImBoundaryGovernanceCard } from './im-bridge-boundary-card'
 import type { ImApprovalCardAction, ImRenderedCardPayload } from './im-bridge-card-renderers'
 import { sanitizeImInlineText } from './im-bridge-command-format'
 import { formatImExternalGrantSummary } from './im-bridge-external-grant-copy'
@@ -122,6 +123,16 @@ export function buildGovernanceProposalCard(input: {
   const notesRaw = memoryNotesOf(parsedPayload)
     .map((note, index) => `${index + 1}. ${note.text}`)
     .join('\n')
+  const boundaryCard = !notesRaw
+    ? buildImBoundaryGovernanceCard({
+        proposalId: proposal.proposalId, actor, payload: parsedPayload, secrets,
+        locale: input.locale, copy, isIrreversible, resolvedBanner,
+        desktopOnly, awaitingRetryNote, isHumanApproval, actions: input.actions
+      })
+    : null
+  if (boundaryCard) {
+    return boundaryCard
+  }
   const previewRaw =
     notesRaw ||
     str('command') ||

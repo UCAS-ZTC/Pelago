@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS event_rules (
   failure_count INTEGER NOT NULL DEFAULT 0,
   circuit_broken INTEGER NOT NULL DEFAULT 0,
   tripped_at INTEGER,
+  created_by_bot_id TEXT,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
@@ -96,6 +97,7 @@ export function eventRuleRowToRecord(row: Record<string, unknown>): ZtcEventRule
     failureCount: Number(row.failure_count ?? 0),
     circuitBroken: Number(row.circuit_broken) === 1,
     trippedAt: typeof row.tripped_at === 'number' ? Number(row.tripped_at) : null,
+    createdByBotId: typeof row.created_by_bot_id === 'string' ? row.created_by_bot_id : null,
     createdAt: Number(row.created_at),
     updatedAt: Number(row.updated_at)
   }

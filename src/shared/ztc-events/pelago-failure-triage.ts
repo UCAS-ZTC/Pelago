@@ -34,13 +34,15 @@ export function failureTriageRule(
       {
         id: 'triage-failure',
         name: wording.routeName,
-        // A failed delegation, routine, or occasional transient user-chat drop is already handled,
-        // and nobody looks into their own failed turn (with the model service down that would loop).
+        // A failed delegation, routine, occasional transient user-chat drop, or non-failure
+        // automation outcome (needs_owner / nothing_to_do) is already handled, and nobody looks
+        // into their own failed turn (with the model service down that would loop).
         when: {
           all: [
             { path: 'payload.delegationHandled', op: '!exists' },
             { path: 'payload.automationHandled', op: '!exists' },
             { path: 'payload.transientHandled', op: '!exists' },
+            { path: 'payload.outcome', op: 'not_in', value: ['needs_owner', 'nothing_to_do'] },
             { path: 'payload.botId', op: '!=', value: triageBotId }
           ]
         },

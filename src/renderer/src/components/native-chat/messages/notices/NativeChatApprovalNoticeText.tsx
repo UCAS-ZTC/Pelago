@@ -17,7 +17,8 @@ export function NativeChatApprovalNoticeText({
   const t = useTranslate()
   const [expanded, setExpanded] = useState(false)
   const command =
-    rawText && approvalNotice?.purpose
+    rawText &&
+    (approvalNotice?.purpose || approvalNotice?.boundary || approvalNotice?.boundaryDetail)
       ? describeApprovalWaitNotice(rawText.trim(), t, approvalNotice)?.command
       : undefined
   if (!command) {

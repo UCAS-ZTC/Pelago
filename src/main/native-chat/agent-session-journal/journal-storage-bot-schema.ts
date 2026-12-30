@@ -23,6 +23,8 @@ export const storedConnectorAsker = lazyZodSchema(() =>
   })
 )
 
+const endedByReason = z.object({ code: z.string(), params: z.record(z.string(), z.union([z.string(), z.number()])).optional() })
+
 export const storedAutomationResultNote = lazyZodSchema(() =>
   z.object({
     automationId: z.string(),
@@ -36,7 +38,16 @@ export const storedAutomationResultNote = lazyZodSchema(() =>
     at: z.number(),
     readWith: text,
     manual: z.literal(true).optional(),
-    stopped: z.literal(true).optional()
+    stopped: z.literal(true).optional(),
+    runOutcome: text,
+    outcomeNeeds: text,
+    deliverables: z.array(z.object({ name: z.string(), path: z.string() })).optional(),
+    costUsd: z.number().optional(),
+    costUnavailableReason: text,
+    trial: z.literal(true).optional(),
+    trialKind: z.enum(['new', 'edit']).optional(),
+    earlierMissedCount: z.number().optional(),
+    endedBy: endedByReason.optional()
   })
 )
 

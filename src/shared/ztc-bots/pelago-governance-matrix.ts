@@ -89,30 +89,39 @@ export function buildPelagoGovernanceMatrix(
     ? 'approval'
     : 'direct'
 
+  const chiefCleanDirect = auth.role === 'chief' && policy !== 'approval'
   const stagedSubordinateEntry = (
     action: PelagoGovernanceMatrixAction,
-    noun: string
+    noun: string,
+    chiefDirect = false
   ): PelagoGovernanceMatrixEntry =>
-    auth.manageSubordinates
+    !auth.manageSubordinates
       ? makeEntry(
-          action,
-          'staged_approval',
-          subScope,
-          `Writes complete staged ${noun} for ${subScopeLabel} immediately; live version stays unchanged until founder approves to activate.`
-        )
-      : makeEntry(
           action,
           'denied',
           'none',
           `Only upper-tier managers (Chief/Lead) may stage ${noun} changes for subordinates.`
         )
+      : chiefDirect && chiefCleanDirect
+        ? makeEntry(
+            action,
+            'direct',
+            subScope,
+            `Chief updates ${noun} for ${subScopeLabel} directly with audit rollback when the owner asks in chat without external reads; asks once otherwise.`
+          )
+        : makeEntry(
+            action,
+            'staged_approval',
+            subScope,
+            `Writes complete staged ${noun} for ${subScopeLabel} immediately; live version stays unchanged until founder approves to activate.`
+          )
 
   const entries: PelagoGovernanceMatrixEntry[] = [
     auth.manageSubordinates
       ? makeEntry('subordinate.inspect', 'direct', subScope, `Direct read access to SOUL.md, description, scrubbed private memory, and private skills for ${subScopeLabel}.`)
       : makeEntry('subordinate.inspect', 'denied', 'none', 'Members cannot inspect peers, superiors, or other bots.'),
-    stagedSubordinateEntry('subordinate.soul.write', 'SOUL.md'),
-    stagedSubordinateEntry('subordinate.description.write', 'roster description'),
+    stagedSubordinateEntry('subordinate.soul.write', 'SOUL.md', true),
+    stagedSubordinateEntry('subordinate.description.write', 'roster description', true),
     stagedSubordinateEntry('subordinate.private_memory.write', 'private MEMORY.md / memory topics'),
     stagedSubordinateEntry('subordinate.private_skill.write', 'private SKILL.md'),
     auth.manageSubordinates
@@ -121,15 +130,22 @@ export function buildPelagoGovernanceMatrix(
           : `Pause and shared-inheritance flag changes for ${subScopeLabel} apply directly with audit rollback.`)
       : makeEntry('bot.configure.flags', 'denied', 'none', 'Only upper-tier managers may update subordinate pause or inheritance flags.'),
     auth.manageSubordinates
-      ? makeEntry('bot.configure.model', policy === 'autonomous' ? 'direct' : 'approval', subScope, policy === 'autonomous'
-          ? `Permanent default model updates for ${subScopeLabel} apply directly in Mode B (autonomous) within department policy.`
-          : `Permanent default model updates for ${subScopeLabel} require founder approval.`)
+      ? makeEntry(
+          'bot.configure.model',
+          chiefCleanDirect || policy === 'autonomous' ? 'direct' : 'approval',
+          subScope,
+          chiefCleanDirect
+            ? `Chief updates permanent default models for ${subScopeLabel} directly within department policy when the owner asks in chat without external reads; asks once otherwise.`
+            : policy === 'autonomous'
+              ? `Permanent default model updates for ${subScopeLabel} apply directly in Mode B (autonomous) within department policy.`
+              : `Permanent default model updates for ${subScopeLabel} require founder approval.`
+        )
       : makeEntry('bot.configure.model', 'denied', 'none', 'Only upper-tier managers may change subordinate default models.'),
     auth.manageSubordinates
       ? makeEntry('bot.org.assign', globalEffect, subScope, globalEffect === 'approval'
           ? `Reporting-line updates for ${subScopeLabel} queue for founder approval (Mode C).`
           : auth.role === 'chief'
-            ? 'May assign reporting lines and non-chief roles directly with audit rollback.'
+            ? 'May assign reporting lines and non-chief roles directly with audit rollback when the owner asks in chat without external reads; asks once otherwise.'
             : 'May reassign member reporting lines inside own subtree directly with audit rollback.')
       : makeEntry('bot.org.assign', 'denied', 'none', 'Members cannot modify org reporting lines.'),
     !auth.manageSubordinates
@@ -139,7 +155,9 @@ export function buildPelagoGovernanceMatrix(
             'bot.create',
             'direct',
             subScope,
-            'May create subordinate bots directly in Mode B (autonomous) with audit rollback.'
+            auth.role === 'chief'
+              ? 'Chief creates subordinate bots directly with audit rollback when the owner asks in chat without external reads; asks once otherwise.'
+              : 'May create subordinate bots directly with audit rollback.'
           )
         : makeEntry(
             'bot.create',
@@ -182,21 +200,25 @@ export function buildPelagoGovernanceMatrix(
     auth.manageSharedHub
       ? makeEntry(
           'shared_soul.set',
-          policy === 'autonomous' ? 'direct' : 'staged_approval',
+          chiefCleanDirect || policy === 'autonomous' ? 'direct' : 'staged_approval',
           'global',
-          policy === 'autonomous'
-            ? 'Global shared SOUL.md edits apply directly in Mode B (autonomous) with audit rollback.'
-            : 'Global shared SOUL.md edits stage a Before -> After diff and require founder approval to activate.'
+          chiefCleanDirect
+            ? 'Chief updates global shared SOUL.md directly with audit rollback when the owner asks in chat without external reads; stages for approval otherwise.'
+            : policy === 'autonomous'
+              ? 'Global shared SOUL.md edits apply directly in Mode B (autonomous) with audit rollback.'
+              : 'Global shared SOUL.md edits stage a Before -> After diff and require founder approval to activate.'
         )
       : makeEntry('shared_soul.set', 'denied', 'none', 'Requires Shared Hub management authority.'),
     auth.manageSharedHub
       ? makeEntry(
           'shared_defaults.set',
-          policy === 'autonomous' ? 'direct' : 'staged_approval',
+          chiefCleanDirect || policy === 'autonomous' ? 'direct' : 'staged_approval',
           'global',
-          policy === 'autonomous'
-            ? 'Global shared defaults edits apply directly in Mode B (autonomous) with audit rollback (privilege policy changes remain founder-only).'
-            : 'Global shared defaults edits stage a Before -> After diff and require founder approval to activate (privilege policy changes remain founder-only).'
+          chiefCleanDirect
+            ? 'Chief updates global shared defaults directly with audit rollback when the owner asks in chat without external reads; stages for approval otherwise (privilege policy changes remain founder-only).'
+            : policy === 'autonomous'
+              ? 'Global shared defaults edits apply directly in Mode B (autonomous) with audit rollback (privilege policy changes remain founder-only).'
+              : 'Global shared defaults edits stage a Before -> After diff and require founder approval to activate (privilege policy changes remain founder-only).'
         )
       : makeEntry('shared_defaults.set', 'denied', 'none', 'Requires Shared Hub management authority.'),
     auth.manageSharedHub

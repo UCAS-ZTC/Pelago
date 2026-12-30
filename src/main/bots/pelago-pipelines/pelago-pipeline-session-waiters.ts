@@ -1,11 +1,29 @@
 // Event-driven session settlement waiter registry for tool-capable pipeline steps (0 polling, race-safe buffering).
 import { hasPendingExecutionApprovalForSession } from '../pelago-org/pelago-exec-approval-registry'
+import { takeAnswerBehindTurn } from '../pelago-org/pelago-delegation-answer-behind-turn'
+import { hasOpenPipelineQuestionForSession } from '../pelago-org/pelago-delegation-question-session-state'
 
 const MAX_APPROVAL_WAIT_EXTENSION_MS = 24 * 60 * 60_000
 const APPROVAL_DEFER_POLL_MS = 30_000
 
 /** What the waiter answers when the time is up, as `waitForTurn` writes it below. */
 export const PIPELINE_SESSION_TIMED_OUT_RE = /^Step timed out after \d+ms\.$/
+
+/** Returns the best error message for a failed/non-ok settled bot turn. */
+export function resolvePipelineSessionTurnError(
+  turnOk: boolean,
+  assistantText: string,
+  outcome: string
+): string | undefined {
+  if (turnOk) {
+    return undefined
+  }
+  const detail = assistantText.trim()
+  if (detail) {
+    return detail
+  }
+  return outcome ? `Bot turn ended with outcome "${outcome}".` : undefined
+}
 
 export type PipelineSessionSettlement = {
   ok: boolean
@@ -26,6 +44,8 @@ export class PipelineSessionWaiterRegistry {
   private readonly runSessions = new Map<string, Set<string>>()
   private readonly sessionBots = new Map<string, string>()
   private readonly isolatedSessions = new Set<string>()
+  /** The turn that ended with a question, per chat: its end is told twice and is never the step's result. */
+  private readonly askingTurns = new Map<string, string>()
 
   hasActiveSession(sessionId: string): boolean {
     return this.waiters.has(sessionId) || this.sessionBots.has(sessionId)
@@ -63,6 +83,7 @@ export class PipelineSessionWaiterRegistry {
     this.pendingSettlements.delete(sessionId)
     this.sessionBots.delete(sessionId)
     this.isolatedSessions.delete(sessionId)
+    this.askingTurns.delete(sessionId)
     for (const [runId, set] of this.runSessions.entries()) {
       if (set.delete(sessionId) && set.size === 0) {
         this.runSessions.delete(runId)
@@ -125,7 +146,8 @@ export class PipelineSessionWaiterRegistry {
           }
           const now = Date.now()
           if (
-            hasPendingExecutionApprovalForSession(sessionId) &&
+            (hasPendingExecutionApprovalForSession(sessionId) ||
+              hasOpenPipelineQuestionForSession(sessionId)) &&
             now - startedAt < MAX_APPROVAL_WAIT_EXTENSION_MS
           ) {
             if (!wasDeferredForApproval) {
@@ -161,11 +183,24 @@ export class PipelineSessionWaiterRegistry {
 
   settle(input: {
     sessionId: string
+    turnId?: string
     ok: boolean
     text: string
     structuredResult?: Record<string, unknown> | null
     error?: string
   }): void {
+    if (input.turnId !== undefined && this.askingTurns.get(input.sessionId) === input.turnId) {
+      return
+    }
+    // Keep the workflow step waiting when the employee stopped its turn solely to await a question answer.
+    // An answer that came before that turn ended already waits in the chat and opens the next one.
+    const answerIsNext = takeAnswerBehindTurn(input.sessionId)
+    if (input.ok && (answerIsNext || hasOpenPipelineQuestionForSession(input.sessionId))) {
+      if (input.turnId !== undefined) {
+        this.askingTurns.set(input.sessionId, input.turnId)
+      }
+      return
+    }
     const payload: PipelineSessionSettlement = {
       ok: input.ok,
       text: input.text,

@@ -1,6 +1,7 @@
 import type mermaid from 'mermaid'
 import { hexToRgb, readableOn, rgbaToHex } from '../../../../../shared/color/rgba-contrast'
 import { READABLE_CONTRAST } from '../../../../../shared/document-preview/mermaid-flowchart-contrast'
+import { pieThemeVariables } from './mermaid-pie-colors'
 
 export type MermaidThemeColors = {
   background: string
@@ -70,6 +71,7 @@ function darkThemeVariables(colors: MermaidThemeColors): Record<string, string |
     doneTaskBorderColor: colors.border,
     // Base's dark-blue clickable label is drawn for light bars, inside and beside the bar.
     taskTextClickableColor: colors.foreground,
-    activeTaskBkgColor: surface(colors.secondary)
+    activeTaskBkgColor: surface(colors.secondary),
+    ...pieThemeVariables(colors, true)
   }
 }

@@ -1,5 +1,10 @@
 // An automation run's result as a note in its bot's Chat: the person sees it, the bot reads it later.
 
+import type { AgentMessageSource } from '../../shared/agent-session/journal/agent-session-message-source'
+import {
+  formatOrcaSessionAddress,
+  isOrcaSessionId
+} from '../../shared/agent-session/identity/orca-session-address'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { AutomationBotTarget } from '../../shared/automations/automation-definition'
 import { hasAutomationSchedule } from '../../shared/automation-event-triggers'
@@ -17,6 +22,26 @@ import { writeStructuredAgentSessionOrcaNote } from '../native-chat/agent-sessio
 import { requireStructuredHost, type runtimeBotChats } from './bot-chat-session'
 import type { Bot } from '../../shared/bot-types'
 import type { BotRunResult } from './bot-run-results'
+
+/** The run's conversation as the Chat shows the sender of its result. */
+export function runSender(sessionId: string, name: string): AgentMessageSource {
+  return {
+    kind: 'agent',
+    senders: isOrcaSessionId(sessionId)
+      ? [
+          {
+            party: {
+              address: formatOrcaSessionAddress(sessionId),
+              terminalHandle: null,
+              orcaSessionId: sessionId
+            },
+            name
+          }
+        ]
+      : [],
+    orchestration: null
+  }
+}
 
 export type BotRunNoteDependencies = {
   /** An Orca note in the bot's Chat: the agent reads it only with the person's next message. */
@@ -75,7 +100,7 @@ export async function leaveFailure(
 }
 
 function botRunResultNote(
-  { automation, bot, run, sessionId }: BotRunResult,
+  { automation, bot, run, sessionId, outcomeMeta }: BotRunResult,
   outcome: AutomationResultNote['outcome'],
   result: string,
   options?: { stopped?: true }
@@ -88,11 +113,45 @@ function botRunResultNote(
     sessionId,
     trigger: hasAutomationSchedule(automation) ? 'schedule' : 'event',
     outcome,
-    result,
+    result: outcomeMeta?.outcomeSummary?.trim() ? outcomeMeta.outcomeSummary.trim() : result,
     at: Date.now(),
     ...(run.trigger === 'manual' ? { manual: true as const } : {}),
-    ...(options?.stopped ? { stopped: true as const } : {})
+    ...(run.trial === true ? { trial: true as const } : {}),
+    ...(run.trialKind ? { trialKind: run.trialKind } : {}),
+    ...(run.earlierMissedCount && run.earlierMissedCount > 0
+      ? { earlierMissedCount: run.earlierMissedCount }
+      : {}),
+    ...(options?.stopped ? { stopped: true as const } : {}),
+    ...(outcomeMeta?.outcome ? { runOutcome: outcomeMeta.outcome } : {}),
+    ...(outcomeMeta?.outcomeNeeds ? { outcomeNeeds: outcomeMeta.outcomeNeeds } : {}),
+    ...(outcomeMeta?.deliverables && outcomeMeta.deliverables.length > 0
+      ? { deliverables: outcomeMeta.deliverables }
+      : {})
   })
+}
+
+/** Somebody or a limit ended this run: its history already says which, before its chat was told to stop. */
+export function withEndReason(
+  runtime: Pick<OrcaRuntimeService, 'listAutomationRuns'>,
+  note: AutomationResultNote
+): AutomationResultNote {
+  if (note.stopped !== true) {
+    return note
+  }
+  const run = runtime.listAutomationRuns(note.automationId).find((entry) => entry.id === note.runId)
+  if (run?.status !== 'dispatch_failed' || !run.errorCode || !run.error) {
+    return note
+  }
+  // "Stop all" keeps the words of whoever asked for it, which alone would not say that the run was stopped.
+  const result =
+    run.errorCode === 'stopped' && run.error !== note.result
+      ? `${note.result} (${run.error})`
+      : run.error
+  return {
+    ...note,
+    result,
+    endedBy: { code: run.errorCode, ...(run.errorParams ? { params: run.errorParams } : {}) }
+  }
 }
 
 export function runtimeNoteToChat(
@@ -105,11 +164,30 @@ export function runtimeNoteToChat(
     if (!liveBot) {
       return
     }
-    await writeStructuredAgentSessionOrcaNote(
-      await requireStructuredHost(runtime),
-      await chats.ensure(liveBot.id),
-      automationResultNoteClientMessageId(note.runId),
-      automationResultNoteBody(note)
-    )
+    // Drop stale trial notes if a newer trial run already superseded this run.
+    if (note.trial === true) {
+      const liveAuto = runtime
+        .listAutomations()
+        .find((entry) => entry.id === note.automationId)
+      if (liveAuto?.trial?.lastTrialRunId && liveAuto.trial.lastTrialRunId !== note.runId) {
+        return
+      }
+    }
+    const homeSessionId = await chats.ensure(liveBot.id)
+    const host = await requireStructuredHost(runtime)
+    const msgId = automationResultNoteClientMessageId(note.runId)
+    const body = automationResultNoteBody(withEndReason(runtime, note))
+    await writeStructuredAgentSessionOrcaNote(host, homeSessionId, msgId, body)
+    // If an employee started this trial in another chat, mirror the trial result note there too.
+    if (note.trial === true) {
+      const originSessionId = runtime
+        .listAutomations()
+        .find((entry) => entry.id === note.automationId)?.trial?.originSessionId
+      if (originSessionId && originSessionId !== homeSessionId) {
+        await writeStructuredAgentSessionOrcaNote(host, originSessionId, msgId, body).catch(
+          () => {}
+        )
+      }
+    }
   }
 }

@@ -1,15 +1,11 @@
 // Connection batching, live revocation checks, and `/mcp` tray status formatting for Pelago Direct MCP.
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js'
-import type {
-  AgentSessionMcpResult,
-  AgentSessionMcpServer
-} from '../../shared/agent-session/options/protocol/agent-session-mcp'
-import { ORCA_MCP_SOURCE } from '../../shared/agent-session/view/agent-session-mcp-server-presentation'
 import type { BotToolServer } from '../../shared/bot-tools'
 import type { Bot } from '../../shared/bot-types'
 import { ztcBotHostMcpEnabled } from '../../shared/ztc-bot-host-mcp-default'
 import { ztcIsHostMcpDisabledForBot } from '../../shared/ztc-bots/ztc-bot-shared-defaults'
 import { botHomeFolder } from '../bots/bot-home'
+import { hasMatterOutsideToolGrant } from '../bots/pelago-org/pelago-matter-request-grants'
 import { botToolRelay } from '../bots/tool-relay/bot-tool-relay'
 import { MCP_HOST_LIST_RELAY_OWNER } from '../bots/tool-relay/bot-tool-relay-grants'
 import {
@@ -34,6 +30,8 @@ export function assertDirectMcpBotGrantLive(input: {
   actsForOwner: boolean
   source: 'host' | 'bot'
   hostRevGen?: number
+  serverId?: string | null
+  sessionId?: string
 }): void {
   if (input.disposed || input.signal?.aborted) {
     throw new Error('Session closed or aborted before MCP grant.')
@@ -42,8 +40,19 @@ export function assertDirectMcpBotGrantLive(input: {
     return
   }
   const cur = input.liveBot
+  const hasMatterGrant = Boolean(
+    input.serverId &&
+      input.sessionId &&
+      hasMatterOutsideToolGrant({
+        actorBotId: input.initialBotId,
+        sessionId: input.sessionId,
+        targetKind: 'tool_mcp',
+        canonicalTarget: input.serverId
+      })
+  )
   const hostRevoked =
     input.source === 'host' &&
+    !hasMatterGrant &&
     (!cur ||
       !ztcBotHostMcpEnabled(cur.hostMcpServers) ||
       (input.hostRevGen !== undefined &&
@@ -58,10 +67,22 @@ export function isDirectMcpHandleRevoked(input: {
   liveBot: Bot | null
   actsForOwner: boolean
   handle: PelagoDirectMcpServerHandle
+  sessionId?: string
 }): boolean {
   const { liveBot, handle } = input
+  const hasMatterGrant = Boolean(
+    handle.serverId &&
+      input.sessionId &&
+      hasMatterOutsideToolGrant({
+        actorBotId: input.boundBotId,
+        sessionId: input.sessionId,
+        targetKind: 'tool_mcp',
+        canonicalTarget: handle.serverId
+      })
+  )
   const hostRevoked =
     handle.source === 'host' &&
+    !hasMatterGrant &&
     (!liveBot ||
       !ztcBotHostMcpEnabled(liveBot.hostMcpServers) ||
       ztcIsHostMcpDisabledForBot(handle.serverId, handle.serverName, liveBot.disabledHostMcpIds))
@@ -80,6 +101,7 @@ export async function connectDirectMcpServerBatch(input: {
   latestBot: Bot | null
   initialBotId: string | null
   hostRevGen?: number
+  sessionId?: string
   vaultSecrets: readonly string[]
   callerVaultScope?: VaultProxyCallerScope
   vaultStore?: PelagoCredentialVaultStore
@@ -103,12 +125,26 @@ export async function connectDirectMcpServerBatch(input: {
     const results = await Promise.allSettled(
       batch.map((server) => {
         const source = input.snapshot.serverSources?.get(server.name) ?? 'host'
+        const serverId = input.snapshot.serverIds?.get(server.name) ?? null
+        const serverAllowHostRelay =
+          allowHostRelay ||
+          Boolean(
+            input.initialBotId &&
+              input.sessionId &&
+              serverId &&
+              hasMatterOutsideToolGrant({
+                actorBotId: input.initialBotId,
+                sessionId: input.sessionId,
+                targetKind: 'tool_mcp',
+                canonicalTarget: serverId
+              })
+          )
         return connectPelagoDirectMcpServer({
           server,
-          serverId: input.snapshot.serverIds?.get(server.name) ?? null,
+          serverId,
           serverTitle: input.snapshot.serverTitles?.get(server.name),
           source,
-          allowHostRelay,
+          allowHostRelay: serverAllowHostRelay,
           digest: Object.hasOwn(input.snapshot.digests, server.name)
             ? input.snapshot.digests[server.name]!
             : '',
@@ -116,7 +152,7 @@ export async function connectDirectMcpServerBatch(input: {
           sharedProcessId: input.snapshot.sharedProcesses.get(server.name),
           relayOwner,
           botFolder,
-          hostRevocationGeneration: allowHostRelay ? input.hostRevGen : undefined,
+          hostRevocationGeneration: serverAllowHostRelay ? input.hostRevGen : undefined,
           verifyBeforeGrant: () =>
             assertDirectMcpBotGrantLive({
               disposed: input.isDisposed(),
@@ -125,7 +161,9 @@ export async function connectDirectMcpServerBatch(input: {
               liveBot: input.readLiveBot(),
               actsForOwner: input.readActsForOwner(),
               source,
-              hostRevGen: input.hostRevGen
+              hostRevGen: input.hostRevGen,
+              serverId,
+              sessionId: input.sessionId
             }),
           vaultSecrets: input.vaultSecrets,
           callerVaultScope: input.callerVaultScope,
@@ -148,7 +186,8 @@ export async function connectDirectMcpServerBatch(input: {
             boundBotId: input.initialBotId,
             liveBot: input.readLiveBot(),
             actsForOwner: input.readActsForOwner(),
-            handle
+            handle,
+            sessionId: input.sessionId
           })
         if (input.isDisposed() || input.signal?.aborted || vaultDrifted || botRevoked) {
           await handle.close()
@@ -241,40 +280,4 @@ export async function closeVaultBoundDirectMcpHandles(
   }
 }
 
-export function buildDirectMcpStatusResult(input: {
-  snapshot: PelagoDirectMcpLaunchSnapshot
-  handles: ReadonlyMap<string, PelagoDirectMcpServerHandle>
-  lastFailedErrors: ReadonlyMap<string, string>
-}): AgentSessionMcpResult {
-  const servers: AgentSessionMcpServer[] = []
-  for (const server of input.snapshot.servers) {
-    const src = input.snapshot.serverSources?.get(server.name) ?? 'host'
-    const sourceLabel = src === 'bot' ? 'bot' : ORCA_MCP_SOURCE
-    const handle = input.handles.get(server.name)
-    if (handle && handle.isAlive()) {
-      servers.push({
-        name: server.name,
-        status: 'connected',
-        source: sourceLabel,
-        toolCount: handle.tools.length,
-        error: null,
-        canSignIn: false,
-        canReconnect: true,
-        canToggle: false
-      })
-      continue
-    }
-    const err = input.lastFailedErrors.get(server.name) ?? null
-    servers.push({
-      name: server.name,
-      status: err ? 'failed' : 'not-started',
-      source: sourceLabel,
-      toolCount: null,
-      error: err,
-      canSignIn: false,
-      canReconnect: true,
-      canToggle: false
-    })
-  }
-  return { status: 'ok', servers }
-}
+export { buildDirectMcpStatusResult } from './pelago-direct-mcp-status-format'

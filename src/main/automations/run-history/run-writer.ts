@@ -40,7 +40,9 @@ export function createAutomationRunWriter(
   >,
   publish: PublishAutomationsChanged | null,
   /** Every run that has just been saved, however it got there. */
-  onSaved?: (run: AutomationRun) => void
+  onSaved?: (run: AutomationRun) => void,
+  /** Awaited post-commit hook (used to settle trial state across every run-termination path). */
+  onCommitted?: (run: AutomationRun) => Promise<void> | void
 ): AutomationRunWriter {
   // Scope to the run’s host; missing records fall back to an authority-wide event.
   const announce = (automationId: string, reason: 'run' | 'usage'): void => {
@@ -72,6 +74,7 @@ export function createAutomationRunWriter(
     await store.flushPendingOrThrowAsync({ drainToStableGeneration: false, trackedOnly: true })
     const committed = clearAutomationRunUnflushed(run)
     if (committed) {
+      await onCommitted?.(run)
       announce(run.automationId, result.usage ? 'usage' : 'run')
       onSaved?.(run)
     }
@@ -83,8 +86,8 @@ export function createAutomationRunWriter(
       await store.flushPendingOrThrowAsync({ drainToStableGeneration: false, trackedOnly: true })
       return automation
     },
-    createRun: async (automation, scheduledFor, trigger, event, id): Promise<AutomationRun> => {
-      const run = store.createAutomationRun(automation, scheduledFor, trigger, event, id)
+    createRun: async (automation, scheduledFor, trigger, event, id, meta): Promise<AutomationRun> => {
+      const run = store.createAutomationRun(automation, scheduledFor, trigger, event, id, meta)
       await store.flushPendingOrThrowAsync({ drainToStableGeneration: false, trackedOnly: true })
       announce(automation.id, 'run')
       return run

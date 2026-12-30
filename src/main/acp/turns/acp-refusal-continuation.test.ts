@@ -363,6 +363,13 @@ describe('Antigravity normal-chat refusal continuation', () => {
     expect(PromptParams.parse(p2.params).prompt[0]!.text).toBe('Forget c.txt, summarize README instead.')
 
     steerChat.agent.reply(p1, { stopReason: 'end_turn' })
+    steerChat.agent.notify('session/update', {
+      sessionId: 'agy-chat-1',
+      update: {
+        sessionUpdate: 'agent_message_chunk',
+        content: { type: 'text', text: 'Summarized README.' }
+      }
+    })
     steerChat.agent.reply(p2, { stopReason: 'end_turn' })
     await eventually(async () => {
       const history = await steerChat.rig.host.history({ sessionId: HOST_TEST_SESSION, direction: 'tail' })

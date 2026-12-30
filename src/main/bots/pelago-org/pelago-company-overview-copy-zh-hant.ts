@@ -45,7 +45,9 @@ export const COMPANY_OVERVIEW_COPY_ZH_HANT: CompanyOverviewCopy = {
     modelUnavailable: '暫不可用',
     busyDelegationRef: '委派 {{id}}',
     busyWorking: '處理任務中',
-    companyBudgetScope: '公司'
+    companyBudgetScope: '公司',
+    ownerWaitTarget: '你',
+    waitingOnName: '等{{name}}'
   },
   toolProblems: {
     unreachable: '連不上',

@@ -29,6 +29,8 @@ const COMPACT_CORE_TOOL_NAMES = new Set([
   'edit_spreadsheet',
   'web_search',
   'delegation_report',
+  // Who does not see it hands in a guess or a placeholder instead of asking.
+  'delegation_ask',
   'teammate_reply'
 ])
 
@@ -53,6 +55,8 @@ const COMPACT_CORE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     'Edit an existing Excel workbook (.xlsx) in place or with save_as; no Python or shell needed. Preserves untouched styles, charts, images, comments, filters, and frozen panes byte-for-byte. Ordered changes: cell, range, insert_rows, append_rows (before total row), delete_rows, insert_column, delete_column, rename_sheet, add_sheet, number_format, column_width, title. Formulas, totals, filters and charts move along. Example changes: [{"sheet":"Days","append_rows":[["2026-12-30",5,"=B9*2"]]},{"insert_column":"F","header":"Note","values":["ok"]},{"cell":"B5","value":12},{"delete_rows":[6]}].',
   web_search: 'Search public web sources and return cited snippets.',
   delegation_report: 'Submit your task progress or final deliverable summary to your manager.',
+  delegation_ask:
+    'Ask whoever gave you this task when something is missing or unclear; never hand in a guess or a placeholder.',
   teammate_reply: 'Reply directly in-process to an incoming teammate orchestration message by message_id.'
 }
 
@@ -105,7 +109,7 @@ export const COMPACT_CATEGORY_SYNONYMS: Readonly<Record<CompactToolCategory, str
   pipelines: 'pipeline sop workflow 流水线 产线 蓝图 流程 工作流程',
   a2a: 'a2a peer partner external team cross-team delegate 跨团队 外部团队 外部伙伴 伙伴团队 协作团队 外部协作',
   dev_code: 'workspace repo git branch code diff artifact 代码 仓库 分支 工作区 改动 证据',
-  collaboration: 'delegation memory card im send reply teammate overview status briefing checkup 委派 汇报 回复 同事 记忆 简报 卡片 飞书 电报 现状 总览 晨会 体检',
+  collaboration: 'delegation memory card im send reply teammate overview status briefing checkup approval skip subtask model 委派 汇报 回复 同事 记忆 简报 卡片 飞书 电报 现状 总览 晨会 体检 审批 跳过 借用 子任务',
   mcp: 'mcp plugin integration external tool 外部工具 插件 集成'
 }
 

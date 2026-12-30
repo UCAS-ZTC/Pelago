@@ -4,6 +4,7 @@ import { revealDashboardAgent } from '@/components/dashboard/navigation/reveal-d
 import type { Translate } from '@/i18n/use-translate'
 import { reviewAccessRequest } from '@/lib/bot-access-requests'
 import { openBotHomeTab } from '@/lib/bot-catalog'
+import { openBotAutomation } from '@/components/bots/bot-automation-open'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
 import type { DashboardCard } from '../../../../shared/agent-status/presentation/dashboard-snapshot'
 import type { Bot } from '../../../../shared/bot-types'
@@ -26,6 +27,18 @@ export async function activatePelagoNeedsYouItem(args: {
   if (item.kind === 'restart-check') {
     return
   }
+  if (item.kind === 'delegation-question') {
+    const matchedBot = item.question.askerBotId
+      ? bots.find((b) => b.id === item.question.askerBotId)
+      : undefined
+    if (matchedBot) {
+      await openBotHomeTab(matchedBot).catch(() => false)
+      return
+    }
+    requestPelagoOrgRailNavigation({ tab: 'approvals', focus: 'delegations' })
+    onNavigateSection('org')
+    return
+  }
   if (item.kind === 'approval' || item.kind === 'delegation') {
     requestPelagoOrgRailNavigation({
       tab: 'approvals',
@@ -40,6 +53,17 @@ export async function activatePelagoNeedsYouItem(args: {
   }
   if (item.kind === 'access-request') {
     reviewAccessRequest(item.request)
+    return
+  }
+  if (item.kind === 'automation-needs-owner') {
+    const matchedBot = item.record.botId
+      ? bots.find((b) => b.id === item.record.botId)
+      : undefined
+    if (matchedBot) {
+      await openBotHomeTab(matchedBot).catch(() => false)
+      return
+    }
+    openBotAutomation(hostId, item.record.automationId, item.record.runId)
     return
   }
   if (item.kind === 'bot-item') {

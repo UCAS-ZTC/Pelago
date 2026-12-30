@@ -24,6 +24,7 @@ import type { Bot } from '../../../../../shared/bot-types'
 import { AutomationBotTargetFields } from './AutomationBotTargetFields'
 import { AutomationBotAgentField } from './AutomationBotAgentField'
 import { AutomationBotEventsField } from './AutomationBotEventsField'
+import { AutomationLimitsSection } from './AutomationLimitsSection'
 import { employeeTarget } from './automation-employee-target'
 import { openBotHomeTab, useBotThreadReplies } from '@/lib/bot-catalog'
 import { isSameBot, type BotRef } from '@/lib/bot-hosts'
@@ -210,6 +211,11 @@ export function AutomationEditorSettingsSidebar({
           hasEventThread={botEventsHaveThreads(draft.eventsOnly === true, saved?.on ?? [])}
           onChange={(bot) => onDraftChange((current) => ({ ...current, bot }))}
         />
+        <AutomationLimitsSection
+          draft={draft}
+          targetBot={targetBot}
+          onDraftChange={onDraftChange}
+        />
       </aside>
     )
   }
@@ -289,6 +295,11 @@ export function AutomationEditorSettingsSidebar({
           yamlHooks={automationYamlHooksByRepoKey[getAutomationHooksCacheKey(draft.projectId)]}
           onDraftChange={onDraftChange}
           onSetupDecisionTouched={onSetupDecisionTouched}
+        />
+        <AutomationLimitsSection
+          draft={draft}
+          targetBot={null}
+          onDraftChange={onDraftChange}
         />
       </div>
     </aside>

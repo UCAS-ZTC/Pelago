@@ -21,6 +21,7 @@ const spec = (values: string, switches = ''): GovernedFlagSpec => ({
 /** Files are read by the host, inside the employee's folders, never by the command itself. */
 const TOOL_COMMANDS: ReadonlyMap<string, GovernedFlagSpec> = new Map([
   ['approval decide', spec('id decision keep note', 'whole-task')],
+  ['approval request', spec('kind what why')],
   ['im send-file', spec('file caption channel')],
   ['vault list', spec('')],
   ['vault request', spec('credential url method body headers-json save-to from')],
@@ -47,7 +48,9 @@ const TOOL_COMMANDS: ReadonlyMap<string, GovernedFlagSpec> = new Map([
 ])
 
 const SINGLE_WORD_TOOL_COMMANDS: ReadonlyMap<string, GovernedFlagSpec> = new Map([
-  ['overview', spec('')]
+  ['overview', spec('')],
+  ['runs', spec('kind bot outcome range query limit cursor')],
+  ['emergency-stop', spec('action held reason', 'keep-running')]
 ])
 
 const REPLY = spec('id body run from retry-request')

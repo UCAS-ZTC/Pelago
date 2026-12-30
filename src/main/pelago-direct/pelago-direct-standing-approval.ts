@@ -2,6 +2,11 @@
 // of this address of a saved service for good, or a persistent standing permission.
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoStandingWhat } from '../../shared/ztc-bots/pelago-standing-permission'
+import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
+import type {
+  OwnerSaidSoActionRequest,
+  OwnerSaidSoApproval
+} from '../bots/pelago-org/pelago-owner-said-so'
 import type { WorkflowCallApproval } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
 import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance-helpers'
 import type { MatterScope } from './pelago-direct-matter-scope'
@@ -32,6 +37,8 @@ export type StandingApproval = {
   standingPermission?: StandingPermissionApproval
   /** The owner allowed this address of the saved service for good. */
   isAddressRule?: true
+  /** The owner's verified words in this matter explicitly approved this boundary action. */
+  ownerSaidSo?: OwnerSaidSoApproval
 }
 
 /** Null: nothing given before covers this call, so it is asked about. A failed look-up covers nothing. */
@@ -41,58 +48,87 @@ export async function standingApprovalOf(input: {
   botId?: string
   turnId?: string
   actsForOwner?: boolean
+  readOnlyMode?: ReadOnlySessionMode | null
   matterScope: MatterScope | null
+  ownerSaidSoRequest?: OwnerSaidSoActionRequest | null
   mcpMeta?: PelagoDirectMcpToolMeta
   governancePolicy: PelagoGovernancePolicy
   /** The live check of the saved key this call uses. */
   vault?: VaultProxyPrecheckSuccess | null
+  /** True while running a pre-launch automation trial. */
+  isTrialRun?: boolean
+  /** True when the action is outward publishing, spending money, or irreversible delete. */
+  trialAlwaysAsk?: boolean
 }): Promise<StandingApproval | null> {
   const { bridge, sessionId, matterScope, mcpMeta, governancePolicy } = input
-  if (!matterScope) {
+  // Pre-launch trials always ask the owner before outward publishing, spending, or permanent deletes.
+  if (input.isTrialRun === true && input.trialAlwaysAsk === true) {
     return null
   }
-  // The scope is there only for a turn of the owner and outside the mode in which they approve everything.
-  if (matterScope.kind === 'service' && input.vault?.standing?.isAllowedForGood) {
-    return { approved: true, isAddressRule: true }
-  }
-  const proposalId = await bridge
-    .approvedMatterProposalId?.({ sessionId, matterScope, governancePolicy })
-    .catch(() => null)
-  if (proposalId) {
-    return { approved: true, proposalId }
-  }
-  // A server without a digest cannot be told from one whose configuration changed.
-  if (mcpMeta?.serverDigest && matterScope.kind === 'tool') {
-    const workflowApproval = await bridge
-      .workflowApprovalOf?.({
-        sessionId,
-        matterKey: matterScope.key,
-        readOnlyHint: mcpMeta.readOnlyHint,
-        governancePolicy
-      })
+  if (matterScope) {
+    // The scope is there only for a turn of the owner and outside the mode in which they approve everything.
+    if (matterScope.kind === 'service' && input.vault?.standing?.isAllowedForGood) {
+      return { approved: true, isAddressRule: true }
+    }
+    const proposalId = await bridge
+      .approvedMatterProposalId?.({ sessionId, matterScope, governancePolicy })
       .catch(() => null)
-    if (workflowApproval) {
-      return { approved: true, workflowApproval }
+    if (proposalId) {
+      return { approved: true, proposalId }
+    }
+    // A server without a digest cannot be told from one whose configuration changed.
+    if (mcpMeta?.serverDigest && matterScope.kind === 'tool') {
+      const workflowApproval = await bridge
+        .workflowApprovalOf?.({
+          sessionId,
+          matterKey: matterScope.key,
+          readOnlyHint: mcpMeta.readOnlyHint,
+          governancePolicy
+        })
+        .catch(() => null)
+      if (workflowApproval) {
+        return { approved: true, workflowApproval }
+      }
+    }
+    if (
+      governancePolicy !== 'approval' &&
+      input.actsForOwner !== false &&
+      (matterScope.kind === 'work' || matterScope.kind === 'tool')
+    ) {
+      const standingPermission = await bridge
+        .standingPermissionOf?.({
+          sessionId,
+          botId: input.botId,
+          turnId: input.turnId,
+          actsForOwner: input.actsForOwner === true,
+          matterScope,
+          mcpMeta,
+          governancePolicy
+        })
+        .catch(() => null)
+      if (standingPermission) {
+        return { approved: true, standingPermission }
+      }
     }
   }
   if (
-    governancePolicy !== 'approval' &&
-    input.actsForOwner !== false &&
-    (matterScope.kind === 'work' || matterScope.kind === 'tool')
+    governancePolicy === 'balanced' &&
+    input.actsForOwner === true &&
+    input.readOnlyMode == null &&
+    input.ownerSaidSoRequest
   ) {
-    const standingPermission = await bridge
-      .standingPermissionOf?.({
+    const ownerSaidSo = await bridge
+      .ownerSaidSoOf?.({
         sessionId,
-        botId: input.botId,
         turnId: input.turnId,
-        actsForOwner: input.actsForOwner === true,
-        matterScope,
-        mcpMeta,
-        governancePolicy
+        governancePolicy,
+        actsForOwner: true,
+        readOnlyMode: input.readOnlyMode,
+        request: input.ownerSaidSoRequest
       })
       .catch(() => null)
-    if (standingPermission) {
-      return { approved: true, standingPermission }
+    if (ownerSaidSo) {
+      return { approved: true, ownerSaidSo }
     }
   }
   return null
@@ -156,6 +192,8 @@ export function withApprovalBasis(
 ): PinnedVaultApprovalState {
   const basis = standing?.isAddressRule
     ? 'address_rule'
-    : `${standing ? 'matter' : 'asked'}:${proposalId ?? 'unknown'}`
+    : standing?.ownerSaidSo
+      ? `owner_message:${standing.ownerSaidSo.messageId}`
+      : `${standing ? 'matter' : 'asked'}:${proposalId ?? 'unknown'}`
   return { ...pinned, basis }
 }

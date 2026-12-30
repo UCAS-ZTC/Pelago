@@ -297,7 +297,14 @@ describe('sheet offer, scope for_good, audit basis, RPC, vault merge, and asksFi
     const runtime = makeRuntime()
     const runShell = (sessionId: string, command: string, botId = 'bot-1') => {
       const args = { command }
-      const ctx = makeCtx(runtime, { sessionId, botId, initialBotId: botId })
+      // Isolated workers open work sheets in balanced mode, exercising standing permission offers & for_good.
+      const ctx = makeCtx(runtime, {
+        sessionId,
+        botId,
+        initialBotId: botId,
+        isStructuredWorkerSession: true,
+        permissionMode: 'ask' as const
+      })
       const call = { callId: `c-${command}`, name: 'run_shell', argsJson: JSON.stringify(args) }
       return { ctx, call, args, gate: evaluateExecutionGovernanceGate(call, args, ctx as never, false) }
     }
@@ -524,7 +531,7 @@ describe('sheet offer, scope for_good, audit basis, RPC, vault merge, and asksFi
     const runtime = makeRuntime()
     const runOne = (sessionId: string, command: string) => {
       const args = { command }
-      const ctx = makeCtx(runtime, { sessionId })
+      const ctx = makeCtx(runtime, { sessionId, isStructuredWorkerSession: true, permissionMode: 'ask' as const })
       const call = { callId: `c-${sessionId}`, name: 'run_shell', argsJson: JSON.stringify(args) }
       return evaluateExecutionGovernanceGate(call, args, ctx as never, false)
     }

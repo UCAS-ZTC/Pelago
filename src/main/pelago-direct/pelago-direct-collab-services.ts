@@ -15,6 +15,7 @@ import {
   precheckCollabA2aDelegate
 } from './pelago-direct-collab-a2a-ops'
 import { decideCollabApproval } from './pelago-direct-collab-approval-tool'
+import { createPelagoDirectExtraCollabServices } from './pelago-direct-collab-services-extra'
 import { getCollabCompanyOverview } from './pelago-direct-collab-company-tool'
 import { inspectCollabArtifacts } from './pelago-direct-collab-artifact-ops'
 import {
@@ -58,6 +59,15 @@ import {
 import type { PelagoDirectCollabCaller } from './pelago-direct-collab-types'
 import { createPelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance'
 import { mayRunWorkflowTests, type WorkflowTestsQuestion } from './pelago-direct-workflow-tests'
+import {
+  isCollabAutomationRunSession,
+  recordCollabAutomationRunResult
+} from './pelago-direct-collab-automation-ops'
+import {
+  getCollabRunHistory,
+  setCollabEmergencyStop
+} from './pelago-direct-collab-runs-ops'
+import { draftCollabEmail } from './pelago-direct-collab-email-ops'
 import { executeOwnerPipelineSlashCommand } from './pelago-direct-pipeline-command'
 
 async function requireVerifiedOwnerBot(
@@ -117,6 +127,11 @@ export function createPelagoDirectCollabServices(
       runtime.pelagoPipelines?.isIsolatedWorktreeSession?.(sessionId) === true,
     hasActivePipelineSession: (sessionId) =>
       runtime.pelagoPipelines?.hasActivePipelinesForSession?.(sessionId) === true,
+    isAutomationRunSession: (sessionId) => isCollabAutomationRunSession(runtime, sessionId),
+    recordAutomationRunResult: (caller, input) =>
+      recordCollabAutomationRunResult(runtime, caller, input),
+    getRunHistory: (caller, input) => getCollabRunHistory(runtime, caller, input),
+    setAutomationEmergencyStop: (caller, input) => setCollabEmergencyStop(runtime, caller, input),
     executeOwnerPipelineSlashCommand: (input) =>
       executeOwnerPipelineSlashCommand({ runtime, ...input }),
 
@@ -145,6 +160,7 @@ export function createPelagoDirectCollabServices(
       actOnCollabDelegation(runtime, await requireVerifiedOwnerBot(runtime, caller), input),
     decideApproval: async (caller, input) =>
       decideCollabApproval(runtime, await requireVerifiedOwnerBot(runtime, caller), input),
+    ...createPelagoDirectExtraCollabServices(runtime, requireVerifiedOwnerBot),
     listDelegations: async (caller, input) =>
       listCollabDelegations(runtime, await requireVerifiedOwnerBot(runtime, caller), input),
     sendTeammateMessage: async (caller, input) =>
@@ -224,23 +240,7 @@ export function createPelagoDirectCollabServices(
       ),
     draftEmail: async (caller, input) => {
       await requireVerifiedOwnerBot(runtime, caller)
-      const draft = await runtime.imBridge.extended.emailService.createDraft({
-        to: input.to,
-        ...(input.cc ? { cc: input.cc } : {}),
-        subject: input.subject,
-        body: input.body,
-        ...(input.inReplyTo ? { inReplyTo: input.inReplyTo } : {}),
-        ...(input.sourceEmailId ? { sourceEmailId: input.sourceEmailId } : {}),
-        actor: 'ai',
-        secrets: input.secrets
-      })
-      return {
-        draftId: draft.id,
-        status: draft.status,
-        canAutoSend: draft.canAutoSend,
-        to: draft.to,
-        subject: draft.subject
-      }
+      return draftCollabEmail(runtime, input)
     },
     listWorkspaces: async (caller, input) =>
       listCollabWorkspaces(

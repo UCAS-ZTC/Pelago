@@ -116,6 +116,8 @@ export type RepoSafetyInspection = {
   hasRemoteCredentials: boolean
   hasCheckedConfig: boolean
   filterNames: string[]
+  /** Realpath-verified Git working-tree root, or null when no repo was found or unsafe. */
+  repoRoot: string | null
 }
 
 /** Verifies target directory symlinks, `.git` boundary containment, local configs, and submodules. */
@@ -131,7 +133,8 @@ export function inspectReadOnlyGitRepoSync(
     hasInclude: false,
     hasRemoteCredentials: true,
     hasCheckedConfig: false,
-    filterNames: []
+    filterNames: [],
+    repoRoot: null
   })
   const clean = (): RepoSafetyInspection => ({
     safe: true,
@@ -139,7 +142,8 @@ export function inspectReadOnlyGitRepoSync(
     hasInclude: false,
     hasRemoteCredentials: false,
     hasCheckedConfig: false,
-    filterNames: []
+    filterNames: [],
+    repoRoot: null
   })
   const rootInfo = lstatSafe(matchedRoot)
   if (rootInfo.status === 'missing') { return clean() }
@@ -271,6 +275,7 @@ export function inspectReadOnlyGitRepoSync(
     hasInclude,
     hasRemoteCredentials,
     hasCheckedConfig: hasCheckedConfig && !hasInclude,
-    filterNames: [...filterNames]
+    filterNames: [...filterNames],
+    repoRoot
   }
 }

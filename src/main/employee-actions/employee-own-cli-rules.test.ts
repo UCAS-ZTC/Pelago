@@ -265,21 +265,33 @@ describe('9 real Pelago CLI approval examples cleared on their matching engines'
   })
 })
 
-describe('Tier 3 owner-governed categories still ask across engines', () => {
+describe('Tier 3 host-governed company-settings commands pass shell gate in balanced and ask in approval', () => {
   it.each([
-    ['hire/edit/delete people', 'pelago bot create --name new-hire'],
+    ['subordinate create', 'pelago bot create --name new-hire'],
     ['org assignment', 'pelago bot org assign --bot bot-1 --manager chief'],
-    ['department delete', 'pelago bot dept delete --id dept-1'],
+    ['department delete', 'pelago bot dept delete --dept dept-1'],
     ['company rules / shared soul', 'pelago bot shared-soul set --text "new rule"'],
-    ['shared defaults', 'pelago bot shared-defaults set --text "new default"'],
-    ['shared memory forget (delete)', 'pelago bot shared-memory forget --fact "policy"'],
+    ['shared defaults', 'pelago bot shared-defaults set --inherit-soul true'],
     ['shared memory topic delete', 'pelago bot shared-memory topic-delete notes.md'],
-    ['dept memory forget (delete)', 'pelago bot dept memory-forget --dept ops --fact "old"'],
+    ['dept memory forget (delete)', 'pelago bot dept memory-forget --dept ops --fact "old"']
+  ])('passes balanced shell gate (RPC enforces Chief-only authority) and asks in approval for %s', async (_category, cmd) => {
+    bench.setPolicy('balanced')
+    expect(await runDirect(cmd), `direct balanced: ${cmd}`).toBe('runs')
+    expect(await runAntigravity(cmd), `antigravity balanced: ${cmd}`).toBe('runs')
+    expect(await runCodexPosix(cmd), `codex balanced: ${cmd}`).toBe('runs')
+    bench.setPolicy('approval')
+    expect(await runDirect(cmd), `direct approval: ${cmd}`).toBe('sheet')
+    expect(await runAntigravity(cmd), `antigravity approval: ${cmd}`).toBe('sheet')
+    expect(await runCodexPosix(cmd), `codex approval: ${cmd}`).toBe('sheet')
+  })
+})
+
+describe('Tier 4 owner-governed categories still ask across engines', () => {
+  it.each([
+    ['hire offer card', 'pelago bot create --offer --name new-hire --purpose "help"'],
     ['register tool / credentials', 'pelago bot tools add https://mcp.example.com/mcp'],
     ['auth login', 'pelago auth login'],
     ['approve / gate resolve', 'pelago orchestration approve --id req-1'],
-    ['delete card', 'pelago bot card remove card-1'],
-    ['delete artifact', 'pelago bot artifact remove art_1234'],
     ['delete worktree', 'pelago worktree rm wt-1'],
     ['outbound send (gmail)', 'pelago gmail send --to user@example.com --subject hi --body hello'],
     ['outbound send (slack)', 'pelago slack post --channel general --text hello'],
@@ -288,7 +300,6 @@ describe('Tier 3 owner-governed categories still ask across engines', () => {
     ['cloud/environment spend', 'pelago environment add --name prod'],
     ['install plugin', 'pelago plugin install demo-plugin'],
     ['install skill', 'pelago skills install demo-skill'],
-    ['workflow confirmation (remove)', 'pelago bot pipeline remove pipe-1'],
     ['workflow eval replay (owner-only spend)', 'pelago bot pipeline compare pipe-1 --runs r1 --tier economy'],
     ['workflow eval apply (host-admin)', 'pelago bot pipeline eval-apply eval-1'],
     ['worktree create (arbitrary repo/setup)', 'pelago worktree create --repo demo --name feat'],

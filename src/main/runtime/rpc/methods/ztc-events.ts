@@ -10,11 +10,16 @@ import {
   ZtcEventWebhookStatusParams
 } from '../../../../shared/ztc-events/ztc-event-schema'
 import { isFinalAutomationRunStatus } from '../../../../shared/automations/history/automation-run'
+import { botTurnFor } from '../../../bots/bot-turn-for'
 import {
   authorizePelagoGovernance,
-  isLocalHumanCliCaller,
   resolveCallerBotFromRpc
 } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
+import {
+  findPrivilegedRouteForBotCustomEmit,
+  isReservedInternalEventType
+} from '../../../bots/ztc-events/ztc-event-bot-emit-guard'
+import { buildZtcEventEnvelope } from '../../../bots/ztc-events/ztc-event-engine-guards'
 import { defineMethod, InvalidArgumentError } from '../core'
 import {
   assertHostDesktopOwner,
@@ -23,16 +28,6 @@ import {
   isPairedBrowserCaller
 } from './bots-caller-gates'
 import { ZTC_EVENT_RULE_METHODS } from './ztc-events-rule-methods'
-
-const RESERVED_INTERNAL_EVENT_PREFIXES = [
-  'delegation.',
-  'local.',
-  'worker.',
-  'automation.',
-  'bot.turn.',
-  'pipeline.',
-  'card.'
-] as const
 
 export const ZTC_EVENTS_METHODS = [
   defineMethod({
@@ -55,30 +50,70 @@ export const ZTC_EVENTS_METHODS = [
         throw new InvalidArgumentError('Unauthorized caller cannot emit events.')
       }
       const resolved = resolveCallerBotFromRpc(context, params)
-      const isHumanCli = isLocalHumanCliCaller(context, params, resolved)
       const hostDesktopOwner = isHostDesktopOwner(context)
       if (!resolved.isAgent && !hostDesktopOwner) {
         assertHostDesktopOwner(
           context,
-          'Emitting events requires desktop owner access or an authenticated bot/CLI caller.'
+          'Emitting events requires desktop owner access or an authenticated employee session.'
         )
       }
-      const isHostHumanOwner = hostDesktopOwner || (isHumanCli && context.pairedDeviceId === undefined)
-      const lowerType = params.type.toLowerCase()
-      if (
-        !isHostHumanOwner &&
-        RESERVED_INTERNAL_EVENT_PREFIXES.some((prefix) => lowerType.startsWith(prefix))
-      ) {
+      const isHostHumanOwner = hostDesktopOwner
+      if (!isHostHumanOwner && isReservedInternalEventType(params.type)) {
         throw new InvalidArgumentError(
           `Non-local or agent callers cannot emit reserved internal event type "${params.type}". Use "bot.custom" or a custom namespace.`
         )
       }
       const callerBot = resolved.callerBot
+      if (!isHostHumanOwner) {
+        if (!callerBot || !resolved.verifiedSessionId) {
+          throw new InvalidArgumentError(
+            'Emitting events requires desktop owner access or an authenticated active employee session.'
+          )
+        }
+        if (callerBot.paused) {
+          throw new InvalidArgumentError('Paused company employees cannot emit events.')
+        }
+        if (
+          context.runtime.lookAround?.botOfLook?.(resolved.verifiedSessionId) ||
+          context.runtime.lookAround?.botOfTidyUp?.(resolved.verifiedSessionId)
+        ) {
+          throw new InvalidArgumentError(
+            'Emitting events is unavailable during read-only look-around or reply-only runs.'
+          )
+        }
+        const turnFor = await botTurnFor(context.runtime, resolved.verifiedSessionId, {
+          verifiedSessionId: resolved.verifiedSessionId
+        })
+        if (turnFor !== 'owner') {
+          throw new InvalidArgumentError(
+            'Emitting events requires an active employee turn acting for the owner.'
+          )
+        }
+        const rules = await context.runtime.ztcEvents.engine.listRules()
+        const previewEnvelope = buildZtcEventEnvelope({
+          type: params.type,
+          source: `bot:${callerBot.id}`,
+          subject: params.subject,
+          actorBotId: callerBot.id,
+          payload: params.payload ?? {},
+          result: params.result ?? params.payload ?? {},
+          correlationId: params.correlationId
+        })
+        const check = await findPrivilegedRouteForBotCustomEmit({
+          rules,
+          envelope: previewEnvelope,
+          listPipelineDefinitions: () =>
+            context.runtime.pelagoPipelines?.listDefinitions
+              ? context.runtime.pelagoPipelines.listDefinitions(false).catch(() => null)
+              : Promise.resolve(null)
+        })
+        if (check.blocked) {
+          throw new InvalidArgumentError(check.reason)
+        }
+      }
       const safeSource = isHostHumanOwner
-        ? (params.source ?? (hostDesktopOwner ? 'owner' : 'cli'))
-        : callerBot
-          ? `bot:${callerBot.id}`
-          : 'agent'
+        ? (params.source ?? 'owner')
+        : `bot:${callerBot!.id}`
       return context.runtime.ztcEvents.engine.emit({
         type: params.type,
         source: safeSource,
@@ -86,7 +121,8 @@ export const ZTC_EVENTS_METHODS = [
         actorBotId: callerBot?.id,
         payload: params.payload ?? {},
         result: params.result ?? params.payload ?? {},
-        correlationId: params.correlationId
+        correlationId: params.correlationId,
+        ...(!isHostHumanOwner ? { untrustedBotCustomEmit: true } : {})
       })
     }
   }),
@@ -153,7 +189,7 @@ export const ZTC_EVENTS_METHODS = [
           'events.return.set must be called from an active bot session or with callerSessionId / runId.'
         )
       }
-      if (resolved.isAgent && !isLocalHumanCliCaller(context, params, resolved)) {
+      if (resolved.isAgent) {
         const verified = resolved.verifiedSessionId
         const matchesOwnSession = Boolean(verified && key === verified)
         const matchesOwnRun =

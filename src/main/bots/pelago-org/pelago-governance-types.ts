@@ -19,8 +19,14 @@ export type PelagoGovernanceRequest = {
   eventRoutes?: readonly ZtcEventRoute[]
   /** Existing routes on a rule being mutated via upsert, preventing subordinate overwrites of privileged routes. */
   existingEventRoutes?: readonly ZtcEventRoute[]
+  /** Bot ID that originally created an existing event rule (null = owner-created; undefined = new rule). */
+  existingEventRuleCreatorBotId?: string | null
   /** True when the request tries to modify `governancePolicy` or elevate high-risk authority. */
   touchesPrivilegePolicy?: boolean
+  /** True when `shared_memory.edit` takes away notes instead of adding or rewriting some. */
+  removesSharedMemory?: boolean
+  /** True when `department.delete` also deletes the department's channel, whose messages cannot be brought back. */
+  deletesChannel?: boolean
   /** True when `bot.org.assign` alters a bot's department assignment. */
   touchesDepartment?: boolean
   /** True when `bot.org.assign` changes the role of a bot currently holding `lead` or department head. */
@@ -64,6 +70,8 @@ export type PelagoGovernanceRequest = {
   pipelineExistingOwnerBotId?: string | null
   /** Distinct bot targets referenced by a pipeline AST for scoped Lead authorization. */
   pipelineBotTargets?: readonly string[]
+  /** True when a workflow being deleted is used by other employees, rules, schedules, A2A, or active/other runs. */
+  pipelineUsedByOthers?: boolean
 }
 
 export type PelagoGovernanceDecision =
@@ -89,6 +97,8 @@ export type PelagoGovernanceEvalInput = {
   turnActsForOwner: boolean
   /** The owner wrote this turn's message: no scheduled task and no task from a manager is under way. */
   ownerIsAsking?: boolean
+  /** True when the session (or a sub-agent) read untrusted external web/email content during this turn. */
+  turnReadExternalContent?: boolean
   bots: readonly Bot[]
   departments?: readonly PelagoDepartmentRecord[]
   policy: PelagoGovernancePolicy

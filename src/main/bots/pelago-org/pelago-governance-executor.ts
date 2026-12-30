@@ -1,6 +1,4 @@
 // Executes owner-approved Pelago governance proposals and performs 1-click audit rollbacks.
-import type { Bot } from '../../../shared/bot-types'
-import { BotCreate } from '../../../shared/rpc-contract/bots-params'
 import {
   isPelagoExecutionGovernanceAction,
   type PelagoGovernanceAuditRecord,
@@ -10,13 +8,12 @@ import { ZtcEventRuleUpsertParams } from '../../../shared/ztc-events/ztc-event-s
 import type { ZtcEventRoute } from '../../../shared/ztc-events/ztc-event-types'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
-import { applyDepartmentMemberAssign } from './pelago-department-mutations'
-import { assertBotConfiguredModelAllowed } from './pelago-department-policy-guard'
 import { applyApprovedDepartmentProposal } from './pelago-department-rollback'
 import {
   applyApprovedBotConfigureProposal,
   applyApprovedBotOrgAssignProposal
 } from './pelago-governance-bot-apply'
+import { applyApprovedBotCreateProposal } from './pelago-governance-bot-create-apply'
 import {
   assertValidEventRuleWakeTargets,
   routesWithEmployeeIds
@@ -29,6 +26,8 @@ import {
 } from './pelago-shared-hub-governance'
 import { applyApprovedSubordinateStagedWriteProposal } from './pelago-subordinate-staged-write'
 import { applyApprovedCompanyTool } from '../pelago-company-tools/pelago-company-tool-approved'
+import { applyApprovedAutomationLimitsProposal } from '../../runtime/rpc/methods/automations/automation-limit-governance'
+import { applyApprovedMatterRequest } from './pelago-matter-request-ask'
 import { applyApprovedPipelineProposal } from '../pelago-pipelines/pelago-pipeline-governance-apply'
 import { applyApprovedSharedMemoryProposal } from './pelago-shared-memory-governance'
 import { resumeApprovedExecutionProposal } from './pelago-governance-exec-resume'
@@ -98,7 +97,11 @@ export async function applyApprovedPelagoProposal(
       const routes = routesWithEmployeeIds(parsed.data.routes, runtime.bots?.list?.() ?? [])
       const warnings = await assertValidEventRuleWakeTargets(runtime, routes)
       beforeJson = JSON.stringify({ rule: prev ?? null })
-      const saved = await runtime.ztcEvents.engine.upsertRule({ ...parsed.data, routes })
+      const saved = await runtime.ztcEvents.engine.upsertRule({
+        ...parsed.data,
+        routes,
+        ...(!prev ? { createdByBotId: proposal.actorBotId } : {})
+      })
       auditTargetId = saved.id
       afterJson = JSON.stringify({ rule: saved, ...(warnings.length > 0 ? { warnings } : {}) })
       break
@@ -164,63 +167,10 @@ export async function applyApprovedPelagoProposal(
       break
     }
     case 'bot.create': {
-      const parsed = BotCreate.safeParse(payload)
-      if (!parsed.success) {
-        const issue = parsed.error.issues[0]?.message ?? 'invalid parameters'
-        throw new InvalidArgumentError(`Invalid bot.create proposal payload: ${issue}`)
-      }
-      if (
-        parsed.data.fromShare ||
-        parsed.data.fromOffer ||
-        parsed.data.fromTemplate ||
-        parsed.data.handOff ||
-        parsed.data.takingOver ||
-        parsed.data.importFrom
-      ) {
-        throw new InvalidArgumentError(
-          'Governance bot.create proposals do not support share, offer, template, hand-off, or import payloads.'
-        )
-      }
-      const { departmentId: rawDepartmentId, ...safeCreateInput } = parsed.data
-      const departmentId = rawDepartmentId ?? safeCreateInput.org?.departmentId ?? undefined
-      if (departmentId) {
-        const departments = await runtime.pelagoOrg.listDepartments()
-        if (!departments.some((entry) => entry.deptId === departmentId)) {
-          throw new InvalidArgumentError(`Department not found: ${departmentId}`)
-        }
-      }
-      const requestedAgent = safeCreateInput.agent ?? 'pelago-direct'
-      const effectiveOrg = departmentId
-        ? { ...(safeCreateInput.org ?? { role: 'member' as const }), departmentId }
-        : safeCreateInput.org
-      await assertBotConfiguredModelAllowed(
-        runtime,
-        {
-          id: '__pending_subordinate__',
-          name: safeCreateInput.name,
-          agent: requestedAgent,
-          org: effectiveOrg
-        } as Bot,
-        requestedAgent,
-        safeCreateInput.launch?.model
-      )
-      let created = await runtime.bots.create(safeCreateInput)
-      if (departmentId) {
-        try {
-          await applyDepartmentMemberAssign(runtime, departmentId, [created.id], true)
-        } catch (assignErr) {
-          await runtime.bots.delete({ botId: created.id, deleteFolder: true }).catch(() => {})
-          throw assignErr
-        }
-        created = runtime.bots.list().find((entry) => entry.id === created.id) ?? created
-      }
-      auditTargetId = created.id
-      beforeJson = JSON.stringify({ existed: false })
-      afterJson = JSON.stringify({
-        botId: created.id,
-        name: created.name,
-        ...(departmentId ? { departmentId } : {})
-      })
+      const applied = await applyApprovedBotCreateProposal(runtime, payload)
+      beforeJson = applied.beforeJson
+      afterJson = applied.afterJson
+      auditTargetId = applied.auditTargetId
       break
     }
     case 'department.assign':
@@ -257,6 +207,52 @@ export async function applyApprovedPelagoProposal(
     }
     case 'company_tool.save': {
       const applied = await applyApprovedCompanyTool(runtime, proposal)
+      beforeJson = applied.beforeJson
+      afterJson = applied.afterJson
+      auditTargetId = applied.auditTargetId
+      break
+    }
+    case 'automation.limits.update': {
+      const applied = await applyApprovedAutomationLimitsProposal(runtime, proposal, payload)
+      beforeJson = applied.beforeJson
+      afterJson = applied.afterJson
+      auditTargetId = applied.auditTargetId
+      break
+    }
+    case 'automation.emergency_stop':
+    case 'automation.emergency_resume': {
+      const { executeAutomationEmergencyStop } = await import(
+        '../../automations/emergency-stop/automation-emergency-stop-service'
+      )
+      const stopped = proposal.action === 'automation.emergency_stop'
+      const resumeHeldMode =
+        payload.resumeHeldMode === 'sequential' || payload.resumeHeldMode === 'discard'
+          ? payload.resumeHeldMode
+          : undefined
+      const res = await executeAutomationEmergencyStop(
+        runtime,
+        {
+          actorKind: 'bot',
+          actorBotId: proposal.actorBotId,
+          actorName: proposal.actorBotName,
+          authorizedByBotId: proposal.approverBotId ?? null,
+          delegationId: proposal.delegationId
+        },
+        {
+          stopped,
+          stopRunning: payload.stopRunning !== false,
+          resumeHeldMode,
+          reason: typeof payload.reason === 'string' ? payload.reason : (proposal.reason ?? undefined)
+        }
+      )
+      if (!res.ok) {
+        throw new InvalidArgumentError(res.message)
+      }
+      // `executeAutomationEmergencyStop` already recorded the audit row with before/after snapshots.
+      return (await runtime.pelagoOrg.listAudits(1))[0] ?? null
+    }
+    case 'approval.matter_request': {
+      const applied = await applyApprovedMatterRequest(runtime, proposal)
       beforeJson = applied.beforeJson
       afterJson = applied.afterJson
       auditTargetId = applied.auditTargetId

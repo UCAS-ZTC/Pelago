@@ -64,7 +64,10 @@ function jobLabel(label: string): string {
 export function localizePelagoDirectTurnNotice(
   text: string,
   t: Translate,
-  approvalNotice?: Pick<PelagoApprovalNotice, 'state' | 'deciderName' | 'purpose'>
+  approvalNotice?: Pick<
+    PelagoApprovalNotice,
+    'state' | 'deciderName' | 'purpose' | 'boundary' | 'boundaryTarget' | 'boundaryDetail'
+  >
 ): string {
   const trimmed = text.trim()
   if (trimmed === 'Checking if this model can read images...') {
@@ -135,7 +138,7 @@ export function localizePelagoDirectTurnNotice(
   if (REASONING_ONLY_EMPTY_RE.test(trimmed)) {
     return t(
       'pelago.direct.reasoningOnlyEmptyResponse',
-      'The model thought about it but gave no answer. Try again.'
+      'Only thought about it this time, without writing an answer.'
     )
   }
   if (RUNAWAY_TOOL_ARGS_RE.test(trimmed)) {

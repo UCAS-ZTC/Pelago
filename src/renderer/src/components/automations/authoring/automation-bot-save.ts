@@ -17,6 +17,10 @@ import {
 } from './automation-create-destination'
 import { buildDraftSchedule } from './automation-draft-model'
 import {
+  buildAutomationLimitsCreateFields,
+  buildAutomationLimitsUpdateFields
+} from './automation-limits-draft'
+import {
   createAutomationOnDestination,
   saveExistingAutomation
 } from './automation-orca-save-operations'
@@ -80,7 +84,7 @@ export function botHostUnavailableNotice(
 export async function saveBotAutomation(
   context: AutomationSaveContext,
   target: AutomationBotTarget,
-  time: { hour: number; minute: number; now: number }
+  time: { hour: number; minute: number; now: number; trial?: boolean }
 ): Promise<void> {
   const { local, destination } = context
   const { draft, editingAutomationId, editingRowKey } = local
@@ -112,7 +116,8 @@ export async function saveBotAutomation(
       ...(isSameBotTarget(current?.bot, bot) ? {} : { bot }),
       timezone,
       missedRunGraceMinutes,
-      ...botSchedulePatch(draft.eventsOnly === true, current, { rrule, dtstart: time.now })
+      ...botSchedulePatch(draft.eventsOnly === true, current, { rrule, dtstart: time.now }),
+      ...buildAutomationLimitsUpdateFields(draft, current)
     }
     const saved = await saveExistingAutomation(
       context,
@@ -121,13 +126,16 @@ export async function saveBotAutomation(
       updates,
       undefined,
       destination.automationHostTarget,
-      editingRowKey
+      editingRowKey,
+      time.trial ? { trial: true } : undefined
     )
     if (!saved.ok) {
       local.setEditorNotice(saved.notice)
       return
     }
-    await completeAutomationSave(context, saved.value, null, false)
+    await completeAutomationSave(context, saved.value, null, false, {
+      trialKind: time.trial ? (current?.enabled ? 'edit' : 'new') : undefined
+    })
     return
   }
 
@@ -156,18 +164,22 @@ export async function saveBotAutomation(
     timezone,
     rrule,
     dtstart: time.now,
-    missedRunGraceMinutes
+    missedRunGraceMinutes,
+    ...buildAutomationLimitsCreateFields(draft)
   }
   const saved = await createAutomationOnDestination(
     here.authority,
     input,
     here,
-    destination.invalidateWrittenHost
+    destination.invalidateWrittenHost,
+    time.trial ? { trial: true } : undefined
   )
   if (!saved.ok) {
     local.setEditorNotice(saved.notice)
     local.setEditorNoticeHost(botHost)
     return
   }
-  await completeAutomationSave(context, saved.value, null, false)
+  await completeAutomationSave(context, saved.value, null, false, {
+    trialKind: time.trial ? 'new' : undefined
+  })
 }

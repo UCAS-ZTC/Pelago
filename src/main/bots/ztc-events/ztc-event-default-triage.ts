@@ -80,24 +80,45 @@ export const FAILURE_TRIAGE_WORDINGS: Record<'en' | 'zh' | 'zh-Hant', Era> = {
 
 const OLD_COOLDOWN_MS = 10_000
 const TRANSIENT_HANDLED_CLAUSE = { path: 'payload.transientHandled', op: '!exists' } as const
+const OUTCOME_FILTER_CLAUSE = {
+  path: 'payload.outcome',
+  op: 'not_in',
+  value: ['needs_owner', 'nothing_to_do']
+} as const
 
 const sameSet = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && b.every((item) => a.includes(item))
 
-/** Matches the exact 3-clause `when` shipped before transient user-chat filtering was added. */
+/** Matches the exact 3- or 4-clause `when` shipped before transient/outcome filtering was added. */
 function readPreviousShippedTriageWhen(when: ZtcEventRoute['when']): { botId: string } | null {
-  if (!when || !('all' in when) || !Array.isArray(when.all) || when.all.length !== 3) {
+  if (!when || !('all' in when) || !Array.isArray(when.all)) {
     return null
   }
-  const [c0, c1, c2] = when.all
-  if (
-    !c0 || !('path' in c0) || c0.path !== 'payload.delegationHandled' || c0.op !== '!exists' ||
-    !c1 || !('path' in c1) || c1.path !== 'payload.automationHandled' || c1.op !== '!exists' ||
-    !c2 || !('path' in c2) || c2.path !== 'payload.botId' || c2.op !== '!=' || typeof c2.value !== 'string'
-  ) {
-    return null
+  const items = when.all
+  if (items.length === 3) {
+    const [c0, c1, c2] = items
+    if (
+      !c0 || !('path' in c0) || c0.path !== 'payload.delegationHandled' || c0.op !== '!exists' ||
+      !c1 || !('path' in c1) || c1.path !== 'payload.automationHandled' || c1.op !== '!exists' ||
+      !c2 || !('path' in c2) || c2.path !== 'payload.botId' || c2.op !== '!=' || typeof c2.value !== 'string'
+    ) {
+      return null
+    }
+    return { botId: c2.value }
   }
-  return { botId: c2.value }
+  if (items.length === 4) {
+    const [c0, c1, c2, c3] = items
+    if (
+      !c0 || !('path' in c0) || c0.path !== 'payload.delegationHandled' || c0.op !== '!exists' ||
+      !c1 || !('path' in c1) || c1.path !== 'payload.automationHandled' || c1.op !== '!exists' ||
+      !c2 || !('path' in c2) || c2.path !== 'payload.transientHandled' || c2.op !== '!exists' ||
+      !c3 || !('path' in c3) || c3.path !== 'payload.botId' || c3.op !== '!=' || typeof c3.value !== 'string'
+    ) {
+      return null
+    }
+    return { botId: c3.value }
+  }
+  return null
 }
 
 /** The target and language of a rule still exactly as versions before v0.1.39 wrote it; null once edited. */
@@ -181,6 +202,7 @@ export function refreshedFailureTriageRule(
               { path: 'payload.delegationHandled', op: '!exists' as const },
               { path: 'payload.automationHandled', op: '!exists' as const },
               TRANSIENT_HANDLED_CLAUSE,
+              OUTCOME_FILTER_CLAUSE,
               { path: 'payload.botId', op: '!=' as const, value: prevWhen.botId }
             ]
           }

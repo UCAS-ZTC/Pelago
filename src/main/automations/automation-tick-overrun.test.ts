@@ -57,7 +57,9 @@ describe('a scheduler pass that outlasts the tick', () => {
         workspaceId: 'r1::wt1',
         timezone: 'UTC',
         rrule: '* * * * *',
-        dtstart: new Date('2026-11-09T00:00:00Z').getTime()
+        dtstart: new Date('2026-11-09T00:00:00Z').getTime(),
+        // Allow overlapping minute slots so each tick creates its own row instead of folding into an overlap skip.
+        preventOverlap: false
       })
       const flush = store.flushPendingOrThrowAsync.bind(store)
       let stallNextRunWrite = true

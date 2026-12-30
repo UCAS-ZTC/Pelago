@@ -4,6 +4,7 @@ import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-sc
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import type { ExternalWriteScope } from '../bots/owner-named-places/owner-named-write-policy'
+import { isActiveAutomationTrialSession } from '../automations/run-history/automation-run-result-registry'
 import { isGitCommitShellCommand } from '../bots/pelago-org/pelago-exec-git-rollback'
 import { classifyA2aDelegateGovernanceGate } from './pelago-direct-a2a-governance'
 import { isSafeIsolatedWorkerCheckCommand, isSafeSingleStructuredWorkerCommand } from './pelago-direct-bot-report-command'
@@ -14,19 +15,31 @@ import { botCommandRewriteReason, companyToolCommandRedirect, workflowCommandRed
 import { classifyBrowserActionGovernanceGate } from './pelago-direct-browser-governance'
 import {
   buildShellGovernanceProposal,
+  shellDirectToolRedirectReason,
   type ExecutionGovernanceDecision
 } from './pelago-direct-governance-shell-proposal'
+import { isOrdinaryWorkShellCommand, type OrdinaryWorkShellAssessment } from './pelago-direct-ordinary-work'
 import { publicWebShellRedirectReason } from './pelago-direct-public-web-shell'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import { classifyMcpToolGovernanceGate } from './pelago-direct-mcp-readonly'
 import { classifyAutonomousWorkerBuildGate, classifyDirectCollabGovernanceGate, classifySecretReadGovernanceGate } from './pelago-direct-governance-rules'
 import { isStrictReadOnlyShellCommand } from './pelago-direct-readonly-shell'
+import { isRegisteredProjectReadOnlyGitCommand } from './pelago-direct-registered-git'
+import type { DirectReadScope } from './pelago-direct-plain-read'
 import { directFileToolPath, directFileToolVerb, isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import type { PelagoDirectPermissionMode } from './pelago-direct-tool-definitions'
 import { hasDirectSessionFileWrites } from './pelago-direct-tool-registry'
 import { isShortSleepCommand } from './pelago-cli-command-check'
+import { isPelagoBotRunResultShellCommand } from './pelago-cli-host-command'
+import { classifyPelagoBrowserCliWebGate } from './pelago-cli-browser-web-gate'
 import { isFreeCalcOrReadOnlyPython } from './pelago-direct-python-fs-check'
-import { isOwnAgentRead, isOwnCliRead, isRewritableOwnCliRead, OWN_CLI_READ_REWRITE_REASON } from './pelago-direct-own-cli-read'
+import {
+  isOwnAgentRead,
+  isOwnCliRead,
+  isRewritableOwnCliRead,
+  OWN_CLI_READ_REWRITE_REASON,
+  ownCliJsonRedirectToNewFile
+} from './pelago-direct-own-cli-read'
 import { classifyVaultProxyGovernanceGate } from './pelago-direct-vault-governance'
 import { classifyWebAccessGovernanceGate } from './pelago-direct-web-governance'
 import {
@@ -66,17 +79,12 @@ export function computeExecutionApprovalFingerprint(input: {
  * Evaluates Company Governance Mode (A=balanced, B=autonomous, C=approval/strict) for execution-layer tools.
  * Non-bot Engineering Mode sessions (`isCompanyBot === false`) always return `{ mode: 'pass' }`.
  */
-export function classifyExecutionGovernanceGate(input: {
+export function classifyExecutionGovernanceGate(input: DirectReadScope & {
   toolName: string
   args: Record<string, unknown>
-  sessionId?: string
-  launchDirectory?: string
-  readonlyAllowedDirs?: readonly string[]
-  readonlyAllowedFiles?: readonly string[]
-  subordinateHomes?: readonly string[]
-  writableAllowedDirs?: readonly string[]
+  sessionId?: string; actorBotId?: string
+  turnId?: string
   externalWriteScope?: ExternalWriteScope
-  sessionTempDirs?: readonly string[]
   canReadOwnAgentSession?: (targetSessionId: string) => boolean
   governancePolicy: PelagoGovernancePolicy
   permissionMode: PelagoDirectPermissionMode
@@ -94,29 +102,43 @@ export function classifyExecutionGovernanceGate(input: {
   readOnlyMode?: ReadOnlySessionMode | null
   /** The employee runs on Antigravity or Codex: it has no native tools a refusal could send it to. */
   onOtherEngine?: boolean
+  ordinaryWorkCache?: Map<string, OrdinaryWorkShellAssessment>
+  /** True while running a pre-launch automation trial (outward/pay/irreversible actions always ask). */
+  isAutomationTrial?: boolean
 }): ExecutionGovernanceDecision {
   // Engineering Mode personal IDE chats are governed by standard user IDE controls, not Company bot governance.
   if (!input.isCompanyBot) {
     return { mode: 'pass' }
   }
-  const webDecision = classifyWebAccessGovernanceGate(input)
+  const isTrial = input.isAutomationTrial ?? isActiveAutomationTrialSession(input.sessionId)
+  // During a trial, never let autonomous mode or allowAutonomousA2a skip outward/pay/delete approval gates.
+  const effectiveInput =
+    isTrial && (input.governancePolicy === 'autonomous' || input.allowAutonomousA2a)
+      ? {
+          ...input,
+          governancePolicy:
+            input.governancePolicy === 'autonomous' ? ('balanced' as const) : input.governancePolicy,
+          allowAutonomousA2a: false
+        }
+      : input
+  const webDecision = classifyWebAccessGovernanceGate(effectiveInput)
   if (webDecision) {
     return webDecision
   }
-  const vaultDecision = classifyVaultProxyGovernanceGate(input)
+  const vaultDecision = classifyVaultProxyGovernanceGate(effectiveInput)
   if (vaultDecision) {
     return vaultDecision
   }
-  const browserDecision = classifyBrowserActionGovernanceGate(input)
+  const browserDecision = classifyBrowserActionGovernanceGate(effectiveInput)
   if (browserDecision) {
     return browserDecision
   }
-  const a2aDecision = classifyA2aDelegateGovernanceGate(input)
+  const a2aDecision = classifyA2aDelegateGovernanceGate(effectiveInput)
   if (a2aDecision) {
     return a2aDecision
   }
 
-  const secretReadDecision = classifySecretReadGovernanceGate(input)
+  const secretReadDecision = classifySecretReadGovernanceGate(effectiveInput)
   if (secretReadDecision) {
     return secretReadDecision
   }
@@ -131,15 +153,29 @@ export function classifyExecutionGovernanceGate(input: {
   const isShell = input.toolName === 'run_shell'
   const isImSendFile = input.toolName === 'im_send_file'
   const isCodeTaskStart = input.toolName === 'code_task_start'
-  if (!isMcp && !isMutatingFs && !isShell && !isImSendFile && !isCodeTaskStart) {
+  const isAutomationManageTool =
+    input.toolName === 'automation_create' ||
+    input.toolName === 'automation_edit' ||
+    input.toolName === 'automation_trial_accept'
+  // Reporting `run_result` is never a governed action: pass directly in every mode & trigger.
+  if (
+    !isMcp &&
+    !isMutatingFs &&
+    !isShell &&
+    !isImSendFile &&
+    !isCodeTaskStart &&
+    !isAutomationManageTool
+  ) {
     return { mode: 'pass' }
   }
 
   // Gate 0: Fail closed on external untrusted triggers (`!actsForOwner`) for all mutating execution tools.
   if (!input.actsForOwner) {
+    const extCmd = isShell ? readStr(input.args, 'command') : ''
     if (
       isShell &&
-      isStrictReadOnlyShellCommand(readStr(input.args, 'command'), { actsForOwner: false })
+      (isStrictReadOnlyShellCommand(extCmd, { actsForOwner: false }) ||
+        isPelagoBotRunResultShellCommand(extCmd))
     ) {
       return { mode: 'pass' }
     }
@@ -158,9 +194,11 @@ export function classifyExecutionGovernanceGate(input: {
   if (reason) {
     return { mode: 'deny', reason }
   }
+  const browserCli = isShell ? classifyPelagoBrowserCliWebGate(shellCmd, { ...input, botId: input.actorBotId }) : null
+  if (browserCli?.kind === 'deny') { return { mode: 'deny', reason: browserCli.reason } }
 
   // Mode B (autonomous): isolated workers editing build/test/hook scripts still require Gate 1 approval unless `full-access`.
-  if (input.governancePolicy === 'autonomous') {
+  if (effectiveInput.governancePolicy === 'autonomous') {
     return classifyAutonomousWorkerBuildGate({
       isMutatingFs,
       isStructuredWorkerSession: input.isStructuredWorkerSession,
@@ -170,7 +208,10 @@ export function classifyExecutionGovernanceGate(input: {
     })
   }
 
-  const collabDecision = classifyDirectCollabGovernanceGate(input)
+  const collabDecision = classifyDirectCollabGovernanceGate({
+    ...effectiveInput,
+    isAutomationTrial: isTrial
+  })
   if (collabDecision) {
     return collabDecision
   }
@@ -181,7 +222,7 @@ export function classifyExecutionGovernanceGate(input: {
       mcpMeta: input.mcpMeta,
       args: input.args,
       actsForOwner: input.actsForOwner,
-      governancePolicy: input.governancePolicy,
+      governancePolicy: effectiveInput.governancePolicy,
       permissionMode: input.permissionMode
     })
   }
@@ -223,10 +264,14 @@ export function classifyExecutionGovernanceGate(input: {
   // Shell commands (`run_shell`)
   const rawCmd = readStr(input.args, 'command')
   const rawCwd = readStr(input.args, 'cwd') || undefined
+  const cliScope = { ...input, secrets: input.vaultSecrets }
   if (
     !rawCmd ||
     isStrictReadOnlyShellCommand(rawCmd, { ...input, cwd: rawCwd }) ||
-    isOwnCliRead(rawCmd, { ...input, secrets: input.vaultSecrets }) ||
+    isRegisteredProjectReadOnlyGitCommand(rawCmd, { ...input, cwd: rawCwd }) ||
+    isPelagoBotRunResultShellCommand(rawCmd) ||
+    isOwnCliRead(rawCmd, cliScope) ||
+    ownCliJsonRedirectToNewFile(rawCmd, rawCwd, cliScope) !== null ||
     isOwnAgentRead(rawCmd, input) ||
     isShortSleepCommand(rawCmd) ||
     isFreeCalcOrReadOnlyPython(rawCmd, { ...input, cwd: rawCwd })
@@ -255,19 +300,29 @@ export function classifyExecutionGovernanceGate(input: {
       (input.permissionMode !== 'ask' && !sessionHasFileWrites))
   if (
     isGovernedBotCommand(rawCmd, input) ||
-    ownFileMove(rawCmd, readStr(input.args, 'cwd') || undefined, { ...input, isBotSession: input.isCompanyBot && !input.isStructuredWorkerSession }) !== null ||
+    (input.readOnlyMode == null && ownFileMove(rawCmd, readStr(input.args, 'cwd') || undefined, { ...input, isBotSession: input.isCompanyBot && !input.isStructuredWorkerSession }) !== null) ||
     (input.isStructuredWorkerSession && isSafeSingleStructuredWorkerCommand(rawCmd)) ||
     allowWorkerCheck ||
-    input.permissionMode === 'full-access'
+    (!isTrial && input.permissionMode === 'full-access')
   ) {
     return { mode: 'pass' }
   }
   const rewrite = input.onOtherEngine
     ? null
     : (botCommandRewriteReason(rawCmd, input) ??
-      publicWebShellRedirectReason(rawCmd, { ...input, secrets: input.vaultSecrets }, false))
+      publicWebShellRedirectReason(rawCmd, { ...input, secrets: input.vaultSecrets }, false) ??
+      shellDirectToolRedirectReason(rawCmd, input, rawCwd))
   if (rewrite) {
     return { mode: 'deny', reason: rewrite }
   }
-  return buildShellGovernanceProposal(rawCmd, isIsolatedCommit, input, readStr(input.args, 'cwd') || undefined)
+  if (
+    isOrdinaryWorkShellCommand(rawCmd, {
+      ...input,
+      cwd: rawCwd,
+      isCompanyEmployee: input.isCompanyBot && !input.isStructuredWorkerSession
+    })
+  ) {
+    return { mode: 'pass' }
+  }
+  return buildShellGovernanceProposal(rawCmd, isIsolatedCommit, input, rawCwd)
 }

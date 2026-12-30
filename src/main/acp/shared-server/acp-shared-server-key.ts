@@ -5,10 +5,16 @@ import { stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
 import {
+  getAppEnvironment,
+  hasAppEnvironment
+} from '../../../shared/app-lifecycle/app-environment'
+import {
   CALLER_IDENTITY_ENV,
   ORCA_AGENT_SESSION_SPAWN_TOKEN_ENV,
   ORCA_SHARED_TOOL_PROCESS_PROVIDER_ENV
 } from '../../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
+import { getBotCliDeniedProfileDir } from '../../runtime/agent-session/environment/structured-session-child-env'
+import { provisionBotCliRuntimeProfile } from '../../runtime/rpc/server/bot-cli-auth-tokens'
 import { withLoopbackNoProxy } from '../../mcp-servers/session-mcp-tools'
 import type { StructuredAgentSessionLogger } from '../../native-chat/agent-session-wire/host/structured-agent-session-logger'
 import {
@@ -135,6 +141,15 @@ export async function acpSharedServerSpec(input: {
   }
   if (input.sharedToolProvider) {
     env[ORCA_SHARED_TOOL_PROCESS_PROVIDER_ENV] = input.sharedToolProvider
+    // Pin the shared server's base profile to a shared-tool-process bot-cli token so it neither
+    // binds to the first chat's revocable session token nor falls back to the owner runtime profile.
+    if (hasAppEnvironment()) {
+      const userDataPath = getAppEnvironment().getPath('userData')
+      const sharedProfile = provisionBotCliRuntimeProfile(userDataPath, null)
+      env.ORCA_USER_DATA_PATH = sharedProfile
+        ? sharedProfile.profileDir
+        : getBotCliDeniedProfileDir(userDataPath)
+    }
   }
   const envToDelete = [...new Set([...(launch.envToDelete ?? []), ...PER_CHAT_ENV_KEYS])].sort()
   const sortedEnv = Object.entries(env).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))

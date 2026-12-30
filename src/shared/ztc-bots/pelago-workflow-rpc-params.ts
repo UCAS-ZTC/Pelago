@@ -28,6 +28,13 @@ const answerFields = () => ({
 
 export const PelagoWorkflowDraftAnswerParams = lazyZodSchema(() => z.strictObject(answerFields()))
 
+export const PelagoWorkflowDraftConfirmParams = lazyZodSchema(() =>
+  z.strictObject({
+    ...answerFields(),
+    confirmSource: z.enum(['chat_card', 'automations_page', 'home_dialog']).optional()
+  })
+)
+
 export const PelagoWorkflowDraftTrialParams = lazyZodSchema(() =>
   z.strictObject({
     ...answerFields(),

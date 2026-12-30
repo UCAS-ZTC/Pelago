@@ -120,6 +120,8 @@ export type PelagoDirectTurnParams = DirectReadSandboxOptions &
     webAccessPolicy?: PelagoWebAccessPolicy
     getWebAccessPolicy?: () => Promise<PelagoWebAccessPolicy>
     readonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]
+    registeredProjectDirs?: readonly string[]
+    listRegisteredWorkspaces?: () => Promise<readonly RegisteredReadableWorkspace[]>
     policyVerified?: boolean
     baseEnv?: Readonly<Record<string, string | undefined>>
     checkBudgetHardLocked?: () => Promise<string | null> | string | null

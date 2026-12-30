@@ -25,6 +25,7 @@ const PRIORITY_CORE_TOOL_NAMES = new Set<string>([
   'web_search',
   'delegation_report',
   'teammate_reply',
+  'run_result',
   'ask_user_question'
 ])
 

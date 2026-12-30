@@ -42,7 +42,7 @@ it('names the missing switch, so that nobody takes the command for one this comp
     expect(botCommandRewriteReason(command), command).toContain('every value needs its switch in front')
   }
   expect(botCommandRewriteReason('pelago bot doc read --file "D:/files/a.docx"')).toBeNull()
-  expect(botCommandRewriteReason('pelago bot doc burn "D:/files/a.docx"')).toBeNull()
+  expect(botCommandRewriteReason('pelago bot doc burn "D:/files/a.docx"')).toContain('no such command')
   expect(botCommandRewriteReason('pelago bot doc read a.docx; rm a.docx')).toBeNull()
 })
 

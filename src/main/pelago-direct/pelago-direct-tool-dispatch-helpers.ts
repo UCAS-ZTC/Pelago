@@ -99,6 +99,8 @@ export type DirectToolDispatchContext = DirectReadSandboxOptions &
     webAccessPolicy?: PelagoWebAccessPolicy
     getWebAccessPolicy?: () => Promise<PelagoWebAccessPolicy>
     readonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]
+    /** Host-provided local owner-registered project & worktree folders for read-only git/listing/search. */
+    registeredProjectDirs?: readonly string[]
     baseEnv?: Readonly<Record<string, string | undefined>>
     modelFabricService?: Pick<ModelFabricRuntimeService, 'streamIr' | 'completeIrText' | 'store'>
     checkBudgetHardLocked?: () => Promise<string | null> | string | null
@@ -194,7 +196,7 @@ export function makeDirectToolResult(
   secrets: readonly string[],
   images?: readonly ModelFabricIrImagePart[],
   maxBytes?: number
-): DirectToolDispatchOutcome {
+): Extract<DirectToolDispatchOutcome, { kind: 'result' }> {
   return {
     kind: 'result',
     part: {

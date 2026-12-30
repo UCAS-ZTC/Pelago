@@ -11,6 +11,14 @@ export const ZTC_EVENT_COMMAND_SPECS: CommandSpec[] = [
     allowedFlags: [...GLOBAL_FLAGS, 'data', 'json-payload', 'file', 'run-id']
   },
   {
+    path: ['bot', 'run-result'],
+    summary: 'Report the outcome of the active scheduled or event-triggered automation run',
+    usage:
+      'pelago bot run-result --result done|nothing|needs-owner --summary <one-liner> [--needs <what owner must do>] [--deliverable <path>] [--run-id <id>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'result', 'summary', 'needs', 'deliverable', 'run-id'],
+    repeatableFlags: ['deliverable']
+  },
+  {
     path: ['event', 'emit'],
     summary: 'Emit a structured event into the ZTC result-driven event engine',
     usage:

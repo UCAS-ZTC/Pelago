@@ -15,10 +15,12 @@ import {
 import { readAcpPermissionRequest } from '../protocol/acp-permission-requests'
 import { AcpSessionPermissionAllowlist } from './acp-session-permission-allowlist'
 import { ACP_FORM_ELICITATION_METHOD } from './acp-form-elicitation'
+import { tryRouteAcpEmployeeQuestion } from './acp-employee-question-bridge'
 import { acpUrlElicitationPresentation, isAcpUrlElicitation } from './acp-url-elicitation'
 import type { AcpRequestContext } from '../transport/acp-json-rpc-peer'
 import type { AcpStructuredLane } from '../journal/acp-structured-lane'
 import type { AcpRefusalContinuation } from '../turns/acp-refusal-continuation'
+import type { AcpEmptyAnswerGuard } from '../turns/acp-empty-answer-continuation'
 import type { AcpEmployeeActions } from './acp-employee-actions'
 
 type OpenRequest = {
@@ -48,7 +50,9 @@ export class AcpStructuredPrompts {
     /** Present for an employee's chat, whose requests the company's rules answer. */
     readonly employeeActions?: AcpEmployeeActions,
     /** Present on dialects that continue a turn after a permission refusal ends it silently. */
-    readonly refusalContinuation?: AcpRefusalContinuation
+    readonly refusalContinuation?: AcpRefusalContinuation,
+    /** Observes non-text deliverables and empty completions on this ACP session. */
+    readonly emptyAnswerGuard?: AcpEmptyAnswerGuard
   ) {}
 
   get size(): number {
@@ -112,6 +116,36 @@ export class AcpStructuredPrompts {
       // Reply cancelled without opening a card when nobody can answer.
       return Promise.resolve(translated.presentation.reply(null))
     }
+    if (
+      translated.presentation?.body.kind === 'question' &&
+      this.employeeActions?.canAskDelegator
+    ) {
+      const presentation = translated.presentation
+      return tryRouteAcpEmployeeQuestion({
+        presentation,
+        employeeActions: this.employeeActions,
+        signal: context.signal,
+        underReview: (agentSignal, decide) => this.underReview(agentSignal, decide)
+      }).then((outcome) => {
+        if (outcome.handled) {
+          return outcome.reply
+        }
+        if (!this.admits() || context.signal.aborted) {
+          return presentation.reply(null)
+        }
+        return this.openPrompt(lane, method, permissionRequest, translated, context)
+      })
+    }
+    return this.openPrompt(lane, method, permissionRequest, translated, context)
+  }
+
+  private openPrompt(
+    lane: AcpStructuredLane,
+    method: string,
+    permissionRequest: RequestPermissionRequest | undefined,
+    translated: ReturnType<AcpStructuredLane['translator']['request']>,
+    context: AcpRequestContext
+  ): Promise<unknown> {
     lane.apply(translated.events)
     const opened = translated.events.find((event) => event.type === 'request.open')
     if (!translated.presentation || opened?.type !== 'request.open') {
@@ -119,6 +153,9 @@ export class AcpStructuredPrompts {
     }
     const key = opened.request
     const presentation = translated.presentation
+    if (presentation.body.kind === 'question') {
+      this.emptyAnswerGuard?.noteQuestionPrompt()
+    }
     return new Promise((resolve) => {
       const entry: OpenRequest = {
         key,

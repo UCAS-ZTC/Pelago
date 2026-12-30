@@ -1,16 +1,23 @@
 // SQLite store for Pelago Governance Audit, Approval Proposals, and Event-Driven Delegations.
 import { randomUUID } from 'node:crypto'
+import type { PelagoDelegationStatus } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type {
-  PelagoDelegationNotifyPolicy,
-  PelagoDelegationStatus
-} from '../../../shared/ztc-bots/pelago-delegation-contract'
-import type {
-  PelagoGovernanceAction,
   PelagoGovernanceAuditRecord,
   PelagoGovernanceProposalRecord,
   PelagoProposalStatus
 } from '../../../shared/ztc-bots/pelago-governance-contract'
-import type { PelagoDelegationGrantScope } from '../../../shared/ztc-bots/pelago-org-schema'
+import type {
+  PelagoAuditAppendInput,
+  PelagoDelegationCreateInput,
+  PelagoDelegationUpdatePatch,
+  PelagoProposalCreateInput
+} from './pelago-org-store-types'
+export type {
+  PelagoAuditAppendInput,
+  PelagoDelegationCreateInput,
+  PelagoDelegationUpdatePatch,
+  PelagoProposalCreateInput
+} from './pelago-org-store-types'
 import {
   openWalDatabase,
   runInWalTransaction,
@@ -43,9 +50,7 @@ import type {
   PelagoGroupMetaRecord
 } from '../../../shared/ztc-bots/pelago-department-schema'
 import * as deptQ from './pelago-department-queries'
-import { ensureDepartmentAndGroupMetaMigrations } from './pelago-group-meta-queries'
 import {
-  PELAGO_ORG_SCHEMA,
   auditRowToRecord,
   delegationRowToRecord,
   prunePelagoOrgRetentionRows,
@@ -56,82 +61,18 @@ import * as batchQ from './pelago-delegation-batch-queries'
 import * as sharedFilesQ from './pelago-delegation-shared-files-queries'
 import * as proposalQ from './pelago-proposal-queries'
 import * as standingQ from './pelago-standing-permission-queries'
+import * as autoGuardQ from './pelago-automation-guard-queries'
+import * as deferredEventsQ from './pelago-automation-deferred-events-queries'
+import * as questionQ from './pelago-delegation-question-queries'
+import * as emergencyStopQ from './pelago-automation-emergency-stop-queries'
+import { listDelegationsKeysetRows, type PelagoDelegationsKeysetFilter } from './pelago-delegation-keyset-queries'
+import { runPelagoOrgMigrations } from './pelago-org-migrations'
 
-export const PELAGO_ORG_SCHEMA_VERSION = 6
+export const PELAGO_ORG_SCHEMA_VERSION = 11
 export const PELAGO_ORG_WRITE_FLOOR = 5
 
 const ORG_PRUNE_EVERY_WRITES = 100
 const ORG_PRUNE_INTERVAL_MS = 6 * 60 * 60 * 1_000
-
-export type PelagoAuditAppendInput = {
-  actorKind: 'owner' | 'bot'
-  actorBotId?: string | null
-  actorBotName?: string | null
-  authorizedByBotId?: string | null
-  delegationId?: string | null
-  action: PelagoGovernanceAction
-  targetId: string
-  summary: string
-  reason?: string | null
-  beforeJson?: string | null
-  afterJson?: string | null
-}
-
-export type PelagoProposalCreateInput = {
-  proposalId?: string
-  actorBotId: string
-  actorBotName: string
-  authorizedByBotId?: string | null
-  delegationId?: string | null
-  action: PelagoGovernanceAction
-  targetId: string
-  summary: string
-  reason?: string | null
-  payloadJson: string
-  /** The manager who is asked; absent means the owner. */
-  approverBotId?: string | null
-}
-
-export type PelagoDelegationCreateInput = {
-  batchId?: string | null
-  expectedCount?: number | null
-  parentDelegationId?: string | null
-  issuerBotId?: string | null
-  issuerSessionId?: string | null
-  assigneeBotId: string
-  assigneeSessionId?: string | null
-  title: string
-  body: string
-  acceptanceCriteria?: string | null
-  notifyPolicy?: PelagoDelegationNotifyPolicy
-  grantScopes?: readonly PelagoDelegationGrantScope[]
-  depth?: number
-  maxRevisions?: number
-  timeoutMs?: number
-  routingJson?: string | null
-  sharedFilesJson?: string | null
-}
-
-export type PelagoDelegationUpdatePatch = Partial<{
-  assigneeSessionId: string | null
-  status: PelagoDelegationStatus
-  autoCaptured: boolean
-  revisionCount: number
-  stallNotifiedAt: number | null
-  summary: string | null
-  resultJson: string | null
-  lastError: string | null
-  feedback: string | null
-  routingJson: string | null
-  revisionHistoryJson: string | null
-  reviewWatchJson: string | null
-  sharedFilesJson: string | null
-  sharedFilesCleanedAt: number | null
-  interimNotifiedRevision: number | null
-  lastActivityAt: number
-  settledAt: number | null
-  revisionStartedAt: number | null
-}>
 
 export class PelagoOrgStore {
   private closed = false
@@ -151,14 +92,7 @@ export class PelagoOrgStore {
     const db = openWalDatabase({
       path,
       schemaVersion: PELAGO_ORG_SCHEMA_VERSION,
-      migrate: (conn) => {
-        conn.exec(PELAGO_ORG_SCHEMA)
-        conn.exec(deptQ.PELAGO_DEPARTMENTS_SCHEMA)
-        sharedFilesQ.ensurePelagoDelegationColumnMigrations(conn, PELAGO_ORG_WRITE_FLOOR)
-        proposalQ.ensureProposalMigrations(conn)
-        ensureDepartmentAndGroupMetaMigrations(conn)
-        standingQ.ensureStandingPermissionMigrations(conn)
-      }
+      migrate: (conn) => runPelagoOrgMigrations(conn, PELAGO_ORG_WRITE_FLOOR)
     })
     const access = sqliteSchemaAccess(db, PELAGO_ORG_SCHEMA_VERSION)
     return new PelagoOrgStore(db, access === 'read-only')
@@ -177,7 +111,11 @@ export class PelagoOrgStore {
     return this.write(() => {
       this.writesSincePrune = 0
       this.lastPrunedAt = now
-      return runInWalTransaction(this.db, () => prunePelagoOrgRetentionRows(this.db, now))
+      return runInWalTransaction(this.db, () => {
+        const res = prunePelagoOrgRetentionRows(this.db, now)
+        questionQ.pruneDelegationQuestionRetentionRows(this.db, now - 90 * 24 * 60 * 60 * 1_000)
+        return res
+      })
     })
   }
 
@@ -206,7 +144,7 @@ export class PelagoOrgStore {
   }
 
   listAudits(limit = 50): PelagoGovernanceAuditRecord[] {
-    return this.db.prepare('SELECT * FROM pelago_governance_audit ORDER BY created_at DESC LIMIT ?').all(Math.max(1, Math.min(200, limit))).map(auditRowToRecord)
+    return this.db.prepare('SELECT * FROM pelago_governance_audit ORDER BY created_at DESC, rowid DESC LIMIT ?').all(Math.max(1, Math.min(200, limit))).map(auditRowToRecord)
   }
 
   /** The latest file changes one employee made, newest first. */
@@ -284,6 +222,7 @@ export class PelagoOrgStore {
     return updated
   })
   listDelegations = (filter: { botId?: string; batchId?: string; parentDelegationId?: string; activeOnly?: boolean; limit?: number } = {}) => listDelegationRows(this.db, filter)
+  listDelegationsKeyset = (filter: PelagoDelegationsKeysetFilter = {}) => listDelegationsKeysetRows(this.db, filter)
   readBotDelegationChatStates = (botId: string): BotDelegationChatStates => readBotDelegationChatStatesRow(this.db, botId)
   listBatchDelegations = (scope: { batchId: string; issuerBotId: string | null; parentDelegationId: string | null }) => listBatchDelegationsRow(this.db, scope)
   claimBatchNotification = (scope: { batchId: string; issuerBotId: string | null; parentDelegationId: string | null; now?: number; delegationIds?: readonly string[] }) => this.write(() => claimBatchNotificationRow(this.db, scope))
@@ -323,4 +262,52 @@ export class PelagoOrgStore {
   deleteStandingPermissionsForServer = (serverId: string): number => this.write(() => standingQ.deleteStandingPermissionsForServerRows(this.db, serverId))
   recordStandingPermissionUsesBatch = (updates: readonly standingQ.StandingPermissionUseDelta[]): number =>
     this.write(() => standingQ.recordStandingPermissionUsesBatch(this.db, updates))
+  upsertAutomationGuard = (input: autoGuardQ.AutomationGuardUpsertInput, now = Date.now()) =>
+    this.write(() => autoGuardQ.upsertAutomationGuardRow(this.db, input, now))
+  getAutomationGuard = (automationId: string, dayKey: string, kind: autoGuardQ.AutomationGuardKind) =>
+    autoGuardQ.getAutomationGuardRow(this.db, automationId, dayKey, kind)
+  resolveAutomationGuard = (input: autoGuardQ.AutomationGuardResolveInput, now = Date.now()) =>
+    this.write(() => autoGuardQ.resolveAutomationGuardRows(this.db, input, now))
+  listActiveAutomationGuards = (kind?: autoGuardQ.AutomationGuardKind, dayKey?: string) =>
+    autoGuardQ.listActiveAutomationGuardRows(this.db, kind, dayKey)
+  setBotDailySchedulePause = (botId: string, dayKey: string, paused: boolean, sourceAutomationId?: string | null, now = Date.now()) =>
+    this.write(() => autoGuardQ.setBotDailySchedulePauseRow(this.db, botId, dayKey, paused, sourceAutomationId ?? null, now))
+  isBotSchedulePausedForDay = (botId: string, dayKey: string, options?: { timezone?: string; now?: number }) =>
+    autoGuardQ.isBotSchedulePausedForDayRow(this.db, botId, dayKey, options)
+  enqueueDeferredAutomationEvent = (input: { automationId: string; eventKey: string; eventJson: string; reason: string }, now = Date.now()) =>
+    this.write(() => deferredEventsQ.enqueueDeferredAutomationEventRow(this.db, input, now))
+  listPendingDeferredAutomationEvents = (automationId?: string) =>
+    deferredEventsQ.listPendingDeferredAutomationEventRows(this.db, automationId)
+  markDeferredAutomationEventReplayed = (id: number, now = Date.now()) =>
+    this.write(() => deferredEventsQ.markDeferredAutomationEventReplayedRow(this.db, id, now))
+  createDelegationQuestion = (input: questionQ.PelagoDelegationQuestionCreateInput, now = Date.now()) =>
+    this.write(() => { const created = questionQ.createDelegationQuestionRow(this.db, input, now); this.maybePruneRetention(now); return created })
+  getDelegationQuestion = (questionId: string) => questionQ.getDelegationQuestionRow(this.db, questionId)
+  updateDelegationQuestion = (
+    questionId: string, patch: questionQ.PelagoDelegationQuestionUpdatePatch, now = Date.now(),
+    expected?: readonly ('open' | 'answered' | 'canceled' | 'closed')[]
+  ) => this.write(() => questionQ.updateDelegationQuestionRow(this.db, questionId, patch, now, expected))
+  listDelegationQuestions = (filter?: questionQ.PelagoDelegationQuestionListFilter) =>
+    questionQ.listDelegationQuestionsRow(this.db, filter)
+  hasOpenQuestionForDelegation = (delegationId: string, direction?: 'upward' | 'downward') =>
+    questionQ.hasOpenQuestionForDelegationRow(this.db, delegationId, direction)
+  hasOpenQuestionForSession = (sessionId: string, direction?: 'upward' | 'downward') =>
+    questionQ.hasOpenQuestionForSessionRow(this.db, sessionId, direction)
+  closeOpenQuestionsForDelegation = (delegationId: string, status: 'canceled' | 'closed', closeReason: string, now = Date.now()) =>
+    this.write(() => questionQ.closeOpenQuestionsForDelegationRow(this.db, delegationId, status, closeReason, now))
+  closeOpenQuestionsForPipelineRun = (pipelineRunId: string, status: 'canceled' | 'closed', closeReason: string, now = Date.now()) =>
+    this.write(() => questionQ.closeOpenQuestionsForPipelineRunRow(this.db, pipelineRunId, status, closeReason, now))
+  closeOpenQuestionsForPipelineStep = (pipelineRunId: string, pipelineStepId: string, status: 'canceled' | 'closed', closeReason: string, now = Date.now()) =>
+    this.write(() => questionQ.closeOpenQuestionsForPipelineStepRow(this.db, pipelineRunId, pipelineStepId, status, closeReason, now))
+  listUndeliveredAnsweredQuestions = (botId?: string) =>
+    questionQ.listUndeliveredAnsweredQuestionsRow(this.db, botId)
+  readAutomationEmergencyStop = () => emergencyStopQ.readAutomationEmergencyStopRow(this.db)
+  writeAutomationEmergencyStop = (input: emergencyStopQ.WriteEmergencyStopRowInput, now = Date.now()) =>
+    this.write(() => emergencyStopQ.writeAutomationEmergencyStopRow(this.db, input, now))
+  setAutomationEmergencyStopReplaying = (replaying: boolean, now = Date.now()) =>
+    this.write(() => emergencyStopQ.setAutomationEmergencyStopReplayingRow(this.db, replaying, now))
+  listPendingDeferredEventsByReasonPrefix = (reasonPrefix: string) =>
+    emergencyStopQ.listPendingDeferredEventsByReasonPrefixRow(this.db, reasonPrefix)
+  markDeferredEventsReplayedByIds = (ids: readonly number[], now = Date.now()) =>
+    this.write(() => emergencyStopQ.markDeferredEventsReplayedByIdsRow(this.db, ids, now))
 }

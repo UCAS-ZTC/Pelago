@@ -13,6 +13,7 @@ const MAX_DEPTH_TRACKED = 1024
 
 const sessionRunDepth = new Map<string, number>()
 const callerOfRun = new Map<string, string>()
+const childCreatedAt = new Map<string, number>()
 const botActiveRuns = new Map<string, Set<string>>()
 
 export function getModelRunDepth(sessionId: string | undefined): number {
@@ -23,15 +24,22 @@ export function getActiveModelRunCount(botId: string): number {
   return botActiveRuns.get(botId)?.size ?? 0
 }
 
-export function recordChildDepth(sessionId: string, depth: number, callerSessionId?: string): void {
+export function recordChildDepth(
+  sessionId: string,
+  depth: number,
+  callerSessionId?: string,
+  createdAt = Date.now()
+): void {
   if (sessionRunDepth.size >= MAX_DEPTH_TRACKED) {
     const oldest = sessionRunDepth.keys().next().value
     if (oldest !== undefined) {
       sessionRunDepth.delete(oldest)
       callerOfRun.delete(oldest)
+      childCreatedAt.delete(oldest)
     }
   }
   sessionRunDepth.set(sessionId, depth)
+  childCreatedAt.set(sessionId, createdAt)
   if (callerSessionId) {
     callerOfRun.set(sessionId, callerSessionId)
   }
@@ -53,6 +61,42 @@ export function mainSessionOf(sessionId: string): string {
     current = caller
   }
   return current
+}
+
+/** Returns `rootSessionId` plus descendant child model subruns created within the optional time window. */
+export function descendantSessionsOf(
+  rootSessionId: string,
+  options?: { sinceMs?: number; untilMs?: number }
+): string[] {
+  if (!rootSessionId) {
+    return []
+  }
+  const hasWindow = options?.sinceMs !== undefined || options?.untilMs !== undefined
+  const visited = new Set<string>([rootSessionId])
+  let added = true
+  while (added) {
+    added = false
+    for (const [child, caller] of callerOfRun) {
+      if (!visited.has(caller) || visited.has(child)) {
+        continue
+      }
+      if (hasWindow) {
+        const at = childCreatedAt.get(child)
+        if (at === undefined) {
+          continue
+        }
+        if (options?.sinceMs !== undefined && at < options.sinceMs) {
+          continue
+        }
+        if (options?.untilMs !== undefined && at > options.untilMs) {
+          continue
+        }
+      }
+      visited.add(child)
+      added = true
+    }
+  }
+  return [...visited]
 }
 
 /** Acquires a concurrency + nesting-depth slot for a bot subrun; returns a release handle or throws. */
@@ -117,6 +161,7 @@ export type BotModelSubrunInput = {
 }
 
 export type BotModelSubrunResult = {
+  runId?: string
   sessionId: string
   agent: BotAgent
   providerId?: string
@@ -125,7 +170,7 @@ export type BotModelSubrunResult = {
   tier: PelagoRoutableTier
   specialty?: PelagoModelSpecialty
   depth: number
-  status: 'started' | 'completed' | 'failed' | 'timeout'
+  status: 'started' | 'completed' | 'failed' | 'timeout' | 'canceled'
   summary?: string
   modifiedFiles?: string[]
   durationMs: number
@@ -133,10 +178,12 @@ export type BotModelSubrunResult = {
   fallbackUsed: boolean
   cappedByExternal: boolean
   permissionSteppedDown: boolean
+  autoNotify?: boolean
   warning?: string
 }
 
 export function formatSubrunResult(args: {
+  runId?: string
   sessionId: string
   decision: ModelRouteResolution
   depth: number
@@ -147,9 +194,17 @@ export function formatSubrunResult(args: {
   modifiedFiles?: string[]
   escalatedFrom?: PelagoRoutableTier
   fallbackUsed?: boolean
+  autoNotify?: boolean
 }): BotModelSubrunResult {
   const { decision } = args
+  const summary =
+    args.summary !== undefined
+      ? args.summary
+      : args.status === 'started' && args.autoNotify
+        ? `Started async model subtask ${args.runId ?? args.sessionId}. Pelago will notify you automatically when it finishes.`
+        : undefined
   return {
+    ...(args.runId ? { runId: args.runId } : {}),
     sessionId: args.sessionId,
     agent: decision.agent,
     ...(decision.providerId ? { providerId: decision.providerId } : {}),
@@ -159,7 +214,7 @@ export function formatSubrunResult(args: {
     ...(decision.specialty ? { specialty: decision.specialty } : {}),
     depth: args.depth,
     status: args.status,
-    ...(args.summary !== undefined ? { summary: args.summary } : {}),
+    ...(summary !== undefined ? { summary } : {}),
     ...(args.modifiedFiles !== undefined ? { modifiedFiles: args.modifiedFiles } : {}),
     durationMs: Date.now() - args.startedAt,
     ...(args.escalatedFrom ? { escalatedFrom: args.escalatedFrom } : {}),
@@ -167,6 +222,7 @@ export function formatSubrunResult(args: {
     cappedByExternal: decision.cappedByExternal,
     permissionSteppedDown:
       decision.permissionStepDownRequired && args.botPermissionMode === 'full-access',
+    ...(args.autoNotify ? { autoNotify: true } : {}),
     ...(decision.warning ? { warning: decision.warning } : {})
   }
 }

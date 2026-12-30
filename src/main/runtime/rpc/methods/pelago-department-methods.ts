@@ -132,7 +132,8 @@ export const PELAGO_DEPARTMENT_METHODS = [
       }
       const gate = await authorizePelagoGovernance(context, params, {
         action: 'department.delete',
-        targetDepartmentId: params.deptId
+        targetDepartmentId: params.deptId,
+        deletesChannel: params.deleteLinkedChannel === true
       })
       const payload = {
         deptId: params.deptId,
@@ -233,13 +234,29 @@ export const PELAGO_DEPARTMENT_METHODS = [
         targetDepartmentId: params.deptId
       })
       if (gate.verdict === 'propose') {
-        throw new InvalidArgumentError(
-          'Approval-first governance mode is active; ask your owner to sync this department channel.'
+        return queueDepartmentProposal(
+          context.runtime,
+          gate,
+          'department.upsert',
+          dept.deptId,
+          `Sync channel for department "${dept.name}"`,
+          undefined,
+          { op: 'sync_channel', deptId: dept.deptId, name: dept.name }
         )
       }
-      return {
-        channelSync: await syncPelagoDepartmentChannel(context.runtime, dept, { force: true })
-      }
+      const channelSync = await syncPelagoDepartmentChannel(context.runtime, dept, { force: true })
+      const refreshed = (await context.runtime.pelagoOrg.getDepartment(dept.deptId)) ?? dept
+      await recordDepartmentAudit(
+        context.runtime,
+        gate,
+        'department.upsert',
+        dept.deptId,
+        `Synced channel for department "${dept.name}"`,
+        undefined,
+        { department: dept },
+        { department: refreshed, channelSync }
+      )
+      return { channelSync }
     }
   }),
 

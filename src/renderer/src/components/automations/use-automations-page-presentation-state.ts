@@ -14,6 +14,7 @@ import type { AutomationsPageLocalState } from './use-automations-page-local-sta
 import type { AutomationsPageStoreState } from './use-automations-page-store-state'
 import { useTranslate } from '../../i18n/use-translate'
 import { translateLocalExecutionHostLabel } from '../../runtime/hosts/display/execution-host-label'
+import { hasInvalidAutomationLimitsDraft } from './authoring/automation-limits-draft'
 
 /** Display labels and action availability derived from the selected host row. */
 export function useAutomationsPagePresentationState({
@@ -66,12 +67,13 @@ export function useAutomationsPagePresentationState({
       )
     : null
   const canSaveDraft =
-    editingAutomationId === null ||
-    !draftAtOpen ||
-    local.targetEdited ||
-    JSON.stringify(draft) !== JSON.stringify(draftAtOpen) ||
-    (editingAutomationId !== null &&
-      local.editingHostStableKey !== destination.rowRecoveryHost(local.editingRowKey)?.stableKey)
+    !hasInvalidAutomationLimitsDraft(draft) &&
+    (editingAutomationId === null ||
+      !draftAtOpen ||
+      local.targetEdited ||
+      JSON.stringify(draft) !== JSON.stringify(draftAtOpen) ||
+      (editingAutomationId !== null &&
+        local.editingHostStableKey !== destination.rowRecoveryHost(local.editingRowKey)?.stableKey))
   const getAutomationRepoHostLabel = useCallback(
     (repo: Repo): string => {
       const hostId = getRepoExecutionHostId(repo)

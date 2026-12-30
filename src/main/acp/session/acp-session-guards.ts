@@ -9,6 +9,7 @@ import type { AcpSessionEvent } from '../protocol/acp-session-events'
 import { AcpEmployeeActions } from '../requests/acp-employee-actions'
 import { AcpStructuredPrompts } from '../requests/acp-structured-prompts'
 import { acpNoModelSelected } from '../turns/acp-model-command'
+import { createAcpEmptyAnswerGuard } from '../turns/acp-empty-answer-continuation'
 import { createAcpRefusalContinuation } from '../turns/acp-refusal-continuation'
 import { AcpStructuredTurns } from '../turns/acp-structured-turns'
 import type { AcpStructuredTurnsDeps } from '../turns/acp-turn-dispatch-contract'
@@ -37,6 +38,10 @@ export async function createAcpSessionGuards(input: {
 }> {
   const { sessionId, launch, deps, signal, slot, getSession, interrupt } = input
   const { spec } = launch
+  const emptyAnswerGuard = createAcpEmptyAnswerGuard({
+    dialect: spec.dialect,
+    silentWake: launch.readOnly !== undefined || Boolean(launch.toolFree)
+  })
   const refusalContinuation =
     spec.dialect.continueAfterRefusal && !launch.toolFree
       ? createAcpRefusalContinuation({
@@ -81,9 +86,12 @@ export async function createAcpSessionGuards(input: {
             deps.employeeActions,
             sessionId,
             launch.cwd,
-            refusalContinuation ? (refusal) => refusalContinuation.noteRefusal(refusal) : undefined
+            (refusal) => {
+              refusalContinuation?.noteRefusal(refusal)
+            }
           ),
-    refusalContinuation
+    refusalContinuation,
+    emptyAnswerGuard
   )
   return {
     lookAroundGuard,
@@ -97,6 +105,9 @@ export async function createAcpSessionGuards(input: {
           refusalContinuation.observeEvent(event, slot.reattaching || slot.lane === null)
         )
       }
+      connection.subscribe((event: AcpSessionEvent) =>
+        emptyAnswerGuard.observeEvent(event, slot.reattaching || slot.lane === null)
+      )
     },
     dispose: () => {
       lookAroundGuard?.dispose()
@@ -140,6 +151,8 @@ export function createAcpHandshakeTurns(input: {
     cancelGraceMs: input.stopGraceMs,
     onCancelTimeout: input.onCancelTimeout,
     modelRefusal: (error) => acpNoModelSelected(spec.dialect, options, error),
-    refusalContinuation: prompts.refusalContinuation
+    refusalContinuation: prompts.refusalContinuation,
+    emptyAnswer: prompts.emptyAnswerGuard,
+    hasPendingPrompts: () => prompts.size > 0
   })
 }

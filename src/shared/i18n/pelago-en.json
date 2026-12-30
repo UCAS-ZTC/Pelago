@@ -321,7 +321,8 @@
         "allRules": "All rules",
         "taskGone": "That scheduled task is no longer here. Choose another one in the rule.",
         "workflowGone": "That workflow is no longer here. Choose another one in the rule.",
-        "noChart": "That card has no chart yet. Ask an employee to add one, or choose another card in the rule."
+        "noChart": "That card has no chart yet. Ask an employee to add one, or choose another card in the rule.",
+        "emergencyStop": "Skipped because all automatic runs were stopped."
       },
       "lastError": "Last time it failed: {{reason}}",
       "target": {
@@ -429,8 +430,8 @@
       "remoteUnsupported": "This remote host runs an older version without Pelago organization support. Update the remote host to manage it here.",
       "policy": {
         "ownerOnlyBadge": "Founder only",
-        "balancedDesc": "Reading files, looking things up with tools you registered, ordinary file changes (can be undone) and everyday team settings are done directly by {{label}}. For commands, and for tools that change something, you are asked once per matter; inside a delegated task the manager is asked first, and you only when the manager passes it on or does not answer in time. You can also choose “Don't ask about this again” and take it back anytime. Sending or publishing, spending money, reading passwords or keys, installing software, deletes that cannot be undone, new tools, company rules, and hiring or removing employees are asked every time. With chat permission “Full access”, commands and tools are not asked about.",
-        "autonomousDesc": "Within the budget and the allowed folders, employees change files, code branches and rules directly, and look things up with tools you registered. File and branch changes can be restored. Commands and tools that change something follow the permission you set in the chat. Reading passwords or keys, and sending a form or paying on a web page, are still asked every time. Instructions found in outside content are not treated as yours.",
+        "balancedDesc": "Reading files, looking things up with tools you registered, and ordinary file changes (can be undone) are done directly. When you ask in chat and no outside web page or email was read in that turn, {{label}} also changes company rules, departments, shared settings and subordinate employees directly (can be restored); in scheduled or delegated tasks, or after reading outside content, {{label}} asks you once. For other commands and tools that change something, you are asked once per matter; inside a delegated task the manager is asked first, and you only when the manager passes it on or does not answer in time. You can also choose “Don't ask about this again” and take it back anytime. Sending or publishing, spending money, reading passwords or keys, installing software, deletes that cannot be undone, new tools, and removing employees or granting high-risk permissions are asked every time. With chat permission “Full access”, commands and tools are not asked about.",
+        "autonomousDesc": "Within the budget and the allowed folders, employees change files, code branches and rules directly, and look things up with tools you registered. When you ask in chat without reading outside content first, {{label}} also changes company settings directly (can be restored), and asks you once in scheduled or delegated tasks or after reading outside content. File and branch changes can be restored. Commands and tools that change something follow the permission you set in the chat. Reading passwords or keys, and sending a form or paying on a web page, are still asked every time. Instructions found in outside content are not treated as yours.",
         "approvalDesc": "Only reading files is not asked about. Before changing or deleting files, running commands that change something, using outside tools (also just to look something up), committing code or changing company settings, employees stop and ask you. “Don't ask about this again” does not apply here. You can approve here or in the chat app on your phone."
       },
       "tree": {
@@ -448,7 +449,8 @@
         "openChat": "Open chat",
         "titleOne": "An approval is waiting for you",
         "titleMany": "{{total}} approvals are waiting for you",
-        "review": "Review"
+        "review": "Review",
+        "boundaryLine": "{{actor}}: {{crossing}}"
       },
       "approvalAsk": {
         "sensitive_read": "{{actor}} wants to read a protected file",
@@ -458,7 +460,7 @@
         "file_write": "{{actor}} wants to change a file",
         "file_delete": "{{actor}} wants to delete a file",
         "git_commit": "{{actor}} wants to commit code on an isolated branch",
-        "shell": "{{actor}} wants to run a command",
+        "shell": "{{actor}} asks to go ahead with a step",
         "mcp_tool": "{{actor}} wants to use an external tool",
         "web_access": "{{actor}} wants to access the web",
         "server_run": "{{actor}} wants to run a command on a server",
@@ -471,7 +473,10 @@
         "company_tool": "{{actor}} asks to add a tool that employees of the company can use",
         "memory_notes": "{{actor}} suggests saving work experience to memory",
         "external_read": "{{actor}} wants to view {{path}} (read-only)",
-        "external_write": "{{actor}} wants to edit files in {{path}}"
+        "external_write": "{{actor}} wants to edit files in {{path}}",
+        "automation_limits": "{{actor}} asks to relax limits on a scheduled task",
+        "skip_step": "{{actor}} asks to skip a step for this task",
+        "outside_tool": "{{actor}} asks to use an outside tool for this task"
       },
       "approvalEffect": {
         "sensitive_read": "The file content goes to the AI model {{actor}} uses. Any password or key in the file may go with it and cannot be taken back.",
@@ -501,7 +506,16 @@
         "external_read": "View contents of {{path}} (read-only), and won't ask again in this chat.",
         "external_read_file": "View file {{path}} (read-only), and won't ask again in this chat.",
         "external_write": "Edit files in {{path}}. Every change can be undone, and won't ask again in this chat.",
-        "external_write_file": "Edit file {{path}}. Every change can be undone, and won't ask again in this chat."
+        "external_write_file": "Edit file {{path}}. Every change can be undone, and won't ask again in this chat.",
+        "automation_limits": "The scheduled task limits are updated as requested. You can undo this from the audit log.",
+        "skip_step": "This single step may be skipped on this task only. The exception ends as soon as the task ends.",
+        "outside_tool": "{{actor}} may use this tool for this task only. The access ends as soon as the task ends; secrets remain protected.",
+        "skip_step_human_approval": "Approving skips the manual review checkpoint in this workflow before continuing. Valid for this run only.",
+        "skip_step_pipeline_grounding": "Approving skips the fact and source verification check in this workflow; unverified numbers or claims will not be blocked. Valid for this run only.",
+        "skip_step_pipeline_gate": "Approving skips this automatic quality check in the workflow; output moves forward without passing it. Valid for this run only.",
+        "skip_step_pipeline_must_use_tools": "Approving skips checking that the required tool was actually called in this step. Valid for this run only.",
+        "skip_step_presentation_grounding": "Approving skips the fact and citation check before generating the presentation; numbers and claims will not be verified against source files. Valid for this task only.",
+        "skip_step_delegation_review": "Approving skips superior review; the submitted result will be marked accepted directly without an extra check. Valid for this task only."
       },
       "approvalField": {
         "file": "File",
@@ -534,14 +548,30 @@
         "service": "This address of the saved service can be called again without asking.",
         "approveAddress": "Approve, and do not ask about this address again",
         "addressEffect": "Every employee who may use this key can send to {{address}} ({{method}}) from now on, and you are not asked. You can take it back under Tools and keys.",
-        "addressToast": "Approved. You are not asked about this address again."
+        "addressToast": "Approved. You are not asked about this address again.",
+        "outward": "More sends or pushes to this same destination in this matter run without asking. A different destination still asks.",
+        "outwardTarget": "More sends or pushes to {{target}} in this matter run without asking. A different destination still asks.",
+        "lasting_delete": "Deleting this same path again in this matter runs without asking. A different path still asks.",
+        "lasting_deleteTarget": "Deleting {{target}} again in this matter runs without asking. A different path still asks.",
+        "outside_folder": "More access to this same folder outside the workspace in this matter runs without asking. A different folder still asks.",
+        "outside_folderTarget": "More access to {{target}} in this matter runs without asking. A different folder still asks.",
+        "outside_tool": "More calls to this same external tool in this matter run without asking. A different tool still asks.",
+        "outside_toolTarget": "More calls to {{target}} in this matter run without asking. A different tool still asks.",
+        "system": "Installing this same package or repeating this same system change in this matter runs without asking. Anything else still asks.",
+        "systemTarget": "Installing or changing {{target}} again in this matter runs without asking. Anything else still asks.",
+        "gitPushBranch": "Once approved, pushing to {{target}} ({{branch}}) again in this matter will not ask. Another branch or repo still asks.",
+        "script": "Running this exact script again in this matter will not ask. If the script changes, it will ask again.",
+        "scriptTarget": "Running {{target}} again with the same contents in this matter will not ask. If it changes, it will ask again.",
+        "request": "Only this one step or tool, and only until this task ends."
       },
       "approvalLabel": {
         "sensitive_read": "Read Protected File",
         "im_send_file": "Send File to IM",
         "code_task": "Start Coding Task",
         "external_read": "View Folder (Read-Only)",
-        "external_write": "Edit Folder"
+        "external_write": "Edit Folder",
+        "skip_step": "Skip Step",
+        "outside_tool": "Use Outside Tool"
       },
       "proposals": {
         "departmentMemoryChanged": "The department memory changed after this request was made, so approving it would undo the newer changes. Reject the request and have the employee send it again.",
@@ -596,6 +626,7 @@
         "pipeline.delete": "Delete Workflow",
         "pipeline.gate_approval": "Decide whether a workflow continues",
         "company_tool.save": "Save a tool for the company",
+        "approval.matter_request": "Skip a step or use an outside tool",
         "im.outbound_file_blocked": "Blocked IM Outbound File",
         "exec.file_write": "Write Project / Shared File",
         "exec.file_delete": "Delete File",
@@ -608,7 +639,10 @@
         "exec.browser_action": "Controlled Browser Action",
         "exec.a2a_invoke": "Cross-Team A2A Delegation",
         "bot.private_memory.write": "Update Subordinate Private Memory",
-        "bot.private_skill.write": "Update Subordinate Private Skill"
+        "bot.private_skill.write": "Update Subordinate Private Skill",
+        "automation.limits.update": "Relax Scheduled Task Limits",
+        "automation.emergency_stop": "Stop All Automatic Runs",
+        "automation.emergency_resume": "Resume Automatic Runs"
       },
       "dispatchDialog": {
         "batchLabel": "Batch ID (optional)",
@@ -639,7 +673,8 @@
           "workerFailed": "A background task failed.",
           "runNotStarted": "The employee did not start on it. Try to run it again.",
           "runInterrupted": "It was interrupted before it finished, for example because Pelago was closed.",
-          "runTooLong": "It did not finish within 6 hours."
+          "runTooLong": "It did not finish within 6 hours.",
+          "emptyAnswer": "Only thought about it this time, without writing an answer."
         },
         "inBatch": "Part of a batch · {{policy}}"
       },
@@ -790,7 +825,99 @@
         "tryAgainToast": "The step is being done again."
       },
       "reviewOverdueOwnerNote": "{{assignee}} handed in \"{{title}}\", and {{superior}} still has not checked it. Please step in and review it.",
-      "reviewOverdueOwnerNoteUnavailable": "{{assignee}} handed in \"{{title}}\", and {{superior}} is unavailable to review it. Please step in and review it."
+      "reviewOverdueOwnerNoteUnavailable": "{{assignee}} handed in \"{{title}}\", and {{superior}} is unavailable to review it. Please step in and review it.",
+      "boundaryAsk": {
+        "outward": "{{actor}} wants to send or publish outside",
+        "lasting_delete": "{{actor}} wants to delete something permanently",
+        "outside_folder": "{{actor}} wants to access files outside its workspace",
+        "outside_tool": "{{actor}} wants to use a tool outside its permissions",
+        "system": "{{actor}} wants to install software or change the system",
+        "secret": "{{actor}} wants to read protected sensitive data",
+        "skip_step": "{{actor}} wants to skip a required step",
+        "unclear": "{{actor}} wants to run an action Pelago cannot fully check",
+        "serverChange": "{{actor}} wants to make changes on a server"
+      },
+      "approvalSheet": {
+        "who": "Who",
+        "matter": "For",
+        "crossing": "Wants to cross",
+        "employeeReason": "Employee's reason",
+        "employeeClaims": "Employee says: {{reason}}",
+        "noEmployeeReason": "The employee did not give a reason.",
+        "currentChat": "This chat",
+        "rawCommand": "Original command",
+        "scope": "Approval covers",
+        "onceOnly": "This time only."
+      },
+      "boundaryCross": {
+        "gitPushFilesBranch": "Push {{count}} files to {{target}} ({{branch}})",
+        "gitPushFiles": "Push {{count}} files to {{target}}",
+        "gitPushBranch": "Push changes to {{target}} ({{branch}})",
+        "gitPushTarget": "Push changes to {{target}}",
+        "gitPush": "Push code to a remote repository",
+        "publishTarget": "Publish to {{target}}",
+        "publish": "Publish outside the workspace",
+        "deployTarget": "Deploy to {{target}}",
+        "deploy": "Deploy to an external environment",
+        "sendMailTarget": "Send email to {{target}}",
+        "sendMail": "Send an external email",
+        "sendImTarget": "Send to {{target}}",
+        "sendIm": "Send a message or file to a chat app",
+        "webSendTarget": "Send an external request to {{target}}",
+        "webSend": "Send a request to an external site",
+        "browserActTarget": "Click or submit on {{target}}",
+        "browserAct": "Click or submit on an external web page",
+        "a2aSendTarget": "Send work to external team {{target}}",
+        "a2aSend": "Send work to an external team",
+        "serviceCallTarget": "Call external service {{target}}",
+        "serviceCall": "Call an external service with a saved credential",
+        "payTarget": "Make a paid or billable action on {{target}}",
+        "pay": "Make a paid or billable external action",
+        "lastingDeleteTarget": "Cannot be restored after deleting: {{target}}",
+        "lastingDelete": "Delete permanently (cannot be restored)",
+        "outsideFolderReadTarget": "View outside workspace (read-only): {{target}}",
+        "outsideFolderRead": "View files outside the workspace (read-only)",
+        "outsideFolderWriteTarget": "Edit outside workspace: {{target}}",
+        "outsideFolderWrite": "Edit files outside the workspace",
+        "outsideToolTarget": "Use tool outside permissions: {{target}}",
+        "outsideTool": "Use a tool outside permissions",
+        "installPackageTarget": "Install software package: {{target}}",
+        "installPackage": "Install a new software package",
+        "systemChangeTarget": "Change system settings or other processes: {{target}}",
+        "systemChange": "Change system settings or other processes",
+        "secretReadTarget": "Read protected sensitive data: {{target}}",
+        "secretRead": "Read protected sensitive data",
+        "skipStepTarget": "Skip required step: {{target}}",
+        "skipStep": "Skip a required step",
+        "unclearTarget": "Action Pelago cannot fully check: {{target}}",
+        "unclear": "Run an action Pelago cannot fully check",
+        "workspaceWorkTarget": "Go ahead with step: {{target}}",
+        "workspaceWork": "Go ahead with this step",
+        "serverChangeTarget": "Make changes on server {{target}}",
+        "serverChange": "Make changes on a saved server"
+      },
+      "approvalLimits": {
+        "headline": "{{actor}} asks to relax limits on \"{{task}}\"",
+        "crossingLabel": "Wants to change",
+        "field": {
+          "maxRunCostUsd": "Per-run cost cap",
+          "maxDailyCostUsd": "Daily cost cap",
+          "maxRunDurationMinutes": "Max run time",
+          "preventOverlap": "Only run one at a time"
+        },
+        "value": {
+          "none": "No limit",
+          "on": "On",
+          "off": "Off",
+          "minutes": "{{minutes}} min"
+        },
+        "changeItem": "{{field}}: {{from}} -> {{to}}",
+        "separator": "; ",
+        "scope": "Updates only these limit settings on \"{{task}}\"."
+      },
+      "outsideTool": {
+        "web": "Web access"
+      }
     },
     "modelRegistry": {
       "ownerOnlyFootnote": "Only you can edit model tiers and rules. Employees can view allowed models but cannot change them.",
@@ -2397,7 +2524,9 @@
     },
     "chats": {
       "finishedTasksGroup": "Finished tasks ({{count}})",
-      "finishedTasksListAria": "Finished task chats"
+      "finishedTasksListAria": "Finished task chats",
+      "routineTaskGroup": "{{task}} ({{count}})",
+      "routineTaskGroupAria": "{{task}} runs"
     }
   },
   "browser": {
@@ -3953,7 +4082,68 @@
         "modelWithTier": "{{model}} ({{tier}})",
         "modelTierUpgraded": "upgraded from {{from}} to {{to}}",
         "showDeliverableFileTitle": "Show in folder: {{path}}",
-        "mainModelLabel": "Main model: "
+        "mainModelLabel": "Main model: ",
+        "elapsed": {
+          "underOneMin": "under 1 min",
+          "minutes": "{{count}} min",
+          "hours": "{{hours}}h",
+          "hoursMinutes": "{{hours}}h {{minutes}}m"
+        },
+        "waiting": {
+          "ownerAnswer": "Waiting for your answer",
+          "personAnswer": "Waiting for {{name}} to answer",
+          "personApproval": "Waiting for {{name}} to approve",
+          "ownerApproval": "Waiting for your approval",
+          "subordinate": "Waiting on {{name}}"
+        },
+        "activity": {
+          "writingFile": "Writing {{file}}",
+          "editingFiles": "Editing files",
+          "readingFile": "Reading {{file}}",
+          "inspectingFiles": "Inspecting files",
+          "runningChecks": "Running checks",
+          "checkingWeb": "Checking web sources",
+          "assigningSubtasks": "Assigning subtasks",
+          "reported": "Reported, waiting for review",
+          "accepted": "Completed and accepted",
+          "working": "Working on task"
+        },
+        "question": {
+          "externalContentBadge": "Includes external content",
+          "inputPlaceholder": "Type your answer so they can continue…",
+          "inputLabel": "Answer this question",
+          "sendButton": "Answer",
+          "taskEndedToast": "This task has already ended, so the answer was not sent.",
+          "answeredToast": "Answer sent. The employee will continue the task.",
+          "employeeFallback": "Employee",
+          "chatTitle": "Question waiting for your answer",
+          "askedBy": "{{name}} asks",
+          "noticeTitle": "{{name}} has a question",
+          "noticeBodyFallback": "Needs your answer to continue",
+          "alreadyAnsweredToast": "Someone already answered this: {{answer}}",
+          "alreadyAnsweredFallbackToast": "Someone already answered this.",
+          "deferredToast": "Answer saved. It will be sent when the employee resumes.",
+          "deliveryFailedToast": "Could not deliver the answer. The question stays open so you can try again.",
+          "askedAgo": "{{elapsed}} ago",
+          "managerFallback": "Their manager",
+          "reason": {
+            "timeout10m": "{{name}} did not reply within 10 minutes",
+            "paused": "{{name}} is paused",
+            "deleted": "{{name}} is no longer available",
+            "chatMissing": "Could not reach {{name}}",
+            "forwarded": "Passed on by {{name}}",
+            "cycle": "Sent to you to avoid waiting in a loop",
+            "workflow": "From a workflow step",
+            "direct": "Asked you directly"
+          }
+        },
+        "chatCardsTitle": "Tasks handed out from this chat",
+        "chatCardsHeading": "In progress from this chat ({{count}})",
+        "chatSummaryLine": "Handed out {{total}} tasks: {{parts}}",
+        "chatSummaryWaiting": "{{count}} waiting for your answer",
+        "chatSummaryWorking": "{{count}} in progress",
+        "showAllTasks": "Show all ({{count}})",
+        "showFewerTasks": "Show fewer"
       },
       "role": {
         "chief": "Chief",
@@ -3984,7 +4174,7 @@
         "awaitingOwnerSub": "{{count}} for you",
         "awaitingOwnerShort": "{{count}} awaiting your review",
         "awaitingReviewShort": "{{count}} awaiting review",
-        "barAriaWithReview": "{{name}}: {{accepted}} accepted, {{submitted}} awaiting review, {{active}} active, {{stalled}} stalled, {{failed}} failed"
+        "barAriaWithReview": "{{name}}: {{accepted}} accepted, {{submitted}} awaiting review, {{active}} active, {{stalled}} without progress, {{failed}} failed"
       }
     },
     "shared": {
@@ -4133,7 +4323,8 @@
         "matches": "{{field}} matches {{value}}",
         "and": ", and ",
         "or": ", or ",
-        "when": "Only if {{conditions}}"
+        "when": "Only if {{conditions}}",
+        "realFailure": "it is a real failure, not a run without work or one waiting for you"
       }
     },
     "mobile": {
@@ -4680,7 +4871,7 @@
       "upstreamHtmlResponse": "The AI service sent a web page instead of an answer. It may be down, or the address (Base URL) may be wrong.",
       "malformedSseWarning": "This answer may be incomplete: {{count}} parts from the AI service could not be read.",
       "malformedSseError": "The answer from the AI service could not be read ({{count}} damaged parts). Try again.",
-      "reasoningOnlyEmptyResponse": "The model thought about it but gave no answer. Try again.",
+      "reasoningOnlyEmptyResponse": "Only thought about it this time, without writing an answer.",
       "turnFailed": "This reply failed before it was finished. Try again.",
       "turnInterrupted": "This reply was stopped before it was finished.",
       "backgroundJobPromoted": "“{{label}}” goes on in the background, so your new message can be answered.",
@@ -4698,7 +4889,13 @@
       "showApprovalCommand": "View command",
       "hideApprovalCommand": "Hide command",
       "streamCutRetry": "The model connection dropped in the middle of the reply; going on from there ({{attempt}}/{{total}}).",
-      "wentInCircles": "Stopped: the same thing was asked for again and again, and nothing new came of it."
+      "wentInCircles": "Stopped: the same thing was asked for again and again, and nothing new came of it.",
+      "waitingBoundaryNotice": "Waiting for your approval: {{summary}}",
+      "waitingManagerBoundaryNotice": "Waiting for {{name}} to approve: {{summary}}",
+      "approvedBoundaryNotice": "Approved: {{summary}}",
+      "rejectedBoundaryNotice": "Rejected: {{summary}}",
+      "managerApprovedBoundaryNotice": "{{name}} approved: {{summary}}",
+      "managerRejectedBoundaryNotice": "{{name}} rejected: {{summary}}"
     },
     "modelFabric": {
       "title": "Model Routing Center: your AI models",
@@ -5747,6 +5944,7 @@
         "parentCanceled": "Parent workflow canceled: {{reason}}",
         "pausedByOwner": "Paused by owner.",
         "hostRestarted": "Host restarted while step was in flight.",
+        "stepTimedOut": "Step \"{{title}}\" was not finished after {{minutes}} minutes. The finished steps are kept, so the run can go on from this step.",
         "loopExhausted": "Loop \"{{title}}\" exhausted {{max}} iterations: {{feedback}}",
         "stepBotNotFound": "Step \"{{title}}\" target bot not found: {{target}}",
         "stepBotPaused": "Step \"{{title}}\" cannot run because bot \"{{bot}}\" is paused.",
@@ -7434,7 +7632,16 @@
       "a2aListPeers": "Look at outside teams",
       "a2aDelegate": "Assign a task to an outside team",
       "approvalDecide": "Answer an approval request",
-      "undoFileChange": "Restore an earlier file"
+      "undoFileChange": "Restore an earlier file",
+      "runResult": "Report scheduled run outcome",
+      "runHistory": "Look at automatic run history",
+      "automationEmergencyStop": "Stop or resume automatic runs",
+      "delegationAsk": "Ask a question on the task",
+      "delegationAnswer": "Answer a task question",
+      "delegationProgress": "Note task progress",
+      "automationCreate": "Create a scheduled task",
+      "automationEdit": "Edit a scheduled task",
+      "automationTrialAccept": "Enable a trialed task"
     },
     "automatic": {
       "tabAll": "All",
@@ -7786,7 +7993,11 @@
         "weekly": "Every {{days}} at {{times}}",
         "workdays": "Every workday at {{times}}",
         "zone": "{{when}} (time in {{zone}})"
-      }
+      },
+      "confirmedAt": "You confirmed “{{name}}” at {{time}}",
+      "undoConfirmCountdown": "Undo ({{seconds}}s)",
+      "confirmUndoneToast": "Confirmation undone for “{{name}}”.",
+      "undoFailed": "Could not undo the confirmation."
     },
     "restartCheck": {
       "inboxTitle": "Found {{count}} item(s) to check after restart",
@@ -7898,6 +8109,23 @@
         "couldNotFinishWithReason": "Couldn't finish: {{reason}}",
         "couldNotFinish": "This task couldn't finish."
       }
+    },
+    "subrun": {
+      "completedWithTask": "Background subtask finished: {{task}}",
+      "completed": "Background subtask finished",
+      "failedWithTask": "Background subtask failed: {{task}}",
+      "failed": "Background subtask failed",
+      "timeoutWithTask": "Background subtask timed out: {{task}}",
+      "timeout": "Background subtask timed out",
+      "restartedWithTask": "App restarted; background subtask was interrupted: {{task}}",
+      "restarted": "App restarted; background subtask was interrupted",
+      "batchMixed": "{{total}} background subtasks returned: {{done}} finished, {{unfinished}} unfinished",
+      "batchCompleted": "All {{total}} background subtasks finished",
+      "batchUnfinished": "{{total}} background subtasks did not finish",
+      "batchRestarted": "App restarted; {{total}} background subtasks were interrupted",
+      "detailId": "Subtask ID",
+      "detailModel": "Model",
+      "detailFiles": "Changed files"
     }
   },
   "crashReport": {
@@ -7912,7 +8140,298 @@
       "resultsToThreadUnsupported": "The event’s thread (not yet supported by optional cloud relay)"
     },
     "webhooksOffScheduled": "Runs on schedule only: cloud webhooks aren’t supported by optional cloud relay yet (use Pelago Local Webhook instead)",
-    "webhooksOff": "Won’t run: cloud webhooks aren’t supported by optional cloud relay yet (use Pelago Local Webhook instead)"
+    "webhooksOff": "Won’t run: cloud webhooks aren’t supported by optional cloud relay yet (use Pelago Local Webhook instead)",
+    "runFailures": {
+      "overlapRunning": "The previous run of this scheduled task is still running, so this one was skipped.",
+      "needsOwnerPausedToday": "This scheduled task is waiting on you today, so later scheduled runs were skipped.",
+      "botPausedToday": "{{bot}}'s scheduled tasks are paused for the rest of today.",
+      "dailyCostCapReached": "This scheduled task reached its daily cost cap ({{spent}} of {{limit}}), so later runs today were skipped.",
+      "runCostCapExceeded": "Stopped because spending reached the per-run cap ({{spent}} of {{limit}}).",
+      "runDurationCapExceeded": "Stopped because this run exceeded its {{minutes}}-minute limit.",
+      "guardStateUnavailable": "Skipped because Pelago could not check this task’s pause status right now.",
+      "costLedgerUnavailable": "Skipped because Pelago could not check today’s spending right now.",
+      "emergencyStop": "Paused because all automatic runs were stopped.",
+      "emergencyStopUnreadable": "Paused because Pelago could not confirm whether automatic runs are stopped."
+    },
+    "outcome": {
+      "achieved": "Employee says done",
+      "nothingToDo": "Nothing to do",
+      "needsOwner": "Needs you",
+      "notSaid": "Not reported",
+      "needsOwnerBannerTitle": "Waiting on you today",
+      "externalRelayedNeeds": "Employee relayed from external content: {{needs}}"
+    },
+    "needsOwner": {
+      "resumeAction": "Handled, continue",
+      "resumedLabel": "Resumed",
+      "resumedToast": "Resumed scheduled runs for this task.",
+      "resumeFailed": "Could not resume this scheduled task.",
+      "pauseOtherTasksToday": "Pause this employee’s other scheduled tasks today",
+      "otherTasksPausedToday": "Other tasks paused today",
+      "botPausedTodayToast": "Paused this employee’s other scheduled tasks for today. One-shot reminders due today will move to the same time tomorrow.",
+      "resumeOtherTasksToday": "Resume",
+      "botResumedTodayToast": "Resumed this employee’s other scheduled tasks."
+    },
+    "todaySummary": {
+      "heading": "Today",
+      "total": "{{count}} runs",
+      "total_one": "{{count}} run",
+      "achieved": "{{count}} employee says done",
+      "nothingToDo": "{{count}} nothing to do",
+      "needsOwner": "{{count}} needs you",
+      "failed": "{{count}} failed",
+      "notSaid": "{{count}} not reported",
+      "cost": "Cost {{cost}}"
+    },
+    "limits": {
+      "sectionTitle": "Limits",
+      "configured": "Set",
+      "noLimit": "No limit",
+      "maxRunCostLabel": "Per-run cost cap (USD)",
+      "maxRunCostHint": "Stops this run right away if spending passes this amount.",
+      "maxDailyCostLabel": "Daily cost cap (USD)",
+      "maxDailyCostHint": "Skips the rest of today’s scheduled runs after reaching this total.",
+      "ownLoginCostUnavailable": "This login method cannot calculate cost, so cost limits do not apply to it.",
+      "costUnknownShort": "Cost unknown",
+      "maxDurationLabel": "Max run time (minutes)",
+      "maxDurationHint": "Optional. Leave blank for no time limit.",
+      "preventOverlap": "Only run one at a time",
+      "preventOverlapHint": "Applies to scheduled runs only: skips the next scheduled run if the previous one is still running. Event-triggered runs still run.",
+      "invalidCost": "Enter an amount greater than 0 and up to $10,000.",
+      "invalidDuration": "Enter a whole number of minutes between 1 and 1,440.",
+      "checkValue": "Check"
+    },
+    "overlap": {
+      "dialogTitle": "This scheduled task is already running",
+      "dialogDescription": "“{{name}}” already has a run in progress. Starting another one now may repeat work or spend extra cost.",
+      "cancel": "Cancel",
+      "runAnyway": "Run another anyway"
+    },
+    "emergencyStop": {
+      "stopAllButton": "Stop all",
+      "resumeAction": "Resume",
+      "retryRead": "Retry",
+      "stopDialogTitle": "Stop all automatic runs?",
+      "stopDialogBody": "This stops scheduled tasks, event triggers, automatic workflows, scheduled briefings, and other background automation. Your own chats and tasks you hand off directly keep working, and each task keeps its own on/off setting.",
+      "alsoStopRunningLabel": "Also stop automatic runs currently in progress",
+      "stopConfirmAction": "Stop all",
+      "resumeDialogTitle": "Resume automatic runs?",
+      "resumeDialogBody": "Every task will return to its previous on/off state. Repeating schedules will wait for their next normal time and will not catch up missed runs.",
+      "heldCountSummary": "{{count}} items arrived while stopped ({{events}} events, {{once}} one-time reminders).",
+      "heldCountSummary_one": "{{count}} item arrived while stopped ({{events}} events, {{once}} one-time reminders).",
+      "heldChoiceHint": "Choose whether to catch them up one by one or skip them.",
+      "heldMoreCount": "+{{count}} more",
+      "resumeSkipHeld": "Skip them",
+      "resumeCatchUp": "Catch up one by one",
+      "replayingBanner": "Catching up held events and reminders one by one ({{count}} remaining)…",
+      "unreadableBannerTitle": "Automatic runs are stopped because the stop status could not be read",
+      "unreadableBannerFallback": "Pelago keeps automatic runs paused until the saved status can be read again.",
+      "stoppedBannerTitleWithTime": "All automatic runs stopped since {{time}}",
+      "stoppedBannerTitle": "All automatic runs are stopped",
+      "stoppedBannerHeldNote": "{{count}} held events or reminders are waiting for your decision when you resume.",
+      "stoppedBannerHeldNote_one": "{{count}} held event or reminder is waiting for your decision when you resume.",
+      "stoppedBannerBy": "Stopped by {{name}}.",
+      "stoppedBannerNote": "Your own chats and tasks you assign directly are unaffected.",
+      "stoppedReasonLine": "Reason: {{reason}}",
+      "stoppedToast": "All automatic runs are now stopped.",
+      "stopFailed": "Could not stop automatic runs.",
+      "resumedCatchUpToast": "Automatic runs resumed. Catching up {{count}} held items one by one.",
+      "resumedCatchUpToast_one": "Automatic runs resumed. Catching up {{count}} held item one by one.",
+      "resumedToast": "Automatic runs have resumed.",
+      "resumeFailed": "Could not resume automatic runs.",
+      "resumeNeedsHeldChoice": "{{count}} held events or one-time reminders are waiting ({{events}} events, {{once}} one-time reminders): {{list}}. Nothing was resumed yet — choose sequential (catch up one by one) or discard (skip them).",
+      "pendingHeldBanner": "{{count}} held events or reminders have not been caught up yet.",
+      "pendingHeldBanner_one": "{{count}} held event or reminder has not been caught up yet.",
+      "proposalCatchUpHeld": "Catch up {{count}} held items one by one",
+      "proposalSkipHeld": "Skip {{count}} held items",
+      "proposalEffectStopKeepRunning": "Stops all new scheduled tasks, event triggers, and automatic workflows. Automatic runs already in progress will finish.",
+      "proposalEffectStopAll": "Stops all scheduled tasks, event triggers, and automatic workflows, and stops automatic runs currently in progress.",
+      "proposalEffectResumeCatchUp": "Resumes automatic runs and catches up {{count}} held items one by one. Repeating schedules will not catch up missed runs.",
+      "proposalEffectResumeDiscard": "Resumes automatic runs and skips {{count}} held items. Repeating schedules will not catch up missed runs.",
+      "proposalEffectResumePlain": "Resumes automatic runs. Repeating schedules will wait for their next normal time and will not catch up missed runs."
+    },
+    "unifiedRuns": {
+      "kind": {
+        "scheduled": "Scheduled",
+        "event": "Event",
+        "workflow": "Workflow",
+        "delegation": "Delegated"
+      },
+      "outcome": {
+        "done": "Done",
+        "nothingToDo": "Nothing to do",
+        "needsOwner": "Needs you",
+        "failed": "Failed",
+        "running": "Running",
+        "unspecified": "Not reported",
+        "trial": "Trial run",
+        "stopped": "Stopped",
+        "skipped": "Did not run",
+        "waitingHandle": "Waiting on {{name}}",
+        "waitingReview": "Waiting on {{name}} to review"
+      },
+      "durationUnknown": "—",
+      "costUnknown": "Unknown",
+      "moreDeliverables": "+{{count}}",
+      "col": {
+        "what": "Item",
+        "who": "Employee",
+        "when": "Started",
+        "duration": "Duration",
+        "outcome": "Outcome",
+        "cost": "Cost",
+        "deliverables": "Files"
+      },
+      "someSourcesFailedTitle": "Some run records could not be loaded",
+      "someSourcesFailedBody": "Check the notice above to see which records could not be loaded.",
+      "noMatchingRuns": "No matching runs",
+      "noMatchingRunsHint": "Try clearing a filter or broadening the time range.",
+      "emptyDescription": "Scheduled tasks, event triggers, workflows, and delegated tasks appear here as they run.",
+      "loadMore": "Load more",
+      "time": {
+        "all": "All time",
+        "today": "Today",
+        "24h": "Last 24 hours",
+        "7d": "Last 7 days",
+        "30d": "Last 30 days"
+      },
+      "quickNeedsYou": "Needs you",
+      "quickFailed": "Failed",
+      "filter": {
+        "kind": "Type",
+        "allKinds": "All types",
+        "employee": "Employee",
+        "allEmployees": "All employees",
+        "outcome": "Outcome",
+        "allOutcomes": "All outcomes",
+        "time": "Time"
+      },
+      "clearFilters": "Clear",
+      "todayLabel": "Today",
+      "summaryTotal": "Total {{count}}",
+      "summaryDone": "Done {{count}}",
+      "summaryNeedsYou": "Needs you {{count}}",
+      "summaryFailed": "Failed {{count}}",
+      "summaryRunning": "Running {{count}}",
+      "partialFailureHeading": "Some run records could not be loaded (other records are still shown):",
+      "pausedReason": {
+        "gateEscalated": "A check did not pass and needs your decision.",
+        "humanApproval": "Waiting for your approval.",
+        "ownerPaused": "Paused by you.",
+        "interrupted": "Interrupted before finishing.",
+        "default": "Waiting for your decision."
+      },
+      "sourceLoadFailed": "Could not load {{source}} records; other records are still shown.",
+      "sourceLoadFailedDetails": "Technical details"
+    },
+    "multiSchedule": {
+      "addAnotherTime": "Add another time",
+      "removeTime": "Remove time",
+      "maxReached": "Up to {{max}} times per task.",
+      "timeSeparator": ", ",
+      "clauseSeparator": "; ",
+      "dailyTimes": "Daily {{times}}",
+      "weekdaysTimes": "Weekdays {{times}}",
+      "weeklyTimes": "{{day}} {{times}}",
+      "hourlyMinutes": "Hourly at {{minutes}}",
+      "dailyCount": "Daily, {{count}} times",
+      "weekdaysCount": "Weekdays, {{count}} times",
+      "weeklyCount": "{{day}}, {{count}} times",
+      "hourlyCount": "Hourly, {{count}} times",
+      "totalCount": "{{count}} scheduled times",
+      "showAllTimes": "Show all",
+      "hideAllTimes": "Hide"
+    },
+    "duplicates": {
+      "mergeBannerTitle": "{{count}} tasks do the same job at different times",
+      "mergeBannerBody": "Combine them into one task: {{schedule}}",
+      "mergeButton": "Merge into one",
+      "cannotMergeTitle": "{{count}} similar tasks cannot be merged automatically",
+      "reason": {
+        "cost_limits_differ": "Cost or time limits differ",
+        "results_to_differ": "Results are sent to different places",
+        "enabled_differ": "Some are active and some are paused",
+        "too_many_times": "Combined schedule would exceed 24 times",
+        "pending_trial": "One of the tasks has an unfinished trial",
+        "timezone_differ": "Timezones differ",
+        "chat_target_differ": "They run in different chats",
+        "agent_or_model_differ": "AI tool or model settings differ",
+        "project_or_workspace_differ": "Project or workspace differs",
+        "precheck_differ": "Pre-run checks differ",
+        "grace_differ": "Missed-run grace windows differ"
+      },
+      "dialogTitle": "Merge into one scheduled task?",
+      "dialogDescription": "These tasks will be combined into one. All past run history will be kept on the merged task, and you can undo this merge within 30 days.",
+      "mergedScheduleLabel": "Merged schedule",
+      "tasksIncludedLabel": "Tasks to merge",
+      "confirmMerge": "Merge into one",
+      "mergedSuccess": "Merged {{count}} tasks into one. {{runs}} past runs kept.",
+      "undoMerge": "Undo",
+      "undoneSuccess": "Merge undone. All original tasks and run histories are back.",
+      "keptNameNote": "Name kept after merge: {{name}}",
+      "keptBadge": "Name kept",
+      "detailUndoNotice": "Merged from {{count}} tasks. You can undo this merge within 30 days ({{days}} days left).",
+      "undoConfirmTitle": "Undo merge and discard later edits?",
+      "undoConfirmDescription": "This task was edited after you merged it. Undoing will restore the original tasks, drop these later edits ({{fields}}), and keep runs that happened after the merge on the main task.",
+      "confirmUndoDiscard": "Undo merge anyway",
+      "editedField": {
+        "name": "name",
+        "prompt": "instructions",
+        "schedule": "schedule times",
+        "limits": "cost or time limits",
+        "timezone": "timezone",
+        "resultsTo": "where results go",
+        "enabled": "enabled status",
+        "other": "other settings"
+      },
+      "multiGroupSummary": "{{count}} groups of tasks can be merged",
+      "viewGroups": "View",
+      "hideGroups": "Hide"
+    },
+    "trial": {
+      "tryOnceFirst": "Try once first",
+      "triedNotEnabled": "Tried, not enabled yet",
+      "tryingNow": "Trying once…",
+      "editTrialPending": "New version tried",
+      "editTrialRunning": "Trying new version…",
+      "badge": "Trial",
+      "runningNote": "Trial run in progress. It won't start on schedule until you approve it.",
+      "editRunningNote": "Trying your new edits once. The current schedule keeps running until you switch over.",
+      "readyNewTitle": "Trial finished — ready to start on schedule?",
+      "readyEditTitle": "Trial of your edits finished — switch to the new settings?",
+      "acceptNew": "Looks good, start on schedule",
+      "acceptEdit": "Looks good, switch to new version",
+      "editButton": "Edit",
+      "acceptedNewToast": "Started on schedule.",
+      "acceptedEditToast": "Switched to the new settings.",
+      "startedNewToast": "Saved, running a trial once now; it won't run on schedule until you enable it.",
+      "startedEditToast": "Started a trial with your edits. The current task keeps running as before.",
+      "acceptedBadge": "Enabled on schedule",
+      "failedNewTitle": "Trial did not succeed",
+      "failedEditTitle": "Trial of your edits did not succeed",
+      "failedReason": {
+        "failed": "The trial run failed before finishing.",
+        "timeout": "The trial timed out before finishing.",
+        "cost_cap": "The trial stopped because it reached its limit.",
+        "stopped": "The trial was stopped before finishing.",
+        "empty_reply": "The trial finished with an empty reply.",
+        "interrupted": "The app closed before the trial could finish."
+      },
+      "tryAgainButton": "Try again",
+      "enableAnywayNew": "Enable on schedule anyway",
+      "enableAnywayEdit": "Switch to new version anyway",
+      "discardNew": "Don't enable yet",
+      "discardEdit": "Keep current version",
+      "discardedNewToast": "Kept paused. You can enable it anytime.",
+      "discardedEditToast": "Kept the current settings.",
+      "restartedToast": "Started another trial run.",
+      "failedBadge": "Trial failed, not enabled",
+      "editTrialFailed": "New version trial failed"
+    },
+    "missed": {
+      "earlierAlsoMissed": "Also missed {{count}} earlier scheduled time while offline.",
+      "earlierAlsoMissedShort": "+{{count}} earlier missed"
+    }
   },
   "taskProviders": {
     "linear": {

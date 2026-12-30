@@ -30,6 +30,7 @@ import { useBotsWaitingForModel } from '../bots/use-bots-waiting-for-model'
 import { useWorkflowDrafts } from '../pelago-workflows/pelago-workflow-drafts-store'
 import { useHostBotNeedsYouMap } from '../pelago-org/pelago-team-sidebar-sorting'
 import { PelagoAskChiefBar } from './PelagoAskChiefBar'
+import { AutomationEmergencyStopBanner } from '../automations/emergency-stop/AutomationEmergencyStopBanner'
 import { PelagoBriefingScheduleDialog } from './PelagoBriefingScheduleDialog'
 import { PelagoCardsSection } from './PelagoCardsSection'
 import { PelagoConnectModelStep } from './PelagoConnectModelStep'
@@ -172,14 +173,18 @@ export function PelagoHomeBentoView(props: {
     (orgState?.pendingProposals?.length ?? 0) + (orgState?.pendingExternalCliAsks?.length ?? 0)
   )
   const restartCheckCount = (orgState?.restartCheck?.findings.length ?? 0) > 0 ? 1 : 0
+  const automationNeedsOwnerCount = orgState?.automationNeedsOwner?.length ?? 0
+  const pendingDelegationQuestionCount = orgState?.pendingDelegationQuestions?.length ?? 0
   const totalNeedsYouCount =
     pendingProposalCount +
+    pendingDelegationQuestionCount +
     attentionDelegationCount +
     hostAccessRequestCount +
     botNeedsYouCount +
     blockedCodingAgentCount +
     workflowDrafts.length +
-    restartCheckCount
+    restartCheckCount +
+    automationNeedsOwnerCount
   const hasNeedsYouInboxItems = totalNeedsYouCount > 0
   const hasOrgActivity = pendingApprovalCount > 0 || activeDelegations > 0 || hasNeedsYouInboxItems
 
@@ -243,11 +248,15 @@ export function PelagoHomeBentoView(props: {
     </>
   )
 
+  const emergencyStopBanner = (
+    <AutomationEmergencyStopBanner hostId={hostId} target={target} offline={offline} />
+  )
   const mainBody = isSereneIdle ? (
     <PelagoSereneIdleHomeView
       hostId={hostId} target={target} offline={offline} bots={bots} chiefBot={chiefBot}
       orgState={orgState} showOverview={showOverview} refreshBusy={refreshBusy}
       inboxRefreshSeq={inboxRefreshSeq} digestMenu={digestMenu} waitingForModelCount={waitingForModelCount} unfinishedWork={unfinishedWork}
+      emergencyStopBanner={emergencyStopBanner}
       starterPipelinesStrip={starterPipelinesStrip} onNavigateSection={onNavigateSection}
       onOpenModelRegistry={onOpenModelRegistry} onConnectModel={handleConnectModel} onToggleOverview={onToggleOverview}
       onRefreshAll={onRefreshAll} onRefreshOrg={onRefreshOrg}
@@ -296,8 +305,9 @@ export function PelagoHomeBentoView(props: {
     />
   )
 
+  const briefingCardIds = new Set(cards.map((c) => c.cardId))
   const sideStackProps = {
-    hostId, target, offline, bots, chiefBot, orgState,
+    hostId, target, offline, bots, chiefBot, orgState, briefingCardIds,
     refreshSeq: inboxRefreshSeq, onOpenOrg: onNavigateSection, onOpenModelRegistry
   }
   const topLeftClass = hasAnyActivity
@@ -330,6 +340,7 @@ export function PelagoHomeBentoView(props: {
         <div className="flex justify-end">{digestMenu}</div>
       )}
       <PelagoConnectModelStep waitingCount={waitingForModelCount} onConnect={handleConnectModel} />
+      {emergencyStopBanner}
       {unfinishedWork.notice}
 
       <div

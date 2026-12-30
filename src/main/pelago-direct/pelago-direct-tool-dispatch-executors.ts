@@ -8,10 +8,10 @@ import {
   isPelagoDirectDevAndArtifactToolName,
   type PelagoDirectCollabToolName
 } from './pelago-direct-collab-tool-defs'
-import { directFileToolPath, isDirectFileChangeTool } from './pelago-direct-file-write-tools'
-import { finalizeDirectUndoAndHint } from './pelago-direct-undo-tool-def'
 import { shellDefaultUntrustedLabel } from './pelago-direct-python-fs-check'
+import { finalizeSandboxedToolOutcome } from './pelago-direct-sandbox-outcome'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
+import type { OrdinaryWorkScriptPin } from './pelago-direct-ordinary-work'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import type { PelagoDirectToolName } from './pelago-direct-tool-definitions'
 import {
@@ -26,14 +26,12 @@ import {
   type PreExecutionAuditState
 } from './pelago-direct-tool-exec-gate'
 import { withApprovedSensitiveReadPath } from './pelago-direct-path-sandbox'
-import { markDirectSessionFileWritten } from './pelago-direct-tool-dispatch'
 import {
   executeDirectSandboxedTool,
   type DirectToolExecutionOutput
 } from './pelago-direct-tool-runner'
 import {
   collectApprovedSensitiveReadPaths,
-  emitSandboxedDiffJournalItem,
   executeWithDirectBackgroundPromotion,
   isBackgroundJobStoppedFailure,
   recordCollabPostExecutionAudit
@@ -119,7 +117,10 @@ export async function dispatchDirectCollabToolCall(args: {
     (ctx.hasBoundPersona &&
     (isPelagoDirectDevAndArtifactToolName(toolName) ||
       toolName === 'a2a_list_peers' ||
-      toolName === 'a2a_delegate')
+      toolName === 'a2a_delegate' ||
+      toolName === 'approval_request' ||
+      toolName === 'model_runs' ||
+      toolName === 'model_stop')
       ? (ctx.botId ?? null)
       : null)
   const runCollab = (jobSignal: AbortSignal) =>
@@ -183,6 +184,7 @@ export async function dispatchDirectSandboxedToolCall(args: {
   governancePolicy: PelagoGovernancePolicy
   pinnedVaultApproval: PinnedVaultApprovalState | null
   pinnedBrowserTarget: ControlledBrowserPinnedTargetExpectation | null
+  scriptPins?: readonly OrdinaryWorkScriptPin[]
   preAudit: PreExecutionAuditState
   emitToolRow: EmitDirectToolRowFn
 }): Promise<DirectToolDispatchOutcome> {
@@ -195,6 +197,7 @@ export async function dispatchDirectSandboxedToolCall(args: {
     governancePolicy,
     pinnedVaultApproval,
     pinnedBrowserTarget,
+    scriptPins,
     preAudit,
     emitToolRow
   } = args
@@ -213,7 +216,8 @@ export async function dispatchDirectSandboxedToolCall(args: {
       vaultSecrets: liveCtx.secrets,
       undoFileChange: liveCtx.pelagoDirectCollab?.executionGovernance?.undoFileChange,
       ...(pinnedVaultApproval ? { pinnedVaultApproval } : {}),
-      ...(pinnedBrowserTarget ? { pinnedBrowserTarget } : {})
+      ...(pinnedBrowserTarget ? { pinnedBrowserTarget } : {}),
+      ...(scriptPins?.length ? { scriptPins } : {})
     })
   const approvedSensitivePaths = collectApprovedSensitiveReadPaths(toolName, parsedArgs, liveCtx)
   const invokeSandboxed = (jobSignal: AbortSignal) => {
@@ -249,57 +253,13 @@ export async function dispatchDirectSandboxedToolCall(args: {
   if (sandboxStep.promoted) {
     return sandboxStep.outcome
   }
-  const executed = sandboxStep.result
-  if (
-    !executed.isError &&
-    isDirectFileChangeTool(toolName)
-  ) {
-    markDirectSessionFileWritten(liveCtx.sessionId)
-    const changedPath = directFileToolPath(toolName, parsedArgs)
-    if (changedPath) {
-      liveCtx.pelagoDirectCollab?.notifyWorkspaceFileChanged?.({
-        sessionId: liveCtx.sessionId,
-        path: changedPath,
-        cwd: liveCtx.launchDirectory
-      })
-    }
-  }
-  await recordPostExecutionAudit(call, parsedArgs, liveCtx, preAudit, {
-    isError: executed.isError,
-    interrupted: liveCtx.signal.aborted,
-    diffPatch: executed.diff?.patch,
-    webAuditMeta: executed.webAuditMeta,
-    vaultAuditMeta: executed.vaultAuditMeta,
-    browserAuditMeta: executed.browserAuditMeta
-  })
-  const resultText = finalizeDirectUndoAndHint(toolName, parsedArgs, executed, liveCtx, preAudit)
-  if (liveCtx.signal.aborted) {
-    emitToolRow('failed', executed.text || 'Tool call interrupted.', 'interrupted')
-    return { kind: 'interrupted' }
-  }
-  emitToolRow(
-    executed.isError ? 'failed' : 'completed',
-    resultText,
-    undefined,
-    executed.webSearchResults,
-    executed.untrustedSourceLabel
-  )
-  emitSandboxedDiffJournalItem(liveCtx, executed.diff)
-  if (executed.untrustedSourceLabel) {
-    return makeFencedUntrustedToolResultWithOverflow(
-      call,
-      executed.untrustedSourceLabel,
-      resultText,
-      executed.isError,
-      liveCtx,
-      executed.images
-    )
-  }
-  return makeDirectToolResultWithOverflow(
+  return finalizeSandboxedToolOutcome({
     call,
-    resultText,
-    executed.isError,
+    toolName,
+    parsedArgs,
     liveCtx,
-    executed.images
-  )
+    preAudit,
+    executed: sandboxStep.result,
+    emitToolRow
+  })
 }

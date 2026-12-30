@@ -8,6 +8,7 @@ import type {
 } from '../../../../../shared/automations/ownership/automation-owner-ref'
 import { automationAuthorityCatalogKey } from './automation-host-catalog-types'
 import { getAuthorityCatalogGeneration } from './automation-host-catalog-generation'
+import type { AutomationTodaySummary } from '../../../../../shared/automations/history/automation-run-outcome'
 import {
   AUTOMATION_HOST_CACHE_TTL_MS,
   AUTOMATION_HOST_RETIRED_CACHE_LIMIT,
@@ -24,6 +25,8 @@ export type AutomationHostCommitInput = {
   rows: readonly AutomationHostRow[]
   /** Authoritative orphan count when the response carried one. */
   orphanCount?: number | null
+  /** Optional authority-computed summary of today's runs. */
+  todaySummary?: AutomationTodaySummary | null
 }
 
 export type AutomationHostCacheOptions = {
@@ -85,7 +88,8 @@ function emptyRecord(ref: StableAutomationCatalogRef, catalogGeneration: number)
     catalogGeneration,
     request: null,
     error: null,
-    orphanCount: null
+    orphanCount: null,
+    todaySummary: null
   }
 }
 
@@ -199,6 +203,9 @@ export function createAutomationHostCache(
         if (input.orphanCount !== undefined && input.orphanCount !== null) {
           record.orphanCount = input.orphanCount
         }
+        if (input.todaySummary !== undefined) {
+          record.todaySummary = input.todaySummary
+        }
       }),
     // Why: a failed refresh keeps the last good rows readable and records the error beside them.
     fail: (fence, error) =>
@@ -232,6 +239,7 @@ export function createAutomationHostCache(
       record.fetchedAt = null
       record.error = null
       record.orphanCount = null
+      record.todaySummary = null
       notify()
     },
     invalidateAuthority: (authority) => {
@@ -263,6 +271,7 @@ export function createAutomationHostCache(
       record.fetchedAt = null
       record.error = null
       record.orphanCount = null
+      record.todaySummary = null
       records.delete(stableKey)
       retired.set(stableKey, record)
       // Insertion order is LRU order here: reviving re-inserts at the end.

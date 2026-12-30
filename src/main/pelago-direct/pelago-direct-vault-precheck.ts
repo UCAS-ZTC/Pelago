@@ -44,11 +44,14 @@ export function collectInternalControlLoopbackPorts(): Set<number> {
 }
 
 export async function resolveVaultCallerScope(ctx: DirectToolRunContext): Promise<VaultProxyCallerScope> {
-  if (ctx.resolveCallerVaultScope) { return ctx.resolveCallerVaultScope() }
+  if (ctx.resolveCallerVaultScope) {
+    const resolved = await ctx.resolveCallerVaultScope()
+    return ctx.sessionId && !resolved.sessionId ? { ...resolved, sessionId: ctx.sessionId } : resolved
+  }
   if (ctx.actsForOwner !== true || ctx.isStructuredWorkerSession === true) {
     return { botId: null, departmentIds: [], isLocalDesktopOwner: false }
   }
-  return { botId: ctx.botId ?? null, departmentIds: [], isLocalDesktopOwner: !ctx.botId && ctx.actsForOwner === true }
+  return { botId: ctx.botId ?? null, sessionId: ctx.sessionId, departmentIds: [], isLocalDesktopOwner: !ctx.botId && ctx.actsForOwner === true }
 }
 
 export type VaultProxyPrecheckSuccess = {

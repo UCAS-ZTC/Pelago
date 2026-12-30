@@ -1,7 +1,7 @@
 // Strict positive allowlist for single read-only shell commands under Pelago Direct governance.
+import type { RegisteredProjectScope } from '../bots/pelago-registered-project-filter'
 import { withReadableDrivePaths } from './pelago-direct-command-quotes'
 import { tokenizeStrictSingleCommand } from './pelago-direct-command-tokenizer'
-import type { DirectReadScope } from './pelago-direct-plain-read'
 import {
   allReadableGitFolders,
   inspectReadOnlyGitRepoSync,
@@ -13,6 +13,7 @@ import { isReadOnlyGitBranchArgs } from './pelago-direct-readonly-git-config'
 import {
   isAllowedExternalGitLogArgs,
   isUnsafeGitArg,
+  isUnsafeGitPathspec,
   READONLY_GIT_NEGATIVE_PATHSPECS
 } from './pelago-direct-readonly-git-rules'
 import {
@@ -28,12 +29,12 @@ import {
   buildSafeReadOnlyGitArgvFromParsed,
   safeReadOnlyGitConfigPrefix
 } from './pelago-direct-readonly-git-argv'
+import { isSafeReadOnlyGetCommand } from './pelago-direct-readonly-ps'
 
 export { READONLY_GIT_NEGATIVE_PATHSPECS, safeReadOnlyGitConfigPrefix }
 
-export type ReadOnlyShellOptions = DirectReadScope & {
+export type ReadOnlyShellOptions = RegisteredProjectScope & {
   cwd?: string
-  platform?: NodeJS.Platform
   /** Only set inside Pelago Direct execution (which neutralizes repo config via `-c` overrides). */
   skipRepoConfigCheck?: boolean
   /** Disable `git -C` (e.g. in look-around mode). */
@@ -134,13 +135,16 @@ export function parseStrictReadOnlyGitCommand(
   let matchedRoot: string | undefined
   let allowedRoots: string[] | undefined
   let repoSafety: RepoSafetyInspection | null = null
-  const second = tokens[1]!
-  if (!second.wasQuoted && second.text === '-C') {
+  if (!tokens[subIdx]!.wasQuoted && tokens[subIdx]!.text === '--no-pager') {
+    subIdx += 1
+  }
+  const second = tokens[subIdx]
+  if (second && !second.wasQuoted && second.text === '-C') {
     if (options?.allowGitDashC === false || options?.actsForOwner === false) {
       return null
     }
-    const dirTok = tokens[2]
-    if (!dirTok || tokens.length < 4) {
+    const dirTok = tokens[subIdx + 1]
+    if (!dirTok || tokens.length < subIdx + 3) {
       return null
     }
     const resolved = resolveReadOnlyGitTargetDir(dirTok.text, options ?? {}, options?.cwd)
@@ -161,7 +165,10 @@ export function parseStrictReadOnlyGitCommand(
     targetDir = resolved.targetDir
     matchedRoot = resolved.matchedRoot
     allowedRoots = resolved.allowedRoots
-    subIdx = 3
+    subIdx += 2
+    if (tokens[subIdx] && !tokens[subIdx]!.wasQuoted && tokens[subIdx]!.text === '--no-pager') {
+      subIdx += 1
+    }
   } else if (!options?.skipRepoConfigCheck && options?.launchDirectory) {
     const resolved = resolveReadOnlyGitTargetDir(undefined, options, options.cwd)
     if (resolved) {
@@ -176,6 +183,8 @@ export function parseStrictReadOnlyGitCommand(
       }
       matchedRoot = resolved.matchedRoot
       allowedRoots = resolved.allowedRoots
+    } else if (options.cwd) {
+      return null
     }
   }
 
@@ -205,6 +214,10 @@ export function parseStrictReadOnlyGitCommand(
     rest
   }
   if (!restTokens.every((t) => !isUnsafeGitArg(t.text, t.wasQuoted))) {
+    return null
+  }
+  const ddIndex = rest.indexOf('--')
+  if (ddIndex !== -1 && rest.slice(ddIndex + 1).some((arg) => isUnsafeGitPathspec(arg))) {
     return null
   }
   if (sub === 'remote') {
@@ -291,6 +304,9 @@ export function isStrictReadOnlyShellCommand(
       )
     }
   }
+  if (isSafeReadOnlyGetCommand(trimmed, options?.actsForOwner !== false)) {
+    return true
+  }
   return parseStrictReadOnlyGitCommand(trimmed, options) !== null
 }
 
@@ -306,6 +322,8 @@ export function buildSafeReadOnlyGitArgv(
     resolvedTargetDir?: string
     /** Custom `[filter "<name>"]` drivers discovered in the repo config to neutralize via `-c`. */
     disableFilters?: readonly string[]
+    /** Additional negative pathspecs (e.g. files renamed from protected secrets). */
+    extraNegativePathspecs?: readonly string[]
   }
 ): string[] | null {
   const parsed = parseStrictReadOnlyGitCommand(command, { ...options, skipRepoConfigCheck: true })

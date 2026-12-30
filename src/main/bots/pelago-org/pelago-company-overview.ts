@@ -36,6 +36,7 @@ import type {
   OverviewSpendSection
 } from './pelago-company-overview-types'
 import { collectOperatingDigestSnapshot } from './pelago-operating-digest-context'
+import { enrichDelegationsWithLiveProgress } from './pelago-delegation-live-progress'
 import { resolveHostDigestLocale } from './pelago-operating-digest-labels'
 
 export type { CollectCompanyOverviewDeps }
@@ -179,6 +180,14 @@ export async function collectCompanyOverview(
 
   const botNameById = new Map(allBots.map((b) => [b.id, b.name]))
   const pipelinesById = new Map(digestSnap.pipelines.map((p) => [p.pipelineId, p]))
+  const [enrichedDelegations, ownerQuestions] = await Promise.all([
+    enrichDelegationsWithLiveProgress(runtime, digestSnap.delegations, now, locale).catch(
+      () => digestSnap.delegations
+    ),
+    runtime.pelagoOrg
+      .listDelegationQuestions?.({ openOnly: true, ownerOnly: true, limit: 50 })
+      .catch(() => []) ?? Promise.resolve([])
+  ])
   const scope: OverviewScopeFilter = {
     isCompanyWide: isChief,
     subordinateIds,
@@ -205,12 +214,13 @@ export async function collectCompanyOverview(
         workflowDrafts,
         pipelineRuns: digestSnap.pipelineRuns,
         pipelinesById,
+        ownerQuestions,
         scope
       }),
       ...withUnread(approvalUnread, approvalsAllUnread)
     },
     delegations: {
-      ...buildDelegationsSection(digestSnap.delegations, scope),
+      ...buildDelegationsSection(enrichedDelegations, scope),
       ...withUnread(delegationsUnread ? [ul.delegations] : [], delegationsUnread)
     },
     failures24h: {

@@ -11,10 +11,16 @@ import type { ZtcCardStatus } from '../../shared/ztc-cards/ztc-card-types'
 import type { ManagerAnswer } from '../bots/pelago-org/pelago-approval-manager-answer'
 import type { CompanyToolAsker } from '../bots/pelago-company-tools/pelago-company-tool-ask'
 import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance'
-import type { PelagoDirectA2aPrecheckResult } from './pelago-direct-collab-a2a-ops'
+import type { PelagoDirectCollabExtendedServices } from './pelago-direct-collab-subordinate-types'
 import type { PelagoPipelineRunControl } from '../bots/pelago-pipelines/pelago-pipeline-bot-auth'
 import type { WorkflowDraftAnswer } from '../bots/pelago-pipelines/pelago-workflow-draft-answer'
 import type { CreateCollabPipelineInput } from './pelago-direct-collab-pipeline-create-args'
+import type { RecordCollabAutomationRunResultInput } from './pelago-direct-collab-tool-defs-automation'
+import type {
+  GetCollabRunHistoryInput,
+  SetCollabEmergencyStopInput
+} from './pelago-direct-collab-tool-defs-runs'
+import type { PelagoDirectExtraCollabServices } from './pelago-direct-collab-services-extra'
 
 export type PelagoDirectCollabCaller = {
   sessionId: string
@@ -28,7 +34,7 @@ export type PelagoDirectCollabMetricInput = {
   trend?: 'up' | 'down' | 'flat'
 }
 
-export type PelagoDirectCollabServices = {
+export type PelagoDirectCollabServices = PelagoDirectExtraCollabServices & {
   readGovernancePolicy: () => Promise<PelagoGovernancePolicy>
   readWebAccessPolicy?: (bot?: { webAccessEnabled?: boolean } | null) => Promise<PelagoWebAccessPolicy>
   executionGovernance?: PelagoDirectExecutionGovernanceBridge
@@ -37,6 +43,19 @@ export type PelagoDirectCollabServices = {
   isOwnerActingTurn?: (sessionId: string, turnId: string) => Promise<boolean>
   isActiveIsolatedPipelineSession?: (sessionId: string) => boolean
   hasActivePipelineSession?: (sessionId: string) => boolean
+  isAutomationRunSession?: (sessionId: string) => boolean
+  recordAutomationRunResult?: (
+    caller: PelagoDirectCollabCaller,
+    input: RecordCollabAutomationRunResultInput
+  ) => Promise<Record<string, unknown>>
+  getRunHistory?: (
+    caller: PelagoDirectCollabCaller,
+    input: GetCollabRunHistoryInput
+  ) => Promise<Record<string, unknown>>
+  setAutomationEmergencyStop?: (
+    caller: PelagoDirectCollabCaller,
+    input: SetCollabEmergencyStopInput
+  ) => Promise<Record<string, unknown>>
   executeOwnerPipelineSlashCommand?: (input: {
     sessionId: string
     workspaceId: string | null
@@ -103,6 +122,23 @@ export type PelagoDirectCollabServices = {
       activeOnly?: boolean
       limit?: number
     }
+  ) => Promise<Record<string, unknown>>
+  askDelegationQuestion?: (
+    caller: PelagoDirectCollabCaller,
+    input: {
+      delegationId?: string
+      questionId?: string
+      question: string
+      options?: string[]
+    }
+  ) => Promise<Record<string, unknown>>
+  answerDelegationQuestion?: (
+    caller: PelagoDirectCollabCaller,
+    input: { questionId: string; text: string }
+  ) => Promise<Record<string, unknown>>
+  recordDelegationProgress?: (
+    caller: PelagoDirectCollabCaller,
+    input: { delegationId?: string; note: string }
   ) => Promise<Record<string, unknown>>
   sendTeammateMessage?: (
     caller: PelagoDirectCollabCaller,
@@ -248,63 +284,4 @@ export type PelagoDirectCollabServices = {
       includeClaims?: boolean
     }
   ) => Promise<Record<string, unknown>>
-  precheckA2aDelegate?: (input: {
-    sessionId: string
-    peerId: string
-    skillId?: string
-    prompt: string
-    context?: Record<string, unknown>
-    vaultSecrets?: readonly string[]
-    skipRateLimitCheck?: boolean
-  }) => Promise<PelagoDirectA2aPrecheckResult>
-  listA2aPeers?: (
-    caller: PelagoDirectCollabCaller,
-    input: {
-      refreshPeerId?: string
-      interactionMode?: string
-      secrets?: readonly string[]
-    },
-    signal?: AbortSignal
-  ) => Promise<{ result: Record<string, unknown>; untrustedSourceLabel: string }>
-  delegateA2a?: (
-    caller: PelagoDirectCollabCaller,
-    input: {
-      peerId: string
-      prompt: string
-      skillId?: string
-      context?: Record<string, unknown>
-      timeoutSeconds?: number
-      secrets?: readonly string[]
-      expectedToctouAnchor?: string | null
-    },
-    signal?: AbortSignal
-  ) => Promise<{ result: Record<string, unknown>; untrustedSourceLabel: string }>
-  inspectSubordinate?: (
-    caller: PelagoDirectCollabCaller,
-    input: {
-      bot: string
-      includeMemory?: boolean
-      includeSkills?: boolean
-      skillName?: string
-      topicName?: string
-    }
-  ) => Promise<Record<string, unknown>>
-  writeSubordinate?: (
-    caller: PelagoDirectCollabCaller,
-    input: {
-      bot: string
-      target: 'soul' | 'description' | 'private_memory' | 'private_skill'
-      mode?: 'replace' | 'append'
-      content: string
-      topic?: string
-      skill?: string
-      reason?: string
-      dryRun?: boolean
-      expectedBaseSha256?: string
-    }
-  ) => Promise<Record<string, unknown>>
-  getGovernanceMatrix?: (
-    caller: PelagoDirectCollabCaller,
-    input: { bot?: string }
-  ) => Promise<Record<string, unknown>>
-}
+} & PelagoDirectCollabExtendedServices

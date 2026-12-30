@@ -1,12 +1,6 @@
-import { hostQualifiedRepoSelector } from '../../workspaces/catalog/runtime-repo-selector'
-import { parseExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { AutomationService } from '../../../automations/automation-service'
-import type {
-  Automation,
-  AutomationUpdateInput
-} from '../../../../shared/automations/automation-definition'
+import type { Automation } from '../../../../shared/automations/automation-definition'
 import type { AutomationRun } from '../../../../shared/automations/history/automation-run'
-import type { Repo } from '../../../../shared/repository/repo-types'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import type { AutomationRunEvent } from '../../../../shared/automation-event-triggers'
 import { AutomationWebhookSaves } from '../../../webhooks/automation-webhook-saves'
@@ -23,15 +17,17 @@ import type {
 import type { EventRunOptions } from '../../../automations/automation-trigger-runs'
 import { paginateAutomationRuns } from '../../../../shared/automations/history/automation-run-cursor'
 import * as BatchUpdate from './runtime-automation-batch-update'
-import type {
-  RuntimeAutomationCreateInput,
-  RuntimeAutomationUpdateInput
+import {
+  runtimeAutomationLimitFields,
+  type RuntimeAutomationCreateInput,
+  type RuntimeAutomationUpdateInput
 } from './runtime-automation-run-context'
 import type { ConnectorRefResolver } from '../../../connector-cloud/connector-ref-resolution'
 import type { Bot } from '../../../../shared/bot-types'
 import type { TriggerPeopleSearch } from '../../../automations/bot-trigger-people'
 import { NO_CLOUD_TRIGGERS } from '../../../automations/bot-trigger-people'
 import type { BotChatLookup, RuntimeAutomationTargetResolvers } from './runtime-automation-target'
+import { updateRuntimeAutomation } from './runtime-automation-update-ops'
 
 export class RuntimeAutomationController {
   /** Null until the runtime starts automations. */
@@ -186,6 +182,8 @@ export class RuntimeAutomationController {
           dtstart: input.dtstart,
           enabled: input.enabled,
           missedRunGraceMinutes: input.missedRunGraceMinutes,
+          ...runtimeAutomationLimitFields(input),
+          ...(input.trial ? { trial: input.trial } : {}),
           createdBy: input.createdBy
         },
         { destination: chosen, id, resolvedRepo: target.repo ?? undefined }
@@ -195,88 +193,12 @@ export class RuntimeAutomationController {
     })
   }
 
-  async update(
+  update(
     id: string,
     updates: RuntimeAutomationUpdateInput,
     options?: AutomationUpdatePreconditions
   ): Promise<Automation> {
-    const store = this.store
-    if (!store?.updateAutomation) {
-      throw new Error('runtime_unavailable')
-    }
-    const updateAutomation = store.updateAutomation.bind(store)
-    const current = this.show(id)
-    const [
-      { copyRuntimeAutomationPatchValues, hasRuntimeAutomationUpdateValue },
-      { assertAutomationBotAtWrite, assertThreadReplies, resolveRuntimeAutomationTarget },
-      { assertAutomationRunContextMatchesTarget },
-      { assertBotPlacesUnchanged },
-      { patchBotAutomationUpdate }
-    ] = await Promise.all([
-      import('./runtime-automation-update-value'),
-      import('./runtime-automation-target'),
-      import('./runtime-automation-run-context'),
-      import('../../../automations/bot-automation-place-refs'),
-      import('./runtime-automation-bot-update')
-    ])
-    const patch: AutomationUpdateInput = {}
-    copyRuntimeAutomationPatchValues(updates, patch)
-    const targetChanged =
-      hasRuntimeAutomationUpdateValue(updates, 'repo') ||
-      hasRuntimeAutomationUpdateValue(updates, 'workspace') ||
-      hasRuntimeAutomationUpdateValue(updates, 'workspaceMode')
-    const botChanged = hasRuntimeAutomationUpdateValue(updates, 'bot')
-    if (current.bot ? targetChanged : botChanged) {
-      throw new Error('An automation cannot move between a bot and a project.')
-    }
-    assertThreadReplies(this.takesThreadReplies, updates.bot, current)
-    if (current.bot) {
-      await patchBotAutomationUpdate(this, store, { ...current, bot: current.bot }, updates, patch)
-    }
-    let resolvedRepo: Repo | undefined
-    if (targetChanged) {
-      const target = await resolveRuntimeAutomationTarget(this.resolvers, updates, current)
-      resolvedRepo = target.repo ?? undefined
-      assertAutomationRunContextMatchesTarget(updates.runContext, target.repo)
-      if (patch.reuseSession === true && target.workspaceMode !== 'existing') {
-        throw new Error('Session reuse requires an existing workspace target.')
-      }
-      patch.projectId = target.projectId
-      patch.workspaceMode = target.workspaceMode
-      patch.workspaceId = target.workspaceId
-      if (target.workspaceMode !== 'existing') {
-        patch.reuseSession = false
-      }
-    }
-    if (
-      !targetChanged &&
-      hasRuntimeAutomationUpdateValue(updates, 'runContext') &&
-      current.projectId
-    ) {
-      const host = parseExecutionHostId(updates.runContext?.hostId ?? current.runContext?.hostId)
-      const repo = await this.resolvers.showRepo(
-        hostQualifiedRepoSelector(
-          `id:${current.projectId}`,
-          host?.kind === 'runtime' ? 'local' : host?.id
-        )
-      )
-      assertAutomationRunContextMatchesTarget(updates.runContext, repo)
-    }
-    if (!targetChanged && patch.reuseSession && current.workspaceMode !== 'existing') {
-      throw new Error('Session reuse requires an existing workspace target.')
-    }
-    const owner = current.bot ? { botId: current.bot.botId, current } : null
-    return await this.webhooks.save(owner, patch.on, async (on) => {
-      // Checked with the write, so a pass that read it earlier never overwrites a newer edit.
-      assertBotPlacesUnchanged(this.show(id), options?.unchangedSince)
-      assertAutomationBotAtWrite(store, updates.bot)
-      const automation = updateAutomation(id, on ? { ...patch, on } : patch, {
-        ...options,
-        resolvedRepo
-      })
-      await store.flushPendingOrThrowAsync?.({ drainToStableGeneration: false })
-      return automation
-    })
+    return updateRuntimeAutomation(this, this.store, this.resolvers, id, updates, options)
   }
 
   /** `update` for many automations with one store write and one flush; moves need `update`. */
@@ -297,7 +219,11 @@ export class RuntimeAutomationController {
     return { removed: true, id }
   }
 
-  async runNow(id: string, expectedOwner?: AutomationOwnerPrecondition): Promise<AutomationRun> {
+  async runNow(
+    id: string,
+    expectedOwner?: AutomationOwnerPrecondition,
+    options?: { allowOverlap?: boolean }
+  ): Promise<AutomationRun> {
     if (!this.service) {
       throw new Error('runtime_unavailable')
     }
@@ -306,8 +232,47 @@ export class RuntimeAutomationController {
     return await runAutomationNowFenced({
       automationId: id,
       service: this.service,
-      fence: () => this.assertOwner(id, expectedOwner, 'execute')
+      fence: () => this.assertOwner(id, expectedOwner, 'execute'),
+      ...(options?.allowOverlap ? { allowOverlap: true } : {})
     })
+  }
+
+  async runTrial(
+    id: string,
+    expectedOwner?: AutomationOwnerPrecondition,
+    options?: { trialKind?: 'new' | 'edit' }
+  ): Promise<AutomationRun> {
+    if (!this.service) {
+      throw new Error('runtime_unavailable')
+    }
+    this.assertOwner(id, expectedOwner, 'execute')
+    return await this.service.runTrial(id, options)
+  }
+
+  async merge(input: {
+    primaryId: string
+    duplicateIds: readonly string[]
+    combinedRrule?: string
+  }) {
+    if (!this.store?.mergeAutomations) {
+      throw new Error('runtime_unavailable')
+    }
+    const result = this.store.mergeAutomations(input)
+    await this.store.flushPendingOrThrowAsync?.({ drainToStableGeneration: false })
+    return result
+  }
+
+  async undoMerge(
+    input:
+      | string
+      | { mergeId?: string; automationId?: string; confirmDiscardEdits?: boolean }
+  ) {
+    if (!this.store?.undoMergeAutomations) {
+      throw new Error('runtime_unavailable')
+    }
+    const result = this.store.undoMergeAutomations(input)
+    await this.store.flushPendingOrThrowAsync?.({ drainToStableGeneration: false })
+    return result
   }
 
   async runForEvent(id: string, event: AutomationRunEvent, gate?: EventRunOptions) {

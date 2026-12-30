@@ -184,6 +184,13 @@ export const BOT_TWO_WORD_COLLAB_SPECS: ReadonlyMap<string, CollabSpecEntry> = n
       key: 'bot skill-write',
       flags: spec('bot skill text text-file reason', 'dry-run')
     }
+  ],
+  [
+    'suggest',
+    {
+      key: 'bot suggest',
+      flags: spec('title why ask link')
+    }
   ]
 ])
 

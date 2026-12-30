@@ -41,6 +41,30 @@ export function isRuntimeScopeForbiddenError(error: unknown): boolean {
   return error instanceof RuntimeRpcCallError && error.code === 'forbidden'
 }
 
+/** Matches structured RPC errors across local IPC, remote WebSocket, and wrapped message suffixes. */
+export function hasRuntimeRpcErrorCode(error: unknown, code: string): boolean {
+  if (error instanceof RuntimeRpcCallError) {
+    const data = error.response.error.data
+    return (
+      error.code === code ||
+      error.message.includes(code) ||
+      (typeof data === 'object' &&
+        data !== null &&
+        (data as { code?: unknown }).code === code)
+    )
+  }
+  if (typeof error === 'object' && error !== null) {
+    const rec = error as { code?: unknown; message?: unknown; data?: { code?: unknown } }
+    if (rec.code === code || rec.data?.code === code) {
+      return true
+    }
+    if (typeof rec.message === 'string' && rec.message.includes(code)) {
+      return true
+    }
+  }
+  return error instanceof Error && error.message.includes(code)
+}
+
 export function isScreenAskConflictRpcError(error: unknown): boolean {
   if (error instanceof RuntimeRpcCallError) {
     const data = error.response.error.data

@@ -10,8 +10,15 @@ import type { QueuedMessageRow } from '../../native-chat/agent-session-journal/q
 import { canonicalOrcaSessionId } from '../../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
 import { mintAgentSessionOperationId } from '../../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import type { StructuredSessionTurnOutcome } from '../../runtime/orchestration/turn-delivery/send-agent-turn'
+import {
+  currentRecordedTurnOfSession,
+  didDelegationReadExternalContent,
+  hasTurnReadExternalContent,
+  markNextTurnReadExternalContent
+} from '../../pelago-direct/pelago-direct-turn-external-reads'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoSuperiorWakeKind } from './pelago-delegation-prompts'
+import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 
 /** Both immediate sends (unless rejected) and busy-session queued turns count as delivered. */
 export function isDeliveredTurnAccepted(outcome: StructuredSessionTurnOutcome): boolean {
@@ -90,7 +97,11 @@ export function isQueuedWakeForDelegation(row: QueuedMessageRow, delegationId: s
     text.includes(`[Pelago Review Reminder \u00b7 `) ||
     text.includes(`[Pelago Review Escalation \u00b7 `) ||
     text.includes(`[Pelago Batch Incomplete \u00b7 `) ||
-    text.includes(`[Pelago Escalation (`)
+    text.includes(`[Pelago Escalation (`) ||
+    text.includes(`[Pelago Delegation Question`) ||
+    text.includes(`[Pelago Delegation Answer`) ||
+    text.includes(`[Pelago Issuer Question`) ||
+    text.includes(`[Pelago Assignee Reply`)
   )
 }
 
@@ -179,4 +190,51 @@ export async function withdrawQueuedDelegationWakesForBot(
     }
   }
   return removed
+}
+
+/** True when any listed delegation (or its live subordinate session) read external web or email content. */
+export function delegationsReadExternalContent(
+  delegations: readonly (Pick<PelagoDelegationRecord, 'delegationId' | 'assigneeSessionId'> | null | undefined)[],
+  extraSessionId?: string | null
+): boolean {
+  if (extraSessionId && hasTurnReadExternalContent(extraSessionId)) {
+    return true
+  }
+  return delegations.some(
+    (entry) =>
+      Boolean(entry) &&
+      (didDelegationReadExternalContent(entry!.delegationId) ||
+        Boolean(entry!.assigneeSessionId && hasTurnReadExternalContent(entry!.assigneeSessionId)))
+  )
+}
+
+/** Sends a delegation wake and carries external-content taint onto the superior's woken turn. */
+export async function sendDelegationWakeWithExternalTaint(
+  deps: Pick<PelagoSupervisorDeps, 'sendToBotSession'>,
+  targetBot: Bot,
+  targetSessionId: string | null,
+  prompt: string,
+  routing: { messageId?: string } | undefined,
+  delegations: readonly (Pick<PelagoDelegationRecord, 'delegationId' | 'assigneeSessionId'> | null | undefined)[],
+  extraSessionId?: string | null
+): Promise<string | void> {
+  const readExternalContent = delegationsReadExternalContent(delegations, extraSessionId)
+  const fallbackSessionId = targetSessionId ?? targetBot.chatSessionId ?? null
+  const priorTurnId =
+    readExternalContent && fallbackSessionId
+      ? currentRecordedTurnOfSession(fallbackSessionId)
+      : null
+  const mergedRouting =
+    routing || readExternalContent
+      ? { ...routing, ...(readExternalContent ? { readExternalContent: true } : {}) }
+      : undefined
+  const delivered = await deps.sendToBotSession(targetBot, targetSessionId, prompt, mergedRouting)
+  if (readExternalContent) {
+    const effectiveSessionId =
+      (typeof delivered === 'string' && delivered.trim()) || fallbackSessionId
+    if (effectiveSessionId) {
+      markNextTurnReadExternalContent(effectiveSessionId, { priorTurnId })
+    }
+  }
+  return delivered
 }

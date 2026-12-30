@@ -1,10 +1,14 @@
 // One scheduler tick: each automation whose time came, a wait at its deadline or expiry included.
 import type { Automation } from '../../shared/automations/automation-definition'
+import { deferOnceByOneDay } from '../../shared/automations/automation-limits'
 import { onceClaimed, onceDueAt, onceRunFinished } from '../../shared/automation-once'
 import { AutomationDispatchCancelledError } from './dispatch/automation-dispatch-cancelled-error'
 import { holdsForCatchUpSpacing } from './dispatch/catch-up-spacing'
 import { recordUnevaluableAutomation } from './dispatch/dispatch-refusal'
-import { runScheduledOccurrence, type AutomationTriggerRunContext } from './automation-trigger-runs'
+import {
+  runScheduledOccurrence,
+  type AutomationTriggerRunContext
+} from './automation-trigger-runs'
 
 /** Runs what is due, in list order; a malformed one never stops the rest. */
 export async function runDueAutomations(input: {
@@ -111,11 +115,39 @@ export async function runOnceDue(
       await ctx.once?.expire(automation)
       return null
     }
+    // Overdue one-shot reminders held from an emergency stop must only fire one by one through sequential replay.
+    if (ctx.isOnceHeldForSequentialReplay && (await ctx.isOnceHeldForSequentialReplay(automation.id))) {
+      return null
+    }
     const target = ctx.resolveTarget(automation)
     const refusal = await ctx.describeRefusal(target)
     // A refused deadline run claims nothing, so the next tick tries again.
     if (refusal && (await ctx.runs.repeatSkip(automationId, refusal.error, dueAt))) {
       return null
+    }
+    if (!refusal && ctx.checkScheduledGuards) {
+      // Overlap & needs_owner do not apply to one-shot tasks; bot pause / daily cap postpone by +1 day
+      // instead of writing a final skipped_unavailable row that would delete the reminder.
+      // Global emergency stop holds the reminder untouched and records it in deferred events for resume.
+      const guardFailure = await ctx.checkScheduledGuards(automation, now, undefined, 'once')
+      if (guardFailure) {
+        if (
+          guardFailure.errorCode === 'emergencyStop' ||
+          guardFailure.errorCode === 'emergencyStopUnreadable'
+        ) {
+          await ctx.enqueueDeferredOnce?.(automation, dueAt)
+          return null
+        }
+        if (
+          (guardFailure.errorCode === 'botPausedToday' ||
+            guardFailure.errorCode === 'dailyCostCapReached') &&
+          automation.once?.by !== undefined
+        ) {
+          const nextBy = deferOnceByOneDay(automation.once.by, automation.timezone)
+          await ctx.postponeOnce?.(automation, nextBy)
+        }
+        return null
+      }
     }
     const run = await ctx.runs.createRun(automation, dueAt, 'scheduled')
     return { automation, run, target }

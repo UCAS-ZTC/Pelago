@@ -4,20 +4,80 @@ import { hasAutomationSchedule } from '../../../../../shared/automation-event-tr
 import { translate } from '@/i18n/i18n'
 import { getAutomationRunRepoId } from '../../../../../shared/automations/history/automation-run-identity'
 import {
+  isMultiAutomationSchedule,
+  splitAutomationScheduleRules
+} from '../../../../../shared/automations/scheduling/automation-schedule-multi'
+import {
   isRunnableAutomationSchedule,
   isValidAutomationSchedule,
   tryParseAutomationRrule
 } from '../../../../../shared/automations/scheduling/automation-schedule-parsing'
-import type { AutomationDraft } from './AutomationEditorDialog'
+import { describeAutomationSchedule } from '../../../../../shared/automations/scheduling/automation-schedules'
+import type { AutomationDraft, AutomationScheduleEntryDraft } from './AutomationEditorDialog'
 import { AUTOMATION_DEFAULT_TIME, formatTimeInput } from './automation-draft-model'
+import { buildAutomationLimitsDraft } from './automation-limits-draft'
 import { getAutomationSetupDecisionDraftValue } from './automation-setup-decision'
 
-export function buildAutomationEditDraft(automation: Automation): AutomationDraft {
+function scheduleRuleToEntryDraft(rule: string): AutomationScheduleEntryDraft {
+  const parsed = tryParseAutomationRrule(rule)
+  if (parsed) {
+    return {
+      preset: parsed.preset,
+      time: formatTimeInput(parsed.hour, parsed.minute),
+      dayOfWeek: String(parsed.dayOfWeek),
+      customSchedule: ''
+    }
+  }
+  const descriptor = describeAutomationSchedule(rule)
+  if (descriptor.kind === 'daily' || descriptor.kind === 'weekdays') {
+    return {
+      preset: descriptor.kind,
+      time: formatTimeInput(descriptor.hour, descriptor.minute),
+      dayOfWeek: '1',
+      customSchedule: ''
+    }
+  }
+  if (descriptor.kind === 'weekly') {
+    return {
+      preset: 'weekly',
+      time: formatTimeInput(descriptor.hour, descriptor.minute),
+      dayOfWeek: String(descriptor.dayOfWeek),
+      customSchedule: ''
+    }
+  }
+  if (descriptor.kind === 'hourly') {
+    return {
+      preset: 'hourly',
+      time: formatTimeInput(0, descriptor.minute),
+      dayOfWeek: '1',
+      customSchedule: ''
+    }
+  }
+  return {
+    preset: 'custom',
+    time: AUTOMATION_DEFAULT_TIME,
+    dayOfWeek: '1',
+    customSchedule: rule
+  }
+}
+
+export function buildAutomationEditDraft(rawAutomation: Automation): AutomationDraft {
+  // When editing a task with a staged edit-trial, prefill the staged changes so "Edit" refines them.
+  const automation: Automation =
+    rawAutomation.trial?.kind === 'edit' && rawAutomation.trial.pendingChanges
+      ? { ...rawAutomation, ...rawAutomation.trial.pendingChanges }
+      : rawAutomation
   const setup = automationCanonicalLaunchSetup(automation)
   // An events-only automation's sentinel schedule is no cadence: picking one starts from a new one's.
   const scheduled = hasAutomationSchedule(automation)
-  const schedule = scheduled ? tryParseAutomationRrule(automation.rrule) : null
-  const hasCustomSchedule = scheduled && !schedule && isRunnableAutomationSchedule(automation.rrule)
+  const isMulti = scheduled && isMultiAutomationSchedule(automation.rrule)
+  const multiEntries = isMulti
+    ? splitAutomationScheduleRules(automation.rrule).map(scheduleRuleToEntryDraft)
+    : []
+  const primaryMulti = multiEntries[0]
+  const schedule = scheduled && !isMulti ? tryParseAutomationRrule(automation.rrule) : null
+  const hasCustomSchedule =
+    scheduled && !isMulti && !schedule && isRunnableAutomationSchedule(automation.rrule)
   return {
     name: automation.name,
     prompt: automation.prompt,
@@ -40,10 +100,13 @@ export function buildAutomationEditDraft(automation: Automation): AutomationDraf
     reuseSession: automation.workspaceMode === 'existing' && automation.reuseSession,
     precheckCommand: automation.precheck?.command ?? '',
     precheckTimeoutSeconds: String(automation.precheck?.timeoutSeconds ?? 60),
-    preset: schedule?.preset ?? (hasCustomSchedule ? 'custom' : 'weekdays'),
-    time: schedule ? formatTimeInput(schedule.hour, schedule.minute) : AUTOMATION_DEFAULT_TIME,
-    dayOfWeek: String(schedule?.dayOfWeek ?? 1),
-    customSchedule: hasCustomSchedule ? automation.rrule : '',
+    preset: primaryMulti?.preset ?? schedule?.preset ?? (hasCustomSchedule ? 'custom' : 'weekdays'),
+    time:
+      primaryMulti?.time ??
+      (schedule ? formatTimeInput(schedule.hour, schedule.minute) : AUTOMATION_DEFAULT_TIME),
+    dayOfWeek: primaryMulti?.dayOfWeek ?? String(schedule?.dayOfWeek ?? 1),
+    customSchedule: primaryMulti?.customSchedule ?? (hasCustomSchedule ? automation.rrule : ''),
+    extraScheduleEntries: multiEntries.slice(1),
     savedSchedule: scheduled ? automation.rrule : null,
     missedRunGraceMinutes: String(automation.missedRunGraceMinutes),
     ...(automation.bot
@@ -56,9 +119,13 @@ export function buildAutomationEditDraft(automation: Automation): AutomationDraf
         }
       : {}),
     eventsOnly: !scheduled,
+    ...buildAutomationLimitsDraft(automation),
     // Why: a preset with a dropped part (e.g. INTERVAL=2) opens as the cadence that runs, but still warns (#45519).
     scheduleWarning:
-      !scheduled || hasCustomSchedule || (schedule && isValidAutomationSchedule(automation.rrule))
+      !scheduled ||
+      isMulti ||
+      hasCustomSchedule ||
+      (schedule && isValidAutomationSchedule(automation.rrule))
         ? null
         : translate(
             'auto.components.automations.editDraft.unsupportedSchedule',

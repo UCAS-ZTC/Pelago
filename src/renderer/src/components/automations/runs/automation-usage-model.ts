@@ -35,12 +35,39 @@ export function formatAutomationCost(
   return `$${value.toFixed(2)}`
 }
 
+export function formatOwnLoginCostNotice(t: Translate = translate): string {
+  return t(
+    'automations.limits.ownLoginCostUnavailable',
+    'This login method cannot calculate cost, so cost limits do not apply to it.'
+  )
+}
+
+export function formatOwnLoginCostShort(t: Translate = translate): string {
+  return t('automations.limits.costUnknownShort', 'Cost unknown')
+}
+
+export function formatAutomationRunSpendText(
+  usage: Pick<AutomationRunUsage, 'status' | 'estimatedCostUsd' | 'unavailableReason'> | null | undefined,
+  t: Translate = translate
+): string {
+  if (usage?.status === 'known' && usage.estimatedCostUsd != null) {
+    return formatAutomationCost(usage.estimatedCostUsd, t)
+  }
+  if (usage?.unavailableReason === 'engine_own_login') {
+    return formatOwnLoginCostShort(t)
+  }
+  return formatAutomationCost(null, t)
+}
+
 export function getAutomationUsageStatusLabel(
   usage: AutomationRunUsage | null | undefined,
   t: Translate = translate,
   intlLocale?: string
 ): string {
   if (!usage || usage.status === 'unavailable') {
+    if (usage?.unavailableReason === 'engine_own_login') {
+      return formatOwnLoginCostNotice(t)
+    }
     // Older runs stored an English note for this; that the run did not finish is said beside it already.
     const stored = usage?.unavailableReason === 'run_not_finished' ? null : usage?.unavailableMessage
     return (

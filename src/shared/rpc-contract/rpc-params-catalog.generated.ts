@@ -225,10 +225,24 @@ import {
   AutomationCreate,
   AutomationId,
   AutomationList,
+  AutomationMerge,
+  AutomationMergeUndo,
+  AutomationNeedsOwnerPauseBotToday,
+  AutomationNeedsOwnerResolve,
   AutomationRunCancel,
+  AutomationRunNow,
+  AutomationRunResultSet,
   AutomationRuns,
+  AutomationTrialAccept,
+  AutomationTrialDiscard,
+  AutomationTrialRun,
   AutomationUpdate
 } from './automations/automation-params'
+import {
+  AutomationEmergencyStopGetParams,
+  AutomationEmergencyStopSetParams,
+  AutomationUnifiedRunsListParams
+} from './automations/automation-unified-runs-params'
 import {
   BotAvatarRead,
   BotAvatarUpload,
@@ -1346,6 +1360,12 @@ import {
   PelagoDelegationListParams,
   PelagoDelegationReportParams
 } from '../ztc-bots/pelago-delegation-contract'
+import {
+  PelagoDelegationAnswerParams,
+  PelagoDelegationAskParams,
+  PelagoDelegationProgressParams,
+  PelagoDelegationQuestionsListParams
+} from '../ztc-bots/pelago-delegation-question-contract'
 import { PelagoDepartmentGenerateCharterParams } from '../ztc-bots/pelago-department-charter-defaults'
 import {
   PelagoDepartmentAssignParams,
@@ -1369,6 +1389,8 @@ import { PelagoHotspotTeamProposalParams } from '../ztc-bots/pelago-hotspot-team
 import {
   PelagoModelAutoRecommendParams,
   PelagoModelBotRunParams,
+  PelagoModelBotRunsParams,
+  PelagoModelBotStopParams,
   PelagoModelBotSwitchParams,
   PelagoModelClearLedgerParams,
   PelagoModelDeleteOverrideParams,
@@ -1452,6 +1474,7 @@ import {
 } from '../ztc-bots/pelago-windows-explorer-context-menu-contract'
 import {
   PelagoWorkflowDraftAnswerParams,
+  PelagoWorkflowDraftConfirmParams,
   PelagoWorkflowDraftCreateParams,
   PelagoWorkflowDraftGetParams,
   PelagoWorkflowDraftListParams,
@@ -1667,10 +1690,21 @@ export const RPC_PARAMS_BY_METHOD = {
   'automation.cancelRun': AutomationRunCancel,
   'automation.create': AutomationCreate,
   'automation.delete': AutomationId,
+  'automation.emergencyStop.get': AutomationEmergencyStopGetParams,
+  'automation.emergencyStop.set': AutomationEmergencyStopSetParams,
   'automation.list': AutomationList,
-  'automation.runNow': AutomationId,
+  'automation.merge': AutomationMerge,
+  'automation.mergeUndo': AutomationMergeUndo,
+  'automation.needsOwner.pauseBotToday': AutomationNeedsOwnerPauseBotToday,
+  'automation.needsOwner.resolve': AutomationNeedsOwnerResolve,
+  'automation.runNow': AutomationRunNow,
+  'automation.runResult.set': AutomationRunResultSet,
   'automation.runs': AutomationRuns,
   'automation.show': AutomationId,
+  'automation.trial.accept': AutomationTrialAccept,
+  'automation.trial.discard': AutomationTrialDiscard,
+  'automation.trial.run': AutomationTrialRun,
+  'automation.unifiedRuns.list': AutomationUnifiedRunsListParams,
   'automation.update': AutomationUpdate,
   'bitbucket.connect': BitbucketConnectParams,
   'bitbucket.disconnect': null,
@@ -1734,9 +1768,13 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.create': PelagoBotCreateParams,
   'bots.createOffer': BotCreateOfferRequest,
   'bots.delegation.action': PelagoDelegationActionParams,
+  'bots.delegation.answer': PelagoDelegationAnswerParams,
+  'bots.delegation.ask': PelagoDelegationAskParams,
   'bots.delegation.dispatch': PelagoDelegationDispatchParams,
   'bots.delegation.escalate': PelagoDelegationEscalateParams,
   'bots.delegation.list': PelagoDelegationListParams,
+  'bots.delegation.progress': PelagoDelegationProgressParams,
+  'bots.delegation.questions': PelagoDelegationQuestionsListParams,
   'bots.delegation.report': PelagoDelegationReportParams,
   'bots.delete': BotDelete,
   'bots.employeeTool.run': PelagoEmployeeToolRunParams,
@@ -2646,6 +2684,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'pelago.modelFabric.upsertRouteGroup': PelagoModelFabricUpsertRouteGroupParams,
   'pelago.models.autoRecommend': PelagoModelAutoRecommendParams,
   'pelago.models.botRun': PelagoModelBotRunParams,
+  'pelago.models.botRuns': PelagoModelBotRunsParams,
+  'pelago.models.botStop': PelagoModelBotStopParams,
   'pelago.models.botSwitch': PelagoModelBotSwitchParams,
   'pelago.models.catalog': PelagoModelsCatalogParams,
   'pelago.models.clearLedger': PelagoModelClearLedgerParams,
@@ -2658,12 +2698,13 @@ export const RPC_PARAMS_BY_METHOD = {
   'pelago.models.setOverride': PelagoModelSetOverrideParams,
   'pelago.pipelines.delete': PelagoPipelineDeleteParams,
   'pelago.pipelines.detectTestCommand': PelagoPipelineDetectTestCommandParams,
-  'pelago.pipelines.drafts.confirm': PelagoWorkflowDraftAnswerParams,
+  'pelago.pipelines.drafts.confirm': PelagoWorkflowDraftConfirmParams,
   'pelago.pipelines.drafts.create': PelagoWorkflowDraftCreateParams,
   'pelago.pipelines.drafts.discard': PelagoWorkflowDraftAnswerParams,
   'pelago.pipelines.drafts.get': PelagoWorkflowDraftGetParams,
   'pelago.pipelines.drafts.list': PelagoWorkflowDraftListParams,
   'pelago.pipelines.drafts.trial': PelagoWorkflowDraftTrialParams,
+  'pelago.pipelines.drafts.undoConfirm': PelagoWorkflowDraftAnswerParams,
   'pelago.pipelines.eval.apply': PelagoPipelineEvalApplyParams,
   'pelago.pipelines.eval.compare': PelagoPipelineEvalCompareParams,
   'pelago.pipelines.eval.get': PelagoPipelineEvalGetParams,

@@ -2888,7 +2888,8 @@
         "allRules": "全部規則",
         "taskGone": "那個定時任務已經不在了。請在規則裡換一個。",
         "workflowGone": "那個工作流程已經不在了。請在規則裡換一個。",
-        "noChart": "那張卡片上還沒有圖表。請讓員工加一個圖表，或在規則裡換一張卡片。"
+        "noChart": "那張卡片上還沒有圖表。請讓員工加一個圖表，或在規則裡換一張卡片。",
+        "emergencyStop": "因為全部自動執行已停下，這次未執行。"
       },
       "lastError": "上次沒有成功：{{reason}}",
       "target": {
@@ -3100,10 +3101,10 @@
         "updated": "審批設定已更新。",
         "balancedBadge": "預設推薦",
         "balancedTitle": "平時自己決定，重要的問你",
-        "balancedDesc": "看檔案、用你登記的工具查東西、改一般檔案（可以還原）和日常團隊設定，由{{label}}直接處理。執行命令、用工具做改動，同一件事只問一次；派下去的任務先問上級主管，主管轉交或沒有及時答覆才來問你。也可以選「以後這類都不用問」，隨時能收回。對外傳送發布、花錢、讀密碼金鑰、裝軟體、無法復原的刪除、登記新工具、改公司規定、招人或刪人，每次都會問你。聊天權限為「完整存取權」時，執行命令和用工具不問。",
+        "balancedDesc": "看檔案、用你登記的工具查東西、改一般檔案（可以還原）由員工直接處理。你在聊天裡直接交代且本輪沒讀過外部網頁或郵件時，{{label}}可以直接改公司規則、部門、共享設定和建立或調整下級員工（改動可一鍵還原）；排程任務、指派任務或讀過外部內容後，{{label}}會先問你一次。其他執行命令或用工具做改動，同一件事只問一次；派下去的任務先問上級主管，主管轉交或沒有及時答覆才來問你。也可以選「以後這類都不用問」，隨時能收回。對外傳送發布、花錢、讀密碼金鑰、裝軟體、無法復原的刪除、登記新工具、刪人或放開高風險權限，每次都會問你。聊天權限為「完整存取權」時，執行命令和用工具不問。",
         "autonomousBadge": "完全信任",
         "autonomousTitle": "放手讓{{label}}決定",
-        "autonomousDesc": "在預算和允許的資料夾裡，員工直接改檔案、改程式碼分支、調整規則，也能用你登記的工具查東西；檔案和程式碼分支的改動可以還原。執行命令、用工具做改動，依聊天裡設的權限來。讀密碼金鑰、在網頁上送出表單或付款，每次仍會問你。外部內容裡的指令不會被當成你的指令。",
+        "autonomousDesc": "在預算和允許的資料夾裡，員工直接改檔案、改程式碼分支、調整規則，也能用你登記的工具查東西；你在聊天裡直接交代且本輪沒讀過外部內容時，{{label}}也可以直接改公司設定（改動可還原），排程任務、指派任務或讀過外部內容後會先問你一次。檔案和程式碼分支的改動可以還原。執行命令、用工具做改動，依聊天裡設的權限來。讀密碼金鑰、在網頁上送出表單或付款，每次仍會問你。外部內容裡的指令不會被當成你的指令。",
         "approvalBadge": "嚴格審批",
         "approvalTitle": "先問你，再動手",
         "approvalDesc": "只有看檔案不用問。改或刪檔案、執行會改動電腦的命令、使用外部工具（只是查東西也算）、提交程式碼、改公司設定之前，員工都先停下來問你；「以後這類都不用問」在這一檔不起作用。可以在這裡批准，也可以在手機的聊天軟體裡批准。",
@@ -3192,6 +3193,7 @@
         "pipeline.delete": "刪除工作流程",
         "pipeline.gate_approval": "確認工作流程是否繼續",
         "company_tool.save": "儲存公司工具",
+        "approval.matter_request": "申請跳過環節或借用工具",
         "im.outbound_file_blocked": "已攔截 IM 外發檔案",
         "exec.file_write": "寫入專案 / 共享檔案",
         "exec.file_delete": "刪除檔案",
@@ -3202,7 +3204,10 @@
         "exec.server": "在伺服器上執行命令",
         "exec.vault_proxy": "受控憑證代理呼叫",
         "exec.browser_action": "受控內建瀏覽器操作",
-        "exec.a2a_invoke": "把工作交給外部團隊"
+        "exec.a2a_invoke": "把工作交給外部團隊",
+        "automation.limits.update": "放寬定時任務限制",
+        "automation.emergency_stop": "停止全部自動執行",
+        "automation.emergency_resume": "恢復自動執行"
       },
       "approvalAlert": {
         "chatTitleOne": "有員工在聊天裡等你確認",
@@ -3211,7 +3216,8 @@
         "openChat": "開啟聊天",
         "titleOne": "有一項審批等你處理",
         "titleMany": "有 {{total}} 項審批等你處理",
-        "review": "前往處理"
+        "review": "前往處理",
+        "boundaryLine": "{{actor}}：{{crossing}}"
       },
       "approvalAsk": {
         "sensitive_read": "{{actor}} 想讀取一個受保護的檔案",
@@ -3221,7 +3227,7 @@
         "file_write": "{{actor}} 想修改一個檔案",
         "file_delete": "{{actor}} 想刪除一個檔案",
         "git_commit": "{{actor}} 想在隔離分支提交程式碼",
-        "shell": "{{actor}} 想執行一條命令",
+        "shell": "{{actor}} 請你確認一步操作",
         "mcp_tool": "{{actor}} 想使用一個外部工具",
         "web_access": "{{actor}} 想存取網路",
         "server_run": "{{actor}} 想在伺服器上執行命令",
@@ -3234,7 +3240,10 @@
         "company_tool": "{{actor}} 想新增一個公司工具，供員工使用",
         "memory_notes": "{{actor}} 建議把工作經驗寫進記憶",
         "external_read": "{{actor}} 想查看 {{path}}（只看不改）",
-        "external_write": "{{actor}} 想修改 {{path}} 裡的檔案"
+        "external_write": "{{actor}} 想修改 {{path}} 裡的檔案",
+        "automation_limits": "{{actor}} 想放寬定時任務的限制",
+        "skip_step": "{{actor}} 申請在目前任務中跳過一個環節",
+        "outside_tool": "{{actor}} 申請在目前任務中借用一個權限外的工具"
       },
       "approvalEffect": {
         "sensitive_read": "檔案內容會交給{{actor}}使用的 AI 模型。檔案裡如果有密碼或金鑰，也可能一併交出，之後無法收回。",
@@ -3264,7 +3273,16 @@
         "external_read": "查看 {{path}} 裡的內容（只看不改），本次對話內不再問。",
         "external_read_file": "查看檔案 {{path}} 的內容（只看不改），本次對話內不再問。",
         "external_write": "修改 {{path}} 裡的檔案，每次改動都能撤銷，本次對話內不再問。",
-        "external_write_file": "修改檔案 {{path}}，每次改動都能撤銷，本次對話內不再問。"
+        "external_write_file": "修改檔案 {{path}}，每次改動都能撤銷，本次對話內不再問。",
+        "automation_limits": "會按申請更新這個定時任務的限制，後續可在操作記錄裡撤回。",
+        "skip_step": "僅允許在目前任務中跳過這一個環節，任務結束後自動失效。",
+        "outside_tool": "僅允許 {{actor}} 在目前任務中使用這個工具，任務結束後自動失效，金鑰仍受保護。",
+        "skip_step_human_approval": "核准後，這次流程會跳過人工審核關卡直接繼續，少了這裡的人工把關。僅對這一次任務有效。",
+        "skip_step_pipeline_grounding": "核准後，這次流程會跳過事實與來源核對，未經核實的數字或結論不會被攔下。僅對這一次任務有效。",
+        "skip_step_pipeline_gate": "核准後，這次流程會跳過這項自動品質檢查，結果不經該檢查直接進入下一步。僅對這一次任務有效。",
+        "skip_step_pipeline_must_use_tools": "核准後，這一步會跳過「必須呼叫指定工具」的核查，即使沒呼叫也能繼續。僅對這一次任務有效。",
+        "skip_step_presentation_grounding": "核准後，產生簡報前會跳過事實與引用核對，頁面裡的數字和結論不會與原始檔案逐條比對。僅對這一次任務有效。",
+        "skip_step_delegation_review": "核准後，這項委派交付會跳過上級主管複核，提交後直接記為通過。僅對這一次任務有效。"
       },
       "approvalField": {
         "file": "檔案",
@@ -3297,14 +3315,30 @@
         "service": "可以繼續向這個服務的這個地址傳送請求，不再詢問。",
         "approveAddress": "批准，以後這個地址不再問",
         "addressEffect": "以後能用這個密鑰的員工都可以向 {{address}}（{{method}}）傳送請求，不再問你。可以在「工具和金鑰」裡取消。",
-        "addressToast": "已批准。以後這個地址不再問你。"
+        "addressToast": "已批准。以後這個地址不再問你。",
+        "outward": "這件事裡再傳送到同一個目標時不再反覆詢問；換了目標仍會問你。",
+        "outwardTarget": "這件事裡再傳送到 {{target}} 時不再反覆詢問；換了目標仍會問你。",
+        "lasting_delete": "這件事裡再刪除同一個路徑時不再反覆詢問；換了路徑仍會問你。",
+        "lasting_deleteTarget": "這件事裡再刪除 {{target}} 時不再反覆詢問；換了路徑仍會問你。",
+        "outside_folder": "這件事裡再存取工作目錄外的同一個位置時不再反覆詢問；換了位置仍會問你。",
+        "outside_folderTarget": "這件事裡再存取 {{target}} 時不再反覆詢問；換了位置仍會問你。",
+        "outside_tool": "這件事裡再呼叫同一個外部工具時不再反覆詢問；換了工具仍會問你。",
+        "outside_toolTarget": "這件事裡再呼叫 {{target}} 時不再反覆詢問；換了工具仍會問你。",
+        "system": "這件事裡再安裝同一個套件或重複同一項系統改動時不再反覆詢問；其他改動仍會問你。",
+        "systemTarget": "這件事裡再安裝或改動 {{target}} 時不再反覆詢問；其他改動仍會問你。",
+        "gitPushBranch": "批准後，這件事裡再推送到 {{target}}（{{branch}} 分支）不再問；換了分支或儲存庫仍會問你。",
+        "script": "在這件事裡再執行同一份腳本不再問，腳本內容一改就會再問。",
+        "scriptTarget": "在這件事裡再執行同一份 {{target}} 不再問，內容一改就會再問。",
+        "request": "只管這一個環節或工具，這件事結束就失效。"
       },
       "approvalLabel": {
         "sensitive_read": "讀取受保護的檔案",
         "im_send_file": "傳送檔案到 IM",
         "code_task": "啟動編碼任務",
         "external_read": "查看資料夾（唯讀）",
-        "external_write": "修改資料夾"
+        "external_write": "修改資料夾",
+        "skip_step": "跳過環節",
+        "outside_tool": "借用工具"
       },
       "proposals": {
         "departmentMemoryChanged": "提出這項請求後，部門記憶又有了新的變更，核准會覆寫這些新變更。請拒絕該請求，並讓員工重新提交。",
@@ -3487,7 +3521,8 @@
           "workerFailed": "一個背景任務失敗了。",
           "runNotStarted": "員工沒有開始做。可以再執行一次試試。",
           "runInterrupted": "還沒做完就中斷了，例如 Pelago 被關閉。",
-          "runTooLong": "6 小時內沒有做完。"
+          "runTooLong": "6 小時內沒有做完。",
+          "emptyAnswer": "這次只想了想，沒有寫出回答。"
         },
         "inBatch": "同一批任務 · {{policy}}"
       },
@@ -3762,7 +3797,99 @@
         "tryAgainToast": "正在重做這一步。"
       },
       "reviewOverdueOwnerNote": "{{assignee}}已經交上了「{{title}}」，但{{superior}}一直沒驗收。你可以去看看或直接處理。",
-      "reviewOverdueOwnerNoteUnavailable": "{{assignee}}已經交上了「{{title}}」，但{{superior}}已暫停或離開，沒法驗收。你可以去看看或直接處理。"
+      "reviewOverdueOwnerNoteUnavailable": "{{assignee}}已經交上了「{{title}}」，但{{superior}}已暫停或離開，沒法驗收。你可以去看看或直接處理。",
+      "boundaryAsk": {
+        "outward": "{{actor}} 想對外傳送或發布",
+        "lasting_delete": "{{actor}} 想永久刪除內容",
+        "outside_folder": "{{actor}} 想存取工作目錄之外的檔案",
+        "outside_tool": "{{actor}} 想使用權限之外的工具",
+        "system": "{{actor}} 想安裝軟體或改動系統",
+        "secret": "{{actor}} 想讀取受保護的敏感資訊",
+        "skip_step": "{{actor}} 想跳過一個規定環節",
+        "unclear": "{{actor}} 想做一件 Pelago 看不清的操作",
+        "serverChange": "{{actor}} 想在伺服器上做改動"
+      },
+      "approvalSheet": {
+        "who": "誰",
+        "matter": "為了哪件事",
+        "crossing": "想越過什麼",
+        "employeeReason": "員工說的理由",
+        "employeeClaims": "員工稱：{{reason}}",
+        "noEmployeeReason": "員工未填寫理由。",
+        "currentChat": "本次對話",
+        "rawCommand": "命令原文",
+        "scope": "批准範圍",
+        "onceOnly": "只管這一次。"
+      },
+      "boundaryCross": {
+        "gitPushFilesBranch": "把 {{count}} 個檔案推送到 {{target}}（{{branch}} 分支）",
+        "gitPushFiles": "把 {{count}} 個檔案推送到 {{target}}",
+        "gitPushBranch": "把改動推送到 {{target}}（{{branch}} 分支）",
+        "gitPushTarget": "把改動推送到 {{target}}",
+        "gitPush": "把程式碼推送到遠端儲存庫",
+        "publishTarget": "對外發布到 {{target}}",
+        "publish": "對外發布內容",
+        "deployTarget": "部署上線到 {{target}}",
+        "deploy": "部署到外部環境",
+        "sendMailTarget": "向 {{target}} 傳送郵件",
+        "sendMail": "對外傳送郵件",
+        "sendImTarget": "傳送到聊天軟體 {{target}}",
+        "sendIm": "傳送訊息或檔案到聊天軟體",
+        "webSendTarget": "向外部位址 {{target}} 傳送請求",
+        "webSend": "向外部網站傳送請求",
+        "browserActTarget": "在網頁 {{target}} 上點擊或提交",
+        "browserAct": "在外部網頁上點擊或提交",
+        "a2aSendTarget": "向外部團隊 {{target}} 發出任務",
+        "a2aSend": "向外部團隊發出任務",
+        "serviceCallTarget": "呼叫外部服務 {{target}}",
+        "serviceCall": "用已儲存的憑證呼叫外部服務",
+        "payTarget": "在 {{target}} 發起付費或計費操作",
+        "pay": "發起付費或計費的外部操作",
+        "lastingDeleteTarget": "刪除後找不回來：{{target}}",
+        "lastingDelete": "永久刪除內容（刪掉後找不回來）",
+        "outsideFolderReadTarget": "查看工作目錄之外的檔案：{{target}}",
+        "outsideFolderRead": "查看工作目錄之外的檔案",
+        "outsideFolderWriteTarget": "修改工作目錄之外的檔案：{{target}}",
+        "outsideFolderWrite": "修改工作目錄之外的檔案",
+        "outsideToolTarget": "使用權限之外的工具：{{target}}",
+        "outsideTool": "使用權限之外的工具",
+        "installPackageTarget": "安裝套件：{{target}}",
+        "installPackage": "安裝新的套件",
+        "systemChangeTarget": "改動系統設定或其他行程：{{target}}",
+        "systemChange": "改動系統設定或其他行程",
+        "secretReadTarget": "讀取受保護的敏感內容：{{target}}",
+        "secretRead": "讀取受保護的敏感內容",
+        "skipStepTarget": "跳過規定環節：{{target}}",
+        "skipStep": "跳過一個規定環節",
+        "unclearTarget": "Pelago 無法完全看清的操作：{{target}}",
+        "unclear": "執行一項 Pelago 無法完全看清的操作",
+        "workspaceWorkTarget": "繼續執行這一步：{{target}}",
+        "workspaceWork": "繼續執行這一步",
+        "serverChangeTarget": "在伺服器 {{target}} 上做改動",
+        "serverChange": "在已儲存的伺服器上做改動"
+      },
+      "approvalLimits": {
+        "headline": "{{actor}} 請求放寬「{{task}}」的限制",
+        "crossingLabel": "請求修改",
+        "field": {
+          "maxRunCostUsd": "單次費用上限",
+          "maxDailyCostUsd": "每日費用上限",
+          "maxRunDurationMinutes": "單次最長執行時間",
+          "preventOverlap": "同時只跑一個"
+        },
+        "value": {
+          "none": "不設上限",
+          "on": "開啟",
+          "off": "關閉",
+          "minutes": "{{minutes}} 分鐘"
+        },
+        "changeItem": "{{field}}：{{from}} -> {{to}}",
+        "separator": "；",
+        "scope": "僅修改「{{task}}」的以上上限設定。"
+      },
+      "outsideTool": {
+        "web": "聯網"
+      }
     },
     "rail": {
       "home": "總控",
@@ -5421,7 +5548,9 @@
       "showMoreWorkers_one": "再顯示 {{count}} 個工作者",
       "home": "主聊天",
       "finishedTasksGroup": "已完成的任務（{{count}}）",
-      "finishedTasksListAria": "已完成的任務聊天"
+      "finishedTasksListAria": "已完成的任務聊天",
+      "routineTaskGroup": "{{task}}（{{count}}）",
+      "routineTaskGroupAria": "{{task}} 的執行對話"
     },
     "settingsView": {
       "memoryFiles_one": "{{count}} 個檔案",
@@ -7602,7 +7731,68 @@
         "modelWithTier": "{{model}}（{{tier}}）",
         "modelTierUpgraded": "從{{from}}升級到{{to}}",
         "showDeliverableFileTitle": "在資料夾中顯示：{{path}}",
-        "mainModelLabel": "主模型："
+        "mainModelLabel": "主模型：",
+        "elapsed": {
+          "underOneMin": "不足 1 分鐘",
+          "minutes": "{{count}} 分鐘",
+          "hours": "{{hours}} 小時",
+          "hoursMinutes": "{{hours}} 小時 {{minutes}} 分鐘"
+        },
+        "waiting": {
+          "ownerAnswer": "等你回答",
+          "personAnswer": "等 {{name}} 回答",
+          "personApproval": "等 {{name}} 審批",
+          "ownerApproval": "等你審批",
+          "subordinate": "等 {{name}} 處理"
+        },
+        "activity": {
+          "writingFile": "正在寫 {{file}}",
+          "editingFiles": "正在修改檔案",
+          "readingFile": "正在檢視 {{file}}",
+          "inspectingFiles": "正在檢視檔案",
+          "runningChecks": "正在執行檢查",
+          "checkingWeb": "正在查網頁資料",
+          "assigningSubtasks": "正在分配子任務",
+          "reported": "已回報，等待驗收",
+          "accepted": "已完成並驗收",
+          "working": "正在處理任務"
+        },
+        "question": {
+          "externalContentBadge": "含外部內容",
+          "inputPlaceholder": "輸入你的回答，對方收到後會接著做…",
+          "inputLabel": "回答這個問題",
+          "sendButton": "回答",
+          "taskEndedToast": "這份工作已經結束，回答未送出。",
+          "answeredToast": "已送出回答，員工會接著做。",
+          "employeeFallback": "員工",
+          "chatTitle": "有員工在等你回答",
+          "askedBy": "{{name}} 提問",
+          "noticeTitle": "{{name}} 有問題想問你",
+          "noticeBodyFallback": "等你回答後繼續處理",
+          "alreadyAnsweredToast": "已經有人回答過了：{{answer}}",
+          "alreadyAnsweredFallbackToast": "已經有人回答過了。",
+          "deferredToast": "回答已儲存，員工恢復後會自動送達。",
+          "deliveryFailedToast": "回答暫時沒送達，問題還留著，你可以再試一次。",
+          "askedAgo": "{{elapsed}}前",
+          "managerFallback": "上級",
+          "reason": {
+            "timeout10m": "{{name}} 10 分鐘沒回",
+            "paused": "{{name}} 已暫停",
+            "deleted": "{{name}} 已無法使用",
+            "chatMissing": "聯絡不上 {{name}}",
+            "forwarded": "由 {{name}} 轉交給你",
+            "cycle": "為避免互相等待，已轉給你",
+            "workflow": "來自工作流步驟",
+            "direct": "直接問你的"
+          }
+        },
+        "chatCardsTitle": "從這裡派出去的任務",
+        "chatCardsHeading": "這裡派出去、正在進行的任務（{{count}}）",
+        "chatSummaryLine": "派了 {{total}} 個任務：{{parts}}",
+        "chatSummaryWaiting": "{{count}} 個等你回",
+        "chatSummaryWorking": "{{count}} 個在進行",
+        "showAllTasks": "顯示全部（{{count}}）",
+        "showFewerTasks": "收合部分"
       },
       "role": {
         "chief": "總助",
@@ -7782,7 +7972,8 @@
         "matches": "{{field}}符合 {{value}}",
         "and": "，並且",
         "or": "，或者",
-        "when": "條件：{{conditions}}"
+        "when": "條件：{{conditions}}",
+        "realFailure": "是真的出錯（不是沒活可幹或在等你處理）"
       }
     },
     "mobile": {
@@ -8329,7 +8520,7 @@
       "upstreamHtmlResponse": "AI 服務回傳的是網頁，不是回答。可能是它暫時出了問題，也可能是地址（Base URL）填錯了。",
       "malformedSseWarning": "這次回答可能不完整：AI 服務傳來的內容裡有 {{count}} 段讀不出來。",
       "malformedSseError": "AI 服務傳來的回答讀不出來（{{count}} 段損壞），請點「重試」。",
-      "reasoningOnlyEmptyResponse": "模型只思考了，沒有給出回答，請點「重試」。",
+      "reasoningOnlyEmptyResponse": "這次只想了想，沒有寫出回答。",
       "turnFailed": "這次回覆沒有完成就失敗了，請重試。",
       "turnInterrupted": "這次回覆沒有完成就停止了。",
       "backgroundJobPromoted": "「{{label}}」轉到背景繼續執行，先回應你的新訊息。",
@@ -8347,7 +8538,13 @@
       "showApprovalCommand": "檢視命令",
       "hideApprovalCommand": "收起命令",
       "streamCutRetry": "模型連線在回覆中途中斷，正在接著往下說（{{attempt}}/{{total}}）。",
-      "wentInCircles": "已停下：一直在重複查同一樣東西，沒有得到新內容。"
+      "wentInCircles": "已停下：一直在重複查同一樣東西，沒有得到新內容。",
+      "waitingBoundaryNotice": "等你批准：{{summary}}",
+      "waitingManagerBoundaryNotice": "等 {{name}} 批准：{{summary}}",
+      "approvedBoundaryNotice": "已批准：{{summary}}",
+      "rejectedBoundaryNotice": "已駁回：{{summary}}",
+      "managerApprovedBoundaryNotice": "{{name}} 已批准：{{summary}}",
+      "managerRejectedBoundaryNotice": "{{name}} 已駁回：{{summary}}"
     },
     "modelFabric": {
       "title": "模型路由中心：已接入的 AI 模型",
@@ -9442,6 +9639,7 @@
         "parentCanceled": "上層流程已取消：{{reason}}",
         "pausedByOwner": "已由負責人暫停。",
         "hostRestarted": "步驟執行期間主機重啟，已中斷。",
+        "stepTimedOut": "步驟「{{title}}」{{minutes}} 分鐘內沒有做完。已完成的步驟都保留著，可以從這一步接著執行。",
         "loopExhausted": "迴圈「{{title}}」已耗盡 {{max}} 次疊代：{{feedback}}",
         "stepBotNotFound": "步驟「{{title}}」未找到目標成員：{{target}}",
         "stepBotPaused": "步驟「{{title}}」無法執行：成員「{{bot}}」已暫停。",
@@ -11083,7 +11281,16 @@
       "a2aListPeers": "查看外部團隊",
       "a2aDelegate": "派任務給外部團隊",
       "approvalDecide": "審批下屬的請求",
-      "undoFileChange": "還原檔案至先前版本"
+      "undoFileChange": "還原檔案至先前版本",
+      "runResult": "回報定時任務結果",
+      "runHistory": "查看自動執行紀錄",
+      "automationEmergencyStop": "停止或恢復自動執行",
+      "delegationAsk": "就目前任務提問",
+      "delegationAnswer": "回答任務提問",
+      "delegationProgress": "記錄任務進展",
+      "automationCreate": "建立定時任務",
+      "automationEdit": "修改定時任務",
+      "automationTrialAccept": "啟用試跑任務"
     },
     "automatic": {
       "tabAll": "全部",
@@ -11435,7 +11642,11 @@
         "weekly": "每{{days}} {{times}}",
         "workdays": "每個工作日 {{times}}",
         "zone": "{{when}}（{{zone}} 時間）"
-      }
+      },
+      "confirmedAt": "你在 {{time}} 確認了「{{name}}」",
+      "undoConfirmCountdown": "撤回（{{seconds}}秒）",
+      "confirmUndoneToast": "已撤回對「{{name}}」的確認。",
+      "undoFailed": "無法撤回這次確認。"
     },
     "restartCheck": {
       "inboxTitle": "重啟後發現 {{count}} 處需要看一下",
@@ -11547,6 +11758,23 @@
         "couldNotFinishWithReason": "未能完成：{{reason}}",
         "couldNotFinish": "這項任務未能完成。"
       }
+    },
+    "subrun": {
+      "completedWithTask": "背景子任務做完了：{{task}}",
+      "completed": "背景子任務做完了",
+      "failedWithTask": "背景子任務失敗了：{{task}}",
+      "failed": "背景子任務失敗了",
+      "timeoutWithTask": "背景子任務逾時了：{{task}}",
+      "timeout": "背景子任務逾時了",
+      "restartedWithTask": "應用重啟，背景子任務中斷了：{{task}}",
+      "restarted": "應用重啟，背景子任務中斷了",
+      "batchMixed": "{{total}} 個背景子任務有結果了：{{done}} 個做完，{{unfinished}} 個沒做完",
+      "batchCompleted": "{{total}} 個背景子任務都做完了",
+      "batchUnfinished": "{{total}} 個背景子任務沒做完",
+      "batchRestarted": "應用重啟，{{total}} 個背景子任務中斷了",
+      "detailId": "任務編號",
+      "detailModel": "模型",
+      "detailFiles": "改動的檔案"
     }
   },
   "crashReport": {
@@ -11587,7 +11815,296 @@
       "chatDidNotTakeRun": "聊天視窗在 {{seconds}} 秒內沒有接下這次任務。",
       "hooksReviewBlocked": "正在等你確認新增或修改的規則（「Hooks need review」）。請開啟這次紀錄，選擇信任或移除，確認後定時任務就會繼續。",
       "newWorkspaceDidNotStart": "新工作區在 {{seconds}} 秒內沒能啟動。",
-      "terminalDidNotStart": "終端機在 {{seconds}} 秒內沒能啟動。"
+      "terminalDidNotStart": "終端機在 {{seconds}} 秒內沒能啟動。",
+      "overlapRunning": "這個定時任務上一次還沒跑完，這次已跳過。",
+      "needsOwnerPausedToday": "這個定時任務今天正在等你處理，後續定時執行已暫停。",
+      "botPausedToday": "{{bot}} 今天的其餘定時任務已暫停。",
+      "dailyCostCapReached": "這個定時任務已達到今天的費用上限（已花 {{spent}} / 上限 {{limit}}），今天後續不再執行。",
+      "runCostCapExceeded": "因為本次費用達到上限（已花 {{spent}} / 上限 {{limit}}），已立即停止。",
+      "runDurationCapExceeded": "因為本次執行超過 {{minutes}} 分鐘時長上限，已停止。",
+      "guardStateUnavailable": "暫時無法讀取這項任務的暫停狀態，已跳過這次執行，稍後會重試。",
+      "costLedgerUnavailable": "暫時無法讀取今天的費用帳本，為避免超支已跳過這次執行，稍後會重試。",
+      "emergencyStop": "因為已停止全部自動執行，這次執行已暫停。",
+      "emergencyStopUnreadable": "暫時無法讀取是否已停下，為安全起見 Pelago 已暫停這次自動執行。"
+    },
+    "outcome": {
+      "achieved": "員工稱已辦成",
+      "nothingToDo": "沒活可幹",
+      "needsOwner": "需要你處理",
+      "notSaid": "未說明",
+      "needsOwnerBannerTitle": "今天正在等你處理",
+      "externalRelayedNeeds": "員工轉述外部訊息：{{needs}}"
+    },
+    "needsOwner": {
+      "resumeAction": "已處理，繼續",
+      "resumedLabel": "已恢復",
+      "resumedToast": "已恢復這個定時任務的後續執行。",
+      "resumeFailed": "暫時無法恢復這個定時任務。",
+      "pauseOtherTasksToday": "今天先停這位員工的其他定時任務",
+      "otherTasksPausedToday": "今日其他定時任務已暫停",
+      "botPausedTodayToast": "已暫停這位員工今天的其他排程任務；今天到期的一次性提醒將順延到明天同一時刻。",
+      "resumeOtherTasksToday": "恢復",
+      "botResumedTodayToast": "已恢復這位員工的其他排程任務。"
+    },
+    "todaySummary": {
+      "heading": "今天",
+      "total": "共跑 {{count}} 次",
+      "total_one": "共跑 {{count}} 次",
+      "achieved": "員工稱辦成 {{count}} 次",
+      "nothingToDo": "沒活 {{count}} 次",
+      "needsOwner": "待處理 {{count}} 次",
+      "failed": "失敗 {{count}} 次",
+      "notSaid": "未說明 {{count}} 次",
+      "cost": "花費 {{cost}}"
+    },
+    "limits": {
+      "sectionTitle": "限制",
+      "configured": "已設定",
+      "noLimit": "不限",
+      "maxRunCostLabel": "單次費用上限（美元）",
+      "maxRunCostHint": "單次執行花費超過這個金額時立刻停止。",
+      "maxDailyCostLabel": "每日費用上限（美元）",
+      "maxDailyCostHint": "今天累計花費達到這個金額後，今天後續不再執行。",
+      "ownLoginCostUnavailable": "這種登入方式算不出費用，費用上限對它不起作用",
+      "costUnknownShort": "費用未知",
+      "maxDurationLabel": "單次最長執行時間（分鐘）",
+      "maxDurationHint": "可選。留空表示不限制執行時間。",
+      "preventOverlap": "同時只跑一個",
+      "preventOverlapHint": "僅對排程觸發有效：上一次還沒跑完時跳過下一次排程執行。事件觸發的任務仍會照常處理。",
+      "invalidCost": "請輸入大於 0 且不超過 10,000 美元的金額。",
+      "invalidDuration": "請輸入 1 到 1,440 之間的整數分鐘。",
+      "checkValue": "請檢查"
+    },
+    "overlap": {
+      "dialogTitle": "這個定時任務已經在跑了",
+      "dialogDescription": "「{{name}}」還有一次執行正在進行中。現在再起一個可能會重複做事或增加開銷。",
+      "cancel": "取消",
+      "runAnyway": "仍然再跑一個"
+    },
+    "emergencyStop": {
+      "stopAllButton": "全部停下",
+      "resumeAction": "恢復執行",
+      "retryRead": "重試讀取",
+      "stopDialogTitle": "要停下全部自動執行嗎？",
+      "stopDialogBody": "這會停下所有非你當面發起的自動任務：定時任務、事件觸發、自動工作流、定時簡報與背景自動巡檢。你自己的聊天與當面交辦的任務不受影響，每個任務原本的開／關狀態也不會被改動。",
+      "alsoStopRunningLabel": "同時停掉正在執行的自動任務",
+      "stopConfirmAction": "確認全部停下",
+      "resumeDialogTitle": "要恢復自動執行嗎？",
+      "resumeDialogBody": "每個任務都會恢復到停下前各自的開／關狀態。重複定時任務會等下一次正常時間再執行，不會補跑停下期間錯過的次數。",
+      "heldCountSummary": "停下期間留存了 {{count}} 件待處理事項（{{events}} 件事件，{{once}} 件一次性提醒）。",
+      "heldCountSummary_one": "停下期間留存了 {{count}} 件待處理事項（{{events}} 件事件，{{once}} 件一次性提醒）。",
+      "heldChoiceHint": "請選擇是逐筆補跑，還是全部跳過。",
+      "heldMoreCount": "還有 {{count}} 筆",
+      "resumeSkipHeld": "跳過這些",
+      "resumeCatchUp": "逐筆補跑",
+      "replayingBanner": "正在逐筆補做停下期間留存的事件與提醒（還剩 {{count}} 件）…",
+      "unreadableBannerTitle": "沒讀出來自動執行是不是停著，已按全部停下處理",
+      "unreadableBannerFallback": "為安全起見，在狀態恢復可讀之前 Pelago 不會啟動任何自動任務。",
+      "stoppedBannerTitleWithTime": "已於 {{time}} 停止全部自動執行",
+      "stoppedBannerTitle": "已停止全部自動執行",
+      "stoppedBannerHeldNote": "停下期間留存了 {{count}} 件事件或提醒，恢復時由你決定逐筆補做還是放棄。",
+      "stoppedBannerHeldNote_one": "停下期間留存了 {{count}} 件事件或提醒，恢復時由你決定逐筆補做還是放棄。",
+      "stoppedBannerBy": "由 {{name}} 停下。",
+      "stoppedBannerNote": "你自己的聊天與當面交辦的任務不受影響。",
+      "stoppedReasonLine": "原因：{{reason}}",
+      "stoppedToast": "已停止全部自動執行。",
+      "stopFailed": "無法停止自動執行。",
+      "resumedCatchUpToast": "已恢復自動執行，正在逐筆補跑 {{count}} 筆暫存項目。",
+      "resumedCatchUpToast_one": "已恢復自動執行，正在逐筆補跑 {{count}} 筆暫存項目。",
+      "resumedToast": "已恢復自動執行。",
+      "resumeFailed": "無法恢復自動執行。",
+      "resumeNeedsHeldChoice": "停下期間留存了 {{count}} 件事件或一次性提醒（{{events}} 件事件，{{once}} 件一次性提醒）：{{list}}。尚未恢復——請選擇 sequential（逐筆補做）或 discard（放棄）。",
+      "pendingHeldBanner": "還有 {{count}} 件停下期間留存的事件或提醒沒補做。",
+      "pendingHeldBanner_one": "還有 {{count}} 件停下期間留存的事件或提醒沒補做。",
+      "proposalCatchUpHeld": "逐筆補做 {{count}} 件留存事項",
+      "proposalSkipHeld": "放棄 {{count}} 件留存事項",
+      "proposalEffectStopKeepRunning": "停下之後所有定時任務、事件觸發和自動工作流的自動啟動。已經在執行的會繼續做完。",
+      "proposalEffectStopAll": "停下所有定時任務、事件觸發和自動工作流，並同時停掉正在執行的自動任務。",
+      "proposalEffectResumeCatchUp": "恢復自動執行，並逐筆補做停下期間留存的 {{count}} 件事項。重複定時任務不會補跑錯過的次數。",
+      "proposalEffectResumeDiscard": "恢復自動執行，並放棄停下期間留存的 {{count}} 件事項。重複定時任務不會補跑錯過的次數。",
+      "proposalEffectResumePlain": "恢復自動執行。重複定時任務會等下一次正常時間再執行，不會補跑錯過的次數。"
+    },
+    "unifiedRuns": {
+      "kind": {
+        "scheduled": "定時任務",
+        "event": "事件觸發",
+        "workflow": "工作流",
+        "delegation": "交辦任務"
+      },
+      "outcome": {
+        "done": "完成",
+        "nothingToDo": "沒事可做",
+        "needsOwner": "需要你處理",
+        "failed": "失敗",
+        "running": "進行中",
+        "unspecified": "未說明",
+        "trial": "試跑",
+        "stopped": "已停止",
+        "skipped": "未執行",
+        "waitingHandle": "等 {{name}} 處理",
+        "waitingReview": "等 {{name}} 驗收"
+      },
+      "durationUnknown": "—",
+      "costUnknown": "未知",
+      "moreDeliverables": "+{{count}}",
+      "col": {
+        "what": "事項",
+        "who": "員工",
+        "when": "開始時間",
+        "duration": "用時",
+        "outcome": "結果",
+        "cost": "費用",
+        "deliverables": "檔案"
+      },
+      "someSourcesFailedTitle": "部分執行紀錄沒讀出來",
+      "someSourcesFailedBody": "看上面的提示就知道是哪類紀錄沒讀出來。",
+      "noMatchingRuns": "沒有符合條件的執行紀錄",
+      "noMatchingRunsHint": "試試清除篩選條件或放寬時間範圍。",
+      "emptyDescription": "定時任務、事件觸發、工作流與交辦任務執行後都會按時間彙整在這裡。",
+      "loadMore": "載入更多",
+      "time": {
+        "all": "全部時間",
+        "today": "今天",
+        "24h": "最近 24 小時",
+        "7d": "最近 7 天",
+        "30d": "最近 30 天"
+      },
+      "quickNeedsYou": "需要你處理",
+      "quickFailed": "失敗",
+      "filter": {
+        "kind": "類型",
+        "allKinds": "全部類型",
+        "employee": "員工",
+        "allEmployees": "全部員工",
+        "outcome": "結果",
+        "allOutcomes": "全部結果",
+        "time": "時間"
+      },
+      "clearFilters": "清除篩選",
+      "todayLabel": "今日彙總",
+      "summaryTotal": "共 {{count}} 次",
+      "summaryDone": "完成 {{count}}",
+      "summaryNeedsYou": "需要你處理 {{count}}",
+      "summaryFailed": "失敗 {{count}}",
+      "summaryRunning": "進行中 {{count}}",
+      "partialFailureHeading": "部分紀錄沒讀出來，其餘照常顯示：",
+      "pausedReason": {
+        "gateEscalated": "檢查未通過，需要你決定。",
+        "humanApproval": "等待你核准。",
+        "ownerPaused": "已由你暫停。",
+        "interrupted": "還沒做完就中斷了。",
+        "default": "等待你決定。"
+      },
+      "sourceLoadFailed": "{{source}}的紀錄沒讀出來，其餘照常顯示。",
+      "sourceLoadFailedDetails": "查看詳情"
+    },
+    "multiSchedule": {
+      "addAnotherTime": "再加一個時間",
+      "removeTime": "刪除這個時間",
+      "maxReached": "每個任務最多設定 {{max}} 個時間點。",
+      "timeSeparator": "、",
+      "clauseSeparator": "；",
+      "dailyTimes": "每天 {{times}}",
+      "weekdaysTimes": "工作日 {{times}}",
+      "weeklyTimes": "{{day}} {{times}}",
+      "hourlyMinutes": "每小時 {{minutes}}",
+      "dailyCount": "每天 {{count}} 個時間點",
+      "weekdaysCount": "工作日 {{count}} 個時間點",
+      "weeklyCount": "{{day}} {{count}} 個時間點",
+      "hourlyCount": "每小時 {{count}} 個時間點",
+      "totalCount": "共 {{count}} 個時間點",
+      "showAllTimes": "展開全部",
+      "hideAllTimes": "收起"
+    },
+    "duplicates": {
+      "mergeBannerTitle": "有 {{count}} 個任務內容相同，只是執行時間不同",
+      "mergeBannerBody": "可以合併成一個任務：{{schedule}}",
+      "mergeButton": "合併成一個",
+      "cannotMergeTitle": "有 {{count}} 個相似任務暫時無法合併",
+      "reason": {
+        "cost_limits_differ": "費用或時長上限不同",
+        "results_to_differ": "結果發送位置不同",
+        "enabled_differ": "啟用/暫停狀態不一致",
+        "too_many_times": "合併後超過 24 個時間點上限",
+        "pending_trial": "其中有任務還在試跑待確認",
+        "timezone_differ": "時區不同",
+        "chat_target_differ": "執行的聊天位置不同",
+        "agent_or_model_differ": "使用的程式或模型設定不同",
+        "project_or_workspace_differ": "專案或工作區不同",
+        "precheck_differ": "執行前檢查不同",
+        "grace_differ": "錯過補跑的寬限時間不同"
+      },
+      "dialogTitle": "合併成一個定時任務？",
+      "dialogDescription": "這些任務會合併成一個，歷史執行紀錄全部保留在合併後的任務裡，合併後 30 天內可以撤銷。",
+      "mergedScheduleLabel": "合併後的時間",
+      "tasksIncludedLabel": "包含的任務",
+      "confirmMerge": "確認合併",
+      "mergedSuccess": "已合併 {{count}} 個任務，保留了 {{runs}} 筆歷史紀錄。",
+      "undoMerge": "撤銷合併",
+      "undoneSuccess": "已撤銷合併，原來的任務和各自的歷史紀錄都已恢復。",
+      "keptNameNote": "合併後保留名稱：{{name}}",
+      "keptBadge": "保留此名稱",
+      "detailUndoNotice": "由 {{count}} 個任務合併而來，合併後 30 天內可以撤銷（還剩 {{days}} 天）。",
+      "undoConfirmTitle": "撤銷合併並放棄合併後的修改？",
+      "undoConfirmDescription": "合併後你改過這條任務。撤銷合併會恢復原來的多條任務，你在合併後改過的這些內容（{{fields}}）會遺失；合併後新跑的紀錄會保留在主任務裡。",
+      "confirmUndoDiscard": "確認撤銷合併",
+      "editedField": {
+        "name": "名稱",
+        "prompt": "要求內容",
+        "schedule": "執行時間",
+        "limits": "費用或時長上限",
+        "timezone": "時區",
+        "resultsTo": "結果去處",
+        "enabled": "啟用狀態",
+        "other": "其他設定"
+      },
+      "multiGroupSummary": "有 {{count}} 組任務可以合併",
+      "viewGroups": "查看",
+      "hideGroups": "收起"
+    },
+    "trial": {
+      "tryOnceFirst": "先試一次",
+      "triedNotEnabled": "試跑過，還沒啟用",
+      "tryingNow": "正在試跑…",
+      "editTrialPending": "新版已試跑",
+      "editTrialRunning": "新版試跑中…",
+      "badge": "試跑",
+      "runningNote": "正在試跑一次，在你點啟用前不會按時自動執行。",
+      "editRunningNote": "正在用新修改試跑一次，在你確認前原來的定時任務不受影響。",
+      "readyNewTitle": "試跑完了，滿意的話就可以按時跑了",
+      "readyEditTitle": "新修改試跑完了，要換成新的設定嗎？",
+      "acceptNew": "可以，開始按時跑",
+      "acceptEdit": "可以，換成新的",
+      "editButton": "改一改",
+      "acceptedNewToast": "已啟用，之後會按時自動跑。",
+      "acceptedEditToast": "已切換為新設定。",
+      "startedNewToast": "已儲存，正在先試跑一次；你點啟用之前不會按時執行。",
+      "startedEditToast": "已用新修改開始試跑，原來的定時任務照常執行。",
+      "acceptedBadge": "已按時啟用",
+      "failedNewTitle": "試跑沒有成功",
+      "failedEditTitle": "新修改的試跑沒有成功",
+      "failedReason": {
+        "failed": "這次試跑失敗了。",
+        "timeout": "這次試跑逾時了。",
+        "cost_cap": "這次試跑達到了費用或時長上限。",
+        "stopped": "這次試跑被停止了。",
+        "empty_reply": "這次試跑沒有返回有效回答。",
+        "interrupted": "試跑過程中應用程式關閉了，沒有跑完。"
+      },
+      "tryAgainButton": "再試一次",
+      "enableAnywayNew": "仍然按時跑",
+      "enableAnywayEdit": "仍然換成新的",
+      "discardNew": "先不啟用",
+      "discardEdit": "不換了，用原來的",
+      "discardedNewToast": "已保持暫停，你可以隨時再啟用。",
+      "discardedEditToast": "已放棄新修改，繼續按原來的執行。",
+      "restartedToast": "已開始重新試跑一次。",
+      "failedBadge": "試跑未成功，還沒啟用",
+      "editTrialFailed": "新版試跑未成功"
+    },
+    "missed": {
+      "earlierAlsoMissed": "離線期間前面還漏了 {{count}} 次，只補跑了最近這一次。",
+      "earlierAlsoMissedShort": "前面另漏 {{count}} 次"
     }
   },
   "taskProviders": {

@@ -1,11 +1,13 @@
 // Prior-step restoration, workspace cursor sync, and completion/failure settlement for pipeline runs.
 import { randomUUID } from 'node:crypto'
+import { PipelineStepFailureError } from './pelago-pipeline-step-failure'
 import type {
   PelagoPipelineDefinition,
   PelagoPipelineRun,
   PelagoPipelineStepExecution
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { PelagoVerificationSummary } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
+import { revokeMatterRequestGrantsForPipelineRun } from '../pelago-org/pelago-matter-request-grants'
 import type { PelagoPipelineEngineDeps } from './pelago-pipeline-engine'
 import { inspectFolderSnapshotDiff } from './pelago-pipeline-folder-snapshot'
 import type { PipelineNodeRuntimeState } from './pelago-pipeline-node-executor'
@@ -186,6 +188,7 @@ export async function settleCompletedPipelineRun(args: {
   if (!settled) {
     return (await store.getRun(claimed.runId)) ?? ctx.run
   }
+  revokeMatterRequestGrantsForPipelineRun(claimed.runId)
   deps.notifyChanged()
   await deps.onRunSettled?.(settled)
   await deps.onRunEnded?.(settled)
@@ -212,6 +215,8 @@ export async function settleFailedPipelineRun(args: {
     return current
   }
   const message = error instanceof Error ? error.message : String(error)
+  const failedOutput =
+    error instanceof PipelineStepFailureError && error.output ? error.output : undefined
   const failedTransition = await store.commitRunTransition({
     from: ['working'],
     patch: {
@@ -219,6 +224,7 @@ export async function settleFailedPipelineRun(args: {
       state: claimed.state,
       cursor: claimed.cursor,
       artifactIds: claimed.artifactIds,
+      ...(failedOutput ? { output: failedOutput } : {}),
       errorMessage: message,
       totalCostUsd: claimed.totalCostUsd,
       settledAt: ts,
@@ -232,7 +238,7 @@ export async function settleFailedPipelineRun(args: {
       iteration: null,
       kind: 'run_settled',
       summary: `Failed: ${message}`,
-      data: { status: 'failed', error: message },
+      data: { status: 'failed', error: message, ...(failedOutput ? { output: failedOutput } : {}) },
       createdAt: ts
     },
     closeSteps: { status: 'failed', reason: message, includeWaiting: true }
@@ -241,6 +247,7 @@ export async function settleFailedPipelineRun(args: {
     return (await store.getRun(claimed.runId)) ?? claimed
   }
   const { run: failed, previousCursor } = failedTransition
+  revokeMatterRequestGrantsForPipelineRun(claimed.runId)
   if (previousCursor.pendingApprovalProposalId) {
     await deps
       .settleApprovalProposal?.(previousCursor.pendingApprovalProposalId, 'rejected', message)
@@ -252,7 +259,7 @@ export async function settleFailedPipelineRun(args: {
   await emitIfLive(
     'pipeline.run.failed',
     { error: message, pipelineName: def.name },
-    { ok: false, status: 'failed', error: message }
+    { ok: false, status: 'failed', error: message, ...(failedOutput ? { output: failedOutput } : {}) }
   )
   return failed
 }

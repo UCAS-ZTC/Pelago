@@ -2,6 +2,7 @@
 // every plan; an employee sees and answers their own, and only with what the owner wrote in that chat.
 import {
   PelagoWorkflowDraftAnswerParams,
+  PelagoWorkflowDraftConfirmParams,
   PelagoWorkflowDraftCreateParams,
   PelagoWorkflowDraftGetParams,
   PelagoWorkflowDraftListParams,
@@ -9,23 +10,27 @@ import {
   PelagoWorkflowOwnToolsParams
 } from '../../../../shared/ztc-bots/pelago-workflow-rpc-params'
 import type {
+  PelagoWorkflowConfirmSource,
   PelagoWorkflowDraft,
   PelagoWorkflowDraftConfirmResult,
   PelagoWorkflowDraftGetResult,
   PelagoWorkflowDraftListResult,
-  PelagoWorkflowDraftTrialResult
+  PelagoWorkflowDraftTrialResult,
+  PelagoWorkflowDraftUndoConfirmResult
 } from '../../../../shared/ztc-bots/pelago-workflow-plan'
 import { analyzePipelineSecurityScope } from '../../../bots/pelago-pipelines/pelago-pipeline-security-scope'
 import {
-  confirmWorkflowDraft,
+  confirmWorkflowDraftWithReceipt,
   discardWorkflowDraft,
   tryWorkflowDraft,
   type WorkflowDraftAnswerer
 } from '../../../bots/pelago-pipelines/pelago-workflow-draft-answer'
+import { undoWorkflowDraftConfirm } from '../../../bots/pelago-pipelines/pelago-workflow-draft-undo'
 import { listCollabOwnTools } from '../../../pelago-direct/pelago-direct-collab-pipeline-control'
 import { createCollabPipeline } from '../../../pelago-direct/pelago-direct-collab-pipeline-create'
 import { parseCreatePipelineArgs } from '../../../pelago-direct/pelago-direct-collab-pipeline-create-args'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
+import { assertHostDesktopOwner } from './bots-caller-gates'
 import { resolveRunCallerProvenance } from './pelago-pipeline-caller-provenance'
 import { assertDesktopOnlyForPrivilegedPipeline } from './pelago-pipeline-schedule-methods'
 
@@ -143,6 +148,12 @@ export const PELAGO_WORKFLOW_DRAFT_METHODS_RPC = [
     params: PelagoWorkflowDraftTrialParams,
     handler: async (params, context): Promise<PelagoWorkflowDraftTrialResult> => {
       const caller = await resolveRunCallerProvenance(context, params)
+      if (caller.isOwner) {
+        assertHostDesktopOwner(
+          context,
+          'Workflow plans must be tried in Pelago on the desktop host, not from the command line.'
+        )
+      }
       const by = await answererOf(context, caller, params)
       const { pipelineId, revision, input } = params
       return asArgumentError(async () => ({
@@ -154,13 +165,44 @@ export const PELAGO_WORKFLOW_DRAFT_METHODS_RPC = [
   defineMethod({
     name: 'pelago.pipelines.drafts.confirm',
     permission: 'workspace',
-    params: PelagoWorkflowDraftAnswerParams,
+    params: PelagoWorkflowDraftConfirmParams,
     handler: async (params, context): Promise<PelagoWorkflowDraftConfirmResult> => {
       const caller = await resolveRunCallerProvenance(context, params)
+      // Any local-cli process runs as the same OS user and could be an employee subprocess that stripped
+      // env markers, so owner-level plan confirmation always requires the desktop host surface.
+      if (caller.isOwner) {
+        assertHostDesktopOwner(
+          context,
+          'Workflow plans must be confirmed in Pelago on the desktop host, not from the command line.'
+        )
+      }
       const by = await answererOf(context, caller, params)
+      const source: PelagoWorkflowConfirmSource =
+        by.kind === 'owner'
+          ? (params.confirmSource ?? 'automations_page')
+          : context.caller?.kind === 'local-cli'
+            ? 'cli'
+            : 'employee_chat'
+      const { pipelineId, revision } = params
+      return asArgumentError(() =>
+        confirmWorkflowDraftWithReceipt(context.runtime, { pipelineId, revision, by, source })
+      )
+    }
+  }),
+
+  defineMethod({
+    name: 'pelago.pipelines.drafts.undoConfirm',
+    permission: 'workspace',
+    params: PelagoWorkflowDraftAnswerParams,
+    handler: async (params, context): Promise<PelagoWorkflowDraftUndoConfirmResult> => {
+      assertHostDesktopOwner(
+        context,
+        'Undoing a workflow plan confirmation requires the desktop host.'
+      )
       const { pipelineId, revision } = params
       return asArgumentError(async () => ({
-        pipeline: await confirmWorkflowDraft(context.runtime, { pipelineId, revision, by })
+        restored: true as const,
+        draft: await undoWorkflowDraftConfirm(context.runtime, { pipelineId, revision })
       }))
     }
   }),
@@ -171,6 +213,12 @@ export const PELAGO_WORKFLOW_DRAFT_METHODS_RPC = [
     params: PelagoWorkflowDraftAnswerParams,
     handler: async (params, context): Promise<{ discarded: true }> => {
       const caller = await resolveRunCallerProvenance(context, params)
+      if (caller.isOwner) {
+        assertHostDesktopOwner(
+          context,
+          'Workflow plans must be discarded in Pelago on the desktop host, not from the command line.'
+        )
+      }
       const by: WorkflowDraftAnswerer = caller.isOwner
         ? { kind: 'owner' }
         : { kind: 'employee', ...employeeOf(caller) }

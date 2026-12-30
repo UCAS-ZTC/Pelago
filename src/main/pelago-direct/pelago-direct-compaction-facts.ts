@@ -271,7 +271,7 @@ export function finalizeSummary(
 
   const goalOut = isNoneOnly(sections[0]!) ? [] : [...sections[0]!]
   const untrustedConstraintRe =
-    /^[-*\s"]*(?:\[Tool Result:|\[Tool:|\[Orca:|\[Background job|\[Completed background|(?:USER|ASSISTANT|TOOL|TOOL_RESULT|CONTEXT_DATA):)|<{3,}|>{3,}/i
+    /^[-*\s"]*(?:\[Tool Result:|\[Tool:|\[(?:Orca|Pelago):|\[Background job|\[Completed background|(?:USER|ASSISTANT|TOOL|TOOL_RESULT|CONTEXT_DATA):)|<{3,}|>{3,}/i
   for (const c of options.extraConstraints ?? []) {
     const cleaned = c.replace(/[\r\n\p{Cc}]+/gu, ' ').trim()
     if (!cleaned || untrustedConstraintRe.test(cleaned)) {

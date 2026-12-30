@@ -471,7 +471,6 @@ describe('R6-02: browser:true governance lock on ALL events.rules.* & bots.share
     const defaultsPatch = {
       defaults: {
         defaultAgent: 'claude',
-        defaultGoogleEnabled: true,
         defaultSkillProjects: ['repo-1'],
         chiefGroupTriage: false,
         defaultInheritSharedSoul: false,
@@ -492,11 +491,16 @@ describe('R6-02: browser:true governance lock on ALL events.rules.* & bots.share
     }
     expect(mockWriteSharedDefaults).not.toHaveBeenCalled()
 
+    // Privilege-flagged defaultGoogleEnabled is blocked for browser:true and allowed for desktop/paired-desktop owners.
+    await expect(
+      saveDefaults.handler({ defaults: { defaultGoogleEnabled: true } } as never, makeCtx('paired-browser'))
+    ).rejects.toThrow(/desktop owner/i)
+
     for (const allowed of ['local-desktop', 'paired-desktop'] as const) {
       mockWriteSharedDefaults.mockClear()
       await expect(
         saveDefaults.handler(defaultsPatch as never, makeCtx(allowed))
-      ).resolves.toMatchObject({ defaults: { defaultAgent: 'claude', defaultGoogleEnabled: true } })
+      ).resolves.toMatchObject({ defaults: { defaultAgent: 'claude', chiefGroupTriage: false } })
       expect(mockWriteSharedDefaults).toHaveBeenCalledTimes(1)
     }
   })

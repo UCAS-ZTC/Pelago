@@ -21,6 +21,8 @@ type RulePair = {
 /** Shared rules that every governed engine must carry (direct native tool name vs CLI command name). */
 const BOOTSTRAP_RULE_PARITY: readonly RulePair[] = [
   { rule: 'automations & event waits', direct: 'automations trigger-options', cli: 'automations trigger-options' },
+  { rule: 'multi-time single scheduled task rule', direct: 'never create multiple duplicate tasks', cli: 'never create multiple duplicate tasks' },
+  { rule: 'optional pre-launch automation trial', direct: 'automation_trial_accept', cli: 'automations trial-accept' },
   { rule: 'one-time wait flags', direct: '--once', cli: '--once' },
   { rule: 'look-around setting command', direct: 'bot look-around set', cli: 'bot look-around set' },
   { rule: 'fresh home chat command', direct: 'bot new-chat', cli: 'bot new-chat' },

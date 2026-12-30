@@ -1,8 +1,5 @@
 // Dedicated WAL SQLite ledger for Tier 3 handoff checkpoints & persistent FinOps model usage events.
 // Stored at `~/.orca/bots/_shared/pelago-model-ledger.sqlite` so upstream journal schemas stay untouched.
-import { normalizePelagoRoutingReason } from '../../../shared/agent-session/lifecycle/provider-switch/pelago-provider-handle-pool'
-import { redactSecretLike } from '../../../shared/crash-reporting/crash-report-redaction'
-import { sliceAtCodeUnitLimit } from '../../../shared/text/surrogate-safe-text-slice'
 import type {
   PelagoHandoffCheckpointSummary,
   PelagoModelFinopsSummary,
@@ -24,10 +21,10 @@ import {
   FRONTIER_REF_OUTPUT_PER_1M,
   roundQuota,
   roundUsd,
-  safeNonNegInt,
   safeNonNegNumber,
   type RawUsageEventRow
 } from './pelago-model-finops-aggregation'
+import { insertModelUsageEventRow } from './pelago-model-ledger-usage-write'
 import { createSqliteCacheAffinityStore } from './pelago-model-cache-affinity-store'
 import {
   buildUsageSummaryWhereClause,
@@ -39,6 +36,10 @@ import {
   type RawRecentRouteRow,
   type UsageSummaryQueryOptions
 } from './pelago-model-ledger-queries'
+import {
+  readMultiSessionSpendUsd,
+  readMultiSessionUsageTotals
+} from './pelago-model-ledger-session-queries'
 import {
   insertOutputCompressionEventRow,
   queryOutputCompressionSummary
@@ -54,10 +55,23 @@ import {
   queryChunkedDepartmentSpend,
   type ModelLedgerSpendTotalsSnapshot
 } from './pelago-model-ledger-schema'
+import {
+  getModelSubrunRow,
+  listModelSubrunRows,
+  markModelSubrunsDeliveredRows,
+  markRunningModelSubrunsInterruptedRows,
+  MODEL_SUBRUNS_SCHEMA_SQL,
+  upsertModelSubrunRow,
+  type ListModelSubrunsFilter
+} from './pelago-model-subrun-store'
+import type {
+  PelagoModelSubrunDeliveryState,
+  PelagoModelSubrunRecord
+} from '../../../shared/ztc-bots/pelago-model-subrun-types'
 
 export type { CachedHandoffCheckpoint, ModelLedgerSpendTotalsSnapshot }
 
-export const PELAGO_MODEL_LEDGER_SCHEMA_VERSION = 3
+export const PELAGO_MODEL_LEDGER_SCHEMA_VERSION = 4
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const CHECKPOINT_RETENTION_MS = 30 * DAY_MS
@@ -90,6 +104,7 @@ export class PelagoModelLedgerStore {
         for (const indexSql of MODEL_LEDGER_INDEX_SQLS) {
           conn.exec(indexSql)
         }
+        conn.exec(MODEL_SUBRUNS_SCHEMA_SQL)
       }
     })
     return new PelagoModelLedgerStore(db)
@@ -106,6 +121,7 @@ export class PelagoModelLedgerStore {
     this.db.prepare('DELETE FROM pelago_model_usage_events WHERE created_at < ?').run(now - USAGE_RETENTION_MS)
     this.db.prepare('DELETE FROM pelago_output_compression_savings WHERE created_at < ?').run(now - USAGE_RETENTION_MS)
     this.db.prepare('DELETE FROM pelago_cache_affinity WHERE expires_at <= ?').run(now)
+    this.db.prepare('DELETE FROM pelago_model_subruns WHERE started_at < ?').run(now - CHECKPOINT_RETENTION_MS)
   }
 
   getCacheAffinityStore() { return createSqliteCacheAffinityStore(() => (this.closed ? null : this.db)) }
@@ -141,50 +157,9 @@ export class PelagoModelLedgerStore {
       return false
     }
     const now = event.createdAt ?? Date.now()
-    const info = this.db
-      .prepare(
-        `INSERT OR IGNORE INTO pelago_model_usage_events
-         (id, bot_id, dept_id, session_id, agent, model, tier, billing_kind, quota_weight,
-          input_tokens, output_tokens, cache_read_tokens, cache_creation_tokens, cost_usd, cost_basis,
-          routing_source, task_kind, routing_reason, escalated_from_tier, usage_scope, token_source, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(
-        event.id.slice(0, 200),
-        event.botId.slice(0, 128),
-        event.deptId ? event.deptId.slice(0, 128) : null,
-        event.sessionId.slice(0, 160),
-        String(event.agent).slice(0, 64),
-        event.model ? event.model.slice(0, 256) : null,
-        event.tier,
-        event.billingKind,
-        safeNonNegNumber(event.quotaWeight),
-        safeNonNegInt(event.inputTokens),
-        safeNonNegInt(event.outputTokens),
-        safeNonNegInt(event.cacheReadTokens),
-        safeNonNegInt(event.cacheCreationTokens),
-        safeNonNegNumber(event.costUsd),
-        event.costBasis,
-        event.routingSource.slice(0, 48),
-        event.taskKind ? sliceAtCodeUnitLimit(String(event.taskKind).trim(), 48) : null,
-        event.routingReason
-          ? sliceAtCodeUnitLimit(
-              normalizePelagoRoutingReason(redactSecretLike(String(event.routingReason))) ?? '',
-              240
-            ) || null
-          : null,
-        event.escalatedFromTier ?? null,
-        event.usageScope ??
-          (event.routingSource === 'avatar-generation'
-            ? 'system'
-            : event.botId === '__direct__' || event.botId === '__engineering__'
-              ? 'engineering'
-              : 'company'),
-        event.tokenSource ?? 'unknown',
-        now
-      )
+    const inserted = insertModelUsageEventRow(this.db, event, now)
     this.pruneExpired(now)
-    return info.changes > 0
+    return inserted
   }
 
   private readScopedSpendTotals(
@@ -281,20 +256,18 @@ export class PelagoModelLedgerStore {
   }
 
   readSessionSpendUsd(sessionId: string, sinceMs = 0): number {
-    if (this.closed || !sessionId) {
-      return 0
-    }
-    const row = this.db
-      .prepare(
-        `SELECT COALESCE(SUM(cost_usd), 0) AS total_usd
-         FROM pelago_model_usage_events
-         WHERE session_id = ? AND created_at >= ?`
-      )
-      .get(sessionId, Math.max(0, Math.floor(sinceMs))) as { total_usd: number } | undefined
-    return roundUsd(safeNonNegNumber(row?.total_usd))
+    return this.closed || !sessionId ? 0 : readMultiSessionSpendUsd(this.db, [sessionId], sinceMs)
+  }
+
+  readSessionsSpendUsd(sessionIds: readonly string[], sinceMs = 0, untilMs?: number): number {
+    return this.closed ? 0 : readMultiSessionSpendUsd(this.db, sessionIds, sinceMs, untilMs)
   }
 
   readSessionUsage(sessionId: string, sinceMs: number, untilMs: number, turnId?: string) { return this.closed || !sessionId ? null : readSessionUsageTotals(this.db, sessionId, sinceMs, untilMs, turnId) }
+
+  readSessionsUsage(sessionIds: readonly string[], sinceMs: number, untilMs: number) {
+    return this.closed ? null : readMultiSessionUsageTotals(this.db, sessionIds, sinceMs, untilMs)
+  }
 
   recordOutputCompressionEvent(event: PelagoOutputCompressionEventInput): boolean {
     if (this.closed) { return false }
@@ -308,6 +281,22 @@ export class PelagoModelLedgerStore {
     return this.closed
       ? { events: 0, rawTokens: 0, compressedTokens: 0, savedTokens: 0, savingsPercent: 0, byFamily: [] }
       : queryOutputCompressionSummary(this.db, windowDays, now)
+  }
+
+  upsertModelSubrun(record: PelagoModelSubrunRecord): void {
+    if (!this.closed) { upsertModelSubrunRow(this.db, record) }
+  }
+  getModelSubrun(idOrSessionId: string): PelagoModelSubrunRecord | null {
+    return this.closed ? null : getModelSubrunRow(this.db, idOrSessionId)
+  }
+  listModelSubruns(filter?: ListModelSubrunsFilter): PelagoModelSubrunRecord[] {
+    return this.closed ? [] : listModelSubrunRows(this.db, filter)
+  }
+  markModelSubrunsDelivered(runIds: readonly string[], state: PelagoModelSubrunDeliveryState, now = Date.now()): number {
+    return this.closed ? 0 : markModelSubrunsDeliveredRows(this.db, runIds, state, now)
+  }
+  markRunningModelSubrunsInterrupted(now = Date.now(), excludeRunIds?: readonly string[]): PelagoModelSubrunRecord[] {
+    return this.closed ? [] : markRunningModelSubrunsInterruptedRows(this.db, now, excludeRunIds)
   }
 
   /** Deletes all recorded usage events (e.g. clearing historical test runs). */

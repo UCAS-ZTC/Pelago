@@ -227,6 +227,9 @@ export type AcpDialect = {
   /** After a refused permission ends a prompt silently with `end_turn`, send an internal
    *  continuation prompt in the same Pelago turn so the agent can proceed or report status. */
   continueAfterRefusal?: true
+  /** After a normal `end_turn` finishes with zero visible prose, send one internal continuation
+   *  prompt in the same Pelago turn before marking the turn failed. Default off for other dialects. */
+  continueAfterEmptyAnswer?: true
   /** Calls still running at a prompt's end were backgrounded, and the agent later resumes work
    *  unprompted to report them; that work arrives with no open turn. */
   reactiveWakeups?: true

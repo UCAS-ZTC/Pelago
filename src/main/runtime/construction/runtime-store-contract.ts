@@ -119,6 +119,8 @@ export type RuntimeStore = {
   updateAutomation?: Store['updateAutomation']
   updateAutomations?: Store['updateAutomations']
   deleteAutomation?: Store['deleteAutomation']
+  mergeAutomations?: Store['mergeAutomations']
+  undoMergeAutomations?: Store['undoMergeAutomations']
   getSparsePresets?: Store['getSparsePresets']
   saveSparsePreset?: Store['saveSparsePreset']
   getBots?: Store['getBots']

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // A proposed workflow and the report of a run in the chat, each from no more than what its line carries.
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { NativeChatTextBlock } from '../../../../shared/native-chat/native-chat-types'
 import { ADA, BEN, draft } from '../pelago-workflows/workflow-plan.test-fixture'
@@ -92,16 +92,33 @@ describe('a proposed workflow in the chat', () => {
   })
 
   it('says what was answered here, and only that it was answered otherwise', async () => {
-    host.get.mockResolvedValue({ draft: draft() })
-    show()
-    const confirm = await screen.findByRole('button', { name: 'Confirm and switch on' })
-    host.get.mockResolvedValue({ draft: null })
-    fireEvent.click(confirm)
-    expect(await screen.findByText('You switched on “Coffee news”')).toBeTruthy()
-    cleanup()
-    forgetWorkflowAnswersForTests()
-    show()
-    expect(await screen.findByText('The plan “Coffee news” was already answered')).toBeTruthy()
+    vi.useFakeTimers()
+    try {
+      host.get.mockResolvedValue({ draft: draft() })
+      show()
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0)
+      })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1_100)
+      })
+      const confirm = screen.getByRole('button', { name: 'Confirm and switch on' })
+      host.get.mockResolvedValue({ draft: null })
+      fireEvent.click(confirm)
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0)
+      })
+      expect(screen.getByText(/You confirmed “Coffee news” at \d{2}:\d{2}/)).toBeTruthy()
+      cleanup()
+      forgetWorkflowAnswersForTests()
+      show()
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0)
+      })
+      expect(screen.getByText('The plan “Coffee news” was already answered')).toBeTruthy()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('offers another try when the host does not answer', async () => {

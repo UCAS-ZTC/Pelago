@@ -156,8 +156,14 @@ export function isStrictModeNativeEquivalentCommand(command: string): boolean {
       action.text === 'reject' ||
       action.text === 'cancel' ||
       action.text === 'list' ||
-      action.text === 'show'
+      action.text === 'show' ||
+      action.text === 'ask' ||
+      action.text === 'answer' ||
+      action.text === 'progress'
     )
+  }
+  if (sub.text === 'model') {
+    return action.text === 'runs' || action.text === 'stop'
   }
   return sub.text === 'pipeline' && action.text === 'run'
 }

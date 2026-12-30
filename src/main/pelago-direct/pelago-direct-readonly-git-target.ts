@@ -1,9 +1,14 @@
 // Target-directory boundary resolution and symlink-safe filesystem helpers for read-only `git` commands.
 import { lstatSync, readFileSync, realpathSync } from 'node:fs'
 import { join, posix, resolve } from 'node:path'
+import {
+  isPathWithinFolderCaseAware,
+  registeredProjectFolders,
+  type RegisteredProjectScope
+} from '../bots/pelago-registered-project-filter'
 import { isDescendantOrEqual, isENOENT } from '../filesystem/local-file-io/filesystem-path-containment'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
-import { hasUnsafeWindowsSegment, type DirectReadScope } from './pelago-direct-plain-read'
+import { hasUnsafeWindowsSegment } from './pelago-direct-plain-read'
 import { isSensitiveExternalPathSegment } from './pelago-direct-readonly-allowlist'
 
 const WIN_DRIVE_PREFIX_RE = /^[a-z]:[\\/]/i
@@ -17,14 +22,12 @@ function isAbsPosix(p: string): boolean {
   return p.startsWith('/') || /^[a-z]:\//i.test(p)
 }
 
-function withinFolder(candidate: string, root: string): boolean {
-  const a = normPosix(candidate).toLowerCase()
-  const b = normPosix(root).toLowerCase()
-  return b !== '' && (a === b || a.startsWith(`${b}/`))
+function withinFolder(candidate: string, root: string, platform?: NodeJS.Platform): boolean {
+  return isPathWithinFolderCaseAware(candidate, root, platform)
 }
 
-/** All folders an employee may inspect with `git -C`, matching `read_file` scope. */
-export function allReadableGitFolders(scope: DirectReadScope): string[] {
+/** All folders an employee may inspect with `git -C`, including live owner-registered project roots. */
+export function allReadableGitFolders(scope: RegisteredProjectScope): string[] {
   const raw =
     scope.actsForOwner === false
       ? [scope.launchDirectory]
@@ -32,15 +35,18 @@ export function allReadableGitFolders(scope: DirectReadScope): string[] {
           scope.launchDirectory,
           ...(scope.writableAllowedDirs ?? []),
           ...(scope.readonlyAllowedDirs ?? []),
+          ...registeredProjectFolders(scope),
           ...(scope.subordinateHomes ?? []),
           ...(scope.sessionTempDirs ?? [])
         ]
   const seen = new Set<string>()
   const out: string[] = []
+  const platform = scope.platform ?? process.platform
   for (const entry of raw) {
     const trimmed = entry?.trim()
     if (!trimmed) { continue }
-    const key = normPosix(trimmed).toLowerCase()
+    const norm = normPosix(trimmed)
+    const key = platform === 'win32' || WIN_DRIVE_PREFIX_RE.test(norm) ? norm.toLowerCase() : norm
     if (!seen.has(key)) {
       seen.add(key)
       out.push(trimmed)
@@ -58,7 +64,7 @@ export type ResolvedReadOnlyGitDir = {
 /** Validates and resolves a `git -C <dir>` (or `cwd`) target against the employee's readable folders. */
 export function resolveReadOnlyGitTargetDir(
   rawDir: string | undefined,
-  scope: DirectReadScope,
+  scope: RegisteredProjectScope,
   cwd?: string
 ): ResolvedReadOnlyGitDir | null {
   const allowedRoots = allReadableGitFolders(scope)
@@ -70,7 +76,8 @@ export function resolveReadOnlyGitTargetDir(
     return null
   }
   const isWinScope =
-    process.platform === 'win32' || allowedRoots.some((root) => WIN_DRIVE_PREFIX_RE.test(root))
+    (scope.platform ?? process.platform) === 'win32' ||
+    allowedRoots.some((root) => WIN_DRIVE_PREFIX_RE.test(root))
   if (rawDir !== undefined || cwd !== undefined) {
     if (!dirToCheck || dirToCheck !== dirToCheck.trim() || dirToCheck.startsWith('-')) {
       return null
@@ -100,7 +107,7 @@ export function resolveReadOnlyGitTargetDir(
     }
     normalized = normPosix(`${base.replaceAll('\\', '/')}/${slashed}`)
   }
-  const matchedRoot = allowedRoots.find((root) => withinFolder(normalized, root))
+  const matchedRoot = allowedRoots.find((root) => withinFolder(normalized, root, scope.platform))
   if (!matchedRoot) {
     return null
   }

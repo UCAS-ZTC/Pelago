@@ -7,6 +7,7 @@ import { getContextBotCliAuth } from './server/bot-cli-auth-tokens'
 
 const LOOK_AROUND_BLOCKED_PELAGO_METHODS = new Set([
   'pelago.models.botRun',
+  'pelago.models.botStop',
   'pelago.models.botSwitch',
   'pelago.artifacts.extract',
   'pelago.artifacts.verify',
@@ -15,6 +16,7 @@ const LOOK_AROUND_BLOCKED_PELAGO_METHODS = new Set([
   'pelago.pipelines.upsert',
   'pelago.pipelines.toggle',
   'pelago.pipelines.delete',
+  'pelago.pipelines.schedule.set',
   'pelago.pipelines.run',
   'pelago.pipelines.runs.pause',
   'pelago.pipelines.runs.resume',
@@ -27,13 +29,18 @@ const LOOK_AROUND_BLOCKED_PELAGO_METHODS = new Set([
   'pelago.pipelines.drafts.create',
   'pelago.pipelines.drafts.trial',
   'pelago.pipelines.drafts.confirm',
+  'pelago.pipelines.drafts.undoConfirm',
   'pelago.pipelines.drafts.discard',
   'events.emit',
+  'events.return.set',
   'events.rules.upsert',
   'events.rules.toggle',
   'events.rules.delete',
   'events.replay',
   PELAGO_EMPLOYEE_TOOL_RUN_METHOD,
+  'bots.memory.forget',
+  'bots.memory.edit',
+  'bots.memory.undo',
   'bots.org.assign',
   'bots.org.configureBot',
   'bots.org.subordinate.memoryWrite',
@@ -101,7 +108,7 @@ export function assertLookAroundMayCall(
     typeof params === 'object' && params !== null ? (params as { tool?: unknown }).tool : undefined
   const isReadOnlyLookAroundTool =
     request.method === PELAGO_EMPLOYEE_TOOL_RUN_METHOD &&
-    (tool === 'company_overview' || tool === 'read_file')
+    (tool === 'company_overview' || tool === 'run_history' || tool === 'read_file')
   if (lookSession && isBlockedMethod && !isReadOnlyLookAroundTool) {
     throw new InvalidArgumentError(LOOK_AROUND_REFUSAL)
   }

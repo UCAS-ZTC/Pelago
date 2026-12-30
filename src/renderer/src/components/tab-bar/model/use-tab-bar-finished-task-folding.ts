@@ -6,6 +6,7 @@ import {
   compareFinishedTaskChats,
   shouldFoldFinishedTaskChat
 } from '../../../../../shared/bots/bot-finished-task-chats'
+import { shouldFoldRoutineRunChat } from '../../../../../shared/bots/bot-routine-run-chats'
 import { openBotSession } from '../../bots/bot-session-open'
 import { useBotOwnChatTree } from '../../bots/use-bot-chat-tree'
 import {
@@ -88,12 +89,14 @@ export function useTabBarFinishedTaskFolding({
         continue
       }
       const chat = chatBySessionId.get(item.data.entityId)
-      if (chat && shouldFoldFinishedTaskChat({ ...chat, isPinned: item.isPinned }, foldCtx)) {
+      const foldFinished = chat && shouldFoldFinishedTaskChat({ ...chat, isPinned: item.isPinned }, foldCtx)
+      const foldRoutine = chat && !foldFinished && shouldFoldRoutineRunChat({ ...chat, isPinned: item.isPinned }, foldCtx)
+      if (chat && (foldFinished || foldRoutine)) {
         foldedUnifiedIds.add(item.unifiedTabId)
         foldedByChatId.set(chat.chatId, {
           chatId: chat.chatId,
           title: item.data.customLabel?.trim() || chat.title || item.data.label,
-          finishedAt: chat.finishedTask!.finishedAt,
+          finishedAt: foldFinished ? chat.finishedTask!.finishedAt : chat.routineRun!.finishedAt,
           lastActiveAt: chat.lastActiveAt,
           unifiedTabId: item.unifiedTabId,
           visibleTabId: item.id
@@ -104,16 +107,17 @@ export function useTabBarFinishedTaskFolding({
       }
     }
     for (const chat of botChatTree.chats) {
+      const foldFinished = !chat.closed && shouldFoldFinishedTaskChat(chat, foldCtx)
+      const foldRoutine = !chat.closed && !foldFinished && shouldFoldRoutineRunChat(chat, foldCtx)
       if (
-        !chat.closed &&
         !visibleChatIds.has(chat.chatId) &&
         !foldedByChatId.has(chat.chatId) &&
-        shouldFoldFinishedTaskChat(chat, foldCtx)
+        (foldFinished || foldRoutine)
       ) {
         foldedByChatId.set(chat.chatId, {
           chatId: chat.chatId,
           title: chat.title,
-          finishedAt: chat.finishedTask!.finishedAt,
+          finishedAt: foldFinished ? chat.finishedTask!.finishedAt : chat.routineRun!.finishedAt,
           lastActiveAt: chat.lastActiveAt
         })
       }

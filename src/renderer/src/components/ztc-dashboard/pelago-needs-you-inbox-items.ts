@@ -30,7 +30,7 @@ import {
   extractExecutionProposalPreview,
   formatGovernanceRecordDisplay
 } from '../pelago-org/pelago-governance-format'
-import type { BotNeedsYouEntry, PelagoNeedsYouItem } from './pelago-needs-you-inbox-filter'
+import { buildDelegationQuestionInboxItems, type BotNeedsYouEntry, type PelagoNeedsYouItem } from './pelago-needs-you-inbox-filter'
 import {
   formatRestartCheckInboxSubtitle,
   formatRestartCheckInboxTitle
@@ -187,6 +187,30 @@ export function buildPelagoNeedsYouItems({
       ask
     })
   }
+
+  for (const record of orgState?.automationNeedsOwner ?? []) {
+    const botName =
+      record.botName || (record.botId ? botNameById.get(record.botId) : null) || null
+    const needsText = record.fromExternalTrigger
+      ? t(
+          'automations.outcome.externalRelayedNeeds',
+          'Employee relayed from external content: {{needs}}',
+          { needs: record.needs }
+        )
+      : record.needs
+    out.push({
+      id: `automation-needs-owner:${record.automationId}:${record.dayKey}`,
+      kind: 'automation-needs-owner',
+      tier: 'attention',
+      priority: 1,
+      createdAt: record.createdAt,
+      title: record.automationName,
+      subtitle: botName ? `${botName} · ${needsText}` : needsText,
+      record
+    })
+  }
+
+  out.push(...buildDelegationQuestionInboxItems(orgState?.pendingDelegationQuestions, botNameById, t))
 
   for (const del of orgState?.delegations ?? []) {
     if (!delegationNeedsOwner(del, now)) {

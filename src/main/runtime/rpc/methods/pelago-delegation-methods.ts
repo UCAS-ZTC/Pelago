@@ -9,30 +9,35 @@ import {
 import { isOrgAncestor } from '../../../../shared/ztc-bots/pelago-org-tree'
 import { botTurnFor } from '../../../bots/bot-turn-for'
 import { enrichDelegationReportResult } from '../../../bots/pelago-org/pelago-delegation-report-enrichment'
+import { enrichDelegationsWithLiveProgress } from '../../../bots/pelago-org/pelago-delegation-live-progress'
 import {
   isLocalHumanCliCaller,
   resolveCallerBotFromRpc
 } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { assertNonBrowserNonPluginCaller } from './bots-caller-gates'
+import { PELAGO_DELEGATION_QUESTION_METHODS } from './pelago-delegation-question-methods'
 
 function requireOwnerOrResolvedBot(
   context: Parameters<Parameters<typeof defineMethod>[0]['handler']>[1],
   params: { callerSessionId?: string; botToken?: string },
-  operation: string
+  operation: string,
+  allowLocalHumanCli = false
 ) {
   assertNonBrowserNonPluginCaller(
     context,
-    `${operation} requires the owner desktop/CLI or a verified local bot session.`
+    `${operation} requires the owner desktop or a verified local bot session.`
   )
   const resolved = resolveCallerBotFromRpc(context, params)
   if (
     resolved.isAgent &&
     !resolved.callerBot &&
-    !isLocalHumanCliCaller(context, params, resolved)
+    (!allowLocalHumanCli || !isLocalHumanCliCaller(context, params, resolved))
   ) {
     throw new InvalidArgumentError(
-      `${operation} requires the owner desktop/CLI or a verified local bot session.`
+      allowLocalHumanCli
+        ? `${operation} requires the owner desktop/CLI or a verified local bot session.`
+        : `${operation} must be done in Pelago on the desktop host (or from a verified local bot session), not from the command line.`
     )
   }
   return resolved
@@ -182,7 +187,9 @@ export const PELAGO_DELEGATION_METHODS = [
         return {
           targetBotId: outcome.targetBot?.id ?? null,
           targetBotName: outcome.targetBot?.name ?? null,
-          delegation: outcome.delegation
+          delegation: outcome.delegation,
+          ...(outcome.redirectedToNeedsOwner ? { redirectedToNeedsOwner: true } : {}),
+          ...(outcome.message ? { message: outcome.message } : {})
         }
       } catch (error) {
         throw new InvalidArgumentError(error instanceof Error ? error.message : String(error))
@@ -244,7 +251,8 @@ export const PELAGO_DELEGATION_METHODS = [
       const { callerBot, verifiedSessionId } = requireOwnerOrResolvedBot(
         context,
         params,
-        'bots.delegation.list'
+        'bots.delegation.list',
+        true
       )
       await assertActiveOwnerBotCaller(
         context.runtime,
@@ -259,7 +267,10 @@ export const PELAGO_DELEGATION_METHODS = [
         limit: callerBot ? Math.max(params.limit ?? 50, 200) : params.limit
       })
       if (!callerBot) {
-        return { delegations: all }
+        const enriched = await enrichDelegationsWithLiveProgress(context.runtime, all).catch(
+          () => all
+        )
+        return { delegations: enriched }
       }
       const bots = context.runtime.bots?.list?.() ?? []
       const departments = context.runtime.pelagoOrg.listDepartments
@@ -271,9 +282,14 @@ export const PELAGO_DELEGATION_METHODS = [
           del.issuerBotId === callerBot.id ||
           isOrgAncestor(bots, callerBot.id, del.assigneeBotId, departments)
       )
+      const limited = params.limit ? scoped.slice(0, params.limit) : scoped
+      const enriched = await enrichDelegationsWithLiveProgress(context.runtime, limited).catch(
+        () => limited
+      )
       return {
-        delegations: params.limit ? scoped.slice(0, params.limit) : scoped
+        delegations: enriched
       }
     }
-  })
+  }),
+  ...PELAGO_DELEGATION_QUESTION_METHODS
 ] as const

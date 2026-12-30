@@ -5,6 +5,8 @@ import type {
 import type {
   AutomationDispatchResult,
   AutomationRun,
+  AutomationRunDeliverable,
+  AutomationRunOutcome,
   AutomationRunOutputSnapshot,
   AutomationRunSetupSkippedReason
 } from '../../../shared/automations/history/automation-run'
@@ -41,6 +43,12 @@ export type AutomationLaunch = {
       status: 'completed' | 'dispatch_failed'
       outputSnapshot?: AutomationRunOutputSnapshot | null
       error?: string | null
+      outcome?: AutomationRunOutcome | null
+      outcomeSummary?: string | null
+      outcomeNeeds?: string | null
+      deliverables?: AutomationRunDeliverable[] | null
+      outcomeFollowupSent?: true
+      outcomeFromExternalTrigger?: boolean
     } & AutomationRunFailureCodeFields
   >
 }

@@ -12,6 +12,7 @@ import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-path
 import { subscribeSystemPowerLifecycle } from '../../power/system-power-lifecycle'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { BotsDbWorkerClient } from '../db-worker/bots-db-worker-client'
+import { isRuntimeEmergencyStopped } from '../../automations/emergency-stop/automation-emergency-stop-gate'
 import { createCronStateFileStore } from './pelago-pipeline-cron-state-store'
 import { PelagoPipelineEngine } from './pelago-pipeline-engine'
 import { reconcilePipelineProposals } from './pelago-pipeline-history-repair'
@@ -23,6 +24,7 @@ import {
 } from './pelago-pipeline-host-engine-deps'
 import { PelagoPipelineScheduler } from './pelago-pipeline-scheduler'
 import { pelagoPipelinesStoreFile, type PelagoPipelinesRemote } from './pelago-pipelines-ops'
+import type { PelagoPipelineRunsKeysetFilter } from './pelago-pipelines-run-keyset'
 import type { PelagoPipelineRunsListFilter } from './pelago-pipelines-schema'
 
 export type PelagoPipelineSessionStepLookup =
@@ -101,7 +103,8 @@ export class PelagoPipelinesHost {
       },
       stateStore: createCronStateFileStore(),
       recordSkippedSlot: (id, slot) => this.store().claimCronSlot(id, slot),
-      startScheduledRun: (def, slot) => this.engine.startScheduledRun(def, slot)
+      startScheduledRun: (def, slot) => this.engine.startScheduledRun(def, slot),
+      isEmergencyStopped: () => isRuntimeEmergencyStopped(deps.runtime())
     })
   }
 
@@ -254,6 +257,10 @@ export class PelagoPipelinesHost {
 
   async listRunsPage(filter?: PelagoPipelineRunsListFilter): Promise<{ runs: PelagoPipelineRun[]; total: number }> {
     return (await this.hasActiveStore()) ? this.store().listRunsPage(filter) : { runs: [], total: 0 }
+  }
+
+  async listRunsKeyset(filter?: PelagoPipelineRunsKeysetFilter): Promise<PelagoPipelineRun[]> {
+    return (await this.hasActiveStore()) ? this.store().listRunsKeyset(filter) : []
   }
 
   async getRun(runId: string): Promise<PelagoPipelineRun | null> {

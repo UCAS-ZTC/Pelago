@@ -3,6 +3,7 @@ import { agentJournalItemKey } from '../../shared/agent-session/journal/agent-se
 import type { AgentJournalTurnScope } from '../../shared/agent-session/journal/agent-session-journal-turn-scope'
 import type { AgentJournalItemBody } from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { BotAgent } from '../../shared/bot-types'
+import type { PelagoDirectCollabServices } from './pelago-direct-collab-types'
 import {
   buildDirectJournalIdentity,
   formatDirectQuestionAnswersText,
@@ -25,6 +26,9 @@ export type DirectToolPromptContext = {
   sink: PelagoDirectEventSink
   signal: AbortSignal
   secrets: readonly string[]
+  botId?: string | null
+  initialBotId?: string | null
+  pelagoDirectCollab?: PelagoDirectCollabServices
 }
 
 export type DirectToolApprovalResult =
@@ -118,10 +122,32 @@ export async function executeDirectAskUserQuestion(
     }
   }
   const rawHeader = typeof args.header === 'string' ? args.header : undefined
+  const cleanOptions = normalizeDirectQuestionOptions(args.options, ctx.secrets)
+  if (ctx.botId && ctx.pelagoDirectCollab?.askDelegatorInTurn) {
+    const routed = await ctx.pelagoDirectCollab
+      .askDelegatorInTurn(
+        { sessionId: ctx.sessionId, initialBotId: ctx.initialBotId ?? ctx.botId },
+        {
+          question: scrubDirectToolText(questionText, ctx.secrets),
+          options: cleanOptions.map((o) => o.label),
+          signal: ctx.signal
+        }
+      )
+      .catch(() => ({ handled: false as const }))
+    if (routed.handled) {
+      if (routed.kind === 'answered') {
+        return { kind: 'answered', text: routed.answerText }
+      }
+      if (routed.kind === 'refused') {
+        return { kind: 'error', message: routed.message }
+      }
+      return { kind: 'interrupted', message: 'Question cancelled.' }
+    }
+  }
   const built = buildDirectQuestionItem({
     question: scrubDirectToolText(questionText, ctx.secrets),
     header: rawHeader ? scrubDirectToolText(rawHeader, ctx.secrets) : undefined,
-    options: normalizeDirectQuestionOptions(args.options, ctx.secrets),
+    options: cleanOptions,
     multiSelect: args.multi_select === true,
     allowFreeText: args.allow_free_text !== false
   })

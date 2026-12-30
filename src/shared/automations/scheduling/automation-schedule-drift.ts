@@ -81,7 +81,7 @@ export function describeAutomationScheduleDrift(
   anchor = Date.now()
 ): AutomationScheduleDrift | null {
   const expression = schedule.trim()
-  if (expression.includes('=')) {
+  if (expression.includes('=') || expression.includes('|')) {
     return null
   }
   let current: ParsedCron

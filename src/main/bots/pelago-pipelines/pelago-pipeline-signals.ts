@@ -104,6 +104,8 @@ export type PelagoPipelineEngineDeps = {
     options?: { skipShellGates?: boolean }
   ) => Promise<PelagoPipelineWorkspaceContext | null>
   notifyChanged: () => void
+  /** Fail-closed check for global automation emergency stop (blocks schedule/event/a2a admissions). */
+  isEmergencyStopped?: () => Promise<boolean>
   now?: () => number
 }
 

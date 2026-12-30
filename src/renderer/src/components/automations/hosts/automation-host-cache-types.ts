@@ -7,6 +7,7 @@ import type {
   AutomationAuthorityRef,
   AutomationOwnerRef
 } from '../../../../../shared/automations/ownership/automation-owner-ref'
+import type { AutomationTodaySummary } from '../../../../../shared/automations/history/automation-run-outcome'
 import type { AutomationUsageSummary } from '../../../../../shared/automations/history/automation-usage-summary'
 
 /** A legacy SSH row carries no registration generation, which is why it can never be fenced. */
@@ -53,6 +54,8 @@ export type AutomationHostCacheEntry = {
   error: AutomationHostQueryError | null
   /** Authoritative orphan count from the last scoped response; null when never reported. */
   orphanCount: number | null
+  /** Optional authority-computed summary of today's runs for this host entry. */
+  todaySummary?: AutomationTodaySummary | null
 }
 
 /** Require all captured generations to match; catalog generation also covers removed-target tombstones. */

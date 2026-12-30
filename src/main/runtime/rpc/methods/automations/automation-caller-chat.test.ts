@@ -89,22 +89,25 @@ it('saves a caller-bound wait by the stable chat ID using only keyed record read
     const dispatcher = new RpcDispatcher({ runtime, methods: AUTOMATION_METHODS })
     const target = { botId: bot.id, runsIn: 'chat', resultsTo: 'chat' } as const
     const send = (params: WaitParams) =>
-      dispatcher.dispatch({
-        id: 'request',
-        authToken: 'test',
-        method: 'automation.create',
-        params: {
-          name: 'Wait for the PR',
-          prompt: 'Read the PR state',
-          agentId: 'claude',
-          workspaceMode: 'existing',
-          rrule: 'FREQ=DAILY',
-          dtstart: NOW,
-          callerSessionId: CLEARED_THREAD,
-          bot: target,
-          ...params
-        }
-      })
+      dispatcher.dispatch(
+        {
+          id: 'request',
+          authToken: 'test',
+          method: 'automation.create',
+          params: {
+            name: 'Wait for the PR',
+            prompt: 'Read the PR state',
+            agentId: 'claude',
+            workspaceMode: 'existing',
+            rrule: 'FREQ=DAILY',
+            dtstart: NOW,
+            callerSessionId: CLEARED_THREAD,
+            bot: target,
+            ...params
+          }
+        },
+        { caller: { kind: 'desktop' } }
+      )
     const once = { by: NOW + 3600_000 }
     const at = (botTarget: AutomationBotTarget) => ({
       ok: true,

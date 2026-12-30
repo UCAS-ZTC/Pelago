@@ -4,13 +4,16 @@ import type {
   PelagoExternalWriteGrant
 } from '../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
+import type { OwnerSaidSoApproval } from '../bots/pelago-org/pelago-owner-said-so'
 import type { WorkflowCallApproval } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
 import {
   evaluateExternalReadAccess,
   evaluateExternalWriteAccess
 } from '../bots/owner-named-places/external-write-evaluate'
+import { registeredProjectFolders } from '../bots/pelago-registered-project-filter'
 import type { ControlledBrowserPinnedTargetExpectation } from './pelago-direct-browser-port'
 import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance-helpers'
+import type { OrdinaryWorkScriptPin } from './pelago-direct-ordinary-work'
 import { directFileToolPath, isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import {
   askExternalReadSheet,
@@ -29,7 +32,11 @@ import {
 import type { PinnedVaultApprovalState } from './pelago-direct-vault-precheck'
 
 export type ExecutionGateResult =
-  | { kind: 'pass'; governancePolicy: PelagoGovernancePolicy }
+  | {
+      kind: 'pass'
+      governancePolicy: PelagoGovernancePolicy
+      scriptPins?: readonly OrdinaryWorkScriptPin[]
+    }
   | {
       kind: 'approved'
       approvedProposalId?: string
@@ -37,6 +44,8 @@ export type ExecutionGateResult =
       workflowApproval?: WorkflowCallApproval
       /** A persistent standing permission covered this call; no sheet was asked for. */
       standingPermission?: StandingPermissionApproval
+      /** The owner's verified words for this matter approved this boundary action without asking. */
+      ownerSaidSo?: OwnerSaidSoApproval
       governancePolicy: PelagoGovernancePolicy
       pinnedVaultApproval?: PinnedVaultApprovalState | null
       pinnedBrowserTarget?: ControlledBrowserPinnedTargetExpectation | null
@@ -46,6 +55,7 @@ export type ExecutionGateResult =
       grantedOneShotWritePath?: string
       grantedOneShotDeletePath?: string
       preCapturedFileTarget?: PreExecutionAuditState['fileTarget']
+      scriptPins?: readonly OrdinaryWorkScriptPin[]
     }
   | { kind: 'deny'; reason: string; reasonFromPerson?: boolean }
   | { kind: 'interrupted'; message: string }
@@ -82,11 +92,18 @@ export async function evaluateExternalAccessGovernanceGate(args: {
     if (!rawReadPath || rawReadPath === '.') {
       return null
     }
+    const extraListSearchDirs =
+      call.name === 'list_files' || call.name === 'grep'
+        ? registeredProjectFolders({ ...ctx, governancePolicy })
+        : []
     const readEval = await evaluateExternalReadAccess({
       rawPath: rawReadPath,
       launchDirectory: ctx.launchDirectory,
       writableAllowedDirs: ctx.writableAllowedDirs,
-      readonlyAllowedDirs: ctx.readonlyAllowedDirs,
+      readonlyAllowedDirs:
+        extraListSearchDirs.length > 0
+          ? [...new Set([...(ctx.readonlyAllowedDirs ?? []), ...extraListSearchDirs])]
+          : ctx.readonlyAllowedDirs,
       readonlyAllowedFiles: ctx.readonlyAllowedFiles,
       subordinateHomes: ctx.subordinateHomes,
       sessionTempDirs: ctx.sessionTempDirs,

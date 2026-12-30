@@ -6,34 +6,22 @@ import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { AutomationService } from './automation-service'
 import { createRuntimeRunTerminalRetention } from './terminal-retention/runtime-run-terminal-retention'
 import {
-  getTuiAgentDetectCommands,
-  isTuiAgent,
-  TUI_AGENT_CONFIG
-} from '../../shared/agent-launch/catalog/tui-agent-config'
-import {
   AGENT_HOOKS_REVIEW_BLOCKED_ERROR,
   createRuntimeAutomationRunTerminalObserver
 } from './observation/runtime-terminal-run-observer'
 import { bindBotAutomations, botAutomationServiceOptions } from './bot-automation-service-wiring'
+import { createRuntimeAutomationLimitsWiring } from './run-history/runtime-automation-limits-wiring'
 import { attachZtcAutomationRunHook } from '../bots/ztc-events/ztc-event-producers'
 import { runtimeBotRunsNotLaunched } from '../bots/bot-run-results'
 import { automationSystemSettled } from './dispatch/automation-wake-settle'
 import type { AutomationLaunch, AutomationLauncher } from './launch/automation-launch'
-import type { launchAutomationChatAgent } from './launch/automation-chat-agent-launch'
-import type { launchAutomationTerminalAgent } from './launch/automation-terminal-launch'
-import type { automationRunSetupSkip } from './launch/automation-run-setup-skip'
+import {
+  automationAgentCommands,
+  createRuntimeAutomationLaunchLoaders,
+  type ChatLaunchDeps
+} from './runtime-automation-launch-loaders'
 
 const MAX_REMEMBERED_LAUNCHES = 256
-
-type ChatLaunchDeps = {
-  launchAutomationChatAgent: typeof launchAutomationChatAgent
-  automationRunSetupSkip: typeof automationRunSetupSkip
-}
-
-type TerminalLaunchDeps = {
-  launchAutomationTerminalAgent: typeof launchAutomationTerminalAgent
-  automationRunSetupSkip: typeof automationRunSetupSkip
-}
 
 export function createRuntimeAutomationService(input: {
   store: Store
@@ -47,35 +35,7 @@ export function createRuntimeAutomationService(input: {
   const { store, runtime, claudeUsage, codexUsage } = input
   // Launch handles remain usable before pane-key lookup resolves.
   const launchedHandles = new Map<string, string>()
-  let chatLaunchDeps: ChatLaunchDeps | null = null
-  let terminalLaunchDeps: TerminalLaunchDeps | null = null
-  const loadChatLaunchDeps = async (): Promise<ChatLaunchDeps> => {
-    if (chatLaunchDeps) {
-      return chatLaunchDeps
-    }
-    const [{ launchAutomationChatAgent: launch }, { automationRunSetupSkip: setupSkip }] =
-      await Promise.all([
-        import('./launch/automation-chat-agent-launch'),
-        import('./launch/automation-run-setup-skip')
-      ])
-    chatLaunchDeps = { launchAutomationChatAgent: launch, automationRunSetupSkip: setupSkip }
-    return chatLaunchDeps
-  }
-  const loadTerminalLaunchDeps = async (): Promise<TerminalLaunchDeps> => {
-    if (terminalLaunchDeps) {
-      return terminalLaunchDeps
-    }
-    const [{ launchAutomationTerminalAgent: launch }, { automationRunSetupSkip: setupSkip }] =
-      await Promise.all([
-        import('./launch/automation-terminal-launch'),
-        import('./launch/automation-run-setup-skip')
-      ])
-    terminalLaunchDeps = {
-      launchAutomationTerminalAgent: launch,
-      automationRunSetupSkip: setupSkip
-    }
-    return terminalLaunchDeps
-  }
+  const loaders = createRuntimeAutomationLaunchLoaders()
   /** The agent started: the run keeps it even if the step limit ends during the setup lookup. */
   const finishLaunch = async (
     deps: Pick<ChatLaunchDeps, 'automationRunSetupSkip'>,
@@ -101,7 +61,7 @@ export function createRuntimeAutomationService(input: {
   }
   const chatDispatcher: AutomationLauncher = Object.assign(
     async (request: Parameters<AutomationLauncher>[0]) => {
-      const deps = chatLaunchDeps ?? (await loadChatLaunchDeps())
+      const deps = loaders.getChatLaunchDeps() ?? (await loaders.loadChatLaunchDeps())
       const opened = await deps.launchAutomationChatAgent(runtime, {
         ...request,
         runs: store.listAutomationRuns(request.automation.id)
@@ -110,13 +70,13 @@ export function createRuntimeAutomationService(input: {
     },
     {
       prepare: async () => {
-        await loadChatLaunchDeps()
+        await loaders.loadChatLaunchDeps()
       }
     }
   )
   const launchTerminal: AutomationLauncher = Object.assign(
     async (request: Parameters<AutomationLauncher>[0]) => {
-      const deps = terminalLaunchDeps ?? (await loadTerminalLaunchDeps())
+      const deps = loaders.getTerminalLaunchDeps() ?? (await loaders.loadTerminalLaunchDeps())
       const opened = await deps.launchAutomationTerminalAgent(runtime, {
         ...request,
         runs: store.listAutomationRuns(request.automation.id)
@@ -126,7 +86,7 @@ export function createRuntimeAutomationService(input: {
     },
     {
       prepare: async () => {
-        await loadTerminalLaunchDeps()
+        await loaders.loadTerminalLaunchDeps()
       }
     }
   )
@@ -139,40 +99,46 @@ export function createRuntimeAutomationService(input: {
         store.listAutomations().find((entry) => entry.id === run.automationId)?.agentId
       )
   })
+  let serviceRef: AutomationService | null = null
+  const resolveRunTerminal = (run: Parameters<typeof observer.resolveRunTerminal>[0]) => {
+    if (run.sessionKind === 'chat') {
+      return `automation:${run.id}`
+    }
+    if (run.status === 'dispatching') {
+      const records = runtime.openedAgentSessionRecordStore()
+      const automation = store.listAutomations().find((entry) => entry.id === run.automationId)
+      if (
+        (records && readAutomationRunReceipt(records, run)) ||
+        automation?.surface === 'chat' ||
+        automation?.bot
+      ) {
+        return `automation:${run.id}`
+      }
+      if (!records) {
+        void runtime.openAgentSessionRecordStore().catch((error: unknown) => {
+          console.warn('[automations] could not read accepted Chat operation:', error)
+        })
+      }
+      return null
+    }
+    return (
+      (run.terminalPaneKey ? launchedHandles.get(run.terminalPaneKey) : undefined) ??
+      observer.resolveRunTerminal(run)
+    )
+  }
+  const limitsWiring = createRuntimeAutomationLimitsWiring({
+    runtime,
+    store,
+    getService: () => serviceRef,
+    resolveRunTerminal
+  })
   const service = new AutomationService(store, {
     claudeUsage,
     codexUsage,
+    ...limitsWiring,
     terminalObserver: {
       ...observer,
-      resolveRunTerminal: (run) => {
-        if (run.sessionKind === 'chat') {
-          return `automation:${run.id}`
-        }
-        if (run.status === 'dispatching') {
-          const records = runtime.openedAgentSessionRecordStore()
-          const automation = store.listAutomations().find((entry) => entry.id === run.automationId)
-          // A run that sends its own prompt (a chat, or any run of an agent identity) is settled, and
-          // its owner told, by observeCompletion, not stranded silently.
-          if (
-            (records && readAutomationRunReceipt(records, run)) ||
-            automation?.surface === 'chat' ||
-            automation?.bot
-          ) {
-            return `automation:${run.id}`
-          }
-          if (!records) {
-            void runtime.openAgentSessionRecordStore().catch((error: unknown) => {
-              console.warn('[automations] could not read accepted Chat operation:', error)
-            })
-          }
-          // An unconfirmed terminal prompt is never resumed after restart; the run strands.
-          return null
-        }
-        return (
-          (run.terminalPaneKey ? launchedHandles.get(run.terminalPaneKey) : undefined) ??
-          observer.resolveRunTerminal(run)
-        )
-      },
+      resolveRunTerminal,
       observeCompletion: async (handle, options) => {
         let run = options.run
         if (run && handle.startsWith('automation:')) {
@@ -292,17 +258,10 @@ export function createRuntimeAutomationService(input: {
     },
     runTerminalRetention: (owner) => createRuntimeRunTerminalRetention(owner, store, runtime)
   })
+  serviceRef = service
   service.wakeGate.settled = () => automationSystemSettled()
   runtime.setAutomationService(service)
   bindBotAutomations(service, store, runtime)
   attachZtcAutomationRunHook(service, store, runtime)
   return service
-}
-
-function automationAgentCommands(agentId: string | undefined): string[] {
-  if (!isTuiAgent(agentId)) {
-    return []
-  }
-  const config = TUI_AGENT_CONFIG[agentId]
-  return [...getTuiAgentDetectCommands(config), config.launchCmd]
 }

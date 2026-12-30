@@ -23,18 +23,23 @@ import {
 } from './pelago-direct-tool-definitions'
 import { directFileToolPath, directFileToolVerb } from './pelago-direct-file-write-tools'
 import type { ExternalWriteScope } from '../bots/owner-named-places/owner-named-write-policy'
+import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
+import { isOrdinaryWorkShellCommand, type OrdinaryWorkShellAssessment } from './pelago-direct-ordinary-work'
 import { isSafeIsolatedWorkerCheckCommand, isSafeSingleStructuredWorkerCommand } from './pelago-direct-bot-report-command'
 import { isGovernedBotCommand } from './pelago-direct-bot-text-file'
 import { ownFileMove } from './pelago-direct-own-file-moves'
 import { employeeToolCommandPathRefusal } from './pelago-direct-engine-commands'
 import { isShortSleepCommand } from './pelago-cli-command-check'
+import { isPelagoBotRunResultShellCommand } from './pelago-cli-host-command'
+import { classifyPelagoBrowserCliWebGate } from './pelago-cli-browser-web-gate'
 import { isFreeCalcOrReadOnlyPython } from './pelago-direct-python-fs-check'
-import { isOwnAgentRead, isOwnCliRead } from './pelago-direct-own-cli-read'
+import { isOwnAgentRead, isOwnCliRead, ownCliJsonRedirectToNewFile } from './pelago-direct-own-cli-read'
 import { plainLookRedirectReason } from './pelago-direct-file-read-command'
-import { isOwnFreeWrite, isOwnWorkingFile, isProtectedDirectRead, readableFolders } from './pelago-direct-plain-read'
+import { type DirectReadScope, isOwnFreeWrite, isOwnWorkingFile, isProtectedDirectRead, readableFolders } from './pelago-direct-plain-read'
 import { publicWebShellRedirectReason } from './pelago-direct-public-web-shell'
 import { isStrictReadOnlyShellCommand } from './pelago-direct-readonly-shell'
+import { isRegisteredProjectReadOnlyGitCommand } from './pelago-direct-registered-git'
 import {
   defaultDirectToolRegistry,
   hasDirectSessionFileWrites,
@@ -137,12 +142,15 @@ function readOnlyInteractionRefusal(mode: 'plan' | 'ask', subject: string): Dire
 export function classifyDirectToolPolicy(
   toolName: string,
   args: Record<string, unknown>,
-  ctx: {
+  ctx: DirectReadScope & {
     permissionMode: PelagoDirectPermissionMode
     interactionMode: PelagoDirectInteractionMode
     readOnlyMode: ReadOnlySessionMode | null
     alwaysAllowed: ReadonlySet<string>
-    sessionId?: string; launchDirectory?: string; readonlyAllowedDirs?: readonly string[]; readonlyAllowedFiles?: readonly string[]; subordinateHomes?: readonly string[]; writableAllowedDirs?: readonly string[]; externalWriteScope?: ExternalWriteScope; sessionTempDirs?: readonly string[]; canReadOwnAgentSession?: (targetSessionId: string) => boolean
+    sessionId?: string; botId?: string; turnId?: string; externalWriteScope?: ExternalWriteScope; canReadOwnAgentSession?: (targetSessionId: string) => boolean
+    governancePolicy?: PelagoGovernancePolicy
+    onOtherEngine?: boolean
+    ordinaryWorkCache?: Map<string, OrdinaryWorkShellAssessment>
     secrets?: readonly string[]
     platform?: NodeJS.Platform
     mcpToolMeta?: ReadonlyMap<string, PelagoDirectMcpToolMeta>
@@ -150,7 +158,6 @@ export function classifyDirectToolPolicy(
     hasBoundPersona?: boolean
     isStructuredWorkerSession?: boolean
     hasSessionFileWrites?: boolean
-    actsForOwner?: boolean
     vaultProxyEnabled?: boolean
     hasCollabServices?: boolean
     isAuthorizedSharedDeliverableWrite?: boolean
@@ -164,11 +171,11 @@ export function classifyDirectToolPolicy(
   }
   if (isPelagoDirectCollabToolName(toolName)) {
     if (ctx.readOnlyMode === 'reply-only') { return { decision: 'deny', reason: REPLY_ONLY_REFUSAL } }
-    if (ctx.readOnlyMode === 'look-around' && toolName !== 'company_overview') { return { decision: 'deny', reason: LOOK_AROUND_REFUSAL } }
+    if (ctx.readOnlyMode === 'look-around' && toolName !== 'company_overview' && toolName !== 'run_history') { return { decision: 'deny', reason: LOOK_AROUND_REFUSAL } }
     const canUseInSession =
       ctx.isBotSession === true ||
-      (ctx.hasBoundPersona === true && (isPelagoDirectDevAndArtifactToolName(toolName) || toolName === 'a2a_list_peers' || toolName === 'a2a_delegate'))
-    if (!ctx.hasCollabServices || !canUseInSession || ctx.actsForOwner !== true) {
+      (ctx.hasBoundPersona === true && (isPelagoDirectDevAndArtifactToolName(toolName) || toolName === 'a2a_list_peers' || toolName === 'a2a_delegate' || toolName === 'approval_request' || toolName === 'model_runs' || toolName === 'model_stop'))
+    if (!ctx.hasCollabServices || !canUseInSession || (toolName !== 'run_result' && ctx.actsForOwner !== true)) {
       return { decision: 'deny', reason: `Native collaboration tool "${toolName}" requires an owner-acting company employee home session.` }
     }
     if ((ctx.interactionMode === 'plan' || ctx.interactionMode === 'ask') && !isReadOnlyDirectCollabToolName(toolName)) {
@@ -209,17 +216,8 @@ export function classifyDirectToolPolicy(
   const browserVerdict = classifyBrowserDirectToolPolicy(toolName, args, ctx)
   if (browserVerdict) { return browserVerdict }
   if (READ_ONLY_TOOLS.has(toolName)) {
-    if (
-      ctx.isBotSession === true &&
-      ctx.actsForOwner === false &&
-      (toolName === 'extract_grounded' ||
-        toolName === 'verify_presentation' ||
-        toolName === 'resolve_reference')
-    ) {
-      return {
-        decision: 'deny',
-        reason: `Tool "${toolName}" requires an employee turn acting for the owner.`
-      }
+    if (ctx.isBotSession === true && ctx.actsForOwner === false && (toolName === 'extract_grounded' || toolName === 'verify_presentation' || toolName === 'resolve_reference')) {
+      return { decision: 'deny', reason: `Tool "${toolName}" requires an employee turn acting for the owner.` }
     }
     const readPath =
       toolName === 'read_file' || toolName === 'verify_presentation'
@@ -254,6 +252,7 @@ export function classifyDirectToolPolicy(
   const rawCmd = readStr(args, 'command')
   const rawCwd = readStr(args, 'cwd')
   if (toolName === 'run_shell' && !rawCmd) { return { decision: 'deny', reason: 'Shell command cannot be empty.' } }
+  if (toolName === 'run_shell' && isPelagoBotRunResultShellCommand(rawCmd)) { return { decision: 'allow' } }
   // R1-08 / R2-04: Never let Pelago Direct company employees shell out to `orchestration send|reply` (causes exec.shell approval deadlock).
   if (toolName === 'run_shell' && ctx.isBotSession === true && !ctx.isStructuredWorkerSession && ORCHESTRATION_MSG_SHELL_RE.test(rawCmd)) {
     return {
@@ -263,9 +262,9 @@ export function classifyDirectToolPolicy(
   }
   if (toolName === 'run_shell' && ctx.isBotSession === true && ctx.actsForOwner === true) {
     const toolPathRefusal = employeeToolCommandPathRefusal(rawCmd, ctx)
-    if (toolPathRefusal) {
-      return { decision: 'deny', reason: toolPathRefusal }
-    }
+    if (toolPathRefusal) { return { decision: 'deny', reason: toolPathRefusal } }
+    const browserCli = classifyPelagoBrowserCliWebGate(rawCmd, ctx)
+    if (browserCli?.kind === 'deny') { return { decision: 'deny', reason: browserCli.reason } }
   }
   if (ctx.permissionMode === 'full-access') { return { decision: 'allow' } }
   // R2-07: Sensitive build/test/hook scripts ALWAYS require explicit approval before `accept-edits` auto-approval.
@@ -294,7 +293,7 @@ export function classifyDirectToolPolicy(
     return { decision: 'allow' }
   }
   // Company rules let these through too: the clock, short waits, pure calculations, read-only python scripts, and git's own views of the project.
-  if (toolName === 'run_shell' && ctx.actsForOwner === true && (isOwnCliRead(rawCmd, ctx) || isOwnAgentRead(rawCmd, ctx) || isShortSleepCommand(rawCmd) || isFreeCalcOrReadOnlyPython(rawCmd, { ...ctx, cwd: rawCwd || undefined }) || isStrictReadOnlyShellCommand(rawCmd, { ...ctx, cwd: rawCwd || undefined }))) { return { decision: 'allow' } }
+  if (toolName === 'run_shell' && ctx.actsForOwner === true && (isOwnCliRead(rawCmd, ctx) || ownCliJsonRedirectToNewFile(rawCmd, rawCwd || undefined, ctx) !== null || isOwnAgentRead(rawCmd, ctx) || isShortSleepCommand(rawCmd) || isFreeCalcOrReadOnlyPython(rawCmd, { ...ctx, cwd: rawCwd || undefined }) || isStrictReadOnlyShellCommand(rawCmd, { ...ctx, cwd: rawCwd || undefined }) || isRegisteredProjectReadOnlyGitCommand(rawCmd, { ...ctx, cwd: rawCwd || undefined }))) { return { decision: 'allow' } }
   const sessionHasFileWrites =
     ctx.hasSessionFileWrites === true ||
     (ctx.hasSessionFileWrites !== false && Boolean(ctx.sessionId) && hasDirectSessionFileWrites(ctx.sessionId!))
@@ -312,8 +311,9 @@ export function classifyDirectToolPolicy(
     toolName === 'run_shell' ? shellApprovalKey(rawCmd, rawCwd) : toolName === 'delete_file' ? `delete_file:${rawPath}` : toolName
   if (ctx.alwaysAllowed.has(approvalKey)) { return { decision: 'allow' } }
   // In a project chat too: a look at files is never put before the owner.
-  const look = toolName === 'run_shell' && ctx.actsForOwner !== false ? (plainLookRedirectReason(rawCmd, { ...ctx, folders: readableFolders(ctx) }) ?? publicWebShellRedirectReason(rawCmd, ctx, false)) : null
+  const look = toolName === 'run_shell' && !ctx.onOtherEngine && ctx.actsForOwner !== false ? (plainLookRedirectReason(rawCmd, { ...ctx, folders: readableFolders(ctx) }) ?? publicWebShellRedirectReason(rawCmd, ctx, false)) : null
   if (look) { return { decision: 'deny', reason: look } }
+  if (toolName === 'run_shell' && isOrdinaryWorkShellCommand(rawCmd, { ...ctx, cwd: rawCwd || undefined, isCompanyEmployee: ctx.isBotSession === true && !ctx.isStructuredWorkerSession })) { return { decision: 'allow' } }
   if (toolName === 'run_shell') { return { decision: 'ask', approvalKey, title: 'Run shell command', detail: rawCmd } }
   const verb = `${directFileToolVerb(toolName)} file`
   return { decision: 'ask', approvalKey, title: rawPath ? `${verb}: ${rawPath}` : verb, detail: rawPath || '(no path)', ...(rawPath ? { blockedPath: rawPath } : {}) }

@@ -79,30 +79,51 @@ export function buildPelagoHierarchyCommandHints(input: {
     )
   }
 
+  hints.push(
+    useNativeCollab
+      ? `- **Run history (Native Tool)**: Call \`run_history\` (read-only, no approval needed) to see scheduled tasks, event triggers, workflows, and delegated tasks in one timeline scoped to your role.`
+      : `- **Run history**: Run \`${BOT_ORCA_CLI} bot runs\` (read-only, no approval needed) to see scheduled tasks, event triggers, workflows, and delegated tasks in one timeline scoped to your role.`
+  )
+
+  if (selfOrg.role === 'chief') {
+    hints.push(
+      useNativeCollab
+        ? `- **Emergency stop all automatic runs (Native Tool)**: Call \`automation_emergency_stop\` (\`action: "status" | "stop" | "resume"\`) to stop all scheduled tasks, event triggers, scheduled/event workflows, and scheduled briefings. You may stop anytime when needed; you may resume only when ${inlineUntrusted(terms.ownerLabel)} asks you directly in chat.`
+        : `- **Emergency stop all automatic runs**: Run \`${BOT_ORCA_CLI} bot emergency-stop --action status|stop|resume [--keep-running] [--held sequential|discard] [--reason "<why>"]\`. You may stop anytime when needed; you may resume only when ${inlineUntrusted(terms.ownerLabel)} asks you directly in chat.`
+    )
+  }
+
   if (auth.manageSubordinates && directReports.length > 0) {
     if (useNativeCollab) {
       hints.push(
         `- **Dispatch downward (Native Tool)**: Call \`delegation_dispatch\` (\`to_bot\` subordinate or \`dept:<Name>\`, \`title\`, \`body\`, optional \`acceptance_criteria\`, \`shared_files\` (up to 5), \`batch_id\`, \`expected_count\`, \`notify_policy\` \`each\`|\`batch_all\`|\`fail_fast_cancel\`). Use \`teammate_send\` only to ask peers or other departments. For one small task where a middle manager adds no synthesis, dispatch directly to the doer. When 2+ tasks need the same data, query once into a file and attach it via \`shared_files\` on each dispatch. Pelago tracks and wakes you — never poll or duplicate into \`bot item add\`.`,
-        `- **Supervise & settle (Native Tools)**: Use \`delegation_list\` and \`delegation_action\` (\`delegation_id\` or \`batch_id\` for batch accept, \`action\`, optional \`note\`/\`feedback\`). When a reported file carries a check record, do not repeat those checks; verify only unchecked items and goal fit.`
+        `- **Supervise & settle (Native Tools)**: Use \`delegation_list\` (shows live progress, elapsed time, and who each task waits on — check it first when asked for status instead of interrupting the employee) and \`delegation_action\` (\`delegation_id\` or \`batch_id\` for batch accept, \`action\`, optional \`note\`/\`feedback\`). Answer subordinate questions with \`delegation_answer\` (or pass up via \`delegation_ask\`), and check in on an active task you issued via \`delegation_ask\` with \`delegation_id\` (queued at their next pause without interrupting). When a reported file carries a check record, do not repeat those checks; verify only unchecked items and goal fit.`
       )
     } else {
       hints.push(
         `- **Dispatch downward**: ONE standalone command (no \`&&\`/\`;\`/\`|\`): \`${BOT_ORCA_CLI} bot dispatch --to <subordinate|dept:Name> --title "<task>" (--body "<details>" | --body-file <path>) [--criteria "<check>"] [--files "<path1,path2>"] [--batch <id> --expected-count <N> --notify each|batch_all|fail_fast_cancel] [--grant manage_own_rules,manage_own_soul]\`. Use \`${BOT_ORCA_CLI} orchestration send --type question\` only to ask peers or other departments. For one small task where a middle manager adds no synthesis, dispatch directly to the doer. When 2+ tasks need the same data, query once into a file and attach it via \`--files\` on each dispatch. Pelago tracks and wakes you — never poll or duplicate into \`bot item add\`.`,
-        `- **Supervise & settle**: \`${BOT_ORCA_CLI} bot delegation list\`, \`${BOT_ORCA_CLI} bot delegation accept (--id <D-xxx> | --batch <id>) [--note "<what you checked>"]\`, \`reject --id <D-xxx> --feedback "<reason>"\`, \`cancel --id <D-xxx>\`. When a reported file carries a check record, do not repeat those checks; verify only unchecked items and goal fit.`
+        `- **Supervise & settle**: \`${BOT_ORCA_CLI} bot delegation list\` (shows live progress, elapsed time, and who each task waits on — check it first when asked for status instead of interrupting the employee), \`${BOT_ORCA_CLI} bot delegation accept (--id <D-xxx> | --batch <id>) [--note "<what you checked>"]\`, \`reject --id <D-xxx> --feedback "<reason>"\`, \`cancel --id <D-xxx>\`, \`answer <Q-xxx> --text "<answer>"\`, and \`ask <D-xxx> --question "<check-in>"\`. When a reported file carries a check record, do not repeat those checks; verify only unchecked items and goal fit.`
       )
     }
   }
 
   if (auth.manageSubordinates && (selfOrg.role === 'chief' || selfOrg.role === 'lead')) {
+    const chiefDirectMode = selfOrg.role === 'chief' && policy !== 'approval'
+    const writeBehaviorNote = chiefDirectMode
+      ? `applies \`soul\` / \`description\` directly with rollback when ${inlineUntrusted(terms.ownerLabel)} asks in chat without external reads (asks once otherwise); \`private_memory\` / \`private_skill\` always stage for ${inlineUntrusted(terms.ownerLabel)} approval`
+      : `writes a staged candidate version immediately (live file stays unchanged until ${inlineUntrusted(terms.ownerLabel)} approves)`
     if (useNativeCollab) {
       hints.push(
-        `- **Inspect & edit subordinates (Native Tools)**: Call \`subordinate_inspect\` (\`bot\`, optional \`include_memory\`, \`include_skills\`, \`skill\`, \`topic\`) for direct read access; call \`subordinate_write\` (\`bot\`, \`target: "soul" | "description" | "private_memory" | "private_skill"\`, \`content\`, optional \`mode: "replace" | "append"\`, \`topic\`, \`skill\`, \`reason\`, \`dry_run\`, \`expected_base_sha256\`) to write a staged candidate version immediately (live file stays unchanged until ${inlineUntrusted(terms.ownerLabel)} approves); call \`governance_matrix\` (optional \`bot\`) to inspect live permissions.`,
+        `- **Inspect & edit subordinates (Native Tools)**: Call \`subordinate_inspect\` (\`bot\`, optional \`include_memory\`, \`include_skills\`, \`skill\`, \`topic\`) for direct read access; call \`subordinate_write\` (\`bot\`, \`target: "soul" | "description" | "private_memory" | "private_skill"\`, \`content\`, optional \`mode: "replace" | "append"\`, \`topic\`, \`skill\`, \`reason\`, \`dry_run\`, \`expected_base_sha256\`) — ${writeBehaviorNote}; call \`governance_matrix\` (optional \`bot\`) to inspect live permissions.`,
         `- **Configure subordinate model & flags**: \`${BOT_ORCA_CLI} bot configure --bot <subordinate> [--agent <agent>] [--model <model|none>] [--inherit-soul true|false] [--inherit-memory true|false] [--inherit-skills true|false] [--paused true|false] [--dry-run]\`.`
       )
     } else {
+      const editTitle = chiefDirectMode
+        ? 'Edit subordinates (direct on clean owner chat for configure; staged for private memory/skills)'
+        : 'Edit subordinates (staged write -> approve to activate)'
       hints.push(
         `- **Inspect subordinates (direct read)**: \`${BOT_ORCA_CLI} bot inspect --bot <subordinate> [--include-memory] [--include-skills] [--skill <slug>] [--topic <slug>]\`.`,
-        `- **Edit subordinates (staged write -> approve to activate)**: \`${BOT_ORCA_CLI} bot configure --bot <subordinate> [--agent <agent>] [--model <model|none>] [--description "<one-line role>"] [--soul "<md>" | --append-soul "<rule>"] [--inherit-soul true|false] [--paused true|false] [--dry-run]\`, \`${BOT_ORCA_CLI} bot memory-write --bot <subordinate> (--text "<md>" | --append "<md>") [--topic <slug>] [--dry-run]\`, \`${BOT_ORCA_CLI} bot skill-write --bot <subordinate> --skill <slug> --text "<md>" [--dry-run]\`.`,
+        `- **${editTitle}**: \`${BOT_ORCA_CLI} bot configure --bot <subordinate> [--agent <agent>] [--model <model|none>] [--description "<one-line role>"] [--soul "<md>" | --append-soul "<rule>"] [--inherit-soul true|false] [--paused true|false] [--dry-run]\`, \`${BOT_ORCA_CLI} bot memory-write --bot <subordinate> (--text "<md>" | --append "<md>") [--topic <slug>] [--dry-run]\`, \`${BOT_ORCA_CLI} bot skill-write --bot <subordinate> --skill <slug> --text "<md>" [--dry-run]\`.`,
         `- **Live governance permission matrix**: \`${BOT_ORCA_CLI} bot governance matrix [--bot <subordinate>]\`.`
       )
     }
@@ -117,7 +138,9 @@ export function buildPelagoHierarchyCommandHints(input: {
     const createNote =
       policy === 'approval' || !auth.allowAutoCreateSubordinates
         ? ' (queues for owner approval under active governance policy)'
-        : ''
+        : selfOrg.role === 'chief'
+          ? ' (runs directly when asked in chat without external reads; asks once otherwise)'
+          : ''
     hints.push(
       `- **Onboard subordinates**: \`${BOT_ORCA_CLI} bot create --name "<name>" --purpose "<one sentence>" [--role member|lead] [--dept <dept>] [--agent <agent>]\`${createNote}.`
     )
@@ -127,7 +150,9 @@ export function buildPelagoHierarchyCommandHints(input: {
     const modeNote =
       policy === 'approval'
         ? ' (Owner approval policy is active: global edits queue for one-click owner approval.)'
-        : ''
+        : selfOrg.role === 'chief'
+          ? ' (Runs directly with rollback when the owner asks directly in chat without external reads; asks once in scheduled/delegated tasks or after reading external web/email.)'
+          : ''
     hints.push(
       `- **Manage Departments & Channels**: \`${BOT_ORCA_CLI} bot dept list|create|update|delete|assign|sync-channel (...)\` (auto-syncs department channels once >=2 members belong to a department)${modeNote}`,
       `- **Configure Team Shared Hub**: \`${BOT_ORCA_CLI} bot shared-soul get|set (--text "..." | --append "...")\`, \`${BOT_ORCA_CLI} bot shared-defaults get|set (...)\`, \`${BOT_ORCA_CLI} bot org tree|assign (...)\`${modeNote}`
@@ -168,13 +193,13 @@ export function buildPelagoHierarchyCommandHints(input: {
   if (directManager) {
     if (useNativeCollab) {
       hints.push(
-        `- **Report upward (Native Tool)**: Save deliverables in your Shared Deliverable Workspace and call \`delegation_report\` (\`delegation_id\`, \`summary\`, optional \`deliverable_paths\`, \`checks\`, \`artifact_ids\`).`,
-        `- **Escalate blockers upward (Native Tool — do not spam ${inlineUntrusted(terms.ownerLabel)})**: Call \`delegation_escalate\` (\`reason\`, optional \`delegation_id\`, \`severity: "warn" | "blocker"\`).`
+        `- **Report upward (Native Tool)**: Save deliverables in your Shared Deliverable Workspace and call \`delegation_report\` (\`delegation_id\`, \`summary\`, optional \`deliverable_paths\`, \`checks\`, \`artifact_ids\`). Write brief live progress with \`delegation_progress\` (\`note\`).`,
+        `- **Ask first, escalate only when truly blocked (Native Tools — do not spam ${inlineUntrusted(terms.ownerLabel)})**: When part of a task is unclear, ask whoever assigned it with \`delegation_ask\` (\`question\`, optional \`options\`), finish unaffected parts, then wait. Call \`delegation_escalate\` (\`reason\`, optional \`delegation_id\`, \`severity: "warn" | "blocker"\`) only when the task truly cannot continue.`
       )
     } else {
       hints.push(
-        `- **Report upward**: ONE standalone command (no \`&&\`/\`;\`): \`${BOT_ORCA_CLI} bot report --delegation <D-xxx> (--summary "<text>" | --summary-file <path>) [--deliverables "<p1,p2>"] [--checks "a; b" | --checks-file <path>] [--artifacts "<id1,id2>"]\`.`,
-        `- **Escalate blockers upward (do not spam ${inlineUntrusted(terms.ownerLabel)})**: \`${BOT_ORCA_CLI} bot escalate --reason "<why blocked>" [--delegation <D-xxx>] [--severity warn|blocker]\`.`
+        `- **Report upward**: ONE standalone command (no \`&&\`/\`;\`): \`${BOT_ORCA_CLI} bot report --delegation <D-xxx> (--summary "<text>" | --summary-file <path>) [--deliverables "<p1,p2>"] [--checks "a; b" | --checks-file <path>] [--artifacts "<id1,id2>"]\`. Write brief live progress via \`${BOT_ORCA_CLI} bot delegation progress --note "<what you are doing>"\`.`,
+        `- **Ask first, escalate only when truly blocked (do not spam ${inlineUntrusted(terms.ownerLabel)})**: When part of a task is unclear, ask whoever assigned it via \`${BOT_ORCA_CLI} bot delegation ask --question "<one sentence>" [--option "<choice>"]...\`, finish unaffected parts, then wait. Use \`${BOT_ORCA_CLI} bot escalate --reason "<why blocked>" [--delegation <D-xxx>] [--severity warn|blocker]\` only when the task truly cannot continue.`
       )
     }
   } else if (selfOrg.role === 'chief') {

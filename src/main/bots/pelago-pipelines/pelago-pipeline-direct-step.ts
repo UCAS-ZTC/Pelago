@@ -1,4 +1,9 @@
 // In-process Model Fabric `direct_http` step executor with strict tier ceiling and excluded-model validation.
+import {
+  buildEmptyAnswerErrorText,
+  EMPTY_ANSWER_CONTINUATION_PROMPT,
+  hasVisibleAnswerText
+} from '../../../shared/agent-session/lifecycle/empty-answer-guard'
 import type { Bot } from '../../../shared/bot-types'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import type { ModelFabricSelection } from '../../../shared/model-fabric/model-fabric-schemas'
@@ -19,6 +24,7 @@ import {
   hasExplicitModelPricing,
   isLocalModelFabricProvider
 } from '../../model-fabric/model-fabric-usage-costing'
+import { addDirectIrUsage } from '../../pelago-direct/pelago-direct-journal-input'
 import { resolvePelagoDirectSelection } from '../../pelago-direct/pelago-direct-model-catalog'
 import { resolveDirectContextWindowTokens } from '../../pelago-direct/pelago-direct-context-usage'
 import { isContextWindowOverflowError } from '../../pelago-direct/pelago-direct-error-recovery'
@@ -153,11 +159,25 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
     let result: Awaited<ReturnType<typeof svc.completeIrText>> | null = null
     let cleanText = ''
     let lastError: unknown = null
+    const combinedUsage = {
+      inputTokens: 0,
+      outputTokens: 0,
+      cacheReadTokens: 0,
+      cacheCreationTokens: 0
+    }
+    let hasMeasuredUsage = false
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
       if (stepController.signal.aborted) {
         break
       }
       executedSessionId = `pipe-${stepExecId}-a${attempt}`
+      const promptParts =
+        attempt === 1
+          ? [{ kind: 'text' as const, text: activePrompt }]
+          : [
+              { kind: 'text' as const, text: activePrompt },
+              { kind: 'text' as const, text: EMPTY_ANSWER_CONTINUATION_PROMPT }
+            ]
       try {
         const candidate = await svc.completeIrText(
           {
@@ -176,18 +196,22 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
           {
             model: modelId,
             system: systemPrompt,
-            messages: [{ role: 'user', parts: [{ kind: 'text', text: activePrompt }] }],
+            messages: [{ role: 'user', parts: promptParts }],
             tools: [],
             stream: false
           }
         )
+        if (candidate.usage) {
+          addDirectIrUsage(combinedUsage, candidate.usage)
+          hasMeasuredUsage = true
+        }
         const cleaned = scrubDirectToolText(
           sanitizeUntrustedSubrunText(candidate.text),
           args.vaultSecrets
         )
         result = candidate
         cleanText = cleaned
-        if (cleaned.length > 0) {
+        if (hasVisibleAnswerText(cleaned)) {
           break
         }
       } catch (err) {
@@ -210,9 +234,9 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
     if (!result) {
       throw lastError ?? new Error(`Step "${node.title}" failed to complete direct HTTP request.`)
     }
-    if (cleanText.length === 0) {
+    if (!hasVisibleAnswerText(cleanText)) {
       throw new Error(
-        `Step "${node.title}" received an empty response from ${result.providerId || providerId}/${result.modelId || modelId}.`
+        `${buildEmptyAnswerErrorText(false)} Step "${node.title}" received an empty response from ${result.providerId || providerId}/${result.modelId || modelId}.`
       )
     }
     const resolvedProviderId = result.providerId || providerId
@@ -230,7 +254,7 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
       allowOwnerModelTier,
       promptLength: prompt.length,
       cleanTextLength: cleanText.length,
-      measured: result.usage
+      measured: hasMeasuredUsage ? combinedUsage : result.usage
     })
     return {
       executionMode: 'direct_http',

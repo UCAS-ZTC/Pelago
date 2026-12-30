@@ -1,6 +1,14 @@
 // Anti-Silent-Stop subordinate turn completion & explicit report handlers for PelagoDelegationSupervisor.
+import {
+  buildEmptyAnswerErrorText,
+  hasVisibleAnswerText
+} from '../../../shared/agent-session/lifecycle/empty-answer-guard'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
+import {
+  hasTurnReadExternalContent,
+  markDelegationReadExternalContent
+} from '../../pelago-direct/pelago-direct-turn-external-reads'
 import { scrubRecordDeep } from '../../pelago-grounding/pelago-grounding-scrub'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import {
@@ -9,6 +17,7 @@ import {
   parseDelegationResultObject,
   stripReservedDelegationResultFields
 } from './pelago-delegation-deliverables'
+import { takeAnswerBehindTurn } from './pelago-delegation-answer-behind-turn'
 import { applySubtreeDeliverableRollupToResult } from './pelago-delegation-rollup'
 import {
   prepareReportDeliverableChecks,
@@ -18,16 +27,18 @@ import {
   collectAndTrackDelegationCodeDeliveries,
   hasPendingDelegationWork,
   maybePersistFullDelegationReport,
-  retryFailedSubordinateTurn,
   stripServerOnlyReportResultKeys
 } from './pelago-delegation-turn-helpers'
+import { maybeAcceptDelegationWithReviewSkipGrant } from './pelago-delegation-review-skip'
+import { closeAndWithdrawDelegationQuestions } from './pelago-delegation-question-lifecycle'
+import {
+  collectDelegationDeliverablesSnapshot,
+  settleFailedSubordinateTurn
+} from './pelago-delegation-turn-failure'
 import {
   RECOVERABLE_DELEGATION_STATUSES,
   REPORTABLE_DELEGATION_STATUSES,
-  abortBatchSiblingsOnFailFast,
-  notifyBatchBarrierIfComplete,
-  notifySuperiorOnDelegationSettlement,
-  wakeDelegationSuperior
+  notifySuperiorOnDelegationSettlement
 } from './pelago-delegation-wake'
 
 export type SubordinateTurnFinishedInput = {
@@ -70,6 +81,12 @@ export async function reportPelagoDelegationLocked(
     input.result ? scrubRecordDeep(input.result, vaultSecrets) : undefined
   )
   const deliverySessionId = record.assigneeSessionId ?? input.callerSessionId ?? null
+  if (
+    (deliverySessionId && hasTurnReadExternalContent(deliverySessionId)) ||
+    (input.callerSessionId && hasTurnReadExternalContent(input.callerSessionId))
+  ) {
+    markDelegationReadExternalContent(record.delegationId)
+  }
   const revisionEpoch =
     record.revisionCount > 0 ? (record.revisionStartedAt ?? record.updatedAt) : null
   const deliverySinceAt = revisionEpoch ?? record.createdAt
@@ -98,6 +115,12 @@ export async function reportPelagoDelegationLocked(
   if (persistedPath) {
     resultPayload = { ...resultPayload, fullReportPath: persistedPath }
   }
+  const skipped = await maybeAcceptDelegationWithReviewSkipGrant({ deps, record, summary: safeSummary, resultPayload, autoCaptured: false, deliverySessionId, allowedStatuses, now })
+  if (skipped) {
+    await closeAndWithdrawDelegationQuestions(deps, skipped.delegationId, 'closed', 'delegation_settled', now)
+    if (record.assigneeSessionId && input.callerSessionId === record.assigneeSessionId) { reportedMidTurnSessions.add(record.assigneeSessionId) }
+    return skipped
+  }
   const resetInterim =
     replacedAutoCaptured && record.notifyPolicy === 'batch_all' && record.batchNotifiedAt === null
   const updated = await store.updateDelegation(
@@ -123,6 +146,7 @@ export async function reportPelagoDelegationLocked(
       `Delegation ${record.delegationId} is already in status "${record.status}" and cannot accept a new report.`
     )
   }
+  await closeAndWithdrawDelegationQuestions(deps, updated.delegationId, 'closed', 'delegation_settled', now)
   if (record.assigneeSessionId && input.callerSessionId === record.assigneeSessionId) {
     reportedMidTurnSessions.add(record.assigneeSessionId)
   }
@@ -159,6 +183,7 @@ export async function handleSubordinateTurnFinished(
   reportedMidTurnSessions: Set<string>,
   input: SubordinateTurnFinishedInput
 ): Promise<PelagoDelegationRecord | null> {
+  const answerIsNext = takeAnswerBehindTurn(input.sessionId)
   // If this turn already submitted via `report()` and was immediately rejected before ending,
   // skip auto-harvesting this finishing turn so the queued rework turn runs cleanly.
   if (reportedMidTurnSessions.delete(input.sessionId)) {
@@ -175,91 +200,57 @@ export async function handleSubordinateTurnFinished(
     : []
 
   if (input.outcome !== 'success') {
-    const errorText =
-      scrubDirectToolText(input.assistantText?.trim() ?? '', vaultSecrets).slice(0, 600) ||
-      `Subordinate turn ended with outcome "${input.outcome}".`
-    const retried = await retryFailedSubordinateTurn(deps, record, errorText, now)
-    if (retried.handled) {
-      return retried.record
-    }
-    const failed = await store.updateDelegation(
-      record.delegationId,
-      { status: 'failed', lastError: errorText, settledAt: now, lastActivityAt: now },
-      now,
-      RECOVERABLE_DELEGATION_STATUSES
-    )
-    if (!failed) {
-      return null
-    }
-    if (failed.parentDelegationId) {
-      await store.touchDelegationActivity(failed.parentDelegationId, now)
-    }
-    deps.notifyChanged()
-    await deps.syncDelegationBriefingCard?.(failed).catch(() => undefined)
-    await deps.emitEvent({
-      type: 'delegation.failed',
-      source: `bot:${record.assigneeBotId}`,
-      subject: record.delegationId,
-      actorBotId: record.assigneeBotId,
-      payload: {
-        delegationId: record.delegationId,
-        batchId: record.batchId,
-        issuerBotId: record.issuerBotId,
-        outcome: input.outcome
-      },
-      result: { ok: false, status: 'failed', error: errorText }
+    return settleFailedSubordinateTurn({
+      deps,
+      record,
+      outcome: input.outcome,
+      assistantText: input.assistantText,
+      vaultSecrets,
+      now
     })
-    await abortBatchSiblingsOnFailFast(deps, failed, errorText, now)
-    const barrierStatus = await notifyBatchBarrierIfComplete(deps, failed, now)
-    if (
-      barrierStatus !== 'fired' &&
-      barrierStatus !== 'deferred' &&
-      !(barrierStatus === 'already_notified' && failed.revisionCount === 0)
-    ) {
-      await wakeDelegationSuperior(deps, failed, 'failed', errorText)
-    }
-    return failed
   }
 
-  if (await hasPendingDelegationWork(deps, record.delegationId, input.sessionId)) {
+  if (answerIsNext || (await hasPendingDelegationWork(deps, record.delegationId, input.sessionId))) {
     await store.touchDelegationActivity(record.delegationId, now)
     return record
   }
+  if (hasTurnReadExternalContent(input.sessionId)) {
+    markDelegationReadExternalContent(record.delegationId)
+  }
 
   const rawAssistantText = scrubDirectToolText(input.assistantText?.trim() ?? '', vaultSecrets)
-  const harvestedSummary =
-    rawAssistantText.slice(0, DELEGATION_AUTO_CAPTURE_INLINE_CHARS) ||
-    '(Subordinate finished its turn without producing text output.)'
   const safeStructured = stripReservedDelegationResultFields(
     input.structuredResult ? scrubRecordDeep(input.structuredResult, vaultSecrets) : undefined
   )
-  let nextResultJson = safeStructured ? JSON.stringify(safeStructured) : null
-  const revisionEpoch =
-    record.revisionCount > 0 ? (record.revisionStartedAt ?? record.updatedAt) : null
-  const deliverySinceAt = revisionEpoch ?? record.createdAt
-  const collected = await collectAndTrackDelegationCodeDeliveries(deps, {
+  const deliv = await collectDelegationDeliverablesSnapshot({
+    deps,
+    record,
     sessionId: input.sessionId,
-    vaultSecrets,
-    sinceAt: deliverySinceAt,
+    initialResultJson: safeStructured ? JSON.stringify(safeStructured) : null,
     deliveryText: rawAssistantText,
-    botId: record.assigneeBotId
+    vaultSecrets
   })
-  if (collected.length > 0) {
-    nextResultJson = mergeDelegationResultJson(nextResultJson, {
-      codeDelivery: collected[0],
-      codeDeliveries: collected
+  let nextResultJson = deliv.resultJson
+  // Defense-in-depth: never auto-submit an empty subordinate turn with no deliverables.
+  if (
+    !hasVisibleAnswerText(rawAssistantText) &&
+    !safeStructured &&
+    !deliv.hasCodeDeliveries &&
+    !deliv.hasWrittenFiles &&
+    !deliv.hasRolledDeliverables
+  ) {
+    return settleFailedSubordinateTurn({
+      deps,
+      record,
+      outcome: 'failure',
+      assistantText: buildEmptyAnswerErrorText(false),
+      vaultSecrets,
+      now
     })
   }
-  const rolledAuto = await applySubtreeDeliverableRollupToResult({
-    store,
-    delegationId: record.delegationId,
-    ownResult: nextResultJson ? parseDelegationResultObject(nextResultJson) : undefined,
-    revisionStartedAt: revisionEpoch,
-    getArtifactSummaries: deps.getArtifactSummaries
-  })
-  if (rolledAuto) {
-    nextResultJson = JSON.stringify(rolledAuto)
-  }
+  const harvestedSummary =
+    rawAssistantText.slice(0, DELEGATION_AUTO_CAPTURE_INLINE_CHARS) ||
+    '(Subordinate submitted structured or code deliverables.)'
   const persistedPath = await maybePersistFullDelegationReport(deps, record, rawAssistantText, vaultSecrets)
   if (persistedPath) {
     nextResultJson = mergeDelegationResultJson(nextResultJson, { fullReportPath: persistedPath })
@@ -281,6 +272,7 @@ export async function handleSubordinateTurnFinished(
   if (!captured) {
     return null
   }
+  await closeAndWithdrawDelegationQuestions(deps, captured.delegationId, 'closed', 'delegation_settled', now)
   if (captured.parentDelegationId) {
     await store.touchDelegationActivity(captured.parentDelegationId, now)
   }

@@ -4,22 +4,24 @@ import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-acc
 import {
   codexCommandShells,
   lookAroundShellDecision,
-  type ReadOnlySessionMode,
   runsOnlyOwnCli,
   runsOnlyOwnCliOrGh
 } from '../bots/bot-look-around-policy'
 import { matchCatalogViewCommand, stripShortWaitPrefix } from './pelago-cli-command-check'
 import { canUseReadOnlyGh } from './pelago-direct-gh-read'
 import { isSafeGhApiReadCommand } from './pelago-direct-gh-api-read'
-import type { DirectReadScope } from './pelago-direct-plain-read'
+import {
+  isReadOnlyGhSearchOrChain,
+  matchOwnCliJsonRedirectToNewFile,
+  type OwnCliExtraScope,
+  type OwnCliJsonRedirectMatch
+} from './pelago-direct-own-cli-extras'
 
 export { isOwnAgentRead } from './pelago-direct-own-agent-read'
+export type { OwnCliJsonRedirectMatch }
 
-type OwnCliReadScope = DirectReadScope & {
-  platform?: NodeJS.Platform
-  readOnlyMode?: ReadOnlySessionMode | null
+type OwnCliReadScope = OwnCliExtraScope & {
   webAccessPolicy?: PelagoWebAccessPolicy
-  secrets?: readonly string[]
 }
 
 /** Files opened by a read-only Pelago CLI or authorized `gh` view command, or null when not a pure view. */
@@ -28,7 +30,7 @@ export function ownCliReadFiles(raw: string, scope: OwnCliReadScope): string[] |
     return null
   }
   const command = stripShortWaitPrefix(raw)
-  if (isSafeGhApiReadCommand(command, scope)) {
+  if (isSafeGhApiReadCommand(command, scope) || isReadOnlyGhSearchOrChain(command, scope)) {
     return []
   }
   const runsOnlyAllowedPrograms = canUseReadOnlyGh(scope, command)
@@ -100,6 +102,15 @@ export function isRewritableOwnCliRead(command: string, scope: OwnCliReadScope):
     !isOwnCliRead(command, scope) &&
     isOwnCliRead(viewed, scope)
   )
+}
+
+/** Matches `pelago <view> --json > <new plain file in own folder>` outside strict mode. */
+export function ownCliJsonRedirectToNewFile(
+  command: string,
+  cwd: string | undefined,
+  scope: OwnCliReadScope
+): OwnCliJsonRedirectMatch | null {
+  return matchOwnCliJsonRedirectToNewFile(command, cwd, scope, ownCliReadFiles)
 }
 
 export const OWN_CLI_READ_REWRITE_REASON =

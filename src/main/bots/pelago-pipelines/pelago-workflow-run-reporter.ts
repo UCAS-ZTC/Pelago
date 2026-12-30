@@ -14,6 +14,7 @@ import {
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { resolveHostDigestLocale } from '../pelago-org/pelago-operating-digest-labels'
+import { extractPipelineStepWrittenFiles } from './pelago-pipeline-step-failure'
 import { appendWorkflowReportRow } from './pelago-workflow-chat-rows'
 
 const ENDED = ['completed', 'failed', 'canceled'] as const
@@ -77,6 +78,9 @@ export async function workflowRunReport(
     .map(answerOf)
     .filter(Boolean)
   const result = outcome === 'completed' ? (answers.at(-1) ?? null) : null
+  const proseFiles = await filesNamedIn(answers)
+  const stepWrittenFiles = extractPipelineStepWrittenFiles(steps)
+  const files = [...new Set([...proseFiles, ...stepWrittenFiles])].slice(0, WORKFLOW_REPORT_MAX_FILES)
   return {
     runId: run.runId,
     pipelineId: run.pipelineId,
@@ -88,7 +92,7 @@ export async function workflowRunReport(
         ? `${result.slice(0, WORKFLOW_REPORT_RESULT_CHARS)}\u2026`
         : result,
     problem: outcome === 'completed' ? null : (run.errorMessage?.slice(0, PROBLEM_CHARS) ?? null),
-    files: await filesNamedIn(answers),
+    files,
     toolsUsed: toolsUsedIn(steps),
     endedAt: run.settledAt ?? run.updatedAt
   }

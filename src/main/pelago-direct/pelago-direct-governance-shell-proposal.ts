@@ -18,6 +18,29 @@ export type ExecutionGovernanceDecision =
       preview: string
     }
 
+/** Plain-read or own-file-delete redirect hint for Pelago Direct; null when not redirectable. */
+export function shellDirectToolRedirectReason(
+  rawCmd: string,
+  scope: Omit<PlainLookScope, 'folders'> & {
+    onOtherEngine?: boolean
+    vaultSecrets?: readonly string[]
+  },
+  cwd?: string
+): string | null {
+  if (scope.onOtherEngine) {
+    return null
+  }
+  const redirect = plainLookRedirectReason(rawCmd, {
+    ...scope,
+    folders: readableFolders(scope),
+    secrets: scope.vaultSecrets
+  })
+  if (redirect) {
+    return redirect
+  }
+  return isEmployeeHome(scope.launchDirectory) ? ownFileDeleteRedirect(rawCmd, cwd, scope) : null
+}
+
 export function buildShellGovernanceProposal(
   rawCmd: string,
   isIsolatedCommit: boolean,
@@ -27,22 +50,9 @@ export function buildShellGovernanceProposal(
   },
   cwd?: string
 ): ExecutionGovernanceDecision {
-  const redirect = scope.onOtherEngine
-    ? null
-    : plainLookRedirectReason(rawCmd, {
-        ...scope,
-        folders: readableFolders(scope),
-        secrets: scope.vaultSecrets
-      })
+  const redirect = shellDirectToolRedirectReason(rawCmd, scope, cwd)
   if (redirect) {
     return { mode: 'deny', reason: redirect }
-  }
-  const ownDelete =
-    scope.onOtherEngine || !isEmployeeHome(scope.launchDirectory)
-      ? null
-      : ownFileDeleteRedirect(rawCmd, cwd, scope)
-  if (ownDelete) {
-    return { mode: 'deny', reason: ownDelete }
   }
   if (isIsolatedCommit) {
     return {

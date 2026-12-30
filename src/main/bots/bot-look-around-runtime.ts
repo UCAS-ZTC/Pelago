@@ -4,6 +4,7 @@ import {
   selectedSavedAccount
 } from '../providers/accounts/selected-saved-account'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
+import { isRuntimeEmergencyStopped } from '../automations/emergency-stop/automation-emergency-stop-gate'
 import type { AutomationService } from '../automations/automation-service'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { botTurns, runtimeBotAutomationSessions } from './bot-automation-sessions'
@@ -27,6 +28,10 @@ import { watchBotTurnEnds } from './bot-run-turn-watch'
 
 const runners = new WeakMap<object, BotLookAroundRunner>()
 const continuedLookWatches = new WeakSet<object>()
+
+export function stopActiveLookAroundRuns(runtime: OrcaRuntimeService): number {
+  return runners.get(runtime)?.stopActive() ?? 0
+}
 
 export function isRegisteredLookOpening(
   runtime: OrcaRuntimeService,
@@ -108,7 +113,8 @@ export function runtimeLookAroundRunner(runtime: OrcaRuntimeService): BotLookAro
     },
     readOnlyViolationOf: hasLookAroundReadOnlyViolation,
     power: systemBackgroundRunPower(),
-    now: Date.now
+    now: Date.now,
+    isEmergencyStopped: () => isRuntimeEmergencyStopped(runtime)
   })
   runners.set(runtime, runner)
   return runner

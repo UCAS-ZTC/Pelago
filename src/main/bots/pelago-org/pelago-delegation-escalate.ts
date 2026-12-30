@@ -4,10 +4,19 @@ import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-del
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { resolveEscalationTargetBot } from '../../../shared/ztc-bots/pelago-org-tree'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
+import {
+  hasTurnReadExternalContent,
+  markDelegationReadExternalContent
+} from '../../pelago-direct/pelago-direct-turn-external-reads'
+import { BOT_ORCA_CLI } from '../bot-cli-command'
 import { buildPelagoEscalationPrompt } from './pelago-delegation-prompts'
+import { closeAndWithdrawDelegationQuestions } from './pelago-delegation-question-lifecycle'
 import { targetReportsToSuperiorBot } from './pelago-delegation-batch-interim-prompt'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
-import { buildDelegationWakeMessageId } from './pelago-delegation-wake-guard'
+import {
+  buildDelegationWakeMessageId,
+  sendDelegationWakeWithExternalTaint
+} from './pelago-delegation-wake-guard'
 import {
   RECOVERABLE_DELEGATION_STATUSES,
   abortBatchSiblingsOnFailFast,
@@ -27,7 +36,12 @@ export async function escalatePelagoDelegation(
     reason: string
     severity?: 'warn' | 'blocker'
   }
-): Promise<{ targetBot: Bot | null; delegation: PelagoDelegationRecord | null }> {
+): Promise<{
+  targetBot: Bot | null
+  delegation: PelagoDelegationRecord | null
+  redirectedToNeedsOwner?: boolean
+  message?: string
+}> {
   const store = deps.store()
   const record = input.delegationId
     ? await store.getDelegation(input.delegationId)
@@ -39,6 +53,19 @@ export async function escalatePelagoDelegation(
   }
   if (record && record.assigneeBotId !== input.callerBot.id) {
     throw new Error(`Delegation ${record.delegationId} is assigned to another bot.`)
+  }
+  // Scheduled automation without a real delegation has no delegator: avoid waking Chief twice alongside run-result needs-owner.
+  if (!record && input.callerSessionId && deps.isScheduledAutomationSession?.(input.callerSessionId)) {
+    const how =
+      input.callerBot.agent === 'pelago-direct'
+        ? 'call `run_result` with `result: "needs-owner"` and a short `summary`'
+        : `run \`${BOT_ORCA_CLI} bot run-result --result needs-owner --summary "<what needs the owner>"\``
+    return {
+      targetBot: null,
+      delegation: null,
+      redirectedToNeedsOwner: true,
+      message: `Scheduled tasks have no delegator to escalate to (avoid notifying both Chief and the owner). Use the scheduled owner hand-off instead: ${how}.`
+    }
   }
   const vaultSecrets = deps.collectVaultSecrets
     ? await deps.collectVaultSecrets().catch(() => [])
@@ -69,6 +96,13 @@ export async function escalatePelagoDelegation(
         )
       }
       updated = transitioned
+      await closeAndWithdrawDelegationQuestions(
+        deps,
+        updated.delegationId,
+        'closed',
+        'delegation_escalated',
+        now
+      )
     }
     if (updated.parentDelegationId) {
       await store.touchDelegationActivity(updated.parentDelegationId, now)
@@ -98,6 +132,14 @@ export async function escalatePelagoDelegation(
     result: { ok: false, status: severity === 'warn' ? 'warn' : 'escalated', reason: safeReason }
   })
 
+  if (
+    updated &&
+    ((updated.assigneeSessionId && hasTurnReadExternalContent(updated.assigneeSessionId)) ||
+      (input.callerSessionId && hasTurnReadExternalContent(input.callerSessionId)))
+  ) {
+    markDelegationReadExternalContent(updated.delegationId)
+  }
+
   let suppressDirectWake = false
   if (updated && severity === 'blocker') {
     await abortBatchSiblingsOnFailFast(deps, updated, safeReason, now)
@@ -118,7 +160,15 @@ export async function escalatePelagoDelegation(
       updated?.delegationId ?? null,
       { hasSuperior: targetReportsToSuperiorBot(bots, target.bot, departments, parentDel) }
     )
-    await deps.sendToBotSession(target.bot, target.sessionId, prompt)
+    await sendDelegationWakeWithExternalTaint(
+      deps,
+      target.bot,
+      target.sessionId,
+      prompt,
+      undefined,
+      [updated],
+      input.callerSessionId
+    )
   }
   return { targetBot: target.bot, delegation: updated }
 }
@@ -161,7 +211,14 @@ export async function notifyMaxRevisionsEscalation(args: {
       { hasSuperior: targetReportsToSuperiorBot(bots, upward, departments, parentDel) }
     )
     const messageId = buildDelegationWakeMessageId(escalated, 'escalated', now, upward.id)
-    await deps.sendToBotSession(upward, null, prompt, { messageId })
+    await sendDelegationWakeWithExternalTaint(
+      deps,
+      upward,
+      null,
+      prompt,
+      { messageId },
+      [escalated]
+    )
     return
   }
   if (

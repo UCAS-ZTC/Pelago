@@ -11,7 +11,13 @@ import {
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { textFileRefusal } from './pelago-direct-bot-text-file'
 import { MAX_DIRECT_READ_FILE_BYTES } from './pelago-direct-file-io'
+import {
+  verifyOrdinaryWorkScriptPins,
+  type OrdinaryWorkScriptPin
+} from './pelago-direct-script-inspect'
 import { ghUntrustedSourceLabel } from './pelago-direct-gh-read'
+import { verifyOwnCliJsonRedirectTarget } from './pelago-direct-own-cli-extras'
+import { ownCliJsonRedirectToNewFile } from './pelago-direct-own-cli-read'
 import { MAX_DIRECT_READ_IMAGE_RAW_BYTES } from './pelago-direct-image-output'
 import { pathInFolders } from './pelago-direct-path-in-folders'
 import { resolveSandboxedDirPath, resolveSandboxedReadPath } from './pelago-direct-path-sandbox'
@@ -247,11 +253,27 @@ export async function precheckDirectRunShell(
     readonlyAllowedFiles?: readonly string[]
     platform?: NodeJS.Platform
     baseEnv?: Readonly<Record<string, string | undefined>>
+    scriptPins?: readonly OrdinaryWorkScriptPin[]
   },
   cwd?: string
 ): Promise<{ refusal?: string; untrustedSourceLabel?: string }> {
   const textRefusal = await textFileRefusal(command, ctx, cwd)
   if (textRefusal) { return { refusal: textRefusal } }
+  const jsonRedirect = ownCliJsonRedirectToNewFile(command, cwd, {
+    ...ctx,
+    governancePolicy: 'balanced'
+  })
+  if (jsonRedirect) {
+    const redirectRefusal = await verifyOwnCliJsonRedirectTarget(
+      jsonRedirect.writePath,
+      ctx.launchDirectory
+    )
+    if (redirectRefusal) { return { refusal: redirectRefusal } }
+  }
+  if (ctx.scriptPins && ctx.scriptPins.length > 0) {
+    const pinRefusal = await verifyOrdinaryWorkScriptPins(ctx.scriptPins, ctx)
+    if (pinRefusal) { return { refusal: pinRefusal } }
+  }
   const py = await verifyAndLabelReadOnlyPythonCommand(command, { ...ctx, cwd })
   if (py.refusal) { return { refusal: py.refusal } }
   const label = externalOutputLabel(command) ?? py.untrustedSourceLabel

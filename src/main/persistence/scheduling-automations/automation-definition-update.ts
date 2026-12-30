@@ -33,6 +33,7 @@ import {
   normalizeAutomationSetupDecisionForWorkspaceMode
 } from './automation-context-migration'
 import { updatedAutomationSchedule } from './automation-schedule-operations'
+import { applyAutomationLimitsPatch } from './automation-limits-fields'
 import { refuseManagedOrcadHost } from '../../automations/ownership/orcad-fenced-automation'
 import {
   automationProjectionContext,
@@ -153,6 +154,9 @@ export function mergeAutomationUpdate(
   const merged: Automation = {
     ...current,
     ...definedUpdates,
+    trial: Object.hasOwn(definedUpdates, 'trial')
+      ? (definedUpdates.trial ?? undefined)
+      : current.trial,
     name: updates.name !== undefined ? updates.name.trim() || 'Untitled automation' : current.name,
     precheck: Object.hasOwn(definedUpdates, 'precheck')
       ? normalizeAutomationPrecheck(definedUpdates.precheck)
@@ -206,6 +210,14 @@ export function mergeAutomationUpdate(
   }
   if (retainContexts && !Object.hasOwn(current, 'sourceContext')) {
     delete merged.sourceContext
+  }
+  applyAutomationLimitsPatch(merged, definedUpdates)
+  if (Object.hasOwn(updates, 'trial')) {
+    if (updates.trial === null) {
+      delete merged.trial
+    } else if (updates.trial !== undefined) {
+      merged.trial = updates.trial
+    }
   }
   applyAutomationSetupTrust(merged, definedUpdates, current)
   delete merged.launchSetup

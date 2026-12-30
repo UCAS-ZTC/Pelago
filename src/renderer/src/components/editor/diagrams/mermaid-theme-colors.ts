@@ -1,6 +1,7 @@
 import { hexToRgb, readableOn, rgbaToHex } from '../../../../../shared/color/rgba-contrast'
 import { READABLE_CONTRAST } from '../../../../../shared/document-preview/mermaid-flowchart-contrast'
 import type { MermaidThemeColors } from './mermaid-config'
+import { pieThemeVariables } from './mermaid-pie-colors'
 
 export function readDocumentThemeSignature(): string {
   if (typeof document === 'undefined') {
@@ -45,7 +46,8 @@ export function lightMermaidThemeVariables(
     doneTaskBkgColor: colors.background,
     doneTaskBorderColor: colors.border,
     taskTextClickableColor: colors.foreground,
-    activeTaskBkgColor: surface(colors.secondary)
+    activeTaskBkgColor: surface(colors.secondary),
+    ...pieThemeVariables(colors, false)
   }
 }
 

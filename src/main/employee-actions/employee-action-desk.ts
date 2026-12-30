@@ -2,18 +2,19 @@
 // request becomes the same sheet Pelago Direct makes: one for a matter, first to the manager where one may
 // answer, in every place where sheets are shown. The engine waits meanwhile.
 import { randomUUID } from 'node:crypto'
+import { isActiveAutomationTrialSession } from '../automations/run-history/automation-run-result-registry'
 import { noteEngineToolCall, noteServerNotStarted } from '../bots/pelago-company-tools/pelago-company-tool-watch'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
-import { extractBrowserActionProposalFields } from '../pelago-direct/pelago-direct-browser-governance'
 import type { PelagoDirectMcpToolMeta } from '../pelago-direct/pelago-direct-mcp-schema'
 import { PAUSED_EMPLOYEE_TOOL_REASON } from '../pelago-direct/pelago-direct-paused-employee'
+import { isPelagoBotRunResultShellCommand } from '../pelago-direct/pelago-cli-host-command'
+import { verifyOrdinaryWorkScriptPins } from '../pelago-direct/pelago-direct-ordinary-work'
 import {
   resolveAuthorizedSharedDeliverableFlags,
   type DirectToolDispatchContext
 } from '../pelago-direct/pelago-direct-tool-dispatch-helpers'
 import { evaluateExecutionGovernanceGate } from '../pelago-direct/pelago-direct-tool-exec-gate'
 import {
-  buildExecutionApprovalRequest,
   refusalWords,
   requestExecutionApprovalWithNotices
 } from '../pelago-direct/pelago-direct-tool-exec-proposal'
@@ -30,9 +31,8 @@ import {
   type EmployeeActionResult
 } from './employee-action'
 import {
-  buildAskAsIsProposal,
-  describeAskAsIsAction,
-  resolveAskAsIsExternalReadGrant
+  buildAskAsIsApprovalSheet,
+  describeAskAsIsAction
 } from './employee-action-desk-ask-as-is'
 import { createEmployeeExternalReadTracker } from './employee-action-external-reads'
 import {
@@ -41,6 +41,7 @@ import {
 } from './employee-action-external-writes'
 import { checkVerdictPlaces } from './employee-action-places'
 import { createEmployeeActionRecord, type RecordedCall } from './employee-action-record'
+import { resolveGitContentVerdicts } from './employee-git-readonly-preflight'
 import {
   type EmployeeActionVerdict,
   type EmployeeToolCall,
@@ -60,6 +61,7 @@ export type EmployeeActionDeskPorts = {
     name: { server: string; tool: string }
   ) => Promise<PelagoDirectMcpToolMeta | null>
   readScope?: EmployeeActionDesk['readScope']
+  askDelegator?: EmployeeActionDesk['askDelegator']
 }
 
 const IN_CHAT: EmployeeActionAnswer = { kind: 'ask-in-chat' }
@@ -96,38 +98,12 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
     if (!bridge) {
       return IN_CHAT
     }
-    const { call, decision, server } = buildAskAsIsProposal(verdict, request.engine)
-    const externalReadGrant = await resolveAskAsIsExternalReadGrant(verdict, request, ctx)
-    const { waitNotice, request: sheet } = buildExecutionApprovalRequest({
-      call: pending(call),
-      parsedArgs: call.args,
+    const { call, decision, waitNotice, sheet } = await buildAskAsIsApprovalSheet({
+      verdict,
+      request,
       ctx,
-      actorBotId: ctx.botId,
-      decision,
       governancePolicy,
-      mcpMeta: server
-        ? {
-            qualifiedName: call.tool,
-            serverName: server,
-            serverDigest: '',
-            rawToolName: call.tool,
-            displayToolName: call.tool,
-            description: '',
-            readOnlyHint: false,
-            destructiveHint: true,
-            irTool: { name: call.tool, description: '', inputSchema: { type: 'object' } }
-          }
-        : undefined,
-      resolvedFile: null,
-      preApprovalSnap: null,
-      preGitCheck: null,
-      precheckedVault: null,
-      server: null,
-      precheckedA2a: null,
-      browserFields: extractBrowserActionProposalFields('run_shell', {}, ctx.sessionId),
-      diffPreview: undefined,
-      matterScope: null,
-      externalReadGrant
+      pendingCall: pending
     })
     const approval = await requestExecutionApprovalWithNotices({
       bridge,
@@ -169,7 +145,8 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
           ? withApprovalMeta(call, {
               proposalId: gate.approvedProposalId,
               workflowApproval: gate.workflowApproval,
-              standingPermission: gate.standingPermission
+              standingPermission: gate.standingPermission,
+              ownerSaidSo: gate.ownerSaidSo
             })
           : call
       )
@@ -180,12 +157,18 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
   const answer = async (request: EmployeeActionRequest): Promise<EmployeeActionAnswer> => {
     noteSessionTurn(request.sessionId, request.turnId)
     const employee = ports.employeeOf(request.sessionId)
-    // Full access never asks, and a turn for somebody else keeps the question it has today.
+    const isTrial = isActiveAutomationTrialSession(request.sessionId)
+    // Full access skips the desk except during pre-launch trials, where outward/pay/irreversible actions must still ask.
+    if (!employee || (request.permission === 'full-access' && !isTrial)) {
+      return IN_CHAT
+    }
     if (
-      !employee ||
-      request.permission === 'full-access' ||
-      !(await ports.actsForOwner(request.sessionId, request.turnId))
+      request.action.kind === 'command' &&
+      isPelagoBotRunResultShellCommand(request.action.command.trim())
     ) {
+      return employee.bot.paused ? refuse(PAUSED_EMPLOYEE_TOOL_REASON) : ALLOW
+    }
+    if (!(await ports.actsForOwner(request.sessionId, request.turnId))) {
       return IN_CHAT
     }
     if (employee.bot.paused) {
@@ -205,13 +188,20 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
       ports.installedTool(employee, name).catch(() => null)
     )
     externalReads.rememberResolved(request, action)
-    const verdicts = judgeEmployeeAction(action, {
+    const actionScope = {
       ...ctx,
       governancePolicy,
-      isIsolatedStep: employee.isIsolatedStep,
-      engine: request.engine,
-      generation: request.generation
-    })
+      isIsolatedStep: employee.isIsolatedStep
+    }
+    const verdicts = await resolveGitContentVerdicts(
+      judgeEmployeeAction(action, {
+        ...actionScope,
+        isAutomationTrial: isTrial,
+        engine: request.engine,
+        generation: request.generation
+      }),
+      actionScope
+    )
     const refused = verdicts.find((verdict) => verdict.answer === 'refuse')
     if (refused?.answer === 'refuse') {
       return refuse(refused.reason)
@@ -221,7 +211,7 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
     const externalVerdicts = verdicts.filter(
       (verdict): verdict is ExternalEmployeeVerdict => verdict.answer === 'ask-external'
     )
-    const places = await checkVerdictPlaces(verdicts, ctx)
+    const places = await checkVerdictPlaces(verdicts, actionScope)
     if (!places.ok && places.refusal) {
       return refuse(places.refusal)
     }
@@ -264,8 +254,17 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
       return prior ? ALLOW : IN_CHAT
     }
     const asked = verdicts.flatMap((verdict) => (verdict.answer === 'ask' ? [verdict.call] : []))
+    const scriptPins = verdicts.flatMap((verdict) =>
+      verdict.answer === 'pass' && verdict.scriptPins ? verdict.scriptPins : []
+    )
     if (asked.length === 0) {
       await record.expect(request, ctx, [...calls, ...externalRecorded])
+      if (scriptPins.length > 0) {
+        const pinRefusal = await verifyOrdinaryWorkScriptPins(scriptPins, ctx)
+        if (pinRefusal) {
+          return refuse(pinRefusal)
+        }
+      }
       externalReads.onAllowed(request)
       return ALLOW
     }
@@ -275,6 +274,12 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
     }
     const others = calls.filter((call) => !asked.includes(call))
     await record.expect(request, ctx, [...approved, ...others, ...externalRecorded])
+    if (scriptPins.length > 0) {
+      const pinRefusal = await verifyOrdinaryWorkScriptPins(scriptPins, ctx)
+      if (pinRefusal) {
+        return refuse(pinRefusal)
+      }
+    }
     externalReads.onAllowed(request)
     return ALLOW
   }
@@ -288,6 +293,7 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
       noteToolUses(result)
       record.ended(result)
     },
-    ...(ports.readScope ? { readScope: ports.readScope } : {})
+    ...(ports.readScope ? { readScope: ports.readScope } : {}),
+    ...(ports.askDelegator ? { askDelegator: ports.askDelegator } : {})
   }
 }

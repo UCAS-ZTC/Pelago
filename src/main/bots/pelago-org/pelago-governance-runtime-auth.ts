@@ -13,7 +13,10 @@ import {
   type PelagoGovernanceDecision,
   type PelagoGovernanceRequest
 } from './pelago-governance-gate'
-import { ownerIsAskingInChat } from './pelago-unattended-work'
+import {
+  isLookAroundOrTidyUpSession,
+  resolveGovernanceTurnContext
+} from './pelago-governance-turn-context'
 
 function isPrivilegedGovernanceMutationForBrowser(request: PelagoGovernanceRequest): boolean {
   if (request.touchesPrivilegePolicy || isPelagoExecutionGovernanceAction(request.action)) {
@@ -34,6 +37,10 @@ function isPrivilegedGovernanceMutationForBrowser(request: PelagoGovernanceReque
     case 'pipeline.delete':
     case 'pipeline.gate_approval':
     case 'company_tool.save':
+    case 'automation.limits.update':
+    case 'automation.emergency_stop':
+    case 'automation.emergency_resume':
+    case 'approval.matter_request':
     case 'bot.org.assign':
     case 'bot.configure':
     case 'bot.private_memory.write':
@@ -135,7 +142,12 @@ export function isLocalHumanCliCaller(
   callerFields: { callerSessionId?: string; botToken?: string },
   resolved: PelagoResolvedCaller
 ): boolean {
-  if (resolved.isBotCli || getContextBotCliAuth(context) !== null || Boolean(context.plugin)) {
+  if (
+    resolved.isBotCli ||
+    getContextBotCliAuth(context) !== null ||
+    Boolean(context.plugin) ||
+    (context.callerScope !== undefined && context.callerScope.kind !== 'owner')
+  ) {
     return false
   }
   return (
@@ -169,7 +181,13 @@ export async function authorizePelagoGovernance(
   }
   const resolved = resolveCallerBotFromRpc(context, callerFields)
 
-  if (!resolved.isAgent || isLocalHumanCliCaller(context, callerFields, resolved)) {
+  if (isLocalHumanCliCaller(context, callerFields, resolved)) {
+    throw new InvalidArgumentError(
+      'Company governance changes must be made in Pelago on the desktop host (or from an authenticated employee session), not from the command line.'
+    )
+  }
+
+  if (!resolved.isAgent) {
     return {
       verdict: 'allow',
       actorKind: 'owner',
@@ -180,6 +198,11 @@ export async function authorizePelagoGovernance(
   }
 
   const { callerBot, verifiedSessionId } = resolved
+  if (isLookAroundOrTidyUpSession(runtime, verifiedSessionId)) {
+    throw new InvalidArgumentError(
+      'Look-around sessions are read-only and cannot modify governance configuration.'
+    )
+  }
   const defaults = await readZtcSharedDefaults()
   // Fail closed on Gate 1: bots must present a verified session whose running turn acts for the owner.
   const turnFor =
@@ -196,15 +219,16 @@ export async function authorizePelagoGovernance(
       : null
 
   const departments = await runtime.pelagoOrg.listDepartments()
+  const turnContext =
+    turnFor === 'owner' && verifiedSessionId !== undefined
+      ? resolveGovernanceTurnContext(runtime, verifiedSessionId, activeDelegation)
+      : { ownerIsAsking: false, turnReadExternalContent: false }
   const decision = evaluatePelagoGovernanceAccess({
     isOwnerCaller: false,
     callerBot,
     turnActsForOwner: turnFor === 'owner',
-    ownerIsAsking:
-      /^(?:event_rule|pipeline)\./.test(request.action) &&
-      turnFor === 'owner' &&
-      verifiedSessionId !== undefined &&
-      ownerIsAskingInChat(runtime, verifiedSessionId, activeDelegation),
+    ownerIsAsking: turnContext.ownerIsAsking,
+    turnReadExternalContent: turnContext.turnReadExternalContent,
     bots: runtime.bots.list(),
     departments,
     policy: defaults.governancePolicy,

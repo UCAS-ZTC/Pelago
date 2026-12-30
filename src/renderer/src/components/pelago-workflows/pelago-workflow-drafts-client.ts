@@ -5,10 +5,12 @@ import type { PelagoPipelineDefinition } from '../../../../shared/ztc-bots/pelag
 import {
   PELAGO_WORKFLOW_DRAFT_METHODS,
   type PelagoWorkflowDraftAnswerParams,
+  type PelagoWorkflowDraftConfirmParams,
   type PelagoWorkflowDraftConfirmResult,
   type PelagoWorkflowDraftGetResult,
   type PelagoWorkflowDraftListResult,
-  type PelagoWorkflowDraftTrialResult
+  type PelagoWorkflowDraftTrialResult,
+  type PelagoWorkflowDraftUndoConfirmResult
 } from '../../../../shared/ztc-bots/pelago-workflow-plan'
 
 export function listWorkflowDrafts(
@@ -38,9 +40,16 @@ export function tryWorkflowDraft(
 
 export function confirmWorkflowDraft(
   target: PelagoPipelinesRpcTarget,
-  answer: PelagoWorkflowDraftAnswerParams
+  answer: PelagoWorkflowDraftConfirmParams
 ): Promise<PelagoWorkflowDraftConfirmResult> {
   return callRuntimeRpc(target, PELAGO_WORKFLOW_DRAFT_METHODS.confirm, answer)
+}
+
+export function undoConfirmWorkflowDraft(
+  target: PelagoPipelinesRpcTarget,
+  answer: PelagoWorkflowDraftAnswerParams
+): Promise<PelagoWorkflowDraftUndoConfirmResult> {
+  return callRuntimeRpc(target, PELAGO_WORKFLOW_DRAFT_METHODS.undoConfirm, answer)
 }
 
 export function discardWorkflowDraft(

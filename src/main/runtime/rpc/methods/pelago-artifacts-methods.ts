@@ -4,7 +4,6 @@ import {
   PelagoArtifactGetParams,
   PelagoArtifactListParams,
   PelagoArtifactMemoryLinkParams,
-  PelagoArtifactRemoveParams,
   PelagoArtifactVerifyParams
 } from '../../../../shared/ztc-bots/pelago-verified-artifact-rpc-params'
 import { resolveExtractBudgetGuard } from '../../../bots/pelago-model-routing/pelago-extract-budget-guard'
@@ -23,12 +22,14 @@ import {
 import { defineMethod, InvalidArgumentError } from '../core'
 import { assertHostDesktopOwner, isPairedBrowserCaller } from './bots-caller-gates'
 import {
+  assertOwnerArtifactMutationNotLocalCli,
   normalizeFactTextForProvenance,
   requireArtifactCaller,
   resolveArtifactCallerActsForOwner,
   resolveArtifactSourceForCaller
 } from './pelago-artifacts-caller-auth'
 import { PELAGO_ARTIFACTS_OFFICE_PREVIEW_METHOD } from './pelago-artifacts-office-preview'
+import { PELAGO_ARTIFACTS_REMOVE_METHOD } from './pelago-artifacts-remove-method'
 
 export const PELAGO_ARTIFACTS_METHODS = [
   defineMethod({
@@ -37,6 +38,7 @@ export const PELAGO_ARTIFACTS_METHODS = [
     params: PelagoArtifactExtractParams,
     handler: async (params, context) => {
       const resolved = requireArtifactCaller(context, params, 'pelago.artifacts.extract')
+      assertOwnerArtifactMutationNotLocalCli(context, resolved, 'pelago.artifacts.extract')
       const { runtime } = context
       const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
       try {
@@ -100,6 +102,7 @@ export const PELAGO_ARTIFACTS_METHODS = [
     params: PelagoArtifactVerifyParams,
     handler: async (params, context) => {
       const resolved = requireArtifactCaller(context, params, 'pelago.artifacts.verify')
+      assertOwnerArtifactMutationNotLocalCli(context, resolved, 'pelago.artifacts.verify')
       const { runtime } = context
       const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
       try {
@@ -224,28 +227,7 @@ export const PELAGO_ARTIFACTS_METHODS = [
     }
   }),
 
-  defineMethod({
-    name: 'pelago.artifacts.remove',
-    permission: 'workspace',
-    params: PelagoArtifactRemoveParams,
-    handler: async (params, context) => {
-      const resolved = requireArtifactCaller(context, params, 'pelago.artifacts.remove')
-      if (!resolved.isAgentCaller && !resolved.isHumanCli) {
-        assertHostDesktopOwner(
-          context,
-          'Only the desktop owner or producing bot can remove verified artifacts.'
-        )
-      }
-      const existing = await context.runtime.pelagoArtifacts.get(params.artifactId, false)
-      if (!existing) {
-        return { removed: false }
-      }
-      if (resolved.isAgentCaller && existing.producerBotId !== resolved.callerBot?.id) {
-        throw new InvalidArgumentError('Bots can only remove artifacts they produced.')
-      }
-      return { removed: await context.runtime.pelagoArtifacts.remove(params.artifactId) }
-    }
-  }),
+  PELAGO_ARTIFACTS_REMOVE_METHOD,
 
   defineMethod({
     name: 'pelago.artifacts.linkMemory',
@@ -253,7 +235,8 @@ export const PELAGO_ARTIFACTS_METHODS = [
     params: PelagoArtifactMemoryLinkParams,
     handler: async (params, context) => {
       const resolved = requireArtifactCaller(context, params, 'pelago.artifacts.linkMemory')
-      if (!resolved.isAgentCaller && !resolved.isHumanCli) {
+      assertOwnerArtifactMutationNotLocalCli(context, resolved, 'pelago.artifacts.linkMemory')
+      if (!resolved.isAgentCaller) {
         if (params.scopeKey === 'shared' || isPairedBrowserCaller(context)) {
           assertHostDesktopOwner(
             context,

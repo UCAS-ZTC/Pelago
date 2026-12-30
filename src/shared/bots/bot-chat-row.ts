@@ -1,4 +1,5 @@
 import type { PelagoDelegationStatus } from '../ztc-bots/pelago-delegation-contract'
+import type { BotChatRowRoutineRun } from './bot-routine-run-chats'
 
 /** How a chat is printed and named in `--chat`; `--chat` takes it with or without the prefix. */
 export const BOT_CHAT_ID_PREFIX = 'chat:'
@@ -29,6 +30,8 @@ export type BotChatRow = {
   reason?: BotChatUnreachable
   /** Set when this chat belongs to a delegated task in a terminal state. */
   finishedTask?: BotChatRowFinishedTask
+  /** Set when this chat belongs to a finished scheduled or event-triggered run. */
+  routineRun?: BotChatRowRoutineRun
 }
 
 /** Why one of a bot's chats takes no mail, from the delivery check's own refusal. */
