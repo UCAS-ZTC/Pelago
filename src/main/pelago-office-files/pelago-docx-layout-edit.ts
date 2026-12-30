@@ -234,7 +234,8 @@ function updateHeaderOrFooter(
     'w:sectPr',
     refLocalName,
     `<w:${refLocalName} w:type="default" r:id="${relId}"/>`,
-    SECTPR_ORDER
+    SECTPR_ORDER,
+    false
   )
   docXml = docXml.slice(0, firstSect.start) + updatedSect + docXml.slice(firstSect.end)
   docXml = ensureRootNamespaces(docXml, 'document', { r: OFFICE_REL_NS })

@@ -46,6 +46,7 @@ function cleanupOrphanedSlideRel(pkg: PptxPackage, slidePath: string, relId: str
   pkg.removePartRel(slidePath, relId)
   if (mediaPart.toLowerCase().startsWith('ppt/media/') && !pkg.isPartReferencedByAnyRel(mediaPart)) {
     pkg.deletePart(mediaPart)
+    pkg.removeOverrideContentType(mediaPart)
   }
 }
 
@@ -58,7 +59,9 @@ function buildFittedBlipFill(args: {
   fit: PptxPictureFitMode
 }): { blipFillXml: string; fitSummary: string } {
   const { xml, blipFill, newRelId, frameSize, asset, fit } = args
-  const openTag = xml.slice(blipFill.start, blipFill.openEnd)
+  const openTag = blipFill.selfClosing
+    ? `<${blipFill.tagName}${blipFill.attrs}>`
+    : xml.slice(blipFill.start, blipFill.openEnd)
   const existingBlip = findDirectChildSpans(xml, blipFill.openEnd, blipFill.closeStart).find(
     (c) => c.localName === 'blip'
   )

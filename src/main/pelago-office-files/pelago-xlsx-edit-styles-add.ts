@@ -17,6 +17,7 @@ export type StyleSheetAppender = {
   appendBorder: (xml: string) => number
   appendCellXf: (xml: string, dateKind?: 'date' | 'datetime') => number
   ensureNumFmtId: (code: string | undefined) => number
+  hasCellStyleXfs: boolean
 }
 
 const FONT_TAIL = '<name val="Microsoft YaHei"/><family val="2"/>'
@@ -70,8 +71,9 @@ export function appendCellLookXf(
   }
   const fillId = look.header ? palette.headerFill : 0
   const borderId = look.header ? palette.headerBorder : look.total ? palette.totalBorder : 0
+  const xfIdAttr = appender.hasCellStyleXfs ? ' xfId="0"' : ''
   const attrs =
-    `numFmtId="${formatId}" fontId="${fontId}" fillId="${fillId}" borderId="${borderId}" xfId="0"` +
+    `numFmtId="${formatId}" fontId="${fontId}" fillId="${fillId}" borderId="${borderId}"${xfIdAttr}` +
     `${look.literal ? ' quotePrefix="1"' : ''}${formatId ? ' applyNumberFormat="1"' : ''} applyFont="1"` +
     `${look.header ? ' applyFill="1" applyBorder="1"' : look.total ? ' applyBorder="1"' : ''}${alignment ? ' applyAlignment="1"' : ''}`
   const xfXml = alignment ? `<xf ${attrs}>${alignment}</xf>` : `<xf ${attrs}/>`

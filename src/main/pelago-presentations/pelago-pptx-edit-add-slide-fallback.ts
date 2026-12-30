@@ -203,7 +203,7 @@ export function buildPelagoSummarySlideXml(
 export function cloneMostSimilarSlide(
   pkg: PptxPackage,
   hasBullets: boolean
-): { slideXml: string; layoutPath: string } {
+): { slideXml: string; layoutPath: string; sourceSlidePath: string } {
   const slides = pkg.listSlides()
   let best = slides.at(-1)!
   let bestScore = -1_000
@@ -231,7 +231,7 @@ export function cloneMostSimilarSlide(
 
   const spTree = findElementSpans(srcXml, new Set(['spTree']), { skipLocalNames: SKIP_SCAN })[0]
   if (!spTree) {
-    return { slideXml: stripHyperlinkElements(srcXml), layoutPath }
+    return { slideXml: stripHyperlinkElements(srcXml), layoutPath, sourceSlidePath: best.partPath }
   }
   const edits: XmlTextEdit[] = []
   let keptTitle = false
@@ -267,5 +267,5 @@ export function cloneMostSimilarSlide(
   for (const timing of findElementSpans(srcXml, new Set(['timing']))) {
     edits.push({ start: timing.start, end: timing.end, replacement: '' })
   }
-  return { slideXml: stripHyperlinkElements(applySpanEdits(srcXml, edits)), layoutPath }
+  return { slideXml: stripHyperlinkElements(applySpanEdits(srcXml, edits)), layoutPath, sourceSlidePath: best.partPath }
 }

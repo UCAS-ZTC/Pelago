@@ -10,6 +10,7 @@ import { SHEET_NS } from './pelago-xlsx-styles'
 import { findDirectChildSpans, findRootElementSpan, setXmlAttr } from './pelago-xlsx-xml-splice'
 
 const CHARACTER_CODE_RE = /_x[0-9A-Fa-f]{4}_/g
+const EDGE_SPACE_RE = /^\s|\s$/
 const SI_TAGS = new Set(['si'])
 const T_TAGS = new Set(['t'])
 const RPH_TAGS = new Set(['rPh'])
@@ -89,7 +90,8 @@ export class EditableSharedStrings {
     }
     const idx = this.rawEntries.length
     const encoded = escapeOfficeXml(normalized.replace(CHARACTER_CODE_RE, '_x005F$&'))
-    this.rawEntries.push(`<si><t xml:space="preserve">${encoded}</t></si>`)
+    const spaceAttr = EDGE_SPACE_RE.test(normalized) ? ' xml:space="preserve"' : ''
+    this.rawEntries.push(`<si><t${spaceAttr}>${encoded}</t></si>`)
     this.decodedTexts.push(normalized)
     this.plainIndex.set(normalized, idx)
     this.totalCount += 1

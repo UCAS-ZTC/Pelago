@@ -1,5 +1,6 @@
 // DrawingML chart XML series parsing, formula-range formatting, and in-place series rewrite helpers.
 import { decodeXmlEntities, extractXmlAttr } from '../pelago-grounding/pelago-ooxml-xml-scan'
+import { upsertOrderedChild } from '../pelago-office-files/pelago-docx-xml-mutate'
 import {
   applySpanEdits,
   findDirectChildSpans,
@@ -14,6 +15,12 @@ import {
   type ChartFormulaRef,
   type ChartSheetLayout
 } from './pelago-pptx-edit-chart-xlsx'
+
+const CHART_SER_ORDER = [
+  'idx', 'order', 'tx', 'spPr', 'invertIfNegative', 'marker', 'explosion', 'pictureOptions',
+  'dPt', 'dLbls', 'trendline', 'errBars', 'cat', 'xVal', 'val', 'yVal', 'bubbleSize',
+  'bubble3D', 'shape', 'smooth', 'extLst'
+] as const
 
 export type ParsedSeriesSpan = {
   span: XmlSpan
@@ -253,14 +260,20 @@ export function rewriteSeriesBlock(args: {
   }
 
   let out = applySpanEdits(args.serXml, edits)
-  if (!hasTx || !hasCat || !hasVal) {
-    const closeIdx = out.lastIndexOf('</')
-    const missing = [
-      !hasTx ? buildChartTxXml(args.name, args.txFormula) : '',
-      !hasCat ? buildChartCatXml(args.categories, args.catFormula) : '',
-      !hasVal ? buildChartValXml(args.values, args.valFormatCode, args.valFormula) : ''
-    ].join('')
-    out = out.slice(0, closeIdx) + missing + out.slice(closeIdx)
+  if (!hasTx) {
+    out = upsertOrderedChild(out, root.tagName, 'tx', buildChartTxXml(args.name, args.txFormula), CHART_SER_ORDER)
+  }
+  if (!hasCat) {
+    out = upsertOrderedChild(out, root.tagName, 'cat', buildChartCatXml(args.categories, args.catFormula), CHART_SER_ORDER)
+  }
+  if (!hasVal) {
+    out = upsertOrderedChild(
+      out,
+      root.tagName,
+      'val',
+      buildChartValXml(args.values, args.valFormatCode, args.valFormula),
+      CHART_SER_ORDER
+    )
   }
   return out
 }

@@ -8,6 +8,7 @@ import {
 } from './pelago-docx-layout-patch'
 import { OFFICE_REL_NS, type DocxPackage } from './pelago-docx-package'
 import { WORD_NS } from './pelago-docx-styles'
+import { STYLE_ORDER, upsertOrderedChild } from './pelago-docx-xml-mutate'
 import {
   applySpanEdits,
   findDirectChildSpans,
@@ -103,7 +104,7 @@ function updateDocDefaultsXml(
   lineTwips: number | undefined,
   afterTwips: number | undefined
 ): string {
-  let out = defXml
+  let out = defXml.endsWith('/>') ? `${defXml.slice(0, -2).trimEnd()}></w:docDefaults>` : defXml
   if (bodyHalfPt !== undefined) {
     const rPrDef = findElementSpans(out, new Set(['rPrDefault']))[0]
     if (rPrDef) {
@@ -202,14 +203,13 @@ export function applyStylesXmlPatch(pkg: DocxPackage, patch: DocxLayoutPatch): S
         ...(jcVal ? { jc: jcVal } : {})
       })
       if (nextPPr !== '<w:pPr/>') {
-        nextStyle = pPr
-          ? nextStyle.slice(0, pPr.start) + nextPPr + nextStyle.slice(pPr.end)
-          : nextStyle.replace('</w:style>', `${nextPPr}</w:style>`)
+        nextStyle = upsertOrderedChild(nextStyle, 'w:style', 'pPr', nextPPr, STYLE_ORDER)
       }
       if (bodyHalfPt !== undefined && rPr && nextStyle.includes('<w:sz')) {
-        const rPr2 = findDirectChildSpans(nextStyle, nextStyle.indexOf('>') + 1, nextStyle.lastIndexOf('</w:style>')).find(
-          (c) => c.localName === 'rPr'
-        )
+        const closeAt = nextStyle.lastIndexOf('</w:style>')
+        const rPr2 = closeAt > 0
+          ? findDirectChildSpans(nextStyle, nextStyle.indexOf('>') + 1, closeAt).find((c) => c.localName === 'rPr')
+          : undefined
         if (rPr2) {
           nextStyle = nextStyle.slice(0, rPr2.start) + updateRPrSize(nextStyle.slice(rPr2.start, rPr2.end), bodyHalfPt) + nextStyle.slice(rPr2.end)
         }
@@ -219,22 +219,19 @@ export function applyStylesXmlPatch(pkg: DocxPackage, patch: DocxLayoutPatch): S
         const hasOwnSz = rPr !== undefined && styleXml.slice(rPr.start, rPr.end).includes('<w:sz')
         if (!hasOwnSz) {
           const pinned = updateRPrSize(rPr ? styleXml.slice(rPr.start, rPr.end) : '<w:rPr/>', preResolve(id).szHalfPt)
-          nextStyle = rPr
-            ? nextStyle.slice(0, rPr.start) + pinned + nextStyle.slice(rPr.end)
-            : nextStyle.replace('</w:style>', `${pinned}</w:style>`)
+          nextStyle = upsertOrderedChild(nextStyle, 'w:style', 'rPr', pinned, STYLE_ORDER)
         }
       }
       if (patch.headingAlign || firstLine) {
-        const pPr2 = findDirectChildSpans(nextStyle, nextStyle.indexOf('>') + 1, nextStyle.lastIndexOf('</w:style>')).find(
-          (c) => c.localName === 'pPr'
-        )
+        const closeAt = nextStyle.lastIndexOf('</w:style>')
+        const pPr2 = closeAt > 0
+          ? findDirectChildSpans(nextStyle, nextStyle.indexOf('>') + 1, closeAt).find((c) => c.localName === 'pPr')
+          : undefined
         const nextPPr = updatePPrXml(pPr2 ? nextStyle.slice(pPr2.start, pPr2.end) : '<w:pPr/>', {
           ...(patch.headingAlign ? { jc: patch.headingAlign } : {}),
           ...(firstLine ? { firstLine: { twips: 0, chars: 0 } } : {})
         })
-        nextStyle = pPr2
-          ? nextStyle.slice(0, pPr2.start) + nextPPr + nextStyle.slice(pPr2.end)
-          : nextStyle.replace('</w:style>', `${nextPPr}</w:style>`)
+        nextStyle = upsertOrderedChild(nextStyle, 'w:style', 'pPr', nextPPr, STYLE_ORDER)
       }
     } else if (lower === 'tabletext' && bodyHalfPt !== undefined && rPr) {
       const tblSz = Math.max(16, bodyHalfPt - 2)

@@ -276,7 +276,7 @@ export const WORKSHEET_CHILD_ORDER: readonly string[] = [
   'conditionalFormatting', 'dataValidations', 'hyperlinks', 'printOptions',
   'pageMargins', 'pageSetup', 'headerFooter', 'rowBreaks', 'colBreaks',
   'customProperties', 'cellWatches', 'ignoredErrors', 'smartTags', 'drawing',
-  'drawingHF', 'legacyDrawing', 'legacyDrawingHF', 'picture', 'oleObjects',
+  'legacyDrawing', 'legacyDrawingHF', 'drawingHF', 'picture', 'oleObjects',
   'controls', 'webPublishItems', 'tableParts', 'extLst'
 ]
 

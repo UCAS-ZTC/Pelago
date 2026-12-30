@@ -77,6 +77,7 @@ export class EditableStyleSheet {
   private readonly dateStyles = new Map<number, ExcelDateStyleKind>()
   private readonly cloneCache = new Map<string, number>()
   private readonly lookCache = new Map<string, number>()
+  private readonly hasCellStyleXfs: boolean
   private maxNumFmtId = FIRST_CUSTOM_FMT_ID - 1
   private dirtyNumFmts = false
   private dirtyFonts = false
@@ -92,7 +93,11 @@ export class EditableStyleSheet {
       this.dateStyles.set(idx, kind)
     }
     const root = findRootElementSpan(this.baseXml)
-    if (!root?.inner) { return }
+    if (!root?.inner) {
+      this.hasCellStyleXfs = false
+      return
+    }
+    this.hasCellStyleXfs = readSectionItems(root.inner, 'cellStyleXfs', 'xf').length > 0
     this.numFmts.push(...readSectionItems(root.inner, 'numFmts', 'numFmt'))
     for (const item of this.numFmts) {
       const span = findRootElementSpan(item)
@@ -109,7 +114,11 @@ export class EditableStyleSheet {
     this.borders.push(...readSectionItems(root.inner, 'borders', 'border'))
     this.cellXfs.push(...readSectionItems(root.inner, 'cellXfs', 'xf'))
     if (this.cellXfs.length === 0) {
-      this.cellXfs.push('<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>')
+      this.cellXfs.push(
+        this.hasCellStyleXfs
+          ? '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+          : '<xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>'
+      )
     }
   }
 
@@ -221,7 +230,8 @@ export class EditableStyleSheet {
         if (dateKind) { this.dateStyles.set(i, dateKind) }
         return i
       },
-      ensureNumFmtId: (code) => this.ensureNumFmtId(code)
+      ensureNumFmtId: (code) => this.ensureNumFmtId(code),
+      hasCellStyleXfs: this.hasCellStyleXfs
     }
     this.addSheetPalette = ensureAddSheetPalette(this.addSheetPalette, appender)
     const idx = appendCellLookXf(look, this.addSheetPalette, appender)

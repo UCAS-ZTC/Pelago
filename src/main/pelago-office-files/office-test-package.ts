@@ -1,8 +1,9 @@
-// Test helper: opens a written Office file and checks that every XML part is well-formed.
+// Test helper: opens a written Office file and checks XML well-formedness and OOXML schema invariants.
 import { openOoxmlZipArchive } from '../pelago-grounding/pelago-ooxml-zip'
+import { assertOoxmlPackageInvariants } from './office-test-ooxml-assert'
 
-const MARKUP_RE = /<\?xml[^>]*\?>|<(\/?)([\w:]+)((?:\s+[\w:]+="[^"<]*")*)\s*(\/?)>/gy
-const TEXT_RE = /[^<&]+|&(?:amp|lt|gt|quot|apos);/gy
+const MARKUP_RE = /<\?xml[^>]*\?>|<!--[\s\S]*?-->|<(\/?)([\w:.-]+)((?:\s+[\w:.-]+="[^"<]*")*)\s*(\/?)>/gy
+const TEXT_RE = /[^<&]+|&(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);/gy
 
 function assertWellFormed(xml: string, name: string): void {
   const open: string[] = []
@@ -16,7 +17,7 @@ function assertWellFormed(xml: string, name: string): void {
       throw new Error(`${name} is not well-formed at: ${xml.slice(at, at + 80)}`)
     }
     if (markup?.[2]) {
-      const attributes = [...(markup[3] ?? '').matchAll(/([\w:]+)=/g)].map((match) => match[1])
+      const attributes = [...(markup[3] ?? '').matchAll(/([\w:.-]+)=/g)].map((match) => match[1])
       if (new Set(attributes).size !== attributes.length) {
         throw new Error(`${name} repeats an attribute: ${markup[0]}`)
       }
@@ -56,6 +57,7 @@ export function readOfficeParts(bytes: Uint8Array): (path: string) => string {
       throw new Error(`${path} has no Default content type for .${mediaExt}`)
     }
   }
+  assertOoxmlPackageInvariants(zip, parts, 'written file')
   return (path) => {
     const xml = parts.get(path)
     if (xml === undefined) {
@@ -63,4 +65,9 @@ export function readOfficeParts(bytes: Uint8Array): (path: string) => string {
     }
     return xml
   }
+}
+
+/** Validates an Office file buffer for XML well-formedness, content types, and OOXML schema invariants. */
+export function assertOfficeOoxmlConformance(bytes: Uint8Array): void {
+  readOfficeParts(bytes)
 }

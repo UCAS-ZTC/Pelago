@@ -21,13 +21,20 @@ export const RPR_ORDER = [
   'rStyle', 'rFonts', 'b', 'bCs', 'i', 'iCs', 'caps', 'smallCaps', 'strike', 'dstrike',
   'outline', 'shadow', 'emboss', 'imprint', 'noProof', 'snapToGrid', 'vanish', 'webHidden',
   'color', 'spacing', 'w', 'kern', 'position', 'sz', 'szCs', 'highlight', 'u', 'effect',
-  'bdr', 'shd', 'fitText', 'vertAlign', 'rtl', 'cs', 'em', 'lang', 'rPrChange'
+  'bdr', 'shd', 'fitText', 'vertAlign', 'rtl', 'cs', 'em', 'lang',
+  'eastAsianLayout', 'specVanish', 'oMath', 'rPrChange'
 ] as const
 
 export const SECTPR_ORDER = [
-  'footnotePr', 'endnotePr', 'headerReference', 'footerReference', 'type', 'pgSz', 'pgMar',
+  'headerReference', 'footerReference', 'footnotePr', 'endnotePr', 'type', 'pgSz', 'pgMar',
   'paperSrc', 'pgBorders', 'lnNumType', 'pgNumType', 'cols', 'formProt', 'vAlign', 'noEndnote',
   'titlePg', 'textDirection', 'bidi', 'rtlGutter', 'docGrid', 'printerSettings', 'sectPrChange'
+] as const
+
+export const STYLE_ORDER = [
+  'name', 'aliases', 'basedOn', 'next', 'link', 'autoRedefine', 'hidden', 'uiPriority',
+  'semiHidden', 'unhideWhenUsed', 'qFormat', 'locked', 'personal', 'personalCompose',
+  'personalReply', 'rsid', 'pPr', 'rPr', 'tblPr', 'trPr', 'tcPr', 'tblStylePr'
 ] as const
 
 function findAttrSpan(tagXml: string, attrName: string): { start: number; end: number } | null {
@@ -102,23 +109,26 @@ export function upsertOrderedChild(
   containerTag: string,
   childLocalName: string,
   newChildXml: string,
-  order: readonly string[]
+  order: readonly string[],
+  replaceExisting = true
 ): string {
   const openEnd = containerXml.indexOf('>') + 1
   if (openEnd <= 0) {
     return containerXml
   }
   if (containerXml.endsWith('/>')) {
-    return `<${containerTag}${containerXml.slice(containerTag.length + 1, -2)}>${newChildXml}</${containerTag}>`
+    return `${containerXml.slice(0, -2).trimEnd()}>${newChildXml}</${containerTag}>`
   }
   const closeStart = containerXml.lastIndexOf(`</${containerTag}>`)
   if (closeStart < openEnd) {
     return containerXml
   }
   const children = findDirectChildSpans(containerXml, openEnd, closeStart)
-  const existing = children.find((c) => c.localName === childLocalName)
-  if (existing) {
-    return containerXml.slice(0, existing.start) + newChildXml + containerXml.slice(existing.end)
+  if (replaceExisting) {
+    const existing = children.find((c) => c.localName === childLocalName)
+    if (existing) {
+      return containerXml.slice(0, existing.start) + newChildXml + containerXml.slice(existing.end)
+    }
   }
   const targetRank = order.indexOf(childLocalName)
   let insertAt = closeStart

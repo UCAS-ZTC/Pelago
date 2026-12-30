@@ -199,9 +199,13 @@ export function applyPptxTableCell(
       .map((ln) => buildDrawingParagraphXml(ln, { pPrXml: '', rPrXml: '', endParaRPrXml: '' }))
       .join('')
     const newTxBody = `<a:txBody><a:bodyPr/><a:lstStyle/>${newParas}</a:txBody>`
-    const tcPr = tcChildren.find((c) => c.localName === 'tcPr')
-    const insertAt = tcPr ? tcPr.start : tc.closeStart
-    nextXml = xml.slice(0, insertAt) + newTxBody + xml.slice(insertAt)
+    if (tc.selfClosing) {
+      nextXml = `${xml.slice(0, tc.start)}<${tc.tagName}${tc.attrs}>${newTxBody}</${tc.tagName}>${xml.slice(tc.end)}`
+    } else {
+      const tcPr = tcChildren.find((c) => c.localName === 'tcPr')
+      const insertAt = tcPr ? tcPr.start : tc.closeStart
+      nextXml = xml.slice(0, insertAt) + newTxBody + xml.slice(insertAt)
+    }
   }
 
   pkg.writeXml(slideRef.partPath, nextXml)
