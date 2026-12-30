@@ -666,7 +666,8 @@
           "workerFailed": "A background task failed.",
           "runNotStarted": "The employee did not start on it. Try to run it again.",
           "runInterrupted": "It was interrupted before it finished, for example because Pelago was closed.",
-          "runTooLong": "It did not finish within 6 hours."
+          "runTooLong": "It did not finish within 6 hours.",
+          "emptyAnswer": "Only thought about it this time, without writing an answer."
         },
         "inBatch": "Part of a batch · {{policy}}"
       },
@@ -4777,7 +4778,7 @@
       "upstreamHtmlResponse": "The AI service sent a web page instead of an answer. It may be down, or the address (Base URL) may be wrong.",
       "malformedSseWarning": "This answer may be incomplete: {{count}} parts from the AI service could not be read.",
       "malformedSseError": "The answer from the AI service could not be read ({{count}} damaged parts). Try again.",
-      "reasoningOnlyEmptyResponse": "The model thought about it but gave no answer. Try again.",
+      "reasoningOnlyEmptyResponse": "Only thought about it this time, without writing an answer.",
       "turnFailed": "This reply failed before it was finished. Try again.",
       "turnInterrupted": "This reply was stopped before it was finished.",
       "backgroundJobPromoted": "“{{label}}” goes on in the background, so your new message can be answered.",

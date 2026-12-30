@@ -15,6 +15,7 @@ import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-path
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { BotsDbWorkerClient } from '../db-worker/bots-db-worker-client'
 import type { ZtcCardsHost } from '../ztc-cards/ztc-cards-host'
+import { resolvePipelineSessionTurnError } from '../pelago-pipelines/pelago-pipeline-session-waiters'
 import { isPipelinePrivilegedForEvent } from './ztc-event-bot-emit-guard'
 import { wakeBotFromZtcEvent } from './ztc-event-bot-wake'
 import { runEventPipelineRoute, runSandboxedEventCommand } from './ztc-event-command-runner'
@@ -219,7 +220,7 @@ export class ZtcEventsHost {
       ok: turnOk,
       text: fullAssistantText,
       structuredResult: explicit ?? fenced,
-      error: !turnOk && input.outcome ? `Bot turn ended with outcome "${input.outcome}".` : undefined
+      error: resolvePipelineSessionTurnError(turnOk, fullAssistantText, input.outcome)
     })
     void runtime.pelagoOrg
       .findActiveDelegationForSession(input.sessionId)

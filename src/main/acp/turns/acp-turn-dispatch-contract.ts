@@ -8,6 +8,7 @@ import type { AcpStructuredLane } from '../journal/acp-structured-lane'
 import type { AgentJournalAnsweredTurnIdentity } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import type { ContentBlock } from '../generated/acp-protocol.generated'
 import type { AcpRefusalContinuationController } from './acp-refusal-continuation'
+import type { AcpEmptyAnswerController } from './acp-empty-answer-continuation'
 
 export type AcpDispatchSettlement = { clientMessageId: string } & (
   | {
@@ -46,4 +47,8 @@ export type AcpStructuredTurnsDeps = {
   modelRefusal?: (error: AcpAgentError) => SubmissionRejectionFact | undefined
   /** Continues a turn in place when the dialect ends silently after a permission refusal. */
   refusalContinuation?: AcpRefusalContinuationController
+  /** Detects empty normal completions, nudges once when enabled, and otherwise fails visibly. */
+  emptyAnswer?: AcpEmptyAnswerController
+  /** True while interactive prompts or host reviews are open on this session. */
+  hasPendingPrompts?: () => boolean
 }

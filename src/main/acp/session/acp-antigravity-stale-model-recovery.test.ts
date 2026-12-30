@@ -126,6 +126,10 @@ async function openAntigravityChat(configure: (agent: AcpScriptedAgent, index: n
     })
   const finishTurn = async (target: AcpScriptedAgent, messageId: string) => {
     const prompt = await request(target, PROMPT)
+    target.notify('session/update', {
+      sessionId: SESSION,
+      update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Done.' } }
+    })
     target.reply(prompt, { stopReason: 'end_turn' })
     await eventually(async () => {
       const history = await rig.host.history({ sessionId: HOST_TEST_SESSION, direction: 'tail' })
@@ -204,6 +208,10 @@ describe('Antigravity degraded model list recovery', () => {
     expect(prompt.params).toMatchObject({
       sessionId: SESSION,
       prompt: [{ type: 'text', text: 'Continue with Neon.' }]
+    })
+    freshAgent.notify('session/update', {
+      sessionId: SESSION,
+      update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Done.' } }
     })
     freshAgent.reply(prompt, { stopReason: 'end_turn' })
     await eventually(async () => {

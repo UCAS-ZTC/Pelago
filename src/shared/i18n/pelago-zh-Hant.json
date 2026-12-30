@@ -3514,7 +3514,8 @@
           "workerFailed": "一個背景任務失敗了。",
           "runNotStarted": "員工沒有開始做。可以再執行一次試試。",
           "runInterrupted": "還沒做完就中斷了，例如 Pelago 被關閉。",
-          "runTooLong": "6 小時內沒有做完。"
+          "runTooLong": "6 小時內沒有做完。",
+          "emptyAnswer": "這次只想了想，沒有寫出回答。"
         },
         "inBatch": "同一批任務 · {{policy}}"
       },
@@ -8426,7 +8427,7 @@
       "upstreamHtmlResponse": "AI 服務回傳的是網頁，不是回答。可能是它暫時出了問題，也可能是地址（Base URL）填錯了。",
       "malformedSseWarning": "這次回答可能不完整：AI 服務傳來的內容裡有 {{count}} 段讀不出來。",
       "malformedSseError": "AI 服務傳來的回答讀不出來（{{count}} 段損壞），請點「重試」。",
-      "reasoningOnlyEmptyResponse": "模型只思考了，沒有給出回答，請點「重試」。",
+      "reasoningOnlyEmptyResponse": "這次只想了想，沒有寫出回答。",
       "turnFailed": "這次回覆沒有完成就失敗了，請重試。",
       "turnInterrupted": "這次回覆沒有完成就停止了。",
       "backgroundJobPromoted": "「{{label}}」轉到背景繼續執行，先回應你的新訊息。",

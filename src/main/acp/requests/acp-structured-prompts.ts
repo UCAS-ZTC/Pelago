@@ -19,6 +19,7 @@ import { acpUrlElicitationPresentation, isAcpUrlElicitation } from './acp-url-el
 import type { AcpRequestContext } from '../transport/acp-json-rpc-peer'
 import type { AcpStructuredLane } from '../journal/acp-structured-lane'
 import type { AcpRefusalContinuation } from '../turns/acp-refusal-continuation'
+import type { AcpEmptyAnswerGuard } from '../turns/acp-empty-answer-continuation'
 import type { AcpEmployeeActions } from './acp-employee-actions'
 
 type OpenRequest = {
@@ -48,7 +49,9 @@ export class AcpStructuredPrompts {
     /** Present for an employee's chat, whose requests the company's rules answer. */
     readonly employeeActions?: AcpEmployeeActions,
     /** Present on dialects that continue a turn after a permission refusal ends it silently. */
-    readonly refusalContinuation?: AcpRefusalContinuation
+    readonly refusalContinuation?: AcpRefusalContinuation,
+    /** Observes non-text deliverables and empty completions on this ACP session. */
+    readonly emptyAnswerGuard?: AcpEmptyAnswerGuard
   ) {}
 
   get size(): number {
@@ -119,6 +122,9 @@ export class AcpStructuredPrompts {
     }
     const key = opened.request
     const presentation = translated.presentation
+    if (presentation.body.kind === 'question') {
+      this.emptyAnswerGuard?.noteQuestionPrompt()
+    }
     return new Promise((resolve) => {
       const entry: OpenRequest = {
         key,

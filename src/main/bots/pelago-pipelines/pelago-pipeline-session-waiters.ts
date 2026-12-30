@@ -7,6 +7,22 @@ const APPROVAL_DEFER_POLL_MS = 30_000
 /** What the waiter answers when the time is up, as `waitForTurn` writes it below. */
 export const PIPELINE_SESSION_TIMED_OUT_RE = /^Step timed out after \d+ms\.$/
 
+/** Returns the best error message for a failed/non-ok settled bot turn. */
+export function resolvePipelineSessionTurnError(
+  turnOk: boolean,
+  assistantText: string,
+  outcome: string
+): string | undefined {
+  if (turnOk) {
+    return undefined
+  }
+  const detail = assistantText.trim()
+  if (detail) {
+    return detail
+  }
+  return outcome ? `Bot turn ended with outcome "${outcome}".` : undefined
+}
+
 export type PipelineSessionSettlement = {
   ok: boolean
   text: string

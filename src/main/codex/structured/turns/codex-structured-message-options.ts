@@ -6,6 +6,7 @@ import { waitForPromiseWithSignal } from '../../../../shared/concurrency/abort-s
 import { StructuredAgentSessionInputNotAdmitted } from '../../../native-chat/agent-session-wire/delivery/structured-agent-session-input-admission'
 import { agentSessionFailureFact } from '../../../../shared/agent-session/failures/agent-session-failure'
 import { codexDispatchRejection } from './codex-structured-turn-end-settlement'
+import { abortCodexEmptyAnswerOnDispatch } from './codex-empty-answer-continuation'
 import type { AgentSessionExecutionOptions } from '../../../../shared/agent-session/options/protocol/agent-session-execution-options'
 import type { StructuredAgentSessionAdapter } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import type { CodexSession } from '../session-lifecycle/codex-structured-session-state'
@@ -83,8 +84,10 @@ export function readCodexMessageSteeringInputs(
 export async function prepareCodexMessageDispatch(
   session: CodexSession,
   input: Parameters<StructuredAgentSessionAdapter['dispatch']>[0],
-  registered: () => boolean
+  registered: () => boolean,
+  now = Date.now()
 ) {
+  abortCodexEmptyAnswerOnDispatch(session, input.sessionId, now)
   const checkAbort = () => {
     if (input.signal?.aborted) {
       throw new StructuredAgentSessionInputNotAdmitted({

@@ -1,4 +1,9 @@
 // Zero-CLI in-process Model Fabric HTTP fast paths for `--no-tools` subruns & Tier 3 checkpoints.
+import {
+  buildEmptyAnswerErrorText,
+  EMPTY_ANSWER_CONTINUATION_PROMPT,
+  hasVisibleAnswerText
+} from '../../../shared/agent-session/lifecycle/empty-answer-guard'
 import { randomUUID } from 'node:crypto'
 import type { ModelFabricSelection } from '../../../shared/model-fabric/model-fabric-schemas'
 import { inlineUntrusted } from '../../../shared/quoted-text-fence'
@@ -123,26 +128,43 @@ export async function runDirectHttpSubrun(args: {
       providerId: decision.providerId,
       modelId: decision.model
     }
-    const result = await svc.completeIrText(
-      {
-        sessionId,
-        botId: input.bot.id,
-        agent: decision.agent,
-        selection,
-        tier: decision.tier,
-        routingSource: args.routingSource ?? (input.isOwner ? 'user' : 'bot-self'),
-        explicit: true,
-        signal: controller.signal
-      },
-      {
-        model: decision.model,
-        system: [],
-        messages: [{ role: 'user', parts: [{ kind: 'text', text: parts.join('\n\n') }] }],
-        tools: [],
-        stream: false
+    const basePromptText = parts.join('\n\n')
+    let clean = ''
+    for (let attempt = 1; attempt <= 2; attempt += 1) {
+      const promptParts =
+        attempt === 1
+          ? [{ kind: 'text' as const, text: basePromptText }]
+          : [
+              { kind: 'text' as const, text: basePromptText },
+              { kind: 'text' as const, text: EMPTY_ANSWER_CONTINUATION_PROMPT }
+            ]
+      const result = await svc.completeIrText(
+        {
+          sessionId,
+          botId: input.bot.id,
+          agent: decision.agent,
+          selection,
+          tier: decision.tier,
+          routingSource: args.routingSource ?? (input.isOwner ? 'user' : 'bot-self'),
+          explicit: true,
+          signal: controller.signal
+        },
+        {
+          model: decision.model,
+          system: [],
+          messages: [{ role: 'user', parts: promptParts }],
+          tools: [],
+          stream: false
+        }
+      )
+      clean = sanitizeUntrustedSubrunText(result.text)
+      if (hasVisibleAnswerText(clean)) {
+        break
       }
-    )
-    const clean = sanitizeUntrustedSubrunText(result.text)
+    }
+    if (!hasVisibleAnswerText(clean)) {
+      return { status: 'failed', summary: buildEmptyAnswerErrorText(false), modifiedFiles: [] }
+    }
     const summary = clean.length <= 3_500 ? clean : `${sliceAtCodeUnitLimit(clean, 3_500).trim()}…`
     return { status: 'completed', summary, modifiedFiles: [] }
   } catch (error) {

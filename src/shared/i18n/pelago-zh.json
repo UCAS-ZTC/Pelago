@@ -3514,7 +3514,8 @@
           "workerFailed": "一个后台任务失败了。",
           "runNotStarted": "员工没有开始做。可以再运行一次试试。",
           "runInterrupted": "还没做完就中断了，例如 Pelago 被关闭。",
-          "runTooLong": "6 小时内没有做完。"
+          "runTooLong": "6 小时内没有做完。",
+          "emptyAnswer": "这次只想了想，没有写出回答。"
         },
         "inBatch": "同一批任务 · {{policy}}"
       },
@@ -8426,7 +8427,7 @@
       "upstreamHtmlResponse": "AI 服务返回的是网页，不是回答。可能是它暂时出了问题，也可能是地址（Base URL）填错了。",
       "malformedSseWarning": "这次回答可能不完整：AI 服务发来的内容里有 {{count}} 段读不出来。",
       "malformedSseError": "AI 服务发来的回答读不出来（{{count}} 段损坏），请点“重试”。",
-      "reasoningOnlyEmptyResponse": "模型只思考了，没有给出回答，请点“重试”。",
+      "reasoningOnlyEmptyResponse": "这次只想了想，没有写出回答。",
       "turnFailed": "这次回复没有完成就失败了，请重试。",
       "turnInterrupted": "这次回复没有完成就停止了。",
       "backgroundJobPromoted": "“{{label}}”转到后台继续运行，先回应你的新消息。",

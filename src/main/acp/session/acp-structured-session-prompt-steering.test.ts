@@ -194,7 +194,15 @@ describe('ACP concurrent session/prompt steering', () => {
     })
     expect(chat.methods()).toEqual([PROMPT, PROMPT, PROMPT])
 
+    chat.agent.notify('session/update', {
+      sessionId: SESSION,
+      update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Done 1.' } }
+    })
     chat.agent.reply(steer1, { stopReason: 'end_turn' })
+    chat.agent.notify('session/update', {
+      sessionId: SESSION,
+      update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Done 2.' } }
+    })
     chat.agent.reply(steer2, { stopReason: 'end_turn' })
     await eventually(async () => {
       expect(await chat.submissions(firstMail)).toMatchObject([{ dispatchState: 'accepted' }])
@@ -221,6 +229,10 @@ describe('ACP concurrent session/prompt steering', () => {
     expect(chat.methods()).toEqual([PROMPT, PROMPT])
 
     await chat.finish()
+    chat.agent.notify('session/update', {
+      sessionId: SESSION,
+      update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Switched.' } }
+    })
     chat.agent.reply(steer, { stopReason: 'end_turn' })
     await eventually(async () => {
       expect(await chat.submissions(messageId)).toMatchObject([{ dispatchState: 'accepted' }])
