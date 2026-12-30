@@ -49,9 +49,8 @@ export function useAutomationTrialActions({
         await refresh()
       } catch (error) {
         toast.error(error instanceof Error ? error.message : String(error))
-      } finally {
-        setAcceptingId(null)
       }
+      setAcceptingId(null)
     },
     [hostTargetFor, refresh]
   )
@@ -67,9 +66,8 @@ export function useAutomationTrialActions({
         await refresh()
       } catch (error) {
         toast.error(error instanceof Error ? error.message : String(error))
-      } finally {
-        setRetryingId(null)
       }
+      setRetryingId(null)
     },
     [hostTargetFor, refresh]
   )
@@ -92,9 +90,8 @@ export function useAutomationTrialActions({
         await refresh()
       } catch (error) {
         toast.error(error instanceof Error ? error.message : String(error))
-      } finally {
-        setDiscardingId(null)
       }
+      setDiscardingId(null)
     },
     [hostTargetFor, refresh]
   )
@@ -118,9 +115,8 @@ export function useAutomationTrialActions({
         await refresh()
       } catch (error) {
         toast.error(error instanceof Error ? error.message : String(error))
-      } finally {
-        setUndoingMergeId(null)
       }
+      setUndoingMergeId(null)
     },
     [hostTargetFor, refresh]
   )

@@ -147,9 +147,8 @@ export function AutomationDuplicateMergeBanner({
       await onMergedOrUndone?.()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error))
-    } finally {
-      setIsMerging(false)
     }
+    setIsMerging(false)
   }
 
   const executeUndo = async (confirmDiscardEdits: boolean): Promise<void> => {
@@ -175,9 +174,8 @@ export function AutomationDuplicateMergeBanner({
       await onMergedOrUndone?.()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error))
-    } finally {
-      setIsUndoing(false)
     }
+    setIsUndoing(false)
   }
 
   const handleUndoClick = (): void => {

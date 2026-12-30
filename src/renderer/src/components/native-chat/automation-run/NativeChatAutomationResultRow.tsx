@@ -112,9 +112,8 @@ export function NativeChatAutomationResultRow({
       )
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error))
-    } finally {
-      setAcceptingTrial(false)
     }
+    setAcceptingTrial(false)
   }
   const handleRetryTrial = async (): Promise<void> => {
     setRetryingTrial(true)
@@ -123,9 +122,8 @@ export function NativeChatAutomationResultRow({
       toast.success(t('automations.trial.restartedToast', 'Started another trial run.'))
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error))
-    } finally {
-      setRetryingTrial(false)
     }
+    setRetryingTrial(false)
   }
   const handleDiscardTrial = async (): Promise<void> => {
     setDiscardingTrial(true)
@@ -142,9 +140,8 @@ export function NativeChatAutomationResultRow({
       )
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error))
-    } finally {
-      setDiscardingTrial(false)
     }
+    setDiscardingTrial(false)
   }
   return (
     <NativeChatAutomationRowFrame
