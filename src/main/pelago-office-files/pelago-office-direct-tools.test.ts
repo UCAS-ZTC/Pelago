@@ -324,10 +324,10 @@ describe('finding the tools', () => {
     expect(found.text).toContain(tool)
   })
 
-  it('enables the slide tool for its Chinese name, and nothing for a password', () => {
+  it('enables the slide tools for their Chinese name, and nothing for a password', () => {
     expect(
       createCompactToolController(full).expand({ query: '\u505a\u5e7b\u706f\u7247' }).activated
-    ).toEqual(['generate_presentation'])
+    ).toEqual(['generate_presentation', 'edit_presentation'])
     expect(
       createCompactToolController(full).expand({ query: 'reset password xyz' }).alreadyActive
     ).toEqual([])

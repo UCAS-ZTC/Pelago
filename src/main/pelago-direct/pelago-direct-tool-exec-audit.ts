@@ -17,7 +17,7 @@ import {
 import type { WorkflowCallApproval } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
 import type { StandingPermissionApproval } from './pelago-direct-standing-approval'
 import { isStrictReadOnlyShellCommand } from './pelago-direct-governance-policy'
-import { isDirectFileChangeTool } from './pelago-direct-file-write-tools'
+import { directFileAuditOp, isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import { isShortSleepCommand } from './pelago-cli-command-check'
 import { isPureCalculation } from './pelago-direct-pure-calculation'
 import { isOwnAgentRead, isOwnCliRead } from './pelago-direct-own-cli-read'
@@ -167,14 +167,7 @@ export async function recordPostExecutionAudit(
     pre.fileTarget
   ) {
     const action = call.name === 'delete_file' ? 'exec.file_delete' : 'exec.file_write'
-    const op =
-      call.name === 'delete_file'
-        ? 'delete'
-        : call.name === 'edit_file' || (call.name === 'edit_spreadsheet' && pre.fileTarget.before?.existed)
-          ? 'edit'
-          : pre.fileTarget.before?.existed
-            ? 'overwrite'
-            : 'create'
+    const op = directFileAuditOp(call.name, Boolean(pre.fileTarget.before?.existed))
     await bridge.recordFileAudit({
       sessionId: ctx.sessionId,
       botId,

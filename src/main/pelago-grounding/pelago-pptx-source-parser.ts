@@ -12,6 +12,7 @@ import {
 import { openOoxmlZipArchive } from './pelago-ooxml-zip'
 import type { DocumentPageLineRange } from './pelago-pdf-page-ranges'
 import { extractPptxNotesLines, resolveSlideNotesPath } from './pelago-pptx-notes-helper'
+import { scanPptxSlideInventory } from './pelago-pptx-slide-scan'
 
 export const PPTX_MEDIA_TYPE =
   'application/vnd.openxmlformats-officedocument.presentationml.presentation'
@@ -229,20 +230,27 @@ export function extractPptxGroundingSource(
       MAX_PPTX_BLOCKS_PER_SLIDE
     )
 
-    if (canEmit) {
-      const notesPath = resolveSlideNotesPath(zip, slidePaths[sIdx]!)
-      const notesXml = notesPath ? zip.readXmlEntry(notesPath) : null
-      if (notesXml) {
-        const notesLines = extractPptxNotesLines(notesXml, extractSlideParagraphText, MAX_PPTX_BLOCKS_PER_SLIDE)
-        if (notesLines.length > 0 && pushLine('[Speaker Notes]')) {
-          for (const nl of notesLines) {
-            if (!pushLine(sanitizeSlideLine(nl))) { break }
-          }
-        }
+    const slidePath = slidePaths[sIdx]!
+    const slideRelsPath = `${posix.dirname(slidePath)}/_rels/${posix.basename(slidePath)}.rels`
+    const inventory = scanPptxSlideInventory(cleanSlideXml, zip.readXmlEntry(slideRelsPath))
+    const notesPath = resolveSlideNotesPath(zip, slidePath)
+    const notesXml = notesPath ? zip.readXmlEntry(notesPath) : null
+    const notesLines = notesXml
+      ? extractPptxNotesLines(notesXml, extractSlideParagraphText, MAX_PPTX_BLOCKS_PER_SLIDE)
+      : []
+    if (canEmit && notesLines.length > 0 && pushLine('[Speaker Notes]')) {
+      for (const nl of notesLines) {
+        if (!pushLine(sanitizeSlideLine(nl))) { break }
       }
     }
 
-    slideSummaries.push({ slide: slideNum, title: firstTitle })
+    slideSummaries.push({
+      slide: slideNum,
+      title: firstTitle,
+      pictures: inventory.pictures,
+      tables: inventory.tables,
+      hasNotes: notesLines.length > 0
+    })
     if (inRange && outLines.length >= lineStart) {
       pageLineRanges.push({ page: slideNum, lineStart, lineEnd: outLines.length })
     }

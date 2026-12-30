@@ -86,6 +86,13 @@ it('says what the content of a file means for each tool', () => {
     url: 'https://example.com/?a=1&b=2'
   })
   expect(argsFromFile('generate_presentation', '{"title":"x"}')).toEqual({ spec: { title: 'x' } })
+  expect(argsFromFile('edit_presentation', '[{"slide":1,"set_title":"New"}]')).toEqual({
+    changes: [{ slide: 1, set_title: 'New' }]
+  })
+  expect(argsFromFile('edit_presentation', '{"changes":[{"delete_slide":2}],"save_as":"out.pptx"}')).toEqual({
+    changes: [{ delete_slide: 2 }]
+  })
+  expect(() => argsFromFile('edit_presentation', 'not-json')).toThrow('JSON')
   expect(argsFromFile('edit_document', '[{"replace":"a","with":"b"}]')).toEqual({
     changes: [{ replace: 'a', with: 'b' }]
   })
@@ -112,5 +119,25 @@ it('edits an existing Excel workbook through runEmployeeTool with undo audit', a
   await writeFile(join(bench.home, 'edits.json'), '[{"append_rows":[["South",250]]}]')
   const edited = await run('edit_spreadsheet', { path: 'sales.xlsx' }, 'edits.json')
   expect(edited).toMatchObject({ isError: false, text: expect.stringContaining('350') })
+  expect(bench.audits).toHaveLength(2)
+})
+
+it('edits an existing PowerPoint presentation through runEmployeeTool with undo audit', async () => {
+  const deckSpec = {
+    title: 'Deck',
+    themeId: 'nebula-aura-light',
+    design: { requireCitations: false },
+    slides: [
+      { id: 's1', layout: 'cover', title: 'Old Cover', citations: [] },
+      { id: 's2', layout: 'summary', title: 'Old Summary', bullets: ['Item 1'], citations: [] }
+    ]
+  }
+  await writeFile(join(bench.home, 'deck.json'), JSON.stringify(deckSpec))
+  expect(
+    await run('generate_presentation', { output_path: 'deck.pptx', run_visual_qa: false }, 'deck.json')
+  ).toMatchObject({ isError: false })
+  await writeFile(join(bench.home, 'pptx-edits.json'), '[{"slide":2,"set_title":"New Summary"}]')
+  const edited = await run('edit_presentation', { path: 'deck.pptx' }, 'pptx-edits.json')
+  expect(edited).toMatchObject({ isError: false, text: expect.stringContaining('New Summary') })
   expect(bench.audits).toHaveLength(2)
 })

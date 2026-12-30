@@ -27,21 +27,35 @@ import { OfficeInputError } from './pelago-office-xml'
 
 const LOCKED_FILE_CODES = new Set(['EBUSY', 'EPERM', 'EACCES'])
 
-const MACRO_EXTS: Readonly<Record<'.docx' | '.xlsx', readonly string[]>> = {
+type OfficeExtension = '.docx' | '.xlsx' | '.pptx'
+
+const MACRO_EXTS: Readonly<Record<OfficeExtension, readonly string[]>> = {
   '.docx': ['.docm', '.dotm'],
-  '.xlsx': ['.xlsm', '.xltm']
+  '.xlsx': ['.xlsm', '.xltm'],
+  '.pptx': ['.pptm', '.potm', '.ppsm', '.ppam']
+}
+
+const LEGACY_EXTS: Readonly<Record<OfficeExtension, readonly string[]>> = {
+  '.docx': ['.doc', '.dot'],
+  '.xlsx': ['.xls', '.xlsb'],
+  '.pptx': ['.ppt', '.pps', '.pot']
 }
 
 function assertOfficeExtension(
   raw: string,
   fieldName: string,
-  extension: '.docx' | '.xlsx'
+  extension: OfficeExtension
 ): string {
   const path = raw.trim()
   const ext = extname(path).toLowerCase()
   if (MACRO_EXTS[extension].includes(ext)) {
     throw new OfficeInputError(
       `Macro-enabled Office files (${ext}) cannot be edited safely. Save a copy as ${extension} in Office first.`
+    )
+  }
+  if (LEGACY_EXTS[extension].includes(ext)) {
+    throw new OfficeInputError(
+      `"${path}" uses the legacy binary Office format (${ext}), not ${extension}. Save it as ${extension} first.`
     )
   }
   if (ext !== extension) {
@@ -54,7 +68,7 @@ function assertOfficeExtension(
 
 export function readOfficePath(
   args: Record<string, unknown>,
-  extension: '.docx' | '.xlsx'
+  extension: OfficeExtension
 ): string {
   const raw = typeof args.path === 'string' ? args.path : ''
   return assertOfficeExtension(raw, 'path', extension)
@@ -62,7 +76,7 @@ export function readOfficePath(
 
 export function readOptionalOfficeSaveAsPath(
   args: Record<string, unknown>,
-  extension: '.docx' | '.xlsx'
+  extension: OfficeExtension
 ): string | undefined {
   if (args.save_as === undefined) {
     return undefined
@@ -92,7 +106,7 @@ export async function readOfficeFile(
   const bridge = getSessionWorkspaceBridge(ctx.sessionId)
   if (bridge && bridge.kind !== 'local') {
     throw new OfficeInputError(
-      'Word and Excel files can only be edited in a workspace on this computer; this one is on another machine.'
+      'Office files (Word, Excel, PowerPoint) can only be edited in a workspace on this computer; this one is on another machine.'
     )
   }
   const resolved = await resolveSandboxedReadPath(bridge?.rootPath ?? ctx.launchDirectory, rawPath, {
@@ -158,7 +172,7 @@ export async function writeOfficeFile(
   const bridge = getSessionWorkspaceBridge(ctx.sessionId)
   if (bridge && bridge.kind !== 'local') {
     throw new OfficeInputError(
-      'Word and Excel files can only be made in a workspace on this computer; this one is on another machine.'
+      'Office files (Word, Excel, PowerPoint) can only be made in a workspace on this computer; this one is on another machine.'
     )
   }
   if (bytes.byteLength > PELAGO_OOXML_MAX_COMPRESSED_BYTES) {
@@ -188,7 +202,7 @@ export async function writeOfficeFile(
   } catch (error) {
     if (error instanceof Error && 'code' in error && LOCKED_FILE_CODES.has(String(error.code))) {
       throw new OfficeInputError(
-        `"${displayPath}" could not be replaced; it is probably open in Word or Excel. Ask the user to close it, or save under another name.`
+        `"${displayPath}" could not be replaced; it is probably open in Word, Excel, or PowerPoint. Ask the user to close it, or save under another name.`
       )
     }
     throw error

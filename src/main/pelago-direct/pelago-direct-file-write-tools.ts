@@ -18,6 +18,7 @@ export function isDirectFileChangeTool(toolName: string): boolean {
     toolName === 'edit_file' ||
     toolName === 'edit_document' ||
     toolName === 'edit_spreadsheet' ||
+    toolName === 'edit_presentation' ||
     toolName === 'delete_file' ||
     isDirectWholeFileWriteTool(toolName)
   )
@@ -31,11 +32,29 @@ export function directFileToolVerb(toolName: string): 'Write' | 'Edit' | 'Delete
       : 'Edit'
 }
 
+export function directFileAuditOp(
+  toolName: string,
+  existed: boolean
+): 'delete' | 'edit' | 'overwrite' | 'create' {
+  if (toolName === 'delete_file') {
+    return 'delete'
+  }
+  if (
+    toolName === 'edit_file' ||
+    ((toolName === 'edit_spreadsheet' || toolName === 'edit_presentation') && existed)
+  ) {
+    return 'edit'
+  }
+  return existed ? 'overwrite' : 'create'
+}
+
 /** The path a file tool writes or changes, trimmed; empty when there is none. */
 export function directFileToolPath(toolName: string, args: Record<string, unknown>): string {
   const own = WHOLE_FILE_PATH_ARGUMENTS.get(toolName)
   const keys =
-    toolName === 'edit_document' || toolName === 'edit_spreadsheet'
+    toolName === 'edit_document' ||
+    toolName === 'edit_spreadsheet' ||
+    toolName === 'edit_presentation'
       ? ['save_as', 'path']
       : ['path', ...(own && own !== 'path' ? [own] : [])]
   for (const key of keys) {
@@ -50,7 +69,7 @@ export function directFileToolPath(toolName: string, args: Record<string, unknow
 const OFFICE_TOOL_BY_EXTENSION: ReadonlyMap<string, string> = new Map([
   ['.docx', 'create_document (Markdown in, Word file out)'],
   ['.xlsx', 'create_spreadsheet (new Excel workbook) or edit_spreadsheet (edit existing .xlsx)'],
-  ['.pptx', 'generate_presentation']
+  ['.pptx', 'generate_presentation (new PowerPoint deck) or edit_presentation (edit existing .pptx)']
 ])
 
 /** Plain text under an Office name is a file that Word or Excel cannot open. */

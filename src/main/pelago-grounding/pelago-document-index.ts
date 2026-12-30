@@ -10,6 +10,11 @@ import {
   type DocxMetrics
 } from './pelago-docx-format'
 import { formatXlsxSheetExtrasLines, type XlsxExtractedChart } from './pelago-xlsx-sheet-extras'
+import {
+  formatPptxSlideExtras,
+  type PptxPictureSummary,
+  type PptxTableSummary
+} from './pelago-pptx-slide-scan'
 
 export type DocxHeadingEntry = {
   level: number
@@ -33,6 +38,9 @@ export type XlsxSheetSummary = {
 export type PptxSlideSummary = {
   slide: number
   title: string
+  pictures?: readonly PptxPictureSummary[]
+  tables?: readonly PptxTableSummary[]
+  hasNotes?: boolean
 }
 
 const PAGE_MARKER_RE = /^---\s*Page\s+(\d+)\s*---$/
@@ -269,7 +277,8 @@ export function formatPptxDocumentMap(args: {
     `[Document Map · PPTX] ${args.label} — ${args.totalSlides} slide(s) (${scope})`
   ]
   for (const s of args.slides.slice(0, 40)) {
-    lines.push(`- Slide ${s.slide}: ${s.title || '(untitled slide)'}`)
+    const extras = formatPptxSlideExtras(s)
+    lines.push(`- Slide ${s.slide}: ${s.title || '(untitled slide)'}${extras ? ` | ${extras}` : ''}`)
   }
   if (args.slides.length > 40) {
     lines.push(`  … (${args.slides.length - 40} more slide(s))`)

@@ -25,6 +25,7 @@ export const PELAGO_DIRECT_TOOL_NAMES = [
   'extract_grounded',
   'resolve_reference',
   'generate_presentation',
+  'edit_presentation',
   'verify_presentation',
   ...PELAGO_DIRECT_OFFICE_TOOL_NAMES,
   'web_search',

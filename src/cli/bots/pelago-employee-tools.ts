@@ -24,7 +24,8 @@ const OFFICE_TOOLS: ReadonlyMap<string, readonly [PelagoEmployeeTool, 'path' | '
 /** The tool that changes a file of this kind, for `pelago bot doc edit`. */
 export const OFFICE_EDIT_TOOLS = new Map<string, PelagoEmployeeTool>([
   ['.docx', 'edit_document'],
-  ['.xlsx', 'edit_spreadsheet']
+  ['.xlsx', 'edit_spreadsheet'],
+  ['.pptx', 'edit_presentation']
 ])
 
 const DECISIONS: ReadonlyMap<string, string> = new Map([
@@ -151,14 +152,20 @@ export const PELAGO_EMPLOYEE_TOOL_HANDLERS: Record<string, CommandHandler> = {
     const { cwd, flags } = context
     const file = required(flags, 'file')
     const ext = /\.[a-z]+$/i.exec(file)?.[0].toLowerCase() ?? ''
-    if (ext === '.docm' || ext === '.xlsm') {
-      throw invalid(
-        `Macro-enabled files (${ext}) cannot be edited safely. Save as ${ext === '.docm' ? '.docx' : '.xlsx'} first.`
-      )
+    if (
+      ext === '.docm' ||
+      ext === '.xlsm' ||
+      ext === '.pptm' ||
+      ext === '.potm' ||
+      ext === '.ppsm' ||
+      ext === '.ppam'
+    ) {
+      const safeExt = ext === '.docm' ? '.docx' : ext === '.xlsm' ? '.xlsx' : '.pptx'
+      throw invalid(`Macro-enabled files (${ext}) cannot be edited safely. Save as ${safeExt} first.`)
     }
     const tool = OFFICE_EDIT_TOOLS.get(ext)
     if (!tool) {
-      throw invalid('--file must end in .docx or .xlsx.')
+      throw invalid('--file must end in .docx, .xlsx or .pptx.')
     }
     required(flags, 'changes')
     const saveAs = text(flags, 'save-as')

@@ -22,6 +22,7 @@ import {
   execDirectEditSpreadsheet,
   formatEditSpreadsheetPreview
 } from './pelago-xlsx-edit-direct-tool'
+import { formatEditPresentationPreview } from '../pelago-presentations/pelago-pptx-edit-direct-tool'
 import { editXlsxWorkbook, type XlsxEditResult } from './pelago-xlsx-editor'
 import {
   buildXlsxFromSheets,
@@ -218,6 +219,9 @@ export function officeFilePreviewText(
   }
   if (toolName === 'edit_spreadsheet') {
     return formatEditSpreadsheetPreview(args)
+  }
+  if (toolName === 'edit_presentation') {
+    return formatEditPresentationPreview(args)
   }
   if (toolName !== 'create_spreadsheet' || !Array.isArray(args.sheets)) {
     return null

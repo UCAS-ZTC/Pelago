@@ -110,13 +110,14 @@ export const PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS: CommandSpec[] = [
   ),
   spec(
     'doc edit',
-    'Edit an existing Word (.docx) or Excel (.xlsx) file in place, or save to a new path with --save-as; the ending of --file decides which',
-    '--file <x.docx|x.xlsx> --changes <changes.json> [--save-as <out.docx|out.xlsx>] ',
+    'Edit an existing Word (.docx), Excel (.xlsx) or PowerPoint (.pptx) file in place, or save to a new path with --save-as; the ending of --file decides which',
+    '--file <x.docx|x.xlsx|x.pptx> --changes <changes.json> [--save-as <out.docx|out.xlsx|out.pptx>] ',
     'file changes save-as',
     [],
     [
       'Word (.docx): --changes is a JSON array applied in order (all validated before writing once; untouched parts stay byte-identical): {"replace":"old","with":"new","all":true?} (cross-run, preserves style, **bold** allowed), {"delete":"unique text"} (paragraph or table row), {"insert_after":"unique text"|"start"|"end","markdown":"..."}, {"picture":1|"name/alt","width":"7cm"|"height":"5cm"|"replace_with":"img.jpg"|"delete":true}, {"layout":{font_size,line_spacing,space_after,first_line_indent,align,heading_align,margins,page,header,footer,page_numbers}}. Check picture numbers and sizes with bot doc read first.',
-      'Excel (.xlsx): --changes is a JSON array applied in order: {"sheet":"Days" (only when there are several),"cell":"B5","value":12|"text"|"=B3*2"|null}, {"range":"A5","values":[[...],[...]]}, {"append_rows":[["2026-12-30",5]]} (goes in before a total row), {"insert_rows":4,"values":[[...]]}, {"delete_rows":[5,6]}, {"insert_column":"F","header":"Note","values":["..."],"width":20}, {"delete_column":"D"}, {"rename_sheet":"Old","to":"New"}, {"add_sheet":{as in doc write}}, {"number_format":{"column":"B","format":"#,##0.00"}}, {"column_width":{"column":"D","width":20}}, {"title":"..."}. Formulas, totals, filters, charts and named areas move along and are calculated again. A deletion that would break a formula is refused.'
+      'Excel (.xlsx): --changes is a JSON array applied in order: {"sheet":"Days" (only when there are several),"cell":"B5","value":12|"text"|"=B3*2"|null}, {"range":"A5","values":[[...],[...]]}, {"append_rows":[["2026-12-30",5]]} (goes in before a total row), {"insert_rows":4,"values":[[...]]}, {"delete_rows":[5,6]}, {"insert_column":"F","header":"Note","values":["..."],"width":20}, {"delete_column":"D"}, {"rename_sheet":"Old","to":"New"}, {"add_sheet":{as in doc write}}, {"number_format":{"column":"B","format":"#,##0.00"}}, {"column_width":{"column":"D","width":20}}, {"title":"..."}. Formulas, totals, filters, charts and named areas move along and are calculated again. A deletion that would break a formula is refused.',
+      'PowerPoint (.pptx): --changes is a JSON array applied in order (all validated before writing once; untouched parts stay byte-identical): {"slide":3?,"replace":"old","with":"new","all":true?} (cross-run across textboxes, tables, groups and notes), {"delete_slide":5}, {"move_slide":5,"to":2}, {"duplicate_slide":2} (copy becomes slide 3), {"slide":3,"picture":1|"name","replace_with":"img.jpg","fit":"crop"|"contain"?} (keeps box size via center-crop or letterbox), {"slide":3,"picture":1|"name","delete":true} (cleans timing spTgt), {"slide":3,"set_title":"..."}, {"slide":3,"bullets":["..."]}, {"slide":3,"notes":"..."}, {"slide":3,"table":1,"cell":"B2","value":"..."}. Check picture numbers, table sizes and notes with bot doc read first.'
     ]
   ),
   spec(
