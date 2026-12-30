@@ -87,6 +87,37 @@ function singleFlagValue(args: readonly string[], name: string): string | null {
   return found
 }
 
+/** Words that name no command at all: running them does nothing, and nobody has to be asked about it. Returns the
+ *  commands that were probably meant; null when the words do name one, or lead somewhere this table does not know. */
+export function meantPelagoCommands(args: readonly string[]): string[] | null {
+  const words: string[] = []
+  for (const word of args) {
+    if (!PLAIN_CMD_WORD_RE.test(word) || words.length === 4) {
+      break
+    }
+    words.push(word)
+  }
+  if (words.length === 0 || hasGlobalRemoteFlag(args) || PASSTHROUGH_ROOTS.has(words[0]!)) {
+    return null
+  }
+  const isKnown = words.some((_, i) => {
+    const start = words.slice(0, i + 1).join(' ')
+    return Object.hasOwn(PELAGO_CLI_COMMAND_TIERS, start) || Object.hasOwn(PELAGO_CLI_COMMAND_ALIASES, start)
+  })
+  if (isKnown) {
+    return null
+  }
+  const keys = Object.keys(PELAGO_CLI_COMMAND_TIERS)
+  const asked = words.join(' ')
+  const exact = keys.filter((key) => key.endsWith(` ${asked}`))
+  const near = keys.filter((key) => {
+    const parts = key.split(' ')
+    return words.length > 1 && parts.includes(words[0]!) && parts.at(-1) === words.at(-1)
+  })
+  const sameGroup = keys.filter((key) => key.split(' ').at(-2) === words.at(-2))
+  return [...new Set([...exact, ...near, ...sameGroup])].slice(0, 4)
+}
+
 /** Classifies argv words following `pelago`/`orca`/`orca-dev`. Returns null when unrecognized or unsafe. */
 export function resolvePelagoCliCommand(args: readonly string[]): ResolvedPelagoCliCommand | null {
   if (args.length === 0) {

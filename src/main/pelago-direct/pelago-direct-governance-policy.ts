@@ -17,7 +17,7 @@ import {
   shellDirectToolRedirectReason,
   type ExecutionGovernanceDecision
 } from './pelago-direct-governance-shell-proposal'
-import { isOrdinaryWorkShellCommand } from './pelago-direct-ordinary-work'
+import { isOrdinaryWorkShellCommand, type OrdinaryWorkShellAssessment } from './pelago-direct-ordinary-work'
 import { publicWebShellRedirectReason } from './pelago-direct-public-web-shell'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import { classifyMcpToolGovernanceGate } from './pelago-direct-mcp-readonly'
@@ -97,6 +97,7 @@ export function classifyExecutionGovernanceGate(input: {
   readOnlyMode?: ReadOnlySessionMode | null
   /** The employee runs on Antigravity or Codex: it has no native tools a refusal could send it to. */
   onOtherEngine?: boolean
+  ordinaryWorkCache?: Map<string, OrdinaryWorkShellAssessment>
 }): ExecutionGovernanceDecision {
   // Engineering Mode personal IDE chats are governed by standard user IDE controls, not Company bot governance.
   if (!input.isCompanyBot) {

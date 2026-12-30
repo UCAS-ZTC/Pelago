@@ -156,13 +156,14 @@ async function runDirectToolCall(
     ? await liveCtx.pelagoDirectCollab.readGovernancePolicy().catch(() => 'approval' as const)
     : undefined
 
+  const ordinaryWorkCache = new Map()
   const verdict = repeatVerdict(ctx.sessionId, call.name, parsed.value) ?? classifyDirectToolPolicy(call.name, parsed.value, {
     permissionMode: liveCtx.permissionMode,
     interactionMode: liveCtx.interactionMode,
     readOnlyMode: liveCtx.readOnlyMode,
     alwaysAllowed: liveCtx.alwaysAllowed,
     sessionId: liveCtx.sessionId, turnId: liveCtx.turnId, launchDirectory: liveCtx.launchDirectory, readonlyAllowedDirs: liveCtx.readonlyAllowedDirs, readonlyAllowedFiles: liveCtx.readonlyAllowedFiles, subordinateHomes: liveCtx.subordinateHomes, writableAllowedDirs: liveCtx.writableAllowedDirs, externalWriteScope: liveCtx.externalWriteScope, canReadOwnAgentSession: resolveOwnAgentReadCheck(liveCtx),
-    governancePolicy: liveGovernancePolicy,
+    governancePolicy: liveGovernancePolicy, ordinaryWorkCache,
     secrets: liveCtx.secrets,
     mcpToolMeta: liveCtx.mcpToolMeta,
     isBotSession,
@@ -189,7 +190,7 @@ async function runDirectToolCall(
       parsed.value,
       liveCtx,
       isAuthorizedSharedDeliverableMutation,
-      { directPolicyDecision: verdict.decision }
+      { directPolicyDecision: verdict.decision, ordinaryWorkCache }
     )
     if (execGate.kind === 'interrupted') {
       emitToolRow('failed', execGate.message, 'interrupted')

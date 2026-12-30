@@ -1,8 +1,8 @@
 // Comment/string-aware Python and JS/TS source sensitivity & local-import checks for script inspection.
 import { allLookFolders, type DirectReadScope } from './pelago-direct-plain-read'
-import { pathInFolders } from './pelago-direct-path-in-folders'
 import { findMatchedRootFolder, isSensitiveOrOutsidePathText, type ScriptContentCheckResult } from './pelago-direct-script-boundary'
-import { hasExistingDiskSymlinkEscape, lexJsSource, lexPythonSource } from './pelago-direct-script-io'
+import { hasExistingDiskSymlinkEscape, resolveContainedPath } from './pelago-direct-script-io'
+import { extractBalancedJsCalls, foldJsModuleExpr, lexJsSource, lexPythonSource } from './pelago-direct-script-lex'
 
 export const PYTHON_SENSITIVE_MODULES = new Set([
   'subprocess', 'pty', 'ctypes', 'cffi', 'webbrowser', 'runpy', 'importlib', 'socket', 'ssl',
@@ -20,8 +20,15 @@ const PYTHON_OS_SENSITIVE_MEMBERS = new Set([
   'startfile'
 ])
 const PYTHON_SHUTIL_SENSITIVE_MEMBERS = new Set(['rmtree', 'chown'])
+const PYTHON_SENSITIVE_ATTRS = new Set([
+  ...PYTHON_OS_SENSITIVE_MEMBERS,
+  ...PYTHON_SHUTIL_SENSITIVE_MEMBERS,
+  'eval', 'exec', '__import__', 'compile', 'urlopen', 'urlretrieve', 'environ', 'getenv',
+  'Popen', 'run', 'call', 'check_call', 'check_output', 'getoutput', 'getstatusoutput',
+  'modules', 'builtins', '__builtins__', '__subclasses__', '__globals__', '__class__', '__dict__'
+])
 const PYTHON_DYNAMIC_RE =
-  /(?<![.\w])(?:eval|exec|__import__|compile)\s*\(|__builtins__|__subclasses__|__globals__|\.__class__\b|\bbuiltins\b/
+  /(?<![.\w])(?:eval|exec|__import__|compile)\s*\(|__builtins__|__subclasses__|__globals__|\.__class__\b|\bbuiltins\b|\.__dict__\s*\[|\bsys\.modules\b/
 const PYTHON_PATHLIB_MUTATE_RE = /\.(?:unlink|rmdir|symlink_to|hardlink_to|chmod)\s*\(/
 const SECRET_ENV_NAME_RE = /(?:api_?key|token|secret|passw(?:or)?d|credential|private_?key|auth|cookie)/i
 const SAFE_ENV_LITERAL_RE =
@@ -38,7 +45,7 @@ const JS_FS_SENSITIVE_MEMBERS = new Set([
   'truncate', 'truncateSync'
 ])
 const JS_DYNAMIC_RE =
-  /(?<![.\w])(?:fetch|eval|Function)\s*\(|\bnew\s+(?:WebSocket|Function)\s*\(|\bXMLHttpRequest\b|\bprocess\.(?:kill|binding|dlopen)\s*\(|\bReflect\.construct\s*\(\s*Function\b/
+  /(?<![.\w])(?:fetch|eval|Function)\s*\(|\bnew\s+(?:WebSocket|Function)\s*\(|\bXMLHttpRequest\b|\b(?:globalThis|global|window|self)\s*\[|\bprocess\.(?:mainModule|binding|_linkedBinding|dlopen|kill)\b|\bmodule\.constructor\b|\brequire\.main\b|\bconstructor\s*\.\s*constructor\b|\bReflect\.construct\s*\(\s*Function\b/
 
 function escapeRe(name: string): string {
   return name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -53,7 +60,7 @@ function hasSensitiveOrSymlinkLiteralPath(raw: string, cwd: string, scope: Direc
   const trimmed = raw.trim()
   if (!trimmed || trimmed.length > 260 || /[\r\n\0]/.test(trimmed)) { return false }
   const allowed = allLookFolders(scope)
-  const resolved = pathInFolders(trimmed, cwd, allowed)
+  const resolved = resolveContainedPath(trimmed, cwd, allowed)
   if (!resolved) { return false }
   const root = findMatchedRootFolder(resolved, allowed)
   return Boolean(root && hasExistingDiskSymlinkEscape(root, resolved))
@@ -64,12 +71,13 @@ export function inspectPythonSourceContent(
   cwd: string,
   scope: DirectReadScope
 ): ScriptContentCheckResult {
-  const { code, strings } = lexPythonSource(source)
+  const { code, strings, foldedStrings } = lexPythonSource(source)
   if (PYTHON_DYNAMIC_RE.test(code) || PYTHON_PATHLIB_MUTATE_RE.test(code)) {
     return sensitive('python_dynamic_or_delete')
   }
   const osAliases = new Set<string>(['os'])
   const shutilAliases = new Set<string>(['shutil'])
+  const sysAliases = new Set<string>(['sys'])
   const getenvAliases = new Set<string>()
   const localImports: string[] = []
   const relativeImports: string[] = []
@@ -92,6 +100,7 @@ export function inspectPythonSourceContent(
         }
         if (full === 'os') { osAliases.add(alias) }
         if (full === 'shutil') { shutilAliases.add(alias) }
+        if (full === 'sys') { sysAliases.add(alias) }
         localImports.push(full)
       }
       continue
@@ -159,10 +168,31 @@ export function inspectPythonSourceContent(
       return sensitive('python_shutil_call')
     }
   }
-  if (/\bgetattr\s*\(\s*(?:globals|locals|vars)\s*\(/.test(code)) {
-    return sensitive('python_dynamic_getattr')
+  for (const alias of [...osAliases, ...shutilAliases, ...sysAliases]) {
+    const a = escapeRe(alias)
+    if (new RegExp(`\\b${a}\\.__dict__\\b`).test(code)) { return sensitive('python_dict_access') }
   }
-  for (const s of strings) {
+  for (const alias of sysAliases) {
+    if (new RegExp(`\\b${escapeRe(alias)}\\.modules\\b`).test(code)) { return sensitive('python_sys_modules') }
+  }
+  // Inspect every `getattr(obj, attr)` call: block dangerous receivers, dangerous member names, and non-literal/concatenated attr names.
+  for (const gm of code.matchAll(/\bgetattr\s*\(\s*([^,()]+?)\s*,\s*([^,)]+)/g)) {
+    const recv = gm[1]!.trim()
+    const attrExpr = gm[2]!.trim()
+    if (
+      osAliases.has(recv) ||
+      shutilAliases.has(recv) ||
+      sysAliases.has(recv) ||
+      /^(?:globals|locals|vars|__import__|builtins|__builtins__)\b/.test(recv)
+    ) {
+      return sensitive('python_dynamic_getattr')
+    }
+    const lit = /^"([^"]*)"$/.exec(attrExpr)
+    if (!lit || PYTHON_SENSITIVE_ATTRS.has(lit[1]!)) {
+      return sensitive('python_dynamic_getattr')
+    }
+  }
+  for (const s of [...strings, ...foldedStrings]) {
     if (hasSensitiveOrSymlinkLiteralPath(s, cwd, scope)) {
       return sensitive('python_sensitive_path')
     }
@@ -215,18 +245,49 @@ export function inspectJsSourceContent(
     const err = checkSpecifier(m[1]!, '')
     if (err) { return sensitive(err) }
   }
-  for (const m of code.matchAll(/(?:(?:const|let|var)\s+([^=;\n]+?)\s*=\s*)?(?<![.\w])require\s*\(\s*([^)]+)\)/g)) {
-    const lit = /^"([^"]+)"$/.exec(m[2]!.trim())
-    if (!lit) { hasDynamicImport = true; continue }
-    const err = checkSpecifier(lit[1]!, m[1] ?? '')
+  const checkDynamicJsSpecifier = (rawExpr: string): string | null => {
+    const folded = foldJsModuleExpr(rawExpr)
+    const candidates = folded ? [folded] : []
+    // Also check concatenated quoted fragments in arbitrary expressions (e.g. `foo("child_" + "process")`).
+    const joinedQuoted = [...rawExpr.matchAll(/"([^"]*)"/g)].map((p) => p[1]!).join('')
+    if (joinedQuoted && !candidates.includes(joinedQuoted)) { candidates.push(joinedQuoted) }
+    for (const cand of candidates) {
+      const bare = cand.replace(/^node:/, '')
+      if (
+        JS_SENSITIVE_MODULES.has(bare) ||
+        JS_SENSITIVE_MODULES.has(bare.split('/')[0]!) ||
+        bare === 'fs' ||
+        bare === 'fs/promises'
+      ) {
+        return `js_dynamic_import:${cand}`
+      }
+    }
+    return null
+  }
+  for (const { binding, arg } of extractBalancedJsCalls(
+    code,
+    /(?:(?:const|let|var)\s+([^=;\n]+?)\s*=\s*)?(?<![.\w])require\s*\(/g
+  )) {
+    const lit = /^"([^"]+)"$/.exec(arg.trim())
+    if (!lit) {
+      const dynErr = checkDynamicJsSpecifier(arg)
+      if (dynErr) { return sensitive(dynErr) }
+      hasDynamicImport = true
+      continue
+    }
+    const err = checkSpecifier(lit[1]!, binding)
     if (err) { return sensitive(err) }
   }
   if (/\brequire\s*\(\s*"(?:node:)?fs(?:\/promises)?"\s*\)\s*\.\s*(?:promises\s*\.\s*)?(?:unlink|unlinkSync|rm|rmSync|rmdir|rmdirSync|chmod|chmodSync|chown|chownSync|symlink|symlinkSync|link|linkSync|truncate|truncateSync)\b/.test(code)) {
     return sensitive('js_fs_direct')
   }
-  for (const m of code.matchAll(/(?<![.\w])import\s*\(\s*([^)]+)\)/g)) {
-    const lit = /^"([^"]+)"$/.exec(m[1]!.trim())
-    if (!lit) { hasDynamicImport = true } else {
+  for (const { arg } of extractBalancedJsCalls(code, /(?<![.\w])import\s*\(/g)) {
+    const lit = /^"([^"]+)"$/.exec(arg.trim())
+    if (!lit) {
+      const dynErr = checkDynamicJsSpecifier(arg)
+      if (dynErr) { return sensitive(dynErr) }
+      hasDynamicImport = true
+    } else {
       const err = checkSpecifier(lit[1]!, '')
       if (err) { return sensitive(err) }
     }

@@ -25,7 +25,7 @@ import { directFileToolPath, directFileToolVerb } from './pelago-direct-file-wri
 import type { ExternalWriteScope } from '../bots/owner-named-places/owner-named-write-policy'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
-import { isOrdinaryWorkShellCommand } from './pelago-direct-ordinary-work'
+import { isOrdinaryWorkShellCommand, type OrdinaryWorkShellAssessment } from './pelago-direct-ordinary-work'
 import { isSafeIsolatedWorkerCheckCommand, isSafeSingleStructuredWorkerCommand } from './pelago-direct-bot-report-command'
 import { isGovernedBotCommand } from './pelago-direct-bot-text-file'
 import { ownFileMove } from './pelago-direct-own-file-moves'
@@ -147,6 +147,7 @@ export function classifyDirectToolPolicy(
     sessionId?: string; turnId?: string; launchDirectory?: string; readonlyAllowedDirs?: readonly string[]; readonlyAllowedFiles?: readonly string[]; subordinateHomes?: readonly string[]; writableAllowedDirs?: readonly string[]; externalWriteScope?: ExternalWriteScope; sessionTempDirs?: readonly string[]; canReadOwnAgentSession?: (targetSessionId: string) => boolean
     governancePolicy?: PelagoGovernancePolicy
     onOtherEngine?: boolean
+    ordinaryWorkCache?: Map<string, OrdinaryWorkShellAssessment>
     secrets?: readonly string[]
     platform?: NodeJS.Platform
     mcpToolMeta?: ReadonlyMap<string, PelagoDirectMcpToolMeta>

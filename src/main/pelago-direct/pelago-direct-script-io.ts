@@ -6,7 +6,7 @@ import { isDescendantOrEqual, isENOENT } from '../filesystem/local-file-io/files
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { readDirectRegularTextFileWithBytes } from './pelago-direct-file-io'
 import { resolveSandboxedReadPath } from './pelago-direct-path-sandbox'
-import { type DirectReadScope, readableFolders } from './pelago-direct-plain-read'
+import { type DirectReadScope, hasUnsafeWindowsSegment, readableFolders } from './pelago-direct-plain-read'
 
 export const MAX_ORDINARY_SCRIPT_BYTES = 256 * 1024
 const UTF8_FATAL = new TextDecoder('utf-8', { fatal: true })
@@ -26,6 +26,56 @@ export type SyncScriptReadResult =
   | { kind: 'sensitive'; reason: string }
   | { kind: 'opaque'; reason: string }
 
+/**
+ * Resolves `rawPath` relative to `cwd` and verifies it stays inside `folders` at every step.
+ * Allows intra-folder `..` (e.g. `cd out && python ../sum.py`) while rejecting any step outside `folders`.
+ */
+export function resolveContainedPath(
+  rawPath: string,
+  cwd: string,
+  folders: readonly string[]
+): string | null {
+  const trimmed = rawPath.trim()
+  if (
+    !trimmed ||
+    /^~|^[\\/]{2}|[*?[\]]/.test(trimmed) ||
+    trimmed.replace(/^[a-z]:(?=[\\/])/i, '').includes(':')
+  ) {
+    return null
+  }
+  const slashed = trimmed.replaceAll('\\', '/')
+  const withoutDrive = slashed.replace(/^[a-z]:/i, '')
+  for (const seg of withoutDrive.split('/')) {
+    if (!seg || seg === '.' || seg === '..') { continue }
+    if (hasUnsafeWindowsSegment(seg)) { return null }
+  }
+  const normFolders = folders
+    .map((f) => posix.normalize(f.trim().replaceAll('\\', '/')).replace(/\/+$/, ''))
+    .filter(Boolean)
+  const inAny = (cand: string): boolean => {
+    const low = cand.toLowerCase()
+    return normFolders.some((root) => {
+      const rLow = root.toLowerCase()
+      return low === rLow || low.startsWith(`${rLow}/`)
+    })
+  }
+  const isAbs = slashed.startsWith('/') || /^[a-z]:\//i.test(slashed)
+  const base = posix.normalize(cwd.trim().replaceAll('\\', '/')).replace(/\/+$/, '')
+  if (isAbs) {
+    const norm = posix.normalize(slashed).replace(/\/+$/, '')
+    return inAny(norm) ? norm : null
+  }
+  if (!inAny(base)) { return null }
+  // Walk segment-by-segment so `../bot-3/x.py` stepping out of `bot-3` and back in is rejected.
+  let cur = base
+  for (const seg of slashed.split('/')) {
+    if (!seg || seg === '.') { continue }
+    cur = posix.normalize(`${cur}/${seg}`).replace(/\/+$/, '')
+    if (!inAny(cur)) { return null }
+  }
+  return cur
+}
+
 const sha256Hex = (buf: Buffer): string => createHash('sha256').update(buf).digest('hex')
 
 function buildSyncReadFlags(): number {
@@ -36,6 +86,20 @@ function buildSyncReadFlags(): number {
 }
 
 export function readScriptFileNoFollowSync(
+  matchedRoot: string,
+  resolvedPosix: string,
+  displayPath: string,
+  cache?: Map<string, SyncScriptReadResult>
+): SyncScriptReadResult {
+  const cacheKey = `${matchedRoot.toLowerCase()}|${resolvedPosix.toLowerCase()}`
+  const cached = cache?.get(cacheKey)
+  if (cached) { return cached }
+  const res = readScriptFileNoFollowUncachedSync(matchedRoot, resolvedPosix, displayPath)
+  cache?.set(cacheKey, res)
+  return res
+}
+
+function readScriptFileNoFollowUncachedSync(
   matchedRoot: string,
   resolvedPosix: string,
   displayPath: string
@@ -199,73 +263,4 @@ export function hasExistingDiskSymlinkEscape(rootDir: string, targetPath: string
   } catch {
     return false
   }
-}
-
-/** Lexes Python source into comment-free code (string bodies stripped) and extracted string literals. */
-export function lexPythonSource(source: string): { code: string; strings: string[] } {
-  const strings: string[] = []
-  let code = ''
-  let i = 0
-  while (i < source.length) {
-    const ch = source[i]!
-    if (ch === '#') { while (i < source.length && source[i] !== '\n') { i += 1 }; continue }
-    const triple = source.slice(i, i + 3)
-    if (triple === '"""' || triple === "'''") {
-      const end = source.indexOf(triple, i + 3)
-      strings.push(end === -1 ? source.slice(i + 3) : source.slice(i + 3, end))
-      code += ' "" '
-      i = end === -1 ? source.length : end + 3
-      continue
-    }
-    if (ch === '"' || ch === "'") {
-      let body = ''
-      i += 1
-      while (i < source.length && source[i] !== ch) {
-        if (source[i] === '\\' && i + 1 < source.length) { body += source[i + 1]!; i += 2 }
-        else if (source[i] === '\n') { break }
-        else { body += source[i]!; i += 1 }
-      }
-      if (source[i] === ch) { i += 1 }
-      strings.push(body)
-      code += ' "" '
-      continue
-    }
-    code += ch
-    i += 1
-  }
-  return { code, strings }
-}
-
-/** Lexes JS/TS source into comment-free code (preserving single-line specifiers) and extracted string literals. */
-export function lexJsSource(source: string): { code: string; strings: string[] } {
-  const strings: string[] = []
-  let code = ''
-  let i = 0
-  while (i < source.length) {
-    const ch = source[i]!
-    const next = source[i + 1] ?? ''
-    if (ch === '/' && next === '/') { while (i < source.length && source[i] !== '\n') { i += 1 }; continue }
-    if (ch === '/' && next === '*') {
-      const end = source.indexOf('*/', i + 2)
-      i = end === -1 ? source.length : end + 2
-      code += ' '
-      continue
-    }
-    if (ch === '"' || ch === "'" || ch === '`') {
-      let body = ''
-      i += 1
-      while (i < source.length && source[i] !== ch) {
-        if (source[i] === '\\' && i + 1 < source.length) { body += source[i + 1]!; i += 2 }
-        else if (ch !== '`' && source[i] === '\n') { break }
-        else { body += source[i]!; i += 1 }
-      }
-      if (source[i] === ch) { i += 1 }
-      strings.push(body)
-      code += ` "${body.replace(/["\\\r\n]/g, '')}" `
-      continue
-    }
-    code += ch
-    i += 1
-  }
-  return { code, strings }
 }

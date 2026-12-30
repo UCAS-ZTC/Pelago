@@ -12,7 +12,8 @@ import { resolveSandboxedDirPath } from './pelago-direct-path-sandbox'
 import { isRestorablePlainDelete } from './pelago-direct-matter-scope'
 import {
   collectCommandScriptPins,
-  ordinaryWorkScriptPinsForCommand
+  ordinaryWorkScriptPinsForCommand,
+  type OrdinaryWorkShellAssessment
 } from './pelago-direct-ordinary-work'
 import { PAUSED_EMPLOYEE_TOOL_REASON } from './pelago-direct-paused-employee'
 import { readFailureReason } from './pelago-direct-read-precheck'
@@ -55,7 +56,10 @@ export async function evaluateExecutionGovernanceGate(
   parsedArgs: Record<string, unknown>,
   ctx: DirectToolDispatchContext,
   isAuthorizedSharedDeliverableMutation: boolean,
-  options?: { directPolicyDecision?: 'allow' | 'ask' }
+  options?: {
+    directPolicyDecision?: 'allow' | 'ask'
+    ordinaryWorkCache?: Map<string, OrdinaryWorkShellAssessment>
+  }
 ): Promise<ExecutionGateResult> {
   const isCompanyBot = isCompanyBotContext(ctx)
   if (!isCompanyBot) {
@@ -100,6 +104,7 @@ export async function evaluateExecutionGovernanceGate(
       isIsolatedGitWorktree = preGitCheck !== null
     }
   }
+  const ordinaryWorkCache = options?.ordinaryWorkCache ?? new Map<string, OrdinaryWorkShellAssessment>()
   const { server, onServer } = await serverGate(call.name, parsedArgs, ctx, governancePolicy)
   const decision = onServer ?? classifyExecutionGovernanceGate({
     toolName: call.name,
@@ -127,7 +132,8 @@ export async function evaluateExecutionGovernanceGate(
     webAccessPolicy: ctx.webAccessPolicy,
     vaultSecrets: ctx.secrets,
     readOnlyMode: ctx.readOnlyMode,
-    onOtherEngine: ctx.onOtherEngine
+    onOtherEngine: ctx.onOtherEngine,
+    ordinaryWorkCache
   })
 
   if (decision.mode === 'pass') {
@@ -152,7 +158,8 @@ export async function evaluateExecutionGovernanceGate(
             ...ctx,
             cwd: shellCwd,
             governancePolicy,
-            isCompanyEmployee: isCompanyBot && ctx.isStructuredWorkerSession !== true
+            isCompanyEmployee: isCompanyBot && ctx.isStructuredWorkerSession !== true,
+            ordinaryWorkCache
           })
         : []
     return scriptPins.length > 0 ? { ...passGate, scriptPins } : passGate

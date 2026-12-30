@@ -1,5 +1,6 @@
 // A `pelago bot ...` command an employee may run freely, refused only for how its text is written. The owner
 // cannot judge that, so the model is told how to write it. The command is never run in its repaired form.
+import { meantPelagoCommands } from './pelago-cli-command-catalog'
 import { matchGovernedCollabCommand } from './pelago-direct-bot-collab-commands'
 import { isSafeSingleGovernedBotCommand } from './pelago-direct-bot-report-command'
 import { isGovernedBotCommand } from './pelago-direct-bot-text-file'
@@ -129,6 +130,23 @@ function valueWithoutSwitch(
   return null
 }
 
+/** `pelago delegation list` instead of `pelago bot delegation list`: the program would only say it has no such command. */
+function noSuchCommandReason(command: string): string | null {
+  const tokens = parseGovernedTokens(command)
+  if (!tokens || tokens[0]!.wasQuoted || !/^(?:pelago|orca|orca-dev)$/.test(tokens[0]!.text)) {
+    return null
+  }
+  const meant = meantPelagoCommands(tokens.slice(1).map(({ text }) => text))
+  if (meant === null) {
+    return null
+  }
+  const hint =
+    meant.length > 0
+      ? `Did you mean ${meant.map((key) => `\`pelago ${key}\``).join(' or ')}?`
+      : 'Run `pelago bot --help` to see what there is.'
+  return `Nothing was run. Pelago has no such command. ${hint}`
+}
+
 /** How to write a command that nobody has to be asked about; null when that is not what stops it. */
 export function botCommandRewriteReason(
   command: string,
@@ -160,7 +178,7 @@ export function botCommandRewriteReason(
   }
   const base = valueWithoutSwitch(command, scope, onOtherEngine)
   return base === null
-    ? null
+    ? noSuchCommandReason(command)
     : `Nothing was run. The command exists, but every value needs its switch in front, such as --file <path> or --id <id>. Run \`${base} --help\` to see its switches.`
 }
 

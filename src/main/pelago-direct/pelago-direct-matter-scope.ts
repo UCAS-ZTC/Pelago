@@ -7,7 +7,7 @@ import type {
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import { programNeedsAnswer } from './pelago-direct-command-programs'
 import { reachesProtectedPlace } from './pelago-direct-command-reach'
-import { commandReadings } from './pelago-direct-command-words'
+import { commandReadings, type CommandReading } from './pelago-direct-command-words'
 import { isSensitiveOrDestructiveMcpTool } from './pelago-direct-mcp-readonly'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import { isWebPageRead } from './pelago-direct-web-page-read'
@@ -32,6 +32,27 @@ const EMPLOYEE_IDENTITY_FILE_RE = /(?:^|[\\/])(?:bot\.json|(?:soul|agents|claude
 /** What a person can still read on the card; a longer command stands alone. */
 const MAX_MATTER_COMMAND_LENGTH = 1200
 
+/** Evaluates `needsSingleApproval` on already-parsed command readings so callers avoid parsing twice. */
+export function needsSingleApprovalForReadings(
+  readings: readonly CommandReading[],
+  scope: DirectReadScope = {},
+  cwd?: string,
+  folderExists?: (path: string) => boolean
+): boolean {
+  return (
+    readings.length === 0 ||
+    readings.some(({ commands, text }) => {
+      // The shell drops these before it looks for the program: `r""m`, `r^m`.
+      const plain = text.replace(/["'\x60^\\]/g, '')
+      return (
+        SINGLE_APPROVAL_WORDS.some((pattern) => pattern.test(text) || pattern.test(plain)) ||
+        commands.some((cmd) => programNeedsAnswer(cmd, scope, cwd)) ||
+        reachesProtectedPlace(commands, scope, cwd, folderExists)
+      )
+    })
+  )
+}
+
 /** True when a command must be approved on its own even while the rest of the matter is approved. */
 export function needsSingleApproval(
   command: string,
@@ -42,19 +63,7 @@ export function needsSingleApproval(
   if (command.trim() === '' || command.length > MAX_MATTER_COMMAND_LENGTH) {
     return true
   }
-  const readings = commandReadings(command.trim())
-  return (
-    readings.length === 0 ||
-    readings.some(({ commands, text }) => {
-      // The shell drops these before it looks for the program: `r""m`, `r^m`.
-      const plain = text.replace(/["'\x60^\\]/g, '')
-      return (
-        SINGLE_APPROVAL_WORDS.some((pattern) => pattern.test(text) || pattern.test(plain)) ||
-        commands.some((cmd) => programNeedsAnswer(cmd, scope)) ||
-        reachesProtectedPlace(commands, scope, cwd, folderExists)
-      )
-    })
-  )
+  return needsSingleApprovalForReadings(commandReadings(command.trim()), scope, cwd, folderExists)
 }
 
 /** One operation of one tool server as it is configured now; another configuration is another matter. */

@@ -21,10 +21,16 @@ export const SINGLE_APPROVAL_WORDS: readonly RegExp[] = [
   // Process spawning inside inline scripts
   /\b(?:os\.(?:system|popen|exec\w*|spawn\w*)|subprocess\.(?:run|Popen|call|check_call|check_output|getoutput|getstatusoutput)|child_process)\b/,
   // System and other processes
-  anywhere('mkfs[.\\w]*|diskpart|sudo|doas|runas|regedit|schtasks|crontab|systemctl|launchctl|setx|netsh'),
+  anywhere('mkfs[.\\w]*|diskpart|sudo|doas|runas|regedit|schtasks|crontab|systemctl|launchctl|setx|netsh|mklink'),
   anywhere('icacls|takeown|chown|pkill|killall|taskkill|stop-process|set-executionpolicy'),
-  anywhere('new-service|register-scheduledtask|restart-computer|stop-computer'),
+  anywhere('new-service|register-scheduledtask|restart-computer|stop-computer|start-process|invoke-command|set-alias|new-alias|set-itemproperty|remove-itemproperty|start-job'),
   /\bsetenvironmentvariable\s*\(|\bhk(?:cu|lm|cr|u|ey_\w+):?\\/i,
+  // PowerShell .NET / COM / reflection / file-delete / process-launch escapes
+  /\[(?:system\.)?net\.[\w.]+\]/i,
+  /\[(?:system\.)?diagnostics\.process\]/i,
+  /\[(?:system\.)?io\.(?:file|directory)\]::(?:delete|move|copy|replace)\b/i,
+  /\[(?:system\.)?reflection\.[\w.]+\]/i,
+  /\bnew-object\b[^;&|\n]*(?:net\.|system\.net|webclient|httpclient|tcpclient|udpclient|-comobject\b|wscript\.|shell\.application|msxml|xmlhttp|adodb|scripting\.filesystemobject)/i,
   // Publishing, billing, and remote state
   /\bgit\s+push\b/i,
   anywhere('kubectl|terraform|pulumi|ansible-playbook|gcloud|vercel|netlify|wrangler|flyctl|heroku|firebase|stripe|doctl|aliyun|tccli|gsutil|azcopy|s3cmd'),
@@ -38,9 +44,12 @@ export const SINGLE_APPROVAL_WORDS: readonly RegExp[] = [
   /\b(?:http\.client|xmlrpc\.client|(?:net|tls)['"]?\)?\.(?:connect|createConnection)\s*\(|dgram['"]?\)?\.createSocket\s*\(|new\s+WebSocket\s*\(|webbrowser\.open)\b/i,
   anywhere('install-module|install-package|install-script'),
   // Hidden or generated commands
-  anywhere('iex|invoke-expression|mshta|rundll32|regsvr32|add-type'),
+  anywhere('iex|invoke-expression|mshta|rundll32|regsvr32'),
+  // Loading one of these libraries of Windows runs nothing; Add-Type with source text compiles and runs it.
+  /(?:^|[\s;&|("'\x60{=])add-type(?!\s+-assemblyname\s+["']?(?:system\.drawing|system\.io\.compression(?:\.filesystem)?|system\.web|system\.xml\.linq)["']?\s*(?:[;)}\r\n]|$))/i,
   /\b(?:diagnostics\.)?process\]::start\b/i,
-  /\b(?:powershell|pwsh)\b[^;&|\n]*\s[-/]e(?:c|n\w*)?\s/i,
+  // `-Encoding utf8` of a cmdlet inside the command is not the switch for an encoded command.
+  /\b(?:powershell|pwsh)\b[^;&|\n]*\s[-/]e(?!ncoding\b)(?:c|n\w*)?\s/i,
   /\bfrombase64string\b|\bbase64\b[^|\n]*\s(?:-d|--decode)\b/i,
   // Secrets
   anywhere('printenv|cmdkey|get-credential|convertfrom-securestring'),

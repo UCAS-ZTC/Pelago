@@ -7,7 +7,7 @@ import { botCommandRewriteReason } from '../pelago-direct/pelago-direct-bot-comm
 import { inspectEmployeeToolCommandFiles } from '../pelago-direct/pelago-direct-engine-commands'
 import { classifyExecutionGovernanceGate, type ExecutionGovernanceDecision } from '../pelago-direct/pelago-direct-governance-policy'
 import type { PelagoDirectMcpToolMeta } from '../pelago-direct/pelago-direct-mcp-schema'
-import { hasSensitiveCommandScriptContent, isWritableShellWorkingDir, ordinaryWorkScriptPinsForCommand, type OrdinaryWorkScriptPin } from '../pelago-direct/pelago-direct-ordinary-work'
+import { hasSensitiveCommandScriptContent, isWritableShellWorkingDir, ordinaryWorkScriptPinsForCommand, type OrdinaryWorkScriptPin, type OrdinaryWorkShellAssessment } from '../pelago-direct/pelago-direct-ordinary-work'
 import { isRewritableOwnCliRead, OWN_CLI_READ_REWRITE_REASON } from '../pelago-direct/pelago-direct-own-cli-read'
 import { countingReason } from '../pelago-direct/pelago-direct-count-command'
 import { ownFileMove } from '../pelago-direct/pelago-direct-own-file-moves'
@@ -73,6 +73,7 @@ function judgeCall(
   scope: EmployeeActionScope,
   opens: readonly string[]
 ): EmployeeActionVerdict {
+  const ordinaryWorkCache = new Map<string, OrdinaryWorkShellAssessment>()
   const gate: ExecutionGovernanceDecision = classifyExecutionGovernanceGate({
     ...scope,
     toolName: call.tool,
@@ -85,6 +86,7 @@ function judgeCall(
     isAuthorizedSharedDeliverableWrite: false,
     vaultSecrets: scope.secrets,
     onOtherEngine: true,
+    ordinaryWorkCache,
     ...(call.mcpMeta ? { mcpMeta: call.mcpMeta } : {})
   })
   if (gate.mode === 'deny') { return { answer: 'refuse', reason: gate.reason } }
@@ -93,7 +95,7 @@ function judgeCall(
     ...scope,
     interactionMode: 'default', readOnlyMode: null, alwaysAllowed: new Set(),
     isBotSession: !scope.isIsolatedStep, isStructuredWorkerSession: scope.isIsolatedStep,
-    hasSessionFileWrites: true, actsForOwner: true, onOtherEngine: true,
+    hasSessionFileWrites: true, actsForOwner: true, onOtherEngine: true, ordinaryWorkCache,
     ...(call.mcpMeta ? { mcpToolMeta: new Map([[call.tool, call.mcpMeta]]) } : {})
   })
   if (policy.decision !== 'allow') { return { answer: 'ask-in-chat', call } }
@@ -101,7 +103,8 @@ function judgeCall(
     call.tool === 'run_shell' && typeof call.args.command === 'string'
       ? ordinaryWorkScriptPinsForCommand(call.args.command, {
           ...scope, cwd: typeof call.args.cwd === 'string' ? call.args.cwd : undefined,
-          isCompanyEmployee: !scope.isIsolatedStep, isStructuredWorkerSession: scope.isIsolatedStep
+          isCompanyEmployee: !scope.isIsolatedStep, isStructuredWorkerSession: scope.isIsolatedStep,
+          ordinaryWorkCache
         })
       : []
   const mergedOpens = scriptPins.length > 0 ? [...new Set([...opens, ...scriptPins.map((pin) => pin.absPath)])] : opens

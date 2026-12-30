@@ -5,6 +5,13 @@ import { installsNamedPackage, JS_OPTIONS } from './pelago-direct-command-instal
 import { isCodeProgram, isShell, programName } from './pelago-direct-command-nesting'
 import { namedArguments, type ShellCommand } from './pelago-direct-command-words'
 import type { DirectReadScope } from './pelago-direct-plain-read'
+import {
+  awkNeedsAnswer,
+  dockerNeedsAnswer,
+  sedNeedsAnswer,
+  sqliteNeedsAnswer,
+  tarNeedsAnswer
+} from './pelago-direct-program-classes'
 
 const PELAGO_CLI_PROGRAMS = new Set(['pelago', 'orca', 'orca-dev'])
 
@@ -12,8 +19,15 @@ const ALWAYS_ASK = new Set([
   // Deleting
   'rd', 'ri', 'erase', 'truncate', 'dd', 'format', 'dropdb',
   // System and other processes
-  'su', 'shutdown', 'reboot', 'reg', 'sc', 'at', 'service', 'kill', 'msiexec',
+  'su', 'shutdown', 'reboot', 'reg', 'sc', 'at', 'service', 'kill', 'msiexec', 'mklink',
   'start-service', 'stop-service', 'restart-service', 'set-service',
+  // Accounts, disks, start-up, drivers, policies, and other computers
+  'net', 'net1', 'wmic', 'bcdedit', 'vssadmin', 'wbadmin', 'cipher', 'dism', 'secedit', 'auditpol', 'gpupdate',
+  'manage-bde', 'mountvol', 'pnputil', 'winrm', 'winrs', 'psexec', 'logoff', 'forfiles', 'cscript', 'wscript',
+  'installutil', 'regasm', 'regsvcs', 'msbuild', 'odbcconf', 'useradd', 'userdel', 'usermod', 'passwd', 'visudo',
+  'mount', 'umount', 'iptables', 'ufw', 'modprobe', 'insmod', 'sysctl', 'osascript', 'new-localuser',
+  'add-localgroupmember', 'new-psdrive', 'enter-pssession', 'new-pssession', 'set-netfirewallrule',
+  'new-netfirewallrule', 'set-mppreference', 'add-mppreference', 'invoke-cimmethod', 'invoke-wmimethod',
   // PowerShell dangerous aliases (command position only)
   'icm', 'invoke-command', 'saps', 'start-process', 'spps', 'spsv', 'sasv', 'clc',
   'sal', 'set-alias', 'nal', 'new-alias',
@@ -52,7 +66,7 @@ function gitOnlyLooks(name: string, rest: readonly string[]): boolean {
     case 'stash':
       return first === 'list' || first === 'show'
     case 'submodule':
-      return /^(?:|status|summary|init|update)$/.test(first)
+      return /^(?:|status|summary)$/.test(first)
     case 'restore':
       return rest.includes('--staged') && !rest.some((arg) => /^(?:-W|--worktree)$/.test(arg))
     default:
@@ -87,7 +101,9 @@ function gitNeedsAnswer(args: readonly string[]): boolean {
       DANGEROUS_GIT_CONFIG_RE.test(arg.replace(/^-c(?=\S)/, '')) &&
       (arg.startsWith('-c') || args[i - 1] === '-c')
     ) ||
+    (name === 'bisect' && rest[0] === 'run') ||
     (name === 'grep' && rest.some((arg) => /^(?:-O|--open-files-in-pager(?:=|$))/.test(arg))) ||
+    args.some((arg) => /^--(?:ext-diff|textconv|exec-path(?:=|$)|upload-pack(?:=|$)|receive-pack(?:=|$))$/.test(arg)) ||
     rest.some(
       (arg) =>
         /^(?:--force\S*|-f|--hard|--discard-changes|-[dD]|--delete|\S+:\/\/\S+)$/.test(arg) &&
@@ -221,7 +237,7 @@ function rgNeedsAnswer(args: readonly string[]): boolean {
   )
 }
 
-export function programNeedsAnswer(command: ShellCommand, scope: DirectReadScope = {}): boolean {
+export function programNeedsAnswer(command: ShellCommand, scope: DirectReadScope = {}, cwd?: string): boolean {
   let current: ShellCommand | null = command
   for (let depth = 0; current && depth < 4; depth += 1) {
     if (
@@ -229,6 +245,11 @@ export function programNeedsAnswer(command: ShellCommand, scope: DirectReadScope
       (PELAGO_CLI_PROGRAMS.has(current.program) && !isCatalogFreePelagoInCompound(current, scope)) ||
       (current.program === 'git' && gitNeedsAnswer(current.args)) ||
       (current.program === 'rg' && rgNeedsAnswer(current.args)) ||
+      (current.program === 'tar' && tarNeedsAnswer(current.args)) ||
+      (current.program === 'sqlite3' && sqliteNeedsAnswer(current.args)) ||
+      ((current.program === 'awk' || current.program === 'gawk' || current.program === 'mawk' || current.program === 'nawk') && awkNeedsAnswer(current.args)) ||
+      (current.program === 'sed' && sedNeedsAnswer(current.args)) ||
+      ((current.program === 'docker' || current.program === 'podman') && dockerNeedsAnswer(current.args, scope, cwd)) ||
       installsNamedPackage(current) ||
       publishes(current) ||
       runsPipedText(current)

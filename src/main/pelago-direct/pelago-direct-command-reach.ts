@@ -11,6 +11,7 @@ import {
   isProtectedPlace,
   sharedReadFolders
 } from './pelago-direct-plain-read'
+import { isOwnOrdinarySqliteDbArg } from './pelago-direct-program-classes'
 
 const CHANGE_FOLDER = new Set(['cd', 'chdir', 'pushd', 'sl', 'set-location', 'push-location'])
 const GO_BACK = new Set(['popd', 'pop-location'])
@@ -176,7 +177,13 @@ export function reachesProtectedPlace(
       if (
         folders.some(isProtectedFolder) ||
         names.some((name) => !isRevision(name) && hasShortNameSegment(toPosix(name))) ||
-        names.some((name) => namesProtectedPlace(name, folders))
+        names.some(
+          (name) =>
+            !(
+              program === 'sqlite3' &&
+              folders.every((folder) => isOwnOrdinarySqliteDbArg('sqlite3', original(name), original(folder), givenScope))
+            ) && namesProtectedPlace(name, folders)
+        )
       ) {
         return true
       }

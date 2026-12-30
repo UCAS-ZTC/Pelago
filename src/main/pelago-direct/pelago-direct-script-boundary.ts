@@ -14,6 +14,7 @@ import {
   isProtectedPlace,
   pathMatchesAllowedFile
 } from './pelago-direct-plain-read'
+import { classifyProgramForOrdinaryWork, isOwnOrdinarySqliteDbArg } from './pelago-direct-program-classes'
 import { SINGLE_APPROVAL_WORDS } from './pelago-direct-single-approval-words'
 import { isSensitiveWorkspaceSecretPath } from './pelago-direct-tool-registry'
 
@@ -46,6 +47,8 @@ const CHANGE_DIR_PROGS = new Set(['cd', 'chdir', 'pushd', 'sl', 'set-location', 
 const POP_DIR_PROGS = new Set(['popd', 'pop-location'])
 const OS_ROOT_PREFIX_RE =
   /^\/(?:etc|proc|sys|root|home|Users|var|tmp|private|Library|System|mnt|opt|srv|boot|usr|bin|sbin|dev)(?:$|\/)/i
+/** What `2>nul` and `2>$null` write to. */
+const NOWHERE_RE = /^(?:nul|\$null|\/dev\/null|&\d)$/i
 const URL_SCHEME_RE = /^[a-z][a-z0-9+.-]*:\/\//i
 
 const SEARCH_PROGS = new Set(['rg', 'grep', 'egrep', 'fgrep'])
@@ -212,13 +215,17 @@ export function checkShellCommandsBoundary(
       }
     }
     for (const target of cmd.targets) {
+      if (NOWHERE_RE.test(target)) { continue }
       if (isSensitiveOrOutsidePathText(target, curDir, scope, { writeOnly: true, strictPathArg: true })) {
         return 'outside_or_protected_redirect'
       }
     }
+    // Whether a program is installed says nothing about anybody's files.
+    if (cmd.program === 'test-path') { continue }
     const isMut = MUTATING_FILE_PROGS.has(cmd.program)
     for (const arg of fileArguments(cmd)) {
       if (arg.startsWith('-') || /^\/[a-z]$/i.test(arg)) { continue }
+      if (isOwnOrdinarySqliteDbArg(cmd.program, arg, curDir, scope)) { continue }
       if (isSensitiveOrOutsidePathText(arg, curDir, scope, { writeOnly: isMut, strictPathArg: isMut })) {
         return 'outside_or_protected_arg'
       }
@@ -244,11 +251,12 @@ export function inspectShellScriptContent(
   }
   const relativeImports: string[] = []
   let hasDynamicImport = false
+  let hasOpaqueCommand = false
   for (const { commands, text } of readings) {
     const plain = text.replace(/["'\x60^\\]/g, '')
     if (
       SINGLE_APPROVAL_WORDS.some((re) => re.test(text) || re.test(plain)) ||
-      commands.some((cmd) => programNeedsAnswer(cmd, scope)) ||
+      commands.some((cmd) => programNeedsAnswer(cmd, scope, cwd)) ||
       reachesProtectedPlace(commands, scope, cwd)
     ) {
       return { status: 'sensitive', reason: 'shell_script_sensitive_op', localImports: [], relativeImports: [], hasDynamicImport: false }
@@ -261,11 +269,18 @@ export function inspectShellScriptContent(
       return { status: 'sensitive', reason: boundary, localImports: [], relativeImports: [], hasDynamicImport: false }
     }
     for (const cmd of commands) {
+      const cls = classifyProgramForOrdinaryWork(cmd, scope, cwd)
+      if (cls === 'sensitive') {
+        return { status: 'sensitive', reason: `shell_script_sensitive_prog:${cmd.program}`, localImports: [], relativeImports: [], hasDynamicImport: false }
+      }
+      if (cls === 'opaque' || cls === 'package_runner' || cls === 'make_runner') {
+        hasOpaqueCommand = true
+      }
       if ((cmd.program === 'source' || cmd.program === '.' || (isPowerShell && cmd.program === 'import-module')) && cmd.args[0]) {
         const target = cmd.args[0]
         if (/[$%]/.test(target)) { hasDynamicImport = true } else { relativeImports.push(target) }
       }
     }
   }
-  return { status: hasDynamicImport ? 'opaque' : 'clean', localImports: [], relativeImports, hasDynamicImport }
+  return { status: hasDynamicImport || hasOpaqueCommand ? 'opaque' : 'clean', localImports: [], relativeImports, hasDynamicImport }
 }

@@ -264,10 +264,10 @@ describe('ordinary work parity across Pelago Direct, Antigravity, and Codex', ()
 
     // After external web/email read in this turn:
     markTurnReadExternalContent('chat-1', 'turn-1')
-    for (const cleanCmd of ['mkdir -p out/after-web', 'npm test', 'python clean.py', 'node clean.mjs', 'bash clean.sh']) {
+    for (const cleanCmd of ['mkdir -p out/after-web', 'python clean.py', 'node clean.mjs', 'bash clean.sh']) {
       expect(await runAllThree(cleanCmd), `tainted clean: ${cleanCmd}`).toEqual({ direct: 'runs', agy: 'runs', codex: 'runs' })
     }
-    for (const cmd of opaqueCommands) {
+    for (const cmd of [...opaqueCommands, 'npm test']) {
       const before = bench.sheets.length
       expect(await runAllThree(cmd), `tainted opaque: ${cmd}`).toEqual({ direct: 'sheet', agy: 'sheet', codex: 'sheet' })
       for (const sheet of bench.sheets.slice(before)) {
