@@ -5,6 +5,7 @@ import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-acc
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import { isShortSleepCommand } from '../pelago-direct/pelago-cli-command-check'
 import { isPureCalculation } from '../pelago-direct/pelago-direct-pure-calculation'
+import { readOnlyPythonCommandOpens } from '../pelago-direct/pelago-direct-python-fs-check'
 import {
   isStrictModeNativeEquivalentCommand,
   matchGovernedCollabCommand
@@ -66,6 +67,8 @@ export function showsFilesOfGit(command: string): boolean {
   return showsGitFileContents(command)
 }
 
+const PYTHON_VERSION_RE = /^(?:python3?|py)(?:\.exe)?[ \t]+(?:--version|-V)$/i
+
 /** One part of a look: the folder afterwards and the paths it opened. */
 function lookPart(
   part: string,
@@ -88,10 +91,12 @@ function lookPart(
     }
     return { folder, paths: [parsedGit.targetDir ?? folder] }
   }
+  const trimmedPart = part.trim()
   if (
-    (!/^git(?:\.exe)?(?:\s|$)/i.test(part.trim()) && isStrictReadOnlyShellCommand(part, { actsForOwner: true })) ||
+    (!/^git(?:\.exe)?(?:\s|$)/i.test(trimmedPart) && isStrictReadOnlyShellCommand(part, { actsForOwner: true })) ||
     isShortSleepCommand(part) ||
-    isPureCalculation(part, folder, undefined, scope.extraShadowNames)
+    isPureCalculation(part, folder, undefined, scope.extraShadowNames) ||
+    (scope.readOnlyMode == null && (/^get-location$/i.test(trimmedPart) || PYTHON_VERSION_RE.test(trimmedPart)))
   ) {
     return { folder, paths: [] }
   }
@@ -101,6 +106,12 @@ function lookPart(
     const matchedRoot = resolved ? (lookFolders(scope).find((dir) => within(resolved, dir)) ?? null) : null
     const safePath = checkExistenceTargetInScope(existence, resolved, matchedRoot, scope)
     return safePath ? { folder, paths: [safePath] } : null
+  }
+  if (scope.readOnlyMode == null) {
+    const pyOpens = readOnlyPythonCommandOpens(part, { ...scope, cwd: folder })
+    if (pyOpens !== null) {
+      return { folder, paths: pyOpens }
+    }
   }
   const tokens = tokenizeStrictSingleCommand(withReadableDrivePaths(part)) ?? []
   const [first, ...rest] = tokens
@@ -177,6 +188,12 @@ export function shellLook(command: string, cwd: string | undefined, scope: LookS
   }
   if (folder === null) {
     return null
+  }
+  if (scope.readOnlyMode == null) {
+    const pyOpens = readOnlyPythonCommandOpens(command, { ...scope, cwd: folder })
+    if (pyOpens !== null) {
+      return pyOpens
+    }
   }
   const parts = splitReadOnlyChain(command)
   if (!parts) {

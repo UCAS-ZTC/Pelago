@@ -35,8 +35,8 @@ function unwrapSingleQuotedWord(rest: string, command: string, rejectPattern?: R
 
 // Top-level single-quoted PowerShell here-strings (`@'\n...\n'@`) never expand `$` or backticks inside their body.
 const PWSH_LEADING_SINGLE_HERESTRING_RE = /^"@'[ \t]*\r?\n(?:[\s\S]*?\r?\n)?'@/
-const PWSH_HERESTRING_START_RE = /^[ \t]*@'[ \t]*\r?\n/
-const POSIX_HEREDOC_START_RE = /^[ \t]*cat(?=[ \t<>])[^\r\n]*<</i
+const PWSH_HERESTRING_START_RE = /^[ \t]*(?:@'|(?:python3?|py)(?:\.exe)?[ \t]+-c[ \t]+@')[ \t]*\r?\n/i
+const POSIX_HEREDOC_START_RE = /^[ \t]*(?:cat(?=[ \t<>])[^\r\n]*<<|(?:python3?|py)[ \t]+-[ \t]+<<)/i
 
 /** The command inside the shell Codex starts for it; the text as it is when the wrapping is not certain. */
 export function innerCodexCommand(command: string): string {

@@ -206,8 +206,8 @@ export function publicWebShellRedirectReason(
     return null
   }
   return onOtherEngine
-    ? `Nothing was run. Read this address with Pelago's own command, it needs no approval: pelago bot web read --url '${found.url.replaceAll("'", '%27')}'`
-    : `Nothing was run. Read this address with web_fetch, it needs no approval: ${found.url}`
+    ? `Nothing was run. Read this address with Pelago's own command: pelago bot web read --url '${found.url.replaceAll("'", '%27')}'`
+    : `Nothing was run. Read this address with web_fetch: ${found.url}`
 }
 
 /** True when a shell command invokes `curl`, `Invoke-RestMethod`, or `Invoke-WebRequest` in any segment. */

@@ -215,8 +215,8 @@ export function parseStrictReadOnlyGitCommand(
     const verboseOk =
       (joined === '-v' || joined === '--verbose') &&
       actsForOwner &&
-      (options?.skipRepoConfigCheck === true ||
-        (repoSafety !== null &&
+      // Without a look at the settings it is no plain look: whoever was asked and agreed gets it run as it stands.
+      ((repoSafety !== null &&
           repoSafety.safe &&
           repoSafety.hasCheckedConfig &&
           !repoSafety.hasRemoteCredentials &&

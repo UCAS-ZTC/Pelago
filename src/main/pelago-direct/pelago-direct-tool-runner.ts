@@ -1,7 +1,5 @@
 // Sandboxed executors for Pelago Direct file, search & shell tools (zero Electron / raw child_process).
-import { textFileRefusal } from './pelago-direct-bot-text-file'
-import { ghUntrustedSourceLabel } from './pelago-direct-gh-read'
-import { publicWebShellUntrustedSourceLabel } from './pelago-direct-public-web-shell'
+import { precheckDirectRunShell } from './pelago-direct-python-fs-check'
 import { describeTextLength } from './pelago-direct-text-length'
 import type { DirectToolDiff } from './pelago-direct-file-io'
 import { execDirectReadFile } from './pelago-direct-read-doc'
@@ -220,8 +218,9 @@ async function execRunShell(
   liveBotToolsToken: string | undefined
 ): Promise<DirectToolExecutionOutput> {
   const command = requiredString(args, 'command')
-  const refusal = await textFileRefusal(command, ctx, optionalString(args, 'cwd'))
-  if (refusal) { return { text: refusal, isError: true } }
+  const cwd = optionalString(args, 'cwd')
+  const pre = await precheckDirectRunShell(command, ctx, cwd)
+  if (pre.refusal) { return { text: pre.refusal, isError: true } }
   // Strip ambient Pelago RPC/CLI auth from non-orchestration shell commands inside isolated workers
   // so repo test/build scripts cannot read or abuse `orca_botcli_*` credentials.
   const stripAmbientOrcaAuth =
@@ -232,7 +231,7 @@ async function execRunShell(
     botToolsToken: liveBotToolsToken,
     stripAmbientOrcaAuth,
     command,
-    cwd: optionalString(args, 'cwd'),
+    cwd,
     timeoutMs: optionalPositiveInt(args, 'timeout_ms'),
     signal: ctx.signal,
     baseEnv: ctx.baseEnv,
@@ -242,9 +241,7 @@ async function execRunShell(
     rtkFinopsLedger: ctx.rtkFinopsLedger,
     botId: ctx.botId
   })
-  const untrustedSourceLabel =
-    ghUntrustedSourceLabel(command) ?? publicWebShellUntrustedSourceLabel(command)
-  return { text: res.combinedText, isError: res.isError, ...(untrustedSourceLabel ? { untrustedSourceLabel } : {}) }
+  return { text: res.combinedText, isError: res.isError, ...(pre.untrustedSourceLabel ? { untrustedSourceLabel: pre.untrustedSourceLabel } : {}) }
 }
 
 const DIRECT_SANDBOXED_TOOL_EXECUTORS = {

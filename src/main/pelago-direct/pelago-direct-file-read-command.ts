@@ -22,6 +22,7 @@ import {
   resolveReadableCdTarget,
   resolveScopeLookDirs
 } from './pelago-direct-file-read-scope'
+import { readOnlyPythonCommandOpens } from './pelago-direct-python-fs-check'
 import { splitReadOnlyChain, splitTrailingPlainFilters } from './pelago-direct-readonly-chain'
 import {
   checkExistenceTargetInScope,
@@ -149,11 +150,16 @@ function safeGitRemoteWithoutVerbose(part: string, scope: PlainLookScope): strin
 }
 
 function isStandaloneReadPart(view: string, scope: PlainLookScope & { cwd?: string }): boolean {
+  const trimmed = view.trim()
   return (
     isStrictReadOnlyShellCommand(view, scope) ||
     isOwnCliRead(view, scope) ||
     (scope.actsForOwner !== false &&
-      (isShortSleepCommand(view) || isPureCalculation(view, scope.cwd ?? scope.launchDirectory)))
+      (isShortSleepCommand(view) ||
+        isPureCalculation(view, scope.cwd ?? scope.launchDirectory) ||
+        readOnlyPythonCommandOpens(view, scope) !== null ||
+        /^get-location$/i.test(trimmed) ||
+        /^(?:python3?|py)(?:\.exe)?[ \t]+(?:--version|-V)$/i.test(trimmed)))
   )
 }
 

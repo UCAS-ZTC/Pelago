@@ -10,6 +10,7 @@ import { commandInvokesGh } from './pelago-direct-gh-read'
 import { parseSafeLocalGitCommitCommandSteps } from './pelago-direct-git-commit-command'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import { resolveSandboxedDirPath } from './pelago-direct-path-sandbox'
+import { readOnlyPythonCommandOpens, stripUntrustedPythonEnv } from './pelago-direct-python-fs-check'
 import { inspectReadOnlyGitRepoSync } from './pelago-direct-readonly-git-repo'
 import {
   buildSafeReadOnlyGitArgv,
@@ -194,6 +195,9 @@ export async function runDirectSandboxedShell(args: {
     actsForOwner: args.actsForOwner,
     cwd: args.cwd
   }
+  if (readOnlyPythonCommandOpens(command, { ...gitScope, env }) !== null) {
+    stripUntrustedPythonEnv(env)
+  }
   const parsedReadOnlyGit = directCli
     ? null
     : parseStrictReadOnlyGitCommand(command, { ...gitScope, skipRepoConfigCheck: true })
@@ -213,13 +217,6 @@ export async function runDirectSandboxedShell(args: {
     })
     if (!repoInfo.gitBoundarySafe || repoInfo.hasInclude) {
       throw new Error('Refusing read-only Git command on a repository with unsafe .git boundary or include directives.')
-    }
-    if (
-      parsedReadOnlyGit.sub === 'remote' &&
-      parsedReadOnlyGit.rest.length > 0 &&
-      (!repoInfo.hasCheckedConfig || repoInfo.hasRemoteCredentials)
-    ) {
-      throw new Error('Refusing verbose git remote output because remote URLs may contain credentials.')
     }
     safeReadOnlyGitArgs = buildSafeReadOnlyGitArgv(command, {
       ...gitScope,

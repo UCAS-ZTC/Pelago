@@ -1,17 +1,13 @@
 // Path containment and read-target resolution for employee shell look commands.
 import { posix } from 'node:path'
+import { pathInFolders } from '../pelago-direct/pelago-direct-path-in-folders'
 import {
   allLookFolders,
   type DirectReadScope,
-  hasUnsafeWindowsSegment,
   pathMatchesAllowedFile,
   readableFolders
 } from '../pelago-direct/pelago-direct-plain-read'
 import { hasSensitiveExternalRelativePath } from '../pelago-direct/pelago-direct-readonly-allowlist'
-
-function isAbsolutePath(path: string): boolean {
-  return path.startsWith('/') || /^[a-z]:\//i.test(path)
-}
 
 export function isPathWithinFolder(path: string, folder: string): boolean {
   const root = posix.normalize(folder.trim().replaceAll('\\', '/')).replace(/\/+$/, '')
@@ -19,27 +15,7 @@ export function isPathWithinFolder(path: string, folder: string): boolean {
   return b !== '' && (a === b || a.startsWith(`${b}/`))
 }
 
-/** The full path a word names from `folder`, when it lies in a folder the employee may use; else null. */
-export function pathInFolders(
-  word: string,
-  folder: string,
-  folders: readonly string[]
-): string | null {
-  // `env:TOKEN`, `~/x`, `\\server\share`, `//server/share`, wildcards (`*`, `?`, `[...]`), trailing dots, reserved devices, and short names are unsafe.
-  if (
-    /^~|^[\\/]{2}|[*?[\]]/.test(word) ||
-    word.replace(/^[a-z]:(?=[\\/])/i, '').includes(':') ||
-    /(?:^|[\\/])\.\.(?:$|[\\/])/.test(word) ||
-    hasUnsafeWindowsSegment(word.replace(/^[a-z]:/i, '').replace(/[\\/]+$/, ''))
-  ) {
-    return null
-  }
-  const slashed = word.replaceAll('\\', '/')
-  const path = posix.normalize(
-    isAbsolutePath(slashed) ? slashed : `${folder.replaceAll('\\', '/')}/${slashed}`
-  )
-  return folders.some((entry) => isPathWithinFolder(path, entry)) ? path : null
-}
+export { pathInFolders }
 
 /** Folders a look may name: own home, shared folders, subordinates, registered projects, and owner-named folders. */
 export function lookFolders(scope: DirectReadScope): string[] {

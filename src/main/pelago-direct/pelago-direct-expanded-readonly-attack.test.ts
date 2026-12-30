@@ -134,15 +134,15 @@ describe('Part III attack suite: git worktrees, remote credentials, git subcomma
     for (const cfg of credConfigs) {
       writeFileSync(join(repo, '.git', 'config'), `[core]\n\trepositoryformatversion = 0\n${cfg}`, 'utf8')
       expect(isStrictReadOnlyShellCommand(`git -C "${repo}" remote -v`, scope), cfg).toBe(false)
-      await expect(
-        runDirectSandboxedShell({
-          launchDirectory: home,
-          readonlyAllowedDirs: [repo],
-          actsForOwner: true,
-          sessionId: 'sess-remote',
-          command: `git -C "${repo}" remote -v`
-        })
-      ).rejects.toThrow(/credentials/i)
+      // It is never free; once the owner was asked and agreed, it runs.
+      const agreed = await runDirectSandboxedShell({
+        launchDirectory: home,
+        readonlyAllowedDirs: [repo],
+        actsForOwner: true,
+        sessionId: 'sess-remote',
+        command: `git -C "${repo}" remote -v`
+      })
+      expect(agreed.isError).toBe(false)
     }
 
     // Non-git directory (`hasCheckedConfig === false`) never allows `remote -v`
