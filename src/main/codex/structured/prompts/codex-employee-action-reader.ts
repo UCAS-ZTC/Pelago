@@ -90,6 +90,28 @@ function commandAction(source: Fields, label: string): EmployeeAction {
   return { kind: 'command', command: innerCodexCommand(command), ...(cwd ? { cwd } : {}) }
 }
 
+function diffEmptiesExistingFile(diff: unknown): boolean {
+  if (typeof diff !== 'string' || diff.trim().length === 0) {
+    return false
+  }
+  let removedNonEmpty = false
+  for (const line of diff.split(/\r?\n/)) {
+    if (line.startsWith('---') || line.startsWith('+++') || line.startsWith('@@')) {
+      continue
+    }
+    if (line.startsWith('+') && line.slice(1).trim().length > 0) {
+      return false
+    }
+    if (line.startsWith(' ') && line.slice(1).trim().length > 0) {
+      return false
+    }
+    if (line.startsWith('-') && line.slice(1).trim().length > 0) {
+      removedNonEmpty = true
+    }
+  }
+  return removedNonEmpty
+}
+
 export function codexFileChangeAction(changes: unknown): EmployeeAction {
   if (!Array.isArray(changes) || changes.length === 0) {
     return unclear('Change files', changes)
@@ -109,15 +131,16 @@ export function codexFileChangeAction(changes: unknown): EmployeeAction {
     if (type !== 'add' && type !== 'update') {
       return null
     }
+    const emptiesFile = type === 'update' && diffEmptiesExistingFile(change.diff)
     return moved
       ? {
           kind: 'several',
           actions: [
-            { kind: 'write', paths: [moved] },
+            { kind: 'write', paths: [moved], ...(emptiesFile ? { emptiesFile: true } : {}) },
             { kind: 'delete', paths: [path] }
           ]
         }
-      : { kind: 'write', paths: [path] }
+      : { kind: 'write', paths: [path], ...(emptiesFile ? { emptiesFile: true } : {}) }
   })
   return actions.some((action) => action === null)
     ? unclear('Change files', changes)

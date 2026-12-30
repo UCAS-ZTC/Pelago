@@ -7,6 +7,7 @@ import type { PelagoWebAccessPolicy } from '../../../../shared/ztc-bots/pelago-w
 import type { EmployeeActionDesk } from '../../../employee-actions/employee-action'
 import type { PelagoDirectCollabServices } from '../../../pelago-direct/pelago-direct-collab-types'
 import type { ReadOnlySessionMode } from '../../../bots/bot-look-around-policy'
+import type { ExternalWriteScope } from '../../../bots/owner-named-places/owner-named-write-policy'
 import type { RegisteredReadableWorkspace } from '../../../bots/pelago-registered-workspaces'
 import type { SessionMcpTools } from '../../../mcp-servers/session-mcp-tools'
 import type { SessionModelFabricLaunchEnv } from '../../../model-fabric/model-fabric-harness-env'
@@ -116,7 +117,9 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
   /** Lists owner-registered non-bot local workspaces readable by bot sessions (read-only). */
   listRegisteredWorkspaces?: () => Promise<readonly RegisteredReadableWorkspace[]>
   /** Resolves owner-named and chat-approved read-only folders/files for `sessionId` (never mutates prompt prefix). */
-  resolveSessionExtraReadPlaces?: (sessionId: string) => Promise<{ dirs: string[]; files: string[] }>
+  resolveSessionExtraReadPlaces?: (
+    sessionId: string
+  ) => Promise<{ dirs: string[]; files: string[]; writeScope?: ExternalWriteScope }>
   /** Reads the user's global default Model Fabric provider model or route group from settings. */
   readGlobalDefaultModelFabric?: () => ModelFabricSelectionRef | null
   /** Reads the host UI language locale (used by Pelago Direct per-turn org prompt refresh). */

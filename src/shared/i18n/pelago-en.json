@@ -470,7 +470,8 @@
         "org_change": "{{actor}} asks to change company settings",
         "company_tool": "{{actor}} asks to add a tool that employees of the company can use",
         "memory_notes": "{{actor}} suggests saving work experience to memory",
-        "external_read": "{{actor}} wants to view {{path}} (read-only)"
+        "external_read": "{{actor}} wants to view {{path}} (read-only)",
+        "external_write": "{{actor}} wants to edit files in {{path}}"
       },
       "approvalEffect": {
         "sensitive_read": "The file content goes to the AI model {{actor}} uses. Any password or key in the file may go with it and cannot be taken back.",
@@ -498,7 +499,9 @@
         "memory_notes": "The notes are added to the memory. You can undo it from the audit log.",
         "rejectNotes": "Nothing is saved, and the same notes are not suggested again for 30 days.",
         "external_read": "View contents of {{path}} (read-only), and won't ask again in this chat.",
-        "external_read_file": "View file {{path}} (read-only), and won't ask again in this chat."
+        "external_read_file": "View file {{path}} (read-only), and won't ask again in this chat.",
+        "external_write": "Edit files in {{path}}. Every change can be undone, and won't ask again in this chat.",
+        "external_write_file": "Edit file {{path}}. Every change can be undone, and won't ask again in this chat."
       },
       "approvalField": {
         "file": "File",
@@ -537,7 +540,8 @@
         "sensitive_read": "Read Protected File",
         "im_send_file": "Send File to IM",
         "code_task": "Start Coding Task",
-        "external_read": "View Folder (Read-Only)"
+        "external_read": "View Folder (Read-Only)",
+        "external_write": "Edit Folder"
       },
       "proposals": {
         "departmentMemoryChanged": "The department memory changed after this request was made, so approving it would undo the newer changes. Reject the request and have the employee send it again.",
@@ -575,7 +579,9 @@
         "artifactPrivateMemory": "Private Memory",
         "artifactPrivateSkill": "Private Skill",
         "impactUnclear": "Pelago cannot tell for certain what this does, so it cannot undo it either.",
-        "impactFileTooLargeNoUndo": "This file is too large to back up; changing it cannot be undone."
+        "impactFileTooLargeNoUndo": "This file is too large to back up; changing it cannot be undone.",
+        "impactSnapshotFailedNoUndo": "Could not save a backup before editing; this change cannot be undone.",
+        "askExternalWriteFile": "{{actor}} wants to edit {{path}}"
       },
       "externalCli": {
         "allowedToast": "CLI tool call allowed.",

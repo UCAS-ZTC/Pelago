@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
+import type { ExternalWriteScope } from '../bots/owner-named-places/owner-named-write-policy'
 import { isGitCommitShellCommand } from '../bots/pelago-org/pelago-exec-git-rollback'
 import { classifyA2aDelegateGovernanceGate } from './pelago-direct-a2a-governance'
 import {
@@ -89,6 +90,7 @@ export function classifyExecutionGovernanceGate(input: {
   readonlyAllowedFiles?: readonly string[]
   subordinateHomes?: readonly string[]
   writableAllowedDirs?: readonly string[]
+  externalWriteScope?: ExternalWriteScope
   sessionTempDirs?: readonly string[]
   canReadOwnAgentSession?: (targetSessionId: string) => boolean
   governancePolicy: PelagoGovernancePolicy

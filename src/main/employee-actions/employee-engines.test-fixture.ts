@@ -7,11 +7,16 @@ import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-sc
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import type {
   PelagoExecFileBeforeSnapshot,
-  PelagoExternalReadGrant
+  PelagoExternalReadGrant,
+  PelagoExternalWriteGrant
 } from '../../shared/ztc-bots/pelago-governance-contract'
+import type { ExternalWriteScope } from '../bots/owner-named-places/owner-named-write-policy'
 import type { PelagoDirectMcpToolMeta } from '../pelago-direct/pelago-direct-mcp-schema'
-import type { DirectToolDispatchContext } from '../pelago-direct/pelago-direct-tool-dispatch-helpers'
-import { resolveAuthorizedSharedDeliverableFlags } from '../pelago-direct/pelago-direct-tool-dispatch-helpers'
+import {
+  applyGrantedExternalAccess,
+  resolveAuthorizedSharedDeliverableFlags,
+  type DirectToolDispatchContext
+} from '../pelago-direct/pelago-direct-tool-dispatch-helpers'
 import { evaluateExecutionGovernanceGate } from '../pelago-direct/pelago-direct-tool-exec-gate'
 import { classifyDirectToolPolicy } from '../pelago-direct/pelago-direct-tool-policy'
 import { pathsStayInside } from './employee-action-places'
@@ -33,6 +38,7 @@ export type FakeSheetDetail = FakeSheet & {
   impactSummary?: string
   irreversible?: boolean
   externalReadGrant?: PelagoExternalReadGrant
+  externalWriteGrant?: PelagoExternalWriteGrant
 }
 
 export type EngineBench = Awaited<ReturnType<typeof createEngineBench>>
@@ -64,8 +70,17 @@ export async function createEngineBench() {
   let writableAllowedDirs: string[] = []
   let readonlyAllowedDirs: string[] = [project]
   let readonlyAllowedFiles: string[] = []
+  let externalWriteScope: ExternalWriteScope | undefined
   let platform: NodeJS.Platform | undefined
   let onSheetCreated: ((sheet: FakeSheetDetail, approved: boolean) => void) | undefined
+  let captureSnapshotOverride:
+    | ((input: {
+        absPath: string
+        displayPath: string
+        isExternalOwnerPlace?: boolean
+        readOnlyHashOnly?: boolean
+      }) => Promise<PelagoExecFileBeforeSnapshot | null>)
+    | undefined
   const bot = { id: 'bot-1', name: 'Nora', agent: 'antigravity', paused: false } as Bot
 
   const planned = new Set<string>()
@@ -86,6 +101,7 @@ export async function createEngineBench() {
       irreversible?: boolean
       matterScope?: { key: string } | null
       externalReadGrant?: PelagoExternalReadGrant
+      externalWriteGrant?: PelagoExternalWriteGrant
       signal?: AbortSignal
       onAsked?: (manager: string | null, id?: string) => void
     }) => {
@@ -100,7 +116,8 @@ export async function createEngineBench() {
         ...(input.summary ? { summary: input.summary } : {}),
         ...(input.impactSummary ? { impactSummary: input.impactSummary } : {}),
         ...(input.irreversible !== undefined ? { irreversible: input.irreversible } : {}),
-        ...(input.externalReadGrant ? { externalReadGrant: input.externalReadGrant } : {})
+        ...(input.externalReadGrant ? { externalReadGrant: input.externalReadGrant } : {}),
+        ...(input.externalWriteGrant ? { externalWriteGrant: input.externalWriteGrant } : {})
       }
       sheets.push(sheet)
       sheetDetails.push(detail)
@@ -111,16 +128,23 @@ export async function createEngineBench() {
     capturePreFileSnapshot: async (input: {
       absPath: string
       displayPath: string
-    }): Promise<PelagoExecFileBeforeSnapshot> => ({
-      kind: 'exec_file_before',
-      existed: true,
-      path: input.absPath,
-      displayPath: input.displayPath,
-      zoneKind: 'bot_workspace',
-      sha256: 'a'.repeat(64),
-      byteLength: 3,
-      blobId: 'blob-1'
-    }),
+      isExternalOwnerPlace?: boolean
+      readOnlyHashOnly?: boolean
+    }): Promise<PelagoExecFileBeforeSnapshot | null> => {
+      if (captureSnapshotOverride) {
+        return captureSnapshotOverride(input)
+      }
+      return {
+        kind: 'exec_file_before',
+        existed: true,
+        path: input.absPath,
+        displayPath: input.displayPath,
+        zoneKind: input.isExternalOwnerPlace ? 'owner_named_place' : 'bot_workspace',
+        sha256: 'a'.repeat(64),
+        byteLength: 3,
+        blobId: 'blob-1'
+      }
+    },
     recordFileAudit: async (input: { op: string; displayPath: string; before: unknown }) =>
       void audits.push({ kind: input.op, target: input.displayPath, before: input.before }),
     capturePreGitCommit: async () => null,
@@ -144,6 +168,7 @@ export async function createEngineBench() {
       readonlyAllowedFiles: [...readonlyAllowedFiles],
       subordinateHomes: [],
       writableAllowedDirs,
+      ...(externalWriteScope ? { externalWriteScope } : {}),
       ...(platform ? { platform } : {}),
       permissionMode: permission,
       interactionMode: 'default',
@@ -194,7 +219,9 @@ export async function createEngineBench() {
       const verdict = classifyDirectToolPolicy(tool, args, {
         ...ctx,
         isBotSession: true,
-        hasCollabServices: true
+        hasCollabServices: true,
+        isAuthorizedSharedDeliverableWrite: flags.isAuthorizedSharedDeliverableWrite,
+        isAuthorizedExternalWrite: flags.isAuthorizedExternalWrite
       })
       if (verdict.decision === 'deny') {
         return 'refused'
@@ -205,11 +232,12 @@ export async function createEngineBench() {
         ctx,
         flags.isAuthorizedSharedDeliverableMutation
       )
+      const postCtx = gate.kind === 'approved' ? applyGrantedExternalAccess(ctx, gate) : ctx
       // The file tools hold to the employee's folders themselves, after every other check.
       const isKeptInside =
         typeof args.path !== 'string' ||
         tool === 'delete_file' ||
-        (await pathsStayInside([args.path], tool === 'read_file' ? 'read' : 'write', ctx)) ||
+        (await pathsStayInside([args.path], tool === 'read_file' ? 'read' : 'write', postCtx)) ||
         (tool === 'read_file' && (gate.kind === 'approved' || verdict.decision === 'ask'))
       return gate.kind === 'deny' || gate.kind === 'interrupted' || !isKeptInside
         ? 'refused'
@@ -250,6 +278,8 @@ export async function createEngineBench() {
     setWritableAllowedDirs: (dirs: string[]) => void (writableAllowedDirs = dirs),
     setReadonlyAllowedDirs: (dirs: string[]) => void (readonlyAllowedDirs = dirs),
     setReadonlyAllowedFiles: (files: string[]) => void (readonlyAllowedFiles = files),
+    setExternalWriteScope: (next: ExternalWriteScope | undefined) => void (externalWriteScope = next),
+    setCaptureSnapshotOverride: (fn: typeof captureSnapshotOverride) => void (captureSnapshotOverride = fn),
     setPlatform: (next: NodeJS.Platform | undefined) => void (platform = next),
     setOnSheetCreated: (fn: ((sheet: FakeSheetDetail, approved: boolean) => void) | undefined) =>
       void (onSheetCreated = fn),

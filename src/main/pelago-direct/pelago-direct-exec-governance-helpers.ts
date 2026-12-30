@@ -103,6 +103,7 @@ export type PelagoDirectExecutionGovernanceBridge = {
     absPath: string
     displayPath: string
     isExternalSharedMutation: boolean
+    isExternalOwnerPlace?: boolean
     isBotHomeSession: boolean
     worktreeId?: string | null
     readOnlyHashOnly?: boolean
@@ -112,6 +113,7 @@ export type PelagoDirectExecutionGovernanceBridge = {
     absPath: string
     displayPath: string
     isExternalSharedMutation: boolean
+    isExternalOwnerPlace?: boolean
     isBotHomeSession: boolean
     worktreeId?: string | null
     recovered: RecoveredPreFileState
@@ -173,6 +175,9 @@ export type PelagoDirectExecutionGovernanceBridge = {
 
   /** Chat-approved read-only external folders/files persisted on approved proposals for `sessionId`. */
   approvedExternalReadPlaces?: (sessionId: string) => Promise<{ dirs: string[]; files: string[] }>
+
+  /** Chat-approved writable external folders/files persisted on approved proposals for `sessionId`. */
+  approvedExternalWritePlaces?: (sessionId: string) => Promise<{ dirs: string[]; files: string[] }>
 }
 
 export function resolveGovernanceActorInfo(
@@ -209,6 +214,7 @@ export async function classifyExecutionFileZoneKind(
   input: {
     absPath: string
     isExternalSharedMutation: boolean
+    isExternalOwnerPlace?: boolean
     isBotHomeSession: boolean
     worktreeId?: string | null
   }
@@ -227,6 +233,9 @@ export async function classifyExecutionFileZoneKind(
   )
   if (isDescendantOrEqual(norm, resolve(snapshotsRoot))) {
     return { zoneKind: 'worktree', worktreeId: null, isMainWorktree: false }
+  }
+  if (input.isExternalOwnerPlace) {
+    return { zoneKind: 'owner_named_place', worktreeId: null, isMainWorktree: false }
   }
   if (input.isExternalSharedMutation) {
     return { zoneKind: 'shared_deliverable', worktreeId: null, isMainWorktree: false }

@@ -1,9 +1,11 @@
 // Execution-layer governance approval gate & TOCTOU verifier for Pelago Direct.
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
-import type { WorkflowCallApproval } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
 import { runA2aDelegatePrecheck } from './pelago-direct-a2a-governance'
-import type { ControlledBrowserPinnedTargetExpectation } from './pelago-direct-browser-port'
 import type { PelagoDirectA2aPrecheckSuccess } from './pelago-direct-collab-a2a-ops'
+import {
+  evaluateExternalAccessGovernanceGate,
+  type ExecutionGateResult
+} from './pelago-direct-external-access-gate'
 import { isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import { classifyExecutionGovernanceGate } from './pelago-direct-governance-policy'
 import { resolveSandboxedDirPath } from './pelago-direct-path-sandbox'
@@ -22,10 +24,7 @@ import {
   resolveFileTargetForAudit
 } from './pelago-direct-tool-exec-audit'
 import { serverGate } from './pelago-direct-server-governance'
-import {
-  withApprovalBasis,
-  type StandingPermissionApproval
-} from './pelago-direct-standing-approval'
+import { withApprovalBasis } from './pelago-direct-standing-approval'
 import {
   resolveAutonomousPassGate,
   resolveOrRequestExecutionApproval
@@ -34,34 +33,17 @@ import { refusalWords } from './pelago-direct-tool-exec-proposal'
 import { verifyPostApprovalExecutionToctou } from './pelago-direct-tool-exec-toctou'
 import {
   precheckAndAuditVaultProxy,
-  type PinnedVaultApprovalState,
   type VaultProxyPrecheckSuccess
 } from './pelago-direct-vault-precheck'
 import { isPelagoDirectVaultProxyToolName } from './pelago-direct-vault-tool-defs'
 import { isTestOfOwnWorkflow } from './pelago-direct-workflow-tests'
 
+export type { ExecutionGateResult }
 export {
   capturePreExecutionAuditState,
   recordPostExecutionAudit,
   type PreExecutionAuditState
 } from './pelago-direct-tool-exec-audit'
-
-export type ExecutionGateResult =
-  | { kind: 'pass'; governancePolicy: PelagoGovernancePolicy }
-  | {
-      kind: 'approved'
-      approvedProposalId?: string
-      /** The owner's yes to a workflow plan covered this call; no sheet was asked for. */
-      workflowApproval?: WorkflowCallApproval
-      /** A persistent standing permission covered this call; no sheet was asked for. */
-      standingPermission?: StandingPermissionApproval
-      governancePolicy: PelagoGovernancePolicy
-      pinnedVaultApproval?: PinnedVaultApprovalState | null
-      pinnedBrowserTarget?: ControlledBrowserPinnedTargetExpectation | null
-      pinnedA2aAnchor?: string | null
-    }
-  | { kind: 'deny'; reason: string; reasonFromPerson?: boolean }
-  | { kind: 'interrupted'; message: string }
 
 /** Evaluates Company Mode A/B/C execution governance and pauses for Founder Inbox / IM approval when required. */
 export async function evaluateExecutionGovernanceGate(
@@ -95,6 +77,12 @@ export async function evaluateExecutionGovernanceGate(
     .catch(() => 'approval')
   const mcpMeta = ctx.mcpToolMeta?.get(call.name)
   const bridge = ctx.pelagoDirectCollab.executionGovernance
+  const externalGate = await evaluateExternalAccessGovernanceGate({
+    call, parsedArgs, ctx, bridge, governancePolicy, actorBotId
+  })
+  if (externalGate) {
+    return isActorPaused() ? { kind: 'deny', reason: PAUSED_EMPLOYEE_TOOL_REASON } : externalGate
+  }
   let isIsolatedGitWorktree = false
   let preGitCheck: Awaited<ReturnType<NonNullable<typeof bridge>['capturePreGitCommit']>> = null
   const shellCwd =
@@ -118,6 +106,7 @@ export async function evaluateExecutionGovernanceGate(
     readonlyAllowedFiles: ctx.readonlyAllowedFiles,
     subordinateHomes: ctx.subordinateHomes,
     writableAllowedDirs: ctx.writableAllowedDirs,
+    externalWriteScope: ctx.externalWriteScope,
     sessionTempDirs: ctx.sessionTempDirs,
     canReadOwnAgentSession: resolveOwnAgentReadCheck(ctx),
     governancePolicy,

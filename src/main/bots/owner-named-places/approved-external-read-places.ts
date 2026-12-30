@@ -16,6 +16,10 @@ import {
   type OwnerNamedPathPolicyOptions
 } from './owner-named-path-policy'
 import {
+  buildExternalWriteScope,
+  loadRuntimeApprovedExternalWritePlaces
+} from './approved-external-write-places'
+import {
   MAX_OWNER_NAMED_CACHED_SESSIONS,
   MAX_OWNER_NAMED_PLACES_PER_SESSION,
   resolveEffectiveOwnerNamedPlaces,
@@ -178,7 +182,7 @@ export async function resolveRuntimeSessionExtraReadPlaces(
     return { dirs: [], files: [] }
   }
   const host = getStructuredAgentSessionHost()
-  const [namedPlaces, approvedPlaces] = await Promise.all([
+  const [namedRaw, approvedPlaces, approvedWritePlaces] = await Promise.all([
     resolveEffectiveOwnerNamedPlaces(sessionId, {
       readJournal: async (sid) => (host ? host.journalReads(sid) : null),
       findDelegationForSession: (sid) =>
@@ -189,10 +193,17 @@ export async function resolveRuntimeSessionExtraReadPlaces(
           .getDelegation(delegationId)
           .catch(() => null),
       policyOptions: options?.policyOptions
-    }).then(splitPlacesByKind),
-    loadRuntimeApprovedExternalReadPlaces(runtime, sessionId, options?.policyOptions)
+    }),
+    loadRuntimeApprovedExternalReadPlaces(runtime, sessionId, options?.policyOptions),
+    loadRuntimeApprovedExternalWritePlaces(runtime, sessionId, options?.policyOptions)
   ])
-  return mergeUniqueReadPlaces([namedPlaces, approvedPlaces], options?.policyOptions?.platform)
+  const namedPlaces = splitPlacesByKind(namedRaw)
+  const merged = mergeUniqueReadPlaces(
+    [namedPlaces, approvedPlaces, approvedWritePlaces],
+    options?.policyOptions?.platform
+  )
+  const writeScope = buildExternalWriteScope(namedRaw, approvedWritePlaces)
+  return writeScope ? { ...merged, writeScope } : merged
 }
 
 /**

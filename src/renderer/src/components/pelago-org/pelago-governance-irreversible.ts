@@ -14,7 +14,8 @@ export function isGovernanceProposalIrreversible(
   if (!isPelagoExecutionGovernanceAction(proposal.action)) {
     return false
   }
-  if (pelagoApprovalRequestKind(proposal) === 'external_read') {
+  const kind = pelagoApprovalRequestKind(proposal)
+  if (kind === 'external_read' || kind === 'external_write') {
     return false
   }
   if (isPelagoIrreversibleGovernanceAction(proposal.action)) {

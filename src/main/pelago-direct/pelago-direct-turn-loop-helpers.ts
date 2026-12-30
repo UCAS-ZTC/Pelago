@@ -6,6 +6,7 @@ import type {
   ModelFabricIrPart,
   ModelFabricIrUsage
 } from '../model-fabric/model-fabric-ir-types'
+import { mergeExternalWriteScopes } from '../bots/owner-named-places/owner-named-write-policy'
 import {
   ENABLE_TOOLS_TOOL_NAME,
   type PelagoDirectCompactToolController
@@ -182,6 +183,21 @@ export async function executeDirectIterationTools(input: {
             .approvedExternalReadPlaces(params.sessionId)
             .catch(() => ({ dirs: [], files: [] }))
         : null
+    const liveApprovedWrite =
+      liveActsForOwner === true &&
+      params.readOnlyMode === null &&
+      params.pelagoDirectCollab?.executionGovernance?.approvedExternalWritePlaces
+        ? await params.pelagoDirectCollab.executionGovernance
+            .approvedExternalWritePlaces(params.sessionId)
+            .catch(() => ({ dirs: [], files: [] }))
+        : null
+    const mergedExternalWriteScope =
+      liveApprovedWrite && (liveApprovedWrite.dirs.length > 0 || liveApprovedWrite.files.length > 0)
+        ? mergeExternalWriteScopes(params.externalWriteScope, {
+            approvedDirs: liveApprovedWrite.dirs,
+            approvedFiles: liveApprovedWrite.files
+          })
+        : params.externalWriteScope
     const mergedReadonlyDirs =
       liveApprovedRead && liveApprovedRead.dirs.length > 0
         ? [...new Set([...(params.readonlyAllowedDirs ?? []), ...liveApprovedRead.dirs])]
@@ -194,6 +210,7 @@ export async function executeDirectIterationTools(input: {
       ...params,
       ...(mergedReadonlyDirs ? { readonlyAllowedDirs: mergedReadonlyDirs } : {}),
       ...(mergedReadonlyFiles ? { readonlyAllowedFiles: mergedReadonlyFiles } : {}),
+      ...(mergedExternalWriteScope ? { externalWriteScope: mergedExternalWriteScope } : {}),
       activeSelection: activeSelection ?? params.selection,
       supportsVision,
       isStructuredWorkerSession: liveStructuredWorker,
@@ -207,6 +224,7 @@ export async function executeDirectIterationTools(input: {
       ...(liveActsForOwner !== true
         ? {
             writableAllowedDirs: [],
+            externalWriteScope: undefined,
             readonlyAllowedWorkspaces: [],
             readonlyAllowedFiles: [],
             subordinateHomes: [],

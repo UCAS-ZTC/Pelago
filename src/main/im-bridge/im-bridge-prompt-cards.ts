@@ -14,11 +14,13 @@ import { memoryNotesOf } from '../../shared/ztc-bots/pelago-memory-notes'
 import {
   pelagoApprovalRequestKind,
   pelagoExternalReadGrant,
+  pelagoExternalWriteGrant,
   pelagoSensitiveReadPath
 } from '../../shared/ztc-bots/pelago-approval-request-kind'
 import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanitizer'
 import type { ImApprovalCardAction, ImRenderedCardPayload } from './im-bridge-card-renderers'
 import { sanitizeImInlineText } from './im-bridge-command-format'
+import { formatImExternalGrantSummary } from './im-bridge-external-grant-copy'
 import { imCopy, type ImBridgeLocale } from './im-bridge-i18n'
 import { imSensitiveReadCopy } from './im-bridge-sensitive-read-copy'
 
@@ -69,19 +71,18 @@ export function buildGovernanceProposalCard(input: {
   const actor = sanitizeImInlineText(scrubDirectToolText(proposal.actorBotName, secrets), 64)
   const requestKind = pelagoApprovalRequestKind(proposal)
   const sensitiveRead = requestKind === 'sensitive_read' ? imSensitiveReadCopy(input.locale) : null
-  const externalGrant = requestKind === 'external_read' ? pelagoExternalReadGrant(proposal) : null
+  const externalGrant =
+    requestKind === 'external_read'
+      ? pelagoExternalReadGrant(proposal)
+      : requestKind === 'external_write'
+        ? pelagoExternalWriteGrant(proposal)
+        : null
   const externalSummary = externalGrant
-    ? input.locale === 'zh-Hant'
-      ? externalGrant.kind === 'file'
-        ? `\u67e5\u770b\u6a94\u6848 ${externalGrant.path} \u7684\u5167\u5bb9\uff08\u53ea\u770b\u4e0d\u6539\uff09\uff0c\u672c\u6b21\u5c0d\u8a71\u5167\u4e0d\u518d\u554f\u3002`
-        : `\u67e5\u770b ${externalGrant.path} \u88e1\u7684\u5167\u5bb9\uff08\u53ea\u770b\u4e0d\u6539\uff09\uff0c\u672c\u6b21\u5c0d\u8a71\u5167\u4e0d\u518d\u554f\u3002`
-      : input.locale === 'en'
-        ? externalGrant.kind === 'file'
-          ? `View file ${externalGrant.path} (read-only), and won't ask again in this chat.`
-          : `View contents of ${externalGrant.path} (read-only), and won't ask again in this chat.`
-        : externalGrant.kind === 'file'
-          ? `\u770b\u6587\u4ef6 ${externalGrant.path} \u7684\u5185\u5bb9\uff08\u53ea\u770b\u4e0d\u6539\uff09\uff0c\u672c\u6b21\u5bf9\u8bdd\u5185\u4e0d\u518d\u95ee\u3002`
-          : `\u770b ${externalGrant.path} \u91cc\u7684\u5185\u5bb9\uff08\u53ea\u770b\u4e0d\u6539\uff09\uff0c\u672c\u6b21\u5bf9\u8bdd\u5185\u4e0d\u518d\u95ee\u3002`
+    ? formatImExternalGrantSummary(
+        requestKind === 'external_write' ? 'write' : 'read',
+        externalGrant,
+        input.locale
+      )
     : null
   // The stored reason of a protected read is fixed English; its warning line says the same.
   const reason = proposal.reason && !sensitiveRead && !externalGrant

@@ -5,7 +5,7 @@ import type { PelagoGovernanceProposalRecord, PelagoProposalStatus } from '../..
 import type { PelagoApprovalDesk } from './pelago-approval-desk'
 import { withPelagoApprovalOwnerNotices } from './pelago-approval-owner-notice'
 import { cancelExecutionApprovalsForBot } from './pelago-exec-approval-registry'
-import { invalidateApprovedExternalReadPlacesCache } from '../owner-named-places/approved-external-read-places'
+import { invalidateExternalGrantCachesForProposal } from '../owner-named-places/approved-external-write-places'
 import type { StructuredAgentSessionRequestFailure } from '../../native-chat/agent-session-wire/observations/structured-agent-session-request-failures'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -197,6 +197,8 @@ export class PelagoOrgHost {
   listManagerProposals = async () => (await this.hasActiveStore()) ? this.store().listManagerProposals() : []
   listApprovedExternalReadProposals = async (sessionId: string) =>
     (await this.hasActiveStore()) ? this.store().listApprovedExternalReadProposals(sessionId) : []
+  listApprovedExternalWriteProposals = async (sessionId: string) =>
+    (await this.hasActiveStore()) ? this.store().listApprovedExternalWriteProposals(sessionId) : []
   listProposals = async (status?: PelagoProposalStatus, limit = 50) =>
     (await this.hasActiveStore()) ? this.store().listProposals(status, limit) : []
   listMemoryProposals = async (since: number) => (await this.hasActiveStore()) ? this.store().listMemoryProposals(since) : []
@@ -205,9 +207,7 @@ export class PelagoOrgHost {
   getProposal = async (id: string) => ((await this.hasActiveStore()) ? this.store().getProposal(id) : null)
   notifyProposalDecided(proposal: PelagoGovernanceProposalRecord): void {
     this.approvals.settled(proposal.proposalId)
-    if (proposal.payloadJson.includes('"externalReadGrant"')) {
-      invalidateApprovedExternalReadPlacesCache()
-    }
+    invalidateExternalGrantCachesForProposal(proposal.payloadJson)
     this.emitProposalEvent({ kind: 'decided', proposal })
   }
   decideProposal = async (

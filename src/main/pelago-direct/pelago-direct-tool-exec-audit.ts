@@ -120,6 +120,7 @@ export async function capturePreExecutionAuditState(
       absPath: resolvedFile.absPath,
       displayPath: resolvedFile.displayPath,
       isExternalSharedMutation: isAuthorizedSharedDeliverableMutation,
+      ...(resolvedFile.isExternalOwnerPlace ? { isExternalOwnerPlace: true } : {}),
       isBotHomeSession: ctx.isBotHomeSession === true,
       worktreeId: ctx.worktreeId
     })

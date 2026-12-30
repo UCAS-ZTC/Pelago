@@ -2,7 +2,7 @@
 import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
 
 const PATH_DESCRIPTION =
-  'path, relative to the workspace or absolute inside an authorized Shared Deliverable Workspace. Folders are created as needed; an existing file is replaced.'
+  'path, relative to the workspace or absolute inside an authorized Shared Deliverable Workspace, an owner-named file, or a new file inside an owner-named folder. Folders are created as needed; an existing file is replaced (other non-forbidden paths ask the owner once).'
 
 const DOCUMENT_EXAMPLE =
   '---\\nfont_size: 12\\nline_spacing: 1.5\\nspace_after: 6\\nmargins: 2.5\\npage_numbers: true\\n---\\n# Title\\n\\nBody text.'
@@ -52,7 +52,8 @@ export const PELAGO_DIRECT_OFFICE_TOOLS: readonly ModelFabricIrTool[] = [
       properties: {
         path: {
           type: 'string',
-          description: 'Existing .docx file path (workspace-relative or authorized folder).'
+          description:
+            'Existing .docx file path (workspace-relative, authorized folder, or any file the owner named in this chat—editable in place with automatic backup).'
         },
         changes: {
           type: 'array',
@@ -204,7 +205,11 @@ export const PELAGO_DIRECT_OFFICE_TOOLS: readonly ModelFabricIrTool[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        path: { type: 'string', description: 'Existing .xlsx file path.' },
+        path: {
+          type: 'string',
+          description:
+            'Existing .xlsx file path (workspace-relative, authorized folder, or any file the owner named in this chat—editable in place with automatic backup).'
+        },
         save_as: {
           type: 'string',
           description: 'Optional new .xlsx path to save the edited copy without modifying the original.'

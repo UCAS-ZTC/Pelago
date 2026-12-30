@@ -43,10 +43,17 @@ import type {
   PelagoDirectPermissionMode
 } from './pelago-direct-tool-definitions'
 import type { RtkFinopsRecorderTarget } from './pelago-direct-rtk-output-filter'
+import { isAutoRunOrExecutableWriteTargetAsync } from '../bots/owner-named-places/owner-named-write-policy'
+import {
+  applyGrantedExternalAccess,
+  resolveAllowedExternalOwnerWritePath
+} from './pelago-direct-external-write-sandbox'
 import {
   resolveAllowedExternalDeletePath,
   resolveAllowedExternalWritePath
 } from './pelago-direct-writable-allowlist'
+
+export { applyGrantedExternalAccess }
 
 export type DirectToolDispatchContext = DirectReadSandboxOptions &
   DirectWriteSandboxOptions & {
@@ -155,33 +162,28 @@ export async function resolveAuthorizedSharedDeliverableFlags(
 ): Promise<{
   isAuthorizedSharedDeliverableWrite: boolean
   isAuthorizedSharedDeliverableMutation: boolean
+  isAuthorizedExternalWrite: boolean
 }> {
   const targetPath = directFileToolPath(toolName, args)
-  if (
-    !isDirectFileChangeTool(toolName) ||
-    ctx.isBotHomeSession !== true ||
-    ctx.actsForOwner !== true ||
-    !ctx.writableAllowedDirs?.length ||
-    targetPath.length === 0
-  ) {
-    return {
-      isAuthorizedSharedDeliverableWrite: false,
-      isAuthorizedSharedDeliverableMutation: false
-    }
+  if (!isDirectFileChangeTool(toolName) || ctx.isBotHomeSession !== true || ctx.actsForOwner !== true || targetPath.length === 0) {
+    return { isAuthorizedSharedDeliverableWrite: false, isAuthorizedSharedDeliverableMutation: false, isAuthorizedExternalWrite: false }
   }
-  const resolvedShared =
-    toolName === 'delete_file'
-      ? await resolveAllowedExternalDeletePath(targetPath, {
-          writableAllowedDirs: ctx.writableAllowedDirs
-        }).catch(() => null)
-      : await resolveAllowedExternalWritePath(targetPath, {
-          writableAllowedDirs: ctx.writableAllowedDirs
-        }).catch(() => null)
+  const resolvedShared = ctx.writableAllowedDirs?.length
+    ? toolName === 'delete_file'
+      ? await resolveAllowedExternalDeletePath(targetPath, { writableAllowedDirs: ctx.writableAllowedDirs }).catch(() => null)
+      : await resolveAllowedExternalWritePath(targetPath, { writableAllowedDirs: ctx.writableAllowedDirs }).catch(() => null)
+    : null
   const isAuthorizedSharedDeliverableMutation = resolvedShared !== null
+  const isAuthorizedExternalWrite =
+    !isAuthorizedSharedDeliverableMutation &&
+    toolName !== 'delete_file' &&
+    Boolean(ctx.externalWriteScope) &&
+    !(await isAutoRunOrExecutableWriteTargetAsync(targetPath)) &&
+    (await resolveAllowedExternalOwnerWritePath(targetPath, ctx.externalWriteScope).catch(() => null)) !== null
   return {
     isAuthorizedSharedDeliverableMutation,
-    isAuthorizedSharedDeliverableWrite:
-      toolName !== 'delete_file' && isAuthorizedSharedDeliverableMutation
+    isAuthorizedSharedDeliverableWrite: toolName !== 'delete_file' && isAuthorizedSharedDeliverableMutation,
+    isAuthorizedExternalWrite
   }
 }
 

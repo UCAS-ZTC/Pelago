@@ -11,6 +11,7 @@ import { PelagoApprovalRequestRow } from './PelagoApprovalRequestRow'
 import { describeApproval } from './pelago-approval-copy'
 import { PROTECTED_PATH, sensitiveReadProposal } from './pelago-approval-fixture'
 import {
+  formatGovernanceReason,
   formatGovernanceRecordDisplay,
   isGovernanceProposalIrreversible
 } from './pelago-governance-format'
@@ -352,5 +353,78 @@ describe('PelagoApprovalRequestRow', () => {
     expect(describeApproval(proposal, false, makeT(pelagoZhHant)).approveEffect).toBe(
       `查看 ${targetFolder} 裡的內容（只看不改），本次對話內不再問。`
     )
+  })
+
+  it('shows reversible chat-scoped copy and no irreversible badge for external_write folder & file approvals across en/zh/zh-Hant', () => {
+    const targetFolder = 'D:\\Desktop\\pelago\\2026情人节活动策划'
+    const targetFile = 'D:\\Desktop\\pelago\\2026情人节活动策划\\预算明细.xlsx'
+    const makeT =
+      (catalog: Record<string, unknown>) =>
+      (key: string, fallback: string, vars?: Record<string, unknown>): string => {
+        let cur: unknown = catalog
+        for (const part of key.split('.')) {
+          cur = cur && typeof cur === 'object' ? (cur as Record<string, unknown>)[part] : undefined
+        }
+        const tpl = typeof cur === 'string' ? cur : fallback
+        return tpl.replace(/\{\{(\w+)\}\}/g, (_, k: string) => String(vars?.[k] ?? ''))
+      }
+
+    const dirProposal = execProposal('exec.file_write', {
+      toolName: 'edit_spreadsheet',
+      targetPath: targetFile,
+      displayPath: targetFile,
+      irreversible: false,
+      externalWriteGrant: { kind: 'dir', path: targetFolder }
+    })
+    expect(isGovernanceProposalIrreversible(dirProposal)).toBe(false)
+    const { container } = renderRow(dirProposal)
+    expect(container.querySelector('[data-pelago-irreversible-badge]')).toBeNull()
+    expect(describeApproval(dirProposal, false, makeT(pelagoEn)).approveEffect).toBe(
+      `Edit files in ${targetFolder}. Every change can be undone, and won't ask again in this chat.`
+    )
+    expect(describeApproval(dirProposal, false, makeT(pelagoZh)).approveEffect).toBe(
+      `改 ${targetFolder} 里的文件，每次改动都能撤销，本次对话内不再问。`
+    )
+    expect(describeApproval(dirProposal, false, makeT(pelagoZhHant)).approveEffect).toBe(
+      `修改 ${targetFolder} 裡的檔案，每次改動都能撤銷，本次對話內不再問。`
+    )
+
+    cleanup()
+    const fileProposal = execProposal('exec.file_write', {
+      toolName: 'write_file',
+      targetPath: targetFile,
+      displayPath: targetFile,
+      irreversible: false,
+      externalWriteGrant: { kind: 'file', path: targetFile }
+    })
+    expect(isGovernanceProposalIrreversible(fileProposal)).toBe(false)
+    expect(describeApproval(fileProposal, false, makeT(pelagoZh)).approveEffect).toBe(
+      `改文件 ${targetFile}，每次改动都能撤销，本次对话内不再问。`
+    )
+    expect(describeApproval(fileProposal, false, makeT(pelagoZhHant)).headline).toContain(targetFile)
+  })
+
+  it('localizes snapshot-failure irreversible external write reason and shows irreversible badge', () => {
+    const proposal = execProposal('exec.file_write', {
+      toolName: 'edit_spreadsheet',
+      targetPath: 'D:\\Budget\\val.xlsx',
+      displayPath: 'D:\\Budget\\val.xlsx',
+      irreversible: true,
+      impactSummary: 'Could not save a backup before editing; this change cannot be undone.'
+    })
+    expect(isGovernanceProposalIrreversible(proposal)).toBe(true)
+    const { container } = renderRow(proposal)
+    expect(container.querySelector('[data-pelago-irreversible-badge]')).not.toBeNull()
+    const localizedReason = formatGovernanceReason(
+      'Could not save a backup before editing; this change cannot be undone.',
+      false,
+      (k, fallback) =>
+        k === 'ztc.org.proposals.impactSnapshotFailedNoUndo'
+          ? pelagoZh.ztc.org.proposals.impactSnapshotFailedNoUndo
+          : fallback
+    )
+    expect(localizedReason).toContain('没能先留备份')
+    expect(localizedReason).toContain('不能撤销')
+    expect(formatGovernanceRecordDisplay(proposal, (_k, fb) => fb).actionLabel).toBeTruthy()
   })
 })

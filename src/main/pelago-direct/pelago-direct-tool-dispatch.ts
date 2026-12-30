@@ -27,6 +27,7 @@ import {
   makeDirectToolResult
 } from './pelago-direct-tool-dispatch-executors'
 import {
+  applyGrantedExternalAccess,
   resolveAuthorizedSharedDeliverableFlags, resolveOwnAgentReadCheck,
   type DirectToolDispatchContext, type DirectToolDispatchOutcome
 } from './pelago-direct-tool-dispatch-helpers'
@@ -149,7 +150,7 @@ async function runDirectToolCall(
     liveWebAccessPolicy !== ctx.webAccessPolicy
       ? { ...ctx, webAccessPolicy: liveWebAccessPolicy }
       : ctx
-  const { isAuthorizedSharedDeliverableWrite, isAuthorizedSharedDeliverableMutation } =
+  const { isAuthorizedSharedDeliverableWrite, isAuthorizedSharedDeliverableMutation, isAuthorizedExternalWrite } =
     await resolveAuthorizedSharedDeliverableFlags(call.name, parsed.value, liveCtx)
 
   const verdict = repeatVerdict(ctx.sessionId, call.name, parsed.value) ?? classifyDirectToolPolicy(call.name, parsed.value, {
@@ -157,7 +158,7 @@ async function runDirectToolCall(
     interactionMode: liveCtx.interactionMode,
     readOnlyMode: liveCtx.readOnlyMode,
     alwaysAllowed: liveCtx.alwaysAllowed,
-    sessionId: liveCtx.sessionId, launchDirectory: liveCtx.launchDirectory, readonlyAllowedDirs: liveCtx.readonlyAllowedDirs, readonlyAllowedFiles: liveCtx.readonlyAllowedFiles, subordinateHomes: liveCtx.subordinateHomes, writableAllowedDirs: liveCtx.writableAllowedDirs, canReadOwnAgentSession: resolveOwnAgentReadCheck(liveCtx),
+    sessionId: liveCtx.sessionId, launchDirectory: liveCtx.launchDirectory, readonlyAllowedDirs: liveCtx.readonlyAllowedDirs, readonlyAllowedFiles: liveCtx.readonlyAllowedFiles, subordinateHomes: liveCtx.subordinateHomes, writableAllowedDirs: liveCtx.writableAllowedDirs, externalWriteScope: liveCtx.externalWriteScope, canReadOwnAgentSession: resolveOwnAgentReadCheck(liveCtx),
     secrets: liveCtx.secrets,
     mcpToolMeta: liveCtx.mcpToolMeta,
     isBotSession,
@@ -168,6 +169,7 @@ async function runDirectToolCall(
     vaultProxyEnabled: liveCtx.vaultProxyEnabled,
     hasCollabServices: Boolean(liveCtx.pelagoDirectCollab),
     isAuthorizedSharedDeliverableWrite,
+    isAuthorizedExternalWrite,
     webAccessPolicy: liveCtx.webAccessPolicy
   })
   if (verdict.decision === 'deny') {
@@ -245,13 +247,11 @@ async function runDirectToolCall(
       return makeDirectToolResult(call, questionResult.text, false, ctx.secrets)
     }
 
-    const preAudit = await capturePreExecutionAuditState(
-      call,
-      parsed.value,
-      ctx,
-      isAuthorizedSharedDeliverableMutation,
-      execGate.kind === 'approved' ? execGate : undefined
-    )
+    const execCtx = execGate.kind === 'approved' ? applyGrantedExternalAccess(liveCtx, execGate) : liveCtx
+    const preAudit =
+      execGate.kind === 'approved' && execGate.preCapturedFileTarget
+        ? { approvedProposalId: execGate.approvedProposalId, standingPermission: execGate.standingPermission, fileTarget: execGate.preCapturedFileTarget }
+        : await capturePreExecutionAuditState(call, parsed.value, execCtx, isAuthorizedSharedDeliverableMutation, execGate.kind === 'approved' ? execGate : undefined)
     emitOversizedNoUndoNoticeIfNeeded(execGate.kind, preAudit.fileTarget?.before?.snapshotOmittedReason, ctx.emitApprovalWaitNotice)
 
     const mcpMeta = ctx.mcpToolMeta?.get(call.name)
@@ -292,7 +292,7 @@ async function runDirectToolCall(
       call,
       toolName: call.name,
       parsedArgs: parsed.value,
-      liveCtx,
+      liveCtx: execCtx,
       needsLiveWebPolicy,
       governancePolicy: execGate.governancePolicy,
       pinnedVaultApproval,

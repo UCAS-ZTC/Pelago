@@ -426,9 +426,19 @@ describe('bot doc read CLI wiring, permissions, external turns, and look-around'
     expect(approvedSecret).toMatchObject({ isError: false, text: expect.stringContaining('text of .env') })
     expect(bench.sheets).toHaveLength(2)
 
-    // Outside folder and symlink escape are refused.
+    // Non-forbidden outside path asks once instead of refusing outright; rejecting blocks it, approving reads it.
+    bench.setApprove(false)
     expect((await runTool('read_file', { path: join(bench.root, 'outside.txt') })).isError).toBe(true)
+    expect(bench.sheets).toHaveLength(3)
+    bench.setApprove(true)
+    expect(await runTool('read_file', { path: join(bench.root, 'outside.txt') })).toMatchObject({
+      isError: false,
+      text: expect.stringContaining('elsewhere')
+    })
+    expect(bench.sheets).toHaveLength(4)
+    // Symlink escape is still refused directly without popping a sheet.
     expect((await runTool('read_file', { path: 'escape.txt' })).isError).toBe(true)
+    expect(bench.sheets).toHaveLength(4)
 
     // External turn (`actsForOwner: false`): matches Pelago Direct's strict denial.
     bench.setPolicy('balanced')

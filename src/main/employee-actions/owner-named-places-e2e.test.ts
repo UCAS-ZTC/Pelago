@@ -284,8 +284,11 @@ describe('End-to-end acceptance: owner-named places, approve-once persistence, d
       ).toBe('runs')
       expect(bench.sheets.length - beforeFile, `zero sheets for ${fileCmd}`).toBe(0)
     }
-    // Writing to the owner-named single file is still refused on Direct and asks on AGY/Codex
-    expect(await bench.askDirect('write_file', { path: singleFile, content: 'overwrite' })).toBe('refused')
+    // Read-only grant alone does NOT auto-allow writing (asks once instead of refusing); owner-named file write scope DOES allow in-place editing with 0 sheets.
+    expect(await bench.askDirect('write_file', { path: singleFile, content: 'overwrite' })).toBe('sheet')
+    bench.setExternalWriteScope({ ownerNamedFiles: [singleFile] })
+    expect(await bench.askDirect('write_file', { path: singleFile, content: 'overwrite' })).toBe('runs')
+    bench.setExternalWriteScope(undefined)
 
     // The 3 `python3 -c` / `node -e` network scripts MUST STILL pop sheets (with `web_fetch` hint)
     for (const cmd of script3) {

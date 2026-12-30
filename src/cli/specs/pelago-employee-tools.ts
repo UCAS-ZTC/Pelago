@@ -92,14 +92,14 @@ export const PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS: CommandSpec[] = [
   ),
   spec(
     'doc read',
-    'Read a local PDF, Word, Excel, PowerPoint, image (PNG/JPG/GIF/WebP size & orientation) or text file (shows Word page/word counts and Excel addresses, formulas and values—check them directly without a script; pass --exact-pages for a .docx to count real pages with local Word; supports page/slide ranges, sheets, lines, and outline)',
+    'Read a local PDF, Word, Excel, PowerPoint, image (PNG/JPG/GIF/WebP size & orientation) or text file (works on your workspace, owner-named places, or any non-forbidden path after asking the owner once; shows Word page/word counts and Excel addresses, formulas and values—check them directly without a script; pass --exact-pages for a .docx to count real pages with local Word; supports page/slide ranges, sheets, lines, and outline)',
     '--file <path> [--start-page <n>] [--end-page <n>] [--sheet-name <name>] [--start-line <n>] [--end-line <n>] [--outline-only] [--exact-pages] ',
     'file start-page end-page sheet-name start-line end-line',
     ['outline-only', 'exact-pages']
   ),
   spec(
     'doc write',
-    'Write a real Word, Excel or PowerPoint file; the ending of --file decides which',
+    'Write a real Word, Excel or PowerPoint file in your workspace, an authorized shared folder, or as a new file inside a folder the owner named in this chat (other non-forbidden paths ask once); the ending of --file decides which',
     '--file <x.docx|x.xlsx|x.pptx> --from <text.md|sheets.json|slides.json> [--title <str>] ',
     'file from title',
     [],
@@ -111,7 +111,7 @@ export const PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS: CommandSpec[] = [
   ),
   spec(
     'doc edit',
-    'Edit an existing Word (.docx), Excel (.xlsx) or PowerPoint (.pptx) file in place, or save to a new path with --save-as; the ending of --file decides which',
+    'Edit an existing Word (.docx), Excel (.xlsx) or PowerPoint (.pptx) file in place (including any file the owner named in this chat, with automatic backup; other non-forbidden paths ask once), or save to a new path with --save-as; the ending of --file decides which',
     '--file <x.docx|x.xlsx|x.pptx> --changes <changes.json> [--save-as <out.docx|out.xlsx|out.pptx>] ',
     'file changes save-as',
     [],

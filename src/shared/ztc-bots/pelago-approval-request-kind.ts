@@ -2,12 +2,14 @@
 // different requests share one (a protected-file read is filed under `exec.vault_proxy`).
 import type {
   PelagoExternalReadGrant,
+  PelagoExternalWriteGrant,
   PelagoGovernanceAction
 } from './pelago-governance-contract'
 
 export const PELAGO_APPROVAL_REQUEST_KINDS = [
   'sensitive_read',
   'external_read',
+  'external_write',
   'im_send_file',
   'code_task',
   'build_script',
@@ -58,6 +60,7 @@ const KIND_BY_ACTION: Partial<Record<PelagoGovernanceAction, PelagoApprovalReque
 export const PELAGO_APPROVAL_ASK_COPY: Record<PelagoApprovalRequestKind, string> = {
   sensitive_read: '{{actor}} wants to read a protected file',
   external_read: '{{actor}} wants to view {{path}} (read-only)',
+  external_write: '{{actor}} wants to edit files in {{path}}',
   im_send_file: '{{actor}} wants to send a file to an IM chat',
   code_task: '{{actor}} wants to start a coding task',
   build_script: '{{actor}} wants to change a build, test, or hook script',
@@ -98,7 +101,21 @@ export function parsePelagoApprovalPayload(
 export function pelagoExternalReadGrant(
   request: Pick<PelagoApprovalRequestInput, 'payloadJson'>
 ): PelagoExternalReadGrant | null {
-  const raw = parsePelagoApprovalPayload(request.payloadJson)?.externalReadGrant
+  return readExternalGrantField(request, 'externalReadGrant')
+}
+
+/** Returns the external write grant attached to a reversible external-write proposal, or null. */
+export function pelagoExternalWriteGrant(
+  request: Pick<PelagoApprovalRequestInput, 'payloadJson'>
+): PelagoExternalWriteGrant | null {
+  return readExternalGrantField(request, 'externalWriteGrant')
+}
+
+function readExternalGrantField(
+  request: Pick<PelagoApprovalRequestInput, 'payloadJson'>,
+  field: 'externalReadGrant' | 'externalWriteGrant'
+): { kind: 'dir' | 'file'; path: string } | null {
+  const raw = parsePelagoApprovalPayload(request.payloadJson)?.[field]
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return null
   }
@@ -123,6 +140,9 @@ export function pelagoApprovalRequestKind(
   }
   if (pelagoExternalReadGrant(request) !== null) {
     return 'external_read'
+  }
+  if (pelagoExternalWriteGrant(request) !== null) {
+    return 'external_write'
   }
   if (request.action === 'exec.mcp_tool' && toolName === 'im_send_file') {
     return 'im_send_file'

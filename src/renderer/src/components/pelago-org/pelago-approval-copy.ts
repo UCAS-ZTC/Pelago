@@ -6,6 +6,7 @@ import {
   parsePelagoApprovalPayload,
   pelagoApprovalRequestKind,
   pelagoExternalReadGrant,
+  pelagoExternalWriteGrant,
   pelagoSensitiveReadPath,
   type PelagoApprovalRequestInput,
   type PelagoApprovalRequestKind
@@ -30,6 +31,7 @@ import { formatPelagoModelChange, readPelagoModelChange } from '../../../../shar
 export type ApprovalEffectKey =
   | PelagoApprovalRequestKind
   | 'external_read_file'
+  | 'external_write_file'
   | 'file_write_final'
   | 'file_delete_final'
 
@@ -38,6 +40,8 @@ export const APPROVAL_EFFECT_COPY: Record<ApprovalEffectKey, string> = {
     'The file content goes to the AI model {{actor}} uses. Any password or key in the file may go with it and cannot be taken back.',
   external_read: "View contents of {{path}} (read-only), and won't ask again in this chat.",
   external_read_file: "View file {{path}} (read-only), and won't ask again in this chat.",
+  external_write: "Edit files in {{path}}. Every change can be undone, and won't ask again in this chat.",
+  external_write_file: "Edit file {{path}}. Every change can be undone, and won't ask again in this chat.",
   im_send_file: 'The file is sent to the IM chat right away. Pelago cannot recall it.',
   code_task:
     'A coding worker edits files and runs tests on a new isolated branch. The main branch is not changed directly.',
@@ -85,6 +89,7 @@ export const MATTER_EFFECT_COPY: Record<PelagoMatterScopeKind, string> = {
 const LABEL_COPY: Partial<Record<PelagoApprovalRequestKind, string>> = {
   sensitive_read: 'Read Protected File',
   external_read: 'View Folder (Read-Only)',
+  external_write: 'Edit Folder',
   im_send_file: 'Send File to IM',
   code_task: 'Start Coding Task'
 }
@@ -136,6 +141,9 @@ export function approvalRequestTarget(
   if (kind === 'external_read') {
     return pelagoExternalReadGrant(record)?.path ?? null
   }
+  if (kind === 'external_write') {
+    return pelagoExternalWriteGrant(record)?.path ?? null
+  }
   return kind === 'sensitive_read' ? pelagoSensitiveReadPath(record) : null
 }
 
@@ -173,6 +181,13 @@ export function approvalHeadline(
   if (kind === 'external_read') {
     const path = pelagoExternalReadGrant(proposal)?.path ?? ''
     return t(`ztc.org.approvalAsk.${kind}`, PELAGO_APPROVAL_ASK_COPY[kind], { actor, path })
+  }
+  if (kind === 'external_write') {
+    const grant = pelagoExternalWriteGrant(proposal)
+    const path = grant?.path ?? ''
+    return grant?.kind === 'file'
+      ? t('ztc.org.proposals.askExternalWriteFile', '{{actor}} wants to edit {{path}}', { actor, path })
+      : t(`ztc.org.approvalAsk.${kind}`, PELAGO_APPROVAL_ASK_COPY[kind], { actor, path })
   }
   return t(`ztc.org.approvalAsk.${kind}`, PELAGO_APPROVAL_ASK_COPY[kind], { actor })
 }
@@ -241,13 +256,20 @@ export function describeApproval(
     const value = payload?.[key]
     return typeof value === 'string' && value.trim() ? value.trim() : null
   }
-  const externalGrant = kind === 'external_read' ? pelagoExternalReadGrant(proposal) : null
+  const externalGrant =
+    kind === 'external_read'
+      ? pelagoExternalReadGrant(proposal)
+      : kind === 'external_write'
+        ? pelagoExternalWriteGrant(proposal)
+        : null
   const effect: ApprovalEffectKey =
     kind === 'external_read' && externalGrant?.kind === 'file'
       ? 'external_read_file'
-      : irreversible && (kind === 'file_write' || kind === 'file_delete')
-        ? `${kind}_final`
-        : kind
+      : kind === 'external_write' && externalGrant?.kind === 'file'
+        ? 'external_write_file'
+        : irreversible && (kind === 'file_write' || kind === 'file_delete')
+          ? `${kind}_final`
+          : kind
   const isExec = proposal.action.startsWith('exec.')
   const gate = workflowGateAsk(proposal, t)
   return {

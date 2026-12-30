@@ -10,6 +10,11 @@ import {
   readLocalFileBounded
 } from '../filesystem/local-file-io/local-regular-file-read'
 import {
+  assertWriteTargetNotLockedOrReadOnly,
+  formatWriteLockOsError,
+  FriendlyFileLockError
+} from '../pelago-direct/pelago-direct-file-lock-check'
+import {
   buildDirectTmpWritePath,
   verifyDirectTargetBeforeMutate
 } from '../pelago-direct/pelago-direct-file-io'
@@ -114,6 +119,7 @@ export async function readOfficeFile(
     subordinateHomes: ctx.subordinateHomes,
     readonlyAllowedFiles: ctx.readonlyAllowedFiles,
     writableAllowedDirs: ctx.writableAllowedDirs,
+    externalWriteScope: ctx.externalWriteScope,
     actsForOwner: ctx.actsForOwner
   })
   const fsTarget = windowsFsPath(resolved.targetPath)
@@ -180,15 +186,23 @@ export async function writeOfficeFile(
       `The file would have ${bytes.byteLength} bytes; the limit is ${PELAGO_OOXML_MAX_COMPRESSED_BYTES}. Split it into several files.`
     )
   }
+  const writeOpts =
+    ctx.writableAllowedDirs?.length || ctx.externalWriteScope
+      ? {
+          ...(ctx.writableAllowedDirs?.length ? { writableAllowedDirs: ctx.writableAllowedDirs } : {}),
+          ...(ctx.externalWriteScope ? { externalWriteScope: ctx.externalWriteScope } : {})
+        }
+      : undefined
   const { realRoot, targetPath, displayPath } = await resolveSandboxedWritePath(
     bridge?.rootPath ?? ctx.launchDirectory,
     rawPath,
-    ctx.writableAllowedDirs?.length ? { writableAllowedDirs: ctx.writableAllowedDirs } : undefined
+    writeOpts
   )
   const fsTarget = windowsFsPath(targetPath)
   await ensureSandboxedParentDir(realRoot, fsTarget)
   try {
     await assertLocalWriteTargetIsRegularFile(fsTarget)
+    await assertWriteTargetNotLockedOrReadOnly(fsTarget, displayPath)
     const existing = await lstat(fsTarget).catch((error: unknown) => {
       if (isENOENT(error)) {
         return null
@@ -200,9 +214,16 @@ export async function writeOfficeFile(
     await writeFileDurable(buildDirectTmpWritePath(fsTarget), fsTarget, bytes)
     return { created: existing === null, displayPath }
   } catch (error) {
+    if (error instanceof FriendlyFileLockError) {
+      throw new OfficeInputError(error.message)
+    }
+    const lockErr = await formatWriteLockOsError(error, fsTarget, displayPath)
+    if (lockErr) {
+      throw new OfficeInputError(lockErr.message)
+    }
     if (error instanceof Error && 'code' in error && LOCKED_FILE_CODES.has(String(error.code))) {
       throw new OfficeInputError(
-        `"${displayPath}" could not be replaced; it is probably open in Word, Excel, or PowerPoint. Ask the user to close it, or save under another name.`
+        `\u6587\u4ef6\u6b63\u5728\u5176\u4ed6\u7a0b\u5e8f\u91cc\u6253\u5f00\uff0c\u8bf7\u5148\u5173\u6389\u518d\u8ba9\u6211\u6539\u3002("${displayPath}" could not be replaced; ask the owner to close it first and do not silently save under another name.)`
       )
     }
     throw error

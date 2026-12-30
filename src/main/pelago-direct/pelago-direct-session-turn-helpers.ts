@@ -14,6 +14,7 @@ import type {
   PelagoModelPolicy
 } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import { toolFreeSession, type ReadOnlySessionMode } from '../bots/bot-look-around-policy'
+import type { ExternalWriteScope } from '../bots/owner-named-places/owner-named-write-policy'
 import {
   mergeReadonlyAllowedDirs,
   type RegisteredReadableWorkspace
@@ -206,7 +207,9 @@ export async function prepareDirectSessionLaunchContext(args: {
   sources: StructuredAgentLaunchSources
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   listRegisteredWorkspaces?: () => Promise<readonly RegisteredReadableWorkspace[]>
-  resolveSessionExtraReadPlaces?: (sessionId: string) => Promise<{ dirs: string[]; files: string[] }>
+  resolveSessionExtraReadPlaces?: (
+    sessionId: string
+  ) => Promise<{ dirs: string[]; files: string[]; writeScope?: ExternalWriteScope }>
   botsRoot?: string
 }): Promise<{
   readOnlyMode: ReadOnlySessionMode | null

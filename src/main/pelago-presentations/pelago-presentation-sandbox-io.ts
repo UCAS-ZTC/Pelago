@@ -4,6 +4,12 @@ import { lstat, open, realpath, rename, unlink, writeFile } from 'node:fs/promis
 import { extname } from 'node:path'
 import type { PelagoPresentationSpec } from '../../shared/pelago-presentations/pelago-presentation-types'
 import { readLocalFileBounded } from '../filesystem/local-file-io/local-regular-file-read'
+import type { ExternalWriteScope } from '../bots/owner-named-places/owner-named-write-policy'
+import {
+  assertWriteTargetNotLockedOrReadOnly,
+  formatWriteLockOsError,
+  FriendlyFileLockError
+} from '../pelago-direct/pelago-direct-file-lock-check'
 import {
   buildDirectTmpWritePath,
   verifyDirectTargetBeforeMutate
@@ -89,6 +95,7 @@ export async function writeSandboxedPptxFile(args: {
   outputPath: string
   buffer: Uint8Array
   writableAllowedDirs?: readonly string[]
+  externalWriteScope?: ExternalWriteScope
 }): Promise<{ targetPath: string; displayPath: string; byteLength: number }> {
   if (args.buffer.byteLength > MAX_PPTX_FILE_BYTES) {
     throw new Error(`Presentation exceeds maximum size (${MAX_PPTX_FILE_BYTES} bytes).`)
@@ -97,10 +104,12 @@ export async function writeSandboxedPptxFile(args: {
     throw new PathSandboxError(`Presentation output path must end with ".pptx": "${args.outputPath}".`)
   }
   const resolved = await resolveSandboxedWritePath(args.launchDirectory, args.outputPath, {
-    writableAllowedDirs: args.writableAllowedDirs
+    writableAllowedDirs: args.writableAllowedDirs,
+    externalWriteScope: args.externalWriteScope
   })
   await ensureSandboxedParentDir(resolved.realRoot, resolved.targetPath)
   const fsTarget = windowsFsPath(resolved.targetPath)
+  await assertWriteTargetNotLockedOrReadOnly(fsTarget, resolved.displayPath)
   await verifyDirectTargetBeforeMutate(resolved.realRoot, fsTarget)
 
   const tmpPath = buildDirectTmpWritePath(fsTarget)
@@ -117,6 +126,9 @@ export async function writeSandboxedPptxFile(args: {
     }
   } catch (err) {
     await unlink(tmpPath).catch(() => undefined)
+    if (err instanceof FriendlyFileLockError) { throw err }
+    const lockErr = await formatWriteLockOsError(err, fsTarget, resolved.displayPath)
+    if (lockErr) { throw lockErr }
     throw err
   }
   return {

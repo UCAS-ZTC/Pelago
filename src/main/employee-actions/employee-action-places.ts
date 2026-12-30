@@ -15,6 +15,7 @@ type Places = Pick<
   | 'readonlyAllowedFiles'
   | 'subordinateHomes'
   | 'writableAllowedDirs'
+  | 'externalWriteScope'
   | 'actsForOwner'
 >
 

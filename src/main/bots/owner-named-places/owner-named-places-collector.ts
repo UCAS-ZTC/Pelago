@@ -24,6 +24,7 @@ import {
   normalizeComparablePath,
   type OwnerNamedPathPolicyOptions
 } from './owner-named-path-policy'
+import type { ExternalWriteScope } from './owner-named-write-policy'
 import {
   intersectTaskWithParentPlaces,
   MAX_DELEGATION_INHERITANCE_DEPTH,
@@ -44,6 +45,7 @@ export const MAX_OWNER_NAMED_CACHED_SESSIONS = 256
 export type SessionReadPlaces = {
   dirs: string[]
   files: string[]
+  writeScope?: ExternalWriteScope
 }
 
 export type OwnerNamedJournalReads = Pick<JournalSqlReads, 'operationWindow'> &

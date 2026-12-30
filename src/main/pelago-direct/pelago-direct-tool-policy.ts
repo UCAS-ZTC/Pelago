@@ -22,6 +22,7 @@ import {
   type PelagoDirectPermissionMode
 } from './pelago-direct-tool-definitions'
 import { directFileToolPath, directFileToolVerb } from './pelago-direct-file-write-tools'
+import type { ExternalWriteScope } from '../bots/owner-named-places/owner-named-write-policy'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import { isSafeIsolatedWorkerCheckCommand, isSafeSingleStructuredWorkerCommand } from './pelago-direct-bot-report-command'
 import { isGovernedBotCommand } from './pelago-direct-bot-text-file'
@@ -140,7 +141,7 @@ export function classifyDirectToolPolicy(
     interactionMode: PelagoDirectInteractionMode
     readOnlyMode: ReadOnlySessionMode | null
     alwaysAllowed: ReadonlySet<string>
-    sessionId?: string; launchDirectory?: string; readonlyAllowedDirs?: readonly string[]; readonlyAllowedFiles?: readonly string[]; subordinateHomes?: readonly string[]; writableAllowedDirs?: readonly string[]; sessionTempDirs?: readonly string[]; canReadOwnAgentSession?: (targetSessionId: string) => boolean
+    sessionId?: string; launchDirectory?: string; readonlyAllowedDirs?: readonly string[]; readonlyAllowedFiles?: readonly string[]; subordinateHomes?: readonly string[]; writableAllowedDirs?: readonly string[]; externalWriteScope?: ExternalWriteScope; sessionTempDirs?: readonly string[]; canReadOwnAgentSession?: (targetSessionId: string) => boolean
     secrets?: readonly string[]
     platform?: NodeJS.Platform
     mcpToolMeta?: ReadonlyMap<string, PelagoDirectMcpToolMeta>
@@ -152,6 +153,7 @@ export function classifyDirectToolPolicy(
     vaultProxyEnabled?: boolean
     hasCollabServices?: boolean
     isAuthorizedSharedDeliverableWrite?: boolean
+    isAuthorizedExternalWrite?: boolean
     webAccessPolicy?: PelagoWebAccessPolicy
   }
 ): DirectToolPolicyVerdict {
@@ -266,14 +268,14 @@ export function classifyDirectToolPolicy(
   if (ctx.permissionMode === 'full-access') { return { decision: 'allow' } }
   // R2-07: Sensitive build/test/hook scripts ALWAYS require explicit approval before `accept-edits` auto-approval.
   // An employee's own working folder is not a repository, so a script there is an ordinary file.
-  if (EDIT_TOOLS.has(toolName) && rawPath && !isOwnWorkingFile(rawPath, ctx) && isSensitiveWorkerBuildScriptPath(rawPath)) {
+  if (EDIT_TOOLS.has(toolName) && rawPath && !isOwnWorkingFile(rawPath, ctx) && ctx.isAuthorizedExternalWrite !== true && isSensitiveWorkerBuildScriptPath(rawPath)) {
     const normalizedBuildPath = normalizeDirectPolicyPath(rawPath) || rawPath
     const buildApprovalKey = `edit_build_script:${toolName}:${normalizedBuildPath}`
     if (ctx.alwaysAllowed.has(buildApprovalKey)) { return { decision: 'allow' } }
     return { decision: 'ask', approvalKey: buildApprovalKey, title: `${directFileToolVerb(toolName)} file: ${normalizedBuildPath}`, detail: normalizedBuildPath, blockedPath: normalizedBuildPath }
   }
   if (ctx.permissionMode === 'accept-edits' && EDIT_TOOLS.has(toolName)) { return { decision: 'allow' } }
-  if (EDIT_TOOLS.has(toolName) && ctx.isBotSession === true && ctx.actsForOwner === true && (ctx.isAuthorizedSharedDeliverableWrite === true || isOwnFreeWrite(rawPath, ctx))) {
+  if (EDIT_TOOLS.has(toolName) && ctx.isBotSession === true && ctx.actsForOwner === true && (ctx.isAuthorizedSharedDeliverableWrite === true || ctx.isAuthorizedExternalWrite === true || isOwnFreeWrite(rawPath, ctx))) {
     return { decision: 'allow' }
   }
   if (

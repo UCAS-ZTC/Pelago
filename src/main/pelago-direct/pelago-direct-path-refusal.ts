@@ -1,6 +1,12 @@
 // Shared allowed-folder refusal wording for Pelago Direct file tools and employee-tool CLI commands.
 import { posix } from 'node:path'
+import { isForbiddenOwnerNamedPath } from '../bots/owner-named-places/owner-named-path-policy'
+import {
+  explainForbiddenOwnerNamedPath,
+  isForbiddenOwnerNamedWritePath
+} from '../bots/owner-named-places/owner-named-write-policy'
 import { extractPelagoCommandFilePaths } from './pelago-cli-command-check'
+import { collectExternalWriteReadablePlaces } from './pelago-direct-external-write-sandbox'
 import { PathSandboxError } from './pelago-direct-path-primitives'
 import {
   type DirectReadScope,
@@ -72,17 +78,19 @@ export function formatAllowedFoldersRefusal(input: AllowedFoldersRefusalInput): 
           input.subordinateHomes,
           input.sessionTempDirs
         ])
+  const ownerNamedHint =
+    ' You can also directly edit a file the owner named in this chat, or save a new file in a folder the owner named in this chat.'
   if (!home) {
     return extras.length > 0
-      ? `${prefix} You can only ${input.access} inside: ${extras.map((d) => `"${d}"`).join(', ')}.`
-      : prefix
+      ? `${prefix} You can only ${input.access} inside: ${extras.map((d) => `"${d}"`).join(', ')}.${ownerNamedHint}`
+      : `${prefix}${ownerNamedHint}`
   }
   if (extras.length === 0) {
-    return `${prefix} You can only ${input.access} inside your own folder ("${home}").`
+    return `${prefix} You can only ${input.access} inside your own folder ("${home}").${ownerNamedHint}`
   }
   const label =
     input.access === 'write' ? 'your authorized shared deliverable folders' : 'your authorized folders'
-  return `${prefix} You can only ${input.access} inside your own folder ("${home}") or ${label}: ${extras.map((d) => `"${d}"`).join(', ')}.`
+  return `${prefix} You can only ${input.access} inside your own folder ("${home}") or ${label}: ${extras.map((d) => `"${d}"`).join(', ')}.${ownerNamedHint}`
 }
 
 /** Enriches a workspace-escape `PathSandboxError` with the full list of allowed folders; leaves other errors intact. */
@@ -102,12 +110,16 @@ export function combinedExternalReadOptions(
   if (!options) {
     return undefined
   }
-  const dirs = [...(options.readonlyAllowedDirs ?? []), ...(options.writableAllowedDirs ?? [])]
+  const extWrite = collectExternalWriteReadablePlaces(options.externalWriteScope)
+  const dirs = [
+    ...(options.readonlyAllowedDirs ?? []),
+    ...(options.writableAllowedDirs ?? []),
+    ...extWrite.dirs
+  ]
+  const files = [...(options.readonlyAllowedFiles ?? []), ...extWrite.files]
   return {
     ...(dirs.length > 0 ? { readonlyAllowedDirs: dirs } : {}),
-    ...(options.readonlyAllowedFiles?.length
-      ? { readonlyAllowedFiles: options.readonlyAllowedFiles }
-      : {})
+    ...(files.length > 0 ? { readonlyAllowedFiles: files } : {})
   }
 }
 
@@ -131,7 +143,18 @@ export function rethrowSandboxAccessError(
 
 export type EmployeeToolCommandFileCheck =
   | { ok: true; key: string; opens: string[]; readPaths: string[]; writePaths: string[] }
-  | { ok: false; key: string; access: 'read' | 'write'; badPath: string; reason: string }
+  | {
+      ok: false
+      key: string
+      access: 'read' | 'write'
+      badPath: string
+      reason: string
+      askExternal?: true
+      externalChecks?: readonly { access: 'read' | 'write'; path: string }[]
+    }
+
+const DOC_EXTERNAL_WRITE_KEYS = new Set(['bot doc write', 'bot doc edit'])
+const DOC_EXTERNAL_READ_KEYS = new Set(['bot doc read', 'bot doc check', 'bot doc edit'])
 
 function normalizeForContainment(raw: string): string {
   return posix.normalize(raw.trim().replaceAll('\\', '/')).replace(/\/+$/, '')
@@ -178,22 +201,26 @@ export function evaluateEmployeeToolCommandFiles(
   }
   const { readPaths, readOnlySourcePaths = [], writePaths } = extracted
   const home = scope.launchDirectory ?? ''
+  const externalChecks: { access: 'read' | 'write'; path: string }[] = []
   for (const path of writePaths) {
-    if (!path || /^[-~]/.test(path) || !isPlainCommandFilePath(path, scope, 'write')) {
+    const okInternal = Boolean(path) && !/^[-~]/.test(path) && isPlainCommandFilePath(path, scope, 'write')
+    if (!okInternal) {
       const inside = isInsideFoldersByPath(path, home, scope.writableAllowedDirs ?? [])
+      const insideScratch = isInsideFoldersByPath(path, home, scope.sessionTempDirs ?? [])
+      const isAbs = Boolean(path) && (path.startsWith('/') || /^[a-z]:[\\/]/i.test(path))
+      if (!inside && !insideScratch && DOC_EXTERNAL_WRITE_KEYS.has(key) && isAbs) {
+        if (isForbiddenOwnerNamedWritePath(path)) {
+          const allowedHint = formatAllowedFoldersRefusal({ rawPath: path, access: 'write', launchDirectory: home, writableAllowedDirs: scope.writableAllowedDirs })
+          return { ok: false, key, access: 'write', badPath: path, reason: `${explainForbiddenOwnerNamedPath(path, 'write')} ${allowedHint}` }
+        }
+        externalChecks.push({ access: 'write', path })
+        continue
+      }
       return {
-        ok: false,
-        key,
-        access: 'write',
-        badPath: path,
+        ok: false, key, access: 'write', badPath: path,
         reason: inside
           ? `Refusing to write protected or sensitive file "${path}" via "${key}".`
-          : formatAllowedFoldersRefusal({
-              rawPath: path,
-              access: 'write',
-              launchDirectory: home,
-              writableAllowedDirs: scope.writableAllowedDirs
-            })
+          : formatAllowedFoldersRefusal({ rawPath: path, access: 'write', launchDirectory: home, writableAllowedDirs: scope.writableAllowedDirs })
       }
     }
   }
@@ -219,27 +246,40 @@ export function evaluateEmployeeToolCommandFiles(
       if (allowReadOnly && inside && isProtectedDirectRead(path, scope)) {
         return null
       }
+      const isAbs = Boolean(path) && (path.startsWith('/') || /^[a-z]:[\\/]/i.test(path))
+      if (!inside && DOC_EXTERNAL_READ_KEYS.has(key) && isAbs) {
+        if (isForbiddenOwnerNamedPath(path)) {
+          const allowedHint = formatAllowedFoldersRefusal({
+            rawPath: path, access: 'read', launchDirectory: home, writableAllowedDirs: scope.writableAllowedDirs,
+            ...(allowReadOnly ? { readonlyAllowedDirs: scope.readonlyAllowedDirs, subordinateHomes: scope.subordinateHomes } : {}),
+            sessionTempDirs: scope.sessionTempDirs
+          })
+          return { ok: false, key, access: 'read', badPath: path, reason: `${explainForbiddenOwnerNamedPath(path, 'read')} ${allowedHint}` }
+        }
+        externalChecks.unshift({ access: 'read', path })
+        continue
+      }
       return {
-        ok: false,
-        key,
-        access: 'read',
-        badPath: path,
+        ok: false, key, access: 'read', badPath: path,
         reason: inside
           ? `Refusing to read protected or sensitive file "${path}" via "${key}".`
           : formatAllowedFoldersRefusal({
-              rawPath: path,
-              access: 'read',
-              launchDirectory: home,
-              writableAllowedDirs: scope.writableAllowedDirs,
-              ...(allowReadOnly
-                ? {
-                    readonlyAllowedDirs: scope.readonlyAllowedDirs,
-                    subordinateHomes: scope.subordinateHomes
-                  }
-                : {}),
+              rawPath: path, access: 'read', launchDirectory: home, writableAllowedDirs: scope.writableAllowedDirs,
+              ...(allowReadOnly ? { readonlyAllowedDirs: scope.readonlyAllowedDirs, subordinateHomes: scope.subordinateHomes } : {}),
               sessionTempDirs: scope.sessionTempDirs
             })
       }
+    }
+  }
+  if (externalChecks.length > 0) {
+    const first = externalChecks[0]!
+    return {
+      ok: false, key, access: first.access, badPath: first.path, askExternal: true, externalChecks,
+      reason: formatAllowedFoldersRefusal({
+        rawPath: first.path, access: first.access, launchDirectory: home,
+        writableAllowedDirs: scope.writableAllowedDirs,
+        ...(first.access === 'read' ? { readonlyAllowedDirs: scope.readonlyAllowedDirs, subordinateHomes: scope.subordinateHomes, sessionTempDirs: scope.sessionTempDirs } : {})
+      })
     }
   }
   const allRead = [...readPaths, ...readOnlySourcePaths]

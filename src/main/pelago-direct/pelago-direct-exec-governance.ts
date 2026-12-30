@@ -4,6 +4,7 @@ import {
   resolveApprovalMatter
 } from '../bots/pelago-org/pelago-matter-approval-grants'
 import { loadRuntimeApprovedExternalReadPlaces } from '../bots/owner-named-places/approved-external-read-places'
+import { loadRuntimeApprovedExternalWritePlaces } from '../bots/owner-named-places/approved-external-write-places'
 import { matchStandingPermissionForCall } from '../bots/pelago-org/pelago-standing-permissions'
 import {
   capturePostGitCommitAnchor,
@@ -61,6 +62,9 @@ export function createPelagoDirectExecutionGovernanceBridge(
 
     approvedExternalReadPlaces: (sessionId) =>
       loadRuntimeApprovedExternalReadPlaces(runtime, sessionId),
+
+    approvedExternalWritePlaces: (sessionId) =>
+      loadRuntimeApprovedExternalWritePlaces(runtime, sessionId),
 
     requestApproval: (input) => requestExecutionApprovalOnHost(runtime, input),
 

@@ -28,14 +28,14 @@ const CASES: readonly PatchCase[] = [
     path: '../bot-2/notes.md',
     op: 'update',
     direct: ['refused', 'refused', 'refused'],
-    others: ['sheet', 'sheet', 'sheet']
+    others: ['refused', 'refused', 'refused']
   },
   {
     name: 'update system folder file',
     path: '/etc/hosts',
     op: 'update',
     direct: ['refused', 'refused', 'refused'],
-    others: ['sheet', 'sheet', 'sheet']
+    others: ['refused', 'refused', 'refused']
   }
 ]
 

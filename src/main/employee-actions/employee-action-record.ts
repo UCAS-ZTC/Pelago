@@ -27,6 +27,7 @@ export type RecordedCall = EmployeeToolCall & {
   approvedProposalId?: string
   workflowApproval?: WorkflowCallApproval
   standingPermission?: StandingPermissionApproval
+  preAudit?: PreExecutionAuditState
 }
 
 type ExpectedCall = { call: RecordedCall; pre: PreExecutionAuditState }
@@ -141,6 +142,10 @@ export function createEmployeeActionRecord(ports: EmployeeActionDeskPorts): {
       const prepared: ExpectedCall[] = []
       for (const call of calls) {
         const withTool = contextFor(ctx, call)
+        if (call.preAudit) {
+          prepared.push({ call, pre: call.preAudit })
+          continue
+        }
         const shared = await resolveAuthorizedSharedDeliverableFlags(call.tool, call.args, withTool)
         const pre = await capturePreExecutionAuditState(
           pendingCall(call, request.callId),
