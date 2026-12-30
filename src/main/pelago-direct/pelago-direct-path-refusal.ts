@@ -19,6 +19,7 @@ export type AllowedFoldersRefusalInput = {
   launchDirectory: string
   writableAllowedDirs?: readonly string[]
   readonlyAllowedDirs?: readonly string[]
+  readonlyAllowedFiles?: readonly string[]
   subordinateHomes?: readonly string[]
   sessionTempDirs?: readonly string[]
 }
@@ -68,6 +69,7 @@ export function formatAllowedFoldersRefusal(input: AllowedFoldersRefusalInput): 
       : uniqueExtraDirs(home, [
           input.writableAllowedDirs,
           input.readonlyAllowedDirs,
+          input.readonlyAllowedFiles,
           input.subordinateHomes,
           input.sessionTempDirs
         ])
@@ -123,6 +125,7 @@ export function rethrowSandboxAccessError(
     launchDirectory,
     writableAllowedDirs: options?.writableAllowedDirs,
     readonlyAllowedDirs: options?.readonlyAllowedDirs,
+    readonlyAllowedFiles: options?.readonlyAllowedFiles,
     subordinateHomes: options?.subordinateHomes
   })
 }

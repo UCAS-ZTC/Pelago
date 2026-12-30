@@ -12,6 +12,7 @@ type Places = Pick<
   DirectToolDispatchContext,
   | 'launchDirectory'
   | 'readonlyAllowedDirs'
+  | 'readonlyAllowedFiles'
   | 'subordinateHomes'
   | 'writableAllowedDirs'
   | 'actsForOwner'

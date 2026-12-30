@@ -5,16 +5,31 @@ import type { DirectReadScope } from './pelago-direct-plain-read'
 import {
   allReadableGitFolders,
   inspectReadOnlyGitRepoSync,
-  resolveReadOnlyGitTargetDir
+  resolveReadOnlyGitTargetDir,
+  type RepoSafetyInspection
 } from './pelago-direct-readonly-git-repo'
+import { globalGitConfigMayShowPassword } from './pelago-direct-git-global-config'
 import { isReadOnlyGitBranchArgs } from './pelago-direct-readonly-git-config'
 import {
   isAllowedExternalGitLogArgs,
   isUnsafeGitArg,
   READONLY_GIT_NEGATIVE_PATHSPECS
 } from './pelago-direct-readonly-git-rules'
+import {
+  extractGitLogFormatBody,
+  isReadOnlyGitDescribeArgs,
+  isReadOnlyGitRevListArgs,
+  isReadOnlyGitShortlogArgs,
+  isReadOnlyGitTagArgs,
+  isSafeGitLogFormatValue
+} from './pelago-direct-readonly-git-subcommands'
 
-export { READONLY_GIT_NEGATIVE_PATHSPECS }
+import {
+  buildSafeReadOnlyGitArgvFromParsed,
+  safeReadOnlyGitConfigPrefix
+} from './pelago-direct-readonly-git-argv'
+
+export { READONLY_GIT_NEGATIVE_PATHSPECS, safeReadOnlyGitConfigPrefix }
 
 export type ReadOnlyShellOptions = DirectReadScope & {
   cwd?: string
@@ -38,17 +53,19 @@ const SAFE_GIT_READONLY_SUBCMDS = new Set([
   'diff',
   'show',
   'rev-parse',
+  'rev-list',
   'branch',
   'ls-files',
   'worktree',
   'remote',
+  'shortlog',
+  'describe',
+  'tag',
   'config'
 ])
 /** Subcommands that change something as soon as a word follows; only these forms list. */
 const GIT_LISTINGS: Readonly<Record<string, ReadonlySet<string>>> = {
-  worktree: new Set(['list', 'list --porcelain']),
-  // Not `-v`: an address may carry a password.
-  remote: new Set([''])
+  worktree: new Set(['list', 'list --porcelain'])
 }
 const GIT_CONFIG_LOOK_FLAGS = new Set(['--get', '--show-origin', '--show-scope', '--local', '--global', '--system'])
 const GIT_CONFIG_PLAIN_KEY_RE =
@@ -66,11 +83,9 @@ function isGitConfigLook(args: readonly string[]): boolean {
 }
 
 const CLOCK_CMD_ENV_RE = /%[A-Za-z_][A-Za-z0-9_]{2,}%/
-const HEX_OBJECT_ID_RE = /^[0-9a-f]{4,64}$/i
 const TRAILING_STDERR_MERGE_RE = /[ \t]+2>&1$/
 const WIN_DRIVE_ROOT_RE = /^[a-z]:[\\/]/i
 const EXTERNAL_TRIGGER_SAFE_GIT_SUBCMDS = new Set(['status', 'rev-parse', 'branch', 'log'])
-const SAFE_FILTER_NAME_RE = /^[A-Za-z0-9._-]+$/
 
 export type ParsedReadOnlyGitCommand = {
   /** Resolved target directory when `-C <dir>` was specified. */
@@ -90,7 +105,9 @@ function tokenizeMaybeWindowsPathCommand(raw: string, options?: ReadOnlyShellOpt
   const isWinScope =
     (options?.platform ?? process.platform) === 'win32' ||
     allReadableGitFolders(options ?? {}).some((r) => WIN_DRIVE_ROOT_RE.test(r))
-  return tokenizeStrictSingleCommand(isWinScope ? withReadableDrivePaths(raw) : raw)
+  return tokenizeStrictSingleCommand(isWinScope ? withReadableDrivePaths(raw) : raw, {
+    allowGitFormatQuotes: true
+  })
 }
 
 /** Parses and validates a single read-only `git` command (optional single `-C <allowedDir>` and trailing `2>&1`). */
@@ -116,6 +133,7 @@ export function parseStrictReadOnlyGitCommand(
   let targetDir: string | undefined
   let matchedRoot: string | undefined
   let allowedRoots: string[] | undefined
+  let repoSafety: RepoSafetyInspection | null = null
   const second = tokens[1]!
   if (!second.wasQuoted && second.text === '-C') {
     if (options?.allowGitDashC === false || options?.actsForOwner === false) {
@@ -130,13 +148,13 @@ export function parseStrictReadOnlyGitCommand(
       return null
     }
     if (!options?.skipRepoConfigCheck) {
-      const repo = inspectReadOnlyGitRepoSync(
+      repoSafety = inspectReadOnlyGitRepoSync(
         resolved.targetDir,
         resolved.matchedRoot,
         resolved.allowedRoots,
         { isExplicitC: true }
       )
-      if (!repo.safe) {
+      if (!repoSafety.safe) {
         return null
       }
     }
@@ -147,13 +165,13 @@ export function parseStrictReadOnlyGitCommand(
   } else if (!options?.skipRepoConfigCheck && options?.launchDirectory) {
     const resolved = resolveReadOnlyGitTargetDir(undefined, options, options.cwd)
     if (resolved) {
-      const repo = inspectReadOnlyGitRepoSync(
+      repoSafety = inspectReadOnlyGitRepoSync(
         resolved.targetDir,
         resolved.matchedRoot,
         resolved.allowedRoots,
         { isExplicitC: false }
       )
-      if (!repo.safe) {
+      if (!repoSafety.safe) {
         return null
       }
       matchedRoot = resolved.matchedRoot
@@ -180,23 +198,54 @@ export function parseStrictReadOnlyGitCommand(
         : null
     }
   }
+  const out = {
+    ...(targetDir ? { targetDir } : {}),
+    ...(matchedRoot ? { matchedRoot, allowedRoots } : {}),
+    sub,
+    rest
+  }
   if (!restTokens.every((t) => !isUnsafeGitArg(t.text, t.wasQuoted))) {
     return null
   }
+  if (sub === 'remote') {
+    const joined = rest.join(' ')
+    if (joined === '') {
+      return out
+    }
+    const verboseOk =
+      (joined === '-v' || joined === '--verbose') &&
+      actsForOwner &&
+      // Without a look at the settings it is no plain look: whoever was asked and agreed gets it run as it stands.
+      ((repoSafety !== null &&
+          repoSafety.safe &&
+          repoSafety.hasCheckedConfig &&
+          !repoSafety.hasRemoteCredentials &&
+          !repoSafety.hasInclude &&
+          !globalGitConfigMayShowPassword()))
+    return verboseOk ? out : null
+  }
   if (Object.hasOwn(GIT_LISTINGS, sub)) {
-    return GIT_LISTINGS[sub]!.has(rest.join(' '))
-      ? { ...(targetDir ? { targetDir } : {}), ...(matchedRoot ? { matchedRoot, allowedRoots } : {}), sub, rest }
-      : null
+    return GIT_LISTINGS[sub]!.has(rest.join(' ')) ? out : null
   }
-  if (sub === 'config') {
-    return isGitConfigLook(rest)
-      ? { ...(targetDir ? { targetDir } : {}), ...(matchedRoot ? { matchedRoot, allowedRoots } : {}), sub, rest }
-      : null
-  }
-  if (sub === 'branch') {
-    return isReadOnlyGitBranchArgs(rest, actsForOwner)
-      ? { ...(targetDir ? { targetDir } : {}), ...(matchedRoot ? { matchedRoot, allowedRoots } : {}), sub, rest }
-      : null
+  if (sub === 'config') { return isGitConfigLook(rest) ? out : null }
+  if (sub === 'branch') { return isReadOnlyGitBranchArgs(rest, actsForOwner) ? out : null }
+  if (sub === 'rev-list') { return isReadOnlyGitRevListArgs(rest) ? out : null }
+  if (sub === 'shortlog') { return isReadOnlyGitShortlogArgs(rest) ? out : null }
+  if (sub === 'describe') { return isReadOnlyGitDescribeArgs(rest) ? out : null }
+  if (sub === 'tag') { return isReadOnlyGitTagArgs(rest) ? out : null }
+  // Custom format strings are validated strictly and permitted only on `git log`.
+  for (let i = 0; i < rest.length; i += 1) {
+    const arg = rest[i]!
+    const fmt = extractGitLogFormatBody(arg)
+    if (fmt !== null) {
+      if (sub !== 'log' || !isSafeGitLogFormatValue(fmt)) { return null }
+    } else if (arg === '--format' || arg === '--pretty') {
+      const next = rest[i + 1]
+      if (sub !== 'log' || !next || !isSafeGitLogFormatValue(next.replace(/^t?format:/, ''))) {
+        return null
+      }
+      i += 1
+    }
   }
   if (sub === 'show') {
     // Never allow mixing `<rev>:<path>` blob specs with other positional revs or `--` pathspecs in `git show`.
@@ -208,7 +257,7 @@ export function parseStrictReadOnlyGitCommand(
       }
     }
   }
-  return { ...(targetDir ? { targetDir } : {}), ...(matchedRoot ? { matchedRoot, allowedRoots } : {}), sub, rest }
+  return out
 }
 
 /**
@@ -245,37 +294,6 @@ export function isStrictReadOnlyShellCommand(
   return parseStrictReadOnlyGitCommand(trimmed, options) !== null
 }
 
-/** Hardened `-c` overrides neutralizing repo-configured fsmonitor, hooks, pager, external diff, SSH, and submodule execution. */
-export function safeReadOnlyGitConfigPrefix(
-  platform: NodeJS.Platform = process.platform,
-  disableFilters: readonly string[] = []
-): string[] {
-  const nullHooksPath = platform === 'win32' ? 'NUL' : '/dev/null'
-  const base = [
-    '--no-pager',
-    '-c', 'core.fsmonitor=false',
-    '-c', `core.hooksPath=${nullHooksPath}`,
-    '-c', 'core.pager=cat',
-    '-c', 'core.sshCommand=false',
-    '-c', 'core.attributesFile=',
-    '-c', 'diff.external=',
-    '-c', 'protocol.ext.allow=never',
-    '-c', 'submodule.recurse=false',
-    '-c', 'status.submoduleSummary=false',
-    '--no-optional-locks'
-  ]
-  for (const name of disableFilters) {
-    if (SAFE_FILTER_NAME_RE.test(name)) {
-      base.push(
-        '-c', `filter.${name}.clean=`,
-        '-c', `filter.${name}.smudge=`,
-        '-c', `filter.${name}.process=`
-      )
-    }
-  }
-  return base
-}
-
 /**
  * Builds hardened direct `git` argv for ALL allowed read-only `git` commands (with or without `-C <dir>`),
  * neutralizing repo-configured execution hooks (`fsmonitor`, `hooksPath`, `pager`, `diff.external`, `textconv`,
@@ -291,45 +309,5 @@ export function buildSafeReadOnlyGitArgv(
   }
 ): string[] | null {
   const parsed = parseStrictReadOnlyGitCommand(command, { ...options, skipRepoConfigCheck: true })
-  if (!parsed) {
-    return null
-  }
-  const prefix = safeReadOnlyGitConfigPrefix(options?.platform ?? process.platform, options?.disableFilters)
-  const targetDir = parsed.targetDir ? (options?.resolvedTargetDir ?? parsed.targetDir) : undefined
-  const dirArgs = targetDir ? ['-C', targetDir] : []
-  const { sub, rest } = parsed
-
-  if (sub !== 'diff' && sub !== 'log' && sub !== 'show') {
-    return [...prefix, ...dirArgs, sub, ...rest]
-  }
-  const safeSubArgs = [sub, '--no-ext-diff', '--no-textconv', ...rest]
-  if (sub === 'show') {
-    if (rest.some((a) => a.includes(':'))) {
-      // Single vetted non-sensitive `<rev>:<path>` blob spec (Git forbids pathspecs on blob specs).
-      return [...prefix, ...dirArgs, ...safeSubArgs]
-    }
-    // Peel raw hex object IDs to `^{commit}` so a raw blob SHA (e.g. from `git ls-files -s`) cannot bypass negative pathspecs.
-    const ddIdx = rest.indexOf('--')
-    const peeled = rest.map((arg, idx) =>
-      (ddIdx === -1 || idx < ddIdx) && !arg.startsWith('-') && HEX_OBJECT_ID_RE.test(arg)
-        ? `${arg}^{commit}`
-        : arg
-    )
-    const showBase = [...prefix, ...dirArgs, sub, '--no-ext-diff', '--no-textconv', ...peeled]
-    if (ddIdx !== -1) {
-      return [...showBase, ...READONLY_GIT_NEGATIVE_PATHSPECS]
-    }
-    return [...showBase, '--', '.', ...READONLY_GIT_NEGATIVE_PATHSPECS]
-  }
-  if (rest.includes('--')) {
-    return [...prefix, ...dirArgs, ...safeSubArgs, ...READONLY_GIT_NEGATIVE_PATHSPECS]
-  }
-  if (sub === 'log') {
-    return [...prefix, ...dirArgs, ...safeSubArgs, '--', '.', ...READONLY_GIT_NEGATIVE_PATHSPECS]
-  }
-  const hasExplicitPathArg = rest.some((a) => !a.startsWith('-'))
-  if (hasExplicitPathArg) {
-    return [...prefix, ...dirArgs, ...safeSubArgs, '--', ...READONLY_GIT_NEGATIVE_PATHSPECS]
-  }
-  return [...prefix, ...dirArgs, ...safeSubArgs, '--', '.', ...READONLY_GIT_NEGATIVE_PATHSPECS]
+  return parsed ? buildSafeReadOnlyGitArgvFromParsed(parsed, options) : null
 }

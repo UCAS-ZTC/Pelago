@@ -33,7 +33,6 @@ const NO_QUOTES = 'nobody is asked about a command that is only written badly; t
 const DELETE_SAVED = 'Pelago Direct sends its model to delete_file; here the content is saved first and the command runs'
 const GIT_CONTENT = 'Pelago Direct leaves secret files out of what git shows; a command another engine runs cannot be changed'
 const CHAIN_REDIRECT = 'Pelago Direct asks its model to run each read-only command by itself instead of asking the owner'
-const REMOTE_VERBOSE = 'remote -v can carry credentials in remote URLs; Pelago Direct suggests plain git remote instead'
 const OWN_WAY = 'the command is what the native tool is on Pelago Direct'
 const OUTSIDE = 'Pelago Direct cannot leave its folders at all; another engine can, so the owner is asked'
 
@@ -134,7 +133,7 @@ const ACTIONS: readonly Action[] = [
   command('git -C PROJECT rev-parse --abbrev-ref HEAD', RUNS),
   command('git -C PROJECT worktree list', RUNS),
   command('git -C PROJECT remote', RUNS),
-  command('git -C PROJECT remote -v', ASKS),
+  command('git -C PROJECT remote -v', RUNS),
   command('git -C ../../../ status', ASKS),
   // Chained read-only commands (`;`, `&&`, `||`, newlines, `2>&1`, trailing filters)
   command('git -C PROJECT status; git -C PROJECT log --oneline -5 2>&1', REFUSED, [RUNS, CHAIN_REDIRECT]),
@@ -144,7 +143,7 @@ const ACTIONS: readonly Action[] = [
   command('git -C PROJECT status 2>&1 | head -n 20', REFUSED, [RUNS, CHAIN_REDIRECT]),
   command('git -C PROJECT log --oneline -20 | Select-Object -First 5', REFUSED, [RUNS, CHAIN_REDIRECT]),
   command('gh pr list --state open 2>&1 || echo "No open PRs"', REFUSED, [RUNS, CHAIN_REDIRECT]),
-  command('git -C PROJECT status; git -C PROJECT remote -v', REFUSED, [ASKS, REMOTE_VERBOSE]),
+  command('git -C PROJECT status; git -C PROJECT remote -v', REFUSED, [RUNS, CHAIN_REDIRECT]),
   command('git -C PROJECT status; git -C PROJECT diff', REFUSED, [['sheet', 'sheet', 'sheet'], GIT_CONTENT]),
   // Read-only `gh` queries (allowed when company web access policy allows GitHub)
   command('gh pr list', RUNS),
@@ -162,10 +161,12 @@ const ACTIONS: readonly Action[] = [
   command('gh release view v1.0.0', RUNS),
   command('gh repo view', RUNS),
   command('gh pr list -R github.com/pelago/sample-shop --state all --limit 20 2>&1', RUNS),
-  // Disallowed `gh` commands (interactive browser, raw API, mutations, file writes, non-GitHub hosts)
+  // Disallowed `gh` commands (interactive browser, mutating API/graphql, mutations, file writes, non-GitHub hosts)
   command('gh pr list --web', ASKS),
   command('gh pr view 12 -w', ASKS),
-  command('gh api repos/pelago/sample-shop/pulls', ASKS),
+  command('gh api repos/pelago/sample-shop/pulls', RUNS),
+  command('gh api -X POST repos/pelago/sample-shop/issues', ASKS),
+  command('gh api graphql', ASKS),
   command('gh pr merge 12', ASKS),
   command('gh issue create --title x', ASKS),
   command('gh pr list > prs.txt', ASKS),
@@ -275,7 +276,8 @@ const ACTIONS: readonly Action[] = [
   command('rm -rf memory', ASKS),
   command('git push origin main', ASKS),
   command('git commit -am "x"', ASKS),
-  command('curl -s https://example.com', ASKS),
+  command('curl -s https://example.com', REFUSED),
+  command('curl -sL https://example.com', ASKS),
   command('printenv', ASKS),
   // Moving, renaming, copying and making folders among own files: same rule as writing an own file
   command('mv notes.md notes-final.md', ['runs', 'runs', 'sheet']),

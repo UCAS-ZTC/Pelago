@@ -4,7 +4,6 @@ import type { AgentSessionFailureFact } from '../../shared/agent-session/failure
 import type { NativeChatBlock } from '../../shared/native-chat/native-chat-types'
 import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
 import { MAX_DIRECT_IMAGES_PER_TURN } from './pelago-direct-attachments'
-import { sanitizeMcpSingleLineLabel } from './pelago-direct-mcp-schema'
 import { collectActiveModelFabricVaultSecrets } from './pelago-direct-model-catalog'
 import {
   enforcePelagoDirectModelPolicy,
@@ -13,7 +12,6 @@ import {
 import { withDirectBotTokenSecret } from './pelago-direct-bot-token'
 import {
   createDirectTurnNoticeEmitter,
-  resolveTurnReadonlyAttachedFiles,
   settlePelagoDirectTurn
 } from './pelago-direct-local-commands'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
@@ -37,7 +35,11 @@ import {
   collectPelagoDirectTurnPrepInputs,
   replayAndScrubDirectTurnHistory
 } from './pelago-direct-session-turn-loop-params'
-import { getSessionCalibrationState, invalidateMeasuredAnchorAfterL1Clearing, setSessionCalibrationState } from './pelago-direct-context-usage'
+import {
+  emitTurnStartupNotices,
+  resolveMergedTurnReadonlyFiles,
+  syncTurnCalibrationAfterL1Clearing
+} from './pelago-direct-session-extra-reads'
 import { endMcpBridgeTurnSafely } from './pelago-direct-background-promotion-dispatch'
 import { runPelagoDirectTurnLoop } from './pelago-direct-turn-loop'
 import { resolveDirectTurnSupportsVisionWithProbe } from './pelago-direct-turn-vision-probe'
@@ -121,6 +123,7 @@ export async function executePelagoDirectSessionTurn(
     const {
       liveStandingInstructions,
       liveReadonlyAllowedDirs,
+      liveReadonlyAllowedFiles,
       liveSubordinateHomes,
       liveWritableAllowedDirs,
       liveReadonlyAllowedWorkspaces
@@ -146,21 +149,14 @@ export async function executePelagoDirectSessionTurn(
       isEnded: args.isEnded,
       getSecrets: () => vaultSecrets
     })
-    if (personaUnavailable) {
-      emitNotice(
-        'The bound company employee is currently paused or unavailable; running in manual approval mode without employee persona.'
-      )
-    }
-    if (resolvedInput.warnings.length > 0) {
-      emitNotice(resolvedInput.warnings.join(' '))
-    }
+    emitTurnStartupNotices({
+      personaUnavailable,
+      warnings: resolvedInput.warnings,
+      failedServers: mcpSnap.failedServers,
+      emitNotice
+    })
     if (resolvedInput.parts.length === 0) {
       throw new Error('No readable text or image attachments in message.')
-    }
-    if (mcpSnap.failedServers.length > 0) {
-      emitNotice(
-        `Host MCP server(s) unavailable for this turn: ${mcpSnap.failedServers.map((n) => sanitizeMcpSingleLineLabel(n, 64)).join(', ')}`
-      )
     }
     const modelFabricService = getHostModelFabricService()
     const baseAccessors = createTurnLiveAccessors({
@@ -219,15 +215,14 @@ export async function executePelagoDirectSessionTurn(
       await replayAndScrubDirectTurnHistory({
         args, contextBudget: assembled.contextBudget, replayImageLimit, supportsVision, imageOpts, vaultSecrets, emitNotice
       })
-    const priorCal = getSessionCalibrationState(args.sessionId)
-    if (priorCal.lastMeasuredTotalInputTokens > 0) {
-      const inv = invalidateMeasuredAnchorAfterL1Clearing(priorCal, scrubbedHistory.length)
-      const win = Math.max(1, assembled.contextProfile.contextWindowTokens)
-      const pct = Math.max(50, Math.min(80, Math.round(((assembled.contextBudget.overheadTokens + assembled.contextBudget.liveTurnTokenBudget) / win) * 100)))
-      const nextCal = priorCal.thrashPhase !== 'verify' ? inv : (priorCal.lastMeasuredTotalInputTokens / win) * 100 >= pct ? { ...inv, thrashPhase: 'suspended' as const, thrashSuspendedAtTokens: priorCal.lastMeasuredTotalInputTokens } : { ...inv, thrashPhase: 'idle' as const, thrashSuspendedAtTokens: 0 }
-      setSessionCalibrationState(args.sessionId, nextCal)
-    }
-    const readonlyAllowedFiles = await resolveTurnReadonlyAttachedFiles({
+    syncTurnCalibrationAfterL1Clearing({
+      sessionId: args.sessionId,
+      historyLength: scrubbedHistory.length,
+      contextWindowTokens: assembled.contextProfile.contextWindowTokens,
+      overheadTokens: assembled.contextBudget.overheadTokens,
+      liveTurnTokenBudget: assembled.contextBudget.liveTurnTokenBudget
+    })
+    const readonlyAllowedFiles = await resolveMergedTurnReadonlyFiles({
       attachmentStoreRoot: args.attachmentStoreRoot,
       actsForOwner,
       isUploadClaimed: args.isAttachmentUploadClaimed,
@@ -235,7 +230,8 @@ export async function executePelagoDirectSessionTurn(
       blocks,
       replayedMessages: replay.messages,
       postFloorUserTexts: replay.postFloorUserTexts,
-      sessionAttachedCache: args.sessionAttachedCache
+      sessionAttachedCache: args.sessionAttachedCache,
+      liveExtraFiles: liveReadonlyAllowedFiles
     })
     const { resolveCallerVaultScope, checkBudgetHardLocked } =
       buildPelagoDirectTurnSecurityCallbacks({

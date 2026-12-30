@@ -240,6 +240,8 @@ export class PelagoOrgStore {
   listMemoryProposals = (since: number) => proposalQ.listMemoryProposalRows(this.db, since)
   listOwnerProposals = (limit = 50) => proposalQ.listOwnerProposalRows(this.db, limit)
   listManagerProposals = () => proposalQ.listManagerProposalRows(this.db)
+  listApprovedExternalReadProposals = (sessionId: string) =>
+    proposalQ.listApprovedExternalReadProposalRows(this.db, sessionId)
   passProposalOn = (input: { proposalId: string; from: string; to: string | null; note: string | null }) =>
     this.write(() => proposalQ.passProposalOnRow(this.db, input))
 

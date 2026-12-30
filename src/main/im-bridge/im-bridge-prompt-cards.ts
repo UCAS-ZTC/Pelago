@@ -13,6 +13,7 @@ import {
 import { memoryNotesOf } from '../../shared/ztc-bots/pelago-memory-notes'
 import {
   pelagoApprovalRequestKind,
+  pelagoExternalReadGrant,
   pelagoSensitiveReadPath
 } from '../../shared/ztc-bots/pelago-approval-request-kind'
 import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanitizer'
@@ -66,12 +67,24 @@ export function buildGovernanceProposalCard(input: {
   const { proposal, secrets, resolvedBanner, desktopOnly, awaitingRetryNote } = input
   const copy = imCopy(input.locale)
   const actor = sanitizeImInlineText(scrubDirectToolText(proposal.actorBotName, secrets), 64)
-  const sensitiveRead =
-    pelagoApprovalRequestKind(proposal) === 'sensitive_read'
-      ? imSensitiveReadCopy(input.locale)
-      : null
+  const requestKind = pelagoApprovalRequestKind(proposal)
+  const sensitiveRead = requestKind === 'sensitive_read' ? imSensitiveReadCopy(input.locale) : null
+  const externalGrant = requestKind === 'external_read' ? pelagoExternalReadGrant(proposal) : null
+  const externalSummary = externalGrant
+    ? input.locale === 'zh-Hant'
+      ? externalGrant.kind === 'file'
+        ? `\u67e5\u770b\u6a94\u6848 ${externalGrant.path} \u7684\u5167\u5bb9\uff08\u53ea\u770b\u4e0d\u6539\uff09\uff0c\u672c\u6b21\u5c0d\u8a71\u5167\u4e0d\u518d\u554f\u3002`
+        : `\u67e5\u770b ${externalGrant.path} \u88e1\u7684\u5167\u5bb9\uff08\u53ea\u770b\u4e0d\u6539\uff09\uff0c\u672c\u6b21\u5c0d\u8a71\u5167\u4e0d\u518d\u554f\u3002`
+      : input.locale === 'en'
+        ? externalGrant.kind === 'file'
+          ? `View file ${externalGrant.path} (read-only), and won't ask again in this chat.`
+          : `View contents of ${externalGrant.path} (read-only), and won't ask again in this chat.`
+        : externalGrant.kind === 'file'
+          ? `\u770b\u6587\u4ef6 ${externalGrant.path} \u7684\u5185\u5bb9\uff08\u53ea\u770b\u4e0d\u6539\uff09\uff0c\u672c\u6b21\u5bf9\u8bdd\u5185\u4e0d\u518d\u95ee\u3002`
+          : `\u770b ${externalGrant.path} \u91cc\u7684\u5185\u5bb9\uff08\u53ea\u770b\u4e0d\u6539\uff09\uff0c\u672c\u6b21\u5bf9\u8bdd\u5185\u4e0d\u518d\u95ee\u3002`
+    : null
   // The stored reason of a protected read is fixed English; its warning line says the same.
-  const reason = proposal.reason && !sensitiveRead
+  const reason = proposal.reason && !sensitiveRead && !externalGrant
     ? sanitizeImInlineText(scrubDirectToolText(proposal.reason, secrets), 280)
     : ''
   let parsedPayload: Record<string, unknown> | null = null
@@ -88,6 +101,7 @@ export function buildGovernanceProposalCard(input: {
   const summary = sanitizeImInlineText(
     scrubDirectToolText(
       sensitiveRead?.summary(pelagoSensitiveReadPath(proposal)) ??
+        externalSummary ??
         // Why, in the employee's own words; the command itself stands below.
         (str('purpose') || proposal.summary),
       secrets
@@ -95,7 +109,8 @@ export function buildGovernanceProposalCard(input: {
     300
   )
   const isIrreversible =
-    parsedPayload?.irreversible === true || isPelagoIrreversibleGovernanceAction(proposal.action)
+    !externalGrant &&
+    (parsedPayload?.irreversible === true || isPelagoIrreversibleGovernanceAction(proposal.action))
   const isHumanApproval =
     input.isHumanApproval ??
     (proposal.action === 'pipeline.gate_approval' && str('pausedReason') !== 'gate_escalated')

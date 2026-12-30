@@ -5,10 +5,6 @@ import { randomUUID } from 'node:crypto'
 import { noteEngineToolCall, noteServerNotStarted } from '../bots/pelago-company-tools/pelago-company-tool-watch'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import { extractBrowserActionProposalFields } from '../pelago-direct/pelago-direct-browser-governance'
-import {
-  buildShellGovernanceProposal,
-  type ExecutionGovernanceDecision
-} from '../pelago-direct/pelago-direct-governance-policy'
 import type { PelagoDirectMcpToolMeta } from '../pelago-direct/pelago-direct-mcp-schema'
 import { PAUSED_EMPLOYEE_TOOL_REASON } from '../pelago-direct/pelago-direct-paused-employee'
 import {
@@ -33,6 +29,11 @@ import {
   type EmployeeActionRequest,
   type EmployeeActionResult
 } from './employee-action'
+import {
+  buildAskAsIsProposal,
+  describeAskAsIsAction,
+  resolveAskAsIsExternalReadGrant
+} from './employee-action-desk-ask-as-is'
 import { createEmployeeExternalReadTracker } from './employee-action-external-reads'
 import { checkVerdictPlaces } from './employee-action-places'
 import { createEmployeeActionRecord, type RecordedCall } from './employee-action-record'
@@ -61,42 +62,11 @@ const IN_CHAT: EmployeeActionAnswer = { kind: 'ask-in-chat' }
 const ALLOW: EmployeeActionAnswer = { kind: 'allow' }
 const refuse = (reason: string): EmployeeActionAnswer => ({ kind: 'refuse', reason })
 
-type Proposal = Extract<ExecutionGovernanceDecision, { mode: 'governance_proposal' }>
-
 const pending = (call: EmployeeToolCall) => ({
   callId: `employee-action:${randomUUID()}`,
   name: call.tool,
   argsJson: JSON.stringify(call.args)
 })
-
-/** A request the rules cannot judge, put to the owner in the words it came in. */
-function asItCame(
-  verdict: Extract<EmployeeActionVerdict, { answer: 'ask-as-is' }>,
-  engine: string
-): { call: EmployeeToolCall; decision: Proposal; server?: string } {
-  if (verdict.command !== undefined && verdict.command !== '') {
-    const call = { tool: 'run_shell', args: { command: verdict.command } }
-    const decision = buildShellGovernanceProposal(verdict.command, false, { onOtherEngine: true })
-    if (decision.mode === 'governance_proposal') {
-      return { call, decision }
-    }
-  }
-  const label = verdict.label.replace(/\s+/g, ' ').trim().slice(0, 160) || 'an action'
-  return {
-    call: { tool: label, args: verdict.detail ? { request: verdict.detail } : {} },
-    server: engine,
-    decision: {
-      mode: 'governance_proposal',
-      action: 'exec.mcp_tool',
-      targetId: `${engine}: ${label}`.slice(0, 120),
-      summary: `${engine}: ${label}`,
-      irreversible: true,
-      impactSummary:
-        'Pelago cannot tell for certain what this request does, so it cannot undo it either.',
-      preview: verdict.detail || label
-    }
-  }
-}
 
 export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): EmployeeActionDesk {
   const record = createEmployeeActionRecord(ports)
@@ -122,7 +92,8 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
     if (!bridge) {
       return IN_CHAT
     }
-    const { call, decision, server } = asItCame(verdict, request.engine)
+    const { call, decision, server } = buildAskAsIsProposal(verdict, request.engine)
+    const externalReadGrant = await resolveAskAsIsExternalReadGrant(verdict, request, ctx)
     const { waitNotice, request: sheet } = buildExecutionApprovalRequest({
       call: pending(call),
       parsedArgs: call.args,
@@ -151,7 +122,8 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
       precheckedA2a: null,
       browserFields: extractBrowserActionProposalFields('run_shell', {}, ctx.sessionId),
       diffPreview: undefined,
-      matterScope: null
+      matterScope: null,
+      externalReadGrant
     })
     const approval = await requestExecutionApprovalWithNotices({
       bridge,
@@ -249,7 +221,7 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
     const isMixed = answers.has('ask') && answers.has('ask-in-chat')
     if (asIs?.answer === 'ask-as-is' || !places.ok || isMixed) {
       return askAsIs(
-        asIs?.answer === 'ask-as-is' ? asIs : describe(request.action),
+        asIs?.answer === 'ask-as-is' ? asIs : describeAskAsIsAction(request.action),
         request,
         ctx,
         governancePolicy
@@ -294,23 +266,5 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
       record.ended(result)
     },
     ...(ports.readScope ? { readScope: ports.readScope } : {})
-  }
-}
-
-/** A request the rules would allow, but whose file is not where its name says. */
-function describe(
-  action: EmployeeActionRequest['action']
-): Extract<EmployeeActionVerdict, { answer: 'ask-as-is' }> {
-  const detail =
-    action.kind === 'command'
-      ? action.command
-      : 'paths' in action
-        ? action.paths.join('\n')
-        : JSON.stringify(action)
-  return {
-    answer: 'ask-as-is',
-    label: action.kind === 'command' ? action.command : `${action.kind} ${detail}`,
-    detail,
-    ...(action.kind === 'command' ? { command: action.command } : {})
   }
 }
