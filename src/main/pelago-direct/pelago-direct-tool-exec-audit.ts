@@ -20,6 +20,7 @@ import { isStrictReadOnlyShellCommand } from './pelago-direct-governance-policy'
 import { directFileAuditOp, isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import { isShortSleepCommand } from './pelago-cli-command-check'
 import { isPureCalculation } from './pelago-direct-pure-calculation'
+import { readOnlyPythonCommandOpens } from './pelago-direct-python-fs-check'
 import { isOwnAgentRead, isOwnCliRead } from './pelago-direct-own-cli-read'
 import {
   normalizeExecutionAuditGrant,
@@ -72,7 +73,7 @@ export type PreExecutionAuditState = {
   standingPermission?: StandingPermissionApproval
 }
 
-function isAuditSkippedShellCommand(command: string, ctx: DirectToolDispatchContext): boolean {
+function isAuditSkippedShellCommand(command: string, ctx: DirectToolDispatchContext, cwd?: string): boolean {
   return (
     !command ||
     isStrictReadOnlyShellCommand(command, ctx) ||
@@ -80,6 +81,7 @@ function isAuditSkippedShellCommand(command: string, ctx: DirectToolDispatchCont
     isOwnAgentRead(command, { ...ctx, canReadOwnAgentSession: resolveOwnAgentReadCheck(ctx) }) ||
     isShortSleepCommand(command) ||
     isPureCalculation(command) ||
+    readOnlyPythonCommandOpens(command, { ...ctx, cwd }) !== null ||
     isGovernedBotCommand(command, ctx) ||
     isSafeSingleStructuredWorkerCommand(command)
   )
@@ -128,7 +130,7 @@ export async function capturePreExecutionAuditState(
     const command = readDirectArgStr(parsedArgs, 'command')
     const cwd = readDirectArgStr(parsedArgs, 'cwd') || undefined
     const gitBefore = await bridge.capturePreGitCommit({ command, worktreeId: ctx.worktreeId, cwd })
-    const workspaceBefore = isAuditSkippedShellCommand(command, ctx)
+    const workspaceBefore = isAuditSkippedShellCommand(command, ctx, cwd)
       ? null
       : await captureWorkspaceFingerprint(ctx.launchDirectory).catch(() => null)
     return { approvedProposalId, ...standing, gitBefore, workspaceBefore }
@@ -281,7 +283,7 @@ export async function recordPostExecutionAudit(
         return
       }
     }
-    if (isAuditSkippedShellCommand(command, ctx)) {
+    if (isAuditSkippedShellCommand(command, ctx, readDirectArgStr(parsedArgs, 'cwd') || undefined)) {
       return
     }
     const workspaceAfter = pre.workspaceBefore

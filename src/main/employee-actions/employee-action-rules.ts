@@ -18,6 +18,7 @@ import { countingReason } from '../pelago-direct/pelago-direct-count-command'
 import { ownFileMove } from '../pelago-direct/pelago-direct-own-file-moves'
 import { ownFilesOfPatternDelete } from '../pelago-direct/pelago-direct-own-pattern-delete'
 import { isPureCalculation, nodeSumRedirectReason } from '../pelago-direct/pelago-direct-pure-calculation'
+import { readOnlyPythonCommandOpens } from '../pelago-direct/pelago-direct-python-fs-check'
 import { formatAllowedFoldersRefusal } from '../pelago-direct/pelago-direct-path-refusal'
 import type { DirectReadScope } from '../pelago-direct/pelago-direct-plain-read'
 import type { PelagoDirectPermissionMode } from '../pelago-direct/pelago-direct-tool-definitions'
@@ -221,8 +222,10 @@ function judgeCommand(
     pathInFolders(action.cwd, scope.launchDirectory ?? '', writableFolders(scope)) === null
   const shadowedCalc =
     Boolean(scope.extraShadowNames?.length) &&
-    isPureCalculation(command, scope.launchDirectory, action.cwd) &&
-    !isPureCalculation(command, scope.launchDirectory, action.cwd, scope.extraShadowNames)
+    ((isPureCalculation(command, scope.launchDirectory, action.cwd) &&
+      !isPureCalculation(command, scope.launchDirectory, action.cwd, scope.extraShadowNames)) ||
+      (readOnlyPythonCommandOpens(command, { ...scope, cwd: action.cwd, extraShadowNames: undefined }) !== null &&
+        readOnlyPythonCommandOpens(command, { ...scope, cwd: action.cwd }) === null))
   // The rules let git show files because Pelago Direct leaves the secret ones out; here nobody does.
   return command === '' || isElsewhere || showsFiles || shadowedCalc
     ? [asItIs]

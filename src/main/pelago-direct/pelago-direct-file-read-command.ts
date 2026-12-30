@@ -12,6 +12,7 @@ import { ownFileDeleteRedirect } from './pelago-direct-file-delete-command'
 import { isOwnCliRead } from './pelago-direct-own-cli-read'
 import { type DirectReadScope, isEmployeeHome } from './pelago-direct-plain-read'
 import { isPureCalculation, nodeSumRedirectReason } from './pelago-direct-pure-calculation'
+import { readOnlyPythonCommandOpens } from './pelago-direct-python-fs-check'
 import { splitReadOnlyChain, splitTrailingPlainFilters } from './pelago-direct-readonly-chain'
 import {
   isStrictReadOnlyShellCommand,
@@ -123,11 +124,16 @@ function safeGitRemoteWithoutVerbose(part: string, scope: PlainLookScope): strin
 }
 
 function isStandaloneReadPart(view: string, scope: PlainLookScope): boolean {
+  const trimmed = view.trim()
   return (
     isStrictReadOnlyShellCommand(view, scope) ||
     isOwnCliRead(view, scope) ||
     (scope.actsForOwner !== false &&
-      (isShortSleepCommand(view) || isPureCalculation(view, scope.launchDirectory)))
+      (isShortSleepCommand(view) ||
+        isPureCalculation(view, scope.launchDirectory) ||
+        readOnlyPythonCommandOpens(view, scope) !== null ||
+        /^get-location$/i.test(trimmed) ||
+        /^(?:python3?|py)(?:\.exe)?[ \t]+(?:--version|-V)$/i.test(trimmed)))
   )
 }
 

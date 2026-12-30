@@ -5,7 +5,10 @@ import { posix } from 'node:path'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import { isShortSleepCommand } from '../pelago-direct/pelago-cli-command-check'
+import { pathInFolders } from '../pelago-direct/pelago-direct-path-in-folders'
 import { isPureCalculation } from '../pelago-direct/pelago-direct-pure-calculation'
+import { readOnlyPythonCommandOpens } from '../pelago-direct/pelago-direct-python-fs-check'
+export { pathInFolders }
 import {
   isStrictModeNativeEquivalentCommand,
   matchGovernedCollabCommand
@@ -21,7 +24,6 @@ import {
 import { isOwnAgentRead, ownCliReadFiles } from '../pelago-direct/pelago-direct-own-cli-read'
 import {
   type DirectReadScope,
-  hasUnsafeWindowsSegment,
   isPlainEmployeeFile,
   isProtectedDirectRead,
   readableFolders
@@ -50,34 +52,10 @@ const ITEM_PROBES = new Set(['gi', 'get-item', 'test-path', 'resolve-path', 'sta
 const SHOWS = new Set(['cat', 'type', 'gc', 'get-content', 'head', 'tail', 'get-filehash', 'format-hex', 'wc'])
 const GOES = new Set(['cd', 'set-location'])
 
-function isAbsolute(path: string): boolean {
-  return path.startsWith('/') || /^[a-z]:\//i.test(path)
-}
-
 function within(path: string, folder: string): boolean {
   const root = posix.normalize(folder.trim().replaceAll('\\', '/')).replace(/\/+$/, '')
   const [a, b] = [path.toLowerCase(), root.toLowerCase()]
   return b !== '' && (a === b || a.startsWith(`${b}/`))
-}
-
-/** The full path a word names from `folder`, when it lies in a folder the employee may use; else null. */
-export function pathInFolders(
-  word: string,
-  folder: string,
-  folders: readonly string[]
-): string | null {
-  // `env:TOKEN`, `~/x`, `\\server\share`, `//server/share`, wildcards (`*`, `?`, `[...]`), trailing dots, reserved devices, and short names are unsafe.
-  if (
-    /^~|^[\\/]{2}|[*?[\]]/.test(word) ||
-    word.replace(/^[a-z]:(?=[\\/])/i, '').includes(':') ||
-    /(?:^|[\\/])\.\.(?:$|[\\/])/.test(word) ||
-    hasUnsafeWindowsSegment(word.replace(/^[a-z]:/i, '').replace(/[\\/]+$/, ''))
-  ) {
-    return null
-  }
-  const slashed = word.replaceAll('\\', '/')
-  const path = posix.normalize(isAbsolute(slashed) ? slashed : `${folder.replaceAll('\\', '/')}/${slashed}`)
-  return folders.some((entry) => within(path, entry)) ? path : null
 }
 
 /** Folders a look may name: the employee's own, the shared ones, and those below a manager. */
@@ -90,6 +68,8 @@ function lookFolders(scope: LookScope): string[] {
 export function showsFilesOfGit(command: string): boolean {
   return showsGitFileContents(command)
 }
+
+const PYTHON_VERSION_RE = /^(?:python3?|py)(?:\.exe)?[ \t]+(?:--version|-V)$/i
 
 /** One part of a look: the folder afterwards and the paths it opened. */
 function lookPart(
@@ -113,12 +93,20 @@ function lookPart(
     }
     return { folder, paths: [parsedGit.targetDir ?? folder] }
   }
+  const trimmedPart = part.trim()
   if (
-    (!/^git(?:\.exe)?(?:\s|$)/i.test(part.trim()) && isStrictReadOnlyShellCommand(part, { actsForOwner: true })) ||
+    (!/^git(?:\.exe)?(?:\s|$)/i.test(trimmedPart) && isStrictReadOnlyShellCommand(part, { actsForOwner: true })) ||
     isShortSleepCommand(part) ||
-    isPureCalculation(part, folder, undefined, scope.extraShadowNames)
+    isPureCalculation(part, folder, undefined, scope.extraShadowNames) ||
+    (scope.readOnlyMode == null && (/^get-location$/i.test(trimmedPart) || PYTHON_VERSION_RE.test(trimmedPart)))
   ) {
     return { folder, paths: [] }
+  }
+  if (scope.readOnlyMode == null) {
+    const pyOpens = readOnlyPythonCommandOpens(part, { ...scope, cwd: folder })
+    if (pyOpens !== null) {
+      return { folder, paths: pyOpens }
+    }
   }
   const tokens = tokenizeStrictSingleCommand(withReadableDrivePaths(part)) ?? []
   const [first, ...rest] = tokens
@@ -194,6 +182,12 @@ export function shellLook(command: string, cwd: string | undefined, scope: LookS
   }
   if (folder === null) {
     return null
+  }
+  if (scope.readOnlyMode == null) {
+    const pyOpens = readOnlyPythonCommandOpens(command, { ...scope, cwd: folder })
+    if (pyOpens !== null) {
+      return pyOpens
+    }
   }
   const parts = splitReadOnlyChain(command)
   if (!parts) {
