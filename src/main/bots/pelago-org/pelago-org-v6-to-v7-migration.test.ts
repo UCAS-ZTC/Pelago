@@ -61,10 +61,10 @@ describe('pelago-org.sqlite v6 -> v7 migration & legacy record compatibility', (
     ).toBeUndefined()
     checkV6.close()
 
-    // 2. Open with PelagoOrgStore (v8) -> transactional upgrade.
+    // 2. Open with PelagoOrgStore (latest schema) -> transactional upgrade.
     const store = PelagoOrgStore.open(dbPath)
     try {
-      expect(PELAGO_ORG_SCHEMA_VERSION).toBe(8)
+      expect(PELAGO_ORG_SCHEMA_VERSION).toBeGreaterThanOrEqual(8)
       expect(store.isReadOnly).toBe(false)
 
       // All v6 rows survived intact.
@@ -115,14 +115,14 @@ describe('pelago-org.sqlite v6 -> v7 migration & legacy record compatibility', (
       store.dispose()
     }
 
-    // 3. Verify PRAGMA user_version = 8 and zero foreign key violations.
+    // 3. Verify PRAGMA user_version = latest schema and zero foreign key violations.
     const verify = new SyncDatabase(dbPath)
-    expect(verify.pragma('user_version', { simple: true })).toBe(8)
+    expect(verify.pragma('user_version', { simple: true })).toBe(PELAGO_ORG_SCHEMA_VERSION)
     expect(verify.pragma('foreign_key_check')).toEqual([])
     verify.close()
   })
 
-  it('migrates an authentic v7 pelago-org.sqlite to v8 adding from_external_trigger and deferred events table', () => {
+  it('migrates an authentic v7 pelago-org.sqlite to latest adding from_external_trigger and deferred events table', () => {
     const dbPath = join(dir, 'pelago-org-v7.sqlite')
     const v7 = openWalDatabase({
       path: dbPath,
@@ -186,7 +186,7 @@ describe('pelago-org.sqlite v6 -> v7 migration & legacy record compatibility', (
       store.dispose()
     }
     const verify = new SyncDatabase(dbPath)
-    expect(verify.pragma('user_version', { simple: true })).toBe(8)
+    expect(verify.pragma('user_version', { simple: true })).toBe(PELAGO_ORG_SCHEMA_VERSION)
     expect(verify.pragma('foreign_key_check')).toEqual([])
     verify.close()
   })

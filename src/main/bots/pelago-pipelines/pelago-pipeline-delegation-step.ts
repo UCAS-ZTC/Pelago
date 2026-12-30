@@ -19,6 +19,7 @@ import { pipelineStepTimedOutText } from '../../../shared/ztc-bots/pelago-pipeli
 import { pipelineStepSource } from '../../../shared/ztc-bots/pelago-work-notice'
 import { hasForbiddenJsonKey } from '../../../shared/ztc-events/ztc-json-path-evaluator'
 import { stopChat } from '../../external-conversations/external-conversation-chat'
+import { clearPipelineQuestionsForSession } from '../pelago-org/pelago-delegation-question-session-state'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { startBotSession } from '../bot-chat-session'
@@ -150,6 +151,10 @@ export async function executeDelegationPipelineStep(args: {
     await syncLiveSessionTurnRouting(runtime, sessionId, sessionRoute)
 
     onAbort = () => {
+      clearPipelineQuestionsForSession(sessionId)
+      void runtime.pelagoOrg?.supervisor
+        ?.closePipelineQuestions(run.runId, 'canceled', 'pipeline_aborted')
+        .catch(() => undefined)
       runtime.pelagoPrCi?.untrackForSession(sessionId)
       void requireStructuredHost(runtime)
         .then((host) => stopChat(host, { sessionId }))
@@ -271,6 +276,10 @@ export async function executeDelegationPipelineStep(args: {
       stepExecId,
       vaultSecrets
     })
+    clearPipelineQuestionsForSession(boundSessionId)
+    if (sessionId !== boundSessionId) {
+      clearPipelineQuestionsForSession(sessionId)
+    }
     args.unregisterSession?.(boundSessionId)
     if (sessionId !== boundSessionId) {
       args.unregisterSession?.(sessionId)

@@ -29,6 +29,7 @@ import {
   stripServerOnlyReportResultKeys
 } from './pelago-delegation-turn-helpers'
 import { maybeAcceptDelegationWithReviewSkipGrant } from './pelago-delegation-review-skip'
+import { closeAndWithdrawDelegationQuestions } from './pelago-delegation-question-lifecycle'
 import {
   collectDelegationDeliverablesSnapshot,
   settleFailedSubordinateTurn
@@ -115,6 +116,7 @@ export async function reportPelagoDelegationLocked(
   }
   const skipped = await maybeAcceptDelegationWithReviewSkipGrant({ deps, record, summary: safeSummary, resultPayload, autoCaptured: false, deliverySessionId, allowedStatuses, now })
   if (skipped) {
+    await closeAndWithdrawDelegationQuestions(deps, skipped.delegationId, 'closed', 'delegation_settled', now)
     if (record.assigneeSessionId && input.callerSessionId === record.assigneeSessionId) { reportedMidTurnSessions.add(record.assigneeSessionId) }
     return skipped
   }
@@ -143,6 +145,7 @@ export async function reportPelagoDelegationLocked(
       `Delegation ${record.delegationId} is already in status "${record.status}" and cannot accept a new report.`
     )
   }
+  await closeAndWithdrawDelegationQuestions(deps, updated.delegationId, 'closed', 'delegation_settled', now)
   if (record.assigneeSessionId && input.callerSessionId === record.assigneeSessionId) {
     reportedMidTurnSessions.add(record.assigneeSessionId)
   }
@@ -267,6 +270,7 @@ export async function handleSubordinateTurnFinished(
   if (!captured) {
     return null
   }
+  await closeAndWithdrawDelegationQuestions(deps, captured.delegationId, 'closed', 'delegation_settled', now)
   if (captured.parentDelegationId) {
     await store.touchDelegationActivity(captured.parentDelegationId, now)
   }

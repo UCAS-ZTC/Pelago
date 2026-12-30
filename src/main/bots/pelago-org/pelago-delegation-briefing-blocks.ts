@@ -130,6 +130,13 @@ export function buildBriefingCardBlocks(args: {
   }
 
   const mdParts: string[] = []
+  const isActiveRoot =
+    root.status === 'assigned' || root.status === 'in_progress' || root.status === 'rejected'
+  if (isActiveRoot && root.liveProgress?.note) {
+    mdParts.push(
+      `${t('**Now**: ', '**当前进展**：', '**目前進展**：')}${clampBriefingText(scrub(root.liveProgress.note), 240)}`
+    )
+  }
   if (reworking && root.feedback?.trim()) {
     mdParts.push(
       `${t('**What to change**: ', '**修改意见**：', '**修改意見**：')}${clampBriefingText(note(root.feedback), 600)}`
@@ -156,12 +163,25 @@ export function buildBriefingCardBlocks(args: {
       const subName = escapeMdInline(
         scrub(botsById.get(child.assigneeBotId)?.name ?? child.assigneeBotId)
       )
-      const label = childStatusLabel(child.status, locale)
+      const label =
+        child.liveProgress?.source === 'waiting_answer'
+          ? t(
+              `Waiting for ${child.liveProgress.waitingOnName ?? 'you'}`,
+              `等${child.liveProgress.waitingOnName ?? '你'}回答`,
+              `等${child.liveProgress.waitingOnName ?? '你'}回答`
+            )
+          : childStatusLabel(child.status, locale)
+      const childNow =
+        (child.status === 'assigned' || child.status === 'in_progress' || child.status === 'rejected') &&
+        child.liveProgress?.note &&
+        child.liveProgress.source !== 'status'
+          ? ` — ${escapeMdInline(clampBriefingText(scrub(child.liveProgress.note), 80))}`
+          : ''
       const childCode = parseDelegationDeliverables(child.resultJson).codeDelivery
       const codeTag = childCode
         ? ` · \`${scrub(childCode.branch).replaceAll('`', "'")}\` (+${childCode.addedLines}/-${childCode.removedLines})`
         : ''
-      return `- **${subName}**（${label}）：${escapeMdInline(clampBriefingText(scrub(child.title), 80))}${codeTag}`
+      return `- **${subName}**（${label}）：${escapeMdInline(clampBriefingText(scrub(child.title), 80))}${childNow}${codeTag}`
     })
     if (descendants.length > 8) {
       childLines.push(

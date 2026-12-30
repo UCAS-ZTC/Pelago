@@ -27,6 +27,18 @@ export async function activatePelagoNeedsYouItem(args: {
   if (item.kind === 'restart-check') {
     return
   }
+  if (item.kind === 'delegation-question') {
+    const matchedBot = item.question.askerBotId
+      ? bots.find((b) => b.id === item.question.askerBotId)
+      : undefined
+    if (matchedBot) {
+      await openBotHomeTab(matchedBot).catch(() => false)
+      return
+    }
+    requestPelagoOrgRailNavigation({ tab: 'approvals', focus: 'delegations' })
+    onNavigateSection('org')
+    return
+  }
   if (item.kind === 'approval' || item.kind === 'delegation') {
     requestPelagoOrgRailNavigation({
       tab: 'approvals',

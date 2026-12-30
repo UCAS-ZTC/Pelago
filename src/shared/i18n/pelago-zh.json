@@ -7726,7 +7726,45 @@
         "modelWithTier": "{{model}}（{{tier}}）",
         "modelTierUpgraded": "从{{from}}升级到{{to}}",
         "showDeliverableFileTitle": "在文件夹里显示：{{path}}",
-        "mainModelLabel": "主模型："
+        "mainModelLabel": "主模型：",
+        "elapsed": {
+          "underOneMin": "不足 1 分钟",
+          "minutes": "{{count}} 分钟",
+          "hours": "{{hours}} 小时",
+          "hoursMinutes": "{{hours}} 小时 {{minutes}} 分钟"
+        },
+        "waiting": {
+          "ownerAnswer": "等你回答",
+          "personAnswer": "等 {{name}} 回答",
+          "personApproval": "等 {{name}} 审批",
+          "ownerApproval": "等你审批",
+          "subordinate": "等 {{name}} 处理"
+        },
+        "activity": {
+          "writingFile": "正在写 {{file}}",
+          "editingFiles": "正在修改文件",
+          "readingFile": "正在查看 {{file}}",
+          "inspectingFiles": "正在查看文件",
+          "runningChecks": "正在运行检查",
+          "checkingWeb": "正在查网页资料",
+          "assigningSubtasks": "正在分配子任务",
+          "reported": "已汇报，等待验收",
+          "accepted": "已完成并验收",
+          "working": "正在处理任务"
+        },
+        "question": {
+          "externalContentBadge": "含外部内容",
+          "inputPlaceholder": "输入你的回答，对方收到后会接着做…",
+          "inputLabel": "回答这个问题",
+          "sendButton": "回答",
+          "taskEndedToast": "这份活已经结束，回答未发送。",
+          "answeredToast": "已发送回答，员工会接着做。",
+          "employeeFallback": "员工",
+          "chatTitle": "有员工在等你回答",
+          "askedBy": "{{name}} 提问"
+        },
+        "chatCardsTitle": "从这里派出去的任务",
+        "chatCardsHeading": "这里派出去、正在进行的任务（{{count}}）"
       },
       "role": {
         "chief": "总助",
@@ -11214,7 +11252,10 @@
       "a2aDelegate": "派任务给外部团队",
       "approvalDecide": "审批下属的请求",
       "undoFileChange": "恢复文件到之前版本",
-      "runResult": "汇报定时任务结果"
+      "runResult": "汇报定时任务结果",
+      "delegationAsk": "就当前任务提问",
+      "delegationAnswer": "回答任务提问",
+      "delegationProgress": "记录任务进展"
     },
     "automatic": {
       "tabAll": "全部",

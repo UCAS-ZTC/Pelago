@@ -65,6 +65,9 @@ export const BUILTIN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[] = 
   { name: 'delegation_report', accessKind: 'collab', compactCategory: 'core', untrustedOutput: false },
   { name: 'run_result', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
   { name: 'delegation_escalate', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
+  { name: 'delegation_ask', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
+  { name: 'delegation_answer', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
+  { name: 'delegation_progress', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
   { name: 'delegation_action', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false, managerOnly: true },
   { name: 'approval_decide', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false, managerOnly: true },
   ...['approval_request', 'model_stop'].map(

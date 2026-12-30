@@ -27,6 +27,7 @@ import {
   wakeDelegationSuperior
 } from './pelago-delegation-wake'
 import { revokeMatterRequestGrantsForDelegation } from './pelago-matter-request-grants'
+import { closeAndWithdrawDelegationQuestions } from './pelago-delegation-question-lifecycle'
 
 /** Reads file paths modified in the subordinate's own structured session journal. */
 export async function collectDelegationSessionWrittenFiles(sessionId: string): Promise<string[]> {
@@ -155,6 +156,7 @@ export async function settleFailedSubordinateTurn(args: {
     return null
   }
   revokeMatterRequestGrantsForDelegation(failed.delegationId)
+  await closeAndWithdrawDelegationQuestions(deps, failed.delegationId, 'closed', 'delegation_failed', now)
   if (failed.parentDelegationId) {
     await store.touchDelegationActivity(failed.parentDelegationId, now)
   }

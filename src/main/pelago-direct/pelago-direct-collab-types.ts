@@ -111,6 +111,23 @@ export type PelagoDirectCollabServices = PelagoDirectExtraCollabServices & {
       limit?: number
     }
   ) => Promise<Record<string, unknown>>
+  askDelegationQuestion?: (
+    caller: PelagoDirectCollabCaller,
+    input: {
+      delegationId?: string
+      questionId?: string
+      question: string
+      options?: string[]
+    }
+  ) => Promise<Record<string, unknown>>
+  answerDelegationQuestion?: (
+    caller: PelagoDirectCollabCaller,
+    input: { questionId: string; text: string }
+  ) => Promise<Record<string, unknown>>
+  recordDelegationProgress?: (
+    caller: PelagoDirectCollabCaller,
+    input: { delegationId?: string; note: string }
+  ) => Promise<Record<string, unknown>>
   sendTeammateMessage?: (
     caller: PelagoDirectCollabCaller,
     input: {

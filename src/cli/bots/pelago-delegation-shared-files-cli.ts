@@ -30,14 +30,37 @@ export function parseDispatchSharedFilesFlag(
   return files
 }
 
-/** Formats one row of `pelago bot delegation list`, including attached shared reference files when present. */
+function formatCliElapsed(ms: number): string {
+  const mins = Math.max(0, Math.floor(ms / 60_000))
+  if (mins < 1) { return '<1m' }
+  if (mins < 60) { return `${mins}m` }
+  const hours = Math.floor(mins / 60)
+  const rem = mins % 60
+  return rem > 0 ? `${hours}h${rem}m` : `${hours}h`
+}
+
+/** Formats one row of `pelago bot delegation list`, including live progress, elapsed time, waiting target, and shared files. */
 export function formatCliDelegationListRow(item: PelagoDelegationRecord): string {
-  const base = `${item.delegationId} [${item.status}${item.autoCaptured ? ':auto' : ''}] ${item.title}  assignee=${item.assigneeBotId}${item.batchId ? ` batch=${item.batchId}` : ''}`
-  if (!item.sharedFiles || item.sharedFiles.length === 0) {
-    return base
+  const lp = item.liveProgress
+  const elapsed = formatCliElapsed(lp?.elapsedMs ?? Math.max(0, Date.now() - item.createdAt))
+  const parts = [
+    `${item.delegationId} [${item.status}${item.autoCaptured ? ':auto' : ''}] ${item.title}`,
+    `assignee=${item.assigneeBotId}`,
+    `elapsed=${elapsed}`
+  ]
+  if (lp?.note) {
+    parts.push(`now="${lp.note}"`)
   }
-  const filesText = item.sharedFiles.map((file) => file.path).join(', ')
-  return `${base}  files=${filesText}`
+  if (lp?.waitingOnName || lp?.waitingOnKind === 'owner_answer') {
+    parts.push(`waiting=${lp.waitingOnName ?? 'owner'}`)
+  }
+  if (item.batchId) {
+    parts.push(`batch=${item.batchId}`)
+  }
+  if (item.sharedFiles && item.sharedFiles.length > 0) {
+    parts.push(`files=${item.sharedFiles.map((file) => file.path).join(', ')}`)
+  }
+  return parts.join('  ')
 }
 
 /** Appends any unattached referenced-file note to CLI dispatch/reject output. */

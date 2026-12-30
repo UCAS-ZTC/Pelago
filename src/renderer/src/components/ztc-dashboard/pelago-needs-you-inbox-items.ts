@@ -30,7 +30,7 @@ import {
   extractExecutionProposalPreview,
   formatGovernanceRecordDisplay
 } from '../pelago-org/pelago-governance-format'
-import type { BotNeedsYouEntry, PelagoNeedsYouItem } from './pelago-needs-you-inbox-filter'
+import { buildDelegationQuestionInboxItems, type BotNeedsYouEntry, type PelagoNeedsYouItem } from './pelago-needs-you-inbox-filter'
 import {
   formatRestartCheckInboxSubtitle,
   formatRestartCheckInboxTitle
@@ -209,6 +209,8 @@ export function buildPelagoNeedsYouItems({
       record
     })
   }
+
+  out.push(...buildDelegationQuestionInboxItems(orgState?.pendingDelegationQuestions, botNameById, t))
 
   for (const del of orgState?.delegations ?? []) {
     if (!delegationNeedsOwner(del, now)) {

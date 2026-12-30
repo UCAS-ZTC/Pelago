@@ -11,9 +11,26 @@ import {
   type MatterRequestAsker
 } from '../bots/pelago-org/pelago-matter-request-ask'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import {
+  answerCollabDelegationQuestion,
+  askCollabDelegationQuestion,
+  recordCollabDelegationProgress
+} from './pelago-direct-collab-question-ops'
 import type { PelagoDirectCollabCaller } from './pelago-direct-collab-types'
 
 export type PelagoDirectExtraCollabServices = {
+  askDelegationQuestion?: (
+    caller: PelagoDirectCollabCaller,
+    input: { delegationId?: string; questionId?: string; question: string; options?: string[] }
+  ) => Promise<Record<string, unknown>>
+  answerDelegationQuestion?: (
+    caller: PelagoDirectCollabCaller,
+    input: { questionId: string; text: string }
+  ) => Promise<Record<string, unknown>>
+  recordDelegationProgress?: (
+    caller: PelagoDirectCollabCaller,
+    input: { delegationId?: string; note: string }
+  ) => Promise<Record<string, unknown>>
   requestMatterApproval?: (
     caller: PelagoDirectCollabCaller,
     input: Pick<MatterRequestAsker, 'signal' | 'onNotice'> & {
@@ -43,6 +60,12 @@ export function createPelagoDirectExtraCollabServices(
   requireVerifiedOwnerBot: RequireOwnerBotFn
 ): Required<PelagoDirectExtraCollabServices> {
   return {
+    askDelegationQuestion: async (caller, input) =>
+      askCollabDelegationQuestion(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input),
+    answerDelegationQuestion: async (caller, input) =>
+      answerCollabDelegationQuestion(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input),
+    recordDelegationProgress: async (caller, input) =>
+      recordCollabDelegationProgress(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input),
     requestMatterApproval: async (caller, { kind, what, why, signal, onNotice }) => {
       const bot = await requireVerifiedOwnerBot(runtime, caller, { allowPersonaDevTools: true })
       const text = await requestMatterApprovalForEmployee(

@@ -13,7 +13,7 @@ import { matchGovernedBotModelOrConfigureCommand } from './pelago-direct-bot-mod
 import { matchGovernedToolCommand } from './pelago-direct-engine-commands'
 import { isSafeLocalGitCommitCommand } from './pelago-direct-git-commit-command'
 import {
-  DELEGATION_ACCEPT_SPEC,
+  matchGovernedDelegationSubcommand,
   REPORT_SPEC
 } from './pelago-direct-delegation-report-specs'
 import {
@@ -56,21 +56,6 @@ const DISPATCH_SPEC: FlagSpec = {
     '--timeout-minutes',
     '--max-revisions'
   ]),
-  boolFlags: new Set(['--json'])
-}
-
-const DELEGATION_LIST_SPEC: FlagSpec = {
-  valueFlags: new Set(['--bot', '--batch']),
-  boolFlags: new Set(['--active', '--json'])
-}
-
-const DELEGATION_SHOW_SPEC: FlagSpec = {
-  valueFlags: new Set(['--id', '--delegation']),
-  boolFlags: new Set(['--json'])
-}
-
-const DELEGATION_MUTATE_SPEC: FlagSpec = {
-  valueFlags: new Set(['--id', '--delegation', '--feedback']),
   boolFlags: new Set(['--json'])
 }
 
@@ -141,14 +126,6 @@ const BOT_ITEM_SUB_SPECS: Readonly<
   comment: { spec: BOT_ITEM_COMMENT_SPEC, allowPositionalId: true },
   done: { spec: BOT_ITEM_DONE_SPEC, allowPositionalId: true },
   cancel: { spec: BOT_ITEM_CANCEL_SPEC, allowPositionalId: true }
-}
-
-const DELEGATION_SUB_SPECS: Readonly<Record<string, FlagSpec>> = {
-  list: DELEGATION_LIST_SPEC,
-  show: DELEGATION_SHOW_SPEC,
-  accept: DELEGATION_ACCEPT_SPEC,
-  reject: DELEGATION_MUTATE_SPEC,
-  cancel: DELEGATION_MUTATE_SPEC
 }
 
 function matchGovernedCommand(
@@ -232,15 +209,7 @@ export function matchGovernedTokens(
     return validateFlags(tokens, 4, entry.spec, true)
   }
   if (sub.text === 'delegation') {
-    const action = tokens[3]
-    if (!action || action.wasQuoted) {
-      return false
-    }
-    const spec = DELEGATION_SUB_SPECS[action.text]
-    if (!spec) {
-      return false
-    }
-    return validateFlags(tokens, 4, spec, true)
+    return matchGovernedDelegationSubcommand(tokens, BOT_ITEM_ID_PATTERN, validateFlags)
   }
   if (sub.text === 'artifact') {
     const action = tokens[3]

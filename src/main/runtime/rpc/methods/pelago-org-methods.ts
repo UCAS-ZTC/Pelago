@@ -20,6 +20,7 @@ import {
   hasPolicyInDepartmentLineage
 } from '../../../bots/pelago-org/pelago-department-policy-guard'
 import { decideAndApplyPelagoProposal } from '../../../bots/pelago-org/pelago-proposal-decision'
+import { enrichDelegationsWithLiveProgress } from '../../../bots/pelago-org/pelago-delegation-live-progress'
 import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import {
   sanitizeOrgStateAuditsForRestrictedCaller,
@@ -71,7 +72,8 @@ export const PELAGO_ORG_METHODS = [
         delegations,
         departments,
         groupMeta,
-        automationNeedsOwner
+        automationNeedsOwner,
+        pendingDelegationQuestions
       ] = await Promise.all([
         readZtcSharedDefaults(),
         context.runtime.pelagoOrg.listOwnerProposals(50),
@@ -83,8 +85,17 @@ export const PELAGO_ORG_METHODS = [
         }),
         context.runtime.pelagoOrg.listDepartments(),
         context.runtime.pelagoOrg.listGroupMeta(),
-        context.runtime.pelagoOrg.automationGuards?.listActiveNeedsOwner() ?? Promise.resolve([])
+        context.runtime.pelagoOrg.automationGuards?.listActiveNeedsOwner() ?? Promise.resolve([]),
+        context.runtime.pelagoOrg.listDelegationQuestions?.({
+          openOnly: true,
+          ownerOnly: true,
+          limit: 50
+        }) ?? Promise.resolve([])
       ])
+      const enrichedDelegations = await enrichDelegationsWithLiveProgress(
+        context.runtime,
+        delegations
+      ).catch(() => delegations)
       const isUntrustedCaller = !context.caller || Boolean(context.plugin)
       const isRestrictedCaller =
         isUntrustedCaller ||
@@ -124,8 +135,9 @@ export const PELAGO_ORG_METHODS = [
         managerApprovals: isRestrictedCaller ? [] : managerApprovals,
         pendingExternalCliAsks,
         automationNeedsOwner: isRestrictedCaller ? [] : automationNeedsOwner,
+        pendingDelegationQuestions: isRestrictedCaller ? [] : pendingDelegationQuestions,
         recentAudits: sanitizedAudits,
-        delegations,
+        delegations: enrichedDelegations,
         restartCheck: isRestrictedCaller ? null : getCachedPelagoRestartCheckReport(context.runtime)
       }
     }

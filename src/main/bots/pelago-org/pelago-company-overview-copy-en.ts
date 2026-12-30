@@ -46,7 +46,9 @@ export const COMPANY_OVERVIEW_COPY_EN: CompanyOverviewCopy = {
     modelUnavailable: 'temporarily unavailable',
     busyDelegationRef: 'delegation {{id}}',
     busyWorking: 'working on a task',
-    companyBudgetScope: 'Company'
+    companyBudgetScope: 'Company',
+    ownerWaitTarget: 'you',
+    waitingOnName: 'waiting on {{name}}'
   },
   toolProblems: {
     unreachable: 'cannot connect',

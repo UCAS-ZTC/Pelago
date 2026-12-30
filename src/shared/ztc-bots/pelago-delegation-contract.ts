@@ -16,6 +16,7 @@ import {
 } from './pelago-model-registry-schema'
 import type { BotAgent } from '../bots/bot-agent-ids'
 import { PELAGO_ARTIFACT_ID_PATTERN } from './pelago-verified-artifact-contract'
+import type { PelagoDelegationLiveProgress } from './pelago-delegation-question-contract'
 
 export const PELAGO_DELEGATION_STATUSES = [
   'assigned',
@@ -145,6 +146,10 @@ export type PelagoDelegationRecord = {
   sharedFilesCleanedAt?: number | null
   skippedSharedFiles?: PelagoDelegationSkippedSharedFile[]
   interimNotifiedRevision?: number | null
+  progressNote?: string | null
+  progressUpdatedAt?: number | null
+  waitingPausedMs?: number
+  liveProgress?: PelagoDelegationLiveProgress | null
 }
 
 export const PelagoDelegationDispatchParams = lazyZodSchema(() =>

@@ -142,6 +142,19 @@ const SAMPLES: Readonly<Record<string, ParitySample>> = {
     nativeArgs: {},
     cliCommand: () => 'pelago bot delegation list --json'
   },
+  delegation_ask: {
+    nativeArgs: { question: 'Include tax in the total?', options: ['Yes', 'No'] },
+    cliCommand: () =>
+      'pelago bot delegation ask --question "Include tax in the total?" --option Yes --option No'
+  },
+  delegation_answer: {
+    nativeArgs: { question_id: 'Q-1', text: 'Yes, include tax.' },
+    cliCommand: () => 'pelago bot delegation answer Q-1 --text "Yes, include tax."'
+  },
+  delegation_progress: {
+    nativeArgs: { note: 'Drafting section 2 of the report' },
+    cliCommand: () => 'pelago bot delegation progress --note "Drafting section 2 of the report"'
+  },
   approval_decide: {
     nativeArgs: { id: 'P-1', decision: 'approve' },
     cliCommand: () => 'pelago bot approval decide --id P-1 --decision approve'

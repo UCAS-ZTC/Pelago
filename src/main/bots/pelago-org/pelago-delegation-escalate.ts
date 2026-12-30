@@ -9,6 +9,7 @@ import {
   markDelegationReadExternalContent
 } from '../../pelago-direct/pelago-direct-turn-external-reads'
 import { buildPelagoEscalationPrompt } from './pelago-delegation-prompts'
+import { closeAndWithdrawDelegationQuestions } from './pelago-delegation-question-lifecycle'
 import { targetReportsToSuperiorBot } from './pelago-delegation-batch-interim-prompt'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import {
@@ -76,6 +77,13 @@ export async function escalatePelagoDelegation(
         )
       }
       updated = transitioned
+      await closeAndWithdrawDelegationQuestions(
+        deps,
+        updated.delegationId,
+        'closed',
+        'delegation_escalated',
+        now
+      )
     }
     if (updated.parentDelegationId) {
       await store.touchDelegationActivity(updated.parentDelegationId, now)

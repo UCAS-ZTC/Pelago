@@ -42,6 +42,13 @@ import {
   buildPelagoSuperiorWakePrompt,
   type PelagoSuperiorWakeKind
 } from './pelago-delegation-prompts'
+import {
+  buildAssigneeReplyPrompt,
+  buildDelegationAnswerPrompt,
+  buildDelegationQuestionPrompt,
+  buildIssuerCheckInPrompt
+} from './pelago-delegation-question-prompts'
+import type { PelagoDelegationQuestionRecord } from '../../../shared/ztc-bots/pelago-delegation-question-contract'
 
 const REPORT = '我是工程中心成员，本次为纯只读复测。\n\n- 未修改任何文件\n- 见 `log.txt`'
 const lead = { id: 'lead', name: '幕僚长', org: { title: 'Chief of Staff' } } as unknown as Bot
@@ -209,6 +216,82 @@ describe('work from above', () => {
       'work-question',
       '缺少权限'
     ])
+  })
+
+  it('classifies delegation question, answer, issuer check-in, and assignee reply as work notices without IDs', () => {
+    const sampleQ: PelagoDelegationQuestionRecord = {
+      questionId: 'Q-1122334455667788',
+      direction: 'upward',
+      sourceKind: 'delegation',
+      delegationId: 'D-262f74baa8bf4377',
+      pipelineRunId: null,
+      pipelineStepId: null,
+      taskTitle: '第三轮复测：单成员部门路由',
+      askerBotId: 'ops',
+      askerSessionId: 'sess-ops',
+      questionText: '报价是否含税？',
+      questionNorm: '报价是否含税',
+      options: ['含税', '不含税'],
+      readExternalContent: false,
+      currentTargetBotId: 'lead',
+      currentTargetSessionId: 'sess-lead',
+      currentDelegationId: 'D-262f74baa8bf4377',
+      originOwnerSessionId: null,
+      hopChain: [],
+      targetAssignedAt: 1,
+      ownerNotifiedAt: null,
+      status: 'open',
+      answerText: null,
+      answeredByBotId: null,
+      answeredAt: null,
+      answerReadExternalContent: false,
+      closeReason: null,
+      createdAt: 1,
+      updatedAt: 1
+    }
+    const qRow = shown(
+      buildDelegationQuestionPrompt({
+        question: sampleQ,
+        askerName: '系统控制专员',
+        targetAgent: 'codex',
+        hasSuperior: true
+      })
+    )
+    expect([qRow.names, qRow.heading]).toEqual([['系统控制专员'], 'work-question'])
+    expect(qRow.text).toBe('**第三轮复测：单成员部门路由**\n\n报价是否含税？')
+    expect(qRow.text).not.toMatch(/Q-112233|D-262f|pelago bot|delegation_answer/)
+
+    const aRow = shown(
+      buildDelegationAnswerPrompt({
+        question: sampleQ,
+        answererLabel: '幕僚长',
+        answerText: '按含税报价处理。',
+        tainted: false
+      })
+    )
+    expect([aRow.names, aRow.heading]).toEqual([['幕僚长'], 'work-result'])
+    expect(aRow.text).toBe('**第三轮复测：单成员部门路由**\n\n按含税报价处理。')
+
+    const cRow = shown(
+      buildIssuerCheckInPrompt({
+        question: sampleQ,
+        issuerLabel: '幕僚长',
+        assigneeAgent: 'pelago-direct'
+      })
+    )
+    expect([cRow.names, cRow.heading]).toEqual([['幕僚长'], 'work-question'])
+    expect(cRow.text).toBe('**第三轮复测：单成员部门路由**\n\n报价是否含税？')
+
+    const rRow = shown(
+      buildAssigneeReplyPrompt({
+        question: sampleQ,
+        assigneeName: '系统控制专员',
+        replyText: '已经完成前两步。',
+        tainted: false
+      })
+    )
+    expect([rRow.names, rRow.heading]).toEqual([['系统控制专员'], 'work-result'])
+    expect(rRow.text).toBe('**第三轮复测：单成员部门路由**\n\n已经完成前两步。')
   })
 })
 

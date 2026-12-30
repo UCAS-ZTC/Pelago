@@ -31,6 +31,7 @@ import {
   rollupSubtreeDeliverables,
   summarizeArtifactVerifications
 } from './pelago-delegation-rollup'
+import { computeDelegationLiveProgress } from './pelago-delegation-live-progress'
 import type { PelagoOrgRemote } from './pelago-org-ops'
 
 const briefingCardLocks = new Map<string, Promise<void>>()
@@ -207,16 +208,40 @@ export async function syncOwnerDelegationBriefingCard(
       await deps.removeCard?.(freshRoot.assigneeBotId, cardId).catch(() => undefined)
       return
     }
-    const [descendants, vaultSecrets] = await Promise.all([
+    const [descendants, vaultSecrets, openQuestions] = await Promise.all([
       collectDescendantDelegations(deps.store, freshRoot.delegationId),
-      deps.collectVaultSecrets ? deps.collectVaultSecrets().catch(() => []) : Promise.resolve([])
+      deps.collectVaultSecrets ? deps.collectVaultSecrets().catch(() => []) : Promise.resolve([]),
+      deps.store.listDelegationQuestions
+        ? deps.store
+            .listDelegationQuestions({ openOnly: true, direction: 'upward', limit: 100 })
+            .catch(() => [])
+        : Promise.resolve([])
     ])
+    const botNameById = new Map(liveBots.map((bot) => [bot.id, bot.name]))
+    const qByDel = new Map(
+      openQuestions.filter((q) => Boolean(q.delegationId)).map((q) => [q.delegationId!, q])
+    )
+    const now = Date.now()
+    const scrub = (s: string) => scrubDirectToolText(s, vaultSecrets)
+    const withProgress = (entry: PelagoDelegationRecord): PelagoDelegationRecord => ({
+      ...entry,
+      liveProgress: computeDelegationLiveProgress({
+        delegation: entry,
+        botNameById,
+        openUpwardQuestion: qByDel.get(entry.delegationId) ?? null,
+        openChildren: descendants.filter((c) => c.parentDelegationId === entry.delegationId),
+        scrub,
+        now
+      })
+    })
+    const enrichedRoot = withProgress(freshRoot)
+    const enrichedDescendants = descendants.map(withProgress)
     const resolvedLocale = resolveBriefingLocale(
       resolveActiveOrgPreambleLocale(deps.readUiLanguage?.() ?? deps.uiLanguage ?? undefined)
     )
     const payload = await buildBriefingCardInput(
-      freshRoot,
-      descendants,
+      enrichedRoot,
+      enrichedDescendants,
       botsById,
       resolvedLocale,
       vaultSecrets,

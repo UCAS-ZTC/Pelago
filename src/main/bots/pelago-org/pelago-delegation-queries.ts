@@ -12,6 +12,7 @@ import {
   hasPendingBatchSettlementRow
 } from './pelago-delegation-batch-queries'
 import { hasPendingBatchInterimCandidatesRow } from './pelago-delegation-shared-files-queries'
+import { hasOpenEmployeeTargetedQuestionsRow } from './pelago-delegation-question-queries'
 import type { PelagoDelegationCreateInput, PelagoDelegationUpdatePatch } from './pelago-org-store'
 
 export function createDelegationRow(
@@ -102,7 +103,7 @@ export function updateDelegationRow(
       `UPDATE pelago_delegations SET
          assignee_session_id = ?, status = ?, auto_captured = ?, revision_count = ?,
          stall_notified_at = ?, summary = ?, result_json = ?, last_error = ?, feedback = ?,
-         routing_json = ?, revision_history_json = ?, review_watch_json = ?, shared_files_json = ?, shared_files_cleaned_at = ?, interim_notified_revision = ?, last_activity_at = ?, updated_at = ?, settled_at = ?, revision_started_at = ?
+         routing_json = ?, revision_history_json = ?, review_watch_json = ?, shared_files_json = ?, shared_files_cleaned_at = ?, interim_notified_revision = ?, last_activity_at = ?, updated_at = ?, settled_at = ?, revision_started_at = ?, progress_note = ?, progress_updated_at = ?, waiting_paused_ms = ?
        WHERE delegation_id = ?${casClause}`
     )
     .run(
@@ -127,6 +128,11 @@ export function updateDelegationRow(
       patch.revisionStartedAt !== undefined
         ? patch.revisionStartedAt
         : (current.revisionStartedAt ?? null),
+      patch.progressNote !== undefined ? patch.progressNote : (current.progressNote ?? null),
+      patch.progressUpdatedAt !== undefined
+        ? patch.progressUpdatedAt
+        : (current.progressUpdatedAt ?? null),
+      patch.waitingPausedMs !== undefined ? patch.waitingPausedMs : (current.waitingPausedMs ?? 0),
       delegationId,
       ...(expectedStatuses ?? [])
     )
@@ -222,7 +228,8 @@ export function hasSweepableDelegationsRow(db: SyncDatabase, now?: number): bool
     Boolean(row) ||
     hasSubmittedReviewCandidatesRow(db) ||
     hasPendingBatchInterimCandidatesRow(db) ||
-    hasPendingBatchSettlementRow(db, now)
+    hasPendingBatchSettlementRow(db, now) ||
+    hasOpenEmployeeTargetedQuestionsRow(db)
   )
 }
 

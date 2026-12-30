@@ -63,9 +63,10 @@ import * as proposalQ from './pelago-proposal-queries'
 import * as standingQ from './pelago-standing-permission-queries'
 import * as autoGuardQ from './pelago-automation-guard-queries'
 import * as deferredEventsQ from './pelago-automation-deferred-events-queries'
+import * as questionQ from './pelago-delegation-question-queries'
 import { runPelagoOrgMigrations } from './pelago-org-migrations'
 
-export const PELAGO_ORG_SCHEMA_VERSION = 8
+export const PELAGO_ORG_SCHEMA_VERSION = 9
 export const PELAGO_ORG_WRITE_FLOOR = 5
 
 const ORG_PRUNE_EVERY_WRITES = 100
@@ -108,7 +109,11 @@ export class PelagoOrgStore {
     return this.write(() => {
       this.writesSincePrune = 0
       this.lastPrunedAt = now
-      return runInWalTransaction(this.db, () => prunePelagoOrgRetentionRows(this.db, now))
+      return runInWalTransaction(this.db, () => {
+        const res = prunePelagoOrgRetentionRows(this.db, now)
+        questionQ.pruneDelegationQuestionRetentionRows(this.db, now - 90 * 24 * 60 * 60 * 1_000)
+        return res
+      })
     })
   }
 
@@ -272,4 +277,21 @@ export class PelagoOrgStore {
     deferredEventsQ.listPendingDeferredAutomationEventRows(this.db, automationId)
   markDeferredAutomationEventReplayed = (id: number, now = Date.now()) =>
     this.write(() => deferredEventsQ.markDeferredAutomationEventReplayedRow(this.db, id, now))
+  createDelegationQuestion = (input: questionQ.PelagoDelegationQuestionCreateInput, now = Date.now()) =>
+    this.write(() => { const created = questionQ.createDelegationQuestionRow(this.db, input, now); this.maybePruneRetention(now); return created })
+  getDelegationQuestion = (questionId: string) => questionQ.getDelegationQuestionRow(this.db, questionId)
+  updateDelegationQuestion = (
+    questionId: string, patch: questionQ.PelagoDelegationQuestionUpdatePatch, now = Date.now(),
+    expected?: readonly ('open' | 'answered' | 'canceled' | 'closed')[]
+  ) => this.write(() => questionQ.updateDelegationQuestionRow(this.db, questionId, patch, now, expected))
+  listDelegationQuestions = (filter?: questionQ.PelagoDelegationQuestionListFilter) =>
+    questionQ.listDelegationQuestionsRow(this.db, filter)
+  hasOpenQuestionForDelegation = (delegationId: string, direction?: 'upward' | 'downward') =>
+    questionQ.hasOpenQuestionForDelegationRow(this.db, delegationId, direction)
+  hasOpenQuestionForSession = (sessionId: string, direction?: 'upward' | 'downward') =>
+    questionQ.hasOpenQuestionForSessionRow(this.db, sessionId, direction)
+  closeOpenQuestionsForDelegation = (delegationId: string, status: 'canceled' | 'closed', closeReason: string, now = Date.now()) =>
+    this.write(() => questionQ.closeOpenQuestionsForDelegationRow(this.db, delegationId, status, closeReason, now))
+  closeOpenQuestionsForPipelineRun = (pipelineRunId: string, status: 'canceled' | 'closed', closeReason: string, now = Date.now()) =>
+    this.write(() => questionQ.closeOpenQuestionsForPipelineRunRow(this.db, pipelineRunId, status, closeReason, now))
 }

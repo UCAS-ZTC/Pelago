@@ -4077,7 +4077,45 @@
         "modelWithTier": "{{model}} ({{tier}})",
         "modelTierUpgraded": "upgraded from {{from}} to {{to}}",
         "showDeliverableFileTitle": "Show in folder: {{path}}",
-        "mainModelLabel": "Main model: "
+        "mainModelLabel": "Main model: ",
+        "elapsed": {
+          "underOneMin": "under 1 min",
+          "minutes": "{{count}} min",
+          "hours": "{{hours}}h",
+          "hoursMinutes": "{{hours}}h {{minutes}}m"
+        },
+        "waiting": {
+          "ownerAnswer": "Waiting for your answer",
+          "personAnswer": "Waiting for {{name}} to answer",
+          "personApproval": "Waiting for {{name}} to approve",
+          "ownerApproval": "Waiting for your approval",
+          "subordinate": "Waiting on {{name}}"
+        },
+        "activity": {
+          "writingFile": "Writing {{file}}",
+          "editingFiles": "Editing files",
+          "readingFile": "Reading {{file}}",
+          "inspectingFiles": "Inspecting files",
+          "runningChecks": "Running checks",
+          "checkingWeb": "Checking web sources",
+          "assigningSubtasks": "Assigning subtasks",
+          "reported": "Reported, waiting for review",
+          "accepted": "Completed and accepted",
+          "working": "Working on task"
+        },
+        "question": {
+          "externalContentBadge": "Includes external content",
+          "inputPlaceholder": "Type your answer so they can continue…",
+          "inputLabel": "Answer this question",
+          "sendButton": "Answer",
+          "taskEndedToast": "This task has already ended, so the answer was not sent.",
+          "answeredToast": "Answer sent. The employee will continue the task.",
+          "employeeFallback": "Employee",
+          "chatTitle": "Question waiting for your answer",
+          "askedBy": "{{name}} asks"
+        },
+        "chatCardsTitle": "Tasks handed out from this chat",
+        "chatCardsHeading": "In progress from this chat ({{count}})"
       },
       "role": {
         "chief": "Chief",
@@ -4108,7 +4146,7 @@
         "awaitingOwnerSub": "{{count}} for you",
         "awaitingOwnerShort": "{{count}} awaiting your review",
         "awaitingReviewShort": "{{count}} awaiting review",
-        "barAriaWithReview": "{{name}}: {{accepted}} accepted, {{submitted}} awaiting review, {{active}} active, {{stalled}} stalled, {{failed}} failed"
+        "barAriaWithReview": "{{name}}: {{accepted}} accepted, {{submitted}} awaiting review, {{active}} active, {{stalled}} without progress, {{failed}} failed"
       }
     },
     "shared": {
@@ -7565,7 +7603,10 @@
       "a2aDelegate": "Assign a task to an outside team",
       "approvalDecide": "Answer an approval request",
       "undoFileChange": "Restore an earlier file",
-      "runResult": "Report scheduled run outcome"
+      "runResult": "Report scheduled run outcome",
+      "delegationAsk": "Ask a question on the task",
+      "delegationAnswer": "Answer a task question",
+      "delegationProgress": "Note task progress"
     },
     "automatic": {
       "tabAll": "All",

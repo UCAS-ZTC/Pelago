@@ -1,6 +1,7 @@
 // CLI command specs for Pelago governance (shared-soul, shared-defaults, org, configure) and delegations.
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import type { CommandSpec } from '../discovery/command-spec'
+import { PELAGO_ORG_QUESTION_SPECS } from './pelago-org-questions'
 
 export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
   {
@@ -293,5 +294,6 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
     summary: 'Cancel an active delegation',
     usage: 'pelago bot delegation cancel --id <D-xxx> [--feedback <str> | --feedback-file <path>] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'id', 'feedback', 'feedback-file']
-  }
+  },
+  ...PELAGO_ORG_QUESTION_SPECS
 ]

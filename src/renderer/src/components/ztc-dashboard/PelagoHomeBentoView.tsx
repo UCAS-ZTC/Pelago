@@ -173,8 +173,10 @@ export function PelagoHomeBentoView(props: {
   )
   const restartCheckCount = (orgState?.restartCheck?.findings.length ?? 0) > 0 ? 1 : 0
   const automationNeedsOwnerCount = orgState?.automationNeedsOwner?.length ?? 0
+  const pendingDelegationQuestionCount = orgState?.pendingDelegationQuestions?.length ?? 0
   const totalNeedsYouCount =
     pendingProposalCount +
+    pendingDelegationQuestionCount +
     attentionDelegationCount +
     hostAccessRequestCount +
     botNeedsYouCount +

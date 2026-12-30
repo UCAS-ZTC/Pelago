@@ -52,7 +52,7 @@ function formatDelegationBucketLines(
       id: d.delegationId
     }
     return d.detail
-      ? fillOverviewCopy(copy.itemLineWithDetail, { ...base, detail: clipOverviewText(d.detail, 40) })
+      ? fillOverviewCopy(copy.itemLineWithDetail, { ...base, detail: clipOverviewText(d.detail, 90) })
       : fillOverviewCopy(copy.itemLine, base)
   })
   const remaining = bucket.total - shown.length

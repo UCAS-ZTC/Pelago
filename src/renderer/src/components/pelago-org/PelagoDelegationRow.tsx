@@ -16,6 +16,11 @@ import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified
 import { PelagoDelegationReport } from './PelagoDelegationReport'
 import { PelagoDelegationReworkButton } from './PelagoDelegationReworkButton'
 import {
+  formatDelegationElapsed,
+  formatDelegationNowDoing,
+  formatDelegationWaitingLabel
+} from './pelago-delegation-progress-format'
+import {
   canAcceptDelegation,
   canSendBackDelegation,
   type PelagoDelegationAction
@@ -106,6 +111,13 @@ export function PelagoDelegationRow({
     item.status === 'escalated' ||
     item.status === 'failed'
   const isDismissClose = item.status === 'failed' || item.status === 'escalated'
+  const isActive =
+    item.status === 'assigned' || item.status === 'in_progress' || item.status === 'rejected'
+  const waitingLabel = isActive ? formatDelegationWaitingLabel(item.liveProgress, t) : null
+  const nowDoing = isActive ? formatDelegationNowDoing(item, t) : null
+  const elapsedLabel = isActive
+    ? formatDelegationElapsed(item.liveProgress?.elapsedMs, t)
+    : ''
   const notifyLabel =
     item.notifyPolicy === 'fail_fast_cancel'
       ? t('ztc.org.delegation.notifyPolicies.fail_fast_cancel', 'Cancel all if one fails')
@@ -128,6 +140,11 @@ export function PelagoDelegationRow({
           <Badge variant={statusVariant(item.status)} className="max-w-full">
             <span className="truncate">{labelDelegationStatus(item.status, t)}</span>
           </Badge>
+          {waitingLabel ? (
+            <Badge variant="warning" className="max-w-full">
+              <span className="truncate">{waitingLabel}</span>
+            </Badge>
+          ) : null}
           {item.autoCaptured ? (
             <Badge variant="outline" className="max-w-full">
               <span className="truncate">
@@ -226,10 +243,17 @@ export function PelagoDelegationRow({
 
       <div className="min-w-0 break-words text-2xs text-muted-foreground">
         {issuerName} → {assigneeName}
+        {elapsedLabel ? ` · ${elapsedLabel}` : ''}
         {item.grantScopes.length > 0
           ? ` · ${t('ztc.org.delegation.grantsLabel', 'Scoped Grants')}: ${item.grantScopes.map((s) => labelGrant(s, t)).join(', ')}`
           : ''}
       </div>
+
+      {nowDoing ? (
+        <p className="line-clamp-2 min-w-0 break-words text-2xs text-foreground/85">
+          {nowDoing}
+        </p>
+      ) : null}
 
       <PelagoDelegationReport
         item={item}

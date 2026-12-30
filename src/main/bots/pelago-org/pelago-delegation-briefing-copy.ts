@@ -47,6 +47,18 @@ export function childStatusLabel(status: PelagoDelegationStatus, locale: Briefin
   return pickBriefingText(locale, en, zh, zhHant)
 }
 
+function formatBriefingElapsed(ms: number | undefined, locale: BriefingLocale): string {
+  if (ms === undefined || !Number.isFinite(ms)) { return '' }
+  const mins = Math.max(0, Math.floor(ms / 60_000))
+  if (mins < 1) { return pickBriefingText(locale, '<1m', '不足 1 分钟', '不足 1 分鐘') }
+  if (mins < 60) { return pickBriefingText(locale, `${mins}m`, `${mins} 分钟`, `${mins} 分鐘`) }
+  const h = Math.floor(mins / 60)
+  const m = mins % 60
+  return m > 0
+    ? pickBriefingText(locale, `${h}h ${m}m`, `${h} 小时 ${m} 分钟`, `${h} 小時 ${m} 分鐘`)
+    : pickBriefingText(locale, `${h}h`, `${h} 小时`, `${h} 小時`)
+}
+
 export function buildBriefingSubtitle(
   root: PelagoDelegationRecord,
   assigneeName: string,
@@ -64,30 +76,47 @@ export function buildBriefingSubtitle(
           ` · 小任務完成 ${settled}/${total}`
         )
       : ''
+  const lp = root.liveProgress
+  const elapsedLabel = formatBriefingElapsed(lp?.elapsedMs, locale)
+  const elapsedSuffix = elapsedLabel ? ` · ${elapsedLabel}` : ''
+  if (
+    (root.status === 'assigned' || root.status === 'in_progress' || root.status === 'rejected') &&
+    lp?.source === 'waiting_answer'
+  ) {
+    const who =
+      lp.waitingOnName ??
+      pickBriefingText(locale, 'you', '你', '你')
+    return pickBriefingText(
+      locale,
+      `In progress, waiting for ${who} to answer · ${assigneeName}${elapsedSuffix}`,
+      `进行中，等${who}回答 · ${assigneeName}${elapsedSuffix}`,
+      `進行中，等${who}回答 · ${assigneeName}${elapsedSuffix}`
+    )
+  }
   const rev = root.revisionCount
   if (reworking) {
     return pickBriefingText(
       locale,
-      `Being changed (round ${rev}) · ${assigneeName}${childSuffix}`,
-      `退回修改中（第 ${rev} 次）· ${assigneeName}${childSuffix}`,
-      `退回修改中（第 ${rev} 次）· ${assigneeName}${childSuffix}`
+      `Being changed (round ${rev}) · ${assigneeName}${childSuffix}${elapsedSuffix}`,
+      `退回修改中（第 ${rev} 次）· ${assigneeName}${childSuffix}${elapsedSuffix}`,
+      `退回修改中（第 ${rev} 次）· ${assigneeName}${childSuffix}${elapsedSuffix}`
     )
   }
   const map: Record<PelagoDelegationStatus, readonly [string, string, string]> = {
     assigned: [
-      `In progress · ${assigneeName}${childSuffix}`,
-      `进行中 · ${assigneeName}${childSuffix}`,
-      `進行中 · ${assigneeName}${childSuffix}`
+      `In progress · ${assigneeName}${childSuffix}${elapsedSuffix}`,
+      `进行中 · ${assigneeName}${childSuffix}${elapsedSuffix}`,
+      `進行中 · ${assigneeName}${childSuffix}${elapsedSuffix}`
     ],
     in_progress: [
-      `In progress · ${assigneeName}${childSuffix}`,
-      `进行中 · ${assigneeName}${childSuffix}`,
-      `進行中 · ${assigneeName}${childSuffix}`
+      `In progress · ${assigneeName}${childSuffix}${elapsedSuffix}`,
+      `进行中 · ${assigneeName}${childSuffix}${elapsedSuffix}`,
+      `進行中 · ${assigneeName}${childSuffix}${elapsedSuffix}`
     ],
     rejected: [
-      `Being changed (round ${rev}) · ${assigneeName}`,
-      `退回修改中（第 ${rev} 次）· ${assigneeName}`,
-      `退回修改中（第 ${rev} 次）· ${assigneeName}`
+      `Being changed (round ${rev}) · ${assigneeName}${elapsedSuffix}`,
+      `退回修改中（第 ${rev} 次）· ${assigneeName}${elapsedSuffix}`,
+      `退回修改中（第 ${rev} 次）· ${assigneeName}${elapsedSuffix}`
     ],
     submitted: [
       `Waiting for you · ${assigneeName} has reported${childSuffix}`,

@@ -5,6 +5,7 @@ import {
   PELAGO_ACTIVE_DELEGATION_STATUSES,
   type PelagoDelegationRecord
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import type { PelagoDelegationQuestionRecord } from '../../../shared/ztc-bots/pelago-delegation-question-contract'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoGovernanceProposalRecord } from '../../../shared/ztc-bots/pelago-governance-contract'
 import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
@@ -92,6 +93,7 @@ export function buildApprovalsSection(input: {
   workflowDrafts: readonly PelagoWorkflowDraft[]
   pipelineRuns: readonly PelagoPipelineRun[]
   pipelinesById: ReadonlyMap<string, PelagoPipelineDefinition>
+  ownerQuestions?: readonly PelagoDelegationQuestionRecord[]
   scope: OverviewScopeFilter
 }): OverviewApprovalsSection {
   const { scope, pipelinesById } = input
@@ -194,6 +196,19 @@ export function buildApprovalsSection(input: {
     })
   }
 
+  for (const q of input.ownerQuestions ?? []) {
+    if (q.status !== 'open' || q.currentTargetBotId !== null) { continue }
+    if (!scope.isCompanyWide && q.askerBotId && !scope.subordinateIds.has(q.askerBotId)) { continue }
+    items.push({
+      id: q.questionId,
+      kind: 'confirmation',
+      who: overviewSafeText(overviewNameOf(q.askerBotId, scope), scope, 40),
+      what: overviewSafeText(q.questionText, scope, 100),
+      createdAt: q.createdAt,
+      command: `pelago bot delegation answer ${q.questionId} --text "..."`
+    })
+  }
+
   items.sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
   const counts: Record<OverviewApprovalKind, number> = { approval: 0, confirmation: 0, workflow_gate: 0 }
   for (const item of items) { counts[item.kind] += 1 }
@@ -221,14 +236,34 @@ export function buildDelegationsSection(
       assignee: overviewSafeText(overviewNameOf(d.assigneeBotId, scope), scope, 40),
       title: overviewSafeText(d.title, scope, 90)
     }
-    if (d.status === 'stalled' || (ACTIVE_STATUS_SET.has(d.status) && scope.now - d.lastActivityAt >= d.timeoutMs)) {
+    const waitingAnswer = d.liveProgress?.source === 'waiting_answer'
+    if (
+      !waitingAnswer &&
+      (d.status === 'stalled' ||
+        (ACTIVE_STATUS_SET.has(d.status) && scope.now - d.lastActivityAt >= d.timeoutMs))
+    ) {
       const wait = formatShortWait(Math.max(0, scope.now - d.lastActivityAt), scope.locale)
       overdue.push({
         ...base,
         detail: fillOverviewCopy(COMPANY_OVERVIEW_COPY[scope.locale].builder.silentPrefix, { wait })
       })
     } else if (ACTIVE_STATUS_SET.has(d.status)) {
-      inProgress.push(base)
+      const elapsed = formatOverviewDuration(Math.max(0, scope.now - d.createdAt), scope.locale)
+      const note = d.liveProgress?.note
+        ? overviewSafeText(d.liveProgress.note, scope, 60)
+        : d.progressNote
+          ? overviewSafeText(d.progressNote, scope, 60)
+          : ''
+      const builderCopy = COMPANY_OVERVIEW_COPY[scope.locale].builder
+      const waitName =
+        d.liveProgress?.waitingOnName ??
+        (d.liveProgress?.waitingOnKind === 'owner_answer' ? builderCopy.ownerWaitTarget : null)
+      const waitPart =
+        waitName && !note.includes(waitName)
+          ? fillOverviewCopy(builderCopy.waitingOnName, { name: waitName })
+          : ''
+      const detail = [note, elapsed, waitPart].filter(Boolean).join(' · ')
+      inProgress.push(detail ? { ...base, detail } : base)
     } else if (d.status === 'submitted') {
       awaitingAcceptance.push(base)
     } else if (d.status === 'failed' || d.status === 'escalated') {

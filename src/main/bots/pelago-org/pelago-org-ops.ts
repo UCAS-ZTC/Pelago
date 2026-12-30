@@ -73,7 +73,15 @@ export const PELAGO_ORG_OPS = [
   'isBotSchedulePausedForDay',
   'enqueueDeferredAutomationEvent',
   'listPendingDeferredAutomationEvents',
-  'markDeferredAutomationEventReplayed'
+  'markDeferredAutomationEventReplayed',
+  'createDelegationQuestion',
+  'getDelegationQuestion',
+  'updateDelegationQuestion',
+  'listDelegationQuestions',
+  'hasOpenQuestionForDelegation',
+  'hasOpenQuestionForSession',
+  'closeOpenQuestionsForDelegation',
+  'closeOpenQuestionsForPipelineRun'
 ] as const satisfies readonly (keyof PelagoOrgStore)[]
 
 export type PelagoOrgOp = (typeof PELAGO_ORG_OPS)[number]

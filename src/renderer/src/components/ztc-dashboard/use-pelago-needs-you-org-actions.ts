@@ -8,6 +8,7 @@ import { isScreenAskConflictRpcError } from '@/runtime/rpc/calls/runtime-rpc-res
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { PelagoCodeDeliverySummary } from '../../../../shared/ztc-bots/pelago-code-delivery-contract'
 import {
+  answerPelagoDelegationQuestionRpc,
   decidePelagoProposal,
   resolveExternalCliAskRpc,
   type PelagoApprovalScope,
@@ -143,6 +144,43 @@ export function usePelagoNeedsYouOrgActions({
       () => pauseBotSchedulesTodayRpc({ botId, dayKey, paused: false }, target)
     )
 
+  const answerDelegationQuestion = async (questionId: string, text: string): Promise<boolean> => {
+    const key = `delegation-question:${questionId}`
+    if (busyIdsRef.current.has(key)) {
+      return false
+    }
+    markBusy(key, true)
+    let ok = false
+    await runWithFinally(
+      async () => {
+        try {
+          const res = await answerPelagoDelegationQuestionRpc({ questionId, text }, target)
+          await onRefreshOrg()
+          ok = true
+          if (res.taskEnded) {
+            toast.info(
+              t(
+                'pelago.org.delegation.question.taskEndedToast',
+                'This task has already ended, so the answer was not sent.'
+              )
+            )
+          } else {
+            toast.success(
+              t(
+                'pelago.org.delegation.question.answeredToast',
+                'Answer sent. The employee will continue the task.'
+              )
+            )
+          }
+        } catch (err) {
+          await reportApprovalError(err)
+        }
+      },
+      () => markBusy(key, false)
+    )
+    return ok
+  }
+
   const reviewCodeDelivery = async (
     itemId: string,
     codeDelivery: PelagoCodeDeliverySummary,
@@ -179,6 +217,7 @@ export function usePelagoNeedsYouOrgActions({
     resolveAutomationNeedsOwner,
     pauseBotSchedulesToday,
     resumeBotSchedulesToday,
+    answerDelegationQuestion,
     reviewCodeDelivery
   }
 }

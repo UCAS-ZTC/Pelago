@@ -148,6 +148,23 @@ export function readDelegationNotice(text: string): PelagoNoticeText | null {
     }
   }
   if (
+    head === 'Delegation Question' ||
+    head === 'Delegation Answer' ||
+    head === 'Issuer Question' ||
+    head === 'Assignee Reply'
+  ) {
+    const from = rest.find((part) => part.startsWith('From: '))?.slice('From: '.length)
+    const title = valueOf(lines, 'Task')
+    const fence = nextFence(lines, 1)
+    const kind: PelagoWorkNoticeKind =
+      head === 'Delegation Question' || head === 'Issuer Question' ? 'question' : 'result'
+    return {
+      kind,
+      names: from ? [from] : [],
+      text: paragraphs(title ? boldLine(title) : '', wordsOf(fence?.text ?? ''))
+    }
+  }
+  if (
     head === 'Batch Complete' ||
     head === 'Batch Fail-Fast Aborted' ||
     head === 'Batch Interim Review'
