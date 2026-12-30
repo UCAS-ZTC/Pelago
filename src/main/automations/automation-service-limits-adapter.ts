@@ -11,16 +11,10 @@ import {
 import type { AutomationUsageClient } from '../../shared/backend/backend-service-contract'
 import type { AutomationRunFailure } from '../../shared/automations/history/automation-run-failure-copy'
 import type { Store } from '../persistence/loading-store/store'
-import { runDueAutomations } from './automation-due-runs'
-import type { AutomationTriggerRunContext } from './automation-trigger-runs'
-import { settleRestartCatchUp, type RestartCatchUp } from './dispatch/automation-restart-catch-up'
 import type * as Launch from './launch/automation-launch'
 import type { AutomationRunCompletionWatcher } from './observation/run-completion-watcher'
 import { clearAutomationDispatchTokens } from './ownership/dispatch-tokens'
-import {
-  captureLegacyRunTarget,
-  type AutomationRunTargetResult
-} from './ownership/run-target-resolution'
+import type { AutomationRunTargetResult } from './ownership/run-target-resolution'
 import { writeAutomationRunUsage } from './run-history/run-usage-collection'
 import {
   AutomationOverlapError,
@@ -274,27 +268,6 @@ export async function dispatchAutomationRequest(input: {
     input.run,
     input.target
   )
-}
-
-export async function executeAutomationDuePass(input: {
-  store: Store
-  allowRemoteHostScheduling: boolean
-  catchUp: RestartCatchUp | null
-  ctx: AutomationTriggerRunContext
-  now: number
-  isActive: () => boolean
-  alert: (automation: Automation) => void
-}): Promise<void> {
-  const pass = {
-    ctx: input.ctx,
-    now: input.now,
-    isActive: input.isActive,
-    captureTarget: (listed: Automation) =>
-      captureLegacyRunTarget(input.store, listed, input.allowRemoteHostScheduling),
-    alert: input.alert
-  }
-  await settleRestartCatchUp(input.catchUp, pass)
-  await runDueAutomations(pass)
 }
 
 export async function commitAutomationDispatchResult(input: {

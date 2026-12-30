@@ -243,7 +243,7 @@ describe('Unified Run History — Round 2 accuracy & wording', () => {
         status: 'completed',
         outcome: 'achieved',
         trial: true,
-        trialKind: 'dry_run',
+        trialKind: 'new',
         createdAt: now - 50_000
       }),
       makeAutoRun({

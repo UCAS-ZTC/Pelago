@@ -89,26 +89,15 @@ export function useAutomationEmergencyStop(options?: {
     }
     const seq = ++reqSeqRef.current
     setLoading(true)
-    try {
-      const next = await callRuntimeRpc<AutomationEmergencyStopStatusResponse>(
-        target,
-        'automation.emergencyStop.get',
-        {}
-      )
-      if (!mountedRef.current || reqSeqRef.current !== seq) {
-        return
-      }
-      setStatus(next)
-    } catch (error) {
-      if (!mountedRef.current || reqSeqRef.current !== seq) {
-        return
-      }
+    const next = await callRuntimeRpc<AutomationEmergencyStopStatusResponse>(
+      target,
+      'automation.emergencyStop.get',
+      {}
       // Fail-closed: if the emergency-stop state cannot be read, show stopped with the reason.
-      setStatus(buildUnreadableFallback(error))
-    } finally {
-      if (mountedRef.current && reqSeqRef.current === seq) {
-        setLoading(false)
-      }
+    ).catch(buildUnreadableFallback)
+    if (mountedRef.current && reqSeqRef.current === seq) {
+      setStatus(next)
+      setLoading(false)
     }
   }, [enabled, target])
 
@@ -154,41 +143,50 @@ export function useAutomationEmergencyStop(options?: {
     return () => window.clearInterval(timer)
   }, [enabled, refresh, status?.replayingHeld])
 
-  const stopAll = useCallback(
-    async ({ stopRunning, reason }: { stopRunning: boolean; reason?: string }): Promise<boolean> => {
+  const save = useCallback(
+    async (
+      change: Record<string, unknown>,
+      reason: string | undefined
+    ): Promise<{ result: AutomationEmergencyStopSetResult } | { error: string | null }> => {
       setSaving(true)
-      try {
-        const result = await callRuntimeRpc<AutomationEmergencyStopSetResult>(
-          target,
-          'automation.emergencyStop.set',
-          {
-            stopped: true,
-            stopRunning,
-            ...(reason?.trim() ? { reason: reason.trim() } : {})
-          }
-        )
-        if (mountedRef.current) {
-          setStatus(result.state)
-        }
-        broadcastEmergencyStopState(hostId, result.state)
-        toast.success(
-          t('automations.emergencyStop.stoppedToast', 'All automatic runs are now stopped.')
-        )
-        return true
-      } catch (error) {
-        toast.error(
-          error instanceof Error
-            ? error.message
-            : t('automations.emergencyStop.stopFailed', 'Could not stop automatic runs.')
-        )
-        return false
-      } finally {
-        if (mountedRef.current) {
-          setSaving(false)
+      const trimmed = reason?.trim()
+      const saved = await callRuntimeRpc<AutomationEmergencyStopSetResult>(
+        target,
+        'automation.emergencyStop.set',
+        { ...change, ...(trimmed ? { reason: trimmed } : {}) }
+      ).then(
+        (result) => ({ result }),
+        (error: unknown) => ({ error: error instanceof Error ? error.message : null })
+      )
+      if (mountedRef.current) {
+        setSaving(false)
+        if ('result' in saved) {
+          setStatus(saved.result.state)
         }
       }
+      if ('result' in saved) {
+        broadcastEmergencyStopState(hostId, saved.result.state)
+      }
+      return saved
     },
-    [hostId, t, target]
+    [hostId, target]
+  )
+
+  const stopAll = useCallback(
+    async ({ stopRunning, reason }: { stopRunning: boolean; reason?: string }): Promise<boolean> => {
+      const saved = await save({ stopped: true, stopRunning }, reason)
+      if ('error' in saved) {
+        toast.error(
+          saved.error ?? t('automations.emergencyStop.stopFailed', 'Could not stop automatic runs.')
+        )
+        return false
+      }
+      toast.success(
+        t('automations.emergencyStop.stoppedToast', 'All automatic runs are now stopped.')
+      )
+      return true
+    },
+    [save, t]
   )
 
   const resumeAll = useCallback(
@@ -199,54 +197,36 @@ export function useAutomationEmergencyStop(options?: {
       resumeHeldMode: EmergencyStopResumeMode
       reason?: string
     }): Promise<boolean> => {
-      setSaving(true)
-      try {
-        const result = await callRuntimeRpc<AutomationEmergencyStopSetResult>(
-          target,
-          'automation.emergencyStop.set',
-          {
-            stopped: false,
-            resumeHeldMode,
-            ...(reason?.trim() ? { reason: reason.trim() } : {})
-          }
-        )
-        if (mountedRef.current) {
-          setStatus(result.state)
-        }
-        broadcastEmergencyStopState(hostId, result.state)
-        if (!result.ok) {
-          toast.error(result.message)
-          return false
-        }
-        const queued = result.resumeSummary?.queuedForSequentialReplay ?? 0
-        toast.success(
-          queued > 0
-            ? t(
-                'automations.emergencyStop.resumedCatchUpToast',
-                'Automatic runs resumed. Catching up {{count}} held items one by one.',
-                {
-                  count: queued,
-                  defaultValue_one:
-                    'Automatic runs resumed. Catching up {{count}} held item one by one.'
-                }
-              )
-            : t('automations.emergencyStop.resumedToast', 'Automatic runs have resumed.')
-        )
-        return true
-      } catch (error) {
+      const saved = await save({ stopped: false, resumeHeldMode }, reason)
+      if ('error' in saved) {
         toast.error(
-          error instanceof Error
-            ? error.message
-            : t('automations.emergencyStop.resumeFailed', 'Could not resume automatic runs.')
+          saved.error ??
+            t('automations.emergencyStop.resumeFailed', 'Could not resume automatic runs.')
         )
         return false
-      } finally {
-        if (mountedRef.current) {
-          setSaving(false)
-        }
       }
+      const { result } = saved
+      if (!result.ok) {
+        toast.error(result.message)
+        return false
+      }
+      const queued = result.resumeSummary?.queuedForSequentialReplay ?? 0
+      toast.success(
+        queued > 0
+          ? t(
+              'automations.emergencyStop.resumedCatchUpToast',
+              'Automatic runs resumed. Catching up {{count}} held items one by one.',
+              {
+                count: queued,
+                defaultValue_one:
+                  'Automatic runs resumed. Catching up {{count}} held item one by one.'
+              }
+            )
+          : t('automations.emergencyStop.resumedToast', 'Automatic runs have resumed.')
+      )
+      return true
     },
-    [hostId, t, target]
+    [save, t]
   )
 
   return { status, loading, saving, refresh, stopAll, resumeAll }

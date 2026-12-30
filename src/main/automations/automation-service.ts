@@ -35,8 +35,7 @@ import type { AutomationServiceOptions } from './automation-service-options'
 import {
   type AutomationServiceLimitsAdapter,
   commitAutomationDispatchResult,
-  dispatchAutomationRequest,
-  recordRefusedAutomationById
+  dispatchAutomationRequest
 } from './automation-service-limits-adapter'
 import { runGuardedAutomationDuePass } from './emergency-stop/automation-stop-aware-due-pass'
 import {

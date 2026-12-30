@@ -211,3 +211,12 @@ export function bindPelagoOrgHostResolvers(deps: {
     unHanded()
   }
 }
+
+/** Which company tools an employee may use depends on their department, so the tool servers look again. */
+export function refreshToolServersAfterDepartmentChange(): void {
+  void import('../../pelago-direct/pelago-direct-mcp-registry')
+    .then(({ invalidatePelagoDirectMcpForVaultBindings }) =>
+      invalidatePelagoDirectMcpForVaultBindings()
+    )
+    .catch(() => undefined)
+}

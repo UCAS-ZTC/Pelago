@@ -1,6 +1,5 @@
 // Runtime host for Pelago Org Governance (audit, proposals) and Zero-Token Event-Driven Delegations.
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
-import type { PelagoDelegationQuestionListFilter } from './pelago-delegation-question-queries'
 import type { PelagoDepartmentRecord, PelagoGroupMetaRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoGovernanceProposalRecord, PelagoProposalStatus } from '../../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoApprovalDesk } from './pelago-approval-desk'
@@ -21,6 +20,7 @@ import { PelagoDelegationSupervisor } from './pelago-delegation-supervisor'
 import {
   bindPelagoOrgHostResolvers,
   createPelagoOrgLifecycle,
+  refreshToolServersAfterDepartmentChange,
   type PelagoOrgLifecycle
 } from './pelago-org-host-lifecycle'
 import { pelagoOrgStoreFile, type PelagoOrgRemote } from './pelago-org-ops'
@@ -235,7 +235,7 @@ export class PelagoOrgHost {
   listDelegations = async (
     filter: { botId?: string; batchId?: string; activeOnly?: boolean; limit?: number } = {}
   ) => ((await this.hasActiveStore()) ? this.store().listDelegations(filter) : [])
-  listDelegationQuestions = async (filter: PelagoDelegationQuestionListFilter = {}) =>
+  listDelegationQuestions = async (filter: Parameters<PelagoOrgRemote['listDelegationQuestions']>[0] = {}) =>
     (await this.hasActiveStore()) ? this.store().listDelegationQuestions(filter) : []
   getDelegationQuestion = async (questionId: string) =>
     (await this.hasActiveStore()) ? this.store().getDelegationQuestion(questionId) : null
@@ -266,11 +266,7 @@ export class PelagoOrgHost {
     if (rows && !this.disposed && this.departmentsGenByPath.get(path) === gen) {
       this.departmentsByPath.set(path, rows)
     }
-    void import('../../pelago-direct/pelago-direct-mcp-registry')
-      .then(({ invalidatePelagoDirectMcpForVaultBindings }) =>
-        invalidatePelagoDirectMcpForVaultBindings()
-      )
-      .catch(() => undefined)
+    refreshToolServersAfterDepartmentChange()
     this.deps.notify()
     return res
   }

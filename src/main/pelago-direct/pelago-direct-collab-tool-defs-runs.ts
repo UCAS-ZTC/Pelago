@@ -19,6 +19,16 @@ import {
 } from './pelago-direct-collab-executor-dev'
 import type { PelagoDirectCollabCaller, PelagoDirectCollabServices } from './pelago-direct-collab-types'
 
+/** Tools whose result is already written as text for the employee. */
+export const READY_TEXT_TOOLS: ReadonlySet<string> = new Set([
+  'pipeline_create',
+  'company_tool_add',
+  'company_overview',
+  'approval_request',
+  'run_history',
+  'automation_emergency_stop'
+])
+
 export const PELAGO_DIRECT_RUNS_TOOL_NAMES = [
   'run_history',
   'automation_emergency_stop'

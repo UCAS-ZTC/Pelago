@@ -162,7 +162,6 @@ export function useUnifiedRunsDashboard({
   )
   const hostsKey = useMemo(() => hosts.map((h) => h.hostId).join('|'), [hosts])
   const hostLabelRef = useRef(hostLabelById)
-  hostLabelRef.current = hostLabelById
 
   const [items, setItems] = useState<UnifiedRunItem[]>([])
   const [todaySummary, setTodaySummary] = useState<UnifiedRunTodaySummary>(
@@ -178,7 +177,11 @@ export function useUnifiedRunsDashboard({
   const seenKeysRef = useRef<Set<string>>(new Set())
   const genRef = useRef(0)
   const filtersRef = useRef(filters)
-  filtersRef.current = filters
+  // Before the effect that reads them.
+  useEffect(() => {
+    hostLabelRef.current = hostLabelById
+    filtersRef.current = filters
+  }, [filters, hostLabelById])
 
   const filterKey = `${filters.kind}|${filters.botId}|${filters.outcome}|${filters.timeRange}|${filters.query.trim()}`
 
