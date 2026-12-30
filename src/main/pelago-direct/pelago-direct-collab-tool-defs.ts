@@ -266,7 +266,6 @@ export function selectDirectCollabToolsForSession(input: {
     if (readOnlyOnly && !READ_ONLY_COLLAB_TOOLS.has(name)) { return false }
     if (name === 'company_overview') { return canSeeOverview }
     if (MANAGER_ONLY_COLLAB_TOOLS.has(name) && !canManageSubs) { return false }
-    if (name === 'pipeline_create' && !auth.manageScopedEventRules) { return false }
     return name !== 'im_send_file' || input.hasChatApp !== false
   })
 }
