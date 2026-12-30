@@ -17,6 +17,7 @@ import {
   pathMatchesAllowedFile
 } from './pelago-direct-plain-read'
 import { classifyProgramForOrdinaryWork, isOwnOrdinarySqliteDbArg } from './pelago-direct-program-classes'
+import { isUnsafeShellSearch } from './pelago-direct-shell-search'
 import { SINGLE_APPROVAL_WORDS } from './pelago-direct-single-approval-words'
 import { isSensitiveWorkspaceSecretPath } from './pelago-direct-tool-registry'
 
@@ -52,54 +53,6 @@ const OS_ROOT_PREFIX_RE =
 /** What `2>nul` and `2>$null` write to. */
 const NOWHERE_RE = /^(?:nul|\$null|\/dev\/null|&\d)$/i
 const URL_SCHEME_RE = /^[a-z][a-z0-9+.-]*:\/\//i
-
-const SEARCH_PROGS = new Set(['rg', 'grep', 'egrep', 'fgrep'])
-const UNSAFE_SEARCH_FLAG_RE = /^(?:-[a-z]*[vLR][a-z]*|--invert-match|--follow|--dereference-recursive|--hidden|--no-ignore|--pre(?:=|$)|--hostname-bin(?:=|$)|-[a-z]*u[a-z]*u)$/i
-const SEARCH_SECRET_WORD_RE = /pass|pwd|secret|token|credential|key|auth|bearer|private|\u5bc6|\u53e3\u4ee4/iu
-const SEARCH_PLAIN_EXTS = new Set(
-  'md mdx markdown rst adoc csv tsv html htm css scss less vue svelte ts tsx mts cts js jsx mjs cjs typescript javascript py python go rs rust java kt kotlin swift c h cc cpp hpp cs csharp rb ruby php sql'.split(' ')
-)
-const SEARCH_GLOB_RE = /^(!?)(?:\*\*\/)?(?:[\w-]+\/)*\*\.(?:\{([a-z0-9,]+)\}|([a-z0-9]+))$/i
-
-/** Blocks wide/recursive `grep`/`rg` searches that can leak `.env`, `bot.json`, `SOUL.md`, or secret lines. */
-function isUnsafeShellSearch(cmd: ShellCommand): boolean {
-  if (!SEARCH_PROGS.has(cmd.program)) { return false }
-  const args = cmd.args
-  let listsFiles = false
-  let namesOnly = false
-  let plainKinds = false
-  const pos: string[] = []
-  for (let i = 0; i < args.length; i += 1) {
-    const a = args[i]!
-    if (!a.startsWith('-')) { pos.push(a); continue }
-    if (UNSAFE_SEARCH_FLAG_RE.test(a) || (cmd.program !== 'rg' && /^-[a-z]*S[a-z]*$/.test(a))) { return true }
-    if (a === '--files' && cmd.program === 'rg') { listsFiles = true; continue }
-    if (/^-[a-z]*[lc][a-z]*$|^--(?:files-with-matches|count|count-matches)$/i.test(a)) { namesOnly = true; continue }
-    if (a === '-g' || a === '--glob' || a === '-t' || a === '--type') {
-      const val = args[i + 1] ?? ''
-      i += 1
-      if (a === '-t' || a === '--type') {
-        if (!SEARCH_PLAIN_EXTS.has(val.toLowerCase())) { return true }
-        plainKinds = true
-      } else {
-        const m = SEARCH_GLOB_RE.exec(val)
-        if (!m || !(m[2] ?? m[3] ?? '').split(',').every((k) => SEARCH_PLAIN_EXTS.has(k.toLowerCase()))) { return true }
-        if (!m[1]) { plainKinds = true }
-      }
-      continue
-    }
-    if (a === '-e' || a === '--regexp' || a === '-m' || a === '-A' || a === '-B' || a === '-C' || a === '--max-count' || a === '--max-depth' || a === '--context') {
-      if ((a === '-e' || a === '--regexp') && SEARCH_SECRET_WORD_RE.test(args[i + 1] ?? '')) { return true }
-      i += 1
-    }
-  }
-  if (listsFiles) { return false }
-  const hasExplicitPat = args.some((a) => a === '-e' || a === '--regexp')
-  const pattern = hasExplicitPat ? '' : (pos.shift() ?? '')
-  if (pattern && SEARCH_SECRET_WORD_RE.test(pattern)) { return true }
-  const inNamedFiles = pos.length > 0 && pos.every((p) => /[^\\/.][^\\/]*\.[a-z0-9]+$/i.test(p))
-  return !(namesOnly || plainKinds || inNamedFiles)
-}
 
 export function normPosixPath(raw: string): string {
   return posix.normalize(raw.trim().replaceAll('\\', '/')).replace(/\/+$/, '')
