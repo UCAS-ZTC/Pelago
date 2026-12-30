@@ -1,5 +1,6 @@
 // What a manager reads when an employee's request is theirs to answer.
 import type { BotAgent } from '../../../shared/bot-types'
+import { UNNAMED_TASK } from '../../../shared/ztc-bots/pelago-approval-notice-text'
 import { fenceQuotedText, inlineUntrusted } from '../../../shared/quoted-text-fence'
 import { formatApprovalFourLinesForLocale } from '../../../shared/ztc-bots/pelago-approval-boundary-copy'
 import { parsePelagoApprovalPayload } from '../../../shared/ztc-bots/pelago-approval-request-kind'
@@ -75,7 +76,7 @@ export function buildApprovalRequestPrompt(
   const isNotes = notes.length > 0
   const about = isNotes
     ? `Department: ${inlineUntrusted(textOf(payload?.name) || proposal.targetId)}`
-    : `Task: ${inlineUntrusted(taskTitle ?? (textOf(payload?.scheduledTask) || textOf(payload?.matterTitle) || 'the task you know them to work on'))}`
+    : `Task: ${inlineUntrusted(taskTitle ?? (textOf(payload?.scheduledTask) || textOf(payload?.matterTitle) || UNNAMED_TASK))}`
   const asked = isNotes
     ? notes
         .map((note, index) => {

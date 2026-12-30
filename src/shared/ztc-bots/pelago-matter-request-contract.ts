@@ -37,6 +37,8 @@ export type PelagoMatterRequestPayload = {
   taskKey?: string
   delegationId?: string | null
   pipelineRunId?: string | null
+  /** The scheduled task the chat is running, when no task was handed down. */
+  scheduledTask?: string
   /** Gate kind when `targetKind === 'pipeline_gate'`, used for owner-only routing and skip-impact copy. */
   gateKind?: 'grounding' | 'json_path' | 'shell' | 'human_approval'
   /** Plain-language summary of what verification or check will be skipped if approved. */

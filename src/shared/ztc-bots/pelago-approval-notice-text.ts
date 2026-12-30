@@ -7,6 +7,9 @@ import {
   quotedCode
 } from './pelago-notice-text'
 
+/** What the manager reads when nothing names the work; a person is shown nothing instead. */
+export const UNNAMED_TASK = 'the task you know them to work on'
+
 const HEADER_RE = /^\[Pelago Approval Request \u00b7 (notes|work) \u00b7 P-[^\]\n]*? \u00b7 From: ([^\]\n]*)\]$/
 
 /** Null for a header the builder does not write. */
@@ -21,7 +24,7 @@ export function readApprovalNotice(text: string): PelagoNoticeText | null {
   return {
     kind: 'approval',
     names: header[2] ? [header[2]] : [],
-    text: [title ? boldLine(title) : '', header[1] === 'work' && asked ? quotedCode(asked) : asked]
+    text: [title && title !== UNNAMED_TASK ? boldLine(title) : '', header[1] === 'work' && asked ? quotedCode(asked) : asked]
       .filter(Boolean)
       .join('\n\n')
   }

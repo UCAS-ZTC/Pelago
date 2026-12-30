@@ -172,9 +172,15 @@ describe('D1 hard safety floor & reality checks', () => {
       targetId: normalPayload.displayTarget,
       actorBotId: ALICE.id,
       payloadJson: JSON.stringify(normalPayload),
-      delegationId: null
+      delegationId: 'del-1'
     }
     expect(managerMayAnswer(req, 'balanced')).toBe(true)
+    // The owner asked for it in the employee's own chat: no manager knows about it, so the owner is asked at once.
+    expect(managerMayAnswer({ ...req, delegationId: null }, 'balanced')).toBe(false)
+    for (const work of [{ scheduledTask: 'Morning news' }, { pipelineRunId: 'prun_1' }]) {
+      const inside = { ...req, delegationId: null, payloadJson: JSON.stringify({ ...normalPayload, ...work }) }
+      expect(managerMayAnswer(inside, 'balanced')).toBe(true)
+    }
     expect(managersForRequest({ request: req, bots: [CHIEF, ALICE], departments: [], policy: 'balanced' }).map((b) => b.id)).toEqual(['chief'])
     expect(managerMayAnswer(req, 'approval')).toBe(false)
     expect(managersForRequest({ request: req, bots: [CHIEF, ALICE], departments: [], policy: 'approval' })).toEqual([])
