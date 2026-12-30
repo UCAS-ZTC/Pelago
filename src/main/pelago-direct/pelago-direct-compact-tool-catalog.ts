@@ -23,6 +23,7 @@ const COMPACT_CORE_TOOL_NAMES = new Set([
   'run_shell',
   'create_document',
   'create_spreadsheet',
+  'edit_spreadsheet',
   'web_search',
   'delegation_report',
   'teammate_reply'
@@ -41,6 +42,8 @@ const COMPACT_CORE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     'Create a Word document (.docx) from Markdown; no Python or shell needed. Supports local PNG/JPG images (![caption](path) or ![caption](path){width=8cm}), <!-- pagebreak -->, and a top --- layout block (font_size pt, line_spacing, space_after pt, first_line_indent chars, align, heading_align, margins cm, page A4|Letter portrait|landscape, header, footer, page_numbers). Example: ---\\nfont_size: 12\\nline_spacing: 1.5\\nspace_after: 6\\n---\\n# Title. To change only layout, rewrite the same Markdown with updated settings—the wording stays unchanged.',
   create_spreadsheet:
     'Create a finished Excel workbook (.xlsx); no Python or shell needed. Supports common Excel formulas, title (string/list), header, filter, total_rows, number_formats (numbers & dates like yyyy-mm-dd), column_widths, wrap_columns, and charts (column/bar/line/pie). Formulas & chart ranges use final Excel row numbers (1 title line -> header row 2, data starts row 3). Example: {"name":"Sales","title":"Dec Daily Sales","rows":[["Date","Revenue"],["2026-12-01",1200],["2026-12-02",1500],["Total","=SUM(B3:B4)"]],"filter":true,"total_rows":1,"number_formats":[{"column":"A","format":"yyyy-mm-dd"},{"column":"B","format":"#,##0.00"}],"charts":[{"type":"line","title":"Trend","categories":"A3:A4","series":[{"name":"Revenue","values":"B3:B4"}]}]}.',
+  edit_spreadsheet:
+    'Edit an existing Excel workbook (.xlsx) in place or with save_as; no Python or shell needed. Preserves untouched styles, charts, images, comments, filters, and frozen panes byte-for-byte. Ordered changes: cell, range, insert_rows, append_rows (before total row), delete_rows, insert_column, delete_column, rename_sheet, add_sheet, number_format, column_width, title. Shifts all formulas, merges, filters, tables, charts, and definedNames automatically and recalculates cached values.',
   web_search: 'Search public web sources and return cited snippets.',
   delegation_report: 'Submit your task progress or final deliverable summary to your manager.',
   teammate_reply: 'Reply directly in-process to an incoming teammate orchestration message by message_id.'

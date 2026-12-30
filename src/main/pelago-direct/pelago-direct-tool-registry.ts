@@ -32,6 +32,7 @@ const BUILTIN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[] = [
   { name: 'generate_presentation', accessKind: 'edit', compactCategory: 'files_extra', untrustedOutput: false },
   { name: 'create_document', accessKind: 'edit', compactCategory: 'core', untrustedOutput: false },
   { name: 'create_spreadsheet', accessKind: 'edit', compactCategory: 'core', untrustedOutput: false },
+  { name: 'edit_spreadsheet', accessKind: 'edit', compactCategory: 'core', untrustedOutput: false },
   { name: 'verify_presentation', accessKind: 'read_only', compactCategory: 'web_research', untrustedOutput: false },
   // Web research tools
   { name: 'web_search', accessKind: 'web', compactCategory: 'core', untrustedOutput: true },

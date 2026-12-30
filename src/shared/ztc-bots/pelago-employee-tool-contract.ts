@@ -16,6 +16,7 @@ export const PELAGO_EMPLOYEE_TOOLS = [
   'read_file',
   'create_document',
   'create_spreadsheet',
+  'edit_spreadsheet',
   'generate_presentation',
   'verify_presentation',
   'draft_email',

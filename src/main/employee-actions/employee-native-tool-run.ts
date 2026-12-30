@@ -57,6 +57,17 @@ export function argsFromFile(tool: PelagoEmployeeTool, text: string): Record<str
       const value = parsed(text)
       return Array.isArray(value) ? { sheets: value } : { sheets: value.sheets }
     }
+    case 'edit_spreadsheet': {
+      const value = parsed(text)
+      if (Array.isArray(value)) {
+        return { changes: value }
+      }
+      return {
+        changes: value.changes,
+        ...(typeof value.save_as === 'string' ? { save_as: value.save_as } : {}),
+        ...(value.allow_ref_errors === true ? { allow_ref_errors: true } : {})
+      }
+    }
     case 'generate_presentation': {
       const value = parsed(text)
       return !Array.isArray(value) && 'spec' in value ? value : { spec: value }

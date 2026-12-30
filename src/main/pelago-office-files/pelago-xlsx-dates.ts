@@ -4,6 +4,7 @@ import { CannotEvaluate, ExcelError, toNumber, type CellValue } from './pelago-x
 const MS_PER_DAY = 86_400_000
 const EPOCH_1899_12_30 = Date.UTC(1899, 11, 30)
 const EPOCH_1899_12_31 = Date.UTC(1899, 11, 31)
+const EPOCH_1904_01_01 = Date.UTC(1904, 0, 1)
 
 // ASCII-only patterns (\u5e74=年, \u6708=月, \u65e5=日) for headless orcad bundle compliance.
 const NUMBER_FORMAT_RE =
@@ -49,8 +50,8 @@ export function parseNumberOrDateFormat(
   return dateCode ? { kind: 'date', code: dateCode } : null
 }
 
-/** Parses an unambiguous date (or datetime) string into an Excel 1900 serial number, or null if not a valid date. */
-export function parseDateTextToExcelSerial(raw: string): number | null {
+/** Parses an unambiguous date (or datetime) string into an Excel 1900 (or 1904) serial number, or null if invalid. */
+export function parseDateTextToExcelSerial(raw: string, date1904 = false): number | null {
   const text = raw.trim()
   if (!text || text.length > 32) {
     return null
@@ -64,7 +65,8 @@ export function parseDateTextToExcelSerial(raw: string): number | null {
   const year = Number.parseInt(match[1]!, 10)
   const month = Number.parseInt(iso ? match[3]! : match[2]!, 10)
   const day = Number.parseInt(iso ? match[4]! : match[3]!, 10)
-  if (year < 1900 || year > 9999 || month < 1 || month > 12 || day < 1 || day > 31) {
+  const minYear = date1904 ? 1904 : 1900
+  if (year < minYear || year > 9999 || month < 1 || month > 12 || day < 1 || day > 31) {
     return null
   }
   const utcMs = Date.UTC(year, month - 1, day)
@@ -81,6 +83,10 @@ export function parseDateTextToExcelSerial(raw: string): number | null {
       return null
     }
     frac = (hour * 3600 + minute * 60 + second) / 86_400
+  }
+  if (date1904) {
+    const days = Math.round((utcMs - EPOCH_1904_01_01) / MS_PER_DAY)
+    return days + frac
   }
   // Excel's 1900 date system includes nonexistent 1900-02-29 as serial 60.
   const base = year === 1900 && month < 3 ? EPOCH_1899_12_31 : EPOCH_1899_12_30

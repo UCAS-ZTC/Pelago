@@ -17,11 +17,18 @@ import { buildDocxFromMarkdown, parseDocxMarkdown } from './pelago-docx-writer'
 import { readOfficePath, writeOfficeFile } from './pelago-office-file-output'
 import { OfficeInputError } from './pelago-office-xml'
 import {
+  execDirectEditSpreadsheet,
+  formatEditSpreadsheetPreview
+} from './pelago-xlsx-edit-direct-tool'
+import { editXlsxWorkbook, type XlsxEditResult } from './pelago-xlsx-editor'
+import {
   buildXlsxFromSheets,
   type XlsxFormulaReport,
   type XlsxResult,
   type XlsxSheetReport
 } from './pelago-xlsx-writer'
+
+export { editXlsxWorkbook, execDirectEditSpreadsheet, type XlsxEditResult }
 
 const MAX_REPORTED_FORMULAS = 60
 const MAX_REPORTED_PROBLEMS = 10
@@ -198,6 +205,9 @@ export function officeFilePreviewText(
 ): string | null {
   if (toolName === 'create_document') {
     return typeof args.markdown === 'string' ? args.markdown : null
+  }
+  if (toolName === 'edit_spreadsheet') {
+    return formatEditSpreadsheetPreview(args)
   }
   if (toolName !== 'create_spreadsheet' || !Array.isArray(args.sheets)) {
     return null

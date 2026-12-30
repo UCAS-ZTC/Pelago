@@ -14,6 +14,21 @@ const KEYWORDS_BY_TOOL: Readonly<Record<string, readonly string[]>> = {
     '\u96fb\u5b50\u8868',
     '\u8a66\u7b97\u8868'
   ],
+  edit_spreadsheet: [
+    'excel',
+    'xlsx',
+    'xls',
+    'openpyxl',
+    'spreadsheet',
+    'workbook',
+    '\u8868\u683c',
+    '\u7535\u5b50\u8868',
+    '\u96fb\u5b50\u8868',
+    '\u8a66\u7b97\u8868',
+    '\u6539\u8868',
+    '\u7f16\u8f91\u8868\u683c',
+    '\u4fee\u6539\u8868\u683c'
+  ],
   generate_presentation: [
     'powerpoint',
     'pptx',

@@ -36,5 +36,9 @@ export const TOOL_COUNTERPARTS: Readonly<Record<string, ToolCounterpart>> = {
     by: 'none',
     why: 'it only runs several built-in tools from one script; an engine calls its own tools one after another'
   },
+  edit_spreadsheet: {
+    by: 'none',
+    why: 'CLI command bot doc edit is registered in the parallel Word task and switches to command parity on merge'
+  },
   ...MAPPED_COMMANDS
 }

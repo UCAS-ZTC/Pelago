@@ -90,8 +90,8 @@ export class SheetWriter {
     private readonly sheet: WorkbookSheet,
     private readonly sheetIndex: number,
     private readonly formulas: ReadonlyMap<string, FormulaCell>,
-    private readonly styles: XlsxStyleTable,
-    private readonly strings: SharedStrings
+    private readonly styles: Pick<XlsxStyleTable, 'indexOf'>,
+    private readonly strings: Pick<SharedStrings, 'add'>
   ) {
     this.widths = Array.from({ length: sheet.columnCount }, () => 0)
     this.totalRowCount = resolveTotalRowCount(sheet)

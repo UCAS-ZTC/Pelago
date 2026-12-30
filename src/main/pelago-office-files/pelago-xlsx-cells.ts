@@ -188,14 +188,14 @@ function readFormats(raw: unknown, sheet: WorkbookSheet): void {
   }
 }
 
-function convertDateColumns(sheet: WorkbookSheet): void {
+function convertDateColumns(sheet: WorkbookSheet, date1904: boolean): void {
   for (let r = sheet.titleRowCount; r < sheet.rows.length; r += 1) {
     if (r === sheet.headerRowIndex) { continue }
     const row = sheet.rows[r]!
     for (const col of sheet.dateColumns) {
       const cell = row[col]
       if (cell?.kind !== 'text') { continue }
-      const serial = parseDateTextToExcelSerial(cell.value)
+      const serial = parseDateTextToExcelSerial(cell.value, date1904)
       if (serial !== null) { row[col] = { kind: 'number', value: serial } }
     }
   }
@@ -213,7 +213,10 @@ function readHeader(raw: unknown, rows: readonly unknown[], name: string): { row
   return { rows, header: raw !== false }
 }
 
-export function readSheets(raw: unknown): WorkbookSheet[] {
+export function readSheets(
+  raw: unknown,
+  options: { date1904?: boolean } = {}
+): WorkbookSheet[] {
   const list = Array.isArray(raw) ? raw : isRecord(raw) && 'rows' in raw ? [raw] : null
   if (!list || list.length === 0) {
     throw new OfficeInputError(
@@ -299,7 +302,7 @@ export function readSheets(raw: unknown): WorkbookSheet[] {
     readFormats(entry.number_formats, sheet)
     sheet.columnWidths = readColumnWidths(entry.column_widths, name, resolveCol)
     sheet.wrapColumns = readWrapColumns(entry.wrap_columns, name, resolveCol)
-    convertDateColumns(sheet)
+    convertDateColumns(sheet, options.date1904 === true)
     sheet.enhanced =
       titleRowCount > 0 ||
       entry.filter !== undefined ||

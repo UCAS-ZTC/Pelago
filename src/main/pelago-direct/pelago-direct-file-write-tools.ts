@@ -15,7 +15,10 @@ export function isDirectWholeFileWriteTool(toolName: string): boolean {
 
 export function isDirectFileChangeTool(toolName: string): boolean {
   return (
-    toolName === 'edit_file' || toolName === 'delete_file' || isDirectWholeFileWriteTool(toolName)
+    toolName === 'edit_file' ||
+    toolName === 'edit_spreadsheet' ||
+    toolName === 'delete_file' ||
+    isDirectWholeFileWriteTool(toolName)
   )
 }
 
@@ -29,6 +32,9 @@ export function directFileToolVerb(toolName: string): 'Write' | 'Edit' | 'Delete
 
 /** The path a file tool was asked for, trimmed; empty when there is none. */
 export function directFileToolPath(toolName: string, args: Record<string, unknown>): string {
+  if (toolName === 'edit_spreadsheet' && typeof args.save_as === 'string' && args.save_as.trim()) {
+    return args.save_as.trim()
+  }
   const own = WHOLE_FILE_PATH_ARGUMENTS.get(toolName)
   for (const key of ['path', ...(own && own !== 'path' ? [own] : [])]) {
     const value = args[key]
@@ -41,7 +47,7 @@ export function directFileToolPath(toolName: string, args: Record<string, unknow
 
 const OFFICE_TOOL_BY_EXTENSION: ReadonlyMap<string, string> = new Map([
   ['.docx', 'create_document (Markdown in, Word file out)'],
-  ['.xlsx', 'create_spreadsheet (rows in, Excel file out)'],
+  ['.xlsx', 'create_spreadsheet (new Excel workbook) or edit_spreadsheet (edit existing .xlsx)'],
   ['.pptx', 'generate_presentation']
 ])
 

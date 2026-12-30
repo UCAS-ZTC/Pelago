@@ -20,6 +20,7 @@ const PRIORITY_CORE_TOOL_NAMES = new Set<string>([
   'run_shell',
   'create_document',
   'create_spreadsheet',
+  'edit_spreadsheet',
   'web_search',
   'delegation_report',
   'teammate_reply',

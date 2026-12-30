@@ -29,6 +29,7 @@ const FILE_MUTATING_TOOL_NAMES = new Set([
   'create_file',
   'create_document',
   'create_spreadsheet',
+  'edit_spreadsheet',
   'delete_file',
   'replace_file_content',
   'multi_replace_file_content',
@@ -72,7 +73,7 @@ function extractPathsFromToolInput(input: unknown, target: string[], seen: Set<s
     return
   }
   const record = input as Record<string, unknown>
-  for (const key of ['path', 'Path', 'file_path', 'filePath', 'target_file', 'TargetFile']) {
+  for (const key of ['path', 'save_as', 'Path', 'file_path', 'filePath', 'target_file', 'TargetFile']) {
     pushUniquePath(target, seen, record[key])
   }
   if (Array.isArray(record.paths)) {

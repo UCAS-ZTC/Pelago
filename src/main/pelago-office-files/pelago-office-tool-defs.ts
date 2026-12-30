@@ -1,6 +1,12 @@
 // Schemas of the Pelago Direct tools that make Word and Excel files.
 import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
 
+export const PELAGO_DIRECT_OFFICE_TOOL_NAMES = [
+  'create_document',
+  'create_spreadsheet',
+  'edit_spreadsheet'
+] as const
+
 const PATH_DESCRIPTION =
   'path, relative to the workspace or absolute inside an authorized Shared Deliverable Workspace. Folders are created as needed; an existing file is replaced.'
 
@@ -9,6 +15,9 @@ const DOCUMENT_EXAMPLE =
 
 const SPREADSHEET_EXAMPLE =
   '{"name":"Sales","title":"Dec Daily Sales","rows":[["Date","Revenue"],["2026-12-01",1200],["2026-12-02",1500],["Total","=SUM(B3:B4)"]],"filter":true,"total_rows":1,"number_formats":[{"column":"A","format":"yyyy-mm-dd"},{"column":"B","format":"#,##0.00"}],"charts":[{"type":"line","title":"Trend","categories":"A3:A4","series":[{"name":"Revenue","values":"B3:B4"}]}]}'
+
+const EDIT_SPREADSHEET_EXAMPLE =
+  '[{"insert_column":"D","header":"Note","values":["By bag"]},{"append_rows":[["2026-12-30",1200,10,"New"]]},{"cell":"B5","value":1350}]'
 
 export const PELAGO_DIRECT_OFFICE_TOOLS: readonly ModelFabricIrTool[] = [
   {
@@ -133,6 +142,32 @@ export const PELAGO_DIRECT_OFFICE_TOOLS: readonly ModelFabricIrTool[] = [
         }
       },
       required: ['path', 'sheets']
+    }
+  },
+  {
+    name: 'edit_spreadsheet',
+    description:
+      `Edit an existing Excel workbook (.xlsx) in place or save as a copy—no Python or shell needed. Preserves untouched styles, fonts, images, charts, hidden sheets, comments, merges, filters, and frozen panes byte-for-byte. Applies changes in order: cell/range edits, insert_rows, append_rows (before total row), delete_rows, insert_column, delete_column, rename_sheet, add_sheet, number_format, column_width, and title. Automatically shifts formulas, shared formulas, merges, filters, conditional formatting, data validations, hyperlinks, comments, definedNames, tables, chart ranges, and drawing anchors; recalculates formulas and refreshes chart caches. Refuses deletions that would cause #REF! unless allow_ref_errors is true. Example changes: ${EDIT_SPREADSHEET_EXAMPLE}.`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'Existing .xlsx file path.' },
+        save_as: {
+          type: 'string',
+          description: 'Optional new .xlsx path to save the edited copy without modifying the original.'
+        },
+        allow_ref_errors: {
+          type: 'boolean',
+          description: 'Set true to allow row/column deletions that turn referenced formulas into #REF!.'
+        },
+        changes: {
+          type: 'array',
+          description:
+            'Ordered list of edits. Each item is one of: {"sheet"?, "cell":"C5", "value":val|"=formula"|null}, {"sheet"?, "range":"A5", "values":[[...]]}, {"sheet"?, "insert_rows":5, "count"?, "values"?}, {"sheet"?, "append_rows":[[...]]}, {"sheet"?, "delete_rows":[5,6], "allow_ref_errors"?}, {"sheet"?, "insert_column":"D", "header"?, "values"?, "width"?}, {"sheet"?, "delete_column":"D", "allow_ref_errors"?}, {"rename_sheet":"Old", "to":"New"}, {"add_sheet":{...}}, {"sheet"?, "number_format":{"column"|"range":..., "format":...}}, {"sheet"?, "column_width":{"column":"D", "width":20}}, {"sheet"?, "title":"..."}. Omit "sheet" when the workbook has only one sheet.',
+          items: { type: 'object' }
+        }
+      },
+      required: ['path', 'changes']
     }
   }
 ]
