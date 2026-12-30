@@ -115,7 +115,10 @@ export function createPelagoOrgLifecycle(deps: {
       .resume()
       .catch((error: unknown) => console.warn('[pelago-org] manager requests not resumed', error))
     const hasSweepable = await deps.store().applyStartupGrace().catch(() => false)
-    if (hasSweepable && !deps.isDisposed()) {
+    const hasOpenQuestions = await deps.supervisor
+      .reconcileQuestionsOnStartup()
+      .catch(() => false)
+    if ((hasSweepable || hasOpenQuestions) && !deps.isDisposed()) {
       armStallWatchdog()
     }
     void deps.supervisor.sweepExpiredSharedFiles().catch(() => 0)

@@ -21,6 +21,7 @@ export const RUNTIME_AUTOMATION_PATCH_KEYS = [
   'maxDailyCostUsd',
   'maxRunDurationMinutes',
   'preventOverlap',
+  'trial',
   // Set only in process (a plugin's ownership ending); RPC params never carry it.
   'createdBy'
 ] as const

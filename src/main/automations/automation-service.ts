@@ -15,7 +15,7 @@ import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-seri
 import { createCoalescingKeyedRunner } from '../../shared/concurrency/coalescing-keyed-runner'
 import type { AutomationRunCompletionWatcher } from './observation/run-completion-watcher'
 import { holdRestartCatchUp, type RestartCatchUp } from './dispatch/automation-restart-catch-up'
-import { createAutomationRunWriter, type AutomationRunWriter } from './run-history/run-writer'
+import type { AutomationRunWriter } from './run-history/run-writer'
 import { reportAutomationScheduleDrift } from './dispatch/schedule-drift-report'
 import type { RunTerminalRetention } from './terminal-retention/run-terminal-retention'
 import { AutomationWakeGate } from './dispatch/automation-wake-settle'
@@ -33,21 +33,21 @@ import {
 import { createAutomationIdleSchedule } from './automation-idle-schedule'
 import type { AutomationServiceOptions } from './automation-service-options'
 import {
-  AutomationServiceLimitsAdapter,
+  type AutomationServiceLimitsAdapter,
   commitAutomationDispatchResult,
   dispatchAutomationRequest,
-  recordRefusedAutomationById,
-  runOnceAutomationNowInLane
+  recordRefusedAutomationById
 } from './automation-service-limits-adapter'
-import {
-  createServiceCompletionWatcher,
-  runGuardedAutomationDuePass,
-  runManualAutomationNow
-} from './automation-service-refusals'
+import { runGuardedAutomationDuePass } from './emergency-stop/automation-stop-aware-due-pass'
 import {
   buildServiceTriggerRunContext,
   launchAutomationRunInLane
 } from './automation-deferred-events'
+import {
+  createAutomationServiceSubsystems,
+  type AutomationServiceRunActions
+} from './automation-service-trial-run'
+import { reconcileInterruptedTrialsOnStartup } from './automation-trial-lifecycle'
 
 const DEFAULT_TICK_MS = 60 * 1000
 
@@ -79,6 +79,7 @@ export class AutomationService {
   private readonly publish: PublishAutomationsChanged | null
   private readonly runs: AutomationRunWriter
   private readonly limits: AutomationServiceLimitsAdapter
+  private readonly runActions: AutomationServiceRunActions
   private readonly completionWatcher: AutomationRunCompletionWatcher | null
   /** Desktop automation traffic holds this lease to defer queued external probes. */
   externalProbePriority: (<T>(run: () => T) => T) | null = null
@@ -96,17 +97,23 @@ export class AutomationService {
     this.onRunNotLaunched = opts.onRunNotLaunched ?? null
     this.chatDispatcher = opts.chatDispatcher ?? null
     this.publish = opts.onAutomationsChanged ?? null
-    this.runs = createAutomationRunWriter(store, this.publish, (run) => this.onRunSaved?.(run))
-    this.limits = new AutomationServiceLimitsAdapter(
+    const parts = createAutomationServiceSubsystems({
       store,
-      this.runs,
-      opts.limitsGuard,
-      opts.watchdog,
-      Boolean(opts.terminalObserver)
-    )
-    this.completionWatcher = createServiceCompletionWatcher(store, opts, (result) =>
-      this.markDispatchResult(result)
-    )
+      opts,
+      allowRemoteHostScheduling: this.allowRemoteHostScheduling,
+      currentGeneration: () => this.dispatchGeneration,
+      onRunSaved: (run) => this.onRunSaved?.(run),
+      onDefinitionChanged: () => this.publishAutomationsChanged({ reason: 'definition' }),
+      inLane: (automationId, op) => this.runInAutomationLane(automationId, op),
+      resolveTarget: (automation) => this.resolveTarget(automation),
+      launchInLane: (automation, run, target, generation) =>
+        this.launchInLane(automation, run, target, generation),
+      markDispatchResult: (result) => this.markDispatchResult(result)
+    })
+    this.runs = parts.runs
+    this.limits = parts.limits
+    this.runActions = parts.runActions
+    this.completionWatcher = parts.completionWatcher
     this.runTerminalRetention = opts.runTerminalRetention?.(this) ?? null
   }
 
@@ -128,6 +135,12 @@ export class AutomationService {
     const { reconciled, catchUp } = holdRestartCatchUp(this.store, Boolean(this.completionWatcher))
     this.restartCatchUp = catchUp
     this.completionWatcher?.reconcileRetainedRuns(reconciled)
+    void reconcileInterruptedTrialsOnStartup({
+      store: this.store,
+      runs: this.runs,
+      hasTerminalObserver: Boolean(this.completionWatcher),
+      onDefinitionChanged: () => this.publishAutomationsChanged({ reason: 'definition' })
+    }).catch((error: unknown) => console.error('[automations] trial startup reconcile failed', error))
     reportAutomationScheduleDrift(this.store.listAutomations())
     if (this.availableLauncher() && this.store.listAutomations().length > 0) {
       void this.evaluateDueRuns()
@@ -143,31 +156,21 @@ export class AutomationService {
   }
 
   runNow(automationId: string, options?: { allowOverlap?: boolean }): Promise<AutomationRun> {
-    const generation = this.dispatchGeneration
-    return runManualAutomationNow({
-      store: this.store,
-      runs: this.runs,
-      automationId,
-      allowRemoteHostScheduling: this.allowRemoteHostScheduling,
-      allowOverlap: options?.allowOverlap,
-      assertManualOverlapAllowed: (automation, allowOverlap) =>
-        this.limits.assertManualOverlapAllowed(automation, allowOverlap),
-      resolveTarget: (automation) => this.resolveTarget(automation),
-      launch: (automation, run, target) => this.launchInLane(automation, run, target, generation)
-    })
+    return this.runActions.runNow(automationId, options)
   }
 
   runOnceNow(automationId: string): Promise<AutomationRun | null> {
-    const generation = this.dispatchGeneration
-    return runOnceAutomationNowInLane({
-      store: this.store,
-      runs: this.runs,
-      automationId,
-      allowRemoteHostScheduling: this.allowRemoteHostScheduling,
-      inLane: (id, op) => this.runInAutomationLane(id, op),
-      resolveTarget: (automation) => this.resolveTarget(automation),
-      launch: (automation, run, target) => this.launchInLane(automation, run, target, generation)
-    })
+    return this.runActions.runOnceNow(automationId)
+  }
+
+  /** Runs one pre-launch trial without enabling the schedule or altering live recurring runs. */
+  runTrial(automationId: string, options?: { trialKind?: 'new' | 'edit' }): Promise<AutomationRun> {
+    return this.runActions.runTrial(automationId, options)
+  }
+
+  /** Stops and marks superseded any in-flight trial run for `automationId`. */
+  cancelActiveTrials(automationId: string): Promise<number> {
+    return this.runActions.cancelActiveTrials(automationId)
   }
 
   releaseActiveRunsForBot(botId: string, reason: string): Promise<number> {
@@ -206,12 +209,7 @@ export class AutomationService {
   }
 
   recordRefusedRun(automationId: string): Promise<void> {
-    return recordRefusedAutomationById({
-      store: this.store,
-      runs: this.runs,
-      automationId,
-      allowRemoteHostScheduling: this.allowRemoteHostScheduling
-    })
+    return this.runActions.recordRefusedRun(automationId)
   }
 
   async runPrecheck(automationId: string, runId: string): Promise<AutomationPrecheckResult | null> {
@@ -229,7 +227,8 @@ export class AutomationService {
       completionWatcher: this.completionWatcher,
       claudeUsage: this.claudeUsage,
       codexUsage: this.codexUsage,
-      result
+      result,
+      onDefinitionChanged: () => this.publishAutomationsChanged({ reason: 'definition' })
     })
   }
 

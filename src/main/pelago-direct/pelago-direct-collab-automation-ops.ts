@@ -1,7 +1,15 @@
-// Runtime adapter for Pelago Direct's native `run_result` tool (verifies active scheduled/event run,
-// including external-trigger non-owner runs, and flags external-origin reports).
+// Runtime adapters for Pelago Direct's native automation tools (`run_result`, `automation_create`,
+// `automation_edit`, `automation_trial_accept`), sharing host execution logic with CLI/RPC.
+import type { Bot } from '../../shared/bot-types'
 import { botOfSession } from '../bots/bot-session-tabs'
 import { botTurnFor } from '../bots/bot-turn-for'
+import {
+  runEmployeeAutomationCreate,
+  runEmployeeAutomationEdit,
+  runEmployeeAutomationTrialAccept,
+  type EmployeeAutomationCreateInput,
+  type EmployeeAutomationEditInput
+} from '../automations/automation-employee-ops'
 import {
   findActiveAutomationRunBySession,
   recordVerifiedAutomationRunResult
@@ -67,4 +75,31 @@ export async function recordCollabAutomationRunResult(
     runId: input.runId,
     fromExternalTrigger: turnFor !== 'owner'
   })
+}
+
+export function createCollabAutomation(
+  runtime: OrcaRuntimeService,
+  bot: Bot,
+  sessionId: string,
+  input: EmployeeAutomationCreateInput
+): Promise<Record<string, unknown>> {
+  return runEmployeeAutomationCreate(runtime, bot, sessionId, input)
+}
+
+export function editCollabAutomation(
+  runtime: OrcaRuntimeService,
+  bot: Bot,
+  sessionId: string,
+  input: EmployeeAutomationEditInput
+): Promise<Record<string, unknown>> {
+  return runEmployeeAutomationEdit(runtime, bot, sessionId, input)
+}
+
+export function acceptCollabAutomationTrial(
+  runtime: OrcaRuntimeService,
+  bot: Bot,
+  sessionId: string,
+  id: string
+): Promise<Record<string, unknown>> {
+  return runEmployeeAutomationTrialAccept(runtime, bot, sessionId, id)
 }

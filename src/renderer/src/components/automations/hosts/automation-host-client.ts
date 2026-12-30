@@ -190,7 +190,8 @@ export async function listRecentAutomationRunsForTarget(
 export async function updateAutomationForTarget(
   automation: Pick<Automation, 'id' | 'runContext'>,
   updates: AutomationUpdateInput,
-  sourceTarget?: AutomationHostTarget | null
+  sourceTarget?: AutomationHostTarget | null,
+  options?: { trial?: boolean }
 ): Promise<Automation> {
   const target = getAutomationOwnerTarget(automation, sourceTarget)
   const prepared = await prepareAutomationLaunchSetup(
@@ -206,7 +207,11 @@ export async function updateAutomationForTarget(
   const result = await callRuntimeRpc<{ automation: Automation }>(
     target,
     'automation.update',
-    { id: automation.id, updates: toRuntimeAutomationUpdateInput(prepared) },
+    {
+      id: automation.id,
+      updates: toRuntimeAutomationUpdateInput(prepared),
+      ...(options?.trial ? { trial: true } : {})
+    },
     { timeoutMs: 15_000 }
   )
   return result.automation

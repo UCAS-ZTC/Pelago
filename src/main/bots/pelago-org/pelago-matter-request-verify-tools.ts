@@ -19,7 +19,7 @@ import type {
   VerifiedMatterRequestTarget
 } from './pelago-matter-request-verify'
 
-async function collectUseToolCandidates(
+export async function collectUseToolCandidates(
   runtime: OrcaRuntimeService,
   bot: Bot
 ): Promise<UseToolCandidate[]> {

@@ -8,10 +8,16 @@ import { cn } from '@/lib/class-names'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
 import type { Bot } from '../../../../shared/bot-types'
 import { buildDepartmentTreeNodes } from '../../../../shared/ztc-bots/pelago-department-tree'
+import { delegationBriefingCardId } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoRoutableTier } from '../../../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoOrgRpcTarget, PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
 import { departmentAccentBarClass, usePelagoOrgTerminology } from '../pelago-org/pelago-org-display'
 import { ACTIVE_DELEGATION_STATUSES } from '../pelago-org/pelago-org-pyramid-metrics'
+import {
+  formatDelegationElapsed,
+  formatDelegationNowDoing,
+  formatDelegationWaitingLabel
+} from '../pelago-org/pelago-delegation-progress-format'
 import {
   formatHonestFinopsSavings,
   formatTransparentFinopsHeadline
@@ -33,6 +39,7 @@ export function PelagoHomeBentoSideStack({
   bots,
   chiefBot,
   orgState,
+  briefingCardIds,
   refreshSeq,
   layout,
   onOpenOrg,
@@ -44,6 +51,7 @@ export function PelagoHomeBentoSideStack({
   bots: readonly Bot[]
   chiefBot: Bot | null
   orgState: PelagoOrgStateSnapshot | null
+  briefingCardIds?: ReadonlySet<string>
   refreshSeq: number
   layout: 'stack' | 'row'
   onOpenOrg: (section: ZtcDashboardSection) => void
@@ -53,11 +61,21 @@ export function PelagoHomeBentoSideStack({
   const terms = usePelagoOrgTerminology(orgState?.orgTerminology, hostId)
   const departments = useMemo(() => orgState?.departments ?? [], [orgState?.departments])
   const deptTree = useMemo(() => buildDepartmentTreeNodes(departments, bots), [departments, bots])
-  const activeDelegations = useMemo(
+  const runningDelegations = useMemo(
     () =>
-      (orgState?.delegations ?? []).filter((d) => ACTIVE_DELEGATION_STATUSES.has(d.status)).length,
+      (orgState?.delegations ?? []).filter((d) => ACTIVE_DELEGATION_STATUSES.has(d.status)),
     [orgState?.delegations]
   )
+  // Avoid duplicating tasks already rendered as Executive Briefing Cards in PelagoCardsSection.
+  const nonDuplicatedTasks = useMemo(
+    () =>
+      runningDelegations.filter(
+        (d) => !briefingCardIds?.has(delegationBriefingCardId(d.delegationId))
+      ),
+    [runningDelegations, briefingCardIds]
+  )
+  const activeDelegations = runningDelegations.length
+  const botNameById = useMemo(() => new Map(bots.map((b) => [b.id, b.name])), [bots])
   const { data: finops, error: finopsError } = usePelagoFinopsPreview({
     hostId,
     target,
@@ -195,6 +213,50 @@ export function PelagoHomeBentoSideStack({
             </p>
           )}
         </div>
+
+        {nonDuplicatedTasks.length > 0 ? (
+          <ul
+            data-pelago-home-active-tasks=""
+            className="flex flex-col gap-1.5"
+          >
+            {nonDuplicatedTasks.slice(0, 3).map((task) => {
+              const assignee = botNameById.get(task.assigneeBotId) ?? task.assigneeBotId
+              const waitingLabel = formatDelegationWaitingLabel(task.liveProgress, t)
+              const nowDoing = formatDelegationNowDoing(task, t)
+              const elapsed = formatDelegationElapsed(task.liveProgress?.elapsedMs, t)
+              return (
+                <li
+                  key={task.delegationId}
+                  data-pelago-home-active-task={task.delegationId}
+                  className="flex flex-col gap-0.5 rounded-md border border-border/70 bg-muted/20 px-2.5 py-1.5"
+                >
+                  <div className="flex min-w-0 items-center justify-between gap-1.5">
+                    <span className="min-w-0 truncate text-2xs font-medium text-foreground">
+                      {assignee} · {task.title}
+                    </span>
+                    <div className="flex shrink-0 items-center gap-1">
+                      {waitingLabel ? (
+                        <Badge variant="warning">
+                          {waitingLabel}
+                        </Badge>
+                      ) : null}
+                      {elapsed ? (
+                        <span className="text-3xs text-muted-foreground tabular-nums">
+                          {elapsed}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                  {nowDoing ? (
+                    <span className="truncate text-3xs text-muted-foreground" title={nowDoing}>
+                      {nowDoing}
+                    </span>
+                  ) : null}
+                </li>
+              )
+            })}
+          </ul>
+        ) : null}
 
         <div className="flex items-center justify-between gap-2">
           <span className="text-3xs text-muted-foreground tabular-nums">

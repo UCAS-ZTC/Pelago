@@ -21,6 +21,7 @@ import { parseManagerAnswer } from './pelago-direct-collab-approval-args'
 import { executeDirectAutomationCollabTool } from './pelago-direct-collab-tool-defs-automation'
 import { executeDirectRunsCollabTool } from './pelago-direct-collab-tool-defs-runs'
 import { executeDirectExtraCollabTool } from './pelago-direct-collab-executor-extra'
+import { executeDirectDelegationQuestionTool } from './pelago-direct-collab-question-ops'
 import { type addCompanyToolFor, executeDirectCompanyCollabTool } from './pelago-direct-collab-company-tool'
 import { executeDirectPipelineCollabTool } from './pelago-direct-collab-pipeline-tool'
 import {
@@ -144,6 +145,11 @@ export async function executeDirectCollabTool(
           limit: optBoundedInt(args, 'limit', 1, 50)
         })
         break
+      case 'delegation_ask':
+      case 'delegation_answer':
+      case 'delegation_progress':
+        result = await executeDirectDelegationQuestionTool(name, args, caller, ctx.services)
+        break
       case 'teammate_send': {
         if (!ctx.services.sendTeammateMessage) { throw new Error('Teammate messaging service is unavailable in this session.') }
         const kind = optEnum(args, 'kind', ['question', 'handoff'] as const)
@@ -251,7 +257,10 @@ export async function executeDirectCollabTool(
         result = await executeDirectSubordinateCollabTool(name, args, caller, ctx.services)
         break
       case 'run_result':
-        result = await executeDirectAutomationCollabTool(args, caller, ctx.services)
+      case 'automation_create':
+      case 'automation_edit':
+      case 'automation_trial_accept':
+        result = await executeDirectAutomationCollabTool(name, args, caller, ctx.services)
         break
       case 'run_history':
       case 'automation_emergency_stop':

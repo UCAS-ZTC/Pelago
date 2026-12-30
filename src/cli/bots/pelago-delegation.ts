@@ -1,6 +1,7 @@
 // CLI commands for Pelago hierarchical delegations: dispatch, report, escalate, and delegation list/accept/reject/cancel.
 import type { PelagoDelegationRecord } from '../../shared/ztc-bots/pelago-delegation-contract'
 import { handleBotDelegationAccept } from './pelago-delegation-batch-format'
+import { PELAGO_DELEGATION_QUESTION_HANDLERS } from './pelago-delegation-questions-cli'
 import { parseReportChecksFlags } from './pelago-report-checks-flag'
 import {
   formatCliDelegationListRow,
@@ -233,16 +234,20 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
     const res = await callBots<{
       targetBotName: string | null
       delegation: PelagoDelegationRecord | null
+      redirectedToNeedsOwner?: boolean
+      message?: string
     }>(client, 'bots.delegation.escalate', {
       ...(delegationId ? { delegationId } : {}),
       reason,
       ...(severity ? { severity } : {}),
       ...pelagoCliBotCaller()
     })
-    printResult(res, json, ({ targetBotName, delegation }) =>
-      targetBotName
-        ? `Escalated${delegation ? ` ${delegation.delegationId}` : ''} upward to ${targetBotName}.`
-        : 'Escalated to your human owner (no active superior bot above you).'
+    printResult(res, json, ({ targetBotName, delegation, redirectedToNeedsOwner, message }) =>
+      redirectedToNeedsOwner && message
+        ? message
+        : targetBotName
+          ? `Escalated${delegation ? ` ${delegation.delegationId}` : ''} upward to ${targetBotName}.`
+          : 'Escalated to your human owner (no active superior bot above you).'
     )
   },
 
@@ -300,5 +305,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
       { delegationId, action: 'cancel', ...(feedback ? { feedback } : {}), ...pelagoCliBotCaller() }
     )
     printResult(res, json, ({ delegation }) => `Canceled delegation ${delegation.delegationId}.`)
-  }
+  },
+
+  ...PELAGO_DELEGATION_QUESTION_HANDLERS
 }

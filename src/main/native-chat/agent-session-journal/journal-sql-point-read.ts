@@ -31,6 +31,7 @@ import { readJournalSqlStatusIndicators } from './journal-sql-status-indicators'
 import { readJournalSqlQueue } from './journal-sql-queue-read'
 import { readJournalDomainItems } from './journal-sql-item-reads'
 import { readJournalFindRows, readJournalFindTexts } from './journal-domain-find'
+import { readJournalDomainLatestToolActivity } from './journal-domain-latest-tool-activity'
 import {
   readJournalDomainAcpHistory,
   readJournalDomainAcpHistoryItems,
@@ -223,6 +224,11 @@ function read(
     case 'latest-stop':
     case 'turn-removed':
       return readJournalDomainEntity(scope, operation)
+    case 'latest-tool-activity':
+      return {
+        kind: 'latest-tool-activity',
+        activity: readJournalDomainLatestToolActivity(scope)
+      }
     case 'accepted-send-unopened':
       return {
         kind: 'accepted-send-unopened',

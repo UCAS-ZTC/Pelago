@@ -148,6 +148,7 @@ export function createAutomation(
     missedRunPolicy: 'run_once_within_grace',
     missedRunGraceMinutes: input.missedRunGraceMinutes ?? 720,
     ...storedAutomationLimitsForCreate(input),
+    ...(input.trial ? { trial: input.trial } : {}),
     createdAt: now,
     updatedAt: now
   }

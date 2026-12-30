@@ -116,6 +116,11 @@ function botRunResultNote(
     result: outcomeMeta?.outcomeSummary?.trim() ? outcomeMeta.outcomeSummary.trim() : result,
     at: Date.now(),
     ...(run.trigger === 'manual' ? { manual: true as const } : {}),
+    ...(run.trial === true ? { trial: true as const } : {}),
+    ...(run.trialKind ? { trialKind: run.trialKind } : {}),
+    ...(run.earlierMissedCount && run.earlierMissedCount > 0
+      ? { earlierMissedCount: run.earlierMissedCount }
+      : {}),
     ...(options?.stopped ? { stopped: true as const } : {}),
     ...(outcomeMeta?.outcome ? { runOutcome: outcomeMeta.outcome } : {}),
     ...(outcomeMeta?.outcomeNeeds ? { outcomeNeeds: outcomeMeta.outcomeNeeds } : {}),
@@ -135,11 +140,30 @@ export function runtimeNoteToChat(
     if (!liveBot) {
       return
     }
-    await writeStructuredAgentSessionOrcaNote(
-      await requireStructuredHost(runtime),
-      await chats.ensure(liveBot.id),
-      automationResultNoteClientMessageId(note.runId),
-      automationResultNoteBody(note)
-    )
+    // Drop stale trial notes if a newer trial run already superseded this run.
+    if (note.trial === true) {
+      const liveAuto = runtime
+        .listAutomations()
+        .find((entry) => entry.id === note.automationId)
+      if (liveAuto?.trial?.lastTrialRunId && liveAuto.trial.lastTrialRunId !== note.runId) {
+        return
+      }
+    }
+    const homeSessionId = await chats.ensure(liveBot.id)
+    const host = await requireStructuredHost(runtime)
+    const msgId = automationResultNoteClientMessageId(note.runId)
+    const body = automationResultNoteBody(note)
+    await writeStructuredAgentSessionOrcaNote(host, homeSessionId, msgId, body)
+    // If an employee started this trial in another chat, mirror the trial result note there too.
+    if (note.trial === true) {
+      const originSessionId = runtime
+        .listAutomations()
+        .find((entry) => entry.id === note.automationId)?.trial?.originSessionId
+      if (originSessionId && originSessionId !== homeSessionId) {
+        await writeStructuredAgentSessionOrcaNote(host, originSessionId, msgId, body).catch(
+          () => {}
+        )
+      }
+    }
   }
 }

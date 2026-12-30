@@ -2,6 +2,7 @@
 // the calls it made, for the employee's record.
 import type { AgentChatPermissionChoice } from '../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { BoundedMap } from '../../../shared/collections/bounded-map'
+import type { BuiltInEmployeeQuestionOutcome } from '../../bots/pelago-org/pelago-delegation-native-ask'
 import type { EmployeeActionDesk } from '../../employee-actions/employee-action'
 import type {
   RequestPermissionRequest,
@@ -99,6 +100,28 @@ export class AcpEmployeeActions {
         ...(fileChanges.length > 0 ? { fileChanges } : {})
       })
     }
+  }
+
+  /** Whether this employee desk can intercept built-in ask-user prompts for delegations/workflows. */
+  get canAskDelegator(): boolean {
+    return typeof this.desk.askDelegator === 'function' && this.desk.covers(this.sessionId)
+  }
+
+  /** Routes a built-in ACP question prompt to the delegator/owner when inside an active delegation or workflow step. */
+  askDelegator(
+    question: string,
+    options: readonly string[],
+    signal: AbortSignal
+  ): Promise<BuiltInEmployeeQuestionOutcome> {
+    if (!this.desk.askDelegator || !this.desk.covers(this.sessionId)) {
+      return Promise.resolve({ handled: false })
+    }
+    return this.desk.askDelegator({
+      sessionId: this.sessionId,
+      question,
+      ...(options.length > 0 ? { options } : {}),
+      signal
+    })
   }
 
   /** The answer of the rules; null leaves the request to the chat's own card. */

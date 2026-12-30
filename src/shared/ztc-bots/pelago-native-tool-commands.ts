@@ -31,6 +31,9 @@ export const PELAGO_NATIVE_TOOL_COMMANDS: Readonly<Record<string, string>> = {
   delegation_escalate: 'bot escalate',
   delegation_action: 'bot delegation accept',
   delegation_list: 'bot delegation list',
+  delegation_ask: 'bot delegation ask',
+  delegation_answer: 'bot delegation answer',
+  delegation_progress: 'bot delegation progress',
   approval_decide: 'bot approval decide',
   approval_request: 'bot approval request',
   model_runs: 'bot model runs',
@@ -56,6 +59,9 @@ export const PELAGO_NATIVE_TOOL_COMMANDS: Readonly<Record<string, string>> = {
   subordinate_write: 'bot memory-write',
   governance_matrix: 'bot governance matrix',
   run_result: 'bot run-result',
+  automation_create: 'automations create',
+  automation_edit: 'automations edit',
+  automation_trial_accept: 'automations trial-accept',
   run_history: 'bot runs',
   automation_emergency_stop: 'bot emergency-stop'
 }

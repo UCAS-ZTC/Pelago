@@ -4082,7 +4082,68 @@
         "modelWithTier": "{{model}} ({{tier}})",
         "modelTierUpgraded": "upgraded from {{from}} to {{to}}",
         "showDeliverableFileTitle": "Show in folder: {{path}}",
-        "mainModelLabel": "Main model: "
+        "mainModelLabel": "Main model: ",
+        "elapsed": {
+          "underOneMin": "under 1 min",
+          "minutes": "{{count}} min",
+          "hours": "{{hours}}h",
+          "hoursMinutes": "{{hours}}h {{minutes}}m"
+        },
+        "waiting": {
+          "ownerAnswer": "Waiting for your answer",
+          "personAnswer": "Waiting for {{name}} to answer",
+          "personApproval": "Waiting for {{name}} to approve",
+          "ownerApproval": "Waiting for your approval",
+          "subordinate": "Waiting on {{name}}"
+        },
+        "activity": {
+          "writingFile": "Writing {{file}}",
+          "editingFiles": "Editing files",
+          "readingFile": "Reading {{file}}",
+          "inspectingFiles": "Inspecting files",
+          "runningChecks": "Running checks",
+          "checkingWeb": "Checking web sources",
+          "assigningSubtasks": "Assigning subtasks",
+          "reported": "Reported, waiting for review",
+          "accepted": "Completed and accepted",
+          "working": "Working on task"
+        },
+        "question": {
+          "externalContentBadge": "Includes external content",
+          "inputPlaceholder": "Type your answer so they can continue…",
+          "inputLabel": "Answer this question",
+          "sendButton": "Answer",
+          "taskEndedToast": "This task has already ended, so the answer was not sent.",
+          "answeredToast": "Answer sent. The employee will continue the task.",
+          "employeeFallback": "Employee",
+          "chatTitle": "Question waiting for your answer",
+          "askedBy": "{{name}} asks",
+          "noticeTitle": "{{name}} has a question",
+          "noticeBodyFallback": "Needs your answer to continue",
+          "alreadyAnsweredToast": "Someone already answered this: {{answer}}",
+          "alreadyAnsweredFallbackToast": "Someone already answered this.",
+          "deferredToast": "Answer saved. It will be sent when the employee resumes.",
+          "deliveryFailedToast": "Could not deliver the answer. The question stays open so you can try again.",
+          "askedAgo": "{{elapsed}} ago",
+          "managerFallback": "Their manager",
+          "reason": {
+            "timeout10m": "{{name}} did not reply within 10 minutes",
+            "paused": "{{name}} is paused",
+            "deleted": "{{name}} is no longer available",
+            "chatMissing": "Could not reach {{name}}",
+            "forwarded": "Passed on by {{name}}",
+            "cycle": "Sent to you to avoid waiting in a loop",
+            "workflow": "From a workflow step",
+            "direct": "Asked you directly"
+          }
+        },
+        "chatCardsTitle": "Tasks handed out from this chat",
+        "chatCardsHeading": "In progress from this chat ({{count}})",
+        "chatSummaryLine": "Handed out {{total}} tasks: {{parts}}",
+        "chatSummaryWaiting": "{{count}} waiting for your answer",
+        "chatSummaryWorking": "{{count}} in progress",
+        "showAllTasks": "Show all ({{count}})",
+        "showFewerTasks": "Show fewer"
       },
       "role": {
         "chief": "Chief",
@@ -4113,7 +4174,7 @@
         "awaitingOwnerSub": "{{count}} for you",
         "awaitingOwnerShort": "{{count}} awaiting your review",
         "awaitingReviewShort": "{{count}} awaiting review",
-        "barAriaWithReview": "{{name}}: {{accepted}} accepted, {{submitted}} awaiting review, {{active}} active, {{stalled}} stalled, {{failed}} failed"
+        "barAriaWithReview": "{{name}}: {{accepted}} accepted, {{submitted}} awaiting review, {{active}} active, {{stalled}} without progress, {{failed}} failed"
       }
     },
     "shared": {
@@ -7573,7 +7634,13 @@
       "undoFileChange": "Restore an earlier file",
       "runResult": "Report scheduled run outcome",
       "runHistory": "Look at automatic run history",
-      "automationEmergencyStop": "Stop or resume automatic runs"
+      "automationEmergencyStop": "Stop or resume automatic runs",
+      "delegationAsk": "Ask a question on the task",
+      "delegationAnswer": "Answer a task question",
+      "delegationProgress": "Note task progress",
+      "automationCreate": "Create a scheduled task",
+      "automationEdit": "Edit a scheduled task",
+      "automationTrialAccept": "Enable a trialed task"
     },
     "automatic": {
       "tabAll": "All",
@@ -8255,6 +8322,114 @@
       },
       "sourceLoadFailed": "Could not load {{source}} records; other records are still shown.",
       "sourceLoadFailedDetails": "Technical details"
+    },
+    "multiSchedule": {
+      "addAnotherTime": "Add another time",
+      "removeTime": "Remove time",
+      "maxReached": "Up to {{max}} times per task.",
+      "timeSeparator": ", ",
+      "clauseSeparator": "; ",
+      "dailyTimes": "Daily {{times}}",
+      "weekdaysTimes": "Weekdays {{times}}",
+      "weeklyTimes": "{{day}} {{times}}",
+      "hourlyMinutes": "Hourly at {{minutes}}",
+      "dailyCount": "Daily, {{count}} times",
+      "weekdaysCount": "Weekdays, {{count}} times",
+      "weeklyCount": "{{day}}, {{count}} times",
+      "hourlyCount": "Hourly, {{count}} times",
+      "totalCount": "{{count}} scheduled times",
+      "showAllTimes": "Show all",
+      "hideAllTimes": "Hide"
+    },
+    "duplicates": {
+      "mergeBannerTitle": "{{count}} tasks do the same job at different times",
+      "mergeBannerBody": "Combine them into one task: {{schedule}}",
+      "mergeButton": "Merge into one",
+      "cannotMergeTitle": "{{count}} similar tasks cannot be merged automatically",
+      "reason": {
+        "cost_limits_differ": "Cost or time limits differ",
+        "results_to_differ": "Results are sent to different places",
+        "enabled_differ": "Some are active and some are paused",
+        "too_many_times": "Combined schedule would exceed 24 times",
+        "pending_trial": "One of the tasks has an unfinished trial",
+        "timezone_differ": "Timezones differ",
+        "chat_target_differ": "They run in different chats",
+        "agent_or_model_differ": "AI tool or model settings differ",
+        "project_or_workspace_differ": "Project or workspace differs",
+        "precheck_differ": "Pre-run checks differ",
+        "grace_differ": "Missed-run grace windows differ"
+      },
+      "dialogTitle": "Merge into one scheduled task?",
+      "dialogDescription": "These tasks will be combined into one. All past run history will be kept on the merged task, and you can undo this merge within 30 days.",
+      "mergedScheduleLabel": "Merged schedule",
+      "tasksIncludedLabel": "Tasks to merge",
+      "confirmMerge": "Merge into one",
+      "mergedSuccess": "Merged {{count}} tasks into one. {{runs}} past runs kept.",
+      "undoMerge": "Undo",
+      "undoneSuccess": "Merge undone. All original tasks and run histories are back.",
+      "keptNameNote": "Name kept after merge: {{name}}",
+      "keptBadge": "Name kept",
+      "detailUndoNotice": "Merged from {{count}} tasks. You can undo this merge within 30 days ({{days}} days left).",
+      "undoConfirmTitle": "Undo merge and discard later edits?",
+      "undoConfirmDescription": "This task was edited after you merged it. Undoing will restore the original tasks, drop these later edits ({{fields}}), and keep runs that happened after the merge on the main task.",
+      "confirmUndoDiscard": "Undo merge anyway",
+      "editedField": {
+        "name": "name",
+        "prompt": "instructions",
+        "schedule": "schedule times",
+        "limits": "cost or time limits",
+        "timezone": "timezone",
+        "resultsTo": "where results go",
+        "enabled": "enabled status",
+        "other": "other settings"
+      },
+      "multiGroupSummary": "{{count}} groups of tasks can be merged",
+      "viewGroups": "View",
+      "hideGroups": "Hide"
+    },
+    "trial": {
+      "tryOnceFirst": "Try once first",
+      "triedNotEnabled": "Tried, not enabled yet",
+      "tryingNow": "Trying once…",
+      "editTrialPending": "New version tried",
+      "editTrialRunning": "Trying new version…",
+      "badge": "Trial",
+      "runningNote": "Trial run in progress. It won't start on schedule until you approve it.",
+      "editRunningNote": "Trying your new edits once. The current schedule keeps running until you switch over.",
+      "readyNewTitle": "Trial finished — ready to start on schedule?",
+      "readyEditTitle": "Trial of your edits finished — switch to the new settings?",
+      "acceptNew": "Looks good, start on schedule",
+      "acceptEdit": "Looks good, switch to new version",
+      "editButton": "Edit",
+      "acceptedNewToast": "Started on schedule.",
+      "acceptedEditToast": "Switched to the new settings.",
+      "startedNewToast": "Saved, running a trial once now; it won't run on schedule until you enable it.",
+      "startedEditToast": "Started a trial with your edits. The current task keeps running as before.",
+      "acceptedBadge": "Enabled on schedule",
+      "failedNewTitle": "Trial did not succeed",
+      "failedEditTitle": "Trial of your edits did not succeed",
+      "failedReason": {
+        "failed": "The trial run failed before finishing.",
+        "timeout": "The trial timed out before finishing.",
+        "cost_cap": "The trial stopped because it reached its limit.",
+        "stopped": "The trial was stopped before finishing.",
+        "empty_reply": "The trial finished with an empty reply.",
+        "interrupted": "The app closed before the trial could finish."
+      },
+      "tryAgainButton": "Try again",
+      "enableAnywayNew": "Enable on schedule anyway",
+      "enableAnywayEdit": "Switch to new version anyway",
+      "discardNew": "Don't enable yet",
+      "discardEdit": "Keep current version",
+      "discardedNewToast": "Kept paused. You can enable it anytime.",
+      "discardedEditToast": "Kept the current settings.",
+      "restartedToast": "Started another trial run.",
+      "failedBadge": "Trial failed, not enabled",
+      "editTrialFailed": "New version trial failed"
+    },
+    "missed": {
+      "earlierAlsoMissed": "Also missed {{count}} earlier scheduled time while offline.",
+      "earlierAlsoMissedShort": "+{{count}} earlier missed"
     }
   },
   "taskProviders": {

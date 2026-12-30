@@ -21,6 +21,7 @@ import {
   updateAutomationWithLimitGovernance
 } from './automation-limit-mutation-split'
 import { AUTOMATION_OUTCOME_METHODS } from './automation-outcome-methods'
+import { AUTOMATION_TRIAL_AND_MERGE_METHODS } from './automation-trial-and-merge-methods'
 import { AUTOMATION_UNIFIED_RUNS_METHODS } from './automation-unified-runs-methods'
 import { deleteAutomationRecordingCancelledWait } from '../../../../bots/bot-wait-cancel'
 import { automationForClient, readsGoogleRules } from '../../google-rules-for-client'
@@ -127,7 +128,7 @@ export const AUTOMATION_METHODS = [
     permission: 'workspace',
     params: AutomationCreate,
     handler: async (
-      { callerSessionId, runsInDefault, waitInCallerChat, reason, ...params },
+      { callerSessionId, runsInDefault, waitInCallerChat, trial, reason, ...params },
       context
     ) => {
       const caller = assertAutomationMutationCaller(context, {
@@ -147,6 +148,7 @@ export const AUTOMATION_METHODS = [
         context,
         caller,
         createInput: { ...params, bot },
+        trial,
         reason
       })
     }
@@ -173,6 +175,7 @@ export const AUTOMATION_METHODS = [
         expectedOwner,
         destination: params.destination,
         expectedWorkspaceMode: params.expectedWorkspaceMode,
+        trial: params.trial,
         reason: params.reason
       })
     }
@@ -272,5 +275,6 @@ export const AUTOMATION_METHODS = [
     }
   }),
   ...AUTOMATION_OUTCOME_METHODS,
+  ...AUTOMATION_TRIAL_AND_MERGE_METHODS,
   ...AUTOMATION_UNIFIED_RUNS_METHODS
 ]

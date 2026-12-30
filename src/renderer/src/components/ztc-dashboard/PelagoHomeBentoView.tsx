@@ -174,8 +174,10 @@ export function PelagoHomeBentoView(props: {
   )
   const restartCheckCount = (orgState?.restartCheck?.findings.length ?? 0) > 0 ? 1 : 0
   const automationNeedsOwnerCount = orgState?.automationNeedsOwner?.length ?? 0
+  const pendingDelegationQuestionCount = orgState?.pendingDelegationQuestions?.length ?? 0
   const totalNeedsYouCount =
     pendingProposalCount +
+    pendingDelegationQuestionCount +
     attentionDelegationCount +
     hostAccessRequestCount +
     botNeedsYouCount +
@@ -303,8 +305,9 @@ export function PelagoHomeBentoView(props: {
     />
   )
 
+  const briefingCardIds = new Set(cards.map((c) => c.cardId))
   const sideStackProps = {
-    hostId, target, offline, bots, chiefBot, orgState,
+    hostId, target, offline, bots, chiefBot, orgState, briefingCardIds,
     refreshSeq: inboxRefreshSeq, onOpenOrg: onNavigateSection, onOpenModelRegistry
   }
   const topLeftClass = hasAnyActivity

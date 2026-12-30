@@ -1,5 +1,6 @@
 // Event-driven session settlement waiter registry for tool-capable pipeline steps (0 polling, race-safe buffering).
 import { hasPendingExecutionApprovalForSession } from '../pelago-org/pelago-exec-approval-registry'
+import { hasOpenPipelineQuestionForSession } from '../pelago-org/pelago-delegation-question-session-state'
 
 const MAX_APPROVAL_WAIT_EXTENSION_MS = 24 * 60 * 60_000
 const APPROVAL_DEFER_POLL_MS = 30_000
@@ -141,7 +142,8 @@ export class PipelineSessionWaiterRegistry {
           }
           const now = Date.now()
           if (
-            hasPendingExecutionApprovalForSession(sessionId) &&
+            (hasPendingExecutionApprovalForSession(sessionId) ||
+              hasOpenPipelineQuestionForSession(sessionId)) &&
             now - startedAt < MAX_APPROVAL_WAIT_EXTENSION_MS
           ) {
             if (!wasDeferredForApproval) {
@@ -182,6 +184,10 @@ export class PipelineSessionWaiterRegistry {
     structuredResult?: Record<string, unknown> | null
     error?: string
   }): void {
+    // Keep the workflow step waiting when the employee stopped its turn solely to await a question answer.
+    if (input.ok && hasOpenPipelineQuestionForSession(input.sessionId)) {
+      return
+    }
     const payload: PipelineSessionSettlement = {
       ok: input.ok,
       text: input.text,

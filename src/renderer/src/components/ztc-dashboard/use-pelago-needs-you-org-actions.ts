@@ -8,6 +8,7 @@ import { isScreenAskConflictRpcError } from '@/runtime/rpc/calls/runtime-rpc-res
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { PelagoCodeDeliverySummary } from '../../../../shared/ztc-bots/pelago-code-delivery-contract'
 import {
+  answerPelagoDelegationQuestionRpc,
   decidePelagoProposal,
   resolveExternalCliAskRpc,
   type PelagoApprovalScope,
@@ -19,6 +20,7 @@ import {
   resolveAutomationNeedsOwnerRpc
 } from '../pelago-org/pelago-automation-guard-client'
 import { approvalDecidedWords } from '../pelago-org/pelago-approval-decided-words'
+import { showDelegationQuestionAnswerToast } from '../pelago-org/pelago-delegation-progress-format'
 import { companyToolAsk } from '../pelago-org/pelago-company-tool-ask'
 import { workflowGateAsk } from '../pelago-org/pelago-workflow-gate-ask'
 
@@ -143,6 +145,29 @@ export function usePelagoNeedsYouOrgActions({
       () => pauseBotSchedulesTodayRpc({ botId, dayKey, paused: false }, target)
     )
 
+  const answerDelegationQuestion = async (questionId: string, text: string): Promise<boolean> => {
+    const key = `delegation-question:${questionId}`
+    if (busyIdsRef.current.has(key)) {
+      return false
+    }
+    markBusy(key, true)
+    let ok = false
+    await runWithFinally(
+      async () => {
+        try {
+          const res = await answerPelagoDelegationQuestionRpc({ questionId, text }, target)
+          await onRefreshOrg()
+          ok = !res.deliveryFailed
+          showDelegationQuestionAnswerToast(res, t)
+        } catch (err) {
+          await reportApprovalError(err)
+        }
+      },
+      () => markBusy(key, false)
+    )
+    return ok
+  }
+
   const reviewCodeDelivery = async (
     itemId: string,
     codeDelivery: PelagoCodeDeliverySummary,
@@ -179,6 +204,7 @@ export function usePelagoNeedsYouOrgActions({
     resolveAutomationNeedsOwner,
     pauseBotSchedulesToday,
     resumeBotSchedulesToday,
+    answerDelegationQuestion,
     reviewCodeDelivery
   }
 }

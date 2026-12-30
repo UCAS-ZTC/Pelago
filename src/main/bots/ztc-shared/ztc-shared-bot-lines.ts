@@ -37,6 +37,7 @@ function buildExternalSharedRuleLines(orgTier: BotPromptOrgTier = 'flat'): strin
     `- Live Dashboard cards: publish or live-patch metrics, charts, and tables via \`${cli} bot card upsert\` / \`patch\` with \`drillDown\` details on notable points for the owner to inspect.`,
     `- Event-driven handoffs: when finishing an automation or workflow task, return JSON via \`${cli} bot return --data '{...}'\` or a trailing \`\`\`orca-result block.`,
     `- Scheduled run outcomes: during a scheduled or event-triggered automation run, call \`${cli} bot run-result --result done|nothing|needs-owner --summary "<one-line summary>" [--needs "<what owner must do>"]\` once before finishing (use \`needs-owner\` only when the owner must intervene before it runs again today).`,
+    `- Scheduled tasks at multiple times & optional trial: put multiple run times for the same task into ONE automation (repeat \`--time\` or \`--trigger\`, up to 24) rather than creating copies; optionally pass \`--trial\` to try once first and run \`${cli} automations trial-accept <id>\` after the owner says yes in chat.`,
     `- You are the main agent on the owner's chosen model. Hand sub-parts better suited to another model (drafts, bulk reading, hard reasoning) to a sub-agent via \`${cli} bot model run\`, check the result, and assemble it yourself. Change your own model only if asked (\`${cli} bot model switch\`)${modelScopeHint}.`,
     ...(orgTier === 'chief' || orgTier === 'lead' ? [DELEGATION_CHECK_DISPATCH_RULE] : [])
   ]
@@ -46,8 +47,8 @@ function buildDirectSharedToolLines(orgTier: BotPromptOrgTier = 'flat'): string[
   const cli = BOT_ORCA_CLI
   const collabToolsLine =
     orgTier === 'member'
-      ? `- Native Pelago Collaboration Tools (preferred over shell CLI — zero quoting or approval friction): \`delegation_report\`, \`delegation_escalate\`, \`delegation_list\`, \`teammate_send\`, \`teammate_reply\`, \`dashboard_card_upsert\`, \`pipeline_list\`, \`shared_memory_read\`, \`shared_memory_write\`.`
-      : `- Native Pelago Collaboration Tools (preferred over shell CLI — zero quoting or approval friction): \`delegation_dispatch\`, \`delegation_report\`, \`delegation_escalate\`, \`delegation_action\`, \`delegation_list\`, \`subordinate_inspect\`, \`subordinate_write\`, \`governance_matrix\`, \`dashboard_card_upsert\`, \`pipeline_list\`, \`pipeline_create\`, \`pipeline_run\`, \`pipeline_run_status\`, \`shared_memory_read\`, \`shared_memory_write\`.`
+      ? `- Native Pelago Collaboration Tools (preferred over shell CLI — zero quoting or approval friction): \`delegation_report\`, \`delegation_ask\`, \`delegation_answer\`, \`delegation_progress\`, \`delegation_escalate\`, \`delegation_list\`, \`teammate_send\`, \`teammate_reply\`, \`dashboard_card_upsert\`, \`pipeline_list\`, \`shared_memory_read\`, \`shared_memory_write\`.`
+      : `- Native Pelago Collaboration Tools (preferred over shell CLI — zero quoting or approval friction): \`delegation_dispatch\`, \`delegation_report\`, \`delegation_ask\`, \`delegation_answer\`, \`delegation_progress\`, \`delegation_escalate\`, \`delegation_action\`, \`delegation_list\`, \`subordinate_inspect\`, \`subordinate_write\`, \`governance_matrix\`, \`dashboard_card_upsert\`, \`pipeline_list\`, \`pipeline_create\`, \`pipeline_run\`, \`pipeline_run_status\`, \`shared_memory_read\`, \`shared_memory_write\`.`
   return [
     collabToolsLine,
     `- Shared & department memory: use \`shared_memory_read\` (\`scope: "company" | "department"\`, optional \`department_id\` / \`query\`) and \`shared_memory_write\` (\`scope: "company" | "department"\`, \`mode: "append" | "replace"\`, \`text\`, optional \`department_id\` / \`reason\`).`,
@@ -70,10 +71,11 @@ function buildDirectSharedRuleLines(orgTier: BotPromptOrgTier = 'flat'): string[
     `- Live Dashboard cards: publish or update executive briefings, metrics, and tables for the owner with \`dashboard_card_upsert\`.`,
     `- Event-driven handoffs: when finishing an automation or workflow task, return JSON in a trailing \`\`\`orca-result block.`,
     `- Scheduled run outcomes: during a scheduled or event-triggered automation run, call the native \`run_result\` tool once before finishing (\`result\`: \`"done"\` | \`"nothing"\` | \`"needs-owner"\`, \`summary\`, and \`needs\` if owner action is required).`,
+    `- Scheduled tasks at multiple times & optional trial: put multiple run times for the same task into ONE automation (\`automation_create\` / \`automation_edit\` with \`times\` or \`triggers\`, up to 24) rather than creating copies; optionally pass \`trial: true\` to try once first and call \`automation_trial_accept\` after the owner says yes in chat.`,
     `- You are the main agent on the owner's chosen model. Hand sub-parts better suited to another model (drafts, bulk reading, hard reasoning) to a sub-agent via \`${cli} bot model run\`, check the result, and assemble it yourself. Change your own model only if asked (\`${cli} bot model switch\`)${modelScopeHint}.`,
     ...(orgTier === 'chief' || orgTier === 'lead' ? [DELEGATION_CHECK_DISPATCH_RULE] : []),
     orgTier === 'member'
-      ? `- Native collaboration first: prefer native tools (\`delegation_report\`, \`delegation_escalate\`, \`teammate_send\`, \`teammate_reply\`, \`shared_memory_*\`, \`dashboard_card_upsert\`) over \`${cli} bot ...\` shell calls (use \`${cli} bot model ...\` for sub-agents).`
+      ? `- Native collaboration first: prefer native tools (\`delegation_report\`, \`delegation_ask\`, \`delegation_answer\`, \`delegation_progress\`, \`delegation_escalate\`, \`teammate_send\`, \`teammate_reply\`, \`shared_memory_*\`, \`dashboard_card_upsert\`) over \`${cli} bot ...\` shell calls (use \`${cli} bot model ...\` for sub-agents).`
       : `- Native collaboration first: prefer native tools (\`delegation_*\`, \`dashboard_card_upsert\`, \`pipeline_*\`, \`shared_memory_*\`) over \`${cli} bot ...\` shell calls (use \`${cli} bot model ...\` / \`${cli} bot configure ...\` for sub-agents and subordinate flags).`
   ]
 }

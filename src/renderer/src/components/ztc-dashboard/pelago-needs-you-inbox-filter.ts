@@ -5,6 +5,7 @@ import type { Bot } from '../../../../shared/bot-types'
 import type { BotItem } from '../../../../shared/bots/bot-items'
 import type { PelagoAttentionTier } from '../../../../shared/ztc-bots/pelago-attention-triage'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import type { PelagoDelegationQuestionRecord } from '../../../../shared/ztc-bots/pelago-delegation-question-contract'
 import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoWorkflowDraft } from '../../../../shared/ztc-bots/pelago-workflow-plan'
 import type { PelagoRestartCheckFinding } from '../../../../shared/ztc-bots/pelago-restart-check-contract'
@@ -35,6 +36,10 @@ export type PelagoNeedsYouItem =
   | (NeedsYouBase & {
       kind: 'delegation'
       delegation: PelagoDelegationRecord
+    })
+  | (NeedsYouBase & {
+      kind: 'delegation-question'
+      question: PelagoDelegationQuestionRecord
     })
   | (NeedsYouBase & {
       kind: 'access-request'
@@ -75,6 +80,7 @@ export type PelagoNeedsYouFilter =
 const GOVERNANCE_KINDS: ReadonlySet<PelagoNeedsYouItem['kind']> = new Set([
   'approval',
   'delegation',
+  'delegation-question',
   'external-cli-ask',
   'workflow-draft'
 ])
@@ -129,4 +135,34 @@ export function filterPelagoNeedsYouItems(
     return item.kind === 'agent-session'
   })
   return { attentionCount, itemsCount, govCount, botCount, agentCount, effectiveFilter, filtered }
+}
+
+export function buildDelegationQuestionInboxItems(
+  questions: readonly PelagoDelegationQuestionRecord[] | undefined,
+  botNameById: ReadonlyMap<string, string>,
+  t: (key: string, defaultValue: string, options?: Record<string, unknown>) => string
+): PelagoNeedsYouItem[] {
+  const out: PelagoNeedsYouItem[] = []
+  for (const q of questions ?? []) {
+    if (q.status !== 'open' || q.currentTargetBotId !== null) {
+      continue
+    }
+    const asker =
+      (q.askerBotId ? botNameById.get(q.askerBotId) : null) ??
+      q.askerBotId ??
+      t('pelago.org.delegation.question.employeeFallback', 'Employee')
+    out.push({
+      id: `delegation-question:${q.questionId}`,
+      kind: 'delegation-question',
+      tier: 'attention',
+      priority: 0,
+      createdAt: q.createdAt,
+      title:
+        q.taskTitle ||
+        t('pelago.org.delegation.question.askedBy', '{{name}} asks', { name: asker }),
+      subtitle: `${asker} · ${q.questionText}`,
+      question: q
+    })
+  }
+  return out
 }

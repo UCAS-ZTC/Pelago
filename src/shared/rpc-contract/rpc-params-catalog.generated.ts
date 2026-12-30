@@ -225,12 +225,17 @@ import {
   AutomationCreate,
   AutomationId,
   AutomationList,
+  AutomationMerge,
+  AutomationMergeUndo,
   AutomationNeedsOwnerPauseBotToday,
   AutomationNeedsOwnerResolve,
   AutomationRunCancel,
   AutomationRunNow,
   AutomationRunResultSet,
   AutomationRuns,
+  AutomationTrialAccept,
+  AutomationTrialDiscard,
+  AutomationTrialRun,
   AutomationUpdate
 } from './automations/automation-params'
 import {
@@ -1355,6 +1360,12 @@ import {
   PelagoDelegationListParams,
   PelagoDelegationReportParams
 } from '../ztc-bots/pelago-delegation-contract'
+import {
+  PelagoDelegationAnswerParams,
+  PelagoDelegationAskParams,
+  PelagoDelegationProgressParams,
+  PelagoDelegationQuestionsListParams
+} from '../ztc-bots/pelago-delegation-question-contract'
 import { PelagoDepartmentGenerateCharterParams } from '../ztc-bots/pelago-department-charter-defaults'
 import {
   PelagoDepartmentAssignParams,
@@ -1682,12 +1693,17 @@ export const RPC_PARAMS_BY_METHOD = {
   'automation.emergencyStop.get': AutomationEmergencyStopGetParams,
   'automation.emergencyStop.set': AutomationEmergencyStopSetParams,
   'automation.list': AutomationList,
+  'automation.merge': AutomationMerge,
+  'automation.mergeUndo': AutomationMergeUndo,
   'automation.needsOwner.pauseBotToday': AutomationNeedsOwnerPauseBotToday,
   'automation.needsOwner.resolve': AutomationNeedsOwnerResolve,
   'automation.runNow': AutomationRunNow,
   'automation.runResult.set': AutomationRunResultSet,
   'automation.runs': AutomationRuns,
   'automation.show': AutomationId,
+  'automation.trial.accept': AutomationTrialAccept,
+  'automation.trial.discard': AutomationTrialDiscard,
+  'automation.trial.run': AutomationTrialRun,
   'automation.unifiedRuns.list': AutomationUnifiedRunsListParams,
   'automation.update': AutomationUpdate,
   'bitbucket.connect': BitbucketConnectParams,
@@ -1752,9 +1768,13 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.create': PelagoBotCreateParams,
   'bots.createOffer': BotCreateOfferRequest,
   'bots.delegation.action': PelagoDelegationActionParams,
+  'bots.delegation.answer': PelagoDelegationAnswerParams,
+  'bots.delegation.ask': PelagoDelegationAskParams,
   'bots.delegation.dispatch': PelagoDelegationDispatchParams,
   'bots.delegation.escalate': PelagoDelegationEscalateParams,
   'bots.delegation.list': PelagoDelegationListParams,
+  'bots.delegation.progress': PelagoDelegationProgressParams,
+  'bots.delegation.questions': PelagoDelegationQuestionsListParams,
   'bots.delegation.report': PelagoDelegationReportParams,
   'bots.delete': BotDelete,
   'bots.employeeTool.run': PelagoEmployeeToolRunParams,

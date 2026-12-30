@@ -27,8 +27,20 @@ export function pelagoToolWords(toolName: string, t: Translate): string | null {
       return t('pelago.toolWords.delegationDispatch', 'Assign a task')
     case 'delegation_report':
       return t('pelago.toolWords.delegationReport', 'Report on a task')
+    case 'delegation_ask':
+      return t('pelago.toolWords.delegationAsk', 'Ask a question on the task')
+    case 'delegation_answer':
+      return t('pelago.toolWords.delegationAnswer', 'Answer a task question')
+    case 'delegation_progress':
+      return t('pelago.toolWords.delegationProgress', 'Note task progress')
     case 'run_result':
       return t('pelago.toolWords.runResult', 'Report scheduled run outcome')
+    case 'automation_create':
+      return t('pelago.toolWords.automationCreate', 'Create a scheduled task')
+    case 'automation_edit':
+      return t('pelago.toolWords.automationEdit', 'Edit a scheduled task')
+    case 'automation_trial_accept':
+      return t('pelago.toolWords.automationTrialAccept', 'Enable a trialed task')
     case 'run_history':
       return t('pelago.toolWords.runHistory', 'Look at automatic run history')
     case 'automation_emergency_stop':

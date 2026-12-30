@@ -1,4 +1,6 @@
 import { buildAutomationRrule } from '../../../../../shared/automations/scheduling/automation-schedule-occurrences'
+import { combineAutomationSchedules } from '../../../../../shared/automations/scheduling/automation-schedule-multi'
+import { isValidAutomationSchedule } from '../../../../../shared/automations/scheduling/automation-schedule-parsing'
 import { automationLaunchInputs } from '../../../../../shared/automations/launch/automation-launch-choices'
 import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
 import type { AutomationPrecheck } from '../../../../../shared/automations/automation-definition'
@@ -7,7 +9,7 @@ import {
   hasExtraAgentArgs,
   parseExtraAgentArgs
 } from '../../../../../shared/agent-launch/startup/automation-extra-agent-args'
-import type { AutomationDraft } from './AutomationEditorDialog'
+import type { AutomationDraft, AutomationScheduleEntryDraft } from './AutomationEditorDialog'
 import { extraAgentArgsErrorText } from './automation-extra-agent-args-error-copy'
 
 export const AUTOMATION_DEFAULT_TIME = '09:00'
@@ -40,23 +42,55 @@ export function buildDraftPrecheck(draft: AutomationDraft): AutomationPrecheck |
   }
 }
 
+function buildScheduleEntryRule(entry: AutomationScheduleEntryDraft): string {
+  if (entry.preset === 'custom') {
+    return entry.customSchedule.trim()
+  }
+  const { hour, minute } = parseDraftTime(entry.time)
+  return buildAutomationRrule({
+    preset: entry.preset,
+    hour,
+    minute,
+    dayOfWeek: Number(entry.dayOfWeek)
+  })
+}
+
+export function hasInvalidExtraScheduleEntry(
+  draft: Pick<AutomationDraft, 'extraScheduleEntries'>
+): boolean {
+  return (draft.extraScheduleEntries ?? []).some(
+    (entry) =>
+      entry.preset === 'custom' &&
+      (!entry.customSchedule.trim() || !isValidAutomationSchedule(entry.customSchedule.trim()))
+  )
+}
+
 /** The schedule fields every save sends, in this computer's time zone. */
 export function buildDraftSchedule(
-  draft: Pick<AutomationDraft, 'preset' | 'customSchedule' | 'dayOfWeek' | 'missedRunGraceMinutes'>,
+  draft: Pick<
+    AutomationDraft,
+    'preset' | 'customSchedule' | 'dayOfWeek' | 'missedRunGraceMinutes' | 'extraScheduleEntries'
+  >,
   time: { hour: number; minute: number }
 ): { timezone: string; rrule: string; missedRunGraceMinutes: number } {
   const rawGrace = Number(draft.missedRunGraceMinutes)
+  const primaryRule =
+    draft.preset === 'custom'
+      ? draft.customSchedule.trim()
+      : buildAutomationRrule({
+          preset: draft.preset,
+          hour: time.hour,
+          minute: time.minute,
+          dayOfWeek: Number(draft.dayOfWeek)
+        })
+  const extras = draft.extraScheduleEntries ?? []
+  const rrule =
+    extras.length > 0
+      ? combineAutomationSchedules([primaryRule, ...extras.map(buildScheduleEntryRule)])
+      : primaryRule
   return {
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    rrule:
-      draft.preset === 'custom'
-        ? draft.customSchedule.trim()
-        : buildAutomationRrule({
-            preset: draft.preset,
-            hour: time.hour,
-            minute: time.minute,
-            dayOfWeek: Number(draft.dayOfWeek)
-          }),
+    rrule,
     missedRunGraceMinutes: Number.isFinite(rawGrace) ? Math.max(0, rawGrace) : 720
   }
 }

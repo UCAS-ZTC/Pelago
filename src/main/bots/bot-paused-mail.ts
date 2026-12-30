@@ -27,9 +27,13 @@ export function pausedBotChatHoldsMail(runtime: BotMailRuntime, sessionId: strin
 /** On resume a bot's chats take the mail they held as after any busy period: each gets its idle
  *  edge's redrive, and its queue looks again at the cards it walked past. */
 export function releaseHeldBotMail(
-  runtime: BotMailRuntime & { redriveStructuredSessionMail: (sessionId: string) => void },
+  runtime: BotMailRuntime & {
+    redriveStructuredSessionMail: (sessionId: string) => void
+    pelagoOrg?: { supervisor?: { deliverPendingAnswersForBot?: (botId: string) => Promise<number> } }
+  },
   bot: Pick<Bot, 'id'>
 ): void {
+  void runtime.pelagoOrg?.supervisor?.deliverPendingAnswersForBot?.(bot.id).catch(() => undefined)
   const store = readAgentSessionRecordStore()
   if (!store) {
     return

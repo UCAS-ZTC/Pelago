@@ -224,6 +224,7 @@ export function AutomationsPageListPanel({
           requestExternalAction={externalActions.requestExternalAction}
           openCreateDialog={editorActions.openCreateDialog}
           onOpenDetail={onOpenDetail}
+          onRefreshAfterMerge={() => pageRefresh.refresh()}
           reminders={
             visibleReminders.length > 0
               ? ({ showHost, withHeader, isFirst }) => (

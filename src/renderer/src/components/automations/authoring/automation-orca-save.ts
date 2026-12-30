@@ -35,7 +35,7 @@ import { completeAutomationSave } from './automation-save-completion'
 /** Saves an Orca automation, including destination validation and host moves. */
 export async function saveOrcaAutomation(
   context: AutomationSaveContext,
-  time: { hour: number; minute: number; now: number; surface: 'chat' | 'terminal' }
+  time: { hour: number; minute: number; now: number; surface: 'chat' | 'terminal'; trial?: boolean }
 ): Promise<void> {
   const { store, local, setup, destination, destinationForm } = context
   const { projectHostSetups } = store
@@ -88,7 +88,10 @@ export async function saveOrcaAutomation(
   const edited = (key: keyof typeof draft): boolean =>
     !draftAtOpen || draft[key] !== draftAtOpen[key]
   const targetEdited = !currentAutomation || local.targetEdited
-  const scheduleEdited = (['preset', 'time', 'dayOfWeek', 'customSchedule'] as const).some(edited)
+  const scheduleEdited =
+    (['preset', 'time', 'dayOfWeek', 'customSchedule'] as const).some(edited) ||
+    JSON.stringify(draft.extraScheduleEntries ?? []) !==
+      JSON.stringify(draftAtOpen?.extraScheduleEntries ?? [])
   const timezone = currentAutomation?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
   const { rrule, missedRunGraceMinutes } = buildDraftSchedule(draft, time)
   const precheck = buildDraftPrecheck(draft)
@@ -248,14 +251,16 @@ export async function saveOrcaAutomation(
       updates,
       editDestination,
       automationHostTarget,
-      editingRowKey
+      editingRowKey,
+      time.trial ? { trial: true } : undefined
     )
   } else {
     saved = await createAutomationOnDestination(
       createCheck!.destination.authority,
       createInput,
       createCheck!.destination,
-      invalidateWrittenHost
+      invalidateWrittenHost,
+      time.trial ? { trial: true } : undefined
     )
   }
   if (!saved.ok) {
@@ -263,5 +268,7 @@ export async function saveOrcaAutomation(
     setEditorNoticeHost(moveTarget?.entry ?? null)
     return
   }
-  await completeAutomationSave(context, saved.value, moveTarget, originalRemoved)
+  await completeAutomationSave(context, saved.value, moveTarget, originalRemoved, {
+    trialKind: time.trial ? (currentAutomation?.enabled ? 'edit' : 'new') : undefined
+  })
 }

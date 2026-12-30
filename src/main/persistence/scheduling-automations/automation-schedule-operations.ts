@@ -4,6 +4,7 @@ import type {
 } from '../../../shared/automations/automation-definition'
 import type { PersistedState } from '../../../shared/orca-profiles/persisted-state-types'
 import {
+  countAutomationOccurrencesBefore,
   latestAutomationOccurrenceAtOrBefore,
   nextAutomationOccurrenceAfter
 } from '../../../shared/automations/scheduling/automation-schedule-occurrences'
@@ -122,6 +123,25 @@ export function getLatestAutomationOccurrence(
     automation.rrule,
     automation.dtstart,
     now,
+    automationScheduleZone(automation, authority)
+  )
+}
+
+/** Counts distinct scheduled slots missed before `scheduledFor` while the app was closed. */
+export function countEarlierMissedAutomationOccurrences(
+  automation: Pick<Automation, 'rrule' | 'dtstart' | 'nextRunAt' | 'timezone' | 'timezoneExplicit'>,
+  authority: AutomationStorageAuthority,
+  scheduledFor: number
+): number {
+  const from = Math.max(automation.dtstart, automation.nextRunAt)
+  if (scheduledFor <= from) {
+    return 0
+  }
+  return countAutomationOccurrencesBefore(
+    automation.rrule,
+    automation.dtstart,
+    from,
+    scheduledFor,
     automationScheduleZone(automation, authority)
   )
 }

@@ -5,6 +5,8 @@ import type {
   Automation,
   AutomationBotTarget
 } from '../../shared/automations/automation-definition'
+import type { AutomationMergeSuggestion } from '../../shared/automations/automation-duplicates'
+import type { AutomationRun } from '../../shared/automations/history/automation-run'
 import { botEventTriggerRefusal } from '../../shared/bot-event-sources'
 import type { Bot } from '../../shared/bot-types'
 import { botAutomationSetup } from '../../shared/bots/bot-agent-setup'
@@ -12,7 +14,7 @@ import { getOptionalNonNegativeIntegerFlag, getRequiredStringFlag } from '../arg
 import type { HandlerContext } from '../dispatch/dispatch'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { callerChat } from './automation-caller-chat'
-import { getEnabledFlag, getPromptFlag } from './automation-handler-flags'
+import { getEnabledFlag, getPromptFlag, getTrialFlag } from './automation-handler-flags'
 import { automationItemFlag, linkAutomationToItem } from './automation-item-link'
 import { getAutomationLimitFlags } from './automation-limit-flags'
 import { getPrecheckFlag } from './automation-precheck-flag'
@@ -34,9 +36,12 @@ export async function createBotAutomation(
   }
   const item = await automationItemFlag(client, flags, bot.id)
   const { reason, ...limitFields } = getAutomationLimitFlags(flags, { allowClear: false })
+  const trial = getTrialFlag(flags)
   const runsInDefault = !flags.has('runs-in') || (once && target.runsIn === 'chat' && !target.chat)
   const saved = await client.call<{
     automation?: Automation
+    trialRun?: AutomationRun
+    mergeSuggestion?: AutomationMergeSuggestion
     pendingApproval?: boolean
     proposal?: { proposalId: string; summary: string }
   }>('automation.create', {
@@ -50,6 +55,7 @@ export async function createBotAutomation(
     enabled: getEnabledFlag(flags),
     missedRunGraceMinutes: getOptionalNonNegativeIntegerFlag(flags, 'missed-run-grace-minutes'),
     ...limitFields,
+    ...(trial ? { trial: true } : {}),
     ...(reason ? { reason } : {}),
     ...schedule,
     ...(on?.length ? { on } : {}),

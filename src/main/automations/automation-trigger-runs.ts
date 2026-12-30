@@ -38,7 +38,8 @@ export type AutomationTriggerRunContext = {
     | 'listAutomationRuns'
     | 'getLatestAutomationOccurrence'
     | 'getAutomationScheduleSpreadMs'
-  >
+  > &
+    Partial<Pick<Store, 'countEarlierMissedAutomationOccurrences'>>
   runs: AutomationRunWriter
   /** The wait the wake gate imposed before this scheduler pass. */
   wakeGateDelayMs: number
@@ -90,6 +91,8 @@ export async function runScheduledOccurrence(
     await ctx.runs.advanceNextRun(automation.id, now)
     return
   }
+  const earlierMissedCount =
+    ctx.store.countEarlierMissedAutomationOccurrences?.(automation, scheduledFor) ?? 0
   if (
     missedBeyondGrace({
       automation,
@@ -99,7 +102,12 @@ export async function runScheduledOccurrence(
       spreadMs: ctx.store.getAutomationScheduleSpreadMs(automation, scheduledFor)
     })
   ) {
-    await recordMissedRun({ runs: ctx.runs, automation, scheduledFor })
+    await recordMissedRun({
+      runs: ctx.runs,
+      automation,
+      scheduledFor,
+      ...(earlierMissedCount > 0 ? { earlierMissedCount } : {})
+    })
     await ctx.runs.advanceNextRun(automation.id, now)
     return
   }
@@ -141,7 +149,14 @@ export async function runScheduledOccurrence(
     }
   }
 
-  const run = await ctx.runs.createRun(automation, scheduledFor)
+  const run = await ctx.runs.createRun(
+    automation,
+    scheduledFor,
+    'scheduled',
+    undefined,
+    undefined,
+    earlierMissedCount > 0 ? { earlierMissedCount } : undefined
+  )
   ctx.launch(automation, run, target, () => ctx.runs.advanceNextRun(automation.id, now))
 }
 

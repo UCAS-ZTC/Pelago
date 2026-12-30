@@ -86,6 +86,7 @@ export type AutomationsListPanelProps = {
   ) => void
   openCreateDialog: (template?: AutomationTemplate) => void
   onOpenDetail: () => void
+  onRefreshAfterMerge?: () => void | Promise<void>
   /** Waiting one-time reminders, rendered in their own group above scheduled tasks. */
   reminders?:
     | ((layout: { showHost: boolean; withHeader: boolean; isFirst: boolean }) => React.ReactNode)

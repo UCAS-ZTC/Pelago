@@ -1,19 +1,54 @@
-// Additional Pelago Direct collaboration services: `approval_request`, `model_runs`, `model_stop`.
+// Additional Pelago Direct collaboration services: `approval_request`, `model_runs`, `model_stop`,
+// and employee automation management (`automation_create`, `automation_edit`, `automation_trial_accept`).
 import type { Bot } from '../../shared/bot-types'
 import type { PelagoModelSubrunStatus } from '../../shared/ztc-bots/pelago-model-subrun-types'
+import type {
+  EmployeeAutomationCreateInput,
+  EmployeeAutomationEditInput
+} from '../automations/automation-employee-ops'
 import {
   listSubrunsForCaller,
   stopSubrunForCaller
 } from '../bots/pelago-model-routing/pelago-model-subrun-registry'
 import { deliverOrWakeSettledSubrunBatch } from '../bots/pelago-model-routing/pelago-model-subrun-wake'
 import {
+  routeBuiltInEmployeeQuestion,
+  type BuiltInEmployeeQuestionOutcome
+} from '../bots/pelago-org/pelago-delegation-native-ask'
+import {
   requestMatterApprovalForEmployee,
   type MatterRequestAsker
 } from '../bots/pelago-org/pelago-matter-request-ask'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import {
+  answerCollabDelegationQuestion,
+  askCollabDelegationQuestion,
+  recordCollabDelegationProgress
+} from './pelago-direct-collab-question-ops'
+import {
+  acceptCollabAutomationTrial,
+  createCollabAutomation,
+  editCollabAutomation
+} from './pelago-direct-collab-automation-ops'
 import type { PelagoDirectCollabCaller } from './pelago-direct-collab-types'
 
 export type PelagoDirectExtraCollabServices = {
+  askDelegationQuestion?: (
+    caller: PelagoDirectCollabCaller,
+    input: { delegationId?: string; questionId?: string; question: string; options?: string[] }
+  ) => Promise<Record<string, unknown>>
+  answerDelegationQuestion?: (
+    caller: PelagoDirectCollabCaller,
+    input: { questionId: string; text: string }
+  ) => Promise<Record<string, unknown>>
+  recordDelegationProgress?: (
+    caller: PelagoDirectCollabCaller,
+    input: { delegationId?: string; note: string }
+  ) => Promise<Record<string, unknown>>
+  askDelegatorInTurn?: (
+    caller: PelagoDirectCollabCaller,
+    input: { question: string; options?: readonly string[]; signal?: AbortSignal }
+  ) => Promise<BuiltInEmployeeQuestionOutcome>
   requestMatterApproval?: (
     caller: PelagoDirectCollabCaller,
     input: Pick<MatterRequestAsker, 'signal' | 'onNotice'> & {
@@ -30,6 +65,18 @@ export type PelagoDirectExtraCollabServices = {
     caller: PelagoDirectCollabCaller,
     input: { id: string }
   ) => Promise<Record<string, unknown>>
+  createAutomation?: (
+    caller: PelagoDirectCollabCaller,
+    input: EmployeeAutomationCreateInput
+  ) => Promise<Record<string, unknown>>
+  editAutomation?: (
+    caller: PelagoDirectCollabCaller,
+    input: EmployeeAutomationEditInput
+  ) => Promise<Record<string, unknown>>
+  acceptAutomationTrial?: (
+    caller: PelagoDirectCollabCaller,
+    input: { id: string }
+  ) => Promise<Record<string, unknown>>
 }
 
 type RequireOwnerBotFn = (
@@ -43,6 +90,19 @@ export function createPelagoDirectExtraCollabServices(
   requireVerifiedOwnerBot: RequireOwnerBotFn
 ): Required<PelagoDirectExtraCollabServices> {
   return {
+    askDelegationQuestion: async (caller, input) =>
+      askCollabDelegationQuestion(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input),
+    answerDelegationQuestion: async (caller, input) =>
+      answerCollabDelegationQuestion(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input),
+    recordDelegationProgress: async (caller, input) =>
+      recordCollabDelegationProgress(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input),
+    askDelegatorInTurn: async (caller, input) =>
+      routeBuiltInEmployeeQuestion(runtime, {
+        sessionId: caller.sessionId,
+        question: input.question,
+        ...(input.options ? { options: input.options } : {}),
+        ...(input.signal ? { signal: input.signal } : {})
+      }),
     requestMatterApproval: async (caller, { kind, what, why, signal, onNotice }) => {
       const bot = await requireVerifiedOwnerBot(runtime, caller, { allowPersonaDevTools: true })
       const text = await requestMatterApprovalForEmployee(
@@ -84,6 +144,18 @@ export function createPelagoDirectExtraCollabServices(
         ).catch(() => undefined)
       }
       return { ok: true, stopped: res.stopped, run: res.run }
+    },
+    createAutomation: async (caller, input) => {
+      const bot = await requireVerifiedOwnerBot(runtime, caller)
+      return createCollabAutomation(runtime, bot, caller.sessionId, input)
+    },
+    editAutomation: async (caller, input) => {
+      const bot = await requireVerifiedOwnerBot(runtime, caller)
+      return editCollabAutomation(runtime, bot, caller.sessionId, input)
+    },
+    acceptAutomationTrial: async (caller, input) => {
+      const bot = await requireVerifiedOwnerBot(runtime, caller)
+      return acceptCollabAutomationTrial(runtime, bot, caller.sessionId, input.id)
     }
   }
 }

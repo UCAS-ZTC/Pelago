@@ -5,6 +5,7 @@ import type {
   PelagoDelegationNotifyPolicy,
   PelagoDelegationRecord
 } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import type { PelagoDelegationQuestionRecord } from '../../../../shared/ztc-bots/pelago-delegation-question-contract'
 import type { PelagoModelPolicy } from '../../../../shared/ztc-bots/pelago-model-registry-schema'
 import type {
   PelagoDepartmentAccent,
@@ -70,6 +71,7 @@ export type PelagoOrgStateSnapshot = {
   delegations: PelagoDelegationRecord[]
   restartCheck?: PelagoRestartCheckReport | null
   automationNeedsOwner?: PelagoAutomationNeedsOwnerRecord[]
+  pendingDelegationQuestions?: PelagoDelegationQuestionRecord[]
 }
 
 export function fetchPelagoOrgState(
@@ -295,6 +297,11 @@ export function actOnPelagoDelegationRpc(
 ): Promise<{ delegation: PelagoDelegationRecord }> {
   return callRuntimeRpc(target, 'bots.delegation.action', params)
 }
+
+export {
+  answerPelagoDelegationQuestionRpc,
+  askPelagoDelegationQuestionRpc
+} from './pelago-org-question-client'
 
 export type PelagoHotspotTeamProposalRpcResponse = {
   workspaceDir: string

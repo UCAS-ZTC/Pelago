@@ -74,7 +74,17 @@ export function buildPelagoPipelineEngineDeps(args: {
     applySinks: (ctx, node, evalRoot, stepArtifactIds, stepVerification) =>
       applyHostPipelineSinks(args.runtime(), ctx, node, evalRoot, stepArtifactIds, stepVerification),
     emitEvent: (ev) => args.runtime().ztcEvents.engine.emit(ev),
-    onRunSettled: (run) => args.runtime().ztcEvents.onPipelineRunSettled(run),
+    onRunSettled: (run) => {
+      void args
+        .runtime()
+        .pelagoOrg?.supervisor?.closePipelineQuestions(
+          run.runId,
+          run.status === 'canceled' ? 'canceled' : 'closed',
+          'pipeline_settled'
+        )
+        .catch(() => undefined)
+      return args.runtime().ztcEvents.onPipelineRunSettled(run)
+    },
     onRunEnded: (run) => reportWorkflowRun(args.runtime(), run),
     callsOfStep,
     canBotInvokePrivilegedPipeline: async (botId, scope) => {

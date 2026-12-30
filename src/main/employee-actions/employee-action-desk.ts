@@ -2,6 +2,7 @@
 // request becomes the same sheet Pelago Direct makes: one for a matter, first to the manager where one may
 // answer, in every place where sheets are shown. The engine waits meanwhile.
 import { randomUUID } from 'node:crypto'
+import { isActiveAutomationTrialSession } from '../automations/run-history/automation-run-result-registry'
 import { noteEngineToolCall, noteServerNotStarted } from '../bots/pelago-company-tools/pelago-company-tool-watch'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoDirectMcpToolMeta } from '../pelago-direct/pelago-direct-mcp-schema'
@@ -60,6 +61,7 @@ export type EmployeeActionDeskPorts = {
     name: { server: string; tool: string }
   ) => Promise<PelagoDirectMcpToolMeta | null>
   readScope?: EmployeeActionDesk['readScope']
+  askDelegator?: EmployeeActionDesk['askDelegator']
 }
 
 const IN_CHAT: EmployeeActionAnswer = { kind: 'ask-in-chat' }
@@ -155,8 +157,9 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
   const answer = async (request: EmployeeActionRequest): Promise<EmployeeActionAnswer> => {
     noteSessionTurn(request.sessionId, request.turnId)
     const employee = ports.employeeOf(request.sessionId)
-    // Full access never asks; `bot run-result` reporting passes even on external-trigger turns.
-    if (!employee || request.permission === 'full-access') {
+    const isTrial = isActiveAutomationTrialSession(request.sessionId)
+    // Full access skips the desk except during pre-launch trials, where outward/pay/irreversible actions must still ask.
+    if (!employee || (request.permission === 'full-access' && !isTrial)) {
       return IN_CHAT
     }
     if (
@@ -193,6 +196,7 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
     const verdicts = await resolveGitContentVerdicts(
       judgeEmployeeAction(action, {
         ...actionScope,
+        isAutomationTrial: isTrial,
         engine: request.engine,
         generation: request.generation
       }),
@@ -289,6 +293,7 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
       noteToolUses(result)
       record.ended(result)
     },
-    ...(ports.readScope ? { readScope: ports.readScope } : {})
+    ...(ports.readScope ? { readScope: ports.readScope } : {}),
+    ...(ports.askDelegator ? { askDelegator: ports.askDelegator } : {})
   }
 }

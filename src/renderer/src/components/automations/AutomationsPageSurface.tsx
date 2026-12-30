@@ -17,6 +17,7 @@ import { AutomationOwnerConflictNotice } from './hosts/AutomationOwnerConflictNo
 import type { AutomationsPageController } from './use-automations-page-controller'
 import { AutomationRunsDashboardSurface } from './runs/AutomationRunsDashboardSurface'
 import { AutomationRunDetailsPage } from './runs/AutomationRunDetailsPage'
+import { useAutomationTrialActions } from './runs/use-automation-trial-actions'
 import { AutomationRunNotFound } from './runs/AutomationRunNotFound'
 import { AutomationsPageDeleteDialogs } from './AutomationsPageDeleteDialogs'
 import { AutomationsPageListPanel } from './AutomationsPageListPanel'
@@ -98,6 +99,10 @@ export function AutomationsPageSurface({
     }
   }
   const { isRunNowPending } = useAutomationsPageRouting(controller, mainRef)
+  const trialActions = useAutomationTrialActions({
+    hostTargetFor: destination.automationHostTargetFor,
+    refresh: () => pageRefresh.refresh()
+  })
   const ownerNotice = useMemo(
     () =>
       ownerAction?.notice ? (
@@ -271,6 +276,8 @@ export function AutomationsPageSurface({
             runSelectedRowAction((row) => managementActions.reviewSkippedSetup(row, content))
           }
           onSelectRun={(run) => setSelectedAutomationRunPageId(run.id)}
+          onEditTrial={() => runSelectedRowAction(editorActions.openEditDialog)}
+          trialControls={trialActions.controlsFor(selectedRow)}
         />
       )
     }
@@ -348,6 +355,7 @@ export function AutomationsPageSurface({
           }
           openAutomationRunPage={navigation.openSelectedAutomationRun}
           showAllRuns={() => navigation.showSelectedAutomation('runs')}
+          trialControls={trialActions.controlsFor(selectedRow)}
         />
       )
     }

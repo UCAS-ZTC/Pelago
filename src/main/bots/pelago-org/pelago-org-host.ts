@@ -1,5 +1,6 @@
 // Runtime host for Pelago Org Governance (audit, proposals) and Zero-Token Event-Driven Delegations.
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import type { PelagoDelegationQuestionListFilter } from './pelago-delegation-question-queries'
 import type { PelagoDepartmentRecord, PelagoGroupMetaRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoGovernanceProposalRecord, PelagoProposalStatus } from '../../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoApprovalDesk } from './pelago-approval-desk'
@@ -234,6 +235,10 @@ export class PelagoOrgHost {
   listDelegations = async (
     filter: { botId?: string; batchId?: string; activeOnly?: boolean; limit?: number } = {}
   ) => ((await this.hasActiveStore()) ? this.store().listDelegations(filter) : [])
+  listDelegationQuestions = async (filter: PelagoDelegationQuestionListFilter = {}) =>
+    (await this.hasActiveStore()) ? this.store().listDelegationQuestions(filter) : []
+  getDelegationQuestion = async (questionId: string) =>
+    (await this.hasActiveStore()) ? this.store().getDelegationQuestion(questionId) : null
   listDelegationsKeyset = async (filter: PelagoDelegationsKeysetFilter = {}) =>
     (await this.lifecycle.hasActiveStoreStrict()) ? this.store().listDelegationsKeyset(filter) : []
   listDepartmentsCached(): readonly PelagoDepartmentRecord[] {

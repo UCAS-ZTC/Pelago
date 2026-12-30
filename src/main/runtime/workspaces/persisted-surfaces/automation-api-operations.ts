@@ -189,6 +189,46 @@ export abstract class OrcaRuntimeWithAutomationApiOperations extends OrcaRuntime
     )
   }
 
+  runAutomationTrial(
+    id: string,
+    expectedOwner?: AutomationOwnerPrecondition,
+    options?: { trialKind?: 'new' | 'edit' }
+  ): Promise<AutomationRun> {
+    return this.automation.withExternalProbePriority(() =>
+      this.automation.runTrial(id, expectedOwner, options)
+    )
+  }
+
+  cancelActiveAutomationTrials(id: string): Promise<number> {
+    return this.automation.service?.cancelActiveTrials(id) ?? Promise.resolve(0)
+  }
+
+  mergeAutomations(input: {
+    primaryId: string
+    duplicateIds: readonly string[]
+    combinedRrule?: string
+  }) {
+    return this.automation.withExternalProbePriority(async () => {
+      const result = await this.automation.merge(input)
+      this.notifyAutomationsChanged({ reason: 'definition' })
+      this.notifyAutomationsChanged({ reason: 'run' })
+      return result
+    })
+  }
+
+  undoMergeAutomations(
+    input:
+      | string
+      | { mergeId?: string; automationId?: string; confirmDiscardEdits?: boolean }
+  ) {
+    return this.automation.withExternalProbePriority(async () => {
+      const result = await this.automation.undoMerge(input)
+      this.notifyAutomationsChanged({ reason: 'definition' })
+      this.notifyAutomationsChanged({ reason: 'run' })
+      return result
+    })
+  }
+
   cancelAutomationRun(
     id: string,
     runId: string,

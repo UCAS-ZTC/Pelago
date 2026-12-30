@@ -4,6 +4,7 @@ import type {
   PelagoExternalWriteGrant
 } from '../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
+import { isActiveAutomationTrialSession } from '../automations/run-history/automation-run-result-registry'
 import { normalizeComparablePath } from '../bots/owner-named-places/owner-named-write-policy'
 import type { OwnerSaidSoApproval } from '../bots/pelago-org/pelago-owner-said-so'
 import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance-helpers'
@@ -22,7 +23,12 @@ export async function resolveExternalDeletePreApproval(input: {
   priorProposalId: string | null
   ownerSaidSo: OwnerSaidSoApproval | null
 }> {
-  if (!input.isDelete || input.governancePolicy !== 'balanced' || input.ctx.actsForOwner !== true) {
+  if (
+    !input.isDelete ||
+    input.governancePolicy !== 'balanced' ||
+    input.ctx.actsForOwner !== true ||
+    isActiveAutomationTrialSession(input.ctx.sessionId)
+  ) {
     return { deleteMatter: null, priorProposalId: null, ownerSaidSo: null }
   }
   const deleteMatter: MatterScope = {

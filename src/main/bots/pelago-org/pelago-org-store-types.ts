@@ -74,4 +74,8 @@ export type PelagoDelegationUpdatePatch = Partial<{
   lastActivityAt: number
   settledAt: number | null
   revisionStartedAt: number | null
+  progressNote: string | null
+  progressUpdatedAt: number | null
+  waitingPausedMs: number
+  waitingStartedAt: number | null
 }>
