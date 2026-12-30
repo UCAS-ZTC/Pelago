@@ -160,7 +160,6 @@ export function compilePresentationToPptxBuffer(
     const compiled = compileSlideToOoxml({
       slide,
       slideNumber: slideNum,
-      totalSlides: spec.slides.length,
       spec,
       palette,
       nextChartIndex,

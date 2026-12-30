@@ -5,6 +5,7 @@ export const PELAGO_NATIVE_TOOL_COMMANDS: Readonly<Record<string, string>> = {
   extract_grounded: 'bot artifact verify',
   resolve_reference: 'bot ref show',
   generate_presentation: 'bot doc write',
+  edit_presentation: 'bot doc edit',
   create_document: 'bot doc write',
   edit_document: 'bot doc edit',
   create_spreadsheet: 'bot doc write',

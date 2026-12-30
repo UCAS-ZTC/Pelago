@@ -43,7 +43,8 @@ export function resolveSlideNotesPath(zip: OoxmlZipReader, slidePath: string): s
       return true
     })
   }
-  if (targetPath) {
+  // Why: the numbers in the names say nothing; a slide with relations but no notes has none.
+  if (targetPath || relsXml) {
     return targetPath
   }
   const numMatch = /slide(\d+)\.xml$/i.exec(file)

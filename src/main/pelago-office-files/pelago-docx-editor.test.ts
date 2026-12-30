@@ -529,7 +529,13 @@ describe('edit_document on Pelago-generated .docx files', () => {
         expect.objectContaining({ tool: 'edit_spreadsheet', args: { path: join(dir, 'sheet.xlsx') } }),
         expect.any(Object)
       )
-      await expect(run('notes.txt')).rejects.toThrow(/\.docx or \.xlsx/i)
+      await run('deck.pptx')
+      expect(callSpy).toHaveBeenLastCalledWith(
+        PELAGO_EMPLOYEE_TOOL_RUN_METHOD,
+        expect.objectContaining({ tool: 'edit_presentation', args: { path: join(dir, 'deck.pptx') } }),
+        expect.any(Object)
+      )
+      await expect(run('notes.txt')).rejects.toThrow(/\.docx, \.xlsx or \.pptx/i)
     } finally {
       logSpy.mockRestore()
     }

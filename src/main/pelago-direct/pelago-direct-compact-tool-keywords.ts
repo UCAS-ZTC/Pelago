@@ -50,6 +50,20 @@ const KEYWORDS_BY_TOOL: Readonly<Record<string, readonly string[]>> = {
     '\u6f14\u793a\u6587\u7a3f',
     '\u7c21\u5831',
     '\u6295\u5f71\u7247'
+  ],
+  edit_presentation: [
+    'powerpoint',
+    'pptx',
+    'ppt',
+    'slides',
+    '\u5e7b\u706f\u7247',
+    '\u6f14\u793a\u6587\u7a3f',
+    '\u7c21\u5831',
+    '\u6295\u5f71\u7247',
+    '\u6539\u5e7b\u706f\u7247',
+    '\u4fee\u6539\u5e7b\u706f\u7247',
+    '\u4fee\u6539ppt',
+    '\u6539ppt'
   ]
 }
 

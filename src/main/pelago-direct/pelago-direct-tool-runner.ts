@@ -30,6 +30,7 @@ import {
   execDirectGeneratePresentation,
   execDirectVerifyPresentation
 } from '../pelago-presentations/pelago-presentation-direct-tools'
+import { execDirectEditPresentation } from '../pelago-presentations/pelago-pptx-edit-direct-tool'
 import { OFFICE_TOOL_EXECUTORS } from '../pelago-office-files/pelago-office-direct-tools'
 import { officeToolInsteadOfText } from './pelago-direct-file-write-tools'
 import { memoryRewriteRefusal } from './pelago-direct-own-memory-guard'
@@ -251,6 +252,7 @@ const DIRECT_SANDBOXED_TOOL_EXECUTORS = {
   extract_grounded: (args, ctx) => execDirectExtractGrounded(args, ctx),
   resolve_reference: (args, ctx, secrets) => execDirectResolveReference(args, ctx, secrets),
   generate_presentation: (args, ctx) => execDirectGeneratePresentation(args, ctx),
+  edit_presentation: (args, ctx) => execDirectEditPresentation(args, ctx),
   verify_presentation: (args, ctx) => execDirectVerifyPresentation(args, ctx),
   ...OFFICE_TOOL_EXECUTORS,
   web_search: (args, ctx, secrets) => execDirectWebSearch(args, ctx, secrets),

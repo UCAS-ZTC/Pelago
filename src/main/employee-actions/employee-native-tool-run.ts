@@ -75,6 +75,10 @@ export function argsFromFile(tool: PelagoEmployeeTool, text: string): Record<str
       const value = parsed(text)
       return !Array.isArray(value) && 'spec' in value ? value : { spec: value }
     }
+    case 'edit_presentation': {
+      const value = parsed(text)
+      return Array.isArray(value) ? { changes: value } : { changes: value.changes }
+    }
     case 'vault_http_request':
     case 'server_run':
     case 'server_copy': {

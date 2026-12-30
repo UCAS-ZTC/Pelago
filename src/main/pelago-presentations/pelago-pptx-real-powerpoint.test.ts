@@ -3,6 +3,9 @@ import { posix } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { PelagoPresentationSpecSchema } from '../../shared/pelago-presentations/pelago-presentation-schema'
 import { openOoxmlZipArchive, type OoxmlZipReader } from '../pelago-grounding/pelago-ooxml-zip'
+import { extractPptxGroundingSource } from '../pelago-grounding/pelago-pptx-source-parser'
+import { buildOoxmlZipBuffer } from './pelago-ooxml-zip-writer'
+import { editPptxBytes } from './pelago-pptx-editor'
 import { lintPresentationSpec } from './pelago-presentation-linter'
 import { compilePresentationToPptxBuffer } from './pelago-pptx-package-builder'
 import {
@@ -48,8 +51,12 @@ function deck(slides: readonly object[] = SLIDES) {
       .filter((slide) => slide.media)
       .map((slide) => [slide.id, loadSlidePicture(jpg(600, 900), 'shop.jpg', 'The shop')])
   )
-  const zip = openOoxmlZipArchive(compilePresentationToPptxBuffer(spec, media).buffer, 'deck.pptx')
-  return { spec, zip }
+  const { buffer } = compilePresentationToPptxBuffer(spec, media)
+  return { spec, buffer, zip: openOoxmlZipArchive(buffer, 'deck.pptx') }
+}
+
+function deckBytes(slides?: readonly object[]): Buffer {
+  return deck(slides).buffer
 }
 
 function relations(zip: OoxmlZipReader): { owner: string; type: string; target: string }[] {
@@ -90,6 +97,82 @@ describe('decks the real PowerPoint opens', () => {
         (name.endsWith('.xml') || !defaults.includes(name.split('.').pop()!))
     )
     expect(loose).toEqual([])
+  })
+})
+
+/** The same deck as an earlier Pelago wrote it: one theme for both masters, "2 / 8" as plain text. */
+function oldDeck(): Buffer {
+  const { zip, spec } = deck()
+  const entries = zip
+    .listEntries()
+    .filter((path) => path !== 'ppt/theme/theme2.xml')
+    .map((path) => {
+      let data: Uint8Array | string = zip.readEntryBytes(path)!
+      if (path.endsWith('.xml') || path.endsWith('.rels')) {
+        data = zip
+          .readXmlEntry(path)!
+          .replace('theme2.xml"/></Relationships>', 'theme1.xml"/></Relationships>')
+          .replace(/<Override PartName="\/ppt\/theme\/theme2.xml"[^>]*>/, '')
+          .replace(/<a:fld [^>]*>(.*?<a:t>\d+)(<\/a:t>)<\/a:fld>/, `<a:r>$1 / ${spec.slides.length}$2</a:r>`)
+      }
+      return { path, data }
+    })
+  return buildOoxmlZipBuffer(entries)
+}
+
+describe('decks that are changed', () => {
+  const themesOf = (bytes: Uint8Array) =>
+    relations(openOoxmlZipArchive(bytes, 'x.pptx'))
+      .filter((r) => r.type === 'theme' && r.owner.includes('Masters/'))
+      .map((r) => r.target)
+
+  it('mends a deck of an earlier version with the first change', () => {
+    const old = oldDeck()
+    expect(new Set(themesOf(old)).size).toBe(1)
+    const edited = editPptxBytes(old, [{ kind: 'set_title', slide: 1, set_title: 'New' }]).bytes
+    expect(new Set(themesOf(edited)).size).toBe(2)
+    expect(openOoxmlZipArchive(edited, 'x').readXmlEntry('[Content_Types].xml')).toContain('/ppt/theme/theme2.xml')
+  })
+
+  it('keeps the page numbers right when slides are copied, removed and moved', () => {
+    const numbers = (bytes: Uint8Array) =>
+      [...extractPptxGroundingSource(bytes, 'x.pptx').text.matchAll(/^(\d+(?: \/ \d+)?)$/gm)].map((m) => m[1])
+    const changes = [
+      { kind: 'duplicate_slide' as const, duplicate_slide: 2 },
+      { kind: 'delete_slide' as const, delete_slide: 1 },
+      { kind: 'delete_slide' as const, delete_slide: 3 }
+    ]
+    expect(numbers(editPptxBytes(oldDeck(), changes).bytes)).toEqual(
+      expect.arrayContaining(['1 / 7', '2 / 7', '7 / 7'])
+    )
+    const zip = openOoxmlZipArchive(
+      editPptxBytes(deckBytes(), [{ kind: 'move_slide', move_slide: 1, to: 2 }]).bytes,
+      'x'
+    )
+    expect(zip.readXmlEntry('ppt/slides/slide1.xml')).toMatch(/type="slidenum".*<a:t>2<\/a:t>/)
+  })
+
+  it('reads the notes of a slide only from its own notes page', () => {
+    const { zip } = deck()
+    const entries = zip.listEntries().map((path) => ({
+      path,
+      data:
+        path === 'ppt/slides/_rels/slide2.xml.rels'
+          ? zip.readXmlEntry(path)!.replace(/<Relationship [^>]*notesSlide[^>]*>/, '')
+          : zip.readEntryBytes(path)!
+    }))
+    expect(extractPptxGroundingSource(buildOoxmlZipBuffer(entries), 'x').text).not.toContain('Say this.')
+  })
+
+  it('names the sources in the language of the slide, without line numbers', () => {
+    const citations = [
+      { claimText: 'a', sourceLabel: 'sales.csv', lineStart: 2, lineEnd: 7 },
+      { claimText: 'b', sourceLabel: 'sales.csv', lineStart: 9 }
+    ]
+    const text = (title: string) =>
+      extractPptxGroundingSource(deckBytes([{ layout: 'cover', title, citations }]), 'x').text
+    expect(text('Sales')).toMatch(/^Sources: sales\.csv$/m)
+    expect(text('\u9500\u552e')).toMatch(/^\u6765\u6e90\uff1asales\.csv$/m)
   })
 })
 

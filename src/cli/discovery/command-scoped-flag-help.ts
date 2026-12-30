@@ -38,7 +38,7 @@ const SKILLS_FORCE_FLAG_HELP =
 
 const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
   'bot doc edit': {
-    file: '--file <path>          Existing .docx or .xlsx file to edit',
+    file: '--file <path>          Existing .docx, .xlsx or .pptx file to edit',
     changes: '--changes <path>       JSON file containing the ordered list of changes',
     'save-as': '--save-as <path>       Optional output path (omit to edit --file in place)'
   },

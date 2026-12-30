@@ -52,14 +52,13 @@ function buildRelsXml(rels: readonly SlideRel[]): string {
 export function compileSlideToOoxml(args: {
   slide: PelagoPresentationSlideSpec
   slideNumber: number
-  totalSlides: number
   spec: PelagoPresentationSpec
   palette: PelagoPresentationThemePalette
   nextChartIndex: number
   nextMediaIndex: number
   resolvedMedia?: ResolvedSlideMediaAsset
 }): CompiledSlideBundle {
-  const { slide, slideNumber, totalSlides, spec, resolvedMedia } = args
+  const { slide, slideNumber, spec, resolvedMedia } = args
   // Why: text in the slide's own colours must stay readable on the cards too.
   const palette = slide.overrides?.background
     ? { ...args.palette, surface: slide.overrides.background }
@@ -240,7 +239,7 @@ export function compileSlideToOoxml(args: {
     })
   }
 
-  const footerText = formatCitationFooterText(slide.citations)
+  const footerText = formatCitationFooterText(slide.citations, slide.title)
   if (footerText) {
     shapes.push(
       buildTextBoxXml({
@@ -258,7 +257,7 @@ export function compileSlideToOoxml(args: {
       name: 'slide-number',
       rect: { x: sx(11.4), y: 6.88, w: sx(1.2), h: 0.36 },
       paragraphs: [
-        { text: `${slideNumber} / ${totalSlides}`, fontFace: palette.bodyFontFace, fontSizePt: 9, color: palette.muted, align: 'r' }
+        { text: String(slideNumber), slideNumber: true, fontFace: palette.bodyFontFace, fontSizePt: 9, color: slide.overrides?.foreground ?? palette.muted, align: 'r' }
       ],
       padIn: 0.02
     })
