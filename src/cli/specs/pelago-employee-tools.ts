@@ -28,6 +28,12 @@ export const PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS: CommandSpec[] = [
     ['whole-task']
   ),
   spec(
+    'approval request',
+    'Ask your manager (or the owner) to skip a blocking step or use a blocked tool for this task only',
+    '--kind skip-step|use-tool --what <step-or-tool> --why <reason> ',
+    'kind what why'
+  ),
+  spec(
     'im send-file',
     'Send a file to the owner in the connected chat app',
     '--file <path> [--caption <str>] [--channel feishu|telegram] ',

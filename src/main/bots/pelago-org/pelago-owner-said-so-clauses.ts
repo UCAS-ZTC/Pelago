@@ -30,7 +30,7 @@ const GLOBAL_HOLD_RE = new RegExp(
 // Deferrals, future schedules, and recurring time expressions (Item 3).
 const DEFERRAL_RE = new RegExp(
   [
-    // 明天/明日/后天/後天/今晚/今天晚上/明早/晚上/下午/中午/傍晚/晚点/晚點/稍后/稍後/待会/待會/过会/過會/一会儿/一會兒/下周/下週/下星期/下个月/下個月/下次/下班/回头/回頭/改天/择日/擇日/以后再/以後再/之后再/之後再/等会/等會/等一下/定时/定時/每天/每日/每周/每週/每月/定期
+    // \u660e\u5929/\u660e\u65e5/\u540e\u5929/\u5f8c\u5929/\u4eca\u665a/\u4eca\u5929\u665a\u4e0a/\u660e\u65e9/\u665a\u4e0a/\u4e0b\u5348/\u4e2d\u5348/\u508d\u665a/\u665a\u70b9/\u665a\u9ede/\u7a0d\u540e/\u7a0d\u5f8c/\u5f85\u4f1a/\u5f85\u6703/\u8fc7\u4f1a/\u904e\u6703/\u4e00\u4f1a\u513f/\u4e00\u6703\u5152/\u4e0b\u5468/\u4e0b\u9031/\u4e0b\u661f\u671f/\u4e0b\u4e2a\u6708/\u4e0b\u500b\u6708/\u4e0b\u6b21/\u4e0b\u73ed/\u56de\u5934/\u56de\u982d/\u6539\u5929/\u62e9\u65e5/\u64c7\u65e5/\u4ee5\u540e\u518d/\u4ee5\u5f8c\u518d/\u4e4b\u540e\u518d/\u4e4b\u5f8c\u518d/\u7b49\u4f1a/\u7b49\u6703/\u7b49\u4e00\u4e0b/\u5b9a\u65f6/\u5b9a\u6642/\u6bcf\u5929/\u6bcf\u65e5/\u6bcf\u5468/\u6bcf\u9031/\u6bcf\u6708/\u5b9a\u671f
     '(?:\\u660e\\u5929|\\u660e\\u65e5|\\u540e\\u5929|\\u5f8c\\u5929|\\u4eca\\u665a|\\u4eca\\u5929\\u665a\\u4e0a|\\u660e\\u65e9|\\u665a\\u4e0a|\\u4e0b\\u5348|\\u4e2d\\u5348|\\u508d\\u665a|\\u665a\\u70b9|\\u665a\\u9ede|\\u7a0d\\u540e|\\u7a0d\\u5f8c|\\u5f85\\u4f1a|\\u5f85\\u6703|\\u8fc7\\u4f1a|\\u904e\\u6703|\\u4e00\\u4f1a\\u513f|\\u4e00\\u6703\\u5152|\\u4e0b\\u5468|\\u4e0b\\u9031|\\u4e0b\\u661f\\u671f|\\u4e0b\\u4e2a\\u6708|\\u4e0b\\u500b\\u6708|\\u4e0b\\u6b21|\\u4e0b\\u73ed|\\u56de\\u5934|\\u56de\\u982d|\\u6539\\u5929|\\u62e9\\u65e5|\\u64c7\\u65e5|\\u4ee5\\u540e\\u518d|\\u4ee5\\u5f8c\\u518d|\\u4e4b\\u540e\\u518d|\\u4e4b\\u5f8c\\u518d|\\u7b49\\u4f1a|\\u7b49\\u6703|\\u7b49\\u4e00\\u4e0b|\\u5b9a\\u65f6|\\u5b9a\\u6642|\\u6bcf\\u5929|\\u6bcf\\u65e5|\\u6bcf\\u5468|\\u6bcf\\u9031|\\u6bcf\\u6708|\\u5b9a\\u671f|\\d+\\s*(?:\\u70b9|\\u9ede|\\u5c0f\\u65f6|\\u5c0f\\u6642|\\u5206\\u949f|\\u5206\\u9418|\\u5929)(?:\\u518d|\\u540e|\\u5f8c))',
     '\\b(?:tomorrow|tonight|this\\s+(?:evening|afternoon|night)|later|next\\s+(?:week|month|time|day)|after\\s+lunch|in\\s+(?:an?|\\d+)\\s*(?:min(?:ute)?s?|hours?|days?)|at\\s+\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)|every\\s+(?:day|morning|evening|week|month)|daily|weekly|scheduled?)\\b'
   ].join('|'),
@@ -40,14 +40,14 @@ const DEFERRAL_RE = new RegExp(
 // Conditionals and gated approval phrases (Item 3).
 const CONDITIONAL_RE = new RegExp(
   [
-    // 如果/假如/要是/若是/万一/萬一/一旦/倘若/要的话/要的話/需要时/需要時/需要的话/需要的話/有需要再/有需要时/有需要時/视情况/視情況/看情况/看情況/看结果再/看結果再/再决定/再決定/确认后再/確認後再/同意后再/同意後再/问过我/問過我/问我再/問我再
+    // \u5982\u679c/\u5047\u5982/\u8981\u662f/\u82e5\u662f/\u4e07\u4e00/\u842c\u4e00/\u4e00\u65e6/\u5018\u82e5/\u8981\u7684\u8bdd/\u8981\u7684\u8a71/\u9700\u8981\u65f6/\u9700\u8981\u6642/\u9700\u8981\u7684\u8bdd/\u9700\u8981\u7684\u8a71/\u6709\u9700\u8981\u518d/\u6709\u9700\u8981\u65f6/\u6709\u9700\u8981\u6642/\u89c6\u60c5\u51b5/\u8996\u60c5\u6cc1/\u770b\u60c5\u51b5/\u770b\u60c5\u6cc1/\u770b\u7ed3\u679c\u518d/\u770b\u7d50\u679c\u518d/\u518d\u51b3\u5b9a/\u518d\u6c7a\u5b9a/\u786e\u8ba4\u540e\u518d/\u78ba\u8a8d\u5f8c\u518d/\u540c\u610f\u540e\u518d/\u540c\u610f\u5f8c\u518d/\u95ee\u8fc7\u6211/\u554f\u904e\u6211/\u95ee\u6211\u518d/\u554f\u6211\u518d
     '(?:\\u5982\\u679c|\\u5047\\u5982|\\u8981\\u662f|\\u82e5\\u662f|\\u4e07\\u4e00|\\u842c\\u4e00|\\u4e00\\u65e6|\\u5018\\u82e5|\\u8981\\u7684\\u8bdd|\\u8981\\u7684\\u8a71|\\u9700\\u8981\\u65f6|\\u9700\\u8981\\u6642|\\u9700\\u8981\\u7684\\u8bdd|\\u9700\\u8981\\u7684\\u8a71|\\u6709\\u9700\\u8981\\u518d|\\u6709\\u9700\\u8981\\u65f6|\\u6709\\u9700\\u8981\\u6642|\\u89c6\\u60c5\\u51b5|\\u8996\\u60c5\\u6cc1|\\u770b\\u60c5\\u51b5|\\u770b\\u60c5\\u6cc1|\\u770b\\u7ed3\\u679c\\u518d|\\u770b\\u7d50\\u679c\\u518d|\\u518d\\u51b3\\u5b9a|\\u518d\\u6c7a\\u5b9a|\\u786e\\u8ba4\\u540e\\u518d|\\u78ba\\u8a8d\\u5f8c\\u518d|\\u540c\\u610f\\u540e\\u518d|\\u540c\\u610f\\u5f8c\\u518d|\\u95ee\\u8fc7\\u6211|\\u554f\\u904e\\u6211|\\u95ee\\u6211\\u518d|\\u554f\\u6211\\u518d)',
     '\\b(?:if|unless|in\\s+case|when\\s+needed|depending\\s+on)\\b'
   ].join('|'),
   'i'
 )
 
-// Safe Chinese negation particle before a verb (never trips on 分别/特别/类别/级别/区别/别人/别的/个别).
+// Safe Chinese negation particle before a verb (never trips on \u5206\u522b/\u7279\u522b/\u7c7b\u522b/\u7ea7\u522b/\u533a\u522b/\u522b\u4eba/\u522b\u7684/\u4e2a\u522b).
 const ZH_NEG_PARTICLE =
   '(?:\\u4e0d|\\u6ca1|\\u6c92|\\u672a|\\u52ff|\\u65e0|\\u7121|(?<![\\u5206\\u7279\\u7c7b\\u985e\\u7ea7\\u7d1a\\u533a\\u5340\\u4e2a\\u500b\\u6d3e\\u5dee\\u9274\\u9451\\u8fa8\\u8bc6\\u8b58\\u79bb\\u96e2\\u544a\\u9053])(?:\\u522b|\\u5225)(?![\\u4eba\\u7684\\u5904\\u8655\\u6837\\u6a23\\u540d\\u79f0\\u7a31\\u81f4\\u626d\\u9488\\u91dd\\u5885]))'
 
@@ -68,10 +68,10 @@ const ACTION_NEG_STEMS: Partial<Record<PelagoBoundaryActionKind, string>> = {
   system_change: '(?:\\u91cd\\u542f|\\u91cd\\u555f|\\u505c\\u6b62|\\u6740|\\u6bba|\\u5173\\u95ed|\\u95dc\\u9589|\\b(?:restart|stop|kill)\\b)'
 }
 
-// Target exclusion / reservation markers (Item 3). Never trips on "删除/清除/移除".
+// Target exclusion / reservation markers (Item 3). Never trips on "\u5220\u9664/\u6e05\u9664/\u79fb\u9664".
 const EXCLUSION_RES_RE = new RegExp(
   [
-    // 除了/除...外/以外/除外/之外/留着/留著/保留/别动/別動/不要动/不要動/不动/不動/跳过/跳過/排除/忽略/略过/略過
+    // \u9664\u4e86/\u9664...\u5916/\u4ee5\u5916/\u9664\u5916/\u4e4b\u5916/\u7559\u7740/\u7559\u8457/\u4fdd\u7559/\u522b\u52a8/\u5225\u52d5/\u4e0d\u8981\u52a8/\u4e0d\u8981\u52d5/\u4e0d\u52a8/\u4e0d\u52d5/\u8df3\u8fc7/\u8df3\u904e/\u6392\u9664/\u5ffd\u7565/\u7565\u8fc7/\u7565\u904e
     '(?:\\u9664\\u4e86|(?<![\\u5220\\u522a\\u6e05\\u6d88\\u79fb\\u514d\\u6263\\u6392\\u5f00\\u958b\\u5e9f\\u5ee2\\u89e3\\u62b9\\u5378\\u6839])\\u9664[^\\n]{1,40}\\u5916|\\u4ee5\\u5916|\\u9664\\u5916|\\u4e4b\\u5916|\\u7559\\u7740|\\u7559\\u8457|\\u4fdd\\u7559|\\u522b\\u52a8|\\u5225\\u52d5|\\u4e0d\\u8981\\u52a8|\\u4e0d\\u8981\\u52d5|\\u4e0d\\u52a8|\\u4e0d\\u52d5|\\u8df3\\u8fc7|\\u8df3\\u904e|\\u6392\\u9664|\\u5ffd\\u7565|\\u7565\\u8fc7|\\u7565\\u904e)',
     '\\b(?:except(?:\\s+for)?|excluding|exclude|other\\s+than|but\\s+not|keep|preserve|leave\\s+alone|don\'?t\\s+touch|do\\s+not\\s+touch|skip|omit|spare)\\b'
   ].join('|'),
@@ -81,7 +81,7 @@ const EXCLUSION_RES_RE = new RegExp(
 const OTHER_ITEM_ONLY_RE =
   /(?:\u522b\u7684|\u5225\u7684|\u5176\u4ed6|\u5176\u5b83|\u6284\u9001|\b(?:other\s+files?|others?|the\s+rest|cc)\b)/i
 
-// Strong punctuation + safe Chinese clause connectors (never splits "并抄送").
+// Strong punctuation + safe Chinese clause connectors (never splits "\u5e76\u6284\u9001").
 const HARD_CLAUSE_SPLIT_RE =
   /[\u3002\uff01\uff1f\uff1b\uff1a!?;,\uff0c\n]+|(?:\u7136\u540e|\u7136\u5f8c|\u5e76\u4e14|\u4e26\u4e14|\u63a5\u7740|\u63a5\u8457|\u987a\u4fbf|\u9806\u4fbf|\u4f46\u662f|\u4e0d\u8fc7|\u4e0d\u904e|\u540c\u65f6|\u540c\u6642)|(?:\u5e76|\u4e26)(?!\u6284\u9001)|\b(?:then|but)\b/gi
 
@@ -136,7 +136,7 @@ export function maskInlineQuotes(text: string, allowedTargets: readonly string[]
   })
 }
 
-/** Splits a message into clauses while preserving target lists (`X and Y`, `a.md, b.md`, `X 并抄送 Y`). */
+/** Splits a message into clauses while preserving target lists (`X and Y`, `a.md, b.md`, `X \u5e76\u6284\u9001 Y`). */
 export function splitIntoClauses(text: string): string[] {
   // Keep comma-separated target items together when the right side is a single bare identifier (e.g. "a.md, b.md").
   const protectedCommas = text.replace(

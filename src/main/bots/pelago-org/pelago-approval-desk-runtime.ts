@@ -46,7 +46,10 @@ export async function closeOrphanedExecutionRequests(
 ): Promise<void> {
   const pending = await store.listProposals('pending', 200).catch(() => [])
   for (const proposal of pending) {
-    if (!isPelagoExecutionGovernanceAction(proposal.action)) {
+    if (
+      !isPelagoExecutionGovernanceAction(proposal.action) &&
+      proposal.action !== 'approval.matter_request'
+    ) {
       continue
     }
     const closed = await store

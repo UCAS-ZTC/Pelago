@@ -62,7 +62,7 @@ function consumeDeleteTargetList(input: string): string | null {
   return count > 0 ? s : null
 }
 
-/** Item 4: Strict complete-clause delete grammar ("把/将 X(和 Y)删掉", "删除/删掉 X(和 Y)", "delete X (and Y)"). */
+/** Item 4: Strict complete-clause delete grammar ("\u628a/\u5c06 X(\u548c Y)\u5220\u6389", "\u5220\u9664/\u5220\u6389 X(\u548c Y)", "delete X (and Y)"). */
 export function parseStrictDeleteClause(clause: string, request: OwnerSaidSoActionRequest): ClauseMatchResult | null {
   if (clause.includes(QUOTED_PLACEHOLDER)) {
     return null

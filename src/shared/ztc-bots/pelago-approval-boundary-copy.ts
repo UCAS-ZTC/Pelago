@@ -133,6 +133,9 @@ function formatScopeSentence(
   target: string | null,
   t: ApprovalTranslateFn
 ): string {
+  if (payload?.kind === 'matter_request') {
+    return t('ztc.org.matter.request', BOUNDARY_SHEET_WORDS['ztc.org.matter.request']![0])
+  }
   const scope = typeof payload?.matterScope === 'string' ? payload.matterScope : null
   if (!scope) {
     return t('ztc.org.approvalSheet.onceOnly', 'This time only.')
@@ -158,6 +161,16 @@ function formatScopeSentence(
   return t('ztc.org.approvalSheet.onceOnly', 'This time only.')
 }
 
+/** What an employee asked to skip or to use, by the name it has: `Workflow gate "Facts" (grounding)` is stored. */
+function requestedName(payload: Record<string, unknown> | null): string | null {
+  if (payload?.kind !== 'matter_request') {
+    return null
+  }
+  const stored = typeof payload.displayTarget === 'string' ? payload.displayTarget : ''
+  const asked = typeof payload.what === 'string' ? payload.what.trim() : ''
+  return /"([^"]+)"/.exec(stored)?.[1]?.trim() || asked || null
+}
+
 /** Formats the fixed 4-line sheet when the payload has new boundary metadata; returns null for legacy payloads. */
 export function formatApprovalFourLines(
   input: {
@@ -172,7 +185,7 @@ export function formatApprovalFourLines(
   if (!boundary && !detail) {
     return null
   }
-  const target = readPelagoApprovalBoundaryTarget(input.payload)
+  const target = readPelagoApprovalBoundaryTarget(input.payload) ?? requestedName(input.payload)
   const actor = input.actorName.trim() || 'AI Employee'
   const headline = boundary
     ? t(`ztc.org.boundaryAsk.${boundary}`, PELAGO_BOUNDARY_HEADLINE_COPY[boundary], { actor })
@@ -183,7 +196,8 @@ export function formatApprovalFourLines(
   const matter =
     (input.taskTitle?.trim() || payloadMatter) ??
     t('ztc.org.approvalSheet.currentChat', 'This chat')
-  const rawPurpose = input.payload?.purpose
+  const rawPurpose =
+    input.payload?.purpose ?? (input.payload?.kind === 'matter_request' ? input.payload.why : undefined)
   const employeePurpose =
     typeof rawPurpose === 'string' && rawPurpose.trim() ? rawPurpose.trim() : null
   return {

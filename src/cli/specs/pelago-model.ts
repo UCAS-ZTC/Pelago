@@ -38,6 +38,18 @@ export const PELAGO_MODEL_COMMAND_SPECS: CommandSpec[] = [
     booleanFlags: ['async', 'no-tools', 'escalate']
   },
   {
+    path: ['bot', 'model', 'runs'],
+    summary: 'List your own model subtasks or inspect one subtask by id for progress and results',
+    usage: 'orca bot model runs [--id <subtask-id>] [--status running|completed|failed|timeout|canceled] [--limit <n>] [--bot <name|id>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'id', 'status', 'limit', 'bot']
+  },
+  {
+    path: ['bot', 'model', 'stop'],
+    summary: 'Cancel one of your own running async model subtasks by id',
+    usage: 'orca bot model stop --id <subtask-id> [--bot <name|id>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'id', 'bot']
+  },
+  {
     path: ['bot', 'model', 'switch'],
     summary:
       'Losslessly switch the current conversation model (or propose a permanent default change)',

@@ -5,6 +5,7 @@ import {
   narrowRequestedWebDomains,
   type PelagoWebAccessPolicy
 } from '../../shared/ztc-bots/pelago-web-access-policy'
+import { hasMatterOutsideToolGrant } from '../bots/pelago-org/pelago-matter-request-grants'
 import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance-helpers'
 import type { ExecutionGovernanceDecision } from './pelago-direct-governance-policy'
 import {
@@ -48,6 +49,8 @@ function safeDomainOf(rawUrl: string): string {
 export function classifyWebAccessGovernanceGate(input: {
   toolName: string
   args: Record<string, unknown>
+  sessionId?: string
+  actorBotId?: string
   governancePolicy: PelagoGovernancePolicy
   actsForOwner: boolean
   webAccessPolicy?: PelagoWebAccessPolicy
@@ -62,7 +65,16 @@ export function classifyWebAccessGovernanceGate(input: {
       reason: `Web tool "${input.toolName}" is blocked on external/untrusted triggers (requires verified owner provenance).`
     }
   }
-  if (input.webAccessPolicy && !input.webAccessPolicy.enabled) {
+  if (
+    input.webAccessPolicy &&
+    !input.webAccessPolicy.enabled &&
+    !hasMatterOutsideToolGrant({
+      actorBotId: input.actorBotId,
+      sessionId: input.sessionId,
+      targetKind: 'tool_web',
+      governancePolicy: input.governancePolicy
+    })
+  ) {
     return {
       mode: 'deny',
       reason: 'Controlled web access is disabled for this employee by company/employee policy.'

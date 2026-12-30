@@ -6,10 +6,7 @@ import { parseBotMemoryFacts } from '../../../../shared/bot-memory-lines'
 import { ZTC_SHARED_MEMORY_BOT_ID } from '../../../../shared/ztc-bots/ztc-shared-bot-contract'
 import { botTurnFor } from '../../../bots/bot-turn-for'
 import { syncSharedBrainDerivedMemoryIndex } from '../../../bots/memory-index/shared-memory-derived-index'
-import {
-  isLocalHumanCliCaller,
-  resolveCallerBotFromRpc
-} from '../../../bots/pelago-org/pelago-governance-runtime-auth'
+import { resolveCallerBotFromRpc } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { resolveBotForZtcEventSession } from '../../../bots/ztc-events/ztc-event-producers'
 import {
   ensureZtcSharedBotFolder,
@@ -65,7 +62,7 @@ async function resolveSelfSharedMemoryCaller(
     return null
   }
   const resolved = resolveCallerBotFromRpc(context, params)
-  if (!resolved.isAgent || isLocalHumanCliCaller(context, params, resolved)) {
+  if (!resolved.isAgent) {
     return null
   }
   const { callerBot, verifiedSessionId } = resolved

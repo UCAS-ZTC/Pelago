@@ -162,7 +162,7 @@ async function runDirectToolCall(
     interactionMode: liveCtx.interactionMode,
     readOnlyMode: liveCtx.readOnlyMode,
     alwaysAllowed: liveCtx.alwaysAllowed,
-    sessionId: liveCtx.sessionId, turnId: liveCtx.turnId, launchDirectory: liveCtx.launchDirectory, readonlyAllowedDirs: liveCtx.readonlyAllowedDirs, readonlyAllowedFiles: liveCtx.readonlyAllowedFiles, subordinateHomes: liveCtx.subordinateHomes, writableAllowedDirs: liveCtx.writableAllowedDirs, externalWriteScope: liveCtx.externalWriteScope, canReadOwnAgentSession: resolveOwnAgentReadCheck(liveCtx),
+    sessionId: liveCtx.sessionId, botId: liveCtx.botId, turnId: liveCtx.turnId, launchDirectory: liveCtx.launchDirectory, readonlyAllowedDirs: liveCtx.readonlyAllowedDirs, readonlyAllowedFiles: liveCtx.readonlyAllowedFiles, subordinateHomes: liveCtx.subordinateHomes, writableAllowedDirs: liveCtx.writableAllowedDirs, externalWriteScope: liveCtx.externalWriteScope, canReadOwnAgentSession: resolveOwnAgentReadCheck(liveCtx),
     governancePolicy: liveGovernancePolicy, ordinaryWorkCache,
     secrets: liveCtx.secrets,
     mcpToolMeta: liveCtx.mcpToolMeta,

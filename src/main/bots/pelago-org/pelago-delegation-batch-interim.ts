@@ -22,6 +22,7 @@ import {
   resolveSuperiorTargetForDelegation
 } from './pelago-delegation-wake'
 import { resolveLiveHashesForBatchWake } from './pelago-deliverable-checks-flow'
+import { sendDelegationWakeWithExternalTaint } from './pelago-delegation-wake-guard'
 
 export {
   buildBatchInterimWakeMessageId,
@@ -176,7 +177,14 @@ async function flushBatchScopeInterimReviewLocked(
   })
   const messageId = buildBatchInterimWakeMessageId(scope, enriched, now)
   try {
-    await deps.sendToBotSession(target.bot, target.sessionId, prompt, { messageId })
+    await sendDelegationWakeWithExternalTaint(
+      deps,
+      target.bot,
+      target.sessionId,
+      prompt,
+      { messageId },
+      enriched
+    )
   } catch (error) {
     await Promise.resolve(store.unclaimBatchInterimNotifications(claimedInput)).catch(() => 0)
     throw error

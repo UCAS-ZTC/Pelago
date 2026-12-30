@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
@@ -264,15 +264,23 @@ describe('PelagoProposalsAndAuditCard bot.create rollback visibility', () => {
       })
     )
     const onChanged = vi.fn(async () => {})
-    render(
-      <PelagoProposalsAndAuditCard
-        target={{ kind: 'local' }}
-        proposals={[proposal]}
-        audits={[]}
-        sections="proposals"
-        onChanged={onChanged}
-      />
-    )
+    vi.useFakeTimers()
+    try {
+      render(
+        <PelagoProposalsAndAuditCard
+          target={{ kind: 'local' }}
+          proposals={[proposal]}
+          audits={[]}
+          sections="proposals"
+          onChanged={onChanged}
+        />
+      )
+      await act(async () => {
+        vi.advanceTimersByTime(1_050)
+      })
+    } finally {
+      vi.useRealTimers()
+    }
     fireEvent.click(screen.getByRole('button', { name: /^Approve$/i }))
     await waitFor(() => {
       expect(decideProposalMock).toHaveBeenCalledWith(

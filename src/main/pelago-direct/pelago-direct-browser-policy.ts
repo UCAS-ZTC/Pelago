@@ -4,6 +4,7 @@ import {
   isPelagoControlledBrowserToolName
 } from '../../shared/ztc-bots/pelago-controlled-browser-contract'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
+import { hasMatterOutsideToolGrant } from '../bots/pelago-org/pelago-matter-request-grants'
 import {
   assertControlledBrowserUrlSyntactic,
   isCaptchaLikeElementDescriptor,
@@ -200,7 +201,7 @@ export function classifyBrowserDirectToolPolicy(
     permissionMode: PelagoDirectPermissionMode
     interactionMode: PelagoDirectInteractionMode
     alwaysAllowed: ReadonlySet<string>
-    sessionId?: string
+    sessionId?: string; botId?: string
     secrets?: readonly string[]
     isBotSession?: boolean
     isStructuredWorkerSession?: boolean
@@ -211,17 +212,11 @@ export function classifyBrowserDirectToolPolicy(
   if (!isPelagoControlledBrowserToolName(toolName)) {
     return null
   }
-  if (ctx.webAccessPolicy && !ctx.webAccessPolicy.enabled) {
-    return {
-      decision: 'deny',
-      reason: 'Controlled built-in browser is disabled for this employee by company/employee policy.'
-    }
-  }
   if (ctx.actsForOwner === false) {
-    return {
-      decision: 'deny',
-      reason: `Controlled browser tool "${toolName}" is blocked on external/untrusted triggers (requires verified owner provenance).`
-    }
+    return { decision: 'deny', reason: `Controlled browser tool "${toolName}" is blocked on external/untrusted triggers (requires verified owner provenance).` }
+  }
+  if (ctx.webAccessPolicy && !ctx.webAccessPolicy.enabled && !hasMatterOutsideToolGrant({ actorBotId: ctx.botId, sessionId: ctx.sessionId, targetKind: 'tool_browser' })) {
+    return { decision: 'deny', reason: 'Controlled built-in browser is disabled for this employee by company/employee policy.' }
   }
   const isMutating = isPelagoControlledBrowserMutatingTool(toolName)
   if ((ctx.interactionMode === 'plan' || ctx.interactionMode === 'ask') && isMutating) {

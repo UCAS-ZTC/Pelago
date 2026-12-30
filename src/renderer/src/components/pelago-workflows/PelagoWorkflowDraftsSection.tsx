@@ -9,8 +9,10 @@ import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { PelagoWorkflowDraft } from '../../../../shared/ztc-bots/pelago-workflow-plan'
+import { PelagoWorkflowConfirmedRow } from './PelagoWorkflowConfirmedRow'
 import { PelagoWorkflowDraftBody } from './PelagoWorkflowDraftBody'
 import { refreshWorkflowDrafts, useWorkflowDrafts } from './pelago-workflow-drafts-store'
+import { useRecentConfirmedWorkflows } from './use-workflow-draft-card'
 
 type Place = {
   hostId: ExecutionHostId
@@ -77,6 +79,7 @@ function DraftArticle({
           hostId={place.hostId}
           target={place.target}
           bots={place.bots}
+          confirmSource="automations_page"
           offline={place.offline}
           layout={({ plan, answers }) => (
             <>
@@ -94,8 +97,12 @@ export function PelagoWorkflowDraftsSection(place: Place): React.JSX.Element | n
   const t = useTranslate()
   const { hostId, target, offline } = place
   const { status, drafts } = useWorkflowDrafts({ hostId, target, enabled: !offline })
+  const [, setTick] = useState(0)
+  const recentConfirmed = useRecentConfirmedWorkflows(hostId).filter(
+    (entry) => !drafts.some((draft) => draft.pipelineId === entry.pipelineId)
+  )
   const title = t('pelago.workflows.waiting', 'Waiting for you')
-  if (status === 'error' && drafts.length === 0) {
+  if (status === 'error' && drafts.length === 0 && recentConfirmed.length === 0) {
     return (
       <div
         role="alert"
@@ -116,17 +123,32 @@ export function PelagoWorkflowDraftsSection(place: Place): React.JSX.Element | n
       </div>
     )
   }
-  if (drafts.length === 0) {
+  if (drafts.length === 0 && recentConfirmed.length === 0) {
     return null
   }
   return (
     <section aria-label={title} data-workflow-drafts="" className="flex min-w-0 flex-col gap-2.5">
-      <h2 className="flex items-center gap-2 text-xs font-semibold text-foreground">
-        {title}
-        <Badge variant="default">
-          <span className="tabular-nums">{drafts.length}</span>
-        </Badge>
-      </h2>
+      {drafts.length > 0 ? (
+        <h2 className="flex items-center gap-2 text-xs font-semibold text-foreground">
+          {title}
+          <Badge variant="default">
+            <span className="tabular-nums">{drafts.length}</span>
+          </Badge>
+        </h2>
+      ) : null}
+      {recentConfirmed.map((entry) => (
+        <div
+          key={`${entry.pipelineId}:${entry.revision}`}
+          role="status"
+          className="rounded-xl border border-border bg-muted/30 px-3.5 py-2.5 text-xs text-foreground"
+        >
+          <PelagoWorkflowConfirmedRow
+            record={entry}
+            target={target}
+            onExpired={() => setTick((n) => n + 1)}
+          />
+        </div>
+      ))}
       {drafts.map((draft, index) => (
         <DraftArticle key={draft.pipelineId} draft={draft} startOpen={index === 0} place={place} />
       ))}

@@ -27,6 +27,8 @@ export const PELAGO_APPROVAL_REQUEST_KINDS = [
   'pipeline_gate',
   'memory_notes',
   'company_tool',
+  'skip_step',
+  'outside_tool',
   'org_change'
 ] as const
 
@@ -78,6 +80,8 @@ export const PELAGO_APPROVAL_ASK_COPY: Record<PelagoApprovalRequestKind, string>
   pipeline_gate: '{{actor}} asks whether a workflow may continue',
   memory_notes: '{{actor}} suggests saving work experience to memory',
   company_tool: '{{actor}} asks to add a tool that employees of the company can use',
+  skip_step: '{{actor}} asks to skip a step for this task',
+  outside_tool: '{{actor}} asks to use an outside tool for this task',
   org_change: '{{actor}} asks to change company settings'
 }
 
@@ -159,6 +163,9 @@ export function pelagoApprovalRequestKind(
     payload.impactSummary.startsWith('Modifying build, test, or hook scripts')
   ) {
     return 'build_script'
+  }
+  if (request.action === 'approval.matter_request') {
+    return payload?.boundary === 'outside_tool' ? 'outside_tool' : 'skip_step'
   }
   if (payload?.source === 'combat_memory_consolidation') {
     return 'memory_notes'

@@ -130,9 +130,11 @@ export class PelagoApprovalDesk {
     askedAt: number
   ): void {
     this.forget(proposal.proposalId)
-    const allowed = isPelagoExecutionGovernanceAction(proposal.action)
-      ? WORK_ANSWER_MS
-      : NOTES_ANSWER_MS
+    const allowed =
+      isPelagoExecutionGovernanceAction(proposal.action) ||
+      proposal.action === 'approval.matter_request'
+        ? WORK_ANSWER_MS
+        : NOTES_ANSWER_MS
     const timer = setTimeout(
       () => void this.passOn(proposal, null, { toOwner: true }),
       Math.min(allowed, Math.max(MIN_ANSWER_MS, askedAt + allowed - Date.now()))

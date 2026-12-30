@@ -24,6 +24,10 @@ import {
   resolveSlideMediaAssets,
   writeSandboxedPptxFile
 } from './pelago-presentation-sandbox-io'
+import {
+  buildSyntheticVerifySpec,
+  runPresentationPreflightWithSkipGrant
+} from './pelago-presentation-grounding-gate'
 import { runPresentationVisualQa } from './pelago-presentation-visual-qa'
 
 function parseStringArray(raw: unknown): string[] {
@@ -90,7 +94,7 @@ export async function execDirectGeneratePresentation(
   const sourceFiles = parseStringArray(args.source_files)
   const { artifacts, sourceTexts } = await loadGroundingCorpus({ artifactIds, sourceFiles, ctx })
 
-  const strictGrounding = args.strict_grounding !== false
+  let strictGrounding = args.strict_grounding !== false
   const runVisualQa = args.run_visual_qa !== false
   const maxRepairPasses =
     typeof args.max_repair_passes === 'number' && Number.isFinite(args.max_repair_passes)
@@ -106,7 +110,15 @@ export async function execDirectGeneratePresentation(
       isError: true
     }
   }
-  const preLint = lintPresentationSpec(parsedSpec.data, { artifacts, sourceTexts, strictGrounding })
+  const preflight = runPresentationPreflightWithSkipGrant({
+    spec: parsedSpec.data,
+    artifacts,
+    sourceTexts,
+    strictGrounding,
+    ctx
+  })
+  const { effectiveSpec, preLint } = preflight
+  strictGrounding = preflight.strictGrounding
   if (!preLint.valid) {
     return {
       text: `generate_presentation failed (preflight): Preflight linter blocked compilation with ${preLint.errors.length} error(s): ${preLint.errors.map((e) => `[${e.code}] ${e.message}`).join('; ')}`,
@@ -117,7 +129,7 @@ export async function execDirectGeneratePresentation(
   let resolvedMedia
   try {
     resolvedMedia = await resolveSlideMediaAssets({
-      spec: parsedSpec.data,
+      spec: effectiveSpec,
       launchDirectory: ctx.launchDirectory,
       readOptions: {
         readonlyAllowedDirs: ctx.readonlyAllowedDirs,
@@ -135,7 +147,7 @@ export async function execDirectGeneratePresentation(
   }
 
   const pipeline = await compileAndVerifyPresentation({
-    rawSpec: parsedSpec.data,
+    rawSpec: effectiveSpec,
     grounding: { artifacts, sourceTexts, strictGrounding },
     resolvedMediaBySlideId: resolvedMedia,
     runVisualQa,
@@ -187,28 +199,6 @@ export async function execDirectGeneratePresentation(
     `PreviewMetadata: ${JSON.stringify(preview)}`
   ]
   return { text: lines.join('\n'), isError: false }
-}
-
-function buildSyntheticVerifySpec(
-  title: string,
-  slides: { id: string; layout: 'summary'; title: string; bullets?: string[]; citations: [] }[],
-  opts: { minTitleFontPt: number; minBodyFontPt: number; maxBulletsPerSlide: number; maxWordsPerSlide: number }
-) {
-  return {
-    version: 1 as const,
-    revision: 1,
-    title,
-    author: 'Pelago',
-    themeId: 'nebula-aura-light' as const,
-    aspectRatio: '16:9' as const,
-    design: {
-      density: 'balanced' as const,
-      ...opts,
-      minContrastRatio: 4.5,
-      requireCitations: false
-    },
-    slides
-  }
 }
 
 /** Executes `verify_presentation`: validates OOXML integrity, grounding coverage, and optional Vision QA. */

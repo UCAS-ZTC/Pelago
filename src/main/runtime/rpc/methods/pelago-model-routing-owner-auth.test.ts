@@ -176,33 +176,45 @@ describe('Pelago model routing local human CLI owner authorization (I-02)', () =
   const botSwitch = getMethod(PELAGO_MODEL_ROUTING_METHODS, 'pelago.models.botSwitch')
   const dispatch = getMethod(PELAGO_DELEGATION_METHODS, 'bots.delegation.dispatch')
 
-  it('allows local human owner CLI for catalog --bot, policyGet, botRun --bot, and botSwitch --bot', async () => {
-    const ctx = makeContext()
+  it('allows local human CLI for read-only catalog/policyGet while requiring desktop owner for botRun/botSwitch', async () => {
+    const cliCtx = makeContext()
+    const desktopCtx = makeContext({ caller: { kind: 'desktop' } })
 
-    const catalogRes = (await catalog({ botId: 'Alpha' }, ctx)) as Record<string, unknown>
+    const catalogRes = (await catalog({ botId: 'Alpha' }, cliCtx)) as Record<string, unknown>
     expect(catalogRes.botId).toBe('bot-a')
     expect(catalogRes.actsForOwner).toBe(true)
     expect(catalogRes.companyPolicy).toEqual({ maxTier: 'frontier' })
 
-    const policyRes = (await policyGet({ scope: 'bot', botId: 'Alpha' }, ctx)) as Record<
+    const policyRes = (await policyGet({ scope: 'bot', botId: 'Alpha' }, cliCtx)) as Record<
       string,
       unknown
     >
     expect(policyRes.botId).toBe('bot-a')
 
-    const runRes = (await botRun({ botId: 'Alpha', prompt: 'Summarize' }, ctx)) as Record<
+    // Anonymous local-cli must NOT impersonate owner on mutating model actions.
+    await expect(botRun({ botId: 'Alpha', prompt: 'Summarize' }, cliCtx)).rejects.toThrow(
+      /Run `pelago bot model run` from an active bot session/
+    )
+    await expect(
+      botSwitch(
+        { botId: 'Alpha', reason: 'Use balanced tier', tier: 'balanced', scope: 'session' },
+        cliCtx
+      )
+    ).rejects.toThrow(/Run `pelago bot model switch` from an active bot session/)
+
+    const runRes = (await botRun({ botId: 'Alpha', prompt: 'Summarize' }, desktopCtx)) as Record<
       string,
       unknown
     >
     expect(runRes.sessionId).toBe('sub-1')
     expect(mocks.executeBotModelSubrun).toHaveBeenCalledWith(
-      ctx.runtime,
+      desktopCtx.runtime,
       expect.objectContaining({ bot: botA, isOwner: true, actsForOwner: true })
     )
 
     const switchRes = (await botSwitch(
       { botId: 'Alpha', reason: 'Use balanced tier', tier: 'balanced', scope: 'session' },
-      ctx
+      desktopCtx
     )) as Record<string, unknown>
     expect(switchRes).toMatchObject({ ok: true, sessionId: botA.chatSessionId, applied: 'immediate' })
   })
@@ -252,13 +264,21 @@ describe('Pelago model routing local human CLI owner authorization (I-02)', () =
     )
   })
 
-  it('forwards structured model routing fields in bots.delegation.dispatch without legacy orca hints', async () => {
-    const ctx = makeContext()
+  it('forwards structured model routing fields in bots.delegation.dispatch without legacy orca hints and blocks anonymous local-cli', async () => {
+    const cliCtx = makeContext()
+    await expect(
+      dispatch(
+        { toBot: 'Beta', title: 'Audit', body: 'Check logs', tier: 'economy', specialty: 'coding' },
+        cliCtx
+      )
+    ).rejects.toThrow(/desktop host|command line/i)
+
+    const desktopCtx = makeContext({ caller: { kind: 'desktop' } })
     const out = (await dispatch(
       { toBot: 'Beta', title: 'Audit', body: 'Check logs', tier: 'economy', specialty: 'coding' },
-      ctx
+      desktopCtx
     )) as { delegation: { body: string } }
-    expect(ctx.runtime.pelagoOrg.supervisor.dispatch).toHaveBeenCalledWith(
+    expect(desktopCtx.runtime.pelagoOrg.supervisor.dispatch).toHaveBeenCalledWith(
       expect.objectContaining({
         toBot: 'Beta',
         title: 'Audit',

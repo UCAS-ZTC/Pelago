@@ -54,6 +54,7 @@ export function PelagoWorkflowDraftDialog({
           hostId={hostId}
           target={target}
           bots={bots}
+          confirmSource="home_dialog"
           onAnswered={onClose}
           onLeave={onClose}
           layout={({ plan, answers }) => (

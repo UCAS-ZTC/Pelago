@@ -61,6 +61,7 @@ export async function collectPelagoDirectTurnPrepInputs(input: {
     args.mcpBridge
       ? (input.onMcpPrepared(),
         args.mcpBridge.prepareForTurn({
+          sessionId: args.sessionId,
           bot: isBotHomeSession ? liveBot : null,
           readBot: isBotHomeSession ? args.readBot : undefined,
           readActsForOwner: input.readEffectiveActsForOwner,
@@ -104,7 +105,7 @@ export function buildPelagoDirectTurnSecurityCallbacks(input: {
     resolveCallerVaultScope: createDirectTurnVaultScopeResolver({
       readBot: args.readBot,
       fallbackBot: args.bot,
-      initialBotId: args.initialBotId ?? null,
+      initialBotId: args.initialBotId ?? null, sessionId: args.sessionId,
       isBotHomeSession: input.isBotHomeSession,
       hasBoundPersona: input.hasBoundPersona,
       isStructuredWorkerSession: input.isStructuredWorkerSession,

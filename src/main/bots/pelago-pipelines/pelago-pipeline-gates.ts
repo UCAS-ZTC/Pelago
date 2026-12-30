@@ -14,6 +14,7 @@ import {
 import { killLocalPrecheckProcessTree } from '../../automations/dispatch/precheck-runner'
 import { collectActiveModelFabricVaultSecrets } from '../../pelago-direct/pelago-direct-model-catalog'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
+import { DIRECT_SHELL_DENIED_USER_DATA_PATH } from '../../pelago-direct/pelago-direct-shell-env'
 import { decodeWindowsShellOutput } from '../../windows/windows-shell-output-decoding'
 import {
   evaluatePipelineJsonCondition,
@@ -60,18 +61,11 @@ export function buildAllowlistedShellEnv(
   runId: string,
   boundVars: Record<string, string>
 ): Record<string, string> {
-  const env: Record<string, string> = { CI: 'true' }
-  for (const [k, v] of Object.entries(process.env)) {
-    if (typeof v === 'string' && SHELL_ENV_ALLOWLIST.has(k)) {
-      env[k] = v
-    }
-  }
-  if (runId) {
-    env.PELAGO_PIPELINE_RUN_ID = runId
-  }
-  for (const [k, v] of Object.entries(boundVars)) {
-    env[k] = v
-  }
+  // Pin ORCA_USER_DATA_PATH to the denied sentinel so shell gates never read owner runtime metadata.
+  const env: Record<string, string> = { CI: 'true', ORCA_STRUCTURED_SESSION: '1', ORCA_USER_DATA_PATH: DIRECT_SHELL_DENIED_USER_DATA_PATH }
+  for (const [k, v] of Object.entries(process.env)) { if (typeof v === 'string' && SHELL_ENV_ALLOWLIST.has(k)) { env[k] = v } }
+  if (runId) { env.PELAGO_PIPELINE_RUN_ID = runId }
+  for (const [k, v] of Object.entries(boundVars)) { env[k] = v }
   return env
 }
 

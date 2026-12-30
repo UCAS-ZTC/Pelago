@@ -4,6 +4,7 @@ import { AlertTriangle, Check, ChevronDown, ChevronUp, Loader2, X } from 'lucide
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useActionSettleGuard } from '@/hooks/use-action-settle-guard'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { parsePelagoApprovalPayload } from '../../../../shared/ztc-bots/pelago-approval-request-kind'
 import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
@@ -83,14 +84,20 @@ export function PelagoApprovalRequestRow({
   const standingConfirm = usePelagoStandingOfferConfirm(item.proposalId)
   const rootRef = useMarkApprovalSeen(item.proposalId)
   const busy = busyDecision !== null
+  const settleGuard = useActionSettleGuard({ resetKey: item.proposalId, enabled: !busy })
+  const bindCardRef = (node: HTMLDivElement | null): void => {
+    rootRef.current = node
+    settleGuard.containerRef(node)
+  }
   const tool = companyToolAsk(item, t)
   if (tool) {
     return (
       <PelagoCompanyToolSheet
         item={item}
         ask={tool}
-        rootRef={rootRef}
+        rootRef={bindCardRef}
         busyDecision={busyDecision}
+        settleGuard={settleGuard}
         onDecide={onDecide}
       />
     )
@@ -126,7 +133,7 @@ export function PelagoApprovalRequestRow({
 
   return (
     <div
-      ref={rootRef}
+      ref={bindCardRef}
       data-pelago-proposal-id={item.proposalId}
       data-pelago-approval-kind={about.kind}
       className="flex shrink-0 min-w-0 flex-col gap-2 overflow-hidden rounded-lg border border-border bg-muted/20 p-2.5"
@@ -242,7 +249,11 @@ export function PelagoApprovalRequestRow({
           type="button"
           size="xs"
           disabled={busy || (notes.length > 0 && keep.length === 0)}
-          onClick={() => {
+          aria-disabled={settleGuard.guarded || undefined}
+          data-action-guarded={settleGuard.guarded ? 'true' : undefined}
+          data-action-blocked={settleGuard.blockedFeedback ? 'true' : undefined}
+          onKeyDown={settleGuard.guardKeyDown}
+          onClick={settleGuard.guardClick(() => {
             if (keep.length < notes.length) {
               onDecide('approved', undefined, keep)
             } else if (matterEffect) {
@@ -250,7 +261,7 @@ export function PelagoApprovalRequestRow({
             } else {
               onDecide('approved')
             }
-          }}
+          })}
         >
           {busyDecision === 'approved' ? (
             <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
@@ -275,7 +286,11 @@ export function PelagoApprovalRequestRow({
             size="xs"
             variant="secondary"
             disabled={busy}
-            onClick={() => onDecide('approved')}
+            aria-disabled={settleGuard.guarded || undefined}
+            data-action-guarded={settleGuard.guarded ? 'true' : undefined}
+            data-action-blocked={settleGuard.blockedFeedback ? 'true' : undefined}
+            onKeyDown={settleGuard.guardKeyDown}
+            onClick={settleGuard.guardClick(() => onDecide('approved'))}
           >
             {t('ztc.org.matter.approveOnce', 'Just this once')}
           </Button>
@@ -285,7 +300,11 @@ export function PelagoApprovalRequestRow({
           size="xs"
           variant="outline"
           disabled={busy}
-          onClick={() => onDecide('rejected')}
+          aria-disabled={settleGuard.guarded || undefined}
+          data-action-guarded={settleGuard.guarded ? 'true' : undefined}
+          data-action-blocked={settleGuard.blockedFeedback ? 'true' : undefined}
+          onKeyDown={settleGuard.guardKeyDown}
+          onClick={settleGuard.guardClick(() => onDecide('rejected'))}
         >
           {busyDecision === 'rejected' ? (
             <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />

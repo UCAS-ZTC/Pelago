@@ -19,6 +19,7 @@ import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { callBots, OWNER_ANSWER_TIMEOUT_MS } from './bot'
 import { pelagoCliBotCaller } from './pelago-governance'
+import { PELAGO_MODEL_SUBRUN_CLI_HANDLERS } from './pelago-model-subrun-cli'
 
 type CatalogResponse = {
   entries: PelagoModelCatalogEntry[]
@@ -30,6 +31,7 @@ type CatalogResponse = {
 }
 
 type RunResponse = {
+  runId?: string
   sessionId: string
   agent: string
   providerId?: string
@@ -165,6 +167,7 @@ export function formatCatalogRows(res: CatalogResponse): string {
 }
 
 export const PELAGO_MODEL_HANDLERS: Record<string, CommandHandler> = {
+  ...PELAGO_MODEL_SUBRUN_CLI_HANDLERS,
   'bot model catalog': async ({ flags, client, json }) => {
     const botId = getOptionalStringFlag(flags, 'bot')?.trim()
     const includeExcluded = getBooleanFlag(flags, 'all')
@@ -229,7 +232,8 @@ export const PELAGO_MODEL_HANDLERS: Record<string, CommandHandler> = {
       const scope = out.providerId ? `${out.agent}@${out.providerId}` : out.agent
       const target = `${scope}${out.model ? `::${out.model}` : ''} [${out.tier}]`
       if (out.status === 'started') {
-        return `Started async model subtask ${out.sessionId} on ${target}.`
+        const id = out.runId ?? out.sessionId
+        return `Started async model subtask ${id} on ${target}. It will notify you automatically when done — no need to poll. (Inspect: \`pelago bot model runs --id ${id}\`; cancel: \`pelago bot model stop --id ${id}\`.)`
       }
       const escalated = out.escalatedFrom ? ` escalated:${out.escalatedFrom}->${out.tier}` : ''
       const prefix = `[${target} ${out.status}${escalated} session=${out.sessionId}]`

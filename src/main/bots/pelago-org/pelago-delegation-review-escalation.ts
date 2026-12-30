@@ -14,7 +14,10 @@ import { parseDelegationDeliverables } from './pelago-delegation-deliverables'
 import { buildPelagoSuperiorWakePrompt } from './pelago-delegation-prompts'
 import { targetReportsToSuperiorBot } from './pelago-delegation-batch-interim-prompt'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
-import { buildDelegationWakeMessageId } from './pelago-delegation-wake-guard'
+import {
+  buildDelegationWakeMessageId,
+  sendDelegationWakeWithExternalTaint
+} from './pelago-delegation-wake-guard'
 import { resolveLiveHashesForDelegationWake } from './pelago-deliverable-checks-flow'
 import type { PelagoOrgRemote } from './pelago-org-ops'
 
@@ -196,7 +199,14 @@ export async function escalateReviewToSuperiorOrOwner(args: {
       hasSuperior: targetReportsToSuperiorBot(bots, nextSuperior, departments, parentDel),
       liveHashes
     })
-    await deps.sendToBotSession(nextSuperior, null, prompt, { messageId })
+    await sendDelegationWakeWithExternalTaint(
+      deps,
+      nextSuperior,
+      null,
+      prompt,
+      { messageId },
+      [claimed]
+    )
     await deps.emitEvent({
       type: 'delegation.review_escalated',
       source: 'pelago-watchdog',

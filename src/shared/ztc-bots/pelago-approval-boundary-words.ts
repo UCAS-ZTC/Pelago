@@ -78,6 +78,11 @@ export const BOUNDARY_SHEET_WORDS: Record<string, TrilingualEntry> = {
   'ztc.org.approvalSheet.currentChat': ['This chat', '本次对话', '本次對話'],
   'ztc.org.approvalSheet.scope': ['Approval covers', '批准范围', '批准範圍'],
   'ztc.org.approvalSheet.onceOnly': ['This time only.', '只管这一次。', '只管這一次。'],
+  'ztc.org.matter.request': [
+    'Only this one step or tool, and only until this task ends.',
+    '只管这一个环节或工具，这件事结束就失效。',
+    '只管這一個環節或工具，這件事結束就失效。'
+  ],
   'ztc.org.matter.gitPushBranch': [
     'Once approved, pushing to {{target}} ({{branch}}) again in this matter will not ask. Another branch or repo still asks.',
     '批准后，这件事里再推送到 {{target}}（{{branch}} 分支）不再问；换了分支或仓库仍会问你。',

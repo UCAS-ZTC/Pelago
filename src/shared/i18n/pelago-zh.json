@@ -3192,6 +3192,7 @@
         "pipeline.delete": "删除工作流程",
         "pipeline.gate_approval": "确认工作流程是否继续",
         "company_tool.save": "保存公司工具",
+        "approval.matter_request": "申请跳过环节或借用工具",
         "im.outbound_file_blocked": "已拦截 IM 外发文件",
         "exec.file_write": "写入项目 / 共享文件",
         "exec.file_delete": "删除文件",
@@ -3235,7 +3236,9 @@
         "company_tool": "{{actor}} 想添加一个公司工具，供员工使用",
         "memory_notes": "{{actor}} 建议把工作经验写进记忆",
         "external_read": "{{actor}} 想查看 {{path}}（只看不改）",
-        "external_write": "{{actor}} 想改 {{path}} 里的文件"
+        "external_write": "{{actor}} 想改 {{path}} 里的文件",
+        "skip_step": "{{actor}} 申请在当前任务中跳过一个环节",
+        "outside_tool": "{{actor}} 申请在当前任务中借用一个权限外的工具"
       },
       "approvalEffect": {
         "sensitive_read": "文件内容会交给{{actor}}使用的 AI 模型。文件里如果有密码或密钥，也可能一并交出，之后无法收回。",
@@ -3265,7 +3268,15 @@
         "external_read": "看 {{path}} 里的内容（只看不改），本次对话内不再问。",
         "external_read_file": "看文件 {{path}} 的内容（只看不改），本次对话内不再问。",
         "external_write": "改 {{path}} 里的文件，每次改动都能撤销，本次对话内不再问。",
-        "external_write_file": "改文件 {{path}}，每次改动都能撤销，本次对话内不再问。"
+        "external_write_file": "改文件 {{path}}，每次改动都能撤销，本次对话内不再问。",
+        "skip_step": "仅允许在当前任务中跳过这一个环节，任务结束后自动失效。",
+        "outside_tool": "仅允许 {{actor}} 在当前任务中使用这个工具，任务结束后自动失效，密钥仍受保护。",
+        "skip_step_human_approval": "批准后，这次流程会跳过人工审核关卡直接继续，少了这里的人工把关。仅对这一次任务有效。",
+        "skip_step_pipeline_grounding": "批准后，这次流程会跳过事实与来源核对，未经核实的数字或结论不会被拦下。仅对这一次任务有效。",
+        "skip_step_pipeline_gate": "批准后，这次流程会跳过这项自动质量检查，结果不经该检查直接进入下一步。仅对这一次任务有效。",
+        "skip_step_pipeline_must_use_tools": "批准后，这一步会跳过“必须调用指定工具”的核查，即使没调用也能继续。仅对这一次任务有效。",
+        "skip_step_presentation_grounding": "批准后，生成演示文稿前会跳过事实与引用核对，页面里的数字和结论不会与原始文件逐条比对。仅对这一次任务有效。",
+        "skip_step_delegation_review": "批准后，这项委派交付会跳过上级主管复核，提交后直接记为通过。仅对这一次任务有效。"
       },
       "approvalField": {
         "file": "文件",
@@ -3311,14 +3322,17 @@
         "systemTarget": "这件事里再安装或改动 {{target}} 时不再反复询问；其他改动仍会问你。",
         "gitPushBranch": "批准后，这件事里再推送到 {{target}}（{{branch}} 分支）不再问；换了分支或仓库仍会问你。",
         "script": "在这件事里再运行同一份脚本不再问，脚本内容一改就会再问。",
-        "scriptTarget": "在这件事里再运行同一份 {{target}} 不再问，内容一改就会再问。"
+        "scriptTarget": "在这件事里再运行同一份 {{target}} 不再问，内容一改就会再问。",
+        "request": "只管这一个环节或工具，这件事结束就失效。"
       },
       "approvalLabel": {
         "sensitive_read": "读取受保护的文件",
         "im_send_file": "发送文件到 IM",
         "code_task": "启动编码任务",
         "external_read": "查看文件夹（只读）",
-        "external_write": "修改文件夹"
+        "external_write": "修改文件夹",
+        "skip_step": "跳过环节",
+        "outside_tool": "借用工具"
       },
       "proposals": {
         "departmentMemoryChanged": "提出这项请求后，部门记忆又有了新的改动，批准会覆盖这些新改动。请拒绝该请求，并让员工重新提交。",
@@ -11525,7 +11539,11 @@
         "weekly": "每{{days}} {{times}}",
         "workdays": "每个工作日 {{times}}",
         "zone": "{{when}}（{{zone}} 时间）"
-      }
+      },
+      "confirmedAt": "你在 {{time}} 确认了「{{name}}」",
+      "undoConfirmCountdown": "撤回（{{seconds}}秒）",
+      "confirmUndoneToast": "已撤回对「{{name}}」的确认。",
+      "undoFailed": "无法撤回这次确认。"
     },
     "restartCheck": {
       "inboxTitle": "重启后发现 {{count}} 处需要看一下",

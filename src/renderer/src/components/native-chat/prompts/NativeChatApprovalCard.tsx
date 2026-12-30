@@ -1,8 +1,9 @@
 import { SecuritySurface } from '@/components/ui/security-surface'
 import { useId, useRef } from 'react'
-import { ChevronDown, ShieldQuestion, X } from 'lucide-react'
+import { ShieldQuestion, X } from 'lucide-react'
+import { useActionSettleGuard } from '@/hooks/use-action-settle-guard'
+import { NativeChatApprovalActions } from './NativeChatApprovalActions'
 import { NativeChatApprovalDetail } from './NativeChatApprovalDetail'
-import { NativeChatApprovalOption } from './NativeChatApprovalOption'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import { NativeChatMarkdown } from '../markdown/NativeChatMarkdown'
@@ -11,7 +12,6 @@ import {
   isNewerApprovalSubject,
   isPlanApprovalSubject,
   isUrlApprovalSubject,
-  readApprovalUrl,
   URL_APPROVAL_DECLINE_OPTION_ID,
   URL_APPROVAL_OPEN_OPTION_ID
 } from '../../../../../shared/agent-session/requests/prompts/agent-session-approval-subject'
@@ -25,7 +25,7 @@ import {
 import { useNativeChatApprovalQuietDetail } from './use-native-chat-approval-quiet-detail'
 import { useApprovalCardFrameClasses } from './native-chat-approval-card-frame'
 import { useNativeChatDockRefit } from '../pane/dock/use-native-chat-dock-fit'
-import { NativeChatUrlTarget, openUrlRequestPage } from './NativeChatUrlRequest'
+import { NativeChatUrlTarget } from './NativeChatUrlRequest'
 import { localizeNativeChatApprovalOptionLabel, localizeNativeChatApprovalTitle } from '../session/options/structured/native-chat-ide-mode-context'
 
 export type NativeChatApprovalCardProps = {
@@ -79,6 +79,14 @@ export function NativeChatApprovalCard({
 }: NativeChatApprovalCardProps): React.JSX.Element {
   const t = useTranslate()
   const cardRef = useRef<HTMLDivElement>(null)
+  const settleGuard = useActionSettleGuard({
+    resetKey: `${memoryKey ?? ''}:${approval.title}:${approval.options.map((o) => o.send).join('|')}`,
+    enabled: !isSubmitting
+  })
+  const bindCardRef = (node: HTMLDivElement | null): void => {
+    cardRef.current = node
+    settleGuard.containerRef(node)
+  }
   const contentId = useId()
   const contentRef = useRef<HTMLDivElement>(null)
   const neededPath = approvalBlockedPathToShow(approval)
@@ -139,7 +147,7 @@ export function NativeChatApprovalCard({
         <div className={frame.gutter}>
           <div className={frame.column}>
             <div
-              ref={cardRef}
+              ref={bindCardRef}
               data-native-chat-prompt-card-focus={(shouldFocus && !stacked) || undefined}
               data-native-chat-approval-card="true"
               role="group"
@@ -357,65 +365,25 @@ export function NativeChatApprovalCard({
                   ) : null}
                 </div>
               ) : null}
-              <div
-                data-native-chat-approval-actions="true"
-                data-native-chat-dock-pinned={stacked ? undefined : ''}
-                className={cn(
-                  'flex shrink-0 flex-wrap',
-                  quiet ? 'gap-1.5 pl-5' : 'gap-2',
-                  wrapOptions && '[&>button]:h-auto [&>button]:min-h-6 [&>button]:py-1'
-                )}
-              >
-                {approval.options.map((opt, i) => {
-                  const opensUrl = url !== null && opt.send === URL_APPROVAL_OPEN_OPTION_ID
-                  return (
-                    <NativeChatApprovalOption
-                      key={`${opt.label}-${i}`}
-                      label={optionLabel(opt)}
-                      primary={i === 0 && !approval.neutralOptions}
-                      describedBy={hasContext ? contentId : undefined}
-                      urlRequest={url !== null}
-                      quiet={quiet}
-                      disabled={
-                        newerSubject || isSubmitting || (opensUrl && readApprovalUrl(url) === null)
-                      }
-                      sending={isSubmitting && opt.send === submittingOption}
-                      onClick={() => {
-                        if (opensUrl) {
-                          openUrlRequestPage(url)
-                        }
-                        onChoose(opt.send)
-                      }}
-                    />
-                  )
-                })}
-                {approval.options.length === 0 && onOpenTerminal ? (
-                  <button
-                    type="button"
-                    onClick={onOpenTerminal}
-                    className={cn(
-                      'rounded-md bg-primary text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                      quiet ? 'h-6 px-2.5 text-xs font-medium' : 'px-4 py-1.5 text-sm font-semibold'
-                    )}
-                  >
-                    {t('components.native-chat.question.openTerminal', 'Answer in terminal')}
-                  </button>
-                ) : null}
-                {showsQuietDetailToggle ? (
-                  <button
-                    type="button"
-                    aria-expanded={quietDetailOpen}
-                    onClick={() => setQuietDetailOpen(!quietDetailOpen)}
-                    className="inline-flex h-6 items-center gap-0.5 rounded-md px-1.5 text-xs font-medium text-chat-foreground-faint transition-colors hover:bg-chat-foreground/5 hover:text-chat-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {t('components.native-chat.notices.details', 'Details')}
-                    <ChevronDown
-                      className={cn('size-3.5', quietDetailOpen && 'rotate-180')}
-                      aria-hidden
-                    />
-                  </button>
-                ) : null}
-              </div>
+              <NativeChatApprovalActions
+                approval={approval}
+                url={url}
+                hasContext={hasContext}
+                contentId={contentId}
+                quiet={quiet}
+                stacked={stacked}
+                wrapOptions={wrapOptions}
+                newerSubject={newerSubject}
+                isSubmitting={isSubmitting}
+                submittingOption={submittingOption}
+                settleGuard={settleGuard}
+                optionLabel={optionLabel}
+                onChoose={onChoose}
+                onOpenTerminal={onOpenTerminal}
+                showsQuietDetailToggle={showsQuietDetailToggle}
+                quietDetailOpen={quietDetailOpen}
+                onToggleQuietDetail={() => setQuietDetailOpen(!quietDetailOpen)}
+              />
             </div>
           </div>
         </div>

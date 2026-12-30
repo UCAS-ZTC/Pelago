@@ -69,12 +69,36 @@ function shouldReportDenial(path: string): boolean {
   }
 }
 
+const STRUCTURED_OR_AGENT_ENV_MARKERS = [
+  'ORCA_SHARED_TOOL_PROCESS_PROVIDER',
+  'ORCA_AGENT_SESSION_ID',
+  'ORCA_BOT_TOOLS_TOKEN',
+  'ORCA_AGENT_SESSION_TOOL_TOKEN',
+  'ANTIGRAVITY_CONVERSATION_ID',
+  'CODEX_THREAD_ID'
+] as const
+
+function isInsideStructuredOrEmployeeSession(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.ORCA_STRUCTURED_SESSION?.trim() === '1') {
+    return true
+  }
+  return STRUCTURED_OR_AGENT_ENV_MARKERS.some((key) => Boolean(env[key]?.trim()))
+}
+
 export function getDefaultUserDataPath(
   platform: NodeJS.Platform = process.platform,
   homeDir = homedir()
 ): string {
   if (process.env.ORCA_USER_DATA_PATH) {
     return process.env.ORCA_USER_DATA_PATH
+  }
+  // Fail closed inside structured/employee subprocesses so clearing ORCA_USER_DATA_PATH cannot
+  // silently fall back to the owner's profile metadata and impersonate the human CLI.
+  if (isInsideStructuredOrEmployeeSession(process.env)) {
+    throw new RuntimeClientError(
+      'runtime_unavailable',
+      'Refusing to fall back to owner runtime profile from an employee or structured session.'
+    )
   }
   return getPlatformUserDataPath(platform, homeDir)
 }
