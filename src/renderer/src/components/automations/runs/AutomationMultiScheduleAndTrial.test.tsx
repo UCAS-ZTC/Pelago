@@ -51,7 +51,18 @@ vi.mock('@/components/bots/bot-workspace', () => ({
 }))
 
 vi.mock('@/components/bots/use-bot-activity', () => ({
-  useBotActivity: () => ({ automations: [] })
+  useBotActivity: () => ({ automations: [] }),
+  useBotActivityRead: () => ({
+    automations: [
+      {
+        automation: {
+          id: 'a1',
+          enabled: false,
+          trial: { kind: 'new', status: 'ready', lastTrialRunId: 'run-1' }
+        }
+      }
+    ]
+  })
 }))
 
 afterEach(() => {

@@ -5,7 +5,7 @@ import type {
   AutomationConnectorEventTrigger,
   AutomationEventTrigger
 } from '../automation-event-triggers'
-import type { Automation } from '../automations/automation-definition'
+import type { Automation, AutomationTrialState } from '../automations/automation-definition'
 import {
   getAutomationRunLastRunAt,
   type AutomationRun,
@@ -35,6 +35,11 @@ export type BotAutomationFacts = Pick<
   on?: BotAutomationTrigger[]
   bot?: { botId: string }
   once?: AutomationOnce
+  /** A trial that still waits for the owner's answer, or runs. */
+  trial?: Pick<
+    AutomationTrialState,
+    'kind' | 'status' | 'lastTrialRunId' | 'failureKind' | 'failureReason'
+  >
 }
 
 function placeFacts(
@@ -181,13 +186,26 @@ export function buildBotAutomationRows<A extends BotAutomationRowFacts>(
     )
 }
 
+/** A list also says where a trial stands; a message or a card saved in a chat does not. */
+function listedFacts(automation: Automation): BotAutomationFacts {
+  const { trial } = automation
+  if (!trial) {
+    return botAutomationFacts(automation)
+  }
+  const { kind, status, lastTrialRunId, failureKind, failureReason } = trial
+  return {
+    ...botAutomationFacts(automation),
+    trial: { kind, status, lastTrialRunId, failureKind, failureReason }
+  }
+}
+
 /** The rows a host sends with Activity. */
 export function botAutomationRows(
   automations: readonly Automation[],
   runs: readonly BotAutomationRunFacts[]
 ): BotAutomationRow[] {
   const createdAt = new Map(automations.map((automation) => [automation.id, automation.createdAt]))
-  return buildBotAutomationRows(automations.map(botAutomationFacts), runs).map((row) => ({
+  return buildBotAutomationRows(automations.map(listedFacts), runs).map((row) => ({
     ...row,
     createdAt: createdAt.get(row.automation.id)
   }))

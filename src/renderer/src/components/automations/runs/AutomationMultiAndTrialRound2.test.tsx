@@ -43,7 +43,18 @@ vi.mock('@/components/bots/bot-workspace', () => ({
   useBotForWorkspace: () => null
 }))
 vi.mock('@/components/bots/use-bot-activity', () => ({
-  useBotActivity: () => ({ automations: [] })
+  useBotActivity: () => ({ automations: [] }),
+  useBotActivityRead: () => ({
+    automations: [
+      {
+        automation: {
+          id: 'a1',
+          enabled: true,
+          trial: { kind: 'edit', status: 'failed', lastTrialRunId: 'run-fail-1' }
+        }
+      }
+    ]
+  })
 }))
 vi.mock('../../native-chat/media/visuals/native-chat-visual-owner', () => ({
   useNativeChatVisualOwner: () => ({ worktreeId: null, target: { kind: 'local' } })
@@ -201,8 +212,8 @@ describe('Task I round 2 UI: 30-day undo, post-merge edit confirm, kept name, fa
       />
     )
     expect(screen.getByTestId('automation-trial-failed-banner')).toBeTruthy()
-    expect(screen.getByTestId('automation-trial-failed-reason').textContent).toContain(
-      'Timed out after 10 minutes.'
+    expect(screen.getByTestId('automation-trial-failed-reason').textContent).toBe(
+      'The trial timed out before finishing.'
     )
     expect(screen.getByTestId('automation-trial-retry-btn').textContent).toContain('Try again')
     expect(screen.getByTestId('automation-trial-accept-btn').textContent).toContain(

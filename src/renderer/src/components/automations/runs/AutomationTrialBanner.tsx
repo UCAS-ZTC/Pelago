@@ -5,6 +5,7 @@ import { Check, Pencil, PlayCircle, RotateCcw, TriangleAlert, X } from 'lucide-r
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { automationRunErrorText } from './automation-run-error-copy'
 import type { AutomationTrialFailureKind } from '../../../../../shared/automations/automation-definition'
 
 function trialFailureFallback(kind: AutomationTrialFailureKind | undefined, t: Translate): string {
@@ -140,7 +141,14 @@ export function AutomationTrialBanner({
   }
 
   if (status === 'failed') {
-    const reasonText = failureReason?.trim() || trialFailureFallback(failureKind, t)
+    // The host's own reason is in English: a known kind is said in the owner's language, and only a failure of no
+    // known kind shows what the run reported.
+    const ownWords = trialFailureFallback(failureKind, t)
+    const reported =
+      failureKind === undefined || failureKind === 'failed'
+        ? automationRunErrorText({ error: failureReason?.trim() || null })
+        : null
+    const reasonText = reported ? `${ownWords} ${reported}` : ownWords
     return (
       <div
         data-testid="automation-trial-failed-banner"
