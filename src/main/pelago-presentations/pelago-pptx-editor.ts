@@ -13,8 +13,10 @@ import {
 } from './pelago-pptx-edit-parse'
 import { applyPptxPictureChange } from './pelago-pptx-edit-pictures'
 import { applyPptxReplace } from './pelago-pptx-edit-replace'
+import { renumberPelagoSlides } from './pelago-pptx-edit-slide-numbers'
 import { applyPptxDeleteSlide, applyPptxDuplicateSlide, applyPptxMoveSlide } from './pelago-pptx-edit-slides'
 import { applyPptxTableCell } from './pelago-pptx-edit-table'
+import { giveMastersOwnThemes } from './pelago-pptx-edit-theme'
 
 export { collectEditPresentationImagePaths, parseEditPresentationChanges, type PptxEditChange }
 
@@ -121,6 +123,9 @@ export function editPptxBytes(
     }
   }
 
+  renumberPelagoSlides(pkg)
+  // Last, so that a notes master made on the way has its own as well.
+  giveMastersOwnThemes(pkg)
   const bytes = pkg.toBuffer(options.now)
   const slideCount = pkg.listSlides().length
   return {

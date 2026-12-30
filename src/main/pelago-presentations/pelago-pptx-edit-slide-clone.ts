@@ -14,6 +14,8 @@ export const NOTES_CONTENT_TYPE =
   'application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml'
 export const CHART_CONTENT_TYPE =
   'application/vnd.openxmlformats-officedocument.drawingml.chart+xml'
+export const THEME_CONTENT_TYPE =
+  'application/vnd.openxmlformats-officedocument.theme+xml'
 export const TAGS_CONTENT_TYPE =
   'application/vnd.openxmlformats-officedocument.presentationml.tags+xml'
 
