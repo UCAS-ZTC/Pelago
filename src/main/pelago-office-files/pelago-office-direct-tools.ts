@@ -77,6 +77,10 @@ export async function execDirectCreateDocument(
     ...(document.images > 0 ? [count(document.images, 'image')] : [])
   ]
   const layoutLine = `Layout: ${formatDocxLayoutSummary(metrics.layout, metrics.images)} | ${formatDocxFillSummary(metrics)}`
+  const sizeLine =
+    document.placedImages.length > 0
+      ? `\nPictures: ${document.placedImages.slice(0, 10).join('; ')}. For another size write ![caption](path){width=8cm}.`
+      : ''
   const shrunkLine =
     loadedImages.shrunkCount > 0
       ? `\nShrunk ${count(loadedImages.shrunkCount, 'large image')} to fit the Word document (original files unchanged).`
@@ -86,7 +90,7 @@ export async function execDirectCreateDocument(
       ? `\n${count(document.unusableLinks, 'link')} became plain text: only http, https and mailto addresses work in the file.`
       : ''
   return {
-    text: `${saved.created ? 'Created' : 'Replaced'} the Word document ${saved.displayPath} (${document.bytes.byteLength} bytes${parts.length > 0 ? `, ${parts.join(', ')}` : ''}; Pages: ${formatDocxPageSummary(metrics)}; Body: ${formatDocxWordCount(metrics)}; ${describeTextLength(document.plainText)}).\n${layoutLine}${shrunkLine}${links}`,
+    text: `${saved.created ? 'Created' : 'Replaced'} the Word document ${saved.displayPath} (${document.bytes.byteLength} bytes${parts.length > 0 ? `, ${parts.join(', ')}` : ''}; Pages: ${formatDocxPageSummary(metrics)}; Body: ${formatDocxWordCount(metrics)}; ${describeTextLength(document.plainText)}).\n${layoutLine}${sizeLine}${shrunkLine}${links}`,
     isError: false
   }
 }

@@ -8,6 +8,7 @@ import { remarkAutolinkLiteralProseBoundary } from '../../shared/remark-autolink
 import type { OoxmlZipInputEntry } from '../pelago-presentations/pelago-ooxml-zip-writer'
 import { DocxBodyWriter } from './pelago-docx-body'
 import { collectMarkdownImageUrls, type DocxImageAsset } from './pelago-docx-image-codec'
+import { takeImageSizes, type DocxImageSizes } from './pelago-docx-image-size'
 import { parseDocxFrontmatter, type DocxLayoutOptions } from './pelago-docx-options'
 import {
   buildDocxFooterXml,
@@ -46,6 +47,8 @@ export type DocxResult = {
   headings: number
   tables: number
   images: number
+  /** Name and size on the page of each picture. */
+  placedImages: readonly string[]
   unusableLinks: number
   layout: DocxLayoutOptions
 }
@@ -55,6 +58,7 @@ export type ParsedDocxMarkdown = {
   root: Root
   definitions: Map<string, Definition>
   imageUrls: string[]
+  imageSizes: DocxImageSizes
 }
 
 function nodeText(node: RootContent): string {
@@ -89,7 +93,7 @@ export function parseDocxMarkdown(source: string): ParsedDocxMarkdown {
   const definitions = new Map<string, Definition>()
   collectDefinitions(root.children, definitions)
   const imageUrls = collectMarkdownImageUrls(root.children, definitions)
-  return { layout, root, definitions, imageUrls }
+  return { layout, root, definitions, imageUrls, imageSizes: takeImageSizes(root) }
 }
 
 export function buildDocxFromMarkdown(
@@ -101,12 +105,13 @@ export function buildDocxFromMarkdown(
     parsed?: ParsedDocxMarkdown
   } = {}
 ): DocxResult {
-  const { layout, root, definitions } = options.parsed ?? parseDocxMarkdown(source)
+  const { layout, root, definitions, imageSizes } = options.parsed ?? parseDocxMarkdown(source)
   const body = new DocxBodyWriter(definitions, {
     contentWidth: layout.contentWidthTwips,
     contentHeight: layout.contentHeightTwips,
     resetFirstLineIndent: layout.firstLineIndentChars > 0,
-    images: options.images
+    images: options.images,
+    imageSizes
   })
   const title = options.title?.trim()
   const first = root.children[0]
@@ -192,6 +197,7 @@ export function buildDocxFromMarkdown(
     headings: body.headings,
     tables: body.tables,
     images: body.images,
+    placedImages: body.placedImages,
     unusableLinks: body.inline.unusableLinks,
     layout
   }

@@ -76,7 +76,7 @@ export class DocxInlineWriter {
 
   constructor(
     private readonly definitions: ReadonlyMap<string, Definition>,
-    private readonly renderInlineImage?: (url: string, alt: string) => string | null
+    private readonly renderInlineImage?: (url: string, alt: string, node: PhrasingContent) => string | null
   ) {}
 
   text(value: string, style: RunStyle = {}): string {
@@ -116,11 +116,11 @@ export class DocxInlineWriter {
           : this.render(node.children, style)
       }
       case 'image':
-        return this.renderInlineImage?.(node.url, node.alt ?? '') ?? this.text(node.alt ?? '', style)
+        return this.renderInlineImage?.(node.url, node.alt ?? '', node) ?? this.text(node.alt ?? '', style)
       case 'imageReference': {
         const definition = this.definitions.get(node.identifier)
         return (
-          (definition ? this.renderInlineImage?.(definition.url, node.alt ?? '') : null) ??
+          (definition ? this.renderInlineImage?.(definition.url, node.alt ?? '', node) : null) ??
           this.text(node.alt ?? '', style)
         )
       }

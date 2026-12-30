@@ -2,18 +2,16 @@
 import type { Definition, RootContent } from 'mdast'
 import { detectImageMagicMime } from '../pelago-direct/pelago-direct-image-decode'
 import { escapeOfficeXml, OFFICE_REL_NS, OfficeInputError, type OfficeRelationship } from './pelago-office-xml'
+import { computeDocxImageExtentEmu, imageSizeInCm, type DocxImageSize } from './pelago-docx-image-size'
 
 /** A photo from a phone fits; all of them together stay below what an Office file may have to be read again. */
 export const MAX_DOCX_IMAGE_BYTES = 8 * 1024 * 1024
 export const MAX_DOCX_TOTAL_IMAGE_BYTES = 9 * 1024 * 1024
 export const MAX_DOCX_IMAGE_COUNT = 50
 
-const EMU_PER_INCH = 914_400
-const EMU_PER_TWIP = 635
 const DEFAULT_DPI = 96
 const MIN_REASONABLE_DPI = 72
 const MAX_REASONABLE_DPI = 600
-const MAX_PAGE_HEIGHT_FRACTION = 0.85
 
 const WEB_URL_RE = /^(?:https?:\/\/|\/\/|ftp:\/\/|data:|blob:)/i
 const FILE_URL_RE = /^file:/i
@@ -168,23 +166,6 @@ export function parseDocxImageAsset(bytes: Buffer, displayName: string): DocxIma
   return { bytes, mime, ext: mime === 'image/png' ? 'png' : 'jpeg', ...dims, displayName }
 }
 
-/** Scales an image proportionally to fit page content width and height without ever upscaling. */
-export function computeDocxImageExtentEmu(
-  asset: Pick<DocxImageAsset, 'widthPx' | 'heightPx' | 'dpiX' | 'dpiY'>,
-  contentWidthTwips: number,
-  contentHeightTwips: number
-): { cx: number; cy: number } {
-  const naturalW = (asset.widthPx / asset.dpiX) * EMU_PER_INCH
-  const naturalH = (asset.heightPx / asset.dpiY) * EMU_PER_INCH
-  const maxW = Math.max(EMU_PER_INCH, contentWidthTwips * EMU_PER_TWIP)
-  const maxH = Math.max(EMU_PER_INCH, Math.floor(contentHeightTwips * EMU_PER_TWIP * MAX_PAGE_HEIGHT_FRACTION))
-  const scale = Math.min(1, maxW / naturalW, maxH / naturalH)
-  return {
-    cx: Math.max(1, Math.round(naturalW * scale)),
-    cy: Math.max(1, Math.round(naturalH * scale))
-  }
-}
-
 export function buildDocxImageRunXml(args: {
   rId: string
   docPrId: number
@@ -263,6 +244,8 @@ export function collectMarkdownImageUrls(
 export class DocxImageRegistry {
   count = 0
   readonly mediaParts: DocxMediaPart[] = []
+  /** Name and size on the page of each picture, in the order of the text. */
+  readonly placed: string[] = []
   private readonly assetRelIds = new Map<DocxImageAsset, string>()
   private nextDocPrId = 1
 
@@ -272,7 +255,7 @@ export class DocxImageRegistry {
     private readonly contentHeightTwips: number
   ) {}
 
-  renderRun(url: string, alt: string, availWidthTwips: number): string | null {
+  renderRun(url: string, alt: string, availWidthTwips: number, size?: DocxImageSize): string | null {
     assertSupportedDocxImageUrl(url)
     const asset = this.assets?.get(url)
     if (!asset) {
@@ -290,7 +273,8 @@ export class DocxImageRegistry {
       this.relationships.push({ id: rId, type: `${OFFICE_REL_NS}/image`, target })
       this.assetRelIds.set(asset, rId)
     }
-    const { cx, cy } = computeDocxImageExtentEmu(asset, availWidthTwips, this.contentHeightTwips)
+    const { cx, cy } = computeDocxImageExtentEmu(asset, availWidthTwips, this.contentHeightTwips, size)
+    this.placed.push(`${asset.displayName} ${imageSizeInCm({ cx, cy })}`)
     this.count += 1
     return buildDocxImageRunXml({
       rId,

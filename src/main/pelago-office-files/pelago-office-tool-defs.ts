@@ -14,7 +14,7 @@ export const PELAGO_DIRECT_OFFICE_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'create_document',
     description:
-      `Create a Word document (.docx) from Markdown—no Python, shell command or other program is needed. Supports headings, bold, italic, lists, check boxes (- [ ] item), tables, links, quotes, code, local PNG/JPG images (![caption](path)), page breaks (<!-- pagebreak -->), and optional layout settings in a leading --- block (font_size pt 8-36, line_spacing 1-3, space_after pt 0-72, first_line_indent chars 0-8, align left|center|right|justify, heading_align left|center, margins cm 0.5-6, page A4|Letter portrait|landscape, header, footer, page_numbers true|false). Example: ${DOCUMENT_EXAMPLE} To change only layout, add or update the top settings on the same Markdown and write again—the wording stays unchanged. Reports actual layout, page estimate, page fill ratio, and word counts; check existing files with read_file instead of a script.`,
+      `Create a Word document (.docx) from Markdown—no Python, shell command or other program is needed. Supports headings, bold, italic, lists, check boxes (- [ ] item), tables, links, quotes, code, local PNG/JPG images (![caption](path), or ![caption](path){width=8cm}; at most half a page high by themselves), page breaks (<!-- pagebreak -->), and optional layout settings in a leading --- block (font_size pt 8-36, line_spacing 1-3, space_after pt 0-72, first_line_indent chars 0-8, align left|center|right|justify, heading_align left|center, margins cm 0.5-6, page A4|Letter portrait|landscape, header, footer, page_numbers true|false). Example: ${DOCUMENT_EXAMPLE} To change only layout, add or update the top settings on the same Markdown and write again—the wording stays unchanged. Reports actual layout, page estimate, page fill ratio, and word counts; check existing files with read_file instead of a script.`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -22,7 +22,7 @@ export const PELAGO_DIRECT_OFFICE_TOOLS: readonly ModelFabricIrTool[] = [
         markdown: {
           type: 'string',
           description:
-            'The whole text of the document as Markdown, optionally starting with a --- layout block. Local PNG/JPG images use ![caption](path).'
+            'The whole text of the document as Markdown, optionally starting with a --- layout block. Local PNG/JPG images use ![caption](path) or ![caption](path){width=8cm}.'
         },
         title: {
           type: 'string',

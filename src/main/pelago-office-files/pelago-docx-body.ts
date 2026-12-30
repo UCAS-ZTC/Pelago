@@ -5,6 +5,7 @@ import {
   type DocxImageAsset,
   type DocxMediaPart
 } from './pelago-docx-image-codec'
+import type { DocxImageSizes } from './pelago-docx-image-size'
 import { docxCheckBox, DocxInlineWriter, stripFormattingTags } from './pelago-docx-inline'
 import { BULLET_NUM_ID, LIST_INDENT, MAX_LIST_LEVEL, type NumberedList } from './pelago-docx-styles'
 import { OfficeInputError, textDisplayWidth } from './pelago-office-xml'
@@ -26,6 +27,7 @@ export type DocxBodyOptions = {
   contentHeight?: number
   resetFirstLineIndent?: boolean
   images?: ReadonlyMap<string, DocxImageAsset>
+  imageSizes?: DocxImageSizes
 }
 
 const TOP: BlockPlace = { quote: false, indent: 0, listLevel: -1 }
@@ -40,15 +42,17 @@ export class DocxBodyWriter {
   private readonly contentWidth: number
   private readonly resetFirstLineIndent: boolean
   private readonly imageRegistry: DocxImageRegistry
+  private readonly imageSizes: DocxImageSizes | undefined
   private pageBreakPending = false
 
   constructor(definitions: ReadonlyMap<string, Definition>, options: DocxBodyOptions = {}) {
     this.definitions = definitions
     this.contentWidth = options.contentWidth ?? TEXT_WIDTH
     this.resetFirstLineIndent = options.resetFirstLineIndent === true
-    this.inline = new DocxInlineWriter(definitions, (url, alt) =>
-      this.imageRegistry.renderRun(url, alt, Math.floor(this.contentWidth * 0.45))
+    this.inline = new DocxInlineWriter(definitions, (url, alt, node) =>
+      this.imageRegistry.renderRun(url, alt, Math.floor(this.contentWidth * 0.45), options.imageSizes?.get(node))
     )
+    this.imageSizes = options.imageSizes
     this.imageRegistry = new DocxImageRegistry(
       options.images,
       this.inline.relationships,
@@ -58,6 +62,10 @@ export class DocxBodyWriter {
 
   get images(): number {
     return this.imageRegistry.count
+  }
+
+  get placedImages(): readonly string[] {
+    return this.imageRegistry.placed
   }
 
   get mediaParts(): readonly DocxMediaPart[] {
@@ -146,9 +154,9 @@ export class DocxBodyWriter {
     return null
   }
 
-  private imageBlock(url: string, alt: string, place: BlockPlace): string {
+  private imageBlock(url: string, alt: string, place: BlockPlace, node: PhrasingContent): string {
     const availWidth = place.indent > 0 ? Math.max(1_440, this.contentWidth - place.indent) : this.contentWidth
-    const run = this.imageRegistry.renderRun(url, alt, availWidth)
+    const run = this.imageRegistry.renderRun(url, alt, availWidth, this.imageSizes?.get(node))
     if (!run) {
       return this.placedParagraph(this.inline.text(alt), place)
     }
@@ -187,7 +195,7 @@ export class DocxBodyWriter {
       const img = this.resolveImageNode(child)
       if (img) {
         flushText()
-        out += this.imageBlock(img.url, img.alt, place)
+        out += this.imageBlock(img.url, img.alt, place, child)
       } else {
         textBuffer.push(child)
       }
