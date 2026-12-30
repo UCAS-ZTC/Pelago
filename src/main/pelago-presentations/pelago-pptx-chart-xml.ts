@@ -1,5 +1,6 @@
 // Native editable OOXML PowerPoint Chart part builder (bar, column, line, pie) + embedded workbook + slide graphicFrame helper.
 import type { PelagoPresentationThemePalette } from '../../shared/pelago-presentations/pelago-presentation-themes'
+import { valueAxisScalingXml } from '../pelago-office-files/pelago-chart-scale'
 import type { PelagoPresentationChartSpec } from '../../shared/pelago-presentations/pelago-presentation-types'
 import { columnLetters } from '../pelago-office-files/pelago-xlsx-cells'
 import { buildXlsxFromSheets } from '../pelago-office-files/pelago-xlsx-writer'
@@ -75,12 +76,16 @@ function buildDataLabelsXml(showValues: boolean, isPie: boolean): string {
   ].join('')
 }
 
-function buildAxisXml(palette: PelagoPresentationThemePalette, valueAxisTitle?: string): string {
+function buildAxisXml(palette: PelagoPresentationThemePalette, chart: PelagoPresentationChartSpec): string {
   const font = escapeXml(palette.bodyFontFace)
   const muted = escapeXml(palette.muted)
   const border = escapeXml(palette.border)
-  const valTitleXml = valueAxisTitle
-    ? `<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="1000" b="1"><a:solidFill><a:srgbClr val="${muted}"/></a:solidFill><a:latin typeface="${font}"/></a:rPr><a:t>${escapeXml(valueAxisTitle)}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>`
+  const scaling = valueAxisScalingXml(
+    chart.chartType !== 'line',
+    chart.series.flatMap((s) => s.values)
+  )
+  const valTitleXml = chart.valueAxisTitle
+    ? `<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="1000" b="1"><a:solidFill><a:srgbClr val="${muted}"/></a:solidFill><a:latin typeface="${font}"/></a:rPr><a:t>${escapeXml(chart.valueAxisTitle)}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>`
     : ''
 
   return [
@@ -92,7 +97,7 @@ function buildAxisXml(palette: PelagoPresentationThemePalette, valueAxisTitle?: 
     '<c:crossAx val="1002"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/>',
     '</c:catAx>',
     '<c:valAx>',
-    '<c:axId val="1002"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="l"/>',
+    `<c:axId val="1002"/>${scaling}<c:delete val="0"/><c:axPos val="l"/>`,
     `<c:majorGridlines><c:spPr><a:ln w="6350"><a:solidFill><a:srgbClr val="${border}"/></a:solidFill></a:ln></c:spPr></c:majorGridlines>`,
     valTitleXml,
     '<c:numFmt formatCode="General" sourceLinked="1"/><c:tickLblPos val="nextTo"/>',
@@ -124,7 +129,7 @@ export function buildNativeChartXml(
       seriesXml,
       buildDataLabelsXml(showValues, false),
       '<c:marker val="1"/><c:axId val="1001"/><c:axId val="1002"/></c:lineChart>',
-      buildAxisXml(palette, chart.valueAxisTitle)
+      buildAxisXml(palette, chart)
     ].join('')
   } else {
     const barDir = chart.chartType === 'bar' ? 'bar' : 'col'
@@ -133,7 +138,7 @@ export function buildNativeChartXml(
       seriesXml,
       buildDataLabelsXml(showValues, false),
       '<c:gapWidth val="80"/><c:axId val="1001"/><c:axId val="1002"/></c:barChart>',
-      buildAxisXml(palette, chart.valueAxisTitle)
+      buildAxisXml(palette, chart)
     ].join('')
   }
 

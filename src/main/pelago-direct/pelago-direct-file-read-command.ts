@@ -33,7 +33,7 @@ const TOOL_BY_COMMAND: ReadonlyMap<string, DirectFileReadTool> = new Map([
   ...['ls', 'dir', 'gci', 'get-childitem', 'tree', 'gi', 'get-item', 'test-path'].map(
     (name) => [name, 'list_files'] as const
   ),
-  ...['cat', 'type', 'gc', 'get-content', 'head', 'tail'].map(
+  ...['cat', 'type', 'gc', 'get-content', 'format-hex', 'head', 'tail'].map(
     (name) => [name, 'read_file'] as const
   ),
   ...['grep', 'rg', 'findstr', 'sls', 'select-string'].map((name) => [name, 'grep'] as const)

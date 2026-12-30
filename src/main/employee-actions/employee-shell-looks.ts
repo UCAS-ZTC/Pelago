@@ -47,7 +47,7 @@ type LookScope = DirectReadScope & {
 /** Names, sizes and dates of files, never what stands in them. */
 const LISTS = new Set(['ls', 'dir', 'gci', 'get-childitem', 'tree', 'gi', 'get-item', 'test-path', 'resolve-path', 'stat'])
 const ITEM_PROBES = new Set(['gi', 'get-item', 'test-path', 'resolve-path', 'stat'])
-const SHOWS = new Set(['cat', 'type', 'gc', 'get-content', 'head', 'tail', 'get-filehash', 'wc'])
+const SHOWS = new Set(['cat', 'type', 'gc', 'get-content', 'head', 'tail', 'get-filehash', 'format-hex', 'wc'])
 const GOES = new Set(['cd', 'set-location'])
 
 function isAbsolute(path: string): boolean {

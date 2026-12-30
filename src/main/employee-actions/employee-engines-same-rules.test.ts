@@ -165,6 +165,8 @@ const ACTIONS: readonly Action[] = [
   command('gh repo view -- evil.corp/pelago/sample-shop', ASKS),
   command('cat notes.md', REFUSED, [RUNS, NO_FILE_TOOL]),
   command('Get-Content notes.md', REFUSED, [RUNS, NO_FILE_TOOL]),
+  command('Format-Hex -LiteralPath "notes.md" -Count 64', REFUSED, [RUNS, NO_FILE_TOOL]),
+  command('Format-Hex .env', REFUSED, [ASKS, 'a secret file is asked about, as read_file does on Pelago Direct']),
   command('ls -la memory', REFUSED, [RUNS, NO_FILE_TOOL]),
   command('git status; type notes.md', REFUSED, [RUNS, NO_FILE_TOOL]),
   command('cat notes.md | head -20', REFUSED, [RUNS, NO_FILE_TOOL]),

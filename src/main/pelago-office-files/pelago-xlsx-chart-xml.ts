@@ -1,4 +1,5 @@
 // DrawingML XML emitters for Excel column, bar, line, and pie charts with cached labels and values.
+import { valueAxisScalingXml } from './pelago-chart-scale'
 import { escapeOfficeXml, OFFICE_REL_NS, OFFICE_XML_HEADER } from './pelago-office-xml'
 import type { ChartType } from './pelago-xlsx-options'
 
@@ -67,7 +68,11 @@ function fontDef(sizeHundredths: number, color: string, bold = false): string {
   return `<a:defRPr sz="${sizeHundredths}"${b}><a:solidFill><a:srgbClr val="${color}"/></a:solidFill><a:latin typeface="Microsoft YaHei"/><a:ea typeface="Microsoft YaHei"/></a:defRPr>`
 }
 
-function buildAxesXml(type: 'column' | 'bar' | 'line'): string {
+function buildAxesXml(type: 'column' | 'bar' | 'line', series: readonly ChartSeriesXmlInput[]): string {
+  const scaling = valueAxisScalingXml(
+    type !== 'line',
+    series.flatMap((s) => s.points.flatMap((p) => (p.kind === 'number' && p.num !== undefined ? [p.num] : [])))
+  )
   const isBar = type === 'bar'
   const catPos = isBar ? 'l' : 'b'
   const valPos = isBar ? 'b' : 'l'
@@ -81,7 +86,7 @@ function buildAxesXml(type: 'column' | 'bar' | 'line'): string {
     '<c:crossAx val="1002"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/></c:catAx>'
   ].join('')
   const valAxis = [
-    '<c:valAx><c:axId val="1002"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/>',
+    `<c:valAx><c:axId val="1002"/>${scaling}<c:delete val="0"/>`,
     `<c:axPos val="${valPos}"/>`,
     '<c:majorGridlines><c:spPr><a:ln w="6350"><a:solidFill><a:srgbClr val="E5E7EB"/></a:solidFill></a:ln></c:spPr></c:majorGridlines>',
     '<c:numFmt formatCode="General" sourceLinked="1"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/>',
@@ -133,10 +138,10 @@ export function buildExcelChartXml(args: {
       '<c:dLbls><c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="1"/><c:showSerName val="0"/><c:showPercent val="1"/><c:showBubbleSize val="0"/><c:showLeaderLines val="1"/></c:dLbls>'
     plotAreaInner = `<c:pieChart><c:varyColors val="1"/>${serXml}${dLbls}</c:pieChart>`
   } else if (type === 'line') {
-    plotAreaInner = `<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>${serXml}<c:marker val="1"/><c:axId val="1001"/><c:axId val="1002"/></c:lineChart>${buildAxesXml('line')}`
+    plotAreaInner = `<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>${serXml}<c:marker val="1"/><c:axId val="1001"/><c:axId val="1002"/></c:lineChart>${buildAxesXml('line', series)}`
   } else {
     const barDir = type === 'bar' ? 'bar' : 'col'
-    plotAreaInner = `<c:barChart><c:barDir val="${barDir}"/><c:grouping val="clustered"/><c:varyColors val="0"/>${serXml}<c:gapWidth val="100"/><c:axId val="1001"/><c:axId val="1002"/></c:barChart>${buildAxesXml(type)}`
+    plotAreaInner = `<c:barChart><c:barDir val="${barDir}"/><c:grouping val="clustered"/><c:varyColors val="0"/>${serXml}<c:gapWidth val="100"/><c:axId val="1001"/><c:axId val="1002"/></c:barChart>${buildAxesXml(type, series)}`
   }
 
   const titleXml = title

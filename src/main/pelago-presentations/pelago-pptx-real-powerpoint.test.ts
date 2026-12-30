@@ -8,6 +8,7 @@ import { buildOoxmlZipBuffer } from './pelago-ooxml-zip-writer'
 import { editPptxBytes } from './pelago-pptx-editor'
 import { lintPresentationSpec } from './pelago-presentation-linter'
 import { compilePresentationToPptxBuffer } from './pelago-pptx-package-builder'
+import { inspectPptxBufferMetadata } from './pelago-presentation-pipeline'
 import {
   fitPictureInRect,
   loadSlidePicture,
@@ -176,6 +177,17 @@ describe('decks that are changed', () => {
     const changed = after(['Sold 1400 cups', 'Busy weekends'])
     expect(changed).toContain(`${look}<a:t>Sold 1400 cups</a:t>`)
     expect(changed).not.toContain('FF0000')
+  })
+
+  it('lists the slides in the order in which they are shown', () => {
+    const moved = editPptxBytes(deckBytes(), [{ kind: 'move_slide', move_slide: 1, to: 3 }]).bytes
+    const { slidesSummary } = inspectPptxBufferMetadata({ buffer: moved, filePath: 'x', displayPath: 'x.pptx' })
+    expect(slidesSummary.slice(0, 3).map(({ title, hasNotes }) => [title, hasNotes])).toEqual([
+      ['Numbers', true],
+      ['bar', true],
+      ['Cover', true]
+    ])
+    expect(slidesSummary.map(({ hasChart }) => hasChart).indexOf(true)).toBe(1)
   })
 
   it('reads the notes of a slide only from its own notes page', () => {

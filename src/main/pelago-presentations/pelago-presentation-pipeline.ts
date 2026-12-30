@@ -11,7 +11,8 @@ import {
   type PelagoPresentationSpec
 } from '../../shared/pelago-presentations/pelago-presentation-types'
 import { openOoxmlZipArchive } from '../pelago-grounding/pelago-ooxml-zip'
-import { extractPptxGroundingSource } from '../pelago-grounding/pelago-pptx-source-parser'
+import { resolveSlideNotesPath } from '../pelago-grounding/pelago-pptx-notes-helper'
+import { extractPptxGroundingSource, resolvePresentationSlides } from '../pelago-grounding/pelago-pptx-source-parser'
 import type { HostPdfPageRasterizerFn } from '../pelago-grounding/pelago-pdf-rasterizer'
 import type { GroundingLintContext } from './pelago-presentation-grounding-lint'
 import { lintPresentationSpec } from './pelago-presentation-linter'
@@ -246,21 +247,15 @@ export function inspectPptxBufferMetadata(args: {
 }): PelagoPresentationPreviewMetadata {
   const zip = openOoxmlZipArchive(args.buffer, args.displayPath)
   const extracted = extractPptxGroundingSource(args.buffer, args.displayPath)
-  const entries = zip.listEntries()
-  const slideEntries = entries
-    .filter((e) => /^ppt\/slides\/slide\d+\.xml$/i.test(e))
-    .toSorted((a, b) => {
-      const na = Number.parseInt(/\d+/.exec(a)?.[0] ?? '0', 10)
-      const nb = Number.parseInt(/\d+/.exec(b)?.[0] ?? '0', 10)
-      return na - nb
-    })
+  const slideEntries = resolvePresentationSlides(zip)
 
   let groundedCitationCount = 0
   const slidesSummary: PelagoPresentationSlideSummary[] = slideEntries.map((entry, idx) => {
     const slideNum = idx + 1
     const slideXml = zip.readXmlEntry(entry) ?? ''
-    const notesXml = zip.readXmlEntry(`ppt/notesSlides/notesSlide${slideNum}.xml`) ?? ''
-    const relsXml = zip.readXmlEntry(`ppt/slides/_rels/slide${slideNum}.xml.rels`) ?? ''
+    const notesPath = resolveSlideNotesPath(zip, entry)
+    const notesXml = (notesPath && zip.readXmlEntry(notesPath)) || ''
+    const relsXml = zip.readXmlEntry(entry.replace(/([^/]+)$/, '_rels/$1.rels')) ?? ''
     const titleMatch = /<a:t>([^<]{1,140})<\/a:t>/.exec(slideXml)
     const citationMatches = notesXml.match(/-\s+[^<]+-&gt;/g) ?? []
     groundedCitationCount += citationMatches.length

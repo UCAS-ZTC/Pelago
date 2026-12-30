@@ -1,5 +1,6 @@
 // In-place PowerPoint chart data editor (`set` partial updates & full `categories`/`series` replacement).
 import { extractXmlAttr } from '../pelago-grounding/pelago-ooxml-xml-scan'
+import { withoutZeroStartForLosses } from '../pelago-office-files/pelago-chart-scale'
 import {
   applySpanEdits,
   findDirectChildSpans,
@@ -255,7 +256,10 @@ export function applyPptxChartEdit(
         replacement: buildChartValXml(ser.values, ser.valFormatCode, formula)
       })
     }
-    pkg.writeXml(chartPath, applySpanEdits(chartXml, edits))
+    pkg.writeXml(
+      chartPath,
+      withoutZeroStartForLosses(applySpanEdits(chartXml, edits), parsedSeries.flatMap((s) => s.values))
+    )
     if (workbook) {
       syncChartEmbeddedWorkbookCells(pkg, workbook, cellUpdates)
     }
@@ -295,7 +299,8 @@ export function applyPptxChartEdit(
 
   const firstSerStart = parsedSeries[0]!.span.start
   const lastSerEnd = parsedSeries.at(-1)!.span.end
-  pkg.writeXml(chartPath, chartXml.slice(0, firstSerStart) + newSeriesXmls.join('') + chartXml.slice(lastSerEnd))
+  const nextXml = chartXml.slice(0, firstSerStart) + newSeriesXmls.join('') + chartXml.slice(lastSerEnd)
+  pkg.writeXml(chartPath, withoutZeroStartForLosses(nextXml, op.series.flatMap((s) => s.values)))
 
   if (workbook) {
     syncChartEmbeddedWorkbookFull(pkg, workbook, layout, op.categories, op.series)

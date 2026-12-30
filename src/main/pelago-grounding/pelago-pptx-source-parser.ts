@@ -58,7 +58,8 @@ function slideNumericSortKey(entryPath: string): number {
   return m ? Number.parseInt(m[1]!, 10) : Number.MAX_SAFE_INTEGER
 }
 
-function resolvePresentationSlides(zip: ReturnType<typeof openOoxmlZipArchive>): string[] {
+/** The slides in the order in which they are shown; the numbers in their names say nothing about it. */
+export function resolvePresentationSlides(zip: ReturnType<typeof openOoxmlZipArchive>): string[] {
   const presXml = zip.readXmlEntry('ppt/presentation.xml')
   const relsXml = zip.readXmlEntry('ppt/_rels/presentation.xml.rels')
   const relTargets = new Map<string, string>()

@@ -34,7 +34,7 @@ const PS_ERROR_FLAGS = new Set(['-erroraction', '-ea'])
 
 const PS_PROGRAMS = new Set([
   'dir', 'gci', 'get-childitem', 'gi', 'get-item', 'test-path', 'resolve-path',
-  'gc', 'get-content', 'get-filehash', 'cd', 'set-location'
+  'gc', 'get-content', 'get-filehash', 'format-hex', 'cd', 'set-location'
 ])
 
 function isSafeSwitch(
@@ -124,6 +124,10 @@ function isSafeSwitch(
         return { matched: true, consumeNext: false }
       }
       return null
+    case 'format-hex':
+      return (low === '-count' || low === '-offset') && next && !next.wasQuoted && SMALL_INT_RE.test(next.text)
+        ? { matched: true, consumeNext: true }
+        : null
     case 'get-filehash':
       if (low === '-algorithm') {
         return next && !next.wasQuoted && HASH_ALGS.has(next.text.toLowerCase())
