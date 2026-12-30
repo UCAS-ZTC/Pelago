@@ -1,12 +1,17 @@
 // Extracts and filesystem-verifies owner-named absolute paths from chat text (excluding third-party quotes).
-import { lstat, stat } from 'node:fs/promises'
+import { stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { isENOENT } from '../../filesystem/local-file-io/filesystem-path-containment'
 import { realpathAcrossWslDriveMount, windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
 import {
   isForbiddenOwnerNamedPath,
   type OwnerNamedPathPolicyOptions
 } from './owner-named-path-policy'
+import {
+  clausePunctuationCuts,
+  extractSpacedPathPrefixes,
+  probePathLstatNoTrailingSlash,
+  stripNonRootTrailingSlashes
+} from './owner-named-path-spaces'
 import { stripThirdPartyQuotedText } from './owner-named-path-strip'
 
 export { stripThirdPartyQuotedText }
@@ -28,15 +33,17 @@ export type ResolvedOwnerNamedPlace = {
   lexicalPath: string
   /** True when the lexical path itself was already a symlink at extraction time. */
   wasSymlink: boolean
+  /** False when a file place was derived only from a parent folder during delegation (never bypasses folder edit approval). */
+  fileEditAllowed?: boolean
 }
 
 const URL_RE = /[A-Za-z][A-Za-z0-9+.-]*:\/\/[^\s"'`<>\r\n]+/g
 const QUOTED_PATH_RE =
   /(?:"([^"\r\n\0]{2,512})"|'([^'\r\n\0]{2,512})'|`([^`\r\n\0]{2,512})`|\u201c([^\u201d\r\n\0]{2,512})\u201d|\u300c([^\u300d\r\n\0]{2,512})\u300d)/g
 const UNQUOTED_WIN_PATH_RE =
-  /(?<![A-Za-z0-9_:/\\])[A-Za-z]:[\\/][^\s"'`<>\r\n|*?()[\]{}\uff08\uff09\u3010\u3011\u300a\u300b\u201c\u201d\u2018\u2019\u300c\u300d]+/g
+  /(?<![A-Za-z0-9_:/\\])[A-Za-z]:[\\/][^\s"'`<>\r\n|*?()[\]{}\uff08\uff09\u3010\u3011\u300a\u300b\u201c\u201d\u2018\u2019\u300c\u300d\u3001\uff0c\uff1b\uff1a\u3002\uff01\uff1f]+/g
 const UNQUOTED_POSIX_PATH_RE =
-  /(?<![A-Za-z0-9_.:/\\-])\/[^\s"'`<>\r\n|*?()[\]{}\uff08\uff09\u3010\u3011\u300a\u300b\u201c\u201d\u2018\u2019\u300c\u300d]+/g
+  /(?<![A-Za-z0-9_.:/\\-])\/[^\s"'`<>\r\n|*?()[\]{}\uff08\uff09\u3010\u3011\u300a\u300b\u201c\u201d\u2018\u2019\u300c\u300d\u3001\uff0c\uff1b\uff1a\u3002\uff01\uff1f]+/g
 
 const LOOKS_ABS_PATH_RE = /^(?:[A-Za-z]:[\\/]|\/(?!\/))/
 const TRAILING_CLAUSE_PUNCT_RE = /[,;:!?\u3002\uff0c\uff1b\uff1a\uff01\uff1f\u3001]+$/
@@ -101,31 +108,30 @@ export function extractRawPathCandidates(text: string): RawPathCandidate[] {
 
   const winMasked: [number, number][] = []
   for (const m of withoutUrls.matchAll(UNQUOTED_WIN_PATH_RE)) {
-    add(m[0], false)
     if (m.index !== undefined) {
+      for (const spaced of extractSpacedPathPrefixes(withoutUrls, m.index)) {
+        add(spaced, false)
+      }
       winMasked.push([m.index, m.index + m[0].length])
     }
+    add(m[0], false)
   }
 
   const withoutWin = maskRanges(withoutUrls, winMasked)
   for (const m of withoutWin.matchAll(UNQUOTED_POSIX_PATH_RE)) {
     if (!m[0].startsWith('//') && m[0].length >= 2) {
+      if (m.index !== undefined) {
+        for (const spaced of extractSpacedPathPrefixes(withoutWin, m.index)) {
+          add(spaced, false)
+        }
+      }
       add(m[0], false)
     }
   }
   return out
 }
 
-async function probePathLstat(candidatePath: string) {
-  try {
-    return await lstat(windowsFsPath(candidatePath))
-  } catch (error) {
-    if (isENOENT(error)) {
-      return null
-    }
-    return null
-  }
-}
+const probePathLstat = probePathLstatNoTrailingSlash
 
 function splitPathKeepingRoot(raw: string): { root: string; sep: string; segments: string[] } | null {
   if (/^[A-Za-z]:[\\/]/.test(raw)) {
@@ -146,10 +152,11 @@ function splitPathKeepingRoot(raw: string): { root: string; sep: string; segment
 /** Finds the longest existing filesystem path for an unquoted candidate with glued CJK/punctuation. */
 async function findExistingLexicalPath(candidate: RawPathCandidate): Promise<string | null> {
   if (candidate.quoted) {
-    const info = await probePathLstat(candidate.raw)
-    return info ? candidate.raw : null
+    const clean = stripNonRootTrailingSlashes(candidate.raw)
+    const info = await probePathLstat(clean)
+    return info ? clean : null
   }
-  const trimmed = candidate.raw.replace(TRAILING_CLAUSE_PUNCT_RE, '')
+  const trimmed = stripNonRootTrailingSlashes(candidate.raw.replace(TRAILING_CLAUSE_PUNCT_RE, ''))
   if (!trimmed) {
     return null
   }
@@ -183,6 +190,17 @@ async function findExistingLexicalPath(candidate: RawPathCandidate): Promise<str
   }
   if (!missingSeg) {
     return null
+  }
+  // Try clause-punctuation boundaries first so long glued Chinese sentences resolve in 1 probe.
+  for (const piece of clausePunctuationCuts(missingSeg)) {
+    const cleanPiece = piece.replace(TRAILING_CLAUSE_PUNCT_RE, '')
+    if (!cleanPiece) {
+      continue
+    }
+    const attempt = prefix === split.root ? `${split.root}${cleanPiece}` : `${prefix}${split.sep}${cleanPiece}`
+    if (await tryProbe(attempt)) {
+      return attempt
+    }
   }
   // Only backtrack inside the first missing segment at non-ASCII or clause-punctuation boundaries
   // so `D:\a\b这个项目` resolves to `D:\a\b`, while `D:\a\missing` never widens to parent `D:\a`.

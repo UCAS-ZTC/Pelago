@@ -17,6 +17,7 @@ import type { createBotModelFabricSessionWiring } from './bot-model-fabric-wirin
 import type { BotRecentChatsSection } from './bot-recent-chats'
 import type { BotChatJournal } from './bot-turn-rows'
 import type { BotWorkRecord } from './bot-work-record'
+import type { ExternalWriteScope } from './owner-named-places/owner-named-write-policy'
 import type { KnownPairedBotRoster } from './paired-bot-rosters'
 import { buildPelagoEmployeeIdePersona } from './pelago-employee-ide-persona'
 import { botSessionAgent, resolveBotPromptOrgTier } from './bot-preamble'
@@ -58,7 +59,9 @@ export type BotStructuredSessionWiringDeps = {
   scrubToolSecrets?: (bot: Bot) => Promise<void>
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   listRegisteredWorkspaces?: () => Promise<readonly RegisteredReadableWorkspace[]>
-  resolveSessionExtraReadPlaces?: (sessionId: string) => Promise<{ dirs: string[]; files: string[] }>
+  resolveSessionExtraReadPlaces?: (
+    sessionId: string
+  ) => Promise<{ dirs: string[]; files: string[]; writeScope?: ExternalWriteScope }>
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
   loadVerifiedArtifact?: (
     artifactId: string,

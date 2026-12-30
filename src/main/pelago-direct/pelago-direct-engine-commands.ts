@@ -118,7 +118,7 @@ export function employeeToolCommandPathRefusal(
   scope: DirectReadScope
 ): string | null {
   const checked = inspectEmployeeToolCommandFiles(command, scope)
-  return checked && !checked.ok ? checked.reason : null
+  return checked && !checked.ok && !checked.askExternal ? checked.reason : null
 }
 
 /**

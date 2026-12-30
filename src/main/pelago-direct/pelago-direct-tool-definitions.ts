@@ -95,14 +95,14 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'write_file',
     description:
-      'Create or overwrite a UTF-8 text file inside the workspace or an authorized Shared Deliverable Workspace (by absolute path).',
+      'Create or overwrite a UTF-8 text file inside the workspace, an authorized Shared Deliverable Workspace, an ordinary single file the owner named in this chat, or a new file inside a folder the owner named in this chat (by absolute path). For other non-forbidden paths, call write_file directly so Pelago asks the owner once instead of giving up.',
     inputSchema: {
       type: 'object',
       properties: {
         path: {
           type: 'string',
           description:
-            'Workspace-relative path, or absolute path inside an authorized Shared Deliverable Workspace.'
+            'Workspace-relative path, or absolute path inside an authorized Shared Deliverable Workspace, an owner-named file, or a new file in an owner-named folder.'
         },
         content: { type: 'string', description: 'Full UTF-8 file contents to write.' }
       },
@@ -112,14 +112,14 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'edit_file',
     description:
-      'Edit an existing file in the workspace or an authorized Shared Deliverable Workspace via exact old_text/new_text replacement OR content-anchored hashline_edits (from read_file with hashline: true) and emit a diff.',
+      'Edit an existing file in the workspace, an authorized Shared Deliverable Workspace, or an ordinary file the owner named in this chat via exact old_text/new_text replacement OR content-anchored hashline_edits (from read_file with hashline: true) and emit a diff. For other non-forbidden paths, call edit_file directly so Pelago asks the owner once instead of giving up.',
     inputSchema: {
       type: 'object',
       properties: {
         path: {
           type: 'string',
           description:
-            'Workspace-relative path, or absolute path inside an authorized Shared Deliverable Workspace.'
+            'Workspace-relative path, or absolute path inside an authorized Shared Deliverable Workspace or an owner-named file/folder.'
         },
         old_text: { type: 'string', description: 'Exact text to find and replace.' },
         new_text: { type: 'string', description: 'Replacement text.' },

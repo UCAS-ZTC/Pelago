@@ -3,6 +3,7 @@
 import { lstatSync, readFileSync, realpathSync } from 'node:fs'
 import { dirname, posix, resolve } from 'node:path'
 import { isStarterSoul } from '../../shared/bot-soul'
+import type { ExternalWriteScope } from '../bots/owner-named-places/owner-named-write-policy'
 import { isSensitiveWorkspaceSecretPath } from './pelago-direct-tool-registry'
 
 const BOT_HOME_ROOT_RE = /(?:^|\/)\.orca\/bots\/[^/]+$/i
@@ -24,6 +25,8 @@ export type DirectReadScope = {
   subordinateHomes?: readonly string[]
   /** Shared deliverable folders, where the session already writes without asking. */
   writableAllowedDirs?: readonly string[]
+  /** Owner-named & chat-approved external write places (strictly separate from `writableAllowedDirs`). */
+  externalWriteScope?: ExternalWriteScope
   /** Per-conversation scratch folders granted only to this engine turn (e.g. Antigravity's scratch dir). */
   sessionTempDirs?: readonly string[]
   /** True when host records prove `targetSessionId` is this employee's own session or same-matter sub-agent. */

@@ -10,6 +10,7 @@ import { isENOENT } from '../../filesystem/local-file-io/filesystem-path-contain
 import {
   assertNoSymlinkBetween,
   isSensitiveWorkspaceSecretPath,
+  PathSandboxError,
   resolveSandboxedWritePath
 } from '../../pelago-direct/pelago-direct-path-sandbox'
 import { hasSensitiveExternalRelativePath } from '../../pelago-direct/pelago-direct-readonly-allowlist'
@@ -17,6 +18,7 @@ import { hasProtectedWritableExternalPath } from '../../pelago-direct/pelago-dir
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
 import { sameSession } from '../bot-turn-for'
+import { outsideUndoTarget } from './pelago-employee-file-undo-outside'
 import {
   BLOB_SNAPSHOT_MAX_BYTES,
   readContentAddressedBlob,
@@ -58,9 +60,16 @@ export async function resolveAuthorizedUndoTarget(
   rawPath: string,
   writableAllowedDirs?: readonly string[]
 ): Promise<ResolvedUndoTarget> {
-  const resolved = await resolveSandboxedWritePath(launchDirectory, rawPath, {
-    writableAllowedDirs
-  })
+  let resolved: Awaited<ReturnType<typeof resolveSandboxedWritePath>>
+  try {
+    resolved = await resolveSandboxedWritePath(launchDirectory, rawPath, { writableAllowedDirs })
+  } catch (error) {
+    const outside = error instanceof PathSandboxError ? await outsideUndoTarget(rawPath) : null
+    if (outside) {
+      return outside
+    }
+    throw error
+  }
   const realRoot = normalizeAuditPath(resolved.realRoot)
   const targetAbs = normalizeAuditPath(resolved.targetPath)
   const relPosix = relative(realRoot, targetAbs).replaceAll('\\', '/')

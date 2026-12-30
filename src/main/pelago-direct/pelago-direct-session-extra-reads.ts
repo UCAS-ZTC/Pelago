@@ -9,6 +9,7 @@ import type {
   AgentSessionRecord
 } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
+import type { ExternalWriteScope } from '../bots/owner-named-places/owner-named-write-policy'
 import { mergeUniqueAllowedDirs } from '../bots/pelago-shared-deliverables'
 import type { StructuredAgentSessionLifecycleEvent } from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import type { StructuredAgentLaunchSources } from '../runtime/agent-session/launch/structured-agent-launch-composition'
@@ -48,17 +49,24 @@ export async function mergeSessionExtraReadPlaces(args: {
   sessionId: string
   readOnlyMode: ReadOnlySessionMode | null
   readonlyAllowedDirs: string[]
-  resolveSessionExtraReadPlaces?: (sessionId: string) => Promise<{ dirs: string[]; files: string[] }>
-}): Promise<{ readonlyAllowedDirs: string[]; readonlyAllowedFiles: string[] }> {
+  resolveSessionExtraReadPlaces?: (
+    sessionId: string
+  ) => Promise<{ dirs: string[]; files: string[]; writeScope?: ExternalWriteScope }>
+}): Promise<{
+  readonlyAllowedDirs: string[]
+  readonlyAllowedFiles: string[]
+  externalWriteScope?: ExternalWriteScope
+}> {
   if (args.readOnlyMode !== null || !args.resolveSessionExtraReadPlaces) {
     return { readonlyAllowedDirs: args.readonlyAllowedDirs, readonlyAllowedFiles: [] }
   }
   const extra = await args
     .resolveSessionExtraReadPlaces(args.sessionId)
-    .catch(() => ({ dirs: [], files: [] }))
+    .catch(() => ({ dirs: [], files: [] as string[], writeScope: undefined }))
   return {
     readonlyAllowedDirs: mergeUniqueAllowedDirs(args.readonlyAllowedDirs, extra.dirs),
-    readonlyAllowedFiles: extra.files
+    readonlyAllowedFiles: extra.files,
+    ...(extra.writeScope ? { externalWriteScope: extra.writeScope } : {})
   }
 }
 

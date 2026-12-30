@@ -1,6 +1,9 @@
 // Approval proposal payload builder for Pelago Direct execution governance gates.
 import { normalizePelagoApprovalNoticePurpose } from '../../shared/agent-session/journal/pelago-approval-notice'
-import type { PelagoExternalReadGrant } from '../../shared/ztc-bots/pelago-governance-contract'
+import type {
+  PelagoExternalReadGrant,
+  PelagoExternalWriteGrant
+} from '../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { extractBrowserActionProposalFields } from './pelago-direct-browser-governance'
 import type { PelagoDirectA2aPrecheckSuccess } from './pelago-direct-collab-a2a-ops'
@@ -27,6 +30,7 @@ import {
   managerWaitNotice,
   refusalWords
 } from './pelago-direct-exec-approval-notices'
+import { formatExternalGrantProposalCopy } from './pelago-direct-external-access-sheets'
 import { extractWebAccessProposalFields } from './pelago-direct-web-governance'
 
 export { approvalDecisionNotice, managerWaitNotice, refusalWords }
@@ -52,6 +56,7 @@ export function buildExecutionApprovalRequest(args: {
   matterScope: MatterScope | null
   standingOffer?: StandingOfferGrant
   externalReadGrant?: PelagoExternalReadGrant | null
+  externalWriteGrant?: PelagoExternalWriteGrant | null
 }): {
   waitNotice: string
   request: Parameters<ExecutionGovernanceBridge['requestApproval']>[0]
@@ -74,7 +79,8 @@ export function buildExecutionApprovalRequest(args: {
     diffPreview,
     matterScope,
     standingOffer,
-    externalReadGrant
+    externalReadGrant,
+    externalWriteGrant
   } = args
 
   const gitPriorAnchor =
@@ -165,17 +171,13 @@ export function buildExecutionApprovalRequest(args: {
     ? `Waiting for Founder approval before delegating to external A2A peer "${precheckedA2a.peerName}"${precheckedA2a.skillId ? ` (${precheckedA2a.skillId})` : ''}. Check Home Briefing, Org Governance, or IM.`
     : `Waiting for Founder approval (${decision.action}): ${decision.summary}.`
 
-  const extGrant = externalReadGrant ?? undefined
-  const extSummary = extGrant
-    ? extGrant.kind === 'file'
-      ? `View file ${extGrant.path} (read-only)`
-      : `View folder ${extGrant.path} (read-only)`
-    : null
-  const extImpact = extGrant
-    ? extGrant.kind === 'file'
-      ? `View file ${extGrant.path} (read-only), and won't ask again in this chat.`
-      : `View contents of ${extGrant.path} (read-only), and won't ask again in this chat.`
-    : null
+  const {
+    extGrant,
+    extWriteGrant,
+    hasExtGrant,
+    summary: extSummary,
+    impact: extImpact
+  } = formatExternalGrantProposalCopy(externalReadGrant, externalWriteGrant)
   return {
     waitNotice,
     request: {
@@ -185,6 +187,7 @@ export function buildExecutionApprovalRequest(args: {
       toolName: call.name,
       targetId:
         extGrant?.path ??
+        extWriteGrant?.path ??
         resolvedFile?.displayPath ??
         (precheckedVault
           ? `${precheckedVault.entryLabel}@${precheckedVault.host}`
@@ -203,7 +206,7 @@ export function buildExecutionApprovalRequest(args: {
         (preApprovalSnap?.snapshotOmittedReason === 'exceeds_max_bytes'
           ? 'This file is too large to back up; changing it cannot be undone.'
           : decision.impactSummary),
-      irreversible: extGrant ? false : decision.irreversible || preApprovalSnap?.irreversible === true,
+      irreversible: hasExtGrant ? false : decision.irreversible || preApprovalSnap?.irreversible === true,
       ...(resolvedFile
         ? { targetPath: resolvedFile.absPath, displayPath: resolvedFile.displayPath }
         : {}),
@@ -231,9 +234,10 @@ export function buildExecutionApprovalRequest(args: {
       callKey,
       priorSha256: preApprovalSnap?.sha256 ?? null,
       governancePolicy,
-      matterScope: extGrant ? null : matterScope,
-      ...(standingOffer && !extGrant ? { standingOffer } : {}),
+      matterScope: hasExtGrant ? null : matterScope,
+      ...(standingOffer && !hasExtGrant ? { standingOffer } : {}),
       ...(extGrant ? { externalReadGrant: extGrant } : {}),
+      ...(extWriteGrant ? { externalWriteGrant: extWriteGrant } : {}),
       ...(ctx.turnId ? { turnId: ctx.turnId } : {}),
       extraSecrets: ctx.secrets,
       signal: ctx.signal

@@ -3,7 +3,8 @@ import { randomUUID } from 'node:crypto'
 import type {
   PelagoExecProposalPayload,
   PelagoExecutionGovernanceAction,
-  PelagoExternalReadGrant
+  PelagoExternalReadGrant,
+  PelagoExternalWriteGrant
 } from '../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoStandingOffer } from '../../shared/ztc-bots/pelago-standing-permission'
@@ -75,6 +76,7 @@ export type ExecutionApprovalRequestInput = {
   matterScope?: MatterScope | null
   standingOffer?: StandingOfferGrant
   externalReadGrant?: PelagoExternalReadGrant
+  externalWriteGrant?: PelagoExternalWriteGrant
   turnId?: string
   extraSecrets?: readonly string[]
   signal?: AbortSignal
@@ -249,7 +251,8 @@ export async function requestExecutionApprovalOnHost(
     ...(matter && foundMatter?.largerTaskTitle
       ? { matterTaskTitle: scrubLine(foundMatter.largerTaskTitle, 160) }
       : {}),
-    ...(input.externalReadGrant ? { externalReadGrant: input.externalReadGrant } : {})
+    ...(input.externalReadGrant ? { externalReadGrant: input.externalReadGrant } : {}),
+    ...(input.externalWriteGrant ? { externalWriteGrant: input.externalWriteGrant } : {})
   }
 
   let resolveReady!: (state: PendingExecutionReady) => void

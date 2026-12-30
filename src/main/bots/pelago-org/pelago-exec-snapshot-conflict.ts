@@ -20,6 +20,7 @@ import {
 import { assertNoSymlinkBetween } from '../../pelago-direct/pelago-direct-path-sandbox'
 import { hasSensitiveExternalRelativePath } from '../../pelago-direct/pelago-direct-readonly-allowlist'
 import { hasProtectedWritableExternalPath } from '../../pelago-direct/pelago-direct-writable-allowlist'
+import { isForbiddenOwnerNamedWritePath } from '../owner-named-places/owner-named-write-policy'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
 import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
@@ -111,6 +112,12 @@ export async function validateFileRollbackContext(
     throw new InvalidArgumentError(
       'Target file resolved through a symbolic link or outside its authorized rollback root.'
     )
+  }
+  if (
+    before.zoneKind === 'owner_named_place' &&
+    (isForbiddenOwnerNamedWritePath(rawTarget) || isForbiddenOwnerNamedWritePath(targetAbs))
+  ) {
+    throw new InvalidArgumentError(`Refusing rollback on protected path "${before.displayPath}".`)
   }
   return { before, after, containingRoot, targetAbs, relPosix }
 }

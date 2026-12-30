@@ -11,6 +11,7 @@ import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-acc
 import { readCompanyModelPolicy } from '../bots/pelago-model-routing/pelago-model-registry-store'
 import { getHostModelLedgerRemote } from '../bots/pelago-model-routing/pelago-model-ledger-singleton'
 import type { RegisteredReadableWorkspace } from '../bots/pelago-registered-workspaces'
+import type { ExternalWriteScope } from '../bots/owner-named-places/owner-named-write-policy'
 import type {
   ModelFabricIrMessage,
   ModelFabricIrPart,
@@ -210,6 +211,7 @@ export function buildPelagoDirectTurnLoopParams(input: {
   liveReadonlyAllowedDirs?: readonly string[]
   liveSubordinateHomes?: readonly string[]
   liveWritableAllowedDirs?: readonly string[]
+  liveExternalWriteScope?: ExternalWriteScope
   liveReadonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]
   readonlyAllowedFiles: readonly string[]
   allowedTiers?: readonly PelagoRoutableTier[]
@@ -281,20 +283,19 @@ export function buildPelagoDirectTurnLoopParams(input: {
     ...(input.liveReadonlyAllowedDirs?.length ? { readonlyAllowedDirs: input.liveReadonlyAllowedDirs } : {}),
     ...(input.liveSubordinateHomes?.length ? { subordinateHomes: input.liveSubordinateHomes } : {}),
     ...(input.liveWritableAllowedDirs?.length ? { writableAllowedDirs: input.liveWritableAllowedDirs } : {}),
+    ...(input.liveExternalWriteScope ? { externalWriteScope: input.liveExternalWriteScope } : {}),
     ...(input.liveReadonlyAllowedWorkspaces?.length ? { readonlyAllowedWorkspaces: input.liveReadonlyAllowedWorkspaces } : {}),
     ...(liveReadonlyFiles.length > 0 || (args.steering && input.actsForOwner) ? { readonlyAllowedFiles: liveReadonlyFiles } : {}),
     ...(accessors.getBotToolsToken ? { getBotToolsToken: accessors.getBotToolsToken } : {}),
     ...(input.allowedTiers ? { allowedTiers: input.allowedTiers } : {}),
-    webAccessPolicy: input.webAccessPolicy,
-    getWebAccessPolicy: accessors.readLiveWebAccessPolicy,
+    webAccessPolicy: input.webAccessPolicy, getWebAccessPolicy: accessors.readLiveWebAccessPolicy,
     ...(input.checkBudgetHardLocked ? { checkBudgetHardLocked: input.checkBudgetHardLocked } : {}),
     ...(args.saveVerifiedArtifact ? { saveVerifiedArtifact: args.saveVerifiedArtifact } : {}),
     ...(args.loadVerifiedArtifact ? { loadVerifiedArtifact: args.loadVerifiedArtifact } : {}),
     ...(args.steering ? { steering: args.steering } : {}),
     ...(args.backgroundJobs ? { backgroundJobs: args.backgroundJobs } : {}),
     ...(resolveSteerMessageParts ? { resolveSteerMessageParts } : {}),
-    isEnded: args.isEnded,
-    rtkOutputCompression: args.rtkOutputCompression ?? true,
+    isEnded: args.isEnded, rtkOutputCompression: args.rtkOutputCompression ?? true,
     rtkFinopsLedger: args.rtkFinopsLedger !== undefined ? args.rtkFinopsLedger : getHostModelLedgerRemote(),
     ...(assembled.hasExposedMcp && args.mcpBridge
       ? { mcpTools: input.mcpTools, callMcpTool: (name, toolArgs, signal) => args.mcpBridge!.callTool(name, toolArgs, signal) }

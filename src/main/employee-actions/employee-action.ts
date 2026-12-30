@@ -7,7 +7,7 @@ import type { DirectReadScope } from '../pelago-direct/pelago-direct-plain-read'
 export type EmployeeAction =
   | { kind: 'command'; command: string; cwd?: string }
   | { kind: 'read'; paths: readonly string[] }
-  | { kind: 'write'; paths: readonly string[] }
+  | { kind: 'write'; paths: readonly string[]; emptiesFile?: boolean }
   | { kind: 'delete'; paths: readonly string[] }
   | { kind: 'fetch'; url: string }
   | { kind: 'search'; query: string; domains?: readonly string[] }

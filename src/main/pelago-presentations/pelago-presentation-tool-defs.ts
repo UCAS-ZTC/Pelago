@@ -13,7 +13,7 @@ export const PELAGO_DIRECT_PRESENTATION_TOOLS: readonly ModelFabricIrTool[] = [
         output_path: {
           type: 'string',
           description:
-            'Workspace-relative or authorized Shared Deliverable .pptx path (e.g. "deliverables/q3-review.pptx").'
+            'Workspace-relative, authorized Shared Deliverable, or owner-named folder .pptx path (e.g. "deliverables/q3-review.pptx").'
         },
         spec: {
           type: 'object',
@@ -87,7 +87,11 @@ export const PELAGO_DIRECT_PRESENTATION_TOOLS: readonly ModelFabricIrTool[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        path: { type: 'string', description: 'Existing .pptx path.' },
+        path: {
+          type: 'string',
+          description:
+            'Existing .pptx path (workspace-relative, authorized folder, or any file the owner named in this chat—editable in place with automatic backup).'
+        },
         changes: {
           type: 'array',
           description:

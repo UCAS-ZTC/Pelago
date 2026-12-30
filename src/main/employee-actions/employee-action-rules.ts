@@ -24,6 +24,10 @@ import { publicWebShellRedirectReason } from '../pelago-direct/pelago-direct-pub
 import type { PelagoDirectPermissionMode } from '../pelago-direct/pelago-direct-tool-definitions'
 import { classifyDirectToolPolicy } from '../pelago-direct/pelago-direct-tool-policy'
 import type { EmployeeAction } from './employee-action'
+import {
+  verdictsForExternalToolCheck,
+  type ExternalEmployeeVerdict
+} from './employee-action-external-writes'
 import { ownDeletesOf } from './employee-own-deletes'
 import { mcpMetaForEmployeeTool } from './employee-action-mcp-meta'
 import { resolveOwnShellFileWrite } from './employee-shell-file-write'
@@ -71,6 +75,8 @@ export type EmployeeActionVerdict =
   | { answer: 'ask'; call: EmployeeToolCall }
   /** The company's rules leave it to the chat's own permission setting. */
   | { answer: 'ask-in-chat'; call?: EmployeeToolCall }
+  /** Outside workspace + shared folders: evaluated uniformly by external read/write/delete rules. */
+  | ExternalEmployeeVerdict
   /** Nothing the rules can judge; the owner sees the request as it came. */
   | { answer: 'ask-as-is'; label: string; detail: string; command?: string }
 
@@ -193,7 +199,9 @@ function judgeCommand(
     ]
   }
   if (toolCheck && !toolCheck.ok) {
-    return [{ answer: 'refuse', reason: toolCheck.reason }]
+    return toolCheck.askExternal
+      ? verdictsForExternalToolCheck(toolCheck, command)
+      : [{ answer: 'refuse', reason: toolCheck.reason }]
   }
   const governed = hostGovernedCommand(command, scope)
   if (governed && (scope.governancePolicy !== 'approval' || governed.strictModeAllowed)) {
@@ -246,25 +254,21 @@ function writableFolders(scope: EmployeeActionScope): string[] {
   return [scope.launchDirectory ?? '', ...(scope.writableAllowedDirs ?? [])]
 }
 
-const LABEL: Readonly<Record<string, string>> = {
-  read_file: 'Read',
-  write_file: 'Write',
-  delete_file: 'Delete'
-}
-
 function judgePaths(
   paths: readonly string[],
   tool: 'read_file' | 'write_file' | 'delete_file',
-  scope: EmployeeActionScope
+  scope: EmployeeActionScope,
+  emptiesFile?: boolean
 ): readonly EmployeeActionVerdict[] {
   const folders =
     tool === 'read_file'
       ? [...writableFolders(scope), ...(scope.readonlyAllowedDirs ?? [])]
       : writableFolders(scope)
+  const access = tool === 'read_file' ? 'read' : tool === 'delete_file' ? 'delete' : 'write'
   return paths.map((path) =>
     pathInFolders(path, scope.launchDirectory ?? '', folders) === null &&
     (tool !== 'read_file' || pathMatchesAllowedFile(path, scope) === null)
-      ? { answer: 'ask-as-is', label: `${LABEL[tool]} ${path}`, detail: path }
+      ? { answer: 'ask-external', access, paths: [path], ...(emptiesFile ? { emptiesFile: true } : {}) }
       : judgeCall({ tool, args: { path } }, scope, [path])
   )
 }
@@ -282,7 +286,7 @@ export function judgeEmployeeAction(
       case 'read':
         return judgePaths(action.paths, 'read_file', scope)
       case 'write':
-        return judgePaths(action.paths, 'write_file', scope)
+        return judgePaths(action.paths, 'write_file', scope, action.emptiesFile)
       case 'delete':
         return judgePaths(action.paths, 'delete_file', scope)
       case 'fetch':

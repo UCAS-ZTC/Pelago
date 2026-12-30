@@ -35,6 +35,10 @@ import {
   resolveAskAsIsExternalReadGrant
 } from './employee-action-desk-ask-as-is'
 import { createEmployeeExternalReadTracker } from './employee-action-external-reads'
+import {
+  handleExternalEmployeeActions,
+  type ExternalEmployeeVerdict
+} from './employee-action-external-writes'
 import { checkVerdictPlaces } from './employee-action-places'
 import { createEmployeeActionRecord, type RecordedCall } from './employee-action-record'
 import {
@@ -214,6 +218,9 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
     }
     const answers = new Set(verdicts.map((verdict) => verdict.answer))
     const asIs = verdicts.find((verdict) => verdict.answer === 'ask-as-is')
+    const externalVerdicts = verdicts.filter(
+      (verdict): verdict is ExternalEmployeeVerdict => verdict.answer === 'ask-external'
+    )
     const places = await checkVerdictPlaces(verdicts, ctx)
     if (!places.ok && places.refusal) {
       return refuse(places.refusal)
@@ -227,13 +234,29 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
         governancePolicy
       )
     }
+    let externalRecorded: RecordedCall[] = []
+    if (externalVerdicts.length > 0) {
+      const extRes = await handleExternalEmployeeActions({
+        verdicts: externalVerdicts,
+        request,
+        ctx,
+        governancePolicy
+      })
+      if (extRes.kind === 'answer') {
+        return extRes.answer
+      }
+      externalRecorded = extRes.recorded
+    }
     const calls = verdicts.flatMap((verdict) =>
       'call' in verdict && verdict.call ? [verdict.call] : []
     )
     if (answers.has('ask-in-chat')) {
       const prior =
         calls.length === 1 ? await wasGivenBefore(calls[0]!, ctx, governancePolicy) : null
-      const recorded: RecordedCall[] = prior ? [withApprovalMeta(calls[0]!, prior)] : calls
+      const recorded: RecordedCall[] = [
+        ...(prior ? [withApprovalMeta(calls[0]!, prior)] : calls),
+        ...externalRecorded
+      ]
       await record.expect(request, ctx, recorded, { askedInChat: !prior })
       if (prior) {
         externalReads.onAllowed(request)
@@ -242,7 +265,7 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
     }
     const asked = verdicts.flatMap((verdict) => (verdict.answer === 'ask' ? [verdict.call] : []))
     if (asked.length === 0) {
-      await record.expect(request, ctx, calls)
+      await record.expect(request, ctx, [...calls, ...externalRecorded])
       externalReads.onAllowed(request)
       return ALLOW
     }
@@ -251,7 +274,7 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
       return approved as EmployeeActionAnswer
     }
     const others = calls.filter((call) => !asked.includes(call))
-    await record.expect(request, ctx, [...approved, ...others])
+    await record.expect(request, ctx, [...approved, ...others, ...externalRecorded])
     externalReads.onAllowed(request)
     return ALLOW
   }

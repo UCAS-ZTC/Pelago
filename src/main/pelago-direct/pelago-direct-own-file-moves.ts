@@ -3,6 +3,10 @@ import { lstatSync, type Stats } from 'node:fs'
 import { basename, dirname, extname, join, posix, resolve } from 'node:path'
 import { isENOENT } from '../filesystem/local-file-io/filesystem-path-containment'
 import {
+  isAutoRunOrExecutableWriteTarget,
+  isForbiddenOwnerNamedWritePath
+} from '../bots/owner-named-places/owner-named-write-policy'
+import {
   isCleanPathText,
   type OwnFileMoveKind,
   type ParsedOwnFileMove,
@@ -196,7 +200,25 @@ export function ownFileMove(
       return null
     }
     const resolvedTo = resolve(baseDir, cleanTo)
-    if (!isWritableTarget(resolvedTo)) {
+    const externalMkdirRoots = [
+      ...(scope.externalWriteScope?.ownerNamedDirs ?? []),
+      ...(scope.externalWriteScope?.approvedDirs ?? [])
+    ]
+    const isInternalMkdir = isWritableTarget(resolvedTo)
+    const toBase = normalizedBaseName(resolvedTo)
+    const isExternalMkdir =
+      !isInternalMkdir &&
+      externalMkdirRoots.length > 0 &&
+      toBase.length > 0 &&
+      !toBase.startsWith('.') &&
+      !isForbiddenOwnerNamedWritePath(resolvedTo) &&
+      !isAutoRunOrExecutableWriteTarget(resolvedTo) &&
+      externalMkdirRoots.some((root) => {
+        const normRoot = normalizePosix(root).toLowerCase()
+        const normTo = normalizePosix(resolvedTo).toLowerCase()
+        return Boolean(normRoot) && normTo.startsWith(`${normRoot}/`)
+      })
+    if (!isInternalMkdir && !isExternalMkdir) {
       return null
     }
     const toInfo = statNoFollow(resolvedTo)
@@ -208,7 +230,8 @@ export function ownFileMove(
         ? { kind: 'mkdir', to: resolvedTo, toIsExistingDir: true }
         : null
     }
-    return hasValidExistingAncestor(resolvedTo, writableRoots) ? { kind: 'mkdir', to: resolvedTo } : null
+    const allowedRoots = isInternalMkdir ? writableRoots : externalMkdirRoots
+    return hasValidExistingAncestor(resolvedTo, allowedRoots) ? { kind: 'mkdir', to: resolvedTo } : null
   }
 
   if (!parsed.from || /[\\/]$/.test(parsed.from)) {

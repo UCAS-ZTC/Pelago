@@ -3233,7 +3233,8 @@
         "org_change": "{{actor}} 申請修改公司設定",
         "company_tool": "{{actor}} 想新增一個公司工具，供員工使用",
         "memory_notes": "{{actor}} 建議把工作經驗寫進記憶",
-        "external_read": "{{actor}} 想查看 {{path}}（只看不改）"
+        "external_read": "{{actor}} 想查看 {{path}}（只看不改）",
+        "external_write": "{{actor}} 想修改 {{path}} 裡的檔案"
       },
       "approvalEffect": {
         "sensitive_read": "檔案內容會交給{{actor}}使用的 AI 模型。檔案裡如果有密碼或金鑰，也可能一併交出，之後無法收回。",
@@ -3261,7 +3262,9 @@
         "memory_notes": "這些內容會寫進記憶，員工以後工作時會用上。可以在變更記錄裡撤銷。",
         "rejectNotes": "什麼都不儲存，30 天內不再建議同樣的內容。",
         "external_read": "查看 {{path}} 裡的內容（只看不改），本次對話內不再問。",
-        "external_read_file": "查看檔案 {{path}} 的內容（只看不改），本次對話內不再問。"
+        "external_read_file": "查看檔案 {{path}} 的內容（只看不改），本次對話內不再問。",
+        "external_write": "修改 {{path}} 裡的檔案，每次改動都能撤銷，本次對話內不再問。",
+        "external_write_file": "修改檔案 {{path}}，每次改動都能撤銷，本次對話內不再問。"
       },
       "approvalField": {
         "file": "檔案",
@@ -3300,7 +3303,8 @@
         "sensitive_read": "讀取受保護的檔案",
         "im_send_file": "傳送檔案到 IM",
         "code_task": "啟動編碼任務",
-        "external_read": "查看資料夾（唯讀）"
+        "external_read": "查看資料夾（唯讀）",
+        "external_write": "修改資料夾"
       },
       "proposals": {
         "departmentMemoryChanged": "提出這項請求後，部門記憶又有了新的變更，核准會覆寫這些新變更。請拒絕該請求，並讓員工重新提交。",
@@ -3344,7 +3348,9 @@
         "artifactPrivateMemory": "私有記憶",
         "artifactPrivateSkill": "私有技能",
         "impactUnclear": "Pelago 無法確定這個操作會做什麼，所以也無法復原它。",
-        "impactFileTooLargeNoUndo": "這個檔案太大，改了不能撤銷。"
+        "impactFileTooLargeNoUndo": "這個檔案太大，改了不能撤銷。",
+        "impactSnapshotFailedNoUndo": "未能先保留備份，這次改動無法撤銷。",
+        "askExternalWriteFile": "{{actor}} 想修改 {{path}}"
       },
       "externalCli": {
         "allowedToast": "已放行該外部 CLI 工具呼叫。",

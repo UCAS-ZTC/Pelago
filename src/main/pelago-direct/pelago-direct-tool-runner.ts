@@ -15,6 +15,7 @@ import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-regi
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import type { RegisteredReadableWorkspace } from '../bots/pelago-registered-workspaces'
+import type { ExternalWriteScope } from '../bots/owner-named-places/owner-named-write-policy'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
 import type { ModelFabricIrImagePart } from '../model-fabric/model-fabric-ir-types'
@@ -80,6 +81,7 @@ export type DirectToolRunContext = {
   subordinateHomes?: readonly string[]
   readonlyAllowedFiles?: readonly string[]
   writableAllowedDirs?: readonly string[]
+  externalWriteScope?: ExternalWriteScope
   readonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]
   allowedTiers?: readonly PelagoRoutableTier[]
   activeSelection?: ModelFabricSelectionRef
@@ -124,6 +126,10 @@ function resolveSessionBridge(ctx: DirectToolRunContext) {
   return getSessionWorkspaceBridge(ctx.sessionId) ?? new LocalWorkspaceBridge(ctx.launchDirectory)
 }
 
+function bridgeWriteOpts(ctx: DirectToolRunContext) {
+  return { signal: ctx.signal, writableAllowedDirs: ctx.writableAllowedDirs, externalWriteScope: ctx.externalWriteScope }
+}
+
 async function execWriteFile(
   args: Record<string, unknown>,
   ctx: DirectToolRunContext
@@ -135,10 +141,7 @@ async function execWriteFile(
     officeToolInsteadOfText(rawPath) ??
     (await memoryRewriteRefusal({ ...ctx, path: rawPath, content, home: ctx.launchDirectory }, bridge))
   if (refusal) { return { text: refusal, isError: true } }
-  const res = await bridge.writeTextFile(rawPath, content, {
-    signal: ctx.signal,
-    writableAllowedDirs: ctx.writableAllowedDirs
-  })
+  const res = await bridge.writeTextFile(rawPath, content, bridgeWriteOpts(ctx))
   return {
     text: `${res.created ? 'Created' : 'Wrote'} ${res.displayPath} (${res.byteLength} bytes, ${describeTextLength(content)}).`,
     isError: false,
@@ -153,10 +156,7 @@ async function execEditFile(
   const rawPath = requiredString(args, 'path')
   const bridge = resolveSessionBridge(ctx)
   if (Array.isArray(args.hashline_edits)) {
-    const res = await bridge.editHashlineFile(rawPath, args.hashline_edits, {
-      signal: ctx.signal,
-      writableAllowedDirs: ctx.writableAllowedDirs
-    })
+    const res = await bridge.editHashlineFile(rawPath, args.hashline_edits, bridgeWriteOpts(ctx))
     if ('errorText' in res) {
       return { text: res.errorText, isError: true }
     }
@@ -173,10 +173,7 @@ async function execEditFile(
   const oldText = requiredString(args, 'old_text')
   const newText = requiredString(args, 'new_text')
   const replaceAll = args.replace_all === true
-  const res = await bridge.editTextFile(rawPath, oldText, newText, replaceAll, {
-    signal: ctx.signal,
-    writableAllowedDirs: ctx.writableAllowedDirs
-  })
+  const res = await bridge.editTextFile(rawPath, oldText, newText, replaceAll, bridgeWriteOpts(ctx))
   if ('errorText' in res) {
     return { text: res.errorText, isError: true }
   }
@@ -192,10 +189,7 @@ async function execDeleteFile(
   ctx: DirectToolRunContext
 ): Promise<DirectToolExecutionOutput> {
   const rawPath = requiredString(args, 'path')
-  const res = await resolveSessionBridge(ctx).deleteFile(rawPath, {
-    signal: ctx.signal,
-    writableAllowedDirs: ctx.writableAllowedDirs
-  })
+  const res = await resolveSessionBridge(ctx).deleteFile(rawPath, bridgeWriteOpts(ctx))
   return { text: `Deleted ${res.displayPath}.`, isError: false }
 }
 

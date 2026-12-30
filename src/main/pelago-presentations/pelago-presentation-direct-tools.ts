@@ -61,6 +61,7 @@ async function loadGroundingCorpus(args: {
       readonlyAllowedDirs: args.ctx.readonlyAllowedDirs,
       readonlyAllowedFiles: args.ctx.readonlyAllowedFiles,
       writableAllowedDirs: args.ctx.writableAllowedDirs,
+      externalWriteScope: args.ctx.externalWriteScope,
       actsForOwner: args.ctx.actsForOwner
     })
     const doc = await readGroundedDocumentFile(
@@ -122,6 +123,7 @@ export async function execDirectGeneratePresentation(
         readonlyAllowedDirs: ctx.readonlyAllowedDirs,
         readonlyAllowedFiles: ctx.readonlyAllowedFiles,
         writableAllowedDirs: ctx.writableAllowedDirs,
+        externalWriteScope: ctx.externalWriteScope,
         actsForOwner: ctx.actsForOwner
       }
     })
@@ -156,7 +158,8 @@ export async function execDirectGeneratePresentation(
     launchDirectory: ctx.launchDirectory,
     outputPath,
     buffer: pipeline.compiled.buffer,
-    writableAllowedDirs: ctx.writableAllowedDirs
+    writableAllowedDirs: ctx.writableAllowedDirs,
+    externalWriteScope: ctx.externalWriteScope
   })
 
   const preview: PelagoPresentationPreviewMetadata = {
@@ -221,6 +224,7 @@ export async function execDirectVerifyPresentation(
     readonlyAllowedDirs: ctx.readonlyAllowedDirs,
     readonlyAllowedFiles: ctx.readonlyAllowedFiles,
     writableAllowedDirs: ctx.writableAllowedDirs,
+    externalWriteScope: ctx.externalWriteScope,
     actsForOwner: ctx.actsForOwner
   })
 

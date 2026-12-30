@@ -3,7 +3,6 @@ import { stat, unlink } from 'node:fs/promises'
 import type { AgentSessionRecord } from '../../../shared/agent-session/lifecycle/agent-session-record'
 import { parseExecutionHostId } from '../../../shared/execution-host/execution-host'
 import { parseWslUncPath } from '../../../shared/file-access/wsl-paths'
-import { writeFileDurable } from '../../filesystem/durable-file-write'
 import {
   assertLocalWriteTargetIsRegularFile,
   openLocalRegularFile,
@@ -21,6 +20,11 @@ import {
   readDirectRegularTextFileWithBytes,
   verifyDirectTargetBeforeMutate
 } from '../pelago-direct-file-io'
+import {
+  assertWriteTargetNotLockedOrReadOnly,
+  pickWriteSandboxOpts,
+  writeFileDurableWithLockCheck
+} from '../pelago-direct-file-lock-check'
 import { editLocalHashlineFile } from '../pelago-direct-hashline-file-io'
 import { withLineEndingsOf } from '../pelago-direct-line-endings'
 import {
@@ -58,7 +62,8 @@ export class LocalWorkspaceBridge implements DirectWorkspaceBridge {
     const { targetPath, displayPath } = await resolveSandboxedReadPath(this.rootPath, rawPath, {
       readonlyAllowedDirs: opts?.readonlyAllowedDirs,
       readonlyAllowedFiles: opts?.readonlyAllowedFiles,
-      writableAllowedDirs: opts?.writableAllowedDirs
+      writableAllowedDirs: opts?.writableAllowedDirs,
+      externalWriteScope: opts?.externalWriteScope
     })
     const { text, rawBytes } = await readDirectRegularTextFileWithBytes(
       targetPath,
@@ -72,7 +77,8 @@ export class LocalWorkspaceBridge implements DirectWorkspaceBridge {
     const { targetPath, displayPath } = await resolveSandboxedReadPath(this.rootPath, rawPath, {
       readonlyAllowedDirs: opts?.readonlyAllowedDirs,
       readonlyAllowedFiles: opts?.readonlyAllowedFiles,
-      writableAllowedDirs: opts?.writableAllowedDirs
+      writableAllowedDirs: opts?.writableAllowedDirs,
+      externalWriteScope: opts?.externalWriteScope
     })
     const { handle, stats } = await openLocalRegularFile(targetPath)
     try {
@@ -95,16 +101,17 @@ export class LocalWorkspaceBridge implements DirectWorkspaceBridge {
     const { realRoot, targetPath, displayPath } = await resolveSandboxedWritePath(
       this.rootPath,
       rawPath,
-      opts?.writableAllowedDirs?.length ? { writableAllowedDirs: opts.writableAllowedDirs } : undefined
+      pickWriteSandboxOpts(opts)
     )
     const fsTarget = windowsFsPath(targetPath)
     await ensureSandboxedParentDir(realRoot, fsTarget)
     await assertLocalWriteTargetIsRegularFile(fsTarget)
+    await assertWriteTargetNotLockedOrReadOnly(fsTarget, displayPath)
     const prior = await readDirectPriorForWrite(fsTarget, displayPath)
     opts?.signal?.throwIfAborted()
     await verifyDirectTargetBeforeMutate(realRoot, fsTarget)
     const written = prior.status === 'text' ? withLineEndingsOf(prior.text, content) : content
-    await writeFileDurable(buildDirectTmpWritePath(fsTarget), fsTarget, written)
+    await writeFileDurableWithLockCheck(buildDirectTmpWritePath(fsTarget), fsTarget, displayPath, written)
     const diff =
       prior.status === 'opaque'
         ? undefined
@@ -133,9 +140,10 @@ export class LocalWorkspaceBridge implements DirectWorkspaceBridge {
     const { realRoot, targetPath, displayPath } = await resolveSandboxedWritePath(
       this.rootPath,
       rawPath,
-      opts?.writableAllowedDirs?.length ? { writableAllowedDirs: opts.writableAllowedDirs } : undefined
+      pickWriteSandboxOpts(opts)
     )
     const fsTarget = windowsFsPath(targetPath)
+    await assertWriteTargetNotLockedOrReadOnly(fsTarget, displayPath)
     const { text: before, rawBytes } = await readDirectRegularTextFileWithBytes(fsTarget, displayPath)
     const replaced = applyTextEditReplacement(displayPath, before, oldText, newText, replaceAll)
     if ('errorText' in replaced) { return replaced }
@@ -146,7 +154,7 @@ export class LocalWorkspaceBridge implements DirectWorkspaceBridge {
     opts?.signal?.throwIfAborted()
     await assertLocalWriteTargetIsRegularFile(fsTarget)
     await verifyDirectTargetBeforeMutate(realRoot, fsTarget)
-    await writeFileDurable(buildDirectTmpWritePath(fsTarget), fsTarget, finalContent)
+    await writeFileDurableWithLockCheck(buildDirectTmpWritePath(fsTarget), fsTarget, displayPath, finalContent)
     const diff = buildBoundedDirectDiff(displayPath, `a/${displayPath}`, before, replaced.after)
     return { replacements: replaced.count, after: replaced.after, displayPath, ...(diff ? { diff } : {}) }
   }
@@ -159,7 +167,7 @@ export class LocalWorkspaceBridge implements DirectWorkspaceBridge {
     const { realRoot, targetPath, displayPath } = await resolveSandboxedDeletePath(
       this.rootPath,
       rawPath,
-      opts?.writableAllowedDirs?.length ? { writableAllowedDirs: opts.writableAllowedDirs } : undefined
+      pickWriteSandboxOpts(opts)
     )
     const fsTarget = windowsFsPath(targetPath)
     opts?.signal?.throwIfAborted()
@@ -179,6 +187,7 @@ export class LocalWorkspaceBridge implements DirectWorkspaceBridge {
         launchDirectory: this.rootPath,
         readonlyAllowedDirs: opts?.readonlyAllowedDirs,
         writableAllowedDirs: opts?.writableAllowedDirs,
+        externalWriteScope: opts?.externalWriteScope,
         signal: opts?.signal,
         forceLocal: true
       }
@@ -199,6 +208,7 @@ export class LocalWorkspaceBridge implements DirectWorkspaceBridge {
         launchDirectory: this.rootPath,
         readonlyAllowedDirs: opts?.readonlyAllowedDirs,
         writableAllowedDirs: opts?.writableAllowedDirs,
+        externalWriteScope: opts?.externalWriteScope,
         signal: opts?.signal,
         forceLocal: true
       }

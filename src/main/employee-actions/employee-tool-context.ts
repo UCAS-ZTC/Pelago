@@ -83,7 +83,8 @@ type Folders = Required<
     DirectToolDispatchContext,
     'readonlyAllowedDirs' | 'readonlyAllowedFiles' | 'subordinateHomes' | 'writableAllowedDirs'
   >
->
+> &
+  Pick<DirectToolDispatchContext, 'externalWriteScope'>
 
 async function foldersOf(
   runtime: OrcaRuntimeService,
@@ -116,9 +117,9 @@ async function foldersOf(
     }).catch(() => []),
     includeSessionExtraPlaces
       ? resolveRuntimeSessionExtraReadPlaces(runtime, sessionId, { actsForOwner: true }).catch(
-          () => ({ dirs: [], files: [] })
+          () => ({ dirs: [], files: [], writeScope: undefined })
         )
-      : Promise.resolve({ dirs: [], files: [] })
+      : Promise.resolve({ dirs: [], files: [], writeScope: undefined })
   ])
   const [zones, subordinateHomes] = await Promise.all([
     resolveSharedDeliverableZonesForBot({
@@ -142,7 +143,8 @@ async function foldersOf(
     ],
     readonlyAllowedFiles: extraPlaces.files,
     subordinateHomes,
-    writableAllowedDirs: [...shared.writableDirs]
+    writableAllowedDirs: [...shared.writableDirs],
+    ...(extraPlaces.writeScope ? { externalWriteScope: extraPlaces.writeScope } : {})
   }
 }
 

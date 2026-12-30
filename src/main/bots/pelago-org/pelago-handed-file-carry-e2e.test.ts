@@ -156,7 +156,7 @@ describe('End-to-end: Direct manager handoff to Antigravity peer carries receive
     expect(await bench.askDirect('read_file', { path: managerDraftPath })).toBe('refused')
     expect(
       await bench.askAcp({ kind: 'read', name: 'read_file', rawInput: { Path: managerDraftPath } })
-    ).toBe('sheet')
+    ).toBe('refused')
     expect(
       await bench.askCodex(
         { type: 'commandExecution', status: 'inProgress' },

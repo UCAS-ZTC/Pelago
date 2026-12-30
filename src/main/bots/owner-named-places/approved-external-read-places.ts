@@ -16,6 +16,10 @@ import {
   type OwnerNamedPathPolicyOptions
 } from './owner-named-path-policy'
 import {
+  buildExternalWriteScope,
+  loadRuntimeApprovedExternalWritePlaces
+} from './approved-external-write-places'
+import {
   MAX_OWNER_NAMED_CACHED_SESSIONS,
   MAX_OWNER_NAMED_PLACES_PER_SESSION,
   resolveEffectiveOwnerNamedPlaces,
@@ -161,14 +165,13 @@ export function mergeUniqueReadPlaces(
   return { dirs, files }
 }
 
-/** The places the owner named in this chat, or named above it in the task the chat works on. */
-export async function resolveRuntimeOwnerNamedPlaces(
+function resolveNamedPlaces(
   runtime: OrcaRuntimeService,
   sessionId: string,
   policyOptions?: OwnerNamedPathPolicyOptions
-): Promise<SessionReadPlaces> {
+) {
   const host = getStructuredAgentSessionHost()
-  const places = await resolveEffectiveOwnerNamedPlaces(sessionId, {
+  return resolveEffectiveOwnerNamedPlaces(sessionId, {
     readJournal: async (sid) => (host ? host.journalReads(sid) : null),
     findDelegationForSession: (sid) =>
       runtime.pelagoOrg.findActiveDelegationForSession(sid).catch(() => null),
@@ -179,7 +182,15 @@ export async function resolveRuntimeOwnerNamedPlaces(
         .catch(() => null),
     policyOptions
   })
-  return splitPlacesByKind(places)
+}
+
+/** The places the owner named in this chat, or named above it in the task the chat works on. */
+export async function resolveRuntimeOwnerNamedPlaces(
+  runtime: OrcaRuntimeService,
+  sessionId: string,
+  policyOptions?: OwnerNamedPathPolicyOptions
+): Promise<SessionReadPlaces> {
+  return splitPlacesByKind(await resolveNamedPlaces(runtime, sessionId, policyOptions))
 }
 
 /**
@@ -198,11 +209,18 @@ export async function resolveRuntimeSessionExtraReadPlaces(
   if (!sessionId || options?.actsForOwner === false) {
     return { dirs: [], files: [] }
   }
-  const [namedPlaces, approvedPlaces] = await Promise.all([
-    resolveRuntimeOwnerNamedPlaces(runtime, sessionId, options?.policyOptions),
-    loadRuntimeApprovedExternalReadPlaces(runtime, sessionId, options?.policyOptions)
+  const [namedRaw, approvedPlaces, approvedWritePlaces] = await Promise.all([
+    resolveNamedPlaces(runtime, sessionId, options?.policyOptions),
+    loadRuntimeApprovedExternalReadPlaces(runtime, sessionId, options?.policyOptions),
+    loadRuntimeApprovedExternalWritePlaces(runtime, sessionId, options?.policyOptions)
   ])
-  return mergeUniqueReadPlaces([namedPlaces, approvedPlaces], options?.policyOptions?.platform)
+  const namedPlaces = splitPlacesByKind(namedRaw)
+  const merged = mergeUniqueReadPlaces(
+    [namedPlaces, approvedPlaces, approvedWritePlaces],
+    options?.policyOptions?.platform
+  )
+  const writeScope = buildExternalWriteScope(namedRaw, approvedWritePlaces)
+  return writeScope ? { ...merged, writeScope } : merged
 }
 
 /**

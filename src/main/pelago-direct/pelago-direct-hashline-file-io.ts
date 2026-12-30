@@ -13,6 +13,11 @@ import {
   verifyDirectTargetBeforeMutate,
   type DirectToolDiff
 } from './pelago-direct-file-io'
+import {
+  assertWriteTargetNotLockedOrReadOnly,
+  formatWriteLockOsError,
+  FriendlyFileLockError
+} from './pelago-direct-file-lock-check'
 import type { HashlineReanchorNote } from './pelago-direct-hashline'
 import { resolveSandboxedWritePath } from './pelago-direct-path-sandbox'
 import type { DirectBridgeWriteOptions } from './workspace-bridge/direct-workspace-bridge'
@@ -38,12 +43,20 @@ export async function editLocalHashlineFile(
   rawEdits: readonly unknown[],
   opts?: DirectBridgeWriteOptions
 ): Promise<DirectHashlineEditResult> {
+  const writeOpts =
+    opts?.writableAllowedDirs?.length || opts?.externalWriteScope
+      ? {
+          ...(opts?.writableAllowedDirs?.length ? { writableAllowedDirs: opts.writableAllowedDirs } : {}),
+          ...(opts?.externalWriteScope ? { externalWriteScope: opts.externalWriteScope } : {})
+        }
+      : undefined
   const { realRoot, targetPath, displayPath } = await resolveSandboxedWritePath(
     rootPath,
     rawPath,
-    opts?.writableAllowedDirs?.length ? { writableAllowedDirs: opts.writableAllowedDirs } : undefined
+    writeOpts
   )
   const fsTarget = windowsFsPath(targetPath)
+  await assertWriteTargetNotLockedOrReadOnly(fsTarget, displayPath)
   const { text: before, rawBytes } = await readDirectRegularTextFileWithBytes(fsTarget, displayPath)
   const hadBom = hasUtf8Bom(rawBytes)
   const applied = applyDirectHashlineEditsToText(displayPath, before, rawEdits)
@@ -57,7 +70,14 @@ export async function editLocalHashlineFile(
   opts?.signal?.throwIfAborted()
   await assertLocalWriteTargetIsRegularFile(fsTarget)
   await verifyDirectTargetBeforeMutate(realRoot, fsTarget)
-  await writeFileDurable(buildDirectTmpWritePath(fsTarget), fsTarget, finalContent)
+  try {
+    await writeFileDurable(buildDirectTmpWritePath(fsTarget), fsTarget, finalContent)
+  } catch (error) {
+    if (error instanceof FriendlyFileLockError) { throw error }
+    const lockErr = await formatWriteLockOsError(error, fsTarget, displayPath)
+    if (lockErr) { throw lockErr }
+    throw error
+  }
   const diff = buildBoundedDirectDiff(displayPath, `a/${displayPath}`, before, applied.content)
   return {
     appliedCount: applied.appliedCount,

@@ -15,11 +15,14 @@ import {
   PathSandboxError,
   toDisplayRelPath
 } from './pelago-direct-path-primitives'
+import type { ExternalWriteScope } from '../bots/owner-named-places/owner-named-write-policy'
 import { hasSensitiveExternalRelativePath } from './pelago-direct-readonly-allowlist'
 
 export type DirectWriteSandboxOptions = {
   /** Canonical directories outside `launchDirectory` authorized for read/write (e.g. Shared Deliverable Zones). */
   writableAllowedDirs?: readonly string[]
+  /** Owner-named & chat-approved external write places (never mixed with `writableAllowedDirs`). */
+  externalWriteScope?: ExternalWriteScope
 }
 
 const PROTECTED_WRITABLE_SEGMENTS = new Set([

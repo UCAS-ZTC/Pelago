@@ -44,5 +44,11 @@ export function otherEngineReason(reason: string, t: Translate): string | null {
       'This file is too large to back up; changing it cannot be undone.'
     )
   }
+  if (/^Could not save a backup before editing; this change cannot be undone\.$/i.test(reason)) {
+    return t(
+      'ztc.org.proposals.impactSnapshotFailedNoUndo',
+      'Could not save a backup before editing; this change cannot be undone.'
+    )
+  }
   return null
 }

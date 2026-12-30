@@ -126,6 +126,7 @@ export async function executePelagoDirectSessionTurn(
       liveReadonlyAllowedFiles,
       liveSubordinateHomes,
       liveWritableAllowedDirs,
+      liveExternalWriteScope,
       liveReadonlyAllowedWorkspaces
     } = resolveDirectTurnAccessSnapshot({
       refreshedStanding,
@@ -272,6 +273,7 @@ export async function executePelagoDirectSessionTurn(
         liveReadonlyAllowedDirs,
         liveSubordinateHomes,
         liveWritableAllowedDirs,
+        liveExternalWriteScope,
         liveReadonlyAllowedWorkspaces,
         readonlyAllowedFiles,
         allowedTiers,

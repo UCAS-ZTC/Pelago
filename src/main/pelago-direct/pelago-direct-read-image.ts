@@ -282,6 +282,7 @@ export async function readDirectPlainOrImageFile(args: {
       const allowed = await resolveSandboxedReadPath(ctx.launchDirectory, rawPath, {
         readonlyAllowedDirs: ctx.readonlyAllowedDirs,
         readonlyAllowedFiles: ctx.readonlyAllowedFiles,
+        externalWriteScope: ctx.externalWriteScope,
         actsForOwner: ctx.actsForOwner
       })
       return readLocalPlainOrImage({

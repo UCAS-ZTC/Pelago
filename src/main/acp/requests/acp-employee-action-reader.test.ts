@@ -89,7 +89,7 @@ it('counts every path of a call, wherever it stands', () => {
       locations: [{ path: '/h/b.md' }],
       content: [{ type: 'diff', path: '/h/c.md', newText: '' }]
     })
-  ).toEqual({ kind: 'write', paths: ['a.md', '/etc/x', '/h/b.md', '/h/c.md'] })
+  ).toEqual({ kind: 'write', paths: ['a.md', '/etc/x', '/h/b.md', '/h/c.md'], emptiesFile: true })
 })
 
 it('reads the two ways agy names one Windows file as one, and leaves such a folder alone elsewhere', () => {

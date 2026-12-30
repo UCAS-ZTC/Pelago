@@ -16,9 +16,14 @@ export function intersectTaskWithParentPlaces(
   platform: NodeJS.Platform
 ): ResolvedOwnerNamedPlace[] {
   const parentDirs = parentPlaces.filter((p) => p.kind === 'dir').map((p) => resolve(p.path))
-  const parentFiles = new Set(
+  const parentEditableFiles = new Set(
     parentPlaces
-      .filter((p) => p.kind === 'file')
+      .filter((p) => p.kind === 'file' && p.fileEditAllowed !== false)
+      .map((p) => normalizeComparablePath(p.path, platform))
+  )
+  const parentReadOnlyFiles = new Set(
+    parentPlaces
+      .filter((p) => p.kind === 'file' && p.fileEditAllowed === false)
       .map((p) => normalizeComparablePath(p.path, platform))
   )
   const allowed: ResolvedOwnerNamedPlace[] = []
@@ -30,13 +35,20 @@ export function intersectTaskWithParentPlaces(
       }
       continue
     }
-    if (parentFiles.has(normalizeComparablePath(abs, platform))) {
-      allowed.push(taskPlace)
+    const key = normalizeComparablePath(abs, platform)
+    if (parentEditableFiles.has(key)) {
+      allowed.push({ ...taskPlace, fileEditAllowed: true })
+      continue
+    }
+    if (parentReadOnlyFiles.has(key)) {
+      allowed.push({ ...taskPlace, fileEditAllowed: false })
       continue
     }
     const coveringDir = parentDirs.find((dir) => isDescendantOrEqual(abs, dir))
     if (coveringDir && !hasSensitiveExternalRelativePath(relative(coveringDir, abs))) {
-      allowed.push(taskPlace)
+      // File was derived from a parent folder, not named directly by the owner: keep read-only
+      // inheritance so editing an existing file still asks once instead of escalating privilege.
+      allowed.push({ ...taskPlace, fileEditAllowed: false })
     }
   }
   return allowed

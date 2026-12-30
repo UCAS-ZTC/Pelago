@@ -82,6 +82,12 @@ export type PelagoExternalReadGrant = {
   path: string
 }
 
+/** Writable external location granted for the remainder of this chat once approved (reversible edits/creates; never deletes). */
+export type PelagoExternalWriteGrant = {
+  kind: 'dir' | 'file'
+  path: string
+}
+
 export type PelagoExecProposalPayload = {
   kind: 'exec_approval'
   action: PelagoExecutionGovernanceAction
@@ -125,6 +131,8 @@ export type PelagoExecProposalPayload = {
   scheduledTask?: string
   /** Set when approving this pure-read request grants read-only access to one external folder or file for this chat. */
   externalReadGrant?: PelagoExternalReadGrant
+  /** Set when approving this reversible write request grants write access to one external folder or file for this chat. */
+  externalWriteGrant?: PelagoExternalWriteGrant
 }
 
 export type PelagoExecFileBeforeSnapshot = {
@@ -132,7 +140,7 @@ export type PelagoExecFileBeforeSnapshot = {
   existed: boolean
   path: string
   displayPath: string
-  zoneKind: 'shared_deliverable' | 'company_exports' | 'worktree' | 'bot_workspace'
+  zoneKind: 'shared_deliverable' | 'company_exports' | 'worktree' | 'bot_workspace' | 'owner_named_place'
   worktreeId?: string | null
   workspaceBotId?: string | null
   sha256: string | null
@@ -149,7 +157,7 @@ export type PelagoExecFileAfterSnapshot = {
   existed: boolean
   path: string
   displayPath: string
-  zoneKind: 'shared_deliverable' | 'company_exports' | 'worktree' | 'bot_workspace'
+  zoneKind: 'shared_deliverable' | 'company_exports' | 'worktree' | 'bot_workspace' | 'owner_named_place'
   worktreeId?: string | null
   workspaceBotId?: string | null
   sha256: string | null

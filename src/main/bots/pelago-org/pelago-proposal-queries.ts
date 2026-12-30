@@ -158,6 +158,26 @@ export function listApprovedExternalReadProposalRows(
     .map(proposalRowToRecord)
 }
 
+/** Approved external-write proposals for one chat session (persisted across restarts without a new table). */
+export function listApprovedExternalWriteProposalRows(
+  db: SyncDatabase,
+  sessionId: string
+): PelagoGovernanceProposalRecord[] {
+  const escaped = sessionId.replace(/[\\%_]/g, '\\$&')
+  const sessionPattern = `%"${escaped}"%`
+  return db
+    .prepare(
+      `SELECT * FROM pelago_governance_proposals
+       WHERE status = 'approved'
+         AND payload_json LIKE '%"externalWriteGrant"%'
+         AND payload_json LIKE ? ESCAPE '\\'
+       ORDER BY COALESCE(decided_at, created_at) DESC
+       LIMIT 100`
+    )
+    .all(sessionPattern)
+    .map(proposalRowToRecord)
+}
+
 /** Passes a waiting request on; null when it was answered or passed on meanwhile. An earlier comment stays when
  *  none is added. */
 export function passProposalOnRow(

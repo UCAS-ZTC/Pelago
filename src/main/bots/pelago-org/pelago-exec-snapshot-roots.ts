@@ -1,6 +1,6 @@
 // Authorized rollback directory resolution for execution-layer audit snapshot restoration.
-import { realpath } from 'node:fs/promises'
-import { isAbsolute, join, resolve } from 'node:path'
+import { lstat, realpath } from 'node:fs/promises'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
 import type { PelagoExecFileBeforeSnapshot } from '../../../shared/ztc-bots/pelago-governance-contract'
 import { isDescendantOrEqual } from '../../filesystem/local-file-io/filesystem-path-containment'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -8,6 +8,7 @@ import { InvalidArgumentError } from '../../runtime/rpc/core'
 import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
 import { BotGroupStore } from '../bot-group-store'
 import { botHomeFolder, botsRootFolder } from '../bot-home'
+import { isForbiddenOwnerNamedWritePath } from '../owner-named-places/owner-named-write-policy'
 import {
   pelagoCompanyDeliverablesDir,
   pelagoCompanyExportsDir,
@@ -88,6 +89,29 @@ export async function collectAuthorizedRollbackRoots(
     const actorBot = runtime.bots.list().find((entry) => entry.id === ownerBotId)
     if (actorBot) {
       await addReal(botHomeFolder(actorBot))
+    }
+    return roots
+  }
+  if (before.zoneKind === 'owner_named_place') {
+    const rawTarget = resolve(windowsFsPath(before.path))
+    if (!isAbsolute(rawTarget) || isForbiddenOwnerNamedWritePath(rawTarget)) {
+      return roots
+    }
+    const parent = resolve(dirname(rawTarget))
+    const parentStat = await lstat(windowsFsPath(parent)).catch(() => null)
+    if (!parentStat || parentStat.isSymbolicLink() || !parentStat.isDirectory()) {
+      return roots
+    }
+    const realParent = await realpath(windowsFsPath(parent)).catch(() => null)
+    if (!realParent) {
+      return roots
+    }
+    const sameParent =
+      process.platform === 'win32'
+        ? realParent.toLowerCase() === parent.toLowerCase()
+        : realParent === parent
+    if (sameParent && !isForbiddenOwnerNamedWritePath(realParent)) {
+      roots.push(realParent)
     }
     return roots
   }

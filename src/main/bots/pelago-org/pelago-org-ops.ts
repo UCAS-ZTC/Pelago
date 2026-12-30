@@ -16,6 +16,7 @@ export const PELAGO_ORG_OPS = [
   'listOwnerProposals',
   'listManagerProposals',
   'listApprovedExternalReadProposals',
+  'listApprovedExternalWriteProposals',
   'listPendingPipelineProposals',
   'passProposalOn',
   'decideProposal',

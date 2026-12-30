@@ -116,6 +116,7 @@ export async function execDirectReadFile(
       readonlyAllowedDirs: ctx.readonlyAllowedDirs, subordinateHomes: ctx.subordinateHomes,
       readonlyAllowedFiles: ctx.readonlyAllowedFiles,
       writableAllowedDirs: ctx.writableAllowedDirs,
+      externalWriteScope: ctx.externalWriteScope,
       actsForOwner: ctx.actsForOwner
     })
     targetPath = resolved.targetPath

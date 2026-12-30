@@ -231,6 +231,7 @@ export async function recordRecoveredFileChanges(
             absPath: resolved.absPath,
             displayPath: resolved.displayPath,
             isExternalSharedMutation: shared.isAuthorizedSharedDeliverableMutation,
+            ...(resolved.isExternalOwnerPlace ? { isExternalOwnerPlace: true } : {}),
             isBotHomeSession: ctx.isBotHomeSession === true,
             worktreeId: ctx.worktreeId,
             recovered
@@ -238,7 +239,11 @@ export async function recordRecoveredFileChanges(
         : await buildRecoveredPreMutationFileSnapshot({
             absPath: resolved.absPath,
             displayPath: resolved.displayPath,
-            zoneKind: employee.isIsolatedStep ? 'worktree' : 'bot_workspace',
+            zoneKind: resolved.isExternalOwnerPlace
+              ? 'owner_named_place'
+              : employee.isIsolatedStep
+                ? 'worktree'
+                : 'bot_workspace',
             worktreeId: ctx.worktreeId,
             recovered
           })) ?? {
@@ -246,7 +251,11 @@ export async function recordRecoveredFileChanges(
         existed: mutation.tool === 'delete_file' || live.kind !== 'missing',
         path: resolved.absPath,
         displayPath: resolved.displayPath,
-        zoneKind: employee.isIsolatedStep ? 'worktree' : 'bot_workspace',
+        zoneKind: resolved.isExternalOwnerPlace
+          ? 'owner_named_place'
+          : employee.isIsolatedStep
+            ? 'worktree'
+            : 'bot_workspace',
         sha256: null,
         byteLength: 0,
         irreversible: true,

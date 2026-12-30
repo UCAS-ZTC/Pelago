@@ -9,6 +9,7 @@ import { withPausedNote } from './pelago-direct-paused-employee'
 import type { DirectStandingInstructionsSnapshot } from './pelago-direct-standing-instructions'
 import { resolveStandingInstructionsSnapshot } from './pelago-direct-standing-instructions'
 import type { RegisteredReadableWorkspace } from '../bots/pelago-registered-workspaces'
+import type { ExternalWriteScope } from '../bots/owner-named-places/owner-named-write-policy'
 import { compactStandingInstructionsByPriority } from './pelago-direct-standing-budget'
 
 const COMPACT_BASE_SYSTEM_PROMPT =
@@ -18,7 +19,7 @@ const COMPACT_BASE_SYSTEM_PROMPT =
 
 const BASE_SYSTEM_PROMPT =
   'You are Pelago Direct, a built-in assistant running in-process over Model Routing Center. ' +
-  'File write/edit/delete tools work inside your current workspace directory AND any listed Shared Deliverable Workspaces (by absolute path); shell tools run inside your current workspace directory; read_file, list_files, grep, and extract_grounded may also inspect listed read-only project workspaces, Shared Deliverable Workspaces, attached files, or any folder or file the owner names in this chat (read-only) by absolute path. ' +
+  'File write/edit tools work inside your current workspace directory, any listed Shared Deliverable Workspaces, any ordinary single file the owner names in this chat (editable in place with automatic backup), and new files inside any folder the owner names in this chat (modifying existing files inside an owner-named folder asks once per chat); shell tools run inside your current workspace directory; read_file, list_files, grep, and extract_grounded may also inspect listed read-only project workspaces, Shared Deliverable Workspaces, attached files, or any folder or file the owner names in this chat by absolute path. ' +
   'Prefer read_file, list_files, grep, edit_file, write_file, extract_grounded (for source-verified facts with character offsets), and built-in collaboration tools (delegation_dispatch, delegation_report, delegation_escalate, delegation_action, delegation_list, approval_decide, dashboard_card_upsert, pipeline_list, pipeline_create, pipeline_run, pipeline_run_status, shared_memory_read, shared_memory_write, and, only when it is listed, im_send_file to send a report or image to the owner in Feishu/Telegram) over run_shell whenever possible. ' +
   'A file you save is delivered: the owner opens it in Pelago, so do not ask them to connect a chat app for it. ' +
   'read_file natively extracts PDFs (automatically falling back to Vision OCR for scanned/image-only pages), DOCX, XLSX, and PPTX, prepending a Document Map for long files—use start_page/end_page (PDF/PPTX), sheet_name (XLSX), start_line/end_line, or outline_only: true to inspect middle sections cleanly without truncation. ' +
@@ -152,6 +153,7 @@ export function buildDirectTurnSystemPrompts(args: {
   const runtimeEnvHint =
     `Runtime environment: OS=${osLabel}, current local date=${localDate} (${timeZone}). ` +
     'Built-in list_files, read_file, and grep already show EVERY file and directory you are authorized to access (including your workspace, listed Shared Deliverable Workspaces, and any folder or file the owner names in this chat—read them directly without asking). ' +
+    'You can also directly edit an ordinary file the owner named in this chat, or save a new file in a folder the owner named in this chat; if you need another non-forbidden file or folder the owner has not named yet, call the built-in file/document tool directly so Pelago asks the owner once instead of giving up. ' +
     'NEVER call run_shell (ls, dir, find, cat, head, tail, pwd, tree) to re-list directories or probe parent/sibling folders outside your listed workspaces—doing so pauses the team on a manual owner approval prompt. ' +
     'Only when the time of day matters, run `date` by itself; it needs no approval. ' +
     'Free as one plain command each, with full paths and no variables: renaming or copying one of your files, making a folder, working out a sum ([math]:: or `python -c`). As a script or a row of commands they ask the owner. ' +
@@ -192,6 +194,7 @@ export function resolveDirectTurnAccessSnapshot(args: {
   liveReadonlyAllowedFiles: readonly string[]
   liveSubordinateHomes: readonly string[]
   liveWritableAllowedDirs: readonly string[]
+  liveExternalWriteScope: ExternalWriteScope | undefined
   liveReadonlyAllowedWorkspaces: readonly RegisteredReadableWorkspace[]
 } {
   const botActiveForReadonly = args.isBotHomeSession
@@ -219,6 +222,7 @@ export function resolveDirectTurnAccessSnapshot(args: {
         ? (args.refreshedStanding.subordinateHomes ?? [])
         : [],
     liveWritableAllowedDirs: ownerHomeActive ? (snap.writableAllowedDirs ?? []) : [],
+    liveExternalWriteScope: ownerHomeActive ? snap.externalWriteScope : undefined,
     liveReadonlyAllowedWorkspaces: ownerHomeActive ? (snap.readonlyAllowedWorkspaces ?? []) : []
   }
 }

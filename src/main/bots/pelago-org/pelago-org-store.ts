@@ -242,6 +242,8 @@ export class PelagoOrgStore {
   listManagerProposals = () => proposalQ.listManagerProposalRows(this.db)
   listApprovedExternalReadProposals = (sessionId: string) =>
     proposalQ.listApprovedExternalReadProposalRows(this.db, sessionId)
+  listApprovedExternalWriteProposals = (sessionId: string) =>
+    proposalQ.listApprovedExternalWriteProposalRows(this.db, sessionId)
   passProposalOn = (input: { proposalId: string; from: string; to: string | null; note: string | null }) =>
     this.write(() => proposalQ.passProposalOnRow(this.db, input))
 

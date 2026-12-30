@@ -275,8 +275,33 @@ export function readAcpEmployeeAction(facts: AcpCallFacts): EmployeeAction {
       }
       return unclear
     }
-    case 'edit':
-      return paths.length > 0 ? { kind: 'write', paths } : unclear
+    case 'edit': {
+      if (paths.length === 0) {
+        return unclear
+      }
+      const diffEmpties = (facts.content ?? []).some(
+        (entry) =>
+          entry.type === 'diff' &&
+          entry.newText.trim().length === 0 &&
+          (entry.oldText == null || entry.oldText.trim().length > 0)
+      )
+      const inputEmpties = inputs.some((inp) => {
+        const entries = Object.entries(inp)
+        const hasPartialKey = entries.some(([k]) =>
+          ['oldtext', 'oldstring', 'targetcontent', 'replacementchunks', 'edits'].includes(keyOf(k))
+        )
+        if (hasPartialKey) {
+          return false
+        }
+        return entries.some(
+          ([k, v]) =>
+            ['content', 'codecontent', 'filecontent', 'text', 'newtext'].includes(keyOf(k)) &&
+            typeof v === 'string' &&
+            v.trim().length === 0
+        )
+      })
+      return { kind: 'write', paths, ...(diffEmpties || inputEmpties ? { emptiesFile: true } : {}) }
+    }
     case 'delete':
       return paths.length > 0 ? { kind: 'delete', paths } : unclear
     default:
