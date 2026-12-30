@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { basename, join } from 'node:path'
+import { afterAll, describe, expect, it } from 'vitest'
 import { isPureCalculation } from './pelago-direct-pure-calculation'
 
 const REAL_WEEKLY_PS =
@@ -163,6 +166,47 @@ const DISALLOWED: readonly [name: string, command: string][] = [
   ['Unescaped $ inside double-quoted pwsh wrapper', 'pwsh -Command "$x=1; $x+2"'],
   ['Command exceeding 6000 characters', `${'1+'.repeat(3001)}1`]
 ]
+
+describe('python with math and datetime', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pelago-calc-'))
+  afterAll(() => rmSync(dir, { recursive: true, force: true }))
+  const FREE = [
+    'python -c "import math; print(sum(math.ceil(x*1.3) for x in (12,7,23)))"',
+    'python -c "import math as m, datetime; print(m.floor(2.5), datetime.date(2027,2,6).strftime(\'%A\'))"',
+    'python -c "from math import ceil, sqrt as r; print(ceil(2.1) + r(16))"',
+    'python -c "from datetime import date, timedelta\nprint((date(2027,1,4)+timedelta(days=7)).isoweekday())"',
+    `python -c "print([(x, __import__('math').ceil(x * 13 / 10)) for x in (12, 7, 23)])"`
+  ]
+
+  it('is free where no file has such a name, and asked about where one has or the folder is not known', () => {
+    for (const command of FREE) {
+      expect(isPureCalculation(command, dir), command).toBe(true)
+      expect(isPureCalculation(command), command).toBe(false)
+      expect(isPureCalculation(command, join(dir, 'missing')), command).toBe(false)
+    }
+    for (const name of ['math.py', 'datetime', '_datetime.pyd', 'MATH.PY', 'operator.py']) {
+      const folder = mkdtempSync(join(dir, 'x-'))
+      writeFileSync(join(folder, name), 'print(1)')
+      expect(isPureCalculation(FREE[0]!, folder), name).toBe(false)
+      expect(isPureCalculation(FREE[0]!, dir, basename(folder)), name).toBe(false)
+    }
+  })
+
+  it.each([
+    'python -c "import math, os; print(1)"',
+    'python -c "from math import *; print(1)"',
+    'python -c "from math import factorial; print(factorial(9))"',
+    'python -c "import math as print; print(1)"',
+    'python -c "from math import ceil as open; open(1); eval(1)"',
+    'python -c "print(1); import math"',
+    `python -c "print(__import__('os'))"`,
+    `python -c "print(__import__('math').__loader__)"`,
+    'python -c "import datetime; print(datetime.sys)"',
+    'python -c "import math; print(open(1))"'
+  ])('still asks: %s', (command) => {
+    expect(isPureCalculation(command, dir)).toBe(false)
+  })
+})
 
 describe('isPureCalculation', () => {
   it('has at least 40 test cases including at least 25 disguised non-calculations', () => {

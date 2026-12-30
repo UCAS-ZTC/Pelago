@@ -288,7 +288,7 @@ export function classifyExecutionGovernanceGate(input: {
     isOwnCliRead(rawCmd, input) ||
     isOwnAgentRead(rawCmd, input) ||
     isShortSleepCommand(rawCmd) ||
-    isPureCalculation(rawCmd)
+    isPureCalculation(rawCmd, input.launchDirectory, readStr(input.args, 'cwd'))
   ) {
     return { mode: 'pass' }
   }

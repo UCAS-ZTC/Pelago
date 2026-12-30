@@ -289,7 +289,7 @@ export function classifyDirectToolPolicy(
     return { decision: 'allow' }
   }
   // Company rules let these through too: the clock, short waits, pure calculations, and git's own views of the project.
-  if (toolName === 'run_shell' && ctx.actsForOwner === true && (isOwnCliRead(rawCmd, ctx) || isOwnAgentRead(rawCmd, ctx) || isShortSleepCommand(rawCmd) || isPureCalculation(rawCmd) || isStrictReadOnlyShellCommand(rawCmd))) { return { decision: 'allow' } }
+  if (toolName === 'run_shell' && ctx.actsForOwner === true && (isOwnCliRead(rawCmd, ctx) || isOwnAgentRead(rawCmd, ctx) || isShortSleepCommand(rawCmd) || isPureCalculation(rawCmd, ctx.launchDirectory, rawCwd) || isStrictReadOnlyShellCommand(rawCmd))) { return { decision: 'allow' } }
   const sessionHasFileWrites =
     ctx.hasSessionFileWrites === true ||
     (ctx.hasSessionFileWrites !== false && Boolean(ctx.sessionId) && hasDirectSessionFileWrites(ctx.sessionId!))

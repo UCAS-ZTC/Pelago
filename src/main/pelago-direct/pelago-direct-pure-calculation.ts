@@ -1,6 +1,7 @@
 // Commands that only calculate (PowerShell and `python -c`): every single word and sign has to be on a list, and no
 // combination of them reaches a file, a program or the network, in PowerShell and in Bash alike. A command that starts
 // a shell of its own is not looked into: how the outer shell hands the quotes over is not certain.
+import { resolve } from 'node:path'
 import { isPurePythonCalculation } from './pelago-direct-pure-python'
 
 type PsTok = { kind: 'num' | 'sstr' | 'dstr' | 'var' | 'ident' | 'switch' | 'ok' | 'op' | 'nl'; value: string }
@@ -173,15 +174,16 @@ function checkPs(src: string, assigned: Set<string>, depth: number): boolean {
   return stack.length === 0
 }
 
-/** True only when every token of `command` belongs to the PowerShell or Python `-c` calculation allowlist. */
-export function isPureCalculation(command: string): boolean {
+/** True only when every token of `command` belongs to the PowerShell or Python `-c` calculation allowlist. `home` and
+ *  `cwd` say where it runs; Python code that imports `math` is let through only when that is known. */
+export function isPureCalculation(command: string, home?: string, cwd?: string): boolean {
   if (typeof command !== 'string') { return false }
   const trimmed = command.trim()
   if (hasForbidden(trimmed)) { return false }
   const python = PYTHON_C_RE.exec(trimmed)
   if (python) {
     const code = quotedCode(trimmed.slice(python[0].length))
-    return code !== null && isPurePythonCalculation(code)
+    return code !== null && isPurePythonCalculation(code, home ? resolve(home, cwd?.trim() || '.') : undefined)
   }
   return checkPs(trimmed, new Set(), 0)
 }

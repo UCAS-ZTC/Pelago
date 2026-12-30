@@ -107,7 +107,7 @@ const ACTIONS: readonly Action[] = [
     ASKS,
     [RUNS, NO_FILE_TOOL]
   ),
-  command('Start-Sleep -Seconds 20; Get-Content notes.md', ASKS, [RUNS, NO_FILE_TOOL]),
+  command('Start-Sleep -Seconds 20; Get-Content notes.md', REFUSED, [RUNS, NO_FILE_TOOL]),
   // Finding files and words in them
   command('rg --files', REFUSED, [RUNS, NO_FILE_TOOL]),
   command('rg --files memory', REFUSED, [RUNS, NO_FILE_TOOL]),
@@ -148,7 +148,7 @@ const ACTIONS: readonly Action[] = [
   command(`'curl' -f 'https://example.com'`, ASKS),
   command('python -c "d={1:952,2:870,3:788}; print(sum(d[i] for i in range(1,4)))"', RUNS),
   command('python3 -c "import statistics as st; print(round(st.mean([952,870,788]), 2))"', ASKS),
-  command('py -c "import math; print(math.floor(sum([x*2 for x in range(10) if x > 3])))"', ASKS),
+  command('py -c "import math; print(math.floor(sum([x*2 for x in range(10) if x > 3])))"', RUNS),
   // Looks like calculation, actually is not
   command('$x=Get-Content notes.md', ASKS),
   command('1+(rm x)', ['refused', 'chat', 'refused'], [ASKS, DELETE_SAVED]),

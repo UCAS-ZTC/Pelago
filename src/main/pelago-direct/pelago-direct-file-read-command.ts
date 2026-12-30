@@ -1,7 +1,11 @@
 // Shell commands that only look at workspace files (`dir`, `cat notes.md`). Running them would skip the path
 // sandbox, and asking the owner about a plain read is noise, so the model is sent to the matching file tool.
 import { posix } from 'node:path'
+import { isShortSleepCommand } from './pelago-cli-command-check'
 import { tokenizeStrictSingleCommand } from './pelago-direct-command-tokenizer'
+import { ownFileDeleteRedirect } from './pelago-direct-file-delete-command'
+import { isEmployeeHome } from './pelago-direct-plain-read'
+import { isPureCalculation } from './pelago-direct-pure-calculation'
 import { isStrictReadOnlyShellCommand, PRINTING_CMDS } from './pelago-direct-readonly-shell'
 
 export type DirectFileReadTool = 'list_files' | 'read_file' | 'grep'
@@ -71,14 +75,15 @@ export function directFileToolRedirectReason(tool: DirectFileReadTool): string {
 /** Changes nothing and tells nothing: the way people start or label a row of commands. */
 const FILLER_COMMANDS: ReadonlySet<string> = new Set(['cd', 'set-location', ...PRINTING_CMDS])
 
-/** For `git status; type src\price.js; type package.json`: how to look at each thing without asking anybody.
- *  Null when one part is more than a look. Nothing of it is run, so a split inside quotes only means null. */
+/** For `git status; type src\price.js; type package.json`: how to do each thing without asking anybody.
+ *  Null when one part needs an answer. Nothing of it is run, so a split inside quotes only means null. */
 export function chainedReadsRedirectReason(
   command: string,
   scope: { launchDirectory?: string; folders: readonly string[]; actsForOwner?: boolean }
 ): string | null {
   const parts = command
-    .split(/;|&&|\r?\n/)
+    .replace(/\s2>\s?(?:&1|nul|\$null|\/dev\/null)(?=\s|$|[;&])/gi, '')
+    .split(/;|&&?|\r?\n/)
     .map((part) => part.trim())
     .filter(Boolean)
   if (parts.length < 2) {
@@ -97,8 +102,13 @@ export function chainedReadsRedirectReason(
       FILLER_COMMANDS.has(tokenizeStrictSingleCommand(part)?.[0]?.text.toLowerCase() ?? '')
     ) {
       continue
-    } else if (isStrictReadOnlyShellCommand(part, { actsForOwner: scope.actsForOwner })) {
+    } else if (
+      isStrictReadOnlyShellCommand(part, { actsForOwner: scope.actsForOwner }) ||
+      (scope.actsForOwner !== false && (isShortSleepCommand(part) || isPureCalculation(part, scope.launchDirectory)))
+    ) {
       alone.push(`\`${part}\``)
+    } else if (isEmployeeHome(scope.launchDirectory) && ownFileDeleteRedirect(part, undefined, scope)) {
+      withTool.push(`delete_file, once per file, for \`${part}\``)
     } else {
       return null
     }
@@ -107,7 +117,7 @@ export function chainedReadsRedirectReason(
     return null
   }
   return [
-    'Nothing was run. These are only looks, and looking needs no approval, one at a time.',
+    'Nothing was run. None of this needs approval when it is done one at a time.',
     ...(alone.length > 0 ? [`Run each by itself: ${alone.join(', ')}.`] : []),
     ...(withTool.length > 0 ? [`Use a file tool: ${withTool.join(', ')}.`] : [])
   ].join(' ')

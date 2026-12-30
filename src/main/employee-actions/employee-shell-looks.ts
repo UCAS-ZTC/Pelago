@@ -90,7 +90,7 @@ function lookPart(
   if (ownCliFiles !== null) {
     return { folder, paths: ownCliFiles }
   }
-  if (isStrictReadOnlyShellCommand(part, { actsForOwner: true }) || isShortSleepCommand(part) || isPureCalculation(part)) {
+  if (isStrictReadOnlyShellCommand(part, { actsForOwner: true }) || isShortSleepCommand(part) || isPureCalculation(part, folder)) {
     return { folder, paths: [] }
   }
   const tokens = tokenizeStrictSingleCommand(part.replaceAll('\\', '/')) ?? []
@@ -147,10 +147,10 @@ export function shellLook(command: string, cwd: string | undefined, scope: LookS
   if (ownCliFiles !== null) {
     return ownCliFiles
   }
-  if (isOwnAgentRead(command, scope) || isShortSleepCommand(command) || isPureCalculation(command)) {
+  const folder = pathInFolders(cwd ?? '.', scope.launchDirectory, lookFolders(scope))
+  if (isOwnAgentRead(command, scope) || isShortSleepCommand(command) || isPureCalculation(command, folder ?? undefined)) {
     return []
   }
-  const folder = pathInFolders(cwd ?? '.', scope.launchDirectory, lookFolders(scope))
   if (folder === null) {
     return null
   }

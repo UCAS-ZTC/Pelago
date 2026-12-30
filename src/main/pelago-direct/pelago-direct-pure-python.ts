@@ -1,5 +1,6 @@
-// Token-whitelist validator for `python -c` / `python3 -c` / `py -c` pure calculations. No module may be imported,
-// not even `math`: Python looks in the current folder first, and an employee may write a `statistics.py` there.
+// Token-whitelist validator for `python -c` / `python3 -c` / `py -c` pure calculations. Of all modules only `math` and
+// `datetime` may be imported, and only from a folder that has no file of such a name: Python looks there first.
+import { readdirSync } from 'node:fs'
 
 type PyTok = { kind: 'num' | 'str' | 'fstr' | 'ident' | 'kw' | 'op' | 'nl'; value: string }
 
@@ -7,6 +8,12 @@ const words = (s: string): Set<string> => new Set(s.split(' '))
 const PY_KW = words('for in if elif else and or not is None True False lambda')
 const PY_BUILTINS = words('print sum round max min len range sorted abs int float str zip enumerate list dict set tuple divmod any all map filter reversed bool')
 const PY_ATTRS = words('items keys values append join split get strip lstrip rstrip lower upper replace count index sort reverse copy update add')
+/** What the two modules bring; the same names on any other value do no harm. */
+const PY_MODULE_ATTRS = words('ceil floor trunc sqrt exp log log2 log10 pow fabs fsum prod gcd lcm hypot fmod isclose isnan isinf pi e inf sin cos tan asin acos atan atan2 degrees radians date datetime timedelta today now fromisoformat strftime isoformat weekday isoweekday isocalendar toordinal days seconds total_seconds year month day hour minute')
+const IMPORT_RE =
+  /^\s*(?:import\s+((?:math|datetime)(?:\s+as\s+[a-z]\w*)?(?:\s*,\s*(?:math|datetime)(?:\s+as\s+[a-z]\w*)?)*)|from\s+(?:math|datetime)\s+import\s+([\w, ]+?))\s*(?:;|\r?\n|$)/i
+/** Those two, and what they load themselves. */
+const SHADOW_RE = /^(?:math|_?datetime|_pydatetime|time|_?operator|_strptime|locale|calendar|re)(?:\.|$)/i
 const PY_TOK_RE =
   /[ \t]+|(\r?\n)|([fFrR]{0,2})(?!'''|""")('(?:\\[^\r\n]|[^'\\\r\n])*'|"(?:\\[^\r\n]|[^"\\\r\n])*")|((?:\d+(?:\.\d*)?|\.\d+)(?![A-Za-z0-9_]))|([A-Za-z_][A-Za-z0-9_]*)|(\/\/=|\*\*|\/\/|[=!<>+\-*/%]=|[+\-*/%<>=()[\]{},:;.])/y
 const PY_PREFIX_RE = /^(?:|[fFrR]|[fF][rR]|[rR][fF])$/
@@ -123,7 +130,7 @@ function checkPy(src: string, defined: Set<string>, pows: { n: number }, depth: 
         if ((pows.n += 1) > 2 || exp?.kind !== 'num' || Number(exp.value) > 64 || tokens[j + 1]?.value === '**') { return false }
       } else if (tok.value === '.') {
         const attr = tokens[++i]
-        if (attr?.kind !== 'ident' || !PY_ATTRS.has(attr.value)) { return false }
+        if (attr?.kind !== 'ident' || !(PY_ATTRS.has(attr.value) || PY_MODULE_ATTRS.has(attr.value))) { return false }
       }
     } else if (tok.kind === 'fstr') {
       const exprs = extractFStringExprs(tok.value)
@@ -139,7 +146,44 @@ function checkPy(src: string, defined: Set<string>, pows: { n: number }, depth: 
   return stack.length === 0
 }
 
-export function isPurePythonCalculation(source: string): boolean {
+function isShadowed(folder: string | undefined): boolean {
+  try {
+    return folder === undefined || readdirSync(folder).some((name) => SHADOW_RE.test(name))
+  } catch {
+    return true
+  }
+}
+
+/** Takes the imports off the start of the code; null when one brings a name that is not on the list. */
+function takeImports(source: string, defined: Set<string>): { code: string; hasImport: boolean } | null {
+  // Models write this where a statement does not fit.
+  let code = source.replace(/__import__\((["'])(math|datetime)\1\)/g, (_all, _quote, name: string) => {
+    defined.add(name)
+    return name
+  })
+  let hasImport = code !== source
+  for (let found = IMPORT_RE.exec(code); found; found = IMPORT_RE.exec(code)) {
+    for (const item of (found[1] ?? found[2])!.split(',')) {
+      const [name = '', as, alias = name] = item.trim().split(/\s+/)
+      const isListed = found[1] !== undefined || PY_MODULE_ATTRS.has(name)
+      if (!isListed || !canBind(alias) || !/^[a-z]\w*$/i.test(alias) || (as !== undefined && as !== 'as')) {
+        return null
+      }
+      defined.add(alias)
+    }
+    code = code.slice(found[0].length)
+    hasImport = true
+  }
+  return { code, hasImport }
+}
+
+/** `folder` is where the command runs; without it nothing may be imported. */
+export function isPurePythonCalculation(source: string, folder?: string): boolean {
+  const defined = new Set<string>()
+  const taken = takeImports(source, defined)
+  if (!taken || (taken.hasImport && isShadowed(folder))) {
+    return false
+  }
   // A `python.bat` hands its words to cmd.exe once more, which reads these as the end of the command.
-  return !/[&|^]/.test(source) && checkPy(source, new Set(), { n: 0 }, 0)
+  return !/[&|^]/.test(source) && checkPy(taken.code, defined, { n: 0 }, 0)
 }

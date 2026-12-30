@@ -37,6 +37,17 @@ describe('a row of plain looks in one command', () => {
     expect(chainedReadsRedirectReason('cd src && dir', scope)).toContain('list_files for `dir`')
   })
 
+  it('names the way for sums, waits and files of its own that go, too', () => {
+    const reason = chainedReadsRedirectReason('python -c "print(12+7)" & echo --- & dir 2>nul & git status', scope)
+    expect(reason).toContain('`python -c "print(12+7)"`')
+    expect(reason).toContain('list_files for `dir`')
+    expect(reason).toContain('one at a time')
+    const home = { ...scope, launchDirectory: 'D:/files/.orca/bots/bot-1' }
+    expect(chainedReadsRedirectReason('del old.txt && git status', home)).toContain('delete_file, once per file, for `del old.txt`')
+    expect(chainedReadsRedirectReason('del old.txt && git push', home)).toBeNull()
+    expect(chainedReadsRedirectReason('del old.txt && git status', scope)).toBeNull()
+  })
+
   it('is answered the same way in a project chat, while a command that does something is asked for', () => {
     const decide = (command: string) =>
       classifyDirectToolPolicy('run_shell', { command }, {
