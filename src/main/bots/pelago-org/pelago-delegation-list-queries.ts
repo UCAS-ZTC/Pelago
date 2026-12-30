@@ -34,8 +34,10 @@ export function listDelegationRows(
   }
   const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : ''
   const cap = Math.max(1, Math.min(200, filter.limit ?? 80))
+  // One batch reads in the order it was handed out, also when its tasks were made within one millisecond.
+  const order = filter.batchId ? 'created_at ASC, rowid ASC' : 'updated_at DESC'
   return db
-    .prepare(`SELECT * FROM pelago_delegations ${where} ORDER BY updated_at DESC LIMIT ?`)
+    .prepare(`SELECT * FROM pelago_delegations ${where} ORDER BY ${order} LIMIT ?`)
     .all(...params, cap)
     .map(delegationRowToRecord)
 }
@@ -49,7 +51,7 @@ export function listBatchDelegationsRow(
     .prepare(
       `SELECT * FROM pelago_delegations
        WHERE batch_id = ? AND issuer_bot_id IS ? AND parent_delegation_id IS ?
-       ORDER BY created_at ASC`
+       ORDER BY created_at ASC, rowid ASC`
     )
     .all(scope.batchId, scope.issuerBotId, scope.parentDelegationId)
     .map(delegationRowToRecord)
