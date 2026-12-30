@@ -321,7 +321,8 @@
         "allRules": "All rules",
         "taskGone": "That scheduled task is no longer here. Choose another one in the rule.",
         "workflowGone": "That workflow is no longer here. Choose another one in the rule.",
-        "noChart": "That card has no chart yet. Ask an employee to add one, or choose another card in the rule."
+        "noChart": "That card has no chart yet. Ask an employee to add one, or choose another card in the rule.",
+        "emergencyStop": "Skipped because all automatic runs were stopped."
       },
       "lastError": "Last time it failed: {{reason}}",
       "target": {
@@ -639,7 +640,9 @@
         "exec.a2a_invoke": "Cross-Team A2A Delegation",
         "bot.private_memory.write": "Update Subordinate Private Memory",
         "bot.private_skill.write": "Update Subordinate Private Skill",
-        "automation.limits.update": "Relax Scheduled Task Limits"
+        "automation.limits.update": "Relax Scheduled Task Limits",
+        "automation.emergency_stop": "Stop All Automatic Runs",
+        "automation.emergency_resume": "Resume Automatic Runs"
       },
       "dispatchDialog": {
         "batchLabel": "Batch ID (optional)",
@@ -2521,7 +2524,9 @@
     },
     "chats": {
       "finishedTasksGroup": "Finished tasks ({{count}})",
-      "finishedTasksListAria": "Finished task chats"
+      "finishedTasksListAria": "Finished task chats",
+      "routineTaskGroup": "{{task}} ({{count}})",
+      "routineTaskGroupAria": "{{task}} runs"
     }
   },
   "browser": {
@@ -7628,6 +7633,8 @@
       "approvalDecide": "Answer an approval request",
       "undoFileChange": "Restore an earlier file",
       "runResult": "Report scheduled run outcome",
+      "runHistory": "Look at automatic run history",
+      "automationEmergencyStop": "Stop or resume automatic runs",
       "delegationAsk": "Ask a question on the task",
       "delegationAnswer": "Answer a task question",
       "delegationProgress": "Note task progress",
@@ -8141,7 +8148,9 @@
       "runCostCapExceeded": "Stopped because spending reached the per-run cap ({{spent}} of {{limit}}).",
       "runDurationCapExceeded": "Stopped because this run exceeded its {{minutes}}-minute limit.",
       "guardStateUnavailable": "Skipped because Pelago could not check this task’s pause status right now.",
-      "costLedgerUnavailable": "Skipped because Pelago could not check today’s spending right now."
+      "costLedgerUnavailable": "Skipped because Pelago could not check today’s spending right now.",
+      "emergencyStop": "Paused because all automatic runs were stopped.",
+      "emergencyStopUnreadable": "Paused because Pelago could not confirm whether automatic runs are stopped."
     },
     "outcome": {
       "achieved": "Employee says done",
@@ -8196,6 +8205,123 @@
       "dialogDescription": "“{{name}}” already has a run in progress. Starting another one now may repeat work or spend extra cost.",
       "cancel": "Cancel",
       "runAnyway": "Run another anyway"
+    },
+    "emergencyStop": {
+      "stopAllButton": "Stop all",
+      "resumeAction": "Resume",
+      "retryRead": "Retry",
+      "stopDialogTitle": "Stop all automatic runs?",
+      "stopDialogBody": "This stops scheduled tasks, event triggers, automatic workflows, scheduled briefings, and other background automation. Your own chats and tasks you hand off directly keep working, and each task keeps its own on/off setting.",
+      "alsoStopRunningLabel": "Also stop automatic runs currently in progress",
+      "stopConfirmAction": "Stop all",
+      "resumeDialogTitle": "Resume automatic runs?",
+      "resumeDialogBody": "Every task will return to its previous on/off state. Repeating schedules will wait for their next normal time and will not catch up missed runs.",
+      "heldCountSummary": "{{count}} items arrived while stopped ({{events}} events, {{once}} one-time reminders).",
+      "heldCountSummary_one": "{{count}} item arrived while stopped ({{events}} events, {{once}} one-time reminders).",
+      "heldChoiceHint": "Choose whether to catch them up one by one or skip them.",
+      "heldMoreCount": "+{{count}} more",
+      "resumeSkipHeld": "Skip them",
+      "resumeCatchUp": "Catch up one by one",
+      "replayingBanner": "Catching up held events and reminders one by one ({{count}} remaining)…",
+      "unreadableBannerTitle": "Automatic runs are stopped because the stop status could not be read",
+      "unreadableBannerFallback": "Pelago keeps automatic runs paused until the saved status can be read again.",
+      "stoppedBannerTitleWithTime": "All automatic runs stopped since {{time}}",
+      "stoppedBannerTitle": "All automatic runs are stopped",
+      "stoppedBannerHeldNote": "{{count}} held events or reminders are waiting for your decision when you resume.",
+      "stoppedBannerHeldNote_one": "{{count}} held event or reminder is waiting for your decision when you resume.",
+      "stoppedBannerBy": "Stopped by {{name}}.",
+      "stoppedBannerNote": "Your own chats and tasks you assign directly are unaffected.",
+      "stoppedReasonLine": "Reason: {{reason}}",
+      "stoppedToast": "All automatic runs are now stopped.",
+      "stopFailed": "Could not stop automatic runs.",
+      "resumedCatchUpToast": "Automatic runs resumed. Catching up {{count}} held items one by one.",
+      "resumedCatchUpToast_one": "Automatic runs resumed. Catching up {{count}} held item one by one.",
+      "resumedToast": "Automatic runs have resumed.",
+      "resumeFailed": "Could not resume automatic runs.",
+      "resumeNeedsHeldChoice": "{{count}} held events or one-time reminders are waiting ({{events}} events, {{once}} one-time reminders): {{list}}. Nothing was resumed yet — choose sequential (catch up one by one) or discard (skip them).",
+      "pendingHeldBanner": "{{count}} held events or reminders have not been caught up yet.",
+      "pendingHeldBanner_one": "{{count}} held event or reminder has not been caught up yet.",
+      "proposalCatchUpHeld": "Catch up {{count}} held items one by one",
+      "proposalSkipHeld": "Skip {{count}} held items",
+      "proposalEffectStopKeepRunning": "Stops all new scheduled tasks, event triggers, and automatic workflows. Automatic runs already in progress will finish.",
+      "proposalEffectStopAll": "Stops all scheduled tasks, event triggers, and automatic workflows, and stops automatic runs currently in progress.",
+      "proposalEffectResumeCatchUp": "Resumes automatic runs and catches up {{count}} held items one by one. Repeating schedules will not catch up missed runs.",
+      "proposalEffectResumeDiscard": "Resumes automatic runs and skips {{count}} held items. Repeating schedules will not catch up missed runs.",
+      "proposalEffectResumePlain": "Resumes automatic runs. Repeating schedules will wait for their next normal time and will not catch up missed runs."
+    },
+    "unifiedRuns": {
+      "kind": {
+        "scheduled": "Scheduled",
+        "event": "Event",
+        "workflow": "Workflow",
+        "delegation": "Delegated"
+      },
+      "outcome": {
+        "done": "Done",
+        "nothingToDo": "Nothing to do",
+        "needsOwner": "Needs you",
+        "failed": "Failed",
+        "running": "Running",
+        "unspecified": "Not reported",
+        "trial": "Trial run",
+        "stopped": "Stopped",
+        "skipped": "Did not run",
+        "waitingHandle": "Waiting on {{name}}",
+        "waitingReview": "Waiting on {{name}} to review"
+      },
+      "durationUnknown": "—",
+      "costUnknown": "Unknown",
+      "moreDeliverables": "+{{count}}",
+      "col": {
+        "what": "Item",
+        "who": "Employee",
+        "when": "Started",
+        "duration": "Duration",
+        "outcome": "Outcome",
+        "cost": "Cost",
+        "deliverables": "Files"
+      },
+      "someSourcesFailedTitle": "Some run records could not be loaded",
+      "someSourcesFailedBody": "Check the notice above to see which records could not be loaded.",
+      "noMatchingRuns": "No matching runs",
+      "noMatchingRunsHint": "Try clearing a filter or broadening the time range.",
+      "emptyDescription": "Scheduled tasks, event triggers, workflows, and delegated tasks appear here as they run.",
+      "loadMore": "Load more",
+      "time": {
+        "all": "All time",
+        "today": "Today",
+        "24h": "Last 24 hours",
+        "7d": "Last 7 days",
+        "30d": "Last 30 days"
+      },
+      "quickNeedsYou": "Needs you",
+      "quickFailed": "Failed",
+      "filter": {
+        "kind": "Type",
+        "allKinds": "All types",
+        "employee": "Employee",
+        "allEmployees": "All employees",
+        "outcome": "Outcome",
+        "allOutcomes": "All outcomes",
+        "time": "Time"
+      },
+      "clearFilters": "Clear",
+      "todayLabel": "Today",
+      "summaryTotal": "Total {{count}}",
+      "summaryDone": "Done {{count}}",
+      "summaryNeedsYou": "Needs you {{count}}",
+      "summaryFailed": "Failed {{count}}",
+      "summaryRunning": "Running {{count}}",
+      "partialFailureHeading": "Some run records could not be loaded (other records are still shown):",
+      "pausedReason": {
+        "gateEscalated": "A check did not pass and needs your decision.",
+        "humanApproval": "Waiting for your approval.",
+        "ownerPaused": "Paused by you.",
+        "interrupted": "Interrupted before finishing.",
+        "default": "Waiting for your decision."
+      },
+      "sourceLoadFailed": "Could not load {{source}} records; other records are still shown.",
+      "sourceLoadFailedDetails": "Technical details"
     },
     "multiSchedule": {
       "addAnotherTime": "Add another time",

@@ -268,6 +268,16 @@ export abstract class OrcaRuntimeWithAutomationApiOperations extends OrcaRuntime
     return this.automation.service?.replayDeferredEvents(automationId) ?? Promise.resolve(0)
   }
 
+  runOnceAutomationNow(automationId: string): Promise<AutomationRun | null> {
+    return this.automation.service?.runOnceNow(automationId) ?? Promise.resolve(null)
+  }
+
+  markAutomationDispatchResult(
+    result: Parameters<AutomationService['markDispatchResult']>[0]
+  ): Promise<AutomationRun | null> {
+    return this.automation.service?.markDispatchResult(result) ?? Promise.resolve(null)
+  }
+
   releaseFinishedAutomationRunTerminals(): Promise<number> {
     return this.automation.releaseFinishedRunTerminals()
   }

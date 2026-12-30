@@ -87,7 +87,7 @@ describe('pelago-org.sqlite v8 -> v9 migration & restart persistence', () => {
     const store = PelagoOrgStore.open(dbPath)
     let createdQuestionId: string
     try {
-      expect(PELAGO_ORG_SCHEMA_VERSION).toBe(10)
+      expect(PELAGO_ORG_SCHEMA_VERSION).toBeGreaterThanOrEqual(10)
       expect(store.isReadOnly).toBe(false)
 
       // Legacy v8 delegation row survived intact and is readable without errors.
@@ -257,12 +257,57 @@ describe('pelago-org.sqlite v8 -> v9 migration & restart persistence', () => {
     const verify = new SyncDatabase(dbPath)
     // Ensure migration helper is idempotent when invoked again.
     ensureDelegationQuestionMigrations(verify)
-    expect(verify.pragma('user_version', { simple: true })).toBe(10)
+    expect(verify.pragma('user_version', { simple: true })).toBe(PELAGO_ORG_SCHEMA_VERSION)
     expect(verify.pragma('foreign_key_check')).toEqual([])
     const delCols = (verify.pragma('table_info(pelago_delegations)') as { name: string }[]).map((c) => c.name)
     const qCols = (verify.pragma('table_info(pelago_delegation_questions)') as { name: string }[]).map((c) => c.name)
     expect(delCols).toContain('waiting_started_at')
     expect(qCols).toContain('answer_delivered_at')
+    verify.close()
+  })
+  it('migrates v10 to v11: questions stay, and stopping all automatic runs can be saved', () => {
+    const dbPath = join(dir, 'pelago-org-v10.sqlite')
+    const v10 = openWalDatabase({
+      path: dbPath,
+      schemaVersion: 10,
+      migrate: (conn) => {
+        conn.exec(PELAGO_ORG_SCHEMA)
+        conn.exec(PELAGO_DEPARTMENTS_SCHEMA)
+        ensurePelagoDelegationColumnMigrations(conn, 5)
+        ensureDelegationQuestionMigrations(conn)
+        ensureProposalMigrations(conn)
+        ensureDepartmentAndGroupMetaMigrations(conn)
+        ensureStandingPermissionMigrations(conn)
+        ensureAutomationGuardMigrations(conn)
+        ensureAutomationDeferredEventsMigration(conn)
+      }
+    })
+    v10
+      .prepare(
+        `INSERT INTO pelago_delegation_questions (
+          question_id, direction, source_kind, task_title, asker_bot_id, asker_session_id,
+          question_text, question_norm, status, current_target_bot_id, target_assigned_at,
+          created_at, updated_at
+        ) VALUES (?, 'upward', 'delegation', 'V10 task', 'dev', 'sess-dev', 'Which price?', 'which price', 'open', 'chief', 1000, 1000, 1000)`
+      )
+      .run('Q-v10open0000001')
+    const stopTable = "SELECT name FROM sqlite_master WHERE name = 'pelago_automation_emergency_stop'"
+    expect(v10.prepare(stopTable).get()).toBeUndefined()
+    v10.close()
+
+    const store = PelagoOrgStore.open(dbPath)
+    try {
+      expect(store.isReadOnly).toBe(false)
+      expect(store.getDelegationQuestion('Q-v10open0000001')?.status).toBe('open')
+      expect(store.readAutomationEmergencyStop().stopped).toBe(false)
+      store.writeAutomationEmergencyStop({ stopped: true, actorKind: 'owner' })
+      expect(store.readAutomationEmergencyStop().stopped).toBe(true)
+    } finally {
+      store.dispose()
+    }
+    const verify = new SyncDatabase(dbPath)
+    expect(verify.pragma('user_version', { simple: true })).toBe(PELAGO_ORG_SCHEMA_VERSION)
+    expect(verify.pragma('foreign_key_check')).toEqual([])
     verify.close()
   })
 })

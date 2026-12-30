@@ -29,6 +29,7 @@ export const PELAGO_ORG_OPS = [
   'findDelegationsForArtifact',
   'updateDelegation',
   'listDelegations',
+  'listDelegationsKeyset',
   'readBotDelegationChatStates',
   'listBatchDelegations',
   'claimBatchNotification',
@@ -83,7 +84,12 @@ export const PELAGO_ORG_OPS = [
   'closeOpenQuestionsForDelegation',
   'closeOpenQuestionsForPipelineRun',
   'closeOpenQuestionsForPipelineStep',
-  'listUndeliveredAnsweredQuestions'
+  'listUndeliveredAnsweredQuestions',
+  'readAutomationEmergencyStop',
+  'writeAutomationEmergencyStop',
+  'setAutomationEmergencyStopReplaying',
+  'listPendingDeferredEventsByReasonPrefix',
+  'markDeferredEventsReplayedByIds'
 ] as const satisfies readonly (keyof PelagoOrgStore)[]
 
 export type PelagoOrgOp = (typeof PELAGO_ORG_OPS)[number]

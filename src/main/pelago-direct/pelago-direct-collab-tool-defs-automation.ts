@@ -204,6 +204,9 @@ export function selectDirectCollabTools(
     if (name === 'company_overview') {
       return canSeeOverview
     }
+    if (name === 'automation_emergency_stop') {
+      return auth.role === 'chief'
+    }
     if (MANAGER_ONLY_COLLAB_TOOLS.has(name) && !canManageSubs) {
       return false
     }

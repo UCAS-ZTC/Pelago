@@ -5,6 +5,7 @@ import type {
 } from '../../shared/automations/automation-definition'
 import type { AutomationRun } from '../../shared/automations/history/automation-run'
 import type { PelagoOrgHost } from '../bots/pelago-org/pelago-org-host'
+import { onceClaimed } from '../../shared/automation-once'
 import type { Store } from '../persistence/loading-store/store'
 import {
   captureLegacyRunTarget,
@@ -81,6 +82,25 @@ export class AutomationServiceRunActions {
     // The saved pending row is the acknowledgement; the lane owns execution behind earlier launches.
     this.deps.launchInLane(automation, run, target, generation)
     return run
+  }
+
+  /** One overdue one-time reminder, unless something else already started it. */
+  runOnceNow(automationId: string): Promise<AutomationRun | null> {
+    const generation = this.deps.currentGeneration()
+    return this.deps.inLane(automationId, async () => {
+      const listed = this.deps.store.listAutomations().find((entry) => entry.id === automationId)
+      if (!listed?.enabled || onceClaimed(this.deps.store.listAutomationRuns(automationId))) {
+        return null
+      }
+      const automation = captureLegacyRunTarget(
+        this.deps.store,
+        listed,
+        this.deps.allowRemoteHostScheduling
+      )
+      const run = await this.deps.runs.createRun(automation, Date.now(), 'scheduled')
+      this.deps.launchInLane(automation, run, this.deps.resolveTarget(automation), generation)
+      return run
+    })
   }
 
   cancelActiveTrials(automationId: string): Promise<number> {

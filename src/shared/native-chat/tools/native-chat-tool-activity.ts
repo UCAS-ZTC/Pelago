@@ -97,6 +97,8 @@ const FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, string>> = {
   automation_create: 'Create Scheduled Task',
   automation_edit: 'Edit Scheduled Task',
   automation_trial_accept: 'Enable Trialed Task',
+  run_history: 'Run History',
+  automation_emergency_stop: 'Emergency Stop',
   delegation_action: 'Delegation Review',
   delegation_list: 'Delegations',
   approval_decide: 'Approval',

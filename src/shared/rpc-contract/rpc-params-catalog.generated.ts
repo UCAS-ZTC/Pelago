@@ -239,6 +239,11 @@ import {
   AutomationUpdate
 } from './automations/automation-params'
 import {
+  AutomationEmergencyStopGetParams,
+  AutomationEmergencyStopSetParams,
+  AutomationUnifiedRunsListParams
+} from './automations/automation-unified-runs-params'
+import {
   BotAvatarRead,
   BotAvatarUpload,
   BotSlackIconUpload,
@@ -1685,6 +1690,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'automation.cancelRun': AutomationRunCancel,
   'automation.create': AutomationCreate,
   'automation.delete': AutomationId,
+  'automation.emergencyStop.get': AutomationEmergencyStopGetParams,
+  'automation.emergencyStop.set': AutomationEmergencyStopSetParams,
   'automation.list': AutomationList,
   'automation.merge': AutomationMerge,
   'automation.mergeUndo': AutomationMergeUndo,
@@ -1697,6 +1704,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'automation.trial.accept': AutomationTrialAccept,
   'automation.trial.discard': AutomationTrialDiscard,
   'automation.trial.run': AutomationTrialRun,
+  'automation.unifiedRuns.list': AutomationUnifiedRunsListParams,
   'automation.update': AutomationUpdate,
   'bitbucket.connect': BitbucketConnectParams,
   'bitbucket.disconnect': null,

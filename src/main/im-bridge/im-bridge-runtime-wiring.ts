@@ -10,6 +10,7 @@ import { decideAndApplyPelagoProposal } from '../bots/pelago-org/pelago-proposal
 import { agentHookServer } from '../agent-hooks/server/agent-hook-server'
 import { resolveRuntimeImDirectTurnRoute } from './im-bridge-turn-route'
 import { retryRuntimePipelineGateWithNote } from './im-bridge-gate-retry'
+import { isRuntimeEmergencyStopped } from '../automations/emergency-stop/automation-emergency-stop-gate'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { ImBridgeApprovalSync } from './im-bridge-approval-sync'
 import { ImBridgeBriefingScheduler } from './im-bridge-briefing-scheduler'
@@ -268,6 +269,7 @@ export function createRuntimeImBridgeBriefingScheduler(args: {
       ),
     listEventRules: () => args.runtime().ztcEvents.engine.listRules(),
     getLocale: () => resolveRuntimeDigestLocale(args.runtime()),
+    isEmergencyStopped: () => isRuntimeEmergencyStopped(args.runtime()),
     buildExecutiveBriefing: async ({ period, now }) => {
       const rt = args.runtime()
       const [res, secrets] = await Promise.all([

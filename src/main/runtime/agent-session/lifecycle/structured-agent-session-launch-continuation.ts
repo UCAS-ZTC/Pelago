@@ -7,18 +7,16 @@ import { previousAgentSessionRuntimeStartedAt } from '../records/agent-session-r
 import { agentSessionRuntimeIncarnation } from '../records/agent-session-runtime-attribution'
 import type { AgentSessionRecordStore } from '../records/agent-session-record-store'
 import type { StructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-host'
-import {
-  listProviderRelaysAtLaunch,
-  providerRelayChatsIdleStoppedThisRun,
-  providerRelayRunLiveness
-} from '../../../provider-relay/app-provider-relays'
+import { providerRelayChatsIdleStoppedThisRun } from '../../../provider-relay/app-provider-relays'
 import { mapWithConcurrency } from '../../../../shared/concurrency/map-with-concurrency'
 import { isUnplannedAgentSessionOrcaStop } from '../../../../shared/agent-session/lifecycle/stopping/agent-session-orca-stop'
 import type { KeptAgentRebind } from '../../../native-chat/agent-session-wire/startup/structured-agent-session-kept-agent'
 import {
   continueHandedWorkOnlyAtLaunch,
+  listKeptRunningProviderRelays,
   onReservedPruningUpdateSnapshot,
-  prepareGlobalAutoResumeWithHandedWork,
+  resolveGlobalLaunchContinuationBatch,
+  resolveLaunchEmergencyStopSuppression,
   type HandedWorkLaunchContinuationDeps
 } from './structured-agent-session-launch-handed-work'
 
@@ -63,6 +61,10 @@ export type StructuredAgentSessionLaunchContinuationDeps = {
   rebindKeptAgent?: (sessionId: string) => Promise<KeptAgentRebind>
   /** Handed-over employee work auto-resumes on restart even when global resume-on-restart is off. */
   handedWork?: HandedWorkLaunchContinuationDeps
+  /** Fail-closed global emergency stop check: suppresses ONLY automatic-origin session resume after restart. */
+  isEmergencyStopped?: () => Promise<boolean>
+  /** Identifies sessions started by scheduled tasks, events, or automatic workflows; unknown returns false (owner). */
+  isAutomaticSession?: (sessionId: string) => Promise<boolean>
 }
 
 /** Reattaches are cheap (no agent starts), but a burst of them still shares the startup. */
@@ -164,6 +166,10 @@ async function continueColdChats(
   }
   const recordedSince = since ?? deps.startedAt
   try {
+    const suppressAutomatic = await resolveLaunchEmergencyStopSuppression(
+      deps.isEmergencyStopped,
+      deps.isAutomaticSession
+    )
     if (!deps.resumeWorkOnRestart()) {
       if (!deps.handedWork) {
         return { continued: new Set(), automatic: false, cutByLastRun: await cutByLastRun() }
@@ -173,7 +179,8 @@ async function continueColdChats(
         handedWork: deps.handedWork,
         owner: STRUCTURED_AGENT_SESSION_LAUNCH_CONTINUATION_OWNER,
         recordedSince,
-        onReserved
+        onReserved,
+        suppressSession: suppressAutomatic
       })
       return {
         continued: handed.continued,
@@ -181,13 +188,12 @@ async function continueColdChats(
         cutByLastRun: await cutByLastRun(handed.handedOff)
       }
     }
-    const prepared = deps.handedWork
-      ? await prepareGlobalAutoResumeWithHandedWork({
-          restartResume: deps.restartResume,
-          handedWork: deps.handedWork,
-          recordedSince
-        })
-      : null
+    const prepared = await resolveGlobalLaunchContinuationBatch({
+      restartResume: deps.restartResume,
+      handedWork: deps.handedWork,
+      recordedSince,
+      suppressSession: suppressAutomatic
+    })
     if (prepared && prepared.eligibleIds.length === 0) {
       return { continued: new Set(), automatic: true, cutByLastRun: await cutByLastRun() }
     }
@@ -232,12 +238,16 @@ async function continueColdChats(
 export function structuredAgentSessionLaunchContinuationDeps(
   host: StructuredAgentSessionHost | null,
   resumeWorkOnRestart: () => boolean,
-  handedWork?: HandedWorkLaunchContinuationDeps
+  handedWork?: HandedWorkLaunchContinuationDeps,
+  isEmergencyStopped?: () => Promise<boolean>,
+  isAutomaticSession?: (sessionId: string) => Promise<boolean>
 ): StructuredAgentSessionLaunchContinuationDeps | undefined {
   return host
     ? {
         restartResume: host.restartResume,
         store: host.deps.store,
+        ...(isEmergencyStopped ? { isEmergencyStopped } : {}),
+        ...(isAutomaticSession ? { isAutomaticSession } : {}),
         startedAt: Math.trunc(performance.timeOrigin),
         previousRunStartedAt: () =>
           previousAgentSessionRuntimeStartedAt(
@@ -246,18 +256,7 @@ export function structuredAgentSessionLaunchContinuationDeps(
           ),
         resumeWorkOnRestart,
         ...(handedWork ? { handedWork } : {}),
-        keptRunning: async () => {
-          await listProviderRelaysAtLaunch()
-          // Held chats whose run may still be going; each relayed run asks only its daemon start.
-          const held = host.deps.store.listHeldSessionIds()
-          const verdicts = await Promise.all(
-            held.map(async (sessionId) => {
-              const record = host.deps.store.getRecord(sessionId)
-              return record ? providerRelayRunLiveness(record) : 'gone'
-            })
-          )
-          return new Set(held.filter((_, index) => verdicts[index] !== 'gone'))
-        },
+        keptRunning: () => listKeptRunningProviderRelays(host.deps.store),
         finishedWhileDetached: providerRelayChatsIdleStoppedThisRun,
         rebindKeptAgent: host.mutations.rebindKeptAgent
       }

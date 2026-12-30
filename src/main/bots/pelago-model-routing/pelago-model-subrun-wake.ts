@@ -3,6 +3,8 @@
 import { createHash } from 'node:crypto'
 import { runKeyedSerializedOperation } from '../../../shared/concurrency/keyed-serialized-operations'
 import { fenceQuotedText, inlineUntrusted } from '../../../shared/quoted-text-fence'
+import { isRuntimeEmergencyStopped } from '../../automations/emergency-stop/automation-emergency-stop-gate'
+import { isAutomaticSessionOrigin } from '../../automations/emergency-stop/automation-emergency-stop-session-origin'
 import type { PelagoModelSubrunRecord } from '../../../shared/ztc-bots/pelago-model-subrun-types'
 import { MODEL_SUBRUN_UPDATE_SOURCE } from '../../../shared/ztc-bots/pelago-subrun-notice-text'
 import { chatIsIdle } from '../../external-conversations/external-conversation-chat'
@@ -242,6 +244,35 @@ export async function flushPendingModelSubrunWakesForSession(
   }
 }
 
+async function deliverSettledSubrunsList(
+  runtime: OrcaRuntimeService,
+  rows: readonly PelagoModelSubrunRecord[],
+  options: { restarted: boolean }
+): Promise<void> {
+  const batches = new Map<string, { callerSessionId: string; batchKey: string }>()
+  for (const row of rows) {
+    if (row.asyncMode && row.callerSessionId && row.batchKey) {
+      batches.set(row.batchKey, { callerSessionId: row.callerSessionId, batchKey: row.batchKey })
+    } else if (row.callerSessionId) {
+      await appendCallerSubrunNotice(
+        runtime,
+        row.callerSessionId,
+        `[Model subtask ${row.status}] ${row.runId} ${modelTagOf(row)}`,
+        row.summary ?? row.errorMessage ?? 'Interrupted by app restart.'
+      )
+      await markSubrunsDelivered([row.runId], 'none')
+    }
+  }
+  for (const { callerSessionId, batchKey } of batches.values()) {
+    await deliverOrWakeSettledSubrunBatch(runtime, callerSessionId, batchKey, {
+      allowInTurn: false,
+      restarted: options.restarted
+    }).catch((err: unknown) =>
+      console.warn('[pelago-models] restart subrun recovery wake failed:', err)
+    )
+  }
+}
+
 /** Marks orphaned `running` model subruns left behind by an app restart as `failed` and notifies their owners. */
 export async function reconcileModelSubrunsOnStartup(
   runtime: OrcaRuntimeService,
@@ -259,27 +290,27 @@ export async function reconcileModelSubrunsOnStartup(
   if (interrupted.length === 0) {
     return []
   }
-  const batches = new Map<string, { callerSessionId: string; batchKey: string }>()
+  const emergencyStopped = await isRuntimeEmergencyStopped(runtime)
+  const deliverable: PelagoModelSubrunRecord[] = []
   for (const row of interrupted) {
-    if (row.asyncMode && row.callerSessionId && row.batchKey) {
-      batches.set(row.batchKey, { callerSessionId: row.callerSessionId, batchKey: row.batchKey })
-    } else if (row.callerSessionId) {
-      await appendCallerSubrunNotice(
-        runtime,
-        row.callerSessionId,
-        `[Model subtask failed] ${row.runId} ${modelTagOf(row)}`,
-        row.errorMessage ?? 'Interrupted by app restart.'
-      )
-      await markSubrunsDelivered([row.runId], 'none')
+    if (emergencyStopped && (await isAutomaticSessionOrigin(runtime, row.callerSessionId))) {
+      continue
     }
+    deliverable.push(row)
   }
-  for (const { callerSessionId, batchKey } of batches.values()) {
-    await deliverOrWakeSettledSubrunBatch(runtime, callerSessionId, batchKey, {
-      allowInTurn: false,
-      restarted: true
-    }).catch((err: unknown) =>
-      console.warn('[pelago-models] restart subrun recovery wake failed:', err)
-    )
+  if (deliverable.length > 0) {
+    await deliverSettledSubrunsList(runtime, deliverable, { restarted: true })
   }
   return interrupted
+}
+
+/** Delivers any settled automatic-session model subruns that were held back during emergency stop. */
+export async function deliverHeldModelSubrunsOnResume(runtime: OrcaRuntimeService): Promise<number> {
+  const pending = await listSubrunRecords({ deliveryState: 'pending', limit: 100 }).catch(() => [])
+  const settled = pending.filter((row) => row.status !== 'running' && row.status !== 'canceled')
+  if (settled.length === 0) {
+    return 0
+  }
+  await deliverSettledSubrunsList(runtime, settled, { restarted: true })
+  return settled.length
 }

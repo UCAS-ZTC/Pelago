@@ -101,7 +101,9 @@ const DEFERRED_GUARD_SKIP_CODES = new Set([
   'botPausedToday',
   'dailyCostCapReached',
   'guardStateUnavailable',
-  'costLedgerUnavailable'
+  'costLedgerUnavailable',
+  'emergencyStop',
+  'emergencyStopUnreadable'
 ])
 
 export type CreateAutomationRunMeta = {

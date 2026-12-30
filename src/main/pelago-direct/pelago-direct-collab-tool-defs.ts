@@ -33,6 +33,10 @@ import {
   PELAGO_DIRECT_AUTOMATION_TOOLS,
   selectDirectCollabTools
 } from './pelago-direct-collab-tool-defs-automation'
+import {
+  PELAGO_DIRECT_RUNS_TOOL_NAMES,
+  PELAGO_DIRECT_RUNS_TOOLS
+} from './pelago-direct-collab-tool-defs-runs'
 export {
   isPelagoDirectA2aToolName,
   isPelagoDirectAutomationToolName,
@@ -49,7 +53,8 @@ export const PELAGO_DIRECT_COLLAB_TOOL_NAMES = [
   ...PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES,
   ...PELAGO_DIRECT_A2A_TOOL_NAMES,
   ...PELAGO_DIRECT_SUBORDINATE_TOOL_NAMES,
-  ...PELAGO_DIRECT_AUTOMATION_TOOL_NAMES
+  ...PELAGO_DIRECT_AUTOMATION_TOOL_NAMES,
+  ...PELAGO_DIRECT_RUNS_TOOL_NAMES
 ] as const
 
 export type PelagoDirectCollabToolName = (typeof PELAGO_DIRECT_COLLAB_TOOL_NAMES)[number]
@@ -218,7 +223,8 @@ export const PELAGO_DIRECT_COLLAB_TOOLS: readonly ModelFabricIrTool[] = [
   ...PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS,
   ...PELAGO_DIRECT_A2A_TOOLS,
   ...PELAGO_DIRECT_SUBORDINATE_TOOLS,
-  ...PELAGO_DIRECT_AUTOMATION_TOOLS
+  ...PELAGO_DIRECT_AUTOMATION_TOOLS,
+  ...PELAGO_DIRECT_RUNS_TOOLS
 ]
 
 /** Selects role- and mode-scoped native collaboration tools for a bot-home or workspace-bound persona session. */

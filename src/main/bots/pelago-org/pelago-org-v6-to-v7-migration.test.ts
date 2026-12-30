@@ -191,6 +191,132 @@ describe('pelago-org.sqlite v6 -> v7 migration & legacy record compatibility', (
     verify.close()
   })
 
+  it('migrates an authentic v8 pelago-org.sqlite to v10 adding pelago_automation_emergency_stop, replaying_held, and keyset delegation index', () => {
+    const dbPath = join(dir, 'pelago-org-v8.sqlite')
+    const v8 = openWalDatabase({
+      path: dbPath,
+      schemaVersion: 8,
+      migrate: (conn) => {
+        conn.exec(PELAGO_ORG_SCHEMA)
+        conn.exec(PELAGO_DEPARTMENTS_SCHEMA)
+        ensurePelagoDelegationColumnMigrations(conn, 5)
+        ensureProposalMigrations(conn)
+        ensureDepartmentAndGroupMetaMigrations(conn)
+        ensureStandingPermissionMigrations(conn)
+        conn.exec(`
+          CREATE TABLE IF NOT EXISTS pelago_automation_guards (
+            automation_id TEXT NOT NULL,
+            day_key TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            bot_id TEXT,
+            run_id TEXT,
+            session_id TEXT,
+            summary TEXT,
+            needs TEXT,
+            from_external_trigger INTEGER NOT NULL DEFAULT 0,
+            notified_at INTEGER,
+            resolved_at INTEGER,
+            resolved_by TEXT,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL,
+            PRIMARY KEY (automation_id, day_key, kind)
+          );
+          CREATE TABLE IF NOT EXISTS pelago_bot_daily_schedule_pauses (
+            bot_id TEXT NOT NULL,
+            day_key TEXT NOT NULL,
+            source_automation_id TEXT,
+            created_at INTEGER NOT NULL,
+            PRIMARY KEY (bot_id, day_key)
+          );
+          CREATE TABLE IF NOT EXISTS pelago_automation_deferred_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            automation_id TEXT NOT NULL,
+            event_key TEXT NOT NULL,
+            event_json TEXT NOT NULL,
+            reason TEXT NOT NULL,
+            enqueued_at INTEGER NOT NULL,
+            replayed_at INTEGER
+          );
+        `)
+      }
+    })
+    v8.prepare(
+      `INSERT INTO pelago_delegations (delegation_id, assignee_bot_id, assignee_session_id, title, body, status, last_activity_at, created_at, updated_at)
+       VALUES ('D-v8-1', 'bot-1', 'sess-v8', 'V8 delegation', 'body', 'accepted', 1700000001000, 1700000000000, 1700000001000)`
+    ).run()
+    v8.close()
+
+    const store = PelagoOrgStore.open(dbPath)
+    try {
+      expect(store.readAutomationEmergencyStop().stopped).toBe(false)
+      const saved = store.writeAutomationEmergencyStop({
+        stopped: true,
+        actorKind: 'owner',
+        reason: 'Upgrade smoke'
+      })
+      expect(saved.stopped).toBe(true)
+      const rows = store.listDelegationsKeyset({ limit: 10 })
+      expect(rows.map((r) => r.delegationId)).toContain('D-v8-1')
+    } finally {
+      store.dispose()
+    }
+
+    const verify = new SyncDatabase(dbPath)
+    expect(verify.pragma('user_version', { simple: true })).toBe(PELAGO_ORG_SCHEMA_VERSION)
+    expect(verify.pragma('foreign_key_check')).toEqual([])
+    verify.close()
+  })
+
+  it('migrates an authentic v9 pelago-org.sqlite to v10 adding replaying_held column without losing emergency stop row', () => {
+    const dbPath = join(dir, 'pelago-org-v9.sqlite')
+    const v9 = openWalDatabase({
+      path: dbPath,
+      schemaVersion: 9,
+      migrate: (conn) => {
+        conn.exec(PELAGO_ORG_SCHEMA)
+        conn.exec(PELAGO_DEPARTMENTS_SCHEMA)
+        ensurePelagoDelegationColumnMigrations(conn, 5)
+        ensureProposalMigrations(conn)
+        ensureDepartmentAndGroupMetaMigrations(conn)
+        ensureStandingPermissionMigrations(conn)
+        conn.exec(`
+          CREATE TABLE IF NOT EXISTS pelago_automation_emergency_stop (
+            singleton_id INTEGER PRIMARY KEY CHECK (singleton_id = 1),
+            stopped INTEGER NOT NULL DEFAULT 0,
+            stopped_at INTEGER,
+            stopped_by_kind TEXT,
+            stopped_by_bot_id TEXT,
+            stopped_by_name TEXT,
+            reason TEXT,
+            resumed_at INTEGER,
+            updated_at INTEGER NOT NULL
+          );
+        `)
+      }
+    })
+    v9.prepare(
+      'INSERT INTO pelago_automation_emergency_stop (singleton_id, stopped, stopped_at, reason, updated_at) VALUES (1, 1, 1700000000000, ?, 1700000000000)'
+    ).run('Legacy v9 stop')
+    v9.close()
+
+    const store = PelagoOrgStore.open(dbPath)
+    try {
+      const state = store.readAutomationEmergencyStop()
+      expect(state.stopped).toBe(true)
+      expect(state.reason).toBe('Legacy v9 stop')
+      expect(state.replayingHeld).toBe(false)
+      store.writeAutomationEmergencyStop({ stopped: false, actorKind: 'owner', replayingHeld: true })
+      expect(store.readAutomationEmergencyStop().replayingHeld).toBe(true)
+    } finally {
+      store.dispose()
+    }
+
+    const verify = new SyncDatabase(dbPath)
+    expect(verify.pragma('user_version', { simple: true })).toBe(PELAGO_ORG_SCHEMA_VERSION)
+    expect(verify.pragma('foreign_key_check')).toEqual([])
+    verify.close()
+  })
+
   it('keeps legacy Automation & AutomationRun records without outcome/limits safe and readable', () => {
     const legacyAutomation = { preventOverlap: undefined }
     expect(isAutomationOverlapPrevented(legacyAutomation)).toBe(true)

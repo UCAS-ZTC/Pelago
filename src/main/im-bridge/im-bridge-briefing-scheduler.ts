@@ -6,6 +6,7 @@ import {
   formatMorningBriefingTitle, loadDeliveredBriefingDates, localDateKey,
   saveDeliveredBriefingDates, subscribedBriefingChannels, type BriefingDigestDataDeps
 } from './im-bridge-briefing-format'
+import { markMissedImBriefingSlots } from './im-bridge-briefing-resume'
 import type { ImBridgeBriefingDateStore } from './im-bridge-durable-adapters'
 
 export { computeDailyBriefingSlot }
@@ -24,6 +25,7 @@ export type ImBridgeBriefingSchedulerDeps = BriefingDigestDataDeps & {
   getLocale?: () => 'en' | 'zh' | 'zh-Hant'
   now?: () => number
   retryDelaysMs?: readonly number[]
+  isEmergencyStopped?: () => Promise<boolean>
 }
 
 export class ImBridgeBriefingScheduler {
@@ -108,6 +110,7 @@ export class ImBridgeBriefingScheduler {
     period: 'daily' | 'weekly'; dateKey: string; weekKey?: string; locale: 'en' | 'zh' | 'zh-Hant'; imMarkdown: string
   }): Promise<void> {
     if (this.disposed || !event.imMarkdown.trim()) { return }
+    if (this.deps.isEmergencyStopped && (await this.deps.isEmergencyStopped().catch(() => true))) { return }
     await this.hydrateDeliveredState()
     const config = await this.deps.readConfig().catch(() => this.activeConfig)
     if (!config || this.disposed) { return }
@@ -126,6 +129,18 @@ export class ImBridgeBriefingScheduler {
         this.deliveredWeekByChannel.set(channel, weekKey); await this.deps.dateStore?.saveWeekly?.(this.deliveredWeekByChannel)
       }
     })
+  }
+
+  /** Marks today's missed IM briefing slots on resume so stopped-window briefings do not burst retroactively. */
+  async skipMissedBriefingsOnResume(now = this.currentTime()): Promise<void> {
+    if (this.disposed) { return }
+    await this.hydrateDeliveredState()
+    const config = await this.deps.readConfig().catch(() => this.activeConfig)
+    if (!config || this.disposed) { return }
+    if (markMissedImBriefingSlots({ config, now, deliveredDateByChannel: this.deliveredDateByChannel, retryStateByChannel: this.retryStateByChannel })) {
+      await this.persistDeliveredState().catch(() => undefined)
+    }
+    if (!this.running) { this.armNextTimer() }
   }
 
   private clearTimer(): void {
@@ -244,6 +259,9 @@ export class ImBridgeBriefingScheduler {
       const todayKey = localDateKey(now)
       const dueTargets = targets.filter((t) => this.isTargetDueNow(t.channel, t.briefingTime, now))
       if (dueTargets.length === 0) {
+        return
+      }
+      if (this.deps.isEmergencyStopped && (await this.deps.isEmergencyStopped().catch(() => true))) {
         return
       }
       const locale = this.deps.getLocale?.() ?? 'en'

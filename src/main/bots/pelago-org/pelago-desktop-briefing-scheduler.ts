@@ -8,6 +8,7 @@ import {
   type PelagoDesktopBriefingStatusResponse
 } from '../../../shared/ztc-bots/pelago-operating-digest-schedule'
 import type { PelagoOperatingDigestSchedule } from '../../../shared/ztc-bots/ztc-shared-defaults-schema'
+import { isRuntimeEmergencyStopped } from '../../automations/emergency-stop/automation-emergency-stop-gate'
 import { subscribeSystemPowerLifecycle } from '../../power/system-power-lifecycle'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { readZtcSharedDefaults } from '../ztc-shared/ztc-shared-defaults-and-skills'
@@ -46,6 +47,7 @@ export type DesktopBriefingSchedulerDeps = {
   stateFilePath?: string
   now?: () => number
   onScheduledDigest?: (event: ScheduledBriefingHandoffEvent) => Promise<void>
+  isEmergencyStopped?: () => Promise<boolean>
 }
 
 export class PelagoDesktopBriefingScheduler {
@@ -150,16 +152,19 @@ export class PelagoDesktopBriefingScheduler {
       })
       const runtime = this.deps.runtime()
       const locale = resolveHostDigestLocale(runtime)
+      const emergencyStopped = this.deps.isEmergencyStopped
+        ? await this.deps.isEmergencyStopped().catch(() => true)
+        : false
 
-      if (evalRes.dailyDue && now >= this.dailyErrorRetryAt && !this.disposed) {
+      if (!emergencyStopped && evalRes.dailyDue && now >= this.dailyErrorRetryAt && !this.disposed) {
         await this.runScheduledPeriod('daily', schedule, state, statePath, evalRes.todayKey, evalRes.weekKey, locale, now)
       }
-      if (evalRes.weeklyDue && now >= this.weeklyErrorRetryAt && !this.disposed) {
+      if (!emergencyStopped && evalRes.weeklyDue && now >= this.weeklyErrorRetryAt && !this.disposed) {
         await this.runScheduledPeriod('weekly', schedule, state, statePath, evalRes.todayKey, evalRes.weekKey, locale, now)
       }
 
       let nextMemoryAt: number | null = null
-      if (!this.disposed && defaults?.combatMemoryAutoEnabled !== false) {
+      if (!emergencyStopped && !this.disposed && defaults?.combatMemoryAutoEnabled !== false) {
         const mem = await maybeRunAdaptiveCombatMemoryConsolidation(runtime, { now }).catch(() => null)
         if (mem?.nextCheckAt && mem.nextCheckAt > now) { nextMemoryAt = mem.nextCheckAt }
       }
@@ -234,6 +239,31 @@ export class PelagoDesktopBriefingScheduler {
     }
   }
 
+  /** Advances briefing watermarks past missed slots during an emergency stop so resuming does not catch them up. */
+  async skipMissedOnResume(now = this.currentTime()): Promise<void> {
+    if (this.disposed) { return }
+    const defaults = await readZtcSharedDefaults().catch(() => null)
+    const schedule = normalizeOperatingDigestSchedule(defaults?.operatingDigestSchedule)
+    const statePath = this.statePath()
+    const state = this.mergeStateWithWatermark(await readDesktopBriefingState(statePath))
+    const evalRes = evaluateDesktopBriefingDue({ schedule, state, now })
+    let changed = false
+    if (evalRes.dailyDue) {
+      state.lastDailyDateKey = evalRes.todayKey
+      this.memWatermark.dailyKey = evalRes.todayKey
+      changed = true
+    }
+    if (evalRes.weeklyDue) {
+      state.lastWeeklyIsoKey = evalRes.weekKey
+      this.memWatermark.weeklyKey = evalRes.weekKey
+      changed = true
+    }
+    if (changed) {
+      await writeDesktopBriefingState(state, statePath).catch(() => undefined)
+    }
+    this.syncFromDefaults()
+  }
+
   private clearTimer(): void {
     if (this.timer) { clearTimeout(this.timer); this.timer = null }
   }
@@ -258,6 +288,7 @@ export function createRuntimePelagoDesktopBriefing(
 ): PelagoDesktopBriefingScheduler {
   return new PelagoDesktopBriefingScheduler({
     runtime: () => runtime,
+    isEmergencyStopped: () => isRuntimeEmergencyStopped(runtime),
     onScheduledDigest: async (event) => {
       await runtime.imBridge?.deliverSharedScheduledBriefing?.(event)
     }

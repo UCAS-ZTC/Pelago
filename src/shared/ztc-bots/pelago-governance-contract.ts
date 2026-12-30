@@ -55,6 +55,8 @@ export const PELAGO_GOVERNANCE_ACTIONS = [
   'im.outbound_file_blocked',
   'company_tool.save',
   'automation.limits.update',
+  'automation.emergency_stop',
+  'automation.emergency_resume',
   'approval.matter_request',
   ...PELAGO_EXECUTION_GOVERNANCE_ACTIONS
 ] as const

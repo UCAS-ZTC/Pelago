@@ -64,9 +64,11 @@ import * as standingQ from './pelago-standing-permission-queries'
 import * as autoGuardQ from './pelago-automation-guard-queries'
 import * as deferredEventsQ from './pelago-automation-deferred-events-queries'
 import * as questionQ from './pelago-delegation-question-queries'
+import * as emergencyStopQ from './pelago-automation-emergency-stop-queries'
+import { listDelegationsKeysetRows, type PelagoDelegationsKeysetFilter } from './pelago-delegation-keyset-queries'
 import { runPelagoOrgMigrations } from './pelago-org-migrations'
 
-export const PELAGO_ORG_SCHEMA_VERSION = 10
+export const PELAGO_ORG_SCHEMA_VERSION = 11
 export const PELAGO_ORG_WRITE_FLOOR = 5
 
 const ORG_PRUNE_EVERY_WRITES = 100
@@ -142,7 +144,7 @@ export class PelagoOrgStore {
   }
 
   listAudits(limit = 50): PelagoGovernanceAuditRecord[] {
-    return this.db.prepare('SELECT * FROM pelago_governance_audit ORDER BY created_at DESC LIMIT ?').all(Math.max(1, Math.min(200, limit))).map(auditRowToRecord)
+    return this.db.prepare('SELECT * FROM pelago_governance_audit ORDER BY created_at DESC, rowid DESC LIMIT ?').all(Math.max(1, Math.min(200, limit))).map(auditRowToRecord)
   }
 
   /** The latest file changes one employee made, newest first. */
@@ -220,6 +222,7 @@ export class PelagoOrgStore {
     return updated
   })
   listDelegations = (filter: { botId?: string; batchId?: string; parentDelegationId?: string; activeOnly?: boolean; limit?: number } = {}) => listDelegationRows(this.db, filter)
+  listDelegationsKeyset = (filter: PelagoDelegationsKeysetFilter = {}) => listDelegationsKeysetRows(this.db, filter)
   readBotDelegationChatStates = (botId: string): BotDelegationChatStates => readBotDelegationChatStatesRow(this.db, botId)
   listBatchDelegations = (scope: { batchId: string; issuerBotId: string | null; parentDelegationId: string | null }) => listBatchDelegationsRow(this.db, scope)
   claimBatchNotification = (scope: { batchId: string; issuerBotId: string | null; parentDelegationId: string | null; now?: number; delegationIds?: readonly string[] }) => this.write(() => claimBatchNotificationRow(this.db, scope))
@@ -298,4 +301,13 @@ export class PelagoOrgStore {
     this.write(() => questionQ.closeOpenQuestionsForPipelineStepRow(this.db, pipelineRunId, pipelineStepId, status, closeReason, now))
   listUndeliveredAnsweredQuestions = (botId?: string) =>
     questionQ.listUndeliveredAnsweredQuestionsRow(this.db, botId)
+  readAutomationEmergencyStop = () => emergencyStopQ.readAutomationEmergencyStopRow(this.db)
+  writeAutomationEmergencyStop = (input: emergencyStopQ.WriteEmergencyStopRowInput, now = Date.now()) =>
+    this.write(() => emergencyStopQ.writeAutomationEmergencyStopRow(this.db, input, now))
+  setAutomationEmergencyStopReplaying = (replaying: boolean, now = Date.now()) =>
+    this.write(() => emergencyStopQ.setAutomationEmergencyStopReplayingRow(this.db, replaying, now))
+  listPendingDeferredEventsByReasonPrefix = (reasonPrefix: string) =>
+    emergencyStopQ.listPendingDeferredEventsByReasonPrefixRow(this.db, reasonPrefix)
+  markDeferredEventsReplayedByIds = (ids: readonly number[], now = Date.now()) =>
+    this.write(() => emergencyStopQ.markDeferredEventsReplayedByIdsRow(this.db, ids, now))
 }

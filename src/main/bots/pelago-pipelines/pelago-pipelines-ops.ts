@@ -27,6 +27,7 @@ export const PELAGO_PIPELINES_OPS = [
   'getRun',
   'listRuns',
   'listRunsPage',
+  'listRunsKeyset',
   'readApprovalDeadlines',
   'countActiveRuns',
   'listRecoverableRuns',

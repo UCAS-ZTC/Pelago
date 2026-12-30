@@ -2,8 +2,6 @@ import { useBots } from '@/lib/bot-catalog'
 import React, { useMemo, useRef } from 'react'
 import { RailPage } from '@/components/rail-page/RailPage'
 import { RailPageHeader, RailPageRefreshButton } from '@/components/rail-page/RailPageHeader'
-import { useAppStore } from '@/store/index'
-import { resolveAutomationRunTarget } from './runs/automation-run-open-target'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { AutomationsPageEditorDialog } from './AutomationsPageEditorDialog'
@@ -29,8 +27,10 @@ import { useAutomationsListChrome } from './use-automations-list-chrome'
 import { useAutomationsPageRouting } from './use-automations-page-routing'
 import { formatAutomationRunLabel } from './runs/automation-run-identity-label'
 import { automationRowHostLabel } from './listing/automation-list-host'
-import { RunsScopeNote } from './overview/RunsScopeNote'
 import { automaticWorkCount, useAutomaticWork } from './overview/use-automatic-work'
+import { AutomationEmergencyStopBanner } from './emergency-stop/AutomationEmergencyStopBanner'
+import { AutomationEmergencyStopHeaderButton } from './emergency-stop/AutomationEmergencyStopHeaderButton'
+import { useAutomationEmergencyStop } from './emergency-stop/use-automation-emergency-stop'
 
 export function AutomationsPageSurface({
   controller
@@ -46,7 +46,6 @@ export function AutomationsPageSurface({
     local,
     list,
     destination,
-    runsDashboard,
     setup,
     runPage,
     presentation,
@@ -142,6 +141,13 @@ export function AutomationsPageSurface({
     />
   )
   const work = useAutomaticWork(relativeNow)
+  const emergencyStop = useAutomationEmergencyStop()
+  const pageNotice = (
+    <>
+      <AutomationEmergencyStopBanner controller={emergencyStop} className="mt-3" />
+      {ownerNotice}
+    </>
+  )
   const { label, count, tabs } = useAutomationsListChrome(controller, automaticWorkCount(work))
   const header = (actions?: React.ReactNode): React.ReactNode => (
     <RailPageHeader title={label} count={count} actions={actions} />
@@ -176,37 +182,28 @@ export function AutomationsPageSurface({
       return (
         <>
           {header(
-            <RailPageRefreshButton
-              label={t(
-                'auto.components.automations.AutomationRunsDashboard.refresh',
-                'Refresh runs'
-              )}
-              busy={runsDashboard.loading}
-              onRefresh={() => setRunHistoryReloadToken((token) => token + 1)}
-            />
+            <>
+              <AutomationEmergencyStopHeaderButton controller={emergencyStop} />
+              <RailPageRefreshButton
+                label={t(
+                  'auto.components.automations.AutomationRunsDashboard.refresh',
+                  'Refresh runs'
+                )}
+                busy={false}
+                onRefresh={() => {
+                  setRunHistoryReloadToken((token) => token + 1)
+                  void emergencyStop.refresh()
+                }}
+              />
+            </>
           )}
           <AutomationRunsDashboardSurface
             tabs={tabs('runs')}
-            notice={
-              <>
-                {ownerNotice}
-                <RunsScopeNote />
-              </>
-            }
+            notice={pageNotice}
+            bots={bots}
             rows={list.listedRows}
-            entries={runsDashboard.entries}
-            failures={runsDashboard.failures}
-            loading={runsDashboard.loading}
-            hasMore={runsDashboard.hasMore}
-            onLoadMore={runsDashboard.loadMore}
-            now={relativeNow}
-            worktreeForRun={(entry) =>
-              resolveAutomationRunTarget(
-                useAppStore.getState(),
-                entry.run,
-                destination.automationAuthorityForRow(entry.row)
-              ).worktree
-            }
+            hostLabelById={presentation.hostLabelById}
+            reloadToken={local.runHistoryReloadToken}
             setPageView={setPageView}
             selectAutomationRow={list.selectAutomationRow}
             setPendingAutomationRunNavigation={setPendingAutomationRunNavigation}
@@ -368,9 +365,10 @@ export function AutomationsPageSurface({
         title={label}
         count={count}
         tabs={tabs('automations')}
-        notice={ownerNotice}
+        notice={pageNotice}
         controller={controller}
         work={work}
+        emergencyStop={emergencyStop}
         onOpenDetail={() => setIsDetailOpen(true)}
       />
     )

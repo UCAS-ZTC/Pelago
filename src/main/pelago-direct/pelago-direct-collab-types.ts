@@ -16,6 +16,10 @@ import type { PelagoPipelineRunControl } from '../bots/pelago-pipelines/pelago-p
 import type { WorkflowDraftAnswer } from '../bots/pelago-pipelines/pelago-workflow-draft-answer'
 import type { CreateCollabPipelineInput } from './pelago-direct-collab-pipeline-create-args'
 import type { RecordCollabAutomationRunResultInput } from './pelago-direct-collab-tool-defs-automation'
+import type {
+  GetCollabRunHistoryInput,
+  SetCollabEmergencyStopInput
+} from './pelago-direct-collab-tool-defs-runs'
 import type { PelagoDirectExtraCollabServices } from './pelago-direct-collab-services-extra'
 
 export type PelagoDirectCollabCaller = {
@@ -43,6 +47,14 @@ export type PelagoDirectCollabServices = PelagoDirectExtraCollabServices & {
   recordAutomationRunResult?: (
     caller: PelagoDirectCollabCaller,
     input: RecordCollabAutomationRunResultInput
+  ) => Promise<Record<string, unknown>>
+  getRunHistory?: (
+    caller: PelagoDirectCollabCaller,
+    input: GetCollabRunHistoryInput
+  ) => Promise<Record<string, unknown>>
+  setAutomationEmergencyStop?: (
+    caller: PelagoDirectCollabCaller,
+    input: SetCollabEmergencyStopInput
   ) => Promise<Record<string, unknown>>
   executeOwnerPipelineSlashCommand?: (input: {
     sessionId: string

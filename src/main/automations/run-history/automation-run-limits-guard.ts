@@ -139,6 +139,22 @@ export async function evaluateScheduledAutomationGuards(input: {
   const dayKey = automationDayKey(automation.timezone, now)
   const bot = automation.bot ? ports?.findBot?.(automation.bot.botId) ?? null : null
 
+  // 0. Global emergency stop (fail-closed: unreadable state is treated as stopped).
+  if (ports?.pelagoOrg?.automationGuards?.readEmergencyStop) {
+    let stopState
+    try {
+      stopState = await ports.pelagoOrg.automationGuards.readEmergencyStop()
+    } catch {
+      return automationRunFailure('emergencyStopUnreadable')
+    }
+    if (stopState.unreadable) {
+      return automationRunFailure('emergencyStopUnreadable')
+    }
+    if (stopState.stopped) {
+      return automationRunFailure('emergencyStop')
+    }
+  }
+
   // 1. Overlap prevention (default ON) applies ONLY to scheduled triggers (never event or one-shot).
   if (trigger === 'scheduled' && isAutomationOverlapPrevented(automation)) {
     const live = await findLiveActiveAutomationRun({

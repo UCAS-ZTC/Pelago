@@ -38,6 +38,8 @@ export type PelagoPrCiSupervisorOptions = {
   isFixRunning?: (record: PelagoPrTrackRecord) => boolean | Promise<boolean>
   notifyFounder?: (event: PelagoPrEscalationEvent) => void | Promise<void>
   onStateChange?: (event: PelagoPrStateChangeEvent) => void | Promise<void>
+  /** Fail-closed global emergency stop gate; skips polling/auto-fix while stopped. */
+  isEmergencyStopped?: () => Promise<boolean>
 }
 
 /** Deterministic PR lifecycle supervisor using self-rescheduling backoff timers (zero setInterval). */
@@ -53,6 +55,7 @@ export class PelagoPrCiSupervisor {
   private readonly isFixRunning?: PelagoPrCiSupervisorOptions['isFixRunning']
   private readonly notifyFounder?: PelagoPrCiSupervisorOptions['notifyFounder']
   private readonly onStateChange?: PelagoPrCiSupervisorOptions['onStateChange']
+  private readonly isEmergencyStopped?: PelagoPrCiSupervisorOptions['isEmergencyStopped']
 
   private readonly records = new Map<string, PelagoPrTrackRecord>()
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -71,6 +74,7 @@ export class PelagoPrCiSupervisor {
     this.isFixRunning = options.isFixRunning
     this.notifyFounder = options.notifyFounder
     this.onStateChange = options.onStateChange
+    this.isEmergencyStopped = options.isEmergencyStopped
     this.canSpendFn =
       options.canSpend ??
       (async ({ record }) => {
@@ -179,6 +183,10 @@ export class PelagoPrCiSupervisor {
     const current = this.records.get(id)
     if (!current || current.lifecycleState === 'settled' || current.lifecycleState === 'escalated') {
       return current ?? null
+    }
+    if (this.isEmergencyStopped && (await this.isEmergencyStopped().catch(() => true))) {
+      this.scheduleNextPoll(current)
+      return current
     }
     const prRef = validateGhPrRef(current.prUrl || String(current.prNumber ?? current.branch ?? ''))
     if (!prRef) {

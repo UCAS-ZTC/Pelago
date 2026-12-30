@@ -7,6 +7,7 @@ export type ShowOneRequest = { id: string | null }
 
 export const showWorkflowRequest = createPendingRequest<ShowOneRequest>()
 export const showEventRuleRequest = createPendingRequest<ShowOneRequest>()
+export const showEventTraceRequest = createPendingRequest<{ correlationId: string }>()
 
 export function openWorkflow(id: string | null): void {
   showWorkflowRequest.request({ id })
@@ -15,5 +16,10 @@ export function openWorkflow(id: string | null): void {
 
 export function openEventRule(id: string | null): void {
   showEventRuleRequest.request({ id })
+  useAppStore.getState().openZtcDashboardPage('events')
+}
+
+export function openEventTrace(correlationId: string): void {
+  showEventTraceRequest.request({ correlationId })
   useAppStore.getState().openZtcDashboardPage('events')
 }

@@ -101,6 +101,8 @@ const CATEGORY_BY_ROW_WORD = new Map<string, NativeChatToolCategory>([
   ['automation_create', 'todoList'],
   ['automation_edit', 'todoList'],
   ['automation_trial_accept', 'todoList'],
+  ['run_history', 'listFiles'],
+  ['automation_emergency_stop', 'todoList'],
   ['delegation_action', 'todoList'],
   ['delegation_list', 'listFiles'],
   ['approval_decide', 'todoList'],

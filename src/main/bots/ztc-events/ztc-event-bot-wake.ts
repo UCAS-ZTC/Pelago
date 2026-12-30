@@ -10,6 +10,13 @@ import {
   resolveTaskRouteForBot
 } from '../pelago-model-routing/pelago-auto-routing'
 
+export type ZtcEventBotWakeOutcome = {
+  summary: string
+  botId: string
+  sessionId: string
+  target: 'chat' | 'new_chat'
+}
+
 export async function wakeBotFromZtcEvent(
   runtime: OrcaRuntimeService,
   input: {
@@ -18,7 +25,7 @@ export async function wakeBotFromZtcEvent(
     target: 'chat' | 'new_chat'
     event: ZtcEventEnvelope
   }
-): Promise<string> {
+): Promise<ZtcEventBotWakeOutcome> {
   const departments = await runtime.pelagoOrg.listDepartments()
   const bot = resolveDynamicOrgBotTarget(
     runtime.bots.list(),
@@ -57,6 +64,7 @@ export async function wakeBotFromZtcEvent(
     }
     const sessionId = await startBotSession(runtime, effectiveBot, {
       sessionId: preSessionId,
+      background: true,
       ...(routed?.applied && routed.modelFabric !== undefined
         ? { modelFabric: routed.modelFabric }
         : {}),
@@ -69,7 +77,12 @@ export async function wakeBotFromZtcEvent(
     if (sessionId !== preSessionId && routed?.applied) {
       rememberFoundingSessionTurnRouting(sessionId, effectiveBot.agent, routed.routingHint)
     }
-    return `Started chat ${sessionId} for bot ${bot.name}`
+    return {
+      summary: `Started chat ${sessionId} for bot ${bot.name}`,
+      botId: bot.id,
+      sessionId,
+      target: 'new_chat'
+    }
   }
   const delivered = await runtimeBotChats(runtime).sendToChat(
     bot.id,
@@ -83,5 +96,10 @@ export async function wakeBotFromZtcEvent(
         }
       : undefined
   )
-  return `Sent to ${bot.name} chat (${delivered.sessionId})`
+  return {
+    summary: `Sent to ${bot.name} chat (${delivered.sessionId})`,
+    botId: bot.id,
+    sessionId: delivered.sessionId,
+    target: 'chat'
+  }
 }

@@ -282,6 +282,14 @@ const SAMPLES: Readonly<Record<string, ParitySample>> = {
     nativeArgs: { id: '591ad773-d174-49d6-834b-23b3e5df396b' },
     cliCommand: () =>
       'pelago automations trial-accept 591ad773-d174-49d6-834b-23b3e5df396b --json'
+  },
+  run_history: {
+    nativeArgs: { time_range: 'today', limit: 20 },
+    cliCommand: () => 'pelago bot runs --range today --limit 20 --json'
+  },
+  automation_emergency_stop: {
+    nativeArgs: { action: 'status' },
+    cliCommand: () => 'pelago bot emergency-stop --action status --json'
   }
 }
 

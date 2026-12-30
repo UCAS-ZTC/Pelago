@@ -48,4 +48,6 @@ export type BotTidyUpRunnerDeps = {
   isNightlyTickDue?: (now: number) => boolean
   /** Optional nightly hook for company/department combat memory consolidation. */
   onNightlyTick?: () => void
+  /** Fail-closed global emergency stop check: skips scheduled tidy-up & nightly consolidation while stopped. */
+  isEmergencyStopped?: () => Promise<boolean>
 }

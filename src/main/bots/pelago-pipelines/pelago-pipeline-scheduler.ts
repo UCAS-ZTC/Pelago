@@ -2,6 +2,10 @@
 // Supports optional bounded wake/restart catch-up (`catchUpWindowMinutes`) with persisted deduplication.
 import type { PelagoPipelineDefinition } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import {
+  fireScheduledPipelineSlot,
+  skipMissedPipelineSchedulesOnResume
+} from './pelago-pipeline-scheduler-resume'
+import {
   MAX_TIMER_SLICE_MS,
   PELAGO_MAX_SCHEDULED_PIPELINES,
   STATE_READ_RETRY_DELAY_MS,
@@ -30,6 +34,8 @@ export type PelagoPipelineSchedulerDeps = {
   recordSkippedSlot?: (pipelineId: string, dueSlot: number) => Promise<unknown>
   checkApprovalTimeouts?: () => Promise<{ expiredCount: number; nextTimeoutAt: number | null }>
   stateStore?: PelagoPipelineCronStateStore
+  /** True when the global automation emergency stop is active (or unreadable — fail closed). */
+  isEmergencyStopped?: () => Promise<boolean>
   now?: () => number
 }
 
@@ -137,36 +143,20 @@ export class PelagoPipelineScheduler {
     this.timer.unref?.()
   }
 
-  private async firePipelineIfAllowed(
-    def: PelagoPipelineDefinition,
-    dueSlot: number
-  ): Promise<void> {
-    const prevSlot = this.lastFiredSlotByPipeline.get(def.pipelineId)
-    if (prevSlot !== undefined && dueSlot <= prevSlot) {
-      return
-    }
-    const skipIfRunning = def.schedule?.skipIfRunning !== false
-    try {
-      const runningCount = skipIfRunning ? await this.deps.countActiveRuns(def.pipelineId) : 0
-      if (this.disposed) {
-        return
-      }
-      this.lastFiredSlotByPipeline.set(def.pipelineId, dueSlot)
-      await (runningCount === 0
-        ? this.deps.startScheduledRun(def, dueSlot)
-        : this.deps.recordSkippedSlot?.(def.pipelineId, dueSlot))
-      await this.persistSlots()
-    } catch (error) {
-      if (prevSlot === undefined) {
-        this.lastFiredSlotByPipeline.delete(def.pipelineId)
-      } else {
-        this.lastFiredSlotByPipeline.set(def.pipelineId, prevSlot)
-      }
-      if (!this.disposed && !isNonRetryableScheduleError(error) && (def.schedule?.catchUpWindowMinutes ?? 0) > 0) {
-        this.pendingColdCatchUp.add(def.pipelineId)
-      }
-      console.warn(`[pelago-pipelines] scheduled trigger failed for "${def.pipelineId}":`, error)
-    }
+  private firePipelineIfAllowed(def: PelagoPipelineDefinition, dueSlot: number): Promise<void> {
+    return fireScheduledPipelineSlot({
+      def,
+      dueSlot,
+      isEmergencyStopped: this.deps.isEmergencyStopped,
+      isDisposed: () => this.disposed,
+      lastFiredSlotByPipeline: this.lastFiredSlotByPipeline,
+      pendingColdCatchUp: this.pendingColdCatchUp,
+      countActiveRuns: (id) => this.deps.countActiveRuns(id),
+      startScheduledRun: (d, s) => this.deps.startScheduledRun(d, s),
+      recordSkippedSlot: this.deps.recordSkippedSlot,
+      persistSlots: () => this.persistSlots(),
+      isNonRetryableError: isNonRetryableScheduleError
+    })
   }
 
   private async syncOnce(): Promise<void> {
@@ -310,6 +300,24 @@ export class PelagoPipelineScheduler {
     if (earliestNextTs !== null && !this.disposed) {
       this.armTimerAt(earliestNextTs - this.now())
     }
+  }
+
+  /** Advances repeating schedule checkpoints past `now` on resume so paused-window slots do not catch up. */
+  async skipMissedOnResume(now = this.now()): Promise<void> {
+    if (this.disposed) {
+      return
+    }
+    await skipMissedPipelineSchedulesOnResume({
+      now,
+      ensureStateLoaded: () => this.ensureStateLoaded(),
+      listEnabledDefinitions: () => this.deps.listEnabledDefinitions(),
+      tryComputeNextRun,
+      lastFiredSlotByPipeline: this.lastFiredSlotByPipeline,
+      armedByPipeline: this.armedByPipeline,
+      pendingColdCatchUp: this.pendingColdCatchUp,
+      persistSlots: () => this.persistSlots()
+    })
+    void this.sync()
   }
 
   dispose(): void {

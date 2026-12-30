@@ -219,6 +219,38 @@ export async function applyApprovedPelagoProposal(
       auditTargetId = applied.auditTargetId
       break
     }
+    case 'automation.emergency_stop':
+    case 'automation.emergency_resume': {
+      const { executeAutomationEmergencyStop } = await import(
+        '../../automations/emergency-stop/automation-emergency-stop-service'
+      )
+      const stopped = proposal.action === 'automation.emergency_stop'
+      const resumeHeldMode =
+        payload.resumeHeldMode === 'sequential' || payload.resumeHeldMode === 'discard'
+          ? payload.resumeHeldMode
+          : undefined
+      const res = await executeAutomationEmergencyStop(
+        runtime,
+        {
+          actorKind: 'bot',
+          actorBotId: proposal.actorBotId,
+          actorName: proposal.actorBotName,
+          authorizedByBotId: proposal.approverBotId ?? null,
+          delegationId: proposal.delegationId
+        },
+        {
+          stopped,
+          stopRunning: payload.stopRunning !== false,
+          resumeHeldMode,
+          reason: typeof payload.reason === 'string' ? payload.reason : (proposal.reason ?? undefined)
+        }
+      )
+      if (!res.ok) {
+        throw new InvalidArgumentError(res.message)
+      }
+      // `executeAutomationEmergencyStop` already recorded the audit row with before/after snapshots.
+      return (await runtime.pelagoOrg.listAudits(1))[0] ?? null
+    }
     case 'approval.matter_request': {
       const applied = await applyApprovedMatterRequest(runtime, proposal)
       beforeJson = applied.beforeJson

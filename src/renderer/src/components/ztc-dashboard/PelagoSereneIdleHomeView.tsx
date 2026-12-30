@@ -17,6 +17,7 @@ export function PelagoSereneIdleHomeView({
   bots,
   waitingForModelCount,
   unfinishedWork,
+  emergencyStopBanner,
   chiefBot,
   orgState,
   showOverview,
@@ -37,6 +38,7 @@ export function PelagoSereneIdleHomeView({
   bots: readonly Bot[]
   waitingForModelCount: number
   unfinishedWork: { count: number; notice: React.JSX.Element }
+  emergencyStopBanner?: React.ReactNode
   chiefBot: Bot | null
   orgState: PelagoOrgStateSnapshot | null
   showOverview: boolean
@@ -75,6 +77,7 @@ export function PelagoSereneIdleHomeView({
         waitingCount={waitingForModelCount}
         onConnect={onConnectModel ?? onOpenModelRegistry}
       />
+      {emergencyStopBanner}
       {unfinishedWork.notice}
       <PelagoAskChiefBar
         key={`chief:${hostId}`}

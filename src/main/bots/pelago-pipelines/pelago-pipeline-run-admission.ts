@@ -38,6 +38,16 @@ export async function admitPelagoPipelineRun(params: {
   if (!def.enabled && input.triggerKind !== 'eval_replay' && input.triggerKind !== 'owner') {
     throw new Error(`Pipeline "${def.name}" is disabled.`)
   }
+  if (
+    input.triggerKind === 'schedule' ||
+    input.triggerKind === 'event' ||
+    input.triggerKind === 'a2a'
+  ) {
+    const emergencyStopped = await deps.isEmergencyStopped?.().catch(() => true)
+    if (emergencyStopped) {
+      throw new Error('All automatic runs are currently stopped.')
+    }
+  }
   const canInheritDefaultWs =
     input.provenance === 'owner' && input.actsForOwner && input.triggerKind !== 'a2a'
   const effectiveWorktreeId =

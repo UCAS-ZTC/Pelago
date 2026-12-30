@@ -2,8 +2,12 @@
 // last ask and send it `--chat <id>`.
 import { isBotAgent, type Bot } from '../../../../shared/bot-types'
 import type { BotChatRow } from '../../../../shared/bots/bot-chat-row'
-import type { AgentSessionConversationView } from '../../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
-import type { BotRosterEntry } from '../../../../shared/bot-roster'
+import {
+  botChatRecordEmpty,
+  botChatRecordRow,
+  botChatsSummary
+} from './bots-chats-projection'
+export { botChatRecordEmpty, botChatRecordRow, botChatsSummary }
 import { botOfHomeWorkspace } from '../../../../shared/bots/bot-homes'
 import { BotChatOpen, BotChats, BotChatsSeen } from '../../../../shared/rpc-contract/bots-params'
 import { BOT_CHATS_MERGE_CONTEXT_METHOD } from './pelago-bot-chat-merge-method'
@@ -19,7 +23,6 @@ import {
 import { createCanonicalOrcaSessionResolver } from '../../orchestration/addressing/session-lineage/canonical-orca-session-id'
 import type { OrchestrationDb } from '../../orchestration/db/orchestration-db'
 import {
-  clearedInto,
   readAgentSessionRecordStore,
   type AgentSessionRecordReader
 } from '../../orchestration/addressing/session-lineage/structured-session-lineage'
@@ -38,6 +41,7 @@ import {
   type BotBackgroundRuns
 } from '../../../bots/bot-background-run-records'
 import { annotateBotChatRowsWithFinishedTasks, type RuntimeFinishedTaskSources } from '../../../bots/bot-finished-task-state'
+import { annotateBotChatRowsWithRoutineRuns } from '../../../bots/bot-routine-run-rows'
 
 const BOT_CHATS_METHOD = defineMethod({
   name: 'bots.chats',
@@ -161,7 +165,20 @@ export async function readBotChats(
     runtime.lookAround
   )
   const visible = all ? rows : rows.filter((row) => !row.closed)
-  return annotateBotChatRowsWithFinishedTasks(runtime, bot, store, visible, now)
+  const withFinished = await annotateBotChatRowsWithFinishedTasks(
+    runtime,
+    bot,
+    store,
+    visible,
+    now
+  )
+  return annotateBotChatRowsWithRoutineRuns(
+    runtime as Partial<OrcaRuntimeService>,
+    bot,
+    store,
+    withFinished,
+    now
+  )
 }
 
 /** One of a bot's chats that takes mail, by the id `orca bot chats` prints, with the session running
@@ -226,50 +243,6 @@ export function botChatTakingMailNow(
     return null
   }
   return { title: live.conversationName ?? null, sessionId: live.sessionId }
-}
-
-/** `bot list`'s count of a bot's chats, naming the asking one when it is among them. */
-export function botChatsSummary(
-  chats: readonly BotChatRow[]
-): NonNullable<BotRosterEntry['chats']> {
-  const self = chats.find((chat) => chat.self)
-  return {
-    count: chats.length,
-    home: chats.some((chat) => chat.home),
-    ...(self ? { current: { home: self.home, title: self.title } } : {})
-  }
-}
-
-/** No turn and no provider session: older chats with history predate `lastTurn` but have a session. */
-export function botChatRecordEmpty(record: AgentSessionConversationView): boolean {
-  return (
-    !record.lastTurn &&
-    record.providerHandleChain.length === 0 &&
-    !record.conversationName &&
-    !record.forkedFrom
-  )
-}
-
-/** A record's row as the bot's chat list shows it, listed by its lineage's root; null for a record
- *  that is not an Orca chat or was cleared into a successor. Whether it takes mail is the caller's. */
-export function botChatRecordRow(
-  record: AgentSessionConversationView,
-  rootOf: (id: string) => string,
-  homeRoot: string | null
-): Omit<BotChatRow, 'self' | 'closed'> | null {
-  if (!isOrcaSessionId(record.sessionId) || clearedInto(record) !== null) {
-    return null
-  }
-  const id = rootOf(record.sessionId)
-  const turn = record.lastTurn
-  return {
-    id,
-    title: record.conversationName ?? null,
-    lastActivityAt: turn?.at ?? record.updatedAt,
-    lastAsked: turn?.prompt ?? null,
-    lastSaid: turn?.reply ?? null,
-    home: id === homeRoot
-  }
 }
 
 export function listBotChats(

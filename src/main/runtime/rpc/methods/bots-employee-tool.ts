@@ -29,7 +29,8 @@ export const BOT_EMPLOYEE_TOOL_METHOD = defineMethod({
     }
     const isLookAround = runtime.lookAround.botOfLook(verifiedSessionId) !== null
     const isLookAroundAllowedTool =
-      isLookAround && (params.tool === 'company_overview' || params.tool === 'read_file')
+      isLookAround &&
+      (params.tool === 'company_overview' || params.tool === 'run_history' || params.tool === 'read_file')
     const turnFor = isLookAroundAllowedTool
       ? 'owner'
       : await botTurnFor(runtime, verifiedSessionId, { verifiedSessionId })

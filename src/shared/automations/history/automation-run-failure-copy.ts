@@ -64,7 +64,11 @@ export const AUTOMATION_RUN_FAILURE_COPY = {
   guardStateUnavailable:
     'Skipped because Pelago could not check this task\u2019s pause status right now.',
   costLedgerUnavailable:
-    'Skipped because Pelago could not check today\u2019s spending right now.'
+    'Skipped because Pelago could not check today\u2019s spending right now.',
+  emergencyStop:
+    'Paused because all automatic runs were stopped.',
+  emergencyStopUnreadable:
+    'Paused because Pelago could not confirm whether automatic runs are stopped.'
 } as const
 
 export type AutomationRunFailureCode = keyof typeof AUTOMATION_RUN_FAILURE_COPY

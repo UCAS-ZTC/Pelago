@@ -115,6 +115,10 @@ export async function runOnceDue(
       await ctx.once?.expire(automation)
       return null
     }
+    // Overdue one-shot reminders held from an emergency stop must only fire one by one through sequential replay.
+    if (ctx.isOnceHeldForSequentialReplay && (await ctx.isOnceHeldForSequentialReplay(automation.id))) {
+      return null
+    }
     const target = ctx.resolveTarget(automation)
     const refusal = await ctx.describeRefusal(target)
     // A refused deadline run claims nothing, so the next tick tries again.
@@ -124,8 +128,16 @@ export async function runOnceDue(
     if (!refusal && ctx.checkScheduledGuards) {
       // Overlap & needs_owner do not apply to one-shot tasks; bot pause / daily cap postpone by +1 day
       // instead of writing a final skipped_unavailable row that would delete the reminder.
+      // Global emergency stop holds the reminder untouched and records it in deferred events for resume.
       const guardFailure = await ctx.checkScheduledGuards(automation, now, undefined, 'once')
       if (guardFailure) {
+        if (
+          guardFailure.errorCode === 'emergencyStop' ||
+          guardFailure.errorCode === 'emergencyStopUnreadable'
+        ) {
+          await ctx.enqueueDeferredOnce?.(automation, dueAt)
+          return null
+        }
         if (
           (guardFailure.errorCode === 'botPausedToday' ||
             guardFailure.errorCode === 'dailyCostCapReached') &&

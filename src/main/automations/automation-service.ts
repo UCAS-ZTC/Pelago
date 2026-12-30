@@ -35,9 +35,9 @@ import type { AutomationServiceOptions } from './automation-service-options'
 import {
   type AutomationServiceLimitsAdapter,
   commitAutomationDispatchResult,
-  dispatchAutomationRequest,
-  executeAutomationDuePass
+  dispatchAutomationRequest
 } from './automation-service-limits-adapter'
+import { runGuardedAutomationDuePass } from './emergency-stop/automation-stop-aware-due-pass'
 import {
   buildServiceTriggerRunContext,
   launchAutomationRunInLane
@@ -159,6 +159,10 @@ export class AutomationService {
     return this.runActions.runNow(automationId, options)
   }
 
+  runOnceNow(automationId: string): Promise<AutomationRun | null> {
+    return this.runActions.runOnceNow(automationId)
+  }
+
   /** Runs one pre-launch trial without enabling the schedule or altering live recurring runs. */
   runTrial(automationId: string, options?: { trialKind?: 'new' | 'edit' }): Promise<AutomationRun> {
     return this.runActions.runTrial(automationId, options)
@@ -239,20 +243,21 @@ export class AutomationService {
       if (this.availableLauncher()) {
         this.completionWatcher?.markTerminalSurfaceReady()
       }
-      const catchUp = this.restartCatchUp
-      this.restartCatchUp = null
-      await executeAutomationDuePass({
+      await runGuardedAutomationDuePass({
         store: this.store,
         allowRemoteHostScheduling: this.allowRemoteHostScheduling,
-        catchUp,
+        isEmergencyStopped: () => this.limits.isEmergencyStopped(),
+        takeRestartCatchUp: () => {
+          const pending = this.restartCatchUp
+          this.restartCatchUp = null
+          return pending
+        },
         ctx: this.triggerRunContext(this.wakeGate.takeDelayMs(now, this.tickMs)),
         now,
         isActive: () => !this.stopped && generation === this.dispatchGeneration,
-        alert: (automation) => this.onRunNotLaunched?.(automation)
+        alert: (automation) => this.onRunNotLaunched?.(automation),
+        replayDeferredEvents: () => this.replayDeferredEvents()
       })
-      if (!this.stopped && generation === this.dispatchGeneration) {
-        await this.replayDeferredEvents().catch(() => 0)
-      }
     }).catch((error: unknown) => console.error('[automations] scheduler pass failed', error))
   }
 

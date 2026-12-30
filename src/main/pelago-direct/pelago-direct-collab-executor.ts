@@ -19,6 +19,7 @@ import {
 } from './pelago-direct-collab-executor-dev'
 import { parseManagerAnswer } from './pelago-direct-collab-approval-args'
 import { executeDirectAutomationCollabTool } from './pelago-direct-collab-tool-defs-automation'
+import { executeDirectRunsCollabTool, READY_TEXT_TOOLS } from './pelago-direct-collab-tool-defs-runs'
 import { executeDirectExtraCollabTool } from './pelago-direct-collab-executor-extra'
 import { executeDirectDelegationQuestionTool } from './pelago-direct-collab-question-ops'
 import { type addCompanyToolFor, executeDirectCompanyCollabTool } from './pelago-direct-collab-company-tool'
@@ -261,6 +262,10 @@ export async function executeDirectCollabTool(
       case 'automation_trial_accept':
         result = await executeDirectAutomationCollabTool(name, args, caller, ctx.services)
         break
+      case 'run_history':
+      case 'automation_emergency_stop':
+        result = await executeDirectRunsCollabTool(name, args, caller, ctx.services)
+        break
       case 'a2a_list_peers':
       case 'a2a_delegate': {
         const extraOut = await executeDirectExtraCollabTool(name, args, caller, {
@@ -276,10 +281,7 @@ export async function executeDirectCollabTool(
         break
       }
     }
-    if (
-      (name === 'pipeline_create' || name === 'company_tool_add' || name === 'company_overview' || name === 'approval_request') &&
-      typeof result.text === 'string'
-    ) {
+    if (READY_TEXT_TOOLS.has(name) && typeof result.text === 'string') {
       return { text: scrub(result.text), isError: false }
     }
     return {

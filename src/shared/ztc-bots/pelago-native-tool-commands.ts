@@ -61,5 +61,7 @@ export const PELAGO_NATIVE_TOOL_COMMANDS: Readonly<Record<string, string>> = {
   run_result: 'bot run-result',
   automation_create: 'automations create',
   automation_edit: 'automations edit',
-  automation_trial_accept: 'automations trial-accept'
+  automation_trial_accept: 'automations trial-accept',
+  run_history: 'bot runs',
+  automation_emergency_stop: 'bot emergency-stop'
 }

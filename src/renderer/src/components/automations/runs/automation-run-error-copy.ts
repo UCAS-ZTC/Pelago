@@ -171,7 +171,11 @@ const COPY: Record<
   guardStateUnavailable: () =>
     translate('automations.runFailures.guardStateUnavailable', EN.guardStateUnavailable),
   costLedgerUnavailable: () =>
-    translate('automations.runFailures.costLedgerUnavailable', EN.costLedgerUnavailable)
+    translate('automations.runFailures.costLedgerUnavailable', EN.costLedgerUnavailable),
+  emergencyStop: () =>
+    translate('automations.runFailures.emergencyStop', EN.emergencyStop),
+  emergencyStopUnreadable: () =>
+    translate('automations.runFailures.emergencyStopUnreadable', EN.emergencyStopUnreadable)
 }
 
 function withSeconds(

@@ -1,6 +1,7 @@
 // Live runtime lifecycle service wiring PelagoPrCiSupervisor into bot deliveries, cancellations, and shutdown.
 import type { PelagoCodeDeliverySummary } from '../../../shared/ztc-bots/pelago-code-delivery-contract'
 import { PR_CHECK_FIX_SOURCE } from '../../../shared/ztc-bots/pelago-work-notice'
+import { isRuntimeEmergencyStopped } from '../../automations/emergency-stop/automation-emergency-stop-gate'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { runtimeBotChats } from '../bot-chat-session'
@@ -44,6 +45,7 @@ export class PelagoPrCiRuntimeService {
     supervisorOptions?: Partial<PelagoPrCiSupervisorOptions>
   ) {
     this.supervisor = new PelagoPrCiSupervisor({
+      isEmergencyStopped: () => isRuntimeEmergencyStopped(this.readRuntime()),
       resolveBot: (botId) => this.readRuntime().bots.list().find((b) => b.id === botId) ?? null,
       listAllBots: () => this.readRuntime().bots.list(),
       listDepartments: () => this.readRuntime().pelagoOrg.listDepartments(),

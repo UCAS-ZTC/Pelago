@@ -3,6 +3,11 @@
 import { AGENT_SESSION_RESTART_AUTO_CONTINUATION_NOTE } from '../../../../shared/agent-session/lifecycle/stopping/agent-session-restart-continuation'
 import type { StructuredAgentSessionRestartResume } from '../../../native-chat/agent-session-wire/recovery/structured-agent-session-restart-resume-contract'
 import type { StructuredAgentSessionResumeCandidate } from '../../../native-chat/agent-session-wire/recovery/structured-agent-session-restart-resume-set'
+import type { AgentSessionRecordStore } from '../records/agent-session-record-store'
+import {
+  listProviderRelaysAtLaunch,
+  providerRelayRunLiveness
+} from '../../../provider-relay/app-provider-relays'
 
 export const HANDED_WORK_LAUNCH_CONCURRENCY = 2
 
@@ -35,8 +40,9 @@ export async function continueHandedWorkOnlyAtLaunch(input: {
   owner: string
   recordedSince: number
   onReserved: (rows: StructuredAgentSessionResumeCandidate[]) => void
+  suppressSession?: (sessionId: string) => Promise<boolean>
 }): Promise<HandedWorkLaunchResult> {
-  const { restartResume, handedWork, owner, recordedSince, onReserved } = input
+  const { restartResume, handedWork, owner, recordedSince, onReserved, suppressSession } = input
   await handedWork.waitUntilReady()
   const fresh = (await restartResume.list()).filter(
     (candidate) => candidate.recordedAt >= recordedSince
@@ -44,7 +50,14 @@ export async function continueHandedWorkOnlyAtLaunch(input: {
   if (fresh.length === 0) {
     return { continued: new Set(), handedOff: new Set() }
   }
-  const { workKeys } = await handedWork.classify(fresh)
+  const { workKeys: rawWorkKeys } = await handedWork.classify(fresh)
+  const workKeys = new Map<string, string>()
+  for (const [sessionId, key] of rawWorkKeys) {
+    if (suppressSession && (await suppressSession(sessionId).catch(() => false))) {
+      continue
+    }
+    workKeys.set(sessionId, key)
+  }
   if (workKeys.size === 0) {
     return { continued: new Set(), handedOff: new Set() }
   }
@@ -91,6 +104,7 @@ export async function prepareGlobalAutoResumeWithHandedWork(input: {
   restartResume: Pick<StructuredAgentSessionRestartResume, 'list'>
   handedWork: HandedWorkLaunchContinuationDeps
   recordedSince: number
+  suppressSession?: (sessionId: string) => Promise<boolean>
 }): Promise<{
   eligibleIds: string[]
   workKeys: ReadonlyMap<string, string>
@@ -104,15 +118,104 @@ export async function prepareGlobalAutoResumeWithHandedWork(input: {
     return { eligibleIds: [], workKeys: new Map(), continuedNote: () => undefined }
   }
   const { workKeys, blocked } = await input.handedWork.classify(fresh)
-  const eligibleIds = fresh
-    .filter((candidate) => !blocked.has(candidate.sessionId))
-    .map((candidate) => candidate.sessionId)
+  const eligibleIds: string[] = []
+  for (const candidate of fresh) {
+    if (blocked.has(candidate.sessionId)) {
+      continue
+    }
+    if (input.suppressSession && (await input.suppressSession(candidate.sessionId).catch(() => false))) {
+      continue
+    }
+    eligibleIds.push(candidate.sessionId)
+  }
   return {
     eligibleIds,
     workKeys,
     continuedNote: (sessionId) =>
       workKeys.has(sessionId) ? AGENT_SESSION_RESTART_AUTO_CONTINUATION_NOTE : undefined
   }
+}
+
+/** Resolves a per-session suppression predicate when global emergency stop is active. */
+export async function resolveLaunchEmergencyStopSuppression(
+  isEmergencyStopped?: () => Promise<boolean>,
+  isAutomaticSession?: (sessionId: string) => Promise<boolean>
+): Promise<((sessionId: string) => Promise<boolean>) | undefined> {
+  const emergencyStopped = isEmergencyStopped
+    ? await isEmergencyStopped().catch(() => true)
+    : false
+  if (!emergencyStopped) {
+    return undefined
+  }
+  return async (sessionId: string): Promise<boolean> =>
+    isAutomaticSession ? isAutomaticSession(sessionId).catch(() => false) : false
+}
+
+/** Prepares eligible restart continuation IDs for global auto-resume, respecting handed-work and emergency-stop guards. */
+export async function resolveGlobalLaunchContinuationBatch(input: {
+  restartResume: Pick<StructuredAgentSessionRestartResume, 'list'>
+  handedWork?: HandedWorkLaunchContinuationDeps
+  recordedSince: number
+  suppressSession?: (sessionId: string) => Promise<boolean>
+}): Promise<{
+  eligibleIds: string[]
+  workKeys: ReadonlyMap<string, string>
+  continuedNote: (sessionId: string) => string | undefined
+} | null> {
+  if (input.handedWork) {
+    return prepareGlobalAutoResumeWithHandedWork({
+      restartResume: input.restartResume,
+      handedWork: input.handedWork,
+      recordedSince: input.recordedSince,
+      suppressSession: input.suppressSession
+    })
+  }
+  if (input.suppressSession) {
+    return filterCandidatesByEmergencyStop(
+      input.restartResume,
+      input.recordedSince,
+      input.suppressSession
+    )
+  }
+  return null
+}
+
+/** Filters restart offers during emergency stop when handed-work classifier is not configured. */
+export async function filterCandidatesByEmergencyStop(
+  restartResume: Pick<StructuredAgentSessionRestartResume, 'list'>,
+  recordedSince: number,
+  suppressSession: (sessionId: string) => Promise<boolean>
+): Promise<{
+  eligibleIds: string[]
+  workKeys: ReadonlyMap<string, string>
+  continuedNote: (sessionId: string) => string | undefined
+}> {
+  const fresh = (await restartResume.list()).filter(
+    (candidate) => candidate.recordedAt >= recordedSince
+  )
+  const eligibleIds: string[] = []
+  for (const candidate of fresh) {
+    if (!(await suppressSession(candidate.sessionId).catch(() => false))) {
+      eligibleIds.push(candidate.sessionId)
+    }
+  }
+  return { eligibleIds, workKeys: new Map(), continuedNote: () => undefined }
+}
+
+/** Lists held sessions whose daemon-relayed provider agent is still alive at launch. */
+export async function listKeptRunningProviderRelays(
+  store: Pick<AgentSessionRecordStore, 'listHeldSessionIds' | 'getRecord'>
+): Promise<ReadonlySet<string>> {
+  await listProviderRelaysAtLaunch()
+  // Held chats whose run may still be going; each relayed run asks only its daemon start.
+  const held = store.listHeldSessionIds()
+  const verdicts = await Promise.all(
+    held.map(async (sessionId) => {
+      const record = store.getRecord(sessionId)
+      return record ? providerRelayRunLiveness(record) : 'gone'
+    })
+  )
+  return new Set(held.filter((_, index) => verdicts[index] !== 'gone'))
 }
 
 /** Prunes reserved sessions from the update-recovery snapshot before resolving `launch.taken`. */

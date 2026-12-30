@@ -38,6 +38,8 @@ function isPrivilegedGovernanceMutationForBrowser(request: PelagoGovernanceReque
     case 'pipeline.gate_approval':
     case 'company_tool.save':
     case 'automation.limits.update':
+    case 'automation.emergency_stop':
+    case 'automation.emergency_resume':
     case 'approval.matter_request':
     case 'bot.org.assign':
     case 'bot.configure':

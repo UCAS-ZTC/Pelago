@@ -1,7 +1,9 @@
 // Host-level facade for per-day automation guards persisted in pelago-org.sqlite.
+import type { AutomationEmergencyStopState } from '../../../shared/automations/automation-emergency-stop'
 import { automationDayKey } from '../../../shared/automations/automation-limits'
 import type { PelagoAutomationNeedsOwnerRecord } from '../../../shared/automations/history/automation-run-outcome'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import type { WriteEmergencyStopRowInput } from './pelago-automation-emergency-stop-queries'
 import type {
   AutomationGuardKind,
   AutomationGuardResolveInput,
@@ -47,15 +49,26 @@ export type PelagoAutomationGuardHostOps = {
   }): Promise<{ enqueued: boolean }>
   listPendingDeferredEvents(automationId?: string): Promise<PelagoDeferredAutomationEventRecord[]>
   markDeferredEventReplayed(id: number): Promise<boolean>
+  listPendingDeferredEventsByReasonPrefix(
+    reasonPrefix: string
+  ): Promise<PelagoDeferredAutomationEventRecord[]>
+  markDeferredEventsReplayedByIds(ids: readonly number[]): Promise<number>
+  /** Fail-closed emergency-stop read: distinguishes missing DB (not stopped) from read errors (stopped + unreadable). */
+  readEmergencyStop(): Promise<AutomationEmergencyStopState>
+  writeEmergencyStop(input: WriteEmergencyStopRowInput): Promise<AutomationEmergencyStopState>
+  setEmergencyStopReplaying(replaying: boolean): Promise<AutomationEmergencyStopState>
   releaseUnavailableBotRuns(botId: string, reason: string): Promise<void>
 }
 
 export function createPelagoAutomationGuardHostOps(deps: {
   hasActiveStore: () => Promise<boolean>
+  hasActiveStoreStrict?: () => Promise<boolean>
   store: () => PelagoOrgRemote
   runtime: () => OrcaRuntimeService
   notify: () => void
 }): PelagoAutomationGuardHostOps {
+  const hasActiveStoreStrict = (): Promise<boolean> =>
+    deps.hasActiveStoreStrict ? deps.hasActiveStoreStrict() : deps.hasActiveStore()
   return {
     upsert: async (input) => {
       const res = await deps.store().upsertAutomationGuard(input)
@@ -158,6 +171,58 @@ export function createPelagoAutomationGuardHostOps(deps: {
         : [],
     markDeferredEventReplayed: async (id) =>
       (await deps.hasActiveStore()) ? deps.store().markDeferredAutomationEventReplayed(id) : false,
+    listPendingDeferredEventsByReasonPrefix: async (reasonPrefix) =>
+      (await hasActiveStoreStrict())
+        ? deps.store().listPendingDeferredEventsByReasonPrefix(reasonPrefix)
+        : [],
+    markDeferredEventsReplayedByIds: async (ids) =>
+      ids.length > 0 && (await hasActiveStoreStrict())
+        ? deps.store().markDeferredEventsReplayedByIds(ids)
+        : 0,
+    readEmergencyStop: async () => {
+      try {
+        if (!(await hasActiveStoreStrict())) {
+          return {
+            stopped: false,
+            unreadable: false,
+            unreadableReason: null,
+            stoppedAt: null,
+            stoppedByKind: null,
+            stoppedByBotId: null,
+            stoppedByName: null,
+            reason: null,
+            resumedAt: null,
+            replayingHeld: false,
+            updatedAt: 0
+          }
+        }
+        return await deps.store().readAutomationEmergencyStop()
+      } catch (error: unknown) {
+        return {
+          stopped: true,
+          unreadable: true,
+          unreadableReason: error instanceof Error ? error.message : String(error),
+          stoppedAt: null,
+          stoppedByKind: null,
+          stoppedByBotId: null,
+          stoppedByName: null,
+          reason: null,
+          resumedAt: null,
+          replayingHeld: false,
+          updatedAt: Date.now()
+        }
+      }
+    },
+    writeEmergencyStop: async (input) => {
+      const saved = await deps.store().writeAutomationEmergencyStop(input)
+      deps.notify()
+      return saved
+    },
+    setEmergencyStopReplaying: async (replaying) => {
+      const saved = await deps.store().setAutomationEmergencyStopReplaying(replaying)
+      deps.notify()
+      return saved
+    },
     releaseUnavailableBotRuns: async (botId, reason) => {
       await deps
         .runtime()

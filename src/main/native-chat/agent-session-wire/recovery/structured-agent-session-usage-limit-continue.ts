@@ -220,6 +220,9 @@ export class StructuredAgentSessionUsageLimitContinue {
     // Off, nothing is sent, but an account switch still moves when Continue applies.
     this.running = true
     try {
+      const emergencyStopped = this.deps.isEmergencyStopped
+        ? await this.deps.isEmergencyStopped().catch(() => true)
+        : false
       const visible = openUsageLimitChats(this.deps.host.store)
       this.retainShown(visible)
       await this.cold.readUnread(visible)
@@ -259,6 +262,9 @@ export class StructuredAgentSessionUsageLimitContinue {
         }
         const retryAt = attempt ? attempt.at + 60_000 * 2 ** Math.max(0, attempt.count - 1) : 0
         if (this.holds.ready(id, cut, this.deps.now(), retryAt)) {
+          if (emergencyStopped && (await this.deps.isAutomaticSession?.(id).catch(() => false))) {
+            continue
+          }
           due.push({ id, cut, at: attempt?.at ?? 0 })
         }
       }

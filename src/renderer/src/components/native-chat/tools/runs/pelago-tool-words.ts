@@ -41,6 +41,10 @@ export function pelagoToolWords(toolName: string, t: Translate): string | null {
       return t('pelago.toolWords.automationEdit', 'Edit a scheduled task')
     case 'automation_trial_accept':
       return t('pelago.toolWords.automationTrialAccept', 'Enable a trialed task')
+    case 'run_history':
+      return t('pelago.toolWords.runHistory', 'Look at automatic run history')
+    case 'automation_emergency_stop':
+      return t('pelago.toolWords.automationEmergencyStop', 'Stop or resume automatic runs')
     case 'delegation_action':
       return t('pelago.toolWords.delegationAction', 'Review a report')
     case 'approval_decide':

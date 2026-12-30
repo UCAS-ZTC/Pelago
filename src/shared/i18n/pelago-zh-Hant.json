@@ -2888,7 +2888,8 @@
         "allRules": "全部規則",
         "taskGone": "那個定時任務已經不在了。請在規則裡換一個。",
         "workflowGone": "那個工作流程已經不在了。請在規則裡換一個。",
-        "noChart": "那張卡片上還沒有圖表。請讓員工加一個圖表，或在規則裡換一張卡片。"
+        "noChart": "那張卡片上還沒有圖表。請讓員工加一個圖表，或在規則裡換一張卡片。",
+        "emergencyStop": "因為全部自動執行已停下，這次未執行。"
       },
       "lastError": "上次沒有成功：{{reason}}",
       "target": {
@@ -3204,7 +3205,9 @@
         "exec.vault_proxy": "受控憑證代理呼叫",
         "exec.browser_action": "受控內建瀏覽器操作",
         "exec.a2a_invoke": "把工作交給外部團隊",
-        "automation.limits.update": "放寬定時任務限制"
+        "automation.limits.update": "放寬定時任務限制",
+        "automation.emergency_stop": "停止全部自動執行",
+        "automation.emergency_resume": "恢復自動執行"
       },
       "approvalAlert": {
         "chatTitleOne": "有員工在聊天裡等你確認",
@@ -5545,7 +5548,9 @@
       "showMoreWorkers_one": "再顯示 {{count}} 個工作者",
       "home": "主聊天",
       "finishedTasksGroup": "已完成的任務（{{count}}）",
-      "finishedTasksListAria": "已完成的任務聊天"
+      "finishedTasksListAria": "已完成的任務聊天",
+      "routineTaskGroup": "{{task}}（{{count}}）",
+      "routineTaskGroupAria": "{{task}} 的執行對話"
     },
     "settingsView": {
       "memoryFiles_one": "{{count}} 個檔案",
@@ -11277,6 +11282,8 @@
       "approvalDecide": "審批下屬的請求",
       "undoFileChange": "還原檔案至先前版本",
       "runResult": "回報定時任務結果",
+      "runHistory": "查看自動執行紀錄",
+      "automationEmergencyStop": "停止或恢復自動執行",
       "delegationAsk": "就目前任務提問",
       "delegationAnswer": "回答任務提問",
       "delegationProgress": "記錄任務進展",
@@ -11815,7 +11822,9 @@
       "runCostCapExceeded": "因為本次費用達到上限（已花 {{spent}} / 上限 {{limit}}），已立即停止。",
       "runDurationCapExceeded": "因為本次執行超過 {{minutes}} 分鐘時長上限，已停止。",
       "guardStateUnavailable": "暫時無法讀取這項任務的暫停狀態，已跳過這次執行，稍後會重試。",
-      "costLedgerUnavailable": "暫時無法讀取今天的費用帳本，為避免超支已跳過這次執行，稍後會重試。"
+      "costLedgerUnavailable": "暫時無法讀取今天的費用帳本，為避免超支已跳過這次執行，稍後會重試。",
+      "emergencyStop": "因為已停止全部自動執行，這次執行已暫停。",
+      "emergencyStopUnreadable": "暫時無法讀取是否已停下，為安全起見 Pelago 已暫停這次自動執行。"
     },
     "outcome": {
       "achieved": "員工稱已辦成",
@@ -11870,6 +11879,123 @@
       "dialogDescription": "「{{name}}」還有一次執行正在進行中。現在再起一個可能會重複做事或增加開銷。",
       "cancel": "取消",
       "runAnyway": "仍然再跑一個"
+    },
+    "emergencyStop": {
+      "stopAllButton": "全部停下",
+      "resumeAction": "恢復執行",
+      "retryRead": "重試讀取",
+      "stopDialogTitle": "要停下全部自動執行嗎？",
+      "stopDialogBody": "這會停下所有非你當面發起的自動任務：定時任務、事件觸發、自動工作流、定時簡報與背景自動巡檢。你自己的聊天與當面交辦的任務不受影響，每個任務原本的開／關狀態也不會被改動。",
+      "alsoStopRunningLabel": "同時停掉正在執行的自動任務",
+      "stopConfirmAction": "確認全部停下",
+      "resumeDialogTitle": "要恢復自動執行嗎？",
+      "resumeDialogBody": "每個任務都會恢復到停下前各自的開／關狀態。重複定時任務會等下一次正常時間再執行，不會補跑停下期間錯過的次數。",
+      "heldCountSummary": "停下期間留存了 {{count}} 件待處理事項（{{events}} 件事件，{{once}} 件一次性提醒）。",
+      "heldCountSummary_one": "停下期間留存了 {{count}} 件待處理事項（{{events}} 件事件，{{once}} 件一次性提醒）。",
+      "heldChoiceHint": "請選擇是逐筆補跑，還是全部跳過。",
+      "heldMoreCount": "還有 {{count}} 筆",
+      "resumeSkipHeld": "跳過這些",
+      "resumeCatchUp": "逐筆補跑",
+      "replayingBanner": "正在逐筆補做停下期間留存的事件與提醒（還剩 {{count}} 件）…",
+      "unreadableBannerTitle": "沒讀出來自動執行是不是停著，已按全部停下處理",
+      "unreadableBannerFallback": "為安全起見，在狀態恢復可讀之前 Pelago 不會啟動任何自動任務。",
+      "stoppedBannerTitleWithTime": "已於 {{time}} 停止全部自動執行",
+      "stoppedBannerTitle": "已停止全部自動執行",
+      "stoppedBannerHeldNote": "停下期間留存了 {{count}} 件事件或提醒，恢復時由你決定逐筆補做還是放棄。",
+      "stoppedBannerHeldNote_one": "停下期間留存了 {{count}} 件事件或提醒，恢復時由你決定逐筆補做還是放棄。",
+      "stoppedBannerBy": "由 {{name}} 停下。",
+      "stoppedBannerNote": "你自己的聊天與當面交辦的任務不受影響。",
+      "stoppedReasonLine": "原因：{{reason}}",
+      "stoppedToast": "已停止全部自動執行。",
+      "stopFailed": "無法停止自動執行。",
+      "resumedCatchUpToast": "已恢復自動執行，正在逐筆補跑 {{count}} 筆暫存項目。",
+      "resumedCatchUpToast_one": "已恢復自動執行，正在逐筆補跑 {{count}} 筆暫存項目。",
+      "resumedToast": "已恢復自動執行。",
+      "resumeFailed": "無法恢復自動執行。",
+      "resumeNeedsHeldChoice": "停下期間留存了 {{count}} 件事件或一次性提醒（{{events}} 件事件，{{once}} 件一次性提醒）：{{list}}。尚未恢復——請選擇 sequential（逐筆補做）或 discard（放棄）。",
+      "pendingHeldBanner": "還有 {{count}} 件停下期間留存的事件或提醒沒補做。",
+      "pendingHeldBanner_one": "還有 {{count}} 件停下期間留存的事件或提醒沒補做。",
+      "proposalCatchUpHeld": "逐筆補做 {{count}} 件留存事項",
+      "proposalSkipHeld": "放棄 {{count}} 件留存事項",
+      "proposalEffectStopKeepRunning": "停下之後所有定時任務、事件觸發和自動工作流的自動啟動。已經在執行的會繼續做完。",
+      "proposalEffectStopAll": "停下所有定時任務、事件觸發和自動工作流，並同時停掉正在執行的自動任務。",
+      "proposalEffectResumeCatchUp": "恢復自動執行，並逐筆補做停下期間留存的 {{count}} 件事項。重複定時任務不會補跑錯過的次數。",
+      "proposalEffectResumeDiscard": "恢復自動執行，並放棄停下期間留存的 {{count}} 件事項。重複定時任務不會補跑錯過的次數。",
+      "proposalEffectResumePlain": "恢復自動執行。重複定時任務會等下一次正常時間再執行，不會補跑錯過的次數。"
+    },
+    "unifiedRuns": {
+      "kind": {
+        "scheduled": "定時任務",
+        "event": "事件觸發",
+        "workflow": "工作流",
+        "delegation": "交辦任務"
+      },
+      "outcome": {
+        "done": "完成",
+        "nothingToDo": "沒事可做",
+        "needsOwner": "需要你處理",
+        "failed": "失敗",
+        "running": "進行中",
+        "unspecified": "未說明",
+        "trial": "試跑",
+        "stopped": "已停止",
+        "skipped": "未執行",
+        "waitingHandle": "等 {{name}} 處理",
+        "waitingReview": "等 {{name}} 驗收"
+      },
+      "durationUnknown": "—",
+      "costUnknown": "未知",
+      "moreDeliverables": "+{{count}}",
+      "col": {
+        "what": "事項",
+        "who": "員工",
+        "when": "開始時間",
+        "duration": "用時",
+        "outcome": "結果",
+        "cost": "費用",
+        "deliverables": "檔案"
+      },
+      "someSourcesFailedTitle": "部分執行紀錄沒讀出來",
+      "someSourcesFailedBody": "看上面的提示就知道是哪類紀錄沒讀出來。",
+      "noMatchingRuns": "沒有符合條件的執行紀錄",
+      "noMatchingRunsHint": "試試清除篩選條件或放寬時間範圍。",
+      "emptyDescription": "定時任務、事件觸發、工作流與交辦任務執行後都會按時間彙整在這裡。",
+      "loadMore": "載入更多",
+      "time": {
+        "all": "全部時間",
+        "today": "今天",
+        "24h": "最近 24 小時",
+        "7d": "最近 7 天",
+        "30d": "最近 30 天"
+      },
+      "quickNeedsYou": "需要你處理",
+      "quickFailed": "失敗",
+      "filter": {
+        "kind": "類型",
+        "allKinds": "全部類型",
+        "employee": "員工",
+        "allEmployees": "全部員工",
+        "outcome": "結果",
+        "allOutcomes": "全部結果",
+        "time": "時間"
+      },
+      "clearFilters": "清除篩選",
+      "todayLabel": "今日彙總",
+      "summaryTotal": "共 {{count}} 次",
+      "summaryDone": "完成 {{count}}",
+      "summaryNeedsYou": "需要你處理 {{count}}",
+      "summaryFailed": "失敗 {{count}}",
+      "summaryRunning": "進行中 {{count}}",
+      "partialFailureHeading": "部分紀錄沒讀出來，其餘照常顯示：",
+      "pausedReason": {
+        "gateEscalated": "檢查未通過，需要你決定。",
+        "humanApproval": "等待你核准。",
+        "ownerPaused": "已由你暫停。",
+        "interrupted": "還沒做完就中斷了。",
+        "default": "等待你決定。"
+      },
+      "sourceLoadFailed": "{{source}}的紀錄沒讀出來，其餘照常顯示。",
+      "sourceLoadFailedDetails": "查看詳情"
     },
     "multiSchedule": {
       "addAnotherTime": "再加一個時間",
