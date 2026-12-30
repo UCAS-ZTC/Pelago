@@ -211,7 +211,13 @@ export class PelagoOrgStore {
 
   /** The latest file changes one employee made, newest first. */
   listFileAuditsBy(botId: string, limit = 50): PelagoGovernanceAuditRecord[] {
-    return this.db.prepare("SELECT * FROM pelago_governance_audit WHERE actor_bot_id = ? AND after_json LIKE '{\"kind\":\"exec_file_after\"%' ORDER BY created_at DESC LIMIT ?").all(botId, Math.max(1, Math.min(200, limit))).map(auditRowToRecord)
+    return this.db.prepare("SELECT * FROM pelago_governance_audit WHERE actor_bot_id = ? AND after_json LIKE '{\"kind\":\"exec_file_after\"%' ORDER BY created_at DESC, rowid DESC LIMIT ?").all(botId, Math.max(1, Math.min(200, limit))).map(auditRowToRecord)
+  }
+
+  /** Recent file write/delete audits across all actors, newest first (rowid breaks same-ms ties). */
+  listFileAudits(limit = 1000, fileName = ''): PelagoGovernanceAuditRecord[] {
+    const named = `%${fileName.replace(/[\\%_]/g, '\\$&')}%`
+    return this.db.prepare("SELECT * FROM pelago_governance_audit WHERE action IN ('exec.file_write', 'exec.file_delete') AND (after_json LIKE ?1 ESCAPE '\\' OR before_json LIKE ?1 ESCAPE '\\') ORDER BY created_at DESC, rowid DESC LIMIT ?2").all(named, Math.max(1, Math.min(5000, limit))).map(auditRowToRecord)
   }
 
   markAuditRolledBack(auditId: string, now = Date.now()): PelagoGovernanceAuditRecord | null {

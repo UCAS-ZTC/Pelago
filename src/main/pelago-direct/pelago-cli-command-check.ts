@@ -8,6 +8,7 @@ import {
   isPlainCommandFilePath,
   isPlainReadOnlyCommandPath
 } from './pelago-direct-plain-read'
+import { isUndoProtectedPath } from './pelago-direct-undo-tool-def'
 import type { GovernedParsedToken } from './pelago-direct-worker-command'
 
 export const MAX_SHORT_SLEEP_SECONDS = 600
@@ -167,7 +168,10 @@ export function extractPelagoCommandFilePaths(
       const items = pathValue.split(',').map((item) => item.trim())
       readOnlySourcePaths.push(...(items.length > 0 ? items : ['']))
     } else if (
-      (isFileFlag && (key === 'bot doc write' || (key === 'bot doc edit' && !hasSaveAsFlag))) ||
+      (isFileFlag &&
+        (key === 'bot doc write' ||
+          key === 'bot doc undo' ||
+          (key === 'bot doc edit' && !hasSaveAsFlag))) ||
       isSaveToFlag ||
       isPictureFlag ||
       isDownloadToFlag
@@ -217,7 +221,13 @@ export function checkPelagoCommandFilePaths(
     if (
       !readPaths.every((path) => path.length > 0 && !/^[-~]/.test(path) && canRead(path)) ||
       !readOnlySourcePaths.every((path) => path.length > 0 && !/^[-~]/.test(path) && isPlainReadOnlyCommandPath(path, scope)) ||
-      !writePaths.every((path) => path.length > 0 && !/^[-~]/.test(path) && isPlainCommandFilePath(path, scope, 'write'))
+      !writePaths.every(
+        (path) =>
+          path.length > 0 &&
+          !/^[-~]/.test(path) &&
+          isPlainCommandFilePath(path, scope, 'write') &&
+          (key !== 'bot doc undo' || !isUndoProtectedPath(path, scope))
+      )
     ) {
       return null
     }

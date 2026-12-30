@@ -42,6 +42,13 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
     changes: '--changes <path>       JSON file containing the ordered list of changes',
     'save-as': '--save-as <path>       Optional output path (omit to edit --file in place)'
   },
+  'bot doc undo': {
+    file: '--file <path>          File to restore to an earlier saved snapshot',
+    steps: '--steps <n>            Number of recent changes to undo (omit for the latest owner-message batch)',
+    list: '--list                 List undoable changes (time, who, action, size) without changing disk',
+    redo: '--redo                 Bring back what the latest undo of this file took away',
+    'even-if-changed': '--even-if-changed      Restore over a later external edit (ONLY after the owner agrees; backs up first)'
+  },
   'bot item add': {
     title: BOT_ITEM_TITLE_HELP,
     for: '--for bot:<name>       Make the item for another bot'

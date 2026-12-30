@@ -1,5 +1,6 @@
 // Pure-TS Word (.docx) body analyzer returning exact/estimated page count and structure counts.
 import {
+  estimatedDocxPageCount,
   formatDocxFillSummary,
   formatDocxLayoutSummary,
   formatDocxPageSummary,
@@ -34,6 +35,7 @@ import { decodeXmlEntities, scanXmlElements, stripXmlElements } from './pelago-o
 import { openOoxmlZipArchive } from './pelago-ooxml-zip'
 
 export {
+  estimatedDocxPageCount,
   formatDocxFillSummary, formatDocxLayoutSummary, formatDocxPageSummary, formatDocxPicturesLine,
   formatDocxStatsLine, formatDocxWordCount,
   type DocxLayoutSummary, type DocxMetrics, type DocxPageCountInfo, type DocxPictureSummary

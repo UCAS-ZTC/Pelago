@@ -5,6 +5,7 @@ import type {
   PelagoGovernanceProposalRecord
 } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import { approvalRequestLabel, approvalRequestTarget, otherEngineReason } from './pelago-approval-copy'
+import { formatEmployeeUndoAuditReason, isEmployeeUndoAuditRecord } from './pelago-audit-undo-format'
 import {
   extractGovernanceDetailHint,
   parseGovernanceJsonObject,
@@ -255,7 +256,7 @@ export function formatGovernanceReason(
           'Undone over a later change (that version was backed up first).'
         )
   }
-  return otherEngineReason(trimmed, t) ?? trimmed
+  return formatEmployeeUndoAuditReason(trimmed, t) ?? otherEngineReason(trimmed, t) ?? trimmed
 }
 
 export function formatGovernanceRecordDisplay(
@@ -268,7 +269,9 @@ export function formatGovernanceRecordDisplay(
   detailHint: string | null
   approvedProposalId: string | null
 } {
-  const actionLabel = approvalRequestLabel(record, t) ?? labelGovernanceAction(record.action, t)
+  const actionLabel = isEmployeeUndoAuditRecord(record)
+    ? t('ztc.org.audit.undoActionLabel', 'Restore earlier file')
+    : (approvalRequestLabel(record, t) ?? labelGovernanceAction(record.action, t))
   const raw = record.summary?.trim() ?? ''
   const approvedMatch = APPROVED_PREFIX_RE.exec(raw)
   const approvedProposalId = approvedMatch?.[1]?.trim() ?? null

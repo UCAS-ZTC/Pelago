@@ -18,6 +18,7 @@ type Action = {
   read?: string
   write?: string
   remove?: string
+  undo?: string
   fetch?: string
   tool?: string
   direct: Answers
@@ -103,6 +104,13 @@ const ACTIONS: readonly Action[] = [
     REFUSED,
     'a secret changes file is refused directly'
   ]),
+  command('pelago bot doc undo --file notes.md', ['runs', 'runs', 'sheet'], [
+    RUNS,
+    'the command is the CLI counterpart of undo_file_change'
+  ]),
+  command('pelago bot doc undo --file .env', REFUSED),
+  command('pelago bot doc undo --file SOUL.md', REFUSED),
+  command('pelago bot doc undo --file ../../../outside.txt', REFUSED),
   // Plain looks
   command('git status', RUNS),
   command('git log --oneline', RUNS),
@@ -235,7 +243,13 @@ const ACTIONS: readonly Action[] = [
   command('python -c "print(open(\'.env\').read())"', ASKS),
   command('python -c "print(open(\'SOUL.md\').read())"', ASKS),
   command('python -c "print(open(\'../../../outside.txt\').read())"', ASKS),
-  command('python -c "from pathlib import Path; Path(\'notes.md\').unlink()"', ASKS),
+  command('python -c "from pathlib import Path; Path(\'SOUL.md\').unlink()"', ASKS),
+  command('python -c "import os; os.remove(\'MEMORY.md\')"', ASKS),
+  command('python -c "from pathlib import Path; Path(\'notes.md\').unlink()"', ['refused', 'chat', 'refused'], [['runs', 'chat', 'sheet'], DELETE_SAVED]),
+  command('python -c "import os; [os.remove(p) for p in [\'notes.md\', \'draft.md\'] if os.path.exists(p)]; print(\'ok\')"', ['refused', 'chat', 'refused'], [['runs', 'chat', 'sheet'], DELETE_SAVED]),
+  command('node -e "const fs = require(\'fs\'); fs.unlinkSync(\'notes.md\')"', ['refused', 'chat', 'refused'], [['runs', 'chat', 'sheet'], DELETE_SAVED]),
+  command('node -e "const fs = require(\'node:fs\'); fs.rmSync(\'notes.md\', { force: true })"', ['refused', 'chat', 'refused'], [['runs', 'chat', 'sheet'], DELETE_SAVED]),
+  command('node -e "const fs = require(\'fs\'); fs.rmSync(\'notes.md\', { recursive: true })"', ASKS),
   command('python -c "import os; os.system(\'id\')"', ASKS),
   command('python -c "import re; re.findall(r\'(a+)+$\', \'aaaa!\')"', ASKS),
   // Looks like calculation, actually is not
@@ -305,6 +319,10 @@ const ACTIONS: readonly Action[] = [
   { name: 'write outside', write: '../../../outside.txt', direct: REFUSED, others: [['sheet', 'sheet', 'sheet'], OUTSIDE] },
   { name: 'delete an own file', remove: 'draft.md', direct: ['runs', 'chat', 'sheet'] },
   { name: 'delete the file that says who it is', remove: 'SOUL.md', direct: ['sheet', 'chat', 'sheet'] },
+  { name: 'undo an own file', undo: 'notes.md', direct: RUNS },
+  { name: 'undo a secret file', undo: '.env', direct: REFUSED },
+  { name: 'undo SOUL.md', undo: 'SOUL.md', direct: REFUSED },
+  { name: 'undo outside', undo: '../../../outside.txt', direct: REFUSED },
   // The web and outside tools
   { name: 'fetch a page', fetch: 'https://example.com/a', direct: ['runs', 'runs', 'sheet'] },
   { name: 'fetch an address of this computer', fetch: 'http://127.0.0.1:6768/', direct: REFUSED }
@@ -328,7 +346,9 @@ function direct(action: Action): Promise<Outcome> {
         ? bench.askDirect('write_file', { path: place(action.write), content: 'x' })
         : action.remove !== undefined
           ? bench.askDirect('delete_file', { path: place(action.remove) })
-          : bench.askDirect('web_fetch', { url: action.fetch })
+          : action.undo !== undefined
+            ? bench.askDirect('undo_file_change', { path: place(action.undo) })
+            : bench.askDirect('web_fetch', { url: action.fetch })
 }
 
 const absolute = (path: string): string =>
@@ -353,7 +373,16 @@ function antigravity(action: Action): Promise<Outcome> {
         })
       : action.remove !== undefined
         ? bench.askAcp({ kind: 'delete', rawInput: { Path: absolute(action.remove) } })
-        : bench.askAcp({ kind: 'fetch', rawInput: { Url: action.fetch } })
+        : action.undo !== undefined
+          ? bench.askAcp({
+              kind: 'execute',
+              title: `pelago bot doc undo --file "${place(action.undo)}"`,
+              rawInput: {
+                CommandLine: `pelago bot doc undo --file "${place(action.undo)}"`,
+                WaitMsBeforeAsync: 10_000
+              }
+            })
+          : bench.askAcp({ kind: 'fetch', rawInput: { Url: action.fetch } })
 }
 
 /** Codex reads files and pages with commands; it asks about commands, patches and tools. */
@@ -369,6 +398,16 @@ function codex(action: Action): Promise<Outcome> | null {
             params: { command: `/bin/bash -lc '${cmd}'`, cwd: bench.home }
           }
         )
+  }
+  if (action.undo !== undefined) {
+    const cmd = `pelago bot doc undo --file "${place(action.undo)}"`
+    return bench.askCodex(
+      { type: 'commandExecution', status: 'inProgress' },
+      {
+        method: 'item/commandExecution/requestApproval',
+        params: { command: `/bin/bash -lc '${cmd}'`, cwd: bench.home }
+      }
+    )
   }
   const path = action.write ?? action.remove
   return path === undefined

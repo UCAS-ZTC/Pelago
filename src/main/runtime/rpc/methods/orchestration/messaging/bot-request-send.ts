@@ -9,7 +9,13 @@ import { failureHeldChat, type HeldChat } from '../../../../../bots/bot-held-cha
 import { admitInNewChat, sessionAddress } from './bot-request-conversation'
 import { ownerChatCard } from './bot-request-owner-card'
 import { botRequestPayload, type BotRequestRecord } from '../../../../../bots/bot-request-view'
+import { turnActsForOwner } from '../../../../../bots/bot-request-asker'
 import { requestAskersOf } from '../../../../../bots/bot-request-askers-of'
+import {
+  attachPeerHandoffCarryReceipt,
+  preparePeerHandoffCarriedFiles,
+  type BotRequestRecordWithSharedFiles
+} from '../../../../../bots/pelago-org/pelago-peer-handoff-shared-files'
 import type { BotRequestAdmission } from '../../../../orchestration/db/bot-requests/bot-request-store'
 import {
   BOT_REQUEST_TYPE_REFUSAL,
@@ -45,7 +51,7 @@ import { sessionCallerOf } from '../../../../orchestration/addressing/orchestrat
 import { handoffMailbox } from '../../../../orchestration/dock/worker-dock-delegations'
 import { resolvePreRequestBotHandling, type SendToBotHandoffOptions } from './bot-handoff-delegation-hook'
 import { groupRequestChat } from './bot-group-request-chat'
-import { receivingChat, sentNext } from './bot-request-home-waits'
+import { blockedBotRequestReceipt, receivingChat, sentNext } from './bot-request-home-waits'
 
 type SendParamsInput = Pick<
   z.infer<typeof SendParams>,
@@ -178,7 +184,7 @@ async function admitBotRequestMail(
   const landsIn = groupRequestChat(groupScope, args, target.name)
   // Kept by uid: an item's number reads as a different item on a paired computer.
   const item = params.item ? await resolveItem(runtime.botItems.store(), params.item) : null
-  const record: BotRequestRecord = {
+  const record: BotRequestRecordWithSharedFiles = {
     ...(groupScope
       ? {
           group: {
@@ -217,33 +223,24 @@ async function admitBotRequestMail(
     toBotId: target.id,
     purpose
   }
-  const blockedReceipt = (
-    blocked: Exclude<BotRequestAdmission, { kind: 'sent' }>
-  ): { sent: false; receipt: unknown } => {
-    const earlier = db.getMessageById(blocked.messageId)
-    return {
-      sent: false,
-      receipt: {
-        ...(earlier ? { message: exposeMessage(earlier) } : {}),
-        duplicate: true,
-        next: `${target.name} already has this request, so no second message was sent.`
-      }
-    }
-  }
+  const blockedReceipt = (b: Exclude<BotRequestAdmission, { kind: 'sent' }>) =>
+    blockedBotRequestReceipt(db, target.name, b)
   const messageId = args.messageId ?? generateId('msg')
   // Checked before a conversation is made for it; the store checks again as it stores.
   const blocked = db.botRequestBlocked(key)
-  if (blocked) {
-    return blockedReceipt(blocked).receipt
-  }
+  if (blocked) { return blockedReceipt(blocked).receipt }
+  const carry =
+    purpose === 'handoff' && !args.pairedSender
+      ? await preparePeerHandoffCarriedFiles({
+          runtime, messageId, issuerBot: acting.bot, issuerSessionId: acting.sessionId,
+          issuerActsForOwner: turnActsForOwner(acting.turn), targetBot: target,
+          subject: params.subject, body: params.body
+        })
+      : null
+  if (carry?.sharedFiles.length) { record.sharedFiles = carry.sharedFiles }
   // The whole payload is Orca's, so the receiving bot never reads the sender's own fields as these.
   const payload = botRequestPayload(record, messageId, args.from, args.images)
-  const request = {
-    ...key,
-    fromBotId: record.fromBotId,
-    depth: record.depth,
-    record: JSON.stringify(record)
-  }
+  const request = { ...key, fromBotId: record.fromBotId, depth: record.depth, record: JSON.stringify(record) }
   /** `reserved`: the request's place is already held, so only its mail is stored. */
   /** `held`: the chat a failed turn holds that this request queues in, named to the sender. */
   const admit = (address: string, reserved = false, held?: HeldChat | null) => {
@@ -267,8 +264,8 @@ async function admitBotRequestMail(
       id: messageId,
       from: args.from,
       ...handoffMailbox(recipient, address),
-      subject: params.subject,
-      body: params.body,
+      subject: carry ? carry.deliveredSubject : params.subject,
+      body: carry ? carry.deliveredBody : params.body,
       type: purpose,
       priority: params.priority,
       threadId: params.threadId,
@@ -281,21 +278,19 @@ async function admitBotRequestMail(
       ? { kind: 'sent', message: db.admitReservedBotRequest(mail, args.onAdmitted) }
       : db.admitBotRequest({ ...request, message: mail, onAdmitted: args.onAdmitted })
     if (admission.kind !== 'sent') {
+      void carry?.rollback()
       return blockedReceipt(admission)
     }
     const { message } = admission
     runtimeBotGroups(runtime).noteMailed(groupScope?.operationId, target.id)
     card.write({ messageId: message.id })
+    const carryReceipt = attachPeerHandoffCarryReceipt(sentNext(receiving, record, held), carry)
     const sent = recordReceiptForPostCommitNudge(
       args.recordMutationReceipt,
-      { message: exposeMessage(message), next: sentNext(receiving, record, held) },
+      { message: exposeMessage(message), next: carryReceipt.next, ...carryReceipt.extras },
       () => runtime.notifyMessageArrived(message.to_handle, message.type)
     )
-    if (args.held) {
-      args.held.push(sent.nudge)
-    } else {
-      sent.nudge()
-    }
+    if (args.held) { args.held.push(sent.nudge) } else { sent.nudge() }
     return { sent: true, receipt: sent.receipt }
   }
   /** `--chat new`: the request opens a chat the bot starts for it, shown in its tab bar. */
@@ -303,28 +298,26 @@ async function admitBotRequestMail(
     // Held before the chat is made, so a competing send makes none.
     const reservation = db.reserveBotRequest({ ...request, messageId })
     if (reservation.kind !== 'reserved') {
+      void carry?.rollback()
       return Promise.resolve(blockedReceipt(reservation).receipt)
     }
     return admitInNewChat(runtime, target, record, args.from, params.subject, {
       admit: (address) => admit(address, true),
-      release: () => db.releaseBotRequest(messageId)
+      release: () => { void carry?.rollback(); db.releaseBotRequest(messageId) }
     })
   }
-  if (groupScope) {
-    return admit(sessionAddress(groupScope.target.sessionId)).receipt
+  try {
+    if (groupScope) { return admit(sessionAddress(groupScope.target.sessionId)).receipt }
+    if (receiving.newChat) { return await inNewChat() }
+    if (receiving.via === 'address') {
+      const home = receiving.chat !== null && receiving.chat === target.chatSessionId
+      return admit(args.to, false, await failureHeldChat(runtime, receiving.chat, home)).receipt
+    }
+    return await runtimeBotChats(runtime).withChat(target.id, async (sessionId) =>
+      admit(sessionAddress(sessionId), false, await failureHeldChat(runtime, sessionId, true)).receipt
+    )
+  } catch (error) {
+    await carry?.rollback()
+    throw error
   }
-  // Whoever the sending turn acts for, the request lands where it was addressed; its record says who asked.
-  if (receiving.newChat) {
-    return inNewChat()
-  }
-  // A chat whose last turn failed queues it like its owner's own follow-ups; the sender is told.
-  if (receiving.via === 'address') {
-    const home = receiving.chat !== null && receiving.chat === target.chatSessionId
-    return admit(args.to, false, await failureHeldChat(runtime, receiving.chat, home)).receipt
-  }
-  // Held through the store, so a new Chat can't retire this one between choosing it and mailing it.
-  return runtimeBotChats(runtime).withChat(target.id, async (sessionId) => {
-    const held = await failureHeldChat(runtime, sessionId, true)
-    return admit(sessionAddress(sessionId), false, held).receipt
-  })
 }

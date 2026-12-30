@@ -1,7 +1,11 @@
 // Pure target resolution, title/feedback derivation, and receipt builders for promoted subordinate handoffs.
 import type { Bot } from '../../../shared/bot-types'
 import { clipAtWord } from '../../../shared/text/surrogate-safe-text-slice'
-import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import type {
+  PelagoDelegationRecord,
+  PelagoDelegationSharedFile,
+  PelagoDelegationSkippedSharedFile
+} from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
 import type { PelagoOrgRemote } from './pelago-org-ops'
@@ -63,6 +67,8 @@ export type HandoffDelegationReceipt = {
     status: PelagoDelegationRecord['status']
     settledAt: number | null
   }[]
+  sharedFiles?: PelagoDelegationSharedFile[]
+  skippedSharedFiles?: PelagoDelegationSkippedSharedFile[]
   /** Empty, so an older CLI that knows only sent mail still prints `next`. */
   messages: []
   recipients: 0
@@ -224,6 +230,10 @@ export function buildHandoffDelegationReceipt(
         ? { notifyPolicy: delegation.notifyPolicy }
         : { revisionCount: delegation.revisionCount })
     },
+    ...(delegation.sharedFiles?.length ? { sharedFiles: delegation.sharedFiles } : {}),
+    ...(delegation.skippedSharedFiles?.length
+      ? { skippedSharedFiles: delegation.skippedSharedFiles }
+      : {}),
     messages: [],
     recipients: 0,
     next: outcome.message

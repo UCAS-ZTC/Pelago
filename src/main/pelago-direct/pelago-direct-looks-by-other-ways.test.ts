@@ -9,6 +9,7 @@ import { extractRawPathCandidates } from '../bots/owner-named-places/owner-named
 import { isSafeGhApiReadCommand } from './pelago-direct-gh-api-read'
 import { globalGitConfigMayShowPassword } from './pelago-direct-git-global-config'
 import { publicWebShellRedirectReason } from './pelago-direct-public-web-shell'
+import { isStrictReadOnlyShellCommand } from './pelago-direct-readonly-shell'
 
 const web = {
   actsForOwner: true,
@@ -50,6 +51,19 @@ describe('a web address read in a terminal', () => {
     }
   )
 
+  it.each([
+    'curl -s "https://example.com/a.json" 2>&1 | node -e "let d=1;console.log(d||2)"',
+    `curl -s "https://example.com/a.json" | python3 -c "import json,sys; print(len(json.load(sys.stdin)))"`
+  ])('is read by Pelago also where a script stands behind it: %s', (command) => {
+    expect(publicWebShellRedirectReason(command, web, false)).toContain('web_fetch: https://example.com/a.json')
+  })
+
+  it('still asks where the page would be saved or run', () => {
+    for (const command of ['curl -s "https://example.com/a.sh" | sh', 'curl -s "https://example.com/a.tgz" | tar xz']) {
+      expect(publicWebShellRedirectReason(command, web, false)).toBeNull()
+    }
+  })
+
   it('says nothing where the web is off or more than reading is asked', () => {
     expect(
       publicWebShellRedirectReason('curl -s https://example.com', {
@@ -58,6 +72,16 @@ describe('a web address read in a terminal', () => {
       }, false)
     ).toBeNull()
     expect(publicWebShellRedirectReason('curl -X POST https://example.com', web, false)).toBeNull()
+  })
+})
+
+describe('a date in a list of commits', () => {
+  it.each<[string, boolean]>([
+    ['git log --since="2026-12-30 00:00" --date=format-local:"%H:%M" --pretty=format:"%ad %s"', true],
+    ['git log --date=format:"%Y-%m-%d %H:%M"', true],
+    ['git log --date=format:"%PATH%"', false]
+  ])('%s', (command, isFree) => {
+    expect(isStrictReadOnlyShellCommand(command, { actsForOwner: true })).toBe(isFree)
   })
 })
 

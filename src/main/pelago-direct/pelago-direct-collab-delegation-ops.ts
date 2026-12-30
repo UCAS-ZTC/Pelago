@@ -3,6 +3,7 @@ import type { Bot } from '../../shared/bot-types'
 import { isOrgAncestor } from '../../shared/ztc-bots/pelago-org-tree'
 import { parseDelegationDeliverables } from '../bots/pelago-org/pelago-delegation-deliverables'
 import { enrichDelegationReportResult } from '../bots/pelago-org/pelago-delegation-report-enrichment'
+import { formatSkippedSharedFilesNote } from '../bots/pelago-org/pelago-handed-file-carry'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { PelagoDirectCollabServices } from './pelago-direct-collab-types'
 import { collectActiveModelFabricVaultSecrets } from './pelago-direct-model-catalog'
@@ -35,6 +36,7 @@ export async function dispatchCollabDelegation(
     sharedFiles: input.sharedFiles,
     readonlyAllowedFiles: input.readonlyAllowedFiles
   })
+  const skippedNote = formatSkippedSharedFilesNote(delegation.skippedSharedFiles)
   return {
     ok: true,
     delegationId: delegation.delegationId,
@@ -42,7 +44,10 @@ export async function dispatchCollabDelegation(
     status: delegation.status,
     batchId: delegation.batchId,
     ...(delegation.routing ? { routing: delegation.routing } : {}),
-    ...(delegation.sharedFiles?.length ? { sharedFiles: delegation.sharedFiles } : {})
+    ...(delegation.sharedFiles?.length ? { sharedFiles: delegation.sharedFiles } : {}),
+    ...(delegation.skippedSharedFiles?.length
+      ? { skippedSharedFiles: delegation.skippedSharedFiles, note: skippedNote }
+      : {})
   }
 }
 
@@ -137,11 +142,16 @@ export async function actOnCollabDelegation(
   if (input.action === 'reject' && delegation.status === 'in_progress') {
     runtime.pelagoOrg.armStallWatchdog()
   }
+  const skippedNote = formatSkippedSharedFilesNote(delegation.skippedSharedFiles)
   return {
     ok: true,
     delegationId: delegation.delegationId,
     status: delegation.status,
-    revisionCount: delegation.revisionCount
+    revisionCount: delegation.revisionCount,
+    ...(delegation.sharedFiles?.length ? { sharedFiles: delegation.sharedFiles } : {}),
+    ...(delegation.skippedSharedFiles?.length
+      ? { skippedSharedFiles: delegation.skippedSharedFiles, note: skippedNote }
+      : {})
   }
 }
 

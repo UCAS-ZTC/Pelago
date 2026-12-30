@@ -7,7 +7,10 @@ import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-path
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { loadedBotGroupHomeFolderIds } from '../bot-group-runtime'
 import { botHomeFolder } from '../bot-home'
-import { resolveRuntimeSessionExtraReadPlaces } from '../owner-named-places/approved-external-read-places'
+import {
+  resolveRuntimeOwnerNamedPlaces,
+  resolveRuntimeSessionExtraReadPlaces
+} from '../owner-named-places/approved-external-read-places'
 import { createRuntimeHandedDeliverableWorkResolver } from '../pelago-handed-deliverables'
 import {
   collectRuntimeRegisteredNonBotWorkspaces,
@@ -29,7 +32,7 @@ export async function resolveRuntimeIssuerSharedFileReadScope(
   readonlyAllowedFiles?: readonly string[]
 ): Promise<IssuerSharedFileReadScope> {
   const launchDirectory = botHomeFolder(issuerBot)
-  const [departments, projects, extraPlaces] = await Promise.all([
+  const [departments, projects, extraPlaces, ownerNamedPlaces] = await Promise.all([
     runtime.pelagoOrg.listDepartments().catch(() => []),
     collectRuntimeRegisteredNonBotWorkspaces(runtime, {
       botGroupHomeFolderIds: loadedBotGroupHomeFolderIds(runtime)
@@ -38,7 +41,10 @@ export async function resolveRuntimeIssuerSharedFileReadScope(
       ? resolveRuntimeSessionExtraReadPlaces(runtime, issuerSessionId, { actsForOwner: true }).catch(
           () => ({ dirs: [], files: [] })
         )
-      : Promise.resolve({ dirs: [], files: [] })
+      : Promise.resolve({ dirs: [], files: [] }),
+    issuerSessionId
+      ? resolveRuntimeOwnerNamedPlaces(runtime, issuerSessionId).catch(() => undefined)
+      : Promise.resolve(undefined)
   ])
   const [zones, subordinateHomes] = await Promise.all([
     resolveSharedDeliverableZonesForBot({
@@ -85,6 +91,7 @@ export async function resolveRuntimeIssuerSharedFileReadScope(
       )
     ],
     subordinateHomes,
+    ...(ownerNamedPlaces ? { ownerNamedPlaces } : {}),
     writableAllowedDirs: [...shared.writableDirs],
     ...(scratchDirs.length > 0 ? { sessionTempDirs: scratchDirs } : {}),
     ...(mergedReadonlyFiles.length > 0 ? { readonlyAllowedFiles: mergedReadonlyFiles } : {})

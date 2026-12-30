@@ -137,6 +137,39 @@ export function listOpenIncomingBotRequests(
   })
 }
 
+/** Settled peer handoffs older than `cutoffIso` whose JSON record lists uncleaned staged files. */
+export function listExpiredPeerHandoffSharedFiles(
+  this: OrchestrationDb,
+  cutoffIso: string
+): { message_id: string; record: string }[] {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: query selects TEXT message_id and record from bot_requests.
+  return this.db
+    .prepare(
+      `SELECT r.message_id, r.record FROM bot_requests r
+       JOIN bot_request_outcomes o ON o.message_id = r.message_id
+       WHERE r.purpose = 'handoff'
+         AND o.recorded_at <= ?
+         AND r.record LIKE '%"sharedFiles"%'
+         AND r.record NOT LIKE '%"sharedFilesCleanedAt"%'
+       ORDER BY o.recorded_at ASC
+       LIMIT 30`
+    )
+    .all(cutoffIso) as { message_id: string; record: string }[]
+}
+
+/** Updates a stored `bot_requests.record` JSON payload (used to record 7-day shared-file cleanup). */
+export function updateBotRequestRecord(
+  this: OrchestrationDb,
+  messageId: string,
+  recordJson: string
+): boolean {
+  return (
+    this.db
+      .prepare('UPDATE bot_requests SET record = ? WHERE message_id = ?')
+      .run(recordJson, messageId).changes > 0
+  )
+}
+
 export type BotRequestOutcomeMethods = {
   recordBotRequestOutcome: typeof recordBotRequestOutcome
   recordBotAnswer: typeof recordBotAnswer
@@ -144,6 +177,8 @@ export type BotRequestOutcomeMethods = {
   listUnreadBotRequests: typeof listUnreadBotRequests
   listOpenIncomingBotRequests: typeof listOpenIncomingBotRequests
   hasOpenBotRequestFrom: typeof hasOpenBotRequestFrom
+  listExpiredPeerHandoffSharedFiles: typeof listExpiredPeerHandoffSharedFiles
+  updateBotRequestRecord: typeof updateBotRequestRecord
 }
 
 export function attachBotRequestOutcomes(ctor: { prototype: object }): void {
@@ -153,6 +188,8 @@ export function attachBotRequestOutcomes(ctor: { prototype: object }): void {
     getBotRequestOutcome,
     listUnreadBotRequests,
     listOpenIncomingBotRequests,
-    hasOpenBotRequestFrom
+    hasOpenBotRequestFrom,
+    listExpiredPeerHandoffSharedFiles,
+    updateBotRequestRecord
   })
 }

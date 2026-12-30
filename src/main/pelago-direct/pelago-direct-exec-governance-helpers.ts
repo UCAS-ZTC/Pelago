@@ -4,13 +4,11 @@ import { realpath } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { parseWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
-import type {
-  PelagoExecFileBeforeSnapshot,
-  PelagoExecGitBeforeSnapshot
-} from '../../shared/ztc-bots/pelago-governance-contract'
+import type { PelagoExecFileBeforeSnapshot, PelagoExecGitBeforeSnapshot } from '../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import { botOfSession } from '../bots/bot-session-tabs'
 import type { RecoveredPreFileState } from '../bots/pelago-org/pelago-exec-snapshot-blobs'
+import type { EmployeeFileUndoInput, EmployeeFileUndoResult } from '../bots/pelago-org/pelago-employee-file-undo-types'
 import { pelagoCompanyExportsDir } from '../bots/pelago-shared-deliverables'
 import type { WorkflowCallApproval } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
 import { pelagoPipelineSnapshotsRoot } from '../bots/pelago-pipelines/pelago-pipeline-folder-snapshot'
@@ -121,6 +119,9 @@ export type PelagoDirectExecutionGovernanceBridge = {
 
   recordFileAudit: (input: {
     sessionId: string
+    turnId?: string
+    callId?: string
+    movePeerPath?: string
     botId?: string
     action: 'exec.file_write' | 'exec.file_delete'
     op: 'create' | 'overwrite' | 'edit' | 'delete'
@@ -132,6 +133,8 @@ export type PelagoDirectExecutionGovernanceBridge = {
     standingPermission?: StandingPermissionApproval
     extraSecrets?: readonly string[]
   }) => Promise<void>
+
+  undoFileChange?: (input: EmployeeFileUndoInput) => Promise<EmployeeFileUndoResult>
 
   capturePreGitCommit: (input: {
     command: string
@@ -153,13 +156,8 @@ export type PelagoDirectExecutionGovernanceBridge = {
     sessionId: string
     botId?: string
     action:
-      | 'exec.shell'
-      | 'exec.mcp_tool'
-      | 'exec.web_access'
-      | 'exec.vault_proxy'
-      | 'exec.server'
-      | 'exec.browser_action'
-      | 'exec.a2a_invoke'
+      | 'exec.shell' | 'exec.mcp_tool' | 'exec.web_access' | 'exec.vault_proxy'
+      | 'exec.server' | 'exec.browser_action' | 'exec.a2a_invoke'
     targetId: string
     summary: string
     details: Record<string, unknown>
@@ -197,16 +195,8 @@ export function resolveGovernanceActorInfo(
   }
 }
 
-export async function resolveActiveGovernanceDelegationId(
-  runtime: OrcaRuntimeService,
-  sessionId: string
-): Promise<string | null> {
-  try {
-    const hit = await runtime.pelagoOrg.findActiveDelegationForSession(sessionId)
-    return hit?.delegationId ?? null
-  } catch {
-    return null
-  }
+export async function resolveActiveGovernanceDelegationId(runtime: OrcaRuntimeService, sessionId: string): Promise<string | null> {
+  try { return (await runtime.pelagoOrg.findActiveDelegationForSession(sessionId))?.delegationId ?? null } catch { return null }
 }
 
 export async function classifyExecutionFileZoneKind(

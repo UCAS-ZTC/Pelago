@@ -716,7 +716,12 @@
         "reasonOutsideWorkspace": "This file is outside the employee folder, so it cannot be undone automatically.",
         "reasonDiffMismatch": "The recorded change does not match the current file, so it cannot be undone automatically.",
         "reasonNotText": "This is not a plain text file and was changed without asking first, so it cannot be undone automatically.",
-        "reasonBlobWriteFailed": "The earlier version could not be saved safely, so it cannot be undone automatically."
+        "reasonBlobWriteFailed": "The earlier version could not be saved safely, so it cannot be undone automatically.",
+        "undoActionLabel": "Restore earlier file",
+        "undoneBy": "Undone by {{name}}",
+        "undoneByOwner": "Undone by owner",
+        "reasonEmployeeUndo": "Undone by {{name}} ({{count}} change(s)).",
+        "reasonEmployeeUndoBackup": "Undone by {{name}} over a later change (backup: {{backup}})."
       },
       "pyramid": {
         "dragDeptHandle": "Drag to move {{unit}}",
@@ -1783,6 +1788,16 @@
         "addedCount": "{{count}} added",
         "removedCount": "{{count}} removed",
         "changedCount": "{{count}} changed"
+      },
+      "tool": {
+        "undoRow": {
+          "fileFallback": "file",
+          "restored": "Restored \"{{file}}\" to {{time}}",
+          "removedNew": "Removed newly created \"{{file}}\"",
+          "listed": "Checked undo history for \"{{file}}\"",
+          "running": "Restoring \"{{file}}\"",
+          "failed": "Could not restore \"{{file}}\""
+        }
       }
     },
     "terminalPane": {
@@ -7418,7 +7433,8 @@
       "delegationList": "Look at assigned tasks",
       "a2aListPeers": "Look at outside teams",
       "a2aDelegate": "Assign a task to an outside team",
-      "approvalDecide": "Answer an approval request"
+      "approvalDecide": "Answer an approval request",
+      "undoFileChange": "Restore an earlier file"
     },
     "automatic": {
       "tabAll": "All",

@@ -56,6 +56,13 @@ export type PelagoDelegationSharedFile = {
   sizeBytes: number
   /** Original basename from the issuer when renamed on collision. */
   sourceName?: string
+  /** Original source path on the issuer side (used to rewrite prompts on retry/restart). */
+  sourcePath?: string
+}
+
+export type PelagoDelegationSkippedSharedFile = {
+  path: string
+  reason: string
 }
 
 /** The task ran on the employee's own program and model; nothing chose another one. */
@@ -136,6 +143,7 @@ export type PelagoDelegationRecord = {
   reviewWatch?: PelagoDelegationReviewWatchState | null
   sharedFiles?: PelagoDelegationSharedFile[]
   sharedFilesCleanedAt?: number | null
+  skippedSharedFiles?: PelagoDelegationSkippedSharedFile[]
   interimNotifiedRevision?: number | null
 }
 

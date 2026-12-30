@@ -182,7 +182,9 @@ export async function runEmployeeTool(
   input: {
     bot: Bot
     sessionId: string
+    turnId?: string
     permission: AgentChatPermissionChoice | undefined
+    interactionMode?: 'default' | 'plan' | 'ask'
     actsForOwner?: boolean
     readOnlyMode?: ReadOnlySessionMode | null
     tool: PelagoEmployeeTool
@@ -199,8 +201,10 @@ export async function runEmployeeTool(
   }
   const ctx = await employeeToolContext(deps, employee, {
     sessionId: input.sessionId,
+    ...(input.turnId ? { turnId: input.turnId } : {}),
     folder: await deps.folderOf(input.sessionId),
     permission: input.permission ?? 'ask',
+    ...(input.interactionMode ? { interactionMode: input.interactionMode } : {}),
     ...(input.actsForOwner !== undefined ? { actsForOwner: input.actsForOwner } : {}),
     ...(input.readOnlyMode !== undefined ? { readOnlyMode: input.readOnlyMode } : {}),
     attachVisionOcr: input.tool === 'read_file',

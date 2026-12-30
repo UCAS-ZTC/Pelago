@@ -64,6 +64,7 @@ export type PreExecutionAuditState = {
     absPath: string
     displayPath: string
     before: PelagoExecFileBeforeSnapshot | null
+    movePeerPath?: string
   }
   gitBefore?: PelagoExecGitBeforeSnapshot | null
   workspaceBefore?: WorkspaceFingerprintSnapshot | null
@@ -173,6 +174,9 @@ export async function recordPostExecutionAudit(
     const op = directFileAuditOp(call.name, Boolean(pre.fileTarget.before?.existed))
     await bridge.recordFileAudit({
       sessionId: ctx.sessionId,
+      ...(ctx.turnId ? { turnId: ctx.turnId } : {}),
+      callId: call.callId,
+      ...(pre.fileTarget.movePeerPath ? { movePeerPath: pre.fileTarget.movePeerPath } : {}),
       botId,
       action,
       op,

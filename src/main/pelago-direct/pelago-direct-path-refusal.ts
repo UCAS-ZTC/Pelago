@@ -14,6 +14,7 @@ import {
   isPlainReadOnlyCommandPath,
   isProtectedDirectRead
 } from './pelago-direct-plain-read'
+import { isUndoProtectedPath } from './pelago-direct-undo-tool-def'
 import type { DirectReadSandboxOptions } from './pelago-direct-readonly-allowlist'
 import type { GovernedParsedToken } from './pelago-direct-worker-command'
 import type { DirectWriteSandboxOptions } from './pelago-direct-writable-allowlist'
@@ -187,6 +188,14 @@ function isInsideFoldersByPath(
   return false
 }
 
+function isUndoableOutside(path: string, home: string, scope: DirectReadScope): boolean {
+  return (
+    (path.startsWith('/') || /^[a-z]:[\\/]/i.test(path)) &&
+    !isInsideFoldersByPath(path, home, [...(scope.writableAllowedDirs ?? []), ...(scope.sessionTempDirs ?? [])]) &&
+    !isForbiddenOwnerNamedWritePath(path)
+  )
+}
+
 /** Validates file-path flags on an already-matched employee-tool CLI command and formats direct refusals. */
 export function evaluateEmployeeToolCommandFiles(
   key: string,
@@ -203,7 +212,15 @@ export function evaluateEmployeeToolCommandFiles(
   const home = scope.launchDirectory ?? ''
   const externalChecks: { access: 'read' | 'write'; path: string }[] = []
   for (const path of writePaths) {
-    const okInternal = Boolean(path) && !/^[-~]/.test(path) && isPlainCommandFilePath(path, scope, 'write')
+    // What an undo may touch, the record of the employee's own changes says; a file elsewhere is no exception.
+    if (key === 'bot doc undo' && isUndoableOutside(path, home, scope)) {
+      continue
+    }
+    const okInternal =
+      Boolean(path) &&
+      !/^[-~]/.test(path) &&
+      isPlainCommandFilePath(path, scope, 'write') &&
+      !(key === 'bot doc undo' && isUndoProtectedPath(path, scope))
     if (!okInternal) {
       const inside = isInsideFoldersByPath(path, home, scope.writableAllowedDirs ?? [])
       const insideScratch = isInsideFoldersByPath(path, home, scope.sessionTempDirs ?? [])
@@ -219,7 +236,7 @@ export function evaluateEmployeeToolCommandFiles(
       return {
         ok: false, key, access: 'write', badPath: path,
         reason: inside
-          ? `Refusing to write protected or sensitive file "${path}" via "${key}".`
+          ? `Refusing to ${key === 'bot doc undo' ? 'undo' : 'write'} protected or sensitive file "${path}" via "${key}".`
           : formatAllowedFoldersRefusal({ rawPath: path, access: 'write', launchDirectory: home, writableAllowedDirs: scope.writableAllowedDirs })
       }
     }
@@ -283,5 +300,6 @@ export function evaluateEmployeeToolCommandFiles(
     }
   }
   const allRead = [...readPaths, ...readOnlySourcePaths]
-  return { ok: true, key, opens: [...allRead, ...writePaths], readPaths: allRead, writePaths }
+  const inside = key === 'bot doc undo' ? writePaths.filter((path) => !isUndoableOutside(path, home, scope)) : writePaths
+  return { ok: true, key, opens: [...allRead, ...inside], readPaths: allRead, writePaths: inside }
 }

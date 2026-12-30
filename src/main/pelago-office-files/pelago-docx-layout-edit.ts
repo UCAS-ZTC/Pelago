@@ -1,6 +1,7 @@
 // Applies section geometry (margins, page) and header/footer/page_numbers changes to an existing .docx.
 import { extractXmlAttr } from '../pelago-grounding/pelago-ooxml-xml-scan'
 import { inspectDocxHeadersFooters } from '../pelago-grounding/pelago-docx-header-footer'
+import { analyzeDocxParts, estimatedDocxPageCount } from '../pelago-grounding/pelago-docx-metrics'
 import {
   buildDocxFooterXml,
   buildDocxHeaderXml,
@@ -104,7 +105,8 @@ function updateHeaderOrFooter(
   pkg: DocxPackage,
   kind: 'header' | 'footer',
   patch: DocxLayoutPatch,
-  notes: string[]
+  notes: string[],
+  writtenFooterParts?: string[]
 ): void {
   const refLocalName = kind === 'header' ? 'headerReference' : 'footerReference'
   const wantHeader = kind === 'header' ? patch.header : undefined
@@ -192,13 +194,24 @@ function updateHeaderOrFooter(
     indexPartParagraphs(docXml, pkg.mainPartPath, 'body')
       .map((p) => p.text)
       .join(' ') || `${finalHeader} ${finalFooter}`
+  const estimatedPages =
+    kind === 'footer' && finalPageNums
+      ? estimatedDocxPageCount(
+          analyzeDocxParts({
+            docXml,
+            stylesXml: pkg.readXml('word/styles.xml'),
+            appXml: null
+          }).pages
+        )
+      : 1
   const newPartXml =
     kind === 'header'
       ? buildDocxHeaderXml(WORD_NS, OFFICE_REL_NS, finalHeader)
       : buildDocxFooterXml(WORD_NS, OFFICE_REL_NS, {
           footer: finalFooter || undefined,
           pageNumbers: finalPageNums,
-          isChinese: isChineseDominantText(sampleText)
+          isChinese: isChineseDominantText(sampleText),
+          estimatedPages
         })
 
   if (defaultRefs.length > 0) {
@@ -216,6 +229,9 @@ function updateHeaderOrFooter(
         continue
       }
       pkg.writeXml(r.partPath, newPartXml)
+      if (kind === 'footer' && finalPageNums) {
+        writtenFooterParts?.push(r.partPath)
+      }
     }
     return
   }
@@ -223,6 +239,9 @@ function updateHeaderOrFooter(
   // Create a new header/footer part and attach it to the first section (subsequent sections inherit automatically).
   const { partPath, target } = allocateHeaderFooterPart(pkg, kind)
   pkg.writeXml(partPath, newPartXml)
+  if (kind === 'footer' && finalPageNums) {
+    writtenFooterParts?.push(partPath)
+  }
   const relId = pkg.addPartRel(pkg.mainPartPath, {
     type: `${OFFICE_REL_NS}/${kind}`,
     target
@@ -262,9 +281,10 @@ export function applyDocxLayoutChange(
   pkg: DocxPackage,
   changeNumber: number,
   rawLayout: Record<string, unknown>
-): { summary: string; notes: string[] } {
+): { summary: string; notes: string[]; writtenFooterParts: string[] } {
   const patch = parseDocxLayoutPatch(rawLayout, changeNumber)
   const notes: string[] = []
+  const writtenFooterParts: string[] = []
   const needsTypo =
     patch.fontSizePt !== undefined ||
     patch.lineSpacing !== undefined ||
@@ -278,7 +298,7 @@ export function applyDocxLayoutChange(
   }
   updateSectionGeometry(pkg, patch, notes)
   updateHeaderOrFooter(pkg, 'header', patch, notes)
-  updateHeaderOrFooter(pkg, 'footer', patch, notes)
+  updateHeaderOrFooter(pkg, 'footer', patch, notes, writtenFooterParts)
   const suffix = notes.length > 0 ? ` (Note: ${notes.join('; ')})` : ''
-  return { summary: `Updated layout: ${summarizePatch(patch)}${suffix}`, notes }
+  return { summary: `Updated layout: ${summarizePatch(patch)}${suffix}`, notes, writtenFooterParts }
 }

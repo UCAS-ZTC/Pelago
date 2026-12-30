@@ -7,6 +7,7 @@ import {
 import {
   checkPythonCall,
   joinStaticPaths,
+  PY_OWN_DELETE_OS_SYMS,
   type CallCheckHost,
   type PythonReadAccessKind,
   type PythonScriptOpenTarget,
@@ -41,8 +42,14 @@ export type ReadOnlyPythonSourceAnalysis = {
   usesXml: boolean
 }
 
-/** Strict allowlist AST validator for read-only Python scripts (source only). */
-export function inspectReadOnlyPythonSource(source: string): ReadOnlyPythonSourceAnalysis | null {
+export type OwnDeletePythonSourceAnalysis = ReadOnlyPythonSourceAnalysis & {
+  deletes: string[]
+}
+
+function inspectPythonSourceInternal(
+  source: string,
+  allowOwnFileDelete: boolean
+): OwnDeletePythonSourceAnalysis | null {
   const ast = parseReadOnlyPythonAst(source)
   if (!ast || ast.length === 0) { return null }
 
@@ -58,6 +65,7 @@ export function inspectReadOnlyPythonSource(source: string): ReadOnlyPythonSourc
   if (!imports || [...imports.keys()].some((name) => userFns.has(name))) { return null }
 
   const targets: PythonScriptOpenTarget[] = []
+  const deletes: string[] = []
   const importedNames: ReadonlySet<string> = new Set(imports.keys())
   let hasImport = false
   let usesXml = false
@@ -70,6 +78,11 @@ export function inspectReadOnlyPythonSource(source: string): ReadOnlyPythonSourc
     for (const path of paths) { targets.push({ path, kind }) }
     return true
   }
+  const addDelete = (paths: readonly string[]): boolean => {
+    if (paths.length === 0 || deletes.length + paths.length > 64) { return false }
+    for (const path of paths) { deletes.push(path) }
+    return true
+  }
 
   const runScope = (stmts: readonly PyStmt[], env: Map<string, ValInfo>, inDef: boolean): boolean => {
     const evalStaticStrings = (expr: PyExpr): string[] | null => evalStaticStringsInEnv(expr, env, evalExpr)
@@ -78,6 +91,7 @@ export function inspectReadOnlyPythonSource(source: string): ReadOnlyPythonSourc
       evalExpr: (e, cb) => evalExpr(e, cb),
       evalStaticStrings,
       addOpen,
+      ...(allowOwnFileDelete ? { addDelete } : {}),
       markImport: () => { hasImport = true },
       markXml: () => { usesXml = true },
       useSleep: () => (sleepCount += 1) <= 1,
@@ -102,7 +116,7 @@ export function inspectReadOnlyPythonSource(source: string): ReadOnlyPythonSourc
         }
         return allowCallbackRef && PY_SAFE_CALLBACK_BUILTINS.has(expr.id) ? { kind: 'obj', objKind: 'generic' } : null
       }
-      if (expr.kind === 'attr') { return evalAttrAccess(expr, allowCallbackRef, evalExpr) }
+      if (expr.kind === 'attr') { return evalAttrAccess(expr, allowCallbackRef, evalExpr, allowOwnFileDelete) }
       if (expr.kind === 'call') { return checkPythonCall(expr.func, expr.args, expr.kwargs, host) }
       if (expr.kind === 'subscript') {
         const base = evalExpr(expr.obj)
@@ -200,7 +214,8 @@ export function inspectReadOnlyPythonSource(source: string): ReadOnlyPythonSourc
         const allowed = PY_ALLOWED_MODULES[st.module]
         if (!allowed) { return false }
         for (const it of st.items) {
-          if (it.name === '*' || it.alias.includes('__') || PY_RESERVED_BINDINGS.has(it.alias) || !allowed.has(it.name)) { return false }
+          const allowDelImport = allowOwnFileDelete && st.module === 'os' && PY_OWN_DELETE_OS_SYMS.has(it.name)
+          if (it.name === '*' || it.alias.includes('__') || PY_RESERVED_BINDINGS.has(it.alias) || (!allowed.has(it.name) && !allowDelImport)) { return false }
           const subMod = `${st.module}.${it.name}`
           env.set(it.alias, PY_ALLOWED_MODULES[subMod] ? { kind: 'module', mod: subMod } : { kind: 'mod_sym', mod: st.module, sym: it.name })
         }
@@ -245,5 +260,18 @@ export function inspectReadOnlyPythonSource(source: string): ReadOnlyPythonSourc
   }
 
   if (!runScope(ast, new Map(), false)) { return null }
-  return { code: source, opens: [...new Set(targets.map((t) => t.path))], targets, hasImport, usesXml }
+  return { code: source, opens: [...new Set(targets.map((t) => t.path))], targets, deletes: [...new Set(deletes)], hasImport, usesXml }
+}
+
+/** Strict allowlist AST validator for read-only Python scripts (source only). */
+export function inspectReadOnlyPythonSource(source: string): ReadOnlyPythonSourceAnalysis | null {
+  const res = inspectPythonSourceInternal(source, false)
+  if (!res) { return null }
+  return { code: res.code, opens: res.opens, targets: res.targets, hasImport: res.hasImport, usesXml: res.usesXml }
+}
+
+/** Strict allowlist AST validator for Python scripts that only delete statically known files (+ read-only ops). */
+export function inspectOwnDeletePythonSource(source: string): OwnDeletePythonSourceAnalysis | null {
+  const res = inspectPythonSourceInternal(source, true)
+  return res && res.deletes.length > 0 ? res : null
 }

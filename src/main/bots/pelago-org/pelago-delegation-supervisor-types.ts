@@ -105,6 +105,7 @@ export type PelagoSupervisorDeps = {
   notifyChanged: () => void
   now?: () => number
   botsRoot?: string | null
+  sweepExpiredPeerHandoffSharedFiles?: (now: number) => Promise<number>
   collectVaultSecrets?: () => Promise<readonly string[]>
   collectCodeDelivery?: (
     sessionId: string,

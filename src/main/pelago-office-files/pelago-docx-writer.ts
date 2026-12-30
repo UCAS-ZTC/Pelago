@@ -5,6 +5,7 @@ import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
 import { unified } from 'unified'
 import { remarkAutolinkLiteralProseBoundary } from '../../shared/remark-autolink-literal-prose-boundary'
+import { analyzeDocxParts, estimatedDocxPageCount } from '../pelago-grounding/pelago-docx-metrics'
 import type { OoxmlZipInputEntry } from '../pelago-presentations/pelago-ooxml-zip-writer'
 import { DocxBodyWriter } from './pelago-docx-body'
 import { collectMarkdownImageUrls, type DocxImageAsset } from './pelago-docx-image-codec'
@@ -148,8 +149,12 @@ export function buildDocxFromMarkdown(
       data: buildDocxHeaderXml(WORD_NS, OFFICE_REL_NS, layout.header)
     })
   }
+  const stylesXml = buildDocxStylesXml(layout, body.hasCaption)
   if (hasFooterPart && footerRelId) {
     const sampleText = body.inline.plainText.trim() || `${layout.header ?? ''} ${layout.footer ?? ''}`
+    const estimatedPages = layout.pageNumbers
+      ? estimatedDocxPageCount(analyzeDocxParts({ docXml: documentXml, stylesXml, appXml: null }).pages)
+      : 1
     contentTypes.push(['/word/footer1.xml', `${WORD_TYPE}.footer+xml`])
     relationships.push({ id: footerRelId, type: `${OFFICE_REL_NS}/footer`, target: 'footer1.xml' })
     extraParts.push({
@@ -157,7 +162,8 @@ export function buildDocxFromMarkdown(
       data: buildDocxFooterXml(WORD_NS, OFFICE_REL_NS, {
         footer: layout.footer,
         pageNumbers: layout.pageNumbers,
-        isChinese: isChineseDominantText(sampleText)
+        isChinese: isChineseDominantText(sampleText),
+        estimatedPages
       })
     })
   }
@@ -185,7 +191,7 @@ export function buildDocxFromMarkdown(
     parts: [
       { path: 'word/document.xml', data: documentXml },
       { path: 'word/_rels/document.xml.rels', data: officeRelationships(relationships) },
-      { path: 'word/styles.xml', data: buildDocxStylesXml(layout, body.hasCaption) },
+      { path: 'word/styles.xml', data: stylesXml },
       { path: 'word/numbering.xml', data: buildDocxNumberingXml(body.numberedLists) },
       { path: 'word/settings.xml', data: DOCX_SETTINGS_XML },
       ...extraParts

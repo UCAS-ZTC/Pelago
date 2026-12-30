@@ -129,6 +129,17 @@ export const PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS: CommandSpec[] = [
     ['visual-qa']
   ),
   spec(
+    'doc undo',
+    'Undo changes to a file and restore the real earlier bytes from Pelago snapshot storage (instead of manually re-editing text)',
+    '--file <path> [--steps <n>] [--list] [--redo] [--even-if-changed] ',
+    'file steps',
+    ['list', 'redo', 'even-if-changed'],
+    [
+      'Without --steps, restores the file to before the latest owner-message batch of changes in this chat; run again it goes one step further back, and --redo brings back what was undone. Pass --steps N to revert the last N changes, or --list to view undoable changes without modifying disk.',
+      'Refuses to overwrite a newer edit made by someone else or another chat; ask the owner first and only pass --even-if-changed after they explicitly agree (the newer version is backed up first).'
+    ]
+  ),
+  spec(
     'email draft',
     'Put an email draft before the owner, who sends it themself',
     '--to <a@b.c,...> [--cc <...>] --subject <str> (--body <text> | --from <body.txt>) [--in-reply-to <msg-id>] [--source-email-id <id>] ',

@@ -2,6 +2,7 @@
 import type { Bot } from '../../../shared/bot-types'
 import type { PelagoCodeDeliverySummary } from '../../../shared/ztc-bots/pelago-code-delivery-contract'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { botHomeFolder } from '../bot-home'
 import { BOT_ORCA_CLI } from '../bot-preamble'
 import {
   DELEGATION_BATCH_INLINE_SUMMARY_CHARS,
@@ -12,7 +13,9 @@ import {
   buildPelagoReworkPrompt,
   buildPelagoRetryNote
 } from './pelago-delegation-prompts'
+import { cleanupStagedDelegationSharedFiles, resolveOptionalBotsRoot } from './pelago-delegation-shared-files-cleanup'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
+import { prepareAndStageReworkCarriedFiles } from './pelago-peer-handoff-shared-files'
 import {
   abortBatchSiblingsOnFailFast,
   notifyBatchBarrierIfComplete,
@@ -138,8 +141,10 @@ export async function retryFailedSubordinateTurn(
   const issuer = record.issuerBotId
     ? (deps.listBots().find((b) => b.id === record.issuerBotId) ?? null)
     : null
+  const rootForRetry = resolveOptionalBotsRoot(deps.botsRoot)
   const retryPrompt = `${buildPelagoDirectivePrompt(record, issuer, {
-    useNativeCollabTools: retryRoute.bot.agent === 'pelago-direct'
+    useNativeCollabTools: retryRoute.bot.agent === 'pelago-direct',
+    issuerHome: issuer && issuer.folder && rootForRetry ? botHomeFolder(issuer, rootForRetry) : undefined
   })}\n\n${buildPelagoRetryNote(`Previous attempt failed: ${errorText}`)}`
   try {
     const retrySessionId = await deps.startSubordinateSession(assignee, retryPrompt, retryRoute)
@@ -202,14 +207,34 @@ export async function deliverPelagoReworkTurn(args: {
     agent === 'pelago-direct'
       ? 'Please revise and resubmit via the native `delegation_report` tool.'
       : `Please revise and resubmit via \`${BOT_ORCA_CLI} bot report\`.`
+  let newlyStaged: NonNullable<PelagoDelegationRecord['sharedFiles']> = []
   try {
+    const carried = await prepareAndStageReworkCarriedFiles({
+      deps,
+      assignee,
+      record,
+      callerBot,
+      feedback
+    })
+    newlyStaged = carried.newlyStaged
+    let effectiveFiles = carried.mergedFiles
+    if (newlyStaged.length > 0 && carried.mergedFiles) {
+      const saved = await store.updateDelegation(
+        rejected.delegationId,
+        { sharedFilesJson: JSON.stringify(carried.mergedFiles), sharedFilesCleanedAt: null },
+        now,
+        RECOVERABLE_DELEGATION_STATUSES
+      )
+      effectiveFiles = saved?.sharedFiles ?? carried.mergedFiles
+      if (saved) { rejected = saved }
+    }
     const prompt = buildPelagoReworkPrompt(
       record.delegationId,
       nextRevision,
       record.maxRevisions,
-      feedback ?? reworkHintFor(assignee.agent),
+      carried.deliveredFeedback ?? reworkHintFor(assignee.agent),
       origin,
-      record.sharedFilesCleanedAt ? undefined : record.sharedFiles
+      effectiveFiles
     )
     const deliveredSessionId = await deps.sendToBotSession(
       assignee,
@@ -233,7 +258,17 @@ export async function deliverPelagoReworkTurn(args: {
         rejected = updated
       }
     }
+    if (carried.skipped.length > 0) {
+      rejected = { ...rejected, skippedSharedFiles: carried.skipped }
+    }
   } catch (error) {
+    if (newlyStaged.length > 0) {
+      await cleanupStagedDelegationSharedFiles({
+        files: newlyStaged,
+        delegationId: record.delegationId,
+        botsRoot: deps.botsRoot
+      }).catch(() => undefined)
+    }
     deliveryError = error
     const errText = error instanceof Error ? error.message.slice(0, 600) : String(error).slice(0, 600)
     const failed = await store.updateDelegation(

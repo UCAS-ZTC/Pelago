@@ -85,6 +85,10 @@ const SAMPLES: Readonly<Record<string, ParitySample>> = {
     nativeArgs: { path: 'deck.pptx' },
     cliCommand: (home) => `pelago bot doc check --file "${join(home, 'deck.pptx')}"`
   },
+  undo_file_change: {
+    nativeArgs: { path: 'notes.md' },
+    cliCommand: (home) => `pelago bot doc undo --file "${join(home, 'notes.md')}"`
+  },
   web_search: {
     nativeArgs: { query: 'coffee prices' },
     cliCommand: () => 'pelago bot web search --query "coffee prices" --max 5'

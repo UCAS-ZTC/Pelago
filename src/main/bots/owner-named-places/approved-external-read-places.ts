@@ -165,6 +165,34 @@ export function mergeUniqueReadPlaces(
   return { dirs, files }
 }
 
+function resolveNamedPlaces(
+  runtime: OrcaRuntimeService,
+  sessionId: string,
+  policyOptions?: OwnerNamedPathPolicyOptions
+) {
+  const host = getStructuredAgentSessionHost()
+  return resolveEffectiveOwnerNamedPlaces(sessionId, {
+    readJournal: async (sid) => (host ? host.journalReads(sid) : null),
+    findDelegationForSession: (sid) =>
+      runtime.pelagoOrg.findActiveDelegationForSession(sid).catch(() => null),
+    getDelegation: (delegationId) =>
+      runtime.pelagoOrg
+        .store()
+        .getDelegation(delegationId)
+        .catch(() => null),
+    policyOptions
+  })
+}
+
+/** The places the owner named in this chat, or named above it in the task the chat works on. */
+export async function resolveRuntimeOwnerNamedPlaces(
+  runtime: OrcaRuntimeService,
+  sessionId: string,
+  policyOptions?: OwnerNamedPathPolicyOptions
+): Promise<SessionReadPlaces> {
+  return splitPlacesByKind(await resolveNamedPlaces(runtime, sessionId, policyOptions))
+}
+
 /**
  * Resolves ALL extra read-only places for an owner-acting session:
  * 1) owner-named places in this chat (plus delegation-inherited intersection), and
@@ -181,19 +209,8 @@ export async function resolveRuntimeSessionExtraReadPlaces(
   if (!sessionId || options?.actsForOwner === false) {
     return { dirs: [], files: [] }
   }
-  const host = getStructuredAgentSessionHost()
   const [namedRaw, approvedPlaces, approvedWritePlaces] = await Promise.all([
-    resolveEffectiveOwnerNamedPlaces(sessionId, {
-      readJournal: async (sid) => (host ? host.journalReads(sid) : null),
-      findDelegationForSession: (sid) =>
-        runtime.pelagoOrg.findActiveDelegationForSession(sid).catch(() => null),
-      getDelegation: (delegationId) =>
-        runtime.pelagoOrg
-          .store()
-          .getDelegation(delegationId)
-          .catch(() => null),
-      policyOptions: options?.policyOptions
-    }),
+    resolveNamedPlaces(runtime, sessionId, options?.policyOptions),
     loadRuntimeApprovedExternalReadPlaces(runtime, sessionId, options?.policyOptions),
     loadRuntimeApprovedExternalWritePlaces(runtime, sessionId, options?.policyOptions)
   ])

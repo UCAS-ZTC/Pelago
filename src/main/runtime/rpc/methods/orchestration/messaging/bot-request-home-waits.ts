@@ -4,8 +4,11 @@ import { isBotGroupMemberSession } from '../../../../../../shared/bots/bot-group
 import { chatWaitsForPerson } from '../../../../../bots/bot-chat-waits-for-person'
 import { heldChatSentNext, type HeldChat } from '../../../../../bots/bot-held-chat-request'
 import type { BotRequestRecord } from '../../../../../bots/bot-request-view'
+import type { BotRequestAdmission } from '../../../../orchestration/db/bot-requests/bot-request-store'
+import type { OrchestrationDb } from '../../../../orchestration/db/orchestration-db'
 import type { OrcaRuntimeService } from '../../../../orca-runtime'
 import type { ReceivingBot } from './bot-recipient'
+import { exposeMessage } from './mailbox-message-receipt'
 
 export async function receivingChat(
   runtime: OrcaRuntimeService,
@@ -36,4 +39,20 @@ export function sentNext(
     : ''
   const peerNote = peerHandoffNote ? ` ${peerHandoffNote}` : ''
   return `${opened}${heldChatSentNext(record, held)}${peerNote}`
+}
+
+export function blockedBotRequestReceipt(
+  db: OrchestrationDb,
+  targetName: string,
+  blocked: Exclude<BotRequestAdmission, { kind: 'sent' }>
+): { sent: false; receipt: unknown } {
+  const earlier = db.getMessageById(blocked.messageId)
+  return {
+    sent: false,
+    receipt: {
+      ...(earlier ? { message: exposeMessage(earlier) } : {}),
+      duplicate: true,
+      next: `${targetName} already has this request, so no second message was sent.`
+    }
+  }
 }

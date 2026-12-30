@@ -203,6 +203,12 @@ export async function sendCollabTeammateMessage(
     kind: input.kind,
     ...(trackingId ? { trackingId } : {}),
     ...(typeof rec.next === 'string' ? { next: rec.next } : {}),
+    ...(Array.isArray(rec.sharedFiles) && rec.sharedFiles.length > 0
+      ? { sharedFiles: rec.sharedFiles }
+      : {}),
+    ...(Array.isArray(rec.skippedSharedFiles) && rec.skippedSharedFiles.length > 0
+      ? { skippedSharedFiles: rec.skippedSharedFiles }
+      : {}),
     receipt: sent.receipt
   }
 }

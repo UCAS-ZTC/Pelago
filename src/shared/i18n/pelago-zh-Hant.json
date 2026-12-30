@@ -3424,7 +3424,12 @@
         "reasonOutsideWorkspace": "這個檔案在員工資料夾之外，無法自動復原。",
         "reasonDiffMismatch": "記錄到的改動和目前檔案內容對不上，為避免改壞檔案，無法自動復原。",
         "reasonNotText": "這不是純文字檔案，且修改前沒有先詢問，無法自動復原。",
-        "reasonBlobWriteFailed": "未能安全保存修改前的內容，無法自動復原。"
+        "reasonBlobWriteFailed": "未能安全保存修改前的內容，無法自動復原。",
+        "undoActionLabel": "還原檔案至先前版本",
+        "undoneBy": "已由 {{name}} 還原",
+        "undoneByOwner": "已由老闆還原",
+        "reasonEmployeeUndo": "由 {{name}} 還原（共 {{count}} 處更動）。",
+        "reasonEmployeeUndoBackup": "由 {{name}} 覆蓋較新更動後還原（已先備份：{{backup}}）。"
       },
       "delegation": {
         "title": "派出的任務",
@@ -5662,7 +5667,15 @@
           "subagent": "子任務"
         },
         "runAgent_other": "已執行 {{count}} 個子任務",
-        "runLiveAgent_other": "正在執行 {{count}} 個子任務"
+        "runLiveAgent_other": "正在執行 {{count}} 個子任務",
+        "undoRow": {
+          "fileFallback": "檔案",
+          "restored": "已還原《{{file}}》到 {{time}} 的樣子",
+          "removedNew": "已復原新建的《{{file}}》",
+          "listed": "查看了《{{file}}》的可還原紀錄",
+          "running": "正在還原《{{file}}》",
+          "failed": "未能還原《{{file}}》"
+        }
       },
       "providerFrame": {
         "byteCount_one": "{{count}} 位元組"
@@ -11069,7 +11082,8 @@
       "delegationList": "查看派出的任務",
       "a2aListPeers": "查看外部團隊",
       "a2aDelegate": "派任務給外部團隊",
-      "approvalDecide": "審批下屬的請求"
+      "approvalDecide": "審批下屬的請求",
+      "undoFileChange": "還原檔案至先前版本"
     },
     "automatic": {
       "tabAll": "全部",
