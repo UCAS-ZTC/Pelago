@@ -7,8 +7,10 @@ import {
   realpathSync,
   rmSync,
   symlinkSync,
-  writeFileSync
+  writeFileSync,
+  truncateSync
 } from 'node:fs'
+import { BLOB_SNAPSHOT_MAX_BYTES } from './pelago-exec-snapshot-blobs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -510,7 +512,8 @@ describe('deleting files', () => {
   })
 
   it('still asks when the file is too large to save, and in strict mode', async () => {
-    writeFileSync(join(home, 'big.bin'), Buffer.alloc(3 * 1024 * 1024))
+    writeFileSync(join(home, 'big.bin'), '')
+    truncateSync(join(home, 'big.bin'), BLOB_SNAPSHOT_MAX_BYTES + 1)
     void remove('big.bin')
     await nextPending(1)
     policy = 'approval'

@@ -2,7 +2,6 @@
 import { isAbsolute, resolve } from 'node:path'
 import type { PelagoExecFileBeforeSnapshot } from '../../shared/ztc-bots/pelago-governance-contract'
 import {
-  BLOB_SNAPSHOT_MAX_BYTES,
   buildRecoveredPreMutationFileSnapshot,
   normalizeSnapshotWorktreeId,
   readRegularFileBytesSafe,
@@ -32,9 +31,12 @@ import {
 } from './employee-file-patch-reverse'
 import type { EmployeeSession } from './employee-tool-context'
 
+/** Here the old text is worked out from a diff, in memory; more than this is no text somebody wrote. */
+const TEXT_RECOVERY_MAX_BYTES = 2 * 1024 * 1024
+
 async function sampleLiveFile(absPath: string): Promise<LiveFileSample> {
   try {
-    const read = await readRegularFileBytesSafe(absPath, BLOB_SNAPSHOT_MAX_BYTES)
+    const read = await readRegularFileBytesSafe(absPath, TEXT_RECOVERY_MAX_BYTES)
     return read.kind === 'ok' ? { kind: 'ok', bytes: read.bytes } : read
   } catch {
     return { kind: 'non_regular' }
@@ -58,13 +60,13 @@ async function recoverBeforeState(
   }
   switch (ev.kind) {
     case 'acp_diff':
-      return recoverFromAcpDiff(ev, live, mutation.tool === 'delete_file', BLOB_SNAPSHOT_MAX_BYTES)
+      return recoverFromAcpDiff(ev, live, mutation.tool === 'delete_file', TEXT_RECOVERY_MAX_BYTES)
     case 'codex_add':
-      return recoverFromCodexAdd(ev.diff, live, BLOB_SNAPSHOT_MAX_BYTES)
+      return recoverFromCodexAdd(ev.diff, live, TEXT_RECOVERY_MAX_BYTES)
     case 'codex_delete':
-      return recoverFromCodexDelete(ev.diff, live, BLOB_SNAPSHOT_MAX_BYTES)
+      return recoverFromCodexDelete(ev.diff, live, TEXT_RECOVERY_MAX_BYTES)
     case 'codex_update':
-      return recoverFromCodexUpdate(ev.diff, live, BLOB_SNAPSHOT_MAX_BYTES)
+      return recoverFromCodexUpdate(ev.diff, live, TEXT_RECOVERY_MAX_BYTES)
     case 'codex_move_dest': {
       if (live.kind === 'oversized') {
         return irreversibleBefore(false, live.byteLength, 'exceeds_max_bytes')
@@ -76,7 +78,7 @@ async function recoverBeforeState(
         return irreversibleBefore(false, live.bytes.byteLength, 'not_text')
       }
       if (ev.diff.trim() !== '') {
-        const rev = recoverFromCodexUpdate(ev.diff, live, BLOB_SNAPSHOT_MAX_BYTES)
+        const rev = recoverFromCodexUpdate(ev.diff, live, TEXT_RECOVERY_MAX_BYTES)
         if (rev.kind !== 'bytes') {
           return irreversibleBefore(
             false,
@@ -111,7 +113,7 @@ async function recoverBeforeState(
           ? { kind: 'bytes', bytes: destLive.bytes }
           : irreversibleBefore(true, destLive.bytes.byteLength, 'not_text')
       }
-      return recoverFromCodexUpdate(ev.diff, destLive, BLOB_SNAPSHOT_MAX_BYTES)
+      return recoverFromCodexUpdate(ev.diff, destLive, TEXT_RECOVERY_MAX_BYTES)
     }
   }
 }

@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { deflateRawSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { PelagoPresentationSpecSchema } from '../../shared/pelago-presentations/pelago-presentation-schema'
+import { capturePreMutationFileSnapshot } from '../bots/pelago-org/pelago-exec-snapshot-store'
 import { openOoxmlZipArchive } from '../pelago-grounding/pelago-ooxml-zip'
 import {
   PELAGO_OOXML_MAX_COMPRESSED_BYTES,
@@ -132,7 +133,7 @@ describe('large Office file limits & security fences', () => {
     expect(Buffer.compare(pptxZip.readEntryBytes('ppt/media/photo2.jpg')!, mediaB)).toBe(0)
   })
 
-  it('reports no-undo notice for >2 MB in-place edits and completes normally', async () => {
+  it('changes a deck with photos in place without a word about undo: it can be undone', async () => {
     const rawMsg = 'This file is too large to back up; changing it cannot be undone.'
     const dir = await mkdtemp(join(tmpdir(), 'pelago-big-edit-'))
     try {
@@ -151,7 +152,14 @@ describe('large Office file limits & security fences', () => {
         { sessionId: 'test', launchDirectory: dir }
       )
       expect(out.isError).toBe(false)
-      expect(out.text).toContain(rawMsg)
+      expect(out.text).not.toContain(rawMsg)
+      const saved = await capturePreMutationFileSnapshot({
+        absPath: join(dir, 'deck.pptx'),
+        displayPath: 'deck.pptx',
+        zoneKind: 'bot_workspace'
+      })
+      expect(saved.blobId).toBeTruthy()
+      expect(saved.irreversible).toBeFalsy()
 
       const copyOut = await execDirectEditPresentation(
         { path: 'deck.pptx', save_as: 'copy.pptx', changes: [{ slide: 1, set_title: 'Copy' }] },

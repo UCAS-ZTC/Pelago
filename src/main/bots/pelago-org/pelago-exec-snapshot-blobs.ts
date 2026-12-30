@@ -13,8 +13,10 @@ import { canonicalAcrossWsl } from '../../pelago-direct/pelago-direct-path-primi
 import { InvalidArgumentError } from '../../runtime/rpc/core'
 import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
 
-export const BLOB_SNAPSHOT_MAX_BYTES = 2 * 1024 * 1024
-const BLOB_STORE_MAX_TOTAL_BYTES = 256 * 1024 * 1024
+/** As much as an Office file may have: a deck with a few photos is over 2 MB at once, and its owner wants undo too. */
+export const BLOB_SNAPSHOT_MAX_BYTES = 100 * 1024 * 1024
+/** The oldest go first when the store is full. */
+const BLOB_STORE_MAX_TOTAL_BYTES = 1024 * 1024 * 1024
 const BLOB_ID_PATTERN = /^[a-f0-9]{64}$/
 
 export function sha256Hex(buf: Buffer): string {
