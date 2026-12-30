@@ -173,10 +173,27 @@ export function shellSyntaxRefusal(command: string): string {
   return syntaxRefusal(`"${word ?? command}"`)
 }
 
+const GH_JSON_FIELDS_RE = /^[A-Za-z][A-Za-z0-9_]*(?:,[A-Za-z][A-Za-z0-9_]*)*$/
+
+function isSafeGhJsonFieldList(parts: readonly Word[], index: number): boolean {
+  const prev = index > 0 ? parts[index - 1] : undefined
+  const prog = parts[0]
+  return Boolean(
+    prog &&
+      !prog.quoted &&
+      prog.text === 'gh' &&
+      prev &&
+      !prev.quoted &&
+      prev.text === '--json' &&
+      GH_JSON_FIELDS_RE.test(parts[index]!.text)
+  )
+}
+
 /** Words PowerShell would pass differently from how they read: splatting, arrays, and values
  *  Windows PowerShell 5.1 re-quotes into other arguments. */
 export function powerShellWordRefusal(parts: readonly Word[]): string | null {
-  for (const { text, quoted } of parts) {
+  for (let index = 0; index < parts.length; index += 1) {
+    const { text, quoted } = parts[index]!
     if (quoted && text.includes('"')) {
       return syntaxRefusal("a double quote inside 'single quotes' in PowerShell")
     }
@@ -186,7 +203,7 @@ export function powerShellWordRefusal(parts: readonly Word[]): string | null {
     if (!quoted && text.startsWith('@')) {
       return syntaxRefusal(`"${text}" (splatting in PowerShell)`)
     }
-    if (!quoted && text.includes(',')) {
+    if (!quoted && text.includes(',') && !isSafeGhJsonFieldList(parts, index)) {
       return syntaxRefusal(
         `"${text}" (an array in PowerShell; repeat the flag per value, as in --json a --json b)`
       )
@@ -199,11 +216,12 @@ export function powerShellWordRefusal(parts: readonly Word[]): string | null {
  *  from PowerShell or Git Bash: a quoted `&`, `|`, `<`, `>` or `^` reaches it as an operator,
  *  `%VAR%` and `!VAR!` expand, and a value without a space arrives unquoted, so `,` or `;` split it. */
 export function windowsLauncherWordRefusal(parts: readonly Word[]): string | null {
-  for (const { text, quoted } of parts) {
+  for (let index = 0; index < parts.length; index += 1) {
+    const { text, quoted } = parts[index]!
     if (quoted && /[&|<>^%!]/.test(text)) {
       return syntaxRefusal(`'${text}' (cmd.exe reads & | < > ^ % ! even in quotes on Windows)`)
     }
-    if (quoted && /[,;]/.test(text) && !/[ \t]/.test(text)) {
+    if (quoted && /[,;]/.test(text) && !/[ \t]/.test(text) && !isSafeGhJsonFieldList(parts, index)) {
       return syntaxRefusal(
         `'${text}' (cmd.exe splits a value at , or ; when it has no space; repeat the flag per value, as in --json a --json b)`
       )

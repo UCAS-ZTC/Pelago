@@ -1,6 +1,7 @@
 // Fail-closed local `.git/config` and `.gitmodules` parser detecting execution-capable Git directives,
 // plus strict read-only `git branch` listing flag validation.
 import { isUnsafeGitArg } from './pelago-direct-readonly-git-rules'
+import { gitUrlHasCredentials } from './pelago-direct-readonly-git-subcommands'
 
 const BRANCH_OWNER_BOOL_FLAGS = new Set([
   '--show-current', '--list', '-a', '--all', '-r', '--remotes', '-v', '-vv', '--verbose'
@@ -81,6 +82,7 @@ const DANGEROUS_FILTER_KEYS = new Set(['clean', 'smudge', 'process'])
 export type GitConfigSafetyResult = {
   safe: boolean
   hasInclude: boolean
+  hasRemoteCredentials: boolean
   filterNames: string[]
   submodulePaths: string[]
   /** `core.hooksPath`; a look starts one hook only, `post-index-change`, so the folder is looked into. */
@@ -163,10 +165,11 @@ function unquoteConfigValue(raw: string): string {
 export function inspectGitConfigText(raw: string): GitConfigSafetyResult {
   const lines = logicalConfigLines(raw)
   if (!lines) {
-    return { safe: false, hasInclude: false, filterNames: [], submodulePaths: [] }
+    return { safe: false, hasInclude: false, hasRemoteCredentials: true, filterNames: [], submodulePaths: [] }
   }
   let safe = true
   let hasInclude = false
+  let hasRemoteCredentials = false
   let hooksPath: string | undefined
   let worktree: string | undefined
   let fetchesOnDemand = false
@@ -180,7 +183,7 @@ export function inspectGitConfigText(raw: string): GitConfigSafetyResult {
     if (line.startsWith('[')) {
       const m = /^\[([a-z0-9-]+)(?:(?:\s+"((?:[^"\\]|\\.)*)"|\.([a-z0-9._-]+)))?\]$/i.exec(line)
       if (!m) {
-        return { safe: false, hasInclude, filterNames: [...filterNames], submodulePaths }
+        return { safe: false, hasInclude, hasRemoteCredentials: true, filterNames: [...filterNames], submodulePaths }
       }
       section = m[1]!.toLowerCase()
       subsection = m[2] !== undefined ? m[2].replace(/\\(.)/g, '$1') : (m[3] ?? '')
@@ -189,16 +192,18 @@ export function inspectGitConfigText(raw: string): GitConfigSafetyResult {
         hasInclude = true
       } else if (section === 'pager') {
         safe = false
+      } else if (section === 'url' && subsection && gitUrlHasCredentials(subsection)) {
+        hasRemoteCredentials = true
       }
       continue
     }
     if (!section) {
-      return { safe: false, hasInclude, filterNames: [...filterNames], submodulePaths }
+      return { safe: false, hasInclude, hasRemoteCredentials: true, filterNames: [...filterNames], submodulePaths }
     }
     const eqIdx = line.indexOf('=')
     const key = (eqIdx === -1 ? line : line.slice(0, eqIdx)).trim().toLowerCase()
     if (!/^[a-z][a-z0-9-]*$/.test(key)) {
-      return { safe: false, hasInclude, filterNames: [...filterNames], submodulePaths }
+      return { safe: false, hasInclude, hasRemoteCredentials: true, filterNames: [...filterNames], submodulePaths }
     }
     const value = eqIdx === -1 ? 'true' : unquoteConfigValue(line.slice(eqIdx + 1))
     const lowVal = value.toLowerCase()
@@ -224,6 +229,12 @@ export function inspectGitConfigText(raw: string): GitConfigSafetyResult {
     } else if (section === 'gpg' && (key === 'program' || key === 'defaultkeycommand')) {
       safe = false
     } else if (
+      section === 'remote' &&
+      (key === 'url' || key === 'pushurl') &&
+      gitUrlHasCredentials(value)
+    ) {
+      hasRemoteCredentials = true
+    } else if (
       (section === 'remote' && (key === 'promisor' || key === 'partialclonefilter')) ||
       (section === 'extensions' && key === 'partialclone')
     ) {
@@ -235,6 +246,7 @@ export function inspectGitConfigText(raw: string): GitConfigSafetyResult {
   return {
     safe: safe && !(fetchesOnDemand && hasNetworkCommand),
     hasInclude,
+    hasRemoteCredentials,
     filterNames: [...filterNames],
     submodulePaths,
     ...(hooksPath === undefined ? {} : { hooksPath }),

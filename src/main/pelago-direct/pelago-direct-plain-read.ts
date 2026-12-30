@@ -17,6 +17,8 @@ export type DirectReadScope = {
   actsForOwner?: boolean
   /** Folders the host granted this session for reading only. */
   readonlyAllowedDirs?: readonly string[]
+  /** Exact canonical regular file paths granted for reading only (e.g. attachments, owner-named files). */
+  readonlyAllowedFiles?: readonly string[]
   /** Homes of the employees below a manager, granted for reading only. They are listed here by the host and
    *  never told by their path: the same folder may also be granted as somebody's project. */
   subordinateHomes?: readonly string[]
@@ -71,6 +73,64 @@ export function readableFolders(scope: DirectReadScope): string[] {
         ...(scope.subordinateHomes ?? []).map(posixPath),
         ...(scope.sessionTempDirs ?? []).map(posixPath)
       ]
+}
+
+/** All readable directories for read-only looks, including registered projects and owner-named folders. */
+export function allLookFolders(scope: DirectReadScope): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  const candidates =
+    scope.actsForOwner === false
+      ? [scope.launchDirectory ?? '']
+      : [
+          scope.launchDirectory ?? '',
+          ...readableFolders(scope),
+          ...(scope.readonlyAllowedDirs ?? [])
+        ]
+  for (const raw of candidates) {
+    const clean = raw ? posixPath(raw) : ''
+    if (!clean) {
+      continue
+    }
+    const key = clean.toLowerCase()
+    if (!seen.has(key)) {
+      seen.add(key)
+      out.push(clean)
+    }
+  }
+  return out
+}
+
+/** Returns the normalized path when `rawPath` exactly matches a non-sensitive entry in `readonlyAllowedFiles`. */
+export function pathMatchesAllowedFile(rawPath: string, scope: DirectReadScope): string | null {
+  if (
+    scope.actsForOwner === false ||
+    !scope.readonlyAllowedFiles?.length ||
+    rawPath !== rawPath.trim() ||
+    UNC_PREFIX_RE.test(rawPath) ||
+    /(?:^|[\\/])\.\.(?:$|[\\/])/.test(rawPath)
+  ) {
+    return null
+  }
+  const withoutDrive = rawPath.replace(/^[a-z]:(?=[\\/])/i, '')
+  if (withoutDrive.includes(':') || hasUnsafeWindowsSegment(withoutDrive.replace(/[\\/]+$/, ''))) {
+    return null
+  }
+  const path = posixPath(rawPath)
+  if (!isAbsolutePath(path) || isSensitiveWorkspaceSecretPath(path)) {
+    return null
+  }
+  const lower = path.toLowerCase()
+  for (const allowed of scope.readonlyAllowedFiles) {
+    if (!allowed) {
+      continue
+    }
+    const allowedNorm = posixPath(allowed)
+    if (isAbsolutePath(allowedNorm) && allowedNorm.toLowerCase() === lower) {
+      return path
+    }
+  }
+  return null
 }
 
 const UNC_PREFIX_RE = /^[\\/]{2}/
@@ -157,7 +217,7 @@ export function isPlainReadOnlyCommandPath(rawPath: string, scope: DirectReadSco
   if (scope.actsForOwner !== true || rawPath !== rawPath.trim() || UNC_PREFIX_RE.test(rawPath)) {
     return false
   }
-  if (isPlainReadableFile(rawPath, scope)) {
+  if (isPlainReadableFile(rawPath, scope) || pathMatchesAllowedFile(rawPath, scope) !== null) {
     return true
   }
   if (isProtectedDirectRead(rawPath, scope)) {

@@ -27,6 +27,7 @@ import { discoverPelagoDirectSkills } from './pelago-direct-skills'
 export type DirectStandingInstructionsSnapshot = {
   standingInstructions: string | null
   readonlyAllowedDirs?: readonly string[]
+  readonlyAllowedFiles?: readonly string[]
   subordinateHomes?: readonly string[]
   writableAllowedDirs?: readonly string[]
   readonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]
@@ -41,6 +42,7 @@ export function resolveStandingInstructionsSnapshot(
 ): {
   standingInstructions: string | null
   readonlyAllowedDirs: readonly string[] | undefined
+  readonlyAllowedFiles: readonly string[] | undefined
   writableAllowedDirs: readonly string[] | undefined
   readonlyAllowedWorkspaces: readonly RegisteredReadableWorkspace[] | undefined
 } {
@@ -48,6 +50,7 @@ export function resolveStandingInstructionsSnapshot(
     return {
       standingInstructions: refreshed,
       readonlyAllowedDirs: fallbackDirs,
+      readonlyAllowedFiles: undefined,
       writableAllowedDirs: fallbackWritableDirs,
       readonlyAllowedWorkspaces: fallbackWorkspaces
     }
@@ -56,6 +59,7 @@ export function resolveStandingInstructionsSnapshot(
     return {
       standingInstructions: refreshed.standingInstructions,
       readonlyAllowedDirs: refreshed.readonlyAllowedDirs ?? fallbackDirs,
+      readonlyAllowedFiles: refreshed.readonlyAllowedFiles,
       writableAllowedDirs: refreshed.writableAllowedDirs ?? fallbackWritableDirs,
       readonlyAllowedWorkspaces: refreshed.readonlyAllowedWorkspaces ?? fallbackWorkspaces
     }
@@ -63,6 +67,7 @@ export function resolveStandingInstructionsSnapshot(
   return {
     standingInstructions: fallbackInstructions,
     readonlyAllowedDirs: fallbackDirs,
+    readonlyAllowedFiles: undefined,
     writableAllowedDirs: fallbackWritableDirs,
     readonlyAllowedWorkspaces: fallbackWorkspaces
   }
@@ -90,6 +95,7 @@ export async function refreshDirectStandingInstructions(args: {
   listBots?: () => readonly Bot[]
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   listRegisteredWorkspaces?: () => Promise<readonly RegisteredReadableWorkspace[]>
+  resolveSessionExtraReadPlaces?: (sessionId: string) => Promise<{ dirs: string[]; files: string[] }>
   readUiLanguage?: () => string | undefined
   botsRoot?: string
 }): Promise<DirectStandingInstructionsSnapshot> {
@@ -113,6 +119,7 @@ export async function refreshDirectStandingInstructions(args: {
   let readonlyAllowedDirs: readonly string[] = personaUnavailable
     ? []
     : (args.fallbackReadonlyAllowedDirs ?? [])
+  let readonlyAllowedFiles: readonly string[] = []
   let writableAllowedDirs: readonly string[] = isBotHomeSession
     ? (args.fallbackWritableAllowedDirs ?? [])
     : []
@@ -165,6 +172,14 @@ export async function refreshDirectStandingInstructions(args: {
         split.readonlyDirs,
         subordinateHomes
       )
+      // Owner-named & chat-approved places update runtime sandbox allowlists ONLY (never the cached prompt prefix).
+      if (readOnlyMode === null && args.resolveSessionExtraReadPlaces) {
+        const extra = await args
+          .resolveSessionExtraReadPlaces(args.sessionId)
+          .catch(() => ({ dirs: [], files: [] }))
+        readonlyAllowedDirs = mergeUniqueAllowedDirs(readonlyAllowedDirs, extra.dirs)
+        readonlyAllowedFiles = extra.files
+      }
     } else {
       writableAllowedDirs = []
     }
@@ -211,6 +226,7 @@ export async function refreshDirectStandingInstructions(args: {
             readonlyAllowedWorkspaces
           ),
           readonlyAllowedDirs,
+          readonlyAllowedFiles,
           subordinateHomes,
           writableAllowedDirs,
           readonlyAllowedWorkspaces
@@ -222,6 +238,7 @@ export async function refreshDirectStandingInstructions(args: {
     return {
       standingInstructions: args.fallbackStandingInstructions,
       readonlyAllowedDirs,
+      readonlyAllowedFiles,
       subordinateHomes,
       writableAllowedDirs,
       readonlyAllowedWorkspaces

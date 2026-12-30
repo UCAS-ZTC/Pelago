@@ -25,10 +25,12 @@ const FORBIDDEN_UNQUOTED_CHARS_RE =
 // Windows cmd.exe metacharacters dangerous even inside quotes during `.cmd` `%*` reparsing.
 const FORBIDDEN_QUOTED_CMD_METACHARS_RE = /[&|<>^!]/
 const CMD_PERCENT_FOLLOW_RE = /[A-Za-z0-9_~*:%]/
+const GIT_FORMAT_QUOTE_PREFIX_RE = /^--(?:format=|pretty=t?format:)$/
+const CMD_ENV_PAIR_RE = /%[A-Za-z0-9_]+%/
 
 export function tokenizeStrictSingleCommand(
   raw: string,
-  options?: { allowDoubleQuoteEscapes?: boolean }
+  options?: { allowDoubleQuoteEscapes?: boolean; allowGitFormatQuotes?: boolean }
 ): ParsedToken[] | null {
   if (!raw || raw.length > MAX_BOT_COMMAND_CHARS || FORBIDDEN_UNIVERSAL_CHARS_RE.test(raw)) {
     return null
@@ -46,6 +48,15 @@ export function tokenizeStrictSingleCommand(
   let quote: "'" | '"' | null = null
   let sawEscapedQuote = false
   const allowDqEscapes = options?.allowDoubleQuoteEscapes === true
+  const allowGitFormat = options?.allowGitFormatQuotes === true
+  const isGitFormatToken = (): boolean =>
+    allowGitFormat &&
+    (GIT_FORMAT_QUOTE_PREFIX_RE.test(current) ||
+      current.startsWith('--format=') ||
+      current.startsWith('--pretty=format:') ||
+      current.startsWith('--pretty=tformat:') ||
+      tokens.at(-1)?.text === '--format' ||
+      tokens.at(-1)?.text === '--pretty')
 
   for (let i = 0; i < raw.length; i += 1) {
     const ch = raw[i]!
@@ -59,10 +70,16 @@ export function tokenizeStrictSingleCommand(
         return null
       }
       if (ch === '%') {
-        const prev = i > 0 ? raw[i - 1]! : ''
-        const next = i + 1 < raw.length ? raw[i + 1]! : ''
-        if (!/[0-9]/.test(prev) || (next !== '' && next !== quote && CMD_PERCENT_FOLLOW_RE.test(next))) {
-          return null
+        if (isGitFormatToken()) {
+          if (CMD_ENV_PAIR_RE.test(raw.slice(i))) {
+            return null
+          }
+        } else {
+          const prev = i > 0 ? raw[i - 1]! : ''
+          const next = i + 1 < raw.length ? raw[i + 1]! : ''
+          if (!/[0-9]/.test(prev) || (next !== '' && next !== quote && CMD_PERCENT_FOLLOW_RE.test(next))) {
+            return null
+          }
         }
       }
       if (quote === "'") {
@@ -107,7 +124,11 @@ export function tokenizeStrictSingleCommand(
       return null
     }
     if (ch === "'" || ch === '"') {
-      if (current.length > 0 && !current.endsWith('=')) {
+      if (
+        current.length > 0 &&
+        !current.endsWith('=') &&
+        !(allowGitFormat && GIT_FORMAT_QUOTE_PREFIX_RE.test(current))
+      ) {
         return null
       }
       quote = ch

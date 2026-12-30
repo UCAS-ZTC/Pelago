@@ -10,6 +10,7 @@ import {
 } from '../bots/bot-look-around-policy'
 import { matchCatalogViewCommand, stripShortWaitPrefix } from './pelago-cli-command-check'
 import { canUseReadOnlyGh } from './pelago-direct-gh-read'
+import { isSafeGhApiReadCommand } from './pelago-direct-gh-api-read'
 import type { DirectReadScope } from './pelago-direct-plain-read'
 
 export { isOwnAgentRead } from './pelago-direct-own-agent-read'
@@ -27,6 +28,9 @@ export function ownCliReadFiles(raw: string, scope: OwnCliReadScope): string[] |
     return null
   }
   const command = stripShortWaitPrefix(raw)
+  if (isSafeGhApiReadCommand(command, scope)) {
+    return []
+  }
   const runsOnlyAllowedPrograms = canUseReadOnlyGh(scope, command)
     ? runsOnlyOwnCliOrGh
     : runsOnlyOwnCli

@@ -3232,7 +3232,8 @@
         "pipeline_gate": "{{actor}} 請你確認工作流程是否繼續",
         "org_change": "{{actor}} 申請修改公司設定",
         "company_tool": "{{actor}} 想新增一個公司工具，供員工使用",
-        "memory_notes": "{{actor}} 建議把工作經驗寫進記憶"
+        "memory_notes": "{{actor}} 建議把工作經驗寫進記憶",
+        "external_read": "{{actor}} 想查看 {{path}}（只看不改）"
       },
       "approvalEffect": {
         "sensitive_read": "檔案內容會交給{{actor}}使用的 AI 模型。檔案裡如果有密碼或金鑰，也可能一併交出，之後無法收回。",
@@ -3258,7 +3259,9 @@
         "rejectChange": "不會做任何改動。",
         "company_tool": "會立即儲存並試用一次。之後你允許的員工都能使用，但沒有人能看到密碼或金鑰。",
         "memory_notes": "這些內容會寫進記憶，員工以後工作時會用上。可以在變更記錄裡撤銷。",
-        "rejectNotes": "什麼都不儲存，30 天內不再建議同樣的內容。"
+        "rejectNotes": "什麼都不儲存，30 天內不再建議同樣的內容。",
+        "external_read": "查看 {{path}} 裡的內容（只看不改），本次對話內不再問。",
+        "external_read_file": "查看檔案 {{path}} 的內容（只看不改），本次對話內不再問。"
       },
       "approvalField": {
         "file": "檔案",
@@ -3296,7 +3299,8 @@
       "approvalLabel": {
         "sensitive_read": "讀取受保護的檔案",
         "im_send_file": "傳送檔案到 IM",
-        "code_task": "啟動編碼任務"
+        "code_task": "啟動編碼任務",
+        "external_read": "查看資料夾（唯讀）"
       },
       "proposals": {
         "departmentMemoryChanged": "提出這項請求後，部門記憶又有了新的變更，核准會覆寫這些新變更。請拒絕該請求，並讓員工重新提交。",
@@ -3414,7 +3418,12 @@
         "reasonOutsideWorkspace": "這個檔案在員工資料夾之外，無法自動復原。",
         "reasonDiffMismatch": "記錄到的改動和目前檔案內容對不上，為避免改壞檔案，無法自動復原。",
         "reasonNotText": "這不是純文字檔案，且修改前沒有先詢問，無法自動復原。",
-        "reasonBlobWriteFailed": "未能安全保存修改前的內容，無法自動復原。"
+        "reasonBlobWriteFailed": "未能安全保存修改前的內容，無法自動復原。",
+        "undoActionLabel": "還原檔案至先前版本",
+        "undoneBy": "已由 {{name}} 還原",
+        "undoneByOwner": "已由老闆還原",
+        "reasonEmployeeUndo": "由 {{name}} 還原（共 {{count}} 處更動）。",
+        "reasonEmployeeUndoBackup": "由 {{name}} 覆蓋較新更動後還原（已先備份：{{backup}}）。"
       },
       "delegation": {
         "title": "派出的任務",
@@ -5652,7 +5661,15 @@
           "subagent": "子任務"
         },
         "runAgent_other": "已執行 {{count}} 個子任務",
-        "runLiveAgent_other": "正在執行 {{count}} 個子任務"
+        "runLiveAgent_other": "正在執行 {{count}} 個子任務",
+        "undoRow": {
+          "fileFallback": "檔案",
+          "restored": "已還原《{{file}}》到 {{time}} 的樣子",
+          "removedNew": "已復原新建的《{{file}}》",
+          "listed": "查看了《{{file}}》的可還原紀錄",
+          "running": "正在還原《{{file}}》",
+          "failed": "未能還原《{{file}}》"
+        }
       },
       "providerFrame": {
         "byteCount_one": "{{count}} 位元組"
@@ -11059,7 +11076,8 @@
       "delegationList": "查看派出的任務",
       "a2aListPeers": "查看外部團隊",
       "a2aDelegate": "派任務給外部團隊",
-      "approvalDecide": "審批下屬的請求"
+      "approvalDecide": "審批下屬的請求",
+      "undoFileChange": "還原檔案至先前版本"
     },
     "automatic": {
       "tabAll": "全部",

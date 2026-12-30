@@ -188,6 +188,20 @@ export const PELAGO_EMPLOYEE_TOOL_HANDLERS: Record<string, CommandHandler> = {
       run_visual_qa: getBooleanFlag(flags, 'visual-qa') ? true : undefined
     })
   },
+  'bot doc undo': async (context) => {
+    const { cwd, flags } = context
+    const steps = whole(flags, 'steps')
+    if (steps !== undefined && steps < 1) {
+      throw invalid('--steps must be a whole number >= 1.')
+    }
+    await run(context, 'undo_file_change', {
+      path: resolve(cwd, required(flags, 'file')),
+      steps,
+      list: getBooleanFlag(flags, 'list') ? true : undefined,
+      redo: getBooleanFlag(flags, 'redo') ? true : undefined,
+      even_if_changed: getBooleanFlag(flags, 'even-if-changed') ? true : undefined
+    })
+  },
   'bot email draft': async (context) => {
     const { flags } = context
     if (!text(flags, 'from')) {

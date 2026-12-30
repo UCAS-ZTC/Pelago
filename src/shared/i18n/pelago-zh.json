@@ -3232,7 +3232,8 @@
         "pipeline_gate": "{{actor}} 请你确认工作流程是否继续",
         "org_change": "{{actor}} 申请修改公司设置",
         "company_tool": "{{actor}} 想添加一个公司工具，供员工使用",
-        "memory_notes": "{{actor}} 建议把工作经验写进记忆"
+        "memory_notes": "{{actor}} 建议把工作经验写进记忆",
+        "external_read": "{{actor}} 想查看 {{path}}（只看不改）"
       },
       "approvalEffect": {
         "sensitive_read": "文件内容会交给{{actor}}使用的 AI 模型。文件里如果有密码或密钥，也可能一并交出，之后无法收回。",
@@ -3258,7 +3259,9 @@
         "rejectChange": "不会做任何改动。",
         "company_tool": "会立即保存并试用一次。之后你允许的员工都能使用，但没有人能看到密码或密钥。",
         "memory_notes": "这些内容会写进记忆，员工以后工作时会用上。可以在变更记录里撤销。",
-        "rejectNotes": "什么都不保存，30 天内不再建议同样的内容。"
+        "rejectNotes": "什么都不保存，30 天内不再建议同样的内容。",
+        "external_read": "看 {{path}} 里的内容（只看不改），本次对话内不再问。",
+        "external_read_file": "看文件 {{path}} 的内容（只看不改），本次对话内不再问。"
       },
       "approvalField": {
         "file": "文件",
@@ -3296,7 +3299,8 @@
       "approvalLabel": {
         "sensitive_read": "读取受保护的文件",
         "im_send_file": "发送文件到 IM",
-        "code_task": "启动编码任务"
+        "code_task": "启动编码任务",
+        "external_read": "查看文件夹（只读）"
       },
       "proposals": {
         "departmentMemoryChanged": "提出这项请求后，部门记忆又有了新的改动，批准会覆盖这些新改动。请拒绝该请求，并让员工重新提交。",
@@ -3414,7 +3418,12 @@
         "reasonOutsideWorkspace": "这个文件在员工文件夹之外，无法自动撤销。",
         "reasonDiffMismatch": "记录到的改动和当前文件内容对不上，为避免改坏文件，无法自动撤销。",
         "reasonNotText": "这不是纯文本文件，且修改前没有先询问，无法自动撤销。",
-        "reasonBlobWriteFailed": "未能安全保存修改前的内容，无法自动撤销。"
+        "reasonBlobWriteFailed": "未能安全保存修改前的内容，无法自动撤销。",
+        "undoActionLabel": "恢复文件到之前版本",
+        "undoneBy": "已由 {{name}} 撤销",
+        "undoneByOwner": "已由老板撤销",
+        "reasonEmployeeUndo": "由 {{name}} 撤销（共 {{count}} 处改动）。",
+        "reasonEmployeeUndoBackup": "由 {{name}} 覆盖较新改动后撤销（已先备份：{{backup}}）。"
       },
       "delegation": {
         "title": "派出的任务",
@@ -5652,7 +5661,15 @@
           "subagent": "子任务"
         },
         "runAgent_other": "已运行 {{count}} 个子任务",
-        "runLiveAgent_other": "正在运行 {{count}} 个子任务"
+        "runLiveAgent_other": "正在运行 {{count}} 个子任务",
+        "undoRow": {
+          "fileFallback": "文件",
+          "restored": "已恢复《{{file}}》到 {{time}} 的样子",
+          "removedNew": "已撤销新建的《{{file}}》",
+          "listed": "查看了《{{file}}》的可撤销记录",
+          "running": "正在恢复《{{file}}》",
+          "failed": "未能恢复《{{file}}》"
+        }
       },
       "providerFrame": {
         "byteCount_one": "{{count}} 字节"
@@ -11059,7 +11076,8 @@
       "delegationList": "查看派出的任务",
       "a2aListPeers": "查看外部团队",
       "a2aDelegate": "派任务给外部团队",
-      "approvalDecide": "审批下属的请求"
+      "approvalDecide": "审批下属的请求",
+      "undoFileChange": "恢复文件到之前版本"
     },
     "automatic": {
       "tabAll": "全部",

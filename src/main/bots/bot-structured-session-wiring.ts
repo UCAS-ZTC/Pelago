@@ -226,6 +226,9 @@ export function botStructuredSessionWiring(
     },
     readUiLanguage,
     listRegisteredWorkspaces,
+    ...(deps.resolveSessionExtraReadPlaces
+      ? { resolveSessionExtraReadPlaces: deps.resolveSessionExtraReadPlaces }
+      : {}),
     // Every session: a bot's own tools in its home, and the host's MCP servers where they're on.
     resolveSessionToolServers: async (record, launchDirectory, relays, spawnToken) => {
       const bot = homeBotOfRecord(record)

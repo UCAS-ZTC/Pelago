@@ -8,6 +8,7 @@ import {
   isPlainReadOnlyCommandPath,
   isProtectedDirectRead
 } from './pelago-direct-plain-read'
+import { isUndoProtectedPath } from './pelago-direct-undo-tool-def'
 import type { DirectReadSandboxOptions } from './pelago-direct-readonly-allowlist'
 import type { GovernedParsedToken } from './pelago-direct-worker-command'
 import type { DirectWriteSandboxOptions } from './pelago-direct-writable-allowlist'
@@ -18,6 +19,7 @@ export type AllowedFoldersRefusalInput = {
   launchDirectory: string
   writableAllowedDirs?: readonly string[]
   readonlyAllowedDirs?: readonly string[]
+  readonlyAllowedFiles?: readonly string[]
   subordinateHomes?: readonly string[]
   sessionTempDirs?: readonly string[]
 }
@@ -67,6 +69,7 @@ export function formatAllowedFoldersRefusal(input: AllowedFoldersRefusalInput): 
       : uniqueExtraDirs(home, [
           input.writableAllowedDirs,
           input.readonlyAllowedDirs,
+          input.readonlyAllowedFiles,
           input.subordinateHomes,
           input.sessionTempDirs
         ])
@@ -122,6 +125,7 @@ export function rethrowSandboxAccessError(
     launchDirectory,
     writableAllowedDirs: options?.writableAllowedDirs,
     readonlyAllowedDirs: options?.readonlyAllowedDirs,
+    readonlyAllowedFiles: options?.readonlyAllowedFiles,
     subordinateHomes: options?.subordinateHomes
   })
 }
@@ -176,7 +180,12 @@ export function evaluateEmployeeToolCommandFiles(
   const { readPaths, readOnlySourcePaths = [], writePaths } = extracted
   const home = scope.launchDirectory ?? ''
   for (const path of writePaths) {
-    if (!path || /^[-~]/.test(path) || !isPlainCommandFilePath(path, scope, 'write')) {
+    if (
+      !path ||
+      /^[-~]/.test(path) ||
+      !isPlainCommandFilePath(path, scope, 'write') ||
+      (key === 'bot doc undo' && isUndoProtectedPath(path, scope))
+    ) {
       const inside = isInsideFoldersByPath(path, home, scope.writableAllowedDirs ?? [])
       return {
         ok: false,
@@ -184,7 +193,7 @@ export function evaluateEmployeeToolCommandFiles(
         access: 'write',
         badPath: path,
         reason: inside
-          ? `Refusing to write protected or sensitive file "${path}" via "${key}".`
+          ? `Refusing to ${key === 'bot doc undo' ? 'undo' : 'write'} protected or sensitive file "${path}" via "${key}".`
           : formatAllowedFoldersRefusal({
               rawPath: path,
               access: 'write',

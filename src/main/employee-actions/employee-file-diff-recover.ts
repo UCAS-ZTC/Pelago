@@ -19,7 +19,7 @@ export type FileEvidence =
   | { kind: 'codex_add'; diff: string }
   | { kind: 'codex_update'; diff: string }
   | { kind: 'codex_delete'; diff: string }
-  | { kind: 'codex_move_dest'; diff: string }
+  | { kind: 'codex_move_dest'; srcPath: string; diff: string }
   | { kind: 'codex_move_src'; destPath: string; diff: string }
 
 export type NormalizedFileMutation = {
@@ -105,7 +105,7 @@ export function collectNormalizedFileMutations(
         addMutation({
           rawPath: dest,
           tool: 'write_file',
-          evidence: { kind: 'codex_move_dest', diff: move.body }
+          evidence: { kind: 'codex_move_dest', srcPath: change.path, diff: move.body }
         })
         addMutation({
           rawPath: change.path,

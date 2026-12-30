@@ -87,6 +87,7 @@ export function createEmployeeActionRecord(ports: EmployeeActionDeskPorts): {
     }
     const ctx = await ports.context(employee, {
       sessionId: result.sessionId,
+      ...(result.turnId ? { turnId: result.turnId } : {}),
       folder: result.folder,
       permission: 'ask',
       signal: new AbortController().signal

@@ -115,6 +115,7 @@ export async function evaluateExecutionGovernanceGate(
     sessionId: ctx.sessionId,
     launchDirectory: ctx.launchDirectory,
     readonlyAllowedDirs: ctx.readonlyAllowedDirs,
+    readonlyAllowedFiles: ctx.readonlyAllowedFiles,
     subordinateHomes: ctx.subordinateHomes,
     writableAllowedDirs: ctx.writableAllowedDirs,
     sessionTempDirs: ctx.sessionTempDirs,

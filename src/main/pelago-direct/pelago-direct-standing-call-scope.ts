@@ -1,5 +1,6 @@
 // Shared matter-scope & standing-approval helpers used by Pelago Direct (balanced + autonomous) and other engines.
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
+import { inferExternalReadGrantForShellCommand } from '../bots/owner-named-places/external-read-grant-infer'
 import { extractBrowserActionProposalFields } from './pelago-direct-browser-governance'
 import type { PelagoDirectA2aPrecheckSuccess } from './pelago-direct-collab-a2a-ops'
 import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance-helpers'
@@ -148,19 +149,26 @@ export async function resolveOrRequestExecutionApproval(input: {
   shellCwd: string | undefined
 }) {
   const { call, parsedArgs, ctx, actorBotId, bridge, decision, governancePolicy, mcpMeta } = input
-  const matterScope = matterScopeForRequest({
-    toolName: call.name,
-    action: decision.action,
-    command: readDirectArgStr(parsedArgs, 'command'),
-    cwd: input.shellCwd,
-    domain: extractWebAccessProposalFields(call.name, parsedArgs).domain,
-    mcpMeta,
-    vaultMatterKey: vaultMatterKeyOf(input.precheckedVault, governancePolicy),
-    serverMatterKey: serverMatterKey(input.server, governancePolicy),
-    filePath: input.filePath,
-    fileIrreversible: input.preApprovalSnap === null || input.preApprovalSnap.irreversible === true,
-    scope: ctx
-  })
+  const shellCmd = readDirectArgStr(parsedArgs, 'command')
+  const externalReadGrant =
+    call.name === 'run_shell' && decision.action === 'exec.shell' && ctx.actsForOwner === true
+      ? await inferExternalReadGrantForShellCommand(shellCmd, input.shellCwd, ctx).catch(() => null)
+      : null
+  const matterScope = externalReadGrant
+    ? null
+    : matterScopeForRequest({
+        toolName: call.name,
+        action: decision.action,
+        command: shellCmd,
+        cwd: input.shellCwd,
+        domain: extractWebAccessProposalFields(call.name, parsedArgs).domain,
+        mcpMeta,
+        vaultMatterKey: vaultMatterKeyOf(input.precheckedVault, governancePolicy),
+        serverMatterKey: serverMatterKey(input.server, governancePolicy),
+        filePath: input.filePath,
+        fileIrreversible: input.preApprovalSnap === null || input.preApprovalSnap.irreversible === true,
+        scope: ctx
+      })
   const standing = await standingApprovalOf({
     bridge,
     sessionId: ctx.sessionId,
@@ -204,7 +212,8 @@ export async function resolveOrRequestExecutionApproval(input: {
     browserFields,
     diffPreview,
     matterScope,
-    standingOffer
+    standingOffer,
+    externalReadGrant
   })
   const approval =
     standing ??

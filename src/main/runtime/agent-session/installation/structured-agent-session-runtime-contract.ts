@@ -115,6 +115,8 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   /** Lists owner-registered non-bot local workspaces readable by bot sessions (read-only). */
   listRegisteredWorkspaces?: () => Promise<readonly RegisteredReadableWorkspace[]>
+  /** Resolves owner-named and chat-approved read-only folders/files for `sessionId` (never mutates prompt prefix). */
+  resolveSessionExtraReadPlaces?: (sessionId: string) => Promise<{ dirs: string[]; files: string[] }>
   /** Reads the user's global default Model Fabric provider model or route group from settings. */
   readGlobalDefaultModelFabric?: () => ModelFabricSelectionRef | null
   /** Reads the host UI language locale (used by Pelago Direct per-turn org prompt refresh). */

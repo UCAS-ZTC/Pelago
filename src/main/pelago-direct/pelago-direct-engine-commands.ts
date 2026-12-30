@@ -31,6 +31,7 @@ const TOOL_COMMANDS: ReadonlyMap<string, GovernedFlagSpec> = new Map([
   ['doc write', spec('file from title')],
   ['doc edit', spec('file changes save-as')],
   ['doc check', spec('file artifacts sources', 'visual-qa')],
+  ['doc undo', spec('file steps', 'list redo even-if-changed')],
   ['email draft', spec('to cc subject body from in-reply-to source-email-id')],
   ['a2a list', spec('refresh')],
   ['a2a delegate', spec('peer prompt from skill context-json timeout')],

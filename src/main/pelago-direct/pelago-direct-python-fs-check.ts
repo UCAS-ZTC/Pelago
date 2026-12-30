@@ -15,7 +15,13 @@ import { ghUntrustedSourceLabel } from './pelago-direct-gh-read'
 import { MAX_DIRECT_READ_IMAGE_RAW_BYTES } from './pelago-direct-image-output'
 import { pathInFolders } from './pelago-direct-path-in-folders'
 import { resolveSandboxedDirPath, resolveSandboxedReadPath } from './pelago-direct-path-sandbox'
-import { type DirectReadScope, isProtectedDirectRead, readableFolders } from './pelago-direct-plain-read'
+import {
+  type DirectReadScope,
+  isProtectedDirectRead,
+  pathMatchesAllowedFile,
+  readableFolders
+} from './pelago-direct-plain-read'
+import { publicWebShellUntrustedSourceLabel } from './pelago-direct-public-web-shell'
 import { isPureCalculation } from './pelago-direct-pure-calculation'
 import type { PythonScriptOpenTarget } from './pelago-direct-python-calls'
 import { inspectReadOnlyPythonSource } from './pelago-direct-python-check'
@@ -41,6 +47,9 @@ export type ReadOnlyPythonCommandScope = DirectReadScope & {
   env?: Readonly<Record<string, string | undefined>>
 }
 
+const externalOutputLabel = (command: string): string | undefined =>
+  ghUntrustedSourceLabel(command) ?? publicWebShellUntrustedSourceLabel(command)
+
 const IDENTITY_FILE_RE = /(?:^|[\\/])(?:bot\.json|(?:soul|agents|claude)\.md)(?:[. ]*)$/i
 const XML_ENTITY_RE = /<!(?:DOCTYPE|ENTITY)\b/i
 
@@ -64,8 +73,15 @@ function resolveLogicalTarget(
   allowedFolders: readonly string[],
   scope: DirectReadScope
 ): { resolvedPosix: string; matchedRoot: string } | null {
-  const resolvedPosix = pathInFolders(target.path, effectiveCwd, allowedFolders)
-  const matchedRoot = resolvedPosix ? findMatchedRoot(resolvedPosix, allowedFolders) : null
+  const inFolders = pathInFolders(target.path, effectiveCwd, allowedFolders)
+  // A single file the owner named stands alone: nothing beside it is open.
+  const namedFile = inFolders ? null : pathMatchesAllowedFile(target.path, scope)
+  const resolvedPosix = inFolders ?? namedFile
+  const matchedRoot = inFolders
+    ? findMatchedRoot(inFolders, allowedFolders)
+    : namedFile && target.kind !== 'listdir'
+      ? posix.dirname(namedFile.replaceAll('\\', '/'))
+      : null
   if (!resolvedPosix || !matchedRoot) { return null }
   const relFromRoot = relative(resolve(windowsFsPath(matchedRoot)), resolve(windowsFsPath(resolvedPosix)))
   const isGrantedDirItself =
@@ -238,7 +254,7 @@ export async function precheckDirectRunShell(
   if (textRefusal) { return { refusal: textRefusal } }
   const py = await verifyAndLabelReadOnlyPythonCommand(command, { ...ctx, cwd })
   if (py.refusal) { return { refusal: py.refusal } }
-  const label = ghUntrustedSourceLabel(command) ?? py.untrustedSourceLabel
+  const label = externalOutputLabel(command) ?? py.untrustedSourceLabel
   return label ? { untrustedSourceLabel: label } : {}
 }
 
@@ -267,5 +283,5 @@ export function shellDefaultUntrustedLabel(
   command: string,
   scope: ReadOnlyPythonCommandScope
 ): string | undefined {
-  return ghUntrustedSourceLabel(command) ?? defaultReadOnlyPythonUntrustedLabel(command, scope)
+  return externalOutputLabel(command) ?? defaultReadOnlyPythonUntrustedLabel(command, scope)
 }

@@ -4,10 +4,12 @@ import {
   PelagoEmployeeToolRunParams
 } from '../../../../shared/ztc-bots/pelago-employee-tool-contract'
 import { isAgentChatPermissionChoice } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
+import { readAgentJournalTurn } from '../../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
 import { runEmployeeTool } from '../../../employee-actions/employee-native-tool-run'
 import { conversationActsForOwner } from '../../../bots/bot-conversation-owner'
 import { requireStructuredHost } from '../../../bots/bot-structured-host'
 import { botTurnFor } from '../../../bots/bot-turn-for'
+import { isRootTurnRecord } from '../../../bots/bot-turn-messages'
 import { resolveCallerBotFromRpc } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { createPelagoDirectCollabServices } from '../../../pelago-direct/pelago-direct-collab-services'
 import { resolveAgentSessionLaunchDirectory } from '../../agent-session/launch/agent-session-launch-directory'
@@ -42,10 +44,23 @@ export const BOT_EMPLOYEE_TOOL_METHOD = defineMethod({
     const actsForOwner =
       isLookAroundAllowedTool ||
       (turnFor === 'owner' && conversationActsForOwner(runtime, verifiedSessionId))
-    const { deps } = await requireStructuredHost(runtime)
+    const host = await requireStructuredHost(runtime)
+    const { deps } = host
     const record = deps.store.getRecord(verifiedSessionId)
     if (!record) {
       throw new InvalidArgumentError('This chat is not known to Pelago.')
+    }
+    const rawInteraction = record.options?.interactionMode
+    const interactionMode =
+      rawInteraction === 'plan' || rawInteraction === 'ask' ? rawInteraction : 'default'
+    let activeTurnId: string | undefined
+    try {
+      const reads = await host.journalReads(verifiedSessionId)
+      const { snapshot } = await reads.operationWindow({ latestTurns: 1, turnShape: true })
+      const row = snapshot.items.findLast(isRootTurnRecord)
+      activeTurnId = row ? (readAgentJournalTurn(row.body)?.turnId ?? undefined) : undefined
+    } catch {
+      // Non-fatal: older hosts or unit tests without a journal still run the tool.
     }
     try {
       return await runEmployeeTool(
@@ -64,9 +79,11 @@ export const BOT_EMPLOYEE_TOOL_METHOD = defineMethod({
         {
           bot: callerBot,
           sessionId: verifiedSessionId,
+          ...(activeTurnId ? { turnId: activeTurnId } : {}),
           permission: isAgentChatPermissionChoice(record.permissionMode)
             ? record.permissionMode
             : undefined,
+          interactionMode,
           actsForOwner,
           readOnlyMode: isLookAround ? 'look-around' : null,
           tool: params.tool,

@@ -33,6 +33,12 @@ import type { DirectToolExecutionOutput, DirectToolRunContext } from './pelago-d
 
 const UNTRUSTED_DOC_PATH_RE = /(?:^|[\\/])(?:vault-downloads|im-attachments)(?:[\\/]|$)/i
 
+/** The line end after the last line begins no further line: a file of 31 rows has 31, as every editor and `wc -l` say. */
+function textFileLines(content: string): string[] {
+  const lines = content === '' ? [] : content.split(/\r?\n/)
+  return lines.length > 1 && lines.at(-1) === '' ? lines.slice(0, -1) : lines
+}
+
 export function resolveReadUntrustedLabel(
   displayPath: string, targetPath: string, isRichDoc: boolean, isExternalReadonly: boolean
 ): string | undefined {
@@ -199,7 +205,7 @@ export async function execDirectReadFile(
     if (outlineOnly) {
       const mapText =
         documentMap ??
-        `[Document Map] ${displayPath} — ${content ? content.split(/\r?\n/).length : 0} line(s)${parsedDoc.pageCount ? `, ${parsedDoc.pageCount} page(s)` : ''}`
+        `[Document Map] ${displayPath} — ${textFileLines(content).length} line(s)${parsedDoc.pageCount ? `, ${parsedDoc.pageCount} page(s)` : ''}`
       const untrustedLabel =
         overflowUntrustedLabel ?? resolveReadUntrustedLabel(displayPath, targetPath, isRichDoc, isExternalReadonly)
       return {
@@ -230,7 +236,7 @@ export async function execDirectReadFile(
     displayPath = plainOrImage.displayPath
     isExternalReadonly = plainOrImage.isExternalReadonly
     if (outlineOnly) {
-      const lines = content ? content.split(/\r?\n/) : []
+      const lines = textFileLines(content)
       const headings = lines
         .map((l, idx) => ({ line: idx + 1, text: l.trim() }))
         .filter((e) => /^#{1,4}\s+\S/.test(e.text))
@@ -266,7 +272,7 @@ export async function execDirectReadFile(
       isError: false
     })
   }
-  const lines = content.split(/\r?\n/)
+  const lines = textFileLines(content)
   const total = lines.length
   const end = Math.min(total, requestedEnd ?? total)
   if (start > total) {

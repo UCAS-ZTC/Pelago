@@ -469,7 +469,8 @@
         "pipeline_gate": "{{actor}} asks whether a workflow may continue",
         "org_change": "{{actor}} asks to change company settings",
         "company_tool": "{{actor}} asks to add a tool that employees of the company can use",
-        "memory_notes": "{{actor}} suggests saving work experience to memory"
+        "memory_notes": "{{actor}} suggests saving work experience to memory",
+        "external_read": "{{actor}} wants to view {{path}} (read-only)"
       },
       "approvalEffect": {
         "sensitive_read": "The file content goes to the AI model {{actor}} uses. Any password or key in the file may go with it and cannot be taken back.",
@@ -495,7 +496,9 @@
         "rejectChange": "Nothing is changed.",
         "company_tool": "It is saved and tried right away. The employees you allow can use it from then on; none of them sees the password or key.",
         "memory_notes": "The notes are added to the memory. You can undo it from the audit log.",
-        "rejectNotes": "Nothing is saved, and the same notes are not suggested again for 30 days."
+        "rejectNotes": "Nothing is saved, and the same notes are not suggested again for 30 days.",
+        "external_read": "View contents of {{path}} (read-only), and won't ask again in this chat.",
+        "external_read_file": "View file {{path}} (read-only), and won't ask again in this chat."
       },
       "approvalField": {
         "file": "File",
@@ -533,7 +536,8 @@
       "approvalLabel": {
         "sensitive_read": "Read Protected File",
         "im_send_file": "Send File to IM",
-        "code_task": "Start Coding Task"
+        "code_task": "Start Coding Task",
+        "external_read": "View Folder (Read-Only)"
       },
       "proposals": {
         "departmentMemoryChanged": "The department memory changed after this request was made, so approving it would undo the newer changes. Reject the request and have the employee send it again.",
@@ -706,7 +710,12 @@
         "reasonOutsideWorkspace": "This file is outside the employee folder, so it cannot be undone automatically.",
         "reasonDiffMismatch": "The recorded change does not match the current file, so it cannot be undone automatically.",
         "reasonNotText": "This is not a plain text file and was changed without asking first, so it cannot be undone automatically.",
-        "reasonBlobWriteFailed": "The earlier version could not be saved safely, so it cannot be undone automatically."
+        "reasonBlobWriteFailed": "The earlier version could not be saved safely, so it cannot be undone automatically.",
+        "undoActionLabel": "Restore earlier file",
+        "undoneBy": "Undone by {{name}}",
+        "undoneByOwner": "Undone by owner",
+        "reasonEmployeeUndo": "Undone by {{name}} ({{count}} change(s)).",
+        "reasonEmployeeUndoBackup": "Undone by {{name}} over a later change (backup: {{backup}})."
       },
       "pyramid": {
         "dragDeptHandle": "Drag to move {{unit}}",
@@ -1773,6 +1782,16 @@
         "addedCount": "{{count}} added",
         "removedCount": "{{count}} removed",
         "changedCount": "{{count}} changed"
+      },
+      "tool": {
+        "undoRow": {
+          "fileFallback": "file",
+          "restored": "Restored \"{{file}}\" to {{time}}",
+          "removedNew": "Removed newly created \"{{file}}\"",
+          "listed": "Checked undo history for \"{{file}}\"",
+          "running": "Restoring \"{{file}}\"",
+          "failed": "Could not restore \"{{file}}\""
+        }
       }
     },
     "terminalPane": {
@@ -7408,7 +7427,8 @@
       "delegationList": "Look at assigned tasks",
       "a2aListPeers": "Look at outside teams",
       "a2aDelegate": "Assign a task to an outside team",
-      "approvalDecide": "Answer an approval request"
+      "approvalDecide": "Answer an approval request",
+      "undoFileChange": "Restore an earlier file"
     },
     "automatic": {
       "tabAll": "All",

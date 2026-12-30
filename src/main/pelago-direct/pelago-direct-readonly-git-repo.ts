@@ -1,6 +1,6 @@
 // Local `.git` / worktree / submodule boundary & config safety inspection for read-only `git` commands.
 import { readdirSync, realpathSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { isDescendantOrEqual } from '../filesystem/local-file-io/filesystem-path-containment'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { inspectGitConfigText } from './pelago-direct-readonly-git-config'
@@ -26,6 +26,10 @@ const MAX_GIT_CONFIG_BYTES = 256 * 1024
 const MAX_GIT_FILE_BYTES = 4 * 1024
 const MAX_SUBMODULE_CONFIGS = 64
 const MAX_SUBMODULE_DEPTH = 8
+
+function sameRealPath(a: string, b: string): boolean {
+  return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b
+}
 
 function resolveGitDirFromDotGit(
   ownerDir: string,
@@ -57,10 +61,13 @@ function resolveGitDirFromDotGit(
       }
       try {
         gitDir = resolve(realpathSync(windowsFsPath(candidate)))
+        // Genuine linked worktrees always live under `<commonDir>/worktrees/<name>` and point back to `dotGit`.
+        if (basename(dirname(gitDir)).toLowerCase() !== 'worktrees') { return null }
         const backRaw = readSafeRegularFileSync(join(gitDir, 'gitdir'), MAX_GIT_FILE_BYTES)
         if (backRaw.status !== 'ok') { return null }
         const backTarget = resolve(realpathSync(windowsFsPath(resolve(gitDir, backRaw.content.trim()))))
-        if (backTarget !== resolve(realpathSync(windowsFsPath(dotGit)))) { return null }
+        const dotGitReal = resolve(realpathSync(windowsFsPath(dotGit)))
+        if (!sameRealPath(backTarget, dotGitReal)) { return null }
         externalWorktreeVerified = true
       } catch {
         return null
@@ -83,12 +90,21 @@ function resolveGitDirFromDotGit(
       if (cInfo.status !== 'exists' || cInfo.stat.isSymbolicLink() || !cInfo.stat.isDirectory()) {
         return null
       }
-      try { commonDir = resolve(realpathSync(windowsFsPath(candCommon))) } catch { return null }
+      try {
+        commonDir = resolve(realpathSync(windowsFsPath(candCommon)))
+        if (!sameRealPath(resolve(gitDir, '..', '..'), commonDir) || !hasNoSymlinkBetweenSync(commonDir, gitDir)) {
+          return null
+        }
+      } catch {
+        return null
+      }
     } else {
       const checkedCommon = resolveRealInsideRoots(candCommon, realAllowedRoots)
       if (!checkedCommon) { return null }
       commonDir = checkedCommon
     }
+  } else if (externalWorktreeVerified) {
+    return null
   }
   return { gitDir, commonDir }
 }
@@ -97,6 +113,8 @@ export type RepoSafetyInspection = {
   safe: boolean
   gitBoundarySafe: boolean
   hasInclude: boolean
+  hasRemoteCredentials: boolean
+  hasCheckedConfig: boolean
   filterNames: string[]
 }
 
@@ -105,23 +123,27 @@ export function inspectReadOnlyGitRepoSync(
   targetDir: string,
   matchedRoot: string,
   allowedRoots: readonly string[],
-  options?: { isExplicitC?: boolean }
+  _options?: { isExplicitC?: boolean }
 ): RepoSafetyInspection {
   const unsafe = (): RepoSafetyInspection => ({
     safe: false,
     gitBoundarySafe: false,
     hasInclude: false,
+    hasRemoteCredentials: true,
+    hasCheckedConfig: false,
     filterNames: []
   })
   const clean = (): RepoSafetyInspection => ({
     safe: true,
     gitBoundarySafe: true,
     hasInclude: false,
+    hasRemoteCredentials: false,
+    hasCheckedConfig: false,
     filterNames: []
   })
   const rootInfo = lstatSafe(matchedRoot)
   if (rootInfo.status === 'missing') { return clean() }
-  if (rootInfo.status !== 'exists') { return unsafe() }
+  if (rootInfo.status !== 'exists' || rootInfo.stat.isSymbolicLink()) { return unsafe() }
   let realRoot: string
   try { realRoot = resolve(realpathSync(windowsFsPath(matchedRoot))) } catch { return unsafe() }
   if (!hasNoSymlinkBetweenSync(matchedRoot, targetDir)) { return unsafe() }
@@ -159,12 +181,14 @@ export function inspectReadOnlyGitRepoSync(
     cur = parent
   }
   if (!repoRoot || !dotGitPath) { return clean() }
-  const dirs = resolveGitDirFromDotGit(repoRoot, dotGitPath, realAllowedRoots, options?.isExplicitC !== true)
+  const dirs = resolveGitDirFromDotGit(repoRoot, dotGitPath, realAllowedRoots, true)
   if (!dirs) { return unsafe() }
 
   const filterNames = new Set<string>()
   let safe = true
   let hasInclude = false
+  let hasRemoteCredentials = false
+  let hasCheckedConfig = false
   const root = repoRoot
   /** The only hook a look starts: git runs it when it writes its list of files anew. */
   const hasIndexHook = (hooksDir: string): boolean => {
@@ -174,12 +198,14 @@ export function inspectReadOnlyGitRepoSync(
       return !(error instanceof Error && 'code' in error && (error.code === 'ENOENT' || error.code === 'ENOTDIR'))
     }
   }
-  const inspectConfigFile = (cfgPath: string): string[] | null => {
+  const inspectConfigFile = (cfgPath: string, isPrimaryConfig = false): string[] | null => {
     const fileRes = readSafeRegularFileSync(cfgPath, MAX_GIT_CONFIG_BYTES)
     if (fileRes.status === 'missing') { return [] }
-    if (fileRes.status !== 'ok') { safe = false; return null }
+    if (fileRes.status !== 'ok') { safe = false; hasRemoteCredentials = true; return null }
+    if (isPrimaryConfig) { hasCheckedConfig = true }
     const res = inspectGitConfigText(fileRes.content)
     if (!res.safe) { safe = false }
+    if (res.hasRemoteCredentials) { hasRemoteCredentials = true }
     // `~/hooks` and `\\\\server\\hooks` are not looked into, so they count as unknown.
     if (res.hooksPath && (/^(?:~|[\\/]{2})/.test(res.hooksPath) || hasIndexHook(resolve(root, res.hooksPath)))) { safe = false }
     if (hasIndexHook(join(dirname(cfgPath), 'hooks'))) { safe = false }
@@ -190,8 +216,8 @@ export function inspectReadOnlyGitRepoSync(
     return res.submodulePaths
   }
 
-  inspectConfigFile(join(dirs.gitDir, 'config'))
-  if (dirs.commonDir !== dirs.gitDir) { inspectConfigFile(join(dirs.commonDir, 'config')) }
+  inspectConfigFile(join(dirs.gitDir, 'config'), true)
+  if (dirs.commonDir !== dirs.gitDir) { inspectConfigFile(join(dirs.commonDir, 'config'), true) }
   inspectConfigFile(join(dirs.gitDir, 'config.worktree'))
 
   let moduleConfigsSeen = 0
@@ -239,5 +265,12 @@ export function inspectReadOnlyGitRepoSync(
       }
     }
   }
-  return { safe, gitBoundarySafe: true, hasInclude, filterNames: [...filterNames] }
+  return {
+    safe,
+    gitBoundarySafe: true,
+    hasInclude,
+    hasRemoteCredentials,
+    hasCheckedConfig: hasCheckedConfig && !hasInclude,
+    filterNames: [...filterNames]
+  }
 }

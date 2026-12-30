@@ -34,11 +34,13 @@ export function managerMayAnswer(request: ManagedRequest, policy: PelagoGovernan
   if (request.action === 'department.memory.set') {
     return payload?.op === 'append' && memoryNotesOf(payload).length > 0
   }
+  const kind = pelagoApprovalRequestKind(request)
+  const inDelegatedOrScheduledWork =
+    Boolean(request.delegationId) || typeof payload?.scheduledTask === 'string'
   return (
     payload?.kind === 'exec_approval' &&
-    payload.matterScope === 'work' &&
-    (Boolean(request.delegationId) || typeof payload.scheduledTask === 'string') &&
-    pelagoApprovalRequestKind(request) !== 'build_script'
+    inDelegatedOrScheduledWork &&
+    ((payload.matterScope === 'work' && kind !== 'build_script') || kind === 'external_read')
   )
 }
 

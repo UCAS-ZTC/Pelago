@@ -1,40 +1,26 @@
 // Execution-layer Company Governance Mode (A/B/C) classifier & TOCTOU fingerprint helper for Pelago Direct.
 import { createHash } from 'node:crypto'
-import type { PelagoExecutionGovernanceAction } from '../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import { isGitCommitShellCommand } from '../bots/pelago-org/pelago-exec-git-rollback'
 import { classifyA2aDelegateGovernanceGate } from './pelago-direct-a2a-governance'
-import {
-  isSafeIsolatedWorkerCheckCommand,
-  isSafeSingleStructuredWorkerCommand
-} from './pelago-direct-bot-report-command'
+import { isSafeIsolatedWorkerCheckCommand, isSafeSingleStructuredWorkerCommand } from './pelago-direct-bot-report-command'
 import { isGovernedBotCommand } from './pelago-direct-bot-text-file'
 import { ownFileMove } from './pelago-direct-own-file-moves'
 import { employeeToolCommandPathRefusal } from './pelago-direct-engine-commands'
-import {
-  botCommandRewriteReason,
-  companyToolCommandRedirect,
-  workflowCommandRedirect
-} from './pelago-direct-bot-command-rewrite'
+import { botCommandRewriteReason, companyToolCommandRedirect, workflowCommandRedirect } from './pelago-direct-bot-command-rewrite'
 import { classifyBrowserActionGovernanceGate } from './pelago-direct-browser-governance'
-import { ownFileDeleteRedirect } from './pelago-direct-file-delete-command'
-import { plainLookRedirectReason, type PlainLookScope } from './pelago-direct-file-read-command'
-import { isEmployeeHome, readableFolders } from './pelago-direct-plain-read'
+import {
+  buildShellGovernanceProposal,
+  type ExecutionGovernanceDecision
+} from './pelago-direct-governance-shell-proposal'
+import { publicWebShellRedirectReason } from './pelago-direct-public-web-shell'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import { classifyMcpToolGovernanceGate } from './pelago-direct-mcp-readonly'
-import {
-  classifyAutonomousWorkerBuildGate,
-  classifyDirectCollabGovernanceGate,
-  classifySecretReadGovernanceGate
-} from './pelago-direct-governance-rules'
+import { classifyAutonomousWorkerBuildGate, classifyDirectCollabGovernanceGate, classifySecretReadGovernanceGate } from './pelago-direct-governance-rules'
 import { isStrictReadOnlyShellCommand } from './pelago-direct-readonly-shell'
-import {
-  directFileToolPath,
-  directFileToolVerb,
-  isDirectFileChangeTool
-} from './pelago-direct-file-write-tools'
+import { directFileToolPath, directFileToolVerb, isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import type { PelagoDirectPermissionMode } from './pelago-direct-tool-definitions'
 import { hasDirectSessionFileWrites } from './pelago-direct-tool-registry'
 import { isShortSleepCommand } from './pelago-cli-command-check'
@@ -47,65 +33,11 @@ import {
   isSensitiveWorkerBuildScriptPath
 } from './pelago-direct-worker-checks'
 
-export { isStrictReadOnlyShellCommand }
+export { buildShellGovernanceProposal, isStrictReadOnlyShellCommand, type ExecutionGovernanceDecision }
 
 function readStr(args: Record<string, unknown>, key: string): string {
   const v = args[key]
   return typeof v === 'string' ? v.trim() : ''
-}
-
-export type ExecutionGovernanceDecision =
-  | { mode: 'pass' }
-  | { mode: 'deny'; reason: string }
-  | {
-      mode: 'governance_proposal'
-      action: PelagoExecutionGovernanceAction
-      targetId: string
-      summary: string
-      irreversible: boolean
-      impactSummary: string
-      preview: string
-    }
-
-export function buildShellGovernanceProposal(
-  rawCmd: string,
-  isIsolatedCommit: boolean,
-  scope: Omit<PlainLookScope, 'folders'> & { onOtherEngine?: boolean; vaultSecrets?: readonly string[] },
-  cwd?: string
-): ExecutionGovernanceDecision {
-  const redirect = scope.onOtherEngine
-    ? null
-    : plainLookRedirectReason(rawCmd, { ...scope, folders: readableFolders(scope), secrets: scope.vaultSecrets })
-  if (redirect) {
-    return { mode: 'deny', reason: redirect }
-  }
-  const ownDelete =
-    scope.onOtherEngine || !isEmployeeHome(scope.launchDirectory) ? null : ownFileDeleteRedirect(rawCmd, cwd, scope)
-  if (ownDelete) {
-    return { mode: 'deny', reason: ownDelete }
-  }
-  if (isIsolatedCommit) {
-    return {
-      mode: 'governance_proposal',
-      action: 'exec.git_commit',
-      targetId: rawCmd.slice(0, 120),
-      summary: 'Commit code changes in isolated branch',
-      irreversible: false,
-      impactSummary:
-        'Creates a local commit on the isolated branch (can be safely reverted via Audit Rollback; never pushes to main).',
-      preview: rawCmd
-    }
-  }
-  return {
-    mode: 'governance_proposal',
-    action: 'exec.shell',
-    targetId: rawCmd.slice(0, 120),
-    summary: `Run terminal command: ${rawCmd.slice(0, 96)}`,
-    irreversible: true,
-    impactSummary:
-      'Terminal commands may have arbitrary side effects and cannot be automatically rolled back.',
-    preview: rawCmd
-  }
 }
 
 /** Computes a deterministic SHA-256 fingerprint pinning tool call args, target path, and prior file hash. */
@@ -139,6 +71,7 @@ export function classifyExecutionGovernanceGate(input: {
   sessionId?: string
   launchDirectory?: string
   readonlyAllowedDirs?: readonly string[]
+  readonlyAllowedFiles?: readonly string[]
   subordinateHomes?: readonly string[]
   writableAllowedDirs?: readonly string[]
   sessionTempDirs?: readonly string[]
@@ -184,6 +117,11 @@ export function classifyExecutionGovernanceGate(input: {
   const secretReadDecision = classifySecretReadGovernanceGate(input)
   if (secretReadDecision) {
     return secretReadDecision
+  }
+  if (input.toolName === 'undo_file_change') {
+    return input.actsForOwner
+      ? { mode: 'pass' }
+      : { mode: 'deny', reason: 'Execution tool "undo_file_change" is blocked on external/untrusted triggers (requires verified owner provenance).' }
   }
 
   const isMcp = Boolean(input.mcpMeta)
@@ -322,7 +260,10 @@ export function classifyExecutionGovernanceGate(input: {
   ) {
     return { mode: 'pass' }
   }
-  const rewrite = input.onOtherEngine ? null : botCommandRewriteReason(rawCmd, input)
+  const rewrite = input.onOtherEngine
+    ? null
+    : (botCommandRewriteReason(rawCmd, input) ??
+      publicWebShellRedirectReason(rawCmd, { ...input, secrets: input.vaultSecrets }, false))
   if (rewrite) {
     return { mode: 'deny', reason: rewrite }
   }

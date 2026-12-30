@@ -5,14 +5,10 @@ import { join } from 'node:path'
 import type { Bot } from '../../shared/bot-types'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
-import type { PelagoExecFileBeforeSnapshot } from '../../shared/ztc-bots/pelago-governance-contract'
-import type { RequestPermissionRequest } from '../acp/generated/acp-protocol.generated'
-import { AcpEmployeeActions } from '../acp/requests/acp-employee-actions'
-import { acpStructuredPermissionHandler } from '../acp/requests/acp-structured-permission-handler'
-import { AcpStructuredPrompts } from '../acp/requests/acp-structured-prompts'
-import { ANTIGRAVITY_LAUNCH_SPEC } from '../antigravity/antigravity-acp-launch-spec'
-import { CodexEmployeeActions } from '../codex/structured/prompts/codex-employee-actions'
-import type { CodexSession } from '../codex/structured/session-lifecycle/codex-structured-session-state'
+import type {
+  PelagoExecFileBeforeSnapshot,
+  PelagoExternalReadGrant
+} from '../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoDirectMcpToolMeta } from '../pelago-direct/pelago-direct-mcp-schema'
 import type { DirectToolDispatchContext } from '../pelago-direct/pelago-direct-tool-dispatch-helpers'
 import { resolveAuthorizedSharedDeliverableFlags } from '../pelago-direct/pelago-direct-tool-dispatch-helpers'
@@ -20,11 +16,24 @@ import { evaluateExecutionGovernanceGate } from '../pelago-direct/pelago-direct-
 import { classifyDirectToolPolicy } from '../pelago-direct/pelago-direct-tool-policy'
 import { pathsStayInside } from './employee-action-places'
 import { createEmployeeActionDesk, type EmployeeActionDeskPorts } from './employee-action-desk'
+import { createAcpAndCodexDrivers } from './employee-engines.test-drivers'
 
 /** What the person sees: nothing, a sheet, a question in the chat, or the engine is turned down. */
 export type Outcome = 'runs' | 'sheet' | 'chat' | 'refused'
 
-export type FakeSheet = { action: string; toolName: string; matter: string | null; command?: string }
+export type FakeSheet = {
+  action: string
+  toolName: string
+  matter: string | null
+  command?: string
+}
+
+export type FakeSheetDetail = FakeSheet & {
+  summary?: string
+  impactSummary?: string
+  irreversible?: boolean
+  externalReadGrant?: PelagoExternalReadGrant
+}
 
 export type EngineBench = Awaited<ReturnType<typeof createEngineBench>>
 
@@ -42,6 +51,7 @@ export async function createEngineBench() {
   await writeFile(join(root, 'outside.txt'), 'elsewhere')
 
   const sheets: FakeSheet[] = []
+  const sheetDetails: FakeSheetDetail[] = []
   const audits: { kind: string; target: string; before?: unknown; summary?: string }[] = []
   let policy: PelagoGovernancePolicy = 'balanced'
   let webAccessPolicy: PelagoWebAccessPolicy = {
@@ -52,6 +62,10 @@ export async function createEngineBench() {
   let permission: 'ask' | 'accept-edits' = 'accept-edits'
   let approve = true
   let writableAllowedDirs: string[] = []
+  let readonlyAllowedDirs: string[] = [project]
+  let readonlyAllowedFiles: string[] = []
+  let platform: NodeJS.Platform | undefined
+  let onSheetCreated: ((sheet: FakeSheetDetail, approved: boolean) => void) | undefined
   const bot = { id: 'bot-1', name: 'Nora', agent: 'antigravity', paused: false } as Bot
 
   const planned = new Set<string>()
@@ -67,17 +81,31 @@ export async function createEngineBench() {
       action: string
       toolName: string
       command?: string
+      summary?: string
+      impactSummary?: string
+      irreversible?: boolean
       matterScope?: { key: string } | null
+      externalReadGrant?: PelagoExternalReadGrant
       signal?: AbortSignal
       onAsked?: (manager: string | null, id?: string) => void
     }) => {
-      sheets.push({
+      const sheet: FakeSheet = {
         action: input.action,
         toolName: input.toolName,
         matter: input.matterScope?.key ?? null,
         ...(input.command ? { command: input.command } : {})
-      })
+      }
+      const detail: FakeSheetDetail = {
+        ...sheet,
+        ...(input.summary ? { summary: input.summary } : {}),
+        ...(input.impactSummary ? { impactSummary: input.impactSummary } : {}),
+        ...(input.irreversible !== undefined ? { irreversible: input.irreversible } : {}),
+        ...(input.externalReadGrant ? { externalReadGrant: input.externalReadGrant } : {})
+      }
+      sheets.push(sheet)
+      sheetDetails.push(detail)
       input.onAsked?.(null, `P-${sheets.length}`)
+      onSheetCreated?.(detail, approve)
       return { approved: approve, proposalId: `P-${sheets.length}`, note: null }
     },
     capturePreFileSnapshot: async (input: {
@@ -112,9 +140,11 @@ export async function createEngineBench() {
       isStructuredWorkerSession: false,
       actsForOwner: owner,
       launchDirectory: home,
-      readonlyAllowedDirs: [project],
+      readonlyAllowedDirs: [...readonlyAllowedDirs],
+      readonlyAllowedFiles: [...readonlyAllowedFiles],
       subordinateHomes: [],
       writableAllowedDirs,
+      ...(platform ? { platform } : {}),
       permissionMode: permission,
       interactionMode: 'default',
       readOnlyMode: null,
@@ -140,7 +170,7 @@ export async function createEngineBench() {
     context: async (_employee, input) => ({
       ...context(),
       ...(input.providerSessionId === 'agy-1'
-        ? { sessionTempDirs: [scratchDir], readonlyAllowedDirs: [project, scratchDir] }
+        ? { sessionTempDirs: [scratchDir], readonlyAllowedDirs: [...readonlyAllowedDirs, scratchDir] }
         : {}),
       permissionMode: input.permission === 'ask' ? 'ask' : permission,
       onOtherEngine: true,
@@ -188,112 +218,12 @@ export async function createEngineBench() {
           : 'runs'
     })
 
-  let call = 0
-  const employeeActions = new AcpEmployeeActions(desk, 'chat-1', home)
-
-  /** As agy asks: the call is announced with its input, the request names little more than its id. */
-  const askAcp = (toolCall: Omit<RequestPermissionRequest['toolCall'], 'toolCallId'>): Promise<Outcome> =>
-    watched(async () => {
-      const toolCallId = `call_${(call += 1)}`
-      const { rawInput: _announcedOnly, ...named } = toolCall
-      employeeActions.observe({
-        kind: 'known',
-        notification: {
-          sessionId: 'agy-1',
-          update: { sessionUpdate: 'tool_call', toolCallId, title: 'x', ...toolCall, status: 'pending' }
-        }
-      } as never)
-      const lane = { openTurnId: 'turn-1', agentTurn: { awaitRequests: () => {} } }
-      const prompts = new AcpStructuredPrompts(
-        () => lane as never,
-        () => true,
-        employeeActions
-      )
-      prompts.handle = async () => ({ outcome: { outcome: 'selected', optionId: 'in-chat' } })
-      const child = {
-        sessionId: 'chat-1',
-        acquisitionGeneration: 'g1',
-        lane,
-        spec: ANTIGRAVITY_LAUNCH_SPEC,
-        cwd: home,
-        prompts,
-        permission,
-        permissionModes: { [permission]: permission },
-        launchArgsGrantFullAccess: false,
-        turns: { acceptsRequests: true },
-        options: {
-          configOptions: [{ id: 'mode', currentValue: permission }],
-          modeConfigId: () => 'mode',
-          reportedPermissionMode: () => permission
-        }
-      }
-      const reply = await acpStructuredPermissionHandler(
-        () => child as never,
-        ANTIGRAVITY_LAUNCH_SPEC,
-        prompts
-      )(
-        {
-          sessionId: 'agy-1',
-          toolCall: { toolCallId, title: 'x', ...named, status: 'pending' },
-          options: [
-            { optionId: 'always', kind: 'allow_always', name: 'Always' },
-            { optionId: 'allow', kind: 'allow_once', name: 'Allow' },
-            { optionId: 'deny', kind: 'reject_once', name: 'Deny' }
-          ]
-        },
-        { id: call, signal: new AbortController().signal }
-      )
-      const chosen = reply.outcome.outcome === 'selected' ? reply.outcome.optionId : 'cancelled'
-      return chosen === 'allow' ? 'runs' : chosen === 'in-chat' ? 'chat' : 'refused'
-    })
-
-  const codex = new CodexEmployeeActions(() => desk)
-  /** As Codex asks: the item starts, then a request names it. */
-  const askCodex = (
-    item: Record<string, unknown>,
-    request: { method: string; params?: Record<string, unknown> },
-    options?: { complete?: boolean }
-  ): Promise<Outcome> =>
-    watched(
-      () =>
-        new Promise<Outcome>((resolve) => {
-          const id = `item-${(call += 1)}`
-          const session = {
-            ended: false,
-            threadId: 't1',
-            acquisitionGeneration: 'g1',
-            activeTurnIds: new Set(['turn-1']),
-            permissions: { acquiredMode: permission, cwd: home, launchSandboxIntact: true },
-            connection: {
-              closed: false, request: async () => ({}),
-              respond: (_id: unknown, reply: { decision?: string; action?: string }) => {
-                const outcome: Outcome =
-                  reply.decision === 'accept' || reply.action === 'accept' ? 'runs' : 'refused'
-                if (options?.complete && outcome === 'runs') {
-                  codex.observe('chat-1', session, 'item/completed', {
-                    item: { id, ...item, status: 'completed' }
-                  })
-                }
-                resolve(outcome)
-              }
-            }
-          } as unknown as CodexSession
-          codex.observe('chat-1', session, 'item/started', { item: { id, ...item } })
-          const taken = codex.takes(
-            'chat-1',
-            session,
-            {
-              id: call,
-              method: request.method,
-              params: { threadId: 't1', turnId: 'turn-1', itemId: id, ...request.params }
-            },
-            () => resolve('chat')
-          )
-          if (!taken) {
-            resolve('chat')
-          }
-        })
-    )
+  const { employeeActions, askAcp, askCodex } = createAcpAndCodexDrivers({
+    desk,
+    home,
+    getPermission: () => permission,
+    watched
+  })
 
   return {
     home,
@@ -303,6 +233,7 @@ export async function createEngineBench() {
     bot,
     desk,
     sheets,
+    sheetDetails,
     audits,
     context,
     installed,
@@ -317,6 +248,11 @@ export async function createEngineBench() {
     setApprove: (next: boolean) => void (approve = next),
     setOwner: (next: boolean) => void (owner = next),
     setWritableAllowedDirs: (dirs: string[]) => void (writableAllowedDirs = dirs),
+    setReadonlyAllowedDirs: (dirs: string[]) => void (readonlyAllowedDirs = dirs),
+    setReadonlyAllowedFiles: (files: string[]) => void (readonlyAllowedFiles = files),
+    setPlatform: (next: NodeJS.Platform | undefined) => void (platform = next),
+    setOnSheetCreated: (fn: ((sheet: FakeSheetDetail, approved: boolean) => void) | undefined) =>
+      void (onSheetCreated = fn),
     dispose: () => rm(root, { recursive: true, force: true })
   }
 }

@@ -9,6 +9,7 @@ import { resolveExtractBudgetGuard } from '../bots/pelago-model-routing/pelago-e
 import { loadedBotGroupHomeFolderIds } from '../bots/bot-group-runtime'
 import { botOfSession, botOfSessionOrPersona } from '../bots/bot-session-tabs'
 import { ownerActsInTurn } from '../bots/bot-turn-recorded'
+import { resolveRuntimeSessionExtraReadPlaces } from '../bots/owner-named-places/approved-external-read-places'
 import { subordinateWorkFolders } from '../bots/pelago-org/pelago-subordinate-work-folders'
 import {
   collectRuntimeRegisteredNonBotWorkspaces,
@@ -78,7 +79,10 @@ export function employeeOfSession(
 }
 
 type Folders = Required<
-  Pick<DirectToolDispatchContext, 'readonlyAllowedDirs' | 'subordinateHomes' | 'writableAllowedDirs'>
+  Pick<
+    DirectToolDispatchContext,
+    'readonlyAllowedDirs' | 'readonlyAllowedFiles' | 'subordinateHomes' | 'writableAllowedDirs'
+  >
 >
 
 async function foldersOf(
@@ -86,7 +90,8 @@ async function foldersOf(
   { bot, isIsolatedStep }: EmployeeSession,
   sessionId: string,
   launchDirectory: string,
-  actsForOwner: boolean
+  actsForOwner: boolean,
+  includeSessionExtraPlaces = true
 ): Promise<Folders> {
   const skills = await discoverPelagoDirectSkills({
     launchDirectory,
@@ -97,13 +102,23 @@ async function foldersOf(
     () => []
   )
   if (isIsolatedStep || !actsForOwner) {
-    return { readonlyAllowedDirs: skills, subordinateHomes: [], writableAllowedDirs: [] }
+    return {
+      readonlyAllowedDirs: skills,
+      readonlyAllowedFiles: [],
+      subordinateHomes: [],
+      writableAllowedDirs: []
+    }
   }
-  const [departments, projects] = await Promise.all([
+  const [departments, projects, extraPlaces] = await Promise.all([
     runtime.pelagoOrg.listDepartments().catch(() => []),
     collectRuntimeRegisteredNonBotWorkspaces(runtime, {
       botGroupHomeFolderIds: loadedBotGroupHomeFolderIds(runtime)
-    }).catch(() => [])
+    }).catch(() => []),
+    includeSessionExtraPlaces
+      ? resolveRuntimeSessionExtraReadPlaces(runtime, sessionId, { actsForOwner: true }).catch(
+          () => ({ dirs: [], files: [] })
+        )
+      : Promise.resolve({ dirs: [], files: [] })
   ])
   const [zones, subordinateHomes] = await Promise.all([
     resolveSharedDeliverableZonesForBot({
@@ -121,9 +136,11 @@ async function foldersOf(
       ...mergeUniqueAllowedDirs(
         mergeReadonlyAllowedDirs(skills, projects),
         shared.readonlyDirs,
-        subordinateHomes
+        subordinateHomes,
+        extraPlaces.dirs
       )
     ],
+    readonlyAllowedFiles: extraPlaces.files,
     subordinateHomes,
     writableAllowedDirs: [...shared.writableDirs]
   }
@@ -139,7 +156,7 @@ export async function employeeLookAroundReadScope(
   if (!employee) {
     return null
   }
-  const folders = await foldersOf(runtime, employee, sessionId, launchDirectory, true)
+  const folders = await foldersOf(runtime, employee, sessionId, launchDirectory, true, false)
   return { launchDirectory, actsForOwner: true as const, ...folders }
 }
 
@@ -175,6 +192,7 @@ export async function employeeToolContext(
     turnId?: string | null
     folder: string
     permission: AgentChatPermissionChoice
+    interactionMode?: 'default' | 'plan' | 'ask'
     actsForOwner?: boolean
     readOnlyMode?: ReadOnlySessionMode | null
     attachVisionOcr?: boolean
@@ -198,7 +216,7 @@ export async function employeeToolContext(
         ].filter((dir) => dir !== null)
   const needsVisionOcr = input.attachVisionOcr === true && actsForOwner && readOnlyMode === null
   const [folders, secrets, webAccessPolicy, governancePolicy, ocrGuard] = await Promise.all([
-    foldersOf(runtime, employee, input.sessionId, input.folder, actsForOwner),
+    foldersOf(runtime, employee, input.sessionId, input.folder, actsForOwner, readOnlyMode === null),
     collectActiveModelFabricVaultSecrets().catch(() => []),
     collab.readWebAccessPolicy?.(bot).catch(() => undefined),
     collab.readGovernancePolicy().catch(() => 'approval' as const),
@@ -234,7 +252,7 @@ export async function employeeToolContext(
     launchDirectory: input.folder,
     turnScope: AGENT_JOURNAL_THREAD_SCOPE,
     permissionMode: normalizeDirectPermissionMode(input.permission),
-    interactionMode: 'default',
+    interactionMode: input.interactionMode ?? 'default',
     readOnlyMode,
     alwaysAllowed: new Set(),
     prompts: new PelagoDirectPromptRegistry(),

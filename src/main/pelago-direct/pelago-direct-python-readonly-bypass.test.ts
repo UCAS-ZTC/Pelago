@@ -128,3 +128,14 @@ describe('everyday reading still needs nobody', () => {
     ).toEqual(['a.txt', 'b.txt'])
   })
 })
+
+describe('a single file the owner named', () => {
+  it('is read by a script, and nothing beside it is', () => {
+    const named = { ...scope, readonlyAllowedFiles: [join(root, 'secret.txt').replaceAll('\\', '/')] }
+    const read = (file: string): string => `python -c "print(len(open('${root.replaceAll('\\', '/')}/${file}').read()))"`
+    writeFileSync(join(root, 'other.txt'), 'x')
+    expect(readOnlyPythonCommandOpens(read('secret.txt'), scope)).toBeNull()
+    expect(readOnlyPythonCommandOpens(read('secret.txt'), named)).toHaveLength(1)
+    expect(readOnlyPythonCommandOpens(read('other.txt'), named)).toBeNull()
+  })
+})

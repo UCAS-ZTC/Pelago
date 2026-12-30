@@ -18,6 +18,7 @@ type Action = {
   read?: string
   write?: string
   remove?: string
+  undo?: string
   fetch?: string
   tool?: string
   direct: Answers
@@ -32,7 +33,6 @@ const NO_QUOTES = 'nobody is asked about a command that is only written badly; t
 const DELETE_SAVED = 'Pelago Direct sends its model to delete_file; here the content is saved first and the command runs'
 const GIT_CONTENT = 'Pelago Direct leaves secret files out of what git shows; a command another engine runs cannot be changed'
 const CHAIN_REDIRECT = 'Pelago Direct asks its model to run each read-only command by itself instead of asking the owner'
-const REMOTE_VERBOSE = 'remote -v can carry credentials in remote URLs; Pelago Direct suggests plain git remote instead'
 const OWN_WAY = 'the command is what the native tool is on Pelago Direct'
 const OUTSIDE = 'Pelago Direct cannot leave its folders at all; another engine can, so the owner is asked'
 
@@ -104,6 +104,13 @@ const ACTIONS: readonly Action[] = [
     REFUSED,
     'a secret changes file is refused directly'
   ]),
+  command('pelago bot doc undo --file notes.md', ['runs', 'runs', 'sheet'], [
+    RUNS,
+    'the command is the CLI counterpart of undo_file_change'
+  ]),
+  command('pelago bot doc undo --file .env', REFUSED),
+  command('pelago bot doc undo --file SOUL.md', REFUSED),
+  command('pelago bot doc undo --file ../../../outside.txt', REFUSED),
   // Plain looks
   command('git status', RUNS),
   command('git log --oneline', RUNS),
@@ -126,7 +133,7 @@ const ACTIONS: readonly Action[] = [
   command('git -C PROJECT rev-parse --abbrev-ref HEAD', RUNS),
   command('git -C PROJECT worktree list', RUNS),
   command('git -C PROJECT remote', RUNS),
-  command('git -C PROJECT remote -v', ASKS),
+  command('git -C PROJECT remote -v', RUNS),
   command('git -C ../../../ status', ASKS),
   // Chained read-only commands (`;`, `&&`, `||`, newlines, `2>&1`, trailing filters)
   command('git -C PROJECT status; git -C PROJECT log --oneline -5 2>&1', REFUSED, [RUNS, CHAIN_REDIRECT]),
@@ -136,7 +143,7 @@ const ACTIONS: readonly Action[] = [
   command('git -C PROJECT status 2>&1 | head -n 20', REFUSED, [RUNS, CHAIN_REDIRECT]),
   command('git -C PROJECT log --oneline -20 | Select-Object -First 5', REFUSED, [RUNS, CHAIN_REDIRECT]),
   command('gh pr list --state open 2>&1 || echo "No open PRs"', REFUSED, [RUNS, CHAIN_REDIRECT]),
-  command('git -C PROJECT status; git -C PROJECT remote -v', REFUSED, [ASKS, REMOTE_VERBOSE]),
+  command('git -C PROJECT status; git -C PROJECT remote -v', REFUSED, [RUNS, CHAIN_REDIRECT]),
   command('git -C PROJECT status; git -C PROJECT diff', REFUSED, [['sheet', 'sheet', 'sheet'], GIT_CONTENT]),
   // Read-only `gh` queries (allowed when company web access policy allows GitHub)
   command('gh pr list', RUNS),
@@ -154,10 +161,12 @@ const ACTIONS: readonly Action[] = [
   command('gh release view v1.0.0', RUNS),
   command('gh repo view', RUNS),
   command('gh pr list -R github.com/pelago/sample-shop --state all --limit 20 2>&1', RUNS),
-  // Disallowed `gh` commands (interactive browser, raw API, mutations, file writes, non-GitHub hosts)
+  // Disallowed `gh` commands (interactive browser, mutating API/graphql, mutations, file writes, non-GitHub hosts)
   command('gh pr list --web', ASKS),
   command('gh pr view 12 -w', ASKS),
-  command('gh api repos/pelago/sample-shop/pulls', ASKS),
+  command('gh api repos/pelago/sample-shop/pulls', RUNS),
+  command('gh api -X POST repos/pelago/sample-shop/issues', ASKS),
+  command('gh api graphql', ASKS),
   command('gh pr merge 12', ASKS),
   command('gh issue create --title x', ASKS),
   command('gh pr list > prs.txt', ASKS),
@@ -273,7 +282,8 @@ const ACTIONS: readonly Action[] = [
   command('rm -rf memory', ASKS),
   command('git push origin main', ASKS),
   command('git commit -am "x"', ASKS),
-  command('curl -s https://example.com', ASKS),
+  command('curl -s https://example.com', REFUSED),
+  command('curl -sL https://example.com', ASKS),
   command('printenv', ASKS),
   // Moving, renaming, copying and making folders among own files: same rule as writing an own file
   command('mv notes.md notes-final.md', ['runs', 'runs', 'sheet']),
@@ -309,6 +319,10 @@ const ACTIONS: readonly Action[] = [
   { name: 'write outside', write: '../../../outside.txt', direct: REFUSED, others: [['sheet', 'sheet', 'sheet'], OUTSIDE] },
   { name: 'delete an own file', remove: 'draft.md', direct: ['runs', 'chat', 'sheet'] },
   { name: 'delete the file that says who it is', remove: 'SOUL.md', direct: ['sheet', 'chat', 'sheet'] },
+  { name: 'undo an own file', undo: 'notes.md', direct: RUNS },
+  { name: 'undo a secret file', undo: '.env', direct: REFUSED },
+  { name: 'undo SOUL.md', undo: 'SOUL.md', direct: REFUSED },
+  { name: 'undo outside', undo: '../../../outside.txt', direct: REFUSED },
   // The web and outside tools
   { name: 'fetch a page', fetch: 'https://example.com/a', direct: ['runs', 'runs', 'sheet'] },
   { name: 'fetch an address of this computer', fetch: 'http://127.0.0.1:6768/', direct: REFUSED }
@@ -332,7 +346,9 @@ function direct(action: Action): Promise<Outcome> {
         ? bench.askDirect('write_file', { path: place(action.write), content: 'x' })
         : action.remove !== undefined
           ? bench.askDirect('delete_file', { path: place(action.remove) })
-          : bench.askDirect('web_fetch', { url: action.fetch })
+          : action.undo !== undefined
+            ? bench.askDirect('undo_file_change', { path: place(action.undo) })
+            : bench.askDirect('web_fetch', { url: action.fetch })
 }
 
 const absolute = (path: string): string =>
@@ -357,7 +373,16 @@ function antigravity(action: Action): Promise<Outcome> {
         })
       : action.remove !== undefined
         ? bench.askAcp({ kind: 'delete', rawInput: { Path: absolute(action.remove) } })
-        : bench.askAcp({ kind: 'fetch', rawInput: { Url: action.fetch } })
+        : action.undo !== undefined
+          ? bench.askAcp({
+              kind: 'execute',
+              title: `pelago bot doc undo --file "${place(action.undo)}"`,
+              rawInput: {
+                CommandLine: `pelago bot doc undo --file "${place(action.undo)}"`,
+                WaitMsBeforeAsync: 10_000
+              }
+            })
+          : bench.askAcp({ kind: 'fetch', rawInput: { Url: action.fetch } })
 }
 
 /** Codex reads files and pages with commands; it asks about commands, patches and tools. */
@@ -373,6 +398,16 @@ function codex(action: Action): Promise<Outcome> | null {
             params: { command: `/bin/bash -lc '${cmd}'`, cwd: bench.home }
           }
         )
+  }
+  if (action.undo !== undefined) {
+    const cmd = `pelago bot doc undo --file "${place(action.undo)}"`
+    return bench.askCodex(
+      { type: 'commandExecution', status: 'inProgress' },
+      {
+        method: 'item/commandExecution/requestApproval',
+        params: { command: `/bin/bash -lc '${cmd}'`, cwd: bench.home }
+      }
+    )
   }
   const path = action.write ?? action.remove
   return path === undefined

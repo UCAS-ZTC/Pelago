@@ -32,6 +32,7 @@ import { isFreeCalcOrReadOnlyPython } from './pelago-direct-python-fs-check'
 import { isOwnAgentRead, isOwnCliRead } from './pelago-direct-own-cli-read'
 import { plainLookRedirectReason } from './pelago-direct-file-read-command'
 import { isOwnFreeWrite, isOwnWorkingFile, isProtectedDirectRead, readableFolders } from './pelago-direct-plain-read'
+import { publicWebShellRedirectReason } from './pelago-direct-public-web-shell'
 import { isStrictReadOnlyShellCommand } from './pelago-direct-readonly-shell'
 import {
   defaultDirectToolRegistry,
@@ -48,6 +49,7 @@ import { isHostControlledBrowserAvailable } from './pelago-direct-browser-port'
 import { classifyBrowserDirectToolPolicy } from './pelago-direct-browser-policy'
 import { PELAGO_DIRECT_VAULT_TOOLS, isPelagoDirectVaultToolName } from './pelago-direct-vault-tool-defs'
 import { classifyWebAndVaultDirectToolPolicy } from './pelago-direct-vault-governance'
+import { classifyUndoFileDirectToolPolicy } from './pelago-direct-undo-tool-def'
 
 export {
   isSafeIsolatedWorkerCheckCommand,
@@ -139,7 +141,7 @@ export function classifyDirectToolPolicy(
     interactionMode: PelagoDirectInteractionMode
     readOnlyMode: ReadOnlySessionMode | null
     alwaysAllowed: ReadonlySet<string>
-    sessionId?: string; launchDirectory?: string; readonlyAllowedDirs?: readonly string[]; subordinateHomes?: readonly string[]; writableAllowedDirs?: readonly string[]; sessionTempDirs?: readonly string[]; canReadOwnAgentSession?: (targetSessionId: string) => boolean
+    sessionId?: string; launchDirectory?: string; readonlyAllowedDirs?: readonly string[]; readonlyAllowedFiles?: readonly string[]; subordinateHomes?: readonly string[]; writableAllowedDirs?: readonly string[]; sessionTempDirs?: readonly string[]; canReadOwnAgentSession?: (targetSessionId: string) => boolean
     secrets?: readonly string[]
     platform?: NodeJS.Platform
     mcpToolMeta?: ReadonlyMap<string, PelagoDirectMcpToolMeta>
@@ -245,6 +247,7 @@ export function classifyDirectToolPolicy(
   if (ctx.interactionMode === 'plan' || ctx.interactionMode === 'ask') {
     return readOnlyInteractionRefusal(ctx.interactionMode, `Tool "${toolName}"`)
   }
+  if (toolName === 'undo_file_change') { return classifyUndoFileDirectToolPolicy(args, ctx) }
   const rawPath = directFileToolPath(toolName, args)
   const rawCmd = readStr(args, 'command')
   const rawCwd = readStr(args, 'cwd')
@@ -307,7 +310,7 @@ export function classifyDirectToolPolicy(
     toolName === 'run_shell' ? shellApprovalKey(rawCmd, rawCwd) : toolName === 'delete_file' ? `delete_file:${rawPath}` : toolName
   if (ctx.alwaysAllowed.has(approvalKey)) { return { decision: 'allow' } }
   // In a project chat too: a look at files is never put before the owner.
-  const look = toolName === 'run_shell' && ctx.actsForOwner !== false ? plainLookRedirectReason(rawCmd, { ...ctx, folders: readableFolders(ctx) }) : null
+  const look = toolName === 'run_shell' && ctx.actsForOwner !== false ? (plainLookRedirectReason(rawCmd, { ...ctx, folders: readableFolders(ctx) }) ?? publicWebShellRedirectReason(rawCmd, ctx, false)) : null
   if (look) { return { decision: 'deny', reason: look } }
   if (toolName === 'run_shell') { return { decision: 'ask', approvalKey, title: 'Run shell command', detail: rawCmd } }
   const verb = `${directFileToolVerb(toolName)} file`

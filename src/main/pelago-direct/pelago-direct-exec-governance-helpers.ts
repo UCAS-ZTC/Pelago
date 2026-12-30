@@ -4,13 +4,11 @@ import { realpath } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { parseWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
-import type {
-  PelagoExecFileBeforeSnapshot,
-  PelagoExecGitBeforeSnapshot
-} from '../../shared/ztc-bots/pelago-governance-contract'
+import type { PelagoExecFileBeforeSnapshot, PelagoExecGitBeforeSnapshot } from '../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import { botOfSession } from '../bots/bot-session-tabs'
 import type { RecoveredPreFileState } from '../bots/pelago-org/pelago-exec-snapshot-blobs'
+import type { EmployeeFileUndoInput, EmployeeFileUndoResult } from '../bots/pelago-org/pelago-employee-file-undo-types'
 import { pelagoCompanyExportsDir } from '../bots/pelago-shared-deliverables'
 import type { WorkflowCallApproval } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
 import { pelagoPipelineSnapshotsRoot } from '../bots/pelago-pipelines/pelago-pipeline-folder-snapshot'
@@ -23,44 +21,23 @@ import type {
 } from './pelago-direct-exec-approval-request'
 import type { MatterScope } from './pelago-direct-matter-scope'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
-import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+import {
+  boundWithTruncationMarker,
+  mergeGovernanceSecrets,
+  noUndoReason,
+  scrubGovernanceAuditValue
+} from './pelago-direct-exec-governance-audit-utils'
 import type { StandingPermissionApproval } from './pelago-direct-standing-approval'
 import type { WorkflowTestsQuestion } from './pelago-direct-workflow-tests'
 
+export {
+  boundWithTruncationMarker,
+  mergeGovernanceSecrets,
+  noUndoReason,
+  scrubGovernanceAuditValue
+}
+
 const execFileAsync = promisify(execFile)
-
-export function boundWithTruncationMarker(text: string, maxLen: number): string {
-  if (text.length <= maxLen) {
-    return text
-  }
-  const omittedBytes = Buffer.byteLength(text.slice(maxLen), 'utf8')
-  return `${text.slice(0, maxLen)}\n[TRUNCATED: +${omittedBytes} bytes omitted — inspect full request on Desktop]`
-}
-
-export function mergeGovernanceSecrets(
-  vaultSecrets: readonly string[],
-  extraSecrets?: readonly string[]
-): readonly string[] {
-  return [...new Set([...vaultSecrets, ...(extraSecrets ?? [])])]
-}
-
-const NO_UNDO_REASONS: Readonly<Record<string, string>> = {
-  main_worktree: 'Main worktree change (irreversible)',
-  not_seen_before: 'Changed without asking first (irreversible)',
-  outside_workspace: 'Changed outside the employee folder (irreversible)',
-  diff_mismatch: 'Diff did not match the live file (irreversible)',
-  not_text: 'Non-text file changed without asking first (irreversible)',
-  blob_write_failed: 'Backup snapshot could not be saved (irreversible)'
-}
-
-/** Why a file change in the record has no undo; null when it has one. */
-export function noUndoReason(before: PelagoExecFileBeforeSnapshot | null): string | null {
-  const mapped = before?.snapshotOmittedReason ? NO_UNDO_REASONS[before.snapshotOmittedReason] : undefined
-  if (mapped) {
-    return mapped
-  }
-  return before?.irreversible ? 'Snapshot exceeded 2 MB limit (irreversible)' : null
-}
 
 export function employeeNameOf(
   runtime: OrcaRuntimeService,
@@ -140,6 +117,9 @@ export type PelagoDirectExecutionGovernanceBridge = {
 
   recordFileAudit: (input: {
     sessionId: string
+    turnId?: string
+    callId?: string
+    movePeerPath?: string
     botId?: string
     action: 'exec.file_write' | 'exec.file_delete'
     op: 'create' | 'overwrite' | 'edit' | 'delete'
@@ -151,6 +131,8 @@ export type PelagoDirectExecutionGovernanceBridge = {
     standingPermission?: StandingPermissionApproval
     extraSecrets?: readonly string[]
   }) => Promise<void>
+
+  undoFileChange?: (input: EmployeeFileUndoInput) => Promise<EmployeeFileUndoResult>
 
   capturePreGitCommit: (input: {
     command: string
@@ -172,13 +154,8 @@ export type PelagoDirectExecutionGovernanceBridge = {
     sessionId: string
     botId?: string
     action:
-      | 'exec.shell'
-      | 'exec.mcp_tool'
-      | 'exec.web_access'
-      | 'exec.vault_proxy'
-      | 'exec.server'
-      | 'exec.browser_action'
-      | 'exec.a2a_invoke'
+      | 'exec.shell' | 'exec.mcp_tool' | 'exec.web_access' | 'exec.vault_proxy'
+      | 'exec.server' | 'exec.browser_action' | 'exec.a2a_invoke'
     targetId: string
     summary: string
     details: Record<string, unknown>
@@ -191,6 +168,9 @@ export type PelagoDirectExecutionGovernanceBridge = {
 
   /** Whether this chat is a step of a workflow that runs the project's tests itself (see mayRunWorkflowTests). */
   mayRunWorkflowTests?: (question: WorkflowTestsQuestion) => Promise<boolean>
+
+  /** Chat-approved read-only external folders/files persisted on approved proposals for `sessionId`. */
+  approvedExternalReadPlaces?: (sessionId: string) => Promise<{ dirs: string[]; files: string[] }>
 }
 
 export function resolveGovernanceActorInfo(
@@ -210,16 +190,8 @@ export function resolveGovernanceActorInfo(
   }
 }
 
-export async function resolveActiveGovernanceDelegationId(
-  runtime: OrcaRuntimeService,
-  sessionId: string
-): Promise<string | null> {
-  try {
-    const hit = await runtime.pelagoOrg.findActiveDelegationForSession(sessionId)
-    return hit?.delegationId ?? null
-  } catch {
-    return null
-  }
+export async function resolveActiveGovernanceDelegationId(runtime: OrcaRuntimeService, sessionId: string): Promise<string | null> {
+  try { return (await runtime.pelagoOrg.findActiveDelegationForSession(sessionId))?.delegationId ?? null } catch { return null }
 }
 
 export async function classifyExecutionFileZoneKind(
@@ -306,28 +278,4 @@ export async function verifyGitCommitCwdMatchesWorktree(
       ? topReal.toLowerCase() === anchorReal.toLowerCase()
       : topReal === anchorReal)
   )
-}
-
-export function scrubGovernanceAuditValue(
-  value: unknown,
-  secrets: readonly string[],
-  depth = 0
-): unknown {
-  if (depth > 4) {
-    return undefined
-  }
-  if (typeof value === 'string') {
-    return scrubDirectToolText(value, secrets).slice(0, 600)
-  }
-  if (Array.isArray(value)) {
-    return value.slice(0, 60).map((item) => scrubGovernanceAuditValue(item, secrets, depth + 1))
-  }
-  if (value && typeof value === 'object') {
-    const out: Record<string, unknown> = {}
-    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      out[k] = scrubGovernanceAuditValue(v, secrets, depth + 1)
-    }
-    return out
-  }
-  return value
 }

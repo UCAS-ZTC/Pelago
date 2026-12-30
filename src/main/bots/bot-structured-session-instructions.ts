@@ -58,6 +58,7 @@ export type BotStructuredSessionWiringDeps = {
   scrubToolSecrets?: (bot: Bot) => Promise<void>
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   listRegisteredWorkspaces?: () => Promise<readonly RegisteredReadableWorkspace[]>
+  resolveSessionExtraReadPlaces?: (sessionId: string) => Promise<{ dirs: string[]; files: string[] }>
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
   loadVerifiedArtifact?: (
     artifactId: string,
@@ -93,6 +94,7 @@ export type BotStructuredSessionWiringResult = Required<
     | 'readSessionActsForOwner'
     | 'readUiLanguage'
     | 'listRegisteredWorkspaces'
+    | 'resolveSessionExtraReadPlaces'
     | 'resolveSessionWebAccessPolicy'
   >
 

@@ -174,8 +174,26 @@ export async function executeDirectIterationTools(input: {
     const liveStructuredWorker = params.getIsStructuredWorkerSession
       ? params.getIsStructuredWorkerSession()
       : params.isStructuredWorkerSession === true
+    const liveApprovedRead =
+      liveActsForOwner === true &&
+      params.readOnlyMode === null &&
+      params.pelagoDirectCollab?.executionGovernance?.approvedExternalReadPlaces
+        ? await params.pelagoDirectCollab.executionGovernance
+            .approvedExternalReadPlaces(params.sessionId)
+            .catch(() => ({ dirs: [], files: [] }))
+        : null
+    const mergedReadonlyDirs =
+      liveApprovedRead && liveApprovedRead.dirs.length > 0
+        ? [...new Set([...(params.readonlyAllowedDirs ?? []), ...liveApprovedRead.dirs])]
+        : params.readonlyAllowedDirs
+    const mergedReadonlyFiles =
+      liveApprovedRead && liveApprovedRead.files.length > 0
+        ? [...new Set([...(params.readonlyAllowedFiles ?? []), ...liveApprovedRead.files])]
+        : params.readonlyAllowedFiles
     const dispatched = await dispatchDirectToolCall(call, {
       ...params,
+      ...(mergedReadonlyDirs ? { readonlyAllowedDirs: mergedReadonlyDirs } : {}),
+      ...(mergedReadonlyFiles ? { readonlyAllowedFiles: mergedReadonlyFiles } : {}),
       activeSelection: activeSelection ?? params.selection,
       supportsVision,
       isStructuredWorkerSession: liveStructuredWorker,
@@ -190,6 +208,7 @@ export async function executeDirectIterationTools(input: {
         ? {
             writableAllowedDirs: [],
             readonlyAllowedWorkspaces: [],
+            readonlyAllowedFiles: [],
             subordinateHomes: [],
             readonlyAllowedDirs: params.readonlyAllowedDirs?.filter(
               (folder) => !params.subordinateHomes?.includes(folder)

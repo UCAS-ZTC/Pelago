@@ -8,6 +8,7 @@ import { proposalActorWords } from '@/lib/pelago-memory-source'
 import type { PelagoGovernanceAuditRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import { PelagoAuditRollbackConflictDialog } from './PelagoAuditRollbackConflictDialog'
 import { PelagoAuditShellChangesBox } from './PelagoAuditShellChangesBox'
+import { formatAuditRolledBackBadge } from './pelago-audit-undo-format'
 import {
   extractShellWorkspaceChanges,
   formatGovernanceDateTime,
@@ -164,7 +165,7 @@ export function PelagoGovernanceAuditCard({
                       ) : null}
                       {entry.rolledBackAt !== null ? (
                         <Badge variant="outline">
-                          {t('ztc.org.audit.rolledBack', 'Rolled back')}
+                          {formatAuditRolledBackBadge(entry, audits, t)}
                         </Badge>
                       ) : canRollback ? (
                         confirmingRollback ? (

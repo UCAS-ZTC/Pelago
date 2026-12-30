@@ -16,6 +16,18 @@ import {
   toDisplayRelPath
 } from './pelago-direct-path-primitives'
 
+import {
+  EXTERNAL_SEARCH_EXCLUDE_PATTERN,
+  hasSensitiveExternalRelativePath,
+  isSensitiveExternalPathSegment
+} from './pelago-direct-readonly-sensitive-names'
+
+export {
+  EXTERNAL_SEARCH_EXCLUDE_PATTERN,
+  hasSensitiveExternalRelativePath,
+  isSensitiveExternalPathSegment
+}
+
 export type DirectReadSandboxOptions = {
   /** Canonical directories allowed ONLY for read-only inspection (e.g. skill dirs, registered workspaces). */
   readonlyAllowedDirs?: readonly string[]
@@ -31,53 +43,6 @@ export type AllowedExternalRead = {
   displayPath: string
   /** The same file under the folder as it was granted, which may be a link to the real one. */
   grantedPath?: string
-}
-
-const SENSITIVE_EXTERNAL_NAMES = new Set([
-  '.env', '.envrc', '.npmrc', '.netrc', '.pypirc', '.pgpass', '.gitconfig',
-  '.ssh', '.aws', '.kube', '.docker', '.gnupg', '.history', 'consolehost_history.txt',
-  'id_rsa', 'id_ed25519', 'id_ecdsa', 'id_dsa',
-  'credentials', 'auth.json', 'bot-tool-credentials.json',
-  'orca-runtime.json', 'pelago-model-providers.json', 'pelago-web-search-config.json'
-])
-
-const SENSITIVE_EXTERNAL_EXTS = [
-  '.pem', '.key', '.p12', '.pfx', '.p8', '.ppk',
-  '.kdbx', '.jks', '.keystore', '.sqlite', '.sqlite3', '.db', '.enc', '.enc.bak'
-]
-
-export const EXTERNAL_SEARCH_EXCLUDE_PATTERN =
-  '.env,.env.*,.envrc,.npmrc,.netrc,.pypirc,.pgpass,.gitconfig,.ssh/**,.aws/**,.kube/**,.docker/**,.gnupg/**,' +
-  'id_rsa,id_ed25519,id_ecdsa,id_dsa,credentials,auth.json,bot-tool-credentials*,pelago-model-fabric-keys*,' +
-  'pelago-web-search-keys*,pelago-web-search-config.json,pelago-credential-vault*,pelago-im-bridge-keys*,pelago-a2a-keys*,' +
-  'model-fabric-vault*,pelago-secrets*,pelago-vault*,runtime-auth*,orca-runtime.json,pelago-model-providers.json,' +
-  '*_history,*_history.txt,*.pem,*.key,*.p12,*.pfx,*.p8,*.ppk,*.kdbx,*.jks,*.keystore,*.sqlite,*.sqlite3,*.db,*.enc,*.enc.bak'
-
-export function isSensitiveExternalPathSegment(segment: string): boolean {
-  const lower = segment.toLowerCase()
-  return (
-    lower === '.git' ||
-    lower.startsWith('.env.') ||
-    lower.startsWith('bot-tool-credentials') ||
-    lower.startsWith('pelago-model-fabric-keys') ||
-    lower.startsWith('pelago-web-search-keys') ||
-    lower.startsWith('pelago-credential-vault') ||
-    lower.startsWith('pelago-im-bridge-keys') ||
-    lower.startsWith('pelago-a2a-keys') ||
-    lower.startsWith('model-fabric-vault') ||
-    lower.startsWith('pelago-secrets') ||
-    lower.startsWith('pelago-vault') ||
-    lower.startsWith('runtime-auth') ||
-    lower.endsWith('_history') ||
-    lower.endsWith('_history.txt') ||
-    SENSITIVE_EXTERNAL_NAMES.has(lower) ||
-    SENSITIVE_EXTERNAL_EXTS.some((ext) => lower.endsWith(ext))
-  )
-}
-
-export function hasSensitiveExternalRelativePath(relPath: string): boolean {
-  const segments = relPath.split(/[\\/]+/).filter(Boolean)
-  return segments.some(isSensitiveExternalPathSegment)
 }
 
 function assertSafeExternalReadSegments(realRoot: string, targetPath: string): void {
@@ -136,6 +101,10 @@ async function tryResolveAllowedFile(
       continue
     }
     const allowedAbs = resolve(windowsFsPath(allowedFile))
+    const allowedInfo = await lstat(windowsFsPath(allowedAbs)).catch(() => null)
+    if (!allowedInfo || allowedInfo.isSymbolicLink() || !allowedInfo.isFile()) {
+      continue
+    }
     const realAllowed = await canonicalAcrossWsl(allowedAbs)
     const matched =
       (realCandidate !== null && isSameCanonicalPath(realCandidate, realAllowed)) ||
@@ -192,7 +161,20 @@ async function matchAllowedDirCandidate(
       continue
     }
     const allowedRootAbs = resolve(windowsFsPath(allowedDir))
-    const realAllowedDir = await canonicalAcrossWsl(allowedRootAbs)
+    const isSharedSkillsLink = /(?:^|[\\/])\.orca[\\/]bots[\\/]_shared[\\/]skills(?:[\\/]|$)/i.test(
+      allowedRootAbs
+    )
+    const allowedRootInfo = await lstat(windowsFsPath(allowedRootAbs)).catch(() => null)
+    if (
+      !allowedRootInfo ||
+      (!allowedRootInfo.isDirectory() && !(isSharedSkillsLink && allowedRootInfo.isSymbolicLink()))
+    ) {
+      continue
+    }
+    const realAllowedDir = await canonicalAcrossWsl(allowedRootAbs).catch(() => null)
+    if (!realAllowedDir) {
+      continue
+    }
     let rebased: string | null = null
     if (isDescendantOrEqual(candidateAbs, realAllowedDir)) {
       rebased = candidateAbs

@@ -11,6 +11,7 @@ export const PELAGO_NATIVE_TOOL_COMMANDS: Readonly<Record<string, string>> = {
   create_spreadsheet: 'bot doc write',
   edit_spreadsheet: 'bot doc edit',
   verify_presentation: 'bot doc check',
+  undo_file_change: 'bot doc undo',
   web_search: 'bot web search',
   web_fetch: 'bot web read',
   vault_list_credentials: 'bot vault list',
