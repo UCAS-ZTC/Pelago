@@ -8321,7 +8321,9 @@
       "visionProbeUnsupported": "这个模型看不了图片，已用文字说明代替。可以换一个能看图的模型。",
       "showApprovalCommand": "查看命令",
       "hideApprovalCommand": "收起命令",
-      "streamCutRetry": "模型连接在回复中途断开，正在接着往下说（{{attempt}}/{{total}}）。"
+      "streamCutRetry": "模型连接在回复中途断开，正在接着往下说（{{attempt}}/{{total}}）。",
+      "wentInCircles": "已停下：一直在重复查同一样东西，没有得到新内容。",
+      "tooManySteps": "一口气做了 {{steps}} 步，先停在这里。发“继续”就会接着做。"
     },
     "modelFabric": {
       "title": "模型路由中心：已接入的 AI 模型",

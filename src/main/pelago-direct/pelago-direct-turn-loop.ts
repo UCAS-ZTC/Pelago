@@ -38,6 +38,7 @@ import {
   buildDirectIterationStreamMeta,
   checkDirectTurnBudgetHardLock
 } from './pelago-direct-turn-loop-completion'
+import { createTurnLimit, PELAGO_DIRECT_MAX_ITERATIONS } from './pelago-direct-turn-limit'
 import { prepareDirectTurnLoopState } from './pelago-direct-turn-loop-setup'
 import { createDirectStreamResetRetry } from './pelago-direct-stream-reset-retry'
 import { streamDirectWithRecovery } from './pelago-direct-turn-recovery'
@@ -46,8 +47,6 @@ export type {
   PelagoDirectTurnParams,
   PelagoDirectTurnResult
 } from './pelago-direct-turn-loop-helpers'
-
-export const PELAGO_DIRECT_MAX_ITERATIONS = 32
 
 /** Runs one complete Pelago Direct user turn (up to `maxIterations` streaming tool cycles). */
 export async function runPelagoDirectTurnLoop(
@@ -120,6 +119,7 @@ export async function runPelagoDirectTurnLoop(
   let sseOverflowRetries = 0
   let reasoningOnlyRetries = 0
   const resetRetry = createDirectStreamResetRetry(params)
+  const turnLimit = createTurnLimit(messages)
   let effectiveMaxIterations = maxIterations
   const steeringMaxCap = maxIterations + MAX_STEERING_EXTRA_ITERATIONS
   for (let iteration = 1; iteration <= effectiveMaxIterations; iteration += 1) {
@@ -131,6 +131,7 @@ export async function runPelagoDirectTurnLoop(
     if (boundary.injectedSteers > 0 && iteration >= effectiveMaxIterations) {
       effectiveMaxIterations = Math.min(steeringMaxCap, iteration + 1)
     }
+    turnLimit.warnNearEnd(iteration, effectiveMaxIterations)
     const budgetCheck = await checkDirectTurnBudgetHardLock(params, secrets)
     if (budgetCheck.status === 'interrupted') { return interrupted(iteration - 1) }
     if (budgetCheck.status === 'failed') { return failed(iteration - 1, budgetCheck.errorMessage) }
@@ -293,15 +294,15 @@ export async function runPelagoDirectTurnLoop(
       compactToolController,
       maxToolResultBytes: params.maxToolResultBytes ?? iterBudget.perToolResultBytes
     })
-    if (batchOutcome === 'interrupted') {
-      return interrupted(iteration)
-    }
+    if (batchOutcome === 'interrupted') { return interrupted(iteration) }
+    const circles = turnLimit.goesInCircles()
+    if (circles) { return failed(iteration, circles) }
     if (params.steering?.hasPending() && iteration >= effectiveMaxIterations) {
       effectiveMaxIterations = Math.min(steeringMaxCap, iteration + 1)
     }
   }
 
-    return failed(effectiveMaxIterations, `Reached maximum tool loop iterations (${effectiveMaxIterations}).`)
+    return failed(effectiveMaxIterations, turnLimit.tooManySteps(effectiveMaxIterations))
   } finally {
     params.steering?.seal()
     params.sink.setActivity?.(null)

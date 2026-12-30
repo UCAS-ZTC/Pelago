@@ -19,6 +19,8 @@ const APPROVAL_WAIT_A2A_RE =
   /^Waiting for Founder approval before delegating to external A2A peer "(.+?)"(?: \((.+?)\))?\. Check Home Briefing, Org Governance, or IM\.$/
 const STREAM_RESET_RETRY_RE =
   /^Model connection dropped before a reply arrived; trying again \((\d+)\/(\d+)\)\.$/
+const WENT_IN_CIRCLES_RE = /^Stopped: the same thing was asked for again and again, and nothing new came of it\.$/
+const TOO_MANY_STEPS_RE = /^Stopped after (\d+) steps in one go\. Send "continue" to let it go on from here\.$/
 const STREAM_CUT_RETRY_RE =
   /^Model connection dropped in the middle of the reply; trying again \((\d+)\/(\d+)\)\.$/
 const SERVICE_BUSY_RETRY_RE =
@@ -206,6 +208,20 @@ export function localizePelagoDirectTurnNotice(
       'pelago.direct.streamResetRetry',
       'Model connection dropped before a reply arrived; trying again ({{attempt}}/{{total}}).',
       { attempt: resetRetry[1], total: resetRetry[2] }
+    )
+  }
+  if (WENT_IN_CIRCLES_RE.test(trimmed)) {
+    return t(
+      'pelago.direct.wentInCircles',
+      'Stopped: the same thing was asked for again and again, and nothing new came of it.'
+    )
+  }
+  const steps = TOO_MANY_STEPS_RE.exec(trimmed)?.[1]
+  if (steps) {
+    return t(
+      'pelago.direct.tooManySteps',
+      'Stopped after {{steps}} steps in one go. Send “continue” to let it go on from here.',
+      { steps }
     )
   }
   const cutRetry = STREAM_CUT_RETRY_RE.exec(trimmed)
