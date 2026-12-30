@@ -1,10 +1,7 @@
 // Zero-token deterministic event-driven supervision engine for hierarchical Bot delegations.
 // Guarantees no subordinate can silently stop, crash, pause, or stall without notifying its superior.
 import type { Bot } from '../../../shared/bot-types'
-import type {
-  PelagoDelegationNotifyPolicy,
-  PelagoDelegationRecord
-} from '../../../shared/ztc-bots/pelago-delegation-contract'
+import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import {
   canIssuerDelegateGrant,
   effectiveBotAuthority
@@ -12,7 +9,7 @@ import {
 import {
   PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES, PELAGO_DEFAULT_MAX_REVISIONS,
   PELAGO_MAX_DELEGATION_DEPTH, PELAGO_MAX_DELEGATION_TIMEOUT_MINUTES,
-  PELAGO_MIN_DELEGATION_TIMEOUT_MINUTES, type PelagoDelegationGrantScope
+  PELAGO_MIN_DELEGATION_TIMEOUT_MINUTES
 } from '../../../shared/ztc-bots/pelago-org-schema'
 import { isOrgAncestor } from '../../../shared/ztc-bots/pelago-org-tree'
 import { resolveDelegationDispatchTarget } from './pelago-delegation-target'
@@ -26,21 +23,29 @@ import {
 import { acceptPelagoDelegationBatch } from './pelago-delegation-batch-accept'
 import { buildPelagoDirectivePrompt } from './pelago-delegation-prompts'
 import { failDelegationDispatch } from './pelago-delegation-dispatch-failure'
+import { flushPendingBatchInterimReviews } from './pelago-delegation-batch-interim'
+import {
+  prepareDispatchSharedFiles,
+  stageAndRecordDispatchSharedFiles,
+  sweepExpiredDelegationSharedFiles
+} from './pelago-delegation-shared-files-cleanup'
 import { RECOVERABLE_DELEGATION_STATUSES } from './pelago-delegation-wake'
 import {
   handleSubordinateTurnFinished,
   reportPelagoDelegationLocked,
   type SubordinateTurnFinishedInput
 } from './pelago-delegation-turn-hook'
-import type {
-  PelagoModelSpecialty,
-  PelagoRoutableTier
-} from '../../../shared/ztc-bots/pelago-model-registry-schema'
 import { PelagoPolicyRouteBlockedError } from '../pelago-model-routing/pelago-auto-routing'
 import type { DelegationSessionRouteBinding } from './pelago-delegation-routing'
-import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
+import type {
+  PelagoDelegationDispatchInput,
+  PelagoSupervisorDeps
+} from './pelago-delegation-supervisor-types'
 
-export type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
+export type {
+  PelagoDelegationDispatchInput,
+  PelagoSupervisorDeps
+} from './pelago-delegation-supervisor-types'
 
 export class PelagoDelegationSupervisor {
   private readonly opLocks = new Map<string, Promise<unknown>>()
@@ -65,24 +70,7 @@ export class PelagoDelegationSupervisor {
   }
 
   /** Dispatches a top-down directive from Owner or an ancestor Bot to a subordinate in an isolated session. */
-  async dispatch(input: {
-    issuerBot: Bot | null
-    issuerSessionId?: string | null
-    toBot: string
-    title: string
-    body: string
-    acceptanceCriteria?: string
-    batchId?: string
-    expectedCount?: number
-    parentDelegationId?: string
-    notifyPolicy?: PelagoDelegationNotifyPolicy
-    grantScopes?: readonly PelagoDelegationGrantScope[]
-    timeoutMinutes?: number
-    maxRevisions?: number
-    tier?: PelagoRoutableTier
-    specialty?: PelagoModelSpecialty
-    taskKind?: 'delegation_code' | 'delegation_general'
-  }): Promise<PelagoDelegationRecord> {
+  async dispatch(input: PelagoDelegationDispatchInput): Promise<PelagoDelegationRecord> {
     const bots = this.deps.listBots()
     const departments = this.deps.listDepartments ? await this.deps.listDepartments() : undefined
     const target = resolveDelegationDispatchTarget(bots, input.toBot, input.issuerBot, departments)
@@ -173,7 +161,8 @@ export class PelagoDelegationSupervisor {
         route = null
       }
     }
-    const created = await store.createDelegation(
+    const validatedShared = await prepareDispatchSharedFiles(this.deps, input)
+    let created = await store.createDelegation(
       {
         batchId: input.batchId?.trim() || null,
         expectedCount,
@@ -193,6 +182,7 @@ export class PelagoDelegationSupervisor {
       },
       this.now()
     )
+    created = await stageAndRecordDispatchSharedFiles(this.deps, created, target, validatedShared, this.now())
 
     let sessionId: string
     try {
@@ -309,4 +299,8 @@ export class PelagoDelegationSupervisor {
     this.withKeyLock(`unavail:${botId}`, () =>
       handleUnavailableSubordinate(this.deps, this.now(), botId, reason)
     )
+  flushPendingBatchInterimReviews = (options?: { botId?: string }) =>
+    flushPendingBatchInterimReviews(this.deps, this.now(), options)
+  sweepExpiredSharedFiles = (now = this.now()) =>
+    sweepExpiredDelegationSharedFiles(this.deps, now)
 }

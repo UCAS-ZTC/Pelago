@@ -131,6 +131,7 @@ export function extractPelagoCommandFilePaths(
     const isPictureFlag = flag === '--out' && key === 'bot browser screenshot'
     const isUploadFlag = flag === '--upload'
     const isDownloadToFlag = flag === '--to' && key === 'bot server copy' && hasDownloadFlag
+    const isDispatchFilesFlag = flag === '--files' && key === 'bot dispatch'
 
     if (
       !isTextFileFlag &&
@@ -141,12 +142,21 @@ export function extractPelagoCommandFilePaths(
       !isSaveToFlag &&
       !isPictureFlag &&
       !isUploadFlag &&
-      !isDownloadToFlag
+      !isDownloadToFlag &&
+      !isDispatchFilesFlag
     ) {
       continue
     }
     if (consumedNext) {
       i += 1
+    }
+    if (isDispatchFilesFlag) {
+      const entries = (value ?? '')
+        .split(',')
+        .map((entry) => entry.trim())
+        .filter(Boolean)
+      readOnlySourcePaths.push(...(entries.length > 0 ? entries : ['']))
+      continue
     }
     if (isFileFlag && DISALLOWED_FILE_FLAG_COMMANDS.has(key)) {
       hasDisallowedFileFlag = true

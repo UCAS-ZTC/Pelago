@@ -8,12 +8,6 @@ import {
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { resolveEscalationTargetBot } from '../../../shared/ztc-bots/pelago-org-tree'
 import {
-  DELEGATION_BATCH_INLINE_SUMMARY_CHARS,
-  mergeDelegationResultJson,
-  parseDelegationDeliverables,
-  persistFullDelegationReport
-} from './pelago-delegation-deliverables'
-import {
   buildPelagoBatchCompletePrompt,
   buildPelagoSuperiorWakePrompt,
   type PelagoSuperiorWakeKind
@@ -25,6 +19,11 @@ import {
   resolveLiveHashesForBatchWake,
   resolveLiveHashesForDelegationWake
 } from './pelago-deliverable-checks-flow'
+import {
+  notifyOrQueueBatchInterimReview,
+  persistOverflowSummaries,
+  resolveHasSuperiorForDelegation
+} from './pelago-delegation-batch-interim'
 
 export const ACTIVE_DELEGATION_STATUS_SET = new Set<PelagoDelegationStatus>([
   'assigned',
@@ -106,12 +105,13 @@ export async function wakeDelegationSuperior(
     .catch(() => undefined)
   const assignee = bots.find((entry) => entry.id === effectiveDelegation.assigneeBotId)
   const liveHashes = await resolveLiveHashesForDelegationWake(effectiveDelegation)
+  const hasSuperior = await resolveHasSuperiorForDelegation(deps, bots, target.bot, departments, effectiveDelegation.parentDelegationId)
   const prompt = buildPelagoSuperiorWakePrompt(
     effectiveDelegation,
     assignee?.name ?? effectiveDelegation.assigneeBotId,
     kind,
     detail,
-    { useNativeCollabTools: target.bot.agent === 'pelago-direct', liveHashes }
+    { useNativeCollabTools: target.bot.agent === 'pelago-direct', liveHashes, hasSuperior }
   )
   await deps.sendToBotSession(target.bot, target.sessionId, prompt, { messageId })
   if (isSubmittedWake && target.bot.id !== effectiveDelegation.issuerBotId) {
@@ -246,45 +246,17 @@ export async function notifyBatchBarrierIfComplete(
     return 'fired'
   }
   const botsById = new Map(bots.map((bot) => [bot.id, bot.name]))
-  const botObjById = new Map(bots.map((bot) => [bot.id, bot]))
-  const vaultSecrets = deps.collectVaultSecrets
-    ? await deps.collectVaultSecrets().catch(() => [])
-    : []
-  const enrichedSiblings = await Promise.all(
-    siblings.map(async (item) => {
-      const text = item.summary?.trim() ?? ''
-      if (
-        text.length <= DELEGATION_BATCH_INLINE_SUMMARY_CHARS ||
-        parseDelegationDeliverables(item.resultJson).fullReportPath
-      ) {
-        return item
-      }
-      const persistedPath = await persistFullDelegationReport({
-        delegation: item,
-        assigneeBot: botObjById.get(item.assigneeBotId) ?? null,
-        issuerBot: item.issuerBotId ? (botObjById.get(item.issuerBotId) ?? null) : null,
-        departments,
-        fullText: text,
-        botsRoot: deps.botsRoot,
-        vaultSecrets
-      })
-      if (!persistedPath) {
-        return item
-      }
-      const nextResultJson = mergeDelegationResultJson(item.resultJson, {
-        fullReportPath: persistedPath
-      })
-      await store.updateDelegation(item.delegationId, { resultJson: nextResultJson }, now).catch(() => null)
-      return { ...item, resultJson: nextResultJson }
-    })
-  )
+  const enrichedSiblings = await persistOverflowSummaries(deps, siblings, bots, departments, now)
+  await deps.withdrawQueuedBatchInterimWakes?.(target.bot, target.sessionId, delegation.batchId).catch(() => undefined)
+  const hasSuperior = await resolveHasSuperiorForDelegation(deps, bots, target.bot, departments, delegation.parentDelegationId)
   const liveHashesByDelegationId = await resolveLiveHashesForBatchWake(enrichedSiblings)
   await deps.sendToBotSession(
     target.bot,
     target.sessionId,
     buildPelagoBatchCompletePrompt(delegation.batchId, enrichedSiblings, botsById, {
       useNativeCollabTools: target.bot.agent === 'pelago-direct',
-      liveHashesByDelegationId
+      liveHashesByDelegationId,
+      hasSuperior
     })
   )
   return 'fired'
@@ -301,15 +273,14 @@ export async function notifySuperiorOnDelegationSettlement(
   }
   if (isBatchDelegationPolicy(delegation.notifyPolicy) && delegation.batchId) {
     const barrierStatus = await notifyBatchBarrierIfComplete(deps, delegation, now)
-    // When a stalled or reworked sibling submits a real deliverable AFTER the batch barrier already fired,
-    // send a late-recovery supplement wake instead of silently swallowing the deliverable.
-    if (barrierStatus === 'already_notified' && delegation.status === 'submitted') {
-      await wakeDelegationSuperior(
-        deps,
-        delegation,
-        'late_recovery',
-        delegation.summary ?? '(no summary)'
-      )
+    if (
+      barrierStatus === 'pending' &&
+      delegation.notifyPolicy === 'batch_all' &&
+      delegation.status === 'submitted'
+    ) {
+      await notifyOrQueueBatchInterimReview(deps, delegation, now)
+    } else if (barrierStatus === 'already_notified' && delegation.status === 'submitted') {
+      await wakeDelegationSuperior(deps, delegation, 'late_recovery', delegation.summary ?? '(no summary)')
     }
     return
   }

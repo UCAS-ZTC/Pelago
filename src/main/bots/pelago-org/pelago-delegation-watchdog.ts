@@ -2,6 +2,8 @@
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import { buildPelagoDirectivePrompt, buildPelagoRetryNote } from './pelago-delegation-prompts'
+import { flushPendingBatchInterimReviews } from './pelago-delegation-batch-interim'
+import { sweepExpiredDelegationSharedFiles } from './pelago-delegation-shared-files-cleanup'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import {
   SUBMITTED_REVIEW_ESCALATE_MS,
@@ -170,7 +172,9 @@ export async function sweepStalledPelagoDelegations(
   if (updated.length > 0) {
     deps.notifyChanged()
   }
+  await flushPendingBatchInterimReviews(deps, now)
   await sweepSubmittedPelagoDelegations(deps, now, withDelegationLock)
+  await sweepExpiredDelegationSharedFiles(deps, now)
   return updated
 }
 

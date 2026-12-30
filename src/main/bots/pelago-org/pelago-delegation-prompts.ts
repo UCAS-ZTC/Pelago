@@ -2,7 +2,10 @@
 import type { Bot } from '../../../shared/bot-types'
 import { PELAGO_OWNER_ORIGIN_LABEL } from '../../../shared/orchestration/workers/dispatched-worker-attention'
 import { fenceQuotedText, inlineUntrusted } from '../../../shared/quoted-text-fence'
-import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import type {
+  PelagoDelegationRecord,
+  PelagoDelegationSharedFile
+} from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
 import { BOT_ORCA_CLI } from '../bot-preamble'
 import { formatCodeDeliveryPromptLines } from './pelago-code-delivery-summary'
@@ -12,6 +15,7 @@ import {
 } from './pelago-delegation-deliverables'
 import { formatDeliverableChecksPromptLines } from './pelago-deliverable-checks-prompt'
 import type { CurrentFileHashResult } from './pelago-deliverable-file-facts'
+import { formatSharedReferenceFilesPromptLines } from './pelago-delegation-shared-files-cleanup'
 
 function sanitizeInlineCodeRef(text: string, max: number): string {
   return inlineUntrusted(text, max).replaceAll('`', "'")
@@ -90,6 +94,7 @@ export function buildPelagoDirectivePrompt(
         `When done, save any deliverable files into your Shared Deliverable Workspace and report upward as ONE single command (never chain with && or ; and never put double quotes inside single quotes; store detailed/structured outputs in shared deliverable files and attach them via --deliverables): \`${BOT_ORCA_CLI} bot report --delegation ${record.delegationId} (--summary "<deliverable>" | --summary-file <path>) [--deliverables "<abs-path1,abs-path2>"] [--checks "a; b" | --checks-file <path>] [--artifacts "<art_id1,art_id2>"]\``,
         `If blocked, escalate upward: \`${BOT_ORCA_CLI} bot escalate --delegation ${record.delegationId} --reason "<blocker>"\``
       ]
+  const sharedFileLines = formatSharedReferenceFilesPromptLines(record.sharedFiles, issuer)
   return [
     `[Pelago Directive · Delegation ${record.delegationId} · ${delegationOriginTag(issuer)}]`,
     `Title: ${inlineUntrusted(record.title)}`,
@@ -102,6 +107,7 @@ export function buildPelagoDirectivePrompt(
     ...subAgentHintLines(record),
     '',
     fenceQuotedText(record.body),
+    ...(sharedFileLines.length > 0 ? ['', ...sharedFileLines] : []),
     '',
     ...reportLines,
     'Note: Pelago automatically monitors this session — if your turn completes without an explicit report and no child tasks/workers remain active, your final reply is automatically captured and delivered to your superior.'
@@ -125,20 +131,22 @@ export function buildPelagoSuperiorWakePrompt(
   detail: string,
   options?: {
     useNativeCollabTools?: boolean
+    hasSuperior?: boolean
     liveHashes?: ReadonlyMap<string, CurrentFileHashResult>
   }
 ): string {
   const who = inlineUntrusted(assigneeName)
+  const internalTag = options?.hasSuperior ? ' \u00b7 Internal' : ''
   const header =
     kind === 'auto_captured'
-      ? `[Pelago Auto-Captured Report · ${delegation.delegationId} · ${who} ended its turn without explicit report]`
+      ? `[Pelago Auto-Captured Report${internalTag} · ${delegation.delegationId} · ${who} ended its turn without explicit report]`
       : kind === 'late_recovery'
-        ? `[Pelago Late Batch Recovery · ${delegation.batchId ? `Batch ${inlineUntrusted(delegation.batchId)} · ` : ''}${delegation.delegationId} · ${who} recovered with a deliverable]`
+        ? `[Pelago Late Batch Recovery${internalTag} · ${delegation.batchId ? `Batch ${inlineUntrusted(delegation.batchId)} · ` : ''}${delegation.delegationId} · ${who} recovered with a deliverable]`
         : kind === 'review_reminder'
-          ? `[Pelago Review Reminder · ${delegation.delegationId} · ${who}]`
+          ? `[Pelago Review Reminder${internalTag} · ${delegation.delegationId} · ${who}]`
           : kind === 'review_escalated'
-            ? `[Pelago Review Escalation · ${delegation.delegationId} · ${who}]`
-            : `[Pelago Delegation ${kind.toUpperCase()} · ${delegation.delegationId} · ${who}]`
+            ? `[Pelago Review Escalation${internalTag} · ${delegation.delegationId} · ${who}]`
+            : `[Pelago Delegation ${kind.toUpperCase()}${internalTag} · ${delegation.delegationId} · ${who}]`
   const deliverableLines = formatDeliverableRefsLines(delegation, '', options?.liveHashes)
   const nextActionsLine = options?.useNativeCollabTools
     ? `Next actions: call native tool \`delegation_action\` with \`delegation_id: "${delegation.delegationId}"\` and \`action: "accept" | "reject" | "cancel"\` (optional \`note\` when accepting; \`feedback\` when rejecting).`
@@ -161,6 +169,7 @@ function buildBatchCompleteFooter(
 ): string {
   const safeBatchId = sanitizeInlineCodeRef(batchId, 64)
   const awaitingReview = siblings.filter((item) => item.status === 'submitted')
+  const alreadyAccepted = siblings.filter((item) => item.status === 'accepted')
   const stopped = siblings.filter(
     (item) =>
       item.status === 'failed' ||
@@ -169,6 +178,11 @@ function buildBatchCompleteFooter(
       item.status === 'canceled'
   )
   const parts: string[] = []
+  if (alreadyAccepted.length > 0) {
+    parts.push(
+      `Already reviewed and accepted (no need to review again): ${alreadyAccepted.map((item) => item.delegationId).join(', ')}.`
+    )
+  }
   if (awaitingReview.length >= 2) {
     parts.push(
       useNativeCollabTools
@@ -211,6 +225,7 @@ export function buildPelagoBatchCompletePrompt(
   botsById: ReadonlyMap<string, string>,
   options?: {
     useNativeCollabTools?: boolean
+    hasSuperior?: boolean
     liveHashesByDelegationId?: ReadonlyMap<string, ReadonlyMap<string, CurrentFileHashResult>>
   }
 ): string {
@@ -236,12 +251,16 @@ export function buildPelagoBatchCompletePrompt(
     return [
       `- **${item.delegationId}** (${who} · ${tag}): ${inlineUntrusted(item.title)}`,
       fenceQuotedText(bodyText),
-      ...refLines
+      ...refLines,
+      ...(item.status === 'accepted'
+        ? ['  Status: Already reviewed and accepted — no need to review again.']
+        : [])
     ].join('\n')
   })
+  const internalTag = options?.hasSuperior ? ' \u00b7 Internal' : ''
   const heading = failFastAborted
-    ? `[Pelago Batch Fail-Fast Aborted · Batch ${inlineUntrusted(batchId)} · ${siblings.length}/${siblings.length} settled]`
-    : `[Pelago Batch Complete · Batch ${inlineUntrusted(batchId)} · ${siblings.length}/${siblings.length} settled]`
+    ? `[Pelago Batch Fail-Fast Aborted${internalTag} · Batch ${inlineUntrusted(batchId)} · ${siblings.length}/${siblings.length} settled]`
+    : `[Pelago Batch Complete${internalTag} · Batch ${inlineUntrusted(batchId)} · ${siblings.length}/${siblings.length} settled]`
   const footer = buildBatchCompleteFooter(batchId, siblings, Boolean(options?.useNativeCollabTools))
   return [heading, '', ...rows, '', footer].join('\n')
 }
@@ -250,10 +269,12 @@ export function buildPelagoEscalationPrompt(
   callerBotName: string,
   severity: 'warn' | 'blocker',
   reason: string,
-  delegationId: string | null
+  delegationId: string | null,
+  options?: { hasSuperior?: boolean }
 ): string {
+  const internalTag = options?.hasSuperior ? ' \u00b7 Internal' : ''
   return [
-    `[Pelago Escalation (${severity}) · From: ${inlineUntrusted(callerBotName)}${delegationId ? ` · Delegation ${delegationId}` : ''}]`,
+    `[Pelago Escalation (${severity})${internalTag} · From: ${inlineUntrusted(callerBotName)}${delegationId ? ` · Delegation ${delegationId}` : ''}]`,
     fenceQuotedText(reason),
     '',
     'Decide whether to resolve, reassign to another subordinate, or escalate further upward.'
@@ -265,10 +286,13 @@ export function buildPelagoReworkPrompt(
   revision: number,
   maxRevisions: number,
   feedback: string,
-  origin: Bot | null
+  origin: Bot | null,
+  sharedFiles?: readonly PelagoDelegationSharedFile[]
 ): string {
+  const sharedLines = formatSharedReferenceFilesPromptLines(sharedFiles, origin)
   return [
     `[Pelago Rework Request (${revision}/${maxRevisions}) · Delegation ${delegationId} · ${delegationOriginTag(origin)}]`,
-    fenceQuotedText(feedback)
+    fenceQuotedText(feedback),
+    ...(sharedLines.length > 0 ? ['', ...sharedLines] : [])
   ].join('\n')
 }

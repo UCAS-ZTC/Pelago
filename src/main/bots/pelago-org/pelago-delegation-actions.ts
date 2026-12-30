@@ -247,7 +247,8 @@ export async function actOnPelagoDelegation(
       status: 'in_progress', revisionCount: nextRevision, summary: null, resultJson: null,
       feedback: rejectFeedback, lastError: null, stallNotifiedAt: null,
       settledAt: null, lastActivityAt: now, revisionStartedAt: now,
-      revisionHistoryJson: JSON.stringify(priorHistory), reviewWatchJson: null
+      revisionHistoryJson: JSON.stringify(priorHistory), reviewWatchJson: null,
+      interimNotifiedRevision: null
     },
     now,
     REJECTABLE_STATUSES

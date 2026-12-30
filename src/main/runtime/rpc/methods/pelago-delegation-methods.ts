@@ -99,7 +99,8 @@ export const PELAGO_DELEGATION_METHODS = [
           maxRevisions: params.maxRevisions,
           tier: params.tier,
           specialty: params.specialty,
-          taskKind: params.taskKind
+          taskKind: params.taskKind,
+          sharedFiles: params.sharedFiles
         })
         return { delegation }
       } catch (error) {

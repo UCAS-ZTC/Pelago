@@ -24,7 +24,7 @@ import {
 import { searchZtcSharedMemory } from '../ztc-shared/ztc-shared-bot-store'
 import { sanitizeOrgStateAuditsForRestrictedCaller } from './pelago-shared-hub-governance'
 import { assertNoSecretsInStagedWrite } from './pelago-subordinate-fs-safe'
-import { PelagoOrgStore } from './pelago-org-store'
+import { PELAGO_ORG_SCHEMA_VERSION, PelagoOrgStore } from './pelago-org-store'
 
 const tempDirs: string[] = []
 const openStores: PelagoOrgStore[] = []
@@ -100,12 +100,12 @@ describe('Pelago SQLite upgrades, notification suppression & Shared Brain harden
     expect(updated?.revisionHistory).toHaveLength(1)
     expect(updated?.revisionHistory?.[0]?.summary).toBe('v0')
 
-    // Verify PRAGMA user_version reached 5.
+    // Verify PRAGMA user_version reached current schema version.
     store.dispose()
     const verifyDb = new SyncDatabase(dbPath)
     const version = verifyDb.pragma('user_version', { simple: true })
     verifyDb.close()
-    expect(version).toBe(5)
+    expect(version).toBe(PELAGO_ORG_SCHEMA_VERSION)
   })
 
   it('P0 fence: a user_version=4 database gains review_watch_json cleanly on upgrade to v5', async () => {
@@ -151,7 +151,7 @@ describe('Pelago SQLite upgrades, notification suppression & Shared Brain harden
     expect(updated?.reviewWatch).toMatchObject({ currentTarget: 'chief', stage: 'reminded' })
     store.dispose()
     const verifyDb = new SyncDatabase(dbPath)
-    expect(verifyDb.pragma('user_version', { simple: true })).toBe(5)
+    expect(verifyDb.pragma('user_version', { simple: true })).toBe(PELAGO_ORG_SCHEMA_VERSION)
     verifyDb.close()
   })
 

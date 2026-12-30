@@ -1,7 +1,7 @@
 // The words of a chat's latest message as lists and boards show them, without the header Pelago puts on
 // work it passes on. The header itself stays in the stored line: alerts read who sent the work from it.
 const WORK_HEADER_RE =
-  /^\[Pelago (?:Directive|Rework Request|auto-escalation)\b[^\]]*(?:\]\s*(?:Title:\s*)?|$)/
+  /^\[Pelago (?:Directive|Rework Request|auto-escalation|Batch Interim Review|Delegation (?:REPORTED|AUTO_CAPTURED|FAILED|STALLED|ESCALATED)|Auto-Captured Report|Late Batch Recovery|Review Reminder|Review Escalation|Batch Complete|Batch Fail-Fast Aborted|Escalation)\b[^\]]*(?:\]\s*(?:(?:Title|Task|Progress):\s*)?|$)/
 const FENCE_LEAD_RE = /^<{3,}\s*/
 const AFTER_WORDS_RE = /\s(?:Acceptance Criteria: |Temporary Config Grants |<{3,}(?:\s|$)|>{3,}(?:\s|$))/
 

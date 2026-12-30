@@ -221,7 +221,7 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
     path: ['bot', 'dispatch'],
     summary: 'Dispatch a top-down directive from a superior bot (or owner) to a subordinate',
     usage:
-      'pelago bot dispatch --to <subordinate|dept:Name> --title <str> (--body <str> | --body-file <path>) [--criteria <str> | --criteria-file <path>] [--batch <id>] [--expected-count <n>] [--parent <D-xxx>] [--notify each|batch_all|fail_fast_cancel] [--grant manage_own_rules,manage_own_soul] [--tier economy|balanced|frontier] [--specialty <tag>] [--timeout <5..240>] [--max-revisions <1..10>] [--json]',
+      'pelago bot dispatch --to <subordinate|dept:Name> --title <str> (--body <str> | --body-file <path>) [--criteria <str> | --criteria-file <path>] [--files <path1,path2>] [--batch <id>] [--expected-count <n>] [--parent <D-xxx>] [--notify each|batch_all|fail_fast_cancel] [--grant manage_own_rules,manage_own_soul] [--tier economy|balanced|frontier] [--specialty <tag>] [--timeout <5..240>] [--max-revisions <1..10>] [--json]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'to',
@@ -230,6 +230,7 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
       'body-file',
       'criteria',
       'criteria-file',
+      'files',
       'batch',
       'expected-count',
       'parent',

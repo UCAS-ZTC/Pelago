@@ -224,6 +224,7 @@ export async function handleSubordinateTurnFinished(
 
   if (
     (await store.hasOpenChildDelegations(record.delegationId)) ||
+    (await store.hasPendingExpectedBatchChildren(record.delegationId)) ||
     deps.hasActiveWorkersForSession(input.sessionId)
   ) {
     await store.touchDelegationActivity(record.delegationId, now)

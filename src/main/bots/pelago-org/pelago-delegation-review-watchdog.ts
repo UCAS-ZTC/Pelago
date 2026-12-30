@@ -5,6 +5,7 @@ import type {
   PelagoDelegationReviewWatchState
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { buildPelagoSuperiorWakePrompt } from './pelago-delegation-prompts'
+import { targetReportsToSuperiorBot } from './pelago-delegation-batch-interim-prompt'
 import { escalateReviewToSuperiorOrOwner } from './pelago-delegation-review-escalation'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 import { buildDelegationWakeMessageId } from './pelago-delegation-wake-guard'
@@ -152,12 +153,18 @@ export async function sweepSubmittedPelagoDelegations(
         const summaryTail = claimed.summary?.trim() ? `\n\nSummary:\n${claimed.summary.trim()}` : ''
         const detail = `${assigneeName} handed in this work ${elapsedMin} minutes ago and it is still waiting for your review.${summaryTail}`
         const messageId = buildDelegationWakeMessageId(claimed, 'review_reminder', now, currentBot.id)
+        const parentDel = claimed.parentDelegationId
+          ? await store.getDelegation(claimed.parentDelegationId).catch(() => null)
+          : null
         const prompt = buildPelagoSuperiorWakePrompt(
           claimed,
           assigneeName,
           'review_reminder',
           detail,
-          { useNativeCollabTools: currentBot.agent === 'pelago-direct' }
+          {
+            useNativeCollabTools: currentBot.agent === 'pelago-direct',
+            hasSuperior: targetReportsToSuperiorBot(bots, currentBot, departments, parentDel)
+          }
         )
         await deps.sendToBotSession(currentBot, targetSessionId, prompt, { messageId })
         await deps.emitEvent({

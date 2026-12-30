@@ -8,6 +8,7 @@ import {
   parseDelegationReviewWatch,
   parseDelegationRevisionHistory
 } from './pelago-delegation-review-queries'
+import { parseDelegationExtraRowFields } from './pelago-delegation-shared-files-queries'
 import type {
   PelagoGovernanceAction,
   PelagoGovernanceAuditRecord,
@@ -94,7 +95,10 @@ CREATE TABLE IF NOT EXISTS pelago_delegations (
   routing_json TEXT,
   revision_started_at INTEGER,
   revision_history_json TEXT,
-  review_watch_json TEXT
+  review_watch_json TEXT,
+  shared_files_json TEXT,
+  shared_files_cleaned_at INTEGER,
+  interim_notified_revision INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_pelago_del_session ON pelago_delegations (assignee_session_id, status);
 CREATE INDEX IF NOT EXISTS idx_pelago_del_assignee ON pelago_delegations (assignee_bot_id, status, updated_at DESC);
@@ -266,7 +270,8 @@ export function delegationRowToRecord(row: Record<string, unknown>): PelagoDeleg
     settledAt: optNum(row.settled_at),
     batchNotifiedAt: optNum(row.batch_notified_at),
     revisionStartedAt: optNum(row.revision_started_at),
-    ...(reviewWatch ? { reviewWatch } : {})
+    ...(reviewWatch ? { reviewWatch } : {}),
+    ...parseDelegationExtraRowFields(row)
   }
 }
 

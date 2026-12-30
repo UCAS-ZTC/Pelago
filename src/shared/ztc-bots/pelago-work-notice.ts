@@ -8,7 +8,10 @@ import type { NativeChatBlock } from '../native-chat/native-chat-types'
 import { inlineUntrusted } from '../quoted-text-fence'
 import { currentShippedRuleText } from '../ztc-events/pelago-shipped-rule-words'
 import { eventOutcomeText } from '../ztc-events/ztc-event-result-words'
-import { PELAGO_OWNER_ORIGIN_LABEL } from '../orchestration/workers/dispatched-worker-attention'
+import {
+  isSuperiorDelegationPrompt,
+  PELAGO_OWNER_ORIGIN_LABEL
+} from '../orchestration/workers/dispatched-worker-attention'
 import { readApprovalNotice } from './pelago-approval-notice-text'
 import { readDelegationNotice } from './pelago-delegation-notice-text'
 import { nextFence, type PelagoNoticeText, quotedCode, readFence } from './pelago-notice-text'
@@ -241,7 +244,12 @@ export function pelagoWorkReportLine(body: NoticeBody): string | null {
   if (!work || NO_REPORT_KINDS.has(work.mark.kind)) {
     return null
   }
-  const words = pelagoWorkNoticeText(body.blocks, work.mark) ?? textOf(body.blocks)
+  const raw = textOf(body.blocks)
+  // Keep the raw `[Pelago ...]` header in `latestPrompt` when attention must treat the turn as internal.
+  if (isSuperiorDelegationPrompt(raw)) {
+    return null
+  }
+  const words = pelagoWorkNoticeText(body.blocks, work.mark) ?? raw
   const line = agentMessagePreviewLine(words).line
   const names = work.senders.flatMap((sender) => sender.name ?? []).join(', ')
   return [names, line].filter(Boolean).join(': ')
