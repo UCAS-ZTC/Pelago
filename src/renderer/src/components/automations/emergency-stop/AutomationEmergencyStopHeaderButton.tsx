@@ -40,13 +40,13 @@ export function AutomationEmergencyStopHeaderButton({
       ) : (
         <Button
           type="button"
-          variant="destructive"
+          variant="outline"
           size="toolbar"
           disabled={saving}
           data-emergency-stop-header-stop=""
           onClick={() => setStopOpen(true)}
         >
-          <OctagonX className="size-3.5" aria-hidden />
+          <OctagonX className="size-3.5 text-destructive" aria-hidden />
           <span>{t('automations.emergencyStop.stopAllButton', 'Stop all')}</span>
         </Button>
       )}
