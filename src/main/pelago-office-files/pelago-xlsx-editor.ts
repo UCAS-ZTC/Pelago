@@ -24,8 +24,10 @@ import { recalculateEditedWorkbook } from './pelago-xlsx-edit-recalc'
 import { collectSurvivingCellRefErrors, isRecord } from './pelago-xlsx-edit-state'
 import type { XlsxFormulaRefWarning, XlsxFormulaReport } from './pelago-xlsx-writer'
 
-const MACRO_PART_RE = /(?:^|\/)(?:vbaproject|vbadata|macrosheets\/)/i
+const MAX_EDIT_CHANGES = 500
+const MACRO_PART_RE = /(?:^|\/)(?:vbaproject|vbadata|vbaprojectsignature|macrosheets\/)/i
 const MACRO_CT_RE = /(?:macroenabled|vbaproject|vbadata)/i
+const MACRO_REL_TYPE_RE = /\/(?:vbaproject|vbadata|vbaprojectsignature|xlmacrosheet|xlintlmacrosheet)"/i
 
 const ALLOWED_KEYS_BY_OP: Readonly<Record<string, ReadonlySet<string>>> = {
   cell: new Set(['sheet', 'cell', 'value']),
@@ -55,8 +57,12 @@ export type XlsxEditResult = {
 }
 
 function assertNotMacroWorkbook(zip: OoxmlZipReader, ctXml: string | null, label: string): void {
-  const macroEntry = zip.listEntries().find((e) => MACRO_PART_RE.test(e))
-  if (macroEntry || (ctXml && MACRO_CT_RE.test(ctXml))) {
+  const entries = zip.listEntries()
+  const macroEntry = entries.find((e) => MACRO_PART_RE.test(e))
+  const hasMacroRel = entries.some(
+    (entry) => entry.toLowerCase().endsWith('.rels') && MACRO_REL_TYPE_RE.test(zip.readXmlEntry(entry) ?? '')
+  )
+  if (macroEntry || hasMacroRel || (ctXml && MACRO_CT_RE.test(ctXml))) {
     throw new OfficeInputError(
       `"${label}" contains Excel VBA macros${macroEntry ? ` (${macroEntry})` : ''} and cannot be edited safely. Save a macro-free .xlsx copy in Excel first.`
     )
@@ -113,6 +119,11 @@ export function editXlsxWorkbook(
   }
   if (!Array.isArray(rawChanges) || rawChanges.length === 0) {
     throw new OfficeInputError('"changes" must be a non-empty list of edit operations.')
+  }
+  if (rawChanges.length > MAX_EDIT_CHANGES) {
+    throw new OfficeInputError(
+      `"changes" has ${rawChanges.length} items; at most ${MAX_EDIT_CHANGES} are allowed per call.`
+    )
   }
 
   const wbRelsOrig = zip.readXmlEntry('xl/_rels/workbook.xml.rels')

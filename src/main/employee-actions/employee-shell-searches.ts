@@ -4,7 +4,9 @@
 import type { GovernedParsedToken } from '../pelago-direct/pelago-direct-worker-command'
 
 const SEARCHES = new Set(['rg', 'grep'])
-const SHORT_SWITCHES_RE = /^-[iSsnNlcwxFHo]+$/
+/** BSD/macOS `grep -S` follows symlinks, so `-S` (--smart-case) is allowed only for `rg`. */
+const RG_SHORT_SWITCHES_RE = /^-[iSsnNlcwxFHo]+$/
+const GREP_SHORT_SWITCHES_RE = /^-[isnNlcwxFHo]+$/
 const LONG_SWITCHES = new Set([
   '--files',
   '--files-with-matches',
@@ -60,11 +62,16 @@ export function searchedPlaces(tokens: readonly GovernedParsedToken[]): string[]
   let listsFiles = false
   let showsOnlyNames = false
   let staysInPlainKinds = false
+  const shortSwitchesRe = name === 'rg' ? RG_SHORT_SWITCHES_RE : GREP_SHORT_SWITCHES_RE
   for (let i = 0; i < rest.length; i += 1) {
     const { text, wasQuoted } = rest[i]!
-    if (wasQuoted || !text.startsWith('-')) {
+    if (!text.startsWith('-')) {
       words.push(text)
       continue
+    }
+    // Quoted arguments starting with `-` (e.g. `"--pre=sh"`) are still parsed as flags by `rg`/`grep`.
+    if (wasQuoted) {
+      return null
     }
     const value = rest[i + 1]?.text ?? ''
     if (NUMBER_SWITCHES.has(text)) {
@@ -83,7 +90,7 @@ export function searchedPlaces(tokens: readonly GovernedParsedToken[]): string[]
       i += 1
       continue
     }
-    if (!SHORT_SWITCHES_RE.test(text) && !LONG_SWITCHES.has(text)) {
+    if (!shortSwitchesRe.test(text) && !LONG_SWITCHES.has(text)) {
       return null
     }
     listsFiles ||= text === '--files' && name === 'rg'

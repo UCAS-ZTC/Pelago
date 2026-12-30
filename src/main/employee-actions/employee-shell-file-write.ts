@@ -26,7 +26,7 @@ const EMPLOYEE_IDENTITY_FILE_RE = /(?:^|[\\/])(?:bot\.json|(?:soul|agents|claude
 export function resolveOwnShellFileWrite(
   command: string,
   cwd: string | undefined,
-  scope: DirectReadScope & { isIsolatedStep?: boolean }
+  scope: DirectReadScope & { isIsolatedStep?: boolean; platform?: NodeJS.Platform }
 ): ResolvedOwnShellFileWrite | null {
   if (
     scope.actsForOwner !== true ||
@@ -38,6 +38,10 @@ export function resolveOwnShellFileWrite(
   }
   const parsed = parseSingleQuotedShellFileWrite(command)
   if (!parsed || /[\\/]$/.test(parsed.path)) {
+    return null
+  }
+  // PowerShell `@'...'@` is NOT a here-string in POSIX shells; single quotes inside the body break out as Bash code.
+  if (parsed.style === 'powershell' && scope.platform !== undefined && scope.platform !== 'win32') {
     return null
   }
   const ownOnly = [scope.launchDirectory]
@@ -53,7 +57,7 @@ export function resolveOwnShellFileWrite(
     return null
   }
   if (
-    EMPLOYEE_IDENTITY_FILE_RE.test(resolvedPath) ||
+    EMPLOYEE_IDENTITY_FILE_RE.test(resolvedPath.replace(/[. ]+$/, '')) ||
     !isPlainEmployeeFile(resolvedPath, { launchDirectory: scope.launchDirectory, actsForOwner: true })
   ) {
     return null

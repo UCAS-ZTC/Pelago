@@ -1,6 +1,7 @@
 // Pure syntax parser for a single move, rename, copy, or folder-creation shell command whose quoting
 // and switches have the same unambiguous meaning in PowerShell and Bash.
 import { tokenizeStrictSingleCommand } from './pelago-direct-command-tokenizer'
+import { hasUnsafeWindowsSegment } from './pelago-direct-plain-read'
 import type { GovernedParsedToken } from './pelago-direct-worker-command'
 
 export type OwnFileMoveKind = 'move' | 'copy' | 'mkdir'
@@ -35,15 +36,19 @@ export function isCleanPathText(raw: string): boolean {
   if (UNSAFE_PATH_CHARS_RE.test(raw) || DOTDOT_SEGMENT_RE.test(raw)) {
     return false
   }
-  return !raw.replace(WIN_DRIVE_PREFIX_RE, '').includes(':')
+  const withoutDrive = raw.replace(WIN_DRIVE_PREFIX_RE, '')
+  if (withoutDrive.includes(':')) {
+    return false
+  }
+  return !hasUnsafeWindowsSegment(withoutDrive.replace(/[\\/]+$/, ''))
 }
 
 function isCleanPathToken(tok: GovernedParsedToken): boolean {
   if (!isCleanPathText(tok.text)) {
     return false
   }
-  // Unquoted `,` builds an array in PowerShell; unquoted `@` triggers splatting.
-  return tok.wasQuoted || (!tok.text.startsWith('@') && !tok.text.includes(','))
+  // Unquoted `,` builds an array in PowerShell; unquoted `@` triggers splatting; unquoted `+` concatenates in cmd.exe copy.
+  return tok.wasQuoted || (!tok.text.startsWith('@') && !tok.text.includes(',') && !tok.text.includes('+'))
 }
 
 function parsePsTwoArg(

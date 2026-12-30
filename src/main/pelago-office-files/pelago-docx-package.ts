@@ -1,7 +1,6 @@
 // Safe in-memory OOXML (.docx) package loader/writer with byte-for-byte retention of untouched parts.
 import { extname } from 'node:path'
 import {
-  assertSafeOoxmlXml,
   openOoxmlZipArchive,
   PELAGO_OOXML_MAX_COMPRESSED_BYTES,
   PELAGO_OOXML_MAX_TOTAL_UNCOMPRESSED_BYTES
@@ -22,12 +21,16 @@ import {
   resolvePartTargetPath,
   type DocxRelEntry
 } from './pelago-docx-package-rels'
+import {
+  assertDocxEntriesNotMacro,
+  assertDocxEntryNamesNotMacro,
+  assertDocxWriteXmlBudget,
+  decodeDocxXmlBuffer
+} from './pelago-docx-package-safety'
 import { OFFICE_REL_NS, OfficeInputError } from './pelago-office-xml'
 
 export { OFFICE_REL_NS, parseOoxmlRels, relsPathForPart, resolvePartTargetPath, type DocxRelEntry }
 
-const MACRO_PART_RE = /(?:^|\/)(?:vbaProject\.bin|vbaData\.xml)$/i
-const MACRO_CONTENT_TYPE_RE = /macroEnabled|vbaProject/i
 const BINARY_EXTS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.emf', '.wmf', '.bmp', '.tif', '.tiff', '.mp4', '.zip'])
 const OFFICE_DOC_REL_SUFFIX = '/officeDocument'
 
@@ -35,21 +38,6 @@ type StoredEntry = {
   path: string
   bytes: Uint8Array
   deleted: boolean
-}
-
-function decodeXmlBuffer(raw: Uint8Array, entryName: string): string {
-  let xml: string
-  if (raw.byteLength >= 3 && raw[0] === 0xef && raw[1] === 0xbb && raw[2] === 0xbf) {
-    xml = new TextDecoder('utf-8', { fatal: false }).decode(raw.subarray(3))
-  } else if (raw.byteLength >= 2 && raw[0] === 0xff && raw[1] === 0xfe) {
-    xml = new TextDecoder('utf-16le', { fatal: false }).decode(raw.subarray(2))
-  } else if (raw.byteLength >= 2 && raw[0] === 0xfe && raw[1] === 0xff) {
-    xml = new TextDecoder('utf-16be', { fatal: false }).decode(raw.subarray(2))
-  } else {
-    xml = new TextDecoder('utf-8', { fatal: false }).decode(raw)
-  }
-  assertSafeOoxmlXml(xml, entryName)
-  return xml
 }
 
 /** Mutable in-memory OOXML package that retains untouched entries byte-for-byte. */
@@ -78,11 +66,7 @@ export class DocxPackage {
       throw new OfficeInputError(`Word file "${label}" exceeds safe uncompressed size limits and cannot be edited.`)
     }
     const names = zip.listEntries()
-    if (names.some((name) => MACRO_PART_RE.test(name))) {
-      throw new OfficeInputError(
-        `"${label}" contains macros (VBA) and cannot be edited safely. Remove macros in Word and save as a standard .docx file first.`
-      )
-    }
+    assertDocxEntryNamesNotMacro(names, label)
     const initial: StoredEntry[] = []
     for (const name of names) {
       const bytes = zip.readEntryBytes(name)
@@ -90,16 +74,11 @@ export class DocxPackage {
         initial.push({ path: name, bytes, deleted: false })
       }
     }
-    const ctEntry = initial.find((e) => e.path.toLowerCase() === '[content_types].xml')
-    if (ctEntry && MACRO_CONTENT_TYPE_RE.test(decodeXmlBuffer(ctEntry.bytes, ctEntry.path))) {
-      throw new OfficeInputError(
-        `"${label}" is macro-enabled and cannot be edited safely. Save it as a standard .docx file in Word first.`
-      )
-    }
+    assertDocxEntriesNotMacro(initial, label)
     let mainPartPath = 'word/document.xml'
     const rootRels = initial.find((e) => e.path.toLowerCase() === '_rels/.rels')
     if (rootRels) {
-      const docRel = parseOoxmlRels(decodeXmlBuffer(rootRels.bytes, rootRels.path)).find((r) =>
+      const docRel = parseOoxmlRels(decodeDocxXmlBuffer(rootRels.bytes, rootRels.path)).find((r) =>
         r.type.endsWith(OFFICE_DOC_REL_SUFFIX)
       )
       if (docRel) {
@@ -135,13 +114,14 @@ export class DocxPackage {
 
   readXml(path: string): string | null {
     const bytes = this.readBytes(path)
-    return bytes ? decodeXmlBuffer(bytes, path) : null
+    return bytes ? decodeDocxXmlBuffer(bytes, path) : null
   }
 
   writeXml(path: string, xml: string): void {
     const clean = normalizePartPath(path)
     const key = clean.toLowerCase()
     const nextBytes = Buffer.from(xml, 'utf8')
+    assertDocxWriteXmlBudget(clean, key, nextBytes, this.entries)
     const existing = this.entries.get(key)
     if (existing) {
       if (!existing.deleted && Buffer.compare(existing.bytes, nextBytes) === 0) {

@@ -13,6 +13,7 @@ import {
 import { parseFormula } from './pelago-xlsx-formula-parser'
 
 const MAX_CELL_CHARS = 32_767
+const MAX_RANGE_CELLS = 50_000
 const LONGEST_WHOLE_NUMBER = 1e15
 const SINGLE_CELL_RE = /^([A-Za-z]{1,3})([1-9]\d{0,6})$/
 const RANGE_CELL_RE = /^([A-Za-z]{1,3})([1-9]\d{0,6})(?::([A-Za-z]{1,3})([1-9]\d{0,6}))?$/
@@ -201,13 +202,28 @@ export function applyRangeChange(
   const startRow = Number.parseInt(m[2]!, 10)
   const endCol = m[3] ? columnIndex(m[3]) : null
   const endRow = m[4] ? Number.parseInt(m[4], 10) : null
+  if (
+    startCol < 0 ||
+    startCol > 16_383 ||
+    startRow < 1 ||
+    startRow > 1_048_576 ||
+    (endCol !== null && (endCol < 0 || endCol > 16_383)) ||
+    (endRow !== null && (endRow < 1 || endRow > 1_048_576))
+  ) {
+    throw new OfficeInputError(`${stepLabel}: range "${rawRange}" is outside Excel sheet bounds.`)
+  }
   let maxRowWidth = 0
+  let totalCells = 0
   for (let r = 0; r < change.values.length; r += 1) {
     const rowArr = change.values[r]
     if (!Array.isArray(rowArr)) {
       throw new OfficeInputError(`${stepLabel}: values[${r}] must be a list of cells.`)
     }
     if (rowArr.length > maxRowWidth) { maxRowWidth = rowArr.length }
+    totalCells += rowArr.length
+    if (totalCells > MAX_RANGE_CELLS) {
+      throw new OfficeInputError(`${stepLabel}: range edit exceeds limit of ${MAX_RANGE_CELLS} cells.`)
+    }
   }
   if (endRow !== null && endCol !== null) {
     const maxR = Math.max(startRow, endRow)
@@ -222,6 +238,9 @@ export function applyRangeChange(
   }
   const topRow = endRow !== null ? Math.min(startRow, endRow) : startRow
   const leftCol = endCol !== null ? Math.min(startCol, endCol) : startCol
+  if (topRow + change.values.length - 1 > 1_048_576 || leftCol + Math.max(0, maxRowWidth - 1) > 16_383) {
+    throw new OfficeInputError(`${stepLabel}: range values exceed Excel sheet bounds.`)
+  }
   assertNotBlockedByPivot(state.pivotGuards, sheet.name, 'cells', {
     top: topRow,
     bottom: topRow + change.values.length - 1,

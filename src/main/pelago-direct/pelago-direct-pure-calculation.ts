@@ -36,10 +36,15 @@ const PS_TOK_RE =
 
 const hasForbidden = (s: string): boolean => s.length === 0 || s.length > 6000 || FORBIDDEN_RE.test(s)
 
+const PS_STRING_CMD_UNSAFE_RE = /[&|<>^!]|%[A-Za-z_][A-Za-z0-9_]*%/
+
 /** The code behind `-c`. Windows PowerShell drops double quotes inside single ones, which turns text into code. */
-function quotedCode(rest: string): string | null {
+function quotedCode(rest: string): { code: string; singleQuoted: boolean } | null {
   const code = /^'([^'"\\]*)'$|^"([^"$\\]*(?:\\[nt][^"$\\]*)*)"$/.exec(rest.trim())
-  return code?.[1] ?? code?.[2] ?? null
+  if (!code) { return null }
+  return code[1] !== undefined
+    ? { code: code[1], singleQuoted: true }
+    : { code: code[2]!, singleQuoted: false }
 }
 
 function scanPsDelimited(src: string, start: number, subexpr: boolean, depth: number): number {
@@ -126,49 +131,103 @@ function checkPs(src: string, assigned: Set<string>, depth: number): boolean {
   if (!tokens || tokens.length === 0) { return false }
   const stack: string[] = []
   const hashKeys = new Set<string>()
-  let propStage = false, expectProp = false, expectInt = false
+  const seqVars = new Set<string>()
+  let propStage = false, expectProp = false, expectInt = false, strRepeats = 0, lastClosed = ''
   for (let i = 0; i < tokens.length; i += 1) {
     const t = tokens[i]!, prev = tokens[i - 1], next = tokens[i + 1]
     if (t.kind === 'sstr' || t.kind === 'dstr') {
+      // Adjacent quoted strings concatenate in Bash (`""'sh'`) without whitespace or operator.
+      if (prev?.kind === 'sstr' || prev?.kind === 'dstr') { return false }
       const text = t.kind === 'sstr' ? t.value : readPsDouble(t.value, assigned, depth)
       // A variable is empty in Bash, so the text behind it would be the command there.
-      if (text === null || prev?.kind === 'var') { return false }
+      if (text === null || prev?.kind === 'var' || PS_STRING_CMD_UNSAFE_RE.test(text)) { return false }
       const isCall = prev?.value === '(' && tokens[i - 2]?.kind === 'ok'
-      const starts = !prev || (prev.kind !== 'sstr' && prev.kind !== 'dstr' && PS_START.has(prev.value) && !isCall)
-      if (starts && NAMES_A_PROGRAM_RE.test(text)) { return false }
+      const starts = !prev || (PS_START.has(prev.value) && !isCall)
+      if (starts && (text === '' || NAMES_A_PROGRAM_RE.test(text))) { return false }
       if (propStage) { return false }
+      lastClosed = ''
       continue
     }
-    if (t.value === '..' && t.kind === 'op' && [prev, next].some((side) => side?.kind === 'num' && Number(side.value) > PS_MAX_RANGE)) { return false }
+    if (t.kind === 'op' && (t.value === '=' || t.value === '+=' || t.value === '-=')) {
+      const validLhs =
+        prev?.kind === 'var' ||
+        prev?.value === ']' ||
+        (t.value === '=' && stack.at(-1) === '@{' && (prev?.kind === 'num' || (prev?.kind === 'ident' && hashKeys.has(prev.value))))
+      if (!validLhs) { return false }
+      if (prev?.kind === 'var') {
+        // Mark variable as sequence/string if RHS statement contains a string literal, `@(`, or sequence var.
+        for (let j = i + 1; j < tokens.length; j += 1) {
+          const rhs = tokens[j]!
+          if (rhs.kind === 'nl' || rhs.value === ';' || rhs.value === '|') { break }
+          if (rhs.kind === 'sstr' || rhs.kind === 'dstr' || rhs.value === '@(' || (rhs.kind === 'var' && seqVars.has(rhs.value))) {
+            seqVars.add(prev.value)
+            break
+          }
+        }
+      }
+    }
+    if (t.kind === 'op' && t.value === '..') {
+      const leftOk = prev?.kind === 'num' && Number(prev.value) <= PS_MAX_RANGE
+      const rightNum = next?.value === '-' ? tokens[i + 2] : next
+      const rightOk = rightNum?.kind === 'num' && Number(rightNum.value) <= PS_MAX_RANGE
+      if (!leftOk || !rightOk) { return false }
+    }
+    if (t.kind === 'op' && t.value === '*') {
+      const leftSeq =
+        prev?.kind === 'sstr' ||
+        prev?.kind === 'dstr' ||
+        (prev?.kind === 'var' && seqVars.has(prev.value)) ||
+        (prev?.value === ')' && lastClosed === '@(')
+      const rightSeq =
+        next?.kind === 'sstr' ||
+        next?.kind === 'dstr' ||
+        next?.value === '@(' ||
+        (next?.kind === 'var' && seqVars.has(next.value))
+      if (leftSeq || rightSeq) {
+        const countTok = leftSeq ? next : prev
+        if ((strRepeats += 1) > 1 || countTok?.kind !== 'num' || Number(countTok.value) > 200) {
+          return false
+        }
+      }
+    }
     if (t.kind === 'nl' || (t.kind === 'op' && ';|)}'.includes(t.value))) {
       propStage = expectProp = expectInt = false
       if (t.value === '|' && !PS_PIPE_CMDS.has(next?.value ?? '')) { return false }
       if (t.value === ')' || t.value === '}') {
         const o = stack.pop()
         if ((t.value === '}' && o !== '{' && o !== '@{') || (t.value === ')' && o !== '(' && o !== '@(' && o !== '$(')) { return false }
+        lastClosed = o ?? ''
+      } else {
+        lastClosed = ''
       }
     } else if (t.kind === 'op' && PS_OPEN_RE.test(t.value)) {
       if (propStage) { return false }
       stack.push(t.value)
-    } else if (t.kind === 'op' && t.value === ']') { if (stack.pop() !== '[') { return false } }
-    else if (t.kind === 'var') {
-      if (PS_BLOCKED.has(t.value)) { return false }
-      const isDef = next?.value === '=' || (tokens[i - 2]?.value === 'foreach' && prev?.value === '(' && next?.value === 'in')
-      if (isDef) { if (PS_BUILTINS.has(t.value)) { return false } assigned.add(t.value) }
-      else if (!PS_BUILTINS.has(t.value) && !assigned.has(t.value)) { return false }
-    } else if (t.kind === 'op' && (t.value === '%' || t.value === '?')) {
-      if ((t.value === '?' || !prev || prev.kind === 'nl' || ';|({'.includes(prev.value)) && next?.value !== '{') { return false }
-    } else if (t.kind === 'switch') {
-      expectProp = t.value === '-property' || t.value === '-expandproperty'
-      expectInt = t.value === '-first' || t.value === '-last' || t.value === '-skip'
-    } else if (propStage) {
-      if (expectInt) { if (t.kind !== 'num') { return false } expectInt = false }
-      else if (!expectProp || (t.value !== ',' && !(t.kind === 'ident' && (PS_MEMBERS.has(t.value) || hashKeys.has(t.value))))) { return false }
-    } else if (t.kind === 'ident') {
-      if (t.value === 'foreach-object' || t.value === 'where-object') { if (next?.value !== '{') { return false } }
-      else if (PS_PROP_CMDS.has(t.value)) { propStage = true }
-      else if (stack.at(-1) === '@{' && next?.value === '=' && (prev?.value === '@{' || prev?.value === ';' || prev?.kind === 'nl')) { hashKeys.add(t.value) }
-      else if (!PS_BARE.has(t.value)) { return false }
+      lastClosed = ''
+    } else if (t.kind === 'op' && t.value === ']') {
+      if (stack.pop() !== '[') { return false }
+      lastClosed = '['
+    } else {
+      lastClosed = ''
+      if (t.kind === 'var') {
+        if (PS_BLOCKED.has(t.value)) { return false }
+        const isDef = next?.value === '=' || (tokens[i - 2]?.value === 'foreach' && prev?.value === '(' && next?.value === 'in')
+        if (isDef) { if (PS_BUILTINS.has(t.value)) { return false } assigned.add(t.value) }
+        else if (!PS_BUILTINS.has(t.value) && !assigned.has(t.value)) { return false }
+      } else if (t.kind === 'op' && (t.value === '%' || t.value === '?')) {
+        if ((t.value === '?' || !prev || prev.kind === 'nl' || ';|({'.includes(prev.value)) && next?.value !== '{') { return false }
+      } else if (t.kind === 'switch') {
+        expectProp = t.value === '-property' || t.value === '-expandproperty'
+        expectInt = t.value === '-first' || t.value === '-last' || t.value === '-skip'
+      } else if (propStage) {
+        if (expectInt) { if (t.kind !== 'num') { return false } expectInt = false }
+        else if (!expectProp || (t.value !== ',' && !(t.kind === 'ident' && (PS_MEMBERS.has(t.value) || hashKeys.has(t.value))))) { return false }
+      } else if (t.kind === 'ident') {
+        if (t.value === 'foreach-object' || t.value === 'where-object') { if (next?.value !== '{') { return false } }
+        else if (PS_PROP_CMDS.has(t.value)) { propStage = true }
+        else if (stack.at(-1) === '@{' && next?.value === '=' && (prev?.value === '@{' || prev?.value === ';' || prev?.kind === 'nl')) { hashKeys.add(t.value) }
+        else if (!PS_BARE.has(t.value)) { return false }
+      }
     }
   }
   return stack.length === 0
@@ -176,14 +235,25 @@ function checkPs(src: string, assigned: Set<string>, depth: number): boolean {
 
 /** True only when every token of `command` belongs to the PowerShell or Python `-c` calculation allowlist. `home` and
  *  `cwd` say where it runs; Python code that imports `math` is let through only when that is known. */
-export function isPureCalculation(command: string, home?: string, cwd?: string): boolean {
+export function isPureCalculation(
+  command: string,
+  home?: string,
+  cwd?: string,
+  extraShadowNames?: readonly string[]
+): boolean {
   if (typeof command !== 'string') { return false }
   const trimmed = command.trim()
   if (hasForbidden(trimmed)) { return false }
   const python = PYTHON_C_RE.exec(trimmed)
   if (python) {
-    const code = quotedCode(trimmed.slice(python[0].length))
-    return code !== null && isPurePythonCalculation(code, home ? resolve(home, cwd?.trim() || '.') : undefined)
+    const parsed = quotedCode(trimmed.slice(python[0].length))
+    // cmd.exe ignores single quotes, so `<` or `>` inside `'...'` performs file redirection there.
+    if (!parsed || (parsed.singleQuoted && /[<>]/.test(parsed.code))) { return false }
+    return isPurePythonCalculation(
+      parsed.code,
+      home ? resolve(home, cwd?.trim() || '.') : undefined,
+      extraShadowNames
+    )
   }
   return checkPs(trimmed, new Set(), 0)
 }

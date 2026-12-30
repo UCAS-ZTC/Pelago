@@ -47,7 +47,7 @@ export function hasProtectedWritableExternalPath(relPath: string): boolean {
   const segments = relPath
     .split(/[\\/]+/)
     .filter(Boolean)
-    .map((segment) => segment.toLowerCase())
+    .map((segment) => segment.toLowerCase().replace(/[. ]+$/, ''))
   if (segments.length === 0) {
     return false
   }

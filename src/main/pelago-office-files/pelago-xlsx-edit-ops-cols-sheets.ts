@@ -73,6 +73,9 @@ export function applyInsertColumnChange(
   }
 
   const oldMaxCol = sheet.maxColCount()
+  if (oldMaxCol >= 16_384) {
+    throw new OfficeInputError(`${stepLabel}: inserting a column would exceed Excel's 16384-column (XFD) limit.`)
+  }
   for (const row of sheet.rows.values()) {
     const nextCells = new Map<number, EditableCell>()
     for (const [c, cell] of row.cells) {
@@ -108,6 +111,9 @@ export function applyInsertColumnChange(
   }
   if (values) {
     const startRow = header !== undefined ? headerRow + 1 : titleRows + 1
+    if (startRow + values.length - 1 > 1_048_576) {
+      throw new OfficeInputError(`${stepLabel}: column values exceed Excel's 1048576-row limit.`)
+    }
     for (let i = 0; i < values.length; i += 1) {
       const r1 = startRow + i
       const dataStyle = state.styles.cloneWithGeneralFormat(sheet.getCell(r1, neighborCol)?.styleIdx)
