@@ -1,5 +1,5 @@
 // Shared multi-department org fixture for handoff-to-delegation tests across Direct and CLI RPC.
-import { vi } from 'vitest'
+import { vi, type Mock } from 'vitest'
 import type { Bot, BotAgent } from '../../../shared/bot-types'
 import { OWNER_ACTS_FOR } from '../../../shared/bots/bot-acts-for'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
@@ -196,7 +196,7 @@ export function createOrgHandoffFixture(
     now: () => currentNow
   })
 
-  const armed = vi.fn()
+  const armed: Mock = vi.fn()
   Object.defineProperty(mail.runtime, 'pelagoOrg', {
     configurable: true,
     value: {
