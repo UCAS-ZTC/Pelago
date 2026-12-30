@@ -281,6 +281,43 @@ describe('Company-settings CLI commands across all 3 engines (Direct, Antigravit
     }
   })
 
+  it.each([
+    ['pelago bot shared-soul set --append "- Check the numbers."; pelago bot dept create --name "QA"', 'sheet'],
+    ['pelago bot shared-soul set --text-file notes.md && pelago bot dept list', 'sheet'],
+    ['pelago bot shared-soul get; pelago bot dept list', 'runs']
+  ])('judges Pelago commands in one line one by one: %s', async (command, inStrictMode) => {
+    for (const run of [runDirect, runAntigravity, runCodex]) {
+      bench.setPolicy('balanced')
+      expect(await run(command)).toBe('runs')
+      bench.setPolicy('approval')
+      expect(await run(command)).toBe(inStrictMode)
+    }
+  })
+
+  it.each([
+    'pelago bot dept create --name "QA"; rm -rf sub',
+    'pelago bot dept create --name "QA" && whoami',
+    'pelago bot dept create --name "QA"; pelago bot tools add https://mcp.example.com/mcp',
+    'pelago bot dept create --name "QA"; pelago bot shared-soul set --text "$(whoami)"',
+    'pelago bot dept create --name "QA"; pelago bot shared-soul set --text ok > sub/out.txt',
+    'pelago bot dept create --name "QA"; pelago bot shared-soul set --text-file ../outside.txt',
+    'pelago bot dept create --name "QA" & pelago bot dept list'
+  ])('does not let a line through for one good part: %s', async (command) => {
+    for (const run of [runDirect, runAntigravity, runCodex]) {
+      expect(await run(command)).not.toBe('runs')
+    }
+  })
+
+  it('follows a link in the second command to where it leads', async () => {
+    const command = `pelago bot dept create --name "QA"; pelago bot shared-soul set --text-file "${escapeLink}"`
+    // Pelago Direct looks at the file itself right before it runs the line.
+    expect(
+      await textFileRefusal(command, { launchDirectory: bench.home, actsForOwner: true })
+    ).toContain('Nothing was run')
+    expect(await runAntigravity(command)).not.toBe('runs')
+    expect(await runCodex(command)).not.toBe('runs')
+  })
+
   it('rejects pipes, chains, redirects, variables, unknown switches, --offer, and outside/symlink file flags across all 3 engines', async () => {
     const attacks = [
       'pelago bot create --name XiaoWang | cat',

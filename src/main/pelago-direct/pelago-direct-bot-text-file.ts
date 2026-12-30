@@ -5,6 +5,7 @@ import { matchGovernedCollabCommand } from './pelago-direct-bot-collab-commands'
 import { matchGovernedTokens, isSafeSingleGovernedBotCommand } from './pelago-direct-bot-report-command'
 import { parseGovernedTokens } from './pelago-direct-command-tokenizer'
 import { employeeToolCommandFiles } from './pelago-direct-engine-commands'
+import { judgeOwnCliChain, splitOwnCliChain } from './pelago-direct-governed-chain'
 import { ownFileMove } from './pelago-direct-own-file-moves'
 import {
   resolveSandboxedDirPath,
@@ -56,8 +57,17 @@ export function ownTextFilesOf(command: string, scope: DirectReadScope): string[
     : null
 }
 
-/** One of Pelago's own commands that the host itself checks: nobody is asked about running it. */
+/** Pelago's own commands that the host itself checks, one or several in a line: nobody is asked about running them. */
 export function isGovernedBotCommand(command: string, scope: DirectReadScope): boolean {
+  return (
+    isSingleGovernedBotCommand(command, scope) ||
+    judgeOwnCliChain(command, scope, (part) =>
+      isSingleGovernedBotCommand(part, scope) ? { opens: [], strictModeAllowed: true } : null
+    ) !== null
+  )
+}
+
+function isSingleGovernedBotCommand(command: string, scope: DirectReadScope): boolean {
   if (ownTextFilesOf(command, scope) !== null) {
     return true
   }
@@ -85,6 +95,12 @@ export async function textFileRefusal(
   },
   cwd?: string
 ): Promise<string | null> {
+  for (const part of splitOwnCliChain(command) ?? []) {
+    const refusal = await textFileRefusal(part, scope, cwd)
+    if (refusal) {
+      return refusal
+    }
+  }
   const toolFiles = employeeToolCommandFiles(command, scope)
   const fileMove = ownFileMove(command, cwd, {
     ...scope,
