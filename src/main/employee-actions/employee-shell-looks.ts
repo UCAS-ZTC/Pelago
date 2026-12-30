@@ -9,6 +9,7 @@ import {
   isStrictModeNativeEquivalentCommand,
   matchGovernedCollabCommand
 } from '../pelago-direct/pelago-direct-bot-collab-commands'
+import { withReadableDrivePaths } from '../pelago-direct/pelago-direct-command-quotes'
 import { tokenizeStrictSingleCommand } from '../pelago-direct/pelago-direct-command-tokenizer'
 import { isSafeSingleGovernedBotCommand } from '../pelago-direct/pelago-direct-bot-report-command'
 import { ownTextFilesOf } from '../pelago-direct/pelago-direct-bot-text-file'
@@ -19,25 +20,27 @@ import {
 import { isOwnAgentRead, ownCliReadFiles } from '../pelago-direct/pelago-direct-own-cli-read'
 import {
   type DirectReadScope,
+  hasUnsafeWindowsSegment,
   isPlainEmployeeFile,
   isProtectedDirectRead,
   readableFolders
 } from '../pelago-direct/pelago-direct-plain-read'
 import { isStrictReadOnlyShellCommand, PRINTING_CMDS } from '../pelago-direct/pelago-direct-readonly-shell'
 import { isPlainFilter } from './employee-shell-filters'
+import { extractLookPathWords, showsGitFileContents } from './employee-shell-look-switches'
 import { searchedPlaces } from './employee-shell-searches'
 
 type LookScope = DirectReadScope & {
   platform?: NodeJS.Platform
   readOnlyMode?: ReadOnlySessionMode | null
+  extraShadowNames?: readonly string[]
 }
 
 /** Names, sizes and dates of files, never what stands in them. */
 const LISTS = new Set(['ls', 'dir', 'gci', 'get-childitem', 'tree', 'gi', 'get-item', 'test-path', 'resolve-path', 'stat'])
+const ITEM_PROBES = new Set(['gi', 'get-item', 'test-path', 'resolve-path', 'stat'])
 const SHOWS = new Set(['cat', 'type', 'gc', 'get-content', 'head', 'tail', 'get-filehash', 'wc'])
 const GOES = new Set(['cd', 'set-location'])
-/** A switch that names nothing: no path, no program, no output file. */
-const PLAIN_SWITCH_RE = /^(?:-{1,2}[a-z][a-z-]*(?:=\d+)?|-\d+|\d+|\/[a-z])$/i
 
 function isAbsolute(path: string): boolean {
   return path.startsWith('/') || /^[a-z]:\//i.test(path)
@@ -55,11 +58,12 @@ export function pathInFolders(
   folder: string,
   folders: readonly string[]
 ): string | null {
-  // `env:TOKEN`, `~/x`, `\\server\share` and short names are more than a file here.
+  // `env:TOKEN`, `~/x`, `\\server\share`, `//server/share`, wildcards (`*`, `?`, `[...]`), trailing dots, reserved devices, and short names are unsafe.
   if (
-    /^~|^\\\\|~\d/.test(word) ||
+    /^~|^[\\/]{2}|[*?[\]]/.test(word) ||
     word.replace(/^[a-z]:(?=[\\/])/i, '').includes(':') ||
-    /(?:^|[\\/])\.\.(?:$|[\\/])/.test(word)
+    /(?:^|[\\/])\.\.(?:$|[\\/])/.test(word) ||
+    hasUnsafeWindowsSegment(word.replace(/^[a-z]:/i, '').replace(/[\\/]+$/, ''))
   ) {
     return null
   }
@@ -75,10 +79,8 @@ function lookFolders(scope: LookScope): string[] {
 
 /** Git shows what stood in a file, also in one that holds a secret. Pelago Direct leaves those files out when it
  *  runs the command; a command another engine runs cannot be changed. */
-const GIT_CONTENT_RE = /^git(?:\.exe)?\s+(?:(?:diff|show)\b(?!.*\s--(?:stat|shortstat|name-only|name-status)\b)|log\b.*\s-(?:p|u|-patch)\b)/i
-
 export function showsFilesOfGit(command: string): boolean {
-  return command.split(/;|&&|\r?\n/).some((part) => GIT_CONTENT_RE.test(part.trim()))
+  return showsGitFileContents(command)
 }
 
 /** One part of a look: the folder afterwards and the paths it opened. */
@@ -91,10 +93,14 @@ function lookPart(
   if (ownCliFiles !== null) {
     return { folder, paths: ownCliFiles }
   }
-  if (isStrictReadOnlyShellCommand(part, { actsForOwner: true }) || isShortSleepCommand(part) || isPureCalculation(part, folder)) {
+  if (
+    isStrictReadOnlyShellCommand(part, { actsForOwner: true }) ||
+    isShortSleepCommand(part) ||
+    isPureCalculation(part, folder, undefined, scope.extraShadowNames)
+  ) {
     return { folder, paths: [] }
   }
-  const tokens = tokenizeStrictSingleCommand(part.replaceAll('\\', '/')) ?? []
+  const tokens = tokenizeStrictSingleCommand(withReadableDrivePaths(part)) ?? []
   const [first, ...rest] = tokens
   if (!first || first.wasQuoted) {
     return null
@@ -114,15 +120,15 @@ function lookPart(
   if (PRINTING_CMDS.has(program)) {
     return { folder, paths: [] }
   }
-  // PowerShell reads `a,b` as two files: each of them has to be one that may be seen.
-  const words = rest
-    .map(({ text }) => text)
-    .filter((word) => !PLAIN_SWITCH_RE.test(word))
-    .flatMap((word) => word.split(','))
-  if (words.some((word) => word.startsWith('-'))) {
+  if (!GOES.has(program) && !LISTS.has(program) && !SHOWS.has(program)) {
     return null
   }
-  const paths = words.map((word) => pathInFolders(word, folder, lookFolders(scope)))
+  const words = extractLookPathWords(program, rest)
+  if (words === null) {
+    return null
+  }
+  const folders = lookFolders(scope)
+  const paths = words.map((word) => pathInFolders(word, folder, folders))
   if (paths.some((path) => path === null)) {
     return null
   }
@@ -131,7 +137,17 @@ function lookPart(
     return named.length === 1 ? { folder: named[0]!, paths: named } : null
   }
   if (LISTS.has(program)) {
-    return { folder, paths: named }
+    if (
+      ITEM_PROBES.has(program) &&
+      named.some(
+        (path) =>
+          !folders.some((entry) => within(entry.replaceAll('\\', '/'), path)) &&
+          isProtectedDirectRead(path, scope)
+      )
+    ) {
+      return null
+    }
+    return { folder, paths: named.length > 0 ? named : [folder] }
   }
   return SHOWS.has(program) && named.length > 0 && !named.some((path) => isProtectedDirectRead(path, scope))
     ? { folder, paths: named }
@@ -149,7 +165,11 @@ export function shellLook(command: string, cwd: string | undefined, scope: LookS
     return ownCliFiles
   }
   const folder = pathInFolders(cwd ?? '.', scope.launchDirectory, lookFolders(scope))
-  if (isOwnAgentRead(command, scope) || isShortSleepCommand(command) || isPureCalculation(command, folder ?? undefined)) {
+  if (
+    isOwnAgentRead(command, scope) ||
+    isShortSleepCommand(command) ||
+    isPureCalculation(command, folder ?? undefined, undefined, scope.extraShadowNames)
+  ) {
     return []
   }
   if (folder === null) {
@@ -239,15 +259,15 @@ export function deletedOwnFiles(
   cwd: string | undefined,
   scope: LookScope
 ): string[] | null {
-  const tokens = tokenizeStrictSingleCommand(command.trim().replaceAll('\\', '/'))
+  const tokens = tokenizeStrictSingleCommand(withReadableDrivePaths(command.trim()))
   const program = tokens?.[0]?.text.toLowerCase().replace(/\.exe$/, '')
-  if (!tokens || !program || !/^(?:rm|del|erase|unlink|remove-item)$/.test(program)) {
+  if (!tokens || tokens[0]?.wasQuoted || !program || !/^(?:rm|del|erase|unlink|remove-item)$/.test(program)) {
     return null
   }
   const words = tokens
     .slice(1)
+    .filter(({ text, wasQuoted }) => wasQuoted || !/^(?:-[fv]+|--force|-force|-(?:literal)?path|\/[fq])$/i.test(text))
     .map(({ text }) => text)
-    .filter((word) => !/^(?:-[fv]+|--force|-force|-(?:literal)?path|\/[fq])$/i.test(word))
   if (words.some((word) => word.startsWith('-') || word.includes(','))) {
     return null
   }

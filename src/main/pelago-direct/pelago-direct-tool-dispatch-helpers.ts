@@ -59,6 +59,7 @@ export type DirectToolDispatchContext = DirectReadSandboxOptions &
     isStructuredWorkerSession?: boolean
     /** Judged for an employee on another engine, which runs the action itself. */
     onOtherEngine?: boolean
+    platform?: NodeJS.Platform
     actsForOwner?: boolean
     allowAutonomousA2a?: boolean
     sessionTempDirs?: readonly string[]

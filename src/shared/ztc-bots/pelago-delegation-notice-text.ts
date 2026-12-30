@@ -16,6 +16,7 @@ const ID_RE = /^(?:Delegation )?D-[0-9a-zA-Z-]+$/
 
 const WAKE_KINDS: Readonly<Record<string, PelagoWorkNoticeKind>> = {
   'Delegation REPORTED': 'result',
+  'Corrected Report': 'result',
   'Delegation AUTO_CAPTURED': 'result',
   'Delegation FAILED': 'unfinished',
   'Delegation STALLED': 'unfinished',
@@ -146,8 +147,15 @@ export function readDelegationNotice(text: string): PelagoNoticeText | null {
       text: nextFence(lines, 1)?.text ?? ''
     }
   }
-  if (head === 'Batch Complete' || head === 'Batch Fail-Fast Aborted') {
-    return { kind: head === 'Batch Complete' ? 'result' : 'unfinished', ...readBatch(lines) }
+  if (
+    head === 'Batch Complete' ||
+    head === 'Batch Fail-Fast Aborted' ||
+    head === 'Batch Interim Review'
+  ) {
+    return {
+      kind: head === 'Batch Fail-Fast Aborted' ? 'unfinished' : 'result',
+      ...readBatch(lines)
+    }
   }
   const who = rest.slice(rest.findIndex((part) => ID_RE.test(part)) + 1).join(DOT)
   if (head === 'Auto-Captured Report') {

@@ -29,6 +29,8 @@ import {
 } from './pelago-delegation-routing'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import { enrichPelagoEventActor, nameDelegationEventTask } from './pelago-event-hooks'
+import { withdrawQueuedBatchInterimWakesForBot } from './pelago-delegation-batch-interim-prompt'
+import { resolveRuntimeIssuerSharedFileReadScope } from './pelago-delegation-shared-files-scope'
 import { withdrawQueuedDelegationWakesForBot } from './pelago-delegation-wake-guard'
 import { sendWorkMessageToBot } from './pelago-work-message'
 import type { PelagoOrgRemote } from './pelago-org-ops'
@@ -143,12 +145,24 @@ export function buildPelagoSupervisorDeps(input: {
       }
       return (
         sessionIds.length > 0 &&
-        (db.listDispatchesCreatedByAny({ orcaSessionIds: sessionIds, paneKeys: [] }, 0).length > 0 ||
-          // Work handed to a colleague comes back by mail and wakes this chat again: until then nothing is done.
+        db.listDispatchesCreatedByAny({ orcaSessionIds: sessionIds, paneKeys: [] }, 0).length > 0
+      )
+    } catch {
+      return false
+    }
+  }
+  // Open colleague mail delays turn-end auto-capture without disabling the delegation's own stall timeout.
+  const hasOpenPeerRequestsForSession = (sessionId: string): boolean => {
+    try {
+      const sessionIds = expandSessionLineageIds(sessionId)
+      const db = input.runtime().getExistingOrchestrationDb?.()
+      return Boolean(
+        db &&
+          sessionIds.length > 0 &&
           db.hasOpenBotRequestFrom(
             sessionIds.map((id) => `${ORCA_SESSION_ADDRESS_PREFIX}${id}`),
             COLLEAGUE_ANSWER_HOURS
-          ))
+          )
       )
     } catch {
       return false
@@ -173,11 +187,21 @@ export function buildPelagoSupervisorDeps(input: {
       resolvePelagoDelegationRetry(input.runtime(), target, record, errorText),
     withdrawQueuedDelegationWakes: (bot, sessionId, delegationId, options) =>
       withdrawQueuedDelegationWakesForBot(bot, sessionId, delegationId, options).then(() => undefined),
+    withdrawQueuedBatchInterimWakes: (bot, sessionId, batchId) =>
+      withdrawQueuedBatchInterimWakesForBot(bot, sessionId, batchId).then(() => undefined),
+    resolveIssuerReadScope: (issuerBot, issuerSessionId, readonlyAllowedFiles) =>
+      resolveRuntimeIssuerSharedFileReadScope(
+        input.runtime(),
+        issuerBot,
+        issuerSessionId,
+        readonlyAllowedFiles
+      ),
     sendToBotSession: async (bot, sessionId, prompt, routing) =>
       (await sendWorkMessageToBot(input.runtime(), bot, sessionId, prompt, routing)).sessionId,
     cancelSessionTurn: (sessionId: string, delegationId?: string) =>
       cancelPelagoDelegationSessionTurn(input.runtime(), sessionId, delegationId),
     hasActiveWorkersForSession,
+    hasOpenPeerRequestsForSession,
     armWatchdog: input.armWatchdog,
     isSuperiorBusyWithDelegation: async (superiorBot, sessionId) => {
       const targetSid = sessionId ?? superiorBot.chatSessionId ?? null

@@ -86,14 +86,16 @@ export async function textFileRefusal(
     ...scope,
     isBotSession: scope.isBotSession ?? scope.isBotHomeSession === true
   })
+  const collabOpens =
+    matchGovernedCollabCommand(command, scope, { includeOtherEngineOnly: false })?.opens ?? []
   const readPaths = [
     ...(ownTextFilesOf(command, scope) ?? []),
-    ...(matchGovernedCollabCommand(command, scope, { includeOtherEngineOnly: false })?.opens ?? []),
+    ...collabOpens,
     ...(toolFiles?.readPaths ?? []),
     ...(fileMove?.kind === 'copy' && fileMove.from ? [fileMove.from] : [])
   ]
   const readScope =
-    fileMove?.kind === 'copy'
+    fileMove?.kind === 'copy' || collabOpens.length > 0
       ? {
           ...scope,
           readonlyAllowedDirs: [

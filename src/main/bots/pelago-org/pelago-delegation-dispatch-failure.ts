@@ -1,5 +1,6 @@
 // Settles a delegation whose dispatch failed, so no row is left open with nobody working on it.
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
+import { cleanupStagedDelegationSharedFiles } from './pelago-delegation-shared-files-cleanup'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 import { abortBatchSiblingsOnFailFast, notifyBatchBarrierIfComplete } from './pelago-delegation-wake'
 
@@ -31,6 +32,13 @@ export async function failDelegationDispatch(
         'in_progress'
       ])
     if (failed) {
+      if (failed.sharedFiles?.length) {
+        await cleanupStagedDelegationSharedFiles({
+          files: failed.sharedFiles,
+          delegationId: failed.delegationId,
+          botsRoot: deps.botsRoot
+        }).catch(() => undefined)
+      }
       await deps.syncDelegationBriefingCard?.(failed).catch(() => undefined)
       await abortBatchSiblingsOnFailFast(deps, failed, lastError, now)
       await notifyBatchBarrierIfComplete(deps, failed, now)

@@ -54,16 +54,24 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
   'bot item comment': { text: "--text <text>          The comment's text" },
   'bot item link': { ref: '--ref <ref>            A worker, PR, URL or file to link' },
   'bot item list': { cursor: '--cursor <c>           Cursor printed with the previous page' },
+  'bot report': {
+    checks: '--checks <text>        Semicolon-separated checks you ran and their outcomes (max 12)',
+    'checks-file': '--checks-file <path>   File with one check per line or JSON string array (max 12)'
+  },
   'bot delegation accept': {
     id: '--id <D-xxx>           Delegation ID to accept',
     batch: '--batch <id>           Accept all reported delegations you issued in this batch',
-    feedback: '--feedback <text>      Optional acceptance note'
+    note: '--note <text>          Short note on what you checked when accepting',
+    'note-file': '--note-file <path>     File with a short note on what you checked when accepting',
+    feedback: '--feedback <text>      Optional acceptance feedback'
   },
   'bot dispatch': {
     to: '--to <target>          Subordinate bot name/id or dept:<department> (requires active head or single active member)',
     title: '--title <text>         Concise title for the delegated task',
     body: '--body <text>          Detailed task instructions and context',
     criteria: '--criteria <text>      Acceptance criteria for verifying completion',
+    files:
+      '--files <paths>        Comma-separated readable reference files (up to 5, <= 20 MB each) copied into assignee workspace',
     batch: '--batch <id>           Group multiple dispatches into a fan-out batch',
     'expected-count': '--expected-count <n>   Total delegations expected in this batch before barrier notification',
     parent: '--parent <D-xxx>       Parent delegation ID when decomposing a directive',

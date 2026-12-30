@@ -75,6 +75,7 @@ export type WordPageCountInput = {
 
 export type WordPageCounter = {
   count: (input: WordPageCountInput) => Promise<WordExactPageCountResult>
+  peekCached?: (sha256: string) => { pages: number; lastPageFillPct?: number } | null
   clearCache: () => void
 }
 
@@ -308,10 +309,12 @@ export function createWordPageCounter(deps: WordPageCountDeps = {}): WordPageCou
     )
   }
 
-  return {
-    count,
-    clearCache: () => cache.clear()
+  const peekCached = (hash: string): { pages: number; lastPageFillPct?: number } | null => {
+    const hit = readCache(hash)
+    if (!hit) { return null }
+    return hit.lastPageFillPct !== undefined ? { pages: hit.pages, lastPageFillPct: hit.lastPageFillPct } : { pages: hit.pages }
   }
+  return { count, peekCached, clearCache: () => cache.clear() }
 }
 
 const SLOT = Symbol.for('pelago.office.wordPageCounter')

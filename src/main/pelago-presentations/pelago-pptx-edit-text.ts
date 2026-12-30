@@ -8,6 +8,7 @@ import {
 
 export {
   buildDrawingParagraphXml,
+  buildListParagraphsXml,
   buildDrawingRunsXml,
   extractTxBodyTemplate,
   replaceTxBodyParagraphs,

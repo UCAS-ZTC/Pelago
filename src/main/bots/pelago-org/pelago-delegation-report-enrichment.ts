@@ -11,6 +11,9 @@ import {
   splitSharedDeliverableDirs
 } from '../pelago-shared-deliverables'
 import { stripReservedDelegationResultFields } from './pelago-delegation-deliverables'
+import { normalizeReportChecks } from './pelago-deliverable-checks-ledger'
+import { inspectDeliverableFiles } from './pelago-deliverable-file-facts'
+import { findReportableDelegationBySession } from './pelago-handoff-delegation'
 
 export async function enrichDelegationReportResult(input: {
   runtime: OrcaRuntimeService
@@ -20,6 +23,7 @@ export async function enrichDelegationReportResult(input: {
   result?: Record<string, unknown>
   artifactIds?: readonly string[]
   deliverablePaths?: readonly string[]
+  checks?: readonly string[]
 }): Promise<Record<string, unknown> | undefined> {
   const { runtime, callerBot, verifiedSessionId } = input
   // Strip server-owned keys from untrusted `result` so callers cannot forge badges,
@@ -45,7 +49,11 @@ export async function enrichDelegationReportResult(input: {
       const targetDelegation = input.delegationId
         ? await runtime.pelagoOrg.store().getDelegation(input.delegationId)
         : verifiedSessionId
-          ? await runtime.pelagoOrg.store().findActiveDelegationBySession(verifiedSessionId)
+          ? await findReportableDelegationBySession(
+              runtime.pelagoOrg.store(),
+              verifiedSessionId,
+              callerBot.id
+            )
           : null
       if (!targetDelegation) {
         throw new Error('No active delegation found for this report.')
@@ -160,10 +168,20 @@ export async function enrichDelegationReportResult(input: {
       }
     }
     if (verifiedPaths.length > 0) {
+      const uniqueVerified = [...new Set(verifiedPaths)].slice(0, 20)
+      const fileFacts = await inspectDeliverableFiles(uniqueVerified)
       enrichedResult = {
         ...enrichedResult,
-        deliverablePaths: [...new Set(verifiedPaths)].slice(0, 20)
+        deliverablePaths: uniqueVerified,
+        fileFacts
       }
+    }
+  }
+  const normalizedChecks = normalizeReportChecks(input.checks)
+  if (normalizedChecks.length > 0) {
+    enrichedResult = {
+      ...enrichedResult,
+      reportChecks: normalizedChecks
     }
   }
   return enrichedResult

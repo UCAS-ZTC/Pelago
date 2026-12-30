@@ -35,11 +35,18 @@ export const handleBotDelegationAccept: CommandHandler = async ({ flags, client,
     )
   }
   const feedback = getTextOrFileFlag(flags, 'feedback')
+  const note = getTextOrFileFlag(flags, 'note')
   if (batchId) {
     const res = await callBots<{ batch: PelagoDelegationBatchAcceptResult }>(
       client,
       'bots.delegation.action',
-      { batchId, action: 'accept', ...(feedback ? { feedback } : {}), ...pelagoCliBotCaller() }
+      {
+        batchId,
+        action: 'accept',
+        ...(feedback ? { feedback } : {}),
+        ...(note ? { note } : {}),
+        ...pelagoCliBotCaller()
+      }
     )
     printResult(res, json, ({ batch }) => formatDelegationBatchAcceptResult(batch))
     return
@@ -47,7 +54,13 @@ export const handleBotDelegationAccept: CommandHandler = async ({ flags, client,
   const res = await callBots<{ delegation: PelagoDelegationRecord }>(
     client,
     'bots.delegation.action',
-    { delegationId, action: 'accept', ...(feedback ? { feedback } : {}), ...pelagoCliBotCaller() }
+    {
+      delegationId,
+      action: 'accept',
+      ...(feedback ? { feedback } : {}),
+      ...(note ? { note } : {}),
+      ...pelagoCliBotCaller()
+    }
   )
   printResult(res, json, ({ delegation }) => `Accepted delegation ${delegation.delegationId}.`)
 }

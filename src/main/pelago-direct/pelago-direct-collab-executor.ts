@@ -86,7 +86,9 @@ export async function executeDirectCollabTool(
             'delegation_code',
             'delegation_general'
           ]),
-          timeoutMinutes: optBoundedInt(args, 'timeout_minutes', 1, 1_440)
+          timeoutMinutes: optBoundedInt(args, 'timeout_minutes', 1, 1_440),
+          sharedFiles: optStrArray(args, 'shared_files'),
+          readonlyAllowedFiles: ctx.readonlyAllowedFiles
         })
         break
       case 'delegation_report':
@@ -94,6 +96,7 @@ export async function executeDirectCollabTool(
           delegationId: optBoundedStr(args, 'delegation_id', 80),
           summary: reqBoundedStr(args, 'summary', 32_000),
           deliverablePaths: optStrArray(args, 'deliverable_paths'),
+          checks: optStrArray(args, 'checks'),
           artifactIds: optStrArray(args, 'artifact_ids')
         })
         break
@@ -115,7 +118,8 @@ export async function executeDirectCollabTool(
           ...(delegationId ? { delegationId } : {}),
           ...(batchId ? { batchId } : {}),
           action,
-          feedback: optBoundedStr(args, 'feedback', 4_000)
+          feedback: optBoundedStr(args, 'feedback', 4_000),
+          note: optBoundedStr(args, 'note', 1_000)
         })
         break
       }

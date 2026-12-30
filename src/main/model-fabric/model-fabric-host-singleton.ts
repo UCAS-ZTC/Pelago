@@ -10,6 +10,7 @@ import type { CacheAffinityPersistenceStore } from './model-fabric-cache-affinit
 import { consumePendingModelFabricUsage } from '../bots/pelago-model-routing/pelago-model-usage-recorder'
 import { readRememberedTurnRouting } from '../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
 import { didBotModelFabricBindingChange } from './model-fabric-gateway-status'
+import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
 import { getHostModelFabricProviderStore } from './model-fabric-provider-store'
 import {
   ModelFabricRuntimeService,
@@ -139,7 +140,9 @@ export function resolveBotSessionModelFabricEnv(
   bot: Bot | null,
   record: ModelFabricSessionRecordRef,
   botById: (botId: string) => Bot | undefined,
-  spawnToken?: string
+  spawnToken?: string,
+  /** Runs instead of the chosen model, which cannot. */
+  standIn?: ModelFabricSelectionRef
 ): Promise<SessionModelFabricLaunchEnv | null> {
   const eff = resolveEffectiveRecordModelFabric(bot, record)
   if (!eff || eff.agent === 'pelago-direct') {
@@ -153,7 +156,7 @@ export function resolveBotSessionModelFabricEnv(
   return svc.prepareSessionLaunchEnv({
     sessionId,
     agent: eff.agent,
-    selection: eff.selection,
+    selection: standIn ?? eff.selection,
     spawnToken,
     fence: lease?.runtimeFence,
     ...(remembered?.tier ? { tier: remembered.tier } : {}),

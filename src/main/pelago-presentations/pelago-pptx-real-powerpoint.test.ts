@@ -152,6 +152,32 @@ describe('decks that are changed', () => {
     expect(zip.readXmlEntry('ppt/slides/slide1.xml')).toMatch(/type="slidenum".*<a:t>2<\/a:t>/)
   })
 
+  it('leaves the lines of a list that stay as they are, with the red word in them', () => {
+    const { zip } = deck([{ layout: 'summary', title: 'Year', bullets: ['Sold 1348 cups', 'Busy weekends'] }])
+    const red = '<a:r><a:rPr b="1"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></a:rPr><a:t>Sold</a:t></a:r>'
+    const path = 'ppt/slides/slide1.xml'
+    const xml = zip.readXmlEntry(path)!
+    const [, open, look] = /(<a:p>(?:(?!<\/a:p>).)*?)<a:r>(<a:rPr(?:(?!<a:t>).)*)<a:t>Sold 1348 cups/.exec(xml)!
+    const line = `${open}${red}<a:r>${look}<a:t> 1348 cups</a:t></a:r></a:p>`
+    const owner = buildOoxmlZipBuffer(
+      zip.listEntries().map((name) => ({
+        path: name,
+        data:
+          name === path
+            ? xml.replace(`${open}<a:r>${look}<a:t>Sold 1348 cups</a:t></a:r></a:p>`, line)
+            : zip.readEntryBytes(name)!
+      }))
+    )
+    const after = (bullets: string[]) =>
+      openOoxmlZipArchive(editPptxBytes(owner, [{ kind: 'bullets', slide: 1, bullets }]).bytes, 'x').readXmlEntry(path)!
+    const longer = after(['Sold 1348 cups', 'Busy weekends', '213 more members'])
+    expect(longer).toContain(line)
+    expect(longer).toContain(`${look}<a:t>213 more members</a:t>`)
+    const changed = after(['Sold 1400 cups', 'Busy weekends'])
+    expect(changed).toContain(`${look}<a:t>Sold 1400 cups</a:t>`)
+    expect(changed).not.toContain('FF0000')
+  })
+
   it('reads the notes of a slide only from its own notes page', () => {
     const { zip } = deck()
     const entries = zip.listEntries().map((path) => ({
@@ -184,6 +210,25 @@ describe('pictures on slides', () => {
     const [, cx, cy] = /<p:pic>.*?<a:ext cx="(\d+)" cy="(\d+)"/.exec(xml)!
     expect(Number(cx) / Number(cy)).toBeCloseTo(600 / 900, 3)
     expect(xml).toContain('Our shop')
+  })
+
+  it('takes a photo from the phone by its full path, and no path that leaves its folder', () => {
+    const codes = (path: string) =>
+      lintPresentationSpec(
+        PelagoPresentationSpecSchema.parse({
+          title: 'Deck',
+          themeId: 'corporate-clean',
+          design: { requireCitations: false },
+          slides: [{ id: 's1', layout: 'summary', title: 'A', bullets: ['x'], citations: [], media: { kind: 'jpg', path, altText: 'x' } }]
+        })
+      ).errors.map((issue) => issue.code)
+    for (const path of ['shop.jpg', 'photos/Shop.JPEG', 'D:\\Company\\shop.jpg', '/home/me/shop.png']) {
+      expect(codes(path), path).toEqual([])
+    }
+    for (const path of ['../shop.jpg', 'a/../../b.png', '\\\\server\\share\\a.jpg', '//server/share/a.jpg']) {
+      expect(codes(path), path).toContain('unsafe_media_path')
+    }
+    expect(codes('notes.txt')).toContain('unsupported_media_ext')
   })
 
   it('fits wide and tall pictures into their place, in the middle', () => {

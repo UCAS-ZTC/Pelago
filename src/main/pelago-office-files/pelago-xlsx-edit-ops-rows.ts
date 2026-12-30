@@ -23,6 +23,9 @@ function insertRowsAt(args: {
   summaryPrefix: string
 }): void {
   const { state, sheet, atRow1, count, values, copyStyleFromRow, expandEndRow, stepLabel } = args
+  if (atRow1 + count - 1 > 1_048_576 || sheet.maxRowNum() + count > 1_048_576) {
+    throw new OfficeInputError(`${stepLabel}: inserting ${count} row(s) would exceed Excel's 1048576-row limit.`)
+  }
   assertNotBlockedByPivot(state.pivotGuards, sheet.name, 'structural')
 
   const templateRow = copyStyleFromRow >= 1 ? sheet.rows.get(copyStyleFromRow) : undefined

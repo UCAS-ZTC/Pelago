@@ -19,8 +19,8 @@ const UNSAFE_SVG_CSS_RE = new RegExp(
   `@import\\b|url\\(\\s*["']?\\s*${UNSAFE_SVG_SCHEME_BODY}`,
   'i'
 )
-const UNSAFE_MEDIA_PATH_RE = /(?:^|[\\/])\.\.(?:$|[\\/])|\p{Cc}|^[A-Za-z]:[\\/]/u
-const ALLOWED_MEDIA_EXT_RE = /\.(?:png|svg)$/i
+const UNSAFE_MEDIA_PATH_RE = /(?:^|[\\/])\.\.(?:$|[\\/])|\p{Cc}|^[\\/]{2}/u
+const ALLOWED_MEDIA_EXT_RE = /\.(?:png|jpe?g|svg)$/i
 
 function decodeXmlEntitiesOnce(raw: string): string {
   return raw
@@ -215,15 +215,12 @@ export function validateSafePresentationMedia(
     }
   }
   if (media.path) {
-    if (
-      UNSAFE_MEDIA_PATH_RE.test(media.path) ||
-      media.path.startsWith('/') ||
-      media.path.startsWith('\\')
-    ) {
+    // A full path may name a shared folder; which folders the employee may read is checked when the file is opened.
+    if (UNSAFE_MEDIA_PATH_RE.test(media.path)) {
       issues.push({
         severity: 'error',
         code: 'unsafe_media_path',
-        message: `Slide "${slideId}" media path "${media.path}" contains forbidden traversal or absolute escape.`,
+        message: `Slide "${slideId}" media path "${media.path}" leaves its folder with ".." or names a network share.`,
         slideId,
         field: 'media'
       })
@@ -231,7 +228,7 @@ export function validateSafePresentationMedia(
       issues.push({
         severity: 'error',
         code: 'unsupported_media_ext',
-        message: `Slide "${slideId}" media path "${media.path}" must be a .png or .svg file.`,
+        message: `Slide "${slideId}" media path "${media.path}" must be a .png, .jpg or .svg file.`,
         slideId,
         field: 'media'
       })

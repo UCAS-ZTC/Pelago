@@ -31,7 +31,9 @@ export async function dispatchCollabDelegation(
     timeoutMinutes: input.timeoutMinutes,
     tier: input.tier,
     specialty: input.specialty,
-    taskKind: input.taskKind
+    taskKind: input.taskKind,
+    sharedFiles: input.sharedFiles,
+    readonlyAllowedFiles: input.readonlyAllowedFiles
   })
   return {
     ok: true,
@@ -39,7 +41,8 @@ export async function dispatchCollabDelegation(
     assigneeBotId: delegation.assigneeBotId,
     status: delegation.status,
     batchId: delegation.batchId,
-    ...(delegation.routing ? { routing: delegation.routing } : {})
+    ...(delegation.routing ? { routing: delegation.routing } : {}),
+    ...(delegation.sharedFiles?.length ? { sharedFiles: delegation.sharedFiles } : {})
   }
 }
 
@@ -55,6 +58,7 @@ export async function reportCollabDelegation(
     verifiedSessionId: sessionId,
     delegationId: input.delegationId,
     deliverablePaths: input.deliverablePaths,
+    checks: input.checks,
     artifactIds: input.artifactIds
   })
   const delegation = await runtime.pelagoOrg.supervisor.report({
@@ -100,6 +104,7 @@ export async function actOnCollabDelegation(
 ): ReturnType<PelagoDirectCollabServices['actOnDelegation']> {
   const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
   const safeFeedback = input.feedback ? scrubDirectToolText(input.feedback, vaultSecrets) : undefined
+  const safeNote = input.note ? scrubDirectToolText(input.note, vaultSecrets) : undefined
   if (input.batchId) {
     if (input.action !== 'accept') {
       throw new Error('Batch action is only supported for "accept".')
@@ -107,7 +112,8 @@ export async function actOnCollabDelegation(
     const batch = await runtime.pelagoOrg.supervisor.acceptBatch({
       callerBot,
       batchId: input.batchId,
-      feedback: safeFeedback
+      feedback: safeFeedback,
+      note: safeNote
     })
     return {
       ok: true,
@@ -125,7 +131,8 @@ export async function actOnCollabDelegation(
     callerBot,
     delegationId: input.delegationId,
     action: input.action,
-    feedback: safeFeedback
+    feedback: safeFeedback,
+    note: safeNote
   })
   if (input.action === 'reject' && delegation.status === 'in_progress') {
     runtime.pelagoOrg.armStallWatchdog()
@@ -187,6 +194,15 @@ export async function listCollabDelegations(
         ...(deliv.artifactIds.length > 0 ? { artifactIds: deliv.artifactIds } : {}),
         ...(deliv.deliverablePaths.length > 0
           ? { deliverablePaths: deliv.deliverablePaths.map(scrub) }
+          : {}),
+        ...(d.sharedFiles && d.sharedFiles.length > 0
+          ? {
+              sharedFiles: d.sharedFiles.map((file) => ({
+                name: scrub(file.name),
+                path: scrub(file.path),
+                sizeBytes: file.sizeBytes
+              }))
+            }
           : {})
       }
     })

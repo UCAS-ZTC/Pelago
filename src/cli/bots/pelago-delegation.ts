@@ -1,6 +1,11 @@
 // CLI commands for Pelago hierarchical delegations: dispatch, report, escalate, and delegation list/accept/reject/cancel.
 import type { PelagoDelegationRecord } from '../../shared/ztc-bots/pelago-delegation-contract'
 import { handleBotDelegationAccept } from './pelago-delegation-batch-format'
+import { parseReportChecksFlags } from './pelago-report-checks-flag'
+import {
+  formatCliDelegationListRow,
+  parseDispatchSharedFilesFlag
+} from './pelago-delegation-shared-files-cli'
 import {
   PELAGO_DELEGATION_GRANT_SCOPES,
   PELAGO_MAX_DELEGATION_TIMEOUT_MINUTES,
@@ -92,6 +97,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
     const parentDelegationId = getOptionalStringFlag(flags, 'parent')?.trim()
     const notifyPolicy = getOptionalStringFlag(flags, 'notify')?.trim()
     const grantScopes = parseGrantScopes(getOptionalStringFlag(flags, 'grant'))
+    const sharedFiles = parseDispatchSharedFilesFlag(flags)
     const tier = getOptionalStringFlag(flags, 'tier')?.trim()
     const specialty = getOptionalStringFlag(flags, 'specialty')?.trim()
     const timeoutShortRaw = getOptionalStringFlag(flags, 'timeout')?.trim()
@@ -140,6 +146,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
         ...(parentDelegationId ? { parentDelegationId } : {}),
         ...(notifyPolicy ? { notifyPolicy } : {}),
         ...(grantScopes ? { grantScopes } : {}),
+        ...(sharedFiles ? { sharedFiles } : {}),
         ...(tier ? { tier } : {}),
         ...(specialty ? { specialty } : {}),
         ...(timeoutMinutes !== undefined ? { timeoutMinutes } : {}),
@@ -151,7 +158,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
       res,
       json,
       ({ delegation }) =>
-        `Dispatched ${delegation.delegationId} -> ${delegation.assigneeBotId} (${delegation.title}) [notify=${delegation.notifyPolicy}].`
+        `Dispatched ${delegation.delegationId} -> ${delegation.assigneeBotId} (${delegation.title}) [notify=${delegation.notifyPolicy}${delegation.sharedFiles?.length ? ` files=${delegation.sharedFiles.length}` : ''}].`
     )
   },
 
@@ -193,6 +200,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
         )
       }
     }
+    const checks = parseReportChecksFlags(flags)
     const res = await callBots<{ delegation: PelagoDelegationRecord }>(
       client,
       'bots.delegation.report',
@@ -202,6 +210,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
         ...(result ? { result } : {}),
         ...(artifactIds?.length ? { artifactIds } : {}),
         ...(deliverablePaths?.length ? { deliverablePaths } : {}),
+        ...(checks?.length ? { checks } : {}),
         ...pelagoCliBotCaller()
       }
     )
@@ -254,12 +263,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
     printResult(res, json, ({ delegations }) =>
       delegations.length === 0
         ? 'No delegations recorded.'
-        : delegations
-            .map(
-              (item) =>
-                `${item.delegationId} [${item.status}${item.autoCaptured ? ':auto' : ''}] ${item.title}  assignee=${item.assigneeBotId}${item.batchId ? ` batch=${item.batchId}` : ''}`
-            )
-            .join('\n')
+        : delegations.map(formatCliDelegationListRow).join('\n')
     )
   },
 

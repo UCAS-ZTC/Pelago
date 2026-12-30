@@ -62,6 +62,15 @@ function assertRealPowerPointStructure(bytes: Uint8Array, label = 'deck.pptx'): 
   const embedRefs = allRels.filter((r) => r.target.startsWith('ppt/embeddings/'))
   expect(new Set(embedRefs.map((r) => r.target)).size, `${label}: shared embeddings`).toBe(embedRefs.length)
 
+  // Places and sizes: the real PowerPoint refuses a whole deck for one `<a:chExt cx="0" y="0"/>`.
+  for (const part of zip.listEntries().filter((e) => /^ppt\/.*\.xml$/.test(e))) {
+    const wrong = [...zip.readXmlEntry(part)!.matchAll(/<a:(off|chOff|ext|chExt)\b([^>]*?)\/?>/g)].filter(([, tag, attrs]) => {
+      const names = [...attrs!.matchAll(/([\w:]+)="/g)].map((m) => m[1]).join(' ')
+      return names !== (tag!.toLowerCase().endsWith('off') ? 'x y' : 'cx cy') && !(tag === 'ext' && names.startsWith('uri'))
+    })
+    expect(wrong.map((m) => m[0]), `${label} ${part}`).toEqual([])
+  }
+
   // Slide XML invariants: unique cNvPr id, non-empty txBody, no xml:space on a:t.
   for (const slidePath of zip.listEntries().filter((e) => /^ppt\/slides\/slide\d+\.xml$/.test(e))) {
     const xml = zip.readXmlEntry(slidePath)!

@@ -12,6 +12,7 @@ import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sa
 import { getRuntimeDesktopSurface } from '../../runtime/construction/runtime-desktop-surface'
 import { parseDelegationDeliverables } from './pelago-delegation-deliverables'
 import { buildPelagoSuperiorWakePrompt } from './pelago-delegation-prompts'
+import { targetReportsToSuperiorBot } from './pelago-delegation-batch-interim-prompt'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 import { buildDelegationWakeMessageId } from './pelago-delegation-wake-guard'
 import type { PelagoOrgRemote } from './pelago-org-ops'
@@ -185,8 +186,12 @@ export async function escalateReviewToSuperiorOrOwner(args: {
       ? `${assigneeName} submitted this work, and ${prevName} is unavailable (paused or removed) to review it.${summaryTail}`
       : `${assigneeName} submitted this work ${elapsedMin} minutes ago, and ${prevName} still has not reviewed it after a reminder.${summaryTail}`
     const messageId = buildDelegationWakeMessageId(claimed, 'review_escalated', now, nextSuperior.id)
+    const parentDel = claimed.parentDelegationId
+      ? await store.getDelegation(claimed.parentDelegationId).catch(() => null)
+      : null
     const prompt = buildPelagoSuperiorWakePrompt(claimed, assigneeName, 'review_escalated', detail, {
-      useNativeCollabTools: nextSuperior.agent === 'pelago-direct'
+      useNativeCollabTools: nextSuperior.agent === 'pelago-direct',
+      hasSuperior: targetReportsToSuperiorBot(bots, nextSuperior, departments, parentDel)
     })
     await deps.sendToBotSession(nextSuperior, null, prompt, { messageId })
     await deps.emitEvent({

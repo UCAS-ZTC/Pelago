@@ -184,7 +184,8 @@ export function compileSlideToOoxml(args: {
         })
       )
     }
-    const metaLine = [spec.company, spec.author].filter(Boolean).join('  |  ')
+    // "Pelago" stands there when nobody was named; the owner's partners need not read it.
+    const metaLine = [spec.company, spec.author === 'Pelago' ? '' : spec.author].filter(Boolean).join('  |  ')
     if (metaLine) {
       shapes.push(
         buildTextBoxXml({

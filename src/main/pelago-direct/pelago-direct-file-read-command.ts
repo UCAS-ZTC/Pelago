@@ -2,7 +2,9 @@
 // sandbox, and asking the owner about a plain read is noise, so the model is sent to the matching file tool.
 import { posix } from 'node:path'
 import { isShortSleepCommand } from './pelago-cli-command-check'
+import { isPlainFilter } from '../employee-actions/employee-shell-filters'
 import { tokenizeStrictSingleCommand } from './pelago-direct-command-tokenizer'
+import { countingReason } from './pelago-direct-count-command'
 import { ownFileDeleteRedirect } from './pelago-direct-file-delete-command'
 import { isEmployeeHome } from './pelago-direct-plain-read'
 import { isPureCalculation, nodeSumRedirectReason } from './pelago-direct-pure-calculation'
@@ -75,6 +77,12 @@ export function directFileToolRedirectReason(tool: DirectFileReadTool): string {
   return `Nothing was run. Reading workspace files needs no shell and no owner approval: call the ${tool} tool instead (list_files for folders, read_file for one file, grep to search).`
 }
 
+/** `Get-ChildItem | Select-Object Name`: what only cuts or sorts the answer changes nothing about the look. */
+function withoutFilters(command: string): string {
+  const [look = '', ...filters] = command.split('|').map((part) => part.trim())
+  return filters.length > 0 && filters.every(isPlainFilter) ? look : command
+}
+
 /** Changes nothing and tells nothing: the way people start or label a row of commands. */
 const FILLER_COMMANDS: ReadonlySet<string> = new Set(['cd', 'set-location', ...PRINTING_CMDS])
 
@@ -95,7 +103,7 @@ export function chainedReadsRedirectReason(
   const alone: string[] = []
   const withTool: string[] = []
   for (const part of parts) {
-    const tool = directFileToolForReadCommand(part, scope.launchDirectory, scope.folders)
+    const tool = directFileToolForReadCommand(withoutFilters(part), scope.launchDirectory, scope.folders)
     if (tool) {
       withTool.push(`${tool} for \`${part}\``)
     } else if (/^git remote (?:-v|--verbose)$/i.test(part)) {
@@ -131,8 +139,10 @@ export function plainLookRedirectReason(
   command: string,
   scope: { launchDirectory?: string; folders: readonly string[]; actsForOwner?: boolean }
 ): string | null {
-  const tool = directFileToolForReadCommand(command, scope.launchDirectory, scope.folders)
+  const tool = directFileToolForReadCommand(withoutFilters(command), scope.launchDirectory, scope.folders)
   return tool
     ? directFileToolRedirectReason(tool)
-    : (nodeSumRedirectReason(command) ?? chainedReadsRedirectReason(command, scope))
+    : (nodeSumRedirectReason(command) ??
+        countingReason(command) ??
+        chainedReadsRedirectReason(command, scope))
 }

@@ -97,7 +97,12 @@ export const PELAGO_DIRECT_COLLAB_TOOLS: readonly ModelFabricIrTool[] = [
         notify_policy: {
           type: 'string',
           enum: ['each', 'batch_all', 'fail_fast_cancel'],
-          description: 'When to wake you: `each`, `batch_all`, or `fail_fast_cancel`.'
+          description: 'When to wake you: `each`, `batch_all` (interim review as each arrives plus Batch Complete), or `fail_fast_cancel`.'
+        },
+        shared_files: {
+          type: 'array',
+          description: 'Optional readable file paths (up to 5, <= 20 MB each) copied to the assignee under received/<delegationId>/ to share one gathered dataset across tasks.',
+          items: { type: 'string' }
         },
         tier: {
           type: 'string',
@@ -133,6 +138,11 @@ export const PELAGO_DIRECT_COLLAB_TOOLS: readonly ModelFabricIrTool[] = [
         deliverable_paths: {
           type: 'array',
           description: 'Optional absolute paths of deliverable files written into your workspace or Shared Deliverable Workspaces.',
+          items: { type: 'string' }
+        },
+        checks: {
+          type: 'array',
+          description: 'Optional list of checks you ran and their outcomes (one sentence each, max 12).',
           items: { type: 'string' }
         },
         artifact_ids: {
@@ -173,6 +183,7 @@ export const PELAGO_DIRECT_COLLAB_TOOLS: readonly ModelFabricIrTool[] = [
         delegation_id: { type: 'string', description: 'Target delegation ID (`D-...`). Pass either `delegation_id` or `batch_id`.' },
         batch_id: { type: 'string', description: 'Batch ID to accept all reported delegations you issued (only with `action: "accept"`).' },
         action: { type: 'string', enum: ['accept', 'reject', 'cancel'], description: 'Settlement action to take.' },
+        note: { type: 'string', description: 'Optional short note on what you checked when accepting.' },
         feedback: { type: 'string', description: 'Rework feedback (required when rejecting) or cancellation reason.' }
       },
       required: ['action']

@@ -13,6 +13,10 @@ import {
   parseDelegationDeliverables,
   type ParsedDelegationDeliverables
 } from './pelago-delegation-deliverables'
+import {
+  parseDeliverableChecksLedger,
+  rollupDeliverableChecksLedger
+} from './pelago-deliverable-checks-ledger'
 import type { PelagoOrgRemote } from './pelago-org-ops'
 
 const POSITIVE_CHILD_STATUSES = new Set<PelagoDelegationStatus>(['accepted', 'submitted'])
@@ -239,21 +243,29 @@ export async function applySubtreeDeliverableRollupToResult(input: {
   if (descendants.length === 0) {
     return input.ownResult
   }
-  const ownParsed = parseDelegationDeliverables(
-    input.ownResult ? JSON.stringify(input.ownResult) : null
-  )
+  const ownJson = input.ownResult ? JSON.stringify(input.ownResult) : null
+  const ownParsed = parseDelegationDeliverables(ownJson)
   const rolled = rollupSubtreeDeliverables(ownParsed, descendants, {
+    revisionStartedAt: input.revisionStartedAt
+  })
+  const rolledChecks = rollupDeliverableChecksLedger({
+    ownLedger: parseDeliverableChecksLedger(ownJson),
+    descendants,
     revisionStartedAt: input.revisionStartedAt
   })
   const hasRollupData =
     rolled.codeDeliveries.length > 0 ||
     rolled.deliverablePaths.length > 0 ||
-    rolled.artifactIds.length > 0
+    rolled.artifactIds.length > 0 ||
+    Boolean(rolledChecks)
   if (!hasRollupData) {
     return input.ownResult
   }
 
   const next: Record<string, unknown> = { ...input.ownResult }
+  if (rolledChecks) {
+    next.deliverableChecks = rolledChecks
+  }
   if (rolled.codeDelivery) {
     next.codeDelivery = rolled.codeDelivery
   }

@@ -126,32 +126,47 @@ export function extractPelagoCommandFilePaths(
     const isFileFlag = flag === '--file'
     const isFromFlag = flag === '--from' && FILE_FROM_COMMANDS.has(key)
     const isChangesFlag = flag === '--changes' && key === 'bot doc edit'
+    const isSourcesFlag = flag === '--sources' && key === 'bot doc check'
     const isSaveToFlag = flag === '--save-to' || (flag === '--save-as' && key === 'bot doc edit')
     const isPictureFlag = flag === '--out' && key === 'bot browser screenshot'
     const isUploadFlag = flag === '--upload'
     const isDownloadToFlag = flag === '--to' && key === 'bot server copy' && hasDownloadFlag
+    const isDispatchFilesFlag = flag === '--files' && key === 'bot dispatch'
 
     if (
       !isTextFileFlag &&
       !isFileFlag &&
       !isFromFlag &&
       !isChangesFlag &&
+      !isSourcesFlag &&
       !isSaveToFlag &&
       !isPictureFlag &&
       !isUploadFlag &&
-      !isDownloadToFlag
+      !isDownloadToFlag &&
+      !isDispatchFilesFlag
     ) {
       continue
     }
     if (consumedNext) {
       i += 1
     }
+    if (isDispatchFilesFlag) {
+      const entries = (value ?? '')
+        .split(',')
+        .map((entry) => entry.trim())
+        .filter(Boolean)
+      readOnlySourcePaths.push(...(entries.length > 0 ? entries : ['']))
+      continue
+    }
     if (isFileFlag && DISALLOWED_FILE_FLAG_COMMANDS.has(key)) {
       hasDisallowedFileFlag = true
       continue
     }
     const pathValue = value ?? ''
-    if (
+    if (isSourcesFlag) {
+      const items = pathValue.split(',').map((item) => item.trim())
+      readOnlySourcePaths.push(...(items.length > 0 ? items : ['']))
+    } else if (
       (isFileFlag && (key === 'bot doc write' || (key === 'bot doc edit' && !hasSaveAsFlag))) ||
       isSaveToFlag ||
       isPictureFlag ||

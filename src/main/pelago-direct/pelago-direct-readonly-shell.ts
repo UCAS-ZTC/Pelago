@@ -48,6 +48,9 @@ function isGitConfigLook(args: readonly string[]): boolean {
   )
 }
 
+const CLOCK_CMD_ENV_RE = /%[A-Za-z_][A-Za-z0-9_]{2,}%/
+const HEX_OBJECT_ID_RE = /^[0-9a-f]{4,64}$/i
+
 const EXTERNAL_TRIGGER_SAFE_GIT_SUBCMDS = new Set(['status', 'rev-parse', 'branch', 'log'])
 
 /**
@@ -63,7 +66,7 @@ export function isStrictReadOnlyShellCommand(
     return false
   }
   if (CLOCK_READ_RE.test(trimmed)) {
-    return true
+    return !CLOCK_CMD_ENV_RE.test(trimmed)
   }
   const tokens = tokenizeStrictSingleCommand(trimmed)
   if (!tokens || tokens.length === 0) {
@@ -147,10 +150,17 @@ export function buildSafeReadOnlyGitArgv(
       // Single vetted non-sensitive `<rev>:<path>` blob spec (Git forbids pathspecs on blob specs).
       return args
     }
-    if (args.includes('--')) {
-      return [...args, ...READONLY_GIT_NEGATIVE_PATHSPECS]
+    // Peel raw hex object IDs to `^{commit}` so a raw blob SHA (e.g. from `git ls-files -s`) cannot bypass negative pathspecs.
+    const ddIdx = args.indexOf('--')
+    const peeled = args.map((arg, idx) =>
+      idx > 0 && (ddIdx === -1 || idx < ddIdx) && !arg.startsWith('-') && HEX_OBJECT_ID_RE.test(arg)
+        ? `${arg}^{commit}`
+        : arg
+    )
+    if (ddIdx !== -1) {
+      return [...peeled, ...READONLY_GIT_NEGATIVE_PATHSPECS]
     }
-    return [...args, '--', '.', ...READONLY_GIT_NEGATIVE_PATHSPECS]
+    return [...peeled, '--', '.', ...READONLY_GIT_NEGATIVE_PATHSPECS]
   }
   if (args.includes('--')) {
     return [...args, ...READONLY_GIT_NEGATIVE_PATHSPECS]

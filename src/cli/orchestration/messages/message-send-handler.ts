@@ -30,6 +30,7 @@ import { resolveCallerFilePath } from '../../arguments/caller-file-path'
 import { resolveRecipientReference } from '../../tab-reference/copied-tab-reference'
 import { isBackgroundWakeSender } from '../../../shared/orchestration/mailbox/background-wake-sender'
 import { buildSendCallOptions, resolveSendInterruptFlag } from './send-interrupt-options'
+import { formatHandoffDelegationFullLine, handoffDelegationSendFields, isHandoffDelegationSendResult, type HandoffDelegationSendFields, type HandoffDelegationSendResult } from './handoff-delegation-view'
 
 const WORKER_DONE_RETRY_MS = 120_000
 
@@ -81,6 +82,7 @@ type OrchestrationSendResult = { next?: string } & (
       }
       warnings?: SendRecipientWarning[]
     }
+  | (HandoffDelegationSendResult & { warnings?: SendRecipientWarning[] })
 )
 
 function getLifecycleGroupRecipientError(type: 'worker_done' | 'heartbeat'): string {
@@ -249,6 +251,9 @@ export const ORCHESTRATION_SEND_HANDLER: Record<string, CommandHandler> = {
           `Queued ${value.relay.messageId} for Run home (Dispatch ${value.relay.dispatchId})`
         )
       }
+      if (isHandoffDelegationSendResult(value)) {
+        return withWarnings(formatHandoffDelegationFullLine(value))
+      }
       return withWarnings(
         `Sent ${value.messages.length} message${value.messages.length === 1 ? '' : 's'} to ${value.recipients} recipient${value.recipients === 1 ? '' : 's'}`
       )
@@ -256,7 +261,7 @@ export const ORCHESTRATION_SEND_HANDLER: Record<string, CommandHandler> = {
   }
 }
 
-type SendFields = {
+type SendFields = HandoffDelegationSendFields & {
   messageId?: string
   recordedOnItem?: number
   recordedOnTask?: string
@@ -278,6 +283,9 @@ function sendFields(value: Exclude<OrchestrationSendResult, { delivery: string }
     autoReleaseAt: lifecycle && 'autoReleaseAt' in lifecycle ? lifecycle.autoReleaseAt : undefined,
     warnings: value.warnings?.length ? value.warnings.map((warning) => warning.message) : undefined,
     next: value.next
+  }
+  if (isHandoffDelegationSendResult(value)) {
+    return { ...handoffDelegationSendFields(value), ...common }
   }
   if ('message' in value) {
     return { messageId: value.message.id, ...common }

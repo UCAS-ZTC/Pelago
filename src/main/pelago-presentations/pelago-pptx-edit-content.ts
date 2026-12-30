@@ -10,6 +10,7 @@ import { OfficeInputError } from '../pelago-office-files/pelago-office-xml'
 import { OFFICE_REL_NS, resolvePartTargetPath, type PptxPackage } from './pelago-pptx-edit-package'
 import {
   buildDrawingParagraphXml,
+  buildListParagraphsXml,
   extractTxBodyTemplate,
   replaceTxBodyParagraphs
 } from './pelago-pptx-edit-text'
@@ -193,9 +194,7 @@ export function applyPptxSetBullets(
       `Change #${changeNumber} (bullets): slide ${slideNum} has no body/content placeholder for bullets. Use "replace" to edit specific text instead.`
     )
   }
-  const template = extractTxBodyTemplate(xml, target.txBody, true)
-  const items = bullets.length > 0 ? bullets : ['']
-  const newParas = items.map((item) => buildDrawingParagraphXml(item, template)).join('')
+  const newParas = buildListParagraphsXml(xml, target.txBody, bullets.length > 0 ? bullets : [''])
   pkg.writeXml(slideRef.partPath, replaceTxBodyParagraphs(xml, target.txBody, newParas))
   return `Updated slide ${slideNum} bullets (${bullets.length} item${bullets.length === 1 ? '' : 's'})`
 }

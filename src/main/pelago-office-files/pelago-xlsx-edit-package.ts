@@ -3,6 +3,7 @@ import { extractXmlAttr } from '../pelago-grounding/pelago-ooxml-xml-scan'
 import {
   isUnparsedOoxmlBinaryEntry,
   PELAGO_OOXML_MAX_COMPRESSED_BYTES,
+  PELAGO_OOXML_MAX_ENTRY_UNCOMPRESSED_BYTES,
   PELAGO_OOXML_MAX_TOTAL_UNCOMPRESSED_BYTES,
   PELAGO_OOXML_MAX_XML_TOTAL_UNCOMPRESSED_BYTES,
   type OoxmlZipReader
@@ -280,6 +281,11 @@ export function buildEditedWorkbookZip(args: {
       )
     }
     if (!isUnparsedOoxmlBinaryEntry(entry.path)) {
+      if (size > PELAGO_OOXML_MAX_ENTRY_UNCOMPRESSED_BYTES) {
+        throw new OfficeInputError(
+          `The edited workbook part "${entry.path}" exceeds the ${PELAGO_OOXML_MAX_ENTRY_UNCOMPRESSED_BYTES} byte uncompressed size limit.`
+        )
+      }
       totalXmlUncomp += size
       if (totalXmlUncomp > PELAGO_OOXML_MAX_XML_TOTAL_UNCOMPRESSED_BYTES) {
         throw new OfficeInputError(

@@ -8296,6 +8296,7 @@
       "compactionPersistFailedNotice": "整理對話沒有儲存成功，原來的對話內容都還在。",
       "waitingApprovalNotice": "這一步需要你批准：{{summary}}。",
       "modelFallback": "你選的模型 {{chosen}} 現在用不了，這個聊天先改用 {{used}}。可以在「模型路由中心」檢查它的連線。",
+      "noModelLeft": "你選的模型 {{chosen}} 已停用或沒有金鑰，也沒有別的模型能接替。請在「模型路由中心」啟用它，或給這個員工換一個模型。",
       "serviceBusyRetry": "模型服務忙碌（HTTP {{status}}），正在自動重試（{{attempt}}/{{total}}）。",
       "streamResetRetry": "模型連線在回覆之前中斷，正在自動重試（{{attempt}}/{{total}}）。",
       "waitingApprovalA2aNotice": "要把工作交給外部團隊「{{peer}}」，正在等你批准。可以在首頁處理。",

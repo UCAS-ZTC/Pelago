@@ -4645,6 +4645,7 @@
       "compactionPersistFailedNotice": "Manual compaction could not be persisted; keeping existing conversation context.",
       "waitingApprovalNotice": "This step needs your approval: {{summary}}.",
       "modelFallback": "The chosen model {{chosen}} is not available right now, so this chat uses {{used}} instead. Check it in Model Routing Center.",
+      "noModelLeft": "The chosen model {{chosen}} is switched off or has no key, and no other model can take over. Turn it on in Model Routing Center, or choose another model for this employee.",
       "serviceBusyRetry": "The model service is busy (HTTP {{status}}); trying again ({{attempt}}/{{total}}).",
       "streamResetRetry": "Model connection dropped before a reply arrived; trying again ({{attempt}}/{{total}}).",
       "waitingApprovalA2aNotice": "Waiting for your approval to give work to the outside team \"{{peer}}\". You can answer on Home.",

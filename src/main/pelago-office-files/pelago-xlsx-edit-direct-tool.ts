@@ -1,16 +1,13 @@
 // Pelago Direct executor and pre-approval preview formatter for `edit_spreadsheet` (shared with CLI `bot doc edit`).
-import { readFile, stat } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { BLOB_SNAPSHOT_MAX_BYTES } from '../bots/pelago-org/pelago-exec-snapshot-blobs'
 import { isENOENT } from '../filesystem/local-file-io/filesystem-path-containment'
-import { resolveSandboxedReadPath } from '../pelago-direct/pelago-direct-path-sandbox'
 import type {
   DirectToolExecutionOutput,
   DirectToolRunContext
 } from '../pelago-direct/pelago-direct-tool-runner'
 import { getSessionWorkspaceBridge } from '../pelago-direct/workspace-bridge/direct-workspace-bridge'
-import { PELAGO_OOXML_MAX_COMPRESSED_BYTES } from '../pelago-grounding/pelago-ooxml-zip'
-import { writeOfficeFile } from './pelago-office-file-output'
+import { readOfficeFile, writeOfficeFile } from './pelago-office-file-output'
 import { OfficeInputError } from './pelago-office-xml'
 import { editXlsxWorkbook, type XlsxEditResult } from './pelago-xlsx-editor'
 import type { XlsxFormulaReport } from './pelago-xlsx-writer'
@@ -153,16 +150,9 @@ export async function execDirectEditSpreadsheet(
       ? readEditableXlsxPath(args.save_as, 'save_as')
       : undefined
 
-  const root = bridge?.rootPath ?? ctx.launchDirectory
-  let readResolved: Awaited<ReturnType<typeof resolveSandboxedReadPath>>
+  let readResult: Awaited<ReturnType<typeof readOfficeFile>>
   try {
-    readResolved = await resolveSandboxedReadPath(root, rawPath, {
-      readonlyAllowedDirs: ctx.readonlyAllowedDirs,
-      readonlyAllowedFiles: ctx.readonlyAllowedFiles,
-      writableAllowedDirs: ctx.writableAllowedDirs,
-      subordinateHomes: ctx.subordinateHomes,
-      actsForOwner: ctx.actsForOwner
-    })
+    readResult = await readOfficeFile(ctx, rawPath)
   } catch (error) {
     if (isENOENT(error)) {
       throw new OfficeInputError(
@@ -172,25 +162,18 @@ export async function execDirectEditSpreadsheet(
     throw error
   }
 
-  const info = await stat(readResolved.targetPath)
-  if (info.size > PELAGO_OOXML_MAX_COMPRESSED_BYTES) {
-    throw new OfficeInputError(
-      `"${readResolved.displayPath}" is ${info.size} bytes; the limit for editing is ${PELAGO_OOXML_MAX_COMPRESSED_BYTES} bytes.`
-    )
-  }
-  const originalBytes = await readFile(readResolved.targetPath)
-  const result = editXlsxWorkbook(originalBytes, args.changes, {
-    label: readResolved.displayPath,
+  const result = editXlsxWorkbook(readResult.bytes, args.changes, {
+    label: readResult.displayPath,
     allowRefErrors: args.allow_ref_errors === true
   })
   const writeTarget = rawSaveAs ?? rawPath
   const saved = await writeOfficeFile(ctx, writeTarget, result.bytes)
   const noUndoNote =
-    rawSaveAs === undefined && originalBytes.byteLength > BLOB_SNAPSHOT_MAX_BYTES
+    rawSaveAs === undefined && readResult.bytes.byteLength > BLOB_SNAPSHOT_MAX_BYTES
       ? '\nNote: This file is too large to back up; changing it cannot be undone.'
       : ''
   return {
-    text: formatEditReport(saved.displayPath, Boolean(rawSaveAs), readResolved.displayPath, result) + noUndoNote,
+    text: formatEditReport(saved.displayPath, Boolean(rawSaveAs), readResult.displayPath, result) + noUndoNote,
     isError: false
   }
 }

@@ -444,8 +444,12 @@ describe('P1-1 Shared Deliverable Zones, Cross-Bot Artifact Access & Lossless Ha
         assistantText: longAutoB
       })
 
-      expect(sentPrompts).toHaveLength(1)
-      const batchPrompt = sentPrompts[0]!
+      expect(sentPrompts).toHaveLength(2)
+      expect(sentPrompts[0]).toContain('Batch Interim Review')
+      expect(sentPrompts[0]).toContain('MID_MARKER')
+      expect(sentPrompts[0]).not.toContain('sk-ultra-secret-token-777')
+      const batchPrompt = sentPrompts[1]!
+      expect(batchPrompt).toContain('Batch Complete')
       // Well past the old 600-char cliff!
       expect(batchPrompt).toContain('MID_MARKER')
       expect(batchPrompt).not.toContain('sk-ultra-secret-token-777')

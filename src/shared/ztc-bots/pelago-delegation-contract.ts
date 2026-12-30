@@ -44,6 +44,20 @@ export const PELAGO_TERMINAL_DELEGATION_STATUSES: readonly PelagoDelegationStatu
 export const PELAGO_DELEGATION_NOTIFY_POLICIES = ['each', 'batch_all', 'fail_fast_cancel'] as const
 export type PelagoDelegationNotifyPolicy = (typeof PELAGO_DELEGATION_NOTIFY_POLICIES)[number]
 
+export const PELAGO_DELEGATION_MAX_SHARED_FILES = 5
+export const PELAGO_DELEGATION_MAX_SHARED_FILE_BYTES = 20 * 1024 * 1024
+
+export type PelagoDelegationSharedFile = {
+  /** Collision-safe filename stored inside `<assigneeHome>/received/<delegationId>/`. */
+  name: string
+  /** Absolute path to the copied file inside the assignee's workspace. */
+  path: string
+  /** Byte size of the copied regular file. */
+  sizeBytes: number
+  /** Original basename from the issuer when renamed on collision. */
+  sourceName?: string
+}
+
 /** The task ran on the employee's own program and model; nothing chose another one. */
 export const MAIN_AGENT_ROUTING_SOURCE = 'main-agent'
 
@@ -120,6 +134,9 @@ export type PelagoDelegationRecord = {
   batchNotifiedAt?: number | null
   revisionStartedAt?: number | null
   reviewWatch?: PelagoDelegationReviewWatchState | null
+  sharedFiles?: PelagoDelegationSharedFile[]
+  sharedFilesCleanedAt?: number | null
+  interimNotifiedRevision?: number | null
 }
 
 export const PelagoDelegationDispatchParams = lazyZodSchema(() =>
@@ -144,6 +161,17 @@ export const PelagoDelegationDispatchParams = lazyZodSchema(() =>
       tier: z.enum(PELAGO_ROUTABLE_TIERS).optional(),
       specialty: z.enum(PELAGO_MODEL_SPECIALTIES).optional(),
       taskKind: z.enum(['delegation_code', 'delegation_general']).optional(),
+      sharedFiles: z
+        .array(
+          z
+            .string()
+            .trim()
+            .min(1)
+            .max(512)
+            .refine((p) => !/[\0\r\n]/.test(p), 'Shared file path cannot contain control characters.')
+        )
+        .max(PELAGO_DELEGATION_MAX_SHARED_FILES)
+        .optional(),
       ...pelagoBotCallerFields()
     })
     .refine(
@@ -169,6 +197,7 @@ export const PelagoDelegationReportParams = lazyZodSchema(() =>
       )
       .max(20)
       .optional(),
+    checks: z.array(z.string().max(4_000)).max(50).optional(),
     ...pelagoBotCallerFields()
   })
 )
@@ -216,6 +245,7 @@ export const PelagoDelegationActionParams = lazyZodSchema(() =>
       batchId: z.string().trim().min(1).max(64).optional(),
       action: z.enum(['accept', 'reject', 'cancel']),
       feedback: z.string().trim().max(8_000).optional(),
+      note: z.string().trim().max(1_000).optional(),
       ...pelagoBotCallerFields()
     })
     .refine(

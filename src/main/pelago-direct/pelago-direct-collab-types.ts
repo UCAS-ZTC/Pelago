@@ -59,6 +59,8 @@ export type PelagoDirectCollabServices = {
       specialty?: PelagoModelSpecialty
       taskKind?: 'delegation_code' | 'delegation_general'
       timeoutMinutes?: number
+      sharedFiles?: string[]
+      readonlyAllowedFiles?: readonly string[]
     }
   ) => Promise<Record<string, unknown>>
   reportDelegation: (
@@ -67,6 +69,7 @@ export type PelagoDirectCollabServices = {
       delegationId?: string
       summary: string
       deliverablePaths?: string[]
+      checks?: string[]
       artifactIds?: string[]
     }
   ) => Promise<Record<string, unknown>>
@@ -85,6 +88,7 @@ export type PelagoDirectCollabServices = {
       batchId?: string
       action: 'accept' | 'reject' | 'cancel'
       feedback?: string
+      note?: string
     }
   ) => Promise<Record<string, unknown>>
   /** A manager answers an employee's request that waits for them. */

@@ -98,6 +98,7 @@ export function createPelagoOrgLifecycle(deps: {
     if (hasSweepable && !deps.isDisposed()) {
       armStallWatchdog()
     }
+    void deps.supervisor.sweepExpiredSharedFiles().catch(() => 0)
   }
 
   const reconcileOnStartup = (): Promise<void> => {

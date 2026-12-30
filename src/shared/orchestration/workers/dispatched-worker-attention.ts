@@ -30,14 +30,27 @@ export function isCoordinatorOnlyNews(
 const DELEGATION_HEADER_RE =
   /^\[Pelago (?:Directive|Rework Request|auto-escalation|Approval Request)\b([^\]]*)/i
 const DELEGATION_ORIGIN_RE = /\bFrom:\s*(\S[^\]]*)$/i
+/** Interim batch reviews are never a final owner delivery, even for a top-level manager. */
+const BATCH_INTERIM_REVIEW_HEADER_RE = /^\[Pelago Batch Interim Review\b/i
+/** Superior wakes tagged `Internal` belong to a manager who itself reports to another bot. */
+const INTERNAL_SUPERIOR_WAKE_HEADER_RE =
+  /^\[Pelago (?:Delegation (?:REPORTED|AUTO_CAPTURED|FAILED|STALLED|ESCALATED)|Auto-Captured Report|Corrected Report|Late Batch Recovery|Review Reminder|Review Escalation|Batch Complete|Batch Fail-Fast Aborted|Escalation)\b[^\]\r\n]*\u00b7\s*Internal\b/i
 
 /**
- * True when a chat prompt is a delegation turn a superior bot sent, or an employee's request to its manager,
- * so its end is that bot's news.
- * Work the person asked for is not, and neither is a header that names no sender.
+ * True when a chat prompt is a delegation turn a superior bot sent, an employee's request to its manager,
+ * an interim batch review before the batch is ready, or an internal wake to a mid-level manager,
+ * so its end is not new owner-facing news.
+ * Work the person asked for (and a top-level manager's final batch/report delivery) is not.
  */
 export function isSuperiorDelegationPrompt(prompt: string | null | undefined): boolean {
-  const header = DELEGATION_HEADER_RE.exec(prompt?.trimStart() ?? '')?.[1]
+  const trimmed = prompt?.trimStart() ?? ''
+  if (
+    BATCH_INTERIM_REVIEW_HEADER_RE.test(trimmed) ||
+    INTERNAL_SUPERIOR_WAKE_HEADER_RE.test(trimmed)
+  ) {
+    return true
+  }
+  const header = DELEGATION_HEADER_RE.exec(trimmed)?.[1]
   const origin = header ? DELEGATION_ORIGIN_RE.exec(header)?.[1]?.trim() : undefined
   return origin !== undefined && origin !== PELAGO_OWNER_ORIGIN_LABEL
 }

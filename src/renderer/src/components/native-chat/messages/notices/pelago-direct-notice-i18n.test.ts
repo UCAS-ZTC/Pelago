@@ -419,6 +419,17 @@ describe('model stand-in notice', () => {
       '你选的模型 mine/big 现在用不了，这个聊天先改用 other/group/small。可以在「模型路由中心」检查它的连接。'
     )
   })
+
+  it('says that no model is left in the chat language', () => {
+    expect(
+      localizePelagoDirectTurnNotice(
+        'The chosen model mine/big is switched off or has no key, and no other model can take over.',
+        makeTranslator(zhOverlay) as never
+      )
+    ).toBe(
+      '你选的模型 mine/big 已停用或没有密钥，也没有别的模型能接替。请在「模型路由中心」启用它，或给这个员工换一个模型。'
+    )
+  })
 })
 
 describe('dropped connection retry notice', () => {

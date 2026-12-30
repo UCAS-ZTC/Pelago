@@ -109,44 +109,112 @@ function collectBindings(tokens: readonly PyTok[], defined: Set<string>): boolea
   return depth === 0
 }
 
-function checkPy(src: string, defined: Set<string>, pows: { n: number }, depth: number): boolean {
+function isSeqLiteralStart(tok: PyTok | undefined): boolean {
+  return tok?.kind === 'str' || tok?.kind === 'fstr' || tok?.value === '[' || tok?.value === ']'
+}
+
+function checkPy(src: string, defined: Set<string>, pows: { n: number; seqMul: number }, depth: number): boolean {
   if (depth > 16) { return false }
   const tokens = lexPy(src)
   if (!tokens || tokens.length === 0 || !collectBindings(tokens, defined)) { return false }
+  const seqVars = new Set<string>()
   const stack: string[] = []
+  const parenSeqStack: boolean[] = []
+  let lastClosedParenWasSeq = false
   for (let i = 0; i < tokens.length; i += 1) {
     const tok = tokens[i]!
+    const prev = tokens[i - 1]
+    const next = tokens[i + 1]
+    if (stack.at(-1) === 'range') {
+      const okInRange =
+        (tok.kind === 'num' && Number(tok.value) <= PY_MAX_RANGE) ||
+        (tok.kind === 'op' && (tok.value === ',' || tok.value === ')' || ((tok.value === '-' || tok.value === '+') && next?.kind === 'num')))
+      if (!okInRange) { return false }
+    }
+    if (parenSeqStack.length > 0 && (tok.kind === 'str' || tok.kind === 'fstr' || tok.value === ',' || tok.value === '[')) {
+      parenSeqStack[parenSeqStack.length - 1] = true
+    }
     if (tok.kind === 'op') {
       // Shifting a number far to the left fills the memory at once.
-      if (tok.value === '<' && tokens[i + 1]?.value === '<') { return false }
-      if (tok.value === '(') { stack.push(['print', 'range'].includes(tokens[i - 1]?.value ?? '') ? tokens[i - 1]!.value : '(') }
-      else if (tok.value === '[' || tok.value === '{') { stack.push(tok.value) }
-      else if (Object.hasOwn(PY_CLOSE, tok.value)) {
+      if (tok.value === '<' && next?.value === '<') { return false }
+      if (tok.value === '=' && prev?.kind === 'ident') {
+        for (let j = i + 1; j < tokens.length; j += 1) {
+          const rhs = tokens[j]!
+          if (rhs.kind === 'nl' || rhs.value === ';') { break }
+          if (
+            rhs.kind === 'str' ||
+            rhs.kind === 'fstr' ||
+            rhs.value === '[' ||
+            rhs.value === ',' ||
+            (rhs.kind === 'ident' && (seqVars.has(rhs.value) || rhs.value === 'list' || rhs.value === 'tuple' || rhs.value === 'str'))
+          ) {
+            seqVars.add(prev.value)
+            break
+          }
+        }
+      }
+      if (tok.value === '*') {
+        const leftSeq =
+          isSeqLiteralStart(prev) ||
+          (prev?.kind === 'ident' && seqVars.has(prev.value)) ||
+          (prev?.value === ')' && lastClosedParenWasSeq)
+        const rightSeq =
+          isSeqLiteralStart(next) ||
+          (next?.kind === 'ident' && seqVars.has(next.value)) ||
+          next?.value === '('
+        if (leftSeq || (rightSeq && next?.value !== '(')) {
+          const countTok = leftSeq ? next : prev
+          if ((pows.seqMul += 1) > 1 || countTok?.kind !== 'num' || Number(countTok.value) > 200) {
+            return false
+          }
+        }
+      }
+      if (tok.value === '(') {
+        stack.push(['print', 'range'].includes(prev?.value ?? '') ? prev!.value : '(')
+        parenSeqStack.push(false)
+        lastClosedParenWasSeq = false
+      } else if (tok.value === '[' || tok.value === '{') {
+        stack.push(tok.value)
+        lastClosedParenWasSeq = false
+      } else if (Object.hasOwn(PY_CLOSE, tok.value)) {
         const open = stack.pop()
         if (!open || (open !== PY_CLOSE[tok.value] && !(tok.value === ')' && (open === 'print' || open === 'range')))) { return false }
+        lastClosedParenWasSeq = tok.value === ')' ? Boolean(parenSeqStack.pop()) : false
       } else if (tok.value === '**') {
-        const j = i + (tokens[i + 1]?.value === '+' || tokens[i + 1]?.value === '-' ? 2 : 1)
+        const j = i + (next?.value === '+' || next?.value === '-' ? 2 : 1)
         const exp = tokens[j]
         if ((pows.n += 1) > 2 || exp?.kind !== 'num' || Number(exp.value) > 64 || tokens[j + 1]?.value === '**') { return false }
+        lastClosedParenWasSeq = false
       } else if (tok.value === '.') {
         const attr = tokens[++i]
         if (attr?.kind !== 'ident' || !(PY_ATTRS.has(attr.value) || PY_MODULE_ATTRS.has(attr.value))) { return false }
+        lastClosedParenWasSeq = false
+      } else {
+        lastClosedParenWasSeq = false
       }
     } else if (tok.kind === 'fstr') {
+      lastClosedParenWasSeq = false
       const exprs = extractFStringExprs(tok.value)
       if (!exprs || !exprs.every((e) => checkPy(e, new Set(defined), pows, depth + 1))) { return false }
     } else if (tok.kind === 'num') {
+      lastClosedParenWasSeq = false
       if (stack.at(-1) === 'range' && Number(tok.value) > PY_MAX_RANGE) { return false }
     } else if (tok.kind === 'ident') {
-      if (stack.length > 0 && tokens[i + 1]?.value === '=') {
-        if (stack.at(-1) === 'print' && tok.value === 'file') { return false }
+      lastClosedParenWasSeq = false
+      if (stack.length > 0 && next?.value === '=') {
+        if (tok.value === 'file') { return false }
       } else if (!PY_BUILTINS.has(tok.value) && !defined.has(tok.value)) { return false }
+    } else {
+      lastClosedParenWasSeq = false
     }
   }
   return stack.length === 0
 }
 
-function isShadowed(folder: string | undefined): boolean {
+function isShadowed(folder: string | undefined, extraShadowNames?: readonly string[]): boolean {
+  if (extraShadowNames?.some((name) => SHADOW_RE.test(name))) {
+    return true
+  }
   try {
     return folder === undefined || readdirSync(folder).some((name) => SHADOW_RE.test(name))
   } catch {
@@ -177,13 +245,23 @@ function takeImports(source: string, defined: Set<string>): { code: string; hasI
   return { code, hasImport }
 }
 
+const CMD_ENV_EXPANSION_RE = /%[A-Za-z_][A-Za-z0-9_]*%|![A-Za-z_][A-Za-z0-9_]*!/
+
 /** `folder` is where the command runs; without it nothing may be imported. */
-export function isPurePythonCalculation(source: string, folder?: string): boolean {
+export function isPurePythonCalculation(
+  source: string,
+  folder?: string,
+  extraShadowNames?: readonly string[]
+): boolean {
   const defined = new Set<string>()
   const taken = takeImports(source, defined)
-  if (!taken || (taken.hasImport && isShadowed(folder))) {
+  if (!taken || (taken.hasImport && isShadowed(folder, extraShadowNames))) {
     return false
   }
-  // A `python.bat` hands its words to cmd.exe once more, which reads these as the end of the command.
-  return !/[&|^]/.test(source) && checkPy(taken.code, defined, { n: 0 }, 0)
+  // A `python.bat` hands its words to cmd.exe once more, which reads these as command separators or env vars.
+  return (
+    !/[&|^]/.test(source) &&
+    !CMD_ENV_EXPANSION_RE.test(source) &&
+    checkPy(taken.code, defined, { n: 0, seqMul: 0 }, 0)
+  )
 }

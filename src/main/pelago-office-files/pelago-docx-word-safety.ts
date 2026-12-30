@@ -1,7 +1,11 @@
 // Pre-open security inspector for Word (.docx) packages before handing a temp copy to local Microsoft Word.
 import { isEncryptedOle2OfficeBuffer } from '../pelago-grounding/pelago-document-source-constants'
-import { decodeXmlEntities, scanXmlElements } from '../pelago-grounding/pelago-ooxml-xml-scan'
+import { scanXmlElements } from '../pelago-grounding/pelago-ooxml-xml-scan'
 import { openOoxmlZipArchive, type OoxmlZipReader } from '../pelago-grounding/pelago-ooxml-zip'
+import {
+  extractAttrCaseInsensitive,
+  inspectXmlPartForActiveContent
+} from './pelago-docx-word-safety-xml'
 
 export type DocxWordSafetyCategory =
   | 'encrypted'
@@ -20,37 +24,20 @@ const ALLOWED_EXTERNAL_HYPERLINK_TYPES = new Set([
 ])
 
 const SAFE_EXTERNAL_HYPERLINK_SCHEME_RE = /^(?:https?:\/\/|mailto:|#)/i
+const NON_LOCAL_TARGET_RE = /^(?:[a-z][a-z0-9+.-]*:|\/\/|\\\\)/i
 const MACRO_ENTRY_RE = /(?:^|\/)(?:vba(?:project|data|projectsignature)\.|macros\/)/i
 const ACTIVEX_ENTRY_RE = /(?:^|\/)activex\//i
+const WEBEXT_ENTRY_RE = /(?:^|\/)webextensions\//i
 const UNSAFE_EMBEDDING_ENTRY_RE =
   /(?:^|\/)embeddings\/.+\.(?:bin|exe|scr|bat|cmd|ps1|vbs|js|hta|msi|dll|ocx|docm|xlsm|pptm|dotm)$/i
 const ENCRYPTED_ENTRY_RE = /^(?:encryptedpackage|encryptioninfo|dataspaces\/)/i
 const RELS_ENTRY_RE = /\.rels$/i
-const XML_PART_SCAN_RE = /^word\/(?:document|header\d+|footer\d+|footnotes|endnotes)\.xml$/i
+const XML_ENTRY_RE = /\.xml$/i
 const CONTENT_TYPES_MACRO_RE = /(?:macroenabled|vbaproject|vbadata)/i
-const CONTENT_TYPES_ACTIVE_RE = /(?:activex|oleobject)/i
-const DANGEROUS_FIELD_INSTR_RE =
-  /^\s*(?:dde|ddeauto|includetext|includepicture|link|import|rd)(?:\s|$|")/i
+const CONTENT_TYPES_ACTIVE_RE = /(?:activex|oleobject|webextension)/i
 
 const CONTENT_TYPE_TAGS = new Set(['Default', 'Override'])
 const REL_TAGS = new Set(['Relationship'])
-const BODY_SAFETY_TAGS = new Set(['altChunk', 'OLEObject', 'control', 'p', 'fldSimple'])
-const PARA_FIELD_TAGS = new Set(['fldChar', 'instrText', 'fldSimple', 'altChunk', 'OLEObject', 'control'])
-const SETTINGS_SAFETY_TAGS = new Set(['attachedTemplate', 'mailMerge'])
-
-function extractAttrCaseInsensitive(attrs: string, targetName: string): string | null {
-  const want = targetName.toLowerCase()
-  const re = /([A-Za-z_][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g
-  let match: RegExpExecArray | null
-  while ((match = re.exec(attrs)) !== null) {
-    const rawName = match[1]!
-    const local = rawName.includes(':') ? rawName.slice(rawName.lastIndexOf(':') + 1) : rawName
-    if (rawName.toLowerCase() === want || local.toLowerCase() === want) {
-      return decodeXmlEntities(match[2] ?? match[3] ?? '')
-    }
-  }
-  return null
-}
 
 function shortRelationshipKind(typeUri: string): string {
   const slash = typeUri.lastIndexOf('/')
@@ -64,14 +51,20 @@ function inspectContentTypes(zip: OoxmlZipReader): DocxWordSafetyResult {
     return { safe: false, category: 'invalid', reason: 'the package is missing [Content_Types].xml' }
   }
   let failure: DocxWordSafetyResult | null = null
+  let seen = 0
   scanXmlElements(xml, CONTENT_TYPE_TAGS, (el) => {
+    seen += 1
+    if (seen >= 200_000) {
+      failure = { safe: false, category: 'invalid', reason: '[Content_Types].xml exceeds safe element limit' }
+      return false
+    }
     const ct = extractAttrCaseInsensitive(el.attrs, 'ContentType') ?? ''
     if (CONTENT_TYPES_MACRO_RE.test(ct)) {
       failure = { safe: false, category: 'macro', reason: 'it contains macros or macro-enabled content' }
       return false
     }
     if (CONTENT_TYPES_ACTIVE_RE.test(ct)) {
-      failure = { safe: false, category: 'embedded_active', reason: 'it contains ActiveX or embedded OLE objects' }
+      failure = { safe: false, category: 'embedded_active', reason: 'it contains ActiveX, OLE, or Web Add-in content' }
       return false
     }
     return true
@@ -89,19 +82,33 @@ function inspectRelationships(zip: OoxmlZipReader, entries: readonly string[]): 
       return { safe: false, category: 'invalid', reason: `relationship file "${entry}" could not be read` }
     }
     let failure: DocxWordSafetyResult | null = null
+    let seen = 0
     scanXmlElements(xml, REL_TAGS, (el) => {
+      seen += 1
+      if (seen >= 200_000) {
+        failure = { safe: false, category: 'invalid', reason: `relationship file "${entry}" exceeds safe element limit` }
+        return false
+      }
       const typeRaw = (extractAttrCaseInsensitive(el.attrs, 'Type') ?? '').trim()
       const typeLower = typeRaw.toLowerCase()
       const targetMode = (extractAttrCaseInsensitive(el.attrs, 'TargetMode') ?? '').trim().toLowerCase()
       const target = (extractAttrCaseInsensitive(el.attrs, 'Target') ?? '').trim()
       const kind = shortRelationshipKind(typeRaw)
 
-      if (typeLower.endsWith('/vbaproject') || typeLower.endsWith('/vbadata')) {
+      if (
+        typeLower.endsWith('/vbaproject') ||
+        typeLower.endsWith('/vbadata') ||
+        typeLower.endsWith('/vbaprojectsignature')
+      ) {
         failure = { safe: false, category: 'macro', reason: 'it contains macros' }
         return false
       }
       if (typeLower.endsWith('/activex') || typeLower.endsWith('/control')) {
         failure = { safe: false, category: 'embedded_active', reason: 'it contains an ActiveX control' }
+        return false
+      }
+      if (typeLower.endsWith('/webextension') || typeLower.endsWith('/taskpanes')) {
+        failure = { safe: false, category: 'embedded_active', reason: 'it contains an Office Web Add-in' }
         return false
       }
       if (typeLower.endsWith('/oleobject')) {
@@ -116,12 +123,17 @@ function inspectRelationships(zip: OoxmlZipReader, entries: readonly string[]): 
         failure = { safe: false, category: 'external_rel', reason: 'it references an external or attached template' }
         return false
       }
-      if (typeLower.endsWith('/subdocument') || typeLower.endsWith('/frame') || typeLower.endsWith('/externallink')) {
+      if (
+        typeLower.endsWith('/subdocument') ||
+        typeLower.endsWith('/frame') ||
+        typeLower.endsWith('/externallink') ||
+        typeLower.endsWith('/mailmergesource')
+      ) {
         failure = { safe: false, category: 'external_rel', reason: `it links to external content (${kind})` }
         return false
       }
-      if (targetMode === 'external') {
-        if (!ALLOWED_EXTERNAL_HYPERLINK_TYPES.has(typeLower)) {
+      if (targetMode === 'external' || NON_LOCAL_TARGET_RE.test(target)) {
+        if (!ALLOWED_EXTERNAL_HYPERLINK_TYPES.has(typeLower) || targetMode !== 'external') {
           failure = { safe: false, category: 'external_rel', reason: `it links to external content (${kind})` }
           return false
         }
@@ -141,102 +153,6 @@ function inspectRelationships(zip: OoxmlZipReader, entries: readonly string[]): 
     }
   }
   return { safe: true }
-}
-
-function inspectXmlPartForActiveContent(xml: string): DocxWordSafetyResult {
-  let failure: DocxWordSafetyResult | null = null
-  const checkFieldInstruction = (instr: string): boolean => {
-    if (DANGEROUS_FIELD_INSTR_RE.test(instr)) {
-      failure = {
-        safe: false,
-        category: 'external_rel',
-        reason: 'it contains an external or dynamic field code (DDE/INCLUDE/LINK)'
-      }
-      return false
-    }
-    return true
-  }
-
-  scanXmlElements(xml, BODY_SAFETY_TAGS, (el) => {
-    if (el.localName === 'altChunk') {
-      failure = { safe: false, category: 'embedded_active', reason: 'it contains an altChunk content block' }
-      return false
-    }
-    if (el.localName === 'OLEObject') {
-      failure = { safe: false, category: 'embedded_active', reason: 'it contains an embedded OLE object' }
-      return false
-    }
-    if (el.localName === 'control') {
-      failure = { safe: false, category: 'embedded_active', reason: 'it contains an ActiveX control' }
-      return false
-    }
-    if (el.localName === 'fldSimple') {
-      const instr = extractAttrCaseInsensitive(el.attrs, 'instr') ?? ''
-      return checkFieldInstruction(instr)
-    }
-    if (el.localName === 'p' && el.inner) {
-      let fieldBuf = ''
-      scanXmlElements(el.inner, PARA_FIELD_TAGS, (child) => {
-        if (child.localName === 'altChunk') {
-          failure = { safe: false, category: 'embedded_active', reason: 'it contains an altChunk content block' }
-          return false
-        }
-        if (child.localName === 'OLEObject') {
-          failure = { safe: false, category: 'embedded_active', reason: 'it contains an embedded OLE object' }
-          return false
-        }
-        if (child.localName === 'control') {
-          failure = { safe: false, category: 'embedded_active', reason: 'it contains an ActiveX control' }
-          return false
-        }
-        if (child.localName === 'fldSimple') {
-          return checkFieldInstruction(extractAttrCaseInsensitive(child.attrs, 'instr') ?? '')
-        }
-        if (child.localName === 'fldChar') {
-          const kind = (extractAttrCaseInsensitive(child.attrs, 'fldCharType') ?? '').toLowerCase()
-          if (kind === 'begin') {
-            fieldBuf = ''
-          } else if (kind === 'separate' || kind === 'end') {
-            if (fieldBuf && !checkFieldInstruction(fieldBuf)) {
-              return false
-            }
-            fieldBuf = ''
-          }
-        } else if (child.localName === 'instrText' && child.inner) {
-          fieldBuf += decodeXmlEntities(child.inner)
-        }
-        return true
-      })
-      if (!failure && fieldBuf) {
-        checkFieldInstruction(fieldBuf)
-      }
-      if (failure) {
-        return false
-      }
-    }
-    return true
-  })
-  return failure ?? { safe: true }
-}
-
-function inspectSettingsXml(zip: OoxmlZipReader): DocxWordSafetyResult {
-  const xml = zip.readXmlEntry('word/settings.xml')
-  if (!xml) {
-    return { safe: true }
-  }
-  let failure: DocxWordSafetyResult | null = null
-  scanXmlElements(xml, SETTINGS_SAFETY_TAGS, (el) => {
-    if (el.localName === 'attachedTemplate') {
-      failure = { safe: false, category: 'external_rel', reason: 'it references an attached template' }
-      return false
-    }
-    if (el.localName === 'mailMerge') {
-      failure = { safe: false, category: 'external_rel', reason: 'it contains a mail-merge external data source' }
-      return false
-    }
-    return true
-  })
-  return failure ?? { safe: true }
 }
 
 /** Fail-closed security check before handing a `.docx` copy to local Word for pagination. */
@@ -275,6 +191,9 @@ export function inspectDocxForWordOpen(
     if (ACTIVEX_ENTRY_RE.test(entry)) {
       return { safe: false, category: 'embedded_active', reason: 'it contains an ActiveX control' }
     }
+    if (WEBEXT_ENTRY_RE.test(entry)) {
+      return { safe: false, category: 'embedded_active', reason: 'it contains an Office Web Add-in' }
+    }
     if (UNSAFE_EMBEDDING_ENTRY_RE.test(entry)) {
       return { safe: false, category: 'embedded_active', reason: 'it contains an embedded OLE/binary object' }
     }
@@ -289,20 +208,18 @@ export function inspectDocxForWordOpen(
     if (!relCheck.safe) {
       return relCheck
     }
-    const settingsCheck = inspectSettingsXml(zip)
-    if (!settingsCheck.safe) {
-      return settingsCheck
-    }
+    // Inspect EVERY XML entry in the package (closes custom officeDocument parts, comments.xml, custom settings, and XXE in styles.xml).
     for (const entry of entries) {
-      if (!XML_PART_SCAN_RE.test(entry)) {
+      if (!XML_ENTRY_RE.test(entry) || entry.toLowerCase() === '[content_types].xml') {
         continue
       }
       const xml = zip.readXmlEntry(entry)
-      if (xml) {
-        const xmlCheck = inspectXmlPartForActiveContent(xml)
-        if (!xmlCheck.safe) {
-          return xmlCheck
-        }
+      if (xml === null) {
+        return { safe: false, category: 'invalid', reason: `XML part "${entry}" could not be read` }
+      }
+      const xmlCheck = inspectXmlPartForActiveContent(xml)
+      if (!xmlCheck.safe) {
+        return xmlCheck
       }
     }
   } catch (error) {

@@ -189,7 +189,7 @@ describe('PelagoDelegationSupervisor (zero-token event-driven supervision)', () 
     }
   })
 
-  it('supports Fan-Out / Fan-In batch_all barrier (0 premature wakes) AND Fail-Fast on crash', async () => {
+  it('supports Fan-Out / Fan-In batch_all interim review + completion barrier AND Fail-Fast on crash', async () => {
     const chief = makeBot('chief', 'Chief', { role: 'chief', managerBotId: null })
     const fe = makeBot('fe', 'Frontend', { role: 'member', managerBotId: 'chief' })
     const be = makeBot('be', 'Backend', { role: 'member', managerBotId: 'chief' })
@@ -212,26 +212,31 @@ describe('PelagoDelegationSupervisor (zero-token event-driven supervision)', () 
         notifyPolicy: 'batch_all'
       })
 
-      // First subordinate finishes -> 0 tokens spent waking Chief yet!
+      // First subordinate finishes -> wakes Chief for interim review without firing Batch Complete yet!
       await h.supervisor.report({
         callerBot: fe,
         delegationId: d1.delegationId,
         summary: 'FE ready'
       })
-      expect(h.woken).toHaveLength(0)
+      expect(h.woken).toHaveLength(1)
+      expect(h.woken[0]?.botId).toBe('chief')
+      expect(h.woken[0]?.prompt).toContain('Batch Interim Review')
+      expect(h.woken[0]?.prompt).toContain('1 of 2')
+      expect(h.woken[0]?.prompt).toContain('Backend')
+      expect(h.woken[0]?.prompt).toContain('FE ready')
 
-      // Second subordinate finishes silently -> barrier opens and wakes Chief ONCE with both results!
+      // Second subordinate finishes silently -> barrier opens and wakes Chief with Batch Complete!
       await h.supervisor.onSubordinateTurnFinished({
         botId: 'be',
         sessionId: d2.assigneeSessionId!,
         outcome: 'success',
         assistantText: 'BE API ready'
       })
-      expect(h.woken).toHaveLength(1)
-      expect(h.woken[0]?.botId).toBe('chief')
-      expect(h.woken[0]?.prompt).toContain('Batch Complete')
-      expect(h.woken[0]?.prompt).toContain('FE ready')
-      expect(h.woken[0]?.prompt).toContain('BE API ready')
+      expect(h.woken).toHaveLength(2)
+      expect(h.woken[1]?.botId).toBe('chief')
+      expect(h.woken[1]?.prompt).toContain('Batch Complete')
+      expect(h.woken[1]?.prompt).toContain('FE ready')
+      expect(h.woken[1]?.prompt).toContain('BE API ready')
 
       // Now verify Fail-Fast on crash even in batch_all mode
       const d3 = await h.supervisor.dispatch({
@@ -256,9 +261,9 @@ describe('PelagoDelegationSupervisor (zero-token event-driven supervision)', () 
         outcome: 'error',
         assistantText: 'Model rate limit exceeded'
       })
-      expect(h.woken).toHaveLength(2)
-      expect(h.woken[1]?.prompt).toContain('FAILED')
-      expect(h.woken[1]?.prompt).toContain('Model rate limit exceeded')
+      expect(h.woken).toHaveLength(3)
+      expect(h.woken[2]?.prompt).toContain('FAILED')
+      expect(h.woken[2]?.prompt).toContain('Model rate limit exceeded')
     } finally {
       h.store.dispose()
     }
@@ -369,23 +374,25 @@ describe('PelagoDelegationSupervisor (zero-token event-driven supervision)', () 
       const stalled = await h.supervisor.sweepStalledDelegations()
       expect(stalled.some((item) => item.delegationId === d1.delegationId)).toBe(false)
 
-      // 3. Batch barrier fires cleanly even when last active sibling is canceled!
+      // 3. Interim review wakes on first report; batch barrier fires cleanly when last active sibling is canceled!
       const wokenBefore = h.woken.length
       await h.supervisor.report({
         callerBot: fe,
         delegationId: c1.delegationId,
         summary: 'FE finished'
       })
-      expect(h.woken.length).toBe(wokenBefore)
+      expect(h.woken.length).toBe(wokenBefore + 1)
+      expect(h.woken.at(-1)?.prompt).toContain('Batch Interim Review')
       await h.supervisor.actOnDelegation({
         callerBot: lead,
         delegationId: c2.delegationId,
         action: 'cancel',
         feedback: 'No longer needed'
       })
-      expect(h.woken.length).toBe(wokenBefore + 1)
+      expect(h.woken.length).toBe(wokenBefore + 2)
       expect(h.woken.at(-1)?.botId).toBe('lead')
       expect(h.woken.at(-1)?.sessionId).toBe(d1.assigneeSessionId)
+      expect(h.woken.at(-1)?.prompt).toContain('Batch Complete')
       expect(h.woken.at(-1)?.prompt).toContain('FE finished')
 
       // 4. Steered/superseded turn does NOT fail active delegation; real finish auto-harvests!
@@ -585,8 +592,10 @@ describe('PelagoDelegationSupervisor (zero-token event-driven supervision)', () 
         delegationId: d1.delegationId,
         summary: 'Part 1 done'
       })
-      // Still only 1/2 rows in batch -> MUST NOT fire batch barrier yet!
-      expect(h.woken).toHaveLength(0)
+      // Still only 1/2 rows in batch -> sends interim review, MUST NOT fire Batch Complete yet!
+      expect(h.woken).toHaveLength(1)
+      expect(h.woken[0]?.prompt).toContain('Batch Interim Review')
+      expect(h.woken[0]?.prompt).toContain('1 of 2')
 
       // Dispatch sibling #2, then let it stall so batch barrier fires with 1 submitted + 1 stalled.
       const d2 = await h.supervisor.dispatch({
@@ -604,8 +613,8 @@ describe('PelagoDelegationSupervisor (zero-token event-driven supervision)', () 
       const stalled = await h.supervisor.sweepStalledDelegations()
       expect(stalled).toHaveLength(1)
       expect(stalled[0]?.delegationId).toBe(d2.delegationId)
-      expect(h.woken).toHaveLength(1)
-      expect(h.woken[0]?.prompt).toContain('Batch Complete')
+      expect(h.woken).toHaveLength(2)
+      expect(h.woken[1]?.prompt).toContain('Batch Complete')
 
       // 2. Now the stalled sibling recovers and submits its real deliverable AFTER batch already fired!
       const recovered = await h.supervisor.report({
@@ -615,10 +624,10 @@ describe('PelagoDelegationSupervisor (zero-token event-driven supervision)', () 
       })
       expect(recovered.status).toBe('submitted')
       // Manager MUST receive a late-recovery supplement wake instead of silently losing the deliverable!
-      expect(h.woken).toHaveLength(2)
-      expect(h.woken[1]?.botId).toBe('chief')
-      expect(h.woken[1]?.prompt).toContain('Late Batch Recovery')
-      expect(h.woken[1]?.prompt).toContain('Recovered Part 2 deliverable with schema migration SQL')
+      expect(h.woken).toHaveLength(3)
+      expect(h.woken[2]?.botId).toBe('chief')
+      expect(h.woken[2]?.prompt).toContain('Late Batch Recovery')
+      expect(h.woken[2]?.prompt).toContain('Recovered Part 2 deliverable with schema migration SQL')
     } finally {
       h.store.dispose()
     }
