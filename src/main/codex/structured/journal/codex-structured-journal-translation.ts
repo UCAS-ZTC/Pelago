@@ -14,6 +14,7 @@ import {
   restoreCodexJournalThread
 } from './codex-structured-journal-translation-restore'
 import { CodexJournalTurnBoundaries } from './codex-structured-journal-translation-turn-boundaries'
+import { bindCodexEmptyAnswerTranslatorHooks } from './codex-empty-answer-settlement'
 import { createCodexJournalTranslatorWriters } from './codex-structured-journal-translation-writers'
 import { publishCodexTurnLifecycle } from './codex-structured-journal-translation-turns'
 import { codexProviderRetryRowBody, isCodexProviderRetryFrame } from './codex-provider-retry-row'
@@ -44,6 +45,7 @@ function createCodexTranslation(
   const {
     activeTurns,
     commands,
+    emptyAnswer,
     executions,
     attributionFor,
     genericFrames,
@@ -72,6 +74,7 @@ function createCodexTranslation(
     resetActivity,
     attributionFor,
     commands,
+    emptyAnswer,
     contextUsage,
     ...(deps.dispatchTurnOpener ? { turnOpener: deps.dispatchTurnOpener } : {}),
     ...(deps.now ? { now: deps.now } : {})
@@ -140,6 +143,10 @@ function createCodexTranslation(
         if (!suppressionAdmission.accepted) {
           return suppressionAdmission
         }
+        const held = emptyAnswer.heldTurn()
+        if (held) {
+          turnBoundaries.settleHeld(event.sessionId, held.threadId, 'abort', event.observedAt ?? deps.now?.() ?? Date.now())
+        }
         const settledTurnIds = new Set<string>()
         const admission = settleCodexJournalSession({
           event,
@@ -178,6 +185,7 @@ function createCodexTranslation(
       if (event.type === 'notification') {
         const streamResult = items.streams.handle(event.threadId, event.method, event.params)
         if (streamResult.handled) {
+          emptyAnswer.observeNotification(event.threadId, event.method, event.params)
           return publishActivity(event, streamResult.admission)
         }
         if (event.method === CODEX_TOKEN_USAGE_METHOD) {
@@ -198,6 +206,7 @@ function createCodexTranslation(
         return streamAdmission
       }
       if (event.type === 'prompt') {
+        emptyAnswer.observePrompt(event.threadId, event.method)
         const suppressionAdmission = genericFrames.flush()
         return suppressionAdmission.accepted ? prompts.handle(event) : suppressionAdmission
       }
@@ -231,6 +240,7 @@ function createCodexTranslation(
         }
         return admission
       }
+      emptyAnswer.observeNotification(event.threadId, event.method, event.params)
       const compaction = compactions.handle(event)
       if (compaction) {
         return publishActivity(event, compaction)
@@ -269,7 +279,11 @@ function createCodexTranslation(
     },
     beginCommand: (command) => commands.begin(command),
     forgetCommand: (turnId) => commands.forget(turnId),
-    commandProviderTurnId: (turnId) => commands.providerTurnId(turnId),
+    commandProviderTurnId: (turnId) =>
+      emptyAnswer.providerTurnId(turnId) ?? commands.providerTurnId(turnId),
+    ...bindCodexEmptyAnswerTranslatorHooks(emptyAnswer, (sid, tid, mode, at) =>
+      turnBoundaries.settleHeld(sid, tid, mode, at)
+    ),
     cancelPrompt: (journalItemId) => prompts.cancel(journalItemId),
     resolvePrompt: (journalItemId) => prompts.resolve(journalItemId),
     flush: () => {

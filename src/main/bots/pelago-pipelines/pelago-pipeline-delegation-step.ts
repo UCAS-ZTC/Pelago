@@ -1,4 +1,8 @@
 // Tool-capable background bot session step execution for SOP Pipelines.
+import {
+  buildEmptyAnswerErrorText,
+  hasVisibleAnswerText
+} from '../../../shared/agent-session/lifecycle/empty-answer-guard'
 import { randomUUID } from 'node:crypto'
 import type { Bot } from '../../../shared/bot-types'
 import { OWNER_ACTS_FOR } from '../../../shared/bots/bot-acts-for'
@@ -198,6 +202,14 @@ export async function executeDelegationPipelineStep(args: {
     const sessionArtifacts = await runtime.pelagoArtifacts
       .list({ sessionId, limit: 20 })
       .catch(() => [])
+    if (
+      !hasVisibleAnswerText(cleanText) &&
+      !settled.structuredResult &&
+      !codeDelivery &&
+      sessionArtifacts.length === 0
+    ) {
+      throw new Error(`${buildEmptyAnswerErrorText(false)} Step "${node.title}" produced no visible answer.`)
+    }
     let sessionCostUsd = 0
     try {
       sessionCostUsd = await getHostModelLedgerRemote().readSessionSpendUsd(

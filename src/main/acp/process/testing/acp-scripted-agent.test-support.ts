@@ -59,6 +59,16 @@ export class AcpScriptedAgent {
   reply(frame: FakeFrame, result: unknown): void {
     this.send({ jsonrpc: '2.0', id: frame.id, result })
   }
+  say(sessionId: string, text: string): void {
+    this.send({
+      jsonrpc: '2.0',
+      method: 'session/update',
+      params: {
+        sessionId,
+        update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } }
+      }
+    })
+  }
   fail(frame: FakeFrame, code: number, message: string, data?: unknown): void {
     this.send({ jsonrpc: '2.0', id: frame.id, error: { code, message, data } })
   }

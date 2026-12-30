@@ -9,10 +9,7 @@ import { readMalformedFrameCount } from '../model-fabric/model-fabric-sse-usage'
 import { rememberSessionExecutedModel } from '../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
 import { addDirectIrUsage } from './pelago-direct-journal-input'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
-import {
-  prependDirectReferencePointerCards,
-  scheduleDirectTurnThreadBriefUpdate
-} from './pelago-direct-reference-tool'
+import { scheduleDirectTurnThreadBriefUpdate } from './pelago-direct-reference-tool'
 import { MAX_STEERING_EXTRA_ITERATIONS } from './pelago-direct-steering'
 import {
   streamDirectIteration,
@@ -39,7 +36,10 @@ import {
   checkDirectTurnBudgetHardLock
 } from './pelago-direct-turn-loop-completion'
 import { createCirclesWatch } from './pelago-direct-circles-watch'
-import { prepareDirectTurnLoopState } from './pelago-direct-turn-loop-setup'
+import {
+  enrichDirectTurnUserParts,
+  prepareDirectTurnLoopState
+} from './pelago-direct-turn-loop-setup'
 import { createDirectStreamResetRetry } from './pelago-direct-stream-reset-retry'
 import { streamDirectWithRecovery } from './pelago-direct-turn-recovery'
 
@@ -52,16 +52,7 @@ export type {
 export async function runPelagoDirectTurnLoop(
   params: PelagoDirectTurnParams
 ): Promise<PelagoDirectTurnResult> {
-  const allowedWorkspaceRoots = [
-    params.launchDirectory, ...(params.writableAllowedDirs ?? []),
-    ...(params.readonlyAllowedDirs ?? []), ...(params.readonlyAllowedWorkspaces?.map((w) => w.rootPath) ?? [])
-  ].filter(Boolean)
-  const enrichedUserParts = await prependDirectReferencePointerCards({
-    sessionId: params.sessionId,
-    messageId: params.turnScope.kind === 'turn' ? params.turnScope.turnItemId : params.sessionId,
-    userParts: params.userParts,
-    ctx: { sessionId: params.sessionId, launchDirectory: params.launchDirectory, allowedWorkspaceRoots, workspaceId: params.worktreeId ?? null, callerBotId: params.botId ?? null, actsForOwner: params.actsForOwner === true, vaultSecrets: params.vaultSecrets ?? [] }
-  }).catch(() => params.userParts)
+  const enrichedUserParts = await enrichDirectTurnUserParts(params)
   const messages: ModelFabricIrMessage[] = [
     ...params.history.map((m) => ({ role: m.role, parts: [...m.parts] })),
     { role: 'user', parts: [...enrichedUserParts] }
@@ -118,6 +109,7 @@ export async function runPelagoDirectTurnLoop(
   let activeWindowTokens = contextProfile.contextWindowTokens
   let sseOverflowRetries = 0
   let reasoningOnlyRetries = 0
+  let lastToolStepHadNonTextResult = false
   const resetRetry = createDirectStreamResetRetry(params)
   const goesInCircles = createCirclesWatch(messages)
   let effectiveMaxIterations = maxIterations
@@ -263,11 +255,13 @@ export async function runPelagoDirectTurnLoop(
     }
     if (iterOut.toolCalls.length === 0) {
       const zeroDecision = await resolveZeroToolStepWithSteering({
-        params, iterOut, messages, reasoningOnlyRetries, iteration, maxIterations: effectiveMaxIterations
+        params, iterOut, messages, reasoningOnlyRetries, iteration, maxIterations: effectiveMaxIterations,
+        endedWithNonTextResult: lastToolStepHadNonTextResult
       })
       if (params.signal.aborted) { return interrupted(iteration) }
       if (zeroDecision.action === 'steer_continue') {
         reasoningOnlyRetries = 0
+        lastToolStepHadNonTextResult = false
         effectiveMaxIterations = Math.min(steeringMaxCap, Math.max(effectiveMaxIterations, iteration + 1))
         continue
       }
@@ -291,7 +285,10 @@ export async function runPelagoDirectTurnLoop(
       secrets,
       mcpToolMeta,
       compactToolController,
-      maxToolResultBytes: params.maxToolResultBytes ?? iterBudget.perToolResultBytes
+      maxToolResultBytes: params.maxToolResultBytes ?? iterBudget.perToolResultBytes,
+      onBatchNonTextResult: (nonText) => {
+        lastToolStepHadNonTextResult = nonText
+      }
     })
     if (batchOutcome === 'interrupted') { return interrupted(iteration) }
     const circles = goesInCircles()

@@ -3,7 +3,7 @@ import type { ContentBlock, PromptResponse } from '../generated/acp-protocol.gen
 import { adoptSavedAcpPromptTurn } from '../journal/acp-saved-prompt-turn'
 import { acpPromptTurnId, type AcpPromptOpening } from '../timeline/acp-prompt-turns'
 import { AcpAgentError, AcpConnectionClosedError } from '../transport/acp-errors'
-import { takeAcpRefusalContinuation } from './acp-refusal-continuation'
+import { resolveAcpTurnResultContinuation } from './acp-turn-result-continuation'
 import type { AcpSteerCancel } from './acp-steer-cancel'
 import {
   openAcpPromptTurn,
@@ -64,6 +64,7 @@ export class AcpTurnFlight {
     this.ctx.clearStop()
     this.cancelPromoted = null
     this.ctx.deps.refusalContinuation?.beginTurn(send.clientMessageId)
+    this.ctx.deps.emptyAnswer?.beginTurn(send.clientMessageId, send.prompt)
     const entry: AcpInFlightTurn = { send, sent: false }
     this.active = entry
     const opened = openAcpPromptTurn(this.ctx.deps.lane, send)
@@ -75,6 +76,7 @@ export class AcpTurnFlight {
     this.ctx.clearStop()
     this.cancelPromoted = null
     this.ctx.deps.refusalContinuation?.clearTurn()
+    this.ctx.deps.emptyAnswer?.clearTurn()
     const entry: AcpInFlightTurn = { send, sent: false, compact: true }
     this.active = entry
     this.send(entry, promptId)
@@ -87,6 +89,7 @@ export class AcpTurnFlight {
     ...opening: AcpPromptOpening
   ): void {
     this.ctx.deps.refusalContinuation?.clearTurn()
+    this.ctx.deps.emptyAnswer?.clearTurn()
     const at = this.ctx.deps.now()
     const opened = this.ctx.deps.lane.translator.openPrompt(id, at, ...opening)
     this.ctx.deps.lane.apply(opened.events)
@@ -159,6 +162,7 @@ export class AcpTurnFlight {
   private promote(entry: AcpInFlightTurn): void {
     this.active = entry
     this.ctx.deps.refusalContinuation?.beginTurn(entry.send.clientMessageId)
+    this.ctx.deps.emptyAnswer?.beginTurn(entry.send.clientMessageId, entry.send.prompt)
     openAcpPromptTurn(this.ctx.deps.lane, entry.send)
     const interrupted = this.cancelPromoted
     this.cancelPromoted = null
@@ -200,7 +204,7 @@ export class AcpTurnFlight {
     if (this.active !== entry) {
       return
     }
-    const { lane, now } = this.ctx.deps
+    const { lane } = this.ctx.deps
     const lost = lane.translator.failures.takeSessionLoss()
     const stopped = !!lost || this.ctx.isStopped()
     const cancel =
@@ -209,32 +213,21 @@ export class AcpTurnFlight {
           ? 'stop'
           : 'steer'
         : this.ctx.steerCancel.cause(entry.send, stopped)
-    const { clientMessageId } = entry.send
-    const turnId = acpPromptTurnId(clientMessageId)
-    const continuation = takeAcpRefusalContinuation({
-      dialect: this.ctx.deps.dialect,
-      controller: this.ctx.deps.refusalContinuation,
-      clientMessageId,
+    const resolution = resolveAcpTurnResultContinuation({
+      ctx: this.ctx,
+      entry,
       result,
-      hasFailure: lane.translator.failures.has(turnId),
-      ineligible:
-        Boolean(lost) ||
-        stopped ||
-        cancel !== undefined ||
-        forcedCancel !== undefined ||
-        entry.send.adopted === true ||
-        entry.compact === true ||
-        this.steering !== null ||
-        this.ctx.holdsSteers() ||
-        this.ctx.isPreparingSteers() ||
-        this.ctx.isEnded()
+      lost: Boolean(lost),
+      stopped,
+      cancel,
+      forcedCancel,
+      hasSteering: this.steering !== null
     })
-    if (continuation !== null) {
-      this.send(entry, turnId, undefined, [{ type: 'text', text: continuation }])
+    if (resolution.kind === 'continue') {
+      this.send(entry, resolution.turnId, undefined, [{ type: 'text', text: resolution.text }])
       return
     }
-    lane.apply(lane.translator.promptResult(clientMessageId, result, now(), cancel))
-    this.ctx.sink.accept(clientMessageId)
+    this.ctx.sink.accept(entry.send.clientMessageId)
     this.finish(entry, lost)
   }
 
@@ -292,6 +285,7 @@ export class AcpTurnFlight {
     if (this.active === entry) {
       this.active = null
       this.ctx.deps.refusalContinuation?.clearTurn()
+    this.ctx.deps.emptyAnswer?.clearTurn()
     }
     this.ctx.steerCancel.clear(entry.send)
     if (this.ctx.isEnded()) {

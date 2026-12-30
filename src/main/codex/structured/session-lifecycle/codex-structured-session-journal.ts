@@ -3,9 +3,11 @@ import type { StructuredAgentSessionEventSink } from '../../../native-chat/agent
 import type { CodexDispatchEchoes } from '../turns/codex-structured-dispatch-echo'
 import { createCodexJournalTranslator } from '../journal/codex-structured-journal-translation'
 import type { CodexJournalTranslator } from '../journal/codex-structured-journal-contracts'
+import { createCodexEmptyAnswerSessionContext } from '../turns/codex-empty-answer-continuation'
 import type { CodexSubagentExecutions } from '../background-work/codex-subagent-executions'
 import type {
   CodexAcquisitionAttempt,
+  CodexSession,
   CodexStructuredSessionAdapterDeps
 } from './codex-structured-session-state'
 import {
@@ -24,6 +26,7 @@ export function createCodexSessionJournalTranslator(input: {
   dispatchEchoes: CodexDispatchEchoes
   subagentExecutions: CodexSubagentExecutions
   prompts: CodexAcquisitionAttempt['window']['prompts']
+  sessions?: ReadonlyMap<string, CodexSession>
 }): CodexJournalTranslator | null {
   const { sink, account, sessionId, acquisitionId, deps, dispatchEchoes, prompts } = input
   return sink
@@ -42,6 +45,16 @@ export function createCodexSessionJournalTranslator(input: {
         bindPromptItemId: (journalItemId, threadId, promptKey, turnId) =>
           prompts.bindJournalItemId(journalItemId, threadId, promptKey, turnId),
         clearPromptTurn: (threadId, turnId) => prompts.clearTurn(threadId, turnId),
+        ...(input.sessions
+          ? {
+              emptyAnswerContext: createCodexEmptyAnswerSessionContext({
+                sessionId,
+                sessions: input.sessions,
+                requestTimeoutMs: deps.requestTimeoutMs,
+                now: deps.now ?? Date.now
+              })
+            }
+          : {}),
         onUserMessageEcho: (clientMessageId, providerIdentity) => {
           // Read before settling: settling forgets how the send was written.
           const via = codexEchoVia(dispatchEchoes, clientMessageId, providerIdentity)

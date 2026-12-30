@@ -14,6 +14,7 @@ import { CodexJournalPrompts } from './codex-structured-journal-prompts'
 import { CodexJournalActiveTurns } from './codex-structured-journal-translation-turn-state'
 import { CodexJournalTurnScopes } from './codex-journal-turn-scopes'
 import { CodexJournalCommandTurn } from './codex-journal-command-turn'
+import { CodexEmptyAnswerCarry } from './codex-empty-answer-carry'
 import { CodexSubagentExecutions } from '../background-work/codex-subagent-executions'
 import {
   CodexSubagentLinkage,
@@ -25,11 +26,16 @@ export function createCodexJournalTranslatorWriters(deps: CodexJournalTranslator
   const activeTurn = (threadId: string): string | null => activeTurns.current(threadId)
   const primaryThreadId = (): string | null => deps.primaryThreadId?.() ?? null
   const commands = new CodexJournalCommandTurn()
+  const emptyAnswer = new CodexEmptyAnswerCarry({
+    sessionId: deps.sessionId,
+    primaryThreadId,
+    ...(deps.emptyAnswerContext ? { context: deps.emptyAnswerContext } : {})
+  })
   const turnScopes = new CodexJournalTurnScopes({
     sessionId: deps.sessionId,
     primaryThreadId,
     activeTurn,
-    commandScope: (turnId) => commands.scopeFor(turnId)
+    commandScope: (turnId) => commands.scopeFor(turnId) ?? emptyAnswer.scopeFor(turnId)
   })
   // Translator and background tracker can feed the same frame; execution updates are idempotent.
   const executions = deps.subagentExecutions ?? new CodexSubagentExecutions()
@@ -42,7 +48,12 @@ export function createCodexJournalTranslatorWriters(deps: CodexJournalTranslator
   const genericFrames = new CodexJournalGenericFrames(
     {
       ...producerDeps,
-      stopTurnId: (threadId, providerTurnId) => commands.journalTurnId(threadId, providerTurnId)
+      stopTurnId: (threadId, providerTurnId) => {
+        const commandTurnId = commands.journalTurnId(threadId, providerTurnId)
+        return commandTurnId !== providerTurnId
+          ? commandTurnId
+          : emptyAnswer.journalTurnId(threadId, providerTurnId)
+      }
     },
     activeTurn
   )
@@ -80,6 +91,7 @@ export function createCodexJournalTranslatorWriters(deps: CodexJournalTranslator
   return {
     activeTurns,
     commands,
+    emptyAnswer,
     executions,
     attributionFor,
     genericFrames,
@@ -102,6 +114,7 @@ export function createCodexJournalTranslatorWriters(deps: CodexJournalTranslator
       attributionFor,
       (threadId, turnId) => {
         commands.compacted(threadId, turnId)
+        emptyAnswer.noteCompacted(threadId)
         if (threadId === primaryThreadId()) {
           contextUsage.compacted()
         }

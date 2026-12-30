@@ -1,4 +1,8 @@
 // Turn-loop completion & metadata helpers for Pelago Direct (R2-26).
+import {
+  evaluateEmptyAnswer,
+  hasVisibleAnswerText
+} from '../../shared/agent-session/lifecycle/empty-answer-guard'
 import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
 import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import type { ModelFabricIrMessage } from '../model-fabric/model-fabric-ir-types'
@@ -79,17 +83,31 @@ export function evaluateZeroBodyCompletion(input: {
   reasoningOnlyRetries: number
   iteration: number
   maxIterations: number
+  endedWithNonTextResult?: boolean
+  hasLiveBackgroundWork?: boolean
+  isSilentWake?: boolean
+  stoppedOrInterrupted?: boolean
 }): ZeroBodyCompletionDecision {
   const { iterOut, messages, reasoningOnlyRetries, iteration, maxIterations } = input
-  const hasVisibleText = iterOut.text.trim().length > 0
-  if (hasVisibleText || iterOut.stopReason === 'max_tokens') {
+  const decision = evaluateEmptyAnswer({
+    normalCompletion:
+      iterOut.stopReason !== 'max_tokens' &&
+      iterOut.stopReason !== 'incomplete' &&
+      iterOut.stopReason !== 'content_filter',
+    hasVisibleTextAfterLastTool: hasVisibleAnswerText(iterOut.text),
+    hasReasoning: hasVisibleAnswerText(iterOut.thinking) || iterOut.thinkingParts.length > 0,
+    stoppedOrInterrupted: input.stoppedOrInterrupted,
+    hasLiveBackgroundWork: input.hasLiveBackgroundWork,
+    endedWithNonTextResult: input.endedWithNonTextResult,
+    isSilentWake: input.isSilentWake,
+    retriesUsed: reasoningOnlyRetries,
+    allowAutoNudge: iteration < maxIterations
+  })
+  if (decision.action === 'ok') {
     return { action: 'complete' }
   }
-  if (reasoningOnlyRetries < 1 && iteration < maxIterations) {
-    const nudgePart = {
-      kind: 'text' as const,
-      text: 'Your previous response produced no visible final answer. Please output the concise final reply text directly now.'
-    }
+  if (decision.action === 'nudge') {
+    const nudgePart = { kind: 'text' as const, text: decision.prompt }
     const lastMsg = messages.at(-1)
     if (lastMsg && lastMsg.role === 'user') {
       messages[messages.length - 1] = {
@@ -101,12 +119,5 @@ export function evaluateZeroBodyCompletion(input: {
     }
     return { action: 'retry', reasoningOnlyRetries: reasoningOnlyRetries + 1 }
   }
-  const hasReasoningOutput =
-    iterOut.thinking.trim().length > 0 || iterOut.thinkingParts.length > 0
-  return {
-    action: 'fail',
-    errorMessage: hasReasoningOutput
-      ? 'reasoning_only_empty_response: The model produced only reasoning tokens without a final reply. Please retry.'
-      : 'reasoning_only_empty_response: The model completed without producing a visible reply. Please retry.'
-  }
+  return { action: 'fail', errorMessage: decision.errorText }
 }

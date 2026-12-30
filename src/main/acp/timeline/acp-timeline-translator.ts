@@ -108,11 +108,13 @@ export class AcpTimelineTranslator {
     clientMessageId: string,
     result: PromptResponse,
     at: number,
-    cancel?: AcpPromptCancel
+    cancel?: AcpPromptCancel,
+    failureDetail?: string
   ): ProviderTimelineEvent[] {
-    const { stopReason, _meta } = result
-    const ending = { stopReason, at, hookBlock: this.dialect.hookBlock?.(_meta), cancel }
-    return this.finishPrompt(clientMessageId, ending)
+    return this.finishPrompt(
+      clientMessageId,
+      this.prompts.resultEnding(result, at, cancel, failureDetail)
+    )
   }
 
   /** Only agent-authored failures supply diagnostic text; connection loss is handled separately. */

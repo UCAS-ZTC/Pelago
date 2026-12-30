@@ -133,7 +133,7 @@ describe('[R2-12 & R2-26] Pelago Direct SSE/HTML/empty-body notice & error local
       />
     )
     expect(screen.queryByText(/reasoning_only_empty_response:/)).toBeNull()
-    expect(screen.getByText(/thought about it but gave no answer/i)).toBeTruthy()
+    expect(screen.getByText(/without writing an answer/i)).toBeTruthy()
 
     const writeNotice = agentSessionWriteNoticeText([
       { text: 'upstream_html_response: Upstream returned HTML page' }

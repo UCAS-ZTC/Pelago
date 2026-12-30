@@ -5,6 +5,12 @@ import {
   readAgentJournalTurn,
   readAgentJournalTurnOutcome
 } from '../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
+import {
+  buildEmptyAnswerErrorText,
+  inspectJournalTurnEmptyAnswer
+} from '../../../shared/agent-session/lifecycle/empty-answer-guard'
+import { isQuietBotResult } from '../../../shared/bot-quiet-result'
+import { structuredAgentSessionTurnErrorLine } from '../../../shared/agent-session/requests/structured-agent-session-turn-failure'
 import { automationRunFailure } from '../../../shared/automations/history/automation-run-failure-copy'
 import { createAutomationOutputSnapshotBuffer } from '../launch/automation-launch'
 import type { AutomationRunCompletionObservation } from './run-completion-watcher'
@@ -90,22 +96,38 @@ function observationForResolvedRun(
     }
   }
   const outcome = readAgentJournalTurnOutcome(turn)
+  const outputSnapshot = buffer.snapshot()
   if (outcome === 'cancellation') {
     return {
       status: 'dispatch_failed',
-      outputSnapshot: buffer.snapshot(),
+      outputSnapshot,
       ...automationRunFailure('stopped')
     }
   }
+  if (outcome === 'success') {
+    const inspected = inspectJournalTurnEmptyAnswer(snapshot.items, turnItem.itemId)
+    if (
+      !inspected.hasVisibleTextAfterLastTool &&
+      !inspected.endedWithNonTextResult &&
+      !isQuietBotResult(outputSnapshot?.content ?? '')
+    ) {
+      return {
+        status: 'dispatch_failed',
+        outputSnapshot,
+        error: buildEmptyAnswerErrorText(inspected.hasReasoning)
+      }
+    }
+    return { status: 'completed', outputSnapshot, error: null }
+  }
+  const failureLine = structuredAgentSessionTurnErrorLine(snapshot.items, turnItem.itemId)
   return {
-    status: outcome === 'success' ? 'completed' : 'dispatch_failed',
-    outputSnapshot: buffer.snapshot(),
+    status: 'dispatch_failed',
+    outputSnapshot,
     error:
-      outcome === 'success'
-        ? null
-        : turn.state === 'interrupted'
-          ? `${agent} was Interrupted. Open the chat or run the automation again.`
-          : `${agent} did not complete this run. Open the chat and try again.`
+      failureLine ??
+      (turn.state === 'interrupted'
+        ? `${agent} was Interrupted. Open the chat or run the automation again.`
+        : `${agent} did not complete this run. Open the chat and try again.`)
   }
 }
 

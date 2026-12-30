@@ -24,6 +24,14 @@ export type CodexActiveJournalItem = {
   startedAt?: number
 }
 
+export type CodexEmptyAnswerContext = {
+  isSilentWake: boolean
+  isStoppedTurn: (turnId: string) => boolean
+  hasLiveBackgroundWork: () => boolean
+  canAutoNudge: () => boolean
+  requestContinuation: (originalTurnId: string, prompt: string) => void
+}
+
 export type CodexJournalTranslatorDeps = {
   account?: () => AgentSessionAccountKind | undefined
   /** Codex runs on this machine (not WSL or another host), so a local time its text names is ours. */
@@ -55,6 +63,8 @@ export type CodexJournalTranslatorDeps = {
   coalesceMs?: number
   maxRetainedBytes?: number
   schedule?: AgentSessionDeltaCoalescerDeps['schedule']
+  /** Live session hooks for empty-answer detection and single in-turn continuation. */
+  emptyAnswerContext?: () => CodexEmptyAnswerContext | null
 }
 
 export type CodexJournalTranslator = {
@@ -65,6 +75,16 @@ export type CodexJournalTranslator = {
   forgetCommand: (turnId: string) => void
   /** The provider turn a Stop naming `turnId` interrupts; undefined while a command has none. */
   commandProviderTurnId: (turnId: string) => string | undefined
+  /** Records a denied approval in the current turn so empty-answer guard does not disturb it. */
+  noteApprovalDenied?: () => void
+  /** Binds the provider turn id returned by an internal empty-answer continuation `turn/start`. */
+  bindEmptyAnswerContinuationTurn?: (providerTurnId: string) => void
+  /** Settles a held turn as failed when its internal empty-answer continuation could not start. */
+  failPendingEmptyAnswerContinuation?: (sessionId: string, threadId: string, at: number) => void
+  /** Settles a held turn as interrupted when Stop or user dispatch interrupts a pending nudge. */
+  abortPendingEmptyAnswerContinuation?: (sessionId: string, threadId: string, at: number) => void
+  /** True while the primary turn is held open awaiting its single empty-answer continuation. */
+  isHoldingEmptyAnswerContinuation?: () => boolean
   cancelPrompt: (journalItemId: string) => CodexJournalTranslationAdmission
   resolvePrompt: (journalItemId: string) => void
   flush: () => void

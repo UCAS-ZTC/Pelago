@@ -134,7 +134,7 @@ export type DirectToolDispatchContext = DirectReadSandboxOptions &
   }
 
 export type DirectToolDispatchOutcome =
-  | { kind: 'result'; part: ModelFabricIrPart }
+  | { kind: 'result'; part: ModelFabricIrPart; nonTextResult?: true }
   | { kind: 'interrupted' }
 
 /** Resolves the host-backed predicate authorizing read-only `pelago agent read <id>` for this session. */
@@ -194,7 +194,7 @@ export function makeDirectToolResult(
   secrets: readonly string[],
   images?: readonly ModelFabricIrImagePart[],
   maxBytes?: number
-): DirectToolDispatchOutcome {
+): Extract<DirectToolDispatchOutcome, { kind: 'result' }> {
   return {
     kind: 'result',
     part: {

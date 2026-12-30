@@ -1,4 +1,5 @@
 // Helper types, context-usage tracker, and tool-batch executor for Pelago Direct's turn loop.
+import { isNonTextResultToolCall } from '../../shared/agent-session/lifecycle/empty-answer-guard'
 import type { AgentSessionContextUsage } from '../../shared/agent-session/conversation-context/agent-session-context-usage'
 import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
 import type {
@@ -101,6 +102,7 @@ export async function executeDirectIterationTools(input: {
   mcpToolMeta?: ReadonlyMap<string, PelagoDirectMcpToolMeta>
   compactToolController?: PelagoDirectCompactToolController
   maxToolResultBytes?: number
+  onBatchNonTextResult?: (nonTextResult: boolean) => void
 }): Promise<'continue' | 'interrupted'> {
   const {
     params,
@@ -152,6 +154,7 @@ export async function executeDirectIterationTools(input: {
   messages.push({ role: 'assistant', parts: assistantParts })
 
   const resultParts: ModelFabricIrPart[] = []
+  let nonTextResult = false
   for (const call of healedCalls) {
     if (params.signal.aborted) {
       return 'interrupted'
@@ -254,6 +257,25 @@ export async function executeDirectIterationTools(input: {
     if (dispatched.kind === 'interrupted') {
       return 'interrupted'
     }
+    if (dispatched.nonTextResult) {
+      nonTextResult = true
+    } else if (dispatched.part.kind === 'tool_result' && !dispatched.part.isError) {
+      let cmdText: string | undefined
+      try {
+        const parsedArgs = JSON.parse(call.argsJson) as Record<string, unknown>
+        if (typeof parsedArgs?.command === 'string') {
+          cmdText = parsedArgs.command
+        }
+      } catch {
+        // Ignore unparseable args; tool already ran.
+      }
+      if (
+        isNonTextResultToolCall(call.name, cmdText) ||
+        Boolean(dispatched.part.images?.length && call.name !== 'read_file')
+      ) {
+        nonTextResult = true
+      }
+    }
     resultParts.push(dispatched.part)
     if (dispatched.part.kind === 'tool_result' && dispatched.part.images?.length) {
       capRecentToolResultImages([{ role: 'user', parts: resultParts }])
@@ -261,5 +283,6 @@ export async function executeDirectIterationTools(input: {
   }
   messages.push({ role: 'user', parts: resultParts })
   capRecentToolResultImages(messages)
+  input.onBatchNonTextResult?.(nonTextResult)
   return 'continue'
 }

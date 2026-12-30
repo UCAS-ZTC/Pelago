@@ -191,6 +191,7 @@ export async function resolveZeroToolStepWithSteering(args: {
   reasoningOnlyRetries: number
   iteration: number
   maxIterations: number
+  endedWithNonTextResult?: boolean
 }): Promise<ZeroToolStepDecision> {
   const { params, iterOut, messages } = args
   if (params.steering?.hasPending()) {
@@ -198,12 +199,18 @@ export async function resolveZeroToolStepWithSteering(args: {
     await injectSafeBoundarySteersAndBackgroundResults({ params, messages })
     return { action: 'steer_continue' }
   }
+  const hasLiveBackgroundWork =
+    params.backgroundJobs?.listJobs().some((job) => job.status === 'running') === true
   const completion = evaluateZeroBodyCompletion({
     iterOut,
     messages,
     reasoningOnlyRetries: args.reasoningOnlyRetries,
     iteration: args.iteration,
-    maxIterations: args.maxIterations
+    maxIterations: args.maxIterations,
+    endedWithNonTextResult: args.endedWithNonTextResult === true || params.prompts.hasPending(),
+    hasLiveBackgroundWork,
+    isSilentWake: params.readOnlyMode !== null,
+    stoppedOrInterrupted: params.signal.aborted
   })
   if (completion.action === 'retry' || completion.action === 'fail') {
     return completion

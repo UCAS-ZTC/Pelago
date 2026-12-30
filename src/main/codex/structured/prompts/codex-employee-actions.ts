@@ -226,6 +226,7 @@ export class CodexEmployeeActions {
       })
       .then(async (answer) => {
         if (answer.kind === 'refuse' && !answer.interrupted && isLive()) {
+          session.translator?.noteApprovalDenied?.()
           await tellWhy(session, request, { ...answer, action: read.action })
         }
         // Codex withdrew it, or is gone.

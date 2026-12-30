@@ -87,7 +87,7 @@ describe('R3-08 BotGroupTurn failed pelago-direct turn localization & header sta
 
     const text = container.textContent ?? ''
     expect(text).toContain('2s 后失败')
-    expect(text).toContain('模型只思考了，没有给出回答')
+    expect(text).toContain('这次只想了想，没有写出回答。')
     expect(text).not.toContain('尚未启动')
     expect(text).not.toContain('Agent pelago-direct failure')
     expect(container.querySelector('p[role="alert"]')).toBeNull()
