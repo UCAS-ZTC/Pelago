@@ -21,6 +21,8 @@ const PORTRAIT_WIDTH = 100
 const TOTAL_LABEL_RE = /^(?:(?:grand |sub)?totals?|sum|[\u5408\u603b\u7e3d\u5c0f][\u8ba1\u8a08])(?=$|[\s:\uff1a(\uff08])/i
 /** Excel reads `_x0041_` inside a text as a character code. */
 const CHARACTER_CODE_RE = /_x[0-9A-Fa-f]{4}_/g
+/** Excel only needs `xml:space="preserve"` on `<t>` when leading or trailing whitespace must be kept. */
+const EDGE_SPACE_RE = /^\s|\s$/
 
 export type SheetValue = number | string | boolean | ExcelError | undefined
 
@@ -47,10 +49,10 @@ export class SharedStrings {
   }
 
   toXml(): string {
-    const items = [...this.index.keys()].map(
-      (text) =>
-        `<si><t xml:space="preserve">${escapeOfficeXml(text.replace(CHARACTER_CODE_RE, '_x005F$&'))}</t></si>`
-    )
+    const items = [...this.index.keys()].map((text) => {
+      const spaceAttr = EDGE_SPACE_RE.test(text) ? ' xml:space="preserve"' : ''
+      return `<si><t${spaceAttr}>${escapeOfficeXml(text.replace(CHARACTER_CODE_RE, '_x005F$&'))}</t></si>`
+    })
     return `${OFFICE_XML_HEADER}<sst xmlns="${SHEET_NS}" count="${this.uses}" uniqueCount="${items.length}">${items.join('')}</sst>`
   }
 }

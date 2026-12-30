@@ -74,6 +74,7 @@ function cleanupOrphanedRel(pkg: DocxPackage, partPath: string, oldRelId: string
   pkg.removePartRel(partPath, oldRelId)
   if (mediaPart.toLowerCase().startsWith('word/media/') && !pkg.isPartReferencedByAnyRel(mediaPart)) {
     pkg.deletePart(mediaPart)
+    pkg.removeOverrideContentType(mediaPart)
   }
 }
 
@@ -105,7 +106,21 @@ function deletePictureFromPart(pkg: DocxPackage, pic: EditablePicture): void {
       findDirectChildSpans(afterRun, pPr.openEnd, pPr.closeStart).some((c) => c.localName === 'sectPr')
     const hasContent = children.some((c) => MEANINGFUL_PARA_CHILD.has(c.localName))
     const allParas = findElementSpans(afterRun, new Set(['p']), { skipLocalNames: SKIP_SCAN })
-    if (!hasSectPr && !hasContent && allParas.length > 1) {
+    // Never remove the sole (or trailing) <w:p> inside <w:tc> or <w:txbxContent> (ECMA-376 §17.4.66).
+    const container = findElementSpans(afterRun, new Set(['tc', 'txbxContent']), { skipLocalNames: SKIP_SCAN })
+      .filter((c) => c.start < para.start && c.end > para.end)
+      .toSorted((a, b) => b.start - a.start)[0]
+    let canRemovePara = allParas.length > 1
+    if (container) {
+      const directBlocks = findDirectChildSpans(afterRun, container.openEnd, container.closeStart).filter(
+        (c) => c.localName !== 'tcPr'
+      )
+      const directPs = directBlocks.filter((c) => c.localName === 'p')
+      const isLastBlock = directBlocks.at(-1)?.start === para.start
+      const prevIsP = directBlocks.length >= 2 && directBlocks.at(-2)?.localName === 'p'
+      canRemovePara = directPs.length > 1 && !(container.localName === 'tc' && isLastBlock && !prevIsP)
+    }
+    if (!hasSectPr && !hasContent && canRemovePara) {
       pkg.writeXml(pic.partPath, afterRun.slice(0, para.start) + afterRun.slice(para.end))
       cleanupOrphanedRel(pkg, pic.partPath, pic.embedRelId)
       return

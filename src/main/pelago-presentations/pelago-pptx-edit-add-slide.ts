@@ -14,7 +14,7 @@ import {
   type LayoutPlaceholderSpec
 } from './pelago-pptx-edit-add-slide-layout'
 import { applyPptxSetBullets, applyPptxSetNotes, applyPptxSetTitle } from './pelago-pptx-edit-content'
-import { OFFICE_REL_NS, type PptxPackage } from './pelago-pptx-edit-package'
+import { OFFICE_REL_NS, resolvePartTargetPath, type PptxPackage } from './pelago-pptx-edit-package'
 import {
   findPresSldIdLst,
   nextSlideId,
@@ -36,6 +36,49 @@ export type PptxAddSlideChange = {
 
 const CJK_RE = /[\u3400-\u9FFF\uF900-\uFAFF]/
 const SKIP_SCAN = new Set(['Fallback'])
+const CLONED_REL_REF_RE = /\br:(id|embed|link|blip)="([^"]+)"/g
+const EXCLUDED_CLONE_REL_SUFFIXES = ['/slidelayout', '/notesslide', '/chart', '/tags', '/comments', '/slide']
+
+function copyReferencedSlideRels(
+  pkg: PptxPackage,
+  sourceSlidePath: string,
+  newSlidePath: string,
+  slideXml: string
+): string {
+  const srcRels = new Map(pkg.readPartRels(sourceSlidePath).map((r) => [r.id, r]))
+  const remap = new Map<string, string>()
+  for (const m of slideXml.matchAll(CLONED_REL_REF_RE)) {
+    const oldId = m[2]!
+    if (remap.has(oldId)) {
+      continue
+    }
+    const rel = srcRels.get(oldId)
+    if (!rel) {
+      continue
+    }
+    const typeLow = rel.type.toLowerCase()
+    if (EXCLUDED_CLONE_REL_SUFFIXES.some((s) => typeLow.endsWith(s))) {
+      continue
+    }
+    const target =
+      rel.targetMode === 'External'
+        ? rel.target
+        : pkg.relativeTarget(newSlidePath, resolvePartTargetPath(sourceSlidePath, rel.target))
+    const newId = pkg.addPartRel(newSlidePath, {
+      type: rel.type,
+      target,
+      external: rel.targetMode === 'External'
+    })
+    remap.set(oldId, newId)
+  }
+  if (remap.size === 0) {
+    return slideXml
+  }
+  return slideXml.replace(CLONED_REL_REF_RE, (full, attr: string, oldId: string) => {
+    const nextId = remap.get(oldId)
+    return nextId ? `r:${attr}="${nextId}"` : full
+  })
+}
 
 function detectDeckLang(pkg: PptxPackage, title: string, bullets?: readonly string[]): string {
   const sample = `${title} ${(bullets ?? []).join(' ')}`
@@ -165,6 +208,7 @@ export function applyPptxAddSlide(
   const newSlidePath = pkg.allocateNumberedPart('ppt/slides', 'slide', 'xml')
   let slideXml: string
   let layoutPath: string
+  let clonedFromPath: string | null = null
   let styleLabel: string
   let needsTitleFill = false
   let needsBodyFill = false
@@ -191,17 +235,21 @@ export function applyPptxAddSlide(
     const cloned = cloneMostSimilarSlide(pkg, hasBullets)
     slideXml = cloned.slideXml
     layoutPath = cloned.layoutPath
+    clonedFromPath = cloned.sourceSlidePath
     styleLabel = 'cloned template slide'
     needsTitleFill = true
     needsBodyFill = hasBullets
   }
 
-  pkg.writeXml(newSlidePath, slideXml)
   pkg.ensureOverrideContentType(newSlidePath, SLIDE_CONTENT_TYPE)
   pkg.addPartRel(newSlidePath, {
     type: `${OFFICE_REL_NS}/slideLayout`,
     target: pkg.relativeTarget(newSlidePath, layoutPath)
   })
+  if (clonedFromPath) {
+    slideXml = copyReferencedSlideRels(pkg, clonedFromPath, newSlidePath, slideXml)
+  }
+  pkg.writeXml(newSlidePath, slideXml)
 
   let presXml = pkg.readXml(pkg.mainPartPath) ?? ''
   const newSlideId = nextSlideId(presXml)

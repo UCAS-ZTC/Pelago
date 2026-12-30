@@ -228,16 +228,19 @@ function ensureNotesMaster(pkg: PptxPackage): string {
     target: pkg.relativeTarget(pkg.mainPartPath, nmPath)
   })
   const presXml = pkg.readXml(pkg.mainPartPath) ?? ''
-  if (findElementSpans(presXml, new Set(['notesMasterIdLst'])).length === 0) {
+  const nmLst = findElementSpans(presXml, new Set(['notesMasterIdLst']))[0]
+  const nmTag = `<p:notesMasterIdLst><p:notesMasterId r:id="${nmRId}"/></p:notesMasterIdLst>`
+  if (!nmLst) {
     const sldMasterLst = findElementSpans(presXml, new Set(['sldMasterIdLst']))[0]
     const sldIdLst = findElementSpans(presXml, new Set(['sldIdLst']), {
       skipLocalNames: new Set(['extLst', 'Fallback'])
     })[0]
     const insertAt = sldMasterLst ? sldMasterLst.end : (sldIdLst?.start ?? -1)
     if (insertAt !== -1) {
-      const tag = `<p:notesMasterIdLst><p:notesMasterId r:id="${nmRId}"/></p:notesMasterIdLst>`
-      pkg.writeXml(pkg.mainPartPath, presXml.slice(0, insertAt) + tag + presXml.slice(insertAt))
+      pkg.writeXml(pkg.mainPartPath, presXml.slice(0, insertAt) + nmTag + presXml.slice(insertAt))
     }
+  } else if (findDirectChildSpans(presXml, nmLst.openEnd, nmLst.closeStart).every((c) => c.localName !== 'notesMasterId')) {
+    pkg.writeXml(pkg.mainPartPath, presXml.slice(0, nmLst.start) + nmTag + presXml.slice(nmLst.end))
   }
   return nmPath
 }

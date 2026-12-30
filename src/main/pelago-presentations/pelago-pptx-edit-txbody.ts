@@ -145,6 +145,10 @@ export function replaceTxBodyParagraphs(
   txBodySpan: XmlSpan,
   newParagraphsXml: string
 ): string {
+  if (txBodySpan.selfClosing) {
+    const expanded = `<${txBodySpan.tagName}${txBodySpan.attrs}><a:bodyPr/><a:lstStyle/>${newParagraphsXml}</${txBodySpan.tagName}>`
+    return xml.slice(0, txBodySpan.start) + expanded + xml.slice(txBodySpan.end)
+  }
   const children = findDirectChildSpans(xml, txBodySpan.openEnd, txBodySpan.closeStart)
   const firstP = children.find((c) => c.localName === 'p')
   const lastP = children.toReversed().find((c) => c.localName === 'p')

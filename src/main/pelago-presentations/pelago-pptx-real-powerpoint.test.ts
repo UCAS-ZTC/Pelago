@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { PelagoPresentationSpecSchema } from '../../shared/pelago-presentations/pelago-presentation-schema'
 import { openOoxmlZipArchive, type OoxmlZipReader } from '../pelago-grounding/pelago-ooxml-zip'
 import { extractPptxGroundingSource } from '../pelago-grounding/pelago-pptx-source-parser'
+import { assertOfficeOoxmlConformance } from '../pelago-office-files/office-test-package'
 import { buildOoxmlZipBuffer } from './pelago-ooxml-zip-writer'
 import { editPptxBytes } from './pelago-pptx-editor'
 import { lintPresentationSpec } from './pelago-presentation-linter'
@@ -84,7 +85,8 @@ describe('decks the real PowerPoint opens', () => {
   })
 
   it('names a kind for every part, and no part or target is missing', () => {
-    const { zip } = deck()
+    const { buffer, zip } = deck()
+    assertOfficeOoxmlConformance(buffer)
     const types = zip.readXmlEntry('[Content_Types].xml')!
     const named = [...types.matchAll(/PartName="\/([^"]+)"/g)].map((m) => m[1]!)
     expect(named.filter((name) => !zip.hasEntry(name))).toEqual([])
@@ -130,6 +132,7 @@ describe('decks that are changed', () => {
     const old = oldDeck()
     expect(new Set(themesOf(old)).size).toBe(1)
     const edited = editPptxBytes(old, [{ kind: 'set_title', slide: 1, set_title: 'New' }]).bytes
+    assertOfficeOoxmlConformance(edited)
     expect(new Set(themesOf(edited)).size).toBe(2)
     expect(openOoxmlZipArchive(edited, 'x').readXmlEntry('[Content_Types].xml')).toContain('/ppt/theme/theme2.xml')
   })

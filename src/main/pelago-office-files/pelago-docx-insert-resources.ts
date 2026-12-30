@@ -123,16 +123,29 @@ export function remapFragmentNumbering(
     }
   }
 
-  const firstNumIdx = numXml.indexOf('<w:num ')
-  const closeIdx = numXml.lastIndexOf('</w:numbering>')
-  const absInsertAt = firstNumIdx !== -1 ? firstNumIdx : closeIdx
-  const withAbstracts =
-    numXml.slice(0, absInsertAt) + newAbstracts.join('') + numXml.slice(absInsertAt)
-  const numInsertAt = withAbstracts.lastIndexOf('</w:numbering>')
-  pkg.writeXml(
-    numPath,
-    withAbstracts.slice(0, numInsertAt) + newNums.join('') + withAbstracts.slice(numInsertAt)
-  )
+  // Insert respecting CT_Numbering schema order: numPicBullet, abstractNum, num, numIdMacAtCleanup.
+  let root = findElementSpans(numXml, new Set(['numbering']))[0]
+  if (root?.selfClosing) {
+    numXml = `${numXml.slice(0, root.start)}<${root.tagName}${root.attrs}></${root.tagName}>${numXml.slice(root.end)}`
+    root = findElementSpans(numXml, new Set(['numbering']))[0]
+  }
+  if (root) {
+    const firstAfterAbs = findDirectChildSpans(numXml, root.openEnd, root.closeStart).find(
+      (c) => c.localName === 'num' || c.localName === 'numIdMacAtCleanup'
+    )
+    const absInsertAt = firstAfterAbs ? firstAfterAbs.start : root.closeStart
+    const withAbstracts =
+      numXml.slice(0, absInsertAt) + newAbstracts.join('') + numXml.slice(absInsertAt)
+    const root2 = findElementSpans(withAbstracts, new Set(['numbering']))[0]!
+    const firstAfterNum = findDirectChildSpans(withAbstracts, root2.openEnd, root2.closeStart).find(
+      (c) => c.localName === 'numIdMacAtCleanup'
+    )
+    const numInsertAt = firstAfterNum ? firstAfterNum.start : root2.closeStart
+    pkg.writeXml(
+      numPath,
+      withAbstracts.slice(0, numInsertAt) + newNums.join('') + withAbstracts.slice(numInsertAt)
+    )
+  }
 
   return fragmentXml.replace(/<w:numId w:val="(\d+)"\/>/g, (full, rawId: string) => {
     const mapped = numIdRemap.get(Number.parseInt(rawId, 10))

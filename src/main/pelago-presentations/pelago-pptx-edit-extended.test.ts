@@ -6,6 +6,7 @@ import { openOoxmlZipArchive } from '../pelago-grounding/pelago-ooxml-zip'
 import { extractPptxGroundingSource } from '../pelago-grounding/pelago-pptx-source-parser'
 import { extractXlsxGroundingSource } from '../pelago-grounding/pelago-xlsx-source-parser'
 import type { DocxImageAsset } from '../pelago-office-files/pelago-docx-image-codec'
+import { assertOfficeOoxmlConformance } from '../pelago-office-files/office-test-package'
 import { buildOoxmlZipBuffer } from './pelago-ooxml-zip-writer'
 import { editPptxBytes, parseEditPresentationChanges } from './pelago-pptx-editor'
 import { compilePresentationToPptxBuffer } from './pelago-pptx-package-builder'
@@ -19,6 +20,7 @@ function makeJpegAsset(widthPx: number, heightPx: number, name = 'photo.jpg'): D
 
 /** Validates every real PowerPoint structural invariant from postmortem/20261229-powerpoint-called-our-decks-damaged.md. */
 function assertRealPowerPointStructure(bytes: Uint8Array, label = 'deck.pptx'): void {
+  assertOfficeOoxmlConformance(bytes)
   const zip = openOoxmlZipArchive(bytes, label)
   const ctXml = zip.readXmlEntry('[Content_Types].xml')!
   const overrides = [...ctXml.matchAll(/PartName="\/([^"]+)"/g)].map((m) => m[1]!)
@@ -457,7 +459,7 @@ describe('charts: embedded workbooks, read_file listing (<=24 pts), and edit_pre
         path: p,
         data:
           p === 'ppt/charts/chart1.xml'
-            ? z0.readXmlEntry(p)!.replace('</c:ser>', '<c:trendline><c:trendlineType val="linear"/></c:trendline></c:ser>')
+            ? z0.readXmlEntry(p)!.replace('<c:cat>', '<c:trendline><c:trendlineType val="linear"/></c:trendline><c:cat>')
             : z0.readEntryBytes(p)!
       }))
     )

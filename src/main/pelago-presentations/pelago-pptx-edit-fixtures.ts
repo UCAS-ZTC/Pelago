@@ -156,6 +156,7 @@ export function buildRealPowerPointFixture(): Buffer {
     '<Override PartName="/ppt/slideLayouts/slideLayout2.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>' +
     '<Override PartName="/ppt/notesMasters/notesMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml"/>' +
     '<Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>' +
+    '<Override PartName="/ppt/theme/theme2.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>' +
     '<Override PartName="/ppt/presProps.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presProps+xml"/>' +
     '<Override PartName="/ppt/viewProps.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.viewProps+xml"/>' +
     '<Override PartName="/ppt/tableStyles.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.tableStyles+xml"/>' +
@@ -208,6 +209,7 @@ export function buildRealPowerPointFixture(): Buffer {
       ])
     },
     { path: 'ppt/theme/theme1.xml', data: themeXml },
+    { path: 'ppt/theme/theme2.xml', data: themeXml },
     { path: 'ppt/slideMasters/slideMaster1.xml', data: slideMasterXml },
     {
       path: 'ppt/slideMasters/_rels/slideMaster1.xml.rels',
@@ -222,7 +224,7 @@ export function buildRealPowerPointFixture(): Buffer {
     { path: 'ppt/slideLayouts/slideLayout2.xml', data: layout2Xml },
     { path: 'ppt/slideLayouts/_rels/slideLayout2.xml.rels', data: relsXml([['rId1', `${O_REL}/slideMaster`, '../slideMasters/slideMaster1.xml']]) },
     { path: 'ppt/notesMasters/notesMaster1.xml', data: notesMasterXml },
-    { path: 'ppt/notesMasters/_rels/notesMaster1.xml.rels', data: relsXml([['rId1', `${O_REL}/theme`, '../theme/theme1.xml']]) },
+    { path: 'ppt/notesMasters/_rels/notesMaster1.xml.rels', data: relsXml([['rId1', `${O_REL}/theme`, '../theme/theme2.xml']]) },
     { path: 'ppt/presProps.xml', data: `${XML_HDR}<p:presentationPr xmlns:a="${A_NS}" xmlns:r="${R_NS}" xmlns:p="${P_NS}"/>` },
     { path: 'ppt/viewProps.xml', data: `${XML_HDR}<p:viewPr xmlns:a="${A_NS}" xmlns:r="${R_NS}" xmlns:p="${P_NS}"><p:normalViewPr><p:restoredLeft sz="15620"/><p:restoredTop sz="94660"/></p:normalViewPr><p:gridSpacing cx="76200" cy="76200"/></p:viewPr>` },
     { path: 'ppt/tableStyles.xml', data: `${XML_HDR}<a:tblStyleLst xmlns:a="${A_NS}" def="{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}"/>` },

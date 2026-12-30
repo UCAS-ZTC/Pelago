@@ -199,6 +199,12 @@ function allocateUnusedNumber(usedLower: ReadonlySet<string>, makePath: (n: numb
   return n
 }
 
+function allocateContiguousStart(usedLower: ReadonlySet<string>, re: RegExp): number {
+  let max = 0
+  for (const p of usedLower) { const m = re.exec(p); if (m) { max = Math.max(max, Number(m[1])) } }
+  return max + 1
+}
+
 export function applyAddSheetChange(
   state: EditWorkbookState,
   change: Record<string, unknown>,
@@ -219,12 +225,7 @@ export function applyAddSheetChange(
     for (let c = 0; c < newWbSheet.rows[r]!.length; c += 1) {
       const cell = newWbSheet.rows[r]![c]!
       if (cell.kind === 'formula') {
-        const parsed = parseFormula(cell.source, {
-          sheet: newSheetIdx,
-          sheetNames: allSheetNames,
-          cell: cellName(r, c)
-        })
-        cell.source = `=${parsed.text}`
+        cell.source = `=${parseFormula(cell.source, { sheet: newSheetIdx, sheetNames: allSheetNames, cell: cellName(r, c) }).text}`
       }
     }
   }
@@ -242,15 +243,11 @@ export function applyAddSheetChange(
   let hasDrawing = false
   if (newWbSheet.charts.length > 0) {
     const drawingNum = allocateUnusedNumber(state.usedEntryPathsLower, (n) => `xl/drawings/drawing${n}.xml`)
-    const chartStart = allocateUnusedNumber(state.usedEntryPathsLower, (n) => `xl/charts/chart${n}.xml`)
-    const calcSingle = calculateWorkbook([newWbSheet], { tolerateErrors: true })
+    const chartStart = allocateContiguousStart(state.usedEntryPathsLower, /^xl\/charts\/chart(\d+)\.xml$/)
+    const parsed = calculateWorkbook([newWbSheet], { tolerateErrors: true })
     const builtCharts = buildSheetCharts({
-      sheetIndex: 0,
-      sheetNumber: sheetNum,
-      sheets: [newWbSheet],
-      formulas: calcSingle.cells,
-      drawingNumber: drawingNum,
-      firstChartNumber: chartStart
+      sheetIndex: 0, sheetNumber: sheetNum, sheets: [newWbSheet],
+      formulas: parsed.cells, drawingNumber: drawingNum, firstChartNumber: chartStart
     })
     if (builtCharts) {
       hasDrawing = true
