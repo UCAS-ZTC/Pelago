@@ -167,12 +167,13 @@ export async function updateOwnedAutomation(
   authority: AutomationAuthorityRef,
   id: string,
   updates: AutomationUpdateInput,
-  destination?: AutomationDestination
+  destination?: AutomationDestination,
+  options?: { trial?: boolean }
 ): Promise<AutomationActionResult<Automation>> {
   return await attempt(
     availability,
-    (owner) => updateAutomationForOwner(owner, id, updates, destination),
-    () => updateOrphanAutomation(authority, id, updates, destination)
+    (owner) => updateAutomationForOwner(owner, id, updates, destination, options),
+    () => updateOrphanAutomation(authority, id, updates, destination, options)
   )
 }
 
@@ -246,12 +247,13 @@ export async function listOwnedAutomationRunsPage(
 export async function createAutomationAtDestination(
   authority: AutomationAuthorityRef,
   input: AutomationCreateInput,
-  destination: AutomationDestination
+  destination: AutomationDestination,
+  options?: { trial?: boolean }
 ): Promise<AutomationActionOutcome<Automation>> {
   try {
     return {
       status: 'ok',
-      value: await createAutomationForDestination(authority, input, destination)
+      value: await createAutomationForDestination(authority, input, destination, options)
     }
   } catch (error) {
     return classify(error)

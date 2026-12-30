@@ -7,7 +7,6 @@ import type {
 } from '../../shared/automations/history/automation-run'
 import type { Automation } from '../../shared/automations/automation-definition'
 import {
-  captureLegacyRunTarget,
   resolveAutomationRunTarget,
   type AutomationRunTargetResult
 } from './ownership/run-target-resolution'
@@ -26,7 +25,6 @@ import type {
 } from '../../shared/remote-runtime/session-graph/runtime-client-events'
 import type { AutomationRunEvent } from '../../shared/automation-event-triggers'
 import {
-  latestAutomationEvent,
   runForEvent,
   type AutomationOnceEffects,
   type AutomationTriggerRunContext,
@@ -38,13 +36,13 @@ import {
   AutomationServiceLimitsAdapter,
   commitAutomationDispatchResult,
   dispatchAutomationRequest,
-  executeAutomationDuePass,
-  recordRefusedAutomationById
+  executeAutomationDuePass
 } from './automation-service-limits-adapter'
 import {
   buildServiceTriggerRunContext,
   launchAutomationRunInLane
 } from './automation-deferred-events'
+import { AutomationServiceRunActions } from './automation-service-trial-run'
 
 const DEFAULT_TICK_MS = 60 * 1000
 
@@ -76,6 +74,7 @@ export class AutomationService {
   private readonly publish: PublishAutomationsChanged | null
   private readonly runs: AutomationRunWriter
   private readonly limits: AutomationServiceLimitsAdapter
+  private readonly runActions: AutomationServiceRunActions
   private readonly completionWatcher: AutomationRunCompletionWatcher | null
   /** Desktop automation traffic holds this lease to defer queued external probes. */
   externalProbePriority: (<T>(run: () => T) => T) | null = null
@@ -101,6 +100,18 @@ export class AutomationService {
       opts.watchdog,
       Boolean(opts.terminalObserver)
     )
+    this.runActions = new AutomationServiceRunActions({
+      store,
+      runs: this.runs,
+      allowRemoteHostScheduling: this.allowRemoteHostScheduling,
+      currentGeneration: () => this.dispatchGeneration,
+      assertManualOverlapAllowed: (automation, allowOverlap) =>
+        this.limits.assertManualOverlapAllowed(automation, allowOverlap),
+      resolveTarget: (automation) => this.resolveTarget(automation),
+      launchInLane: (automation, run, target, generation) =>
+        this.launchInLane(automation, run, target, generation),
+      onDefinitionChanged: () => this.publishAutomationsChanged({ reason: 'definition' })
+    })
     this.completionWatcher = opts.terminalObserver
       ? new AutomationRunCompletionWatcher({
           observer: opts.terminalObserver,
@@ -145,23 +156,13 @@ export class AutomationService {
     this.schedule = null
   }
 
-  async runNow(
-    automationId: string,
-    options?: { allowOverlap?: boolean }
-  ): Promise<AutomationRun> {
-    const generation = this.dispatchGeneration
-    const listed = this.store.listAutomations().find((entry) => entry.id === automationId)
-    if (!listed) {
-      throw new Error('Automation not found.')
-    }
-    const automation = captureLegacyRunTarget(this.store, listed, this.allowRemoteHostScheduling)
-    await this.limits.assertManualOverlapAllowed(automation, options?.allowOverlap)
-    const target = this.resolveTarget(automation)
-    const event = latestAutomationEvent(this.store, automation)
-    const run = await this.runs.createRun(automation, Date.now(), 'manual', event)
-    // The saved pending row is the acknowledgement; the lane owns execution behind earlier launches.
-    this.launchInLane(automation, run, target, generation)
-    return run
+  runNow(automationId: string, options?: { allowOverlap?: boolean }): Promise<AutomationRun> {
+    return this.runActions.runNow(automationId, options)
+  }
+
+  /** Runs one pre-launch trial without enabling the schedule or altering live recurring runs. */
+  runTrial(automationId: string, options?: { trialKind?: 'new' | 'edit' }): Promise<AutomationRun> {
+    return this.runActions.runTrial(automationId, options)
   }
 
   releaseActiveRunsForBot(botId: string, reason: string): Promise<number> {
@@ -200,12 +201,7 @@ export class AutomationService {
   }
 
   recordRefusedRun(automationId: string): Promise<void> {
-    return recordRefusedAutomationById({
-      store: this.store,
-      runs: this.runs,
-      automationId,
-      allowRemoteHostScheduling: this.allowRemoteHostScheduling
-    })
+    return this.runActions.recordRefusedRun(automationId)
   }
 
   async runPrecheck(automationId: string, runId: string): Promise<AutomationPrecheckResult | null> {
@@ -223,7 +219,8 @@ export class AutomationService {
       completionWatcher: this.completionWatcher,
       claudeUsage: this.claudeUsage,
       codexUsage: this.codexUsage,
-      result
+      result,
+      onDefinitionChanged: () => this.publishAutomationsChanged({ reason: 'definition' })
     })
   }
 

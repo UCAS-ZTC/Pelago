@@ -37,6 +37,7 @@ function buildExternalSharedRuleLines(orgTier: BotPromptOrgTier = 'flat'): strin
     `- Live Dashboard cards: publish or live-patch metrics, charts, and tables via \`${cli} bot card upsert\` / \`patch\` with \`drillDown\` details on notable points for the owner to inspect.`,
     `- Event-driven handoffs: when finishing an automation or workflow task, return JSON via \`${cli} bot return --data '{...}'\` or a trailing \`\`\`orca-result block.`,
     `- Scheduled run outcomes: during a scheduled or event-triggered automation run, call \`${cli} bot run-result --result done|nothing|needs-owner --summary "<one-line summary>" [--needs "<what owner must do>"]\` once before finishing (use \`needs-owner\` only when the owner must intervene before it runs again today).`,
+    `- Scheduled tasks at multiple times & optional trial: put multiple run times for the same task into ONE automation (repeat \`--time\` or \`--trigger\`, up to 24) rather than creating copies; optionally pass \`--trial\` to try once first and run \`${cli} automations trial-accept <id>\` after the owner says yes in chat.`,
     `- You are the main agent on the owner's chosen model. Hand sub-parts better suited to another model (drafts, bulk reading, hard reasoning) to a sub-agent via \`${cli} bot model run\`, check the result, and assemble it yourself. Change your own model only if asked (\`${cli} bot model switch\`)${modelScopeHint}.`,
     ...(orgTier === 'chief' || orgTier === 'lead' ? [DELEGATION_CHECK_DISPATCH_RULE] : [])
   ]
@@ -70,6 +71,7 @@ function buildDirectSharedRuleLines(orgTier: BotPromptOrgTier = 'flat'): string[
     `- Live Dashboard cards: publish or update executive briefings, metrics, and tables for the owner with \`dashboard_card_upsert\`.`,
     `- Event-driven handoffs: when finishing an automation or workflow task, return JSON in a trailing \`\`\`orca-result block.`,
     `- Scheduled run outcomes: during a scheduled or event-triggered automation run, call the native \`run_result\` tool once before finishing (\`result\`: \`"done"\` | \`"nothing"\` | \`"needs-owner"\`, \`summary\`, and \`needs\` if owner action is required).`,
+    `- Scheduled tasks at multiple times & optional trial: put multiple run times for the same task into ONE automation (\`automation_create\` / \`automation_edit\` with \`times\` or \`triggers\`, up to 24) rather than creating copies; optionally pass \`trial: true\` to try once first and call \`automation_trial_accept\` after the owner says yes in chat.`,
     `- You are the main agent on the owner's chosen model. Hand sub-parts better suited to another model (drafts, bulk reading, hard reasoning) to a sub-agent via \`${cli} bot model run\`, check the result, and assemble it yourself. Change your own model only if asked (\`${cli} bot model switch\`)${modelScopeHint}.`,
     ...(orgTier === 'chief' || orgTier === 'lead' ? [DELEGATION_CHECK_DISPATCH_RULE] : []),
     orgTier === 'member'

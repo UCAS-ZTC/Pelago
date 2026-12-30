@@ -36,6 +36,7 @@ export type EmployeeActionScope = DirectReadScope & {
   /** A step of a workflow in a separate copy of the project, which Pelago Direct treats as a worker's. */
   isIsolatedStep: boolean
   isIsolatedGitWorktree?: boolean
+  isAutomationTrial?: boolean
   webAccessPolicy?: PelagoWebAccessPolicy
   secrets?: readonly string[]
   platform?: NodeJS.Platform
@@ -92,6 +93,7 @@ function judgeCall(
     isAuthorizedSharedDeliverableWrite: false,
     vaultSecrets: scope.secrets,
     onOtherEngine: true,
+    isAutomationTrial: scope.isAutomationTrial,
     ordinaryWorkCache,
     ...(call.mcpMeta ? { mcpMeta: call.mcpMeta } : {})
   })

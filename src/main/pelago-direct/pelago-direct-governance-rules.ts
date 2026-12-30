@@ -77,13 +77,72 @@ export function classifyAutonomousWorkerBuildGate(input: {
   return { mode: 'pass' }
 }
 
+function isHighFrequencyNativeAutomationArgs(args: Record<string, unknown>): boolean {
+  const raw: string[] = []
+  if (typeof args.trigger === 'string' && args.trigger.trim()) {
+    raw.push(args.trigger)
+  }
+  if (Array.isArray(args.triggers)) {
+    for (const item of args.triggers) {
+      if (typeof item === 'string' && item.trim()) {
+        raw.push(item)
+      }
+    }
+  }
+  const parts = raw.flatMap((entry) => entry.split('|').map((part) => part.trim()).filter(Boolean))
+  let hourlyCount = 0
+  for (const part of parts) {
+    const fields = part.split(/\s+/)
+    if (fields.length !== 5) {
+      continue
+    }
+    const minute = fields[0]!
+    const step = /^\*\/(\d{1,2})$/.exec(minute)
+    if (step ? Number(step[1]) < 15 : !/^\d{1,2}(?:,\d{1,2}){0,3}$/.test(minute)) {
+      return true
+    }
+    if (fields[1] === '*') {
+      hourlyCount += 1
+    }
+  }
+  return hourlyCount > 4
+}
+
 export function classifyDirectCollabGovernanceGate(input: {
   toolName: string
   args: Record<string, unknown>
   governancePolicy: PelagoGovernancePolicy
+  isAutomationTrial?: boolean
 }): ExecutionGovernanceDecision | null {
+  if (
+    input.toolName === 'automation_create' ||
+    input.toolName === 'automation_edit' ||
+    input.toolName === 'automation_trial_accept'
+  ) {
+    const highFreq =
+      input.toolName !== 'automation_trial_accept' &&
+      isHighFrequencyNativeAutomationArgs(input.args)
+    if (input.governancePolicy !== 'approval' && !highFreq) {
+      return { mode: 'pass' }
+    }
+    const label =
+      input.toolName === 'automation_create'
+        ? `Create scheduled task "${readStr(input.args, 'name') || 'automation'}"`
+        : input.toolName === 'automation_edit'
+          ? `Edit scheduled task ${readStr(input.args, 'id') || 'automation'}`
+          : `Activate trialed scheduled task ${readStr(input.args, 'id') || 'automation'}`
+    return {
+      mode: 'governance_proposal',
+      action: 'exec.shell',
+      targetId: `${input.toolName}:${readStr(input.args, 'id') || readStr(input.args, 'name') || 'self'}`.slice(0, 120),
+      summary: label,
+      irreversible: false,
+      impactSummary: 'Modifies this employee\u2019s own scheduled automation.',
+      preview: label
+    }
+  }
   if (input.toolName === 'im_send_file') {
-    if (input.governancePolicy !== 'approval') {
+    if (input.governancePolicy !== 'approval' && input.isAutomationTrial !== true) {
       return { mode: 'pass' }
     }
     const base = basename(readStr(input.args, 'path')) || 'file'

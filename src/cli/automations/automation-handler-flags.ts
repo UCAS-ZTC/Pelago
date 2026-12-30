@@ -1,14 +1,8 @@
-import type { AutomationSchedulePreset } from '../../shared/automations/automation-definition'
 import {
   normalizeTaskSourceContext,
   type TaskSourceContext
 } from '../../shared/work-items/task-source-context'
 import type { TuiAgent } from '../../shared/agent-launch/catalog/tui-agent'
-import { buildAutomationRrule } from '../../shared/automations/scheduling/automation-schedule-occurrences'
-import { getAutomationScheduleInputError } from '../../shared/automations/scheduling/automation-schedule-parsing'
-import { canonicalAutomationSchedule } from '../../shared/automations/scheduling/automation-schedule-canonical-form'
-import { EVENT_ONLY_SCHEDULE } from '../../shared/automation-event-triggers'
-import { TRIGGER_REFUSAL_HINTS } from '../specs/automation-trigger-hints'
 import { isTuiAgent } from '../../shared/agent-launch/catalog/tui-agent-config'
 import {
   getOptionalStringFlag,
@@ -16,59 +10,7 @@ import {
   getRequiredStringFlag
 } from '../arguments/flags'
 import { RuntimeClientError } from '../runtime/connection/types'
-
-const PRESET_TRIGGERS = new Set<AutomationSchedulePreset>(['hourly', 'daily', 'weekdays', 'weekly'])
-const SCHEDULE_MODIFIER_FLAGS = ['day', 'time'] as const
-
-function getScheduleModifierFlag(flags: Map<string, string | boolean>): string | undefined {
-  return SCHEDULE_MODIFIER_FLAGS.find((flag) => flags.has(flag))
-}
-
-function validateScheduleModifierApplicability(
-  flags: Map<string, string | boolean>,
-  raw: string
-): void {
-  const isPreset = PRESET_TRIGGERS.has(raw as AutomationSchedulePreset)
-  if (!isPreset) {
-    if (flags.has('time')) {
-      throw new RuntimeClientError(
-        'invalid_argument',
-        '--time can only be used with preset automation triggers'
-      )
-    }
-    if (flags.has('day')) {
-      throw new RuntimeClientError(
-        'invalid_argument',
-        '--day can only be used with the weekly automation preset'
-      )
-    }
-    return
-  }
-  if (raw === 'hourly' && flags.has('time')) {
-    throw new RuntimeClientError(
-      'invalid_argument',
-      '--time cannot be used with the hourly automation preset; use a cron trigger such as "30 * * * *" to choose the minute'
-    )
-  }
-  if (raw !== 'weekly' && flags.has('day')) {
-    throw new RuntimeClientError(
-      'invalid_argument',
-      '--day can only be used with the weekly automation preset'
-    )
-  }
-}
-
-function getOptionalDayFlag(flags: Map<string, string | boolean>): number | undefined {
-  const raw = flags.get('day')
-  if (raw === undefined) {
-    return undefined
-  }
-  const day = typeof raw === 'string' && /^\d+$/.test(raw) ? Number(raw) : Number.NaN
-  if (!Number.isInteger(day) || day < 0 || day > 6) {
-    throw new RuntimeClientError('invalid_argument', '--day must be an integer from 0 to 6')
-  }
-  return day
-}
+export { getScheduleFlag, getTrialFlag } from './automation-schedule-flags'
 
 function requirePromptText(prompt: string): string {
   if (!prompt.trim()) {
@@ -105,84 +47,6 @@ export function getOptionalProviderFlag(
     throw new RuntimeClientError('invalid_argument', `Unknown provider: ${provider}`)
   }
   return provider
-}
-
-function getTimeFlag(flags: Map<string, string | boolean>): { hour: number; minute: number } {
-  const value = flags.get('time')
-  if (value === undefined) {
-    return { hour: 9, minute: 0 }
-  }
-  if (typeof value !== 'string' || value.length === 0) {
-    throw new RuntimeClientError('invalid_argument', '--time must use HH:MM format')
-  }
-  return parseTimeFlag(value)
-}
-
-function parseTimeFlag(value: string): { hour: number; minute: number } {
-  const match = /^(\d{1,2}):(\d{2})$/.exec(value)
-  if (!match) {
-    throw new RuntimeClientError('invalid_argument', '--time must use HH:MM format')
-  }
-  const hour = Number(match[1])
-  const minute = Number(match[2])
-  if (!Number.isInteger(hour) || hour < 0 || hour > 23 || minute < 0 || minute > 59) {
-    throw new RuntimeClientError('invalid_argument', '--time must be a valid 24-hour time')
-  }
-  return { hour, minute }
-}
-
-export function getScheduleFlag(
-  flags: Map<string, string | boolean>,
-  { allowEventOnly = false }: { allowEventOnly?: boolean } = {}
-): { rrule: string; dtstart: number } | undefined {
-  const trigger = getOptionalStringFlag(flags, 'trigger')
-  const schedule = getOptionalStringFlag(flags, 'schedule')
-  if (trigger && schedule) {
-    throw new RuntimeClientError(
-      'invalid_argument',
-      'Use either --trigger or --schedule, not both.'
-    )
-  }
-  const raw = trigger ?? schedule
-  if (!raw) {
-    const modifier = getScheduleModifierFlag(flags)
-    if (modifier) {
-      throw new RuntimeClientError(
-        'invalid_argument',
-        `--${modifier} requires --trigger or --schedule`
-      )
-    }
-    return undefined
-  }
-  if (allowEventOnly && raw === 'none') {
-    if (getScheduleModifierFlag(flags)) {
-      throw new RuntimeClientError('invalid_argument', '--time and --day need a schedule')
-    }
-    return { ...EVENT_ONLY_SCHEDULE }
-  }
-  if (raw === 'manual') {
-    throw new RuntimeClientError(
-      'invalid_argument',
-      'Manual-only automations are not supported yet. Create a scheduled automation with --disabled and run it with `pelago automations run <id>` when needed.'
-    )
-  }
-  validateScheduleModifierApplicability(flags, raw)
-  const { hour, minute } = raw === 'hourly' ? { hour: 0, minute: 0 } : getTimeFlag(flags)
-  const dayOfWeek = raw === 'weekly' ? (getOptionalDayFlag(flags) ?? 1) : 1
-  const rrule = PRESET_TRIGGERS.has(raw as AutomationSchedulePreset)
-    ? buildAutomationRrule({
-        preset: raw as Exclude<AutomationSchedulePreset, 'custom'>,
-        hour,
-        minute,
-        dayOfWeek
-      })
-    : canonicalAutomationSchedule(raw)
-  const label = `Invalid automation trigger: ${raw}.`
-  const scheduleError = getAutomationScheduleInputError(rrule, label, TRIGGER_REFUSAL_HINTS)
-  if (scheduleError) {
-    throw new RuntimeClientError('invalid_argument', scheduleError)
-  }
-  return { rrule, dtstart: Date.now() }
 }
 
 export function getEnabledFlag(flags: Map<string, string | boolean>): boolean | undefined {

@@ -28,6 +28,7 @@ import { AutomationListTableHeader } from './AutomationListTableHeader'
 import { AutomationListToolbar } from './AutomationListToolbar'
 import { AutomationListGroupSection } from './AutomationListGroupSection'
 import { AutomationsTodaySummaryBar } from './AutomationsTodaySummaryBar'
+import { AutomationDuplicateMergeBanner } from './AutomationDuplicateMergeBanner'
 import { useAutomationListGroups } from './use-automation-list-groups'
 import type { AutomationsListPanelProps } from './automations-list-panel-props'
 
@@ -83,6 +84,7 @@ export function AutomationsListPanel(props: AutomationsListPanelProps): React.JS
     requestExternalAction,
     openCreateDialog,
     onOpenDetail,
+    onRefreshAfterMerge,
     reminders = null,
     moreWork
   } = props
@@ -182,6 +184,22 @@ export function AutomationsListPanel(props: AutomationsListPanelProps): React.JS
         ? null
         : (hostCatalog.resolution.entry?.label ??
           t('auto.components.automations.hostPicker.loadingHost', 'Loading host…'))
+  const localAutomations = React.useMemo(
+    () =>
+      sortedListItems
+        .filter((item): item is Extract<typeof item, { kind: 'local' }> => item.kind === 'local')
+        .map((item) => item.row.automation),
+    [sortedListItems]
+  )
+  const localRowById = React.useMemo(() => {
+    const map = new Map<string, Extract<(typeof sortedListItems)[number], { kind: 'local' }>['row']>()
+    for (const item of sortedListItems) {
+      if (item.kind === 'local') {
+        map.set(item.row.automation.id, item.row)
+      }
+    }
+    return map
+  }, [sortedListItems])
   const emptyStateInput = {
     resolution: hostCatalog.resolution,
     ...searchCounts,
@@ -259,6 +277,14 @@ export function AutomationsListPanel(props: AutomationsListPanelProps): React.JS
         />
         <AutomationHostLoadSummary {...hostCatalog.loadCounts} />
         <AutomationsTodaySummaryBar summary={hostCatalog.rows.todaySummary ?? null} />
+        <AutomationDuplicateMergeBanner
+          automations={localAutomations}
+          hostTargetForAutomation={(automation) => {
+            const row = localRowById.get(automation.id)
+            return (row ? hostTargetFor(row) : null) ?? { kind: 'local' }
+          }}
+          onMergedOrUndone={onRefreshAfterMerge}
+        />
         {uncheckedHostsLine(toolbarRef)}
         {guide}
       </div>

@@ -1,9 +1,8 @@
 import React, { useEffect, useRef } from 'react'
 import { ArrowUpRight, ChevronLeft, ChevronRight, KeyRound, Monitor } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import CommentMarkdown from '@/components/comment-markdown/CommentMarkdown'
-import { cn } from '@/lib/class-names'
 import { hasVisibleOverlay } from '@/lib/overlay-interaction/visible-overlay'
 import { isRowActivationKey } from '@/lib/list-interaction/list-row-interaction'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
@@ -20,7 +19,6 @@ import { pendingAutomationSetupReview } from '../authoring/automation-setup-revi
 import type { SetupTrustMismatch } from '../../../../../shared/worktree/create-types'
 import type { SelectedAutomationRunHistoryOutcome } from './use-selected-automation-run-history'
 import {
-  AUTOMATION_EDITOR_SECTION_LABEL_CLASS,
   AutomationRunErrorNotice,
   AutomationRunSetupSkippedNotice,
   formatAutomationDateTime,
@@ -29,6 +27,8 @@ import {
 import { AutomationRunStatusLabel } from './AutomationRunStatusDot'
 import { AutomationOutcomeBadge } from './AutomationOutcomeBadge'
 import { AutomationRunOutcomeSection } from './AutomationRunOutcomeSection'
+import { AutomationRunOutputSection } from './AutomationRunOutputSection'
+import { AutomationRunTrialNotices } from './AutomationRunTrialNotices'
 import { useAutomationNeedsOwnerActiveToday } from './use-automation-needs-owner-active'
 import { AutomationRunRerunButton } from './AutomationRunRerunButton'
 import {
@@ -63,7 +63,10 @@ export function AutomationRunDetailsPage({
   onOpenWorkspace,
   onSignIn,
   onReviewSetup,
-  onSelectRun
+  onSelectRun,
+  onAcceptTrial,
+  onEditTrial,
+  isAcceptingTrial
 }: {
   nav: React.ReactNode
   automation: Automation | null
@@ -84,6 +87,9 @@ export function AutomationRunDetailsPage({
   onSignIn?: () => void
   onReviewSetup: (content: SetupTrustMismatch) => void
   onSelectRun: (run: AutomationRun) => void
+  onAcceptTrial?: () => void
+  onEditTrial?: () => void
+  isAcceptingTrial?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
@@ -152,11 +158,13 @@ export function AutomationRunDetailsPage({
   const hasCost = cost != null
   const hasTokens = tokens != null
   const triggerLabel =
-    run.trigger === 'manual'
-      ? t('auto.components.automations.runIdentity.triggerManual', 'Run now')
-      : run.trigger === 'event'
-        ? sayAutomationRun(t)(automationRunEventSourceKey(run))
-        : t('auto.components.automations.runIdentity.triggerScheduled', 'Scheduled')
+    run.trial === true
+      ? t('automations.trial.badge', 'Trial')
+      : run.trigger === 'manual'
+        ? t('auto.components.automations.runIdentity.triggerManual', 'Run now')
+        : run.trigger === 'event'
+          ? sayAutomationRun(t)(automationRunEventSourceKey(run))
+          : t('auto.components.automations.runIdentity.triggerScheduled', 'Scheduled')
   // The nonbreaking space keeps each separator with the preceding item.
   const dot = <span aria-hidden="true">{'\u00a0· '}</span>
   const stepLabel = {
@@ -172,6 +180,11 @@ export function AutomationRunDetailsPage({
             <AutomationsPageTitle>
               {formatAutomationRunLabel(run, t, intlLocale)}
             </AutomationsPageTitle>
+            {run.trial === true ? (
+              <Badge variant="outline" data-testid="automation-run-trial-badge" className="shrink-0">
+                {t('automations.trial.badge', 'Trial')}
+              </Badge>
+            ) : null}
             {run.status === 'completed' && run.outcome ? (
               <AutomationOutcomeBadge outcome={run.outcome} pill />
             ) : (
@@ -331,6 +344,13 @@ export function AutomationRunDetailsPage({
             onReview={reviewContent ? () => onReviewSetup(reviewContent) : undefined}
           />
         ) : null}
+        <AutomationRunTrialNotices
+          automation={automation}
+          run={run}
+          isAcceptingTrial={isAcceptingTrial}
+          onAcceptTrial={onAcceptTrial}
+          onEditTrial={onEditTrial}
+        />
         <AutomationRunOutcomeSection
           run={run}
           canOpenLocalFile={hostTarget.kind === 'local'}
@@ -372,38 +392,11 @@ export function AutomationRunDetailsPage({
           />
         ) : null}
 
-        <section className="min-w-0 rounded-lg border border-border/60">
-          <h3
-            className={cn(
-              'border-b border-border/60 px-4 py-2.5 text-muted-foreground',
-              AUTOMATION_EDITOR_SECTION_LABEL_CLASS
-            )}
-          >
-            {t('auto.components.automations.runIdentity.output', 'Output')}
-          </h3>
-          <div className="px-4 py-3">
-            {full.failed ? (
-              <div
-                role="alert"
-                className="mb-3 flex items-center gap-2 text-sm text-muted-foreground"
-              >
-                {t(
-                  'auto.components.automations.AutomationsPage.fullOutputUnavailable',
-                  "Couldn't load the full output."
-                )}
-                <Button type="button" variant="outline" size="xs" onClick={full.retry}>
-                  {t('auto.components.automations.AutomationsPage.retryFullOutput', 'Retry')}
-                </Button>
-              </div>
-            ) : null}
-            <CommentMarkdown
-              variant="document"
-              content={content}
-              singleTildeStrikethrough={false}
-              className="text-sm leading-relaxed text-foreground"
-            />
-          </div>
-        </section>
+        <AutomationRunOutputSection
+          content={content}
+          failedToLoadFullOutput={full.failed}
+          onRetryFullOutput={full.retry}
+        />
       </div>
     </AutomationsPageFrame>
   )

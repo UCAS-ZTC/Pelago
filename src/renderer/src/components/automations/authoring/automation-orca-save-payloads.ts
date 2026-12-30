@@ -81,6 +81,7 @@ export function buildOrcaAutomationSavePayloads(input: {
     updates.rrule = rrule
     updates.dtstart = now
   }
+  const { trial: _ignoredTrial, ...createCompatibleUpdates } = updates
   const createInput: AutomationCreateInput = automationCopyLaunchSetup(currentAutomation, updates, {
     name: currentAutomation ? currentAutomation.name : draft.name,
     prompt: currentAutomation ? currentAutomation.prompt : draft.prompt,
@@ -104,7 +105,7 @@ export function buildOrcaAutomationSavePayloads(input: {
       ? currentAutomation.missedRunGraceMinutes
       : missedRunGraceMinutes,
     ...buildAutomationLimitsCreateFields(draft),
-    ...updates
+    ...createCompatibleUpdates
   })
   return { updates, createInput }
 }

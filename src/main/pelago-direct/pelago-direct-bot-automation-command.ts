@@ -33,14 +33,15 @@ const SCHEDULE_FLAGS = [
   '--max-duration',
   '--reason'
 ]
-const SWITCHES = ['--json', '--once', '--enabled', '--disabled', '--prevent-overlap', '--no-prevent-overlap']
+const SWITCHES = ['--json', '--once', '--enabled', '--disabled', '--prevent-overlap', '--no-prevent-overlap', '--trial']
 
 const SPECS: Readonly<Record<string, GovernedFlagSpec>> = {
   create: { valueFlags: new Set([...SCHEDULE_FLAGS, '--bot']), boolFlags: new Set(SWITCHES) },
   edit: { valueFlags: new Set([...SCHEDULE_FLAGS, '--id']), boolFlags: new Set(SWITCHES) },
   remove: { valueFlags: new Set(['--id']), boolFlags: new Set(['--json']) },
   run: { valueFlags: new Set(['--id']), boolFlags: new Set(['--json', '--allow-overlap']) },
-  'cancel-run': { valueFlags: new Set(['--id', '--run']), boolFlags: new Set(['--json']) }
+  'cancel-run': { valueFlags: new Set(['--id', '--run']), boolFlags: new Set(['--json']) },
+  'trial-accept': { valueFlags: new Set(['--id']), boolFlags: new Set(['--json']) }
 }
 
 const EVENT_RULE_SPECS: Readonly<Record<string, GovernedFlagSpec>> = {
@@ -65,14 +66,25 @@ function valuesOf(tokens: readonly GovernedParsedToken[], flags: readonly string
 }
 
 /** Four times an hour at most: each run costs model use, and nobody was asked. */
-function runsOftenerThanFourTimesAnHour(trigger: string): boolean {
-  const fields = trigger.trim().split(/\s+/)
-  if (fields.length !== 5) {
-    return false
+function runsOftenerThanFourTimesAnHour(triggers: readonly string[]): boolean {
+  const parts = triggers.flatMap((entry) => entry.split('|').map((part) => part.trim()).filter(Boolean))
+  let hourlyCount = 0
+  for (const part of parts) {
+    const fields = part.split(/\s+/)
+    if (fields.length !== 5) {
+      continue
+    }
+    const minute = fields[0]!
+    const hour = fields[1]!
+    const step = /^\*\/(\d{1,2})$/.exec(minute)
+    if (step ? Number(step[1]) < 15 : !/^\d{1,2}(?:,\d{1,2}){0,3}$/.test(minute)) {
+      return true
+    }
+    if (hour === '*') {
+      hourlyCount += 1
+    }
   }
-  const minute = fields[0]!
-  const step = /^\*\/(\d{1,2})$/.exec(minute)
-  return step ? Number(step[1]) < 15 : !/^\d{1,2}(?:,\d{1,2}){0,3}$/.test(minute)
+  return hourlyCount > 4
 }
 
 /** `tokens` start with the CLI's name and `automations`. */
@@ -93,7 +105,7 @@ export function matchGovernedOwnAutomationCommand(
   return (
     validateFlags(tokens, idIsWord ? 4 : 3, spec, true) &&
     valuesOf(tokens, ['--results-to']).every((place) => place === 'chat' || place === 'none') &&
-    !valuesOf(tokens, ['--trigger', '--schedule']).some(runsOftenerThanFourTimesAnHour)
+    !runsOftenerThanFourTimesAnHour(valuesOf(tokens, ['--trigger', '--schedule']))
   )
 }
 

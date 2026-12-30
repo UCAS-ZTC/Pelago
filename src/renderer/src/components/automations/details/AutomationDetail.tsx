@@ -9,18 +9,17 @@ import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import type { Automation } from '../../../../../shared/automations/automation-definition'
 import type { AutomationRun } from '../../../../../shared/automations/history/automation-run'
 import { formatUiAutomationSchedule } from './automation-schedule-label'
+import { AutomationScheduleSummary } from './AutomationScheduleSummary'
+import { AutomationTrialBanner } from '../runs/AutomationTrialBanner'
 import { formatUiNarrowDuration } from '@/i18n/relative-time-format'
-import {
-  AUTOMATION_EDITOR_SECTION_LABEL_CLASS,
-  AutomationRunErrorNotice
-} from '../automation-page-parts'
+import { AutomationRunErrorNotice } from '../automation-page-parts'
+import { DetailNotice, DetailPropertySection, formatGrace, type DetailProperty } from './AutomationDetailSections'
 import { indexLatestAutomationRuns } from '../../../../../shared/automation-last-run'
 import type { AutomationTargetAvailability } from '../hosts/automation-target-availability-types'
 import type { AutomationHostCatalogEntry } from '../hosts/automation-host-catalog-types'
 import { getAutomationHostDetailDisplay } from '../hosts/automation-host-detail-display'
 import { getAutomationSourceDisplay } from './automation-source-display'
-import { translate } from '@/i18n/i18n'
-import { useIntlLocale, useTranslate, type Translate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { AutomationPromptDisclosure } from './AutomationPromptDisclosure'
 import { automationRunErrorText } from '../runs/automation-run-error-copy'
 import { getAgentLabel } from '../authoring/automation-draft-model'
@@ -49,73 +48,12 @@ type AutomationDetailProps = {
   /** Moves a row its host's Orca server now serves onto that server. */
   onMigrate?: (automation: Automation) => void
   isMigrating?: boolean
-}
-
-type DetailProperty = {
-  key: string
-  label: string
-  value: React.ReactNode
-  title?: string
-  mono?: boolean
-}
-
-function DetailPropertySection({
-  title,
-  properties
-}: {
-  title: string
-  properties: DetailProperty[]
-}): React.JSX.Element {
-  return (
-    <section className="min-w-0 rounded-lg border border-border/60">
-      <h3
-        className={`border-b border-border/60 px-4 py-2.5 text-muted-foreground ${AUTOMATION_EDITOR_SECTION_LABEL_CLASS}`}
-      >
-        {title}
-      </h3>
-      <dl className="grid grid-cols-[minmax(6rem,auto)_minmax(0,1fr)] gap-x-6 gap-y-2.5 px-4 py-3 text-[13px]">
-        {properties.map((property) => (
-          <React.Fragment key={property.key}>
-            <dt className="text-muted-foreground">{property.label}</dt>
-            <dd
-              className={`min-w-0 break-words ${property.mono ? 'font-mono text-xs leading-5' : ''}`}
-              title={property.title}
-            >
-              {property.value}
-            </dd>
-          </React.Fragment>
-        ))}
-      </dl>
-    </section>
-  )
-}
-
-function formatGrace(minutes: number, t: Translate = translate): string {
-  if (minutes <= 0) {
-    return t('auto.components.automations.AutomationDetail.noGrace', 'Do not run later')
-  }
-  if (minutes < 60) {
-    return t('auto.components.automations.AutomationDetail.graceMinutes', '{{count}} minutes', {
-      count: minutes,
-      defaultValue_one: '{{count}} minute'
-    })
-  }
-  const hours = minutes / 60
-  return t('auto.components.automations.AutomationDetail.graceHours', '{{count}} hours', {
-    count: hours,
-    defaultValue_one: '{{count}} hour'
-  })
+  onAcceptTrial?: () => void
+  onEditTrial?: () => void
+  isAcceptingTrial?: boolean
 }
 
 const NO_HISTORY_RECOVERY = (): void => {}
-
-function DetailNotice({ children }: { children: React.ReactNode }): React.JSX.Element {
-  return (
-    <div className="flex items-center justify-between gap-3 rounded-md border border-border/50 bg-muted/50 px-3 py-2.5 text-sm text-muted-foreground">
-      {children}
-    </div>
-  )
-}
 
 export function AutomationDetail({
   automation,
@@ -132,7 +70,10 @@ export function AutomationDetail({
   onOpenRun,
   onShowAllRuns,
   onMigrate,
-  isMigrating
+  isMigrating,
+  onAcceptTrial,
+  onEditTrial,
+  isAcceptingTrial
 }: AutomationDetailProps): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
@@ -170,11 +111,16 @@ export function AutomationDetail({
       : null
 
   const scheduleLabel = formatUiAutomationSchedule(automation.rrule, t, intlLocale)
-  const statusLabel = !automation.enabled
-    ? t('auto.components.automations.enablement.paused', 'Paused')
-    : needsMigration
-      ? t('auto.components.automations.AutomationDetail.needsMigration', 'Needs migration')
-      : t('auto.components.automations.AutomationDetail.active', 'Active')
+  const statusLabel =
+    !automation.enabled && automation.trial?.kind === 'new'
+      ? automation.trial.status === 'running'
+        ? t('automations.trial.tryingNow', 'Trying once…')
+        : t('automations.trial.triedNotEnabled', 'Tried, not enabled yet')
+      : !automation.enabled
+        ? t('auto.components.automations.enablement.paused', 'Paused')
+        : needsMigration
+          ? t('auto.components.automations.AutomationDetail.needsMigration', 'Needs migration')
+          : t('auto.components.automations.AutomationDetail.active', 'Active')
   const metaParts = [
     { key: 'schedule', value: automation.bot ? botAutomationWhen(automation) : scheduleLabel },
     { key: 'project', value: projectName },
@@ -185,7 +131,12 @@ export function AutomationDetail({
     {
       key: 'schedule',
       label: t('auto.components.automations.AutomationDetail.repeats', 'Repeats'),
-      value: automation.bot ? botAutomationWhen(automation) : scheduleLabel
+      value: (
+        <AutomationScheduleSummary
+          rrule={automation.rrule}
+          fallbackLabel={automation.bot ? botAutomationWhen(automation) : undefined}
+        />
+      )
     },
     {
       key: 'grace',
@@ -320,6 +271,16 @@ export function AutomationDetail({
           ))}
         </p>
       </header>
+
+      {automation.trial && onAcceptTrial && onEditTrial ? (
+        <AutomationTrialBanner
+          trialKind={automation.trial.kind}
+          status={automation.trial.status}
+          isAccepting={isAcceptingTrial}
+          onAccept={onAcceptTrial}
+          onEdit={onEditTrial}
+        />
+      ) : null}
 
       {automation.bot ? <AutomationWontFireNote automation={automation} /> : null}
       {needsMigration ? (

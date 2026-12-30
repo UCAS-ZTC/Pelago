@@ -66,6 +66,8 @@ type AutomationsDetailPaneProps = {
   openAutomationRunPage: (run: AutomationRun, origin: AutomationRunPageOrigin) => void
   showAllRuns: () => void
   recoverSelectedRuns: (action: AutomationHostRecoveryAction) => void
+  onAcceptTrial?: () => void
+  isAcceptingTrial?: boolean
 }
 
 export function AutomationsDetailPane({
@@ -94,7 +96,9 @@ export function AutomationsDetailPane({
   requestDeleteAutomation,
   openAutomationRunPage,
   showAllRuns,
-  recoverSelectedRuns
+  recoverSelectedRuns,
+  onAcceptTrial,
+  isAcceptingTrial
 }: AutomationsDetailPaneProps): React.JSX.Element {
   const t = useTranslate()
   const bots = useBots(useBotsEnabled())
@@ -192,6 +196,9 @@ export function AutomationsDetailPane({
         now={relativeNow}
         onMigrate={migrateAutomation}
         isMigrating={isMigrating}
+        onAcceptTrial={onAcceptTrial}
+        onEditTrial={selected ? () => openEditDialog(selected) : undefined}
+        isAcceptingTrial={isAcceptingTrial}
       />
     </AutomationsPageFrame>
   )

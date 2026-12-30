@@ -29,13 +29,40 @@ const AUTOMATION_OWNER_FLAG_RE =
 const PLAIN_CMD_WORD_RE = /^[a-z][a-z0-9-]*$/
 
 function isHighFrequencyCron(trigger: string): boolean {
-  const fields = trigger.trim().split(/\s+/)
-  if (fields.length !== 5) {
-    return false
+  const parts = trigger.split('|').map((part) => part.trim()).filter(Boolean)
+  let hourlyCount = 0
+  for (const part of parts) {
+    const fields = part.split(/\s+/)
+    if (fields.length !== 5) {
+      continue
+    }
+    const minute = fields[0]!
+    const hour = fields[1]!
+    const step = /^\*\/(\d{1,2})$/.exec(minute)
+    const fast = step ? Number(step[1]) < 15 : !/^\d{1,2}(?:,\d{1,2}){0,3}$/.test(minute)
+    if (fast) {
+      return true
+    }
+    if (hour === '*') {
+      hourlyCount += 1
+    }
   }
-  const minute = fields[0]!
-  const step = /^\*\/(\d{1,2})$/.exec(minute)
-  return step ? Number(step[1]) < 15 : !/^\d{1,2}(?:,\d{1,2}){0,3}$/.test(minute)
+  return hourlyCount > 4
+}
+
+function allFlagValues(args: readonly string[], name: string): string[] {
+  const prefix = `--${name}=`
+  const found: string[] = []
+  for (let i = 0; i < args.length; i += 1) {
+    const word = args[i]!
+    if (word === `--${name}` && i + 1 < args.length) {
+      found.push(args[i + 1]!)
+      i += 1
+    } else if (word.startsWith(prefix)) {
+      found.push(word.slice(prefix.length))
+    }
+  }
+  return found
 }
 
 export type ResolvedPelagoCliCommand =
@@ -178,12 +205,12 @@ export function resolvePelagoCliCommand(args: readonly string[]): ResolvedPelago
       tier = 'owner'
     }
     if (key === 'automations create' || key === 'automations edit') {
-      const resultsTo = singleFlagValue(rest, 'results-to')
-      const trigger = singleFlagValue(rest, 'trigger') ?? singleFlagValue(rest, 'schedule')
+      const resultsTo = allFlagValues(rest, 'results-to')
+      const triggers = [...allFlagValues(rest, 'trigger'), ...allFlagValues(rest, 'schedule')]
       if (
         rest.some((word) => AUTOMATION_OWNER_FLAG_RE.test(word)) ||
-        (resultsTo !== null && resultsTo !== 'chat' && resultsTo !== 'none') ||
-        (trigger !== null && isHighFrequencyCron(trigger))
+        resultsTo.some((place) => place !== 'chat' && place !== 'none') ||
+        (triggers.length > 0 && isHighFrequencyCron(triggers.join(' | ')))
       ) {
         tier = 'owner'
       }

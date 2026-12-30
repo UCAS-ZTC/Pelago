@@ -7565,7 +7565,10 @@
       "a2aDelegate": "Assign a task to an outside team",
       "approvalDecide": "Answer an approval request",
       "undoFileChange": "Restore an earlier file",
-      "runResult": "Report scheduled run outcome"
+      "runResult": "Report scheduled run outcome",
+      "automationCreate": "Create a scheduled task",
+      "automationEdit": "Edit a scheduled task",
+      "automationTrialAccept": "Enable a trialed task"
     },
     "automatic": {
       "tabAll": "All",
@@ -8128,6 +8131,69 @@
       "dialogDescription": "“{{name}}” already has a run in progress. Starting another one now may repeat work or spend extra cost.",
       "cancel": "Cancel",
       "runAnyway": "Run another anyway"
+    },
+    "multiSchedule": {
+      "addAnotherTime": "Add another time",
+      "removeTime": "Remove time",
+      "maxReached": "Up to {{max}} times per task.",
+      "timeSeparator": ", ",
+      "clauseSeparator": "; ",
+      "dailyTimes": "Daily {{times}}",
+      "weekdaysTimes": "Weekdays {{times}}",
+      "weeklyTimes": "{{day}} {{times}}",
+      "hourlyMinutes": "Hourly at {{minutes}}",
+      "dailyCount": "Daily, {{count}} times",
+      "weekdaysCount": "Weekdays, {{count}} times",
+      "weeklyCount": "{{day}}, {{count}} times",
+      "hourlyCount": "Hourly, {{count}} times",
+      "totalCount": "{{count}} scheduled times",
+      "showAllTimes": "Show all",
+      "hideAllTimes": "Hide"
+    },
+    "duplicates": {
+      "mergeBannerTitle": "{{count}} tasks do the same job at different times",
+      "mergeBannerBody": "Combine them into one task: {{schedule}}",
+      "mergeButton": "Merge into one",
+      "cannotMergeTitle": "{{count}} similar tasks cannot be merged automatically",
+      "reason": {
+        "cost_limits_differ": "Cost or time limits differ",
+        "results_to_differ": "Results are sent to different places",
+        "enabled_differ": "Some are active and some are paused",
+        "too_many_times": "Combined schedule would exceed 24 times",
+        "pending_trial": "One of the tasks has an unfinished trial"
+      },
+      "dialogTitle": "Merge into one scheduled task?",
+      "dialogDescription": "These tasks will be combined into one. All past run history will be kept on the merged task, and you can undo right after.",
+      "mergedScheduleLabel": "Merged schedule",
+      "tasksIncludedLabel": "Tasks to merge",
+      "confirmMerge": "Merge into one",
+      "mergedSuccess": "Merged {{count}} tasks into one. {{runs}} past runs kept.",
+      "undoMerge": "Undo",
+      "undoneSuccess": "Merge undone. All original tasks and run histories are back."
+    },
+    "trial": {
+      "tryOnceFirst": "Try once first",
+      "triedNotEnabled": "Tried, not enabled yet",
+      "tryingNow": "Trying once…",
+      "editTrialPending": "New version tried",
+      "editTrialRunning": "Trying new version…",
+      "badge": "Trial",
+      "runningNote": "Trial run in progress. It won't start on schedule until you approve it.",
+      "editRunningNote": "Trying your new edits once. The current schedule keeps running until you switch over.",
+      "readyNewTitle": "Trial finished — ready to start on schedule?",
+      "readyEditTitle": "Trial of your edits finished — switch to the new settings?",
+      "acceptNew": "Looks good, start on schedule",
+      "acceptEdit": "Looks good, switch to new version",
+      "editButton": "Edit",
+      "acceptedNewToast": "Started on schedule.",
+      "acceptedEditToast": "Switched to the new settings.",
+      "startedNewToast": "Saved paused and started a trial run.",
+      "startedEditToast": "Started a trial with your edits. The current task keeps running as before.",
+      "acceptedBadge": "Enabled on schedule"
+    },
+    "missed": {
+      "earlierAlsoMissed": "Also missed {{count}} earlier scheduled time while offline.",
+      "earlierAlsoMissedShort": "+{{count}} earlier missed"
     }
   },
   "taskProviders": {

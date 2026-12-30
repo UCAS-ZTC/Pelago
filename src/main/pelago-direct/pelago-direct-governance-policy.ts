@@ -4,6 +4,7 @@ import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-sc
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import type { ExternalWriteScope } from '../bots/owner-named-places/owner-named-write-policy'
+import { isActiveAutomationTrialSession } from '../automations/run-history/automation-run-result-registry'
 import { isGitCommitShellCommand } from '../bots/pelago-org/pelago-exec-git-rollback'
 import { classifyA2aDelegateGovernanceGate } from './pelago-direct-a2a-governance'
 import { isSafeIsolatedWorkerCheckCommand, isSafeSingleStructuredWorkerCommand } from './pelago-direct-bot-report-command'
@@ -100,29 +101,42 @@ export function classifyExecutionGovernanceGate(input: {
   /** The employee runs on Antigravity or Codex: it has no native tools a refusal could send it to. */
   onOtherEngine?: boolean
   ordinaryWorkCache?: Map<string, OrdinaryWorkShellAssessment>
+  /** True while running a pre-launch automation trial (outward/pay/irreversible actions always ask). */
+  isAutomationTrial?: boolean
 }): ExecutionGovernanceDecision {
   // Engineering Mode personal IDE chats are governed by standard user IDE controls, not Company bot governance.
   if (!input.isCompanyBot) {
     return { mode: 'pass' }
   }
-  const webDecision = classifyWebAccessGovernanceGate(input)
+  const isTrial = input.isAutomationTrial ?? isActiveAutomationTrialSession(input.sessionId)
+  // During a trial, never let autonomous mode or allowAutonomousA2a skip outward/pay/delete approval gates.
+  const effectiveInput =
+    isTrial && (input.governancePolicy === 'autonomous' || input.allowAutonomousA2a)
+      ? {
+          ...input,
+          governancePolicy:
+            input.governancePolicy === 'autonomous' ? ('balanced' as const) : input.governancePolicy,
+          allowAutonomousA2a: false
+        }
+      : input
+  const webDecision = classifyWebAccessGovernanceGate(effectiveInput)
   if (webDecision) {
     return webDecision
   }
-  const vaultDecision = classifyVaultProxyGovernanceGate(input)
+  const vaultDecision = classifyVaultProxyGovernanceGate(effectiveInput)
   if (vaultDecision) {
     return vaultDecision
   }
-  const browserDecision = classifyBrowserActionGovernanceGate(input)
+  const browserDecision = classifyBrowserActionGovernanceGate(effectiveInput)
   if (browserDecision) {
     return browserDecision
   }
-  const a2aDecision = classifyA2aDelegateGovernanceGate(input)
+  const a2aDecision = classifyA2aDelegateGovernanceGate(effectiveInput)
   if (a2aDecision) {
     return a2aDecision
   }
 
-  const secretReadDecision = classifySecretReadGovernanceGate(input)
+  const secretReadDecision = classifySecretReadGovernanceGate(effectiveInput)
   if (secretReadDecision) {
     return secretReadDecision
   }
@@ -137,8 +151,19 @@ export function classifyExecutionGovernanceGate(input: {
   const isShell = input.toolName === 'run_shell'
   const isImSendFile = input.toolName === 'im_send_file'
   const isCodeTaskStart = input.toolName === 'code_task_start'
+  const isAutomationManageTool =
+    input.toolName === 'automation_create' ||
+    input.toolName === 'automation_edit' ||
+    input.toolName === 'automation_trial_accept'
   // Reporting `run_result` is never a governed action: pass directly in every mode & trigger.
-  if (!isMcp && !isMutatingFs && !isShell && !isImSendFile && !isCodeTaskStart) {
+  if (
+    !isMcp &&
+    !isMutatingFs &&
+    !isShell &&
+    !isImSendFile &&
+    !isCodeTaskStart &&
+    !isAutomationManageTool
+  ) {
     return { mode: 'pass' }
   }
 
@@ -171,7 +196,7 @@ export function classifyExecutionGovernanceGate(input: {
   if (browserCli?.kind === 'deny') { return { mode: 'deny', reason: browserCli.reason } }
 
   // Mode B (autonomous): isolated workers editing build/test/hook scripts still require Gate 1 approval unless `full-access`.
-  if (input.governancePolicy === 'autonomous') {
+  if (effectiveInput.governancePolicy === 'autonomous') {
     return classifyAutonomousWorkerBuildGate({
       isMutatingFs,
       isStructuredWorkerSession: input.isStructuredWorkerSession,
@@ -181,7 +206,10 @@ export function classifyExecutionGovernanceGate(input: {
     })
   }
 
-  const collabDecision = classifyDirectCollabGovernanceGate(input)
+  const collabDecision = classifyDirectCollabGovernanceGate({
+    ...effectiveInput,
+    isAutomationTrial: isTrial
+  })
   if (collabDecision) {
     return collabDecision
   }
@@ -192,7 +220,7 @@ export function classifyExecutionGovernanceGate(input: {
       mcpMeta: input.mcpMeta,
       args: input.args,
       actsForOwner: input.actsForOwner,
-      governancePolicy: input.governancePolicy,
+      governancePolicy: effectiveInput.governancePolicy,
       permissionMode: input.permissionMode
     })
   }
@@ -270,7 +298,7 @@ export function classifyExecutionGovernanceGate(input: {
     (input.readOnlyMode == null && ownFileMove(rawCmd, readStr(input.args, 'cwd') || undefined, { ...input, isBotSession: input.isCompanyBot && !input.isStructuredWorkerSession }) !== null) ||
     (input.isStructuredWorkerSession && isSafeSingleStructuredWorkerCommand(rawCmd)) ||
     allowWorkerCheck ||
-    input.permissionMode === 'full-access'
+    (!isTrial && input.permissionMode === 'full-access')
   ) {
     return { mode: 'pass' }
   }

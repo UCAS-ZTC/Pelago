@@ -43,6 +43,12 @@ export type AutomationResultNote = {
   costUsd?: number
   /** Reason cost could not be measured (e.g. `engine_own_login`). */
   costUnavailableReason?: AutomationRunUsageUnavailableReason
+  /** True when this note is for a pre-launch trial run (shows accept/edit buttons). */
+  trial?: true
+  /** Whether the trial tested a new task or staged edits on an active task. */
+  trialKind?: 'new' | 'edit'
+  /** Earlier scheduled times missed while the app was closed before this catch-up run. */
+  earlierMissedCount?: number
 }
 
 /** Only a run's last message is kept; a longer one ends with "…". */
@@ -179,6 +185,13 @@ export function readAutomationResultNote(value: unknown): AutomationResultNote |
       ? {
           costUnavailableReason: note.costUnavailableReason as AutomationRunUsageUnavailableReason
         }
+      : {}),
+    ...(note.trial === true ? { trial: true as const } : {}),
+    ...(note.trialKind === 'new' || note.trialKind === 'edit' ? { trialKind: note.trialKind } : {}),
+    ...(typeof note.earlierMissedCount === 'number' &&
+    Number.isInteger(note.earlierMissedCount) &&
+    note.earlierMissedCount > 0
+      ? { earlierMissedCount: note.earlierMissedCount }
       : {})
   }
 }

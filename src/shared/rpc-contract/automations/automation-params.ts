@@ -154,6 +154,8 @@ export const AutomationCreate = lazyZodSchema(() =>
       runsInDefault: z.literal(true).optional(),
       // What a CLI from before runsInDefault sends for a wait given no --runs-in.
       waitInCallerChat: z.literal(true).optional(),
+      // Save paused and immediately run one real trial before going live.
+      trial: OptionalBoolean,
       reason: z.string().max(400).optional()
     })
     .superRefine(refuseUnknownNamedZone)
@@ -204,7 +206,38 @@ export const AutomationUpdate = lazyZodSchema(() =>
     callerSessionId: OptionalString,
     // An edit relying on the current new-per-run mode is refused if the stored mode changed first.
     expectedWorkspaceMode: z.literal('new_per_run').optional(),
+    // Stage edits into a trial run without altering the live schedule until accepted.
+    trial: OptionalBoolean,
     reason: z.string().max(400).optional()
+  })
+)
+
+export const AutomationTrialAccept = lazyZodSchema(() =>
+  z.object({
+    id: requiredString('Missing automation id'),
+    expectedOwner: ExpectedOwner,
+    callerSessionId: OptionalString
+  })
+)
+
+export const AutomationTrialDiscard = lazyZodSchema(() =>
+  z.object({
+    id: requiredString('Missing automation id'),
+    expectedOwner: ExpectedOwner
+  })
+)
+
+export const AutomationMerge = lazyZodSchema(() =>
+  z.object({
+    primaryId: requiredString('Missing primary automation id'),
+    duplicateIds: z.array(requiredString('Missing duplicate automation id')).min(1).max(24),
+    combinedRrule: AutomationSchedule.optional()
+  })
+)
+
+export const AutomationMergeUndo = lazyZodSchema(() =>
+  z.object({
+    mergeId: requiredString('Missing merge id')
   })
 )
 

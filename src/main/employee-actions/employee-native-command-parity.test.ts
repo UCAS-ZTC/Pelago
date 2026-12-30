@@ -243,6 +243,32 @@ const SAMPLES: Readonly<Record<string, ParitySample>> = {
   run_result: {
     nativeArgs: { result: 'done', summary: 'Daily check completed' },
     cliCommand: () => 'pelago bot run-result --result done --summary "Daily check completed" --json'
+  },
+  automation_create: {
+    nativeArgs: {
+      name: 'Market check',
+      prompt: 'Check updates',
+      trigger: 'daily',
+      times: ['09:30', '18:45'],
+      trial: true
+    },
+    cliCommand: () =>
+      'pelago automations create --bot bot-1 --name "Market check" --prompt "Check updates" --trigger daily --time 09:30 --time 18:45 --trial --json'
+  },
+  automation_edit: {
+    nativeArgs: {
+      id: '591ad773-d174-49d6-834b-23b3e5df396b',
+      trigger: 'daily',
+      times: ['09:30', '12:00'],
+      trial: true
+    },
+    cliCommand: () =>
+      'pelago automations edit 591ad773-d174-49d6-834b-23b3e5df396b --trigger daily --time 09:30 --time 12:00 --trial --json'
+  },
+  automation_trial_accept: {
+    nativeArgs: { id: '591ad773-d174-49d6-834b-23b3e5df396b' },
+    cliCommand: () =>
+      'pelago automations trial-accept 591ad773-d174-49d6-834b-23b3e5df396b --json'
   }
 }
 

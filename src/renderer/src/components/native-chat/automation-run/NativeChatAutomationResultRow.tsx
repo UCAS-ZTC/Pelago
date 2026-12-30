@@ -1,9 +1,14 @@
+import React, { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { Badge } from '@/components/ui/badge'
 import { useTranslate } from '@/i18n/use-translate'
 import { openBotAutomation } from '@/components/bots/bot-automation-open'
 import { useBotForWorkspace } from '@/components/bots/bot-workspace'
 import { useBotActivity } from '@/components/bots/use-bot-activity'
 import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
+import { acceptAutomationTrialForTarget } from '@/components/automations/hosts/automation-trial-merge-client'
+import { AutomationTrialBanner } from '@/components/automations/runs/AutomationTrialBanner'
 import {
   AUTOMATION_RESULT_NOTE_COPY as COPY,
   type AutomationResultNote
@@ -84,10 +89,29 @@ export function NativeChatAutomationResultRow({
   const costTitle =
     note.costUnavailableReason === 'engine_own_login' ? formatOwnLoginCostNotice(t) : undefined
   const canOpenLocalFile = (owner?.target ?? { kind: 'local' }).kind === 'local'
+  const [acceptingTrial, setAcceptingTrial] = useState(false)
+  const [acceptedTrial, setAcceptedTrial] = useState(false)
+  const target = owner?.target ?? { kind: 'local' as const }
+  const handleAcceptTrial = async (): Promise<void> => {
+    setAcceptingTrial(true)
+    try {
+      await acceptAutomationTrialForTarget(target, note.automationId)
+      setAcceptedTrial(true)
+      toast.success(
+        note.trialKind === 'edit'
+          ? t('automations.trial.acceptedEditToast', 'Switched to the new settings.')
+          : t('automations.trial.acceptedNewToast', 'Started on schedule.')
+      )
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error))
+    } finally {
+      setAcceptingTrial(false)
+    }
+  }
   return (
     <NativeChatAutomationRowFrame
       mark={useResultMark(note)}
-      lead={label}
+      lead={note.trial === true ? t('automations.trial.badge', 'Trial') : label}
       name={note.automationName}
       status={status}
       failed={!finished}
@@ -97,14 +121,31 @@ export function NativeChatAutomationResultRow({
       clampDetails={isLong(note.result)}
     >
       <>
-        {note.runOutcome || costText ? (
+        {note.trial === true || note.runOutcome || costText ? (
           <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            {note.trial === true ? (
+              <Badge variant="outline" data-testid="chat-automation-trial-badge">
+                {t('automations.trial.badge', 'Trial')}
+              </Badge>
+            ) : null}
             {note.runOutcome ? <AutomationOutcomeBadge outcome={note.runOutcome} pill /> : null}
             {costText ? (
               <span className="tabular-nums" title={costTitle}>
                 {costText}
               </span>
             ) : null}
+          </div>
+        ) : null}
+        {note.earlierMissedCount && note.earlierMissedCount > 0 ? (
+          <div
+            data-testid="chat-automation-earlier-missed"
+            className="mb-2 rounded-md border border-border/50 bg-muted/40 px-2.5 py-1.5 text-xs text-muted-foreground"
+          >
+            {t(
+              'automations.missed.earlierAlsoMissed',
+              'Also missed {{count}} earlier scheduled time while offline.',
+              { count: note.earlierMissedCount }
+            )}
           </div>
         ) : null}
         {note.runOutcome === 'needs_owner' && note.outcomeNeeds ? (
@@ -135,6 +176,21 @@ export function NativeChatAutomationResultRow({
                 variant="row"
               />
             ))}
+          </div>
+        ) : null}
+        {note.trial === true && finished ? (
+          <div className="mt-2.5">
+            <AutomationTrialBanner
+              compact
+              trialKind={note.trialKind ?? 'new'}
+              status="ready"
+              isAccepting={acceptingTrial}
+              accepted={acceptedTrial}
+              onAccept={() => void handleAcceptTrial()}
+              onEdit={() =>
+                openBotAutomation(getRuntimeTargetHostId(target), note.automationId, null)
+              }
+            />
           </div>
         ) : null}
         <p className={`${ROW_NOTE} mt-2`}>

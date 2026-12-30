@@ -1,10 +1,20 @@
-import type { AutomationSchedulePreset } from '../automation-definition'
 import { cronHasPossibleOccurrence } from './automation-cron-occurrence'
 import {
   formatScheduleRefusal,
   type AutomationScheduleRefusalHints
 } from './automation-schedule-refusal'
+import {
+  isMultiAutomationSchedule,
+  MAX_AUTOMATION_SCHEDULE_RULES,
+  splitAutomationScheduleRules
+} from './automation-schedule-multi'
 import { canonicalAutomationSchedule } from './automation-schedule-canonical-form'
+import {
+  parseAutomationRrule,
+  parseRrule,
+  tryParseAutomationRrule,
+  type ParsedRrule
+} from './automation-rrule-preset-parse'
 
 import { isClipboardTextByteLengthOverLimit } from '../../clipboard/clipboard-text'
 import {
@@ -15,16 +25,8 @@ import {
   type CronParseOptions
 } from './automation-cron-field-parsing'
 
+export { parseAutomationRrule, tryParseAutomationRrule, type ParsedRrule }
 export const AUTOMATION_CRON_EXPRESSION_MAX_BYTES = 2 * 1024
-export type ParsedRrule = {
-  kind: 'rrule'
-  freq: 'HOURLY' | 'DAILY' | 'WEEKLY'
-  byDay: string[]
-  byHour: number
-  byMinute: number
-  /** First part the scheduler drops; stored rules still run without it. */
-  ignoredPart: string | null
-}
 
 export type ParsedCron = {
   kind: 'cron'
@@ -39,75 +41,13 @@ export type ParsedCron = {
   fixedTime: boolean
 }
 
-export type ParsedSchedule = ParsedRrule | ParsedCron
-export type { CronParseOptions }
-
-const DAY_CODES = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'] as const
-const WEEKDAY_CODES = ['MO', 'TU', 'WE', 'TH', 'FR'] as const
-const RRULE_PARTS_BY_FREQ = {
-  HOURLY: ['FREQ', 'BYMINUTE'],
-  DAILY: ['FREQ', 'BYHOUR', 'BYMINUTE'],
-  WEEKLY: ['FREQ', 'BYDAY', 'BYHOUR', 'BYMINUTE']
-} as const
-// Parts that match what the scheduler already does, so dropping them changes nothing.
-const NO_OP_RRULE_PARTS = new Set([
-  'INTERVAL=1',
-  'BYSECOND=0',
-  ...DAY_CODES.map((day) => `WKST=${day}`)
-])
-
-function parseRrule(rrule: string): ParsedRrule {
-  const entries = new Map<string, string>()
-  let ignoredPart: string | null = null
-  for (const part of canonicalAutomationSchedule(rrule).split(';')) {
-    if (!part) {
-      continue
-    }
-    const [key, value, extra] = part.split('=')
-    const upperKey = key?.toUpperCase()
-    if (!upperKey || !value || extra !== undefined) {
-      ignoredPart ??= part
-    }
-    if (upperKey && value) {
-      // A repeated key overwrites the earlier one, so the earlier part is the one dropped.
-      const earlier = entries.get(upperKey)
-      if (earlier !== undefined) {
-        ignoredPart ??= `${upperKey}=${earlier}`
-      }
-      entries.set(upperKey, value)
-    }
-  }
-  const freq = entries.get('FREQ')
-  if (freq !== 'HOURLY' && freq !== 'DAILY' && freq !== 'WEEKLY') {
-    throw new Error('Unsupported automation recurrence.')
-  }
-  if (ignoredPart === null) {
-    const supported: readonly string[] = RRULE_PARTS_BY_FREQ[freq]
-    for (const [key, value] of entries) {
-      if (!supported.includes(key) && !NO_OP_RRULE_PARTS.has(`${key}=${value}`)) {
-        ignoredPart = `${key}=${value}`
-        break
-      }
-    }
-  }
-  const byHour = Number(entries.get('BYHOUR') ?? '9')
-  const byMinute = Number(entries.get('BYMINUTE') ?? '0')
-  if (!Number.isInteger(byHour) || byHour < 0 || byHour > 23) {
-    throw new Error('Invalid recurrence hour.')
-  }
-  if (!Number.isInteger(byMinute) || byMinute < 0 || byMinute > 59) {
-    throw new Error('Invalid recurrence minute.')
-  }
-  const byDay = (entries.get('BYDAY') ?? '').split(',').filter(Boolean)
-  if (
-    freq === 'WEEKLY' &&
-    (byDay.length === 0 ||
-      byDay.some((day) => !DAY_CODES.includes(day as (typeof DAY_CODES)[number])))
-  ) {
-    throw new Error('Invalid recurrence day.')
-  }
-  return { kind: 'rrule', freq, byDay, byHour, byMinute, ignoredPart }
+export type ParsedSingleSchedule = ParsedRrule | ParsedCron
+export type ParsedMultiSchedule = {
+  kind: 'multi'
+  rules: readonly ParsedSingleSchedule[]
 }
+export type ParsedSchedule = ParsedSingleSchedule | ParsedMultiSchedule
+export type { CronParseOptions }
 
 export function parseCronExpression(
   expression: string,
@@ -201,7 +141,10 @@ function isAutomationCronFieldWhitespace(code: number): boolean {
   )
 }
 
-export function parseSchedule(schedule: string, options: CronParseOptions = {}): ParsedSchedule {
+function parseSingleSchedule(
+  schedule: string,
+  options: CronParseOptions = {}
+): ParsedSingleSchedule {
   const trimmed = schedule.trim()
   if (trimmed.includes('=')) {
     return parseRrule(trimmed)
@@ -209,10 +152,36 @@ export function parseSchedule(schedule: string, options: CronParseOptions = {}):
   return parseCronExpression(trimmed, options)
 }
 
+export function parseSchedule(schedule: string, options: CronParseOptions = {}): ParsedSchedule {
+  const trimmed = schedule.trim()
+  if (!isMultiAutomationSchedule(trimmed)) {
+    return parseSingleSchedule(trimmed, options)
+  }
+  const parts = splitAutomationScheduleRules(trimmed)
+  if (parts.length > MAX_AUTOMATION_SCHEDULE_RULES) {
+    throw new Error(
+      `An automation can have at most ${MAX_AUTOMATION_SCHEDULE_RULES} scheduled times.`
+    )
+  }
+  if (parts.some((part) => part.length === 0)) {
+    throw new Error('Schedule contains an empty entry.')
+  }
+  return {
+    kind: 'multi',
+    rules: parts.map((part) => parseSingleSchedule(part, options))
+  }
+}
+
+function singleRuleRuns(rule: ParsedSingleSchedule): boolean {
+  return rule.kind !== 'cron' || cronHasPossibleOccurrence(rule, Date.now())
+}
+
 function scheduleRuns(schedule: string, options: CronParseOptions): boolean {
   try {
     const parsed = parseSchedule(schedule, options)
-    return parsed.kind !== 'cron' || cronHasPossibleOccurrence(parsed, Date.now())
+    return parsed.kind === 'multi'
+      ? parsed.rules.every(singleRuleRuns)
+      : singleRuleRuns(parsed)
   } catch {
     return false
   }
@@ -226,6 +195,19 @@ function cronScheduleRuns(schedule: string, options: CronParseOptions): boolean 
   }
 }
 
+function findSingleScheduleErrorPart(
+  rule: ParsedSingleSchedule
+): { valid: true } | { valid: false; ignoredPart: string | null } {
+  if (rule.kind === 'cron') {
+    return cronHasPossibleOccurrence(rule, Date.now())
+      ? { valid: true }
+      : { valid: false, ignoredPart: null }
+  }
+  return rule.ignoredPart === null
+    ? { valid: true }
+    : { valid: false, ignoredPart: rule.ignoredPart }
+}
+
 /** Why new input is refused, naming what is accepted; null when accepted. */
 export function getAutomationScheduleInputError(
   schedule: string,
@@ -235,15 +217,33 @@ export function getAutomationScheduleInputError(
   let ignoredPart: string | null = null
   try {
     const parsed = parseSchedule(schedule, { strictInput: true })
-    if (
-      parsed.kind === 'cron'
-        ? cronHasPossibleOccurrence(parsed, Date.now())
-        : parsed.ignoredPart === null
-    ) {
-      return null
+    if (parsed.kind === 'multi') {
+      let valid = true
+      for (const rule of parsed.rules) {
+        const check = findSingleScheduleErrorPart(rule)
+        if (!check.valid) {
+          valid = false
+          ignoredPart = check.ignoredPart
+          break
+        }
+      }
+      if (valid) {
+        return null
+      }
+    } else {
+      const check = findSingleScheduleErrorPart(parsed)
+      if (check.valid) {
+        return null
+      }
+      ignoredPart = check.ignoredPart
     }
-    ignoredPart = parsed.kind === 'rrule' ? parsed.ignoredPart : null
-  } catch {
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message.includes(`at most ${MAX_AUTOMATION_SCHEDULE_RULES}`)
+    ) {
+      return `${label} ${error.message}`
+    }
     // Unparseable input gets the same refusal, without a named part.
   }
   return formatScheduleRefusal(schedule, label, ignoredPart, hints)
@@ -258,6 +258,9 @@ export function isValidAutomationSchedule(schedule: string): boolean {
 export function withoutIgnoredRruleParts(schedule: string): string {
   try {
     const rule = parseSchedule(schedule)
+    if (rule.kind === 'multi') {
+      return canonicalAutomationSchedule(schedule)
+    }
     if (rule.kind === 'cron' || rule.ignoredPart === null) {
       return schedule
     }
@@ -283,46 +286,4 @@ export function isRunnableAutomationSchedule(schedule: string): boolean {
 
 export function isRunnableAutomationCronSchedule(schedule: string): boolean {
   return cronScheduleRuns(schedule, {})
-}
-
-export function parseAutomationRrule(rrule: string): {
-  preset: AutomationSchedulePreset
-  hour: number
-  minute: number
-  dayOfWeek: number
-} {
-  const rule = parseRrule(rrule)
-  if (rule.freq === 'HOURLY') {
-    return { preset: 'hourly', hour: rule.byHour, minute: rule.byMinute, dayOfWeek: 1 }
-  }
-  if (rule.freq === 'DAILY') {
-    return { preset: 'daily', hour: rule.byHour, minute: rule.byMinute, dayOfWeek: 1 }
-  }
-  if (rule.byDay.join(',') === WEEKDAY_CODES.join(',')) {
-    return { preset: 'weekdays', hour: rule.byHour, minute: rule.byMinute, dayOfWeek: 1 }
-  }
-  if (rule.byDay.length !== 1) {
-    throw new Error('Invalid recurrence day.')
-  }
-  const dayCode = rule.byDay[0]
-  const dayOfWeek = DAY_CODES.indexOf(dayCode as (typeof DAY_CODES)[number])
-  if (dayOfWeek === -1) {
-    throw new Error('Invalid recurrence day.')
-  }
-  return {
-    preset: 'weekly',
-    hour: rule.byHour,
-    minute: rule.byMinute,
-    dayOfWeek
-  }
-}
-
-export function tryParseAutomationRrule(
-  rrule: string
-): ReturnType<typeof parseAutomationRrule> | null {
-  try {
-    return parseAutomationRrule(rrule)
-  } catch {
-    return null
-  }
 }

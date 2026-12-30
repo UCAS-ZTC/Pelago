@@ -19,6 +19,7 @@ import { AutomationOwnerConflictNotice } from './hosts/AutomationOwnerConflictNo
 import type { AutomationsPageController } from './use-automations-page-controller'
 import { AutomationRunsDashboardSurface } from './runs/AutomationRunsDashboardSurface'
 import { AutomationRunDetailsPage } from './runs/AutomationRunDetailsPage'
+import { useAutomationTrialActions } from './runs/use-automation-trial-actions'
 import { AutomationRunNotFound } from './runs/AutomationRunNotFound'
 import { AutomationsPageDeleteDialogs } from './AutomationsPageDeleteDialogs'
 import { AutomationsPageListPanel } from './AutomationsPageListPanel'
@@ -99,6 +100,10 @@ export function AutomationsPageSurface({
     }
   }
   const { isRunNowPending } = useAutomationsPageRouting(controller, mainRef)
+  const trialActions = useAutomationTrialActions({
+    hostTargetFor: destination.automationHostTargetFor,
+    refresh: () => pageRefresh.refresh()
+  })
   const ownerNotice = useMemo(
     () =>
       ownerAction?.notice ? (
@@ -274,6 +279,9 @@ export function AutomationsPageSurface({
             runSelectedRowAction((row) => managementActions.reviewSkippedSetup(row, content))
           }
           onSelectRun={(run) => setSelectedAutomationRunPageId(run.id)}
+          onAcceptTrial={() => runSelectedRowAction((row) => void trialActions.acceptTrial(row))}
+          onEditTrial={() => runSelectedRowAction(editorActions.openEditDialog)}
+          isAcceptingTrial={Boolean(selected && trialActions.acceptingId === selected.id)}
         />
       )
     }
@@ -351,6 +359,8 @@ export function AutomationsPageSurface({
           }
           openAutomationRunPage={navigation.openSelectedAutomationRun}
           showAllRuns={() => navigation.showSelectedAutomation('runs')}
+          onAcceptTrial={() => runSelectedRowAction((row) => void trialActions.acceptTrial(row))}
+          isAcceptingTrial={Boolean(selected && trialActions.acceptingId === selected.id)}
         />
       )
     }

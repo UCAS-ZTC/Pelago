@@ -9,6 +9,7 @@ type AutomationEditorDialogFooterProps = {
   hasProjects: boolean
   onOpenChange: (open: boolean) => void
   onSave: () => void
+  onTryOnce?: () => void
 }
 
 export function AutomationEditorDialogFooter({
@@ -17,7 +18,8 @@ export function AutomationEditorDialogFooter({
   canSave,
   hasProjects,
   onOpenChange,
-  onSave
+  onSave,
+  onTryOnce
 }: AutomationEditorDialogFooterProps): React.JSX.Element {
   const t = useTranslate()
   const saveLabel = isEditing
@@ -25,6 +27,7 @@ export function AutomationEditorDialogFooter({
     : isSaving
       ? t('auto.components.automations.AutomationEditorDialog.a9d9dccf77', 'Save')
       : t('auto.components.automations.AutomationEditorDialog.e46c1aa9ad', 'Create')
+  const disabled = isSaving || (!isEditing && !hasProjects) || !canSave
 
   return (
     <div className="flex items-center justify-between gap-3 border-t border-border/50 px-5 py-3">
@@ -41,7 +44,18 @@ export function AutomationEditorDialogFooter({
         <Button variant="outline" onClick={() => onOpenChange(false)}>
           {t('auto.components.automations.AutomationEditorDialog.fb1896a5e7', 'Cancel')}
         </Button>
-        <Button onClick={onSave} disabled={isSaving || (!isEditing && !hasProjects) || !canSave}>
+        {onTryOnce ? (
+          <Button
+            type="button"
+            variant="secondary"
+            data-testid="automation-editor-try-once"
+            onClick={onTryOnce}
+            disabled={disabled}
+          >
+            {t('automations.trial.tryOnceFirst', 'Try once first')}
+          </Button>
+        ) : null}
+        <Button onClick={onSave} disabled={disabled}>
           {saveLabel}
         </Button>
       </div>

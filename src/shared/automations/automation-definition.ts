@@ -31,6 +31,47 @@ export type AutomationPrecheck = {
   timeoutSeconds: number
 }
 
+/** Staged edits held during an edit-trial while the active automation keeps running its old config. */
+export type AutomationTrialPendingChanges = {
+  name?: string
+  prompt?: string
+  precheck?: AutomationPrecheck | null
+  agentId?: TuiAgent
+  extraAgentArgs?: string
+  bot?: AutomationBotTarget
+  on?: AutomationEventTrigger[]
+  workspaceMode?: AutomationWorkspaceMode
+  workspaceId?: string | null
+  baseBranch?: string | null
+  setupDecision?: SetupDecision
+  setupTrustHash?: string
+  reuseSession?: boolean
+  timezone?: string
+  timezoneExplicit?: boolean
+  rrule?: string
+  dtstart?: number
+  missedRunGraceMinutes?: number
+  maxRunCostUsd?: number | null
+  maxDailyCostUsd?: number | null
+  maxRunDurationMinutes?: number | null
+  preventOverlap?: boolean
+}
+
+/** Pre-launch trial state for either a brand-new task (paused until accepted) or staged edits on a live task. */
+export type AutomationTrialState = {
+  kind: 'new' | 'edit'
+  status: 'running' | 'ready'
+  lastTrialRunId?: string | null
+  /** Chat session where an employee started this trial (used to verify owner in-chat confirmation). */
+  originSessionId?: string | null
+  /** Epoch ms when the latest trial finished and its result was ready for owner review. */
+  resultShownAt?: number
+  /** Staged updates for `kind === 'edit'`; applied only when the owner accepts. */
+  pendingChanges?: AutomationTrialPendingChanges
+  createdAt: number
+  updatedAt: number
+}
+
 /** Who created an automation, when Orca knows it was not the person. Set by Orca, never by the
  *  creator; `name` is the plugin's name then, so the label survives the plugin's removal. */
 export type AutomationCreator = {
@@ -107,6 +148,8 @@ export type Automation = {
   maxRunDurationMinutes?: number | null
   /** Default ON (`!== false`): skips scheduled/event runs while an earlier run is still active. */
   preventOverlap?: boolean
+  /** Active trial state before going live (new task stays disabled; edit keeps old config running). */
+  trial?: AutomationTrialState
   createdAt: number
   updatedAt: number
   createdBy?: AutomationCreator
@@ -146,10 +189,15 @@ export type AutomationCreateInput = {
   maxDailyCostUsd?: number | null
   maxRunDurationMinutes?: number | null
   preventOverlap?: boolean
+  trial?: AutomationTrialState
   createdBy?: AutomationCreator
 }
 
-export type AutomationUpdateInput = { launchSetupPatch?: AutomationLaunchSetupPatch } & Partial<
+export type AutomationUpdateInput = {
+  launchSetupPatch?: AutomationLaunchSetupPatch
+  /** Pass `null` to clear trial state on normal save or acceptance. */
+  trial?: AutomationTrialState | null
+} & Partial<
   Pick<
     Automation,
     | 'name'
