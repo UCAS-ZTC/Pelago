@@ -62,7 +62,7 @@ export function isUnclassifiedSegmentRisky(
   scope: DirectReadScope,
   cwd: string | undefined
 ): boolean {
-  if (programNeedsAnswer(cmd, scope) || reachesProtectedPlace([cmd], scope, cwd)) {
+  if (programNeedsAnswer(cmd, scope, cwd) || reachesProtectedPlace([cmd], scope, cwd)) {
     return true
   }
   const text = [cmd.program, ...cmd.args, ...cmd.values, ...cmd.code, ...cmd.targets].join(' ')

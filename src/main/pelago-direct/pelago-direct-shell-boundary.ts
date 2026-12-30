@@ -24,6 +24,7 @@ import {
   type InspectCommandScriptsFn,
   type InspectedCommandScript
 } from './pelago-direct-shell-script-boundary'
+import { INLINE_DELETE_RE, INLINE_NET_RE } from './pelago-direct-shell-boundary-words'
 import { isWebPageRead } from './pelago-direct-web-page-read'
 
 export type { InspectCommandScriptsFn, InspectedCommandScript }
@@ -50,10 +51,6 @@ const SECRET_CMD_RE =
 const HIDDEN_EXEC_RE =
   /(?:^|[\s;&|("'`/\\{=])(?:eval|iex|invoke-expression|mshta|rundll32|regsvr32)(?:\.(?:exe|cmd|bat|ps1))?(?=$|[\s;&|)"'`}])|\b(?:powershell|pwsh)\b[^;&|\n]*\s[-/]e(?:c|n\w*)?\s|\bfrombase64string\b|\bbase64\b[^|\n]*\s(?:-d|--decode)\b/i
 const PELAGO_CLI_PROGS = new Set(['pelago', 'orca', 'orca-dev', 'orcad'])
-const INLINE_DELETE_RE =
-  /\brmtree\b|\brmsync\b|\brmdirsync\b|\bunlinksync\b|\bos\.(?:remove|unlink|rmdir)|\bfs\.(?:promises\.)?rm|\.unlink\s*\(|\.delete\s*\(\s*\)|::delete\s*\(|\s-delete\b|\brobocopy\b[^;&|\n]*\s\/(?:mir|purge|mov|move)\b|\bdrop\s+(?:table|database|schema)\b|\bdelete\s+from\b/i
-const INLINE_NET_RE =
-  /\bnet\.webclient\b|\bhttpclient\b|\bdownload(?:file|string|data)\s*\(|\burlopen\b|\burlretrieve\b|\bfetch\s*\(|\b(?:requests|httpx)\.(?:get|post|put|patch|delete|request|stream|session|client)\b|\bhttps?['"]?\)?\.(?:get|request)\s*\(|\b(?:smtplib|paramiko|ftplib|imaplib|poplib|aiohttp|pycurl|nodemailer|ssh2|websockets|urllib3|urllib\.request|http\.client|xmlrpc\.client)\b|\bnew\s+WebSocket\s*\(|\bwebbrowser\.open\b/i
 
 function classifySingleShellCommand(
   rawCmd: ShellCommand,

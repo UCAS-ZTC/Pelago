@@ -1,6 +1,7 @@
 // Standing-approval scope & owner-said-so resolver shared across Pelago Direct, Antigravity, and Codex.
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { OwnerSaidSoActionRequest } from '../bots/pelago-org/pelago-owner-said-so'
+import { inspectScriptsForSheet } from './pelago-direct-script-sheet'
 import { classifyApprovalBoundary } from './pelago-direct-approval-boundary'
 import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance-helpers'
 import { isDirectFileChangeTool } from './pelago-direct-file-write-tools'
@@ -74,6 +75,7 @@ export async function resolveStandingCallScope(input: {
       ? await resolveGitPushRepoContext(ctx.launchDirectory, cwd).catch(() => null)
       : null
   const classified = classifyApprovalBoundary({
+    inspectCommandScripts: inspectScriptsForSheet,
     toolName,
     action,
     args,

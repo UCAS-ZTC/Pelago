@@ -14,8 +14,10 @@ import { botCommandRewriteReason, companyToolCommandRedirect, workflowCommandRed
 import { classifyBrowserActionGovernanceGate } from './pelago-direct-browser-governance'
 import {
   buildShellGovernanceProposal,
+  shellDirectToolRedirectReason,
   type ExecutionGovernanceDecision
 } from './pelago-direct-governance-shell-proposal'
+import { isOrdinaryWorkShellCommand, type OrdinaryWorkShellAssessment } from './pelago-direct-ordinary-work'
 import { publicWebShellRedirectReason } from './pelago-direct-public-web-shell'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import { classifyMcpToolGovernanceGate } from './pelago-direct-mcp-readonly'
@@ -70,6 +72,7 @@ export function classifyExecutionGovernanceGate(input: {
   toolName: string
   args: Record<string, unknown>
   sessionId?: string
+  turnId?: string
   launchDirectory?: string
   readonlyAllowedDirs?: readonly string[]
   readonlyAllowedFiles?: readonly string[]
@@ -94,6 +97,7 @@ export function classifyExecutionGovernanceGate(input: {
   readOnlyMode?: ReadOnlySessionMode | null
   /** The employee runs on Antigravity or Codex: it has no native tools a refusal could send it to. */
   onOtherEngine?: boolean
+  ordinaryWorkCache?: Map<string, OrdinaryWorkShellAssessment>
 }): ExecutionGovernanceDecision {
   // Engineering Mode personal IDE chats are governed by standard user IDE controls, not Company bot governance.
   if (!input.isCompanyBot) {
@@ -255,7 +259,7 @@ export function classifyExecutionGovernanceGate(input: {
       (input.permissionMode !== 'ask' && !sessionHasFileWrites))
   if (
     isGovernedBotCommand(rawCmd, input) ||
-    ownFileMove(rawCmd, readStr(input.args, 'cwd') || undefined, { ...input, isBotSession: input.isCompanyBot && !input.isStructuredWorkerSession }) !== null ||
+    (input.readOnlyMode == null && ownFileMove(rawCmd, readStr(input.args, 'cwd') || undefined, { ...input, isBotSession: input.isCompanyBot && !input.isStructuredWorkerSession }) !== null) ||
     (input.isStructuredWorkerSession && isSafeSingleStructuredWorkerCommand(rawCmd)) ||
     allowWorkerCheck ||
     input.permissionMode === 'full-access'
@@ -265,9 +269,19 @@ export function classifyExecutionGovernanceGate(input: {
   const rewrite = input.onOtherEngine
     ? null
     : (botCommandRewriteReason(rawCmd, input) ??
-      publicWebShellRedirectReason(rawCmd, { ...input, secrets: input.vaultSecrets }, false))
+      publicWebShellRedirectReason(rawCmd, { ...input, secrets: input.vaultSecrets }, false) ??
+      shellDirectToolRedirectReason(rawCmd, input, rawCwd))
   if (rewrite) {
     return { mode: 'deny', reason: rewrite }
   }
-  return buildShellGovernanceProposal(rawCmd, isIsolatedCommit, input, readStr(input.args, 'cwd') || undefined)
+  if (
+    isOrdinaryWorkShellCommand(rawCmd, {
+      ...input,
+      cwd: rawCwd,
+      isCompanyEmployee: input.isCompanyBot && !input.isStructuredWorkerSession
+    })
+  ) {
+    return { mode: 'pass' }
+  }
+  return buildShellGovernanceProposal(rawCmd, isIsolatedCommit, input, rawCwd)
 }

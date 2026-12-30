@@ -7,6 +7,7 @@ import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-sc
 import { extractBrowserActionProposalFields } from '../pelago-direct/pelago-direct-browser-governance'
 import type { PelagoDirectMcpToolMeta } from '../pelago-direct/pelago-direct-mcp-schema'
 import { PAUSED_EMPLOYEE_TOOL_REASON } from '../pelago-direct/pelago-direct-paused-employee'
+import { verifyOrdinaryWorkScriptPins } from '../pelago-direct/pelago-direct-ordinary-work'
 import {
   resolveAuthorizedSharedDeliverableFlags,
   type DirectToolDispatchContext
@@ -270,8 +271,17 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
       return prior ? ALLOW : IN_CHAT
     }
     const asked = verdicts.flatMap((verdict) => (verdict.answer === 'ask' ? [verdict.call] : []))
+    const scriptPins = verdicts.flatMap((verdict) =>
+      verdict.answer === 'pass' && verdict.scriptPins ? verdict.scriptPins : []
+    )
     if (asked.length === 0) {
       await record.expect(request, ctx, [...calls, ...externalRecorded])
+      if (scriptPins.length > 0) {
+        const pinRefusal = await verifyOrdinaryWorkScriptPins(scriptPins, ctx)
+        if (pinRefusal) {
+          return refuse(pinRefusal)
+        }
+      }
       externalReads.onAllowed(request)
       return ALLOW
     }
@@ -281,6 +291,12 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
     }
     const others = calls.filter((call) => !asked.includes(call))
     await record.expect(request, ctx, [...approved, ...others, ...externalRecorded])
+    if (scriptPins.length > 0) {
+      const pinRefusal = await verifyOrdinaryWorkScriptPins(scriptPins, ctx)
+      if (pinRefusal) {
+        return refuse(pinRefusal)
+      }
+    }
     externalReads.onAllowed(request)
     return ALLOW
   }

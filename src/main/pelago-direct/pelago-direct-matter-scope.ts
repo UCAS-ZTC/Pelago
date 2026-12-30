@@ -7,7 +7,7 @@ import type {
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import { programNeedsAnswer } from './pelago-direct-command-programs'
 import { reachesProtectedPlace } from './pelago-direct-command-reach'
-import { commandReadings } from './pelago-direct-command-words'
+import { commandReadings, type CommandReading } from './pelago-direct-command-words'
 import { isSensitiveOrDestructiveMcpTool } from './pelago-direct-mcp-readonly'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import { isWebPageRead } from './pelago-direct-web-page-read'
@@ -16,6 +16,10 @@ import {
   isPlainEmployeeFile,
   isProtectedPlace
 } from './pelago-direct-plain-read'
+import { inspectCommandScripts } from './pelago-direct-script-inspect'
+import { SINGLE_APPROVAL_WORDS } from './pelago-direct-single-approval-words'
+
+export { SINGLE_APPROVAL_WORDS }
 
 export type MatterScope = {
   kind: PelagoMatterScopeKind
@@ -28,51 +32,26 @@ const EMPLOYEE_IDENTITY_FILE_RE = /(?:^|[\\/])(?:bot\.json|(?:soul|agents|claude
 /** What a person can still read on the card; a longer command stands alone. */
 const MAX_MATTER_COMMAND_LENGTH = 1200
 
-/** The name anywhere it stands as a word of its own, also after a folder path or inside quotes. */
-const anywhere = (names: string): RegExp =>
-  new RegExp(
-    String.raw`(?:^|[\s;&|("'\x60/\\{=])(?:${names})(?:\.(?:exe|cmd|bat|ps1|com))?(?=$|[\s;&|)"'\x60}])`,
-    'i'
+/** Evaluates `needsSingleApproval` on already-parsed command readings so callers avoid parsing twice. */
+export function needsSingleApprovalForReadings(
+  readings: readonly CommandReading[],
+  scope: DirectReadScope = {},
+  cwd?: string,
+  folderExists?: (path: string) => boolean
+): boolean {
+  return (
+    readings.length === 0 ||
+    readings.some(({ commands, text }) => {
+      // The shell drops these before it looks for the program: `r""m`, `r^m`.
+      const plain = text.replace(/["'\x60^\\]/g, '')
+      return (
+        SINGLE_APPROVAL_WORDS.some((pattern) => pattern.test(text) || pattern.test(plain)) ||
+        commands.some((cmd) => programNeedsAnswer(cmd, scope, cwd)) ||
+        reachesProtectedPlace(commands, scope, cwd, folderExists)
+      )
+    })
   )
-
-/**
- * Words that delete, publish, reach the network, change the system, or hide what runs, wherever they stand.
- * Together with the programs in `pelago-direct-command-programs` this recognizes known forms only; a script can
- * still do any of these without being recognized.
- */
-export const SINGLE_APPROVAL_WORDS: readonly RegExp[] = [
-  // Deleting
-  anywhere('rm|rmdir|del|remove-item|rimraf|shred|unlink|clear-content'),
-  /\brmtree\b|\brmsync\b|\brmdirsync\b|\bunlinksync\b|\bos\.(?:remove|unlink|rmdir)|\bfs\.(?:promises\.)?rm|\.unlink\s*\(|\.delete\s*\(\s*\)|::delete\s*\(|\s-delete\b/i,
-  /\brobocopy\b[^;&|\n]*\s\/(?:mir|purge|mov|move)\b/i,
-  /\bdrop\s+(?:table|database|schema)\b|\bdelete\s+from\b/i,
-  // System and other processes
-  anywhere('mkfs[.\\w]*|diskpart|sudo|doas|runas|regedit|schtasks|crontab|systemctl|launchctl|setx|netsh'),
-  anywhere('icacls|takeown|chown|pkill|killall|taskkill|stop-process|set-executionpolicy'),
-  anywhere('new-service|register-scheduledtask|restart-computer|stop-computer'),
-  /\bsetenvironmentvariable\s*\(|\bhk(?:cu|lm|cr|u|ey_\w+):?\\/i,
-  // Publishing, billing, and remote state
-  /\bgit\s+push\b/i,
-  anywhere('kubectl|terraform|pulumi|ansible-playbook|gcloud|vercel|netlify|wrangler|flyctl|heroku|firebase|stripe|doctl|aliyun|tccli|gsutil|azcopy|s3cmd'),
-  // Network and outbound sending
-  anywhere('curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod|start-bitstransfer|bitsadmin|certutil|xh|httpie|wscat|websocat|grpcurl'),
-  anywhere('scp|sftp|rsync|rclone|ncat|netcat|socat|telnet|sendmail|send-mailmessage|mailx|mutt|msmtp'),
-  /\bnet\.webclient\b|\bhttpclient\b|\bdownload(?:file|string|data)\s*\(|\burlopen\b|\burlretrieve\b|\bfetch\s*\(/i,
-  /\b(?:requests|httpx)\.(?:get|post|put|patch|delete|request|stream|session|client)\b|\bhttps?['"]?\)?\.(?:get|request)\s*\(/i,
-  /\b(?:smtplib|paramiko|ftplib|imaplib|poplib|aiohttp|pycurl|nodemailer|ssh2|websockets|urllib3|urllib\.request)\b/i,
-  /\b(?:import\s+(?:[\w.,\s]+,\s*)?socket\b|from\s+socket\s+import\b|socket\.(?:socket|create_connection|create_server|connect|sendto)\b|__import__\s*\(\s*['"](?:socket|smtplib|paramiko|ftplib|http|urllib)['"])/i,
-  /\b(?:http\.client|xmlrpc\.client|(?:net|tls)['"]?\)?\.(?:connect|createConnection)\s*\(|dgram['"]?\)?\.createSocket\s*\(|new\s+WebSocket\s*\(|webbrowser\.open)\b/i,
-  anywhere('install-module|install-package|install-script'),
-  // Hidden or generated commands
-  anywhere('iex|invoke-expression|mshta|rundll32|regsvr32'),
-  /\b(?:powershell|pwsh)\b[^;&|\n]*\s[-/]e(?:c|n\w*)?\s/i,
-  /\bfrombase64string\b|\bbase64\b[^|\n]*\s(?:-d|--decode)\b/i,
-  // Secrets
-  anywhere('printenv|cmdkey|get-credential|convertfrom-securestring'),
-  /(?:^|\s)env:(?=$|[\s;|)\\*])|\/proc\/[^\s/]+\/environ\b/i,
-  /\$env:\w*(?:api_?key|token|secret|passw(?:or)?d|credential)/i,
-  /\$\{?[A-Z0-9_]*(?:API_?KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIALS?)(?![A-Za-z])/
-]
+}
 
 /** True when a command must be approved on its own even while the rest of the matter is approved. */
 export function needsSingleApproval(
@@ -84,19 +63,7 @@ export function needsSingleApproval(
   if (command.trim() === '' || command.length > MAX_MATTER_COMMAND_LENGTH) {
     return true
   }
-  const readings = commandReadings(command.trim())
-  return (
-    readings.length === 0 ||
-    readings.some(({ commands, text }) => {
-      // The shell drops these before it looks for the program: `r""m`, `r^m`.
-      const plain = text.replace(/["'\x60^\\]/g, '')
-      return (
-        SINGLE_APPROVAL_WORDS.some((pattern) => pattern.test(text) || pattern.test(plain)) ||
-        commands.some((cmd) => programNeedsAnswer(cmd, scope)) ||
-        reachesProtectedPlace(commands, scope, cwd, folderExists)
-      )
-    })
-  )
+  return needsSingleApprovalForReadings(commandReadings(command.trim()), scope, cwd, folderExists)
 }
 
 /** One operation of one tool server as it is configured now; another configuration is another matter. */
@@ -139,7 +106,8 @@ export function matterScopeForRequest(input: {
       if (input.toolName !== 'run_shell') {
         return null
       }
-      return !needsSingleApproval(input.command, input.scope, input.cwd)
+      return !needsSingleApproval(input.command, input.scope, input.cwd) &&
+        inspectCommandScripts(input.command, input.scope, input.cwd).status !== 'sensitive'
         ? { kind: 'work', key: 'work' }
         : isWebPageRead(input.command)
           ? { kind: 'pages', key: 'pages' }

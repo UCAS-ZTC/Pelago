@@ -1,6 +1,7 @@
 // Shared matter-scope & standing-approval helpers used by Pelago Direct (balanced + autonomous) and other engines.
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import { inferExternalReadGrantForShellCommand } from '../bots/owner-named-places/external-read-grant-infer'
+import { inspectScriptsForSheet } from './pelago-direct-script-sheet'
 import { classifyApprovalBoundary } from './pelago-direct-approval-boundary'
 import { extractBrowserActionProposalFields } from './pelago-direct-browser-governance'
 import type { PelagoDirectA2aPrecheckSuccess } from './pelago-direct-collab-a2a-ops'
@@ -65,6 +66,7 @@ export async function resolveOrRequestExecutionApproval(input: {
       ? await resolveGitPushRepoContext(ctx.launchDirectory, input.shellCwd).catch(() => null)
       : null
   const classified = classifyApprovalBoundary({
+    inspectCommandScripts: inspectScriptsForSheet,
     toolName: call.name,
     action: decision.action,
     args: parsedArgs,
