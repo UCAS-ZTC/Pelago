@@ -120,6 +120,7 @@ export function journalSqlReads(
     work: async (input, options) => (await read({ kind: 'work', input }, options)).answer,
     observer: async (input) => (await read({ kind: 'observer', input })).observation,
     latestStop: async () => (await read({ kind: 'latest-stop' })).stop,
+    latestToolActivity: async () => (await read({ kind: 'latest-tool-activity' })).activity,
     latestAcceptedSendUnopened: async () =>
       (await read({ kind: 'accepted-send-unopened' })).unopened,
     turnWasRemoved: async (turnId) => (await read({ kind: 'turn-removed', turnId })).removed,

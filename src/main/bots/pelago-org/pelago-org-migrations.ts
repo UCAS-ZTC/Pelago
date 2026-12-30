@@ -1,6 +1,7 @@
 // Consolidated transactional schema migration runner for pelago-org.sqlite.
 import type SyncDatabase from '../../sqlite/sync-database'
 import { ensureAutomationGuardMigrations } from './pelago-automation-guard-queries'
+import { ensureDelegationQuestionMigrations } from './pelago-delegation-question-queries'
 import { ensurePelagoDelegationColumnMigrations } from './pelago-delegation-shared-files-queries'
 import { PELAGO_DEPARTMENTS_SCHEMA } from './pelago-department-queries'
 import { ensureDepartmentAndGroupMetaMigrations } from './pelago-group-meta-queries'
@@ -12,6 +13,7 @@ export function runPelagoOrgMigrations(conn: SyncDatabase, writeFloor: number): 
   conn.exec(PELAGO_ORG_SCHEMA)
   conn.exec(PELAGO_DEPARTMENTS_SCHEMA)
   ensurePelagoDelegationColumnMigrations(conn, writeFloor)
+  ensureDelegationQuestionMigrations(conn)
   ensureProposalMigrations(conn)
   ensureDepartmentAndGroupMetaMigrations(conn)
   ensureStandingPermissionMigrations(conn)

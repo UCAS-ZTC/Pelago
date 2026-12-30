@@ -7726,7 +7726,68 @@
         "modelWithTier": "{{model}}（{{tier}}）",
         "modelTierUpgraded": "從{{from}}升級到{{to}}",
         "showDeliverableFileTitle": "在資料夾中顯示：{{path}}",
-        "mainModelLabel": "主模型："
+        "mainModelLabel": "主模型：",
+        "elapsed": {
+          "underOneMin": "不足 1 分鐘",
+          "minutes": "{{count}} 分鐘",
+          "hours": "{{hours}} 小時",
+          "hoursMinutes": "{{hours}} 小時 {{minutes}} 分鐘"
+        },
+        "waiting": {
+          "ownerAnswer": "等你回答",
+          "personAnswer": "等 {{name}} 回答",
+          "personApproval": "等 {{name}} 審批",
+          "ownerApproval": "等你審批",
+          "subordinate": "等 {{name}} 處理"
+        },
+        "activity": {
+          "writingFile": "正在寫 {{file}}",
+          "editingFiles": "正在修改檔案",
+          "readingFile": "正在檢視 {{file}}",
+          "inspectingFiles": "正在檢視檔案",
+          "runningChecks": "正在執行檢查",
+          "checkingWeb": "正在查網頁資料",
+          "assigningSubtasks": "正在分配子任務",
+          "reported": "已回報，等待驗收",
+          "accepted": "已完成並驗收",
+          "working": "正在處理任務"
+        },
+        "question": {
+          "externalContentBadge": "含外部內容",
+          "inputPlaceholder": "輸入你的回答，對方收到後會接著做…",
+          "inputLabel": "回答這個問題",
+          "sendButton": "回答",
+          "taskEndedToast": "這份工作已經結束，回答未送出。",
+          "answeredToast": "已送出回答，員工會接著做。",
+          "employeeFallback": "員工",
+          "chatTitle": "有員工在等你回答",
+          "askedBy": "{{name}} 提問",
+          "noticeTitle": "{{name}} 有問題想問你",
+          "noticeBodyFallback": "等你回答後繼續處理",
+          "alreadyAnsweredToast": "已經有人回答過了：{{answer}}",
+          "alreadyAnsweredFallbackToast": "已經有人回答過了。",
+          "deferredToast": "回答已儲存，員工恢復後會自動送達。",
+          "deliveryFailedToast": "回答暫時沒送達，問題還留著，你可以再試一次。",
+          "askedAgo": "{{elapsed}}前",
+          "managerFallback": "上級",
+          "reason": {
+            "timeout10m": "{{name}} 10 分鐘沒回",
+            "paused": "{{name}} 已暫停",
+            "deleted": "{{name}} 已無法使用",
+            "chatMissing": "聯絡不上 {{name}}",
+            "forwarded": "由 {{name}} 轉交給你",
+            "cycle": "為避免互相等待，已轉給你",
+            "workflow": "來自工作流步驟",
+            "direct": "直接問你的"
+          }
+        },
+        "chatCardsTitle": "從這裡派出去的任務",
+        "chatCardsHeading": "這裡派出去、正在進行的任務（{{count}}）",
+        "chatSummaryLine": "派了 {{total}} 個任務：{{parts}}",
+        "chatSummaryWaiting": "{{count}} 個等你回",
+        "chatSummaryWorking": "{{count}} 個在進行",
+        "showAllTasks": "顯示全部（{{count}}）",
+        "showFewerTasks": "收合部分"
       },
       "role": {
         "chief": "總助",
@@ -11216,6 +11277,9 @@
       "approvalDecide": "審批下屬的請求",
       "undoFileChange": "還原檔案至先前版本",
       "runResult": "回報定時任務結果",
+      "delegationAsk": "就目前任務提問",
+      "delegationAnswer": "回答任務提問",
+      "delegationProgress": "記錄任務進展",
       "automationCreate": "建立定時任務",
       "automationEdit": "修改定時任務",
       "automationTrialAccept": "啟用試跑任務"

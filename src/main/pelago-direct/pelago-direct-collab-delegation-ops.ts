@@ -2,6 +2,7 @@
 import type { Bot } from '../../shared/bot-types'
 import { isOrgAncestor } from '../../shared/ztc-bots/pelago-org-tree'
 import { parseDelegationDeliverables } from '../bots/pelago-org/pelago-delegation-deliverables'
+import { enrichDelegationsWithLiveProgress } from '../bots/pelago-org/pelago-delegation-live-progress'
 import { enrichDelegationReportResult } from '../bots/pelago-org/pelago-delegation-report-enrichment'
 import { formatSkippedSharedFilesNote } from '../bots/pelago-org/pelago-handed-file-carry'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -94,6 +95,14 @@ export async function escalateCollabDelegation(
     reason: input.reason,
     severity: input.severity
   })
+  if (outcome.redirectedToNeedsOwner) {
+    return {
+      ok: false,
+      redirectedToNeedsOwner: true,
+      delegationId: null,
+      message: outcome.message ?? 'Use run_result with result "needs-owner" for scheduled tasks.'
+    }
+  }
   return {
     ok: true,
     delegationId: outcome.delegation?.delegationId ?? null,
@@ -180,9 +189,19 @@ export async function listCollabDelegations(
         isOrgAncestor(bots, callerBot.id, d.assigneeBotId, departments)
     )
     .slice(0, limit)
+  const enriched = await enrichDelegationsWithLiveProgress(runtime, scoped).catch(() => scoped)
+  const botNameById = new Map(bots.map((b) => [b.id, b.name]))
+  const formatElapsed = (ms: number): string => {
+    const mins = Math.max(0, Math.floor(ms / 60_000))
+    if (mins < 1) { return '<1m' }
+    if (mins < 60) { return `${mins}m` }
+    const hours = Math.floor(mins / 60)
+    const rem = mins % 60
+    return rem > 0 ? `${hours}h ${rem}m` : `${hours}h`
+  }
   return {
-    count: scoped.length,
-    delegations: scoped.map((d) => {
+    count: enriched.length,
+    delegations: enriched.map((d) => {
       const deliv = parseDelegationDeliverables(d.resultJson)
       const safeCodes = deliv.codeDeliveries.map((cd) => ({
         ...cd,
@@ -190,14 +209,26 @@ export async function listCollabDelegations(
         ...(cd.repoName ? { repoName: scrub(cd.repoName) } : {}),
         ...(cd.baseRef ? { baseRef: scrub(cd.baseRef) } : {})
       }))
+      const lp = d.liveProgress
+      const elapsedMs = lp?.elapsedMs ?? Math.max(0, Date.now() - d.createdAt)
+      const waitingOn =
+        lp?.waitingOnName ?? (lp?.waitingOnKind === 'owner_answer' ? 'owner' : null)
       return {
         delegationId: d.delegationId,
         parentDelegationId: d.parentDelegationId,
         title: scrub(d.title),
         status: d.status,
         assigneeBotId: d.assigneeBotId,
+        assigneeName: botNameById.get(d.assigneeBotId) ?? d.assigneeBotId,
         issuerBotId: d.issuerBotId,
         batchId: d.batchId,
+        nowDoing: lp && lp.source !== 'status' && lp.note ? scrub(lp.note) : null,
+        elapsed: formatElapsed(elapsedMs),
+        elapsedMs,
+        waitingOn,
+        ...(lp?.waitingOnKind ? { waitingKind: lp.waitingOnKind } : {}),
+        ...(lp?.openQuestionId ? { openQuestionId: lp.openQuestionId } : {}),
+        ...(lp?.updatedAt ? { progressUpdatedAt: lp.updatedAt } : {}),
         summary: d.summary ? scrub(d.summary.slice(0, 240)) : null,
         ...(safeCodes[0] ? { codeDelivery: safeCodes[0] } : {}),
         ...(safeCodes.length > 1 ? { codeDeliveries: safeCodes } : {}),

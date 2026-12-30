@@ -224,7 +224,7 @@ export function PelagoDepartmentEfficiencyCard({
                   const submittedForManager = row.submitted - row.submittedForOwner
                   const barAria = t(
                     'pelago.org.efficiency.barAriaWithReview',
-                    '{{name}}: {{accepted}} accepted, {{submitted}} awaiting review, {{active}} active, {{stalled}} stalled, {{failed}} failed',
+                    '{{name}}: {{accepted}} accepted, {{submitted}} awaiting review, {{active}} active, {{stalled}} without progress, {{failed}} failed',
                     {
                       name: row.name,
                       accepted: row.accepted,

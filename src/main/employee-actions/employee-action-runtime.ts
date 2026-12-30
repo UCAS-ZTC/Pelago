@@ -1,6 +1,7 @@
 // Binds the desk to this host: its employees, their chats and their tools.
 import { randomUUID } from 'node:crypto'
 import { AGENT_SESSION_TURN_NOTICE_PRESENTATION } from '../../shared/agent-session/journal/agent-session-turn-notice'
+import { routeBuiltInEmployeeQuestion } from '../bots/pelago-org/pelago-delegation-native-ask'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { writeStructuredAgentSessionOrcaNote } from '../native-chat/agent-session-wire/structured-agent-session-orca-note'
 import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanitizer'
@@ -49,6 +50,7 @@ export function createRuntimeEmployeeActionDesk(deps: EmployeeToolContextDeps): 
       }),
     installedTool: tools.find,
     readScope: ({ sessionId, folder }) =>
-      employeeLookAroundReadScope(deps.runtime, sessionId, folder)
+      employeeLookAroundReadScope(deps.runtime, sessionId, folder),
+    askDelegator: (input) => routeBuiltInEmployeeQuestion(deps.runtime, input)
   })
 }

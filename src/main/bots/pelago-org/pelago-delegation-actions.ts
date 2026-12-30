@@ -18,6 +18,7 @@ import {
   resolveSuperiorTargetForDelegation
 } from './pelago-delegation-wake'
 import { notifyMaxRevisionsEscalation } from './pelago-delegation-escalate'
+import { closeAndWithdrawDelegationQuestions } from './pelago-delegation-question-lifecycle'
 import { revokeMatterRequestGrantsForDelegation } from './pelago-matter-request-grants'
 export { escalatePelagoDelegation } from './pelago-delegation-escalate'
 export {
@@ -142,6 +143,9 @@ export async function actOnPelagoDelegation(
       )
     }
     revokeMatterRequestGrantsForDelegation(settled.delegationId)
+    const qStatus = status === 'canceled' ? 'canceled' : 'closed'
+    const qReason = status === 'canceled' ? 'delegation_canceled' : 'delegation_accepted'
+    await closeAndWithdrawDelegationQuestions(deps, settled.delegationId, qStatus, qReason, now)
     await withdrawStaleWakes(settled)
     if (settled.parentDelegationId) {
       await store.touchDelegationActivity(settled.parentDelegationId, now)
@@ -216,6 +220,7 @@ export async function actOnPelagoDelegation(
     )
     if (!escalated) { throw new Error(`Delegation ${record.delegationId} state changed concurrently.`) }
     revokeMatterRequestGrantsForDelegation(escalated.delegationId)
+    await closeAndWithdrawDelegationQuestions(deps, escalated.delegationId, 'closed', 'max_revisions_exceeded', now)
     await withdrawStaleWakes(escalated)
     deps.notifyChanged()
     await deps.syncDelegationBriefingCard?.(escalated).catch(() => undefined)
@@ -265,6 +270,7 @@ export async function actOnPelagoDelegation(
     REJECTABLE_STATUSES
   )
   if (!rejected) { throw new Error(`Delegation ${record.delegationId} state changed concurrently.`) }
+  await closeAndWithdrawDelegationQuestions(deps, rejected.delegationId, 'closed', 'delegation_reworked', now)
   await withdrawStaleWakes(rejected)
   const outcome = await deliverPelagoReworkTurn({
     deps,

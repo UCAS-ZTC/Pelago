@@ -111,7 +111,10 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
       'bot delegation list',
       'bot delegation accept',
       'bot delegation reject',
-      'bot delegation cancel'
+      'bot delegation cancel',
+      'bot delegation ask',
+      'bot delegation answer',
+      'bot delegation progress'
     ],
     load: async () => (await import('./pelago-delegation.js')).PELAGO_DELEGATION_HANDLERS
   },

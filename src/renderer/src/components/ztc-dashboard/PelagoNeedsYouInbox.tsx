@@ -22,6 +22,7 @@ import {
   PelagoNeedsYouQuietFold
 } from './PelagoNeedsYouQuietFold'
 import { PelagoNeedsYouRow } from './PelagoNeedsYouRow'
+import { PelagoNeedsYouQuestionRow } from './PelagoNeedsYouQuestionRow'
 import { PelagoRestartCheckInboxRow } from './PelagoRestartCheckInboxRow'
 import { activatePelagoNeedsYouItem } from './pelago-needs-you-inbox-actions'
 import { filterPelagoNeedsYouItems, type PelagoNeedsYouFilter } from './pelago-needs-you-inbox-items'
@@ -59,6 +60,7 @@ export function PelagoNeedsYouInbox({
   onRefreshOrg: () => Promise<void>
 }): React.JSX.Element {
   const t = useTranslate()
+  const botNameById = useMemo(() => new Map(bots.map((b) => [b.id, b.name])), [bots])
   const { items, dashboardCards, refreshBotItems } = usePelagoNeedsYouInbox({ hostId, target, bots, orgState })
   const triageLocal = usePelagoTriageLocalState()
   const partitioned = useMemo(
@@ -89,6 +91,7 @@ export function PelagoNeedsYouInbox({
     resolveAutomationNeedsOwner,
     pauseBotSchedulesToday,
     resumeBotSchedulesToday,
+    answerDelegationQuestion,
     reviewCodeDelivery
   } = usePelagoNeedsYouOrgActions({ hostId, orgState, target, onRefreshOrg })
 
@@ -254,6 +257,22 @@ export function PelagoNeedsYouInbox({
               key={item.id} findings={item.findings} hostId={hostId} target={target}
               selected={idx === safeIdx} onFocusRow={() => setSelectedIdx(idx)}
               onNavigateSection={onNavigateSection} onRefreshOrg={onRefreshOrg}
+            />
+          ) : item.kind === 'delegation-question' ? (
+            <PelagoNeedsYouQuestionRow
+              key={item.id}
+              question={item.question}
+              title={item.title}
+              subtitle={item.subtitle}
+              botNameById={botNameById}
+              selected={idx === safeIdx}
+              busy={busyIds.has(item.id)}
+              onFocusRow={() => setSelectedIdx(idx)}
+              onActivate={() => {
+                setSelectedIdx(idx)
+                void activateItem(item)
+              }}
+              onAnswer={answerDelegationQuestion}
             />
           ) : (
             <PelagoNeedsYouRow

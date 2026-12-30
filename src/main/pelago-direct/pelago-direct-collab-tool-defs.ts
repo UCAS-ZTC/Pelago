@@ -24,6 +24,10 @@ import {
   PELAGO_DIRECT_SUBORDINATE_TOOLS
 } from './pelago-direct-collab-tool-defs-subordinate'
 import {
+  PELAGO_DIRECT_QUESTION_TOOL_NAMES,
+  PELAGO_DIRECT_QUESTION_TOOLS
+} from './pelago-direct-collab-tool-defs-questions'
+import {
   isPelagoDirectAutomationToolName,
   PELAGO_DIRECT_AUTOMATION_TOOL_NAMES,
   PELAGO_DIRECT_AUTOMATION_TOOLS,
@@ -38,7 +42,8 @@ export {
 
 export const PELAGO_DIRECT_COLLAB_TOOL_NAMES = [
   'delegation_dispatch', 'delegation_report', 'delegation_escalate', 'delegation_action',
-  'delegation_list', 'approval_decide', 'approval_request', 'model_runs', 'model_stop', 'teammate_send', 'teammate_reply', 'dashboard_card_upsert',
+  'delegation_list', ...PELAGO_DIRECT_QUESTION_TOOL_NAMES,
+  'approval_decide', 'approval_request', 'model_runs', 'model_stop', 'teammate_send', 'teammate_reply', 'dashboard_card_upsert',
   'pipeline_list', 'pipeline_create', 'pipeline_run', 'pipeline_run_status',
   'shared_memory_read', 'shared_memory_write', 'im_send_file', 'draft_email', 'company_tool_add', 'company_overview',
   ...PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES,
@@ -203,6 +208,7 @@ export const PELAGO_DIRECT_COLLAB_TOOLS: readonly ModelFabricIrTool[] = [
       }
     }
   },
+  ...PELAGO_DIRECT_QUESTION_TOOLS,
   ...PELAGO_DIRECT_APPROVAL_TOOLS,
   ...PELAGO_DIRECT_MODEL_SUBRUN_TOOLS,
   ...PELAGO_DIRECT_COMPANY_TOOLS,

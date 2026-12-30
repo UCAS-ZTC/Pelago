@@ -18,6 +18,11 @@ import {
   SUBMITTED_REVIEW_REMIND_MS,
   sweepSubmittedPelagoDelegations
 } from './pelago-delegation-review-watchdog'
+import {
+  closeAndWithdrawDelegationQuestions,
+  handleBotUnavailableForQuestions,
+  sweepOverdueDelegationQuestions
+} from './pelago-delegation-question-lifecycle'
 export {
   SUBMITTED_REVIEW_ESCALATE_MS,
   SUBMITTED_REVIEW_REMIND_MS,
@@ -52,7 +57,14 @@ export async function sweepStalledPelagoDelegations(
       ) {
         return
       }
-      // Never stall a Lead or subordinate waiting on active child delegations or orchestration workers.
+      // Never stall or retry a task waiting on an open upward question, active children, or workers.
+      const hasOpenQuestion = await store.hasOpenQuestionForDelegation(
+        candidate.delegationId,
+        'upward'
+      )
+      if (hasOpenQuestion) {
+        return
+      }
       const hasOpenChildren = await store.hasOpenChildDelegations(candidate.delegationId)
       const hasActiveWorkers = Boolean(
         candidate.assigneeSessionId && deps.hasActiveWorkersForSession(candidate.assigneeSessionId)
@@ -61,7 +73,10 @@ export async function sweepStalledPelagoDelegations(
         await store.touchDelegationActivity(candidate.delegationId, now)
         return
       }
-      const elapsedMin = Math.max(1, Math.round((now - candidate.lastActivityAt) / 60_000))
+      const elapsedMin = Math.max(
+        1,
+        Math.round((now - candidate.lastActivityAt - (candidate.waitingPausedMs ?? 0)) / 60_000)
+      )
       const stallErr = `No progress for ${elapsedMin} minutes (timeout ${Math.round(candidate.timeoutMs / 60_000)}m).`
       const assignee = deps.listBots().find((b) => b.id === candidate.assigneeBotId) ?? null
       if (assignee && !assignee.paused && deps.resolveDelegationRetry) {
@@ -189,6 +204,7 @@ export async function sweepStalledPelagoDelegations(
     notifyBatchBarrierIfComplete(d, del, ts, { allowIncompleteTimeout: true })
   )
   await sweepSubmittedPelagoDelegations(deps, now, withDelegationLock)
+  await sweepOverdueDelegationQuestions(deps, now)
   await sweepExpiredDelegationSharedFiles(deps, now)
   await deps.sweepExpiredPeerHandoffSharedFiles?.(now).catch(() => 0)
   return updated
@@ -220,6 +236,13 @@ export async function handleUnavailableSubordinate(
       continue
     }
     changed += 1
+    await closeAndWithdrawDelegationQuestions(
+      deps,
+      escalated.delegationId,
+      'canceled',
+      'assignee_unavailable',
+      now
+    )
     if (escalated.assigneeSessionId && deps.cancelSessionTurn) {
       await deps
         .cancelSessionTurn(escalated.assigneeSessionId, escalated.delegationId)
@@ -252,4 +275,5 @@ export async function handleUnavailableSubordinate(
   }
   await flushPendingBatchInterimReviews(deps, now)
   await sweepSubmittedPelagoDelegations(deps, now, undefined, { onlyTargetBotId: botId })
+  await handleBotUnavailableForQuestions(deps, botId, now)
 }

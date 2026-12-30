@@ -1,9 +1,10 @@
 // Deterministic Home Dashboard Executive Briefing Card projection for owner-dispatched directives.
 import type { Bot } from '../../../shared/bot-types'
 import { runKeyedSerializedOperation } from '../../../shared/concurrency/keyed-serialized-operations'
-import type {
-  PelagoDelegationRecord,
-  PelagoDelegationStatus
+import {
+  delegationBriefingCardId,
+  type PelagoDelegationRecord,
+  type PelagoDelegationStatus
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { PELAGO_MAX_DELEGATION_DEPTH } from '../../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoVerifiedArtifactSummary } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
@@ -31,6 +32,10 @@ import {
   rollupSubtreeDeliverables,
   summarizeArtifactVerifications
 } from './pelago-delegation-rollup'
+import {
+  computeDelegationLiveProgress,
+  readRecentSessionToolActivity
+} from './pelago-delegation-live-progress'
 import type { PelagoOrgRemote } from './pelago-org-ops'
 
 const briefingCardLocks = new Map<string, Promise<void>>()
@@ -44,14 +49,7 @@ const SETTLED_CHILD_STATUSES = new Set<PelagoDelegationStatus>([
   'canceled'
 ])
 
-export function delegationBriefingCardId(delegationId: string): string {
-  const slug = delegationId
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9._:-]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-  return `directive-${slug || 'task'}`.slice(0, 80)
-}
+export { delegationBriefingCardId }
 
 const isReworkingRoot = (root: PelagoDelegationRecord): boolean =>
   root.status === 'rejected' || (root.status === 'in_progress' && root.revisionCount > 0)
@@ -207,16 +205,53 @@ export async function syncOwnerDelegationBriefingCard(
       await deps.removeCard?.(freshRoot.assigneeBotId, cardId).catch(() => undefined)
       return
     }
-    const [descendants, vaultSecrets] = await Promise.all([
+    const [descendants, vaultSecrets, openQuestions] = await Promise.all([
       collectDescendantDelegations(deps.store, freshRoot.delegationId),
-      deps.collectVaultSecrets ? deps.collectVaultSecrets().catch(() => []) : Promise.resolve([])
+      deps.collectVaultSecrets ? deps.collectVaultSecrets().catch(() => []) : Promise.resolve([]),
+      deps.store.listDelegationQuestions
+        ? deps.store
+            .listDelegationQuestions({ openOnly: true, direction: 'upward', limit: 100 })
+            .catch(() => [])
+        : Promise.resolve([])
     ])
+    const botNameById = new Map(liveBots.map((bot) => [bot.id, bot.name]))
+    const qByDel = new Map(
+      openQuestions.filter((q) => Boolean(q.delegationId)).map((q) => [q.delegationId!, q])
+    )
     const resolvedLocale = resolveBriefingLocale(
       resolveActiveOrgPreambleLocale(deps.readUiLanguage?.() ?? deps.uiLanguage ?? undefined)
     )
+    const now = Date.now()
+    const scrub = (s: string) => scrubDirectToolText(s, vaultSecrets)
+    const withProgress = async (entry: PelagoDelegationRecord): Promise<PelagoDelegationRecord> => {
+      const openQ = qByDel.get(entry.delegationId) ?? null
+      const isActive =
+        entry.status === 'assigned' || entry.status === 'in_progress' || entry.status === 'rejected'
+      const toolActivity =
+        !openQ && isActive
+          ? await readRecentSessionToolActivity(entry.assigneeSessionId, resolvedLocale)
+          : null
+      return {
+        ...entry,
+        liveProgress: computeDelegationLiveProgress({
+          delegation: entry,
+          botNameById,
+          openUpwardQuestion: openQ,
+          openChildren: descendants.filter((c) => c.parentDelegationId === entry.delegationId),
+          toolActivity,
+          scrub,
+          locale: resolvedLocale,
+          now
+        })
+      }
+    }
+    const [enrichedRoot, enrichedDescendants] = await Promise.all([
+      withProgress(freshRoot),
+      Promise.all(descendants.map(withProgress))
+    ])
     const payload = await buildBriefingCardInput(
-      freshRoot,
-      descendants,
+      enrichedRoot,
+      enrichedDescendants,
       botsById,
       resolvedLocale,
       vaultSecrets,

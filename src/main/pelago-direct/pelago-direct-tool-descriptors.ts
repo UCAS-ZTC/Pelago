@@ -68,6 +68,9 @@ export const BUILTIN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[] = 
   { name: 'automation_edit', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
   { name: 'automation_trial_accept', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
   { name: 'delegation_escalate', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
+  { name: 'delegation_ask', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
+  { name: 'delegation_answer', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
+  { name: 'delegation_progress', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
   { name: 'delegation_action', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false, managerOnly: true },
   { name: 'approval_decide', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false, managerOnly: true },
   // Core: an employee who cannot see it writes the request into the answer as text, and nobody is asked.

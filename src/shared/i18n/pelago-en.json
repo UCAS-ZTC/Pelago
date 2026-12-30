@@ -4077,7 +4077,68 @@
         "modelWithTier": "{{model}} ({{tier}})",
         "modelTierUpgraded": "upgraded from {{from}} to {{to}}",
         "showDeliverableFileTitle": "Show in folder: {{path}}",
-        "mainModelLabel": "Main model: "
+        "mainModelLabel": "Main model: ",
+        "elapsed": {
+          "underOneMin": "under 1 min",
+          "minutes": "{{count}} min",
+          "hours": "{{hours}}h",
+          "hoursMinutes": "{{hours}}h {{minutes}}m"
+        },
+        "waiting": {
+          "ownerAnswer": "Waiting for your answer",
+          "personAnswer": "Waiting for {{name}} to answer",
+          "personApproval": "Waiting for {{name}} to approve",
+          "ownerApproval": "Waiting for your approval",
+          "subordinate": "Waiting on {{name}}"
+        },
+        "activity": {
+          "writingFile": "Writing {{file}}",
+          "editingFiles": "Editing files",
+          "readingFile": "Reading {{file}}",
+          "inspectingFiles": "Inspecting files",
+          "runningChecks": "Running checks",
+          "checkingWeb": "Checking web sources",
+          "assigningSubtasks": "Assigning subtasks",
+          "reported": "Reported, waiting for review",
+          "accepted": "Completed and accepted",
+          "working": "Working on task"
+        },
+        "question": {
+          "externalContentBadge": "Includes external content",
+          "inputPlaceholder": "Type your answer so they can continue…",
+          "inputLabel": "Answer this question",
+          "sendButton": "Answer",
+          "taskEndedToast": "This task has already ended, so the answer was not sent.",
+          "answeredToast": "Answer sent. The employee will continue the task.",
+          "employeeFallback": "Employee",
+          "chatTitle": "Question waiting for your answer",
+          "askedBy": "{{name}} asks",
+          "noticeTitle": "{{name}} has a question",
+          "noticeBodyFallback": "Needs your answer to continue",
+          "alreadyAnsweredToast": "Someone already answered this: {{answer}}",
+          "alreadyAnsweredFallbackToast": "Someone already answered this.",
+          "deferredToast": "Answer saved. It will be sent when the employee resumes.",
+          "deliveryFailedToast": "Could not deliver the answer. The question stays open so you can try again.",
+          "askedAgo": "{{elapsed}} ago",
+          "managerFallback": "Their manager",
+          "reason": {
+            "timeout10m": "{{name}} did not reply within 10 minutes",
+            "paused": "{{name}} is paused",
+            "deleted": "{{name}} is no longer available",
+            "chatMissing": "Could not reach {{name}}",
+            "forwarded": "Passed on by {{name}}",
+            "cycle": "Sent to you to avoid waiting in a loop",
+            "workflow": "From a workflow step",
+            "direct": "Asked you directly"
+          }
+        },
+        "chatCardsTitle": "Tasks handed out from this chat",
+        "chatCardsHeading": "In progress from this chat ({{count}})",
+        "chatSummaryLine": "Handed out {{total}} tasks: {{parts}}",
+        "chatSummaryWaiting": "{{count}} waiting for your answer",
+        "chatSummaryWorking": "{{count}} in progress",
+        "showAllTasks": "Show all ({{count}})",
+        "showFewerTasks": "Show fewer"
       },
       "role": {
         "chief": "Chief",
@@ -4108,7 +4169,7 @@
         "awaitingOwnerSub": "{{count}} for you",
         "awaitingOwnerShort": "{{count}} awaiting your review",
         "awaitingReviewShort": "{{count}} awaiting review",
-        "barAriaWithReview": "{{name}}: {{accepted}} accepted, {{submitted}} awaiting review, {{active}} active, {{stalled}} stalled, {{failed}} failed"
+        "barAriaWithReview": "{{name}}: {{accepted}} accepted, {{submitted}} awaiting review, {{active}} active, {{stalled}} without progress, {{failed}} failed"
       }
     },
     "shared": {
@@ -7567,6 +7628,9 @@
       "approvalDecide": "Answer an approval request",
       "undoFileChange": "Restore an earlier file",
       "runResult": "Report scheduled run outcome",
+      "delegationAsk": "Ask a question on the task",
+      "delegationAnswer": "Answer a task question",
+      "delegationProgress": "Note task progress",
       "automationCreate": "Create a scheduled task",
       "automationEdit": "Edit a scheduled task",
       "automationTrialAccept": "Enable a trialed task"

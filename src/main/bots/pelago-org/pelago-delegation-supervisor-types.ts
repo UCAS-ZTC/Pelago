@@ -5,6 +5,7 @@ import type {
   PelagoDelegationNotifyPolicy,
   PelagoDelegationRecord
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import type { PelagoDelegationQuestionRecord } from '../../../shared/ztc-bots/pelago-delegation-question-contract'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import type {
   PelagoModelSpecialty,
@@ -38,6 +39,15 @@ export type PelagoDelegationDispatchInput = {
   taskKind?: 'delegation_code' | 'delegation_general'
   sharedFiles?: readonly string[]
   readonlyAllowedFiles?: readonly string[]
+}
+
+export type ActivePipelineStepContext = {
+  runId: string
+  stepExecId: string
+  nodeTitle: string
+  pipelineName: string
+  initiatedByBotId: string | null
+  ownerSessionId?: string | null
 }
 
 export type PelagoSupervisorDeps = {
@@ -88,9 +98,33 @@ export type PelagoSupervisorDeps = {
     routing?: {
       taskKind?: 'report_upward' | 'delegation_code' | 'delegation_general'
       messageId?: string
+      delivery?: 'queue' | 'now'
       readExternalContent?: boolean
     }
   ) => Promise<string | void>
+  deliverWorkMessage?: (
+    bot: Bot,
+    sessionId: string | null,
+    prompt: string,
+    routing?: {
+      taskKind?: 'report_upward' | 'delegation_code' | 'delegation_general'
+      messageId?: string
+      delivery?: 'queue' | 'now'
+      readExternalContent?: boolean
+    }
+  ) => Promise<{ sessionId: string; delivered: boolean }>
+  hasSession?: (sessionId: string) => boolean
+  findActivePipelineStepBySession?: (
+    sessionId: string
+  ) => Promise<ActivePipelineStepContext | null>
+  isPipelineRunActive?: (runId: string) => Promise<boolean>
+  isScheduledAutomationSession?: (sessionId: string) => boolean
+  checkBlockedApprovalForQuestion?: (input: {
+    bot: Bot
+    sessionId: string
+    question: string
+  }) => Promise<{ blocked: true; kind: 'skip-step' | 'use-tool'; what: string; message: string } | null>
+  notifyOwnerQuestion?: (question: PelagoDelegationQuestionRecord) => Promise<void>
   cancelSessionTurn?: (sessionId: string, delegationId?: string) => Promise<void>
   hasActiveWorkersForSession: (sessionId: string) => boolean
   /** Open colleague questions or peer handoffs sent from `sessionId` still awaiting a reply. */

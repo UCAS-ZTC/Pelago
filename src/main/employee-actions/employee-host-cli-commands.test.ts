@@ -290,6 +290,15 @@ const REPRESENTATIVE_COMMANDS: Readonly<Record<string, { cmd: string; directRedi
   'bot delegation accept': { cmd: 'pelago bot delegation accept --id D-1 --note "验收通过" --json' },
   'bot delegation reject': { cmd: 'pelago bot delegation reject --id D-1 --feedback "补充来源" --json' },
   'bot delegation cancel': { cmd: 'pelago bot delegation cancel --id D-1 --feedback "取消" --json' },
+  'bot delegation ask': {
+    cmd: 'pelago bot delegation ask --question "报表口径用含税还是不含税？" --option "含税" --option "不含税" --json'
+  },
+  'bot delegation answer': {
+    cmd: 'pelago bot delegation answer Q-1 --text "用不含税口径" --json'
+  },
+  'bot delegation progress': {
+    cmd: 'pelago bot delegation progress --note "正在核对本月发票" --json'
+  },
   'bot doc write': { cmd: 'pelago bot doc write --file out.docx --from notes.md --title "周报" --json' },
   'bot doc edit': { cmd: 'pelago bot doc edit --file draft.docx --changes changes.json --json' },
   'bot doc undo': { cmd: 'pelago bot doc undo --file draft.docx --list --json' },
@@ -384,7 +393,7 @@ describe('full traversal: zero approval sheets across every routine and host com
     )
     expect(missing, `Missing routine/host traversal cases: ${missing.join(', ')}`).toEqual([])
     expect(extra, `Stale traversal cases: ${extra.join(', ')}`).toEqual([])
-    expect(routineAndHostKeys.length).toBe(89)
+    expect(routineAndHostKeys.length).toBe(92)
   })
 
   it('never pops an approval sheet for any routine or host command on Direct, Antigravity, or Codex', async () => {

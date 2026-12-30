@@ -5,6 +5,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { COMPANY_TOOL_WORDS } from '../../main/bots/pelago-company-tools/pelago-company-tool-words'
 import { COMPANY_OVERVIEW_COPY } from '../../main/bots/pelago-org/pelago-company-overview-copy'
+import { DELEGATION_PROGRESS_COPY } from '../../main/bots/pelago-org/pelago-delegation-progress-copy'
 import { RESTART_CHECK_HOST_COPY } from '../../main/bots/pelago-restart-check/pelago-restart-check-host-tables'
 import { pelagoDigestLabels } from '../ztc-bots/pelago-operating-digest-words'
 import { SIMPLE_WORKFLOW_COPY } from '../ztc-bots/pelago-simple-workflow-copy'
@@ -32,6 +33,7 @@ const VERIFIED_TRILINGUAL_INLINE_FILES = new Set<string>([
   'src/main/bots/pelago-org/pelago-delegation-briefing-blocks.ts',
   'src/main/bots/pelago-org/pelago-delegation-briefing-card.ts',
   'src/main/bots/pelago-org/pelago-delegation-briefing-copy.ts',
+  'src/main/bots/pelago-org/pelago-delegation-progress-copy.ts',
   'src/main/bots/pelago-org/pelago-department-charter-ai.ts',
   'src/main/bots/pelago-org/pelago-operating-digest-labels.ts',
   'src/main/bots/pelago-org/pelago-operating-digest-prompt.ts',
@@ -129,6 +131,7 @@ describe('Host-side trilingual copy guard', () => {
   it('verifies every registered host trilingual table has matching en, zh, and zh-Hant entries', () => {
     const tables: readonly [string, Readonly<Record<'en' | 'zh' | 'zh-Hant', unknown>>][] = [
       ['COMPANY_OVERVIEW_COPY', COMPANY_OVERVIEW_COPY],
+      ['DELEGATION_PROGRESS_COPY', DELEGATION_PROGRESS_COPY],
       ['RESTART_CHECK_HOST_COPY', RESTART_CHECK_HOST_COPY],
       ['COMPANY_TOOL_WORDS', COMPANY_TOOL_WORDS],
       ['SIMPLE_WORKFLOW_COPY', SIMPLE_WORKFLOW_COPY],

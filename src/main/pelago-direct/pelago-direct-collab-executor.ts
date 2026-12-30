@@ -20,6 +20,7 @@ import {
 import { parseManagerAnswer } from './pelago-direct-collab-approval-args'
 import { executeDirectAutomationCollabTool } from './pelago-direct-collab-tool-defs-automation'
 import { executeDirectExtraCollabTool } from './pelago-direct-collab-executor-extra'
+import { executeDirectDelegationQuestionTool } from './pelago-direct-collab-question-ops'
 import { type addCompanyToolFor, executeDirectCompanyCollabTool } from './pelago-direct-collab-company-tool'
 import { executeDirectPipelineCollabTool } from './pelago-direct-collab-pipeline-tool'
 import {
@@ -142,6 +143,11 @@ export async function executeDirectCollabTool(
           activeOnly: args.active_only === true ? true : undefined,
           limit: optBoundedInt(args, 'limit', 1, 50)
         })
+        break
+      case 'delegation_ask':
+      case 'delegation_answer':
+      case 'delegation_progress':
+        result = await executeDirectDelegationQuestionTool(name, args, caller, ctx.services)
         break
       case 'teammate_send': {
         if (!ctx.services.sendTeammateMessage) { throw new Error('Teammate messaging service is unavailable in this session.') }

@@ -37,6 +37,7 @@ import {
   reportPelagoDelegationLocked,
   type SubordinateTurnFinishedInput
 } from './pelago-delegation-turn-hook'
+import { PelagoDelegationSupervisorBase } from './pelago-delegation-supervisor-base'
 import { PelagoPolicyRouteBlockedError } from '../pelago-model-routing/pelago-auto-routing'
 import type { DelegationSessionRouteBinding } from './pelago-delegation-routing'
 import type {
@@ -49,27 +50,14 @@ export type {
   PelagoSupervisorDeps
 } from './pelago-delegation-supervisor-types'
 
-export class PelagoDelegationSupervisor {
-  private readonly opLocks = new Map<string, Promise<unknown>>()
+export class PelagoDelegationSupervisor extends PelagoDelegationSupervisorBase {
   // Tracks sessions that explicitly called `report()` mid-turn so an instant `reject()` cannot
   // let the still-finishing original turn get auto-captured as the rework deliverable.
   private readonly reportedMidTurnSessions = new Set<string>()
   private readonly batchIncompleteReminded = new Map() as BatchIncompleteReminders
 
-  constructor(private readonly deps: PelagoSupervisorDeps) {}
-
-  private now = () => (this.deps.now ? this.deps.now() : Date.now())
-
-  private async withKeyLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
-    const next = (this.opLocks.get(key) ?? Promise.resolve()).catch(() => {}).then(fn)
-    this.opLocks.set(key, next)
-    try {
-      return await next
-    } finally {
-      if (this.opLocks.get(key) === next) {
-        this.opLocks.delete(key)
-      }
-    }
+  constructor(deps: PelagoSupervisorDeps) {
+    super(deps)
   }
 
   /** Dispatches a top-down directive from Owner or an ancestor Bot to a subordinate in an isolated session. */

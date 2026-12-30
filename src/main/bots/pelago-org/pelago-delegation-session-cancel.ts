@@ -36,6 +36,7 @@ import { resolveRuntimeIssuerSharedFileReadScope } from './pelago-delegation-sha
 import { withdrawQueuedDelegationWakesForBot } from './pelago-delegation-wake-guard'
 import { sweepExpiredPeerHandoffSharedFiles } from './pelago-peer-handoff-shared-files'
 import { sendWorkMessageToBot } from './pelago-work-message'
+import { buildQuestionRuntimeDeps } from './pelago-delegation-question-runtime-deps'
 import type { PelagoOrgRemote } from './pelago-org-ops'
 
 /** A colleague who has not answered after this long no longer keeps a hand-over open; it then counts as stuck. */
@@ -204,6 +205,7 @@ export function buildPelagoSupervisorDeps(input: {
       ),
     sendToBotSession: async (bot, sessionId, prompt, routing) =>
       (await sendWorkMessageToBot(input.runtime(), bot, sessionId, prompt, routing)).sessionId,
+    ...buildQuestionRuntimeDeps(input.runtime),
     cancelSessionTurn: (sessionId: string, delegationId?: string) =>
       cancelPelagoDelegationSessionTurn(input.runtime(), sessionId, delegationId),
     hasActiveWorkersForSession,

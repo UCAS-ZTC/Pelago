@@ -45,6 +45,7 @@ export async function hasPendingDelegationWork(
   sessionId: string
 ): Promise<boolean> {
   return (
+    ((await deps.store().hasOpenQuestionForDelegation?.(delegationId)) ?? false) ||
     (await deps.store().hasOpenChildDelegations(delegationId)) ||
     (await deps.store().hasPendingExpectedBatchChildren(delegationId)) ||
     deps.hasActiveWorkersForSession(sessionId) ||

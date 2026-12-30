@@ -83,12 +83,12 @@ export function buildPelagoHierarchyCommandHints(input: {
     if (useNativeCollab) {
       hints.push(
         `- **Dispatch downward (Native Tool)**: Call \`delegation_dispatch\` (\`to_bot\` subordinate or \`dept:<Name>\`, \`title\`, \`body\`, optional \`acceptance_criteria\`, \`shared_files\` (up to 5), \`batch_id\`, \`expected_count\`, \`notify_policy\` \`each\`|\`batch_all\`|\`fail_fast_cancel\`). Use \`teammate_send\` only to ask peers or other departments. For one small task where a middle manager adds no synthesis, dispatch directly to the doer. When 2+ tasks need the same data, query once into a file and attach it via \`shared_files\` on each dispatch. Pelago tracks and wakes you — never poll or duplicate into \`bot item add\`.`,
-        `- **Supervise & settle (Native Tools)**: Use \`delegation_list\` and \`delegation_action\` (\`delegation_id\` or \`batch_id\` for batch accept, \`action\`, optional \`note\`/\`feedback\`). When a reported file carries a check record, do not repeat those checks; verify only unchecked items and goal fit.`
+        `- **Supervise & settle (Native Tools)**: Use \`delegation_list\` (shows live progress, elapsed time, and who each task waits on — check it first when asked for status instead of interrupting the employee) and \`delegation_action\` (\`delegation_id\` or \`batch_id\` for batch accept, \`action\`, optional \`note\`/\`feedback\`). Answer subordinate questions with \`delegation_answer\` (or pass up via \`delegation_ask\`), and check in on an active task you issued via \`delegation_ask\` with \`delegation_id\` (queued at their next pause without interrupting). When a reported file carries a check record, do not repeat those checks; verify only unchecked items and goal fit.`
       )
     } else {
       hints.push(
         `- **Dispatch downward**: ONE standalone command (no \`&&\`/\`;\`/\`|\`): \`${BOT_ORCA_CLI} bot dispatch --to <subordinate|dept:Name> --title "<task>" (--body "<details>" | --body-file <path>) [--criteria "<check>"] [--files "<path1,path2>"] [--batch <id> --expected-count <N> --notify each|batch_all|fail_fast_cancel] [--grant manage_own_rules,manage_own_soul]\`. Use \`${BOT_ORCA_CLI} orchestration send --type question\` only to ask peers or other departments. For one small task where a middle manager adds no synthesis, dispatch directly to the doer. When 2+ tasks need the same data, query once into a file and attach it via \`--files\` on each dispatch. Pelago tracks and wakes you — never poll or duplicate into \`bot item add\`.`,
-        `- **Supervise & settle**: \`${BOT_ORCA_CLI} bot delegation list\`, \`${BOT_ORCA_CLI} bot delegation accept (--id <D-xxx> | --batch <id>) [--note "<what you checked>"]\`, \`reject --id <D-xxx> --feedback "<reason>"\`, \`cancel --id <D-xxx>\`. When a reported file carries a check record, do not repeat those checks; verify only unchecked items and goal fit.`
+        `- **Supervise & settle**: \`${BOT_ORCA_CLI} bot delegation list\` (shows live progress, elapsed time, and who each task waits on — check it first when asked for status instead of interrupting the employee), \`${BOT_ORCA_CLI} bot delegation accept (--id <D-xxx> | --batch <id>) [--note "<what you checked>"]\`, \`reject --id <D-xxx> --feedback "<reason>"\`, \`cancel --id <D-xxx>\`, \`answer <Q-xxx> --text "<answer>"\`, and \`ask <D-xxx> --question "<check-in>"\`. When a reported file carries a check record, do not repeat those checks; verify only unchecked items and goal fit.`
       )
     }
   }
@@ -179,13 +179,13 @@ export function buildPelagoHierarchyCommandHints(input: {
   if (directManager) {
     if (useNativeCollab) {
       hints.push(
-        `- **Report upward (Native Tool)**: Save deliverables in your Shared Deliverable Workspace and call \`delegation_report\` (\`delegation_id\`, \`summary\`, optional \`deliverable_paths\`, \`checks\`, \`artifact_ids\`).`,
-        `- **Escalate blockers upward (Native Tool — do not spam ${inlineUntrusted(terms.ownerLabel)})**: Call \`delegation_escalate\` (\`reason\`, optional \`delegation_id\`, \`severity: "warn" | "blocker"\`).`
+        `- **Report upward (Native Tool)**: Save deliverables in your Shared Deliverable Workspace and call \`delegation_report\` (\`delegation_id\`, \`summary\`, optional \`deliverable_paths\`, \`checks\`, \`artifact_ids\`). Write brief live progress with \`delegation_progress\` (\`note\`).`,
+        `- **Ask first, escalate only when truly blocked (Native Tools — do not spam ${inlineUntrusted(terms.ownerLabel)})**: When part of a task is unclear, ask whoever assigned it with \`delegation_ask\` (\`question\`, optional \`options\`), finish unaffected parts, then wait. Call \`delegation_escalate\` (\`reason\`, optional \`delegation_id\`, \`severity: "warn" | "blocker"\`) only when the task truly cannot continue.`
       )
     } else {
       hints.push(
-        `- **Report upward**: ONE standalone command (no \`&&\`/\`;\`): \`${BOT_ORCA_CLI} bot report --delegation <D-xxx> (--summary "<text>" | --summary-file <path>) [--deliverables "<p1,p2>"] [--checks "a; b" | --checks-file <path>] [--artifacts "<id1,id2>"]\`.`,
-        `- **Escalate blockers upward (do not spam ${inlineUntrusted(terms.ownerLabel)})**: \`${BOT_ORCA_CLI} bot escalate --reason "<why blocked>" [--delegation <D-xxx>] [--severity warn|blocker]\`.`
+        `- **Report upward**: ONE standalone command (no \`&&\`/\`;\`): \`${BOT_ORCA_CLI} bot report --delegation <D-xxx> (--summary "<text>" | --summary-file <path>) [--deliverables "<p1,p2>"] [--checks "a; b" | --checks-file <path>] [--artifacts "<id1,id2>"]\`. Write brief live progress via \`${BOT_ORCA_CLI} bot delegation progress --note "<what you are doing>"\`.`,
+        `- **Ask first, escalate only when truly blocked (do not spam ${inlineUntrusted(terms.ownerLabel)})**: When part of a task is unclear, ask whoever assigned it via \`${BOT_ORCA_CLI} bot delegation ask --question "<one sentence>" [--option "<choice>"]...\`, finish unaffected parts, then wait. Use \`${BOT_ORCA_CLI} bot escalate --reason "<why blocked>" [--delegation <D-xxx>] [--severity warn|blocker]\` only when the task truly cannot continue.`
       )
     }
   } else if (selfOrg.role === 'chief') {

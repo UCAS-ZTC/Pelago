@@ -75,7 +75,8 @@ describe('P1-4 Native Pelago Direct Collaboration Tools', () => {
   it('defines all 35 native tools with flat 4-dialect-safe JSON schemas (no oneOf/anyOf/$ref)', () => {
     expect(PELAGO_DIRECT_COLLAB_TOOLS.map((t) => t.name)).toEqual([
       'delegation_dispatch', 'delegation_report', 'delegation_escalate', 'delegation_action',
-      'delegation_list', 'approval_decide', 'approval_request', 'model_runs', 'model_stop', 'company_tool_add', 'company_overview', 'teammate_send', 'teammate_reply', 'dashboard_card_upsert',
+      'delegation_list', 'delegation_ask', 'delegation_answer', 'delegation_progress',
+      'approval_decide', 'approval_request', 'model_runs', 'model_stop', 'company_tool_add', 'company_overview', 'teammate_send', 'teammate_reply', 'dashboard_card_upsert',
       'pipeline_list', 'pipeline_create', 'pipeline_run', 'pipeline_run_status', 'shared_memory_read',
       'shared_memory_write', 'im_send_file', 'draft_email', 'workspace_list',
       'code_task_start', 'code_branch_inspect', 'artifact_inspect', 'a2a_list_peers',
