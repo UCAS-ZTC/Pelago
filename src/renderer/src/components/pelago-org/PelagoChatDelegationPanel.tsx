@@ -77,21 +77,18 @@ export function PelagoChatDelegationPanel({
 
   const handleAnswer = async (questionId: string, text: string): Promise<boolean> => {
     setBusyQuestionId(questionId)
+    let answered = false
     try {
       const res = await answerPelagoDelegationQuestionRpc({ questionId, text }, target)
       await refresh()
       showDelegationQuestionAnswerToast(res, t)
-      return !res.deliveryFailed
+      answered = !res.deliveryFailed
     } catch (err) {
-      toast.error(
-        err instanceof Error
-          ? err.message
-          : t('ztc.org.actionFailed', 'Action failed.')
-      )
-      return false
-    } finally {
-      setBusyQuestionId(null)
+      const failedText = t('ztc.org.actionFailed', 'Action failed.')
+      toast.error(err instanceof Error ? err.message : failedText)
     }
+    setBusyQuestionId(null)
+    return answered
   }
 
   const waitingForAnswerCount = issuedTasks.filter(
