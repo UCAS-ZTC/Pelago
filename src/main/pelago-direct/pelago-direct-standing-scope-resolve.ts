@@ -1,8 +1,12 @@
 // Standing-approval scope & owner-said-so resolver shared across Pelago Direct, Antigravity, and Codex.
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { OwnerSaidSoActionRequest } from '../bots/pelago-org/pelago-owner-said-so'
+import { isActiveAutomationTrialSession } from '../automations/run-history/automation-run-result-registry'
 import { inspectScriptsForSheet } from './pelago-direct-script-sheet'
-import { classifyApprovalBoundary } from './pelago-direct-approval-boundary'
+import {
+  classifyApprovalBoundary,
+  isTrialAlwaysAskBoundary
+} from './pelago-direct-approval-boundary'
 import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance-helpers'
 import { isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import { resolveGitPushRepoContext } from './pelago-direct-git-push-context'
@@ -26,7 +30,11 @@ export async function resolveStandingCallScope(input: {
   mcpMeta?: PelagoDirectMcpToolMeta
   cwd?: string
   isAuthorizedSharedDeliverableMutation?: boolean
-}): Promise<{ matterScope: MatterScope | null; ownerSaidSoRequest: OwnerSaidSoActionRequest | null }> {
+}): Promise<{
+  matterScope: MatterScope | null
+  ownerSaidSoRequest: OwnerSaidSoActionRequest | null
+  trialAlwaysAsk: boolean
+}> {
   const { toolName, args, ctx, bridge, mcpMeta } = input
   const action = mcpMeta
     ? 'exec.mcp_tool'
@@ -38,7 +46,7 @@ export async function resolveStandingCallScope(input: {
           ? 'exec.file_write'
           : null
   if (!action) {
-    return { matterScope: null, ownerSaidSoRequest: null }
+    return { matterScope: null, ownerSaidSoRequest: null, trialAlwaysAsk: false }
   }
   let filePath: string | null = null
   let displayPath: string | undefined
@@ -50,7 +58,7 @@ export async function resolveStandingCallScope(input: {
         .isAuthorizedSharedDeliverableMutation
     const resolved = await resolveFileTargetForAudit(toolName, args, ctx)
     if (!resolved.ok) {
-      return { matterScope: null, ownerSaidSoRequest: null }
+      return { matterScope: null, ownerSaidSoRequest: null, trialAlwaysAsk: false }
     }
     const snap = await bridge.capturePreFileSnapshot({
       absPath: resolved.absPath,
@@ -94,7 +102,8 @@ export async function resolveStandingCallScope(input: {
   })
   return {
     matterScope: classified.matterScope,
-    ownerSaidSoRequest: classified.ownerSaidSoRequest
+    ownerSaidSoRequest: classified.ownerSaidSoRequest,
+    trialAlwaysAsk: isTrialAlwaysAskBoundary(classified)
   }
 }
 
@@ -122,7 +131,7 @@ export async function autonomousStandingApprovalOf(input: {
   shellCwd: string | undefined
   isAuthorizedSharedDeliverableMutation: boolean
 }): Promise<StandingApproval | null> {
-  const matterScope = await resolveStandingCallMatterScope({
+  const { matterScope, trialAlwaysAsk } = await resolveStandingCallScope({
     toolName: input.call.name,
     args: input.parsedArgs,
     ctx: input.ctx,
@@ -139,6 +148,8 @@ export async function autonomousStandingApprovalOf(input: {
     actsForOwner: input.ctx.actsForOwner,
     matterScope,
     mcpMeta: input.mcpMeta,
-    governancePolicy: 'autonomous'
+    governancePolicy: 'autonomous',
+    isTrialRun: isActiveAutomationTrialSession(input.ctx.sessionId),
+    trialAlwaysAsk
   })
 }

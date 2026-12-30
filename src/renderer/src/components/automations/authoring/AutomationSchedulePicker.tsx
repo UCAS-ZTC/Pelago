@@ -1,3 +1,5 @@
+import { Plus, Trash2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
 import {
   Select,
@@ -7,10 +9,15 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import type { AutomationSchedulePreset } from '../../../../../shared/automations/automation-definition'
+import { MAX_AUTOMATION_SCHEDULE_RULES } from '../../../../../shared/automations/scheduling/automation-schedule-multi'
 import { buildAutomationCronSchedule } from '../../../../../shared/automations/scheduling/automation-schedule-occurrences'
 import { isValidAutomationSchedule } from '../../../../../shared/automations/scheduling/automation-schedule-parsing'
 import type { AutomationDraft } from './AutomationEditorDialog'
 import { AutomationCustomCronPanel } from './AutomationCustomCronPanel'
+import {
+  AutomationScheduleEntryRow,
+  type AutomationScheduleEntryDraft
+} from './AutomationScheduleEntryRow'
 import { acceptsAutomationDraftSchedule } from '../../../../../shared/automations/scheduling/automation-schedule-input-gate'
 import { AutomationTimeField, parseAutomationTime } from './AutomationTimeField'
 import { Field } from '../automation-page-parts'
@@ -102,9 +109,73 @@ export function AutomationSchedulePicker({
       scheduleWarning: null
     }))
   }
+  const extraEntries = draft.extraScheduleEntries ?? []
+  const totalScheduleCount = 1 + extraEntries.length
+  const canAddAnother = !draft.eventsOnly && totalScheduleCount < MAX_AUTOMATION_SCHEDULE_RULES
+
+  const addAnotherTime = (): void => {
+    if (!canAddAnother) {
+      return
+    }
+    const seedPreset: AutomationSchedulePreset =
+      draft.preset === 'custom' ? 'daily' : draft.preset
+    const lastTime = extraEntries.at(-1)?.time ?? draft.time
+    const parsed = parseAutomationTime(lastTime)
+    const nextHour = (parsed.hour + 3) % 24
+    const nextTime = `${String(nextHour).padStart(2, '0')}:${String(parsed.minute).padStart(2, '0')}`
+    const nextEntry: AutomationScheduleEntryDraft = {
+      preset: seedPreset,
+      time: nextTime,
+      dayOfWeek: draft.dayOfWeek,
+      customSchedule: ''
+    }
+    onDraftChange((current) => ({
+      ...current,
+      extraScheduleEntries: [...(current.extraScheduleEntries ?? []), nextEntry],
+      scheduleWarning: null
+    }))
+  }
+
+  const removePrimaryRow = (): void => {
+    if (extraEntries.length === 0) {
+      return
+    }
+    onDraftChange((current) => {
+      const [first, ...rest] = current.extraScheduleEntries ?? []
+      if (!first) {
+        return current
+      }
+      return {
+        ...current,
+        preset: first.preset,
+        time: first.time,
+        dayOfWeek: first.dayOfWeek,
+        customSchedule: first.customSchedule,
+        extraScheduleEntries: rest,
+        scheduleWarning: null
+      }
+    })
+  }
+
+  const updateExtraEntry = (index: number, next: AutomationScheduleEntryDraft): void => {
+    onDraftChange((current) => {
+      const list = [...(current.extraScheduleEntries ?? [])]
+      list[index] = next
+      return { ...current, extraScheduleEntries: list, scheduleWarning: null }
+    })
+  }
+
+  const removeExtraEntry = (index: number): void => {
+    onDraftChange((current) => ({
+      ...current,
+      extraScheduleEntries: (current.extraScheduleEntries ?? []).filter((_, i) => i !== index),
+      scheduleWarning: null
+    }))
+  }
 
   return (
     <div className="grid gap-3">
+      <div className="flex items-center gap-2">
       <Select
         value={draft.eventsOnly ? NO_SCHEDULE : draft.preset}
         onValueChange={(value) => {
@@ -118,7 +189,7 @@ export function AutomationSchedulePicker({
           onDraftChange((current) =>
             preset
               ? { ...current, eventsOnly: false, ...getSchedulePresetDraft(current, preset) }
-              : { ...current, eventsOnly: true, scheduleWarning: null }
+              : { ...current, eventsOnly: true, extraScheduleEntries: [], scheduleWarning: null }
           )
         }}
       >
@@ -127,7 +198,7 @@ export function AutomationSchedulePicker({
             'auto.components.automations.AutomationSchedulePicker.233b8c94b6',
             'Cadence'
           )}
-          className={cn('w-full min-w-0', FIELD_CONTROL_CLASS)}
+          className={cn('w-full min-w-0 flex-1', FIELD_CONTROL_CLASS)}
         >
           <SelectValue />
         </SelectTrigger>
@@ -152,6 +223,19 @@ export function AutomationSchedulePicker({
           ) : null}
         </SelectContent>
       </Select>
+      {!draft.eventsOnly && extraEntries.length > 0 ? (
+        <Button
+          type="button"
+          variant="ghost-muted"
+          size="icon-sm"
+          data-testid="automation-schedule-remove-primary"
+          aria-label={t('automations.multiSchedule.removeTime', 'Remove time')}
+          onClick={removePrimaryRow}
+        >
+          <Trash2 className="size-3.5" />
+        </Button>
+      ) : null}
+      </div>
       {draft.eventsOnly ? null : draft.preset === 'custom' ? (
         <AutomationCustomCronPanel
           draft={draft}
@@ -199,6 +283,41 @@ export function AutomationSchedulePicker({
           )}
         </>
       )}
+      {!draft.eventsOnly && extraEntries.length > 0 ? (
+        <div className="grid gap-2">
+          {extraEntries.map((entry, index) => (
+            <AutomationScheduleEntryRow
+              key={index}
+              index={index}
+              entry={entry}
+              onChange={(next) => updateExtraEntry(index, next)}
+              onRemove={() => removeExtraEntry(index)}
+            />
+          ))}
+        </div>
+      ) : null}
+      {!draft.eventsOnly ? (
+        <div className="flex items-center justify-between gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            data-testid="automation-schedule-add-time"
+            disabled={!canAddAnother}
+            onClick={addAnotherTime}
+          >
+            <Plus className="size-3.5" />
+            {t('automations.multiSchedule.addAnotherTime', 'Add another time')}
+          </Button>
+          {!canAddAnother ? (
+            <span className="text-xs text-muted-foreground">
+              {t('automations.multiSchedule.maxReached', 'Up to {{max}} times per task.', {
+                max: MAX_AUTOMATION_SCHEDULE_RULES
+              })}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   )
 }

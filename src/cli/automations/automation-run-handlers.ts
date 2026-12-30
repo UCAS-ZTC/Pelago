@@ -1,6 +1,8 @@
 // CLI handlers for removing automations, running them manually, and reading run history.
+import type { Automation } from '../../shared/automations/automation-definition'
 import type { AutomationRun } from '../../shared/automations/history/automation-run'
 import type { CommandHandler } from '../dispatch/dispatch'
+import { callerChat } from './automation-caller-chat'
 import {
   getOptionalPositiveIntegerFlag,
   getOptionalStringFlag,
@@ -13,6 +15,8 @@ import {
   formatAutomationRun,
   formatAutomationRuns,
   formatAutomationRunsPage,
+  formatAutomationShow,
+  printAutomationResult,
   type AutomationShowPayload
 } from './automation-format'
 import {
@@ -85,5 +89,15 @@ export const AUTOMATION_RUN_HANDLERS: Record<string, CommandHandler> = {
       json,
       formatAutomationRunsPage
     )
+  },
+  'automations trial-accept': async ({ flags, client, json }) => {
+    const id = getRequiredStringFlag(flags, 'id')
+    const { owner: expectedOwner } = await resolveAutomationMutationState(client, id)
+    const result = await client.call<{ automation: Automation }>('automation.trial.accept', {
+      id,
+      ...(expectedOwner ? { expectedOwner } : {}),
+      ...callerChat()
+    })
+    printAutomationResult(result, json, formatAutomationShow)
   }
 }

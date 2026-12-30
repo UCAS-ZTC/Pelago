@@ -55,8 +55,16 @@ export async function standingApprovalOf(input: {
   governancePolicy: PelagoGovernancePolicy
   /** The live check of the saved key this call uses. */
   vault?: VaultProxyPrecheckSuccess | null
+  /** True while running a pre-launch automation trial. */
+  isTrialRun?: boolean
+  /** True when the action is outward publishing, spending money, or irreversible delete. */
+  trialAlwaysAsk?: boolean
 }): Promise<StandingApproval | null> {
   const { bridge, sessionId, matterScope, mcpMeta, governancePolicy } = input
+  // Pre-launch trials always ask the owner before outward publishing, spending, or permanent deletes.
+  if (input.isTrialRun === true && input.trialAlwaysAsk === true) {
+    return null
+  }
   if (matterScope) {
     // The scope is there only for a turn of the owner and outside the mode in which they approve everything.
     if (matterScope.kind === 'service' && input.vault?.standing?.isAllowedForGood) {

@@ -45,6 +45,9 @@ import { AutomationEditorPromptSection } from './AutomationEditorPromptSection'
 import { AutomationEditorSettingsSidebar } from './AutomationEditorSettingsSidebar'
 import { getEmployeeTaskTemplates } from './automation-employee-templates'
 import { getAutomationTemplates, type AutomationTemplate } from './automation-templates'
+import type { AutomationScheduleEntryDraft } from './AutomationScheduleEntryRow'
+
+export type { AutomationScheduleEntryDraft }
 
 export const AUTOMATION_EDITOR_PICKER_TRIGGER_CLASS =
   'border-input bg-input/30 shadow-xs hover:bg-accent/60 dark:bg-input/30 dark:hover:bg-input/50'
@@ -76,6 +79,8 @@ export type AutomationDraft = {
   time: string
   dayOfWeek: string
   customSchedule: string
+  /** Additional schedule entries (entries 2..24) when one task runs at multiple times. */
+  extraScheduleEntries?: AutomationScheduleEntryDraft[]
   // Validate new input strictly; do not re-judge a saved cadence that still runs.
   savedSchedule: string | null
   missedRunGraceMinutes: string
@@ -124,6 +129,7 @@ type AutomationEditorDialogProps = {
   onSetupDecisionTouched: () => void
   onApplyTemplate: (template: AutomationTemplate) => void
   onSave: () => void
+  onTryOnce?: () => void
 }
 
 export function AutomationEditorDialog({
@@ -153,7 +159,8 @@ export function AutomationEditorDialog({
   onDraftChange,
   onSetupDecisionTouched,
   onApplyTemplate,
-  onSave
+  onSave,
+  onTryOnce
 }: AutomationEditorDialogProps): React.JSX.Element {
   const [templateOpen, setTemplateOpen] = React.useState(false)
   const dialogContentRef = React.useRef<HTMLDivElement>(null)
@@ -301,6 +308,7 @@ export function AutomationEditorDialog({
           hasProjects={repos.length > 0 || draft.bot !== null}
           onOpenChange={onOpenChange}
           onSave={onSave}
+          onTryOnce={onTryOnce}
         />
       </DialogContent>
     </Dialog>

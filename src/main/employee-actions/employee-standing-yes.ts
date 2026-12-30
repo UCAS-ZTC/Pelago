@@ -2,6 +2,7 @@
 // that lists it, or via a persistent standing permission. The same keys as on Pelago Direct decide.
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoDirectMcpToolMeta } from '../pelago-direct/pelago-direct-mcp-schema'
+import { isActiveAutomationTrialSession } from '../automations/run-history/automation-run-result-registry'
 import {
   standingApprovalOf,
   type StandingApproval
@@ -58,7 +59,7 @@ export async function wasGivenBefore(
   if (!bridge) {
     return null
   }
-  const { matterScope, ownerSaidSoRequest } = await resolveStandingCallScope({
+  const { matterScope, ownerSaidSoRequest, trialAlwaysAsk } = await resolveStandingCallScope({
     toolName: call.tool,
     args: call.args,
     ctx,
@@ -76,6 +77,8 @@ export async function wasGivenBefore(
     matterScope,
     ownerSaidSoRequest,
     mcpMeta: call.mcpMeta,
-    governancePolicy
+    governancePolicy,
+    isTrialRun: isActiveAutomationTrialSession(ctx.sessionId),
+    trialAlwaysAsk
   })
 }

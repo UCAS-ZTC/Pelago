@@ -21,7 +21,8 @@ const AUTOMATION_STATE_SWITCHES = [
   'reuse-session',
   'fresh-session',
   'prevent-overlap',
-  'no-prevent-overlap'
+  'no-prevent-overlap',
+  'trial'
 ]
 const AUTOMATION_LIMIT_VALUE_FLAGS = ['max-run-cost', 'max-daily-cost', 'max-duration', 'reason']
 const AUTOMATION_STATE_FLAGS = [
@@ -95,7 +96,9 @@ export const AUTOMATION_COMMAND_SPECS: CommandSpec[] = [
       "Use --agent <agent> [--model <id>] [--effort <level>] (bots only, with --runs-in new) to run a bot's automation on another agent or model than the bot's own; it keeps the bot's folder, memory, connectors and results. Use it instead of a project automation when a bot's job needs another model. Without --agent, --model and --effort apply to the bot's current agent.",
       'Use --item <n> (bots only) to link the automation to your item n, so the item shows what will wake you for it.',
       "Use --once (bots only) for a wait: it runs a single time, on the first matching --on event, and is then deleted. Add --by <ISO time> to also run it at that time if no event came first; the run's prompt then says the deadline came. Without --by it runs only if the event happens, and ends unrun after 30 days. With --runs-in chat or no run target, a wait runs in the chat that made it (or the bot's Chat if made elsewhere, or if that chat is closed when it fires) and reports there. A wait made answering a Slack thread answers in that thread. --results-to channel:<channel> or linear:<issue> adds a copy of the result there; none adds none and doesn't stop that thread answer; thread (with --runs-in new) answers in the event's thread, running in the chat that owns it when one is open. With --by and no --on it is a one-time reminder; --in <length> (45m, 2h, 1h30m) says how long from now instead of --by.",
-      'Use --extra-agent-args="--model opus --effort high" to add arguments after the host\'s default agent Arguments on each fresh run. Only model, effort, and a few safe options are accepted (Antigravity, Claude, Codex, CodeBuddy, Copilot, Cursor, Grok, OMP, Pi); extras cannot be combined with --reuse-session. On edit, --extra-agent-args= clears them.'
+      'Use --extra-agent-args="--model opus --effort high" to add arguments after the host\'s default agent Arguments on each fresh run. Only model, effort, and a few safe options are accepted (Antigravity, Claude, Codex, CodeBuddy, Copilot, Cursor, Grok, OMP, Pi); extras cannot be combined with --reuse-session. On edit, --extra-agent-args= clears them.',
+      'Repeat --time (up to 24 times with daily/weekdays/weekly) or repeat --trigger / --schedule (up to 24 rules) to put multiple run times on one scheduled task instead of creating duplicate tasks.',
+      'Use --trial to save paused and run one real trial immediately (outward publishing, payments, and irreversible deletions still ask the owner). Activate after owner review with `pelago automations trial-accept <id>`.'
     ],
     examples: [
       'orca automations create --name "Daily review" --trigger daily --prompt "Review open changes" --provider codex',
@@ -105,9 +108,11 @@ export const AUTOMATION_COMMAND_SPECS: CommandSpec[] = [
       'orca automations create --name "Nora\'s reply in #orca" --bot ranger --once --by <deadline, as YYYY-MM-DDTHH:MM:SS±HH:MM> --prompt "Tell me what Nora said; if the deadline came first, remind me he hasn\'t replied" --on "slack.message subject=<thread link> from=@nora"',
       'orca automations create --name "Stretch break" --bot ranger --once --in 10m --prompt "Remind me to stretch"',
       'orca automations create --name "Stall investigator" --bot ranger --trigger "*/30 * * * *" --agent codex --model gpt-6.1-terra --effort high --results-to channel:C0123ABCD --prompt "Investigate stalls"',
-      'orca automations create --name "Deploy pings" --bot ranger --prompt "Answer the deploy question" --on "slack.mentioned in=C0123ABCD contains=deploy"'
+      'orca automations create --name "Deploy pings" --bot ranger --prompt "Answer the deploy question" --on "slack.mentioned in=C0123ABCD contains=deploy"',
+      'pelago automations create --name "Market check" --bot ranger --trigger daily --time 09:30 --time 12:00 --time 18:45 --prompt "Check market updates" --trial'
     ],
-    repeatableFlags: ['on']
+    booleanFlags: ['once', ...AUTOMATION_STATE_SWITCHES],
+    repeatableFlags: ['on', 'time', 'trigger', 'schedule', 'day']
   },
   {
     path: ['automations', 'watch-pr'],
@@ -168,9 +173,10 @@ export const AUTOMATION_COMMAND_SPECS: CommandSpec[] = [
     ],
     booleanFlags: ['once', ...AUTOMATION_STATE_SWITCHES],
     positionalArgs: ['id'],
-    repeatableFlags: ['on'],
+    repeatableFlags: ['on', 'time', 'trigger', 'schedule', 'day'],
     notes: [
       "--on replaces the bot automation's events; --on none removes them. --trigger none removes the schedule, leaving its events.",
+      'Repeat --time or --trigger / --schedule (up to 24 entries) to set multiple run times on this task. Add --trial to try changes once while keeping the current live schedule running until accepted.',
       '--runs-in and --results-to change where a bot automation runs and where its results go, as on create; the automation keeps its id and run history.',
       "--agent, --model and --effort change a bot automation's own agent: --model or --effort alone keeps its agent and other choices; another --agent starts that agent on its defaults; --agent bot goes back to the bot's agent.",
       'Use --setup run|skip only for new-per-run automations. Omit it to preserve the saved setup choice.',
@@ -185,6 +191,18 @@ export const AUTOMATION_COMMAND_SPECS: CommandSpec[] = [
       'orca automations edit 2f9e... --runs-in chat --results-to channel:C0123ABCD',
       'orca automations edit 2f9e... --agent bot'
     ]
+  },
+  {
+    path: ['automations', 'trial-accept'],
+    summary: 'Enable a trialed Pelago automation or apply its staged trial edits',
+    usage: 'pelago automations trial-accept <id> [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'id'],
+    positionalArgs: ['id'],
+    notes: [
+      'Turns on a newly trialed automation or applies staged trial edits onto a running automation.',
+      'An employee session can run this only after showing the owner the trial result and receiving the owner\'s plain confirmation in chat.'
+    ],
+    examples: ['pelago automations trial-accept 2f9e... --json']
   },
   {
     path: ['automations', 'trigger-options'],

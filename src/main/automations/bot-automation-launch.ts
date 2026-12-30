@@ -15,9 +15,8 @@ import type { AutomationBotLauncher, AutomationLaunch } from './launch/automatio
 import type { BotRunCompletion, BotRunResult } from '../bots/bot-run-results'
 import type { BotRunSend, BotTurnWatch } from '../bots/bot-run-turn-watch'
 import {
-  automationDeadlinePrompt,
   automationEventAsker,
-  automationRunPrompt
+  buildBotAutomationBasePrompt
 } from './automation-event-prompt'
 import { captureAutomationRunMessage } from './automation-run-message-capture'
 import type { BotRunFields } from '../bots/bot-run-message-body'
@@ -170,29 +169,28 @@ export function createBotAutomationDispatcher(
     const turns = await results.watch()
     const asker = run.event ? automationEventAsker(run.event, target.bot.members) : null
     const now = Date.now()
-    const baseText =
-      automation.once?.by !== undefined && run.trigger === 'scheduled'
-        ? automationDeadlinePrompt(
-            automation.prompt,
-            automation.once.by,
-            Boolean(automation.on?.length),
-            { now, timezone: automation.timezone }
-          )
-        : automationRunPrompt(
-            automation.prompt,
-            run.event,
-            asker,
-            run.trigger === 'scheduled'
-              ? { scheduledFor: run.scheduledFor, now, timezone: automation.timezone }
-              : undefined
-          )
+    const baseText = buildBotAutomationBasePrompt({
+      prompt: automation.prompt,
+      onceBy: automation.once?.by,
+      hasEventTriggers: Boolean(automation.on?.length),
+      timezone: automation.timezone,
+      trigger: run.trigger,
+      scheduledFor: run.scheduledFor,
+      earlierMissedCount: run.earlierMissedCount,
+      trial: run.trial,
+      event: run.event,
+      asker,
+      now
+    })
     const text = outcomeHooks?.enabled
       ? appendOutcomeInstructionToPrompt(baseText, target.bot.agent)
       : baseText
     const automationRun = captureAutomationRunMessage(automation, run, text, asker)
-    const { runsIn } = target
-    const chosenChat = automation.bot?.chat?.sessionId
-    const saved = automation.bot?.resultsTo ?? 'chat'
+    const isTrial = run.trial === true
+    // Trials always run in a fresh chat and deliver their note to Home Chat — never auto-posting to external channels.
+    const runsIn = isTrial ? 'new' : target.runsIn
+    const chosenChat = isTrial ? undefined : automation.bot?.chat?.sessionId
+    const saved: AutomationBotResultsTo = isTrial ? 'chat' : (automation.bot?.resultsTo ?? 'chat')
     const route: ThreadRoute =
       saved === 'thread' ? await threadRoute(threads, run, runsIn) : { kind: 'take' }
     // Built once: the chat's admission may hand it to the run before the send returns.

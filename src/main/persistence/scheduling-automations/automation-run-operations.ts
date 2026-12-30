@@ -104,6 +104,12 @@ const DEFERRED_GUARD_SKIP_CODES = new Set([
   'costLedgerUnavailable'
 ])
 
+export type CreateAutomationRunMeta = {
+  trial?: true
+  trialKind?: 'new' | 'edit'
+  earlierMissedCount?: number
+}
+
 export function createAutomationRun(
   operations: AutomationRunOperations,
   automation: Automation,
@@ -111,13 +117,15 @@ export function createAutomationRun(
   trigger: AutomationRunTrigger = 'scheduled',
   event?: AutomationRunEvent,
   // Chosen ahead when something must name the run before it exists.
-  id: string = randomUUID()
+  id: string = randomUUID(),
+  meta?: CreateAutomationRunMeta
 ): AutomationRun {
-  // An event run is keyed by its source event; others by their occurrence.
+  // An event run is keyed by its source event; others by their occurrence (trials never collide with scheduled slots).
   // Deferred-guard skip rows must not block a subsequent replay run for the same event key.
   const existing = (operations.state.automationRuns ?? []).find(
     (run) =>
       run.automationId === automation.id &&
+      Boolean(run.trial) === Boolean(meta?.trial) &&
       (trigger === 'event'
         ? run.trigger === 'event' &&
           event !== undefined &&
@@ -161,6 +169,11 @@ export function createAutomationRun(
     startedAt: null,
     dispatchedAt: null,
     createdAt: now,
+    ...(meta?.trial ? { trial: true as const } : {}),
+    ...(meta?.trialKind ? { trialKind: meta.trialKind } : {}),
+    ...(meta?.earlierMissedCount && meta.earlierMissedCount > 0
+      ? { earlierMissedCount: meta.earlierMissedCount }
+      : {}),
     ...(event ? { event } : {}),
     // Every event run names its source, even with no actor: a bot request it sends is marked as started by it.
     ...(event

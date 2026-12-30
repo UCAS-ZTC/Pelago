@@ -80,7 +80,7 @@ put('routine', 'bot browser', 'open scroll screenshot')
 put('routine', 'orchestration', 'send reply task-update worker-start check')
 
 // Tier 3: host-governed employee commands (the host RPC enforces self-ownership, org scope, or matter approval).
-put('host', 'automations', 'create edit remove run cancel-run')
+put('host', 'automations', 'create edit remove run cancel-run trial-accept')
 put('host', 'bot', 'configure create return run-result')
 put('host', 'bot memory', 'forget')
 put('host', 'bot org', 'assign')

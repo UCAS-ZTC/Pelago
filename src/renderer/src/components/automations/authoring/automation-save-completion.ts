@@ -8,7 +8,8 @@ export async function completeAutomationSave(
   context: AutomationSaveContext,
   automation: Automation,
   moveTarget: AutomationCreateDestination | null,
-  originalRemoved: boolean
+  originalRemoved: boolean,
+  options?: { trialKind?: 'new' | 'edit' }
 ): Promise<void> {
   const { local, destination, pageRefresh } = context
   const {
@@ -45,5 +46,5 @@ export async function completeAutomationSave(
   if (moveTarget && !originalRemoved) {
     return
   }
-  showAutomationSavedToast(moveTarget, editingAutomationId)
+  showAutomationSavedToast(moveTarget, editingAutomationId, options?.trialKind)
 }

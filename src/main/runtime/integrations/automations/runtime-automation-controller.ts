@@ -183,6 +183,7 @@ export class RuntimeAutomationController {
           enabled: input.enabled,
           missedRunGraceMinutes: input.missedRunGraceMinutes,
           ...runtimeAutomationLimitFields(input),
+          ...(input.trial ? { trial: input.trial } : {}),
           createdBy: input.createdBy
         },
         { destination: chosen, id, resolvedRepo: target.repo ?? undefined }
@@ -234,6 +235,44 @@ export class RuntimeAutomationController {
       fence: () => this.assertOwner(id, expectedOwner, 'execute'),
       ...(options?.allowOverlap ? { allowOverlap: true } : {})
     })
+  }
+
+  async runTrial(
+    id: string,
+    expectedOwner?: AutomationOwnerPrecondition,
+    options?: { trialKind?: 'new' | 'edit' }
+  ): Promise<AutomationRun> {
+    if (!this.service) {
+      throw new Error('runtime_unavailable')
+    }
+    this.assertOwner(id, expectedOwner, 'execute')
+    return await this.service.runTrial(id, options)
+  }
+
+  async merge(input: {
+    primaryId: string
+    duplicateIds: readonly string[]
+    combinedRrule?: string
+  }) {
+    if (!this.store?.mergeAutomations) {
+      throw new Error('runtime_unavailable')
+    }
+    const result = this.store.mergeAutomations(input)
+    await this.store.flushPendingOrThrowAsync?.({ drainToStableGeneration: false })
+    return result
+  }
+
+  async undoMerge(
+    input:
+      | string
+      | { mergeId?: string; automationId?: string; confirmDiscardEdits?: boolean }
+  ) {
+    if (!this.store?.undoMergeAutomations) {
+      throw new Error('runtime_unavailable')
+    }
+    const result = this.store.undoMergeAutomations(input)
+    await this.store.flushPendingOrThrowAsync?.({ drainToStableGeneration: false })
+    return result
   }
 
   async runForEvent(id: string, event: AutomationRunEvent, gate?: EventRunOptions) {

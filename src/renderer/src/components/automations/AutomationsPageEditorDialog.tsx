@@ -97,6 +97,7 @@ export function AutomationsPageEditorDialog({
       onSetupDecisionTouched={setup.markSetupDecisionTouched}
       onApplyTemplate={draftEffects.applyTemplateToDraft}
       onSave={() => void saveAutomation()}
+      onTryOnce={() => void saveAutomation({ trial: true })}
     />
   )
 }

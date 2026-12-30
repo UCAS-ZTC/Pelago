@@ -101,7 +101,7 @@ export type AutomationTodaySummary = {
 export function summarizeTodayAutomationRuns(
   runs: readonly Pick<
     AutomationRun,
-    'status' | 'errorCode' | 'outcome' | 'createdAt' | 'dispatchedAt' | 'startedAt' | 'usage'
+    'status' | 'errorCode' | 'outcome' | 'createdAt' | 'dispatchedAt' | 'startedAt' | 'usage' | 'trial'
   >[],
   options?: { now?: number; timezone?: string }
 ): AutomationTodaySummary {
@@ -119,6 +119,13 @@ export function summarizeTodayAutomationRuns(
   for (const run of runs) {
     const at = run.dispatchedAt ?? run.startedAt ?? run.createdAt
     if (automationDayKey(options?.timezone, at) !== dayKey) {
+      continue
+    }
+    if (run.usage?.status === 'known' && typeof run.usage.estimatedCostUsd === 'number') {
+      costSum += run.usage.estimatedCostUsd
+      hasCost = true
+    }
+    if (run.trial === true) {
       continue
     }
     if (
@@ -149,10 +156,6 @@ export function summarizeTodayAutomationRuns(
         default:
           break
       }
-    }
-    if (run.usage?.status === 'known' && typeof run.usage.estimatedCostUsd === 'number') {
-      costSum += run.usage.estimatedCostUsd
-      hasCost = true
     }
   }
 

@@ -164,8 +164,9 @@ export async function recordMissedRun(input: {
   automation: Automation
   scheduledFor: number
   event?: AutomationRunEvent
+  earlierMissedCount?: number
 }): Promise<AutomationRun> {
-  const { runs, automation, scheduledFor, event } = input
+  const { runs, automation, scheduledFor, event, earlierMissedCount } = input
   const repeated = event
     ? await runs.repeatSkip(automation.id, MISSED_RUN, scheduledFor, event)
     : null
@@ -176,7 +177,9 @@ export async function recordMissedRun(input: {
     automation,
     scheduledFor,
     event ? 'event' : 'scheduled',
-    event
+    event,
+    undefined,
+    earlierMissedCount && earlierMissedCount > 0 ? { earlierMissedCount } : undefined
   )
   if (missed.status !== 'pending') {
     return missed

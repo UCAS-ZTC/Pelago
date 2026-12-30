@@ -12,6 +12,7 @@ import {
   type AutomationRunOutcome,
   type AutomationRunResultInput
 } from '../../../shared/automations/history/automation-run-outcome'
+import { mainSessionOf } from '../../bots/pelago-model-routing/pelago-model-subrun-slots'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 
 export { collectAutomationRunDeliverables } from './automation-run-deliverables'
@@ -25,6 +26,8 @@ export type ActiveAutomationRunHandle = {
   startedAt: number
   clientMessageId?: string
   fingerprint?: string
+  /** True while this active run is a pre-launch trial (outward/pay/irreversible actions always ask). */
+  trial?: boolean
 }
 
 export type RecordedAutomationRunResult = {
@@ -79,6 +82,30 @@ export function isActiveAutomationRunLive(runId: string): boolean {
 
 export function getActiveAutomationRunHandle(runId: string): ActiveAutomationRunHandle | null {
   return activeByRunId.get(runId) ?? null
+}
+
+/** True when `sessionId` (or its parent main session for a subrun) is running an automation trial. */
+export function isActiveAutomationTrialSession(
+  sessionId: string | undefined,
+  storeRuns?: readonly AutomationRun[]
+): boolean {
+  if (!sessionId) {
+    return false
+  }
+  const mainSid = mainSessionOf(sessionId)
+  if (activeBySessionId.get(sessionId)?.trial === true || activeBySessionId.get(mainSid)?.trial === true) {
+    return true
+  }
+  if (!storeRuns) {
+    return false
+  }
+  return storeRuns.some(
+    (entry) =>
+      entry.trial === true &&
+      entry.sessionKind === 'chat' &&
+      (entry.chatSessionId === sessionId || entry.chatSessionId === mainSid) &&
+      !isFinalAutomationRunStatus(entry.status)
+  )
 }
 
 export function findActiveAutomationRunBySession(
