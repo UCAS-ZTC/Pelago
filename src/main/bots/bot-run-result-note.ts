@@ -131,7 +131,7 @@ function botRunResultNote(
 }
 
 /** Somebody or a limit ended this run: its history already says which, before its chat was told to stop. */
-function withEndReason(
+export function withEndReason(
   runtime: Pick<OrcaRuntimeService, 'listAutomationRuns'>,
   note: AutomationResultNote
 ): AutomationResultNote {
@@ -142,9 +142,14 @@ function withEndReason(
   if (run?.status !== 'dispatch_failed' || !run.errorCode || !run.error) {
     return note
   }
+  // "Stop all" keeps the words of whoever asked for it, which alone would not say that the run was stopped.
+  const result =
+    run.errorCode === 'stopped' && run.error !== note.result
+      ? `${note.result} (${run.error})`
+      : run.error
   return {
     ...note,
-    result: run.error,
+    result,
     endedBy: { code: run.errorCode, ...(run.errorParams ? { params: run.errorParams } : {}) }
   }
 }
