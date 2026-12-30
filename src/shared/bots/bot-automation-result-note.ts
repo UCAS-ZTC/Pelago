@@ -49,6 +49,8 @@ export type AutomationResultNote = {
   trialKind?: 'new' | 'edit'
   /** Earlier scheduled times missed while the app was closed before this catch-up run. */
   earlierMissedCount?: number
+  /** Why a run was ended early, as its history words it; `result` stays the plain English text. */
+  endedBy?: { code: string; params?: Record<string, string | number> }
 }
 
 /** Only a run's last message is kept; a longer one ends with "…". */
@@ -192,7 +194,24 @@ export function readAutomationResultNote(value: unknown): AutomationResultNote |
     Number.isInteger(note.earlierMissedCount) &&
     note.earlierMissedCount > 0
       ? { earlierMissedCount: note.earlierMissedCount }
-      : {})
+      : {}),
+    ...readEndedBy(note.endedBy)
+  }
+}
+
+function readEndedBy(value: unknown): Pick<AutomationResultNote, 'endedBy'> {
+  if (typeof value !== 'object' || value === null || !('code' in value) || typeof value.code !== 'string') {
+    return {}
+  }
+  const given = 'params' in value && typeof value.params === 'object' ? (value.params ?? {}) : {}
+  const params = Object.fromEntries(
+    Object.entries(given).filter(
+      (entry): entry is [string, string | number] =>
+        typeof entry[1] === 'string' || typeof entry[1] === 'number'
+    )
+  )
+  return {
+    endedBy: { code: value.code, ...(Object.keys(params).length > 0 ? { params } : {}) }
   }
 }
 

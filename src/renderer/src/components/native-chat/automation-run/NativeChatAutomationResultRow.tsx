@@ -26,6 +26,10 @@ import {
   formatOwnLoginCostNotice,
   formatOwnLoginCostShort
 } from '@/components/automations/runs/automation-usage-model'
+import {
+  automationRunErrorText,
+  isAutomationRunFailureCode
+} from '@/components/automations/runs/automation-run-error-copy'
 import { useNativeChatVisualOwner } from '../media/visuals/native-chat-visual-owner'
 import { useNativeChatDisclosure } from '../messages/disclosure/native-chat-disclosure-store'
 import { useAutomationRunWording } from './automation-run-wording'
@@ -47,6 +51,18 @@ function useResultMark(note: AutomationResultNote): AutomationRowMark {
     return automationRowMark(row.automation)
   }
   return note.trigger === 'schedule' ? 'schedule' : 'event'
+}
+
+/** Why the run was ended early, in the owner's language; null for a result of the employee's own. */
+function endedByText(note: AutomationResultNote): string | null {
+  const code = note.endedBy?.code ?? (note.stopped ? 'stopped' : undefined)
+  return isAutomationRunFailureCode(code)
+    ? automationRunErrorText({
+        error: note.result,
+        errorCode: code,
+        errorParams: note.endedBy?.params
+      })
+    : null
 }
 
 /** A result up to about a screen stands there whole; a longer one starts cut, with Show more. */
@@ -77,7 +93,9 @@ export function NativeChatAutomationResultRow({
       ? automationOutcomeLabel(note.runOutcome, t)
       : finished
         ? say('finished')
-        : say('couldNotFinish')
+        : note.stopped
+          ? t('automations.unifiedRuns.outcome.stopped', 'Stopped')
+          : say('couldNotFinish')
   const costText =
     typeof note.costUsd === 'number'
       ? formatAutomationCost(note.costUsd, t)
@@ -93,7 +111,7 @@ export function NativeChatAutomationResultRow({
       lead={note.trial === true ? t('automations.trial.badge', 'Trial') : label}
       name={note.automationName}
       status={status}
-      failed={!finished}
+      failed={!finished && !note.stopped}
       timestamp={note.at}
       open={open}
       onToggle={() => setOpen(!open)}
@@ -140,7 +158,7 @@ export function NativeChatAutomationResultRow({
           </div>
         ) : null}
         <NativeChatMarkdown
-          content={note.result}
+          content={endedByText(note) ?? note.result}
           variant="document"
           renderCodeBlock={NativeChatCodeBlock}
           className="text-sm text-card-foreground"

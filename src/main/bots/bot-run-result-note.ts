@@ -130,6 +130,25 @@ function botRunResultNote(
   })
 }
 
+/** Somebody or a limit ended this run: its history already says which, before its chat was told to stop. */
+function withEndReason(
+  runtime: Pick<OrcaRuntimeService, 'listAutomationRuns'>,
+  note: AutomationResultNote
+): AutomationResultNote {
+  if (note.stopped !== true) {
+    return note
+  }
+  const run = runtime.listAutomationRuns(note.automationId).find((entry) => entry.id === note.runId)
+  if (run?.status !== 'dispatch_failed' || !run.errorCode || !run.error) {
+    return note
+  }
+  return {
+    ...note,
+    result: run.error,
+    endedBy: { code: run.errorCode, ...(run.errorParams ? { params: run.errorParams } : {}) }
+  }
+}
+
 export function runtimeNoteToChat(
   runtime: OrcaRuntimeService,
   chats: ReturnType<typeof runtimeBotChats>
@@ -152,7 +171,7 @@ export function runtimeNoteToChat(
     const homeSessionId = await chats.ensure(liveBot.id)
     const host = await requireStructuredHost(runtime)
     const msgId = automationResultNoteClientMessageId(note.runId)
-    const body = automationResultNoteBody(note)
+    const body = automationResultNoteBody(withEndReason(runtime, note))
     await writeStructuredAgentSessionOrcaNote(host, homeSessionId, msgId, body)
     // If an employee started this trial in another chat, mirror the trial result note there too.
     if (note.trial === true) {

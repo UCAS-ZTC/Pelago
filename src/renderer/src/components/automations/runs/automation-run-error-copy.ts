@@ -186,7 +186,7 @@ function withSeconds(
   return typeof seconds === 'string' ? copy(seconds) : null
 }
 
-function isAutomationRunFailureCode(code: unknown): code is AutomationRunFailureCode {
+export function isAutomationRunFailureCode(code: unknown): code is AutomationRunFailureCode {
   return typeof code === 'string' && Object.hasOwn(COPY, code)
 }
 
