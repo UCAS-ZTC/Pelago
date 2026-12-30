@@ -11,18 +11,22 @@ import {
   parsePackageInstallTarget,
   parseSystemCommandTarget
 } from './pelago-direct-boundary-targets'
-import { isCodeProgram, isShell, programName } from './pelago-direct-command-nesting'
-import { programNeedsAnswer } from './pelago-direct-command-programs'
 import { reachesProtectedPlace } from './pelago-direct-command-reach'
-import { commandReadings, namedArguments, type ShellCommand } from './pelago-direct-command-words'
+import { commandReadings, type ShellCommand } from './pelago-direct-command-words'
 import type { GitPushRepoContext } from './pelago-direct-git-push-context'
-import {
-  needsSingleApproval,
-  SINGLE_APPROVAL_WORDS,
-  type MatterScope
-} from './pelago-direct-matter-scope'
+import { needsSingleApproval, type MatterScope } from './pelago-direct-matter-scope'
 import type { DirectReadScope } from './pelago-direct-plain-read'
+import {
+  classifySensitiveScriptBoundary,
+  isUnclassifiedSegmentRisky,
+  runsPipedCode,
+  unwrapPythonModule,
+  type InspectCommandScriptsFn,
+  type InspectedCommandScript
+} from './pelago-direct-shell-script-boundary'
 import { isWebPageRead } from './pelago-direct-web-page-read'
+
+export type { InspectCommandScriptsFn, InspectedCommandScript }
 
 export type ShellBoundaryResult = {
   boundary: PelagoApprovalBoundary | null
@@ -50,46 +54,6 @@ const INLINE_DELETE_RE =
   /\brmtree\b|\brmsync\b|\brmdirsync\b|\bunlinksync\b|\bos\.(?:remove|unlink|rmdir)|\bfs\.(?:promises\.)?rm|\.unlink\s*\(|\.delete\s*\(\s*\)|::delete\s*\(|\s-delete\b|\brobocopy\b[^;&|\n]*\s\/(?:mir|purge|mov|move)\b|\bdrop\s+(?:table|database|schema)\b|\bdelete\s+from\b/i
 const INLINE_NET_RE =
   /\bnet\.webclient\b|\bhttpclient\b|\bdownload(?:file|string|data)\s*\(|\burlopen\b|\burlretrieve\b|\bfetch\s*\(|\b(?:requests|httpx)\.(?:get|post|put|patch|delete|request|stream|session|client)\b|\bhttps?['"]?\)?\.(?:get|request)\s*\(|\b(?:smtplib|paramiko|ftplib|imaplib|poplib|aiohttp|pycurl|nodemailer|ssh2|websockets|urllib3|urllib\.request|http\.client|xmlrpc\.client)\b|\bnew\s+WebSocket\s*\(|\bwebbrowser\.open\b/i
-
-function runsPipedCode(cmd: ShellCommand): boolean {
-  if (!/(?:^|[^|])\|&?$/.test(cmd.before)) {
-    return false
-  }
-  return (
-    isShell(cmd.program) ||
-    (isCodeProgram(cmd.program) &&
-      cmd.program !== 'awk' &&
-      !cmd.receivesText &&
-      cmd.args.every((arg) => arg === '-' || (arg.startsWith('-') && !/^-[mcep]$|^--eval$/.test(arg))))
-  )
-}
-
-function unwrapPythonModule(cmd: ShellCommand): ShellCommand | null {
-  if (!/^(?:python[\d.]*|py)$/.test(cmd.program)) {
-    return null
-  }
-  const modIdx = cmd.args.findIndex((arg) => arg === '-m' || /^-m\S+/.test(arg))
-  if (modIdx === -1 || namedArguments(cmd.args.slice(0, modIdx), new Set(['-X', '-W'])).length > 0) {
-    return null
-  }
-  const raw = cmd.args[modIdx]!
-  const rest = raw === '-m' ? cmd.args.slice(modIdx + 1) : [raw.slice(2), ...cmd.args.slice(modIdx + 1)]
-  return rest[0] ? { ...cmd, program: programName(rest[0]), args: rest.slice(1) } : null
-}
-
-/** True when an unclassified segment in a compound command is NOT ordinary work on its own. */
-function isUnclassifiedSegmentRisky(
-  cmd: ShellCommand,
-  scope: DirectReadScope,
-  cwd: string | undefined
-): boolean {
-  if (programNeedsAnswer(cmd, scope) || reachesProtectedPlace([cmd], scope, cwd)) {
-    return true
-  }
-  const text = [cmd.program, ...cmd.args, ...cmd.values, ...cmd.code, ...cmd.targets].join(' ')
-  const plain = text.replace(/["'`^\\]/g, '')
-  return SINGLE_APPROVAL_WORDS.some((pattern) => pattern.test(text) || pattern.test(plain))
-}
 
 function classifySingleShellCommand(
   rawCmd: ShellCommand,
@@ -156,6 +120,7 @@ function classifySingleShellCommand(
           ? {
               boundary,
               actionKind: outward.actionKind,
+              ...(outward.ghSubAction ? { ghSubAction: outward.ghSubAction } : {}),
               ...(outward.displayTarget ? { destination: outward.displayTarget } : {}),
               destinationAliases: outward.aliases,
               ...(outward.requiredDestinations ? { requiredDestinations: outward.requiredDestinations } : {}),
@@ -211,11 +176,14 @@ export function classifyShellBoundary(input: {
   scope: DirectReadScope
   governancePolicy: PelagoGovernancePolicy
   gitContext?: GitPushRepoContext | null
+  inspectCommandScripts?: InspectCommandScriptsFn
 }): ShellBoundaryResult {
-  const { command, cwd, scope, governancePolicy, gitContext } = input
+  const { command, cwd, scope, governancePolicy, gitContext, inspectCommandScripts } = input
   const trimmed = command.trim()
   const balanced = governancePolicy === 'balanced' && scope.actsForOwner === true
-  if (!needsSingleApproval(trimmed, scope, cwd)) {
+  const inspectedScripts = inspectCommandScripts?.(trimmed, { scope, cwd }) ?? []
+  const hasSensitiveScript = inspectedScripts.some((entry) => entry.sensitive)
+  if (!hasSensitiveScript && !needsSingleApproval(trimmed, scope, cwd)) {
     const shortProg = commandReadings(trimmed)[0]?.commands[0]?.program
     return {
       boundary: null,
@@ -242,6 +210,12 @@ export function classifyShellBoundary(input: {
       reading.commands.some(runsPipedCode)
     ) {
       return { boundary: 'unclear', boundaryDetail: { actionKind: 'unclear' }, matterScope: null, ownerSaidSoRequest: null }
+    }
+  }
+  if (hasSensitiveScript) {
+    const scriptResult = classifySensitiveScriptBoundary({ inspected: inspectedScripts, readings, balanced })
+    if (scriptResult) {
+      return scriptResult
     }
   }
   if (isWebPageRead(trimmed)) {

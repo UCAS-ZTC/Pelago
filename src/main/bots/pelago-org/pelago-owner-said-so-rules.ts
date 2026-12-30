@@ -1,15 +1,22 @@
 // Pure, deterministic, zero-LLM rule engine deciding whether an owner's own words explicitly approve a boundary action.
+// Positive-grammar-only (Round 3): a clause must be completely consumed with zero leftover content words; when in doubt, return null.
 // All regex literals use ASCII \uXXXX escapes so server/orcad bundles remain 100% ASCII-clean.
 import type {
   PelagoApprovalBoundary,
   PelagoBoundaryActionKind
 } from '../../../shared/ztc-bots/pelago-approval-boundary'
 import {
-  hasImperativeActionClause,
   hasNegationOrHoldOrQuestion,
-  stripInlineQuotes,
+  hasTargetExclusionOrReservation,
+  maskInlineQuotes,
+  splitIntoClauses,
   stripQuotedAndCodeBlocks
 } from './pelago-owner-said-so-clauses'
+import {
+  hasUniqueEarlierOutwardDestination,
+  parsePositiveOrderClause,
+  parseStrictDeleteClause
+} from './pelago-owner-said-so-grammar'
 
 export { hasNegationOrHoldOrQuestion, stripQuotedAndCodeBlocks }
 
@@ -45,9 +52,11 @@ export type OwnerSaidSoDestinationTarget = {
 export type OwnerSaidSoActionRequest = {
   boundary: PelagoApprovalBoundary
   actionKind: PelagoBoundaryActionKind
+  /** Distinguishes `gh`/`glab` PR, issue, and release actions from `git push`. */
+  ghSubAction?: 'pr' | 'issue' | 'release'
   destination?: string
   destinationAliases?: readonly string[]
-  /** When set, EVERY target in this list must be named by the owner (multi-recipient mail, multi-pkg, multi-path). */
+  /** When set, EVERY target in this list must be named by the owner in the approving clause. */
   requiredDestinations?: readonly OwnerSaidSoDestinationTarget[]
   /** Allowed ONLY for single-default `git_push` and single-registry `publish` (e.g. npm publish). */
   isSingleDefaultDestination?: boolean
@@ -66,23 +75,14 @@ export type OwnerSaidSoApproval = {
 
 const SINGLE_ASK_BOUNDARIES = new Set<PelagoApprovalBoundary>(['secret', 'unclear', 'outside_folder', 'skip_step'])
 const SINGLE_DEFAULT_ACTIONS = new Set<PelagoBoundaryActionKind>(['git_push', 'publish'])
-const EMAIL_FIND_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g
-const URL_HOST_FIND_RE = /\bhttps?:\/\/([A-Za-z0-9.-]+\.[A-Za-z]{2,})/gi
-const CHANNEL_MENTIONS: readonly { id: string; re: RegExp }[] = [
-  { id: 'feishu', re: /(?:\u98de\u4e66|\u98db\u66f8|\bfeishu\b|\blark\b)/i },
-  { id: 'telegram', re: /(?:\u7535\u62a5|\u96fb\u5831|\btelegram\b)/i },
-  { id: 'slack', re: /\bslack\b/i },
-  { id: 'dingtalk', re: /(?:\u9489\u9489|\u91d8\u91d8|\bdingtalk\b)/i },
-  { id: 'weixin', re: /(?:\u5fae\u4fe1|\u4f01\u5fae|\bwechat\b|\bweixin\b)/i }
-]
 const REMOTE_NAME_RE = /\b(origin|upstream)\b/gi
 const NAMED_BRANCH_PATTERNS: readonly RegExp[] = [
-  /(?:\u63a8\u5230|\u63a8\u9001\u5230|\u63a8\u81f3)\s*(?:origin\s*(?:\u7684\s*)?)?([A-Za-z0-9._/-]{2,64})(?:\s*\u5206\u652f)?/gi,
-  /(?:\u628a|\u5c07)\s*([A-Za-z0-9._/-]{2,64})\s*(?:\u5206\u652f)?\s*(?:\u63a8\u5230|\u63a8\u9001\u5230|\u63a8\u4e0a\u53bb|\u63a8\u9001)/gi,
-  /\b([A-Za-z0-9._/-]{2,64})\s*\u5206\u652f/gi,
-  /\bpush\s+([A-Za-z0-9._/-]{2,64})\s+to\b/gi,
-  /\bpush(?:\s+it)?(?:\s+to|\s+origin)?\s+(?:branch\s+)?([A-Za-z0-9._/-]{2,64})\b/gi,
-  /\bbranch\s+([A-Za-z0-9._/-]{2,64})\b/gi
+  /(?:\u63a8\u5230|\u63a8\u9001\u5230|\u63a8\u81f3)\s*(?:origin\s*(?:\u7684\s*)?)?([A-Za-z0-9._/:-]{2,128})(?:\s*\u5206\u652f)?/gi,
+  /(?:\u628a|\u5c07|\u5c06)\s*([A-Za-z0-9._/:-]{2,128})\s*(?:\u5206\u652f)?\s*(?:\u63a8\u5230|\u63a8\u9001\u5230|\u63a8\u4e0a\u53bb|\u63a8\u9001)/gi,
+  /\b([A-Za-z0-9._/:-]{2,128})\s*\u5206\u652f/gi,
+  /\bpush\s+([A-Za-z0-9._/:-]{2,128})\s+to\b/gi,
+  /\bpush(?:\s+it)?(?:\s+to|\s+origin)?\s+(?:branch\s+)?([A-Za-z0-9._/:-]{2,128})\b/gi,
+  /\bbranch\s+([A-Za-z0-9._/:-]{2,128})\b/gi
 ]
 const MAIN_BRANCH_ZH_RE = /\u4e3b\u5206\u652f/
 const NON_BRANCH_WORDS = new Set([
@@ -91,34 +91,18 @@ const NON_BRANCH_WORDS = new Set([
   'updated', 'everything', 'all', 'up', 'now', 'directly', 'please', 'when', 'done'
 ])
 
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
-function textMentionsToken(text: string, token: string): boolean {
-  const trimmed = token.trim()
-  if (!trimmed || trimmed.length < 2) {
-    return false
-  }
-  const escaped = escapeRegex(trimmed)
-  if (/^[A-Za-z0-9@._/:+-]+$/.test(trimmed)) {
-    const startBound = /^[A-Za-z0-9_]/.test(trimmed) ? '(?:^|[^A-Za-z0-9_@.-])' : '(?:^|\\s|["\'`(\\[]|\\u300c|\\u300e)'
-    const endBound = /[A-Za-z0-9_]$/.test(trimmed) ? '(?=$|[^A-Za-z0-9_@.-])' : '(?=$|\\s|["\'`),.!?;:\\]]|\\u3002|\\uff0c|\\u300d|\\u300f)'
-    return new RegExp(`${startBound}${escaped}${endBound}`, 'i').test(text)
-  }
-  return text.toLowerCase().includes(trimmed.toLowerCase())
-}
-
-/** True when owner's message asks to delete *contents inside* a file (e.g. "把 report.md 里过时的内容删掉") rather than the file itself. */
-function deletesContentsInsideFile(text: string, token: string): boolean {
-  const escaped = escapeRegex(token.trim())
-  if (!escaped) {
-    return false
-  }
-  // `<file> 里/裡/中/内/內/里面/裡面` or `in/inside/from <file>`
-  const zhInside = new RegExp(`${escaped}\\s*(?:\\u91cc\\u9762|\\u88e1\\u9762|\\u91cc|\\u88e1|\\u4e2d|\\u5185|\\u5167)`, 'i')
-  const enInside = new RegExp(`\\b(?:in|inside|from|within)\\s+${escaped}(?=$|[^A-Za-z0-9_.-])`, 'i')
-  return zhInside.test(text) || enInside.test(text)
+function collectTargetTokens(request: OwnerSaidSoActionRequest): string[] {
+  const raw = [
+    request.destination,
+    ...(request.destinationAliases ?? []),
+    ...(request.requiredDestinations ?? []).flatMap((d) => [
+      d.primary,
+      ...(d.aliases ?? []),
+      ...(d.fileName ? [d.fileName] : [])
+    ]),
+    request.gitPush?.branch
+  ]
+  return [...new Set(raw.filter((v): v is string => Boolean(v && v.trim())).map((v) => v.trim()))]
 }
 
 function extractNamedBranches(text: string, ignoredTokens: ReadonlySet<string>): string[] {
@@ -139,119 +123,74 @@ function extractNamedBranches(text: string, ignoredTokens: ReadonlySet<string>):
   return [...found]
 }
 
-function hasConflictingDestination(text: string, request: OwnerSaidSoActionRequest): boolean {
-  const allowed = new Set(
-    [
-      request.destination,
-      ...(request.destinationAliases ?? []),
-      ...(request.requiredDestinations ?? []).flatMap((d) => [d.primary, ...(d.aliases ?? [])])
-    ]
-      .filter((v): v is string => Boolean(v && v.trim()))
-      .map((v) => v.trim().toLowerCase())
-  )
-  if (request.actionKind === 'send_mail') {
-    const mentioned = [...text.matchAll(EMAIL_FIND_RE)].map((m) => m[0].toLowerCase())
-    return mentioned.length > 0 && !mentioned.some((email) => allowed.has(email))
-  }
-  if (request.actionKind === 'send_im') {
-    const mentioned = CHANNEL_MENTIONS.filter((c) => c.re.test(text)).map((c) => c.id)
-    if (mentioned.length > 0 && request.destination && request.destination !== 'auto') {
-      return !mentioned.includes(request.destination.toLowerCase())
-    }
-    return false
-  }
-  if (request.actionKind === 'git_push') {
-    const mentionedRemotes = [...text.matchAll(REMOTE_NAME_RE)].map((m) => m[1]!.toLowerCase())
-    const remote = request.gitPush?.remote?.toLowerCase()
-    if (mentionedRemotes.length > 0 && remote && !mentionedRemotes.includes(remote)) {
-      return true
-    }
-  }
-  if (request.actionKind === 'web_send') {
-    const hosts = [...text.matchAll(URL_HOST_FIND_RE)].map((m) => m[1]!.toLowerCase())
-    return hosts.length > 0 && !hosts.some((h) => allowed.has(h))
-  }
-  return false
-}
-
-function violatesGitPushRule(
+function violatesMessageGitPushRule(
   text: string,
   gitPush: OwnerSaidSoGitPushSpec,
-  destinationAliases: readonly string[] = []
+  ignoredAliases: readonly string[]
 ): boolean {
   if (gitPush.isForce || gitPush.isDeleteRemoteBranch) {
     return true
   }
-  const ignored = new Set(destinationAliases.map((a) => a.trim().toLowerCase()).filter(Boolean))
-  const namedBranches = extractNamedBranches(text, ignored)
-  const targetBranch = gitPush.branch?.toLowerCase()
-  if (gitPush.differsFromCurrentBranch) {
-    if (!targetBranch || (!namedBranches.includes(targetBranch) && !textMentionsToken(text, targetBranch))) {
-      return true
-    }
+  const mentionedRemotes = [...text.matchAll(REMOTE_NAME_RE)].map((m) => m[1]!.toLowerCase())
+  const remote = gitPush.remote?.toLowerCase()
+  if (mentionedRemotes.length > 0 && remote && !mentionedRemotes.includes(remote)) {
+    return true
   }
+  const ignored = new Set(ignoredAliases.map((a) => a.trim().toLowerCase()).filter(Boolean))
+  const namedBranches = extractNamedBranches(text, ignored)
   if (namedBranches.length === 0) {
     return false
   }
+  const targetBranch = gitPush.branch?.toLowerCase()
   const namesMain = namedBranches.some((b) => b === 'main' || b === 'master')
   const namesNonMain = namedBranches.some((b) => b !== 'main' && b !== 'master')
   if ((gitPush.isMainBranch || targetBranch === 'main' || targetBranch === 'master') && namesNonMain && !namesMain) {
     return true
   }
-  if (targetBranch && !namedBranches.includes(targetBranch)) {
-    return true
-  }
-  return false
+  return Boolean(targetBranch && !namedBranches.includes(targetBranch))
 }
 
-function matchesSingleTarget(
-  text: string,
-  target: OwnerSaidSoDestinationTarget,
-  isLastingDelete: boolean
+function clauseSatisfiesRequest(
+  clauses: readonly string[],
+  idx: number,
+  fullMasked: string,
+  request: OwnerSaidSoActionRequest
 ): boolean {
-  const fullCandidates = [target.primary, ...(target.aliases ?? [])].filter((v) => v.trim().length > 0)
-  if (isLastingDelete) {
-    const allNames = [...fullCandidates, ...(target.fileName ? [target.fileName] : [])]
-    if (allNames.some((name) => deletesContentsInsideFile(text, name))) {
-      return false
-    }
-    if (target.insideWorkspace === false) {
-      // Outside workspace: require full path OR both filename and immediate parent folder name.
-      if (fullCandidates.some((tok) => textMentionsToken(text, tok))) {
-        return true
-      }
-      return Boolean(
-        target.fileName &&
-          target.parentDirName &&
-          textMentionsToken(text, target.fileName) &&
-          textMentionsToken(text, target.parentDirName)
-      )
-    }
-    return allNames.some((tok) => textMentionsToken(text, tok))
-  }
-  return fullCandidates.some((tok) => textMentionsToken(text, tok))
-}
-
-function matchesDestination(text: string, request: OwnerSaidSoActionRequest): boolean {
-  if (hasConflictingDestination(text, request)) {
-    return false
-  }
+  const clause = clauses[idx]!
   const isDel = request.isLastingDelete === true || request.actionKind === 'lasting_delete'
-  if (request.requiredDestinations && request.requiredDestinations.length > 0) {
-    return request.requiredDestinations.every((target) => matchesSingleTarget(text, target, isDel))
-  }
-  const candidates = [request.destination, ...(request.destinationAliases ?? [])].filter(
-    (v): v is string => Boolean(v && v.trim())
-  )
-  if (isDel && candidates.some((tok) => deletesContentsInsideFile(text, tok))) {
+  const parsed = isDel
+    ? parseStrictDeleteClause(clause, request)
+    : parsePositiveOrderClause(clause, request)
+  if (!parsed) {
     return false
   }
-  const explicitlyNamed = candidates.some((token) => textMentionsToken(text, token))
-  if (explicitlyNamed) {
+  if (request.gitPush?.differsFromCurrentBranch && !parsed.matchedBranch) {
+    return false
+  }
+  // Required destinations MUST all be named in THIS clause (or unique earlier outward destination when 1 dest).
+  if (request.requiredDestinations && request.requiredDestinations.length > 0) {
+    const allNamedInClause = request.requiredDestinations.every((_, id) => parsed.matchedTargetIds.has(id))
+    if (allNamedInClause) {
+      return true
+    }
+    if (!isDel && !parsed.hasExplicitDestination) {
+      return hasUniqueEarlierOutwardDestination(clauses, idx, fullMasked, request)
+    }
+    return false
+  }
+  if (parsed.hasExplicitDestination) {
     return true
   }
-  // Default-destination pass is allowed ONLY for single-default git push and single-registry publish (e.g. npm publish).
-  if (request.isPayment || isDel || !SINGLE_DEFAULT_ACTIONS.has(request.actionKind)) {
+  if (!isDel && hasUniqueEarlierOutwardDestination(clauses, idx, fullMasked, request)) {
+    return true
+  }
+  // Default-destination pass is allowed ONLY for single-default git push and single-registry publish (never gh/delete/pay).
+  if (
+    request.isPayment ||
+    isDel ||
+    request.ghSubAction ||
+    !SINGLE_DEFAULT_ACTIONS.has(request.actionKind)
+  ) {
     return false
   }
   return request.isSingleDefaultDestination === true
@@ -259,7 +198,7 @@ function matchesDestination(text: string, request: OwnerSaidSoActionRequest): bo
 
 /**
  * Evaluates verified owner messages (ordered oldest -> newest) against an action request.
- * If a newer message negates, asks, or holds, earlier messages are NOT consulted.
+ * If a newer message negates, asks, defers, conditions, reserves, or holds, earlier messages are NOT consulted.
  */
 export function matchOwnerSaidSo(
   messages: readonly OwnerVerifiedMessage[],
@@ -271,6 +210,7 @@ export function matchOwnerSaidSo(
   if (request.gitPush && (request.gitPush.isForce || request.gitPush.isDeleteRemoteBranch)) {
     return null
   }
+  const targetTokens = collectTargetTokens(request)
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const msg = messages[i]!
     const clean = stripQuotedAndCodeBlocks(msg.text)
@@ -280,20 +220,22 @@ export function matchOwnerSaidSo(
     if (hasNegationOrHoldOrQuestion(clean, request.actionKind)) {
       return null
     }
-    if (!hasImperativeActionClause(clean, request.actionKind)) {
-      continue
+    const masked = maskInlineQuotes(clean, targetTokens)
+    const clauses = splitIntoClauses(masked)
+    if (hasTargetExclusionOrReservation(clauses, targetTokens)) {
+      return null
     }
-    const unquoted = stripInlineQuotes(clean)
     if (
       request.gitPush &&
-      violatesGitPushRule(unquoted, request.gitPush, [
+      violatesMessageGitPushRule(masked, request.gitPush, [
         ...(request.destination ? [request.destination] : []),
         ...(request.destinationAliases ?? [])
       ])
     ) {
       continue
     }
-    if (!matchesDestination(clean, request)) {
+    const matched = clauses.some((_, idx) => clauseSatisfiesRequest(clauses, idx, masked, request))
+    if (!matched) {
       continue
     }
     return {

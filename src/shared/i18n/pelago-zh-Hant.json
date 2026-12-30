@@ -3308,7 +3308,9 @@
         "outside_toolTarget": "這件事裡再呼叫 {{target}} 時不再反覆詢問；換了工具仍會問你。",
         "system": "這件事裡再安裝同一個套件或重複同一項系統改動時不再反覆詢問；其他改動仍會問你。",
         "systemTarget": "這件事裡再安裝或改動 {{target}} 時不再反覆詢問；其他改動仍會問你。",
-        "gitPushBranch": "批准後，這件事裡再推送到 {{target}}（{{branch}} 分支）不再問；換了分支或儲存庫仍會問你。"
+        "gitPushBranch": "批准後，這件事裡再推送到 {{target}}（{{branch}} 分支）不再問；換了分支或儲存庫仍會問你。",
+        "script": "在這件事裡再執行同一份腳本不再問，腳本內容一改就會再問。",
+        "scriptTarget": "在這件事裡再執行同一份 {{target}} 不再問，內容一改就會再問。"
       },
       "approvalLabel": {
         "sensitive_read": "讀取受保護的檔案",

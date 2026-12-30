@@ -545,7 +545,9 @@
         "outside_toolTarget": "More calls to {{target}} in this matter run without asking. A different tool still asks.",
         "system": "Installing this same package or repeating this same system change in this matter runs without asking. Anything else still asks.",
         "systemTarget": "Installing or changing {{target}} again in this matter runs without asking. Anything else still asks.",
-        "gitPushBranch": "Once approved, pushing to {{target}} ({{branch}}) again in this matter will not ask. Another branch or repo still asks."
+        "gitPushBranch": "Once approved, pushing to {{target}} ({{branch}}) again in this matter will not ask. Another branch or repo still asks.",
+        "script": "Running this exact script again in this matter will not ask. If the script changes, it will ask again.",
+        "scriptTarget": "Running {{target}} again with the same contents in this matter will not ask. If it changes, it will ask again."
       },
       "approvalLabel": {
         "sensitive_read": "Read Protected File",

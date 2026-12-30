@@ -155,7 +155,7 @@ const POSITIVE_CASES: readonly [label: string, text: string, req: OwnerSaidSoAct
   ['31 delete named dir en', 'Delete build/out permanently', DELETE_OUT],
   ['32 install named package zh', '帮我安装 dayjs', INSTALL_DAYJS],
   ['33 install named package zh-Hant', '幫我安裝 dayjs', INSTALL_DAYJS],
-  ['34 install named package en', 'Install dayjs for date formatting', INSTALL_DAYJS],
+  ['34 install named package en', 'Please install dayjs now', INSTALL_DAYJS],
   ['35 web send named domain zh', '把数据提交到 api.example.com', WEB_API],
   ['36 a2a delegate named team zh', '把这份需求转交给 DesignTeam', A2A_DESIGN]
 ]

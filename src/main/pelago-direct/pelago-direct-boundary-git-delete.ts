@@ -21,6 +21,7 @@ export type ParsedGitPushInfo = {
   displayTarget?: string
   scopeDest: string | null
   aliases: string[]
+  requiredDestinations?: readonly OwnerSaidSoDestinationTarget[]
   isSingleDefaultDestination: boolean
   ownerSaidSoAllowed: boolean
   fileCount?: number
@@ -30,6 +31,8 @@ export type ParsedCommandTarget = {
   /** Overrides default boundary for this parser when a subcommand is destructive, secret, or unrecognized. */
   boundaryOverride?: PelagoApprovalBoundary
   actionKind: PelagoBoundaryActionKind
+  /** Distinguishes `gh`/`glab` PR, issue, and release actions from `git push` for owner-said-so matching. */
+  ghSubAction?: 'pr' | 'issue' | 'release'
   displayTarget?: string
   scopeDest: string | null
   aliases: string[]
@@ -224,9 +227,10 @@ export function parseGitPushCommand(
     hasDynamicShellToken(remote) ||
     !branch ||
     (!explicitRemote && !strictSingleDefault)
-  const urlInfo =
-    parseRepoUrlInfo(remote) ??
-    (gitContext?.remotes.get(remote) ? parseRepoUrlInfo(gitContext.remotes.get(remote)!) : null)
+  const directUrlInfo = parseRepoUrlInfo(remote)
+  const configuredUrl = !directUrlInfo ? gitContext?.remotes.get(remote) : undefined
+  const configuredUrlInfo = configuredUrl ? parseRepoUrlInfo(configuredUrl) : null
+  const urlInfo = directUrlInfo ?? configuredUrlInfo
   const displayTarget = urlInfo ? urlInfo.display : remote
   const repoKey = gitContext?.repoRoot
     ? normalizeBoundaryPathKey(gitContext.repoRoot)
@@ -234,14 +238,34 @@ export function parseGitPushCommand(
   const canonicalRepo = urlInfo
     ? `git:${urlInfo.host}/${urlInfo.slug.toLowerCase()}`
     : `git:${repoKey}:${remote.toLowerCase()}`
-  const aliases = [
-    remote,
-    ...(urlInfo ? [urlInfo.slug, urlInfo.slug.split('/').at(-1) ?? '', urlInfo.host, urlInfo.display] : [])
-  ].filter(Boolean)
+  // Direct URLs require full owner/repo or URL; short repo names and host aliases apply only to configured remotes.
+  const hostShort =
+    configuredUrlInfo?.host === 'github.com'
+      ? 'github'
+      : configuredUrlInfo?.host === 'gitlab.com'
+        ? 'gitlab'
+        : ''
+  const aliases = directUrlInfo
+    ? [remote, directUrlInfo.slug, `${directUrlInfo.host}/${directUrlInfo.slug}`]
+    : [
+        remote,
+        ...(configuredUrlInfo
+          ? [
+              configuredUrlInfo.slug,
+              configuredUrlInfo.slug.split('/').at(-1) ?? '',
+              configuredUrlInfo.host,
+              hostShort,
+              configuredUrlInfo.display
+            ]
+          : [])
+      ].filter(Boolean)
+  const requiredDestinations: readonly OwnerSaidSoDestinationTarget[] | undefined = directUrlInfo
+    ? [{ primary: directUrlInfo.slug, aliases: [remote, `${directUrlInfo.host}/${directUrlInfo.slug}`] }]
+    : undefined
   const isSingleDefaultDestination =
     !standalone &&
     strictSingleDefault &&
-    !parseRepoUrlInfo(remote) &&
+    !directUrlInfo &&
     remote === gitContext!.currentBranchUpstreamRemote
   const differsFromCurrentBranch = Boolean(
     branch &&
@@ -260,6 +284,7 @@ export function parseGitPushCommand(
     displayTarget,
     scopeDest: standalone ? null : `${canonicalRepo}@${branch!.toLowerCase()}`,
     aliases,
+    ...(requiredDestinations ? { requiredDestinations } : {}),
     isSingleDefaultDestination,
     ownerSaidSoAllowed: !standalone,
     ...(gitContext?.unpushedFileCount ? { fileCount: gitContext.unpushedFileCount } : {})

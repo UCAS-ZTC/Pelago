@@ -95,6 +95,7 @@ export type PelagoMatterScopeKind =
   | 'outside_folder'
   | 'outside_tool'
   | 'system'
+  | 'script'
 
 /** Read-only external location granted for the remainder of this chat once approved. */
 export type PelagoExternalReadGrant = { kind: 'dir' | 'file'; path: string }

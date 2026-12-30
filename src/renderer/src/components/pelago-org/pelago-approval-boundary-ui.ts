@@ -20,7 +20,7 @@ import type { PelagoMatterScopeKind } from '../../../../shared/ztc-bots/pelago-g
 
 export type BoundaryMatterScopeKind = Extract<
   PelagoMatterScopeKind,
-  'outward' | 'lasting_delete' | 'outside_folder' | 'outside_tool' | 'system'
+  'outward' | 'lasting_delete' | 'outside_folder' | 'outside_tool' | 'system' | 'script'
 >
 
 export const BOUNDARY_MATTER_EFFECT_COPY: Record<BoundaryMatterScopeKind, string> = {
@@ -33,7 +33,9 @@ export const BOUNDARY_MATTER_EFFECT_COPY: Record<BoundaryMatterScopeKind, string
   outside_tool:
     'More calls to this same external tool in this matter run without asking. A different tool still asks.',
   system:
-    'Installing this same package or repeating this same system change in this matter runs without asking. Anything else still asks.'
+    'Installing this same package or repeating this same system change in this matter runs without asking. Anything else still asks.',
+  script:
+    'Running this exact script again in this matter will not ask. If the script changes, it will ask again.'
 }
 
 const BOUNDARY_MATTER_TARGET_COPY: Record<BoundaryMatterScopeKind, string> = {
@@ -46,7 +48,9 @@ const BOUNDARY_MATTER_TARGET_COPY: Record<BoundaryMatterScopeKind, string> = {
   outside_tool:
     'More calls to {{target}} in this matter run without asking. A different tool still asks.',
   system:
-    'Installing or changing {{target}} again in this matter runs without asking. Anything else still asks.'
+    'Installing or changing {{target}} again in this matter runs without asking. Anything else still asks.',
+  script:
+    'Running {{target}} again with the same contents in this matter will not ask. If it changes, it will ask again.'
 }
 
 export function isBoundaryMatterScopeKind(kind: PelagoMatterScopeKind): kind is BoundaryMatterScopeKind {

@@ -151,6 +151,10 @@ function formatScopeSentence(
   if (target && Object.hasOwn(BOUNDARY_SHEET_WORDS, targetKey)) {
     return t(targetKey, BOUNDARY_SHEET_WORDS[targetKey]![0], { target })
   }
+  const plainKey = `ztc.org.matter.${scope}`
+  if (Object.hasOwn(BOUNDARY_SHEET_WORDS, plainKey)) {
+    return t(plainKey, BOUNDARY_SHEET_WORDS[plainKey]![0])
+  }
   return t('ztc.org.approvalSheet.onceOnly', 'This time only.')
 }
 

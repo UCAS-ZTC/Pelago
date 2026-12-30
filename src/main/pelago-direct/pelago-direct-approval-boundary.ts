@@ -17,7 +17,13 @@ import { classifyMcpApprovalBoundary } from './pelago-direct-mcp-boundary'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import type { MatterScope } from './pelago-direct-matter-scope'
 import { type DirectReadScope, isProtectedPlace } from './pelago-direct-plain-read'
-import { classifyShellBoundary } from './pelago-direct-shell-boundary'
+import {
+  classifyShellBoundary,
+  type InspectCommandScriptsFn,
+  type InspectedCommandScript
+} from './pelago-direct-shell-boundary'
+
+export type { InspectCommandScriptsFn, InspectedCommandScript }
 
 const EMPLOYEE_IDENTITY_FILE_RE = /(?:^|[\\/])(?:bot\.json|(?:soul|agents|claude|memory|user)\.md)$/i
 
@@ -41,6 +47,8 @@ export function classifyApprovalBoundary(input: {
   url?: string
   browserElementLabel?: string
   browserElementRole?: string
+  elementLabel?: string
+  elementRole?: string
   channel?: string
   peerId?: string
   peerName?: string
@@ -58,6 +66,7 @@ export function classifyApprovalBoundary(input: {
   governancePolicy: PelagoGovernancePolicy
   scope: DirectReadScope
   gitContext?: GitPushRepoContext | null
+  inspectCommandScripts?: InspectCommandScriptsFn
 }): ClassifiedApprovalBoundary {
   const { scope, governancePolicy } = input
   const balanced = governancePolicy === 'balanced' && scope.actsForOwner === true
@@ -145,7 +154,8 @@ export function classifyApprovalBoundary(input: {
       cwd: input.cwd,
       scope,
       governancePolicy,
-      gitContext: input.gitContext
+      gitContext: input.gitContext,
+      inspectCommandScripts: input.inspectCommandScripts
     })
   }
   if (input.action === 'exec.file_delete' || input.action === 'exec.file_write') {
@@ -245,8 +255,8 @@ export function classifyApprovalBoundary(input: {
       toolName: input.toolName,
       args: input.args,
       domain: input.domain,
-      elementLabel: input.browserElementLabel,
-      elementRole: input.browserElementRole,
+      elementLabel: input.browserElementLabel ?? input.elementLabel,
+      elementRole: input.browserElementRole ?? input.elementRole,
       balanced
     })
     return { ...res, ownerSaidSoRequest: null }

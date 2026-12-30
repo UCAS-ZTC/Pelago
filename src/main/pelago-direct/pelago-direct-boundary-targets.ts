@@ -40,17 +40,88 @@ const SYSTEM_INSTALLER_VERBS = new Set([
   'install', 'reinstall', 'add', 'upgrade', 'remove', 'uninstall', 'purge', 'tap'
 ])
 
+const DEFAULT_PACKAGE_REGISTRIES = new Set([
+  'https://registry.npmjs.org',
+  'https://registry.npmjs.org/',
+  'https://pypi.org/simple',
+  'https://pypi.org/simple/'
+])
+const PACKAGE_SOURCE_FLAGS = new Set([
+  '--registry',
+  '--index-url',
+  '--extra-index-url',
+  '--find-links',
+  '--default-index',
+  '--index',
+  '--source',
+  '--repository',
+  '-i'
+])
+const PACKAGE_OPAQUE_FLAGS = new Set([
+  '-r',
+  '--requirement',
+  '-c',
+  '--constraint',
+  '-e',
+  '--editable',
+  '--path',
+  '--git',
+  '--url'
+])
+const SCOPED_NPM_PKG_RE = /^(@[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+)(?:@([A-Za-z0-9.^~*<>=|+-]+))?$/
+const UNSCOPED_AT_PKG_RE = /^([A-Za-z0-9][A-Za-z0-9._-]*)(?:@([A-Za-z0-9.^~*<>=|+-]+))?$/
+const PEP508_VER_PKG_RE =
+  /^([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[A-Za-z0-9._,-]+\])?(?:(?:===|==|!=|<=|>=|~=|<(?!<)|>(?!>))[A-Za-z0-9._*+-]+(?:,(?:===|==|!=|<=|>=|~=|<(?!<)|>(?!>))[A-Za-z0-9._*+-]+)*)?$/
+
+function hasNonDefaultPackageSource(args: readonly string[], prog: string): boolean {
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i]!
+    const lower = arg.toLowerCase()
+    if (PACKAGE_OPAQUE_FLAGS.has(lower) || /^--(?:requirement|constraint|editable|path|git|url)=/i.test(arg)) {
+      return true
+    }
+    const eqIdx = arg.indexOf('=')
+    const flagName = eqIdx !== -1 ? arg.slice(0, eqIdx).toLowerCase() : lower
+    const isPipFindLinks = (prog === 'pip' || prog === 'uv') && flagName === '-f'
+    if (PACKAGE_SOURCE_FLAGS.has(flagName) || isPipFindLinks) {
+      const value = eqIdx !== -1 ? arg.slice(eqIdx + 1).trim().toLowerCase() : (args[i + 1] ?? '').trim().toLowerCase()
+      if (!value || !DEFAULT_PACKAGE_REGISTRIES.has(value)) {
+        return true
+      }
+    }
+  }
+  return false
+}
+
+const PKG_SHELL_META_RE = /[$%`(){};|&\\]/
+
+/** Accepts only plain package names with normal version chars; rejects npm:/github:/file:/URL/direct-ref aliases. */
 function normalizePackageName(raw: string): string | null {
   const trimmed = raw.trim()
-  if (hasDynamicShellToken(trimmed) || trimmed.includes('://')) {
+  if (
+    !trimmed ||
+    trimmed === '@' ||
+    PKG_SHELL_META_RE.test(trimmed) ||
+    trimmed.includes('://') ||
+    trimmed.includes(':') ||
+    /\s/.test(trimmed) ||
+    /^(?:\.|\/|~)/.test(trimmed)
+  ) {
     return null
   }
   if (trimmed.startsWith('@')) {
-    const match = /^(@[^/@]+\/[^/@=<>!~]+)/.exec(trimmed)
-    return match?.[1]?.toLowerCase() ?? null
+    const scoped = SCOPED_NPM_PKG_RE.exec(trimmed)
+    return scoped?.[1]?.toLowerCase() ?? null
   }
-  const match = /^([A-Za-z0-9][A-Za-z0-9._-]*)/.exec(trimmed)
-  return match?.[1]?.toLowerCase() ?? null
+  if (trimmed.includes('/')) {
+    return null
+  }
+  const atPkg = UNSCOPED_AT_PKG_RE.exec(trimmed)
+  if (atPkg?.[1]) {
+    return atPkg[1].toLowerCase()
+  }
+  const pepPkg = PEP508_VER_PKG_RE.exec(trimmed)
+  return pepPkg?.[1]?.toLowerCase() ?? null
 }
 
 /** Parses package names for package installer commands; every package must be named for owner-said-so. */
@@ -60,9 +131,13 @@ export function parsePackageInstallTarget(cmd: ShellCommand): ParsedCommandTarge
   }
   const prog = /^pip[\d.]*$/.test(cmd.program) ? 'pip' : cmd.program
   const args = prog === 'uv' && cmd.args[0] === 'pip' ? cmd.args.slice(1) : cmd.args
+  if (hasNonDefaultPackageSource(args, prog) || args.some((a) => a.includes('://'))) {
+    return { actionKind: 'install_package', scopeDest: null, aliases: [], ownerSaidSoAllowed: false }
+  }
   const optsWithVal = new Set([
     ...JS_OPTIONS, '-r', '--requirement', '-c', '--constraint', '-e', '--editable', '-t', '--target',
-    '-i', '--index-url', '--extra-index-url', '-G', '--group', '--path', '-p', '--package', '-w', '--with'
+    '-i', '--index-url', '--extra-index-url', '--find-links', '--default-index', '--index',
+    '--source', '--repository', '-G', '--group', '--path', '-p', '--package', '-w', '--with'
   ])
   const named = namedArguments(args, optsWithVal)
   let rawPkgs: string[] = []
@@ -81,7 +156,7 @@ export function parsePackageInstallTarget(cmd: ShellCommand): ParsedCommandTarge
     )
     rawPkgs = verbIdx !== -1 ? named.slice(verbIdx + 1) : named.slice(1)
   }
-  if (rawPkgs.length === 0 || args.some((a) => a.includes('://'))) {
+  if (rawPkgs.length === 0) {
     return { actionKind: 'install_package', scopeDest: null, aliases: [], ownerSaidSoAllowed: false }
   }
   const pkgs: string[] = []
@@ -122,6 +197,7 @@ export function parseOutwardCommandTarget(
       displayTarget: push.displayTarget,
       scopeDest: push.scopeDest,
       aliases: push.aliases,
+      ...(push.requiredDestinations ? { requiredDestinations: push.requiredDestinations } : {}),
       isSingleDefaultDestination: push.isSingleDefaultDestination,
       ownerSaidSoAllowed: push.ownerSaidSoAllowed,
       gitPush: push

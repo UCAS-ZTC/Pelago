@@ -59,8 +59,9 @@ const LOCAL_NPX_TOOLS = new Set([
   'graphql-codegen', 'openapi-typescript', 'changeset', 'markdownlint', 'cspell', 'size-limit',
   'lerna', 'gulp', 'grunt', 'parcel', 'remotion', 'marp'
 ])
-/** A package file or folder that is already here. */
-const LOCAL_PACKAGE_RE = /^(?:\.|file:|link:)|^(?!\w+:\/\/).*\.(?:whl|tar\.gz|tgz)$/i
+/** A local folder or wheel/tarball already in the workspace (never `file:` aliases, which stand alone). */
+const LOCAL_PACKAGE_RE = /^(?:\.|link:)|^(?!\w+:\/\/).*\.(?:whl|tar\.gz|tgz)$/i
+const NON_DEFAULT_SOURCE_FLAG_RE = /^(?:--registry|--index-url|--extra-index-url|--find-links|--default-index|-i)(?:=|$)/i
 
 /** `uv pip` and `pip3.12` are all pip. */
 function asPip({ program, args }: ShellCommand): { program: string; args: readonly string[] } {
@@ -151,6 +152,6 @@ export function installsNamedPackage(command: ShellCommand): boolean {
         !LOCAL_PACKAGE_RE.test(name) &&
         !(program === 'pip' && /^(?:pip|setuptools|wheel)$/.test(name))
     ) ||
-    args.some((arg) => arg.includes('://'))
+    args.some((arg) => arg.includes('://') || NON_DEFAULT_SOURCE_FLAG_RE.test(arg))
   )
 }

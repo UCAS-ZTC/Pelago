@@ -108,6 +108,16 @@ export const BOUNDARY_SHEET_WORDS: Record<string, TrilingualEntry> = {
     '这件事里再安装或改动 {{target}} 时不再反复询问；其他改动仍会问你。',
     '這件事裡再安裝或改動 {{target}} 時不再反覆詢問；其他改動仍會問你。'
   ],
+  'ztc.org.matter.script': [
+    'Running this exact script again in this matter will not ask. If the script changes, it will ask again.',
+    '在这件事里再运行同一份脚本不再问，脚本内容一改就会再问。',
+    '在這件事裡再執行同一份腳本不再問，腳本內容一改就會再問。'
+  ],
+  'ztc.org.matter.scriptTarget': [
+    'Running {{target}} again with the same contents in this matter will not ask. If it changes, it will ask again.',
+    '在这件事里再运行同一份 {{target}} 不再问，内容一改就会再问。',
+    '在這件事裡再執行同一份 {{target}} 不再問，內容一改就會再問。'
+  ],
   'ztc.org.matter.server': [
     'More commands and file copies on this server run without asking.',
     '在这台服务器上执行其他命令、传输文件时不再询问。',
