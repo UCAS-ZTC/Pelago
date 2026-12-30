@@ -54,6 +54,8 @@ export type PelagoSupervisorDeps = {
   ) => Promise<string | void>
   cancelSessionTurn?: (sessionId: string, delegationId?: string) => Promise<void>
   hasActiveWorkersForSession: (sessionId: string) => boolean
+  /** Open colleague questions or peer handoffs sent from `sessionId` still awaiting a reply. */
+  hasOpenPeerRequestsForSession?: (sessionId: string) => boolean
   emitEvent: (input: {
     type: string
     source: string

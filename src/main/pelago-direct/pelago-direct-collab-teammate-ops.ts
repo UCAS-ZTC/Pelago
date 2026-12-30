@@ -4,8 +4,16 @@ import {
   isOrcaSessionId
 } from '../../shared/agent-session/identity/orca-session-address'
 import type { Bot } from '../../shared/bot-types'
+import { isBotGroupMemberSession } from '../../shared/bots/bot-group'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import { botOfSession } from '../bots/bot-session-tabs'
+import {
+  buildHandoffDelegationReceipt,
+  evaluateTeammateHandoff,
+  formatAmbiguousBotTargetError,
+  normalizeBotTargetSelector,
+  resolveUniqueBotTarget
+} from '../bots/pelago-org/pelago-handoff-delegation'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { canonicalOrcaSessionId } from '../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
 import { registerPelagoDirectRecipientPredicate } from '../runtime/orchestration/mailbox/formatting/message-formatting'
@@ -109,20 +117,44 @@ export async function sendCollabTeammateMessage(
     newChat?: boolean
   }
 ): Promise<Record<string, unknown>> {
-  const cleanedTarget = input.toBot.trim().replace(/^@+/, '').replace(/^bot:/i, '').trim()
+  const cleanedTarget = normalizeBotTargetSelector(input.toBot)
   const allBots = runtime.bots.list()
-  const target =
-    allBots.find((b) => b.id === cleanedTarget) ??
-    allBots.find((b) => b.name.trim().toLowerCase() === cleanedTarget.toLowerCase()) ??
-    null
-  if (!target) {
+  const resolved = resolveUniqueBotTarget(allBots, cleanedTarget)
+  if (resolved.kind === 'ambiguous') {
+    const departments = (await runtime.pelagoOrg?.listDepartments?.().catch(() => [])) ?? []
+    throw new Error(formatAmbiguousBotTargetError(cleanedTarget, resolved.matches, departments))
+  }
+  if (resolved.kind === 'not_found') {
     throw new Error(`Teammate "${cleanedTarget}" was not found on this host.`)
   }
+  const target = resolved.bot
   if (target.paused) {
     throw new Error(`Teammate "${target.name}" is currently paused and cannot accept requests.`)
   }
   if (target.id === callerBot.id && !input.newChat) {
     throw new Error('Cannot send a teammate request to yourself without new_chat: true.')
+  }
+  let peerHandoffNote: string | undefined
+  if (input.kind === 'handoff' && !input.newChat && !isBotGroupMemberSession(caller.sessionId)) {
+    const evaluated = await evaluateTeammateHandoff({
+      runtime,
+      senderBot: callerBot,
+      senderSessionId: caller.sessionId,
+      senderActsForOwner: true,
+      targetBot: target,
+      subject: input.subject,
+      body: input.body,
+      useNativeCollabTools: true
+    })
+    if (evaluated.kind === 'promoted') {
+      return {
+        ...buildHandoffDelegationReceipt(evaluated.outcome),
+        toBotId: target.id,
+        toBotName: target.name,
+        kind: input.kind
+      }
+    }
+    peerHandoffNote = evaluated.peerNote ?? undefined
   }
   const secrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
   const body = scrubDirectToolText(input.body, secrets)
@@ -140,11 +172,13 @@ export async function sendCollabTeammateMessage(
     { runtime, orchestrationCaller: sessionCaller } as Parameters<typeof sendToBot>[0],
     {
       from: fromAddress,
-      to: `bot:${target.name}`,
+      to: `bot:${target.id}`,
       sender,
       routing: { run: undefined },
       params: { type: input.kind, subject, body },
-      newChat: input.newChat === true
+      newChat: input.newChat === true,
+      skipHandoffPromotion: true,
+      ...(peerHandoffNote ? { peerHandoffNote } : {})
     }
   )
   if (!sent) {
@@ -168,6 +202,7 @@ export async function sendCollabTeammateMessage(
     toBotName: target.name,
     kind: input.kind,
     ...(trackingId ? { trackingId } : {}),
+    ...(typeof rec.next === 'string' ? { next: rec.next } : {}),
     receipt: sent.receipt
   }
 }

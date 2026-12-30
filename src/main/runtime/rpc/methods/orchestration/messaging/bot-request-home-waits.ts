@@ -27,12 +27,13 @@ export async function receivingChat(
 
 /** What the sender does next, after the word that its request waits for nobody. */
 export function sentNext(
-  { homeWaits, bot }: ReceivingBot,
+  { homeWaits, bot, peerHandoffNote }: ReceivingBot,
   record: BotRequestRecord,
   held: HeldChat | null | undefined
 ): string {
   const opened = homeWaits
     ? `${bot.name}'s Home chat waits for a person's answer, so this opened a chat of its own there and starts now. `
     : ''
-  return `${opened}${heldChatSentNext(record, held)}`
+  const peerNote = peerHandoffNote ? ` ${peerHandoffNote}` : ''
+  return `${opened}${heldChatSentNext(record, held)}${peerNote}`
 }

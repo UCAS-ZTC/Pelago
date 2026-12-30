@@ -87,7 +87,10 @@ export async function wakeDelegationSuperior(
   const isSubmittedWake =
     effectiveDelegation.status === 'submitted' &&
     effectiveDelegation.issuerBotId !== null &&
-    (kind === 'reported' || kind === 'auto_captured' || kind === 'late_recovery')
+    (kind === 'reported' ||
+      kind === 'corrected_report' ||
+      kind === 'auto_captured' ||
+      kind === 'late_recovery')
   if (!target.bot) {
     if (isSubmittedWake) {
       await recordInitialFallbackReviewWatch(deps, effectiveDelegation, null, bots, wakeNow)
@@ -287,20 +290,20 @@ export async function notifySuperiorOnDelegationSettlement(
   deps: PelagoSupervisorDeps,
   delegation: PelagoDelegationRecord,
   now = Date.now(),
-  _options?: { previousStatus?: PelagoDelegationStatus }
+  options?: { previousStatus?: PelagoDelegationStatus; replacedAutoCaptured?: boolean }
 ): Promise<void> {
   if (delegation.status === 'submitted' && delegation.issuerBotId !== null) {
     deps.armWatchdog?.()
   }
   if (isBatchDelegationPolicy(delegation.notifyPolicy) && delegation.batchId) {
     const barrierStatus = await notifyBatchBarrierIfComplete(deps, delegation, now)
-    // When a stalled or reworked sibling submits a real deliverable AFTER the batch barrier already fired,
-    // send a late-recovery supplement wake instead of silently swallowing the deliverable.
+    // When a stalled, reworked, or auto-captured sibling submits a formal report AFTER the batch barrier fired,
+    // send a supplement wake instead of silently swallowing the deliverable.
     if (barrierStatus === 'already_notified' && delegation.status === 'submitted') {
       await wakeDelegationSuperior(
         deps,
         delegation,
-        'late_recovery',
+        options?.replacedAutoCaptured ? 'corrected_report' : 'late_recovery',
         delegation.summary ?? '(no summary)'
       )
     }
@@ -309,7 +312,11 @@ export async function notifySuperiorOnDelegationSettlement(
   await wakeDelegationSuperior(
     deps,
     delegation,
-    delegation.autoCaptured ? 'auto_captured' : 'reported',
+    delegation.autoCaptured
+      ? 'auto_captured'
+      : options?.replacedAutoCaptured
+        ? 'corrected_report'
+        : 'reported',
     delegation.summary ?? '(no summary)'
   )
 }

@@ -26,6 +26,7 @@ import {
 import { acceptPelagoDelegationBatch } from './pelago-delegation-batch-accept'
 import { buildPelagoDirectivePrompt } from './pelago-delegation-prompts'
 import { failDelegationDispatch } from './pelago-delegation-dispatch-failure'
+import { findReportableDelegationBySession } from './pelago-handoff-delegation'
 import { RECOVERABLE_DELEGATION_STATUSES } from './pelago-delegation-wake'
 import {
   handleSubordinateTurnFinished,
@@ -258,7 +259,9 @@ export class PelagoDelegationSupervisor {
     const store = this.deps.store()
     const lookup = input.delegationId
       ? await store.getDelegation(input.delegationId)
-      : input.callerSessionId ? await store.findActiveDelegationBySession(input.callerSessionId) : null
+      : input.callerSessionId
+        ? await findReportableDelegationBySession(store, input.callerSessionId, input.callerBot?.id)
+        : null
     if (!lookup) { throw new Error('No active delegation found for this report.') }
     return this.withKeyLock(`del:${lookup.delegationId}`, () =>
       reportPelagoDelegationLocked(this.deps, this.now(), this.reportedMidTurnSessions, lookup.delegationId, input)

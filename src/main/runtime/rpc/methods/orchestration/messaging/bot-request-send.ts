@@ -43,7 +43,7 @@ import type { PairedSender } from '../../../../../../shared/orchestration/mailbo
 import { resolveBareOrchestrationRecipient } from './recipient-routing'
 import { sessionCallerOf } from '../../../../orchestration/addressing/orchestration-caller-identity'
 import { handoffMailbox } from '../../../../orchestration/dock/worker-dock-delegations'
-import { statusNoteInstead } from './bot-status-note'
+import { resolvePreRequestBotHandling, type SendToBotHandoffOptions } from './bot-handoff-delegation-hook'
 import { groupRequestChat } from './bot-group-request-chat'
 import { receivingChat, sentNext } from './bot-request-home-waits'
 
@@ -66,7 +66,7 @@ export async function sendToBot(
     messageId?: string
     /** The recipient isn't woken until the caller runs `nudge`: an item it names is made first. */
     holdNudge?: boolean
-  } & Pick<
+  } & SendToBotHandoffOptions & Pick<
       SendBotRequestArgs,
       'senderSnapshot' | 'pairedSender' | 'images' | 'onAdmitted' | 'chatPicked'
     >
@@ -89,16 +89,16 @@ export async function sendToBot(
   if (!acting) {
     return null
   }
-  const note = await statusNoteInstead(context, mail, acting, receiving)
-  if (note) {
-    return note
+  const intercept = await resolvePreRequestBotHandling(context, mail, acting, receiving)
+  if (intercept.kind === 'handled') {
+    return intercept.result
   }
   const held: (() => void)[] = []
   const receipt = await sendBotRequest({
     runtime,
     db,
     ...mail,
-    receiving,
+    receiving: intercept.receiving,
     acting,
     senderRunId: mail.routing.run?.id,
     senderPaneKey: mail.sender.paneKey ?? undefined,

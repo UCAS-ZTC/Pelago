@@ -11,6 +11,7 @@ import {
   splitSharedDeliverableDirs
 } from '../pelago-shared-deliverables'
 import { stripReservedDelegationResultFields } from './pelago-delegation-deliverables'
+import { findReportableDelegationBySession } from './pelago-handoff-delegation'
 
 export async function enrichDelegationReportResult(input: {
   runtime: OrcaRuntimeService
@@ -45,7 +46,11 @@ export async function enrichDelegationReportResult(input: {
       const targetDelegation = input.delegationId
         ? await runtime.pelagoOrg.store().getDelegation(input.delegationId)
         : verifiedSessionId
-          ? await runtime.pelagoOrg.store().findActiveDelegationBySession(verifiedSessionId)
+          ? await findReportableDelegationBySession(
+              runtime.pelagoOrg.store(),
+              verifiedSessionId,
+              callerBot.id
+            )
           : null
       if (!targetDelegation) {
         throw new Error('No active delegation found for this report.')

@@ -5,7 +5,7 @@ export const PELAGO_DIRECT_TEAMMATE_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'teammate_send',
     description:
-      'Send a tracked peer consultation question or handoff request directly to another company employee (peer or cross-department colleague) in-process. Never use run_shell with `pelago orchestration send`.',
+      'Ask a peer or cross-department colleague (`question` or peer `handoff`) in-process; assign work to subordinates with `delegation_dispatch` instead (a subordinate `handoff` without `new_chat` is automatically tracked as a formal delegation). Never use run_shell with `pelago orchestration send`.',
     inputSchema: {
       type: 'object',
       properties: {

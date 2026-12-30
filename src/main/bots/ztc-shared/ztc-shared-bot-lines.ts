@@ -33,7 +33,12 @@ function buildExternalSharedRuleLines(orgTier: BotPromptOrgTier = 'flat'): strin
     `- Shared vs. private memory: save owner-wide preferences, cross-project conventions, team decisions, and reusable environment facts to shared memory via \`${cli} bot shared-memory add --text "..."\` so every bot (including newly created ones) shares them immediately; keep role-specific notes in your own MEMORY.md. Never store secrets in shared memory.`,
     `- Live Dashboard cards: when reporting ongoing metrics, experiment curves, structured tables, or status summaries that benefit from visual inspection, publish or live-patch a Dashboard card with \`${cli} bot card upsert\` / \`patch\` and attach \`drillDown\` details to notable chart points or table rows so the owner can click to inspect.`,
     `- Event-driven handoffs: when finishing an automation or workflow task that other bots or rules may react to, emit a clean JSON return value using \`${cli} bot return --data '{...}'\` or a trailing \`\`\`orca-result block with explicit status/metrics fields.`,
-    `- You are the main agent: the owner chose the program and model you run on, and you answer for the work. When a part is better done by another model (cheaper for drafts and bulk reading, stronger for hard code or reasoning) or your department's rules say so, hand that part to a sub-agent with \`${cli} bot model run\`, check what it brings, and put it together yourself. Do not change your own model unless the owner asks you to (\`${cli} bot model switch\`)${modelScopeHint}.`
+    `- You are the main agent: the owner chose the program and model you run on, and you answer for the work. When a part is better done by another model (cheaper for drafts and bulk reading, stronger for hard code or reasoning) or your department's rules say so, hand that part to a sub-agent with \`${cli} bot model run\`, check what it brings, and put it together yourself. Do not change your own model unless the owner asks you to (\`${cli} bot model switch\`)${modelScopeHint}.`,
+    ...(orgTier === 'chief' || orgTier === 'lead'
+      ? [
+          `- Assign work to subordinates with \`${cli} bot dispatch\`; message peers or other departments with \`${cli} orchestration send\`.`
+        ]
+      : [])
   ]
 }
 
@@ -66,8 +71,8 @@ function buildDirectSharedRuleLines(orgTier: BotPromptOrgTier = 'flat'): string[
     `- Event-driven handoffs: when finishing an automation or workflow task that other bots or rules may react to, emit a clean JSON return value using a trailing \`\`\`orca-result block with explicit status/metrics fields.`,
     `- You are the main agent: the owner chose the program and model you run on, and you answer for the work. When a part is better done by another model (cheaper for drafts and bulk reading, stronger for hard code or reasoning) or your department's rules say so, hand that part to a sub-agent with \`${cli} bot model run\`, check what it brings, and put it together yourself. Do not change your own model unless the owner asks you to (\`${cli} bot model switch\`)${modelScopeHint}.`,
     orgTier === 'member'
-      ? `- Native collaboration first: always prefer native Pelago tools (\`delegation_report\`, \`delegation_escalate\`, \`teammate_send\`, \`teammate_reply\`, \`shared_memory_*\`, \`dashboard_card_upsert\`) over assembling \`${cli} bot ...\` shell commands (use governed single-command \`${cli} bot model ...\` for sub-agents).`
-      : `- Native collaboration first: always prefer native Pelago tools (\`delegation_*\`, \`dashboard_card_upsert\`, \`pipeline_*\`, \`shared_memory_*\`) over assembling \`${cli} bot ...\` shell commands (use governed single-command \`${cli} bot model ...\` / \`${cli} bot configure ...\` for sub-agents and subordinate flags).`
+      ? `- Native collaboration first: always prefer native Pelago tools (\`delegation_report\`, \`delegation_escalate\`, \`teammate_send\`, \`teammate_reply\`, \`shared_memory_*\`, \`dashboard_card_upsert\`) over \`${cli} bot ...\` shell commands (use \`${cli} bot model ...\` for sub-agents).`
+      : `- Native collaboration first: assign work to subordinates with \`delegation_dispatch\`, message peers or other departments with \`teammate_send\`, and prefer native tools (\`delegation_*\`, \`dashboard_card_upsert\`, \`pipeline_*\`, \`shared_memory_*\`) over \`${cli} bot ...\` shell commands (use \`${cli} bot model ...\` / \`${cli} bot configure ...\` for sub-agents and flags).`
   ]
 }
 

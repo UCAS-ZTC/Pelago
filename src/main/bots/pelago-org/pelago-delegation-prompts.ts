@@ -103,6 +103,7 @@ export function buildPelagoDirectivePrompt(
 
 export type PelagoSuperiorWakeKind =
   | 'reported'
+  | 'corrected_report'
   | 'auto_captured'
   | 'failed'
   | 'stalled'
@@ -122,13 +123,15 @@ export function buildPelagoSuperiorWakePrompt(
   const header =
     kind === 'auto_captured'
       ? `[Pelago Auto-Captured Report · ${delegation.delegationId} · ${who} ended its turn without explicit report]`
-      : kind === 'late_recovery'
-        ? `[Pelago Late Batch Recovery · ${delegation.batchId ? `Batch ${inlineUntrusted(delegation.batchId)} · ` : ''}${delegation.delegationId} · ${who} recovered with a deliverable]`
-        : kind === 'review_reminder'
-          ? `[Pelago Review Reminder · ${delegation.delegationId} · ${who}]`
-          : kind === 'review_escalated'
-            ? `[Pelago Review Escalation · ${delegation.delegationId} · ${who}]`
-            : `[Pelago Delegation ${kind.toUpperCase()} · ${delegation.delegationId} · ${who}]`
+      : kind === 'corrected_report'
+        ? `[Pelago Corrected Report · ${delegation.delegationId} · ${who}]`
+        : kind === 'late_recovery'
+          ? `[Pelago Late Batch Recovery · ${delegation.batchId ? `Batch ${inlineUntrusted(delegation.batchId)} · ` : ''}${delegation.delegationId} · ${who} recovered with a deliverable]`
+          : kind === 'review_reminder'
+            ? `[Pelago Review Reminder · ${delegation.delegationId} · ${who}]`
+            : kind === 'review_escalated'
+              ? `[Pelago Review Escalation · ${delegation.delegationId} · ${who}]`
+              : `[Pelago Delegation ${kind.toUpperCase()} · ${delegation.delegationId} · ${who}]`
   const deliverableLines = formatDeliverableRefsLines(delegation.resultJson)
   const nextActionsLine = options?.useNativeCollabTools
     ? `Next actions: call native tool \`delegation_action\` with \`delegation_id: "${delegation.delegationId}"\` and \`action: "accept" | "reject" | "cancel"\` (include \`feedback\` when rejecting).`
@@ -136,6 +139,9 @@ export function buildPelagoSuperiorWakePrompt(
   return [
     header,
     `Task: ${inlineUntrusted(delegation.title)}`,
+    ...(kind === 'corrected_report'
+      ? ['Note: This is a corrected formal report replacing the earlier auto-captured summary.']
+      : []),
     '',
     fenceQuotedText(detail),
     ...(deliverableLines.length > 0 ? ['', ...deliverableLines] : []),
