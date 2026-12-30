@@ -181,7 +181,11 @@ export function createAutomationHostScheduler(
       const rows = toScopedAutomationHostRows(target.authority, result)
       instrument.response(target.fence, target.stableKey, startedAt, rows.length, result)
       settleGroup([target], target.stableKey, 'commit', (entry) =>
-        cache.commit(entry.fence, { rows, orphanCount: result.orphanCount })
+        cache.commit(entry.fence, {
+          rows,
+          orphanCount: result.orphanCount,
+          todaySummary: result.todaySummary ?? null
+        })
       )
     } catch (error) {
       instrument.failed(target.fence, target.stableKey, startedAt)

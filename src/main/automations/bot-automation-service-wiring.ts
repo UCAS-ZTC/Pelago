@@ -12,6 +12,7 @@ import {
 } from '../bots/bot-run-results'
 import { runtimeBotWaits } from '../bots/bot-waits'
 import { runtimeChatHost } from '../external-conversations/external-conversation-chat'
+import { createRuntimeAutomationOutcomeHooks } from './bot-automation-outcome-flow'
 
 /** The scheduler's bot side: runs that open in a bot's chat, and the alert when one cannot. */
 export function botAutomationServiceOptions(runtime: OrcaRuntimeService) {
@@ -49,7 +50,8 @@ export function botAutomationServiceOptions(runtime: OrcaRuntimeService) {
               },
               release: (conversation) =>
                 runtime.getExternalConversationSeam()?.goneChats.release(conversation)
-            }
+            },
+            createRuntimeAutomationOutcomeHooks(runtime)
           )
           return loadedDispatcher
         })

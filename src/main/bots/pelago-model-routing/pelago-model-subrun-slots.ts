@@ -55,6 +55,25 @@ export function mainSessionOf(sessionId: string): string {
   return current
 }
 
+/** Returns `rootSessionId` plus every descendant child model subrun session spawned under it. */
+export function descendantSessionsOf(rootSessionId: string): string[] {
+  if (!rootSessionId) {
+    return []
+  }
+  const visited = new Set<string>([rootSessionId])
+  let added = true
+  while (added) {
+    added = false
+    for (const [child, caller] of callerOfRun) {
+      if (visited.has(caller) && !visited.has(child)) {
+        visited.add(child)
+        added = true
+      }
+    }
+  }
+  return [...visited]
+}
+
 /** Acquires a concurrency + nesting-depth slot for a bot subrun; returns a release handle or throws. */
 export function acquireModelRunSlot(
   botId: string,

@@ -10,6 +10,7 @@ import {
 } from '../../../../../shared/automations/scheduling/automation-schedule-parsing'
 import type { AutomationDraft } from './AutomationEditorDialog'
 import { AUTOMATION_DEFAULT_TIME, formatTimeInput } from './automation-draft-model'
+import { buildAutomationLimitsDraft } from './automation-limits-draft'
 import { getAutomationSetupDecisionDraftValue } from './automation-setup-decision'
 
 export function buildAutomationEditDraft(automation: Automation): AutomationDraft {
@@ -56,6 +57,7 @@ export function buildAutomationEditDraft(automation: Automation): AutomationDraf
         }
       : {}),
     eventsOnly: !scheduled,
+    ...buildAutomationLimitsDraft(automation),
     // Why: a preset with a dropped part (e.g. INTERVAL=2) opens as the cadence that runs, but still warns (#45519).
     scheduleWarning:
       !scheduled || hasCustomSchedule || (schedule && isValidAutomationSchedule(automation.rrule))

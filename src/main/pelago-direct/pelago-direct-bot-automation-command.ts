@@ -27,15 +27,19 @@ const SCHEDULE_FLAGS = [
   '--in',
   '--runs-in',
   '--results-to',
-  '--item'
+  '--item',
+  '--max-run-cost',
+  '--max-daily-cost',
+  '--max-duration',
+  '--reason'
 ]
-const SWITCHES = ['--json', '--once', '--enabled', '--disabled']
+const SWITCHES = ['--json', '--once', '--enabled', '--disabled', '--prevent-overlap', '--no-prevent-overlap']
 
 const SPECS: Readonly<Record<string, GovernedFlagSpec>> = {
   create: { valueFlags: new Set([...SCHEDULE_FLAGS, '--bot']), boolFlags: new Set(SWITCHES) },
   edit: { valueFlags: new Set([...SCHEDULE_FLAGS, '--id']), boolFlags: new Set(SWITCHES) },
   remove: { valueFlags: new Set(['--id']), boolFlags: new Set(['--json']) },
-  run: { valueFlags: new Set(['--id']), boolFlags: new Set(['--json']) },
+  run: { valueFlags: new Set(['--id']), boolFlags: new Set(['--json', '--allow-overlap']) },
   'cancel-run': { valueFlags: new Set(['--id', '--run']), boolFlags: new Set(['--json']) }
 }
 

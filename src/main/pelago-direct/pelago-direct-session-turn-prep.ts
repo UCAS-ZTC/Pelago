@@ -208,6 +208,8 @@ export async function assembleTurnToolsAndBudget(input: {
     const depts = await args.listDepartments?.().catch(() => [])
     hasSubordinates = listSubtreeBotIds(args.listBots(), input.liveBot.id, depts).length > 0
   }
+  const isAutomationRunSession =
+    args.pelagoDirectCollab?.isAutomationRunSession?.(args.sessionId) === true
   const collabTools = selectDirectCollabToolsForSession({
     bot: input.liveBot,
     isBotHomeSession: input.isBotHomeSession,
@@ -219,6 +221,7 @@ export async function assembleTurnToolsAndBudget(input: {
     interactionMode: args.interactionMode,
     // A record that can't be read must not take the tool away.
     hasChatApp: (await args.pelagoDirectCollab?.hasChatApp?.().catch(() => true)) ?? true,
+    isAutomationRunSession,
     ...(hasSubordinates !== undefined ? { hasSubordinates } : {})
   })
   const allAuthorizedTools = toolsForDirectMode(
@@ -239,8 +242,11 @@ export async function assembleTurnToolsAndBudget(input: {
   if (compactToolsActive) {
     await restoreLoadedTools(args.unlockedCompactTools, args.reads(), args.controller.signal)
   }
+  const unlockedCompactTools = isAutomationRunSession
+    ? new Set([...(args.unlockedCompactTools ?? []), 'run_result'])
+    : args.unlockedCompactTools
   const compactToolController = compactToolsActive
-    ? createCompactToolController(allAuthorizedTools, args.unlockedCompactTools)
+    ? createCompactToolController(allAuthorizedTools, unlockedCompactTools)
     : undefined
   const activeTurnTools = toolsDisabled
     ? []

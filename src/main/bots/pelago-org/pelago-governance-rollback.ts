@@ -28,6 +28,7 @@ import {
   type RestoreFileAuditOptions
 } from './pelago-exec-snapshot-store'
 import { rollbackCompanyTool } from '../pelago-company-tools/pelago-company-tool-rollback'
+import { rollbackAutomationLimitsAudit } from '../../runtime/rpc/methods/automations/automation-limit-governance'
 import { rollbackPipelineAudit } from '../pelago-pipelines/pelago-pipeline-governance-apply'
 
 const inFlightRollbacks = new Set<string>()
@@ -228,6 +229,9 @@ export async function rollbackPelagoAuditRecordWithDetail(
         break
       case 'company_tool.save':
         await rollbackCompanyTool(runtime, before, parseSnapshot(audit.afterJson))
+        break
+      case 'automation.limits.update':
+        await rollbackAutomationLimitsAudit(runtime, audit, before)
         break
       case 'shared_memory.edit':
       case 'shared_memory.undo':

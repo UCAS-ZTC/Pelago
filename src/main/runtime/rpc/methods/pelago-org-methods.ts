@@ -63,19 +63,28 @@ export const PELAGO_ORG_METHODS = [
     params: PelagoOrgStateParams,
     handler: async (params, context) => {
       const bots = context.runtime.bots.list()
-      const [defaults, pendingProposals, managerApprovals, recentAudits, delegations, departments, groupMeta] =
-        await Promise.all([
-          readZtcSharedDefaults(),
-          context.runtime.pelagoOrg.listOwnerProposals(50),
-          context.runtime.pelagoOrg.listManagerProposals(),
-          context.runtime.pelagoOrg.listAudits(params.auditLimit ?? 40),
-          context.runtime.pelagoOrg.listDelegations({
-            activeOnly: params.includeSettledDelegations ? false : undefined,
-            limit: params.delegationLimit ?? 60
-          }),
-          context.runtime.pelagoOrg.listDepartments(),
-          context.runtime.pelagoOrg.listGroupMeta()
-        ])
+      const [
+        defaults,
+        pendingProposals,
+        managerApprovals,
+        recentAudits,
+        delegations,
+        departments,
+        groupMeta,
+        automationNeedsOwner
+      ] = await Promise.all([
+        readZtcSharedDefaults(),
+        context.runtime.pelagoOrg.listOwnerProposals(50),
+        context.runtime.pelagoOrg.listManagerProposals(),
+        context.runtime.pelagoOrg.listAudits(params.auditLimit ?? 40),
+        context.runtime.pelagoOrg.listDelegations({
+          activeOnly: params.includeSettledDelegations ? false : undefined,
+          limit: params.delegationLimit ?? 60
+        }),
+        context.runtime.pelagoOrg.listDepartments(),
+        context.runtime.pelagoOrg.listGroupMeta(),
+        context.runtime.pelagoOrg.automationGuards?.listActiveNeedsOwner() ?? Promise.resolve([])
+      ])
       const isUntrustedCaller = !context.caller || Boolean(context.plugin)
       const isRestrictedCaller =
         isUntrustedCaller ||
@@ -114,6 +123,7 @@ export const PELAGO_ORG_METHODS = [
         /** Requests a manager is asked about; the owner may still answer them first. */
         managerApprovals: isRestrictedCaller ? [] : managerApprovals,
         pendingExternalCliAsks,
+        automationNeedsOwner: isRestrictedCaller ? [] : automationNeedsOwner,
         recentAudits: sanitizedAudits,
         delegations,
         restartCheck: isRestrictedCaller ? null : getCachedPelagoRestartCheckReport(context.runtime)

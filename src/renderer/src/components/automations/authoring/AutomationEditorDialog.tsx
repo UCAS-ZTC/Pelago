@@ -22,6 +22,7 @@ import type {
   AutomationSchedulePreset,
   AutomationWorkspaceMode
 } from '../../../../../shared/automations/automation-definition'
+import type { AutomationLimitsDraftFields } from './automation-limits-draft'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import type { AutomationEventTrigger } from '../../../../../shared/automation-event-triggers'
@@ -83,7 +84,7 @@ export type AutomationDraft = {
   savedBotAutomation?: { name: string; botId: string; on: readonly AutomationEventTrigger[] }
   /** Runs only on its events: saving keeps it without a schedule. */
   eventsOnly?: boolean
-}
+} & Partial<AutomationLimitsDraftFields>
 
 type AutomationEditBaseline = { draftKey: string; hostKey: string | null }
 

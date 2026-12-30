@@ -313,5 +313,8 @@ export function evaluatePelagoGovernanceAccess(
       deny
     })
   }
+  if (action === 'automation.limits.update') {
+    return { verdict: 'propose', ...authMeta, authorizedByBotId: null, delegationId: null }
+  }
   return deny(`Unsupported governance action: ${action}`)
 }

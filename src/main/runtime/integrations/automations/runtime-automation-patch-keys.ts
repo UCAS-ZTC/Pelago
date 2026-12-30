@@ -17,6 +17,10 @@ export const RUNTIME_AUTOMATION_PATCH_KEYS = [
   'dtstart',
   'enabled',
   'missedRunGraceMinutes',
+  'maxRunCostUsd',
+  'maxDailyCostUsd',
+  'maxRunDurationMinutes',
+  'preventOverlap',
   // Set only in process (a plugin's ownership ending); RPC params never carry it.
   'createdBy'
 ] as const

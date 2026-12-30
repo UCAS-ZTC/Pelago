@@ -34,6 +34,12 @@ export type AutomationTriggerRunContext = {
   /** The automation's dispatch lane; the operation must not dispatch itself. */
   inLane<T>(automationId: string, operation: () => Promise<T>): Promise<T>
   describeRefusal(target: AutomationRunTargetResult): Promise<AutomationRunFailure | null>
+  /** Overlap, needs_owner daily pause, bot daily pause, and daily cost cap checks. */
+  checkScheduledGuards?(
+    automation: Automation,
+    now: number,
+    scheduledFor?: number
+  ): Promise<AutomationRunFailure | null>
   resolveTarget(automation: Automation): AutomationRunTargetResult
   dispatch(
     automation: Automation,
@@ -94,6 +100,16 @@ export async function runScheduledOccurrence(
     return
   }
 
+  // Overlap prevention (default ON), needs_owner pause, bot daily pause, and daily cost cap.
+  if (!refusal && ctx.checkScheduledGuards) {
+    const guardFailure = await ctx.checkScheduledGuards(automation, now, scheduledFor)
+    if (guardFailure) {
+      await recordGuardSkip(ctx.runs, automation, scheduledFor, guardFailure)
+      await ctx.runs.advanceNextRun(automation.id, now)
+      return
+    }
+  }
+
   const run = await ctx.runs.createRun(automation, scheduledFor)
   ctx.launch(automation, run, target, () => ctx.runs.advanceNextRun(automation.id, now))
 }
@@ -121,18 +137,35 @@ async function recordQueuedSkip(
   automation: Automation,
   scheduledFor: number
 ): Promise<void> {
-  if (await runs.repeatSkip(automation.id, EARLIER_RUN_QUEUED.error, scheduledFor)) {
-    return
+  await recordGuardSkip(runs, automation, scheduledFor, EARLIER_RUN_QUEUED)
+}
+
+export async function recordGuardSkip(
+  runs: AutomationRunWriter,
+  automation: Automation,
+  scheduledFor: number,
+  failure: AutomationRunFailure,
+  event?: AutomationRunEvent
+): Promise<AutomationRun> {
+  const repeated = await runs.repeatSkip(automation.id, failure.error, scheduledFor, event)
+  if (repeated) {
+    return repeated
   }
-  const skipped = await runs.createRun(automation, scheduledFor)
+  const skipped = await runs.createRun(
+    automation,
+    scheduledFor,
+    event ? 'event' : 'scheduled',
+    event
+  )
   if (skipped.status === 'pending') {
-    await runs.updateRun({
+    return await runs.updateRun({
       runId: skipped.id,
       status: 'skipped_unavailable',
       workspaceId: automation.workspaceId,
-      ...EARLIER_RUN_QUEUED
+      ...failure
     })
   }
+  return skipped
 }
 
 /**
@@ -204,6 +237,12 @@ async function admitEvent(
     : null
   if (repeated) {
     return { run: repeated }
+  }
+  if (!refusal && ctx.checkScheduledGuards) {
+    const guardFailure = await ctx.checkScheduledGuards(automation, Date.now())
+    if (guardFailure) {
+      return { run: await recordGuardSkip(ctx.runs, automation, scheduledFor, guardFailure, event) }
+    }
   }
   const reserved = refusal || !gate ? null : await gate.reserve(automation)
   if (reserved && !('event' in reserved)) {

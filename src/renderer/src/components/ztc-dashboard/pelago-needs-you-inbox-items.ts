@@ -188,6 +188,21 @@ export function buildPelagoNeedsYouItems({
     })
   }
 
+  for (const record of orgState?.automationNeedsOwner ?? []) {
+    const botName =
+      record.botName || (record.botId ? botNameById.get(record.botId) : null) || null
+    out.push({
+      id: `automation-needs-owner:${record.automationId}:${record.dayKey}`,
+      kind: 'automation-needs-owner',
+      tier: 'attention',
+      priority: 1,
+      createdAt: record.createdAt,
+      title: record.automationName,
+      subtitle: botName ? `${botName} · ${record.needs}` : record.needs,
+      record
+    })
+  }
+
   for (const del of orgState?.delegations ?? []) {
     if (!delegationNeedsOwner(del, now)) {
       continue

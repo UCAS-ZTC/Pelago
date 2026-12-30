@@ -12,6 +12,12 @@ export class AutomationRunNotFoundError extends Error {
   }
 }
 
+const PROTECTED_TERMINAL_ERROR_CODES = new Set(['runCostCapExceeded', 'runDurationCapExceeded'])
+
+export function isProtectedLimitFailure(run: Pick<AutomationRun, 'status' | 'errorCode'>): boolean {
+  return run.status === 'dispatch_failed' && PROTECTED_TERMINAL_ERROR_CODES.has(run.errorCode ?? '')
+}
+
 /** Validates run identity/cancel preconditions and returns the run unchanged when the update is ignored. */
 export function guardAutomationRunUpdate(
   previous: AutomationRun | undefined,
@@ -51,11 +57,12 @@ export function resultErrorCodeFields(
   result: AutomationDispatchResult,
   previous: AutomationRun
 ): Pick<AutomationRun, 'errorCode' | 'errorParams'> {
-  // A cancelled run keeps its code: a late agent failure's would show over the cancel's.
-  const cancelled = previous.error === AUTOMATION_RUN_CANCELLED_ERROR
+  // A cancelled or limit-stopped run keeps its code: a late agent failure's would show over it.
+  const locked =
+    previous.error === AUTOMATION_RUN_CANCELLED_ERROR || isProtectedLimitFailure(previous)
   const source =
-    cancelled || (!result.errorCode && result.error === previous.error) ? previous : result
-  return !(cancelled || result.error) || !source.errorCode
+    locked || (!result.errorCode && result.error === previous.error) ? previous : result
+  return !(locked || result.error) || !source.errorCode
     ? {}
     : {
         errorCode: source.errorCode,

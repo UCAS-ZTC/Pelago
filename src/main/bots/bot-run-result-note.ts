@@ -75,7 +75,7 @@ export async function leaveFailure(
 }
 
 function botRunResultNote(
-  { automation, bot, run, sessionId }: BotRunResult,
+  { automation, bot, run, sessionId, outcomeMeta }: BotRunResult,
   outcome: AutomationResultNote['outcome'],
   result: string,
   options?: { stopped?: true }
@@ -88,10 +88,15 @@ function botRunResultNote(
     sessionId,
     trigger: hasAutomationSchedule(automation) ? 'schedule' : 'event',
     outcome,
-    result,
+    result: outcomeMeta?.outcomeSummary?.trim() ? outcomeMeta.outcomeSummary.trim() : result,
     at: Date.now(),
     ...(run.trigger === 'manual' ? { manual: true as const } : {}),
-    ...(options?.stopped ? { stopped: true as const } : {})
+    ...(options?.stopped ? { stopped: true as const } : {}),
+    ...(outcomeMeta?.outcome ? { runOutcome: outcomeMeta.outcome } : {}),
+    ...(outcomeMeta?.outcomeNeeds ? { outcomeNeeds: outcomeMeta.outcomeNeeds } : {}),
+    ...(outcomeMeta?.deliverables && outcomeMeta.deliverables.length > 0
+      ? { deliverables: outcomeMeta.deliverables }
+      : {})
   })
 }
 

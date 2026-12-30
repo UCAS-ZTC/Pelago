@@ -33,6 +33,7 @@ import {
   normalizeAutomationSetupDecisionForWorkspaceMode
 } from './automation-context-migration'
 import { updatedAutomationSchedule } from './automation-schedule-operations'
+import { applyAutomationLimitsPatch } from './automation-limits-fields'
 import { refuseManagedOrcadHost } from '../../automations/ownership/orcad-fenced-automation'
 import {
   automationProjectionContext,
@@ -207,6 +208,7 @@ export function mergeAutomationUpdate(
   if (retainContexts && !Object.hasOwn(current, 'sourceContext')) {
     delete merged.sourceContext
   }
+  applyAutomationLimitsPatch(merged, definedUpdates)
   applyAutomationSetupTrust(merged, definedUpdates, current)
   delete merged.launchSetup
   for (const key of ['surface', 'launchPreferences', 'agentArgs', 'extraAgentArgs'] as const) {

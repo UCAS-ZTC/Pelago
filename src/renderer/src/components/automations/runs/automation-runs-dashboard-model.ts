@@ -1,4 +1,7 @@
-import type { AutomationRun } from '../../../../../shared/automations/history/automation-run'
+import type {
+  AutomationRun,
+  AutomationRunUsageUnavailableReason
+} from '../../../../../shared/automations/history/automation-run'
 import { wasRunStopped } from '../../../../../shared/automations/history/automation-run-stopped'
 import type { AutomationRunWorkspaceRecord } from './automation-run-view-state'
 import { parseExecutionHostId } from '../../../../../shared/execution-host/execution-host'
@@ -16,10 +19,13 @@ export type AutomationRunsDashboardRun = AutomationRunWorkspaceRecord &
     | 'runNumber'
     | 'workspaceId'
     | 'workspaceDisplayName'
+    | 'outcome'
+    | 'outcomeSummary'
   > & {
     /** Only the spend survives projection; the full usage record stays with the host. */
     estimatedCostUsd: number | null
     usageKnown: boolean
+    costUnavailableReason?: AutomationRunUsageUnavailableReason | null
   }
 
 export function projectAutomationRunsDashboardRun(run: AutomationRun): AutomationRunsDashboardRun {
@@ -38,8 +44,13 @@ export function projectAutomationRunsDashboardRun(run: AutomationRun): Automatio
     runNumber: run.runNumber,
     workspaceId: run.workspaceId,
     workspaceDisplayName: run.workspaceDisplayName,
+    ...(run.outcome ? { outcome: run.outcome } : {}),
+    ...(run.outcomeSummary ? { outcomeSummary: run.outcomeSummary } : {}),
     estimatedCostUsd: run.usage?.estimatedCostUsd ?? null,
-    usageKnown: run.usage?.status === 'known'
+    usageKnown: run.usage?.status === 'known',
+    ...(run.usage?.unavailableReason
+      ? { costUnavailableReason: run.usage.unavailableReason }
+      : {})
   }
 }
 

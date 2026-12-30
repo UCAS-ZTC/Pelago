@@ -40,6 +40,10 @@ import {
   type UsageSummaryQueryOptions
 } from './pelago-model-ledger-queries'
 import {
+  readMultiSessionSpendUsd,
+  readMultiSessionUsageTotals
+} from './pelago-model-ledger-session-queries'
+import {
   insertOutputCompressionEventRow,
   queryOutputCompressionSummary
 } from './pelago-model-ledger-rtk'
@@ -281,20 +285,18 @@ export class PelagoModelLedgerStore {
   }
 
   readSessionSpendUsd(sessionId: string, sinceMs = 0): number {
-    if (this.closed || !sessionId) {
-      return 0
-    }
-    const row = this.db
-      .prepare(
-        `SELECT COALESCE(SUM(cost_usd), 0) AS total_usd
-         FROM pelago_model_usage_events
-         WHERE session_id = ? AND created_at >= ?`
-      )
-      .get(sessionId, Math.max(0, Math.floor(sinceMs))) as { total_usd: number } | undefined
-    return roundUsd(safeNonNegNumber(row?.total_usd))
+    return this.closed || !sessionId ? 0 : readMultiSessionSpendUsd(this.db, [sessionId], sinceMs)
+  }
+
+  readSessionsSpendUsd(sessionIds: readonly string[], sinceMs = 0, untilMs?: number): number {
+    return this.closed ? 0 : readMultiSessionSpendUsd(this.db, sessionIds, sinceMs, untilMs)
   }
 
   readSessionUsage(sessionId: string, sinceMs: number, untilMs: number, turnId?: string) { return this.closed || !sessionId ? null : readSessionUsageTotals(this.db, sessionId, sinceMs, untilMs, turnId) }
+
+  readSessionsUsage(sessionIds: readonly string[], sinceMs: number, untilMs: number) {
+    return this.closed ? null : readMultiSessionUsageTotals(this.db, sessionIds, sinceMs, untilMs)
+  }
 
   recordOutputCompressionEvent(event: PelagoOutputCompressionEventInput): boolean {
     if (this.closed) { return false }

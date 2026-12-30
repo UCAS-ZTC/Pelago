@@ -24,6 +24,11 @@ import type { BotRunFields } from '../bots/bot-run-message-body'
 import type { AgentJournalAutomationRunNotStartedItem } from '../../shared/agent-journal-orca-card-items'
 import { BotSessionRefusedError } from '../bots/bot-session-refused-error'
 import { AutomationLaunchWithdrawnError } from './launch/automation-launch-gate'
+import {
+  appendOutcomeInstructionToPrompt,
+  runBotAutomationWatch,
+  type BotAutomationOutcomeHooks
+} from './bot-automation-outcome-flow'
 
 /** Where a bot run's prompt goes; each resolves to the structured session and message that took it. */
 export type BotAutomationSessions = {
@@ -158,13 +163,14 @@ function threadResults(
 export function createBotAutomationDispatcher(
   sessions: BotAutomationSessions,
   results: BotRunResults,
-  threads?: BotRunThreads
+  threads?: BotRunThreads,
+  outcomeHooks?: BotAutomationOutcomeHooks
 ): AutomationBotLauncher {
   return async ({ automation, run, target, gate }) => {
     const turns = await results.watch()
     const asker = run.event ? automationEventAsker(run.event, target.bot.members) : null
     const now = Date.now()
-    const text =
+    const baseText =
       automation.once?.by !== undefined && run.trigger === 'scheduled'
         ? automationDeadlinePrompt(
             automation.prompt,
@@ -180,6 +186,9 @@ export function createBotAutomationDispatcher(
               ? { scheduledFor: run.scheduledFor, now, timezone: automation.timezone }
               : undefined
           )
+    const text = outcomeHooks?.enabled
+      ? appendOutcomeInstructionToPrompt(baseText, target.bot.agent)
+      : baseText
     const automationRun = captureAutomationRunMessage(automation, run, text, asker)
     const { runsIn } = target
     const chosenChat = automation.bot?.chat?.sessionId
@@ -227,17 +236,21 @@ export function createBotAutomationDispatcher(
         }
       }
       const watch = () =>
-        turns
-          .next(send)
-          .then((ended) => {
-            // A run that timed out before its prompt landed has already failed; nothing posts for it.
-            if (!gate.open()) {
-              return {
-                status: 'dispatch_failed' as const,
-                error: new AutomationLaunchWithdrawnError().message
-              }
-            }
-            return results.deliver({
+        runBotAutomationWatch({
+          turns,
+          send,
+          automation,
+          run,
+          bot: target.bot,
+          now,
+          outcomeHooks,
+          sessions,
+          watchFresh: () => results.watch(),
+          gateOpen: gate.open,
+          releaseOwnChat: route.kind === 'take' && runsIn === 'new',
+          withdrawnError: () => new AutomationLaunchWithdrawnError().message,
+          deliver: (ended, outcomeMeta) =>
+            results.deliver({
               automation,
               run,
               bot: target.bot,
@@ -248,15 +261,10 @@ export function createBotAutomationDispatcher(
                 ...(route.kind === 'take' ? {} : { threadPost: route.conversation })
               },
               sessionId: send.sessionId,
-              ended
+              ended,
+              ...(outcomeMeta ? { outcomeMeta } : {})
             })
-          })
-          .finally(() => {
-            // Only a conversation the run started is its own to release.
-            if (route.kind === 'take' && runsIn === 'new') {
-              void sessions.release(send.sessionId)
-            }
-          })
+        })
       return launch
     }
     const fields: BotRunFields = {

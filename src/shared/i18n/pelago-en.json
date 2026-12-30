@@ -471,7 +471,8 @@
         "company_tool": "{{actor}} asks to add a tool that employees of the company can use",
         "memory_notes": "{{actor}} suggests saving work experience to memory",
         "external_read": "{{actor}} wants to view {{path}} (read-only)",
-        "external_write": "{{actor}} wants to edit files in {{path}}"
+        "external_write": "{{actor}} wants to edit files in {{path}}",
+        "automation_limits": "{{actor}} asks to relax limits on a scheduled task"
       },
       "approvalEffect": {
         "sensitive_read": "The file content goes to the AI model {{actor}} uses. Any password or key in the file may go with it and cannot be taken back.",
@@ -501,7 +502,8 @@
         "external_read": "View contents of {{path}} (read-only), and won't ask again in this chat.",
         "external_read_file": "View file {{path}} (read-only), and won't ask again in this chat.",
         "external_write": "Edit files in {{path}}. Every change can be undone, and won't ask again in this chat.",
-        "external_write_file": "Edit file {{path}}. Every change can be undone, and won't ask again in this chat."
+        "external_write_file": "Edit file {{path}}. Every change can be undone, and won't ask again in this chat.",
+        "automation_limits": "The scheduled task limits are updated as requested. You can undo this from the audit log."
       },
       "approvalField": {
         "file": "File",
@@ -608,7 +610,8 @@
         "exec.browser_action": "Controlled Browser Action",
         "exec.a2a_invoke": "Cross-Team A2A Delegation",
         "bot.private_memory.write": "Update Subordinate Private Memory",
-        "bot.private_skill.write": "Update Subordinate Private Skill"
+        "bot.private_skill.write": "Update Subordinate Private Skill",
+        "automation.limits.update": "Relax Scheduled Task Limits"
       },
       "dispatchDialog": {
         "batchLabel": "Batch ID (optional)",
@@ -7434,7 +7437,8 @@
       "a2aListPeers": "Look at outside teams",
       "a2aDelegate": "Assign a task to an outside team",
       "approvalDecide": "Answer an approval request",
-      "undoFileChange": "Restore an earlier file"
+      "undoFileChange": "Restore an earlier file",
+      "runResult": "Report scheduled run outcome"
     },
     "automatic": {
       "tabAll": "All",
@@ -7912,7 +7916,63 @@
       "resultsToThreadUnsupported": "The event’s thread (not yet supported by optional cloud relay)"
     },
     "webhooksOffScheduled": "Runs on schedule only: cloud webhooks aren’t supported by optional cloud relay yet (use Pelago Local Webhook instead)",
-    "webhooksOff": "Won’t run: cloud webhooks aren’t supported by optional cloud relay yet (use Pelago Local Webhook instead)"
+    "webhooksOff": "Won’t run: cloud webhooks aren’t supported by optional cloud relay yet (use Pelago Local Webhook instead)",
+    "runFailures": {
+      "overlapRunning": "The previous run of this scheduled task is still running, so this one was skipped.",
+      "needsOwnerPausedToday": "This scheduled task is waiting on you today, so later scheduled runs were skipped.",
+      "botPausedToday": "{{bot}}'s scheduled tasks are paused for the rest of today.",
+      "dailyCostCapReached": "This scheduled task reached its daily cost cap ({{spent}} of {{limit}}), so later runs today were skipped.",
+      "runCostCapExceeded": "Stopped because spending reached the per-run cap ({{spent}} of {{limit}}).",
+      "runDurationCapExceeded": "Stopped because this run exceeded its {{minutes}}-minute limit."
+    },
+    "outcome": {
+      "achieved": "Employee says done",
+      "nothingToDo": "Nothing to do",
+      "needsOwner": "Needs you",
+      "notSaid": "Not reported",
+      "needsOwnerBannerTitle": "Waiting on you today"
+    },
+    "needsOwner": {
+      "resumeAction": "Handled, continue",
+      "resumedLabel": "Resumed",
+      "resumedToast": "Resumed scheduled runs for this task.",
+      "resumeFailed": "Could not resume this scheduled task.",
+      "pauseOtherTasksToday": "Pause this employee’s other scheduled tasks today",
+      "otherTasksPausedToday": "Other tasks paused today",
+      "botPausedTodayToast": "Paused this employee’s other scheduled tasks for today."
+    },
+    "todaySummary": {
+      "heading": "Today",
+      "total": "{{count}} runs",
+      "total_one": "{{count}} run",
+      "achieved": "{{count}} employee says done",
+      "nothingToDo": "{{count}} nothing to do",
+      "needsOwner": "{{count}} needs you",
+      "failed": "{{count}} failed",
+      "notSaid": "{{count}} not reported",
+      "cost": "Cost {{cost}}"
+    },
+    "limits": {
+      "sectionTitle": "Limits",
+      "configured": "Set",
+      "noLimit": "No limit",
+      "maxRunCostLabel": "Per-run cost cap (USD)",
+      "maxRunCostHint": "Stops this run right away if spending passes this amount.",
+      "maxDailyCostLabel": "Daily cost cap (USD)",
+      "maxDailyCostHint": "Skips the rest of today’s scheduled runs after reaching this total.",
+      "ownLoginCostUnavailable": "This login method cannot calculate cost, so cost limits do not apply to it.",
+      "costUnknownShort": "Cost unknown",
+      "maxDurationLabel": "Max run time (minutes)",
+      "maxDurationHint": "Optional. Leave blank for no time limit.",
+      "preventOverlap": "Only run one at a time",
+      "preventOverlapHint": "Skip a scheduled run if the previous one is still running."
+    },
+    "overlap": {
+      "dialogTitle": "This scheduled task is already running",
+      "dialogDescription": "“{{name}}” already has a run in progress. Starting another one now may repeat work or spend extra cost.",
+      "cancel": "Cancel",
+      "runAnyway": "Run another anyway"
+    }
   },
   "taskProviders": {
     "linear": {

@@ -64,7 +64,13 @@ export const PELAGO_ORG_OPS = [
   'deleteStandingPermission',
   'deleteStandingPermissionsForBot',
   'deleteStandingPermissionsForServer',
-  'recordStandingPermissionUsesBatch'
+  'recordStandingPermissionUsesBatch',
+  'upsertAutomationGuard',
+  'getAutomationGuard',
+  'resolveAutomationGuard',
+  'listActiveAutomationGuards',
+  'setBotDailySchedulePause',
+  'isBotSchedulePausedForDay'
 ] as const satisfies readonly (keyof PelagoOrgStore)[]
 
 export type PelagoOrgOp = (typeof PELAGO_ORG_OPS)[number]

@@ -3202,7 +3202,8 @@
         "exec.server": "在服务器上执行命令",
         "exec.vault_proxy": "受控凭据代理调用",
         "exec.browser_action": "受控内置浏览器操作",
-        "exec.a2a_invoke": "把工作交给外部团队"
+        "exec.a2a_invoke": "把工作交给外部团队",
+        "automation.limits.update": "放宽定时任务限制"
       },
       "approvalAlert": {
         "chatTitleOne": "有员工在聊天里等你确认",
@@ -3234,7 +3235,8 @@
         "company_tool": "{{actor}} 想添加一个公司工具，供员工使用",
         "memory_notes": "{{actor}} 建议把工作经验写进记忆",
         "external_read": "{{actor}} 想查看 {{path}}（只看不改）",
-        "external_write": "{{actor}} 想改 {{path}} 里的文件"
+        "external_write": "{{actor}} 想改 {{path}} 里的文件",
+        "automation_limits": "{{actor}} 想放宽定时任务的限制"
       },
       "approvalEffect": {
         "sensitive_read": "文件内容会交给{{actor}}使用的 AI 模型。文件里如果有密码或密钥，也可能一并交出，之后无法收回。",
@@ -3264,7 +3266,8 @@
         "external_read": "看 {{path}} 里的内容（只看不改），本次对话内不再问。",
         "external_read_file": "看文件 {{path}} 的内容（只看不改），本次对话内不再问。",
         "external_write": "改 {{path}} 里的文件，每次改动都能撤销，本次对话内不再问。",
-        "external_write_file": "改文件 {{path}}，每次改动都能撤销，本次对话内不再问。"
+        "external_write_file": "改文件 {{path}}，每次改动都能撤销，本次对话内不再问。",
+        "automation_limits": "会按申请更新这个定时任务的限制，后续可在操作记录里撤回。"
       },
       "approvalField": {
         "file": "文件",
@@ -11083,7 +11086,8 @@
       "a2aListPeers": "查看外部团队",
       "a2aDelegate": "派任务给外部团队",
       "approvalDecide": "审批下属的请求",
-      "undoFileChange": "恢复文件到之前版本"
+      "undoFileChange": "恢复文件到之前版本",
+      "runResult": "汇报定时任务结果"
     },
     "automatic": {
       "tabAll": "全部",
@@ -11587,7 +11591,61 @@
       "chatDidNotTakeRun": "聊天窗口在 {{seconds}} 秒内没有接下这次任务。",
       "hooksReviewBlocked": "正在等你确认新增或修改的规则（“Hooks need review”）。请打开这次记录，选择信任或移除，确认后定时任务就会继续。",
       "newWorkspaceDidNotStart": "新工作区在 {{seconds}} 秒内没能启动。",
-      "terminalDidNotStart": "终端在 {{seconds}} 秒内没能启动。"
+      "terminalDidNotStart": "终端在 {{seconds}} 秒内没能启动。",
+      "overlapRunning": "这个定时任务上一次还没跑完，这次已跳过。",
+      "needsOwnerPausedToday": "这个定时任务今天正在等你处理，后续定时执行已暂停。",
+      "botPausedToday": "{{bot}} 今天的其余定时任务已暂停。",
+      "dailyCostCapReached": "这个定时任务已达到今天的费用上限（已花 {{spent}} / 上限 {{limit}}），今天后续不再跑。",
+      "runCostCapExceeded": "因为本次费用达到上限（已花 {{spent}} / 上限 {{limit}}），已立即停止。",
+      "runDurationCapExceeded": "因为本次运行超过 {{minutes}} 分钟时长上限，已停止。"
+    },
+    "outcome": {
+      "achieved": "员工称已办成",
+      "nothingToDo": "没活可干",
+      "needsOwner": "需要你处理",
+      "notSaid": "未说明",
+      "needsOwnerBannerTitle": "今天正在等你处理"
+    },
+    "needsOwner": {
+      "resumeAction": "已处理，继续",
+      "resumedLabel": "已恢复",
+      "resumedToast": "已恢复这个定时任务的后续执行。",
+      "resumeFailed": "暂时无法恢复这个定时任务。",
+      "pauseOtherTasksToday": "今天先停这位员工的其他定时任务",
+      "otherTasksPausedToday": "今日其他定时任务已暂停",
+      "botPausedTodayToast": "已暂停这位员工今天的其他定时任务，明天会自动恢复。"
+    },
+    "todaySummary": {
+      "heading": "今天",
+      "total": "共跑 {{count}} 次",
+      "total_one": "共跑 {{count}} 次",
+      "achieved": "员工称办成 {{count}} 次",
+      "nothingToDo": "没活 {{count}} 次",
+      "needsOwner": "待处理 {{count}} 次",
+      "failed": "失败 {{count}} 次",
+      "notSaid": "未说明 {{count}} 次",
+      "cost": "花费 {{cost}}"
+    },
+    "limits": {
+      "sectionTitle": "限制",
+      "configured": "已设置",
+      "noLimit": "不限",
+      "maxRunCostLabel": "单次费用上限（美元）",
+      "maxRunCostHint": "单次运行花费超过这个金额时立刻停掉。",
+      "maxDailyCostLabel": "每日费用上限（美元）",
+      "maxDailyCostHint": "今天累计花费达到这个金额后，今天后续不再跑。",
+      "ownLoginCostUnavailable": "这种登录方式算不出费用，费用上限对它不起作用",
+      "costUnknownShort": "费用未知",
+      "maxDurationLabel": "单次最长运行时间（分钟）",
+      "maxDurationHint": "可选。留空表示不限制运行时间。",
+      "preventOverlap": "同时只跑一个",
+      "preventOverlapHint": "上一次还没跑完时，跳过本次定时触发。"
+    },
+    "overlap": {
+      "dialogTitle": "这个定时任务已经在跑了",
+      "dialogDescription": "“{{name}}”还有一次运行正在进行中。现在再起一个可能会重复做事或增加开销。",
+      "cancel": "取消",
+      "runAnyway": "仍然再跑一个"
     }
   },
   "taskProviders": {

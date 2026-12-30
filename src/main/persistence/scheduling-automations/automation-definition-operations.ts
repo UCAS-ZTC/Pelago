@@ -35,6 +35,7 @@ import {
 import { firstAutomationRunAt } from './automation-schedule-operations'
 import { canonicalAutomationSchedule } from '../../../shared/automations/scheduling/automation-schedule-canonical-form'
 import { botAndTriggerFields } from './automation-bot-trigger-fields'
+import { storedAutomationLimitsForCreate } from './automation-limits-fields'
 import { refuseManagedOrcadHost } from '../../automations/ownership/orcad-fenced-automation'
 import {
   automationProjectionContext,
@@ -146,6 +147,7 @@ export function createAutomation(
     nextRunAt: firstAutomationRunAt(input, operations.storageAuthority, now),
     missedRunPolicy: 'run_once_within_grace',
     missedRunGraceMinutes: input.missedRunGraceMinutes ?? 720,
+    ...storedAutomationLimitsForCreate(input),
     createdAt: now,
     updatedAt: now
   }

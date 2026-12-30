@@ -27,6 +27,7 @@ import { AutomationTemplateEmptyState } from '../authoring/AutomationTemplateEmp
 import { AutomationListTableHeader } from './AutomationListTableHeader'
 import { AutomationListToolbar } from './AutomationListToolbar'
 import { AutomationListGroupSection } from './AutomationListGroupSection'
+import { AutomationsTodaySummaryBar } from './AutomationsTodaySummaryBar'
 import { useAutomationListGroups } from './use-automation-list-groups'
 import type { AutomationsListPanelProps } from './automations-list-panel-props'
 
@@ -257,6 +258,7 @@ export function AutomationsListPanel(props: AutomationsListPanelProps): React.JS
           className="mb-2"
         />
         <AutomationHostLoadSummary {...hostCatalog.loadCounts} />
+        <AutomationsTodaySummaryBar summary={hostCatalog.rows.todaySummary ?? null} />
         {uncheckedHostsLine(toolbarRef)}
         {guide}
       </div>

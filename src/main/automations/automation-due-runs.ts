@@ -4,7 +4,11 @@ import { onceClaimed, onceDueAt, onceRunFinished } from '../../shared/automation
 import { AutomationDispatchCancelledError } from './dispatch/automation-dispatch-cancelled-error'
 import { holdsForCatchUpSpacing } from './dispatch/catch-up-spacing'
 import { recordUnevaluableAutomation } from './dispatch/dispatch-refusal'
-import { runScheduledOccurrence, type AutomationTriggerRunContext } from './automation-trigger-runs'
+import {
+  recordGuardSkip,
+  runScheduledOccurrence,
+  type AutomationTriggerRunContext
+} from './automation-trigger-runs'
 
 /** Runs what is due, in list order; a malformed one never stops the rest. */
 export async function runDueAutomations(input: {
@@ -116,6 +120,13 @@ export async function runOnceDue(
     // A refused deadline run claims nothing, so the next tick tries again.
     if (refusal && (await ctx.runs.repeatSkip(automationId, refusal.error, dueAt))) {
       return null
+    }
+    if (!refusal && ctx.checkScheduledGuards) {
+      const guardFailure = await ctx.checkScheduledGuards(automation, now)
+      if (guardFailure) {
+        await recordGuardSkip(ctx.runs, automation, dueAt, guardFailure)
+        return null
+      }
     }
     const run = await ctx.runs.createRun(automation, dueAt, 'scheduled')
     return { automation, run, target }

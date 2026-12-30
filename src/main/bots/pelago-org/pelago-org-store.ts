@@ -1,16 +1,23 @@
 // SQLite store for Pelago Governance Audit, Approval Proposals, and Event-Driven Delegations.
 import { randomUUID } from 'node:crypto'
+import type { PelagoDelegationStatus } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type {
-  PelagoDelegationNotifyPolicy,
-  PelagoDelegationStatus
-} from '../../../shared/ztc-bots/pelago-delegation-contract'
-import type {
-  PelagoGovernanceAction,
   PelagoGovernanceAuditRecord,
   PelagoGovernanceProposalRecord,
   PelagoProposalStatus
 } from '../../../shared/ztc-bots/pelago-governance-contract'
-import type { PelagoDelegationGrantScope } from '../../../shared/ztc-bots/pelago-org-schema'
+import type {
+  PelagoAuditAppendInput,
+  PelagoDelegationCreateInput,
+  PelagoDelegationUpdatePatch,
+  PelagoProposalCreateInput
+} from './pelago-org-store-types'
+export type {
+  PelagoAuditAppendInput,
+  PelagoDelegationCreateInput,
+  PelagoDelegationUpdatePatch,
+  PelagoProposalCreateInput
+} from './pelago-org-store-types'
 import {
   openWalDatabase,
   runInWalTransaction,
@@ -43,9 +50,7 @@ import type {
   PelagoGroupMetaRecord
 } from '../../../shared/ztc-bots/pelago-department-schema'
 import * as deptQ from './pelago-department-queries'
-import { ensureDepartmentAndGroupMetaMigrations } from './pelago-group-meta-queries'
 import {
-  PELAGO_ORG_SCHEMA,
   auditRowToRecord,
   delegationRowToRecord,
   prunePelagoOrgRetentionRows,
@@ -56,82 +61,14 @@ import * as batchQ from './pelago-delegation-batch-queries'
 import * as sharedFilesQ from './pelago-delegation-shared-files-queries'
 import * as proposalQ from './pelago-proposal-queries'
 import * as standingQ from './pelago-standing-permission-queries'
+import * as autoGuardQ from './pelago-automation-guard-queries'
+import { runPelagoOrgMigrations } from './pelago-org-migrations'
 
-export const PELAGO_ORG_SCHEMA_VERSION = 6
+export const PELAGO_ORG_SCHEMA_VERSION = 7
 export const PELAGO_ORG_WRITE_FLOOR = 5
 
 const ORG_PRUNE_EVERY_WRITES = 100
 const ORG_PRUNE_INTERVAL_MS = 6 * 60 * 60 * 1_000
-
-export type PelagoAuditAppendInput = {
-  actorKind: 'owner' | 'bot'
-  actorBotId?: string | null
-  actorBotName?: string | null
-  authorizedByBotId?: string | null
-  delegationId?: string | null
-  action: PelagoGovernanceAction
-  targetId: string
-  summary: string
-  reason?: string | null
-  beforeJson?: string | null
-  afterJson?: string | null
-}
-
-export type PelagoProposalCreateInput = {
-  proposalId?: string
-  actorBotId: string
-  actorBotName: string
-  authorizedByBotId?: string | null
-  delegationId?: string | null
-  action: PelagoGovernanceAction
-  targetId: string
-  summary: string
-  reason?: string | null
-  payloadJson: string
-  /** The manager who is asked; absent means the owner. */
-  approverBotId?: string | null
-}
-
-export type PelagoDelegationCreateInput = {
-  batchId?: string | null
-  expectedCount?: number | null
-  parentDelegationId?: string | null
-  issuerBotId?: string | null
-  issuerSessionId?: string | null
-  assigneeBotId: string
-  assigneeSessionId?: string | null
-  title: string
-  body: string
-  acceptanceCriteria?: string | null
-  notifyPolicy?: PelagoDelegationNotifyPolicy
-  grantScopes?: readonly PelagoDelegationGrantScope[]
-  depth?: number
-  maxRevisions?: number
-  timeoutMs?: number
-  routingJson?: string | null
-  sharedFilesJson?: string | null
-}
-
-export type PelagoDelegationUpdatePatch = Partial<{
-  assigneeSessionId: string | null
-  status: PelagoDelegationStatus
-  autoCaptured: boolean
-  revisionCount: number
-  stallNotifiedAt: number | null
-  summary: string | null
-  resultJson: string | null
-  lastError: string | null
-  feedback: string | null
-  routingJson: string | null
-  revisionHistoryJson: string | null
-  reviewWatchJson: string | null
-  sharedFilesJson: string | null
-  sharedFilesCleanedAt: number | null
-  interimNotifiedRevision: number | null
-  lastActivityAt: number
-  settledAt: number | null
-  revisionStartedAt: number | null
-}>
 
 export class PelagoOrgStore {
   private closed = false
@@ -151,14 +88,7 @@ export class PelagoOrgStore {
     const db = openWalDatabase({
       path,
       schemaVersion: PELAGO_ORG_SCHEMA_VERSION,
-      migrate: (conn) => {
-        conn.exec(PELAGO_ORG_SCHEMA)
-        conn.exec(deptQ.PELAGO_DEPARTMENTS_SCHEMA)
-        sharedFilesQ.ensurePelagoDelegationColumnMigrations(conn, PELAGO_ORG_WRITE_FLOOR)
-        proposalQ.ensureProposalMigrations(conn)
-        ensureDepartmentAndGroupMetaMigrations(conn)
-        standingQ.ensureStandingPermissionMigrations(conn)
-      }
+      migrate: (conn) => runPelagoOrgMigrations(conn, PELAGO_ORG_WRITE_FLOOR)
     })
     const access = sqliteSchemaAccess(db, PELAGO_ORG_SCHEMA_VERSION)
     return new PelagoOrgStore(db, access === 'read-only')
@@ -323,4 +253,16 @@ export class PelagoOrgStore {
   deleteStandingPermissionsForServer = (serverId: string): number => this.write(() => standingQ.deleteStandingPermissionsForServerRows(this.db, serverId))
   recordStandingPermissionUsesBatch = (updates: readonly standingQ.StandingPermissionUseDelta[]): number =>
     this.write(() => standingQ.recordStandingPermissionUsesBatch(this.db, updates))
+  upsertAutomationGuard = (input: autoGuardQ.AutomationGuardUpsertInput, now = Date.now()) =>
+    this.write(() => autoGuardQ.upsertAutomationGuardRow(this.db, input, now))
+  getAutomationGuard = (automationId: string, dayKey: string, kind: autoGuardQ.AutomationGuardKind) =>
+    autoGuardQ.getAutomationGuardRow(this.db, automationId, dayKey, kind)
+  resolveAutomationGuard = (input: autoGuardQ.AutomationGuardResolveInput, now = Date.now()) =>
+    this.write(() => autoGuardQ.resolveAutomationGuardRows(this.db, input, now))
+  listActiveAutomationGuards = (kind?: autoGuardQ.AutomationGuardKind, dayKey?: string) =>
+    autoGuardQ.listActiveAutomationGuardRows(this.db, kind, dayKey)
+  setBotDailySchedulePause = (botId: string, dayKey: string, paused: boolean, sourceAutomationId?: string | null, now = Date.now()) =>
+    this.write(() => autoGuardQ.setBotDailySchedulePauseRow(this.db, botId, dayKey, paused, sourceAutomationId ?? null, now))
+  isBotSchedulePausedForDay = (botId: string, dayKey: string) =>
+    autoGuardQ.isBotSchedulePausedForDayRow(this.db, botId, dayKey)
 }

@@ -297,13 +297,15 @@ export async function listOrphanAutomationRunsPage(
 
 export async function runAutomationNowForOwner(
   owner: AutomationOwnerRef,
-  id: string
+  id: string,
+  options?: { allowOverlap?: boolean }
 ): Promise<AutomationRun> {
   await assertOwnerFencingSupported(owner.authority)
   const expectedOwner = ownerPrecondition(owner)
   const result = await callAuthority<{ run: AutomationRun }>(owner.authority, 'automation.runNow', {
     id,
-    expectedOwner
+    expectedOwner,
+    ...(options?.allowOverlap ? { allowOverlap: true } : {})
   })
   return result.run
 }

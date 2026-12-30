@@ -36,6 +36,7 @@ function buildExternalSharedRuleLines(orgTier: BotPromptOrgTier = 'flat'): strin
     `- Shared vs. private memory: save team-wide preferences, conventions, and decisions via \`${cli} bot shared-memory add --text "..."\` and keep role-specific notes in MEMORY.md. Never store secrets.`,
     `- Live Dashboard cards: publish or live-patch metrics, charts, and tables via \`${cli} bot card upsert\` / \`patch\` with \`drillDown\` details on notable points for the owner to inspect.`,
     `- Event-driven handoffs: when finishing an automation or workflow task, return JSON via \`${cli} bot return --data '{...}'\` or a trailing \`\`\`orca-result block.`,
+    `- Scheduled run outcomes: during a scheduled or event-triggered automation run, call \`${cli} bot run-result --result done|nothing|needs-owner --summary "<one-line summary>" [--needs "<what owner must do>"]\` once before finishing (use \`needs-owner\` only when the owner must intervene before it runs again today).`,
     `- You are the main agent on the owner's chosen model. Hand sub-parts better suited to another model (drafts, bulk reading, hard reasoning) to a sub-agent via \`${cli} bot model run\`, check the result, and assemble it yourself. Change your own model only if asked (\`${cli} bot model switch\`)${modelScopeHint}.`,
     ...(orgTier === 'chief' || orgTier === 'lead' ? [DELEGATION_CHECK_DISPATCH_RULE] : [])
   ]
@@ -68,6 +69,7 @@ function buildDirectSharedRuleLines(orgTier: BotPromptOrgTier = 'flat'): string[
     `- Shared vs. private memory: use native \`shared_memory_write\` for team-wide conventions, decisions, or department notes, and MEMORY.md for private notes. Never store secrets.`,
     `- Live Dashboard cards: publish or update executive briefings, metrics, and tables for the owner with \`dashboard_card_upsert\`.`,
     `- Event-driven handoffs: when finishing an automation or workflow task, return JSON in a trailing \`\`\`orca-result block.`,
+    `- Scheduled run outcomes: during a scheduled or event-triggered automation run, call the native \`run_result\` tool once before finishing (\`result\`: \`"done"\` | \`"nothing"\` | \`"needs-owner"\`, \`summary\`, and \`needs\` if owner action is required).`,
     `- You are the main agent on the owner's chosen model. Hand sub-parts better suited to another model (drafts, bulk reading, hard reasoning) to a sub-agent via \`${cli} bot model run\`, check the result, and assemble it yourself. Change your own model only if asked (\`${cli} bot model switch\`)${modelScopeHint}.`,
     ...(orgTier === 'chief' || orgTier === 'lead' ? [DELEGATION_CHECK_DISPATCH_RULE] : []),
     orgTier === 'member'

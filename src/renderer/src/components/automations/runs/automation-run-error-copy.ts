@@ -128,7 +128,45 @@ const COPY: Record<
   terminalDidNotStart: (params) =>
     withSeconds(params, (seconds) =>
       translate('automations.runFailures.terminalDidNotStart', EN.terminalDidNotStart, { seconds })
-    )
+    ),
+  overlapRunning: () =>
+    translate('automations.runFailures.overlapRunning', EN.overlapRunning),
+  needsOwnerPausedToday: () =>
+    translate('automations.runFailures.needsOwnerPausedToday', EN.needsOwnerPausedToday),
+  botPausedToday: (params) => {
+    const bot = params?.bot
+    return typeof bot === 'string'
+      ? translate('automations.runFailures.botPausedToday', EN.botPausedToday, { bot })
+      : null
+  },
+  dailyCostCapReached: (params) => {
+    const spent = params?.spent
+    const limit = params?.limit
+    return typeof spent === 'string' && typeof limit === 'string'
+      ? translate('automations.runFailures.dailyCostCapReached', EN.dailyCostCapReached, {
+          spent,
+          limit
+        })
+      : null
+  },
+  runCostCapExceeded: (params) => {
+    const spent = params?.spent
+    const limit = params?.limit
+    return typeof spent === 'string' && typeof limit === 'string'
+      ? translate('automations.runFailures.runCostCapExceeded', EN.runCostCapExceeded, {
+          spent,
+          limit
+        })
+      : null
+  },
+  runDurationCapExceeded: (params) => {
+    const minutes = params?.minutes
+    return typeof minutes === 'string'
+      ? translate('automations.runFailures.runDurationCapExceeded', EN.runDurationCapExceeded, {
+          minutes
+        })
+      : null
+  }
 }
 
 function withSeconds(

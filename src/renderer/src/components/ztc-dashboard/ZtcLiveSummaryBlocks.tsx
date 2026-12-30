@@ -1,25 +1,23 @@
 // Live built-in Tasks (Bot Items) and Routines (Automations) summary blocks for Hark-style cards.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CalendarClock, CheckCircle2, CircleDot, Play } from 'lucide-react'
-import { toast } from 'sonner'
+import { CheckCircle2, CircleDot } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useTranslate } from '@/i18n/use-translate'
 import { useBots } from '@/lib/bot-catalog'
-import { botTarget, ownBotHost } from '@/lib/bot-hosts'
+import { botTarget } from '@/lib/bot-hosts'
 import { onBotsChanged } from '@/lib/bots-changed-window-event'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
-import { useAppStore } from '@/store/index'
-import type { Automation } from '../../../../shared/automations/automation-definition'
 import type { BotItem } from '../../../../shared/bots/bot-items'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { ZtcDrillDown } from '../../../../shared/ztc-cards/ztc-card-types'
-import { formatUiAutomationSchedule } from '../automations/details/automation-schedule-label'
-import { listAutomationsForTarget } from '../automations/hosts/automation-host-client'
 import { botItemStatusName } from '../bots/items/bot-item-status-name'
+import { ZtcLiveRoutinesBlock } from './ZtcLiveRoutinesBlock'
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
+
+export { ZtcLiveRoutinesBlock } from './ZtcLiveRoutinesBlock'
 
 type TaskRow = { botId: string; botName: string; item: BotItem }
 
@@ -218,151 +216,6 @@ export function ZtcLiveTasksBlock({
           </Button>
         </div>
       ) : null}
-    </div>
-  )
-}
-
-export function ZtcLiveRoutinesBlock({
-  botId,
-  hostId,
-  target,
-  limit = 6
-}: {
-  botId?: string
-  hostId?: ExecutionHostId
-  target?: ZtcCardsRuntimeTarget
-  limit?: number
-}): React.JSX.Element {
-  const t = useTranslate()
-  const openAutomationsPage = useAppStore((s) => s.openAutomationsPage)
-  const [automations, setAutomations] = useState<Automation[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [runningId, setRunningId] = useState<string | null>(null)
-  const seqRef = useRef(0)
-  const mountedRef = useRef(true)
-
-  useEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-    }
-  }, [])
-
-  const refresh = useCallback(async () => {
-    const seq = ++seqRef.current
-    await runWithFinally(
-      async () => {
-        try {
-          const list = await listAutomationsForTarget(target ?? ownBotHost().target)
-          if (!mountedRef.current || seq !== seqRef.current) {
-            return
-          }
-          const filtered = botId ? list.filter((entry) => entry.bot?.botId === botId) : list
-          setAutomations(filtered.slice(0, limit))
-          setError(null)
-        } catch (err) {
-          if (!mountedRef.current || seq !== seqRef.current) {
-            return
-          }
-          setAutomations([])
-          setError(
-            err instanceof Error
-              ? err.message
-              : t('ztc.cards.liveRoutines.loadFailed', 'Could not load scheduled tasks.')
-          )
-        }
-      },
-      () => {
-        if (mountedRef.current && seq === seqRef.current) {
-          setLoading(false)
-        }
-      }
-    )
-  }, [botId, limit, t, target])
-
-  useEffect(() => {
-    void refresh()
-    return onBotsChanged(() => void refresh(), hostId, { kinds: ['automations'] })
-  }, [hostId, refresh])
-
-  const triggerNow = async (id: string, name: string) => {
-    setRunningId(id)
-    await runWithFinally(
-      async () => {
-        try {
-          await callRuntimeRpc(target ?? ownBotHost().target, 'automation.runNow', { id })
-          toast.success(t('ztc.cards.liveRoutines.started', 'Started "{{name}}"', { name }))
-        } catch (err) {
-          toast.error(
-            err instanceof Error
-              ? err.message
-              : t('ztc.cards.liveRoutines.startFailed', 'Could not start "{{name}}".', { name })
-          )
-        }
-      },
-      () => setRunningId(null)
-    )
-  }
-
-  if (loading) {
-    return (
-      <div className="text-xs text-muted-foreground">
-        {t('ztc.cards.liveRoutines.loading', 'Loading scheduled tasks…')}
-      </div>
-    )
-  }
-  if (error) {
-    return (
-      <div
-        role="alert"
-        className="flex items-center justify-between gap-2 text-xs text-destructive"
-      >
-        <span className="truncate">{error}</span>
-        <Button size="xs" variant="outline" onClick={() => void refresh()}>
-          {t('ztc.cards.retry', 'Retry')}
-        </Button>
-      </div>
-    )
-  }
-  if (automations.length === 0) {
-    return (
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span>{t('ztc.cards.liveRoutines.empty', 'No routines configured yet.')}</span>
-        <Button size="xs" variant="outline" onClick={openAutomationsPage}>
-          {t('ztc.cards.liveRoutines.openAutomations', 'Open Schedules')}
-        </Button>
-      </div>
-    )
-  }
-
-  return (
-    <div className="flex flex-col divide-y divide-border/60">
-      {automations.map((auto) => (
-        <div key={auto.id} className="flex items-center justify-between gap-2 py-1.5">
-          <div className="flex min-w-0 items-center gap-2">
-            <CalendarClock className="size-3.5 shrink-0 text-muted-foreground" />
-            <div className="min-w-0">
-              <div className="truncate text-xs font-medium text-foreground">{auto.name}</div>
-              <div className="truncate text-2xs text-muted-foreground">
-                {auto.enabled
-                  ? t('ztc.cards.liveRoutines.enabled', 'Enabled')
-                  : t('ztc.cards.liveRoutines.paused', 'Paused')}
-                {auto.rrule ? ` · ${formatUiAutomationSchedule(auto.rrule, t)}` : ''}
-              </div>
-            </div>
-          </div>
-          <Button
-            size="xs"
-            variant="ghost"
-            disabled={runningId === auto.id}
-            onClick={() => void triggerNow(auto.id, auto.name)}
-            aria-label={t('ztc.cards.liveRoutines.runAria', 'Run {{name}}', { name: auto.name })}
-          >
-            <Play className="size-3" />
-          </Button>
-        </div>
-      ))}
     </div>
   )
 }

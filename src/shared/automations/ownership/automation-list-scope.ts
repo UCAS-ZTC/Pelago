@@ -1,6 +1,7 @@
 /** Scope hosts inside the answering IPC/RPC authority, never a caller-selected authority. Omitted selectors retain the full legacy list. Keep automations for old readers and qualify rows by ID in items without duplicating payloads. */
 
 import type { Automation } from '../automation-definition'
+import type { AutomationTodaySummary } from '../history/automation-run-outcome'
 import type { AutomationUsageSummary } from '../history/automation-usage-summary'
 import type { FolderWorkspaceHost } from '../../folder-workspaces/folder-workspace-execution-host'
 import { getAutomationRunRepoId } from '../history/automation-run-identity'
@@ -36,6 +37,8 @@ export type AutomationListResult = {
   orphanCount?: number
   /** Wait IDs whose single run has already started and is pending deletion once finished. */
   firedWaits?: string[]
+  /** Optional authority-computed summary of today's runs across listed automations. */
+  todaySummary?: AutomationTodaySummary
 }
 
 /** What a host with no scoped list support returns, and all an old client reads. */

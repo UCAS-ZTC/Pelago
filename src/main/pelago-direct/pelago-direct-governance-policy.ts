@@ -135,7 +135,8 @@ export function classifyExecutionGovernanceGate(input: {
   const isShell = input.toolName === 'run_shell'
   const isImSendFile = input.toolName === 'im_send_file'
   const isCodeTaskStart = input.toolName === 'code_task_start'
-  if (!isMcp && !isMutatingFs && !isShell && !isImSendFile && !isCodeTaskStart) {
+  const isRunResult = input.toolName === 'run_result'
+  if (!isMcp && !isMutatingFs && !isShell && !isImSendFile && !isCodeTaskStart && !isRunResult) {
     return { mode: 'pass' }
   }
 

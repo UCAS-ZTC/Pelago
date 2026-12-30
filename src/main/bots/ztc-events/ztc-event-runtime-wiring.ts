@@ -20,7 +20,14 @@ import { wakeBotFromZtcEvent } from './ztc-event-bot-wake'
 import { runEventPipelineRoute, runSandboxedEventCommand } from './ztc-event-command-runner'
 import { refreshShippedRulesOnStartup } from './ztc-event-default-triage'
 import { ZtcEventEngine } from './ztc-event-engine'
-import { automationRunErrorText, eventWordsLocale, failedTaskFacts, startOfReply, TransientChatFailureTracker, turnFailureOwner, turnFailureResult } from './ztc-event-failure-facts'
+import {
+  buildAutomationFinishedEvent,
+  eventWordsLocale,
+  startOfReply,
+  TransientChatFailureTracker,
+  turnFailureOwner,
+  turnFailureResult
+} from './ztc-event-failure-facts'
 import { ztcEventsStoreFile, type ZtcEventsRemote } from './ztc-events-ops'
 import { ZtcLocalWebhookServer } from './ztc-local-webhook'
 
@@ -165,34 +172,18 @@ export class ZtcEventsHost {
 
   /** Emits `automation.completed` or `automation.failed` with 3-tier structured return extraction. */
   onAutomationRunFinished(automation: Automation | undefined, run: AutomationRun): void {
-    const failed = run.status !== 'completed'
     const outputText = run.outputSnapshot?.content ?? ''
     const explicit = this.engine.takeExplicitReturn([run.chatSessionId, run.id], 'automation')
     const fenced = explicit ? null : extractZtcStructuredResult(outputText)
-    const durationMs = run.startedAt ? Math.max(0, Date.now() - run.startedAt) : null
-    const mergedResult = {
-      status: run.status,
-      ok: !failed,
-      durationMs,
-      error: automationRunErrorText(run),
-      outputPreview: startOfReply(outputText),
-      ...fenced,
-      ...explicit
-    }
-    this.emitPassiveEvent('automation', () => ({
-      type: failed ? 'automation.failed' : 'automation.completed',
-      source: `automation:${run.automationId}`,
-      subject: run.automationId,
-      actorBotId: automation?.bot?.botId,
-      payload: {
-        automationId: run.automationId,
-        automationName: automation?.name ?? run.automationId,
-        runId: run.id,
-        status: run.status, chatSessionId: run.chatSessionId ?? null,
-        ...(failed ? failedTaskFacts(this.deps.runtime(), automation, run) : {})
-      },
-      result: mergedResult
-    }))
+    this.emitPassiveEvent('automation', () =>
+      buildAutomationFinishedEvent({
+        runtime: this.deps.runtime(),
+        automation,
+        run,
+        explicit,
+        fenced
+      })
+    )
   }
 
   /** Emits `bot.turn.completed` or `bot.turn.failed` with 3-tier structured return extraction. */

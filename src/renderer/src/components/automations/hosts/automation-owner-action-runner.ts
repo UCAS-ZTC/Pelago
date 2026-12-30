@@ -20,6 +20,7 @@ import type {
   AutomationOwnerRef
 } from '../../../../../shared/automations/ownership/automation-owner-ref'
 import type { AutomationDestination } from '../../../../../shared/automations/ownership/automation-owner-precondition'
+import { hasRuntimeRpcErrorCode } from '@/runtime/rpc/calls/runtime-rpc-result'
 import { translate } from '@/i18n/i18n'
 import type {
   AutomationActionAvailability,
@@ -53,7 +54,7 @@ export type AutomationActionOutcome<TValue> =
   | { status: 'ok'; value: TValue }
   | { status: 'blocked'; block: AutomationActionBlock }
   | { status: 'conflict'; conflict: AutomationOwnerConflict }
-  | { status: 'failed'; message: string }
+  | { status: 'failed'; message: string; code?: 'automation_already_running' }
 
 const CONFLICT_RECOVERY: Record<AutomationOwnerConflictCode, AutomationHostRecoveryAction | null> =
   {
@@ -107,6 +108,9 @@ function classify(error: unknown): AutomationActionOutcome<never> {
   }
   return {
     status: 'failed',
+    ...(hasRuntimeRpcErrorCode(error, 'automation_already_running')
+      ? { code: 'automation_already_running' as const }
+      : {}),
     message:
       error instanceof Error
         ? stripAutomationOwnerConflictCode(error.message)
@@ -186,9 +190,10 @@ export async function deleteOwnedAutomation(
 
 export async function runOwnedAutomationNow(
   availability: AutomationActionAvailability,
-  id: string
+  id: string,
+  options?: { allowOverlap?: boolean }
 ): Promise<AutomationActionResult<AutomationRun>> {
-  return await attempt(availability, (owner) => runAutomationNowForOwner(owner, id))
+  return await attempt(availability, (owner) => runAutomationNowForOwner(owner, id, options))
 }
 
 /** Re-read edit data within its captured scope so a moved row cannot silently become another authority’s same-ID record. */

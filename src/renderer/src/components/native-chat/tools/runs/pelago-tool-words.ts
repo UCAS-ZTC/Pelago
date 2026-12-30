@@ -27,6 +27,8 @@ export function pelagoToolWords(toolName: string, t: Translate): string | null {
       return t('pelago.toolWords.delegationDispatch', 'Assign a task')
     case 'delegation_report':
       return t('pelago.toolWords.delegationReport', 'Report on a task')
+    case 'run_result':
+      return t('pelago.toolWords.runResult', 'Report scheduled run outcome')
     case 'delegation_action':
       return t('pelago.toolWords.delegationAction', 'Review a report')
     case 'approval_decide':

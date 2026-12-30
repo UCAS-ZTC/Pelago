@@ -1,5 +1,4 @@
 import { useBots } from '@/lib/bot-catalog'
-import { automationTargetLabel } from './authoring/automation-bot-target-label'
 import React, { useMemo, useRef } from 'react'
 import { RailPage } from '@/components/rail-page/RailPage'
 import { RailPageHeader, RailPageRefreshButton } from '@/components/rail-page/RailPageHeader'
@@ -11,10 +10,11 @@ import { AutomationsPageEditorDialog } from './AutomationsPageEditorDialog'
 import { AutomationsDetailPane } from './details/AutomationsDetailPane'
 import { AutomationsPageSkeleton } from './AutomationsPageSkeleton'
 import { isAutomationsFirstLoadPending } from './automations-first-load'
+import type { AutomationListRow } from './listing/automation-list-row-identity'
 import {
-  automationProjectName,
-  type AutomationListRow
-} from './listing/automation-list-row-identity'
+  resolveSelectedAutomationRepoLabel,
+  resolveSelectedAutomationWorkspaceLabel
+} from './automations-page-surface-labels'
 import { AutomationOwnerConflictNotice } from './hosts/AutomationOwnerConflictNotice'
 import type { AutomationsPageController } from './use-automations-page-controller'
 import { AutomationRunsDashboardSurface } from './runs/AutomationRunsDashboardSurface'
@@ -61,9 +61,11 @@ export function AutomationsPageSurface({
   const { repoMap, setPendingAutomationRunNavigation } = store
   const {
     deleteTarget,
+    overlapConfirmTarget,
     dontAskDeleteAgain,
     deleteConfirmButtonRef,
     setDeleteTarget,
+    setOverlapConfirmTarget,
     setDontAskDeleteAgain,
     externalDeleteTarget,
     externalDeleteConfirmButtonRef,
@@ -320,31 +322,20 @@ export function AutomationsPageSurface({
           activePaneTab={activePaneTab}
           relativeNow={relativeNow}
           externalActionKey={externalActionKey}
-          selectedRepoDisplayName={
-            selected?.bot
-              ? automationTargetLabel(selected, presentation.selectedRepo, bots)
-              : ((selected &&
-                  automationProjectName(
-                    selected,
-                    presentation.selectedRepo,
-                    repoMap,
-                    !!selectedRecoveryHost?.servedBy
-                  )) ??
-                t('auto.components.automations.AutomationsPage.13118faadf', 'Unknown project'))
-          }
+          selectedRepoDisplayName={resolveSelectedAutomationRepoLabel({
+            selected,
+            selectedRepo: presentation.selectedRepo,
+            bots,
+            repoMap,
+            servedByRecoveryHost: !!selectedRecoveryHost?.servedBy,
+            t
+          })}
           selectedRepoDefaultBaseRef={presentation.selectedRepo?.worktreeBaseRef ?? null}
-          selectedWorkspaceName={
-            selected?.workspaceMode === 'new_per_run'
-              ? t(
-                  'auto.components.automations.AutomationsPage.cd8397cc32',
-                  'New workspace each run'
-                )
-              : (presentation.selectedWorktree?.displayName ??
-                t(
-                  'auto.components.automations.AutomationsPage.missingWorkspace',
-                  'Missing workspace'
-                ))
-          }
+          selectedWorkspaceName={resolveSelectedAutomationWorkspaceLabel({
+            selected,
+            selectedWorktree: presentation.selectedWorktree,
+            t
+          })}
           hostLabelById={presentation.hostLabelById}
           selectedRunNowAvailability={presentation.selectedRunNowAvailability}
           isRunNowPending={isRunNowPending}
@@ -393,6 +384,9 @@ export function AutomationsPageSurface({
         confirmDeleteExternalAutomation={() =>
           void externalActions.confirmDeleteExternalAutomation()
         }
+        overlapTarget={overlapConfirmTarget}
+        setOverlapTarget={setOverlapConfirmTarget}
+        runNowAllowOverlap={(row) => void runActions.runNow(row, { allowOverlap: true })}
       />
       <AutomationsPageNoticeContext.Provider value={ownerNotice}>
         <RailPage>{renderPage()}</RailPage>

@@ -41,6 +41,7 @@ import type {
   UnifiedApprovalAsk
 } from '../../../../shared/approvals/unified-approval-ask'
 import type { PelagoRestartCheckReport } from '../../../../shared/ztc-bots/pelago-restart-check-contract'
+import type { PelagoAutomationNeedsOwnerRecord } from '../../../../shared/automations/history/automation-run-outcome'
 
 export { usePelagoOrgState } from './use-pelago-org-state'
 
@@ -68,6 +69,7 @@ export type PelagoOrgStateSnapshot = {
   recentAudits: PelagoGovernanceAuditRecord[]
   delegations: PelagoDelegationRecord[]
   restartCheck?: PelagoRestartCheckReport | null
+  automationNeedsOwner?: PelagoAutomationNeedsOwnerRecord[]
 }
 
 export function fetchPelagoOrgState(

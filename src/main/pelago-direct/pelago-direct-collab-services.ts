@@ -58,6 +58,11 @@ import {
 import type { PelagoDirectCollabCaller } from './pelago-direct-collab-types'
 import { createPelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance'
 import { mayRunWorkflowTests, type WorkflowTestsQuestion } from './pelago-direct-workflow-tests'
+import {
+  isCollabAutomationRunSession,
+  recordCollabAutomationRunResult
+} from './pelago-direct-collab-automation-ops'
+import { draftCollabEmail } from './pelago-direct-collab-email-ops'
 import { executeOwnerPipelineSlashCommand } from './pelago-direct-pipeline-command'
 
 async function requireVerifiedOwnerBot(
@@ -117,6 +122,9 @@ export function createPelagoDirectCollabServices(
       runtime.pelagoPipelines?.isIsolatedWorktreeSession?.(sessionId) === true,
     hasActivePipelineSession: (sessionId) =>
       runtime.pelagoPipelines?.hasActivePipelinesForSession?.(sessionId) === true,
+    isAutomationRunSession: (sessionId) => isCollabAutomationRunSession(runtime, sessionId),
+    recordAutomationRunResult: async (caller, input) =>
+      recordCollabAutomationRunResult(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input),
     executeOwnerPipelineSlashCommand: (input) =>
       executeOwnerPipelineSlashCommand({ runtime, ...input }),
 
@@ -224,23 +232,7 @@ export function createPelagoDirectCollabServices(
       ),
     draftEmail: async (caller, input) => {
       await requireVerifiedOwnerBot(runtime, caller)
-      const draft = await runtime.imBridge.extended.emailService.createDraft({
-        to: input.to,
-        ...(input.cc ? { cc: input.cc } : {}),
-        subject: input.subject,
-        body: input.body,
-        ...(input.inReplyTo ? { inReplyTo: input.inReplyTo } : {}),
-        ...(input.sourceEmailId ? { sourceEmailId: input.sourceEmailId } : {}),
-        actor: 'ai',
-        secrets: input.secrets
-      })
-      return {
-        draftId: draft.id,
-        status: draft.status,
-        canAutoSend: draft.canAutoSend,
-        to: draft.to,
-        subject: draft.subject
-      }
+      return draftCollabEmail(runtime, input)
     },
     listWorkspaces: async (caller, input) =>
       listCollabWorkspaces(

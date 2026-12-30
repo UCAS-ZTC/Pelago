@@ -35,7 +35,7 @@ export function createAutomationRunActions({
   >
   local: Pick<
     AutomationsPageActionContext['local'],
-    'rerunRunIdsInFlightRef' | 'setRerunRunIdsInFlight' | 'setRunNowPending'
+    'rerunRunIdsInFlightRef' | 'setRerunRunIdsInFlight' | 'setRunNowPending' | 'setOverlapConfirmTarget'
   >
   destination: Pick<
     AutomationsPageActionContext['destination'],
@@ -57,7 +57,12 @@ export function createAutomationRunActions({
     repoForRow,
     worktreeForRow
   } = store
-  const { rerunRunIdsInFlightRef, setRerunRunIdsInFlight, setRunNowPending } = local
+  const {
+    rerunRunIdsInFlightRef,
+    setRerunRunIdsInFlight,
+    setRunNowPending,
+    setOverlapConfirmTarget
+  } = local
   const {
     automationHostTargetFor,
     automationDispatchContext,
@@ -65,7 +70,10 @@ export function createAutomationRunActions({
     invalidateRowHost
   } = destination
 
-  const runNow = async (row: AutomationListRow): Promise<void> => {
+  const runNow = async (
+    row: AutomationListRow,
+    options?: { allowOverlap?: boolean }
+  ): Promise<void> => {
     const repo = repoForRow(row) ?? null
     const workspace = row.automation.workspaceId
       ? (worktreeForRow(row, repo ?? undefined) ?? null)
@@ -107,11 +115,17 @@ export function createAutomationRunActions({
       result = await dispatchAutomationRunNow(
         automationDispatchContext,
         { rowKey: row.key, automationId: row.automation.id },
-        () => runAutomationNowForTarget(row.automation, rowHostTarget)
+        () => runAutomationNowForTarget(row.automation, rowHostTarget, options),
+        options
       )
     } catch (error) {
       settle(() => null)
       throw error
+    }
+    if (!result.ok && !options?.allowOverlap && result.notice.code === 'automation_already_running') {
+      settle(() => null)
+      setOverlapConfirmTarget(row)
+      return
     }
     reportOwnerAction(row.key, result.ok ? null : result.notice)
     if (!result.ok) {
@@ -143,6 +157,10 @@ export function createAutomationRunActions({
         { rowKey: row.key, automationId: row.automation.id },
         () => runAutomationNowForTarget(row.automation, automationHostTargetFor(row))
       )
+      if (!result.ok && result.notice.code === 'automation_already_running') {
+        setOverlapConfirmTarget(row)
+        return
+      }
       reportOwnerAction(row.key, result.ok ? null : result.notice)
       if (!result.ok) {
         await pageRefresh.refresh()

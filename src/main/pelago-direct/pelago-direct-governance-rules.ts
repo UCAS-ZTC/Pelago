@@ -125,5 +125,24 @@ export function classifyDirectCollabGovernanceGate(input: {
       ].join('\n')
     }
   }
+  if (input.toolName === 'run_result') {
+    if (input.governancePolicy !== 'approval') {
+      return { mode: 'pass' }
+    }
+    const res = readStr(input.args, 'result') || 'done'
+    const summary = readStr(input.args, 'summary').slice(0, 160)
+    return {
+      mode: 'governance_proposal',
+      action: 'exec.shell',
+      targetId: `run_result:${res}`.slice(0, 120),
+      summary: summary
+        ? `Report scheduled run result (${res}): ${summary}`
+        : `Report scheduled run result (${res})`,
+      irreversible: false,
+      impactSummary:
+        'Records the outcome reported by the employee for this scheduled run.',
+      preview: summary ? `${res}: ${summary}` : res
+    }
+  }
   return null
 }

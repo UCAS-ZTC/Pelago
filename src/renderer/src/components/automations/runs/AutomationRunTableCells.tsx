@@ -2,9 +2,17 @@ import React from 'react'
 import { cn } from '@/lib/class-names'
 import { LIST_TABLE_SPAN_TRACKS_CLASS } from '@/lib/list-interaction/list-table-layout'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
-import type { AutomationRun } from '../../../../../shared/automations/history/automation-run'
+import type {
+  AutomationRun,
+  AutomationRunUsageUnavailableReason
+} from '../../../../../shared/automations/history/automation-run'
 import { formatAutomationDateTime } from '../automation-page-parts'
-import { formatAutomationCost } from './automation-usage-model'
+import {
+  formatAutomationCost,
+  formatOwnLoginCostNotice,
+  formatOwnLoginCostShort
+} from './automation-usage-model'
+import { AutomationOutcomeBadge } from './AutomationOutcomeBadge'
 import { AutomationRunStatusLabel } from './AutomationRunStatusDot'
 import { formatAutomationRunLabel } from './automation-run-identity-label'
 import type { AutomationRunWorkspaceDisplay } from './automation-run-workspace-display'
@@ -64,8 +72,19 @@ export function AutomationRunIdentityCell({
 export function AutomationRunResultCell({
   run
 }: {
-  run: Pick<AutomationRun, 'status' | 'errorCode'>
+  run: Pick<AutomationRun, 'status' | 'errorCode' | 'outcome' | 'outcomeSummary'>
 }): React.JSX.Element {
+  if (run.status === 'completed' && run.outcome) {
+    return (
+      <div className="flex min-w-0 justify-start">
+        <AutomationOutcomeBadge
+          outcome={run.outcome}
+          title={run.outcomeSummary ?? undefined}
+          className="shrink"
+        />
+      </div>
+    )
+  }
   return (
     <div className="flex min-w-0 justify-start">
       {/* Shrink so a long translation truncates instead of overflowing into Workspace. */}
@@ -95,22 +114,27 @@ export function AutomationRunWorkspaceCell({
 export function AutomationRunSpendCell({
   estimatedCostUsd,
   usageKnown,
+  costUnavailableReason,
   title
 }: {
   estimatedCostUsd: number | null | undefined
   usageKnown: boolean
+  costUnavailableReason?: AutomationRunUsageUnavailableReason | null
   title?: string
 }): React.JSX.Element {
   const t = useTranslate()
+  const isOwnLogin = !usageKnown && costUnavailableReason === 'engine_own_login'
+  const text = isOwnLogin ? formatOwnLoginCostShort(t) : formatAutomationCost(estimatedCostUsd, t)
+  const resolvedTitle = title ?? (isOwnLogin ? formatOwnLoginCostNotice(t) : undefined)
   return (
     <div
       className={cn(
         'text-right tabular-nums',
         usageKnown ? 'text-foreground' : 'text-muted-foreground'
       )}
-      title={title}
+      title={resolvedTitle}
     >
-      {formatAutomationCost(estimatedCostUsd, t)}
+      {text}
     </div>
   )
 }

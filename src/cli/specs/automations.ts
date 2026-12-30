@@ -15,8 +15,20 @@ const AUTOMATION_TARGET_FLAGS = [
 ]
 const AUTOMATION_SCHEDULE_FLAGS = ['trigger', 'schedule', 'time', 'day', 'timezone']
 const AUTOMATION_PRECHECK_FLAGS = ['precheck', 'precheck-timeout']
-const AUTOMATION_STATE_SWITCHES = ['enabled', 'disabled', 'reuse-session', 'fresh-session']
-const AUTOMATION_STATE_FLAGS = [...AUTOMATION_STATE_SWITCHES, 'missed-run-grace-minutes']
+const AUTOMATION_STATE_SWITCHES = [
+  'enabled',
+  'disabled',
+  'reuse-session',
+  'fresh-session',
+  'prevent-overlap',
+  'no-prevent-overlap'
+]
+const AUTOMATION_LIMIT_VALUE_FLAGS = ['max-run-cost', 'max-daily-cost', 'max-duration', 'reason']
+const AUTOMATION_STATE_FLAGS = [
+  ...AUTOMATION_STATE_SWITCHES,
+  'missed-run-grace-minutes',
+  ...AUTOMATION_LIMIT_VALUE_FLAGS
+]
 
 export const AUTOMATION_COMMAND_SPECS: CommandSpec[] = [
   {
@@ -199,8 +211,9 @@ export const AUTOMATION_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['automations', 'run'],
     summary: 'Run an Orca automation now',
-    usage: 'orca automations run <id> [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'id'],
+    usage: 'orca automations run <id> [--allow-overlap] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'id', 'allow-overlap'],
+    booleanFlags: ['allow-overlap'],
     positionalArgs: ['id'],
     notes: [
       'Use the full automation UUID from orca automations list; shortened prefixes are not accepted.',

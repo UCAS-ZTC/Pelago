@@ -99,6 +99,14 @@ export type Automation = {
   lastRunAt?: number
   missedRunPolicy: AutomationMissedRunPolicy
   missedRunGraceMinutes: number
+  /** Optional per-run USD spend limit (subtasks included). Omitted/null means no limit. */
+  maxRunCostUsd?: number | null
+  /** Optional daily USD spend limit in the automation timezone. Omitted/null means no limit. */
+  maxDailyCostUsd?: number | null
+  /** Optional max wall-clock duration in minutes (never defaulted). Omitted/null means no limit. */
+  maxRunDurationMinutes?: number | null
+  /** Default ON (`!== false`): skips scheduled/event runs while an earlier run is still active. */
+  preventOverlap?: boolean
   createdAt: number
   updatedAt: number
   createdBy?: AutomationCreator
@@ -134,6 +142,10 @@ export type AutomationCreateInput = {
   dtstart: number
   enabled?: boolean
   missedRunGraceMinutes?: number
+  maxRunCostUsd?: number | null
+  maxDailyCostUsd?: number | null
+  maxRunDurationMinutes?: number | null
+  preventOverlap?: boolean
   createdBy?: AutomationCreator
 }
 
@@ -163,6 +175,10 @@ export type AutomationUpdateInput = { launchSetupPatch?: AutomationLaunchSetupPa
     | 'dtstart'
     | 'enabled'
     | 'missedRunGraceMinutes'
+    | 'maxRunCostUsd'
+    | 'maxDailyCostUsd'
+    | 'maxRunDurationMinutes'
+    | 'preventOverlap'
     | 'createdBy'
   >
 >

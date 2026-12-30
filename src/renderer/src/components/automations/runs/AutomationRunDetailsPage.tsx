@@ -27,8 +27,15 @@ import {
   formatAutomationDateTimeWithRelative
 } from '../automation-page-parts'
 import { AutomationRunStatusLabel } from './AutomationRunStatusDot'
+import { AutomationOutcomeBadge } from './AutomationOutcomeBadge'
+import { AutomationRunOutcomeSection } from './AutomationRunOutcomeSection'
 import { AutomationRunRerunButton } from './AutomationRunRerunButton'
-import { formatAutomationCost, formatAutomationTokens } from './automation-usage-model'
+import {
+  formatAutomationCost,
+  formatAutomationTokens,
+  formatOwnLoginCostNotice,
+  formatOwnLoginCostShort
+} from './automation-usage-model'
 import {
   RUN_START_DRIFT_LABEL_MS,
   getAutomationRunLaunchedAt,
@@ -132,6 +139,7 @@ export function AutomationRunDetailsPage({
   }, [])
 
   const usage = run.usage?.status === 'known' ? run.usage : null
+  const isOwnLoginCost = run.usage?.unavailableReason === 'engine_own_login'
   const cost = usage?.estimatedCostUsd
   const tokens = usage?.totalTokens
   const hasCost = cost != null
@@ -157,7 +165,11 @@ export function AutomationRunDetailsPage({
             <AutomationsPageTitle>
               {formatAutomationRunLabel(run, t, intlLocale)}
             </AutomationsPageTitle>
-            <AutomationRunStatusLabel run={run} pill />
+            {run.status === 'completed' && run.outcome ? (
+              <AutomationOutcomeBadge outcome={run.outcome} pill />
+            ) : (
+              <AutomationRunStatusLabel run={run} pill />
+            )}
             <span className="flex-1" />
             {canRerun && automation ? (
               <AutomationRunRerunButton pending={isRerunPending} onRerun={onRerun} />
@@ -274,7 +286,7 @@ export function AutomationRunDetailsPage({
               <Monitor aria-hidden="true" className="mr-1 inline size-3.5 align-[-0.15em]" />
               {'\u2060'}
               {hostLabel}
-              {hasCost || hasTokens ? (
+              {hasCost || hasTokens || isOwnLoginCost ? (
                 <span aria-hidden="true" className="whitespace-pre">
                   {'\u00a0· '}
                 </span>
@@ -289,6 +301,10 @@ export function AutomationRunDetailsPage({
                 </span>
                 {hasTokens ? dot : null}
               </>
+            ) : isOwnLoginCost ? (
+              <span className="whitespace-nowrap" title={formatOwnLoginCostNotice(t)}>
+                {formatOwnLoginCostShort(t)}
+              </span>
             ) : null}
             {hasTokens ? (
               <span className="whitespace-nowrap">
@@ -308,6 +324,7 @@ export function AutomationRunDetailsPage({
             onReview={reviewContent ? () => onReviewSetup(reviewContent) : undefined}
           />
         ) : null}
+        <AutomationRunOutcomeSection run={run} />
         {needsCredentials ? (
           <div
             role="alert"

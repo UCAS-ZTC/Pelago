@@ -177,6 +177,50 @@ export function automationRunErrorText(run: Pick<AutomationRun, 'error'>): strin
   return run.error ? sanitizePelagoUserText(run.error) : null
 }
 
+export function buildAutomationFinishedEvent(input: {
+  runtime: Pick<OrcaRuntimeService, 'listAutomationRuns' | 'bots'>
+  automation: Automation | undefined
+  run: AutomationRun
+  explicit: Record<string, unknown> | null
+  fenced: Record<string, unknown> | null
+}) {
+  const { runtime, automation, run, explicit, fenced } = input
+  const failed = run.status !== 'completed'
+  const outputText = run.outputSnapshot?.content ?? ''
+  const durationMs = run.startedAt ? Math.max(0, Date.now() - run.startedAt) : null
+  const outcomeFields = {
+    ...(run.outcome ? { outcome: run.outcome } : {}),
+    ...(run.outcomeSummary ? { outcomeSummary: run.outcomeSummary } : {}),
+    ...(run.outcomeNeeds ? { outcomeNeeds: run.outcomeNeeds } : {})
+  }
+  const mergedResult = {
+    status: run.status,
+    ok: !failed,
+    durationMs,
+    error: automationRunErrorText(run),
+    outputPreview: startOfReply(outputText),
+    ...outcomeFields,
+    ...fenced,
+    ...explicit
+  }
+  return {
+    type: failed ? ('automation.failed' as const) : ('automation.completed' as const),
+    source: `automation:${run.automationId}`,
+    subject: run.automationId,
+    actorBotId: automation?.bot?.botId,
+    payload: {
+      automationId: run.automationId,
+      automationName: automation?.name ?? run.automationId,
+      runId: run.id,
+      status: run.status,
+      chatSessionId: run.chatSessionId ?? null,
+      ...outcomeFields,
+      ...(failed ? failedTaskFacts(runtime, automation, run) : {})
+    },
+    result: mergedResult
+  }
+}
+
 /** The owner's language, for the words Pelago adds to a message or a card; English before settings load. */
 export function eventWordsLocale(runtime: Pick<OrcaRuntimeService, 'requireStore'>): EventWordsLocale {
   try {

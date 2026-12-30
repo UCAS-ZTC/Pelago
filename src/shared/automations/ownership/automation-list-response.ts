@@ -1,6 +1,7 @@
 /** Validate scoped ownership instead of casting legacy authority-wide rows into one host. Drop/count malformed rows individually; duplicate IDs and mismatched selectors cannot establish ownership or become Self. */
 
 import type { Automation } from '../automation-definition'
+import type { AutomationTodaySummary } from '../history/automation-run-outcome'
 import type { AutomationUsageSummary } from '../history/automation-usage-summary'
 import {
   automationSelectorMatchesScope,
@@ -124,6 +125,21 @@ function failure(code: AutomationListResponseFailure['code']): AutomationListRes
   }
 }
 
+function parseTodaySummary(value: unknown): AutomationTodaySummary | undefined {
+  if (!isRecord(value) || typeof value.dayKey !== 'string') {
+    return undefined
+  }
+  const fields = ['total', 'achieved', 'nothingToDo', 'needsOwner', 'notSaid', 'failed'] as const
+  if (!fields.every((field) => typeof value[field] === 'number')) {
+    return undefined
+  }
+  const cost = value.totalCostUsd
+  if (cost !== null && typeof cost !== 'number') {
+    return undefined
+  }
+  return value as AutomationTodaySummary
+}
+
 export function validateAutomationListResponse(
   raw: unknown,
   scope: AutomationListScopeSelector
@@ -161,6 +177,7 @@ export function validateAutomationListResponse(
   const firedWaits = Array.isArray(raw.firedWaits)
     ? raw.firedWaits.filter((id): id is string => typeof id === 'string' && id.length > 0)
     : undefined
+  const todaySummary = parseTodaySummary(raw.todaySummary)
   return {
     ok: true,
     // Omit unreported counts; zero would claim authoritative absence.
@@ -168,7 +185,8 @@ export function validateAutomationListResponse(
       automations,
       items,
       ...(orphanCount === undefined ? {} : { orphanCount }),
-      ...(firedWaits && firedWaits.length > 0 ? { firedWaits } : {})
+      ...(firedWaits && firedWaits.length > 0 ? { firedWaits } : {}),
+      ...(todaySummary ? { todaySummary } : {})
     },
     invalidRows
   }

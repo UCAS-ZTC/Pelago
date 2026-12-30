@@ -25,6 +25,7 @@ import {
   updateOwnedAutomation,
   type AutomationActionResult
 } from './automation-owner-action-runner'
+import { hasRuntimeRpcErrorCode } from '@/runtime/rpc/calls/runtime-rpc-result'
 import { actionBlockNotice, ownerConflictNotice } from './AutomationOwnerConflictNotice'
 import type { AutomationHostRecoveryAction } from './automation-host-status-descriptors'
 
@@ -33,6 +34,7 @@ export type AutomationActionNotice = {
   recovery: AutomationHostRecoveryAction | null
   /** Owner refusal forbids degrading to stale data; ordinary failures may still permit it. */
   severity: 'owner' | 'failure'
+  code?: 'automation_already_running'
 }
 
 export type AutomationDispatchContext = {
@@ -68,7 +70,12 @@ export function toDispatchResult<TValue>(
     case 'failed':
       return {
         ok: false,
-        notice: { message: outcome.message, recovery: 'retry', severity: 'failure' }
+        notice: {
+          message: outcome.message,
+          recovery: 'retry',
+          severity: 'failure',
+          ...(outcome.code ? { code: outcome.code } : {})
+        }
       }
   }
 }
@@ -98,7 +105,10 @@ async function dispatch<TValue>(
       notice: {
         message: error instanceof Error ? error.message : String(error),
         recovery: 'retry',
-        severity: 'failure'
+        severity: 'failure',
+        ...(hasRuntimeRpcErrorCode(error, 'automation_already_running')
+          ? { code: 'automation_already_running' as const }
+          : {})
       }
     }
   }
@@ -150,13 +160,14 @@ export async function dispatchAutomationDelete(
 export async function dispatchAutomationRunNow(
   context: AutomationDispatchContext,
   row: AutomationDispatchRow,
-  legacy: () => Promise<AutomationRun>
+  legacy: () => Promise<AutomationRun>,
+  options?: { allowOverlap?: boolean }
 ): Promise<AutomationDispatchResult<AutomationRun>> {
   return await dispatch(
     context,
     row,
     'run',
-    (availability) => runOwnedAutomationNow(availability, row.automationId),
+    (availability) => runOwnedAutomationNow(availability, row.automationId, options),
     legacy
   )
 }

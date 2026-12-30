@@ -181,10 +181,11 @@ export abstract class OrcaRuntimeWithAutomationApiOperations extends OrcaRuntime
 
   runAutomationNow(
     id: string,
-    expectedOwner?: AutomationOwnerPrecondition
+    expectedOwner?: AutomationOwnerPrecondition,
+    options?: { allowOverlap?: boolean }
   ): Promise<AutomationRun> {
     return this.automation.withExternalProbePriority(() =>
-      this.automation.runNow(id, expectedOwner)
+      this.automation.runNow(id, expectedOwner, options)
     )
   }
 
@@ -217,6 +218,10 @@ export abstract class OrcaRuntimeWithAutomationApiOperations extends OrcaRuntime
 
   setAutomationService(service: AutomationService): void {
     this.automation.setService(service)
+  }
+
+  releaseActiveAutomationRunsForBot(botId: string, reason: string): Promise<number> {
+    return this.automation.service?.releaseActiveRunsForBot(botId, reason) ?? Promise.resolve(0)
   }
 
   releaseFinishedAutomationRunTerminals(): Promise<number> {

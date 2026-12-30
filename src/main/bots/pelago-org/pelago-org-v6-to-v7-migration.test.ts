@@ -1,0 +1,148 @@
+// Authentic SQLite v6 -> v7 upgrade test for pelago-org.sqlite + legacy Automation/AutomationRun compatibility.
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import SyncDatabase from '../../sqlite/sync-database'
+import { openWalDatabase } from '../../sqlite/open-wal-database'
+import { PELAGO_DEPARTMENTS_SCHEMA } from './pelago-department-queries'
+import { ensurePelagoDelegationColumnMigrations } from './pelago-delegation-shared-files-queries'
+import { ensureDepartmentAndGroupMetaMigrations } from './pelago-group-meta-queries'
+import { PELAGO_ORG_SCHEMA } from './pelago-org-rows'
+import { ensureProposalMigrations } from './pelago-proposal-queries'
+import { ensureStandingPermissionMigrations } from './pelago-standing-permission-queries'
+import { PELAGO_ORG_SCHEMA_VERSION, PelagoOrgStore } from './pelago-org-store'
+import { isAutomationOverlapPrevented } from '../../../shared/automations/automation-limits'
+import { summarizeTodayAutomationRuns } from '../../../shared/automations/history/automation-run-outcome'
+import { summarizeAutomationRunUsage } from '../../../shared/automations/history/automation-usage-summary'
+
+describe('pelago-org.sqlite v6 -> v7 migration & legacy record compatibility', () => {
+  let dir: string
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'pelago-org-v6-v7-'))
+  })
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('migrates an authentic v6 pelago-org.sqlite to v7 without losing rows and passes foreign_key_check', () => {
+    const dbPath = join(dir, 'pelago-org.sqlite')
+
+    // 1. Create an authentic v6 database (everything before v7 automation guard tables).
+    const v6 = openWalDatabase({
+      path: dbPath,
+      schemaVersion: 6,
+      migrate: (conn) => {
+        conn.exec(PELAGO_ORG_SCHEMA)
+        conn.exec(PELAGO_DEPARTMENTS_SCHEMA)
+        ensurePelagoDelegationColumnMigrations(conn, 5)
+        ensureProposalMigrations(conn)
+        ensureDepartmentAndGroupMetaMigrations(conn)
+        ensureStandingPermissionMigrations(conn)
+      }
+    })
+    v6.prepare(
+      'INSERT INTO pelago_governance_audit (audit_id, actor_kind, actor_bot_id, actor_bot_name, authorized_by_bot_id, delegation_id, action, target_id, summary, reason, before_json, after_json, rolled_back_at, created_at) VALUES (?, ?, ?, ?, NULL, NULL, ?, ?, ?, NULL, NULL, NULL, NULL, ?)'
+    ).run('A-v6-1', 'owner', null, null, 'bot.configure', 'bot-1', 'Legacy v6 audit', 1000)
+    v6.prepare(
+      'INSERT INTO pelago_governance_proposals (proposal_id, actor_bot_id, actor_bot_name, delegation_id, action, target_id, summary, reason, payload_json, status, decision_note, created_at, decided_at) VALUES (?, ?, ?, NULL, ?, ?, ?, NULL, ?, ?, NULL, ?, NULL)'
+    ).run('P-v6-1', 'bot-1', 'Alice', 'shared_soul.set', 'soul', 'Legacy v6 proposal', '{}', 'pending', 1001)
+    v6.close()
+
+    // Confirm pre-upgrade version is strictly 6 and v7 tables do not exist yet.
+    const checkV6 = new SyncDatabase(dbPath)
+    expect(checkV6.pragma('user_version', { simple: true })).toBe(6)
+    expect(
+      checkV6
+        .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='pelago_automation_guards'")
+        .get()
+    ).toBeUndefined()
+    checkV6.close()
+
+    // 2. Open with PelagoOrgStore (v7) -> transactional upgrade.
+    const store = PelagoOrgStore.open(dbPath)
+    try {
+      expect(PELAGO_ORG_SCHEMA_VERSION).toBe(7)
+      expect(store.isReadOnly).toBe(false)
+
+      // All v6 rows survived intact.
+      expect(store.getAudit('A-v6-1')?.summary).toBe('Legacy v6 audit')
+      expect(store.getProposal('P-v6-1')?.summary).toBe('Legacy v6 proposal')
+
+      // New v7 tables work end-to-end.
+      const inserted = store.upsertAutomationGuard({
+        automationId: 'auto-1',
+        dayKey: '2026-12-30',
+        kind: 'needs_owner',
+        botId: 'bot-1',
+        runId: 'run-1',
+        sessionId: 'sess-1',
+        summary: 'Needs approval',
+        needs: 'Confirm refund',
+        claimNotification: true
+      })
+      expect(inserted.shouldNotify).toBe(true)
+      expect(store.getAutomationGuard('auto-1', '2026-12-30', 'needs_owner')?.needs).toBe(
+        'Confirm refund'
+      )
+
+      const botPause = store.setBotDailySchedulePause('bot-1', '2026-12-30', true, 'auto-1')
+      expect(botPause.paused).toBe(true)
+      expect(store.isBotSchedulePausedForDay('bot-1', '2026-12-30').paused).toBe(true)
+
+      const resolved = store.resolveAutomationGuard({
+        automationId: 'auto-1',
+        resolvedBy: 'owner_button'
+      })
+      expect(resolved).toBe(1)
+      expect(store.listActiveAutomationGuards('needs_owner', '2026-12-30')).toHaveLength(0)
+    } finally {
+      store.dispose()
+    }
+
+    // 3. Verify PRAGMA user_version = 7 and zero foreign key violations.
+    const verify = new SyncDatabase(dbPath)
+    expect(verify.pragma('user_version', { simple: true })).toBe(7)
+    expect(verify.pragma('foreign_key_check')).toEqual([])
+    verify.close()
+  })
+
+  it('keeps legacy Automation & AutomationRun records without outcome/limits safe and readable', () => {
+    const legacyAutomation = { preventOverlap: undefined }
+    expect(isAutomationOverlapPrevented(legacyAutomation)).toBe(true)
+
+    const now = Date.parse('2026-12-30T10:00:00Z')
+    const legacyRun = {
+      id: 'run-legacy',
+      automationId: 'auto-legacy',
+      title: 'Legacy',
+      scheduledFor: now,
+      status: 'completed' as const,
+      trigger: 'scheduled' as const,
+      workspaceId: null,
+      sessionKind: 'chat' as const,
+      chatSessionId: null,
+      terminalSessionId: null,
+      terminalPaneKey: null,
+      terminalPtyId: null,
+      outputSnapshot: null,
+      precheckResult: null,
+      usage: null,
+      error: null,
+      startedAt: now,
+      dispatchedAt: now,
+      createdAt: now
+    }
+    const usage = summarizeAutomationRunUsage([legacyRun])
+    expect(usage.lastRunStatus).toBe('completed')
+    expect(usage.lastRunOutcome).toBeUndefined()
+
+    const today = summarizeTodayAutomationRuns([legacyRun], { now, timezone: 'UTC' })
+    expect(today.total).toBe(1)
+    expect(today.achieved).toBe(0)
+    expect(today.notSaid).toBe(0)
+    expect(today.failed).toBe(0)
+  })
+})

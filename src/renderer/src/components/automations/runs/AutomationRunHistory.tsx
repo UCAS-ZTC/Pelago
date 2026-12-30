@@ -316,6 +316,7 @@ export function AutomationRunHistory({
                     <AutomationRunSpendCell
                       estimatedCostUsd={run.usage?.estimatedCostUsd}
                       usageKnown={run.usage?.status === 'known'}
+                      costUnavailableReason={run.usage?.unavailableReason}
                       title={usageLabel}
                     />
                   </button>

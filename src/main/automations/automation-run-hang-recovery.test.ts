@@ -73,7 +73,10 @@ const BOT_HOME: FolderWorkspace = {
   updatedAt: 1
 }
 
-async function storeWithAutomation(bot?: AutomationBotTarget) {
+async function storeWithAutomation(
+  bot?: AutomationBotTarget,
+  extra?: Partial<{ preventOverlap: boolean }>
+) {
   const store = await createStore()
   store.addRepo({ id: 'r1', path: '/repo', displayName: 'test', badgeColor: '#fff', addedAt: 1 })
   const automation = store.createAutomation({
@@ -86,7 +89,8 @@ async function storeWithAutomation(bot?: AutomationBotTarget) {
     timezone: 'UTC',
     rrule: HALF_HOUR,
     dtstart: new Date('2026-11-01T00:00:00Z').getTime(),
-    ...(bot ? { bot } : {})
+    ...(bot ? { bot } : {}),
+    ...extra
   })
   return { store, automation }
 }
@@ -174,9 +178,9 @@ describe('a run that never launches', () => {
     })
 
     const stuck = await service.runNow(automation.id)
-    // A manual run is keyed by its start time.
+    // A manual run is keyed by its start time; allowOverlap queues a second run behind the stuck launch.
     vi.setSystemTime(Date.now() + 1_000)
-    const next = await service.runNow(automation.id)
+    const next = await service.runNow(automation.id, { allowOverlap: true })
     const row = (id: string) => store.listAutomationRuns(automation.id).find((run) => run.id === id)
     await vi.waitFor(() => expect(launch).toHaveBeenCalledTimes(1))
     expect(row(next.id)?.status).toBe('pending')
@@ -261,7 +265,7 @@ describe('a run that never launches', () => {
 
   it('keeps at most one scheduled run queued behind one still starting', async () => {
     vi.setSystemTime(new Date('2026-11-30T09:59:00Z'))
-    const { store, automation } = await storeWithAutomation()
+    const { store, automation } = await storeWithAutomation(undefined, { preventOverlap: false })
     // Its setup script holds delivery, which is never timed.
     const launch = vi.fn(async () => ({
       workspaceId: 'r1::wt1',

@@ -226,6 +226,10 @@ const SAMPLES: Readonly<Record<string, ParitySample>> = {
   governance_matrix: {
     nativeArgs: {},
     cliCommand: () => 'pelago bot governance matrix --json'
+  },
+  run_result: {
+    nativeArgs: { result: 'done', summary: 'Daily check completed' },
+    cliCommand: () => 'pelago bot run-result --result done --summary "Daily check completed" --json'
   }
 }
 

@@ -12,6 +12,7 @@ import type {
 import { BoundedMap } from '../../../shared/collections/bounded-map'
 import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
 import { computeUsageEventCost } from './pelago-model-budget'
+import { notifyImmediateModelUsage } from './pelago-model-usage-hooks'
 import { getHostModelLedgerStore, resolveModelLedgerRemote } from './pelago-model-ledger-store'
 import { readModelCatalogOverrides } from './pelago-model-registry-store'
 import { resolveDepartmentIdForHeadBot } from './pelago-org-departments-readonly'
@@ -303,6 +304,12 @@ export async function recordBotModelUsageSafe(input: {
     })
     if (recorded) {
       scheduleModelUsageNotification(input.bot?.id)
+      notifyImmediateModelUsage({
+        botId: input.bot?.id ?? input.fallbackBotId ?? '__direct__',
+        sessionId: input.sessionId,
+        costUsd: computed.costUsd,
+        createdAt: input.createdAt ?? Date.now()
+      })
     }
     return recorded
   } catch {

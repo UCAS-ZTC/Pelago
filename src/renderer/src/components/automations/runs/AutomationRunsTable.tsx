@@ -151,6 +151,7 @@ export function AutomationRunsTable({
                     <AutomationRunSpendCell
                       estimatedCostUsd={entry.run.estimatedCostUsd}
                       usageKnown={entry.run.usageKnown}
+                      costUnavailableReason={entry.run.costUnavailableReason}
                     />
                   </button>
                 </div>

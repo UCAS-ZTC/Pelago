@@ -20,6 +20,7 @@ import {
   resolveTaskRouteForBot
 } from '../../../../../bots/pelago-model-routing/pelago-auto-routing'
 import { resolveBotForZtcEventSession } from '../../../../../bots/ztc-events/ztc-event-producers'
+import { resolveAutomationNeedsOwnerOnOwnerReply } from '../../../../../automations/run-history/runtime-automation-limits-wiring'
 import { typedByOf } from '../../../callers/rpc-caller-typed-by'
 
 /** Older clients wait past acceptance until handoff/rejection because they cannot show later failure.
@@ -144,6 +145,9 @@ export async function sendStructuredAgentSessionForClient(
     queuedImageCards: readsQueuedImageCards(context)
   })
   recordMobileChatSend(context.clientKind, host.sessionAgent(params.envelope.sessionId), result)
+  if (result.ok && actsForOwner) {
+    void resolveAutomationNeedsOwnerOnOwnerReply(context.runtime, params.envelope.sessionId)
+  }
   const capabilities = context.clientCapabilities ?? []
   if (
     !result.ok ||

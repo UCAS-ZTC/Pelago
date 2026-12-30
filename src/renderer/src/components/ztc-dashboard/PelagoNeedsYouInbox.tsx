@@ -1,33 +1,22 @@
 // Cross-app Unified Needs-You Inbox (Governance Approvals, Delegations, Access Requests, Bot Items, Live Coding Agents).
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { CheckCircle2 } from 'lucide-react'
-import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { useTranslate } from '@/i18n/use-translate'
-import { runWithFinally } from '@/lib/run-with-finally'
-import { openWorktreeDiffInEngineeringMode } from '@/pelago-shell/pelago-engineering-review-jump'
-import { isScreenAskConflictRpcError } from '@/runtime/rpc/calls/runtime-rpc-result'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
 import type { Bot } from '../../../../shared/bot-types'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
-import type { PelagoCodeDeliverySummary } from '../../../../shared/ztc-bots/pelago-code-delivery-contract'
 import { partitionAttentionTriage } from '../../../../shared/ztc-bots/pelago-attention-triage'
-import {
-  decidePelagoProposal,
-  resolveExternalCliAskRpc,
-  type PelagoApprovalScope,
-  type PelagoOrgRpcTarget,
-  type PelagoOrgStateSnapshot
+import type {
+  PelagoOrgRpcTarget,
+  PelagoOrgStateSnapshot
 } from '../pelago-org/pelago-org-client'
 import { PelagoDelegationResultDialog } from '../pelago-org/PelagoDelegationResultDialog'
 import { usePelagoDelegationActions } from '../pelago-org/use-pelago-delegation-actions'
 import { PelagoWorkflowDraftDialog } from '../pelago-workflows/PelagoWorkflowDraftDialog'
-import { workflowGateAsk } from '../pelago-org/pelago-workflow-gate-ask'
-import { approvalDecidedWords } from '../pelago-org/pelago-approval-decided-words'
-import { companyToolAsk } from '../pelago-org/pelago-company-tool-ask'
 import {
   PelagoNeedsYouFilterBar,
   PelagoNeedsYouQuietFold
@@ -38,6 +27,7 @@ import { activatePelagoNeedsYouItem } from './pelago-needs-you-inbox-actions'
 import { filterPelagoNeedsYouItems, type PelagoNeedsYouFilter } from './pelago-needs-you-inbox-items'
 import { usePelagoTriageLocalState } from './pelago-triage-snooze-store'
 import { usePelagoNeedsYouInbox, type PelagoNeedsYouItem } from './use-pelago-needs-you-inbox'
+import { usePelagoNeedsYouOrgActions } from './use-pelago-needs-you-org-actions'
 import { usePelagoNeedsYouTriageActions } from './use-pelago-needs-you-triage-actions'
 
 function isNestedInteractiveTarget(target: EventTarget | null): boolean {
@@ -92,16 +82,14 @@ export function PelagoNeedsYouInbox({
   const [selectedIdx, setSelectedIdx] = useState(0)
   const [detailsId, setDetailsId] = useState<string | null>(null)
   const delegationActions = usePelagoDelegationActions(target, onRefreshOrg)
-  const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set())
-  const busyIdsRef = useRef<Set<string>>(new Set())
-  const mountedRef = useRef(true)
-
-  useEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-    }
-  }, [])
+  const {
+    busyIds,
+    decideProposal,
+    resolveCliAsk,
+    resolveAutomationNeedsOwner,
+    pauseBotSchedulesToday,
+    reviewCodeDelivery
+  } = usePelagoNeedsYouOrgActions({ hostId, orgState, target, onRefreshOrg })
 
   useEffect(() => {
     if (refreshSeq > 0) {
@@ -114,104 +102,9 @@ export function PelagoNeedsYouInbox({
 
   const safeIdx = filtered.length === 0 ? 0 : Math.min(selectedIdx, filtered.length - 1)
 
-  const markBusy = (id: string, busy: boolean) => {
-    if (busy) {
-      busyIdsRef.current.add(id)
-    } else {
-      busyIdsRef.current.delete(id)
-    }
-    if (!mountedRef.current) {
-      return
-    }
-    setBusyIds(new Set(busyIdsRef.current))
-  }
-
   const selectFilter = (next: PelagoNeedsYouFilter) => {
     setFilter(next)
     setSelectedIdx(0)
-  }
-
-  const reportApprovalError = async (err: unknown) => {
-    await onRefreshOrg().catch(() => undefined)
-    const raw = err instanceof Error ? err.message : ''
-    toast.error(
-      isScreenAskConflictRpcError(err)
-        ? t(
-            'ztc.org.proposals.staleConflictToast',
-            'Approval prompt changed or expired (409 conflict) — refreshed list to prevent approving the wrong command.'
-          )
-        : raw || t('ztc.org.actionFailed', 'Action failed.')
-    )
-  }
-
-  const runDecision = async (key: string, successToast: string, execute: () => Promise<unknown>) => {
-    if (busyIdsRef.current.has(key)) { return }
-    markBusy(key, true)
-    await runWithFinally(
-      async () => {
-        try {
-          await execute()
-          await onRefreshOrg()
-          toast.success(successToast)
-        } catch (err) {
-          await reportApprovalError(err)
-        }
-      },
-      () => markBusy(key, false)
-    )
-  }
-
-  const decideProposal = (
-    proposalId: string,
-    decision: 'approved' | 'rejected',
-    expectedScreenAskId?: string,
-    scope?: PelagoApprovalScope
-  ) => {
-    const proposal = orgState?.pendingProposals.find((entry) => entry.proposalId === proposalId)
-    const gate = proposal ? (workflowGateAsk(proposal, t) ?? companyToolAsk(proposal, t)) : null
-    return runDecision(
-      `approval:${proposalId}`,
-      approvalDecidedWords({ decision, scope, gate }, t),
-      () => decidePelagoProposal({ proposalId, decision, expectedScreenAskId, ...(scope ? { scope } : {}) }, target)
-    )
-  }
-
-  const resolveCliAsk = (askId: string, decision: 'allow' | 'deny', expectedScreenAskId: string) =>
-    runDecision(
-      `cli-ask:${askId}`,
-      decision === 'allow'
-        ? t('ztc.org.externalCli.allowedToast', 'CLI tool call allowed.')
-        : t('ztc.org.externalCli.deniedToast', 'CLI tool call denied.'),
-      () => resolveExternalCliAskRpc({ askId, decision, expectedScreenAskId }, target)
-    )
-
-  const reviewCodeDelivery = async (
-    itemId: string,
-    codeDelivery: PelagoCodeDeliverySummary,
-    assigneeBotId: string
-  ) => {
-    if (busyIdsRef.current.has(itemId)) {
-      return
-    }
-    markBusy(itemId, true)
-    await runWithFinally(
-      async () => {
-        const opened = await openWorktreeDiffInEngineeringMode({
-          codeDelivery,
-          hostId,
-          bindBotId: assigneeBotId
-        }).catch(() => false)
-        if (!opened) {
-          toast.error(
-            t(
-              'pelago.org.delegation.reviewInEngineeringFailed',
-              'Could not open that code branch in Engineering Mode — the worktree may have been removed.'
-            )
-          )
-        }
-      },
-      () => markBusy(itemId, false)
-    )
   }
 
   const openItemPlace = (item: PelagoNeedsYouItem) =>
@@ -391,6 +284,12 @@ export function PelagoNeedsYouInbox({
             }
             onReviewCodeDelivery={(delivery, botId) =>
               void reviewCodeDelivery(item.id, delivery, botId)
+            }
+            onResolveAutomationNeedsOwner={(automationId) =>
+              void resolveAutomationNeedsOwner(automationId)
+            }
+            onPauseBotSchedulesToday={(botId, dayKey, sourceAutomationId) =>
+              void pauseBotSchedulesToday(botId, dayKey, sourceAutomationId)
             }
             onSnoozeItem={(targetItem) => void snoozeItem(targetItem)}
             onSettleItem={settleSingleItem}

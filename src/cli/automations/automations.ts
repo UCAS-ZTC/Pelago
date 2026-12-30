@@ -1,14 +1,9 @@
 import type { Automation, AutomationCreateInput, AutomationUpdateInput } from '../../shared/automations/automation-definition'
-import type { AutomationRun } from '../../shared/automations/history/automation-run'
 import type { WorkspaceRunContext } from '../../shared/work-items/task-source-context'
 import type { AutomationDestination } from '../../shared/automations/ownership/automation-owner-precondition'
 import type { CommandHandler } from '../dispatch/dispatch'
 import {
   formatAutomationList,
-  formatAutomationRemoved,
-  formatAutomationRun,
-  formatAutomationRuns,
-  formatAutomationRunsPage,
   formatAutomationShow,
   printAutomationResult,
   type AutomationListPayload,
@@ -17,19 +12,11 @@ import {
 import { printResult } from '../output/command-result-output'
 import {
   getOptionalNonNegativeIntegerFlag,
-  getOptionalPositiveIntegerFlag,
   getOptionalStringFlag,
   getRequiredStringFlag
 } from '../arguments/flags'
 import { resolveAutomationDestination, routeAutomationCreate } from './automation-destination'
-import {
-  AUTOMATION_RUNS_PAGE_SIZE,
-  automationRunsRpc,
-  readAllAutomationRuns,
-  readAutomationRunsPage
-} from './automation-runs-paging'
 import { RuntimeClientError } from '../runtime/connection/types'
-import { readPelagoEnvironmentEnv } from '../runtime/pelago-cli-env'
 import { resolveCurrentWorktreeSelector } from '../workspace-selection/workspace-selector'
 import { getExplicitTarget } from './automation-target-flags'
 import {
@@ -69,6 +56,11 @@ import {
 } from './automation-event-triggers-cli'
 import { callerChat } from './automation-caller-chat'
 import { getOnceFlags } from './automation-once-flag'
+import { getAutomationLimitFlags } from './automation-limit-flags'
+import {
+  AUTOMATION_RUN_HANDLERS,
+  resolveAutomationMutationState
+} from './automation-run-handlers'
 import { watchPrCreateFlags } from './automation-watch-pr'
 
 type AutomationCreateParams = Omit<AutomationCreateInput, 'projectId' | 'timezone'> & {
@@ -102,15 +94,6 @@ async function resolveDefaultTarget(
   }
 }
 
-// Read the authoritative owner for fencing; older hosts omit it and impose no precondition.
-async function resolveAutomationMutationState(
-  client: Parameters<CommandHandler>[0]['client'],
-  id: string
-): Promise<AutomationShowPayload> {
-  const result = await client.call<AutomationShowPayload>('automation.show', { id })
-  return result.result
-}
-
 export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
   ...AUTOMATION_EVENT_TRIGGER_HANDLERS,
   ...AUTOMATION_RUN_CANCEL_HANDLERS,
@@ -141,7 +124,11 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
     }
     if (bot) {
       const saved = await createBotAutomation(client, flags, bot, schedule, on, once)
-      printSavedAutomation(saved, json, on)
+      if (saved.result.pendingApproval && saved.result.proposal) {
+        printResult(saved, json, (value) => `Owner approval required (${value.proposal?.proposalId}): ${value.proposal?.summary}`)
+        return
+      }
+      printSavedAutomation(saved as { result: { automation: Automation }; ok: true; meta?: unknown } as never, json, on)
       return
     }
     const target = await resolveDefaultTarget(flags, cwd, client)
@@ -149,6 +136,7 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
     const workspaceMode =
       getWorkspaceModeFlag(flags) ?? (target.workspace ? 'existing' : 'new_per_run')
     assertAutomationSetupMode(setupDecision, workspaceMode, flags)
+    const { reason, ...limitFields } = getAutomationLimitFlags(flags, { allowClear: false })
     // Built before the destination read so a contradictory flag still fails without a runtime call.
     const create = {
       name: getRequiredStringFlag(flags, 'name'),
@@ -167,6 +155,7 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
       ...getTimezoneFlags(flags),
       enabled: getEnabledFlag(flags),
       missedRunGraceMinutes: getOptionalNonNegativeIntegerFlag(flags, 'missed-run-grace-minutes'),
+      ...limitFields,
       ...schedule
     } satisfies AutomationCreateParams
     await assertAutomationFieldsSupported(client, create)
@@ -175,11 +164,16 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
       await assertAutomationFieldsSupported(writer, create)
     }
     // The caller's chat lives on this client's host, so only a local write names it.
-    const result = await writer.call<{ automation: Automation }>('automation.create', {
+    const result = await writer.call<{ automation?: Automation; pendingApproval?: boolean; proposal?: { proposalId: string; summary: string } }>('automation.create', {
       ...params,
+      ...(reason ? { reason } : {}),
       ...(writer === client ? callerChat() : {})
     })
-    printAutomationResult(result, json, formatAutomationShow)
+    if (result.result.pendingApproval && result.result.proposal) {
+      printResult(result, json, (value) => `Owner approval required (${value.proposal?.proposalId}): ${value.proposal?.summary}`)
+      return
+    }
+    printAutomationResult(result as { result: AutomationShowPayload; ok: true; meta?: unknown } as never, json, formatAutomationShow)
   },
   // The same create, with the rules and deadline a pull request watch stands for.
   'automations watch-pr': async (context) => {
@@ -204,6 +198,7 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
     const id = getRequiredStringFlag(flags, 'id')
     // Built before the owner read so a contradictory flag still fails without a runtime call.
     const precheckFlags = readPrecheckFlags(flags)
+    const { reason, ...limitFields } = getAutomationLimitFlags(flags, { allowClear: true })
     const updates = {
       name: getOptionalStringFlag(flags, 'name'),
       prompt: getOptionalPromptFlag(flags),
@@ -220,6 +215,7 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
       ...getTimezoneFlags(flags),
       enabled: getEnabledFlag(flags),
       missedRunGraceMinutes: getOptionalNonNegativeIntegerFlag(flags, 'missed-run-grace-minutes'),
+      ...limitFields,
       ...(on ? { on } : {}),
       ...(once ? { once } : {}),
       ...schedule
@@ -242,7 +238,11 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
     const bot = editedBotTarget(current, botEdits, agentEdit, liveBot)
     // Owner fencing covers the source host; moves must fence the destination too.
     const destination = await resolveAutomationDestination(client, target)
-    const result = await client.call<{ automation: Automation }>('automation.update', {
+    const result = await client.call<{
+      automation?: Automation
+      pendingApproval?: boolean
+      proposal?: { proposalId: string; summary: string }
+    }>('automation.update', {
       id,
       ...(expectedOwner ? { expectedOwner } : {}),
       ...(destination ? { destination } : {}),
@@ -253,10 +253,15 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
         ...(precheck !== undefined ? { precheck } : {}),
         ...(bot ? { bot } : {})
       },
+      ...(reason ? { reason } : {}),
       ...callerChat()
     })
-    printSavedAutomation(result, json, on, current)
-    const pinned = result.result.automation.bot?.agentSetup
+    if (result.result.pendingApproval && result.result.proposal) {
+      printResult(result, json, (value) => `Owner approval required (${value.proposal?.proposalId}): ${value.proposal?.summary}`)
+      return
+    }
+    printSavedAutomation(result as { result: { automation: Automation }; ok: true; meta?: unknown } as never, json, on, current)
+    const pinned = result.result.automation?.bot?.agentSetup
     // Only a setup taken from the bot's current agent is a pin; another agent was asked for.
     if (liveBot && pinned?.agent === liveBot.agent && !json) {
       writeStdoutLine(
@@ -264,51 +269,5 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
       )
     }
   },
-  'automations remove': async ({ flags, client, json }) => {
-    const id = getRequiredStringFlag(flags, 'id')
-    const { owner: expectedOwner } = await resolveAutomationMutationState(client, id)
-    const result = await client.call<{ removed: boolean; id: string }>('automation.delete', {
-      id,
-      ...(expectedOwner ? { expectedOwner } : {})
-    })
-    printResult(result, json, formatAutomationRemoved)
-  },
-  'automations run': async ({ flags, client, json }) => {
-    const id = getRequiredStringFlag(flags, 'id')
-    const { owner: expectedOwner } = await resolveAutomationMutationState(client, id)
-    const result = await client.call<{ run: AutomationRun }>('automation.runNow', {
-      id,
-      ...(expectedOwner ? { expectedOwner } : {})
-    })
-    const environment = getOptionalStringFlag(flags, 'environment') ?? readPelagoEnvironmentEnv(process.env) ?? undefined
-    const preserveConnectionSettings = Boolean((client.isRemote && !environment) || process.env.ORCA_USER_DATA_PATH)
-    printResult(
-      { ...result, result: { ...result.result, runId: result.result.run.id } },
-      json,
-      (value) => formatAutomationRun(value, { environment, preserveConnectionSettings })
-    )
-  },
-  'automations runs': async ({ flags, client, json }) => {
-    const automationId = getOptionalStringFlag(flags, 'id')
-    const limit = getOptionalPositiveIntegerFlag(flags, 'limit')
-    const cursor = getOptionalStringFlag(flags, 'cursor')
-    if (limit === undefined && cursor === undefined) {
-      printResult(
-        await readAllAutomationRuns(automationRunsRpc(client), automationId),
-        json,
-        formatAutomationRuns
-      )
-      return
-    }
-    const page = await readAutomationRunsPage(automationRunsRpc(client), {
-      automationId,
-      limit: limit ?? AUTOMATION_RUNS_PAGE_SIZE,
-      cursor
-    })
-    printResult(
-      { ...page, result: { runs: page.result.runs, nextCursor: page.result.nextCursor ?? null } },
-      json,
-      formatAutomationRunsPage
-    )
-  }
+  ...AUTOMATION_RUN_HANDLERS
 }

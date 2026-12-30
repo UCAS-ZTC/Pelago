@@ -225,7 +225,11 @@ import {
   AutomationCreate,
   AutomationId,
   AutomationList,
+  AutomationNeedsOwnerPauseBotToday,
+  AutomationNeedsOwnerResolve,
   AutomationRunCancel,
+  AutomationRunNow,
+  AutomationRunResultSet,
   AutomationRuns,
   AutomationUpdate
 } from './automations/automation-params'
@@ -1668,7 +1672,10 @@ export const RPC_PARAMS_BY_METHOD = {
   'automation.create': AutomationCreate,
   'automation.delete': AutomationId,
   'automation.list': AutomationList,
-  'automation.runNow': AutomationId,
+  'automation.needsOwner.pauseBotToday': AutomationNeedsOwnerPauseBotToday,
+  'automation.needsOwner.resolve': AutomationNeedsOwnerResolve,
+  'automation.runNow': AutomationRunNow,
+  'automation.runResult.set': AutomationRunResultSet,
   'automation.runs': AutomationRuns,
   'automation.show': AutomationId,
   'automation.update': AutomationUpdate,

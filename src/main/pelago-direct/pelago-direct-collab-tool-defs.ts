@@ -1,15 +1,10 @@
 // Flat 4-dialect-safe JSON Schemas (Anthropic / OpenAI / Responses / Gemini) for Pelago Direct native collaboration tools.
-import type { Bot } from '../../shared/bot-types'
-import { effectiveBotAuthority } from '../../shared/ztc-bots/pelago-org-authority'
 import { PELAGO_ROUTABLE_TIERS } from '../../shared/ztc-bots/pelago-model-registry-schema'
-import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
-import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
-import type { PelagoDirectInteractionMode } from './pelago-direct-tool-definitions'
 import { defaultDirectToolRegistry } from './pelago-direct-tool-registry'
 import { PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS } from './pelago-direct-collab-tool-defs-ops'
 import { PELAGO_DIRECT_APPROVAL_TOOL } from './pelago-direct-collab-tool-defs-approval'
-import { canBotSeeCompanyOverview, PELAGO_DIRECT_COMPANY_TOOLS } from './pelago-direct-collab-tool-defs-company'
+import { PELAGO_DIRECT_COMPANY_TOOLS } from './pelago-direct-collab-tool-defs-company'
 import { PELAGO_DIRECT_TEAMMATE_TOOLS } from './pelago-direct-collab-tool-defs-teammate'
 import {
   isPelagoDirectA2aToolName,
@@ -26,8 +21,15 @@ import {
   PELAGO_DIRECT_SUBORDINATE_TOOL_NAMES,
   PELAGO_DIRECT_SUBORDINATE_TOOLS
 } from './pelago-direct-collab-tool-defs-subordinate'
+import {
+  isPelagoDirectAutomationToolName,
+  PELAGO_DIRECT_AUTOMATION_TOOL_NAMES,
+  PELAGO_DIRECT_AUTOMATION_TOOLS,
+  selectDirectCollabTools
+} from './pelago-direct-collab-tool-defs-automation'
 export {
   isPelagoDirectA2aToolName,
+  isPelagoDirectAutomationToolName,
   isPelagoDirectDevAndArtifactToolName,
   isPelagoDirectSubordinateToolName
 }
@@ -39,7 +41,8 @@ export const PELAGO_DIRECT_COLLAB_TOOL_NAMES = [
   'shared_memory_read', 'shared_memory_write', 'im_send_file', 'draft_email', 'company_tool_add', 'company_overview',
   ...PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES,
   ...PELAGO_DIRECT_A2A_TOOL_NAMES,
-  ...PELAGO_DIRECT_SUBORDINATE_TOOL_NAMES
+  ...PELAGO_DIRECT_SUBORDINATE_TOOL_NAMES,
+  ...PELAGO_DIRECT_AUTOMATION_TOOL_NAMES
 ] as const
 
 export type PelagoDirectCollabToolName = (typeof PELAGO_DIRECT_COLLAB_TOOL_NAMES)[number]
@@ -47,9 +50,6 @@ export type PelagoDirectCollabToolName = (typeof PELAGO_DIRECT_COLLAB_TOOL_NAMES
 const COLLAB_TOOL_NAME_SET: ReadonlySet<string> = new Set(PELAGO_DIRECT_COLLAB_TOOL_NAMES)
 const READ_ONLY_COLLAB_TOOLS = defaultDirectToolRegistry.namesByPredicate(
   (d) => d.readOnlyCollab === true
-)
-const MANAGER_ONLY_COLLAB_TOOLS = defaultDirectToolRegistry.namesByPredicate(
-  (d) => d.managerOnly === true
 )
 
 export function isPelagoDirectCollabToolName(name: string): name is PelagoDirectCollabToolName {
@@ -261,54 +261,13 @@ export const PELAGO_DIRECT_COLLAB_TOOLS: readonly ModelFabricIrTool[] = [
   ...PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS,
   ...PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS,
   ...PELAGO_DIRECT_A2A_TOOLS,
-  ...PELAGO_DIRECT_SUBORDINATE_TOOLS
+  ...PELAGO_DIRECT_SUBORDINATE_TOOLS,
+  ...PELAGO_DIRECT_AUTOMATION_TOOLS
 ]
 
 /** Selects role- and mode-scoped native collaboration tools for a bot-home or workspace-bound persona session. */
-export function selectDirectCollabToolsForSession(input: {
-  bot: Bot | null
-  isBotHomeSession: boolean
-  hasBoundPersona?: boolean
-  actsForOwner: boolean
-  hasCollabServices: boolean
-  policy?: PelagoGovernancePolicy
-  readOnlyMode: ReadOnlySessionMode | null
-  interactionMode: PelagoDirectInteractionMode
-  /** False: no file can go to a chat app, so the tool for it would only fail. */
-  hasChatApp?: boolean
-  /** Live subordinate check from host org tree (overrides role default for `company_overview`). */
-  hasSubordinates?: boolean
-}): readonly ModelFabricIrTool[] {
-  if (
-    !input.hasCollabServices ||
-    !input.actsForOwner ||
-    !input.bot ||
-    input.bot.paused ||
-    input.readOnlyMode !== null
-  ) {
-    return []
-  }
-  const readOnlyOnly = input.interactionMode === 'plan' || input.interactionMode === 'ask'
-  if (!input.isBotHomeSession) {
-    // Workspace-bound SOP pipeline employee steps get the 4 native dev & evidence tools plus read/governed A2A tools (never org/hub mutations).
-    if (!input.hasBoundPersona) {
-      return []
-    }
-    return [...PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS, ...PELAGO_DIRECT_A2A_TOOLS].filter((tool) =>
-      readOnlyOnly ? READ_ONLY_COLLAB_TOOLS.has(tool.name as PelagoDirectCollabToolName) : true
-    )
-  }
-  const policy = input.policy ?? 'balanced'
-  const auth = effectiveBotAuthority(input.bot, policy)
-  const canManageSubs = auth.manageSubordinates
-  const canSeeOverview = canBotSeeCompanyOverview(input.bot, auth.role, canManageSubs, input.hasSubordinates)
-
-  return PELAGO_DIRECT_COLLAB_TOOLS.filter((tool) => {
-    const name = tool.name as PelagoDirectCollabToolName
-    if (readOnlyOnly && !READ_ONLY_COLLAB_TOOLS.has(name)) { return false }
-    if (name === 'company_overview') { return canSeeOverview }
-    if (MANAGER_ONLY_COLLAB_TOOLS.has(name) && !canManageSubs) { return false }
-    if (name === 'pipeline_create' && !auth.manageScopedEventRules) { return false }
-    return name !== 'im_send_file' || input.hasChatApp !== false
-  })
+export function selectDirectCollabToolsForSession(
+  input: Parameters<typeof selectDirectCollabTools>[1]
+): readonly ModelFabricIrTool[] {
+  return selectDirectCollabTools(PELAGO_DIRECT_COLLAB_TOOLS, input)
 }

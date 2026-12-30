@@ -9,6 +9,7 @@ import { useContextualTour } from '@/components/contextual-tours/use-contextual-
 import { useAppStore } from '@/store/index'
 import type { AutomationDraft } from './authoring/AutomationEditorDialog'
 import { AUTOMATION_DEFAULT_TIME } from './authoring/automation-draft-model'
+import { DEFAULT_AUTOMATION_LIMITS_DRAFT } from './authoring/automation-limits-draft'
 import type { AutomationActionNotice } from './hosts/automation-row-action-dispatch'
 import type { AutomationHostCatalogEntry } from './hosts/automation-host-catalog-types'
 import type { AutomationCreateDestination } from './authoring/automation-create-destination'
@@ -111,6 +112,7 @@ export function useAutomationsPageLocalState(store: AutomationsPageStoreState) {
   const [targetEdited, setTargetEdited] = useState(false)
   const [draftAtOpen, setDraftAtOpen] = useState<AutomationDraft | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<AutomationListRow | null>(null)
+  const [overlapConfirmTarget, setOverlapConfirmTarget] = useState<AutomationListRow | null>(null)
   const [externalDeleteTarget, setExternalDeleteTarget] = useState<{
     manager: ExternalAutomationManager
     job: ExternalAutomationJob
@@ -156,7 +158,8 @@ export function useAutomationsPageLocalState(store: AutomationsPageStoreState) {
     customSchedule: '',
     missedRunGraceMinutes: '720',
     savedSchedule: null,
-    scheduleWarning: null
+    scheduleWarning: null,
+    ...DEFAULT_AUTOMATION_LIMITS_DRAFT
   })
   const draftRef = useRef(draft)
   // Keep async editor actions on the latest draft before they can run.
@@ -238,6 +241,8 @@ export function useAutomationsPageLocalState(store: AutomationsPageStoreState) {
     setDraftAtOpen,
     deleteTarget,
     setDeleteTarget,
+    overlapConfirmTarget,
+    setOverlapConfirmTarget,
     externalDeleteTarget,
     setExternalDeleteTarget,
     dontAskDeleteAgain,

@@ -17,6 +17,10 @@ import {
 } from './automation-create-destination'
 import { buildDraftSchedule } from './automation-draft-model'
 import {
+  buildAutomationLimitsCreateFields,
+  buildAutomationLimitsUpdateFields
+} from './automation-limits-draft'
+import {
   createAutomationOnDestination,
   saveExistingAutomation
 } from './automation-orca-save-operations'
@@ -112,7 +116,8 @@ export async function saveBotAutomation(
       ...(isSameBotTarget(current?.bot, bot) ? {} : { bot }),
       timezone,
       missedRunGraceMinutes,
-      ...botSchedulePatch(draft.eventsOnly === true, current, { rrule, dtstart: time.now })
+      ...botSchedulePatch(draft.eventsOnly === true, current, { rrule, dtstart: time.now }),
+      ...buildAutomationLimitsUpdateFields(draft, current)
     }
     const saved = await saveExistingAutomation(
       context,
@@ -156,7 +161,8 @@ export async function saveBotAutomation(
     timezone,
     rrule,
     dtstart: time.now,
-    missedRunGraceMinutes
+    missedRunGraceMinutes,
+    ...buildAutomationLimitsCreateFields(draft)
   }
   const saved = await createAutomationOnDestination(
     here.authority,

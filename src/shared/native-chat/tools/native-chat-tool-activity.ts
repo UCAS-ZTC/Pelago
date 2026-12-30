@@ -90,6 +90,7 @@ const FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, string>> = {
   artifact_inspect: 'Verified Evidence',
   delegation_dispatch: 'Dispatch Delegation',
   delegation_report: 'Delegation Report',
+  run_result: 'Run Result',
   delegation_action: 'Delegation Review',
   delegation_list: 'Delegations',
   approval_decide: 'Approval',

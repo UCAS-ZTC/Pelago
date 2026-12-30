@@ -194,7 +194,18 @@ export async function runAutomationLaunch<Target extends RunTarget>(
             outputSnapshot: completion.outputSnapshot ?? null,
             error: completion.error ?? null,
             errorCode: completion.errorCode ?? null,
-            errorParams: completion.errorParams ?? null
+            errorParams: completion.errorParams ?? null,
+            ...(completion.outcome !== undefined ? { outcome: completion.outcome } : {}),
+            ...(completion.outcomeSummary !== undefined
+              ? { outcomeSummary: completion.outcomeSummary }
+              : {}),
+            ...(completion.outcomeNeeds !== undefined
+              ? { outcomeNeeds: completion.outcomeNeeds }
+              : {}),
+            ...(completion.deliverables !== undefined
+              ? { deliverables: completion.deliverables }
+              : {}),
+            ...(completion.outcomeFollowupSent ? { outcomeFollowupSent: true as const } : {})
           }),
         (error) =>
           ctx.markDispatchResult({

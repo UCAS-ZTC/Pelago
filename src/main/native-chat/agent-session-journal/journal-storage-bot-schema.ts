@@ -36,7 +36,12 @@ export const storedAutomationResultNote = lazyZodSchema(() =>
     at: z.number(),
     readWith: text,
     manual: z.literal(true).optional(),
-    stopped: z.literal(true).optional()
+    stopped: z.literal(true).optional(),
+    runOutcome: text,
+    outcomeNeeds: text,
+    deliverables: z.array(z.object({ name: z.string(), path: z.string() })).optional(),
+    costUsd: z.number().optional(),
+    costUnavailableReason: text
   })
 )
 

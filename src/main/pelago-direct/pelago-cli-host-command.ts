@@ -31,6 +31,13 @@ const BOT_TWO_WORD_HOST_SPECS: ReadonlyMap<string, HostCommandSpec> = new Map([
       key: 'bot return',
       flags: spec('data json-payload file run-id')
     }
+  ],
+  [
+    'run-result',
+    {
+      key: 'bot run-result',
+      flags: spec('result summary needs run-id deliverable')
+    }
   ]
 ])
 

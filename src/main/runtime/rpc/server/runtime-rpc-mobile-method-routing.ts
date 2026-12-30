@@ -57,6 +57,8 @@ export const EXECUTION_HOST_METHODS = [
   'automation.delete',
   'automation.runNow',
   'automation.runs',
+  'automation.needsOwner.resolve',
+  'automation.needsOwner.pauseBotToday',
   'browser.back',
   // Gated on browser.certificate-trust.v1; older hosts refuse it here, which the phone treats as unavailable.
   'browser.certificate.proceed',

@@ -6,15 +6,10 @@ import { capturedAutomationOwner } from '../hosts/automation-captured-owner'
 import {
   automationChatSupport,
   automationDraftLaunchSetup,
-  automationCopyLaunchSetup,
   automationLaunchWorkspace
 } from './automation-launch-surface'
 import { toast } from 'sonner'
-import type {
-  Automation,
-  AutomationCreateInput,
-  AutomationUpdateInput
-} from '../../../../../shared/automations/automation-definition'
+import type { Automation } from '../../../../../shared/automations/automation-definition'
 import { getRepoExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store/index'
@@ -24,6 +19,7 @@ import {
   type AutomationDispatchResult
 } from '../hosts/automation-row-action-dispatch'
 import { buildDraftPrecheck, buildDraftSchedule } from './automation-draft-model'
+import { buildOrcaAutomationSavePayloads } from './automation-orca-save-payloads'
 import { buildAutomationRunContextForRepo } from './automation-run-context'
 import { resolveAutomationSetupDecisionForSave } from './automation-setup-decision'
 import { confirmAutomationSaveSetup } from './automation-setup-review'
@@ -187,62 +183,22 @@ export async function saveOrcaAutomation(
     edited('surface') ? surface : (currentAutomation?.surface ?? surface),
     currentAutomation
   )
-  const updates: AutomationUpdateInput = {
-    ...(edited('name') ? { name: draft.name } : {}),
-    ...(edited('prompt') ? { prompt: draft.prompt } : {}),
-    ...(edited('precheckCommand') || edited('precheckTimeoutSeconds') ? { precheck } : {}),
-    ...(edited('agentId') ? { agentId: draft.agentId } : {}),
-    ...(!currentAutomation ||
-    draft.launchSetupPatch ||
-    edited('surface') ||
-    edited('extraAgentArgs')
-      ? launchSetup
-      : {}),
-    ...(targetEdited
-      ? {
-          runContext,
-          projectId: draft.projectId,
-          workspaceMode: draft.workspaceMode,
-          workspaceId: draft.workspaceId
-        }
-      : {}),
-    ...(edited('baseBranch') ? { baseBranch: draft.baseBranch.trim() || null } : {}),
-    ...(trust || edited('setupDecision') || setupDecision !== currentAutomation?.setupDecision
-      ? { setupDecision }
-      : {}),
-    ...(setupTrustHash ? { setupTrustHash } : {}),
-    ...(edited('reuseSession') || edited('workspaceMode')
-      ? { reuseSession: draft.workspaceMode === 'existing' && draft.reuseSession }
-      : {}),
-    ...(edited('missedRunGraceMinutes') ? { missedRunGraceMinutes } : {})
-  }
-  if (!currentAutomation || (scheduleEdited && currentAutomation.rrule !== rrule)) {
-    updates.rrule = rrule
-    updates.dtstart = time.now
-  }
-  const createInput: AutomationCreateInput = automationCopyLaunchSetup(currentAutomation, updates, {
-    name: currentAutomation ? currentAutomation.name : draft.name,
-    prompt: currentAutomation ? currentAutomation.prompt : draft.prompt,
-    precheck: currentAutomation ? currentAutomation.precheck : precheck,
-    agentId: currentAutomation ? currentAutomation.agentId : draft.agentId,
-    ...launchSetup,
-    runContext: currentAutomation ? currentAutomation.runContext : runContext,
-    projectId: currentAutomation ? currentAutomation.projectId : draft.projectId,
-    workspaceMode: currentAutomation ? currentAutomation.workspaceMode : draft.workspaceMode,
-    workspaceId: currentAutomation ? currentAutomation.workspaceId : draft.workspaceId,
-    baseBranch: currentAutomation ? currentAutomation.baseBranch : draft.baseBranch.trim() || null,
-    setupDecision: currentAutomation ? currentAutomation.setupDecision : setupDecision,
-    setupTrustHash: 'setupDecision' in updates ? setupTrustHash : currentAutomation?.setupTrustHash,
-    reuseSession: currentAutomation
-      ? currentAutomation.reuseSession
-      : draft.workspaceMode === 'existing' && draft.reuseSession,
+  const { updates, createInput } = buildOrcaAutomationSavePayloads({
+    draft,
+    currentAutomation,
+    edited,
+    targetEdited,
+    scheduleEdited,
+    rrule,
+    missedRunGraceMinutes,
+    precheck,
+    launchSetup,
+    runContext,
+    setupDecision,
+    trust,
+    setupTrustHash,
     timezone,
-    rrule: currentAutomation ? currentAutomation.rrule : rrule,
-    dtstart: currentAutomation ? currentAutomation.dtstart : (updates.dtstart ?? time.now),
-    missedRunGraceMinutes: currentAutomation
-      ? currentAutomation.missedRunGraceMinutes
-      : missedRunGraceMinutes,
-    ...updates
+    now: time.now
   })
 
   const destinationResult = resolveAutomationEditDestination({

@@ -49,7 +49,18 @@ export const AUTOMATION_RUN_FAILURE_COPY = {
   precheckDidNotExit: 'Precheck did not exit within {{seconds}} s.',
   newWorkspaceDidNotStart: 'The new workspace and its agent did not start within {{seconds}} s.',
   chatDidNotTakeRun: "The agent's chat did not take this run within {{seconds}} s.",
-  terminalDidNotStart: "The agent's terminal did not start within {{seconds}} s."
+  terminalDidNotStart: "The agent's terminal did not start within {{seconds}} s.",
+  overlapRunning: 'Skipped because the previous run is still running.',
+  needsOwnerPausedToday:
+    'Paused for the rest of today because an earlier run needs you: {{needs}}',
+  botPausedToday:
+    'Paused for the rest of today because you paused {{bot}}\'s other scheduled tasks today.',
+  dailyCostCapReached:
+    'Skipped because today\'s spend ({{spent}}) reached the daily limit ({{limit}}).',
+  runCostCapExceeded:
+    'Stopped because this run spent {{spent}}, over its per-run limit of {{limit}}.',
+  runDurationCapExceeded:
+    'Stopped because this run reached its {{minutes}}-minute duration limit.'
 } as const
 
 export type AutomationRunFailureCode = keyof typeof AUTOMATION_RUN_FAILURE_COPY
@@ -76,6 +87,11 @@ export function automationRunFailure(
     | 'wslDistroStopped'
     | 'managedHostServer'
     | 'botPaused'
+    | 'needsOwnerPausedToday'
+    | 'botPausedToday'
+    | 'dailyCostCapReached'
+    | 'runCostCapExceeded'
+    | 'runDurationCapExceeded'
     | AutomationLaunchStepTimeoutCode
   >
 ): AutomationRunFailure
@@ -92,8 +108,20 @@ export function automationRunFailure(
   params: { host: string }
 ): AutomationRunFailure
 export function automationRunFailure(
-  errorCode: 'botPaused',
+  errorCode: 'botPaused' | 'botPausedToday',
   params: { bot: string }
+): AutomationRunFailure
+export function automationRunFailure(
+  errorCode: 'needsOwnerPausedToday',
+  params: { needs: string }
+): AutomationRunFailure
+export function automationRunFailure(
+  errorCode: 'dailyCostCapReached' | 'runCostCapExceeded',
+  params: { spent: string; limit: string }
+): AutomationRunFailure
+export function automationRunFailure(
+  errorCode: 'runDurationCapExceeded',
+  params: { minutes: string }
 ): AutomationRunFailure
 export function automationRunFailure(
   errorCode: AutomationLaunchStepTimeoutCode,

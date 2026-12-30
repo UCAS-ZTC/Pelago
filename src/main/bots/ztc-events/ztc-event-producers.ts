@@ -66,7 +66,7 @@ export function attachZtcAutomationRunHook(
       return
     }
     const automation = store.listAutomations().find((entry) => entry.id === run.automationId)
-    runtime.ztcEvents.onAutomationRunFinished(automation, run)
+    runtime.ztcEvents?.onAutomationRunFinished(automation, run)
   }
 }
 

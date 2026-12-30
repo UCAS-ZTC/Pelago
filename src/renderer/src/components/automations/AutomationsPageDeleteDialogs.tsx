@@ -3,6 +3,8 @@ import {
   AutomationDeleteDialog,
   ExternalAutomationDeleteDialog
 } from './authoring/AutomationDeleteDialogs'
+import type { AutomationListRow } from './listing/automation-list-row-identity'
+import { AutomationOverlapConfirmDialog } from './runs/AutomationOverlapConfirmDialog'
 
 type Props = {
   deleteTarget: React.ComponentProps<typeof AutomationDeleteDialog>['deleteTarget']
@@ -19,6 +21,9 @@ type Props = {
   >['confirmButtonRef']
   setExternalDeleteTarget: (target: null) => void
   confirmDeleteExternalAutomation: () => void
+  overlapTarget?: AutomationListRow | null
+  setOverlapTarget?: (target: AutomationListRow | null) => void
+  runNowAllowOverlap?: (row: AutomationListRow) => void
 }
 
 export function AutomationsPageDeleteDialogs({
@@ -31,7 +36,10 @@ export function AutomationsPageDeleteDialogs({
   externalDeleteTarget,
   externalDeleteConfirmButtonRef,
   setExternalDeleteTarget,
-  confirmDeleteExternalAutomation
+  confirmDeleteExternalAutomation,
+  overlapTarget = null,
+  setOverlapTarget,
+  runNowAllowOverlap
 }: Props): React.JSX.Element {
   return (
     <>
@@ -62,6 +70,17 @@ export function AutomationsPageDeleteDialogs({
         }}
         onCancel={() => setExternalDeleteTarget(null)}
         onConfirm={confirmDeleteExternalAutomation}
+      />
+      <AutomationOverlapConfirmDialog
+        automationName={overlapTarget?.automation.name ?? null}
+        onCancel={() => setOverlapTarget?.(null)}
+        onRunAnyway={() => {
+          const target = overlapTarget
+          setOverlapTarget?.(null)
+          if (target) {
+            runNowAllowOverlap?.(target)
+          }
+        }}
       />
     </>
   )

@@ -1,6 +1,7 @@
 /** Keep host origin on every visible row. Until a host in view commits an answer, preserve the caller’s prior rows instead of claiming an empty result. */
 
 import type { Automation } from '../../../../../shared/automations/automation-definition'
+import type { AutomationTodaySummary } from '../../../../../shared/automations/history/automation-run-outcome'
 import type { AutomationHostCacheEntry } from './automation-host-cache-types'
 import type {
   AutomationHostCatalog,
@@ -41,6 +42,8 @@ export type AutomationHostListRows = {
   groups: readonly AutomationHostGroup[]
   /** False until a host in view committed a response, cached or fresh. */
   answered: boolean
+  /** Aggregated summary of today's runs across visible hosts when reported. */
+  todaySummary?: AutomationTodaySummary | null
 }
 
 export type AutomationHostListRowsInput = {
@@ -103,12 +106,16 @@ export function resolveAutomationHostListRows(
   const groups: AutomationHostGroup[] = []
   const groupByKey = new Map<string, AutomationHostGroup & { hosts: AutomationHostGroupHost[] }>()
   const capturedRows: AutomationCapturedRow[] = []
+  const todaySummaries: AutomationTodaySummary[] = []
   let answered = false
 
   for (const entry of entries) {
     const cached = input.entry(entry.stableKey)
     if (cached && cached.fetchedAt !== null) {
       answered = true
+    }
+    if (cached?.todaySummary) {
+      todaySummaries.push(cached.todaySummary)
     }
     const authorityKey = automationAuthorityCatalogKey(entry.stableRef.authority)
     const hostRows: AutomationListRow[] = []
@@ -140,12 +147,42 @@ export function resolveAutomationHostListRows(
     group.hosts.push({ entry, rows: hostRows })
   }
 
+  const mergedTodaySummary: AutomationTodaySummary | null =
+    todaySummaries.length === 0
+      ? null
+      : todaySummaries.reduce<AutomationTodaySummary>(
+          (acc, cur) => ({
+            dayKey: acc.dayKey,
+            total: acc.total + cur.total,
+            achieved: acc.achieved + cur.achieved,
+            nothingToDo: acc.nothingToDo + cur.nothingToDo,
+            needsOwner: acc.needsOwner + cur.needsOwner,
+            notSaid: acc.notSaid + cur.notSaid,
+            failed: acc.failed + cur.failed,
+            totalCostUsd:
+              acc.totalCostUsd !== null || cur.totalCostUsd !== null
+                ? Math.round(((acc.totalCostUsd ?? 0) + (cur.totalCostUsd ?? 0)) * 10_000) / 10_000
+                : null
+          }),
+          {
+            dayKey: todaySummaries[0]!.dayKey,
+            total: 0,
+            achieved: 0,
+            nothingToDo: 0,
+            needsOwner: 0,
+            notSaid: 0,
+            failed: 0,
+            totalCostUsd: null
+          }
+        )
+
   return {
     rows,
     automations: rows.map((row) => row.automation),
     // Catalog order places owned Self/SSH copies before ownerless orphan copies, preserving captured ownership.
     capturedOwners: captureAutomationOwners(capturedRows),
     groups: input.resolution.effective.kind === 'all' ? groups : [],
-    answered
+    answered,
+    todaySummary: mergedTodaySummary
   }
 }

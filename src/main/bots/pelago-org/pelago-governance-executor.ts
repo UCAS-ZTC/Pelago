@@ -29,6 +29,7 @@ import {
 } from './pelago-shared-hub-governance'
 import { applyApprovedSubordinateStagedWriteProposal } from './pelago-subordinate-staged-write'
 import { applyApprovedCompanyTool } from '../pelago-company-tools/pelago-company-tool-approved'
+import { applyApprovedAutomationLimitsProposal } from '../../runtime/rpc/methods/automations/automation-limit-governance'
 import { applyApprovedPipelineProposal } from '../pelago-pipelines/pelago-pipeline-governance-apply'
 import { applyApprovedSharedMemoryProposal } from './pelago-shared-memory-governance'
 import { resumeApprovedExecutionProposal } from './pelago-governance-exec-resume'
@@ -261,6 +262,13 @@ export async function applyApprovedPelagoProposal(
     }
     case 'company_tool.save': {
       const applied = await applyApprovedCompanyTool(runtime, proposal)
+      beforeJson = applied.beforeJson
+      afterJson = applied.afterJson
+      auditTargetId = applied.auditTargetId
+      break
+    }
+    case 'automation.limits.update': {
+      const applied = await applyApprovedAutomationLimitsProposal(runtime, proposal, payload)
       beforeJson = applied.beforeJson
       afterJson = applied.afterJson
       auditTargetId = applied.auditTargetId

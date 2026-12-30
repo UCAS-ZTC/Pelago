@@ -14,6 +14,16 @@ import {
 } from '../../../../../shared/automations/automation-chat-row'
 import { NativeChatMarkdown } from '../markdown/NativeChatMarkdown'
 import { NativeChatCodeBlock } from '../markdown/code/NativeChatCodeBlock'
+import { PelagoDeliverableFileChip } from '@/components/pelago-org/PelagoDeliverableFileChip'
+import {
+  AutomationOutcomeBadge,
+  automationOutcomeLabel
+} from '@/components/automations/runs/AutomationOutcomeBadge'
+import {
+  formatAutomationCost,
+  formatOwnLoginCostNotice,
+  formatOwnLoginCostShort
+} from '@/components/automations/runs/automation-usage-model'
 import { useNativeChatVisualOwner } from '../media/visuals/native-chat-visual-owner'
 import { useNativeChatDisclosure } from '../messages/disclosure/native-chat-disclosure-store'
 import { useAutomationRunWording } from './automation-run-wording'
@@ -59,7 +69,21 @@ export function NativeChatAutomationResultRow({
   )
   const finished = note.outcome === 'finished'
   const label = note.trigger === 'schedule' ? say('scheduled') : say('event')
-  const status = finished ? say('finished') : say('couldNotFinish')
+  const status =
+    finished && note.runOutcome
+      ? automationOutcomeLabel(note.runOutcome, t)
+      : finished
+        ? say('finished')
+        : say('couldNotFinish')
+  const costText =
+    typeof note.costUsd === 'number'
+      ? formatAutomationCost(note.costUsd, t)
+      : note.costUnavailableReason === 'engine_own_login'
+        ? formatOwnLoginCostShort(t)
+        : null
+  const costTitle =
+    note.costUnavailableReason === 'engine_own_login' ? formatOwnLoginCostNotice(t) : undefined
+  const canOpenLocalFile = (owner?.target ?? { kind: 'local' }).kind === 'local'
   return (
     <NativeChatAutomationRowFrame
       mark={useResultMark(note)}
@@ -73,12 +97,46 @@ export function NativeChatAutomationResultRow({
       clampDetails={isLong(note.result)}
     >
       <>
+        {note.runOutcome || costText ? (
+          <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            {note.runOutcome ? <AutomationOutcomeBadge outcome={note.runOutcome} pill /> : null}
+            {costText ? (
+              <span className="tabular-nums" title={costTitle}>
+                {costText}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+        {note.runOutcome === 'needs_owner' && note.outcomeNeeds ? (
+          <div
+            data-chat-automation-needs-owner=""
+            className="mb-2 rounded-md border border-border bg-muted/40 px-2.5 py-1.5 text-xs text-foreground"
+          >
+            <span className="font-medium text-status-warning-text">
+              {t('automations.outcome.needsOwner', 'Needs you')}
+            </span>
+            {': '}
+            <span>{note.outcomeNeeds}</span>
+          </div>
+        ) : null}
         <NativeChatMarkdown
           content={note.result}
           variant="document"
           renderCodeBlock={NativeChatCodeBlock}
           className="text-sm text-card-foreground"
         />
+        {note.deliverables && note.deliverables.length > 0 ? (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            {note.deliverables.map((item) => (
+              <PelagoDeliverableFileChip
+                key={`${item.path}:${item.name}`}
+                filePath={item.path}
+                canOpenLocalFile={canOpenLocalFile}
+                variant="row"
+              />
+            ))}
+          </div>
+        ) : null}
         <p className={`${ROW_NOTE} mt-2`}>
           {note.readWith !== undefined
             ? t('components.native-chat.automationResult.read', COPY.read, {

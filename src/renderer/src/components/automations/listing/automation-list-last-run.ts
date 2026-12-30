@@ -4,7 +4,9 @@ import type { Automation } from '../../../../../shared/automations/automation-de
 import {
   getAutomationRunListedAt,
   type AutomationRun,
-  type AutomationRunStatus
+  type AutomationRunOutcome,
+  type AutomationRunStatus,
+  type AutomationRunUsageUnavailableReason
 } from '../../../../../shared/automations/history/automation-run'
 import { wasRunStopped } from '../../../../../shared/automations/history/automation-run-stopped'
 import type { ExternalAutomationJob } from '../../../../../shared/automations/external/external-automation'
@@ -22,6 +24,10 @@ export type AutomationLastRunSnapshot = {
   at: number | null
   tone: AutomationLastRunTone
   statusLabel: string
+  outcome?: AutomationRunOutcome | null
+  outcomeSummary?: string | null
+  costUsd?: number | null
+  costUnavailableReason?: AutomationRunUsageUnavailableReason | null
 }
 
 const EXTERNAL_FAILED_STATUSES = new Set(['failed', 'fail', 'error', 'dispatch_failed'])
@@ -43,6 +49,10 @@ export function getAutomationRowLastRunSnapshot(
       lastRunStopped?: true
       lastRunAt?: number | null
       lastRunListedAt?: number | null
+      lastRunOutcome?: AutomationRunOutcome | null
+      lastRunOutcomeSummary?: string | null
+      lastRunCostUsd?: number | null
+      lastRunCostUnavailableReason?: AutomationRunUsageUnavailableReason | null
     } | null
   },
   t?: Translate
@@ -58,7 +68,17 @@ export function getAutomationRowLastRunSnapshot(
         row.automation.lastRunAt ??
         null,
       tone: getToneForAutomationRunStatus(status, stopped),
-      statusLabel: getAutomationRunStatusLabel(status, t, stopped)
+      statusLabel: getAutomationRunStatusLabel(status, t, stopped),
+      ...(row.usageSummary?.lastRunOutcome ? { outcome: row.usageSummary.lastRunOutcome } : {}),
+      ...(row.usageSummary?.lastRunOutcomeSummary
+        ? { outcomeSummary: row.usageSummary.lastRunOutcomeSummary }
+        : {}),
+      ...(row.usageSummary?.lastRunCostUsd !== undefined
+        ? { costUsd: row.usageSummary.lastRunCostUsd }
+        : {}),
+      ...(row.usageSummary?.lastRunCostUnavailableReason
+        ? { costUnavailableReason: row.usageSummary.lastRunCostUnavailableReason }
+        : {})
     }
   }
   return getLocalAutomationLastRunSnapshot(row.automation, undefined, t)
@@ -74,7 +94,14 @@ export function getLocalAutomationLastRunSnapshot(
     return {
       at: getAutomationRunListedAt(lastRun),
       tone: getToneForAutomationRunStatus(lastRun.status, stopped),
-      statusLabel: getAutomationRunStatusLabel(lastRun.status, t, stopped)
+      statusLabel: getAutomationRunStatusLabel(lastRun.status, t, stopped),
+      ...(lastRun.outcome ? { outcome: lastRun.outcome } : {}),
+      ...(lastRun.outcomeSummary ? { outcomeSummary: lastRun.outcomeSummary } : {}),
+      ...(lastRun.usage?.status === 'known' && lastRun.usage.estimatedCostUsd !== null
+        ? { costUsd: lastRun.usage.estimatedCostUsd }
+        : lastRun.usage?.unavailableReason
+          ? { costUnavailableReason: lastRun.usage.unavailableReason }
+          : {})
     }
   }
   if (automation.lastRunAt) {

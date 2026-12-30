@@ -263,13 +263,17 @@ export async function deleteBotAutomation(
 
 export async function runAutomationNowForTarget(
   automation: Pick<Automation, 'id' | 'runContext'>,
-  sourceTarget?: AutomationHostTarget | null
+  sourceTarget?: AutomationHostTarget | null,
+  options?: { allowOverlap?: boolean }
 ): Promise<AutomationRun> {
   const target = getAutomationOwnerTarget(automation, sourceTarget)
   const result = await callRuntimeRpc<{ run: AutomationRun }>(
     target,
     'automation.runNow',
-    { id: automation.id },
+    {
+      id: automation.id,
+      ...(options?.allowOverlap ? { allowOverlap: true } : {})
+    },
     { timeoutMs: 15_000 }
   )
   return result.run

@@ -4,14 +4,17 @@ import type { PelagoDepartmentRecord, PelagoGroupMetaRecord } from '../../../sha
 import type { PelagoGovernanceProposalRecord, PelagoProposalStatus } from '../../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoApprovalDesk } from './pelago-approval-desk'
 import { withPelagoApprovalOwnerNotices } from './pelago-approval-owner-notice'
-import { cancelExecutionApprovalsForBot } from './pelago-exec-approval-registry'
 import { invalidateExternalGrantCachesForProposal } from '../owner-named-places/approved-external-write-places'
 import type { StructuredAgentSessionRequestFailure } from '../../native-chat/agent-session-wire/observations/structured-agent-session-request-failures'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
-import { botOfSessionOrPersona } from '../bot-session-tabs'
 import type { BotsDbWorkerClient } from '../db-worker/bots-db-worker-client'
 import { buildPelagoSupervisorDeps } from './pelago-delegation-session-cancel'
+import {
+  handleOrgBotRequestFailed,
+  handleOrgBotTurnFinished,
+  handleOrgBotUnavailable
+} from './pelago-org-host-bot-events'
 import { createRuntimeApprovalDesk } from './pelago-approval-desk-runtime'
 import { PelagoDelegationSupervisor } from './pelago-delegation-supervisor'
 import {
@@ -28,6 +31,7 @@ import {
   createPelagoStandingHostOps,
   type PelagoStandingHostOps
 } from './pelago-standing-permission-use-buffer'
+import { createPelagoAutomationGuardHostOps, type PelagoAutomationGuardHostOps } from './pelago-automation-guard-host-ops'
 
 export type PelagoProposalLifecycleEvent =
   /** It waits for the owner from now on, new or passed on by a manager. */
@@ -45,6 +49,7 @@ export class PelagoOrgHost {
   private readonly unregisterResolvers: () => void
   readonly supervisor: PelagoDelegationSupervisor
   readonly approvals: PelagoApprovalDesk
+  readonly automationGuards: PelagoAutomationGuardHostOps
 
   constructor(
     private readonly deps: {
@@ -93,6 +98,7 @@ export class PelagoOrgHost {
       approvals: this.approvals,
       supervisor: this.supervisor
     })
+    this.automationGuards = createPelagoAutomationGuardHostOps({ hasActiveStore: () => this.hasActiveStore(), store: () => this.store(), runtime: deps.runtime, notify: deps.notify })
   }
 
   private storeAt(path: string): PelagoOrgRemote {
@@ -130,38 +136,25 @@ export class PelagoOrgHost {
     return (await this.hasActiveStore()) ? this.store().findDelegationsForArtifact(artifactId, sessionId) : []
   }
 
-  async onBotTurnFinished(input: {
-    botId: string; sessionId: string; outcome: string; assistantText?: string; structuredResult?: Record<string, unknown> | null
-  }): Promise<void> {
-    if (!(await this.hasActiveStore())) { return }
-    await this.supervisor.onSubordinateTurnFinished(input).catch((error: unknown) => {
-      console.warn('[pelago-org] subordinate turn supervision failed', error)
-    })
-    if (input.outcome !== 'superseded') {
-      await this.supervisor.onIssuerTurnFinished(input).catch(() => 0)
-      await this.supervisor.flushPendingBatchInterimReviews({ botId: input.botId }).catch(() => 0)
+  private botHookDeps() {
+    return {
+      hasActiveStore: () => this.hasActiveStore(),
+      runtime: this.deps.runtime,
+      supervisor: this.supervisor,
+      approvals: this.approvals,
+      automationGuards: this.automationGuards
     }
   }
 
-  async onBotRequestFailed(failure: StructuredAgentSessionRequestFailure): Promise<void> {
-    if (!(await this.hasActiveStore())) { return }
-    const bot = botOfSessionOrPersona(this.deps.runtime().bots, failure.sessionId)
-    if (!bot) { return }
-    await this.onBotTurnFinished({
-      botId: bot.id, sessionId: failure.sessionId, outcome: failure.outcome,
-      assistantText: failure.death?.reason ?? `Agent ${failure.agent} ${failure.outcome}.`
-    })
-  }
+  onBotTurnFinished = (input: {
+    botId: string; sessionId: string; outcome: string; assistantText?: string; structuredResult?: Record<string, unknown> | null
+  }) => handleOrgBotTurnFinished(this.botHookDeps(), input)
 
-  async onBotUnavailable(botId: string, reason: string): Promise<void> {
-    cancelExecutionApprovalsForBot(botId, `Employee unavailable (${reason}) before approval.`)
-    this.deps.runtime().pelagoPrCi?.untrackForBot(botId)
-    if (!(await this.hasActiveStore())) { return }
-    await this.approvals.managerUnavailable(botId).catch(() => undefined)
-    await this.supervisor.onSubordinateUnavailable(botId, reason).catch((error: unknown) => {
-      console.warn('[pelago-org] subordinate unavailable hook failed', error)
-    })
-  }
+  onBotRequestFailed = (failure: StructuredAgentSessionRequestFailure) =>
+    handleOrgBotRequestFailed(this.botHookDeps(), failure)
+
+  onBotUnavailable = (botId: string, reason: string) =>
+    handleOrgBotUnavailable(this.botHookDeps(), botId, reason)
 
   private async notifySaved<T>(op: () => Promise<T>): Promise<T> {
     const saved = await op()

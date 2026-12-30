@@ -70,6 +70,8 @@ export const APPROVAL_EFFECT_COPY: Record<ApprovalEffectKey, string> = {
   memory_notes: 'The notes are added to the memory. You can undo it from the audit log.',
   company_tool:
     'It is saved and tried right away. The employees you allow can use it from then on; none of them sees the password or key.',
+  automation_limits:
+    'The scheduled task limits are updated as requested. You can undo this from the audit log.',
   org_change: 'The change takes effect right away.'
 }
 
