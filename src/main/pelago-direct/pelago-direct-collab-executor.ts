@@ -256,7 +256,10 @@ export async function executeDirectCollabTool(
         result = await executeDirectSubordinateCollabTool(name, args, caller, ctx.services)
         break
       case 'run_result':
-        result = await executeDirectAutomationCollabTool(args, caller, ctx.services)
+      case 'automation_create':
+      case 'automation_edit':
+      case 'automation_trial_accept':
+        result = await executeDirectAutomationCollabTool(name, args, caller, ctx.services)
         break
       case 'a2a_list_peers':
       case 'a2a_delegate': {

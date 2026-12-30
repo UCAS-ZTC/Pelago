@@ -186,6 +186,7 @@ describe('scheduled run outcome reporting across all 3 engines', () => {
                 // Simulate employee calling native run_result (Direct) or CLI bot run-result (Antigravity/Codex).
                 if (agent === 'pelago-direct') {
                   await executeDirectAutomationCollabTool(
+                    'run_result',
                     {
                       result: tc.input,
                       summary: `Summary for ${tc.input}`,

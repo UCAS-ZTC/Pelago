@@ -1,7 +1,8 @@
 // Host-only classifier deriving approval boundary, plain-language action detail, matter scope, and owner-said-so request.
 import type {
   PelagoApprovalBoundary,
-  PelagoApprovalBoundaryDetail
+  PelagoApprovalBoundaryDetail,
+  PelagoBoundaryActionKind
 } from '../../shared/ztc-bots/pelago-approval-boundary'
 import type {
   PelagoExecutionGovernanceAction,
@@ -34,6 +35,18 @@ export type ClassifiedApprovalBoundary = {
   boundaryDetail: PelagoApprovalBoundaryDetail
   matterScope: MatterScope | null
   ownerSaidSoRequest: OwnerSaidSoActionRequest | null
+}
+
+/** During a pre-launch trial, outward publishing, spending money, and irreversible deletes ALWAYS ask. */
+export function isTrialAlwaysAskBoundary(classified: {
+  boundary: PelagoApprovalBoundary | null
+  boundaryDetail?: { actionKind?: PelagoBoundaryActionKind } | null
+}): boolean {
+  return (
+    classified.boundary === 'outward' ||
+    classified.boundary === 'lasting_delete' ||
+    classified.boundaryDetail?.actionKind === 'pay'
+  )
 }
 
 /** Classifies any execution approval request into boundary, plain-language detail, matterScope, and owner-said-so spec. */

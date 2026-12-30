@@ -1,8 +1,12 @@
 // Shared matter-scope & standing-approval helpers used by Pelago Direct (balanced + autonomous) and other engines.
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import { inferExternalReadGrantForShellCommand } from '../bots/owner-named-places/external-read-grant-infer'
+import { isActiveAutomationTrialSession } from '../automations/run-history/automation-run-result-registry'
 import { inspectScriptsForSheet } from './pelago-direct-script-sheet'
-import { classifyApprovalBoundary } from './pelago-direct-approval-boundary'
+import {
+  classifyApprovalBoundary,
+  isTrialAlwaysAskBoundary
+} from './pelago-direct-approval-boundary'
 import { extractBrowserActionProposalFields } from './pelago-direct-browser-governance'
 import type { PelagoDirectA2aPrecheckSuccess } from './pelago-direct-collab-a2a-ops'
 import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance-helpers'
@@ -96,6 +100,8 @@ export async function resolveOrRequestExecutionApproval(input: {
     gitContext
   })
   const matterScope = externalReadGrant ? null : classified.matterScope
+  const isTrialRun = isActiveAutomationTrialSession(ctx.sessionId)
+  const trialAlwaysAsk = isTrialAlwaysAskBoundary(classified)
   const standing = await standingApprovalOf({
     bridge,
     sessionId: ctx.sessionId,
@@ -107,7 +113,9 @@ export async function resolveOrRequestExecutionApproval(input: {
     ownerSaidSoRequest: externalReadGrant ? null : classified.ownerSaidSoRequest,
     mcpMeta,
     governancePolicy,
-    vault: input.precheckedVault
+    vault: input.precheckedVault,
+    isTrialRun,
+    trialAlwaysAsk
   })
   const standingOffer = standingOfferGrantForRequest({
     matterScope,

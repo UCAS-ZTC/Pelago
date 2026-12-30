@@ -1,5 +1,6 @@
 // Resolves Pelago CLI argv words against the single command tier catalog in `pelago-cli-command-tiers.ts`.
 import { CLI_BOOLEAN_FLAGS, CLI_GLOBAL_VALUE_FLAGS } from '../../shared/cli/cli-argument-boundary'
+import { exceedsMaxRunsPerHourFromInputs } from '../../shared/automations/scheduling/automation-schedule-frequency'
 import { asksForCliHelp } from '../bots/bot-look-around-read-commands'
 import {
   PELAGO_CLI_COMMAND_ALIASES,
@@ -28,14 +29,19 @@ const AUTOMATION_OWNER_FLAG_RE =
   /^--(?:precheck|on|provider|agent|model|effort|extra-agent-args|setup|repo|workspace|project|project-host-setup)(?:=|$)/
 const PLAIN_CMD_WORD_RE = /^[a-z][a-z0-9-]*$/
 
-function isHighFrequencyCron(trigger: string): boolean {
-  const fields = trigger.trim().split(/\s+/)
-  if (fields.length !== 5) {
-    return false
+function allFlagValues(args: readonly string[], name: string): string[] {
+  const prefix = `--${name}=`
+  const found: string[] = []
+  for (let i = 0; i < args.length; i += 1) {
+    const word = args[i]!
+    if (word === `--${name}` && i + 1 < args.length) {
+      found.push(args[i + 1]!)
+      i += 1
+    } else if (word.startsWith(prefix)) {
+      found.push(word.slice(prefix.length))
+    }
   }
-  const minute = fields[0]!
-  const step = /^\*\/(\d{1,2})$/.exec(minute)
-  return step ? Number(step[1]) < 15 : !/^\d{1,2}(?:,\d{1,2}){0,3}$/.test(minute)
+  return found
 }
 
 export type ResolvedPelagoCliCommand =
@@ -178,12 +184,13 @@ export function resolvePelagoCliCommand(args: readonly string[]): ResolvedPelago
       tier = 'owner'
     }
     if (key === 'automations create' || key === 'automations edit') {
-      const resultsTo = singleFlagValue(rest, 'results-to')
-      const trigger = singleFlagValue(rest, 'trigger') ?? singleFlagValue(rest, 'schedule')
+      const resultsTo = allFlagValues(rest, 'results-to')
+      const triggers = [...allFlagValues(rest, 'trigger'), ...allFlagValues(rest, 'schedule')]
+      const times = allFlagValues(rest, 'time')
       if (
         rest.some((word) => AUTOMATION_OWNER_FLAG_RE.test(word)) ||
-        (resultsTo !== null && resultsTo !== 'chat' && resultsTo !== 'none') ||
-        (trigger !== null && isHighFrequencyCron(trigger))
+        resultsTo.some((place) => place !== 'chat' && place !== 'none') ||
+        exceedsMaxRunsPerHourFromInputs({ triggers, times, day: singleFlagValue(rest, 'day') })
       ) {
         tier = 'owner'
       }

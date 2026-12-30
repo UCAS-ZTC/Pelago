@@ -2,10 +2,22 @@ import {
   parseCronExpression,
   parseSchedule,
   tryParseAutomationRrule,
-  type ParsedCron
+  type ParsedCron,
+  type ParsedSingleSchedule
 } from './automation-schedule-parsing'
+import {
+  groupAutomationScheduleEntries,
+  MULTI_SCHEDULE_COLLAPSE_THRESHOLD,
+  splitAutomationScheduleRules
+} from './automation-schedule-multi'
 import { cronHasPossibleOccurrence } from './automation-cron-occurrence'
 import { escapeTerminalControlCharacters } from '../../terminal/output/terminal-control-character-escape'
+
+export {
+  MAX_UNAPPROVED_RUNS_PER_HOUR,
+  exceedsMaxRunsPerHour,
+  exceedsMaxRunsPerHourFromInputs
+} from './automation-schedule-frequency'
 
 export type AutomationCronScheduleClassification =
   | { kind: 'hourly'; minute: number; label: string }
@@ -15,15 +27,20 @@ export type AutomationCronScheduleClassification =
   | { kind: 'custom'; label: string }
   | { kind: 'invalid'; label: string }
 
-/** Locale-free schedule shape: the renderer localizes it, the CLI renders it in English. */
-export type AutomationScheduleDescriptor =
+/** Locale-free single schedule shape: the renderer localizes it, the CLI renders it in English. */
+export type SingleAutomationScheduleDescriptor =
   | { kind: 'hourly'; minute: number }
   | { kind: 'daily'; hour: number; minute: number }
   | { kind: 'weekdays'; hour: number; minute: number }
   | { kind: 'weekly'; hour: number; minute: number; dayOfWeek: number }
-  // `expression` carries a scheduler-valid RRULE no preset sentence can name (#24985).
+  // `expression` carries a scheduler-valid RRULE/cron no preset sentence can name (#24985).
   | { kind: 'custom'; expression?: string }
   | { kind: 'invalid' }
+
+/** Locale-free schedule shape: either one rule or a multi-time list of rules. */
+export type AutomationScheduleDescriptor =
+  | SingleAutomationScheduleDescriptor
+  | { kind: 'multi'; entries: readonly SingleAutomationScheduleDescriptor[] }
 
 // Why: shared labels feed the CLI, which must stay English regardless of OS or UI locale.
 const EN_DAY_NAMES = [
@@ -77,22 +94,6 @@ function setContainsRange(values: Set<number>, min: number, max: number): boolea
     }
   }
   return true
-}
-
-function formatParsedRruleSchedule(
-  schedule: NonNullable<ReturnType<typeof tryParseAutomationRrule>>
-): string {
-  if (schedule.preset === 'hourly') {
-    return `Hourly at :${String(schedule.minute).padStart(2, '0')}`
-  }
-  const time = formatTime(schedule.hour, schedule.minute)
-  if (schedule.preset === 'daily') {
-    return `Daily at ${time}`
-  }
-  if (schedule.preset === 'weekdays') {
-    return `Weekdays at ${time}`
-  }
-  return `${EN_DAY_NAMES[schedule.dayOfWeek]}s at ${time}`
 }
 
 function classifyParsedCronSchedule(rule: ParsedCron): AutomationCronScheduleClassification {
@@ -150,28 +151,104 @@ export function classifyAutomationCronSchedule(
   }
 }
 
+function formatEnglishMultiSchedule(
+  entries: readonly SingleAutomationScheduleDescriptor[]
+): string {
+  const clauses = groupAutomationScheduleEntries(entries)
+  if (entries.length > MULTI_SCHEDULE_COLLAPSE_THRESHOLD) {
+    if (clauses.length === 1) {
+      const only = clauses[0]!
+      if (only.kind === 'daily') {
+        return `Daily, ${entries.length} times`
+      }
+      if (only.kind === 'weekdays') {
+        return `Weekdays, ${entries.length} times`
+      }
+      if (only.kind === 'weekly') {
+        return `${EN_DAY_NAMES[only.dayOfWeek]}s, ${entries.length} times`
+      }
+    }
+    return `${entries.length} scheduled times`
+  }
+  return clauses
+    .map((clause) => {
+      if (clause.kind === 'daily') {
+        return `Daily at ${clause.times.map((t) => formatTime(t.hour, t.minute)).join(', ')}`
+      }
+      if (clause.kind === 'weekdays') {
+        return `Weekdays at ${clause.times.map((t) => formatTime(t.hour, t.minute)).join(', ')}`
+      }
+      if (clause.kind === 'weekly') {
+        return `${EN_DAY_NAMES[clause.dayOfWeek]}s at ${clause.times.map((t) => formatTime(t.hour, t.minute)).join(', ')}`
+      }
+      if (clause.kind === 'hourly') {
+        return `Hourly at ${clause.minutes.map((m) => `:${String(m).padStart(2, '0')}`).join(', ')}`
+      }
+      if (clause.kind === 'custom') {
+        return clause.expression ?? 'Custom schedule'
+      }
+      return 'Invalid schedule'
+    })
+    .join('; ')
+}
+
 export function formatAutomationSchedule(scheduleExpression: string): string {
-  try {
-    const trimmed = scheduleExpression.trim()
-    const schedule = parseSchedule(trimmed)
-    if (schedule.kind === 'cron') {
-      return classifyParsedCronSchedule(schedule).label
-    }
-    const rrule = tryParseAutomationRrule(trimmed)
-    if (rrule === null) {
-      return escapeTerminalControlCharacters(trimmed, true)
-    }
-    return formatParsedRruleSchedule(rrule)
-  } catch {
+  const descriptor = describeAutomationSchedule(scheduleExpression)
+  if (descriptor.kind === 'multi') {
+    return formatEnglishMultiSchedule(descriptor.entries)
+  }
+  if (descriptor.kind === 'invalid') {
     return 'Invalid schedule'
   }
+  if (descriptor.kind === 'custom') {
+    return descriptor.expression ?? 'Custom schedule'
+  }
+  if (descriptor.kind === 'hourly') {
+    return `Hourly at :${String(descriptor.minute).padStart(2, '0')}`
+  }
+  const time = formatTime(descriptor.hour, descriptor.minute)
+  if (descriptor.kind === 'daily') {
+    return `Daily at ${time}`
+  }
+  if (descriptor.kind === 'weekdays') {
+    return `Weekdays at ${time}`
+  }
+  return `${EN_DAY_NAMES[descriptor.dayOfWeek]}s at ${time}`
 }
 
 function toScheduleDescriptor(
   classification: AutomationCronScheduleClassification
-): AutomationScheduleDescriptor {
+): SingleAutomationScheduleDescriptor {
   const { label: _label, ...descriptor } = classification
   return descriptor
+}
+
+function describeSingleSchedule(
+  trimmed: string,
+  schedule: ParsedSingleSchedule
+): SingleAutomationScheduleDescriptor {
+  if (schedule.kind === 'cron') {
+    return toScheduleDescriptor(classifyParsedCronSchedule(schedule))
+  }
+  const rrule = tryParseAutomationRrule(trimmed)
+  if (rrule === null) {
+    return { kind: 'custom', expression: escapeTerminalControlCharacters(trimmed, true) }
+  }
+  if (rrule.preset === 'hourly') {
+    return { kind: 'hourly', minute: rrule.minute }
+  }
+  if (rrule.preset === 'weekly') {
+    return {
+      kind: 'weekly',
+      hour: rrule.hour,
+      minute: rrule.minute,
+      dayOfWeek: rrule.dayOfWeek
+    }
+  }
+  if (rrule.preset === 'weekdays') {
+    return { kind: 'weekdays', hour: rrule.hour, minute: rrule.minute }
+  }
+  return { kind: 'daily', hour: rrule.hour, minute: rrule.minute }
 }
 
 /** Share cron/RRULE parsing with formatAutomationSchedule, returning locale-free shape for caller-owned copy. */
@@ -181,28 +258,16 @@ export function describeAutomationSchedule(
   try {
     const trimmed = scheduleExpression.trim()
     const schedule = parseSchedule(trimmed)
-    if (schedule.kind === 'cron') {
-      return toScheduleDescriptor(classifyParsedCronSchedule(schedule))
+    if (schedule.kind === 'multi') {
+      const parts = splitAutomationScheduleRules(trimmed)
+      const entries = schedule.rules.map((rule, index) =>
+        describeSingleSchedule(parts[index] ?? '', rule)
+      )
+      return entries.some((entry) => entry.kind === 'invalid')
+        ? { kind: 'invalid' }
+        : { kind: 'multi', entries }
     }
-    const rrule = tryParseAutomationRrule(trimmed)
-    if (rrule === null) {
-      return { kind: 'custom', expression: escapeTerminalControlCharacters(trimmed, true) }
-    }
-    if (rrule.preset === 'hourly') {
-      return { kind: 'hourly', minute: rrule.minute }
-    }
-    if (rrule.preset === 'weekly') {
-      return {
-        kind: 'weekly',
-        hour: rrule.hour,
-        minute: rrule.minute,
-        dayOfWeek: rrule.dayOfWeek
-      }
-    }
-    if (rrule.preset === 'weekdays') {
-      return { kind: 'weekdays', hour: rrule.hour, minute: rrule.minute }
-    }
-    return { kind: 'daily', hour: rrule.hour, minute: rrule.minute }
+    return describeSingleSchedule(trimmed, schedule)
   } catch {
     return { kind: 'invalid' }
   }

@@ -1,4 +1,5 @@
 import React from 'react'
+import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/class-names'
 import { LIST_TABLE_SPAN_TRACKS_CLASS } from '@/lib/list-interaction/list-table-layout'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
@@ -49,19 +50,37 @@ export function AutomationRunIdentityCell({
   run,
   extra
 }: {
-  run: { runNumber?: number; scheduledFor: number }
+  run: { runNumber?: number; scheduledFor: number; trial?: true; earlierMissedCount?: number }
   /** A further line, such as folded occurrences. */
   extra?: React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
   const hasNumber = typeof run.runNumber === 'number'
+  const earlierMissed = run.earlierMissedCount ?? 0
   return (
     <div className="min-w-0">
-      <div className="truncate font-medium">{formatAutomationRunLabel(run, t, intlLocale)}</div>
+      <div className="flex min-w-0 items-center gap-1.5">
+        <span className="truncate font-medium">{formatAutomationRunLabel(run, t, intlLocale)}</span>
+        {run.trial === true ? (
+          <Badge variant="outline" className="shrink-0">
+            {t('automations.trial.badge', 'Trial')}
+          </Badge>
+        ) : null}
+      </div>
       {hasNumber ? (
         <div className="mt-0.5 truncate text-xs text-muted-foreground">
           {formatAutomationDateTime(run.scheduledFor, t, intlLocale)}
+        </div>
+      ) : null}
+      {earlierMissed > 0 ? (
+        <div
+          data-testid="automation-run-row-earlier-missed"
+          className="mt-0.5 truncate text-xs text-muted-foreground"
+        >
+          {t('automations.missed.earlierAlsoMissedShort', '+{{count}} earlier missed', {
+            count: earlierMissed
+          })}
         </div>
       ) : null}
       {extra}

@@ -76,6 +76,7 @@ export const CLI_BOOLEAN_FLAGS = new Set([
   'takeover-legacy',
   'tasks',
   'text-stdin',
+  'trial',
   'unread',
   'urls',
   'value-stdin',

@@ -12,6 +12,7 @@ import { acceptsAutomationDraftSchedule } from '../../../../../shared/automation
 import {
   draftExtraAgentArgsNeedFreshSession,
   getDraftExtraAgentArgsError,
+  hasInvalidExtraScheduleEntry,
   parseDraftTime
 } from './automation-draft-model'
 import { saveOrcaAutomation } from './automation-orca-save'
@@ -21,7 +22,11 @@ import type { AutomationSaveContext } from './automation-save-context'
 
 /** Validates editor input then runs the Orca save transaction. */
 export function createAutomationSaveAction(context: AutomationSaveContext) {
-  return async function saveAutomation(now = Date.now()): Promise<void> {
+  return async function saveAutomation(
+    nowOrOptions: number | { now?: number; trial?: boolean } = Date.now()
+  ): Promise<void> {
+    const now = typeof nowOrOptions === 'number' ? nowOrOptions : (nowOrOptions.now ?? Date.now())
+    const trial = typeof nowOrOptions === 'object' ? nowOrOptions.trial === true : false
     const { store, local, destinationForm, destination } = context
     const { settings } = store
     const { draft, editingAutomationId, setIsSaving, setEditorNotice, setEditorNoticeHost } = local
@@ -32,7 +37,9 @@ export function createAutomationSaveAction(context: AutomationSaveContext) {
       !draftAtOpen ||
       (['preset', 'time', 'dayOfWeek', 'customSchedule'] as const).some(
         (key) => draft[key] !== draftAtOpen[key]
-      )
+      ) ||
+      JSON.stringify(draft.extraScheduleEntries ?? []) !==
+        JSON.stringify(draftAtOpen.extraScheduleEntries ?? [])
     const extrasEdited =
       editingAutomationId === null ||
       !draftAtOpen ||
@@ -82,12 +89,13 @@ export function createAutomationSaveAction(context: AutomationSaveContext) {
     if (
       !draft.eventsOnly &&
       scheduleEdited &&
-      draft.preset === 'custom' &&
-      !acceptsAutomationDraftSchedule({
-        customSchedule: draft.customSchedule,
-        savedRrule: draft.savedSchedule,
-        validate: isValidAutomationSchedule
-      })
+      ((draft.preset === 'custom' &&
+        !acceptsAutomationDraftSchedule({
+          customSchedule: draft.customSchedule,
+          savedRrule: draft.savedSchedule,
+          validate: isValidAutomationSchedule
+        })) ||
+        hasInvalidExtraScheduleEntry(draft))
     ) {
       toast.error(
         translate(
@@ -107,7 +115,7 @@ export function createAutomationSaveAction(context: AutomationSaveContext) {
       setEditorNoticeHost(null)
       setIsSaving(true)
       try {
-        await saveBotAutomation(context, botTarget, { hour, minute, now })
+        await saveBotAutomation(context, botTarget, { hour, minute, now, ...(trial ? { trial: true } : {}) })
       } catch (error) {
         toast.error(
           error instanceof Error
@@ -187,7 +195,13 @@ export function createAutomationSaveAction(context: AutomationSaveContext) {
         )
         return
       }
-      await saveOrcaAutomation(context, { hour, minute, now, surface })
+      await saveOrcaAutomation(context, {
+        hour,
+        minute,
+        now,
+        surface,
+        ...(trial ? { trial: true } : {})
+      })
     } catch (error) {
       toast.error(
         error instanceof Error

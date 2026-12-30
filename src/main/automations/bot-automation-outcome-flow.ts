@@ -148,7 +148,7 @@ export async function settleBotAutomationOutcome(input: {
     ...(fromExternalTrigger ? { outcomeFromExternalTrigger: true } : {})
   })
 
-  if (delivered.status === 'completed' && outcome === 'needs_owner' && hooks.onNeedsOwner) {
+  if (delivered.status === 'completed' && outcome === 'needs_owner' && run.trial !== true && hooks.onNeedsOwner) {
     await hooks
       .onNeedsOwner({
         automation,
@@ -249,7 +249,8 @@ export function runBotAutomationWatch(input: {
     sessionId: input.send.sessionId,
     startedAt: input.now,
     clientMessageId: input.send.clientMessageId,
-    fingerprint: input.send.fingerprint
+    fingerprint: input.send.fingerprint,
+    ...(input.run.trial === true ? { trial: true } : {})
   })
   return input.turns
     .next(input.send)

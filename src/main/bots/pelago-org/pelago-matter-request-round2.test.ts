@@ -309,6 +309,7 @@ describe('skip-step asked for in the employee\'s own words', () => {
       )
       expect(asked).toContain('Task: workflow "Workflow wf_tools"')
       expect(asked).toContain('Register the takings')
+      expect(asked).toContain('Judge it on its own')
     }
   )
 

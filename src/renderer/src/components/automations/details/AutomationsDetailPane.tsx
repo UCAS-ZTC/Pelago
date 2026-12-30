@@ -13,6 +13,7 @@ import {
   COPY_URL_COMPACT_HEADER_WIDTH_PX
 } from './AutomationDetailActions'
 import { AutomationRunHistory, formatAutomationRunCountSummary } from '../runs/AutomationRunHistory'
+import type { AutomationTrialControls } from '../runs/use-automation-trial-actions'
 import { ExternalAutomationManagers } from '../external/ExternalAutomationManagers'
 import type { ExternalAutomationListEntry } from '../external/external-automation-list-entries'
 import type { ExternalAutomationScope } from '../external/external-automation-scope-client'
@@ -66,6 +67,9 @@ type AutomationsDetailPaneProps = {
   openAutomationRunPage: (run: AutomationRun, origin: AutomationRunPageOrigin) => void
   showAllRuns: () => void
   recoverSelectedRuns: (action: AutomationHostRecoveryAction) => void
+  onAcceptTrial?: () => void
+  isAcceptingTrial?: boolean
+  trialControls?: AutomationTrialControls
 }
 
 export function AutomationsDetailPane({
@@ -94,7 +98,10 @@ export function AutomationsDetailPane({
   requestDeleteAutomation,
   openAutomationRunPage,
   showAllRuns,
-  recoverSelectedRuns
+  recoverSelectedRuns,
+  onAcceptTrial,
+  isAcceptingTrial,
+  trialControls
 }: AutomationsDetailPaneProps): React.JSX.Element {
   const t = useTranslate()
   const bots = useBots(useBotsEnabled())
@@ -192,6 +199,10 @@ export function AutomationsDetailPane({
         now={relativeNow}
         onMigrate={migrateAutomation}
         isMigrating={isMigrating}
+        onAcceptTrial={onAcceptTrial}
+        onEditTrial={selected ? () => openEditDialog(selected) : undefined}
+        isAcceptingTrial={isAcceptingTrial}
+        trialControls={trialControls}
       />
     </AutomationsPageFrame>
   )

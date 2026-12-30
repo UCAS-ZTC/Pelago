@@ -22,6 +22,7 @@ import {
   typedInOrcaByPerson,
   typedOnAnotherDevice
 } from '../bot-typed-in-orca'
+import { isActiveAutomationTrialSession } from '../../automations/run-history/automation-run-result-registry'
 import { mainSessionOf } from '../pelago-model-routing/pelago-model-subrun-slots'
 import {
   matchOwnerSaidSo,
@@ -298,6 +299,9 @@ export function checkRuntimeOwnerSaidSo(
   runtime: OrcaRuntimeService,
   input: OwnerSaidSoCheckInput
 ): Promise<OwnerSaidSoApproval | null> {
+  if (isActiveAutomationTrialSession(input.sessionId)) {
+    return Promise.resolve(null)
+  }
   return checkOwnerSaidSo(input, runtimeOwnerSaidSoDeps(runtime))
 }
 

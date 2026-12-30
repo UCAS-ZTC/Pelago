@@ -31,6 +31,7 @@ import { cn } from '@/lib/class-names'
 import type { AutomationRun } from '../../../../../shared/automations/history/automation-run'
 import { getAutomationRunRepoId } from '../../../../../shared/automations/history/automation-run-identity'
 import { formatUiAutomationSchedule } from '../details/automation-schedule-label'
+import { AutomationScheduleSummary } from '../details/AutomationScheduleSummary'
 import type { SshConnectionState } from '../../../../../shared/remote-runtime/ssh/ssh-types'
 import type { ProjectHostSetup } from '../../../../../shared/project/project-types'
 import type { Repo } from '../../../../../shared/repository/repo-types'
@@ -297,12 +298,11 @@ export function AutomationListLocalRow({
             <span className="flex min-w-0 flex-col">
               <span className="min-w-0 truncate font-medium">{automation.name}</span>
               <AutomationWontFireMark automation={automation} bots={bots} />
-              <span
-                className="min-w-0 truncate text-xs text-muted-foreground"
-                title={scheduleLabel}
-              >
-                {scheduleLabel}
-              </span>
+              <AutomationScheduleSummary
+                rrule={automation.rrule}
+                fallbackLabel={automation.bot ? scheduleLabel : undefined}
+                className="text-xs text-muted-foreground"
+              />
             </span>
           </span>
           <span className="min-w-0 truncate text-muted-foreground" title={projectLabel}>
@@ -315,6 +315,7 @@ export function AutomationListLocalRow({
           ) : null}
           <AutomationListNextRunCell
             enabled={automation.enabled}
+            trial={automation.trial}
             nextRunLabel={nextRunLabel}
             nextRunTitle={nextRunTitle}
             movedToDistro={movedToDistro}

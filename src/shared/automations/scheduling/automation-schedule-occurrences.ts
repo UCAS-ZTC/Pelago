@@ -3,7 +3,7 @@ import {
   parseSchedule,
   type ParsedCron,
   type ParsedRrule,
-  type ParsedSchedule
+  type ParsedSingleSchedule
 } from './automation-schedule-parsing'
 import { cronDateMatches, cronMatches, floorToMinute } from './automation-cron-occurrence'
 import { automationScheduleCalendar, type ScheduleCalendar } from './automation-schedule-calendar'
@@ -68,7 +68,10 @@ function fixedCronTimesOn(rule: ParsedCron, calendar: ScheduleCalendar, day: num
   return times
 }
 
-function timesOnDay(rule: ParsedSchedule, calendar: ScheduleCalendar): (day: number) => number[] {
+function timesOnDay(
+  rule: ParsedSingleSchedule,
+  calendar: ScheduleCalendar
+): (day: number) => number[] {
   return rule.kind === 'cron'
     ? (day) => fixedCronTimesOn(rule, calendar, day)
     : (day) => rruleTimesOn(rule, calendar, day)
@@ -154,15 +157,12 @@ export function buildAutomationCronSchedule(args: {
   return `${minute} ${hour} * * *`
 }
 
-/** `timezone` is the automation's; its hours and days are read on that wall clock. */
-export function nextAutomationOccurrenceAfter(
-  rrule: string,
+function nextSingleOccurrenceAfter(
+  rule: ParsedSingleSchedule,
   dtstart: number,
   after: number,
-  timezone?: string
+  calendar: ScheduleCalendar
 ): number {
-  const rule = parseSchedule(rrule)
-  const calendar = automationScheduleCalendar(timezone)
   if (rule.kind === 'cron' && !rule.fixedTime) {
     return nextMatchingMinute(dtstart, after, (candidate) => cronMatches(rule, candidate, calendar))
   }
@@ -184,17 +184,12 @@ export function nextAutomationOccurrenceAfter(
   return candidate
 }
 
-export function latestAutomationOccurrenceAtOrBefore(
-  rrule: string,
+function latestSingleOccurrenceAtOrBefore(
+  rule: ParsedSingleSchedule,
   dtstart: number,
   now: number,
-  timezone?: string
+  calendar: ScheduleCalendar
 ): number | null {
-  if (now < dtstart) {
-    return null
-  }
-  const rule = parseSchedule(rrule)
-  const calendar = automationScheduleCalendar(timezone)
   if (rule.kind === 'cron' && !rule.fixedTime) {
     return latestMatchingMinute(dtstart, now, (candidate) => cronMatches(rule, candidate, calendar))
   }
@@ -207,4 +202,97 @@ export function latestAutomationOccurrenceAtOrBefore(
   const days = Math.min(CRON_SCAN_DAYS, Math.ceil((now - dtstart) / DAY_MS) + 2)
   const candidate = scanDayCandidates(calendar, now, -1, days, timesOnDay(rule, calendar))
   return candidate !== null && candidate >= dtstart ? candidate : null
+}
+
+/** `timezone` is the automation's; its hours and days are read on that wall clock. */
+export function nextAutomationOccurrenceAfter(
+  rrule: string,
+  dtstart: number,
+  after: number,
+  timezone?: string
+): number {
+  const parsed = parseSchedule(rrule)
+  const calendar = automationScheduleCalendar(timezone)
+  if (parsed.kind !== 'multi') {
+    return nextSingleOccurrenceAfter(parsed, dtstart, after, calendar)
+  }
+  let earliest = Number.POSITIVE_INFINITY
+  for (const rule of parsed.rules) {
+    const candidate = nextSingleOccurrenceAfter(rule, dtstart, after, calendar)
+    if (candidate < earliest) {
+      earliest = candidate
+    }
+  }
+  if (!Number.isFinite(earliest)) {
+    throw new Error('Unable to compute next automation run.')
+  }
+  return earliest
+}
+
+export function latestAutomationOccurrenceAtOrBefore(
+  rrule: string,
+  dtstart: number,
+  now: number,
+  timezone?: string
+): number | null {
+  if (now < dtstart) {
+    return null
+  }
+  const parsed = parseSchedule(rrule)
+  const calendar = automationScheduleCalendar(timezone)
+  if (parsed.kind !== 'multi') {
+    return latestSingleOccurrenceAtOrBefore(parsed, dtstart, now, calendar)
+  }
+  let latest: number | null = null
+  for (const rule of parsed.rules) {
+    const candidate = latestSingleOccurrenceAtOrBefore(rule, dtstart, now, calendar)
+    if (candidate !== null && (latest === null || candidate > latest)) {
+      latest = candidate
+    }
+  }
+  return latest
+}
+
+/**
+ * Counts distinct scheduled occurrence minutes in `[fromInclusive, beforeExclusive)`.
+ * Overlapping rules landing on the same minute are counted once; bounded by `maxCount`.
+ */
+export function countAutomationOccurrencesBefore(
+  rrule: string,
+  dtstart: number,
+  fromInclusive: number,
+  beforeExclusive: number,
+  timezone?: string,
+  maxCount = 1000
+): number {
+  const start = Math.max(dtstart, fromInclusive)
+  if (beforeExclusive <= start || maxCount <= 0) {
+    return 0
+  }
+  const parsed = parseSchedule(rrule)
+  const calendar = automationScheduleCalendar(timezone)
+  const nextAfter = (after: number): number => {
+    if (parsed.kind !== 'multi') {
+      return nextSingleOccurrenceAfter(parsed, dtstart, after, calendar)
+    }
+    let earliest = Number.POSITIVE_INFINITY
+    for (const rule of parsed.rules) {
+      const candidate = nextSingleOccurrenceAfter(rule, dtstart, after, calendar)
+      if (candidate < earliest) {
+        earliest = candidate
+      }
+    }
+    return earliest
+  }
+  let count = 0
+  let cursor = start - 1
+  while (count < maxCount) {
+    const next = nextAfter(cursor)
+    if (!Number.isFinite(next) || next >= beforeExclusive) {
+      break
+    }
+    count += 1
+    cursor = next
+  }
+  return count
 }

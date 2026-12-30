@@ -12,11 +12,6 @@ import type { AutomationRunFailure } from '../../shared/automations/history/auto
 import type { Store } from '../persistence/loading-store/store'
 import { runDueAutomations } from './automation-due-runs'
 import type { AutomationTriggerRunContext } from './automation-trigger-runs'
-import {
-  canDispatchTo,
-  describeScheduledTickRefusal,
-  recordRefusedAutomationRun
-} from './dispatch/dispatch-refusal'
 import { settleRestartCatchUp, type RestartCatchUp } from './dispatch/automation-restart-catch-up'
 import type * as Launch from './launch/automation-launch'
 import type { AutomationRunCompletionWatcher } from './observation/run-completion-watcher'
@@ -45,6 +40,8 @@ import {
   startAutomationRunWatchdog,
   type AutomationRunWatchdogDeps
 } from './run-history/automation-run-watchdog'
+import { effectiveAutomationForRun } from './automation-trial'
+import { settleRunningTrialsForPausedBot } from './automation-trial-lifecycle'
 import type { AutomationRunWriter } from './run-history/run-writer'
 
 export class AutomationServiceLimitsAdapter {
@@ -55,7 +52,8 @@ export class AutomationServiceLimitsAdapter {
     private readonly runs: AutomationRunWriter,
     private readonly ports?: AutomationRunLivenessPorts,
     private readonly watchdogDeps?: AutomationRunWatchdogDeps,
-    private readonly hasTerminalObserver = false
+    private readonly hasTerminalObserver = false,
+    private readonly onDefinitionChanged?: () => void
   ) {}
 
   markRunLaunching(runId: string): void {
@@ -148,8 +146,9 @@ export class AutomationServiceLimitsAdapter {
     if (!automation) {
       return
     }
-    const bot = automation.bot ? this.ports?.findBot?.(automation.bot.botId) ?? null : null
-    startAutomationRunWatchdog({ automation, run, bot, deps: this.watchdogDeps })
+    const effective = effectiveAutomationForRun(automation, run)
+    const bot = effective.bot ? this.ports?.findBot?.(effective.bot.botId) ?? null : null
+    startAutomationRunWatchdog({ automation: effective, run, bot, deps: this.watchdogDeps })
   }
 
   onRunFinal(runId: string): void {
@@ -157,8 +156,8 @@ export class AutomationServiceLimitsAdapter {
     getActiveAutomationRunWatchdog(runId)?.dispose()
   }
 
-  releaseActiveRunsForBot(botId: string, reason: string): Promise<number> {
-    return releaseActiveAutomationRunsForBot({
+  async releaseActiveRunsForBot(botId: string, reason: string): Promise<number> {
+    const released = await releaseActiveAutomationRunsForBot({
       store: this.store,
       runs: this.runs,
       botId,
@@ -166,6 +165,14 @@ export class AutomationServiceLimitsAdapter {
       cancelSession: this.watchdogDeps?.cancelSession,
       pelagoOrg: this.ports?.pelagoOrg ?? this.watchdogDeps?.pelagoOrg
     })
+    const settled = settleRunningTrialsForPausedBot(this.store, botId, reason)
+    if (settled.length > 0) {
+      await this.store
+        .flushPendingOrThrowAsync({ drainToStableGeneration: false, trackedOnly: true })
+        .catch(() => {})
+      this.onDefinitionChanged?.()
+    }
+    return released
   }
 }
 
@@ -259,6 +266,7 @@ export async function commitAutomationDispatchResult(input: {
   claudeUsage: AutomationUsageClient | null
   codexUsage: AutomationUsageClient | null
   result: AutomationDispatchResult
+  onDefinitionChanged?: () => void
 }): Promise<AutomationRun> {
   const { run, committed } = await input.runs.commitRun(input.result)
   if (!committed) {
@@ -287,32 +295,7 @@ export async function commitAutomationDispatchResult(input: {
   })
 }
 
-export async function recordRefusedAutomationById(input: {
-  store: Store
-  runs: AutomationRunWriter
-  automationId: string
-  allowRemoteHostScheduling: boolean
-}): Promise<void> {
-  const automation = input.store.listAutomations().find((entry) => entry.id === input.automationId)
-  if (automation) {
-    await recordRefusedAutomationRun({
-      store: input.store,
-      runs: input.runs,
-      automation,
-      allowRemoteHostScheduling: input.allowRemoteHostScheduling
-    })
-  }
-}
-
-export function describeServiceScheduledRefusal(input: {
-  store: Store
-  hasRepoLauncher: boolean
-  hasBotDispatcher: boolean
-  target: AutomationRunTargetResult
-}) {
-  const canDispatch = canDispatchTo(
-    { repo: input.hasRepoLauncher, bot: input.hasBotDispatcher },
-    input.target
-  )
-  return describeScheduledTickRefusal(input.store, { target: input.target, canDispatch })
-}
+export {
+  describeServiceScheduledRefusal,
+  recordRefusedAutomationById
+} from './automation-service-trial-run'

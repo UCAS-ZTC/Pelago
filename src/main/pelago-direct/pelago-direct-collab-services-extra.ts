@@ -1,6 +1,11 @@
-// Additional Pelago Direct collaboration services: `approval_request`, `model_runs`, `model_stop`.
+// Additional Pelago Direct collaboration services: `approval_request`, `model_runs`, `model_stop`,
+// and employee automation management (`automation_create`, `automation_edit`, `automation_trial_accept`).
 import type { Bot } from '../../shared/bot-types'
 import type { PelagoModelSubrunStatus } from '../../shared/ztc-bots/pelago-model-subrun-types'
+import type {
+  EmployeeAutomationCreateInput,
+  EmployeeAutomationEditInput
+} from '../automations/automation-employee-ops'
 import {
   listSubrunsForCaller,
   stopSubrunForCaller
@@ -20,6 +25,11 @@ import {
   askCollabDelegationQuestion,
   recordCollabDelegationProgress
 } from './pelago-direct-collab-question-ops'
+import {
+  acceptCollabAutomationTrial,
+  createCollabAutomation,
+  editCollabAutomation
+} from './pelago-direct-collab-automation-ops'
 import type { PelagoDirectCollabCaller } from './pelago-direct-collab-types'
 
 export type PelagoDirectExtraCollabServices = {
@@ -52,6 +62,18 @@ export type PelagoDirectExtraCollabServices = {
     input: { id?: string; status?: PelagoModelSubrunStatus; limit?: number }
   ) => Promise<Record<string, unknown>>
   stopModelSubrun?: (
+    caller: PelagoDirectCollabCaller,
+    input: { id: string }
+  ) => Promise<Record<string, unknown>>
+  createAutomation?: (
+    caller: PelagoDirectCollabCaller,
+    input: EmployeeAutomationCreateInput
+  ) => Promise<Record<string, unknown>>
+  editAutomation?: (
+    caller: PelagoDirectCollabCaller,
+    input: EmployeeAutomationEditInput
+  ) => Promise<Record<string, unknown>>
+  acceptAutomationTrial?: (
     caller: PelagoDirectCollabCaller,
     input: { id: string }
   ) => Promise<Record<string, unknown>>
@@ -122,6 +144,18 @@ export function createPelagoDirectExtraCollabServices(
         ).catch(() => undefined)
       }
       return { ok: true, stopped: res.stopped, run: res.run }
+    },
+    createAutomation: async (caller, input) => {
+      const bot = await requireVerifiedOwnerBot(runtime, caller)
+      return createCollabAutomation(runtime, bot, caller.sessionId, input)
+    },
+    editAutomation: async (caller, input) => {
+      const bot = await requireVerifiedOwnerBot(runtime, caller)
+      return editCollabAutomation(runtime, bot, caller.sessionId, input)
+    },
+    acceptAutomationTrial: async (caller, input) => {
+      const bot = await requireVerifiedOwnerBot(runtime, caller)
+      return acceptCollabAutomationTrial(runtime, bot, caller.sessionId, input.id)
     }
   }
 }

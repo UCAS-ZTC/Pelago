@@ -185,6 +185,12 @@ export type AutomationRun = {
   outcomeFollowupSent?: true
   /** True when the reported outcome came from an external-trigger (non-owner) turn. */
   outcomeFromExternalTrigger?: boolean
+  /** True when this run is a pre-launch trial (marked as Trial and excluded from today's achieved count). */
+  trial?: true
+  /** Whether this trial tested a new automation or staged edits on a live automation. */
+  trialKind?: 'new' | 'edit'
+  /** Number of earlier scheduled times missed while the app was closed before this catch-up/missed row. */
+  earlierMissedCount?: number
 }
 
 export type AutomationRunSetupSkippedReason = 'setup-changed'

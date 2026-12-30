@@ -1,5 +1,6 @@
 // Specialized governance gate rules for sensitive reads, autonomous worker build scripts, IM sends & code tasks.
 import { basename } from 'node:path'
+import { exceedsMaxRunsPerHourFromInputs } from '../../shared/automations/scheduling/automation-schedule-frequency'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import { directFileToolVerb } from './pelago-direct-file-write-tools'
 import { type DirectReadScope, isProtectedDirectRead } from './pelago-direct-plain-read'
@@ -77,13 +78,67 @@ export function classifyAutonomousWorkerBuildGate(input: {
   return { mode: 'pass' }
 }
 
+function isHighFrequencyNativeAutomationArgs(args: Record<string, unknown>): boolean {
+  const triggers: string[] = []
+  if (typeof args.trigger === 'string' && args.trigger.trim()) {
+    triggers.push(args.trigger)
+  }
+  if (Array.isArray(args.triggers)) {
+    for (const item of args.triggers) {
+      if (typeof item === 'string' && item.trim()) {
+        triggers.push(item)
+      }
+    }
+  }
+  const times: string[] = []
+  if (typeof args.time === 'string' && args.time.trim()) {
+    times.push(args.time)
+  }
+  if (Array.isArray(args.times)) {
+    for (const item of args.times) {
+      if (typeof item === 'string' && item.trim()) {
+        times.push(item)
+      }
+    }
+  }
+  return exceedsMaxRunsPerHourFromInputs({ triggers, times })
+}
+
 export function classifyDirectCollabGovernanceGate(input: {
   toolName: string
   args: Record<string, unknown>
   governancePolicy: PelagoGovernancePolicy
+  isAutomationTrial?: boolean
 }): ExecutionGovernanceDecision | null {
+  if (
+    input.toolName === 'automation_create' ||
+    input.toolName === 'automation_edit' ||
+    input.toolName === 'automation_trial_accept'
+  ) {
+    const highFreq =
+      input.toolName !== 'automation_trial_accept' &&
+      isHighFrequencyNativeAutomationArgs(input.args)
+    if (input.governancePolicy !== 'approval' && !highFreq) {
+      return { mode: 'pass' }
+    }
+    const label =
+      input.toolName === 'automation_create'
+        ? `Create scheduled task "${readStr(input.args, 'name') || 'automation'}"`
+        : input.toolName === 'automation_edit'
+          ? `Edit scheduled task ${readStr(input.args, 'id') || 'automation'}`
+          : `Activate trialed scheduled task ${readStr(input.args, 'id') || 'automation'}`
+    return {
+      mode: 'governance_proposal',
+      action: 'exec.shell',
+      targetId: `${input.toolName}:${readStr(input.args, 'id') || readStr(input.args, 'name') || 'self'}`.slice(0, 120),
+      summary: label,
+      irreversible: false,
+      impactSummary: 'Modifies this employee\u2019s own scheduled automation.',
+      preview: label
+    }
+  }
   if (input.toolName === 'im_send_file') {
-    if (input.governancePolicy !== 'approval') {
+    if (input.governancePolicy !== 'approval' && input.isAutomationTrial !== true) {
       return { mode: 'pass' }
     }
     const base = basename(readStr(input.args, 'path')) || 'file'

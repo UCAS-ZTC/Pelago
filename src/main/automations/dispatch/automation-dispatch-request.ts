@@ -34,6 +34,7 @@ import {
   ORCAD_FENCED_AUTOMATION
 } from '../ownership/orcad-fenced-automation'
 import { AutomationDispatchCancelledError } from './automation-dispatch-cancelled-error'
+import { effectiveAutomationForRun } from '../automation-trial'
 import { isTuiAgent } from '../../../shared/agent-launch/catalog/tui-agent-config'
 
 export { AutomationDispatchCancelledError }
@@ -60,7 +61,8 @@ type DispatchContext = Pick<
 }
 
 function definition(automation: Automation) {
-  const { lastRunAt: _last, updatedAt: _updated, nextRunAt: _next, ...configured } = automation
+  const { lastRunAt: _last, updatedAt: _updated, nextRunAt: _next, trial: _trial, ...configured } =
+    automation
   return configured
 }
 
@@ -105,7 +107,8 @@ export async function requestAutomationDispatch(
     return current
   }
   const resolveCurrentTarget = (): AutomationRunTargetResult => {
-    const current = ctx.store.listAutomations().find((entry) => entry.id === automation.id)
+    const rawCurrent = ctx.store.listAutomations().find((entry) => entry.id === automation.id)
+    const current = rawCurrent ? effectiveAutomationForRun(rawCurrent, run) : undefined
     if (!current || !isDeepStrictEqual(expectedDefinition, definition(current))) {
       return { ok: false, ...automationRunFailure('automationChanged') }
     }

@@ -6,6 +6,7 @@
 // An employee's own schedule: `pelago automations create|edit|remove|run|cancel-run` for themselves. The host
 // refuses an employee's session any automation that is not theirs, so what is checked here is that the
 // command does nothing beyond that: no program to run first, no other place for the result, no outside event.
+import { exceedsMaxRunsPerHourFromInputs } from '../../shared/automations/scheduling/automation-schedule-frequency'
 import type { GovernedFlagSpec, GovernedParsedToken } from './pelago-direct-worker-command'
 
 type ValidateFlags = (
@@ -33,14 +34,15 @@ const SCHEDULE_FLAGS = [
   '--max-duration',
   '--reason'
 ]
-const SWITCHES = ['--json', '--once', '--enabled', '--disabled', '--prevent-overlap', '--no-prevent-overlap']
+const SWITCHES = ['--json', '--once', '--enabled', '--disabled', '--prevent-overlap', '--no-prevent-overlap', '--trial']
 
 const SPECS: Readonly<Record<string, GovernedFlagSpec>> = {
   create: { valueFlags: new Set([...SCHEDULE_FLAGS, '--bot']), boolFlags: new Set(SWITCHES) },
   edit: { valueFlags: new Set([...SCHEDULE_FLAGS, '--id']), boolFlags: new Set(SWITCHES) },
   remove: { valueFlags: new Set(['--id']), boolFlags: new Set(['--json']) },
   run: { valueFlags: new Set(['--id']), boolFlags: new Set(['--json', '--allow-overlap']) },
-  'cancel-run': { valueFlags: new Set(['--id', '--run']), boolFlags: new Set(['--json']) }
+  'cancel-run': { valueFlags: new Set(['--id', '--run']), boolFlags: new Set(['--json']) },
+  'trial-accept': { valueFlags: new Set(['--id']), boolFlags: new Set(['--json']) }
 }
 
 const EVENT_RULE_SPECS: Readonly<Record<string, GovernedFlagSpec>> = {
@@ -64,17 +66,6 @@ function valuesOf(tokens: readonly GovernedParsedToken[], flags: readonly string
   })
 }
 
-/** Four times an hour at most: each run costs model use, and nobody was asked. */
-function runsOftenerThanFourTimesAnHour(trigger: string): boolean {
-  const fields = trigger.trim().split(/\s+/)
-  if (fields.length !== 5) {
-    return false
-  }
-  const minute = fields[0]!
-  const step = /^\*\/(\d{1,2})$/.exec(minute)
-  return step ? Number(step[1]) < 15 : !/^\d{1,2}(?:,\d{1,2}){0,3}$/.test(minute)
-}
-
 /** `tokens` start with the CLI's name and `automations`. */
 export function matchGovernedOwnAutomationCommand(
   tokens: readonly GovernedParsedToken[],
@@ -93,7 +84,10 @@ export function matchGovernedOwnAutomationCommand(
   return (
     validateFlags(tokens, idIsWord ? 4 : 3, spec, true) &&
     valuesOf(tokens, ['--results-to']).every((place) => place === 'chat' || place === 'none') &&
-    !valuesOf(tokens, ['--trigger', '--schedule']).some(runsOftenerThanFourTimesAnHour)
+    !exceedsMaxRunsPerHourFromInputs({
+      triggers: valuesOf(tokens, ['--trigger', '--schedule']),
+      times: valuesOf(tokens, ['--time'])
+    })
   )
 }
 

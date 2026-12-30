@@ -29,6 +29,7 @@ import {
   getReuseSessionFlag,
   getScheduleFlag,
   getSourceContextFlag,
+  getTrialFlag,
   getWorkspaceModeFlag
 } from './automation-handler-flags'
 import { getExtraAgentArgsFlag } from './automation-extra-agent-args-flag'
@@ -129,6 +130,14 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
         return
       }
       printSavedAutomation(saved as { result: { automation: Automation }; ok: true; meta?: unknown } as never, json, on)
+      if (!json) {
+        if (saved.result.trialRun) {
+          writeStdoutLine(`Trial run started: ${saved.result.trialRun.id} (paused until accepted via \`pelago automations trial-accept ${saved.result.automation?.id}\`).`)
+        }
+        if (saved.result.mergeSuggestion) {
+          writeStdoutLine(`Tip: ${saved.result.mergeSuggestion.message}`)
+        }
+      }
       return
     }
     const target = await resolveDefaultTarget(flags, cwd, client)
@@ -137,6 +146,7 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
       getWorkspaceModeFlag(flags) ?? (target.workspace ? 'existing' : 'new_per_run')
     assertAutomationSetupMode(setupDecision, workspaceMode, flags)
     const { reason, ...limitFields } = getAutomationLimitFlags(flags, { allowClear: false })
+    const trial = getTrialFlag(flags)
     // Built before the destination read so a contradictory flag still fails without a runtime call.
     const create = {
       name: getRequiredStringFlag(flags, 'name'),
@@ -164,8 +174,15 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
       await assertAutomationFieldsSupported(writer, create)
     }
     // The caller's chat lives on this client's host, so only a local write names it.
-    const result = await writer.call<{ automation?: Automation; pendingApproval?: boolean; proposal?: { proposalId: string; summary: string } }>('automation.create', {
+    const result = await writer.call<{
+      automation?: Automation
+      trialRun?: { id: string }
+      mergeSuggestion?: { message: string }
+      pendingApproval?: boolean
+      proposal?: { proposalId: string; summary: string }
+    }>('automation.create', {
       ...params,
+      ...(trial ? { trial: true } : {}),
       ...(reason ? { reason } : {}),
       ...(writer === client ? callerChat() : {})
     })
@@ -178,6 +195,14 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
       return
     }
     printAutomationResult(result as { result: AutomationShowPayload; ok: true; meta?: unknown } as never, json, formatAutomationShow)
+    if (!json) {
+      if (result.result.trialRun) {
+        writeStdoutLine(`Trial run started: ${result.result.trialRun.id} (paused until accepted).`)
+      }
+      if (result.result.mergeSuggestion) {
+        writeStdoutLine(`Tip: ${result.result.mergeSuggestion.message}`)
+      }
+    }
   },
   // The same create, with the rules and deadline a pull request watch stands for.
   'automations watch-pr': async (context) => {
@@ -203,6 +228,7 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
     // Built before the owner read so a contradictory flag still fails without a runtime call.
     const precheckFlags = readPrecheckFlags(flags)
     const { reason, ...limitFields } = getAutomationLimitFlags(flags, { allowClear: true })
+    const trial = getTrialFlag(flags)
     const updates = {
       name: getOptionalStringFlag(flags, 'name'),
       prompt: getOptionalPromptFlag(flags),
@@ -244,6 +270,7 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
     const destination = await resolveAutomationDestination(client, target)
     const result = await client.call<{
       automation?: Automation
+      trialRun?: { id: string }
       pendingApproval?: boolean
       proposal?: { proposalId: string; summary: string }
     }>('automation.update', {
@@ -257,6 +284,7 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
         ...(precheck !== undefined ? { precheck } : {}),
         ...(bot ? { bot } : {})
       },
+      ...(trial ? { trial: true } : {}),
       ...(reason ? { reason } : {}),
       ...callerChat()
     })
@@ -269,6 +297,9 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
       return
     }
     printSavedAutomation(result as { result: { automation: Automation }; ok: true; meta?: unknown } as never, json, on, current)
+    if (!json && result.result.trialRun) {
+      writeStdoutLine(`Trial run started: ${result.result.trialRun.id} (live schedule untouched until accepted via \`pelago automations trial-accept ${id}\`).`)
+    }
     const pinned = result.result.automation?.bot?.agentSetup
     // Only a setup taken from the bot's current agent is a pin; another agent was asked for.
     if (liveBot && pinned?.agent === liveBot.agent && !json) {

@@ -154,6 +154,9 @@ export function mergeAutomationUpdate(
   const merged: Automation = {
     ...current,
     ...definedUpdates,
+    trial: Object.hasOwn(definedUpdates, 'trial')
+      ? (definedUpdates.trial ?? undefined)
+      : current.trial,
     name: updates.name !== undefined ? updates.name.trim() || 'Untitled automation' : current.name,
     precheck: Object.hasOwn(definedUpdates, 'precheck')
       ? normalizeAutomationPrecheck(definedUpdates.precheck)
@@ -209,6 +212,13 @@ export function mergeAutomationUpdate(
     delete merged.sourceContext
   }
   applyAutomationLimitsPatch(merged, definedUpdates)
+  if (Object.hasOwn(updates, 'trial')) {
+    if (updates.trial === null) {
+      delete merged.trial
+    } else if (updates.trial !== undefined) {
+      merged.trial = updates.trial
+    }
+  }
   applyAutomationSetupTrust(merged, definedUpdates, current)
   delete merged.launchSetup
   for (const key of ['surface', 'launchPreferences', 'agentArgs', 'extraAgentArgs'] as const) {
