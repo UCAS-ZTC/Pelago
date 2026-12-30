@@ -123,7 +123,8 @@ export const PELAGO_EMPLOYEE_TOOL_HANDLERS: Record<string, CommandHandler> = {
       sheet_name: text(flags, 'sheet-name'),
       start_line: whole(flags, 'start-line'),
       end_line: whole(flags, 'end-line'),
-      outline_only: getBooleanFlag(flags, 'outline-only') ? true : undefined
+      outline_only: getBooleanFlag(flags, 'outline-only') ? true : undefined,
+      exact_pages: getBooleanFlag(flags, 'exact-pages') ? true : undefined
     })
   },
   'bot doc write': async (context) => {

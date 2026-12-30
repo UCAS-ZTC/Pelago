@@ -24,6 +24,7 @@ export const CLI_BOOLEAN_FLAGS = new Set([
   'delta',
   'dry-run',
   'enter',
+  'exact-pages',
   'focus',
   'grant-desktop-control',
   'force',

@@ -1,0 +1,48 @@
+// Schema definition for Pelago Direct's built-in `read_file` tool (4-dialect JSON Schema safe).
+import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
+
+export const PELAGO_DIRECT_READ_FILE_TOOL: ModelFabricIrTool = {
+  name: 'read_file',
+  description:
+    'Read a text, document, or image file (including PNG/JPG/GIF/WebP pictures with size and orientation, PDF with automatic Vision OCR for scanned pages, DOCX, XLSX, PPTX, CSV/TSV) inside the workspace or an authorized project/attachment. DOCX reports page/word/structure counts (pass exact_pages: true on Windows with Word installed for the real paginated page count) and XLSX reports cell addresses, formulas, values, and formats—read the file directly to check page counts, formulas, or image size, no script needed. Long documents automatically include a Document Map (TOC/pages/worksheets) and support targeted slicing via start_page/end_page, sheet_name, start_line/end_line, or outline_only.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      path: {
+        type: 'string',
+        description:
+          'Workspace-relative path, or absolute path inside an authorized read-only project workspace / attachment.'
+      },
+      start_line: { type: 'integer', description: '1-based inclusive start line.' },
+      end_line: { type: 'integer', description: '1-based inclusive end line.' },
+      start_page: {
+        type: 'integer',
+        description: 'Optional 1-based inclusive start page (PDF) or slide (PPTX).'
+      },
+      end_page: {
+        type: 'integer',
+        description: 'Optional 1-based inclusive end page (PDF) or slide (PPTX).'
+      },
+      sheet_name: {
+        type: 'string',
+        description: 'Optional worksheet name filter for Excel (.xlsx) workbooks.'
+      },
+      outline_only: {
+        type: 'boolean',
+        description:
+          'When true, return only the lightweight Document Map (TOC, page count, headings, or sheet dimensions) without full body text.'
+      },
+      exact_pages: {
+        type: 'boolean',
+        description:
+          'For Word (.docx) files on Windows with Microsoft Word installed, ask local Word hidden and read-only for the exact page count instead of the estimate.'
+      },
+      hashline: {
+        type: 'boolean',
+        description:
+          'When true, prefix each line with a compact content anchor "LINE#HASH| content" (e.g. "42#a7| const x = 1") for edit_file hashline_edits.'
+      }
+    },
+    required: ['path']
+  }
+}
