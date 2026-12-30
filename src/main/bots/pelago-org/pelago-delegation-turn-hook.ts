@@ -5,6 +5,10 @@ import {
 } from '../../../shared/agent-session/lifecycle/empty-answer-guard'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
+import {
+  hasTurnReadExternalContent,
+  markDelegationReadExternalContent
+} from '../../pelago-direct/pelago-direct-turn-external-reads'
 import { scrubRecordDeep } from '../../pelago-grounding/pelago-grounding-scrub'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import {
@@ -24,7 +28,8 @@ import {
   maybePersistFullDelegationReport,
   stripServerOnlyReportResultKeys
 } from './pelago-delegation-turn-helpers'
-import { failSubordinateDelegationTurn } from './pelago-delegation-turn-failure'
+import { maybeAcceptDelegationWithReviewSkipGrant } from './pelago-delegation-review-skip'
+import { settleFailedSubordinateTurn } from './pelago-delegation-turn-failure'
 import {
   RECOVERABLE_DELEGATION_STATUSES,
   REPORTABLE_DELEGATION_STATUSES,
@@ -71,6 +76,12 @@ export async function reportPelagoDelegationLocked(
     input.result ? scrubRecordDeep(input.result, vaultSecrets) : undefined
   )
   const deliverySessionId = record.assigneeSessionId ?? input.callerSessionId ?? null
+  if (
+    (deliverySessionId && hasTurnReadExternalContent(deliverySessionId)) ||
+    (input.callerSessionId && hasTurnReadExternalContent(input.callerSessionId))
+  ) {
+    markDelegationReadExternalContent(record.delegationId)
+  }
   const revisionEpoch =
     record.revisionCount > 0 ? (record.revisionStartedAt ?? record.updatedAt) : null
   const deliverySinceAt = revisionEpoch ?? record.createdAt
@@ -98,6 +109,11 @@ export async function reportPelagoDelegationLocked(
   const persistedPath = await maybePersistFullDelegationReport(deps, record, safeSummary, vaultSecrets)
   if (persistedPath) {
     resultPayload = { ...resultPayload, fullReportPath: persistedPath }
+  }
+  const skipped = await maybeAcceptDelegationWithReviewSkipGrant({ deps, record, summary: safeSummary, resultPayload, autoCaptured: false, deliverySessionId, allowedStatuses, now })
+  if (skipped) {
+    if (record.assigneeSessionId && input.callerSessionId === record.assigneeSessionId) { reportedMidTurnSessions.add(record.assigneeSessionId) }
+    return skipped
   }
   const resetInterim =
     replacedAutoCaptured && record.notifyPolicy === 'batch_all' && record.batchNotifiedAt === null
@@ -176,15 +192,22 @@ export async function handleSubordinateTurnFinished(
     : []
 
   if (input.outcome !== 'success') {
-    const errorText =
-      scrubDirectToolText(input.assistantText?.trim() ?? '', vaultSecrets).slice(0, 600) ||
-      `Subordinate turn ended with outcome "${input.outcome}".`
-    return failSubordinateDelegationTurn(deps, record, errorText, input.outcome, now)
+    return settleFailedSubordinateTurn({
+      deps,
+      record,
+      outcome: input.outcome,
+      assistantText: input.assistantText,
+      vaultSecrets,
+      now
+    })
   }
 
   if (await hasPendingDelegationWork(deps, record.delegationId, input.sessionId)) {
     await store.touchDelegationActivity(record.delegationId, now)
     return record
+  }
+  if (hasTurnReadExternalContent(input.sessionId)) {
+    markDelegationReadExternalContent(record.delegationId)
   }
 
   const rawAssistantText = scrubDirectToolText(input.assistantText?.trim() ?? '', vaultSecrets)
@@ -225,7 +248,14 @@ export async function handleSubordinateTurnFinished(
     collected.length === 0 &&
     !rolledAuto
   ) {
-    return failSubordinateDelegationTurn(deps, record, buildEmptyAnswerErrorText(false), 'failure', now)
+    return settleFailedSubordinateTurn({
+      deps,
+      record,
+      outcome: 'failure',
+      assistantText: buildEmptyAnswerErrorText(false),
+      vaultSecrets,
+      now
+    })
   }
   const harvestedSummary =
     rawAssistantText.slice(0, DELEGATION_AUTO_CAPTURE_INLINE_CHARS) ||

@@ -21,6 +21,7 @@ const spec = (values: string, switches = ''): GovernedFlagSpec => ({
 /** Files are read by the host, inside the employee's folders, never by the command itself. */
 const TOOL_COMMANDS: ReadonlyMap<string, GovernedFlagSpec> = new Map([
   ['approval decide', spec('id decision keep note', 'whole-task')],
+  ['approval request', spec('kind what why')],
   ['im send-file', spec('file caption channel')],
   ['vault list', spec('')],
   ['vault request', spec('credential url method body headers-json save-to from')],

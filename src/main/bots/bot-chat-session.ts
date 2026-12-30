@@ -1,22 +1,14 @@
 // A bot's sessions are native chats in its home folder; its Chat is the one ongoing one, shared by the owner in Orca and by its direct messages.
 import { OWNER_ACTS_FOR } from '../../shared/bots/bot-acts-for'
-import type { BotConversationActsFor } from '../runtime/orchestration/db/bot-requests/bot-conversation-acts-for-store'
 import { randomUUID } from 'node:crypto'
-import {
-  AGENT_CHAT_PERMISSION_MODE_OPTION_ID,
-  newChatPermissionMode
-} from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import type { AgentMessageSource } from '../../shared/agent-session/journal/agent-session-message-source'
 import { isAgentSessionProviderSwitchReleased } from '../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
-import type { Bot, BotAgent } from '../../shared/bot-types'
-import { botOnSetup } from '../../shared/bots/bot-agent-setup'
-import type { InProcessCreateOptions } from '../native-chat/agent-session-wire/acquisition/structured-agent-session-create-options'
+import type { Bot } from '../../shared/bot-types'
 import { agentSessionSendBodyFingerprint } from '../../shared/agent-session/requests/structured-agent-session-send-mutation'
-import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import { nameNewHome, type BotHomeHost } from './bot-home-chat-name'
 export { BOT_CREATED_KICKOFF } from '../../shared/bot-created-kickoff'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
-import { botStructuredHost, requireStructuredHost } from './bot-structured-host'
+import { requireStructuredHost } from './bot-structured-host'
 export { requireStructuredHost } from './bot-structured-host'
 import {
   sendAgentTurn,
@@ -28,17 +20,10 @@ import {
   type TurnRoutingHint
 } from '../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
 import { mintAgentSessionOperationId } from '../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
-import { createStructuredAgentSessionForWorktree } from '../runtime/rpc/methods/structured-sessions/creation/structured-agent-session-create'
-import { createBackgroundStructuredAgentSession } from '../runtime/rpc/methods/structured-agent-session-create-background'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
-import {
-  closeStructuredAgentSessionChild,
-  type StructuredAgentSessionCloseOutcome
-} from '../runtime/agent-session/lifecycle/structured-agent-session-close'
+import type { StructuredAgentSessionCloseOutcome } from '../runtime/agent-session/lifecycle/structured-agent-session-close'
 import type { BotController } from './bot-controller'
-import { hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { closeReplacedBotChat, dropReplacedChatMail } from './bot-chat-replacement'
-import { readZtcSharedDefaults } from './ztc-shared/ztc-shared-defaults-and-skills'
 import { carryQueuedMessages, type QueuedCarryHost } from './bot-chat-queued-carry'
 import type { TookOverNotice } from '../../shared/native-chat/took-over-notice'
 import {
@@ -47,10 +32,15 @@ import {
   botRunAdmission,
   type BotRunFields
 } from './bot-run-message-body'
-import { botStartOptions } from './bot-start-options'
-import { BotSessionRefusedError } from './bot-session-refused-error'
+import {
+  botOnAgent,
+  botWorkspaceSelector,
+  closeBotSession,
+  startBotSession
+} from './bot-chat-session-start'
 import { showBotSessionTab } from './bot-session-tab-show'
-import { supportedStructuredSeedOptions } from '../runtime/agent-session/installation/structured-agent-runtime-metadata'
+
+export { botOnAgent, botWorkspaceSelector, closeBotSession, startBotSession }
 
 export type BotChatHost = StructuredAgentTurnHost &
   BotHomeHost &
@@ -189,7 +179,7 @@ export function botChatSessions(deps: BotChatDependencies) {
         ...(from ? {} : { personsMessage: true }),
         operationId,
         expectedRuntimeFence: fence,
-        delivery: 'queue',
+        delivery: run?.delivery ?? 'queue',
         ...(turnRoute?.executionOptions ? { executionOptions: turnRoute.executionOptions } : {}),
         // Asked again once a mutation queued ahead of it lets the send run.
         ...(run?.beforeDelivery ? { beforeRun: () => assertBotRunWanted(run) } : {}),
@@ -279,97 +269,6 @@ export function botChatSessions(deps: BotChatDependencies) {
 
   return { ensure, reset, withChat, sendToChat: send, sendToSession, sendCardAnswer }
 }
-
-/** The selector native chat resolves a bot's home folder workspace by. */
-export const botWorkspaceSelector = (bot: Pick<Bot, 'folderWorkspaceId'>): string =>
-  `id:${folderWorkspaceKey(bot.folderWorkspaceId)}`
-
-/** A new native chat in the bot's home, through native chat's own create, on the bot's agent (and its
- *  model, options and permission override, if any); the launch adds the preamble. With `message`, that message starts it,
- *  under the caller's id so its turn can be found. A `background` one (a thread's or a run's) gets no
- *  tab; it waits in the bot's Activity. */
-export async function startBotSession(
-  runtime: OrcaRuntimeService,
-  bot: Bot,
-  input: {
-    sessionId?: string
-    message?: { text: string; clientMessageId: string; run?: BotRunFields }
-    background?: true
-    /** Whom the conversation acts for, recorded before it starts; unrecorded, its first message says. */
-    actsFor?: BotConversationActsFor
-    /** Background work that cancels instead of installing the host once it is shutting down. */
-    refuseDuringShutdown?: true
-    /** Explicit session-level Model Fabric override (`null` opts out of `bot.modelFabric`). */
-    modelFabric?: Bot['modelFabric'] | null
-    /** Optional non-home project workspace target + persona binding (used by workspace-bound SOP pipeline steps). */
-    workspaceOverride?: { worktreeSelector: string; personaBotId: string; hostLaunchDirectory?: string }
-  } & InProcessCreateOptions = {}
-): Promise<string> {
-  const sessionId = input.sessionId ?? randomUUID()
-  if (input.actsFor) {
-    runtime.getOrchestrationDb().recordBotConversationActsFor(sessionId, input.actsFor)
-  }
-  const strictModeC = hasAppEnvironment()
-    ? ((await readZtcSharedDefaults().catch(() => null))?.governancePolicy ?? 'approval') ===
-      'approval'
-    : false
-  const effectivePermissionMode = strictModeC ? 'ask' : bot.permissionMode
-  const permissionMode =
-    effectivePermissionMode && newChatPermissionMode(bot.agent, effectivePermissionMode)
-  const readSettings = () => runtime.requireStore().getSettings()
-  const saved = botStartOptions(readSettings, bot, Boolean(input.background))
-  const launch = supportedStructuredSeedOptions(bot.agent, saved)
-  const dropped = Object.keys(saved).filter((key) => !(key in launch))
-  if (dropped.length) {
-    console.warn(`[bots] ${bot.agent} no longer offers ${dropped.join(', ')}`)
-  }
-  const options = permissionMode
-    ? { ...launch, [AGENT_CHAT_PERMISSION_MODE_OPTION_ID]: permissionMode }
-    : launch
-  const host = botStructuredHost(runtime, input.refuseDuringShutdown)
-  const create = input.background
-    ? createBackgroundStructuredAgentSession
-    : createStructuredAgentSessionForWorktree
-  const created = await create({
-    runtime, ensureHost: host, caller: { callerKey: `bot:${bot.id}` },
-    envelope: {
-      sessionId, clientOperationId: mintAgentSessionOperationId(Date.now()),
-      expectedRuntimeFence: null, payloadFingerprint: ''
-    },
-    worktree: input.workspaceOverride ? input.workspaceOverride.worktreeSelector : botWorkspaceSelector(bot),
-    ...(input.workspaceOverride ? { personaBotId: input.workspaceOverride.personaBotId } : {}),
-    ...(input.workspaceOverride?.hostLaunchDirectory
-      ? { hostLaunchDirectoryOverride: input.workspaceOverride.hostLaunchDirectory }
-      : {}),
-    agent: bot.agent,
-    ...(launch.model || input.background ? { optionsMode: 'replace-model-selection' as const } : {}),
-    ...(Object.keys(options).length || input.background ? { options } : {}),
-    ...(input.modelFabric !== undefined ? { modelFabric: input.modelFabric } : {}),
-    ...(input.message ? { firstMessage: { clientMessageId: input.message.clientMessageId, body: botMessageBody(input.message.text, input.message.run) } } : {}),
-    userConversationName: input.userConversationName,
-    beforeFirstMessage: input.beforeFirstMessage, beforeDelivery: input.beforeDelivery,
-    atRest: true, activate: false
-  })
-  // An at-rest chat whose tab was unconfirmed still exists, and showing it publishes the tab again;
-  // a first message would stay undelivered, so that start fails.
-  if (!created.ok && (input.message || !(await host()).deps.store.getConversation(sessionId))) {
-    throw new BotSessionRefusedError(bot.agent, created.refusal)
-  }
-  return sessionId
-}
-
-/** Stops a bot's conversation and removes its tab; its history stays. */
-export const closeBotSession = (runtime: OrcaRuntimeService, sessionId: string) =>
-  closeStructuredAgentSessionChild(sessionId, { runtime })
-
-/** The bot as a chat on `agent` runs it: restores any saved `launchByAgent[agent]` options. */
-export const botOnAgent = (bot: Bot, agent: BotAgent | undefined): Bot =>
-  agent && agent !== bot.agent
-    ? botOnSetup(bot, {
-        agent,
-        ...(bot.launchByAgent?.[agent] ? { launch: bot.launchByAgent[agent] } : {})
-      })
-    : bot
 
 export function runtimeBotChats(runtime: OrcaRuntimeService) {
   return botChatSessions({

@@ -8,24 +8,28 @@ import {
   stepUpTier,
   type EffectivePelagoModelPolicy
 } from '../../../shared/ztc-bots/pelago-model-policy-resolution'
-import { inferLocalTaskHint } from '../../../shared/ztc-bots/pelago-model-policy-hints'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
 import { isNonEscalatableErrorText } from './pelago-auto-escalation'
 import type { ModelRouteResolution } from './pelago-model-router'
 import { resolveBotModelRouteRuntime } from './pelago-model-router-runtime'
 import {
-  formatSubrunModelTag,
   isDirectHttpSubrunEligible,
   settleSubrunAttempt
 } from './pelago-model-subrun-http'
 import {
-  appendCallerSubrunNotice,
   launchSingleSubrun,
-  readCallerSubrunContextBlock,
-  stopSubrunIfTimedOut,
-  waitForSubrunCompletion
+  readCallerSubrunContextBlock
 } from './pelago-model-subrun-io'
+import {
+  failTrackedAsyncSubrun,
+  finishTrackedSubrun,
+  inferSubAgentTaskKind,
+  launchDetachedAsyncSubrun,
+  startTrackedSubrun,
+  waitAndStopSubrunChild
+} from './pelago-model-subrun-lifecycle'
+import { isSubrunCanceled, updateSubrunChildSession } from './pelago-model-subrun-registry'
 import {
   acquireModelRunSlot,
   formatSubrunResult,
@@ -48,26 +52,16 @@ export {
   type BotModelSubrunResult
 } from './pelago-model-subrun-slots'
 
-function inferSubAgentTaskKind(prompt: string): 'delegation_code' | 'delegation_general' {
-  const specialty = inferLocalTaskHint({ text: prompt })?.specialty
-  return specialty === 'coding' || specialty === 'debugging'
-    ? 'delegation_code'
-    : 'delegation_general'
-}
-
 const SYNC_WAIT_TIMEOUT_MS = 180_000
 /** Work with tools takes longer than an answer; a wait for the owner's yes is not counted. */
 const TOOL_WAIT_TIMEOUT_MS = 10 * 60 * 1_000
 const ASYNC_WAIT_TIMEOUT_MS = 10 * 60 * 1_000
 
-async function waitAndStopChild(runtime: OrcaRuntimeService, sessionId: string, timeoutMs: number) {
-  const done = await waitForSubrunCompletion(runtime, sessionId, timeoutMs)
-  await stopSubrunIfTimedOut(runtime, sessionId, done.status)
-  return done
-}
-
 async function settleSubrunWithOptionalEscalation(args: {
   runtime: OrcaRuntimeService
+  runId: string
+  batchKey: string | null
+  signal: AbortSignal
   input: BotModelSubrunInput
   decision: ModelRouteResolution
   effective: EffectivePelagoModelPolicy
@@ -78,8 +72,7 @@ async function settleSubrunWithOptionalEscalation(args: {
   startedAt: number
   timeoutMs: number
 }): Promise<BotModelSubrunResult> {
-  const { runtime, input, decision, effective, contextBlock, childSessionId, inputChars } = args
-  const modelTag = formatSubrunModelTag(decision)
+  const { runtime, runId, batchKey, signal, input, decision, effective, contextBlock, childSessionId, inputChars } = args
   const done = await settleSubrunAttempt({
     runtime,
     input,
@@ -87,7 +80,8 @@ async function settleSubrunWithOptionalEscalation(args: {
     contextBlock,
     sessionId: childSessionId,
     timeoutMs: args.timeoutMs,
-    waitAndStop: () => waitAndStopChild(runtime, childSessionId, args.timeoutMs)
+    signal,
+    waitAndStop: () => waitAndStopSubrunChild(runtime, childSessionId, args.timeoutMs, signal)
   })
   await recordSubrunModelUsageSafe({
     bot: input.bot,
@@ -104,6 +98,8 @@ async function settleSubrunWithOptionalEscalation(args: {
     : effective.escalateOnFailure === true && input.escalateOnFailure !== false
   if (
     done.status === 'failed' &&
+    !signal.aborted &&
+    !isSubrunCanceled(runId) &&
     escalationPermitted &&
     effective.routingMode !== 'fixed' &&
     !decision.cappedByBudget &&
@@ -138,6 +134,12 @@ async function settleSubrunWithOptionalEscalation(args: {
         const retrySessionId = randomUUID()
         markTrackedModelSubrunSession(retrySessionId)
         recordChildDepth(retrySessionId, args.depth, input.callerSessionId)
+        await updateSubrunChildSession(runId, retrySessionId, {
+          agent: retryRoute.decision.agent,
+          providerId: retryRoute.decision.providerId ?? null,
+          model: retryRoute.decision.model ?? null,
+          tier: retryRoute.decision.tier
+        })
         const retryDone = await settleSubrunAttempt({
           runtime,
           input,
@@ -145,10 +147,11 @@ async function settleSubrunWithOptionalEscalation(args: {
           contextBlock,
           sessionId: retrySessionId,
           timeoutMs: args.timeoutMs,
+          signal,
           routingSource: 'escalation',
           launchSession: () =>
             launchSingleSubrun(runtime, input, retryRoute.decision, contextBlock, retrySessionId),
-          waitAndStop: () => waitAndStopChild(runtime, retrySessionId, args.timeoutMs)
+          waitAndStop: () => waitAndStopSubrunChild(runtime, retrySessionId, args.timeoutMs, signal)
         })
         await recordSubrunModelUsageSafe({
           bot: input.bot,
@@ -161,13 +164,8 @@ async function settleSubrunWithOptionalEscalation(args: {
           isOwner: input.isOwner,
           routingSource: 'escalation'
         })
-        await appendCallerSubrunNotice(
-          runtime,
-          input.callerSessionId,
-          `[Model subtask ${retryDone.status} · escalated] ${formatSubrunModelTag(retryRoute.decision)}`,
-          retryDone.summary
-        )
-        return formatSubrunResult({
+        const escalatedResult = formatSubrunResult({
+          runId,
           sessionId: retrySessionId,
           decision: retryRoute.decision,
           depth: args.depth,
@@ -179,20 +177,16 @@ async function settleSubrunWithOptionalEscalation(args: {
           escalatedFrom: decision.tier,
           fallbackUsed: true
         })
+        await finishTrackedSubrun({ runtime, runId, batchKey, input, result: escalatedResult })
+        return escalatedResult
       } catch {
         // Fall back to reporting attempt 1's failure result instead of rejecting with an unhandled error.
       }
     }
   }
 
-  const filesHint = done.modifiedFiles.length > 0 ? ` · ${done.modifiedFiles.length} files` : ''
-  await appendCallerSubrunNotice(
-    runtime,
-    input.callerSessionId,
-    `[Model subtask ${done.status}] ${modelTag}${filesHint}`,
-    done.summary
-  )
-  return formatSubrunResult({
+  const finalResult = formatSubrunResult({
+    runId,
     sessionId: childSessionId,
     decision,
     depth: args.depth,
@@ -202,6 +196,8 @@ async function settleSubrunWithOptionalEscalation(args: {
     summary: done.summary,
     modifiedFiles: done.modifiedFiles
   })
+  await finishTrackedSubrun({ runtime, runId, batchKey, input, result: finalResult })
+  return finalResult
 }
 
 /** Runs an isolated parallel child session for a bot using the routed tier/specialty/model. */
@@ -244,6 +240,7 @@ export async function executeBotModelSubrun(
   const slot = acquireModelRunSlot(input.bot.id, childSessionId, input.callerSessionId)
   const inputChars = input.prompt.length + (contextBlock?.length ?? 0)
   let asyncSlotHandedOff = false
+  const tracked = await startTrackedSubrun({ runtime, input, decision, childSessionId, startedAt })
 
   try {
     if (!isDirectHttpSubrunEligible(input, decision)) {
@@ -251,6 +248,9 @@ export async function executeBotModelSubrun(
     }
     const settleBase = {
       runtime,
+      runId: tracked.runId,
+      batchKey: tracked.batchKey,
+      signal: tracked.controller.signal,
       input,
       decision,
       effective,
@@ -262,41 +262,45 @@ export async function executeBotModelSubrun(
     }
     if (input.async) {
       asyncSlotHandedOff = true
-      const modelTag = formatSubrunModelTag(decision)
-      void settleSubrunWithOptionalEscalation({ ...settleBase, timeoutMs: ASYNC_WAIT_TIMEOUT_MS })
-        .catch(async (err: unknown) => {
-          const msg = err instanceof Error ? err.message : 'Unexpected subrun monitor error.'
-          await recordSubrunModelUsageSafe({
-            bot: input.bot,
-            sessionId: childSessionId,
-            agent: decision.agent,
-            model: decision.model,
-            tier: decision.tier,
-            inputChars,
-            outputChars: 0,
-            isOwner: input.isOwner
-          })
-          await appendCallerSubrunNotice(
-            runtime,
-            input.callerSessionId,
-            `[Model subtask failed] ${modelTag}`,
-            msg
-          ).catch(() => undefined)
-        })
-        .finally(() => slot.release())
+      launchDetachedAsyncSubrun({
+        run: () => settleSubrunWithOptionalEscalation({ ...settleBase, timeoutMs: ASYNC_WAIT_TIMEOUT_MS }),
+        releaseSlot: () => slot.release(),
+        runtime,
+        runId: tracked.runId,
+        batchKey: tracked.batchKey,
+        input,
+        decision,
+        childSessionId,
+        inputChars
+      })
       return formatSubrunResult({
+        runId: tracked.runId,
         sessionId: childSessionId,
         decision,
         depth: slot.depth,
         status: 'started',
         startedAt,
-        botPermissionMode: input.bot.permissionMode
+        botPermissionMode: input.bot.permissionMode,
+        autoNotify: true
       })
     }
     return await settleSubrunWithOptionalEscalation({
       ...settleBase,
       timeoutMs: input.requiresTools === false ? SYNC_WAIT_TIMEOUT_MS : TOOL_WAIT_TIMEOUT_MS
     })
+  } catch (err) {
+    if (!asyncSlotHandedOff) {
+      const msg = err instanceof Error ? err.message : 'Failed to start subrun.'
+      await failTrackedAsyncSubrun({
+        runtime,
+        runId: tracked.runId,
+        batchKey: tracked.batchKey,
+        input,
+        decision,
+        errorMessage: msg
+      }).catch(() => undefined)
+    }
+    throw err
   } finally {
     if (!asyncSlotHandedOff) {
       slot.release()

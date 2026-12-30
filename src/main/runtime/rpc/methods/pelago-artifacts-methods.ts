@@ -22,6 +22,7 @@ import {
 import { defineMethod, InvalidArgumentError } from '../core'
 import { assertHostDesktopOwner, isPairedBrowserCaller } from './bots-caller-gates'
 import {
+  assertOwnerArtifactMutationNotLocalCli,
   normalizeFactTextForProvenance,
   requireArtifactCaller,
   resolveArtifactCallerActsForOwner,
@@ -37,6 +38,7 @@ export const PELAGO_ARTIFACTS_METHODS = [
     params: PelagoArtifactExtractParams,
     handler: async (params, context) => {
       const resolved = requireArtifactCaller(context, params, 'pelago.artifacts.extract')
+      assertOwnerArtifactMutationNotLocalCli(context, resolved, 'pelago.artifacts.extract')
       const { runtime } = context
       const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
       try {
@@ -100,6 +102,7 @@ export const PELAGO_ARTIFACTS_METHODS = [
     params: PelagoArtifactVerifyParams,
     handler: async (params, context) => {
       const resolved = requireArtifactCaller(context, params, 'pelago.artifacts.verify')
+      assertOwnerArtifactMutationNotLocalCli(context, resolved, 'pelago.artifacts.verify')
       const { runtime } = context
       const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
       try {
@@ -232,7 +235,8 @@ export const PELAGO_ARTIFACTS_METHODS = [
     params: PelagoArtifactMemoryLinkParams,
     handler: async (params, context) => {
       const resolved = requireArtifactCaller(context, params, 'pelago.artifacts.linkMemory')
-      if (!resolved.isAgentCaller && !resolved.isHumanCli) {
+      assertOwnerArtifactMutationNotLocalCli(context, resolved, 'pelago.artifacts.linkMemory')
+      if (!resolved.isAgentCaller) {
         if (params.scopeKey === 'shared' || isPairedBrowserCaller(context)) {
           assertHostDesktopOwner(
             context,

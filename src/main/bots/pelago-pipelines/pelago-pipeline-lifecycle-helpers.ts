@@ -6,6 +6,7 @@ import type {
   PelagoPipelineStepExecution
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { PelagoVerificationSummary } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
+import { revokeMatterRequestGrantsForPipelineRun } from '../pelago-org/pelago-matter-request-grants'
 import type { PelagoPipelineEngineDeps } from './pelago-pipeline-engine'
 import { inspectFolderSnapshotDiff } from './pelago-pipeline-folder-snapshot'
 import type { PipelineNodeRuntimeState } from './pelago-pipeline-node-executor'
@@ -186,6 +187,7 @@ export async function settleCompletedPipelineRun(args: {
   if (!settled) {
     return (await store.getRun(claimed.runId)) ?? ctx.run
   }
+  revokeMatterRequestGrantsForPipelineRun(claimed.runId)
   deps.notifyChanged()
   await deps.onRunSettled?.(settled)
   await deps.onRunEnded?.(settled)
@@ -241,6 +243,7 @@ export async function settleFailedPipelineRun(args: {
     return (await store.getRun(claimed.runId)) ?? claimed
   }
   const { run: failed, previousCursor } = failedTransition
+  revokeMatterRequestGrantsForPipelineRun(claimed.runId)
   if (previousCursor.pendingApprovalProposalId) {
     await deps
       .settleApprovalProposal?.(previousCursor.pendingApprovalProposalId, 'rejected', message)

@@ -13,7 +13,6 @@ import { isFinalAutomationRunStatus } from '../../../../shared/automations/histo
 import { botTurnFor } from '../../../bots/bot-turn-for'
 import {
   authorizePelagoGovernance,
-  isLocalHumanCliCaller,
   resolveCallerBotFromRpc
 } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import {
@@ -51,15 +50,14 @@ export const ZTC_EVENTS_METHODS = [
         throw new InvalidArgumentError('Unauthorized caller cannot emit events.')
       }
       const resolved = resolveCallerBotFromRpc(context, params)
-      const isHumanCli = isLocalHumanCliCaller(context, params, resolved)
       const hostDesktopOwner = isHostDesktopOwner(context)
       if (!resolved.isAgent && !hostDesktopOwner) {
         assertHostDesktopOwner(
           context,
-          'Emitting events requires desktop owner access or an authenticated bot/CLI caller.'
+          'Emitting events requires desktop owner access or an authenticated employee session.'
         )
       }
-      const isHostHumanOwner = hostDesktopOwner || (isHumanCli && context.pairedDeviceId === undefined)
+      const isHostHumanOwner = hostDesktopOwner
       if (!isHostHumanOwner && isReservedInternalEventType(params.type)) {
         throw new InvalidArgumentError(
           `Non-local or agent callers cannot emit reserved internal event type "${params.type}". Use "bot.custom" or a custom namespace.`
@@ -114,7 +112,7 @@ export const ZTC_EVENTS_METHODS = [
         }
       }
       const safeSource = isHostHumanOwner
-        ? (params.source ?? (hostDesktopOwner ? 'owner' : 'cli'))
+        ? (params.source ?? 'owner')
         : `bot:${callerBot!.id}`
       return context.runtime.ztcEvents.engine.emit({
         type: params.type,
@@ -191,7 +189,7 @@ export const ZTC_EVENTS_METHODS = [
           'events.return.set must be called from an active bot session or with callerSessionId / runId.'
         )
       }
-      if (resolved.isAgent && !isLocalHumanCliCaller(context, params, resolved)) {
+      if (resolved.isAgent) {
         const verified = resolved.verifiedSessionId
         const matchesOwnSession = Boolean(verified && key === verified)
         const matchesOwnRun =

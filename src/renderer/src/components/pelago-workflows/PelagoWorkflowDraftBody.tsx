@@ -7,7 +7,10 @@ import { useTranslate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { extractPipelineInputVariables } from '../../../../shared/ztc-bots/pelago-pipeline-input-vars'
-import type { PelagoWorkflowDraft } from '../../../../shared/ztc-bots/pelago-workflow-plan'
+import type {
+  PelagoWorkflowDraft,
+  PelagoWorkflowUiConfirmSource
+} from '../../../../shared/ztc-bots/pelago-workflow-plan'
 import { PelagoWorkflowDraftAnswers } from './PelagoWorkflowDraftAnswers'
 import { PelagoWorkflowPlanView } from './PelagoWorkflowPlanView'
 import {
@@ -27,6 +30,7 @@ export function PelagoWorkflowDraftBody({
   hostId,
   target,
   bots,
+  confirmSource,
   offline = false,
   sendHere,
   layout,
@@ -37,6 +41,7 @@ export function PelagoWorkflowDraftBody({
   hostId: ExecutionHostId
   target: PelagoPipelinesRpcTarget
   bots: readonly Bot[]
+  confirmSource?: PelagoWorkflowUiConfirmSource
   offline?: boolean
   /** Sends into the chat the card stands in. */
   sendHere?: (text: string) => Promise<boolean>
@@ -49,7 +54,15 @@ export function PelagoWorkflowDraftBody({
   const t = useTranslate()
   /** What the owner fills in before a run is asked before a trial, too. */
   const [filling, setFilling] = useState(false)
-  const card = useWorkflowDraftCard({ draft, hostId, target, bots, sendHere, onAnswered })
+  const card = useWorkflowDraftCard({
+    draft,
+    hostId,
+    target,
+    bots,
+    confirmSource,
+    sendHere,
+    onAnswered
+  })
   const trial = useWorkflowRunReading({ runId: card.trialRunId, hostId, target, offline })
   const replaced = useReplacedWorkflow(draft, target)
   const hostFacts = useWorkflowHostFacts(target, !offline && usesOwnTools(draft.plan))

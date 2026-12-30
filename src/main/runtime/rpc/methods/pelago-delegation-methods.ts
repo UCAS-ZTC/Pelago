@@ -19,20 +19,23 @@ import { assertNonBrowserNonPluginCaller } from './bots-caller-gates'
 function requireOwnerOrResolvedBot(
   context: Parameters<Parameters<typeof defineMethod>[0]['handler']>[1],
   params: { callerSessionId?: string; botToken?: string },
-  operation: string
+  operation: string,
+  allowLocalHumanCli = false
 ) {
   assertNonBrowserNonPluginCaller(
     context,
-    `${operation} requires the owner desktop/CLI or a verified local bot session.`
+    `${operation} requires the owner desktop or a verified local bot session.`
   )
   const resolved = resolveCallerBotFromRpc(context, params)
   if (
     resolved.isAgent &&
     !resolved.callerBot &&
-    !isLocalHumanCliCaller(context, params, resolved)
+    (!allowLocalHumanCli || !isLocalHumanCliCaller(context, params, resolved))
   ) {
     throw new InvalidArgumentError(
-      `${operation} requires the owner desktop/CLI or a verified local bot session.`
+      allowLocalHumanCli
+        ? `${operation} requires the owner desktop/CLI or a verified local bot session.`
+        : `${operation} must be done in Pelago on the desktop host (or from a verified local bot session), not from the command line.`
     )
   }
   return resolved
@@ -244,7 +247,8 @@ export const PELAGO_DELEGATION_METHODS = [
       const { callerBot, verifiedSessionId } = requireOwnerOrResolvedBot(
         context,
         params,
-        'bots.delegation.list'
+        'bots.delegation.list',
+        true
       )
       await assertActiveOwnerBotCaller(
         context.runtime,

@@ -10,6 +10,7 @@ import { canonicalOrcaSessionId } from '../../runtime/orchestration/addressing/s
 import { mintAgentSessionOperationId } from '../../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { botGroupRoomOfSession } from '../bot-group-runtime'
+import { hasActiveAsyncSubrunsForSession } from '../pelago-model-routing/pelago-model-subrun-registry'
 import { collectActiveModelFabricVaultSecrets } from '../../pelago-direct/pelago-direct-model-catalog'
 import { readZtcSharedDefaults } from '../ztc-shared/ztc-shared-defaults-and-skills'
 import {
@@ -138,6 +139,9 @@ export function buildPelagoSupervisorDeps(input: {
         return true
       }
       if (input.runtime().pelagoPipelines.hasActivePipelinesForSession(sessionId)) {
+        return true
+      }
+      if (hasActiveAsyncSubrunsForSession(sessionId)) {
         return true
       }
       const db = input.runtime().getExistingOrchestrationDb?.()

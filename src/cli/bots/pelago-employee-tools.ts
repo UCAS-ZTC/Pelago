@@ -55,6 +55,18 @@ export const PELAGO_EMPLOYEE_TOOL_HANDLERS: Record<string, CommandHandler> = {
       note: text(flags, 'note')
     })
   },
+  'bot approval request': async (context) => {
+    const { flags } = context
+    const kind = required(flags, 'kind').toLowerCase().replace(/_/g, '-')
+    if (kind !== 'skip-step' && kind !== 'use-tool') {
+      throw invalid('--kind must be skip-step or use-tool.')
+    }
+    await run(context, 'approval_request', {
+      kind,
+      what: required(flags, 'what'),
+      why: required(flags, 'why')
+    })
+  },
   'bot im send-file': async (context) => {
     await run(context, 'im_send_file', {
       path: resolve(context.cwd, required(context.flags, 'file')),

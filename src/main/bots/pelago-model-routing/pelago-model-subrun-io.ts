@@ -84,9 +84,10 @@ export async function readCallerSubrunContextBlock(
 export async function waitForSubrunCompletion(
   runtime: OrcaRuntimeService,
   sessionId: string,
-  timeoutMs: number
+  timeoutMs: number,
+  signal?: AbortSignal
 ): Promise<{
-  status: 'completed' | 'failed' | 'timeout'
+  status: 'completed' | 'failed' | 'timeout' | 'canceled'
   summary: string
   modifiedFiles: string[]
 }> {
@@ -97,8 +98,14 @@ export async function waitForSubrunCompletion(
   let sawTurn = false
 
   while (Date.now() < deadline) {
+    if (signal?.aborted) {
+      return { status: 'canceled', summary: 'Canceled by caller.', modifiedFiles: [] }
+    }
     const polledAt = Date.now()
     await new Promise((resolve) => setTimeout(resolve, SYNC_POLL_INTERVAL_MS))
+    if (signal?.aborted) {
+      return { status: 'canceled', summary: 'Canceled by caller.', modifiedFiles: [] }
+    }
     if (hasPendingExecutionApprovalForSession(sessionId)) {
       deadline += Date.now() - polledAt
     }

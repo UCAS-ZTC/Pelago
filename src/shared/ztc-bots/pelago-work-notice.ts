@@ -15,6 +15,12 @@ import {
 import { readApprovalNotice } from './pelago-approval-notice-text'
 import { readDelegationNotice } from './pelago-delegation-notice-text'
 import { nextFence, type PelagoNoticeText, quotedCode, readFence } from './pelago-notice-text'
+import {
+  MODEL_SUBRUN_UPDATE_SOURCE,
+  readModelSubrunNotice
+} from './pelago-subrun-notice-text'
+
+export { MODEL_SUBRUN_UPDATE_SOURCE }
 
 /** What the host writes as `memorySource` on these messages; no client can send one. */
 export const DELEGATION_UPDATE_SOURCE = 'Delegation update'
@@ -45,7 +51,13 @@ export type PelagoWorkNoticeKind =
 /** The heading a row of that kind takes. */
 export type PelagoWorkHeading = `work-${PelagoWorkNoticeKind}`
 
-export type PelagoWorkNoticeOrigin = 'delegation' | 'pipeline' | 'check' | 'event' | 'approval'
+export type PelagoWorkNoticeOrigin =
+  | 'delegation'
+  | 'pipeline'
+  | 'check'
+  | 'event'
+  | 'approval'
+  | 'subrun'
 
 /** What the view keeps on a message's source; its words are read from the message's own text. */
 export type PelagoWorkNoticeMark = Readonly<{
@@ -82,6 +94,9 @@ function originOf(body: NoticeBody): PelagoWorkNoticeOrigin | null {
   }
   if (memorySource === APPROVAL_REQUEST_SOURCE) {
     return 'approval'
+  }
+  if (memorySource === MODEL_SUBRUN_UPDATE_SOURCE) {
+    return 'subrun'
   }
   return PIPELINE_SOURCE_RE.test(memorySource) ? 'pipeline' : null
 }
@@ -158,6 +173,8 @@ function readNotice(text: string, origin: PelagoWorkNoticeOrigin): PelagoNoticeT
       return readCheckNotice(text)
     case 'approval':
       return readApprovalNotice(text)
+    case 'subrun':
+      return readModelSubrunNotice(text)
     case 'pipeline':
       return null
   }
@@ -215,7 +232,13 @@ export function pelagoWorkNotice(
   if (!notice) {
     return origin === 'event'
       ? undefined
-      : { mark: { kind: origin === 'delegation' ? 'update' : origin, origin }, senders: [] }
+      : {
+          mark: {
+            kind: origin === 'delegation' || origin === 'subrun' ? 'update' : origin,
+            origin
+          },
+          senders: []
+        }
   }
   return {
     mark: { kind: notice.kind, origin },

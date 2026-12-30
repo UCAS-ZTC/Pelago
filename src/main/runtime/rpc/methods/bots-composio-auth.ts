@@ -2,10 +2,7 @@
 import type { Bot } from '../../../../shared/bot-types'
 import { botOfCaller } from '../../../bots/bot-of-caller'
 import { LOOK_AROUND_REFUSAL, REPLY_ONLY_REFUSAL } from '../../../bots/bot-look-around-policy'
-import {
-  isLocalHumanCliCaller,
-  resolveCallerBotFromRpc
-} from '../../../bots/pelago-org/pelago-governance-runtime-auth'
+import { resolveCallerBotFromRpc } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
 import { InvalidArgumentError, type RpcContext } from '../core'
@@ -62,7 +59,7 @@ export function assertOwnerOrSelfBotForComposio(
     resolved.verifiedSessionId,
     context.pairedDeviceId === undefined ? callerFields.callerSessionId : undefined
   ])
-  if (!resolved.isAgent || isLocalHumanCliCaller(context, callerFields, resolved)) {
+  if (!resolved.isAgent) {
     return
   }
   if (!resolved.callerBot) {
@@ -135,14 +132,8 @@ export function setupBot(
       }
       return bot
     }
-    if (context.pairedDeviceId === undefined && context.caller?.kind === 'local-cli') {
-      if (!params.botId) {
-        throw new InvalidArgumentError("Run this from a bot's chat, or name the bot.")
-      }
-      return composioTargetBotOf(runtime, params.botId)
-    }
     throw new InvalidArgumentError(
-      'Only the owner or the bot itself can manage its Composio apps.'
+      'Only the owner in Pelago or the bot itself can manage its Composio apps.'
     )
   }
   const bot = botOfCaller(runtime, params.callerSessionId, context.pairedDeviceId)

@@ -2,11 +2,18 @@
 // employee passes on only what the owner wrote in the chat of the plan, after they had seen it.
 import type { Bot } from '../../../shared/bot-types'
 import type { PelagoPipelineDefinition } from '../../../shared/ztc-bots/pelago-pipeline-contract'
-import type { PelagoWorkflowDraft } from '../../../shared/ztc-bots/pelago-workflow-plan'
+import type {
+  PelagoWorkflowConfirmSource,
+  PelagoWorkflowDraft
+} from '../../../shared/ztc-bots/pelago-workflow-plan'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { sameSession } from '../bot-turn-for'
 import { PELAGO_MAX_SCHEDULED_PIPELINES } from './pelago-pipeline-scheduler'
 import { analyzePipelineSecurityScope } from './pelago-pipeline-security-scope'
+import {
+  rememberDraftConfirmUndo,
+  WORKFLOW_CONFIRM_UNDO_UI_WINDOW_MS
+} from './pelago-workflow-draft-undo'
 import { isPlainAnswer, readOwnerAnswer } from './pelago-workflow-owner-answer'
 
 export type WorkflowDraftAnswer = 'confirm' | 'trial' | 'discard'
@@ -19,6 +26,37 @@ export type WorkflowDraftAnswerInput = {
   /** The one the answer is for. */
   revision: number
   by: WorkflowDraftAnswerer
+  /** Where the confirmation came from, recorded in the governance audit log. */
+  source?: PelagoWorkflowConfirmSource
+}
+
+export type ConfirmWorkflowDraftReceipt = {
+  pipeline: PelagoPipelineDefinition
+  confirmedAt: number
+  undoDeadlineAt?: number
+}
+
+function confirmSourceSummaryLabel(
+  by: WorkflowDraftAnswerer,
+  source: PelagoWorkflowConfirmSource
+): string {
+  if (by.kind !== 'owner') {
+    return source === 'cli'
+      ? 'confirmed by the owner in the chat via CLI'
+      : 'confirmed by the owner in the chat'
+  }
+  switch (source) {
+    case 'chat_card':
+      return 'confirmed by the owner via chat card'
+    case 'automations_page':
+      return 'confirmed by the owner via automations page'
+    case 'home_dialog':
+      return 'confirmed by the owner via home dialog'
+    case 'cli':
+      return 'confirmed by the owner via CLI'
+    default:
+      return 'confirmed by the owner'
+  }
 }
 
 /** Said in front, so that a window can put it into its own words. */
@@ -124,10 +162,10 @@ function assertEmployeesThere(runtime: OrcaRuntimeService, draft: PelagoWorkflow
   }
 }
 
-export async function confirmWorkflowDraft(
+export async function confirmWorkflowDraftWithReceipt(
   runtime: OrcaRuntimeService,
   input: WorkflowDraftAnswerInput
-): Promise<PelagoPipelineDefinition> {
+): Promise<ConfirmWorkflowDraftReceipt> {
   const waiting = await waitingDraft(runtime, input)
   await assertOwnerSaidSo(runtime, waiting, input.by, 'confirm')
   assertEmployeesThere(runtime, waiting)
@@ -142,9 +180,10 @@ export async function confirmWorkflowDraft(
       )
     }
   }
+  const confirmedAt = Date.now()
   const result = await runtime.pelagoPipelines
     .store()
-    .confirmDraft(input.pipelineId, input.revision)
+    .confirmDraft(input.pipelineId, input.revision, confirmedAt)
   if (result.outcome === 'missing') {
     return gone()
   }
@@ -157,9 +196,26 @@ export async function confirmWorkflowDraft(
       `The workflow "${result.draft.name}" was changed after this plan was made. Ask for the plan again, so that nothing of it is lost.`
     )
   }
-  const { pipeline, previous } = result
+  const { pipeline, previous, draft, toolGrants, previousConfirmation } = result
   await runtime.pelagoPipelines.syncSchedule()
   const { by } = input
+  const confirmSource: PelagoWorkflowConfirmSource =
+    input.source ?? (by.kind === 'owner' ? 'automations_page' : 'employee_chat')
+  if (by.kind === 'owner') {
+    rememberDraftConfirmUndo(
+      {
+        pipelineId: input.pipelineId,
+        revision: input.revision,
+        confirmedVersion: pipeline.version,
+        confirmedAt,
+        draft,
+        toolGrants,
+        previous,
+        previousConfirmation
+      },
+      confirmedAt
+    )
+  }
   await runtime.pelagoOrg.recordAudit({
     actorKind: by.kind === 'owner' ? 'owner' : 'bot',
     actorBotId: by.kind === 'owner' ? null : by.bot.id,
@@ -168,13 +224,26 @@ export async function confirmWorkflowDraft(
     delegationId: null,
     action: 'pipeline.upsert',
     targetId: pipeline.pipelineId,
-    summary: `${previous ? 'Updated' : 'Created'} workflow "${pipeline.name}" v${pipeline.version} (plan revision ${input.revision}, confirmed by the owner${by.kind === 'owner' ? '' : ' in the chat'})`,
+    summary: `${previous ? 'Updated' : 'Created'} workflow "${pipeline.name}" v${pipeline.version} (plan revision ${input.revision}, ${confirmSourceSummaryLabel(by, confirmSource)})`,
     reason: null,
     beforeJson: JSON.stringify({ pipeline: previous }),
-    afterJson: JSON.stringify({ pipeline })
+    afterJson: JSON.stringify({ pipeline, confirmSource, revision: input.revision })
   })
   runtime.notifyBotsChanged({ kinds: ['pipelines'] })
-  return pipeline
+  return {
+    pipeline,
+    confirmedAt,
+    ...(by.kind === 'owner'
+      ? { undoDeadlineAt: confirmedAt + WORKFLOW_CONFIRM_UNDO_UI_WINDOW_MS }
+      : {})
+  }
+}
+
+export async function confirmWorkflowDraft(
+  runtime: OrcaRuntimeService,
+  input: WorkflowDraftAnswerInput
+): Promise<PelagoPipelineDefinition> {
+  return (await confirmWorkflowDraftWithReceipt(runtime, input)).pipeline
 }
 
 /** Runs the plan once as it stands. Nothing is switched on; the saved version is neither read nor changed. */

@@ -50,6 +50,8 @@ export type ConfirmPipelineDraftOutcome =
       draft: PelagoWorkflowDraft
       pipeline: PelagoPipelineDefinition
       previous: PelagoPipelineDefinition | null
+      toolGrants: WorkflowToolGrant[]
+      previousConfirmation: { approval: WorkflowApproval; version: number } | null
     }
 
 export const NOT_A_TRIAL_SQL = 'run_id NOT IN (SELECT run_id FROM pipeline_run_definitions)'
@@ -212,6 +214,8 @@ export function confirmPipelineDraft(
   if ((previous?.version ?? null) !== draft.replacesVersion) {
     return { outcome: 'replaced', draft }
   }
+  const previousConfirmation = selectConfirmation(db, pipelineId)
+  const approval = approvalOfDraft(db, draft)
   const pipeline = upsertPipelineDefinition(db, {
     ...draft.definition,
     createdAt: previous?.createdAt ?? now,
@@ -220,9 +224,16 @@ export function confirmPipelineDraft(
   db.prepare(
     `INSERT INTO pipeline_confirmations (pipeline_id, version, approval_json) VALUES (?, ?, ?)
      ON CONFLICT(pipeline_id) DO UPDATE SET version = excluded.version, approval_json = excluded.approval_json`
-  ).run(pipelineId, pipeline.version, JSON.stringify(approvalOfDraft(db, draft)))
+  ).run(pipelineId, pipeline.version, JSON.stringify(approval))
   endPipelineDraft(db, pipelineId, 'confirmed')
-  return { outcome: 'done', draft, pipeline, previous }
+  return {
+    outcome: 'done',
+    draft,
+    pipeline,
+    previous,
+    toolGrants: approval.toolGrants,
+    previousConfirmation
+  }
 }
 
 /** A trial runs the waiting plan as it stands, with its own yes, for this run only. */

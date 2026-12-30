@@ -88,6 +88,7 @@ export type PelagoSupervisorDeps = {
     routing?: {
       taskKind?: 'report_upward' | 'delegation_code' | 'delegation_general'
       messageId?: string
+      readExternalContent?: boolean
     }
   ) => Promise<string | void>
   cancelSessionTurn?: (sessionId: string, delegationId?: string) => Promise<void>

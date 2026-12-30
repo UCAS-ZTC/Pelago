@@ -43,18 +43,22 @@ export async function settleSubrunAttempt(args: {
   contextBlock: string | null
   sessionId: string
   timeoutMs: number
+  signal?: AbortSignal
   routingSource?: 'user' | 'bot-self' | 'fallback' | 'escalation'
   launchSession?: () => Promise<void>
   waitAndStop: () => Promise<{
-    status: 'completed' | 'failed' | 'timeout'
+    status: 'completed' | 'failed' | 'timeout' | 'canceled'
     summary: string
     modifiedFiles: string[]
   }>
 }): Promise<{
-  status: 'completed' | 'failed' | 'timeout'
+  status: 'completed' | 'failed' | 'timeout' | 'canceled'
   summary: string
   modifiedFiles: string[]
 }> {
+  if (args.signal?.aborted) {
+    return { status: 'canceled', summary: 'Canceled by caller.', modifiedFiles: [] }
+  }
   if (isDirectHttpSubrunEligible(args.input, args.decision)) {
     return runDirectHttpSubrun({
       runtime: args.runtime,
@@ -63,6 +67,7 @@ export async function settleSubrunAttempt(args: {
       contextBlock: args.contextBlock,
       sessionId: args.sessionId,
       timeoutMs: args.timeoutMs,
+      signal: args.signal,
       routingSource: args.routingSource
     })
   }
@@ -89,8 +94,9 @@ export async function runDirectHttpSubrun(args: {
   contextBlock: string | null
   sessionId: string
   timeoutMs: number
+  signal?: AbortSignal
   routingSource?: 'user' | 'bot-self' | 'fallback' | 'escalation'
-}): Promise<{ status: 'completed' | 'failed' | 'timeout'; summary: string; modifiedFiles: [] }> {
+}): Promise<{ status: 'completed' | 'failed' | 'timeout' | 'canceled'; summary: string; modifiedFiles: [] }> {
   const { runtime, input, decision, contextBlock, sessionId, timeoutMs } = args
   const safeCwd = input.cwd?.trim()
   const parts = [
@@ -101,6 +107,15 @@ export async function runDirectHttpSubrun(args: {
 
   const controller = new AbortController()
   let timedOut = false
+  let canceled = Boolean(args.signal?.aborted)
+  const onExternalAbort = (): void => {
+    canceled = true
+    controller.abort(args.signal?.reason ?? new Error('Canceled by caller.'))
+  }
+  if (canceled) {
+    return { status: 'canceled', summary: 'Canceled by caller.', modifiedFiles: [] }
+  }
+  args.signal?.addEventListener('abort', onExternalAbort, { once: true })
   const timer = setTimeout(() => {
     timedOut = true
     controller.abort(new Error('Direct HTTP model subtask timed out.'))
@@ -153,6 +168,9 @@ export async function runDirectHttpSubrun(args: {
     const summary = clean.length <= 3_500 ? clean : `${sliceAtCodeUnitLimit(clean, 3_500).trim()}…`
     return { status: 'completed', summary, modifiedFiles: [] }
   } catch (error) {
+    if (canceled) {
+      return { status: 'canceled', summary: 'Canceled by caller.', modifiedFiles: [] }
+    }
     if (timedOut) {
       return {
         status: 'timeout',
@@ -164,6 +182,7 @@ export async function runDirectHttpSubrun(args: {
     return { status: 'failed', summary: sanitizeUntrustedSubrunText(raw), modifiedFiles: [] }
   } finally {
     clearTimeout(timer)
+    args.signal?.removeEventListener('abort', onExternalAbort)
   }
 }
 

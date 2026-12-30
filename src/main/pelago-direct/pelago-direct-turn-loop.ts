@@ -12,6 +12,10 @@ import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import { scheduleDirectTurnThreadBriefUpdate } from './pelago-direct-reference-tool'
 import { MAX_STEERING_EXTRA_ITERATIONS } from './pelago-direct-steering'
 import {
+  markDirectSessionTurnActive,
+  markDirectSessionTurnInactive
+} from './pelago-direct-subrun-inbox'
+import {
   streamDirectIteration,
   type DirectStreamIterationResult
 } from './pelago-direct-stream-iteration'
@@ -85,6 +89,7 @@ export async function runPelagoDirectTurnLoop(
     failure?: AgentSessionFailureFact
   ): PelagoDirectTurnResult => buildOutcome('failed', iterations, { errorMessage, failure })
 
+  markDirectSessionTurnActive(params.sessionId)
   try {
     const prepared = await prepareDirectTurnLoopState(params)
     if (!prepared.ok) {
@@ -300,6 +305,7 @@ export async function runPelagoDirectTurnLoop(
 
     return failed(effectiveMaxIterations, `Stopped after the ${effectiveMaxIterations} steps that were asked for.`)
   } finally {
+    markDirectSessionTurnInactive(params.sessionId)
     params.steering?.seal()
     params.sink.setActivity?.(null)
   }

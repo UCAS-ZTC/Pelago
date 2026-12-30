@@ -7,6 +7,7 @@ import { getContextBotCliAuth } from './server/bot-cli-auth-tokens'
 
 const LOOK_AROUND_BLOCKED_PELAGO_METHODS = new Set([
   'pelago.models.botRun',
+  'pelago.models.botStop',
   'pelago.models.botSwitch',
   'pelago.artifacts.extract',
   'pelago.artifacts.verify',
@@ -28,6 +29,7 @@ const LOOK_AROUND_BLOCKED_PELAGO_METHODS = new Set([
   'pelago.pipelines.drafts.create',
   'pelago.pipelines.drafts.trial',
   'pelago.pipelines.drafts.confirm',
+  'pelago.pipelines.drafts.undoConfirm',
   'pelago.pipelines.drafts.discard',
   'events.emit',
   'events.return.set',

@@ -3,6 +3,7 @@ import {
   normalizeControlledBrowserProfileId,
   type PelagoControlledBrowserToolName
 } from '../../shared/ztc-bots/pelago-controlled-browser-contract'
+import { hasMatterOutsideToolGrant } from '../bots/pelago-org/pelago-matter-request-grants'
 import type { PelagoBrowserAuditMeta } from './pelago-direct-browser-governance'
 import {
   assertControlledBrowserUrlSyntactic,
@@ -139,7 +140,16 @@ export async function execDirectControlledBrowserTool(
   ctx: DirectToolRunContext,
   secrets: readonly string[]
 ): Promise<DirectToolExecutionOutput> {
-  if (ctx.webAccessPolicy && !ctx.webAccessPolicy.enabled) {
+  if (
+    ctx.webAccessPolicy &&
+    !ctx.webAccessPolicy.enabled &&
+    !hasMatterOutsideToolGrant({
+      actorBotId: ctx.botId,
+      sessionId: ctx.sessionId,
+      targetKind: 'tool_browser',
+      governancePolicy: ctx.governancePolicy
+    })
+  ) {
     return {
       text: 'Controlled built-in browser is disabled for this employee by company/employee policy.',
       isError: true

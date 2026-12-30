@@ -4,9 +4,13 @@ import type {
   ModelFabricIrRequest,
   ModelFabricIrTool
 } from '../model-fabric/model-fabric-ir-types'
+import { prependDirectReferencePointerCards } from './pelago-direct-reference-tool'
 import { readRememberedTurnRouting } from '../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
+import { hasMatterOutsideToolGrant } from '../bots/pelago-org/pelago-matter-request-grants'
 import { withDirectBotTokenSecret } from './pelago-direct-bot-token'
 import { isHostControlledBrowserAvailable } from './pelago-direct-browser-port'
+import { PELAGO_DIRECT_BROWSER_TOOLS } from './pelago-direct-browser-tool-defs'
+import { PELAGO_DIRECT_WEB_TOOLS } from './pelago-direct-web-tool-defs'
 import {
   createCompactToolController,
   type PelagoDirectCompactToolController
@@ -91,8 +95,18 @@ export async function prepareDirectTurnLoopState(
     mcpTools.length > 0 ? new Map(mcpTools.map((meta) => [meta.qualifiedName, meta])) : undefined
   const webAccessEnabled =
     (params.webAccessPolicy?.enabled ?? true) && params.actsForOwner !== false
+  const hasWebMatterGrant = () =>
+    params.actsForOwner !== false &&
+    params.readOnlyMode === null &&
+    Boolean(hasMatterOutsideToolGrant({ actorBotId: params.botId, sessionId: params.sessionId, targetKind: 'tool_web' }))
+  const hasBrowserMatterGrant = () =>
+    params.actsForOwner !== false &&
+    params.readOnlyMode === null &&
+    isHostControlledBrowserAvailable() &&
+    Boolean(hasMatterOutsideToolGrant({ actorBotId: params.botId, sessionId: params.sessionId, targetKind: 'tool_browser' }))
+  const initialWebEnabled = webAccessEnabled || hasWebMatterGrant()
   const hasControlledBrowser =
-    params.hasControlledBrowser ?? (webAccessEnabled && isHostControlledBrowserAvailable())
+    params.hasControlledBrowser ?? ((webAccessEnabled && isHostControlledBrowserAvailable()) || hasBrowserMatterGrant())
   const vaultProxyEnabled =
     params.vaultProxyEnabled ??
     (params.actsForOwner === true && Boolean(params.resolveCallerVaultScope))
@@ -101,7 +115,7 @@ export async function prepareDirectTurnLoopState(
     params.interactionMode,
     mcpTools,
     params.collabTools ?? [],
-    webAccessEnabled,
+    initialWebEnabled,
     vaultProxyEnabled,
     hasControlledBrowser
   )
@@ -151,12 +165,24 @@ export async function prepareDirectTurnLoopState(
     params.compactToolController ??
     (compactToolsActive ? createCompactToolController(allAuthorizedTools) : undefined)
 
-  const getActiveTools = (disabled: boolean): readonly ModelFabricIrTool[] =>
-    disabled
-      ? []
-      : compactToolController
-        ? compactToolController.getActiveTools()
-        : allAuthorizedTools
+  const getActiveTools = (disabled: boolean): readonly ModelFabricIrTool[] => {
+    if (disabled) {
+      return []
+    }
+    const base = compactToolController ? compactToolController.getActiveTools() : allAuthorizedTools
+    const extra: ModelFabricIrTool[] = []
+    if (!initialWebEnabled && hasWebMatterGrant()) {
+      for (const t of PELAGO_DIRECT_WEB_TOOLS) {
+        if (!base.some((b) => b.name === t.name)) { extra.push(t) }
+      }
+    }
+    if (!hasControlledBrowser && hasBrowserMatterGrant()) {
+      for (const t of PELAGO_DIRECT_BROWSER_TOOLS) {
+        if (!base.some((b) => b.name === t.name)) { extra.push(t) }
+      }
+    }
+    return extra.length > 0 ? [...base, ...extra] : base
+  }
 
   const preferHashlineGuidance =
     !toolsDisabled &&

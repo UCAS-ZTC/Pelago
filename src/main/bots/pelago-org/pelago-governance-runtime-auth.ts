@@ -34,6 +34,7 @@ function isPrivilegedGovernanceMutationForBrowser(request: PelagoGovernanceReque
     case 'pipeline.delete':
     case 'pipeline.gate_approval':
     case 'company_tool.save':
+    case 'approval.matter_request':
     case 'bot.org.assign':
     case 'bot.configure':
     case 'bot.private_memory.write':
@@ -135,7 +136,12 @@ export function isLocalHumanCliCaller(
   callerFields: { callerSessionId?: string; botToken?: string },
   resolved: PelagoResolvedCaller
 ): boolean {
-  if (resolved.isBotCli || getContextBotCliAuth(context) !== null || Boolean(context.plugin)) {
+  if (
+    resolved.isBotCli ||
+    getContextBotCliAuth(context) !== null ||
+    Boolean(context.plugin) ||
+    (context.callerScope !== undefined && context.callerScope.kind !== 'owner')
+  ) {
     return false
   }
   return (
@@ -169,7 +175,13 @@ export async function authorizePelagoGovernance(
   }
   const resolved = resolveCallerBotFromRpc(context, callerFields)
 
-  if (!resolved.isAgent || isLocalHumanCliCaller(context, callerFields, resolved)) {
+  if (isLocalHumanCliCaller(context, callerFields, resolved)) {
+    throw new InvalidArgumentError(
+      'Company governance changes must be made in Pelago on the desktop host (or from an authenticated employee session), not from the command line.'
+    )
+  }
+
+  if (!resolved.isAgent) {
     return {
       verdict: 'allow',
       actorKind: 'owner',

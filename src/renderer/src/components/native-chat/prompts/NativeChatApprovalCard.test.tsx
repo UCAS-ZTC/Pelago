@@ -2,7 +2,7 @@
 
 import { act, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { NativeChatApprovalCard } from './NativeChatApprovalCard'
 import { focusNativeChatPromptCard } from './use-native-chat-prompt-card-focus'
 import { useNativeChatComposerMount } from '../composer/focus/native-chat-composer-mount'
@@ -98,18 +98,30 @@ function press(type: 'keydown' | 'keyup', key: string, repeat = false): boolean 
 
 // Enter held to send the message focus moved from must not approve the next request.
 it('ignores a held Enter on the focused default answer but takes a fresh press', () => {
-  render(<Composer draft="" />)
-  render(<Card />)
-  expect(document.activeElement).toBe(allow())
-  expect(press('keydown', 'Enter', true)).toBe(false)
-  expect(press('keydown', 'Enter')).toBe(true)
+  vi.useFakeTimers()
+  try {
+    render(<Composer draft="" />)
+    render(<Card />)
+    expect(document.activeElement).toBe(allow())
+    act(() => { vi.advanceTimersByTime(1_050) })
+    expect(press('keydown', 'Enter', true)).toBe(false)
+    expect(press('keydown', 'Enter')).toBe(true)
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 it('activates on Space only after a fresh Space press on the button', () => {
-  render(<Composer draft="" />)
-  render(<Card />)
-  expect(press('keydown', ' ', true)).toBe(false)
-  expect(press('keyup', ' ')).toBe(false)
-  expect(press('keydown', ' ')).toBe(true)
-  expect(press('keyup', ' ')).toBe(true)
+  vi.useFakeTimers()
+  try {
+    render(<Composer draft="" />)
+    render(<Card />)
+    act(() => { vi.advanceTimersByTime(1_050) })
+    expect(press('keydown', ' ', true)).toBe(false)
+    expect(press('keyup', ' ')).toBe(false)
+    expect(press('keydown', ' ')).toBe(true)
+    expect(press('keyup', ' ')).toBe(true)
+  } finally {
+    vi.useRealTimers()
+  }
 })

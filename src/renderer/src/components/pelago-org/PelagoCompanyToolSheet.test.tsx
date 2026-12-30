@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { translate } from '@/i18n/i18n'
 import type { PelagoCompanyToolRequest } from '../../../../shared/ztc-bots/pelago-company-tool-request'
 import { PelagoApprovalRequestRow } from './PelagoApprovalRequestRow'
@@ -51,10 +51,19 @@ function show(request: PelagoCompanyToolRequest) {
       onDecide={onDecide}
     />
   )
+  act(() => {
+    vi.advanceTimersByTime(1_050)
+  })
   return { ...view, onDecide, text: view.container.textContent ?? '' }
 }
 
-afterEach(cleanup)
+beforeEach(() => {
+  vi.useFakeTimers()
+})
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
 
 describe('the sheet to save a tool for the company', () => {
   it('says what it is, where the password goes, who may use it and whether it asks', () => {

@@ -8,7 +8,10 @@ import { buildPelagoSuperiorWakePrompt } from './pelago-delegation-prompts'
 import { targetReportsToSuperiorBot } from './pelago-delegation-batch-interim-prompt'
 import { escalateReviewToSuperiorOrOwner } from './pelago-delegation-review-escalation'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
-import { buildDelegationWakeMessageId } from './pelago-delegation-wake-guard'
+import {
+  buildDelegationWakeMessageId,
+  sendDelegationWakeWithExternalTaint
+} from './pelago-delegation-wake-guard'
 import { resolveLiveHashesForDelegationWake } from './pelago-deliverable-checks-flow'
 
 /** Wait before reminding an idle superior who has not accepted or rejected a submitted delegation. */
@@ -173,7 +176,14 @@ export async function sweepSubmittedPelagoDelegations(
             liveHashes
           }
         )
-        await deps.sendToBotSession(currentBot, targetSessionId, prompt, { messageId })
+        await sendDelegationWakeWithExternalTaint(
+          deps,
+          currentBot,
+          targetSessionId,
+          prompt,
+          { messageId },
+          [claimed]
+        )
         await deps.emitEvent({
           type: 'delegation.review_reminded',
           source: 'pelago-watchdog',

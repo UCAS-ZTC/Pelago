@@ -162,7 +162,7 @@ describe('Pelago Direct ordinary work TOCTOU, matter-scoped taint, and audit', (
     })
   })
 
-  it('asks once per matter for opaque scripts after reading external content, while sensitive scripts still stand alone', async () => {
+  it('asks once per matter for opaque scripts after reading external content, while that yes covers no sensitive script', async () => {
     markTurnReadExternalContent('direct-ord-1', 'turn-1')
     const run = (command: string) => {
       const args = { command }
@@ -185,10 +185,10 @@ describe('Pelago Direct ordinary work TOCTOU, matter-scoped taint, and audit', (
     await expect(run('python huge.py')).resolves.toMatchObject({ kind: 'approved', approvedProposalId: sheet1.proposalId })
     expect(proposals).toHaveLength(1)
 
-    // Sensitive script still opens a standalone sheet (matterScope undefined).
+    // A sensitive script still opens a sheet of its own.
     const sens = run('python bad_sub.py')
     await vi.waitFor(() => expect(pending()).toHaveLength(1))
-    expect(JSON.parse(pending()[0]!.payloadJson).matterScope).toBeUndefined()
+    expect(JSON.parse(pending()[0]!.payloadJson).matterScope ?? 'none').not.toBe('work')
     await decideAndApplyPelagoProposal(runtime, { proposalId: pending()[0]!.proposalId, decision: 'rejected' })
     await expect(sens).resolves.toMatchObject({ kind: 'deny' })
   })

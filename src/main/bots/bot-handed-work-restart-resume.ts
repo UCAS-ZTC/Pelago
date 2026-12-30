@@ -7,6 +7,7 @@ import { botOfHomeWorkspace } from '../../shared/bots/bot-homes'
 import { PELAGO_ACTIVE_DELEGATION_STATUSES } from '../../shared/ztc-bots/pelago-delegation-contract'
 import {
   DELEGATION_UPDATE_SOURCE,
+  MODEL_SUBRUN_UPDATE_SOURCE,
   pelagoWorkNotice
 } from '../../shared/ztc-bots/pelago-work-notice'
 import { requestTextOf } from './bot-request-text'
@@ -166,7 +167,10 @@ export async function classifyHandedWorkRestartCandidate(
     return classifyColleagueMailTurn(mailIds, bot.id, deps)
   }
 
-  if (opener.body.memorySource === DELEGATION_UPDATE_SOURCE) {
+  if (
+    opener.body.memorySource === DELEGATION_UPDATE_SOURCE ||
+    opener.body.memorySource === MODEL_SUBRUN_UPDATE_SOURCE
+  ) {
     return {
       kind: 'handed-work',
       workKind: 'delegation-update',
