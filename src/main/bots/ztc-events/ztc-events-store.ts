@@ -39,6 +39,7 @@ export type ZtcEventRuleUpsertInput = {
   maxDepth?: number
   cooldownMs?: number
   routes: ZtcEventRoute[]
+  createdByBotId?: string | null
 }
 
 export class ZtcEventsStore {
@@ -106,8 +107,8 @@ export class ZtcEventsStore {
       .prepare(
         `INSERT INTO event_rules (
            id, name, description, enabled, event_types_json, match_mode, max_depth, cooldown_ms,
-           routes_json, failure_count, circuit_broken, tripped_at, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, NULL, ?, ?)
+           routes_json, failure_count, circuit_broken, tripped_at, created_by_bot_id, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, NULL, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            name = excluded.name,
            description = excluded.description,
@@ -132,6 +133,7 @@ export class ZtcEventsStore {
         maxDepth,
         input.cooldownMs ?? existing?.cooldownMs ?? ZTC_EVENT_DEFAULT_COOLDOWN_MS,
         JSON.stringify(input.routes),
+        existing ? (existing.createdByBotId ?? null) : (input.createdByBotId ?? null),
         existing?.createdAt ?? now,
         now
       )

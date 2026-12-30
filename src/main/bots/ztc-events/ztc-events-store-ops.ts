@@ -11,6 +11,8 @@ import {
   eventRowToEnvelope
 } from './ztc-events-rows'
 
+export const ZTC_EVENTS_SCHEMA_VERSION = 1
+
 export function initializeZtcEventsSchema(db: SyncDatabase): void {
   db.pragma('journal_mode = WAL')
   db.pragma('busy_timeout = 5000')
@@ -25,6 +27,21 @@ export function initializeZtcEventsSchema(db: SyncDatabase): void {
       db.exec(sql)
     } catch {
       // Column already exists on fresh or already-migrated databases.
+    }
+  }
+  const storedVersion = Number(db.pragma('user_version', { simple: true }) ?? 0)
+  if (storedVersion < ZTC_EVENTS_SCHEMA_VERSION) {
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      const cols = db.prepare('PRAGMA table_info(event_rules)').all() as Record<string, unknown>[]
+      if (!cols.some((col) => col.name === 'created_by_bot_id')) {
+        db.exec('ALTER TABLE event_rules ADD COLUMN created_by_bot_id TEXT')
+      }
+      db.pragma(`user_version = ${ZTC_EVENTS_SCHEMA_VERSION}`)
+      db.exec('COMMIT')
+    } catch (err) {
+      db.exec('ROLLBACK')
+      throw err
     }
   }
   try {

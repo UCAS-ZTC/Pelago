@@ -85,6 +85,27 @@ export function evaluatePipelineGovernanceAccess(params: {
     }
   }
 
+  // An employee may delete a plain workflow that it owns when nobody else uses it; if others rely on it,
+  // raise a matter-specific `pipeline.delete` approval proposal instead of deleting silently.
+  if (
+    request.action === 'pipeline.delete' &&
+    request.pipelineExistingOwnerBotId === bot.id &&
+    !hasShell &&
+    !hasWriteFile &&
+    !hasIm &&
+    !hasRemote
+  ) {
+    if (
+      request.pipelineUsedByOthers === false &&
+      !hasSchedule &&
+      !hasSubpipeline &&
+      !hasUnresolvedSub
+    ) {
+      return direct()
+    }
+    return { verdict: 'propose', ...authMeta, authorizedByBotId: null, delegationId: null }
+  }
+
   return deny(
     `${bot.name} is not authorized to modify this SOP pipeline. Escalate to Chief of Staff or Owner.`
   )

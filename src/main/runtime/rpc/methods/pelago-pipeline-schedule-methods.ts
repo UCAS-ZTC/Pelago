@@ -10,10 +10,10 @@ import {
 } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { PELAGO_MAX_SCHEDULED_PIPELINES } from '../../../bots/pelago-pipelines/pelago-pipeline-scheduler'
 import {
-  analyzePipelineSecurityScope,
-  isReferencedByScheduledPipeline,
-  isReferencedByTrustedToolEventRule
-} from '../../../bots/pelago-pipelines/pelago-pipeline-security-scope'
+  inspectPipelineMutationScope,
+  isPipelineUsedByOthers
+} from '../../../bots/pelago-pipelines/pelago-pipeline-delete-scope'
+import { analyzePipelineSecurityScope } from '../../../bots/pelago-pipelines/pelago-pipeline-security-scope'
 import { handInWorkflowDefinition } from '../../../bots/pelago-pipelines/pelago-workflow-draft-save'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 import { assertHostDesktopOwner } from './bots-caller-gates'
@@ -139,23 +139,10 @@ export const PELAGO_PIPELINE_SCHEDULE_METHODS = [
       if (!existing) {
         throw new InvalidArgumentError(`Pipeline not found: ${params.pipelineId}`)
       }
-      const scope = analyzePipelineSecurityScope(allDefs, existing.rootNode, existing.pipelineId)
-      const exposedByA2a = await context.runtime.pelagoA2a.isPipelineExposed(
+      const { scope, hasSchedule } = await inspectPipelineMutationScope(
+        context.runtime,
         allDefs,
-        existing.pipelineId
-      )
-      const eventRulesForScope = await context.runtime.ztcEvents.engine
-        .listRules()
-        .catch(() => null)
-      const referencedByTrustedRule =
-        eventRulesForScope === null
-          ? true
-          : isReferencedByTrustedToolEventRule(eventRulesForScope, allDefs, existing.pipelineId)
-      const hasSchedule = Boolean(
-        existing.schedule ||
-        isReferencedByScheduledPipeline(allDefs, existing.pipelineId) ||
-        exposedByA2a ||
-        referencedByTrustedRule
+        existing
       )
       assertDesktopOnlyForPrivilegedPipeline(
         context,
@@ -228,23 +215,10 @@ export const PELAGO_PIPELINE_SCHEDULE_METHODS = [
       if (!existing) {
         return { removed: false, proposed: false }
       }
-      const scope = analyzePipelineSecurityScope(allDefs, existing.rootNode, existing.pipelineId)
-      const exposedByA2a = await context.runtime.pelagoA2a.isPipelineExposed(
+      const { scope, exposedByA2a, eventRules, hasSchedule } = await inspectPipelineMutationScope(
+        context.runtime,
         allDefs,
-        existing.pipelineId
-      )
-      const eventRulesForScope = await context.runtime.ztcEvents.engine
-        .listRules()
-        .catch(() => null)
-      const referencedByTrustedRule =
-        eventRulesForScope === null
-          ? true
-          : isReferencedByTrustedToolEventRule(eventRulesForScope, allDefs, existing.pipelineId)
-      const hasSchedule = Boolean(
-        existing.schedule ||
-        isReferencedByScheduledPipeline(allDefs, existing.pipelineId) ||
-        exposedByA2a ||
-        referencedByTrustedRule
+        existing
       )
       assertDesktopOnlyForPrivilegedPipeline(
         context,
@@ -257,6 +231,14 @@ export const PELAGO_PIPELINE_SCHEDULE_METHODS = [
         },
         params
       )
+      const usedByOthers = await isPipelineUsedByOthers({
+        runtime: context.runtime,
+        allDefs,
+        existing,
+        scope,
+        eventRules,
+        exposedByA2a
+      })
       const gate = await authorizePelagoGovernance(context, params, {
         action: 'pipeline.delete',
         pipelineContainsShell: scope.hasShell,
@@ -269,7 +251,8 @@ export const PELAGO_PIPELINE_SCHEDULE_METHODS = [
         pipelineHasUnresolvedSubpipeline: scope.unresolvedChildIds.length > 0,
         pipelineOwnerBotId: existing.ownerBotId,
         pipelineExistingOwnerBotId: existing.ownerBotId,
-        pipelineBotTargets: scope.botTargets
+        pipelineBotTargets: scope.botTargets,
+        pipelineUsedByOthers: usedByOthers
       })
       if (gate.verdict === 'propose') {
         const proposal = await context.runtime.pelagoOrg.createProposal({

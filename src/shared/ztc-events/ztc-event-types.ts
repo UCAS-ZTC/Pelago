@@ -167,6 +167,7 @@ export type ZtcEventRule = {
   failureCount: number
   circuitBroken: boolean
   trippedAt?: number | null
+  createdByBotId?: string | null
   createdAt: number
   updatedAt: number
 }

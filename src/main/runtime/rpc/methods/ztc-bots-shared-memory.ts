@@ -16,14 +16,18 @@ import {
   ZtcSharedMemoryFactConflictError
 } from '../../../bots/ztc-shared/ztc-shared-bot-store'
 import {
-  searchSharedBrainDerivedMemory,
-  syncSharedBrainDerivedMemoryIndex
+  searchSharedBrainDerivedMemory
 } from '../../../bots/memory-index/shared-memory-derived-index'
 import { defineMethod, InvalidArgumentError } from '../core'
 import {
-  auditBotSharedMemoryAction, boundedBeforeSharedMemoryJson, createSharedMemoryProposal,
+  boundedBeforeSharedMemoryJson, createSharedMemoryProposal,
   linkSharedMemoryEvidence, validateSharedMemoryEvidence
 } from './ztc-bots-shared-memory-audit'
+import {
+  finalizeSharedMemoryMutation,
+  trySelfForgetSharedMemoryFact,
+  trySelfUndoSharedMemory
+} from './ztc-bots-shared-memory-self'
 
 export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
   defineMethod({
@@ -80,15 +84,12 @@ export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
           ? await linkSharedMemoryEvidence(context.runtime, result.line, params.text, params.evidence)
           : undefined
         if (!result.alreadyInMemory) {
-          const afterSnap = await readZtcSharedSnapshot().catch(() => null)
-          await auditBotSharedMemoryAction(
-            context.runtime, gate, 'shared_memory.edit',
-            `Added shared memory fact: ${params.text.slice(0, 100)}`, params.reason,
-            boundedBeforeSharedMemoryJson(beforeSnap?.memory),
-            JSON.stringify({ text: params.text, ...result, ...(afterSnap ? { memory: afterSnap.memory } : {}), ...(linkedProvenance ? { provenance: linkedProvenance } : {}) })
-          )
-          context.runtime.notifyBotsChanged({ kinds: ['settings'] })
-          void syncSharedBrainDerivedMemoryIndex().catch(() => undefined)
+          await finalizeSharedMemoryMutation({
+            runtime: context.runtime, gate, action: 'shared_memory.edit',
+            summary: `Added shared memory fact: ${params.text.slice(0, 100)}`, reason: params.reason,
+            beforeJson: boundedBeforeSharedMemoryJson(beforeSnap?.memory),
+            afterPayload: { text: params.text, ...result, ...(linkedProvenance ? { provenance: linkedProvenance } : {}) }
+          })
         }
         return result
       })
@@ -143,22 +144,12 @@ export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
             .catch(() => false)
         }
         if (!result.alreadyInMemory) {
-          const afterSnap = await readZtcSharedSnapshot().catch(() => null)
-          await auditBotSharedMemoryAction(
-            context.runtime,
-            gate,
-            'shared_memory.edit',
-            summary,
-            params.reason,
-            boundedBeforeSharedMemoryJson(beforeSnap?.memory),
-            JSON.stringify({
-              text: params.text,
-              ...result,
-              ...(afterSnap ? { memory: afterSnap.memory } : {})
-            })
-          )
-          context.runtime.notifyBotsChanged({ kinds: ['settings'] })
-          void syncSharedBrainDerivedMemoryIndex().catch(() => undefined)
+          await finalizeSharedMemoryMutation({
+            runtime: context.runtime, gate, action: 'shared_memory.edit',
+            summary, reason: params.reason,
+            beforeJson: boundedBeforeSharedMemoryJson(beforeSnap?.memory),
+            afterPayload: { text: params.text, ...result }
+          })
         }
         return { ok: true as const, ...result }
       })
@@ -169,6 +160,10 @@ export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
     permission: 'workspace',
     params: ZtcSharedMemoryForgetParams,
     handler: async (params, context) => {
+      const selfResult = await trySelfForgetSharedMemoryFact(context, params)
+      if (selfResult !== null) {
+        return selfResult
+      }
       const gate = await authorizePelagoGovernance(context, params, {
         action: 'shared_memory.edit'
       })
@@ -205,17 +200,12 @@ export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
           await context.runtime.pelagoArtifacts
             .unlinkMemoryProvenance('shared', canonicalFact)
             .catch(() => false)
-        }
-        if (forgot) {
-          const afterSnap = await readZtcSharedSnapshot().catch(() => null)
-          await auditBotSharedMemoryAction(
-            context.runtime, gate, 'shared_memory.edit',
-            `Forgot shared memory fact: ${params.fact.slice(0, 100)}`, params.reason,
-            boundedBeforeSharedMemoryJson(beforeSnap?.memory),
-            JSON.stringify({ forgot, ...(afterSnap ? { memory: afterSnap.memory } : {}) })
-          )
-          context.runtime.notifyBotsChanged({ kinds: ['settings'] })
-          void syncSharedBrainDerivedMemoryIndex().catch(() => undefined)
+          await finalizeSharedMemoryMutation({
+            runtime: context.runtime, gate, action: 'shared_memory.edit',
+            summary: `Forgot shared memory fact: ${params.fact.slice(0, 100)}`, reason: params.reason,
+            beforeJson: boundedBeforeSharedMemoryJson(beforeSnap?.memory),
+            afterPayload: { forgot }
+          })
         }
         return { forgot }
       })
@@ -235,6 +225,10 @@ export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
     permission: 'workspace',
     params: ZtcSharedMemoryUndoParams,
     handler: async (params, context) => {
+      const selfResult = await trySelfUndoSharedMemory(context, params)
+      if (selfResult !== null) {
+        return selfResult
+      }
       const gate = await authorizePelagoGovernance(context, params, {
         action: 'shared_memory.undo'
       })
@@ -271,17 +265,12 @@ export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
                 .catch(() => false)
             )
           )
-        }
-        if (undone) {
-          const afterSnap = await readZtcSharedSnapshot().catch(() => null)
-          await auditBotSharedMemoryAction(
-            context.runtime, gate, 'shared_memory.undo',
-            `Undid shared memory history entry ${params.id}`, params.reason,
-            boundedBeforeSharedMemoryJson(beforeSnap.memory, { id: params.id }),
-            JSON.stringify({ undone, ...(afterSnap ? { memory: afterSnap.memory } : {}) })
-          )
-          context.runtime.notifyBotsChanged({ kinds: ['settings'] })
-          void syncSharedBrainDerivedMemoryIndex().catch(() => undefined)
+          await finalizeSharedMemoryMutation({
+            runtime: context.runtime, gate, action: 'shared_memory.undo',
+            summary: `Undid shared memory history entry ${params.id}`, reason: params.reason,
+            beforeJson: boundedBeforeSharedMemoryJson(beforeSnap.memory, { id: params.id }),
+            afterPayload: { undone }
+          })
         }
         return { undone }
       })

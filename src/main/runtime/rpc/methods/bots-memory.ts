@@ -22,6 +22,7 @@ import {
   ZtcSharedSkillsImportParams
 } from '../../../../shared/ztc-bots/pelago-org-rpc-params'
 import { botHomeFolder } from '../../../bots/bot-home'
+import { botTurnFor } from '../../../bots/bot-turn-for'
 import { assertNoSecretsInStagedWrite } from '../../../bots/pelago-org/pelago-subordinate-fs-safe'
 import {
   exportZtcSharedSkillFiles,
@@ -59,13 +60,13 @@ async function historyView(
   }))
 }
 
-function authorizeBotMemoryMutation(
+async function authorizeBotMemoryMutation(
   params: { botId?: string; callerSessionId?: string },
   context: RpcContext
-): {
+): Promise<{
   bot: ReturnType<typeof namedOrCallerBot>['bot']
   by: { kind: 'owner' } | { kind: 'bot'; sessionId: string }
-} {
+}> {
   assertNonBrowserNonPluginCaller(
     context,
     'Only the owner or the bot itself can modify bot memory.'
@@ -81,6 +82,30 @@ function authorizeBotMemoryMutation(
   const isAgent = Boolean(botCliAuth || isAgentRpcCaller(context.caller))
   if (!isAgent) {
     return { bot, by: { kind: 'owner' } }
+  }
+  const verifyBotSessionWritable = async (
+    authBot: ReturnType<typeof namedOrCallerBot>['bot'],
+    sessionId: string
+  ): Promise<void> => {
+    if (authBot.paused) {
+      throw new InvalidArgumentError('Paused company employees cannot modify bot memory.')
+    }
+    if (
+      context.runtime.lookAround?.botOfLook?.(sessionId) ||
+      context.runtime.lookAround?.botOfTidyUp?.(sessionId)
+    ) {
+      throw new InvalidArgumentError(
+        'Bot memory changes are unavailable during read-only look-around or reply-only runs.'
+      )
+    }
+    if (typeof context.runtime.getOrchestrationDb === 'function') {
+      const turnFor = await botTurnFor(context.runtime, sessionId, { verifiedSessionId: sessionId })
+      if (turnFor !== 'owner') {
+        throw new InvalidArgumentError(
+          'Bot memory changes require an active employee turn acting for the owner.'
+        )
+      }
+    }
   }
   if (botCliAuth) {
     if (botCliAuth.kind !== 'session') {
@@ -100,6 +125,7 @@ function authorizeBotMemoryMutation(
     if (bot.id !== authBot.id) {
       throw new InvalidArgumentError('A bot can only modify its own memory.')
     }
+    await verifyBotSessionWritable(authBot, botCliAuth.sessionId)
     return { bot, by: { kind: 'bot', sessionId: botCliAuth.sessionId } }
   }
   if (caller) {
@@ -109,6 +135,7 @@ function authorizeBotMemoryMutation(
     if (bot.id !== callerBot.id) {
       throw new InvalidArgumentError('A bot can only modify its own memory.')
     }
+    await verifyBotSessionWritable(callerBot, caller)
     return { bot, by: { kind: 'bot', sessionId: caller } }
   }
   // Local human terminal CLI (no bot-cli token, no callerSessionId, not paired).
@@ -126,7 +153,7 @@ export const BOT_MEMORY_METHODS = [
     params: BotMemoryForget,
     handler: async (params, context) => {
       context.runtime.bots.assertEnabled()
-      const { bot, by } = authorizeBotMemoryMutation(params, context)
+      const { bot, by } = await authorizeBotMemoryMutation(params, context)
       return {
         forgot: await context.runtime.bots.memory.forget(
           bot.id,
@@ -143,7 +170,7 @@ export const BOT_MEMORY_METHODS = [
     params: BotMemoryEdit,
     handler: async (params, context) => {
       context.runtime.bots.assertEnabled()
-      const { bot, by } = authorizeBotMemoryMutation(params, context)
+      const { bot, by } = await authorizeBotMemoryMutation(params, context)
       if (params.fact === undefined && params.text.trim() === '') {
         throw new InvalidArgumentError('Missing text')
       }
@@ -197,7 +224,7 @@ export const BOT_MEMORY_METHODS = [
     params: BotMemoryUndo,
     handler: async (params, context) => {
       context.runtime.bots.assertEnabled()
-      const { bot } = authorizeBotMemoryMutation(params, context)
+      const { bot } = await authorizeBotMemoryMutation(params, context)
       return {
         undone: await context.runtime.bots.memory.undo(bot.id, botHomeFolder(bot), params.id)
       }
