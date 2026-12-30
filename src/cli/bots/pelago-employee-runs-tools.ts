@@ -50,6 +50,10 @@ export const PELAGO_EMPLOYEE_RUNS_TOOL_HANDLERS: Record<string, CommandHandler> 
       process.stdout.write(`${JSON.stringify(page, null, 2)}\n`)
       return
     }
+    if (page.formattedText) {
+      process.stdout.write(`${page.formattedText}\n`)
+      return
+    }
     const s = page.todaySummary
     process.stdout.write(
       `Today: ${s.total} runs | Done ${s.done} | Needs you ${s.needsOwner} | Failed ${s.failed} | Running ${s.running}\n`

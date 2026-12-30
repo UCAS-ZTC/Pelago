@@ -206,8 +206,25 @@ export function extractGovernanceDetailHint(
       return name && detail ? `${name} · ${detail}` : (name ?? detail)
     }
     case 'automation.emergency_stop':
-    case 'automation.emergency_resume':
       return cleanSnippet(payload?.reason, 72) ?? target
+    case 'automation.emergency_resume': {
+      const heldCount = typeof payload?.heldCount === 'number' ? payload.heldCount : 0
+      const mode = payload?.resumeHeldMode
+      const heldPart =
+        heldCount > 0 && mode === 'sequential'
+          ? t(
+              'automations.emergencyStop.proposalCatchUpHeld',
+              'Catch up {{count}} held items one by one',
+              { count: heldCount }
+            )
+          : heldCount > 0 && mode === 'discard'
+            ? t('automations.emergencyStop.proposalSkipHeld', 'Skip {{count}} held items', {
+                count: heldCount
+              })
+            : null
+      const reasonPart = cleanSnippet(payload?.reason, 48)
+      return [heldPart, reasonPart].filter(Boolean).join(' · ') || target
+    }
     case 'approval.matter_request':
       return cleanSnippet(payload?.displayTarget, 72) ?? cleanSnippet(payload?.what, 72) ?? target
     case 'im.outbound_file_blocked': {

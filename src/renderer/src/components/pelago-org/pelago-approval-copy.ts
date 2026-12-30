@@ -34,7 +34,10 @@ import {
   workflowGateHeadline,
   type WorkflowGateAsk
 } from './pelago-workflow-gate-ask'
-import { describeSkipStepEffect } from './pelago-skip-step-copy'
+import {
+  describeEmergencyStopEffect,
+  describeSkipStepEffect
+} from './pelago-skip-step-copy'
 
 export type ApprovalEffectKey =
   | PelagoApprovalRequestKind
@@ -294,6 +297,7 @@ export function describeApproval(
     approveEffect:
       gate?.approveEffect ??
       describeSkipStepEffect(payload, t) ??
+      describeEmergencyStopEffect(proposal.action, payload, t) ??
       t(`ztc.org.approvalEffect.${effect}`, APPROVAL_EFFECT_COPY[effect], {
         actor,
         ...(externalGrant ? { path: externalGrant.path } : {})

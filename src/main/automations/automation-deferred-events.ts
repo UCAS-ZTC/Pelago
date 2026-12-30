@@ -89,6 +89,8 @@ export function buildServiceTriggerRunContext(input: {
       input.limits.enqueueDeferredEvent(automation, event, reason),
     enqueueDeferredOnce: (automation, dueAt) =>
       input.limits.enqueueDeferredOnce(automation, dueAt),
+    isOnceHeldForSequentialReplay: (automationId) =>
+      input.limits.isOnceHeldForSequentialReplay(automationId),
     postponeOnce: async (automation, nextBy) => {
       await input.limits.postponeOnce(automation, nextBy)
       input.onDefinitionChanged()

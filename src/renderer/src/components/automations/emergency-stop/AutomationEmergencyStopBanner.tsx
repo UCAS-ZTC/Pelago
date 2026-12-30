@@ -62,6 +62,53 @@ export function AutomationEmergencyStopBanner({
     )
   }
 
+  if (!status.stopped && !status.unreadable && status.heldCount > 0) {
+    return (
+      <section
+        role="status"
+        data-emergency-stop-pending-held-banner=""
+        className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border border-status-warning-border bg-status-warning-background px-4 py-2.5 text-xs text-status-warning-text ${className ?? ''}`}
+      >
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <AlertOctagon className="size-3.5 shrink-0" aria-hidden />
+          <span className="min-w-0 break-words">
+            {t(
+              'automations.emergencyStop.pendingHeldBanner',
+              '{{count}} held events or reminders have not been caught up yet.',
+              {
+                count: status.heldCount,
+                defaultValue_one: '{{count}} held event or reminder has not been caught up yet.'
+              }
+            )}
+          </span>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={offline || saving}
+            data-emergency-stop-pending-discard=""
+            onClick={() => void resumeAll({ resumeHeldMode: 'discard' })}
+          >
+            <span>{t('automations.emergencyStop.resumeSkipHeld', 'Skip them')}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="default"
+            size="sm"
+            disabled={offline || saving}
+            data-emergency-stop-pending-continue=""
+            onClick={() => void resumeAll({ resumeHeldMode: 'sequential' })}
+          >
+            <Play className="size-3.5" aria-hidden />
+            <span>{t('automations.emergencyStop.resumeCatchUp', 'Catch up one by one')}</span>
+          </Button>
+        </div>
+      </section>
+    )
+  }
+
   if (!status.stopped && !status.unreadable) {
     return null
   }

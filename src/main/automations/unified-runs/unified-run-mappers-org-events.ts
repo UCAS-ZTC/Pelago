@@ -2,12 +2,21 @@
 import type {
   UnifiedRunDeliverable,
   UnifiedRunItem,
-  UnifiedRunOutcome
+  UnifiedRunOutcome,
+  UnifiedRunWaitingFor
 } from '../../../shared/automations/unified-run-history'
+import {
+  formatEventDispatchErrorWithTranslate,
+  formatEventDispatchSummaryWithTranslate,
+  formatSystemNoteWithTranslate,
+  type UnifiedRunTranslate
+} from '../../../shared/automations/unified-run-reason-format'
+import { englishTranslate } from '../../../shared/i18n/english-translate'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type { ZtcEventRule } from '../../../shared/ztc-events/ztc-event-types'
 import { parseDelegationDeliverables } from '../../bots/pelago-org/pelago-delegation-deliverables'
 import type { ZtcEventDispatchWithContext } from '../../bots/ztc-events/ztc-events-dispatch-keyset'
+import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 
 export type TextScrubber = (text: string) => string
 
@@ -25,24 +34,41 @@ export function basenameOfPath(filePath: string): string {
   return idx !== -1 ? normalized.slice(idx + 1) || filePath : filePath
 }
 
-function mapDelegationOutcome(del: PelagoDelegationRecord): UnifiedRunOutcome {
+function mapDelegationOutcomeAndWait(
+  del: PelagoDelegationRecord,
+  botNameById: ReadonlyMap<string, string>,
+  scrub: TextScrubber
+): { outcome: UnifiedRunOutcome; waitingFor?: UnifiedRunWaitingFor } {
+  const issuerName = del.issuerBotId
+    ? (cleanUnifiedText(botNameById.get(del.issuerBotId) ?? del.issuerBotId, scrub) ?? del.issuerBotId)
+    : null
   switch (del.status) {
     case 'accepted':
-      return 'done'
+      return { outcome: 'done' }
     case 'assigned':
     case 'in_progress':
-      return 'running'
+      return { outcome: 'running' }
     case 'rejected':
-      return del.settledAt === null ? 'running' : 'failed'
+      return { outcome: del.settledAt === null ? 'running' : 'failed' }
     case 'submitted':
-      return del.issuerBotId === null ? 'needs_owner' : 'done'
+      return del.issuerBotId === null
+        ? { outcome: 'needs_owner' }
+        : {
+            outcome: 'running',
+            waitingFor: { kind: 'review', botId: del.issuerBotId, botName: issuerName! }
+          }
     case 'escalated':
     case 'stalled':
-      return 'needs_owner'
+      return del.issuerBotId === null
+        ? { outcome: 'needs_owner' }
+        : {
+            outcome: 'running',
+            waitingFor: { kind: 'handle', botId: del.issuerBotId, botName: issuerName! }
+          }
     case 'failed':
-      return 'failed'
+      return { outcome: 'failed' }
     case 'canceled':
-      return 'unspecified'
+      return { outcome: 'stopped' }
   }
 }
 
@@ -51,8 +77,10 @@ export function mapDelegationToUnified(input: {
   botNameById: ReadonlyMap<string, string>
   now: number
   scrub: TextScrubber
+  translate?: UnifiedRunTranslate
 }): UnifiedRunItem {
   const { delegation: del, botNameById, now, scrub } = input
+  const t = input.translate ?? englishTranslate
   const parsed = parseDelegationDeliverables(del.resultJson)
   const deliverables: UnifiedRunDeliverable[] = []
   const seen = new Set<string>()
@@ -86,6 +114,9 @@ export function mapDelegationToUnified(input: {
         ? Math.max(0, now - del.createdAt)
         : null
   const botName = botNameById.get(del.assigneeBotId) ?? del.assigneeBotId
+  const { outcome, waitingFor } = mapDelegationOutcomeAndWait(del, botNameById, scrub)
+  const localizedSummary = cleanUnifiedText(formatSystemNoteWithTranslate(t, del.summary), scrub)
+  const localizedError = cleanUnifiedText(formatSystemNoteWithTranslate(t, del.lastError), scrub)
   return {
     id: `del:${del.delegationId}`,
     kind: 'delegation',
@@ -94,15 +125,16 @@ export function mapDelegationToUnified(input: {
     botName: cleanUnifiedText(botName, scrub),
     occurredAt: del.createdAt,
     durationMs,
-    outcome: mapDelegationOutcome(del),
-    summary: cleanUnifiedText(del.summary, scrub),
+    outcome,
+    ...(waitingFor ? { waitingFor } : {}),
+    summary: localizedSummary,
     needsText:
-      del.status === 'escalated' || del.status === 'stalled'
-        ? cleanUnifiedText(del.lastError ?? del.summary, scrub)
-        : del.status === 'submitted' && del.issuerBotId === null
-          ? cleanUnifiedText(del.summary, scrub)
-          : null,
-    errorText: cleanUnifiedText(del.lastError, scrub),
+      outcome === 'needs_owner'
+        ? del.status === 'submitted'
+          ? localizedSummary
+          : (localizedError ?? localizedSummary)
+        : null,
+    errorText: localizedError,
     cost: { status: 'unknown', reason: 'unmeasured' },
     deliverables,
     openTarget: {
@@ -114,13 +146,71 @@ export function mapDelegationToUnified(input: {
   }
 }
 
+/**
+ * Derives the real outcome of a `wake_bot` event dispatch from the woken chat session.
+ * Never marks a wake_bot dispatch as `done` just because the wake message was delivered.
+ */
+function resolveWakeBotSessionOutcome(
+  sessionId: string | undefined,
+  startedAt: number
+): UnifiedRunOutcome {
+  if (!sessionId) {
+    return 'unspecified'
+  }
+  const host = getStructuredAgentSessionHost()
+  if (!host) {
+    return 'unspecified'
+  }
+  try {
+    const liveStatus = host.readStatusSummary?.(sessionId)
+    const liveState = liveStatus?.status
+    if (liveState === 'working') {
+      return 'running'
+    }
+    if (liveState === 'attention') {
+      return 'needs_owner'
+    }
+    const record = host.deps?.store?.getRecord?.(sessionId)
+    if (!record) {
+      return 'unspecified'
+    }
+    const turn = record.lastTurn
+    if (turn) {
+      if (turn.state === 'open') {
+        return 'running'
+      }
+      if (turn.state === 'settled' && turn.at >= startedAt - 1_000) {
+        switch (turn.outcome) {
+          case 'success':
+            return 'done'
+          case 'failure':
+          case 'interruption':
+            return 'failed'
+          case 'cancellation':
+            return 'stopped'
+          default:
+            return 'unspecified'
+        }
+      }
+    }
+    if (record.lease?.claimStatus === 'live' || record.lease?.claimStatus === 'reserved') {
+      return 'running'
+    }
+  } catch {
+    return 'unspecified'
+  }
+  return 'unspecified'
+}
+
 export function mapEventDispatchToUnified(input: {
   dispatch: ZtcEventDispatchWithContext
   rule: ZtcEventRule | undefined
   botNameById: ReadonlyMap<string, string>
   scrub: TextScrubber
+  translate?: UnifiedRunTranslate
 }): UnifiedRunItem {
   const { dispatch: dsp, rule, botNameById, scrub } = input
+  const t = input.translate ?? englishTranslate
   const meta = dsp.metadata ?? {}
   const metaBotId = typeof meta.botId === 'string' && meta.botId ? meta.botId : null
   const metaSessionId =
@@ -133,15 +223,22 @@ export function mapEventDispatchToUnified(input: {
   const botId = metaBotId ?? routeBotId ?? dsp.eventActorBotId ?? null
   const botName = botId ? (botNameById.get(botId) ?? botId) : null
   const asyncPending = meta.asyncPending === true
+  const rawStatus = dsp.status as string
   const outcome: UnifiedRunOutcome = asyncPending
     ? 'running'
-    : dsp.status === 'ok'
-      ? 'done'
-      : dsp.status === 'failed'
-        ? 'failed'
-        : 'nothing_to_do'
+    : rawStatus === 'failed'
+      ? 'failed'
+      : rawStatus === 'canceled'
+        ? 'stopped'
+        : rawStatus === 'skipped'
+          ? 'skipped'
+          : dsp.actionKind === 'wake_bot'
+            ? resolveWakeBotSessionOutcome(metaSessionId, dsp.startedAt)
+            : 'done'
   const durationMs =
-    dsp.finishedAt >= dsp.startedAt && !asyncPending ? dsp.finishedAt - dsp.startedAt : null
+    dsp.finishedAt >= dsp.startedAt && !asyncPending && outcome !== 'running'
+      ? dsp.finishedAt - dsp.startedAt
+      : null
   return {
     id: `evt:${dsp.dispatchId}`,
     kind: 'event',
@@ -154,9 +251,9 @@ export function mapEventDispatchToUnified(input: {
     occurredAt: dsp.startedAt,
     durationMs,
     outcome,
-    summary: cleanUnifiedText(dsp.summary, scrub),
+    summary: cleanUnifiedText(formatEventDispatchSummaryWithTranslate(t, dsp.summary), scrub),
     needsText: null,
-    errorText: cleanUnifiedText(dsp.error, scrub),
+    errorText: cleanUnifiedText(formatEventDispatchErrorWithTranslate(t, dsp.error), scrub),
     cost: { status: 'unknown', reason: 'unmeasured' },
     deliverables: [],
     openTarget: {

@@ -32,6 +32,8 @@ export type UsageLimitContinueDeps = UsageLimitCutReads & {
   ) => ReturnType<typeof sendStructuredAgentSessionTurn>
   publish: (id: string) => void
   now: () => number
-  /** Fail-closed global emergency stop gate; skips automatic "Continue" sends while stopped. */
+  /** Fail-closed global emergency stop gate; suppresses automatic "Continue" ONLY for automatic-origin sessions. */
   isEmergencyStopped?: () => Promise<boolean>
+  /** Identifies sessions started by scheduled tasks, events, or automatic workflows; unknown returns false (owner). */
+  isAutomaticSession?: (sessionId: string) => Promise<boolean>
 }

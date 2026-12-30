@@ -1,8 +1,15 @@
 // Host service implementations for native `run_history` and `automation_emergency_stop` tools
 // (shared by Pelago Direct, Antigravity CLI, and Codex CLI through one execution function).
 import type { Bot } from '../../shared/bot-types'
-import { getRuntimeEmergencyStopStatus } from '../automations/emergency-stop/automation-emergency-stop-gate'
-import { executeAutomationEmergencyStop } from '../automations/emergency-stop/automation-emergency-stop-service'
+import {
+  collectEmergencyStopHeldWork,
+  getRuntimeEmergencyStopStatus,
+  redactEmergencyStopStatusForCaller
+} from '../automations/emergency-stop/automation-emergency-stop-gate'
+import {
+  executeAutomationEmergencyStop,
+  formatNeedsHeldChoiceMessage
+} from '../automations/emergency-stop/automation-emergency-stop-service'
 import { formatUnifiedRunsText } from '../automations/unified-runs/unified-run-history-helpers'
 import { queryUnifiedRunHistory } from '../automations/unified-runs/unified-run-history-service'
 import { botOfSession } from '../bots/bot-session-tabs'
@@ -73,7 +80,7 @@ export async function getCollabRunHistory(
     cursor: input.cursor
   })
   return {
-    text: formatUnifiedRunsText(page),
+    text: page.formattedText ?? formatUnifiedRunsText(page),
     ...page
   }
 }
@@ -86,12 +93,16 @@ export async function setCollabEmergencyStop(
   const isReadOnlyStatus = input.action === 'status'
   const bot = await resolveActiveCallerBot(runtime, caller, isReadOnlyStatus)
   if (isReadOnlyStatus) {
-    const status = await getRuntimeEmergencyStopStatus(runtime)
+    const rawStatus = await getRuntimeEmergencyStopStatus(runtime)
+    const status = redactEmergencyStopStatusForCaller(rawStatus, bot)
+    const canSeeHeld = bot.org?.role === 'chief'
     const stateLine = status.unreadable
       ? `Automatic runs: STOPPED (could not read stop status: ${status.unreadableReason ?? 'unknown error'}).`
       : status.stopped
-        ? `Automatic runs: STOPPED since ${status.stoppedAt ? new Date(status.stoppedAt).toISOString() : 'unknown time'} (${status.heldCount} held events/reminders).`
-        : 'Automatic runs: ACTIVE.'
+        ? `Automatic runs: STOPPED since ${status.stoppedAt ? new Date(status.stoppedAt).toISOString() : 'unknown time'}${canSeeHeld ? ` (${status.heldCount} held events/reminders)` : ''}.`
+        : canSeeHeld && status.heldCount > 0
+          ? `Automatic runs: ACTIVE (${status.heldCount} held events/reminders remaining).`
+          : 'Automatic runs: ACTIVE.'
     return { text: stateLine, status }
   }
 
@@ -126,6 +137,26 @@ export async function setCollabEmergencyStop(
   }
 
   if (decision.verdict === 'propose') {
+    const held = !stopped ? await collectEmergencyStopHeldWork(runtime) : null
+    if (held && held.heldCount > 0 && !input.resumeHeldMode) {
+      const status = await getRuntimeEmergencyStopStatus(runtime)
+      const message = formatNeedsHeldChoiceMessage(held)
+      return {
+        ok: false,
+        needsHeldChoice: true,
+        state: status,
+        message,
+        text: message
+      }
+    }
+    const heldCount = held?.heldCount ?? 0
+    const summary = stopped
+      ? 'Stop all automatic runs'
+      : heldCount > 0
+        ? input.resumeHeldMode === 'sequential'
+          ? `Resume automatic runs and catch up ${heldCount} held items one by one`
+          : `Resume automatic runs and skip ${heldCount} held items`
+        : 'Resume all automatic runs'
     const proposal = await runtime.pelagoOrg.createProposal({
       actorBotId: decision.actorBot.id,
       actorBotName: decision.actorBot.name,
@@ -133,12 +164,19 @@ export async function setCollabEmergencyStop(
       delegationId: decision.delegationId,
       action: govAction,
       targetId: 'global',
-      summary: stopped ? 'Stop all automatic runs' : 'Resume all automatic runs',
+      summary,
       reason: input.reason ?? null,
       payloadJson: JSON.stringify({
         stopped,
         stopRunning: input.stopRunning !== false,
         ...(input.resumeHeldMode ? { resumeHeldMode: input.resumeHeldMode } : {}),
+        ...(held
+          ? {
+              heldCount: held.heldCount,
+              heldEventsCount: held.heldEventsCount,
+              heldOnceCount: held.heldOnceCount
+            }
+          : {}),
         ...(input.reason ? { reason: input.reason } : {})
       })
     })
@@ -171,6 +209,9 @@ export async function setCollabEmergencyStop(
       reason: input.reason
     }
   )
+  if (!result.ok) {
+    return { ...result, text: result.message }
+  }
   const text = stopped
     ? 'All automatic runs are now stopped.'
     : `All automatic runs have resumed.${result.resumeSummary && result.resumeSummary.heldCount > 0 ? ` Held items (${result.resumeSummary.heldCount}): ${result.resumeSummary.mode === 'sequential' ? 'catching up one by one' : 'skipped'}.` : ''}`

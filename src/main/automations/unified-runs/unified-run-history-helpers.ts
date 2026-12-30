@@ -4,12 +4,12 @@ import {
   type UnifiedRunItem,
   type UnifiedRunKind,
   type UnifiedRunOutcome,
-  type UnifiedRunsCursor,
-  type UnifiedRunsPageResponse
+  type UnifiedRunsCursor
 } from '../../../shared/automations/unified-run-history'
 import { getHostModelLedgerRemote } from '../../bots/pelago-model-routing/pelago-model-ledger-store'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { UnifiedRunCallerScope } from './unified-run-scope'
+export { formatUnifiedRunsText } from './unified-run-history-format'
 
 const MAX_KEYSET_CHUNKS_PER_SOURCE = 20
 
@@ -207,83 +207,4 @@ export async function enrichUnifiedRunsPage(
       }
     })
   )
-}
-
-const OUTCOME_TEXT: Record<UnifiedRunOutcome, string> = {
-  done: 'Done',
-  nothing_to_do: 'Nothing to do',
-  needs_owner: 'Needs you',
-  failed: 'Failed',
-  running: 'Running',
-  unspecified: 'Not stated',
-  trial: 'Trial'
-}
-
-const KIND_TEXT: Record<UnifiedRunKind, string> = {
-  scheduled: 'Scheduled',
-  event: 'Event',
-  workflow: 'Workflow',
-  delegation: 'Delegated'
-}
-
-function formatDurationShort(ms: number | null): string {
-  if (ms === null || !Number.isFinite(ms)) {
-    return '-'
-  }
-  if (ms < 1_000) {
-    return '<1s'
-  }
-  const sec = Math.round(ms / 1_000)
-  if (sec < 60) {
-    return `${sec}s`
-  }
-  const min = Math.floor(sec / 60)
-  const rem = sec % 60
-  return rem > 0 ? `${min}m ${rem}s` : `${min}m`
-}
-
-function formatCostShort(cost: UnifiedRunItem['cost']): string {
-  if (cost.status !== 'known') {
-    return 'Unknown'
-  }
-  return cost.usd < 0.01 && cost.usd > 0 ? '<$0.01' : `$${cost.usd.toFixed(2)}`
-}
-
-/** Formats a unified run history page for CLI and native employee tool output. */
-export function formatUnifiedRunsText(page: UnifiedRunsPageResponse): string {
-  const s = page.todaySummary
-  const lines: string[] = [
-    `Today: ${s.total} runs | Done ${s.done} | Needs you ${s.needsOwner} | Failed ${s.failed} | Running ${s.running}`
-  ]
-  if (page.sourceErrors.length > 0) {
-    const failedKinds = page.sourceErrors.map((e) => `${KIND_TEXT[e.source]} (${e.message})`).join('; ')
-    lines.push(`Warning: Could not read some sources: ${failedKinds}`)
-  }
-  if (page.items.length === 0) {
-    lines.push(
-      page.sourceErrors.length > 0
-        ? 'No readable runs in this view (some sources failed to load).'
-        : 'No runs match the current filters.'
-    )
-    return lines.join('\n')
-  }
-  for (const item of page.items) {
-    const when = new Date(item.occurredAt).toISOString().replace('T', ' ').slice(0, 16)
-    const who = item.botName ?? '-'
-    const dur = formatDurationShort(item.durationMs)
-    const cost = formatCostShort(item.cost)
-    const files =
-      item.deliverables.length > 0
-        ? ` | Files: ${item.deliverables.map((d) => d.name).join(', ')}`
-        : ''
-    const note = item.needsText || item.errorText || item.summary
-    const notePart = note ? ` — ${note}` : ''
-    lines.push(
-      `- [${KIND_TEXT[item.kind]}] ${item.title} | ${who} | ${when} | ${dur} | ${OUTCOME_TEXT[item.outcome]} | Cost: ${cost}${files}${notePart}`
-    )
-  }
-  if (page.nextCursor) {
-    lines.push(`More runs available (cursor: ${page.nextCursor})`)
-  }
-  return lines.join('\n')
 }

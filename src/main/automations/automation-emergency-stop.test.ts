@@ -418,38 +418,42 @@ describe('Global Automation Emergency Stop (Part II)', () => {
     expect(ghInspect).not.toHaveBeenCalled()
     prSupervisor.dispose()
 
-    // 8. Usage-limit auto-Continue: skips tick while stopped.
+    // 8. Usage-limit auto-Continue: skips automatic-origin session while stopped.
     const continueSend = vi.fn()
     const usageContinue = new StructuredAgentSessionUsageLimitContinue({
       host: {
         logger: { info: () => {}, warn: () => {}, error: () => {} },
-        store: { listRecords: () => [] }
+        store: { listVisibleSessionIds: () => [], listBackgroundSessionIds: () => [] }
       },
+      sessions: new Map(),
       agentHasOpenWork: () => false,
-      listSessions: () => ['sess-1'],
       send: continueSend,
-      isEmergencyStopped: isStopped
+      publish: () => {},
+      now: () => 1_000,
+      isEmergencyStopped: isStopped,
+      isAutomaticSession: async () => true
     } as never)
     await usageContinue.tick()
     expect(continueSend).not.toHaveBeenCalled()
 
-    // 9. Startup auto-resume: skips automatic continuation when emergency stop persisted across restart.
+    // 9. Startup auto-resume: suppresses automatic-origin session when emergency stop persisted across restart.
     const continueAfterRestart = vi.fn()
     const launchRes = await continueStructuredAgentSessionsAtLaunch({
       restartResume: {
         adoptCrashCuts: vi.fn(async () => 0),
         continueAfterRestart,
         passOverAutomatic: vi.fn(async () => {}),
-        list: async () => [],
+        list: async () => [{ sessionId: 'sess-cut', recordedAt: 1_500 }] as never,
         listFailures: async () => []
       },
       store: { listHeldSessionIds: () => ['sess-cut'], replacedRuntime: () => undefined },
       startedAt: 2_000,
       previousRunStartedAt: async () => 1_000,
       resumeWorkOnRestart: () => true,
-      isEmergencyStopped: isStopped
+      isEmergencyStopped: isStopped,
+      isAutomaticSession: async () => true
     })
-    expect(launchRes.automatic).toBe(false)
+    expect(launchRes.continued.size).toBe(0)
     expect(continueAfterRestart).not.toHaveBeenCalled()
 
     // 10. Startup model-subrun wake reconciliation: skips while stopped.
@@ -463,6 +467,7 @@ describe('Global Automation Emergency Stop (Part II)', () => {
       stoppedByName: null,
       reason: 'Stop',
       resumedAt: null,
+      replayingHeld: false,
       updatedAt: 1_000
     })
     const woken = await reconcileModelSubrunsOnStartup(fakeRuntime)
@@ -605,14 +610,17 @@ describe('Global Automation Emergency Stop (Part II)', () => {
       { actorKind: 'owner' },
       { stopped: false, resumeHeldMode: 'sequential', awaitSequentialReplay: true }
     )
+    expect(resumeRes.ok).toBe(true)
     expect(resumeRes.state.stopped).toBe(false)
     expect(advancedIds).toEqual(['a-enabled'])
     expect(automations.find((a) => a.id === 'a-disabled')?.enabled).toBe(false)
-    expect(resumeRes.resumeSummary).toMatchObject({
-      mode: 'sequential',
-      heldCount: 3,
-      queuedForSequentialReplay: 3
-    })
+    if (resumeRes.ok) {
+      expect(resumeRes.resumeSummary).toMatchObject({
+        mode: 'sequential',
+        heldCount: 3,
+        queuedForSequentialReplay: 3
+      })
+    }
     expect(maxInFlight).toBe(1)
     expect(executionOrder).toEqual(['event:a-enabled:ev-1', 'ztc:rule-99', 'once:a-once'])
 
@@ -636,11 +644,14 @@ describe('Global Automation Emergency Stop (Part II)', () => {
       { actorKind: 'owner' },
       { stopped: false, resumeHeldMode: 'discard' }
     )
-    expect(discardRes.resumeSummary).toMatchObject({
-      mode: 'discard',
-      discardedCount: 2,
-      queuedForSequentialReplay: 0
-    })
+    expect(discardRes.ok).toBe(true)
+    if (discardRes.ok) {
+      expect(discardRes.resumeSummary).toMatchObject({
+        mode: 'discard',
+        discardedCount: 2,
+        queuedForSequentialReplay: 0
+      })
+    }
     expect(orgStore.listPendingDeferredEventsByReasonPrefix('emergencyStop')).toHaveLength(0)
   })
 

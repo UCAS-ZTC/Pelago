@@ -5,8 +5,15 @@ import {
   AutomationEmergencyStopSetParams,
   AutomationUnifiedRunsListParams
 } from '../../../../../shared/rpc-contract/automations/automation-unified-runs-params'
-import { getRuntimeEmergencyStopStatus } from '../../../../automations/emergency-stop/automation-emergency-stop-gate'
-import { executeAutomationEmergencyStop } from '../../../../automations/emergency-stop/automation-emergency-stop-service'
+import {
+  collectEmergencyStopHeldWork,
+  getRuntimeEmergencyStopStatus,
+  redactEmergencyStopStatusForCaller
+} from '../../../../automations/emergency-stop/automation-emergency-stop-gate'
+import {
+  executeAutomationEmergencyStop,
+  formatNeedsHeldChoiceMessage
+} from '../../../../automations/emergency-stop/automation-emergency-stop-service'
 import { queryUnifiedRunHistory } from '../../../../automations/unified-runs/unified-run-history-service'
 import { botTurnFor } from '../../../../bots/bot-turn-for'
 import {
@@ -85,7 +92,8 @@ export const AUTOMATION_UNIFIED_RUNS_METHODS = [
           'automation.emergencyStop.get requires the owner or a verified employee session.'
         )
       }
-      return getRuntimeEmergencyStopStatus(context.runtime)
+      const status = await getRuntimeEmergencyStopStatus(context.runtime)
+      return redactEmergencyStopStatusForCaller(status, resolved.callerBot)
     }
   }),
 
@@ -97,6 +105,26 @@ export const AUTOMATION_UNIFIED_RUNS_METHODS = [
       const action = params.stopped ? 'automation.emergency_stop' : 'automation.emergency_resume'
       const decision = await authorizePelagoGovernance(context, params, { action })
       if (decision.verdict === 'propose' && decision.actorBot) {
+        const held = !params.stopped
+          ? await collectEmergencyStopHeldWork(context.runtime)
+          : null
+        if (held && held.heldCount > 0 && !params.resumeHeldMode) {
+          const status = await getRuntimeEmergencyStopStatus(context.runtime)
+          return {
+            ok: false as const,
+            needsHeldChoice: true as const,
+            state: status,
+            message: formatNeedsHeldChoiceMessage(held)
+          }
+        }
+        const heldCount = held?.heldCount ?? 0
+        const summary = params.stopped
+          ? 'Stop all automatic runs'
+          : heldCount > 0
+            ? params.resumeHeldMode === 'sequential'
+              ? `Resume automatic runs and catch up ${heldCount} held items one by one`
+              : `Resume automatic runs and skip ${heldCount} held items`
+            : 'Resume all automatic runs'
         const proposal = await context.runtime.pelagoOrg.createProposal({
           actorBotId: decision.actorBot.id,
           actorBotName: decision.actorBot.name,
@@ -104,14 +132,19 @@ export const AUTOMATION_UNIFIED_RUNS_METHODS = [
           delegationId: decision.delegationId,
           action,
           targetId: 'global',
-          summary: params.stopped
-            ? 'Stop all automatic runs'
-            : 'Resume all automatic runs',
+          summary,
           reason: params.reason ?? null,
           payloadJson: JSON.stringify({
             stopped: params.stopped,
             stopRunning: params.stopRunning !== false,
             ...(params.resumeHeldMode ? { resumeHeldMode: params.resumeHeldMode } : {}),
+            ...(held
+              ? {
+                  heldCount: held.heldCount,
+                  heldEventsCount: held.heldEventsCount,
+                  heldOnceCount: held.heldOnceCount
+                }
+              : {}),
             ...(params.reason ? { reason: params.reason } : {})
           })
         })

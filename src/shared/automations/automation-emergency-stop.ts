@@ -29,6 +29,8 @@ export type AutomationEmergencyStopState = {
   stoppedByName: string | null
   reason: string | null
   resumedAt: number | null
+  /** Persisted flag indicating sequential catch-up replay after resume is still draining held items. */
+  replayingHeld: boolean
   updatedAt: number
 }
 
@@ -38,28 +40,33 @@ export type AutomationEmergencyStopStatusResponse = AutomationEmergencyStopState
   heldEventsCount: number
   heldOnceCount: number
   heldItems: EmergencyStopHeldItemSummary[]
-  /** True while a sequential catch-up replay after resume is still draining held items one by one. */
-  replayingHeld: boolean
 }
 
-export type AutomationEmergencyStopSetResult = {
-  ok: true
-  proposalCreated?: boolean
-  proposalId?: string
-  state: AutomationEmergencyStopStatusResponse
-  stoppedRunningCounts?: {
-    automations: number
-    pipelines: number
-    lookAround: number
-    tidyUp: number
-  }
-  resumeSummary?: {
-    mode: EmergencyStopResumeMode
-    heldCount: number
-    discardedCount: number
-    queuedForSequentialReplay: number
-  }
-}
+export type AutomationEmergencyStopSetResult =
+  | {
+      ok: true
+      proposalCreated?: boolean
+      proposalId?: string
+      state: AutomationEmergencyStopStatusResponse
+      stoppedRunningCounts?: {
+        automations: number
+        pipelines: number
+        lookAround: number
+        tidyUp: number
+      }
+      resumeSummary?: {
+        mode: EmergencyStopResumeMode
+        heldCount: number
+        discardedCount: number
+        queuedForSequentialReplay: number
+      }
+    }
+  | {
+      ok: false
+      needsHeldChoice: true
+      state: AutomationEmergencyStopStatusResponse
+      message: string
+    }
 
 export function isEmergencyStopDeferredReason(reason: string): boolean {
   return reason === EMERGENCY_STOP_DEFERRED_REASON_PREFIX || reason.startsWith(`${EMERGENCY_STOP_DEFERRED_REASON_PREFIX}:`)

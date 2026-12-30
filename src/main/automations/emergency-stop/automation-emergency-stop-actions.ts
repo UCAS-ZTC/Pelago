@@ -6,20 +6,26 @@ import {
 } from '../../../shared/automations/automation-emergency-stop'
 export {
   advanceRepeatingSchedulesOnResume,
-  discardEmergencyStopHeldWork
+  deliverHeldAutomaticModelSubrunsOnResume,
+  discardEmergencyStopHeldWork,
+  persistOverdueOnceRemindersBeforeResume
 } from './automation-emergency-stop-resume'
+import { resumePersistedEmergencyStopReplayOnStartup } from './automation-emergency-stop-resume'
 import { isFinalAutomationRunStatus } from '../../../shared/automations/history/automation-run'
 import { automationRunFailure } from '../../../shared/automations/history/automation-run-failure-copy'
 import { computeAgentSessionPayloadFingerprint } from '../../../shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
 import type { ZtcEventEnvelope } from '../../../shared/ztc-events/ztc-event-types'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { isHostShuttingDown } from '../../startup/quit/host-shutdown-state'
 import { collectAutomationRunRelatedSessions } from '../run-history/automation-run-watchdog'
 import { getActiveAutomationRunHandle } from '../run-history/automation-run-result-registry'
 import { shouldCancelSessionForAutomationRun } from '../run-history/runtime-automation-limits-wiring'
 import {
+  cacheRuntimeEmergencyStopState,
   collectEmergencyStopHeldWork,
   isRuntimeEmergencyStopped,
+  isRuntimeEmergencyStopReplaying,
   setRuntimeEmergencyStopReplaying,
   type CollectedHeldEmergencyWork
 } from './automation-emergency-stop-gate'
@@ -91,9 +97,11 @@ export async function stopRunningAutomaticWork(
   const failure = automationRunFailure('stopped')
   for (const run of activeRuns) {
     if (run.sessionKind === 'chat' && run.chatSessionId) {
+      const startedAt = run.startedAt ?? run.dispatchedAt ?? run.createdAt
       const related = await collectAutomationRunRelatedSessions(
         run.chatSessionId,
-        runtime.pelagoOrg
+        runtime.pelagoOrg,
+        startedAt > 0 ? { sinceMs: startedAt - 1_000 } : undefined
       ).catch(() => [run.chatSessionId!])
       for (const sid of related) {
         await cancelStructuredSessionSafely(runtime, sid, run.id)
@@ -176,17 +184,33 @@ export async function replayEmergencyStopHeldWorkSequentially(
     onItemSettled?: (kind: 'event' | 'ztc_event' | 'once', id: string) => void
   } = {}
 ): Promise<number> {
+  if (isRuntimeEmergencyStopReplaying(runtime)) {
+    return 0
+  }
   const now = options.now ?? Date.now()
   const work = options.held ?? (await collectEmergencyStopHeldWork(runtime, now))
+  const guards = runtime.pelagoOrg?.automationGuards
   if (work.heldCount === 0) {
+    const cleared = await guards?.setEmergencyStopReplaying?.(false).catch(() => null)
+    if (cleared) {
+      cacheRuntimeEmergencyStopState(runtime, cleared)
+    }
     return 0
   }
   setRuntimeEmergencyStopReplaying(runtime, true)
-  const guards = runtime.pelagoOrg?.automationGuards
+  const marked = await guards?.setEmergencyStopReplaying?.(true).catch(() => null)
+  if (marked) {
+    cacheRuntimeEmergencyStopState(runtime, marked)
+  }
   let replayed = 0
+  let interruptedByShutdown = false
   try {
     // 1. Replay persisted deferred rows in strict (enqueuedAt, id) FIFO order.
     for (const row of work.deferredRows) {
+      if (isHostShuttingDown()) {
+        interruptedByShutdown = true
+        break
+      }
       if (await isRuntimeEmergencyStopped(runtime)) {
         break
       }
@@ -216,11 +240,8 @@ export async function replayEmergencyStopHeldWorkSequentially(
         continue
       }
       if (row.reason === EMERGENCY_STOP_ONCE_REASON) {
-        const claimed = await guards?.markDeferredEventReplayed?.(row.id).catch(() => false)
-        if (!claimed) {
-          continue
-        }
         const run = await runtime.runOnceAutomationNow?.(row.automationId).catch(() => null)
+        await guards?.markDeferredEventReplayed?.(row.id).catch(() => false)
         if (run) {
           await waitForAutomationRunSettled(runtime, row.automationId, run.id, options.waitTimeoutMs)
           replayed += 1
@@ -256,6 +277,10 @@ export async function replayEmergencyStopHeldWorkSequentially(
 
     // 2. Replay any overdue one-shot reminders that were not already in deferredRows, one by one.
     for (const auto of work.overdueOnceAutomations) {
+      if (isHostShuttingDown()) {
+        interruptedByShutdown = true
+        break
+      }
       if (await isRuntimeEmergencyStopped(runtime)) {
         break
       }
@@ -268,8 +293,20 @@ export async function replayEmergencyStopHeldWorkSequentially(
     }
   } finally {
     setRuntimeEmergencyStopReplaying(runtime, false)
+    if (!interruptedByShutdown && !isHostShuttingDown()) {
+      const cleared = await guards?.setEmergencyStopReplaying?.(false).catch(() => null)
+      if (cleared) {
+        cacheRuntimeEmergencyStopState(runtime, cleared)
+      }
+    }
     runtime.notifyAutomationsChanged?.({ reason: 'run' })
     runtime.notifyBotsChanged?.({ kinds: ['org', 'automations'] })
   }
   return replayed
+}
+
+export function resumeEmergencyStopReplayOnStartup(runtime: OrcaRuntimeService): Promise<number> {
+  return resumePersistedEmergencyStopReplayOnStartup(runtime, (rt) =>
+    replayEmergencyStopHeldWorkSequentially(rt)
+  )
 }

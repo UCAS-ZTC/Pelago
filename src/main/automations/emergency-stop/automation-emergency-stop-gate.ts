@@ -8,6 +8,7 @@ import {
   type EmergencyStopHeldItemSummary
 } from '../../../shared/automations/automation-emergency-stop'
 import type { Automation } from '../../../shared/automations/automation-definition'
+import type { Bot } from '../../../shared/bot-types'
 import { onceClaimed, onceDueAt } from '../../../shared/automation-once'
 import type { PelagoDeferredAutomationEventRecord } from '../../bots/pelago-org/pelago-automation-deferred-events-queries'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -19,12 +20,20 @@ type RuntimeEmergencyStopDeps = Partial<
 const cachedStateByRuntime = new WeakMap<object, AutomationEmergencyStopState>()
 const replayingByRuntime = new WeakMap<object, boolean>()
 let activeRuntimeEmergencyCheck: (() => Promise<boolean>) | null = null
+let activeRuntimeAutoSessionCheck: ((sessionId: string) => Promise<boolean>) | null = null
 
 /** Registers the active host's emergency-stop predicate for decoupled subsystems (e.g. usage-limit auto-continue). */
 export function registerActiveEmergencyStopCheck(
   fn: (() => Promise<boolean>) | null
 ): void {
   activeRuntimeEmergencyCheck = fn
+}
+
+/** Registers the active host's automatic-session classifier (returns false on unknown/unreadable so owner chats continue). */
+export function registerActiveAutomaticSessionCheck(
+  fn: ((sessionId: string) => Promise<boolean>) | null
+): void {
+  activeRuntimeAutoSessionCheck = fn
 }
 
 export async function isActiveHostEmergencyStopped(): Promise<boolean> {
@@ -35,6 +44,17 @@ export async function isActiveHostEmergencyStopped(): Promise<boolean> {
     return await activeRuntimeEmergencyCheck()
   } catch {
     return true
+  }
+}
+
+export async function isActiveHostAutomaticSession(sessionId: string): Promise<boolean> {
+  if (!activeRuntimeAutoSessionCheck) {
+    return false
+  }
+  try {
+    return await activeRuntimeAutoSessionCheck(sessionId)
+  } catch {
+    return false
   }
 }
 
@@ -49,6 +69,7 @@ export function defaultNotStoppedEmergencyState(): AutomationEmergencyStopState 
     stoppedByName: null,
     reason: null,
     resumedAt: null,
+    replayingHeld: false,
     updatedAt: 0
   }
 }
@@ -64,6 +85,7 @@ export function unreadableEmergencyState(error: unknown): AutomationEmergencySto
     stoppedByName: null,
     reason: null,
     resumedAt: null,
+    replayingHeld: false,
     updatedAt: Date.now()
   }
 }
@@ -266,6 +288,27 @@ export async function getRuntimeEmergencyStopStatus(
     heldEventsCount: held.heldEventsCount,
     heldOnceCount: held.heldOnceCount,
     heldItems: held.heldItems.slice(0, 50),
-    replayingHeld: isRuntimeEmergencyStopReplaying(runtime)
+    replayingHeld: !state.stopped && (state.replayingHeld === true || isRuntimeEmergencyStopReplaying(runtime))
+  }
+}
+
+/** Plain employees and managers only see whether automatic runs are stopped and since when; held titles stay with owner & Chief. */
+export function redactEmergencyStopStatusForCaller(
+  status: AutomationEmergencyStopStatusResponse,
+  callerBot: Bot | null | undefined
+): AutomationEmergencyStopStatusResponse {
+  if (!callerBot || callerBot.org?.role === 'chief') {
+    return status
+  }
+  return {
+    ...status,
+    stoppedByKind: null,
+    stoppedByBotId: null,
+    stoppedByName: null,
+    reason: null,
+    heldCount: 0,
+    heldEventsCount: 0,
+    heldOnceCount: 0,
+    heldItems: []
   }
 }

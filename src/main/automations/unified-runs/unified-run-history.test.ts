@@ -372,6 +372,26 @@ describe('Unified Run History service (Part I)', () => {
         outcome: 'achieved',
         createdAt: now - 60_000,
         scheduledFor: now - 60_000
+      }),
+      makeAutoRun({
+        id: 'r-stopped',
+        automationId: 'auto-1',
+        trigger: 'scheduled',
+        status: 'dispatch_failed',
+        errorCode: 'stopped',
+        error: 'Stopped by user',
+        createdAt: now - 61_000,
+        scheduledFor: now - 61_000
+      }),
+      makeAutoRun({
+        id: 'r-skipped',
+        automationId: 'auto-1',
+        trigger: 'scheduled',
+        status: 'skipped_unavailable',
+        errorCode: 'overlapRunning',
+        error: 'Previous run is still going.',
+        createdAt: now - 62_000,
+        scheduledFor: now - 62_000
       })
     ]
 
@@ -519,8 +539,9 @@ describe('Unified Run History service (Part I)', () => {
     expect(doneItem.cost).toMatchObject({ status: 'known', usd: 0.14 })
     expect(doneItem.deliverables[0]?.name).toBe('daily-report.md')
 
-    // Verify today summary counts match.
-    expect(page.todaySummary.total).toBe(page.items.length)
+    // Verify today summary counts match (skipped runs are excluded from todaySummary.total!).
+    const expectedTotal = page.items.filter((i) => i.outcome !== 'skipped').length
+    expect(page.todaySummary.total).toBe(expectedTotal)
     expect(page.todaySummary.needsOwner).toBe(1)
     expect(page.todaySummary.failed).toBe(1)
     expect(page.todaySummary.running).toBe(1)

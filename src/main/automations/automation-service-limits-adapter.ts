@@ -1,4 +1,5 @@
 // Compact adapter attached to AutomationService for overlap locks, daily guards, watchdogs, and pass helpers.
+import { EMERGENCY_STOP_ONCE_REASON } from '../../shared/automations/automation-emergency-stop'
 import type { Automation } from '../../shared/automations/automation-definition'
 import { isAutomationOverlapPrevented } from '../../shared/automations/automation-limits'
 import {
@@ -111,6 +112,20 @@ export class AutomationServiceLimitsAdapter {
 
   enqueueDeferredOnce(automation: Automation, dueAt: number): Promise<boolean> {
     return enqueueDeferredOnceReminder(this.ports?.pelagoOrg, automation, dueAt)
+  }
+
+  async isOnceHeldForSequentialReplay(automationId: string): Promise<boolean> {
+    const guards = this.ports?.pelagoOrg?.automationGuards
+    if (!guards?.listPendingDeferredEventsByReasonPrefix) {
+      return false
+    }
+    try {
+      const pending = await guards.listPendingDeferredEventsByReasonPrefix(EMERGENCY_STOP_ONCE_REASON)
+      return pending.some((row) => row.automationId === automationId)
+    } catch {
+      // Fail closed when replay state is unreadable so reminders never stampede concurrently.
+      return true
+    }
   }
 
   async isEmergencyStopped(): Promise<boolean> {
@@ -301,5 +316,6 @@ export async function commitAutomationDispatchResult(input: {
 
 export {
   describeServiceScheduledRefusal,
-  recordRefusedAutomationById
+  recordRefusedAutomationById,
+  runOnceAutomationNowInLane
 } from './automation-service-refusals'

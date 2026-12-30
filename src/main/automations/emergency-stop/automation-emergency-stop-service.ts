@@ -4,11 +4,15 @@ import type {
   EmergencyStopActorKind,
   EmergencyStopResumeMode
 } from '../../../shared/automations/automation-emergency-stop'
+import { englishTranslate } from '../../../shared/i18n/english-translate'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { getRuntimeDesktopSurface } from '../../runtime/construction/runtime-desktop-surface'
 import { scrubAuditText } from '../../bots/pelago-org/pelago-shared-hub-governance'
 import {
   advanceRepeatingSchedulesOnResume,
+  deliverHeldAutomaticModelSubrunsOnResume,
   discardEmergencyStopHeldWork,
+  persistOverdueOnceRemindersBeforeResume,
   replayEmergencyStopHeldWorkSequentially,
   stopRunningAutomaticWork
 } from './automation-emergency-stop-actions'
@@ -16,7 +20,8 @@ import {
   cacheRuntimeEmergencyStopState,
   collectEmergencyStopHeldWork,
   getRuntimeEmergencyStopStatus,
-  readRuntimeEmergencyStopState
+  readRuntimeEmergencyStopState,
+  type CollectedHeldEmergencyWork
 } from './automation-emergency-stop-gate'
 
 export type EmergencyStopActor = {
@@ -36,6 +41,31 @@ export type ExecuteEmergencyStopInput = {
   awaitSequentialReplay?: boolean
 }
 
+export function formatNeedsHeldChoiceMessage(held: CollectedHeldEmergencyWork): string {
+  const translate = getRuntimeDesktopSurface().translateNotification ?? englishTranslate
+  const preview = held.heldItems
+    .slice(0, 5)
+    .map((item) => item.title)
+    .join(', ')
+  const more =
+    held.heldCount > 5
+      ? translate('automations.emergencyStop.heldMoreCount', '+{{count}} more', {
+          count: held.heldCount - 5
+        })
+      : ''
+  const listText = [preview, more].filter(Boolean).join(' ')
+  return translate(
+    'automations.emergencyStop.resumeNeedsHeldChoice',
+    '{{count}} held events or one-time reminders are waiting ({{events}} events, {{once}} one-time reminders): {{list}}. Nothing was resumed yet — choose sequential (catch up one by one) or discard (skip them).',
+    {
+      count: held.heldCount,
+      events: held.heldEventsCount,
+      once: held.heldOnceCount,
+      list: listText
+    }
+  )
+}
+
 export async function executeAutomationEmergencyStop(
   runtime: OrcaRuntimeService,
   actor: EmergencyStopActor,
@@ -43,18 +73,45 @@ export async function executeAutomationEmergencyStop(
 ): Promise<AutomationEmergencyStopSetResult> {
   const before = await readRuntimeEmergencyStopState(runtime)
   const now = Date.now()
+
+  // Item 1: NEVER silently discard held events or delete one-time reminders when resumeHeldMode is omitted.
+  let heldBeforeResume: CollectedHeldEmergencyWork | null = null
+  if (!input.stopped) {
+    heldBeforeResume = await collectEmergencyStopHeldWork(runtime, now)
+    if (heldBeforeResume.heldCount > 0 && !input.resumeHeldMode) {
+      const status = await getRuntimeEmergencyStopStatus(runtime, now)
+      return {
+        ok: false,
+        needsHeldChoice: true,
+        state: status,
+        message: formatNeedsHeldChoiceMessage(heldBeforeResume)
+      }
+    }
+  }
+
   const cleanReason = input.reason?.trim() ? await scrubAuditText(input.reason.trim()) : null
+  const wantsSequential =
+    !input.stopped &&
+    input.resumeHeldMode === 'sequential' &&
+    (heldBeforeResume?.heldCount ?? 0) > 0
+
+  if (wantsSequential && heldBeforeResume) {
+    // Persist overdue one-shot reminders into deferred_events BEFORE unstopping so runOnceDue cannot race.
+    await persistOverdueOnceRemindersBeforeResume(runtime, heldBeforeResume, now)
+  }
+
   const saved = await runtime.pelagoOrg.automationGuards.writeEmergencyStop({
     stopped: input.stopped,
     actorKind: actor.actorKind,
     actorBotId: actor.actorBotId ?? null,
     actorName: actor.actorName ?? null,
-    reason: cleanReason
+    reason: cleanReason,
+    replayingHeld: wantsSequential
   })
   cacheRuntimeEmergencyStopState(runtime, saved)
 
-  let stoppedRunningCounts: AutomationEmergencyStopSetResult['stoppedRunningCounts']
-  let resumeSummary: AutomationEmergencyStopSetResult['resumeSummary']
+  let stoppedRunningCounts: Extract<AutomationEmergencyStopSetResult, { ok: true }>['stoppedRunningCounts']
+  let resumeSummary: Extract<AutomationEmergencyStopSetResult, { ok: true }>['resumeSummary']
 
   if (input.stopped) {
     if (input.stopRunning !== false) {
@@ -64,10 +121,10 @@ export async function executeAutomationEmergencyStop(
       )
     }
   } else {
-    // Resume: repeating schedules NEVER catch up; held events & one-shot reminders follow owner choice.
+    // Resume: repeating schedules NEVER catch up; held events & one-shot reminders follow explicit choice.
     await advanceRepeatingSchedulesOnResume(runtime, now)
     const held = await collectEmergencyStopHeldWork(runtime, now)
-    const mode: EmergencyStopResumeMode = input.resumeHeldMode ?? 'discard'
+    const mode: EmergencyStopResumeMode = input.resumeHeldMode ?? 'sequential'
     if (held.heldCount > 0) {
       if (mode === 'discard') {
         const discardedCount = await discardEmergencyStopHeldWork(runtime, held, now)
@@ -102,6 +159,8 @@ export async function executeAutomationEmergencyStop(
         queuedForSequentialReplay: 0
       }
     }
+    // Deliver any automatic-session model subrun results held back during the stop.
+    await deliverHeldAutomaticModelSubrunsOnResume(runtime)
   }
 
   const action = input.stopped ? 'automation.emergency_stop' : 'automation.emergency_resume'

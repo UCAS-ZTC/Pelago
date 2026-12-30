@@ -8,6 +8,7 @@ import { botLookAround, lookAroundSupported } from '../../shared/bots/bot-look-a
 import type { LookUsageLimit } from './bot-background-run-history'
 import type { BotLookAroundRunnerDeps } from './bot-look-around-runner-deps'
 import {
+  closeAbandonedLookRuns,
   resolveLookNowRefusal,
   stopActiveBackgroundSessions
 } from './bot-background-stop-helpers'
@@ -182,15 +183,9 @@ export class BotLookAroundRunner {
       return
     }
     this.checkedAbandoned = true
-    for (const bot of bots) {
-      for (const run of this.deps.store.get(bot.id).runs) {
-        if (run.endedAt === undefined && !this.ownSessions.has(run.sessionId)) {
-          this.change(bot.id, (state) =>
-            endRun(state, run.sessionId, now, LOOK_FAILURES.interrupted)
-          )
-        }
-      }
-    }
+    closeAbandonedLookRuns(bots, this.deps.store, this.ownSessions, now, (id, next) =>
+      this.change(id, next)
+    )
   }
 
   /** The bot as it is now still has this slot due: on, not paused, able to look, and owed the
@@ -322,7 +317,9 @@ export class BotLookAroundRunner {
               sessionId,
               this.deps.now(),
               failure,
-              notifies && !lookFailureIsQuiet(state, sessionId) && !(usageLimited && usageLimitAlreadyNoted(state.runs)),
+              notifies &&
+                !lookFailureIsQuiet(state, sessionId) &&
+                !(usageLimited && usageLimitAlreadyNoted(state.runs)),
               asleep,
               usageLimited,
               violated ? { beforeSuggestions: before?.suggestions } : undefined

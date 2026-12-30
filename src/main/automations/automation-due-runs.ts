@@ -115,6 +115,10 @@ export async function runOnceDue(
       await ctx.once?.expire(automation)
       return null
     }
+    // Overdue one-shot reminders held from an emergency stop must only fire one by one through sequential replay.
+    if (ctx.isOnceHeldForSequentialReplay && (await ctx.isOnceHeldForSequentialReplay(automation.id))) {
+      return null
+    }
     const target = ctx.resolveTarget(automation)
     const refusal = await ctx.describeRefusal(target)
     // A refused deadline run claims nothing, so the next tick tries again.

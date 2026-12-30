@@ -11,12 +11,16 @@ import type {
   ZtcEventRule
 } from '../../../shared/ztc-events/ztc-event-types'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { resumeEmergencyStopReplayOnStartup } from '../../automations/emergency-stop/automation-emergency-stop-actions'
+import { reconcileModelSubrunsOnStartup } from '../pelago-model-routing/pelago-model-subrun-wake'
+import { refreshShippedRulesOnStartup } from './ztc-event-default-triage'
+import type { ZtcLocalWebhookServer } from './ztc-local-webhook'
 import {
   buildEventActionExecutorDeps,
   executeMatchedRuleRoutes
 } from './ztc-event-bot-emit-guard'
 import type { PendingEarlyAsyncOutcome } from './ztc-event-engine-guards'
-import type { ZtcEventEmitInput, ZtcEventEngineDeps } from './ztc-event-engine'
+import type { ZtcEventEmitInput, ZtcEventEngine, ZtcEventEngineDeps } from './ztc-event-engine'
 
 export async function replayStoredZtcEventById(
   deps: ZtcEventEngineDeps,
@@ -205,4 +209,37 @@ export function buildWorkerFinishedEventInput(
       ...fenced
     }
   }
+}
+
+/** Boots startup reconciliation routines for org, pipelines, emergency-stop sequential replay, subruns, and webhook. */
+export function startZtcEventsBackgroundServices(input: {
+  runtime: OrcaRuntimeService
+  engine: ZtcEventEngine
+  hasActiveStore: () => Promise<boolean>
+  webhook: ZtcLocalWebhookServer
+  isDisposed: () => boolean
+}): void {
+  if (input.isDisposed()) {
+    return
+  }
+  void refreshShippedRulesOnStartup(
+    input.engine,
+    input.hasActiveStore,
+    () => input.runtime.bots.list()
+  )
+  const orgReady = input.runtime.pelagoOrg.reconcileOnStartup()
+  const pipeReady = input.runtime.pelagoPipelines.start()
+  void Promise.allSettled([orgReady, pipeReady])
+    .then(() =>
+      input.isDisposed() ? undefined : resumeEmergencyStopReplayOnStartup(input.runtime)
+    )
+    .catch((error: unknown) => {
+      console.warn('[automations] startup emergency-stop replay resume failed', error)
+    })
+  void reconcileModelSubrunsOnStartup(input.runtime).catch((error: unknown) => {
+    console.warn('[pelago-models] startup subrun recovery failed', error)
+  })
+  void input.webhook.startIfEnabled().catch((error: unknown) => {
+    console.warn('[ztc-events] failed to auto-start local webhook listener', error)
+  })
 }

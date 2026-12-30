@@ -14,6 +14,14 @@ import type {
   UnifiedRunKind,
   UnifiedRunOutcome
 } from '../../../shared/automations/unified-run-history'
+import {
+  formatAutomationReasonWithTranslate,
+  formatPipelineErrorWithTranslate,
+  formatPipelinePausedReasonWithTranslate,
+  formatSystemNoteWithTranslate,
+  type UnifiedRunTranslate
+} from '../../../shared/automations/unified-run-reason-format'
+import { englishTranslate } from '../../../shared/i18n/english-translate'
 import type {
   PelagoPipelineDefinition,
   PelagoPipelineRun
@@ -28,35 +36,52 @@ import {
 
 export { mapDelegationToUnified, mapEventDispatchToUnified, type TextScrubber }
 
-function mapAutomationOutcome(run: ReadonlyAutomationRun): UnifiedRunOutcome {
+type AutomationRunWithOptionalTrial = ReadonlyAutomationRun & {
+  readonly trial?: boolean
+  readonly trialKind?: string
+}
+
+function isTrialAutomationRun(run: ReadonlyAutomationRun): boolean {
+  const candidate = run as AutomationRunWithOptionalTrial
+  return candidate.trial === true
+}
+
+function mapAutomationOutcome(run: ReadonlyAutomationRun): {
+  outcome: UnifiedRunOutcome
+  isTrial: boolean
+} {
+  const isTrial = isTrialAutomationRun(run)
   if (!isFinalAutomationRunStatus(run.status)) {
-    return 'running'
+    return { outcome: 'running', isTrial }
   }
   if (run.status === 'dispatch_failed') {
-    return wasRunStopped(run) ? 'unspecified' : 'failed'
+    const stopped =
+      wasRunStopped(run) || run.errorCode === 'stopped' || run.errorCode === 'runCancelled'
+    return { outcome: stopped ? 'stopped' : 'failed', isTrial }
   }
   if (run.status === 'skipped_needs_interactive_auth') {
-    return 'needs_owner'
+    return { outcome: 'needs_owner', isTrial }
   }
   if (
     run.status === 'skipped_precheck' ||
     run.status === 'skipped_missed' ||
     run.status === 'skipped_unavailable'
   ) {
-    if (run.errorCode === 'needsOwnerPausedToday') {
-      return 'needs_owner'
-    }
-    return 'nothing_to_do'
+    return { outcome: 'skipped', isTrial }
+  }
+  if (run.outcome === 'needs_owner') {
+    return { outcome: 'needs_owner', isTrial }
+  }
+  if (isTrial) {
+    return { outcome: 'trial', isTrial: true }
   }
   switch (run.outcome) {
     case 'achieved':
-      return 'done'
+      return { outcome: 'done', isTrial }
     case 'nothing_to_do':
-      return 'nothing_to_do'
-    case 'needs_owner':
-      return 'needs_owner'
+      return { outcome: 'nothing_to_do', isTrial }
     default:
-      return 'unspecified'
+      return { outcome: 'unspecified', isTrial }
   }
 }
 
@@ -97,8 +122,10 @@ export function mapAutomationRunToUnified(input: {
   botNameById: ReadonlyMap<string, string>
   now: number
   scrub: TextScrubber
+  translate?: UnifiedRunTranslate
 }): UnifiedRunItem {
   const { run, automation, botNameById, now, scrub } = input
+  const t = input.translate ?? englishTranslate
   const kind: UnifiedRunKind = run.trigger === 'event' ? 'event' : 'scheduled'
   const botId = automation?.bot?.botId ?? null
   const botName = botId ? (botNameById.get(botId) ?? botId) : null
@@ -108,6 +135,12 @@ export function mapAutomationRunToUnified(input: {
     name: clean(item.name, scrub) || basenameOfPath(item.path),
     path: scrub(item.path)
   }))
+  const { outcome, isTrial } = mapAutomationOutcome(run)
+  const localizedError = formatAutomationReasonWithTranslate(t, {
+    error: run.error,
+    errorCode: run.errorCode,
+    errorParams: run.errorParams as Record<string, string | number> | undefined
+  })
   return {
     id: `auto:${run.id}`,
     kind,
@@ -119,10 +152,15 @@ export function mapAutomationRunToUnified(input: {
     botName: botName ? clean(botName, scrub) : null,
     occurredAt,
     durationMs: automationDurationMs(run, now),
-    outcome: mapAutomationOutcome(run),
-    summary: clean(run.outcomeSummary, scrub),
-    needsText: clean(run.outcomeNeeds, scrub),
-    errorText: clean(run.error, scrub),
+    outcome,
+    ...(isTrial ? { isTrial: true } : {}),
+    summary: clean(formatSystemNoteWithTranslate(t, run.outcomeSummary), scrub),
+    needsText: clean(formatSystemNoteWithTranslate(t, run.outcomeNeeds), scrub),
+    errorText: clean(localizedError, scrub),
+    ...(run.errorCode ? { errorCode: run.errorCode } : {}),
+    ...(run.errorParams
+      ? { errorParams: { ...(run.errorParams as Record<string, string | number>) } }
+      : {}),
     cost: automationCost(run),
     deliverables,
     openTarget: {
@@ -148,7 +186,7 @@ function mapPipelineOutcome(run: PelagoPipelineRun): { outcome: UnifiedRunOutcom
     return { outcome: 'failed', isTrial }
   }
   if (run.status === 'canceled') {
-    return { outcome: 'unspecified', isTrial }
+    return { outcome: 'stopped', isTrial }
   }
   return { outcome: isTrial ? 'trial' : 'done', isTrial }
 }
@@ -159,8 +197,10 @@ export function mapPipelineRunToUnified(input: {
   botNameById: ReadonlyMap<string, string>
   now: number
   scrub: TextScrubber
+  translate?: UnifiedRunTranslate
 }): UnifiedRunItem {
   const { run, definition, botNameById, now, scrub } = input
+  const t = input.translate ?? englishTranslate
   const botId = run.initiatedByBotId ?? definition?.ownerBotId ?? null
   const botName = botId ? (botNameById.get(botId) ?? botId) : null
   const started = run.startedAt ?? run.createdAt
@@ -183,8 +223,9 @@ export function mapPipelineRunToUnified(input: {
   }))
   const needsText =
     run.status === 'input-required'
-      ? clean(run.pausedReason ?? 'Waiting for owner input', scrub)
+      ? clean(formatPipelinePausedReasonWithTranslate(t, run.pausedReason), scrub)
       : null
+  const errorText = clean(formatPipelineErrorWithTranslate(t, run.errorMessage), scrub)
   return {
     id: `pipe:${run.runId}`,
     kind: 'workflow',
@@ -197,7 +238,7 @@ export function mapPipelineRunToUnified(input: {
     ...(isTrial ? { isTrial: true } : {}),
     summary: null,
     needsText,
-    errorText: clean(run.errorMessage, scrub),
+    errorText,
     cost,
     deliverables,
     openTarget: {

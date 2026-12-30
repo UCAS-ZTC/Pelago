@@ -121,4 +121,72 @@ describe('AutomationEmergencyStop UI', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(refresh).toHaveBeenCalledTimes(1)
   })
+
+  it('shows remaining held items banner when NOT stopped and lets owner continue or discard them (Item 2)', async () => {
+    const resumeAll = vi.fn(async () => true)
+    const ctrl = makeController(
+      {
+        ...RUNNING_STATUS,
+        stopped: false,
+        replayingHeld: false,
+        heldCount: 2,
+        heldEventsCount: 1,
+        heldOnceCount: 1,
+        heldItems: [
+          { id: '1', kind: 'event', title: 'PR event', occurredAt: 1_000 },
+          { id: '2', kind: 'once', title: 'Reminder', occurredAt: 2_000 }
+        ]
+      },
+      { resumeAll }
+    )
+    const { container } = render(<AutomationEmergencyStopBanner controller={ctrl} />)
+    const banner = container.querySelector('[data-emergency-stop-pending-held-banner]')!
+    expect(banner.textContent).toContain('2 held events or reminders have not been caught up yet.')
+
+    fireEvent.click(container.querySelector('[data-emergency-stop-pending-continue]')!)
+    await waitFor(() => expect(resumeAll).toHaveBeenCalledWith({ resumeHeldMode: 'sequential' }))
+
+    fireEvent.click(container.querySelector('[data-emergency-stop-pending-discard]')!)
+    await waitFor(() => expect(resumeAll).toHaveBeenCalledWith({ resumeHeldMode: 'discard' }))
+  })
+
+  it('describes catch-up vs discard held item counts on emergency_resume approval sheets (Item 1)', async () => {
+    const { describeApproval } = await import('../../pelago-org/pelago-approval-copy')
+    const { formatGovernanceRecordDisplay } = await import('../../pelago-org/pelago-governance-format')
+    const t = (_k: string, d: string, vars?: Record<string, unknown>) =>
+      d.replace(/\{\{(\w+)\}\}/g, (_, k: string) => String(vars?.[k] ?? ''))
+    const seqProposal = {
+      proposalId: 'P-seq',
+      actorBotId: 'chief',
+      actorBotName: 'Chief',
+      approverBotId: null,
+      delegationId: null,
+      action: 'automation.emergency_resume' as const,
+      targetId: 'global',
+      summary: 'Resume automatic runs and catch up 3 held items one by one',
+      reason: null,
+      payloadJson: JSON.stringify({ stopped: false, resumeHeldMode: 'sequential', heldCount: 3 }),
+      status: 'pending' as const,
+      decisionNote: null,
+      createdAt: 1_000,
+      decidedAt: null
+    }
+    const discProposal = {
+      ...seqProposal,
+      proposalId: 'P-disc',
+      payloadJson: JSON.stringify({ stopped: false, resumeHeldMode: 'discard', heldCount: 2 })
+    }
+    expect(describeApproval(seqProposal as never, false, t as never).approveEffect).toContain(
+      'catches up 3 held items one by one'
+    )
+    expect(formatGovernanceRecordDisplay(seqProposal as never, t as never).detailHint).toContain(
+      'Catch up 3 held items one by one'
+    )
+    expect(describeApproval(discProposal as never, false, t as never).approveEffect).toContain(
+      'skips 2 held items'
+    )
+    expect(formatGovernanceRecordDisplay(discProposal as never, t as never).detailHint).toContain(
+      'Skip 2 held items'
+    )
+  })
 })

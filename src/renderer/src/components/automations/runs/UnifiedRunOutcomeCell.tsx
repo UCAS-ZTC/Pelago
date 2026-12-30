@@ -1,24 +1,34 @@
-// Display helpers and cells for Unified Run History (7 outcomes, kind labels, duration, cost, deliverables).
+// Display helpers and cells for Unified Run History (outcomes, waiting-on-manager labels, reasons, duration, cost, deliverables).
 import React from 'react'
 import {
   AlertCircle,
+  Ban,
   CheckCircle2,
+  Clock,
   FlaskConical,
   HelpCircle,
   Loader2,
   MinusCircle,
   Paperclip,
+  SkipForward,
   XCircle
 } from 'lucide-react'
+import { formatLocalizedDelegationNote } from '@/components/pelago-org/pelago-delegation-localized-messages'
+import { formatLocalizedPipelineRunError } from '@/components/pelago-pipelines/pelago-pipeline-localized-messages'
+import { dispatchErrorWords, dispatchSummaryWords } from '@/components/ztc-events/ztc-event-dispatch-words'
 import { Badge } from '@/components/ui/badge'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type {
   UnifiedRunCost,
   UnifiedRunDeliverable,
+  UnifiedRunItem,
   UnifiedRunKind,
-  UnifiedRunOutcome
+  UnifiedRunOutcome,
+  UnifiedRunWaitingFor
 } from '../../../../../shared/automations/unified-run-history'
+import { formatPipelinePausedReasonWithTranslate } from '../../../../../shared/automations/unified-run-reason-format'
+import { automationRunErrorText } from './automation-run-error-copy'
 import { formatAutomationCost } from './automation-usage-model'
 
 export function unifiedRunKindLabel(kind: UnifiedRunKind, t: Translate): string {
@@ -34,7 +44,20 @@ export function unifiedRunKindLabel(kind: UnifiedRunKind, t: Translate): string 
   }
 }
 
-export function unifiedRunOutcomeLabel(outcome: UnifiedRunOutcome, t: Translate): string {
+export function unifiedRunOutcomeLabel(
+  outcome: UnifiedRunOutcome,
+  t: Translate,
+  waitingFor?: UnifiedRunWaitingFor
+): string {
+  if (waitingFor) {
+    return waitingFor.kind === 'review'
+      ? t('automations.unifiedRuns.outcome.waitingReview', 'Waiting on {{name}} to review', {
+          name: waitingFor.botName
+        })
+      : t('automations.unifiedRuns.outcome.waitingHandle', 'Waiting on {{name}}', {
+          name: waitingFor.botName
+        })
+  }
   switch (outcome) {
     case 'done':
       return t('automations.unifiedRuns.outcome.done', 'Done')
@@ -46,11 +69,52 @@ export function unifiedRunOutcomeLabel(outcome: UnifiedRunOutcome, t: Translate)
       return t('automations.unifiedRuns.outcome.failed', 'Failed')
     case 'running':
       return t('automations.unifiedRuns.outcome.running', 'Running')
+    case 'stopped':
+      return t('automations.unifiedRuns.outcome.stopped', 'Stopped')
+    case 'skipped':
+      return t('automations.unifiedRuns.outcome.skipped', 'Did not run')
     case 'unspecified':
       return t('automations.unifiedRuns.outcome.unspecified', 'Not reported')
     case 'trial':
       return t('automations.unifiedRuns.outcome.trial', 'Trial run')
   }
+}
+
+/** Localizes a row's reason/summary using the existing UI formatters so no internal codes leak. */
+export function formatUnifiedRunSubtext(item: UnifiedRunItem, t: Translate): string | null {
+  if (item.openTarget.kind === 'automation_run') {
+    if (item.needsText) {
+      return formatLocalizedDelegationNote(t, item.needsText)
+    }
+    if (item.errorText || item.errorCode) {
+      return automationRunErrorText({
+        error: item.errorText ?? null,
+        errorCode: item.errorCode,
+        errorParams: item.errorParams
+      })
+    }
+    return item.summary ? formatLocalizedDelegationNote(t, item.summary) : null
+  }
+  if (item.openTarget.kind === 'pipeline_run') {
+    if (item.needsText) {
+      return formatPipelinePausedReasonWithTranslate(t, item.needsText)
+    }
+    if (item.errorText) {
+      return formatLocalizedPipelineRunError(t, item.errorText)
+    }
+    return item.summary ?? null
+  }
+  if (item.openTarget.kind === 'delegation') {
+    const raw = item.needsText || item.errorText || item.summary
+    return raw ? formatLocalizedDelegationNote(t, raw) : null
+  }
+  if (item.errorText) {
+    return dispatchErrorWords(item.errorText, t)
+  }
+  if (item.summary) {
+    return dispatchSummaryWords(item.summary, t)
+  }
+  return item.needsText ?? null
 }
 
 export function formatUnifiedRunDuration(durationMs: number | null, t: Translate): string {
@@ -81,33 +145,41 @@ export function UnifiedRunKindBadge({ kind }: { kind: UnifiedRunKind }): React.J
 
 export function UnifiedRunOutcomeCell({
   outcome,
+  waitingFor,
   title
 }: {
   outcome: UnifiedRunOutcome
+  waitingFor?: UnifiedRunWaitingFor
   title?: string
 }): React.JSX.Element {
   const t = useTranslate()
-  const label = unifiedRunOutcomeLabel(outcome, t)
+  const label = unifiedRunOutcomeLabel(outcome, t, waitingFor)
 
-  const icon =
-    outcome === 'done' ? (
-      <CheckCircle2 className="size-3.5 shrink-0 text-status-success" aria-hidden />
-    ) : outcome === 'nothing_to_do' ? (
-      <MinusCircle className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-    ) : outcome === 'needs_owner' ? (
-      <AlertCircle className="size-3.5 shrink-0 text-status-warning-text" aria-hidden />
-    ) : outcome === 'failed' ? (
-      <XCircle className="size-3.5 shrink-0 text-destructive" aria-hidden />
-    ) : outcome === 'running' ? (
-      <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" aria-hidden />
-    ) : outcome === 'trial' ? (
-      <FlaskConical className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-    ) : (
-      <HelpCircle className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-    )
+  const icon = waitingFor ? (
+    <Clock className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+  ) : outcome === 'done' ? (
+    <CheckCircle2 className="size-3.5 shrink-0 text-status-success" aria-hidden />
+  ) : outcome === 'nothing_to_do' ? (
+    <MinusCircle className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+  ) : outcome === 'needs_owner' ? (
+    <AlertCircle className="size-3.5 shrink-0 text-status-warning-text" aria-hidden />
+  ) : outcome === 'failed' ? (
+    <XCircle className="size-3.5 shrink-0 text-destructive" aria-hidden />
+  ) : outcome === 'running' ? (
+    <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" aria-hidden />
+  ) : outcome === 'stopped' ? (
+    <Ban className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+  ) : outcome === 'skipped' ? (
+    <SkipForward className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+  ) : outcome === 'trial' ? (
+    <FlaskConical className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+  ) : (
+    <HelpCircle className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+  )
 
-  const toneClass =
-    outcome === 'done'
+  const toneClass = waitingFor
+    ? 'text-muted-foreground'
+    : outcome === 'done'
       ? 'text-status-success'
       : outcome === 'needs_owner'
         ? 'text-status-warning-text font-medium'
@@ -119,7 +191,7 @@ export function UnifiedRunOutcomeCell({
 
   return (
     <span
-      data-unified-run-outcome={outcome}
+      data-unified-run-outcome={waitingFor ? `waiting_${waitingFor.kind}` : outcome}
       title={title ?? label}
       className={cn('inline-flex min-w-0 items-center gap-1.5 text-xs whitespace-nowrap', toneClass)}
     >

@@ -60,6 +60,8 @@ export type AutomationTriggerRunContext = {
   ): Promise<boolean>
   /** Persists an overdue one-shot reminder held during global emergency stop without deleting it. */
   enqueueDeferredOnce?(automation: Automation, dueAt: number): Promise<boolean>
+  /** True when a one-shot reminder is currently owned by the sequential emergency-stop replay queue. */
+  isOnceHeldForSequentialReplay?(automationId: string): Promise<boolean>
   /** Postpones a one-shot (`once.by`) deadline to the next calendar day without recording a skip row. */
   postponeOnce?(automation: Automation, nextBy: number): Promise<void>
   resolveTarget(automation: Automation): AutomationRunTargetResult

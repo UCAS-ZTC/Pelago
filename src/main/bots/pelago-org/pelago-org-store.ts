@@ -67,7 +67,7 @@ import * as emergencyStopQ from './pelago-automation-emergency-stop-queries'
 import { listDelegationsKeysetRows, type PelagoDelegationsKeysetFilter } from './pelago-delegation-keyset-queries'
 import { runPelagoOrgMigrations } from './pelago-org-migrations'
 
-export const PELAGO_ORG_SCHEMA_VERSION = 9
+export const PELAGO_ORG_SCHEMA_VERSION = 10
 export const PELAGO_ORG_WRITE_FLOOR = 5
 
 const ORG_PRUNE_EVERY_WRITES = 100
@@ -278,6 +278,8 @@ export class PelagoOrgStore {
   readAutomationEmergencyStop = () => emergencyStopQ.readAutomationEmergencyStopRow(this.db)
   writeAutomationEmergencyStop = (input: emergencyStopQ.WriteEmergencyStopRowInput, now = Date.now()) =>
     this.write(() => emergencyStopQ.writeAutomationEmergencyStopRow(this.db, input, now))
+  setAutomationEmergencyStopReplaying = (replaying: boolean, now = Date.now()) =>
+    this.write(() => emergencyStopQ.setAutomationEmergencyStopReplayingRow(this.db, replaying, now))
   listPendingDeferredEventsByReasonPrefix = (reasonPrefix: string) =>
     emergencyStopQ.listPendingDeferredEventsByReasonPrefixRow(this.db, reasonPrefix)
   markDeferredEventsReplayedByIds = (ids: readonly number[], now = Date.now()) =>

@@ -214,6 +214,10 @@ export function useAutomationEmergencyStop(options?: {
           setStatus(result.state)
         }
         broadcastEmergencyStopState(hostId, result.state)
+        if (!result.ok) {
+          toast.error(result.message)
+          return false
+        }
         const queued = result.resumeSummary?.queuedForSequentialReplay ?? 0
         toast.success(
           queued > 0

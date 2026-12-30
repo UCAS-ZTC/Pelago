@@ -228,8 +228,8 @@ export async function applyApprovedPelagoProposal(
       const resumeHeldMode =
         payload.resumeHeldMode === 'sequential' || payload.resumeHeldMode === 'discard'
           ? payload.resumeHeldMode
-          : 'discard'
-      await executeAutomationEmergencyStop(
+          : undefined
+      const res = await executeAutomationEmergencyStop(
         runtime,
         {
           actorKind: 'bot',
@@ -245,6 +245,9 @@ export async function applyApprovedPelagoProposal(
           reason: typeof payload.reason === 'string' ? payload.reason : (proposal.reason ?? undefined)
         }
       )
+      if (!res.ok) {
+        throw new InvalidArgumentError(res.message)
+      }
       // `executeAutomationEmergencyStop` already recorded the audit row with before/after snapshots.
       return (await runtime.pelagoOrg.listAudits(1))[0] ?? null
     }

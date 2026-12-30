@@ -56,6 +56,7 @@ export type PelagoAutomationGuardHostOps = {
   /** Fail-closed emergency-stop read: distinguishes missing DB (not stopped) from read errors (stopped + unreadable). */
   readEmergencyStop(): Promise<AutomationEmergencyStopState>
   writeEmergencyStop(input: WriteEmergencyStopRowInput): Promise<AutomationEmergencyStopState>
+  setEmergencyStopReplaying(replaying: boolean): Promise<AutomationEmergencyStopState>
   releaseUnavailableBotRuns(botId: string, reason: string): Promise<void>
 }
 
@@ -191,6 +192,7 @@ export function createPelagoAutomationGuardHostOps(deps: {
             stoppedByName: null,
             reason: null,
             resumedAt: null,
+            replayingHeld: false,
             updatedAt: 0
           }
         }
@@ -206,12 +208,18 @@ export function createPelagoAutomationGuardHostOps(deps: {
           stoppedByName: null,
           reason: null,
           resumedAt: null,
+          replayingHeld: false,
           updatedAt: Date.now()
         }
       }
     },
     writeEmergencyStop: async (input) => {
       const saved = await deps.store().writeAutomationEmergencyStop(input)
+      deps.notify()
+      return saved
+    },
+    setEmergencyStopReplaying: async (replaying) => {
+      const saved = await deps.store().setAutomationEmergencyStopReplaying(replaying)
       deps.notify()
       return saved
     },

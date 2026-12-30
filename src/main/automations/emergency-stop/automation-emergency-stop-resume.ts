@@ -1,9 +1,12 @@
 // Resume schedule-advancement and held-work discard helpers for Global Automation Emergency Stop.
 import type { Automation } from '../../../shared/automations/automation-definition'
 import { EMERGENCY_STOP_ONCE_REASON } from '../../../shared/automations/automation-emergency-stop'
+import { onceDueAt } from '../../../shared/automation-once'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { enqueueDeferredOnceReminder } from '../automation-deferred-events'
 import {
   collectEmergencyStopHeldWork,
+  readRuntimeEmergencyStopState,
   type CollectedHeldEmergencyWork
 } from './automation-emergency-stop-gate'
 
@@ -77,4 +80,53 @@ export async function discardEmergencyStopHeldWork(
       .catch(() => {})
   }
   return work.heldCount
+}
+
+/**
+ * Persists every overdue one-shot reminder into `pelago_automation_deferred_events` BEFORE clearing
+ * the stopped flag so `runOnceDue` cannot race with sequential replay and restarts never lose them.
+ */
+export async function persistOverdueOnceRemindersBeforeResume(
+  runtime: OrcaRuntimeService,
+  held: CollectedHeldEmergencyWork,
+  now = Date.now()
+): Promise<void> {
+  if (held.overdueOnceAutomations.length === 0) {
+    return
+  }
+  for (const auto of held.overdueOnceAutomations) {
+    const dueAt = onceDueAt(auto) ?? now
+    await enqueueDeferredOnceReminder(runtime.pelagoOrg, auto, dueAt)
+  }
+}
+
+/** Delivers any automatic-session model subrun results held back while stopped. */
+export async function deliverHeldAutomaticModelSubrunsOnResume(
+  runtime: OrcaRuntimeService
+): Promise<void> {
+  try {
+    const { deliverHeldModelSubrunsOnResume } = await import(
+      '../../bots/pelago-model-routing/pelago-model-subrun-wake'
+    )
+    await deliverHeldModelSubrunsOnResume(runtime)
+  } catch (error: unknown) {
+    console.warn('[automations] failed to deliver held model subruns on resume:', error)
+  }
+}
+
+/** Resumes persisted sequential held-work replay on startup if a previous process exited mid-replay. */
+export async function resumePersistedEmergencyStopReplayOnStartup(
+  runtime: OrcaRuntimeService,
+  replayFn: (rt: OrcaRuntimeService) => Promise<number>
+): Promise<number> {
+  const state = await readRuntimeEmergencyStopState(runtime)
+  if (state.stopped || state.unreadable || !state.replayingHeld) {
+    return 0
+  }
+  const held = await collectEmergencyStopHeldWork(runtime)
+  if (held.heldCount === 0) {
+    await runtime.pelagoOrg?.automationGuards?.setEmergencyStopReplaying?.(false).catch(() => {})
+    return 0
+  }
+  return replayFn(runtime)
 }

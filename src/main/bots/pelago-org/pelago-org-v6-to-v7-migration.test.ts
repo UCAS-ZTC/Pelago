@@ -64,7 +64,7 @@ describe('pelago-org.sqlite v6 -> v7 migration & legacy record compatibility', (
     // 2. Open with PelagoOrgStore (latest schema) -> transactional upgrade.
     const store = PelagoOrgStore.open(dbPath)
     try {
-      expect(PELAGO_ORG_SCHEMA_VERSION).toBe(9)
+      expect(PELAGO_ORG_SCHEMA_VERSION).toBe(10)
       expect(store.isReadOnly).toBe(false)
 
       // All v6 rows survived intact.
@@ -115,9 +115,9 @@ describe('pelago-org.sqlite v6 -> v7 migration & legacy record compatibility', (
       store.dispose()
     }
 
-    // 3. Verify PRAGMA user_version = 9 and zero foreign key violations.
+    // 3. Verify PRAGMA user_version = 10 and zero foreign key violations.
     const verify = new SyncDatabase(dbPath)
-    expect(verify.pragma('user_version', { simple: true })).toBe(9)
+    expect(verify.pragma('user_version', { simple: true })).toBe(10)
     expect(verify.pragma('foreign_key_check')).toEqual([])
     verify.close()
   })
@@ -186,12 +186,12 @@ describe('pelago-org.sqlite v6 -> v7 migration & legacy record compatibility', (
       store.dispose()
     }
     const verify = new SyncDatabase(dbPath)
-    expect(verify.pragma('user_version', { simple: true })).toBe(9)
+    expect(verify.pragma('user_version', { simple: true })).toBe(10)
     expect(verify.pragma('foreign_key_check')).toEqual([])
     verify.close()
   })
 
-  it('migrates an authentic v8 pelago-org.sqlite to v9 adding pelago_automation_emergency_stop and keyset delegation index', () => {
+  it('migrates an authentic v8 pelago-org.sqlite to v10 adding pelago_automation_emergency_stop, replaying_held, and keyset delegation index', () => {
     const dbPath = join(dir, 'pelago-org-v8.sqlite')
     const v8 = openWalDatabase({
       path: dbPath,
@@ -262,7 +262,57 @@ describe('pelago-org.sqlite v6 -> v7 migration & legacy record compatibility', (
     }
 
     const verify = new SyncDatabase(dbPath)
-    expect(verify.pragma('user_version', { simple: true })).toBe(9)
+    expect(verify.pragma('user_version', { simple: true })).toBe(10)
+    expect(verify.pragma('foreign_key_check')).toEqual([])
+    verify.close()
+  })
+
+  it('migrates an authentic v9 pelago-org.sqlite to v10 adding replaying_held column without losing emergency stop row', () => {
+    const dbPath = join(dir, 'pelago-org-v9.sqlite')
+    const v9 = openWalDatabase({
+      path: dbPath,
+      schemaVersion: 9,
+      migrate: (conn) => {
+        conn.exec(PELAGO_ORG_SCHEMA)
+        conn.exec(PELAGO_DEPARTMENTS_SCHEMA)
+        ensurePelagoDelegationColumnMigrations(conn, 5)
+        ensureProposalMigrations(conn)
+        ensureDepartmentAndGroupMetaMigrations(conn)
+        ensureStandingPermissionMigrations(conn)
+        conn.exec(`
+          CREATE TABLE IF NOT EXISTS pelago_automation_emergency_stop (
+            singleton_id INTEGER PRIMARY KEY CHECK (singleton_id = 1),
+            stopped INTEGER NOT NULL DEFAULT 0,
+            stopped_at INTEGER,
+            stopped_by_kind TEXT,
+            stopped_by_bot_id TEXT,
+            stopped_by_name TEXT,
+            reason TEXT,
+            resumed_at INTEGER,
+            updated_at INTEGER NOT NULL
+          );
+        `)
+      }
+    })
+    v9.prepare(
+      'INSERT INTO pelago_automation_emergency_stop (singleton_id, stopped, stopped_at, reason, updated_at) VALUES (1, 1, 1700000000000, ?, 1700000000000)'
+    ).run('Legacy v9 stop')
+    v9.close()
+
+    const store = PelagoOrgStore.open(dbPath)
+    try {
+      const state = store.readAutomationEmergencyStop()
+      expect(state.stopped).toBe(true)
+      expect(state.reason).toBe('Legacy v9 stop')
+      expect(state.replayingHeld).toBe(false)
+      store.writeAutomationEmergencyStop({ stopped: false, actorKind: 'owner', replayingHeld: true })
+      expect(store.readAutomationEmergencyStop().replayingHeld).toBe(true)
+    } finally {
+      store.dispose()
+    }
+
+    const verify = new SyncDatabase(dbPath)
+    expect(verify.pragma('user_version', { simple: true })).toBe(10)
     expect(verify.pragma('foreign_key_check')).toEqual([])
     verify.close()
   })

@@ -3,10 +3,13 @@ import type { Bot } from '../../shared/bot-types'
 import { botLookAround, lookAroundSupported } from '../../shared/bots/bot-look-around'
 import { botTidyUp } from '../../shared/bots/bot-tidy-up'
 import type { BotMemoryHistoryRow } from '../../shared/bots/bot-memory-history'
-import { withoutBackgroundRun } from './bot-look-around-state'
+import { endRun, withoutBackgroundRun, type BotLookState } from './bot-look-around-state'
+import { LOOK_FAILURES } from './bot-look-around-violation'
 import {
   endTidyUp,
   TIDY_UP_FAILURES,
+  tidyUpOfferedNow,
+  tidyUpState,
   type BotTidyUpState,
   type TidyUpApplied
 } from './bot-memory-tidy-up'
@@ -109,6 +112,22 @@ export function finalizeTidyUpRunState(input: {
   }
 }
 
+export function closeAbandonedLookRuns(
+  bots: readonly Bot[],
+  store: { get: (botId: string) => BotLookState },
+  ownSessions: ReadonlyMap<string, unknown>,
+  now: number,
+  change: (botId: string, next: (state: BotLookState) => BotLookState) => void
+): void {
+  for (const bot of bots) {
+    for (const run of store.get(bot.id).runs) {
+      if (run.endedAt === undefined && !ownSessions.has(run.sessionId)) {
+        change(bot.id, (state) => endRun(state, run.sessionId, now, LOOK_FAILURES.interrupted))
+      }
+    }
+  }
+}
+
 export function closeAbandonedTidyUpRuns(
   bots: readonly Bot[],
   store: BotTidyUpRunnerDeps['store'],
@@ -139,4 +158,39 @@ export function resolveDueTidyUpTick(input: {
       (!input.isNightlyTickDue || input.isNightlyTickDue(input.now))
   )
   return { botDue: dueBots.length > 0, nightlyDue, dueBots }
+}
+
+/** Runs one scheduled tidy-up tick pass, skipping while global emergency stop is active. */
+export async function runScheduledTidyUpTick(input: {
+  deps: BotTidyUpRunnerDeps
+  closeAbandoned: (bots: readonly Bot[], now: number) => void
+  change: (botId: string, next: (state: BotTidyUpState) => BotTidyUpState | null) => void
+  scheduledMayStart: (bot: Bot, now: number) => boolean
+  startScheduled: (bot: Bot) => void
+}): Promise<void> {
+  if (input.deps.isEmergencyStopped && (await input.deps.isEmergencyStopped().catch(() => true))) {
+    return
+  }
+  const now = input.deps.now()
+  const bots = input.deps.bots()
+  input.closeAbandoned(bots, now)
+  bots
+    .filter((bot) => tidyUpOfferedNow(bot, tidyUpState(input.deps.store.get(bot.id)), now))
+    .forEach((bot) => input.change(bot.id, (state) => tidyUpOfferedNow(bot, state, now)))
+  const { botDue, nightlyDue, dueBots } = resolveDueTidyUpTick({
+    bots,
+    now,
+    powerSettled: input.deps.power.settled(),
+    isDueBot: (bot) => input.scheduledMayStart(bot, now),
+    hasNightlyTick: Boolean(input.deps.onNightlyTick),
+    isNightlyTickDue: input.deps.isNightlyTickDue
+  })
+  if ((botDue || nightlyDue) && (await input.deps.power.checkFullWake())) {
+    if (botDue) {
+      dueBots.forEach((bot) => input.startScheduled(bot))
+    }
+    if (nightlyDue) {
+      input.deps.onNightlyTick?.()
+    }
+  }
 }

@@ -14,7 +14,8 @@ import {
   UnifiedRunDeliverablesCell,
   UnifiedRunKindBadge,
   UnifiedRunOutcomeCell,
-  formatUnifiedRunDuration
+  formatUnifiedRunDuration,
+  formatUnifiedRunSubtext
 } from './UnifiedRunOutcomeCell'
 
 // What | Who | When | Duration | Outcome | Cost | Deliverables
@@ -68,13 +69,13 @@ export function UnifiedRunsTable({
             'sticky top-0 z-10 shrink-0 border-b border-border/60 bg-background rail-page-row-gutter py-2 text-2xs font-semibold tracking-wider text-muted-foreground uppercase'
           )}
         >
-          <div>{t('automations.unifiedRuns.col.what', 'What')}</div>
-          <div>{t('automations.unifiedRuns.col.who', 'Who')}</div>
-          <div>{t('automations.unifiedRuns.col.when', 'When')}</div>
+          <div>{t('automations.unifiedRuns.col.what', 'Item')}</div>
+          <div>{t('automations.unifiedRuns.col.who', 'Employee')}</div>
+          <div>{t('automations.unifiedRuns.col.when', 'Started')}</div>
           <div>{t('automations.unifiedRuns.col.duration', 'Duration')}</div>
           <div>{t('automations.unifiedRuns.col.outcome', 'Outcome')}</div>
           <div className="text-right">{t('automations.unifiedRuns.col.cost', 'Cost')}</div>
-          <div>{t('automations.unifiedRuns.col.deliverables', 'Delivered')}</div>
+          <div>{t('automations.unifiedRuns.col.deliverables', 'Files')}</div>
         </div>
 
         {loading && items.length === 0 ? (
@@ -94,13 +95,13 @@ export function UnifiedRunsTable({
               <div className="text-sm font-medium text-foreground">
                 {t(
                   'automations.unifiedRuns.someSourcesFailedTitle',
-                  'Could not load all run sources'
+                  'Some run records could not be loaded'
                 )}
               </div>
               <div className="text-xs text-muted-foreground">
                 {t(
                   'automations.unifiedRuns.someSourcesFailedBody',
-                  'Check the notice above to see which source failed to load.'
+                  'Check the notice above to see which records could not be loaded.'
                 )}
               </div>
             </div>
@@ -131,7 +132,7 @@ export function UnifiedRunsTable({
           <div className="flex w-full shrink-0 flex-col">
             {items.map((item) => {
               const rowKey = `${item.hostId ?? 'local'}:${item.id}`
-              const subtext = item.needsText || item.errorText || item.summary || null
+              const subtext = formatUnifiedRunSubtext(item, t)
               return (
                 <button
                   key={rowKey}
@@ -177,7 +178,8 @@ export function UnifiedRunsTable({
                   <div className="flex min-w-0 items-center">
                     <UnifiedRunOutcomeCell
                       outcome={item.outcome}
-                      title={item.needsText || item.errorText || item.summary || undefined}
+                      waitingFor={item.waitingFor}
+                      title={subtext || undefined}
                     />
                   </div>
 

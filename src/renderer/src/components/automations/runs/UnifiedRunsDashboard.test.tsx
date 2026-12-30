@@ -143,8 +143,83 @@ describe('UnifiedRunsDashboard', () => {
     )
 
     const alert = container.querySelector('[data-unified-runs-source-errors]')!
-    expect(alert.textContent).toContain('Workflow: SQLITE_BUSY')
+    expect(alert.textContent).toContain('Could not load Workflow records; other records are still shown.')
+    const details = alert.querySelector('details')!
+    expect(details.textContent).toContain('SQLITE_BUSY')
     expect(container.querySelector('[data-unified-runs-empty]')).toBeNull()
     expect(container.querySelector('[data-unified-runs-partial-empty]')).not.toBeNull()
+  })
+
+  it('renders skipped, stopped, manager-waiting labels, plain-language reasons, and updated column headers (Items 7, 8, 10, 11, 15)', () => {
+    const items: UnifiedRunItem[] = [
+      {
+        id: 'auto:skip1',
+        kind: 'scheduled',
+        title: 'Hourly Sync',
+        botId: 'b1',
+        botName: 'Chief',
+        occurredAt: Date.parse('2026-12-30T09:00:00Z'),
+        durationMs: null,
+        outcome: 'skipped',
+        errorCode: 'overlapRunning',
+        errorText: 'The previous run is still going.',
+        cost: { status: 'unknown' },
+        deliverables: [],
+        openTarget: { kind: 'automation_run', automationId: 'a1', runId: 'skip1' }
+      },
+      {
+        id: 'pipe:stop1',
+        kind: 'workflow',
+        title: 'Nightly Release',
+        botId: 'b2',
+        botName: 'Alice',
+        occurredAt: Date.parse('2026-12-30T08:40:00Z'),
+        durationMs: 10_000,
+        outcome: 'stopped',
+        errorText: 'Canceled by owner.',
+        cost: { status: 'unknown' },
+        deliverables: [],
+        openTarget: { kind: 'pipeline_run', pipelineId: 'wf1', runId: 'stop1' }
+      },
+      {
+        id: 'del:wait1',
+        kind: 'delegation',
+        title: 'Prepare Deck',
+        botId: 'b2',
+        botName: 'Alice',
+        occurredAt: Date.parse('2026-12-30T08:20:00Z'),
+        durationMs: 5_000,
+        outcome: 'running',
+        waitingFor: { kind: 'review', botId: 'b1', botName: 'Lead' },
+        summary: 'Draft ready',
+        cost: { status: 'unknown' },
+        deliverables: [],
+        openTarget: { kind: 'delegation', delegationId: 'wait1', botId: 'b2', sessionId: 's1' }
+      }
+    ]
+    const { container } = render(
+      <UnifiedRunsDashboard
+        tabs={<div />}
+        notice={null}
+        bots={[]}
+        items={items}
+        todaySummary={{ total: 2, done: 0, needsOwner: 0, failed: 0, running: 1 }}
+        sourceErrors={[]}
+        loading={false}
+        loadingMore={false}
+        hasMore={false}
+        filters={DEFAULT_FILTERS}
+        onFiltersChange={vi.fn()}
+        onLoadMore={vi.fn()}
+        onOpenRun={vi.fn()}
+      />
+    )
+    expect(screen.getByText('Item')).toBeTruthy()
+    expect(screen.getByText('Employee')).toBeTruthy()
+    expect(screen.getByText('Started')).toBeTruthy()
+    expect(screen.getByText('Files')).toBeTruthy()
+    expect(container.querySelector('[data-unified-run-outcome="skipped"]')?.textContent).toContain('Did not run')
+    expect(container.querySelector('[data-unified-run-outcome="stopped"]')?.textContent).toContain('Stopped')
+    expect(container.querySelector('[data-unified-run-outcome="waiting_review"]')?.textContent).toContain('Waiting on Lead to review')
   })
 })

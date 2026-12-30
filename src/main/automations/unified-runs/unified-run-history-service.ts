@@ -17,11 +17,14 @@ import {
   type UnifiedRunSourceError,
   type UnifiedRunTimeRange
 } from '../../../shared/automations/unified-run-history'
+import { englishTranslate } from '../../../shared/i18n/english-translate'
 import { readZtcSharedDefaults } from '../../bots/ztc-shared/ztc-shared-defaults-and-skills'
+import { getRuntimeDesktopSurface } from '../../runtime/construction/runtime-desktop-surface'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import {
   enrichUnifiedRunsPage,
   fetchKeysetSource,
+  formatUnifiedRunsText,
   matchesUnifiedRunFilters
 } from './unified-run-history-helpers'
 import {
@@ -71,6 +74,7 @@ export async function queryUnifiedRunHistory(
   const untilMs = params.untilMs
   const queryLower = (params.query ?? '').trim().toLowerCase()
   const todayStartMs = startOfLocalDayMs(now)
+  const translate = getRuntimeDesktopSurface().translateNotification ?? englishTranslate
 
   const bots = runtime.bots?.enabled?.() ? runtime.bots.list() : (runtime.bots?.list?.() ?? [])
   const botNameById = new Map(bots.map((b) => [b.id, b.name]))
@@ -104,7 +108,8 @@ export async function queryUnifiedRunHistory(
         automation: autoById.get(run.automationId),
         botNameById,
         now,
-        scrub: scope.scrub
+        scrub: scope.scrub,
+        translate
       })
       if (!isUnifiedItemVisibleInScope(item, scope)) {
         continue
@@ -142,7 +147,8 @@ export async function queryUnifiedRunHistory(
         definition: def,
         botNameById,
         now,
-        scrub: scope.scrub
+        scrub: scope.scrub,
+        translate
       })
       if (!isUnifiedItemVisibleInScope(item, scope, { pipelineOwnerBotId: def?.ownerBotId })) {
         return null
@@ -182,7 +188,7 @@ export async function queryUnifiedRunHistory(
   const delPromise = (async () => {
     const todayItems: UnifiedRunItem[] = []
     const mapOne = (del: Awaited<ReturnType<typeof runtime.pelagoOrg.listDelegationsKeyset>>[number]) => {
-      const item = mapDelegationToUnified({ delegation: del, botNameById, now, scrub: scope.scrub })
+      const item = mapDelegationToUnified({ delegation: del, botNameById, now, scrub: scope.scrub, translate })
       return isUnifiedItemVisibleInScope(item, scope, {
         delegationAssigneeBotId: del.assigneeBotId,
         delegationIssuerBotId: del.issuerBotId
@@ -228,7 +234,8 @@ export async function queryUnifiedRunHistory(
         dispatch: dsp,
         rule: ruleById.get(dsp.ruleId),
         botNameById,
-        scrub: scope.scrub
+        scrub: scope.scrub,
+        translate
       })
       if (!isUnifiedItemVisibleInScope(item, scope)) {
         return null
@@ -298,11 +305,13 @@ export async function queryUnifiedRunHistory(
       ? encodeUnifiedRunsCursor({ beforeTime: lastItem.occurredAt, beforeId: lastItem.id })
       : null
 
-  return {
+  const response: UnifiedRunsPageResponse = {
     items: pageItems,
     nextCursor,
     todaySummary,
     sourceErrors,
     generatedAt: now
   }
+  response.formattedText = formatUnifiedRunsText(response, translate)
+  return response
 }

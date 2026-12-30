@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS pelago_automation_emergency_stop (
   stopped_by_name TEXT,
   reason TEXT,
   resumed_at INTEGER,
+  replaying_held INTEGER NOT NULL DEFAULT 0,
   updated_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_pelago_del_created_id
@@ -24,6 +25,14 @@ CREATE INDEX IF NOT EXISTS idx_pelago_del_created_id
 
 export function ensureAutomationEmergencyStopMigration(conn: SyncDatabase): void {
   conn.exec(PELAGO_AUTOMATION_EMERGENCY_STOP_SCHEMA)
+  const cols = conn
+    .prepare('PRAGMA table_info(pelago_automation_emergency_stop)')
+    .all() as { name?: string }[]
+  if (!cols.some((col) => col.name === 'replaying_held')) {
+    conn.exec(
+      'ALTER TABLE pelago_automation_emergency_stop ADD COLUMN replaying_held INTEGER NOT NULL DEFAULT 0'
+    )
+  }
 }
 
 export type WriteEmergencyStopRowInput = {
@@ -32,6 +41,7 @@ export type WriteEmergencyStopRowInput = {
   actorBotId?: string | null
   actorName?: string | null
   reason?: string | null
+  replayingHeld?: boolean
 }
 
 function defaultNotStoppedState(now = 0): AutomationEmergencyStopState {
@@ -45,6 +55,7 @@ function defaultNotStoppedState(now = 0): AutomationEmergencyStopState {
     stoppedByName: null,
     reason: null,
     resumedAt: null,
+    replayingHeld: false,
     updatedAt: now
   }
 }
@@ -76,6 +87,7 @@ export function readAutomationEmergencyStopRow(db: SyncDatabase): AutomationEmer
         : null,
     reason: typeof row.reason === 'string' && row.reason.length > 0 ? row.reason : null,
     resumedAt: typeof row.resumed_at === 'number' ? row.resumed_at : null,
+    replayingHeld: !stopped && Number(row.replaying_held) === 1,
     updatedAt: typeof row.updated_at === 'number' ? row.updated_at : 0
   }
 }
@@ -92,12 +104,21 @@ export function writeAutomationEmergencyStopRow(
   const stoppedByBotId = input.stopped ? (input.actorBotId ?? null) : current.stoppedByBotId
   const stoppedByName = input.stopped ? (input.actorName ?? null) : current.stoppedByName
   const reason = input.stopped ? (input.reason?.trim() || null) : current.reason
+  const replayingHeld = input.stopped
+    ? 0
+    : input.replayingHeld !== undefined
+      ? input.replayingHeld
+        ? 1
+        : 0
+      : current.replayingHeld
+        ? 1
+        : 0
 
   db.prepare(
     `INSERT INTO pelago_automation_emergency_stop (
        singleton_id, stopped, stopped_at, stopped_by_kind, stopped_by_bot_id,
-       stopped_by_name, reason, resumed_at, updated_at
-     ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)
+       stopped_by_name, reason, resumed_at, replaying_held, updated_at
+     ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(singleton_id) DO UPDATE SET
        stopped = excluded.stopped,
        stopped_at = excluded.stopped_at,
@@ -106,6 +127,7 @@ export function writeAutomationEmergencyStopRow(
        stopped_by_name = excluded.stopped_by_name,
        reason = excluded.reason,
        resumed_at = excluded.resumed_at,
+       replaying_held = excluded.replaying_held,
        updated_at = excluded.updated_at`
   ).run(
     input.stopped ? 1 : 0,
@@ -115,6 +137,38 @@ export function writeAutomationEmergencyStopRow(
     stoppedByName,
     reason,
     resumedAt,
+    replayingHeld,
+    now
+  )
+  return readAutomationEmergencyStopRow(db)
+}
+
+export function setAutomationEmergencyStopReplayingRow(
+  db: SyncDatabase,
+  replaying: boolean,
+  now = Date.now()
+): AutomationEmergencyStopState {
+  const current = readAutomationEmergencyStopRow(db)
+  if (current.stopped && replaying) {
+    return current
+  }
+  db.prepare(
+    `INSERT INTO pelago_automation_emergency_stop (
+       singleton_id, stopped, stopped_at, stopped_by_kind, stopped_by_bot_id,
+       stopped_by_name, reason, resumed_at, replaying_held, updated_at
+     ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(singleton_id) DO UPDATE SET
+       replaying_held = excluded.replaying_held,
+       updated_at = excluded.updated_at`
+  ).run(
+    current.stopped ? 1 : 0,
+    current.stoppedAt,
+    current.stoppedByKind,
+    current.stoppedByBotId,
+    current.stoppedByName,
+    current.reason,
+    current.resumedAt,
+    replaying ? 1 : 0,
     now
   )
   return readAutomationEmergencyStopRow(db)

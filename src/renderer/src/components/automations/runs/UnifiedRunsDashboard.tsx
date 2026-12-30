@@ -358,18 +358,29 @@ export function UnifiedRunsDashboard({
               className="mb-2 flex items-start gap-2 rounded-md border border-status-warning-border bg-status-warning-background px-3 py-2 text-xs text-status-warning-text"
             >
               <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-              <div className="flex min-w-0 flex-col gap-0.5">
-                <span className="font-medium">
-                  {t(
-                    'automations.unifiedRuns.partialFailureHeading',
-                    'Some run sources could not be loaded (showing available records):'
-                  )}
-                </span>
-                <ul className="flex flex-col gap-0.5">
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <ul className="flex flex-col gap-1">
                   {sourceErrors.map((err, index) => (
-                    <li key={`${err.hostId ?? 'local'}-${err.source}-${index}`}>
-                      {err.hostLabel ? `[${err.hostLabel}] ` : ''}
-                      {unifiedRunKindLabel(err.source, t)}: {err.message}
+                    <li
+                      key={`${err.hostId ?? 'local'}-${err.source}-${index}`}
+                      className="flex flex-col gap-0.5"
+                    >
+                      <span className="font-medium">
+                        {err.hostLabel ? `[${err.hostLabel}] ` : ''}
+                        {t(
+                          'automations.unifiedRuns.sourceLoadFailed',
+                          'Could not load {{source}} records; other records are still shown.',
+                          { source: unifiedRunKindLabel(err.source, t) }
+                        )}
+                      </span>
+                      {err.message ? (
+                        <details className="text-2xs text-muted-foreground">
+                          <summary className="cursor-pointer select-none">
+                            {t('automations.unifiedRuns.sourceLoadFailedDetails', 'Technical details')}
+                          </summary>
+                          <div className="mt-0.5 break-words font-mono">{err.message}</div>
+                        </details>
+                      ) : null}
                     </li>
                   ))}
                 </ul>

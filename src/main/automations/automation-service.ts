@@ -7,14 +7,13 @@ import type {
 } from '../../shared/automations/history/automation-run'
 import type { Automation } from '../../shared/automations/automation-definition'
 import {
-  captureLegacyRunTarget,
   resolveAutomationRunTarget,
   type AutomationRunTargetResult
 } from './ownership/run-target-resolution'
 import type * as Launch from './launch/automation-launch'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
 import { createCoalescingKeyedRunner } from '../../shared/concurrency/coalescing-keyed-runner'
-import { AutomationRunCompletionWatcher } from './observation/run-completion-watcher'
+import type { AutomationRunCompletionWatcher } from './observation/run-completion-watcher'
 import { holdRestartCatchUp, type RestartCatchUp } from './dispatch/automation-restart-catch-up'
 import { createAutomationRunWriter, type AutomationRunWriter } from './run-history/run-writer'
 import { reportAutomationScheduleDrift } from './dispatch/schedule-drift-report'
@@ -26,7 +25,6 @@ import type {
 } from '../../shared/remote-runtime/session-graph/runtime-client-events'
 import type { AutomationRunEvent } from '../../shared/automation-event-triggers'
 import {
-  latestAutomationEvent,
   runForEvent,
   type AutomationOnceEffects,
   type AutomationTriggerRunContext,
@@ -38,9 +36,14 @@ import {
   AutomationServiceLimitsAdapter,
   commitAutomationDispatchResult,
   dispatchAutomationRequest,
-  executeAutomationDuePass,
-  recordRefusedAutomationById
+  recordRefusedAutomationById,
+  runOnceAutomationNowInLane
 } from './automation-service-limits-adapter'
+import {
+  createServiceCompletionWatcher,
+  runGuardedAutomationDuePass,
+  runManualAutomationNow
+} from './automation-service-refusals'
 import {
   buildServiceTriggerRunContext,
   launchAutomationRunInLane
@@ -101,15 +104,9 @@ export class AutomationService {
       opts.watchdog,
       Boolean(opts.terminalObserver)
     )
-    this.completionWatcher = opts.terminalObserver
-      ? new AutomationRunCompletionWatcher({
-          observer: opts.terminalObserver,
-          readRun: (automationId, runId) =>
-            this.store.listAutomationRuns(automationId).find((entry) => entry.id === runId) ?? null,
-          markDispatchResult: (result) => this.markDispatchResult(result),
-          isHostQuitting: opts.isHostQuitting
-        })
-      : null
+    this.completionWatcher = createServiceCompletionWatcher(store, opts, (result) =>
+      this.markDispatchResult(result)
+    )
     this.runTerminalRetention = opts.runTerminalRetention?.(this) ?? null
   }
 
@@ -145,33 +142,32 @@ export class AutomationService {
     this.schedule = null
   }
 
-  async runNow(
-    automationId: string,
-    options?: { allowOverlap?: boolean }
-  ): Promise<AutomationRun> {
+  runNow(automationId: string, options?: { allowOverlap?: boolean }): Promise<AutomationRun> {
     const generation = this.dispatchGeneration
-    const listed = this.store.listAutomations().find((entry) => entry.id === automationId)
-    if (!listed) {
-      throw new Error('Automation not found.')
-    }
-    const automation = captureLegacyRunTarget(this.store, listed, this.allowRemoteHostScheduling)
-    await this.limits.assertManualOverlapAllowed(automation, options?.allowOverlap)
-    const target = this.resolveTarget(automation)
-    const event = latestAutomationEvent(this.store, automation)
-    const run = await this.runs.createRun(automation, Date.now(), 'manual', event)
-    // The saved pending row is the acknowledgement; the lane owns execution behind earlier launches.
-    this.launchInLane(automation, run, target, generation)
-    return run
+    return runManualAutomationNow({
+      store: this.store,
+      runs: this.runs,
+      automationId,
+      allowRemoteHostScheduling: this.allowRemoteHostScheduling,
+      allowOverlap: options?.allowOverlap,
+      assertManualOverlapAllowed: (automation, allowOverlap) =>
+        this.limits.assertManualOverlapAllowed(automation, allowOverlap),
+      resolveTarget: (automation) => this.resolveTarget(automation),
+      launch: (automation, run, target) => this.launchInLane(automation, run, target, generation)
+    })
   }
 
-  async runOnceNow(automationId: string): Promise<AutomationRun | null> {
-    const listed = this.store.listAutomations().find((entry) => entry.id === automationId)
-    if (!listed?.enabled) { return null }
-    const automation = captureLegacyRunTarget(this.store, listed, this.allowRemoteHostScheduling)
-    const target = this.resolveTarget(automation)
-    const run = await this.runs.createRun(automation, Date.now(), 'scheduled')
-    this.launchInLane(automation, run, target, this.dispatchGeneration)
-    return run
+  runOnceNow(automationId: string): Promise<AutomationRun | null> {
+    const generation = this.dispatchGeneration
+    return runOnceAutomationNowInLane({
+      store: this.store,
+      runs: this.runs,
+      automationId,
+      allowRemoteHostScheduling: this.allowRemoteHostScheduling,
+      inLane: (id, op) => this.runInAutomationLane(id, op),
+      resolveTarget: (automation) => this.resolveTarget(automation),
+      launch: (automation, run, target) => this.launchInLane(automation, run, target, generation)
+    })
   }
 
   releaseActiveRunsForBot(botId: string, reason: string): Promise<number> {
@@ -179,7 +175,10 @@ export class AutomationService {
   }
 
   replayDeferredEvents(automationId?: string): Promise<number> {
-    return this.limits.replayDeferredEvents((id, event, gate) => this.runForEvent(id, event, gate), automationId)
+    return this.limits.replayDeferredEvents(
+      (id, event, gate) => this.runForEvent(id, event, gate),
+      automationId
+    )
   }
 
   /** Detached so due runs start together; every failure after createRun settles the row. */
@@ -207,7 +206,12 @@ export class AutomationService {
   }
 
   recordRefusedRun(automationId: string): Promise<void> {
-    return recordRefusedAutomationById({ store: this.store, runs: this.runs, automationId, allowRemoteHostScheduling: this.allowRemoteHostScheduling })
+    return recordRefusedAutomationById({
+      store: this.store,
+      runs: this.runs,
+      automationId,
+      allowRemoteHostScheduling: this.allowRemoteHostScheduling
+    })
   }
 
   async runPrecheck(automationId: string, runId: string): Promise<AutomationPrecheckResult | null> {
@@ -240,23 +244,21 @@ export class AutomationService {
       if (this.availableLauncher()) {
         this.completionWatcher?.markTerminalSurfaceReady()
       }
-      const emergencyStopped = await this.limits.isEmergencyStopped()
-      const catchUp = emergencyStopped ? null : this.restartCatchUp
-      if (!emergencyStopped) {
-        this.restartCatchUp = null
-      }
-      await executeAutomationDuePass({
+      await runGuardedAutomationDuePass({
         store: this.store,
         allowRemoteHostScheduling: this.allowRemoteHostScheduling,
-        catchUp,
+        isEmergencyStopped: () => this.limits.isEmergencyStopped(),
+        takeRestartCatchUp: () => {
+          const pending = this.restartCatchUp
+          this.restartCatchUp = null
+          return pending
+        },
         ctx: this.triggerRunContext(this.wakeGate.takeDelayMs(now, this.tickMs)),
         now,
         isActive: () => !this.stopped && generation === this.dispatchGeneration,
-        alert: (automation) => this.onRunNotLaunched?.(automation)
+        alert: (automation) => this.onRunNotLaunched?.(automation),
+        replayDeferredEvents: () => this.replayDeferredEvents()
       })
-      if (!emergencyStopped && !this.stopped && generation === this.dispatchGeneration) {
-        await this.replayDeferredEvents().catch(() => 0)
-      }
     }).catch((error: unknown) => console.error('[automations] scheduler pass failed', error))
   }
 

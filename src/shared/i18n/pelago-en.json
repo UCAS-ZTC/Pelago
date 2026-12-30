@@ -321,7 +321,8 @@
         "allRules": "All rules",
         "taskGone": "That scheduled task is no longer here. Choose another one in the rule.",
         "workflowGone": "That workflow is no longer here. Choose another one in the rule.",
-        "noChart": "That card has no chart yet. Ask an employee to add one, or choose another card in the rule."
+        "noChart": "That card has no chart yet. Ask an employee to add one, or choose another card in the rule.",
+        "emergencyStop": "Skipped because all automatic runs were stopped."
       },
       "lastError": "Last time it failed: {{reason}}",
       "target": {
@@ -8169,7 +8170,17 @@
       "resumedCatchUpToast": "Automatic runs resumed. Catching up {{count}} held items one by one.",
       "resumedCatchUpToast_one": "Automatic runs resumed. Catching up {{count}} held item one by one.",
       "resumedToast": "Automatic runs have resumed.",
-      "resumeFailed": "Could not resume automatic runs."
+      "resumeFailed": "Could not resume automatic runs.",
+      "resumeNeedsHeldChoice": "{{count}} held events or one-time reminders are waiting ({{events}} events, {{once}} one-time reminders): {{list}}. Nothing was resumed yet — choose sequential (catch up one by one) or discard (skip them).",
+      "pendingHeldBanner": "{{count}} held events or reminders have not been caught up yet.",
+      "pendingHeldBanner_one": "{{count}} held event or reminder has not been caught up yet.",
+      "proposalCatchUpHeld": "Catch up {{count}} held items one by one",
+      "proposalSkipHeld": "Skip {{count}} held items",
+      "proposalEffectStopKeepRunning": "Stops all new scheduled tasks, event triggers, and automatic workflows. Automatic runs already in progress will finish.",
+      "proposalEffectStopAll": "Stops all scheduled tasks, event triggers, and automatic workflows, and stops automatic runs currently in progress.",
+      "proposalEffectResumeCatchUp": "Resumes automatic runs and catches up {{count}} held items one by one. Repeating schedules will not catch up missed runs.",
+      "proposalEffectResumeDiscard": "Resumes automatic runs and skips {{count}} held items. Repeating schedules will not catch up missed runs.",
+      "proposalEffectResumePlain": "Resumes automatic runs. Repeating schedules will wait for their next normal time and will not catch up missed runs."
     },
     "unifiedRuns": {
       "kind": {
@@ -8185,22 +8196,26 @@
         "failed": "Failed",
         "running": "Running",
         "unspecified": "Not reported",
-        "trial": "Trial run"
+        "trial": "Trial run",
+        "stopped": "Stopped",
+        "skipped": "Did not run",
+        "waitingHandle": "Waiting on {{name}}",
+        "waitingReview": "Waiting on {{name}} to review"
       },
       "durationUnknown": "—",
       "costUnknown": "Unknown",
       "moreDeliverables": "+{{count}}",
       "col": {
-        "what": "What",
-        "who": "Who",
-        "when": "When",
+        "what": "Item",
+        "who": "Employee",
+        "when": "Started",
         "duration": "Duration",
         "outcome": "Outcome",
         "cost": "Cost",
-        "deliverables": "Delivered"
+        "deliverables": "Files"
       },
-      "someSourcesFailedTitle": "Could not load all run sources",
-      "someSourcesFailedBody": "Check the notice above to see which source failed to load.",
+      "someSourcesFailedTitle": "Some run records could not be loaded",
+      "someSourcesFailedBody": "Check the notice above to see which records could not be loaded.",
       "noMatchingRuns": "No matching runs",
       "noMatchingRunsHint": "Try clearing a filter or broadening the time range.",
       "emptyDescription": "Scheduled tasks, event triggers, workflows, and delegated tasks appear here as they run.",
@@ -8230,7 +8245,16 @@
       "summaryNeedsYou": "Needs you {{count}}",
       "summaryFailed": "Failed {{count}}",
       "summaryRunning": "Running {{count}}",
-      "partialFailureHeading": "Some run sources could not be loaded (showing available records):"
+      "partialFailureHeading": "Some run records could not be loaded (other records are still shown):",
+      "pausedReason": {
+        "gateEscalated": "A check did not pass and needs your decision.",
+        "humanApproval": "Waiting for your approval.",
+        "ownerPaused": "Paused by you.",
+        "interrupted": "Interrupted before finishing.",
+        "default": "Waiting for your decision."
+      },
+      "sourceLoadFailed": "Could not load {{source}} records; other records are still shown.",
+      "sourceLoadFailedDetails": "Technical details"
     }
   },
   "taskProviders": {

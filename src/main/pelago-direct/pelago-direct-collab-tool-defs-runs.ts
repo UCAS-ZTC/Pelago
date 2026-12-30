@@ -61,7 +61,8 @@ export const PELAGO_DIRECT_RUNS_TOOLS: readonly ModelFabricIrTool[] = [
         },
         outcomes: {
           type: 'array',
-          description: 'Optional filter: any of done, nothing_to_do, needs_owner, failed, running, unspecified, trial.',
+          description:
+            'Optional filter: any of done, nothing_to_do, needs_owner, failed, running, stopped, skipped, unspecified, trial.',
           items: { type: 'string', enum: [...UNIFIED_RUN_OUTCOMES] }
         },
         time_range: {

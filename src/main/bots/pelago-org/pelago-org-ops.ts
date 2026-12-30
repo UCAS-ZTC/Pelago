@@ -77,6 +77,7 @@ export const PELAGO_ORG_OPS = [
   'markDeferredAutomationEventReplayed',
   'readAutomationEmergencyStop',
   'writeAutomationEmergencyStop',
+  'setAutomationEmergencyStopReplaying',
   'listPendingDeferredEventsByReasonPrefix',
   'markDeferredEventsReplayedByIds'
 ] as const satisfies readonly (keyof PelagoOrgStore)[]

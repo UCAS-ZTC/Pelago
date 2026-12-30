@@ -30,11 +30,6 @@ import {
   takeExplicitReturnFromCache
 } from './ztc-event-deferred-replay'
 import type { ZtcEventActionExecutorDeps } from './ztc-event-route-runner'
-import type {
-  ZtcEventDispatchesKeysetFilter,
-  ZtcEventDispatchWithContext,
-  ZtcWakeBotSessionDispatch
-} from './ztc-events-dispatch-keyset'
 import type { ZtcEventsRemote } from './ztc-events-ops'
 import type { ZtcEventRuleUpsertInput } from './ztc-events-store'
 
@@ -194,13 +189,11 @@ export class ZtcEventEngine {
     return this.deps.store().getTrace(correlationId)
   }
 
-  listDispatchesKeyset(filter?: ZtcEventDispatchesKeysetFilter): Promise<ZtcEventDispatchWithContext[]> {
-    return this.deps.store().listDispatchesKeyset(filter)
-  }
-  listWakeBotNewChatDispatches(botId: string, limit?: number): Promise<ZtcWakeBotSessionDispatch[]> {
-    return this.deps.store().listWakeBotNewChatDispatches(botId, limit)
-  }
-  listEventPage(filter?: { type?: string; correlationId?: string; limit?: number }): Promise<{ events: ZtcEventEnvelope[]; total: number }> {
+  listEventPage(filter?: {
+    type?: string
+    correlationId?: string
+    limit?: number
+  }): Promise<{ events: ZtcEventEnvelope[]; total: number }> {
     return this.deps.store().listEventPage(filter)
   }
 

@@ -9,6 +9,8 @@ export const UNIFIED_RUN_OUTCOMES = [
   'needs_owner',
   'failed',
   'running',
+  'stopped',
+  'skipped',
   'unspecified',
   'trial'
 ] as const
@@ -64,6 +66,12 @@ export type UnifiedRunOpenTarget =
       sessionId?: string
     }
 
+export type UnifiedRunWaitingFor = {
+  kind: 'handle' | 'review'
+  botId: string
+  botName: string
+}
+
 export type UnifiedRunItem = {
   /** Globally unique stable sort key (`auto:<id>`, `evt:<id>`, `pipe:<id>`, `del:<id>`). */
   id: string
@@ -78,10 +86,15 @@ export type UnifiedRunItem = {
   /** Duration in ms when measurable, null otherwise. */
   durationMs: number | null
   outcome: UnifiedRunOutcome
+  /** Set on manager-issued delegations awaiting that manager's attention or review (not the owner's). */
+  waitingFor?: UnifiedRunWaitingFor
   /** Short plain-language summary, needs note, or error (scrubbed for non-owners). */
   summary?: string | null
   needsText?: string | null
   errorText?: string | null
+  /** Optional structured automation failure code/params so renderer UI can re-localize via automationRunErrorText. */
+  errorCode?: string
+  errorParams?: Record<string, string | number>
   isTrial?: boolean
   cost: UnifiedRunCost
   deliverables: UnifiedRunDeliverable[]
@@ -114,6 +127,8 @@ export type UnifiedRunsPageResponse = {
   nextCursor: string | null
   todaySummary: UnifiedRunTodaySummary
   sourceErrors: UnifiedRunSourceError[]
+  /** Plain-language summary rendered on the host in the owner's UI language for CLI and native tools. */
+  formattedText?: string
   generatedAt: number
 }
 
@@ -167,6 +182,10 @@ export function addItemToUnifiedTodaySummary(
   summary: UnifiedRunTodaySummary,
   outcome: UnifiedRunOutcome
 ): void {
+  // Runs that never started (`skipped`) are excluded from "runs today".
+  if (outcome === 'skipped') {
+    return
+  }
   summary.total += 1
   if (outcome === 'done') {
     summary.done += 1

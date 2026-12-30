@@ -2888,7 +2888,8 @@
         "allRules": "全部规则",
         "taskGone": "那个定时任务已经不在了。请在规则里换一个。",
         "workflowGone": "那个工作流程已经不在了。请在规则里换一个。",
-        "noChart": "那张卡片上还没有图表。请让员工加一个图表，或在规则里换一张卡片。"
+        "noChart": "那张卡片上还没有图表。请让员工加一个图表，或在规则里换一张卡片。",
+        "emergencyStop": "因为全部自动运行已停下，这次没跑。"
       },
       "lastError": "上次没有成功：{{reason}}",
       "target": {
@@ -11756,7 +11757,7 @@
       "guardStateUnavailable": "暂时无法读取这项任务的暂停状态，已跳过这次运行，稍后会重试。",
       "costLedgerUnavailable": "暂时无法读取今天的费用账本，为避免超支已跳过这次运行，稍后会重试。",
       "emergencyStop": "因为已停下全部自动运行，这次运行已暂停。",
-      "emergencyStopUnreadable": "暂时无法读取停机状态，为安全起见 Pelago 已暂停这次自动运行。"
+      "emergencyStopUnreadable": "暂时无法读取是否已停下，为安全起见 Pelago 已暂停这次自动运行。"
     },
     "outcome": {
       "achieved": "员工称已办成",
@@ -11821,21 +11822,21 @@
       "alsoStopRunningLabel": "同时停掉正在运行的自动任务",
       "stopConfirmAction": "确认全部停下",
       "resumeDialogTitle": "要恢复自动运行吗？",
-      "resumeDialogBody": "每个任务都会恢复到停机前各自的开/关状态。重复定时任务会等下一次正常时间再跑，不会补跑停机期间错过的次数。",
-      "heldCountSummary": "停机期间暂存了 {{count}} 条待处理项（{{events}} 条事件，{{once}} 条一次性提醒）。",
-      "heldCountSummary_one": "停机期间暂存了 {{count}} 条待处理项（{{events}} 条事件，{{once}} 条一次性提醒）。",
+      "resumeDialogBody": "每个任务都会恢复到停下前各自的开/关状态。重复定时任务会等下一次正常时间再跑，不会补跑停下期间错过的次数。",
+      "heldCountSummary": "停下期间留存了 {{count}} 件待处理事项（{{events}} 件事件，{{once}} 件一次性提醒）。",
+      "heldCountSummary_one": "停下期间留存了 {{count}} 件待处理事项（{{events}} 件事件，{{once}} 件一次性提醒）。",
       "heldChoiceHint": "请选择是逐条补跑，还是全部跳过。",
       "heldMoreCount": "还有 {{count}} 条",
       "resumeSkipHeld": "跳过这些",
       "resumeCatchUp": "逐条补跑",
-      "replayingBanner": "正在逐条补跑停机期间暂存的事件和提醒（还剩 {{count}} 条）…",
-      "unreadableBannerTitle": "停机状态读取失败，已按已停机处理",
+      "replayingBanner": "正在逐条补做停下期间留存的事件和提醒（还剩 {{count}} 件）…",
+      "unreadableBannerTitle": "没读出来自动运行是不是停着，已按全部停下处理",
       "unreadableBannerFallback": "为安全起见，在状态恢复可读之前 Pelago 不会启动任何自动任务。",
       "stoppedBannerTitleWithTime": "已于 {{time}} 停止全部自动运行",
       "stoppedBannerTitle": "已停止全部自动运行",
-      "stoppedBannerHeldNote": "停机期间已暂存 {{count}} 条事件或提醒，恢复运行时由你决定逐条补跑还是跳过。",
-      "stoppedBannerHeldNote_one": "停机期间已暂存 {{count}} 条事件或提醒，恢复运行时由你决定逐条补跑还是跳过。",
-      "stoppedBannerBy": "由 {{name}} 触发停机。",
+      "stoppedBannerHeldNote": "停下期间留存了 {{count}} 件事件或提醒，恢复时由你决定逐条补做还是放弃。",
+      "stoppedBannerHeldNote_one": "停下期间留存了 {{count}} 件事件或提醒，恢复时由你决定逐条补做还是放弃。",
+      "stoppedBannerBy": "由 {{name}} 停下。",
       "stoppedBannerNote": "你自己的聊天和当面交办的任务不受影响。",
       "stoppedReasonLine": "原因：{{reason}}",
       "stoppedToast": "已停止全部自动运行。",
@@ -11843,7 +11844,17 @@
       "resumedCatchUpToast": "已恢复自动运行，正在逐条补跑 {{count}} 条暂存项。",
       "resumedCatchUpToast_one": "已恢复自动运行，正在逐条补跑 {{count}} 条暂存项。",
       "resumedToast": "已恢复自动运行。",
-      "resumeFailed": "无法恢复自动运行。"
+      "resumeFailed": "无法恢复自动运行。",
+      "resumeNeedsHeldChoice": "停下期间留存了 {{count}} 件事件或一次性提醒（{{events}} 件事件，{{once}} 件一次性提醒）：{{list}}。尚未恢复——请选择 sequential（逐条补做）或 discard（放弃）。",
+      "pendingHeldBanner": "还有 {{count}} 件停下期间留存的事件或提醒没补做。",
+      "pendingHeldBanner_one": "还有 {{count}} 件停下期间留存的事件或提醒没补做。",
+      "proposalCatchUpHeld": "逐条补做 {{count}} 件留存事项",
+      "proposalSkipHeld": "放弃 {{count}} 件留存事项",
+      "proposalEffectStopKeepRunning": "停下之后所有定时任务、事件触发和自动工作流的自动启动。已经在跑的会继续做完。",
+      "proposalEffectStopAll": "停下所有定时任务、事件触发和自动工作流，并同时停掉正在跑的自动任务。",
+      "proposalEffectResumeCatchUp": "恢复自动运行，并逐条补做停下期间留存的 {{count}} 件事项。重复定时任务不会补跑错过的次数。",
+      "proposalEffectResumeDiscard": "恢复自动运行，并放弃停下期间留存的 {{count}} 件事项。重复定时任务不会补跑错过的次数。",
+      "proposalEffectResumePlain": "恢复自动运行。重复定时任务会等下一次正常时间再跑，不会补跑错过的次数。"
     },
     "unifiedRuns": {
       "kind": {
@@ -11859,22 +11870,26 @@
         "failed": "失败",
         "running": "正在做",
         "unspecified": "没说明",
-        "trial": "试跑"
+        "trial": "试跑",
+        "stopped": "已停止",
+        "skipped": "没跑",
+        "waitingHandle": "等 {{name}} 处理",
+        "waitingReview": "等 {{name}} 验收"
       },
       "durationUnknown": "—",
       "costUnknown": "未知",
       "moreDeliverables": "+{{count}}",
       "col": {
-        "what": "干了什么",
-        "who": "谁干的",
-        "when": "什么时候",
-        "duration": "跑了多久",
+        "what": "事项",
+        "who": "员工",
+        "when": "开始时间",
+        "duration": "用时",
         "outcome": "结果",
-        "cost": "花了多少钱",
-        "deliverables": "交了什么文件"
+        "cost": "费用",
+        "deliverables": "文件"
       },
-      "someSourcesFailedTitle": "部分运行记录来源读取失败",
-      "someSourcesFailedBody": "请查看上方提示以了解具体哪个来源没读出来。",
+      "someSourcesFailedTitle": "部分运行记录没读出来",
+      "someSourcesFailedBody": "看上面的提示就知道是哪类记录没读出来。",
       "noMatchingRuns": "没有符合条件的运行记录",
       "noMatchingRunsHint": "试试清除筛选条件或放宽时间范围。",
       "emptyDescription": "定时任务、事件触发、工作流和交办任务运行后都会按时间汇聚在这里。",
@@ -11904,7 +11919,16 @@
       "summaryNeedsYou": "需要你处理 {{count}}",
       "summaryFailed": "失败 {{count}}",
       "summaryRunning": "正在做 {{count}}",
-      "partialFailureHeading": "部分来源未能读取（其余记录仍正常显示）："
+      "partialFailureHeading": "部分记录没读出来，其余照常显示：",
+      "pausedReason": {
+        "gateEscalated": "检查未通过，需要你决定。",
+        "humanApproval": "等待你批准。",
+        "ownerPaused": "已由你暂停。",
+        "interrupted": "还没做完就中断了。",
+        "default": "等待你决定。"
+      },
+      "sourceLoadFailed": "{{source}}的记录没读出来，其余照常显示。",
+      "sourceLoadFailedDetails": "查看详情"
     }
   },
   "taskProviders": {

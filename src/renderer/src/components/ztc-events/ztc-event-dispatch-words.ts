@@ -8,6 +8,11 @@ type Words = (match: RegExpExecArray, t: Translate) => string
 
 const SUMMARIES: readonly (readonly [RegExp, Words])[] = [
   [
+    /^emergency_stop$/,
+    (_match, t) =>
+      t('ztc.events.did.emergencyStop', 'Skipped because all automatic runs were stopped.')
+  ],
+  [
     /^own_failure$/,
     (_match, t) =>
       t('ztc.events.did.ownFailure', 'This employee had the problem, so they were not asked to look into it.')

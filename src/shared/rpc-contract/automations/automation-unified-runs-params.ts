@@ -13,7 +13,7 @@ export const AutomationUnifiedRunsListParams = lazyZodSchema(() =>
   z.strictObject({
     kinds: z.array(z.enum(UNIFIED_RUN_KINDS)).max(4).optional(),
     botId: z.string().trim().min(1).max(128).optional(),
-    outcomes: z.array(z.enum(UNIFIED_RUN_OUTCOMES)).max(7).optional(),
+    outcomes: z.array(z.enum(UNIFIED_RUN_OUTCOMES)).max(UNIFIED_RUN_OUTCOMES.length).optional(),
     timeRange: z.enum(UNIFIED_RUN_TIME_RANGES).optional(),
     sinceMs: z.number().int().min(0).optional(),
     untilMs: z.number().int().min(0).optional(),

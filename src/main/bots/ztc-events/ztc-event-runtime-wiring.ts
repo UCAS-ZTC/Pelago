@@ -19,8 +19,6 @@ import { resolvePipelineSessionTurnError } from '../pelago-pipelines/pelago-pipe
 import { isPipelinePrivilegedForEvent } from './ztc-event-bot-emit-guard'
 import { wakeBotFromZtcEvent } from './ztc-event-bot-wake'
 import { runEventPipelineRoute, runSandboxedEventCommand } from './ztc-event-command-runner'
-import { refreshShippedRulesOnStartup } from './ztc-event-default-triage'
-import { reconcileModelSubrunsOnStartup } from '../pelago-model-routing/pelago-model-subrun-wake'
 import { ZtcEventEngine } from './ztc-event-engine'
 import {
   buildAutomationFinishedEvent,
@@ -38,7 +36,8 @@ import type {
 import {
   buildWorkerFinishedEventInput,
   checkZtcEventsStoreExistsStrict,
-  deferEmergencyStopZtcRuleEvent
+  deferEmergencyStopZtcRuleEvent,
+  startZtcEventsBackgroundServices
 } from './ztc-event-deferred-replay'
 import { isRuntimeEmergencyStopped } from '../../automations/emergency-stop/automation-emergency-stop-gate'
 import { ztcEventsStoreFile, type ZtcEventsRemote } from './ztc-events-ops'
@@ -129,11 +128,11 @@ export class ZtcEventsHost {
   }
 
   async listDispatchesKeyset(filter?: ZtcEventDispatchesKeysetFilter): Promise<ZtcEventDispatchWithContext[]> {
-    return (await this.hasActiveStoreStrict()) ? this.engine.listDispatchesKeyset(filter) : []
+    return (await this.hasActiveStoreStrict()) ? this.store().listDispatchesKeyset(filter) : []
   }
 
   async listWakeBotNewChatDispatches(botId: string, limit?: number): Promise<ZtcWakeBotSessionDispatch[]> {
-    return (await this.hasActiveStoreStrict()) ? this.engine.listWakeBotNewChatDispatches(botId, limit) : []
+    return (await this.hasActiveStoreStrict()) ? this.store().listWakeBotNewChatDispatches(botId, limit) : []
   }
 
   /**
@@ -178,15 +177,12 @@ export class ZtcEventsHost {
   }
 
   startWebhookIfEnabled(): void {
-    if (this.disposed) { return }
-    void refreshShippedRulesOnStartup(this.engine, () => this.hasActiveStore(), () => this.deps.runtime().bots.list())
-    void this.deps.runtime().pelagoOrg.reconcileOnStartup()
-    void this.deps.runtime().pelagoPipelines.start()
-    void reconcileModelSubrunsOnStartup(this.deps.runtime()).catch((error: unknown) => {
-      console.warn('[pelago-models] startup subrun recovery failed', error)
-    })
-    void this.webhook.startIfEnabled().catch((error: unknown) => {
-      console.warn('[ztc-events] failed to auto-start local webhook listener', error)
+    startZtcEventsBackgroundServices({
+      runtime: this.deps.runtime(),
+      engine: this.engine,
+      hasActiveStore: () => this.hasActiveStore(),
+      webhook: this.webhook,
+      isDisposed: () => this.disposed
     })
   }
 

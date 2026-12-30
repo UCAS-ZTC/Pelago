@@ -212,7 +212,11 @@ const COPY: Record<
   guardStateUnavailable: (_params, t) =>
     t('automations.runFailures.guardStateUnavailable', EN.guardStateUnavailable),
   costLedgerUnavailable: (_params, t) =>
-    t('automations.runFailures.costLedgerUnavailable', EN.costLedgerUnavailable)
+    t('automations.runFailures.costLedgerUnavailable', EN.costLedgerUnavailable),
+  emergencyStop: (_params, t) =>
+    t('automations.runFailures.emergencyStop', EN.emergencyStop),
+  emergencyStopUnreadable: (_params, t) =>
+    t('automations.runFailures.emergencyStopUnreadable', EN.emergencyStopUnreadable)
 }
 
 /** A launch step's limit; without it the caller shows the stored English `error`. */
