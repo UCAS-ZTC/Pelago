@@ -10,7 +10,7 @@ import {
   resolvePictureTarget,
   type EditablePicture
 } from './pelago-docx-picture-locate'
-import { upsertTagAttr } from './pelago-docx-xml-mutate'
+import { removeTagAttr, upsertTagAttr } from './pelago-docx-xml-mutate'
 import {
   applySpanEdits,
   findDirectChildSpans,
@@ -164,7 +164,7 @@ export function applyDocxPictureChange(
         `Change #${changeNumber} (picture): picture #${pic.index} has no image blip to replace.`
       )
     }
-    const blipTag = upsertTagAttr(xml.slice(blip.start, blip.openEnd), 'r:embed', newRelId)
+    const blipTag = upsertTagAttr(removeTagAttr(xml.slice(blip.start, blip.openEnd), 'r:link'), 'r:embed', newRelId)
     const replaceEdits: XmlTextEdit[] = [{ start: blip.start, end: blip.openEnd, replacement: blipTag }]
     for (const pr of findElementSpans(xml, new Set(['docPr', 'cNvPr']), {
       rangeStart: pic.span.openEnd,

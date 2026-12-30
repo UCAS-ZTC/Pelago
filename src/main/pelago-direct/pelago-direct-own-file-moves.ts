@@ -34,11 +34,13 @@ export type OwnFileMoveScope = DirectReadScope & {
 
 const IDENTITY_FILE_NAMES = new Set(['soul.md', 'agents.md', 'claude.md', 'bot.json'])
 const EXECUTABLE_OR_SCRIPT_EXTS = new Set([
-  '.ps1', '.psm1', '.psd1', '.bat', '.cmd', '.com', '.exe', '.msi', '.msp', '.scr', '.pif',
+  '.ps1', '.psm1', '.psd1', '.ps1xml', '.psc1', '.cdxml', '.bat', '.cmd', '.com', '.exe', '.msi', '.msp', '.scr', '.pif',
+  '.cpl', '.msc', '.chm', '.scf', '.ocx', '.sys', '.drv', '.jnlp', '.gadget', '.application', '.appref-ms',
+  '.settingcontent-ms', '.library-ms', '.searchconnector-ms',
   '.sh', '.bash', '.zsh', '.csh', '.ksh', '.fish',
   '.js', '.mjs', '.cjs', '.jsx', '.ts', '.mts', '.cts', '.tsx',
-  '.py', '.pyw', '.rb', '.pl', '.php', '.lua',
-  '.vbs', '.vbe', '.wsf', '.wsh', '.hta', '.jse',
+  '.py', '.pyw', '.pth', '.pyz', '.pyzw', '.rb', '.pl', '.php', '.lua',
+  '.vb', '.vbs', '.vbe', '.wsf', '.wsh', '.hta', '.jse',
   '.lnk', '.url', '.desktop', '.command', '.app', '.dll', '.so', '.dylib', '.jar', '.reg', '.inf'
 ])
 

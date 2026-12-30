@@ -126,6 +126,7 @@ export function extractPelagoCommandFilePaths(
     const isFileFlag = flag === '--file'
     const isFromFlag = flag === '--from' && FILE_FROM_COMMANDS.has(key)
     const isChangesFlag = flag === '--changes' && key === 'bot doc edit'
+    const isSourcesFlag = flag === '--sources' && key === 'bot doc check'
     const isSaveToFlag = flag === '--save-to' || (flag === '--save-as' && key === 'bot doc edit')
     const isPictureFlag = flag === '--out' && key === 'bot browser screenshot'
     const isUploadFlag = flag === '--upload'
@@ -136,6 +137,7 @@ export function extractPelagoCommandFilePaths(
       !isFileFlag &&
       !isFromFlag &&
       !isChangesFlag &&
+      !isSourcesFlag &&
       !isSaveToFlag &&
       !isPictureFlag &&
       !isUploadFlag &&
@@ -151,7 +153,10 @@ export function extractPelagoCommandFilePaths(
       continue
     }
     const pathValue = value ?? ''
-    if (
+    if (isSourcesFlag) {
+      const items = pathValue.split(',').map((item) => item.trim())
+      readOnlySourcePaths.push(...(items.length > 0 ? items : ['']))
+    } else if (
       (isFileFlag && (key === 'bot doc write' || (key === 'bot doc edit' && !hasSaveAsFlag))) ||
       isSaveToFlag ||
       isPictureFlag ||

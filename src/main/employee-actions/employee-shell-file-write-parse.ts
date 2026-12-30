@@ -4,6 +4,8 @@
 // Single-quoted delimiters never perform shell expansion; any unsafe flag, variable, pipe, or glob returns null.
 
 export type ParsedShellFileWrite = {
+  /** Shell syntax matched for this single-quoted write. */
+  style: 'powershell' | 'posix'
   /** Target path as written in the shell command (unquoted). */
   path: string
   /** Optional commands following the file write, to be judged separately under normal shell rules. */
@@ -172,7 +174,7 @@ function parsePowerShellHereStringWrite(raw: string): ParsedShellFileWrite | nul
   const split = splitStatementAndRest(afterClose.slice(pipeMatch[0].length))
   const target = split ? parseSetContentTarget(split.head) : null
   return target
-    ? { path: target, ...(split?.restCommand ? { restCommand: split.restCommand } : {}) }
+    ? { style: 'powershell', path: target, ...(split?.restCommand ? { restCommand: split.restCommand } : {}) }
     : null
 }
 
@@ -255,7 +257,7 @@ function parsePosixHeredocWrite(raw: string): ParsedShellFileWrite | null {
   const afterLines = lines.slice(closeLineIdx + 1).join('\n').trim()
   const restParts = [parsed.inlineRest, afterLines].filter((part): part is string => Boolean(part))
   const restCommand = restParts.length > 0 ? restParts.join('\n') : undefined
-  return { path: parsed.path, ...(restCommand ? { restCommand } : {}) }
+  return { style: 'posix', path: parsed.path, ...(restCommand ? { restCommand } : {}) }
 }
 
 /** Parses either a PowerShell `@'...'@ | Set-Content` or POSIX `cat > file <<'DELIM' ... DELIM` write. */

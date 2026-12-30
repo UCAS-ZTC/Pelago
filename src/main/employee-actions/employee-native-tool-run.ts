@@ -2,7 +2,8 @@
 // `pelago bot doc write`, ... The call goes through the very dispatcher Pelago Direct uses, so permission, sheet,
 // checks and record are the same by construction.
 import { randomUUID } from 'node:crypto'
-import { readFile, stat } from 'node:fs/promises'
+import { constants as fsConstants } from 'node:fs'
+import { lstat, open, realpath } from 'node:fs/promises'
 import type { AgentChatPermissionChoice } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import type { Bot } from '../../shared/bot-types'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
@@ -10,9 +11,14 @@ import type {
   PelagoEmployeeTool,
   PelagoEmployeeToolRunResult
 } from '../../shared/ztc-bots/pelago-employee-tool-contract'
-import { resolveSandboxedReadPath } from '../pelago-direct/pelago-direct-path-sandbox'
+import {
+  FileTooLargeError,
+  readLocalFileBounded
+} from '../filesystem/local-file-io/local-regular-file-read'
+import { PathSandboxError, resolveSandboxedReadPath } from '../pelago-direct/pelago-direct-path-sandbox'
 import { dispatchDirectToolCall } from '../pelago-direct/pelago-direct-tool-dispatch'
 import type { DirectToolDispatchContext } from '../pelago-direct/pelago-direct-tool-dispatch-helpers'
+import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { approvalNoticeWriter } from './employee-action-runtime'
 import {
   employeeOfSession,
@@ -97,13 +103,52 @@ export function argsFromFile(tool: PelagoEmployeeTool, text: string): Record<str
   }
 }
 
-/** Reads the file as the employee may read files, never as whoever runs the command. */
+/** Reads the file as the employee may read files with O_NOFOLLOW + bounded fd read, never following symlinks. */
 async function readFrom(path: string, ctx: DirectToolDispatchContext): Promise<string> {
   const { targetPath } = await resolveSandboxedReadPath(ctx.launchDirectory, path, ctx)
-  if ((await stat(targetPath)).size > MAX_FROM_BYTES) {
-    throw new Error('The file given with --from is over 4 MB.')
+  const fsTarget = windowsFsPath(targetPath)
+  const isWin = process.platform === 'win32'
+  let preStat: Awaited<ReturnType<typeof lstat>> | null = null
+  let preReal: string | null = null
+  if (isWin) {
+    preStat = await lstat(fsTarget, { bigint: true })
+    if (preStat.isSymbolicLink() || !preStat.isFile()) {
+      throw new PathSandboxError(`Refusing to read non-regular or linked file "${path}".`)
+    }
+    preReal = await realpath(fsTarget)
   }
-  return readFile(targetPath, 'utf8')
+  let flags = fsConstants.O_RDONLY
+  if (typeof fsConstants.O_NONBLOCK === 'number') { flags |= fsConstants.O_NONBLOCK }
+  if (typeof fsConstants.O_NOFOLLOW === 'number') { flags |= fsConstants.O_NOFOLLOW }
+  const handle = await open(fsTarget, flags)
+  try {
+    const info = await handle.stat({ bigint: true })
+    if (!info.isFile()) {
+      throw new PathSandboxError(`Path "${path}" is not a regular file.`)
+    }
+    if (isWin && preStat && preReal !== null) {
+      const postReal = await realpath(fsTarget).catch(() => null)
+      if (
+        info.dev !== preStat.dev ||
+        info.ino !== preStat.ino ||
+        !postReal ||
+        postReal.replace(/^\\\\\?\\/, '').toLowerCase() !== preReal.replace(/^\\\\\?\\/, '').toLowerCase()
+      ) {
+        throw new PathSandboxError(`Refusing read: "${path}" changed during open.`)
+      }
+    }
+    if (info.size > BigInt(MAX_FROM_BYTES)) {
+      throw new Error('The file given with --from is over 4 MB.')
+    }
+    return (await readLocalFileBounded(handle, MAX_FROM_BYTES, Number(info.size))).toString('utf8')
+  } catch (error) {
+    if (error instanceof FileTooLargeError) {
+      throw new Error('The file given with --from is over 4 MB.')
+    }
+    throw error
+  } finally {
+    await handle.close()
+  }
 }
 
 /** Saved-password calls and ask-mode mutating browser actions ask in chat when company policy is autonomous;

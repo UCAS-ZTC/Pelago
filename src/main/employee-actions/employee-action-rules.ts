@@ -14,14 +14,16 @@ import {
   isRewritableOwnCliRead,
   OWN_CLI_READ_REWRITE_REASON
 } from '../pelago-direct/pelago-direct-own-cli-read'
+import { countingReason } from '../pelago-direct/pelago-direct-count-command'
 import { ownFileMove } from '../pelago-direct/pelago-direct-own-file-moves'
 import { ownFilesOfPatternDelete } from '../pelago-direct/pelago-direct-own-pattern-delete'
-import { nodeSumRedirectReason } from '../pelago-direct/pelago-direct-pure-calculation'
+import { isPureCalculation, nodeSumRedirectReason } from '../pelago-direct/pelago-direct-pure-calculation'
 import { formatAllowedFoldersRefusal } from '../pelago-direct/pelago-direct-path-refusal'
 import type { DirectReadScope } from '../pelago-direct/pelago-direct-plain-read'
 import type { PelagoDirectPermissionMode } from '../pelago-direct/pelago-direct-tool-definitions'
 import { classifyDirectToolPolicy } from '../pelago-direct/pelago-direct-tool-policy'
 import type { EmployeeAction } from './employee-action'
+import { mcpMetaForEmployeeTool } from './employee-action-mcp-meta'
 import { resolveOwnShellFileWrite } from './employee-shell-file-write'
 import {
   deletedOwnFiles,
@@ -42,6 +44,7 @@ export type EmployeeActionScope = DirectReadScope & {
   webAccessPolicy?: PelagoWebAccessPolicy
   secrets?: readonly string[]
   platform?: NodeJS.Platform
+  extraShadowNames?: readonly string[]
   /** The engine and its start, so that an approval of a tool ends when the engine starts again. */
   engine: string
   generation: string
@@ -69,30 +72,6 @@ export type EmployeeActionVerdict =
   | { answer: 'ask-in-chat'; call?: EmployeeToolCall }
   /** Nothing the rules can judge; the owner sees the request as it came. */
   | { answer: 'ask-as-is'; label: string; detail: string; command?: string }
-
-/** Names that take something away: such a tool is asked about each time. */
-const DESTRUCTIVE_TOOL_RE = /(?:^|[_.\-\s])(?:delete|remove|drop|purge|wipe|destroy|erase|cancel|revoke|truncate)/i
-
-function mcpMetaOf(
-  action: Extract<EmployeeAction, { kind: 'tool' }>,
-  scope: EmployeeActionScope
-): PelagoDirectMcpToolMeta {
-  const name = `mcp__${action.server}__${action.tool}`
-  if (action.installed) {
-    return { ...action.installed, qualifiedName: name }
-  }
-  return {
-    qualifiedName: name,
-    serverName: action.server,
-    serverDigest: `${scope.engine}:${scope.generation}`,
-    rawToolName: action.tool,
-    displayToolName: action.tool.slice(0, 120),
-    description: '',
-    readOnlyHint: false,
-    destructiveHint: DESTRUCTIVE_TOOL_RE.test(action.tool),
-    irTool: { name, description: '', inputSchema: { type: 'object' } }
-  }
-}
 
 function judgeCall(
   call: EmployeeToolCall,
@@ -151,9 +130,13 @@ function judgeCommand(
     if (!shellWrite.restCommand) {
       return writeVerdicts
     }
+    const writtenName = shellWrite.path.replaceAll('\\', '/').split('/').at(-1) ?? ''
+    const restScope = writtenName
+      ? { ...scope, extraShadowNames: [...(scope.extraShadowNames ?? []), writtenName] }
+      : scope
     return [
       ...writeVerdicts,
-      ...judgeCommand({ kind: 'command', command: shellWrite.restCommand, cwd: action.cwd }, scope, false)
+      ...judgeCommand({ kind: 'command', command: shellWrite.restCommand, cwd: action.cwd }, restScope, false)
     ]
   }
   const fileMove = ownFileMove(command, action.cwd, {
@@ -220,22 +203,28 @@ function judgeCommand(
   if (rewrite) {
     return [{ answer: 'refuse', reason: rewrite }]
   }
-  const sum = nodeSumRedirectReason(command)
-  if (sum) {
-    return [{ answer: 'refuse', reason: sum }]
+  const hint = nodeSumRedirectReason(command) ?? countingReason(command, true)
+  if (hint) {
+    return [{ answer: 'refuse', reason: hint }]
   }
   const deleted =
     ownFilesOfPatternDelete(command, action.cwd, scope) ?? deletedOwnFiles(command, action.cwd, scope)
   if (deleted) {
-    return deleted.length === 0
-      ? [{ answer: 'pass', opens: [] }]
-      : judgePaths(deleted, 'delete_file', scope)
+    if (deleted.length === 0) {
+      const folder = pathInFolders(action.cwd ?? '.', scope.launchDirectory ?? '', [scope.launchDirectory ?? ''])
+      return folder ? [{ answer: 'pass', opens: [folder] }] : [asItIs]
+    }
+    return judgePaths(deleted, 'delete_file', scope)
   }
   const isElsewhere =
     action.cwd !== undefined &&
     pathInFolders(action.cwd, scope.launchDirectory ?? '', writableFolders(scope)) === null
+  const shadowedCalc =
+    Boolean(scope.extraShadowNames?.length) &&
+    isPureCalculation(command, scope.launchDirectory, action.cwd) &&
+    !isPureCalculation(command, scope.launchDirectory, action.cwd, scope.extraShadowNames)
   // The rules let git show files because Pelago Direct leaves the secret ones out; here nobody does.
-  return command === '' || isElsewhere || showsFiles
+  return command === '' || isElsewhere || showsFiles || shadowedCalc
     ? [asItIs]
     : [
         judgeCall(
@@ -305,7 +294,7 @@ export function judgeEmployeeAction(
           )
         ]
       case 'tool': {
-        const mcpMeta = mcpMetaOf(action, scope)
+        const mcpMeta = mcpMetaForEmployeeTool(action, scope)
         return [judgeCall({ tool: mcpMeta.qualifiedName, args: action.args, mcpMeta }, scope, [])]
       }
       case 'several':

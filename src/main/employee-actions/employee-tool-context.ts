@@ -225,6 +225,7 @@ export async function employeeToolContext(
     hasBoundPersona: isIsolatedStep,
     isStructuredWorkerSession: isIsolatedStep,
     onOtherEngine: true,
+    platform: process.platform,
     actsForOwner,
     allowAutonomousA2a: actsForOwner && (authority.manageSubordinates || authority.manageSharedHub),
     emitApprovalWaitNotice: input.onNotice,

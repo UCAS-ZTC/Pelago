@@ -1,4 +1,5 @@
 // Cross-run text replacement (preserving first-character formatting, supporting **bold** in `with`).
+import { PELAGO_OOXML_MAX_ENTRY_UNCOMPRESSED_BYTES } from '../pelago-grounding/pelago-ooxml-zip'
 import type { DocxPackage } from './pelago-docx-package'
 import {
   indexPartParagraphs,
@@ -190,6 +191,19 @@ export function applyDocxReplace(
       end: start + piece.end,
       segments: [{ text: piece.text, bold: false }]
     })) ?? [{ start, end, segments }]
+  const hitCountByPart = new Map<number, number>()
+  for (const hit of hits) {
+    hitCountByPart.set(hit.partIndex, (hitCountByPart.get(hit.partIndex) ?? 0) + 1)
+  }
+  const perHitGrowth = Math.max(0, Buffer.byteLength(op.with, 'utf8') - Buffer.byteLength(op.replace, 'utf8'))
+  for (const [partIndex, count] of hitCountByPart) {
+    const projected = Buffer.byteLength(parts[partIndex]!.xml, 'utf8') + count * perHitGrowth
+    if (projected > PELAGO_OOXML_MAX_ENTRY_UNCOMPRESSED_BYTES) {
+      throw new OfficeInputError(
+        `Change #${changeNumber} (replace): replacement would exceed the ${PELAGO_OOXML_MAX_ENTRY_UNCOMPRESSED_BYTES} byte document part size limit.`
+      )
+    }
+  }
   const editsByPart = new Map<number, XmlTextEdit[]>()
   const hitsByPara = new Map<IndexedParagraph, { partIndex: number; matches: ReplacedPiece[] }>()
   for (const hit of hits) {

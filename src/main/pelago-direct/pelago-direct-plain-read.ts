@@ -1,6 +1,6 @@
 // Which files are an employee's ordinary working files, and which reads need the owner's approval. Employee homes and the company's shared folders all sit under
 // `.orca/bots`, so by path alone every file in them looks like a protected `.orca` file.
-import { readFileSync } from 'node:fs'
+import { lstatSync, readFileSync, realpathSync } from 'node:fs'
 import { dirname, posix, resolve } from 'node:path'
 import { isStarterSoul } from '../../shared/bot-soul'
 import { isSensitiveWorkspaceSecretPath } from './pelago-direct-tool-registry'
@@ -73,12 +73,39 @@ export function readableFolders(scope: DirectReadScope): string[] {
       ]
 }
 
+const UNC_PREFIX_RE = /^[\\/]{2}/
+const RESERVED_WIN_DEVICE_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i
+
+/** Windows also opens `.env` as `ENV~1`, so such a name says nothing about the file behind it. */
+export function hasShortNameSegment(path: string): boolean {
+  return path.split('/').some((segment) => /^[^~]{0,6}~\d/.test(segment))
+}
+
+/** True when any path segment uses Windows reserved device names, trailing dots/spaces, or 8.3 short names. */
+export function hasUnsafeWindowsSegment(path: string): boolean {
+  return path
+    .replaceAll('\\', '/')
+    .split('/')
+    .some((segment) => {
+      if (!segment || segment === '.') {
+        return false
+      }
+      if (/[. ]$/.test(segment)) {
+        return true
+      }
+      return RESERVED_WIN_DEVICE_RE.test(segment.trim()) || /^[^~]{0,6}~\d/.test(segment)
+    })
+}
+
 /** The path relative to the employee's own home, or to one of `folders`; null when elsewhere. */
 function grantedRelativePath(
   rawPath: string,
   scope: DirectReadScope,
   folders: readonly string[]
 ): string | null {
+  if (rawPath !== rawPath.trim() || UNC_PREFIX_RE.test(rawPath)) {
+    return null
+  }
   const path = posixPath(rawPath)
   const home = scope.launchDirectory ? posixPath(scope.launchDirectory) : ''
   if (isEmployeeHome(home)) {
@@ -94,11 +121,6 @@ function grantedRelativePath(
     }
   }
   return null
-}
-
-/** Windows also opens `.env` as `ENV~1`, so such a name says nothing about the file behind it. */
-export function hasShortNameSegment(path: string): boolean {
-  return path.split('/').some((segment) => /^[^~]{1,6}~\d/.test(segment))
 }
 
 /** An ordinary file in the employee's own home or a shared company folder: no dot-file or dot-folder on the
@@ -132,7 +154,7 @@ export function isPlainCommandFilePath(
 /** Ordinary file path allowed for `pelago bot doc read --file`: own home, worktree, shared company
  *  folders, subordinate homes, conversation scratch, and registered read-only projects. */
 export function isPlainReadOnlyCommandPath(rawPath: string, scope: DirectReadScope): boolean {
-  if (scope.actsForOwner !== true) {
+  if (scope.actsForOwner !== true || rawPath !== rawPath.trim() || UNC_PREFIX_RE.test(rawPath)) {
     return false
   }
   if (isPlainReadableFile(rawPath, scope)) {
@@ -160,7 +182,7 @@ export function isPlainReadOnlyCommandPath(rawPath: string, scope: DirectReadSco
     rel !== null &&
     rel !== '' &&
     !rel.split('/').some((segment) => segment === '..' || segment.trim().startsWith('.')) &&
-    !hasShortNameSegment(rel) &&
+    !hasUnsafeWindowsSegment(rel) &&
     !rel.includes(':') &&
     !isSensitiveWorkspaceSecretPath(rel)
   )
@@ -179,7 +201,7 @@ function isPlainFileIn(
     relative !== null &&
     relative !== '' &&
     !relative.split('/').some((segment) => segment.trim().startsWith('.')) &&
-    !hasShortNameSegment(relative) &&
+    !hasUnsafeWindowsSegment(relative) &&
     // `server.pem::$DATA` opens `server.pem`.
     !relative.includes(':') &&
     !isSensitiveWorkspaceSecretPath(relative)
@@ -221,6 +243,13 @@ function isUnwrittenSoul(rawPath: string, { launchDirectory }: DirectReadScope):
     return false
   }
   try {
+    const info = lstatSync(path)
+    if (info.isSymbolicLink() || !info.isFile()) {
+      return false
+    }
+    if (dirname(realpathSync(path)) !== realpathSync(launchDirectory)) {
+      return false
+    }
     return isStarterSoul(readFileSync(path, 'utf8'))
   } catch {
     return false
@@ -233,9 +262,10 @@ export function isOwnFreeWrite(
   rawPath: string,
   scope: DirectReadScope & { isBotSession?: boolean; isStructuredWorkerSession?: boolean }
 ): boolean {
+  const trimmed = rawPath.trim().replace(/[. ]+$/, '')
   return (
     isOwnWorkingFile(rawPath, scope) &&
-    (!OWN_RULES_FILE_RE.test(rawPath.trim()) || isUnwrittenSoul(rawPath, scope))
+    (!OWN_RULES_FILE_RE.test(trimmed) || isUnwrittenSoul(rawPath, scope))
   )
 }
 

@@ -2,6 +2,8 @@
 import { extractXmlAttr } from '../pelago-grounding/pelago-ooxml-xml-scan'
 import {
   PELAGO_OOXML_MAX_COMPRESSED_BYTES,
+  PELAGO_OOXML_MAX_ENTRY_UNCOMPRESSED_BYTES,
+  PELAGO_OOXML_MAX_TOTAL_UNCOMPRESSED_BYTES,
   type OoxmlZipReader
 } from '../pelago-grounding/pelago-ooxml-zip'
 import { parseExcelWorkbookDateStyles } from '../pelago-grounding/pelago-xlsx-dates'
@@ -261,10 +263,22 @@ export function buildEditedWorkbookZip(args: {
   if (wbRelsDirty) { setXmlPart('xl/_rels/workbook.xml.rels', wbRels) }
   if (ctDirty) { setXmlPart('[Content_Types].xml', ctXml) }
 
-  const zipEntries: OoxmlZipInputEntry[] = [...origEntries.values()].map(({ path, bytes }) => ({
-    path,
-    data: bytes
-  }))
+  const zipEntries: OoxmlZipInputEntry[] = []
+  let totalUncompressed = 0
+  for (const { path, bytes } of origEntries.values()) {
+    if (bytes.byteLength > PELAGO_OOXML_MAX_ENTRY_UNCOMPRESSED_BYTES) {
+      throw new OfficeInputError(
+        `The edited workbook part "${path}" exceeds the ${PELAGO_OOXML_MAX_ENTRY_UNCOMPRESSED_BYTES} byte uncompressed size limit.`
+      )
+    }
+    totalUncompressed += bytes.byteLength
+    if (totalUncompressed > PELAGO_OOXML_MAX_TOTAL_UNCOMPRESSED_BYTES) {
+      throw new OfficeInputError(
+        `The edited workbook exceeds the ${PELAGO_OOXML_MAX_TOTAL_UNCOMPRESSED_BYTES} byte uncompressed size limit.`
+      )
+    }
+    zipEntries.push({ path, data: bytes })
+  }
   const bytes = buildOoxmlZipBuffer(zipEntries, args.now ?? new Date())
   if (bytes.byteLength > PELAGO_OOXML_MAX_COMPRESSED_BYTES) {
     throw new OfficeInputError(

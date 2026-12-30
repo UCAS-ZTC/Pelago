@@ -53,6 +53,7 @@ const FORBIDDEN_GIT_FLAGS = new Set([
   '--ext-diff',
   '--textconv',
   '--output',
+  '--orderfile',
   '-o',
   '-D',
   '-d',
@@ -133,14 +134,14 @@ function hasUnsafePathCandidate(candidate: string): boolean {
 }
 
 export function isUnsafeGitArg(arg: string): boolean {
-  if (/[|&;<>`$(){}\r\n]/.test(arg) || /:\(/.test(arg)) {
+  if (/[|&;<>`$(){}\r\n]/.test(arg) || /:\(/.test(arg) || /\^\{/.test(arg)) {
     return true
   }
   const flagName = arg.includes('=') ? arg.slice(0, arg.indexOf('=')) : arg
   if (FORBIDDEN_GIT_FLAGS.has(flagName)) {
     return true
   }
-  if (arg.startsWith('-C') || arg.startsWith('-c') || /^-[^-]*o/.test(arg)) {
+  if (arg.startsWith('-C') || arg.startsWith('-c') || /^-[^-]*[oO]/.test(arg)) {
     return true
   }
   if (hasUnsafePathCandidate(arg)) {

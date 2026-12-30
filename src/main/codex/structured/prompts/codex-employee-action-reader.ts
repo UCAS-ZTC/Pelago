@@ -35,21 +35,28 @@ function unwrapSingleQuotedWord(rest: string, command: string, rejectPattern?: R
 
 // Top-level single-quoted PowerShell here-strings (`@'\n...\n'@`) never expand `$` or backticks inside their body.
 const PWSH_LEADING_SINGLE_HERESTRING_RE = /^"@'[ \t]*\r?\n(?:[\s\S]*?\r?\n)?'@/
+const PWSH_HERESTRING_START_RE = /^[ \t]*@'[ \t]*\r?\n/
+const POSIX_HEREDOC_START_RE = /^[ \t]*cat(?=[ \t<>])[^\r\n]*<</i
 
 /** The command inside the shell Codex starts for it; the text as it is when the wrapping is not certain. */
 export function innerCodexCommand(command: string): string {
   const posix = POSIX_WRAPPER_RE.exec(command)
   if (posix) {
     const rest = command.slice(posix[0].length)
-    return unwrapSingleQuotedWord(
+    const unwrapped = unwrapSingleQuotedWord(
       rest,
       command,
       rest.startsWith("'") ? undefined : new RegExp(BARE_EXPANSION_RE.source)
     )
+    // Never unwrap a PowerShell here-string from a POSIX shell wrapper (single quotes inside break out in Bash).
+    return PWSH_HERESTRING_START_RE.test(unwrapped) ? command : unwrapped
   }
   const cmd = CMD_WRAPPER_RE.exec(command)
   if (cmd) {
-    return unwrapSingleQuotedWord(command.slice(cmd[0].length), command, CMD_UNSAFE_WRAPPER_RE)
+    const unwrapped = unwrapSingleQuotedWord(command.slice(cmd[0].length), command, CMD_UNSAFE_WRAPPER_RE)
+    return PWSH_HERESTRING_START_RE.test(unwrapped) || POSIX_HEREDOC_START_RE.test(unwrapped)
+      ? command
+      : unwrapped
   }
   const powershell = POWERSHELL_WRAPPER_RE.exec(command)
   if (!powershell) {
@@ -64,7 +71,8 @@ export function innerCodexCommand(command: string): string {
   if (BARE_EXPANSION_RE.test(withoutLiterals)) {
     return command
   }
-  return unwrapSingleQuotedWord(rest, command)
+  const unwrapped = unwrapSingleQuotedWord(rest, command)
+  return POSIX_HEREDOC_START_RE.test(unwrapped) ? command : unwrapped
 }
 
 const unclear = (label: string, detail: unknown): EmployeeAction => ({

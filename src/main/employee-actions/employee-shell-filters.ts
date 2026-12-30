@@ -1,6 +1,6 @@
 // What may stand behind a `|` in a look: commands that only cut, sort, count or lay out what came before.
-/** One search word; a leading `-` or `/` would be another switch. */
-const WORD = String.raw`(?:"(?![-/])[^"$\x60\\]*"|'(?![-/])[^'\\]*'|[\w@][\w.@-]*)`
+/** One search word; a leading `-` or `/` would be another switch, and cmd.exe metachars are forbidden. */
+const WORD = String.raw`(?:"(?![-/])[^"$\x60\\&|<>^!%\r\n]*"|'(?![-/])[^'\\&|<>^!%\r\n]*'|[\w@][\w.@-]*)`
 /** Columns by their plain names; a `{ ... }` there would be code. */
 const COLUMNS = String.raw`[a-z]+(?:\s*,\s*[a-z]+)*`
 
@@ -15,7 +15,7 @@ const PLAIN_FILTER_RE = new RegExp(
 )
 
 /** `Where-Object { $_.Name -like '*May*' -and $_.Length -gt 0 }`: compares what is there with fixed values. */
-const COMPARISON = String.raw`\$_(?:\.[a-z]+)?\s+-(?:not)?(?:like|match|eq|ne|gt|ge|lt|le|contains)\s+(?:'[^'{}$\x60]*'|"[^"{}$\x60]*"|\d+)`
+const COMPARISON = String.raw`\$_(?:\.[a-z]+)?\s+-(?:not)?(?:like|match|eq|ne|gt|ge|lt|le|contains)\s+(?:'[^'{}$\x60\\&|<>^!%\r\n]*'|"[^"{}$\x60\\&|<>^!%\r\n]*"|\d+)`
 const PLAIN_CHOICE_RE = new RegExp(
   String.raw`^(?:where-object|where|\?)\s*\{\s*${COMPARISON}(?:\s+-(?:and|or)\s+${COMPARISON})*\s*\}$`,
   'i'
