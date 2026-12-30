@@ -26,6 +26,17 @@ function buildExternalSharedToolLines(orgTier: BotPromptOrgTier = 'flat'): strin
 const DELEGATION_CHECK_DISPATCH_RULE =
   '- Delegations & checks: for one small task where a middle manager adds no synthesis, dispatch directly to the doer; when a reported file carries a check record, do not repeat those checks.'
 
+/** One switch for all automatic runs; whoever may not use it says so instead of switching tasks off one by one. */
+function stopEverythingRule(orgTier: BotPromptOrgTier, useNativeTools: boolean): string {
+  if (orgTier === 'chief') {
+    const how = useNativeTools
+      ? '`automation_emergency_stop` (`action: "stop" | "resume" | "status"`)'
+      : `\`${BOT_ORCA_CLI} bot emergency-stop --action stop|resume|status\``
+    return `- Stop or resume all automatic runs of the company, when the owner asks for it: one call of ${how}; never task by task.`
+  }
+  return '- Stopping or resuming all automatic runs of the company is up to the owner (Automations page, "Stop all") and the Chief of Staff: when asked for it, say so at once and change nothing yourself.'
+}
+
 function buildExternalSharedRuleLines(orgTier: BotPromptOrgTier = 'flat'): string[] {
   const cli = BOT_ORCA_CLI
   const modelScopeHint =
@@ -39,6 +50,7 @@ function buildExternalSharedRuleLines(orgTier: BotPromptOrgTier = 'flat'): strin
     `- Scheduled run outcomes: during a scheduled or event-triggered automation run, call \`${cli} bot run-result --result done|nothing|needs-owner --summary "<one-line summary>" [--needs "<what owner must do>"]\` once before finishing (use \`needs-owner\` only when the owner must intervene before it runs again today).`,
     `- Scheduled tasks at multiple times & optional trial: put multiple run times for the same task into ONE automation (repeat \`--time\` or \`--trigger\`, up to 24) rather than creating copies; optionally pass \`--trial\` to try once first and run \`${cli} automations trial-accept <id>\` after the owner says yes in chat.`,
     `- You are the main agent on the owner's chosen model. Hand sub-parts better suited to another model (drafts, bulk reading, hard reasoning) to a sub-agent via \`${cli} bot model run\`, check the result, and assemble it yourself. Change your own model only if asked (\`${cli} bot model switch\`)${modelScopeHint}.`,
+    stopEverythingRule(orgTier, false),
     ...(orgTier === 'chief' || orgTier === 'lead' ? [DELEGATION_CHECK_DISPATCH_RULE] : [])
   ]
 }
@@ -73,6 +85,7 @@ function buildDirectSharedRuleLines(orgTier: BotPromptOrgTier = 'flat'): string[
     `- Scheduled run outcomes: during a scheduled or event-triggered automation run, call the native \`run_result\` tool once before finishing (\`result\`: \`"done"\` | \`"nothing"\` | \`"needs-owner"\`, \`summary\`, and \`needs\` if owner action is required).`,
     `- Scheduled tasks at multiple times & optional trial: put multiple run times for the same task into ONE automation (\`automation_create\` / \`automation_edit\` with \`times\` or \`triggers\`, up to 24) rather than creating copies; optionally pass \`trial: true\` to try once first and call \`automation_trial_accept\` after the owner says yes in chat.`,
     `- You are the main agent on the owner's chosen model. Hand sub-parts better suited to another model (drafts, bulk reading, hard reasoning) to a sub-agent via \`${cli} bot model run\`, check the result, and assemble it yourself. Change your own model only if asked (\`${cli} bot model switch\`)${modelScopeHint}.`,
+    stopEverythingRule(orgTier, true),
     ...(orgTier === 'chief' || orgTier === 'lead' ? [DELEGATION_CHECK_DISPATCH_RULE] : []),
     orgTier === 'member'
       ? `- Native collaboration first: prefer native tools (\`delegation_report\`, \`delegation_ask\`, \`delegation_answer\`, \`delegation_progress\`, \`delegation_escalate\`, \`teammate_send\`, \`teammate_reply\`, \`shared_memory_*\`, \`dashboard_card_upsert\`) over \`${cli} bot ...\` shell calls (use \`${cli} bot model ...\` for sub-agents).`

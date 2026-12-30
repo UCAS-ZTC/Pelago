@@ -79,7 +79,7 @@ function formatByGateReasonCode(
     case 'grounding_passed':
       return t(
         'pelago.pipelines.gateReason.groundingPassed',
-        'Passed · sources found for {{grounded}} of {{total}} ({{pct}}%)',
+        'Passed \u00b7 sources found for {{grounded}} of {{total}} ({{pct}}%)',
         {
           pct: String(p.pct ?? 0),
           grounded: String(p.grounded ?? 0),
@@ -145,7 +145,7 @@ function inferLegacyGateReason(
   if (reason === 'Could not compute grounding verification summary.') {
     return { code: 'grounding_summary_failed' }
   }
-  const groundingPass = /^Passed · groundingRate (\d+)% \((\d+)\/(\d+) claims\)$/.exec(reason)
+  const groundingPass = /^Passed \u00b7 groundingRate (\d+)% \((\d+)\/(\d+) claims\)$/.exec(reason)
   if (groundingPass) {
     return {
       code: 'grounding_passed',
@@ -174,7 +174,7 @@ export function formatLocalizedGateReason(
     const label = gateResult.decision === 'approved'
       ? t('pelago.pipelines.gateReason.approved', 'Approved')
       : t('pelago.pipelines.gateReason.rejected', 'Rejected')
-    return gateResult.decisionNote ? `${label} · ${gateResult.decisionNote}` : label
+    return gateResult.decisionNote ? `${label} \u00b7 ${gateResult.decisionNote}` : label
   }
   if (gateResult.reasonCode) {
     const formatted = formatByGateReasonCode(t, gateResult.reasonCode, gateResult.reasonParams)
