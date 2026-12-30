@@ -19,6 +19,11 @@ export function formatAutomationScheduleDescriptor(
     }
     return t('auto.components.automations.automation.schedule.label.ba20c92073', 'Custom schedule')
   }
+  if (descriptor.kind === 'multi') {
+    return descriptor.entries
+      .map((entry) => formatAutomationScheduleDescriptor(entry, t, locale))
+      .join(' · ')
+  }
   if (descriptor.kind === 'hourly') {
     return t(
       'auto.components.automations.automation.schedule.label.a95afb7483',

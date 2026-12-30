@@ -1,6 +1,7 @@
-// RPC client helpers for pre-launch trial acceptance/discard and duplicate automation merge/undo.
+// RPC client helpers for pre-launch trial run/accept/discard and duplicate automation merge/undo.
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { Automation } from '../../../../../shared/automations/automation-definition'
+import type { AutomationRun } from '../../../../../shared/automations/history/automation-run'
 import type { AutomationHostTarget } from './automation-host-client'
 
 export type AutomationMergeRpcResult = {
@@ -13,6 +14,19 @@ export type AutomationMergeRpcResult = {
 export type AutomationMergeUndoRpcResult = {
   restored: true
   automations: Automation[]
+}
+
+export async function runAutomationTrialForTarget(
+  target: AutomationHostTarget,
+  id: string,
+  trialKind?: 'new' | 'edit'
+): Promise<{ run: AutomationRun; automation: Automation }> {
+  return await callRuntimeRpc<{ run: AutomationRun; automation: Automation }>(
+    target,
+    'automation.trial.run',
+    trialKind ? { id, trialKind } : { id },
+    { timeoutMs: 15_000 }
+  )
 }
 
 export async function acceptAutomationTrialForTarget(
@@ -55,12 +69,13 @@ export async function mergeAutomationsForTarget(
 
 export async function undoMergeAutomationsForTarget(
   target: AutomationHostTarget,
-  mergeId: string
+  input: string | { mergeId?: string; automationId?: string; confirmDiscardEdits?: boolean }
 ): Promise<AutomationMergeUndoRpcResult> {
+  const params = typeof input === 'string' ? { mergeId: input } : input
   return await callRuntimeRpc<AutomationMergeUndoRpcResult>(
     target,
     'automation.mergeUndo',
-    { mergeId },
+    params,
     { timeoutMs: 15_000 }
   )
 }

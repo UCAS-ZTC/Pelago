@@ -121,6 +121,10 @@ export function summarizeTodayAutomationRuns(
     if (automationDayKey(options?.timezone, at) !== dayKey) {
       continue
     }
+    if (run.usage?.status === 'known' && typeof run.usage.estimatedCostUsd === 'number') {
+      costSum += run.usage.estimatedCostUsd
+      hasCost = true
+    }
     if (run.trial === true) {
       continue
     }
@@ -152,10 +156,6 @@ export function summarizeTodayAutomationRuns(
         default:
           break
       }
-    }
-    if (run.usage?.status === 'known' && typeof run.usage.estimatedCostUsd === 'number') {
-      costSum += run.usage.estimatedCostUsd
-      hasCost = true
     }
   }
 

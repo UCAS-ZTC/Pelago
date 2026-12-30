@@ -199,6 +199,10 @@ export abstract class OrcaRuntimeWithAutomationApiOperations extends OrcaRuntime
     )
   }
 
+  cancelActiveAutomationTrials(id: string): Promise<number> {
+    return this.automation.service?.cancelActiveTrials(id) ?? Promise.resolve(0)
+  }
+
   mergeAutomations(input: {
     primaryId: string
     duplicateIds: readonly string[]
@@ -212,9 +216,13 @@ export abstract class OrcaRuntimeWithAutomationApiOperations extends OrcaRuntime
     })
   }
 
-  undoMergeAutomations(mergeId: string) {
+  undoMergeAutomations(
+    input:
+      | string
+      | { mergeId?: string; automationId?: string; confirmDiscardEdits?: boolean }
+  ) {
     return this.automation.withExternalProbePriority(async () => {
-      const result = await this.automation.undoMerge(mergeId)
+      const result = await this.automation.undoMerge(input)
       this.notifyAutomationsChanged({ reason: 'definition' })
       this.notifyAutomationsChanged({ reason: 'run' })
       return result

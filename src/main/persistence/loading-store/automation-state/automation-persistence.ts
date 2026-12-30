@@ -35,6 +35,7 @@ import {
   mergeAutomations as mergeAutomationsOperation,
   undoMergeAutomations as undoMergeAutomationsOperation,
   type AutomationMergeResult,
+  type AutomationMergeUndoInput,
   type AutomationMergeUndoResult
 } from '../../scheduling-automations/automation-merge-operations'
 import { foldAutomationEvent as foldAutomationEventOperation } from '../../scheduling-automations/automation-run-occurrence-folding'
@@ -203,8 +204,8 @@ export class AutomationPersistence {
     return mergeAutomationsOperation(getAutomationDefinitionOperations(this), input)
   }
 
-  undoMergeAutomations(mergeId: string): AutomationMergeUndoResult {
-    return undoMergeAutomationsOperation(getAutomationDefinitionOperations(this), mergeId)
+  undoMergeAutomations(input: AutomationMergeUndoInput): AutomationMergeUndoResult {
+    return undoMergeAutomationsOperation(getAutomationDefinitionOperations(this), input)
   }
 
   createAutomationRun(...args: ArgsAfterOperations<typeof createAutomationRunOperation>) {

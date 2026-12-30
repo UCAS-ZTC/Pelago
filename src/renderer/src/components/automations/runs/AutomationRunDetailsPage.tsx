@@ -29,6 +29,7 @@ import { AutomationOutcomeBadge } from './AutomationOutcomeBadge'
 import { AutomationRunOutcomeSection } from './AutomationRunOutcomeSection'
 import { AutomationRunOutputSection } from './AutomationRunOutputSection'
 import { AutomationRunTrialNotices } from './AutomationRunTrialNotices'
+import type { AutomationTrialControls } from './use-automation-trial-actions'
 import { useAutomationNeedsOwnerActiveToday } from './use-automation-needs-owner-active'
 import { AutomationRunRerunButton } from './AutomationRunRerunButton'
 import {
@@ -66,7 +67,8 @@ export function AutomationRunDetailsPage({
   onSelectRun,
   onAcceptTrial,
   onEditTrial,
-  isAcceptingTrial
+  isAcceptingTrial,
+  trialControls
 }: {
   nav: React.ReactNode
   automation: Automation | null
@@ -90,6 +92,7 @@ export function AutomationRunDetailsPage({
   onAcceptTrial?: () => void
   onEditTrial?: () => void
   isAcceptingTrial?: boolean
+  trialControls?: AutomationTrialControls
 }): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
@@ -347,9 +350,13 @@ export function AutomationRunDetailsPage({
         <AutomationRunTrialNotices
           automation={automation}
           run={run}
-          isAcceptingTrial={isAcceptingTrial}
-          onAcceptTrial={onAcceptTrial}
+          isAcceptingTrial={isAcceptingTrial ?? trialControls?.isAcceptingTrial}
+          isRetryingTrial={trialControls?.isRetryingTrial}
+          isDiscardingTrial={trialControls?.isDiscardingTrial}
+          onAcceptTrial={onAcceptTrial ?? trialControls?.onAcceptTrial}
           onEditTrial={onEditTrial}
+          onRetryTrial={trialControls?.onRetryTrial}
+          onDiscardTrial={trialControls?.onDiscardTrial}
         />
         <AutomationRunOutcomeSection
           run={run}

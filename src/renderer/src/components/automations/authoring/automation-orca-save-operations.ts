@@ -291,7 +291,7 @@ export function showAutomationSavedToast(
     toast.success(
       translate(
         'automations.trial.startedNewToast',
-        'Saved paused and started a trial run.'
+        'Saved, running a trial once now; it won\'t run on schedule until you enable it.'
       )
     )
     return

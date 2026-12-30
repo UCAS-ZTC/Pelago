@@ -262,11 +262,15 @@ export class RuntimeAutomationController {
     return result
   }
 
-  async undoMerge(mergeId: string) {
+  async undoMerge(
+    input:
+      | string
+      | { mergeId?: string; automationId?: string; confirmDiscardEdits?: boolean }
+  ) {
     if (!this.store?.undoMergeAutomations) {
       throw new Error('runtime_unavailable')
     }
-    const result = this.store.undoMergeAutomations(mergeId)
+    const result = this.store.undoMergeAutomations(input)
     await this.store.flushPendingOrThrowAsync?.({ drainToStableGeneration: false })
     return result
   }

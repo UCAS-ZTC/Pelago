@@ -140,6 +140,15 @@ export function runtimeNoteToChat(
     if (!liveBot) {
       return
     }
+    // Drop stale trial notes if a newer trial run already superseded this run.
+    if (note.trial === true) {
+      const liveAuto = runtime
+        .listAutomations()
+        .find((entry) => entry.id === note.automationId)
+      if (liveAuto?.trial?.lastTrialRunId && liveAuto.trial.lastTrialRunId !== note.runId) {
+        return
+      }
+    }
     const homeSessionId = await chats.ensure(liveBot.id)
     const host = await requireStructuredHost(runtime)
     const msgId = automationResultNoteClientMessageId(note.runId)

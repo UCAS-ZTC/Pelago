@@ -3,7 +3,6 @@
 import type {
   Automation,
   AutomationTrialPendingChanges,
-  AutomationTrialState,
   AutomationUpdateInput
 } from '../../shared/automations/automation-definition'
 import type { AutomationRun } from '../../shared/automations/history/automation-run'
@@ -22,6 +21,9 @@ import { botTurnFor, sameSession } from '../bots/bot-turn-for'
 import { isRootTurnRecord, isRootUserMessage } from '../bots/bot-turn-messages'
 import { personSendsOf, typedInOrcaByOwner } from '../bots/bot-typed-in-orca'
 import { isPlainAnswer } from '../bots/pelago-pipelines/pelago-workflow-owner-answer'
+import { markAutomationTrialRunFinished } from './automation-trial-lifecycle'
+
+export { markAutomationTrialRunFinished }
 
 export const NO_REAL_EVENT_FOR_TRIAL_ERROR =
   'No recent real event is available to try this task. Pelago will not make up an example.'
@@ -151,36 +153,6 @@ export function extractTrialPendingChanges(
   return staged as AutomationTrialPendingChanges
 }
 
-/** Marks an automation's active trial as finished/ready for owner review when its trial run settles. */
-export function markAutomationTrialRunFinished(
-  store: Pick<Store, 'listAutomations' | 'updateAutomation'>,
-  run: Pick<AutomationRun, 'id' | 'automationId' | 'trial'>
-): Automation | null {
-  if (run.trial !== true) {
-    return null
-  }
-  const automation = store.listAutomations().find((entry) => entry.id === run.automationId)
-  if (!automation?.trial) {
-    return null
-  }
-  if (automation.trial.lastTrialRunId && automation.trial.lastTrialRunId !== run.id) {
-    return null
-  }
-  const now = Date.now()
-  const nextTrial: AutomationTrialState = {
-    ...automation.trial,
-    status: 'ready',
-    lastTrialRunId: run.id,
-    resultShownAt: now,
-    updatedAt: now
-  }
-  try {
-    return store.updateAutomation(automation.id, { trial: nextTrial })
-  } catch {
-    return null
-  }
-}
-
 export type AutomationTrialAcceptor =
   | { kind: 'owner' }
   | { kind: 'employee'; bot: Pick<Bot, 'id' | 'name'>; sessionId: string }
@@ -249,6 +221,11 @@ export async function acceptAutomationTrial(
     if (current.bot?.botId !== bot.id) {
       throw new Error('An employee can only activate trials for its own automations.')
     }
+    if (trial.status === 'failed') {
+      throw new Error(
+        'The last trial run did not succeed, so an employee cannot enable this task. Fix the issue and try again first.'
+      )
+    }
     if (trial.status !== 'ready') {
       throw new Error('The trial run is still running. Wait for it to finish and show the owner the result first.')
     }
@@ -291,7 +268,9 @@ export async function acceptAutomationTrial(
 
 /** Discards staged trial edits (leaving the live task untouched) or clears pending trial state. */
 export async function discardAutomationTrial(
-  runtime: OrcaRuntimeService,
+  runtime: Pick<OrcaRuntimeService, 'showAutomation' | 'updateAutomation'> & {
+    cancelActiveAutomationTrials?: (id: string) => Promise<number>
+  },
   input: {
     id: string
     expectedOwner?: AutomationOwnerPrecondition
@@ -301,6 +280,7 @@ export async function discardAutomationTrial(
   if (!current.trial) {
     return current
   }
+  await runtime.cancelActiveAutomationTrials?.(current.id).catch(() => 0)
   return await runtime.updateAutomation(
     current.id,
     { trial: null },

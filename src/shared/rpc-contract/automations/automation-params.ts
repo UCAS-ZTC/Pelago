@@ -212,6 +212,14 @@ export const AutomationUpdate = lazyZodSchema(() =>
   })
 )
 
+export const AutomationTrialRun = lazyZodSchema(() =>
+  z.object({
+    id: requiredString('Missing automation id'),
+    expectedOwner: ExpectedOwner,
+    trialKind: z.enum(['new', 'edit']).optional()
+  })
+)
+
 export const AutomationTrialAccept = lazyZodSchema(() =>
   z.object({
     id: requiredString('Missing automation id'),
@@ -236,9 +244,15 @@ export const AutomationMerge = lazyZodSchema(() =>
 )
 
 export const AutomationMergeUndo = lazyZodSchema(() =>
-  z.object({
-    mergeId: requiredString('Missing merge id')
-  })
+  z
+    .object({
+      mergeId: OptionalString,
+      automationId: OptionalString,
+      confirmDiscardEdits: OptionalBoolean
+    })
+    .refine((value) => Boolean(value.mergeId || value.automationId), {
+      message: 'Missing merge id or automation id'
+    })
 )
 
 export const AutomationRunNow = lazyZodSchema(() =>

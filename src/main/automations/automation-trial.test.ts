@@ -92,7 +92,15 @@ describe('pre-launch automation trials (Items 7-11)', () => {
           return {
             workspaceId: 'r1::wt1',
             terminalSessionId: 'term-trial-1',
-            completion: Promise.resolve({ status: 'completed' as const })
+            completion: Promise.resolve({
+              status: 'completed' as const,
+              outputSnapshot: {
+                format: 'plain_text' as const,
+                content: 'Inbox summarized.',
+                capturedAt: Date.now(),
+                truncated: false
+              }
+            })
           }
         }
       }
@@ -170,7 +178,15 @@ describe('pre-launch automation trials (Items 7-11)', () => {
           return {
             workspaceId: 'r1::wt1',
             terminalSessionId: 'term-edit-1',
-            completion: Promise.resolve({ status: 'completed' as const })
+            completion: Promise.resolve({
+              status: 'completed' as const,
+              outputSnapshot: {
+                format: 'plain_text' as const,
+                content: 'New staged output.',
+                capturedAt: Date.now(),
+                truncated: false
+              }
+            })
           }
         }
       }

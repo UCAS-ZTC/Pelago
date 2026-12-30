@@ -3,7 +3,8 @@ import {
   AutomationMerge,
   AutomationMergeUndo,
   AutomationTrialAccept,
-  AutomationTrialDiscard
+  AutomationTrialDiscard,
+  AutomationTrialRun
 } from '../../../../../shared/rpc-contract/automations/automation-params'
 import {
   acceptAutomationTrial,
@@ -62,6 +63,28 @@ function resolveTrialAcceptor(context: RpcContext, callerSessionId?: string) {
 }
 
 export const AUTOMATION_TRIAL_AND_MERGE_METHODS = [
+  defineMethod({
+    name: 'automation.trial.run',
+    permission: 'workspace',
+    params: AutomationTrialRun,
+    handler: async (params, context) => {
+      assertHumanOwner(context, 'Only the owner can run an automation trial directly.')
+      try {
+        const run = await context.runtime.runAutomationTrial(
+          params.id,
+          params.expectedOwner,
+          params.trialKind ? { trialKind: params.trialKind } : undefined
+        )
+        const automation = context.runtime.showAutomation(params.id, params.expectedOwner)
+        return {
+          run,
+          automation: automationForClient(automation, context)
+        }
+      } catch (error) {
+        throw new InvalidArgumentError(error instanceof Error ? error.message : String(error))
+      }
+    }
+  }),
   defineMethod({
     name: 'automation.trial.accept',
     permission: 'workspace',
@@ -122,7 +145,11 @@ export const AUTOMATION_TRIAL_AND_MERGE_METHODS = [
     handler: async (params, context) => {
       assertHumanOwner(context, 'Only the owner can undo a scheduled task merge.')
       try {
-        const result = await context.runtime.undoMergeAutomations(params.mergeId)
+        const result = await context.runtime.undoMergeAutomations({
+          ...(params.mergeId ? { mergeId: params.mergeId } : {}),
+          ...(params.automationId ? { automationId: params.automationId } : {}),
+          ...(params.confirmDiscardEdits ? { confirmDiscardEdits: true } : {})
+        })
         return {
           ...result,
           automations: result.automations.map((entry) => automationForClient(entry, context))

@@ -1,14 +1,20 @@
-// Atomic duplicate-automation merge and reversible undo preserving every run in history.
+// Atomic duplicate-automation merge and 30-day persisted undo preserving every run in history.
 import { randomUUID } from 'node:crypto'
-import type { Automation } from '../../../shared/automations/automation-definition'
+import {
+  AUTOMATION_MERGE_UNDO_WINDOW_MS,
+  type Automation,
+  type AutomationMergeMovedRun
+} from '../../../shared/automations/automation-definition'
 import { evaluateAutomationMergeCompatibility } from '../../../shared/automations/automation-duplicates'
+import {
+  describePostMergeEdits,
+  stripMergeHistory
+} from '../../../shared/automations/automation-merge-undo'
 import { automationWithLaunchSetup } from '../../../shared/automations/launch/automation-launch-setup'
 import { canonicalAutomationSchedule } from '../../../shared/automations/scheduling/automation-schedule-canonical-form'
 import { nextAutomationOccurrenceAfter } from '../../../shared/automations/scheduling/automation-schedule-occurrences'
 import type { AutomationDefinitionOperations } from './automation-definition-operations'
 import { automationScheduleZone } from './automation-schedule-operations'
-
-const MAX_UNDO_SNAPSHOTS = 50
 
 export type AutomationMergeResult = {
   automation: Automation
@@ -17,45 +23,25 @@ export type AutomationMergeResult = {
   preservedRunCount: number
 }
 
+export type AutomationMergeUndoInput =
+  | string
+  | {
+      mergeId?: string
+      automationId?: string
+      confirmDiscardEdits?: boolean
+    }
+
 export type AutomationMergeUndoResult = {
   restored: true
   automations: Automation[]
 }
 
-type MovedRunRecord = {
-  runId: string
-  fromAutomationId: string
-  originalRunNumber?: number
-}
-
-type AutomationMergeUndoSnapshot = {
-  mergeId: string
-  mergedAt: number
-  primaryId: string
-  previousPrimary: Automation
-  removedDuplicates: Automation[]
-  movedRuns: MovedRunRecord[]
-}
-
-const undoSnapshots = new Map<string, AutomationMergeUndoSnapshot>()
-
-export function clearAutomationMergeUndoSnapshotsForTests(): void {
-  undoSnapshots.clear()
-}
-
-function storeUndoSnapshot(snapshot: AutomationMergeUndoSnapshot): void {
-  if (undoSnapshots.size >= MAX_UNDO_SNAPSHOTS) {
-    const oldestKey = undoSnapshots.keys().next().value
-    if (oldestKey !== undefined) {
-      undoSnapshots.delete(oldestKey)
-    }
-  }
-  undoSnapshots.set(snapshot.mergeId, snapshot)
-}
+/** Retained as a no-op because undo snapshots are now persisted directly on the merged automation. */
+export function clearAutomationMergeUndoSnapshotsForTests(): void {}
 
 /**
  * Merges `duplicateIds` into `primaryId` with `combinedRrule`, migrating every historical run
- * onto `primaryId` without evicting any run, and stores a snapshot for full undo.
+ * onto `primaryId` without evicting any run, and persists a 30-day undo record on the merged task.
  */
 export function mergeAutomations(
   operations: AutomationDefinitionOperations,
@@ -89,16 +75,10 @@ export function mergeAutomations(
   const now = Date.now()
   const zone = automationScheduleZone(primary, operations.storageAuthority)
   const nextRunAt = nextAutomationOccurrenceAfter(rrule, primary.dtstart, now, zone)
-  const updatedPrimary: Automation = {
-    ...primary,
-    rrule,
-    nextRunAt,
-    updatedAt: now
-  }
 
   const dupIdSet = new Set(uniqueDupIds)
   const prevRuns = operations.state.automationRuns ?? []
-  const movedRuns: MovedRunRecord[] = []
+  const movedRuns: AutomationMergeMovedRun[] = []
   let preservedRunCount = 0
   const nextRuns = prevRuns.map((run) => {
     if (run.automationId === primary.id) {
@@ -121,14 +101,21 @@ export function mergeAutomations(
   })
 
   const mergeId = randomUUID()
-  storeUndoSnapshot({
-    mergeId,
-    mergedAt: now,
-    primaryId: primary.id,
-    previousPrimary: structuredClone(primary),
-    removedDuplicates: duplicates.map((entry) => structuredClone(entry)),
-    movedRuns
-  })
+  const updatedPrimary: Automation = {
+    ...primary,
+    rrule,
+    nextRunAt,
+    updatedAt: now,
+    mergeHistory: {
+      mergeId,
+      mergedAt: now,
+      expiresAt: now + AUTOMATION_MERGE_UNDO_WINDOW_MS,
+      mergedRrule: rrule,
+      previousPrimary: stripMergeHistory(primary),
+      removedDuplicates: duplicates.map(stripMergeHistory),
+      movedRuns
+    }
+  }
 
   operations.state.automations = all
     .filter((entry) => !dupIdSet.has(entry.id))
@@ -145,26 +132,41 @@ export function mergeAutomations(
   }
 }
 
-/** Reverses a previous `mergeAutomations` call, restoring every removed task and run assignment. */
+/**
+ * Reverses a persisted merge within 30 days, restoring removed tasks and pre-merge run assignments
+ * while keeping any runs created after the merge on the primary task. Refuses unless confirmed when
+ * the merged task was edited after merging.
+ */
 export function undoMergeAutomations(
   operations: AutomationDefinitionOperations,
-  mergeId: string
+  input: AutomationMergeUndoInput
 ): AutomationMergeUndoResult {
-  const snapshot = undoSnapshots.get(mergeId)
-  if (!snapshot) {
+  const opts = typeof input === 'string' ? { mergeId: input } : input
+  const all = operations.state.automations ?? []
+  const currentPrimary = all.find(
+    (entry) =>
+      (opts.mergeId && entry.mergeHistory?.mergeId === opts.mergeId) ||
+      (opts.automationId && entry.id === opts.automationId && Boolean(entry.mergeHistory))
+  )
+  const snapshot = currentPrimary?.mergeHistory
+  if (!currentPrimary || !snapshot) {
     throw new Error('This merge can no longer be undone.')
   }
-  const all = operations.state.automations ?? []
-  const currentPrimary = all.find((entry) => entry.id === snapshot.primaryId)
-  if (!currentPrimary) {
-    undoSnapshots.delete(mergeId)
-    throw new Error('The merged automation no longer exists and cannot be undone.')
-  }
-  const existingIds = new Set(all.map((entry) => entry.id))
   const now = Date.now()
+  if (now > snapshot.expiresAt) {
+    throw new Error('This merge is older than 30 days and can no longer be undone.')
+  }
+  const postMergeEdits = describePostMergeEdits(currentPrimary)
+  if (postMergeEdits.length > 0 && !opts.confirmDiscardEdits) {
+    throw new Error(
+      `This merged task was edited after merging (${postMergeEdits.join(', ')}). Confirm to undo and discard those post-merge edits.`
+    )
+  }
+
+  const existingIds = new Set(all.map((entry) => entry.id))
   const primaryZone = automationScheduleZone(snapshot.previousPrimary, operations.storageAuthority)
   const restoredPrimary: Automation = {
-    ...snapshot.previousPrimary,
+    ...structuredClone(snapshot.previousPrimary),
     nextRunAt: nextAutomationOccurrenceAfter(
       snapshot.previousPrimary.rrule,
       snapshot.previousPrimary.dtstart,
@@ -178,12 +180,13 @@ export function undoMergeAutomations(
     .map((dup) => {
       const zone = automationScheduleZone(dup, operations.storageAuthority)
       return {
-        ...dup,
+        ...structuredClone(dup),
         nextRunAt: nextAutomationOccurrenceAfter(dup.rrule, dup.dtstart, now, zone),
         updatedAt: now
       }
     })
 
+  // Only runs moved from merged-in duplicates move back; runs added after the merge remain on primary.
   const movedByRunId = new Map(snapshot.movedRuns.map((item) => [item.runId, item]))
   const prevRuns = operations.state.automationRuns ?? []
   const nextRuns = prevRuns.map((run) => {
@@ -199,13 +202,12 @@ export function undoMergeAutomations(
   })
 
   operations.state.automations = [
-    ...all.map((entry) => (entry.id === snapshot.primaryId ? restoredPrimary : entry)),
+    ...all.map((entry) => (entry.id === currentPrimary.id ? restoredPrimary : entry)),
     ...restoredDuplicates
   ]
   operations.state.automationRuns = nextRuns
   operations.recordAutomationRunsDelta?.(null, prevRuns, nextRuns)
   operations.flush()
-  undoSnapshots.delete(mergeId)
 
   return {
     restored: true,

@@ -1,7 +1,16 @@
 // Detects duplicate scheduled automations (same employee, same instructions, different times)
 // for both create-time merge suggestions and list-level "Merge into one" grouping.
-import type { Automation, AutomationBotResultsTo } from './automation-definition'
+import type { Automation } from './automation-definition'
 import { hasAutomationSchedule } from '../automation-event-triggers'
+import {
+  canonicalAgentOrModelKey,
+  canonicalChatTargetKey,
+  canonicalCostLimitsKey,
+  canonicalPrecheckKey,
+  canonicalProjectOrWorkspaceKey,
+  canonicalResultsToKey,
+  canonicalTimezoneKey
+} from './automation-merge-undo'
 import { canonicalAutomationSchedule } from './scheduling/automation-schedule-canonical-form'
 import {
   combineAutomationSchedules,
@@ -14,6 +23,12 @@ export type AutomationMergeConflictReason =
   | 'cost_limits_differ'
   | 'results_to_differ'
   | 'enabled_differ'
+  | 'timezone_differ'
+  | 'chat_target_differ'
+  | 'agent_or_model_differ'
+  | 'project_or_workspace_differ'
+  | 'precheck_differ'
+  | 'grace_differ'
   | 'too_many_times'
   | 'pending_trial'
 
@@ -40,39 +55,6 @@ export type AutomationMergeSuggestion = {
 /** Normalizes instructions so trivial whitespace/newline differences still match duplicate copies. */
 export function normalizeAutomationPromptForDuplicate(prompt: string): string {
   return prompt.trim().replace(/\s+/g, ' ')
-}
-
-function canonicalResultsToKey(resultsTo: AutomationBotResultsTo | undefined): string {
-  const effective = resultsTo ?? 'chat'
-  if (typeof effective === 'string') {
-    return `kind:${effective}`
-  }
-  if ('channel' in effective) {
-    return `channel:${effective.channel.trim()}`
-  }
-  return `linear:${effective.linearIssue.trim().toUpperCase()}`
-}
-
-function canonicalCostLimitsKey(
-  automation: Pick<
-    Automation,
-    'maxRunCostUsd' | 'maxDailyCostUsd' | 'maxRunDurationMinutes' | 'preventOverlap'
-  >
-): string {
-  const runCap =
-    typeof automation.maxRunCostUsd === 'number' && automation.maxRunCostUsd > 0
-      ? automation.maxRunCostUsd
-      : null
-  const dailyCap =
-    typeof automation.maxDailyCostUsd === 'number' && automation.maxDailyCostUsd > 0
-      ? automation.maxDailyCostUsd
-      : null
-  const durCap =
-    typeof automation.maxRunDurationMinutes === 'number' && automation.maxRunDurationMinutes > 0
-      ? automation.maxRunDurationMinutes
-      : null
-  const overlap = automation.preventOverlap !== false
-  return `${runCap ?? 'none'}:${dailyCap ?? 'none'}:${durCap ?? 'none'}:${overlap}`
 }
 
 function isMergeCandidateAutomation(automation: Automation): boolean {
@@ -121,17 +103,32 @@ export function evaluateAutomationMergeCompatibility(automations: readonly Autom
   combinedRuleCount: number
 } {
   const conflictReasons: AutomationMergeConflictReason[] = []
-  const costKeys = new Set(automations.map(canonicalCostLimitsKey))
-  if (costKeys.size > 1) {
+  if (new Set(automations.map(canonicalCostLimitsKey)).size > 1) {
     conflictReasons.push('cost_limits_differ')
   }
-  const resultsKeys = new Set(automations.map((a) => canonicalResultsToKey(a.bot?.resultsTo)))
-  if (resultsKeys.size > 1) {
+  if (new Set(automations.map((a) => canonicalResultsToKey(a.bot?.resultsTo))).size > 1) {
     conflictReasons.push('results_to_differ')
   }
-  const enabledKeys = new Set(automations.map((a) => Boolean(a.enabled)))
-  if (enabledKeys.size > 1) {
+  if (new Set(automations.map((a) => Boolean(a.enabled))).size > 1) {
     conflictReasons.push('enabled_differ')
+  }
+  if (new Set(automations.map(canonicalTimezoneKey)).size > 1) {
+    conflictReasons.push('timezone_differ')
+  }
+  if (new Set(automations.map(canonicalChatTargetKey)).size > 1) {
+    conflictReasons.push('chat_target_differ')
+  }
+  if (new Set(automations.map(canonicalAgentOrModelKey)).size > 1) {
+    conflictReasons.push('agent_or_model_differ')
+  }
+  if (new Set(automations.map(canonicalProjectOrWorkspaceKey)).size > 1) {
+    conflictReasons.push('project_or_workspace_differ')
+  }
+  if (new Set(automations.map(canonicalPrecheckKey)).size > 1) {
+    conflictReasons.push('precheck_differ')
+  }
+  if (new Set(automations.map((a) => a.missedRunGraceMinutes)).size > 1) {
+    conflictReasons.push('grace_differ')
   }
   if (automations.some((a) => Boolean(a.trial))) {
     conflictReasons.push('pending_trial')

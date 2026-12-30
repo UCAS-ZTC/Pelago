@@ -1,5 +1,6 @@
 // Specialized governance gate rules for sensitive reads, autonomous worker build scripts, IM sends & code tasks.
 import { basename } from 'node:path'
+import { exceedsMaxRunsPerHourFromInputs } from '../../shared/automations/scheduling/automation-schedule-frequency'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import { directFileToolVerb } from './pelago-direct-file-write-tools'
 import { type DirectReadScope, isProtectedDirectRead } from './pelago-direct-plain-read'
@@ -78,34 +79,29 @@ export function classifyAutonomousWorkerBuildGate(input: {
 }
 
 function isHighFrequencyNativeAutomationArgs(args: Record<string, unknown>): boolean {
-  const raw: string[] = []
+  const triggers: string[] = []
   if (typeof args.trigger === 'string' && args.trigger.trim()) {
-    raw.push(args.trigger)
+    triggers.push(args.trigger)
   }
   if (Array.isArray(args.triggers)) {
     for (const item of args.triggers) {
       if (typeof item === 'string' && item.trim()) {
-        raw.push(item)
+        triggers.push(item)
       }
     }
   }
-  const parts = raw.flatMap((entry) => entry.split('|').map((part) => part.trim()).filter(Boolean))
-  let hourlyCount = 0
-  for (const part of parts) {
-    const fields = part.split(/\s+/)
-    if (fields.length !== 5) {
-      continue
-    }
-    const minute = fields[0]!
-    const step = /^\*\/(\d{1,2})$/.exec(minute)
-    if (step ? Number(step[1]) < 15 : !/^\d{1,2}(?:,\d{1,2}){0,3}$/.test(minute)) {
-      return true
-    }
-    if (fields[1] === '*') {
-      hourlyCount += 1
+  const times: string[] = []
+  if (typeof args.time === 'string' && args.time.trim()) {
+    times.push(args.time)
+  }
+  if (Array.isArray(args.times)) {
+    for (const item of args.times) {
+      if (typeof item === 'string' && item.trim()) {
+        times.push(item)
+      }
     }
   }
-  return hourlyCount > 4
+  return exceedsMaxRunsPerHourFromInputs({ triggers, times })
 }
 
 export function classifyDirectCollabGovernanceGate(input: {

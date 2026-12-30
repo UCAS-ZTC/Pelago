@@ -10,7 +10,9 @@ import type { Automation } from '../../../../../shared/automations/automation-de
 import type { AutomationRun } from '../../../../../shared/automations/history/automation-run'
 import { formatUiAutomationSchedule } from './automation-schedule-label'
 import { AutomationScheduleSummary } from './AutomationScheduleSummary'
+import { AutomationDetailMergeUndoCard } from './AutomationDetailMergeUndoCard'
 import { AutomationTrialBanner } from '../runs/AutomationTrialBanner'
+import type { AutomationTrialControls } from '../runs/use-automation-trial-actions'
 import { formatUiNarrowDuration } from '@/i18n/relative-time-format'
 import { AutomationRunErrorNotice } from '../automation-page-parts'
 import { DetailNotice, DetailPropertySection, formatGrace, type DetailProperty } from './AutomationDetailSections'
@@ -51,6 +53,7 @@ type AutomationDetailProps = {
   onAcceptTrial?: () => void
   onEditTrial?: () => void
   isAcceptingTrial?: boolean
+  trialControls?: AutomationTrialControls
 }
 
 const NO_HISTORY_RECOVERY = (): void => {}
@@ -73,7 +76,8 @@ export function AutomationDetail({
   isMigrating,
   onAcceptTrial,
   onEditTrial,
-  isAcceptingTrial
+  isAcceptingTrial,
+  trialControls
 }: AutomationDetailProps): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
@@ -115,7 +119,9 @@ export function AutomationDetail({
     !automation.enabled && automation.trial?.kind === 'new'
       ? automation.trial.status === 'running'
         ? t('automations.trial.tryingNow', 'Trying once…')
-        : t('automations.trial.triedNotEnabled', 'Tried, not enabled yet')
+        : automation.trial.status === 'failed'
+          ? t('automations.trial.failedBadge', 'Trial failed, not enabled')
+          : t('automations.trial.triedNotEnabled', 'Tried, not enabled yet')
       : !automation.enabled
         ? t('auto.components.automations.enablement.paused', 'Paused')
         : needsMigration
@@ -272,13 +278,28 @@ export function AutomationDetail({
         </p>
       </header>
 
-      {automation.trial && onAcceptTrial && onEditTrial ? (
+      {automation.trial && (onAcceptTrial ?? trialControls?.onAcceptTrial) && onEditTrial ? (
         <AutomationTrialBanner
           trialKind={automation.trial.kind}
           status={automation.trial.status}
-          isAccepting={isAcceptingTrial}
-          onAccept={onAcceptTrial}
+          failureKind={automation.trial.failureKind}
+          failureReason={automation.trial.failureReason}
+          isAccepting={isAcceptingTrial ?? trialControls?.isAcceptingTrial}
+          isRetrying={trialControls?.isRetryingTrial}
+          isDiscarding={trialControls?.isDiscardingTrial}
+          onAccept={(onAcceptTrial ?? trialControls?.onAcceptTrial)!}
           onEdit={onEditTrial}
+          onRetry={trialControls?.onRetryTrial}
+          onDiscard={trialControls?.onDiscardTrial}
+        />
+      ) : null}
+
+      {trialControls?.onUndoMerge ? (
+        <AutomationDetailMergeUndoCard
+          automation={automation}
+          now={now}
+          isUndoing={trialControls.isUndoingMerge}
+          onUndoMerge={trialControls.onUndoMerge}
         />
       ) : null}
 

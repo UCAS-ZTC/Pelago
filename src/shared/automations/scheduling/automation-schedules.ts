@@ -13,6 +13,12 @@ import {
 import { cronHasPossibleOccurrence } from './automation-cron-occurrence'
 import { escapeTerminalControlCharacters } from '../../terminal/output/terminal-control-character-escape'
 
+export {
+  MAX_UNAPPROVED_RUNS_PER_HOUR,
+  exceedsMaxRunsPerHour,
+  exceedsMaxRunsPerHourFromInputs
+} from './automation-schedule-frequency'
+
 export type AutomationCronScheduleClassification =
   | { kind: 'hourly'; minute: number; label: string }
   | { kind: 'daily'; hour: number; minute: number; label: string }

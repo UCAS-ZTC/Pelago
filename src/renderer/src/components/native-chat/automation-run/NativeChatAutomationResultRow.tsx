@@ -7,7 +7,11 @@ import { openBotAutomation } from '@/components/bots/bot-automation-open'
 import { useBotForWorkspace } from '@/components/bots/bot-workspace'
 import { useBotActivity } from '@/components/bots/use-bot-activity'
 import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
-import { acceptAutomationTrialForTarget } from '@/components/automations/hosts/automation-trial-merge-client'
+import {
+  acceptAutomationTrialForTarget,
+  discardAutomationTrialForTarget,
+  runAutomationTrialForTarget
+} from '@/components/automations/hosts/automation-trial-merge-client'
 import { AutomationTrialBanner } from '@/components/automations/runs/AutomationTrialBanner'
 import {
   AUTOMATION_RESULT_NOTE_COPY as COPY,
@@ -90,8 +94,12 @@ export function NativeChatAutomationResultRow({
     note.costUnavailableReason === 'engine_own_login' ? formatOwnLoginCostNotice(t) : undefined
   const canOpenLocalFile = (owner?.target ?? { kind: 'local' }).kind === 'local'
   const [acceptingTrial, setAcceptingTrial] = useState(false)
+  const [retryingTrial, setRetryingTrial] = useState(false)
+  const [discardingTrial, setDiscardingTrial] = useState(false)
   const [acceptedTrial, setAcceptedTrial] = useState(false)
+  const [discardedTrial, setDiscardedTrial] = useState(false)
   const target = owner?.target ?? { kind: 'local' as const }
+  const trialFailed = !finished || note.result.trim() === ''
   const handleAcceptTrial = async (): Promise<void> => {
     setAcceptingTrial(true)
     try {
@@ -106,6 +114,36 @@ export function NativeChatAutomationResultRow({
       toast.error(error instanceof Error ? error.message : String(error))
     } finally {
       setAcceptingTrial(false)
+    }
+  }
+  const handleRetryTrial = async (): Promise<void> => {
+    setRetryingTrial(true)
+    try {
+      await runAutomationTrialForTarget(target, note.automationId, note.trialKind)
+      toast.success(t('automations.trial.restartedToast', 'Started another trial run.'))
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error))
+    } finally {
+      setRetryingTrial(false)
+    }
+  }
+  const handleDiscardTrial = async (): Promise<void> => {
+    setDiscardingTrial(true)
+    try {
+      await discardAutomationTrialForTarget(target, note.automationId)
+      setDiscardedTrial(true)
+      toast.success(
+        note.trialKind === 'edit'
+          ? t('automations.trial.discardedEditToast', 'Kept the current settings.')
+          : t(
+              'automations.trial.discardedNewToast',
+              'Kept paused. You can enable it anytime.'
+            )
+      )
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error))
+    } finally {
+      setDiscardingTrial(false)
     }
   }
   return (
@@ -178,15 +216,30 @@ export function NativeChatAutomationResultRow({
             ))}
           </div>
         ) : null}
-        {note.trial === true && finished ? (
+        {note.trial === true ? (
           <div className="mt-2.5">
             <AutomationTrialBanner
               compact
               trialKind={note.trialKind ?? 'new'}
-              status="ready"
+              status={trialFailed ? 'failed' : 'ready'}
+              failureKind={
+                note.stopped
+                  ? 'stopped'
+                  : !finished
+                    ? 'failed'
+                    : note.result.trim() === ''
+                      ? 'empty_reply'
+                      : undefined
+              }
+              failureReason={!finished ? note.result.trim() || undefined : undefined}
               isAccepting={acceptingTrial}
+              isRetrying={retryingTrial}
+              isDiscarding={discardingTrial}
               accepted={acceptedTrial}
+              discarded={discardedTrial}
               onAccept={() => void handleAcceptTrial()}
+              onRetry={() => void handleRetryTrial()}
+              onDiscard={() => void handleDiscardTrial()}
               onEdit={() =>
                 openBotAutomation(getRuntimeTargetHostId(target), note.automationId, null)
               }

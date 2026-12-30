@@ -1,5 +1,6 @@
 // Resolves Pelago CLI argv words against the single command tier catalog in `pelago-cli-command-tiers.ts`.
 import { CLI_BOOLEAN_FLAGS, CLI_GLOBAL_VALUE_FLAGS } from '../../shared/cli/cli-argument-boundary'
+import { exceedsMaxRunsPerHourFromInputs } from '../../shared/automations/scheduling/automation-schedule-frequency'
 import { asksForCliHelp } from '../bots/bot-look-around-read-commands'
 import {
   PELAGO_CLI_COMMAND_ALIASES,
@@ -27,28 +28,6 @@ const WORKER_START_UNSAFE_FLAG_RE = /^--(?:on|on-client|setup|setup-source|termi
 const AUTOMATION_OWNER_FLAG_RE =
   /^--(?:precheck|on|provider|agent|model|effort|extra-agent-args|setup|repo|workspace|project|project-host-setup)(?:=|$)/
 const PLAIN_CMD_WORD_RE = /^[a-z][a-z0-9-]*$/
-
-function isHighFrequencyCron(trigger: string): boolean {
-  const parts = trigger.split('|').map((part) => part.trim()).filter(Boolean)
-  let hourlyCount = 0
-  for (const part of parts) {
-    const fields = part.split(/\s+/)
-    if (fields.length !== 5) {
-      continue
-    }
-    const minute = fields[0]!
-    const hour = fields[1]!
-    const step = /^\*\/(\d{1,2})$/.exec(minute)
-    const fast = step ? Number(step[1]) < 15 : !/^\d{1,2}(?:,\d{1,2}){0,3}$/.test(minute)
-    if (fast) {
-      return true
-    }
-    if (hour === '*') {
-      hourlyCount += 1
-    }
-  }
-  return hourlyCount > 4
-}
 
 function allFlagValues(args: readonly string[], name: string): string[] {
   const prefix = `--${name}=`
@@ -207,10 +186,11 @@ export function resolvePelagoCliCommand(args: readonly string[]): ResolvedPelago
     if (key === 'automations create' || key === 'automations edit') {
       const resultsTo = allFlagValues(rest, 'results-to')
       const triggers = [...allFlagValues(rest, 'trigger'), ...allFlagValues(rest, 'schedule')]
+      const times = allFlagValues(rest, 'time')
       if (
         rest.some((word) => AUTOMATION_OWNER_FLAG_RE.test(word)) ||
         resultsTo.some((place) => place !== 'chat' && place !== 'none') ||
-        (triggers.length > 0 && isHighFrequencyCron(triggers.join(' | ')))
+        exceedsMaxRunsPerHourFromInputs({ triggers, times, day: singleFlagValue(rest, 'day') })
       ) {
         tier = 'owner'
       }

@@ -1,4 +1,4 @@
-// Renders trial acceptance actions and earlier-missed catch-up notices on Run Details.
+// Renders trial review/retry/discard actions and earlier-missed catch-up notices on Run Details.
 import React from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import type { Automation } from '../../../../../shared/automations/automation-definition'
@@ -9,31 +9,48 @@ export function AutomationRunTrialNotices({
   automation,
   run,
   isAcceptingTrial,
+  isRetryingTrial,
+  isDiscardingTrial,
   onAcceptTrial,
-  onEditTrial
+  onEditTrial,
+  onRetryTrial,
+  onDiscardTrial
 }: {
   automation: Automation | null
   run: AutomationRun
   isAcceptingTrial?: boolean
+  isRetryingTrial?: boolean
+  isDiscardingTrial?: boolean
   onAcceptTrial?: () => void
   onEditTrial?: () => void
+  onRetryTrial?: () => void
+  onDiscardTrial?: () => void
 }): React.JSX.Element | null {
   const t = useTranslate()
-  const showTrialBanner =
-    run.trial === true && automation?.trial && onAcceptTrial && onEditTrial
+  const trial = automation?.trial
+  const isCurrentTrialRun = !trial?.lastTrialRunId || trial.lastTrialRunId === run.id
+  const showTrialBanner = Boolean(
+    run.trial === true && trial && isCurrentTrialRun && onAcceptTrial && onEditTrial
+  )
   const earlierMissed = run.earlierMissedCount ?? 0
   if (!showTrialBanner && earlierMissed <= 0) {
     return null
   }
   return (
     <>
-      {showTrialBanner ? (
+      {showTrialBanner && trial ? (
         <AutomationTrialBanner
-          trialKind={automation.trial!.kind}
-          status={automation.trial!.status}
+          trialKind={trial.kind}
+          status={trial.status}
+          failureKind={trial.failureKind}
+          failureReason={trial.failureReason}
           isAccepting={isAcceptingTrial}
-          onAccept={onAcceptTrial}
-          onEdit={onEditTrial}
+          isRetrying={isRetryingTrial}
+          isDiscarding={isDiscardingTrial}
+          onAccept={onAcceptTrial!}
+          onEdit={onEditTrial!}
+          onRetry={onRetryTrial}
+          onDiscard={onDiscardTrial}
         />
       ) : null}
       {earlierMissed > 0 ? (

@@ -235,6 +235,7 @@ import {
   AutomationRuns,
   AutomationTrialAccept,
   AutomationTrialDiscard,
+  AutomationTrialRun,
   AutomationUpdate
 } from './automations/automation-params'
 import {
@@ -1689,6 +1690,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'automation.show': AutomationId,
   'automation.trial.accept': AutomationTrialAccept,
   'automation.trial.discard': AutomationTrialDiscard,
+  'automation.trial.run': AutomationTrialRun,
   'automation.update': AutomationUpdate,
   'bitbucket.connect': BitbucketConnectParams,
   'bitbucket.disconnect': null,

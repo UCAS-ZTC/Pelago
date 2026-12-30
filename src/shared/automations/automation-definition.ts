@@ -57,11 +57,23 @@ export type AutomationTrialPendingChanges = {
   preventOverlap?: boolean
 }
 
+/** Reason a pre-launch trial did not complete cleanly. */
+export type AutomationTrialFailureKind =
+  | 'failed'
+  | 'timeout'
+  | 'cost_cap'
+  | 'stopped'
+  | 'empty_reply'
+  | 'interrupted'
+
 /** Pre-launch trial state for either a brand-new task (paused until accepted) or staged edits on a live task. */
 export type AutomationTrialState = {
   kind: 'new' | 'edit'
-  status: 'running' | 'ready'
+  status: 'running' | 'ready' | 'failed'
   lastTrialRunId?: string | null
+  /** Populated when `status === 'failed'` so UI and employees know why the trial did not succeed. */
+  failureKind?: AutomationTrialFailureKind
+  failureReason?: string
   /** Chat session where an employee started this trial (used to verify owner in-chat confirmation). */
   originSessionId?: string | null
   /** Epoch ms when the latest trial finished and its result was ready for owner review. */
@@ -70,6 +82,27 @@ export type AutomationTrialState = {
   pendingChanges?: AutomationTrialPendingChanges
   createdAt: number
   updatedAt: number
+}
+
+/** 30-day undo window persisted on a merged automation. */
+export const AUTOMATION_MERGE_UNDO_WINDOW_MS = 30 * 24 * 60 * 60 * 1000
+
+export type AutomationMergeMovedRun = {
+  runId: string
+  fromAutomationId: string
+  originalRunNumber?: number
+}
+
+/** Persisted pre-merge snapshot on the merged task so undo survives navigation and restarts for 30 days. */
+export type AutomationMergeHistory = {
+  mergeId: string
+  mergedAt: number
+  expiresAt: number
+  /** Canonical schedule produced by the merge, used to detect post-merge schedule edits. */
+  mergedRrule: string
+  previousPrimary: Omit<Automation, 'mergeHistory'>
+  removedDuplicates: Omit<Automation, 'mergeHistory'>[]
+  movedRuns: AutomationMergeMovedRun[]
 }
 
 /** Who created an automation, when Orca knows it was not the person. Set by Orca, never by the
@@ -150,6 +183,8 @@ export type Automation = {
   preventOverlap?: boolean
   /** Active trial state before going live (new task stays disabled; edit keeps old config running). */
   trial?: AutomationTrialState
+  /** Persisted 30-day undo snapshot when this task was formed by merging duplicate tasks (ignored by older hosts). */
+  mergeHistory?: AutomationMergeHistory
   createdAt: number
   updatedAt: number
   createdBy?: AutomationCreator

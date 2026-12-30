@@ -6,6 +6,7 @@
 // An employee's own schedule: `pelago automations create|edit|remove|run|cancel-run` for themselves. The host
 // refuses an employee's session any automation that is not theirs, so what is checked here is that the
 // command does nothing beyond that: no program to run first, no other place for the result, no outside event.
+import { exceedsMaxRunsPerHourFromInputs } from '../../shared/automations/scheduling/automation-schedule-frequency'
 import type { GovernedFlagSpec, GovernedParsedToken } from './pelago-direct-worker-command'
 
 type ValidateFlags = (
@@ -65,28 +66,6 @@ function valuesOf(tokens: readonly GovernedParsedToken[], flags: readonly string
   })
 }
 
-/** Four times an hour at most: each run costs model use, and nobody was asked. */
-function runsOftenerThanFourTimesAnHour(triggers: readonly string[]): boolean {
-  const parts = triggers.flatMap((entry) => entry.split('|').map((part) => part.trim()).filter(Boolean))
-  let hourlyCount = 0
-  for (const part of parts) {
-    const fields = part.split(/\s+/)
-    if (fields.length !== 5) {
-      continue
-    }
-    const minute = fields[0]!
-    const hour = fields[1]!
-    const step = /^\*\/(\d{1,2})$/.exec(minute)
-    if (step ? Number(step[1]) < 15 : !/^\d{1,2}(?:,\d{1,2}){0,3}$/.test(minute)) {
-      return true
-    }
-    if (hour === '*') {
-      hourlyCount += 1
-    }
-  }
-  return hourlyCount > 4
-}
-
 /** `tokens` start with the CLI's name and `automations`. */
 export function matchGovernedOwnAutomationCommand(
   tokens: readonly GovernedParsedToken[],
@@ -105,7 +84,10 @@ export function matchGovernedOwnAutomationCommand(
   return (
     validateFlags(tokens, idIsWord ? 4 : 3, spec, true) &&
     valuesOf(tokens, ['--results-to']).every((place) => place === 'chat' || place === 'none') &&
-    !runsOftenerThanFourTimesAnHour(valuesOf(tokens, ['--trigger', '--schedule']))
+    !exceedsMaxRunsPerHourFromInputs({
+      triggers: valuesOf(tokens, ['--trigger', '--schedule']),
+      times: valuesOf(tokens, ['--time'])
+    })
   )
 }
 

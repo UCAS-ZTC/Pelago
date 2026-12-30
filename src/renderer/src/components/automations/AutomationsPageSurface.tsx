@@ -279,9 +279,8 @@ export function AutomationsPageSurface({
             runSelectedRowAction((row) => managementActions.reviewSkippedSetup(row, content))
           }
           onSelectRun={(run) => setSelectedAutomationRunPageId(run.id)}
-          onAcceptTrial={() => runSelectedRowAction((row) => void trialActions.acceptTrial(row))}
           onEditTrial={() => runSelectedRowAction(editorActions.openEditDialog)}
-          isAcceptingTrial={Boolean(selected && trialActions.acceptingId === selected.id)}
+          trialControls={trialActions.controlsFor(selectedRow)}
         />
       )
     }
@@ -359,8 +358,7 @@ export function AutomationsPageSurface({
           }
           openAutomationRunPage={navigation.openSelectedAutomationRun}
           showAllRuns={() => navigation.showSelectedAutomation('runs')}
-          onAcceptTrial={() => runSelectedRowAction((row) => void trialActions.acceptTrial(row))}
-          isAcceptingTrial={Boolean(selected && trialActions.acceptingId === selected.id)}
+          trialControls={trialActions.controlsFor(selectedRow)}
         />
       )
     }

@@ -44,7 +44,9 @@ export function AutomationListNextRunCell({
     const label =
       trial.status === 'running'
         ? t('automations.trial.tryingNow', 'Trying once…')
-        : t('automations.trial.triedNotEnabled', 'Tried, not enabled yet')
+        : trial.status === 'failed'
+          ? t('automations.trial.failedBadge', 'Trial failed, not enabled')
+          : t('automations.trial.triedNotEnabled', 'Tried, not enabled yet')
     return (
       <span
         data-testid="automation-list-trial-status"
@@ -101,7 +103,9 @@ export function AutomationListNextRunCell({
     const editLabel =
       trial.status === 'running'
         ? t('automations.trial.editTrialRunning', 'Trying new version…')
-        : t('automations.trial.editTrialPending', 'New version tried')
+        : trial.status === 'failed'
+          ? t('automations.trial.editTrialFailed', 'New version trial failed')
+          : t('automations.trial.editTrialPending', 'New version tried')
     return (
       <span
         className={cn(CELL_CLASS, 'flex flex-col')}
