@@ -33,7 +33,7 @@ import type { DirectToolExecutionOutput, DirectToolRunContext } from './pelago-d
 
 const UNTRUSTED_DOC_PATH_RE = /(?:^|[\\/])(?:vault-downloads|im-attachments)(?:[\\/]|$)/i
 
-function resolveReadUntrustedLabel(
+export function resolveReadUntrustedLabel(
   displayPath: string, targetPath: string, isRichDoc: boolean, isExternalReadonly: boolean
 ): string | undefined {
   return isRichDoc || isExternalReadonly || UNTRUSTED_DOC_PATH_RE.test(displayPath) || UNTRUSTED_DOC_PATH_RE.test(targetPath)

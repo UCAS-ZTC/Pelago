@@ -10,6 +10,7 @@ import { commandInvokesGh } from './pelago-direct-gh-read'
 import { parseSafeLocalGitCommitCommandSteps } from './pelago-direct-git-commit-command'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import { resolveSandboxedDirPath } from './pelago-direct-path-sandbox'
+import { readOnlyPythonCommandOpens, stripUntrustedPythonEnv } from './pelago-direct-python-fs-check'
 import { inspectReadOnlyGitRepoSync } from './pelago-direct-readonly-git-repo'
 import {
   buildSafeReadOnlyGitArgv,
@@ -193,6 +194,9 @@ export async function runDirectSandboxedShell(args: {
     subordinateHomes: args.subordinateHomes,
     actsForOwner: args.actsForOwner,
     cwd: args.cwd
+  }
+  if (readOnlyPythonCommandOpens(command, { ...gitScope, env }) !== null) {
+    stripUntrustedPythonEnv(env)
   }
   const parsedReadOnlyGit = directCli
     ? null

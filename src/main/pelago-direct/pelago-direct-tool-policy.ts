@@ -28,7 +28,7 @@ import { isGovernedBotCommand } from './pelago-direct-bot-text-file'
 import { ownFileMove } from './pelago-direct-own-file-moves'
 import { employeeToolCommandPathRefusal } from './pelago-direct-engine-commands'
 import { isShortSleepCommand } from './pelago-cli-command-check'
-import { isPureCalculation } from './pelago-direct-pure-calculation'
+import { isFreeCalcOrReadOnlyPython } from './pelago-direct-python-fs-check'
 import { isOwnAgentRead, isOwnCliRead } from './pelago-direct-own-cli-read'
 import { plainLookRedirectReason } from './pelago-direct-file-read-command'
 import { isOwnFreeWrite, isOwnWorkingFile, isProtectedDirectRead, readableFolders } from './pelago-direct-plain-read'
@@ -288,8 +288,8 @@ export function classifyDirectToolPolicy(
   ) {
     return { decision: 'allow' }
   }
-  // Company rules let these through too: the clock, short waits, pure calculations, and git's own views of the project.
-  if (toolName === 'run_shell' && ctx.actsForOwner === true && (isOwnCliRead(rawCmd, ctx) || isOwnAgentRead(rawCmd, ctx) || isShortSleepCommand(rawCmd) || isPureCalculation(rawCmd, ctx.launchDirectory, rawCwd) || isStrictReadOnlyShellCommand(rawCmd, { ...ctx, cwd: rawCwd || undefined }))) { return { decision: 'allow' } }
+  // Company rules let these through too: the clock, short waits, pure calculations, read-only python scripts, and git's own views of the project.
+  if (toolName === 'run_shell' && ctx.actsForOwner === true && (isOwnCliRead(rawCmd, ctx) || isOwnAgentRead(rawCmd, ctx) || isShortSleepCommand(rawCmd) || isFreeCalcOrReadOnlyPython(rawCmd, { ...ctx, cwd: rawCwd || undefined }) || isStrictReadOnlyShellCommand(rawCmd, { ...ctx, cwd: rawCwd || undefined }))) { return { decision: 'allow' } }
   const sessionHasFileWrites =
     ctx.hasSessionFileWrites === true ||
     (ctx.hasSessionFileWrites !== false && Boolean(ctx.sessionId) && hasDirectSessionFileWrites(ctx.sessionId!))

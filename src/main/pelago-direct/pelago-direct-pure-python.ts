@@ -1,6 +1,14 @@
-// Token-whitelist validator for `python -c` / `python3 -c` / `py -c` pure calculations. Of all modules only `math` and
-// `datetime` may be imported, and only from a folder that has no file of such a name: Python looks there first.
+// Token-whitelist validator for `python -c` / `python3 -c` / `py -c` pure calculations, plus re-exports of the
+// expanded read-only Python script inspector.
 import { readdirSync } from 'node:fs'
+export {
+  inspectReadOnlyPythonSource,
+  type ReadOnlyPythonSourceAnalysis
+} from './pelago-direct-python-check'
+export type {
+  PythonReadAccessKind,
+  PythonScriptOpenTarget
+} from './pelago-direct-python-calls'
 
 type PyTok = { kind: 'num' | 'str' | 'fstr' | 'ident' | 'kw' | 'op' | 'nl'; value: string }
 

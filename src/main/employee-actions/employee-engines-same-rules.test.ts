@@ -219,8 +219,22 @@ const ACTIONS: readonly Action[] = [
   command('powershell -NoProfile -Command "1 + 2 * 3"', ASKS),
   command(`'curl' -f 'https://example.com'`, ASKS),
   command('python -c "d={1:952,2:870,3:788}; print(sum(d[i] for i in range(1,4)))"', RUNS),
-  command('python3 -c "import statistics as st; print(round(st.mean([952,870,788]), 2))"', ASKS),
+  command('python3 -c "import statistics as st; print(round(st.mean([952,870,788]), 2))"', RUNS),
   command('py -c "import math; print(math.floor(sum([x*2 for x in range(10) if x > 3])))"', RUNS),
+  // Read-only Python scripts reading own/project files: same rules on every engine
+  command('python -c "print(len(open(\'notes.md\', encoding=\'utf-8\').read()))"', RUNS),
+  command('python -c "from pathlib import Path; print(len(Path(\'PROJECT/readme.md\').read_text(encoding=\'utf-8\')))"', RUNS),
+  command('python -c "import os, hashlib; p=\'notes.md\'; print(os.path.getsize(p), hashlib.sha256(open(p,\'rb\').read()).hexdigest()[:8])"', RUNS),
+  command('python -c "import sys, collections; sys.stdout.reconfigure(encoding=\'utf-8\'); print(collections.Counter(open(\'notes.md\').read().split()).most_common(3))"', RUNS),
+  command('python -c "with open(\'notes.md\', \'r\', encoding=\'utf-8\') as f:\n    lines = f.readlines()\nprint(len(lines))"', RUNS),
+  // Disallowed Python scripts: writes, secret/identity reads, escapes, ReDoS
+  command('python -c "open(\'notes.md\', \'w\').write(\'x\')"', ASKS),
+  command('python -c "print(open(\'.env\').read())"', ASKS),
+  command('python -c "print(open(\'SOUL.md\').read())"', ASKS),
+  command('python -c "print(open(\'../../../outside.txt\').read())"', ASKS),
+  command('python -c "from pathlib import Path; Path(\'notes.md\').unlink()"', ASKS),
+  command('python -c "import os; os.system(\'id\')"', ASKS),
+  command('python -c "import re; re.findall(r\'(a+)+$\', \'aaaa!\')"', ASKS),
   // Looks like calculation, actually is not
   command('$x=Get-Content notes.md', ASKS),
   command('1+(rm x)', ['refused', 'chat', 'refused'], [ASKS, DELETE_SAVED]),
