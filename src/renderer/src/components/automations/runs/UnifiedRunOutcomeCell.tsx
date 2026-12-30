@@ -17,6 +17,7 @@ import { formatLocalizedDelegationNote } from '@/components/pelago-org/pelago-de
 import { formatLocalizedPipelineRunError } from '@/components/pelago-pipelines/pelago-pipeline-localized-messages'
 import { dispatchErrorWords, dispatchSummaryWords } from '@/components/ztc-events/ztc-event-dispatch-words'
 import { Badge } from '@/components/ui/badge'
+import { formatUiNarrowDuration } from '@/i18n/relative-time-format'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type {
@@ -117,25 +118,34 @@ export function formatUnifiedRunSubtext(item: UnifiedRunItem, t: Translate): str
   return item.needsText ?? null
 }
 
-export function formatUnifiedRunDuration(durationMs: number | null, t: Translate): string {
+/** At most two units, in the owner's language: "4m 15s", "4\u5206\u949f 15\u79d2". */
+export function formatUnifiedRunDuration(
+  durationMs: number | null,
+  t: Translate,
+  intlLocale: string
+): string {
   if (durationMs === null || !Number.isFinite(durationMs) || durationMs < 0) {
-    return t('automations.unifiedRuns.durationUnknown', '—')
+    return t('automations.unifiedRuns.durationUnknown', '\u2014')
   }
-  const totalSec = Math.round(durationMs / 1_000)
-  if (totalSec < 1) {
-    return '<1s'
+  const seconds = Math.round(durationMs / 1_000)
+  if (seconds < 1) {
+    return `<${formatUiNarrowDuration(1, 'second', intlLocale)}`
   }
-  if (totalSec < 60) {
-    return `${totalSec}s`
-  }
-  const min = Math.floor(totalSec / 60)
-  const sec = totalSec % 60
-  if (min < 60) {
-    return sec > 0 ? `${min}m ${sec}s` : `${min}m`
-  }
-  const hr = Math.floor(min / 60)
-  const remMin = min % 60
-  return remMin > 0 ? `${hr}h ${remMin}m` : `${hr}h`
+  const minutes = Math.floor(seconds / 60)
+  const parts: [number, 'hour' | 'minute' | 'second'][] =
+    minutes < 60
+      ? [
+          [minutes, 'minute'],
+          [seconds % 60, 'second']
+        ]
+      : [
+          [Math.floor(minutes / 60), 'hour'],
+          [minutes % 60, 'minute']
+        ]
+  return parts
+    .filter(([value]) => value > 0)
+    .map(([value, unit]) => formatUiNarrowDuration(value, unit, intlLocale))
+    .join(' ')
 }
 
 export function UnifiedRunKindBadge({ kind }: { kind: UnifiedRunKind }): React.JSX.Element {

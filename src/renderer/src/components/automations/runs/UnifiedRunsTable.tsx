@@ -172,7 +172,7 @@ export function UnifiedRunsTable({
                   </div>
 
                   <div className="min-w-0 truncate text-xs text-muted-foreground tabular-nums">
-                    {formatUnifiedRunDuration(item.durationMs, t)}
+                    {formatUnifiedRunDuration(item.durationMs, t, intlLocale)}
                   </div>
 
                   <div className="flex min-w-0 items-center">
