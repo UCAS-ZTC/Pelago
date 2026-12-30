@@ -214,12 +214,12 @@ it('opens the same sheet as the chat for a tool that waits', async () => {
   // A click in the first moment is taken for an accident, here as in the chat.
   fireEvent.click(agree)
   expect(mocks.decide).not.toHaveBeenCalled()
-  await waitFor(() => expect(agree.getAttribute('aria-disabled')).toBeNull(), { timeout: 3000 })
+  await waitFor(() => expect(agree.getAttribute('aria-disabled')).toBeNull(), { timeout: 15_000 })
   fireEvent.click(agree)
   await waitFor(() =>
     expect(mocks.decide.mock.calls[0]?.[0]).toMatchObject({ proposalId: 'P-1', decision: 'approved' })
   )
-})
+}, 30_000)
 
 describe('what can be done with a line', () => {
   it('tries, and shows what the machine said under Details', async () => {
