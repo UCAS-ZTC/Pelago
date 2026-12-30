@@ -7,7 +7,6 @@ import { setHostGlobalDefaultModelFabricReader } from '../pelago-direct/pelago-d
 import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import {
-  resolveBotSessionModelFabricEnv,
   resolveEffectiveRecordModelFabric,
   setHostModelFabricBotResolver,
   setHostModelFabricBudgetLockChecker
@@ -23,6 +22,7 @@ import {
 } from '../../shared/ztc-bots/pelago-model-policy-resolution'
 import { PELAGO_ROUTABLE_TIERS } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import { readCompanyModelPolicy } from './pelago-model-routing/pelago-model-registry-store'
+import { resolveSessionEnvWithStandIn } from './pelago-model-routing/pelago-session-model-stand-in'
 import { resolveEffectiveModelPolicyFromLoaded } from './pelago-model-routing/pelago-model-router-runtime'
 
 export function createBotModelFabricSessionWiring(deps: {
@@ -86,7 +86,7 @@ export function createBotModelFabricSessionWiring(deps: {
   }
   return {
     resolveSessionModelFabricEnv: (record, spawnToken) =>
-      resolveBotSessionModelFabricEnv(deps.botOfRecord(record), record, deps.botById, spawnToken),
+      resolveSessionEnvWithStandIn(deps.botOfRecord(record), record, deps.botById, spawnToken),
     isSessionModelFabricEnabled: (record) =>
       resolveEffectiveRecordModelFabric(deps.botOfRecord(record), record) !== null,
     resolveSessionBot: (record) => deps.botOfRecord(record),

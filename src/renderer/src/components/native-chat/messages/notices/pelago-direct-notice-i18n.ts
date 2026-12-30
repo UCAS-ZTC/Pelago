@@ -26,6 +26,8 @@ const SERVICE_BUSY_RETRY_RE =
   /^The model service is busy \(HTTP (\d+)\); trying again \((\d+)\/(\d+)\)\.$/
 const MODEL_FALLBACK_RE =
   /^The chosen model (\S+) is not available right now; this chat uses (\S+) instead\.$/
+const NO_MODEL_LEFT_RE =
+  /^The chosen model (\S+) is switched off or has no key, and no other model can take over\.$/
 const BG_JOB_PROMOTED_RE =
   /^Promoted (.+) to background job ([^\s]+) to handle your new steering message\.$/
 const BG_JOB_SETTLED_RE =
@@ -237,6 +239,14 @@ export function localizePelagoDirectTurnNotice(
       'pelago.direct.modelFallback',
       'The chosen model {{chosen}} is not available right now, so this chat uses {{used}} instead. Check it in Model Routing Center.',
       { chosen: fallback[1], used: fallback[2] }
+    )
+  }
+  const noModel = NO_MODEL_LEFT_RE.exec(trimmed)
+  if (noModel?.[1]) {
+    return t(
+      'pelago.direct.noModelLeft',
+      'The chosen model {{chosen}} is switched off or has no key, and no other model can take over. Turn it on in Model Routing Center, or choose another model for this employee.',
+      { chosen: noModel[1] }
     )
   }
   const bgPromoted = BG_JOB_PROMOTED_RE.exec(trimmed)
