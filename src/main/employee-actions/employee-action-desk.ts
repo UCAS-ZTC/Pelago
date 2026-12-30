@@ -185,15 +185,18 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
       ports.installedTool(employee, name).catch(() => null)
     )
     externalReads.rememberResolved(request, action)
+    const actionScope = {
+      ...ctx,
+      governancePolicy,
+      isIsolatedStep: employee.isIsolatedStep
+    }
     const verdicts = await resolveGitContentVerdicts(
       judgeEmployeeAction(action, {
-        ...ctx,
-        governancePolicy,
-        isIsolatedStep: employee.isIsolatedStep,
+        ...actionScope,
         engine: request.engine,
         generation: request.generation
       }),
-      ctx
+      actionScope
     )
     const refused = verdicts.find((verdict) => verdict.answer === 'refuse')
     if (refused?.answer === 'refuse') {
@@ -204,7 +207,7 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
     const externalVerdicts = verdicts.filter(
       (verdict): verdict is ExternalEmployeeVerdict => verdict.answer === 'ask-external'
     )
-    const places = await checkVerdictPlaces(verdicts, ctx)
+    const places = await checkVerdictPlaces(verdicts, actionScope)
     if (!places.ok && places.refusal) {
       return refuse(places.refusal)
     }

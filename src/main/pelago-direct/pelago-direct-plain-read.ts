@@ -27,10 +27,28 @@ export type DirectReadScope = {
   writableAllowedDirs?: readonly string[]
   /** Owner-named & chat-approved external write places (strictly separate from `writableAllowedDirs`). */
   externalWriteScope?: ExternalWriteScope
+  /** Owner-registered local projects and their worktrees (live from host, never employee-supplied). */
+  registeredProjectDirs?: readonly string[]
   /** Per-conversation scratch folders granted only to this engine turn (e.g. Antigravity's scratch dir). */
   sessionTempDirs?: readonly string[]
   /** True when host records prove `targetSessionId` is this employee's own session or same-matter sub-agent. */
   canReadOwnAgentSession?: (targetSessionId: string) => boolean
+}
+
+/** Extracts the shared `DirectReadScope` fields from a larger runtime/dispatch context. */
+export function pickDirectReadScope(ctx: DirectReadScope): DirectReadScope {
+  return {
+    launchDirectory: ctx.launchDirectory,
+    actsForOwner: ctx.actsForOwner,
+    readonlyAllowedDirs: ctx.readonlyAllowedDirs,
+    readonlyAllowedFiles: ctx.readonlyAllowedFiles,
+    subordinateHomes: ctx.subordinateHomes,
+    writableAllowedDirs: ctx.writableAllowedDirs,
+    externalWriteScope: ctx.externalWriteScope,
+    registeredProjectDirs: ctx.registeredProjectDirs,
+    sessionTempDirs: ctx.sessionTempDirs,
+    canReadOwnAgentSession: ctx.canReadOwnAgentSession
+  }
 }
 
 function posixPath(raw: string): string {

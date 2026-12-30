@@ -3,6 +3,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, posix } from 'node:path'
 import { createTwoFilesPatch } from 'diff'
+import type { PelagoGovernancePolicy } from '../../../shared/ztc-bots/pelago-org-schema'
+import type { ReadOnlySessionMode } from '../../bots/bot-look-around-policy'
 import type { ExternalWriteScope } from '../../bots/owner-named-places/owner-named-write-policy'
 import type { DirectToolDiff } from '../pelago-direct-file-io'
 import type { DirectHashlineEditResult } from '../pelago-direct-hashline-file-io'
@@ -26,6 +28,7 @@ export type DirectBridgeReadOptions = {
   maxBytes?: number
   signal?: AbortSignal
   readonlyAllowedDirs?: readonly string[]
+  registeredProjectDirs?: readonly string[]
   readonlyAllowedFiles?: readonly string[]
   writableAllowedDirs?: readonly string[]
   externalWriteScope?: ExternalWriteScope
@@ -63,9 +66,13 @@ export type DirectBridgeRunCommandArgs = {
   baseEnv?: Readonly<Record<string, string | undefined>>
   vaultSecrets?: readonly string[]
   readonlyAllowedDirs?: readonly string[]
+  registeredProjectDirs?: readonly string[]
   writableAllowedDirs?: readonly string[]
   subordinateHomes?: readonly string[]
   actsForOwner?: boolean
+  governancePolicy?: PelagoGovernancePolicy
+  readOnlyMode?: ReadOnlySessionMode | null
+  isStructuredWorkerSession?: boolean
   rtkOutputCompression?: boolean
   rtkFinopsLedger?: RtkFinopsRecorderTarget | null
   botId?: string
