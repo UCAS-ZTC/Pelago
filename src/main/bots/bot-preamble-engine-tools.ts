@@ -13,6 +13,7 @@ function companyToolLine(call: string): string {
 export function engineToolLines(agent: BotAgent, cli: string): string[] {
   if (agent === 'pelago-direct') {
     return [
+      '- Word, Excel and PowerPoint files, also ones somebody else made: `read_file` reads them (PDFs too); change one in place with `edit_document`, `edit_spreadsheet` or `edit_presentation`; make one with `create_document`, `create_spreadsheet` or `generate_presentation` (slides: tool category "files_extra"). Never a script for it.',
       '- A service your owner saved with a key: `vault_list_credentials` lists each with how to use it, `vault_http_request` calls it; look there first whenever your owner names a service, also one you know. It lists servers too: `server_run` runs a command on one, `server_copy` copies a file.',
       companyToolLine('call `company_tool_add` (tool category "vault")')
     ]
