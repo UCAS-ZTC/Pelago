@@ -79,6 +79,7 @@ async function createStandingBench() {
   let policy: PelagoGovernancePolicy = 'balanced'
   let activeTurn = 'turn-1'
   let ownerActing = true
+  let isolatedStep = false
   let autoApproveSheets = true
   const seenPayloads: PelagoExecProposalPayload[] = []
   const bot = { id: 'bot-1', name: 'Nora', agent: 'antigravity', paused: false, chatSessionId: 'chat-1' } as Bot
@@ -145,7 +146,8 @@ async function createStandingBench() {
       initialBotId: bot.id,
       isBotHomeSession: true,
       hasBoundPersona: false,
-      isStructuredWorkerSession: false,
+      isStructuredWorkerSession: isolatedStep,
+      hasSessionFileWrites: isolatedStep,
       actsForOwner: ownerActing,
       launchDirectory: home,
       readonlyAllowedDirs: [],
@@ -168,7 +170,7 @@ async function createStandingBench() {
 
   const ports: EmployeeActionDeskPorts = {
     employeeOf: (sessionId) =>
-      sessionId === 'chat-1' || sessionId === 'sub-1' ? { bot, isIsolatedStep: false } : null,
+      sessionId === 'chat-1' || sessionId === 'sub-1' ? { bot, isIsolatedStep: isolatedStep } : null,
     actsForOwner: async (_sessionId, turnId) => ownerActing && turnId === activeTurn,
     context: async (_employee, input) => ({
       ...context(input.sessionId),
@@ -197,7 +199,10 @@ async function createStandingBench() {
       const flags = await resolveAuthorizedSharedDeliverableFlags(tool, args, ctx)
       const verdict = classifyDirectToolPolicy(tool, args, {
         ...ctx,
-        isBotSession: true,
+        governancePolicy: policy,
+        isBotSession: !isolatedStep,
+        isStructuredWorkerSession: isolatedStep,
+        hasSessionFileWrites: isolatedStep,
         hasCollabServices: true
       })
       if (verdict.decision === 'deny') {
@@ -452,6 +457,7 @@ async function createStandingBench() {
         }
       })
     },
+    setIsolatedStep: (next: boolean) => void (isolatedStep = next),
     restartOrg,
     askDirect,
     askAcp,
@@ -519,25 +525,32 @@ describe('standing permissions and read-only host MCP queries across all 3 engin
 
   it('honors work standing permissions across all 3 engines, survives restart, stops on revoke, and stays off in strict mode', async () => {
     bench.setPolicy('balanced')
-    expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['sheet', 'sheet', 'sheet'])
-
-    const saved = await bench.orgHost.upsertStandingPermission({ botId: 'bot-1', kind: 'work' })
+    // Ordinary untainted work in own folder runs directly for a regular employee; isolated workers still ask and use standing grants.
     expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['runs', 'runs', 'runs'])
+    bench.setIsolatedStep(true)
+    try {
+      expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['sheet', 'sheet', 'sheet'])
 
-    bench.setPolicy('autonomous')
-    expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['runs', 'runs', 'runs'])
+      const saved = await bench.orgHost.upsertStandingPermission({ botId: 'bot-1', kind: 'work' })
+      expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['runs', 'runs', 'runs'])
 
-    bench.setPolicy('approval')
-    expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['sheet', 'sheet', 'sheet'])
+      bench.setPolicy('autonomous')
+      expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['runs', 'runs', 'runs'])
 
-    // Persists across SQLite restart.
-    await bench.restartOrg()
-    bench.setPolicy('balanced')
-    expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['runs', 'runs', 'runs'])
+      bench.setPolicy('approval')
+      expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['sheet', 'sheet', 'sheet'])
 
-    // Revoking takes effect immediately.
-    expect(await bench.orgHost.deleteStandingPermission(saved.id)).toBe(true)
-    expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['sheet', 'sheet', 'sheet'])
+      // Persists across SQLite restart.
+      await bench.restartOrg()
+      bench.setPolicy('balanced')
+      expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['runs', 'runs', 'runs'])
+
+      // Revoking takes effect immediately.
+      expect(await bench.orgHost.deleteStandingPermission(saved.id)).toBe(true)
+      expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['sheet', 'sheet', 'sheet'])
+    } finally {
+      bench.setIsolatedStep(false)
+    }
   })
 
   it('honors tool standing permissions across all 3 engines, invalidates on digest drift, and never skips destructive tools', async () => {

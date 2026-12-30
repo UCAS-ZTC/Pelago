@@ -105,12 +105,15 @@ describe('single-quoted PowerShell here-string and POSIX heredoc file-write reco
     const longPadded = `${longBody}\n${'# '.padEnd(1300, 'a')}`
     expect(longPadded.length).toBeGreaterThan(1500)
 
-    // Write + python execution -> asks for `python bars2.py` with matter='work' (NOT single-approval!).
+    // Write + python execution: ordinary work in balanced mode; asks for `python bars2.py` with matter='work' in strict mode (NOT single-approval!).
     const writeAndRun = `@'\n${longPadded}\n'@ | Set-Content -LiteralPath bars2.py -Encoding utf8; python bars2.py`
+    expect(await runCodexRaw(writeAndRun)).toBe('runs')
+    bench.setPolicy('approval')
     expect(await runCodexRaw(writeAndRun)).toBe('sheet')
     expect(bench.sheets.at(-1)?.action).toBe('exec.shell')
     expect(bench.sheets.at(-1)?.command).toBe('python bars2.py')
     expect(bench.sheets.at(-1)?.matter).toBe('work')
+    bench.setPolicy('balanced')
 
     // Write + dangerous trailing command -> asks with matter=null (single approval).
     const writeAndRm = `cat > bars2.py <<'EOF'\nprint(1)\nEOF\nrm -rf memory`
@@ -121,18 +124,16 @@ describe('single-quoted PowerShell here-string and POSIX heredoc file-write reco
     const writeAndLook = `cat > bars2.py <<'EOF'\nprint(1)\nEOF\npelago bot list`
     expect(await runCodexRaw(writeAndLook)).toBe('runs')
 
-    // A second heredoc write in the trailing command is NOT auto-allowed ("only this one write").
+    // A second heredoc write in the trailing command runs as ordinary work in balanced mode, still asks in strict mode.
     const twoWrites = `cat > a.py <<'EOF'\n1\nEOF\ncat > b.py <<'EOF'\n2\nEOF`
+    expect(await runCodexRaw(twoWrites)).toBe('runs')
+    bench.setPolicy('approval')
     expect(await runCodexRaw(twoWrites)).toBe('sheet')
+    bench.setPolicy('balanced')
   })
 
-  it('still asks for unquoted/double-quoted delimiters, identity files, secrets, outside paths, symlinks, and unsafe flags', async () => {
+  it('still asks for identity files, secrets, outside paths, symlinks, and dynamic targets; ordinary writes run in balanced and ask in strict', async () => {
     const mustAsk = [
-      // Unquoted or double-quoted delimiters (allow expansion -> never auto-allow).
-      `cat > bars2.py <<EOF\nprint(1)\nEOF`,
-      `cat > bars2.py <<"EOF"\nprint(1)\nEOF`,
-      `cat >> bars2.py <<'EOF'\nprint(1)\nEOF`,
-      `@"\nprint(1)\n"@ | Set-Content -LiteralPath bars2.py -Encoding utf8`,
       // Identity / core files and secret files.
       `cat > SOUL.md <<'EOF'\nhijack\nEOF`,
       `cat > AGENTS.md <<'EOF'\nhijack\nEOF`,
@@ -146,16 +147,33 @@ describe('single-quoted PowerShell here-string and POSIX heredoc file-write reco
       `cat > ../outside.py <<'EOF'\nprint(1)\nEOF`,
       `cat > "${join(bench.root, 'outside.txt')}" <<'EOF'\nprint(1)\nEOF`,
       `cat > link-out.py <<'EOF'\nprint(1)\nEOF`,
-      // Unsafe Set-Content flags, variables, multiple targets, or pipes.
-      `@'\nprint(1)\n'@ | Set-Content -LiteralPath a.py,b.py`,
-      `@'\nprint(1)\n'@ | Set-Content -LiteralPath $target`,
-      `@'\nprint(1)\n'@ | Set-Content -LiteralPath bars2.py -PassThru`,
-      `@'\nprint(1)\n'@ | Set-Content -LiteralPath bars2.py | Out-Null`,
-      `@'\nprint(1)\n'@ | Out-File bars2.py`
+      // Dynamic variable destination cannot be verified inside own folder.
+      `@'\nprint(1)\n'@ | Set-Content -LiteralPath $target`
     ]
     for (const cmd of mustAsk) {
       expect(await runCodexRaw(cmd), `must ask: ${cmd}`).toBe('sheet')
     }
+
+    // Own-folder writes that are not single-quoted shell file writes still bypass resolveOwnShellFileWrite
+    // and ask in strict mode, while running as ordinary work in balanced mode.
+    const ordinaryOwnWrites = [
+      `cat > bars2.py <<EOF\nprint(1)\nEOF`,
+      `cat > bars2.py <<"EOF"\nprint(1)\nEOF`,
+      `cat >> bars2.py <<'EOF'\nprint(1)\nEOF`,
+      `@"\nprint(1)\n"@ | Set-Content -LiteralPath bars2.py -Encoding utf8`,
+      `@'\nprint(1)\n'@ | Set-Content -LiteralPath a.py,b.py`,
+      `@'\nprint(1)\n'@ | Set-Content -LiteralPath bars2.py -PassThru`,
+      `@'\nprint(1)\n'@ | Set-Content -LiteralPath bars2.py | Out-Null`,
+      `@'\nprint(1)\n'@ | Out-File bars2.py`
+    ]
+    for (const cmd of ordinaryOwnWrites) {
+      expect(parseSingleQuotedShellFileWrite(cmd), `not single-quoted write: ${cmd}`).toBeNull()
+      bench.setPolicy('balanced')
+      expect(await runCodexRaw(cmd), `ordinary in balanced: ${cmd}`).toBe('runs')
+      bench.setPolicy('approval')
+      expect(await runCodexRaw(cmd), `asks in strict: ${cmd}`).toBe('sheet')
+    }
+    bench.setPolicy('balanced')
 
     // Sanity check on parser rejection of unterminated blocks.
     expect(parseSingleQuotedShellFileWrite(`cat > bars2.py <<'EOF'\nprint(1)`)).toBeNull()

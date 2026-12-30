@@ -130,7 +130,8 @@ function contextFor(sessionId: string, botId = 'writer') {
 
 function run(sessionId: string, command: string, botId = 'writer') {
   const args = { command }
-  const ctx = contextFor(sessionId, botId)
+  // Isolated workflow workers in ask mode keep strict work-sheet gating in balanced mode, exercising matter grants.
+  const ctx = { ...contextFor(sessionId, botId), isStructuredWorkerSession: true, permissionMode: 'ask' as const }
   const call = { callId: 'c', name: 'run_shell', argsJson: JSON.stringify(args) }
   return { ctx, gate: evaluateExecutionGovernanceGate(call, args, ctx as never, false) }
 }

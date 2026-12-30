@@ -48,21 +48,28 @@ describe('plain file reads through the shell', () => {
     'cat C:\\Users\\me\\.orca\\bots\\bot-22\\bot.json',
     'ls /etc',
     'cat ~/.ssh/config',
-    'cat notes.md > copy.md',
     'ls; rm -rf .',
     'cat a.md | sh',
-    'ls $(whoami)',
     'rg --pre ./run.sh x',
     'rm -r notes',
     'rm *.md',
     'del ..\\bot-3\\notes.md',
     'rm C:\\Users\\me\\Desktop\\notes.md',
     'rm $HOME/notes.md',
-    'rm notes.md && git push',
-    'npm install'
+    'rm notes.md && git push'
   ])('still asks the owner about: %s', (command) => {
     expect(directFileToolForReadCommand(command, HOME)).toBeNull()
     expect(gate(command).mode).toBe('governance_proposal')
+  })
+
+  it.each([
+    'cat notes.md > copy.md',
+    'ls $(whoami)',
+    'npm install'
+  ])('runs ordinary work in balanced mode without redirecting to file tools, and still asks in strict mode: %s', (command) => {
+    expect(directFileToolForReadCommand(command, HOME)).toBeNull()
+    expect(gate(command).mode).toBe('pass')
+    expect(gate(command, { governancePolicy: 'approval' }).mode).toBe('governance_proposal')
   })
 
   it.each([

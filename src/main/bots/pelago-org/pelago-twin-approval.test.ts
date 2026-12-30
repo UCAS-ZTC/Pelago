@@ -491,7 +491,8 @@ describe('one sheet for twin approval requests', () => {
     } as never)
     await vi.waitFor(() => expect(audits).toHaveLength(2))
 
-    // 2) Codex main agent + Pelago Direct sub-agent calling `npm run build` concurrently.
+    // 2) Codex main agent + Pelago Direct sub-agent calling `npm run build` concurrently in strict mode (opens a work sheet).
+    policy = 'approval'
     const codexMain = 'twin-codex-main'
     const codexSub = 'twin-codex-sub'
     recordChildDepth(codexSub, 1, codexMain)
@@ -541,6 +542,7 @@ describe('one sheet for twin approval requests', () => {
     expect((await decide(sheet2!.proposalId, 'approved', 'once')).ok).toBe(true)
     await vi.waitFor(() => expect(codexAnswer).toEqual({ decision: 'accept' }))
     await expect(directSubShell).resolves.toMatchObject({ kind: 'approved', approvedProposalId: sheet2!.proposalId })
+    policy = 'balanced'
   })
 
   it('keeps the joiner alive when the creator aborts while createProposal is still in flight, and keeps distinct matters separate', async () => {

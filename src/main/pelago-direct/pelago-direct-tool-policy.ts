@@ -23,7 +23,9 @@ import {
 } from './pelago-direct-tool-definitions'
 import { directFileToolPath, directFileToolVerb } from './pelago-direct-file-write-tools'
 import type { ExternalWriteScope } from '../bots/owner-named-places/owner-named-write-policy'
+import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
+import { isOrdinaryWorkShellCommand } from './pelago-direct-ordinary-work'
 import { isSafeIsolatedWorkerCheckCommand, isSafeSingleStructuredWorkerCommand } from './pelago-direct-bot-report-command'
 import { isGovernedBotCommand } from './pelago-direct-bot-text-file'
 import { ownFileMove } from './pelago-direct-own-file-moves'
@@ -142,7 +144,9 @@ export function classifyDirectToolPolicy(
     interactionMode: PelagoDirectInteractionMode
     readOnlyMode: ReadOnlySessionMode | null
     alwaysAllowed: ReadonlySet<string>
-    sessionId?: string; launchDirectory?: string; readonlyAllowedDirs?: readonly string[]; readonlyAllowedFiles?: readonly string[]; subordinateHomes?: readonly string[]; writableAllowedDirs?: readonly string[]; externalWriteScope?: ExternalWriteScope; sessionTempDirs?: readonly string[]; canReadOwnAgentSession?: (targetSessionId: string) => boolean
+    sessionId?: string; turnId?: string; launchDirectory?: string; readonlyAllowedDirs?: readonly string[]; readonlyAllowedFiles?: readonly string[]; subordinateHomes?: readonly string[]; writableAllowedDirs?: readonly string[]; externalWriteScope?: ExternalWriteScope; sessionTempDirs?: readonly string[]; canReadOwnAgentSession?: (targetSessionId: string) => boolean
+    governancePolicy?: PelagoGovernancePolicy
+    onOtherEngine?: boolean
     secrets?: readonly string[]
     platform?: NodeJS.Platform
     mcpToolMeta?: ReadonlyMap<string, PelagoDirectMcpToolMeta>
@@ -209,17 +213,8 @@ export function classifyDirectToolPolicy(
   const browserVerdict = classifyBrowserDirectToolPolicy(toolName, args, ctx)
   if (browserVerdict) { return browserVerdict }
   if (READ_ONLY_TOOLS.has(toolName)) {
-    if (
-      ctx.isBotSession === true &&
-      ctx.actsForOwner === false &&
-      (toolName === 'extract_grounded' ||
-        toolName === 'verify_presentation' ||
-        toolName === 'resolve_reference')
-    ) {
-      return {
-        decision: 'deny',
-        reason: `Tool "${toolName}" requires an employee turn acting for the owner.`
-      }
+    if (ctx.isBotSession === true && ctx.actsForOwner === false && (toolName === 'extract_grounded' || toolName === 'verify_presentation' || toolName === 'resolve_reference')) {
+      return { decision: 'deny', reason: `Tool "${toolName}" requires an employee turn acting for the owner.` }
     }
     const readPath =
       toolName === 'read_file' || toolName === 'verify_presentation'
@@ -312,8 +307,9 @@ export function classifyDirectToolPolicy(
     toolName === 'run_shell' ? shellApprovalKey(rawCmd, rawCwd) : toolName === 'delete_file' ? `delete_file:${rawPath}` : toolName
   if (ctx.alwaysAllowed.has(approvalKey)) { return { decision: 'allow' } }
   // In a project chat too: a look at files is never put before the owner.
-  const look = toolName === 'run_shell' && ctx.actsForOwner !== false ? (plainLookRedirectReason(rawCmd, { ...ctx, folders: readableFolders(ctx) }) ?? publicWebShellRedirectReason(rawCmd, ctx, false)) : null
+  const look = toolName === 'run_shell' && !ctx.onOtherEngine && ctx.actsForOwner !== false ? (plainLookRedirectReason(rawCmd, { ...ctx, folders: readableFolders(ctx) }) ?? publicWebShellRedirectReason(rawCmd, ctx, false)) : null
   if (look) { return { decision: 'deny', reason: look } }
+  if (toolName === 'run_shell' && isOrdinaryWorkShellCommand(rawCmd, { ...ctx, cwd: rawCwd || undefined, isCompanyEmployee: ctx.isBotSession === true && !ctx.isStructuredWorkerSession })) { return { decision: 'allow' } }
   if (toolName === 'run_shell') { return { decision: 'ask', approvalKey, title: 'Run shell command', detail: rawCmd } }
   const verb = `${directFileToolVerb(toolName)} file`
   return { decision: 'ask', approvalKey, title: rawPath ? `${verb}: ${rawPath}` : verb, detail: rawPath || '(no path)', ...(rawPath ? { blockedPath: rawPath } : {}) }

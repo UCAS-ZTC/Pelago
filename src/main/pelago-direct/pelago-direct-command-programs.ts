@@ -14,6 +14,9 @@ const ALWAYS_ASK = new Set([
   // System and other processes
   'su', 'shutdown', 'reboot', 'reg', 'sc', 'at', 'service', 'kill', 'msiexec',
   'start-service', 'stop-service', 'restart-service', 'set-service',
+  // PowerShell dangerous aliases (command position only)
+  'icm', 'invoke-command', 'saps', 'start-process', 'spps', 'spsv', 'sasv', 'clc',
+  'sal', 'set-alias', 'nal', 'new-alias',
   // Publishing, billing, and remote state
   'gh', 'glab', 'helm', 'ansible', 'aws', 'az', 'fly', 'deploy', 'gh-pages', 'semantic-release', 'surge',
   'stripe', 'doctl', 'aliyun', 'tccli', 'gsutil', 'azcopy', 's3cmd',
@@ -67,6 +70,9 @@ function checksOutFiles(rest: readonly string[]): boolean {
   )
 }
 
+const DANGEROUS_GIT_CONFIG_RE =
+  /^(?:alias|core\.(?:pager|fsmonitor|hookspath|sshcommand|editor|askpass|worktree|gitproxy)|pager|diff\.(?:external|.*textconv)|filter|credential|include|includeif|http|url)(?:\.|=|$)/i
+
 function gitNeedsAnswer(args: readonly string[]): boolean {
   let index = 0
   while (args[index]?.startsWith('-')) {
@@ -77,7 +83,11 @@ function gitNeedsAnswer(args: readonly string[]): boolean {
   return (
     GIT_ASK.has(name) ||
     !gitOnlyLooks(name, rest) ||
-    args.slice(0, index).some((arg) => /^alias\./i.test(arg)) ||
+    args.slice(0, index).some((arg, i) =>
+      DANGEROUS_GIT_CONFIG_RE.test(arg.replace(/^-c(?=\S)/, '')) &&
+      (arg.startsWith('-c') || args[i - 1] === '-c')
+    ) ||
+    (name === 'grep' && rest.some((arg) => /^(?:-O|--open-files-in-pager(?:=|$))/.test(arg))) ||
     rest.some(
       (arg) =>
         /^(?:--force\S*|-f|--hard|--discard-changes|-[dD]|--delete|\S+:\/\/\S+)$/.test(arg) &&
@@ -205,6 +215,12 @@ function runsPipedText({ before, program, args, receivesText }: ShellCommand): b
   )
 }
 
+function rgNeedsAnswer(args: readonly string[]): boolean {
+  return args.some((arg) =>
+    /^(?:--pre(?:=|$)|--hostname-bin(?:=|$)|--hidden|--no-ignore|-[a-z]*u[a-z]*u)/i.test(arg)
+  )
+}
+
 export function programNeedsAnswer(command: ShellCommand, scope: DirectReadScope = {}): boolean {
   let current: ShellCommand | null = command
   for (let depth = 0; current && depth < 4; depth += 1) {
@@ -212,6 +228,7 @@ export function programNeedsAnswer(command: ShellCommand, scope: DirectReadScope
       ALWAYS_ASK.has(current.program) ||
       (PELAGO_CLI_PROGRAMS.has(current.program) && !isCatalogFreePelagoInCompound(current, scope)) ||
       (current.program === 'git' && gitNeedsAnswer(current.args)) ||
+      (current.program === 'rg' && rgNeedsAnswer(current.args)) ||
       installsNamedPackage(current) ||
       publishes(current) ||
       runsPipedText(current)
