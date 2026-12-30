@@ -38,7 +38,7 @@ export function effectiveBotAuthority(
   const allowShellEventRules =
     overrides.allowShellEventRules ?? (isChief && policy === 'autonomous')
   const allowAutoCreateSubordinates =
-    overrides.allowAutoCreateSubordinates ?? (isChief && policy === 'autonomous')
+    overrides.allowAutoCreateSubordinates ?? (isChief && policy !== 'approval')
 
   return {
     role: org.role,

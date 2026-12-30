@@ -164,7 +164,8 @@ export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
         return selfResult
       }
       const gate = await authorizePelagoGovernance(context, params, {
-        action: 'shared_memory.edit'
+        action: 'shared_memory.edit',
+        removesSharedMemory: true
       })
       if (gate.verdict === 'propose') {
         const proposal = await createSharedMemoryProposal(

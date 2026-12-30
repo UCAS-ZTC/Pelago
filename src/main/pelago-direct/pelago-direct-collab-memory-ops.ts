@@ -14,6 +14,7 @@ import {
   type PelagoGovernanceDecision,
   type PelagoGovernanceRequest
 } from '../bots/pelago-org/pelago-governance-gate'
+import { isLookAroundOrTidyUpSession, resolveGovernanceTurnContext } from '../bots/pelago-org/pelago-governance-turn-context'
 import { collectAuthorizedDepartmentsForDeliverables } from '../bots/pelago-shared-deliverables'
 import {
   addZtcSharedMemoryFact,
@@ -73,6 +74,7 @@ async function authorizeInProcessBotGovernance(
   sessionId: string,
   request: PelagoGovernanceRequest
 ): Promise<Extract<Exclude<PelagoGovernanceDecision, { verdict: 'deny' }>, { actorKind: 'bot' }>> {
+  if (isLookAroundOrTidyUpSession(runtime, sessionId)) { throw new Error('Look-around sessions are read-only and cannot change company settings.') }
   const [defaults, departments, rawDelegation] = await Promise.all([
     readZtcSharedDefaults().catch(() => null),
     runtime.pelagoOrg.listDepartments(),
@@ -84,18 +86,15 @@ async function authorizeInProcessBotGovernance(
     isOwnerCaller: false,
     callerBot,
     turnActsForOwner: true,
+    ...resolveGovernanceTurnContext(runtime, sessionId, activeDelegation),
     bots: runtime.bots.list(),
     departments,
     policy: defaults?.governancePolicy ?? 'approval',
     activeDelegation,
     request
   })
-  if (decision.verdict === 'deny') {
-    throw new Error(decision.message)
-  }
-  if (decision.actorKind !== 'bot') {
-    throw new Error('Expected bot governance decision.')
-  }
+  if (decision.verdict === 'deny') { throw new Error(decision.message) }
+  if (decision.actorKind !== 'bot') { throw new Error('Expected bot governance decision.') }
   return decision
 }
 

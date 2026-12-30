@@ -313,7 +313,7 @@ const REPRESENTATIVE_COMMANDS: Readonly<Record<string, { cmd: string; directRedi
     cmd: 'pelago orchestration worker-start --worktree new-child --agent pelago-direct --spec "检查单测" --json'
   },
   'orchestration check': { cmd: 'pelago orchestration check --unread --json' },
-  // Host (29)
+  // Host (40)
   'automations create': {
     cmd: 'pelago automations create --bot bot-1 --name "提醒" --prompt "检查库存" --once --in 10m --json'
   },
@@ -330,10 +330,21 @@ const REPRESENTATIVE_COMMANDS: Readonly<Record<string, { cmd: string; directRedi
     cmd: 'pelago automations cancel-run 591ad773-d174-49d6-834b-23b3e5df396b --run 8c1d2233-d174-49d6-834b-23b3e5df396b --json'
   },
   'bot configure': { cmd: 'pelago bot configure worker-1 --description "数据分析" --reason "更新" --json' },
+  'bot create': { cmd: 'pelago bot create --name "小王" --purpose "负责日常运营" --role member --json' },
   'bot return': { cmd: `pelago bot return --data '{"ok":true}' --json` },
   'bot memory forget': { cmd: 'pelago bot memory forget --fact "过期记忆" --json' },
+  'bot org assign': { cmd: 'pelago bot org assign --bot worker-1 --title "运营专员" --json' },
+  'bot dept create': { cmd: 'pelago bot dept create --name "运营部" --charter "负责日常运营" --json' },
+  'bot dept update': { cmd: 'pelago bot dept update --dept ops --name "大运营部" --json' },
+  'bot dept delete': { cmd: 'pelago bot dept delete --dept ops --reason "合并部门" --json' },
+  'bot dept assign': { cmd: 'pelago bot dept assign --dept ops --bots worker-1 --json' },
+  'bot dept sync-channel': { cmd: 'pelago bot dept sync-channel --dept ops --json' },
+  'bot dept memory-forget': { cmd: 'pelago bot dept memory-forget --dept ops --fact "旧排班" --json' },
+  'bot shared-soul set': { cmd: 'pelago bot shared-soul set --text "回复前先核对数据" --json' },
+  'bot shared-defaults set': { cmd: 'pelago bot shared-defaults set --chief-group-triage true --json' },
   'bot shared-memory forget': { cmd: 'pelago bot shared-memory forget --fact "已处理事项" --json' },
   'bot shared-memory undo': { cmd: 'pelago bot shared-memory undo --id hist-1 --reason "回退" --json' },
+  'bot shared-memory topic-delete': { cmd: 'pelago bot shared-memory topic-delete ops.md --reason "已归档" --json' },
   'bot model run': { cmd: 'pelago bot model run --prompt "总结今日数据" --tier economy --json' },
   'bot model switch': { cmd: 'pelago bot model switch --reason "切回省钱档" --tier economy --json' },
   'bot artifact remove': { cmd: 'pelago bot artifact remove art_123456 --json' },
@@ -369,7 +380,7 @@ describe('full traversal: zero approval sheets across every routine and host com
     )
     expect(missing, `Missing routine/host traversal cases: ${missing.join(', ')}`).toEqual([])
     expect(extra, `Stale traversal cases: ${extra.join(', ')}`).toEqual([])
-    expect(routineAndHostKeys.length).toBe(76)
+    expect(routineAndHostKeys.length).toBe(87)
   })
 
   it('never pops an approval sheet for any routine or host command on Direct, Antigravity, or Codex', async () => {

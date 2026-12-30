@@ -65,7 +65,15 @@ function withLooseTextsQuoted(command: string): string | null {
 }
 
 /** Switches these commands do have, but which are the owner's to allow: asking for them is no mistake. */
-export const OWNER_SWITCHES: ReadonlySet<string> = new Set(['--file', '--pin', '--offer', '--pipeline-id'])
+export const OWNER_SWITCHES: ReadonlySet<string> = new Set([
+  '--file',
+  '--pin',
+  '--offer',
+  '--on',
+  '--template',
+  '--worktree',
+  '--pipeline-id'
+])
 
 /** Switches the command does not have, when they are all that is wrong with it. */
 function unknownSwitches(

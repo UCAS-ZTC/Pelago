@@ -17,6 +17,7 @@ import {
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
 import { runtimeBotGroups } from '../bot-group-runtime'
+import { syncPelagoDepartmentChannel } from './pelago-department-channel-sync'
 import { applyDepartmentUpsert } from './pelago-department-governance'
 import {
   readPelagoDepartmentMemory,
@@ -120,6 +121,23 @@ export async function applyApprovedDepartmentProposal(
   payload: Record<string, unknown>
 ): Promise<{ beforeJson: string; afterJson: string; auditTargetId: string }> {
   if (action === 'department.upsert') {
+    if (payload.op === 'sync_channel') {
+      const deptId =
+        typeof payload.deptId === 'string' && payload.deptId.trim()
+          ? payload.deptId.trim()
+          : targetId
+      const dept = await runtime.pelagoOrg.getDepartment(deptId)
+      if (!dept) {
+        throw new InvalidArgumentError(`Department no longer exists: ${deptId}`)
+      }
+      const channelSync = await syncPelagoDepartmentChannel(runtime, dept, { force: true })
+      const refreshed = (await runtime.pelagoOrg.getDepartment(deptId)) ?? dept
+      return {
+        beforeJson: await serializeScrubbedAuditSnapshot({ department: dept }),
+        afterJson: await serializeScrubbedAuditSnapshot({ department: refreshed, channelSync }),
+        auditTargetId: deptId
+      }
+    }
     const parsed = parseOrThrow(PelagoDepartmentUpsertParams, payload, 'department.upsert')
     const res = await applyDepartmentUpsert(runtime, parsed)
     return {

@@ -318,9 +318,11 @@ describe('Item 3: self-owned resource removal & undo with host authority checks'
       }
     }
 
-    // Seed: Owner writes one fact; Chief writes one fact; Alice writes one fact (via Owner adding with source or Chief + Alice).
+    // Seed: Owner writes one fact; Chief writes one fact (owner asking in chat); Alice writes one fact.
     await addMethod.handler({ text: 'Company rule by owner' } as never, ownerContext(runtime))
+    mocks.ownerIsAsking = true
     await addMethod.handler({ text: 'Note by Bob', botId: 'bot-b' } as never, botContext(runtime, 'sess-chief'))
+    mocks.ownerIsAsking = false
     // Simulate Alice's own authored line (written under a prior grant or direct memory write)
     const { addZtcSharedMemoryFact, readZtcSharedSnapshot } = await import(
       '../../../bots/ztc-shared/ztc-shared-bot-store'

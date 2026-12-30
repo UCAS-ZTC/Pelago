@@ -99,7 +99,8 @@ export const ZTC_BOTS_SHARED_TOPIC_METHODS = [
     params: ZtcSharedTopicDeleteParams,
     handler: async (params, context) => {
       const gate = await authorizePelagoGovernance(context, params, {
-        action: 'shared_memory.edit'
+        action: 'shared_memory.edit',
+        removesSharedMemory: true
       })
       const reason = params.reason ? await scrubAuditText(params.reason) : null
       if (gate.verdict === 'propose') {

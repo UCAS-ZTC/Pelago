@@ -116,45 +116,52 @@ describe('pelago-governance-gate security boundaries', () => {
   })
 
   it('enforces configurable Mode A (balanced), Mode B (autonomous), and Mode C (approval)', () => {
-    // Mode A: Global policy writes (shared_soul.set, shared_defaults.set) and shell rules stage for owner approval;
-    // shared_memory.edit remains direct (with dedicated memory rollback).
-    expect(
-      evaluatePelagoGovernanceAccess({
-        isOwnerCaller: false,
-        callerBot: CHIEF,
-        turnActsForOwner: true,
-        bots: BOTS,
-        policy: 'balanced',
-        activeDelegation: null,
-        request: { action: 'shared_soul.set' }
-      }).verdict
-    ).toBe('propose')
+    // Mode A: Chief executes Shared Hub company settings directly ONLY on clean owner-in-chat turns;
+    // unattended (ownerIsAsking !== true) or after external web/email reads stages a single approval.
+    for (const action of ['shared_soul.set', 'shared_defaults.set', 'shared_memory.edit'] as const) {
+      expect(
+        evaluatePelagoGovernanceAccess({
+          isOwnerCaller: false,
+          callerBot: CHIEF,
+          turnActsForOwner: true,
+          ownerIsAsking: true,
+          turnReadExternalContent: false,
+          bots: BOTS,
+          policy: 'balanced',
+          activeDelegation: null,
+          request: { action }
+        }).verdict
+      ).toBe('allow')
 
-    expect(
-      evaluatePelagoGovernanceAccess({
-        isOwnerCaller: false,
-        callerBot: CHIEF,
-        turnActsForOwner: true,
-        bots: BOTS,
-        policy: 'balanced',
-        activeDelegation: null,
-        request: { action: 'shared_defaults.set' }
-      }).verdict
-    ).toBe('propose')
+      expect(
+        evaluatePelagoGovernanceAccess({
+          isOwnerCaller: false,
+          callerBot: CHIEF,
+          turnActsForOwner: true,
+          ownerIsAsking: false,
+          bots: BOTS,
+          policy: 'balanced',
+          activeDelegation: null,
+          request: { action }
+        }).verdict
+      ).toBe('propose')
 
-    expect(
-      evaluatePelagoGovernanceAccess({
-        isOwnerCaller: false,
-        callerBot: CHIEF,
-        turnActsForOwner: true,
-        bots: BOTS,
-        policy: 'balanced',
-        activeDelegation: null,
-        request: { action: 'shared_memory.edit' }
-      }).verdict
-    ).toBe('allow')
+      expect(
+        evaluatePelagoGovernanceAccess({
+          isOwnerCaller: false,
+          callerBot: CHIEF,
+          turnActsForOwner: true,
+          ownerIsAsking: true,
+          turnReadExternalContent: true,
+          bots: BOTS,
+          policy: 'balanced',
+          activeDelegation: null,
+          request: { action }
+        }).verdict
+      ).toBe('propose')
+    }
 
-    // Delegated manage_shared_hub in Mode A also stages shared_soul.set / shared_defaults.set with delegation metadata.
+    // Delegated manage_shared_hub in Mode A still stages shared_soul.set / shared_defaults.set with delegation metadata.
     const delegatedSharedSoul = evaluatePelagoGovernanceAccess({
       isOwnerCaller: false,
       callerBot: WORKER,
@@ -175,6 +182,7 @@ describe('pelago-governance-gate security boundaries', () => {
         isOwnerCaller: false,
         callerBot: CHIEF,
         turnActsForOwner: true,
+        ownerIsAsking: true,
         bots: BOTS,
         policy: 'balanced',
         activeDelegation: null,
@@ -182,12 +190,15 @@ describe('pelago-governance-gate security boundaries', () => {
       }).verdict
     ).toBe('propose')
 
-    // Mode B: Chief may apply shared_soul.set, shared_defaults.set, and shell rules immediately
+    // Mode B: Chief applies shared_soul.set, shared_defaults.set directly when owner asks in chat without external reads;
+    // still asks once if unattended or after reading external web/email.
     expect(
       evaluatePelagoGovernanceAccess({
         isOwnerCaller: false,
         callerBot: CHIEF,
         turnActsForOwner: true,
+        ownerIsAsking: true,
+        turnReadExternalContent: false,
         bots: BOTS,
         policy: 'autonomous',
         activeDelegation: null,
@@ -200,6 +211,8 @@ describe('pelago-governance-gate security boundaries', () => {
         isOwnerCaller: false,
         callerBot: CHIEF,
         turnActsForOwner: true,
+        ownerIsAsking: true,
+        turnReadExternalContent: false,
         bots: BOTS,
         policy: 'autonomous',
         activeDelegation: null,
@@ -212,6 +225,20 @@ describe('pelago-governance-gate security boundaries', () => {
         isOwnerCaller: false,
         callerBot: CHIEF,
         turnActsForOwner: true,
+        ownerIsAsking: false,
+        bots: BOTS,
+        policy: 'autonomous',
+        activeDelegation: null,
+        request: { action: 'shared_soul.set' }
+      }).verdict
+    ).toBe('propose')
+
+    expect(
+      evaluatePelagoGovernanceAccess({
+        isOwnerCaller: false,
+        callerBot: CHIEF,
+        turnActsForOwner: true,
+        ownerIsAsking: true,
         bots: BOTS,
         policy: 'autonomous',
         activeDelegation: null,
@@ -219,12 +246,13 @@ describe('pelago-governance-gate security boundaries', () => {
       }).verdict
     ).toBe('allow')
 
-    // Mode C: Shared soul, shared defaults, and shared memory edits all queue for owner approval
+    // Mode C: Shared soul, shared defaults, and shared memory edits all queue for owner approval even when owner asks
     expect(
       evaluatePelagoGovernanceAccess({
         isOwnerCaller: false,
         callerBot: CHIEF,
         turnActsForOwner: true,
+        ownerIsAsking: true,
         bots: BOTS,
         policy: 'approval',
         activeDelegation: null,
@@ -237,6 +265,7 @@ describe('pelago-governance-gate security boundaries', () => {
         isOwnerCaller: false,
         callerBot: CHIEF,
         turnActsForOwner: true,
+        ownerIsAsking: true,
         bots: BOTS,
         policy: 'approval',
         activeDelegation: null,
@@ -249,6 +278,7 @@ describe('pelago-governance-gate security boundaries', () => {
         isOwnerCaller: false,
         callerBot: CHIEF,
         turnActsForOwner: true,
+        ownerIsAsking: true,
         bots: BOTS,
         policy: 'approval',
         activeDelegation: null,

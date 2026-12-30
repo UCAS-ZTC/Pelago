@@ -102,6 +102,7 @@ function createHarness() {
     ['qa', makeBot('qa', 'QA', { role: 'member', managerBotId: 'chief' })]
   ])
 
+  let automationRuns: { automationId: string; chatSessionId: string; status: string }[] = []
   const runtime = {
     bots: {
       enabled: () => true,
@@ -113,6 +114,7 @@ function createHarness() {
         return next
       })
     },
+    listAutomationRuns: () => automationRuns,
     notifyBotsChanged: vi.fn(),
     pelagoDesktopBriefing: { syncFromDefaults: vi.fn() },
     pelagoOrg: {
@@ -172,7 +174,18 @@ function createHarness() {
       plugin: { id: 'third-party-plugin' }
     }) as never
 
-  return { root, store, botsMap, runtime, makeChiefCtx, makeOwnerCtx, makePluginCtx }
+  return {
+    root,
+    store,
+    botsMap,
+    runtime,
+    setScheduled: (active: boolean) => {
+      automationRuns = active ? [{ automationId: 'a1', chatSessionId: 'sess-chief', status: 'running' }] : []
+    },
+    makeChiefCtx,
+    makeOwnerCtx,
+    makePluginCtx
+  }
 }
 
 const findMethod = <T extends readonly { name: string; handler: (...args: never[]) => unknown }[]>(
@@ -195,25 +208,31 @@ afterEach(() => {
 })
 
 describe('v0.1.37 Finding #1: shared_soul.set & shared_defaults.set governance staging + CAS + matrix', () => {
-  it('governance matrix reports shared_soul.set and shared_defaults.set as staged_approval in Mode A & C, direct in Mode B', () => {
+  it('governance matrix reports shared_soul.set and shared_defaults.set as direct for Chief in Mode A & B, staged_approval in Mode C', () => {
     const chief = makeBot('chief', 'Chief', { role: 'chief', managerBotId: null })
     const lead = makeBot('lead', 'EngLead', { role: 'lead', managerBotId: 'chief' })
 
-    for (const policy of ['balanced', 'approval'] as const) {
+    for (const policy of ['balanced', 'autonomous'] as const) {
       const chiefM = buildPelagoGovernanceMatrix(chief, policy)
       expect(chiefM.entries.find((e) => e.action === 'shared_soul.set')).toMatchObject({
-        effect: 'staged_approval',
+        effect: 'direct',
         scope: 'global'
       })
       expect(chiefM.entries.find((e) => e.action === 'shared_defaults.set')).toMatchObject({
-        effect: 'staged_approval',
+        effect: 'direct',
         scope: 'global'
       })
     }
 
-    const chiefAuto = buildPelagoGovernanceMatrix(chief, 'autonomous')
-    expect(chiefAuto.entries.find((e) => e.action === 'shared_soul.set')?.effect).toBe('direct')
-    expect(chiefAuto.entries.find((e) => e.action === 'shared_defaults.set')?.effect).toBe('direct')
+    const chiefStrict = buildPelagoGovernanceMatrix(chief, 'approval')
+    expect(chiefStrict.entries.find((e) => e.action === 'shared_soul.set')).toMatchObject({
+      effect: 'staged_approval',
+      scope: 'global'
+    })
+    expect(chiefStrict.entries.find((e) => e.action === 'shared_defaults.set')).toMatchObject({
+      effect: 'staged_approval',
+      scope: 'global'
+    })
 
     const ownerM = buildPelagoGovernanceMatrix(null, 'balanced')
     expect(ownerM.entries.find((e) => e.action === 'shared_soul.set')?.effect).toBe('direct')
@@ -224,10 +243,11 @@ describe('v0.1.37 Finding #1: shared_soul.set & shared_defaults.set governance s
     expect(leadM.entries.find((e) => e.action === 'shared_defaults.set')?.effect).toBe('denied')
   })
 
-  it('Mode A stages shared_soul.set & shared_defaults.set with Before->After diff, enforces CAS on approval, and rolls back cleanly', async () => {
-    const { store, runtime, makeChiefCtx } = createHarness()
+  it('Mode A unattended/scheduled stages shared_soul.set & shared_defaults.set with Before->After diff, enforces CAS on approval, and rolls back cleanly', async () => {
+    const { store, runtime, setScheduled, makeChiefCtx } = createHarness()
     await writeZtcSharedDefaults({ governancePolicy: 'balanced', chiefGroupTriage: true })
     await writeZtcSharedSoul('# Global Soul\nInitial shared rule.\n')
+    setScheduled(true)
 
     const saveSoul = findMethod(ZTC_BOTS_SHARED_METHODS, 'bots.shared.saveSoul')
     const saveDefaults = findMethod(ZTC_BOTS_SHARED_METHODS, 'bots.shared.saveDefaults')
