@@ -27,6 +27,7 @@ import {
 } from './pelago-direct-collab-tool-defs'
 import type { PelagoDirectCollabCaller, PelagoDirectCollabServices } from './pelago-direct-collab-types'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+import { withRealLineBreaksIn } from './pelago-direct-written-line-breaks'
 
 export type PelagoDirectCollabServicesWithReply = PelagoDirectCollabServices & {
   replyTeammateMessage?: (
@@ -37,7 +38,7 @@ export type PelagoDirectCollabServicesWithReply = PelagoDirectCollabServices & {
 
 export async function executeDirectCollabTool(
   name: PelagoDirectCollabToolName,
-  args: Record<string, unknown>,
+  written: Record<string, unknown>,
   ctx: {
     sessionId: string
     initialBotId?: string | null
@@ -52,6 +53,7 @@ export async function executeDirectCollabTool(
     onNotice?: Parameters<typeof addCompanyToolFor>[2]['onNotice']
   }
 ): Promise<{ text: string; isError: boolean; untrustedSourceLabel?: string }> {
+  const args = withRealLineBreaksIn(written)
   const scrub = (raw: string) => scrubDirectToolText(raw, ctx.secrets)
   if (!ctx.services || !ctx.initialBotId) {
     return {

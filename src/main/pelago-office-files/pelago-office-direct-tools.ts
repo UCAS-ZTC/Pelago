@@ -4,6 +4,7 @@ import type {
   DirectToolRunContext
 } from '../pelago-direct/pelago-direct-tool-runner'
 import { describeTextLength } from '../pelago-direct/pelago-direct-text-length'
+import { withRealLineBreaks } from '../pelago-direct/pelago-direct-written-line-breaks'
 import {
   analyzeDocxBytes,
   formatDocxFillSummary,
@@ -60,9 +61,10 @@ export async function execDirectCreateDocument(
     throw new OfficeInputError('"markdown" must hold the text of the document.')
   }
   const title = typeof args.title === 'string' ? args.title : undefined
-  const parsed = parseDocxMarkdown(args.markdown)
+  const markdown = withRealLineBreaks(args.markdown)
+  const parsed = parseDocxMarkdown(markdown)
   const loadedImages = await loadDocxMarkdownImages(parsed.imageUrls, ctx)
-  const document = buildDocxFromMarkdown(args.markdown, {
+  const document = buildDocxFromMarkdown(markdown, {
     title,
     images: loadedImages.assets,
     parsed
