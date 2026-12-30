@@ -77,16 +77,10 @@ export function isPelagoIrreversibleGovernanceAction(action: PelagoGovernanceAct
 export type PelagoMatterScopeKind = 'work' | 'tool' | 'site' | 'search' | 'pages' | 'service' | 'server'
 
 /** Read-only external location granted for the remainder of this chat once approved. */
-export type PelagoExternalReadGrant = {
-  kind: 'dir' | 'file'
-  path: string
-}
+export type PelagoExternalReadGrant = { kind: 'dir' | 'file'; path: string }
 
 /** Writable external location granted for the remainder of this chat once approved (reversible edits/creates; never deletes). */
-export type PelagoExternalWriteGrant = {
-  kind: 'dir' | 'file'
-  path: string
-}
+export type PelagoExternalWriteGrant = { kind: 'dir' | 'file'; path: string }
 
 export type PelagoExecProposalPayload = {
   kind: 'exec_approval'

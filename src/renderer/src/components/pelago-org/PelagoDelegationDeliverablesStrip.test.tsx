@@ -189,8 +189,12 @@ describe('PelagoDelegationDeliverablesStrip codeDelivery card', () => {
           /Put changes from 2 file\(s\) into project sample-shop\. Pelago will check for conflicts first\./i
         )
       ).toBeTruthy()
+      // The note and an open button follow once the project itself was looked at.
+      expect(document.querySelector('[data-pelago-local-merge-autocommit-note]')).toBeTruthy()
+      expect(
+        (document.querySelector('[data-pelago-local-merge-confirm]') as HTMLButtonElement).disabled
+      ).toBe(false)
     })
-    expect(document.querySelector('[data-pelago-local-merge-autocommit-note]')).toBeTruthy()
     expect(mocks.stageAndCommitWorktreeChanges).not.toHaveBeenCalled()
 
     const confirmBtn = document.querySelector(
