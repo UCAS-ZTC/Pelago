@@ -19,6 +19,19 @@ import {
   RECOVERABLE_DELEGATION_STATUSES
 } from './pelago-delegation-wake'
 
+export async function hasPendingDelegationWork(
+  deps: PelagoSupervisorDeps,
+  delegationId: string,
+  sessionId: string
+): Promise<boolean> {
+  return (
+    (await deps.store().hasOpenChildDelegations(delegationId)) ||
+    (await deps.store().hasPendingExpectedBatchChildren(delegationId)) ||
+    deps.hasActiveWorkersForSession(sessionId) ||
+    deps.hasOpenPeerRequestsForSession?.(sessionId) === true
+  )
+}
+
 export async function collectAndTrackDelegationCodeDeliveries(
   deps: PelagoSupervisorDeps,
   input: {

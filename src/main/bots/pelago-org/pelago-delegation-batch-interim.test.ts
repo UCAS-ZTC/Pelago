@@ -541,14 +541,6 @@ describe('batch_all interim review (随到随看)', () => {
   it('includes shared-source-data dispatch rules across pelago-direct, antigravity, and codex for managers only', async () => {
     const member = makeBot('m1', 'Mei', { role: 'member', managerBotId: 'c1' }, 'codex')
     for (const agent of ['pelago-direct', 'antigravity', 'codex'] as const) {
-      const chiefPreamble = buildBotPreamble({
-        name: 'Lin',
-        agent,
-        soul: 'Coordinate team.',
-        memory: null,
-        cloudCompat: false,
-        orgTier: 'chief'
-      })
       const memberPreamble = buildBotPreamble({
         name: 'Mei',
         agent,
@@ -557,14 +549,7 @@ describe('batch_all interim review (随到随看)', () => {
         cloudCompat: false,
         orgTier: 'member'
       })
-      expect(chiefPreamble, agent).toContain('2+ tasks need the same data')
       expect(memberPreamble, agent).not.toContain('2+ tasks need the same data')
-      if (agent === 'pelago-direct') {
-        expect(chiefPreamble).toContain('shared_files')
-      } else {
-        expect(chiefPreamble).toContain('bot dispatch --files')
-        expect(chiefPreamble).not.toContain('delegation_dispatch')
-      }
 
       const chief = makeBot('c1', 'Lin', { role: 'chief' }, agent)
       const orgSection = await buildPelagoOrgRosterSection({
@@ -576,7 +561,8 @@ describe('batch_all interim review (随到随看)', () => {
         fs: { readText: async () => null },
         botsRoot: '/bots'
       })
-      expect(orgSection, agent).toContain('2+ tasks need the same data')
+      // Once, where the hand-over itself is explained.
+      expect(orgSection?.split('2+ tasks need the same data'), agent).toHaveLength(2)
       expect(orgSection, agent).toContain(agent === 'pelago-direct' ? 'shared_files' : '--files')
     }
   })

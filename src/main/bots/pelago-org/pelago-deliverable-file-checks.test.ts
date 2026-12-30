@@ -646,9 +646,11 @@ describe('Multi-tier check propagation, drift detection, rework, batch accept, a
     })
 
     // Batch-complete wake prompt to Lead contains both files' check records
-    expect(h.wakes).toHaveLength(1)
+    // and the first piece was shown with its own record as soon as it came.
+    expect(h.wakes.map(({ prompt }) => /^\[Pelago (Batch \w+)/.exec(prompt)?.[1])).toEqual(['Batch Interim', 'Batch Complete'])
     expect(h.wakes[0]?.prompt).toContain('Checked Part A totals')
-    expect(h.wakes[0]?.prompt).toContain('Checked Part B dates')
+    expect(h.wakes[1]?.prompt).toContain('Checked Part A totals')
+    expect(h.wakes[1]?.prompt).toContain('Checked Part B dates')
 
     h.advanceMs(20_000)
     const batchRes = await h.supervisor.acceptBatch({

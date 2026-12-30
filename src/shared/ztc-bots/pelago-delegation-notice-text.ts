@@ -16,6 +16,7 @@ const ID_RE = /^(?:Delegation )?D-[0-9a-zA-Z-]+$/
 
 const WAKE_KINDS: Readonly<Record<string, PelagoWorkNoticeKind>> = {
   'Delegation REPORTED': 'result',
+  'Corrected Report': 'result',
   'Delegation AUTO_CAPTURED': 'result',
   'Delegation FAILED': 'unfinished',
   'Delegation STALLED': 'unfinished',

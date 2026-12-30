@@ -116,6 +116,7 @@ export function buildPelagoDirectivePrompt(
 
 export type PelagoSuperiorWakeKind =
   | 'reported'
+  | 'corrected_report'
   | 'auto_captured'
   | 'failed'
   | 'stalled'
@@ -140,7 +141,9 @@ export function buildPelagoSuperiorWakePrompt(
   const header =
     kind === 'auto_captured'
       ? `[Pelago Auto-Captured Report${internalTag} · ${delegation.delegationId} · ${who} ended its turn without explicit report]`
-      : kind === 'late_recovery'
+      : kind === 'corrected_report'
+        ? `[Pelago Corrected Report${internalTag} · ${delegation.delegationId} · ${who}]`
+        : kind === 'late_recovery'
         ? `[Pelago Late Batch Recovery${internalTag} · ${delegation.batchId ? `Batch ${inlineUntrusted(delegation.batchId)} · ` : ''}${delegation.delegationId} · ${who} recovered with a deliverable]`
         : kind === 'review_reminder'
           ? `[Pelago Review Reminder${internalTag} · ${delegation.delegationId} · ${who}]`
@@ -154,6 +157,9 @@ export function buildPelagoSuperiorWakePrompt(
   return [
     header,
     `Task: ${inlineUntrusted(delegation.title)}`,
+    ...(kind === 'corrected_report'
+      ? ['Note: This is a corrected formal report replacing the earlier auto-captured summary.']
+      : []),
     '',
     fenceQuotedText(detail),
     ...(deliverableLines.length > 0 ? ['', ...deliverableLines] : []),

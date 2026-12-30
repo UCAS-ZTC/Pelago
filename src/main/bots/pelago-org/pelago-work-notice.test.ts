@@ -103,6 +103,7 @@ describe('a report from an employee', () => {
 
   it.each([
     ['reported', 'work-result'],
+    ['corrected_report', 'work-result'],
     ['auto_captured', 'work-result'],
     ['late_recovery', 'work-result'],
     ['failed', 'work-unfinished'],

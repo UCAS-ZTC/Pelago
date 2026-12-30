@@ -1,6 +1,10 @@
 // `--to bot:<name> --chat <id>`: mail to one of a bot's chats, which then routes as that chat's
 // session address does; `--chat new` starts a new chat for it.
-import { botOfAddress, parseBotAddress } from '../../../../../../shared/bot-roster'
+import { parseBotAddress } from '../../../../../../shared/bot-roster'
+import {
+  formatAmbiguousBotTargetError,
+  resolveUniqueBotTarget
+} from '../../../../../bots/pelago-org/pelago-handoff-delegation'
 import {
   terminalWorkerStartCommand,
   terminalWorkerTargetOfRef
@@ -131,7 +135,14 @@ function addressedBot(runtime: OrcaRuntimeService, to: string, flag: string, ite
     )
   }
   const bots = runtime.bots.list()
-  return botOfAddress(bots, name) ?? refuse(botNotFound(name, bots))
+  const resolved = resolveUniqueBotTarget(bots, name)
+  if (resolved.kind === 'ambiguous') {
+    throw new OrchestrationError(
+      'invalid_argument',
+      formatAmbiguousBotTargetError(name, resolved.matches, runtime.pelagoOrg?.listDepartmentsCached?.())
+    )
+  }
+  return resolved.kind === 'found' ? resolved.bot : refuse(botNotFound(name, bots))
 }
 
 /** `--to bot:<name> --chat <id>`: the address of that chat, refused unless it is one of that bot's. */

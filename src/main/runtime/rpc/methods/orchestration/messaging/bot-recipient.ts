@@ -5,7 +5,11 @@
 import type { AutomationRunMessage } from '../../../../../../shared/automations/automation-run-message'
 import type { Bot } from '../../../../../../shared/bot-types'
 import { automationPlace } from './bot-automation-place'
-import { botOfAddress, parseBotAddress } from '../../../../../../shared/bot-roster'
+import { parseBotAddress } from '../../../../../../shared/bot-roster'
+import {
+  formatAmbiguousBotTargetError,
+  resolveUniqueBotTarget
+} from '../../../../../bots/pelago-org/pelago-handoff-delegation'
 import { botOfSession } from '../../../../../bots/bot-session-tabs'
 import { requireStructuredHost } from '../../../../../bots/bot-chat-session'
 import { readBotConversationActsFor } from '../../../../../bots/bot-conversation-acts-for'
@@ -59,6 +63,8 @@ export type ReceivingBot = {
   newChat?: boolean
   /** Its Home Chat waits for a person, so Orca opened the new chat: the work need not wait with it. */
   homeWaits?: boolean
+  /** Note appended to `next` when a peer/non-subordinate handoff stays an ordinary message. */
+  peerHandoffNote?: string
 }
 
 export function refuse(refusal: BotRequestRefusal): never {
@@ -82,11 +88,18 @@ export function botAddressReach(
   const name = parseBotAddress(to)
   const bots = runtime.bots.list()
   if (name !== null) {
-    const bot = botOfAddress(bots, name)
+    const resolved = resolveUniqueBotTarget(bots, name)
+    if (resolved.kind === 'ambiguous') {
+      const departments = runtime.pelagoOrg?.listDepartmentsCached?.()
+      throw new OrchestrationError(
+        'invalid_argument',
+        formatAmbiguousBotTargetError(name, resolved.matches, departments)
+      )
+    }
     // Mail another computer sent here with --on: it chose this computer, and our --on names mean nothing there.
     const paired = fromPairedComputer ? undefined : runtime.pairedBotRosters.lastRead()
-    return bot
-      ? { kind: 'bot', receiving: { bot, via: 'alias', chat: null } }
+    return resolved.kind === 'found'
+      ? { kind: 'bot', receiving: { bot: resolved.bot, via: 'alias', chat: null } }
       : refuse(botNotFound(name, bots, paired))
   }
   if (bots.length === 0) {
