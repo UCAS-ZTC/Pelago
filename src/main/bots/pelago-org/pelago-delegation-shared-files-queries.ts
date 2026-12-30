@@ -70,6 +70,9 @@ export function parseDelegationSharedFiles(raw: unknown): PelagoDelegationShared
         sizeBytes: Math.floor(obj.sizeBytes),
         ...(typeof obj.sourceName === 'string' && obj.sourceName.trim()
           ? { sourceName: obj.sourceName.trim() }
+          : {}),
+        ...(typeof obj.sourcePath === 'string' && obj.sourcePath.trim()
+          ? { sourcePath: obj.sourcePath.trim() }
           : {})
       })
     }

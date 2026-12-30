@@ -3418,7 +3418,12 @@
         "reasonOutsideWorkspace": "这个文件在员工文件夹之外，无法自动撤销。",
         "reasonDiffMismatch": "记录到的改动和当前文件内容对不上，为避免改坏文件，无法自动撤销。",
         "reasonNotText": "这不是纯文本文件，且修改前没有先询问，无法自动撤销。",
-        "reasonBlobWriteFailed": "未能安全保存修改前的内容，无法自动撤销。"
+        "reasonBlobWriteFailed": "未能安全保存修改前的内容，无法自动撤销。",
+        "undoActionLabel": "恢复文件到之前版本",
+        "undoneBy": "已由 {{name}} 撤销",
+        "undoneByOwner": "已由老板撤销",
+        "reasonEmployeeUndo": "由 {{name}} 撤销（共 {{count}} 处改动）。",
+        "reasonEmployeeUndoBackup": "由 {{name}} 覆盖较新改动后撤销（已先备份：{{backup}}）。"
       },
       "delegation": {
         "title": "派出的任务",
@@ -5656,7 +5661,15 @@
           "subagent": "子任务"
         },
         "runAgent_other": "已运行 {{count}} 个子任务",
-        "runLiveAgent_other": "正在运行 {{count}} 个子任务"
+        "runLiveAgent_other": "正在运行 {{count}} 个子任务",
+        "undoRow": {
+          "fileFallback": "文件",
+          "restored": "已恢复《{{file}}》到 {{time}} 的样子",
+          "removedNew": "已撤销新建的《{{file}}》",
+          "listed": "查看了《{{file}}》的可撤销记录",
+          "running": "正在恢复《{{file}}》",
+          "failed": "未能恢复《{{file}}》"
+        }
       },
       "providerFrame": {
         "byteCount_one": "{{count}} 字节"
@@ -11063,7 +11076,8 @@
       "delegationList": "查看派出的任务",
       "a2aListPeers": "查看外部团队",
       "a2aDelegate": "派任务给外部团队",
-      "approvalDecide": "审批下属的请求"
+      "approvalDecide": "审批下属的请求",
+      "undoFileChange": "恢复文件到之前版本"
     },
     "automatic": {
       "tabAll": "全部",

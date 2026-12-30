@@ -5,6 +5,7 @@ import { PELAGO_DIRECT_REFERENCE_TOOL } from './pelago-direct-reference-tool'
 import { PELAGO_DIRECT_READ_FILE_TOOL } from './pelago-direct-read-file-tool-def'
 import { PELAGO_DIRECT_PRESENTATION_TOOLS } from '../pelago-presentations/pelago-presentation-tool-defs'
 import { PELAGO_DIRECT_OFFICE_TOOL_NAMES, PELAGO_DIRECT_OFFICE_TOOLS } from '../pelago-office-files/pelago-office-tool-defs'
+import { PELAGO_DIRECT_UNDO_FILE_TOOL, UNDO_FILE_CHANGE_TOOL_NAME } from './pelago-direct-undo-tool-def'
 import { PELAGO_DIRECT_PTC_TOOL } from './ptc/pelago-direct-ptc-tool-def'
 
 export type PelagoDirectInteractionMode = NonNullable<
@@ -19,6 +20,7 @@ export const PELAGO_DIRECT_TOOL_NAMES = [
   'write_file',
   'edit_file',
   'delete_file',
+  UNDO_FILE_CHANGE_TOOL_NAME,
   'run_shell',
   'run_batch_script',
   'ask_user_question',
@@ -263,6 +265,7 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
     }
   },
   PELAGO_DIRECT_REFERENCE_TOOL,
+  PELAGO_DIRECT_UNDO_FILE_TOOL,
   ...PELAGO_DIRECT_PRESENTATION_TOOLS,
   ...PELAGO_DIRECT_OFFICE_TOOLS,
   PELAGO_DIRECT_PTC_TOOL

@@ -1,5 +1,6 @@
 // Stall watchdog sweep and unavailable-subordinate fail-fast escalation handlers.
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { botHomeFolder } from '../bot-home'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import { buildPelagoDirectivePrompt, buildPelagoRetryNote } from './pelago-delegation-prompts'
 import {
@@ -7,7 +8,10 @@ import {
   sweepAbandonedIncompleteBatches
 } from './pelago-delegation-batch-incomplete'
 import { flushPendingBatchInterimReviews } from './pelago-delegation-batch-interim'
-import { sweepExpiredDelegationSharedFiles } from './pelago-delegation-shared-files-cleanup'
+import {
+  resolveOptionalBotsRoot,
+  sweepExpiredDelegationSharedFiles
+} from './pelago-delegation-shared-files-cleanup'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import {
   SUBMITTED_REVIEW_ESCALATE_MS,
@@ -82,8 +86,10 @@ export async function sweepStalledPelagoDelegations(
           const issuer = candidate.issuerBotId
             ? (deps.listBots().find((b) => b.id === candidate.issuerBotId) ?? null)
             : null
+          const rootForStall = resolveOptionalBotsRoot(deps.botsRoot)
           const retryPrompt = `${buildPelagoDirectivePrompt(candidate, issuer, {
-            useNativeCollabTools: retryRoute.bot.agent === 'pelago-direct'
+            useNativeCollabTools: retryRoute.bot.agent === 'pelago-direct',
+            issuerHome: issuer && issuer.folder && rootForStall ? botHomeFolder(issuer, rootForStall) : undefined
           })}\n\n${buildPelagoRetryNote(`Previous attempt stalled: ${stallErr}`)}`
           try {
             const retrySessionId = await deps.startSubordinateSession(
@@ -184,6 +190,7 @@ export async function sweepStalledPelagoDelegations(
   )
   await sweepSubmittedPelagoDelegations(deps, now, withDelegationLock)
   await sweepExpiredDelegationSharedFiles(deps, now)
+  await deps.sweepExpiredPeerHandoffSharedFiles?.(now).catch(() => 0)
   return updated
 }
 

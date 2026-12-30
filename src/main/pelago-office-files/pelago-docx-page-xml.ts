@@ -41,15 +41,25 @@ function hfTextRun(text: string): string {
   return `<w:r>${hfRunProps(text)}<w:t xml:space="preserve">${escapeOfficeXml(text)}</w:t></w:r>`
 }
 
-function hfFieldRuns(fieldName: 'PAGE' | 'NUMPAGES'): string {
+function hfFieldRuns(fieldName: 'PAGE' | 'NUMPAGES', cachedValue = 1): string {
+  const safeCached = Math.max(1, Math.round(cachedValue))
   const rPr = '<w:rPr><w:color w:val="64748B"/><w:sz w:val="18"/><w:szCs w:val="18"/></w:rPr>'
   return (
     `<w:r>${rPr}<w:fldChar w:fldCharType="begin"/></w:r>` +
     `<w:r>${rPr}<w:instrText xml:space="preserve"> ${fieldName} </w:instrText></w:r>` +
     `<w:r>${rPr}<w:fldChar w:fldCharType="separate"/></w:r>` +
-    `<w:r>${rPr}<w:t>1</w:t></w:r>` +
+    `<w:r>${rPr}<w:t>${safeCached}</w:t></w:r>` +
     `<w:r>${rPr}<w:fldChar w:fldCharType="end"/></w:r>`
   )
+}
+
+const PELAGO_NUMPAGES_CACHE_RE =
+  /(<w:instrText\b[^>]*>\s*NUMPAGES\s*<\/w:instrText><\/w:r><w:r>(?:<w:rPr>[\s\S]*?<\/w:rPr>)?<w:fldChar w:fldCharType="separate"\/><\/w:r><w:r>(?:<w:rPr>[\s\S]*?<\/w:rPr>)?<w:t>)[^<]*(<\/w:t>)/g
+
+/** Refreshes the cached NUMPAGES display digit in a Pelago-generated footer part without touching PAGE. */
+export function refreshFooterNumPagesCache(footerXml: string, estimatedPages: number): string {
+  const safePages = String(Math.max(1, Math.round(estimatedPages)))
+  return footerXml.replace(PELAGO_NUMPAGES_CACHE_RE, `$1${safePages}$2`)
 }
 
 export function buildDocxHeaderXml(wordNs: string, relNs: string, headerText: string): string {
@@ -64,7 +74,7 @@ export function buildDocxHeaderXml(wordNs: string, relNs: string, headerText: st
 export function buildDocxFooterXml(
   wordNs: string,
   relNs: string,
-  opts: { footer?: string; pageNumbers: boolean; isChinese: boolean }
+  opts: { footer?: string; pageNumbers: boolean; isChinese: boolean; estimatedPages?: number }
 ): string {
   const paras: string[] = []
   if (opts.footer) {
@@ -75,9 +85,10 @@ export function buildDocxFooterXml(
     )
   }
   if (opts.pageNumbers) {
+    const numPages = opts.estimatedPages ?? 1
     const runs = opts.isChinese
-      ? `${hfTextRun('\u7b2c ')}${hfFieldRuns('PAGE')}${hfTextRun(' \u9875 / \u5171 ')}${hfFieldRuns('NUMPAGES')}${hfTextRun(' \u9875')}`
-      : `${hfTextRun('Page ')}${hfFieldRuns('PAGE')}${hfTextRun(' of ')}${hfFieldRuns('NUMPAGES')}`
+      ? `${hfTextRun('\u7b2c ')}${hfFieldRuns('PAGE', 1)}${hfTextRun(' \u9875 / \u5171 ')}${hfFieldRuns('NUMPAGES', numPages)}${hfTextRun(' \u9875')}`
+      : `${hfTextRun('Page ')}${hfFieldRuns('PAGE', 1)}${hfTextRun(' of ')}${hfFieldRuns('NUMPAGES', numPages)}`
     paras.push(
       `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:ind w:firstLine="0" w:firstLineChars="0"/><w:jc w:val="center"/></w:pPr>${runs}</w:p>`
     )

@@ -19,6 +19,7 @@ import {
   type SubordinateHandoffOutcome,
   type UniqueBotTargetResolution
 } from './pelago-handoff-delegation-helpers'
+import { formatSkippedSharedFilesNote } from './pelago-handed-file-carry'
 import type { PelagoOrgRemote } from './pelago-org-ops'
 
 export {
@@ -147,10 +148,12 @@ export async function evaluateTeammateHandoff(input: {
     if (rejected.status === 'in_progress') {
       runtime.pelagoOrg.armStallWatchdog()
     }
-    const message =
+    const skippedNote = formatSkippedSharedFilesNote(rejected.skippedSharedFiles)
+    const baseMsg =
       rejected.status === 'in_progress'
         ? `Returned ${targetBot.name}'s submitted task ${rejected.delegationId} for rework with your feedback (revision ${rejected.revisionCount}/${rejected.maxRevisions}). Pelago will wake you when it is resubmitted.`
         : `Existing submitted task ${rejected.delegationId} for ${targetBot.name} could not be sent back for another revision (${rejected.lastError ?? rejected.status}) and is now ${rejected.status}.`
+    const message = skippedNote ? `${baseMsg} ${skippedNote}` : baseMsg
     return {
       kind: 'promoted',
       outcome: { kind: 'rework_requested', delegation: rejected, targetBot, message }
@@ -181,7 +184,9 @@ export async function evaluateTeammateHandoff(input: {
     ...(parentDelegationId ? { parentDelegationId } : {}),
     notifyPolicy: 'each'
   })
-  const message = `Dispatched to ${targetBot.name} as formal task ${delegation.delegationId}. Pelago tracks progress and will wake you when it finishes or needs attention.`
+  const skippedNote = formatSkippedSharedFilesNote(delegation.skippedSharedFiles)
+  const baseMsg = `Dispatched to ${targetBot.name} as formal task ${delegation.delegationId}. Pelago tracks progress and will wake you when it finishes or needs attention.`
+  const message = skippedNote ? `${baseMsg} ${skippedNote}` : baseMsg
   return {
     kind: 'promoted',
     outcome: { kind: 'dispatched', delegation, targetBot, message }

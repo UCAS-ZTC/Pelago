@@ -45,6 +45,13 @@ export type DocxMetrics = {
   pages: DocxPageCountInfo
 }
 
+export function estimatedDocxPageCount(pages: DocxPageCountInfo): number {
+  if (pages.kind === 'exact') {
+    return Math.max(1, Math.round(pages.pages))
+  }
+  return Math.max(1, pages.minPages, Math.ceil(pages.estimatedPagesFloat - 1e-9))
+}
+
 export function formatDocxPageSummary(metrics: DocxMetrics): string {
   const p = metrics.pages
   if (p.kind === 'exact') {

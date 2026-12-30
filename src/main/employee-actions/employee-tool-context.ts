@@ -192,6 +192,7 @@ export async function employeeToolContext(
     turnId?: string | null
     folder: string
     permission: AgentChatPermissionChoice
+    interactionMode?: 'default' | 'plan' | 'ask'
     actsForOwner?: boolean
     readOnlyMode?: ReadOnlySessionMode | null
     attachVisionOcr?: boolean
@@ -251,7 +252,7 @@ export async function employeeToolContext(
     launchDirectory: input.folder,
     turnScope: AGENT_JOURNAL_THREAD_SCOPE,
     permissionMode: normalizeDirectPermissionMode(input.permission),
-    interactionMode: 'default',
+    interactionMode: input.interactionMode ?? 'default',
     readOnlyMode,
     alwaysAllowed: new Set(),
     prompts: new PelagoDirectPromptRegistry(),

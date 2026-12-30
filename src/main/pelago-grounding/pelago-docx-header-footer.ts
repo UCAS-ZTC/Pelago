@@ -1,16 +1,18 @@
 // Header, footer, PAGE field inspection, and layout summary assembly for Word (.docx) files.
+import {
+  extractDocxParagraphTextWithFields,
+  isPureDocxPageNumberLine
+} from './pelago-docx-fields'
 import type { DocxLayoutSummary } from './pelago-docx-format'
 import type { DocxPicturePartInput } from './pelago-docx-picture-scan'
 import { detectPaperName, type ResolvedStyle } from './pelago-docx-layout'
-import { decodeXmlEntities, extractXmlAttr, scanXmlElements, stripXmlElements } from './pelago-ooxml-xml-scan'
+import { scanXmlElements, stripXmlElements } from './pelago-ooxml-xml-scan'
 import type { OoxmlZipReader } from './pelago-ooxml-zip'
 
 const MAX_HEADER_FOOTER_PARTS = 16
 const MAX_PREVIEW_CHARS = 80
 const FALLBACK_TAGS = new Set(['Fallback'])
 const PARA_TAGS = new Set(['p'])
-const INLINE_TAGS = new Set(['t', 'tab', 'br', 'cr', 'instrText', 'fldSimple'])
-const PAGE_FIELD_RE = /\bPAGE\b/i
 
 function partNumericSortKey(entryPath: string): number {
   const m = /(\d+)\.xml$/i.exec(entryPath)
@@ -57,31 +59,15 @@ function inspectHeaderFooterParts(xmls: readonly string[]): { text?: string; has
       if (!p.inner) {
         return true
       }
-      let paraText = ''
-      let hasPageField = false
-      scanXmlElements(p.inner, INLINE_TAGS, (el) => {
-        if (el.localName === 'instrText' && el.inner) {
-          if (PAGE_FIELD_RE.test(decodeXmlEntities(el.inner))) {
-            hasPageField = true
-          }
-        } else if (el.localName === 'fldSimple') {
-          const instr = extractXmlAttr(el.attrs, 'w:instr') ?? extractXmlAttr(el.attrs, 'instr') ?? ''
-          if (PAGE_FIELD_RE.test(instr)) {
-            hasPageField = true
-          }
-        } else if (el.localName === 't' && el.inner) {
-          paraText += decodeXmlEntities(el.inner)
-        } else if (el.localName === 'tab') {
-          paraText += ' '
-        } else if (el.localName === 'br' || el.localName === 'cr') {
-          paraText += ' '
-        }
-      })
+      const { text: paraText, hasPageField } = extractDocxParagraphTextWithFields(p.inner)
+      const normalized = paraText.replace(/\s+/g, ' ').trim()
       if (hasPageField) {
         hasPageNumbers = true
+        if (normalized && !isPureDocxPageNumberLine(normalized)) {
+          staticLines.push(normalized)
+        }
         return true
       }
-      const normalized = paraText.replace(/\s+/g, ' ').trim()
       if (normalized) {
         staticLines.push(normalized)
       }

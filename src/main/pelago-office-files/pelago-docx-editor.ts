@@ -1,6 +1,7 @@
 // Orchestrates atomic, in-order editing of an existing Word (.docx) buffer while preserving untouched parts byte-for-byte.
 import {
   analyzeDocxParts,
+  estimatedDocxPageCount,
   formatDocxFillSummary,
   formatDocxLayoutSummary,
   formatDocxPageSummary,
@@ -12,6 +13,7 @@ import type { DocxPicturePartInput } from '../pelago-grounding/pelago-docx-pictu
 import type { DocxImageAsset } from './pelago-docx-image-codec'
 import { applyDocxInsertAfter, parseInsertMarkdown } from './pelago-docx-insert'
 import { applyDocxLayoutChange } from './pelago-docx-layout-edit'
+import { refreshFooterNumPagesCache } from './pelago-docx-page-xml'
 import { DocxPackage, relsPathForPart } from './pelago-docx-package'
 import { applyDocxPictureChange, type DocxPictureChange } from './pelago-docx-pictures'
 import { applyDocxDelete } from './pelago-docx-delete'
@@ -177,6 +179,7 @@ export function editDocxBytes(
   const loadedImages = options.images ?? new Map<string, DocxImageAsset>()
   const applied: string[] = []
   const notes: string[] = []
+  const writtenFooterParts = new Set<string>()
 
   for (let i = 0; i < changes.length; i += 1) {
     const n = i + 1
@@ -198,19 +201,19 @@ export function editDocxBytes(
         const res = applyDocxLayoutChange(pkg, n, ch.layout)
         applied.push(`${n}. ${res.summary}`)
         notes.push(...res.notes)
+        res.writtenFooterParts.forEach((p) => writtenFooterParts.add(p))
         break
       }
     }
   }
 
-  const bytes = pkg.toBuffer(options.now)
   const readHfParts = (kind: 'header' | 'footer'): DocxPicturePartInput[] =>
     pkg.listHeaderFooterParts(kind).flatMap((partPath) => {
       const xml = pkg.readXml(partPath)
       return xml ? [{ partPath, xml, relsXml: pkg.readXml(relsPathForPart(partPath)) }] : []
     })
   const headerParts = readHfParts('header')
-  const footerParts = readHfParts('footer')
+  let footerParts = readHfParts('footer')
   // Pass appXml: null so post-edit page counts reflect the updated layout rather than stale pre-edit Word metadata.
   const metrics = analyzeDocxParts({
     docXml: pkg.readXml(pkg.mainPartPath) ?? '',
@@ -222,6 +225,17 @@ export function editDocxBytes(
     headerParts,
     footerParts
   })
+  if (writtenFooterParts.size > 0) {
+    const finalPages = estimatedDocxPageCount(metrics.pages)
+    for (const partPath of writtenFooterParts) {
+      const current = pkg.readXml(partPath)
+      if (current) {
+        pkg.writeXml(partPath, refreshFooterNumPagesCache(current, finalPages))
+      }
+    }
+    footerParts = readHfParts('footer')
+  }
+  const bytes = pkg.toBuffer(options.now)
   return { bytes, applied, notes, metrics }
 }
 

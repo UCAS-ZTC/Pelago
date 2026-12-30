@@ -6,6 +6,7 @@ export const PELAGO_ORG_OPS = [
   'appendAudit',
   'getAudit',
   'listAudits',
+  'listFileAudits',
   'listFileAuditsBy',
   'markAuditRolledBack',
   'createProposal',

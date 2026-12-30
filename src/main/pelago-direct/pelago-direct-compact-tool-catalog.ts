@@ -20,6 +20,7 @@ const COMPACT_CORE_TOOL_NAMES = new Set([
   'grep',
   'write_file',
   'edit_file',
+  'undo_file_change',
   'run_shell',
   'create_document',
   // Owners ask for a change more often than for something new; who does not see it takes the file apart by script.
@@ -39,6 +40,8 @@ const COMPACT_CORE_DESCRIPTIONS: Readonly<Record<string, string>> = {
   write_file: 'Create or overwrite a UTF-8 file in workspace or shared deliverables.',
   edit_file:
     'Edit an existing file via exact old_text/new_text OR content-anchored hashline_edits (replace/insert_after/delete using LINE#HASH from read_file).',
+  undo_file_change:
+    'Undo changes to a file and restore the real earlier bytes from Pelago snapshots instead of manually editing text back. Default undoes the latest owner-message batch; pass steps (N), list: true, or even_if_changed: true (only after owner agrees to overwrite a later edit).',
   run_shell: 'Run a shell command inside the workspace directory.',
   create_document:
     'Create a Word document (.docx) from Markdown; no Python or shell needed. Supports local PNG/JPG images (![caption](path) or ![caption](path){width=8cm}; a phone photo is turned upright and made smaller for you), <!-- pagebreak -->, and a top --- layout block (font_size pt, line_spacing, space_after pt, first_line_indent chars, align, heading_align, margins cm, page A4|Letter portrait|landscape, header, footer, page_numbers). Example: ---\\nfont_size: 12\\nline_spacing: 1.5\\nspace_after: 6\\n---\\n# Title. To change only layout, rewrite the same Markdown with updated settings—the wording stays unchanged.',
@@ -94,7 +97,7 @@ export function classifyCompactToolCategory(toolName: string): CompactToolCatego
 }
 
 export const COMPACT_CATEGORY_SYNONYMS: Readonly<Record<CompactToolCategory, string>> = {
-  core: 'file read write edit search 文件 读取 写入 搜索 终端',
+  core: 'file read write edit search undo revert restore rollback 文件 读取 写入 搜索 撤销 恢复 还原 终端',
   browser: 'browser web page click screenshot form 浏览器 网页 点击 填表 截图',
   vault: 'vault credential secret api proxy http server ssh vps 凭据 密钥 代理 接口 服务器',
   web_research: 'web fetch research grounded extract 联网 网页 抓取 检索 核验 原文',

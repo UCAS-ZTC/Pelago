@@ -201,7 +201,10 @@ export function publicWebShellRedirectReason(
   scope: PublicWebShellScope,
   onOtherEngine: boolean
 ): string | null {
-  const found = matchSafePublicWebShellRead(command, scope)
+  // What a script behind the bar would work out, the employee works out from the page itself.
+  const [page, ...behind] = command.split('|')
+  const isForScript = /^\s*(?:node|python3?|py|jq)(?:\.exe)?\s/i.test(behind[0] ?? '')
+  const found = matchSafePublicWebShellRead(isForScript ? (page ?? '') : command, scope)
   if (!found) {
     return null
   }

@@ -15,6 +15,7 @@ import {
   capturePostMutationFileState,
   capturePreMutationFileSnapshot
 } from '../bots/pelago-org/pelago-exec-snapshot-store'
+import { executeEmployeeFileUndo } from '../bots/pelago-org/pelago-employee-file-undo'
 import { workflowApprovalOfCall } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { requestExecutionApprovalOnHost } from './pelago-direct-exec-approval-request'
@@ -135,6 +136,10 @@ export function createPelagoDirectExecutionGovernanceBridge(
           beforeJson: input.before ? JSON.stringify(input.before) : null,
           afterJson: JSON.stringify({
             ...after,
+            sessionId: input.sessionId,
+            ...(input.turnId ? { turnId: input.turnId } : {}),
+            ...(input.callId ? { callId: input.callId } : {}),
+            ...(input.movePeerPath ? { movePeerPath: input.movePeerPath } : {}),
             ...(input.standingPermission
               ? {
                   basis: `standing:${input.standingPermission.id}`,
@@ -147,6 +152,8 @@ export function createPelagoDirectExecutionGovernanceBridge(
         // Non-fatal audit logging must never break tool output.
       }
     },
+
+    undoFileChange: (input) => executeEmployeeFileUndo(runtime, input),
 
     capturePreGitCommit: async ({ command, worktreeId, cwd }) => {
       if (!worktreeId || !isGitCommitShellCommand(command)) {

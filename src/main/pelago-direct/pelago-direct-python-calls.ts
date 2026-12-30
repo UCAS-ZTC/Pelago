@@ -20,6 +20,7 @@ import {
 
 export {
   joinStaticPaths,
+  PY_OWN_DELETE_OS_SYMS,
   type CallCheckHost,
   type PythonReadAccessKind,
   type PythonScriptOpenTarget,
@@ -130,7 +131,15 @@ function checkMethodCall(
     for (const k of kwargs) { if (!host.evalExpr(k.value)) { return null } }
     return { kind: 'obj', objKind: 'generic' }
   }
-  if (receiver.kind !== 'obj' || !PY_OBJECT_ATTRS[receiver.objKind]?.has(attr)) { return null }
+  if (receiver.kind !== 'obj') { return null }
+  if (receiver.objKind === 'path' && attr === 'unlink' && host.addDelete) {
+    if (!receiver.staticStrings || args.length > 1 || kwargs.some((k) => k.name !== 'missing_ok')) { return null }
+    if (args.length === 1 && kwargs.length > 0) { return null }
+    const missingOk = args[0] ?? getKwarg(kwargs, 'missing_ok')
+    if (missingOk && !host.evalExpr(missingOk)) { return null }
+    return host.addDelete(receiver.staticStrings) ? { kind: 'obj', objKind: 'generic' } : null
+  }
+  if (!PY_OBJECT_ATTRS[receiver.objKind]?.has(attr)) { return null }
   if (receiver.objKind === 'sys_stdout') {
     if (attr !== 'reconfigure' || args.length !== 0 || kwargs.length !== 1 || kwargs[0]!.name !== 'encoding') {
       return null

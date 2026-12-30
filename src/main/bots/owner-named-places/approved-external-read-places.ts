@@ -161,6 +161,27 @@ export function mergeUniqueReadPlaces(
   return { dirs, files }
 }
 
+/** The places the owner named in this chat, or named above it in the task the chat works on. */
+export async function resolveRuntimeOwnerNamedPlaces(
+  runtime: OrcaRuntimeService,
+  sessionId: string,
+  policyOptions?: OwnerNamedPathPolicyOptions
+): Promise<SessionReadPlaces> {
+  const host = getStructuredAgentSessionHost()
+  const places = await resolveEffectiveOwnerNamedPlaces(sessionId, {
+    readJournal: async (sid) => (host ? host.journalReads(sid) : null),
+    findDelegationForSession: (sid) =>
+      runtime.pelagoOrg.findActiveDelegationForSession(sid).catch(() => null),
+    getDelegation: (delegationId) =>
+      runtime.pelagoOrg
+        .store()
+        .getDelegation(delegationId)
+        .catch(() => null),
+    policyOptions
+  })
+  return splitPlacesByKind(places)
+}
+
 /**
  * Resolves ALL extra read-only places for an owner-acting session:
  * 1) owner-named places in this chat (plus delegation-inherited intersection), and
@@ -177,19 +198,8 @@ export async function resolveRuntimeSessionExtraReadPlaces(
   if (!sessionId || options?.actsForOwner === false) {
     return { dirs: [], files: [] }
   }
-  const host = getStructuredAgentSessionHost()
   const [namedPlaces, approvedPlaces] = await Promise.all([
-    resolveEffectiveOwnerNamedPlaces(sessionId, {
-      readJournal: async (sid) => (host ? host.journalReads(sid) : null),
-      findDelegationForSession: (sid) =>
-        runtime.pelagoOrg.findActiveDelegationForSession(sid).catch(() => null),
-      getDelegation: (delegationId) =>
-        runtime.pelagoOrg
-          .store()
-          .getDelegation(delegationId)
-          .catch(() => null),
-      policyOptions: options?.policyOptions
-    }).then(splitPlacesByKind),
+    resolveRuntimeOwnerNamedPlaces(runtime, sessionId, options?.policyOptions),
     loadRuntimeApprovedExternalReadPlaces(runtime, sessionId, options?.policyOptions)
   ])
   return mergeUniqueReadPlaces([namedPlaces, approvedPlaces], options?.policyOptions?.platform)

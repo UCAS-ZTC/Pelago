@@ -32,6 +32,7 @@ import { enrichPelagoEventActor, nameDelegationEventTask } from './pelago-event-
 import { withdrawQueuedBatchInterimWakesForBot } from './pelago-delegation-batch-interim-prompt'
 import { resolveRuntimeIssuerSharedFileReadScope } from './pelago-delegation-shared-files-scope'
 import { withdrawQueuedDelegationWakesForBot } from './pelago-delegation-wake-guard'
+import { sweepExpiredPeerHandoffSharedFiles } from './pelago-peer-handoff-shared-files'
 import { sendWorkMessageToBot } from './pelago-work-message'
 import type { PelagoOrgRemote } from './pelago-org-ops'
 
@@ -244,6 +245,12 @@ export function buildPelagoSupervisorDeps(input: {
           enrichPelagoEventActor(input.runtime(), await nameDelegationEventTask(input.store(), ev))
         ),
     notifyChanged: input.notify,
+    sweepExpiredPeerHandoffSharedFiles: (now) =>
+      sweepExpiredPeerHandoffSharedFiles(
+        input.runtime().getExistingOrchestrationDb?.(),
+        undefined,
+        now
+      ),
     collectVaultSecrets: () => collectActiveModelFabricVaultSecrets().catch(() => []),
     collectCodeDelivery: (sessionId, vaultSecrets, options) =>
       collectCodeDeliveryForSession(input.runtime(), sessionId, vaultSecrets, options).catch(
