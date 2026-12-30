@@ -1,7 +1,8 @@
 // Canonical comparison keys for duplicate merge compatibility and 30-day persisted merge-undo checks.
-import type {
-  Automation,
-  AutomationBotResultsTo
+import {
+  AUTOMATION_MERGE_UNDO_WINDOW_MS,
+  type Automation,
+  type AutomationBotResultsTo
 } from './automation-definition'
 import { canonicalAutomationSchedule } from './scheduling/automation-schedule-canonical-form'
 
@@ -152,6 +153,8 @@ export function isAutomationMergeUndoAvailable(
   return Boolean(history && now <= history.expiresAt)
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000
+
 export function automationMergeUndoDaysLeft(
   automation: Pick<Automation, 'mergeHistory'> | null | undefined,
   now = Date.now()
@@ -160,7 +163,9 @@ export function automationMergeUndoDaysLeft(
   if (!history || now > history.expiresAt) {
     return 0
   }
-  return Math.max(1, Math.ceil((history.expiresAt - now) / (24 * 60 * 60 * 1000)))
+  // The clock of a page ticks once a minute, so right after a merge it is a little behind: never more than the window.
+  const left = Math.min(AUTOMATION_MERGE_UNDO_WINDOW_MS, history.expiresAt - now)
+  return Math.max(1, Math.ceil(left / DAY_MS))
 }
 
 /**
