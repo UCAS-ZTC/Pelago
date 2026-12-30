@@ -14,6 +14,7 @@ import { requireStructuredHost } from '../bot-structured-host'
 import { botTurnFor } from '../bot-turn-for'
 import { isRootTurnRecord, isRootUserMessage } from '../bot-turn-messages'
 import { personSendsOf, typedInOrcaByPerson } from '../bot-typed-in-orca'
+import { isPlainYes, type PlainYesTo } from './pelago-owner-plain-yes'
 import { workflowDraftRowId } from './pelago-workflow-chat-rows'
 
 export type OwnerAnswer = { text: string }
@@ -93,34 +94,8 @@ export async function readOwnerAnswer(
   }
 }
 
-// ok, yes, good, fine, agree, confirm, switch on, go ahead, no problem, just do that
-const YES_ZH =
-  /\u53ef\u4ee5|\u597d|\u884c|\u540c\u610f|\u786e\u8ba4|\u78ba\u8a8d|\u542f\u7528|\u555f\u7528|\u6ca1\u95ee\u9898|\u6c92\u554f\u984c|\u5c31\u8fd9\u6837|\u5c31\u9019\u6a23|\u5bf9\u7684|\u5c0d\u7684|\u6279\u51c6|\u901a\u8fc7|\u901a\u904e|\u5f00\u59cb\u5427|\u958b\u59cb\u5427/
-const YES_EN =
-  /\b(?:ok|okay|yes|yep|yeah|sure|fine|good|agreed?|confirm(?:ed)?|approved?|go ahead|do it|enable|switch it on|looks good|lgtm)\b/i
-// not, don't, no need, forget it, change, instead, how much, why, whether, or a question mark
-const NOT_YET_ZH =
-  /\u4e0d|\u522b|\u5225|\u5148\u7b49|\u7b97\u4e86|\u53d6\u6d88|\u6539\u6210|\u6539\u4e00|\u6539\u4e0b|\u6362\u6210|\u63db\u6210|\u591a\u5c11|\u4e3a\u4ec0\u4e48|\u70ba\u4ec0\u9ebc|\u662f\u5426|\u5417|\u55ce|\uff1f|\?/
-const NOT_YET_EN = /\b(?:not|no|don'?t|do not|never|wait|cancel|change|instead|why|how|what|unless)\b/i
-
-// try, run once
-const TRY_IT = /\u8bd5|\u8a66|\u8dd1\u4e00|\b(?:try|trial|test|run it)\b/i
-
-// switch on, confirm, start using
-const SWITCH_ON = /\u542f\u7528|\u555f\u7528|\u786e\u8ba4|\u78ba\u8a8d|\u5f00\u542f|\u958b\u555f|\b(?:enable|confirm|switch it on|turn it on)\b/i
-// first
-const FIRST = /\u5148|\bfirst\b/i
-
-function switchesOnBeforeTrying(text: string): boolean {
-  const on = text.search(SWITCH_ON)
-  return on !== -1 && on < text.search(TRY_IT) && !FIRST.test(text)
-}
-
 /** A plain yes, or a plain "try it": needed before an employee may pass one on for a plan that lets tools
  *  change things. Anything less clear goes to the button. */
-export function isPlainAnswer({ text }: OwnerAnswer, to: 'confirm' | 'trial'): boolean {
-  const said = YES_ZH.test(text) || YES_EN.test(text) || (to === 'trial' && TRY_IT.test(text))
-  // "Try it first" is a yes to the trial only; "switch it on and run it once" is a yes to the plan.
-  const onlyTrial = to === 'confirm' && TRY_IT.test(text) && !switchesOnBeforeTrying(text)
-  return said && !onlyTrial && !NOT_YET_ZH.test(text) && !NOT_YET_EN.test(text)
+export function isPlainAnswer({ text }: OwnerAnswer, to: PlainYesTo): boolean {
+  return isPlainYes(text, to)
 }

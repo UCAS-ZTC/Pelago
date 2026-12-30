@@ -20,7 +20,7 @@ import { requireStructuredHost } from '../bots/bot-structured-host'
 import { botTurnFor, sameSession } from '../bots/bot-turn-for'
 import { isRootTurnRecord, isRootUserMessage } from '../bots/bot-turn-messages'
 import { personSendsOf, typedInOrcaByOwner } from '../bots/bot-typed-in-orca'
-import { isPlainAnswer } from '../bots/pelago-pipelines/pelago-workflow-owner-answer'
+import { isPlainYes } from '../bots/pelago-pipelines/pelago-owner-plain-yes'
 import { markAutomationTrialRunFinished } from './automation-trial-lifecycle'
 
 export { markAutomationTrialRunFinished }
@@ -243,7 +243,7 @@ export async function acceptAutomationTrial(
     const afterMs = trial.resultShownAt ?? trial.updatedAt
     const reader = input.readOwnerReply ?? ((sid, after) => readOwnerTrialConfirmationMessage(runtime, sid, after))
     const ownerText = await reader(sessionId, afterMs)
-    if (!ownerText || !isPlainAnswer({ text: ownerText }, 'confirm')) {
+    if (!ownerText || !isPlainYes(ownerText, 'trial-result')) {
       throw new Error(
         'The owner has not confirmed this trial in chat yet. Show them the trial result and wait for them to say yes or click the button.'
       )

@@ -35,6 +35,8 @@ export type AutomationLaunchContext<Target extends RunTarget = RunTarget> = {
   runPrecheck: () => Promise<AutomationPrecheckResult | null>
   markDispatchResult: (result: AutomationDispatchResult) => Promise<AutomationRun>
   watchRun: (run: AutomationRun) => void
+  /** The agent has the work from here on: its cost and time limits start. */
+  onRunDispatched?: (run: AutomationRun) => void
   /** The run still waits on this launch; read synchronously. */
   isDispatching: () => boolean
   /** A launch step outlived its limit and the run failed, so its owner hears of it. */
@@ -173,15 +175,17 @@ export async function runAutomationLaunch<Target extends RunTarget>(
     return updated.run
   }
   dispatched = true
+  const dispatchedRun: AutomationRun = {
+    ...run,
+    ...launchRunTarget,
+    status: 'dispatched',
+    dispatchedAt,
+    error: null
+  }
+  ctx.onRunDispatched?.(dispatchedRun)
   // Start observation without waiting for persistence acknowledgement.
   if (!launch.completion) {
-    ctx.watchRun({
-      ...run,
-      ...launchRunTarget,
-      status: 'dispatched',
-      dispatchedAt,
-      error: null
-    })
+    ctx.watchRun(dispatchedRun)
   } else {
     void launch.completion
       .then(

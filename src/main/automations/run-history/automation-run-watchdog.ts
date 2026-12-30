@@ -82,6 +82,8 @@ export async function collectAutomationRunRelatedSessions(
   return [...sessions]
 }
 
+const RESTART_GRACE_MS = 30_000
+
 /**
  * Starts a per-run watchdog when `maxRunCostUsd` (for cost-measurable engines) or
  * `maxRunDurationMinutes` is explicitly configured on `automation`. Never imposes default limits.
@@ -200,12 +202,18 @@ export function startAutomationRunWatchdog(input: {
   }
 
   if (maxDurationMinutes !== null) {
+    const capMs = maxDurationMinutes * 60_000
+    // A run picked up again after a restart has part of its time behind it; the chats need a moment to open.
+    const remainingMs = Math.max(
+      Math.min(RESTART_GRACE_MS, capMs),
+      capMs - Math.max(0, Date.now() - startedAt)
+    )
     durationTimer = setTimeout(() => {
       const failure = automationRunFailure('runDurationCapExceeded', {
         minutes: String(maxDurationMinutes)
       })
       void stopRunForLimit(failure)
-    }, maxDurationMinutes * 60_000)
+    }, remainingMs)
     durationTimer.unref?.()
   }
 

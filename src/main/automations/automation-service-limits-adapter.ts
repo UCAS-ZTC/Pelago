@@ -183,6 +183,11 @@ export class AutomationServiceLimitsAdapter {
     startAutomationRunWatchdog({ automation: effective, run, bot, deps: this.watchdogDeps })
   }
 
+  /** Runs that were at work when the app closed keep their limits. */
+  resumeRunLimits(retained: readonly AutomationRun[]): void {
+    retained.filter((run) => run.status === 'dispatched').forEach((run) => this.onRunDispatched(run))
+  }
+
   onRunFinal(runId: string): void {
     this.launchingRunIds.delete(runId)
     getActiveAutomationRunWatchdog(runId)?.dispose()
@@ -243,6 +248,7 @@ export async function dispatchAutomationRequest(input: {
   runPrecheck: () => Promise<AutomationPrecheckResult | null>
   markDispatchResult: (result: AutomationDispatchResult) => Promise<AutomationRun>
   watchRun: (dispatched: AutomationRun) => void
+  onRunDispatched: (dispatched: AutomationRun) => void
   automation: Automation
   run: AutomationRun
   target: AutomationRunTargetResult
@@ -261,7 +267,8 @@ export async function dispatchAutomationRequest(input: {
       onLaunchTimedOut: input.onLaunchTimedOut,
       runPrecheck: input.runPrecheck,
       markDispatchResult: input.markDispatchResult,
-      watchRun: input.watchRun
+      watchRun: input.watchRun,
+      onRunDispatched: input.onRunDispatched
     },
     input.automation,
     input.run,

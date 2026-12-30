@@ -135,6 +135,7 @@ export class AutomationService {
     const { reconciled, catchUp } = holdRestartCatchUp(this.store, Boolean(this.completionWatcher))
     this.restartCatchUp = catchUp
     this.completionWatcher?.reconcileRetainedRuns(reconciled)
+    this.limits.resumeRunLimits(reconciled)
     void reconcileInterruptedTrialsOnStartup({
       store: this.store,
       runs: this.runs,
@@ -319,6 +320,7 @@ export class AutomationService {
         runPrecheck: () => this.runPrecheck(automation.id, run.id),
         markDispatchResult: (result) => this.markDispatchResult(result),
         watchRun: (dispatched) => this.completionWatcher?.watch(dispatched),
+        onRunDispatched: (dispatched) => this.limits.onRunDispatched(dispatched),
         automation,
         run,
         target

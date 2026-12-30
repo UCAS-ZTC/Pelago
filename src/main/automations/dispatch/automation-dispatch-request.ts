@@ -46,7 +46,7 @@ type RunTarget = Extract<AutomationRunTargetResult, { ok: true }>
 
 type DispatchContext = Pick<
   AutomationLaunchContext,
-  'runPrecheck' | 'markDispatchResult' | 'watchRun' | 'onLaunchTimedOut'
+  'runPrecheck' | 'markDispatchResult' | 'watchRun' | 'onRunDispatched' | 'onLaunchTimedOut'
 > & {
   store: Store
   runs: AutomationRunWriter
