@@ -13,6 +13,7 @@ import {
   type AutomationRunFailure
 } from '../../../shared/automations/history/automation-run-failure-copy'
 import { getHostModelLedgerRemote } from '../../bots/pelago-model-routing/pelago-model-ledger-store'
+import { automationFailureNoticeText } from '../automation-owner-notice-text'
 import type { Store } from '../../persistence/loading-store/store'
 import { collectAutomationRunRelatedSessions } from './automation-run-watchdog'
 import {
@@ -223,7 +224,7 @@ export async function evaluateScheduledAutomationGuards(input: {
             bot,
             automation,
             title: bot ? `${bot.name} · ${automation.name}` : automation.name,
-            body: failure.error
+            body: automationFailureNoticeText(failure)
           })
         }
       }

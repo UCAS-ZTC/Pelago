@@ -12,6 +12,7 @@ import type { StructuredAgentSessionHost } from '../../native-chat/agent-session
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { Store } from '../../persistence/loading-store/store'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { automationFailureNoticeText } from '../automation-owner-notice-text'
 import type { AutomationService } from '../automation-service'
 import type { AutomationRunLivenessPorts } from './automation-run-limits-guard'
 import {
@@ -150,7 +151,7 @@ export function createRuntimeAutomationLimitsWiring(input: {
       notice.notify({
         id: `automation-limit:${automation.id}:${failure.errorCode}`,
         title,
-        body: failure.error,
+        body: automationFailureNoticeText(failure),
         ...(bot ? { worktreeId: folderWorkspaceKey(bot.folderWorkspaceId) } : {}),
         ...(sessionId ? { paneKey: chatPaneKey(sessionId) } : {})
       })

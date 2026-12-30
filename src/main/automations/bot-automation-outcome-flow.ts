@@ -12,6 +12,7 @@ import type { BotRunCompletion } from '../bots/bot-run-results'
 import type { BotRunSend, BotTurnEnd, BotTurnWatch } from '../bots/bot-run-turn-watch'
 import { runtimeBotOwnerNotice } from '../bots/bot-could-not-finish'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import { automationNeedsNoticeText } from './automation-owner-notice-text'
 import type { BotAutomationSessions } from './bot-automation-launch'
 import { automationRunOperationId } from './launch/automation-run-operation'
 import {
@@ -200,13 +201,10 @@ export function createRuntimeAutomationOutcomeHooks(
         claimNotification: true
       })
       if (res.shouldNotify) {
-        const body = fromExternalTrigger
-          ? `Relayed by ${bot.name} from external content: ${needs}`
-          : needs
         notice.notify({
           id: `automation-needs-owner:${automation.id}:${dayKey}`,
           title: `${bot.name} · ${automation.name}`,
-          body,
+          body: automationNeedsNoticeText(needs, fromExternalTrigger === true),
           worktreeId: folderWorkspaceKey(bot.folderWorkspaceId),
           ...(sessionId ? { paneKey: chatPaneKey(sessionId) } : {})
         })
