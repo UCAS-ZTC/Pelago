@@ -146,8 +146,15 @@ export function readDelegationNotice(text: string): PelagoNoticeText | null {
       text: nextFence(lines, 1)?.text ?? ''
     }
   }
-  if (head === 'Batch Complete' || head === 'Batch Fail-Fast Aborted') {
-    return { kind: head === 'Batch Complete' ? 'result' : 'unfinished', ...readBatch(lines) }
+  if (
+    head === 'Batch Complete' ||
+    head === 'Batch Fail-Fast Aborted' ||
+    head === 'Batch Interim Review'
+  ) {
+    return {
+      kind: head === 'Batch Fail-Fast Aborted' ? 'unfinished' : 'result',
+      ...readBatch(lines)
+    }
   }
   const who = rest.slice(rest.findIndex((part) => ID_RE.test(part)) + 1).join(DOT)
   if (head === 'Auto-Captured Report') {

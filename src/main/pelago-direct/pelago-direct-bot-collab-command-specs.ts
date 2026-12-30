@@ -163,6 +163,15 @@ export const BOT_THREE_WORD_COLLAB_SPECS: ReadonlyMap<string, CollabSpecEntry> =
 
 export const BOT_TWO_WORD_COLLAB_SPECS: ReadonlyMap<string, CollabSpecEntry> = new Map([
   [
+    'dispatch',
+    {
+      key: 'bot dispatch',
+      flags: spec(
+        'to title body body-file prompt criteria criteria-file batch expected-count parent notify grant tier specialty timeout timeout-minutes max-revisions files'
+      )
+    }
+  ],
+  [
     'memory-write',
     {
       key: 'bot memory-write',

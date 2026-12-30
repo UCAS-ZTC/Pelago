@@ -4,6 +4,7 @@ import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-del
 import { resolveEscalationTargetBot } from '../../../shared/ztc-bots/pelago-org-tree'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import { buildPelagoEscalationPrompt } from './pelago-delegation-prompts'
+import { targetReportsToSuperiorBot } from './pelago-delegation-batch-interim-prompt'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import {
   RECOVERABLE_DELEGATION_STATUSES,
@@ -102,11 +103,15 @@ export async function escalatePelagoDelegation(
       (barrierStatus === 'already_notified' && updated.revisionCount === 0)
   }
   if (target.bot && !suppressDirectWake) {
+    const parentDel = updated?.parentDelegationId
+      ? await store.getDelegation(updated.parentDelegationId).catch(() => null)
+      : null
     const prompt = buildPelagoEscalationPrompt(
       input.callerBot.name,
       severity,
       safeReason,
-      updated?.delegationId ?? null
+      updated?.delegationId ?? null,
+      { hasSuperior: targetReportsToSuperiorBot(bots, target.bot, departments, parentDel) }
     )
     await deps.sendToBotSession(target.bot, target.sessionId, prompt)
   }

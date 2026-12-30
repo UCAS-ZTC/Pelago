@@ -97,7 +97,12 @@ export const PELAGO_DIRECT_COLLAB_TOOLS: readonly ModelFabricIrTool[] = [
         notify_policy: {
           type: 'string',
           enum: ['each', 'batch_all', 'fail_fast_cancel'],
-          description: 'When to wake you: `each`, `batch_all`, or `fail_fast_cancel`.'
+          description: 'When to wake you: `each`, `batch_all` (interim review as each arrives plus Batch Complete), or `fail_fast_cancel`.'
+        },
+        shared_files: {
+          type: 'array',
+          description: 'Optional readable file paths (up to 5, <= 20 MB each) copied to the assignee under received/<delegationId>/ to share one gathered dataset across tasks.',
+          items: { type: 'string' }
         },
         tier: {
           type: 'string',

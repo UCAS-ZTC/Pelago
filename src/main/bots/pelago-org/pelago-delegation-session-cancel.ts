@@ -29,6 +29,8 @@ import {
 } from './pelago-delegation-routing'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import { enrichPelagoEventActor, nameDelegationEventTask } from './pelago-event-hooks'
+import { withdrawQueuedBatchInterimWakesForBot } from './pelago-delegation-batch-interim-prompt'
+import { resolveRuntimeIssuerSharedFileReadScope } from './pelago-delegation-shared-files-scope'
 import { withdrawQueuedDelegationWakesForBot } from './pelago-delegation-wake-guard'
 import { sendWorkMessageToBot } from './pelago-work-message'
 import type { PelagoOrgRemote } from './pelago-org-ops'
@@ -173,6 +175,15 @@ export function buildPelagoSupervisorDeps(input: {
       resolvePelagoDelegationRetry(input.runtime(), target, record, errorText),
     withdrawQueuedDelegationWakes: (bot, sessionId, delegationId, options) =>
       withdrawQueuedDelegationWakesForBot(bot, sessionId, delegationId, options).then(() => undefined),
+    withdrawQueuedBatchInterimWakes: (bot, sessionId, batchId) =>
+      withdrawQueuedBatchInterimWakesForBot(bot, sessionId, batchId).then(() => undefined),
+    resolveIssuerReadScope: (issuerBot, issuerSessionId, readonlyAllowedFiles) =>
+      resolveRuntimeIssuerSharedFileReadScope(
+        input.runtime(),
+        issuerBot,
+        issuerSessionId,
+        readonlyAllowedFiles
+      ),
     sendToBotSession: async (bot, sessionId, prompt, routing) =>
       (await sendWorkMessageToBot(input.runtime(), bot, sessionId, prompt, routing)).sessionId,
     cancelSessionTurn: (sessionId: string, delegationId?: string) =>

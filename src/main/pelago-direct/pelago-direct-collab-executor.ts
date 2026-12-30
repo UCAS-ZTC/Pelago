@@ -86,7 +86,9 @@ export async function executeDirectCollabTool(
             'delegation_code',
             'delegation_general'
           ]),
-          timeoutMinutes: optBoundedInt(args, 'timeout_minutes', 1, 1_440)
+          timeoutMinutes: optBoundedInt(args, 'timeout_minutes', 1, 1_440),
+          sharedFiles: optStrArray(args, 'shared_files'),
+          readonlyAllowedFiles: ctx.readonlyAllowedFiles
         })
         break
       case 'delegation_report':

@@ -136,6 +136,9 @@ export class PelagoOrgHost {
     await this.supervisor.onSubordinateTurnFinished(input).catch((error: unknown) => {
       console.warn('[pelago-org] subordinate turn supervision failed', error)
     })
+    if (input.outcome !== 'superseded') {
+      await this.supervisor.flushPendingBatchInterimReviews({ botId: input.botId }).catch(() => 0)
+    }
   }
 
   async onBotRequestFailed(failure: StructuredAgentSessionRequestFailure): Promise<void> {

@@ -178,7 +178,8 @@ export async function deliverPelagoReworkTurn(args: {
       nextRevision,
       record.maxRevisions,
       feedback ?? reworkHintFor(assignee.agent),
-      origin
+      origin,
+      record.sharedFiles
     )
     const deliveredSessionId = await deps.sendToBotSession(
       assignee,

@@ -84,10 +84,10 @@ export function isQueuedWakeForDelegation(row: QueuedMessageRow, delegationId: s
   }
   return (
     text.includes(`[Pelago Delegation `) ||
-    text.includes(`[Pelago Auto-Captured Report \u00b7 ${delegationId}`) ||
+    text.includes(`[Pelago Auto-Captured Report \u00b7 `) ||
     text.includes(`[Pelago Late Batch Recovery \u00b7 `) ||
-    text.includes(`[Pelago Review Reminder \u00b7 ${delegationId}`) ||
-    text.includes(`[Pelago Review Escalation \u00b7 ${delegationId}`) ||
+    text.includes(`[Pelago Review Reminder \u00b7 `) ||
+    text.includes(`[Pelago Review Escalation \u00b7 `) ||
     text.includes(`[Pelago Escalation (`)
   )
 }

@@ -64,6 +64,8 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
     title: '--title <text>         Concise title for the delegated task',
     body: '--body <text>          Detailed task instructions and context',
     criteria: '--criteria <text>      Acceptance criteria for verifying completion',
+    files:
+      '--files <paths>        Comma-separated readable reference files (up to 5, <= 20 MB each) copied into assignee workspace',
     batch: '--batch <id>           Group multiple dispatches into a fan-out batch',
     'expected-count': '--expected-count <n>   Total delegations expected in this batch before barrier notification',
     parent: '--parent <D-xxx>       Parent delegation ID when decomposing a directive',

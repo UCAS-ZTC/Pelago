@@ -59,6 +59,8 @@ export type PelagoDirectCollabServices = {
       specialty?: PelagoModelSpecialty
       taskKind?: 'delegation_code' | 'delegation_general'
       timeoutMinutes?: number
+      sharedFiles?: string[]
+      readonlyAllowedFiles?: readonly string[]
     }
   ) => Promise<Record<string, unknown>>
   reportDelegation: (
