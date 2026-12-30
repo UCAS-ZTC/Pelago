@@ -6675,7 +6675,8 @@
       "clearFilter": "清除筛选",
       "workingSection": "正在处理",
       "deletedConversationToast": "已删除「{{label}}」",
-      "deletedConversationGeneric": "已删除对话"
+      "deletedConversationGeneric": "已删除对话",
+      "unreadSr": "有新消息"
     },
     "topbar": {
       "toggleSidebar": "折叠/展开公司侧栏",

@@ -146,6 +146,11 @@ export function PelagoSidebarBotRow({
           </span>
           {isChief ? <Crown className="size-3 shrink-0 text-primary" aria-hidden /> : null}
           <SidebarShortcutKbd index={shortcutBadge} />
+          {isUnread && !isActive ? (
+            <span className="size-1.5 shrink-0 rounded-full bg-primary">
+              <span className="sr-only">{` ${t('pelago.sidebar.unreadSr', 'new message')}`}</span>
+            </span>
+          ) : null}
           {needsYouCount > 0 ? (
             <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-primary px-1 font-mono text-3xs font-semibold text-primary-foreground tabular-nums">
               {needsYouCount}
@@ -153,8 +158,6 @@ export function PelagoSidebarBotRow({
                 {` ${t('pelago.sidebar.needsAttentionSr', 'needs attention')}`}
               </span>
             </span>
-          ) : isUnread && !isActive ? (
-            <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-primary" />
           ) : null}
         </span>
         {subtitle ? (
@@ -252,10 +255,13 @@ export function PelagoSidebarRailBotButton({
   const status = useBotLiveStatus(bot)
   const subtitle = buildPelagoSidebarRoleSubtitle(bot, terms)
   const baseLabel = subtitle ? `${bot.name} · ${subtitle}` : bot.name
-  const ariaLabel =
-    needsYouCount > 0
-      ? `${baseLabel} · ${needsYouCount} ${t('pelago.sidebar.needsAttentionSr', 'needs attention')}`
-      : baseLabel
+  const ariaLabel = [
+    baseLabel,
+    ...(isUnread && !isActive ? [t('pelago.sidebar.unreadSr', 'new message')] : []),
+    ...(needsYouCount > 0
+      ? [`${needsYouCount} ${t('pelago.sidebar.needsAttentionSr', 'needs attention')}`]
+      : [])
+  ].join(' · ')
 
   return (
     <Tooltip>
@@ -290,10 +296,14 @@ export function PelagoSidebarRailBotButton({
             >
               {needsYouCount}
             </span>
-          ) : isUnread && !isActive ? (
+          ) : null}
+          {isUnread && !isActive ? (
             <span
               aria-hidden
-              className="absolute top-0.5 right-0.5 size-1.5 rounded-full bg-primary"
+              className={cn(
+                'absolute top-0.5 size-1.5 rounded-full bg-primary',
+                needsYouCount > 0 ? 'left-0.5' : 'right-0.5'
+              )}
             />
           ) : null}
         </button>

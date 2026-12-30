@@ -3024,7 +3024,8 @@
       "clearFilter": "Clear filter",
       "workingSection": "Working",
       "deletedConversationToast": "Deleted \"{{label}}\"",
-      "deletedConversationGeneric": "Conversation deleted"
+      "deletedConversationGeneric": "Conversation deleted",
+      "unreadSr": "new message"
     },
     "topbar": {
       "toggleSidebar": "Toggle company sidebar",
