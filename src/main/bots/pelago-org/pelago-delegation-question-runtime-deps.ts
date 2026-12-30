@@ -72,8 +72,9 @@ export function buildQuestionRuntimeDeps(runtime: () => OrcaRuntimeService) {
       routing?: Parameters<typeof sendWorkMessageToBot>[4]
     ) => sendWorkMessageToBot(runtime(), bot, sessionId, prompt, routing),
     hasSession: (sessionId: string) => hasPersistedOrOpenSession(sessionId),
+    // Whether it works on a turn now. An agent whose program is merely open (`agentRunning`) is waiting for the answer.
     isTurnRunning: (sessionId: string) =>
-      getStructuredAgentSessionHost()?.agentRunning(sessionId) ?? false,
+      getStructuredAgentSessionHost()?.publishedWork(sessionId)?.working ?? false,
     findActivePipelineStepBySession: (sessionId: string) =>
       findActivePipelineStepContextForSession(runtime(), sessionId),
     isPipelineRunActive: (runId: string) => isPipelineRunStillActive(runtime(), runId),
