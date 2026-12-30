@@ -9639,6 +9639,7 @@
         "parentCanceled": "上级流程已取消：{{reason}}",
         "pausedByOwner": "已由负责人暂停。",
         "hostRestarted": "步骤执行期间主机重启，已中断。",
+        "stepTimedOut": "步骤「{{title}}」{{minutes}} 分钟内没有做完。已完成的步骤都保留着，可以从这一步接着跑。",
         "loopExhausted": "循环「{{title}}」已耗尽 {{max}} 次迭代：{{feedback}}",
         "stepBotNotFound": "步骤「{{title}}」未找到目标成员：{{target}}",
         "stepBotPaused": "步骤「{{title}}」无法执行：成员「{{bot}}」已暂停。",

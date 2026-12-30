@@ -132,16 +132,18 @@ export function useAutomationEmergencyStop(options?: {
     }
   }, [enabled, hostId, refresh])
 
-  // Poll quietly while sequential catch-up replay is active so the banner clears when done.
+  // Quietly read again: fast while held items are caught up, so the banner clears when done, and slowly while
+  // stopped, since items go on arriving.
+  const readAgainMs = status?.replayingHeld ? 3_000 : status?.stopped ? 20_000 : null
   useEffect(() => {
-    if (!enabled || !status?.replayingHeld) {
+    if (!enabled || readAgainMs === null) {
       return
     }
     const timer = window.setInterval(() => {
       void refresh()
-    }, 3_000)
+    }, readAgainMs)
     return () => window.clearInterval(timer)
-  }, [enabled, refresh, status?.replayingHeld])
+  }, [enabled, readAgainMs, refresh])
 
   const save = useCallback(
     async (

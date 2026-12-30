@@ -35,11 +35,6 @@ export type BotAutomationFacts = Pick<
   on?: BotAutomationTrigger[]
   bot?: { botId: string }
   once?: AutomationOnce
-  /** A trial that still waits for the owner's answer, or runs. */
-  trial?: Pick<
-    AutomationTrialState,
-    'kind' | 'status' | 'lastTrialRunId' | 'failureKind' | 'failureReason'
-  >
 }
 
 function placeFacts(
@@ -127,6 +122,11 @@ export type BotAutomationRow<A extends BotAutomationRowFacts = BotAutomationFact
   automation: A
   /** The last run failed, so the automation is listed first. */
   failing: boolean
+  /** A trial that still waits for the owner's answer, or runs. */
+  trial?: Pick<
+    AutomationTrialState,
+    'kind' | 'status' | 'lastTrialRunId' | 'failureKind' | 'failureReason'
+  >
   /** Its newest run stopped for a sign-in the owner must give; absent from hosts before this field. */
   needsSignIn?: boolean
   /** That newest run, for a failing or sign-in row to open; absent from hosts before this field. */
@@ -186,17 +186,15 @@ export function buildBotAutomationRows<A extends BotAutomationRowFacts>(
     )
 }
 
-/** A list also says where a trial stands; a message or a card saved in a chat does not. */
-function listedFacts(automation: Automation): BotAutomationFacts {
-  const { trial } = automation
-  if (!trial) {
-    return botAutomationFacts(automation)
-  }
-  const { kind, status, lastTrialRunId, failureKind, failureReason } = trial
-  return {
-    ...botAutomationFacts(automation),
-    trial: { kind, status, lastTrialRunId, failureKind, failureReason }
-  }
+/** Never the changes a trial of an edit holds: they can carry a prompt. */
+function rowTrial({
+  kind,
+  status,
+  lastTrialRunId,
+  failureKind,
+  failureReason
+}: AutomationTrialState): BotAutomationRow['trial'] {
+  return { kind, status, lastTrialRunId, failureKind, failureReason }
 }
 
 /** The rows a host sends with Activity. */
@@ -205,8 +203,13 @@ export function botAutomationRows(
   runs: readonly BotAutomationRunFacts[]
 ): BotAutomationRow[] {
   const createdAt = new Map(automations.map((automation) => [automation.id, automation.createdAt]))
-  return buildBotAutomationRows(automations.map(listedFacts), runs).map((row) => ({
-    ...row,
-    createdAt: createdAt.get(row.automation.id)
-  }))
+  const trials = new Map(automations.map(({ id, trial }) => [id, trial]))
+  return buildBotAutomationRows(automations.map(botAutomationFacts), runs).map((row) => {
+    const trial = trials.get(row.automation.id)
+    return {
+      ...row,
+      createdAt: createdAt.get(row.automation.id),
+      ...(trial ? { trial: rowTrial(trial) } : {})
+    }
+  })
 }

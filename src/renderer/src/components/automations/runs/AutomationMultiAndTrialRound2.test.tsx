@@ -47,11 +47,8 @@ vi.mock('@/components/bots/use-bot-activity', () => ({
   useBotActivityRead: () => ({
     automations: [
       {
-        automation: {
-          id: 'a1',
-          enabled: true,
-          trial: { kind: 'edit', status: 'failed', lastTrialRunId: 'run-fail-1' }
-        }
+        automation: { id: 'a1', enabled: true },
+        trial: { kind: 'edit', status: 'failed', lastTrialRunId: 'run-fail-1' }
       }
     ]
   })

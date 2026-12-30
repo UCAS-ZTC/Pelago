@@ -9639,6 +9639,7 @@
         "parentCanceled": "上層流程已取消：{{reason}}",
         "pausedByOwner": "已由負責人暫停。",
         "hostRestarted": "步驟執行期間主機重啟，已中斷。",
+        "stepTimedOut": "步驟「{{title}}」{{minutes}} 分鐘內沒有做完。已完成的步驟都保留著，可以從這一步接著執行。",
         "loopExhausted": "迴圈「{{title}}」已耗盡 {{max}} 次疊代：{{feedback}}",
         "stepBotNotFound": "步驟「{{title}}」未找到目標成員：{{target}}",
         "stepBotPaused": "步驟「{{title}}」無法執行：成員「{{bot}}」已暫停。",

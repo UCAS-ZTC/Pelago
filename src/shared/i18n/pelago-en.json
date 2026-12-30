@@ -5944,6 +5944,7 @@
         "parentCanceled": "Parent workflow canceled: {{reason}}",
         "pausedByOwner": "Paused by owner.",
         "hostRestarted": "Host restarted while step was in flight.",
+        "stepTimedOut": "Step \"{{title}}\" was not finished after {{minutes}} minutes. The finished steps are kept, so the run can go on from this step.",
         "loopExhausted": "Loop \"{{title}}\" exhausted {{max}} iterations: {{feedback}}",
         "stepBotNotFound": "Step \"{{title}}\" target bot not found: {{target}}",
         "stepBotPaused": "Step \"{{title}}\" cannot run because bot \"{{bot}}\" is paused.",

@@ -17,7 +17,7 @@ export function AutomationEmergencyStopHeaderButton({
   const t = useTranslate()
   const [stopOpen, setStopOpen] = useState(false)
   const [resumeOpen, setResumeOpen] = useState(false)
-  const { status, saving, stopAll, resumeAll } = controller
+  const { status, saving, refresh, stopAll, resumeAll } = controller
   const isStopped = Boolean(status?.stopped || status?.unreadable)
 
   return (
@@ -29,7 +29,10 @@ export function AutomationEmergencyStopHeaderButton({
           size="toolbar"
           disabled={saving}
           data-emergency-stop-header-resume=""
-          onClick={() => setResumeOpen(true)}
+          onClick={() => {
+            void refresh()
+            setResumeOpen(true)
+          }}
         >
           <Play className="size-3.5" aria-hidden />
           <span>{t('automations.emergencyStop.resumeAction', 'Resume')}</span>

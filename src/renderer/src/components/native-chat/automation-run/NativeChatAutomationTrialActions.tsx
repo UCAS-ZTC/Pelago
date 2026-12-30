@@ -14,7 +14,7 @@ import { useBotForWorkspace } from '@/components/bots/bot-workspace'
 import { useBotActivityRead } from '@/components/bots/use-bot-activity'
 import { useTranslate } from '@/i18n/use-translate'
 import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
-import type { BotAutomationFacts } from '../../../../../shared/bots/bot-automation-rows'
+import type { BotAutomationRow } from '../../../../../shared/bots/bot-automation-rows'
 import type { AutomationResultNote } from '../../../../../shared/bots/bot-automation-result-note'
 import { useNativeChatVisualOwner } from '../media/visuals/native-chat-visual-owner'
 
@@ -23,15 +23,15 @@ type TrialNote = Pick<AutomationResultNote, 'runId' | 'trialKind'>
 /** waiting: this trial still waits for the owner; started: its task runs on time now; over: nothing left to decide. */
 export function trialNoteState(
   note: TrialNote,
-  automation: Pick<BotAutomationFacts, 'enabled' | 'trial'> | undefined
+  row: Pick<BotAutomationRow, 'automation' | 'trial'> | undefined
 ): 'waiting' | 'started' | 'over' {
-  if (!automation) {
+  if (!row) {
     return 'over'
   }
-  if (automation.trial) {
-    return automation.trial.lastTrialRunId === note.runId ? 'waiting' : 'over'
+  if (row.trial) {
+    return row.trial.lastTrialRunId === note.runId ? 'waiting' : 'over'
   }
-  return note.trialKind !== 'edit' && automation.enabled ? 'started' : 'over'
+  return note.trialKind !== 'edit' && row.automation.enabled ? 'started' : 'over'
 }
 
 export function NativeChatAutomationTrialActions({
@@ -91,15 +91,13 @@ export function NativeChatAutomationTrialActions({
     }
     setDiscardingTrial(false)
   }
-  const automation = activity?.automations.find(
-    (entry) => entry.automation.id === note.automationId
-  )?.automation
-  const state = trialNoteState(note, automation)
+  const row = activity?.automations.find((entry) => entry.automation.id === note.automationId)
+  const state = trialNoteState(note, row)
   const accepted = acceptedTrial || state === 'started'
   if (!activity || (state === 'over' && !accepted && !discardedTrial)) {
     return null
   }
-  const trial = automation?.trial
+  const trial = row?.trial
   return (
     <div className="mt-2.5">
       <AutomationTrialBanner

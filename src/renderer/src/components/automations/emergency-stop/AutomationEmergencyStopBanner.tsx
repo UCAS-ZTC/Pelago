@@ -195,7 +195,10 @@ export function AutomationEmergencyStopBanner({
             size="sm"
             disabled={offline || saving}
             data-emergency-stop-resume-trigger=""
-            onClick={() => setResumeOpen(true)}
+            onClick={() => {
+              void refresh()
+              setResumeOpen(true)
+            }}
           >
             <Play className="size-3.5" aria-hidden />
             <span>{t('automations.emergencyStop.resumeAction', 'Resume')}</span>

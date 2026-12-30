@@ -3,17 +3,15 @@ import {
   AUTOMATION_RUN_FAILURE_COPY,
   type AutomationRunFailureCode
 } from './history/automation-run-failure-copy'
+import type { MessageTranslate } from '../ztc-bots/pelago-message-translate'
+import { formatLocalizedPipelineRunError } from '../ztc-bots/pelago-pipeline-run-error-messages'
 import {
   PELAGO_SYSTEM_NOTE_KEY,
   PELAGO_SYSTEM_NOTE_WORDS,
   readPelagoSystemNote
 } from '../ztc-bots/pelago-system-note'
 
-export type UnifiedRunTranslate = (
-  key: string,
-  defaultValue: string,
-  params?: Record<string, string | number>
-) => string
+export type UnifiedRunTranslate = MessageTranslate
 
 const BLOCKED_AGENT_ERROR = /^Automation agent is blocked: ([a-z0-9-]+)\.?$/
 const INTERNAL_REASON_CODE = /^[a-z]+(?:_[a-z]+)+$/
@@ -126,7 +124,7 @@ export function formatPipelinePausedReasonWithTranslate(
   }
 }
 
-/** Localizes common workflow run error strings in main/CLI without leaking internal identifiers. */
+/** Localizes the error of a workflow run without leaking internal identifiers. */
 export function formatPipelineErrorWithTranslate(
   t: UnifiedRunTranslate,
   errorMessage: string | null | undefined
@@ -135,63 +133,11 @@ export function formatPipelineErrorWithTranslate(
   if (!trimmed) {
     return null
   }
-  if (/^Canceled by owner\.?$/.test(trimmed)) {
-    return t('pelago.pipelines.runError.canceledByOwner', 'Canceled by owner.')
-  }
-  if (trimmed === 'Pipeline run canceled.') {
-    return t('pelago.pipelines.runError.runCanceled', 'Workflow run canceled.')
-  }
-  if (trimmed === 'Gate rejected by owner.') {
-    return t('pelago.pipelines.runError.gateRejected', 'Approval rejected by owner.')
-  }
-  const gateRejected = /^Gate rejected: ([\s\S]+)$/.exec(trimmed)
-  if (gateRejected) {
-    return t('pelago.pipelines.runError.gateRejectedWithNote', 'Approval rejected: {{note}}', {
-      note: gateRejected[1]!
-    })
-  }
-  if (
-    trimmed === 'Human approval gate timed out.' ||
-    trimmed === 'Human approval gate timed out and the run has failed.'
-  ) {
-    return t('pelago.pipelines.runError.approvalTimedOut', 'Approval timed out.')
-  }
-  if (/^Paused by owner\.?$/.test(trimmed)) {
-    return t('pelago.pipelines.runError.pausedByOwner', 'Paused by owner.')
-  }
-  if (trimmed === 'Host restarted while step was in flight.') {
-    return t('pelago.pipelines.runError.hostRestarted', 'Host restarted while step was in flight.')
-  }
-  const gateFailed = /^Gate "([\s\S]+?)" failed: ([\s\S]+)$/.exec(trimmed)
-  if (gateFailed) {
-    return t('pelago.pipelines.runError.gateFailed', '"{{title}}" did not pass: {{reason}}', {
-      title: gateFailed[1]!,
-      reason: formatSystemNoteWithTranslate(t, gateFailed[2]!) ?? gateFailed[2]!
-    })
-  }
-  const costCap = /^Pipeline cost \$([0-9.]+) reached maxTotalCostUsd \(\$([0-9.]+)\)\.$/.exec(trimmed)
-  if (costCap) {
-    return t('pelago.pipelines.runError.costCapExceeded', 'Workflow cost ${{cost}} reached cost cap (${{cap}}).', {
-      cost: costCap[1]!,
-      cap: costCap[2]!
-    })
-  }
-  const maxDuration = /^Pipeline run exceeded maxDurationMs \((\d+)ms\)\.$/.exec(trimmed)
-  if (maxDuration) {
-    return t('pelago.pipelines.runError.maxDurationExceeded', 'Workflow run exceeded max duration ({{ms}}ms).', {
-      ms: maxDuration[1]!
-    })
-  }
-  const maxSteps = /^Pipeline run exceeded max step executions \((\d+)\)\.$/.exec(trimmed)
-  if (maxSteps) {
-    return t('pelago.pipelines.runError.maxStepsExceeded', 'Workflow run exceeded max step executions ({{max}}).', {
-      max: maxSteps[1]!
-    })
-  }
   if (INTERNAL_REASON_CODE.test(trimmed)) {
     return formatPipelinePausedReasonWithTranslate(t, trimmed)
   }
-  return formatSystemNoteWithTranslate(t, trimmed)
+  const worded = formatLocalizedPipelineRunError(t, trimmed)
+  return worded === trimmed ? formatSystemNoteWithTranslate(t, trimmed) : worded
 }
 
 /** Localizes `ztc-events` dispatch summary strings, replacing internal session/run IDs with plain wording. */

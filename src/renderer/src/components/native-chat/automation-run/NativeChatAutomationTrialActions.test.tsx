@@ -12,7 +12,9 @@ vi.mock('../media/visuals/native-chat-visual-owner', () => ({
 vi.mock('@/components/bots/bot-workspace', () => ({ useBotForWorkspace: () => null }))
 vi.mock('@/components/bots/bot-automation-open', () => ({ openBotAutomation: vi.fn() }))
 vi.mock('@/components/bots/use-bot-activity', () => ({
-  useBotActivityRead: () => ({ automations: task.now ? [{ automation: task.now }] : [] })
+  useBotActivityRead: () => ({
+    automations: task.now ? [{ automation: task.now, trial: task.now.trial }] : []
+  })
 }))
 
 const show = (now: Record<string, unknown> | null, trialKind: 'new' | 'edit' = 'new') => {
