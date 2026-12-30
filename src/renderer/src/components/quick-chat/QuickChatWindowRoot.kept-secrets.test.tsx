@@ -89,7 +89,7 @@ describe('QuickChatWindowRoot kept secrets', () => {
 
   it('replaces a pasted password immediately and sends only the code', async () => {
     render(<QuickChatWindowRoot />)
-    await waitFor(() => expect(quickChatMock.getState).toHaveBeenCalled())
+    await screen.findByText('Atlas')
     const input = screen.getByPlaceholderText(
       'Ask Chief anything... (Enter to send, Esc to hide)'
     ) as HTMLTextAreaElement
@@ -108,7 +108,7 @@ describe('QuickChatWindowRoot kept secrets', () => {
   it('holds a failed send, preserves text, and sends raw only when owner chooses as-is', async () => {
     quickChatMock.keepSecrets.mockRejectedValueOnce(new Error('locked'))
     render(<QuickChatWindowRoot />)
-    await waitFor(() => expect(quickChatMock.getState).toHaveBeenCalled())
+    await screen.findByText('Atlas')
     const input = screen.getByPlaceholderText(
       'Ask Chief anything... (Enter to send, Esc to hide)'
     ) as HTMLTextAreaElement
@@ -127,7 +127,7 @@ describe('QuickChatWindowRoot kept secrets', () => {
 
   it('supports Undo on paste and skips keeping when there is no password or target is not a local employee', async () => {
     render(<QuickChatWindowRoot />)
-    await waitFor(() => expect(quickChatMock.getState).toHaveBeenCalled())
+    await screen.findByText('Atlas')
     const input = screen.getByPlaceholderText(
       'Ask Chief anything... (Enter to send, Esc to hide)'
     ) as HTMLTextAreaElement
