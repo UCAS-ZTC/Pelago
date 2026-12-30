@@ -79,7 +79,7 @@ function buildStaticMasterParts(): OoxmlZipInputEntry[] {
   const notesMasterRels =
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
-    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/>' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme2.xml"/>' +
     '</Relationships>'
 
   return [
@@ -130,6 +130,7 @@ export function compilePresentationToPptxBuffer(
     '<Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>',
     '<Override PartName="/ppt/notesMasters/notesMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml"/>',
     '<Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>',
+    '<Override PartName="/ppt/theme/theme2.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>',
     '<Override PartName="/ppt/presProps.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presProps+xml"/>',
     '<Override PartName="/ppt/viewProps.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.viewProps+xml"/>',
     '<Override PartName="/ppt/tableStyles.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.tableStyles+xml"/>',
@@ -207,6 +208,7 @@ export function compilePresentationToPptxBuffer(
     '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>',
     '<Default Extension="xml" ContentType="application/xml"/>',
     '<Default Extension="png" ContentType="image/png"/>',
+    '<Default Extension="jpeg" ContentType="image/jpeg"/>',
     '<Default Extension="svg" ContentType="image/svg+xml"/>',
     overrides.join(''),
     '</Types>'
@@ -253,6 +255,8 @@ export function compilePresentationToPptxBuffer(
     { path: 'ppt/presentation.xml', data: presentationXml },
     { path: 'ppt/_rels/presentation.xml.rels', data: presRelsXml },
     { path: 'ppt/theme/theme1.xml', data: buildThemeXml(palette) },
+    // Why a second copy: PowerPoint calls a file damaged when the notes master shares the slides' theme part.
+    { path: 'ppt/theme/theme2.xml', data: buildThemeXml(palette) },
     ...buildStaticMasterParts(),
     ...entries
   ]

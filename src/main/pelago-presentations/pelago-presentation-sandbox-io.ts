@@ -16,9 +16,11 @@ import {
   type DirectReadSandboxOptions,
   type DirectWriteSandboxOptions
 } from '../pelago-direct/pelago-direct-path-sandbox'
+import { MAX_DOCX_RAW_IMAGE_BYTES } from '../pelago-office-files/pelago-docx-image-transform'
+import { getRuntimeDesktopSurface } from '../runtime/construction/runtime-desktop-surface'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { validateSafeSvgContent } from './pelago-presentation-lint-helpers'
-import type { ResolvedSlideMediaAsset } from './pelago-pptx-slide-builder'
+import { loadSlidePicture, readSvgSize, type ResolvedSlideMediaAsset } from './pelago-pptx-slide-picture'
 
 export const MAX_PPTX_FILE_BYTES = 16 * 1024 * 1024
 export const MAX_SLIDE_MEDIA_BYTES = 4 * 1024 * 1024
@@ -143,29 +145,38 @@ export async function resolveSlideMediaAssets(args: {
       map.set(slide.id, {
         extension: 'svg',
         bytes: Buffer.from(media.svg, 'utf8'),
-        altText: media.altText
+        altText: media.altText,
+        size: readSvgSize(media.svg)
       })
       continue
     }
     if (media.path) {
       const read = await readSandboxedBinaryFile(args.launchDirectory, media.path, {
         ...args.readOptions,
-        maxBytes: MAX_SLIDE_MEDIA_BYTES
+        // A photo as it comes from the phone is made smaller below.
+        maxBytes: getRuntimeDesktopSurface().prepareDocxImage
+          ? MAX_DOCX_RAW_IMAGE_BYTES
+          : MAX_SLIDE_MEDIA_BYTES
       })
-      const ext = extname(media.path).toLowerCase() === '.svg' ? 'svg' : 'png'
-      if (ext === 'svg' || media.kind === 'svg') {
-        const svgError = validateSafeSvgContent(read.bytes.toString('utf8'))
+      const isSvg = extname(media.path).toLowerCase() === '.svg' || media.kind === 'svg'
+      const svgText = isSvg ? read.bytes.toString('utf8') : ''
+      if (isSvg) {
+        const svgError = validateSafeSvgContent(svgText)
         if (svgError) {
           throw new PathSandboxError(
             `Slide "${slide.id}" workspace SVG "${read.displayPath}" rejected: ${svgError}`
           )
         }
       }
-      map.set(slide.id, {
-        extension: ext,
-        bytes: read.bytes,
-        altText: media.altText
-      })
+      const asset: ResolvedSlideMediaAsset = isSvg
+        ? { extension: 'svg', bytes: read.bytes, altText: media.altText, size: readSvgSize(svgText) }
+        : loadSlidePicture(read.bytes, read.displayPath, media.altText)
+      if (asset.bytes.byteLength > MAX_SLIDE_MEDIA_BYTES) {
+        throw new PathSandboxError(
+          `Slide "${slide.id}" picture "${read.displayPath}" is too large: ${(asset.bytes.byteLength / 1048576).toFixed(1)} MB, at most ${MAX_SLIDE_MEDIA_BYTES / 1048576} MB. Save a smaller copy and use that.`
+        )
+      }
+      map.set(slide.id, asset)
     }
   }
   return map

@@ -151,8 +151,7 @@ describe('W0-01: Large-context Pelago Direct tool catalog ceiling', () => {
         signal: new AbortController().signal,
         mcpTools,
         emitNotice: (text) => notices.push(text)
-      },
-      4
+      }
     )
 
     expect(prepared.ok).toBe(true)
@@ -482,16 +481,14 @@ describe('W0-01: Model Routing Center outbound tool-count guard', () => {
         ...baseInput,
         sessionId: 'sess-w0-01-no-browser',
         hasControlledBrowser: false
-      },
-      4
+      }
     )
     const withBrowser = await prepareDirectTurnLoopState(
       {
         ...baseInput,
         sessionId: 'sess-w0-01-with-browser',
         hasControlledBrowser: true
-      },
-      4
+      }
     )
     expect(withoutBrowser.ok).toBe(true)
     expect(withBrowser.ok).toBe(true)

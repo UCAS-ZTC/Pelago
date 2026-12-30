@@ -373,6 +373,17 @@ describe('busy model service retry notice', () => {
   })
 })
 
+describe('a turn that went in circles', () => {
+  it('says why it was stopped in the chat language', () => {
+    expect(
+      localizePelagoDirectTurnNotice(
+        'Stopped: the same thing was asked for again and again, and nothing new came of it.',
+        makeTranslator(zhOverlay) as never
+      )
+    ).toBe('已停下：一直在重复查同一样东西，没有得到新内容。')
+  })
+})
+
 describe('cut answer notice', () => {
   it('says in the chat language that the answer goes on', () => {
     expect(

@@ -13,14 +13,16 @@ import {
   parseBoldSegments,
   type BoldSegment
 } from './pelago-docx-text-match'
+import { changedPieces } from './pelago-docx-text-diff'
 import { applySpanEdits, findDirectChildSpans, type XmlTextEdit } from './pelago-docx-xml-span'
 import { OfficeInputError } from './pelago-office-xml'
+
+type ReplacedPiece = { start: number; end: number; segments: readonly BoldSegment[] }
 
 function replaceRunsInParagraph(
   xml: string,
   para: IndexedParagraph,
-  matches: readonly { start: number; end: number }[],
-  replacementSegments: readonly BoldSegment[]
+  matches: readonly ReplacedPiece[]
 ): XmlTextEdit[] {
   const edits: XmlTextEdit[] = []
   const byRun = new Map<string, { runStart: number; runEnd: number; rPrXml: string; pieces: RunTextPiece[] }>()
@@ -58,7 +60,16 @@ function replaceRunsInParagraph(
 
     const outRuns: string[] = []
     let currentContent: string[] = []
+    let pendingText = ''
+    const flushText = (): void => {
+      const body = pendingText ? buildRunBodyXml(pendingText) : ''
+      if (body) {
+        currentContent.push(body)
+      }
+      pendingText = ''
+    }
     const flushCurrent = (): void => {
+      flushText()
       if (currentContent.length > 0) {
         outRuns.push(`<w:r>${run.rPrXml}${currentContent.join('')}</w:r>`)
         currentContent = []
@@ -71,6 +82,7 @@ function replaceRunsInParagraph(
       }
       const piece = pieceMap.get(child.start)
       if (!piece) {
+        flushText()
         currentContent.push(xml.slice(child.start, child.end))
         continue
       }
@@ -81,20 +93,16 @@ function replaceRunsInParagraph(
         }
         if (match.start > cursor) {
           const prefix = piece.text.slice(cursor - piece.textStart, match.start - piece.textStart)
-          if (prefix) {
-            currentContent.push(buildRunBodyXml(prefix))
-          }
+          pendingText += prefix
         }
         if (match.start >= piece.textStart && match.start < piece.textEnd) {
-          const isSimple = replacementSegments.length === 1 && !replacementSegments[0]!.bold
+          const { segments } = match
+          const isSimple = segments.length === 1 && !segments[0]!.bold
           if (isSimple) {
-            const body = buildRunBodyXml(replacementSegments[0]!.text)
-            if (body) {
-              currentContent.push(body)
-            }
+            pendingText += segments[0]!.text
           } else {
             flushCurrent()
-            const styled = buildStyledRunsXml(replacementSegments, run.rPrXml)
+            const styled = buildStyledRunsXml(segments, run.rPrXml)
             if (styled) {
               outRuns.push(styled)
             }
@@ -104,9 +112,7 @@ function replaceRunsInParagraph(
       }
       if (cursor < piece.textEnd) {
         const suffix = piece.text.slice(cursor - piece.textStart)
-        if (suffix) {
-          currentContent.push(buildRunBodyXml(suffix))
-        }
+        pendingText += suffix
       }
     }
     flushCurrent()
@@ -175,21 +181,29 @@ export function applyDocxReplace(
     )
   }
 
-  const replacementSegments = parseBoldSegments(op.with)
+  const segments = parseBoldSegments(op.with)
+  const isPlain = segments.every(({ bold }) => !bold)
+  const pieces = isPlain ? changedPieces(op.replace, segments.map(({ text }) => text).join('')) : null
+  const replacedAt = (start: number, end: number): ReplacedPiece[] =>
+    pieces?.map((piece) => ({
+      start: start + piece.start,
+      end: start + piece.end,
+      segments: [{ text: piece.text, bold: false }]
+    })) ?? [{ start, end, segments }]
   const editsByPart = new Map<number, XmlTextEdit[]>()
-  const hitsByPara = new Map<IndexedParagraph, { partIndex: number; matches: { start: number; end: number }[] }>()
+  const hitsByPara = new Map<IndexedParagraph, { partIndex: number; matches: ReplacedPiece[] }>()
   for (const hit of hits) {
     const bucket = hitsByPara.get(hit.para)
     if (bucket) {
-      bucket.matches.push({ start: hit.start, end: hit.end })
+      bucket.matches.push(...replacedAt(hit.start, hit.end))
     } else {
-      hitsByPara.set(hit.para, { partIndex: hit.partIndex, matches: [{ start: hit.start, end: hit.end }] })
+      hitsByPara.set(hit.para, { partIndex: hit.partIndex, matches: replacedAt(hit.start, hit.end) })
     }
   }
 
   for (const [para, { partIndex, matches }] of hitsByPara) {
     const list = editsByPart.get(partIndex) ?? []
-    list.push(...replaceRunsInParagraph(parts[partIndex]!.xml, para, matches, replacementSegments))
+    list.push(...replaceRunsInParagraph(parts[partIndex]!.xml, para, matches))
     editsByPart.set(partIndex, list)
   }
   for (const [partIndex, edits] of editsByPart) {
