@@ -11,10 +11,7 @@ import { addDirectIrUsage } from './pelago-direct-journal-input'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import { scheduleDirectTurnThreadBriefUpdate } from './pelago-direct-reference-tool'
 import { MAX_STEERING_EXTRA_ITERATIONS } from './pelago-direct-steering'
-import {
-  markDirectSessionTurnActive,
-  markDirectSessionTurnInactive
-} from './pelago-direct-subrun-inbox'
+import { markDirectSessionTurnActive, markDirectSessionTurnInactive } from './pelago-direct-subrun-inbox'
 import {
   streamDirectIteration,
   type DirectStreamIterationResult
