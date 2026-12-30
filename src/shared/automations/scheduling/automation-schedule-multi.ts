@@ -43,10 +43,12 @@ export function splitAutomationScheduleRules(schedule: string): string[] {
   return schedule.split('|').map((part) => part.trim())
 }
 
+/** Employees write `cron:30 9 * * *` too; it can only mean the five fields behind it. */
+const CRON_LABEL_RE = /^\s*cron\s*:\s*(?=\S+(?:\s+\S+){4}\s*$)/i
+
 export function normalizeSingleScheduleCase(schedule: string): string {
-  return schedule.includes('=')
-    ? schedule.replace(/[a-z]+/g, (text) => text.toUpperCase())
-    : schedule
+  const bare = schedule.replace(CRON_LABEL_RE, '')
+  return bare.includes('=') ? bare.replace(/[a-z]+/g, (text) => text.toUpperCase()) : bare
 }
 
 function formatDayOfWeekCronField(days: readonly number[]): string {
@@ -162,7 +164,7 @@ function normalizeDowField(field: string): string {
 
 /** Normalizes a single rule (RRULE or 5-field cron) to canonical 5-field cron for multi-rule storage. */
 export function normalizeRuleToCanonicalCron(raw: string): string | null {
-  const trimmed = raw.trim()
+  const trimmed = raw.replace(CRON_LABEL_RE, '').trim()
   if (!trimmed) {
     return null
   }

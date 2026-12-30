@@ -1,6 +1,6 @@
 // Single source of truth for detecting high-frequency schedules (>4 runs within any 60-minute window),
 // including combinations of multiple rules (e.g. "*/15 * * * *" + "7,22,37,52 * * * *").
-import { splitAutomationScheduleRules } from './automation-schedule-multi'
+import { normalizeSingleScheduleCase, splitAutomationScheduleRules } from './automation-schedule-multi'
 import { nextAutomationOccurrenceAfter } from './automation-schedule-occurrences'
 import { parseSchedule } from './automation-schedule-parsing'
 
@@ -24,21 +24,8 @@ function presetToComparableRule(part: string): string {
     case 'weekly':
       return '0 9 * * 1'
     default:
-      return part.trim()
+      return normalizeSingleScheduleCase(part).trim()
   }
-}
-
-function unparseableLooksHighFrequency(part: string): boolean {
-  const fields = part.trim().split(/\s+/)
-  if (fields.length !== 5) {
-    return false
-  }
-  const minute = fields[0]!
-  const step = /^\*\/(\d{1,2})$/.exec(minute)
-  if (step) {
-    return Number(step[1]) < 15
-  }
-  return !/^\d{1,2}(?:,\d{1,2}){0,3}$/.test(minute)
 }
 
 function scanHorizonMsForRules(rules: readonly string[]): number {
@@ -107,9 +94,7 @@ export function exceedsMaxRunsPerHour(
       parseSchedule(part)
       validRules.push(part)
     } catch {
-      if (unparseableLooksHighFrequency(part)) {
-        return true
-      }
+      // Never runs: the command refuses it and says how to write it, so there is nothing to ask about.
     }
   }
   if (validRules.length === 0) {

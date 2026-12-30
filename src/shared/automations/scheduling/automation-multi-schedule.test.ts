@@ -4,6 +4,7 @@
 // and grouped human-readable descriptions.
 import { describe, expect, it } from 'vitest'
 import { canonicalAutomationSchedule } from './automation-schedule-canonical-form'
+import { exceedsMaxRunsPerHour } from './automation-schedule-frequency'
 import {
   combineAutomationSchedules,
   isMultiAutomationSchedule,
@@ -174,5 +175,19 @@ describe('multi-time schedules: human-readable grouping and >4 summary', () => {
       Array.from({ length: 10 }, (_, idx) => `0 ${8 + idx} * * *`)
     )
     expect(formatAutomationSchedule(daily10)).toBe('Daily, 10 times')
+  })
+})
+
+describe('schedules as employees write them', () => {
+  it('reads a cron label in front of the five fields', () => {
+    expect(canonicalAutomationSchedule('cron:30 9 * * *')).toBe('30 9 * * *')
+    expect(combineAutomationSchedules(['cron: 30 9 * * *', '0 12 * * *'])).toBe('30 9 * * * | 0 12 * * *')
+    expect(exceedsMaxRunsPerHour('cron:30 9 * * *')).toBe(false)
+    expect(exceedsMaxRunsPerHour('cron:*/5 * * * *')).toBe(true)
+  })
+
+  it('does not call a time nobody can read a frequent one', () => {
+    expect(exceedsMaxRunsPerHour('every morning at nine thirty')).toBe(false)
+    expect(isValidAutomationSchedule('cron:nine thirty')).toBe(false)
   })
 })
